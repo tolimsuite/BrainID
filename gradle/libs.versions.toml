@@ -16,7 +16,6 @@ commons-text = "1.15.0"
 dingtalk-sdk = "2.0.0"
 druid = "1.2.28"
 filters = "2.0.235-1"
-flyway = "13.13.0"
 freemarker = "2.3.35"
 geoip2 = "5.3.0"
 gson = "2.15.0"
@@ -81,8 +80,6 @@ commons-text = { module = "org.apache.commons:commons-text", version.ref = "comm
 dingtalk-sdk = { module = "com.aliyun:alibaba-dingtalk-service-sdk", version.ref = "dingtalk-sdk" }
 druid-spring-boot4-starter = { module = "com.alibaba:druid-spring-boot-4-starter", version.ref = "druid" }
 filters = { module = "com.jhlabs:filters", version.ref = "filters" }
-flyway-core = { module = "org.flywaydb:flyway-core", version.ref = "flyway" }
-flyway-database-postgresql = { module = "org.flywaydb:flyway-database-postgresql", version.ref = "flyway" }
 freemarker = { module = "org.freemarker:freemarker", version.ref = "freemarker" }
 geoip2 = { module = "com.maxmind.geoip2:geoip2", version.ref = "geoip2" }
 gson = { module = "com.google.code.gson:gson", version.ref = "gson" }
@@ -148,7 +145,6 @@ spring-boot-starter-validation = { module = "org.springframework.boot:spring-boo
 spring-boot-starter-web = { module = "org.springframework.boot:spring-boot-starter-web", version.ref = "spring-boot" }
 spring-boot-webmvc-test = { module = "org.springframework.boot:spring-boot-webmvc-test", version.ref = "spring-boot" }
 spring-boot-autoconfigure = { module = "org.springframework.boot:spring-boot-autoconfigure", version.ref = "spring-boot" }
-spring-boot-flyway = { module = "org.springframework.boot:spring-boot-flyway", version.ref = "spring-boot" }
 spring-boot-jdbc = { module = "org.springframework.boot:spring-boot-jdbc", version.ref = "spring-boot" }
 spring-cloud-commons = { module = "org.springframework.cloud:spring-cloud-commons", version.ref = "spring-cloud-commons" }
 spring-cloud-bom = { module = "org.springframework.cloud:spring-cloud-dependencies", version.ref = "spring-cloud" }

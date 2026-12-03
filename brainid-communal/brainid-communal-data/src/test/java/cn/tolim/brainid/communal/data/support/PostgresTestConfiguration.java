@@ -51,7 +51,6 @@ public class PostgresTestConfiguration {
 
     @Bean
     DataSource dataSource() {
-        PostgresTestEnvironment.migrateMainSchema();
         return PostgresTestEnvironment.dataSource();
     }
 
