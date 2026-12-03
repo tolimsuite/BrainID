@@ -21,7 +21,7 @@ import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.servlet.ModelAndView;
 
-@Tag(name = "2-8-ExtendedApi接口文档模块")
+@Tag(name = "扩展 API")
 @ConditionalOnProtocolEndpoints
 @Controller
 public class ExtendedApiAuthorizeEndpoint extends AuthorizeBaseEndpoint {

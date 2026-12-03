@@ -33,7 +33,7 @@ import org.springframework.web.servlet.ModelAndView;
 
 import java.lang.reflect.InvocationTargetException;
 
-@Tag(name = "2-5-JWT令牌接口")
+@Tag(name = "JWT 令牌")
 @ConditionalOnProtocolEndpoints
 @Controller
 public class JwtAuthorizeEndpoint extends AuthorizeBaseEndpoint {

@@ -12,7 +12,7 @@ import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
-@Tag(name = "3-1-在线ticket文档模块")
+@Tag(name = "在线 Ticket")
 @ConditionalOnProtocolEndpoints
 @RestController
 @RequestMapping(value = {ApiVersion.PREFIX + "/onlineticket"})

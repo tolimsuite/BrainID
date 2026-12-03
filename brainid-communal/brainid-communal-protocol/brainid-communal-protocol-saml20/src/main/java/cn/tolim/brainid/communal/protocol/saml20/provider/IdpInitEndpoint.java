@@ -25,7 +25,7 @@ import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.servlet.ModelAndView;
 
-@Tag(name = "2-2-SAML v2.0 API文档模块")
+@Tag(name = "SAML 2.0 认证")
 @ConditionalOnProtocolEndpoints
 @Controller
 @ConditionalOnProperty(prefix = "brainid.saml.v20", name = "enabled", havingValue = "true")

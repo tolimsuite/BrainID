@@ -35,7 +35,7 @@ import org.springframework.web.bind.annotation.RequestMethod;
 import java.lang.reflect.InvocationTargetException;
 import java.util.HashMap;
 
-@Tag(name = "2-1-OAuth v2.0 API文档模块")
+@Tag(name = "OAuth 2.0 认证")
 @ConditionalOnProtocolEndpoints
 @Controller
 public class UserInfoEndpoint {

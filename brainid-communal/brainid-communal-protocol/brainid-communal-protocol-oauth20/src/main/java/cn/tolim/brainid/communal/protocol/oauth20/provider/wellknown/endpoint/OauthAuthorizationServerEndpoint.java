@@ -18,7 +18,7 @@ import org.springframework.web.bind.annotation.*;
 import java.util.HashSet;
 import java.util.Set;
 
-@Tag(name = "2-1-OAuth v2.0 API文档模块")
+@Tag(name = "OAuth 2.0 认证")
 @ConditionalOnProtocolEndpoints
 @Controller
 public class OauthAuthorizationServerEndpoint extends AbstractEndpoint {

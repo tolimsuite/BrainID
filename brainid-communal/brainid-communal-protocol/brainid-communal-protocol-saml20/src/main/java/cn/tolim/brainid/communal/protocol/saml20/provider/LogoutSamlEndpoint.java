@@ -35,7 +35,7 @@ import java.nio.charset.StandardCharsets;
 import java.util.List;
 import java.util.Objects;
 
-@Tag(name = "2-2-SAML v2.0 API文档模块")
+@Tag(name = "SAML 2.0 认证")
 @ConditionalOnProtocolEndpoints
 @Controller
 @ConditionalOnProperty(prefix = "brainid.saml.v20", name = "enabled", havingValue = "true")

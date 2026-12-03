@@ -16,7 +16,7 @@ import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.servlet.ModelAndView;
 
-@Tag(name = "2-3-CAS API文档模块")
+@Tag(name = "CAS 认证")
 @ConditionalOnProtocolEndpoints
 @Controller
 public class CasLogoutEndpoint extends CasBaseAuthorizeEndpoint {
