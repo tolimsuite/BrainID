@@ -1,0 +1,31 @@
+description = "brainid-communal-protocol-saml20"
+
+configurations.configureEach {
+    exclude group: "log4j", module: "log4j"
+}
+
+dependencies {
+    api project(":brainid-communal:brainid-communal-core")
+    api project(":brainid-communal:brainid-communal-crypto")
+    api project(":brainid-communal:brainid-communal-data")
+    api project(":brainid-communal:brainid-communal-authentications:brainid-communal-authentication-core")
+    api project(":brainid-communal:brainid-communal-synchronizers:brainid-communal-synchronizers-core")
+
+    implementation libs.spring.boot.starter.web
+    implementation libs.spring.boot.starter.security
+    implementation libs.opensaml
+    implementation libs.openws
+    implementation libs.xmltooling
+    implementation libs.java.support
+    implementation libs.commons.ssl
+    implementation libs.commons.lang3
+    implementation libs.joda.time
+    implementation libs.swagger.annotations.jakarta
+    implementation libs.slf4j.api
+
+    testImplementation libs.junit.jupiter
+    testImplementation libs.assertj.core
+    testImplementation libs.freemarker
+    testImplementation libs.spring.boot.starter.test
+    testRuntimeOnly libs.junit.platform.launcher
+}

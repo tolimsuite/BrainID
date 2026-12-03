@@ -1,0 +1,42 @@
+rootProject.name = 'brainid'
+
+include 'brainid-communal:brainid-communal-core'
+include 'brainid-communal:brainid-communal-crypto'
+include 'brainid-communal:brainid-communal-data'
+include 'brainid-communal:brainid-communal-datasource'
+include 'brainid-communal:brainid-communal-web'
+include 'brainid-communal:brainid-communal-lock'
+include 'brainid-communal:brainid-communal-idempotent'
+include 'brainid-communal:brainid-communal-storage'
+include 'brainid-communal:brainid-communal-security'
+
+include 'brainid-communal:brainid-communal-authentications:brainid-communal-authentication-captcha'
+include 'brainid-communal:brainid-communal-authentications:brainid-communal-authentication-core'
+include 'brainid-communal:brainid-communal-authentications:brainid-communal-authentication-otp'
+include 'brainid-communal:brainid-communal-authentications:brainid-communal-authentication-provider'
+include 'brainid-communal:brainid-communal-authentications:brainid-communal-authentication-social'
+
+include 'brainid-communal:brainid-communal-identitys:brainid-communal-identitys-rest'
+include 'brainid-communal:brainid-communal-identitys:brainid-communal-identitys-scim'
+
+include 'brainid-communal:brainid-communal-synchronizers:brainid-communal-synchronizers-core'
+include 'brainid-communal:brainid-communal-synchronizers:brainid-communal-synchronizers-dingtalk'
+include 'brainid-communal:brainid-communal-synchronizers:brainid-communal-synchronizers-feishu'
+include 'brainid-communal:brainid-communal-synchronizers:brainid-communal-synchronizers-workweixin'
+
+include 'brainid-communal:brainid-communal-protocol:brainid-communal-protocol-authorize'
+include 'brainid-communal:brainid-communal-protocol:brainid-communal-protocol-cas'
+include 'brainid-communal:brainid-communal-protocol:brainid-communal-protocol-extend'
+include 'brainid-communal:brainid-communal-protocol:brainid-communal-protocol-jwt'
+include 'brainid-communal:brainid-communal-protocol:brainid-communal-protocol-oauth20'
+include 'brainid-communal:brainid-communal-protocol:brainid-communal-protocol-saml20'
+include 'brainid-communal:brainid-communal-protocol:brainid-communal-protocol-tokenbased'
+
+include 'brainid-mgpt'
+include 'brainid-gateway'
+include 'brainid-oauth'
+
+include 'brainid-platform:brainid-platform-sdk-core'
+include 'brainid-platform:brainid-platform-sdk-sso'
+include 'brainid-platform:brainid-platform-sdk-manifest'
+include 'brainid-platform:brainid-platform-sdk-spring'

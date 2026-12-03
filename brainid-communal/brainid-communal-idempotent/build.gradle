@@ -1,0 +1,15 @@
+description = "brainid-communal-idempotent"
+
+dependencies {
+    implementation libs.spring.boot.starter.web
+    implementation libs.spring.boot.starter.aspectj
+    implementation libs.spring.expression
+    implementation libs.redisson
+    implementation libs.slf4j.api
+
+    testImplementation libs.spring.boot.starter.test
+    testImplementation libs.mockito.core
+    testImplementation libs.junit.jupiter
+    testImplementation libs.assertj.core
+    testRuntimeOnly libs.junit.platform.launcher
+}

@@ -1,0 +1,32 @@
+description = "brainid-communal-protocol-oauth20"
+
+dependencies {
+    api project(":brainid-communal:brainid-communal-core")
+    api project(":brainid-communal:brainid-communal-crypto")
+    api project(":brainid-communal:brainid-communal-data")
+    api project(":brainid-communal:brainid-communal-datasource")
+    api project(":brainid-communal:brainid-communal-authentications:brainid-communal-authentication-core")
+    api project(":brainid-communal:brainid-communal-authentications:brainid-communal-authentication-provider")
+    api project(":brainid-communal:brainid-communal-protocol:brainid-communal-protocol-authorize")
+
+    implementation libs.spring.boot.starter.web
+    implementation libs.spring.boot.starter.security
+    implementation libs.spring.boot.starter.jdbc
+    implementation libs.jackson2.databind
+    implementation libs.nimbus.jose.jwt
+    implementation libs.caffeine
+    implementation libs.guava
+    implementation libs.jedis
+    implementation libs.commons.beanutils
+    implementation libs.commons.lang3
+    implementation libs.commons.logging
+    implementation libs.joda.time
+    implementation libs.swagger.annotations.jakarta
+    implementation libs.slf4j.api
+
+    testImplementation libs.junit.jupiter
+    testImplementation libs.assertj.core
+    testImplementation libs.freemarker
+    testImplementation libs.spring.boot.starter.test
+    testRuntimeOnly libs.junit.platform.launcher
+}

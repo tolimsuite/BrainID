@@ -1,0 +1,25 @@
+description = "brainid-communal-crypto"
+
+dependencies {
+    implementation libs.spissatus4j.contract
+    implementation libs.spissatus4j.core
+    implementation libs.spissatus4j.crypto
+    implementation libs.spissatus4j.key
+    implementation libs.spissatus4j.envelope
+    implementation libs.spissatus4j.policy
+    implementation libs.spissatus4j.gm
+    implementation libs.spissatus4j.bouncycastle
+    implementation libs.guava
+    implementation libs.gson
+    implementation libs.nimbus.jose.jwt
+    implementation libs.commons.codec
+    implementation libs.commons.lang3
+    implementation libs.slf4j.api
+    implementation libs.spring.context
+    implementation libs.spring.core
+    implementation libs.spring.security.crypto
+
+    testImplementation libs.junit.jupiter
+    testImplementation libs.assertj.core
+    testRuntimeOnly libs.junit.platform.launcher
+}

@@ -1,0 +1,23 @@
+description = "brainid-communal-authentication-otp"
+
+dependencies {
+    api project(":brainid-communal:brainid-communal-core")
+    api project(":brainid-communal:brainid-communal-crypto")
+    api project(":brainid-communal:brainid-communal-data")
+    api project(":brainid-communal:brainid-communal-datasource")
+
+    implementation libs.spring.boot.starter.mail
+    implementation libs.aliyun.java.sdk.core
+    implementation libs.tencentcloud.sdk.java
+    implementation libs.httpclient
+    implementation libs.commons.codec
+    implementation libs.caffeine
+    implementation libs.jackson2.databind
+    implementation libs.joda.time
+    implementation libs.spring.security.crypto
+    implementation libs.slf4j.api
+
+    testImplementation libs.junit.jupiter
+    testImplementation libs.assertj.core
+    testRuntimeOnly libs.junit.platform.launcher
+}

@@ -1,0 +1,87 @@
+plugins {
+    alias(libs.plugins.spring.boot) apply false
+}
+
+defaultTasks "clean", "build"
+
+if (JavaVersion.current() < JavaVersion.VERSION_25) {
+    throw new GradleException("This build must be run with Java version [ 25 ] or greater. Your Java version is [ ${JavaVersion.current()} ]")
+}
+
+allprojects {
+    apply plugin: "java-library"
+
+    java {
+        toolchain {
+            languageVersion = JavaLanguageVersion.of(25)
+        }
+    }
+
+    tasks.withType(JavaCompile).configureEach {
+        options.encoding = "UTF-8"
+        options.compilerArgs.add("-parameters")
+    }
+}
+
+subprojects {
+    repositories {
+        mavenCentral()
+        maven { url = "https://build.shibboleth.net/nexus/content/repositories/releases" }
+    }
+
+    dependencies {
+        api platform(libs.spring.boot.bom)
+        implementation platform(libs.spring.boot.bom)
+        testImplementation platform(libs.spring.boot.bom)
+    }
+
+    tasks.withType(Test).configureEach {
+        failOnNoDiscoveredTests = false
+        def databaseTestsEnabled = providers.gradleProperty("db")
+                .map { it.toBoolean() }
+                .getOrElse(false)
+        useJUnitPlatform {
+            if (!databaseTestsEnabled) {
+                excludeTags "database"
+            }
+        }
+        if (!databaseTestsEnabled) {
+            doFirst {
+                logger.lifecycle("Database tests skipped: run with -Pdb=true and Docker or BRAINID_TEST_DATABASE_URL")
+            }
+        } else {
+            systemProperty "brainid.test.database.required", "true"
+        }
+    }
+
+    jar {
+        def sourceDateEpoch = providers.environmentVariable("SOURCE_DATE_EPOCH")
+        def implementationDate = sourceDateEpoch.map { value ->
+            java.time.Instant.ofEpochSecond(Long.parseLong(value)).toString()
+        }.orElse(java.time.Instant.EPOCH.toString())
+        manifest {
+            attributes(
+                    "Implementation-Title": project.name,
+                    "Implementation-Vendor": project.vendor,
+                    "Created-By": project.author,
+                    "Implementation-Date": implementationDate.get(),
+                    "Implementation-Version": project.version
+            )
+        }
+    }
+
+    tasks.register("buildRelease", Copy) {
+        dependsOn assemble
+        into "$rootDir/build/"
+        from layout.buildDirectory.dir("libs")
+        include "*-boot-*.jar"
+    }
+
+    assemble.configure { finalizedBy buildRelease }
+}
+
+tasks.register("buildRelease") {
+    group = "build"
+    description = "Assembles release artifacts for every subproject."
+    dependsOn subprojects.collect { "${it.path}:buildRelease" }
+}

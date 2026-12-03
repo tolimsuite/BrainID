@@ -1,0 +1,19 @@
+description = "brainid-communal-authentication-captcha"
+
+dependencies {
+    api project(":brainid-communal:brainid-communal-crypto")
+    api project(":brainid-communal:brainid-communal-data")
+    api project(":brainid-communal:brainid-communal-datasource")
+    api project(":brainid-communal:brainid-communal-authentications:brainid-communal-authentication-core")
+
+    implementation libs.spring.boot.starter.web
+    implementation libs.kaptcha
+    implementation libs.filters
+    implementation libs.swagger.annotations.jakarta
+    implementation libs.commons.lang3
+    implementation libs.slf4j.api
+
+    testImplementation libs.junit.jupiter
+    testImplementation libs.assertj.core
+    testRuntimeOnly libs.junit.platform.launcher
+}

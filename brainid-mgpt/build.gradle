@@ -1,0 +1,82 @@
+plugins {
+    alias(libs.plugins.spring.boot)
+}
+
+description = "brainid-mgpt"
+
+configurations.configureEach {
+    exclude group: "org.springframework.boot", module: "spring-boot-starter-logging"
+}
+
+bootJar {
+    dependsOn jar
+    archiveBaseName = "brainid-mgpt-boot"
+    archiveVersion = "${project.version}-ga"
+    mainClass = "cn.tolim.brainid.mgpt.MGPTApplication"
+}
+
+processResources {
+    filesMatching("**/application-version.properties") {
+        expand(projectVersion: project.version)
+    }
+}
+
+dependencies {
+    implementation project(":brainid-communal:brainid-communal-core")
+    implementation project(":brainid-communal:brainid-communal-crypto")
+    implementation project(":brainid-communal:brainid-communal-data")
+    implementation project(":brainid-communal:brainid-communal-web")
+    implementation project(":brainid-communal:brainid-communal-authentications:brainid-communal-authentication-core")
+    implementation project(":brainid-communal:brainid-communal-authentications:brainid-communal-authentication-provider")
+    implementation project(":brainid-communal:brainid-communal-authentications:brainid-communal-authentication-social")
+    implementation project(":brainid-communal:brainid-communal-synchronizers:brainid-communal-synchronizers-core")
+    implementation project(":brainid-communal:brainid-communal-protocol:brainid-communal-protocol-oauth20")
+    implementation project(":brainid-communal:brainid-communal-protocol:brainid-communal-protocol-saml20")
+    implementation project(":brainid-platform:brainid-platform-sdk-manifest")
+    runtimeOnly project(":brainid-communal:brainid-communal-datasource")
+    runtimeOnly project(":brainid-communal:brainid-communal-lock")
+    runtimeOnly project(":brainid-communal:brainid-communal-idempotent")
+    runtimeOnly project(":brainid-communal:brainid-communal-authentications:brainid-communal-authentication-captcha")
+    runtimeOnly project(":brainid-communal:brainid-communal-authentications:brainid-communal-authentication-otp")
+    runtimeOnly project(":brainid-communal:brainid-communal-synchronizers:brainid-communal-synchronizers-dingtalk")
+    runtimeOnly project(":brainid-communal:brainid-communal-synchronizers:brainid-communal-synchronizers-feishu")
+    runtimeOnly project(":brainid-communal:brainid-communal-synchronizers:brainid-communal-synchronizers-workweixin")
+    runtimeOnly project(":brainid-communal:brainid-communal-protocol:brainid-communal-protocol-authorize")
+    runtimeOnly project(":brainid-communal:brainid-communal-protocol:brainid-communal-protocol-cas")
+    runtimeOnly project(":brainid-communal:brainid-communal-protocol:brainid-communal-protocol-extend")
+    runtimeOnly project(":brainid-communal:brainid-communal-protocol:brainid-communal-protocol-jwt")
+    runtimeOnly project(":brainid-communal:brainid-communal-protocol:brainid-communal-protocol-tokenbased")
+
+    implementation libs.spring.boot.starter.web
+    implementation libs.spring.boot.starter.security
+    implementation libs.spring.boot.starter.jdbc
+    implementation libs.spring.boot.starter.actuator
+    implementation libs.spring.boot.starter.validation
+    implementation libs.druid.spring.boot4.starter
+    implementation libs.flyway.core
+    implementation libs.flyway.database.postgresql
+    implementation libs.spring.boot.flyway
+    implementation libs.mybatis.spring
+    implementation libs.quartz
+    implementation libs.jackson2.databind
+    implementation libs.nimbus.jose.jwt
+    implementation libs.guava
+    implementation libs.poi.ooxml
+    implementation libs.commons.lang3
+    implementation libs.commons.collections4
+    implementation libs.joda.time
+    implementation libs.opensaml
+    implementation libs.spring.cloud.commons
+    implementation libs.slf4j.api
+    runtimeOnly libs.postgresql
+    runtimeOnly libs.spring.boot.starter.log4j2
+
+    testImplementation libs.spring.boot.starter.test
+    testImplementation libs.spring.boot.webmvc.test
+    testImplementation libs.mockito.core
+    testImplementation libs.junit.jupiter
+    testImplementation libs.assertj.core
+    testImplementation libs.testcontainers.junit.jupiter
+    testImplementation libs.testcontainers.postgresql
+    testRuntimeOnly libs.junit.platform.launcher
+}

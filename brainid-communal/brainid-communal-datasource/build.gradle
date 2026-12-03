@@ -1,0 +1,14 @@
+description = "brainid-communal-datasource"
+
+dependencies {
+    api project(":brainid-communal:brainid-communal-core")
+
+    implementation libs.spring.boot.starter
+    implementation libs.caffeine
+    api libs.jedis
+    implementation libs.slf4j.api
+
+    testImplementation libs.junit.jupiter
+    testImplementation libs.assertj.core
+    testRuntimeOnly libs.junit.platform.launcher
+}

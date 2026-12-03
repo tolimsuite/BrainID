@@ -1,0 +1,23 @@
+description = "brainid-communal-protocol-authorize"
+
+dependencies {
+    api project(":brainid-communal:brainid-communal-core")
+    api project(":brainid-communal:brainid-communal-crypto")
+    api project(":brainid-communal:brainid-communal-data")
+    api project(":brainid-communal:brainid-communal-authentications:brainid-communal-authentication-core")
+
+    implementation libs.spring.boot.starter.web
+    implementation libs.spring.security.core
+    implementation libs.swagger.annotations.jakarta
+    implementation libs.commons.codec
+    implementation libs.commons.lang3
+    implementation libs.slf4j.api
+
+    testImplementation libs.junit.jupiter
+    testImplementation libs.assertj.core
+    testImplementation libs.spring.boot.starter.test
+    testImplementation libs.freemarker
+    testRuntimeOnly libs.junit.platform.launcher
+}
+
+sourceSets.test.java.exclude("**/RestTestClient.java")

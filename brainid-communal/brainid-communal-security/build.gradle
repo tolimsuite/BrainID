@@ -1,0 +1,15 @@
+description = "brainid-communal-security"
+
+dependencies {
+    implementation libs.spring.boot.starter.web
+    implementation libs.satoken.spring.boot3.starter
+    implementation libs.satoken.spring.boot.webmvc.v3v4.common
+    implementation libs.satoken.jakarta.servlet
+    implementation libs.satoken.core
+    implementation libs.slf4j.api
+
+    testImplementation libs.junit.jupiter
+    testImplementation libs.assertj.core
+    testImplementation libs.mockito.core
+    testRuntimeOnly libs.junit.platform.launcher
+}

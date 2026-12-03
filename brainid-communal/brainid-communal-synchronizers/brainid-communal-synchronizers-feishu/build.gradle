@@ -1,0 +1,14 @@
+description = "brainid-communal-synchronizers-feishu"
+
+dependencies {
+    api project(":brainid-communal:brainid-communal-core")
+    api project(":brainid-communal:brainid-communal-data")
+    api project(":brainid-communal:brainid-communal-synchronizers:brainid-communal-synchronizers-core")
+
+    implementation libs.spring.boot.starter
+    implementation libs.slf4j.api
+
+    testImplementation libs.junit.jupiter
+    testImplementation libs.assertj.core
+    testRuntimeOnly libs.junit.platform.launcher
+}

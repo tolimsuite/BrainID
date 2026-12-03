@@ -1,0 +1,20 @@
+description = "brainid-communal-synchronizers-core"
+
+dependencies {
+    api project(":brainid-communal:brainid-communal-core")
+    api project(":brainid-communal:brainid-communal-crypto")
+    api project(":brainid-communal:brainid-communal-data")
+
+    implementation libs.spring.boot.starter.jdbc
+    implementation libs.spring.boot.starter.quartz
+    implementation libs.commons.beanutils
+    implementation libs.commons.lang3
+    implementation libs.jackson2.databind
+    implementation libs.joda.time
+    implementation libs.spring.security.crypto
+    implementation libs.slf4j.api
+
+    testImplementation libs.junit.jupiter
+    testImplementation libs.assertj.core
+    testRuntimeOnly libs.junit.platform.launcher
+}

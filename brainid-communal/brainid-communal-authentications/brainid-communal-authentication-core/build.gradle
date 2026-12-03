@@ -1,0 +1,31 @@
+description = "brainid-communal-authentication-core"
+
+dependencies {
+    api project(":brainid-communal:brainid-communal-core")
+    api project(":brainid-communal:brainid-communal-crypto")
+    api project(":brainid-communal:brainid-communal-data")
+    api project(":brainid-communal:brainid-communal-datasource")
+    api project(":brainid-communal:brainid-communal-web")
+    api project(":brainid-communal:brainid-communal-synchronizers:brainid-communal-synchronizers-core")
+
+    implementation libs.spring.boot.starter.web
+    api libs.spring.security.core
+    implementation libs.spring.boot.starter.security
+    implementation libs.spring.boot.starter.jdbc
+    implementation libs.spring.boot.starter.aspectj
+    implementation libs.spring.boot.starter.validation
+    implementation libs.caffeine
+    implementation libs.nimbus.jose.jwt
+    implementation libs.jackson2.databind
+    implementation libs.joda.time
+    implementation libs.quartz
+    implementation libs.commons.lang3
+    implementation libs.swagger.annotations.jakarta
+    implementation libs.mybatis
+    implementation libs.slf4j.api
+
+    testImplementation libs.junit.jupiter
+    testImplementation libs.assertj.core
+    testImplementation libs.spring.boot.starter.test
+    testRuntimeOnly libs.junit.platform.launcher
+}

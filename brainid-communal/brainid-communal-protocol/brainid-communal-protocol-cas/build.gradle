@@ -1,0 +1,25 @@
+description = "brainid-communal-protocol-cas"
+
+dependencies {
+    api project(":brainid-communal:brainid-communal-core")
+    api project(":brainid-communal:brainid-communal-data")
+    api project(":brainid-communal:brainid-communal-datasource")
+    api project(":brainid-communal:brainid-communal-authentications:brainid-communal-authentication-core")
+    api project(":brainid-communal:brainid-communal-protocol:brainid-communal-protocol-authorize")
+
+    implementation libs.spring.boot.starter.web
+    implementation libs.spring.boot.starter.security
+    implementation libs.jackson2.databind
+    implementation libs.caffeine
+    implementation libs.jspecify
+    implementation libs.commons.beanutils
+    implementation libs.commons.codec
+    implementation libs.commons.lang3
+    implementation libs.swagger.annotations.jakarta
+    implementation libs.jakarta.persistence.api
+    implementation libs.slf4j.api
+
+    testImplementation libs.junit.jupiter
+    testImplementation libs.assertj.core
+    testRuntimeOnly libs.junit.platform.launcher
+}

@@ -1,0 +1,12 @@
+description = "brainid-communal-lock"
+
+dependencies {
+    implementation libs.spring.boot.starter
+    implementation libs.redisson
+    implementation libs.slf4j.api
+
+    testImplementation libs.junit.jupiter
+    testImplementation libs.assertj.core
+    testImplementation libs.mockito.core
+    testRuntimeOnly libs.junit.platform.launcher
+}
