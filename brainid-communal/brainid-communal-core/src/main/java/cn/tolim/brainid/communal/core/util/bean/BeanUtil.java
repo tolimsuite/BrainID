@@ -1,0 +1,336 @@
+package cn.tolim.brainid.communal.core.util.bean;
+
+import cn.tolim.brainid.communal.core.util.reflect.Instance;
+import cn.tolim.brainid.communal.core.util.reflect.MethodInvoke;
+import org.apache.commons.beanutils.BeanUtils;
+import org.apache.commons.logging.LogFactory;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
+
+import java.lang.reflect.Field;
+import java.lang.reflect.Method;
+import java.lang.reflect.Modifier;
+import java.util.Collection;
+import java.util.HashMap;
+import java.util.Map;
+
+public class BeanUtil {
+
+    private static final Logger _logger = LoggerFactory.getLogger(BeanUtil.class);
+
+    public static void copyBean(Object origin, Object target) {
+        if (origin == null || target == null) {
+            return;
+        }
+        try {
+            BeanUtils.copyProperties(origin, target);
+        } catch (Exception e) {
+            _logger.error("Failed to copy bean properties from {} to {}",
+                    origin.getClass().getName(), target.getClass().getName(), e);
+            throw new IllegalStateException("Failed to copy bean properties from "
+                    + origin.getClass().getName() + " to " + target.getClass().getName(), e);
+        }
+    }
+
+    public static Object cloneSupper(Object origin) {
+        Object target = null;
+        if (origin == null) {
+            return target;
+        }
+        try {
+            target = origin.getClass().getSuperclass().newInstance();
+            BeanUtils.copyProperties(target, origin);
+        } catch (Exception e) {
+            _logger.error("Failed to clone bean {}", origin.getClass().getName(), e);
+            throw new IllegalStateException("Failed to clone bean " + origin.getClass().getName(), e);
+        }
+        return target;
+    }
+
+    public static String getValue(Object bean, String field) {
+        if (bean == null) {
+            return null;
+        }
+        String retVal = "";
+        try {
+            retVal = BeanUtils.getProperty(bean, field);
+        } catch (Exception e) {
+            _logger.error("Failed to read property '{}' from {}", field, bean.getClass().getName(), e);
+            throw new IllegalStateException("Failed to read property '" + field + "' from " + bean.getClass().getName(), e);
+        }
+        return retVal;
+    }
+
+    @SuppressWarnings("rawtypes")
+    public static boolean isNotNull(Collection collection) {
+        if (collection != null && collection.size() > 0) {
+            return true;
+        }
+        return false;
+    }
+
+    @SuppressWarnings("rawtypes")
+    public static boolean isNotNull(Map map) {
+        if (map != null && map.size() > 0) {
+            return true;
+        }
+        return false;
+    }
+
+    public static Object get(Object bean, String fieldName) {
+        try {
+            return invokeMethod(bean, getMethodByProperty("get", fieldName));
+        } catch (Exception e) {
+            _logger.error("Failed to invoke getter for field '{}' on {}", fieldName, bean.getClass().getName(), e);
+            throw new IllegalStateException("Failed to invoke getter for field '" + fieldName + "' on " + bean.getClass().getName(), e);
+        }
+    }
+
+    public static Object set(Object bean, String fieldName, Object value) {
+        try {
+            return invokeMethod(bean, getMethodByProperty("set", fieldName), new Object[]{value});
+        } catch (Exception e) {
+            _logger.error("Failed to invoke setter for field '{}' on {}", fieldName, bean.getClass().getName(), e);
+            throw new IllegalStateException("Failed to invoke setter for field '" + fieldName + "' on " + bean.getClass().getName(), e);
+        }
+    }
+
+    public static Object getPublicProperty(Object bean, String fieldName) {
+        try {
+            Field field = bean.getClass().getField(fieldName);
+            return field.get(bean);
+        } catch (Exception e) {
+            _logger.error("Failed to read public field '{}' on {}", fieldName, bean.getClass().getName(), e);
+            throw new IllegalStateException("Failed to read public field '" + fieldName + "' on " + bean.getClass().getName(), e);
+        }
+    }
+
+    public static boolean setPublicProperty(Object bean, String fieldName, Object value) {
+        try {
+            Field field = bean.getClass().getField(fieldName);
+            field.set(bean, value);
+            return true;
+        } catch (Exception e) {
+            _logger.error("Failed to write public field '{}' on {}", fieldName, bean.getClass().getName(), e);
+            throw new IllegalStateException("Failed to write public field '" + fieldName + "' on " + bean.getClass().getName(), e);
+        }
+    }
+
+    public static Boolean isPublicProperty(Class<? extends Object> cls, String fieldName) {
+        if (isSetProperty(cls, fieldName) && isGetProperty(cls, fieldName)) {
+            return true;
+        } else {
+            return false;
+        }
+    }
+
+    public static Boolean isPublicProperty(Object bean, String fieldName) {
+        if (isSetProperty(bean.getClass(), fieldName)
+                && isGetProperty(bean.getClass(), fieldName)) {
+            return true;
+        } else {
+            return false;
+        }
+    }
+
+    public static <T> Boolean isSetProperty(Class<T> cls, String fieldName) {
+        Method[] method = cls.getDeclaredMethods();
+        for (int i = 0; i < method.length; i++) {
+            if (method[i].getModifiers() == Modifier.PUBLIC
+                    && method[i].getName().equals(getMethodByProperty("set", fieldName))) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    public static <T> Boolean isGetProperty(Class<T> cls, String fieldName) {
+        Method[] method = cls.getDeclaredMethods();
+        for (int i = 0; i < method.length; i++) {
+            if (method[i].getModifiers() == Modifier.PUBLIC
+                    && method[i].getName().equals(getMethodByProperty("get", fieldName))) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    public static Object newInstance(String className) {
+        return Instance.newInstance(className);
+    }
+
+    public static <T> Object newInstance(Class<T> cls) {
+        return Instance.newInstance(cls);
+    }
+
+    public static Object newInstance(String className, Object[] args) {
+        return Instance.newInstance(className, args);
+    }
+
+    @SuppressWarnings("unchecked")
+    public static <T> T newInstance(Class<T> cls, Object[] args) {
+        return (T) Instance.newInstance(cls, args);
+    }
+
+    public static Object invokeMethod(Object bean, String methodName, Object[] args)
+            throws Exception {
+        return MethodInvoke.invokeMethod(bean, methodName, args);
+    }
+
+    public static Object invokeMethod(Object bean, String methodName)
+            throws Exception {
+        return MethodInvoke.invokeMethod(bean, methodName);
+    }
+
+    public static Object invokeStaticMethod(Class<?> beanClass, String methodName,
+                                            Object[] args) throws Exception {
+        return MethodInvoke.invokeMethod(beanClass, methodName, args);
+    }
+
+    public static Object invokeStaticMethod(Class<?> beanClass, String methodName) throws Exception {
+        return MethodInvoke.invokeStaticMethod(beanClass, methodName);
+    }
+
+    public static Map<?, ?> toMap(Object bean) {
+        return BeanConvert.bean2Map(bean);
+    }
+
+    public static Object fillBean(Object bean, HashMap<?, ?> valueMap) {
+        return BeanConvert.map2Bean(bean, valueMap);
+    }
+
+    public static Map<String, String> getFields(Class<? extends Object> cls) {
+        Field[] flds = cls.getDeclaredFields();
+        Map<String, String> map = new HashMap<String, String>();
+        for (int i = 0; i < flds.length; i++) {
+            String name = flds[i].getName();
+            map.put(name, flds[i].getType().getName());
+        }
+        return map;
+    }
+
+    public static Map<String, String> getFields(Object bean) {
+        return getFields(bean.getClass());
+    }
+
+    public static Map<String, String> getPropertyFields(Class<? extends Object> cls) {
+        Field[] flds = cls.getDeclaredFields();
+        Map<String, String> map = new HashMap<String, String>();
+        for (int i = 0; i < flds.length; i++) {
+            String fieldName = flds[i].getName();
+            if (isPublicProperty(cls, fieldName)) {
+                map.put(flds[i].getName(), flds[i].getType().getName());
+            }
+        }
+        return map;
+    }
+
+    public static Map<String, String> getPropertyFields(Object bean) {
+        return getPropertyFields(bean.getClass());
+    }
+
+    public static <T> boolean isEmpty(T entity, Field field) {
+        return !isNotEmpty(entity, field);
+    }
+
+    public static <T> boolean isNotEmpty(T entity, Field field) {
+        boolean isFieldNotEmpty = true;
+        String fieldType = field.getType().getName();
+        Object value = BeanUtil.get(entity, field.getName());
+        if (value == null) {
+            return false;
+        }
+        String fillValue = value.toString();
+        if ("java.lang.String".equals(fieldType)) {
+            if (String.valueOf(fillValue) == null) {
+                isFieldNotEmpty = false;
+            }
+        } else if ("int".equals(fieldType)) {
+            if (Integer.parseInt(fillValue) == 0) {
+                isFieldNotEmpty = false;
+            }
+        } else if ("long".equals(fieldType)) {
+            if (Long.parseLong(fillValue) == 0) {
+                isFieldNotEmpty = false;
+            }
+        } else if ("java.lang.Long".equals(fieldType)) {
+            if (Long.parseLong(fillValue) == 0) {
+                isFieldNotEmpty = false;
+            }
+        } else if ("double".equals(fieldType)) {
+            if (Double.valueOf(fillValue) == 0.0d) {
+                isFieldNotEmpty = false;
+            }
+        } else if ("float".equals(fieldType)) {
+            if (Float.parseFloat(fillValue) == 0.0f) {
+                isFieldNotEmpty = false;
+            }
+        } else if ("char".equals(fieldType)) {
+            if (Character.valueOf(fillValue.charAt(0)) == '\u0000') {
+                isFieldNotEmpty = false;
+            }
+        } else if ("boolean".equals(fieldType)) {
+            value = Boolean.parseBoolean(fillValue);
+        } else if ("short".equals(fieldType)) {
+            if (Short.parseShort(fillValue) == 0) {
+                isFieldNotEmpty = false;
+            }
+        } else if ("byte".equals(fieldType)) {
+            if (Byte.parseByte(fillValue) == 0) {
+                isFieldNotEmpty = false;
+            }
+        }
+
+        LogFactory.getLog(BeanUtil.class).debug("isFieldNotEmpty() fieldName : " + field.getName() + ", fieldType : " + fieldType + ", Value : " + fillValue + ", isFieldNotEmpty : " + isFieldNotEmpty);
+
+        return isFieldNotEmpty;
+    }
+
+    public static void displayValues(Object bean) {
+        Field[] flds = bean.getClass().getDeclaredFields();
+        LogFactory.getLog(BeanUtil.class).debug("displayValues() *******************************************");
+        LogFactory.getLog(BeanUtil.class).debug("displayValues() " + bean.getClass().getName());
+        for (int i = 0; i < flds.length; i++) {
+            String name = flds[i].getName();
+            if (isGetProperty(bean.getClass(), name)) {
+                LogFactory.getLog(BeanUtil.class).debug("displayValues() Field " + (i + 1) + " : " + name + " = " + BeanUtil.get(bean, name));
+            }
+        }
+
+        LogFactory.getLog(BeanUtils.class).debug("displayValues() *******************************************");
+
+    }
+
+    public static <T> void beanClone(T target, T origin) {
+        Field[] flds = target.getClass().getDeclaredFields();
+        for (int i = 0; i < flds.length; i++) {
+            String name = flds[i].getName();
+            if (isPublicProperty(origin, name)) {
+                if (get(origin, name) != null) {
+                    set(target, name, get(origin, name));
+                }
+            }
+        }
+    }
+
+    public static Class<?>[] getMethodParameterTypes(Class<?> c, String methodName) {
+        Method[] methods = c.getMethods();
+        for (Method method : methods) {
+            Class<?>[] parameterTypes = method.getParameterTypes();
+            if (method.getName().equals(methodName)) {
+                return parameterTypes;
+            }
+        }
+        return null;
+    }
+
+    public static String getMethodByProperty(String getOrSet, String property) {
+        String methodName = getOrSet + (
+                property.length() == 1 ?
+                        (Character.toUpperCase(property.charAt(0)) + "") :
+                        Character.toUpperCase(
+                                property.charAt(0)) + property.substring(1));
+        return methodName;
+    }
+
+}
