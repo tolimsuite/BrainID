@@ -1,0 +1,54 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="cn.tolim.brainid.communal.data.synchronizer.mapper.SynchroAssociationMapper">
+
+    <resultMap id="synchroAssociationMap" type="SynchroAssociation">
+        <id column="id" property="id"/>
+        <result column="syncid" property="syncId"/>
+        <result column="name" property="name"/>
+        <result column="objecttype" property="objectType"/>
+        <result column="targetfield" property="targetField"/>
+        <result column="targetfieldname" property="targetFieldName"/>
+        <result column="sourcefield" property="sourceField"/>
+        <result column="sourcefieldname" property="sourceFieldName"/>
+        <result column="description" property="description"/>
+        <result column="createuser" property="createUser"/>
+        <result column="createtime" property="createTime"/>
+        <result column="updateuser" property="updateUser"/>
+        <result column="updatetime" property="updateTime"/>
+        <result column="instid" property="instId"/>
+    </resultMap>
+
+    <delete id="deleteFieldMapById">
+        delete
+        from brainid_synchro_association
+        where id = #{id}
+    </delete>
+
+    <delete id="deleteFiledMapBySyncId">
+        delete
+        from brainid_synchro_association
+        where syncid = #{syncId}
+    </delete>
+
+    <delete id="deleteBySyncIdAndObjectType">
+        delete
+        from brainid_synchro_association
+        where syncid = #{syncId}
+          and objecttype = #{objectType}
+    </delete>
+
+    <select id="findBySyncIdAndObjectType" parameterType="map" resultMap="synchroAssociationMap">
+        select *
+        from brainid_synchro_association
+        where syncid = #{syncId}
+          and objecttype = #{objectType}
+    </select>
+
+    <select id="findBySyncId" parameterType="map" resultMap="synchroAssociationMap">
+        select *
+        from brainid_synchro_association
+        where syncid = #{syncId}
+    </select>
+
+</mapper>

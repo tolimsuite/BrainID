@@ -1,0 +1,328 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="cn.tolim.brainid.communal.data.idm.mapper.GroupMemberMapper">
+
+    <sql id="where_statement">
+        <if test="id != null and id != ''">
+            and id = #{id}
+        </if>
+        <if test="name != null and name != ''">
+            and name = #{name}
+        </if>
+    </sql>
+
+    <select id="memberIn" parameterType="GroupMember" resultType="GroupMember">
+        select distinct
+        gm.id,
+        u.username,
+        u.usertype,
+        u.windowsaccount,
+
+        u.displayname ,
+        u.nickname ,
+        u.namezhspell,
+        u.namezhshortspell,
+        u.givenname ,
+        u.middlename ,
+        u.familyname ,
+
+        u.gender,
+
+        u.authntype,
+        u.mobile,
+        u.email,
+        u.workemail,
+        u.workphonenumber,
+
+        u.employeenumber,
+        u.division,
+        u.costcenter,
+        u.organization,
+        u.departmentid,
+        u.department,
+        u.jobtitle,
+        u.joblevel,
+
+        gm.createddate,
+
+        u.status
+        from
+        brainid_userinfo u,
+        brainid_groups g,
+        brainid_group_member gm
+        where u.instid = #{instId}
+        and g.instid = #{instId}
+        and gm.instid = #{instId}
+        <if test="groupId != null and groupId != ''">
+            and gm.groupid = #{groupId}
+            and g.id = #{groupId}
+        </if>
+        <if test="groupName != null and groupName != ''">
+            and g.groupname = #{groupName}
+        </if>
+        <if test="username != null and username != ''">
+            and u.username = #{username}
+        </if>
+        <if test="displayName != null and displayName != ''">
+            and u.displayname like concat('%',#{displayName},'%')
+        </if>
+        and gm.type in( 'USER','USER-DYNAMIC')
+        and gm.groupid = g.id
+        and gm.memberid = u.id
+    </select>
+
+    <select id="memberNotIn" parameterType="GroupMember" resultType="GroupMember">
+        select distinct
+        u.id,
+        u.username,
+        u.usertype,
+        u.windowsaccount,
+
+        u.displayname ,
+        u.nickname ,
+        u.namezhspell,
+        u.namezhshortspell,
+        u.givenname ,
+        u.middlename ,
+        u.familyname ,
+
+        u.gender,
+
+        u.authntype,
+        u.mobile,
+        u.email,
+        u.workemail,
+        u.workphonenumber,
+
+        u.employeenumber,
+        u.division,
+        u.costcenter,
+        u.organization,
+        u.departmentid,
+        u.department,
+        u.jobtitle,
+        u.joblevel,
+
+        u.createdby,
+        u.createddate,
+        u.modifiedby,
+        u.modifieddate,
+
+        u.status
+        from
+        brainid_userinfo u
+        where
+        u.instid = #{instId}
+        and u.status = 1
+        and
+        u.id not in(
+        select gm.memberid
+        from brainid_groups g,brainid_group_member gm
+        where 1 = 1
+        and g.instid = #{instId}
+        and gm.instid = #{instId}
+        and g.status = 1
+        <if test="groupId != null and groupId != ''">
+            and gm.groupid = #{groupId}
+            and g.id = #{groupId}
+        </if>
+        <if test="groupName != null and groupName != ''">
+            and g.groupname = #{groupName}
+        </if>
+        and gm.type in( 'USER','USER-DYNAMIC')
+        and gm.groupid = g.id
+        )
+        <if test="username != null and username != ''">
+            and u.username = #{username}
+        </if>
+        <if test="displayName != null and displayName != ''">
+            and u.displayname like concat('%',#{displayName},'%')
+        </if>
+    </select>
+
+    <select id="noMember" parameterType="GroupMember" resultType="Groups">
+        select distinct
+        g.*
+        from
+        brainid_groups g
+        where
+        g.instid = #{instId}
+        and g.status = 1
+        and
+        g.id not in(
+        select
+        gm.groupid
+        from brainid_group_member gm, brainid_userinfo u
+        where gm.instid = #{instId}
+        and u.instid = #{instId}
+        and u.status = 1
+        and gm.memberid = u.id
+        <if test="username != null and username != ''">
+            and u.username = #{username}
+        </if>
+        <if test="memberId != null and memberId != ''">
+            and gm.memberid = #{memberId}
+        </if>
+        )
+        <if test="groupName != null and groupName != ''">
+            and g.groupname = #{groupName}
+        </if>
+    </select>
+
+    <update id="addDynamicMember" parameterType="Groups">
+        insert into brainid_group_member(
+        id,
+        groupid,
+        memberid,
+        type,
+        instid
+        )
+        select
+        concat(#{id},u.id) id,
+        #{id} groupid,
+        u.id memberid,
+        'USER-DYNAMIC' TYPE,
+        #{instId} instid
+        from brainid_userinfo u
+        where u.instid = #{instId}
+        and u.status = 1
+        and not exists(
+        select 1 from brainid_group_member gm
+        where gm.instid=#{instId}
+        and gm.groupid=#{id}
+        and gm.memberid=u.id
+        and gm.type='USER-DYNAMIC'
+        )
+        <if test="orgIds != null and orgIds.size() > 0">
+            and u.departmentid in (
+            <foreach collection="orgIds" item="item" separator=",">
+                &#35;{item}
+            </foreach>
+            )
+        </if>
+        on conflict (groupid, memberid, type) do nothing
+    </update>
+
+    <delete id="deleteDynamicMember" parameterType="Groups">
+        delete from brainid_group_member gm
+        where type = 'USER-DYNAMIC'
+        and gm.groupid=#{id}
+        and gm.instid=#{instId}
+        and not exists(
+        select 1
+        from brainid_userinfo u
+        where 1 = 1
+        and u.id=gm.memberid
+        and u.instid=#{instId}
+        and u.status = 1
+        <if test="orgIds != null and orgIds.size() > 0">
+            and u.departmentid in (
+            <foreach collection="orgIds" item="item" separator=",">
+                &#35;{item}
+            </foreach>
+            )
+        </if>
+        )
+    </delete>
+
+    <select id="queryMemberByGroupId" parameterType="string" resultType="UserInfo">
+        select distinct u.id,
+                        u.username,
+                        u.usertype,
+                        u.windowsaccount,
+
+                        u.displayname,
+                        u.nickname,
+                        u.namezhspell,
+                        u.namezhshortspell,
+                        u.givenname,
+                        u.middlename,
+                        u.familyname,
+
+                        u.gender,
+
+                        u.authntype,
+                        u.mobile,
+                        u.email,
+                        u.workemail,
+                        u.workphonenumber,
+
+                        u.employeenumber,
+                        u.division,
+                        u.costcenter,
+                        u.organization,
+                        u.departmentid,
+                        u.department,
+                        u.jobtitle,
+                        u.joblevel,
+                        gm.createddate,
+                        u.status
+        from brainid_userinfo u,
+             brainid_groups g,
+             brainid_group_member gm
+        where gm.groupid = #{value}
+          and g.id = #{value}
+          and gm.type in ('USER', 'USER-DYNAMIC')
+          and gm.groupid = g.id
+          and gm.memberid = u.id
+    </select>
+
+    <select id="queryMemberByGroupIdAndInstId" resultType="UserInfo">
+        select distinct u.id,
+                        u.username,
+                        u.usertype,
+                        u.windowsaccount,
+
+                        u.displayname,
+                        u.nickname,
+                        u.namezhspell,
+                        u.namezhshortspell,
+                        u.givenname,
+                        u.middlename,
+                        u.familyname,
+
+                        u.gender,
+
+                        u.authntype,
+                        u.mobile,
+                        u.email,
+                        u.workemail,
+                        u.workphonenumber,
+
+                        u.employeenumber,
+                        u.division,
+                        u.costcenter,
+                        u.organization,
+                        u.departmentid,
+                        u.department,
+                        u.jobtitle,
+                        u.joblevel,
+                        gm.createddate,
+                        u.status
+        from brainid_userinfo u,
+             brainid_groups g,
+             brainid_group_member gm
+        where gm.groupid = #{groupId}
+          and g.id = #{groupId}
+          and u.instid = #{instId}
+          and g.instid = #{instId}
+          and gm.instid = #{instId}
+          and gm.type in ('USER', 'USER-DYNAMIC')
+          and gm.groupid = g.id
+          and gm.memberid = u.id
+    </select>
+
+    <delete id="deleteByGroupId" parameterType="string">
+        delete
+        from brainid_group_member gm
+        where gm.groupid = #{value}
+    </delete>
+
+    <delete id="deleteByGroupIdAndInstId">
+        delete
+        from brainid_group_member gm
+        where gm.groupid = #{groupId}
+          and gm.instid = #{instId}
+    </delete>
+
+</mapper>

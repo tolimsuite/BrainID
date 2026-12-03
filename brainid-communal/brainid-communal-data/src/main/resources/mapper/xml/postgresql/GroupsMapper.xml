@@ -1,0 +1,60 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="cn.tolim.brainid.communal.data.idm.mapper.GroupsMapper">
+
+    <sql id="where_statement">
+        <if test="id != null and id != ''">
+            and id = #{id}
+        </if>
+        <if test="groupName != null and groupName != ''">
+            and groupname like concat('%',#{groupName},'%')
+        </if>
+    </sql>
+
+    <select id="fetchPageResults" parameterType="Groups" resultType="Groups">
+        select
+        *
+        from
+        brainid_groups
+        where instid = #{instId}
+        <include refid="where_statement"/>
+    </select>
+
+    <select id="queryDynamic" parameterType="Groups" resultType="Groups">
+        select
+        *
+        from
+        brainid_groups
+        where instid = #{instId}
+        and category = 'dynamic'
+        <include refid="where_statement"/>
+    </select>
+
+    <select id="queryByUserId" parameterType="string" resultType="Groups">
+        select distinct g.*
+        from brainid_userinfo u,
+             brainid_groups g,
+             brainid_group_member gm
+        where gm.memberid = #{value}
+          and u.id = #{value}
+          and gm.type in ('USER', 'USER-DYNAMIC')
+          and gm.groupid = g.id
+          and gm.memberid = u.id
+    </select>
+
+    <select id="queryByUserIdAndInstId" resultType="Groups">
+        select distinct g.*
+        from brainid_userinfo u,
+             brainid_groups g,
+             brainid_group_member gm
+        where u.instid = #{instId}
+          and g.instid = #{instId}
+          and gm.instid = #{instId}
+          and gm.memberid = #{userId}
+          and u.id = #{userId}
+          and gm.type in ('USER', 'USER-DYNAMIC')
+          and gm.groupid = g.id
+          and gm.memberid = u.id
+    </select>
+
+</mapper>

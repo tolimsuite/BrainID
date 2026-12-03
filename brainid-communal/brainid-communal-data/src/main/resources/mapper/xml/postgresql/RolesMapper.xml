@@ -1,0 +1,61 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="cn.tolim.brainid.communal.data.permissions.mapper.RolesMapper">
+
+    <sql id="where_statement">
+        <if test="id != null and id != ''">
+            and id = #{id}
+        </if>
+        <if test="roleName != null and roleName != ''">
+            and rolename like concat('%',#{roleName},'%')
+        </if>
+    </sql>
+
+    <select id="queryDynamicRoles" parameterType="Roles" resultType="Roles">
+        select
+        *
+        from
+        brainid_roles
+        where instid = #{instId}
+        and category = 'dynamic'
+        <include refid="where_statement"/>
+    </select>
+
+    <select id="fetchPageResults" parameterType="Roles" resultType="Roles">
+        select
+        *
+        from
+        brainid_roles
+        where
+        instid = #{instId}
+        <include refid="where_statement"/>
+    </select>
+
+    <select id="queryRolesByUserId" parameterType="string" resultType="Roles">
+        select distinct r.*
+        from brainid_userinfo u,
+             brainid_roles r,
+             brainid_role_member rm
+        where rm.memberid = #{value}
+          and u.id = #{value}
+          and rm.type in ('USER', 'USER-DYNAMIC')
+          and rm.roleid = r.id
+          and rm.memberid = u.id
+    </select>
+
+    <select id="queryRolesByUserIdAndInstId" resultType="Roles">
+        select distinct r.*
+        from brainid_userinfo u,
+             brainid_roles r,
+             brainid_role_member rm
+        where u.instid = #{instId}
+          and r.instid = #{instId}
+          and rm.instid = #{instId}
+          and rm.memberid = #{userId}
+          and u.id = #{userId}
+          and rm.type in ('USER', 'USER-DYNAMIC')
+          and rm.roleid = r.id
+          and rm.memberid = u.id
+    </select>
+
+</mapper>

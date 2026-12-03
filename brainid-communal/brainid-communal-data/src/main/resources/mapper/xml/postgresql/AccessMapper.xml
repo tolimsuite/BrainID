@@ -1,0 +1,153 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="cn.tolim.brainid.communal.data.access.mapper.AccessMapper">
+
+    <resultMap id="accessAppResultMap" type="Access">
+        <id property="id" column="id"/>
+        <result property="groupId" column="groupid"/>
+        <result property="groupName" column="groupname"/>
+        <result property="appId" column="appid"/>
+        <result property="appName" column="appname"/>
+        <result property="instId" column="instid"/>
+        <result property="icon" column="icon"/>
+        <result property="loginUrl" column="loginurl"/>
+        <result property="protocol" column="protocol"/>
+        <result property="category" column="category"/>
+        <result property="description" column="description"/>
+        <result property="vendor" column="vendor"/>
+        <result property="vendorUrl" column="vendorurl"/>
+        <result property="subjectType" column="subject_type"/>
+        <result property="subjectId" column="subject_id"/>
+        <result property="includeDescendants" column="include_descendants"/>
+        <result property="status" column="status"/>
+    </resultMap>
+
+    <sql id="where_statement">
+        <if test="id != null and id != ''">
+            and apps.id = #{id}
+        </if>
+        <if test="appName != null and appName != ''">
+            and apps.appname like concat('%',#{appName},'%')
+        </if>
+        <if test="protocol != null and protocol != ''">
+            and apps.protocol = #{protocol}
+        </if>
+        <if test="category != null and category != ''">
+            and apps.category = #{category}
+        </if>
+    </sql>
+
+    <sql id="accessSubjectPredicate">
+        <choose>
+            <when test="subjectType != null and subjectType != ''">
+                and p.subject_type = #{subjectType}
+                <choose>
+                    <when test="subjectType == 'ORG'">
+                        <if test="subjectId != null and subjectId != ''">
+                            and exists (
+                                select 1
+                                from brainid_organizations target
+                                join brainid_organizations granted
+                                  on granted.id = p.subject_id
+                                 and granted.instid = p.instid
+                                where target.id = #{subjectId}
+                                  and target.instid = #{instId}
+                                  and (
+                                      target.id = granted.id
+                                      or (
+                                          #{includeDescendants} = 1
+                                          and p.include_descendants = 1
+                                          and btrim(granted.codepath, '/') != ''
+                                          and btrim(target.codepath, '/') != ''
+                                          and (
+                                              target.codepath = rtrim(granted.codepath, '/')
+                                              or target.codepath like rtrim(granted.codepath, '/') || '/%'
+                                          )
+                                      )
+                                  )
+                            )
+                        </if>
+                    </when>
+                    <otherwise>
+                        <if test="subjectId != null and subjectId != ''">
+                            and p.subject_id = #{subjectId}
+                        </if>
+                    </otherwise>
+                </choose>
+            </when>
+            <when test="subjectId != null and subjectId != ''">
+                and p.subject_type = 'GROUP'
+                and p.subject_id = #{subjectId}
+            </when>
+            <when test="groupId != null and groupId != ''">
+                and p.subject_type = 'GROUP'
+                and p.subject_id = #{groupId}
+            </when>
+        </choose>
+    </sql>
+
+    <select id="appsInGroup" parameterType="Access" resultMap="accessAppResultMap">
+        select
+        p.id,
+        p.groupid,
+        r.groupname,
+        apps.id appid,
+        apps.appname,
+        apps.icon,
+        apps.loginurl,
+        apps.protocol,
+        apps.category,
+        apps.description,
+        apps.vendor,
+        apps.vendorurl,
+        p.instid,
+        p.subject_type,
+        p.subject_id,
+        p.include_descendants,
+        p.status
+        from brainid_apps apps
+        join brainid_access p
+          on p.instid = apps.instid
+         and p.status = 1
+         and p.appid = apps.id
+        left join brainid_groups r
+          on p.subject_type = 'GROUP'
+         and r.id = p.subject_id
+         and r.instid = p.instid
+        where apps.instid = #{instId}
+        and apps.status = 1
+        <include refid="accessSubjectPredicate"/>
+        <include refid="where_statement"/>
+    </select>
+
+    <select id="appsNotInGroup" parameterType="Access" resultMap="accessAppResultMap">
+        select
+        apps.id,
+        apps.id appid,
+        apps.appname,
+        apps.icon,
+        apps.loginurl,
+        apps.protocol,
+        apps.category,
+        apps.description,
+        apps.vendor,
+        apps.vendorurl,
+        apps.instid,
+        apps.status
+        from brainid_apps apps
+        where apps.instid = #{instId}
+        and apps.status = 1
+        <if test="(subjectType != null and subjectType != '') or (subjectId != null and subjectId != '') or (groupId != null and groupId != '')">
+            and not exists (
+                select 1
+                from brainid_access p
+                where p.instid = apps.instid
+                and p.status = 1
+                and p.appid = apps.id
+                <include refid="accessSubjectPredicate"/>
+            )
+        </if>
+        <include refid="where_statement"/>
+    </select>
+
+</mapper>

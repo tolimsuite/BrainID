@@ -1,0 +1,76 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="cn.tolim.brainid.communal.data.authz.mapper.AuthzResourceMapper">
+
+    <select id="queryGroupsByMembers" parameterType="QueryGroupMembersDto" resultType="Groups">
+        select distinct mg.*
+        from brainid_groups mg
+        join brainid_group_member mgm on mg.id = mgm.groupid
+        where mg.instid = #{instId}
+        and mgm.instid = #{instId}
+        and mg.status = 1
+        and (
+        mg.groupcode = 'ROLE_ALL_USER'
+        or mgm.memberid in(
+        <foreach collection="members" item="item" separator=",">
+            &#35;{item}
+        </foreach>
+        )
+        )
+    </select>
+
+    <select id="queryRolesByMembers" parameterType="QueryRoleMembersDto" resultType="Roles">
+        select distinct mr.*
+        from brainid_roles mr
+        join brainid_role_member mrm on mr.id = mrm.roleid
+        where mr.instid = #{instId}
+        and mrm.instid = #{instId}
+        and mr.status = 1
+        and mr.appid = #{appId}
+        and (
+        mr.rolecode = 'ROLE_ALL_USER'
+        or mrm.memberid in(
+        <foreach collection="members" item="item" separator=",">
+            &#35;{item}
+        </foreach>
+        )
+        )
+    </select>
+
+    <select id="queryResourcesByGroupId" parameterType="QueryAppResourceDto" resultType="Resources">
+        select distinct mr.*
+        from brainid_resources mr
+        join brainid_permission mp on mr.id = mp.resourceid
+        where mr.instid = #{instId}
+        and mp.instid = #{instId}
+        and mr.appid = mp.appid
+        and mr.appid = #{appId}
+        and mr.status = '1'
+        and mp.appid = #{appId}
+        and mp.status = 1
+        and mp.groupid in (
+        <foreach collection="groupIds" item="item" separator=",">
+            &#35;{item}
+        </foreach>
+        )
+    </select>
+
+    <select id="queryResourcesByRoleId" parameterType="QueryAppResourceDto" resultType="Resources">
+        select distinct mr.*
+        from brainid_resources mr
+        join brainid_permission_role mpr on mr.id = mpr.resourceid
+        where mr.instid = #{instId}
+        and mpr.instid = #{instId}
+        and mr.appid = mpr.appid
+        and mr.appid = #{appId}
+        and mr.status = '1'
+        and mpr.appid = #{appId}
+        and mpr.status = 1
+        and mpr.roleid in (
+        <foreach collection="roleIds" item="item" separator=",">
+            &#35;{item}
+        </foreach>
+        )
+    </select>
+
+</mapper>

@@ -1,0 +1,237 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="cn.tolim.brainid.communal.data.apps.mapper.AppsMapper">
+
+    <sql id="where_statement">
+        <if test="id != null and id != ''">
+            and id = #{id}
+        </if>
+        <if test="appName != null and appName != ''">
+            and appname like concat('%',#{appName},'%')
+        </if>
+        <if test="protocol != null and protocol != ''">
+            and protocol = #{protocol}
+        </if>
+        <if test="credential != null and credential != ''">
+            and credential = #{credential}
+        </if>
+        <if test="category != null and category != ''">
+            and category = #{category}
+        </if>
+        <if test="vendor != null and vendor != ''">
+            and vendor = #{vendor}
+        </if>
+
+    </sql>
+
+    <select id="fetchPageResults" parameterType="Apps" resultType="Apps">
+        select
+        *
+        from
+        brainid_apps
+        where instid = #{instId}
+        <include refid="where_statement"/>
+        order by sortindex
+    </select>
+
+    <insert id="insertApp" parameterType="Apps">
+        insert into brainid_apps(id,
+                             appname,
+                             icon,
+                             loginurl,
+                             protocol,
+                             category,
+                             secret,
+                             description,
+                             vendor,
+                             vendorurl,
+                             credential,
+                             sharedusername,
+                             sharedpassword,
+                             systemuserattr,
+                             isextendattr,
+                             extendattr,
+                             userpropertys,
+                             issignature,
+                             isadapter,
+                             adapterid,
+                             adaptername,
+                             adapter,
+                             principal,
+                             credentials,
+                             visible,
+                             sortindex,
+                             createdby,
+                             createddate,
+                             modifiedby,
+                             modifieddate,
+                             status,
+                             logouturl,
+                             logouttype,
+                             accessmode,
+                             datadefault,
+                             instid)
+        values (#{id},
+                &#35;{appName},
+                &#35;{icon},
+                &#35;{loginUrl},
+                &#35;{protocol},
+                &#35;{category},
+                &#35;{secret},
+                &#35;{description},
+                &#35;{vendor},
+                &#35;{vendorUrl},
+                &#35;{credential},
+                &#35;{sharedUsername},
+                &#35;{sharedPassword},
+                &#35;{systemUserAttr},
+                &#35;{isExtendAttr},
+                &#35;{extendAttr},
+                &#35;{userPropertys},
+                &#35;{isSignature},
+                &#35;{isAdapter},
+                &#35;{adapterId},
+                &#35;{adapterName},
+                &#35;{adapter},
+                &#35;{principal},
+                &#35;{credentials},
+                &#35;{visible},
+                &#35;{sortIndex},
+                &#35;{createdBy},
+                &#35;{createdDate},
+                &#35;{modifiedBy},
+                &#35;{modifiedDate},
+                &#35;{status},
+                &#35;{logoutUrl},
+                &#35;{logoutType},
+                coalesce(&#35;{accessMode}, 'RESTRICTED'),
+                coalesce(&#35;{dataDefault}, 'NONE'),
+                &#35;{instId})
+    </insert>
+
+    <update id="updateApp" parameterType="Apps">
+        update brainid_apps
+        <set>
+        <if test="appName != null">
+            appname = #{appName},
+        </if>
+        <if test="icon != null">
+            icon = #{icon},
+        </if>
+        <if test="loginUrl != null">
+            loginurl = #{loginUrl},
+        </if>
+        <if test="protocol != null">
+            protocol = #{protocol},
+        </if>
+        <if test="category != null">
+            category = #{category},
+        </if>
+        <if test="secret != null">
+            secret = #{secret},
+        </if>
+        <if test="description != null">
+            description = #{description},
+        </if>
+        <if test="vendor != null">
+            vendor = #{vendor},
+        </if>
+        <if test="vendorUrl != null">
+            vendorurl = #{vendorUrl},
+        </if>
+        <if test="credential != null">
+            credential = #{credential},
+        </if>
+        <if test="sharedUsername != null">
+            sharedusername = #{sharedUsername},
+        </if>
+        <if test="sharedPassword != null">
+            sharedpassword = #{sharedPassword},
+        </if>
+        <if test="systemUserAttr != null">
+            systemuserattr = #{systemUserAttr},
+        </if>
+        <if test="userPropertys != null">
+            userpropertys = #{userPropertys},
+        </if>
+        <if test="isSignature != null">
+            issignature = #{isSignature},
+        </if>
+        <if test="adapter != null">
+            isadapter = #{isAdapter},
+            adapterid = #{adapterId},
+            adaptername = #{adapterName},
+            adapter = #{adapter},
+        </if>
+        <if test="principal != null">
+            principal = #{principal},
+        </if>
+        <if test="credentials != null">
+            credentials = #{credentials},
+        </if>
+        <if test="visible != null">
+            visible = #{visible},
+        </if>
+        <if test="sortIndex != null">
+            sortindex = #{sortIndex},
+        </if>
+        <if test="modifiedBy != null">
+            modifiedby = #{modifiedBy},
+        </if>
+        <if test="modifiedDate != null">
+            modifieddate = #{modifiedDate},
+        </if>
+        <if test="status != null">
+            status = #{status},
+        </if>
+        <if test="logoutUrl != null">
+            logouturl = #{logoutUrl},
+        </if>
+        <if test="logoutType != null">
+            logouttype = #{logoutType},
+        </if>
+        <if test="accessMode != null">
+            accessmode = #{accessMode},
+        </if>
+        <if test="dataDefault != null">
+            datadefault = #{dataDefault},
+        </if>
+        </set>
+        where
+        ID = #{id}
+    </update>
+
+    <select id="queryMyApps" parameterType="UserApps" resultType="UserApps">
+        select distinct
+        app.*
+        from
+        brainid_apps app,brainid_group_privileges gp,brainid_groups g
+        where
+        app.id=gp.appid
+        and gp.groupid=g.id
+        and app.instid = #{instId}
+        and gp.instid = #{instId}
+        and g.instid = #{instId}
+        and app.visible != 0
+        and (
+        g.id='ROLE_ALL_USER'
+        or g.id in(
+        select
+        gm.groupid
+        from
+        brainid_group_member gm,brainid_userinfo u
+        where gm.memberid = u.id
+        <if test="userId != null and userId != ''">
+            and u.id = #{userId}
+        </if>
+        <if test="username != null and username != ''">
+            and u.username = #{username}
+        </if>
+        )
+        )
+        <if test="appName != null and appName != ''">
+            and app.appname = #{appName}
+        </if>
+        order by sortindex
+    </select>
+</mapper>

@@ -1,0 +1,131 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="cn.tolim.brainid.communal.data.report.mapper.ReportMapper">
+
+    <select id="analysisDayCount" parameterType="InstDto" resultType="Integer">
+        select count(id) reportcount
+        from brainid_history_login
+        where instid = #{instId}
+          and date(logintime) = current_date
+    </select>
+
+    <select id="analysisMonthCount" parameterType="InstDto" resultType="Integer">
+        select count(id) reportcount
+        from brainid_history_login
+        where instid = #{instId}
+          and date(logintime) > (current_date - interval '30 day')
+    </select>
+
+    <select id="analysisNewUsers" parameterType="InstDto" resultType="Integer">
+        select count(*) reportcount
+        from brainid_userinfo
+        where instid = #{instId}
+          and to_char(createddate, 'YYYY-MM') = to_char(current_date, 'YYYY-MM')
+    </select>
+
+    <select id="analysisOnlineUsers" parameterType="InstDto" resultType="Integer">
+        select count(*) reportcount
+        from brainid_history_login
+        where instid = #{instId}
+          and sessionstatus = 1
+    </select>
+
+    <select id="analysisActiveUsers" parameterType="InstDto" resultType="Integer">
+        select count(*) reportcount
+        from brainid_userinfo
+        where instid = #{instId}
+          and date(lastlogintime) > (current_date - interval '30 day')
+    </select>
+
+    <select id="analysisDayHour" parameterType="InstDto" resultType="Map">
+        select count(id)                  reportcount,
+               to_char(logintime, 'HH24') reportstring
+        from brainid_history_login
+        where instid = #{instId}
+          and date(logintime) = current_date
+        group by reportstring
+        order by reportstring
+    </select>
+
+    <select id="analysisMonth" parameterType="InstDto" resultType="Map">
+        select count(id)       reportcount,
+               date(logintime) reportstring
+        from brainid_history_login
+        where instid = #{instId}
+          and date(logintime) > (current_date - interval '30 day')
+        group by reportstring
+        order by reportstring
+    </select>
+
+    <select id="analysisBrowser" parameterType="InstDto" resultType="Map">
+        select count(id)                  reportcount,
+               coalesce(browser, 'Other') reportstring
+        from brainid_history_login
+        where instid = #{instId}
+          and date(logintime) &gt; (current_date - interval '30 day')
+        group by reportstring
+        order by reportcount desc
+    </select>
+
+    <select id="analysisApp" parameterType="InstDto" resultType="Map">
+        select count(id) reportcount,
+               appname
+        from brainid_history_login_apps
+        where instid = #{instId}
+          and date(logintime) &gt; (current_date - interval '30 day')
+        group by appname
+        order by reportcount desc
+    </select>
+
+    <select id="totalUsers" parameterType="InstDto" resultType="Integer">
+        select count(*) reportcount
+        from brainid_userinfo
+        where instid = #{instId}
+          and status = 1
+    </select>
+
+    <select id="totalDepts" parameterType="InstDto" resultType="Integer">
+        select count(*) reportcount
+        from brainid_organizations
+        where instid = #{instId}
+          and status = 1
+    </select>
+
+    <select id="totalApps" parameterType="InstDto" resultType="Integer">
+        select count(*) reportcount
+        from brainid_apps
+        where instid = #{instId}
+          and status = 1
+    </select>
+
+    <select id="totalGroups" parameterType="InstDto" resultType="Integer">
+        select count(*) reportcount
+        from brainid_groups
+        where instid = #{instId}
+          and status = 1
+    </select>
+
+    <select id="analysisProvince" parameterType="InstDto" resultType="Map">
+        select count(id)                   as reportcount,
+               coalesce(province, 'Other') as reportstring
+        from brainid_history_login
+        where instid = #{instId}
+          and logintime > current_date - interval '31 day'
+          and province != ''
+        group by reportstring
+        order by reportcount desc
+        limit 1000
+    </select>
+
+    <select id="analysisCountry" parameterType="InstDto" resultType="Map">
+        select count(id)                  as reportcount,
+               coalesce(country, 'Other') as reportstring
+        from brainid_history_login
+        where instid = #{instId}
+          and logintime > current_date - interval '31 day'
+          and country != ''
+        group by reportstring
+        order by reportcount desc
+        limit 1000
+    </select>
+</mapper>

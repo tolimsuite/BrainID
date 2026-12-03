@@ -1,0 +1,114 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="cn.tolim.brainid.communal.data.authz.grant.EffectiveGrantMapper">
+
+    <resultMap id="effectiveGrantRowMap"
+               type="cn.tolim.brainid.communal.data.authz.grant.EffectiveGrantRow">
+        <result column="source_type" property="sourceType"/>
+        <result column="source_id" property="sourceId"/>
+        <result column="source_code" property="sourceCode"/>
+        <result column="source_name" property="sourceName"/>
+        <result column="resource_code" property="resourceCode"/>
+        <result column="resource_name" property="resourceName"/>
+        <result column="resource_type" property="resourceType"/>
+    </resultMap>
+
+    <select id="findEffectiveGrants" resultMap="effectiveGrantRowMap">
+        with subject_roles as (
+            select rm.roleid as source_id,
+                   coalesce(r.rolecode, r.id) as source_code,
+                   r.rolename as source_name
+            from brainid_role_member rm
+            join brainid_roles r
+              on r.id = rm.roleid
+             and r.instid = rm.instid
+            where rm.instid = #{instId}
+              and rm.memberid = #{userId}
+              and rm.type in ('USER', 'USER-DYNAMIC')
+              and r.status = 1
+              and r.appid = #{appId}
+            union
+            select r.id,
+                   coalesce(r.rolecode, r.id),
+                   r.rolename
+            from brainid_roles r
+            where r.instid = #{instId}
+              and r.appid = #{appId}
+              and r.status = 1
+              and r.rolecode = 'ROLE_ALL_USER'
+        ),
+        subject_groups as (
+            select gm.groupid as source_id,
+                   coalesce(g.groupcode, g.id) as source_code,
+                   g.groupname as source_name
+            from brainid_group_member gm
+            join brainid_groups g
+              on g.id = gm.groupid
+             and g.instid = gm.instid
+            where gm.instid = #{instId}
+              and gm.memberid = #{userId}
+              and gm.type in ('USER', 'USER-DYNAMIC')
+              and g.status = 1
+            union
+            select g.id,
+                   coalesce(g.groupcode, g.id),
+                   g.groupname
+            from brainid_groups g
+            where g.instid = #{instId}
+              and g.status = 1
+              and g.groupcode = 'ROLE_ALL_USER'
+        )
+        select 'ROLE' as source_type,
+               sr.source_id,
+               sr.source_code,
+               sr.source_name,
+               res.permission as resource_code,
+               res.resourcename as resource_name,
+               res.resourcetype as resource_type
+        from subject_roles sr
+        join brainid_permission_role pr
+          on pr.roleid = sr.source_id
+         and pr.instid = #{instId}
+         and pr.appid = #{appId}
+         and pr.status = 1
+        join brainid_resources res
+          on res.id = pr.resourceid
+         and res.instid = #{instId}
+         and res.appid = #{appId}
+         and res.status = '1'
+        where res.permission is not null
+          and btrim(res.permission) &lt;&gt; ''
+
+        union all
+
+        select 'GROUP',
+               sg.source_id,
+               sg.source_code,
+               sg.source_name,
+               res.permission,
+               res.resourcename,
+               res.resourcetype
+        from subject_groups sg
+        join brainid_permission p
+          on p.groupid = sg.source_id
+         and p.instid = #{instId}
+         and p.appid = #{appId}
+         and p.status = 1
+        join brainid_resources res
+          on res.id = p.resourceid
+         and res.instid = #{instId}
+         and res.appid = #{appId}
+         and res.status = '1'
+        where res.permission is not null
+          and btrim(res.permission) &lt;&gt; ''
+
+        order by source_type,
+                 source_id,
+                 source_code,
+                 source_name,
+                 resource_code,
+                 resource_name,
+                 resource_type
+    </select>
+
+</mapper>

@@ -1,0 +1,39 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="cn.tolim.brainid.communal.data.organization.mapper.OrganizationsMapper">
+
+    <sql id="dao_where_statement">
+        <if test="id != null and id != ''">
+            and id = #{id}
+        </if>
+        <if test="name != null and name != '' ">
+            and name like concat('%',#{name},'%')
+        </if>
+        <if test="parentId != null and parentId != '' ">
+            and parentid = #{parentId}
+        </if>
+        <if test="parentName != null and parentName != ''">
+            and parentName like concat('%',#{parentName},'%')
+        </if>
+
+    </sql>
+
+    <select id="queryOrgs" parameterType="Organizations" resultType="Organizations">
+        select
+        *
+        from brainid_organizations
+        where instid = #{instId}
+        <include refid="dao_where_statement"/>
+        order by sortindex,id
+    </select>
+
+    <select id="fetchPageResults" parameterType="Organizations" resultType="Organizations">
+        select
+        *
+        from brainid_organizations
+        where instid = #{instId}
+        <include refid="dao_where_statement"/>
+        order by sortindex,id
+    </select>
+
+</mapper>
