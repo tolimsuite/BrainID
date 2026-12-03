@@ -133,8 +133,12 @@ brainid-web/
 │   │   ├── core/        # 类型、token 存储、envelope
 │   │   ├── http/        # Bearer axios 实例
 │   │   └── security/    # PKCE、重定向校验
-│   ├── i18n/            # zh-CN、en-US 资源与加载器
-│   └── config/          # 共享构建、Lint、TS 配置
+│   ├── i18n/
+│   │   ├── src/         # 翻译、回退、插值、Intl 格式化、资源加载
+│   │   └── test/
+│   └── share-utils/
+│       ├── src/         # 字符串、集合、格式化、异步、存储、校验
+│       └── test/
 ├── e2e/
 │   ├── sso.spec.ts
 │   └── mgpt.spec.ts
