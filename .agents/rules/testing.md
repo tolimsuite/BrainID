@@ -21,7 +21,8 @@ These rules apply to all test changes.
 - Keep tests deterministic and independent. Do not depend on execution order, wall-clock time,
   shared mutable files, or a live network.
 - Do not use `Thread.sleep` to wait for behavior. Use the project's async test facilities.
-- Use Testcontainers for database integration tests when production database behavior matters;
+- Database integration tests run against an externally provisioned PostgreSQL configured through
+  `BRAINID_TEST_DATABASE_URL`, `BRAINID_TEST_DATABASE_USERNAME` and `BRAINID_TEST_DATABASE_PASSWORD`;
   do not substitute H2 for semantics that only the production database provides.
 
 ## Assertions
