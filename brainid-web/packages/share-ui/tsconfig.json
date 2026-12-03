@@ -1,0 +1,12 @@
+{
+  "extends": "../../tsconfig.base.json",
+  "compilerOptions": {
+    "jsx": "react-jsx",
+    "types": [],
+    "paths": {
+      "@brainid/share-ui": ["./src/index.ts"],
+      "@brainid/share-ui/*": ["./src/*"]
+    }
+  },
+  "include": ["src", "test"]
+}

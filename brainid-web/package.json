@@ -10,15 +10,21 @@
   "scripts": {
     "openapi:generate": "npm run gen --workspace @brainid/api-client",
     "build:api-client": "npm run build --workspace @brainid/api-client",
+    "dev:sso": "npm run dev --workspace @brainid/sso",
+    "dev:mgpt": "npm run dev --workspace @brainid/mgpt",
     "lint": "eslint .",
     "lint:fix": "eslint . --fix",
     "format": "prettier --write .",
     "format:check": "prettier --check .",
     "test": "npm test --workspaces --if-present",
-    "typecheck": "npm run typecheck --workspaces --if-present"
+    "test:e2e": "playwright test",
+    "test:e2e:list": "playwright test --list",
+    "typecheck": "npm run typecheck --workspaces --if-present && tsc --noEmit -p tsconfig.json"
   },
   "devDependencies": {
     "@eslint/js": "^10.0.1",
+    "@playwright/test": "^1.65.2",
+    "@types/node": "^26.6.11",
     "eslint": "^10.16.0",
     "eslint-config-prettier": "^10.1.9",
     "globals": "^17.15.0",
