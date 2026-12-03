@@ -50,6 +50,7 @@ export * from './api/organizations-api';
 export * from './api/password-policy-api';
 export * from './api/permission-roles-api';
 export * from './api/permissions-api';
+export * from './api/qr-code-login-api';
 export * from './api/resources-api';
 export * from './api/role-members-api';
 export * from './api/roles-api';

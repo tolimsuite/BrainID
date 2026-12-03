@@ -38,6 +38,7 @@ api/organizations-api.ts
 api/password-policy-api.ts
 api/permission-roles-api.ts
 api/permissions-api.ts
+api/qr-code-login-api.ts
 api/resources-api.ts
 api/role-members-api.ts
 api/roles-api.ts
@@ -188,7 +189,9 @@ models/message-image-captcha.ts
 models/message-map-string-object.ts
 models/message-object.ts
 models/message-socials-provider.ts
+models/message-status.ts
 models/message-string.ts
+models/message-ticket.ts
 models/oauth-attribute-value.ts
 models/oauth-login-options.ts
 models/oauth-resource-attribute.ts
@@ -250,12 +253,14 @@ models/social-provider-query.ts
 models/social-provider.ts
 models/socials-provider.ts
 models/source.ts
+models/status.ts
 models/subject.ts
 models/sync-mapping.ts
 models/synchronizer-history.ts
 models/synchronizer-query.ts
 models/synchronizer.ts
 models/system-log.ts
+models/ticket.ts
 models/token.ts
 models/tree-attributes-view.ts
 models/tree-node-view.ts

@@ -5,6 +5,7 @@ import cn.tolim.brainid.communal.authentication.core.annotation.CurrentUser;
 import cn.tolim.brainid.communal.authentication.core.jwt.AuthJwt;
 import cn.tolim.brainid.communal.authentication.core.jwt.AuthTokenService;
 import cn.tolim.brainid.communal.authentication.provider.AbstractAuthenticationProvider;
+import cn.tolim.brainid.communal.authentication.social.service.QrCodeLoginService;
 import cn.tolim.brainid.communal.authentication.social.service.SocialSignOnProviderService;
 import cn.tolim.brainid.communal.authentication.social.service.SocialsAssociateService;
 import cn.tolim.brainid.communal.core.config.ApplicationConfig;
@@ -16,6 +17,7 @@ import cn.tolim.brainid.communal.data.idm.entity.UserInfo;
 import cn.tolim.brainid.communal.data.social.entity.SocialsAssociate;
 import cn.tolim.brainid.communal.data.social.entity.SocialsProvider;
 import jakarta.servlet.http.HttpServletRequest;
+import jakarta.servlet.http.HttpServletResponse;
 import org.apache.commons.lang3.StringUtils;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -26,19 +28,25 @@ import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 
+import java.io.IOException;
+
 @RestController
 @RequestMapping(value = "/logon/oauth20")
 public class SocialSignOnEndpoint extends AbstractSocialSignOnEndpoint {
     private static final Logger _logger = LoggerFactory.getLogger(SocialSignOnEndpoint.class);
+
+    private final QrCodeLoginService qrCodeLoginService;
 
     public SocialSignOnEndpoint(
             SocialSignOnProviderService socialSignOnProviderService,
             SocialsAssociateService socialsAssociateService,
             @Qualifier("authenticationProvider") AbstractAuthenticationProvider authenticationProvider,
             AuthTokenService authTokenService,
-            ApplicationConfig applicationConfig) {
+            ApplicationConfig applicationConfig,
+            QrCodeLoginService qrCodeLoginService) {
         super(socialSignOnProviderService, socialsAssociateService, authenticationProvider,
                 authTokenService, applicationConfig);
+        this.qrCodeLoginService = qrCodeLoginService;
     }
 
     @GetMapping("/authorize/{provider}")
@@ -74,8 +82,9 @@ public class SocialSignOnEndpoint extends AbstractSocialSignOnEndpoint {
             @CurrentUser UserInfo userInfo,
             HttpServletRequest request) {
         String originUrl = WebContext.getContextPath(request, false);
-        SocialsAssociate socialsAssociate = authCallback(userInfo.getInstId(), provider,
-                originUrl + applicationConfig.getFrontendUri());
+        String redirectUri = socialSignOnProviderService.getRedirectUri(
+                originUrl + applicationConfig.getFrontendUri(), provider);
+        SocialsAssociate socialsAssociate = authCallback(userInfo.getInstId(), provider, redirectUri);
         socialsAssociate.setUserId(userInfo.getId());
         socialsAssociate.setUsername(userInfo.getUsername());
         socialsAssociate.setInstId(userInfo.getInstId());
@@ -84,14 +93,38 @@ public class SocialSignOnEndpoint extends AbstractSocialSignOnEndpoint {
     }
 
     @GetMapping("/callback/{provider}")
-    public Message<AuthJwt> callback(@PathVariable String provider, HttpServletRequest request) {
+    public Message<AuthJwt> callback(@PathVariable String provider,
+                                     HttpServletRequest request,
+                                     HttpServletResponse response) throws IOException {
         String originUrl = WebContext.getContextPath(request, false);
         String instId = WebContext.getInst().getId();
-        SocialsAssociate socialsAssociate = authCallback(instId, provider,
-                originUrl + applicationConfig.getFrontendUri());
+        String state = request.getParameter("state");
+        boolean qrCodeLogin = qrCodeLoginService.exists(state);
+
+        String redirectUri = qrCodeLogin
+                ? qrCodeLoginService.callbackUrl(originUrl, provider)
+                : socialSignOnProviderService.getRedirectUri(
+                        originUrl + applicationConfig.getFrontendUri(), provider);
+
+        SocialsAssociate socialsAssociate;
+        try {
+            socialsAssociate = authCallback(instId, provider, redirectUri);
+        } catch (RuntimeException exception) {
+            if (qrCodeLogin) {
+                qrCodeLoginService.fail(state, exception.getMessage());
+                response.sendRedirect(originUrl + "/login?qr=unbound");
+                return null;
+            }
+            throw exception;
+        }
 
         SocialsAssociate mappedAssociate = socialsAssociateService.get(socialsAssociate);
         if (mappedAssociate == null) {
+            if (qrCodeLogin) {
+                qrCodeLoginService.fail(state, "账号未绑定");
+                response.sendRedirect(originUrl + "/login?qr=unbound");
+                return null;
+            }
             if (StringUtils.isNotEmpty(socialsAssociate.getSocialUserId())) {
                 return new Message<>(Message.PROMPT, socialsAssociate.getSocialUserId());
             }
@@ -105,6 +138,12 @@ public class SocialSignOnEndpoint extends AbstractSocialSignOnEndpoint {
         Authentication authentication = authenticationProvider.authenticateTrusted(loginCredential);
         mappedAssociate.setSocialUserInfo(socialsAssociate.getSocialUserInfo());
         socialsAssociateService.update(mappedAssociate);
-        return new Message<>(authTokenService.genAuthJwt(authentication));
+
+        AuthJwt authJwt = authTokenService.genAuthJwt(authentication);
+        if (qrCodeLoginService.complete(state, authJwt)) {
+            response.sendRedirect(originUrl + "/login?qr=success");
+            return null;
+        }
+        return new Message<>(authJwt);
     }
 }
