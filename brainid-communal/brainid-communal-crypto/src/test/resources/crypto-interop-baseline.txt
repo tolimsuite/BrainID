@@ -4,5 +4,7 @@ brainid-communal/brainid-communal-core/src/main/java/cn/tolim/brainid/communal/c
 brainid-communal/brainid-communal-core/src/main/java/cn/tolim/brainid/communal/core/id/uuid/UUID.java
 brainid-communal/brainid-communal-data/src/main/java/cn/tolim/brainid/communal/data/apps/entity/AppsSAML20Details.java
 brainid-communal/brainid-communal-protocol/brainid-communal-protocol-saml20/src/main/java/cn/tolim/brainid/communal/protocol/saml20/extract/JakartaHttpServletRequestAdapter.java
+brainid-platform/brainid-platform-sdk-sso/src/main/java/cn/tolim/brainid/platform/sdk/oidc/Pkce.java
+brainid-platform/brainid-platform-sdk-sso/src/main/java/cn/tolim/brainid/platform/sdk/servlet/BrainIdSsoFilter.java
 brainid-mgpt/src/main/java/cn/tolim/brainid/mgpt/application/ApplicationDetailsDto.java
 brainid-mgpt/src/main/java/cn/tolim/brainid/mgpt/application/SamlApplicationService.java
