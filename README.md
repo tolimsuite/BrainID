@@ -111,6 +111,7 @@ deployed with BrainID; applications embed it.
 | `brainid-communal-protocol` | Authorize, OAuth 2.0, CAS, SAML 2.0, JWT, token-based and extended API protocol adapters |
 | `brainid-communal-synchronizers` | LDAP / Active Directory / JDBC synchronization plus DingTalk, Feishu and WeCom connectors |
 | `brainid-platform` | Application SDK: `brainid-platform-sdk-core`, `-sso`, `-manifest` and `-spring` |
+| `api-docs` | Generated OpenAPI document plus its Gradle generation and validation tasks |
 | `gradle/libs.versions.toml` | Single source of dependency versions |
 | `assets/BrainID.svg` | Project logo |
 
@@ -118,9 +119,9 @@ deployed with BrainID; applications embed it.
 
 - JDK 25
 - Gradle Wrapper 9.9.3 (included)
-- PostgreSQL with Flyway migrations applied on startup
+- PostgreSQL with the schema provisioned before startup (no bundled migrations)
 - Redis for sessions, locks and cache
-- Docker (optional, for database integration tests)
+- Docker (optional, for the Redis container used by database integration tests)
 
 ## Quick start
 
@@ -145,8 +146,8 @@ Start the services in separate terminals:
 ./gradlew :brainid-gateway:bootRun
 ```
 
-Flyway creates or upgrades the schema on the first start. Gateway health is available at
-`http://localhost:9000/actuator/health`.
+Provision the database schema before starting the services; BrainID does not create or migrate it
+automatically. Gateway health is available at `http://localhost:9000/actuator/health`.
 
 ## How authorization works
 
@@ -164,7 +165,7 @@ Flyway creates or upgrades the schema on the first start. Gateway health is avai
 The PDP endpoint is:
 
 ```text
-POST /apis/brainid.tolim.cn/v1alpha1/api/oauth/v20/authorizations/check
+POST /apis/brainid.tolim.cn/v1alpha1/oauth/v20/authorizations/check
 ```
 
 ## Application integration
@@ -271,7 +272,13 @@ control.
 ```bash
 ./gradlew test                     # all module tests
 ./gradlew clean build              # compile, test and assemble
+./gradlew :api-docs:generateOpenApiDocs  # regenerate the committed OpenAPI document
+./gradlew :api-docs:validateOpenApiDocs  # validate the committed OpenAPI document
 ```
+
+`api-docs/openapi/v3_0/apis_api_v1alpha1.json` is generated from the `brainid-mgpt` and
+`brainid-oauth` application contexts. Regenerate and commit it after changing controllers, request
+types or response types. `./gradlew check` validates the committed document.
 
 Database integration tests are tagged `database` and skipped by default. Enable them with Docker
 (Testcontainers) or a test database URL:

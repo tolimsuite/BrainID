@@ -103,6 +103,7 @@ BrainID 不是开发者门户：应用、角色、角色成员与数据策略只
 | `brainid-communal-protocol` | Authorize、OAuth 2.0、CAS、SAML 2.0、JWT、Token-based 与扩展 API 协议适配 |
 | `brainid-communal-synchronizers` | LDAP / Active Directory / JDBC 同步，以及钉钉、飞书、企业微信连接器 |
 | `brainid-platform` | 应用 SDK：`brainid-platform-sdk-core`、`-sso`、`-manifest` 与 `-spring` |
+| `api-docs` | 自动生成的 OpenAPI 文档，以及生成与校验任务 |
 | `gradle/libs.versions.toml` | 依赖版本唯一来源 |
 | `assets/BrainID.svg` | 项目 Logo |
 
@@ -110,9 +111,9 @@ BrainID 不是开发者门户：应用、角色、角色成员与数据策略只
 
 - JDK 25
 - Gradle Wrapper 9.9.3（仓库自带）
-- PostgreSQL，启动时由 Flyway 自动执行迁移
+- PostgreSQL，需在启动前完成数据库结构初始化（不再内置迁移）
 - Redis，用于会话、分布式锁与缓存
-- Docker（可选，用于数据库集成测试）
+- Docker（可选，用于数据库集成测试中的 Redis 容器）
 
 ## 快速开始
 
@@ -136,7 +137,7 @@ cd BrainID
 ./gradlew :brainid-gateway:bootRun
 ```
 
-首次启动时 Flyway 会创建或升级数据库结构。网关健康检查地址为
+启动前需先完成数据库结构初始化，BrainID 不再自动建表或迁移。网关健康检查地址为
 `http://localhost:9000/actuator/health`。
 
 ## 授权流程
@@ -152,7 +153,7 @@ cd BrainID
 PDP 端点：
 
 ```text
-POST /apis/brainid.tolim.cn/v1alpha1/api/oauth/v20/authorizations/check
+POST /apis/brainid.tolim.cn/v1alpha1/oauth/v20/authorizations/check
 ```
 
 ## 应用接入
@@ -253,7 +254,13 @@ Manifest 回答**有哪些权限点**；角色回答**谁获得这些权限**；
 ```bash
 ./gradlew test                     # 全部模块测试
 ./gradlew clean build              # 编译、测试与打包
+./gradlew :api-docs:generateOpenApiDocs  # 重新生成仓库中的 OpenAPI 文档
+./gradlew :api-docs:validateOpenApiDocs  # 校验仓库中的 OpenAPI 文档
 ```
+
+`api-docs/openapi/v3_0/apis_api_v1alpha1.json` 由 `brainid-mgpt` 与 `brainid-oauth` 的应用上下文
+自动生成。修改 Controller、请求类型或响应类型后，请重新生成并提交该文件。`./gradlew check`
+会校验仓库中的文档。
 
 数据库集成测试带有 `database` 标签，默认跳过。可通过 Docker（Testcontainers）或测试数据库
 地址启用：

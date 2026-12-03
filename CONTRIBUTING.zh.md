@@ -55,8 +55,7 @@ docs: add the bilingual readme
 - `brainid-platform-sdk-sso` 依赖 `-core`；`-spring` 聚合 `-core`、`-sso` 与 `-manifest`。
   `brainid-mgpt` 仅因解析 manifest 依赖 `-manifest`。
 - PostgreSQL 是唯一的关系数据库。表和列使用小写下划线命名，表前缀为 `brainid_`，Redis key
-  前缀为 `brainid:`。新增 Flyway 迁移放在
-  `src/main/resources/db/migration/V<n>__<description>.sql`；禁止改写已经发布的迁移。
+  前缀为 `brainid:`。数据库结构由外部初始化，本仓库不再内置迁移脚本。
 - 所有 API 路由必须以 `/apis/brainid.tolim.cn/v1alpha1` 开头。成功响应不要包一层 `data`；
   失败响应统一交给全局错误处理器。
 - Controller 保持轻薄：绑定、校验、调用一个应用服务并映射结果。禁止在 Controller 中做业务分支、
@@ -72,8 +71,13 @@ docs: add the bilingual readme
 ```bash
 ./gradlew test
 ./gradlew clean build
+./gradlew :api-docs:validateOpenApiDocs
 git diff --check
 ```
+
+OpenAPI 文档虽然由任务生成，但会作为客户端输入提交到仓库。修改 Controller、请求类型或响应类型
+后，运行 `./gradlew :api-docs:generateOpenApiDocs`，并提交重新生成的
+`api-docs/openapi/v3_0/apis_api_v1alpha1.json`。
 
 数据库集成测试带有 `database` 标签，默认跳过。可通过 Docker（Testcontainers）或测试数据库
 地址启用：
@@ -99,6 +103,8 @@ BRAINID_TEST_DATABASE_URL=... ./gradlew test -Pdb=true
 - 标题与描述使用英文。
 - 只有评审通过且所有意见处理完毕才能合并。合并前 rebase 到 `main`，保持历史线性。
 - 不要包含生成文件、构建产物、编辑器文件或无关重构。
+  `api-docs/openapi/v3_0/apis_api_v1alpha1.json` 是有意保留的例外：它由任务生成，但为客户端
+  使用而提交。
 
 ## 安全
 

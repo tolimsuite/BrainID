@@ -60,9 +60,8 @@ docs: add the bilingual readme
 - `brainid-platform-sdk-sso` depends on `-core`; `-spring` aggregates `-core`, `-sso` and
   `-manifest`. `brainid-mgpt` depends on `-manifest` only for manifest parsing.
 - PostgreSQL is the only relational database. Use lower snake case, prefix tables with `brainid_`
-  and Redis keys with `brainid:`. Add new Flyway migrations as
-  `src/main/resources/db/migration/V<n>__<description>.sql`; do not rewrite a migration that has
-  already shipped.
+  and Redis keys with `brainid:`. The database schema is provisioned externally; this repository
+  does not bundle migrations.
 - Every API route starts with `/apis/brainid.tolim.cn/v1alpha1`. Do not wrap successful responses
   in a `data` envelope; failure responses go through the shared error handler.
 - Keep controllers thin: bind, validate, call one application service and map the result. No
@@ -78,8 +77,13 @@ Run before opening a pull request:
 ```bash
 ./gradlew test
 ./gradlew clean build
+./gradlew :api-docs:validateOpenApiDocs
 git diff --check
 ```
+
+The OpenAPI document is generated, but committed intentionally so clients can consume it. After
+changing controllers, request types or response types, run `./gradlew :api-docs:generateOpenApiDocs`
+and include the regenerated `api-docs/openapi/v3_0/apis_api_v1alpha1.json`.
 
 Database integration tests are tagged `database` and skipped by default. Enable them with Docker
 (Testcontainers) or a test database URL:
@@ -109,6 +113,8 @@ demonstrates the failure. Follow [`.agents/rules/testing.md`](.agents/rules/test
 - A pull request is merged only after review and all comments are addressed. Rebase on `main` before
   merging to keep the history linear.
 - Do not include generated files, build output, editor files or unrelated refactoring.
+  `api-docs/openapi/v3_0/apis_api_v1alpha1.json` is the intentional exception: it is generated but
+  committed for client consumption.
 
 ## Security
 
