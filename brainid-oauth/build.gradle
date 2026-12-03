@@ -50,10 +50,7 @@ dependencies {
     implementation libs.spring.boot.starter.jdbc
     implementation libs.spring.boot.starter.actuator
     implementation libs.spring.boot.starter.validation
-    implementation libs.spring.boot.flyway
     implementation libs.druid.spring.boot4.starter
-    implementation libs.flyway.core
-    implementation libs.flyway.database.postgresql
     implementation libs.mybatis.spring
     implementation libs.nimbus.jose.jwt
     implementation libs.commons.lang3
