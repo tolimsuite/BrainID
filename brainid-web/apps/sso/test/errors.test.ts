@@ -19,4 +19,17 @@ describe('describeError', () => {
     expect(describeError(new Error('Network down'), 'fallback')).toBe('Network down');
     expect(describeError({}, 'fallback')).toBe('fallback');
   });
+
+  it('uses the friendly fallback for HTTP errors without a problem body', () => {
+    expect(
+      describeError(
+        {
+          isAxiosError: true,
+          message: 'Request failed with status code 502',
+          response: { data: '' }
+        },
+        'fallback'
+      )
+    ).toBe('fallback');
+  });
 });

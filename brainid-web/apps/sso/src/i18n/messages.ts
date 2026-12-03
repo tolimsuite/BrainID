@@ -27,7 +27,19 @@ export const messages: Record<string, MessageTree> = {
       failed: '登录失败，请检查账号或密码。',
       successTitle: '登录成功',
       successSubtitle: '您已通过 BrainID 身份认证。',
-      logout: '退出登录'
+      logout: '退出登录',
+      or: '或',
+      qrTitle: '扫码登录',
+      qrHint: '使用企业微信、飞书或钉钉扫码',
+      qrWaiting: '等待扫码…',
+      qrScanned: '已扫码，请在手机端确认',
+      qrExpired: '二维码已过期',
+      qrRefresh: '刷新二维码',
+      qrUnavailable: '当前机构未配置可用的扫码登录方式。',
+      qrFailed: '扫码登录失败，请重试。',
+      qrSuccessTitle: '登录成功',
+      qrSuccessHint: '已在此设备完成验证，请返回电脑继续操作。',
+      qrUnbound: '该企业账号尚未绑定，请先在电脑端登录并绑定。'
     },
     mfa: {
       title: '二次验证',
@@ -89,7 +101,20 @@ export const messages: Record<string, MessageTree> = {
       failed: 'Sign-in failed. Check your username and password.',
       successTitle: 'Signed in',
       successSubtitle: 'You are authenticated with BrainID.',
-      logout: 'Sign out'
+      logout: 'Sign out',
+      or: 'or',
+      qrTitle: 'Scan to sign in',
+      qrHint: 'Scan with WeCom, Feishu, or DingTalk',
+      qrWaiting: 'Waiting for scan…',
+      qrScanned: 'Scanned. Confirm on your phone.',
+      qrExpired: 'The QR code has expired',
+      qrRefresh: 'Refresh QR code',
+      qrUnavailable: 'No scan provider is configured for this organization.',
+      qrFailed: 'Scan sign-in failed. Try again.',
+      qrSuccessTitle: 'Signed in',
+      qrSuccessHint: 'Verification is complete. Return to your computer.',
+      qrUnbound:
+        'This enterprise account is not bound yet. Sign in on your computer and bind it first.'
     },
     mfa: {
       title: 'Two-factor verification',
