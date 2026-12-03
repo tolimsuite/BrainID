@@ -12,9 +12,7 @@ import type {
   BrainIdToken
 } from '../core/types';
 
-export function createManagementAuthenticationClient(
-  options: AuthenticationClientOptions = {}
-) {
+export function createManagementAuthenticationClient(options: AuthenticationClientOptions = {}) {
   const store = new TokenStore(options.storage);
   const http = createAuthenticationHttpClient(options, store);
   const basePath = http.defaults.baseURL ?? '';
@@ -58,9 +56,7 @@ export function createManagementAuthenticationClient(
     }
     refreshPromise = (async () => {
       try {
-        return persist(
-          unwrap((await loginApi.signRefreshPost({ refreshToken })).data)
-        );
+        return persist(unwrap((await loginApi.signRefreshPost({ refreshToken })).data));
       } catch (error) {
         store.clear();
         throw error instanceof TokenRefreshError
