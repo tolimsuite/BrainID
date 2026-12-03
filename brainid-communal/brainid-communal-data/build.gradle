@@ -42,3 +42,10 @@ dependencies {
     testImplementation libs.testcontainers.postgresql
     testRuntimeOnly libs.junit.platform.launcher
 }
+
+sourceSets {
+    main {
+        resources {
+            srcDir rootProject.file("db")
+        }
+    }
