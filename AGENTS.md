@@ -19,6 +19,7 @@ Read the rules that apply before changing files:
 - `.agents/rules/database.md` before changing SQL, migrations, table names, or Redis keys.
 - `.agents/rules/encryption.md` before changing encryption, decryption, hashing, signature, or key-management code.
 - `.agents/rules/web.md` before changing controllers or HTTP request and response types.
+- `.agents/rules/frontend-ui.md` before changing frontend UI code, components, styles, motion, charts, or UI dependencies under `brainid-web`.
 - `.agents/rules/api-routing.md` before changing API routes, protocol endpoints, gateway routes, or generated URLs.
 - `.agents/rules/error-handling.md` before changing exception handling or error responses.
 - `.agents/rules/defensive-programming.md` before writing or changing production or test code.

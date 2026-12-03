@@ -2,11 +2,23 @@
 
 | 项目 | 内容 |
 | --- | --- |
-| 文档版本 | v1.0 |
+| 文档版本 | v1.6 |
 | 状态 | 草案（Draft） |
 | 日期 | 2026-12-03 |
 | 适用版本 | BrainID 0.1.x |
 | 读者 | 前端、后端、测试、运维、架构评审 |
+
+修订记录：
+
+| 版本 | 日期 | 说明 |
+| --- | --- | --- |
+| v1.0 | 2026-12-03 | 初稿，框架选型为 Angular 22 + NG-ZORRO |
+| v1.1 | 2026-12-03 | UI 组件基座确定为 shadcn/ui，框架相应调整为 React 19 + Vite |
+| v1.2 | 2026-12-03 | 新增动效分层约束：微交互用 tw-animate-css / Tailwind transition，编排级动画用 motion |
+| v1.3 | 2026-12-03 | UI 包命名为 `share-ui`，npm 包名 `@brainid/share-ui` |
+| v1.4 | 2026-12-03 | 样式源码改为 SCSS，构建链路为 Sass → postcss-import → Tailwind |
+| v1.5 | 2026-12-03 | 新增 Playwright E2E 骨架与 ECharts 图表基座 |
+| v1.6 | 2026-12-03 | 搭建 apps/sso 与 apps/mgpt 最小可运行骨架 |
 
 ---
 
@@ -74,25 +86,40 @@ BrainID 目前已经具备完整的后端能力，但缺少用户界面：
 
 | 层次 | 选型 |
 | --- | --- |
-| 框架 | Angular 22，Standalone Components + Zoneless |
-| UI | NG-ZORRO Ant Design |
-| 状态 | Angular Signals 为主，RxJS 处理异步流 |
-| 样式 | LESS 或 SCSS，统一 Design Token |
-| 构建 | Angular CLI / Vite |
+| 框架 | React 19 + Vite，函数组件 + Hooks |
+| UI | **shadcn/ui**（Tailwind CSS + Radix UI），组件源码内置于 `packages/share-ui` |
+| 状态 | TanStack Query 管理服务端状态，Zustand 管理轻量客户端状态 |
+| 样式 | SCSS（Sass）+ Tailwind CSS + CSS Variables Design Token |
+| 动效 | 微交互：`tw-animate-css` + Tailwind transition；编排级动画：`motion` |
+| 图表 | ECharts 6，由 `@brainid/share-ui` 的 `EChart` 统一封装 |
+| 构建 | Vite |
 | 包管理 | npm workspaces（Node.js 24 自带 npm） |
 | 运行时 | Node.js 24 LTS |
 | 语言 | TypeScript strict |
 | 单测 | Vitest |
-| E2E | Playwright |
+| E2E | Playwright（`e2e/`，`E2E_BASE_URL` 驱动） |
 | 规范 | ESLint + Prettier + Stylelint + Husky + lint-staged |
 | API 客户端 | OpenAPI Generator CLI（`typescript-axios`） |
 
-选择 Angular 的理由：
+选择 React + shadcn/ui 的理由：
 
-- 强类型、依赖注入、路由守卫、表单体系适合企业级中后台
-- Standalone + Zoneless 已经是现代模式，运行时开销可控
-- 与 `localhost:4200` 的现有 CORS 约定一致
-- 如果团队已有 React/Vue 资产，可替换框架，但本方案的工程结构、认证模型、API 生成、部署方式不变
+- 企业级中后台生态成熟：TanStack Table / Query、React Hook Form + Zod 覆盖列表、表单与校验
+- shadcn/ui 以源码复制方式交付组件，不存在黑盒依赖，可完全控制样式、可访问性与升级节奏
+- Tailwind CSS + CSS Variables 与多租户品牌、深色模式、运行时主题切换天然契合
+- 全仓库统一一套组件基座，避免 Ant Design、MUI、Element Plus 等多套组件库并存
+
+**UI 基座约束（强制）：**
+
+- 所有前端界面必须基于 shadcn/ui 构建，**不得引入第二套 UI 组件库**（Ant Design、MUI、Chakra UI、Element Plus、NG-ZORRO、Bootstrap 等）
+- shadcn/ui 组件源码统一收敛到 `packages/share-ui`，通过 `components.json` 与 `shadcn` CLI 添加并提交源码，不安装为不可修改的 npm 依赖
+- 主题使用 CSS Variables 定义 Design Token，业务代码只使用 Tailwind 语义化类名，不覆盖组件内部结构样式
+- 图标统一使用 `lucide-react`；组件变体使用 CVA，类名合并使用 `cn`（clsx + tailwind-merge）
+- 组件必须保留 Radix 提供的键盘导航、焦点管理与 ARIA 语义
+- 样式源码统一使用 SCSS（不使用 `.css`）；构建链路固定为 Sass → `postcss-import` → Tailwind（`@tailwindcss/postcss`），不使用 `@tailwindcss/vite` 直接处理 `.scss`
+- `tw-animate-css` 通过 `@import url('tw-animate-css/dist/tw-animate.css')` 交由 PostCSS 解析，避免 Sass 直接内联其 Tailwind 指令
+- 动效分层：按钮、弹层、抽屉、骨架屏等微交互统一使用 `tw-animate-css` + Tailwind transition + CSS 变量；仅在页面切换、列表增删、复杂手势等编排级场景引入 `motion`，禁止用 `motion` 做简单状态反馈
+- 所有动画必须支持 `prefers-reduced-motion`，且优先只动画 `transform` / `opacity`
+- 该约束已固化为仓库规则 `.agents/rules/frontend-ui.md`
 
 ---
 
@@ -103,22 +130,31 @@ brainid-web/
 ├── package.json          # 根工作区，声明 apps/* 与 packages/*
 ├── package-lock.json
 ├── tsconfig.base.json
+├── tsconfig.json         # Playwright 配置与 e2e 的类型检查
 ├── eslint.config.mjs
+├── playwright.config.ts
 ├── .prettierrc
 ├── .nvmrc
 ├── apps/
 │   ├── sso/
 │   │   ├── src/
 │   │   ├── public/
-│   │   ├── angular.json
+│   │   ├── vite.config.ts
 │   │   └── Dockerfile
 │   └── mgpt/
 │       ├── src/
 │       ├── public/
-│       ├── angular.json
+│       ├── vite.config.ts
 │       └── Dockerfile
 ├── packages/
-│   ├── ui/              # 布局、表格、表单、空状态、错误页、主题
+│   ├── share-ui/        # @brainid/share-ui，shadcn/ui 基座：组件、布局、表单、空状态、主题
+│   │   ├── components.json
+│   │   ├── src/
+│   │   │   ├── components/ui/   # shadcn/ui 生成组件（源码提交）
+│   │   │   ├── components/      # 共享组合组件：布局、表格、表单、空状态、错误页
+│   │   │   ├── lib/utils.ts     # cn 等工具
+│   │   │   └── styles/globals.scss
+│   │   └── package.json
 │   ├── api-client/      # OpenAPI 生成客户端
 │   │   ├── .openapi_config.yaml
 │   │   ├── openapitools.json
@@ -140,8 +176,7 @@ brainid-web/
 │       ├── src/         # 字符串、集合、格式化、异步、存储、校验
 │       └── test/
 ├── e2e/
-│   ├── sso.spec.ts
-│   └── mgpt.spec.ts
+│   └── smoke.spec.ts
 └── docs/
     ├── architecture.md
     ├── auth-flow.md
@@ -154,6 +189,7 @@ brainid-web/
 - 统一使用 npm，提交 `package-lock.json`，CI 使用 `npm ci` 安装
 - `apps/*` 只放路由、页面、应用级配置
 - `packages/*` 放可复用能力，不允许反向依赖 `apps/*`
+- `packages/share-ui` 是唯一的 UI 组件来源，必须基于 shadcn/ui；`apps/*` 不得自带另一套组件库
 - `packages/api-client` 只允许生成代码，业务封装放在各 app 的 `services/`
 - 所有包使用 TypeScript Project References 或路径别名
 
@@ -341,6 +377,7 @@ npm run typecheck          # 类型检查
 - 详情：只读信息、关联对象、操作日志
 - 权限：路由守卫 + 按钮级权限
 - 国际化：中文、英文
+- 图表：ECharts，主题与 shadcn token 同步，支持暗色与 reduced motion
 - 空状态、加载态、错误态、重试
 
 ---
@@ -420,6 +457,8 @@ node:24 → npm ci → npm run build → nginx:alpine
 - 初始包体积预算：warning 4MB / error 6MB
 - 单组件样式预算：warning 6KB / error 10KB
 - 生成代码必须与 OpenAPI 文档一致，`src/` 与 `entry/api-client.ts` 禁止手工修改
+- 除 shadcn/ui 外不得出现第二套 UI 组件库依赖；新增 UI 必须基于 `packages/share-ui` 扩展
+- `packages/share-ui` 样式通过 `npm run styles:check --workspace @brainid/share-ui`，覆盖 Sass → PostCSS → Tailwind 全链路
 - 依赖审计无高危漏洞
 
 ---
@@ -433,6 +472,8 @@ node:24 → npm ci → npm run build → nginx:alpine
 | 组件测试 | Vitest + Testing Library | 表单、列表、权限指令 |
 | E2E | Playwright | 登录、MFA、刷新、登出、授权码 + PKCE、管理 CRUD、权限拒绝 |
 | 安全测试 | 手工 + 自动化 | XSS、CSRF、开放重定向、CSP、Cookie 属性 |
+
+E2E 骨架：`playwright.config.ts` 与 `e2e/` 已完成；设置 `E2E_BASE_URL` 后运行 `npm run test:e2e`，应用落地前用 `npm run test:e2e:list` 校验配置。
 
 关键 E2E 场景：
 
@@ -453,8 +494,9 @@ node:24 → npm ci → npm run build → nginx:alpine
 
 ### 阶段 0：准备（1 周）
 
-- 确定框架与仓库结构
+- 确定框架与仓库结构（React 19 + Vite）
 - 初始化 npm workspaces
+- 初始化 shadcn/ui 基座：`packages/share-ui`、`components.json`、Tailwind CSS、`cn` 工具
 - 配置 Lint、TypeScript、Vitest、Playwright
 - 搭建 CI 骨架
 - 确定设计 Token、主题、国际化方案
@@ -517,6 +559,7 @@ node:24 → npm ci → npm run build → nginx:alpine
 - E2E 覆盖关键路径并稳定通过
 - 生产部署同源、CORS 收敛、CSP 生效
 - 首屏与路由懒加载满足体积预算
+- 所有界面组件基于 shadcn/ui 基座，未引入第二套 UI 组件库
 
 ---
 
@@ -530,6 +573,10 @@ node:24 → npm ci → npm run build → nginx:alpine
 | 两个前端重复建设 | 共享 `ui`、`api-client`、`authentication`、`i18n` 包，代码评审约束 |
 | 协议页被误改造成 SPA | 明确非目标；协议页只做样式与文案调整 |
 | 多租户品牌差异 | 机构信息由 `/sign/inst/get` 或登录响应驱动，主题运行时切换 |
+| shadcn/ui 组件源码定制后难以升级 | 组件统一收敛在 `packages/share-ui`，升级前集中同步并回归；定制差异记录在包内 |
+| 随意引入第二套组件库导致风格割裂 | `.agents/rules/frontend-ui.md` 强制约束，CI 依赖检查 + 代码评审拦截 |
+| Tailwind v4 官方不支持 Sass/Less 预处理器 | 固定 Sass → postcss-import → Tailwind 顺序，`styles:check` 纳入 CI；不使用 `@tailwindcss/vite` 直接处理 SCSS |
+| ECharts 不解析 oklch 颜色 | `@brainid/share-ui` 在注入 ECharts 主题前将 `--chart-*` 等 token 转成 rgb/rgba，并提供单元测试 |
 | 国际化遗漏 | 资源 key 校验、缺失 key 构建失败 |
 | 发布耦合 | 两个 app 独立镜像、独立发布，共享版本号策略 |
 
@@ -548,14 +595,20 @@ node:24 → npm ci → npm run build → nginx:alpine
 
 ---
 
-## 15. 待决策事项
+## 15. 决策记录与待确认事项
 
-以下事项需要在阶段 0 结束前确认：
+### 15.1 已决策
 
-1. 前端框架最终选型：Angular 22 + NG-ZORRO，或团队现有 React/Vue 技术栈
-2. 前端代码放置方式：独立仓库 `brainid-web`，还是作为当前仓库的子目录
-3. 域名方案：`sso.tolim.cn` + `mgpt.tolim.cn` 双域名，还是单域名路径分流
-4. refresh token 存储：第一阶段是否引入 BFF，还是临时使用 `sessionStorage`
-5. 管理端 MFA：是否在首版开放，或等后端能力就绪
-6. OAuth 授权确认页：保留 FreeMarker，还是改为 SPA 审批路由
-7. 设计资源：品牌色、Logo、字体、深色模式是否首版支持
+1. **UI 组件基座必须使用 shadcn/ui**：框架相应确定为 React 19 + Vite，组件源码内置于 `packages/share-ui`，不得引入第二套组件库（2026-12-03）
+2. **图表库使用 ECharts 6**：由 `@brainid/share-ui` 的 `EChart` 统一封装主题、暗色与 reduced motion（2026-12-03）
+3. **E2E 使用 Playwright**：`e2e/` 骨架已建立，通过 `E2E_BASE_URL` 指向待测应用（2026-12-03）
+4. **应用骨架**：`apps/sso`（4200）与 `apps/mgpt`（4201）已建立最小 Vite + React + share-ui 壳（2026-12-03）
+
+### 15.2 待确认（阶段 0 结束前）
+
+1. 前端代码放置方式：独立仓库 `brainid-web`，还是作为当前仓库的子目录
+2. 域名方案：`sso.tolim.cn` + `mgpt.tolim.cn` 双域名，还是单域名路径分流
+3. refresh token 存储：第一阶段是否引入 BFF，还是临时使用 `sessionStorage`
+4. 管理端 MFA：是否在首版开放，或等后端能力就绪
+5. OAuth 授权确认页：保留 FreeMarker，还是改为 SPA 审批路由
+6. 设计资源：品牌色、Logo、字体、深色模式是否首版支持
