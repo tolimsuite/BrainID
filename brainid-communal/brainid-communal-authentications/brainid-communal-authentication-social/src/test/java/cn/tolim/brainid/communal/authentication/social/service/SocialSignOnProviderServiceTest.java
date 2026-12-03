@@ -7,6 +7,7 @@ import cn.tolim.brainid.communal.authentication.social.oauth.model.AuthUser;
 import cn.tolim.brainid.communal.authentication.social.oauth.request.AuthDingTalkRequest;
 import cn.tolim.brainid.communal.authentication.social.oauth.request.AuthFeishuRequest;
 import cn.tolim.brainid.communal.authentication.social.oauth.request.AuthWeChatOpenRequest;
+import cn.tolim.brainid.communal.authentication.social.oauth.request.AuthWeComRequest;
 import cn.tolim.brainid.communal.data.social.entity.SocialsProvider;
 import cn.tolim.brainid.communal.data.social.entity.SocialsProviderLogin;
 import org.junit.jupiter.api.Test;
@@ -29,6 +30,7 @@ class SocialSignOnProviderServiceTest {
                 provider("WeChatOpen", "wx-client"),
                 provider("DingTalk", "ding-client"),
                 provider("Feishu", "feishu-client"),
+                provider("WeCom", "wecom-client"),
                 provider("Github", "legacy-client"));
         when(jdbcTemplate.query(anyString(), any(RowMapper.class), eq(instId)))
                 .thenReturn(providers);
@@ -48,10 +50,10 @@ class SocialSignOnProviderServiceTest {
     }
 
     @Test
-    void exposesOnlyTheThreeSupportedProviderKeys() {
+    void exposesOnlySupportedProviderKeys() {
         assertThat(AuthDefaultSource.values())
                 .extracting(Enum::name)
-                .containsExactlyInAnyOrder("WECHAT_OPEN", "DINGTALK", "FEISHU");
+                .containsExactlyInAnyOrder("WECHAT_OPEN", "DINGTALK", "FEISHU", "WECOM");
     }
 
     @Test
@@ -66,6 +68,8 @@ class SocialSignOnProviderServiceTest {
                 .isInstanceOf(AuthDingTalkRequest.class);
         assertThat(service.getAuthRequest(instId, "Feishu", "https://example.com"))
                 .isInstanceOf(AuthFeishuRequest.class);
+        assertThat(service.getAuthRequest(instId, "WeCom", "https://example.com"))
+                .isInstanceOf(AuthWeComRequest.class);
         assertThatThrownBy(() -> service.getAuthRequest(instId, "github", "https://example.com"))
                 .isInstanceOf(AuthException.class)
                 .hasMessageContaining("Unsupported provider");
@@ -80,7 +84,7 @@ class SocialSignOnProviderServiceTest {
 
         assertThat(login.getProviders())
                 .extracting(SocialsProvider::getProvider)
-                .containsExactly("WeChatOpen", "DingTalk", "Feishu");
+                .containsExactly("WeChatOpen", "DingTalk", "Feishu", "WeCom");
         assertThat(service.get(instId, "github")).isNull();
     }
 
@@ -96,5 +100,6 @@ class SocialSignOnProviderServiceTest {
         assertThat(service.getAccountId("WeChatOpen", response)).isEqualTo("union-1");
         assertThat(service.getAccountId("DingTalk", response)).isEqualTo("union-1");
         assertThat(service.getAccountId("Feishu", response)).isEqualTo("union-1");
+        assertThat(service.getAccountId("WeCom", response)).isEqualTo("union-1");
     }
 }
