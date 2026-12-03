@@ -1,6 +1,9 @@
 export { EChart } from './components/charts/echart';
 export type { EChartProps } from './components/charts/echart';
 export { Button, buttonVariants } from './components/ui/button';
+export { Checkbox } from './components/ui/checkbox';
+export { Input } from './components/ui/input';
+export { Label } from './components/ui/label';
 export { Skeleton } from './components/ui/skeleton';
 export { createEChartsTheme, readChartPalette } from './lib/chart-theme';
 export type { ChartPalette } from './lib/chart-theme';
