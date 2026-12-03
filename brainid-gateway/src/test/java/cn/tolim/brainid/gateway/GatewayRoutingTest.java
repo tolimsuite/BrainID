@@ -103,6 +103,25 @@ class GatewayRoutingTest {
     }
 
     @Test
+    void oauthUserInfoAndPdpPathsTakePrecedenceOverTheManagementRoute() {
+        client.get()
+                .uri(API_PREFIX + "/connect/v10/userinfo")
+                .exchange()
+                .expectStatus().isOk()
+                .expectBody(String.class)
+                .consumeWith(result -> assertThat(result.getResponseBody())
+                        .startsWith("oauth|" + API_PREFIX + "/connect/v10/userinfo|"));
+
+        client.post()
+                .uri(API_PREFIX + "/oauth/v20/authorizations/check")
+                .exchange()
+                .expectStatus().isOk()
+                .expectBody(String.class)
+                .consumeWith(result -> assertThat(result.getResponseBody())
+                        .startsWith("oauth|" + API_PREFIX + "/oauth/v20/authorizations/check|"));
+    }
+
+    @Test
     void casLoginUsesTheCanonicalPrefixedEndpoint() {
         client.get()
                 .uri(API_PREFIX + "/authz/cas/login?service=https%3A%2F%2Fapp.example.test")

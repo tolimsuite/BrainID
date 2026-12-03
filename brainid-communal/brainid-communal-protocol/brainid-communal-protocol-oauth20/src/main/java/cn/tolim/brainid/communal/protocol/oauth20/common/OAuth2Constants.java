@@ -75,9 +75,9 @@ public class OAuth2Constants {
 
         public static final String ENDPOINT_ERROR = ENDPOINT_BASE + "/error";
 
-        public static final String ENDPOINT_USERINFO = ApiVersion.PREFIX + "/api/oauth/v20/me";
+        public static final String ENDPOINT_USERINFO = ApiVersion.PREFIX + "/oauth/v20/me";
 
-        public static final String ENDPOINT_OPENID_CONNECT_USERINFO = ApiVersion.PREFIX + "/api/connect/v10/userinfo";
+        public static final String ENDPOINT_OPENID_CONNECT_USERINFO = ApiVersion.PREFIX + "/connect/v10/userinfo";
 
         public static final String ENDPOINT_TENCENT_IOA_AUTHORIZE = ApiVersion.PREFIX + "/oauth2/authorize";
         public static final String ENDPOINT_TENCENT_IOA_TOKEN = ApiVersion.PREFIX + "/oauth2/token";

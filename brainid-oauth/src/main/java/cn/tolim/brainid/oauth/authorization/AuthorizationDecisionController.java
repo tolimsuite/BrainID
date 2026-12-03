@@ -12,7 +12,7 @@ import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
 @RestController
-@RequestMapping(ApiVersion.PREFIX + "/api/oauth/v20/authorizations")
+@RequestMapping(ApiVersion.PREFIX + "/oauth/v20/authorizations")
 public class AuthorizationDecisionController {
 
     private final AuthorizationApplicationService authorizationApplicationService;

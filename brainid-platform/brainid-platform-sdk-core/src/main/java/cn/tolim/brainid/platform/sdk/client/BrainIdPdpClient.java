@@ -22,7 +22,7 @@ import java.time.Duration;
 public final class BrainIdPdpClient implements BrainIdPdpOperations {
 
     private static final String AUTHORIZATIONS_PATH =
-            "/apis/brainid.tolim.cn/v1alpha1/api/oauth/v20/authorizations";
+            "/apis/brainid.tolim.cn/v1alpha1/oauth/v20/authorizations";
     private static final int MIN_SNAPSHOT_LIMIT = 1;
     private static final int MAX_SNAPSHOT_LIMIT = 500;
 

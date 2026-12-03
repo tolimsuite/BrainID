@@ -251,7 +251,7 @@ class AuthorizationDecisionControllerTest {
     @Test
     void snapshotRejectsInvalidLimit() throws Exception {
         mockMvc.perform(get(
-                        "/apis/brainid.tolim.cn/v1alpha1/api/oauth/v20/authorizations")
+                        "/apis/brainid.tolim.cn/v1alpha1/oauth/v20/authorizations")
                         .header("Authorization", "Bearer good-token")
                         .param("limit", "0"))
                 .andExpect(status().isBadRequest())
@@ -259,7 +259,7 @@ class AuthorizationDecisionControllerTest {
     }
 
     private static String checkPath() {
-        return "/apis/brainid.tolim.cn/v1alpha1/api/oauth/v20/authorizations/check";
+        return "/apis/brainid.tolim.cn/v1alpha1/oauth/v20/authorizations/check";
     }
 
     private static String checkJson(String code) {
