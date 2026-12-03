@@ -2,7 +2,7 @@
 
 | 项目 | 内容 |
 | --- | --- |
-| 文档版本 | v1.7 |
+| 文档版本 | v1.8 |
 | 状态 | 草案（Draft） |
 | 日期 | 2026-12-03 |
 | 适用版本 | BrainID 0.1.x |
@@ -20,6 +20,7 @@
 | v1.5 | 2026-12-03 | 新增 Playwright E2E 骨架与 ECharts 图表基座 |
 | v1.6 | 2026-12-03 | 搭建 apps/sso 与 apps/mgpt 最小可运行骨架 |
 | v1.7 | 2026-12-03 | 实现 SSO 登录、验证码、MFA、信任票据、登出与错误页 |
+| v1.8 | 2026-12-03 | 新增统一扫码登录（企业微信/飞书/钉钉）与单二维码 UI |
 
 ---
 
@@ -221,6 +222,14 @@ POST /apis/brainid.tolim.cn/v1alpha1/sign/auth/token/refresh?refresh_token=...
 5. 调用 `/sign/inst/get` 或登录响应中的机构信息渲染品牌
 6. 登出调用 `/sign/logout`，清理本地状态
 7. 进入 OAuth 授权流程时，按后端返回的 `redirect_uri` 跳转
+
+**统一扫码登录：**
+
+- 前端调用 `POST /sign/logon/qrcode` 获取 `ticket`、`pollToken`、`scanUrl`，仅把 `scanUrl` 生成二维码
+- 手机扫码打开 `GET /sign/logon/qrcode/scan/{ticket}`，后端按 UA 路由：`wxwork` → `wecom`、`Lark/Feishu` → `feishu`、`DingTalk` → `dingtalk`，并 302 到对应 provider 授权
+- 授权回调成功后手机跳转 `/login?qr=success`，桌面用 `ticket + pollToken` 轮询 `GET /sign/logon/qrcode/status`，一次性取回 `AuthJwt`
+- `pollToken` 不下发到二维码，避免二维码被拍照后直接窃取登录结果
+- 企业微信 provider key 为 `wecom`：`clientId` = corpId，`clientSecret` = corpSecret，`agentId` = agentId
 
 **协议页认证的关键依赖：**
 
@@ -580,6 +589,8 @@ E2E 骨架：`playwright.config.ts` 与 `e2e/` 已完成；设置 `E2E_BASE_URL`
 | 随意引入第二套组件库导致风格割裂 | `.agents/rules/frontend-ui.md` 强制约束，CI 依赖检查 + 代码评审拦截 |
 | Tailwind v4 官方不支持 Sass/Less 预处理器 | 固定 Sass → postcss-import → Tailwind 顺序，`styles:check` 纳入 CI；不使用 `@tailwindcss/vite` 直接处理 SCSS |
 | ECharts 不解析 oklch 颜色 | `@brainid/share-ui` 在注入 ECharts 主题前将 `--chart-*` 等 token 转成 rgb/rgba，并提供单元测试 |
+| 社交 OAuth state 缓存在进程内 Caffeine | 单实例部署；多实例前迁移到 Redis，扫码会话本身已使用 Redis/MomentaryService |
+| 各 provider 未登记扫码回调地址 | 在企业微信/飞书/钉钉应用后台登记 `/apis/brainid.tolim.cn/v1alpha1/sign/logon/oauth20/callback/{provider}` |
 | 国际化遗漏 | 资源 key 校验、缺失 key 构建失败 |
 | 发布耦合 | 两个 app 独立镜像、独立发布，共享版本号策略 |
 
@@ -607,6 +618,7 @@ E2E 骨架：`playwright.config.ts` 与 `e2e/` 已完成；设置 `E2E_BASE_URL`
 3. **E2E 使用 Playwright**：`e2e/` 骨架已建立，通过 `E2E_BASE_URL` 指向待测应用（2026-12-03）
 4. **应用骨架**：`apps/sso`（4200）与 `apps/mgpt`（4201）已建立最小 Vite + React + share-ui 壳（2026-12-03）
 5. **SSO 登录闭环**：登录、验证码、MFA、信任票据、登出、错误页已实现，支持中英文与机构品牌（2026-12-03）
+6. **统一扫码登录**：SSO 登录页展示单个二维码，按扫码 App（企业微信/飞书/钉钉）路由到对应 provider（2026-12-03）
 
 ### 15.2 待确认（阶段 0 结束前）
 
