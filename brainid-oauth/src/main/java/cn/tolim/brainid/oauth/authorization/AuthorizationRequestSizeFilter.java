@@ -25,7 +25,7 @@ public class AuthorizationRequestSizeFilter extends OncePerRequestFilter {
 
     static final int MAX_BODY_BYTES = 64 * 1024;
     static final String CHECK_PATH =
-            ApiVersion.PREFIX + "/api/oauth/v20/authorizations/check";
+            ApiVersion.PREFIX + "/oauth/v20/authorizations/check";
 
     @Override
     protected boolean shouldNotFilter(HttpServletRequest request) {

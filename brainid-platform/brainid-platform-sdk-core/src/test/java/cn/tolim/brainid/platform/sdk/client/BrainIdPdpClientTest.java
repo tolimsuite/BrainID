@@ -171,7 +171,7 @@ class BrainIdPdpClientTest {
         assertThat(authorizationHeader.get()).isEqualTo("Bearer token-1");
         assertThat(requestMethod.get()).isEqualTo("POST");
         assertThat(requestPath.get()).isEqualTo(
-                "/apis/brainid.tolim.cn/v1alpha1/api/oauth/v20/authorizations/check");
+                "/apis/brainid.tolim.cn/v1alpha1/oauth/v20/authorizations/check");
         assertThat(requestBody.get())
                 .contains("\"mode\":\"ALL\"")
                 .contains("\"includeProvenance\":true")
@@ -225,7 +225,7 @@ class BrainIdPdpClientTest {
         assertThat(response.truncated()).isFalse();
         assertThat(requestMethod.get()).isEqualTo("GET");
         assertThat(requestPath.get()).isEqualTo(
-                "/apis/brainid.tolim.cn/v1alpha1/api/oauth/v20/authorizations");
+                "/apis/brainid.tolim.cn/v1alpha1/oauth/v20/authorizations");
         assertThat(requestQuery.get()).isEqualTo("limit=100");
         assertThat(requestBody.get()).isEmpty();
     }
