@@ -1,0 +1,128 @@
+import type { MessageTree } from '@brainid/i18n';
+
+export const messages: Record<string, MessageTree> = {
+  'zh-CN': {
+    app: {
+      name: 'BrainID',
+      subtitle: '统一身份认证'
+    },
+    common: {
+      language: 'English',
+      loading: '加载中…',
+      retry: '重试'
+    },
+    login: {
+      title: '登录',
+      subtitle: '使用您的组织账号继续',
+      username: '账号',
+      password: '密码',
+      captcha: '验证码',
+      captchaRefresh: '点击刷新验证码',
+      rememberMe: '记住我',
+      submit: '登录',
+      submitting: '登录中…',
+      loading: '正在加载登录配置…',
+      loadFailed: '无法加载登录配置，请稍后重试。',
+      captchaFailed: '验证码加载失败，请重试。',
+      failed: '登录失败，请检查账号或密码。',
+      successTitle: '登录成功',
+      successSubtitle: '您已通过 BrainID 身份认证。',
+      logout: '退出登录'
+    },
+    mfa: {
+      title: '二次验证',
+      subtitle: '请输入验证码完成登录',
+      totp: '打开身份验证器应用，输入 6 位动态验证码。',
+      email: '验证码已发送到您的邮箱。',
+      sms: '验证码已发送到您的手机。',
+      code: '验证码',
+      submit: '验证',
+      submitting: '验证中…',
+      back: '返回登录',
+      failed: '验证失败，请检查验证码后重试。'
+    },
+    trust: {
+      processing: '正在完成登录…',
+      failed: '登录票据无效或已过期，请重新登录。'
+    },
+    logout: {
+      processing: '正在退出…',
+      done: '您已安全退出。',
+      failed: '已清除本地登录状态，但服务端退出请求失败。',
+      back: '返回登录'
+    },
+    error: {
+      title: '出现错误',
+      badRequest: '请求无效，请重试。',
+      unauthorized: '登录状态已失效，请重新登录。',
+      forbidden: '您没有访问该资源的权限。',
+      notFound: '页面不存在。',
+      server: '服务器出现异常，请稍后重试。',
+      unavailable: '服务暂时不可用，请稍后重试。',
+      unknown: '发生未知错误。',
+      back: '返回登录'
+    }
+  },
+  en: {
+    app: {
+      name: 'BrainID',
+      subtitle: 'Identity and Access Platform'
+    },
+    common: {
+      language: '中文',
+      loading: 'Loading…',
+      retry: 'Retry'
+    },
+    login: {
+      title: 'Sign in',
+      subtitle: 'Continue with your organization account',
+      username: 'Username',
+      password: 'Password',
+      captcha: 'Captcha',
+      captchaRefresh: 'Click to refresh the captcha',
+      rememberMe: 'Remember me',
+      submit: 'Sign in',
+      submitting: 'Signing in…',
+      loading: 'Loading sign-in configuration…',
+      loadFailed: 'Unable to load the sign-in configuration. Try again later.',
+      captchaFailed: 'Unable to load the captcha. Try again.',
+      failed: 'Sign-in failed. Check your username and password.',
+      successTitle: 'Signed in',
+      successSubtitle: 'You are authenticated with BrainID.',
+      logout: 'Sign out'
+    },
+    mfa: {
+      title: 'Two-factor verification',
+      subtitle: 'Enter the verification code to continue',
+      totp: 'Open your authenticator app and enter the 6-digit code.',
+      email: 'A verification code was sent to your email.',
+      sms: 'A verification code was sent to your phone.',
+      code: 'Verification code',
+      submit: 'Verify',
+      submitting: 'Verifying…',
+      back: 'Back to sign in',
+      failed: 'Verification failed. Check the code and try again.'
+    },
+    trust: {
+      processing: 'Completing sign-in…',
+      failed: 'The sign-in ticket is invalid or expired. Sign in again.'
+    },
+    logout: {
+      processing: 'Signing out…',
+      done: 'You have been signed out.',
+      failed: 'Local sign-in state was cleared, but the server sign-out request failed.',
+      back: 'Back to sign in'
+    },
+    error: {
+      title: 'Something went wrong',
+      badRequest: 'The request was invalid. Try again.',
+      unauthorized: 'Your session has expired. Sign in again.',
+      forbidden: 'You do not have permission to access this resource.',
+      notFound: 'The page does not exist.',
+      server: 'The server encountered an error. Try again later.',
+      unavailable: 'The service is temporarily unavailable. Try again later.',
+      unknown: 'An unexpected error occurred.',
+      back: 'Back to sign in'
+    }
+  }
+};

@@ -1,10 +1,29 @@
-import { Button } from '@brainid/share-ui';
+import { BrowserRouter, Navigate, Route, Routes } from 'react-router';
+
+import { SessionProvider } from './auth/session';
+import { I18nProvider } from './i18n';
+import { ErrorPage } from './pages/ErrorPage';
+import { LoginPage } from './pages/LoginPage';
+import { LogoutPage } from './pages/LogoutPage';
+import { MfaPage } from './pages/MfaPage';
+import { TrustPage } from './pages/TrustPage';
 
 export function App() {
   return (
-    <main className="flex min-h-svh flex-col items-center justify-center gap-4 bg-background p-8 text-foreground">
-      <h1 className="text-2xl font-semibold">BrainID SSO</h1>
-      <Button>Sign in</Button>
-    </main>
+    <BrowserRouter>
+      <I18nProvider>
+        <SessionProvider>
+          <Routes>
+            <Route path="/" element={<Navigate to="/login" replace />} />
+            <Route path="/login" element={<LoginPage />} />
+            <Route path="/login/mfa" element={<MfaPage />} />
+            <Route path="/login/trust" element={<TrustPage />} />
+            <Route path="/logout" element={<LogoutPage />} />
+            <Route path="/error" element={<ErrorPage />} />
+            <Route path="*" element={<Navigate to="/error?code=404" replace />} />
+          </Routes>
+        </SessionProvider>
+      </I18nProvider>
+    </BrowserRouter>
   );
 }

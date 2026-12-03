@@ -1,4 +1,4 @@
-import { LoginApi } from '@brainid/api-client';
+import { CaptchaApi, LoginApi } from '@brainid/api-client';
 
 import { toSession, unwrap } from '../core/envelope';
 import { TokenRefreshError } from '../core/errors';
@@ -17,6 +17,7 @@ export function createSsoAuthenticationClient(options: AuthenticationClientOptio
   const store = new TokenStore(options.storage);
   const http = createAuthenticationHttpClient(options, store);
   const loginApi = new LoginApi(undefined, http.defaults.baseURL ?? '', http);
+  const captchaApi = new CaptchaApi(undefined, http.defaults.baseURL ?? '', http);
   let refreshPromise: Promise<BrainIdSession> | null = null;
 
   function persist(token: BrainIdToken | undefined): BrainIdSession {
@@ -31,6 +32,10 @@ export function createSsoAuthenticationClient(options: AuthenticationClientOptio
 
   async function institution(): Promise<BrainIdInstitution> {
     return unwrap((await loginApi.signInstitution()).data);
+  }
+
+  async function captcha(type: string, state: string) {
+    return unwrap((await captchaApi.getSignCaptcha({ captcha: type, state })).data);
   }
 
   async function signIn(request: BrainIdLoginRequest): Promise<BrainIdSession> {
@@ -82,6 +87,7 @@ export function createSsoAuthenticationClient(options: AuthenticationClientOptio
   return {
     loginOptions,
     institution,
+    captcha,
     signIn,
     completeMfa,
     trust,
