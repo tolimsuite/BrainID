@@ -9,6 +9,15 @@ These rules apply whenever an agent stages or commits changes in this repository
   history unless the user separately asks.
 - Use the `commit` skill (`.agents/skills/commit/SKILL.md`) to execute the commit workflow.
 
+## Branch Workflow
+
+- Commit on a dedicated branch, never directly on `main`.
+- Check the current branch with `git branch --show-current` before staging.
+- When on `main`, or when the work does not belong to the current branch, create one first with
+  `git switch -c <type>/<short-subject>`, for example `feat/frontend-scaffold`.
+- Create the branch from the current `HEAD` so existing work moves with it.
+- Do not rename, delete, or rewrite an existing branch unless the user asks.
+
 ## Commit Shape
 
 Use a single-line Conventional Commits subject:
