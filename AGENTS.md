@@ -38,3 +38,4 @@ that directory.
   bypassing them.
 - Use the `review` skill for code reviews and pre-commit quality gates.
 - Use the `commit` skill only when the user explicitly asks to commit.
+- Commit on a dedicated branch; create one from the current `HEAD` when on `main`.
