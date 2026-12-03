@@ -63,9 +63,7 @@ export function createSsoAuthenticationClient(options: AuthenticationClientOptio
     }
     refreshPromise = (async () => {
       try {
-        return persist(
-          unwrap((await loginApi.signRefreshPost({ refreshToken })).data)
-        );
+        return persist(unwrap((await loginApi.signRefreshPost({ refreshToken })).data));
       } catch (error) {
         store.clear();
         throw error instanceof TokenRefreshError
