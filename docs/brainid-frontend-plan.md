@@ -2,7 +2,7 @@
 
 | 项目 | 内容 |
 | --- | --- |
-| 文档版本 | v1.6 |
+| 文档版本 | v1.7 |
 | 状态 | 草案（Draft） |
 | 日期 | 2026-12-03 |
 | 适用版本 | BrainID 0.1.x |
@@ -19,6 +19,7 @@
 | v1.4 | 2026-12-03 | 样式源码改为 SCSS，构建链路为 Sass → postcss-import → Tailwind |
 | v1.5 | 2026-12-03 | 新增 Playwright E2E 骨架与 ECharts 图表基座 |
 | v1.6 | 2026-12-03 | 搭建 apps/sso 与 apps/mgpt 最小可运行骨架 |
+| v1.7 | 2026-12-03 | 实现 SSO 登录、验证码、MFA、信任票据、登出与错误页 |
 
 ---
 
@@ -272,7 +273,7 @@ POST /apis/brainid.tolim.cn/v1alpha1/access/session/terminate
 - 生产环境使用同源部署，CORS 只保留必要来源
 - 配置 CSP、HSTS、`X-Content-Type-Options`、`Referrer-Policy`、`X-Frame-Options`
 - 管理端禁止被 iframe 嵌入
-- 所有外部跳转校验协议与域名
+- 所有外部跳转校验协议与域名；`redirect_uri` 仅允许同源或 `VITE_ALLOWED_REDIRECT_ORIGINS` 白名单
 - 错误信息不泄露堆栈和内部路径
 - 依赖漏洞扫描进入 CI
 
@@ -401,6 +402,8 @@ brainid.tolim.cn/sso/    → brainid-sso-web
 brainid.tolim.cn/mgpt/   → brainid-mgpt-web
 brainid.tolim.cn/apis/** → brainid-gateway
 ```
+
+开发环境：`apps/sso` 的 Vite 将 `/apis` 代理到 `http://localhost:9000`（可用 `VITE_API_PROXY_TARGET` 覆盖），与网关 CORS 中的 `http://localhost:4200` 对齐。
 
 两种方案都要求：
 
@@ -603,6 +606,7 @@ E2E 骨架：`playwright.config.ts` 与 `e2e/` 已完成；设置 `E2E_BASE_URL`
 2. **图表库使用 ECharts 6**：由 `@brainid/share-ui` 的 `EChart` 统一封装主题、暗色与 reduced motion（2026-12-03）
 3. **E2E 使用 Playwright**：`e2e/` 骨架已建立，通过 `E2E_BASE_URL` 指向待测应用（2026-12-03）
 4. **应用骨架**：`apps/sso`（4200）与 `apps/mgpt`（4201）已建立最小 Vite + React + share-ui 壳（2026-12-03）
+5. **SSO 登录闭环**：登录、验证码、MFA、信任票据、登出、错误页已实现，支持中英文与机构品牌（2026-12-03）
 
 ### 15.2 待确认（阶段 0 结束前）
 

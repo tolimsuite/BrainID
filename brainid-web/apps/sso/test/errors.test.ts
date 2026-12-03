@@ -1,0 +1,22 @@
+import { describe, expect, it } from 'vitest';
+
+import { describeError } from '../src/lib/errors';
+
+describe('describeError', () => {
+  it('prefers the envelope message', () => {
+    expect(
+      describeError({ response: { data: { message: 'Invalid credentials' } } }, 'fallback')
+    ).toBe('Invalid credentials');
+  });
+
+  it('reads RFC 7807 problem details', () => {
+    expect(describeError({ response: { data: { detail: 'Session expired' } } }, 'fallback')).toBe(
+      'Session expired'
+    );
+  });
+
+  it('falls back to the error message and then the default', () => {
+    expect(describeError(new Error('Network down'), 'fallback')).toBe('Network down');
+    expect(describeError({}, 'fallback')).toBe('fallback');
+  });
+});

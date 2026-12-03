@@ -1,0 +1,50 @@
+import { createContext, useContext, useMemo, useState, type ReactNode } from 'react';
+
+import type { BrainIdSession } from '@brainid/authentication';
+
+export type PendingMfa = {
+  token: string;
+  twoFactor: number;
+};
+
+type SessionContextValue = {
+  session: BrainIdSession | null;
+  pendingMfa: PendingMfa | null;
+  setSession: (session: BrainIdSession) => void;
+  setPendingMfa: (pending: PendingMfa) => void;
+  clear: () => void;
+};
+
+const SessionContext = createContext<SessionContextValue | null>(null);
+
+export function SessionProvider({ children }: { children: ReactNode }) {
+  const [session, setSessionState] = useState<BrainIdSession | null>(null);
+  const [pendingMfa, setPendingMfaState] = useState<PendingMfa | null>(null);
+
+  const value = useMemo<SessionContextValue>(
+    () => ({
+      session,
+      pendingMfa,
+      setSession: (next) => {
+        setSessionState(next);
+        setPendingMfaState(null);
+      },
+      setPendingMfa: setPendingMfaState,
+      clear: () => {
+        setSessionState(null);
+        setPendingMfaState(null);
+      }
+    }),
+    [session, pendingMfa]
+  );
+
+  return <SessionContext.Provider value={value}>{children}</SessionContext.Provider>;
+}
+
+export function useSession() {
+  const context = useContext(SessionContext);
+  if (!context) {
+    throw new Error('useSession must be used inside SessionProvider');
+  }
+  return context;
+}
