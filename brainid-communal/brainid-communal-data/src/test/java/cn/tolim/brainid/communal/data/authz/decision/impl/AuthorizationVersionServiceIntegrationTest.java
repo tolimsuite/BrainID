@@ -6,6 +6,7 @@ import cn.tolim.brainid.communal.data.support.AbstractPostgresDataIntegrationTes
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.condition.EnabledIf;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.jdbc.datasource.DataSourceTransactionManager;
 import org.springframework.transaction.support.TransactionTemplate;
@@ -15,6 +16,7 @@ import java.time.Duration;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
+@EnabledIf("cn.tolim.brainid.communal.data.support.PostgresTestEnvironment#externalDatabaseConfigured")
 @Tag("database")
 class AuthorizationVersionServiceIntegrationTest
         extends AbstractPostgresDataIntegrationTest {

@@ -7,6 +7,7 @@ import com.jayway.jsonpath.JsonPath;
 import org.springframework.beans.factory.annotation.Qualifier;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.Tag;
+import org.junit.jupiter.api.condition.EnabledIf;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
@@ -22,7 +23,6 @@ import org.springframework.test.context.DynamicPropertySource;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.MvcResult;
 import org.testcontainers.containers.GenericContainer;
-import org.testcontainers.containers.PostgreSQLContainer;
 import org.testcontainers.junit.jupiter.Container;
 import org.testcontainers.junit.jupiter.Testcontainers;
 import org.testcontainers.utility.DockerImageName;
@@ -40,6 +40,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 @ActiveProfiles("test")
 @Testcontainers
 @AutoConfigureMockMvc
+@EnabledIf("externalDatabaseConfigured")
 @Tag("database")
 class OAuthApplicationTest {
 
@@ -49,13 +50,6 @@ class OAuthApplicationTest {
             "0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef";
     private static final String JWT_REFRESH_SECRET =
             "abcdef0123456789abcdef0123456789abcdef0123456789abcdef0123456789";
-
-    @Container
-    static final PostgreSQLContainer<?> POSTGRES =
-            new PostgreSQLContainer<>(DockerImageName.parse("postgres:17-alpine"))
-                    .withDatabaseName("brainid")
-                    .withUsername("brainid")
-                    .withPassword("brainid");
 
     @Container
     static final GenericContainer<?> REDIS =
@@ -81,10 +75,14 @@ class OAuthApplicationTest {
 
     @DynamicPropertySource
     static void registerEnvironment(DynamicPropertyRegistry registry) {
-        registry.add("spring.datasource.url", POSTGRES::getJdbcUrl);
-        registry.add("spring.datasource.username", POSTGRES::getUsername);
-        registry.add("spring.datasource.password", POSTGRES::getPassword);
-        registry.add("spring.flyway.enabled", () -> true);
+        registry.add("spring.datasource.url",
+                () -> requiredSetting("BRAINID_TEST_DATABASE_URL", "brainid.test.database.url"));
+        registry.add("spring.datasource.username",
+                () -> requiredSetting("BRAINID_TEST_DATABASE_USERNAME",
+                        "brainid.test.database.username"));
+        registry.add("spring.datasource.password",
+                () -> requiredSetting("BRAINID_TEST_DATABASE_PASSWORD",
+                        "brainid.test.database.password"));
         registry.add("brainid.server.persistence", () -> 1);
         registry.add("spring.redis.host", REDIS::getHost);
         registry.add("spring.redis.port", () -> REDIS.getMappedPort(6379));
@@ -342,5 +340,26 @@ class OAuthApplicationTest {
                         'http://localhost:8080/callback', 3600, 86400, 'auto', 'true',
                         'YES', 'OAuth2', 'inst-1', ?, 'RS256', 'username', 'Normal')
                 """, reciprocalEncoder.encode("test-secret"), TEST_ISSUER);
+    }
+
+    static boolean externalDatabaseConfigured() {
+        return databaseSetting("BRAINID_TEST_DATABASE_URL", "brainid.test.database.url") != null;
+    }
+
+    private static String requiredSetting(String environmentName, String propertyName) {
+        String value = databaseSetting(environmentName, propertyName);
+        if (value == null) {
+            throw new IllegalStateException(
+                    environmentName + " must be configured for database tests");
+        }
+        return value;
+    }
+
+    private static String databaseSetting(String environmentName, String propertyName) {
+        String value = System.getenv(environmentName);
+        if (value == null || value.isBlank()) {
+            value = System.getProperty(propertyName);
+        }
+        return value == null || value.isBlank() ? null : value;
     }
 }

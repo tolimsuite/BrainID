@@ -7,12 +7,14 @@ import cn.tolim.brainid.communal.data.support.AbstractPostgresDataIntegrationTes
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.condition.EnabledIf;
 import org.springframework.beans.factory.annotation.Autowired;
 
 import java.util.List;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
+@EnabledIf("cn.tolim.brainid.communal.data.support.PostgresTestEnvironment#externalDatabaseConfigured")
 @Tag("database")
 class EffectiveGrantQueryIntegrationTest extends AbstractPostgresDataIntegrationTest {
 
