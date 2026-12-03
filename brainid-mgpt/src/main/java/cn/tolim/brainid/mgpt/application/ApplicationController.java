@@ -1,0 +1,105 @@
+package cn.tolim.brainid.mgpt.application;
+
+import cn.tolim.brainid.mgpt.support.ApiEnvelope;
+import cn.tolim.brainid.mgpt.support.PageResult;
+import cn.tolim.brainid.communal.authentication.core.annotation.CurrentUser;
+import cn.tolim.brainid.communal.data.idm.entity.UserInfo;
+import jakarta.validation.Valid;
+import org.springframework.http.MediaType;
+import org.springframework.web.bind.annotation.DeleteMapping;
+import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.ModelAttribute;
+import org.springframework.web.bind.annotation.PathVariable;
+import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.PutMapping;
+import org.springframework.web.bind.annotation.RequestBody;
+import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RequestParam;
+import org.springframework.web.bind.annotation.RestController;
+
+import java.util.List;
+
+@RestController
+@RequestMapping("/apps")
+public class ApplicationController {
+
+    private final ApplicationManagementService service;
+
+    public ApplicationController(ApplicationManagementService service) {
+        this.service = service;
+    }
+
+    @GetMapping(value = "/init", produces = MediaType.APPLICATION_JSON_VALUE)
+    public ApiEnvelope<ApplicationDto> initialize() {
+        return ApiEnvelope.success(service.initialize());
+    }
+
+    @GetMapping(value = "/fetch", produces = MediaType.APPLICATION_JSON_VALUE)
+    public ApiEnvelope<PageResult<ApplicationDto>> fetch(
+            @ModelAttribute ApplicationQuery query,
+            @CurrentUser UserInfo currentUser) {
+        return ApiEnvelope.success(service.fetch(query, currentUser));
+    }
+
+    @GetMapping(value = "/query", produces = MediaType.APPLICATION_JSON_VALUE)
+    public ApiEnvelope<ApplicationDto> query(
+            @ModelAttribute ApplicationQuery query,
+            @CurrentUser UserInfo currentUser) {
+        return service.hasApplication(query, currentUser)
+                ? ApiEnvelope.success()
+                : ApiEnvelope.failure("No application matched the query");
+    }
+
+    @GetMapping(value = "/get/{id}", produces = MediaType.APPLICATION_JSON_VALUE)
+    public ApiEnvelope<ApplicationDto> get(@PathVariable String id,
+                                           @CurrentUser UserInfo currentUser) {
+        return ApiEnvelope.success(service.get(id, currentUser));
+    }
+
+    @PostMapping(value = "/add", produces = MediaType.APPLICATION_JSON_VALUE)
+    public ApiEnvelope<ApplicationDto> create(
+            @Valid @RequestBody ApplicationDto request,
+            @CurrentUser UserInfo currentUser) {
+        service.create(request, currentUser);
+        return ApiEnvelope.success();
+    }
+
+    @PutMapping(value = "/update", produces = MediaType.APPLICATION_JSON_VALUE)
+    public ApiEnvelope<ApplicationDto> update(
+            @Valid @RequestBody ApplicationDto request,
+            @CurrentUser UserInfo currentUser) {
+        service.update(request, currentUser);
+        return ApiEnvelope.success();
+    }
+
+    @PutMapping("/{id}/access-mode")
+    public ApplicationAccessModeResponse updateAccessMode(
+            @PathVariable String id,
+            @Valid @RequestBody ApplicationAccessModeRequest request,
+            @CurrentUser UserInfo currentUser) {
+        return service.updateAccessMode(id, request.mode(), currentUser);
+    }
+
+    @DeleteMapping(value = "/delete", produces = MediaType.APPLICATION_JSON_VALUE)
+    public ApiEnvelope<ApplicationDto> delete(
+            @RequestParam List<String> ids,
+            @CurrentUser UserInfo currentUser) {
+        service.delete(ids, currentUser);
+        return ApiEnvelope.success();
+    }
+
+    @PostMapping("/updateExtendAttr")
+    public ApiEnvelope<ApplicationDto> updateExtendAttribute(
+            @Valid @RequestBody ApplicationDto request,
+            @CurrentUser UserInfo currentUser) {
+        service.updateExtendAttribute(request, currentUser);
+        return ApiEnvelope.success();
+    }
+
+    @PostMapping("/generate/secret/{type}")
+    public ApiEnvelope<String> generateSecret(
+            @PathVariable String type,
+            @RequestParam(required = false) String id) {
+        return ApiEnvelope.success(service.generateSecret(type, id));
+    }
+}
