@@ -1,0 +1,15 @@
+{
+  "name": "brainid-web",
+  "version": "0.1.0-alpha.1",
+  "private": true,
+  "description": "BrainID web frontends and shared packages",
+  "workspaces": [
+    "apps/*",
+    "packages/*"
+  ],
+  "scripts": {
+    "openapi:generate": "npm run gen --workspace @brainid/api-client",
+    "build:api-client": "npm run build --workspace @brainid/api-client",
+    "typecheck": "npm run typecheck --workspaces --if-present"
+  }
+}

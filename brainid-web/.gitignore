@@ -1,0 +1,9 @@
+node_modules/
+dist/
+coverage/
+.angular/
+playwright-report/
+test-results/
+*.tsbuildinfo
+npm-debug.log*
+.DS_Store
