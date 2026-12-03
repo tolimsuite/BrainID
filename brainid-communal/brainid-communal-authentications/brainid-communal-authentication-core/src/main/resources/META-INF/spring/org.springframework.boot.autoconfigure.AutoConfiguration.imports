@@ -1,0 +1,3 @@
+cn.tolim.brainid.communal.authentication.core.autoconfigure.MvcCurrentUserAutoConfiguration
+cn.tolim.brainid.communal.authentication.core.autoconfigure.SessionAutoConfiguration
+cn.tolim.brainid.communal.authentication.core.autoconfigure.TokenAutoConfiguration
