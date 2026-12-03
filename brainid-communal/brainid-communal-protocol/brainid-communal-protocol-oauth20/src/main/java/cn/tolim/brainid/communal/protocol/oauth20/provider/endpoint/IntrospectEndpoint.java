@@ -21,7 +21,7 @@ import org.springframework.security.authentication.InsufficientAuthenticationExc
 import org.springframework.stereotype.Controller;
 import org.springframework.web.bind.annotation.PostMapping;
 
-@Tag(name = "2-1-OAuth v2.0 API文档模块")
+@Tag(name = "OAuth 2.0 认证")
 @ConditionalOnProtocolEndpoints
 @Controller
 public class IntrospectEndpoint {

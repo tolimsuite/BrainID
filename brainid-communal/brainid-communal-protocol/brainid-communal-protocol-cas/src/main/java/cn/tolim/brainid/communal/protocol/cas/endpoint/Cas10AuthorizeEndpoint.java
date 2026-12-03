@@ -20,7 +20,7 @@ import org.springframework.web.bind.annotation.RequestMethod;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.ResponseBody;
 
-@Tag(name = "2-3-CAS API文档模块")
+@Tag(name = "CAS 认证")
 @ConditionalOnProtocolEndpoints
 @Controller
 @ResponseBody

@@ -18,7 +18,7 @@ import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.servlet.ModelAndView;
 
-@Tag(name = "1-2认证总地址文档模块")
+@Tag(name = "认证入口")
 @ConditionalOnProtocolEndpoints
 @Controller
 public class AuthorizeEndpoint extends AuthorizeBaseEndpoint {

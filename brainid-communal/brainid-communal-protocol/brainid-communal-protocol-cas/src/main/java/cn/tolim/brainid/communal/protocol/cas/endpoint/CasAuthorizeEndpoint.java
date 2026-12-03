@@ -27,7 +27,7 @@ import java.security.Principal;
 import java.util.HashMap;
 import java.util.Map;
 
-@Tag(name = "2-3-CAS API文档模块")
+@Tag(name = "CAS 认证")
 @ConditionalOnProtocolEndpoints
 @Controller
 public class CasAuthorizeEndpoint extends CasBaseAuthorizeEndpoint {

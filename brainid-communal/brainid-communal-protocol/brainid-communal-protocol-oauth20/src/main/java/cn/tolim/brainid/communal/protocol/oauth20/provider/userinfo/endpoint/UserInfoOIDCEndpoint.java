@@ -42,7 +42,7 @@ import java.security.NoSuchAlgorithmException;
 import java.security.spec.InvalidKeySpecException;
 import java.util.*;
 
-@Tag(name = "2-1-OAuth v2.0 API文档模块")
+@Tag(name = "OAuth 2.0 认证")
 @ConditionalOnProtocolEndpoints
 @Controller
 public class UserInfoOIDCEndpoint {

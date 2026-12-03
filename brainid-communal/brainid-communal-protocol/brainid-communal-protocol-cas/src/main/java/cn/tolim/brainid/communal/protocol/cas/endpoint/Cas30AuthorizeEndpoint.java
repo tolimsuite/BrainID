@@ -32,7 +32,7 @@ import java.net.URI;
 import java.net.URLEncoder;
 import java.nio.charset.StandardCharsets;
 
-@Tag(name = "2-3-CAS API文档模块")
+@Tag(name = "CAS 认证")
 @ConditionalOnProtocolEndpoints
 @Controller
 public class Cas30AuthorizeEndpoint extends CasBaseAuthorizeEndpoint {

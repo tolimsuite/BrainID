@@ -28,7 +28,7 @@ import org.springframework.web.bind.annotation.RequestParam;
 
 import java.lang.reflect.InvocationTargetException;
 
-@Tag(name = "2-3-CAS API文档模块")
+@Tag(name = "CAS 认证")
 @ConditionalOnProtocolEndpoints
 @Controller
 public class Cas30ProxyAuthorizeEndpoint extends CasBaseAuthorizeEndpoint {
