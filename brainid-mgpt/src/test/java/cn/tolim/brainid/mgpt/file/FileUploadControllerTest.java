@@ -59,7 +59,7 @@ class FileUploadControllerTest {
 
     @Test
     void missingUploadFileReturnsControlledBadRequest() throws Exception {
-        mockMvc.perform(multipart("/file/upload/"))
+        mockMvc.perform(multipart("/file/upload"))
                 .andExpect(status().isBadRequest())
                 .andExpect(jsonPath("$.code").value("UPLOAD_FILE_REQUIRED"))
                 .andExpect(jsonPath("$.exception").doesNotExist());
@@ -71,7 +71,7 @@ class FileUploadControllerTest {
         MockMultipartFile file = new MockMultipartFile(
                 "uploadFile", "logo.png", "image/png", new byte[]{1, 2, 3});
 
-        mockMvc.perform(multipart("/file/upload/").file(file))
+        mockMvc.perform(multipart("/file/upload").file(file))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.code").value(0))
                 .andExpect(jsonPath("$.data").isString());

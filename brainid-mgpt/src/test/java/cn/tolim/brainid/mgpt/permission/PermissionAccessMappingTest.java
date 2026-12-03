@@ -50,6 +50,6 @@ class PermissionAccessMappingTest {
                 "/memberPostNotInRole", "/rolesNoMember", "/addMember2Roles",
                 "/connectorHistory/fetch", "/loginAppsHistory/fetch",
                 "/loginHistory/fetch", "/synchronizerHistory/fetch",
-                "/systemLogs/fetch", "", "/");
+                "/systemLogs/fetch", "");
     }
 }

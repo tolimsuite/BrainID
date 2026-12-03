@@ -20,7 +20,7 @@ public class FileUploadController {
         this.fileUploadApplicationService = fileUploadApplicationService;
     }
 
-    @PostMapping({"", "/"})
+    @PostMapping("")
     public ApiEnvelope<String> upload(
             @RequestParam(name = "uploadFile", required = false)
             MultipartFile uploadFile,
