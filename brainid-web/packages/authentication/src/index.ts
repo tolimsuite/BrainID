@@ -1,3 +1,5 @@
+export * from './clients/management';
+export * from './clients/sso';
 export * from './core/envelope';
 export * from './core/errors';
 export * from './core/token-store';
