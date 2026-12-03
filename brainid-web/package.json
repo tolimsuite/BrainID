@@ -10,6 +10,7 @@
   "scripts": {
     "openapi:generate": "npm run gen --workspace @brainid/api-client",
     "build:api-client": "npm run build --workspace @brainid/api-client",
+    "test": "npm test --workspaces --if-present",
     "typecheck": "npm run typecheck --workspaces --if-present"
   }
 }
