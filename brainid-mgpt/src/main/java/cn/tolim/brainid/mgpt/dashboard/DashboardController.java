@@ -1,0 +1,23 @@
+package cn.tolim.brainid.mgpt.dashboard;
+
+import cn.tolim.brainid.mgpt.support.ApiEnvelope;
+import cn.tolim.brainid.communal.authentication.core.annotation.CurrentUser;
+import cn.tolim.brainid.communal.data.idm.entity.UserInfo;
+import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.RestController;
+
+@RestController
+public class DashboardController {
+
+    private final DashboardApplicationService dashboardApplicationService;
+
+    public DashboardController(DashboardApplicationService dashboardApplicationService) {
+        this.dashboardApplicationService = dashboardApplicationService;
+    }
+
+    @GetMapping("/dashboard")
+    public ApiEnvelope<DashboardViews.Dashboard> dashboard(
+            @CurrentUser UserInfo currentUser) {
+        return ApiEnvelope.success(dashboardApplicationService.dashboard(currentUser));
+    }
+}
