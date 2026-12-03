@@ -1,0 +1,14 @@
+appId: platform-test
+appName: Platform Test
+version: "1"
+apiPermissions:
+  - code: api:test:read
+    name: Read test
+    method: GET
+    path: /api/test
+menuPermissions:
+  - code: menu:test
+    name: Test
+    path: /test
+buttonPermissions: []
+dataPermissions: []
