@@ -1,4 +1,5 @@
-import { useCallback, useEffect, useState, type FormEvent } from 'react';
+import QRCode from 'qrcode';
+import { useCallback, useEffect, useRef, useState, type FormEvent } from 'react';
 
 import { useLocation, useNavigate } from 'react-router';
 
@@ -25,6 +26,28 @@ function toCaptchaSource(image: string | undefined): string {
   return image.startsWith('data:') ? image : `data:image/png;base64,${image}`;
 }
 
+const QR_FAILED_STATES = ['EXPIRED', 'FAILED', 'INVALID', 'UNAVAILABLE'];
+
+function qrStatusText(state: string, message: string, t: (key: string) => string): string {
+  switch (state) {
+    case 'PENDING':
+      return t('login.qrWaiting');
+    case 'SCANNED':
+      return t('login.qrScanned');
+    case 'EXPIRED':
+      return t('login.qrExpired');
+    case 'AUTHORIZED':
+      return t('login.qrSuccessHint');
+    case 'FAILED':
+    case 'INVALID':
+      return message || t('login.qrFailed');
+    case 'UNAVAILABLE':
+      return message || t('login.qrUnavailable');
+    default:
+      return t('common.loading');
+  }
+}
+
 export function LoginPage() {
   const { t } = useI18n();
   const navigate = useNavigate();
@@ -44,6 +67,13 @@ export function LoginPage() {
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState('');
   const [completed, setCompleted] = useState<BrainIdSession | null>(null);
+  const [qrNonce, setQrNonce] = useState(0);
+  const [qrImage, setQrImage] = useState('');
+  const [qrState, setQrState] = useState('IDLE');
+  const [qrMessage, setQrMessage] = useState('');
+  const qrNotice = new URLSearchParams(location.search).get('qr');
+  const finishLoginRef = useRef(finishLogin);
+  finishLoginRef.current = finishLogin;
 
   const loadCaptcha = useCallback(async (current: BrainIdLoginOptions | null) => {
     if (!current || !captchaEnabled(current)) {
@@ -77,9 +107,89 @@ export function LoginPage() {
     void loadOptions();
   }, [loadOptions]);
 
+  useEffect(() => {
+    if (qrNotice) {
+      return;
+    }
+
+    let cancelled = false;
+    let timer: ReturnType<typeof setTimeout> | undefined;
+
+    const poll = async (ticket: string, pollToken: string) => {
+      if (cancelled) {
+        return;
+      }
+      try {
+        const result = await authClient.qrStatus(ticket, pollToken);
+        if (cancelled) {
+          return;
+        }
+        if ('session' in result && result.session) {
+          setQrState('AUTHORIZED');
+          if (!finishLoginRef.current(result.session)) {
+            setCompleted(result.session);
+          }
+          return;
+        }
+        setQrState(result.status ?? 'PENDING');
+        setQrMessage(result.message ?? '');
+        if (QR_FAILED_STATES.includes(result.status ?? '')) {
+          return;
+        }
+        timer = setTimeout(() => void poll(ticket, pollToken), 2000);
+      } catch (qrError) {
+        if (cancelled) {
+          return;
+        }
+        setQrState('FAILED');
+        setQrMessage(describeError(qrError, i18n.t('login.qrFailed')));
+      }
+    };
+
+    const start = async () => {
+      setQrState('LOADING');
+      setQrMessage('');
+      setQrImage('');
+      try {
+        const ticket = await authClient.qrTicket();
+        if (cancelled) {
+          return;
+        }
+        if (!ticket.ticket || !ticket.pollToken || !ticket.scanUrl) {
+          throw new Error(i18n.t('login.qrFailed'));
+        }
+        const image = await QRCode.toDataURL(ticket.scanUrl, { margin: 1, width: 192 });
+        if (cancelled) {
+          return;
+        }
+        setQrImage(image);
+        setQrState('PENDING');
+        void poll(ticket.ticket, ticket.pollToken);
+      } catch (qrError) {
+        if (cancelled) {
+          return;
+        }
+        setQrState('UNAVAILABLE');
+        setQrMessage(describeError(qrError, i18n.t('login.qrFailed')));
+      }
+    };
+
+    void start();
+    return () => {
+      cancelled = true;
+      if (timer) {
+        clearTimeout(timer);
+      }
+    };
+  }, [qrNonce, qrNotice]);
+
   async function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    if (!options || submitting) {
+    if (submitting) {
+      return;
+    }
+    if (!options) {
+      setError(i18n.t('login.loadFailed'));
       return;
     }
 
@@ -122,6 +232,17 @@ export function LoginPage() {
     );
   }
 
+  if (qrNotice === 'success') {
+    return (
+      <AuthShell>
+        <div className="space-y-2 text-center">
+          <h1 className="text-xl font-semibold">{t('login.qrSuccessTitle')}</h1>
+          <p className="text-sm text-muted-foreground">{t('login.qrSuccessHint')}</p>
+        </div>
+      </AuthShell>
+    );
+  }
+
   if (loading) {
     return (
       <AuthShell>
@@ -135,19 +256,12 @@ export function LoginPage() {
     );
   }
 
-  if (loadError) {
-    return (
-      <AuthShell>
-        <div className="space-y-4">
-          <h1 className="text-xl font-semibold">{t('login.title')}</h1>
-          <ErrorAlert message={loadError} />
-          <Button type="button" className="w-full" onClick={() => void loadOptions()}>
-            {t('common.retry')}
-          </Button>
-        </div>
-      </AuthShell>
-    );
-  }
+  const qrNoticeMessage =
+    qrNotice === 'unbound'
+      ? t('login.qrUnbound')
+      : qrNotice === 'unavailable'
+        ? t('login.qrUnavailable')
+        : '';
 
   return (
     <AuthShell institution={options?.inst}>
@@ -157,6 +271,21 @@ export function LoginPage() {
           <p className="text-sm text-muted-foreground">{t('login.subtitle')}</p>
         </div>
 
+        <ErrorAlert message={qrNoticeMessage} />
+        {loadError ? (
+          <div className="space-y-2">
+            <ErrorAlert message={loadError} />
+            <Button
+              type="button"
+              variant="outline"
+              size="sm"
+              className="w-full"
+              onClick={() => void loadOptions()}
+            >
+              {t('common.retry')}
+            </Button>
+          </div>
+        ) : null}
         <ErrorAlert message={error} />
 
         <form className="space-y-4" onSubmit={handleSubmit}>
@@ -230,6 +359,46 @@ export function LoginPage() {
             {submitting ? t('login.submitting') : t('login.submit')}
           </Button>
         </form>
+
+        {!qrNotice ? (
+          <div className="space-y-3 border-t pt-5 text-center">
+            <p className="text-xs uppercase tracking-wide text-muted-foreground">{t('login.or')}</p>
+            <h2 className="text-sm font-medium">{t('login.qrTitle')}</h2>
+            {QR_FAILED_STATES.includes(qrState) ? (
+              <div className="space-y-3 rounded-lg border border-dashed bg-muted/30 px-4 py-5">
+                <p className="text-sm text-muted-foreground">
+                  {qrStatusText(qrState, qrMessage, t)}
+                </p>
+                <Button
+                  type="button"
+                  variant="outline"
+                  size="sm"
+                  onClick={() => setQrNonce((value) => value + 1)}
+                >
+                  {t('login.qrRefresh')}
+                </Button>
+              </div>
+            ) : (
+              <div className="space-y-3">
+                {qrImage ? (
+                  <img
+                    src={qrImage}
+                    alt={t('login.qrTitle')}
+                    className="mx-auto size-44 rounded-md border bg-white p-2"
+                  />
+                ) : (
+                  <Skeleton className="mx-auto size-44 rounded-md" />
+                )}
+                <div className="space-y-1">
+                  <p className="text-xs font-medium text-foreground">
+                    {qrStatusText(qrState, qrMessage, t)}
+                  </p>
+                  <p className="text-xs text-muted-foreground">{t('login.qrHint')}</p>
+                </div>
+              </div>
+            )}
+          </div>
+        ) : null}
       </div>
     </AuthShell>
   );
