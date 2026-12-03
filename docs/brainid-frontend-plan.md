@@ -1,0 +1,553 @@
+# BrainID 前端建设方案
+
+| 项目 | 内容 |
+| --- | --- |
+| 文档版本 | v1.0 |
+| 状态 | 草案（Draft） |
+| 日期 | 2026-12-03 |
+| 适用版本 | BrainID 0.1.x |
+| 读者 | 前端、后端、测试、运维、架构评审 |
+
+---
+
+## 1. 背景与目标
+
+BrainID 目前已经具备完整的后端能力，但缺少用户界面：
+
+- 交互登录只有 JSON 接口（`/sign/login/get`、`/sign/login/signin`、`/sign/login/mfa` 等），没有登录页
+- 管理端只有 REST API（身份、应用、权限、角色、数据策略、审计、会话、配置等），没有管理控制台
+- OAuth 授权确认、SAML POST Binding、form-based SSO、错误页已经由 FreeMarker 渲染
+- 网关只路由 `/apis/brainid.tolim.cn/v1alpha1/**`
+- 管理端明确只接受 `Authorization: Bearer`，不接受 Session Cookie
+
+本方案的目标：
+
+1. 建设 **BrainID SSO Portal**：登录、验证码、MFA、社交/扫码入口、机构品牌、登出、异常页
+2. 建设 **BrainID Management Console**：应用、身份、组织、用户组、权限目录、角色、数据策略、访问、审计、会话、配置、定时任务
+3. 保持协议页面服务端渲染，不把协议流程改造成 SPA
+4. 建立可持续的前端工程体系：类型安全、契约生成、自动化测试、独立部署
+
+**非目标：**
+
+- 不重写 OAuth/SAML/CAS/JWT 协议页面
+- 不把 Spring Cloud Gateway 改造成静态资源服务器
+- 不为管理端引入 Cookie/Session 鉴权
+- 不建设开发者门户
+
+---
+
+## 2. 总体架构
+
+```text
+                          ┌─────────────────────────────┐
+                          │          Browser            │
+                          └──────────────┬──────────────┘
+                                         │
+              ┌──────────────────────────┼──────────────────────────┐
+              │                          │                          │
+   sso.tolim.cn/                sso.tolim.cn/apis/**      mgpt.tolim.cn/
+              │                          │                          │
+   ┌──────────▼──────────┐    ┌──────────▼──────────┐    ┌──────────▼──────────┐
+   │  brainid-sso-web    │    │  brainid-gateway    │    │  brainid-mgpt-web   │
+   │  nginx 静态资源      │    │  API 路由 / CORS     │    │  nginx 静态资源      │
+   └─────────────────────┘    └───────┬───────┬─────┘    └─────────────────────┘
+                                       │       │
+                              ┌────────▼──┐ ┌──▼────────┐
+                              │brainid-   │ │brainid-   │
+                              │oauth      │ │mgpt       │
+                              └───────────┘ └───────────┘
+
+   mgpt.tolim.cn/apis/** 同样指向 brainid-gateway
+```
+
+核心原则：
+
+- **两个 SPA、两个部署单元**：SSO 与管理工作台安全边界不同、体积不同、发布节奏不同
+- **一个代码仓库**：共享 UI、API 客户端、认证、国际化，避免重复实现
+- **同源优先**：每个前端与其 API 路径同域，减少跨域和 Cookie 复杂度
+- **网关只做 API**：静态资源由 nginx/CDN 托管
+- **协议页面继续 FreeMarker**：SPA 只负责应用型界面
+
+---
+
+## 3. 技术选型
+
+| 层次 | 选型 |
+| --- | --- |
+| 框架 | Angular 22，Standalone Components + Zoneless |
+| UI | NG-ZORRO Ant Design |
+| 状态 | Angular Signals 为主，RxJS 处理异步流 |
+| 样式 | LESS 或 SCSS，统一 Design Token |
+| 构建 | Angular CLI / Vite |
+| 包管理 | npm workspaces（Node.js 24 自带 npm） |
+| 运行时 | Node.js 24 LTS |
+| 语言 | TypeScript strict |
+| 单测 | Vitest |
+| E2E | Playwright |
+| 规范 | ESLint + Prettier + Stylelint + Husky + lint-staged |
+| API 客户端 | OpenAPI Generator CLI（`typescript-axios`） |
+
+选择 Angular 的理由：
+
+- 强类型、依赖注入、路由守卫、表单体系适合企业级中后台
+- Standalone + Zoneless 已经是现代模式，运行时开销可控
+- 与 `localhost:4200` 的现有 CORS 约定一致
+- 如果团队已有 React/Vue 资产，可替换框架，但本方案的工程结构、认证模型、API 生成、部署方式不变
+
+---
+
+## 4. 仓库结构
+
+```text
+brainid-web/
+├── package.json          # 根工作区，声明 apps/* 与 packages/*
+├── package-lock.json
+├── tsconfig.base.json
+├── eslint.config.mjs
+├── .prettierrc
+├── .nvmrc
+├── apps/
+│   ├── sso/
+│   │   ├── src/
+│   │   ├── public/
+│   │   ├── angular.json
+│   │   └── Dockerfile
+│   └── mgpt/
+│       ├── src/
+│       ├── public/
+│       ├── angular.json
+│       └── Dockerfile
+├── packages/
+│   ├── ui/              # 布局、表格、表单、空状态、错误页、主题
+│   ├── api-client/      # OpenAPI 生成客户端
+│   │   ├── .openapi_config.yaml
+│   │   ├── openapitools.json
+│   │   ├── scripts/
+│   │   │   ├── normalize-openapi.mjs
+│   │   │   ├── clean-generated.mjs
+│   │   │   └── generate-entry.mjs
+│   │   ├── entry/       # axios 实例、Bearer 拦截器、API 聚合入口
+│   │   └── src/         # 生成产物：api/ 与 models/
+│   ├── auth/            # token、refresh、PKCE、守卫、拦截器
+│   ├── i18n/            # zh-CN、en-US 资源与加载器
+│   └── config/          # 共享构建、Lint、TS 配置
+├── e2e/
+│   ├── sso.spec.ts
+│   └── mgpt.spec.ts
+└── docs/
+    ├── architecture.md
+    ├── auth-flow.md
+    └── deployment.md
+```
+
+约束：
+
+- 根 `package.json` 使用 `workspaces` 声明 `apps/*` 与 `packages/*`
+- 统一使用 npm，提交 `package-lock.json`，CI 使用 `npm ci` 安装
+- `apps/*` 只放路由、页面、应用级配置
+- `packages/*` 放可复用能力，不允许反向依赖 `apps/*`
+- `packages/api-client` 只允许生成代码，业务封装放在各 app 的 `services/`
+- 所有包使用 TypeScript Project References 或路径别名
+
+---
+
+## 5. 认证与安全设计
+
+### 5.1 SSO Portal
+
+使用的后端接口：
+
+```text
+GET  /apis/brainid.tolim.cn/v1alpha1/sign/login/get
+POST /apis/brainid.tolim.cn/v1alpha1/sign/login/signin
+POST /apis/brainid.tolim.cn/v1alpha1/sign/login/mfa
+GET  /apis/brainid.tolim.cn/v1alpha1/sign/login/trust?ticket=...
+GET  /apis/brainid.tolim.cn/v1alpha1/sign/logout
+GET  /apis/brainid.tolim.cn/v1alpha1/sign/inst/get
+POST /apis/brainid.tolim.cn/v1alpha1/sign/auth/token/refresh?refresh_token=...
+```
+
+流程：
+
+1. 页面加载时调用 `/sign/login/get`，获取机构信息、验证码类型、登录 state
+2. 用户提交账号密码/验证码后调用 `/sign/login/signin`
+3. 如需二次验证，调用 `/sign/login/mfa`
+4. 成功后保存 access token、refresh token、用户信息、权限列表
+5. 调用 `/sign/inst/get` 或登录响应中的机构信息渲染品牌
+6. 登出调用 `/sign/logout`，清理本地状态
+7. 进入 OAuth 授权流程时，按后端返回的 `redirect_uri` 跳转
+
+**协议页认证的关键依赖：**
+
+BrainID 后端已存在通过 `congress` Cookie 认证的逻辑，但当前登录接口没有写入该 Cookie。方案要求后端配合补齐：
+
+- 登录成功时由服务端下发 `congress` Cookie
+- 属性：`HttpOnly`、`Secure`、`SameSite=Lax`、`Path=/`
+- 域名：按部署域名配置，避免跨站泄露
+- 登出时清除
+
+这样浏览器直接跳转协议端点时才能携带 SSO 会话。
+
+### 5.2 Management Console
+
+使用的后端接口：
+
+```text
+GET  /apis/brainid.tolim.cn/v1alpha1/login/get
+POST /apis/brainid.tolim.cn/v1alpha1/login/signin
+POST /apis/brainid.tolim.cn/v1alpha1/login/mfa
+POST /apis/brainid.tolim.cn/v1alpha1/logout
+GET  /apis/brainid.tolim.cn/v1alpha1/access/session/fetch
+POST /apis/brainid.tolim.cn/v1alpha1/access/session/terminate
+```
+
+约束：
+
+- 所有管理请求必须带 `Authorization: Bearer <access_token>`
+- 不使用 Cookie/Session 鉴权
+- 401 统一跳转登录并清理状态
+- 403 展示无权限页，不静默失败
+- 管理端 MFA 当前后端返回 `501 MFA_NOT_ENABLED`，前端按"未启用"处理，不展示不可用入口
+
+### 5.3 Token 策略
+
+| 项 | 方案 |
+| --- | --- |
+| access token | 保存在内存，不写 `localStorage` |
+| refresh token | 优先存放于 `HttpOnly + Secure + SameSite` Cookie，由同源 BFF 或网关代理刷新 |
+| 刷新 | 单飞（single-flight），并发 401 只触发一次刷新 |
+| 轮换 | 使用后端已有的 refresh token 轮换与重用检测 |
+| 登出 | 调用后端登出、清除内存与 Cookie、清理路由状态 |
+| URL 安全 | 禁止把 token 放入 URL；`redirect_uri` 必须白名单校验 |
+| 公共客户端 | OAuth 使用 Authorization Code + PKCE |
+
+如果第一阶段不引入 BFF，可临时把 refresh token 放入 `sessionStorage`，但必须在 1.0 前收敛到 HttpOnly Cookie 方案。
+
+### 5.4 安全基线
+
+- 生产环境使用同源部署，CORS 只保留必要来源
+- 配置 CSP、HSTS、`X-Content-Type-Options`、`Referrer-Policy`、`X-Frame-Options`
+- 管理端禁止被 iframe 嵌入
+- 所有外部跳转校验协议与域名
+- 错误信息不泄露堆栈和内部路径
+- 依赖漏洞扫描进入 CI
+
+---
+
+## 6. API 契约与客户端生成
+
+BrainID 已有可生成、可校验的 OpenAPI 文档：
+
+```text
+api-docs/openapi/v3_0/apis_api_v1alpha1.json
+```
+
+前端使用 OpenAPI Generator CLI（`typescript-axios`）生成客户端，生成结果提交到仓库，业务层只写领域封装，不手写 DTO 和 URL。
+
+### 6.1 生成流水线
+
+`packages/api-client` 的 `npm run gen` 依次执行：
+
+1. **normalize-openapi.mjs**
+   - 将中文 tag 映射为稳定的英文 API 类名，例如 `用户` → `Users`、`OAuth 2.0 认证` → `AuthzOauth20`
+   - 合并 path 级与 operation 级参数，去重
+   - 为路径中的 `{param}` 补齐缺失的 path 参数
+   - 将 `oneOf: [$ref, $ref]` 的请求体简化为单一 `$ref`
+2. **openapi-generator-cli**
+   - 生成器：`typescript-axios`
+   - 配置：`.openapi_config.yaml`（`supportsES6`、`useSingleRequestParameter`、`withSeparateModelsAndApi`）
+   - 类型映射：`set=Array`
+   - 输出：`src/api/` 与 `src/models/`
+3. **clean-generated.mjs**
+   - 将生成的 `Set<...>` 统一替换为 `Array<...>`
+   - 清理行尾空白与多余空行
+4. **generate-entry.mjs**
+   - 扫描 `src/api` 中导出的 API 类
+   - 生成 `entry/api-client.ts`：axios 实例、Bearer 拦截器、参数序列化、全部 API 类聚合
+   - 导出 `createBrainIdAxiosInstance`、`createApiClient`、`apiClient`、`axiosInstance`
+
+### 6.2 命令
+
+```bash
+npm run openapi:generate   # 重新生成 src/ 与 entry/api-client.ts
+npm run build:api-client   # 编译到 dist/
+npm run typecheck          # 类型检查
+```
+
+### 6.3 CI 约束
+
+1. 先执行 `./gradlew :api-docs:validateOpenApiDocs`
+2. 再执行 `npm run openapi:generate`
+3. 对 `packages/api-client/src` 与 `packages/api-client/entry` 执行 `git diff --exit-code`
+4. 生成结果与提交内容不一致时 CI 失败
+5. 生成代码禁止手工修改；需要调整时修改 normalize/clean/entry 脚本或后端 OpenAPI
+
+### 6.4 错误处理
+
+- 网关返回 RFC 7807 Problem Details
+- 前端统一映射为 `{ status, code, title, detail, correlationId }`
+- 页面根据 `code` 展示可操作提示
+- 保留 `X-Correlation-Id`，便于前后端联合排查
+
+---
+
+## 7. 功能范围
+
+### 7.1 SSO Portal
+
+| 页面 | 说明 |
+| --- | --- |
+| `/login` | 账号密码、验证码、记住我、机构品牌、语言切换 |
+| `/login/mfa` | 二次验证 |
+| `/login/trust` | CAS/信任票据登录落地 |
+| `/logout` | 登出确认与跳转 |
+| `/error` | 400/401/403/404/500/503 |
+| `/consent` | 如后端确认页需要 SPA 承载，则只做审批交互；否则保留 FreeMarker |
+
+### 7.2 Management Console
+
+按后端包结构映射：
+
+| 模块 | 后端对应 |
+| --- | --- |
+| Dashboard | `mgpt/dashboard` |
+| 身份管理 | `mgpt/identity` |
+| 组织 | `mgpt/organization` |
+| 用户组 | `mgpt/group` |
+| 应用 | `mgpt/application` |
+| 应用协议详情 | OAuth2/OIDC、SAML、CAS、JWT、Token-based、Form-based |
+| 权限目录 | `mgpt/permission`、manifest 同步状态 |
+| 角色与成员 | `mgpt/permission` |
+| 数据策略 | `mgpt/permission/data` |
+| 访问与会话 | `mgpt/access`、`mgpt/session` |
+| 审计 | `mgpt/history` |
+| 配置 | `mgpt/config` |
+| 同步 | `mgpt/synchronization` |
+| 文件 | `mgpt/file` |
+| 定时任务 | `mgpt/schedule` |
+
+页面通用能力：
+
+- 列表：分页、排序、筛选、列配置、导出
+- 表单：新增/编辑抽屉或模态框、校验、脏数据提示
+- 详情：只读信息、关联对象、操作日志
+- 权限：路由守卫 + 按钮级权限
+- 国际化：中文、英文
+- 空状态、加载态、错误态、重试
+
+---
+
+## 8. 部署方案
+
+### 8.1 域名与路径
+
+```text
+sso.tolim.cn/            → brainid-sso-web
+sso.tolim.cn/apis/**     → brainid-gateway → brainid-oauth
+
+mgpt.tolim.cn/           → brainid-mgpt-web
+mgpt.tolim.cn/apis/**    → brainid-gateway → brainid-mgpt
+```
+
+可选单入口方案：
+
+```text
+brainid.tolim.cn/sso/    → brainid-sso-web
+brainid.tolim.cn/mgpt/   → brainid-mgpt-web
+brainid.tolim.cn/apis/** → brainid-gateway
+```
+
+两种方案都要求：
+
+- SPA 的 `baseHref` 与部署路径一致
+- 静态资源使用内容哈希，长期缓存
+- `index.html` 不缓存
+- 未知前端路由回退到对应 `index.html`
+- `/apis/**` 不参与 SPA 回退
+
+### 8.2 构建产物
+
+```text
+dist/sso/browser/
+dist/mgpt/browser/
+```
+
+### 8.3 容器化
+
+每个 app 一个多阶段 Dockerfile：
+
+```text
+node:24 → npm ci → npm run build → nginx:alpine
+```
+
+要求：
+
+- 使用非 root 用户运行
+- 只复制 `dist/*/browser` 和 nginx 配置
+- 提供 `/healthz`
+- 镜像标签与后端版本对齐
+
+---
+
+## 9. CI/CD 与质量门禁
+
+流水线阶段：
+
+1. `npm ci`
+2. `./gradlew :api-docs:validateOpenApiDocs`
+3. `npm run openapi:generate`
+4. `git diff --exit-code -- packages/api-client/src packages/api-client/entry`
+5. `npm run lint`
+6. `npm run typecheck`
+7. `npm test`
+8. `npm run build`
+9. Playwright E2E（可选，按需触发）
+10. Docker build / push
+
+质量门禁：
+
+- `package-lock.json` 必须提交，禁止使用 `npm install --no-save` 绕过锁文件
+- TypeScript strict，禁止隐式 `any`
+- 单元测试覆盖率不低于约定阈值
+- 初始包体积预算：warning 4MB / error 6MB
+- 单组件样式预算：warning 6KB / error 10KB
+- 生成代码必须与 OpenAPI 文档一致，`src/` 与 `entry/api-client.ts` 禁止手工修改
+- 依赖审计无高危漏洞
+
+---
+
+## 10. 测试策略
+
+| 层次 | 工具 | 范围 |
+| --- | --- | --- |
+| 单元测试 | Vitest | 服务、守卫、拦截器、工具函数、组件逻辑 |
+| 契约测试 | OpenAPI 校验 | 请求/响应结构与文档一致 |
+| 组件测试 | Vitest + Testing Library | 表单、列表、权限指令 |
+| E2E | Playwright | 登录、MFA、刷新、登出、授权码 + PKCE、管理 CRUD、权限拒绝 |
+| 安全测试 | 手工 + 自动化 | XSS、CSRF、开放重定向、CSP、Cookie 属性 |
+
+关键 E2E 场景：
+
+1. 密码 + 验证码登录成功
+2. 错误密码提示
+3. MFA 流程
+4. access token 过期后自动刷新
+5. refresh token 重用被拒绝
+6. 管理端无权限访问返回 403 页面
+7. OAuth 授权码 + PKCE 完整闭环
+8. 登出后受保护页面不可访问
+
+---
+
+## 11. 实施计划
+
+按 2 名前端 + 1 名后端配合估算。
+
+### 阶段 0：准备（1 周）
+
+- 确定框架与仓库结构
+- 初始化 npm workspaces
+- 配置 Lint、TypeScript、Vitest、Playwright
+- 搭建 CI 骨架
+- 确定设计 Token、主题、国际化方案
+
+**交付：** 可运行的空壳工程、CI 通过。
+
+### 阶段 1：认证闭环（2–3 周）
+
+- 生成 API 客户端
+- 实现 token 存储、刷新、拦截器、路由守卫
+- 实现 SSO 登录页、验证码、MFA、登出
+- 实现管理端登录页
+- 后端配合补齐 `congress` Cookie 下发
+- 完成登录相关 E2E
+
+**交付：** 可以通过浏览器完成 SSO 登录与管理端登录。
+
+### 阶段 2：管理台核心（3–4 周）
+
+- Dashboard
+- 用户、组织、用户组
+- 应用列表与详情
+- 权限目录、角色、角色成员
+- 通用列表、表单、详情组件
+
+**交付：** 管理台覆盖核心 IAM 配置能力。
+
+### 阶段 3：策略与运维（2–3 周）
+
+- 数据策略（行过滤、列脱敏）
+- 访问与会话管理
+- 审计与登录历史
+- 机构配置、密码策略、邮件/短信、社交登录
+- 同步任务与定时任务
+- 国际化与主题完善
+
+**交付：** 管理台功能完整。
+
+### 阶段 4：加固与发布（1–2 周）
+
+- E2E 全量回归
+- 性能与包体积优化
+- 安全头、CSP、Cookie 属性检查
+- Docker 镜像与部署清单
+- 发布文档与回滚方案
+
+**交付：** 可发布的 SSO 与管理台镜像。
+
+---
+
+## 12. 验收标准
+
+- 用户可以通过浏览器完成登录、MFA、登出全流程
+- 管理端所有请求使用 Bearer，不依赖 Cookie/Session
+- access token 不落 `localStorage`，refresh token 使用安全存储
+- OAuth Authorization Code + PKCE 端到端通过
+- 管理台覆盖身份、应用、权限、角色、数据策略、审计、会话、配置
+- 协议页面保持 FreeMarker，不因前端改造而改变协议行为
+- OpenAPI 生成客户端与文档一致，CI 无 diff
+- E2E 覆盖关键路径并稳定通过
+- 生产部署同源、CORS 收敛、CSP 生效
+- 首屏与路由懒加载满足体积预算
+
+---
+
+## 13. 风险与对策
+
+| 风险 | 对策 |
+| --- | --- |
+| 后端接口在 alpha 阶段变动 | 以 OpenAPI 为准，生成客户端 + CI diff；接口变更必须同步文档 |
+| SSO Cookie 未下发导致协议跳转失败 | 阶段 1 优先补齐服务端 Cookie 下发，并纳入 E2E |
+| Token 存 `localStorage` 带来 XSS 风险 | access token 内存化，refresh token HttpOnly Cookie；必要时引入轻量 BFF |
+| 两个前端重复建设 | 共享 `ui`、`api-client`、`auth`、`i18n` 包，代码评审约束 |
+| 协议页被误改造成 SPA | 明确非目标；协议页只做样式与文案调整 |
+| 多租户品牌差异 | 机构信息由 `/sign/inst/get` 或登录响应驱动，主题运行时切换 |
+| 国际化遗漏 | 资源 key 校验、缺失 key 构建失败 |
+| 发布耦合 | 两个 app 独立镜像、独立发布，共享版本号策略 |
+
+---
+
+## 14. 交付物
+
+- `brainid-web` 仓库与 npm workspaces
+- 两个可构建、可部署的 SPA
+- 共享 UI、认证、国际化、API 客户端包
+- OpenAPI 生成脚本与 CI diff 检查
+- Dockerfile、nginx 配置、部署说明
+- E2E 测试套件
+- 架构、认证流程、部署三份文档
+- 与后端版本对齐的发布清单
+
+---
+
+## 15. 待决策事项
+
+以下事项需要在阶段 0 结束前确认：
+
+1. 前端框架最终选型：Angular 22 + NG-ZORRO，或团队现有 React/Vue 技术栈
+2. 前端代码放置方式：独立仓库 `brainid-web`，还是作为当前仓库的子目录
+3. 域名方案：`sso.tolim.cn` + `mgpt.tolim.cn` 双域名，还是单域名路径分流
+4. refresh token 存储：第一阶段是否引入 BFF，还是临时使用 `sessionStorage`
+5. 管理端 MFA：是否在首版开放，或等后端能力就绪
+6. OAuth 授权确认页：保留 FreeMarker，还是改为 SPA 审批路由
+7. 设计资源：品牌色、Logo、字体、深色模式是否首版支持
