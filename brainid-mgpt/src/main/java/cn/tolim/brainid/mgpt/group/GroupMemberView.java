@@ -1,0 +1,41 @@
+package cn.tolim.brainid.mgpt.group;
+
+import java.util.Date;
+
+public record GroupMemberView(
+        String id,
+        String groupId,
+        String groupName,
+        String category,
+        String memberId,
+        String memberName,
+        String type,
+        String instId,
+        String instName,
+        String username,
+        String userType,
+        String windowsAccount,
+        String displayName,
+        String nickName,
+        String nameZhSpell,
+        String nameZhShortSpell,
+        String givenName,
+        String middleName,
+        String familyName,
+        int gender,
+        int authnType,
+        String mobile,
+        String email,
+        String workEmail,
+        String workPhoneNumber,
+        String employeeNumber,
+        String division,
+        String costCenter,
+        String organization,
+        String departmentId,
+        String department,
+        String jobTitle,
+        String jobLevel,
+        int status,
+        Date createdDate) {
+}
