@@ -5,6 +5,7 @@ import cn.tolim.brainid.communal.authentication.social.oauth.exception.AuthExcep
 import cn.tolim.brainid.communal.authentication.social.oauth.request.AuthDingTalkRequest;
 import cn.tolim.brainid.communal.authentication.social.oauth.request.AuthFeishuRequest;
 import cn.tolim.brainid.communal.authentication.social.oauth.request.AuthWeChatOpenRequest;
+import cn.tolim.brainid.communal.authentication.social.oauth.request.AuthWeComRequest;
 import org.junit.jupiter.api.Test;
 
 import java.util.Arrays;
@@ -15,9 +16,9 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 class AuthDefaultSourceTest {
 
     @Test
-    void containsOnlyTheThreeSupportedValues() {
+    void containsAllSupportedValues() {
         assertThat(Arrays.stream(AuthDefaultSource.values()).map(Enum::name))
-                .containsExactly("WECHAT_OPEN", "DINGTALK", "FEISHU");
+                .containsExactly("WECHAT_OPEN", "DINGTALK", "FEISHU", "WECOM");
     }
 
     @Test
@@ -26,6 +27,7 @@ class AuthDefaultSourceTest {
         assertThat(AuthDefaultSource.resolve("wechat_open")).isEqualTo(AuthDefaultSource.WECHAT_OPEN);
         assertThat(AuthDefaultSource.resolve("dingtalk")).isEqualTo(AuthDefaultSource.DINGTALK);
         assertThat(AuthDefaultSource.resolve("FEISHU")).isEqualTo(AuthDefaultSource.FEISHU);
+        assertThat(AuthDefaultSource.resolve("wecom")).isEqualTo(AuthDefaultSource.WECOM);
     }
 
     @Test
@@ -37,6 +39,7 @@ class AuthDefaultSourceTest {
 
     @Test
     void exposesExpectedProviderClassesAndEndpoints() {
+        assertThat(AuthDefaultSource.WECOM.getTargetClass()).isEqualTo(AuthWeComRequest.class);
         assertThat(AuthDefaultSource.WECHAT_OPEN.getTargetClass()).isEqualTo(AuthWeChatOpenRequest.class);
         assertThat(AuthDefaultSource.DINGTALK.getTargetClass()).isEqualTo(AuthDingTalkRequest.class);
         assertThat(AuthDefaultSource.FEISHU.getTargetClass()).isEqualTo(AuthFeishuRequest.class);

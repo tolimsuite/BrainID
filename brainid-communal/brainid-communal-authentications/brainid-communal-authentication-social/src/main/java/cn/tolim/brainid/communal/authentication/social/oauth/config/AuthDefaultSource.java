@@ -6,6 +6,7 @@ import cn.tolim.brainid.communal.authentication.social.oauth.request.AuthDefault
 import cn.tolim.brainid.communal.authentication.social.oauth.request.AuthDingTalkRequest;
 import cn.tolim.brainid.communal.authentication.social.oauth.request.AuthFeishuRequest;
 import cn.tolim.brainid.communal.authentication.social.oauth.request.AuthWeChatOpenRequest;
+import cn.tolim.brainid.communal.authentication.social.oauth.request.AuthWeComRequest;
 
 import java.util.Locale;
 
@@ -84,6 +85,28 @@ public enum AuthDefaultSource implements AuthSource {
         @Override
         public Class<? extends AuthDefaultRequest> getTargetClass() {
             return AuthFeishuRequest.class;
+        }
+    },
+
+    WECOM {
+        @Override
+        public String authorize() {
+            return "https://open.weixin.qq.com/connect/oauth2/authorize";
+        }
+
+        @Override
+        public String accessToken() {
+            return "https://qyapi.weixin.qq.com/cgi-bin/gettoken";
+        }
+
+        @Override
+        public String userInfo() {
+            return "https://qyapi.weixin.qq.com/cgi-bin/auth/getuserinfo";
+        }
+
+        @Override
+        public Class<? extends AuthDefaultRequest> getTargetClass() {
+            return AuthWeComRequest.class;
         }
     };
 

@@ -8,6 +8,7 @@ import cn.tolim.brainid.communal.authentication.social.oauth.request.AuthDingTal
 import cn.tolim.brainid.communal.authentication.social.oauth.request.AuthFeishuRequest;
 import cn.tolim.brainid.communal.authentication.social.oauth.request.AuthRequest;
 import cn.tolim.brainid.communal.authentication.social.oauth.request.AuthWeChatOpenRequest;
+import cn.tolim.brainid.communal.authentication.social.oauth.request.AuthWeComRequest;
 import cn.tolim.brainid.communal.crypto.password.PasswordReciprocal;
 import cn.tolim.brainid.communal.data.social.entity.SocialsProvider;
 import cn.tolim.brainid.communal.data.social.entity.SocialsProviderLogin;
@@ -31,7 +32,7 @@ public class SocialSignOnProviderService {
     private static final Logger _logger = LoggerFactory.getLogger(SocialSignOnProviderService.class);
     private static final String SELECT_STATEMENT =
             "select * from brainid_socials_provider where instid = ? and status = 1 order by sortindex";
-    private static final Set<String> SUPPORTED_PROVIDERS = Set.of("wechatopen", "dingtalk", "feishu");
+    private static final Set<String> SUPPORTED_PROVIDERS = Set.of("wechatopen", "wecom", "dingtalk", "feishu");
     private static final Cache<String, SocialsProviderLogin> SOCIALS_PROVIDER_LOGIN_STORE =
             Caffeine.newBuilder().expireAfterWrite(60, TimeUnit.MINUTES).build();
 
@@ -67,6 +68,10 @@ public class SocialSignOnProviderService {
     }
 
     public AuthRequest getAuthRequest(String instId, String provider, String baseUri) {
+        return getAuthRequestWithRedirect(instId, provider, getRedirectUri(baseUri, provider));
+    }
+
+    public AuthRequest getAuthRequestWithRedirect(String instId, String provider, String redirectUri) {
         String providerKey = normalizeProvider(provider);
         if (!SUPPORTED_PROVIDERS.contains(providerKey)) {
             throw new AuthException("Unsupported provider: " + provider);
@@ -78,10 +83,12 @@ public class SocialSignOnProviderService {
         AuthConfig authConfig = AuthConfig.builder()
                 .clientId(socialsProvider.getClientId())
                 .clientSecret(socialsProvider.getClientSecret())
-                .redirectUri(getRedirectUri(baseUri, provider))
+                .agentId(socialsProvider.getAgentId())
+                .redirectUri(redirectUri)
                 .build();
         return switch (providerKey) {
             case "wechatopen" -> new AuthWeChatOpenRequest(authConfig);
+            case "wecom" -> new AuthWeComRequest(authConfig);
             case "dingtalk" -> new AuthDingTalkRequest(authConfig);
             case "feishu" -> new AuthFeishuRequest(authConfig);
             default -> throw new AuthException("Unsupported provider: " + provider);

@@ -9,6 +9,7 @@ import cn.tolim.brainid.communal.authentication.social.oauth.request.AuthDingTal
 import cn.tolim.brainid.communal.authentication.social.oauth.request.AuthFeishuRequest;
 import cn.tolim.brainid.communal.authentication.social.oauth.request.AuthRequest;
 import cn.tolim.brainid.communal.authentication.social.oauth.request.AuthWeChatOpenRequest;
+import cn.tolim.brainid.communal.authentication.social.oauth.request.AuthWeComRequest;
 import org.apache.commons.lang3.StringUtils;
 
 import java.util.function.Function;
@@ -66,6 +67,9 @@ public class AuthRequestBuilder {
             case FEISHU -> authStateCache == null
                     ? new AuthFeishuRequest(authConfig)
                     : new AuthFeishuRequest(authConfig, authStateCache);
+            case WECOM -> authStateCache == null
+                    ? new AuthWeComRequest(authConfig)
+                    : new AuthWeComRequest(authConfig, authStateCache);
         };
     }
 }
