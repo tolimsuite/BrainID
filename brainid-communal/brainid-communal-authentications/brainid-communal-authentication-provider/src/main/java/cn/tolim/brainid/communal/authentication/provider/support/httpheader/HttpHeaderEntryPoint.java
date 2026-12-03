@@ -1,0 +1,123 @@
+package cn.tolim.brainid.communal.authentication.provider.support.httpheader;
+
+import cn.tolim.brainid.communal.authentication.core.LoginCredential;
+import cn.tolim.brainid.communal.authentication.provider.AbstractAuthenticationProvider;
+import cn.tolim.brainid.communal.core.constant.auth.ConstsLoginType;
+import jakarta.servlet.http.HttpServletRequest;
+import jakarta.servlet.http.HttpServletResponse;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.beans.factory.annotation.Qualifier;
+import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
+import org.springframework.security.core.context.SecurityContextHolder;
+import org.springframework.web.servlet.AsyncHandlerInterceptor;
+
+public class HttpHeaderEntryPoint implements AsyncHandlerInterceptor {
+    private static final Logger _logger = LoggerFactory.getLogger(HttpHeaderEntryPoint.class);
+
+    String headerName;
+    boolean enable;
+
+    @Autowired
+    @Qualifier("authenticationProvider")
+    AbstractAuthenticationProvider authenticationProvider;
+
+    String[] skipRequestURI = {
+            "/oauth/v20/token",
+            "/oauth/v10a/request_token",
+            "/oauth/v10a/access_token"
+    };
+
+    public HttpHeaderEntryPoint() {
+        super();
+    }
+
+    public HttpHeaderEntryPoint(String headerName, boolean enable) {
+        super();
+        this.headerName = headerName;
+        this.enable = enable;
+    }
+
+    @Override
+    public boolean preHandle(HttpServletRequest request, HttpServletResponse response, Object handler) throws Exception {
+
+        if (!enable) {
+            return true;
+        }
+        String requestPath = request.getServletPath();
+        _logger.trace("HttpHeader Login Start ...");
+        _logger.trace("Request url : " + request.getRequestURL());
+        _logger.trace("Request URI : " + request.getRequestURI());
+        _logger.trace("Request ContextPath : " + request.getContextPath());
+        _logger.trace("Request ServletPath : " + request.getServletPath());
+        _logger.trace("RequestSessionId : " + request.getRequestedSessionId());
+        _logger.trace("isRequestedSessionIdValid : " + request.isRequestedSessionIdValid());
+        _logger.trace("getSession : " + request.getSession(false));
+
+        for (int i = 0; i < skipRequestURI.length; i++) {
+            if (skipRequestURI[i].indexOf(requestPath) > -1) {
+                _logger.trace("skip uri : " + requestPath);
+                return true;
+            }
+        }
+
+        if (request.getSession(false) == null) {
+            _logger.trace("recreate new session .");
+            request.getSession(true);
+        }
+
+        _logger.trace("getSession.getId : " + request.getSession().getId());
+        String httpHeaderUsername = request.getHeader(headerName);
+
+        _logger.trace("HttpHeader username : " + httpHeaderUsername);
+
+        if (httpHeaderUsername == null || "".equals(httpHeaderUsername)) {
+            _logger.info("Authentication fail HttpHeader is null . ");
+            return false;
+        }
+
+        boolean isAuthenticated = false;
+
+        if (SecurityContextHolder.getContext().getAuthentication() == null) {
+            _logger.info("Security Authentication  is  null .");
+            isAuthenticated = false;
+        } else {
+            _logger.info("Security Authentication   not null . ");
+            UsernamePasswordAuthenticationToken authenticationToken =
+                    (UsernamePasswordAuthenticationToken) SecurityContextHolder.getContext().getAuthentication();
+            String lastSessionUserName = authenticationToken.getPrincipal().toString();
+            _logger.info("Authentication Principal : " + lastSessionUserName);
+            if (lastSessionUserName != null && !lastSessionUserName.equals(httpHeaderUsername)) {
+                isAuthenticated = false;
+            } else {
+                isAuthenticated = true;
+            }
+        }
+
+        if (!isAuthenticated) {
+            LoginCredential loginCredential = new LoginCredential(httpHeaderUsername, "", ConstsLoginType.HTTPHEADER);
+            authenticationProvider.authenticateTrusted(loginCredential);
+            _logger.info("Authentication  " + httpHeaderUsername + " successful .");
+        }
+
+        return true;
+    }
+
+    public String getHeaderName() {
+        return headerName;
+    }
+
+    public void setHeaderName(String headerName) {
+        this.headerName = headerName;
+    }
+
+    public boolean isEnable() {
+        return enable;
+    }
+
+    public void setEnable(boolean enable) {
+        this.enable = enable;
+    }
+
+}

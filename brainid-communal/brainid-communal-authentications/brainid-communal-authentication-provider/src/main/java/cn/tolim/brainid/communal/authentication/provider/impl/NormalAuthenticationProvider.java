@@ -1,0 +1,99 @@
+package cn.tolim.brainid.communal.authentication.provider.impl;
+
+import cn.tolim.brainid.communal.authentication.core.LoginCredential;
+import cn.tolim.brainid.communal.authentication.core.jwt.AuthTokenService;
+import cn.tolim.brainid.communal.authentication.core.realm.AbstractAuthenticationRealm;
+import cn.tolim.brainid.communal.authentication.core.session.SessionManager;
+import cn.tolim.brainid.communal.authentication.provider.AbstractAuthenticationProvider;
+import cn.tolim.brainid.communal.core.config.ApplicationConfig;
+import cn.tolim.brainid.communal.core.constant.auth.ConstsLoginType;
+import cn.tolim.brainid.communal.data.common.entity.WebConstants;
+import cn.tolim.brainid.communal.data.common.entity.WebContext;
+import cn.tolim.brainid.communal.data.idm.entity.UserInfo;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
+import org.springframework.security.authentication.BadCredentialsException;
+import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
+import org.springframework.security.core.Authentication;
+import org.springframework.security.core.AuthenticationException;
+
+public class NormalAuthenticationProvider extends AbstractAuthenticationProvider {
+    private static final Logger _logger = LoggerFactory.getLogger(NormalAuthenticationProvider.class);
+
+    public NormalAuthenticationProvider() {
+        super();
+    }
+
+    public NormalAuthenticationProvider(
+            AbstractAuthenticationRealm authenticationRealm,
+            ApplicationConfig applicationConfig,
+            SessionManager sessionManager,
+            AuthTokenService authTokenService) {
+        this.authenticationRealm = authenticationRealm;
+        this.applicationConfig = applicationConfig;
+        this.sessionManager = sessionManager;
+        this.authTokenService = authTokenService;
+    }
+
+    @Override
+    public String getProviderName() {
+        return "normal" + PROVIDER_SUFFIX;
+    }
+
+    @Override
+    public Authentication doAuthenticate(LoginCredential loginCredential) {
+        UsernamePasswordAuthenticationToken authenticationToken = null;
+        _logger.debug("Trying to authenticate user '{}' via {}",
+                loginCredential.getPrincipal(), getProviderName());
+        try {
+
+            if (this.applicationConfig.getLoginConfig().isCaptcha()) {
+                captchaValid(loginCredential.getState(), loginCredential.getCaptcha());
+            }
+
+            emptyPasswordValid(loginCredential.getPassword());
+
+            emptyUsernameValid(loginCredential.getUsername());
+
+            UserInfo userInfo = loadUserInfo(loginCredential.getUsername(), loginCredential.getPassword());
+
+            isUserExist(loginCredential, userInfo);
+
+            authenticationRealm.getLoginService().passwordPolicyValid(userInfo);
+
+            statusValid(loginCredential, userInfo);
+
+            authenticationRealm.passwordMatches(userInfo, loginCredential.getPassword());
+
+            authenticationRealm.getLoginService().applyPasswordPolicy(userInfo);
+
+            authenticationToken = createOnlineTicket(loginCredential, userInfo);
+            _logger.debug("'{}' authenticated successfully by {}.",
+                    loginCredential.getPrincipal(), getProviderName());
+
+            authenticationRealm.insertLoginHistory(userInfo,
+                    ConstsLoginType.LOCAL,
+                    "",
+                    "xe00000004",
+                    WebConstants.LOGIN_RESULT.SUCCESS);
+        } catch (AuthenticationException e) {
+            _logger.error("Failed to authenticate user {} via {}: {}",
+                    loginCredential.getPrincipal(),
+                    getProviderName(),
+                    e.getMessage());
+            WebContext.setAttribute(
+                    WebConstants.LOGIN_ERROR_SESSION_MESSAGE, e.getMessage());
+        } catch (Exception e) {
+            _logger.error("Login error Unexpected exception in {} authentication:\n{}",
+                    getProviderName(), e.getMessage());
+        }
+
+        return authenticationToken;
+    }
+
+    protected void captchaValid(String state, String captcha) {
+        if (!authTokenService.validateCaptcha(state, captcha)) {
+            throw new BadCredentialsException(WebContext.getI18nValue("login.error.captcha"));
+        }
+    }
+}
