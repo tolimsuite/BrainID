@@ -26,6 +26,7 @@ public final class OpenApiDocumentValidator {
 
     private static final Pattern PATH_VARIABLE = Pattern.compile("\\{([^}/]+)}");
     private static final Pattern CHINESE = Pattern.compile("[\\u4e00-\\u9fff]");
+    private static final Pattern AUTO_GENERATED_OPERATION_ID = Pattern.compile(".*_\\d+$");
 
     private final ObjectMapper mapper;
 
@@ -129,6 +130,9 @@ public final class OpenApiDocumentValidator {
         }
         if (!operationIds.add(operationId)) {
             throw new IllegalStateException("Duplicate operationId: " + operationId);
+        }
+        if (AUTO_GENERATED_OPERATION_ID.matcher(operationId).matches()) {
+            throw new IllegalStateException("Auto-generated operationId suffix: " + operationId);
         }
         JsonNode responses = operation.get("responses");
         if (responses == null || !responses.isObject() || responses.isEmpty()) {
