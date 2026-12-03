@@ -67,3 +67,29 @@ dependencies {
     testImplementation libs.testcontainers.postgresql
     testRuntimeOnly libs.junit.platform.launcher
 }
+
+def apiDocsFragment = layout.buildDirectory.file('api-docs/oauth.json')
+
+tasks.register('generateOpenApiDocs', Test) {
+    group = 'documentation'
+    description = 'Generate the OAuth application OpenAPI fragment used by :api-docs.'
+    testClassesDirs = sourceSets.test.output.classesDirs
+    classpath = sourceSets.test.runtimeClasspath
+    useJUnitPlatform {
+        includeTags 'api-docs'
+    }
+    filter {
+        includeTestsMatching 'cn.tolim.brainid.oauth.ApiDocsGenerationTest'
+    }
+    systemProperty 'brainid.api-docs.output', apiDocsFragment.get().asFile.absolutePath
+    systemProperty 'brainid.api-docs.version', project.version.toString()
+    outputs.file(apiDocsFragment)
+    outputs.upToDateWhen { apiDocsFragment.get().asFile.exists() }
+    dependsOn testClasses
+}
+
+tasks.named('test') {
+    useJUnitPlatform {
+        excludeTags 'api-docs'
+    }
+}

@@ -32,6 +32,7 @@ include 'brainid-communal:brainid-communal-protocol:brainid-communal-protocol-oa
 include 'brainid-communal:brainid-communal-protocol:brainid-communal-protocol-saml20'
 include 'brainid-communal:brainid-communal-protocol:brainid-communal-protocol-tokenbased'
 
+include 'api-docs'
 include 'brainid-mgpt'
 include 'brainid-gateway'
 include 'brainid-oauth'

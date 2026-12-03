@@ -1,0 +1,54 @@
+plugins {
+    id 'base'
+}
+
+description = 'OpenAPI documentation generation and validation only. No business code.'
+
+def docsDir = layout.projectDirectory.dir('openapi/v3_0')
+def document = docsDir.file('apis_api_v1alpha1.json')
+def apiPrefix = '/apis/brainid.tolim.cn/v1alpha1'
+def mgptFragment = project(':brainid-mgpt').layout.buildDirectory.file('api-docs/mgpt.json')
+def oauthFragment = project(':brainid-oauth').layout.buildDirectory.file('api-docs/oauth.json')
+
+dependencies {
+    implementation libs.jackson2.databind
+
+    testImplementation libs.junit.jupiter
+    testImplementation libs.assertj.core
+    testRuntimeOnly libs.junit.platform.launcher
+}
+
+tasks.register('generateOpenApiDocs', JavaExec) {
+    group = 'documentation'
+    description = 'Generate the merged OpenAPI document from the management and OAuth applications.'
+    dependsOn ':brainid-mgpt:generateOpenApiDocs', ':brainid-oauth:generateOpenApiDocs'
+    classpath = sourceSets.main.runtimeClasspath
+    mainClass = 'cn.tolim.brainid.apidocs.OpenApiDocumentMerger'
+    inputs.files(mgptFragment, oauthFragment)
+    outputs.file(document)
+    doFirst {
+        args document.asFile.absolutePath,
+                mgptFragment.get().asFile.absolutePath,
+                oauthFragment.get().asFile.absolutePath,
+                apiPrefix,
+                project.version.toString()
+    }
+}
+
+tasks.register('validateOpenApiDocs', JavaExec) {
+    group = 'verification'
+    description = 'Validate the committed OpenAPI document.'
+    classpath = sourceSets.main.runtimeClasspath
+    mainClass = 'cn.tolim.brainid.apidocs.OpenApiDocumentValidator'
+    args document.asFile.absolutePath, apiPrefix, project.version.toString()
+    inputs.file(document)
+    mustRunAfter tasks.named('generateOpenApiDocs')
+}
+
+tasks.named('check') {
+    dependsOn tasks.named('validateOpenApiDocs')
+}
+
+tasks.named('assemble') {
+    dependsOn tasks.named('validateOpenApiDocs')
+}
