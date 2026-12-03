@@ -2,7 +2,9 @@ package cn.tolim.brainid.communal.authentication.social.autoconfigure;
 
 import cn.tolim.brainid.communal.authentication.social.endpoint.SocialSignOnEndpoint;
 import cn.tolim.brainid.communal.authentication.social.service.JdbcSocialsAssociateService;
+import cn.tolim.brainid.communal.authentication.social.service.QrCodeLoginService;
 import cn.tolim.brainid.communal.authentication.social.service.SocialSignOnProviderService;
+import cn.tolim.brainid.communal.datasource.cache.contract.MomentaryService;
 import cn.tolim.brainid.communal.data.social.entity.SocialsProvider;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -33,5 +35,13 @@ public class SocialSignOnAutoConfiguration {
     JdbcSocialsAssociateService socialsAssociateService(JdbcTemplate jdbcTemplate) {
         _logger.debug("JdbcSocialsAssociateService initialized");
         return new JdbcSocialsAssociateService(jdbcTemplate);
+    }
+
+    @Bean
+    @ConditionalOnMissingBean
+    QrCodeLoginService qrCodeLoginService(MomentaryService momentaryService,
+                                          SocialSignOnProviderService providerService) {
+        _logger.debug("QrCodeLoginService initialized");
+        return new QrCodeLoginService(momentaryService, providerService);
     }
 }

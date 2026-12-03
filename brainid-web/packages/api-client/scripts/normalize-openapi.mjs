@@ -45,6 +45,7 @@ const TAG_ALIASES = new Map([
   ['历史记录', 'History'],
   ['验证码', 'Captcha'],
   ['登录', 'Login'],
+  ['扫码登录', 'QrCodeLogin'],
   ['社交登录', 'SocialLogin'],
   ['登出', 'Logout'],
   ['JWT 令牌', 'JwtMetadata'],

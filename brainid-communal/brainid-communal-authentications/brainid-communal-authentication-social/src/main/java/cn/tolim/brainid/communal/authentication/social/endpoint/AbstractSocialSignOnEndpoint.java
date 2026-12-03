@@ -47,14 +47,14 @@ public abstract class AbstractSocialSignOnEndpoint {
         return authRequest;
     }
 
-    protected AuthRequest currentAuthRequest(String instId, String provider, String baseUrl) {
+    protected AuthRequest currentAuthRequest(String instId, String provider, String redirectUri) {
         Object sessionRequest = WebContext.getRequest().getSession().getAttribute(
                 SESSION_AUTH_REQUEST_PREFIX + provider.toLowerCase());
         if (sessionRequest instanceof AuthRequest authRequest) {
             return authRequest;
         }
         _logger.debug("Session authRequest is missing, rebuilding provider {}", provider);
-        return socialSignOnProviderService.getAuthRequest(instId, provider, baseUrl);
+        return socialSignOnProviderService.getAuthRequestWithRedirect(instId, provider, redirectUri);
     }
 
     protected void clearAuthRequest(String provider) {
@@ -62,7 +62,7 @@ public abstract class AbstractSocialSignOnEndpoint {
                 SESSION_AUTH_REQUEST_PREFIX + provider.toLowerCase());
     }
 
-    protected SocialsAssociate authCallback(String instId, String provider, String baseUrl) {
+    protected SocialsAssociate authCallback(String instId, String provider, String redirectUri) {
         HttpServletRequest request = WebContext.getRequest();
         AuthCallback authCallback = AuthCallback.builder()
                 .code(request.getParameter("code"))
@@ -75,7 +75,7 @@ public abstract class AbstractSocialSignOnEndpoint {
         _logger.debug("Callback provider {} code {} state {}", provider,
                 authCallback.getCode(), authCallback.getState());
 
-        AuthRequest authRequest = currentAuthRequest(instId, provider, baseUrl);
+        AuthRequest authRequest = currentAuthRequest(instId, provider, redirectUri);
         AuthResponse<?> authResponse = authRequest.login(authCallback);
         if (!authResponse.ok()) {
             throw new AuthException(authResponse.getCode(), authResponse.getMsg());

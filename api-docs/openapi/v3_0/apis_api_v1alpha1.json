@@ -79,6 +79,9 @@
       "name" : "扩展 API 详情"
     },
     {
+      "name" : "扫码登录"
+    },
+    {
       "name" : "授权决策"
     },
     {
@@ -6677,6 +6680,87 @@
         ]
       }
     },
+    "/apis/brainid.tolim.cn/v1alpha1/logon/qrcode" : {
+      "post" : {
+        "operationId" : "postLogonQrcode",
+        "responses" : {
+          "200" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/MessageTicket"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "tags" : [
+          "扫码登录"
+        ]
+      }
+    },
+    "/apis/brainid.tolim.cn/v1alpha1/logon/qrcode/scan/{ticket}" : {
+      "get" : {
+        "operationId" : "getLogonQrcodeScanByTicket",
+        "parameters" : [
+          {
+            "in" : "path",
+            "name" : "ticket",
+            "required" : true,
+            "schema" : {
+              "type" : "string"
+            }
+          }
+        ],
+        "responses" : {
+          "200" : {
+            "description" : "OK"
+          }
+        },
+        "tags" : [
+          "扫码登录"
+        ]
+      }
+    },
+    "/apis/brainid.tolim.cn/v1alpha1/logon/qrcode/status" : {
+      "get" : {
+        "operationId" : "getLogonQrcodeStatus",
+        "parameters" : [
+          {
+            "in" : "query",
+            "name" : "ticket",
+            "required" : true,
+            "schema" : {
+              "type" : "string"
+            }
+          },
+          {
+            "in" : "query",
+            "name" : "pollToken",
+            "required" : true,
+            "schema" : {
+              "type" : "string"
+            }
+          }
+        ],
+        "responses" : {
+          "200" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/MessageStatus"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "tags" : [
+          "扫码登录"
+        ]
+      }
+    },
     "/apis/brainid.tolim.cn/v1alpha1/logout" : {
       "post" : {
         "operationId" : "postLogout",
@@ -8866,6 +8950,87 @@
         },
         "tags" : [
           "社交登录"
+        ]
+      }
+    },
+    "/apis/brainid.tolim.cn/v1alpha1/sign/logon/qrcode" : {
+      "post" : {
+        "operationId" : "postSignLogonQrcode",
+        "responses" : {
+          "200" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/MessageTicket"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "tags" : [
+          "扫码登录"
+        ]
+      }
+    },
+    "/apis/brainid.tolim.cn/v1alpha1/sign/logon/qrcode/scan/{ticket}" : {
+      "get" : {
+        "operationId" : "getSignLogonQrcodeScanByTicket",
+        "parameters" : [
+          {
+            "in" : "path",
+            "name" : "ticket",
+            "required" : true,
+            "schema" : {
+              "type" : "string"
+            }
+          }
+        ],
+        "responses" : {
+          "200" : {
+            "description" : "OK"
+          }
+        },
+        "tags" : [
+          "扫码登录"
+        ]
+      }
+    },
+    "/apis/brainid.tolim.cn/v1alpha1/sign/logon/qrcode/status" : {
+      "get" : {
+        "operationId" : "getSignLogonQrcodeStatus",
+        "parameters" : [
+          {
+            "in" : "query",
+            "name" : "ticket",
+            "required" : true,
+            "schema" : {
+              "type" : "string"
+            }
+          },
+          {
+            "in" : "query",
+            "name" : "pollToken",
+            "required" : true,
+            "schema" : {
+              "type" : "string"
+            }
+          }
+        ],
+        "responses" : {
+          "200" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/MessageStatus"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "tags" : [
+          "扫码登录"
         ]
       }
     },
@@ -13765,6 +13930,21 @@
           }
         }
       },
+      "MessageStatus" : {
+        "type" : "object",
+        "properties" : {
+          "code" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "data" : {
+            "$ref" : "#/components/schemas/Status"
+          },
+          "message" : {
+            "type" : "string"
+          }
+        }
+      },
       "MessageString" : {
         "type" : "object",
         "properties" : {
@@ -13774,6 +13954,21 @@
           },
           "data" : {
             "type" : "string"
+          },
+          "message" : {
+            "type" : "string"
+          }
+        }
+      },
+      "MessageTicket" : {
+        "type" : "object",
+        "properties" : {
+          "code" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "data" : {
+            "$ref" : "#/components/schemas/Ticket"
           },
           "message" : {
             "type" : "string"
@@ -16523,6 +16718,20 @@
           }
         }
       },
+      "Status" : {
+        "type" : "object",
+        "properties" : {
+          "message" : {
+            "type" : "string"
+          },
+          "status" : {
+            "type" : "string"
+          },
+          "token" : {
+            "$ref" : "#/components/schemas/AuthJwt"
+          }
+        }
+      },
       "Subject" : {
         "type" : "object",
         "properties" : {
@@ -16819,6 +17028,24 @@
             "type" : "string"
           },
           "username" : {
+            "type" : "string"
+          }
+        }
+      },
+      "Ticket" : {
+        "type" : "object",
+        "properties" : {
+          "expiresIn" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "pollToken" : {
+            "type" : "string"
+          },
+          "scanUrl" : {
+            "type" : "string"
+          },
+          "ticket" : {
             "type" : "string"
           }
         }
