@@ -128,7 +128,11 @@ brainid-web/
 │   │   │   └── generate-entry.mjs
 │   │   ├── entry/       # axios 实例、Bearer 拦截器、API 聚合入口
 │   │   └── src/         # 生成产物：api/ 与 models/
-│   ├── auth/            # token、refresh、PKCE、守卫、拦截器
+│   ├── authentication/
+│   │   ├── clients/     # SSO、管理工作台登录客户端
+│   │   ├── core/        # 类型、token 存储、envelope
+│   │   ├── http/        # Bearer axios 实例
+│   │   └── security/    # PKCE、重定向校验
 │   ├── i18n/            # zh-CN、en-US 资源与加载器
 │   └── config/          # 共享构建、Lint、TS 配置
 ├── e2e/
@@ -519,7 +523,7 @@ node:24 → npm ci → npm run build → nginx:alpine
 | 后端接口在 alpha 阶段变动 | 以 OpenAPI 为准，生成客户端 + CI diff；接口变更必须同步文档 |
 | SSO Cookie 未下发导致协议跳转失败 | 阶段 1 优先补齐服务端 Cookie 下发，并纳入 E2E |
 | Token 存 `localStorage` 带来 XSS 风险 | access token 内存化，refresh token HttpOnly Cookie；必要时引入轻量 BFF |
-| 两个前端重复建设 | 共享 `ui`、`api-client`、`auth`、`i18n` 包，代码评审约束 |
+| 两个前端重复建设 | 共享 `ui`、`api-client`、`authentication`、`i18n` 包，代码评审约束 |
 | 协议页被误改造成 SPA | 明确非目标；协议页只做样式与文案调整 |
 | 多租户品牌差异 | 机构信息由 `/sign/inst/get` 或登录响应驱动，主题运行时切换 |
 | 国际化遗漏 | 资源 key 校验、缺失 key 构建失败 |
