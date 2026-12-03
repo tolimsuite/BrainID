@@ -1,0 +1,8 @@
+cn.tolim.brainid.communal.web.autoconfigure.ApplicationAutoConfiguration
+cn.tolim.brainid.communal.web.ip.autoconfigure.IpLocationAutoConfiguration
+cn.tolim.brainid.communal.web.autoconfigure.MvcAutoConfiguration
+cn.tolim.brainid.communal.web.autoconfigure.MvcResourceAutoConfiguration
+cn.tolim.brainid.communal.web.autoconfigure.MvcSecurityAutoConfiguration
+cn.tolim.brainid.communal.web.autoconfigure.SwaggerAutoConfiguration
+cn.tolim.brainid.communal.web.autoconfigure.ApiPathPrefixAutoConfiguration
+cn.tolim.brainid.communal.web.autoconfigure.ApiRoutePrefixAutoConfiguration
