@@ -162,13 +162,14 @@ XML 与证书类型用于 SAML 元数据与信任证书：XML 必须是良构文
 
 ## 前端
 
-两个单页应用位于 `brainid-web`（npm workspaces，Node.js 24）：
+三个单页应用位于 `brainid-web`（npm workspaces，Node.js 24）：
 
 ```bash
 cd brainid-web
 npm ci
 npm run dev:sso     # http://localhost:4200
 npm run dev:mgpt    # http://localhost:4201
+npm run dev:portal  # http://localhost:4202
 npm run mock:api    # 可选的界面联调 mock API，http://localhost:9000
 ```
 
@@ -176,12 +177,17 @@ Vite 从环境变量或 `brainid-web/apps/*/.env.local` 读取配置：
 
 | 变量 | 应用 | 必填 | 用途 |
 | --- | --- | --- | --- |
-| `VITE_SSO_LOGIN_URL` | 管理控制台 | 生产构建 | SSO 登录页绝对地址，例如 `https://sso.example.com/login`。开发环境默认回退到 `http://localhost:4200/login`。 |
-| `VITE_ALLOWED_REDIRECT_ORIGINS` | SSO 门户 | 生产构建 | 逗号分隔的可信跳转 origin，例如 `https://sso.example.com,https://mgpt.example.com`。必须包含管理控制台 origin，否则 `redirect_uri=https://mgpt.example.com/login/callback` 会被拒绝。同源跳转始终允许。 |
-| `VITE_API_PROXY_TARGET` | 两者 | 否 | 开发服务器 `/apis` 代理目标，默认 `http://localhost:9000`。 |
+| `VITE_SSO_LOGIN_URL` | 管理控制台、门户 | 生产构建 | SSO 登录页绝对地址，例如 `https://sso.example.com/login`。开发环境默认回退到 `http://localhost:4200/login`。 |
+| `VITE_PORTAL_URL` | SSO 门户 | 生产构建 | 门户 origin，例如 `https://portal.example.com`。缺少跳转目标的登录会跳转到 `<origin>/login/callback`，该 origin 同时视为可信跳转来源。开发环境默认回退到 `http://localhost:4202`。 |
+| `VITE_MGPT_URL` | 门户 | 生产构建 | 管理控制台地址，例如 `https://mgpt.example.com`。开发环境默认回退到 `http://localhost:4201`。 |
+| `VITE_ALLOWED_REDIRECT_ORIGINS` | SSO 门户 | 生产构建 | 逗号分隔的可信跳转 origin，例如 `https://sso.example.com,https://mgpt.example.com`。必须包含管理控制台 origin，否则 `redirect_uri=https://mgpt.example.com/login/callback` 会被拒绝。同源跳转与门户 origin 始终允许。 |
+| `VITE_API_PROXY_TARGET` | 三者 | 否 | 开发服务器 `/apis` 代理目标，默认 `http://localhost:9000`。 |
 
-生产构建（`npm run build --workspace @brainid/sso` 或 `@brainid/mgpt`）在必填变量缺失或格式
-错误时会以明确错误失败；开发环境不做阻断。
+生产构建（`npm run build --workspace @brainid/sso`、`@brainid/mgpt` 或 `@brainid/portal`）在必填
+变量缺失或格式错误时会以明确错误失败；开发环境不做阻断。
+
+登录完成后，SSO 门户在登录请求携带 `redirect_uri` 时直接跳转到目标应用；否则通过一次性
+congress 票据跳转到门户首页。
 
 ## 授权流程
 
