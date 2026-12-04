@@ -27,6 +27,17 @@
   cannot be completed now.
 - Do not add generated, boilerplate or author-tag comments.
 
+## Generated-code exemption
+
+- Files produced by the shadcn CLI under `brainid-web/packages/share-ui/src/components/ui/`
+  may keep the headers and inline comments that the generator emits.
+- Files produced by the OpenAPI generator under `brainid-web/packages/api-client/src/` may keep
+  the generated banner and comments that the generator emits.
+- The exemption covers only those generated files as emitted. Do not copy their comments into
+  hand-written files, do not add new comments while editing them, and prefer regenerating over
+  editing generated code.
+- The Java-only rule above still applies to every other file.
+
 ## Review
 
 For touched Java files, scan for forbidden forms:
