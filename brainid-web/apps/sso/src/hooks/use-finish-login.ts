@@ -4,8 +4,8 @@ import { useRouterState } from '@tanstack/react-router';
 
 import type { BrainIdSession } from '@brainid/authentication';
 
-import { allowedRedirectOrigins, hasLoginRedirect, loginRedirectTarget } from '../lib/redirect';
-import { useSession } from './session';
+import { useSession } from '../context/session';
+import { allowedRedirectOrigins, hasLoginRedirect, loginRedirectTarget } from '../utils/redirect';
 
 export function useFinishLogin() {
   const { setSession } = useSession();

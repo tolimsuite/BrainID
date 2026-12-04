@@ -6,12 +6,12 @@ import type { BrainIdSession } from '@brainid/authentication';
 import { Button, Skeleton, toast } from '@brainid/share-ui';
 import { CircleAlertIcon, Loader2Icon } from 'lucide-react';
 
-import { authClient } from '../auth/client';
-import { useFinishLogin } from '../auth/use-finish-login';
-import { AuthShell } from '../components/auth-shell';
-import { LoginSuccess } from '../components/login-success';
-import { i18n, useI18n } from '../i18n';
-import { describeError } from '../lib/errors';
+import { authClient } from '../../utils/client';
+import { useFinishLogin } from '../../hooks/use-finish-login';
+import { AuthShell } from '../../components/auth-shell';
+import { LoginSuccess } from '../../components/login-success';
+import { i18n, useI18n } from '../../i18n';
+import { describeError } from '../../utils/errors';
 
 const trustRouteApi = getRouteApi('/login/trust');
 

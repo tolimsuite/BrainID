@@ -5,12 +5,12 @@ import { getRouteApi, useNavigate } from '@tanstack/react-router';
 import type { BrainIdSession } from '@brainid/authentication';
 import { Button, Skeleton, toast } from '@brainid/share-ui';
 
-import { authClient } from '../auth/client';
-import { useFinishLogin } from '../auth/use-finish-login';
-import { LoginLayout } from '../components/login-layout';
-import { LoginSuccess } from '../components/login-success';
-import { i18n, useI18n } from '../i18n';
-import { describeError } from '../lib/errors';
+import { authClient } from '../../utils/client';
+import { useFinishLogin } from '../../hooks/use-finish-login';
+import { LoginLayout } from '../../components/login-layout';
+import { LoginSuccess } from '../../components/login-success';
+import { i18n, useI18n } from '../../i18n';
+import { describeError } from '../../utils/errors';
 
 const callbackRouteApi = getRouteApi('/passport/callback/$provider');
 

@@ -21,16 +21,16 @@ import {
   toast
 } from '@brainid/share-ui';
 
-import dingtalkIcon from '../assets/providers/dingtalk.svg';
-import feishuIcon from '../assets/providers/feishu.svg';
-import wecomIcon from '../assets/providers/wecom.svg';
-import { authClient } from '../auth/client';
-import { useSession } from '../auth/session';
-import { useFinishLogin } from '../auth/use-finish-login';
-import { LoginLayout } from '../components/login-layout';
-import { LoginSuccess } from '../components/login-success';
-import { i18n, useI18n } from '../i18n';
-import { describeError } from '../lib/errors';
+import dingtalkIcon from '../../assets/providers/dingtalk.svg';
+import feishuIcon from '../../assets/providers/feishu.svg';
+import wecomIcon from '../../assets/providers/wecom.svg';
+import { authClient } from '../../utils/client';
+import { useSession } from '../../context/session';
+import { useFinishLogin } from '../../hooks/use-finish-login';
+import { LoginLayout } from '../../components/login-layout';
+import { LoginSuccess } from '../../components/login-success';
+import { i18n, useI18n } from '../../i18n';
+import { describeError } from '../../utils/errors';
 
 function captchaEnabled(options: BrainIdLoginOptions | null): boolean {
   return Boolean(options?.captcha && options.captcha !== 'NONE');
@@ -370,7 +370,7 @@ export function LoginPage() {
   }
 
   const qrFailed = QR_FAILED_STATES.includes(qrState);
-  const orgName = options?.inst?.frontTitle || options?.inst?.fullName || options?.inst?.name || '';
+  const orgName = options?.inst?.frontTitle || options?.inst?.name || options?.inst?.fullName || '';
   const cardTitle = orgName ? t('login.welcome', { name: orgName }) : t('login.title');
   const inputClass = 'focus-visible:border-brand focus-visible:ring-brand/30';
 
@@ -551,6 +551,43 @@ export function LoginPage() {
     );
   }
 
+  const providerButtons = (
+    <div className="flex justify-center gap-2">
+      {[
+        { provider: 'wecom', name: t('login.providerWecom'), icon: wecomIcon },
+        { provider: 'feishu', name: t('login.providerFeishu'), icon: feishuIcon },
+        { provider: 'dingtalk', name: t('login.providerDingtalk'), icon: dingtalkIcon }
+      ].map((item) => (
+        <button
+          key={item.provider}
+          type="button"
+          aria-label={item.name}
+          title={item.name}
+          disabled={socialLoading !== null}
+          onClick={() => void handleSocialLogin(item.provider)}
+          className="grid size-10 place-items-center rounded-xl border bg-background transition-colors hover:bg-muted/60 disabled:opacity-50"
+        >
+          {socialLoading === item.provider ? (
+            <Loader2Icon className="size-4 animate-spin text-muted-foreground" />
+          ) : (
+            <img src={item.icon} alt="" className="size-6" />
+          )}
+        </button>
+      ))}
+    </div>
+  );
+
+  const mobileProviderPanel = (
+    <div className="mt-6 md:hidden">
+      <div className="flex items-center gap-3">
+        <span className="h-px flex-1 bg-border" />
+        <span className="text-xs font-medium text-muted-foreground">{t('login.otherMethods')}</span>
+        <span className="h-px flex-1 bg-border" />
+      </div>
+      <div className="mt-4">{providerButtons}</div>
+    </div>
+  );
+
   const qrPanel = (
     <div className="flex flex-col items-center gap-2 text-center">
       <h2 className="text-sm font-semibold">{t('login.qrTitle')}</h2>
@@ -582,35 +619,13 @@ export function LoginPage() {
 
       <div className="w-full space-y-1.5 border-t pt-2">
         <p className="text-xs font-medium text-foreground">{t('login.otherMethods')}</p>
-        <div className="flex justify-center gap-2">
-          {[
-            { provider: 'wecom', name: t('login.providerWecom'), icon: wecomIcon },
-            { provider: 'feishu', name: t('login.providerFeishu'), icon: feishuIcon },
-            { provider: 'dingtalk', name: t('login.providerDingtalk'), icon: dingtalkIcon }
-          ].map((item) => (
-            <button
-              key={item.provider}
-              type="button"
-              aria-label={item.name}
-              title={item.name}
-              disabled={socialLoading !== null}
-              onClick={() => void handleSocialLogin(item.provider)}
-              className="grid size-10 place-items-center rounded-xl border bg-background transition-colors hover:bg-muted/60 disabled:opacity-50"
-            >
-              {socialLoading === item.provider ? (
-                <Loader2Icon className="size-4 animate-spin text-muted-foreground" />
-              ) : (
-                <img src={item.icon} alt="" className="size-6" />
-              )}
-            </button>
-          ))}
-        </div>
+        {providerButtons}
       </div>
     </div>
   );
 
   return (
-    <LoginLayout institution={options?.inst}>
+    <LoginLayout institution={options?.inst} footer={mobileProviderPanel}>
       <div className="p-8">
         <div className="space-y-1">
           <h1 className="text-2xl font-bold">{cardTitle}</h1>

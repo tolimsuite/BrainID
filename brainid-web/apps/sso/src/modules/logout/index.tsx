@@ -5,10 +5,10 @@ import { useNavigate } from '@tanstack/react-router';
 import { Button, Skeleton, toast } from '@brainid/share-ui';
 import { CircleCheckIcon, Loader2Icon } from 'lucide-react';
 
-import { authClient } from '../auth/client';
-import { useSession } from '../auth/session';
-import { StatusLayout } from '../components/status-layout';
-import { i18n, useI18n } from '../i18n';
+import { authClient } from '../../utils/client';
+import { useSession } from '../../context/session';
+import { StatusLayout } from '../../components/status-layout';
+import { i18n, useI18n } from '../../i18n';
 
 export function LogoutPage() {
   const { t } = useI18n();

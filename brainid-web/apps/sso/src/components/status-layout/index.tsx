@@ -2,9 +2,9 @@ import { useEffect, type ReactNode } from 'react';
 
 import type { InstitutionSummary } from '@brainid/authentication';
 
-import { useI18n } from '../i18n';
-import { Brand } from './brand';
-import { LocaleButton } from './locale-button';
+import { useI18n } from '../../i18n';
+import { Brand } from '../brand';
+import { LocaleButton } from '../locale-button';
 
 type StatusLayoutProps = {
   institution?: InstitutionSummary;
@@ -14,7 +14,7 @@ type StatusLayoutProps = {
 export function StatusLayout({ institution, children }: StatusLayoutProps) {
   const { t } = useI18n();
   const title =
-    institution?.frontTitle || institution?.fullName || institution?.name || t('app.name');
+    institution?.frontTitle || institution?.name || institution?.fullName || t('app.name');
 
   useEffect(() => {
     document.title = `${title} · ${t('app.subtitle')}`;

@@ -6,13 +6,13 @@ import type { BrainIdSession } from '@brainid/authentication';
 import { Button, Field, FieldGroup, FieldLabel, Input, toast } from '@brainid/share-ui';
 import { ShieldCheckIcon } from 'lucide-react';
 
-import { authClient } from '../auth/client';
-import { useSession } from '../auth/session';
-import { useFinishLogin } from '../auth/use-finish-login';
-import { AuthShell } from '../components/auth-shell';
-import { LoginSuccess } from '../components/login-success';
-import { useI18n } from '../i18n';
-import { describeError } from '../lib/errors';
+import { authClient } from '../../utils/client';
+import { useSession } from '../../context/session';
+import { useFinishLogin } from '../../hooks/use-finish-login';
+import { AuthShell } from '../../components/auth-shell';
+import { LoginSuccess } from '../../components/login-success';
+import { useI18n } from '../../i18n';
+import { describeError } from '../../utils/errors';
 
 function methodMessage(twoFactor: number, t: (key: string) => string): string {
   if (twoFactor === 2) {

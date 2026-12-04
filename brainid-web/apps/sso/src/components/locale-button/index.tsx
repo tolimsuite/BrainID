@@ -2,7 +2,7 @@ import { GlobeIcon } from 'lucide-react';
 
 import { Button } from '@brainid/share-ui';
 
-import { useI18n } from '../i18n';
+import { useI18n } from '../../i18n';
 
 export function LocaleButton() {
   const { locale, setLocale } = useI18n();
