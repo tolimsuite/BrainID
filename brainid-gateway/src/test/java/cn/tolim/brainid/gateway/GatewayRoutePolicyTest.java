@@ -45,7 +45,7 @@ class GatewayRoutePolicyTest {
     void defaultUpstreamsDoNotDependOnServiceDiscovery() throws IOException {
         Properties properties = loadProperties();
 
-        assertThat(properties.getProperty("brainid.gateway.routes.oauth-uri"))
+        assertThat(properties.getProperty("brainid.gateway.routes.sso-uri"))
                 .contains("http://localhost:9525")
                 .doesNotContain("lb://");
         assertThat(properties.getProperty("brainid.gateway.routes.mgpt-uri"))
