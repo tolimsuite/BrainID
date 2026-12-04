@@ -177,13 +177,14 @@ available at `http://localhost:9000/actuator/health`.
 
 ## Frontend
 
-The two single-page applications live in `brainid-web` (npm workspaces, Node.js 24):
+The three single-page applications live in `brainid-web` (npm workspaces, Node.js 24):
 
 ```bash
 cd brainid-web
 npm ci
 npm run dev:sso     # http://localhost:4200
 npm run dev:mgpt    # http://localhost:4201
+npm run dev:portal  # http://localhost:4202
 npm run mock:api    # optional mock API for UI work, http://localhost:9000
 ```
 
@@ -191,12 +192,18 @@ Vite reads configuration from the environment or `brainid-web/apps/*/.env.local`
 
 | Variable | App | Required | Purpose |
 | --- | --- | --- | --- |
-| `VITE_SSO_LOGIN_URL` | management console | production build | Absolute SSO login page, e.g. `https://sso.example.com/login`. Development falls back to `http://localhost:4200/login`. |
-| `VITE_ALLOWED_REDIRECT_ORIGINS` | SSO portal | production build | Comma-separated redirect origins, e.g. `https://sso.example.com,https://mgpt.example.com`. It must include the management console origin so `redirect_uri=https://mgpt.example.com/login/callback` is accepted. Same-origin redirects are always allowed. |
-| `VITE_API_PROXY_TARGET` | both | no | Dev-server proxy target for `/apis`; defaults to `http://localhost:9000`. |
+| `VITE_SSO_LOGIN_URL` | management console, portal | production build | Absolute SSO login page, e.g. `https://sso.example.com/login`. Development falls back to `http://localhost:4200/login`. |
+| `VITE_PORTAL_URL` | SSO portal | production build | Portal origin, e.g. `https://portal.example.com`. Sign-ins without a redirect target hand off to `<origin>/login/callback`; the origin is also trusted for redirects. Development falls back to `http://localhost:4202`. |
+| `VITE_MGPT_URL` | portal | production build | Management console URL, e.g. `https://mgpt.example.com`. Development falls back to `http://localhost:4201`. |
+| `VITE_ALLOWED_REDIRECT_ORIGINS` | SSO portal | production build | Comma-separated redirect origins, e.g. `https://sso.example.com,https://mgpt.example.com`. It must include the management console origin so `redirect_uri=https://mgpt.example.com/login/callback` is accepted. Same-origin redirects and the portal origin are always allowed. |
+| `VITE_API_PROXY_TARGET` | all three | no | Dev-server proxy target for `/apis`; defaults to `http://localhost:9000`. |
 
-A production build (`npm run build --workspace @brainid/sso` or `@brainid/mgpt`) fails with an
-explicit error when its required variable is missing or malformed. Development is not blocked.
+A production build (`npm run build --workspace @brainid/sso`, `@brainid/mgpt`, or `@brainid/portal`)
+fails with an explicit error when its required variable is missing or malformed. Development is not
+blocked.
+
+After sign-in, the SSO portal redirects to the requested application when the login request carries
+a `redirect_uri`; otherwise it hands off to the portal homepage with a one-time congress ticket.
 
 The SSO portal treats the login capability fields returned by `/sign/login/get` (`mfaEnabled`,
 `phoneLoginEnabled`, `qrEnabled`, `socialProviders`) as fail-closed: when a field is missing, that
