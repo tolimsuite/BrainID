@@ -112,7 +112,8 @@ BrainID 不是开发者门户：应用、角色、角色成员与数据策略只
 - JDK 25
 - Gradle Wrapper 9.9.3（仓库自带）
 - PostgreSQL，需在启动前完成数据库结构初始化（不再内置迁移）
-- Redis，用于会话、分布式锁与缓存
+- 每个服务实例都可访问的 Redis；默认 `SERVER_PERSISTENCE=2` 把会话、congress 票据、OTP 验证码
+  与 OTP 限流计数保存在 Redis 中，使单点登录服务与管理服务、多个副本之间共享登录状态
 - Docker（可选，用于数据库集成测试中的 Redis 容器）
 
 ## 快速开始
@@ -123,7 +124,23 @@ cd BrainID
 ```
 
 配置 PostgreSQL 与 Redis。默认连接本机 `localhost:5432` 上的 `brainid` 数据库和用户，以及
-`localhost:6379` 上的 Redis；可通过 `DATABASE_*` 与 `REDIS_*` 环境变量覆盖。
+`localhost:6379` 上的 Redis；可通过 `DATABASE_*` 与 `REDIS_*` 环境变量覆盖。Redis 连接使用
+`REDIS_HOST`、`REDIS_PORT` 与 `REDIS_PWD`。
+
+`SERVER_PERSISTENCE` 选择登录状态后端：`2`（默认）使用 Redis，是单点登录服务与管理服务、
+多个副本之间唯一共享的模式；`0` 把状态放在进程内存中，仅用于单节点开发，禁止用于生产；
+`1`（JDBC）在启动时会被拒绝，因为 congress 票据、刷新令牌与 OTP 状态在该模式下无法持久化。
+Redis 不可达时服务会在启动阶段直接失败，并给出所配置的 Redis 地址，而不是退回进程内存储。
+
+SSO 与管理端的 MFA 开关相互独立：`SSO_LOGIN_MFA` 控制登录服务，`MGPT_LOGIN_MFA` 控制管理后台。
+旧版共享的 `LOGIN_MFA` 仍会作为两者的回退值读取，但已废弃。
+
+文件上传默认允许图片、SAML 元数据 XML 与信任证书。`FILE_UPLOAD_MAX_SIZE` 设置上传大小上限
+（字节，默认 `2097152`），`FILE_UPLOAD_ALLOWED_TYPES` 使用逗号分隔的内容类型列表（默认
+`image/png,image/jpeg,image/gif,image/webp,application/xml,text/xml,application/x-x509-ca-cert,application/pkix-cert,application/x-pem-file`）。
+如需覆盖 `FILE_UPLOAD_ALLOWED_TYPES`，在需要上传 SAML 元数据或证书时必须保留上述 XML 与证书类型。
+XML 与证书类型用于 SAML 元数据与信任证书：XML 必须是良构文档（拒绝 DTD 与外部实体），证书必须能
+解析为 X.509 证书；所有上传仍受大小上限约束。
 
 启动服务前先配置必需的密钥。JWT、互加密、邮件与 SAML 配置见
 [`brainid-mgpt/src/main/resources/config/README-SECRETS.md`](brainid-mgpt/src/main/resources/config/README-SECRETS.md)。
@@ -137,8 +154,34 @@ cd BrainID
 ./gradlew :brainid-gateway:bootRun
 ```
 
-启动前需先完成数据库结构初始化，BrainID 不再自动建表或迁移。网关健康检查地址为
+启动前需先完成数据库结构初始化，BrainID 不再自动建表或迁移。从旧版本升级（上传记录尚未按机构
+隔离）时，还需执行
+[`db/ddl/brainid_file_upload_instid.sql`](db/ddl/brainid_file_upload_instid.sql)，该脚本新增并索引
+`brainid_file_upload.instid`，并说明可选的回填策略。网关健康检查地址为
 `http://localhost:9000/actuator/health`。
+
+## 前端
+
+两个单页应用位于 `brainid-web`（npm workspaces，Node.js 24）：
+
+```bash
+cd brainid-web
+npm ci
+npm run dev:sso     # http://localhost:4200
+npm run dev:mgpt    # http://localhost:4201
+npm run mock:api    # 可选的界面联调 mock API，http://localhost:9000
+```
+
+Vite 从环境变量或 `brainid-web/apps/*/.env.local` 读取配置：
+
+| 变量 | 应用 | 必填 | 用途 |
+| --- | --- | --- | --- |
+| `VITE_SSO_LOGIN_URL` | 管理控制台 | 生产构建 | SSO 登录页绝对地址，例如 `https://sso.example.com/login`。开发环境默认回退到 `http://localhost:4200/login`。 |
+| `VITE_ALLOWED_REDIRECT_ORIGINS` | SSO 门户 | 生产构建 | 逗号分隔的可信跳转 origin，例如 `https://sso.example.com,https://mgpt.example.com`。必须包含管理控制台 origin，否则 `redirect_uri=https://mgpt.example.com/login/callback` 会被拒绝。同源跳转始终允许。 |
+| `VITE_API_PROXY_TARGET` | 两者 | 否 | 开发服务器 `/apis` 代理目标，默认 `http://localhost:9000`。 |
+
+生产构建（`npm run build --workspace @brainid/sso` 或 `@brainid/mgpt`）在必填变量缺失或格式
+错误时会以明确错误失败；开发环境不做阻断。
 
 ## 授权流程
 

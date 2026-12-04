@@ -120,7 +120,9 @@ deployed with BrainID; applications embed it.
 - JDK 25
 - Gradle Wrapper 9.9.3 (included)
 - PostgreSQL with the schema provisioned before startup (no bundled migrations)
-- Redis for sessions, locks and cache
+- Redis reachable from every service instance; the default `SERVER_PERSISTENCE=2` keeps sessions,
+  congress tickets, OTP codes and OTP rate-limit counters in Redis so login state is shared by the
+  single-sign-on and management services and across replicas
 - Docker (optional, for the Redis container used by database integration tests)
 
 ## Quick start
@@ -132,7 +134,28 @@ cd BrainID
 
 Configure PostgreSQL and Redis. The defaults expect the `brainid` database and user on
 `localhost:5432`, and Redis on `localhost:6379`; override them with the `DATABASE_*` and `REDIS_*`
-environment variables.
+environment variables. Use `REDIS_HOST`, `REDIS_PORT` and `REDIS_PWD` for the Redis connection.
+
+`SERVER_PERSISTENCE` selects the login state backend: `2` (default) uses Redis and is the only mode
+shared across the single-sign-on and management services and across replicas; `0` keeps state in
+process memory for single-node development and must not be used in production; `1` (JDBC) is
+rejected at startup because congress tickets, refresh tokens and OTP state are not durable in that
+mode. When Redis is unreachable the services fail fast with an error naming the configured Redis
+address instead of falling back to per-process storage.
+
+The SSO and management MFA switches are independent: `SSO_LOGIN_MFA` controls the login service and
+`MGPT_LOGIN_MFA` controls the management console. The legacy shared `LOGIN_MFA` variable is still
+read as a fallback for both services and is deprecated.
+
+File uploads accept images, SAML metadata XML and trust certificates by default.
+`FILE_UPLOAD_MAX_SIZE` sets the maximum upload size in bytes (default `2097152`), and
+`FILE_UPLOAD_ALLOWED_TYPES` takes a comma-separated list of content types (default
+`image/png,image/jpeg,image/gif,image/webp,application/xml,text/xml,application/x-x509-ca-cert,application/pkix-cert,application/x-pem-file`).
+If you override `FILE_UPLOAD_ALLOWED_TYPES`, keep the XML and certificate types when SAML
+metadata or certificate uploads are required.
+The XML and certificate types exist for SAML metadata and trust certificates: XML uploads must be
+well-formed (DTDs and external entities are rejected) and certificate uploads must parse as X.509;
+every upload is still bounded by the size limit.
 
 Set the required secrets before starting the services. See
 [`brainid-mgpt/src/main/resources/config/README-SECRETS.md`](brainid-mgpt/src/main/resources/config/README-SECRETS.md)
@@ -147,7 +170,39 @@ Start the services in separate terminals:
 ```
 
 Provision the database schema before starting the services; BrainID does not create or migrate it
-automatically. Gateway health is available at `http://localhost:9000/actuator/health`.
+automatically. Deployments upgrading from a build without tenant-scoped uploads must also apply
+[`db/ddl/brainid_file_upload_instid.sql`](db/ddl/brainid_file_upload_instid.sql), which adds and
+indexes `brainid_file_upload.instid` and documents the optional backfill. Gateway health is
+available at `http://localhost:9000/actuator/health`.
+
+## Frontend
+
+The two single-page applications live in `brainid-web` (npm workspaces, Node.js 24):
+
+```bash
+cd brainid-web
+npm ci
+npm run dev:sso     # http://localhost:4200
+npm run dev:mgpt    # http://localhost:4201
+npm run mock:api    # optional mock API for UI work, http://localhost:9000
+```
+
+Vite reads configuration from the environment or `brainid-web/apps/*/.env.local`:
+
+| Variable | App | Required | Purpose |
+| --- | --- | --- | --- |
+| `VITE_SSO_LOGIN_URL` | management console | production build | Absolute SSO login page, e.g. `https://sso.example.com/login`. Development falls back to `http://localhost:4200/login`. |
+| `VITE_ALLOWED_REDIRECT_ORIGINS` | SSO portal | production build | Comma-separated redirect origins, e.g. `https://sso.example.com,https://mgpt.example.com`. It must include the management console origin so `redirect_uri=https://mgpt.example.com/login/callback` is accepted. Same-origin redirects are always allowed. |
+| `VITE_API_PROXY_TARGET` | both | no | Dev-server proxy target for `/apis`; defaults to `http://localhost:9000`. |
+
+A production build (`npm run build --workspace @brainid/sso` or `@brainid/mgpt`) fails with an
+explicit error when its required variable is missing or malformed. Development is not blocked.
+
+The SSO portal treats the login capability fields returned by `/sign/login/get` (`mfaEnabled`,
+`phoneLoginEnabled`, `qrEnabled`, `socialProviders`) as fail-closed: when a field is missing, that
+sign-in method stays hidden. Deploy the backend that serves these fields before, or in the same
+release as, this frontend. The minimum backend version is the one built from this branch; against
+an older backend only username/password sign-in remains available.
 
 ## How authorization works
 
