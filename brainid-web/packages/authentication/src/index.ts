@@ -5,5 +5,4 @@ export * from './core/errors';
 export * from './core/token-store';
 export * from './core/types';
 export * from './http/client';
-export * from './security/pkce';
 export * from './security/redirect';
