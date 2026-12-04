@@ -2,13 +2,16 @@ package cn.tolim.brainid.mgpt.identity;
 
 import cn.tolim.brainid.mgpt.support.AdminDtoMapper;
 import cn.tolim.brainid.communal.core.error.NotFoundException;
+import cn.tolim.brainid.communal.data.app.entity.FileUpload;
 import cn.tolim.brainid.communal.data.app.service.FileUploadService;
+import cn.tolim.brainid.communal.data.authz.decision.AuthorizationVersionService;
 import cn.tolim.brainid.communal.data.history.service.HistorySystemLogsService;
 import cn.tolim.brainid.communal.data.idm.entity.UserInfo;
 import cn.tolim.brainid.communal.data.idm.service.UserInfoService;
 import cn.tolim.brainid.communal.data.jpa.entity.JpaPageResults;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.mockito.ArgumentCaptor;
 import tools.jackson.databind.DeserializationFeature;
 import tools.jackson.databind.json.JsonMapper;
 
@@ -26,17 +29,21 @@ import static org.mockito.Mockito.when;
 class UserApplicationServiceTest {
 
     private UserInfoService userInfoService;
+    private FileUploadService fileUploadService;
+    private AuthorizationVersionService versionService;
     private UserApplicationService service;
     private UserInfo currentUser;
 
     @BeforeEach
     void setUp() {
         userInfoService = mock(UserInfoService.class);
+        fileUploadService = mock(FileUploadService.class);
+        versionService = mock(AuthorizationVersionService.class);
         service = new UserApplicationService(
                 userInfoService,
-                mock(FileUploadService.class),
+                fileUploadService,
                 mock(HistorySystemLogsService.class),
-                mock(cn.tolim.brainid.communal.data.authz.decision.AuthorizationVersionService.class),
+                versionService,
                 new AdminDtoMapper(JsonMapper.builder()
                         .disable(DeserializationFeature.FAIL_ON_UNKNOWN_PROPERTIES)
                         .build()));
@@ -93,5 +100,53 @@ class UserApplicationServiceTest {
 
         assertThat(json).doesNotContain("decipherable")
                 .doesNotContain("reversible-secret");
+    }
+
+    @Test
+    void createRejectsPictureUploadFromAnotherTenant() {
+        when(fileUploadService.get("upload-1", "inst-1")).thenReturn(null);
+
+        assertThatThrownBy(() -> service.create(userView("user-1", "upload-1"), currentUser))
+                .isInstanceOf(NotFoundException.class)
+                .hasMessageContaining("Picture upload was not found");
+
+        verify(userInfoService, never()).insert(any());
+    }
+
+    @Test
+    void createRejectsPictureUploadOwnedByAnotherUser() {
+        FileUpload upload = new FileUpload();
+        upload.setCreatedBy("bob");
+        upload.setUploaded(new byte[]{1});
+        when(fileUploadService.get("upload-1", "inst-1")).thenReturn(upload);
+
+        assertThatThrownBy(() -> service.create(userView("user-1", "upload-1"), currentUser))
+                .isInstanceOf(NotFoundException.class)
+                .hasMessageContaining("Picture upload was not found");
+
+        verify(fileUploadService, never()).delete(anyString(), anyString());
+    }
+
+    @Test
+    void createConsumesPictureUploadWithinCurrentTenant() {
+        FileUpload upload = new FileUpload();
+        upload.setCreatedBy("admin");
+        upload.setUploaded(new byte[]{1});
+        when(fileUploadService.get("upload-1", "inst-1")).thenReturn(upload);
+        when(userInfoService.insert(any())).thenReturn(true);
+
+        service.create(userView("user-1", "upload-1"), currentUser);
+
+        verify(fileUploadService).delete("upload-1", "inst-1");
+        ArgumentCaptor<UserInfo> captor = ArgumentCaptor.forClass(UserInfo.class);
+        verify(userInfoService).insert(captor.capture());
+        assertThat(captor.getValue().getPicture()).containsExactly((byte) 1);
+        assertThat(captor.getValue().getInstId()).isEqualTo("inst-1");
+    }
+
+    private UserView userView(String id, String pictureId) {
+        return JsonMapper.builder().build().readValue(
+                "{\"id\":\"" + id + "\",\"pictureId\":\"" + pictureId + "\"}",
+                UserView.class);
     }
 }

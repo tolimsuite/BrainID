@@ -1,6 +1,7 @@
 package cn.tolim.brainid.communal.data.idm.entity;
 
 import jakarta.persistence.*;
+import cn.tolim.brainid.communal.data.jpa.annotations.PartitionKey;
 import cn.tolim.brainid.communal.data.jpa.entity.JpaEntity;
 
 import java.io.Serializable;
@@ -81,6 +82,7 @@ public class Organizations extends JpaEntity implements Serializable {
     private String description;
     @Column
     private int status;
+    @PartitionKey
     @Column
     private String instId;
     private String instName;

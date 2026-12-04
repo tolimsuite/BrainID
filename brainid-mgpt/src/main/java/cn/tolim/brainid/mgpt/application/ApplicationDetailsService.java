@@ -132,7 +132,7 @@ public class ApplicationDetailsService {
         }
         details.setAccessMode(AccessMode.RESTRICTED.name());
         details.setDataDefault(DataDefault.NONE.name());
-        transform(details, true, true);
+        transform(details, true, true, currentUser);
         if (details instanceof AppsTokenBasedDetails token) {
             token.setAlgorithmKey(token.getSecret());
         }
@@ -166,7 +166,7 @@ public class ApplicationDetailsService {
         if (request.status() == null) {
             details.setStatus(existing.getStatus());
         }
-        transform(details, sharedPasswordSupplied, secretSupplied);
+        transform(details, sharedPasswordSupplied, secretSupplied, currentUser);
         if (details instanceof AppsTokenBasedDetails token) {
             preserveOrEncodeAlgorithmKey(token, request);
         }
@@ -297,7 +297,7 @@ public class ApplicationDetailsService {
     }
 
     private void transform(Apps details, boolean encodeSharedPassword,
-                           boolean encodeSecret) {
+                           boolean encodeSecret, UserInfo currentUser) {
         if (encodeSharedPassword && StringUtils.isNotBlank(details.getSharedPassword())) {
             details.setSharedPassword(passwordReciprocal.encode(details.getSharedPassword()));
         }
@@ -305,13 +305,15 @@ public class ApplicationDetailsService {
             details.setSecret(passwordReciprocal.encode(details.getSecret()));
         }
         if (StringUtils.isNotBlank(details.getIconId())) {
-            FileUpload upload = fileUploadService.get(details.getIconId());
-            if (upload == null) {
+            FileUpload upload = fileUploadService.get(
+                    details.getIconId(), currentUser.getInstId());
+            if (upload == null
+                    || !currentUser.getUsername().equals(upload.getCreatedBy())) {
                 throw new NotFoundException("UPLOAD_NOT_FOUND",
                         "Application icon upload not found: " + details.getIconId());
             }
             details.setIcon(upload.getUploaded());
-            fileUploadService.delete(details.getIconId());
+            fileUploadService.delete(details.getIconId(), currentUser.getInstId());
         }
     }
 

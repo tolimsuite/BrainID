@@ -3,6 +3,7 @@ package cn.tolim.brainid.communal.data.app.entity;
 
 import com.fasterxml.jackson.annotation.JsonIgnore;
 import jakarta.persistence.*;
+import cn.tolim.brainid.communal.data.jpa.annotations.PartitionKey;
 import cn.tolim.brainid.communal.data.jpa.entity.JpaEntity;
 import org.springframework.web.multipart.MultipartFile;
 
@@ -35,7 +36,12 @@ public class FileUpload extends JpaEntity {
     @Column
     String createdBy;
 
+    @Column
     Date createdDate;
+
+    @PartitionKey
+    @Column
+    String instId;
 
     public String getId() {
         return id;
@@ -99,6 +105,14 @@ public class FileUpload extends JpaEntity {
 
     public void setCreatedDate(Date createdDate) {
         this.createdDate = createdDate;
+    }
+
+    public String getInstId() {
+        return instId;
+    }
+
+    public void setInstId(String instId) {
+        this.instId = instId;
     }
 
     @Override

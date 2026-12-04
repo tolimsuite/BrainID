@@ -99,7 +99,7 @@ public class SamlApplicationService {
         }
         details.setAccessMode(AccessMode.RESTRICTED.name());
         details.setDataDefault(DataDefault.NONE.name());
-        transform(details, true, true);
+        transform(details, true, true, currentUser);
         details.setInstId(currentUser.getInstId());
         if (detailsService.insert(details) && appsService.insertApp(details)) {
             versionService.bumpAll(currentUser.getInstId(), details.getId());
@@ -126,7 +126,7 @@ public class SamlApplicationService {
         if (request.status() == null) {
             details.setStatus(existing.getStatus());
         }
-        transform(details, sharedPasswordSupplied, secretSupplied);
+        transform(details, sharedPasswordSupplied, secretSupplied, currentUser);
         details.setInstId(currentUser.getInstId());
         if (detailsService.update(details) && appsService.updateApp(details)) {
             appsService.invalidate(details.getId());
@@ -154,7 +154,7 @@ public class SamlApplicationService {
     }
 
     private void transform(AppsSAML20Details details, boolean encodeSharedPassword,
-                           boolean encodeSecret) {
+                           boolean encodeSecret, UserInfo currentUser) {
         if (encodeSharedPassword && StringUtils.isNotBlank(details.getSharedPassword())) {
             details.setSharedPassword(passwordReciprocal.encode(details.getSharedPassword()));
         }
@@ -162,22 +162,26 @@ public class SamlApplicationService {
             details.setSecret(passwordReciprocal.encode(details.getSecret()));
         }
         if (StringUtils.isNotBlank(details.getIconId())) {
-            FileUpload upload = fileUploadService.get(details.getIconId());
-            if (upload == null) {
+            FileUpload upload = fileUploadService.get(
+                    details.getIconId(), currentUser.getInstId());
+            if (upload == null
+                    || !currentUser.getUsername().equals(upload.getCreatedBy())) {
                 throw new NotFoundException("UPLOAD_NOT_FOUND",
                         "Application icon upload not found: " + details.getIconId());
             }
             details.setIcon(upload.getUploaded());
-            fileUploadService.delete(details.getIconId());
+            fileUploadService.delete(details.getIconId(), currentUser.getInstId());
         }
         if (StringUtils.isNotBlank(details.getMetaFileId())) {
-            FileUpload upload = fileUploadService.get(details.getMetaFileId());
-            if (upload == null) {
+            FileUpload upload = fileUploadService.get(
+                    details.getMetaFileId(), currentUser.getInstId());
+            if (upload == null
+                    || !currentUser.getUsername().equals(upload.getCreatedBy())) {
                 throw new NotFoundException("UPLOAD_NOT_FOUND",
                         "SAML metadata upload not found: " + details.getMetaFileId());
             }
             resolveUploadedFile(details, upload.getUploaded());
-            fileUploadService.delete(details.getMetaFileId());
+            fileUploadService.delete(details.getMetaFileId(), currentUser.getInstId());
         }
         if (details.getTrustCert() != null) {
             X509Certificate certificate = details.getTrustCert();
