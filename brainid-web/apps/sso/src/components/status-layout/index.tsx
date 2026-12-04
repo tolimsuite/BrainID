@@ -2,6 +2,7 @@ import { useEffect, type ReactNode } from 'react';
 
 import type { InstitutionSummary } from '@brainid/authentication';
 
+import { useGsapReveal } from '../../hooks/use-gsap-reveal';
 import { useI18n } from '../../i18n';
 import { Brand } from '../brand';
 import { LocaleButton } from '../locale-button';
@@ -13,6 +14,7 @@ type StatusLayoutProps = {
 
 export function StatusLayout({ institution, children }: StatusLayoutProps) {
   const { t } = useI18n();
+  const scope = useGsapReveal<HTMLElement>({ opacity: 0, scale: 0.985 });
   const title =
     institution?.frontTitle || institution?.name || institution?.fullName || t('app.name');
 
@@ -30,7 +32,7 @@ export function StatusLayout({ institution, children }: StatusLayoutProps) {
         <LocaleButton />
       </header>
 
-      <main className="relative flex flex-1 items-center justify-center px-6 pb-20">
+      <main ref={scope} className="relative flex flex-1 items-center justify-center px-6 pb-20">
         <div className="w-full max-w-md">{children}</div>
       </main>
 
