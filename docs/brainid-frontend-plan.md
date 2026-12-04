@@ -2,7 +2,7 @@
 
 | 项目 | 内容 |
 | --- | --- |
-| 文档版本 | v1.10 |
+| 文档版本 | v1.20 |
 | 状态 | 草案（Draft） |
 | 日期 | 2026-12-03 |
 | 适用版本 | BrainID 0.1.x |
@@ -23,6 +23,16 @@
 | v1.8 | 2026-12-03 | 新增统一扫码登录（企业微信/飞书/钉钉）与单二维码 UI |
 | v1.9 | 2026-12-03 | 通知与提醒统一使用 share-ui 右上角 toast，移除内联横幅 |
 | v1.10 | 2026-12-03 | 通知改用 shadcn 官方 Sonner 组件与 API |
+| v1.11 | 2026-12-03 | 登录页改为左右分栏品牌布局，支持账号/扫码模式切换 |
+| v1.12 | 2026-12-03 | 登录页增加账密/邮箱/手机 tabs 与分步登录，新增手机验证码接口 |
+| v1.13 | 2026-12-03 | 登录页改为顶部导航、左侧品牌区、右侧二维码+表单双栏卡片 |
+| v1.14 | 2026-12-03 | 二维码失败态改为遮罩+刷新；取消分步登录，改回单页表单 |
+| v1.15 | 2026-12-03 | 其他登录方式按钮跳转 provider 授权页，新增社交回调落地页 |
+| v1.16 | 2026-12-03 | 实现记住我：HttpOnly Cookie、自动登录接口、登出清理 |
+| v1.17 | 2026-12-03 | shadcn/ui 固定使用 preset b1Yobvg0G（ui-sdk、ui-sdk-nova、mist） |
+| v1.18 | 2026-12-04 | 现有 share-ui 组件按 preset 重新生成迁移（Button/Input/Label/Checkbox/Card/Tabs/Field/Skeleton/Separator），移除 Radix 依赖 |
+| v1.19 | 2026-12-04 | SSO 路由由 react-router 迁移到 TanStack Router（代码式路由树、字符串保真搜索参数） |
+| v1.20 | 2026-12-04 | 登录页左侧改为安全/多租户/单点特性介绍；新增忘记密码：邮箱/短信 OTP 验证后重置，接口 `/sign/login/password/send|reset` |
 
 ---
 
@@ -91,7 +101,8 @@ BrainID 目前已经具备完整的后端能力，但缺少用户界面：
 | 层次 | 选型 |
 | --- | --- |
 | 框架 | React 19 + Vite，函数组件 + Hooks |
-| UI | **shadcn/ui**（Tailwind CSS + Radix UI），组件源码内置于 `packages/share-ui` |
+| UI | **shadcn/ui** 固定预设 `b1Yobvg0G`（`ui-sdk` 基座、`ui-sdk-nova`、`mist`），组件源码内置于 `packages/share-ui` |
+| 路由 | TanStack Router（代码式路由树，SSO 搜索参数按原始字符串解析与序列化） |
 | 状态 | TanStack Query 管理服务端状态，Zustand 管理轻量客户端状态 |
 | 样式 | SCSS（Sass）+ Tailwind CSS + CSS Variables Design Token |
 | 动效 | 微交互：`tw-animate-css` + Tailwind transition；编排级动画：`motion` |
@@ -107,7 +118,7 @@ BrainID 目前已经具备完整的后端能力，但缺少用户界面：
 
 选择 React + shadcn/ui 的理由：
 
-- 企业级中后台生态成熟：TanStack Table / Query、React Hook Form + Zod 覆盖列表、表单与校验
+- 企业级中后台生态成熟：TanStack Router / Table / Query、React Hook Form + Zod 覆盖路由、列表、表单与校验
 - shadcn/ui 以源码复制方式交付组件，不存在黑盒依赖，可完全控制样式、可访问性与升级节奏
 - Tailwind CSS + CSS Variables 与多租户品牌、深色模式、运行时主题切换天然契合
 - 全仓库统一一套组件基座，避免 Ant Design、MUI、Element Plus 等多套组件库并存
@@ -115,16 +126,18 @@ BrainID 目前已经具备完整的后端能力，但缺少用户界面：
 **UI 基座约束（强制）：**
 
 - 所有前端界面必须基于 shadcn/ui 构建，**不得引入第二套 UI 组件库**（Ant Design、MUI、Chakra UI、Element Plus、NG-ZORRO、Bootstrap 等）
+- shadcn/ui 初始化只允许使用 `npx shadcn@latest init --preset b1Yobvg0G --base ui-sdk --template vite`；预设 ID、`ui-sdk` 基座、`ui-sdk-nova` 样式、`mist` 配色、Raleway 字体与 `shadcn/tailwind.css` 均不可修改
 - shadcn/ui 组件源码统一收敛到 `packages/share-ui`，通过 `components.json` 与 `shadcn` CLI 添加并提交源码，不安装为不可修改的 npm 依赖
 - 主题使用 CSS Variables 定义 Design Token，业务代码只使用 Tailwind 语义化类名，不覆盖组件内部结构样式
-- 图标统一使用 `lucide-react`；组件变体使用 CVA，类名合并使用 `cn`（clsx + tailwind-merge）
-- 组件必须保留 Radix 提供的键盘导航、焦点管理与 ARIA 语义
+- 图标统一使用 `lucide-react`；组件变体使用 CVA，类名合并使用 preset 的 `cn` 包（`lib/utils.ts` 保留 clsx + tailwind-merge 兼容导出）
+- 交互原语使用 preset 生成的 `@ui-sdk/react` 组件，保留其键盘导航、焦点管理与 ARIA 语义
 - 样式源码统一使用 SCSS（不使用 `.css`）；构建链路固定为 Sass → `postcss-import` → Tailwind（`@tailwindcss/postcss`），不使用 `@tailwindcss/vite` 直接处理 `.scss`
-- `tw-animate-css` 通过 `@import url('tw-animate-css/dist/tw-animate.css')` 交由 PostCSS 解析，避免 Sass 直接内联其 Tailwind 指令
+- `tw-animate-css` 通过 `@import url('tw-animate-css')` 交由 PostCSS 解析，避免 Sass 直接内联其 Tailwind 指令
 - 动效分层：按钮、弹层、抽屉、骨架屏等微交互统一使用 `tw-animate-css` + Tailwind transition + CSS 变量；仅在页面切换、列表增删、复杂手势等编排级场景引入 `motion`，禁止用 `motion` 做简单状态反馈
 - 所有动画必须支持 `prefers-reduced-motion`，且优先只动画 `transform` / `opacity`
 - 通知、提醒与临时错误统一使用 `@brainid/share-ui` 的 `toast`，固定在右上角；禁止使用内联横幅、警告条或块级错误框
 - 每个应用根节点挂载一次 shadcn 官方 `Toaster`：`<Toaster position="top-right" richColors closeButton offset={16} />`；调用 `toast.success` / `toast.info` / `toast.warning` / `toast.error`，重复消息用稳定 `id` 覆盖，可恢复错误通过 `action` 提供重试
+- `sonner` 不在 `ui-sdk-nova` 注册表中，`Toaster` 继续使用 shadcn 官方 Sonner 源码（`sonner.tsx`），这是 preset 迁移的唯一例外
 - 该约束已固化为仓库规则 `.agents/rules/frontend-ui.md`
 
 ---
@@ -227,6 +240,21 @@ POST /apis/brainid.tolim.cn/v1alpha1/sign/auth/token/refresh?refresh_token=...
 6. 登出调用 `/sign/logout`，清理本地状态
 7. 进入 OAuth 授权流程时，按后端返回的 `redirect_uri` 跳转
 
+**登录表单：**
+
+- 账密：账号 + 密码同页提交；邮箱登录依赖后端 `LOGIN_ATTRIBUTE_TYPE=3`（用户名/手机/邮箱）
+- 手机：手机号 + 验证码 + “获取验证码”同页提交；验证码通过 `POST /sign/login/otp/mobile` 发送，接口按手机号 60 秒限流，要求登录 state 有效
+- 手机验证码登录要求 `brainid.login.mfa=true` 且已配置短信服务商；否则后端返回未启用提示
+- 二维码失效/异常时保留二维码画面，用遮罩覆盖并显示“刷新二维码”
+- 记住我默认开启（`LOGIN_REMEMBER_ME=true`，有效期 `LOGIN_REMEMBER_ME_VALIDITY`，0 表示默认 7 天）；数据库需存在 `brainid_remember_me` 表
+- MFA 流程在二次验证完成后才下发 remember-me，待验证阶段不写入
+
+**其他登录方式（企业微信/飞书/钉钉）：**
+
+- 点击卡片内的 provider 图标调用 `GET /sign/logon/oauth20/authorize/{provider}` 获取授权地址，浏览器跳转到 provider 授权页
+- 授权完成后 provider 回跳 SPA `/passport/callback/{provider}`，页面调用后端 callback 接口换取 `AuthJwt` 并建立会话
+- 浏览器社交登录的回调路径为 `/passport/callback/{provider}`；扫码登录的回调仍为 `/apis/brainid.tolim.cn/v1alpha1/sign/logon/oauth20/callback/{provider}`
+
 **统一扫码登录：**
 
 - 前端调用 `POST /sign/logon/qrcode` 获取 `ticket`、`pollToken`、`scanUrl`，仅把 `scanUrl` 生成二维码
@@ -273,6 +301,7 @@ POST /apis/brainid.tolim.cn/v1alpha1/access/session/terminate
 | --- | --- |
 | access token | 保存在内存，不写 `localStorage` |
 | refresh token | 优先存放于 `HttpOnly + Secure + SameSite` Cookie，由同源 BFF 或网关代理刷新 |
+| 记住我 | 登录成功且未处于 MFA 待验证时下发 `BRAINID_REMEMBER_ME` HttpOnly Cookie（`Secure`、`SameSite=Lax`、默认 7 天）；`/sign/login/remember` 自动登录，登出清除 Cookie 与 `brainid_remember_me` 记录 |
 | 刷新 | 单飞（single-flight），并发 401 只触发一次刷新 |
 | 轮换 | 使用后端已有的 refresh token 轮换与重用检测 |
 | 登出 | 调用后端登出、清除内存与 Cookie、清理路由状态 |
@@ -355,7 +384,7 @@ npm run typecheck          # 类型检查
 
 | 页面 | 说明 |
 | --- | --- |
-| `/login` | 账号密码、验证码、记住我、机构品牌、语言切换 |
+| `/login` | 账密/邮箱/手机 tabs、单页表单、验证码/短信码、扫码遮罩刷新、机构品牌、语言切换 |
 | `/login/mfa` | 二次验证 |
 | `/login/trust` | CAS/信任票据登录落地 |
 | `/logout` | 登出确认与跳转 |
@@ -594,7 +623,7 @@ E2E 骨架：`playwright.config.ts` 与 `e2e/` 已完成；设置 `E2E_BASE_URL`
 | Tailwind v4 官方不支持 Sass/Less 预处理器 | 固定 Sass → postcss-import → Tailwind 顺序，`styles:check` 纳入 CI；不使用 `@tailwindcss/vite` 直接处理 SCSS |
 | ECharts 不解析 oklch 颜色 | `@brainid/share-ui` 在注入 ECharts 主题前将 `--chart-*` 等 token 转成 rgb/rgba，并提供单元测试 |
 | 社交 OAuth state 缓存在进程内 Caffeine | 单实例部署；多实例前迁移到 Redis，扫码会话本身已使用 Redis/MomentaryService |
-| 各 provider 未登记扫码回调地址 | 在企业微信/飞书/钉钉应用后台登记 `/apis/brainid.tolim.cn/v1alpha1/sign/logon/oauth20/callback/{provider}` |
+| 各 provider 未登记回调地址 | 在企业微信/飞书/钉钉应用后台登记 `/passport/callback/{provider}`（浏览器授权）与 `/apis/brainid.tolim.cn/v1alpha1/sign/logon/oauth20/callback/{provider}`（扫码） |
 | 国际化遗漏 | 资源 key 校验、缺失 key 构建失败 |
 | 发布耦合 | 两个 app 独立镜像、独立发布，共享版本号策略 |
 

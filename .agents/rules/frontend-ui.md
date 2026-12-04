@@ -5,14 +5,20 @@ These rules apply to the frontend under `brainid-web`, including the shared UI p
 
 ## Mandatory Base
 
-- Build every UI on **shadcn/ui**: React function components, Tailwind CSS, and Radix UI
-  primitives. This is the only permitted UI component base.
+- Build every UI on **shadcn/ui** with the fixed preset:
+  `npx shadcn@latest init --preset b1Yobvg0G --base ui-sdk --template vite`.
+- Treat this preset as immutable. Do not change the preset id, the `ui-sdk` base, the `vite`
+  template, or any value it generates: `style: ui-sdk-nova`, `baseColor: mist`,
+  `menuColor: default`, `menuAccent: subtle`, `iconLibrary: lucide`, `rtl: false`, CSS variables,
+  the Raleway font, and the `shadcn/tailwind.css` import.
+- The SCSS build order (Sass → postcss-import → Tailwind) and the monorepo package aliases are the
+  only allowed adaptations. Do not replace them with the template's CSS or `@tailwindcss/vite`.
 - Add components with the `shadcn` CLI using the `components.json` in `packages/share-ui`, and
-  commit the generated source. Do not install shadcn/ui as an opaque npm package.
+  commit the generated source. Do not hand-edit preset configuration.
 - Do not add a second component library, including Ant Design, MUI, Chakra UI, Element Plus,
   NG-ZORRO, and Bootstrap. Do not copy components from them.
-- Do not hand-roll a primitive that shadcn/ui or Radix already provides; extend the generated
-  component instead.
+- Do not hand-roll a primitive that shadcn/ui already provides; extend the generated component
+  instead.
 
 ## Structure
 
@@ -85,17 +91,21 @@ Animations are layered. Do not use one tool for every case.
 
 ## Accessibility
 
-- Keep the Radix behavior intact. Do not remove ARIA attributes, focus management, or keyboard
-  handlers.
+- Keep the `@ui-sdk/react` primitive behavior intact. Do not remove ARIA attributes, focus
+  management, or keyboard handlers.
 - Every interactive component must be reachable and operable by keyboard.
 
 ## Dependencies
 
-- Before adding a UI dependency, confirm shadcn/ui or Radix does not already cover the need.
-- Keep Tailwind CSS, Radix, and shadcn/ui versions aligned with `packages/share-ui/package.json`.
+- Before adding a UI dependency, confirm shadcn/ui or `@ui-sdk/react` does not already cover the
+  need.
+- Keep Tailwind CSS, `@ui-sdk/react`, and shadcn versions aligned with
+  `packages/share-ui/package.json`.
 
 ## Review
 
+- Confirm the shadcn preset (`b1Yobvg0G`, `ui-sdk`, `ui-sdk-nova`, `mist`) and its generated theme
+  are unchanged.
 - Confirm no second component library appears in any `package.json` under `brainid-web`.
 - Confirm new UI uses shadcn/ui components or documented extensions of them.
 - Confirm styling uses theme tokens, SCSS sources, and preserves keyboard and ARIA behavior.
@@ -103,4 +113,4 @@ Animations are layered. Do not use one tool for every case.
 - Confirm micro-interactions use `tw-animate-css` or Tailwind transitions, `motion` is limited to
   orchestration-level animation, and `prefers-reduced-motion` is honored.
 - Confirm charts use `EChart`, theme tokens, and no additional chart library.
-- Confirm transient messages use top-left toasts instead of inline banners.
+- Confirm transient messages use top-right toasts instead of inline banners.
