@@ -26,6 +26,7 @@ Read the rules that apply before changing files:
 - `.agents/rules/testing.md` before adding or changing tests.
 - `.agents/rules/comment.md` before adding, changing, or reviewing comments.
 - `.agents/rules/commit.md` before staging or committing.
+- `.agents/rules/pull-request.md` before drafting or creating a pull request.
 
 Rules are mandatory. When a nested `AGENTS.md` gives more specific instructions, follow it within
 that directory.
