@@ -13,6 +13,7 @@ export {
 export { Input } from './components/ui/input';
 export { Label } from './components/ui/label';
 export { Skeleton } from './components/ui/skeleton';
+export { Tabs, TabsContent, TabsList, TabsTrigger, tabsListVariants } from './components/ui/tabs';
 export { Toaster } from './components/ui/sonner';
 export { toast } from 'sonner';
 export { createEChartsTheme, readChartPalette } from './lib/chart-theme';

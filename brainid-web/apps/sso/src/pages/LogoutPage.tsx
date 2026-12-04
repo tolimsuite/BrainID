@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 
-import { useNavigate } from 'react-router';
+import { useNavigate } from '@tanstack/react-router';
 
 import { Button, Skeleton, toast } from '@brainid/share-ui';
 
@@ -45,7 +45,7 @@ export function LogoutPage() {
         {done ? (
           <>
             <h1 className="text-xl font-semibold">{t('logout.done')}</h1>
-            <Button className="w-full" onClick={() => navigate('/login', { replace: true })}>
+            <Button className="w-full" onClick={() => navigate({ to: '/login', replace: true })}>
               {t('logout.back')}
             </Button>
           </>

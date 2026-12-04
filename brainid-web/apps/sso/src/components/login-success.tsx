@@ -1,4 +1,4 @@
-import { useNavigate } from 'react-router';
+import { useNavigate } from '@tanstack/react-router';
 
 import type { BrainIdSession } from '@brainid/authentication';
 import { Button } from '@brainid/share-ui';
@@ -23,7 +23,7 @@ export function LoginSuccess({ session }: { session: BrainIdSession }) {
         type="button"
         variant="outline"
         className="w-full"
-        onClick={() => navigate('/logout')}
+        onClick={() => navigate({ to: '/logout' })}
       >
         {t('login.logout')}
       </Button>

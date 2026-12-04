@@ -1,6 +1,6 @@
 import { useState, type FormEvent } from 'react';
 
-import { Navigate, useLocation, useNavigate } from 'react-router';
+import { Navigate, useNavigate } from '@tanstack/react-router';
 
 import type { BrainIdSession } from '@brainid/authentication';
 import { Button, Input, Label, toast } from '@brainid/share-ui';
@@ -25,7 +25,6 @@ function methodMessage(twoFactor: number, t: (key: string) => string): string {
 
 export function MfaPage() {
   const { t } = useI18n();
-  const location = useLocation();
   const navigate = useNavigate();
   const { pendingMfa, clear } = useSession();
   const finishLogin = useFinishLogin();
@@ -45,7 +44,8 @@ export function MfaPage() {
     try {
       const session = await authClient.completeMfa({
         jwtToken: pendingMfa.token,
-        otpCaptcha: code
+        otpCaptcha: code,
+        remeberMe: pendingMfa.rememberMe ? 'true' : undefined
       });
       if (!finishLogin(session)) {
         setCompleted(session);
@@ -66,7 +66,7 @@ export function MfaPage() {
   }
 
   if (!pendingMfa) {
-    return <Navigate to={`/login${location.search}`} replace />;
+    return <Navigate to="/login" search={true} replace />;
   }
 
   return (
@@ -107,7 +107,7 @@ export function MfaPage() {
           onClick={() => {
             authClient.clear();
             clear();
-            navigate(`/login${location.search}`, { replace: true });
+            navigate({ to: '/login', search: true, replace: true });
           }}
         >
           {t('mfa.back')}

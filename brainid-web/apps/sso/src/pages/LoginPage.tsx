@@ -1,22 +1,29 @@
 import QRCode from 'qrcode';
 import { useCallback, useEffect, useRef, useState, type FormEvent } from 'react';
 
-import { useLocation, useNavigate } from 'react-router';
+import { getRouteApi, Link, useNavigate } from '@tanstack/react-router';
+
+import { Loader2Icon } from 'lucide-react';
 
 import type { BrainIdLoginOptions, BrainIdSession } from '@brainid/authentication';
 import {
   Button,
   Checkbox,
   Field,
-  FieldDescription,
   FieldGroup,
   FieldLabel,
-  FieldSeparator,
   Input,
   Skeleton,
+  Tabs,
+  TabsContent,
+  TabsList,
+  TabsTrigger,
   toast
 } from '@brainid/share-ui';
 
+import dingtalkIcon from '../assets/providers/dingtalk.svg';
+import feishuIcon from '../assets/providers/feishu.svg';
+import wecomIcon from '../assets/providers/wecom.svg';
 import { authClient } from '../auth/client';
 import { useSession } from '../auth/session';
 import { useFinishLogin } from '../auth/use-finish-login';
@@ -37,6 +44,8 @@ function toCaptchaSource(image: string | undefined): string {
 }
 
 const QR_FAILED_STATES = ['EXPIRED', 'FAILED', 'INVALID', 'UNAVAILABLE'];
+type LoginTab = 'account' | 'email' | 'phone';
+const loginRouteApi = getRouteApi('/login');
 
 function qrStatusText(state: string, message: string, t: (key: string) => string): string {
   switch (state) {
@@ -61,15 +70,18 @@ function qrStatusText(state: string, message: string, t: (key: string) => string
 export function LoginPage() {
   const { t } = useI18n();
   const navigate = useNavigate();
-  const location = useLocation();
-  const { setPendingMfa } = useSession();
+  const { session, setPendingMfa } = useSession();
   const finishLogin = useFinishLogin();
 
   const [options, setOptions] = useState<BrainIdLoginOptions | null>(null);
   const [loading, setLoading] = useState(true);
   const [reloadNonce, setReloadNonce] = useState(0);
+  const [tab, setTab] = useState<LoginTab>('account');
   const [username, setUsername] = useState('');
   const [password, setPassword] = useState('');
+  const [otpCode, setOtpCode] = useState('');
+  const [sendingCode, setSendingCode] = useState(false);
+  const [socialLoading, setSocialLoading] = useState<string | null>(null);
   const [captcha, setCaptcha] = useState('');
   const [rememberMe, setRememberMe] = useState(false);
   const [captchaImage, setCaptchaImage] = useState('');
@@ -80,8 +92,9 @@ export function LoginPage() {
   const [qrImage, setQrImage] = useState('');
   const [qrState, setQrState] = useState('IDLE');
   const [qrMessage, setQrMessage] = useState('');
-  const qrNotice = new URLSearchParams(location.search).get('qr');
+  const { qr: qrNotice } = loginRouteApi.useSearch();
   const finishLoginRef = useRef(finishLogin);
+  const rememberAttempted = useRef(false);
   finishLoginRef.current = finishLogin;
 
   const loadCaptcha = useCallback(async (current: BrainIdLoginOptions | null) => {
@@ -129,6 +142,22 @@ export function LoginPage() {
   useEffect(() => {
     void loadOptions();
   }, [loadOptions, reloadNonce]);
+
+  useEffect(() => {
+    if (rememberAttempted.current || session || qrNotice) {
+      return;
+    }
+    rememberAttempted.current = true;
+    let cancelled = false;
+    void authClient.rememberMe().then((restored) => {
+      if (!cancelled && restored && !finishLoginRef.current(restored)) {
+        setCompleted(restored);
+      }
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, [qrNotice, session]);
 
   useEffect(() => {
     if (qrNotice === 'unbound') {
@@ -215,6 +244,65 @@ export function LoginPage() {
     };
   }, [qrNonce, qrNotice]);
 
+  function handleTabChange(value: string | null) {
+    if (!value) {
+      return;
+    }
+    setTab(value as LoginTab);
+    setUsername('');
+    setPassword('');
+    setOtpCode('');
+    setCaptcha('');
+  }
+
+  function identifierError() {
+    const value = username.trim();
+    if (!value) {
+      return tab === 'account'
+        ? i18n.t('login.accountPlaceholder')
+        : tab === 'email'
+          ? i18n.t('login.emailPlaceholder')
+          : i18n.t('login.phonePlaceholder');
+    }
+    if (tab === 'email' && !/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(value)) {
+      return i18n.t('login.emailInvalid');
+    }
+    if (tab === 'phone' && !/^\+?\d{6,15}$/.test(value.replace(/\s/g, ''))) {
+      return i18n.t('login.phoneInvalid');
+    }
+    return '';
+  }
+
+  async function handleSocialLogin(provider: string) {
+    setSocialLoading(provider);
+    try {
+      const url = await authClient.socialAuthorize(provider);
+      window.location.assign(url);
+    } catch (socialError) {
+      toast.error(describeError(socialError, i18n.t('login.socialFailed')), {
+        id: 'login-social'
+      });
+      setSocialLoading(null);
+    }
+  }
+
+  async function sendMobileCode() {
+    if (!options) {
+      return;
+    }
+    setSendingCode(true);
+    try {
+      await authClient.sendMobileCode(username.trim(), options.state ?? '');
+      toast.success(i18n.t('login.codeSent'), { id: 'login-code' });
+    } catch (codeError) {
+      toast.error(describeError(codeError, i18n.t('login.codeFailed')), {
+        id: 'login-code'
+      });
+    } finally {
+      setSendingCode(false);
+    }
+  }
+
   async function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     if (submitting) {
@@ -224,22 +312,40 @@ export function LoginPage() {
       toast.error(i18n.t('login.loadFailed'), { id: 'login-submit' });
       return;
     }
+    const message = identifierError();
+    if (message) {
+      toast.error(message, { id: 'login-input' });
+      return;
+    }
 
     setSubmitting(true);
 
     try {
-      const session = await authClient.signIn({
-        authType: 'normal',
-        username,
-        password,
-        state: captchaState || options.state,
-        captcha: captchaEnabled(options) ? captcha : undefined,
-        remeberMe: rememberMe ? 'true' : undefined
-      });
+      const session =
+        tab === 'phone'
+          ? await authClient.signIn({
+              authType: 'mobile',
+              mobile: username.trim(),
+              otpCaptcha: otpCode,
+              state: options.state,
+              remeberMe: rememberMe ? 'true' : undefined
+            })
+          : await authClient.signIn({
+              authType: 'normal',
+              username: username.trim(),
+              password,
+              state: captchaState || options.state,
+              captcha: captchaEnabled(options) ? captcha : undefined,
+              remeberMe: rememberMe ? 'true' : undefined
+            });
 
       if ((session.twoFactor ?? 0) > 0) {
-        setPendingMfa({ token: session.accessToken, twoFactor: session.twoFactor ?? 0 });
-        navigate({ pathname: '/login/mfa', search: location.search });
+        setPendingMfa({
+          token: session.accessToken,
+          twoFactor: session.twoFactor ?? 0,
+          rememberMe
+        });
+        navigate({ to: '/login/mfa', search: true });
         return;
       }
 
@@ -248,53 +354,166 @@ export function LoginPage() {
       }
     } catch (signInError) {
       toast.error(describeError(signInError, t('login.failed')), { id: 'login-submit' });
-      setCaptcha('');
-      void loadCaptcha(options);
+      if (tab !== 'phone') {
+        setCaptcha('');
+        void loadCaptcha(options);
+      }
     } finally {
       setSubmitting(false);
     }
   }
 
   const qrFailed = QR_FAILED_STATES.includes(qrState);
-  const qrPanel = (
-    <div className="flex w-full flex-col items-center gap-4 text-center">
-      <div className="space-y-1">
-        <h2 className="text-lg font-semibold">{t('login.qrTitle')}</h2>
-        <p className="text-xs text-muted-foreground">{t('login.qrHint')}</p>
-      </div>
-      {qrFailed ? (
-        <div className="flex w-full flex-col items-center gap-3 rounded-lg border border-dashed bg-background/60 px-4 py-6">
-          <p className="text-sm text-muted-foreground">{qrStatusText(qrState, qrMessage, t)}</p>
-          <Button
-            type="button"
-            variant="outline"
-            size="sm"
-            onClick={() => setQrNonce((value) => value + 1)}
-          >
-            {t('login.qrRefresh')}
-          </Button>
-        </div>
-      ) : (
-        <div className="space-y-3">
-          {qrImage ? (
-            <img
-              src={qrImage}
-              alt={t('login.qrTitle')}
-              className="mx-auto size-48 rounded-lg border bg-white p-2 shadow-sm"
+  const orgName = options?.inst?.frontTitle || options?.inst?.fullName || options?.inst?.name || '';
+  const cardTitle = orgName ? t('login.welcome', { name: orgName }) : t('login.title');
+  const inputClass = 'focus-visible:border-brand focus-visible:ring-brand/30';
+
+  function renderForm(mode: LoginTab) {
+    const label =
+      mode === 'account'
+        ? t('login.username')
+        : mode === 'email'
+          ? t('login.tabEmail')
+          : t('login.tabPhone');
+    const placeholder =
+      mode === 'account'
+        ? t('login.accountPlaceholder')
+        : mode === 'email'
+          ? t('login.emailPlaceholder')
+          : t('login.phonePlaceholder');
+    const type = mode === 'email' ? 'email' : mode === 'phone' ? 'tel' : 'text';
+    const autoComplete = mode === 'email' ? 'email' : mode === 'phone' ? 'tel' : 'username';
+
+    return (
+      <form onSubmit={handleSubmit}>
+        <FieldGroup>
+          <Field>
+            <FieldLabel htmlFor="identifier">{label}</FieldLabel>
+            <Input
+              id="identifier"
+              name="identifier"
+              type={type}
+              autoComplete={autoComplete}
+              placeholder={placeholder}
+              className={inputClass}
+              value={username}
+              onChange={(event) => setUsername(event.target.value)}
+              required
             />
+          </Field>
+
+          {mode === 'phone' ? (
+            <Field>
+              <FieldLabel htmlFor="otp">{t('login.code')}</FieldLabel>
+              <div className="flex items-center gap-2">
+                <Input
+                  id="otp"
+                  name="otp"
+                  inputMode="numeric"
+                  autoComplete="one-time-code"
+                  className={inputClass}
+                  value={otpCode}
+                  onChange={(event) => setOtpCode(event.target.value)}
+                  required
+                />
+                <Button
+                  type="button"
+                  variant="outline"
+                  className="shrink-0"
+                  disabled={sendingCode}
+                  onClick={() => void sendMobileCode()}
+                >
+                  {sendingCode ? t('common.loading') : t('login.getCode')}
+                </Button>
+              </div>
+            </Field>
           ) : (
-            <Skeleton className="mx-auto size-48 rounded-lg" />
+            <Field>
+              <div className="flex items-center justify-between">
+                <FieldLabel htmlFor="password">{t('login.password')}</FieldLabel>
+                <Link
+                  to="/login/forgot"
+                  search={true}
+                  className="text-xs text-muted-foreground underline-offset-4 hover:text-brand hover:underline"
+                >
+                  {t('login.forgotPassword')}
+                </Link>
+              </div>
+              <Input
+                id="password"
+                name="password"
+                type="password"
+                autoComplete="current-password"
+                className={inputClass}
+                value={password}
+                onChange={(event) => setPassword(event.target.value)}
+                required
+              />
+            </Field>
           )}
-          <p className="text-sm font-medium">{qrStatusText(qrState, qrMessage, t)}</p>
-        </div>
-      )}
-    </div>
-  );
+
+          {mode !== 'phone' && captchaEnabled(options) ? (
+            <Field>
+              <FieldLabel htmlFor="captcha">{t('login.captcha')}</FieldLabel>
+              <div className="flex items-center gap-2">
+                <Input
+                  id="captcha"
+                  name="captcha"
+                  autoComplete="off"
+                  className={inputClass}
+                  value={captcha}
+                  onChange={(event) => setCaptcha(event.target.value)}
+                  required
+                />
+                <button
+                  type="button"
+                  className="h-9 w-24 shrink-0 overflow-hidden rounded-md border bg-muted"
+                  aria-label={t('login.captchaRefresh')}
+                  onClick={() => void loadCaptcha(options)}
+                >
+                  {captchaImage ? (
+                    <img
+                      src={captchaImage}
+                      alt={t('login.captcha')}
+                      className="h-full w-full object-cover"
+                    />
+                  ) : (
+                    <Skeleton className="h-full w-full" />
+                  )}
+                </button>
+              </div>
+            </Field>
+          ) : null}
+
+          <Field orientation="horizontal" className="items-center">
+            <Checkbox
+              id="rememberMe"
+              checked={rememberMe}
+              onCheckedChange={(value) => setRememberMe(value === true)}
+            />
+            <FieldLabel htmlFor="rememberMe">{t('login.rememberMe')}</FieldLabel>
+          </Field>
+
+          <Field>
+            <Button
+              type="submit"
+              className="w-full bg-brand text-brand-foreground hover:bg-brand/90"
+              disabled={submitting}
+            >
+              {submitting ? t('login.submitting') : t('login.submit')}
+            </Button>
+          </Field>
+        </FieldGroup>
+      </form>
+    );
+  }
 
   if (completed) {
     return (
       <LoginLayout institution={options?.inst}>
-        <LoginSuccess session={completed} />
+        <div className="p-8">
+          <LoginSuccess session={completed} />
+        </div>
       </LoginLayout>
     );
   }
@@ -302,7 +521,7 @@ export function LoginPage() {
   if (qrNotice === 'success') {
     return (
       <LoginLayout>
-        <div className="space-y-2 text-center">
+        <div className="space-y-2 p-8 text-center">
           <h1 className="text-xl font-semibold">{t('login.qrSuccessTitle')}</h1>
           <p className="text-sm text-muted-foreground">{t('login.qrSuccessHint')}</p>
         </div>
@@ -312,109 +531,105 @@ export function LoginPage() {
 
   if (loading) {
     return (
-      <LoginLayout institution={options?.inst} aside={qrPanel}>
-        <div className="space-y-4">
-          <p className="text-sm text-muted-foreground">{t('login.loading')}</p>
-          <Skeleton className="h-9 w-full" />
-          <Skeleton className="h-9 w-full" />
-          <Skeleton className="h-9 w-full" />
+      <LoginLayout institution={options?.inst}>
+        <div className="grid gap-8 p-8 md:grid-cols-[200px_1fr]">
+          <Skeleton className="hidden h-72 rounded-xl md:block" />
+          <div className="space-y-4">
+            <p className="text-sm text-muted-foreground">{t('login.loading')}</p>
+            <Skeleton className="h-9 w-full" />
+            <Skeleton className="h-9 w-full" />
+            <Skeleton className="h-9 w-full" />
+          </div>
         </div>
       </LoginLayout>
     );
   }
 
+  const qrPanel = (
+    <div className="flex flex-col items-center gap-3 text-center">
+      <h2 className="text-sm font-semibold">{t('login.qrTitle')}</h2>
+
+      <div className="relative rounded-xl bg-muted p-3">
+        {qrImage ? (
+          <img src={qrImage} alt={t('login.qrTitle')} className="size-40" />
+        ) : (
+          <Skeleton className="size-40 rounded-lg" />
+        )}
+        {qrFailed ? (
+          <div className="absolute inset-0 flex flex-col items-center justify-center gap-2 rounded-xl bg-background/80 px-3 backdrop-blur-[1px]">
+            <p className="text-xs text-muted-foreground">{qrStatusText(qrState, qrMessage, t)}</p>
+            <Button
+              type="button"
+              size="sm"
+              className="bg-brand text-brand-foreground hover:bg-brand/90"
+              onClick={() => setQrNonce((value) => value + 1)}
+            >
+              {t('login.qrRefresh')}
+            </Button>
+          </div>
+        ) : null}
+      </div>
+
+      {!qrFailed ? (
+        <p className="text-xs text-muted-foreground">{qrStatusText(qrState, qrMessage, t)}</p>
+      ) : null}
+
+      <div className="w-full space-y-2 border-t pt-3">
+        <p className="text-xs font-medium text-foreground">{t('login.otherMethods')}</p>
+        <div className="flex justify-center gap-2">
+          {[
+            { provider: 'wecom', name: t('login.providerWecom'), icon: wecomIcon },
+            { provider: 'feishu', name: t('login.providerFeishu'), icon: feishuIcon },
+            { provider: 'dingtalk', name: t('login.providerDingtalk'), icon: dingtalkIcon }
+          ].map((item) => (
+            <button
+              key={item.provider}
+              type="button"
+              aria-label={item.name}
+              title={item.name}
+              disabled={socialLoading !== null}
+              onClick={() => void handleSocialLogin(item.provider)}
+              className="grid size-10 place-items-center rounded-xl border bg-background transition-colors hover:bg-muted/60 disabled:opacity-50"
+            >
+              {socialLoading === item.provider ? (
+                <Loader2Icon className="size-4 animate-spin text-muted-foreground" />
+              ) : (
+                <img src={item.icon} alt="" className="size-6" />
+              )}
+            </button>
+          ))}
+        </div>
+      </div>
+    </div>
+  );
+
   return (
-    <LoginLayout institution={options?.inst} aside={qrNotice ? undefined : qrPanel}>
-      <div className="space-y-6">
-        <div className="flex flex-col items-center gap-2 text-center md:items-start md:text-left">
-          <h1 className="text-2xl font-bold">{t('login.title')}</h1>
-          <p className="text-balance text-sm text-muted-foreground">{t('login.subtitle')}</p>
+    <LoginLayout institution={options?.inst}>
+      <div className="p-8">
+        <div className="space-y-1">
+          <h1 className="text-2xl font-bold">{cardTitle}</h1>
+          <p className="text-sm text-muted-foreground">{t('login.subtitle')}</p>
         </div>
 
-        <form onSubmit={handleSubmit}>
-          <FieldGroup>
-            <Field>
-              <FieldLabel htmlFor="username">{t('login.username')}</FieldLabel>
-              <Input
-                id="username"
-                name="username"
-                autoComplete="username"
-                value={username}
-                onChange={(event) => setUsername(event.target.value)}
-                required
-              />
-            </Field>
+        <div className="mt-6 grid gap-8 md:grid-cols-[200px_1fr]">
+          <div className="hidden md:block">{qrPanel}</div>
 
-            <Field>
-              <FieldLabel htmlFor="password">{t('login.password')}</FieldLabel>
-              <Input
-                id="password"
-                name="password"
-                type="password"
-                autoComplete="current-password"
-                value={password}
-                onChange={(event) => setPassword(event.target.value)}
-                required
-              />
-            </Field>
+          <div className="md:border-l md:pl-8">
+            <Tabs value={tab} onValueChange={handleTabChange} className="w-full">
+              <TabsList className="w-full">
+                <TabsTrigger value="account">{t('login.tabAccount')}</TabsTrigger>
+                <TabsTrigger value="email">{t('login.tabEmail')}</TabsTrigger>
+                <TabsTrigger value="phone">{t('login.tabPhone')}</TabsTrigger>
+              </TabsList>
 
-            {captchaEnabled(options) ? (
-              <Field>
-                <FieldLabel htmlFor="captcha">{t('login.captcha')}</FieldLabel>
-                <div className="flex items-center gap-2">
-                  <Input
-                    id="captcha"
-                    name="captcha"
-                    autoComplete="off"
-                    value={captcha}
-                    onChange={(event) => setCaptcha(event.target.value)}
-                    required
-                  />
-                  <button
-                    type="button"
-                    className="h-9 w-24 shrink-0 overflow-hidden rounded-md border bg-muted"
-                    aria-label={t('login.captchaRefresh')}
-                    onClick={() => void loadCaptcha(options)}
-                  >
-                    {captchaImage ? (
-                      <img
-                        src={captchaImage}
-                        alt={t('login.captcha')}
-                        className="h-full w-full object-cover"
-                      />
-                    ) : (
-                      <Skeleton className="h-full w-full" />
-                    )}
-                  </button>
-                </div>
-              </Field>
-            ) : null}
-
-            <Field className="flex-row items-center gap-2">
-              <Checkbox
-                id="rememberMe"
-                checked={rememberMe}
-                onCheckedChange={(value) => setRememberMe(value === true)}
-              />
-              <FieldLabel htmlFor="rememberMe">{t('login.rememberMe')}</FieldLabel>
-            </Field>
-
-            <Field>
-              <Button type="submit" className="w-full" disabled={submitting}>
-                {submitting ? t('login.submitting') : t('login.submit')}
-              </Button>
-            </Field>
-
-            {!qrNotice ? (
-              <>
-                <FieldSeparator>{t('login.orQr')}</FieldSeparator>
-                <FieldDescription className="text-center md:hidden">
-                  {t('login.qrDesktopHint')}
-                </FieldDescription>
-              </>
-            ) : null}
-          </FieldGroup>
-        </form>
+              {(['account', 'email', 'phone'] as const).map((mode) => (
+                <TabsContent key={mode} value={mode} className="mt-4">
+                  {renderForm(mode)}
+                </TabsContent>
+              ))}
+            </Tabs>
+          </div>
+        </div>
       </div>
     </LoginLayout>
   );

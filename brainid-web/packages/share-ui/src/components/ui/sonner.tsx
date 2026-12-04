@@ -32,6 +32,12 @@ const Toaster = ({ ...props }: ToasterProps) => {
           '--border-radius': 'var(--radius)'
         } as CSSProperties
       }
+      toastOptions={{
+        classNames: {
+          actionButton:
+            'h-7! rounded-[min(var(--radius-md),12px)]! bg-primary! px-2.5! text-[0.8rem]! font-medium! text-primary-foreground! hover:bg-primary/80! focus-visible:shadow-none! focus-visible:ring-[3px]! focus-visible:ring-ring/50!'
+        }
+      }}
       {...props}
     />
   );

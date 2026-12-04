@@ -36,6 +36,12 @@ import type { EnvelopeVoid } from '../models';
 // @ts-ignore
 import type { LoginRequest } from '../models';
 // @ts-ignore
+import type { OtpRequest } from '../models';
+// @ts-ignore
+import type { PasswordResetConfirm } from '../models';
+// @ts-ignore
+import type { PasswordResetRequest } from '../models';
+// @ts-ignore
 import type { UserInfo } from '../models';
 /**
  * LoginApi - axios parameter creator
@@ -311,6 +317,137 @@ export const LoginApiAxiosParamCreator = function (configuration?: Configuration
         },
         /**
          *
+         * @param {*} [options] Override http request option.
+         * @throws {RequiredError}
+         */
+        signRememberMe: async (options: RawAxiosRequestConfig = {}): Promise<RequestArgs> => {
+            const localVarPath = `/apis/brainid.tolim.cn/v1alpha1/sign/login/remember`;
+            // use dummy base URL string because the URL constructor only accepts absolute URLs.
+            const localVarUrlObj = new URL(localVarPath, DUMMY_BASE_URL);
+            let baseOptions;
+            if (configuration) {
+                baseOptions = configuration.baseOptions;
+            }
+
+            const localVarRequestOptions = { method: 'GET', ...baseOptions, ...options};
+            const localVarHeaderParameter = {} as any;
+            const localVarQueryParameter = {} as any;
+
+            localVarHeaderParameter['Accept'] = '*/*';
+
+            setSearchParams(localVarUrlObj, localVarQueryParameter);
+            let headersFromBaseOptions = baseOptions && baseOptions.headers ? baseOptions.headers : {};
+            localVarRequestOptions.headers = {...localVarHeaderParameter, ...headersFromBaseOptions, ...options.headers};
+
+            return {
+                url: toPathString(localVarUrlObj),
+                options: localVarRequestOptions,
+            };
+        },
+        /**
+         *
+         * @param {PasswordResetConfirm} passwordResetConfirm
+         * @param {*} [options] Override http request option.
+         * @throws {RequiredError}
+         */
+        signResetPassword: async (passwordResetConfirm: PasswordResetConfirm, options: RawAxiosRequestConfig = {}): Promise<RequestArgs> => {
+            // verify required parameter 'passwordResetConfirm' is not null or undefined
+            assertParamExists('signResetPassword', 'passwordResetConfirm', passwordResetConfirm)
+            const localVarPath = `/apis/brainid.tolim.cn/v1alpha1/sign/login/password/reset`;
+            // use dummy base URL string because the URL constructor only accepts absolute URLs.
+            const localVarUrlObj = new URL(localVarPath, DUMMY_BASE_URL);
+            let baseOptions;
+            if (configuration) {
+                baseOptions = configuration.baseOptions;
+            }
+
+            const localVarRequestOptions = { method: 'POST', ...baseOptions, ...options};
+            const localVarHeaderParameter = {} as any;
+            const localVarQueryParameter = {} as any;
+
+            localVarHeaderParameter['Content-Type'] = 'application/json';
+            localVarHeaderParameter['Accept'] = '*/*';
+
+            setSearchParams(localVarUrlObj, localVarQueryParameter);
+            let headersFromBaseOptions = baseOptions && baseOptions.headers ? baseOptions.headers : {};
+            localVarRequestOptions.headers = {...localVarHeaderParameter, ...headersFromBaseOptions, ...options.headers};
+            localVarRequestOptions.data = serializeDataIfNeeded(passwordResetConfirm, localVarRequestOptions, configuration)
+
+            return {
+                url: toPathString(localVarUrlObj),
+                options: localVarRequestOptions,
+            };
+        },
+        /**
+         *
+         * @param {OtpRequest} otpRequest
+         * @param {*} [options] Override http request option.
+         * @throws {RequiredError}
+         */
+        signSendMobileOtp: async (otpRequest: OtpRequest, options: RawAxiosRequestConfig = {}): Promise<RequestArgs> => {
+            // verify required parameter 'otpRequest' is not null or undefined
+            assertParamExists('signSendMobileOtp', 'otpRequest', otpRequest)
+            const localVarPath = `/apis/brainid.tolim.cn/v1alpha1/sign/login/otp/mobile`;
+            // use dummy base URL string because the URL constructor only accepts absolute URLs.
+            const localVarUrlObj = new URL(localVarPath, DUMMY_BASE_URL);
+            let baseOptions;
+            if (configuration) {
+                baseOptions = configuration.baseOptions;
+            }
+
+            const localVarRequestOptions = { method: 'POST', ...baseOptions, ...options};
+            const localVarHeaderParameter = {} as any;
+            const localVarQueryParameter = {} as any;
+
+            localVarHeaderParameter['Content-Type'] = 'application/json';
+            localVarHeaderParameter['Accept'] = '*/*';
+
+            setSearchParams(localVarUrlObj, localVarQueryParameter);
+            let headersFromBaseOptions = baseOptions && baseOptions.headers ? baseOptions.headers : {};
+            localVarRequestOptions.headers = {...localVarHeaderParameter, ...headersFromBaseOptions, ...options.headers};
+            localVarRequestOptions.data = serializeDataIfNeeded(otpRequest, localVarRequestOptions, configuration)
+
+            return {
+                url: toPathString(localVarUrlObj),
+                options: localVarRequestOptions,
+            };
+        },
+        /**
+         *
+         * @param {PasswordResetRequest} passwordResetRequest
+         * @param {*} [options] Override http request option.
+         * @throws {RequiredError}
+         */
+        signSendPasswordResetCode: async (passwordResetRequest: PasswordResetRequest, options: RawAxiosRequestConfig = {}): Promise<RequestArgs> => {
+            // verify required parameter 'passwordResetRequest' is not null or undefined
+            assertParamExists('signSendPasswordResetCode', 'passwordResetRequest', passwordResetRequest)
+            const localVarPath = `/apis/brainid.tolim.cn/v1alpha1/sign/login/password/send`;
+            // use dummy base URL string because the URL constructor only accepts absolute URLs.
+            const localVarUrlObj = new URL(localVarPath, DUMMY_BASE_URL);
+            let baseOptions;
+            if (configuration) {
+                baseOptions = configuration.baseOptions;
+            }
+
+            const localVarRequestOptions = { method: 'POST', ...baseOptions, ...options};
+            const localVarHeaderParameter = {} as any;
+            const localVarQueryParameter = {} as any;
+
+            localVarHeaderParameter['Content-Type'] = 'application/json';
+            localVarHeaderParameter['Accept'] = '*/*';
+
+            setSearchParams(localVarUrlObj, localVarQueryParameter);
+            let headersFromBaseOptions = baseOptions && baseOptions.headers ? baseOptions.headers : {};
+            localVarRequestOptions.headers = {...localVarHeaderParameter, ...headersFromBaseOptions, ...options.headers};
+            localVarRequestOptions.data = serializeDataIfNeeded(passwordResetRequest, localVarRequestOptions, configuration)
+
+            return {
+                url: toPathString(localVarUrlObj),
+                options: localVarRequestOptions,
+            };
+        },
+        /**
+         *
          * @param {LoginRequest} loginRequest
          * @param {*} [options] Override http request option.
          * @throws {RequiredError}
@@ -483,6 +620,53 @@ export const LoginApiFp = function(configuration?: Configuration) {
         },
         /**
          *
+         * @param {*} [options] Override http request option.
+         * @throws {RequiredError}
+         */
+        async signRememberMe(options?: RawAxiosRequestConfig): Promise<(axios?: AxiosInstance, basePath?: string) => AxiosPromise<EnvelopeToken>> {
+            const localVarAxiosArgs = await localVarAxiosParamCreator.signRememberMe(options);
+            const localVarOperationServerIndex = configuration?.serverIndex ?? 0;
+            const localVarOperationServerBasePath = operationServerMap['LoginApi.signRememberMe']?.[localVarOperationServerIndex]?.url;
+            return (axios, basePath) => createRequestFunction(localVarAxiosArgs, globalAxios, BASE_PATH, configuration)(axios, localVarOperationServerBasePath || basePath);
+        },
+        /**
+         *
+         * @param {PasswordResetConfirm} passwordResetConfirm
+         * @param {*} [options] Override http request option.
+         * @throws {RequiredError}
+         */
+        async signResetPassword(passwordResetConfirm: PasswordResetConfirm, options?: RawAxiosRequestConfig): Promise<(axios?: AxiosInstance, basePath?: string) => AxiosPromise<EnvelopeVoid>> {
+            const localVarAxiosArgs = await localVarAxiosParamCreator.signResetPassword(passwordResetConfirm, options);
+            const localVarOperationServerIndex = configuration?.serverIndex ?? 0;
+            const localVarOperationServerBasePath = operationServerMap['LoginApi.signResetPassword']?.[localVarOperationServerIndex]?.url;
+            return (axios, basePath) => createRequestFunction(localVarAxiosArgs, globalAxios, BASE_PATH, configuration)(axios, localVarOperationServerBasePath || basePath);
+        },
+        /**
+         *
+         * @param {OtpRequest} otpRequest
+         * @param {*} [options] Override http request option.
+         * @throws {RequiredError}
+         */
+        async signSendMobileOtp(otpRequest: OtpRequest, options?: RawAxiosRequestConfig): Promise<(axios?: AxiosInstance, basePath?: string) => AxiosPromise<EnvelopeVoid>> {
+            const localVarAxiosArgs = await localVarAxiosParamCreator.signSendMobileOtp(otpRequest, options);
+            const localVarOperationServerIndex = configuration?.serverIndex ?? 0;
+            const localVarOperationServerBasePath = operationServerMap['LoginApi.signSendMobileOtp']?.[localVarOperationServerIndex]?.url;
+            return (axios, basePath) => createRequestFunction(localVarAxiosArgs, globalAxios, BASE_PATH, configuration)(axios, localVarOperationServerBasePath || basePath);
+        },
+        /**
+         *
+         * @param {PasswordResetRequest} passwordResetRequest
+         * @param {*} [options] Override http request option.
+         * @throws {RequiredError}
+         */
+        async signSendPasswordResetCode(passwordResetRequest: PasswordResetRequest, options?: RawAxiosRequestConfig): Promise<(axios?: AxiosInstance, basePath?: string) => AxiosPromise<EnvelopeVoid>> {
+            const localVarAxiosArgs = await localVarAxiosParamCreator.signSendPasswordResetCode(passwordResetRequest, options);
+            const localVarOperationServerIndex = configuration?.serverIndex ?? 0;
+            const localVarOperationServerBasePath = operationServerMap['LoginApi.signSendPasswordResetCode']?.[localVarOperationServerIndex]?.url;
+            return (axios, basePath) => createRequestFunction(localVarAxiosArgs, globalAxios, BASE_PATH, configuration)(axios, localVarOperationServerBasePath || basePath);
+        },
+        /**
+         *
          * @param {LoginRequest} loginRequest
          * @param {*} [options] Override http request option.
          * @throws {RequiredError}
@@ -585,6 +769,41 @@ export const LoginApiFactory = function (configuration?: Configuration, basePath
         },
         /**
          *
+         * @param {*} [options] Override http request option.
+         * @throws {RequiredError}
+         */
+        signRememberMe(options?: RawAxiosRequestConfig): AxiosPromise<EnvelopeToken> {
+            return localVarFp.signRememberMe(options).then((request) => request(axios, basePath));
+        },
+        /**
+         *
+         * @param {LoginApiSignResetPasswordRequest} requestParameters Request parameters.
+         * @param {*} [options] Override http request option.
+         * @throws {RequiredError}
+         */
+        signResetPassword(requestParameters: LoginApiSignResetPasswordRequest, options?: RawAxiosRequestConfig): AxiosPromise<EnvelopeVoid> {
+            return localVarFp.signResetPassword(requestParameters.passwordResetConfirm, options).then((request) => request(axios, basePath));
+        },
+        /**
+         *
+         * @param {LoginApiSignSendMobileOtpRequest} requestParameters Request parameters.
+         * @param {*} [options] Override http request option.
+         * @throws {RequiredError}
+         */
+        signSendMobileOtp(requestParameters: LoginApiSignSendMobileOtpRequest, options?: RawAxiosRequestConfig): AxiosPromise<EnvelopeVoid> {
+            return localVarFp.signSendMobileOtp(requestParameters.otpRequest, options).then((request) => request(axios, basePath));
+        },
+        /**
+         *
+         * @param {LoginApiSignSendPasswordResetCodeRequest} requestParameters Request parameters.
+         * @param {*} [options] Override http request option.
+         * @throws {RequiredError}
+         */
+        signSendPasswordResetCode(requestParameters: LoginApiSignSendPasswordResetCodeRequest, options?: RawAxiosRequestConfig): AxiosPromise<EnvelopeVoid> {
+            return localVarFp.signSendPasswordResetCode(requestParameters.passwordResetRequest, options).then((request) => request(axios, basePath));
+        },
+        /**
+         *
          * @param {LoginApiSignSignInRequest} requestParameters Request parameters.
          * @param {*} [options] Override http request option.
          * @throws {RequiredError}
@@ -637,6 +856,27 @@ export interface LoginApiSignMfaRequest {
  */
 export interface LoginApiSignRefreshPostRequest {
     readonly refreshToken: string
+}
+
+/**
+ * Request parameters for signResetPassword operation in LoginApi.
+ */
+export interface LoginApiSignResetPasswordRequest {
+    readonly passwordResetConfirm: PasswordResetConfirm
+}
+
+/**
+ * Request parameters for signSendMobileOtp operation in LoginApi.
+ */
+export interface LoginApiSignSendMobileOtpRequest {
+    readonly otpRequest: OtpRequest
+}
+
+/**
+ * Request parameters for signSendPasswordResetCode operation in LoginApi.
+ */
+export interface LoginApiSignSendPasswordResetCodeRequest {
+    readonly passwordResetRequest: PasswordResetRequest
 }
 
 /**
@@ -732,6 +972,45 @@ export class LoginApi extends BaseAPI {
      */
     public signRefreshPost(requestParameters: LoginApiSignRefreshPostRequest, options?: RawAxiosRequestConfig) {
         return LoginApiFp(this.configuration).signRefreshPost(requestParameters.refreshToken, options).then((request) => request(this.axios, this.basePath));
+    }
+
+    /**
+     *
+     * @param {*} [options] Override http request option.
+     * @throws {RequiredError}
+     */
+    public signRememberMe(options?: RawAxiosRequestConfig) {
+        return LoginApiFp(this.configuration).signRememberMe(options).then((request) => request(this.axios, this.basePath));
+    }
+
+    /**
+     *
+     * @param {LoginApiSignResetPasswordRequest} requestParameters Request parameters.
+     * @param {*} [options] Override http request option.
+     * @throws {RequiredError}
+     */
+    public signResetPassword(requestParameters: LoginApiSignResetPasswordRequest, options?: RawAxiosRequestConfig) {
+        return LoginApiFp(this.configuration).signResetPassword(requestParameters.passwordResetConfirm, options).then((request) => request(this.axios, this.basePath));
+    }
+
+    /**
+     *
+     * @param {LoginApiSignSendMobileOtpRequest} requestParameters Request parameters.
+     * @param {*} [options] Override http request option.
+     * @throws {RequiredError}
+     */
+    public signSendMobileOtp(requestParameters: LoginApiSignSendMobileOtpRequest, options?: RawAxiosRequestConfig) {
+        return LoginApiFp(this.configuration).signSendMobileOtp(requestParameters.otpRequest, options).then((request) => request(this.axios, this.basePath));
+    }
+
+    /**
+     *
+     * @param {LoginApiSignSendPasswordResetCodeRequest} requestParameters Request parameters.
+     * @param {*} [options] Override http request option.
+     * @throws {RequiredError}
+     */
+    public signSendPasswordResetCode(requestParameters: LoginApiSignSendPasswordResetCodeRequest, options?: RawAxiosRequestConfig) {
+        return LoginApiFp(this.configuration).signSendPasswordResetCode(requestParameters.passwordResetRequest, options).then((request) => request(this.axios, this.basePath));
     }
 
     /**

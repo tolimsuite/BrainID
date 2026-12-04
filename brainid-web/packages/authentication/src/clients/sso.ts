@@ -1,5 +1,5 @@
-import { CaptchaApi, LoginApi, QrCodeLoginApi } from '@brainid/api-client';
-import type { Ticket } from '@brainid/api-client';
+import { CaptchaApi, LoginApi, QrCodeLoginApi, SocialLoginApi } from '@brainid/api-client';
+import type { PasswordResetConfirm, Ticket } from '@brainid/api-client';
 
 import { toSession, unwrap } from '../core/envelope';
 import { TokenRefreshError } from '../core/errors';
@@ -20,6 +20,7 @@ export function createSsoAuthenticationClient(options: AuthenticationClientOptio
   const loginApi = new LoginApi(undefined, http.defaults.baseURL ?? '', http);
   const captchaApi = new CaptchaApi(undefined, http.defaults.baseURL ?? '', http);
   const qrCodeApi = new QrCodeLoginApi(undefined, http.defaults.baseURL ?? '', http);
+  const socialLoginApi = new SocialLoginApi(undefined, http.defaults.baseURL ?? '', http);
   let refreshPromise: Promise<BrainIdSession> | null = null;
 
   function persist(token: BrainIdToken | undefined): BrainIdSession {
@@ -38,6 +39,49 @@ export function createSsoAuthenticationClient(options: AuthenticationClientOptio
 
   async function captcha(type: string, state: string) {
     return unwrap((await captchaApi.getSignCaptcha({ captcha: type, state })).data);
+  }
+
+  async function socialAuthorize(provider: string): Promise<string> {
+    const data = unwrap(
+      (await socialLoginApi.getSignLogonOauth20AuthorizeByProvider({ provider })).data
+    ) as unknown;
+    if (typeof data !== 'string' || !data) {
+      throw new Error('Unable to start social sign-in');
+    }
+    return data;
+  }
+
+  async function socialCallback(
+    provider: string,
+    params: Record<string, string>
+  ): Promise<BrainIdSession> {
+    const token = unwrap(
+      (await socialLoginApi.getSignLogonOauth20CallbackByProvider({ provider }, { params })).data
+    );
+    return persist(token);
+  }
+
+  async function sendMobileCode(mobile: string, state: string): Promise<void> {
+    unwrap((await loginApi.signSendMobileOtp({ otpRequest: { mobile, state } })).data);
+  }
+
+  async function sendPasswordResetCode(account: string, state: string): Promise<void> {
+    unwrap(
+      (await loginApi.signSendPasswordResetCode({ passwordResetRequest: { account, state } })).data
+    );
+  }
+
+  async function resetPassword(request: PasswordResetConfirm): Promise<void> {
+    unwrap((await loginApi.signResetPassword({ passwordResetConfirm: request })).data);
+  }
+
+  async function rememberMe(): Promise<BrainIdSession | null> {
+    try {
+      const token = unwrap((await loginApi.signRememberMe()).data);
+      return persist(token);
+    } catch {
+      return null;
+    }
   }
 
   async function qrTicket(): Promise<Ticket> {
@@ -102,6 +146,12 @@ export function createSsoAuthenticationClient(options: AuthenticationClientOptio
     loginOptions,
     institution,
     captcha,
+    socialAuthorize,
+    socialCallback,
+    sendMobileCode,
+    sendPasswordResetCode,
+    resetPassword,
+    rememberMe,
     qrTicket,
     qrStatus,
     signIn,

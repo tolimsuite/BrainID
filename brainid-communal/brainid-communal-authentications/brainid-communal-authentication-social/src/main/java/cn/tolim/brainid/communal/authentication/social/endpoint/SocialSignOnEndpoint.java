@@ -54,7 +54,7 @@ public class SocialSignOnEndpoint extends AbstractSocialSignOnEndpoint {
         String instId = WebContext.getInst().getId();
         String originUrl = WebContext.getContextPath(request, false);
         String authorizationUrl = buildAuthRequest(instId, provider,
-                originUrl + applicationConfig.getFrontendUri())
+                originUrl)
                 .authorize(authTokenService.genRandomJwt());
         _logger.trace("authorize SocialSignOn {}: {}", provider, authorizationUrl);
         return new Message<>(authorizationUrl);
@@ -65,14 +65,14 @@ public class SocialSignOnEndpoint extends AbstractSocialSignOnEndpoint {
         String instId = WebContext.getInst().getId();
         String originUrl = WebContext.getContextPath(request, false);
         var authRequest = buildAuthRequest(instId, provider,
-                originUrl + applicationConfig.getFrontendUri());
+                originUrl);
         String state = UUID.generate().toString();
         authRequest.authorize(state);
         SocialsProvider socialsProvider = new SocialsProvider(
                 socialSignOnProviderService.get(instId, provider));
         socialsProvider.setState(state);
         socialsProvider.setRedirectUri(socialSignOnProviderService.getRedirectUri(
-                originUrl + applicationConfig.getFrontendUri(), provider));
+                originUrl, provider));
         return new Message<>(socialsProvider);
     }
 
@@ -83,7 +83,7 @@ public class SocialSignOnEndpoint extends AbstractSocialSignOnEndpoint {
             HttpServletRequest request) {
         String originUrl = WebContext.getContextPath(request, false);
         String redirectUri = socialSignOnProviderService.getRedirectUri(
-                originUrl + applicationConfig.getFrontendUri(), provider);
+                originUrl, provider);
         SocialsAssociate socialsAssociate = authCallback(userInfo.getInstId(), provider, redirectUri);
         socialsAssociate.setUserId(userInfo.getId());
         socialsAssociate.setUsername(userInfo.getUsername());
@@ -104,7 +104,7 @@ public class SocialSignOnEndpoint extends AbstractSocialSignOnEndpoint {
         String redirectUri = qrCodeLogin
                 ? qrCodeLoginService.callbackUrl(originUrl, provider)
                 : socialSignOnProviderService.getRedirectUri(
-                        originUrl + applicationConfig.getFrontendUri(), provider);
+                        originUrl, provider);
 
         SocialsAssociate socialsAssociate;
         try {

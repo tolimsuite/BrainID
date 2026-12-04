@@ -59,6 +59,29 @@ public class SignController {
         return signService.completeTwoFactor(request);
     }
 
+    @PostMapping("/login/otp/mobile")
+    public SignViews.Envelope<Void> sendMobileOtp(
+            @Valid @RequestBody SignViews.OtpRequest request) {
+        return signService.sendMobileOtp(request);
+    }
+
+    @PostMapping("/login/password/send")
+    public SignViews.Envelope<Void> sendPasswordResetCode(
+            @Valid @RequestBody SignViews.PasswordResetRequest request) {
+        return signService.sendPasswordResetCode(request);
+    }
+
+    @PostMapping("/login/password/reset")
+    public SignViews.Envelope<Void> resetPassword(
+            @Valid @RequestBody SignViews.PasswordResetConfirm request) {
+        return signService.resetPassword(request);
+    }
+
+    @GetMapping("/login/remember")
+    public SignViews.Envelope<SignViews.Token> rememberMe(HttpServletRequest request) {
+        return signService.rememberMe(request);
+    }
+
     @GetMapping("/login/trust")
     public SignViews.Envelope<SignViews.Token> trust(@RequestParam("ticket") String ticket) {
         return signService.trust(ticket);
@@ -79,6 +102,7 @@ public class SignController {
         if (session != null) {
             session.invalidate();
         }
+        signService.clearRememberMe(currentUser);
         return SignViews.Envelope.success();
     }
 
