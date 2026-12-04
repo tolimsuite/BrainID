@@ -26,9 +26,13 @@ import type { ApiEnvelopeAuthToken } from '../models';
 // @ts-ignore
 import type { ApiEnvelopeLoginOptions } from '../models';
 // @ts-ignore
+import type { CongressRequest } from '../models';
+// @ts-ignore
 import type { EnvelopeInstitutionSummary } from '../models';
 // @ts-ignore
 import type { EnvelopeLoginOptions } from '../models';
+// @ts-ignore
+import type { EnvelopeString } from '../models';
 // @ts-ignore
 import type { EnvelopeToken } from '../models';
 // @ts-ignore
@@ -71,6 +75,40 @@ export const LoginApiAxiosParamCreator = function (configuration?: Configuration
             setSearchParams(localVarUrlObj, localVarQueryParameter);
             let headersFromBaseOptions = baseOptions && baseOptions.headers ? baseOptions.headers : {};
             localVarRequestOptions.headers = {...localVarHeaderParameter, ...headersFromBaseOptions, ...options.headers};
+
+            return {
+                url: toPathString(localVarUrlObj),
+                options: localVarRequestOptions,
+            };
+        },
+        /**
+         *
+         * @param {CongressRequest} congressRequest
+         * @param {*} [options] Override http request option.
+         * @throws {RequiredError}
+         */
+        postLoginCongress: async (congressRequest: CongressRequest, options: RawAxiosRequestConfig = {}): Promise<RequestArgs> => {
+            // verify required parameter 'congressRequest' is not null or undefined
+            assertParamExists('postLoginCongress', 'congressRequest', congressRequest)
+            const localVarPath = `/apis/brainid.tolim.cn/v1alpha1/login/congress`;
+            // use dummy base URL string because the URL constructor only accepts absolute URLs.
+            const localVarUrlObj = new URL(localVarPath, DUMMY_BASE_URL);
+            let baseOptions;
+            if (configuration) {
+                baseOptions = configuration.baseOptions;
+            }
+
+            const localVarRequestOptions = { method: 'POST', ...baseOptions, ...options};
+            const localVarHeaderParameter = {} as any;
+            const localVarQueryParameter = {} as any;
+
+            localVarHeaderParameter['Content-Type'] = 'application/json';
+            localVarHeaderParameter['Accept'] = '*/*';
+
+            setSearchParams(localVarUrlObj, localVarQueryParameter);
+            let headersFromBaseOptions = baseOptions && baseOptions.headers ? baseOptions.headers : {};
+            localVarRequestOptions.headers = {...localVarHeaderParameter, ...headersFromBaseOptions, ...options.headers};
+            localVarRequestOptions.data = serializeDataIfNeeded(congressRequest, localVarRequestOptions, configuration)
 
             return {
                 url: toPathString(localVarUrlObj),
@@ -139,6 +177,35 @@ export const LoginApiAxiosParamCreator = function (configuration?: Configuration
             let headersFromBaseOptions = baseOptions && baseOptions.headers ? baseOptions.headers : {};
             localVarRequestOptions.headers = {...localVarHeaderParameter, ...headersFromBaseOptions, ...options.headers};
             localVarRequestOptions.data = serializeDataIfNeeded(loginRequest, localVarRequestOptions, configuration)
+
+            return {
+                url: toPathString(localVarUrlObj),
+                options: localVarRequestOptions,
+            };
+        },
+        /**
+         *
+         * @param {*} [options] Override http request option.
+         * @throws {RequiredError}
+         */
+        signCongress: async (options: RawAxiosRequestConfig = {}): Promise<RequestArgs> => {
+            const localVarPath = `/apis/brainid.tolim.cn/v1alpha1/sign/login/congress`;
+            // use dummy base URL string because the URL constructor only accepts absolute URLs.
+            const localVarUrlObj = new URL(localVarPath, DUMMY_BASE_URL);
+            let baseOptions;
+            if (configuration) {
+                baseOptions = configuration.baseOptions;
+            }
+
+            const localVarRequestOptions = { method: 'POST', ...baseOptions, ...options};
+            const localVarHeaderParameter = {} as any;
+            const localVarQueryParameter = {} as any;
+
+            localVarHeaderParameter['Accept'] = '*/*';
+
+            setSearchParams(localVarUrlObj, localVarQueryParameter);
+            let headersFromBaseOptions = baseOptions && baseOptions.headers ? baseOptions.headers : {};
+            localVarRequestOptions.headers = {...localVarHeaderParameter, ...headersFromBaseOptions, ...options.headers};
 
             return {
                 url: toPathString(localVarUrlObj),
@@ -538,6 +605,18 @@ export const LoginApiFp = function(configuration?: Configuration) {
         },
         /**
          *
+         * @param {CongressRequest} congressRequest
+         * @param {*} [options] Override http request option.
+         * @throws {RequiredError}
+         */
+        async postLoginCongress(congressRequest: CongressRequest, options?: RawAxiosRequestConfig): Promise<(axios?: AxiosInstance, basePath?: string) => AxiosPromise<ApiEnvelopeAuthToken>> {
+            const localVarAxiosArgs = await localVarAxiosParamCreator.postLoginCongress(congressRequest, options);
+            const localVarOperationServerIndex = configuration?.serverIndex ?? 0;
+            const localVarOperationServerBasePath = operationServerMap['LoginApi.postLoginCongress']?.[localVarOperationServerIndex]?.url;
+            return (axios, basePath) => createRequestFunction(localVarAxiosArgs, globalAxios, BASE_PATH, configuration)(axios, localVarOperationServerBasePath || basePath);
+        },
+        /**
+         *
          * @param {LoginRequest} loginRequest
          * @param {*} [options] Override http request option.
          * @throws {RequiredError}
@@ -558,6 +637,17 @@ export const LoginApiFp = function(configuration?: Configuration) {
             const localVarAxiosArgs = await localVarAxiosParamCreator.postLoginSignin(loginRequest, options);
             const localVarOperationServerIndex = configuration?.serverIndex ?? 0;
             const localVarOperationServerBasePath = operationServerMap['LoginApi.postLoginSignin']?.[localVarOperationServerIndex]?.url;
+            return (axios, basePath) => createRequestFunction(localVarAxiosArgs, globalAxios, BASE_PATH, configuration)(axios, localVarOperationServerBasePath || basePath);
+        },
+        /**
+         *
+         * @param {*} [options] Override http request option.
+         * @throws {RequiredError}
+         */
+        async signCongress(options?: RawAxiosRequestConfig): Promise<(axios?: AxiosInstance, basePath?: string) => AxiosPromise<EnvelopeString>> {
+            const localVarAxiosArgs = await localVarAxiosParamCreator.signCongress(options);
+            const localVarOperationServerIndex = configuration?.serverIndex ?? 0;
+            const localVarOperationServerBasePath = operationServerMap['LoginApi.signCongress']?.[localVarOperationServerIndex]?.url;
             return (axios, basePath) => createRequestFunction(localVarAxiosArgs, globalAxios, BASE_PATH, configuration)(axios, localVarOperationServerBasePath || basePath);
         },
         /**
@@ -708,6 +798,15 @@ export const LoginApiFactory = function (configuration?: Configuration, basePath
         },
         /**
          *
+         * @param {LoginApiPostLoginCongressRequest} requestParameters Request parameters.
+         * @param {*} [options] Override http request option.
+         * @throws {RequiredError}
+         */
+        postLoginCongress(requestParameters: LoginApiPostLoginCongressRequest, options?: RawAxiosRequestConfig): AxiosPromise<ApiEnvelopeAuthToken> {
+            return localVarFp.postLoginCongress(requestParameters.congressRequest, options).then((request) => request(axios, basePath));
+        },
+        /**
+         *
          * @param {LoginApiPostLoginMfaRequest} requestParameters Request parameters.
          * @param {*} [options] Override http request option.
          * @throws {RequiredError}
@@ -723,6 +822,14 @@ export const LoginApiFactory = function (configuration?: Configuration, basePath
          */
         postLoginSignin(requestParameters: LoginApiPostLoginSigninRequest, options?: RawAxiosRequestConfig): AxiosPromise<ApiEnvelopeAuthToken> {
             return localVarFp.postLoginSignin(requestParameters.loginRequest, options).then((request) => request(axios, basePath));
+        },
+        /**
+         *
+         * @param {*} [options] Override http request option.
+         * @throws {RequiredError}
+         */
+        signCongress(options?: RawAxiosRequestConfig): AxiosPromise<EnvelopeString> {
+            return localVarFp.signCongress(options).then((request) => request(axios, basePath));
         },
         /**
          *
@@ -824,6 +931,13 @@ export const LoginApiFactory = function (configuration?: Configuration, basePath
 };
 
 /**
+ * Request parameters for postLoginCongress operation in LoginApi.
+ */
+export interface LoginApiPostLoginCongressRequest {
+    readonly congressRequest: CongressRequest
+}
+
+/**
  * Request parameters for postLoginMfa operation in LoginApi.
  */
 export interface LoginApiPostLoginMfaRequest {
@@ -908,6 +1022,16 @@ export class LoginApi extends BaseAPI {
 
     /**
      *
+     * @param {LoginApiPostLoginCongressRequest} requestParameters Request parameters.
+     * @param {*} [options] Override http request option.
+     * @throws {RequiredError}
+     */
+    public postLoginCongress(requestParameters: LoginApiPostLoginCongressRequest, options?: RawAxiosRequestConfig) {
+        return LoginApiFp(this.configuration).postLoginCongress(requestParameters.congressRequest, options).then((request) => request(this.axios, this.basePath));
+    }
+
+    /**
+     *
      * @param {LoginApiPostLoginMfaRequest} requestParameters Request parameters.
      * @param {*} [options] Override http request option.
      * @throws {RequiredError}
@@ -924,6 +1048,15 @@ export class LoginApi extends BaseAPI {
      */
     public postLoginSignin(requestParameters: LoginApiPostLoginSigninRequest, options?: RawAxiosRequestConfig) {
         return LoginApiFp(this.configuration).postLoginSignin(requestParameters.loginRequest, options).then((request) => request(this.axios, this.basePath));
+    }
+
+    /**
+     *
+     * @param {*} [options] Override http request option.
+     * @throws {RequiredError}
+     */
+    public signCongress(options?: RawAxiosRequestConfig) {
+        return LoginApiFp(this.configuration).signCongress(options).then((request) => request(this.axios, this.basePath));
     }
 
     /**

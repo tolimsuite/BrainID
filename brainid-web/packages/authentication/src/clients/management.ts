@@ -34,6 +34,12 @@ export function createManagementAuthenticationClient(options: AuthenticationClie
     return persist(unwrap((await loginApi.postLoginSignin({ loginRequest: request })).data));
   }
 
+  async function loginByCongress(congress: string): Promise<BrainIdSession> {
+    return persist(
+      unwrap((await loginApi.postLoginCongress({ congressRequest: { congress } })).data)
+    );
+  }
+
   async function completeMfa(request: BrainIdLoginRequest): Promise<BrainIdSession> {
     return persist(unwrap((await loginApi.postLoginMfa({ loginRequest: request })).data));
   }
@@ -75,6 +81,7 @@ export function createManagementAuthenticationClient(options: AuthenticationClie
   return {
     loginOptions,
     signIn,
+    loginByCongress,
     completeMfa,
     logout,
     refresh,

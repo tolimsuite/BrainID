@@ -13,12 +13,7 @@
  */
 
 
-// May contain unused imports in some cases
-// @ts-ignore
-import type { InstitutionSummary } from './institution-summary';
 
-export interface OAuthLoginOptions {
-    'captcha'?: string;
-    'inst'?: InstitutionSummary;
-    'state'?: string;
+export interface CongressRequest {
+    'congress': string;
 }

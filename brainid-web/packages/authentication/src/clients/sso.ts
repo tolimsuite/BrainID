@@ -108,6 +108,10 @@ export function createSsoAuthenticationClient(options: AuthenticationClientOptio
     return persist(unwrap((await loginApi.signTrust({ ticket })).data));
   }
 
+  async function createCongress(): Promise<string> {
+    return unwrap((await loginApi.signCongress()).data);
+  }
+
   async function logout(): Promise<void> {
     try {
       await loginApi.signLogout({ currentUser: {} });
@@ -157,6 +161,7 @@ export function createSsoAuthenticationClient(options: AuthenticationClientOptio
     signIn,
     completeMfa,
     trust,
+    createCongress,
     logout,
     refresh,
     session: () => store.current,

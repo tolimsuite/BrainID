@@ -15,10 +15,10 @@
 
 // May contain unused imports in some cases
 // @ts-ignore
-import type { OAuthResourceAttribute } from './oauth-resource-attribute';
+import type { SsoResourceAttribute } from './sso-resource-attribute';
 
 export interface DataRequest {
     'action': string;
-    'attributes'?: Array<OAuthResourceAttribute>;
+    'attributes'?: Array<SsoResourceAttribute>;
     'dataset': string;
 }
