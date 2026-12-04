@@ -27,11 +27,15 @@ import java.io.IOException;
 import java.io.InputStream;
 import java.util.ArrayList;
 import java.util.Comparator;
+import java.util.HashSet;
 import java.util.List;
+import java.util.Set;
 import java.util.TreeSet;
 
 @Service
 public class OrganizationApplicationService {
+
+    private static final int MAX_HIERARCHY_DEPTH = 64;
 
     private final OrganizationsService organizationsService;
     private final HistorySystemLogsService systemLogs;
@@ -84,6 +88,14 @@ public class OrganizationApplicationService {
     public void create(OrganizationView request, UserInfo currentUser) {
         Organizations entity = entity(request);
         entity.setInstId(currentUser.getInstId());
+        String parentId = entity.getParentId();
+        if (isSelfParent(parentId, entity.getId(), currentUser.getInstId())) {
+            throw new ValidationException("ORGANIZATION_PARENT_SELF",
+                    "An organization cannot be its own parent");
+        }
+        if (!isRootMarker(parentId, entity.getId(), currentUser.getInstId())) {
+            requireParent(parentId, currentUser.getInstId());
+        }
         if (!organizationsService.insert(entity)) {
             throw new ValidationException("ORGANIZATION_CREATE_FAILED",
                     "Organization could not be created");
@@ -95,9 +107,21 @@ public class OrganizationApplicationService {
 
     @Transactional
     public void update(OrganizationView request, UserInfo currentUser) {
-        requireOrganization(request.id(), currentUser);
+        Organizations existing = requireOrganization(request.id(), currentUser);
         Organizations entity = entity(request);
         entity.setInstId(currentUser.getInstId());
+        String parentId = entity.getParentId();
+        if (isSelfParent(parentId, existing.getId(), currentUser.getInstId())) {
+            throw new ValidationException("ORGANIZATION_PARENT_SELF",
+                    "An organization cannot be its own parent");
+        }
+        if (!isRootMarker(parentId, existing.getId(), currentUser.getInstId())) {
+            Organizations parent = requireParent(parentId, currentUser.getInstId());
+            if (isSelfOrDescendant(parent, existing)) {
+                throw new ValidationException("ORGANIZATION_PARENT_CYCLE",
+                        "An organization cannot be moved under itself or its descendants");
+            }
+        }
         if (!organizationsService.update(entity)) {
             throw new ValidationException("ORGANIZATION_UPDATE_FAILED",
                     "Organization could not be updated");
@@ -116,6 +140,19 @@ public class OrganizationApplicationService {
             throw new ValidationException("ROOT_ORGANIZATION_DELETE",
                     "The root organization cannot be deleted");
         }
+        Set<String> deleting = new HashSet<>(ids);
+        List<Organizations> organizations = organizationsService.query(
+                Query.builder().eq("instid", currentUser.getInstId()));
+        if (organizations != null) {
+            for (Organizations organization : organizations) {
+                if (deleting.contains(organization.getParentId())
+                        && !deleting.contains(organization.getId())) {
+                    throw new ValidationException("ORGANIZATION_HAS_CHILDREN",
+                            "Organization " + organization.getParentId()
+                                    + " still has child organizations and cannot be deleted");
+                }
+            }
+        }
         if (!organizationsService.deleteBatch(ids, currentUser.getInstId())) {
             throw new ValidationException("ORGANIZATION_DELETE_FAILED",
                     "Organizations could not be deleted");
@@ -129,13 +166,19 @@ public class OrganizationApplicationService {
     public TreeAttributesView tree(UserInfo currentUser) {
         List<Organizations> organizations = organizationsService.query(
                 Query.builder().eq("instid", currentUser.getInstId()));
+        Set<String> tenantOrganizationIds = new HashSet<>();
+        if (organizations != null) {
+            organizations.forEach(organization -> tenantOrganizationIds.add(organization.getId()));
+        }
         List<TreeNodeView> nodes = new ArrayList<>();
         TreeNodeView root = null;
-        for (Organizations organization : organizations) {
-            TreeNodeView node = treeNode(organization, currentUser);
-            nodes.add(node);
-            if (isRoot(organization, currentUser)) {
-                root = node;
+        if (organizations != null) {
+            for (Organizations organization : organizations) {
+                TreeNodeView node = treeNode(organization, currentUser, tenantOrganizationIds);
+                nodes.add(node);
+                if (isRoot(organization, currentUser, tenantOrganizationIds)) {
+                    root = node;
+                }
             }
         }
         return new TreeAttributesView(root, nodes, nodes.size());
@@ -189,8 +232,9 @@ public class OrganizationApplicationService {
         return dtoMapper.view(organization, OrganizationView.class);
     }
 
-    private TreeNodeView treeNode(Organizations organization, UserInfo currentUser) {
-        boolean expanded = isRoot(organization, currentUser);
+    private TreeNodeView treeNode(Organizations organization, UserInfo currentUser,
+                                  Set<String> tenantOrganizationIds) {
+        boolean expanded = isRoot(organization, currentUser, tenantOrganizationIds);
         return new TreeNodeView(
                 organization.getId(),
                 organization.getOrgCode(),
@@ -205,13 +249,60 @@ public class OrganizationApplicationService {
                 view(organization));
     }
 
-    private boolean isRoot(Organizations organization, UserInfo currentUser) {
-        String parentId = organization.getParentId();
-        return parentId == null
+    private boolean isRoot(Organizations organization, UserInfo currentUser,
+                           Set<String> tenantOrganizationIds) {
+        return isRootParent(organization.getParentId(), organization.getId(),
+                currentUser.getInstId())
+                || !tenantOrganizationIds.contains(organization.getParentId());
+    }
+
+    private boolean isRootParent(String parentId, String id, String instId) {
+        return isRootMarker(parentId, id, instId) || isSelfParent(parentId, id, instId);
+    }
+
+    private boolean isRootMarker(String parentId, String id, String instId) {
+        if (parentId == null
+                || parentId.isBlank()
                 || "0".equalsIgnoreCase(parentId)
-                || "-1".equalsIgnoreCase(parentId)
-                || organization.getId().equalsIgnoreCase(currentUser.getInstId())
-                || organization.getId().equalsIgnoreCase(parentId);
+                || "-1".equalsIgnoreCase(parentId)) {
+            return true;
+        }
+        return id != null && id.equalsIgnoreCase(instId);
+    }
+
+    private boolean isSelfParent(String parentId, String id, String instId) {
+        return parentId != null && id != null
+                && id.equalsIgnoreCase(parentId)
+                && !id.equalsIgnoreCase(instId);
+    }
+
+    private Organizations requireParent(String parentId, String instId) {
+        Organizations parent = organizationsService.get(parentId, instId);
+        if (parent == null) {
+            throw new ValidationException("ORGANIZATION_PARENT_NOT_FOUND",
+                    "The parent organization was not found in this institution: " + parentId);
+        }
+        return parent;
+    }
+
+    private boolean isSelfOrDescendant(Organizations parent, Organizations organization) {
+        String codePath = organization.getCodePath();
+        String parentCodePath = parent.getCodePath();
+        if (codePath != null && !codePath.isBlank()
+                && parentCodePath != null && !parentCodePath.isBlank()) {
+            String prefix = codePath.endsWith("/") ? codePath : codePath + "/";
+            return parentCodePath.equals(codePath) || parentCodePath.startsWith(prefix);
+        }
+        Organizations current = parent;
+        for (int depth = 0; current != null && depth < MAX_HIERARCHY_DEPTH; depth++) {
+            if (organization.getId().equalsIgnoreCase(current.getId())) {
+                return true;
+            }
+            current = current.getParentId() == null
+                    ? null : organizationsService.get(current.getParentId(),
+                    organization.getInstId());
+        }
+        return false;
     }
 
     private List<Organizations> readOrganizations(MultipartFile excelFile,

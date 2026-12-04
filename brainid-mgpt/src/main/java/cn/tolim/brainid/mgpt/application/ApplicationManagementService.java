@@ -114,7 +114,7 @@ public class ApplicationManagementService {
         }
         application.setAccessMode(AccessMode.RESTRICTED.name());
         application.setDataDefault(DataDefault.NONE.name());
-        transform(application, true, true);
+        transform(application, true, true, currentUser);
         application.setInstId(currentUser.getInstId());
         if (!appsService.insert(application)) {
             throw new IllegalStateException("Application could not be inserted: " + application.getId());
@@ -143,7 +143,7 @@ public class ApplicationManagementService {
         }
         application.setAccessMode(existing.getAccessMode());
         application.setDataDefault(existing.getDataDefault());
-        transform(application, sharedPasswordSupplied, secretSupplied);
+        transform(application, sharedPasswordSupplied, secretSupplied, currentUser);
         application.setInstId(currentUser.getInstId());
         if (!appsService.update(application)) {
             throw new IllegalStateException("Application could not be updated: " + application.getId());
@@ -304,7 +304,7 @@ public class ApplicationManagementService {
     }
 
     private void transform(Apps application, boolean encodeSharedPassword,
-                           boolean encodeSecret) {
+                           boolean encodeSecret, UserInfo currentUser) {
         if (encodeSharedPassword && StringUtils.isNotBlank(application.getSharedPassword())) {
             application.setSharedPassword(passwordReciprocal.encode(application.getSharedPassword()));
         }
@@ -312,13 +312,15 @@ public class ApplicationManagementService {
             application.setSecret(passwordReciprocal.encode(application.getSecret()));
         }
         if (StringUtils.isNotBlank(application.getIconId())) {
-            FileUpload upload = fileUploadService.get(application.getIconId());
-            if (upload == null) {
+            FileUpload upload = fileUploadService.get(
+                    application.getIconId(), currentUser.getInstId());
+            if (upload == null
+                    || !currentUser.getUsername().equals(upload.getCreatedBy())) {
                 throw new NotFoundException("UPLOAD_NOT_FOUND",
                         "Application icon upload not found: " + application.getIconId());
             }
             application.setIcon(upload.getUploaded());
-            fileUploadService.delete(application.getIconId());
+            fileUploadService.delete(application.getIconId(), currentUser.getInstId());
         }
     }
 

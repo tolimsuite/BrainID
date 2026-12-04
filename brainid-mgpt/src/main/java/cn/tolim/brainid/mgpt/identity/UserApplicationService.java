@@ -97,7 +97,7 @@ public class UserApplicationService {
         UserInfo user = entity(request);
         user.setId(WebContext.genId());
         user.setInstId(currentUser.getInstId());
-        attachPicture(user);
+        attachPicture(user, currentUser);
         if (!userInfoService.insert(user)) {
             throw new ValidationException("USER_CREATE_FAILED", "User could not be created");
         }
@@ -116,7 +116,7 @@ public class UserApplicationService {
         UserInfo user = entity(request);
         convertExtraAttribute(user);
         user.setInstId(currentUser.getInstId());
-        attachPicture(user);
+        attachPicture(user, currentUser);
         if (!userInfoService.update(user)) {
             throw new ValidationException("USER_UPDATE_FAILED", "User could not be updated");
         }
@@ -248,17 +248,19 @@ public class UserApplicationService {
         return dtoMapper.view(user, UserView.class);
     }
 
-    private void attachPicture(UserInfo user) {
+    private void attachPicture(UserInfo user, UserInfo currentUser) {
         if (StringUtils.isBlank(user.getPictureId())) {
             return;
         }
-        FileUpload upload = fileUploadService.get(user.getPictureId());
-        if (upload == null) {
+        FileUpload upload = fileUploadService.get(
+                user.getPictureId(), currentUser.getInstId());
+        if (upload == null
+                || !currentUser.getUsername().equals(upload.getCreatedBy())) {
             throw new NotFoundException("PICTURE_UPLOAD_NOT_FOUND",
                     "Picture upload was not found: " + user.getPictureId());
         }
         user.setPicture(upload.getUploaded());
-        fileUploadService.delete(user.getPictureId());
+        fileUploadService.delete(user.getPictureId(), currentUser.getInstId());
     }
 
     private void convertExtraAttribute(UserInfo user) {

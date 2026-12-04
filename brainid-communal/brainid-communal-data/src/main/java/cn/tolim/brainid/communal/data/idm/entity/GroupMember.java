@@ -1,6 +1,7 @@
 package cn.tolim.brainid.communal.data.idm.entity;
 
 import jakarta.persistence.*;
+import cn.tolim.brainid.communal.data.jpa.annotations.PartitionKey;
 
 import java.io.Serializable;
 
@@ -23,6 +24,7 @@ public class GroupMember extends UserInfo implements Serializable {
     @Column
     private String type;
 
+    @PartitionKey
     @Column
     private String instId;
 

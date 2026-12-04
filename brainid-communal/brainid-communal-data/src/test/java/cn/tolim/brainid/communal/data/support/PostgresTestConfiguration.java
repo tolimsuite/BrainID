@@ -19,6 +19,8 @@ import cn.tolim.brainid.communal.data.jpa.IJpaMapper;
 import cn.tolim.brainid.communal.data.organization.service.OrganizationsCastService;
 import cn.tolim.brainid.communal.data.organization.service.InstitutionsService;
 import cn.tolim.brainid.communal.data.organization.service.impl.InstitutionsServiceImpl;
+import cn.tolim.brainid.communal.data.organization.service.OrganizationsService;
+import cn.tolim.brainid.communal.data.organization.service.impl.OrganizationsServiceImpl;
 import cn.tolim.brainid.communal.data.permissions.service.PermissionRoleService;
 import cn.tolim.brainid.communal.data.permissions.service.PermissionService;
 import cn.tolim.brainid.communal.data.permissions.service.ResourcesService;
@@ -166,5 +168,10 @@ public class PostgresTestConfiguration {
     @Bean
     InstitutionsService institutionsService() {
         return new InstitutionsServiceImpl();
+    }
+
+    @Bean
+    OrganizationsService organizationsService() {
+        return new OrganizationsServiceImpl();
     }
 }

@@ -47,13 +47,19 @@ public class InstitutionsServiceImpl extends JpaServiceImpl<InstitutionsMapper, 
             Institutions institution = findByDomain(instIdOrDomain);
             if (institution != null) {
                 inst = institution;
-                institutionsStore.put(inst.getDomain(), inst);
-                institutionsStore.put(inst.getConsoleDomain(), inst);
-                institutionsStore.put(inst.getId(), inst);
+                cacheAlias(inst.getDomain(), inst);
+                cacheAlias(inst.getConsoleDomain(), inst);
+                cacheAlias(inst.getId(), inst);
             }
         }
 
         return inst;
+    }
+
+    private static void cacheAlias(String alias, Institutions inst) {
+        if (alias != null && !alias.isBlank()) {
+            institutionsStore.put(alias, inst);
+        }
     }
 
     @Override
@@ -68,14 +74,20 @@ public class InstitutionsServiceImpl extends JpaServiceImpl<InstitutionsMapper, 
 
         if (inst != null) {
             // Invalidate every alias so a cached organization cannot survive an update.
-            institutionsStore.invalidate(inst.getDomain());
-            institutionsStore.invalidate(inst.getConsoleDomain());
-            institutionsStore.invalidate(inst.getId());
+            invalidateAlias(inst.getDomain());
+            invalidateAlias(inst.getConsoleDomain());
+            invalidateAlias(inst.getId());
             _logger.debug("Cleared cache for domain: {}, consoleDomain: {}, id: {}",
                     inst.getDomain(), inst.getConsoleDomain(), inst.getId());
         }
 
         institutionsStore.invalidate(instIdOrDomain);
+    }
+
+    private static void invalidateAlias(String alias) {
+        if (alias != null && !alias.isBlank()) {
+            institutionsStore.invalidate(alias);
+        }
     }
 
 }

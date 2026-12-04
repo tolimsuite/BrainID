@@ -18,6 +18,7 @@ import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
 import org.springframework.web.method.annotation.MethodArgumentTypeMismatchException;
 import org.springframework.web.HttpRequestMethodNotSupportedException;
+import org.springframework.web.multipart.MaxUploadSizeExceededException;
 import org.springframework.web.server.ResponseStatusException;
 import org.springframework.web.util.UriComponentsBuilder;
 
@@ -85,6 +86,13 @@ public class ApiExceptionHandler {
     ProblemDetail methodNotAllowed(HttpRequestMethodNotSupportedException exception) {
         return problem(HttpStatus.METHOD_NOT_ALLOWED, "METHOD_NOT_ALLOWED",
                 "Request method is not supported", problemType("method_not_allowed"));
+    }
+
+    @ExceptionHandler(MaxUploadSizeExceededException.class)
+    ProblemDetail uploadTooLarge(MaxUploadSizeExceededException exception) {
+        return problem(HttpStatus.BAD_REQUEST, "UPLOAD_FILE_TOO_LARGE",
+                "The uploaded file exceeds the maximum allowed size",
+                problemType("validation_failed"));
     }
 
     @ExceptionHandler(Exception.class)
