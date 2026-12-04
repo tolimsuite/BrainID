@@ -20,5 +20,9 @@ import type { InstitutionSummary } from './institution-summary';
 export interface SsoLoginOptions {
     'captcha'?: string;
     'inst'?: InstitutionSummary;
+    'mfaEnabled'?: boolean;
+    'phoneLoginEnabled'?: boolean;
+    'qrEnabled'?: boolean;
+    'socialProviders'?: Array<string>;
     'state'?: string;
 }
