@@ -11,10 +11,12 @@ These rules apply whenever an agent stages or commits changes in this repository
 
 ## Branch Workflow
 
-- Commit on a dedicated branch, never directly on `main`.
+- Commit on one dedicated feature branch per related line of work, never directly on `main`.
+- Keep using the current feature branch for incremental commits. Do not create a new branch for
+  each commit or sub-task.
 - Check the current branch with `git branch --show-current` before staging.
-- When on `main`, or when the work does not belong to the current branch, create one first with
-  `git switch -c <type>/<short-subject>`, for example `feat/frontend-scaffold`.
+- Create a branch only when starting an unrelated feature or after the current branch is merged,
+  using `git switch -c <type>/<short-subject>`, for example `feat/sso`.
 - Create the branch from the current `HEAD` so existing work moves with it.
 - Do not rename, delete, or rewrite an existing branch unless the user asks.
 
