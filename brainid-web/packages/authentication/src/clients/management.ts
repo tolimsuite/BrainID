@@ -88,6 +88,7 @@ export function createManagementAuthenticationClient(options: AuthenticationClie
     session: () => store.current,
     accessToken: () => store.accessToken,
     isAuthenticated: () => store.current !== null,
+    isExpired: (skewMs = 0) => store.isExpired(Date.now() + skewMs),
     clear: () => store.clear(),
     http
   };

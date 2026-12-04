@@ -76,12 +76,8 @@ export function createSsoAuthenticationClient(options: AuthenticationClientOptio
   }
 
   async function rememberMe(): Promise<BrainIdSession | null> {
-    try {
-      const token = unwrap((await loginApi.signRememberMe()).data);
-      return persist(token);
-    } catch {
-      return null;
-    }
+    const token = unwrap((await loginApi.signRememberMe()).data);
+    return token ? persist(token) : null;
   }
 
   async function qrTicket(): Promise<Ticket> {
@@ -167,6 +163,7 @@ export function createSsoAuthenticationClient(options: AuthenticationClientOptio
     session: () => store.current,
     accessToken: () => store.accessToken,
     isAuthenticated: () => store.current !== null,
+    isExpired: (skewMs = 0) => store.isExpired(Date.now() + skewMs),
     clear: () => store.clear(),
     http
   };

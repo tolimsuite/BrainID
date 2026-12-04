@@ -8,10 +8,21 @@ export function formatNumber(
   return new Intl.NumberFormat(locale, options).format(value);
 }
 
+function normalizeDate(value: string): string {
+  return value.includes('T') ? value : value.replace(' ', 'T');
+}
+
 export function formatDate(
   locale: Locale,
-  value: Date | number,
+  value: Date | number | string | null | undefined,
   options?: Intl.DateTimeFormatOptions
 ): string {
-  return new Intl.DateTimeFormat(locale, options).format(value);
+  if (value === null || value === undefined || value === '') {
+    return '—';
+  }
+  const date = typeof value === 'string' ? new Date(normalizeDate(value)) : new Date(value);
+  if (Number.isNaN(date.getTime())) {
+    return typeof value === 'string' ? value : '—';
+  }
+  return new Intl.DateTimeFormat(locale, options).format(date);
 }

@@ -12,4 +12,22 @@ describe('format', () => {
 
     expect(formatDate('en-US', date, { timeZone: 'UTC', year: 'numeric' })).toBe('2026');
   });
+
+  it('normalizes space-separated date strings', () => {
+    const options: Intl.DateTimeFormatOptions = { dateStyle: 'medium', timeStyle: 'short' };
+
+    expect(formatDate('en-US', '2026-01-02 03:04:05', options)).toBe(
+      formatDate('en-US', new Date('2026-01-02T03:04:05'), options)
+    );
+  });
+
+  it('returns the raw value for unparseable strings', () => {
+    expect(formatDate('en-US', 'not-a-date')).toBe('not-a-date');
+  });
+
+  it('returns a placeholder for empty values', () => {
+    expect(formatDate('en-US', '')).toBe('—');
+    expect(formatDate('en-US', undefined)).toBe('—');
+    expect(formatDate('en-US', null)).toBe('—');
+  });
 });
