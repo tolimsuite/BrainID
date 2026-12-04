@@ -1,0 +1,162 @@
+package cn.tolim.brainid.sso.interactive;
+
+import cn.tolim.brainid.communal.core.api.ApiVersion;
+import cn.tolim.brainid.communal.authentication.core.annotation.CurrentUser;
+import cn.tolim.brainid.communal.authentication.core.SignPrincipal;
+import cn.tolim.brainid.communal.authentication.core.jwt.AuthJwt;
+import cn.tolim.brainid.communal.authentication.core.jwt.AuthRefreshTokenService;
+import cn.tolim.brainid.communal.authentication.core.jwt.AuthTokenService;
+import cn.tolim.brainid.communal.authentication.core.jwt.RefreshTokenReuseException;
+import cn.tolim.brainid.communal.authentication.core.session.Session;
+import cn.tolim.brainid.communal.authentication.core.session.SessionManager;
+import cn.tolim.brainid.communal.data.idm.entity.UserInfo;
+import jakarta.servlet.http.HttpServletRequest;
+import jakarta.servlet.http.HttpSession;
+import jakarta.validation.Valid;
+import org.springframework.http.HttpStatus;
+import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.RequestBody;
+import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RequestParam;
+import org.springframework.web.bind.annotation.RestController;
+import org.springframework.web.server.ResponseStatusException;
+
+import java.text.ParseException;
+@RestController
+@RequestMapping(ApiVersion.PREFIX + "/sign")
+public class SignController {
+
+    private final SignService signService;
+    private final SessionManager sessionManager;
+    private final AuthTokenService authTokenService;
+    private final AuthRefreshTokenService refreshTokenService;
+
+    public SignController(SignService signService,
+                          SessionManager sessionManager,
+                          AuthTokenService authTokenService,
+                          AuthRefreshTokenService refreshTokenService) {
+        this.signService = signService;
+        this.sessionManager = sessionManager;
+        this.authTokenService = authTokenService;
+        this.refreshTokenService = refreshTokenService;
+    }
+
+    @GetMapping("/login/get")
+    public SignViews.Envelope<SignViews.LoginOptions> options() {
+        return signService.options();
+    }
+
+    @PostMapping("/login/signin")
+    public SignViews.Envelope<SignViews.Token> signIn(
+            @Valid @RequestBody SignViews.LoginRequest request) {
+        return signService.signIn(request);
+    }
+
+    @PostMapping("/login/mfa")
+    public SignViews.Envelope<SignViews.Token> mfa(
+            @Valid @RequestBody SignViews.LoginRequest request) {
+        return signService.completeTwoFactor(request);
+    }
+
+    @PostMapping("/login/otp/mobile")
+    public SignViews.Envelope<Void> sendMobileOtp(
+            @Valid @RequestBody SignViews.OtpRequest request) {
+        return signService.sendMobileOtp(request);
+    }
+
+    @PostMapping("/login/password/send")
+    public SignViews.Envelope<Void> sendPasswordResetCode(
+            @Valid @RequestBody SignViews.PasswordResetRequest request) {
+        return signService.sendPasswordResetCode(request);
+    }
+
+    @PostMapping("/login/password/reset")
+    public SignViews.Envelope<Void> resetPassword(
+            @Valid @RequestBody SignViews.PasswordResetConfirm request) {
+        return signService.resetPassword(request);
+    }
+
+    @GetMapping("/login/remember")
+    public SignViews.Envelope<SignViews.Token> rememberMe(HttpServletRequest request) {
+        return signService.rememberMe(request);
+    }
+
+    @GetMapping("/login/trust")
+    public SignViews.Envelope<SignViews.Token> trust(@RequestParam("ticket") String ticket) {
+        return signService.trust(ticket);
+    }
+
+    @GetMapping("/logout")
+    public SignViews.Envelope<Void> logout(HttpServletRequest request,
+                                          @CurrentUser UserInfo currentUser) {
+        if (currentUser == null) {
+            throw new ResponseStatusException(HttpStatus.UNAUTHORIZED,
+                    "Authentication is required");
+        }
+        sessionManager.terminate(
+                currentUser.getSessionId(),
+                currentUser.getId(),
+                currentUser.getUsername());
+        HttpSession session = request.getSession(false);
+        if (session != null) {
+            session.invalidate();
+        }
+        signService.clearRememberMe(currentUser);
+        return SignViews.Envelope.success();
+    }
+
+    @GetMapping("/inst/get")
+    public SignViews.Envelope<SignViews.InstitutionSummary> institution() {
+        return SignViews.Envelope.success(
+                signService.options().data().inst());
+    }
+
+    @PostMapping("/auth/token/refresh")
+    public SignViews.Envelope<SignViews.Token> refreshPost(
+            @RequestParam("refresh_token") String refreshToken) throws ParseException {
+        return refresh(refreshToken);
+    }
+
+    private SignViews.Envelope<SignViews.Token> refresh(String refreshToken)
+            throws ParseException {
+        if (!refreshTokenService.validateJwtToken(refreshToken)) {
+            throw new ResponseStatusException(HttpStatus.UNAUTHORIZED, "Refresh token is invalid");
+        }
+        String sessionId = refreshTokenService.resolveSessionId(refreshToken);
+        if (sessionId == null || sessionId.isBlank()) {
+            throw new ResponseStatusException(HttpStatus.UNAUTHORIZED, "Refresh token is invalid");
+        }
+        Session session = sessionManager.refresh(sessionId);
+        if (session == null) {
+            throw new ResponseStatusException(HttpStatus.UNAUTHORIZED, "Session has expired");
+        }
+        String nextRefreshToken;
+        try {
+            nextRefreshToken = refreshTokenService.rotateRefreshToken(
+                    refreshToken, session.getAuthentication());
+        } catch (RefreshTokenReuseException e) {
+            terminate(sessionId);
+            throw new ResponseStatusException(HttpStatus.UNAUTHORIZED, "Refresh token reuse detected");
+        }
+        AuthJwt token = authTokenService.genAuthJwt(
+                session.getAuthentication(), nextRefreshToken);
+        return SignViews.Envelope.success(new SignViews.Token(
+                token.getTwoFactor(), token.getTicket(), token.getType(), token.getToken(),
+                token.getRefreshToken(), token.getExpiresIn(), token.getRemeberMe(),
+                token.getId(), token.getName(), token.getUsername(), token.getDisplayName(),
+                token.getEmail(), token.getInstId(), token.getInstName(),
+                token.getPasswordSetType(),
+                token.getAuthorities() == null ? java.util.List.of() : token.getAuthorities()));
+    }
+
+    private void terminate(String sessionId) {
+        Session session = sessionManager.get(sessionId);
+        if (session != null
+                && session.getAuthentication().getPrincipal() instanceof SignPrincipal principal) {
+            UserInfo userInfo = principal.getUserInfo();
+            sessionManager.terminate(
+                    sessionId, userInfo.getId(), userInfo.getUsername());
+        }
+    }
+}
