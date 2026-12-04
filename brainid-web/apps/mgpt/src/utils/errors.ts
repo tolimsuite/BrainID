@@ -1,0 +1,29 @@
+export function describeError(error: unknown, fallback: string): string {
+  if (typeof error === 'object' && error !== null) {
+    const requestError = error as {
+      isAxiosError?: boolean;
+      message?: string;
+      response?: { data?: unknown };
+    };
+    const data = requestError.response?.data;
+    if (typeof data === 'object' && data !== null) {
+      const problem = data as Record<string, unknown>;
+      if (typeof problem.message === 'string' && problem.message) {
+        return problem.message;
+      }
+      if (typeof problem.detail === 'string' && problem.detail) {
+        return problem.detail;
+      }
+      if (typeof problem.title === 'string' && problem.title) {
+        return problem.title;
+      }
+    }
+    if (requestError.isAxiosError) {
+      return fallback;
+    }
+    if (typeof requestError.message === 'string' && requestError.message) {
+      return requestError.message;
+    }
+  }
+  return fallback;
+}
