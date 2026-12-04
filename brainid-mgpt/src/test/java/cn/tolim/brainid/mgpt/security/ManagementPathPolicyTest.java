@@ -50,6 +50,11 @@ class ManagementPathPolicyTest {
     }
 
     @Test
+    void congressExchangeEndpointIsPublicForUnifiedLogin() {
+        assertThat(accessFor(PREFIX + "/login/congress")).isEqualTo(ManagementAccess.NONE);
+    }
+
+    @Test
     void captchaEndpointIsPublicForLogin() {
         assertThat(accessFor(PREFIX + "/login/captcha")).isEqualTo(ManagementAccess.NONE);
         assertThat(accessFor(PREFIX + "/captcha")).isEqualTo(ManagementAccess.NONE);

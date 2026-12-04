@@ -34,4 +34,10 @@ public class LoginController {
             @Valid @RequestBody LoginViews.LoginRequest request) {
         return loginApplicationService.mfa(request);
     }
+
+    @PostMapping("/congress")
+    public ApiEnvelope<LoginViews.AuthToken> congress(
+            @Valid @RequestBody LoginViews.CongressRequest request) {
+        return loginApplicationService.congress(request.congress());
+    }
 }

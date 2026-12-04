@@ -9,6 +9,7 @@ import cn.tolim.brainid.communal.authentication.core.jwt.AuthTokenService;
 import cn.tolim.brainid.communal.authentication.core.jwt.RefreshTokenReuseException;
 import cn.tolim.brainid.communal.authentication.core.session.Session;
 import cn.tolim.brainid.communal.authentication.core.session.SessionManager;
+import cn.tolim.brainid.communal.authentication.core.web.AuthorizationUtils;
 import cn.tolim.brainid.communal.data.idm.entity.UserInfo;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpSession;
@@ -80,6 +81,12 @@ public class SignController {
     @GetMapping("/login/remember")
     public SignViews.Envelope<SignViews.Token> rememberMe(HttpServletRequest request) {
         return signService.rememberMe(request);
+    }
+
+    @PostMapping("/login/congress")
+    public SignViews.Envelope<String> congress(HttpServletRequest request) throws ParseException {
+        AuthorizationUtils.authenticate(request, authTokenService, sessionManager);
+        return signService.createCongress(AuthorizationUtils.getAuthentication());
     }
 
     @GetMapping("/login/trust")

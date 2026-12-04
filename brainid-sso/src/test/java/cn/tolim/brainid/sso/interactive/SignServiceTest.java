@@ -1,5 +1,6 @@
 package cn.tolim.brainid.sso.interactive;
 
+import cn.tolim.brainid.communal.authentication.core.SignPrincipal;
 import cn.tolim.brainid.communal.authentication.core.jwt.AuthJwt;
 import cn.tolim.brainid.communal.authentication.core.jwt.AuthTokenService;
 import cn.tolim.brainid.communal.authentication.otp.AbstractOtpAuthn;
@@ -19,6 +20,8 @@ import org.mockito.ArgumentCaptor;
 import org.springframework.security.authentication.BadCredentialsException;
 import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
 import org.springframework.security.core.Authentication;
+import org.springframework.http.HttpStatus;
+import org.springframework.web.server.ResponseStatusException;
 
 import java.util.List;
 
@@ -111,8 +114,7 @@ class SignServiceTest {
     }
 
     @Test
-    void publicSignInRejectsPasswordlessNormalAuthentication() {
-        when(authTokenService.validateJwtToken("state")).thenReturn(true);
+    void publicSignInRejectsPasswordlessNormalAuthentication() {        when(authTokenService.validateJwtToken("state")).thenReturn(true);
         when(authenticationProvider.authenticate(any()))
                 .thenThrow(new BadCredentialsException("Password is required"));
 
@@ -278,6 +280,34 @@ class SignServiceTest {
         assertThat(result.code()).isEqualTo(2);
         assertThat(result.message()).isEqualTo("The passwords do not match");
         verifyNoInteractions(authenticationProvider, userInfoService);
+    }
+
+    @Test
+    void createCongressRejectsNonAdministrator() {
+        SignPrincipal principal = new SignPrincipal();
+        principal.setRoleAdministrators(false);
+        Authentication nonAdmin = mock(Authentication.class);
+        when(nonAdmin.getPrincipal()).thenReturn(principal);
+
+        assertThatThrownBy(() -> signService.createCongress(nonAdmin))
+                .isInstanceOf(ResponseStatusException.class)
+                .satisfies(exception -> assertThat(
+                        ((ResponseStatusException) exception).getStatusCode())
+                        .isEqualTo(HttpStatus.FORBIDDEN));
+    }
+
+    @Test
+    void createCongressReturnsTicketForAdministrator() {
+        SignPrincipal principal = new SignPrincipal();
+        principal.setRoleAdministrators(true);
+        Authentication admin = mock(Authentication.class);
+        when(admin.getPrincipal()).thenReturn(principal);
+        when(authTokenService.createCongress(admin)).thenReturn("congress-ticket");
+
+        SignViews.Envelope<String> result = signService.createCongress(admin);
+
+        assertThat(result.code()).isZero();
+        assertThat(result.data()).isEqualTo("congress-ticket");
     }
 
     private static UserInfo user() {
