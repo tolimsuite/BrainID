@@ -2,12 +2,11 @@ import { useEffect, useRef, useState } from 'react';
 
 import { useNavigate } from 'react-router';
 
-import { Button, Skeleton } from '@brainid/share-ui';
+import { Button, Skeleton, toast } from '@brainid/share-ui';
 
 import { authClient } from '../auth/client';
 import { useSession } from '../auth/session';
 import { AuthShell } from '../components/auth-shell';
-import { ErrorAlert } from '../components/error-alert';
 import { i18n, useI18n } from '../i18n';
 
 export function LogoutPage() {
@@ -16,7 +15,6 @@ export function LogoutPage() {
   const navigate = useNavigate();
   const started = useRef(false);
   const [done, setDone] = useState(false);
-  const [warning, setWarning] = useState('');
 
   useEffect(() => {
     if (started.current) {
@@ -34,7 +32,9 @@ export function LogoutPage() {
         }
       }
       clear();
-      setWarning(failed ? i18n.t('logout.failed') : '');
+      if (failed) {
+        toast.error(i18n.t('logout.failed'), { id: 'logout-error', duration: 8000 });
+      }
       setDone(true);
     })();
   }, [clear, session]);
@@ -45,7 +45,6 @@ export function LogoutPage() {
         {done ? (
           <>
             <h1 className="text-xl font-semibold">{t('logout.done')}</h1>
-            <ErrorAlert message={warning} />
             <Button className="w-full" onClick={() => navigate('/login', { replace: true })}>
               {t('logout.back')}
             </Button>

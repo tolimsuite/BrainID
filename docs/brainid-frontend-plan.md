@@ -2,7 +2,7 @@
 
 | 项目 | 内容 |
 | --- | --- |
-| 文档版本 | v1.8 |
+| 文档版本 | v1.10 |
 | 状态 | 草案（Draft） |
 | 日期 | 2026-12-03 |
 | 适用版本 | BrainID 0.1.x |
@@ -21,6 +21,8 @@
 | v1.6 | 2026-12-03 | 搭建 apps/sso 与 apps/mgpt 最小可运行骨架 |
 | v1.7 | 2026-12-03 | 实现 SSO 登录、验证码、MFA、信任票据、登出与错误页 |
 | v1.8 | 2026-12-03 | 新增统一扫码登录（企业微信/飞书/钉钉）与单二维码 UI |
+| v1.9 | 2026-12-03 | 通知与提醒统一使用 share-ui 右上角 toast，移除内联横幅 |
+| v1.10 | 2026-12-03 | 通知改用 shadcn 官方 Sonner 组件与 API |
 
 ---
 
@@ -121,6 +123,8 @@ BrainID 目前已经具备完整的后端能力，但缺少用户界面：
 - `tw-animate-css` 通过 `@import url('tw-animate-css/dist/tw-animate.css')` 交由 PostCSS 解析，避免 Sass 直接内联其 Tailwind 指令
 - 动效分层：按钮、弹层、抽屉、骨架屏等微交互统一使用 `tw-animate-css` + Tailwind transition + CSS 变量；仅在页面切换、列表增删、复杂手势等编排级场景引入 `motion`，禁止用 `motion` 做简单状态反馈
 - 所有动画必须支持 `prefers-reduced-motion`，且优先只动画 `transform` / `opacity`
+- 通知、提醒与临时错误统一使用 `@brainid/share-ui` 的 `toast`，固定在右上角；禁止使用内联横幅、警告条或块级错误框
+- 每个应用根节点挂载一次 shadcn 官方 `Toaster`：`<Toaster position="top-right" richColors closeButton offset={16} />`；调用 `toast.success` / `toast.info` / `toast.warning` / `toast.error`，重复消息用稳定 `id` 覆盖，可恢复错误通过 `action` 提供重试
 - 该约束已固化为仓库规则 `.agents/rules/frontend-ui.md`
 
 ---

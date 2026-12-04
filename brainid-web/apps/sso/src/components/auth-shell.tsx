@@ -3,6 +3,7 @@ import { useEffect, type ReactNode } from 'react';
 import type { InstitutionSummary } from '@brainid/authentication';
 
 import { useI18n } from '../i18n';
+import { Brand } from './brand';
 import { LanguageToggle } from './language-toggle';
 
 type AuthShellProps = {
@@ -22,21 +23,7 @@ export function AuthShell({ institution, children }: AuthShellProps) {
   return (
     <div className="flex min-h-svh flex-col bg-muted/30">
       <header className="flex items-center justify-between gap-3 p-4 sm:p-6">
-        <div className="flex min-w-0 items-center gap-3">
-          {institution?.logo ? (
-            <img src={institution.logo} alt="" className="size-9 rounded-lg object-contain" />
-          ) : (
-            <div className="grid size-9 place-items-center rounded-lg bg-primary text-sm font-semibold text-primary-foreground">
-              B
-            </div>
-          )}
-          <div className="min-w-0">
-            <p className="truncate text-sm font-semibold">{title}</p>
-            <p className="truncate text-xs text-muted-foreground">
-              {institution?.description || t('app.subtitle')}
-            </p>
-          </div>
-        </div>
+        <Brand institution={institution} />
         <LanguageToggle />
       </header>
 

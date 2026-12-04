@@ -3,13 +3,12 @@ import { useState, type FormEvent } from 'react';
 import { Navigate, useLocation, useNavigate } from 'react-router';
 
 import type { BrainIdSession } from '@brainid/authentication';
-import { Button, Input, Label } from '@brainid/share-ui';
+import { Button, Input, Label, toast } from '@brainid/share-ui';
 
 import { authClient } from '../auth/client';
 import { useSession } from '../auth/session';
 import { useFinishLogin } from '../auth/use-finish-login';
 import { AuthShell } from '../components/auth-shell';
-import { ErrorAlert } from '../components/error-alert';
 import { LoginSuccess } from '../components/login-success';
 import { useI18n } from '../i18n';
 import { describeError } from '../lib/errors';
@@ -33,7 +32,6 @@ export function MfaPage() {
 
   const [code, setCode] = useState('');
   const [submitting, setSubmitting] = useState(false);
-  const [error, setError] = useState('');
   const [completed, setCompleted] = useState<BrainIdSession | null>(null);
 
   async function handleSubmit(event: FormEvent<HTMLFormElement>) {
@@ -43,7 +41,6 @@ export function MfaPage() {
     }
 
     setSubmitting(true);
-    setError('');
 
     try {
       const session = await authClient.completeMfa({
@@ -54,7 +51,7 @@ export function MfaPage() {
         setCompleted(session);
       }
     } catch (verifyError) {
-      setError(describeError(verifyError, t('mfa.failed')));
+      toast.error(describeError(verifyError, t('mfa.failed')), { id: 'mfa-error' });
     } finally {
       setSubmitting(false);
     }
@@ -83,8 +80,6 @@ export function MfaPage() {
         <p className="rounded-md bg-muted px-3 py-2 text-sm text-muted-foreground">
           {methodMessage(pendingMfa.twoFactor, t)}
         </p>
-
-        <ErrorAlert message={error} />
 
         <form className="space-y-4" onSubmit={handleSubmit}>
           <div className="space-y-2">

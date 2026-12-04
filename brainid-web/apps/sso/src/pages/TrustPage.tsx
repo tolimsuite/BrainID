@@ -3,12 +3,11 @@ import { useEffect, useRef, useState } from 'react';
 import { useNavigate, useSearchParams } from 'react-router';
 
 import type { BrainIdSession } from '@brainid/authentication';
-import { Button, Skeleton } from '@brainid/share-ui';
+import { Button, Skeleton, toast } from '@brainid/share-ui';
 
 import { authClient } from '../auth/client';
 import { useFinishLogin } from '../auth/use-finish-login';
 import { AuthShell } from '../components/auth-shell';
-import { ErrorAlert } from '../components/error-alert';
 import { LoginSuccess } from '../components/login-success';
 import { i18n, useI18n } from '../i18n';
 import { describeError } from '../lib/errors';
@@ -22,7 +21,6 @@ export function TrustPage() {
   const started = useRef(false);
   const [completed, setCompleted] = useState<BrainIdSession | null>(null);
   const [failed, setFailed] = useState(false);
-  const [error, setError] = useState('');
 
   useEffect(() => {
     if (started.current) {
@@ -32,7 +30,7 @@ export function TrustPage() {
 
     if (!ticket) {
       setFailed(true);
-      setError(i18n.t('trust.failed'));
+      toast.error(i18n.t('trust.failed'), { id: 'trust-error' });
       return;
     }
 
@@ -45,7 +43,9 @@ export function TrustPage() {
       })
       .catch((trustError) => {
         setFailed(true);
-        setError(describeError(trustError, i18n.t('trust.failed')));
+        toast.error(describeError(trustError, i18n.t('trust.failed')), {
+          id: 'trust-error'
+        });
       });
   }, [finishLogin, ticket]);
 
@@ -63,7 +63,6 @@ export function TrustPage() {
         {failed ? (
           <>
             <h1 className="text-xl font-semibold">{t('error.title')}</h1>
-            <ErrorAlert message={error} />
             <Button className="w-full" onClick={() => navigate('/login', { replace: true })}>
               {t('error.back')}
             </Button>
