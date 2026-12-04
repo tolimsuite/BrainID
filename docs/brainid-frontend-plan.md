@@ -58,6 +58,9 @@
 | v1.43 | 2026-12-04 | 开发登录/访问/同步器/连接器/系统日志页面：共用审计日志列表组件（关键词、日期范围、结果筛选、分页），系统日志 JSON 详情弹窗，及 mock 数据 |
 | v1.44 | 2026-12-04 | 日志页日期筛选改为基础组件：通过 shadcn CLI 新增 calendar/popover，share-ui 新增 DateRangePicker 组合替换原生 input[type=date] |
 | v1.45 | 2026-12-04 | 日期范围选择器中文适配：改用标题式月份 caption（去除换行错位），中文使用单字星期与纯数字日期格子 |
+| v1.46 | 2026-12-04 | 登录页按 `LoginOptions` 能力渲染（手机/社交/扫码/MFA 提示）；新增登录成功页与 congress 跳转失败页；登出无条件请求后端并支持重试；回调在本地会话有效时跳过兑换 |
+| v1.47 | 2026-12-04 | 管理端 token 过期自动刷新并重放请求，失败清理会话回 SSO 登录；移存储配置导航与路由（暂缓，待后端实现）；组织错误码 i18n；生产构建校验 `VITE_SSO_LOGIN_URL`/`VITE_ALLOWED_REDIRECT_ORIGINS` |
+| v1.48 | 2026-12-04 | 明确登录能力字段的发布耦合：后端先行或同批发布，缺失字段时仅保留账号密码登录 |
 
 ---
 
@@ -281,6 +284,12 @@ POST /apis/brainid.tolim.cn/v1alpha1/sign/auth/token/refresh?refresh_token=...
 - 授权完成后 provider 回跳 SPA `/passport/callback/{provider}`，页面调用后端 callback 接口换取 `AuthJwt` 并建立会话
 - 浏览器社交登录的回调路径为 `/passport/callback/{provider}`；扫码登录的回调仍为 `/apis/brainid.tolim.cn/v1alpha1/sign/logon/oauth20/callback/{provider}`
 
+**发布耦合（能力字段 fail-closed）：**
+
+- 登录页把 `/sign/login/get` 返回的 `mfaEnabled`、`phoneLoginEnabled`、`qrEnabled`、`socialProviders` 视为 fail-closed：字段缺失即按该登录方式不可用处理。
+- 后端必须先于前端发布，或与前端同批发布；最低后端版本为本分支构建出的版本。
+- 若前端先连接到旧后端，登录页只保留账号密码登录，并在能力字段缺失时静默降级；不得把缺失字段解释为“已启用”。
+
 **统一扫码登录：**
 
 - 前端调用 `POST /sign/logon/qrcode` 获取 `ticket`、`pollToken`、`scanUrl`，仅把 `scanUrl` 生成二维码
@@ -446,6 +455,10 @@ npm run typecheck          # 类型检查
 | 文件         | `mgpt/file`                                          |
 | 定时任务     | `mgpt/schedule`                                      |
 
+> 存储配置（`/settings/storage`）：**暂缓，待后端实现**。导航入口、路由、页面与服务代码均已
+> 移除（`apps/mgpt/src/modules/storage`、`apps/mgpt/src/services/storage-config.ts`），i18n
+> 文案键保留；待后端提供对象存储接口后从版本历史恢复并重新接入。
+
 页面通用能力：
 
 - 列表：分页、排序、筛选、列配置、导出
@@ -478,7 +491,7 @@ brainid.tolim.cn/mgpt/   → brainid-mgpt-web
 brainid.tolim.cn/apis/** → brainid-gateway
 ```
 
-开发环境：`apps/sso` 的 Vite 将 `/apis` 代理到 `http://localhost:9000`（可用 `VITE_API_PROXY_TARGET` 覆盖），与网关 CORS 中的 `http://localhost:4200` 对齐。`apps/mgpt` 通过 `VITE_SSO_LOGIN_URL` 指向 SSO 登录页（开发默认 `http://localhost:4200/login`）；SSO 通过 `VITE_ALLOWED_REDIRECT_ORIGINS` 放行 mgpt 的回调来源。
+开发环境：`apps/sso` 的 Vite 将 `/apis` 代理到 `http://localhost:9000`（可用 `VITE_API_PROXY_TARGET` 覆盖），与网关 CORS 中的 `http://localhost:4200` 对齐。`apps/mgpt` 通过 `VITE_SSO_LOGIN_URL` 指向 SSO 登录页（开发默认 `http://localhost:4200/login`）；SSO 通过 `VITE_ALLOWED_REDIRECT_ORIGINS` 放行 mgpt 的回调来源。生产构建要求这两项显式配置（后者必须包含 mgpt 回调 origin），缺失或格式错误时 Vite 构建直接失败。
 
 两种方案都要求：
 
