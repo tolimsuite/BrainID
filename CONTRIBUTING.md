@@ -53,7 +53,7 @@ docs: add the bilingual readme
   decision.
 - Do not expose persistence entities as HTTP request or response types.
 - Keep the dependency direction: `brainid-communal-*` modules are shared libraries;
-  `brainid-oauth` and `brainid-mgpt` are deployable applications; `brainid-gateway` only routes
+  `brainid-sso` and `brainid-mgpt` are deployable applications; `brainid-gateway` only routes
   traffic. Shared modules must not depend on application modules.
 - The platform SDK targets Java 17 for external applications. Do not raise the release level of
   `brainid-platform` modules to 25.

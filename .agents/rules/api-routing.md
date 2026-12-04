@@ -10,7 +10,7 @@ These rules apply to every controller, protocol endpoint, gateway route, and gen
 - Do not expose an unprefixed API alias. Interactive login, OAuth, CAS, SAML, JWT, token, and
   management endpoints are all API routes and must use the prefix.
 - When `ApiPathPrefixAutoConfiguration` applies, declare only the resource-relative path.
-- When it is disabled, such as in the OAuth application and protocol modules, prepend
+- When it is disabled, such as in the SSO application and protocol modules, prepend
   `ApiVersion.PREFIX` explicitly to the class or method mapping.
 - Generated URLs for metadata, discovery documents, redirects, logout endpoints, and gateway
   routes must use the same prefix.
@@ -38,5 +38,5 @@ These rules apply to every controller, protocol endpoint, gateway route, and gen
 
 ```bash
 rg -n --glob '*.java' '@(RequestMapping|GetMapping|PostMapping|PutMapping|DeleteMapping|PatchMapping)' \
-  brainid-mgpt/src/main/java brainid-oauth/src/main/java brainid-communal
+  brainid-mgpt/src/main/java brainid-sso/src/main/java brainid-communal
 ```

@@ -49,7 +49,7 @@ docs: add the bilingual readme
 - 使用构造器注入、`jakarta.*` API，以及 record 表示不可变请求、响应与值对象。未经明确决策，
   禁止引入 Lombok、MapStruct 或其他代码生成库。
 - 禁止把持久化实体作为 HTTP 请求或响应类型。
-- 保持依赖方向：`brainid-communal-*` 是共享库；`brainid-oauth` 与 `brainid-mgpt` 是可部署
+- 保持依赖方向：`brainid-communal-*` 是共享库；`brainid-sso` 与 `brainid-mgpt` 是可部署
   应用；`brainid-gateway` 只负责路由。共享模块不得依赖应用模块。
 - 平台 SDK 面向外部应用，目标 Java 17。禁止把 `brainid-platform` 模块的 release 级别提高到 25。
 - `brainid-platform-sdk-sso` 依赖 `-core`；`-spring` 聚合 `-core`、`-sso` 与 `-manifest`。

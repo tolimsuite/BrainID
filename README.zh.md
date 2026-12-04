@@ -70,7 +70,7 @@ BrainID 不是开发者门户：应用、角色、角色成员与数据策略只
                     └───────┬───────────────┬──────┘
                             │               │
               ┌─────────────▼──────┐   ┌────▼──────────────────┐
-              │ brainid-oauth      │   │ brainid-mgpt          │
+              │ brainid-sso        │   │ brainid-mgpt          │
               │ :9525              │   │ :9526                 │
               │ 统一登录            │   │ 管理后台               │
               │ OAuth2 · OIDC      │   │ 应用 · 用户 · 角色     │
@@ -86,7 +86,7 @@ BrainID 不是开发者门户：应用、角色、角色成员与数据策略只
                           PostgreSQL + Redis
 ```
 
-`brainid-gateway` 只负责转发带前缀的业务路径。`brainid-oauth` 负责交互登录与协议端点。
+`brainid-gateway` 只负责转发带前缀的业务路径。`brainid-sso` 负责交互登录与协议端点。
 `brainid-mgpt` 负责管理 API、manifest 同步与定时任务。`brainid-communal` 是供两个服务复用的
 共享库。平台 SDK 不随 BrainID 部署，而是嵌入到业务应用中。
 
@@ -94,7 +94,7 @@ BrainID 不是开发者门户：应用、角色、角色成员与数据策略只
 
 | 路径 | 用途 |
 | --- | --- |
-| `brainid-oauth` | 统一登录、OAuth 2.0 / OIDC 授权服务器、撤销、授权决策 API、SAML 2.0 / CAS / JWT / Token-based 端点 |
+| `brainid-sso` | 统一登录、OAuth 2.0 / OIDC 授权服务器、撤销、授权决策 API、SAML 2.0 / CAS / JWT / Token-based 端点 |
 | `brainid-mgpt` | 管理后台：应用、身份、组织、用户组、权限、角色、数据策略、访问、配置、仪表盘、文件、历史、会话、同步与定时任务 |
 | `brainid-gateway` | 端口 `9000` 的 Spring Cloud Gateway；把 OAuth 与管理路径转发到对应服务 |
 | `brainid-communal` | 共享数据模型、加密、数据源、Web、锁、幂等、存储与安全库 |
@@ -132,7 +132,7 @@ cd BrainID
 在三个终端中分别启动：
 
 ```bash
-./gradlew :brainid-oauth:bootRun
+./gradlew :brainid-sso:bootRun
 ./gradlew :brainid-mgpt:bootRun
 ./gradlew :brainid-gateway:bootRun
 ```
@@ -258,7 +258,7 @@ Manifest 回答**有哪些权限点**；角色回答**谁获得这些权限**；
 ./gradlew :api-docs:validateOpenApiDocs  # 校验仓库中的 OpenAPI 文档
 ```
 
-`api-docs/openapi/v3_0/apis_api_v1alpha1.json` 由 `brainid-mgpt` 与 `brainid-oauth` 的应用上下文
+`api-docs/openapi/v3_0/apis_api_v1alpha1.json` 由 `brainid-mgpt` 与 `brainid-sso` 的应用上下文
 自动生成。修改 Controller、请求类型或响应类型后，请重新生成并提交该文件。`./gradlew check`
 会校验仓库中的文档。
 
