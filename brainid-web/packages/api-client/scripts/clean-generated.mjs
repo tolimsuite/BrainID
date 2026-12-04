@@ -1,10 +1,19 @@
-import { readFileSync, readdirSync, writeFileSync } from 'node:fs';
+import { existsSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 
 const [directory] = process.argv.slice(2);
 
 if (!directory) {
   throw new Error('Usage: clean-generated.mjs <directory>');
+}
+
+const boilerplate = ['git_push.sh', '.npmignore', '.openapi-generator-ignore', '.openapi-generator'];
+
+for (const name of boilerplate) {
+  const target = join(directory, name);
+  if (existsSync(target)) {
+    rmSync(target, { recursive: true, force: true });
+  }
 }
 
 function collect(path) {
