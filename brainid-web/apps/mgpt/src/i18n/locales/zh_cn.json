@@ -184,7 +184,15 @@
       "pageSize": "每页"
     },
     "expand": "展开子组织",
-    "collapse": "收起子组织"
+    "collapse": "收起子组织",
+    "errors": {
+      "notFound": "该组织已不存在，请刷新后重试。",
+      "parentNotFound": "所选上级组织不存在。",
+      "parentSelf": "组织不能成为自己的上级。",
+      "parentCycle": "所选上级组织会造成层级循环。",
+      "hasChildren": "该组织存在下级组织，请先删除或移动下级组织。",
+      "rootDelete": "根组织不能删除。"
+    }
   },
   "users": {
     "title": "用户",

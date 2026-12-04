@@ -54,6 +54,7 @@ import {
 
 import { useGsapReveal } from '../../hooks/use-gsap-reveal';
 import { i18n, useI18n } from '../../i18n';
+import { formatDate } from '../../utils/date';
 import {
   addRoleMembers,
   createRole,
@@ -100,20 +101,6 @@ function toForm(role: RoleView): FormState {
 
 function roleMemberName(member: RoleMemberView): string {
   return member.memberName || member.username || member.memberId || '';
-}
-
-function formatDate(value: string | undefined, locale: string): string {
-  if (!value) {
-    return '—';
-  }
-  const date = new Date(value);
-  if (Number.isNaN(date.getTime())) {
-    return value;
-  }
-  return new Intl.DateTimeFormat(locale === 'en' ? 'en-US' : 'zh-CN', {
-    dateStyle: 'medium',
-    timeStyle: 'short'
-  }).format(date);
 }
 
 export function RolePage() {

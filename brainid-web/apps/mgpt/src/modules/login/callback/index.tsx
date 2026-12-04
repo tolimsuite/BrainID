@@ -29,6 +29,13 @@ export function LoginCallbackPage() {
     }
     started.current = true;
 
+    const existing = authClient.session();
+    if (existing && existing.expiresAt > Date.now()) {
+      setSession(existing);
+      void navigate({ to: '/dashboard', replace: true });
+      return;
+    }
+
     if (!congress) {
       setFailed(true);
       toast.error(i18n.t('login.callbackMissing'), { id: 'login-callback' });
@@ -41,6 +48,12 @@ export function LoginCallbackPage() {
         setSession(session);
         await navigate({ to: '/dashboard', replace: true });
       } catch (error) {
+        const local = authClient.session();
+        if (local && local.expiresAt > Date.now()) {
+          setSession(local);
+          await navigate({ to: '/dashboard', replace: true });
+          return;
+        }
         setFailed(true);
         toast.error(describeError(error, i18n.t('login.exchangeFailed')), {
           id: 'login-callback',

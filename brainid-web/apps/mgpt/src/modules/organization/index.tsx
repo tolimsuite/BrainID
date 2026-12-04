@@ -52,6 +52,7 @@ import {
 
 import { useGsapReveal } from '../../hooks/use-gsap-reveal';
 import { i18n, useI18n } from '../../i18n';
+import { formatDate } from '../../utils/date';
 import {
   createOrganization,
   deleteOrganizations,
@@ -59,12 +60,21 @@ import {
   fetchOrganizationTree,
   updateOrganization
 } from '../../services/organizations';
-import { describeError } from '../../utils/errors';
+import { describeError, errorCode } from '../../utils/errors';
 
 const PAGE_SIZES = [10, 20, 50];
 const STATUS_ACTIVE = 1;
 const STATUS_DISABLED = 4;
 const ROOT_PARENT_VALUE = '__root__';
+
+const ORGANIZATION_ERROR_KEYS: Record<string, string> = {
+  ORGANIZATION_NOT_FOUND: 'organizations.errors.notFound',
+  ORGANIZATION_PARENT_NOT_FOUND: 'organizations.errors.parentNotFound',
+  ORGANIZATION_PARENT_SELF: 'organizations.errors.parentSelf',
+  ORGANIZATION_PARENT_CYCLE: 'organizations.errors.parentCycle',
+  ORGANIZATION_HAS_CHILDREN: 'organizations.errors.hasChildren',
+  ROOT_ORGANIZATION_DELETE: 'organizations.errors.rootDelete'
+};
 
 type FormState = {
   id?: string;
@@ -105,18 +115,10 @@ function toForm(organization: OrganizationView): FormState {
   };
 }
 
-function formatDate(value: string | undefined, locale: string): string {
-  if (!value) {
-    return '—';
-  }
-  const date = new Date(value);
-  if (Number.isNaN(date.getTime())) {
-    return value;
-  }
-  return new Intl.DateTimeFormat(locale === 'en' ? 'en-US' : 'zh-CN', {
-    dateStyle: 'medium',
-    timeStyle: 'short'
-  }).format(date);
+function organizationErrorMessage(error: unknown, fallback: string): string {
+  const code = errorCode(error);
+  const key = code ? ORGANIZATION_ERROR_KEYS[code] : undefined;
+  return key ? i18n.t(key) : describeError(error, fallback);
 }
 
 export function OrganizationPage() {
@@ -413,7 +415,7 @@ export function OrganizationPage() {
       setDialogOpen(false);
       setReloadNonce((value) => value + 1);
     } catch (error) {
-      toast.error(describeError(error, t('organizations.saveFailed')), {
+      toast.error(organizationErrorMessage(error, t('organizations.saveFailed')), {
         id: 'organization-save'
       });
     } finally {
@@ -436,7 +438,7 @@ export function OrganizationPage() {
         setReloadNonce((value) => value + 1);
       }
     } catch (error) {
-      toast.error(describeError(error, t('organizations.deleteFailed')), {
+      toast.error(organizationErrorMessage(error, t('organizations.deleteFailed')), {
         id: 'organization-delete'
       });
     } finally {

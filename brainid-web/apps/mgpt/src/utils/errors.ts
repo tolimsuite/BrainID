@@ -1,3 +1,16 @@
+export function errorCode(error: unknown): string | undefined {
+  if (typeof error === 'object' && error !== null) {
+    const data = (error as { response?: { data?: unknown } }).response?.data;
+    if (typeof data === 'object' && data !== null) {
+      const code = (data as Record<string, unknown>).code;
+      if (typeof code === 'string' && code) {
+        return code;
+      }
+    }
+  }
+  return undefined;
+}
+
 export function describeError(error: unknown, fallback: string): string {
   if (typeof error === 'object' && error !== null) {
     const requestError = error as {

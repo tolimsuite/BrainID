@@ -64,6 +64,7 @@ import {
 
 import { useGsapReveal } from '../../hooks/use-gsap-reveal';
 import { i18n, useI18n } from '../../i18n';
+import { formatDate } from '../../utils/date';
 import { fetchApplications } from '../../services/applications';
 import {
   createDataPolicy,
@@ -219,20 +220,6 @@ function toForm(policy: DataPolicyView): FormState {
 
 function labelFor(items: SelectItemOption[], value: string | undefined | null): string {
   return items.find((item) => item.value === value)?.label ?? value ?? '—';
-}
-
-function formatDate(value: string | undefined, locale: string): string {
-  if (!value) {
-    return '—';
-  }
-  const date = new Date(value);
-  if (Number.isNaN(date.getTime())) {
-    return value;
-  }
-  return new Intl.DateTimeFormat(locale === 'en' ? 'en-US' : 'zh-CN', {
-    dateStyle: 'medium',
-    timeStyle: 'short'
-  }).format(date);
 }
 
 export function DataPolicyPage() {
