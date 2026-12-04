@@ -8,6 +8,7 @@ import { useSession } from '../context/session';
 import { i18n } from '../i18n';
 import { errorStatus } from '../utils/errors';
 import { redirectWithCongress } from '../utils/handoff';
+import { buildPortalCallbackUrl } from '../utils/portal';
 import { allowedRedirectOrigins, resolveLoginRedirect } from '../utils/redirect';
 
 let lastAssignedTarget: string | null = null;
@@ -35,10 +36,6 @@ export function useFinishLogin() {
         allowedRedirectOrigins()
       );
 
-      if (resolution.status === 'missing') {
-        navigate({ to: '/login/success', replace: true });
-        return;
-      }
       if (resolution.status === 'untrusted') {
         navigate({
           to: '/error',
@@ -48,9 +45,13 @@ export function useFinishLogin() {
         return;
       }
 
-      const handoff = new URLSearchParams(effectiveSearch).get('handoff') === 'congress';
+      const target = resolution.status === 'ok' ? resolution.target : buildPortalCallbackUrl();
+      const handoff =
+        resolution.status === 'missing' ||
+        new URLSearchParams(effectiveSearch).get('handoff') === 'congress';
+
       if (!handoff) {
-        if (!beginRedirect(resolution.target)) {
+        if (!beginRedirect(target)) {
           navigate({
             to: '/error',
             search: { code: '400' },
@@ -58,10 +59,10 @@ export function useFinishLogin() {
           });
           return;
         }
-        window.location.assign(resolution.target);
+        window.location.assign(target);
         return;
       }
-      if (!beginRedirect(resolution.target)) {
+      if (!beginRedirect(target)) {
         navigate({
           to: '/error',
           search: { code: '400' },
@@ -70,13 +71,13 @@ export function useFinishLogin() {
         return;
       }
       try {
-        await redirectWithCongress(resolution.target);
+        await redirectWithCongress(target);
       } catch (error) {
         lastAssignedTarget = null;
         navigate({
           to: '/login/handoff',
           search: {
-            target: resolution.target,
+            target,
             reason: errorStatus(error) === 403 ? 'forbidden' : 'failed'
           },
           replace: true

@@ -1,5 +1,7 @@
 import { isAllowedRedirectUri } from '@brainid/authentication';
 
+import { portalOrigin } from './portal';
+
 export type LoginRedirectResolution =
   | { status: 'missing' }
   | { status: 'untrusted'; candidate: string }
@@ -41,8 +43,14 @@ export function allowedRedirectOrigins(): string[] {
     .split(',')
     .map((origin) => normalizeOrigin(origin.trim()))
     .filter((origin): origin is string => origin !== null);
-  if (import.meta.env.DEV) {
-    return Array.from(new Set([...configured, 'http://localhost:4200', 'http://localhost:4201']));
+  const origins = new Set(configured);
+  const portal = portalOrigin();
+  if (portal) {
+    origins.add(portal);
   }
-  return configured;
+  if (import.meta.env.DEV) {
+    origins.add('http://localhost:4200');
+    origins.add('http://localhost:4201');
+  }
+  return [...origins];
 }
