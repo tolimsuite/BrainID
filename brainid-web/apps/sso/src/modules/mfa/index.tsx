@@ -1,8 +1,8 @@
-import { useState, type FormEvent } from 'react';
+import { useRef, useState, type FormEvent } from 'react';
 
 import { Navigate, useNavigate, useRouterState } from '@tanstack/react-router';
 
-import { Button, Field, FieldGroup, FieldLabel, Input, toast } from '@brainid/share-ui';
+import { Button, Field, FieldError, FieldGroup, FieldLabel, Input, toast } from '@brainid/share-ui';
 import { ShieldCheckIcon } from 'lucide-react';
 
 import { authClient } from '../../utils/client';
@@ -30,6 +30,8 @@ export function MfaPage() {
   const finishLogin = useFinishLogin();
 
   const [code, setCode] = useState('');
+  const [fieldError, setFieldError] = useState('');
+  const codeRef = useRef<HTMLInputElement>(null);
   const [submitting, setSubmitting] = useState(false);
 
   async function handleSubmit(event: FormEvent<HTMLFormElement>) {
@@ -38,16 +40,20 @@ export function MfaPage() {
       return;
     }
     if (!code.trim()) {
-      toast.error(t('mfa.codeRequired'), { id: 'mfa-input' });
+      const message = t('mfa.codeRequired');
+      setFieldError(message);
+      codeRef.current?.focus();
+      toast.error(message, { id: 'mfa-input' });
       return;
     }
+    setFieldError('');
 
     setSubmitting(true);
 
     try {
       const session = await authClient.completeMfa({
         jwtToken: pendingMfa.token,
-        otpCaptcha: code,
+        otpCaptcha: code.trim(),
         remeberMe: pendingMfa.rememberMe ? 'true' : undefined
       });
       finishLogin(session);
@@ -90,9 +96,18 @@ export function MfaPage() {
                 autoComplete="one-time-code"
                 autoFocus
                 value={code}
-                onChange={(event) => setCode(event.target.value)}
+                onChange={(event) => {
+                  setCode(event.target.value);
+                  if (fieldError) {
+                    setFieldError('');
+                  }
+                }}
+                ref={codeRef}
+                aria-invalid={fieldError ? true : undefined}
+                aria-describedby={fieldError ? 'mfa-code-error' : undefined}
                 required
               />
+              {fieldError ? <FieldError id="mfa-code-error">{fieldError}</FieldError> : null}
             </Field>
 
             <Field>

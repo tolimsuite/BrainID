@@ -1,6 +1,8 @@
+import { useEffect, useMemo } from 'react';
+
 import { getRouteApi, useNavigate } from '@tanstack/react-router';
 
-import { Button } from '@brainid/share-ui';
+import { Button, toast } from '@brainid/share-ui';
 import { CircleAlertIcon } from 'lucide-react';
 
 import { StatusLayout } from '../../components/status-layout';
@@ -10,17 +12,24 @@ const errorRouteApi = getRouteApi('/error');
 
 export function ErrorPage() {
   const { t } = useI18n();
-  const { code = '500', message } = errorRouteApi.useSearch();
+  const { code = '500' } = errorRouteApi.useSearch();
   const navigate = useNavigate();
 
-  const descriptions: Record<string, string> = {
-    '400': t('error.badRequest'),
-    '401': t('error.unauthorized'),
-    '403': t('error.forbidden'),
-    '404': t('error.notFound'),
-    '500': t('error.server'),
-    '503': t('error.unavailable')
-  };
+  const description = useMemo(() => {
+    const descriptions: Record<string, string> = {
+      '400': t('error.badRequest'),
+      '401': t('error.unauthorized'),
+      '403': t('error.forbidden'),
+      '404': t('error.notFound'),
+      '500': t('error.server'),
+      '503': t('error.unavailable')
+    };
+    return descriptions[code] ?? t('error.unknown');
+  }, [code, t]);
+
+  useEffect(() => {
+    toast.error(description, { id: 'sso-error' });
+  }, [description]);
 
   return (
     <StatusLayout>
@@ -31,9 +40,7 @@ export function ErrorPage() {
         <p className="font-mono text-xs font-medium text-muted-foreground">{code}</p>
         <div className="space-y-1">
           <h1 className="text-xl font-semibold">{t('error.title')}</h1>
-          <p className="text-sm text-muted-foreground">
-            {message || descriptions[code] || t('error.unknown')}
-          </p>
+          <p className="text-sm text-muted-foreground">{description}</p>
         </div>
         <Button
           type="button"

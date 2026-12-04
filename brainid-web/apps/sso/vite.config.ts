@@ -1,25 +1,66 @@
 import { fileURLToPath, URL } from 'node:url';
 
 import react from '@vitejs/plugin-react';
-import { defineConfig } from 'vite';
+import { defineConfig, loadEnv } from 'vite';
 
-export default defineConfig({
-  plugins: [react()],
-  resolve: {
-    alias: {
-      '@brand-assets': fileURLToPath(new URL('../../../assets', import.meta.url))
-    }
-  },
-  server: {
-    port: 4200,
-    fs: {
-      allow: [fileURLToPath(new URL('../../..', import.meta.url))]
-    },
-    proxy: {
-      '/apis': {
-        target: process.env.VITE_API_PROXY_TARGET ?? 'http://localhost:9000',
-        changeOrigin: true
+const appDir = fileURLToPath(new URL('.', import.meta.url));
+
+function validateProductionEnv(env: Record<string, string>): void {
+  const raw = (env.VITE_ALLOWED_REDIRECT_ORIGINS ?? '').trim();
+  const origins = raw
+    .split(',')
+    .map((origin) => origin.trim())
+    .filter(Boolean);
+  if (origins.length === 0) {
+    throw new Error(
+      'VITE_ALLOWED_REDIRECT_ORIGINS is required for a production build of the SSO portal. ' +
+        'Set a comma-separated list of trusted redirect origins and include the management ' +
+        'console origin, for example https://sso.example.com,https://mgpt.example.com.'
+    );
+  }
+  for (const origin of origins) {
+    try {
+      const parsed = new URL(origin);
+      const valid =
+        (parsed.protocol === 'https:' || parsed.protocol === 'http:') &&
+        parsed.pathname === '/' &&
+        !parsed.search &&
+        !parsed.hash;
+      if (!valid) {
+        throw new Error('not an origin');
       }
+    } catch {
+      throw new Error(
+        `VITE_ALLOWED_REDIRECT_ORIGINS contains an invalid entry "${origin}". ` +
+          'Each entry must be an origin such as https://mgpt.example.com; include the ' +
+          'management console origin so its /login/callback target is accepted.'
+      );
     }
   }
+}
+
+export default defineConfig(({ command, mode }) => {
+  if (command === 'build' && mode === 'production') {
+    validateProductionEnv(loadEnv(mode, appDir, ''));
+  }
+  return {
+    plugins: [react()],
+    resolve: {
+      alias: {
+        '@brand-assets': fileURLToPath(new URL('../../../assets', import.meta.url))
+      }
+    },
+    server: {
+      port: 4200,
+      fs: {
+        allow: [fileURLToPath(new URL('../../..', import.meta.url))]
+      },
+      proxy: {
+        '/apis': {
+          target: process.env.VITE_API_PROXY_TARGET ?? 'http://localhost:9000',
+          changeOrigin: true
+        }
+      }
+    }
+  };
 });

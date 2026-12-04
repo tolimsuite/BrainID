@@ -1,26 +1,46 @@
-import { resolveRedirectUri } from '@brainid/authentication';
+import { isAllowedRedirectUri } from '@brainid/authentication';
+
+export type LoginRedirectResolution =
+  | { status: 'missing' }
+  | { status: 'untrusted'; candidate: string }
+  | { status: 'ok'; target: string };
 
 export function hasLoginRedirect(search: string): boolean {
   const params = new URLSearchParams(search);
-  return params.has('redirect_uri') || params.has('redirect');
+  const candidate = params.get('redirect_uri') ?? params.get('redirect');
+  return Boolean(candidate?.trim());
 }
 
-export function loginRedirectTarget(
+export function resolveLoginRedirect(
   search: string,
-  fallback: string,
   origin: string,
   allowedOrigins: readonly string[]
-): string {
+): LoginRedirectResolution {
   const params = new URLSearchParams(search);
   const candidate = params.get('redirect_uri') ?? params.get('redirect');
-  return resolveRedirectUri(candidate, allowedOrigins, fallback, origin);
+  if (!candidate) {
+    return { status: 'missing' };
+  }
+  if (!isAllowedRedirectUri(candidate, allowedOrigins, origin)) {
+    return { status: 'untrusted', candidate };
+  }
+  return { status: 'ok', target: new URL(candidate, origin).toString() };
+}
+
+function normalizeOrigin(value: string): string | null {
+  try {
+    const url = new URL(value);
+    return url.protocol === 'http:' || url.protocol === 'https:' ? url.origin : null;
+  } catch {
+    return null;
+  }
 }
 
 export function allowedRedirectOrigins(): string[] {
   const configured = (import.meta.env.VITE_ALLOWED_REDIRECT_ORIGINS ?? '')
     .split(',')
-    .map((origin) => origin.trim())
-    .filter(Boolean);
+    .map((origin) => normalizeOrigin(origin.trim()))
+    .filter((origin): origin is string => origin !== null);
   if (import.meta.env.DEV) {
     return Array.from(new Set([...configured, 'http://localhost:4200', 'http://localhost:4201']));
   }

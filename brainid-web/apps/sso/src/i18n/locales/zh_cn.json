@@ -34,6 +34,7 @@
     "captcha": "验证码",
     "captchaRefresh": "点击刷新验证码",
     "rememberMe": "记住我",
+    "rememberFailed": "无法恢复记住的登录状态，请重新登录。",
     "submit": "登录",
     "submitting": "登录中…",
     "loading": "正在加载登录配置…",
@@ -46,6 +47,7 @@
     "providerWecom": "企业微信",
     "providerFeishu": "飞书",
     "providerDingtalk": "钉钉",
+    "providerWechatOpen": "微信",
     "socialProcessing": "正在完成登录…",
     "socialFailed": "第三方登录失败，请重试。",
     "qrWaiting": "等待扫码…",
@@ -58,7 +60,15 @@
     "qrSuccessHint": "已在此设备完成验证，请返回电脑继续操作。",
     "qrUnbound": "该企业账号尚未绑定，请先在电脑端登录并绑定。",
     "missingRedirect": "缺少登录跳转目标，请从应用入口重新发起登录。",
-    "handoffFailed": "无法完成统一登录跳转，请重试。"
+    "handoffFailed": "无法完成统一登录跳转，请重试。",
+    "successTitle": "登录成功",
+    "successHint": "登录已完成，您可以返回应用继续操作。",
+    "untrustedRedirect": "登录跳转地址不受信任，请从应用入口重新发起登录。",
+    "handoffTitle": "统一登录跳转失败",
+    "handoffForbidden": "当前账号没有管理端访问权限，请使用管理员账号登录。",
+    "handoffRetry": "重试跳转",
+    "handoffBack": "返回登录",
+    "mfaDisabled": "当前机构未启用多因素认证。"
   },
   "forgot": {
     "title": "找回密码",
@@ -102,7 +112,9 @@
     "done": "您已安全退出。",
     "subtitle": "感谢使用 BrainID 身份平台。",
     "failed": "已清除本地登录状态，但服务端退出请求失败。",
-    "back": "返回登录"
+    "back": "返回登录",
+    "failedTitle": "退出未确认",
+    "retry": "重试退出"
   },
   "error": {
     "title": "出现错误",
