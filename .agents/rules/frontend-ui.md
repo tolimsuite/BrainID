@@ -15,6 +15,11 @@ These rules apply to the frontend under `brainid-web`, including the shared UI p
   only allowed adaptations. Do not replace them with the template's CSS or `@tailwindcss/vite`.
 - Add components with the `shadcn` CLI using the `components.json` in `packages/share-ui`, and
   commit the generated source. Do not hand-edit preset configuration.
+- When a page or composition needs a component that
+  `packages/share-ui/src/components/ui` does not provide yet, add it with the official shadcn CLI
+  from `packages/share-ui` (for example `npx shadcn@latest add badge progress`). Do not hand-write
+  the primitive, copy it from another component library, or import it from a package outside
+  `@brainid/share-ui`.
 - Do not add a second component library, including Ant Design, MUI, Chakra UI, Element Plus,
   NG-ZORRO, and Bootstrap. Do not copy components from them.
 - Do not hand-roll a primitive that shadcn/ui already provides; extend the generated component

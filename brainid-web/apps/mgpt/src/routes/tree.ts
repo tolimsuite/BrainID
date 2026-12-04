@@ -2,6 +2,21 @@ import { accessRoute } from './access';
 import { applicationRoute } from './application';
 import { configRoute } from './config';
 import { consoleRoute } from './console';
+import {
+  accessLogsRoute,
+  connectorLogsRoute,
+  connectorRoute,
+  emailRoute,
+  groupMemberRoute,
+  ldapRoute,
+  loginLogsRoute,
+  passwordPolicyRoute,
+  smsRoute,
+  socialServiceRoute,
+  storageRoute,
+  synchronizerLogsRoute,
+  systemLogsRoute
+} from './control';
 import { dashboardRoute } from './dashboard';
 import { dataPolicyRoute } from './data-policy';
 import { errorRoute } from './error';
@@ -30,6 +45,7 @@ export const routeTree = rootRoute.addChildren([
     identityRoute,
     organizationRoute,
     groupRoute,
+    groupMemberRoute,
     applicationRoute,
     permissionRoute,
     roleRoute,
@@ -38,8 +54,20 @@ export const routeTree = rootRoute.addChildren([
     sessionRoute,
     historyRoute,
     synchronizationRoute,
+    connectorRoute,
     fileRoute,
     configRoute,
+    storageRoute,
+    socialServiceRoute,
+    ldapRoute,
+    emailRoute,
+    smsRoute,
+    passwordPolicyRoute,
+    loginLogsRoute,
+    accessLogsRoute,
+    synchronizerLogsRoute,
+    connectorLogsRoute,
+    systemLogsRoute,
     scheduleRoute
   ])
 ]);

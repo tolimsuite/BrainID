@@ -7,7 +7,7 @@ import { CircleAlertIcon, Loader2Icon } from 'lucide-react';
 
 import { authClient } from '../../utils/client';
 import { useFinishLogin } from '../../hooks/use-finish-login';
-import { AuthShell } from '../../components/auth-shell';
+import { SsoShell } from '../../components/sso-shell';
 import { i18n, useI18n } from '../../i18n';
 import { describeError } from '../../utils/errors';
 
@@ -47,7 +47,7 @@ export function TrustPage() {
   }, [finishLogin, ticket]);
 
   return (
-    <AuthShell>
+    <SsoShell>
       {failed ? (
         <div className="flex flex-col items-center gap-3 text-center">
           <span className="grid size-12 place-items-center rounded-full bg-destructive/10 text-destructive">
@@ -76,6 +76,6 @@ export function TrustPage() {
           </div>
         </div>
       )}
-    </AuthShell>
+    </SsoShell>
   );
 }

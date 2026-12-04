@@ -9,6 +9,7 @@ import { useFinishLogin } from '../../hooks/use-finish-login';
 import { LoginLayout } from '../../components/login-layout';
 import { i18n, useI18n } from '../../i18n';
 import { describeError } from '../../utils/errors';
+import { takeSocialLoginSearch } from '../../utils/social-login';
 
 const callbackRouteApi = getRouteApi('/passport/callback/$provider');
 
@@ -30,7 +31,7 @@ export function SocialCallbackPage() {
     authClient
       .socialCallback(provider, search)
       .then((session) => {
-        finishLogin(session);
+        finishLogin(session, takeSocialLoginSearch());
       })
       .catch((socialError) => {
         setFailed(true);

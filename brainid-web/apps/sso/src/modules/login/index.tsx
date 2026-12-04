@@ -31,6 +31,7 @@ import { GsapReveal } from '../../components/gsap-reveal';
 import { LoginLayout } from '../../components/login-layout';
 import { i18n, useI18n } from '../../i18n';
 import { describeError } from '../../utils/errors';
+import { rememberSocialLoginSearch } from '../../utils/social-login';
 
 function captchaEnabled(options: BrainIdLoginOptions | null): boolean {
   return Boolean(options?.captcha && options.captcha !== 'NONE');
@@ -275,6 +276,7 @@ export function LoginPage() {
     setSocialLoading(provider);
     try {
       const url = await authClient.socialAuthorize(provider);
+      rememberSocialLoginSearch(window.location.search);
       window.location.assign(url);
     } catch (socialError) {
       toast.error(describeError(socialError, i18n.t('login.socialFailed')), {
@@ -610,7 +612,7 @@ export function LoginPage() {
         <p className="text-xs text-muted-foreground">{qrStatusText(qrState, qrMessage, t)}</p>
       ) : null}
 
-      <div className="w-full space-y-1.5 border-t pt-2">
+      <div className="w-full space-y-3 border-t pt-3">
         <p className="text-xs font-medium text-foreground">{t('login.otherMethods')}</p>
         {providerButtons}
       </div>

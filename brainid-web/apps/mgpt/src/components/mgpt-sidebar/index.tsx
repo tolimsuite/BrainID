@@ -1,0 +1,174 @@
+import { Link } from '@tanstack/react-router';
+
+import { ChevronRightIcon, ChevronsUpDownIcon, LogOutIcon } from 'lucide-react';
+
+import {
+  Avatar,
+  AvatarFallback,
+  Collapsible,
+  CollapsibleContent,
+  CollapsibleTrigger,
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuGroup,
+  DropdownMenuItem,
+  DropdownMenuLabel,
+  DropdownMenuSeparator,
+  DropdownMenuTrigger,
+  Sidebar,
+  SidebarContent,
+  SidebarFooter,
+  SidebarGroup,
+  SidebarGroupLabel,
+  SidebarHeader,
+  SidebarMenu,
+  SidebarMenuButton,
+  SidebarMenuItem,
+  SidebarMenuSub,
+  SidebarMenuSubButton,
+  SidebarMenuSubItem,
+  useSidebar
+} from '@brainid/share-ui';
+
+import { useI18n } from '../../i18n';
+import { NAV_SECTIONS } from '../../navigation';
+import { Brand } from '../brand';
+
+type MgptSidebarProps = {
+  pathname: string;
+  displayName: string;
+  initials: string;
+  institutionName: string;
+  onLogout: () => void;
+};
+
+export function MgptSidebar({
+  pathname,
+  displayName,
+  initials,
+  institutionName,
+  onLogout
+}: MgptSidebarProps) {
+  const { t } = useI18n();
+  const { setOpenMobile } = useSidebar();
+
+  return (
+    <Sidebar variant="inset">
+      <SidebarHeader>
+        <SidebarMenu>
+          <SidebarMenuItem>
+            <SidebarMenuButton size="lg" render={<Link to="/dashboard" />}>
+              <Brand />
+            </SidebarMenuButton>
+          </SidebarMenuItem>
+        </SidebarMenu>
+      </SidebarHeader>
+
+      <SidebarContent>
+        {NAV_SECTIONS.map((section) => (
+          <SidebarGroup key={section.labelKey}>
+            <SidebarGroupLabel>{t(section.labelKey)}</SidebarGroupLabel>
+            <SidebarMenu>
+              {section.items.map((item) => {
+                if ('to' in item) {
+                  const Icon = item.icon;
+                  const isActive = pathname === item.to || pathname.startsWith(`${item.to}/`);
+                  return (
+                    <SidebarMenuItem key={item.to}>
+                      <SidebarMenuButton
+                        render={<Link to={item.to} />}
+                        isActive={isActive}
+                        onClick={() => setOpenMobile(false)}
+                      >
+                        <Icon />
+                        <span>{t(item.labelKey)}</span>
+                      </SidebarMenuButton>
+                    </SidebarMenuItem>
+                  );
+                }
+
+                const GroupIcon = item.icon;
+                const isActive = item.items.some(
+                  (child) => pathname === child.to || pathname.startsWith(`${child.to}/`)
+                );
+                return (
+                  <SidebarMenuItem key={item.labelKey}>
+                    <Collapsible defaultOpen={isActive}>
+                      <CollapsibleTrigger render={<SidebarMenuButton className="group/trigger" />}>
+                        <GroupIcon />
+                        <span>{t(item.labelKey)}</span>
+                        <ChevronRightIcon className="ml-auto transition-transform group-data-[state=open]/trigger:rotate-90" />
+                      </CollapsibleTrigger>
+                      <CollapsibleContent>
+                        <SidebarMenuSub className="ml-0 border-l-0 px-1.5">
+                          {item.items.map((child) => {
+                            const ChildIcon = child.icon;
+                            return (
+                              <SidebarMenuSubItem key={child.to}>
+                                <SidebarMenuSubButton
+                                  render={<Link to={child.to} />}
+                                  isActive={
+                                    pathname === child.to || pathname.startsWith(`${child.to}/`)
+                                  }
+                                  onClick={() => setOpenMobile(false)}
+                                >
+                                  <ChildIcon />
+                                  <span>{t(child.labelKey)}</span>
+                                </SidebarMenuSubButton>
+                              </SidebarMenuSubItem>
+                            );
+                          })}
+                        </SidebarMenuSub>
+                      </CollapsibleContent>
+                    </Collapsible>
+                  </SidebarMenuItem>
+                );
+              })}
+            </SidebarMenu>
+          </SidebarGroup>
+        ))}
+      </SidebarContent>
+
+      <SidebarFooter>
+        <SidebarMenu>
+          <SidebarMenuItem>
+            <DropdownMenu>
+              <DropdownMenuTrigger
+                render={
+                  <SidebarMenuButton
+                    size="lg"
+                    className="data-[state=open]:bg-sidebar-accent data-[state=open]:text-sidebar-accent-foreground"
+                  />
+                }
+              >
+                <Avatar className="size-8 rounded-lg">
+                  <AvatarFallback className="rounded-lg">{initials}</AvatarFallback>
+                </Avatar>
+                <div className="grid flex-1 text-left text-sm leading-tight">
+                  <span className="truncate font-medium">{displayName}</span>
+                  <span className="truncate text-xs">{institutionName}</span>
+                </div>
+                <ChevronsUpDownIcon className="ml-auto size-4" />
+              </DropdownMenuTrigger>
+              <DropdownMenuContent side="right" align="end" className="min-w-56">
+                <DropdownMenuGroup>
+                  <DropdownMenuLabel className="font-normal">
+                    <div className="flex flex-col gap-1 px-1 py-1.5">
+                      <span className="text-sm font-medium">{displayName}</span>
+                      <span className="text-xs text-muted-foreground">{institutionName}</span>
+                    </div>
+                  </DropdownMenuLabel>
+                </DropdownMenuGroup>
+                <DropdownMenuSeparator />
+                <DropdownMenuItem variant="destructive" onClick={onLogout}>
+                  <LogOutIcon />
+                  <span>{t('header.logout')}</span>
+                </DropdownMenuItem>
+              </DropdownMenuContent>
+            </DropdownMenu>
+          </SidebarMenuItem>
+        </SidebarMenu>
+      </SidebarFooter>
+    </Sidebar>
+  );
+}
