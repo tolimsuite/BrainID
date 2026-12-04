@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
-import { hasLoginRedirect, loginRedirectTarget } from '../src/lib/redirect';
+import { hasLoginRedirect, loginRedirectTarget } from '../src/utils/redirect';
 
 const origin = 'https://sso.example.com';
 

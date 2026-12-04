@@ -16,13 +16,7 @@ export const messages: Record<string, MessageTree> = {
       welcome: '欢迎使用 {name}',
       subtitle: '使用您的组织账号继续',
       heroTitle: 'BrainID 统一身份认证',
-      heroSubtitle: '安全连接每一个应用 | 多租户 | 企业级身份治理',
-      heroFeatureSecureTitle: '安全可信的认证',
-      heroFeatureSecureDesc: 'OAuth 2.0 / OIDC 协议与多因子验证，全程保护登录安全。',
-      heroFeatureTenantTitle: '多租户身份治理',
-      heroFeatureTenantDesc: '组织、角色与应用统一管理，租户之间安全隔离。',
-      heroFeatureSsoTitle: '一次登录，全端通行',
-      heroFeatureSsoDesc: '单点登录覆盖所有已授权应用，扫码与移动端同样支持。',
+      heroSubtitle: '让每一次访问都始于可信身份。',
       forgotPassword: '忘记密码？',
       tabAccount: '账密',
       tabEmail: '邮箱',
@@ -141,17 +135,7 @@ export const messages: Record<string, MessageTree> = {
       welcome: 'Welcome to {name}',
       subtitle: 'Continue with your organization account',
       heroTitle: 'BrainID unified identity',
-      heroSubtitle:
-        'Secure access to every application | Multi-tenant | Enterprise identity governance',
-      heroFeatureSecureTitle: 'Secure by design',
-      heroFeatureSecureDesc:
-        'OAuth 2.0 / OIDC with multi-factor verification protects every sign-in.',
-      heroFeatureTenantTitle: 'Multi-tenant governance',
-      heroFeatureTenantDesc:
-        'Organizations, roles, and applications in one place, isolated per tenant.',
-      heroFeatureSsoTitle: 'One sign-in, everywhere',
-      heroFeatureSsoDesc:
-        'Single sign-on across authorized applications, with QR and mobile support.',
+      heroSubtitle: 'Every access starts with a trusted identity.',
       forgotPassword: 'Forgot password?',
       tabAccount: 'Account',
       tabEmail: 'Email',

@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
-import { describeError } from '../src/lib/errors';
+import { describeError } from '../src/utils/errors';
 
 describe('describeError', () => {
   it('prefers the envelope message', () => {

@@ -2,7 +2,7 @@ import { RouterProvider } from '@tanstack/react-router';
 
 import { Toaster } from '@brainid/share-ui';
 
-import { SessionProvider } from './auth/session';
+import { SessionProvider } from './context/session';
 import { I18nProvider } from './i18n';
 import { router } from './router';
 

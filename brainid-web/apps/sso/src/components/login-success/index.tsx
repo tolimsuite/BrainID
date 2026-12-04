@@ -4,7 +4,7 @@ import type { BrainIdSession } from '@brainid/authentication';
 import { Button } from '@brainid/share-ui';
 import { CircleCheckIcon } from 'lucide-react';
 
-import { useI18n } from '../i18n';
+import { useI18n } from '../../i18n';
 
 export function LoginSuccess({ session }: { session: BrainIdSession }) {
   const { t } = useI18n();

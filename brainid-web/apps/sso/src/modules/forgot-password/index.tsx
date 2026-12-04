@@ -5,10 +5,10 @@ import { Link, useNavigate } from '@tanstack/react-router';
 import type { BrainIdLoginOptions } from '@brainid/authentication';
 import { Button, Field, FieldGroup, FieldLabel, Input, Skeleton, toast } from '@brainid/share-ui';
 
-import { authClient } from '../auth/client';
-import { LoginLayout } from '../components/login-layout';
-import { i18n, useI18n } from '../i18n';
-import { describeError } from '../lib/errors';
+import { authClient } from '../../utils/client';
+import { LoginLayout } from '../../components/login-layout';
+import { i18n, useI18n } from '../../i18n';
+import { describeError } from '../../utils/errors';
 
 export function ForgotPasswordPage() {
   const { t } = useI18n();

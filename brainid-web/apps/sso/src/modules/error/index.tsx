@@ -3,8 +3,8 @@ import { getRouteApi, useNavigate } from '@tanstack/react-router';
 import { Button } from '@brainid/share-ui';
 import { CircleAlertIcon } from 'lucide-react';
 
-import { StatusLayout } from '../components/status-layout';
-import { useI18n } from '../i18n';
+import { StatusLayout } from '../../components/status-layout';
+import { useI18n } from '../../i18n';
 
 const errorRouteApi = getRouteApi('/error');
 

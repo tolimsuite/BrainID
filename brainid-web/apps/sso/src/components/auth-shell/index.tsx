@@ -2,7 +2,7 @@ import type { ReactNode } from 'react';
 
 import type { InstitutionSummary } from '@brainid/authentication';
 
-import { LoginLayout } from './login-layout';
+import { LoginLayout } from '../login-layout';
 
 type AuthShellProps = {
   institution?: InstitutionSummary;
