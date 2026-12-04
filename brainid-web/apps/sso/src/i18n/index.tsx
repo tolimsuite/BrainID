@@ -1,8 +1,11 @@
 import { createContext, useContext, useEffect, useMemo, useState, type ReactNode } from 'react';
 
-import { createI18n, type MessageParams } from '@brainid/i18n';
+import { createI18n, type MessageParams, type MessageTree } from '@brainid/i18n';
 
-import { messages } from './messages';
+import en from './locales/en.json';
+import zhCn from './locales/zh_cn.json';
+
+const messages: Record<string, MessageTree> = { 'zh-CN': zhCn, en };
 
 const initialLocale =
   typeof navigator !== 'undefined' && navigator.language.toLowerCase().startsWith('en')
