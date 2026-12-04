@@ -57,7 +57,8 @@
     "qrSuccessTitle": "Signed in",
     "qrSuccessHint": "Verification is complete. Return to your computer.",
     "qrUnbound": "This enterprise account is not bound yet. Sign in on your computer and bind it first.",
-    "missingRedirect": "Missing sign-in redirect target. Start sign-in from your application again."
+    "missingRedirect": "Missing sign-in redirect target. Start sign-in from your application again.",
+    "handoffFailed": "Unable to complete the unified sign-in handoff. Try again."
   },
   "forgot": {
     "title": "Reset password",

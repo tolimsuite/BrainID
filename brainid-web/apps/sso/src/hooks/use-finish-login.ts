@@ -3,9 +3,12 @@ import { useCallback } from 'react';
 import { useNavigate, useRouterState } from '@tanstack/react-router';
 
 import type { BrainIdSession } from '@brainid/authentication';
+import { toast } from '@brainid/share-ui';
 
 import { useSession } from '../context/session';
 import { i18n } from '../i18n';
+import { authClient } from '../utils/client';
+import { describeError } from '../utils/errors';
 import { allowedRedirectOrigins, hasLoginRedirect, loginRedirectTarget } from '../utils/redirect';
 
 export function useFinishLogin() {
@@ -14,12 +17,30 @@ export function useFinishLogin() {
   const navigate = useNavigate();
 
   return useCallback(
-    (session: BrainIdSession) => {
+    async (session: BrainIdSession) => {
       setSession(session);
       if (hasLoginRedirect(search)) {
-        window.location.assign(
-          loginRedirectTarget(search, '/login', window.location.origin, allowedRedirectOrigins())
+        let target = loginRedirectTarget(
+          search,
+          '/login',
+          window.location.origin,
+          allowedRedirectOrigins()
         );
+        if (new URLSearchParams(search).get('handoff') === 'congress') {
+          try {
+            const congress = await authClient.createCongress();
+            const redirect = new URL(target);
+            redirect.searchParams.set('congress', congress);
+            target = redirect.toString();
+          } catch (error) {
+            toast.error(describeError(error, i18n.t('login.handoffFailed')), {
+              id: 'login-handoff',
+              duration: 8000
+            });
+            return;
+          }
+        }
+        window.location.assign(target);
         return;
       }
       navigate({

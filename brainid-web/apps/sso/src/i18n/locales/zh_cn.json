@@ -57,7 +57,8 @@
     "qrSuccessTitle": "登录成功",
     "qrSuccessHint": "已在此设备完成验证，请返回电脑继续操作。",
     "qrUnbound": "该企业账号尚未绑定，请先在电脑端登录并绑定。",
-    "missingRedirect": "缺少登录跳转目标，请从应用入口重新发起登录。"
+    "missingRedirect": "缺少登录跳转目标，请从应用入口重新发起登录。",
+    "handoffFailed": "无法完成统一登录跳转，请重试。"
   },
   "forgot": {
     "title": "找回密码",

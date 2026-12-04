@@ -17,8 +17,12 @@ export function loginRedirectTarget(
 }
 
 export function allowedRedirectOrigins(): string[] {
-  return (import.meta.env.VITE_ALLOWED_REDIRECT_ORIGINS ?? '')
+  const configured = (import.meta.env.VITE_ALLOWED_REDIRECT_ORIGINS ?? '')
     .split(',')
     .map((origin) => origin.trim())
     .filter(Boolean);
+  if (import.meta.env.DEV) {
+    return Array.from(new Set([...configured, 'http://localhost:4200', 'http://localhost:4201']));
+  }
+  return configured;
 }
