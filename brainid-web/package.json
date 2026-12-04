@@ -12,6 +12,7 @@
     "build:api-client": "npm run build --workspace @brainid/api-client",
     "dev:sso": "npm run dev --workspace @brainid/sso",
     "dev:mgpt": "npm run dev --workspace @brainid/mgpt",
+    "dev:portal": "npm run dev --workspace @brainid/portal",
     "lint": "eslint .",
     "lint:fix": "eslint . --fix",
     "format": "prettier --write .",
