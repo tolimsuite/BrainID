@@ -12,19 +12,12 @@ import { LdapPage } from '../../modules/ldap';
 import { PasswordPolicyPage } from '../../modules/password-policy';
 import { SmsSettingsPage } from '../../modules/sms-settings';
 import { SocialServicePage } from '../../modules/social-service';
-import { StoragePage } from '../../modules/storage';
 import { consoleRoute } from '../console';
 
 export const groupMemberRoute = createRoute({
   getParentRoute: () => consoleRoute,
   path: '/group-members',
   component: GroupMemberPage
-});
-
-export const storageRoute = createRoute({
-  getParentRoute: () => consoleRoute,
-  path: '/settings/storage',
-  component: StoragePage
 });
 
 export const connectorRoute = createRoute({
