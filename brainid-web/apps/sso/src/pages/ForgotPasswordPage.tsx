@@ -89,6 +89,10 @@ export function ForgotPasswordPage() {
       toast.error(t('forgot.accountRequired'), { id: 'forgot-submit' });
       return;
     }
+    if (!code.trim() || !password || !confirmPassword) {
+      toast.error(t('forgot.required'), { id: 'forgot-submit' });
+      return;
+    }
     if (password !== confirmPassword) {
       toast.error(t('forgot.mismatch'), { id: 'forgot-submit' });
       return;
@@ -127,7 +131,7 @@ export function ForgotPasswordPage() {
             <Skeleton className="h-9 w-full" />
           </div>
         ) : options ? (
-          <form className="mt-6" onSubmit={handleSubmit}>
+          <form className="mt-6" noValidate onSubmit={handleSubmit}>
             <FieldGroup>
               <Field>
                 <FieldLabel htmlFor="account">{t('forgot.account')}</FieldLabel>

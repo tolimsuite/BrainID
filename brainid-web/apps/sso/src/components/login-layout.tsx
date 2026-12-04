@@ -10,10 +10,11 @@ import { LocaleButton } from './locale-button';
 
 type LoginLayoutProps = {
   institution?: InstitutionSummary;
+  size?: 'default' | 'compact';
   children: ReactNode;
 };
 
-export function LoginLayout({ institution, children }: LoginLayoutProps) {
+export function LoginLayout({ institution, size = 'default', children }: LoginLayoutProps) {
   const { t } = useI18n();
   const title =
     institution?.frontTitle || institution?.fullName || institution?.name || t('app.name');
@@ -65,14 +66,10 @@ export function LoginLayout({ institution, children }: LoginLayoutProps) {
           </ul>
         </section>
 
-        <section className="w-full max-w-[760px]">
+        <section className={size === 'compact' ? 'w-full max-w-md' : 'w-full max-w-[760px]'}>
           <Card className="w-full overflow-hidden rounded-2xl border bg-card p-0 shadow-xl">
             {children}
           </Card>
-
-          {institution?.fullName ? (
-            <p className="mt-4 text-center text-xs text-muted-foreground">{institution.fullName}</p>
-          ) : null}
         </section>
       </main>
 

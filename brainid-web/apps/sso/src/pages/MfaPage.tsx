@@ -3,7 +3,8 @@ import { useState, type FormEvent } from 'react';
 import { Navigate, useNavigate } from '@tanstack/react-router';
 
 import type { BrainIdSession } from '@brainid/authentication';
-import { Button, Input, Label, toast } from '@brainid/share-ui';
+import { Button, Field, FieldGroup, FieldLabel, Input, toast } from '@brainid/share-ui';
+import { ShieldCheckIcon } from 'lucide-react';
 
 import { authClient } from '../auth/client';
 import { useSession } from '../auth/session';
@@ -36,6 +37,10 @@ export function MfaPage() {
   async function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     if (!pendingMfa || submitting) {
+      return;
+    }
+    if (!code.trim()) {
+      toast.error(t('mfa.codeRequired'), { id: 'mfa-input' });
       return;
     }
 
@@ -71,33 +76,47 @@ export function MfaPage() {
 
   return (
     <AuthShell>
-      <div className="space-y-5">
-        <div className="space-y-1">
-          <h1 className="text-xl font-semibold">{t('mfa.title')}</h1>
-          <p className="text-sm text-muted-foreground">{t('mfa.subtitle')}</p>
+      <div className="space-y-6">
+        <div className="flex flex-col items-center gap-3 text-center">
+          <span className="grid size-12 place-items-center rounded-2xl bg-brand-soft text-brand">
+            <ShieldCheckIcon className="size-6" />
+          </span>
+          <div className="space-y-1">
+            <h1 className="text-xl font-semibold">{t('mfa.title')}</h1>
+            <p className="text-sm text-muted-foreground">{t('mfa.subtitle')}</p>
+          </div>
         </div>
 
-        <p className="rounded-md bg-muted px-3 py-2 text-sm text-muted-foreground">
+        <p className="rounded-lg bg-muted px-3 py-2 text-center text-sm text-muted-foreground">
           {methodMessage(pendingMfa.twoFactor, t)}
         </p>
 
-        <form className="space-y-4" onSubmit={handleSubmit}>
-          <div className="space-y-2">
-            <Label htmlFor="otp">{t('mfa.code')}</Label>
-            <Input
-              id="otp"
-              name="otp"
-              inputMode="numeric"
-              autoComplete="one-time-code"
-              value={code}
-              onChange={(event) => setCode(event.target.value)}
-              required
-            />
-          </div>
+        <form className="space-y-4" noValidate onSubmit={handleSubmit}>
+          <FieldGroup>
+            <Field>
+              <FieldLabel htmlFor="otp">{t('mfa.code')}</FieldLabel>
+              <Input
+                id="otp"
+                name="otp"
+                inputMode="numeric"
+                autoComplete="one-time-code"
+                autoFocus
+                value={code}
+                onChange={(event) => setCode(event.target.value)}
+                required
+              />
+            </Field>
 
-          <Button type="submit" className="w-full" disabled={submitting}>
-            {submitting ? t('mfa.submitting') : t('mfa.submit')}
-          </Button>
+            <Field>
+              <Button
+                type="submit"
+                className="w-full bg-brand text-brand-foreground hover:bg-brand/90"
+                disabled={submitting}
+              >
+                {submitting ? t('mfa.submitting') : t('mfa.submit')}
+              </Button>
+            </Field>
+          </FieldGroup>
         </form>
 
         <Button
