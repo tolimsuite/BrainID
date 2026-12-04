@@ -13,7 +13,6 @@ import {
   passwordPolicyRoute,
   smsRoute,
   socialServiceRoute,
-  storageRoute,
   synchronizerLogsRoute,
   systemLogsRoute
 } from './control';
@@ -57,7 +56,6 @@ export const routeTree = rootRoute.addChildren([
     connectorRoute,
     fileRoute,
     configRoute,
-    storageRoute,
     socialServiceRoute,
     ldapRoute,
     emailRoute,

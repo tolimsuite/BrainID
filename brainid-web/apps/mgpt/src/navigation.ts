@@ -37,7 +37,6 @@ export type NavPath =
   | '/access'
   | '/sessions'
   | '/settings'
-  | '/settings/storage'
   | '/synchronization'
   | '/connectors'
   | '/settings/social'
@@ -116,7 +115,6 @@ export const NAV_SECTIONS: readonly NavSection[] = [
         icon: SettingsIcon,
         items: [
           { to: '/settings', labelKey: 'nav.institutions', icon: Building2Icon },
-          { to: '/settings/storage', labelKey: 'nav.storage', icon: DatabaseIcon },
           { to: '/synchronization', labelKey: 'nav.synchronizers', icon: RefreshCwIcon },
           { to: '/connectors', labelKey: 'nav.connectors', icon: CableIcon },
           { to: '/settings/social', labelKey: 'nav.socialServices', icon: Share2Icon },
