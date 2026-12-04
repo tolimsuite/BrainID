@@ -35,6 +35,7 @@
 | v1.20 | 2026-12-04 | 登录页左侧改为安全/多租户/单点特性介绍；新增忘记密码：邮箱/短信 OTP 验证后重置，接口 `/sign/login/password/send|reset` |
 | v1.21 | 2026-12-04 | 动效引擎改为 GSAP（移除 motion），新增顶部导航进度条；SSO 源码按 modules/routes/components 目录重构 |
 | v1.22 | 2026-12-04 | 过渡动效重构：页面淡入+缩放（页头/页脚不动）、Tab 按方向水平滑入、二维码/遮罩渐显与缩放 |
+| v1.23 | 2026-12-04 | 搭建 mgpt 管理控制台骨架；管理台接入 SSO 统一登录（一次性 congress 票据换取 Bearer 令牌），移除本地登录表单 |
 
 ---
 
@@ -279,24 +280,31 @@ BrainID 后端已存在通过 `congress` Cookie 认证的逻辑，但当前登�
 
 ### 5.2 Management Console
 
-使用的后端接口：
+管理台不维护本地登录表单，统一跳转 SSO Portal：
 
 ```text
-GET  /apis/brainid.tolim.cn/v1alpha1/login/get
-POST /apis/brainid.tolim.cn/v1alpha1/login/signin
-POST /apis/brainid.tolim.cn/v1alpha1/login/mfa
+GET  {sso}/login?redirect_uri={mgpt}/login/callback&handoff=congress
+POST /apis/brainid.tolim.cn/v1alpha1/sign/login/congress   # SSO 登录后签发一次性票据
+POST /apis/brainid.tolim.cn/v1alpha1/login/congress        # mgpt 兑换管理端 AuthJwt
 POST /apis/brainid.tolim.cn/v1alpha1/logout
 GET  /apis/brainid.tolim.cn/v1alpha1/access/session/fetch
 POST /apis/brainid.tolim.cn/v1alpha1/access/session/terminate
 ```
 
+流程：
+
+1. 未登录访问 mgpt 时，浏览器跳转 SSO Portal 登录页，并携带 `redirect_uri` 与 `handoff=congress`
+2. SSO 登录（含 MFA/扫码等）成功后，前端调用 `POST /sign/login/congress` 获取一次性票据，追加到回调地址
+3. mgpt 回调页调用 `POST /login/congress` 兑换 AuthJwt，写入内存会话并进入控制台
+4. congress 票据一次有效、3 分钟过期；SSO 与 mgpt 需共享 Redis 持久化会话
+
 约束：
 
 - 所有管理请求必须带 `Authorization: Bearer <access_token>`
 - 不使用 Cookie/Session 鉴权
-- 401 统一跳转登录并清理状态
+- 401 统一跳转 SSO 登录并清理状态
 - 403 展示无权限页，不静默失败
-- 管理端 MFA 当前后端返回 `501 MFA_NOT_ENABLED`，前端按"未启用"处理，不展示不可用入口
+- 管理台不展示本地登录表单，登录入口统一由 SSO Portal 提供
 
 ### 5.3 Token 策略
 
@@ -448,7 +456,7 @@ brainid.tolim.cn/mgpt/   → brainid-mgpt-web
 brainid.tolim.cn/apis/** → brainid-gateway
 ```
 
-开发环境：`apps/sso` 的 Vite 将 `/apis` 代理到 `http://localhost:9000`（可用 `VITE_API_PROXY_TARGET` 覆盖），与网关 CORS 中的 `http://localhost:4200` 对齐。
+开发环境：`apps/sso` 的 Vite 将 `/apis` 代理到 `http://localhost:9000`（可用 `VITE_API_PROXY_TARGET` 覆盖），与网关 CORS 中的 `http://localhost:4200` 对齐。`apps/mgpt` 通过 `VITE_SSO_LOGIN_URL` 指向 SSO 登录页（开发默认 `http://localhost:4200/login`）；SSO 通过 `VITE_ALLOWED_REDIRECT_ORIGINS` 放行 mgpt 的回调来源。
 
 两种方案都要求：
 
@@ -521,7 +529,7 @@ node:24 → npm ci → npm run build → nginx:alpine
 | E2E | Playwright | 登录、MFA、刷新、登出、授权码 + PKCE、管理 CRUD、权限拒绝 |
 | 安全测试 | 手工 + 自动化 | XSS、CSRF、开放重定向、CSP、Cookie 属性 |
 
-E2E 骨架：`playwright.config.ts` 与 `e2e/` 已完成；设置 `E2E_BASE_URL` 后运行 `npm run test:e2e`，应用落地前用 `npm run test:e2e:list` 校验配置。
+E2E 骨架：`playwright.config.ts` 与 `e2e/` 已完成；SSO 用例设置 `E2E_BASE_URL`，mgpt 用例设置 `E2E_MGPT_BASE_URL` 后运行 `npm run test:e2e`，应用落地前用 `npm run test:e2e:list` 校验配置。
 
 关键 E2E 场景：
 
@@ -653,8 +661,10 @@ E2E 骨架：`playwright.config.ts` 与 `e2e/` 已完成；设置 `E2E_BASE_URL`
 2. **图表库使用 ECharts 6**：由 `@brainid/share-ui` 的 `EChart` 统一封装主题、暗色与 reduced motion（2026-12-03）
 3. **E2E 使用 Playwright**：`e2e/` 骨架已建立，通过 `E2E_BASE_URL` 指向待测应用（2026-12-03）
 4. **应用骨架**：`apps/sso`（4200）与 `apps/mgpt`（4201）已建立最小 Vite + React + share-ui 壳（2026-12-03）
-5. **SSO 登录闭环**：登录、验证码、MFA、信任票据、登出、错误页已实现，支持中英文与机构品牌（2026-12-03）
-6. **统一扫码登录**：SSO 登录页展示单个二维码，按扫码 App（企业微信/飞书/钉钉）路由到对应 provider（2026-12-03）
+5. **mgpt 控制台骨架**：TanStack Router 代码式路由树、分组侧边栏、移动端导航、中英双语与 15 个管理模块占位页（2026-12-04）
+6. **管理台统一登录**：mgpt 不再提供本地登录表单，跳转 SSO Portal；SSO 登录成功后通过一次性 congress 票据回调 mgpt 兑换管理端 Bearer 令牌（2026-12-04）
+7. **SSO 登录闭环**：登录、验证码、MFA、信任票据、登出、错误页已实现，支持中英文与机构品牌（2026-12-03）
+8. **统一扫码登录**：SSO 登录页展示单个二维码，按扫码 App（企业微信/飞书/钉钉）路由到对应 provider（2026-12-03）
 
 ### 15.2 待确认（阶段 0 结束前）
 
