@@ -67,6 +67,22 @@ Animations are layered. Do not use one tool for every case.
   free of per-chart theme wiring.
 - Size the container with `className` and set `ariaLabel` on every non-decorative chart.
 
+## Notifications
+
+- Use the official shadcn Sonner toast from `@brainid/share-ui`: the `Toaster` component and the
+  `toast` API. Do not build or use a custom toast viewport.
+- Mount `Toaster` once in each app root with
+  `<Toaster position="top-right" richColors closeButton offset={16} />`. Toasts render in the
+  top-right corner. Do not use inline banners, alert strips, or block-level error boxes for
+  transient messages.
+- Use `toast.success`, `toast.info`, `toast.warning`, and `toast.error` for severity. Pass
+  `description` for supporting text.
+- Use a stable `id` so repeated messages replace the previous toast instead of stacking. Use
+  `duration` for errors that must stay visible longer.
+- Use `action: { label, onClick }` when the user can recover, such as retrying.
+- Persistent page states, such as invalid tickets or 404 pages, may render inline content, but their
+  error details must also be raised as a toast.
+
 ## Accessibility
 
 - Keep the Radix behavior intact. Do not remove ARIA attributes, focus management, or keyboard
@@ -87,3 +103,4 @@ Animations are layered. Do not use one tool for every case.
 - Confirm micro-interactions use `tw-animate-css` or Tailwind transitions, `motion` is limited to
   orchestration-level animation, and `prefers-reduced-motion` is honored.
 - Confirm charts use `EChart`, theme tokens, and no additional chart library.
+- Confirm transient messages use top-left toasts instead of inline banners.
