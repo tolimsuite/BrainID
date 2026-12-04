@@ -2,13 +2,11 @@ import { useEffect, useRef, useState } from 'react';
 
 import { getRouteApi, useNavigate } from '@tanstack/react-router';
 
-import type { BrainIdSession } from '@brainid/authentication';
 import { Button, Skeleton, toast } from '@brainid/share-ui';
 
 import { authClient } from '../../utils/client';
 import { useFinishLogin } from '../../hooks/use-finish-login';
 import { LoginLayout } from '../../components/login-layout';
-import { LoginSuccess } from '../../components/login-success';
 import { i18n, useI18n } from '../../i18n';
 import { describeError } from '../../utils/errors';
 
@@ -21,7 +19,6 @@ export function SocialCallbackPage() {
   const navigate = useNavigate();
   const finishLogin = useFinishLogin();
   const started = useRef(false);
-  const [completed, setCompleted] = useState<BrainIdSession | null>(null);
   const [failed, setFailed] = useState(false);
 
   useEffect(() => {
@@ -33,9 +30,7 @@ export function SocialCallbackPage() {
     authClient
       .socialCallback(provider, search)
       .then((session) => {
-        if (!finishLogin(session)) {
-          setCompleted(session);
-        }
+        finishLogin(session);
       })
       .catch((socialError) => {
         setFailed(true);
@@ -44,16 +39,6 @@ export function SocialCallbackPage() {
         });
       });
   }, [finishLogin, search, provider]);
-
-  if (completed) {
-    return (
-      <LoginLayout size="compact">
-        <div className="p-8">
-          <LoginSuccess session={completed} />
-        </div>
-      </LoginLayout>
-    );
-  }
 
   return (
     <LoginLayout size="compact">

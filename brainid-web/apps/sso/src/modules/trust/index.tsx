@@ -2,14 +2,12 @@ import { useEffect, useRef, useState } from 'react';
 
 import { getRouteApi, useNavigate } from '@tanstack/react-router';
 
-import type { BrainIdSession } from '@brainid/authentication';
 import { Button, Skeleton, toast } from '@brainid/share-ui';
 import { CircleAlertIcon, Loader2Icon } from 'lucide-react';
 
 import { authClient } from '../../utils/client';
 import { useFinishLogin } from '../../hooks/use-finish-login';
 import { AuthShell } from '../../components/auth-shell';
-import { LoginSuccess } from '../../components/login-success';
 import { i18n, useI18n } from '../../i18n';
 import { describeError } from '../../utils/errors';
 
@@ -21,7 +19,6 @@ export function TrustPage() {
   const navigate = useNavigate();
   const finishLogin = useFinishLogin();
   const started = useRef(false);
-  const [completed, setCompleted] = useState<BrainIdSession | null>(null);
   const [failed, setFailed] = useState(false);
 
   useEffect(() => {
@@ -39,9 +36,7 @@ export function TrustPage() {
     authClient
       .trust(ticket)
       .then((session) => {
-        if (!finishLogin(session)) {
-          setCompleted(session);
-        }
+        finishLogin(session);
       })
       .catch((trustError) => {
         setFailed(true);
@@ -50,14 +45,6 @@ export function TrustPage() {
         });
       });
   }, [finishLogin, ticket]);
-
-  if (completed) {
-    return (
-      <AuthShell>
-        <LoginSuccess session={completed} />
-      </AuthShell>
-    );
-  }
 
   return (
     <AuthShell>

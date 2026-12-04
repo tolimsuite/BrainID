@@ -5,7 +5,7 @@ import { getRouteApi, Link, useNavigate } from '@tanstack/react-router';
 
 import { Loader2Icon } from 'lucide-react';
 
-import type { BrainIdLoginOptions, BrainIdSession } from '@brainid/authentication';
+import type { BrainIdLoginOptions } from '@brainid/authentication';
 import {
   Button,
   Checkbox,
@@ -27,8 +27,8 @@ import wecomIcon from '../../assets/providers/wecom.svg';
 import { authClient } from '../../utils/client';
 import { useSession } from '../../context/session';
 import { useFinishLogin } from '../../hooks/use-finish-login';
+import { GsapReveal } from '../../components/gsap-reveal';
 import { LoginLayout } from '../../components/login-layout';
-import { LoginSuccess } from '../../components/login-success';
 import { i18n, useI18n } from '../../i18n';
 import { describeError } from '../../utils/errors';
 
@@ -45,6 +45,7 @@ function toCaptchaSource(image: string | undefined): string {
 
 const QR_FAILED_STATES = ['EXPIRED', 'FAILED', 'INVALID', 'UNAVAILABLE'];
 type LoginTab = 'account' | 'email' | 'phone';
+const TAB_ORDER: LoginTab[] = ['account', 'email', 'phone'];
 const loginRouteApi = getRouteApi('/login');
 
 function qrStatusText(state: string, message: string, t: (key: string) => string): string {
@@ -77,6 +78,7 @@ export function LoginPage() {
   const [loading, setLoading] = useState(true);
   const [reloadNonce, setReloadNonce] = useState(0);
   const [tab, setTab] = useState<LoginTab>('account');
+  const previousTab = useRef<LoginTab>('account');
   const [username, setUsername] = useState('');
   const [password, setPassword] = useState('');
   const [otpCode, setOtpCode] = useState('');
@@ -87,7 +89,6 @@ export function LoginPage() {
   const [captchaImage, setCaptchaImage] = useState('');
   const [captchaState, setCaptchaState] = useState('');
   const [submitting, setSubmitting] = useState(false);
-  const [completed, setCompleted] = useState<BrainIdSession | null>(null);
   const [qrNonce, setQrNonce] = useState(0);
   const [qrImage, setQrImage] = useState('');
   const [qrState, setQrState] = useState('IDLE');
@@ -148,8 +149,8 @@ export function LoginPage() {
     }
     let cancelled = false;
     void authClient.rememberMe().then((restored) => {
-      if (!cancelled && restored && !finishLoginRef.current(restored)) {
-        setCompleted(restored);
+      if (!cancelled && restored) {
+        finishLoginRef.current(restored);
       }
     });
     return () => {
@@ -185,9 +186,7 @@ export function LoginPage() {
         }
         if ('session' in result && result.session) {
           setQrState('AUTHORIZED');
-          if (!finishLoginRef.current(result.session)) {
-            setCompleted(result.session);
-          }
+          finishLoginRef.current(result.session);
           return;
         }
         setQrState(result.status ?? 'PENDING');
@@ -246,6 +245,7 @@ export function LoginPage() {
     if (!value) {
       return;
     }
+    previousTab.current = tab;
     setTab(value as LoginTab);
     setUsername('');
     setPassword('');
@@ -355,9 +355,7 @@ export function LoginPage() {
         return;
       }
 
-      if (!finishLogin(session)) {
-        setCompleted(session);
-      }
+      finishLogin(session);
     } catch (signInError) {
       toast.error(describeError(signInError, t('login.failed')), { id: 'login-submit' });
       if (tab !== 'phone') {
@@ -440,7 +438,7 @@ export function LoginPage() {
                 <Link
                   to="/login/forgot"
                   search={true}
-                  className="text-xs text-muted-foreground underline-offset-4 hover:text-brand hover:underline"
+                  className="text-xs text-muted-foreground underline-offset-4 transition-colors duration-[var(--motion-duration-fast)] hover:text-brand hover:underline"
                 >
                   {t('login.forgotPassword')}
                 </Link>
@@ -514,16 +512,6 @@ export function LoginPage() {
     );
   }
 
-  if (completed) {
-    return (
-      <LoginLayout institution={options?.inst}>
-        <div className="p-8">
-          <LoginSuccess session={completed} />
-        </div>
-      </LoginLayout>
-    );
-  }
-
   if (qrNotice === 'success') {
     return (
       <LoginLayout>
@@ -565,7 +553,7 @@ export function LoginPage() {
           title={item.name}
           disabled={socialLoading !== null}
           onClick={() => void handleSocialLogin(item.provider)}
-          className="grid size-10 place-items-center rounded-xl border bg-background transition-colors hover:bg-muted/60 disabled:opacity-50"
+          className="grid size-10 place-items-center rounded-xl border bg-background transition-colors duration-[var(--motion-duration-fast)] hover:bg-muted/60 disabled:opacity-50"
         >
           {socialLoading === item.provider ? (
             <Loader2Icon className="size-4 animate-spin text-muted-foreground" />
@@ -594,12 +582,17 @@ export function LoginPage() {
 
       <div className="relative rounded-xl bg-muted p-2">
         {qrImage ? (
-          <img src={qrImage} alt={t('login.qrTitle')} className="size-[8.5rem]" />
+          <GsapReveal from={{ opacity: 0 }}>
+            <img src={qrImage} alt={t('login.qrTitle')} className="size-[8.5rem]" />
+          </GsapReveal>
         ) : (
           <Skeleton className="size-[8.5rem] rounded-lg" />
         )}
         {qrFailed ? (
-          <div className="absolute inset-0 flex flex-col items-center justify-center gap-2 rounded-xl bg-background/80 px-3 backdrop-blur-[1px]">
+          <GsapReveal
+            className="absolute inset-0 flex flex-col items-center justify-center gap-2 rounded-xl bg-background/80 px-3 backdrop-blur-[1px]"
+            from={{ opacity: 0, scale: 0.96 }}
+          >
             <p className="text-xs text-muted-foreground">{qrStatusText(qrState, qrMessage, t)}</p>
             <Button
               type="button"
@@ -609,7 +602,7 @@ export function LoginPage() {
             >
               {t('login.qrRefresh')}
             </Button>
-          </div>
+          </GsapReveal>
         ) : null}
       </div>
 
@@ -643,11 +636,17 @@ export function LoginPage() {
                 <TabsTrigger value="phone">{t('login.tabPhone')}</TabsTrigger>
               </TabsList>
 
-              {(['account', 'email', 'phone'] as const).map((mode) => (
-                <TabsContent key={mode} value={mode} className="mt-4">
-                  {renderForm(mode)}
-                </TabsContent>
-              ))}
+              {(['account', 'email', 'phone'] as const).map((mode) => {
+                const direction =
+                  TAB_ORDER.indexOf(mode) >= TAB_ORDER.indexOf(previousTab.current) ? 1 : -1;
+                return (
+                  <TabsContent key={mode} value={mode} className="mt-4">
+                    <GsapReveal from={{ opacity: 0, x: direction * 16 }}>
+                      {renderForm(mode)}
+                    </GsapReveal>
+                  </TabsContent>
+                );
+              })}
             </Tabs>
           </div>
         </div>
