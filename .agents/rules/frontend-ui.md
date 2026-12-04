@@ -45,24 +45,28 @@ These rules apply to the frontend under `brainid-web`, including the shared UI p
 
 ## Motion
 
-Animations are layered. Do not use one tool for every case.
-
-- Micro-interactions must use shadcn/ui's bundled `tw-animate-css`, Tailwind `transition-*`
-  utilities, and CSS variables. This covers button and control feedback, popover, dropdown,
-  tooltip, dialog, sheet, drawer, and skeleton loading states.
-- Define durations and easings as CSS variables in `packages/share-ui/src/styles/globals.scss`; do
-  not scatter magic numbers across components.
-- Do not add `motion` (Framer Motion) for hover, focus, open/close, or loading feedback that CSS
-  handles.
-- Use `motion` only for orchestration-level animation: page and route transitions, list
-  insert/remove/reorder, shared-element transitions, and gesture-driven interactions. Import from
-  `motion/react`.
-- Keep `motion` usage in shared components under `packages/share-ui` or the owning feature
-  component. Do not create a separate animation library or wrapper package.
-- Animate `transform` and `opacity` where possible; do not animate layout properties.
-- Every animation must respect `prefers-reduced-motion`. CSS animations must degrade through a
-  media query; `motion` components must use `useReducedMotion`.
-- Do not run two competing animations on the same element.
+- Use GSAP (`gsap` with `@gsap/react` `useGSAP`) for every transition and orchestration effect:
+  route and page enters, tab panel switches, asynchronous state reveals, and progress or loading
+  transitions.
+- Do not add `motion` (Framer Motion) or any other animation library. GSAP is the only animation
+  engine.
+- Match motion to spatial context: page content fades with a subtle scale, tab panels slide
+  horizontally in the switching direction, and overlays fade or scale in. Do not apply the same
+  vertical offset to unrelated elements.
+- Keep GSAP usage in shared animated components under `packages/share-ui` or in the owning feature
+  component. Do not create a separate animation wrapper package.
+- Keep preset component micro-states (hover, focus, disabled, checked) on their bundled Tailwind
+  `transition-*` utilities. The shadcn preset is immutable; do not rewrite preset components with
+  GSAP. Third-party components such as Sonner keep their own CSS animations.
+- Read durations and easing from the CSS variables in `packages/share-ui/src/styles/globals.scss`
+  through `readMotionTokens()`; register the easing once from `--motion-ease-standard` with
+  `CustomEase`. Do not scatter magic numbers across components.
+- Every animation must respect `prefers-reduced-motion`: use `prefersReducedMotion()` or
+  `gsap.matchMedia()` with a `reduce` branch that applies the final state instantly.
+- Animate `transform` and `opacity` only; do not animate layout properties. Progress bars scale an
+  inner element with `scaleX`.
+- Do not run two competing animations on the same element. Kill tweens and matchMedia contexts when
+  a component unmounts.
 
 ## Charts
 
@@ -110,7 +114,7 @@ Animations are layered. Do not use one tool for every case.
 - Confirm new UI uses shadcn/ui components or documented extensions of them.
 - Confirm styling uses theme tokens, SCSS sources, and preserves keyboard and ARIA behavior.
 - Confirm `npm run styles:check --workspace @brainid/share-ui` passes when styles change.
-- Confirm micro-interactions use `tw-animate-css` or Tailwind transitions, `motion` is limited to
-  orchestration-level animation, and `prefers-reduced-motion` is honored.
+- Confirm transitions use GSAP through `useGSAP` or the shared helpers, preset micro-states keep
+  Tailwind transitions, and `prefers-reduced-motion` is honored.
 - Confirm charts use `EChart`, theme tokens, and no additional chart library.
 - Confirm transient messages use top-right toasts instead of inline banners.

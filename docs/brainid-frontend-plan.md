@@ -2,7 +2,7 @@
 
 | 项目 | 内容 |
 | --- | --- |
-| 文档版本 | v1.20 |
+| 文档版本 | v1.22 |
 | 状态 | 草案（Draft） |
 | 日期 | 2026-12-03 |
 | 适用版本 | BrainID 0.1.x |
@@ -33,6 +33,8 @@
 | v1.18 | 2026-12-04 | 现有 share-ui 组件按 preset 重新生成迁移（Button/Input/Label/Checkbox/Card/Tabs/Field/Skeleton/Separator），移除 Radix 依赖 |
 | v1.19 | 2026-12-04 | SSO 路由由 react-router 迁移到 TanStack Router（代码式路由树、字符串保真搜索参数） |
 | v1.20 | 2026-12-04 | 登录页左侧改为安全/多租户/单点特性介绍；新增忘记密码：邮箱/短信 OTP 验证后重置，接口 `/sign/login/password/send|reset` |
+| v1.21 | 2026-12-04 | 动效引擎改为 GSAP（移除 motion），新增顶部导航进度条；SSO 源码按 modules/routes/components 目录重构 |
+| v1.22 | 2026-12-04 | 过渡动效重构：页面淡入+缩放（页头/页脚不动）、Tab 按方向水平滑入、二维码/遮罩渐显与缩放 |
 
 ---
 
@@ -105,7 +107,7 @@ BrainID 目前已经具备完整的后端能力，但缺少用户界面：
 | 路由 | TanStack Router（代码式路由树，SSO 搜索参数按原始字符串解析与序列化） |
 | 状态 | TanStack Query 管理服务端状态，Zustand 管理轻量客户端状态 |
 | 样式 | SCSS（Sass）+ Tailwind CSS + CSS Variables Design Token |
-| 动效 | 微交互：`tw-animate-css` + Tailwind transition；编排级动画：`motion` |
+| 动效 | **GSAP**（`gsap` + `@gsap/react` `useGSAP`）：路由/页面过渡、Tab 切换、状态渐显、进度动画；preset 控件的 hover/focus 微反馈保留 Tailwind transition |
 | 图表 | ECharts 6，由 `@brainid/share-ui` 的 `EChart` 统一封装 |
 | 构建 | Vite |
 | 包管理 | npm workspaces（Node.js 24 自带 npm） |
@@ -133,8 +135,9 @@ BrainID 目前已经具备完整的后端能力，但缺少用户界面：
 - 交互原语使用 preset 生成的 `@ui-sdk/react` 组件，保留其键盘导航、焦点管理与 ARIA 语义
 - 样式源码统一使用 SCSS（不使用 `.css`）；构建链路固定为 Sass → `postcss-import` → Tailwind（`@tailwindcss/postcss`），不使用 `@tailwindcss/vite` 直接处理 `.scss`
 - `tw-animate-css` 通过 `@import url('tw-animate-css')` 交由 PostCSS 解析，避免 Sass 直接内联其 Tailwind 指令
-- 动效分层：按钮、弹层、抽屉、骨架屏等微交互统一使用 `tw-animate-css` + Tailwind transition + CSS 变量；仅在页面切换、列表增删、复杂手势等编排级场景引入 `motion`，禁止用 `motion` 做简单状态反馈
-- 所有动画必须支持 `prefers-reduced-motion`，且优先只动画 `transform` / `opacity`
+- 过渡与编排动效统一使用 **GSAP**（`gsap` + `@gsap/react` `useGSAP`），禁止引入 `motion` 或其他动画库；时长与缓动从 CSS 变量经 `readMotionTokens()` 读取，缓动用 `CustomEase` 统一注册
+- preset 组件的 hover/focus/disabled 等微反馈保留其自带 Tailwind `transition-*`（preset 不可修改）；Sonner 等第三方组件保留自身 CSS 动画
+- 所有动画必须支持 `prefers-reduced-motion`（`prefersReducedMotion()` / `gsap.matchMedia()`），且只动画 `transform` / `opacity`；进度条用 `scaleX`
 - 通知、提醒与临时错误统一使用 `@brainid/share-ui` 的 `toast`，固定在右上角；禁止使用内联横幅、警告条或块级错误框
 - 每个应用根节点挂载一次 shadcn 官方 `Toaster`：`<Toaster position="top-right" richColors closeButton offset={16} />`；调用 `toast.success` / `toast.info` / `toast.warning` / `toast.error`，重复消息用稳定 `id` 覆盖，可恢复错误通过 `action` 提供重试
 - `sonner` 不在 `ui-sdk-nova` 注册表中，`Toaster` 继续使用 shadcn 官方 Sonner 源码（`sonner.tsx`），这是 preset 迁移的唯一例外
