@@ -19,7 +19,8 @@
     "test": "npm test --workspaces --if-present",
     "test:e2e": "playwright test",
     "test:e2e:list": "playwright test --list",
-    "typecheck": "npm run typecheck --workspaces --if-present && tsc --noEmit -p tsconfig.json"
+    "typecheck": "npm run typecheck --workspaces --if-present && tsc --noEmit -p tsconfig.json",
+    "mock:api": "node ./scripts/mock-api.mjs"
   },
   "devDependencies": {
     "@eslint/js": "^10.0.1",
