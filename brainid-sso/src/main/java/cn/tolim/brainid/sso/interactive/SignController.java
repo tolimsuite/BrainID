@@ -1,7 +1,6 @@
 package cn.tolim.brainid.sso.interactive;
 
 import cn.tolim.brainid.communal.core.api.ApiVersion;
-import cn.tolim.brainid.communal.authentication.core.annotation.CurrentUser;
 import cn.tolim.brainid.communal.authentication.core.SignPrincipal;
 import cn.tolim.brainid.communal.authentication.core.jwt.AuthJwt;
 import cn.tolim.brainid.communal.authentication.core.jwt.AuthRefreshTokenService;
@@ -10,11 +9,13 @@ import cn.tolim.brainid.communal.authentication.core.jwt.RefreshTokenReuseExcept
 import cn.tolim.brainid.communal.authentication.core.session.Session;
 import cn.tolim.brainid.communal.authentication.core.session.SessionManager;
 import cn.tolim.brainid.communal.authentication.core.web.AuthorizationUtils;
+import cn.tolim.brainid.communal.data.common.entity.WebConstants;
 import cn.tolim.brainid.communal.data.idm.entity.UserInfo;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpSession;
 import jakarta.validation.Valid;
 import org.springframework.http.HttpStatus;
+import org.springframework.security.core.Authentication;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
@@ -95,17 +96,18 @@ public class SignController {
     }
 
     @GetMapping("/logout")
-    public SignViews.Envelope<Void> logout(HttpServletRequest request,
-                                          @CurrentUser UserInfo currentUser) {
-        if (currentUser == null) {
-            throw new ResponseStatusException(HttpStatus.UNAUTHORIZED,
-                    "Authentication is required");
-        }
-        sessionManager.terminate(
-                currentUser.getSessionId(),
-                currentUser.getId(),
-                currentUser.getUsername());
+    public SignViews.Envelope<Void> logout(HttpServletRequest request) {
         HttpSession session = request.getSession(false);
+        Authentication authentication = session == null
+                ? null
+                : (Authentication) session.getAttribute(WebConstants.AUTHENTICATION);
+        UserInfo currentUser = AuthorizationUtils.getUserInfo(authentication);
+        if (currentUser != null) {
+            sessionManager.terminate(
+                    currentUser.getSessionId(),
+                    currentUser.getId(),
+                    currentUser.getUsername());
+        }
         if (session != null) {
             session.invalidate();
         }

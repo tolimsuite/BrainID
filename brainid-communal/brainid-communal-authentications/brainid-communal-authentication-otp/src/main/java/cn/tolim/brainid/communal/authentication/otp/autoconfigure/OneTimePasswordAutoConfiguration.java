@@ -5,6 +5,9 @@ import cn.tolim.brainid.communal.authentication.otp.MailOtpAuthnService;
 import cn.tolim.brainid.communal.authentication.otp.algorithm.OtpKeyUriFormat;
 import cn.tolim.brainid.communal.authentication.otp.impl.MailOtpAuthn;
 import cn.tolim.brainid.communal.authentication.otp.impl.TimeBasedOtpAuthn;
+import cn.tolim.brainid.communal.authentication.otp.ratelimit.InMemoryOtpRateLimiter;
+import cn.tolim.brainid.communal.authentication.otp.ratelimit.OtpRateLimiter;
+import cn.tolim.brainid.communal.authentication.otp.ratelimit.RedisOtpRateLimiter;
 import cn.tolim.brainid.communal.authentication.otp.token.RedisOtpTokenStore;
 import cn.tolim.brainid.communal.core.config.EmailConfig;
 import cn.tolim.brainid.communal.core.constant.database.ConstsPersistence;
@@ -61,6 +64,18 @@ public class OneTimePasswordAutoConfiguration {
         _logger.debug("MailOtpAuthnService {} inited.",
                 persistence == ConstsPersistence.REDIS ? "Redis" : "InMemory");
         return otpAuthnService;
+    }
+
+    @Bean
+    OtpRateLimiter otpRateLimiter(
+            @Value("${brainid.server.persistence:0}") int persistence,
+            RedisConnectionFactory redisConnFactory) {
+        if (persistence == ConstsPersistence.REDIS) {
+            _logger.debug("OtpRateLimiter inited with Redis.");
+            return new RedisOtpRateLimiter(redisConnFactory);
+        }
+        _logger.debug("OtpRateLimiter inited with in-process counters.");
+        return new InMemoryOtpRateLimiter();
     }
 
     @Bean

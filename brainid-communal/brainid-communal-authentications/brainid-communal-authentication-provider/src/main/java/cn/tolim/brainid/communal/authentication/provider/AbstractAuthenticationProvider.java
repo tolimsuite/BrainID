@@ -128,6 +128,10 @@ public abstract class AbstractAuthenticationProvider {
         return userInfo;
     }
 
+    public UserInfo loadUserInfoById(String userId) {
+        return authenticationRealm.loadUserInfoById(userId);
+    }
+
     protected boolean emptyPasswordValid(String password) {
         if (null == password || "".equals(password)) {
             throw new BadCredentialsException(WebContext.getI18nValue("login.error.password.null"));

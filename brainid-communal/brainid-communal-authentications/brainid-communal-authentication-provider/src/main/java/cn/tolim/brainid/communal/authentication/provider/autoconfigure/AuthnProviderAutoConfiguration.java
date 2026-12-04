@@ -42,9 +42,12 @@ public class AuthnProviderAutoConfiguration {
             TrustedAuthenticationProvider trustedAuthenticationProvider,
             ScanCodeAuthenticationProvider scanCodeAuthenticationProvider,
             AppAuthenticationProvider appAuthenticationProvider,
-            TwoFactorAuthenticationProvider twoFactorAuthenticationProvider
+            TwoFactorAuthenticationProvider twoFactorAuthenticationProvider,
+            AbstractAuthenticationRealm authenticationRealm,
+            SessionManager sessionManager
     ) {
-        AuthenticationProviderFactory authenticationProvider = new AuthenticationProviderFactory();
+        AuthenticationProviderFactory authenticationProvider =
+                new AuthenticationProviderFactory(authenticationRealm, sessionManager);
         authenticationProvider.addAuthenticationProvider(normalAuthenticationProvider);
         authenticationProvider.addAuthenticationProvider(mobileAuthenticationProvider);
         authenticationProvider.addAuthenticationProvider(trustedAuthenticationProvider);

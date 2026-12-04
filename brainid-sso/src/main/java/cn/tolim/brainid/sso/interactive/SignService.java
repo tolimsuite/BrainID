@@ -7,9 +7,12 @@ import cn.tolim.brainid.communal.authentication.core.jwt.AuthTokenService;
 import cn.tolim.brainid.communal.authentication.core.support.rememberme.AbstractRemeberMeManager;
 import cn.tolim.brainid.communal.authentication.core.support.rememberme.RemeberMe;
 import cn.tolim.brainid.communal.authentication.otp.AbstractOtpAuthn;
+import cn.tolim.brainid.communal.authentication.otp.ratelimit.OtpRateLimiter;
 import cn.tolim.brainid.communal.authentication.provider.AbstractAuthenticationProvider;
 import cn.tolim.brainid.communal.authentication.provider.AbstractAuthenticationProvider.AuthType;
+import cn.tolim.brainid.communal.authentication.otp.sms.SmsOtpAuthn;
 import cn.tolim.brainid.communal.authentication.otp.sms.SmsOtpAuthnService;
+import cn.tolim.brainid.communal.authentication.social.service.SocialSignOnProviderService;
 import cn.tolim.brainid.communal.data.account.entity.ChangePassword;
 import cn.tolim.brainid.communal.data.idm.service.UserInfoService;
 import cn.tolim.brainid.communal.authentication.provider.support.cas.CasTrustLoginService;
@@ -20,6 +23,8 @@ import cn.tolim.brainid.communal.data.common.entity.WebConstants;
 import cn.tolim.brainid.communal.data.common.entity.WebContext;
 import cn.tolim.brainid.communal.data.idm.entity.UserInfo;
 import cn.tolim.brainid.communal.data.organization.entity.Institutions;
+import cn.tolim.brainid.communal.data.social.entity.SocialsProvider;
+import cn.tolim.brainid.communal.data.social.entity.SocialsProviderLogin;
 import jakarta.servlet.http.Cookie;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
@@ -34,12 +39,12 @@ import org.springframework.stereotype.Service;
 import org.springframework.util.StringUtils;
 import org.springframework.web.server.ResponseStatusException;
 
+import java.text.ParseException;
 import java.time.Duration;
 import java.util.ArrayList;
 import java.util.Date;
 import java.util.List;
-import java.util.Map;
-import java.util.concurrent.ConcurrentHashMap;
+import java.util.Locale;
 
 @Service
 public class SignService {
@@ -47,6 +52,13 @@ public class SignService {
     private static final Logger _logger = LoggerFactory.getLogger(SignService.class);
     private static final int MOBILE_OTP_INTERVAL_SECONDS = 60;
     private static final int PASSWORD_RESET_INTERVAL_SECONDS = 60;
+    private static final int PASSWORD_RESET_MAX_ATTEMPTS = 5;
+    private static final int PASSWORD_RESET_ATTEMPT_WINDOW_SECONDS = 300;
+    private static final String MOBILE_OTP_SEND_SCOPE = "mobile_otp_send";
+    private static final String PASSWORD_RESET_SEND_SCOPE = "password_reset_send";
+    private static final String PASSWORD_RESET_ATTEMPT_SCOPE = "password_reset_attempt";
+    private static final String CODE_SENT_MESSAGE =
+            "If the account exists, a verification code has been sent";
     private static final String REMEMBER_ME_COOKIE = "BRAINID_REMEMBER_ME";
 
     private final AuthTokenService authTokenService;
@@ -58,8 +70,8 @@ public class SignService {
     private final SmsOtpAuthnService smsOtpAuthnService;
     private final AbstractRemeberMeManager remeberMeManager;
     private final UserInfoService userInfoService;
-    private final Map<String, Long> mobileOtpCache = new ConcurrentHashMap<>();
-    private final Map<String, Long> passwordResetCache = new ConcurrentHashMap<>();
+    private final SocialSignOnProviderService socialSignOnProviderService;
+    private final OtpRateLimiter otpRateLimiter;
 
     public SignService(AuthTokenService authTokenService,
                        ApplicationConfig applicationConfig,
@@ -69,7 +81,9 @@ public class SignService {
                        SsoDtoMapper dtoMapper,
                        SmsOtpAuthnService smsOtpAuthnService,
                        AbstractRemeberMeManager remeberMeManager,
-                       UserInfoService userInfoService) {
+                       UserInfoService userInfoService,
+                       SocialSignOnProviderService socialSignOnProviderService,
+                       OtpRateLimiter otpRateLimiter) {
         this.authTokenService = authTokenService;
         this.applicationConfig = applicationConfig;
         this.authenticationProvider = authenticationProvider;
@@ -79,6 +93,8 @@ public class SignService {
         this.smsOtpAuthnService = smsOtpAuthnService;
         this.remeberMeManager = remeberMeManager;
         this.userInfoService = userInfoService;
+        this.socialSignOnProviderService = socialSignOnProviderService;
+        this.otpRateLimiter = otpRateLimiter;
     }
 
     public SignViews.Envelope<SignViews.LoginOptions> options() {
@@ -88,8 +104,36 @@ public class SignService {
         String captcha = applicationConfig.getLoginConfig().isCaptcha()
                 ? applicationConfig.getLoginConfig().getCaptchaType()
                 : "NONE";
+        boolean mfaEnabled = applicationConfig.getLoginConfig().isMfa();
+        boolean phoneLoginEnabled = false;
+        List<String> socialProviders = List.of();
+        boolean qrEnabled = false;
+        String instId = institution == null ? null : institution.getId();
+        if (StringUtils.hasText(instId)) {
+            try {
+                phoneLoginEnabled = mfaEnabled
+                        && smsOtpAuthnService.getByInstId(instId) instanceof SmsOtpAuthn;
+            } catch (RuntimeException exception) {
+                _logger.warn("Failed to resolve the SMS login capability for institution {}",
+                        instId, exception);
+            }
+            try {
+                SocialsProviderLogin socials = socialSignOnProviderService.loadSocials(instId);
+                socialProviders = socials.getProviders().stream()
+                        .map(SocialsProvider::getProvider)
+                        .filter(StringUtils::hasText)
+                        .map(provider -> provider.toLowerCase(Locale.ROOT))
+                        .distinct()
+                        .toList();
+                qrEnabled = StringUtils.hasText(socials.getQrScan());
+            } catch (RuntimeException exception) {
+                _logger.warn("Failed to resolve the social login options for institution {}",
+                        instId, exception);
+            }
+        }
         return SignViews.Envelope.success(new SignViews.LoginOptions(
-                institutionSummary, captcha, authTokenService.genRandomJwt()));
+                institutionSummary, captcha, authTokenService.genRandomJwt(),
+                mfaEnabled, phoneLoginEnabled, socialProviders, qrEnabled));
     }
 
     public SignViews.Envelope<SignViews.Token> signIn(SignViews.LoginRequest request) {
@@ -126,29 +170,25 @@ public class SignService {
         if (!StringUtils.hasText(mobile)) {
             return SignViews.Envelope.failure("Mobile number is required");
         }
-        long now = System.currentTimeMillis();
-        Long lastSent = mobileOtpCache.get(mobile);
-        if (lastSent != null && now - lastSent < MOBILE_OTP_INTERVAL_SECONDS * 1000L) {
+        if (!otpRateLimiter.tryAcquire(MOBILE_OTP_SEND_SCOPE, mobile,
+                1, MOBILE_OTP_INTERVAL_SECONDS)) {
             return SignViews.Envelope.failure("Please wait before requesting another code");
         }
-        UserInfo user = authenticationProvider.loadUserInfo(mobile, "");
-        if (user == null) {
-            return SignViews.Envelope.failure("Mobile number is not registered");
-        }
         try {
-            if (!smsOtpAuthnService.getByInstId(user.getInstId()).produce(user)) {
-                return SignViews.Envelope.failure("Unable to send the verification code");
+            UserInfo user = authenticationProvider.loadUserInfo(mobile, "");
+            if (user == null) {
+                _logger.debug("Mobile verification code requested for an unknown number");
+                return codeSent();
+            }
+            AbstractOtpAuthn otpAuthn = smsOtpAuthnService.getByInstId(user.getInstId());
+            if (otpAuthn == null || !otpAuthn.produce(user)) {
+                _logger.warn("No SMS provider dispatched the mobile verification code "
+                        + "for institution {}", user.getInstId());
             }
         } catch (RuntimeException exception) {
             _logger.error("Failed to send the mobile verification code", exception);
-            return SignViews.Envelope.failure("Unable to send the verification code");
         }
-        if (mobileOtpCache.size() > 10_000) {
-            mobileOtpCache.entrySet().removeIf(
-                    entry -> now - entry.getValue() >= MOBILE_OTP_INTERVAL_SECONDS * 1000L);
-        }
-        mobileOtpCache.put(mobile, now);
-        return SignViews.Envelope.success();
+        return codeSent();
     }
 
     public SignViews.Envelope<Void> sendPasswordResetCode(
@@ -160,30 +200,25 @@ public class SignService {
         if (!StringUtils.hasText(account)) {
             return SignViews.Envelope.failure("Account is required");
         }
-        long now = System.currentTimeMillis();
-        Long lastSent = passwordResetCache.get(account);
-        if (lastSent != null && now - lastSent < PASSWORD_RESET_INTERVAL_SECONDS * 1000L) {
+        if (!otpRateLimiter.tryAcquire(PASSWORD_RESET_SEND_SCOPE, account,
+                1, PASSWORD_RESET_INTERVAL_SECONDS)) {
             return SignViews.Envelope.failure("Please wait before requesting another code");
         }
-        UserInfo user = authenticationProvider.loadUserInfo(account, "");
-        if (user == null) {
-            return SignViews.Envelope.failure("Account is not registered");
-        }
         try {
+            UserInfo user = authenticationProvider.loadUserInfo(account, "");
+            if (user == null) {
+                _logger.debug("Password reset code requested for an unknown account");
+                return codeSent();
+            }
             AbstractOtpAuthn otpAuthn = smsOtpAuthnService.getByInstId(user.getInstId());
             if (otpAuthn == null || !otpAuthn.produce(user)) {
-                return SignViews.Envelope.failure("Unable to send the verification code");
+                _logger.warn("No provider dispatched the password reset code for institution {}",
+                        user.getInstId());
             }
         } catch (RuntimeException exception) {
             _logger.error("Failed to send the password reset code", exception);
-            return SignViews.Envelope.failure("Unable to send the verification code");
         }
-        if (passwordResetCache.size() > 10_000) {
-            passwordResetCache.entrySet().removeIf(
-                    entry -> now - entry.getValue() >= PASSWORD_RESET_INTERVAL_SECONDS * 1000L);
-        }
-        passwordResetCache.put(account, now);
-        return SignViews.Envelope.success();
+        return codeSent();
     }
 
     public SignViews.Envelope<Void> resetPassword(SignViews.PasswordResetConfirm request) {
@@ -200,9 +235,13 @@ public class SignService {
         if (!request.password().equals(request.confirmPassword())) {
             return SignViews.Envelope.failure("The passwords do not match");
         }
+        if (!otpRateLimiter.tryAcquire(PASSWORD_RESET_ATTEMPT_SCOPE, account,
+                PASSWORD_RESET_MAX_ATTEMPTS, PASSWORD_RESET_ATTEMPT_WINDOW_SECONDS)) {
+            return SignViews.Envelope.failure("Too many attempts. Please try again later");
+        }
         UserInfo user = authenticationProvider.loadUserInfo(account, "");
         if (user == null) {
-            return SignViews.Envelope.failure("Account is not registered");
+            return SignViews.Envelope.failure("Invalid verification code");
         }
         try {
             AbstractOtpAuthn otpAuthn = smsOtpAuthnService.getByInstId(user.getInstId());
@@ -222,11 +261,12 @@ public class SignService {
                 return SignViews.Envelope.failure(
                         "Password does not meet the policy requirements");
             }
+            invalidateOtps(otpAuthn, user);
+            otpRateLimiter.reset(PASSWORD_RESET_ATTEMPT_SCOPE, account);
         } catch (RuntimeException exception) {
             _logger.error("Failed to reset the password", exception);
             return SignViews.Envelope.failure("Unable to reset the password");
         }
-        passwordResetCache.remove(account);
         return SignViews.Envelope.success();
     }
 
@@ -252,6 +292,19 @@ public class SignService {
             return authenticated(authentication);
         } catch (AuthenticationException exception) {
             return SignViews.Envelope.failure(loginFailureMessage());
+        }
+    }
+
+    private SignViews.Envelope<Void> codeSent() {
+        return new SignViews.Envelope<>(0, CODE_SENT_MESSAGE, null);
+    }
+
+    private void invalidateOtps(AbstractOtpAuthn otpAuthn, UserInfo user) {
+        try {
+            otpAuthn.getOptTokenStore().invalidateAll(user);
+        } catch (RuntimeException exception) {
+            _logger.warn("Failed to invalidate outstanding OTPs after a password reset",
+                    exception);
         }
     }
 
@@ -282,36 +335,50 @@ public class SignService {
     public SignViews.Envelope<SignViews.Token> rememberMe(HttpServletRequest request) {
         String token = readCookie(request, REMEMBER_ME_COOKIE);
         if (!StringUtils.hasText(token)) {
-            return SignViews.Envelope.failure("No remember-me token");
+            return SignViews.Envelope.success();
         }
         try {
             RemeberMe rememberMe = remeberMeManager.resolve(token);
             if (rememberMe == null
                     || rememberMe.getExpirationTime() == null
                     || rememberMe.getExpirationTime().before(new Date())) {
-                return SignViews.Envelope.failure("Remember-me token expired");
+                return SignViews.Envelope.success();
             }
-            UserInfo user = authenticationProvider.loadUserInfo(rememberMe.getUsername(), "");
+            UserInfo user = StringUtils.hasText(rememberMe.getUserId())
+                    ? authenticationProvider.loadUserInfoById(rememberMe.getUserId())
+                    : null;
             if (user == null) {
-                return SignViews.Envelope.failure("User not found");
+                return SignViews.Envelope.success();
             }
             LoginCredential credential = new LoginCredential(user.getUsername(), "", AuthType.TRUSTED);
             Authentication authentication = authenticationProvider.createOnlineTicket(credential, user);
             String refreshed = remeberMeManager.updateRemeberMe(rememberMe);
             writeRememberMeCookie(refreshed);
             return SignViews.Envelope.success(view(authTokenService.genAuthJwt(authentication)));
+        } catch (ParseException exception) {
+            _logger.debug("Remember-me token could not be parsed", exception);
+            return SignViews.Envelope.success();
         } catch (Exception exception) {
             _logger.error("Remember-me login failed", exception);
-            return SignViews.Envelope.failure("Remember-me login failed");
+            throw new IllegalStateException("Remember-me login failed", exception);
         }
     }
 
     public void clearRememberMe(UserInfo user) {
         if (user != null) {
-            try {
-                remeberMeManager.remove(user.getUsername());
-            } catch (RuntimeException exception) {
-                _logger.warn("Failed to remove the remember-me record", exception);
+            removeRememberMeRecord(user.getUsername());
+        } else {
+            HttpServletRequest request = WebContext.getRequest();
+            String token = readCookie(request, REMEMBER_ME_COOKIE);
+            if (StringUtils.hasText(token)) {
+                try {
+                    RemeberMe rememberMe = remeberMeManager.resolve(token);
+                    if (rememberMe != null && StringUtils.hasText(rememberMe.getUsername())) {
+                        removeRememberMeRecord(rememberMe.getUsername());
+                    }
+                } catch (Exception exception) {
+                    _logger.debug("Remember-me cookie could not be resolved during logout", exception);
+                }
             }
         }
         HttpServletResponse response = WebContext.getResponse();
@@ -327,6 +394,14 @@ public class SignService {
                 .maxAge(0)
                 .build();
         response.addHeader(HttpHeaders.SET_COOKIE, cookie.toString());
+    }
+
+    private void removeRememberMeRecord(String username) {
+        try {
+            remeberMeManager.remove(username);
+        } catch (RuntimeException exception) {
+            _logger.warn("Failed to remove the remember-me record", exception);
+        }
     }
 
     private boolean isRememberMe(String value) {

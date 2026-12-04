@@ -83,7 +83,7 @@ class SsoApplicationTest {
         registry.add("spring.datasource.password",
                 () -> requiredSetting("BRAINID_TEST_DATABASE_PASSWORD",
                         "brainid.test.database.password"));
-        registry.add("brainid.server.persistence", () -> 1);
+        registry.add("brainid.server.persistence", () -> 2);
         registry.add("spring.redis.host", REDIS::getHost);
         registry.add("spring.redis.port", () -> REDIS.getMappedPort(6379));
         registry.add("spring.redis.password", () -> "");

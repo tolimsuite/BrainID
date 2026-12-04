@@ -49,8 +49,7 @@ public class SessionApplicationService {
                 .map(String::trim)
                 .filter(StringUtils::isNotBlank)
                 .toList()) {
-            if (currentUser.getSessionId() != null
-                    && currentUser.getSessionId().contains(sessionId)) {
+            if (sessionId.equals(currentUser.getSessionId())) {
                 continue;
             }
             HistoryLogin target = historyLoginService.findOne(

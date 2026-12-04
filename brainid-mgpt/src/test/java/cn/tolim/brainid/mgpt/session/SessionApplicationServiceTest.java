@@ -64,6 +64,29 @@ class SessionApplicationServiceTest {
     }
 
     @Test
+    void currentSessionIsSkippedByExactMatch() {
+        service.terminate("admin-session", currentUser);
+
+        verify(historyLoginService, never()).findOne(anyString(), any(Object[].class),
+                any(int[].class));
+        verify(sessionManager, never()).terminate(anyString(), anyString(), anyString());
+    }
+
+    @Test
+    void partiallyMatchingSessionIdIsTerminatedInsteadOfSkipped() {
+        HistoryLogin target = new HistoryLogin();
+        target.setSessionId("admin");
+        target.setUserId("other-user");
+        target.setUsername("other");
+        when(historyLoginService.findOne(anyString(), any(Object[].class),
+                any(int[].class))).thenReturn(target);
+
+        service.terminate("admin", currentUser);
+
+        verify(sessionManager).terminate("admin", "other-user", "other");
+    }
+
+    @Test
     void terminationUsesTargetSessionOwnerAndTenant() {
         HistoryLogin target = new HistoryLogin();
         target.setSessionId("target-session");

@@ -1,6 +1,9 @@
 package cn.tolim.brainid.communal.authentication.core.session.impl;
 
+import cn.tolim.brainid.communal.authentication.core.session.Session;
 import cn.tolim.brainid.communal.data.history.entity.HistoryLogin;
+import cn.tolim.brainid.communal.datasource.cache.redis.RedisConnection;
+import cn.tolim.brainid.communal.datasource.cache.redis.RedisConnectionFactory;
 import org.junit.jupiter.api.Test;
 import org.mockito.ArgumentCaptor;
 import org.springframework.jdbc.core.JdbcTemplate;
@@ -18,6 +21,27 @@ import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
 class SessionManagerImplTest {
+
+    @Test
+    void redisPersistenceSharesCreatedSessionsAcrossInstances() {
+        JdbcTemplate jdbcTemplate = mock(JdbcTemplate.class);
+        RedisConnectionFactory connectionFactory = mock(RedisConnectionFactory.class);
+        RedisConnection connection = mock(RedisConnection.class);
+        when(connectionFactory.getConnection()).thenReturn(connection);
+        SessionManagerImpl writer = new SessionManagerImpl(
+                2, jdbcTemplate, connectionFactory, 60);
+        Session session = new Session("session-1");
+
+        writer.create("session-1", session);
+
+        verify(connection).setexObject("brainid:session:session-1", 60, session);
+        verify(connection).close();
+
+        when(connection.getObject("brainid:session:session-1")).thenReturn(session);
+        SessionManagerImpl reader = new SessionManagerImpl(
+                2, jdbcTemplate, connectionFactory, 60);
+        assertThat(reader.get("session-1")).isSameAs(session);
+    }
 
     @Test
     void terminatesTargetSessionUsingHistoryOwnerInsteadOfCaller() {

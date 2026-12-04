@@ -48,7 +48,14 @@ public final class SignViews {
             String defaultUri) {
     }
 
-    public record LoginOptions(InstitutionSummary inst, String captcha, String state) {
+    public record LoginOptions(
+            InstitutionSummary inst,
+            String captcha,
+            String state,
+            boolean mfaEnabled,
+            boolean phoneLoginEnabled,
+            List<String> socialProviders,
+            boolean qrEnabled) {
     }
 
     public record OtpRequest(String mobile, String state) {
