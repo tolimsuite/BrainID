@@ -51,6 +51,20 @@ public final class SignViews {
     public record LoginOptions(InstitutionSummary inst, String captcha, String state) {
     }
 
+    public record OtpRequest(String mobile, String state) {
+    }
+
+    public record PasswordResetRequest(String account, String state) {
+    }
+
+    public record PasswordResetConfirm(
+            String account,
+            String code,
+            String password,
+            String confirmPassword,
+            String state) {
+    }
+
     public record LoginRequest(
             String congress,
             String username,

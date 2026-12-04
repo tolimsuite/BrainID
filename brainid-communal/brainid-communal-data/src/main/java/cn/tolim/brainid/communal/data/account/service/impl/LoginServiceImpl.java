@@ -132,7 +132,7 @@ public class LoginServiceImpl implements LoginService {
               )
             order by app.id
             """;
-    public static int LOGIN_ATTRIBUTE_TYPE = 2;
+    public static int LOGIN_ATTRIBUTE_TYPE = 3;
     @Autowired
     JdbcTemplate jdbcTemplate;
     @Autowired

@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 
-import { useNavigate, useSearchParams } from 'react-router';
+import { getRouteApi, useNavigate } from '@tanstack/react-router';
 
 import type { BrainIdSession } from '@brainid/authentication';
 import { Button, Skeleton, toast } from '@brainid/share-ui';
@@ -12,12 +12,13 @@ import { LoginSuccess } from '../components/login-success';
 import { i18n, useI18n } from '../i18n';
 import { describeError } from '../lib/errors';
 
+const trustRouteApi = getRouteApi('/login/trust');
+
 export function TrustPage() {
   const { t } = useI18n();
-  const [params] = useSearchParams();
+  const { ticket = '' } = trustRouteApi.useSearch();
   const navigate = useNavigate();
   const finishLogin = useFinishLogin();
-  const ticket = params.get('ticket') ?? '';
   const started = useRef(false);
   const [completed, setCompleted] = useState<BrainIdSession | null>(null);
   const [failed, setFailed] = useState(false);
@@ -63,7 +64,7 @@ export function TrustPage() {
         {failed ? (
           <>
             <h1 className="text-xl font-semibold">{t('error.title')}</h1>
-            <Button className="w-full" onClick={() => navigate('/login', { replace: true })}>
+            <Button className="w-full" onClick={() => navigate({ to: '/login', replace: true })}>
               {t('error.back')}
             </Button>
           </>

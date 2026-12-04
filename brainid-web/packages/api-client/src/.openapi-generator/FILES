@@ -208,6 +208,7 @@ models/organization-import-form.ts
 models/organization-query.ts
 models/organization-view.ts
 models/organizations.ts
+models/otp-request.ts
 models/page-result-access-view.ts
 models/page-result-account-view.ts
 models/page-result-adapter-dto.ts
@@ -229,6 +230,8 @@ models/page-result-synchronizer.ts
 models/page-result-system-log.ts
 models/page-result-user-view.ts
 models/password-policy.ts
+models/password-reset-confirm.ts
+models/password-reset-request.ts
 models/permission-request.ts
 models/permission-role-request.ts
 models/permission-role-view.ts

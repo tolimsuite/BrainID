@@ -5,6 +5,7 @@ import type { BrainIdSession } from '@brainid/authentication';
 export type PendingMfa = {
   token: string;
   twoFactor: number;
+  rememberMe: boolean;
 };
 
 type SessionContextValue = {

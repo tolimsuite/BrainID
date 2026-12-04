@@ -8765,6 +8765,116 @@
         ]
       }
     },
+    "/apis/brainid.tolim.cn/v1alpha1/sign/login/otp/mobile" : {
+      "post" : {
+        "operationId" : "signSendMobileOtp",
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/OtpRequest"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/EnvelopeVoid"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "tags" : [
+          "登录"
+        ]
+      }
+    },
+    "/apis/brainid.tolim.cn/v1alpha1/sign/login/password/reset" : {
+      "post" : {
+        "operationId" : "signResetPassword",
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/PasswordResetConfirm"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/EnvelopeVoid"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "tags" : [
+          "登录"
+        ]
+      }
+    },
+    "/apis/brainid.tolim.cn/v1alpha1/sign/login/password/send" : {
+      "post" : {
+        "operationId" : "signSendPasswordResetCode",
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/PasswordResetRequest"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/EnvelopeVoid"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "tags" : [
+          "登录"
+        ]
+      }
+    },
+    "/apis/brainid.tolim.cn/v1alpha1/sign/login/remember" : {
+      "get" : {
+        "operationId" : "signRememberMe",
+        "responses" : {
+          "200" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/EnvelopeToken"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "tags" : [
+          "登录"
+        ]
+      }
+    },
     "/apis/brainid.tolim.cn/v1alpha1/sign/login/signin" : {
       "post" : {
         "operationId" : "signSignIn",
@@ -15121,6 +15231,17 @@
           }
         }
       },
+      "OtpRequest" : {
+        "type" : "object",
+        "properties" : {
+          "mobile" : {
+            "type" : "string"
+          },
+          "state" : {
+            "type" : "string"
+          }
+        }
+      },
       "PageResultAccessView" : {
         "type" : "object",
         "properties" : {
@@ -15740,6 +15861,37 @@
           "username" : {
             "type" : "integer",
             "format" : "int32"
+          }
+        }
+      },
+      "PasswordResetConfirm" : {
+        "type" : "object",
+        "properties" : {
+          "account" : {
+            "type" : "string"
+          },
+          "code" : {
+            "type" : "string"
+          },
+          "confirmPassword" : {
+            "type" : "string"
+          },
+          "password" : {
+            "type" : "string"
+          },
+          "state" : {
+            "type" : "string"
+          }
+        }
+      },
+      "PasswordResetRequest" : {
+        "type" : "object",
+        "properties" : {
+          "account" : {
+            "type" : "string"
+          },
+          "state" : {
+            "type" : "string"
           }
         }
       },

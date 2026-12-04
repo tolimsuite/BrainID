@@ -1,6 +1,6 @@
 import { createContext, useContext, useEffect, useMemo, useState, type ReactNode } from 'react';
 
-import { createI18n } from '@brainid/i18n';
+import { createI18n, type MessageParams } from '@brainid/i18n';
 
 import { messages } from './messages';
 
@@ -17,7 +17,7 @@ export const i18n = createI18n({
 
 type I18nContextValue = {
   locale: string;
-  t: (key: string) => string;
+  t: (key: string, params?: MessageParams) => string;
   setLocale: (locale: string) => void;
 };
 
@@ -31,7 +31,7 @@ export function I18nProvider({ children }: { children: ReactNode }) {
   const value = useMemo<I18nContextValue>(
     () => ({
       locale,
-      t: (key) => i18n.t(key),
+      t: (key, params) => i18n.t(key, params),
       setLocale: (next) => {
         void i18n.setLocale(next);
       }

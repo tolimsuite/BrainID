@@ -1,6 +1,6 @@
 import { useCallback } from 'react';
 
-import { useLocation } from 'react-router';
+import { useRouterState } from '@tanstack/react-router';
 
 import type { BrainIdSession } from '@brainid/authentication';
 
@@ -9,7 +9,7 @@ import { useSession } from './session';
 
 export function useFinishLogin() {
   const { setSession } = useSession();
-  const { search } = useLocation();
+  const search = useRouterState({ select: (state) => state.location.searchStr });
 
   return useCallback(
     (session: BrainIdSession) => {
