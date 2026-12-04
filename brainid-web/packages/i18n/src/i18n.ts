@@ -1,3 +1,4 @@
+import { formatDate as formatDateValue } from './format';
 import { interpolate } from './interpolation';
 import { flattenMessages } from './messages';
 import type { I18nOptions, Locale, MessageParams, Messages, MissingKeyHandler } from './types';
@@ -61,8 +62,11 @@ export class I18n {
     return new Intl.NumberFormat(this.currentLocale, options).format(value);
   }
 
-  formatDate(value: Date | number, options?: Intl.DateTimeFormatOptions): string {
-    return new Intl.DateTimeFormat(this.currentLocale, options).format(value);
+  formatDate(
+    value: Date | number | string | null | undefined,
+    options?: Intl.DateTimeFormatOptions
+  ): string {
+    return formatDateValue(this.currentLocale, value, options);
   }
 
   onLocaleChange(listener: (locale: Locale) => void): () => void {

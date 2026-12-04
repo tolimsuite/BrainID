@@ -1,5 +1,6 @@
 export { EChart } from './components/charts/echart';
 export type { EChartProps } from './components/charts/echart';
+export { ThemeProvider } from 'next-themes';
 export { DateRangePicker } from './components/date-range-picker';
 export type { DateRangePickerProps, DateRangeValue } from './components/date-range-picker';
 export { NavigationProgress } from './components/navigation-progress';
@@ -57,10 +58,15 @@ export {
 } from './components/ui/dropdown-menu';
 export {
   Field,
+  FieldContent,
   FieldDescription,
+  FieldError,
   FieldGroup,
   FieldLabel,
-  FieldSeparator
+  FieldLegend,
+  FieldSeparator,
+  FieldSet,
+  FieldTitle
 } from './components/ui/field';
 export { Input } from './components/ui/input';
 export { Label } from './components/ui/label';
