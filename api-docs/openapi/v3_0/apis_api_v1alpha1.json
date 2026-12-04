@@ -6472,6 +6472,36 @@
         ]
       }
     },
+    "/apis/brainid.tolim.cn/v1alpha1/login/congress" : {
+      "post" : {
+        "operationId" : "postLoginCongress",
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/CongressRequest"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiEnvelopeAuthToken"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "tags" : [
+          "登录"
+        ]
+      }
+    },
     "/apis/brainid.tolim.cn/v1alpha1/login/get" : {
       "get" : {
         "operationId" : "getLoginGet",
@@ -8704,6 +8734,26 @@
               "*/*" : {
                 "schema" : {
                   "$ref" : "#/components/schemas/EnvelopeInstitutionSummary"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "tags" : [
+          "登录"
+        ]
+      }
+    },
+    "/apis/brainid.tolim.cn/v1alpha1/sign/login/congress" : {
+      "post" : {
+        "operationId" : "signCongress",
+        "responses" : {
+          "200" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/EnvelopeString"
                 }
               }
             },
@@ -12167,6 +12217,18 @@
           }
         }
       },
+      "CongressRequest" : {
+        "type" : "object",
+        "properties" : {
+          "congress" : {
+            "type" : "string",
+            "minLength" : 1
+          }
+        },
+        "required" : [
+          "congress"
+        ]
+      },
       "Connector" : {
         "type" : "object",
         "properties" : {
@@ -12983,7 +13045,7 @@
           "attributes" : {
             "type" : "array",
             "items" : {
-              "$ref" : "#/components/schemas/OAuthResourceAttribute"
+              "$ref" : "#/components/schemas/SsoResourceAttribute"
             },
             "maxItems" : 32,
             "minItems" : 0
@@ -13083,7 +13145,22 @@
             "format" : "int32"
           },
           "data" : {
-            "$ref" : "#/components/schemas/OAuthLoginOptions"
+            "$ref" : "#/components/schemas/SsoLoginOptions"
+          },
+          "message" : {
+            "type" : "string"
+          }
+        }
+      },
+      "EnvelopeString" : {
+        "type" : "object",
+        "properties" : {
+          "code" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "data" : {
+            "type" : "string"
           },
           "message" : {
             "type" : "string"
@@ -14552,54 +14629,6 @@
             }
           }
         }
-      },
-      "OAuthAttributeValue" : {
-        "type" : "object",
-        "properties" : {
-          "type" : {
-            "type" : "string",
-            "minLength" : 1,
-            "pattern" : "STRING|NUMBER|BOOLEAN|STRING_LIST"
-          },
-          "value" : {
-            "type" : "string"
-          }
-        },
-        "required" : [
-          "type",
-          "value"
-        ]
-      },
-      "OAuthLoginOptions" : {
-        "type" : "object",
-        "properties" : {
-          "captcha" : {
-            "type" : "string"
-          },
-          "inst" : {
-            "$ref" : "#/components/schemas/InstitutionSummary"
-          },
-          "state" : {
-            "type" : "string"
-          }
-        }
-      },
-      "OAuthResourceAttribute" : {
-        "type" : "object",
-        "properties" : {
-          "name" : {
-            "type" : "string",
-            "minLength" : 1,
-            "pattern" : "^resource\\.[a-z][a-zA-Z0-9_]{0,63}$"
-          },
-          "value" : {
-            "$ref" : "#/components/schemas/OAuthAttributeValue"
-          }
-        },
-        "required" : [
-          "name",
-          "value"
-        ]
       },
       "OauthServerConfiguration" : {
         "type" : "object",
@@ -16869,6 +16898,54 @@
             ]
           }
         }
+      },
+      "SsoAttributeValue" : {
+        "type" : "object",
+        "properties" : {
+          "type" : {
+            "type" : "string",
+            "minLength" : 1,
+            "pattern" : "STRING|NUMBER|BOOLEAN|STRING_LIST"
+          },
+          "value" : {
+            "type" : "string"
+          }
+        },
+        "required" : [
+          "type",
+          "value"
+        ]
+      },
+      "SsoLoginOptions" : {
+        "type" : "object",
+        "properties" : {
+          "captcha" : {
+            "type" : "string"
+          },
+          "inst" : {
+            "$ref" : "#/components/schemas/InstitutionSummary"
+          },
+          "state" : {
+            "type" : "string"
+          }
+        }
+      },
+      "SsoResourceAttribute" : {
+        "type" : "object",
+        "properties" : {
+          "name" : {
+            "type" : "string",
+            "minLength" : 1,
+            "pattern" : "^resource\\.[a-z][a-zA-Z0-9_]{0,63}$"
+          },
+          "value" : {
+            "$ref" : "#/components/schemas/SsoAttributeValue"
+          }
+        },
+        "required" : [
+          "name",
+          "value"
+        ]
       },
       "Status" : {
         "type" : "object",

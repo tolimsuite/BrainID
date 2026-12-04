@@ -8,6 +8,7 @@ import cn.tolim.brainid.communal.authentication.core.jwt.AuthJwt;
 import cn.tolim.brainid.communal.authentication.core.jwt.AuthTokenService;
 import cn.tolim.brainid.communal.authentication.provider.AbstractAuthenticationProvider;
 import cn.tolim.brainid.communal.core.config.ApplicationConfig;
+import cn.tolim.brainid.communal.core.constant.auth.ConstsRoles;
 import cn.tolim.brainid.communal.data.common.entity.WebConstants;
 import cn.tolim.brainid.communal.data.common.entity.WebContext;
 import cn.tolim.brainid.communal.data.organization.entity.Institutions;
@@ -80,6 +81,19 @@ public class LoginApplicationService {
 
     public ApiEnvelope<LoginViews.AuthToken> mfa(LoginViews.LoginRequest request) {
         throw mfaUnavailable();
+    }
+
+    public ApiEnvelope<LoginViews.AuthToken> congress(String congress) {
+        AuthJwt authJwt = authTokenService.consumeCongress(congress);
+        if (authJwt == null) {
+            return ApiEnvelope.failure("Congress ticket is invalid or expired");
+        }
+        List<String> authorities = authJwt.getAuthorities() == null
+                ? List.of() : authJwt.getAuthorities();
+        if (!authorities.contains(ConstsRoles.ROLE_ADMINISTRATORS.getAuthority())) {
+            return ApiEnvelope.failure("Administrator role required");
+        }
+        return ApiEnvelope.success(view(authJwt));
     }
 
     private LoginCredential credential(LoginViews.LoginRequest request, String authType) {

@@ -12,6 +12,7 @@ public final class ManagementPathPolicy {
             API_PREFIX + "/login/get",
             API_PREFIX + "/login/signin",
             API_PREFIX + "/login/mfa",
+            API_PREFIX + "/login/congress",
             API_PREFIX + "/login/captcha",
             API_PREFIX + "/captcha",
             API_PREFIX + "/auth/token/refresh",

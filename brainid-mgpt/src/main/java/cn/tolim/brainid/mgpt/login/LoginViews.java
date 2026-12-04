@@ -2,12 +2,16 @@ package cn.tolim.brainid.mgpt.login;
 
 import cn.tolim.brainid.mgpt.config.InstitutionView;
 import com.fasterxml.jackson.annotation.JsonProperty;
+import jakarta.validation.constraints.NotBlank;
 
 import java.util.List;
 
 public final class LoginViews {
 
     private LoginViews() {
+    }
+
+    public record CongressRequest(@NotBlank String congress) {
     }
 
     public record LoginOptions(InstitutionView inst, String captcha, String state) {

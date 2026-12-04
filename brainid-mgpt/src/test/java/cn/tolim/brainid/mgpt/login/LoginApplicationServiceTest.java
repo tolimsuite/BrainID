@@ -112,6 +112,46 @@ class LoginApplicationServiceTest {
         verify(authenticationProvider).authenticate(any());
     }
 
+    @Test
+    void congressLoginRejectsUnknownTicket() {
+        when(authTokenService.consumeCongress("expired")).thenReturn(null);
+
+        ApiEnvelope<LoginViews.AuthToken> result = service.congress("expired");
+
+        assertThat(result.code()).isEqualTo(ApiEnvelope.FAIL);
+        assertThat(result.message()).contains("invalid or expired");
+    }
+
+    @Test
+    void congressLoginRejectsNonAdministrator() {
+        when(authTokenService.consumeCongress("ticket-1")).thenReturn(
+                new AuthJwt("ticket-1", "Bearer", "access-token",
+                        "refresh-token", 1800, "false", "user-1",
+                        "alice", "alice", "Alice", "alice@example.test",
+                        "inst-1", "BrainID", 0,
+                        List.of("ROLE_USER")));
+
+        ApiEnvelope<LoginViews.AuthToken> result = service.congress("ticket-1");
+
+        assertThat(result.code()).isEqualTo(ApiEnvelope.FAIL);
+        assertThat(result.message()).contains("Administrator");
+    }
+
+    @Test
+    void congressLoginReturnsTokenForAdministrator() {
+        when(authTokenService.consumeCongress("ticket-1")).thenReturn(
+                new AuthJwt("ticket-1", "Bearer", "access-token",
+                        "refresh-token", 1800, "false", "user-1",
+                        "alice", "alice", "Alice", "alice@example.test",
+                        "inst-1", "BrainID", 0,
+                        List.of("ROLE_ADMINISTRATORS")));
+
+        ApiEnvelope<LoginViews.AuthToken> result = service.congress("ticket-1");
+
+        assertThat(result.code()).isEqualTo(ApiEnvelope.SUCCESS);
+        assertThat(result.data().token()).isEqualTo("access-token");
+    }
+
     private static LoginViews.LoginRequest loginRequest(String username,
                                                         String password,
                                                         String state,

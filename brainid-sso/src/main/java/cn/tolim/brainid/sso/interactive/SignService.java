@@ -26,11 +26,13 @@ import jakarta.servlet.http.HttpServletResponse;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.http.HttpHeaders;
+import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseCookie;
 import org.springframework.security.core.Authentication;
 import org.springframework.security.core.AuthenticationException;
 import org.springframework.stereotype.Service;
 import org.springframework.util.StringUtils;
+import org.springframework.web.server.ResponseStatusException;
 
 import java.time.Duration;
 import java.util.ArrayList;
@@ -226,6 +228,17 @@ public class SignService {
         }
         passwordResetCache.remove(account);
         return SignViews.Envelope.success();
+    }
+
+    public SignViews.Envelope<String> createCongress(Authentication authentication) {
+        if (authentication == null) {
+            throw new ResponseStatusException(HttpStatus.UNAUTHORIZED, "Authentication is required");
+        }
+        if (!(authentication.getPrincipal() instanceof SignPrincipal principal)
+                || !principal.isRoleAdministrators()) {
+            throw new ResponseStatusException(HttpStatus.FORBIDDEN, "Administrator role required");
+        }
+        return SignViews.Envelope.success(authTokenService.createCongress(authentication));
     }
 
     public SignViews.Envelope<SignViews.Token> trust(String ticket) {
