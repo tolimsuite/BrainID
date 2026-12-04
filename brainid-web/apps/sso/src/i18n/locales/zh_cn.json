@@ -61,8 +61,6 @@
     "qrUnbound": "该企业账号尚未绑定，请先在电脑端登录并绑定。",
     "missingRedirect": "缺少登录跳转目标，请从应用入口重新发起登录。",
     "handoffFailed": "无法完成统一登录跳转，请重试。",
-    "successTitle": "登录成功",
-    "successHint": "登录已完成，您可以返回应用继续操作。",
     "untrustedRedirect": "登录跳转地址不受信任，请从应用入口重新发起登录。",
     "handoffTitle": "统一登录跳转失败",
     "handoffForbidden": "当前账号没有管理端访问权限，请使用管理员账号登录。",

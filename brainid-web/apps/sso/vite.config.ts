@@ -6,6 +6,31 @@ import { defineConfig, loadEnv } from 'vite';
 const appDir = fileURLToPath(new URL('.', import.meta.url));
 
 function validateProductionEnv(env: Record<string, string>): void {
+  const portalUrl = (env.VITE_PORTAL_URL ?? '').trim();
+  if (!portalUrl) {
+    throw new Error(
+      'VITE_PORTAL_URL is required for a production build of the SSO portal. ' +
+        'Set it to the application portal origin so sign-ins without a redirect target can ' +
+        'hand off to the portal, for example https://portal.example.com.'
+    );
+  }
+  try {
+    const parsed = new URL(portalUrl);
+    const valid =
+      (parsed.protocol === 'https:' || parsed.protocol === 'http:') &&
+      parsed.pathname === '/' &&
+      !parsed.search &&
+      !parsed.hash;
+    if (!valid) {
+      throw new Error('not an origin');
+    }
+  } catch {
+    throw new Error(
+      'VITE_PORTAL_URL must be an origin such as https://portal.example.com so the ' +
+        '/login/callback handoff target can be built.'
+    );
+  }
+
   const raw = (env.VITE_ALLOWED_REDIRECT_ORIGINS ?? '').trim();
   const origins = raw
     .split(',')

@@ -61,8 +61,6 @@
     "qrUnbound": "This enterprise account is not bound yet. Sign in on your computer and bind it first.",
     "missingRedirect": "Missing sign-in redirect target. Start sign-in from your application again.",
     "handoffFailed": "Unable to complete the unified sign-in handoff. Try again.",
-    "successTitle": "Signed in successfully",
-    "successHint": "Sign-in is complete. You can return to the application.",
     "untrustedRedirect": "The sign-in redirect address is not trusted. Start sign-in from your application again.",
     "handoffTitle": "Unified sign-in handoff failed",
     "handoffForbidden": "This account is not allowed to access the management console. Sign in with an administrator account.",
