@@ -144,6 +144,7 @@ models/authorization-snapshot-response.ts
 models/authorization-subject-view.ts
 models/authorization-version-view.ts
 models/column-mask.ts
+models/congress-request.ts
 models/connector-history.ts
 models/connector-query.ts
 models/connector.ts
@@ -165,6 +166,7 @@ models/data.ts
 models/email-sender.ts
 models/envelope-institution-summary.ts
 models/envelope-login-options.ts
+models/envelope-string.ts
 models/envelope-token.ts
 models/envelope-void.ts
 models/group-member-query.ts
@@ -192,9 +194,6 @@ models/message-socials-provider.ts
 models/message-status.ts
 models/message-string.ts
 models/message-ticket.ts
-models/oauth-attribute-value.ts
-models/oauth-login-options.ts
-models/oauth-resource-attribute.ts
 models/oauth-server-configuration.ts
 models/oauth2-access-token.ts
 models/oauth2-exception-cause-cause-stack-trace-inner.ts
@@ -256,6 +255,9 @@ models/social-provider-query.ts
 models/social-provider.ts
 models/socials-provider.ts
 models/source.ts
+models/sso-attribute-value.ts
+models/sso-login-options.ts
+models/sso-resource-attribute.ts
 models/status.ts
 models/subject.ts
 models/sync-mapping.ts

@@ -13,8 +13,12 @@
  */
 
 
+// May contain unused imports in some cases
+// @ts-ignore
+import type { InstitutionSummary } from './institution-summary';
 
-export interface OAuthAttributeValue {
-    'type': string;
-    'value': string;
+export interface SsoLoginOptions {
+    'captcha'?: string;
+    'inst'?: InstitutionSummary;
+    'state'?: string;
 }

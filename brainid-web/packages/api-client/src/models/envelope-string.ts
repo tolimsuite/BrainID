@@ -13,11 +13,9 @@
  */
 
 
-// May contain unused imports in some cases
-// @ts-ignore
-import type { OAuthAttributeValue } from './oauth-attribute-value';
 
-export interface OAuthResourceAttribute {
-    'name': string;
-    'value': OAuthAttributeValue;
+export interface EnvelopeString {
+    'code'?: number;
+    'data'?: string;
+    'message'?: string;
 }
