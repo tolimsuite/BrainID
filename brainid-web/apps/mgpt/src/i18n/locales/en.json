@@ -1,0 +1,80 @@
+{
+  "app": {
+    "name": "BrainID",
+    "subtitle": "Management Console"
+  },
+  "common": {
+    "language": "中文",
+    "loading": "Loading…",
+    "retry": "Retry",
+    "openNavigation": "Open navigation",
+    "closeNavigation": "Close navigation"
+  },
+  "nav": {
+    "sections": {
+      "overview": "Overview",
+      "identity": "Identity & Organization",
+      "access": "Applications & Permissions",
+      "operations": "Operations & Audit",
+      "system": "System"
+    },
+    "dashboard": "Dashboard",
+    "identity": "Users",
+    "organizations": "Organizations",
+    "groups": "Groups",
+    "applications": "Applications",
+    "permissions": "Permission Catalog",
+    "roles": "Roles & Members",
+    "dataPolicies": "Data Policies",
+    "access": "Access Records",
+    "sessions": "Online Sessions",
+    "history": "Audit Log",
+    "synchronization": "Synchronization",
+    "files": "Files",
+    "settings": "System Settings",
+    "jobs": "Scheduled Jobs"
+  },
+  "header": {
+    "logout": "Sign out",
+    "signedInAs": "Signed in as"
+  },
+  "login": {
+    "redirecting": "Redirecting to unified sign-in…",
+    "ssoMissing": "The unified sign-in URL is not configured. Set VITE_SSO_LOGIN_URL.",
+    "callbackMissing": "The unified sign-in ticket is missing. Sign in again.",
+    "exchangeFailed": "Unable to exchange the unified sign-in ticket. Sign in again.",
+    "exchanging": "Completing unified sign-in…",
+    "retry": "Sign in again"
+  },
+  "dashboard": {
+    "title": "Dashboard",
+    "subtitle": "The management console skeleton is ready. Use the sidebar to open each module.",
+    "quickEntry": "Quick entry",
+    "quickEntryHint": "Shortcuts to frequently used management modules.",
+    "links": {
+      "applications": "Register applications, maintain protocol settings and sync permission catalogs.",
+      "identity": "Maintain user accounts, status and sign-in attributes.",
+      "roles": "Configure roles and their member scopes.",
+      "dataPolicies": "Define row filters, column masks and access conditions."
+    }
+  },
+  "placeholder": {
+    "badge": "Skeleton ready",
+    "title": "Module page to be implemented",
+    "description": "The route, layout and internationalization for this module are in place. Business features will follow in later iterations."
+  },
+  "error": {
+    "title": "Page unavailable",
+    "badRequest": "The request is invalid.",
+    "unauthorized": "Your session has expired. Sign in again.",
+    "forbidden": "This account does not have access.",
+    "notFound": "The page does not exist or has been removed.",
+    "server": "The service is temporarily unavailable. Try again later.",
+    "unavailable": "The service is under maintenance. Try again later.",
+    "unknown": "An unknown error occurred.",
+    "back": "Back to console"
+  },
+  "logout": {
+    "failed": "Sign-out failed, but the local session has been cleared."
+  }
+}
