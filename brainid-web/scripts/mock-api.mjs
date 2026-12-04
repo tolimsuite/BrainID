@@ -107,6 +107,30 @@ const server = http.createServer(async (request, response) => {
       url.searchParams.get('ticket') === 'bad' ? failure('Invalid ticket') : envelope(token())
     );
   }
+  if (path.endsWith('/sign/login/congress')) {
+    return send(envelope('mock-congress'));
+  }
+  if (path.endsWith('/login/get')) {
+    return send(
+      envelope({
+        state: 'mock-state',
+        captcha: 'NONE',
+        inst: { id: 'mock-inst', name: 'BrainID', fullName: 'BrainID 身份平台' }
+      })
+    );
+  }
+  if (path.endsWith('/login/captcha')) {
+    return send(envelope({ image: '', state: 'mock-state' }));
+  }
+  if (path.endsWith('/login/signin')) {
+    return send(envelope(token()));
+  }
+  if (path.endsWith('/login/mfa')) {
+    return send(failure('MFA_NOT_ENABLED'));
+  }
+  if (path.endsWith('/login/congress')) {
+    return send(envelope(token()));
+  }
   if (path.includes('/sign/logon/oauth20/authorize/')) {
     const provider = path.split('/').pop();
     return send(
@@ -118,6 +142,9 @@ const server = http.createServer(async (request, response) => {
   }
   if (path.endsWith('/sign/logout')) {
     state.remembered = false;
+    return send(envelope(null));
+  }
+  if (path.endsWith('/logout')) {
     return send(envelope(null));
   }
   if (path.endsWith('/sign/captcha')) {
