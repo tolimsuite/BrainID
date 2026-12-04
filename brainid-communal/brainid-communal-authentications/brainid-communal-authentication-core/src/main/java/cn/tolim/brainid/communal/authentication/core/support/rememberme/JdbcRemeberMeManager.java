@@ -81,7 +81,8 @@ public class JdbcRemeberMeManager extends AbstractRemeberMeManager {
                         remeberMe.setId(rs.getString(1));
                         remeberMe.setUserId(rs.getString(2));
                         remeberMe.setUsername(rs.getString(3));
-                        remeberMe.setLastLoginTime(rs.getDate(4));
+                        remeberMe.setLastLoginTime(rs.getTimestamp(4));
+                        remeberMe.setExpirationTime(rs.getTimestamp(5));
                         return remeberMe;
                     }
                 }, remeberMe.getId(), remeberMe.getUsername());

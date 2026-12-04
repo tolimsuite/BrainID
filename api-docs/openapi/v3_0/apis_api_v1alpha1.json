@@ -9197,16 +9197,6 @@
     "/apis/brainid.tolim.cn/v1alpha1/sign/logout" : {
       "get" : {
         "operationId" : "signLogout",
-        "parameters" : [
-          {
-            "in" : "query",
-            "name" : "currentUser",
-            "required" : true,
-            "schema" : {
-              "$ref" : "#/components/schemas/UserInfo"
-            }
-          }
-        ],
         "responses" : {
           "200" : {
             "content" : {
@@ -16924,6 +16914,21 @@
           },
           "inst" : {
             "$ref" : "#/components/schemas/InstitutionSummary"
+          },
+          "mfaEnabled" : {
+            "type" : "boolean"
+          },
+          "phoneLoginEnabled" : {
+            "type" : "boolean"
+          },
+          "qrEnabled" : {
+            "type" : "boolean"
+          },
+          "socialProviders" : {
+            "type" : "array",
+            "items" : {
+              "type" : "string"
+            }
           },
           "state" : {
             "type" : "string"

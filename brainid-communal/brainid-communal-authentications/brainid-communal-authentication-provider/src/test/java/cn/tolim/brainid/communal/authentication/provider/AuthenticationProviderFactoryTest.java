@@ -1,7 +1,10 @@
 package cn.tolim.brainid.communal.authentication.provider;
 
 import cn.tolim.brainid.communal.authentication.core.LoginCredential;
+import cn.tolim.brainid.communal.authentication.core.realm.AbstractAuthenticationRealm;
+import cn.tolim.brainid.communal.authentication.core.session.SessionManager;
 import cn.tolim.brainid.communal.authentication.provider.AbstractAuthenticationProvider.AuthType;
+import cn.tolim.brainid.communal.data.idm.entity.UserInfo;
 import org.junit.jupiter.api.Test;
 import org.springframework.security.authentication.BadCredentialsException;
 import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
@@ -9,6 +12,8 @@ import org.springframework.security.core.Authentication;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
+import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.when;
 
 class AuthenticationProviderFactoryTest {
 
@@ -63,6 +68,21 @@ class AuthenticationProviderFactoryTest {
                 new LoginCredential("alice", "secret", AuthType.NORMAL)))
                 .isInstanceOf(BadCredentialsException.class)
                 .hasMessage("Authentication failed");
+    }
+
+    @Test
+    void delegatesUserLookupsToInjectedRealm() {
+        AbstractAuthenticationRealm realm = mock(AbstractAuthenticationRealm.class);
+        SessionManager sessionManager = mock(SessionManager.class);
+        UserInfo user = new UserInfo();
+        user.setId("user-1");
+        when(realm.loadUserInfo("alice", "")).thenReturn(user);
+        when(realm.loadUserInfoById("user-1")).thenReturn(user);
+        AuthenticationProviderFactory factory =
+                new AuthenticationProviderFactory(realm, sessionManager);
+
+        assertThat(factory.loadUserInfo("alice", "")).isSameAs(user);
+        assertThat(factory.loadUserInfoById("user-1")).isSameAs(user);
     }
 
     private static final class StubAuthenticationProvider extends AbstractAuthenticationProvider {

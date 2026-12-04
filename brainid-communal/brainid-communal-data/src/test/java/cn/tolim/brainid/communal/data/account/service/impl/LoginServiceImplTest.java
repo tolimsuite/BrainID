@@ -151,6 +151,35 @@ class LoginServiceImplTest extends AbstractPostgresDataIntegrationTest {
                 .isEmpty();
     }
 
+    @Test
+    void findReturnsTheSingleMatchingUser() {
+        insertUser("user-unique", INST_ID, null, 1);
+
+        assertThat(loginService().find("user-unique", "")).isNotNull();
+        assertThat(loginService().find("user-unique", "").getUsername())
+                .isEqualTo("user-unique");
+    }
+
+    @Test
+    void findFailsClosedWhenTheLookupIsAmbiguousAcrossTenants() {
+        jdbcTemplate.update("""
+                insert into brainid_userinfo
+                    (id, username, password, decipherable, displayname, status,
+                     sortindex, instid)
+                values ('user-ambiguous-a', 'ambiguous', 'password', 'password',
+                        'Ambiguous A', 1, 1, ?)
+                """, INST_ID);
+        jdbcTemplate.update("""
+                insert into brainid_userinfo
+                    (id, username, password, decipherable, displayname, status,
+                     sortindex, instid)
+                values ('user-ambiguous-b', 'ambiguous', 'password', 'password',
+                        'Ambiguous B', 1, 1, ?)
+                """, OTHER_INST_ID);
+
+        assertThat(loginService().find("ambiguous", "")).isNull();
+    }
+
     private LoginServiceImpl loginService() {
         LoginServiceImpl loginService = new LoginServiceImpl();
         loginService.jdbcTemplate = jdbcTemplate;

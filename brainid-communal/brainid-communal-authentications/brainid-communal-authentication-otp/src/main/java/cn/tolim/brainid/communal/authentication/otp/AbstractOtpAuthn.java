@@ -72,6 +72,10 @@ public abstract class AbstractOtpAuthn {
         this.optTokenStore = optTokenStore;
     }
 
+    public AbstractOtpTokenStore getOptTokenStore() {
+        return optTokenStore;
+    }
+
     public void initPropertys() {
 
     }

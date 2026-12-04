@@ -3,32 +3,56 @@ package cn.tolim.brainid.sso.interactive;
 import cn.tolim.brainid.communal.authentication.core.SignPrincipal;
 import cn.tolim.brainid.communal.authentication.core.jwt.AuthJwt;
 import cn.tolim.brainid.communal.authentication.core.jwt.AuthTokenService;
+import cn.tolim.brainid.communal.authentication.core.realm.AbstractAuthenticationRealm;
+import cn.tolim.brainid.communal.authentication.core.session.SessionManager;
+import cn.tolim.brainid.communal.authentication.core.support.rememberme.AbstractRemeberMeManager;
+import cn.tolim.brainid.communal.authentication.core.support.rememberme.RemeberMe;
 import cn.tolim.brainid.communal.authentication.otp.AbstractOtpAuthn;
+import cn.tolim.brainid.communal.authentication.otp.ratelimit.OtpRateLimiter;
+import cn.tolim.brainid.communal.authentication.otp.sms.SmsOtpAuthn;
 import cn.tolim.brainid.communal.authentication.otp.sms.SmsOtpAuthnService;
+import cn.tolim.brainid.communal.authentication.otp.token.AbstractOtpTokenStore;
 import cn.tolim.brainid.communal.authentication.provider.AbstractAuthenticationProvider;
 import cn.tolim.brainid.communal.authentication.provider.AbstractAuthenticationProvider.AuthType;
+import cn.tolim.brainid.communal.authentication.provider.AuthenticationProviderFactory;
 import cn.tolim.brainid.communal.authentication.provider.support.cas.CasTrustLoginService;
 import cn.tolim.brainid.communal.authentication.provider.twofactor.TwoFactorAuthenticationProvider;
+import cn.tolim.brainid.communal.authentication.social.service.SocialSignOnProviderService;
 import cn.tolim.brainid.communal.core.config.ApplicationConfig;
+import cn.tolim.brainid.communal.core.config.LoginConfig;
 import cn.tolim.brainid.communal.core.error.ValidationException;
 import cn.tolim.brainid.communal.data.account.entity.ChangePassword;
+import cn.tolim.brainid.communal.data.common.entity.WebConstants;
 import cn.tolim.brainid.communal.data.idm.entity.UserInfo;
 import cn.tolim.brainid.communal.data.idm.service.UserInfoService;
+import cn.tolim.brainid.communal.data.organization.entity.Institutions;
+import cn.tolim.brainid.communal.data.social.entity.SocialsProvider;
+import cn.tolim.brainid.communal.data.social.entity.SocialsProviderLogin;
+import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.mockito.ArgumentCaptor;
+import org.springframework.http.HttpStatus;
+import org.springframework.mock.web.MockHttpServletRequest;
+import org.springframework.mock.web.MockHttpServletResponse;
 import org.springframework.security.authentication.BadCredentialsException;
 import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
 import org.springframework.security.core.Authentication;
-import org.springframework.http.HttpStatus;
+import org.springframework.web.context.request.RequestContextHolder;
+import org.springframework.web.context.request.ServletRequestAttributes;
 import org.springframework.web.server.ResponseStatusException;
 
+import jakarta.servlet.http.Cookie;
+
+import java.util.Date;
 import java.util.List;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyBoolean;
+import static org.mockito.ArgumentMatchers.anyInt;
+import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.never;
@@ -38,12 +62,19 @@ import static org.mockito.Mockito.when;
 
 class SignServiceTest {
 
+    private static final String CODE_SENT_MESSAGE =
+            "If the account exists, a verification code has been sent";
+
     private AuthTokenService authTokenService;
+    private ApplicationConfig applicationConfig;
     private AbstractAuthenticationProvider authenticationProvider;
     private TwoFactorAuthenticationProvider twoFactorAuthenticationProvider;
     private CasTrustLoginService casTrustLoginService;
     private SmsOtpAuthnService smsOtpAuthnService;
     private UserInfoService userInfoService;
+    private SocialSignOnProviderService socialSignOnProviderService;
+    private OtpRateLimiter otpRateLimiter;
+    private AbstractRemeberMeManager remeberMeManager;
     private SignService signService;
     private Authentication authentication;
     private AuthJwt authJwt;
@@ -51,27 +82,28 @@ class SignServiceTest {
     @BeforeEach
     void setUp() {
         authTokenService = mock(AuthTokenService.class);
+        applicationConfig = mock(ApplicationConfig.class);
         authenticationProvider = mock(AbstractAuthenticationProvider.class);
         twoFactorAuthenticationProvider = mock(TwoFactorAuthenticationProvider.class);
         casTrustLoginService = mock(CasTrustLoginService.class);
         smsOtpAuthnService = mock(SmsOtpAuthnService.class);
         userInfoService = mock(UserInfoService.class);
-        signService = new SignService(
-                authTokenService,
-                mock(ApplicationConfig.class),
-                authenticationProvider,
-                twoFactorAuthenticationProvider,
-                casTrustLoginService,
-                mock(SsoDtoMapper.class),
-                smsOtpAuthnService,
-                mock(cn.tolim.brainid.communal.authentication.core.support.rememberme
-                        .AbstractRemeberMeManager.class),
-                userInfoService);
+        socialSignOnProviderService = mock(SocialSignOnProviderService.class);
+        otpRateLimiter = mock(OtpRateLimiter.class);
+        when(otpRateLimiter.tryAcquire(anyString(), anyString(), anyInt(), anyInt()))
+                .thenReturn(true);
+        remeberMeManager = mock(AbstractRemeberMeManager.class);
+        signService = newSignService(authenticationProvider);
         authentication = new UsernamePasswordAuthenticationToken("alice", null);
         authJwt = new AuthJwt(
                 "ticket", "Bearer", "access", "refresh", 60, null,
                 "id", "name", "alice", "Alice", "alice@example.test",
                 "inst", "BrainID", 0, List.of());
+    }
+
+    @AfterEach
+    void tearDown() {
+        RequestContextHolder.resetRequestAttributes();
     }
 
     @Test
@@ -114,7 +146,8 @@ class SignServiceTest {
     }
 
     @Test
-    void publicSignInRejectsPasswordlessNormalAuthentication() {        when(authTokenService.validateJwtToken("state")).thenReturn(true);
+    void publicSignInRejectsPasswordlessNormalAuthentication() {
+        when(authTokenService.validateJwtToken("state")).thenReturn(true);
         when(authenticationProvider.authenticate(any()))
                 .thenThrow(new BadCredentialsException("Password is required"));
 
@@ -187,15 +220,15 @@ class SignServiceTest {
     }
 
     @Test
-    void passwordResetCodeRejectsUnknownAccount() {
+    void passwordResetCodeReturnsGenericMessageForUnknownAccount() {
         when(authTokenService.validateJwtToken("state")).thenReturn(true);
         when(authenticationProvider.loadUserInfo("nobody", "")).thenReturn(null);
 
         SignViews.Envelope<Void> result = signService.sendPasswordResetCode(
                 new SignViews.PasswordResetRequest("nobody", "state"));
 
-        assertThat(result.code()).isEqualTo(2);
-        assertThat(result.message()).isEqualTo("Account is not registered");
+        assertThat(result.code()).isZero();
+        assertThat(result.message()).isEqualTo(CODE_SENT_MESSAGE);
         verifyNoInteractions(smsOtpAuthnService);
     }
 
@@ -212,7 +245,66 @@ class SignServiceTest {
                 new SignViews.PasswordResetRequest("alice", "state"));
 
         assertThat(result.code()).isZero();
+        assertThat(result.message()).isEqualTo(CODE_SENT_MESSAGE);
         verify(otpAuthn).produce(user);
+    }
+
+    @Test
+    void passwordResetCodeHidesDeliveryFailure() {
+        when(authTokenService.validateJwtToken("state")).thenReturn(true);
+        when(authenticationProvider.loadUserInfo("alice", "")).thenReturn(user());
+        AbstractOtpAuthn otpAuthn = mock(AbstractOtpAuthn.class);
+        when(smsOtpAuthnService.getByInstId("inst")).thenReturn(otpAuthn);
+        when(otpAuthn.produce(any())).thenReturn(false);
+
+        SignViews.Envelope<Void> result = signService.sendPasswordResetCode(
+                new SignViews.PasswordResetRequest("alice", "state"));
+
+        assertThat(result.code()).isZero();
+        assertThat(result.message()).isEqualTo(CODE_SENT_MESSAGE);
+    }
+
+    @Test
+    void passwordResetCodeHonoursSharedRateLimit() {
+        when(authTokenService.validateJwtToken("state")).thenReturn(true);
+        when(otpRateLimiter.tryAcquire(eq("password_reset_send"), eq("alice"), eq(1), eq(60)))
+                .thenReturn(false);
+
+        SignViews.Envelope<Void> result = signService.sendPasswordResetCode(
+                new SignViews.PasswordResetRequest("alice", "state"));
+
+        assertThat(result.code()).isEqualTo(2);
+        assertThat(result.message()).isEqualTo("Please wait before requesting another code");
+        verify(authenticationProvider, never()).loadUserInfo(anyString(), anyString());
+    }
+
+    @Test
+    void mobileOtpReturnsGenericMessageForUnknownNumber() {
+        when(authTokenService.validateJwtToken("state")).thenReturn(true);
+        when(authenticationProvider.loadUserInfo("13800000000", "")).thenReturn(null);
+
+        SignViews.Envelope<Void> result = signService.sendMobileOtp(
+                new SignViews.OtpRequest("13800000000", "state"));
+
+        assertThat(result.code()).isZero();
+        assertThat(result.message()).isEqualTo(CODE_SENT_MESSAGE);
+        verifyNoInteractions(smsOtpAuthnService);
+    }
+
+    @Test
+    void mobileOtpSendsCodeForRegisteredNumber() {
+        when(authTokenService.validateJwtToken("state")).thenReturn(true);
+        when(authenticationProvider.loadUserInfo("13800000000", "")).thenReturn(user());
+        AbstractOtpAuthn otpAuthn = mock(AbstractOtpAuthn.class);
+        when(smsOtpAuthnService.getByInstId("inst")).thenReturn(otpAuthn);
+        when(otpAuthn.produce(any())).thenReturn(true);
+
+        SignViews.Envelope<Void> result = signService.sendMobileOtp(
+                new SignViews.OtpRequest("13800000000", "state"));
+
+        assertThat(result.code()).isZero();
+        assertThat(result.message()).isEqualTo(CODE_SENT_MESSAGE);
+        verify(otpAuthn).produce(any());
     }
 
     @Test
@@ -232,11 +324,43 @@ class SignServiceTest {
     }
 
     @Test
-    void resetPasswordUpdatesPasswordAfterValidCode() {
+    void resetPasswordHidesUnknownAccount() {
         when(authTokenService.validateJwtToken("state")).thenReturn(true);
-        when(authenticationProvider.loadUserInfo("alice", "")).thenReturn(user());
+        when(authenticationProvider.loadUserInfo("nobody", "")).thenReturn(null);
+
+        SignViews.Envelope<Void> result = signService.resetPassword(
+                confirm("nobody", "123456", "NewPassw0rd!", "NewPassw0rd!", "state"));
+
+        assertThat(result.code()).isEqualTo(2);
+        assertThat(result.message()).isEqualTo("Invalid verification code");
+        verifyNoInteractions(smsOtpAuthnService);
+    }
+
+    @Test
+    void resetPasswordHonoursSharedAttemptLimit() {
+        when(authTokenService.validateJwtToken("state")).thenReturn(true);
+        when(otpRateLimiter.tryAcquire(
+                eq("password_reset_attempt"), eq("alice"), eq(5), eq(300)))
+                .thenReturn(false);
+
+        SignViews.Envelope<Void> result = signService.resetPassword(
+                confirm("alice", "123456", "NewPassw0rd!", "NewPassw0rd!", "state"));
+
+        assertThat(result.code()).isEqualTo(2);
+        assertThat(result.message()).isEqualTo("Too many attempts. Please try again later");
+        verify(authenticationProvider, never()).loadUserInfo(anyString(), anyString());
+        verify(userInfoService, never()).changePassword(any(), anyBoolean());
+    }
+
+    @Test
+    void resetPasswordUpdatesPasswordAfterValidCode() {
+        UserInfo user = user();
+        when(authTokenService.validateJwtToken("state")).thenReturn(true);
+        when(authenticationProvider.loadUserInfo("alice", "")).thenReturn(user);
         AbstractOtpAuthn otpAuthn = mock(AbstractOtpAuthn.class);
+        AbstractOtpTokenStore tokenStore = mock(AbstractOtpTokenStore.class);
         when(smsOtpAuthnService.getByInstId("inst")).thenReturn(otpAuthn);
+        when(otpAuthn.getOptTokenStore()).thenReturn(tokenStore);
         when(otpAuthn.validate(any(UserInfo.class), eq("123456"))).thenReturn(true);
         when(userInfoService.changePassword(any(), eq(true))).thenReturn(true);
 
@@ -251,6 +375,8 @@ class SignServiceTest {
         assertThat(changePassword.getUserId()).isEqualTo("id");
         assertThat(changePassword.getInstId()).isEqualTo("inst");
         assertThat(changePassword.getPassword()).isEqualTo("NewPassw0rd!");
+        verify(tokenStore).invalidateAll(user);
+        verify(otpRateLimiter).reset("password_reset_attempt", "alice");
     }
 
     @Test
@@ -283,6 +409,56 @@ class SignServiceTest {
     }
 
     @Test
+    void optionsExposeLoginCapabilitiesForTheCurrentInstitution() {
+        LoginConfig loginConfig = new LoginConfig();
+        loginConfig.setMfa(true);
+        when(applicationConfig.getLoginConfig()).thenReturn(loginConfig);
+        when(authTokenService.genRandomJwt()).thenReturn("random-jwt");
+        MockHttpServletRequest request = new MockHttpServletRequest();
+        request.getSession().setAttribute(WebConstants.CURRENT_INST, institution());
+        RequestContextHolder.setRequestAttributes(
+                new ServletRequestAttributes(request, new MockHttpServletResponse()));
+        SocialsProvider wechat = new SocialsProvider();
+        wechat.setProvider("WeChatOpen");
+        SocialsProviderLogin socials =
+                new SocialsProviderLogin(List.of(wechat));
+        socials.setQrScan("wecom");
+        when(socialSignOnProviderService.loadSocials("inst")).thenReturn(socials);
+        when(smsOtpAuthnService.getByInstId("inst")).thenReturn(mock(SmsOtpAuthn.class));
+
+        SignViews.Envelope<SignViews.LoginOptions> result = signService.options();
+
+        assertThat(result.code()).isZero();
+        SignViews.LoginOptions options = result.data();
+        assertThat(options.state()).isEqualTo("random-jwt");
+        assertThat(options.mfaEnabled()).isTrue();
+        assertThat(options.phoneLoginEnabled()).isTrue();
+        assertThat(options.socialProviders()).containsExactly("wechatopen");
+        assertThat(options.qrEnabled()).isTrue();
+    }
+
+    @Test
+    void optionsWithoutInstitutionReportNoCapabilities() {
+        LoginConfig loginConfig = new LoginConfig();
+        loginConfig.setMfa(true);
+        when(applicationConfig.getLoginConfig()).thenReturn(loginConfig);
+        when(authTokenService.genRandomJwt()).thenReturn("random-jwt");
+        MockHttpServletRequest request = new MockHttpServletRequest();
+        RequestContextHolder.setRequestAttributes(
+                new ServletRequestAttributes(request, new MockHttpServletResponse()));
+
+        SignViews.Envelope<SignViews.LoginOptions> result = signService.options();
+
+        assertThat(result.code()).isZero();
+        SignViews.LoginOptions options = result.data();
+        assertThat(options.mfaEnabled()).isTrue();
+        assertThat(options.phoneLoginEnabled()).isFalse();
+        assertThat(options.socialProviders()).isEmpty();
+        assertThat(options.qrEnabled()).isFalse();
+        verifyNoInteractions(socialSignOnProviderService, smsOtpAuthnService);
+    }
+
+    @Test
     void createCongressRejectsNonAdministrator() {
         SignPrincipal principal = new SignPrincipal();
         principal.setRoleAdministrators(false);
@@ -308,6 +484,185 @@ class SignServiceTest {
 
         assertThat(result.code()).isZero();
         assertThat(result.data()).isEqualTo("congress-ticket");
+    }
+
+    @Test
+    void resetPasswordConfirmationWorksWithRealmBackedProviderFactory() {
+        UserInfo user = user();
+        when(authTokenService.validateJwtToken("state")).thenReturn(true);
+        AbstractAuthenticationRealm realm = mock(AbstractAuthenticationRealm.class);
+        when(realm.loadUserInfo("alice", "")).thenReturn(user);
+        AuthenticationProviderFactory provider =
+                new AuthenticationProviderFactory(realm, mock(SessionManager.class));
+        AbstractOtpAuthn otpAuthn = mock(AbstractOtpAuthn.class);
+        AbstractOtpTokenStore tokenStore = mock(AbstractOtpTokenStore.class);
+        when(smsOtpAuthnService.getByInstId("inst")).thenReturn(otpAuthn);
+        when(otpAuthn.getOptTokenStore()).thenReturn(tokenStore);
+        when(otpAuthn.validate(any(UserInfo.class), eq("123456"))).thenReturn(true);
+        when(userInfoService.changePassword(any(), eq(true))).thenReturn(true);
+
+        SignViews.Envelope<Void> result = newSignService(provider).resetPassword(
+                confirm("alice", "123456", "NewPassw0rd!", "NewPassw0rd!", "state"));
+
+        assertThat(result.code()).isZero();
+        verify(userInfoService).changePassword(any(ChangePassword.class), eq(true));
+        verify(tokenStore).invalidateAll(user);
+    }
+
+    @Test
+    void passwordResetCodeDispatchWorksWithRealmBackedProviderFactory() {
+        UserInfo user = user();
+        when(authTokenService.validateJwtToken("state")).thenReturn(true);
+        AbstractAuthenticationRealm realm = mock(AbstractAuthenticationRealm.class);
+        when(realm.loadUserInfo("alice", "")).thenReturn(user);
+        AuthenticationProviderFactory provider =
+                new AuthenticationProviderFactory(realm, mock(SessionManager.class));
+        AbstractOtpAuthn otpAuthn = mock(AbstractOtpAuthn.class);
+        when(smsOtpAuthnService.getByInstId("inst")).thenReturn(otpAuthn);
+        when(otpAuthn.produce(user)).thenReturn(true);
+
+        SignViews.Envelope<Void> result = newSignService(provider).sendPasswordResetCode(
+                new SignViews.PasswordResetRequest("alice", "state"));
+
+        assertThat(result.code()).isZero();
+        assertThat(result.message()).isEqualTo(CODE_SENT_MESSAGE);
+        verify(otpAuthn).produce(user);
+    }
+
+    @Test
+    void rememberMeLoadsUserByStoredUserId() throws Exception {
+        RemeberMe rememberMe = new RemeberMe();
+        rememberMe.setId("remember-me-id");
+        rememberMe.setUserId("id");
+        rememberMe.setUsername("alice");
+        rememberMe.setExpirationTime(new Date(System.currentTimeMillis() + 60_000));
+        when(remeberMeManager.resolve("remember-token")).thenReturn(rememberMe);
+        UserInfo user = user();
+        when(authenticationProvider.loadUserInfoById("id")).thenReturn(user);
+        when(authenticationProvider.createOnlineTicket(any(), eq(user)))
+                .thenReturn((UsernamePasswordAuthenticationToken) authentication);
+        when(authTokenService.genAuthJwt(authentication)).thenReturn(authJwt);
+        MockHttpServletRequest request = new MockHttpServletRequest();
+        request.setCookies(new Cookie("BRAINID_REMEMBER_ME", "remember-token"));
+        RequestContextHolder.setRequestAttributes(
+                new ServletRequestAttributes(request, new MockHttpServletResponse()));
+
+        SignViews.Envelope<SignViews.Token> result = signService.rememberMe(request);
+
+        assertThat(result.code()).isZero();
+        verify(authenticationProvider).loadUserInfoById("id");
+        verify(authenticationProvider, never()).loadUserInfo(anyString(), anyString());
+    }
+
+    @Test
+    void rememberMeWithoutStoredUserIdReturnsEmptySuccess() throws Exception {
+        RemeberMe rememberMe = new RemeberMe();
+        rememberMe.setId("remember-me-id");
+        rememberMe.setUsername("alice");
+        rememberMe.setExpirationTime(new Date(System.currentTimeMillis() + 60_000));
+        when(remeberMeManager.resolve("remember-token")).thenReturn(rememberMe);
+        MockHttpServletRequest request = new MockHttpServletRequest();
+        request.setCookies(new Cookie("BRAINID_REMEMBER_ME", "remember-token"));
+
+        SignViews.Envelope<SignViews.Token> result = signService.rememberMe(request);
+
+        assertThat(result.code()).isZero();
+        assertThat(result.data()).isNull();
+        verify(authenticationProvider, never()).loadUserInfo(anyString(), anyString());
+        verify(authenticationProvider, never()).createOnlineTicket(any(), any());
+    }
+
+    @Test
+    void rememberMeWithoutCookieReturnsEmptySuccess() {
+        SignViews.Envelope<SignViews.Token> result =
+                signService.rememberMe(new MockHttpServletRequest());
+
+        assertThat(result.code()).isZero();
+        assertThat(result.data()).isNull();
+        verifyNoInteractions(remeberMeManager);
+    }
+
+    @Test
+    void expiredRememberMeReturnsEmptySuccess() throws Exception {
+        RemeberMe rememberMe = new RemeberMe();
+        rememberMe.setId("remember-me-id");
+        rememberMe.setUserId("id");
+        rememberMe.setUsername("alice");
+        rememberMe.setExpirationTime(new Date(System.currentTimeMillis() - 1_000));
+        when(remeberMeManager.resolve("remember-token")).thenReturn(rememberMe);
+        MockHttpServletRequest request = new MockHttpServletRequest();
+        request.setCookies(new Cookie("BRAINID_REMEMBER_ME", "remember-token"));
+
+        SignViews.Envelope<SignViews.Token> result = signService.rememberMe(request);
+
+        assertThat(result.code()).isZero();
+        assertThat(result.data()).isNull();
+        verify(authenticationProvider, never()).createOnlineTicket(any(), any());
+    }
+
+    @Test
+    void rememberMePropagatesUnexpectedFailures() throws Exception {
+        when(remeberMeManager.resolve("remember-token"))
+                .thenThrow(new IllegalStateException("database unavailable"));
+        MockHttpServletRequest request = new MockHttpServletRequest();
+        request.setCookies(new Cookie("BRAINID_REMEMBER_ME", "remember-token"));
+
+        assertThatThrownBy(() -> signService.rememberMe(request))
+                .isInstanceOf(IllegalStateException.class)
+                .hasMessage("Remember-me login failed");
+    }
+
+    @Test
+    void clearRememberMeWithoutCurrentUserStillRemovesRecordAndCookie() throws Exception {
+        RemeberMe rememberMe = new RemeberMe();
+        rememberMe.setId("remember-me-id");
+        rememberMe.setUsername("alice");
+        when(remeberMeManager.resolve("remember-token")).thenReturn(rememberMe);
+        MockHttpServletRequest request = new MockHttpServletRequest();
+        request.setCookies(new Cookie("BRAINID_REMEMBER_ME", "remember-token"));
+        MockHttpServletResponse response = new MockHttpServletResponse();
+        RequestContextHolder.setRequestAttributes(new ServletRequestAttributes(request, response));
+
+        signService.clearRememberMe(null);
+
+        verify(remeberMeManager).remove("alice");
+        assertThat(response.getHeader("Set-Cookie")).containsIgnoringCase("max-age=0");
+    }
+
+    @Test
+    void clearRememberMeWithoutCurrentUserIgnoresUnreadableCookie() throws Exception {
+        when(remeberMeManager.resolve("broken-token"))
+                .thenThrow(new IllegalArgumentException("bad token"));
+        MockHttpServletRequest request = new MockHttpServletRequest();
+        request.setCookies(new Cookie("BRAINID_REMEMBER_ME", "broken-token"));
+        MockHttpServletResponse response = new MockHttpServletResponse();
+        RequestContextHolder.setRequestAttributes(new ServletRequestAttributes(request, response));
+
+        signService.clearRememberMe(null);
+
+        verify(remeberMeManager, never()).remove(anyString());
+        assertThat(response.getHeader("Set-Cookie")).containsIgnoringCase("max-age=0");
+    }
+
+    private SignService newSignService(AbstractAuthenticationProvider provider) {
+        return new SignService(
+                authTokenService,
+                applicationConfig,
+                provider,
+                twoFactorAuthenticationProvider,
+                casTrustLoginService,
+                mock(SsoDtoMapper.class),
+                smsOtpAuthnService,
+                remeberMeManager,
+                userInfoService,
+                socialSignOnProviderService,
+                otpRateLimiter);
+    }
+
+    private static Institutions institution() {
+        Institutions institution = new Institutions();
+        institution.setId("inst");
+        return institution;
     }
 
     private static UserInfo user() {

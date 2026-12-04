@@ -1,6 +1,8 @@
 package cn.tolim.brainid.communal.authentication.provider;
 
 import cn.tolim.brainid.communal.authentication.core.LoginCredential;
+import cn.tolim.brainid.communal.authentication.core.realm.AbstractAuthenticationRealm;
+import cn.tolim.brainid.communal.authentication.core.session.SessionManager;
 import org.springframework.security.authentication.BadCredentialsException;
 import org.springframework.security.core.Authentication;
 
@@ -11,6 +13,16 @@ public class AuthenticationProviderFactory extends AbstractAuthenticationProvide
 
     private final ConcurrentHashMap<String, AbstractAuthenticationProvider> providers =
             new ConcurrentHashMap<>();
+
+    public AuthenticationProviderFactory() {
+    }
+
+    public AuthenticationProviderFactory(
+            AbstractAuthenticationRealm authenticationRealm,
+            SessionManager sessionManager) {
+        this.authenticationRealm = authenticationRealm;
+        this.sessionManager = sessionManager;
+    }
 
     @Override
     public Authentication authenticate(LoginCredential authentication) {

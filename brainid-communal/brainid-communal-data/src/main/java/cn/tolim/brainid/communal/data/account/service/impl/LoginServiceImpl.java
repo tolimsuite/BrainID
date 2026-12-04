@@ -157,7 +157,16 @@ public class LoginServiceImpl implements LoginService {
             listUserInfo = findByUsernameOrMobileOrEmail(username, password);
         }
         _logger.debug("load UserInfo : {}", listUserInfo);
-        return (CollectionUtils.isNotEmpty(listUserInfo) ? listUserInfo.get(0) : null);
+        if (CollectionUtils.isEmpty(listUserInfo)) {
+            return null;
+        }
+        if (listUserInfo.size() > 1) {
+            // Refuse ambiguous cross-tenant lookups instead of guessing the first row.
+            _logger.error("Ambiguous login lookup for account '{}' returned {} users; "
+                    + "authentication is refused", username, listUserInfo.size());
+            return null;
+        }
+        return listUserInfo.get(0);
     }
 
     @Override

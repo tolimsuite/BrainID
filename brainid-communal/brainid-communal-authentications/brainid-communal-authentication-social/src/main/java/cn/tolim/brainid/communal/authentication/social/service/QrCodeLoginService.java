@@ -5,13 +5,12 @@ import cn.tolim.brainid.communal.authentication.social.model.QrCodeViews;
 import cn.tolim.brainid.communal.authentication.social.oauth.request.AuthRequest;
 import cn.tolim.brainid.communal.core.api.ApiVersion;
 import cn.tolim.brainid.communal.core.id.uuid.UUID;
+import cn.tolim.brainid.communal.crypto.CryptoFacade;
 import cn.tolim.brainid.communal.datasource.cache.contract.MomentaryService;
 import org.apache.commons.lang3.StringUtils;
 
 import java.io.Serial;
 import java.io.Serializable;
-import java.nio.charset.StandardCharsets;
-import java.security.MessageDigest;
 import java.security.SecureRandom;
 import java.util.Base64;
 import java.util.Locale;
@@ -132,9 +131,7 @@ public class QrCodeLoginService {
         if (StringUtils.isBlank(expected) || StringUtils.isBlank(actual)) {
             return false;
         }
-        return MessageDigest.isEqual(
-                expected.getBytes(StandardCharsets.UTF_8),
-                actual.getBytes(StandardCharsets.UTF_8));
+        return CryptoFacade.constantTimeEquals(expected, actual);
     }
 
     private QrCodeSession get(String ticket) {
