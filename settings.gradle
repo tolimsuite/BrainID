@@ -35,7 +35,7 @@ include 'brainid-communal:brainid-communal-protocol:brainid-communal-protocol-to
 include 'api-docs'
 include 'brainid-mgpt'
 include 'brainid-gateway'
-include 'brainid-oauth'
+include 'brainid-sso'
 
 include 'brainid-platform:brainid-platform-sdk-core'
 include 'brainid-platform:brainid-platform-sdk-sso'
