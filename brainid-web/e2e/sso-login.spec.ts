@@ -2,16 +2,24 @@ import { expect, test, type Page } from '@playwright/test';
 
 const ssoBaseUrl = process.env.E2E_BASE_URL;
 const mgptBaseUrl = process.env.E2E_MGPT_BASE_URL ?? 'http://localhost:4201';
+const portalBaseUrl = process.env.E2E_PORTAL_BASE_URL ?? 'http://localhost:4202';
 
 const UNTRUSTED_REDIRECT_MESSAGE =
   'The sign-in redirect address is not trusted. Start sign-in from your application again.';
+
+function isPortalUrl(url: URL): boolean {
+  const portal = new URL(portalBaseUrl);
+  return (
+    url.origin === portal.origin && (url.pathname === '/login/callback' || url.pathname === '/')
+  );
+}
 
 async function disableRememberMe(page: Page) {
   await page.route('**/sign/login/remember', (route) =>
     route.fulfill({
       status: 200,
       contentType: 'application/json',
-      body: JSON.stringify({ code: 2, message: 'No remembered session', data: null })
+      body: JSON.stringify({ code: 0, message: 'ok', data: null })
     })
   );
 }
@@ -30,7 +38,7 @@ test.describe('SSO portal authentication', () => {
     }
   });
 
-  test('signs in and shows the success screen when no redirect target is supplied', async ({
+  test('redirects to the application portal when no redirect target is supplied', async ({
     page
   }) => {
     await page.goto(`${ssoBaseUrl}/login`);
@@ -40,8 +48,7 @@ test.describe('SSO portal authentication', () => {
     await fillCredentials(page);
     await page.getByRole('button', { name: 'Sign in' }).click();
 
-    await expect(page).toHaveURL(/\/login\/success$/);
-    await expect(page.getByText('Signed in successfully')).toBeVisible();
+    await expect(page).toHaveURL((url) => isPortalUrl(url));
   });
 
   test('keeps the sign-in form and shows the failure when credentials are rejected', async ({
@@ -59,9 +66,7 @@ test.describe('SSO portal authentication', () => {
 
   test('asks for the second factor before completing sign-in', async ({ page }) => {
     await page.goto(`${ssoBaseUrl}/login`);
-    const mfaRequest = page.waitForRequest((request) =>
-      request.url().includes('/sign/login/mfa')
-    );
+    const mfaRequest = page.waitForRequest((request) => request.url().includes('/sign/login/mfa'));
 
     await fillCredentials(page, 'mfa');
     await page.getByRole('button', { name: 'Sign in' }).click();
@@ -78,13 +83,10 @@ test.describe('SSO portal authentication', () => {
       otpCaptcha: '123456'
     });
 
-    await expect(page).toHaveURL(/\/login\/success$/);
-    await expect(page.getByText('Signed in successfully')).toBeVisible();
+    await expect(page).toHaveURL((url) => isPortalUrl(url));
   });
 
-  test('requests the server sign-out and confirms it without a local session', async ({
-    page
-  }) => {
+  test('requests the server sign-out and confirms it without a local session', async ({ page }) => {
     await page.addInitScript(() => {
       localStorage.clear();
       sessionStorage.clear();
