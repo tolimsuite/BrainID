@@ -2,6 +2,8 @@ import { createContext, useContext, useMemo, useState, type ReactNode } from 're
 
 import type { BrainIdSession } from '@brainid/authentication';
 
+import { authClient } from '../utils/client';
+
 type SessionContextValue = {
   session: BrainIdSession | null;
   setSession: (session: BrainIdSession) => void;
@@ -11,7 +13,7 @@ type SessionContextValue = {
 const SessionContext = createContext<SessionContextValue | null>(null);
 
 export function SessionProvider({ children }: { children: ReactNode }) {
-  const [session, setSessionState] = useState<BrainIdSession | null>(null);
+  const [session, setSessionState] = useState<BrainIdSession | null>(() => authClient.session());
 
   const value = useMemo<SessionContextValue>(
     () => ({

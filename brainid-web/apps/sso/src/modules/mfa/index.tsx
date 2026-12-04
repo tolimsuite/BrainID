@@ -8,7 +8,7 @@ import { ShieldCheckIcon } from 'lucide-react';
 import { authClient } from '../../utils/client';
 import { useSession } from '../../context/session';
 import { useFinishLogin } from '../../hooks/use-finish-login';
-import { AuthShell } from '../../components/auth-shell';
+import { SsoShell } from '../../components/sso-shell';
 import { useI18n } from '../../i18n';
 import { describeError } from '../../utils/errors';
 
@@ -63,7 +63,7 @@ export function MfaPage() {
   }
 
   return (
-    <AuthShell>
+    <SsoShell>
       <div className="space-y-6">
         <div className="flex flex-col items-center gap-3 text-center">
           <span className="grid size-12 place-items-center rounded-2xl bg-brand-soft text-brand">
@@ -120,6 +120,6 @@ export function MfaPage() {
           {t('mfa.back')}
         </Button>
       </div>
-    </AuthShell>
+    </SsoShell>
   );
 }

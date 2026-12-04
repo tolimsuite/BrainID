@@ -1,41 +1,63 @@
 # BrainID 前端建设方案
 
-| 项目 | 内容 |
-| --- | --- |
-| 文档版本 | v1.22 |
-| 状态 | 草案（Draft） |
-| 日期 | 2026-12-03 |
-| 适用版本 | BrainID 0.1.x |
-| 读者 | 前端、后端、测试、运维、架构评审 |
+| 项目     | 内容                             |
+| -------- | -------------------------------- |
+| 文档版本 | v1.22                            |
+| 状态     | 草案（Draft）                    |
+| 日期     | 2026-12-03                       |
+| 适用版本 | BrainID 0.1.x                    |
+| 读者     | 前端、后端、测试、运维、架构评审 |
 
 修订记录：
 
-| 版本 | 日期 | 说明 |
-| --- | --- | --- |
-| v1.0 | 2026-12-03 | 初稿，框架选型为 Angular 22 + NG-ZORRO |
-| v1.1 | 2026-12-03 | UI 组件基座确定为 shadcn/ui，框架相应调整为 React 19 + Vite |
-| v1.2 | 2026-12-03 | 新增动效分层约束：微交互用 tw-animate-css / Tailwind transition，编排级动画用 motion |
-| v1.3 | 2026-12-03 | UI 包命名为 `share-ui`，npm 包名 `@brainid/share-ui` |
-| v1.4 | 2026-12-03 | 样式源码改为 SCSS，构建链路为 Sass → postcss-import → Tailwind |
-| v1.5 | 2026-12-03 | 新增 Playwright E2E 骨架与 ECharts 图表基座 |
-| v1.6 | 2026-12-03 | 搭建 apps/sso 与 apps/mgpt 最小可运行骨架 |
-| v1.7 | 2026-12-03 | 实现 SSO 登录、验证码、MFA、信任票据、登出与错误页 |
-| v1.8 | 2026-12-03 | 新增统一扫码登录（企业微信/飞书/钉钉）与单二维码 UI |
-| v1.9 | 2026-12-03 | 通知与提醒统一使用 share-ui 右上角 toast，移除内联横幅 |
-| v1.10 | 2026-12-03 | 通知改用 shadcn 官方 Sonner 组件与 API |
-| v1.11 | 2026-12-03 | 登录页改为左右分栏品牌布局，支持账号/扫码模式切换 |
-| v1.12 | 2026-12-03 | 登录页增加账密/邮箱/手机 tabs 与分步登录，新增手机验证码接口 |
-| v1.13 | 2026-12-03 | 登录页改为顶部导航、左侧品牌区、右侧二维码+表单双栏卡片 |
-| v1.14 | 2026-12-03 | 二维码失败态改为遮罩+刷新；取消分步登录，改回单页表单 |
-| v1.15 | 2026-12-03 | 其他登录方式按钮跳转 provider 授权页，新增社交回调落地页 |
-| v1.16 | 2026-12-03 | 实现记住我：HttpOnly Cookie、自动登录接口、登出清理 |
-| v1.17 | 2026-12-03 | shadcn/ui 固定使用 preset b1Yobvg0G（ui-sdk、ui-sdk-nova、mist） |
-| v1.18 | 2026-12-04 | 现有 share-ui 组件按 preset 重新生成迁移（Button/Input/Label/Checkbox/Card/Tabs/Field/Skeleton/Separator），移除 Radix 依赖 |
-| v1.19 | 2026-12-04 | SSO 路由由 react-router 迁移到 TanStack Router（代码式路由树、字符串保真搜索参数） |
-| v1.20 | 2026-12-04 | 登录页左侧改为安全/多租户/单点特性介绍；新增忘记密码：邮箱/短信 OTP 验证后重置，接口 `/sign/login/password/send|reset` |
-| v1.21 | 2026-12-04 | 动效引擎改为 GSAP（移除 motion），新增顶部导航进度条；SSO 源码按 modules/routes/components 目录重构 |
-| v1.22 | 2026-12-04 | 过渡动效重构：页面淡入+缩放（页头/页脚不动）、Tab 按方向水平滑入、二维码/遮罩渐显与缩放 |
-| v1.23 | 2026-12-04 | 搭建 mgpt 管理控制台骨架；管理台接入 SSO 统一登录（一次性 congress 票据换取 Bearer 令牌），移除本地登录表单 |
+| 版本  | 日期       | 说明                                                                                                                                        |
+| ----- | ---------- | ------------------------------------------------------------------------------------------------------------------------------------------- |
+| v1.0  | 2026-12-03 | 初稿，框架选型为 Angular 22 + NG-ZORRO                                                                                                      |
+| v1.1  | 2026-12-03 | UI 组件基座确定为 shadcn/ui，框架相应调整为 React 19 + Vite                                                                                 |
+| v1.2  | 2026-12-03 | 新增动效分层约束：微交互用 tw-animate-css / Tailwind transition，编排级动画用 motion                                                        |
+| v1.3  | 2026-12-03 | UI 包命名为 `share-ui`，npm 包名 `@brainid/share-ui`                                                                                        |
+| v1.4  | 2026-12-03 | 样式源码改为 SCSS，构建链路为 Sass → postcss-import → Tailwind                                                                              |
+| v1.5  | 2026-12-03 | 新增 Playwright E2E 骨架与 ECharts 图表基座                                                                                                 |
+| v1.6  | 2026-12-03 | 搭建 apps/sso 与 apps/mgpt 最小可运行骨架                                                                                                   |
+| v1.7  | 2026-12-03 | 实现 SSO 登录、验证码、MFA、信任票据、登出与错误页                                                                                          |
+| v1.8  | 2026-12-03 | 新增统一扫码登录（企业微信/飞书/钉钉）与单二维码 UI                                                                                         |
+| v1.9  | 2026-12-03 | 通知与提醒统一使用 share-ui 右上角 toast，移除内联横幅                                                                                      |
+| v1.10 | 2026-12-03 | 通知改用 shadcn 官方 Sonner 组件与 API                                                                                                      |
+| v1.11 | 2026-12-03 | 登录页改为左右分栏品牌布局，支持账号/扫码模式切换                                                                                           |
+| v1.12 | 2026-12-03 | 登录页增加账密/邮箱/手机 tabs 与分步登录，新增手机验证码接口                                                                                |
+| v1.13 | 2026-12-03 | 登录页改为顶部导航、左侧品牌区、右侧二维码+表单双栏卡片                                                                                     |
+| v1.14 | 2026-12-03 | 二维码失败态改为遮罩+刷新；取消分步登录，改回单页表单                                                                                       |
+| v1.15 | 2026-12-03 | 其他登录方式按钮跳转 provider 授权页，新增社交回调落地页                                                                                    |
+| v1.16 | 2026-12-03 | 实现记住我：HttpOnly Cookie、自动登录接口、登出清理                                                                                         |
+| v1.17 | 2026-12-03 | shadcn/ui 固定使用 preset b1Yobvg0G（ui-sdk、ui-sdk-nova、mist）                                                                            |
+| v1.18 | 2026-12-04 | 现有 share-ui 组件按 preset 重新生成迁移（Button/Input/Label/Checkbox/Card/Tabs/Field/Skeleton/Separator），移除 Radix 依赖                 |
+| v1.19 | 2026-12-04 | SSO 路由由 react-router 迁移到 TanStack Router（代码式路由树、字符串保真搜索参数）                                                          |
+| v1.20 | 2026-12-04 | 登录页左侧改为安全/多租户/单点特性介绍；新增忘记密码：邮箱/短信 OTP 验证后重置，接口 `/sign/login/password/send                             | reset` |
+| v1.21 | 2026-12-04 | 动效引擎改为 GSAP（移除 motion），新增顶部导航进度条；SSO 源码按 modules/routes/components 目录重构                                         |
+| v1.22 | 2026-12-04 | 过渡动效重构：页面淡入+缩放（页头/页脚不动）、Tab 按方向水平滑入、二维码/遮罩渐显与缩放                                                     |
+| v1.23 | 2026-12-04 | 搭建 mgpt 管理控制台骨架；管理台接入 SSO 统一登录（一次性 congress 票据换取 Bearer 令牌），移除本地登录表单                                 |
+| v1.24 | 2026-12-04 | mgpt 控制台布局采用 shadcn sidebar-08 风格：inset 侧边栏、可折叠分组菜单、面包屑内容区与移动端 Sheet 导航                                   |
+| v1.25 | 2026-12-04 | 修复 SSO 社交登录回跳丢失 redirect_uri/handoff 参数；调整「其他登录方式」文字与图标间距                                                     |
+| v1.26 | 2026-12-04 | mgpt 侧边栏按「概览/控制/其他」分组重构：身份管控、权限管控、访问控制、配置信息、日志审计采用二级菜单                                       |
+| v1.27 | 2026-12-04 | mgpt 会话改为 sessionStorage 持久化，刷新页面保持登录状态                                                                                   |
+| v1.28 | 2026-12-04 | 开发 mgpt 仪表盘：接入 Dashboard 统计与报表接口，新增 Badge/Progress 组件与 ECharts 图表卡片                                                |
+| v1.29 | 2026-12-04 | 组织列表与上级组织选择均改为树形展示，并补充组织列表、组织树及增删改 mock 接口                                                              |
+| v1.30 | 2026-12-04 | 开发用户管理页面：用户列表、搜索筛选、分页、新建/编辑/删除、批量添加与批量启用/停用/删除及 mock 数据                                        |
+| v1.31 | 2026-12-04 | 开发用户组页面：用户组列表、搜索筛选、分页、新建/编辑/删除及 mock 数据                                                                      |
+| v1.32 | 2026-12-04 | 开发用户组成员页面：按用户组筛选成员、添加/移除成员及 mock 数据                                                                             |
+| v1.33 | 2026-12-04 | 开发应用管理页面：应用列表、搜索筛选、分页、新建/编辑/删除及 mock 数据                                                                      |
+| v1.34 | 2026-12-04 | 开发角色页面：角色列表、搜索筛选、分页、新建/编辑/删除、角色成员管理及 mock 数据                                                            |
+| v1.35 | 2026-12-04 | 开发权限目录页面：按应用筛选权限资源、搜索/类型筛选、新建/编辑/删除及 mock 数据                                                             |
+| v1.36 | 2026-12-04 | 开发数据策略页面：按应用/数据集筛选、分页、新建/编辑/删除、访问条件与列脱敏配置、JSON 行过滤、策略校验及 mock 数据                          |
+| v1.37 | 2026-12-04 | 开发访问控制页面：按主体类型（全部/用户组/用户/组织）查看应用访问、组织下级继承、搜索分页、批量添加授权与移除，适配 legacy 信封及 mock 数据 |
+| v1.38 | 2026-12-04 | 开发会话管理页面：在线会话列表、用户名搜索、登录方式筛选、分页、强制下线及 mock 数据                                                        |
+| v1.39 | 2026-12-04 | 开发机构配置与存储配置页面：机构基础/联系/地址/品牌信息编辑、Logo 预览；对象存储 OSS/MinIO/S3 表单、连接测试与 mock 契约（后端接口待接入）  |
+| v1.40 | 2026-12-04 | 开发同步器管理与连接器管理页面：同步器列表/筛选/分页、新建/编辑/删除、立即同步；连接器列表/筛选/分页、新建/编辑/删除与即时开户开关，及 mock 数据 |
+| v1.41 | 2026-12-04 | 开发社交服务与 LDAP 配置页面：社交渠道列表/筛选/分页、凭据与登录页展示配置、扫码渠道开关；LDAP 产品/连接/映射/TLS 表单与连接测试，及 mock 数据 |
+| v1.42 | 2026-12-04 | 开发邮箱配置、短信服务与密码策略页面：SMTP 服务器/发件账号表单；阿里云/腾讯云/网易云信/邮件多渠道参数与条件字段；密码长度/字符/复杂度/锁定与有效期策略，及 mock 数据 |
+| v1.43 | 2026-12-04 | 开发登录/访问/同步器/连接器/系统日志页面：共用审计日志列表组件（关键词、日期范围、结果筛选、分页），系统日志 JSON 详情弹窗，及 mock 数据 |
+| v1.44 | 2026-12-04 | 日志页日期筛选改为基础组件：通过 shadcn CLI 新增 calendar/popover，share-ui 新增 DateRangePicker 组合替换原生 input[type=date] |
+| v1.45 | 2026-12-04 | 日期范围选择器中文适配：改用标题式月份 caption（去除换行错位），中文使用单字星期与纯数字日期格子 |
 
 ---
 
@@ -101,23 +123,23 @@ BrainID 目前已经具备完整的后端能力，但缺少用户界面：
 
 ## 3. 技术选型
 
-| 层次 | 选型 |
-| --- | --- |
-| 框架 | React 19 + Vite，函数组件 + Hooks |
-| UI | **shadcn/ui** 固定预设 `b1Yobvg0G`（`ui-sdk` 基座、`ui-sdk-nova`、`mist`），组件源码内置于 `packages/share-ui` |
-| 路由 | TanStack Router（代码式路由树，SSO 搜索参数按原始字符串解析与序列化） |
-| 状态 | TanStack Query 管理服务端状态，Zustand 管理轻量客户端状态 |
-| 样式 | SCSS（Sass）+ Tailwind CSS + CSS Variables Design Token |
-| 动效 | **GSAP**（`gsap` + `@gsap/react` `useGSAP`）：路由/页面过渡、Tab 切换、状态渐显、进度动画；preset 控件的 hover/focus 微反馈保留 Tailwind transition |
-| 图表 | ECharts 6，由 `@brainid/share-ui` 的 `EChart` 统一封装 |
-| 构建 | Vite |
-| 包管理 | npm workspaces（Node.js 24 自带 npm） |
-| 运行时 | Node.js 24 LTS |
-| 语言 | TypeScript strict |
-| 单测 | Vitest |
-| E2E | Playwright（`e2e/`，`E2E_BASE_URL` 驱动） |
-| 规范 | ESLint + Prettier + Stylelint + Husky + lint-staged |
-| API 客户端 | OpenAPI Generator CLI（`typescript-axios`） |
+| 层次       | 选型                                                                                                                                                |
+| ---------- | --------------------------------------------------------------------------------------------------------------------------------------------------- |
+| 框架       | React 19 + Vite，函数组件 + Hooks                                                                                                                   |
+| UI         | **shadcn/ui** 固定预设 `b1Yobvg0G`（`ui-sdk` 基座、`ui-sdk-nova`、`mist`），组件源码内置于 `packages/share-ui`                                      |
+| 路由       | TanStack Router（代码式路由树，SSO 搜索参数按原始字符串解析与序列化）                                                                               |
+| 状态       | TanStack Query 管理服务端状态，Zustand 管理轻量客户端状态                                                                                           |
+| 样式       | SCSS（Sass）+ Tailwind CSS + CSS Variables Design Token                                                                                             |
+| 动效       | **GSAP**（`gsap` + `@gsap/react` `useGSAP`）：路由/页面过渡、Tab 切换、状态渐显、进度动画；preset 控件的 hover/focus 微反馈保留 Tailwind transition |
+| 图表       | ECharts 6，由 `@brainid/share-ui` 的 `EChart` 统一封装                                                                                              |
+| 构建       | Vite                                                                                                                                                |
+| 包管理     | npm workspaces（Node.js 24 自带 npm）                                                                                                               |
+| 运行时     | Node.js 24 LTS                                                                                                                                      |
+| 语言       | TypeScript strict                                                                                                                                   |
+| 单测       | Vitest                                                                                                                                              |
+| E2E        | Playwright（`e2e/`，`E2E_BASE_URL` 驱动）                                                                                                           |
+| 规范       | ESLint + Prettier + Stylelint + Husky + lint-staged                                                                                                 |
+| API 客户端 | OpenAPI Generator CLI（`typescript-axios`）                                                                                                         |
 
 选择 React + shadcn/ui 的理由：
 
@@ -308,16 +330,16 @@ POST /apis/brainid.tolim.cn/v1alpha1/access/session/terminate
 
 ### 5.3 Token 策略
 
-| 项 | 方案 |
-| --- | --- |
-| access token | 保存在内存，不写 `localStorage` |
-| refresh token | 优先存放于 `HttpOnly + Secure + SameSite` Cookie，由同源 BFF 或网关代理刷新 |
-| 记住我 | 登录成功且未处于 MFA 待验证时下发 `BRAINID_REMEMBER_ME` HttpOnly Cookie（`Secure`、`SameSite=Lax`、默认 7 天）；`/sign/login/remember` 自动登录，登出清除 Cookie 与 `brainid_remember_me` 记录 |
-| 刷新 | 单飞（single-flight），并发 401 只触发一次刷新 |
-| 轮换 | 使用后端已有的 refresh token 轮换与重用检测 |
-| 登出 | 调用后端登出、清除内存与 Cookie、清理路由状态 |
-| URL 安全 | 禁止把 token 放入 URL；`redirect_uri` 必须白名单校验 |
-| 公共客户端 | OAuth 使用 Authorization Code + PKCE |
+| 项            | 方案                                                                                                                                                                                           |
+| ------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| access token  | 保存在内存，不写 `localStorage`                                                                                                                                                                |
+| refresh token | 优先存放于 `HttpOnly + Secure + SameSite` Cookie，由同源 BFF 或网关代理刷新                                                                                                                    |
+| 记住我        | 登录成功且未处于 MFA 待验证时下发 `BRAINID_REMEMBER_ME` HttpOnly Cookie（`Secure`、`SameSite=Lax`、默认 7 天）；`/sign/login/remember` 自动登录，登出清除 Cookie 与 `brainid_remember_me` 记录 |
+| 刷新          | 单飞（single-flight），并发 401 只触发一次刷新                                                                                                                                                 |
+| 轮换          | 使用后端已有的 refresh token 轮换与重用检测                                                                                                                                                    |
+| 登出          | 调用后端登出、清除内存与 Cookie、清理路由状态                                                                                                                                                  |
+| URL 安全      | 禁止把 token 放入 URL；`redirect_uri` 必须白名单校验                                                                                                                                           |
+| 公共客户端    | OAuth 使用 Authorization Code + PKCE                                                                                                                                                           |
 
 如果第一阶段不引入 BFF，可临时把 refresh token 放入 `sessionStorage`，但必须在 1.0 前收敛到 HttpOnly Cookie 方案。
 
@@ -393,36 +415,36 @@ npm run typecheck          # 类型检查
 
 ### 7.1 SSO Portal
 
-| 页面 | 说明 |
-| --- | --- |
-| `/login` | 账密/邮箱/手机 tabs、单页表单、验证码/短信码、扫码遮罩刷新、机构品牌、语言切换 |
-| `/login/mfa` | 二次验证 |
-| `/login/trust` | CAS/信任票据登录落地 |
-| `/logout` | 登出确认与跳转 |
-| `/error` | 400/401/403/404/500/503 |
-| `/consent` | 如后端确认页需要 SPA 承载，则只做审批交互；否则保留 FreeMarker |
+| 页面           | 说明                                                                           |
+| -------------- | ------------------------------------------------------------------------------ |
+| `/login`       | 账密/邮箱/手机 tabs、单页表单、验证码/短信码、扫码遮罩刷新、机构品牌、语言切换 |
+| `/login/mfa`   | 二次验证                                                                       |
+| `/login/trust` | CAS/信任票据登录落地                                                           |
+| `/logout`      | 登出确认与跳转                                                                 |
+| `/error`       | 400/401/403/404/500/503                                                        |
+| `/consent`     | 如后端确认页需要 SPA 承载，则只做审批交互；否则保留 FreeMarker                 |
 
 ### 7.2 Management Console
 
 按后端包结构映射：
 
-| 模块 | 后端对应 |
-| --- | --- |
-| Dashboard | `mgpt/dashboard` |
-| 身份管理 | `mgpt/identity` |
-| 组织 | `mgpt/organization` |
-| 用户组 | `mgpt/group` |
-| 应用 | `mgpt/application` |
+| 模块         | 后端对应                                             |
+| ------------ | ---------------------------------------------------- |
+| Dashboard    | `mgpt/dashboard`                                     |
+| 身份管理     | `mgpt/identity`                                      |
+| 组织         | `mgpt/organization`                                  |
+| 用户组       | `mgpt/group`                                         |
+| 应用         | `mgpt/application`                                   |
 | 应用协议详情 | OAuth2/OIDC、SAML、CAS、JWT、Token-based、Form-based |
-| 权限目录 | `mgpt/permission`、manifest 同步状态 |
-| 角色与成员 | `mgpt/permission` |
-| 数据策略 | `mgpt/permission/data` |
-| 访问与会话 | `mgpt/access`、`mgpt/session` |
-| 审计 | `mgpt/history` |
-| 配置 | `mgpt/config` |
-| 同步 | `mgpt/synchronization` |
-| 文件 | `mgpt/file` |
-| 定时任务 | `mgpt/schedule` |
+| 权限目录     | `mgpt/permission`、manifest 同步状态                 |
+| 角色与成员   | `mgpt/permission`                                    |
+| 数据策略     | `mgpt/permission/data`                               |
+| 访问与会话   | `mgpt/access`、`mgpt/session`                        |
+| 审计         | `mgpt/history`                                       |
+| 配置         | `mgpt/config`                                        |
+| 同步         | `mgpt/synchronization`                               |
+| 文件         | `mgpt/file`                                          |
+| 定时任务     | `mgpt/schedule`                                      |
 
 页面通用能力：
 
@@ -521,13 +543,13 @@ node:24 → npm ci → npm run build → nginx:alpine
 
 ## 10. 测试策略
 
-| 层次 | 工具 | 范围 |
-| --- | --- | --- |
-| 单元测试 | Vitest | 服务、守卫、拦截器、工具函数、组件逻辑 |
-| 契约测试 | OpenAPI 校验 | 请求/响应结构与文档一致 |
-| 组件测试 | Vitest + Testing Library | 表单、列表、权限指令 |
-| E2E | Playwright | 登录、MFA、刷新、登出、授权码 + PKCE、管理 CRUD、权限拒绝 |
-| 安全测试 | 手工 + 自动化 | XSS、CSRF、开放重定向、CSP、Cookie 属性 |
+| 层次     | 工具                     | 范围                                                      |
+| -------- | ------------------------ | --------------------------------------------------------- |
+| 单元测试 | Vitest                   | 服务、守卫、拦截器、工具函数、组件逻辑                    |
+| 契约测试 | OpenAPI 校验             | 请求/响应结构与文档一致                                   |
+| 组件测试 | Vitest + Testing Library | 表单、列表、权限指令                                      |
+| E2E      | Playwright               | 登录、MFA、刷新、登出、授权码 + PKCE、管理 CRUD、权限拒绝 |
+| 安全测试 | 手工 + 自动化            | XSS、CSRF、开放重定向、CSP、Cookie 属性                   |
 
 E2E 骨架：`playwright.config.ts` 与 `e2e/` 已完成；SSO 用例设置 `E2E_BASE_URL`，mgpt 用例设置 `E2E_MGPT_BASE_URL` 后运行 `npm run test:e2e`，应用落地前用 `npm run test:e2e:list` 校验配置。
 
@@ -621,22 +643,22 @@ E2E 骨架：`playwright.config.ts` 与 `e2e/` 已完成；SSO 用例设置 `E2E
 
 ## 13. 风险与对策
 
-| 风险 | 对策 |
-| --- | --- |
-| 后端接口在 alpha 阶段变动 | 以 OpenAPI 为准，生成客户端 + CI diff；接口变更必须同步文档 |
-| SSO Cookie 未下发导致协议跳转失败 | 阶段 1 优先补齐服务端 Cookie 下发，并纳入 E2E |
-| Token 存 `localStorage` 带来 XSS 风险 | access token 内存化，refresh token HttpOnly Cookie；必要时引入轻量 BFF |
-| 两个前端重复建设 | 共享 `ui`、`api-client`、`authentication`、`i18n` 包，代码评审约束 |
-| 协议页被误改造成 SPA | 明确非目标；协议页只做样式与文案调整 |
-| 多租户品牌差异 | 机构信息由 `/sign/inst/get` 或登录响应驱动，主题运行时切换 |
-| shadcn/ui 组件源码定制后难以升级 | 组件统一收敛在 `packages/share-ui`，升级前集中同步并回归；定制差异记录在包内 |
-| 随意引入第二套组件库导致风格割裂 | `.agents/rules/frontend-ui.md` 强制约束，CI 依赖检查 + 代码评审拦截 |
-| Tailwind v4 官方不支持 Sass/Less 预处理器 | 固定 Sass → postcss-import → Tailwind 顺序，`styles:check` 纳入 CI；不使用 `@tailwindcss/vite` 直接处理 SCSS |
-| ECharts 不解析 oklch 颜色 | `@brainid/share-ui` 在注入 ECharts 主题前将 `--chart-*` 等 token 转成 rgb/rgba，并提供单元测试 |
-| 社交 OAuth state 缓存在进程内 Caffeine | 单实例部署；多实例前迁移到 Redis，扫码会话本身已使用 Redis/MomentaryService |
-| 各 provider 未登记回调地址 | 在企业微信/飞书/钉钉应用后台登记 `/passport/callback/{provider}`（浏览器授权）与 `/apis/brainid.tolim.cn/v1alpha1/sign/logon/oauth20/callback/{provider}`（扫码） |
-| 国际化遗漏 | 资源 key 校验、缺失 key 构建失败 |
-| 发布耦合 | 两个 app 独立镜像、独立发布，共享版本号策略 |
+| 风险                                      | 对策                                                                                                                                                              |
+| ----------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| 后端接口在 alpha 阶段变动                 | 以 OpenAPI 为准，生成客户端 + CI diff；接口变更必须同步文档                                                                                                       |
+| SSO Cookie 未下发导致协议跳转失败         | 阶段 1 优先补齐服务端 Cookie 下发，并纳入 E2E                                                                                                                     |
+| Token 存 `localStorage` 带来 XSS 风险     | access token 内存化，refresh token HttpOnly Cookie；必要时引入轻量 BFF                                                                                            |
+| 两个前端重复建设                          | 共享 `ui`、`api-client`、`authentication`、`i18n` 包，代码评审约束                                                                                                |
+| 协议页被误改造成 SPA                      | 明确非目标；协议页只做样式与文案调整                                                                                                                              |
+| 多租户品牌差异                            | 机构信息由 `/sign/inst/get` 或登录响应驱动，主题运行时切换                                                                                                        |
+| shadcn/ui 组件源码定制后难以升级          | 组件统一收敛在 `packages/share-ui`，升级前集中同步并回归；定制差异记录在包内                                                                                      |
+| 随意引入第二套组件库导致风格割裂          | `.agents/rules/frontend-ui.md` 强制约束，CI 依赖检查 + 代码评审拦截                                                                                               |
+| Tailwind v4 官方不支持 Sass/Less 预处理器 | 固定 Sass → postcss-import → Tailwind 顺序，`styles:check` 纳入 CI；不使用 `@tailwindcss/vite` 直接处理 SCSS                                                      |
+| ECharts 不解析 oklch 颜色                 | `@brainid/share-ui` 在注入 ECharts 主题前将 `--chart-*` 等 token 转成 rgb/rgba，并提供单元测试                                                                    |
+| 社交 OAuth state 缓存在进程内 Caffeine    | 单实例部署；多实例前迁移到 Redis，扫码会话本身已使用 Redis/MomentaryService                                                                                       |
+| 各 provider 未登记回调地址                | 在企业微信/飞书/钉钉应用后台登记 `/passport/callback/{provider}`（浏览器授权）与 `/apis/brainid.tolim.cn/v1alpha1/sign/logon/oauth20/callback/{provider}`（扫码） |
+| 国际化遗漏                                | 资源 key 校验、缺失 key 构建失败                                                                                                                                  |
+| 发布耦合                                  | 两个 app 独立镜像、独立发布，共享版本号策略                                                                                                                       |
 
 ---
 

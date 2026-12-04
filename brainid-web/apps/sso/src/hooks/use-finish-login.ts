@@ -17,16 +17,17 @@ export function useFinishLogin() {
   const navigate = useNavigate();
 
   return useCallback(
-    async (session: BrainIdSession) => {
+    async (session: BrainIdSession, searchOverride?: string) => {
+      const effectiveSearch = searchOverride ?? search;
       setSession(session);
-      if (hasLoginRedirect(search)) {
+      if (hasLoginRedirect(effectiveSearch)) {
         let target = loginRedirectTarget(
-          search,
+          effectiveSearch,
           '/login',
           window.location.origin,
           allowedRedirectOrigins()
         );
-        if (new URLSearchParams(search).get('handoff') === 'congress') {
+        if (new URLSearchParams(effectiveSearch).get('handoff') === 'congress') {
           try {
             const congress = await authClient.createCongress();
             const redirect = new URL(target);
