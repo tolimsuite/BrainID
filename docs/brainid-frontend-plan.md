@@ -434,7 +434,7 @@ npm run typecheck          # 类型检查
 
 ```text
 sso.tolim.cn/            → brainid-sso-web
-sso.tolim.cn/apis/**     → brainid-gateway → brainid-oauth
+sso.tolim.cn/apis/**     → brainid-gateway → brainid-sso
 
 mgpt.tolim.cn/           → brainid-mgpt-web
 mgpt.tolim.cn/apis/**    → brainid-gateway → brainid-mgpt

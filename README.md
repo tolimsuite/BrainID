@@ -77,7 +77,7 @@ roles, role members and data policies are configured.
                     └───────┬───────────────┬──────┘
                             │               │
               ┌─────────────▼──────┐   ┌────▼──────────────────┐
-              │ brainid-oauth      │   │ brainid-mgpt          │
+              │ brainid-sso        │   │ brainid-mgpt          │
               │ :9525              │   │ :9526                 │
               │ unified login      │   │ management backend    │
               │ OAuth2 · OIDC      │   │ apps · users · roles  │
@@ -93,7 +93,7 @@ roles, role members and data policies are configured.
                           PostgreSQL + Redis
 ```
 
-`brainid-gateway` only routes prefixed business paths. `brainid-oauth` owns interactive login and
+`brainid-gateway` only routes prefixed business paths. `brainid-sso` owns interactive login and
 protocol endpoints. `brainid-mgpt` owns the management API, manifest synchronization and scheduled
 jobs. `brainid-communal` is a set of shared libraries used by both services. The platform SDK is not
 deployed with BrainID; applications embed it.
@@ -102,7 +102,7 @@ deployed with BrainID; applications embed it.
 
 | Path | Purpose |
 | --- | --- |
-| `brainid-oauth` | Unified login, OAuth 2.0 / OIDC authorization server, revocation, authorization decision API, SAML 2.0 / CAS / JWT / token-based endpoints |
+| `brainid-sso` | Unified login, OAuth 2.0 / OIDC authorization server, revocation, authorization decision API, SAML 2.0 / CAS / JWT / token-based endpoints |
 | `brainid-mgpt` | Management backend: applications, identity, organizations, groups, permissions, roles, data policies, access, configuration, dashboard, files, history, sessions, synchronization and scheduled jobs |
 | `brainid-gateway` | Spring Cloud Gateway on port `9000`; routes OAuth and management paths to their services |
 | `brainid-communal` | Shared data model, crypto, datasource, web, lock, idempotency, storage and security libraries |
@@ -141,7 +141,7 @@ for the JWT, reciprocal encryption, mail and SAML settings. Never commit these v
 Start the services in separate terminals:
 
 ```bash
-./gradlew :brainid-oauth:bootRun
+./gradlew :brainid-sso:bootRun
 ./gradlew :brainid-mgpt:bootRun
 ./gradlew :brainid-gateway:bootRun
 ```
@@ -277,7 +277,7 @@ control.
 ```
 
 `api-docs/openapi/v3_0/apis_api_v1alpha1.json` is generated from the `brainid-mgpt` and
-`brainid-oauth` application contexts. Regenerate and commit it after changing controllers, request
+`brainid-sso` application contexts. Regenerate and commit it after changing controllers, request
 types or response types. `./gradlew check` validates the committed document.
 
 Database integration tests are tagged `database` and skipped by default. Enable them with Docker
