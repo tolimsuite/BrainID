@@ -11,14 +11,57 @@ async function signInThroughSso(page: Page) {
   await expect(page).toHaveURL(/localhost:4201\/dashboard$/);
 }
 
+async function disableRememberMe(page: Page) {
+  await page.route('**/sign/login/remember', (route) =>
+    route.fulfill({
+      status: 200,
+      contentType: 'application/json',
+      body: JSON.stringify({ code: 2, message: 'No remembered session', data: null })
+    })
+  );
+}
+
+async function seedExpiredAccessToken(
+  page: Page,
+  refreshToken: string,
+  expiresInMs = 10 * 60 * 1000
+) {
+  await page.addInitScript(
+    ({ token, expiresAt }) => {
+      sessionStorage.setItem(
+        'brainid.mgpt.session',
+        JSON.stringify({
+          accessToken: 'mock-access-token-expired',
+          refreshToken: token,
+          type: 'Bearer',
+          expiresAt,
+          authorities: ['ROLE_USER'],
+          user: { id: 'mock-user', username: 'demo', displayName: '演示账号' }
+        })
+      );
+    },
+    { token: refreshToken, expiresAt: Date.now() + expiresInMs }
+  );
+}
+
 test.describe('management console skeleton', () => {
-  test.skip(!baseUrl, 'E2E_MGPT_BASE_URL is not configured');
+  test.beforeAll(() => {
+    if (!baseUrl) {
+      throw new Error(
+        'E2E_MGPT_BASE_URL is not configured; start the mock API and the mgpt dev server, then set it (for example http://localhost:4201)'
+      );
+    }
+  });
 
   test('signs in through the SSO portal and opens a management module', async ({ page }) => {
     await signInThroughSso(page);
     await expect(page.getByRole('heading', { name: 'Dashboard' })).toBeVisible();
-    await page.waitForTimeout(1200);
-    await page.screenshot({ path: 'test-results/mgpt-dashboard.png', fullPage: true });
+    await expect(page.getByText('Total users')).toBeVisible();
+    await page.screenshot({
+      path: 'test-results/mgpt-dashboard.png',
+      fullPage: true,
+      animations: 'disabled'
+    });
 
     const sidebar = page.locator('[data-sidebar="sidebar"]');
     await sidebar.getByRole('link', { name: 'Applications' }).click();
@@ -50,12 +93,212 @@ test.describe('management console skeleton', () => {
     await expect(page.getByRole('heading', { name: 'Dashboard' })).toBeVisible();
   });
 
+  test('refreshes an expired access token and replays the request', async ({ page }) => {
+    await seedExpiredAccessToken(page, 'mock-refresh-token');
+    await page.goto(`${baseUrl}/dashboard`);
+    await expect(page.getByRole('heading', { name: 'Dashboard' })).toBeVisible();
+
+    const accessToken = await page.evaluate(() => {
+      const raw = sessionStorage.getItem('brainid.mgpt.session');
+      return raw ? JSON.parse(raw).accessToken : null;
+    });
+    expect(accessToken).toBe('mock-access-token');
+  });
+
+  test('proactively refreshes a token that is about to expire', async ({ page }) => {
+    await seedExpiredAccessToken(page, 'mock-refresh-token', 5_000);
+    const staleRequests: string[] = [];
+    page.on('request', (request) => {
+      if (
+        request.url().includes('/dashboard') &&
+        (request.headers().authorization ?? '').includes('mock-access-token-expired')
+      ) {
+        staleRequests.push(request.url());
+      }
+    });
+
+    await page.goto(`${baseUrl}/dashboard`);
+    await expect(page.getByRole('heading', { name: 'Dashboard' })).toBeVisible();
+    expect(staleRequests).toHaveLength(0);
+  });
+
+  test('clears the session and returns to sign-in when refresh fails', async ({ page }) => {
+    await seedExpiredAccessToken(page, 'broken-refresh-token');
+    await page.goto(`${baseUrl}/dashboard`);
+    await expect(page).toHaveURL(/localhost:4200\/login\?redirect_uri=[^&]+&handoff=congress/);
+    await expect(page.getByRole('button', { name: 'Sign in' })).toBeVisible();
+  });
+
+  test('ignores an invalid congress when the local session is still valid', async ({ page }) => {
+    await signInThroughSso(page);
+    await page.goto(`${baseUrl}/login/callback?congress=invalid-congress`);
+    await expect(page).toHaveURL(/localhost:4201\/dashboard$/);
+    await expect(page.getByRole('heading', { name: 'Dashboard' })).toBeVisible();
+  });
+
+  test('renders only the sign-in methods reported by the backend', async ({ page }) => {
+    await disableRememberMe(page);
+    await page.route('**/sign/login/get', async (route) => {
+      const response = await route.fetch();
+      const body = (await response.json()) as { data?: Record<string, unknown> };
+      body.data = {
+        ...(body.data ?? {}),
+        mfaEnabled: false,
+        phoneLoginEnabled: false,
+        socialProviders: [],
+        qrEnabled: false
+      };
+      await route.fulfill({ response, json: body });
+    });
+    const qrRequests: string[] = [];
+    page.on('request', (request) => {
+      if (request.url().includes('/sign/logon/qrcode')) {
+        qrRequests.push(request.url());
+      }
+    });
+
+    await page.goto('http://localhost:4200/login');
+    await expect(page.getByRole('tab', { name: 'Phone' })).toHaveCount(0);
+    await expect(page.getByRole('button', { name: 'WeCom' })).toHaveCount(0);
+    await expect(page.getByText('Scan to sign in')).toHaveCount(0);
+    await expect(
+      page.getByText('Multi-factor authentication is not enabled for this organization.')
+    ).toBeVisible();
+
+    await page.getByLabel('Username').fill('demo');
+    await page.getByLabel('Password').fill('secret');
+    await page.getByRole('button', { name: 'Sign in' }).click();
+    await expect(page).toHaveURL(/localhost:4200\/login\/success$/);
+    await expect(page.getByText('Signed in successfully')).toBeVisible();
+    expect(qrRequests).toHaveLength(0);
+  });
+
+  test('keeps social sign-in available when QR sign-in is disabled', async ({ page }) => {
+    await disableRememberMe(page);
+    await page.route('**/sign/login/get', async (route) => {
+      const response = await route.fetch();
+      const body = (await response.json()) as { data?: Record<string, unknown> };
+      body.data = {
+        ...(body.data ?? {}),
+        qrEnabled: false,
+        socialProviders: ['wecom']
+      };
+      await route.fulfill({ response, json: body });
+    });
+
+    await page.goto('http://localhost:4200/login');
+    await expect(page.getByText('Scan to sign in')).toHaveCount(0);
+    await expect(page.getByRole('button', { name: 'WeCom' })).toBeVisible();
+  });
+
+  test('rejects an untrusted login redirect with a persistent error', async ({ page }) => {
+    await disableRememberMe(page);
+    await page.goto(
+      'http://localhost:4200/login?redirect_uri=https%3A%2F%2Fevil.example.com%2Fcallback'
+    );
+    await page.getByLabel('Username').fill('demo');
+    await page.getByLabel('Password').fill('secret');
+    await page.getByRole('button', { name: 'Sign in' }).click();
+
+    await expect(page).toHaveURL(/localhost:4200\/error\?code=400/);
+    await expect(
+      page.getByText(
+        'The sign-in redirect address is not trusted. Start sign-in from your application again.'
+      )
+    ).toBeVisible();
+    await expect(page.getByRole('button', { name: 'Back to sign in' })).toBeVisible();
+  });
+
+  test('shows a persistent reason when the congress handoff is forbidden', async ({ page }) => {
+    await disableRememberMe(page);
+    await page.route('**/sign/login/congress', (route) =>
+      route.fulfill({
+        status: 403,
+        contentType: 'application/problem+json',
+        body: JSON.stringify({
+          type: 'about:blank',
+          title: 'Forbidden',
+          status: 403,
+          detail: 'Administrator role required',
+          code: 'FORBIDDEN'
+        })
+      })
+    );
+    await page.goto(
+      'http://localhost:4200/login?redirect_uri=http%3A%2F%2Flocalhost%3A4201%2Flogin%2Fcallback&handoff=congress'
+    );
+    await page.getByLabel('Username').fill('demo');
+    await page.getByLabel('Password').fill('secret');
+    await page.getByRole('button', { name: 'Sign in' }).click();
+
+    await expect(page).toHaveURL(/localhost:4200\/login\/handoff/);
+    await expect(
+      page.getByText(
+        'This account is not allowed to access the management console. Sign in with an administrator account.'
+      )
+    ).toBeVisible();
+    await expect(page.getByRole('button', { name: 'Back to sign in' })).toBeVisible();
+  });
+
+  test('calls the server sign-out endpoint even without a local session', async ({ page }) => {
+    let calls = 0;
+    page.on('request', (request) => {
+      if (request.url().includes('/sign/logout')) {
+        calls += 1;
+      }
+    });
+
+    await page.goto('http://localhost:4200/logout');
+    await expect(page.getByText('You have been signed out.')).toBeVisible();
+    expect(calls).toBeGreaterThan(0);
+  });
+
+  test('keeps the failure state and retries when sign-out fails', async ({ page }) => {
+    let calls = 0;
+    await page.route('**/sign/logout', (route) => {
+      calls += 1;
+      return route.fulfill({
+        status: 500,
+        contentType: 'application/problem+json',
+        body: JSON.stringify({
+          type: 'about:blank',
+          title: 'Server Error',
+          status: 500,
+          detail: 'Sign-out failed',
+          code: 'INTERNAL_ERROR'
+        })
+      });
+    });
+
+    await page.goto('http://localhost:4200/logout');
+    await expect(page.getByText('Sign-out not confirmed')).toBeVisible();
+    const before = calls;
+    await page.getByRole('button', { name: 'Retry sign-out' }).click();
+    await expect.poll(() => calls).toBeGreaterThan(before);
+    await expect(page.getByText('Sign-out not confirmed')).toBeVisible();
+  });
+
   test('loads the organization list from the mock api', async ({ page }) => {
     await signInThroughSso(page);
     await page.goto(`${baseUrl}/organizations`);
     await expect(page.getByRole('heading', { name: /Organizations|组织/ })).toBeVisible();
     await expect(page.getByText('Headquarters').first()).toBeVisible();
     await page.screenshot({ path: 'test-results/mgpt-organizations.png', fullPage: true });
+  });
+
+  test('shows a friendly message when deleting an organization with children', async ({ page }) => {
+    await signInThroughSso(page);
+    await page.goto(`${baseUrl}/organizations`);
+
+    const row = page.getByRole('row', { name: /Headquarters/ }).first();
+    await row.getByRole('button', { name: 'Delete' }).click();
+    const dialog = page.getByRole('alertdialog');
+    await expect(dialog).toBeVisible();
+    await dialog.getByRole('button', { name: 'Delete' }).click();
+
+    await expect(
+      page.getByText('This organization has sub-organizations. Delete or move them first.')
+    ).toBeVisible();
   });
 
   test('covers the viewport with the dialog backdrop', async ({ page }) => {
@@ -91,6 +334,51 @@ test.describe('management console skeleton', () => {
     await page.getByRole('button', { name: 'Bulk add' }).click();
     await expect(page.getByText('Bulk add users')).toBeVisible();
     await page.screenshot({ path: 'test-results/mgpt-users.png', fullPage: true });
+  });
+
+  test('paginates the user list and resets to the first page when the page size changes', async ({
+    page
+  }) => {
+    await signInThroughSso(page);
+    await page.goto(`${baseUrl}/identity`);
+    await expect(page.getByRole('heading', { name: /Users|用户/ })).toBeVisible();
+    await expect(page.getByText('Page 1 of 2 · 25 records')).toBeVisible();
+    await expect(page.getByText('admin@brainid.test')).toBeVisible();
+
+    await page.getByRole('button', { name: 'Next' }).click();
+    await expect(page.getByText('Page 2 of 2 · 25 records')).toBeVisible();
+    await expect(page.getByText('user-21@brainid.test')).toBeVisible();
+    await expect(page.getByText('admin@brainid.test')).toHaveCount(0);
+
+    await page.getByRole('combobox').nth(1).click();
+    await page.getByRole('option', { name: '10', exact: true }).click();
+    await expect(page.getByText('Page 1 of 3 · 25 records')).toBeVisible();
+    await expect(page.getByText('user-21@brainid.test')).toHaveCount(0);
+  });
+
+  test('resets to the first page when the status filter or the search changes', async ({ page }) => {
+    await signInThroughSso(page);
+    await page.goto(`${baseUrl}/identity`);
+    await expect(page.getByText('Page 1 of 2 · 25 records')).toBeVisible();
+
+    await page.getByRole('button', { name: 'Next' }).click();
+    await expect(page.getByText('Page 2 of 2 · 25 records')).toBeVisible();
+
+    await page.getByRole('combobox').first().click();
+    await page.getByRole('option', { name: 'Disabled' }).click();
+    await expect(page.getByText('Page 1 of 1 · 1 records')).toBeVisible();
+    await expect(page.getByText('carol@brainid.test')).toBeVisible();
+
+    await page.getByRole('combobox').first().click();
+    await page.getByRole('option', { name: 'All statuses' }).click();
+    await expect(page.getByText('Page 1 of 2 · 25 records')).toBeVisible();
+    await page.getByRole('button', { name: 'Next' }).click();
+    await expect(page.getByText('Page 2 of 2 · 25 records')).toBeVisible();
+
+    await page.getByPlaceholder('Search by username').fill('alice');
+    await page.getByRole('button', { name: 'Search', exact: true }).click();
+    await expect(page.getByText('Page 1 of 1 · 1 records')).toBeVisible();
+    await expect(page.getByText('alice@brainid.test')).toBeVisible();
   });
 
   test('loads the group list from the mock api', async ({ page }) => {
@@ -182,7 +470,6 @@ test.describe('management console skeleton', () => {
       .first()
       .click();
     await expect(page.getByRole('alertdialog')).toBeVisible();
-    await page.waitForTimeout(200);
     await page.screenshot({ path: 'test-results/mgpt-sessions-terminate.png', fullPage: true });
   });
 
@@ -205,7 +492,6 @@ test.describe('management console skeleton', () => {
       .first()
       .click();
     await expect(page.getByRole('alertdialog')).toBeVisible();
-    await page.waitForTimeout(200);
     await page
       .getByRole('alertdialog')
       .getByRole('button', { name: /^(Cancel|取消)$/ })
@@ -214,7 +500,6 @@ test.describe('management console skeleton', () => {
     await page.getByRole('button', { name: /New synchronizer|新建同步器/ }).click();
     await expect(page.getByRole('dialog')).toBeVisible();
     await expect(page.getByLabel(/Name|名称/).first()).toBeVisible();
-    await page.waitForTimeout(200);
     await page.screenshot({ path: 'test-results/mgpt-synchronizers-dialog.png', fullPage: true });
   });
 
@@ -265,10 +550,10 @@ test.describe('management console skeleton', () => {
     await page.getByRole('button', { name: /New social service|新建社交服务/ }).click();
     await expect(page.getByRole('dialog')).toBeVisible();
     await expect(page.getByLabel(/Display name|显示名称/)).toBeVisible();
-    await page.waitForTimeout(200);
     await page.screenshot({
       path: 'test-results/mgpt-social-services-dialog.png',
-      fullPage: true
+      fullPage: true,
+      animations: 'disabled'
     });
     await page.getByRole('button', { name: /^(Cancel|取消)$/ }).click();
   });
@@ -278,7 +563,6 @@ test.describe('management console skeleton', () => {
     await page.goto(`${baseUrl}/settings/ldap`);
     await expect(page.getByRole('heading', { name: /LDAP Settings|LDAP 配置/ })).toBeVisible();
     await expect(page.getByLabel(/Provider URL/)).toHaveValue('ldap://ldap.brainid.test:389');
-    await page.waitForTimeout(300);
     await page.screenshot({ path: 'test-results/mgpt-ldap-settings.png', fullPage: true });
 
     await page.getByRole('button', { name: /Test connection|测试连接/ }).click();
@@ -292,7 +576,6 @@ test.describe('management console skeleton', () => {
     await page.goto(`${baseUrl}/settings/email`);
     await expect(page.getByRole('heading', { name: /Email Settings|邮件配置/ })).toBeVisible();
     await expect(page.getByLabel(/SMTP host|SMTP 主机/)).toHaveValue('smtp.brainid.test');
-    await page.waitForTimeout(300);
     await page.screenshot({ path: 'test-results/mgpt-email-settings.png', fullPage: true });
 
     await page.getByRole('button', { name: /^Save|^保存$/ }).click();
@@ -304,7 +587,6 @@ test.describe('management console skeleton', () => {
     await page.goto(`${baseUrl}/settings/sms`);
     await expect(page.getByRole('heading', { name: /SMS Settings|短信服务/ })).toBeVisible();
     await expect(page.getByLabel(/App Key/)).toHaveValue('LTAI5tMockKey');
-    await page.waitForTimeout(300);
     await page.screenshot({ path: 'test-results/mgpt-sms-settings.png', fullPage: true });
 
     await page.getByRole('combobox').first().click();
@@ -324,7 +606,6 @@ test.describe('management console skeleton', () => {
     await expect(page.getByRole('heading', { name: /Password Policy|密码策略/ })).toBeVisible();
     await expect(page.getByLabel(/Minimum length|最小长度/)).toHaveValue('8');
     await expect(page.getByLabel(/Maximum character repeats|字符最大重复次数/)).toHaveValue('3');
-    await page.waitForTimeout(300);
     await page.screenshot({ path: 'test-results/mgpt-password-policy.png', fullPage: true });
 
     await page.getByRole('button', { name: /^Save|^保存$/ }).click();
@@ -346,8 +627,7 @@ test.describe('management console skeleton', () => {
 
     await page.getByRole('button', { name: /Select date range|选择日期范围/ }).click();
     await expect(page.getByRole('dialog')).toBeVisible();
-    await page.waitForTimeout(200);
-    await page.screenshot({ path: 'test-results/mgpt-login-logs-date-range.png' });
+    await page.screenshot({ path: 'test-results/mgpt-login-logs-date-range.png', animations: 'disabled' });
     await page.keyboard.press('Escape');
     await expect(page.getByRole('dialog')).toHaveCount(0);
   });
@@ -411,27 +691,22 @@ test.describe('management console skeleton', () => {
     ).toBeVisible();
     await expect(page.getByLabel(/Institution name|机构名称/)).toHaveValue('BrainID');
     await expect(page.getByText(/Branding & domains|品牌与域名/)).toBeVisible();
-    await page.waitForTimeout(300);
     await page.screenshot({ path: 'test-results/mgpt-institution-settings.png', fullPage: true });
 
     await page.getByRole('button', { name: /^Save|^保存$/ }).click();
     await expect(page.getByText(/Institution settings saved|机构配置已保存/)).toBeVisible();
   });
 
-  test('loads the storage settings from the mock api', async ({ page }) => {
+  test('does not expose the storage settings entry', async ({ page }) => {
     await signInThroughSso(page);
-    await page.goto(`${baseUrl}/settings/storage`);
-    await expect(page.getByRole('heading', { name: /Storage Settings|存储配置/ })).toBeVisible();
-    await expect(page.getByLabel(/Bucket/)).toHaveValue('brainid-uploads');
-    await page.waitForTimeout(300);
-    await page.screenshot({ path: 'test-results/mgpt-storage-settings.png', fullPage: true });
+    const sidebar = page.locator('[data-sidebar="sidebar"]');
+    await expect(sidebar.getByRole('link', { name: /Storage|存储/ })).toHaveCount(0);
 
-    await page.getByRole('button', { name: /Test connection|测试连接/ }).click();
+    await page.goto(`${baseUrl}/settings/storage`);
+    await expect(page).toHaveURL(/\/error\?code=404$/);
     await expect(
-      page.getByText(/Storage connection test succeeded|存储连接测试通过/)
+      page.getByText(/The page does not exist or has been removed|页面不存在或已被移除/)
     ).toBeVisible();
-    await page.getByRole('button', { name: /^Save|^保存$/ }).click();
-    await expect(page.getByText(/Storage settings saved|存储配置已保存/)).toBeVisible();
   });
 
   test('loads the data policies from the mock api', async ({ page }) => {

@@ -240,6 +240,11 @@ const applications = [
     vendor: 'TOLIM',
     vendorUrl: 'https://tolim.cn',
     status: 1,
+    sortIndex: 1,
+    logoutType: 1,
+    isExtendAttr: 0,
+    isSignature: 0,
+    isAdapter: 0,
     visible: 1,
     modifiedDate: '2026-12-04 09:00:00'
   },
@@ -253,6 +258,11 @@ const applications = [
     vendor: 'TOLIM',
     vendorUrl: 'https://tolim.cn',
     status: 1,
+    sortIndex: 2,
+    logoutType: 1,
+    isExtendAttr: 1,
+    isSignature: 0,
+    isAdapter: 0,
     visible: 1,
     modifiedDate: '2026-12-03 14:30:00'
   },
@@ -266,6 +276,11 @@ const applications = [
     vendor: 'TOLIM',
     vendorUrl: 'https://tolim.cn',
     status: 1,
+    sortIndex: 3,
+    logoutType: 2,
+    isExtendAttr: 0,
+    isSignature: 1,
+    isAdapter: 0,
     visible: 1,
     modifiedDate: '2026-12-02 11:20:00'
   },
@@ -279,6 +294,11 @@ const applications = [
     vendor: 'TOLIM',
     vendorUrl: 'https://tolim.cn',
     status: 4,
+    sortIndex: 4,
+    logoutType: 2,
+    isExtendAttr: 1,
+    isSignature: 0,
+    isAdapter: 1,
     visible: 0,
     modifiedDate: '2026-11-30 16:00:00'
   }
@@ -785,6 +805,287 @@ const users = [
     lastLoginTime: '2026-12-04 07:50:00',
     modifiedDate: '2026-12-01 14:20:00',
     description: 'Operations engineer'
+  }
+,
+  {
+    id: 'user-6',
+    username: 'user-06',
+    displayName: 'Pagination User 06',
+    email: 'user-06@brainid.test',
+    mobile: '13800000106',
+    employeeNumber: 'E0006',
+    department: '研发中心',
+    userType: 'Employee',
+    status: 1,
+    lastLoginTime: '2026-12-02 10:00:00',
+    modifiedDate: '2026-12-02 10:00:00',
+    description: 'Generated row for pagination coverage'
+  },
+  {
+    id: 'user-7',
+    username: 'user-07',
+    displayName: 'Pagination User 07',
+    email: 'user-07@brainid.test',
+    mobile: '13800000107',
+    employeeNumber: 'E0007',
+    department: '研发中心',
+    userType: 'Employee',
+    status: 1,
+    lastLoginTime: '2026-12-02 10:00:00',
+    modifiedDate: '2026-12-02 10:00:00',
+    description: 'Generated row for pagination coverage'
+  },
+  {
+    id: 'user-8',
+    username: 'user-08',
+    displayName: 'Pagination User 08',
+    email: 'user-08@brainid.test',
+    mobile: '13800000108',
+    employeeNumber: 'E0008',
+    department: '研发中心',
+    userType: 'Employee',
+    status: 1,
+    lastLoginTime: '2026-12-02 10:00:00',
+    modifiedDate: '2026-12-02 10:00:00',
+    description: 'Generated row for pagination coverage'
+  },
+  {
+    id: 'user-9',
+    username: 'user-09',
+    displayName: 'Pagination User 09',
+    email: 'user-09@brainid.test',
+    mobile: '13800000109',
+    employeeNumber: 'E0009',
+    department: '研发中心',
+    userType: 'Employee',
+    status: 1,
+    lastLoginTime: '2026-12-02 10:00:00',
+    modifiedDate: '2026-12-02 10:00:00',
+    description: 'Generated row for pagination coverage'
+  },
+  {
+    id: 'user-10',
+    username: 'user-10',
+    displayName: 'Pagination User 10',
+    email: 'user-10@brainid.test',
+    mobile: '13800000110',
+    employeeNumber: 'E0010',
+    department: '研发中心',
+    userType: 'Employee',
+    status: 1,
+    lastLoginTime: '2026-12-02 10:00:00',
+    modifiedDate: '2026-12-02 10:00:00',
+    description: 'Generated row for pagination coverage'
+  },
+  {
+    id: 'user-11',
+    username: 'user-11',
+    displayName: 'Pagination User 11',
+    email: 'user-11@brainid.test',
+    mobile: '13800000111',
+    employeeNumber: 'E0011',
+    department: '研发中心',
+    userType: 'Employee',
+    status: 1,
+    lastLoginTime: '2026-12-02 10:00:00',
+    modifiedDate: '2026-12-02 10:00:00',
+    description: 'Generated row for pagination coverage'
+  },
+  {
+    id: 'user-12',
+    username: 'user-12',
+    displayName: 'Pagination User 12',
+    email: 'user-12@brainid.test',
+    mobile: '13800000112',
+    employeeNumber: 'E0012',
+    department: '研发中心',
+    userType: 'Employee',
+    status: 1,
+    lastLoginTime: '2026-12-02 10:00:00',
+    modifiedDate: '2026-12-02 10:00:00',
+    description: 'Generated row for pagination coverage'
+  },
+  {
+    id: 'user-13',
+    username: 'user-13',
+    displayName: 'Pagination User 13',
+    email: 'user-13@brainid.test',
+    mobile: '13800000113',
+    employeeNumber: 'E0013',
+    department: '研发中心',
+    userType: 'Employee',
+    status: 1,
+    lastLoginTime: '2026-12-02 10:00:00',
+    modifiedDate: '2026-12-02 10:00:00',
+    description: 'Generated row for pagination coverage'
+  },
+  {
+    id: 'user-14',
+    username: 'user-14',
+    displayName: 'Pagination User 14',
+    email: 'user-14@brainid.test',
+    mobile: '13800000114',
+    employeeNumber: 'E0014',
+    department: '研发中心',
+    userType: 'Employee',
+    status: 1,
+    lastLoginTime: '2026-12-02 10:00:00',
+    modifiedDate: '2026-12-02 10:00:00',
+    description: 'Generated row for pagination coverage'
+  },
+  {
+    id: 'user-15',
+    username: 'user-15',
+    displayName: 'Pagination User 15',
+    email: 'user-15@brainid.test',
+    mobile: '13800000115',
+    employeeNumber: 'E0015',
+    department: '研发中心',
+    userType: 'Employee',
+    status: 1,
+    lastLoginTime: '2026-12-02 10:00:00',
+    modifiedDate: '2026-12-02 10:00:00',
+    description: 'Generated row for pagination coverage'
+  },
+  {
+    id: 'user-16',
+    username: 'user-16',
+    displayName: 'Pagination User 16',
+    email: 'user-16@brainid.test',
+    mobile: '13800000116',
+    employeeNumber: 'E0016',
+    department: '研发中心',
+    userType: 'Employee',
+    status: 1,
+    lastLoginTime: '2026-12-02 10:00:00',
+    modifiedDate: '2026-12-02 10:00:00',
+    description: 'Generated row for pagination coverage'
+  },
+  {
+    id: 'user-17',
+    username: 'user-17',
+    displayName: 'Pagination User 17',
+    email: 'user-17@brainid.test',
+    mobile: '13800000117',
+    employeeNumber: 'E0017',
+    department: '研发中心',
+    userType: 'Employee',
+    status: 1,
+    lastLoginTime: '2026-12-02 10:00:00',
+    modifiedDate: '2026-12-02 10:00:00',
+    description: 'Generated row for pagination coverage'
+  },
+  {
+    id: 'user-18',
+    username: 'user-18',
+    displayName: 'Pagination User 18',
+    email: 'user-18@brainid.test',
+    mobile: '13800000118',
+    employeeNumber: 'E0018',
+    department: '研发中心',
+    userType: 'Employee',
+    status: 1,
+    lastLoginTime: '2026-12-02 10:00:00',
+    modifiedDate: '2026-12-02 10:00:00',
+    description: 'Generated row for pagination coverage'
+  },
+  {
+    id: 'user-19',
+    username: 'user-19',
+    displayName: 'Pagination User 19',
+    email: 'user-19@brainid.test',
+    mobile: '13800000119',
+    employeeNumber: 'E0019',
+    department: '研发中心',
+    userType: 'Employee',
+    status: 1,
+    lastLoginTime: '2026-12-02 10:00:00',
+    modifiedDate: '2026-12-02 10:00:00',
+    description: 'Generated row for pagination coverage'
+  },
+  {
+    id: 'user-20',
+    username: 'user-20',
+    displayName: 'Pagination User 20',
+    email: 'user-20@brainid.test',
+    mobile: '13800000120',
+    employeeNumber: 'E0020',
+    department: '研发中心',
+    userType: 'Employee',
+    status: 1,
+    lastLoginTime: '2026-12-02 10:00:00',
+    modifiedDate: '2026-12-02 10:00:00',
+    description: 'Generated row for pagination coverage'
+  },
+  {
+    id: 'user-21',
+    username: 'user-21',
+    displayName: 'Pagination User 21',
+    email: 'user-21@brainid.test',
+    mobile: '13800000121',
+    employeeNumber: 'E0021',
+    department: '研发中心',
+    userType: 'Employee',
+    status: 1,
+    lastLoginTime: '2026-12-02 10:00:00',
+    modifiedDate: '2026-12-02 10:00:00',
+    description: 'Generated row for pagination coverage'
+  },
+  {
+    id: 'user-22',
+    username: 'user-22',
+    displayName: 'Pagination User 22',
+    email: 'user-22@brainid.test',
+    mobile: '13800000122',
+    employeeNumber: 'E0022',
+    department: '研发中心',
+    userType: 'Employee',
+    status: 1,
+    lastLoginTime: '2026-12-02 10:00:00',
+    modifiedDate: '2026-12-02 10:00:00',
+    description: 'Generated row for pagination coverage'
+  },
+  {
+    id: 'user-23',
+    username: 'user-23',
+    displayName: 'Pagination User 23',
+    email: 'user-23@brainid.test',
+    mobile: '13800000123',
+    employeeNumber: 'E0023',
+    department: '研发中心',
+    userType: 'Employee',
+    status: 1,
+    lastLoginTime: '2026-12-02 10:00:00',
+    modifiedDate: '2026-12-02 10:00:00',
+    description: 'Generated row for pagination coverage'
+  },
+  {
+    id: 'user-24',
+    username: 'user-24',
+    displayName: 'Pagination User 24',
+    email: 'user-24@brainid.test',
+    mobile: '13800000124',
+    employeeNumber: 'E0024',
+    department: '研发中心',
+    userType: 'Employee',
+    status: 1,
+    lastLoginTime: '2026-12-02 10:00:00',
+    modifiedDate: '2026-12-02 10:00:00',
+    description: 'Generated row for pagination coverage'
+  },
+  {
+    id: 'user-25',
+    username: 'user-25',
+    displayName: 'Pagination User 25',
+    email: 'user-25@brainid.test',
+    mobile: '13800000125',
+    employeeNumber: 'E0025',
+    department: '研发中心',
+    userType: 'Employee',
+    status: 1,
+    lastLoginTime: '2026-12-02 10:00:00',
+    modifiedDate: '2026-12-02 10:00:00',
+    description: 'Generated row for pagination coverage'
   }
 ];
 let userSequence = users.length;
@@ -2154,50 +2455,6 @@ const institution = {
   defaultUri: 'https://sso.brainid.test'
 };
 
-const storageConfig = {
-  type: 'MINIO',
-  endpoint: 'https://minio.brainid.test',
-  bucket: 'brainid-uploads',
-  region: '',
-  accessKey: 'brainid-admin',
-  secretKey: 'mock-storage-secret',
-  secretConfigured: true,
-  pathStyleAccess: true,
-  updatedBy: 'admin',
-  updatedAt: '2026-12-04 09:20:00'
-};
-
-function storageConfigView() {
-  return {
-    type: storageConfig.type,
-    endpoint: storageConfig.endpoint,
-    bucket: storageConfig.bucket,
-    region: storageConfig.region,
-    accessKey: storageConfig.accessKey,
-    secretConfigured: storageConfig.secretConfigured,
-    pathStyleAccess: storageConfig.pathStyleAccess,
-    updatedBy: storageConfig.updatedBy,
-    updatedAt: storageConfig.updatedAt
-  };
-}
-
-function applyStorageConfig(payload) {
-  for (const key of ['type', 'endpoint', 'bucket', 'region', 'accessKey']) {
-    if (typeof payload[key] === 'string') {
-      storageConfig[key] = payload[key];
-    }
-  }
-  if (typeof payload.pathStyleAccess === 'boolean') {
-    storageConfig.pathStyleAccess = payload.pathStyleAccess;
-  }
-  if (typeof payload.secretKey === 'string' && payload.secretKey.trim()) {
-    storageConfig.secretKey = payload.secretKey;
-    storageConfig.secretConfigured = true;
-  }
-  storageConfig.updatedBy = 'admin';
-  storageConfig.updatedAt = new Date().toISOString().slice(0, 19).replace('T', ' ');
-}
-
 const server = http.createServer(async (request, response) => {
   const url = new URL(request.url ?? '/', `http://localhost:${port}`);
   const path = url.pathname;
@@ -2225,9 +2482,20 @@ const server = http.createServer(async (request, response) => {
       envelope({
         state: 'mock-state',
         captcha: 'NONE',
-        inst: { id: 'mock-inst', name: 'BrainID', fullName: 'BrainID 身份平台' }
+        inst: { id: 'mock-inst', name: 'BrainID', fullName: 'BrainID 身份平台' },
+        mfaEnabled: true,
+        phoneLoginEnabled: true,
+        qrEnabled: true,
+        socialProviders: ['wecom', 'feishu', 'dingtalk']
       })
     );
+  }
+  if (path.endsWith('/sign/auth/token/refresh')) {
+    const refreshToken = url.searchParams.get('refresh_token');
+    if (!refreshToken || refreshToken === 'broken-refresh-token') {
+      return send(failure('Invalid refresh token'), 401);
+    }
+    return send(envelope(token({ token: 'mock-access-token' })));
   }
   if (path.endsWith('/sign/login/remember')) {
     return send(
@@ -2247,6 +2515,9 @@ const server = http.createServer(async (request, response) => {
     );
   }
   if (path.endsWith('/sign/login/signin')) {
+    if (payload.password === 'wrong') {
+      return send(failure('Invalid username or password'));
+    }
     if (String(payload.remeberMe) === 'true') {
       state.remembered = true;
     }
@@ -2293,6 +2564,19 @@ const server = http.createServer(async (request, response) => {
     return send(failure('MFA_NOT_ENABLED'));
   }
   if (path.endsWith('/login/congress')) {
+    if (payload.congress === 'invalid-congress') {
+      return send(
+        JSON.stringify({
+          type: 'about:blank',
+          title: 'Bad Request',
+          status: 400,
+          detail: 'Invalid congress ticket',
+          code: 'INVALID_CONGRESS',
+          traceId: 'mock-trace'
+        }),
+        400
+      );
+    }
     return send(envelope(token()));
   }
   if (path.endsWith('/permissions/dataPolicies/fetch')) {
@@ -2556,29 +2840,6 @@ const server = http.createServer(async (request, response) => {
       }
     }
     return send(envelope(null));
-  }
-  if (path.endsWith('/config/storage/get')) {
-    return send(envelope(storageConfigView()));
-  }
-  if (path.endsWith('/config/storage/update') && request.method === 'PUT') {
-    applyStorageConfig(payload);
-    return send(envelope(null));
-  }
-  if (path.endsWith('/config/storage/test') && request.method === 'POST') {
-    const endpoint = String(payload.endpoint ?? '');
-    const valid =
-      Boolean(payload.bucket) &&
-      Boolean(payload.accessKey) &&
-      (payload.type === 'S3' || endpoint.startsWith('http')) &&
-      (payload.type !== 'S3' || Boolean(payload.region)) &&
-      (Boolean(payload.secretKey) || storageConfig.secretConfigured) &&
-      !endpoint.includes('invalid');
-    return send(
-      envelope({
-        success: valid,
-        message: valid ? 'Connection succeeded' : 'Unable to reach the storage endpoint'
-      })
-    );
   }
   if (path.endsWith('/access/session/fetch')) {
     return send(envelope(sessionPage(url.searchParams)));
@@ -3066,6 +3327,22 @@ const server = http.createServer(async (request, response) => {
         ids.push(...raw.split(','));
       }
     }
+    const hasChildren = ids.some((id) =>
+      organizations.some((organization) => organization.parentId === id)
+    );
+    if (hasChildren) {
+      return send(
+        JSON.stringify({
+          type: 'about:blank',
+          title: 'Bad Request',
+          status: 400,
+          detail: 'Organizations with child organizations cannot be deleted',
+          code: 'ORGANIZATION_HAS_CHILDREN',
+          traceId: 'mock-trace'
+        }),
+        400
+      );
+    }
     for (const id of ids) {
       const index = organizations.findIndex((organization) => organization.id === id);
       if (index >= 0) {
@@ -3075,6 +3352,20 @@ const server = http.createServer(async (request, response) => {
     return send(envelope(null));
   }
   if (path.endsWith('/dashboard')) {
+    const authorization = String(request.headers.authorization ?? '');
+    if (authorization.includes('mock-access-token-expired')) {
+      return send(
+        JSON.stringify({
+          type: 'about:blank',
+          title: 'Unauthorized',
+          status: 401,
+          detail: 'Access token expired',
+          code: 'UNAUTHORIZED',
+          traceId: 'mock-trace'
+        }),
+        401
+      );
+    }
     return send(envelope(dashboard()));
   }
   if (path.includes('/sign/logon/oauth20/authorize/')) {

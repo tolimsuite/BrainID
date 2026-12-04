@@ -1,7 +1,13 @@
 import { expect, test } from '@playwright/test';
 
 test.describe('application shell', () => {
-  test.skip(!process.env.E2E_BASE_URL, 'E2E_BASE_URL is not configured');
+  test.beforeAll(() => {
+    if (!process.env.E2E_BASE_URL) {
+      throw new Error(
+        'E2E_BASE_URL is not configured; start the dev server and set it (for example http://localhost:4200)'
+      );
+    }
+  });
 
   test('loads the root document', async ({ page }) => {
     await page.goto('/');
