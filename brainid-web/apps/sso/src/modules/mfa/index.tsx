@@ -1,8 +1,7 @@
 import { useState, type FormEvent } from 'react';
 
-import { Navigate, useNavigate } from '@tanstack/react-router';
+import { Navigate, useNavigate, useRouterState } from '@tanstack/react-router';
 
-import type { BrainIdSession } from '@brainid/authentication';
 import { Button, Field, FieldGroup, FieldLabel, Input, toast } from '@brainid/share-ui';
 import { ShieldCheckIcon } from 'lucide-react';
 
@@ -10,7 +9,6 @@ import { authClient } from '../../utils/client';
 import { useSession } from '../../context/session';
 import { useFinishLogin } from '../../hooks/use-finish-login';
 import { AuthShell } from '../../components/auth-shell';
-import { LoginSuccess } from '../../components/login-success';
 import { useI18n } from '../../i18n';
 import { describeError } from '../../utils/errors';
 
@@ -27,12 +25,12 @@ function methodMessage(twoFactor: number, t: (key: string) => string): string {
 export function MfaPage() {
   const { t } = useI18n();
   const navigate = useNavigate();
+  const pathname = useRouterState({ select: (state) => state.location.pathname });
   const { pendingMfa, clear } = useSession();
   const finishLogin = useFinishLogin();
 
   const [code, setCode] = useState('');
   const [submitting, setSubmitting] = useState(false);
-  const [completed, setCompleted] = useState<BrainIdSession | null>(null);
 
   async function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -52,9 +50,7 @@ export function MfaPage() {
         otpCaptcha: code,
         remeberMe: pendingMfa.rememberMe ? 'true' : undefined
       });
-      if (!finishLogin(session)) {
-        setCompleted(session);
-      }
+      finishLogin(session);
     } catch (verifyError) {
       toast.error(describeError(verifyError, t('mfa.failed')), { id: 'mfa-error' });
     } finally {
@@ -62,16 +58,8 @@ export function MfaPage() {
     }
   }
 
-  if (completed) {
-    return (
-      <AuthShell>
-        <LoginSuccess session={completed} />
-      </AuthShell>
-    );
-  }
-
   if (!pendingMfa) {
-    return <Navigate to="/login" search={true} replace />;
+    return pathname === '/login/mfa' ? <Navigate to="/login" search={true} replace /> : null;
   }
 
   return (
