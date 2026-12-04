@@ -4,6 +4,7 @@ import type { InstitutionSummary } from '@brainid/authentication';
 import { Card } from '@brainid/share-ui';
 
 import identityIllustration from '../../assets/illustrations/identity.svg';
+import { useGsapReveal } from '../../hooks/use-gsap-reveal';
 import { useI18n } from '../../i18n';
 import { Brand } from '../brand';
 import { LocaleButton } from '../locale-button';
@@ -24,6 +25,8 @@ export function LoginLayout({ institution, size = 'default', footer, children }:
     document.title = `${title} · ${t('app.subtitle')}`;
   }, [title, t]);
 
+  const scope = useGsapReveal<HTMLElement>({ opacity: 0, scale: 0.985 });
+
   return (
     <div className="flex min-h-svh flex-col bg-muted/40">
       <header className="flex items-center justify-between gap-4 px-6 py-5 lg:px-10">
@@ -31,7 +34,10 @@ export function LoginLayout({ institution, size = 'default', footer, children }:
         <LocaleButton />
       </header>
 
-      <main className="mx-auto flex w-full max-w-[96rem] flex-1 items-center justify-center gap-16 px-6 pb-16 lg:justify-between lg:px-10">
+      <main
+        ref={scope}
+        className="mx-auto flex w-full max-w-[96rem] flex-1 items-center justify-center gap-16 px-6 pb-16 lg:justify-between lg:px-10"
+      >
         <section className="hidden flex-1 lg:block">
           <div className="max-w-[536px] text-center">
             <h1 className="text-4xl font-bold leading-tight">{t('login.heroTitle')}</h1>

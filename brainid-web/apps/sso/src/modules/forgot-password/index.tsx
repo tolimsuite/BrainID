@@ -230,7 +230,7 @@ export function ForgotPasswordPage() {
             to="/login"
             search={true}
             replace
-            className="text-sm text-muted-foreground underline-offset-4 hover:text-foreground hover:underline"
+            className="text-sm text-muted-foreground underline-offset-4 transition-colors duration-[var(--motion-duration-fast)] hover:text-foreground hover:underline"
           >
             {t('forgot.back')}
           </Link>
