@@ -94,7 +94,6 @@ export function LoginPage() {
   const [qrMessage, setQrMessage] = useState('');
   const { qr: qrNotice } = loginRouteApi.useSearch();
   const finishLoginRef = useRef(finishLogin);
-  const rememberAttempted = useRef(false);
   finishLoginRef.current = finishLogin;
 
   const loadCaptcha = useCallback(async (current: BrainIdLoginOptions | null) => {
@@ -144,10 +143,9 @@ export function LoginPage() {
   }, [loadOptions, reloadNonce]);
 
   useEffect(() => {
-    if (rememberAttempted.current || session || qrNotice) {
+    if (session || qrNotice) {
       return;
     }
-    rememberAttempted.current = true;
     let cancelled = false;
     void authClient.rememberMe().then((restored) => {
       if (!cancelled && restored && !finishLoginRef.current(restored)) {
@@ -317,6 +315,14 @@ export function LoginPage() {
       toast.error(message, { id: 'login-input' });
       return;
     }
+    if (tab === 'phone' && !otpCode.trim()) {
+      toast.error(i18n.t('login.codeRequired'), { id: 'login-input' });
+      return;
+    }
+    if (tab !== 'phone' && !password) {
+      toast.error(i18n.t('login.passwordRequired'), { id: 'login-input' });
+      return;
+    }
 
     setSubmitting(true);
 
@@ -385,7 +391,7 @@ export function LoginPage() {
     const autoComplete = mode === 'email' ? 'email' : mode === 'phone' ? 'tel' : 'username';
 
     return (
-      <form onSubmit={handleSubmit}>
+      <form noValidate onSubmit={handleSubmit}>
         <FieldGroup>
           <Field>
             <FieldLabel htmlFor="identifier">{label}</FieldLabel>
@@ -546,14 +552,14 @@ export function LoginPage() {
   }
 
   const qrPanel = (
-    <div className="flex flex-col items-center gap-3 text-center">
+    <div className="flex flex-col items-center gap-2 text-center">
       <h2 className="text-sm font-semibold">{t('login.qrTitle')}</h2>
 
-      <div className="relative rounded-xl bg-muted p-3">
+      <div className="relative rounded-xl bg-muted p-2">
         {qrImage ? (
-          <img src={qrImage} alt={t('login.qrTitle')} className="size-40" />
+          <img src={qrImage} alt={t('login.qrTitle')} className="size-[8.5rem]" />
         ) : (
-          <Skeleton className="size-40 rounded-lg" />
+          <Skeleton className="size-[8.5rem] rounded-lg" />
         )}
         {qrFailed ? (
           <div className="absolute inset-0 flex flex-col items-center justify-center gap-2 rounded-xl bg-background/80 px-3 backdrop-blur-[1px]">
@@ -574,7 +580,7 @@ export function LoginPage() {
         <p className="text-xs text-muted-foreground">{qrStatusText(qrState, qrMessage, t)}</p>
       ) : null}
 
-      <div className="w-full space-y-2 border-t pt-3">
+      <div className="w-full space-y-1.5 border-t pt-2">
         <p className="text-xs font-medium text-foreground">{t('login.otherMethods')}</p>
         <div className="flex justify-center gap-2">
           {[

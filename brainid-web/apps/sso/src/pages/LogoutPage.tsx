@@ -3,10 +3,11 @@ import { useEffect, useRef, useState } from 'react';
 import { useNavigate } from '@tanstack/react-router';
 
 import { Button, Skeleton, toast } from '@brainid/share-ui';
+import { CircleCheckIcon, Loader2Icon } from 'lucide-react';
 
 import { authClient } from '../auth/client';
 import { useSession } from '../auth/session';
-import { AuthShell } from '../components/auth-shell';
+import { StatusLayout } from '../components/status-layout';
 import { i18n, useI18n } from '../i18n';
 
 export function LogoutPage() {
@@ -40,22 +41,32 @@ export function LogoutPage() {
   }, [clear, session]);
 
   return (
-    <AuthShell>
-      <div className="space-y-4">
-        {done ? (
-          <>
+    <StatusLayout>
+      {done ? (
+        <div className="flex flex-col items-center gap-3 text-center">
+          <span className="grid size-12 place-items-center rounded-full bg-emerald-500/10 text-emerald-600 dark:text-emerald-400">
+            <CircleCheckIcon className="size-6" />
+          </span>
+          <div className="space-y-1">
             <h1 className="text-xl font-semibold">{t('logout.done')}</h1>
-            <Button className="w-full" onClick={() => navigate({ to: '/login', replace: true })}>
-              {t('logout.back')}
-            </Button>
-          </>
-        ) : (
-          <>
-            <p className="text-sm text-muted-foreground">{t('logout.processing')}</p>
-            <Skeleton className="h-9 w-full" />
-          </>
-        )}
-      </div>
-    </AuthShell>
+            <p className="text-sm text-muted-foreground">{t('logout.subtitle')}</p>
+          </div>
+          <Button
+            className="mt-2 bg-brand px-8 text-brand-foreground hover:bg-brand/90"
+            onClick={() => navigate({ to: '/login', replace: true })}
+          >
+            {t('logout.back')}
+          </Button>
+        </div>
+      ) : (
+        <div className="flex flex-col items-center gap-3 text-center">
+          <span className="grid size-12 place-items-center rounded-full bg-muted text-muted-foreground">
+            <Loader2Icon className="size-6 animate-spin" />
+          </span>
+          <p className="text-sm text-muted-foreground">{t('logout.processing')}</p>
+          <Skeleton className="h-9 w-full" />
+        </div>
+      )}
+    </StatusLayout>
   );
 }

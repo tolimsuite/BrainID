@@ -47,7 +47,7 @@ export function SocialCallbackPage() {
 
   if (completed) {
     return (
-      <LoginLayout>
+      <LoginLayout size="compact">
         <div className="p-8">
           <LoginSuccess session={completed} />
         </div>
@@ -56,7 +56,7 @@ export function SocialCallbackPage() {
   }
 
   return (
-    <LoginLayout>
+    <LoginLayout size="compact">
       <div className="space-y-4 p-8 text-center">
         <h1 className="text-xl font-semibold">
           {failed ? t('error.title') : t('login.socialProcessing')}
