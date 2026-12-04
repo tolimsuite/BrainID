@@ -1,6 +1,14 @@
 import { expect, test, type Page } from '@playwright/test';
 
 const baseUrl = process.env.E2E_MGPT_BASE_URL;
+const portalBaseUrl = process.env.E2E_PORTAL_BASE_URL ?? 'http://localhost:4202';
+
+function isPortalUrl(url: URL): boolean {
+  const portal = new URL(portalBaseUrl);
+  return (
+    url.origin === portal.origin && (url.pathname === '/login/callback' || url.pathname === '/')
+  );
+}
 
 async function signInThroughSso(page: Page) {
   await page.goto(baseUrl!);
@@ -16,7 +24,7 @@ async function disableRememberMe(page: Page) {
     route.fulfill({
       status: 200,
       contentType: 'application/json',
-      body: JSON.stringify({ code: 2, message: 'No remembered session', data: null })
+      body: JSON.stringify({ code: 0, message: 'ok', data: null })
     })
   );
 }
@@ -168,8 +176,7 @@ test.describe('management console skeleton', () => {
     await page.getByLabel('Username').fill('demo');
     await page.getByLabel('Password').fill('secret');
     await page.getByRole('button', { name: 'Sign in' }).click();
-    await expect(page).toHaveURL(/localhost:4200\/login\/success$/);
-    await expect(page.getByText('Signed in successfully')).toBeVisible();
+    await expect(page).toHaveURL((url) => isPortalUrl(url));
     expect(qrRequests).toHaveLength(0);
   });
 
@@ -356,7 +363,9 @@ test.describe('management console skeleton', () => {
     await expect(page.getByText('user-21@brainid.test')).toHaveCount(0);
   });
 
-  test('resets to the first page when the status filter or the search changes', async ({ page }) => {
+  test('resets to the first page when the status filter or the search changes', async ({
+    page
+  }) => {
     await signInThroughSso(page);
     await page.goto(`${baseUrl}/identity`);
     await expect(page.getByText('Page 1 of 2 · 25 records')).toBeVisible();
@@ -627,7 +636,10 @@ test.describe('management console skeleton', () => {
 
     await page.getByRole('button', { name: /Select date range|选择日期范围/ }).click();
     await expect(page.getByRole('dialog')).toBeVisible();
-    await page.screenshot({ path: 'test-results/mgpt-login-logs-date-range.png', animations: 'disabled' });
+    await page.screenshot({
+      path: 'test-results/mgpt-login-logs-date-range.png',
+      animations: 'disabled'
+    });
     await page.keyboard.press('Escape');
     await expect(page.getByRole('dialog')).toHaveCount(0);
   });

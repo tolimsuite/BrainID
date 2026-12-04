@@ -2498,9 +2498,7 @@ const server = http.createServer(async (request, response) => {
     return send(envelope(token({ token: 'mock-access-token' })));
   }
   if (path.endsWith('/sign/login/remember')) {
-    return send(
-      state.remembered ? envelope(token({ remeberMe: 'true' })) : failure('No remembered session')
-    );
+    return send(state.remembered ? envelope(token({ remeberMe: 'true' })) : envelope(null));
   }
   if (path.endsWith('/sign/logon/qrcode/status')) {
     return send(envelope({ status: 'PENDING' }));
