@@ -51,6 +51,7 @@ import {
 
 import { useGsapReveal } from '../../hooks/use-gsap-reveal';
 import { i18n, useI18n } from '../../i18n';
+import { formatDate } from '../../utils/date';
 import { createGroup, deleteGroups, fetchGroups, updateGroup } from '../../services/groups';
 import { describeError } from '../../utils/errors';
 
@@ -84,20 +85,6 @@ function toForm(group: GroupView): FormState {
     description: group.description ?? '',
     status: String(group.status ?? STATUS_ACTIVE)
   };
-}
-
-function formatDate(value: string | undefined, locale: string): string {
-  if (!value) {
-    return '—';
-  }
-  const date = new Date(value);
-  if (Number.isNaN(date.getTime())) {
-    return value;
-  }
-  return new Intl.DateTimeFormat(locale === 'en' ? 'en-US' : 'zh-CN', {
-    dateStyle: 'medium',
-    timeStyle: 'short'
-  }).format(date);
 }
 
 export function GroupPage() {

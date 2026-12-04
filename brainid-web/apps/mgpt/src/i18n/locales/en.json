@@ -184,7 +184,15 @@
       "pageSize": "Page size"
     },
     "expand": "Expand sub-organizations",
-    "collapse": "Collapse sub-organizations"
+    "collapse": "Collapse sub-organizations",
+    "errors": {
+      "notFound": "This organization no longer exists. Refresh and try again.",
+      "parentNotFound": "The selected parent organization does not exist.",
+      "parentSelf": "An organization cannot be its own parent.",
+      "parentCycle": "The selected parent organization would create a circular hierarchy.",
+      "hasChildren": "This organization has sub-organizations. Delete or move them first.",
+      "rootDelete": "The root organization cannot be deleted."
+    }
   },
   "users": {
     "title": "Users",

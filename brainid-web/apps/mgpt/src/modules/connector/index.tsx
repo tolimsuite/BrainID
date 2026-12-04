@@ -53,6 +53,7 @@ import {
 
 import { useGsapReveal } from '../../hooks/use-gsap-reveal';
 import { i18n, useI18n } from '../../i18n';
+import { formatDate } from '../../utils/date';
 import {
   createConnector,
   deleteConnectors,
@@ -107,21 +108,6 @@ function toForm(connector: Connector): FormState {
     status: connector.status === STATUS_DISABLED ? STATUS_DISABLED : STATUS_ACTIVE,
     description: connector.description ?? ''
   };
-}
-
-function formatDate(value: string | undefined, locale: string): string {
-  if (!value) {
-    return '—';
-  }
-  const normalized = value.includes('T') ? value : value.replace(' ', 'T');
-  const date = new Date(normalized);
-  if (Number.isNaN(date.getTime())) {
-    return value;
-  }
-  return new Intl.DateTimeFormat(locale === 'en' ? 'en-US' : 'zh-CN', {
-    dateStyle: 'medium',
-    timeStyle: 'short'
-  }).format(date);
 }
 
 export function ConnectorPage() {

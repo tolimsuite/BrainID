@@ -39,6 +39,7 @@ import {
 
 import { useGsapReveal } from '../../hooks/use-gsap-reveal';
 import { i18n, useI18n } from '../../i18n';
+import { formatDate } from '../../utils/date';
 import { fetchSessions, terminateSessions } from '../../services/sessions';
 import { describeError } from '../../utils/errors';
 
@@ -55,21 +56,6 @@ const LOGIN_TYPE_OPTIONS = [
   { value: 'SAML v2.0 Trust', labelKey: 'sessions.loginTypes.samlTrust' },
   { value: 'Jwt', labelKey: 'sessions.loginTypes.jwt' }
 ] as const;
-
-function formatDate(value: string | undefined, locale: string): string {
-  if (!value) {
-    return '—';
-  }
-  const normalized = value.includes('T') ? value : value.replace(' ', 'T');
-  const date = new Date(normalized);
-  if (Number.isNaN(date.getTime())) {
-    return value;
-  }
-  return new Intl.DateTimeFormat(locale === 'en' ? 'en-US' : 'zh-CN', {
-    dateStyle: 'medium',
-    timeStyle: 'short'
-  }).format(date);
-}
 
 function locationLabel(session: HistoryLoginView): string {
   if (session.location) {

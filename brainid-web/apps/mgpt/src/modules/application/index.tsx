@@ -52,6 +52,7 @@ import {
 
 import { useGsapReveal } from '../../hooks/use-gsap-reveal';
 import { i18n, useI18n } from '../../i18n';
+import { formatDate } from '../../utils/date';
 import {
   createApplication,
   deleteApplications,
@@ -60,6 +61,7 @@ import {
   updateApplication
 } from '../../services/applications';
 import { describeError } from '../../utils/errors';
+import { buildApplicationPayload, type ApplicationFormState } from './application-payload';
 
 const PAGE_SIZES = [10, 20, 50];
 const STATUS_ACTIVE = 1;
@@ -80,17 +82,7 @@ const PROTOCOLS = [
   { value: 'Extended_API', labelKey: 'applications.protocols.extendedApi' }
 ] as const;
 
-type FormState = {
-  id?: string;
-  appName: string;
-  loginUrl: string;
-  category: string;
-  protocol: string;
-  vendor: string;
-  vendorUrl: string;
-  description: string;
-  status: string;
-};
+type FormState = ApplicationFormState;
 
 function emptyForm(): FormState {
   return {
@@ -117,20 +109,6 @@ function toForm(application: ApplicationDto): FormState {
     description: application.description ?? '',
     status: String(application.status ?? STATUS_ACTIVE)
   };
-}
-
-function formatDate(value: string | undefined, locale: string): string {
-  if (!value) {
-    return '—';
-  }
-  const date = new Date(value);
-  if (Number.isNaN(date.getTime())) {
-    return value;
-  }
-  return new Intl.DateTimeFormat(locale === 'en' ? 'en-US' : 'zh-CN', {
-    dateStyle: 'medium',
-    timeStyle: 'short'
-  }).format(date);
 }
 
 function protocolLabel(protocol: string | undefined, t: (key: string) => string): string {
@@ -279,19 +257,7 @@ export function ApplicationPage() {
       return;
     }
 
-    const payload: ApplicationDto = {
-      ...(createTemplate ?? {}),
-      id: form.id ?? createTemplate?.id ?? '',
-      appName,
-      loginUrl: form.loginUrl.trim() || undefined,
-      category: form.category.trim() || undefined,
-      protocol: form.protocol,
-      vendor: form.vendor.trim() || undefined,
-      vendorUrl: form.vendorUrl.trim() || undefined,
-      description: form.description.trim() || undefined,
-      status: Number(form.status),
-      visible: createTemplate?.visible ?? 1
-    };
+    const payload = buildApplicationPayload({ form, editing, createTemplate });
 
     setSaving(true);
     try {

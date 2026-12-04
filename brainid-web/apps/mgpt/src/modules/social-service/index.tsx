@@ -52,6 +52,7 @@ import {
 
 import { useGsapReveal } from '../../hooks/use-gsap-reveal';
 import { i18n, useI18n } from '../../i18n';
+import { formatDate } from '../../utils/date';
 import {
   createSocialProvider,
   deleteSocialProviders,
@@ -117,21 +118,6 @@ function toForm(provider: SocialProvider): FormState {
     sortIndex: String(provider.sortIndex ?? 1),
     status: String(provider.status === STATUS_DISABLED ? STATUS_DISABLED : STATUS_ACTIVE)
   };
-}
-
-function formatDate(value: string | undefined, locale: string): string {
-  if (!value) {
-    return '—';
-  }
-  const normalized = value.includes('T') ? value : value.replace(' ', 'T');
-  const date = new Date(normalized);
-  if (Number.isNaN(date.getTime())) {
-    return value;
-  }
-  return new Intl.DateTimeFormat(locale === 'en' ? 'en-US' : 'zh-CN', {
-    dateStyle: 'medium',
-    timeStyle: 'short'
-  }).format(date);
 }
 
 export function SocialServicePage() {
