@@ -1,30 +1,39 @@
 import { describe, expect, it } from 'vitest';
 
-import { hasLoginRedirect, loginRedirectTarget } from '../src/utils/redirect';
+import { resolveLoginRedirect } from '../src/utils/redirect';
 
 const origin = 'https://sso.example.com';
 
-describe('login redirect', () => {
-  it('detects configured redirect parameters', () => {
-    expect(hasLoginRedirect('?redirect_uri=/console')).toBe(true);
-    expect(hasLoginRedirect('?redirect=/console')).toBe(true);
-    expect(hasLoginRedirect('?state=abc')).toBe(false);
+describe('resolveLoginRedirect', () => {
+  it('reports a missing redirect instead of inventing one', () => {
+    expect(resolveLoginRedirect('?state=abc', origin, [])).toEqual({ status: 'missing' });
   });
 
   it('resolves same-origin redirects', () => {
-    expect(loginRedirectTarget('?redirect_uri=/console', '/login', origin, [])).toBe(
-      'https://sso.example.com/console'
-    );
+    expect(resolveLoginRedirect('?redirect_uri=/console', origin, [])).toEqual({
+      status: 'ok',
+      target: 'https://sso.example.com/console'
+    });
   });
 
-  it('allows configured origins and rejects unknown ones', () => {
+  it('resolves redirects on configured origins', () => {
     expect(
-      loginRedirectTarget('?redirect_uri=https://app.example.com/callback', '/login', origin, [
+      resolveLoginRedirect('?redirect_uri=https://app.example.com/callback', origin, [
         'https://app.example.com'
       ])
-    ).toBe('https://app.example.com/callback');
+    ).toEqual({ status: 'ok', target: 'https://app.example.com/callback' });
+  });
+
+  it('reports untrusted origins instead of falling back', () => {
     expect(
-      loginRedirectTarget('?redirect_uri=https://evil.example.com/callback', '/login', origin, [])
-    ).toBe('/login');
+      resolveLoginRedirect('?redirect_uri=https://evil.example.com/callback', origin, [])
+    ).toEqual({ status: 'untrusted', candidate: 'https://evil.example.com/callback' });
+  });
+
+  it('rejects non-http redirect schemes', () => {
+    expect(resolveLoginRedirect('?redirect=javascript:alert(1)', origin, [])).toEqual({
+      status: 'untrusted',
+      candidate: 'javascript:alert(1)'
+    });
   });
 });

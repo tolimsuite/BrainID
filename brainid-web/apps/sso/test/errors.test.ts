@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
-import { describeError } from '../src/utils/errors';
+import { describeError, errorStatus } from '../src/utils/errors';
 
 describe('describeError', () => {
   it('prefers the envelope message', () => {
@@ -31,5 +31,17 @@ describe('describeError', () => {
         'fallback'
       )
     ).toBe('fallback');
+  });
+});
+
+describe('errorStatus', () => {
+  it('reads the HTTP status from an error response', () => {
+    expect(errorStatus({ response: { status: 403 } })).toBe(403);
+  });
+
+  it('returns undefined when there is no numeric status', () => {
+    expect(errorStatus({ response: { status: '403' } })).toBeUndefined();
+    expect(errorStatus(new Error('network'))).toBeUndefined();
+    expect(errorStatus(null)).toBeUndefined();
   });
 });

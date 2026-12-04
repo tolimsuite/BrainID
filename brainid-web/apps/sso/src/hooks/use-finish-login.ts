@@ -3,13 +3,22 @@ import { useCallback } from 'react';
 import { useNavigate, useRouterState } from '@tanstack/react-router';
 
 import type { BrainIdSession } from '@brainid/authentication';
-import { toast } from '@brainid/share-ui';
 
 import { useSession } from '../context/session';
 import { i18n } from '../i18n';
-import { authClient } from '../utils/client';
-import { describeError } from '../utils/errors';
-import { allowedRedirectOrigins, hasLoginRedirect, loginRedirectTarget } from '../utils/redirect';
+import { errorStatus } from '../utils/errors';
+import { redirectWithCongress } from '../utils/handoff';
+import { allowedRedirectOrigins, resolveLoginRedirect } from '../utils/redirect';
+
+let lastAssignedTarget: string | null = null;
+
+function beginRedirect(target: string): boolean {
+  if (target === window.location.href || target === lastAssignedTarget) {
+    return false;
+  }
+  lastAssignedTarget = target;
+  return true;
+}
 
 export function useFinishLogin() {
   const { setSession } = useSession();
@@ -20,35 +29,59 @@ export function useFinishLogin() {
     async (session: BrainIdSession, searchOverride?: string) => {
       const effectiveSearch = searchOverride ?? search;
       setSession(session);
-      if (hasLoginRedirect(effectiveSearch)) {
-        let target = loginRedirectTarget(
-          effectiveSearch,
-          '/login',
-          window.location.origin,
-          allowedRedirectOrigins()
-        );
-        if (new URLSearchParams(effectiveSearch).get('handoff') === 'congress') {
-          try {
-            const congress = await authClient.createCongress();
-            const redirect = new URL(target);
-            redirect.searchParams.set('congress', congress);
-            target = redirect.toString();
-          } catch (error) {
-            toast.error(describeError(error, i18n.t('login.handoffFailed')), {
-              id: 'login-handoff',
-              duration: 8000
-            });
-            return;
-          }
-        }
-        window.location.assign(target);
+      const resolution = resolveLoginRedirect(
+        effectiveSearch,
+        window.location.origin,
+        allowedRedirectOrigins()
+      );
+
+      if (resolution.status === 'missing') {
+        navigate({ to: '/login/success', replace: true });
         return;
       }
-      navigate({
-        to: '/error',
-        search: { code: '400', message: i18n.t('login.missingRedirect') },
-        replace: true
-      });
+      if (resolution.status === 'untrusted') {
+        navigate({
+          to: '/error',
+          search: { code: '400', message: i18n.t('login.untrustedRedirect') },
+          replace: true
+        });
+        return;
+      }
+
+      const handoff = new URLSearchParams(effectiveSearch).get('handoff') === 'congress';
+      if (!handoff) {
+        if (!beginRedirect(resolution.target)) {
+          navigate({
+            to: '/error',
+            search: { code: '400' },
+            replace: true
+          });
+          return;
+        }
+        window.location.assign(resolution.target);
+        return;
+      }
+      if (!beginRedirect(resolution.target)) {
+        navigate({
+          to: '/error',
+          search: { code: '400' },
+          replace: true
+        });
+        return;
+      }
+      try {
+        await redirectWithCongress(resolution.target);
+      } catch (error) {
+        lastAssignedTarget = null;
+        navigate({
+          to: '/login/handoff',
+          search: {
+            target: resolution.target,
+            reason: errorStatus(error) === 403 ? 'forbidden' : 'failed'
+          },
+          replace: true
+        });
+      }
     },
     [navigate, search, setSession]
   );

@@ -1,15 +1,16 @@
 import QRCode from 'qrcode';
 import { useCallback, useEffect, useRef, useState, type FormEvent } from 'react';
 
-import { getRouteApi, Link, useNavigate } from '@tanstack/react-router';
+import { getRouteApi, Link, useNavigate, useRouterState } from '@tanstack/react-router';
 
-import { Loader2Icon } from 'lucide-react';
+import { Loader2Icon, MessageCircleIcon } from 'lucide-react';
 
 import type { BrainIdLoginOptions } from '@brainid/authentication';
 import {
   Button,
   Checkbox,
   Field,
+  FieldError,
   FieldGroup,
   FieldLabel,
   Input,
@@ -31,6 +32,7 @@ import { GsapReveal } from '../../components/gsap-reveal';
 import { LoginLayout } from '../../components/login-layout';
 import { i18n, useI18n } from '../../i18n';
 import { describeError } from '../../utils/errors';
+import { hasLoginRedirect } from '../../utils/redirect';
 import { rememberSocialLoginSearch } from '../../utils/social-login';
 
 function captchaEnabled(options: BrainIdLoginOptions | null): boolean {
@@ -46,8 +48,17 @@ function toCaptchaSource(image: string | undefined): string {
 
 const QR_FAILED_STATES = ['EXPIRED', 'FAILED', 'INVALID', 'UNAVAILABLE'];
 type LoginTab = 'account' | 'email' | 'phone';
+type LoginField = 'identifier' | 'password' | 'otp';
+type LoginFieldError = { field: LoginField; message: string };
 const TAB_ORDER: LoginTab[] = ['account', 'email', 'phone'];
 const loginRouteApi = getRouteApi('/login');
+
+const SOCIAL_PROVIDER_UI: Record<string, { nameKey: string; icon?: string }> = {
+  wechatopen: { nameKey: 'login.providerWechatOpen' },
+  wecom: { nameKey: 'login.providerWecom', icon: wecomIcon },
+  feishu: { nameKey: 'login.providerFeishu', icon: feishuIcon },
+  dingtalk: { nameKey: 'login.providerDingtalk', icon: dingtalkIcon }
+};
 
 function qrStatusText(state: string, message: string, t: (key: string) => string): string {
   switch (state) {
@@ -78,6 +89,7 @@ export function LoginPage() {
   const [options, setOptions] = useState<BrainIdLoginOptions | null>(null);
   const [loading, setLoading] = useState(true);
   const [reloadNonce, setReloadNonce] = useState(0);
+  const [rememberNonce, setRememberNonce] = useState(0);
   const [tab, setTab] = useState<LoginTab>('account');
   const previousTab = useRef<LoginTab>('account');
   const [username, setUsername] = useState('');
@@ -90,13 +102,29 @@ export function LoginPage() {
   const [captchaImage, setCaptchaImage] = useState('');
   const [captchaState, setCaptchaState] = useState('');
   const [submitting, setSubmitting] = useState(false);
+  const [fieldError, setFieldError] = useState<LoginFieldError | null>(null);
+  const identifierRef = useRef<HTMLInputElement>(null);
+  const passwordRef = useRef<HTMLInputElement>(null);
+  const otpRef = useRef<HTMLInputElement>(null);
   const [qrNonce, setQrNonce] = useState(0);
   const [qrImage, setQrImage] = useState('');
   const [qrState, setQrState] = useState('IDLE');
   const [qrMessage, setQrMessage] = useState('');
   const { qr: qrNotice } = loginRouteApi.useSearch();
+  const searchStr = useRouterState({ select: (state) => state.location.searchStr });
   const finishLoginRef = useRef(finishLogin);
   finishLoginRef.current = finishLogin;
+
+  const phoneEnabled = options?.phoneLoginEnabled === true;
+  const qrEnabled = options?.qrEnabled === true;
+  const availableTabs = TAB_ORDER.filter((mode) => mode !== 'phone' || phoneEnabled);
+  const socialButtons = Array.from(
+    new Set(
+      (options?.socialProviders ?? [])
+        .map((provider) => provider.trim().toLowerCase())
+        .filter((provider) => provider in SOCIAL_PROVIDER_UI)
+    )
+  ).map((provider) => ({ provider, ...SOCIAL_PROVIDER_UI[provider] }));
 
   const loadCaptcha = useCallback(async (current: BrainIdLoginOptions | null) => {
     if (!current || !captchaEnabled(current)) {
@@ -145,19 +173,44 @@ export function LoginPage() {
   }, [loadOptions, reloadNonce]);
 
   useEffect(() => {
-    if (session || qrNotice) {
+    if (options && !availableTabs.includes(tab)) {
+      previousTab.current = tab;
+      setTab(availableTabs[0] ?? 'account');
+    }
+  }, [availableTabs, options, tab]);
+
+  useEffect(() => {
+    if (session || qrNotice || !hasLoginRedirect(searchStr)) {
       return;
     }
     let cancelled = false;
-    void authClient.rememberMe().then((restored) => {
-      if (!cancelled && restored) {
-        finishLoginRef.current(restored);
-      }
-    });
+    void authClient
+      .rememberMe()
+      .then((restored) => {
+        if (!cancelled && restored) {
+          finishLoginRef.current(restored);
+        }
+      })
+      .catch((rememberError) => {
+        if (cancelled) {
+          return;
+        }
+        toast.error(describeError(rememberError, i18n.t('login.rememberFailed')), {
+          id: 'login-remember',
+          duration: 8000,
+          action: {
+            label: i18n.t('common.retry'),
+            onClick: () => {
+              toast.dismiss('login-remember');
+              setRememberNonce((value) => value + 1);
+            }
+          }
+        });
+      });
     return () => {
       cancelled = true;
     };
-  }, [qrNotice, session]);
+  }, [qrNotice, rememberNonce, searchStr, session]);
 
   useEffect(() => {
     if (qrNotice === 'unbound') {
@@ -169,7 +222,7 @@ export function LoginPage() {
   }, [qrNotice]);
 
   useEffect(() => {
-    if (qrNotice) {
+    if (qrNotice || !qrEnabled) {
       return;
     }
 
@@ -240,10 +293,10 @@ export function LoginPage() {
         clearTimeout(timer);
       }
     };
-  }, [qrNonce, qrNotice]);
+  }, [qrEnabled, qrNonce, qrNotice]);
 
   function handleTabChange(value: string | null) {
-    if (!value) {
+    if (!value || (value === 'phone' && !phoneEnabled)) {
       return;
     }
     previousTab.current = tab;
@@ -252,6 +305,7 @@ export function LoginPage() {
     setPassword('');
     setOtpCode('');
     setCaptcha('');
+    setFieldError(null);
   }
 
   function identifierError() {
@@ -287,7 +341,7 @@ export function LoginPage() {
   }
 
   async function sendMobileCode() {
-    if (!options) {
+    if (!options || !phoneEnabled) {
       return;
     }
     setSendingCode(true);
@@ -312,19 +366,32 @@ export function LoginPage() {
       toast.error(i18n.t('login.loadFailed'), { id: 'login-submit' });
       return;
     }
+    if (tab === 'phone' && !phoneEnabled) {
+      setTab('account');
+      return;
+    }
     const message = identifierError();
     if (message) {
+      setFieldError({ field: 'identifier', message });
+      identifierRef.current?.focus();
       toast.error(message, { id: 'login-input' });
       return;
     }
     if (tab === 'phone' && !otpCode.trim()) {
-      toast.error(i18n.t('login.codeRequired'), { id: 'login-input' });
+      const otpMessage = i18n.t('login.codeRequired');
+      setFieldError({ field: 'otp', message: otpMessage });
+      otpRef.current?.focus();
+      toast.error(otpMessage, { id: 'login-input' });
       return;
     }
     if (tab !== 'phone' && !password) {
-      toast.error(i18n.t('login.passwordRequired'), { id: 'login-input' });
+      const passwordMessage = i18n.t('login.passwordRequired');
+      setFieldError({ field: 'password', message: passwordMessage });
+      passwordRef.current?.focus();
+      toast.error(passwordMessage, { id: 'login-input' });
       return;
     }
+    setFieldError(null);
 
     setSubmitting(true);
 
@@ -334,7 +401,7 @@ export function LoginPage() {
           ? await authClient.signIn({
               authType: 'mobile',
               mobile: username.trim(),
-              otpCaptcha: otpCode,
+              otpCaptcha: otpCode.trim(),
               state: options.state,
               remeberMe: rememberMe ? 'true' : undefined
             })
@@ -343,7 +410,7 @@ export function LoginPage() {
               username: username.trim(),
               password,
               state: captchaState || options.state,
-              captcha: captchaEnabled(options) ? captcha : undefined,
+              captcha: captchaEnabled(options) ? captcha.trim() : undefined,
               remeberMe: rememberMe ? 'true' : undefined
             });
 
@@ -403,9 +470,22 @@ export function LoginPage() {
               placeholder={placeholder}
               className={inputClass}
               value={username}
-              onChange={(event) => setUsername(event.target.value)}
+              onChange={(event) => {
+                setUsername(event.target.value);
+                if (fieldError?.field === 'identifier') {
+                  setFieldError(null);
+                }
+              }}
+              ref={identifierRef}
+              aria-invalid={fieldError?.field === 'identifier' ? true : undefined}
+              aria-describedby={
+                fieldError?.field === 'identifier' ? 'login-identifier-error' : undefined
+              }
               required
             />
+            {fieldError?.field === 'identifier' ? (
+              <FieldError id="login-identifier-error">{fieldError.message}</FieldError>
+            ) : null}
           </Field>
 
           {mode === 'phone' ? (
@@ -419,7 +499,15 @@ export function LoginPage() {
                   autoComplete="one-time-code"
                   className={inputClass}
                   value={otpCode}
-                  onChange={(event) => setOtpCode(event.target.value)}
+                  onChange={(event) => {
+                    setOtpCode(event.target.value);
+                    if (fieldError?.field === 'otp') {
+                      setFieldError(null);
+                    }
+                  }}
+                  ref={otpRef}
+                  aria-invalid={fieldError?.field === 'otp' ? true : undefined}
+                  aria-describedby={fieldError?.field === 'otp' ? 'login-otp-error' : undefined}
                   required
                 />
                 <Button
@@ -432,6 +520,9 @@ export function LoginPage() {
                   {sendingCode ? t('common.loading') : t('login.getCode')}
                 </Button>
               </div>
+              {fieldError?.field === 'otp' ? (
+                <FieldError id="login-otp-error">{fieldError.message}</FieldError>
+              ) : null}
             </Field>
           ) : (
             <Field>
@@ -452,9 +543,22 @@ export function LoginPage() {
                 autoComplete="current-password"
                 className={inputClass}
                 value={password}
-                onChange={(event) => setPassword(event.target.value)}
+                onChange={(event) => {
+                  setPassword(event.target.value);
+                  if (fieldError?.field === 'password') {
+                    setFieldError(null);
+                  }
+                }}
+                ref={passwordRef}
+                aria-invalid={fieldError?.field === 'password' ? true : undefined}
+                aria-describedby={
+                  fieldError?.field === 'password' ? 'login-password-error' : undefined
+                }
                 required
               />
+              {fieldError?.field === 'password' ? (
+                <FieldError id="login-password-error">{fieldError.message}</FieldError>
+              ) : null}
             </Field>
           )}
 
@@ -471,10 +575,12 @@ export function LoginPage() {
                   onChange={(event) => setCaptcha(event.target.value)}
                   required
                 />
-                <button
+                <Button
                   type="button"
-                  className="h-9 w-24 shrink-0 overflow-hidden rounded-md border bg-muted"
+                  variant="outline"
+                  className="h-9 w-24 shrink-0 overflow-hidden p-0"
                   aria-label={t('login.captchaRefresh')}
+                  title={t('login.captchaRefresh')}
                   onClick={() => void loadCaptcha(options)}
                 >
                   {captchaImage ? (
@@ -486,7 +592,7 @@ export function LoginPage() {
                   ) : (
                     <Skeleton className="h-full w-full" />
                   )}
-                </button>
+                </Button>
               </div>
             </Field>
           ) : null}
@@ -541,33 +647,36 @@ export function LoginPage() {
     );
   }
 
-  const providerButtons = (
+  const providerButtons = socialButtons.length > 0 && (
     <div className="flex justify-center gap-2">
-      {[
-        { provider: 'wecom', name: t('login.providerWecom'), icon: wecomIcon },
-        { provider: 'feishu', name: t('login.providerFeishu'), icon: feishuIcon },
-        { provider: 'dingtalk', name: t('login.providerDingtalk'), icon: dingtalkIcon }
-      ].map((item) => (
-        <button
-          key={item.provider}
-          type="button"
-          aria-label={item.name}
-          title={item.name}
-          disabled={socialLoading !== null}
-          onClick={() => void handleSocialLogin(item.provider)}
-          className="grid size-10 place-items-center rounded-xl border bg-background transition-colors duration-[var(--motion-duration-fast)] hover:bg-muted/60 disabled:opacity-50"
-        >
-          {socialLoading === item.provider ? (
-            <Loader2Icon className="size-4 animate-spin text-muted-foreground" />
-          ) : (
-            <img src={item.icon} alt="" className="size-6" />
-          )}
-        </button>
-      ))}
+      {socialButtons.map((item) => {
+        const name = t(item.nameKey);
+        return (
+          <Button
+            key={item.provider}
+            type="button"
+            variant="outline"
+            size="icon-lg"
+            aria-label={name}
+            title={name}
+            disabled={socialLoading !== null}
+            onClick={() => void handleSocialLogin(item.provider)}
+            className="size-10 rounded-xl"
+          >
+            {socialLoading === item.provider ? (
+              <Loader2Icon className="size-4 animate-spin text-muted-foreground" />
+            ) : item.icon ? (
+              <img src={item.icon} alt="" className="size-6" />
+            ) : (
+              <MessageCircleIcon className="size-5 text-muted-foreground" aria-hidden />
+            )}
+          </Button>
+        );
+      })}
     </div>
   );
 
-  const mobileProviderPanel = (
+  const mobileProviderPanel = qrEnabled && socialButtons.length > 0 && (
     <div className="mt-6 md:hidden">
       <div className="flex items-center gap-3">
         <span className="h-px flex-1 bg-border" />
@@ -612,10 +721,12 @@ export function LoginPage() {
         <p className="text-xs text-muted-foreground">{qrStatusText(qrState, qrMessage, t)}</p>
       ) : null}
 
-      <div className="w-full space-y-3 border-t pt-3">
-        <p className="text-xs font-medium text-foreground">{t('login.otherMethods')}</p>
-        {providerButtons}
-      </div>
+      {socialButtons.length > 0 ? (
+        <div className="w-full space-y-3 border-t pt-3">
+          <p className="text-xs font-medium text-foreground">{t('login.otherMethods')}</p>
+          {providerButtons}
+        </div>
+      ) : null}
     </div>
   );
 
@@ -625,20 +736,29 @@ export function LoginPage() {
         <div className="space-y-1">
           <h1 className="text-2xl font-bold">{cardTitle}</h1>
           <p className="text-sm text-muted-foreground">{t('login.subtitle')}</p>
+          {options?.mfaEnabled === false ? (
+            <p className="text-xs text-amber-600 dark:text-amber-400">{t('login.mfaDisabled')}</p>
+          ) : null}
         </div>
 
-        <div className="mt-6 grid gap-8 md:grid-cols-[200px_1fr]">
-          <div className="hidden md:block">{qrPanel}</div>
+        <div className={qrEnabled ? 'mt-6 grid gap-8 md:grid-cols-[200px_1fr]' : 'mt-6 grid gap-8'}>
+          {qrEnabled ? <div className="hidden md:block">{qrPanel}</div> : null}
 
-          <div className="md:border-l md:pl-8">
+          <div className={qrEnabled ? 'md:border-l md:pl-8' : undefined}>
             <Tabs value={tab} onValueChange={handleTabChange} className="w-full">
               <TabsList className="w-full">
-                <TabsTrigger value="account">{t('login.tabAccount')}</TabsTrigger>
-                <TabsTrigger value="email">{t('login.tabEmail')}</TabsTrigger>
-                <TabsTrigger value="phone">{t('login.tabPhone')}</TabsTrigger>
+                {availableTabs.map((mode) => (
+                  <TabsTrigger key={mode} value={mode}>
+                    {mode === 'account'
+                      ? t('login.tabAccount')
+                      : mode === 'email'
+                        ? t('login.tabEmail')
+                        : t('login.tabPhone')}
+                  </TabsTrigger>
+                ))}
               </TabsList>
 
-              {(['account', 'email', 'phone'] as const).map((mode) => {
+              {availableTabs.map((mode) => {
                 const direction =
                   TAB_ORDER.indexOf(mode) >= TAB_ORDER.indexOf(previousTab.current) ? 1 : -1;
                 return (
@@ -650,6 +770,19 @@ export function LoginPage() {
                 );
               })}
             </Tabs>
+
+            {!qrEnabled && socialButtons.length > 0 ? (
+              <div className="mt-6">
+                <div className="flex items-center gap-3">
+                  <span className="h-px flex-1 bg-border" />
+                  <span className="text-xs font-medium text-muted-foreground">
+                    {t('login.otherMethods')}
+                  </span>
+                  <span className="h-px flex-1 bg-border" />
+                </div>
+                <div className="mt-4">{providerButtons}</div>
+              </div>
+            ) : null}
           </div>
         </div>
       </div>

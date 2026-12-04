@@ -1,3 +1,13 @@
+export function errorStatus(error: unknown): number | undefined {
+  if (typeof error === 'object' && error !== null) {
+    const status = (error as { response?: { status?: unknown } }).response?.status;
+    if (typeof status === 'number') {
+      return status;
+    }
+  }
+  return undefined;
+}
+
 export function describeError(error: unknown, fallback: string): string {
   if (typeof error === 'object' && error !== null) {
     const requestError = error as {

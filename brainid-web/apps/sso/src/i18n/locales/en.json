@@ -34,6 +34,7 @@
     "captcha": "Captcha",
     "captchaRefresh": "Click to refresh the captcha",
     "rememberMe": "Remember me",
+    "rememberFailed": "Unable to restore the remembered session. Sign in again.",
     "submit": "Sign in",
     "submitting": "Signing in…",
     "loading": "Loading sign-in configuration…",
@@ -46,6 +47,7 @@
     "providerWecom": "WeCom",
     "providerFeishu": "Feishu",
     "providerDingtalk": "DingTalk",
+    "providerWechatOpen": "WeChat",
     "socialProcessing": "Completing sign-in…",
     "socialFailed": "Social sign-in failed. Try again.",
     "qrWaiting": "Waiting for scan…",
@@ -58,7 +60,15 @@
     "qrSuccessHint": "Verification is complete. Return to your computer.",
     "qrUnbound": "This enterprise account is not bound yet. Sign in on your computer and bind it first.",
     "missingRedirect": "Missing sign-in redirect target. Start sign-in from your application again.",
-    "handoffFailed": "Unable to complete the unified sign-in handoff. Try again."
+    "handoffFailed": "Unable to complete the unified sign-in handoff. Try again.",
+    "successTitle": "Signed in successfully",
+    "successHint": "Sign-in is complete. You can return to the application.",
+    "untrustedRedirect": "The sign-in redirect address is not trusted. Start sign-in from your application again.",
+    "handoffTitle": "Unified sign-in handoff failed",
+    "handoffForbidden": "This account is not allowed to access the management console. Sign in with an administrator account.",
+    "handoffRetry": "Retry handoff",
+    "handoffBack": "Back to sign in",
+    "mfaDisabled": "Multi-factor authentication is not enabled for this organization."
   },
   "forgot": {
     "title": "Reset password",
@@ -102,7 +112,9 @@
     "done": "You have been signed out.",
     "subtitle": "Thanks for using BrainID.",
     "failed": "Local sign-in state was cleared, but the server sign-out request failed.",
-    "back": "Back to sign in"
+    "back": "Back to sign in",
+    "failedTitle": "Sign-out not confirmed",
+    "retry": "Retry sign-out"
   },
   "error": {
     "title": "Something went wrong",

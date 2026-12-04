@@ -1,14 +1,26 @@
-import { useCallback, useEffect, useState, type FormEvent } from 'react';
+import { useCallback, useEffect, useRef, useState, type FormEvent } from 'react';
 
 import { Link, useNavigate } from '@tanstack/react-router';
 
 import type { BrainIdLoginOptions } from '@brainid/authentication';
-import { Button, Field, FieldGroup, FieldLabel, Input, Skeleton, toast } from '@brainid/share-ui';
+import {
+  Button,
+  Field,
+  FieldError,
+  FieldGroup,
+  FieldLabel,
+  Input,
+  Skeleton,
+  toast
+} from '@brainid/share-ui';
 
 import { authClient } from '../../utils/client';
 import { LoginLayout } from '../../components/login-layout';
 import { i18n, useI18n } from '../../i18n';
 import { describeError } from '../../utils/errors';
+
+type ForgotField = 'account' | 'code' | 'password' | 'confirm';
+type ForgotFieldError = { field: ForgotField; message: string };
 
 export function ForgotPasswordPage() {
   const { t } = useI18n();
@@ -21,6 +33,11 @@ export function ForgotPasswordPage() {
   const [code, setCode] = useState('');
   const [password, setPassword] = useState('');
   const [confirmPassword, setConfirmPassword] = useState('');
+  const [fieldError, setFieldError] = useState<ForgotFieldError | null>(null);
+  const accountRef = useRef<HTMLInputElement>(null);
+  const codeRef = useRef<HTMLInputElement>(null);
+  const passwordRef = useRef<HTMLInputElement>(null);
+  const confirmRef = useRef<HTMLInputElement>(null);
   const [sending, setSending] = useState(false);
   const [submitting, setSubmitting] = useState(false);
   const [countdown, setCountdown] = useState(0);
@@ -64,9 +81,13 @@ export function ForgotPasswordPage() {
   async function sendCode() {
     const value = account.trim();
     if (!value) {
-      toast.error(t('forgot.accountRequired'), { id: 'forgot-send' });
+      const message = t('forgot.accountRequired');
+      setFieldError({ field: 'account', message });
+      accountRef.current?.focus();
+      toast.error(message, { id: 'forgot-send' });
       return;
     }
+    setFieldError(null);
     setSending(true);
     try {
       await authClient.sendPasswordResetCode(value, options?.state ?? '');
@@ -86,22 +107,46 @@ export function ForgotPasswordPage() {
     }
     const value = account.trim();
     if (!value) {
-      toast.error(t('forgot.accountRequired'), { id: 'forgot-submit' });
+      const message = t('forgot.accountRequired');
+      setFieldError({ field: 'account', message });
+      accountRef.current?.focus();
+      toast.error(message, { id: 'forgot-submit' });
       return;
     }
-    if (!code.trim() || !password || !confirmPassword) {
-      toast.error(t('forgot.required'), { id: 'forgot-submit' });
+    if (!code.trim()) {
+      const message = t('forgot.required');
+      setFieldError({ field: 'code', message });
+      codeRef.current?.focus();
+      toast.error(message, { id: 'forgot-submit' });
+      return;
+    }
+    if (!password) {
+      const message = t('forgot.required');
+      setFieldError({ field: 'password', message });
+      passwordRef.current?.focus();
+      toast.error(message, { id: 'forgot-submit' });
+      return;
+    }
+    if (!confirmPassword) {
+      const message = t('forgot.required');
+      setFieldError({ field: 'confirm', message });
+      confirmRef.current?.focus();
+      toast.error(message, { id: 'forgot-submit' });
       return;
     }
     if (password !== confirmPassword) {
-      toast.error(t('forgot.mismatch'), { id: 'forgot-submit' });
+      const message = t('forgot.mismatch');
+      setFieldError({ field: 'confirm', message });
+      confirmRef.current?.focus();
+      toast.error(message, { id: 'forgot-submit' });
       return;
     }
+    setFieldError(null);
     setSubmitting(true);
     try {
       await authClient.resetPassword({
         account: value,
-        code,
+        code: code.trim(),
         password,
         confirmPassword,
         state: options?.state ?? ''
@@ -141,9 +186,22 @@ export function ForgotPasswordPage() {
                   autoComplete="username"
                   placeholder={t('forgot.accountPlaceholder')}
                   value={account}
-                  onChange={(event) => setAccount(event.target.value)}
+                  onChange={(event) => {
+                    setAccount(event.target.value);
+                    if (fieldError?.field === 'account') {
+                      setFieldError(null);
+                    }
+                  }}
+                  ref={accountRef}
+                  aria-invalid={fieldError?.field === 'account' ? true : undefined}
+                  aria-describedby={
+                    fieldError?.field === 'account' ? 'forgot-account-error' : undefined
+                  }
                   required
                 />
+                {fieldError?.field === 'account' ? (
+                  <FieldError id="forgot-account-error">{fieldError.message}</FieldError>
+                ) : null}
               </Field>
 
               <Field>
@@ -155,7 +213,17 @@ export function ForgotPasswordPage() {
                     inputMode="numeric"
                     autoComplete="one-time-code"
                     value={code}
-                    onChange={(event) => setCode(event.target.value)}
+                    onChange={(event) => {
+                      setCode(event.target.value);
+                      if (fieldError?.field === 'code') {
+                        setFieldError(null);
+                      }
+                    }}
+                    ref={codeRef}
+                    aria-invalid={fieldError?.field === 'code' ? true : undefined}
+                    aria-describedby={
+                      fieldError?.field === 'code' ? 'forgot-code-error' : undefined
+                    }
                     required
                   />
                   <Button
@@ -172,6 +240,9 @@ export function ForgotPasswordPage() {
                         : t('forgot.sendCode')}
                   </Button>
                 </div>
+                {fieldError?.field === 'code' ? (
+                  <FieldError id="forgot-code-error">{fieldError.message}</FieldError>
+                ) : null}
               </Field>
 
               <Field>
@@ -182,9 +253,22 @@ export function ForgotPasswordPage() {
                   type="password"
                   autoComplete="new-password"
                   value={password}
-                  onChange={(event) => setPassword(event.target.value)}
+                  onChange={(event) => {
+                    setPassword(event.target.value);
+                    if (fieldError?.field === 'password') {
+                      setFieldError(null);
+                    }
+                  }}
+                  ref={passwordRef}
+                  aria-invalid={fieldError?.field === 'password' ? true : undefined}
+                  aria-describedby={
+                    fieldError?.field === 'password' ? 'forgot-password-error' : undefined
+                  }
                   required
                 />
+                {fieldError?.field === 'password' ? (
+                  <FieldError id="forgot-password-error">{fieldError.message}</FieldError>
+                ) : null}
               </Field>
 
               <Field>
@@ -195,9 +279,22 @@ export function ForgotPasswordPage() {
                   type="password"
                   autoComplete="new-password"
                   value={confirmPassword}
-                  onChange={(event) => setConfirmPassword(event.target.value)}
+                  onChange={(event) => {
+                    setConfirmPassword(event.target.value);
+                    if (fieldError?.field === 'confirm') {
+                      setFieldError(null);
+                    }
+                  }}
+                  ref={confirmRef}
+                  aria-invalid={fieldError?.field === 'confirm' ? true : undefined}
+                  aria-describedby={
+                    fieldError?.field === 'confirm' ? 'forgot-confirm-error' : undefined
+                  }
                   required
                 />
+                {fieldError?.field === 'confirm' ? (
+                  <FieldError id="forgot-confirm-error">{fieldError.message}</FieldError>
+                ) : null}
               </Field>
 
               <Field>
