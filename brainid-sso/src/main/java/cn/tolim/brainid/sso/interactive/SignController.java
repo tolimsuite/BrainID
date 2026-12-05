@@ -105,9 +105,14 @@ public class SignController {
         Authentication authentication = session == null
                 ? null
                 : (Authentication) session.getAttribute(WebConstants.AUTHENTICATION);
+        SignPrincipal principal = AuthorizationUtils.getPrincipal(authentication);
         UserInfo currentUser = AuthorizationUtils.getUserInfo(authentication);
-        if (currentUser != null) {
-            sessionManager.terminateAll(currentUser.getId());
+        if (principal != null
+                && currentUser != null
+                && principal.getSessionId() != null
+                && !principal.getSessionId().isBlank()) {
+            sessionManager.terminate(principal.getSessionId(),
+                    currentUser.getId(), currentUser.getUsername());
         }
         if (session != null) {
             session.invalidate();

@@ -22,12 +22,12 @@ class AuthTokenServiceTest {
         CongressService congressService = mock(CongressService.class);
         AuthTokenService service = service(congressService);
         AuthJwt ticket = ticket();
-        when(congressService.consume("portal:congress-1")).thenReturn(ticket);
+        when(congressService.consume("uc:congress-1")).thenReturn(ticket);
 
-        AuthJwt result = service.consumeCongress("portal:congress-1", CongressAudience.PORTAL);
+        AuthJwt result = service.consumeCongress("uc:congress-1", CongressAudience.UC);
 
         assertThat(result).isSameAs(ticket);
-        verify(congressService).consume("portal:congress-1");
+        verify(congressService).consume("uc:congress-1");
     }
 
     @Test
@@ -36,10 +36,10 @@ class AuthTokenServiceTest {
         AuthTokenService service = service(congressService);
 
         AuthJwt result = service.consumeCongress(
-                "portal:congress-1", CongressAudience.MANAGEMENT);
+                "uc:congress-1", CongressAudience.MANAGEMENT);
 
         assertThat(result).isNull();
-        verify(congressService, never()).consume("portal:congress-1");
+        verify(congressService, never()).consume("uc:congress-1");
     }
 
     private AuthTokenService service(CongressService congressService) throws Exception {

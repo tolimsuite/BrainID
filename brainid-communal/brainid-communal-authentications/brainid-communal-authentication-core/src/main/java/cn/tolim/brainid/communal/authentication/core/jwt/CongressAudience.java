@@ -5,7 +5,7 @@ import java.util.Locale;
 public enum CongressAudience {
 
     MANAGEMENT,
-    PORTAL;
+    UC;
 
     public String key() {
         return name().toLowerCase(Locale.ROOT);

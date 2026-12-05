@@ -23,8 +23,6 @@ public interface SessionManager {
 
     public void terminate(String sessionId, String userId, String username);
 
-    public void terminateAll(String userId);
-
     public void visited(String sessionId, VisitedDto visited);
 
     public void createTwoFactor(String sessionId, Session session);

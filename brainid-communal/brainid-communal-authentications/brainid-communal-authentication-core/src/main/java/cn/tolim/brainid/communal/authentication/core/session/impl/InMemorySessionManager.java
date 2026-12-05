@@ -104,27 +104,6 @@ public class InMemorySessionManager implements SessionManager {
     }
 
     @Override
-    public void terminateAll(String userId) {
-        if (userId == null || userId.isBlank()) {
-            return;
-        }
-        for (String sessionId : findUserSessionIds(userId, null)) {
-            terminate(sessionId, userId, null);
-        }
-    }
-
-    public List<String> findUserSessionIds(String userId, String excludeSessionId) {
-        if (userId == null || userId.isBlank()) {
-            return List.of();
-        }
-        return sessionStore.asMap().entrySet().stream()
-                .filter(entry -> !entry.getKey().equals(excludeSessionId))
-                .filter(entry -> userId.equals(entry.getValue().getUserId()))
-                .map(java.util.Map.Entry::getKey)
-                .toList();
-    }
-
-    @Override
     public void visited(String sessionId, VisitedDto visited) {
         Session session = this.get(sessionId);
         if (session != null) {

@@ -47,6 +47,7 @@ class SignControllerTest {
         user.setSessionId("session-1");
         SignPrincipal principal = mock(SignPrincipal.class);
         when(principal.getUserInfo()).thenReturn(user);
+        when(principal.getSessionId()).thenReturn("session-1");
         Authentication authentication = mock(Authentication.class);
         when(authentication.getPrincipal()).thenReturn(principal);
         MockHttpSession session = new MockHttpSession();
@@ -58,7 +59,7 @@ class SignControllerTest {
 
         assertThat(result.code()).isZero();
         assertThat(session.isInvalid()).isTrue();
-        verify(sessionManager).terminateAll("user-1");
+        verify(sessionManager).terminate("session-1", "user-1", "alice");
         verify(signService).clearRememberMe(user);
     }
 }

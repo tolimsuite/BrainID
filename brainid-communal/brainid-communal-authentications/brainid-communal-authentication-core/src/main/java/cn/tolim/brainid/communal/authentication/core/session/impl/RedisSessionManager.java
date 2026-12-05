@@ -11,17 +11,13 @@ import cn.tolim.brainid.communal.datasource.cache.redis.RedisConnectionFactory;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import redis.clients.jedis.Jedis;
-import redis.clients.jedis.params.ScanParams;
-import redis.clients.jedis.resps.ScanResult;
 
 import java.time.LocalDateTime;
-import java.util.ArrayList;
 import java.util.List;
 
 public class RedisSessionManager implements SessionManager {
     public static final String PREFIX = "brainid:session:";
     public static final String PREFIX_TWOFACTOR = "brainid:session:twofactor:%s";
-    private static final String TWO_FACTOR_PREFIX = "brainid:session:twofactor:";
     private static final Logger _logger = LoggerFactory.getLogger(RedisSessionManager.class);
     protected int validitySeconds = 60 * 30;
     int twoFactorValidity = 10 * 60;
@@ -119,45 +115,6 @@ public class RedisSessionManager implements SessionManager {
     public void terminate(String sessionId, String userId, String username) {
         remove(sessionId);
         removeTwoFactor(sessionId);
-    }
-
-    @Override
-    public void terminateAll(String userId) {
-        if (userId == null || userId.isBlank()) {
-            return;
-        }
-        for (String sessionId : findUserSessionIds(userId, null)) {
-            terminate(sessionId, userId, null);
-        }
-    }
-
-    public List<String> findUserSessionIds(String userId, String excludeSessionId) {
-        if (userId == null || userId.isBlank() || connectionFactory == null) {
-            return List.of();
-        }
-        List<String> sessionIds = new ArrayList<>();
-        try (Jedis jedis = connectionFactory.open()) {
-            ScanParams params = new ScanParams().match(PREFIX + "*").count(200);
-            String cursor = ScanParams.SCAN_POINTER_START;
-            do {
-                ScanResult<String> page = jedis.scan(cursor, params);
-                for (String key : page.getResult()) {
-                    if (!key.startsWith(PREFIX) || key.startsWith(TWO_FACTOR_PREFIX)) {
-                        continue;
-                    }
-                    String sessionId = key.substring(PREFIX.length());
-                    if (sessionId.equals(excludeSessionId)) {
-                        continue;
-                    }
-                    Session session = readSession(jedis, key);
-                    if (session != null && userId.equals(session.getUserId())) {
-                        sessionIds.add(sessionId);
-                    }
-                }
-                cursor = page.getCursor();
-            } while (!ScanParams.SCAN_POINTER_START.equals(cursor));
-        }
-        return sessionIds;
     }
 
     private Session readSession(Jedis jedis, String key) {

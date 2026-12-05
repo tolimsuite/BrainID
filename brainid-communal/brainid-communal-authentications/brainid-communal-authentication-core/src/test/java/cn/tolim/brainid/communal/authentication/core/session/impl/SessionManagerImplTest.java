@@ -2,7 +2,6 @@ package cn.tolim.brainid.communal.authentication.core.session.impl;
 
 import cn.tolim.brainid.communal.authentication.core.SignPrincipal;
 import cn.tolim.brainid.communal.authentication.core.session.Session;
-import cn.tolim.brainid.communal.core.util.bean.ObjectTransformer;
 import cn.tolim.brainid.communal.data.history.entity.HistoryLogin;
 import cn.tolim.brainid.communal.data.idm.entity.UserInfo;
 import cn.tolim.brainid.communal.datasource.cache.redis.RedisConnection;
@@ -12,9 +11,6 @@ import org.mockito.ArgumentCaptor;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.jdbc.core.RowMapper;
 import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
-import redis.clients.jedis.Jedis;
-import redis.clients.jedis.params.ScanParams;
-import redis.clients.jedis.resps.ScanResult;
 
 import java.util.List;
 
@@ -80,7 +76,7 @@ class SessionManagerImplTest {
     }
 
     @Test
-    void creatingSecondSessionTerminatesTheFirstForTheSameUser() {
+    void creatingSecondSessionKeepsTheFirstSessionActive() {
         JdbcTemplate jdbcTemplate = emptyHistoryJdbcTemplate();
         SessionManagerImpl manager = new SessionManagerImpl(
                 0, jdbcTemplate, null, 60);
@@ -90,7 +86,7 @@ class SessionManagerImplTest {
         manager.create("session-1", first);
         manager.create("session-2", second);
 
-        assertThat(manager.get("session-1")).isNull();
+        assertThat(manager.get("session-1")).isSameAs(first);
         assertThat(manager.get("session-2")).isSameAs(second);
     }
 
@@ -109,43 +105,6 @@ class SessionManagerImplTest {
         assertThat(manager.get("bob-session")).isSameAs(bob);
     }
 
-    @Test
-    void terminateAllEndsOnlyTheTargetUsersSessions() {
-        JdbcTemplate jdbcTemplate = emptyHistoryJdbcTemplate();
-        SessionManagerImpl manager = new SessionManagerImpl(
-                0, jdbcTemplate, null, 60);
-        manager.create("alice-session", session("alice-session", "user-1", "alice"));
-        manager.create("bob-session", session("bob-session", "user-2", "bob"));
-
-        manager.terminateAll("user-1");
-
-        assertThat(manager.get("alice-session")).isNull();
-        assertThat(manager.get("bob-session")).isNotNull();
-    }
-
-    @Test
-    void redisScanFindsOnlyTargetUserSessionKeys() {
-        RedisConnectionFactory connectionFactory = mock(RedisConnectionFactory.class);
-        Jedis jedis = mock(Jedis.class);
-        when(connectionFactory.open()).thenReturn(jedis);
-        ScanResult<String> page = new ScanResult<>(
-                ScanParams.SCAN_POINTER_START,
-                List.of("brainid:session:session-1", "brainid:session:session-2",
-                        "brainid:session:twofactor:session-3"));
-        when(jedis.scan(eq(ScanParams.SCAN_POINTER_START), any(ScanParams.class)))
-                .thenReturn(page);
-        when(jedis.get("brainid:session:session-1"))
-                .thenReturn(ObjectTransformer.serialize(
-                        session("session-1", "user-1", "alice")));
-        when(jedis.get("brainid:session:session-2"))
-                .thenReturn(ObjectTransformer.serialize(
-                        session("session-2", "user-2", "bob")));
-        RedisSessionManager manager = new RedisSessionManager(connectionFactory, 60);
-
-        List<String> sessionIds = manager.findUserSessionIds("user-1", null);
-
-        assertThat(sessionIds).containsExactly("session-1");
-    }
 
     private JdbcTemplate emptyHistoryJdbcTemplate() {
         JdbcTemplate jdbcTemplate = mock(JdbcTemplate.class);
