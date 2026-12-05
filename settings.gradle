@@ -40,3 +40,4 @@ include 'brainid-sso'
 
 include 'brainid-platform:brainid-platform-sdk-sso'
 include 'brainid-platform:brainid-platform-sdk-spring'
+include 'brainid-platform:brainid-platform-sdk-core'

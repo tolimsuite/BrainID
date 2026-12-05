@@ -1,11 +1,18 @@
 plugins {
     alias(libs.plugins.spring.boot)
+    id 'com.google.protobuf' version '0.9.5'
 }
 
 description = "brainid-openapi"
 
 configurations.configureEach {
     exclude group: "org.springframework.boot", module: "spring-boot-starter-logging"
+}
+
+protobuf {
+    protoc {
+        artifact = 'com.google.protobuf:protoc:4.30.2'
+    }
 }
 
 bootJar {
@@ -41,6 +48,11 @@ dependencies {
     implementation libs.mybatis.spring
     implementation libs.jackson2.databind
     implementation libs.commons.lang3
+    implementation libs.grpc.netty.shaded
+    implementation libs.grpc.protobuf
+    implementation libs.grpc.stub
+    implementation libs.javax.annotation.api
+    implementation libs.protobuf.java
     implementation libs.slf4j.api
     implementation libs.swagger.annotations.jakarta
     runtimeOnly libs.postgresql
@@ -48,6 +60,7 @@ dependencies {
 
     testImplementation libs.spring.boot.starter.test
     testImplementation libs.spring.boot.webmvc.test
+    testImplementation libs.grpc.inprocess
     testImplementation libs.mockito.core
     testImplementation libs.junit.jupiter
     testImplementation libs.assertj.core
