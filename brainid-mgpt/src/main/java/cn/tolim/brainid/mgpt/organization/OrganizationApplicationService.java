@@ -1,7 +1,11 @@
 package cn.tolim.brainid.mgpt.organization;
 
+import cn.tolim.brainid.communal.data.eventsourcing.ActorResolver;
+import cn.tolim.brainid.communal.data.eventsourcing.organization.OrganizationCommandService;
+import cn.tolim.brainid.mgpt.authorization.ConsoleScopeGuard;
 import cn.tolim.brainid.mgpt.support.AdminDtoMapper;
 import cn.tolim.brainid.mgpt.support.PageResult;
+import cn.tolim.brainid.mgpt.support.PageWindow;
 import cn.tolim.brainid.communal.core.constant.auth.ConstsAct;
 import cn.tolim.brainid.communal.core.constant.auth.ConstsActResult;
 import cn.tolim.brainid.communal.core.constant.auth.ConstsEntryType;
@@ -14,6 +18,7 @@ import cn.tolim.brainid.communal.data.idm.entity.UserInfo;
 import cn.tolim.brainid.communal.data.jpa.entity.JpaPageResults;
 import cn.tolim.brainid.communal.data.jpa.query.Query;
 import cn.tolim.brainid.communal.data.organization.service.OrganizationsService;
+import org.apache.commons.lang3.StringUtils;
 import org.apache.poi.ss.usermodel.Row;
 import org.apache.poi.ss.usermodel.Sheet;
 import org.apache.poi.ss.usermodel.Workbook;
@@ -36,20 +41,36 @@ public class OrganizationApplicationService {
 
     private static final int MAX_HIERARCHY_DEPTH = 64;
 
+    private static final Comparator<Organizations> ORGANIZATION_ORDER =
+            Comparator.comparingLong(Organizations::getSortIndex)
+                    .thenComparing(Organizations::getId);
+
     private final OrganizationsService organizationsService;
     private final HistorySystemLogsService systemLogs;
     private final AdminDtoMapper dtoMapper;
+    private final ConsoleScopeGuard scopeGuard;
+    private final OrganizationCommandService organizationCommandService;
+    private final ActorResolver actorResolver;
 
     public OrganizationApplicationService(OrganizationsService organizationsService,
                                           HistorySystemLogsService systemLogs,
-                                          AdminDtoMapper dtoMapper) {
+                                          AdminDtoMapper dtoMapper,
+                                          ConsoleScopeGuard scopeGuard,
+                                          OrganizationCommandService organizationCommandService,
+                                          ActorResolver actorResolver) {
         this.organizationsService = organizationsService;
         this.systemLogs = systemLogs;
         this.dtoMapper = dtoMapper;
+        this.scopeGuard = scopeGuard;
+        this.organizationCommandService = organizationCommandService;
+        this.actorResolver = actorResolver;
     }
 
     @Transactional(readOnly = true)
     public PageResult<OrganizationView> fetch(OrganizationQuery query, UserInfo currentUser) {
+        if (!scopeGuard.isInstanceAdmin(currentUser)) {
+            return fetchScoped(query, currentUser);
+        }
         Organizations entity = toEntity(query, currentUser);
         JpaPageResults<Organizations> results = organizationsService.fetchPageResults(entity);
         return PageResult.from(results, this::view);
@@ -57,6 +78,9 @@ public class OrganizationApplicationService {
 
     @Transactional(readOnly = true)
     public List<OrganizationView> query(OrganizationQuery query, UserInfo currentUser) {
+        if (!scopeGuard.isInstanceAdmin(currentUser)) {
+            return queryScoped(query, currentUser);
+        }
         Organizations entity = toEntity(query, currentUser);
         List<Organizations> organizations = organizationsService.query(entity);
         if (organizations == null) {
@@ -77,6 +101,7 @@ public class OrganizationApplicationService {
             throw new NotFoundException("ORGANIZATION_NOT_FOUND",
                     "Organization was not found: " + id);
         }
+        scopeGuard.requireOrganizationScope(currentUser, entity.getId());
         return entity;
     }
 
@@ -90,12 +115,10 @@ public class OrganizationApplicationService {
                     "An organization cannot be its own parent");
         }
         if (!isRootMarker(parentId, entity.getId(), currentUser.getInstId())) {
-            requireParent(parentId, currentUser.getInstId());
+            requireParent(parentId, currentUser);
         }
-        if (!organizationsService.insert(entity)) {
-            throw new ValidationException("ORGANIZATION_CREATE_FAILED",
-                    "Organization could not be created");
-        }
+        organizationCommandService.create(currentUser.getInstId(), entity,
+                actorResolver.resolve());
 
         systemLogs.insert(ConstsEntryType.ORGANIZATION, entity, ConstsAct.CREATE,
                 ConstsActResult.SUCCESS, currentUser);
@@ -112,16 +135,14 @@ public class OrganizationApplicationService {
                     "An organization cannot be its own parent");
         }
         if (!isRootMarker(parentId, existing.getId(), currentUser.getInstId())) {
-            Organizations parent = requireParent(parentId, currentUser.getInstId());
+            Organizations parent = requireParent(parentId, currentUser);
             if (isSelfOrDescendant(parent, existing)) {
                 throw new ValidationException("ORGANIZATION_PARENT_CYCLE",
                         "An organization cannot be moved under itself or its descendants");
             }
         }
-        if (!organizationsService.update(entity)) {
-            throw new ValidationException("ORGANIZATION_UPDATE_FAILED",
-                    "Organization could not be updated");
-        }
+        organizationCommandService.update(currentUser.getInstId(), existing, entity,
+                actorResolver.resolve());
 
         systemLogs.insert(ConstsEntryType.ORGANIZATION, entity, ConstsAct.UPDATE,
                 ConstsActResult.SUCCESS, currentUser);
@@ -149,10 +170,7 @@ public class OrganizationApplicationService {
                 }
             }
         }
-        if (!organizationsService.deleteBatch(ids, currentUser.getInstId())) {
-            throw new ValidationException("ORGANIZATION_DELETE_FAILED",
-                    "Organizations could not be deleted");
-        }
+        organizationCommandService.delete(currentUser.getInstId(), ids, actorResolver.resolve());
 
         systemLogs.insert(ConstsEntryType.ORGANIZATION, ids, ConstsAct.DELETE,
                 ConstsActResult.SUCCESS, currentUser);
@@ -160,8 +178,10 @@ public class OrganizationApplicationService {
 
     @Transactional(readOnly = true)
     public TreeAttributesView tree(UserInfo currentUser) {
-        List<Organizations> organizations = organizationsService.query(
-                Query.builder().eq("instid", currentUser.getInstId()));
+        Query tenantQuery = Query.builder().eq("instid", currentUser.getInstId());
+        List<Organizations> organizations = scopeGuard.isInstanceAdmin(currentUser)
+                ? organizationsService.query(tenantQuery)
+                : scopedOrganizations(currentUser);
         Set<String> tenantOrganizationIds = new HashSet<>();
         if (organizations != null) {
             organizations.forEach(organization -> tenantOrganizationIds.add(organization.getId()));
@@ -178,6 +198,79 @@ public class OrganizationApplicationService {
             }
         }
         return new TreeAttributesView(root, nodes, nodes.size());
+    }
+
+    private PageResult<OrganizationView> fetchScoped(OrganizationQuery query,
+                                                     UserInfo currentUser) {
+        PageWindow window = PageWindow.of(query.pageNumber(), query.pageSize());
+        Set<String> scopeIds = scopedOrganizationIds(query, currentUser);
+        if (scopeIds.isEmpty()) {
+            return new PageResult<>(window.page(), window.size(), 0, 0, List.of());
+        }
+        List<Organizations> organizations = organizationsService.query(
+                scopedQuery(query, currentUser, scopeIds)).stream()
+                .sorted(ORGANIZATION_ORDER)
+                .toList();
+        int start = Math.min(window.offset(), organizations.size());
+        int end = Math.min(start + window.size(), organizations.size());
+        List<OrganizationView> rows = organizations.subList(start, end).stream()
+                .map(this::view)
+                .toList();
+        return new PageResult<>(window.page(), window.size(),
+                window.totalPages(organizations.size()), organizations.size(), rows);
+    }
+
+    private List<OrganizationView> queryScoped(OrganizationQuery query, UserInfo currentUser) {
+        Set<String> scopeIds = scopedOrganizationIds(query, currentUser);
+        if (scopeIds.isEmpty()) {
+            return List.of();
+        }
+        return organizationsService.query(scopedQuery(query, currentUser, scopeIds)).stream()
+                .sorted(ORGANIZATION_ORDER)
+                .map(this::view)
+                .toList();
+    }
+
+    private List<Organizations> scopedOrganizations(UserInfo currentUser) {
+        Set<String> scopeIds = scopeGuard.orgScopes(currentUser);
+        if (scopeIds.isEmpty()) {
+            return List.of();
+        }
+        return organizationsService.query(Query.builder()
+                        .eq("instid", currentUser.getInstId())
+                        .in("id", scopeIds.toArray())).stream()
+                .sorted(ORGANIZATION_ORDER)
+                .toList();
+    }
+
+    private Set<String> scopedOrganizationIds(OrganizationQuery query, UserInfo currentUser) {
+        Set<String> scopeIds = scopeGuard.orgScopes(currentUser);
+        if (StringUtils.isBlank(query.id())) {
+            return scopeIds;
+        }
+        return scopeIds.contains(query.id()) ? Set.of(query.id()) : Set.of();
+    }
+
+    private Query scopedQuery(OrganizationQuery query, UserInfo currentUser,
+                              Set<String> scopeIds) {
+        Query scoped = Query.builder()
+                .eq("instid", currentUser.getInstId())
+                .in("id", scopeIds.toArray());
+        if (StringUtils.isNotBlank(query.id())) {
+            scoped.eq("id", query.id());
+        }
+        String orgName = StringUtils.isNotBlank(query.orgName())
+                ? query.orgName() : query.name();
+        if (StringUtils.isNotBlank(orgName)) {
+            scoped.like("orgname", orgName);
+        }
+        if (StringUtils.isNotBlank(query.parentId())) {
+            scoped.eq("parentid", query.parentId());
+        }
+        if (StringUtils.isNotBlank(query.parentName())) {
+            scoped.like("parentname", query.parentName());
+        }
+        return scoped;
     }
 
     @Transactional
@@ -198,11 +291,8 @@ public class OrganizationApplicationService {
                         java.util.stream.Collectors.toCollection(
                                 () -> new TreeSet<>(Comparator.comparing(Organizations::getId))),
                         ArrayList::new));
-        if (!organizationsService.insertBatch(unique)) {
-            throw new ValidationException("ORGANIZATION_IMPORT_FAILED",
-                    "Organizations could not be imported");
-        }
-
+        organizationCommandService.importOrganizations(currentUser.getInstId(), unique,
+                actorResolver.resolve());
     }
 
     private Organizations toEntity(OrganizationQuery query, UserInfo currentUser) {
@@ -272,12 +362,13 @@ public class OrganizationApplicationService {
                 && !id.equalsIgnoreCase(instId);
     }
 
-    private Organizations requireParent(String parentId, String instId) {
-        Organizations parent = organizationsService.get(parentId, instId);
+    private Organizations requireParent(String parentId, UserInfo currentUser) {
+        Organizations parent = organizationsService.get(parentId, currentUser.getInstId());
         if (parent == null) {
             throw new ValidationException("ORGANIZATION_PARENT_NOT_FOUND",
                     "The parent organization was not found in this institution: " + parentId);
         }
+        scopeGuard.requireOrganizationScope(currentUser, parent.getId());
         return parent;
     }
 

@@ -18,7 +18,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 class AdminIdentityMappingTest {
 
     @Test
-    void allFortyBatchTwoEndpointsAreMapped() {
+    void allIdentityBatchTwoEndpointsAreMapped() {
         List<Class<?>> controllers = List.of(
                 AccountsController.class,
                 UsersController.class,
@@ -37,7 +37,7 @@ class AdminIdentityMappingTest {
                         method, RequestMapping.class).value()[0])
                 .collect(Collectors.toSet());
 
-        assertThat(mappings).hasSize(40);
+        assertThat(mappings).hasSize(41);
         assertThat(paths).contains(
                 "/fetch", "/query", "/get/{id}", "/add", "/update", "/delete",
                 "/updateStatus", "/getByUsername/{username}", "/randomPassword",

@@ -18,5 +18,7 @@ public record GroupView(
         int status,
         List<String> orgIds,
         String instId,
-        String instName) {
+        String instName,
+        String parentId,
+        String codePath) {
 }

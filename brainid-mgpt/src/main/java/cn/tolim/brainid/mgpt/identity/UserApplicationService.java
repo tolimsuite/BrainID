@@ -1,5 +1,9 @@
 package cn.tolim.brainid.mgpt.identity;
 
+import cn.tolim.brainid.communal.data.account.service.PasswordPolicyValidatorService;
+import cn.tolim.brainid.communal.data.eventsourcing.ActorResolver;
+import cn.tolim.brainid.communal.data.eventsourcing.user.UserCommandService;
+import cn.tolim.brainid.mgpt.authorization.ConsoleScopeGuard;
 import cn.tolim.brainid.mgpt.support.AdminDtoMapper;
 import cn.tolim.brainid.mgpt.support.PageResult;
 import cn.tolim.brainid.communal.core.constant.auth.ConstsAct;
@@ -18,6 +22,8 @@ import cn.tolim.brainid.communal.data.history.service.HistorySystemLogsService;
 import cn.tolim.brainid.communal.data.idm.entity.UserInfo;
 import cn.tolim.brainid.communal.data.idm.service.UserInfoService;
 import cn.tolim.brainid.communal.data.jpa.entity.JpaPageResults;
+import cn.tolim.brainid.communal.data.jpa.query.Query;
+import cn.tolim.brainid.communal.data.organization.service.OrganizationsService;
 import org.apache.commons.lang3.StringUtils;
 import org.apache.poi.ss.usermodel.Row;
 import org.apache.poi.ss.usermodel.Sheet;
@@ -34,6 +40,8 @@ import java.util.Comparator;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
+import java.util.Set;
 import java.util.TreeSet;
 
 @Service
@@ -43,19 +51,37 @@ public class UserApplicationService {
     private final FileUploadService fileUploadService;
     private final HistorySystemLogsService systemLogs;
     private final AdminDtoMapper dtoMapper;
+    private final ConsoleScopeGuard scopeGuard;
+    private final OrganizationsService organizationsService;
+    private final UserCommandService userCommandService;
+    private final ActorResolver actorResolver;
+    private final PasswordPolicyValidatorService passwordPolicyValidatorService;
 
     public UserApplicationService(UserInfoService userInfoService,
                                   FileUploadService fileUploadService,
                                   HistorySystemLogsService systemLogs,
-                                  AdminDtoMapper dtoMapper) {
+                                  AdminDtoMapper dtoMapper,
+                                  ConsoleScopeGuard scopeGuard,
+                                  OrganizationsService organizationsService,
+                                  UserCommandService userCommandService,
+                                  ActorResolver actorResolver,
+                                  PasswordPolicyValidatorService passwordPolicyValidatorService) {
         this.userInfoService = userInfoService;
         this.fileUploadService = fileUploadService;
         this.systemLogs = systemLogs;
         this.dtoMapper = dtoMapper;
+        this.scopeGuard = scopeGuard;
+        this.organizationsService = organizationsService;
+        this.userCommandService = userCommandService;
+        this.actorResolver = actorResolver;
+        this.passwordPolicyValidatorService = passwordPolicyValidatorService;
     }
 
     @Transactional(readOnly = true)
     public PageResult<UserView> fetch(UserQuery query, UserInfo currentUser) {
+        if (!scopeGuard.isInstanceAdmin(currentUser)) {
+            return fetchScoped(query, currentUser);
+        }
         UserInfo entity = toEntity(query, currentUser);
         JpaPageResults<UserInfo> results = userInfoService.fetchPageResults(entity);
         return PageResult.from(results, this::view);
@@ -72,6 +98,7 @@ public class UserApplicationService {
         if (user == null) {
             throw new NotFoundException("USER_NOT_FOUND", "User was not found: " + id);
         }
+        scopeGuard.requireUserScope(currentUser, user);
         user.trans();
         return view(user);
     }
@@ -84,6 +111,7 @@ public class UserApplicationService {
             throw new NotFoundException("USER_NOT_FOUND",
                     "User was not found: " + username);
         }
+        scopeGuard.requireUserScope(currentUser, user);
         user.trans();
         return view(user);
     }
@@ -93,10 +121,11 @@ public class UserApplicationService {
         UserInfo user = entity(request);
         user.setId(WebContext.genId());
         user.setInstId(currentUser.getInstId());
+        user.setOrgId(assignOrganization(request.orgId(), currentUser, null));
         attachPicture(user, currentUser);
-        if (!userInfoService.insert(user)) {
-            throw new ValidationException("USER_CREATE_FAILED", "User could not be created");
-        }
+        // The command path only accepts the encoded credential, never the request's plaintext.
+        userInfoService.passwordEncoder(user);
+        userCommandService.create(currentUser.getInstId(), user, actorResolver.resolve());
 
         systemLogs.insert(ConstsEntryType.USERINFO, user, ConstsAct.CREATE,
                 ConstsActResult.SUCCESS, currentUser);
@@ -109,13 +138,22 @@ public class UserApplicationService {
             throw new NotFoundException("USER_NOT_FOUND",
                     "User was not found: " + request.id());
         }
+        scopeGuard.requireUserScope(currentUser, existing);
         UserInfo user = entity(request);
+        if (!Objects.equals(existing.getEmail(), user.getEmail())) {
+            user.setEmailVerified(0);
+        }
+        if (!Objects.equals(existing.getMobile(), user.getMobile())) {
+            user.setMobileVerified(0);
+        }
         convertExtraAttribute(user);
         user.setInstId(currentUser.getInstId());
+        user.setOrgId(assignOrganization(request.orgId(), currentUser, existing.getOrgId()));
         attachPicture(user, currentUser);
-        if (!userInfoService.update(user)) {
-            throw new ValidationException("USER_UPDATE_FAILED", "User could not be updated");
-        }
+        // The mapped update path has always dropped request credentials; only a password command may change them.
+        user.clearPassword();
+        userCommandService.update(currentUser.getInstId(), existing, user,
+                actorResolver.resolve());
 
         systemLogs.insert(ConstsEntryType.USERINFO, user, ConstsAct.UPDATE,
                 ConstsActResult.SUCCESS, currentUser);
@@ -123,9 +161,14 @@ public class UserApplicationService {
 
     @Transactional
     public void delete(List<String> ids, UserInfo currentUser) {
-        if (!userInfoService.deleteBatch(ids, currentUser.getInstId())) {
-            throw new ValidationException("USER_DELETE_FAILED", "Users could not be deleted");
+        for (String id : ids) {
+            UserInfo existing = userInfoService.get(id, currentUser.getInstId());
+            if (existing == null) {
+                throw new NotFoundException("USER_NOT_FOUND", "User was not found: " + id);
+            }
+            scopeGuard.requireUserScope(currentUser, existing);
         }
+        userCommandService.delete(currentUser.getInstId(), ids, actorResolver.resolve());
 
         systemLogs.insert(ConstsEntryType.USERINFO, ids, ConstsAct.DELETE,
                 ConstsActResult.SUCCESS, currentUser);
@@ -146,13 +189,17 @@ public class UserApplicationService {
             throw new NotFoundException("USER_NOT_FOUND",
                     "User was not found: " + request.id());
         }
+        scopeGuard.requireUserScope(currentUser, target);
         ChangePassword changePassword = dtoMapper.entity(request, ChangePassword.class);
         changePassword.setInstId(currentUser.getInstId());
         changePassword.setPasswordSetType(ConstsPasswordSetType.PASSWORD_NORMAL);
-        if (!userInfoService.changePassword(changePassword, true)) {
+        if (!passwordPolicyValidatorService.validator(changePassword)) {
             throw new ValidationException("PASSWORD_CHANGE_FAILED",
                     "Password could not be changed");
         }
+        userInfoService.passwordEncoder(changePassword);
+        userCommandService.changePassword(currentUser.getInstId(), target, changePassword,
+                actorResolver.resolve());
         systemLogs.insert(ConstsEntryType.USERINFO, changePassword,
                 ConstsAct.CHANGE_PASSWORD, ConstsActResult.SUCCESS, currentUser);
     }
@@ -164,13 +211,12 @@ public class UserApplicationService {
             throw new NotFoundException("USER_NOT_FOUND",
                     "User was not found: " + request.id());
         }
+        scopeGuard.requireUserScope(currentUser, loaded);
         UserInfo user = toEntity(request, currentUser);
         user.setUsername(loaded.getUsername());
         user.setDisplayName(loaded.getDisplayName());
-        if (!userInfoService.updateStatus(user)) {
-            throw new ValidationException("USER_STATUS_UPDATE_FAILED",
-                    "User status could not be updated");
-        }
+        userCommandService.updateStatus(currentUser.getInstId(), loaded, user.getStatus(),
+                actorResolver.resolve());
 
         systemLogs.insert(ConstsEntryType.USERINFO, user,
                 ConstsAct.statusActon.get(user.getStatus()),
@@ -184,12 +230,11 @@ public class UserApplicationService {
             throw new NotFoundException("USER_NOT_FOUND",
                     "User was not found: " + request.id());
         }
+        scopeGuard.requireUserScope(currentUser, existing);
         UserInfo user = entity(request);
         user.setInstId(currentUser.getInstId());
-        if (!userInfoService.updateAuthnType(user)) {
-            throw new ValidationException("USER_AUTHENTICATION_TYPE_UPDATE_FAILED",
-                    "Authentication type could not be updated");
-        }
+        userCommandService.updateAuthnType(currentUser.getInstId(), existing,
+                user.getAuthnType(), actorResolver.resolve());
     }
 
     @Transactional
@@ -210,11 +255,58 @@ public class UserApplicationService {
                         java.util.stream.Collectors.toCollection(
                                 () -> new TreeSet<>(Comparator.comparing(UserInfo::getUsername))),
                         ArrayList::new));
-        if (!userInfoService.insertBatch(unique)) {
-            throw new ValidationException("USER_IMPORT_FAILED",
-                    "Users could not be imported");
-        }
+        userCommandService.importUsers(currentUser.getInstId(), unique, actorResolver.resolve());
+    }
 
+    private PageResult<UserView> fetchScoped(UserQuery query, UserInfo currentUser) {
+        Set<String> orgIds = scopeGuard.orgScopes(currentUser);
+        if (query.orgId() != null && !query.orgId().isBlank()) {
+            orgIds = orgIds.contains(query.orgId()) ? Set.of(query.orgId()) : Set.of();
+        }
+        List<UserInfo> users = orgIds.isEmpty()
+                ? List.of() : userInfoService.query(scopedQuery(query, currentUser, orgIds));
+        int page = query.pageNumber() == null ? 1 : Math.max(query.pageNumber(), 1);
+        int size = query.pageSize() == null || query.pageSize() <= 0 ? 20 : query.pageSize();
+        int totalPage = (int) Math.ceil((double) users.size() / size);
+        int start = Math.min((page - 1) * size, users.size());
+        int end = Math.min(start + size, users.size());
+        List<UserView> rows = users.subList(start, end).stream().map(this::view).toList();
+        return new PageResult<>(page, size, totalPage, users.size(), rows);
+    }
+
+    private Query scopedQuery(UserQuery query, UserInfo currentUser, Set<String> orgIds) {
+        Query scoped = Query.builder()
+                .eq("instid", currentUser.getInstId())
+                .in("orgid", orgIds.toArray());
+        if (StringUtils.isNotBlank(query.username())) {
+            scoped.eq("username", query.username());
+        }
+        if (StringUtils.isNotBlank(query.employeeNumber())) {
+            scoped.eq("employeenumber", query.employeeNumber());
+        }
+        if (StringUtils.isNotBlank(query.userType())) {
+            scoped.eq("usertype", query.userType());
+        }
+        if (StringUtils.isNotBlank(query.departmentId())) {
+            scoped.eq("departmentid", query.departmentId());
+        }
+        if (StringUtils.isNotBlank(query.displayName())) {
+            scoped.like("displayname", "%" + query.displayName() + "%");
+        }
+        return scoped;
+    }
+
+    private String assignOrganization(String requestedOrgId, UserInfo currentUser,
+                                      String fallbackOrgId) {
+        if (requestedOrgId == null || requestedOrgId.isBlank()) {
+            return fallbackOrgId;
+        }
+        if (organizationsService.get(requestedOrgId, currentUser.getInstId()) == null) {
+            throw new NotFoundException("ORGANIZATION_NOT_FOUND",
+                    "Organization was not found: " + requestedOrgId);
+        }
+        scopeGuard.requireOrganizationScope(currentUser, requestedOrgId);
+        return requestedOrgId;
     }
 
     private UserInfo toEntity(UserQuery query, UserInfo currentUser) {
@@ -227,6 +319,7 @@ public class UserApplicationService {
         user.setDepartmentId(query.departmentId());
         user.setEmail(query.email());
         user.setMobile(query.mobile());
+        user.setOrgId(query.orgId());
         if (query.status() != null) {
             user.setStatus(query.status());
         }

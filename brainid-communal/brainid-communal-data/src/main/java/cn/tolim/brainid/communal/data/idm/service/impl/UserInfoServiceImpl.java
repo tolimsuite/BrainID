@@ -348,6 +348,11 @@ public class UserInfoServiceImpl extends JpaServiceImpl<UserInfoMapper, UserInfo
     }
 
     @Override
+    public boolean advanceSharedCounter(UserInfo userInfo) {
+        return getMapper().advanceSharedCounter(userInfo) > 0;
+    }
+
+    @Override
     public boolean updatePasswordQuestion(UserInfo userInfo) {
         return getMapper().updatePasswordQuestion(userInfo) > 0;
     }

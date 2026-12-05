@@ -51,6 +51,8 @@ public interface UserInfoService extends IJpaService<UserInfo, String> {
 
     public boolean updateSharedSecret(UserInfo userInfo);
 
+    public boolean advanceSharedCounter(UserInfo userInfo);
+
     public boolean updatePasswordQuestion(UserInfo userInfo);
 
     public boolean updateAuthnType(UserInfo userInfo);

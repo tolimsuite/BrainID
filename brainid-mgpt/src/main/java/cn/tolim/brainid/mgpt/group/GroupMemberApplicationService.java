@@ -4,7 +4,10 @@ import cn.tolim.brainid.mgpt.support.AdminDtoMapper;
 import cn.tolim.brainid.mgpt.support.PageResult;
 import cn.tolim.brainid.communal.core.error.NotFoundException;
 import cn.tolim.brainid.communal.core.error.ValidationException;
-import cn.tolim.brainid.communal.data.common.entity.WebContext;
+import cn.tolim.brainid.communal.data.eventsourcing.Actor;
+import cn.tolim.brainid.communal.data.eventsourcing.ActorResolver;
+import cn.tolim.brainid.communal.data.eventsourcing.group.GroupCommandService;
+import cn.tolim.brainid.communal.data.eventsourcing.group.GroupMemberRef;
 import cn.tolim.brainid.communal.data.idm.entity.GroupMember;
 import cn.tolim.brainid.communal.data.idm.entity.Groups;
 import cn.tolim.brainid.communal.data.idm.entity.UserInfo;
@@ -16,7 +19,10 @@ import org.apache.commons.lang3.StringUtils;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import java.util.ArrayList;
+import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Map;
 
 @Service
 public class GroupMemberApplicationService {
@@ -25,15 +31,21 @@ public class GroupMemberApplicationService {
     private final GroupsService groupsService;
     private final UserInfoService userInfoService;
     private final AdminDtoMapper dtoMapper;
+    private final GroupCommandService groupCommandService;
+    private final ActorResolver actorResolver;
 
     public GroupMemberApplicationService(GroupMemberService groupMemberService,
                                          GroupsService groupsService,
                                          UserInfoService userInfoService,
-                                         AdminDtoMapper dtoMapper) {
+                                         AdminDtoMapper dtoMapper,
+                                         GroupCommandService groupCommandService,
+                                         ActorResolver actorResolver) {
         this.groupMemberService = groupMemberService;
         this.groupsService = groupsService;
         this.userInfoService = userInfoService;
         this.dtoMapper = dtoMapper;
+        this.groupCommandService = groupCommandService;
+        this.actorResolver = actorResolver;
     }
 
     @Transactional(readOnly = true)
@@ -75,31 +87,22 @@ public class GroupMemberApplicationService {
             throw new ValidationException("GROUP_MEMBER_REQUIRED",
                     "At least one member id is required");
         }
-        String[] memberIds = request.memberId().split(",");
-        String[] memberNames = request.memberName() == null
-                ? new String[memberIds.length] : request.memberName().split(",");
         String type = StringUtils.isBlank(request.type()) ? "USER" : request.type();
         requireGroup(request.groupId(), currentUser);
-        for (int index = 0; index < memberIds.length; index++) {
-            if (StringUtils.isBlank(memberIds[index])) {
+        List<GroupMemberRef> members = new ArrayList<>();
+        for (String memberId : request.memberId().split(",")) {
+            if (StringUtils.isBlank(memberId)) {
                 continue;
             }
-            requireMember(memberIds[index], type, currentUser);
-            String memberName = index < memberNames.length ? memberNames[index] : null;
-            GroupMember member = new GroupMember(
-                    request.groupId(),
-                    request.groupName(),
-                    memberIds[index],
-                    memberName,
-                    type,
-                    currentUser.getInstId());
-            member.setId(WebContext.genId());
-            if (!groupMemberService.insert(member)) {
-                throw new ValidationException("GROUP_MEMBER_CREATE_FAILED",
-                        "Group member could not be added");
-            }
+            requireMember(memberId, type, currentUser);
+            members.add(new GroupMemberRef(memberId, type));
         }
-
+        if (members.isEmpty()) {
+            throw new ValidationException("GROUP_MEMBER_REQUIRED",
+                    "At least one member id is required");
+        }
+        groupCommandService.addMembers(currentUser.getInstId(), request.groupId(), members,
+                actorResolver.resolve());
     }
 
     @Transactional
@@ -118,45 +121,40 @@ public class GroupMemberApplicationService {
             throw new ValidationException("GROUP_REQUIRED",
                     "At least one group id is required");
         }
-        String[] groupIds = request.groupId().split(",");
-        String[] groupNames = request.groupName() == null
-                ? new String[groupIds.length] : request.groupName().split(",");
-        for (int index = 0; index < groupIds.length; index++) {
-            if (StringUtils.isBlank(groupIds[index])) {
+        List<String> groupIds = new ArrayList<>();
+        for (String groupId : request.groupId().split(",")) {
+            if (StringUtils.isBlank(groupId)) {
                 continue;
             }
-            requireGroup(groupIds[index], currentUser);
-            String groupName = index < groupNames.length ? groupNames[index] : null;
-            GroupMember member = new GroupMember(
-                    groupIds[index],
-                    groupName,
-                    user.getId(),
-                    user.getDisplayName(),
-                    "USER",
-                    currentUser.getInstId());
-            member.setId(WebContext.genId());
-            if (!groupMemberService.insert(member)) {
-                throw new ValidationException("GROUP_MEMBER_CREATE_FAILED",
-                        "Group member could not be added");
-            }
+            requireGroup(groupId, currentUser);
+            groupIds.add(groupId);
         }
-
+        if (groupIds.isEmpty()) {
+            throw new ValidationException("GROUP_REQUIRED",
+                    "At least one group id is required");
+        }
+        Actor actor = actorResolver.resolve();
+        List<GroupMemberRef> member = List.of(new GroupMemberRef(user.getId(), "USER"));
+        for (String groupId : groupIds) {
+            groupCommandService.addMembers(currentUser.getInstId(), groupId, member, actor);
+        }
     }
 
     @Transactional
     public void delete(List<String> ids, UserInfo currentUser) {
+        Map<String, List<GroupMemberRef>> removals = new LinkedHashMap<>();
         for (String id : ids) {
             GroupMember member = groupMemberService.get(id, currentUser.getInstId());
             if (member == null) {
                 throw new NotFoundException("GROUP_MEMBER_NOT_FOUND",
                         "Group member was not found: " + id);
             }
-            if (!groupMemberService.delete(id)) {
-                throw new ValidationException("GROUP_MEMBER_DELETE_FAILED",
-                        "Group members could not be deleted");
-            }
+            removals.computeIfAbsent(member.getGroupId(), key -> new ArrayList<>())
+                    .add(new GroupMemberRef(member.getMemberId(), member.getType()));
         }
-
+        Actor actor = actorResolver.resolve();
+        removals.forEach((groupId, members) -> groupCommandService.removeMembers(
+                currentUser.getInstId(), groupId, members, actor));
     }
 
     private void requireGroup(String groupId, UserInfo currentUser) {

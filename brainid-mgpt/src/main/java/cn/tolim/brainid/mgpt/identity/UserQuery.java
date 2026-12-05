@@ -9,6 +9,7 @@ public record UserQuery(
         String departmentId,
         String email,
         String mobile,
+        String orgId,
         Integer status,
         Integer pageNumber,
         Integer pageSize,

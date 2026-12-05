@@ -42,6 +42,12 @@ public class Groups extends JpaEntity implements Serializable {
     Date modifiedDate;
     @Column
     int status;
+    @Column
+    @Length(max = 45)
+    String parentId;
+    @Column
+    @Length(max = 1000)
+    String codePath;
     List<String> orgIds;
     @PartitionKey
     @Column
@@ -167,6 +173,22 @@ public class Groups extends JpaEntity implements Serializable {
 
     public String getInstId() {
         return instId;
+    }
+
+    public String getParentId() {
+        return parentId;
+    }
+
+    public void setParentId(String parentId) {
+        this.parentId = parentId;
+    }
+
+    public String getCodePath() {
+        return codePath;
+    }
+
+    public void setCodePath(String codePath) {
+        this.codePath = codePath;
     }
 
     public void setInstId(String instId) {
