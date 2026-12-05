@@ -18,7 +18,7 @@ async function signIn(page: Page) {
   await page.goto(ucBaseUrl);
   await expect(page).toHaveURL(new RegExp(`${ssoBaseUrl}/login`));
   await page.getByLabel('Username').fill('demo');
-  await page.getByLabel('Password').fill('secret');
+  await page.getByLabel('Password', { exact: true }).fill('secret');
   await page.getByRole('button', { name: 'Sign in' }).click();
   await expect(page).toHaveURL(`${ucBaseUrl}/profile`);
 }
@@ -54,7 +54,7 @@ test.describe('user center', () => {
     await page.goto(`${ucBaseUrl}/socials`);
 
     await expect(page.getByText(/^Linked accounts$|^社交绑定$/).first()).toBeVisible();
-    await expect(page.getByRole('button', { name: /wecom/ })).toBeVisible();
+    await expect(page.getByRole('button', { name: /WeCom|企业微信/ })).toBeVisible();
   });
 
   test('renders and approves an oauth authorization request', async ({ page }) => {

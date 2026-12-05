@@ -7,6 +7,8 @@
     "loading": "加载中…",
     "retry": "重试",
     "switchLanguage": "切换语言",
+    "openNavigation": "打开导航",
+    "closeNavigation": "关闭导航",
     "save": "保存",
     "delete": "删除",
     "cancel": "取消",
@@ -21,7 +23,9 @@
     "socials": "社交绑定"
   },
   "header": {
-    "logout": "退出登录"
+    "logout": "退出登录",
+    "switchToLight": "切换到浅色主题",
+    "switchToDark": "切换到深色主题"
   },
   "login": {
     "redirecting": "正在跳转到登录页…",
@@ -42,11 +46,18 @@
     "success": "密码已重置，请重新登录",
     "failed": "密码重置失败",
     "sent": "如果账号存在，验证码已发送",
-    "mismatch": "两次输入的密码不一致"
+    "mismatch": "两次输入的密码不一致",
+    "backToLogin": "返回登录"
   },
   "profile": {
     "title": "个人资料",
     "description": "你在所有应用中共享的账号信息。",
+    "loadFailed": "个人资料加载失败。",
+    "managedByAdmin": "由管理员维护",
+    "reset": "放弃修改",
+    "unsaved": "有未保存的修改，确定离开此页面吗？",
+    "avatar": "头像",
+    "avatarInvalid": "请选择 2 MB 以内的 PNG、JPEG 或 WebP 图片。",
     "displayName": "显示名称",
     "nickName": "昵称",
     "givenName": "名",
@@ -68,6 +79,9 @@
   "password": {
     "title": "修改密码",
     "description": "至少 8 个字符，并需符合密码策略。",
+    "showPassword": "显示密码",
+    "hidePassword": "隐藏密码",
+    "backToLogin": "返回登录",
     "oldPassword": "当前密码",
     "newPassword": "新密码",
     "confirmPassword": "确认新密码",
@@ -90,7 +104,15 @@
     "bound": "双因素认证已启用",
     "unbound": "双因素认证已停用",
     "invalid": "验证码不正确",
-    "failed": "双因素认证更新失败"
+    "failed": "双因素认证更新失败",
+    "loadFailed": "双因素认证配置加载失败。",
+    "statusLine": "{issuer} · {digits} 位验证码 · {period} 秒刷新",
+    "disableConfirm": "停用双因素认证会降低账号安全性，确定继续吗？",
+    "qrAlt": "认证器应用二维码",
+    "copySecret": "复制密钥",
+    "secretCopied": "密钥已复制",
+    "copyFailed": "密钥复制失败",
+    "bindHint": "输入认证器应用中显示的验证码。"
   },
   "passkey": {
     "title": "Passkey",
@@ -106,7 +128,8 @@
     "failed": "Passkey 注册失败",
     "removed": "Passkey 已移除",
     "rename": "重命名",
-    "renamed": "Passkey 已重命名"
+    "renamed": "Passkey 已重命名",
+    "loadFailed": "Passkey 加载失败。"
   },
   "socials": {
     "title": "社交绑定",
@@ -116,6 +139,13 @@
     "bind": "绑定",
     "unbind": "解绑",
     "empty": "暂无已绑定账号",
+    "loadFailed": "社交绑定加载失败。",
+    "bindFailed": "无法发起绑定，请重试。",
+    "unbindConfirm": "确定解绑 {provider}（{account}）吗？请确认仍有其他可用的登录方式。",
+    "providerWecom": "企业微信",
+    "providerFeishu": "飞书",
+    "providerDingtalk": "钉钉",
+    "providerWechatopen": "微信",
     "bound": "账号已绑定",
     "unbound": "账号已解绑",
     "failed": "账号绑定失败"
@@ -126,7 +156,12 @@
     "scopes": "申请的权限范围",
     "approve": "同意授权",
     "deny": "拒绝",
-    "invalid": "授权请求无效或已过期"
+    "invalid": "授权请求无效或已过期",
+    "missingRequest": "缺少授权请求，请重新从应用发起。",
+    "loadFailed": "授权请求加载失败。",
+    "scopeOpenid": "确认你的身份",
+    "scopeProfile": "读取你的基础资料",
+    "scopeEmail": "读取你的邮箱地址"
   },
   "error": {
     "title": "出错了",

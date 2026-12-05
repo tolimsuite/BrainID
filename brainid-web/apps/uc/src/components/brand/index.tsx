@@ -12,9 +12,9 @@ export function Brand({ institution }: { institution?: InstitutionSummary }) {
   return (
     <div className="flex min-w-0 items-center gap-3">
       {institution?.logo ? (
-        <img src={institution.logo} alt="" className="size-9 rounded-lg object-contain" />
+        <img src={institution.logo} alt="" className="size-10 rounded-lg object-contain" />
       ) : (
-        <img src={brandLogo} alt="" className="size-9 object-contain" />
+        <img src={brandLogo} alt="" className="size-10 object-contain" />
       )}
       <div className="min-w-0">
         <p className="truncate text-sm font-semibold">{title}</p>

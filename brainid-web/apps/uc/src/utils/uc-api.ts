@@ -97,6 +97,11 @@ async function patch<T>(path: string, body: unknown): Promise<T> {
   return response.data;
 }
 
+async function put<T>(path: string, body: unknown): Promise<T> {
+  const response = await authClient.http.put<T>(PREFIX + path, body);
+  return response.data;
+}
+
 async function del(path: string): Promise<void> {
   await authClient.http.delete(PREFIX + path);
 }
@@ -109,8 +114,7 @@ export const ucApi = {
       currentUser: emptyUser,
       profileUpdate: body
     })).data as UcProfile,
-  updateAvatar: (image: string) =>
-    patch<UcProfile>('/uc/profile/avatar', { image }),
+  updateAvatar: (image: string) => put<UcProfile>('/uc/profile/avatar', { image }),
   changePassword: async (body: {
     oldPassword: string;
     newPassword: string;

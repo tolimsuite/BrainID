@@ -8,23 +8,22 @@ import {
   CardContent,
   CardDescription,
   CardHeader,
-  CardTitle,
   Checkbox,
   Skeleton,
   toast
 } from '@brainid/share-ui';
 
 import { UcShell } from '../../components/uc-shell';
-import { useI18n } from '../../i18n';
+import { i18n, useI18n } from '../../i18n';
 import { describeError } from '../../utils/errors';
 import { ucApi, type OauthApproval } from '../../utils/uc-api';
 
 const approvalRouteApi = getRouteApi('/oauth2/approve');
 
 const scopeDescriptions: Record<string, string> = {
-  openid: 'Confirm your identity',
-  profile: 'Read your basic profile',
-  email: 'Read your email address'
+  openid: 'approval.scopeOpenid',
+  profile: 'approval.scopeProfile',
+  email: 'approval.scopeEmail'
 };
 
 export function OauthApprovePage() {
@@ -33,11 +32,14 @@ export function OauthApprovePage() {
   const [approval, setApproval] = useState<OauthApproval | null>(null);
   const [selected, setSelected] = useState<Set<string>>(new Set());
   const [busy, setBusy] = useState(false);
+  const [loadFailed, setLoadFailed] = useState(false);
+  const [loadNonce, setLoadNonce] = useState(0);
 
   useEffect(() => {
     if (!oauthApproval) {
       return;
     }
+    setLoadFailed(false);
     void (async () => {
       try {
         const data = await ucApi.approval(oauthApproval);
@@ -47,13 +49,14 @@ export function OauthApprovePage() {
           void submit(true, new Set(data.scopes));
         }
       } catch (error) {
-        toast.error(describeError(error, t('approval.invalid')), {
+        setLoadFailed(true);
+        toast.error(describeError(error, i18n.t('approval.loadFailed')), {
           id: 'approval-load',
           duration: 8000
         });
       }
     })();
-  }, [oauthApproval, t]);
+  }, [loadNonce, oauthApproval]);
 
   function toggle(scope: string, checked: boolean) {
     setSelected((current) => {
@@ -93,11 +96,33 @@ export function OauthApprovePage() {
     <UcShell>
       <Card>
         <CardHeader>
-          <CardTitle>{t('approval.title')}</CardTitle>
+          <h1 className="font-heading text-2xl font-semibold">{t('approval.title')}</h1>
           <CardDescription>{t('approval.description')}</CardDescription>
         </CardHeader>
         <CardContent className="space-y-5">
-          {!approval ? (
+          {!oauthApproval ? (
+            <div role="alert" className="space-y-3 rounded-lg border border-destructive/30 bg-destructive/10 p-4 text-sm text-destructive">
+              <p>{t('approval.missingRequest')}</p>
+              <Button type="button" variant="outline" size="sm" onClick={() => window.location.assign('/')}>
+                {t('error.back')}
+              </Button>
+            </div>
+          ) : loadFailed ? (
+            <div
+              role="alert"
+              className="flex flex-col items-start gap-3 rounded-lg border border-destructive/30 bg-destructive/10 p-4 text-sm text-destructive sm:flex-row sm:items-center sm:justify-between"
+            >
+              <span>{t('approval.loadFailed')}</span>
+              <Button
+                type="button"
+                variant="outline"
+                size="sm"
+                onClick={() => setLoadNonce((value) => value + 1)}
+              >
+                {t('common.retry')}
+              </Button>
+            </div>
+          ) : !approval ? (
             <Skeleton className="h-24 w-full" />
           ) : (
             <>
@@ -118,7 +143,9 @@ export function OauthApprovePage() {
                         onCheckedChange={(checked) => toggle(scope, checked === true)}
                       />
                       <label htmlFor={`scope-${scope}`} className="text-sm">
-                        <span className="font-medium">{scopeDescriptions[scope] ?? scope}</span>
+                        <span className="font-medium">
+                          {scopeDescriptions[scope] ? t(scopeDescriptions[scope]) : scope}
+                        </span>
                         <span className="ml-2 font-mono text-xs text-muted-foreground">
                           {scope}
                         </span>
@@ -128,7 +155,12 @@ export function OauthApprovePage() {
                 </ul>
               </section>
               <div className="flex gap-3">
-                <Button type="button" disabled={busy} onClick={() => void submit(true)}>
+                <Button
+                  type="button"
+                  variant="brand"
+                  disabled={busy}
+                  onClick={() => void submit(true)}
+                >
                   {t('approval.approve')}
                 </Button>
                 <Button

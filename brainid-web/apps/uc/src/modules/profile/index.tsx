@@ -1,4 +1,4 @@
-import { useEffect, useState, type FormEvent } from 'react';
+import { useEffect, useMemo, useRef, useState, type FormEvent } from 'react';
 
 import {
   Button,
@@ -6,21 +6,36 @@ import {
   CardContent,
   CardDescription,
   CardHeader,
-  CardTitle,
   Field,
+  FieldDescription,
   FieldGroup,
   FieldLabel,
   Input,
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
   Skeleton,
   toast
 } from '@brainid/share-ui';
 
 import { UcShell } from '../../components/uc-shell';
 import { useI18n } from '../../i18n';
+import { isValidAvatarFile } from '../../utils/avatar';
 import { describeError } from '../../utils/errors';
 import { ucApi, type UcProfile } from '../../utils/uc-api';
 
-type ProfileForm = Omit<UcProfile, 'username'>;
+type ProfileForm = {
+  displayName: string;
+  nickName: string;
+  givenName: string;
+  familyName: string;
+  webSite: string;
+  locale: string;
+  timeZone: string;
+  preferredLanguage: string;
+};
 
 const emptyForm: ProfileForm = {
   displayName: '',
@@ -33,35 +48,91 @@ const emptyForm: ProfileForm = {
   preferredLanguage: ''
 };
 
+const LANGUAGE_OPTIONS = ['zh-CN', 'en'];
+const TIME_ZONE_OPTIONS = [
+  'Asia/Shanghai',
+  'Asia/Hong_Kong',
+  'Asia/Tokyo',
+  'UTC',
+  'Europe/London',
+  'America/New_York'
+];
+function toForm(data: UcProfile): ProfileForm {
+  return {
+    displayName: data.displayName ?? '',
+    nickName: data.nickName ?? '',
+    givenName: data.givenName ?? '',
+    familyName: data.familyName ?? '',
+    webSite: data.webSite ?? '',
+    locale: data.locale ?? '',
+    timeZone: data.timeZone ?? '',
+    preferredLanguage: data.preferredLanguage ?? ''
+  };
+}
+
 export function ProfilePage() {
   const { t } = useI18n();
+  const tRef = useRef(t);
+  tRef.current = t;
   const [profile, setProfile] = useState<UcProfile | null>(null);
   const [form, setForm] = useState<ProfileForm>(emptyForm);
+  const [initialForm, setInitialForm] = useState<ProfileForm>(emptyForm);
   const [picture, setPicture] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
   const [uploading, setUploading] = useState(false);
+  const [loading, setLoading] = useState(true);
+  const [loadFailed, setLoadFailed] = useState(false);
+  const [loadNonce, setLoadNonce] = useState(0);
 
   useEffect(() => {
+    let active = true;
+    setLoading(true);
+    setLoadFailed(false);
     void (async () => {
       try {
         const data = await ucApi.profile();
+        if (!active) {
+          return;
+        }
+        const next = toForm(data);
         setProfile(data);
         setPicture(data.picture ?? null);
-        setForm({
-          displayName: data.displayName ?? '',
-          nickName: data.nickName ?? '',
-          givenName: data.givenName ?? '',
-          familyName: data.familyName ?? '',
-          webSite: data.webSite ?? '',
-          locale: data.locale ?? '',
-          timeZone: data.timeZone ?? '',
-          preferredLanguage: data.preferredLanguage ?? ''
-        });
+        setForm(next);
+        setInitialForm(next);
       } catch (error) {
-        toast.error(describeError(error, t('profile.failed')), { id: 'profile-load' });
+        if (active) {
+          setLoadFailed(true);
+          toast.error(describeError(error, tRef.current('profile.loadFailed')), {
+            id: 'profile-load'
+          });
+        }
+      } finally {
+        if (active) {
+          setLoading(false);
+        }
       }
     })();
-  }, [t]);
+    return () => {
+      active = false;
+    };
+  }, [loadNonce]);
+
+  const dirty = useMemo(
+    () => JSON.stringify(form) !== JSON.stringify(initialForm),
+    [form, initialForm]
+  );
+
+  useEffect(() => {
+    if (!dirty) {
+      return;
+    }
+    const handleBeforeUnload = (event: BeforeUnloadEvent) => {
+      event.preventDefault();
+      event.returnValue = tRef.current('profile.unsaved');
+    };
+    window.addEventListener('beforeunload', handleBeforeUnload);
+    return () => window.removeEventListener('beforeunload', handleBeforeUnload);
+  }, [dirty]);
 
   function update(field: keyof ProfileForm, value: string) {
     setForm((current) => ({ ...current, [field]: value }));
@@ -69,6 +140,10 @@ export function ProfilePage() {
 
   async function uploadAvatar(file: File) {
     if (uploading) {
+      return;
+    }
+    if (!isValidAvatarFile(file)) {
+      toast.error(t('profile.avatarInvalid'), { id: 'profile-avatar' });
       return;
     }
     setUploading(true);
@@ -82,6 +157,9 @@ export function ProfilePage() {
       const updated = await ucApi.updateAvatar(image);
       setPicture(updated.picture ?? image);
       setProfile(updated);
+      const next = toForm(updated);
+      setForm(next);
+      setInitialForm(next);
       toast.success(t('profile.avatarUpdated'), { id: 'profile-avatar' });
     } catch (error) {
       toast.error(describeError(error, t('profile.avatarFailed')), {
@@ -101,6 +179,9 @@ export function ProfilePage() {
     try {
       const updated = await ucApi.updateProfile(form);
       setProfile(updated);
+      const next = toForm(updated);
+      setForm(next);
+      setInitialForm(next);
       toast.success(t('profile.saved'), { id: 'profile-save' });
     } catch (error) {
       toast.error(describeError(error, t('profile.failed')), { id: 'profile-save' });
@@ -109,27 +190,51 @@ export function ProfilePage() {
     }
   }
 
+  const timeZoneOptions = TIME_ZONE_OPTIONS.includes(form.timeZone)
+    ? TIME_ZONE_OPTIONS
+    : form.timeZone
+      ? [form.timeZone, ...TIME_ZONE_OPTIONS]
+      : TIME_ZONE_OPTIONS;
+
   return (
     <UcShell>
       <Card>
         <CardHeader>
-          <CardTitle>{t('profile.title')}</CardTitle>
+          <h1 className="font-heading text-2xl font-semibold">{t('profile.title')}</h1>
           <CardDescription>{t('profile.description')}</CardDescription>
         </CardHeader>
         <CardContent>
-          {!profile ? (
-            <div className="space-y-3">
-              <Skeleton className="h-9 w-full" />
-              <Skeleton className="h-9 w-full" />
-              <Skeleton className="h-9 w-full" />
+          {loadFailed ? (
+            <div
+              role="alert"
+              className="flex flex-col items-start gap-3 rounded-lg border border-destructive/30 bg-destructive/10 p-4 text-sm text-destructive sm:flex-row sm:items-center sm:justify-between"
+            >
+              <span>{t('profile.loadFailed')}</span>
+              <Button
+                type="button"
+                variant="outline"
+                size="sm"
+                onClick={() => setLoadNonce((value) => value + 1)}
+              >
+                {t('common.retry')}
+              </Button>
+            </div>
+          ) : loading || !profile ? (
+            <div className="grid gap-4 sm:grid-cols-2">
+              {Array.from({ length: 8 }).map((_, index) => (
+                <div key={index} className="space-y-2">
+                  <Skeleton className="h-4 w-24" />
+                  <Skeleton className="h-8 w-full" />
+                </div>
+              ))}
             </div>
           ) : (
-            <form onSubmit={submit} className="space-y-6">
+            <form onSubmit={submit} className="space-y-6" aria-busy={saving}>
               <div className="flex items-center gap-4">
                 {picture ? (
                   <img
                     src={picture}
-                    alt=""
+                    alt={t('profile.avatar')}
                     className="size-16 rounded-full border border-border object-cover"
                   />
                 ) : (
@@ -161,10 +266,12 @@ export function ProfilePage() {
                 <Field>
                   <FieldLabel htmlFor="profile-email">{t('profile.email')}</FieldLabel>
                   <Input id="profile-email" value={profile.email ?? ''} disabled />
+                  <FieldDescription>{t('profile.managedByAdmin')}</FieldDescription>
                 </Field>
                 <Field>
                   <FieldLabel htmlFor="profile-mobile">{t('profile.mobile')}</FieldLabel>
                   <Input id="profile-mobile" value={profile.mobile ?? ''} disabled />
+                  <FieldDescription>{t('profile.managedByAdmin')}</FieldDescription>
                 </Field>
                 <Field>
                   <FieldLabel htmlFor="profile-displayName">
@@ -210,37 +317,71 @@ export function ProfilePage() {
                 </Field>
                 <Field>
                   <FieldLabel htmlFor="profile-locale">{t('profile.locale')}</FieldLabel>
-                  <Input
-                    id="profile-locale"
-                    value={form.locale}
-                    placeholder="zh-CN"
-                    onChange={(event) => update('locale', event.target.value)}
-                  />
+                  <Select value={form.locale} onValueChange={(value) => value && update('locale', value)}>
+                    <SelectTrigger id="profile-locale" className="w-full">
+                      <SelectValue placeholder="zh-CN" />
+                    </SelectTrigger>
+                    <SelectContent>
+                      {LANGUAGE_OPTIONS.map((option) => (
+                        <SelectItem key={option} value={option}>
+                          {option}
+                        </SelectItem>
+                      ))}
+                    </SelectContent>
+                  </Select>
                 </Field>
                 <Field>
                   <FieldLabel htmlFor="profile-timeZone">{t('profile.timeZone')}</FieldLabel>
-                  <Input
-                    id="profile-timeZone"
+                  <Select
                     value={form.timeZone}
-                    placeholder="Asia/Shanghai"
-                    onChange={(event) => update('timeZone', event.target.value)}
-                  />
+                    onValueChange={(value) => value && update('timeZone', value)}
+                  >
+                    <SelectTrigger id="profile-timeZone" className="w-full">
+                      <SelectValue placeholder="Asia/Shanghai" />
+                    </SelectTrigger>
+                    <SelectContent>
+                      {timeZoneOptions.map((option) => (
+                        <SelectItem key={option} value={option}>
+                          {option}
+                        </SelectItem>
+                      ))}
+                    </SelectContent>
+                  </Select>
                 </Field>
                 <Field>
                   <FieldLabel htmlFor="profile-language">
                     {t('profile.preferredLanguage')}
                   </FieldLabel>
-                  <Input
-                    id="profile-language"
+                  <Select
                     value={form.preferredLanguage}
-                    placeholder="zh-CN"
-                    onChange={(event) => update('preferredLanguage', event.target.value)}
-                  />
+                    onValueChange={(value) => value && update('preferredLanguage', value)}
+                  >
+                    <SelectTrigger id="profile-language" className="w-full">
+                      <SelectValue placeholder="zh-CN" />
+                    </SelectTrigger>
+                    <SelectContent>
+                      {LANGUAGE_OPTIONS.map((option) => (
+                        <SelectItem key={option} value={option}>
+                          {option}
+                        </SelectItem>
+                      ))}
+                    </SelectContent>
+                  </Select>
                 </Field>
               </FieldGroup>
-              <Button type="submit" disabled={saving}>
-                {t('common.save')}
-              </Button>
+              <div className="flex flex-wrap items-center gap-2">
+                <Button type="submit" variant="brand" disabled={saving}>
+                  {t('common.save')}
+                </Button>
+                <Button
+                  type="button"
+                  variant="outline"
+                  disabled={!dirty || saving}
+                  onClick={() => setForm(initialForm)}
+                >
+                  {t('profile.reset')}
+                </Button>
+              </div>
             </form>
           )}
         </CardContent>

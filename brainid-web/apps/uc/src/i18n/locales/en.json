@@ -7,6 +7,8 @@
     "loading": "Loading…",
     "retry": "Retry",
     "switchLanguage": "Switch language",
+    "openNavigation": "Open navigation",
+    "closeNavigation": "Close navigation",
     "save": "Save",
     "delete": "Delete",
     "cancel": "Cancel",
@@ -21,7 +23,9 @@
     "socials": "Linked accounts"
   },
   "header": {
-    "logout": "Sign out"
+    "logout": "Sign out",
+    "switchToLight": "Switch to light theme",
+    "switchToDark": "Switch to dark theme"
   },
   "login": {
     "redirecting": "Redirecting to sign-in…",
@@ -42,11 +46,18 @@
     "success": "Password reset. Please sign in again.",
     "failed": "Unable to reset the password",
     "sent": "If the account exists, a verification code has been sent",
-    "mismatch": "The passwords do not match"
+    "mismatch": "The passwords do not match",
+    "backToLogin": "Back to sign in"
   },
   "profile": {
     "title": "Profile",
     "description": "Your account information used across all applications.",
+    "loadFailed": "Unable to load your profile.",
+    "managedByAdmin": "Managed by your administrator",
+    "reset": "Discard changes",
+    "unsaved": "You have unsaved changes. Leave this page?",
+    "avatar": "Avatar",
+    "avatarInvalid": "Choose a PNG, JPEG, or WebP image under 2 MB.",
     "displayName": "Display name",
     "nickName": "Nickname",
     "givenName": "Given name",
@@ -68,6 +79,9 @@
   "password": {
     "title": "Change password",
     "description": "Use at least eight characters and follow the password policy.",
+    "showPassword": "Show password",
+    "hidePassword": "Hide password",
+    "backToLogin": "Back to sign in",
     "oldPassword": "Current password",
     "newPassword": "New password",
     "confirmPassword": "Confirm password",
@@ -90,7 +104,15 @@
     "bound": "Two-factor authentication enabled",
     "unbound": "Two-factor authentication disabled",
     "invalid": "The verification code is invalid",
-    "failed": "Unable to update two-factor authentication"
+    "failed": "Unable to update two-factor authentication",
+    "loadFailed": "Unable to load two-factor settings.",
+    "statusLine": "{issuer} · {digits}-digit codes · {period}s refresh",
+    "disableConfirm": "Turning off two-factor authentication makes your account easier to compromise. Continue?",
+    "qrAlt": "Authenticator app QR code",
+    "copySecret": "Copy secret",
+    "secretCopied": "Secret copied",
+    "copyFailed": "Unable to copy the secret",
+    "bindHint": "Enter the code shown in your authenticator app."
   },
   "passkey": {
     "title": "Passkeys",
@@ -106,7 +128,8 @@
     "failed": "Unable to register the passkey",
     "removed": "Passkey removed",
     "rename": "Rename",
-    "renamed": "Passkey renamed"
+    "renamed": "Passkey renamed",
+    "loadFailed": "Unable to load passkeys."
   },
   "socials": {
     "title": "Linked accounts",
@@ -116,6 +139,13 @@
     "bind": "Connect",
     "unbind": "Disconnect",
     "empty": "No connected accounts",
+    "loadFailed": "Unable to load linked accounts.",
+    "bindFailed": "Unable to start linking. Try again.",
+    "unbindConfirm": "Disconnect {provider} ({account})? Make sure you can still sign in another way.",
+    "providerWecom": "WeCom",
+    "providerFeishu": "Feishu",
+    "providerDingtalk": "DingTalk",
+    "providerWechatopen": "WeChat",
     "bound": "Account connected",
     "unbound": "Account disconnected",
     "failed": "Unable to connect the account"
@@ -126,7 +156,12 @@
     "scopes": "Requested scopes",
     "approve": "Approve",
     "deny": "Deny",
-    "invalid": "The authorization request is invalid or expired"
+    "invalid": "The authorization request is invalid or expired",
+    "missingRequest": "The authorization request is missing. Open the application again.",
+    "loadFailed": "Unable to load the authorization request.",
+    "scopeOpenid": "Confirm your identity",
+    "scopeProfile": "Read your basic profile",
+    "scopeEmail": "Read your email address"
   },
   "error": {
     "title": "Something went wrong",
