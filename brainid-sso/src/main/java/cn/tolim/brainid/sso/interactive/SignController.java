@@ -1,6 +1,7 @@
 package cn.tolim.brainid.sso.interactive;
 
 import cn.tolim.brainid.communal.core.api.ApiVersion;
+import io.swagger.v3.oas.annotations.Operation;
 import cn.tolim.brainid.communal.authentication.core.SignPrincipal;
 import cn.tolim.brainid.communal.authentication.core.jwt.AuthJwt;
 import cn.tolim.brainid.communal.authentication.core.jwt.AuthRefreshTokenService;
@@ -43,6 +44,26 @@ public class SignController {
         this.sessionManager = sessionManager;
         this.authTokenService = authTokenService;
         this.refreshTokenService = refreshTokenService;
+    }
+
+    @Operation(summary = "读取当前会话令牌", operationId = "signCurrentSession")
+    @GetMapping("/login/session")
+    public SignViews.Envelope<SignViews.Token> currentSession(HttpServletRequest request) {
+        HttpSession httpSession = request.getSession(false);
+        Authentication authentication = httpSession == null
+                ? null
+                : (Authentication) httpSession.getAttribute(WebConstants.AUTHENTICATION);
+        SignPrincipal principal = AuthorizationUtils.getPrincipal(authentication);
+        if (principal == null || principal.getSessionId() == null
+                || principal.getSessionId().isBlank()) {
+            return SignViews.Envelope.success();
+        }
+        Session session = sessionManager.get(principal.getSessionId());
+        if (session == null) {
+            return SignViews.Envelope.success();
+        }
+        AuthJwt token = authTokenService.genAuthJwt(session.getAuthentication());
+        return SignViews.Envelope.success(signService.viewToken(token));
     }
 
     @GetMapping("/login/get")

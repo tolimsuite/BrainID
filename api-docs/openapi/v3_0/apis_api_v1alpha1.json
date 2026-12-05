@@ -8551,6 +8551,27 @@
         ]
       }
     },
+    "/apis/brainid.tolim.cn/v1alpha1/sign/login/session" : {
+      "get" : {
+        "operationId" : "signCurrentSession",
+        "responses" : {
+          "200" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/EnvelopeToken"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "summary" : "读取当前会话令牌",
+        "tags" : [
+          "登录"
+        ]
+      }
+    },
     "/apis/brainid.tolim.cn/v1alpha1/sign/login/signin" : {
       "post" : {
         "operationId" : "signSignIn",

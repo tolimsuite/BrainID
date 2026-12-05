@@ -105,6 +105,11 @@ export function createSsoAuthenticationClient(options: AuthenticationClientOptio
     return persist(unwrap((await loginApi.signTrust({ ticket })).data));
   }
 
+  async function currentSession(): Promise<BrainIdSession | null> {
+    const token = unwrap((await loginApi.signCurrentSession()).data);
+    return token ? persist(token) : null;
+  }
+
   async function createCongress(audience: BrainIdCongressAudience): Promise<string> {
     return unwrap((await loginApi.signCongress({ audience })).data);
   }
@@ -156,6 +161,7 @@ export function createSsoAuthenticationClient(options: AuthenticationClientOptio
     qrTicket,
     qrStatus,
     signIn,
+    currentSession,
     completeMfa,
     trust,
     createCongress,
