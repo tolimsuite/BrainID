@@ -17,7 +17,7 @@
 ## 分支
 
 - `main` 是唯一的长期分支与发布分支。
-- 从最新的 `origin/main` 创建短生命周期分支：`<type>/<name>`，例如 `feat/manifest-retry` 或
+- 从最新的 `origin/main` 创建短生命周期分支：`<type>/<name>`，例如 `feat/user-center-profile` 或
   `fix/session-cookie`。
 - 一个分支只负责一个任务；提交 Pull Request 前先 rebase 到 `origin/main`。
 - 禁止直接推送 `main`，禁止改写共享历史。
@@ -35,9 +35,9 @@
 示例：
 
 ```text
-feat: add manifest sync retry controls
+feat: add user-center profile editing
 fix: keep the session cookie on gateway redirects
-refactor: consolidate data policy evaluation
+refactor: consolidate group access queries
 docs: add the bilingual readme
 ```
 
@@ -49,11 +49,10 @@ docs: add the bilingual readme
 - 使用构造器注入、`jakarta.*` API，以及 record 表示不可变请求、响应与值对象。未经明确决策，
   禁止引入 Lombok、MapStruct 或其他代码生成库。
 - 禁止把持久化实体作为 HTTP 请求或响应类型。
-- 保持依赖方向：`brainid-communal-*` 是共享库；`brainid-sso` 与 `brainid-mgpt` 是可部署
+- 保持依赖方向：`brainid-communal-*` 是共享库；`brainid-sso`、`brainid-mgpt` 与 `brainid-openapi` 是可部署
   应用；`brainid-gateway` 只负责路由。共享模块不得依赖应用模块。
 - 平台 SDK 面向外部应用，目标 Java 17。禁止把 `brainid-platform` 模块的 release 级别提高到 25。
-- `brainid-platform-sdk-sso` 依赖 `-core`；`-spring` 聚合 `-core`、`-sso` 与 `-manifest`。
-  `brainid-mgpt` 仅因解析 manifest 依赖 `-manifest`。
+- `brainid-platform-sdk-spring` 聚合 OIDC SSO 客户端与登录过滤器模块。
 - PostgreSQL 是唯一的关系数据库。表和列使用小写下划线命名，表前缀为 `brainid_`，Redis key
   前缀为 `brainid:`。数据库结构由外部初始化，本仓库不再内置迁移脚本。
 - 所有 API 路由必须以 `/apis/brainid.tolim.cn/v1alpha1` 开头。成功响应不要包一层 `data`；

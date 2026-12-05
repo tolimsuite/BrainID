@@ -40,6 +40,9 @@
       "name" : "Token 认证详情"
     },
     {
+      "name" : "UC个人中心"
+    },
+    {
       "name" : "令牌刷新"
     },
     {
@@ -73,25 +76,13 @@
       "name" : "应用"
     },
     {
-      "name" : "应用清单"
-    },
-    {
       "name" : "扩展 API 详情"
     },
     {
       "name" : "扫码登录"
     },
     {
-      "name" : "授权决策"
-    },
-    {
       "name" : "授权凭证"
-    },
-    {
-      "name" : "授权模拟"
-    },
-    {
-      "name" : "数据策略"
     },
     {
       "name" : "文件上传"
@@ -2761,92 +2752,6 @@
         },
         "tags" : [
           "应用"
-        ]
-      }
-    },
-    "/apis/brainid.tolim.cn/v1alpha1/apps/{id}/access-mode" : {
-      "put" : {
-        "operationId" : "putAppsByIdAccessMode",
-        "parameters" : [
-          {
-            "in" : "path",
-            "name" : "id",
-            "required" : true,
-            "schema" : {
-              "type" : "string"
-            }
-          },
-          {
-            "in" : "query",
-            "name" : "currentUser",
-            "required" : true,
-            "schema" : {
-              "$ref" : "#/components/schemas/UserInfo"
-            }
-          }
-        ],
-        "requestBody" : {
-          "content" : {
-            "application/json" : {
-              "schema" : {
-                "$ref" : "#/components/schemas/ApplicationAccessModeRequest"
-              }
-            }
-          },
-          "required" : true
-        },
-        "responses" : {
-          "200" : {
-            "content" : {
-              "*/*" : {
-                "schema" : {
-                  "$ref" : "#/components/schemas/ApplicationAccessModeResponse"
-                }
-              }
-            },
-            "description" : "OK"
-          }
-        },
-        "tags" : [
-          "应用"
-        ]
-      }
-    },
-    "/apis/brainid.tolim.cn/v1alpha1/apps/{id}/manifest/sync" : {
-      "post" : {
-        "operationId" : "postAppsByIdManifestSync",
-        "parameters" : [
-          {
-            "in" : "path",
-            "name" : "id",
-            "required" : true,
-            "schema" : {
-              "type" : "string"
-            }
-          },
-          {
-            "in" : "query",
-            "name" : "currentUser",
-            "required" : true,
-            "schema" : {
-              "$ref" : "#/components/schemas/UserInfo"
-            }
-          }
-        ],
-        "responses" : {
-          "200" : {
-            "content" : {
-              "*/*" : {
-                "schema" : {
-                  "$ref" : "#/components/schemas/ApplicationManifestSyncResult"
-                }
-              }
-            },
-            "description" : "OK"
-          }
-        },
-        "tags" : [
-          "应用清单"
         ]
       }
     },
@@ -6485,7 +6390,7 @@
               "default" : "MANAGEMENT",
               "enum" : [
                 "MANAGEMENT",
-                "PORTAL"
+                "UC"
               ]
             }
           }
@@ -6954,86 +6859,6 @@
         ]
       }
     },
-    "/apis/brainid.tolim.cn/v1alpha1/oauth/v20/authorizations" : {
-      "get" : {
-        "operationId" : "authorizationDecisionSnapshot",
-        "parameters" : [
-          {
-            "in" : "header",
-            "name" : "Authorization",
-            "required" : false,
-            "schema" : {
-              "type" : "string"
-            }
-          },
-          {
-            "in" : "query",
-            "name" : "limit",
-            "required" : false,
-            "schema" : {
-              "type" : "integer",
-              "format" : "int32",
-              "default" : 500
-            }
-          }
-        ],
-        "responses" : {
-          "200" : {
-            "content" : {
-              "*/*" : {
-                "schema" : {
-                  "$ref" : "#/components/schemas/AuthorizationSnapshotResponse"
-                }
-              }
-            },
-            "description" : "OK"
-          }
-        },
-        "tags" : [
-          "授权决策"
-        ]
-      }
-    },
-    "/apis/brainid.tolim.cn/v1alpha1/oauth/v20/authorizations/check" : {
-      "post" : {
-        "operationId" : "authorizationDecisionCheck",
-        "parameters" : [
-          {
-            "in" : "header",
-            "name" : "Authorization",
-            "required" : false,
-            "schema" : {
-              "type" : "string"
-            }
-          }
-        ],
-        "requestBody" : {
-          "content" : {
-            "application/json" : {
-              "schema" : {
-                "$ref" : "#/components/schemas/AuthorizationCheckRequest"
-              }
-            }
-          },
-          "required" : true
-        },
-        "responses" : {
-          "200" : {
-            "content" : {
-              "*/*" : {
-                "schema" : {
-                  "$ref" : "#/components/schemas/AuthorizationCheckResponse"
-                }
-              }
-            },
-            "description" : "OK"
-          }
-        },
-        "tags" : [
-          "授权决策"
-        ]
-      }
-    },
     "/apis/brainid.tolim.cn/v1alpha1/oauth/v20/me" : {
       "get" : {
         "description" : "请求参数access_token , header Authorization , token ",
@@ -7461,235 +7286,6 @@
         },
         "tags" : [
           "组织"
-        ]
-      }
-    },
-    "/apis/brainid.tolim.cn/v1alpha1/permissions/authorizations/simulate" : {
-      "post" : {
-        "operationId" : "postPermissionsAuthorizationsSimulate",
-        "parameters" : [
-          {
-            "in" : "query",
-            "name" : "currentUser",
-            "required" : true,
-            "schema" : {
-              "$ref" : "#/components/schemas/UserInfo"
-            }
-          }
-        ],
-        "requestBody" : {
-          "content" : {
-            "application/json" : {
-              "schema" : {
-                "$ref" : "#/components/schemas/AuthorizationSimulationRequest"
-              }
-            }
-          },
-          "required" : true
-        },
-        "responses" : {
-          "200" : {
-            "content" : {
-              "*/*" : {
-                "schema" : {
-                  "$ref" : "#/components/schemas/AuthorizationSimulationResponse"
-                }
-              }
-            },
-            "description" : "OK"
-          }
-        },
-        "tags" : [
-          "授权模拟"
-        ]
-      }
-    },
-    "/apis/brainid.tolim.cn/v1alpha1/permissions/dataPolicies/add" : {
-      "post" : {
-        "operationId" : "postPermissionsDataPoliciesAdd",
-        "parameters" : [
-          {
-            "in" : "query",
-            "name" : "currentUser",
-            "required" : true,
-            "schema" : {
-              "$ref" : "#/components/schemas/UserInfo"
-            }
-          }
-        ],
-        "requestBody" : {
-          "content" : {
-            "application/json" : {
-              "schema" : {
-                "$ref" : "#/components/schemas/DataPolicyCreateRequest"
-              }
-            }
-          },
-          "required" : true
-        },
-        "responses" : {
-          "200" : {
-            "content" : {
-              "*/*" : {
-                "schema" : {
-                  "$ref" : "#/components/schemas/DataPolicyView"
-                }
-              }
-            },
-            "description" : "OK"
-          }
-        },
-        "tags" : [
-          "数据策略"
-        ]
-      }
-    },
-    "/apis/brainid.tolim.cn/v1alpha1/permissions/dataPolicies/delete" : {
-      "delete" : {
-        "operationId" : "deletePermissionsDataPoliciesDelete",
-        "parameters" : [
-          {
-            "in" : "query",
-            "name" : "request",
-            "required" : true,
-            "schema" : {
-              "$ref" : "#/components/schemas/DataPolicyDeleteRequest"
-            }
-          },
-          {
-            "in" : "query",
-            "name" : "currentUser",
-            "required" : true,
-            "schema" : {
-              "$ref" : "#/components/schemas/UserInfo"
-            }
-          }
-        ],
-        "responses" : {
-          "200" : {
-            "description" : "OK"
-          }
-        },
-        "tags" : [
-          "数据策略"
-        ]
-      }
-    },
-    "/apis/brainid.tolim.cn/v1alpha1/permissions/dataPolicies/fetch" : {
-      "get" : {
-        "operationId" : "getPermissionsDataPoliciesFetch",
-        "parameters" : [
-          {
-            "in" : "query",
-            "name" : "query",
-            "required" : true,
-            "schema" : {
-              "$ref" : "#/components/schemas/DataPolicyFetchQuery"
-            }
-          },
-          {
-            "in" : "query",
-            "name" : "currentUser",
-            "required" : true,
-            "schema" : {
-              "$ref" : "#/components/schemas/UserInfo"
-            }
-          }
-        ],
-        "responses" : {
-          "200" : {
-            "content" : {
-              "*/*" : {
-                "schema" : {
-                  "$ref" : "#/components/schemas/DataPolicyPageResponse"
-                }
-              }
-            },
-            "description" : "OK"
-          }
-        },
-        "tags" : [
-          "数据策略"
-        ]
-      }
-    },
-    "/apis/brainid.tolim.cn/v1alpha1/permissions/dataPolicies/update" : {
-      "put" : {
-        "operationId" : "putPermissionsDataPoliciesUpdate",
-        "parameters" : [
-          {
-            "in" : "query",
-            "name" : "currentUser",
-            "required" : true,
-            "schema" : {
-              "$ref" : "#/components/schemas/UserInfo"
-            }
-          }
-        ],
-        "requestBody" : {
-          "content" : {
-            "application/json" : {
-              "schema" : {
-                "$ref" : "#/components/schemas/DataPolicyUpdateRequest"
-              }
-            }
-          },
-          "required" : true
-        },
-        "responses" : {
-          "200" : {
-            "content" : {
-              "*/*" : {
-                "schema" : {
-                  "$ref" : "#/components/schemas/DataPolicyView"
-                }
-              }
-            },
-            "description" : "OK"
-          }
-        },
-        "tags" : [
-          "数据策略"
-        ]
-      }
-    },
-    "/apis/brainid.tolim.cn/v1alpha1/permissions/dataPolicies/validate" : {
-      "post" : {
-        "operationId" : "postPermissionsDataPoliciesValidate",
-        "parameters" : [
-          {
-            "in" : "query",
-            "name" : "currentUser",
-            "required" : true,
-            "schema" : {
-              "$ref" : "#/components/schemas/UserInfo"
-            }
-          }
-        ],
-        "requestBody" : {
-          "content" : {
-            "application/json" : {
-              "schema" : {
-                "$ref" : "#/components/schemas/DataPolicyValidateRequest"
-              }
-            }
-          },
-          "required" : true
-        },
-        "responses" : {
-          "200" : {
-            "content" : {
-              "*/*" : {
-                "schema" : {
-                  "$ref" : "#/components/schemas/DataPolicyValidateResponse"
-                }
-              }
-            },
-            "description" : "OK"
-          }
-        },
-        "tags" : [
-          "数据策略"
         ]
       }
     },
@@ -8773,7 +8369,7 @@
               "default" : "MANAGEMENT",
               "enum" : [
                 "MANAGEMENT",
-                "PORTAL"
+                "UC"
               ]
             }
           }
@@ -9241,6 +8837,403 @@
         },
         "tags" : [
           "登录"
+        ]
+      }
+    },
+    "/apis/brainid.tolim.cn/v1alpha1/uc/mfa" : {
+      "get" : {
+        "operationId" : "ucMfaStatus",
+        "parameters" : [
+          {
+            "in" : "query",
+            "name" : "currentUser",
+            "required" : true,
+            "schema" : {
+              "$ref" : "#/components/schemas/UserInfo"
+            }
+          }
+        ],
+        "responses" : {
+          "200" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/MfaStatus"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "summary" : "双因素认证状态",
+        "tags" : [
+          "UC个人中心"
+        ]
+      }
+    },
+    "/apis/brainid.tolim.cn/v1alpha1/uc/mfa/totp" : {
+      "delete" : {
+        "operationId" : "ucMfaTotpUnbind",
+        "parameters" : [
+          {
+            "in" : "query",
+            "name" : "currentUser",
+            "required" : true,
+            "schema" : {
+              "$ref" : "#/components/schemas/UserInfo"
+            }
+          }
+        ],
+        "responses" : {
+          "200" : {
+            "description" : "OK"
+          }
+        },
+        "summary" : "解绑TOTP",
+        "tags" : [
+          "UC个人中心"
+        ]
+      }
+    },
+    "/apis/brainid.tolim.cn/v1alpha1/uc/mfa/totp/bind" : {
+      "post" : {
+        "operationId" : "ucMfaTotpBind",
+        "parameters" : [
+          {
+            "in" : "query",
+            "name" : "currentUser",
+            "required" : true,
+            "schema" : {
+              "$ref" : "#/components/schemas/UserInfo"
+            }
+          }
+        ],
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/MfaBind"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "description" : "OK"
+          }
+        },
+        "summary" : "绑定TOTP",
+        "tags" : [
+          "UC个人中心"
+        ]
+      }
+    },
+    "/apis/brainid.tolim.cn/v1alpha1/uc/mfa/totp/generate" : {
+      "post" : {
+        "operationId" : "ucMfaTotpGenerate",
+        "parameters" : [
+          {
+            "in" : "query",
+            "name" : "currentUser",
+            "required" : true,
+            "schema" : {
+              "$ref" : "#/components/schemas/UserInfo"
+            }
+          }
+        ],
+        "responses" : {
+          "200" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/MfaSetup"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "summary" : "生成TOTP密钥",
+        "tags" : [
+          "UC个人中心"
+        ]
+      }
+    },
+    "/apis/brainid.tolim.cn/v1alpha1/uc/oauth/approval/{oauthApproval}" : {
+      "get" : {
+        "operationId" : "ucOauthApprovalGet",
+        "parameters" : [
+          {
+            "in" : "path",
+            "name" : "oauthApproval",
+            "required" : true,
+            "schema" : {
+              "type" : "string"
+            }
+          },
+          {
+            "in" : "query",
+            "name" : "currentUser",
+            "required" : true,
+            "schema" : {
+              "$ref" : "#/components/schemas/UserInfo"
+            }
+          }
+        ],
+        "responses" : {
+          "200" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/OauthApprovalView"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "summary" : "OAuth2授权确认详情",
+        "tags" : [
+          "UC个人中心"
+        ]
+      }
+    },
+    "/apis/brainid.tolim.cn/v1alpha1/uc/password" : {
+      "post" : {
+        "operationId" : "ucPasswordChange",
+        "parameters" : [
+          {
+            "in" : "query",
+            "name" : "currentUser",
+            "required" : true,
+            "schema" : {
+              "$ref" : "#/components/schemas/UserInfo"
+            }
+          }
+        ],
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/PasswordChange"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "description" : "OK"
+          }
+        },
+        "summary" : "修改密码",
+        "tags" : [
+          "UC个人中心"
+        ]
+      }
+    },
+    "/apis/brainid.tolim.cn/v1alpha1/uc/profile" : {
+      "get" : {
+        "operationId" : "ucProfileGet",
+        "parameters" : [
+          {
+            "in" : "query",
+            "name" : "currentUser",
+            "required" : true,
+            "schema" : {
+              "$ref" : "#/components/schemas/UserInfo"
+            }
+          }
+        ],
+        "responses" : {
+          "200" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/Profile"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "summary" : "读取个人资料",
+        "tags" : [
+          "UC个人中心"
+        ]
+      },
+      "put" : {
+        "operationId" : "ucProfileUpdate",
+        "parameters" : [
+          {
+            "in" : "query",
+            "name" : "currentUser",
+            "required" : true,
+            "schema" : {
+              "$ref" : "#/components/schemas/UserInfo"
+            }
+          }
+        ],
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/ProfileUpdate"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/Profile"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "summary" : "更新个人资料",
+        "tags" : [
+          "UC个人中心"
+        ]
+      }
+    },
+    "/apis/brainid.tolim.cn/v1alpha1/uc/socials" : {
+      "get" : {
+        "operationId" : "ucSocialList",
+        "parameters" : [
+          {
+            "in" : "query",
+            "name" : "currentUser",
+            "required" : true,
+            "schema" : {
+              "$ref" : "#/components/schemas/UserInfo"
+            }
+          }
+        ],
+        "responses" : {
+          "200" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/Socials"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "summary" : "社交绑定列表",
+        "tags" : [
+          "UC个人中心"
+        ]
+      }
+    },
+    "/apis/brainid.tolim.cn/v1alpha1/uc/socials/{id}" : {
+      "delete" : {
+        "operationId" : "ucSocialDelete",
+        "parameters" : [
+          {
+            "in" : "path",
+            "name" : "id",
+            "required" : true,
+            "schema" : {
+              "type" : "string"
+            }
+          },
+          {
+            "in" : "query",
+            "name" : "currentUser",
+            "required" : true,
+            "schema" : {
+              "$ref" : "#/components/schemas/UserInfo"
+            }
+          }
+        ],
+        "responses" : {
+          "200" : {
+            "description" : "OK"
+          }
+        },
+        "summary" : "解除社交绑定",
+        "tags" : [
+          "UC个人中心"
+        ]
+      }
+    },
+    "/apis/brainid.tolim.cn/v1alpha1/uc/socials/{provider}/authorize" : {
+      "post" : {
+        "operationId" : "ucSocialAuthorize",
+        "parameters" : [
+          {
+            "in" : "path",
+            "name" : "provider",
+            "required" : true,
+            "schema" : {
+              "type" : "string"
+            }
+          },
+          {
+            "in" : "query",
+            "name" : "currentUser",
+            "required" : true,
+            "schema" : {
+              "$ref" : "#/components/schemas/UserInfo"
+            }
+          }
+        ],
+        "responses" : {
+          "200" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/SocialAuthorize"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "summary" : "发起社交绑定",
+        "tags" : [
+          "UC个人中心"
+        ]
+      }
+    },
+    "/apis/brainid.tolim.cn/v1alpha1/uc/socials/{provider}/callback" : {
+      "get" : {
+        "operationId" : "ucSocialCallback",
+        "parameters" : [
+          {
+            "in" : "path",
+            "name" : "provider",
+            "required" : true,
+            "schema" : {
+              "type" : "string"
+            }
+          },
+          {
+            "in" : "query",
+            "name" : "currentUser",
+            "required" : true,
+            "schema" : {
+              "$ref" : "#/components/schemas/UserInfo"
+            }
+          }
+        ],
+        "responses" : {
+          "200" : {
+            "description" : "OK"
+          }
+        },
+        "summary" : "社交绑定回调",
+        "tags" : [
+          "UC个人中心"
         ]
       }
     },
@@ -9714,9 +9707,6 @@
           "id" : {
             "type" : "string"
           },
-          "includeDescendants" : {
-            "type" : "boolean"
-          },
           "pageNumber" : {
             "type" : "integer",
             "format" : "int32"
@@ -9738,12 +9728,6 @@
           "startRow" : {
             "type" : "integer",
             "format" : "int32"
-          },
-          "subjectId" : {
-            "type" : "string"
-          },
-          "subjectType" : {
-            "type" : "string"
           }
         }
       },
@@ -9754,15 +9738,6 @@
             "type" : "string"
           },
           "groupId" : {
-            "type" : "string"
-          },
-          "includeDescendants" : {
-            "type" : "boolean"
-          },
-          "subjectId" : {
-            "type" : "string"
-          },
-          "subjectType" : {
             "type" : "string"
           }
         }
@@ -9788,24 +9763,10 @@
           "id" : {
             "type" : "string"
           },
-          "includeDescendants" : {
-            "type" : "integer",
-            "format" : "int32"
-          },
           "instId" : {
             "type" : "string"
           },
           "instName" : {
-            "type" : "string"
-          },
-          "status" : {
-            "type" : "integer",
-            "format" : "int32"
-          },
-          "subjectId" : {
-            "type" : "string"
-          },
-          "subjectType" : {
             "type" : "string"
           }
         }
@@ -10815,54 +10776,6 @@
           }
         }
       },
-      "Application" : {
-        "type" : "object",
-        "properties" : {
-          "accessMode" : {
-            "type" : "string",
-            "enum" : [
-              "OPEN",
-              "RESTRICTED"
-            ]
-          },
-          "appId" : {
-            "type" : "string"
-          },
-          "appName" : {
-            "type" : "string"
-          }
-        }
-      },
-      "ApplicationAccessModeRequest" : {
-        "type" : "object",
-        "properties" : {
-          "mode" : {
-            "type" : "string",
-            "enum" : [
-              "OPEN",
-              "RESTRICTED"
-            ]
-          }
-        },
-        "required" : [
-          "mode"
-        ]
-      },
-      "ApplicationAccessModeResponse" : {
-        "type" : "object",
-        "properties" : {
-          "accessMode" : {
-            "type" : "string",
-            "enum" : [
-              "OPEN",
-              "RESTRICTED"
-            ]
-          },
-          "appId" : {
-            "type" : "string"
-          }
-        }
-      },
       "ApplicationDetailsDto" : {
         "type" : "object",
         "properties" : {
@@ -11480,36 +11393,6 @@
           "protocol"
         ]
       },
-      "ApplicationManifestSyncResult" : {
-        "type" : "object",
-        "properties" : {
-          "apiPermissions" : {
-            "type" : "integer",
-            "format" : "int32"
-          },
-          "appId" : {
-            "type" : "string"
-          },
-          "buttonPermissions" : {
-            "type" : "integer",
-            "format" : "int32"
-          },
-          "dataPermissions" : {
-            "type" : "integer",
-            "format" : "int32"
-          },
-          "manifestUrl" : {
-            "type" : "string"
-          },
-          "manifestVersion" : {
-            "type" : "string"
-          },
-          "menuPermissions" : {
-            "type" : "integer",
-            "format" : "int32"
-          }
-        }
-      },
       "ApplicationQuery" : {
         "type" : "object",
         "properties" : {
@@ -11663,17 +11546,6 @@
           }
         }
       },
-      "AttributeValue" : {
-        "type" : "object",
-        "properties" : {
-          "type" : {
-            "type" : "string"
-          },
-          "value" : {
-            "type" : "string"
-          }
-        }
-      },
       "AuthJwt" : {
         "type" : "object",
         "properties" : {
@@ -11790,450 +11662,6 @@
           },
           "username" : {
             "type" : "string"
-          }
-        }
-      },
-      "AuthorizationApplicationView" : {
-        "type" : "object",
-        "properties" : {
-          "accessMode" : {
-            "type" : "string",
-            "enum" : [
-              "OPEN",
-              "RESTRICTED"
-            ]
-          },
-          "appId" : {
-            "type" : "string"
-          },
-          "appName" : {
-            "type" : "string"
-          }
-        }
-      },
-      "AuthorizationCheckRequest" : {
-        "type" : "object",
-        "properties" : {
-          "includeProvenance" : {
-            "type" : "boolean"
-          },
-          "mode" : {
-            "type" : "string",
-            "enum" : [
-              "ALL",
-              "ANY"
-            ]
-          },
-          "requests" : {
-            "type" : "array",
-            "items" : {
-              "$ref" : "#/components/schemas/AuthorizationItem"
-            },
-            "maxItems" : 50,
-            "minItems" : 0
-          }
-        },
-        "required" : [
-          "mode",
-          "requests"
-        ]
-      },
-      "AuthorizationCheckResponse" : {
-        "type" : "object",
-        "properties" : {
-          "allowed" : {
-            "type" : "boolean"
-          },
-          "application" : {
-            "$ref" : "#/components/schemas/AuthorizationApplicationView"
-          },
-          "evaluatedAt" : {
-            "type" : "string",
-            "format" : "date-time"
-          },
-          "mode" : {
-            "type" : "string",
-            "enum" : [
-              "ALL",
-              "ANY"
-            ]
-          },
-          "results" : {
-            "type" : "array",
-            "items" : {
-              "$ref" : "#/components/schemas/AuthorizationResultView"
-            }
-          },
-          "subject" : {
-            "$ref" : "#/components/schemas/AuthorizationSubjectView"
-          },
-          "version" : {
-            "$ref" : "#/components/schemas/AuthorizationVersionView"
-          }
-        }
-      },
-      "AuthorizationColumnMaskView" : {
-        "type" : "object",
-        "properties" : {
-          "column" : {
-            "type" : "string"
-          },
-          "keepPrefix" : {
-            "type" : "integer",
-            "format" : "int32"
-          },
-          "keepSuffix" : {
-            "type" : "integer",
-            "format" : "int32"
-          },
-          "mask" : {
-            "type" : "string"
-          },
-          "strategy" : {
-            "type" : "string",
-            "enum" : [
-              "HIDE",
-              "NULL",
-              "MASK",
-              "PARTIAL",
-              "HASH",
-              "NONE"
-            ]
-          }
-        }
-      },
-      "AuthorizationDataObligationView" : {
-        "type" : "object",
-        "properties" : {
-          "columnMasks" : {
-            "type" : "array",
-            "items" : {
-              "$ref" : "#/components/schemas/AuthorizationColumnMaskView"
-            }
-          },
-          "dataset" : {
-            "type" : "string"
-          },
-          "rowFilter" : {
-            "$ref" : "#/components/schemas/AuthorizationRowFilterView"
-          },
-          "scope" : {
-            "type" : "string",
-            "enum" : [
-              "ALL",
-              "NONE",
-              "SELF",
-              "DEPT",
-              "DEPT_TREE",
-              "CUSTOM"
-            ]
-          }
-        }
-      },
-      "AuthorizationDatasetView" : {
-        "type" : "object",
-        "properties" : {
-          "dataset" : {
-            "type" : "string"
-          },
-          "defaultScope" : {
-            "type" : "string",
-            "enum" : [
-              "ALL",
-              "NONE"
-            ]
-          },
-          "policyCount" : {
-            "type" : "integer",
-            "format" : "int32"
-          }
-        }
-      },
-      "AuthorizationGrantSourceView" : {
-        "type" : "object",
-        "properties" : {
-          "code" : {
-            "type" : "string"
-          },
-          "id" : {
-            "type" : "string"
-          },
-          "name" : {
-            "type" : "string"
-          },
-          "type" : {
-            "type" : "string",
-            "enum" : [
-              "ROLE",
-              "GROUP"
-            ]
-          }
-        }
-      },
-      "AuthorizationItem" : {
-        "type" : "object",
-        "properties" : {
-          "code" : {
-            "type" : "string",
-            "maxLength" : 200,
-            "minLength" : 0,
-            "pattern" : "^[a-z][a-z0-9_.:-]{1,199}$"
-          },
-          "data" : {
-            "$ref" : "#/components/schemas/DataRequest"
-          }
-        },
-        "required" : [
-          "code"
-        ]
-      },
-      "AuthorizationResultView" : {
-        "type" : "object",
-        "properties" : {
-          "allowed" : {
-            "type" : "boolean"
-          },
-          "code" : {
-            "type" : "string"
-          },
-          "data" : {
-            "$ref" : "#/components/schemas/AuthorizationDataObligationView"
-          },
-          "reasons" : {
-            "type" : "array",
-            "items" : {
-              "type" : "string",
-              "enum" : [
-                "APP_ACCESS_DENIED",
-                "APP_DISABLED",
-                "SUBJECT_DISABLED",
-                "NOT_GRANTED",
-                "SESSION_TERMINATED",
-                "DATA_POLICY_DENIED",
-                "DATA_SCOPE_NOT_GRANTED",
-                "CONDITION_UNMET"
-              ]
-            }
-          },
-          "sources" : {
-            "type" : "array",
-            "items" : {
-              "$ref" : "#/components/schemas/AuthorizationGrantSourceView"
-            }
-          }
-        }
-      },
-      "AuthorizationRowFilterView" : {
-        "type" : "object",
-        "properties" : {
-          "all" : {
-            "type" : "array",
-            "items" : {
-              "$ref" : "#/components/schemas/AuthorizationRowFilterView"
-            }
-          },
-          "any" : {
-            "type" : "array",
-            "items" : {
-              "$ref" : "#/components/schemas/AuthorizationRowFilterView"
-            }
-          },
-          "field" : {
-            "type" : "string"
-          },
-          "op" : {
-            "type" : "string",
-            "enum" : [
-              "EQ",
-              "NE",
-              "IN",
-              "NOT_IN",
-              "GT",
-              "GE",
-              "LT",
-              "LE",
-              "CONTAINS"
-            ]
-          },
-          "values" : {
-            "type" : "array",
-            "items" : {
-              "type" : "string"
-            }
-          }
-        }
-      },
-      "AuthorizationSimulationRequest" : {
-        "type" : "object",
-        "properties" : {
-          "appId" : {
-            "type" : "string",
-            "minLength" : 1
-          },
-          "context" : {
-            "$ref" : "#/components/schemas/Context"
-          },
-          "requests" : {
-            "type" : "array",
-            "items" : {
-              "$ref" : "#/components/schemas/Item"
-            },
-            "maxItems" : 50,
-            "minItems" : 0
-          },
-          "userId" : {
-            "type" : "string",
-            "minLength" : 1
-          }
-        },
-        "required" : [
-          "appId",
-          "requests",
-          "userId"
-        ]
-      },
-      "AuthorizationSimulationResponse" : {
-        "type" : "object",
-        "properties" : {
-          "allowed" : {
-            "type" : "boolean"
-          },
-          "application" : {
-            "$ref" : "#/components/schemas/Application"
-          },
-          "evaluatedAt" : {
-            "type" : "string",
-            "format" : "date-time"
-          },
-          "mode" : {
-            "type" : "string",
-            "enum" : [
-              "ALL",
-              "ANY"
-            ]
-          },
-          "results" : {
-            "type" : "array",
-            "items" : {
-              "$ref" : "#/components/schemas/Result"
-            }
-          },
-          "subject" : {
-            "$ref" : "#/components/schemas/Subject"
-          },
-          "version" : {
-            "$ref" : "#/components/schemas/Version"
-          }
-        }
-      },
-      "AuthorizationSnapshotResponse" : {
-        "type" : "object",
-        "properties" : {
-          "accessMode" : {
-            "type" : "string",
-            "enum" : [
-              "OPEN",
-              "RESTRICTED"
-            ]
-          },
-          "appId" : {
-            "type" : "string"
-          },
-          "appName" : {
-            "type" : "string"
-          },
-          "datasets" : {
-            "type" : "array",
-            "items" : {
-              "$ref" : "#/components/schemas/AuthorizationDatasetView"
-            }
-          },
-          "groups" : {
-            "type" : "array",
-            "items" : {
-              "$ref" : "#/components/schemas/AuthorizationGrantSourceView"
-            }
-          },
-          "permissions" : {
-            "type" : "array",
-            "items" : {
-              "type" : "string"
-            }
-          },
-          "roles" : {
-            "type" : "array",
-            "items" : {
-              "$ref" : "#/components/schemas/AuthorizationGrantSourceView"
-            }
-          },
-          "truncated" : {
-            "type" : "boolean"
-          },
-          "version" : {
-            "$ref" : "#/components/schemas/AuthorizationVersionView"
-          }
-        }
-      },
-      "AuthorizationSubjectView" : {
-        "type" : "object",
-        "properties" : {
-          "departmentId" : {
-            "type" : "string"
-          },
-          "displayName" : {
-            "type" : "string"
-          },
-          "instId" : {
-            "type" : "string"
-          },
-          "userId" : {
-            "type" : "string"
-          },
-          "username" : {
-            "type" : "string"
-          }
-        }
-      },
-      "AuthorizationVersionView" : {
-        "type" : "object",
-        "properties" : {
-          "app" : {
-            "type" : "integer",
-            "format" : "int64"
-          },
-          "tenant" : {
-            "type" : "integer",
-            "format" : "int64"
-          }
-        }
-      },
-      "ColumnMask" : {
-        "type" : "object",
-        "properties" : {
-          "column" : {
-            "type" : "string"
-          },
-          "keepPrefix" : {
-            "type" : "integer",
-            "format" : "int32"
-          },
-          "keepSuffix" : {
-            "type" : "integer",
-            "format" : "int32"
-          },
-          "mask" : {
-            "type" : "string"
-          },
-          "strategy" : {
-            "type" : "string",
-            "enum" : [
-              "HIDE",
-              "NULL",
-              "MASK",
-              "PARTIAL",
-              "HASH",
-              "NONE"
-            ]
           }
         }
       },
@@ -12401,29 +11829,6 @@
           }
         }
       },
-      "Context" : {
-        "type" : "object",
-        "properties" : {
-          "administrator" : {
-            "type" : "boolean"
-          },
-          "departmentId" : {
-            "type" : "string"
-          },
-          "displayName" : {
-            "type" : "string"
-          },
-          "sessionId" : {
-            "type" : "string"
-          },
-          "subjectEnabled" : {
-            "type" : "boolean"
-          },
-          "username" : {
-            "type" : "string"
-          }
-        }
-      },
       "Dashboard" : {
         "type" : "object",
         "properties" : {
@@ -12503,583 +11908,6 @@
             "format" : "int32"
           }
         }
-      },
-      "Data" : {
-        "type" : "object",
-        "properties" : {
-          "action" : {
-            "type" : "string",
-            "minLength" : 1
-          },
-          "attributes" : {
-            "type" : "array",
-            "items" : {
-              "$ref" : "#/components/schemas/ResourceAttribute"
-            },
-            "maxItems" : 32,
-            "minItems" : 0
-          },
-          "dataset" : {
-            "type" : "string",
-            "minLength" : 1,
-            "pattern" : "^[a-z][a-z0-9_]{1,63}$"
-          }
-        },
-        "required" : [
-          "action",
-          "dataset"
-        ]
-      },
-      "DataObligation" : {
-        "type" : "object",
-        "properties" : {
-          "columnMasks" : {
-            "type" : "array",
-            "items" : {
-              "$ref" : "#/components/schemas/ColumnMask"
-            }
-          },
-          "dataset" : {
-            "type" : "string"
-          },
-          "rowFilter" : {
-            "$ref" : "#/components/schemas/RowFilter"
-          },
-          "scope" : {
-            "type" : "string",
-            "enum" : [
-              "ALL",
-              "NONE",
-              "SELF",
-              "DEPT",
-              "DEPT_TREE",
-              "CUSTOM"
-            ]
-          }
-        }
-      },
-      "DataPolicyCondition" : {
-        "type" : "object",
-        "properties" : {
-          "field" : {
-            "type" : "string",
-            "maxLength" : 64,
-            "minLength" : 0
-          },
-          "op" : {
-            "type" : "string",
-            "enum" : [
-              "EQ",
-              "NE",
-              "IN",
-              "NOT_IN",
-              "GT",
-              "GE",
-              "LT",
-              "LE",
-              "CONTAINS"
-            ]
-          },
-          "source" : {
-            "type" : "string",
-            "enum" : [
-              "SUBJECT",
-              "RESOURCE",
-              "CONTEXT"
-            ]
-          },
-          "values" : {
-            "type" : "array",
-            "items" : {
-              "$ref" : "#/components/schemas/AttributeValue"
-            },
-            "maxItems" : 2000,
-            "minItems" : 0
-          }
-        },
-        "required" : [
-          "field",
-          "op",
-          "source",
-          "values"
-        ]
-      },
-      "DataPolicyCreateRequest" : {
-        "type" : "object",
-        "properties" : {
-          "action" : {
-            "type" : "string",
-            "maxLength" : 20,
-            "minLength" : 0
-          },
-          "appId" : {
-            "type" : "string",
-            "maxLength" : 45,
-            "minLength" : 0
-          },
-          "columnMasks" : {
-            "type" : "array",
-            "items" : {
-              "$ref" : "#/components/schemas/ColumnMask"
-            }
-          },
-          "conditions" : {
-            "type" : "array",
-            "items" : {
-              "$ref" : "#/components/schemas/DataPolicyCondition"
-            }
-          },
-          "dataset" : {
-            "type" : "string",
-            "maxLength" : 100,
-            "minLength" : 0,
-            "pattern" : "^[a-z][a-z0-9_]{1,63}$"
-          },
-          "effect" : {
-            "type" : "string",
-            "enum" : [
-              "ALLOW",
-              "DENY"
-            ]
-          },
-          "priority" : {
-            "type" : "integer",
-            "format" : "int32",
-            "minimum" : 0
-          },
-          "rowFilter" : {
-            "$ref" : "#/components/schemas/RowFilterNode"
-          },
-          "scope" : {
-            "type" : "string",
-            "enum" : [
-              "ALL",
-              "NONE",
-              "SELF",
-              "DEPT",
-              "DEPT_TREE",
-              "CUSTOM"
-            ]
-          },
-          "status" : {
-            "type" : "integer",
-            "format" : "int32",
-            "minimum" : 0
-          },
-          "subjectId" : {
-            "type" : "string",
-            "maxLength" : 45,
-            "minLength" : 0
-          },
-          "subjectType" : {
-            "type" : "string",
-            "enum" : [
-              "ALL",
-              "GROUP",
-              "ROLE",
-              "USER"
-            ]
-          }
-        },
-        "required" : [
-          "appId",
-          "dataset",
-          "effect",
-          "scope",
-          "subjectId",
-          "subjectType"
-        ]
-      },
-      "DataPolicyDeleteRequest" : {
-        "type" : "object",
-        "properties" : {
-          "ids" : {
-            "type" : "array",
-            "items" : {
-              "type" : "string",
-              "minLength" : 1
-            },
-            "minItems" : 1
-          }
-        },
-        "required" : [
-          "ids"
-        ]
-      },
-      "DataPolicyFetchQuery" : {
-        "type" : "object",
-        "properties" : {
-          "appId" : {
-            "type" : "string",
-            "minLength" : 1
-          },
-          "dataset" : {
-            "type" : "string"
-          },
-          "page" : {
-            "type" : "integer",
-            "format" : "int32",
-            "minimum" : 1
-          },
-          "size" : {
-            "type" : "integer",
-            "format" : "int32",
-            "maximum" : 100,
-            "minimum" : 1
-          }
-        },
-        "required" : [
-          "appId",
-          "page",
-          "size"
-        ]
-      },
-      "DataPolicyPageResponse" : {
-        "type" : "object",
-        "properties" : {
-          "page" : {
-            "type" : "integer",
-            "format" : "int32"
-          },
-          "records" : {
-            "type" : "integer",
-            "format" : "int64"
-          },
-          "rows" : {
-            "type" : "array",
-            "items" : {
-              "$ref" : "#/components/schemas/DataPolicyView"
-            }
-          },
-          "size" : {
-            "type" : "integer",
-            "format" : "int32"
-          },
-          "total" : {
-            "type" : "integer",
-            "format" : "int32"
-          },
-          "totalPage" : {
-            "type" : "integer",
-            "format" : "int32"
-          }
-        }
-      },
-      "DataPolicyUpdateRequest" : {
-        "type" : "object",
-        "properties" : {
-          "action" : {
-            "type" : "string",
-            "maxLength" : 20,
-            "minLength" : 0
-          },
-          "appId" : {
-            "type" : "string",
-            "maxLength" : 45,
-            "minLength" : 0
-          },
-          "columnMasks" : {
-            "type" : "array",
-            "items" : {
-              "$ref" : "#/components/schemas/ColumnMask"
-            }
-          },
-          "conditions" : {
-            "type" : "array",
-            "items" : {
-              "$ref" : "#/components/schemas/DataPolicyCondition"
-            }
-          },
-          "dataset" : {
-            "type" : "string",
-            "maxLength" : 100,
-            "minLength" : 0,
-            "pattern" : "^[a-z][a-z0-9_]{1,63}$"
-          },
-          "effect" : {
-            "type" : "string",
-            "enum" : [
-              "ALLOW",
-              "DENY"
-            ]
-          },
-          "id" : {
-            "type" : "string",
-            "maxLength" : 50,
-            "minLength" : 0
-          },
-          "priority" : {
-            "type" : "integer",
-            "format" : "int32",
-            "minimum" : 0
-          },
-          "rowFilter" : {
-            "$ref" : "#/components/schemas/RowFilterNode"
-          },
-          "scope" : {
-            "type" : "string",
-            "enum" : [
-              "ALL",
-              "NONE",
-              "SELF",
-              "DEPT",
-              "DEPT_TREE",
-              "CUSTOM"
-            ]
-          },
-          "status" : {
-            "type" : "integer",
-            "format" : "int32",
-            "minimum" : 0
-          },
-          "subjectId" : {
-            "type" : "string",
-            "maxLength" : 45,
-            "minLength" : 0
-          },
-          "subjectType" : {
-            "type" : "string",
-            "enum" : [
-              "ALL",
-              "GROUP",
-              "ROLE",
-              "USER"
-            ]
-          }
-        },
-        "required" : [
-          "appId",
-          "dataset",
-          "effect",
-          "id",
-          "scope",
-          "subjectId",
-          "subjectType"
-        ]
-      },
-      "DataPolicyValidateRequest" : {
-        "type" : "object",
-        "properties" : {
-          "action" : {
-            "type" : "string",
-            "maxLength" : 20,
-            "minLength" : 0
-          },
-          "appId" : {
-            "type" : "string",
-            "maxLength" : 45,
-            "minLength" : 0
-          },
-          "columnMasks" : {
-            "type" : "array",
-            "items" : {
-              "$ref" : "#/components/schemas/ColumnMask"
-            }
-          },
-          "conditions" : {
-            "type" : "array",
-            "items" : {
-              "$ref" : "#/components/schemas/DataPolicyCondition"
-            }
-          },
-          "dataset" : {
-            "type" : "string",
-            "maxLength" : 100,
-            "minLength" : 0,
-            "pattern" : "^[a-z][a-z0-9_]{1,63}$"
-          },
-          "effect" : {
-            "type" : "string",
-            "enum" : [
-              "ALLOW",
-              "DENY"
-            ]
-          },
-          "priority" : {
-            "type" : "integer",
-            "format" : "int32",
-            "minimum" : 0
-          },
-          "rowFilter" : {
-            "$ref" : "#/components/schemas/RowFilterNode"
-          },
-          "scope" : {
-            "type" : "string",
-            "enum" : [
-              "ALL",
-              "NONE",
-              "SELF",
-              "DEPT",
-              "DEPT_TREE",
-              "CUSTOM"
-            ]
-          },
-          "status" : {
-            "type" : "integer",
-            "format" : "int32",
-            "minimum" : 0
-          },
-          "subjectId" : {
-            "type" : "string",
-            "maxLength" : 45,
-            "minLength" : 0
-          },
-          "subjectType" : {
-            "type" : "string",
-            "enum" : [
-              "ALL",
-              "GROUP",
-              "ROLE",
-              "USER"
-            ]
-          }
-        },
-        "required" : [
-          "appId",
-          "dataset",
-          "effect",
-          "scope",
-          "subjectId",
-          "subjectType"
-        ]
-      },
-      "DataPolicyValidateResponse" : {
-        "type" : "object",
-        "properties" : {
-          "errors" : {
-            "type" : "array",
-            "items" : {
-              "$ref" : "#/components/schemas/DataPolicyValidationError"
-            }
-          },
-          "valid" : {
-            "type" : "boolean"
-          }
-        }
-      },
-      "DataPolicyValidationError" : {
-        "type" : "object",
-        "properties" : {
-          "field" : {
-            "type" : "string"
-          },
-          "message" : {
-            "type" : "string"
-          }
-        }
-      },
-      "DataPolicyView" : {
-        "type" : "object",
-        "properties" : {
-          "action" : {
-            "type" : "string"
-          },
-          "appId" : {
-            "type" : "string"
-          },
-          "columnMasks" : {
-            "type" : "array",
-            "items" : {
-              "$ref" : "#/components/schemas/ColumnMask"
-            }
-          },
-          "conditions" : {
-            "type" : "array",
-            "items" : {
-              "$ref" : "#/components/schemas/DataPolicyCondition"
-            }
-          },
-          "createdBy" : {
-            "type" : "string"
-          },
-          "createdDate" : {
-            "type" : "string",
-            "format" : "date-time"
-          },
-          "dataset" : {
-            "type" : "string"
-          },
-          "effect" : {
-            "type" : "string",
-            "enum" : [
-              "ALLOW",
-              "DENY"
-            ]
-          },
-          "id" : {
-            "type" : "string"
-          },
-          "instId" : {
-            "type" : "string"
-          },
-          "modifiedBy" : {
-            "type" : "string"
-          },
-          "modifiedDate" : {
-            "type" : "string",
-            "format" : "date-time"
-          },
-          "priority" : {
-            "type" : "integer",
-            "format" : "int32"
-          },
-          "rowFilter" : {
-            "$ref" : "#/components/schemas/RowFilterNode"
-          },
-          "scope" : {
-            "type" : "string",
-            "enum" : [
-              "ALL",
-              "NONE",
-              "SELF",
-              "DEPT",
-              "DEPT_TREE",
-              "CUSTOM"
-            ]
-          },
-          "status" : {
-            "type" : "integer",
-            "format" : "int32"
-          },
-          "subjectId" : {
-            "type" : "string"
-          },
-          "subjectType" : {
-            "type" : "string",
-            "enum" : [
-              "ALL",
-              "GROUP",
-              "ROLE",
-              "USER"
-            ]
-          }
-        }
-      },
-      "DataRequest" : {
-        "type" : "object",
-        "properties" : {
-          "action" : {
-            "type" : "string",
-            "minLength" : 1
-          },
-          "attributes" : {
-            "type" : "array",
-            "items" : {
-              "$ref" : "#/components/schemas/SsoResourceAttribute"
-            },
-            "maxItems" : 32,
-            "minItems" : 0
-          },
-          "dataset" : {
-            "type" : "string",
-            "minLength" : 1,
-            "pattern" : "^[a-z][a-z0-9_]{1,63}$"
-          }
-        },
-        "required" : [
-          "action",
-          "dataset"
-        ]
       },
       "EmailSender" : {
         "type" : "object",
@@ -13771,23 +12599,6 @@
           }
         }
       },
-      "Item" : {
-        "type" : "object",
-        "properties" : {
-          "code" : {
-            "type" : "string",
-            "maxLength" : 200,
-            "minLength" : 0,
-            "pattern" : "^[a-z][a-z0-9_.:-]{1,199}$"
-          },
-          "data" : {
-            "$ref" : "#/components/schemas/Data"
-          }
-        },
-        "required" : [
-          "code"
-        ]
-      },
       "LdapContext" : {
         "type" : "object",
         "properties" : {
@@ -14179,6 +12990,53 @@
           },
           "message" : {
             "type" : "string"
+          }
+        }
+      },
+      "MfaBind" : {
+        "type" : "object",
+        "properties" : {
+          "code" : {
+            "type" : "string",
+            "minLength" : 1
+          },
+          "secret" : {
+            "type" : "string",
+            "minLength" : 1
+          }
+        },
+        "required" : [
+          "code",
+          "secret"
+        ]
+      },
+      "MfaSetup" : {
+        "type" : "object",
+        "properties" : {
+          "otpauthUri" : {
+            "type" : "string"
+          },
+          "secret" : {
+            "type" : "string"
+          }
+        }
+      },
+      "MfaStatus" : {
+        "type" : "object",
+        "properties" : {
+          "digits" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "issuer" : {
+            "type" : "string"
+          },
+          "period" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "totpEnabled" : {
+            "type" : "boolean"
           }
         }
       },
@@ -14646,6 +13504,26 @@
                   }
                 }
               }
+            }
+          }
+        }
+      },
+      "OauthApprovalView" : {
+        "type" : "object",
+        "properties" : {
+          "appName" : {
+            "type" : "string"
+          },
+          "clientId" : {
+            "type" : "string"
+          },
+          "iconBase64" : {
+            "type" : "string"
+          },
+          "scopes" : {
+            "type" : "array",
+            "items" : {
+              "type" : "string"
             }
           }
         }
@@ -15831,6 +14709,29 @@
           }
         }
       },
+      "PasswordChange" : {
+        "type" : "object",
+        "properties" : {
+          "confirmPassword" : {
+            "type" : "string",
+            "minLength" : 1
+          },
+          "newPassword" : {
+            "type" : "string",
+            "maxLength" : 128,
+            "minLength" : 8
+          },
+          "oldPassword" : {
+            "type" : "string",
+            "minLength" : 1
+          }
+        },
+        "required" : [
+          "confirmPassword",
+          "newPassword",
+          "oldPassword"
+        ]
+      },
       "PasswordPolicy" : {
         "type" : "object",
         "properties" : {
@@ -16032,6 +14933,83 @@
           }
         }
       },
+      "Profile" : {
+        "type" : "object",
+        "properties" : {
+          "displayName" : {
+            "type" : "string"
+          },
+          "familyName" : {
+            "type" : "string"
+          },
+          "givenName" : {
+            "type" : "string"
+          },
+          "locale" : {
+            "type" : "string"
+          },
+          "nickName" : {
+            "type" : "string"
+          },
+          "preferredLanguage" : {
+            "type" : "string"
+          },
+          "timeZone" : {
+            "type" : "string"
+          },
+          "username" : {
+            "type" : "string"
+          },
+          "webSite" : {
+            "type" : "string"
+          }
+        }
+      },
+      "ProfileUpdate" : {
+        "type" : "object",
+        "properties" : {
+          "displayName" : {
+            "type" : "string",
+            "maxLength" : 200,
+            "minLength" : 0
+          },
+          "familyName" : {
+            "type" : "string",
+            "maxLength" : 100,
+            "minLength" : 0
+          },
+          "givenName" : {
+            "type" : "string",
+            "maxLength" : 100,
+            "minLength" : 0
+          },
+          "locale" : {
+            "type" : "string",
+            "maxLength" : 20,
+            "minLength" : 0
+          },
+          "nickName" : {
+            "type" : "string",
+            "maxLength" : 200,
+            "minLength" : 0
+          },
+          "preferredLanguage" : {
+            "type" : "string",
+            "maxLength" : 20,
+            "minLength" : 0
+          },
+          "timeZone" : {
+            "type" : "string",
+            "maxLength" : 64,
+            "minLength" : 0
+          },
+          "webSite" : {
+            "type" : "string",
+            "maxLength" : 200,
+            "minLength" : 0
+          }
+        }
+      },
       "ReportPoint" : {
         "type" : "object",
         "properties" : {
@@ -16046,23 +15024,6 @@
             "type" : "string"
           }
         }
-      },
-      "ResourceAttribute" : {
-        "type" : "object",
-        "properties" : {
-          "name" : {
-            "type" : "string",
-            "minLength" : 1,
-            "pattern" : "^resource\\.[a-z][a-zA-Z0-9_]{0,63}$"
-          },
-          "value" : {
-            "$ref" : "#/components/schemas/AttributeValue"
-          }
-        },
-        "required" : [
-          "name",
-          "value"
-        ]
       },
       "ResourceQuery" : {
         "type" : "object",
@@ -16179,42 +15140,6 @@
           },
           "status" : {
             "type" : "string"
-          }
-        }
-      },
-      "Result" : {
-        "type" : "object",
-        "properties" : {
-          "allowed" : {
-            "type" : "boolean"
-          },
-          "code" : {
-            "type" : "string"
-          },
-          "data" : {
-            "$ref" : "#/components/schemas/DataObligation"
-          },
-          "reasons" : {
-            "type" : "array",
-            "items" : {
-              "type" : "string",
-              "enum" : [
-                "APP_ACCESS_DENIED",
-                "APP_DISABLED",
-                "SUBJECT_DISABLED",
-                "NOT_GRANTED",
-                "SESSION_TERMINATED",
-                "DATA_POLICY_DENIED",
-                "DATA_SCOPE_NOT_GRANTED",
-                "CONDITION_UNMET"
-              ]
-            }
-          },
-          "sources" : {
-            "type" : "array",
-            "items" : {
-              "$ref" : "#/components/schemas/Source"
-            }
           }
         }
       },
@@ -16466,86 +15391,6 @@
           }
         }
       },
-      "RowFilter" : {
-        "type" : "object",
-        "properties" : {
-          "all" : {
-            "type" : "array",
-            "items" : {
-              "$ref" : "#/components/schemas/RowFilter"
-            }
-          },
-          "any" : {
-            "type" : "array",
-            "items" : {
-              "$ref" : "#/components/schemas/RowFilter"
-            }
-          },
-          "field" : {
-            "type" : "string"
-          },
-          "op" : {
-            "type" : "string",
-            "enum" : [
-              "EQ",
-              "NE",
-              "IN",
-              "NOT_IN",
-              "GT",
-              "GE",
-              "LT",
-              "LE",
-              "CONTAINS"
-            ]
-          },
-          "values" : {
-            "type" : "array",
-            "items" : {
-              "type" : "string"
-            }
-          }
-        }
-      },
-      "RowFilterNode" : {
-        "type" : "object",
-        "properties" : {
-          "all" : {
-            "type" : "array",
-            "items" : {
-              "$ref" : "#/components/schemas/RowFilterNode"
-            }
-          },
-          "any" : {
-            "type" : "array",
-            "items" : {
-              "$ref" : "#/components/schemas/RowFilterNode"
-            }
-          },
-          "field" : {
-            "type" : "string"
-          },
-          "op" : {
-            "type" : "string",
-            "enum" : [
-              "EQ",
-              "NE",
-              "IN",
-              "NOT_IN",
-              "GT",
-              "GE",
-              "LT",
-              "LE",
-              "CONTAINS"
-            ]
-          },
-          "values" : {
-            "type" : "array",
-            "items" : {
-              "$ref" : "#/components/schemas/AttributeValue"
-            }
-          }
-        }
-      },
       "SessionQuery" : {
         "type" : "object",
         "properties" : {
@@ -16693,6 +15538,28 @@
           }
         }
       },
+      "SocialAuthorize" : {
+        "type" : "object",
+        "properties" : {
+          "authorizeUrl" : {
+            "type" : "string"
+          }
+        }
+      },
+      "SocialBinding" : {
+        "type" : "object",
+        "properties" : {
+          "id" : {
+            "type" : "string"
+          },
+          "provider" : {
+            "type" : "string"
+          },
+          "socialUserId" : {
+            "type" : "string"
+          }
+        }
+      },
       "SocialProvider" : {
         "type" : "object",
         "properties" : {
@@ -16820,6 +15687,23 @@
           }
         }
       },
+      "Socials" : {
+        "type" : "object",
+        "properties" : {
+          "bindings" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/SocialBinding"
+            }
+          },
+          "providers" : {
+            "type" : "array",
+            "items" : {
+              "type" : "string"
+            }
+          }
+        }
+      },
       "SocialsProvider" : {
         "type" : "object",
         "properties" : {
@@ -16898,44 +15782,6 @@
           }
         }
       },
-      "Source" : {
-        "type" : "object",
-        "properties" : {
-          "code" : {
-            "type" : "string"
-          },
-          "id" : {
-            "type" : "string"
-          },
-          "name" : {
-            "type" : "string"
-          },
-          "type" : {
-            "type" : "string",
-            "enum" : [
-              "ROLE",
-              "GROUP"
-            ]
-          }
-        }
-      },
-      "SsoAttributeValue" : {
-        "type" : "object",
-        "properties" : {
-          "type" : {
-            "type" : "string",
-            "minLength" : 1,
-            "pattern" : "STRING|NUMBER|BOOLEAN|STRING_LIST"
-          },
-          "value" : {
-            "type" : "string"
-          }
-        },
-        "required" : [
-          "type",
-          "value"
-        ]
-      },
       "SsoLoginOptions" : {
         "type" : "object",
         "properties" : {
@@ -16965,23 +15811,6 @@
           }
         }
       },
-      "SsoResourceAttribute" : {
-        "type" : "object",
-        "properties" : {
-          "name" : {
-            "type" : "string",
-            "minLength" : 1,
-            "pattern" : "^resource\\.[a-z][a-zA-Z0-9_]{0,63}$"
-          },
-          "value" : {
-            "$ref" : "#/components/schemas/SsoAttributeValue"
-          }
-        },
-        "required" : [
-          "name",
-          "value"
-        ]
-      },
       "Status" : {
         "type" : "object",
         "properties" : {
@@ -16993,26 +15822,6 @@
           },
           "token" : {
             "$ref" : "#/components/schemas/AuthJwt"
-          }
-        }
-      },
-      "Subject" : {
-        "type" : "object",
-        "properties" : {
-          "departmentId" : {
-            "type" : "string"
-          },
-          "displayName" : {
-            "type" : "string"
-          },
-          "instId" : {
-            "type" : "string"
-          },
-          "userId" : {
-            "type" : "string"
-          },
-          "username" : {
-            "type" : "string"
           }
         }
       },
@@ -18294,19 +17103,6 @@
           },
           "workStreetAddress" : {
             "type" : "string"
-          }
-        }
-      },
-      "Version" : {
-        "type" : "object",
-        "properties" : {
-          "app" : {
-            "type" : "integer",
-            "format" : "int64"
-          },
-          "tenant" : {
-            "type" : "integer",
-            "format" : "int64"
           }
         }
       }

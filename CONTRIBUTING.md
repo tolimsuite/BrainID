@@ -11,7 +11,7 @@ correctness and predictable behaviour matter more than feature volume.
 - Open an issue for non-trivial changes and agree on the scope first.
 - Search for an existing abstraction before adding a new one.
 - Keep the product boundary: applications declare their permission catalog; roles, role members and
-  data policies are configured only in the BrainID management backend. Do not add application-defined
+  group-application access lists are configured only in the BrainID management backend. Do not add application-defined
   roles, local login forms or alternative login flows.
 - Never commit credentials, private keys, production keystores or production data. Test keystores are
   the only exception, and they must contain test-only material.
@@ -19,7 +19,7 @@ correctness and predictable behaviour matter more than feature volume.
 ## Branching
 
 - `main` is the only long-lived branch and the release branch.
-- Branch from the latest `origin/main` using `<type>/<name>`, for example `feat/manifest-retry` or
+- Branch from the latest `origin/main` using `<type>/<name>`, for example `feat/user-center-profile` or
   `fix/session-cookie`.
 - One branch, one task. Rebase on `origin/main` before opening a pull request.
 - Do not push directly to `main` or rewrite shared history.
@@ -37,9 +37,9 @@ correctness and predictable behaviour matter more than feature volume.
 Examples:
 
 ```text
-feat: add manifest sync retry controls
+feat: add user-center profile editing
 fix: keep the session cookie on gateway redirects
-refactor: consolidate data policy evaluation
+refactor: consolidate group access queries
 docs: add the bilingual readme
 ```
 
@@ -53,12 +53,11 @@ docs: add the bilingual readme
   decision.
 - Do not expose persistence entities as HTTP request or response types.
 - Keep the dependency direction: `brainid-communal-*` modules are shared libraries;
-  `brainid-sso` and `brainid-mgpt` are deployable applications; `brainid-gateway` only routes
+  `brainid-sso`, `brainid-mgpt` and `brainid-openapi` are deployable applications; `brainid-gateway` only routes
   traffic. Shared modules must not depend on application modules.
 - The platform SDK targets Java 17 for external applications. Do not raise the release level of
   `brainid-platform` modules to 25.
-- `brainid-platform-sdk-sso` depends on `-core`; `-spring` aggregates `-core`, `-sso` and
-  `-manifest`. `brainid-mgpt` depends on `-manifest` only for manifest parsing.
+- `brainid-platform-sdk-spring` aggregates the OIDC SSO client and filter modules.
 - PostgreSQL is the only relational database. Use lower snake case, prefix tables with `brainid_`
   and Redis keys with `brainid:`. The database schema is provisioned externally; this repository
   does not bundle migrations.
