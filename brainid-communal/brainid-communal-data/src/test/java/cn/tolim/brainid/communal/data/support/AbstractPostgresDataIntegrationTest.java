@@ -16,8 +16,6 @@ public abstract class AbstractPostgresDataIntegrationTest {
 
     @BeforeEach
     void clearDataServiceTables() {
-        jdbcTemplate.update("delete from brainid_data_policy");
-        jdbcTemplate.update("delete from brainid_authz_version");
         jdbcTemplate.update("delete from brainid_permission_role");
         jdbcTemplate.update("delete from brainid_permission");
         jdbcTemplate.update("delete from brainid_role_member");

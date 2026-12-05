@@ -2,22 +2,6 @@ package cn.tolim.brainid.platform.sdk.servlet;
 
 import cn.tolim.brainid.platform.sdk.client.BrainIdOidcException;
 import cn.tolim.brainid.platform.sdk.client.BrainIdOidcOperations;
-import cn.tolim.brainid.platform.sdk.client.BrainIdPdpException;
-import cn.tolim.brainid.platform.sdk.client.BrainIdPdpOperations;
-import cn.tolim.brainid.platform.sdk.model.AccessMode;
-import cn.tolim.brainid.platform.sdk.model.AuthorizationApplication;
-import cn.tolim.brainid.platform.sdk.model.AuthorizationCheckRequest;
-import cn.tolim.brainid.platform.sdk.model.AuthorizationCheckResponse;
-import cn.tolim.brainid.platform.sdk.model.AuthorizationDataObligation;
-import cn.tolim.brainid.platform.sdk.model.AuthorizationItem;
-import cn.tolim.brainid.platform.sdk.model.AuthorizationResult;
-import cn.tolim.brainid.platform.sdk.model.AuthorizationSnapshotResponse;
-import cn.tolim.brainid.platform.sdk.model.AuthorizationSubject;
-import cn.tolim.brainid.platform.sdk.model.AuthorizationVersion;
-import cn.tolim.brainid.platform.sdk.model.DataRequest;
-import cn.tolim.brainid.platform.sdk.model.DataScope;
-import cn.tolim.brainid.platform.sdk.model.DecisionMode;
-import cn.tolim.brainid.platform.sdk.model.DecisionReason;
 import cn.tolim.brainid.platform.sdk.oidc.model.OidcAuthorizationRequest;
 import cn.tolim.brainid.platform.sdk.oidc.model.OidcIdToken;
 import cn.tolim.brainid.platform.sdk.oidc.model.OidcTokenSet;
@@ -49,21 +33,15 @@ class BrainIdSsoFilterTest {
     private static final Instant NOW = Instant.parse("2026-12-03T12:00:00Z");
 
     private FakeOidc oidc;
-    private FakePdp pdp;
     private BrainIdSsoConfiguration configuration;
     private BrainIdSsoFilter filter;
 
     @BeforeEach
     void setUp() {
         oidc = new FakeOidc(NOW);
-        pdp = new FakePdp(NOW);
-        configuration = BrainIdSsoConfiguration.builder(oidc, pdp)
+        configuration = BrainIdSsoConfiguration.builder(oidc)
                 .redirectUri(URI.create("https://app.example/brainid/callback"))
                 .postLogoutRedirectUri(URI.create("https://app.example/after-logout"))
-                .permissionResolver(BrainIdPermissionRules.builder()
-                        .rule("GET", "/api/orders", "api:order:read")
-                        .build())
-                .dataRequestResolver(request -> DataRequest.of("order", "read"))
                 .clock(Clock.fixed(NOW, ZoneOffset.UTC))
                 .build();
         filter = new BrainIdSsoFilter(configuration);
@@ -137,17 +115,14 @@ class BrainIdSsoFilterTest {
                 .isEqualTo(oidc.authorizationRequest.codeVerifier());
         assertThat(oidc.expectedNonce)
                 .isEqualTo(oidc.authorizationRequest.nonce());
-        assertThat(pdp.snapshotToken).isEqualTo("access-1");
 
         BrainIdSsoSession session = BrainIdSsoContext.session(login.request());
         assertThat(session).isNotNull();
         assertThat(session.userId()).isEqualTo("u-1");
+        assertThat(session.username()).isEqualTo("zhangsan");
         assertThat(session.displayName()).isEqualTo("Zhang San");
         assertThat(session.email()).isEqualTo("zhangsan@example.com");
-        assertThat(session.permissions()).contains("api:order:read");
         assertThat(session.accessToken()).isEqualTo("access-1");
-        assertThat(session.tenantVersion()).isEqualTo(7);
-        assertThat(session.appVersion()).isEqualTo(3);
     }
 
     @Test
@@ -170,7 +145,7 @@ class BrainIdSsoFilterTest {
     }
 
     @Test
-    void protectedRequestRunsPdpCheckAndExposesContext() throws Exception {
+    void authenticatedRequestExposesSessionContext() throws Exception {
         MockHttpServletRequest request = authenticatedRequest("GET", "/api/orders");
         MockHttpServletResponse response = new MockHttpServletResponse();
         RecordingChain chain = new RecordingChain();
@@ -179,41 +154,8 @@ class BrainIdSsoFilterTest {
 
         assertThat(chain.invoked).isTrue();
         assertThat(response.getStatus()).isEqualTo(200);
-        assertThat(pdp.checkedToken).isEqualTo("access-1");
-        assertThat(pdp.checkedCode).isEqualTo("api:order:read");
-        assertThat(pdp.checkedData.dataset()).isEqualTo("order");
-        assertThat(pdp.checkedData.action()).isEqualTo("read");
         assertThat(request.getAttribute(BrainIdSsoContext.SESSION_ATTRIBUTE))
                 .isInstanceOf(BrainIdSsoSession.class);
-        assertThat(request.getAttribute(BrainIdSsoContext.CHECK_ATTRIBUTE))
-                .isInstanceOf(AuthorizationCheckResponse.class);
-        assertThat(request.getAttribute(BrainIdSsoContext.DATA_ATTRIBUTE))
-                .isInstanceOf(AuthorizationDataObligation.class);
-    }
-
-    @Test
-    void unmappedPermissionIsDeniedByDefault() throws Exception {
-        MockHttpServletRequest request = authenticatedRequest("GET", "/api/unmapped");
-        MockHttpServletResponse response = new MockHttpServletResponse();
-        RecordingChain chain = new RecordingChain();
-
-        filter.doFilter(request, response, chain);
-
-        assertThat(response.getStatus()).isEqualTo(403);
-        assertThat(chain.invoked).isFalse();
-    }
-
-    @Test
-    void deniedPermissionReturns403() throws Exception {
-        pdp.allow = false;
-        MockHttpServletRequest request = authenticatedRequest("GET", "/api/orders");
-        MockHttpServletResponse response = new MockHttpServletResponse();
-        RecordingChain chain = new RecordingChain();
-
-        filter.doFilter(request, response, chain);
-
-        assertThat(response.getStatus()).isEqualTo(403);
-        assertThat(chain.invoked).isFalse();
     }
 
     @Test
@@ -231,7 +173,6 @@ class BrainIdSsoFilterTest {
 
         assertThat(chain.invoked).isTrue();
         assertThat(oidc.refreshToken).isEqualTo("refresh-1");
-        assertThat(pdp.checkedToken).isEqualTo("access-2");
         BrainIdSsoSession refreshed = (BrainIdSsoSession) session.getAttribute(
                 BrainIdSsoContext.SESSION_ATTRIBUTE);
         assertThat(refreshed.accessToken()).isEqualTo("access-2");
@@ -258,7 +199,7 @@ class BrainIdSsoFilterTest {
 
     @Test
     void excludedPathPassesThroughWithoutLogin() throws Exception {
-        BrainIdSsoConfiguration excluded = BrainIdSsoConfiguration.builder(oidc, pdp)
+        BrainIdSsoConfiguration excluded = BrainIdSsoConfiguration.builder(oidc)
                 .redirectUri(URI.create("https://app.example/brainid/callback"))
                 .excludedPaths(List.of("/health/**"))
                 .clock(Clock.fixed(NOW, ZoneOffset.UTC))
@@ -290,15 +231,6 @@ class BrainIdSsoFilterTest {
         assertThat(oidc.revokedToken).isEqualTo("refresh-1");
         assertThat(oidc.revokedTokenType).isEqualTo("refresh_token");
         assertThat(session.isInvalid()).isTrue();
-    }
-
-    @Test
-    void snapshotForbiddenDuringLoginReturns403() throws Exception {
-        pdp.snapshotFailure = BrainIdPdpException.http(403, null);
-        LoginResult login = login();
-
-        assertThat(login.response().getStatus()).isEqualTo(403);
-        assertThat(BrainIdSsoContext.session(login.request())).isNull();
     }
 
     private LoginResult login() throws Exception {
@@ -349,10 +281,7 @@ class BrainIdSsoFilterTest {
                 "refresh-1",
                 "id-token-1",
                 "openid profile",
-                expiresAt,
-                List.of("api:order:read"),
-                7,
-                3);
+                expiresAt);
     }
 
     private static String queryParameter(String url, String name) {
@@ -481,67 +410,6 @@ class BrainIdSsoFilterTest {
         public URI endSessionUrl(
                 String idToken, URI postLogoutRedirectUri, String state) {
             return URI.create("https://idp.example/logout");
-        }
-    }
-
-    private static final class FakePdp implements BrainIdPdpOperations {
-
-        private final Instant now;
-        private boolean allow = true;
-        private BrainIdPdpException snapshotFailure;
-        private String snapshotToken;
-        private String checkedToken;
-        private String checkedCode;
-        private DataRequest checkedData;
-
-        private FakePdp(Instant now) {
-            this.now = now;
-        }
-
-        @Override
-        public AuthorizationCheckResponse check(
-                String accessToken, AuthorizationCheckRequest request) {
-            this.checkedToken = accessToken;
-            this.checkedCode = request.requests().get(0).code();
-            this.checkedData = request.requests().get(0).data();
-            AuthorizationDataObligation data = allow
-                    && request.requests().get(0).data() != null
-                    ? new AuthorizationDataObligation(
-                            "order", DataScope.ALL, null, List.of())
-                    : null;
-            return new AuthorizationCheckResponse(
-                    allow,
-                    DecisionMode.ALL,
-                    new AuthorizationSubject(
-                            "u-1", "zhangsan", "Zhang San", "d-1", "inst-1"),
-                    new AuthorizationApplication(
-                            "app", "App", AccessMode.RESTRICTED),
-                    List.of(new AuthorizationResult(
-                            checkedCode,
-                            allow,
-                            allow ? List.of() : List.of(DecisionReason.NOT_GRANTED),
-                            List.of(),
-                            data)),
-                    new AuthorizationVersion(7, 3),
-                    now.atOffset(ZoneOffset.UTC));
-        }
-
-        @Override
-        public AuthorizationSnapshotResponse snapshot(String accessToken) {
-            this.snapshotToken = accessToken;
-            if (snapshotFailure != null) {
-                throw snapshotFailure;
-            }
-            return new AuthorizationSnapshotResponse(
-                    "app",
-                    "App",
-                    AccessMode.RESTRICTED,
-                    List.of("api:order:read"),
-                    List.of(),
-                    List.of(),
-                    List.of(),
-                    new AuthorizationVersion(7, 3),
-                    false);
         }
     }
 }

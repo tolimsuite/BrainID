@@ -22,9 +22,6 @@ import cn.tolim.brainid.communal.data.apps.service.AppsFormBasedDetailsService;
 import cn.tolim.brainid.communal.data.apps.service.AppsJwtDetailsService;
 import cn.tolim.brainid.communal.data.apps.service.AppsService;
 import cn.tolim.brainid.communal.data.apps.service.AppsTokenBasedDetailsService;
-import cn.tolim.brainid.communal.data.authz.decision.AccessMode;
-import cn.tolim.brainid.communal.data.authz.decision.AuthorizationVersionService;
-import cn.tolim.brainid.communal.data.authz.decision.DataDefault;
 import cn.tolim.brainid.communal.data.history.service.HistorySystemLogsService;
 import cn.tolim.brainid.communal.data.idm.entity.UserInfo;
 import cn.tolim.brainid.communal.protocol.oauth20.common.OAuth2Constants;
@@ -51,7 +48,6 @@ public class ApplicationDetailsService {
     private final PasswordReciprocal passwordReciprocal;
     private final AdminDtoMapper dtoMapper;
     private final ApplicationSecretGenerator secretGenerator;
-    private final AuthorizationVersionService versionService;
     private final HistorySystemLogsService systemLogsService;
 
     public ApplicationDetailsService(AppsService appsService,
@@ -64,7 +60,6 @@ public class ApplicationDetailsService {
                                      PasswordReciprocal passwordReciprocal,
                                      AdminDtoMapper dtoMapper,
                                      ApplicationSecretGenerator secretGenerator,
-                                     AuthorizationVersionService versionService,
                                      HistorySystemLogsService systemLogsService) {
         this.appsService = appsService;
         this.casDetailsService = casDetailsService;
@@ -76,7 +71,7 @@ public class ApplicationDetailsService {
         this.passwordReciprocal = passwordReciprocal;
         this.dtoMapper = dtoMapper;
         this.secretGenerator = secretGenerator;
-        this.versionService = versionService;
+
         this.systemLogsService = systemLogsService;
     }
 
@@ -130,8 +125,7 @@ public class ApplicationDetailsService {
         if (request.status() == null) {
             details.setStatus(1);
         }
-        details.setAccessMode(AccessMode.RESTRICTED.name());
-        details.setDataDefault(DataDefault.NONE.name());
+
         transform(details, true, true, currentUser);
         if (details instanceof AppsTokenBasedDetails token) {
             token.setAlgorithmKey(token.getSecret());
@@ -141,7 +135,7 @@ public class ApplicationDetailsService {
             createOAuthClient((AppsOAuth20Details) details, request.secret());
         }
         if (insertProtocolDetails(protocol, details) && appsService.insertApp(details)) {
-            versionService.bumpAll(currentUser.getInstId(), details.getId());
+
             systemLogsService.insert(ConstsEntryType.APPLICATION, details,
                     ConstsAct.CREATE, ConstsActResult.SUCCESS, currentUser);
             return;
@@ -183,7 +177,7 @@ public class ApplicationDetailsService {
         }
         if (updateProtocolDetails(protocol, details) && appsService.updateApp(details)) {
             appsService.invalidate(details.getId());
-            versionService.bumpTenant(currentUser.getInstId());
+
             systemLogsService.insert(ConstsEntryType.APPLICATION, details,
                     ConstsAct.UPDATE, ConstsActResult.SUCCESS, currentUser);
             return;
@@ -204,7 +198,7 @@ public class ApplicationDetailsService {
         }
         if (deleteProtocolDetails(protocol, ids) && appsService.deleteBatch(ids)) {
             ids.forEach(appsService::invalidate);
-            versionService.bumpTenant(currentUser.getInstId());
+
             systemLogsService.insert(ConstsEntryType.APPLICATION, ids,
                     ConstsAct.DELETE, ConstsActResult.SUCCESS, currentUser);
             return;

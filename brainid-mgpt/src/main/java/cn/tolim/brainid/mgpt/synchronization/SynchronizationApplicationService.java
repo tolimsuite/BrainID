@@ -8,7 +8,6 @@ import cn.tolim.brainid.communal.core.error.ValidationException;
 import cn.tolim.brainid.communal.crypto.password.PasswordReciprocal;
 import cn.tolim.brainid.communal.data.app.entity.Connectors;
 import cn.tolim.brainid.communal.data.app.service.ConnectorsService;
-import cn.tolim.brainid.communal.data.authz.decision.AuthorizationVersionService;
 import cn.tolim.brainid.communal.data.idm.entity.UserInfo;
 import cn.tolim.brainid.communal.data.synchronizer.entity.SynchroAssociation;
 import cn.tolim.brainid.communal.data.synchronizer.entity.Synchronizers;
@@ -37,7 +36,6 @@ public class SynchronizationApplicationService {
     private final SynchronizersService synchronizersService;
     private final ApplicationContext applicationContext;
     private final PasswordReciprocal passwordReciprocal;
-    private final AuthorizationVersionService versionService;
     private final AdminDtoMapper dtoMapper;
 
     public SynchronizationApplicationService(
@@ -46,14 +44,12 @@ public class SynchronizationApplicationService {
             SynchronizersService synchronizersService,
             ApplicationContext applicationContext,
             PasswordReciprocal passwordReciprocal,
-            AuthorizationVersionService versionService,
             AdminDtoMapper dtoMapper) {
         this.connectorsService = connectorsService;
         this.synchroAssociationService = synchroAssociationService;
         this.synchronizersService = synchronizersService;
         this.applicationContext = applicationContext;
         this.passwordReciprocal = passwordReciprocal;
-        this.versionService = versionService;
         this.dtoMapper = dtoMapper;
     }
 
@@ -83,7 +79,7 @@ public class SynchronizationApplicationService {
         entity.setInstId(currentUser.getInstId());
         entity.setCredentials(encode(entity.getCredentials()));
         requireSaved(connectorsService.insert(entity));
-        versionService.bumpTenant(currentUser.getInstId());
+
     }
 
     @Transactional
@@ -97,13 +93,13 @@ public class SynchronizationApplicationService {
         entity.setInstId(currentUser.getInstId());
         entity.setCredentials(encode(entity.getCredentials()));
         requireSaved(connectorsService.update(entity, currentUser.getInstId()));
-        versionService.bumpTenant(currentUser.getInstId());
+
     }
 
     @Transactional
     public void deleteConnectors(List<String> ids, UserInfo currentUser) {
         requireSaved(connectorsService.deleteBatch(ids, currentUser.getInstId()));
-        versionService.bumpTenant(currentUser.getInstId());
+
     }
 
     public List<SynchronizationViews.SyncMapping> mappings(Long syncId,
@@ -129,7 +125,7 @@ public class SynchronizationApplicationService {
     public void deleteMapping(Long id, UserInfo currentUser) {
         requireSaved(synchroAssociationService.delete(
                 String.valueOf(id), currentUser.getInstId()));
-        versionService.bumpTenant(currentUser.getInstId());
+
     }
 
     @Transactional
@@ -140,7 +136,7 @@ public class SynchronizationApplicationService {
         entity.setCreateTime(new Date());
         entity.setInstId(currentUser.getInstId());
         requireSaved(synchroAssociationService.insert(entity));
-        versionService.bumpTenant(currentUser.getInstId());
+
     }
 
     @Transactional
@@ -157,7 +153,7 @@ public class SynchronizationApplicationService {
         entity.setInstId(currentUser.getInstId());
         requireSaved(synchroAssociationService.update(
                 entity, currentUser.getInstId()));
-        versionService.bumpTenant(currentUser.getInstId());
+
     }
 
     public PageResult<SynchronizationViews.Synchronizer> synchronizers(
@@ -236,7 +232,7 @@ public class SynchronizationApplicationService {
         entity.setInstId(currentUser.getInstId());
         entity.setCredentials(encode(entity.getCredentials()));
         requireSaved(synchronizersService.insert(entity));
-        versionService.bumpTenant(currentUser.getInstId());
+
     }
 
     @Transactional
@@ -250,13 +246,13 @@ public class SynchronizationApplicationService {
         entity.setInstId(currentUser.getInstId());
         entity.setCredentials(encode(entity.getCredentials()));
         requireSaved(synchronizersService.update(entity, currentUser.getInstId()));
-        versionService.bumpTenant(currentUser.getInstId());
+
     }
 
     @Transactional
     public void deleteSynchronizers(List<String> ids, UserInfo currentUser) {
         requireSaved(synchronizersService.deleteBatch(ids, currentUser.getInstId()));
-        versionService.bumpTenant(currentUser.getInstId());
+
     }
 
     @Transactional(rollbackFor = Exception.class)
@@ -292,7 +288,7 @@ public class SynchronizationApplicationService {
                 lock.unlock();
             }
         }
-        versionService.bumpTenant(currentUser.getInstId());
+
     }
 
     private Synchronizers requireSynchronizer(String id, UserInfo currentUser) {

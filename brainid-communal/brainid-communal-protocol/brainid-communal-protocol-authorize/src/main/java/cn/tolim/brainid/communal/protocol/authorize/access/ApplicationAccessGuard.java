@@ -2,8 +2,8 @@ package cn.tolim.brainid.communal.protocol.authorize.access;
 
 import cn.tolim.brainid.communal.authentication.core.SignPrincipal;
 import cn.tolim.brainid.communal.authentication.core.web.AuthorizationUtils;
-import cn.tolim.brainid.communal.data.authz.decision.ApplicationAccessResult;
-import cn.tolim.brainid.communal.data.authz.decision.ApplicationAccessService;
+import cn.tolim.brainid.communal.data.authz.access.ApplicationAccessResult;
+import cn.tolim.brainid.communal.data.authz.access.ApplicationAccessService;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Component;

@@ -16,10 +16,6 @@
         <result property="description" column="description"/>
         <result property="vendor" column="vendor"/>
         <result property="vendorUrl" column="vendorurl"/>
-        <result property="subjectType" column="subject_type"/>
-        <result property="subjectId" column="subject_id"/>
-        <result property="includeDescendants" column="include_descendants"/>
-        <result property="status" column="status"/>
     </resultMap>
 
     <sql id="where_statement">
@@ -37,55 +33,6 @@
         </if>
     </sql>
 
-    <sql id="accessSubjectPredicate">
-        <choose>
-            <when test="subjectType != null and subjectType != ''">
-                and p.subject_type = #{subjectType}
-                <choose>
-                    <when test="subjectType == 'ORG'">
-                        <if test="subjectId != null and subjectId != ''">
-                            and exists (
-                                select 1
-                                from brainid_organizations target
-                                join brainid_organizations granted
-                                  on granted.id = p.subject_id
-                                 and granted.instid = p.instid
-                                where target.id = #{subjectId}
-                                  and target.instid = #{instId}
-                                  and (
-                                      target.id = granted.id
-                                      or (
-                                          #{includeDescendants} = 1
-                                          and p.include_descendants = 1
-                                          and btrim(granted.codepath, '/') != ''
-                                          and btrim(target.codepath, '/') != ''
-                                          and (
-                                              target.codepath = rtrim(granted.codepath, '/')
-                                              or target.codepath like rtrim(granted.codepath, '/') || '/%'
-                                          )
-                                      )
-                                  )
-                            )
-                        </if>
-                    </when>
-                    <otherwise>
-                        <if test="subjectId != null and subjectId != ''">
-                            and p.subject_id = #{subjectId}
-                        </if>
-                    </otherwise>
-                </choose>
-            </when>
-            <when test="subjectId != null and subjectId != ''">
-                and p.subject_type = 'GROUP'
-                and p.subject_id = #{subjectId}
-            </when>
-            <when test="groupId != null and groupId != ''">
-                and p.subject_type = 'GROUP'
-                and p.subject_id = #{groupId}
-            </when>
-        </choose>
-    </sql>
-
     <select id="appsInGroup" parameterType="Access" resultMap="accessAppResultMap">
         select
         p.id,
@@ -100,23 +47,19 @@
         apps.description,
         apps.vendor,
         apps.vendorurl,
-        p.instid,
-        p.subject_type,
-        p.subject_id,
-        p.include_descendants,
-        p.status
+        p.instid
         from brainid_apps apps
         join brainid_access p
           on p.instid = apps.instid
-         and p.status = 1
          and p.appid = apps.id
         left join brainid_groups r
-          on p.subject_type = 'GROUP'
-         and r.id = p.subject_id
+          on r.id = p.groupid
          and r.instid = p.instid
         where apps.instid = #{instId}
         and apps.status = 1
-        <include refid="accessSubjectPredicate"/>
+        <if test="groupId != null and groupId != ''">
+            and p.groupid = #{groupId}
+        </if>
         <include refid="where_statement"/>
     </select>
 
@@ -132,19 +75,17 @@
         apps.description,
         apps.vendor,
         apps.vendorurl,
-        apps.instid,
-        apps.status
+        apps.instid
         from brainid_apps apps
         where apps.instid = #{instId}
         and apps.status = 1
-        <if test="(subjectType != null and subjectType != '') or (subjectId != null and subjectId != '') or (groupId != null and groupId != '')">
+        <if test="groupId != null and groupId != ''">
             and not exists (
                 select 1
                 from brainid_access p
                 where p.instid = apps.instid
-                and p.status = 1
                 and p.appid = apps.id
-                <include refid="accessSubjectPredicate"/>
+                and p.groupid = #{groupId}
             )
         </if>
         <include refid="where_statement"/>

@@ -85,29 +85,6 @@ class PermissionAccessControllersTest {
     }
 
     @Test
-    void accessSelectionQueryBindsSubjectFilters() throws Exception {
-        when(accessService.appsInGroup(any(), any())).thenReturn(
-                new PageResult<>(1, 0, 0, 0, List.of()));
-        MockMvc mvc = mvc(new AccessController(accessService));
-
-        mvc.perform(get("/access/access/appsInGroup")
-                        .param("subjectType", "ORG")
-                        .param("subjectId", "org-1")
-                        .param("includeDescendants", "true")
-                        .param("pageNumber", "1")
-                        .param("pageSize", "20"))
-                .andExpect(status().isOk());
-
-        ArgumentCaptor<AccessViews.AccessQuery> captor =
-                ArgumentCaptor.forClass(AccessViews.AccessQuery.class);
-        verify(accessService).appsInGroup(captor.capture(), any());
-        AccessViews.AccessQuery query = captor.getValue();
-        assertThat(query.subjectType()).isEqualTo("ORG");
-        assertThat(query.subjectId()).isEqualTo("org-1");
-        assertThat(query.includeDescendants()).isTrue();
-    }
-
-    @Test
     void sessionEndpointsFetchAndTerminate() throws Exception {
         when(sessionService.fetch(any(), any())).thenReturn(
                 new PageResult<>(1, 1, 1, 1, List.of(sampleLogin())));
@@ -287,8 +264,7 @@ class PermissionAccessControllersTest {
     private static AccessViews.AccessView sampleAccess() {
         return new AccessViews.AccessView(
                 "access-1", "group-1", "Administrators", "app-1",
-                "Portal", "inst-1", "BrainID", null,
-                "GROUP", "group-1", 0, 1);
+                "Portal", "inst-1", "BrainID", null);
     }
 
     private static PermissionViews.PermissionRoleView samplePermissionRole() {

@@ -1,7 +1,6 @@
 package cn.tolim.brainid.platform.sdk.servlet;
 
 import cn.tolim.brainid.platform.sdk.client.BrainIdOidcOperations;
-import cn.tolim.brainid.platform.sdk.client.BrainIdPdpOperations;
 
 import java.net.URI;
 import java.time.Clock;
@@ -15,7 +14,6 @@ public final class BrainIdSsoConfiguration {
     public static final String DEFAULT_LOGOUT_PATH = "/brainid/logout";
 
     private final BrainIdOidcOperations oidc;
-    private final BrainIdPdpOperations pdp;
     private final URI redirectUri;
     private final URI postLogoutRedirectUri;
     private final String loginPath;
@@ -26,16 +24,12 @@ public final class BrainIdSsoConfiguration {
     private final String defaultReturnPath;
     private final String returnUrlParameter;
     private final Duration refreshSkew;
-    private final BrainIdPermissionResolver permissionResolver;
-    private final BrainIdDataRequestResolver dataRequestResolver;
     private final Clock clock;
     private final boolean revokeOnLogout;
     private final boolean redirectOnUnauthenticated;
-    private final boolean denyUnmappedPermissions;
 
     private BrainIdSsoConfiguration(Builder builder) {
         this.oidc = builder.oidc;
-        this.pdp = builder.pdp;
         this.redirectUri = builder.redirectUri;
         this.postLogoutRedirectUri = builder.postLogoutRedirectUri;
         this.loginPath = builder.loginPath;
@@ -46,25 +40,17 @@ public final class BrainIdSsoConfiguration {
         this.defaultReturnPath = builder.defaultReturnPath;
         this.returnUrlParameter = builder.returnUrlParameter;
         this.refreshSkew = builder.refreshSkew;
-        this.permissionResolver = builder.permissionResolver;
-        this.dataRequestResolver = builder.dataRequestResolver;
         this.clock = builder.clock;
         this.revokeOnLogout = builder.revokeOnLogout;
         this.redirectOnUnauthenticated = builder.redirectOnUnauthenticated;
-        this.denyUnmappedPermissions = builder.denyUnmappedPermissions;
     }
 
-    public static Builder builder(
-            BrainIdOidcOperations oidc, BrainIdPdpOperations pdp) {
-        return new Builder(oidc, pdp);
+    public static Builder builder(BrainIdOidcOperations oidc) {
+        return new Builder(oidc);
     }
 
     public BrainIdOidcOperations oidc() {
         return oidc;
-    }
-
-    public BrainIdPdpOperations pdp() {
-        return pdp;
     }
 
     public URI redirectUri() {
@@ -107,14 +93,6 @@ public final class BrainIdSsoConfiguration {
         return refreshSkew;
     }
 
-    public BrainIdPermissionResolver permissionResolver() {
-        return permissionResolver;
-    }
-
-    public BrainIdDataRequestResolver dataRequestResolver() {
-        return dataRequestResolver;
-    }
-
     public Clock clock() {
         return clock;
     }
@@ -127,14 +105,9 @@ public final class BrainIdSsoConfiguration {
         return redirectOnUnauthenticated;
     }
 
-    public boolean denyUnmappedPermissions() {
-        return denyUnmappedPermissions;
-    }
-
     public static final class Builder {
 
         private final BrainIdOidcOperations oidc;
-        private final BrainIdPdpOperations pdp;
         private URI redirectUri;
         private URI postLogoutRedirectUri;
         private String loginPath = DEFAULT_LOGIN_PATH;
@@ -145,22 +118,15 @@ public final class BrainIdSsoConfiguration {
         private String defaultReturnPath = "/";
         private String returnUrlParameter = "returnUrl";
         private Duration refreshSkew = Duration.ofSeconds(60);
-        private BrainIdPermissionResolver permissionResolver;
-        private BrainIdDataRequestResolver dataRequestResolver;
         private Clock clock = Clock.systemUTC();
         private boolean revokeOnLogout = true;
         private boolean redirectOnUnauthenticated = true;
-        private boolean denyUnmappedPermissions = true;
 
-        private Builder(BrainIdOidcOperations oidc, BrainIdPdpOperations pdp) {
+        private Builder(BrainIdOidcOperations oidc) {
             if (oidc == null) {
                 throw new IllegalArgumentException("oidc is required");
             }
-            if (pdp == null) {
-                throw new IllegalArgumentException("pdp is required");
-            }
             this.oidc = oidc;
-            this.pdp = pdp;
         }
 
         public Builder redirectUri(URI redirectUri) {
@@ -226,18 +192,6 @@ public final class BrainIdSsoConfiguration {
             return this;
         }
 
-        public Builder permissionResolver(
-                BrainIdPermissionResolver permissionResolver) {
-            this.permissionResolver = permissionResolver;
-            return this;
-        }
-
-        public Builder dataRequestResolver(
-                BrainIdDataRequestResolver dataRequestResolver) {
-            this.dataRequestResolver = dataRequestResolver;
-            return this;
-        }
-
         public Builder clock(Clock clock) {
             if (clock == null) {
                 throw new IllegalArgumentException("clock is required");
@@ -253,11 +207,6 @@ public final class BrainIdSsoConfiguration {
 
         public Builder redirectOnUnauthenticated(boolean redirectOnUnauthenticated) {
             this.redirectOnUnauthenticated = redirectOnUnauthenticated;
-            return this;
-        }
-
-        public Builder denyUnmappedPermissions(boolean denyUnmappedPermissions) {
-            this.denyUnmappedPermissions = denyUnmappedPermissions;
             return this;
         }
 

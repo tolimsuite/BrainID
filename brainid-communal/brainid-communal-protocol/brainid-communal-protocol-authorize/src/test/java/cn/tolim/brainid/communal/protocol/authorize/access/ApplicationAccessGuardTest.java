@@ -1,12 +1,8 @@
 package cn.tolim.brainid.communal.protocol.authorize.access;
 
 import cn.tolim.brainid.communal.authentication.core.SignPrincipal;
-import cn.tolim.brainid.communal.data.authz.decision.AccessMode;
-import cn.tolim.brainid.communal.data.authz.decision.ApplicationAccessResult;
-import cn.tolim.brainid.communal.data.authz.decision.ApplicationAccessService;
-import cn.tolim.brainid.communal.data.authz.decision.AuthorizationApplication;
-import cn.tolim.brainid.communal.data.authz.decision.DataDefault;
-import cn.tolim.brainid.communal.data.authz.decision.DecisionReason;
+import cn.tolim.brainid.communal.data.authz.access.ApplicationAccessResult;
+import cn.tolim.brainid.communal.data.authz.access.ApplicationAccessService;
 import cn.tolim.brainid.communal.data.common.entity.WebConstants;
 import cn.tolim.brainid.communal.data.idm.entity.UserInfo;
 import org.junit.jupiter.api.AfterEach;
@@ -67,7 +63,7 @@ class ApplicationAccessGuardTest {
     void authenticatedPrincipalIsPassedToAccessService() {
         authenticate();
         when(accessService.check("inst-1", "app-1", "user-1", true))
-                .thenReturn(new ApplicationAccessResult(true, null, application()));
+                .thenReturn(new ApplicationAccessResult(true, "app-1", "Portal"));
         ApplicationAccessGuard guard = new ApplicationAccessGuard(accessService, true);
 
         assertThat(guard.isAllowed("app-1")).isTrue();
@@ -78,8 +74,7 @@ class ApplicationAccessGuardTest {
     void deniedAccessAndServiceFailuresAreNotSwallowed() {
         authenticate();
         when(accessService.check("inst-1", "app-1", "user-1", true))
-                .thenReturn(new ApplicationAccessResult(
-                        false, DecisionReason.APP_ACCESS_DENIED, application()));
+                .thenReturn(new ApplicationAccessResult(false, "app-1", "Portal"));
         ApplicationAccessGuard guard = new ApplicationAccessGuard(accessService, true);
 
         assertThat(guard.isAllowed("app-1")).isFalse();
@@ -103,9 +98,4 @@ class ApplicationAccessGuardTest {
         request.getSession(true).setAttribute(WebConstants.AUTHENTICATION, authentication);
     }
 
-    private static AuthorizationApplication application() {
-        return new AuthorizationApplication(
-                "app-1", "Portal", "inst-1",
-                AccessMode.RESTRICTED, DataDefault.NONE, 1);
-    }
 }

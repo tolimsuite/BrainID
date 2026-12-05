@@ -101,10 +101,6 @@ public class Apps extends JpaEntity implements Serializable {
     private String frequently;
     @Column
     private String instId;
-    @Column
-    private String accessMode;
-    @Column
-    private String dataDefault;
     private String instName;
 
     public Apps() {
@@ -452,22 +448,6 @@ public class Apps extends JpaEntity implements Serializable {
 
     public void setInstId(String instId) {
         this.instId = instId;
-    }
-
-    public String getAccessMode() {
-        return accessMode;
-    }
-
-    public void setAccessMode(String accessMode) {
-        this.accessMode = accessMode;
-    }
-
-    public String getDataDefault() {
-        return dataDefault;
-    }
-
-    public void setDataDefault(String dataDefault) {
-        this.dataDefault = dataDefault;
     }
 
     public String getInstName() {

@@ -6,7 +6,6 @@ import java.io.Serializable;
 import java.time.Clock;
 import java.time.Duration;
 import java.time.Instant;
-import java.util.List;
 
 public record BrainIdSsoSession(
         String userId,
@@ -21,10 +20,7 @@ public record BrainIdSsoSession(
         String refreshToken,
         String idToken,
         String scope,
-        Instant accessTokenExpiresAt,
-        List<String> permissions,
-        long tenantVersion,
-        long appVersion) implements Serializable {
+        Instant accessTokenExpiresAt) implements Serializable {
 
     private static final long serialVersionUID = 1L;
 
@@ -41,16 +37,11 @@ public record BrainIdSsoSession(
         if (tokenType == null || tokenType.isBlank()) {
             tokenType = "Bearer";
         }
-        permissions = permissions == null ? List.of() : List.copyOf(permissions);
     }
 
     public boolean isAccessTokenExpired(Clock clock, Duration skew) {
         return accessTokenExpiresAt != null
                 && !clock.instant().plus(skew).isBefore(accessTokenExpiresAt);
-    }
-
-    public boolean hasPermission(String permissionCode) {
-        return permissions.contains(permissionCode);
     }
 
     public String authorizationHeader() {
@@ -71,10 +62,7 @@ public record BrainIdSsoSession(
                 tokens.refreshToken() != null ? tokens.refreshToken() : refreshToken,
                 tokens.idToken() != null ? tokens.idToken() : idToken,
                 tokens.scope() != null ? tokens.scope() : scope,
-                tokens.expiresAt(),
-                permissions,
-                tenantVersion,
-                appVersion);
+                tokens.expiresAt());
     }
 
     @Override
@@ -92,9 +80,6 @@ public record BrainIdSsoSession(
                 + ", idToken=***"
                 + ", scope=" + scope
                 + ", accessTokenExpiresAt=" + accessTokenExpiresAt
-                + ", permissions=" + permissions
-                + ", tenantVersion=" + tenantVersion
-                + ", appVersion=" + appVersion
                 + "]";
     }
 }

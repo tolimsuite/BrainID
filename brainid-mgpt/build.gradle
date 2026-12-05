@@ -32,7 +32,6 @@ dependencies {
     implementation project(":brainid-communal:brainid-communal-synchronizers:brainid-communal-synchronizers-core")
     implementation project(":brainid-communal:brainid-communal-protocol:brainid-communal-protocol-oauth20")
     implementation project(":brainid-communal:brainid-communal-protocol:brainid-communal-protocol-saml20")
-    implementation project(":brainid-platform:brainid-platform-sdk-manifest")
     runtimeOnly project(":brainid-communal:brainid-communal-datasource")
     runtimeOnly project(":brainid-communal:brainid-communal-lock")
     runtimeOnly project(":brainid-communal:brainid-communal-idempotent")

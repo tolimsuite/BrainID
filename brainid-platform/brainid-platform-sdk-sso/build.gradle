@@ -31,7 +31,6 @@ jar {
 }
 
 dependencies {
-    api project(':brainid-platform:brainid-platform-sdk-core')
     compileOnly 'jakarta.servlet:jakarta.servlet-api:6.1.0'
 
     implementation 'com.fasterxml.jackson.core:jackson-databind:2.23.0'

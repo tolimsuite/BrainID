@@ -29,11 +29,7 @@ class ManagementScheduledJobsTest {
         when(sessions.querySessions(SessionCategory.MGMT)).thenReturn(List.of(login));
 
         ManagementScheduledJobs jobs = new ManagementScheduledJobs(
-                sessions, organizations, groups, roles,
-                mock(cn.tolim.brainid.communal.data.organization.service.InstitutionsService.class),
-                mock(cn.tolim.brainid.communal.data.authz.decision.AuthorizationVersionService.class),
-                mock(cn.tolim.brainid.communal.data.apps.service.AppsService.class),
-                mock(cn.tolim.brainid.mgpt.application.manifest.ApplicationManifestSyncService.class));
+                sessions, organizations, groups, roles);
         jobs.cleanExpiredManagementSessions();
         jobs.rebuildOrganizationPaths();
         jobs.refreshDynamicGroups();

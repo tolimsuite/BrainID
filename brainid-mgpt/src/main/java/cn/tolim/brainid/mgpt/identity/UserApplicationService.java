@@ -13,7 +13,6 @@ import cn.tolim.brainid.communal.core.util.io.ExcelUtils;
 import cn.tolim.brainid.communal.data.account.entity.ChangePassword;
 import cn.tolim.brainid.communal.data.app.entity.FileUpload;
 import cn.tolim.brainid.communal.data.app.service.FileUploadService;
-import cn.tolim.brainid.communal.data.authz.decision.AuthorizationVersionService;
 import cn.tolim.brainid.communal.data.common.entity.WebContext;
 import cn.tolim.brainid.communal.data.history.service.HistorySystemLogsService;
 import cn.tolim.brainid.communal.data.idm.entity.UserInfo;
@@ -43,18 +42,15 @@ public class UserApplicationService {
     private final UserInfoService userInfoService;
     private final FileUploadService fileUploadService;
     private final HistorySystemLogsService systemLogs;
-    private final AuthorizationVersionService versionService;
     private final AdminDtoMapper dtoMapper;
 
     public UserApplicationService(UserInfoService userInfoService,
                                   FileUploadService fileUploadService,
                                   HistorySystemLogsService systemLogs,
-                                  AuthorizationVersionService versionService,
                                   AdminDtoMapper dtoMapper) {
         this.userInfoService = userInfoService;
         this.fileUploadService = fileUploadService;
         this.systemLogs = systemLogs;
-        this.versionService = versionService;
         this.dtoMapper = dtoMapper;
     }
 
@@ -101,7 +97,7 @@ public class UserApplicationService {
         if (!userInfoService.insert(user)) {
             throw new ValidationException("USER_CREATE_FAILED", "User could not be created");
         }
-        versionService.bumpTenant(currentUser.getInstId());
+
         systemLogs.insert(ConstsEntryType.USERINFO, user, ConstsAct.CREATE,
                 ConstsActResult.SUCCESS, currentUser);
     }
@@ -120,7 +116,7 @@ public class UserApplicationService {
         if (!userInfoService.update(user)) {
             throw new ValidationException("USER_UPDATE_FAILED", "User could not be updated");
         }
-        versionService.bumpTenant(currentUser.getInstId());
+
         systemLogs.insert(ConstsEntryType.USERINFO, user, ConstsAct.UPDATE,
                 ConstsActResult.SUCCESS, currentUser);
     }
@@ -130,7 +126,7 @@ public class UserApplicationService {
         if (!userInfoService.deleteBatch(ids, currentUser.getInstId())) {
             throw new ValidationException("USER_DELETE_FAILED", "Users could not be deleted");
         }
-        versionService.bumpTenant(currentUser.getInstId());
+
         systemLogs.insert(ConstsEntryType.USERINFO, ids, ConstsAct.DELETE,
                 ConstsActResult.SUCCESS, currentUser);
     }
@@ -175,7 +171,7 @@ public class UserApplicationService {
             throw new ValidationException("USER_STATUS_UPDATE_FAILED",
                     "User status could not be updated");
         }
-        versionService.bumpTenant(currentUser.getInstId());
+
         systemLogs.insert(ConstsEntryType.USERINFO, user,
                 ConstsAct.statusActon.get(user.getStatus()),
                 ConstsActResult.SUCCESS, currentUser);
@@ -218,7 +214,7 @@ public class UserApplicationService {
             throw new ValidationException("USER_IMPORT_FAILED",
                     "Users could not be imported");
         }
-        versionService.bumpTenant(currentUser.getInstId());
+
     }
 
     private UserInfo toEntity(UserQuery query, UserInfo currentUser) {

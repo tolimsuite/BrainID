@@ -5,7 +5,6 @@ import cn.tolim.brainid.mgpt.support.PageResult;
 import cn.tolim.brainid.communal.core.error.NotFoundException;
 import cn.tolim.brainid.communal.core.error.ValidationException;
 import cn.tolim.brainid.communal.data.common.entity.WebContext;
-import cn.tolim.brainid.communal.data.authz.decision.AuthorizationVersionService;
 import cn.tolim.brainid.communal.data.idm.entity.GroupMember;
 import cn.tolim.brainid.communal.data.idm.entity.Groups;
 import cn.tolim.brainid.communal.data.idm.entity.UserInfo;
@@ -25,18 +24,15 @@ public class GroupMemberApplicationService {
     private final GroupMemberService groupMemberService;
     private final GroupsService groupsService;
     private final UserInfoService userInfoService;
-    private final AuthorizationVersionService versionService;
     private final AdminDtoMapper dtoMapper;
 
     public GroupMemberApplicationService(GroupMemberService groupMemberService,
                                          GroupsService groupsService,
                                          UserInfoService userInfoService,
-                                         AuthorizationVersionService versionService,
                                          AdminDtoMapper dtoMapper) {
         this.groupMemberService = groupMemberService;
         this.groupsService = groupsService;
         this.userInfoService = userInfoService;
-        this.versionService = versionService;
         this.dtoMapper = dtoMapper;
     }
 
@@ -103,7 +99,7 @@ public class GroupMemberApplicationService {
                         "Group member could not be added");
             }
         }
-        versionService.bumpTenant(currentUser.getInstId());
+
     }
 
     @Transactional
@@ -144,7 +140,7 @@ public class GroupMemberApplicationService {
                         "Group member could not be added");
             }
         }
-        versionService.bumpTenant(currentUser.getInstId());
+
     }
 
     @Transactional
@@ -160,7 +156,7 @@ public class GroupMemberApplicationService {
                         "Group members could not be deleted");
             }
         }
-        versionService.bumpTenant(currentUser.getInstId());
+
     }
 
     private void requireGroup(String groupId, UserInfo currentUser) {

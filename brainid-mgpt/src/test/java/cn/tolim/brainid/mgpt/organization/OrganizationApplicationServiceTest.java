@@ -37,7 +37,6 @@ class OrganizationApplicationServiceTest {
         service = new OrganizationApplicationService(
                 organizationsService,
                 mock(HistorySystemLogsService.class),
-                mock(cn.tolim.brainid.communal.data.authz.decision.AuthorizationVersionService.class),
                 new AdminDtoMapper(JsonMapper.builder()
                         .disable(DeserializationFeature.FAIL_ON_UNKNOWN_PROPERTIES)
                         .build()));

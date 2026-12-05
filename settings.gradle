@@ -37,7 +37,5 @@ include 'brainid-mgpt'
 include 'brainid-gateway'
 include 'brainid-sso'
 
-include 'brainid-platform:brainid-platform-sdk-core'
 include 'brainid-platform:brainid-platform-sdk-sso'
-include 'brainid-platform:brainid-platform-sdk-manifest'
 include 'brainid-platform:brainid-platform-sdk-spring'

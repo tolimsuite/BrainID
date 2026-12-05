@@ -1,14 +1,6 @@
 package cn.tolim.brainid.platform.sdk.servlet;
 
 import cn.tolim.brainid.platform.sdk.client.BrainIdOidcException;
-import cn.tolim.brainid.platform.sdk.client.BrainIdPdpException;
-import cn.tolim.brainid.platform.sdk.model.AuthorizationCheckRequest;
-import cn.tolim.brainid.platform.sdk.model.AuthorizationCheckResponse;
-import cn.tolim.brainid.platform.sdk.model.AuthorizationItem;
-import cn.tolim.brainid.platform.sdk.model.AuthorizationResult;
-import cn.tolim.brainid.platform.sdk.model.AuthorizationSnapshotResponse;
-import cn.tolim.brainid.platform.sdk.model.DataRequest;
-import cn.tolim.brainid.platform.sdk.model.DecisionMode;
 import cn.tolim.brainid.platform.sdk.oidc.OidcRandom;
 import cn.tolim.brainid.platform.sdk.oidc.Pkce;
 import cn.tolim.brainid.platform.sdk.oidc.model.OidcAuthorizationRequest;
@@ -30,7 +22,6 @@ import java.net.URI;
 import java.net.URLEncoder;
 import java.nio.charset.StandardCharsets;
 import java.security.MessageDigest;
-import java.util.List;
 import java.util.Locale;
 import java.util.logging.Level;
 import java.util.logging.Logger;
@@ -97,9 +88,6 @@ public final class BrainIdSsoFilter implements Filter {
                 return;
             }
         }
-        if (!authorize(request, response, session)) {
-            return;
-        }
         request.setAttribute(BrainIdSsoContext.SESSION_ATTRIBUTE, session);
         chain.doFilter(request, response);
     }
@@ -160,8 +148,6 @@ public final class BrainIdSsoFilter implements Filter {
                     .verifyIdToken(tokens.idToken(), loginState.nonce());
             OidcUserInfo userInfo = configuration.oidc()
                     .userInfo(tokens.accessToken());
-            AuthorizationSnapshotResponse snapshot = configuration.pdp()
-                    .snapshot(tokens.accessToken());
 
             BrainIdSsoSession session = new BrainIdSsoSession(
                     firstNonBlank(userInfo.userId(), idToken.subject()),
@@ -176,10 +162,7 @@ public final class BrainIdSsoFilter implements Filter {
                     tokens.refreshToken(),
                     tokens.idToken(),
                     tokens.scope(),
-                    tokens.expiresAt(),
-                    snapshot.permissions(),
-                    snapshot.version().tenant(),
-                    snapshot.version().app());
+                    tokens.expiresAt());
 
             if (httpSession != null) {
                 httpSession.invalidate();
@@ -196,14 +179,6 @@ public final class BrainIdSsoFilter implements Filter {
             clearSession(request);
             response.sendError(
                     loginFailureStatus(exception), "BrainID login failed");
-        } catch (BrainIdPdpException exception) {
-            clearSession(request);
-            int status = exception.isForbidden()
-                    ? HttpServletResponse.SC_FORBIDDEN
-                    : exception.isUnauthorized()
-                            ? HttpServletResponse.SC_UNAUTHORIZED
-                            : HttpServletResponse.SC_SERVICE_UNAVAILABLE;
-            response.sendError(status, "BrainID authorization failed");
         }
     }
 
@@ -276,63 +251,6 @@ public final class BrainIdSsoFilter implements Filter {
                         "BrainID is unavailable");
             }
             return null;
-        }
-    }
-
-    private boolean authorize(
-            HttpServletRequest request,
-            HttpServletResponse response,
-            BrainIdSsoSession session) throws IOException {
-        BrainIdPermissionResolver resolver = configuration.permissionResolver();
-        if (resolver == null) {
-            return true;
-        }
-        String permissionCode = resolver.permissionCode(request);
-        if (permissionCode == null || permissionCode.isBlank()) {
-            if (configuration.denyUnmappedPermissions()) {
-                response.sendError(
-                        HttpServletResponse.SC_FORBIDDEN, "Forbidden");
-                return false;
-            }
-            return true;
-        }
-        try {
-            DataRequest dataRequest = configuration.dataRequestResolver() == null
-                    ? null
-                    : configuration.dataRequestResolver().dataRequest(request);
-            AuthorizationCheckRequest checkRequest = new AuthorizationCheckRequest(
-                    DecisionMode.ALL,
-                    false,
-                    List.of(new AuthorizationItem(permissionCode, dataRequest)));
-            AuthorizationCheckResponse decision = configuration.pdp()
-                    .check(session.accessToken(), checkRequest);
-            request.setAttribute(BrainIdSsoContext.CHECK_ATTRIBUTE, decision);
-            AuthorizationResult result = decision.results().stream()
-                    .filter(item -> permissionCode.equals(item.code()))
-                    .findFirst()
-                    .orElse(null);
-            if (!decision.allowed() || result == null || !result.allowed()) {
-                response.sendError(
-                        HttpServletResponse.SC_FORBIDDEN, "Forbidden");
-                return false;
-            }
-            if (result.data() != null) {
-                request.setAttribute(BrainIdSsoContext.DATA_ATTRIBUTE, result.data());
-            }
-            return true;
-        } catch (BrainIdPdpException exception) {
-            if (exception.isUnauthorized()) {
-                clearSession(request);
-                unauthenticated(request, response);
-            } else if (exception.isForbidden()) {
-                response.sendError(
-                        HttpServletResponse.SC_FORBIDDEN, "Forbidden");
-            } else {
-                response.sendError(
-                        HttpServletResponse.SC_SERVICE_UNAVAILABLE,
-                        "BrainID is unavailable");
-            }
-            return false;
         }
     }
 

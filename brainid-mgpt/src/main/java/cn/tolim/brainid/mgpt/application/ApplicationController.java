@@ -72,14 +72,6 @@ public class ApplicationController {
         return ApiEnvelope.success();
     }
 
-    @PutMapping("/{id}/access-mode")
-    public ApplicationAccessModeResponse updateAccessMode(
-            @PathVariable String id,
-            @Valid @RequestBody ApplicationAccessModeRequest request,
-            @CurrentUser UserInfo currentUser) {
-        return service.updateAccessMode(id, request.mode(), currentUser);
-    }
-
     @DeleteMapping(value = "/delete", produces = MediaType.APPLICATION_JSON_VALUE)
     public ApiEnvelope<ApplicationDto> delete(
             @RequestParam List<String> ids,
