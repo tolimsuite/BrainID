@@ -6,6 +6,7 @@ import cn.tolim.brainid.communal.authentication.core.jwt.AuthJwt;
 import cn.tolim.brainid.communal.authentication.core.jwt.AuthTokenService;
 import cn.tolim.brainid.communal.authentication.core.jwt.CongressAudience;
 import cn.tolim.brainid.communal.authentication.provider.AbstractAuthenticationProvider;
+import cn.tolim.brainid.communal.authentication.provider.twofactor.TwoFactorAuthenticationProvider;
 import cn.tolim.brainid.communal.core.config.ApplicationConfig;
 import cn.tolim.brainid.communal.core.config.LoginConfig;
 import org.junit.jupiter.api.BeforeEach;
@@ -45,6 +46,7 @@ class LoginApplicationServiceTest {
                 authTokenService,
                 applicationConfig,
                 authenticationProvider,
+                mock(TwoFactorAuthenticationProvider.class),
                 new AdminDtoMapper(JsonMapper.builder()
                         .disable(DeserializationFeature.FAIL_ON_UNKNOWN_PROPERTIES)
                         .build()));
@@ -77,19 +79,14 @@ class LoginApplicationServiceTest {
     }
 
     @Test
-    void mfaEndpointFailsClosedWhenMfaIsNotImplemented() {
-        loginConfig.setMfa(true);
+    void mfaEndpointRejectsWhenMfaIsDisabled() {
+        loginConfig.setMfa(false);
 
-        assertThatThrownBy(() -> service.mfa(loginRequest("alice", "secret",
-                "state-token", "normal")))
-                .isInstanceOf(ResponseStatusException.class)
-                .satisfies(exception -> {
-                    ResponseStatusException statusException =
-                            (ResponseStatusException) exception;
-                    assertThat(statusException.getStatusCode())
-                            .isEqualTo(HttpStatus.NOT_IMPLEMENTED);
-                    assertThat(statusException.getReason()).isEqualTo("MFA_NOT_ENABLED");
-                });
+        ApiEnvelope<LoginViews.AuthToken> result = service.mfa(
+                loginRequest("alice", "secret", "state-token", "normal"));
+
+        assertThat(result.code()).isEqualTo(ApiEnvelope.FAIL);
+        assertThat(result.message()).contains("MFA is not enabled");
     }
 
     @Test

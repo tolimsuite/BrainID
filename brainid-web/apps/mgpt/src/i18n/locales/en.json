@@ -67,7 +67,8 @@
     "captchaRefresh": "Refresh captcha",
     "signIn": "Sign in",
     "signInFailed": "Sign-in failed",
-    "institution": "Institution"
+    "institution": "Institution",
+    "verify": "Verify code"
   },
   "dashboard": {
     "title": "Dashboard",
