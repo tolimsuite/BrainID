@@ -12,10 +12,14 @@ const errorRouteApi = getRouteApi('/error');
 
 export function ErrorPage() {
   const { t } = useI18n();
-  const { code = '500' } = errorRouteApi.useSearch();
+  const { code = '500', message } = errorRouteApi.useSearch();
   const navigate = useNavigate();
 
   const description = useMemo(() => {
+    const override = message?.trim();
+    if (override) {
+      return override;
+    }
     const descriptions: Record<string, string> = {
       '400': t('error.badRequest'),
       '401': t('error.unauthorized'),
@@ -25,7 +29,7 @@ export function ErrorPage() {
       '503': t('error.unavailable')
     };
     return descriptions[code] ?? t('error.unknown');
-  }, [code, t]);
+  }, [code, message, t]);
 
   useEffect(() => {
     toast.error(description, { id: 'sso-error' });
