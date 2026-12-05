@@ -56,6 +56,7 @@ dependencies {
     implementation libs.commons.lang3
     implementation libs.jackson2.databind
     implementation libs.swagger.annotations.jakarta
+    implementation libs.unboundid.ldapsdk
     runtimeOnly libs.postgresql
     runtimeOnly libs.spring.boot.starter.log4j2
 
