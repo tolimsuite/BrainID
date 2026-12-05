@@ -21,3 +21,11 @@ export function buildPortalCallbackUrl(): string {
   }
   return `${origin}/login/callback`;
 }
+
+export function portalHomeUrl(): string {
+  const origin = portalOrigin();
+  if (!origin) {
+    throw new Error('VITE_PORTAL_URL is not configured');
+  }
+  return `${origin}/`;
+}

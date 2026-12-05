@@ -1,6 +1,12 @@
 import { Link } from '@tanstack/react-router';
 
-import { ChevronRightIcon, ChevronsUpDownIcon, LogOutIcon } from 'lucide-react';
+import {
+  AppWindowIcon,
+  ChevronRightIcon,
+  ChevronsUpDownIcon,
+  Loader2Icon,
+  LogOutIcon
+} from 'lucide-react';
 
 import {
   Avatar,
@@ -39,6 +45,8 @@ type MgptSidebarProps = {
   displayName: string;
   initials: string;
   institutionName: string;
+  openingPortal: boolean;
+  onOpenPortal: () => void;
   onLogout: () => void;
 };
 
@@ -47,6 +55,8 @@ export function MgptSidebar({
   displayName,
   initials,
   institutionName,
+  openingPortal,
+  onOpenPortal,
   onLogout
 }: MgptSidebarProps) {
   const { t } = useI18n();
@@ -160,6 +170,10 @@ export function MgptSidebar({
                   </DropdownMenuLabel>
                 </DropdownMenuGroup>
                 <DropdownMenuSeparator />
+                <DropdownMenuItem disabled={openingPortal} onClick={onOpenPortal}>
+                  {openingPortal ? <Loader2Icon className="animate-spin" /> : <AppWindowIcon />}
+                  <span>{t('header.portal')}</span>
+                </DropdownMenuItem>
                 <DropdownMenuItem variant="destructive" onClick={onLogout}>
                   <LogOutIcon />
                   <span>{t('header.logout')}</span>

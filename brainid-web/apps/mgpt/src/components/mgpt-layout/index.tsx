@@ -1,6 +1,6 @@
-import type { CSSProperties } from 'react';
+import { useState, type CSSProperties } from 'react';
 
-import { Link, Navigate, Outlet, useNavigate, useRouterState } from '@tanstack/react-router';
+import { Link, Navigate, Outlet, useRouterState } from '@tanstack/react-router';
 
 import {
   Breadcrumb,
@@ -19,13 +19,16 @@ import { useSession } from '../../context/session';
 import { i18n, useI18n } from '../../i18n';
 import { findNavItem } from '../../navigation';
 import { authClient } from '../../utils/client';
+import { describeError } from '../../utils/errors';
+import { buildPortalCallbackUrl } from '../../utils/portal';
+import { buildSsoLogoutUrl } from '../../utils/sso';
 import { MgptSidebar } from '../mgpt-sidebar';
 import { LocaleButton } from '../locale-button';
 
 export function MgptLayout() {
   const { t } = useI18n();
-  const { session, clear } = useSession();
-  const navigate = useNavigate();
+  const { session } = useSession();
+  const [openingPortal, setOpeningPortal] = useState(false);
   const pathname = useRouterState({ select: (state) => state.location.pathname });
   const activeItem = findNavItem(pathname);
 
@@ -38,14 +41,30 @@ export function MgptLayout() {
   const institutionName = session.user.instName || t('header.signedInAs');
   const activeTitle = activeItem ? t(activeItem.labelKey) : t('nav.dashboard');
 
+  async function handleOpenPortal() {
+    if (openingPortal) {
+      return;
+    }
+    setOpeningPortal(true);
+    try {
+      const congress = await authClient.createCongress('PORTAL');
+      window.location.assign(buildPortalCallbackUrl(congress));
+    } catch (error) {
+      setOpeningPortal(false);
+      toast.error(describeError(error, i18n.t('header.portalOpenFailed')), {
+        id: 'portal-open',
+        duration: 8000
+      });
+    }
+  }
+
   async function handleLogout() {
     try {
       await authClient.logout();
     } catch {
       toast.error(i18n.t('logout.failed'), { id: 'logout-error', duration: 8000 });
     } finally {
-      clear();
-      void navigate({ to: '/login', replace: true });
+      window.location.assign(buildSsoLogoutUrl() ?? '/login');
     }
   }
 
@@ -56,6 +75,8 @@ export function MgptLayout() {
         displayName={displayName}
         initials={initials}
         institutionName={institutionName}
+        openingPortal={openingPortal}
+        onOpenPortal={() => void handleOpenPortal()}
         onLogout={() => void handleLogout()}
       />
 
