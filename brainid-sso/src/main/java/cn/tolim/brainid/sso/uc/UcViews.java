@@ -50,7 +50,10 @@ public final class UcViews {
             boolean totpEnabled,
             int digits,
             int period,
-            String issuer) {
+            String issuer,
+            boolean hotpEnabled,
+            int recoveryRemaining,
+            List<String> supported) {
     }
 
     public record MfaSetup(
@@ -58,9 +61,26 @@ public final class UcViews {
             String otpauthUri) {
     }
 
+    public record MfaHotpSetup(
+            String secret,
+            String otpauthUri,
+            long counter) {
+    }
+
     public record MfaBind(
             @NotBlank String secret,
-            @NotBlank String code) {
+            @NotBlank String code,
+            @NotBlank String password) {
+    }
+
+    public record MfaReauth(
+            @NotBlank String password) {
+    }
+
+    public record RecoveryStatus(int remaining) {
+    }
+
+    public record RecoveryCodes(List<String> codes) {
     }
 
     public record PasskeyView(

@@ -50,5 +50,6 @@ public record ApplicationDto(
         String adapter,
         String frequently,
         String instId,
-        String instName) {
+        String instName,
+        String orgId) {
 }

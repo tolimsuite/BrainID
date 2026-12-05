@@ -2,6 +2,7 @@ package cn.tolim.brainid.mgpt.support;
 
 import cn.tolim.brainid.communal.core.error.ConflictException;
 import cn.tolim.brainid.communal.core.error.NotFoundException;
+import cn.tolim.brainid.communal.core.error.UnauthorizedException;
 import cn.tolim.brainid.communal.core.error.ValidationException;
 import jakarta.validation.ConstraintViolationException;
 import org.slf4j.Logger;
@@ -40,6 +41,12 @@ public class ApiExceptionHandler {
     ProblemDetail notFound(NotFoundException exception) {
         return problem(HttpStatus.NOT_FOUND, exception.getCode(), exception.getMessage(),
                 problemType("not_found"));
+    }
+
+    @ExceptionHandler(UnauthorizedException.class)
+    ProblemDetail unauthorized(UnauthorizedException exception) {
+        return problem(HttpStatus.UNAUTHORIZED, exception.getCode(), exception.getMessage(),
+                problemType("access_denied"));
     }
 
     @ExceptionHandler(ConflictException.class)

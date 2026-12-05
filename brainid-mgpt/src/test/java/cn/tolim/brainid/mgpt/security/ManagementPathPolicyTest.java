@@ -66,9 +66,51 @@ class ManagementPathPolicyTest {
                 .isEqualTo(ManagementAccess.NONE);
     }
 
+    @Test
+    void applicationPathsAreClassifiedForInstanceOrganizationAndProjectAdministration() {
+        assertThat(scopesFor(PREFIX + "/apps/get/app-1"))
+                .containsExactlyInAnyOrder(ManagementScope.INSTANCE,
+                        ManagementScope.ORGANIZATION, ManagementScope.PROJECT);
+    }
+
+    @Test
+    void userAndOrganizationPathsAreClassifiedForOrganizationAdministration() {
+        assertThat(scopesFor(PREFIX + "/users/fetch"))
+                .containsExactlyInAnyOrder(ManagementScope.INSTANCE,
+                        ManagementScope.ORGANIZATION);
+        assertThat(scopesFor(PREFIX + "/orgs/fetch"))
+                .containsExactlyInAnyOrder(ManagementScope.INSTANCE,
+                        ManagementScope.ORGANIZATION);
+        assertThat(scopesFor(PREFIX + "/access/access/fetch"))
+                .containsExactlyInAnyOrder(ManagementScope.INSTANCE,
+                        ManagementScope.ORGANIZATION);
+    }
+
+    @Test
+    void configurationAndPolicyPathsRemainInstanceOnly() {
+        assertThat(scopesFor(PREFIX + "/config/institutions/get"))
+                .containsExactly(ManagementScope.INSTANCE);
+        assertThat(scopesFor(PREFIX + "/policies"))
+                .containsExactly(ManagementScope.INSTANCE);
+        assertThat(scopesFor("/v3/api-docs"))
+                .containsExactly(ManagementScope.INSTANCE);
+    }
+
+    @Test
+    void unmappedApiPathsFallBackToInstanceAdministration() {
+        assertThat(scopesFor(PREFIX + "/unmapped/resource"))
+                .containsExactly(ManagementScope.INSTANCE);
+    }
+
     private ManagementAccess accessFor(String path) {
         MockHttpServletRequest request = new MockHttpServletRequest("GET", path);
         request.setContextPath("");
         return ManagementPathPolicy.accessFor(request);
+    }
+
+    private java.util.Set<ManagementScope> scopesFor(String path) {
+        MockHttpServletRequest request = new MockHttpServletRequest("GET", path);
+        request.setContextPath("");
+        return ManagementPathPolicy.scopesFor(request);
     }
 }

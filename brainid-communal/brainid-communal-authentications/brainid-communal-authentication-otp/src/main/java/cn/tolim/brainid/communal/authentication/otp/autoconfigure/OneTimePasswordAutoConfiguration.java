@@ -3,7 +3,10 @@ package cn.tolim.brainid.communal.authentication.otp.autoconfigure;
 import cn.tolim.brainid.communal.authentication.otp.AbstractOtpAuthn;
 import cn.tolim.brainid.communal.authentication.otp.MailOtpAuthnService;
 import cn.tolim.brainid.communal.authentication.otp.algorithm.OtpKeyUriFormat;
+import cn.tolim.brainid.communal.authentication.otp.impl.CapOtpAuthn;
+import cn.tolim.brainid.communal.authentication.otp.impl.HotpOtpAuthn;
 import cn.tolim.brainid.communal.authentication.otp.impl.MailOtpAuthn;
+import cn.tolim.brainid.communal.authentication.otp.impl.RsaOtpAuthn;
 import cn.tolim.brainid.communal.authentication.otp.impl.TimeBasedOtpAuthn;
 import cn.tolim.brainid.communal.authentication.otp.ratelimit.InMemoryOtpRateLimiter;
 import cn.tolim.brainid.communal.authentication.otp.ratelimit.OtpRateLimiter;
@@ -87,6 +90,28 @@ public class OneTimePasswordAutoConfiguration {
         TimeBasedOtpAuthn timeBasedOtpAuthn = new TimeBasedOtpAuthn(digits, period);
         _logger.debug("TimeBasedOtpAuthn inited.");
         return timeBasedOtpAuthn;
+    }
+
+    @Bean
+    HotpOtpAuthn hotpOtpAuthn(
+            @Value("${brainid.otp.policy.digits:6}")
+            int digits) {
+        HotpOtpAuthn hotpOtpAuthn = new HotpOtpAuthn();
+        hotpOtpAuthn.setDigits(digits);
+        _logger.debug("HotpOtpAuthn inited.");
+        return hotpOtpAuthn;
+    }
+
+    @Bean
+    RsaOtpAuthn rsaOtpAuthn() {
+        _logger.debug("RsaOtpAuthn inited.");
+        return new RsaOtpAuthn();
+    }
+
+    @Bean
+    CapOtpAuthn capOtpAuthn() {
+        _logger.debug("CapOtpAuthn inited.");
+        return new CapOtpAuthn();
     }
 
     @Bean

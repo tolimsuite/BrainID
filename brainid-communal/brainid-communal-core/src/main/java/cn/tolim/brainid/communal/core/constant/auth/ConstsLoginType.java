@@ -33,5 +33,9 @@ public class ConstsLoginType {
         public static final String TWO_FACTOR_TOTP = "TwoFactorTotp";
         public static final String TWO_FACTOR_EMAIL = "TwoFactorEmail";
         public static final String TWO_FACTOR_MOBILE = "TwoFactorMobile";
+        public static final String TWO_FACTOR_HOTP = "TwoFactorHotp";
+        public static final String TWO_FACTOR_RSA = "TwoFactorRsa";
+        public static final String TWO_FACTOR_CAP = "TwoFactorCap";
+        public static final String TWO_FACTOR_RECOVERY = "TwoFactorRecovery";
     }
 }

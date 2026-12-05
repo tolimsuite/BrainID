@@ -37,9 +37,18 @@ public class MailOtpAuthn extends AbstractOtpAuthn {
 
     @Override
     public boolean produce(UserInfo userInfo) {
-        try {
-            String token = this.genToken(userInfo);
+        String token = this.genToken(userInfo);
+        sendCode(userInfo, token);
+        this.optTokenStore.store(
+                userInfo,
+                token,
+                userInfo.getMobile(),
+                OtpTypes.EMAIL);
+        return true;
+    }
 
+    public void sendCode(UserInfo userInfo, String token) {
+        try {
             JavaMailSenderImpl javaMailSender = new JavaMailSenderImpl();
             javaMailSender.setUsername(emailConfig.getUsername());
             javaMailSender.setPassword(emailConfig.getPassword());
@@ -63,12 +72,6 @@ public class MailOtpAuthn extends AbstractOtpAuthn {
 
             _logger.debug(
                     "OTP token sent to user " + userInfo.getUsername());
-            this.optTokenStore.store(
-                    userInfo,
-                    token,
-                    userInfo.getMobile(),
-                    OtpTypes.EMAIL);
-            return true;
         } catch (Exception e) {
             _logger.error("Unable to produce email OTP for user {}", userInfo.getUsername(), e);
             throw new IllegalStateException(

@@ -20,10 +20,18 @@ import cn.tolim.brainid.communal.authentication.provider.support.cas.CasTrustLog
 import cn.tolim.brainid.communal.authentication.provider.twofactor.TwoFactorAuthenticationProvider;
 import cn.tolim.brainid.communal.core.config.ApplicationConfig;
 import cn.tolim.brainid.communal.core.constant.auth.ConstsLoginType;
+import cn.tolim.brainid.communal.core.error.NotFoundException;
+import cn.tolim.brainid.communal.core.error.ValidationException;
+import cn.tolim.brainid.communal.data.authorization.OrgDomain;
+import cn.tolim.brainid.communal.data.authorization.OrgDomainService;
 import cn.tolim.brainid.communal.data.common.entity.WebConstants;
 import cn.tolim.brainid.communal.data.common.entity.WebContext;
+import cn.tolim.brainid.communal.data.idm.entity.Organizations;
 import cn.tolim.brainid.communal.data.idm.entity.UserInfo;
+import cn.tolim.brainid.communal.data.idm.service.UserInfoService;
 import cn.tolim.brainid.communal.data.organization.entity.Institutions;
+import cn.tolim.brainid.communal.data.organization.service.OrganizationsService;
+import cn.tolim.brainid.communal.data.risk.LoginRiskService;
 import cn.tolim.brainid.communal.data.social.entity.SocialsProvider;
 import cn.tolim.brainid.communal.data.social.entity.SocialsProviderLogin;
 import jakarta.servlet.http.Cookie;
@@ -31,6 +39,7 @@ import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseCookie;
@@ -60,6 +69,11 @@ public class SignService {
     private static final String PASSWORD_RESET_ATTEMPT_SCOPE = "password_reset_attempt";
     private static final String CODE_SENT_MESSAGE =
             "If the account exists, a verification code has been sent";
+    private static final String ORG_MISMATCH_MESSAGE =
+            "Organization does not match the account domain";
+    private static final String ORG_RESOLVE_SCOPE = "org_resolve";
+    private static final int ORG_RESOLVE_MAX_LOOKUPS = 20;
+    private static final int ORG_RESOLVE_WINDOW_SECONDS = 60;
     private static final String REMEMBER_ME_COOKIE = "BRAINID_REMEMBER_ME";
 
     private final AuthTokenService authTokenService;
@@ -73,6 +87,10 @@ public class SignService {
     private final UserInfoService userInfoService;
     private final SocialSignOnProviderService socialSignOnProviderService;
     private final OtpRateLimiter otpRateLimiter;
+    private final LoginRiskService loginRiskService;
+    private final OrgDomainService orgDomainService;
+    private final OrganizationsService organizationsService;
+    private final boolean orgRoutingEnforce;
 
     public SignService(AuthTokenService authTokenService,
                        ApplicationConfig applicationConfig,
@@ -84,7 +102,12 @@ public class SignService {
                        AbstractRemeberMeManager remeberMeManager,
                        UserInfoService userInfoService,
                        SocialSignOnProviderService socialSignOnProviderService,
-                       OtpRateLimiter otpRateLimiter) {
+                       OtpRateLimiter otpRateLimiter,
+                       LoginRiskService loginRiskService,
+                       OrgDomainService orgDomainService,
+                       OrganizationsService organizationsService,
+                       @Value("${brainid.login.org-routing.enforce:false}")
+                       boolean orgRoutingEnforce) {
         this.authTokenService = authTokenService;
         this.applicationConfig = applicationConfig;
         this.authenticationProvider = authenticationProvider;
@@ -96,6 +119,10 @@ public class SignService {
         this.userInfoService = userInfoService;
         this.socialSignOnProviderService = socialSignOnProviderService;
         this.otpRateLimiter = otpRateLimiter;
+        this.loginRiskService = loginRiskService;
+        this.orgDomainService = orgDomainService;
+        this.organizationsService = organizationsService;
+        this.orgRoutingEnforce = orgRoutingEnforce;
     }
 
     public SignViews.Envelope<SignViews.LoginOptions> options() {
@@ -141,22 +168,102 @@ public class SignService {
         if (!authTokenService.validateJwtToken(request.state())) {
             return SignViews.Envelope.failure("Invalid login state");
         }
+        enforceSignInRisk(request);
         try {
             Authentication authentication = authenticationProvider.authenticate(credential(request));
-            return authenticated(authentication, request.remeberMe());
+            OrgDomainRouting.Route route = routeOrganization(request, authentication);
+            if (route.rejected()) {
+                return SignViews.Envelope.failure(ORG_MISMATCH_MESSAGE);
+            }
+            return authenticated(authentication, request.remeberMe(), route.orgId());
         } catch (AuthenticationException exception) {
             return SignViews.Envelope.failure(exception.getMessage());
         }
     }
 
+    public SignViews.OrgResolution resolveOrganization(String email, String instId) {
+        if (!StringUtils.hasText(email) || email.indexOf('@') < 0) {
+            throw new ValidationException("ORG_EMAIL_INVALID",
+                    "A complete email address is required");
+        }
+        if (!otpRateLimiter.tryAcquire(ORG_RESOLVE_SCOPE, WebContext.getRequestIpAddress(),
+                ORG_RESOLVE_MAX_LOOKUPS, ORG_RESOLVE_WINDOW_SECONDS)) {
+            throw new ValidationException("ORG_RESOLVE_RATE_LIMITED",
+                    "Too many organization lookups");
+        }
+        String requiredInstId = StringUtils.hasText(instId) ? instId : currentInstId();
+        OrgDomain mapping = StringUtils.hasText(requiredInstId)
+                ? orgDomainService.resolveVerifiedDomain(requiredInstId, email).orElse(null)
+                : null;
+        if (mapping == null) {
+            throw new NotFoundException("ORG_DOMAIN_NOT_FOUND",
+                    "No organization matches the email domain");
+        }
+        Organizations organization = organizationsService.get(mapping.orgId(), requiredInstId);
+        if (organization == null) {
+            throw new NotFoundException("ORGANIZATION_NOT_FOUND", "Organization was not found");
+        }
+        return new SignViews.OrgResolution(organization.getId(), organization.getOrgName(),
+                mapping.domain());
+    }
+
+    private OrgDomainRouting.Route routeOrganization(SignViews.LoginRequest request,
+                                                     Authentication authentication) {
+        String resolvedOrgId = resolveLoginOrgId(request.username());
+        return OrgDomainRouting.route(userOrganizationId(authentication), resolvedOrgId,
+                orgRoutingEnforce);
+    }
+
+    private String resolveLoginOrgId(String account) {
+        if (account == null || account.indexOf('@') < 0) {
+            return null;
+        }
+        String instId = currentInstId();
+        if (!StringUtils.hasText(instId)) {
+            return null;
+        }
+        return orgDomainService.resolveVerifiedDomain(instId, account)
+                .map(OrgDomain::orgId)
+                .orElse(null);
+    }
+
+    private String currentInstId() {
+        Institutions institution = WebContext.getInst();
+        return institution == null ? null : institution.getId();
+    }
+
+    private String userOrganizationId(Authentication authentication) {
+        // Providers report a failed sign-in as a null result, which must not abort the failure path.
+        if (authentication == null) {
+            return null;
+        }
+        if (authentication.getPrincipal() instanceof SignPrincipal principal
+                && principal.getUserInfo() != null) {
+            return principal.getUserInfo().getOrgId();
+        }
+        return null;
+    }
+
+    private void enforceSignInRisk(SignViews.LoginRequest request) {
+        UserInfo riskUser = StringUtils.hasText(request.username())
+                ? authenticationProvider.loadUserInfo(request.username(), "")
+                : null;
+        loginRiskService.enforceSignIn(riskUser, WebContext.getRequestIpAddress(),
+                WebContext.getRequest().getHeader(HttpHeaders.USER_AGENT));
+    }
+
     public SignViews.Envelope<SignViews.Token> completeTwoFactor(SignViews.LoginRequest request) {
-        if (!StringUtils.hasText(request.jwtToken())
-                || !StringUtils.hasText(request.otpCaptcha())) {
+        if (!StringUtils.hasText(request.jwtToken())) {
+            return SignViews.Envelope.failure("Two-factor verification is required");
+        }
+        boolean recoveryCodeSupplied = StringUtils.hasText(request.recoveryCode());
+        if (!recoveryCodeSupplied && !StringUtils.hasText(request.otpCaptcha())) {
             return SignViews.Envelope.failure("Two-factor verification is required");
         }
         try {
-            Authentication authentication =
-                    twoFactorAuthenticationProvider.doAuthenticate(credential(request));
+            Authentication authentication = recoveryCodeSupplied
+                    ? twoFactorAuthenticationProvider.doRecoveryAuthenticate(credential(request))
+                    : twoFactorAuthenticationProvider.doAuthenticate(credential(request));
             return authenticated(authentication, request.remeberMe());
         } catch (AuthenticationException exception) {
             return SignViews.Envelope.failure("Two-factor authentication failed");
@@ -320,6 +427,12 @@ public class SignService {
 
     private SignViews.Envelope<SignViews.Token> authenticated(Authentication authentication,
                                                               String rememberMe) {
+        return authenticated(authentication, rememberMe, null);
+    }
+
+    private SignViews.Envelope<SignViews.Token> authenticated(Authentication authentication,
+                                                              String rememberMe,
+                                                              String resolvedOrgId) {
         if (authentication == null) {
             return SignViews.Envelope.failure(loginFailureMessage());
         }
@@ -335,7 +448,8 @@ public class SignService {
                 authJwt.setRemeberMe("true");
             }
         }
-        return SignViews.Envelope.success(viewToken(authJwt));
+        String orgId = resolvedOrgId == null ? userOrganizationId(authentication) : resolvedOrgId;
+        return SignViews.Envelope.success(viewToken(authJwt, orgId));
     }
 
     public SignViews.Envelope<SignViews.Token> rememberMe(HttpServletRequest request) {
@@ -360,7 +474,8 @@ public class SignService {
             Authentication authentication = authenticationProvider.createOnlineTicket(credential, user);
             String refreshed = remeberMeManager.updateRemeberMe(rememberMe);
             writeRememberMeCookie(refreshed);
-            return SignViews.Envelope.success(viewToken(authTokenService.genAuthJwt(authentication)));
+            return SignViews.Envelope.success(viewToken(
+                    authTokenService.genAuthJwt(authentication), user.getOrgId()));
         } catch (ParseException exception) {
             _logger.debug("Remember-me token could not be parsed", exception);
             return SignViews.Envelope.success();
@@ -460,6 +575,7 @@ public class SignService {
         credential.setMessage(request.message());
         credential.setInstId(request.instId());
         credential.setMobile(request.mobile());
+        credential.setRecoveryCode(request.recoveryCode());
         if (request.grantedAuthority() != null) {
             credential.setGrantedAuthority(new ArrayList<>(
                     request.grantedAuthority().stream()
@@ -470,7 +586,7 @@ public class SignService {
         return credential;
     }
 
-    public SignViews.Token viewToken(AuthJwt source) {
+    public SignViews.Token viewToken(AuthJwt source, String orgId) {
         List<String> authorities = source.getAuthorities() == null
                 ? List.of() : List.copyOf(source.getAuthorities());
         return new SignViews.Token(
@@ -489,7 +605,17 @@ public class SignService {
                 source.getInstId(),
                 source.getInstName(),
                 source.getPasswordSetType(),
-                authorities);
+                authorities,
+                orgId,
+                organizationName(source.getInstId(), orgId));
+    }
+
+    private String organizationName(String instId, String orgId) {
+        if (!StringUtils.hasText(instId) || !StringUtils.hasText(orgId)) {
+            return null;
+        }
+        Organizations organization = organizationsService.get(orgId, instId);
+        return organization == null ? null : organization.getOrgName();
     }
 
     private String loginFailureMessage() {

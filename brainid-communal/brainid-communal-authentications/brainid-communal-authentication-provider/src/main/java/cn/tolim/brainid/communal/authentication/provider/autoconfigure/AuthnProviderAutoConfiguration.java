@@ -7,13 +7,19 @@ import cn.tolim.brainid.communal.authentication.core.support.rememberme.Abstract
 import cn.tolim.brainid.communal.authentication.core.support.rememberme.JdbcRemeberMeManager;
 import cn.tolim.brainid.communal.authentication.otp.AbstractOtpAuthn;
 import cn.tolim.brainid.communal.authentication.otp.MailOtpAuthnService;
+import cn.tolim.brainid.communal.authentication.otp.impl.CapOtpAuthn;
+import cn.tolim.brainid.communal.authentication.otp.impl.HotpOtpAuthn;
+import cn.tolim.brainid.communal.authentication.otp.impl.RsaOtpAuthn;
+import cn.tolim.brainid.communal.authentication.otp.ratelimit.OtpRateLimiter;
 import cn.tolim.brainid.communal.authentication.otp.sms.SmsOtpAuthnService;
 import cn.tolim.brainid.communal.authentication.provider.AbstractAuthenticationProvider;
 import cn.tolim.brainid.communal.authentication.provider.AuthenticationProviderFactory;
 import cn.tolim.brainid.communal.authentication.provider.impl.*;
 import cn.tolim.brainid.communal.authentication.provider.twofactor.TwoFactorAuthenticationProvider;
 import cn.tolim.brainid.communal.authentication.provider.twofactor.impl.TwoFactorEmailAuthenticationProvider;
+import cn.tolim.brainid.communal.authentication.provider.twofactor.impl.TwoFactorHotpAuthenticationProvider;
 import cn.tolim.brainid.communal.authentication.provider.twofactor.impl.TwoFactorMobileAuthenticationProvider;
+import cn.tolim.brainid.communal.authentication.provider.twofactor.impl.TwoFactorTokenCardAuthenticationProvider;
 import cn.tolim.brainid.communal.authentication.provider.twofactor.impl.TwoFactorTotpAuthenticationProvider;
 import cn.tolim.brainid.communal.core.config.ApplicationConfig;
 import cn.tolim.brainid.communal.core.constant.auth.ConstsTwoFactor;
@@ -21,6 +27,8 @@ import cn.tolim.brainid.communal.data.account.service.LoginService;
 import cn.tolim.brainid.communal.data.account.service.PasswordPolicyValidatorService;
 import cn.tolim.brainid.communal.data.account.service.impl.PasswordPolicyValidatorServiceImpl;
 import cn.tolim.brainid.communal.data.cnf.service.CnfPasswordPolicyService;
+import cn.tolim.brainid.communal.data.idm.recovery.RecoveryCodeService;
+import cn.tolim.brainid.communal.data.idm.service.UserInfoService;
 import cn.tolim.brainid.communal.web.ip.IpLocationParser;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -161,7 +169,14 @@ public class AuthnProviderAutoConfiguration {
             SmsOtpAuthnService smsOtpAuthnService,
             TwoFactorTotpAuthenticationProvider twoFactorTotpAuthenticationProvider,
             TwoFactorMobileAuthenticationProvider twoFactorMobileAuthenticationProvider,
-            TwoFactorEmailAuthenticationProvider twoFactorEmailAuthenticationProvider) {
+            TwoFactorEmailAuthenticationProvider twoFactorEmailAuthenticationProvider,
+            TwoFactorHotpAuthenticationProvider twoFactorHotpAuthenticationProvider,
+            @Qualifier("twoFactorRsaAuthenticationProvider")
+            TwoFactorTokenCardAuthenticationProvider twoFactorRsaAuthenticationProvider,
+            @Qualifier("twoFactorCapAuthenticationProvider")
+            TwoFactorTokenCardAuthenticationProvider twoFactorCapAuthenticationProvider,
+            RecoveryCodeService recoveryCodeService,
+            OtpRateLimiter otpRateLimiter) {
         _logger.debug("init TwoFactor authentication Provider .");
         TwoFactorAuthenticationProvider twoFactorProvider = new TwoFactorAuthenticationProvider(
                 authenticationRealm,
@@ -169,13 +184,44 @@ public class AuthnProviderAutoConfiguration {
                 loginService,
                 authTokenService,
                 mailOtpAuthnService,
-                smsOtpAuthnService
+                smsOtpAuthnService,
+                recoveryCodeService,
+                otpRateLimiter
         );
 
         twoFactorProvider.addProvider(ConstsTwoFactor.TOTP, twoFactorTotpAuthenticationProvider);
         twoFactorProvider.addProvider(ConstsTwoFactor.EMAIL, twoFactorEmailAuthenticationProvider);
         twoFactorProvider.addProvider(ConstsTwoFactor.SMS, twoFactorMobileAuthenticationProvider);
+        twoFactorProvider.addProvider(ConstsTwoFactor.HOTP, twoFactorHotpAuthenticationProvider);
+        twoFactorProvider.addProvider(ConstsTwoFactor.RSA_OTP, twoFactorRsaAuthenticationProvider);
+        twoFactorProvider.addProvider(ConstsTwoFactor.CAP_OTP, twoFactorCapAuthenticationProvider);
         return twoFactorProvider;
+    }
+
+    @Bean
+    TwoFactorHotpAuthenticationProvider twoFactorHotpAuthenticationProvider(
+            AbstractAuthenticationRealm authenticationRealm,
+            @Qualifier("hotpOtpAuthn") HotpOtpAuthn hotpOtpAuthn,
+            UserInfoService userInfoService) {
+        _logger.debug("init TwoFactor Hotp authentication Provider .");
+        return new TwoFactorHotpAuthenticationProvider(
+                authenticationRealm, hotpOtpAuthn, userInfoService);
+    }
+
+    @Bean
+    TwoFactorTokenCardAuthenticationProvider twoFactorRsaAuthenticationProvider(
+            AbstractAuthenticationRealm authenticationRealm,
+            @Qualifier("rsaOtpAuthn") RsaOtpAuthn rsaOtpAuthn) {
+        _logger.debug("init TwoFactor Rsa authentication Provider .");
+        return new TwoFactorTokenCardAuthenticationProvider(authenticationRealm, rsaOtpAuthn);
+    }
+
+    @Bean
+    TwoFactorTokenCardAuthenticationProvider twoFactorCapAuthenticationProvider(
+            AbstractAuthenticationRealm authenticationRealm,
+            @Qualifier("capOtpAuthn") CapOtpAuthn capOtpAuthn) {
+        _logger.debug("init TwoFactor Cap authentication Provider .");
+        return new TwoFactorTokenCardAuthenticationProvider(authenticationRealm, capOtpAuthn);
     }
 
     @Bean

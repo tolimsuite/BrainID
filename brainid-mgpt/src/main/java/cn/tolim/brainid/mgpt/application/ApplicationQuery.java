@@ -46,6 +46,7 @@ public record ApplicationQuery(
         String frequently,
         String instId,
         String instName,
+        String orgId,
         Integer pageNumber,
         Integer pageSize,
         String sortKey,

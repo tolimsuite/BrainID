@@ -3,6 +3,7 @@ package cn.tolim.brainid.communal.authentication.otp.impl;
 import cn.tolim.brainid.communal.authentication.otp.AbstractOtpAuthn;
 import cn.tolim.brainid.communal.authentication.otp.algorithm.HOTP;
 import cn.tolim.brainid.communal.crypto.codec.Base32Utils;
+import cn.tolim.brainid.communal.crypto.password.PasswordReciprocal;
 import cn.tolim.brainid.communal.data.idm.entity.UserInfo;
 
 import java.security.InvalidKeyException;
@@ -23,7 +24,8 @@ public class HotpOtpAuthn extends AbstractOtpAuthn {
 
     @Override
     public boolean validate(UserInfo userInfo, String token) {
-        byte[] byteSharedSecret = Base32Utils.decode(userInfo.getSharedSecret());
+        String sharedSecret = PasswordReciprocal.getInstance().decoder(userInfo.getSharedSecret());
+        byte[] byteSharedSecret = Base32Utils.decode(sharedSecret);
         try {
             String hotpToken = HOTP.generateOTP(
                     byteSharedSecret,

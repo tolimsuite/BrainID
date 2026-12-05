@@ -20,7 +20,7 @@ public class ApplicationAccessGuard {
     @Autowired
     public ApplicationAccessGuard(
             ApplicationAccessService applicationAccessService,
-            @Value("${brainid.authz.app-access.enforce:false}") boolean enforce) {
+            @Value("${brainid.authz.app-access.enforce:true}") boolean enforce) {
         this.applicationAccessService = applicationAccessService;
         this.enforce = enforce;
     }
@@ -47,6 +47,15 @@ public class ApplicationAccessGuard {
                 appId,
                 principal.getUserId(),
                 principal.isRoleAdministrators());
+        return result.allowed();
+    }
+
+    public boolean isAllowed(String instId, String appId, String userId, boolean administrator) {
+        if (!enforce) {
+            return true;
+        }
+        ApplicationAccessResult result = applicationAccessService.check(
+                instId, appId, userId, administrator);
         return result.allowed();
     }
 }

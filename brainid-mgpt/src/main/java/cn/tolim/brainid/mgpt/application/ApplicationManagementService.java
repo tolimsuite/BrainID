@@ -1,5 +1,6 @@
 package cn.tolim.brainid.mgpt.application;
 
+import cn.tolim.brainid.mgpt.authorization.ConsoleScopeGuard;
 import cn.tolim.brainid.mgpt.support.AdminDtoMapper;
 import cn.tolim.brainid.mgpt.support.PageResult;
 import cn.tolim.brainid.communal.core.constant.auth.ConstsAct;
@@ -17,6 +18,8 @@ import cn.tolim.brainid.communal.data.apps.service.AppsAdaptersService;
 import cn.tolim.brainid.communal.data.apps.service.AppsService;
 import cn.tolim.brainid.communal.data.history.service.HistorySystemLogsService;
 import cn.tolim.brainid.communal.data.idm.entity.UserInfo;
+import cn.tolim.brainid.communal.data.jpa.query.Query;
+import cn.tolim.brainid.communal.data.organization.service.OrganizationsService;
 import com.nimbusds.jose.JWEAlgorithm;
 import com.nimbusds.jose.JWSAlgorithm;
 import com.nimbusds.jose.jwk.KeyUse;
@@ -40,6 +43,8 @@ public class ApplicationManagementService {
     private final AdminDtoMapper dtoMapper;
     private final ApplicationSecretGenerator secretGenerator;
     private final HistorySystemLogsService systemLogsService;
+    private final ConsoleScopeGuard scopeGuard;
+    private final OrganizationsService organizationsService;
 
     public ApplicationManagementService(AppsService appsService,
                                         AppsAdaptersService adaptersService,
@@ -47,7 +52,9 @@ public class ApplicationManagementService {
                                         PasswordReciprocal passwordReciprocal,
                                         AdminDtoMapper dtoMapper,
                                         ApplicationSecretGenerator secretGenerator,
-                                        HistorySystemLogsService systemLogsService) {
+                                        HistorySystemLogsService systemLogsService,
+                                        ConsoleScopeGuard scopeGuard,
+                                        OrganizationsService organizationsService) {
         this.appsService = appsService;
         this.adaptersService = adaptersService;
         this.fileUploadService = fileUploadService;
@@ -55,6 +62,8 @@ public class ApplicationManagementService {
         this.dtoMapper = dtoMapper;
         this.secretGenerator = secretGenerator;
         this.systemLogsService = systemLogsService;
+        this.scopeGuard = scopeGuard;
+        this.organizationsService = organizationsService;
     }
 
     public ApplicationDto initialize() {
@@ -66,6 +75,9 @@ public class ApplicationManagementService {
     }
 
     public PageResult<ApplicationDto> fetch(ApplicationQuery query, UserInfo currentUser) {
+        if (!scopeGuard.isInstanceAdmin(currentUser)) {
+            return fetchScoped(query, currentUser);
+        }
         Apps filter = dtoMapper.entity(query, Apps.class);
         filter.setInstId(currentUser.getInstId());
         return PageResult.from(appsService.fetchPageResults(filter), application -> {
@@ -79,7 +91,9 @@ public class ApplicationManagementService {
     public boolean hasApplication(ApplicationQuery query, UserInfo currentUser) {
         Apps filter = dtoMapper.entity(query, Apps.class);
         filter.setInstId(currentUser.getInstId());
-        return !appsService.query(filter).isEmpty();
+        return appsService.query(filter).stream()
+                .anyMatch(application ->
+                        scopeGuard.canAccessApplication(currentUser, application));
     }
 
     public ApplicationDto get(String id, UserInfo currentUser) {
@@ -98,6 +112,7 @@ public class ApplicationManagementService {
         }
         transform(application, true, true, currentUser);
         application.setInstId(currentUser.getInstId());
+        application.setOrgId(assignOrganization(request.orgId(), currentUser, null));
         if (!appsService.insert(application)) {
             throw new IllegalStateException("Application could not be inserted: " + application.getId());
         }
@@ -123,6 +138,8 @@ public class ApplicationManagementService {
         }
         transform(application, sharedPasswordSupplied, secretSupplied, currentUser);
         application.setInstId(currentUser.getInstId());
+        application.setOrgId(assignOrganization(request.orgId(), currentUser,
+                existing.getOrgId()));
         if (!appsService.update(application)) {
             throw new IllegalStateException("Application could not be updated: " + application.getId());
         }
@@ -223,7 +240,63 @@ public class ApplicationManagementService {
                 || !currentUser.getInstId().equals(application.getInstId())) {
             throw new NotFoundException("APPLICATION_NOT_FOUND", "Application not found: " + id);
         }
+        scopeGuard.requireApplicationScope(currentUser, application);
         return application;
+    }
+
+    private PageResult<ApplicationDto> fetchScoped(ApplicationQuery query, UserInfo currentUser) {
+        Query scoped = Query.builder().eq("instid", currentUser.getInstId());
+        if (StringUtils.isNotBlank(query.id())) {
+            scoped.eq("id", query.id());
+        }
+        if (StringUtils.isNotBlank(query.appName())) {
+            scoped.like("appname", "%" + query.appName() + "%");
+        }
+        if (StringUtils.isNotBlank(query.protocol())) {
+            scoped.eq("protocol", query.protocol());
+        }
+        if (StringUtils.isNotBlank(query.credential())) {
+            scoped.eq("credential", query.credential());
+        }
+        if (StringUtils.isNotBlank(query.category())) {
+            scoped.eq("category", query.category());
+        }
+        if (StringUtils.isNotBlank(query.vendor())) {
+            scoped.eq("vendor", query.vendor());
+        }
+        if (StringUtils.isNotBlank(query.orgId())) {
+            scoped.eq("orgid", query.orgId());
+        }
+        List<Apps> permitted = appsService.query(scoped).stream()
+                .filter(application -> scopeGuard.canAccessApplication(currentUser, application))
+                .toList();
+        int page = query.pageNumber() == null ? 1 : Math.max(query.pageNumber(), 1);
+        int size = query.pageSize() == null || query.pageSize() <= 0 ? 20 : query.pageSize();
+        int totalPage = (int) Math.ceil((double) permitted.size() / size);
+        int start = Math.min((page - 1) * size, permitted.size());
+        int end = Math.min(start + size, permitted.size());
+        List<ApplicationDto> rows = permitted.subList(start, end).stream()
+                .map(application -> {
+                    application.transIconBase64();
+                    application.setSecret(null);
+                    application.setSharedPassword(null);
+                    return toView(application);
+                })
+                .toList();
+        return new PageResult<>(page, size, totalPage, permitted.size(), rows);
+    }
+
+    private String assignOrganization(String requestedOrgId, UserInfo currentUser,
+                                      String fallbackOrgId) {
+        if (requestedOrgId == null || requestedOrgId.isBlank()) {
+            return fallbackOrgId;
+        }
+        if (organizationsService.get(requestedOrgId, currentUser.getInstId()) == null) {
+            throw new NotFoundException("ORGANIZATION_NOT_FOUND",
+                    "Organization was not found: " + requestedOrgId);
+        }
+        scopeGuard.requireOrganizationScope(currentUser, requestedOrgId);
+        return requestedOrgId;
     }
 
     private void transform(Apps application, boolean encodeSharedPassword,

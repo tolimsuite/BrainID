@@ -1,5 +1,6 @@
 package cn.tolim.brainid.mgpt.access;
 
+import cn.tolim.brainid.mgpt.authorization.ConsoleScopeGuard;
 import cn.tolim.brainid.mgpt.support.AdminDtoMapper;
 import cn.tolim.brainid.mgpt.support.PageResult;
 import cn.tolim.brainid.communal.core.constant.auth.ConstsAct;
@@ -17,6 +18,7 @@ import cn.tolim.brainid.communal.data.history.service.HistorySystemLogsService;
 import cn.tolim.brainid.communal.data.idm.entity.Groups;
 import cn.tolim.brainid.communal.data.idm.service.GroupsService;
 import cn.tolim.brainid.communal.data.idm.entity.UserInfo;
+import cn.tolim.brainid.communal.data.jpa.entity.JpaPageResults;
 import org.apache.commons.lang3.StringUtils;
 import org.springframework.dao.DuplicateKeyException;
 import org.springframework.stereotype.Service;
@@ -34,19 +36,22 @@ public class AccessApplicationService {
     private final GroupsService groupsService;
     private final HistorySystemLogsService systemLogsService;
     private final AdminDtoMapper dtoMapper;
+    private final ConsoleScopeGuard scopeGuard;
 
     public AccessApplicationService(AccessService accessService,
                                     AccessMapper accessMapper,
                                     AppsService appsService,
                                     GroupsService groupsService,
                                     HistorySystemLogsService systemLogsService,
-                                    AdminDtoMapper dtoMapper) {
+                                    AdminDtoMapper dtoMapper,
+                                    ConsoleScopeGuard scopeGuard) {
         this.accessService = accessService;
         this.accessMapper = accessMapper;
         this.appsService = appsService;
         this.groupsService = groupsService;
         this.systemLogsService = systemLogsService;
         this.dtoMapper = dtoMapper;
+        this.scopeGuard = scopeGuard;
     }
 
     public PageResult<AccessViews.AccessView> appsInGroup(
@@ -72,6 +77,7 @@ public class AccessApplicationService {
             throw new NotFoundException("GROUP_NOT_FOUND",
                     "Group was not found: " + request.groupId());
         }
+        scopeGuard.requireGroupScope(currentUser, group);
         List<String> appIds = Arrays.stream(request.appId().split(","))
                 .map(String::trim)
                 .filter(StringUtils::isNotBlank)
@@ -81,11 +87,7 @@ public class AccessApplicationService {
                     "At least one appId is required");
         }
         for (String appId : appIds) {
-            Apps app = appsService.get(appId);
-            if (app == null || !currentUser.getInstId().equals(app.getInstId())) {
-                throw new NotFoundException("APPLICATION_NOT_FOUND",
-                        "Application was not found: " + appId);
-            }
+            Apps app = requireApplication(appId, currentUser);
             Access access = new Access();
             access.setId(access.generateId());
             access.setGroupId(group.getId());
@@ -116,6 +118,7 @@ public class AccessApplicationService {
                 throw new NotFoundException("ACCESS_NOT_FOUND",
                         "Application access was not found: " + id);
             }
+            requireAccessScope(access, currentUser);
         }
         for (String id : ids) {
             if (accessMapper.deleteAccess(id, currentUser.getInstId()) != 1) {
@@ -156,11 +159,80 @@ public class AccessApplicationService {
             filter.setStartRow(query.startRow());
         }
         filter.setInstId(currentUser.getInstId());
-        return PageResult.from(
-                accessService.fetchPageResults(mapperId, filter),
-                source -> {
-                    source.transIconBase64();
-                    return dtoMapper.view(source, AccessViews.AccessView.class);
-                });
+        requireFilterScope(query, currentUser);
+        JpaPageResults<Access> results = accessService.fetchPageResults(mapperId, filter);
+        if (scopeGuard.isInstanceAdmin(currentUser)) {
+            return PageResult.from(results, this::view);
+        }
+        List<AccessViews.AccessView> rows = results.getRows().stream()
+                .filter(source -> canManage(source, currentUser))
+                .map(this::view)
+                .toList();
+        return new PageResult<>(results.getPage(), results.getTotal(),
+                results.getTotalPage(), results.getRecords(), rows);
+    }
+
+    // An explicit filter targets one application or group, so an out-of-scope target is denied.
+    private void requireFilterScope(AccessViews.AccessQuery query, UserInfo currentUser) {
+        if (scopeGuard.isInstanceAdmin(currentUser)) {
+            return;
+        }
+        if (StringUtils.isNotBlank(query.appId())) {
+            requireApplication(query.appId(), currentUser);
+        }
+        if (StringUtils.isNotBlank(query.groupId())) {
+            Groups group = groupsService.get(query.groupId(), currentUser.getInstId());
+            if (group == null) {
+                throw new NotFoundException("GROUP_NOT_FOUND",
+                        "Group was not found: " + query.groupId());
+            }
+            scopeGuard.requireGroupScope(currentUser, group);
+        }
+    }
+
+    private void requireAccessScope(Access access, UserInfo currentUser) {
+        if (scopeGuard.isInstanceAdmin(currentUser)) {
+            return;
+        }
+        requireApplication(access.getAppId(), currentUser);
+        if (StringUtils.isBlank(access.getGroupId())) {
+            throw new NotFoundException("GROUP_NOT_FOUND",
+                    "Group was not found for application access: " + access.getId());
+        }
+        Groups group = groupsService.get(access.getGroupId(), currentUser.getInstId());
+        if (group == null) {
+            throw new NotFoundException("GROUP_NOT_FOUND",
+                    "Group was not found: " + access.getGroupId());
+        }
+        scopeGuard.requireGroupScope(currentUser, group);
+    }
+
+    private boolean canManage(Access access, UserInfo currentUser) {
+        Apps app = appsService.get(access.getAppId());
+        if (app == null || !currentUser.getInstId().equals(app.getInstId())
+                || !scopeGuard.canAccessApplication(currentUser, app)) {
+            return false;
+        }
+        // Candidate application rows have no group, so only the application scope applies to them.
+        if (StringUtils.isBlank(access.getGroupId())) {
+            return true;
+        }
+        Groups group = groupsService.get(access.getGroupId(), currentUser.getInstId());
+        return group != null && scopeGuard.canAccessGroup(currentUser, group);
+    }
+
+    private Apps requireApplication(String appId, UserInfo currentUser) {
+        Apps app = appsService.get(appId);
+        if (app == null || !currentUser.getInstId().equals(app.getInstId())) {
+            throw new NotFoundException("APPLICATION_NOT_FOUND",
+                    "Application was not found: " + appId);
+        }
+        scopeGuard.requireApplicationScope(currentUser, app);
+        return app;
+    }
+
+    private AccessViews.AccessView view(Access source) {
+        source.transIconBase64();
+        return dtoMapper.view(source, AccessViews.AccessView.class);
     }
 }

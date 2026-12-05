@@ -63,7 +63,16 @@ public class SignController {
             return SignViews.Envelope.success();
         }
         AuthJwt token = authTokenService.genAuthJwt(session.getAuthentication());
-        return SignViews.Envelope.success(signService.viewToken(token));
+        UserInfo user = AuthorizationUtils.getUserInfo(session.getAuthentication());
+        return SignViews.Envelope.success(
+                signService.viewToken(token, user == null ? null : user.getOrgId()));
+    }
+
+    @GetMapping("/org/resolve")
+    public SignViews.OrgResolution resolveOrganization(
+            @RequestParam("email") String email,
+            @RequestParam(name = "instId", required = false) String instId) {
+        return signService.resolveOrganization(email, instId);
     }
 
     @GetMapping("/login/get")
@@ -178,13 +187,9 @@ public class SignController {
         }
         AuthJwt token = authTokenService.genAuthJwt(
                 session.getAuthentication(), nextRefreshToken);
-        return SignViews.Envelope.success(new SignViews.Token(
-                token.getTwoFactor(), token.getTicket(), token.getType(), token.getToken(),
-                token.getRefreshToken(), token.getExpiresIn(), token.getRemeberMe(),
-                token.getId(), token.getName(), token.getUsername(), token.getDisplayName(),
-                token.getEmail(), token.getInstId(), token.getInstName(),
-                token.getPasswordSetType(),
-                token.getAuthorities() == null ? java.util.List.of() : token.getAuthorities()));
+        UserInfo user = AuthorizationUtils.getUserInfo(session.getAuthentication());
+        return SignViews.Envelope.success(
+                signService.viewToken(token, user == null ? null : user.getOrgId()));
     }
 
     private void terminate(String sessionId) {

@@ -101,6 +101,8 @@ public class Apps extends JpaEntity implements Serializable {
     private String frequently;
     @Column
     private String instId;
+    @Column
+    private String orgId;
     private String instName;
 
     public Apps() {
@@ -448,6 +450,14 @@ public class Apps extends JpaEntity implements Serializable {
 
     public void setInstId(String instId) {
         this.instId = instId;
+    }
+
+    public String getOrgId() {
+        return orgId;
+    }
+
+    public void setOrgId(String orgId) {
+        this.orgId = orgId;
     }
 
     public String getInstName() {

@@ -1,17 +1,24 @@
 package cn.tolim.brainid.communal.authentication.otp.sms;
 
 import cn.tolim.brainid.communal.data.idm.entity.UserInfo;
+import cn.tolim.brainid.communal.data.notification.NotificationDeliveryException;
 import com.aliyuncs.CommonRequest;
 import com.aliyuncs.CommonResponse;
 import com.aliyuncs.DefaultAcsClient;
 import com.aliyuncs.IAcsClient;
+import com.aliyuncs.exceptions.ClientException;
 import com.aliyuncs.http.MethodType;
 import com.aliyuncs.profile.DefaultProfile;
+import com.fasterxml.jackson.core.JsonProcessingException;
+import com.fasterxml.jackson.databind.ObjectMapper;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
+import java.util.Map;
+
 public class SmsOtpAuthnAliyun extends SmsOtpAuthn {
     private static final Logger logger = LoggerFactory.getLogger(SmsOtpAuthnAliyun.class);
+    private static final ObjectMapper MAPPER = new ObjectMapper();
     private String accessKeyId = "";
     private String accessSecret = "";
     private String templateCode = "SMS_187590021";
@@ -31,6 +38,20 @@ public class SmsOtpAuthnAliyun extends SmsOtpAuthn {
 
     @Override
     public boolean produce(UserInfo userInfo) {
+        String token = this.genToken(userInfo);
+        boolean sent = sendCode(userInfo, token);
+        if (sent) {
+            this.optTokenStore.store(
+                    userInfo,
+                    token,
+                    userInfo.getMobile(),
+                    OtpTypes.SMS);
+        }
+        return sent;
+    }
+
+    @Override
+    public boolean sendCode(UserInfo userInfo, String token) {
         String mobile = userInfo.getMobile();
         if (mobile != null && !"".equals(mobile)) {
             try {
@@ -38,7 +59,6 @@ public class SmsOtpAuthnAliyun extends SmsOtpAuthn {
                         "cn-hangzhou", accessKeyId, accessSecret);
                 IAcsClient client = new DefaultAcsClient(profile);
 
-                String token = this.genToken(userInfo);
                 CommonRequest request = new CommonRequest();
                 request.setSysMethod(MethodType.POST);
                 request.setSysDomain("dysmsapi.aliyuncs.com");
@@ -52,11 +72,6 @@ public class SmsOtpAuthnAliyun extends SmsOtpAuthn {
                 CommonResponse response = client.getCommonResponse(request);
                 logger.debug("responseString " + response.getData());
                 if (response.getData().indexOf("OK") > -1) {
-                    this.optTokenStore.store(
-                            userInfo,
-                            token,
-                            userInfo.getMobile(),
-                            OtpTypes.SMS);
                     return true;
                 }
             } catch (Exception e) {
@@ -69,6 +84,41 @@ public class SmsOtpAuthnAliyun extends SmsOtpAuthn {
     @Override
     public boolean validate(UserInfo userInfo, String token) {
         return this.optTokenStore.validate(userInfo, token, OtpTypes.SMS, interval);
+    }
+
+    @Override
+    public void sendNotification(UserInfo userInfo, String content, SmsNotificationTemplate template) {
+        try {
+            CommonRequest request = new CommonRequest();
+            request.setSysMethod(MethodType.POST);
+            request.setSysDomain("dysmsapi.aliyuncs.com");
+            request.setSysVersion("2017-05-25");
+            request.setSysAction("SendSms");
+            request.putQueryParameter("RegionId", "cn-hangzhou");
+            request.putQueryParameter("PhoneNumbers", userInfo.getMobile());
+            request.putQueryParameter("SignName", signName);
+            request.putQueryParameter("TemplateCode", template.code());
+            request.putQueryParameter("TemplateParam", templateParam(template, content));
+            DefaultProfile profile = DefaultProfile.getProfile("cn-hangzhou", accessKeyId, accessSecret);
+            IAcsClient client = new DefaultAcsClient(profile);
+            CommonResponse response = client.getCommonResponse(request);
+            if (response.getData() == null || !response.getData().contains("OK")) {
+                throw new NotificationDeliveryException("NOTIFICATION_SEND_FAILED",
+                        "Aliyun rejected the SMS notification");
+            }
+        } catch (ClientException exception) {
+            throw new NotificationDeliveryException("NOTIFICATION_SEND_FAILED",
+                    "Aliyun SMS notification failed", exception);
+        }
+    }
+
+    private static String templateParam(SmsNotificationTemplate template, String content) {
+        try {
+            return MAPPER.writeValueAsString(Map.of(template.param(), content));
+        } catch (JsonProcessingException exception) {
+            throw new NotificationDeliveryException("NOTIFICATION_SEND_FAILED",
+                    "SMS template parameters could not be serialized", exception);
+        }
     }
 
     public String getAccessKeyId() {

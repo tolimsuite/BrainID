@@ -6,6 +6,7 @@ import cn.tolim.brainid.communal.authentication.core.session.SessionManager;
 import cn.tolim.brainid.communal.authentication.core.web.AuthorizationUtils;
 import cn.tolim.brainid.communal.core.http.AuthorizationHeaderUtils;
 import cn.tolim.brainid.communal.data.common.entity.WebConstants;
+import cn.tolim.brainid.mgpt.authorization.ConsoleScopeGuard;
 import jakarta.servlet.FilterChain;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
@@ -19,6 +20,7 @@ import org.springframework.stereotype.Component;
 import org.springframework.web.filter.OncePerRequestFilter;
 
 import java.text.ParseException;
+import java.util.Set;
 
 @Component
 @Order(Ordered.LOWEST_PRECEDENCE - 100)
@@ -30,13 +32,16 @@ public class ManagementAuthInterceptor extends OncePerRequestFilter {
     private final AuthTokenService authTokenService;
     private final SessionManager sessionManager;
     private final ManagementProblemWriter problemWriter;
+    private final ConsoleScopeGuard consoleScopeGuard;
 
     public ManagementAuthInterceptor(AuthTokenService authTokenService,
                                       SessionManager sessionManager,
-                                      ManagementProblemWriter problemWriter) {
+                                      ManagementProblemWriter problemWriter,
+                                      ConsoleScopeGuard consoleScopeGuard) {
         this.authTokenService = authTokenService;
         this.sessionManager = sessionManager;
         this.problemWriter = problemWriter;
+        this.consoleScopeGuard = consoleScopeGuard;
     }
 
     @Override
@@ -68,11 +73,29 @@ public class ManagementAuthInterceptor extends OncePerRequestFilter {
             reject(request, response, HttpStatus.UNAUTHORIZED, "UNAUTHORIZED");
             return;
         }
-        if (access == ManagementAccess.ADMIN && !principal.isRoleAdministrators()) {
+        if (access == ManagementAccess.ADMIN && !isPermitted(request, principal)) {
             reject(request, response, HttpStatus.FORBIDDEN, "FORBIDDEN");
             return;
         }
         filterChain.doFilter(request, response);
+    }
+
+    private boolean isPermitted(HttpServletRequest request, SignPrincipal principal) {
+        if (principal.isRoleAdministrators()) {
+            return true;
+        }
+        String instId = principal.getInstId();
+        String userId = principal.getUserId();
+        if (consoleScopeGuard.isInstanceAdmin(instId, userId)) {
+            return true;
+        }
+        Set<ManagementScope> scopes = ManagementPathPolicy.scopesFor(request);
+        if (scopes.contains(ManagementScope.ORGANIZATION)
+                && consoleScopeGuard.hasOrgScope(instId, userId)) {
+            return true;
+        }
+        return scopes.contains(ManagementScope.PROJECT)
+                && consoleScopeGuard.hasProjectScope(instId, userId);
     }
 
     private void reject(HttpServletRequest request, HttpServletResponse response,
