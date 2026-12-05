@@ -1,10 +1,9 @@
-import { createRoute } from '@tanstack/react-router';
+import { createRoute, lazyRouteComponent } from '@tanstack/react-router';
 
-import { FilePage } from '../../modules/file';
 import { consoleRoute } from '../console';
 
 export const fileRoute = createRoute({
   getParentRoute: () => consoleRoute,
   path: '/files',
-  component: FilePage
+  component: lazyRouteComponent(() => import('../../modules/file'), 'FilePage')
 });

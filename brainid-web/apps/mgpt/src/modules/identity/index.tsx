@@ -35,6 +35,7 @@ import {
   DialogHeader,
   DialogTitle,
   Field,
+  FieldError,
   FieldGroup,
   FieldLabel,
   Input,
@@ -54,6 +55,7 @@ import {
   toast
 } from '@brainid/share-ui';
 
+import { useDiscardGuard } from '../../hooks/use-discard-guard';
 import { useGsapReveal } from '../../hooks/use-gsap-reveal';
 import { i18n, useI18n } from '../../i18n';
 import { formatDate } from '../../utils/date';
@@ -138,6 +140,13 @@ export function IdentityPage() {
   const [editing, setEditing] = useState<UserView | null>(null);
   const [form, setForm] = useState<FormState>(() => emptyForm());
   const [saving, setSaving] = useState(false);
+  const [formError, setFormError] = useState('');
+  const { markClean, handleOpenChange } = useDiscardGuard(
+    form,
+    dialogOpen,
+    setDialogOpen,
+    t
+  );
   const [generatingPassword, setGeneratingPassword] = useState(false);
   const [deleteTarget, setDeleteTarget] = useState<UserView | null>(null);
   const [deleting, setDeleting] = useState(false);
@@ -220,14 +229,20 @@ export function IdentityPage() {
   }
 
   function openCreate() {
+    const next = emptyForm();
     setEditing(null);
-    setForm(emptyForm());
+    setForm(next);
+    markClean(next);
+    setFormError('');
     setDialogOpen(true);
   }
 
   function openEdit(user: UserView) {
     setEditing(user);
-    setForm(toForm(user));
+    const next = toForm(user);
+    setForm(next);
+    markClean(next);
+    setFormError('');
     setDialogOpen(true);
   }
 
@@ -263,12 +278,17 @@ export function IdentityPage() {
     }
     const username = form.username.trim();
     const displayName = form.displayName.trim();
+    setFormError('');
     if (!username) {
-      toast.error(t('users.form.usernameRequired'), { id: 'user-form' });
+      const message = t('users.form.usernameRequired');
+      setFormError(message);
+      toast.error(message, { id: 'user-form' });
       return;
     }
     if (!displayName) {
-      toast.error(t('users.form.displayNameRequired'), { id: 'user-form' });
+      const message = t('users.form.displayNameRequired');
+      setFormError(message);
+      toast.error(message, { id: 'user-form' });
       return;
     }
 
@@ -298,7 +318,9 @@ export function IdentityPage() {
       setDialogOpen(false);
       setReloadNonce((value) => value + 1);
     } catch (error) {
-      toast.error(describeError(error, t('users.saveFailed')), { id: 'user-save' });
+      const message = describeError(error, t('users.saveFailed'));
+      setFormError(message);
+      toast.error(message, { id: 'user-save', duration: 8000 });
     } finally {
       setSaving(false);
     }
@@ -411,6 +433,7 @@ export function IdentityPage() {
 
   const allSelected =
     rows.length > 0 && rows.every((user) => Boolean(user.id && selectedIds.has(user.id)));
+  const someSelected = selectedIds.size > 0 && !allSelected;
 
   return (
     <div ref={scope} className="space-y-6">
@@ -522,12 +545,12 @@ export function IdentityPage() {
           </div>
         ) : null}
 
-        <Table>
+        <Table stickyLastColumn>
           <TableHeader>
             <TableRow>
               <TableHead className="w-10">
                 <Checkbox
-                  checked={allSelected}
+                  checked={allSelected ? true : someSelected ? 'indeterminate' : false}
                   onCheckedChange={(value) => toggleAll(value === true)}
                   aria-label={t('users.selectAll')}
                 />
@@ -696,7 +719,7 @@ export function IdentityPage() {
         open={dialogOpen}
         onOpenChange={(open) => {
           if (!saving) {
-            setDialogOpen(open);
+            handleOpenChange(open);
           }
         }}
       >
@@ -708,6 +731,7 @@ export function IdentityPage() {
             <DialogDescription>{t('users.form.description')}</DialogDescription>
           </DialogHeader>
           <form onSubmit={handleSubmit}>
+            {formError ? <FieldError>{formError}</FieldError> : null}
             <FieldGroup className="grid gap-4 sm:grid-cols-2">
               <Field>
                 <FieldLabel htmlFor="user-username">{t('users.form.username')}</FieldLabel>

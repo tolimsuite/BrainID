@@ -1,10 +1,9 @@
-import { createRoute } from '@tanstack/react-router';
+import { createRoute, lazyRouteComponent } from '@tanstack/react-router';
 
-import { AccessPage } from '../../modules/access';
 import { consoleRoute } from '../console';
 
 export const accessRoute = createRoute({
   getParentRoute: () => consoleRoute,
   path: '/access',
-  component: AccessPage
+  component: lazyRouteComponent(() => import('../../modules/access'), 'AccessPage')
 });

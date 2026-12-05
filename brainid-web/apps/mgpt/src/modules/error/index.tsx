@@ -1,8 +1,10 @@
+import { useEffect } from 'react';
+
 import { getRouteApi, useNavigate } from '@tanstack/react-router';
 
 import { CircleAlertIcon } from 'lucide-react';
 
-import { Button } from '@brainid/share-ui';
+import { Button, toast } from '@brainid/share-ui';
 
 import { Brand } from '../../components/brand';
 import { LocaleButton } from '../../components/locale-button';
@@ -25,6 +27,11 @@ export function ErrorPage() {
     '500': t('error.server'),
     '503': t('error.unavailable')
   };
+  const description = message || descriptions[code] || t('error.unknown');
+
+  useEffect(() => {
+    toast.error(description, { id: 'page-error', duration: 8000 });
+  }, [description]);
 
   return (
     <div className="flex min-h-svh flex-col bg-muted/40">
@@ -41,13 +48,12 @@ export function ErrorPage() {
           <p className="font-mono text-xs font-medium text-muted-foreground">{code}</p>
           <div className="space-y-1">
             <h1 className="font-heading text-xl font-semibold">{t('error.title')}</h1>
-            <p className="text-sm text-muted-foreground">
-              {message || descriptions[code] || t('error.unknown')}
-            </p>
+            <p className="text-sm text-muted-foreground">{description}</p>
           </div>
           <Button
             type="button"
-            className="mt-2 bg-brand px-8 text-brand-foreground hover:bg-brand/90"
+            variant="brand"
+            className="mt-2 px-8"
             onClick={() => void navigate({ to: '/dashboard', replace: true })}
           >
             {t('error.back')}

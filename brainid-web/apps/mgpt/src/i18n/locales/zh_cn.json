@@ -8,7 +8,8 @@
     "loading": "加载中…",
     "retry": "重试",
     "openNavigation": "打开导航",
-    "closeNavigation": "关闭导航"
+    "closeNavigation": "关闭导航",
+    "discardChanges": "有未保存的修改，确定放弃吗？"
   },
   "nav": {
     "menu": "管理菜单",
@@ -63,12 +64,26 @@
     "title": "登录管理控制台",
     "username": "用户名",
     "password": "密码",
-    "captcha": "验证码",
+    "showPassword": "显示密码",
+    "hidePassword": "隐藏密码",
+    "captcha": "图形验证码",
     "captchaRefresh": "刷新验证码",
+    "code": "动态验证码",
     "signIn": "登录",
     "signInFailed": "登录失败",
+    "optionsFailed": "登录配置加载失败。",
+    "invalidCredentials": "用户名或密码错误。",
+    "adminRequired": "该账号无权访问管理控制台。",
     "institution": "机构",
-    "verify": "验证"
+    "verify": "验证",
+    "callback": {
+      "title": "正在完成登录",
+      "processing": "正在兑换统一登录票据…",
+      "missingTicket": "登录票据缺失，请从管理控制台重新发起登录。",
+      "failed": "登录未能完成，请重试。",
+      "retry": "重试登录",
+      "backToLogin": "返回登录"
+    }
   },
   "dashboard": {
     "title": "仪表盘",
@@ -616,6 +631,7 @@
   },
   "accessControl": {
     "title": "访问控制",
+    "description": "按用户组、组织或用户授予应用访问权限，并查看当前授权。",
     "refresh": "刷新",
     "add": "添加应用访问",
     "searchPlaceholder": "搜索应用名称",
@@ -630,6 +646,8 @@
     "remove": "移除",
     "selectSubjectRequired": "请先选择主体。",
     "subject": {
+      "label": "主体",
+      "type": "主体类型",
       "all": "全部主体",
       "group": "用户组",
       "user": "用户",

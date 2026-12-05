@@ -470,7 +470,7 @@ export function RolePage() {
           </Select>
         </div>
 
-        <Table>
+        <Table stickyLastColumn>
           <TableHeader>
             <TableRow>
               <TableHead>{t('roles.columns.name')}</TableHead>

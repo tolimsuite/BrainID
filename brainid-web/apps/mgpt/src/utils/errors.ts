@@ -11,6 +11,21 @@ export function errorCode(error: unknown): string | undefined {
   return undefined;
 }
 
+const SERVER_MESSAGE_KEYS: Record<string, string> = {
+  'Invalid username or password': 'login.invalidCredentials',
+  'Administrator role required': 'login.adminRequired'
+};
+
+export function localizeError(
+  error: unknown,
+  fallback: string,
+  translate: (key: string) => string
+): string {
+  const message = describeError(error, fallback);
+  const key = SERVER_MESSAGE_KEYS[message];
+  return key ? translate(key) : message;
+}
+
 export function describeError(error: unknown, fallback: string): string {
   if (typeof error === 'object' && error !== null) {
     const requestError = error as {

@@ -52,12 +52,38 @@ import {
   addAccess,
   deleteAccess,
   fetchAppsInAccess,
-  fetchAppsNotInAccess
+  fetchAppsNotInAccess,
+  type AccessSubjectType
 } from '../../services/access-control';
 import { fetchGroups } from '../../services/groups';
+import { fetchOrganizations } from '../../services/organizations';
+import { fetchUsers } from '../../services/users';
 import { describeError } from '../../utils/errors';
 
 const PAGE_SIZES = [10, 20, 50];
+const SUBJECT_TYPES: AccessSubjectType[] = ['GROUP', 'ORG', 'USER'];
+const SUBJECT_LABEL_KEYS: Record<AccessSubjectType, string> = {
+  GROUP: 'accessControl.subject.group',
+  ORG: 'accessControl.subject.org',
+  USER: 'accessControl.subject.user'
+};
+const SUBJECT_PLACEHOLDER_KEYS: Record<AccessSubjectType, string> = {
+  GROUP: 'accessControl.subject.placeholderGroup',
+  ORG: 'accessControl.subject.placeholderOrg',
+  USER: 'accessControl.subject.placeholderUser'
+};
+const SUBJECT_EMPTY_KEYS: Record<AccessSubjectType, string> = {
+  GROUP: 'accessControl.subject.emptyGroup',
+  ORG: 'accessControl.subject.emptyOrg',
+  USER: 'accessControl.subject.emptyUser'
+};
+
+type SubjectOption = { value: string; label: string };
+type AccessRow = AccessView & {
+  subjectType?: AccessSubjectType | 'ALL';
+  subjectId?: string;
+  includeDescendants?: number;
+};
 
 function appIconSrc(iconBase64: string | undefined): string | null {
   if (!iconBase64) {
@@ -69,9 +95,15 @@ function appIconSrc(iconBase64: string | undefined): string | null {
 export function AccessPage() {
   const { t } = useI18n();
   const scope = useGsapReveal<HTMLDivElement>({ opacity: 0, scale: 0.99 });
-  const [groups, setGroups] = useState<{ value: string; label: string }[]>([]);
-  const [groupId, setGroupId] = useState('');
-  const [rows, setRows] = useState<AccessView[]>([]);
+  const [options, setOptions] = useState<Record<AccessSubjectType, SubjectOption[]>>({
+    GROUP: [],
+    ORG: [],
+    USER: []
+  });
+  const [subjectType, setSubjectType] = useState<AccessSubjectType>('GROUP');
+  const [subjectId, setSubjectId] = useState('');
+  const [includeDescendants, setIncludeDescendants] = useState(false);
+  const [rows, setRows] = useState<AccessRow[]>([]);
   const [total, setTotal] = useState(0);
   const [totalPage, setTotalPage] = useState(0);
   const [page, setPage] = useState(1);
@@ -81,19 +113,38 @@ export function AccessPage() {
   const [loading, setLoading] = useState(false);
   const [reloadNonce, setReloadNonce] = useState(0);
   const [addOpen, setAddOpen] = useState(false);
-  const [deleteTarget, setDeleteTarget] = useState<AccessView | null>(null);
+  const [deleteTarget, setDeleteTarget] = useState<AccessRow | null>(null);
 
   useEffect(() => {
-    void fetchGroups({ pageNumber: 1, pageSize: 200 } as never)
-      .then((result) => {
-        const options = (result.rows ?? [])
-          .filter((group) => group.id)
-          .map((group) => ({
-            value: group.id as string,
-            label: group.groupName ?? (group.id as string)
-          }));
-        setGroups(options);
-        setGroupId((current) => current || options[0]?.value || '');
+    void Promise.all([
+      fetchGroups({ pageNumber: 1, pageSize: 500 }),
+      fetchOrganizations({ pageNumber: 1, pageSize: 500 }),
+      fetchUsers({ pageNumber: 1, pageSize: 500 })
+    ])
+      .then(([groups, organizations, users]) => {
+        const nextOptions: Record<AccessSubjectType, SubjectOption[]> = {
+          GROUP: (groups.rows ?? [])
+            .filter((group) => group.id)
+            .map((group) => ({
+              value: group.id as string,
+              label: group.groupName ?? (group.id as string)
+            })),
+          ORG: (organizations.rows ?? [])
+            .filter((org) => org.id)
+            .map((org) => ({
+              value: org.id as string,
+              label: org.orgName ?? org.fullName ?? (org.id as string)
+            })),
+          USER: (users.rows ?? [])
+            .filter((user) => user.id)
+            .map((user) => ({
+              value: user.id as string,
+              label:
+                user.displayName || user.username || user.email || (user.id as string)
+            }))
+        };
+        setOptions(nextOptions);
+        setSubjectId((current) => current || nextOptions.GROUP[0]?.value || '');
       })
       .catch((error) => {
         toast.error(describeError(error, t('accessControl.loadFailed')), {
@@ -103,7 +154,7 @@ export function AccessPage() {
   }, [t]);
 
   useEffect(() => {
-    if (!groupId) {
+    if (!subjectId) {
       setRows([]);
       setTotal(0);
       setTotalPage(0);
@@ -112,7 +163,9 @@ export function AccessPage() {
     let active = true;
     setLoading(true);
     fetchAppsInAccess({
-      groupId,
+      subjectType,
+      subjectId,
+      includeDescendants: subjectType === 'ORG' ? includeDescendants : undefined,
       appName: search || undefined,
       pageNumber: page,
       pageSize
@@ -121,7 +174,7 @@ export function AccessPage() {
         if (!active) {
           return;
         }
-        setRows(result.rows ?? []);
+        setRows((result.rows ?? []) as AccessRow[]);
         setTotal(result.total ?? 0);
         setTotalPage(result.totalPage ?? 0);
       })
@@ -140,12 +193,23 @@ export function AccessPage() {
     return () => {
       active = false;
     };
-  }, [groupId, page, pageSize, search, reloadNonce, t]);
+  }, [subjectId, subjectType, includeDescendants, page, pageSize, search, reloadNonce, t]);
 
-  const selectedGroupLabel = useMemo(
-    () => groups.find((group) => group.value === groupId)?.label ?? '',
-    [groupId, groups]
+  const selectedSubjectLabel = useMemo(
+    () => options[subjectType].find((option) => option.value === subjectId)?.label ?? '',
+    [options, subjectId, subjectType]
   );
+
+  function changeSubjectType(value: string | null) {
+    if (!value) {
+      return;
+    }
+    const nextType = value as AccessSubjectType;
+    setSubjectType(nextType);
+    setSubjectId(options[nextType][0]?.value ?? '');
+    setIncludeDescendants(false);
+    setPage(1);
+  }
 
   function submitSearch() {
     setPage(1);
@@ -153,7 +217,7 @@ export function AccessPage() {
   }
 
   function openAddDialog() {
-    if (!groupId) {
+    if (!subjectId) {
       toast.error(t('accessControl.selectSubjectRequired'), { id: 'access-add' });
       return;
     }
@@ -176,36 +240,88 @@ export function AccessPage() {
     }
   }
 
+  function subjectDisplay(access: AccessRow): string {
+    if (access.subjectType === 'ALL') {
+      return t('accessControl.subject.all');
+    }
+    if (access.subjectType === 'GROUP') {
+      return access.groupName ?? selectedSubjectLabel;
+    }
+    if (access.subjectType) {
+      const match = options[access.subjectType].find(
+        (option) => option.value === access.subjectId
+      );
+      return match?.label ?? access.subjectId ?? selectedSubjectLabel;
+    }
+    return access.groupName || access.groupId || selectedSubjectLabel;
+  }
+
   return (
     <div ref={scope} className="flex flex-col gap-4">
+      <header className="space-y-1">
+        <h1 className="font-heading text-2xl font-semibold">{t('accessControl.title')}</h1>
+        <p className="text-sm text-muted-foreground">{t('accessControl.description')}</p>
+      </header>
       <Card>
         <div className="flex flex-wrap items-end gap-3 border-b border-border p-4">
-          <div className="flex min-w-56 flex-col gap-1">
-            <label className="text-xs text-muted-foreground" htmlFor="access-group">
-              {t('accessControl.subject.group')}
+          <div className="flex min-w-40 flex-col gap-1">
+            <label className="text-xs text-muted-foreground" htmlFor="access-subject-type">
+              {t('accessControl.subject.type')}
             </label>
-            <Select value={groupId} onValueChange={(value) => {
-              setGroupId(value ?? '');
-              setPage(1);
-            }}>
-              <SelectTrigger id="access-group" className="w-64">
-                <SelectValue placeholder={t('accessControl.subject.placeholderGroup')} />
+            <Select value={subjectType} onValueChange={changeSubjectType}>
+              <SelectTrigger id="access-subject-type" className="w-40">
+                <SelectValue />
               </SelectTrigger>
               <SelectContent>
-                {groups.length === 0 ? (
+                {SUBJECT_TYPES.map((type) => (
+                  <SelectItem key={type} value={type}>
+                    {t(SUBJECT_LABEL_KEYS[type])}
+                  </SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
+          </div>
+          <div className="flex min-w-56 flex-col gap-1">
+            <label className="text-xs text-muted-foreground" htmlFor="access-subject">
+              {t(SUBJECT_LABEL_KEYS[subjectType])}
+            </label>
+            <Select
+              value={subjectId}
+              onValueChange={(value) => {
+                setSubjectId(value ?? '');
+                setPage(1);
+              }}
+            >
+              <SelectTrigger id="access-subject" className="w-64">
+                <SelectValue placeholder={t(SUBJECT_PLACEHOLDER_KEYS[subjectType])} />
+              </SelectTrigger>
+              <SelectContent>
+                {options[subjectType].length === 0 ? (
                   <SelectItem value="__none" disabled>
-                    {t('accessControl.subject.emptyGroup')}
+                    {t(SUBJECT_EMPTY_KEYS[subjectType])}
                   </SelectItem>
                 ) : (
-                  groups.map((group) => (
-                    <SelectItem key={group.value} value={group.value}>
-                      {group.label}
+                  options[subjectType].map((option) => (
+                    <SelectItem key={option.value} value={option.value}>
+                      {option.label}
                     </SelectItem>
                   ))
                 )}
               </SelectContent>
             </Select>
           </div>
+          {subjectType === 'ORG' ? (
+            <label className="flex items-center gap-2 pb-1.5 text-sm">
+              <Checkbox
+                checked={includeDescendants}
+                onCheckedChange={(checked) => {
+                  setIncludeDescendants(checked === true);
+                  setPage(1);
+                }}
+              />
+              {t('accessControl.subject.includeDescendants')}
+            </label>
+          ) : null}
           <div className="flex items-end gap-2">
             <Input
               value={searchInput}
@@ -227,32 +343,35 @@ export function AccessPage() {
             </Button>
           </div>
           <div className="ml-auto">
-            <Button type="button" onClick={openAddDialog}>
+            <Button type="button" variant="brand" onClick={openAddDialog}>
               <PlusIcon className="size-4" />
               {t('accessControl.add')}
             </Button>
           </div>
         </div>
 
-        <Table>
+        <Table stickyLastColumn>
           <TableHeader>
             <TableRow>
               <TableHead>{t('accessControl.columns.app')}</TableHead>
               <TableHead>{t('accessControl.columns.subject')}</TableHead>
-              <TableHead>{t('accessControl.columns.actions')}</TableHead>
+              <TableHead>{t('accessControl.columns.descendants')}</TableHead>
+              <TableHead className="text-right">{t('accessControl.columns.actions')}</TableHead>
             </TableRow>
           </TableHeader>
           <TableBody>
             {loading ? (
-              <TableRow>
-                <TableCell colSpan={3}>
-                  <Skeleton className="h-9 w-full" />
-                </TableCell>
-              </TableRow>
+              Array.from({ length: 4 }).map((_, index) => (
+                <TableRow key={`access-skeleton-${index}`}>
+                  <TableCell colSpan={4}>
+                    <Skeleton className="h-9 w-full" />
+                  </TableCell>
+                </TableRow>
+              ))
             ) : rows.length === 0 ? (
               <TableRow>
-                <TableCell colSpan={3} className="text-center text-sm text-muted-foreground">
-                  {groupId ? t('accessControl.empty') : t('accessControl.emptyNoSubject')}
+                <TableCell colSpan={4} className="py-10 text-center text-sm text-muted-foreground">
+                  {subjectId ? t('accessControl.empty') : t('accessControl.emptyNoSubject')}
                 </TableCell>
               </TableRow>
             ) : (
@@ -279,8 +398,15 @@ export function AccessPage() {
                     </TableCell>
                     <TableCell>
                       <Badge variant="outline" className="font-normal">
-                        {access.groupName || access.groupId || selectedGroupLabel}
+                        {subjectDisplay(access)}
                       </Badge>
+                    </TableCell>
+                    <TableCell className="text-sm text-muted-foreground">
+                      {access.subjectType === 'ORG'
+                        ? access.includeDescendants
+                          ? t('accessControl.descendants.included')
+                          : t('accessControl.descendants.currentOnly')
+                        : '—'}
                     </TableCell>
                     <TableCell>
                       <div className="flex justify-end">
@@ -356,8 +482,10 @@ export function AccessPage() {
 
       <AddAccessDialog
         open={addOpen}
-        groupId={groupId}
-        groupLabel={selectedGroupLabel}
+        subjectType={subjectType}
+        subjectId={subjectId}
+        subjectLabel={selectedSubjectLabel}
+        includeDescendants={includeDescendants}
         onOpenChange={setAddOpen}
         onAdded={() => {
           setAddOpen(false);
@@ -389,16 +517,20 @@ export function AccessPage() {
 
 type AddAccessDialogProps = {
   open: boolean;
-  groupId: string;
-  groupLabel: string;
+  subjectType: AccessSubjectType;
+  subjectId: string;
+  subjectLabel: string;
+  includeDescendants: boolean;
   onOpenChange: (open: boolean) => void;
   onAdded: () => void;
 };
 
 function AddAccessDialog({
   open,
-  groupId,
-  groupLabel,
+  subjectType,
+  subjectId,
+  subjectLabel,
+  includeDescendants,
   onOpenChange,
   onAdded
 }: AddAccessDialogProps) {
@@ -409,13 +541,19 @@ function AddAccessDialog({
   const [loading, setLoading] = useState(false);
 
   useEffect(() => {
-    if (!open || !groupId) {
+    if (!open || !subjectId) {
       return;
     }
     let active = true;
     setLoading(true);
     setSelected(new Set());
-    fetchAppsNotInAccess({ groupId, pageNumber: 1, pageSize: 500 })
+    fetchAppsNotInAccess({
+      subjectType,
+      subjectId,
+      includeDescendants: subjectType === 'ORG' ? includeDescendants : undefined,
+      pageNumber: 1,
+      pageSize: 500
+    })
       .then((result) => {
         if (active) {
           setRows(result.rows ?? []);
@@ -436,7 +574,7 @@ function AddAccessDialog({
     return () => {
       active = false;
     };
-  }, [groupId, open, t]);
+  }, [subjectId, subjectType, includeDescendants, open, t]);
 
   function toggle(appId: string, checked: boolean) {
     setSelected((current) => {
@@ -456,7 +594,12 @@ function AddAccessDialog({
     }
     setAdding(true);
     try {
-      await addAccess({ groupId, appId: [...selected].join(',') });
+      await addAccess({
+        subjectType,
+        subjectId,
+        includeDescendants: subjectType === 'ORG' ? includeDescendants : undefined,
+        appId: [...selected].join(',')
+      });
       toast.success(t('accessControl.added'), { id: 'access-add' });
       onAdded();
     } catch (error) {
@@ -474,7 +617,7 @@ function AddAccessDialog({
         <DialogHeader>
           <DialogTitle>{t('accessControl.addDialog.title')}</DialogTitle>
           <DialogDescription>
-            {t('accessControl.addDialog.description', { subject: groupLabel })}
+            {t('accessControl.addDialog.description', { subject: subjectLabel })}
           </DialogDescription>
         </DialogHeader>
         <div className="max-h-80 space-y-2 overflow-y-auto">
@@ -525,6 +668,7 @@ function AddAccessDialog({
           </Button>
           <Button
             type="button"
+            variant="brand"
             disabled={adding || selected.size === 0}
             onClick={() => void confirm()}
           >

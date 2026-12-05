@@ -1,5 +1,7 @@
 import { useEffect, useMemo, useState, type ComponentType } from 'react';
 
+import { Link } from '@tanstack/react-router';
+
 import {
   AppWindowIcon,
   Building2Icon,
@@ -313,12 +315,37 @@ export function DashboardPage() {
   ];
 
   const resources = [
-    { label: t('dashboard.metrics.newUsers'), value: data.newUsers, icon: UserPlusIcon },
-    { label: t('dashboard.metrics.totalUsers'), value: data.totalUsers, icon: UsersIcon },
-    { label: t('dashboard.metrics.totalDepts'), value: data.totalDepts, icon: Building2Icon },
-    { label: t('dashboard.metrics.totalApps'), value: data.totalApps, icon: AppWindowIcon },
-    { label: t('dashboard.metrics.totalGroups'), value: data.totalGroups, icon: UsersRoundIcon }
-  ];
+    {
+      label: t('dashboard.metrics.newUsers'),
+      value: data.newUsers,
+      icon: UserPlusIcon,
+      to: '/identity'
+    },
+    {
+      label: t('dashboard.metrics.totalUsers'),
+      value: data.totalUsers,
+      icon: UsersIcon,
+      to: '/identity'
+    },
+    {
+      label: t('dashboard.metrics.totalDepts'),
+      value: data.totalDepts,
+      icon: Building2Icon,
+      to: '/organizations'
+    },
+    {
+      label: t('dashboard.metrics.totalApps'),
+      value: data.totalApps,
+      icon: AppWindowIcon,
+      to: '/applications'
+    },
+    {
+      label: t('dashboard.metrics.totalGroups'),
+      value: data.totalGroups,
+      icon: UsersRoundIcon,
+      to: '/groups'
+    }
+  ] as const;
 
   return (
     <div ref={scope} className="space-y-6">
@@ -406,18 +433,19 @@ export function DashboardPage() {
             {resources.map((resource) => {
               const Icon = resource.icon;
               return (
-                <div
+                <Link
                   key={resource.label}
-                  className="flex items-center gap-3 rounded-lg bg-muted/40 p-3"
+                  to={resource.to}
+                  className="flex items-center gap-3 rounded-lg bg-muted/40 p-3 transition-colors hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/50"
                 >
                   <span className="grid size-9 shrink-0 place-items-center rounded-lg bg-background text-muted-foreground ring-1 ring-border">
                     <Icon className="size-4" />
                   </span>
                   <div className="min-w-0">
                     <p className="truncate text-xs text-muted-foreground">{resource.label}</p>
-                    <p className="text-lg font-semibold tabular-nums">{resource.value ?? 0}</p>
+                    <p className="text-lg font-semibold tabular-nums">{resource.value ?? '—'}</p>
                   </div>
-                </div>
+                </Link>
               );
             })}
           </div>

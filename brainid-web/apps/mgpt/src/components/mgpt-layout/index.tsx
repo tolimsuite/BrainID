@@ -1,4 +1,4 @@
-import { useState, type CSSProperties } from 'react';
+import { useEffect, useState, type CSSProperties } from 'react';
 
 import { Link, Navigate, Outlet, useRouterState } from '@tanstack/react-router';
 
@@ -39,6 +39,10 @@ export function MgptLayout() {
   const initials = displayName.slice(0, 1).toUpperCase() || 'B';
   const institutionName = session.user.instName || t('header.signedInAs');
   const activeTitle = activeItem ? t(activeItem.labelKey) : t('nav.dashboard');
+
+  useEffect(() => {
+    document.title = `${activeTitle} · ${t('app.name')}`;
+  }, [activeTitle, t]);
 
   async function handleOpenUserCenter() {
     if (openingUserCenter) {

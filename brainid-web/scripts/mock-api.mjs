@@ -1610,8 +1610,12 @@ function synchronizerPage(searchParams) {
   const pageNumber = Math.max(1, Number(searchParams.get('pageNumber') ?? 1));
   const pageSize = Math.max(1, Number(searchParams.get('pageSize') ?? 20));
   const keyword = (searchParams.get('name') ?? '').trim().toLowerCase();
+  const sourceType = searchParams.get('sourceType');
+  const status = searchParams.get('status');
   const filtered = synchronizers
     .filter((synchronizer) => !keyword || synchronizer.name.toLowerCase().includes(keyword))
+    .filter((synchronizer) => !sourceType || synchronizer.sourceType === sourceType)
+    .filter((synchronizer) => !status || synchronizer.status === status)
     .sort((left, right) => right.modifiedDate.localeCompare(left.modifiedDate));
   const start = (pageNumber - 1) * pageSize;
   return {
@@ -1689,8 +1693,10 @@ function connectorPage(searchParams) {
   const pageNumber = Math.max(1, Number(searchParams.get('pageNumber') ?? 1));
   const pageSize = Math.max(1, Number(searchParams.get('pageSize') ?? 20));
   const keyword = (searchParams.get('connName') ?? '').trim().toLowerCase();
+  const status = searchParams.get('status');
   const filtered = connectors
     .filter((connector) => !keyword || connector.connName.toLowerCase().includes(keyword))
+    .filter((connector) => !status || connector.status === status)
     .sort((left, right) => right.modifiedDate.localeCompare(left.modifiedDate));
   const start = (pageNumber - 1) * pageSize;
   return {
@@ -1774,8 +1780,12 @@ function socialProviderPage(searchParams) {
   const pageNumber = Math.max(1, Number(searchParams.get('pageNumber') ?? 1));
   const pageSize = Math.max(1, Number(searchParams.get('pageSize') ?? 20));
   const keyword = (searchParams.get('providerName') ?? '').trim().toLowerCase();
+  const providerValue = searchParams.get('provider');
+  const status = searchParams.get('status');
   const filtered = socialProviders
     .filter((provider) => !keyword || provider.providerName.toLowerCase().includes(keyword))
+    .filter((provider) => !providerValue || provider.provider === providerValue)
+    .filter((provider) => !status || String(provider.status) === status)
     .sort((left, right) => left.sortIndex - right.sortIndex);
   const start = (pageNumber - 1) * pageSize;
   return {

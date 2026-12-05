@@ -1,10 +1,9 @@
-import { createRoute } from '@tanstack/react-router';
+import { createRoute, lazyRouteComponent } from '@tanstack/react-router';
 
-import { SessionPage } from '../../modules/session';
 import { consoleRoute } from '../console';
 
 export const sessionRoute = createRoute({
   getParentRoute: () => consoleRoute,
   path: '/sessions',
-  component: SessionPage
+  component: lazyRouteComponent(() => import('../../modules/session'), 'SessionPage')
 });
