@@ -106,6 +106,20 @@ class SessionManagerImplTest {
     }
 
 
+    @Test
+    void refreshReturnsNullWhenTheSessionIsMissing() {
+        JdbcTemplate jdbcTemplate = emptyHistoryJdbcTemplate();
+        RedisConnectionFactory connectionFactory = mock(RedisConnectionFactory.class);
+        RedisConnection connection = mock(RedisConnection.class);
+        when(connectionFactory.getConnection()).thenReturn(connection);
+        when(connection.getObject(org.mockito.ArgumentMatchers.anyString())).thenReturn(null);
+        SessionManagerImpl manager = new SessionManagerImpl(
+                2, jdbcTemplate, connectionFactory, 60);
+
+        assertThat(manager.refresh("missing-session")).isNull();
+        assertThat(manager.refresh("missing-session", java.time.LocalDateTime.now())).isNull();
+    }
+
     private JdbcTemplate emptyHistoryJdbcTemplate() {
         JdbcTemplate jdbcTemplate = mock(JdbcTemplate.class);
         when(jdbcTemplate.query(any(String.class), any(RowMapper.class), any(Object[].class)))

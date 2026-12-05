@@ -100,7 +100,8 @@ public abstract class AbstractAuthenticationProvider {
 
         session.setAuthentication(authenticationToken);
 
-        if (credential.getAuthType().equalsIgnoreCase(AuthType.NORMAL)
+        if (applicationConfig.getLoginConfig().isMfa()
+                && credential.getAuthType().equalsIgnoreCase(AuthType.NORMAL)
                 && userInfo.getAuthnType() > ConstsTwoFactor.NONE) {
             principal.setTwoFactor(userInfo.getAuthnType());
             this.sessionManager.createTwoFactor(session.getId(), session);
