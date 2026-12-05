@@ -2,6 +2,7 @@ package cn.tolim.brainid.openapi.security;
 
 import cn.tolim.brainid.communal.core.constant.auth.ConstsStatus;
 import cn.tolim.brainid.communal.crypto.password.PasswordReciprocal;
+import cn.tolim.brainid.communal.identity.scim.OpenApiTenant;
 import cn.tolim.brainid.communal.data.apps.entity.Apps;
 import cn.tolim.brainid.communal.data.apps.service.AppsService;
 import jakarta.servlet.http.HttpServletRequest;
@@ -38,21 +39,25 @@ public class RestApiAuthenticationInterceptor implements HandlerInterceptor {
                              Object handler) throws Exception {
         String header = request.getHeader("Authorization");
         ApplicationCredential credential = parse(header);
-        if (credential == null || !matches(credential)) {
+        Apps application = credential == null ? null : authenticate(credential);
+        if (application == null) {
             LOGGER.info("Rejected Open API request {} {}: invalid application credential",
                     request.getMethod(), request.getRequestURI());
             response.sendError(HttpServletResponse.SC_UNAUTHORIZED,
                     "Invalid application credential");
             return false;
         }
-        request.setAttribute(ApplicationCredential.ATTRIBUTE, credential.appId());
+        request.setAttribute(ApplicationCredential.ATTRIBUTE, application.getId());
+        request.setAttribute(OpenApiPrincipal.ATTRIBUTE,
+                new OpenApiPrincipal(application.getId(), application.getInstId()));
+        request.setAttribute(OpenApiTenant.INST_ID_ATTRIBUTE, application.getInstId());
         return true;
     }
 
-    private boolean matches(ApplicationCredential credential) {
+    private Apps authenticate(ApplicationCredential credential) {
         Apps application = appsService.get(credential.appId());
         if (application == null || application.getStatus() != ConstsStatus.ACTIVE) {
-            return false;
+            return null;
         }
         String storedSecret;
         try {
@@ -60,14 +65,15 @@ public class RestApiAuthenticationInterceptor implements HandlerInterceptor {
         } catch (RuntimeException exception) {
             LOGGER.error("Application secret could not be decoded: appId={}",
                     credential.appId(), exception);
-            return false;
+            return null;
         }
-        if (storedSecret == null) {
-            return false;
+        if (storedSecret == null
+                || !MessageDigest.isEqual(
+                        storedSecret.getBytes(StandardCharsets.UTF_8),
+                        credential.secret().getBytes(StandardCharsets.UTF_8))) {
+            return null;
         }
-        return MessageDigest.isEqual(
-                storedSecret.getBytes(StandardCharsets.UTF_8),
-                credential.secret().getBytes(StandardCharsets.UTF_8));
+        return application;
     }
 
     private static ApplicationCredential parse(String header) {

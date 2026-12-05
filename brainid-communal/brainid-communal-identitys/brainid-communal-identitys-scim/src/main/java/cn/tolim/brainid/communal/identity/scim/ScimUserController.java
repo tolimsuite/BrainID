@@ -1,6 +1,8 @@
 package cn.tolim.brainid.communal.identity.scim;
 
 import cn.tolim.brainid.communal.core.constant.auth.ConstsStatus;
+import cn.tolim.brainid.communal.core.error.NotFoundException;
+import jakarta.servlet.http.HttpServletRequest;
 import cn.tolim.brainid.communal.data.idm.entity.Groups;
 import cn.tolim.brainid.communal.data.idm.entity.UserInfo;
 import cn.tolim.brainid.communal.data.idm.service.GroupsService;
@@ -33,51 +35,76 @@ public class ScimUserController {
 
     @GetMapping(value = "/{id}")
     public ScimUser get(@PathVariable String id,
-                        @RequestParam(required = false) String attributes) {
+                        @RequestParam(required = false) String attributes,
+                        HttpServletRequest request) {
         _logger.debug("ScimUser id {} , attributes {}", id, attributes);
         UserInfo userInfo = userInfoService.get(id);
-        ScimUser scimUser = userInfo2ScimUser(userInfo);
-        return scimUser;
+        if (userInfo == null
+                || !OpenApiTenant.require(request).equals(userInfo.getInstId())) {
+            throw new NotFoundException("SCIM_USER_NOT_FOUND",
+                    "User was not found: " + id);
+        }
+        return userInfo2ScimUser(userInfo);
     }
 
     @PostMapping
     public ScimUser create(@RequestBody ScimUser user,
                            @RequestParam(required = false) String attributes,
+                           HttpServletRequest request,
                            UriComponentsBuilder builder) throws IOException {
         _logger.debug("ScimUser {} , attributes {}", user, attributes);
         UserInfo userInfo = scimUser2UserInfo(user);
+        userInfo.setInstId(OpenApiTenant.require(request));
         userInfoService.insert(userInfo);
-        return get(userInfo.getId(), attributes);
+        return get(userInfo.getId(), attributes, request);
     }
 
     @PutMapping(value = "/{id}")
     public ScimUser replace(@PathVariable String id,
                             @RequestBody ScimUser user,
-                            @RequestParam(required = false) String attributes)
+                            @RequestParam(required = false) String attributes,
+                            HttpServletRequest request)
             throws IOException {
         _logger.debug("ScimUser {} , attributes {}", user, attributes);
+        UserInfo existing = userInfoService.get(id);
+        if (existing == null
+                || !OpenApiTenant.require(request).equals(existing.getInstId())) {
+            throw new NotFoundException("SCIM_USER_NOT_FOUND",
+                    "User was not found: " + id);
+        }
         UserInfo userInfo = scimUser2UserInfo(user);
+        userInfo.setId(id);
+        userInfo.setInstId(existing.getInstId());
         userInfoService.update(userInfo);
-        return get(id, attributes);
+        return get(id, attributes, request);
     }
 
     @DeleteMapping(value = "/{id}")
     @ResponseStatus(HttpStatus.OK)
-    public void delete(@PathVariable final String id) {
+    public void delete(@PathVariable final String id, HttpServletRequest request) {
         _logger.debug("ScimUser id {} ", id);
+        UserInfo existing = userInfoService.get(id);
+        if (existing == null
+                || !OpenApiTenant.require(request).equals(existing.getInstId())) {
+            throw new NotFoundException("SCIM_USER_NOT_FOUND",
+                    "User was not found: " + id);
+        }
         userInfoService.delete(id);
     }
 
     @GetMapping
-    public ScimSearchResult<ScimUser> searchWithGet(@ModelAttribute ScimParameters requestParameters) {
-        return searchWithPost(requestParameters);
+    public ScimSearchResult<ScimUser> searchWithGet(@ModelAttribute ScimParameters requestParameters,
+                                                    HttpServletRequest request) {
+        return searchWithPost(requestParameters, request);
     }
 
     @PostMapping(value = "/.search")
-    public ScimSearchResult<ScimUser> searchWithPost(@ModelAttribute ScimParameters requestParameters) {
+    public ScimSearchResult<ScimUser> searchWithPost(@ModelAttribute ScimParameters requestParameters,
+                                                     HttpServletRequest request) {
         requestParameters.parse();
         _logger.debug("requestParameters {} ", requestParameters);
         UserInfo queryModel = new UserInfo();
+        queryModel.setInstId(OpenApiTenant.require(request));
         queryModel.setPageSize(requestParameters.getCount());
         queryModel.calculate(requestParameters.getStartIndex());
 
