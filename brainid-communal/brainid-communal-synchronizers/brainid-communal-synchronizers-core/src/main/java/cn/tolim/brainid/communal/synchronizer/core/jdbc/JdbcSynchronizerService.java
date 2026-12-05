@@ -2,6 +2,7 @@ package cn.tolim.brainid.communal.synchronizer.core.jdbc;
 
 import cn.tolim.brainid.communal.data.synchronizer.entity.Synchronizers;
 import cn.tolim.brainid.communal.synchronizer.core.contract.ISynchronizerService;
+import cn.tolim.brainid.communal.synchronizer.core.contract.SyncMode;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -32,6 +33,21 @@ public class JdbcSynchronizerService implements ISynchronizerService {
         jdbcUsersService.setSynchronizer(synchronizer);
         jdbcUsersService.sync();
 
+    }
+
+    @Override
+    public void setSyncMode(SyncMode syncMode) {
+        jdbcUsersService.setSyncMode(syncMode);
+    }
+
+    @Override
+    public void setIncrementalCheckpoint(String lastValue) {
+        jdbcUsersService.setIncrementalCheckpoint(lastValue);
+    }
+
+    @Override
+    public String checkpointAfterRun() {
+        return jdbcUsersService.checkpointAfterRun();
     }
 
     public void setJdbcUsersService(JdbcUsersService jdbcUsersService) {

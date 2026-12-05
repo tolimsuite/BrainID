@@ -9,25 +9,39 @@ import cn.tolim.brainid.communal.crypto.password.PasswordReciprocal;
 import cn.tolim.brainid.communal.data.app.entity.Connectors;
 import cn.tolim.brainid.communal.data.app.service.ConnectorsService;
 import cn.tolim.brainid.communal.data.idm.entity.UserInfo;
+import cn.tolim.brainid.communal.data.syncclient.SyncCheckpoint;
+import cn.tolim.brainid.communal.data.syncclient.SyncCheckpointRepository;
+import cn.tolim.brainid.communal.data.syncclient.SyncCheckpointResource;
+import cn.tolim.brainid.communal.data.syncclient.SyncRunReportRepository;
 import cn.tolim.brainid.communal.data.synchronizer.entity.SynchroAssociation;
 import cn.tolim.brainid.communal.data.synchronizer.entity.Synchronizers;
 import cn.tolim.brainid.communal.data.synchronizer.service.SynchroAssociationService;
 import cn.tolim.brainid.communal.data.synchronizer.service.SynchronizersService;
 import cn.tolim.brainid.communal.synchronizer.core.contract.ISynchronizerService;
+import cn.tolim.brainid.communal.synchronizer.core.contract.SyncMode;
 import org.apache.commons.lang3.StringUtils;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import org.springframework.context.ApplicationContext;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import java.time.Clock;
+import java.time.Instant;
+import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Date;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.locks.ReentrantLock;
 
 @Service
 public class SynchronizationApplicationService {
+
+    private static final Logger LOGGER =
+            LoggerFactory.getLogger(SynchronizationApplicationService.class);
 
     private final Map<String, ReentrantLock> executionLocks = new ConcurrentHashMap<>();
 
@@ -37,6 +51,9 @@ public class SynchronizationApplicationService {
     private final ApplicationContext applicationContext;
     private final PasswordReciprocal passwordReciprocal;
     private final AdminDtoMapper dtoMapper;
+    private final SyncCheckpointRepository checkpointRepository;
+    private final SyncRunReportRepository reportRepository;
+    private final Clock clock;
 
     public SynchronizationApplicationService(
             ConnectorsService connectorsService,
@@ -44,13 +61,19 @@ public class SynchronizationApplicationService {
             SynchronizersService synchronizersService,
             ApplicationContext applicationContext,
             PasswordReciprocal passwordReciprocal,
-            AdminDtoMapper dtoMapper) {
+            AdminDtoMapper dtoMapper,
+            SyncCheckpointRepository checkpointRepository,
+            SyncRunReportRepository reportRepository,
+            Clock clock) {
         this.connectorsService = connectorsService;
         this.synchroAssociationService = synchroAssociationService;
         this.synchronizersService = synchronizersService;
         this.applicationContext = applicationContext;
         this.passwordReciprocal = passwordReciprocal;
         this.dtoMapper = dtoMapper;
+        this.checkpointRepository = checkpointRepository;
+        this.reportRepository = reportRepository;
+        this.clock = clock;
     }
 
     public PageResult<SynchronizationViews.Connector> connectors(
@@ -256,7 +279,148 @@ public class SynchronizationApplicationService {
     }
 
     @Transactional(rollbackFor = Exception.class)
-    public void execute(String ids, UserInfo currentUser) {
+    public SynchronizationViews.SyncRunResponse execute(String ids, String mode,
+                                                        UserInfo currentUser) {
+        SyncMode syncMode = parseMode(mode);
+        List<SynchronizationViews.SynchronizerRun> runs = new ArrayList<>();
+        for (String id : parseSynchronizerIds(ids)) {
+            runs.add(runSynchronizer(requireSynchronizer(id, currentUser), syncMode));
+        }
+        return new SynchronizationViews.SyncRunResponse(runs);
+    }
+
+    public void runRealtimeIncremental() {
+        for (Synchronizers synchronizer : synchronizersService.find("status = '1'")) {
+            try {
+                runSynchronizer(loadSynchronizer(synchronizer.getId(),
+                        synchronizer.getInstId()), SyncMode.INCREMENTAL);
+            } catch (Exception exception) {
+                LOGGER.warn("Realtime incremental synchronization failed for synchronizer {}",
+                        synchronizer.getId(), exception);
+            }
+        }
+    }
+
+    public SynchronizationViews.SyncCheckpointList checkpoints(String synchronizerId,
+                                                               UserInfo currentUser) {
+        requireSynchronizer(synchronizerId, currentUser);
+        List<SynchronizationViews.SyncCheckpointView> checkpoints =
+                checkpointRepository.list(currentUser.getInstId(), synchronizerId)
+                        .stream()
+                        .map(SynchronizationApplicationService::checkpointView)
+                        .toList();
+        return new SynchronizationViews.SyncCheckpointList(synchronizerId, checkpoints);
+    }
+
+    public void deleteCheckpoint(String synchronizerId, String resource,
+                                 UserInfo currentUser) {
+        requireSynchronizer(synchronizerId, currentUser);
+        SyncCheckpointResource checkpointResource = parseCheckpointResource(resource);
+        if (!checkpointRepository.delete(currentUser.getInstId(),
+                synchronizerId, checkpointResource)) {
+            throw new NotFoundException("SYNC_CHECKPOINT_NOT_FOUND",
+                    "Synchronization checkpoint was not found: " + resource);
+        }
+    }
+
+    private SynchronizationViews.SynchronizerRun runSynchronizer(
+            Synchronizers synchronizer, SyncMode mode) {
+        String serviceName = synchronizer.getService();
+        ISynchronizerService service = resolveService(serviceName);
+        ReentrantLock lock = executionLocks.computeIfAbsent(
+                serviceName, ignored -> new ReentrantLock());
+        if (!lock.tryLock()) {
+            throw new ConflictException("SYNCHRONIZER_RUNNING",
+                    "Synchronizer execution is already running: " + serviceName);
+        }
+        try {
+            service.setSynchronizer(synchronizer);
+            service.setSyncMode(mode);
+            service.setIncrementalCheckpoint(mode == SyncMode.INCREMENTAL
+                    ? checkpointValue(synchronizer, SyncCheckpointResource.USERS) : null);
+            Instant startedAt = clock.instant();
+            long usersBefore = mode == SyncMode.MIGRATION
+                    ? reportRepository.countUsers(synchronizer.getInstId()) : 0L;
+            long groupsBefore = mode == SyncMode.MIGRATION
+                    ? reportRepository.countGroups(synchronizer.getInstId()) : 0L;
+            service.sync();
+            Instant finishedAt = clock.instant();
+            String checkpoint = saveCheckpoints(service, synchronizer, mode, startedAt, finishedAt);
+            SynchronizationViews.MigrationReport report = mode == SyncMode.MIGRATION
+                    ? migrationReport(synchronizer, startedAt, finishedAt,
+                    usersBefore, groupsBefore)
+                    : null;
+            return new SynchronizationViews.SynchronizerRun(
+                    synchronizer.getId(), mode.name(), checkpoint, report);
+        } catch (Exception exception) {
+            throw new ConflictException("SYNCHRONIZER_FAILED",
+                    "Synchronizer execution failed", exception);
+        } finally {
+            // the shared bean also serves the cron job, which keeps the full synchronization
+            service.setSyncMode(SyncMode.FULL);
+            service.setIncrementalCheckpoint(null);
+            service.setSynchronizer(null);
+            lock.unlock();
+        }
+    }
+
+    private String saveCheckpoints(ISynchronizerService service, Synchronizers synchronizer,
+                                   SyncMode mode, Instant startedAt, Instant finishedAt) {
+        if (mode == SyncMode.MIGRATION) {
+            // A migration reads the whole directory, so it must not move the incremental positions.
+            return null;
+        }
+        String instId = synchronizer.getInstId();
+        String syncId = synchronizer.getId();
+        String usersCheckpoint = mode == SyncMode.INCREMENTAL
+                ? service.checkpointAfterRun() : null;
+        // A provider without a delta position falls back to a full run, which only saw rows that
+        // existed when the run started, so the start instant is the next safe resume point.
+        String usersValue = StringUtils.isNotBlank(usersCheckpoint)
+                ? usersCheckpoint : startedAt.toString();
+        checkpointRepository.save(instId, syncId, SyncCheckpointResource.USERS,
+                usersValue, finishedAt);
+        checkpointRepository.save(instId, syncId, SyncCheckpointResource.ORGS,
+                startedAt.toString(), finishedAt);
+        return usersValue;
+    }
+
+    private SynchronizationViews.MigrationReport migrationReport(
+            Synchronizers synchronizer, Instant startedAt, Instant finishedAt,
+            long usersBefore, long groupsBefore) {
+        String instId = synchronizer.getInstId();
+        long usersAfter = reportRepository.countUsers(instId);
+        long groupsAfter = reportRepository.countGroups(instId);
+        long processed = reportRepository.countProcessedObjects(
+                instId, synchronizer.getId(), startedAt);
+        int created = (int) Math.max(0L,
+                usersAfter - usersBefore + groupsAfter - groupsBefore);
+        // migration only upserts, so every processed object that was not created was updated
+        int updated = (int) Math.max(0L, processed - created);
+        int skipped = 0;
+        int failed = 0;
+        reportRepository.recordMigrationSummary(instId, synchronizer.getId(),
+                synchronizer.getName(), created, updated, skipped, failed, finishedAt);
+        return new SynchronizationViews.MigrationReport(created, updated, skipped, failed);
+    }
+
+    private String checkpointValue(Synchronizers synchronizer,
+                                   SyncCheckpointResource resource) {
+        SyncCheckpoint checkpoint = checkpointRepository.find(
+                synchronizer.getInstId(), synchronizer.getId(), resource);
+        return checkpoint == null ? null : checkpoint.lastValue();
+    }
+
+    private static SynchronizationViews.SyncCheckpointView checkpointView(
+            SyncCheckpoint checkpoint) {
+        return new SynchronizationViews.SyncCheckpointView(
+                checkpoint.id(),
+                checkpoint.resource().name(),
+                checkpoint.lastValue(),
+                checkpoint.updateDate());
+    }
+
+    private List<String> parseSynchronizerIds(String ids) {
         List<String> synchronizerIds = Arrays.stream(ids.split(","))
                 .map(String::trim)
                 .filter(StringUtils::isNotBlank)
@@ -265,40 +429,43 @@ public class SynchronizationApplicationService {
             throw new ValidationException("SYNCHRONIZER_ID_REQUIRED",
                     "At least one synchronizer id is required");
         }
-        List<Synchronizers> synchronizers = synchronizerIds.stream()
-                .map(id -> requireSynchronizer(id, currentUser))
-                .toList();
-        for (Synchronizers synchronizer : synchronizers) {
-            String serviceName = synchronizer.getService();
-            ISynchronizerService service = resolveService(serviceName);
-            ReentrantLock lock = executionLocks.computeIfAbsent(
-                    serviceName, ignored -> new ReentrantLock());
-            if (!lock.tryLock()) {
-                throw new ConflictException("SYNCHRONIZER_RUNNING",
-                        "Synchronizer execution is already running: " + serviceName);
-            }
-            try {
-                service.setSynchronizer(synchronizer);
-                service.sync();
-            } catch (Exception exception) {
-                throw new ConflictException("SYNCHRONIZER_FAILED",
-                        "Synchronizer execution failed", exception);
-            } finally {
-                service.setSynchronizer(null);
-                lock.unlock();
-            }
-        }
-
+        return synchronizerIds;
     }
 
-    private Synchronizers requireSynchronizer(String id, UserInfo currentUser) {
-        Synchronizers source = synchronizersService.get(id, currentUser.getInstId());
+    private static SyncMode parseMode(String mode) {
+        if (mode == null || mode.isBlank()) {
+            return SyncMode.FULL;
+        }
+        try {
+            return SyncMode.valueOf(mode.trim().toUpperCase(Locale.ROOT));
+        } catch (IllegalArgumentException exception) {
+            throw new ValidationException("SYNC_MODE_INVALID",
+                    "Unsupported synchronization mode: " + mode, exception);
+        }
+    }
+
+    private static SyncCheckpointResource parseCheckpointResource(String resource) {
+        try {
+            return SyncCheckpointResource.valueOf(resource.trim().toUpperCase(Locale.ROOT));
+        } catch (IllegalArgumentException exception) {
+            throw new ValidationException("SYNC_CHECKPOINT_RESOURCE_INVALID",
+                    "Unsupported synchronization checkpoint resource: " + resource,
+                    exception);
+        }
+    }
+
+    private Synchronizers loadSynchronizer(String id, String instId) {
+        Synchronizers source = synchronizersService.get(id, instId);
         if (source == null) {
             throw new NotFoundException("SYNCHRONIZER_NOT_FOUND",
                     "Synchronizer was not found: " + id);
         }
         source.setCredentials(decode(source.getCredentials()));
         return source;
+    }
+
+    private Synchronizers requireSynchronizer(String id, UserInfo currentUser) {
+        return loadSynchronizer(id, currentUser.getInstId());
     }
 
     private ISynchronizerService resolveService(String serviceName) {

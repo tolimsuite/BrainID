@@ -2,6 +2,7 @@ package cn.tolim.brainid.communal.synchronizer.core.ldap.sync;
 
 import cn.tolim.brainid.communal.data.synchronizer.entity.Synchronizers;
 import cn.tolim.brainid.communal.synchronizer.core.contract.ISynchronizerService;
+import cn.tolim.brainid.communal.synchronizer.core.contract.SyncMode;
 import cn.tolim.brainid.communal.synchronizer.core.ldap.LdapUtils;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -50,6 +51,21 @@ public class LdapSynchronizerService implements ISynchronizerService {
 
     public LdapUsersService getLdapUsersService() {
         return ldapUsersService;
+    }
+
+    @Override
+    public void setSyncMode(SyncMode syncMode) {
+        ldapUsersService.setSyncMode(syncMode);
+    }
+
+    @Override
+    public void setIncrementalCheckpoint(String lastValue) {
+        ldapUsersService.setIncrementalCheckpoint(lastValue);
+    }
+
+    @Override
+    public String checkpointAfterRun() {
+        return ldapUsersService.checkpointAfterRun();
     }
 
     public void setLdapUsersService(LdapUsersService ldapUsersService) {

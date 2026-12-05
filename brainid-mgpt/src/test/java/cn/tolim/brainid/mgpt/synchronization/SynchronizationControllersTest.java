@@ -133,13 +133,43 @@ class SynchronizationControllersTest {
     void missingSynchronizerServiceReturnsSafeNotFoundProblem() throws Exception {
         doThrow(new NotFoundException("SYNCHRONIZER_SERVICE_NOT_FOUND",
                 "Synchronizer service was not found"))
-                .when(service).execute(eq("missing"), any());
+                .when(service).execute(eq("missing"), any(), any());
 
         synchronizers.perform(post("/config/synchronizers/synchr?id=missing"))
                 .andExpect(status().isNotFound())
                 .andExpect(jsonPath("$.status").value(404))
                 .andExpect(jsonPath("$.code").value("SYNCHRONIZER_SERVICE_NOT_FOUND"))
                 .andExpect(jsonPath("$.exception").doesNotExist());
+    }
+
+    @Test
+    void synchronizerRunAcceptsModeAndReturnsReports() throws Exception {
+        when(service.execute(eq("sync-1"), any(), any())).thenReturn(
+                new SynchronizationViews.SyncRunResponse(List.of(
+                        new SynchronizationViews.SynchronizerRun(
+                                "sync-1", "MIGRATION", "2026-01-02T03:04:05Z",
+                                new SynchronizationViews.MigrationReport(2, 3, 0, 0)))));
+
+        synchronizers.perform(post("/config/synchronizers/synchr?id=sync-1&mode=MIGRATION"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.runs[0].mode").value("MIGRATION"))
+                .andExpect(jsonPath("$.data.runs[0].report.created").value(2))
+                .andExpect(jsonPath("$.data.runs[0].report.updated").value(3));
+    }
+
+    @Test
+    void synchronizerCheckpointsAreListedAndDeleted() throws Exception {
+        when(service.checkpoints(eq("sync-1"), any())).thenReturn(
+                new SynchronizationViews.SyncCheckpointList("sync-1", List.of(
+                        new SynchronizationViews.SyncCheckpointView(
+                                "checkpoint-1", "USERS", "2026-01-02T03:04:05Z", null))));
+
+        synchronizers.perform(get("/config/synchronizers/sync-1/checkpoints"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.synchronizerId").value("sync-1"))
+                .andExpect(jsonPath("$.checkpoints[0].resource").value("USERS"));
+        synchronizers.perform(delete("/config/synchronizers/sync-1/checkpoints/USERS"))
+                .andExpect(status().isNoContent());
     }
 
     private static MockMvc mvc(Object controller,
@@ -163,7 +193,7 @@ class SynchronizationControllersTest {
                 "0 0/30 * * * ?", "ldap://example.test", null,
                 "cn=admin", "cipher", null, null, null, null,
                 null, null, null, null, null, null, null, null, null,
-                "1", "ldapSynchronizerService", "inst-1", "BrainID");
+                "1", "ldapSynchronizerService", "inst-1", "BrainID", null);
     }
 
     private static SynchronizationViews.SyncMapping sampleMapping() {

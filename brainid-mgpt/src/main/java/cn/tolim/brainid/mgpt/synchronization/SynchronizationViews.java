@@ -1,6 +1,8 @@
 package cn.tolim.brainid.mgpt.synchronization;
 
+import java.time.Instant;
 import java.util.Date;
+import java.util.List;
 
 public final class SynchronizationViews {
 
@@ -54,7 +56,8 @@ public final class SynchronizationViews {
             String status,
             String service,
             String instId,
-            String instName) {
+            String instName,
+            String incrementalColumn) {
     }
 
     public record SyncMapping(
@@ -72,5 +75,35 @@ public final class SynchronizationViews {
             Long updateUser,
             Date updateTime,
             String instId) {
+    }
+
+    public record SyncCheckpointView(
+            String id,
+            String resource,
+            String lastValue,
+            Instant updateDate) {
+    }
+
+    public record SyncCheckpointList(
+            String synchronizerId,
+            List<SyncCheckpointView> checkpoints) {
+    }
+
+    public record MigrationReport(
+            int created,
+            int updated,
+            int skipped,
+            int failed) {
+    }
+
+    public record SynchronizerRun(
+            String synchronizerId,
+            String mode,
+            String usersCheckpoint,
+            MigrationReport report) {
+    }
+
+    public record SyncRunResponse(
+            List<SynchronizerRun> runs) {
     }
 }

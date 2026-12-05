@@ -2,6 +2,7 @@ package cn.tolim.brainid.communal.synchronizer.core.activedirectory;
 
 import cn.tolim.brainid.communal.data.synchronizer.entity.Synchronizers;
 import cn.tolim.brainid.communal.synchronizer.core.contract.ISynchronizerService;
+import cn.tolim.brainid.communal.synchronizer.core.contract.SyncMode;
 import cn.tolim.brainid.communal.synchronizer.core.ldap.activedirectory.ActiveDirectoryUtils;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -48,6 +49,21 @@ public class ActiveDirectorySynchronizerService implements ISynchronizerService 
 
     public ActiveDirectoryUsersService getActiveDirectoryUsersService() {
         return activeDirectoryUsersService;
+    }
+
+    @Override
+    public void setSyncMode(SyncMode syncMode) {
+        activeDirectoryUsersService.setSyncMode(syncMode);
+    }
+
+    @Override
+    public void setIncrementalCheckpoint(String lastValue) {
+        activeDirectoryUsersService.setIncrementalCheckpoint(lastValue);
+    }
+
+    @Override
+    public String checkpointAfterRun() {
+        return activeDirectoryUsersService.checkpointAfterRun();
     }
 
     public void setActiveDirectoryUsersService(ActiveDirectoryUsersService activeDirectoryUsersService) {
