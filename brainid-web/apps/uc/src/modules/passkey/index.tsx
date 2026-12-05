@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 
-import { KeyRoundIcon, PlusIcon, Trash2Icon } from 'lucide-react';
+import { KeyRoundIcon, PencilIcon, PlusIcon, Trash2Icon } from 'lucide-react';
 
 import {
   Button,
@@ -9,9 +9,17 @@ import {
   CardDescription,
   CardHeader,
   CardTitle,
+  Dialog,
+  DialogContent,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+  Input,
   Skeleton,
   toast
 } from '@brainid/share-ui';
+
+import { ConfirmDialog } from '../../components/confirm-dialog';
 
 import { UcShell } from '../../components/uc-shell';
 import { useI18n } from '../../i18n';
@@ -68,6 +76,9 @@ export function PasskeyPage() {
   const [passkeys, setPasskeys] = useState<PasskeyView[] | null>(null);
   const [disabled, setDisabled] = useState(false);
   const [busy, setBusy] = useState(false);
+  const [renaming, setRenaming] = useState<PasskeyView | null>(null);
+  const [renameValue, setRenameValue] = useState('');
+  const [deleting, setDeleting] = useState<PasskeyView | null>(null);
 
   async function load() {
     try {
@@ -121,7 +132,8 @@ export function PasskeyPage() {
   }
 
   async function remove(passkey: PasskeyView) {
-    if (!window.confirm(`${t('passkey.delete')} ${passkey.displayName ?? passkey.credentialId}?`)) {
+    setDeleting(null);
+    if (!passkey.credentialId) {
       return;
     }
     try {
@@ -130,6 +142,20 @@ export function PasskeyPage() {
       await load();
     } catch (error) {
       toast.error(describeError(error, t('passkey.failed')), { id: 'passkey-delete' });
+    }
+  }
+
+  async function rename() {
+    if (!renaming?.credentialId || !renameValue.trim()) {
+      return;
+    }
+    try {
+      await ucApi.passkeyRename(renaming.credentialId, renameValue.trim());
+      setRenaming(null);
+      toast.success(t('passkey.renamed'), { id: 'passkey-rename' });
+      await load();
+    } catch (error) {
+      toast.error(describeError(error, t('passkey.failed')), { id: 'passkey-rename' });
     }
   }
 
@@ -166,15 +192,29 @@ export function PasskeyPage() {
                       </p>
                     </div>
                   </div>
-                  <Button
-                    type="button"
-                    variant="ghost"
-                    size="sm"
-                    aria-label={t('passkey.delete')}
-                    onClick={() => void remove(passkey)}
-                  >
-                    <Trash2Icon className="size-4" />
-                  </Button>
+                  <div className="flex items-center gap-1">
+                    <Button
+                      type="button"
+                      variant="ghost"
+                      size="sm"
+                      aria-label={t('passkey.rename')}
+                      onClick={() => {
+                        setRenaming(passkey);
+                        setRenameValue(passkey.displayName ?? '');
+                      }}
+                    >
+                      <PencilIcon className="size-4" />
+                    </Button>
+                    <Button
+                      type="button"
+                      variant="ghost"
+                      size="sm"
+                      aria-label={t('passkey.delete')}
+                      onClick={() => setDeleting(passkey)}
+                    >
+                      <Trash2Icon className="size-4" />
+                    </Button>
+                  </div>
                 </li>
               ))}
             </ul>
@@ -187,6 +227,39 @@ export function PasskeyPage() {
           ) : null}
         </CardContent>
       </Card>
+
+      <Dialog open={renaming !== null} onOpenChange={(open) => !open && setRenaming(null)}>
+        <DialogContent className="max-w-sm">
+          <DialogHeader>
+            <DialogTitle>{t('passkey.rename')}</DialogTitle>
+          </DialogHeader>
+          <Input
+            value={renameValue}
+            onChange={(event) => setRenameValue(event.target.value)}
+            maxLength={100}
+            autoFocus
+          />
+          <DialogFooter>
+            <Button type="button" variant="outline" onClick={() => setRenaming(null)}>
+              {t('common.cancel')}
+            </Button>
+            <Button type="button" disabled={!renameValue.trim()} onClick={() => void rename()}>
+              {t('common.save')}
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+
+      <ConfirmDialog
+        open={deleting !== null}
+        title={t('passkey.delete')}
+        description={deleting?.displayName ?? deleting?.credentialId}
+        confirmLabel={t('passkey.delete')}
+        cancelLabel={t('common.cancel')}
+        destructive
+        onConfirm={() => deleting && void remove(deleting)}
+        onOpenChange={(open) => !open && setDeleting(null)}
+      />
     </UcShell>
   );
 }

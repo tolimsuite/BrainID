@@ -2530,9 +2530,13 @@ const server = http.createServer(async (request, response) => {
     response.end();
     return;
   }
+  if (/\/uc\/oauth\/approval\/[^/]+$/.test(path) && request.method === 'POST') {
+    return send(JSON.stringify('http://localhost:4201/done'));
+  }
   if (/\/uc\/oauth\/approval\/[^/]+$/.test(path)) {
     return send(JSON.stringify({
-      clientId: 'demo-app', appName: 'Demo App', iconBase64: null, scopes: ['openid', 'profile']
+      clientId: 'demo-app', appName: 'Demo App', iconBase64: null,
+      scopes: ['openid', 'profile'], approvalPrompt: 'force'
     }));
   }
   if (path.endsWith('/login/get')) {
@@ -2548,10 +2552,12 @@ const server = http.createServer(async (request, response) => {
     return send(envelope({ image: '', state: 'mock-state' }));
   }
   if (path.endsWith('/login/signin')) {
-    return send(envelope(token()));
+    return send(envelope(token(
+      payload.username === 'mfa' ? { twoFactor: 1, token: 'pending-token' } : {}
+    )));
   }
   if (path.endsWith('/login/mfa')) {
-    return send(failure('MFA_NOT_ENABLED'));
+    return send(envelope(token()));
   }
   if (path.endsWith('/login/congress')) {
     const audience = (url.searchParams.get('audience') ?? 'MANAGEMENT').toUpperCase();

@@ -1,6 +1,6 @@
 export { EChart } from './components/charts/echart';
 export type { EChartProps } from './components/charts/echart';
-export { ThemeProvider } from 'next-themes';
+export { ThemeProvider, useTheme } from 'next-themes';
 export { DateRangePicker } from './components/date-range-picker';
 export type { DateRangePickerProps, DateRangeValue } from './components/date-range-picker';
 export { NavigationProgress } from './components/navigation-progress';

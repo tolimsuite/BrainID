@@ -16,6 +16,7 @@
 
 export interface OauthApprovalView {
     'appName'?: string;
+    'approvalPrompt'?: string;
     'clientId'?: string;
     'iconBase64'?: string;
     'scopes'?: Array<string>;

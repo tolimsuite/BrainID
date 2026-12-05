@@ -22,6 +22,10 @@ import { DUMMY_BASE_URL, assertParamExists, setApiKeyToObject, setBasicAuthToObj
 // @ts-ignore
 import { BASE_PATH, COLLECTION_FORMATS, type RequestArgs, BaseAPI, RequiredError, operationServerMap } from '../base';
 // @ts-ignore
+import type { ApprovalSubmit } from '../models';
+// @ts-ignore
+import type { AvatarUpdate } from '../models';
+// @ts-ignore
 import type { MfaBind } from '../models';
 // @ts-ignore
 import type { MfaSetup } from '../models';
@@ -46,6 +50,57 @@ import type { UserInfo } from '../models';
  */
 export const UCApiAxiosParamCreator = function (configuration?: Configuration) {
     return {
+        /**
+         *
+         * @param {string} oauthApproval
+         * @param {UserInfo} currentUser
+         * @param {ApprovalSubmit} approvalSubmit
+         * @param {*} [options] Override http request option.
+         * @throws {RequiredError}
+         */
+        ucApprovalSubmit: async (oauthApproval: string, currentUser: UserInfo, approvalSubmit: ApprovalSubmit, options: RawAxiosRequestConfig = {}): Promise<RequestArgs> => {
+            // verify required parameter 'oauthApproval' is not null or undefined
+            assertParamExists('ucApprovalSubmit', 'oauthApproval', oauthApproval)
+            // verify required parameter 'currentUser' is not null or undefined
+            assertParamExists('ucApprovalSubmit', 'currentUser', currentUser)
+            // verify required parameter 'approvalSubmit' is not null or undefined
+            assertParamExists('ucApprovalSubmit', 'approvalSubmit', approvalSubmit)
+            const localVarPath = `/apis/brainid.tolim.cn/v1alpha1/uc/oauth/approval/{oauthApproval}`
+                .replace('{oauthApproval}', encodeURIComponent(String(oauthApproval)));
+            // use dummy base URL string because the URL constructor only accepts absolute URLs.
+            const localVarUrlObj = new URL(localVarPath, DUMMY_BASE_URL);
+            let baseOptions;
+            if (configuration) {
+                baseOptions = configuration.baseOptions;
+            }
+
+            const localVarRequestOptions = { method: 'POST', ...baseOptions, ...options};
+            const localVarHeaderParameter = {} as any;
+            const localVarQueryParameter = {} as any;
+
+            if (currentUser !== undefined) {
+                if (typeof currentUser === 'object' && currentUser !== null && !Array.isArray(currentUser)) {
+                    for (const [key, value] of Object.entries(currentUser)) {
+                        localVarQueryParameter[key] = value;
+                    }
+                } else {
+                    localVarQueryParameter['currentUser'] = currentUser;
+                }
+            }
+
+            localVarHeaderParameter['Content-Type'] = 'application/json';
+            localVarHeaderParameter['Accept'] = '*/*';
+
+            setSearchParams(localVarUrlObj, localVarQueryParameter);
+            let headersFromBaseOptions = baseOptions && baseOptions.headers ? baseOptions.headers : {};
+            localVarRequestOptions.headers = {...localVarHeaderParameter, ...headersFromBaseOptions, ...options.headers};
+            localVarRequestOptions.data = serializeDataIfNeeded(approvalSubmit, localVarRequestOptions, configuration)
+
+            return {
+                url: toPathString(localVarUrlObj),
+                options: localVarRequestOptions,
+            };
+        },
         /**
          *
          * @summary 双因素认证状态
@@ -309,6 +364,54 @@ export const UCApiAxiosParamCreator = function (configuration?: Configuration) {
             let headersFromBaseOptions = baseOptions && baseOptions.headers ? baseOptions.headers : {};
             localVarRequestOptions.headers = {...localVarHeaderParameter, ...headersFromBaseOptions, ...options.headers};
             localVarRequestOptions.data = serializeDataIfNeeded(passwordChange, localVarRequestOptions, configuration)
+
+            return {
+                url: toPathString(localVarUrlObj),
+                options: localVarRequestOptions,
+            };
+        },
+        /**
+         *
+         * @summary 更新头像
+         * @param {UserInfo} currentUser
+         * @param {AvatarUpdate} avatarUpdate
+         * @param {*} [options] Override http request option.
+         * @throws {RequiredError}
+         */
+        ucProfileAvatarUpdate: async (currentUser: UserInfo, avatarUpdate: AvatarUpdate, options: RawAxiosRequestConfig = {}): Promise<RequestArgs> => {
+            // verify required parameter 'currentUser' is not null or undefined
+            assertParamExists('ucProfileAvatarUpdate', 'currentUser', currentUser)
+            // verify required parameter 'avatarUpdate' is not null or undefined
+            assertParamExists('ucProfileAvatarUpdate', 'avatarUpdate', avatarUpdate)
+            const localVarPath = `/apis/brainid.tolim.cn/v1alpha1/uc/profile/avatar`;
+            // use dummy base URL string because the URL constructor only accepts absolute URLs.
+            const localVarUrlObj = new URL(localVarPath, DUMMY_BASE_URL);
+            let baseOptions;
+            if (configuration) {
+                baseOptions = configuration.baseOptions;
+            }
+
+            const localVarRequestOptions = { method: 'PUT', ...baseOptions, ...options};
+            const localVarHeaderParameter = {} as any;
+            const localVarQueryParameter = {} as any;
+
+            if (currentUser !== undefined) {
+                if (typeof currentUser === 'object' && currentUser !== null && !Array.isArray(currentUser)) {
+                    for (const [key, value] of Object.entries(currentUser)) {
+                        localVarQueryParameter[key] = value;
+                    }
+                } else {
+                    localVarQueryParameter['currentUser'] = currentUser;
+                }
+            }
+
+            localVarHeaderParameter['Content-Type'] = 'application/json';
+            localVarHeaderParameter['Accept'] = '*/*';
+
+            setSearchParams(localVarUrlObj, localVarQueryParameter);
+            let headersFromBaseOptions = baseOptions && baseOptions.headers ? baseOptions.headers : {};
+            localVarRequestOptions.headers = {...localVarHeaderParameter, ...headersFromBaseOptions, ...options.headers};
+            localVarRequestOptions.data = serializeDataIfNeeded(avatarUpdate, localVarRequestOptions, configuration)
 
             return {
                 url: toPathString(localVarUrlObj),
@@ -599,6 +702,20 @@ export const UCApiFp = function(configuration?: Configuration) {
     return {
         /**
          *
+         * @param {string} oauthApproval
+         * @param {UserInfo} currentUser
+         * @param {ApprovalSubmit} approvalSubmit
+         * @param {*} [options] Override http request option.
+         * @throws {RequiredError}
+         */
+        async ucApprovalSubmit(oauthApproval: string, currentUser: UserInfo, approvalSubmit: ApprovalSubmit, options?: RawAxiosRequestConfig): Promise<(axios?: AxiosInstance, basePath?: string) => AxiosPromise<string>> {
+            const localVarAxiosArgs = await localVarAxiosParamCreator.ucApprovalSubmit(oauthApproval, currentUser, approvalSubmit, options);
+            const localVarOperationServerIndex = configuration?.serverIndex ?? 0;
+            const localVarOperationServerBasePath = operationServerMap['UCApi.ucApprovalSubmit']?.[localVarOperationServerIndex]?.url;
+            return (axios, basePath) => createRequestFunction(localVarAxiosArgs, globalAxios, BASE_PATH, configuration)(axios, localVarOperationServerBasePath || basePath);
+        },
+        /**
+         *
          * @summary 双因素认证状态
          * @param {UserInfo} currentUser
          * @param {*} [options] Override http request option.
@@ -676,6 +793,20 @@ export const UCApiFp = function(configuration?: Configuration) {
             const localVarAxiosArgs = await localVarAxiosParamCreator.ucPasswordChange(currentUser, passwordChange, options);
             const localVarOperationServerIndex = configuration?.serverIndex ?? 0;
             const localVarOperationServerBasePath = operationServerMap['UCApi.ucPasswordChange']?.[localVarOperationServerIndex]?.url;
+            return (axios, basePath) => createRequestFunction(localVarAxiosArgs, globalAxios, BASE_PATH, configuration)(axios, localVarOperationServerBasePath || basePath);
+        },
+        /**
+         *
+         * @summary 更新头像
+         * @param {UserInfo} currentUser
+         * @param {AvatarUpdate} avatarUpdate
+         * @param {*} [options] Override http request option.
+         * @throws {RequiredError}
+         */
+        async ucProfileAvatarUpdate(currentUser: UserInfo, avatarUpdate: AvatarUpdate, options?: RawAxiosRequestConfig): Promise<(axios?: AxiosInstance, basePath?: string) => AxiosPromise<Profile>> {
+            const localVarAxiosArgs = await localVarAxiosParamCreator.ucProfileAvatarUpdate(currentUser, avatarUpdate, options);
+            const localVarOperationServerIndex = configuration?.serverIndex ?? 0;
+            const localVarOperationServerBasePath = operationServerMap['UCApi.ucProfileAvatarUpdate']?.[localVarOperationServerIndex]?.url;
             return (axios, basePath) => createRequestFunction(localVarAxiosArgs, globalAxios, BASE_PATH, configuration)(axios, localVarOperationServerBasePath || basePath);
         },
         /**
@@ -771,6 +902,15 @@ export const UCApiFactory = function (configuration?: Configuration, basePath?: 
     return {
         /**
          *
+         * @param {UCApiUcApprovalSubmitRequest} requestParameters Request parameters.
+         * @param {*} [options] Override http request option.
+         * @throws {RequiredError}
+         */
+        ucApprovalSubmit(requestParameters: UCApiUcApprovalSubmitRequest, options?: RawAxiosRequestConfig): AxiosPromise<string> {
+            return localVarFp.ucApprovalSubmit(requestParameters.oauthApproval, requestParameters.currentUser, requestParameters.approvalSubmit, options).then((request) => request(axios, basePath));
+        },
+        /**
+         *
          * @summary 双因素认证状态
          * @param {UCApiUcMfaStatusRequest} requestParameters Request parameters.
          * @param {*} [options] Override http request option.
@@ -828,6 +968,16 @@ export const UCApiFactory = function (configuration?: Configuration, basePath?: 
          */
         ucPasswordChange(requestParameters: UCApiUcPasswordChangeRequest, options?: RawAxiosRequestConfig): AxiosPromise<void> {
             return localVarFp.ucPasswordChange(requestParameters.currentUser, requestParameters.passwordChange, options).then((request) => request(axios, basePath));
+        },
+        /**
+         *
+         * @summary 更新头像
+         * @param {UCApiUcProfileAvatarUpdateRequest} requestParameters Request parameters.
+         * @param {*} [options] Override http request option.
+         * @throws {RequiredError}
+         */
+        ucProfileAvatarUpdate(requestParameters: UCApiUcProfileAvatarUpdateRequest, options?: RawAxiosRequestConfig): AxiosPromise<Profile> {
+            return localVarFp.ucProfileAvatarUpdate(requestParameters.currentUser, requestParameters.avatarUpdate, options).then((request) => request(axios, basePath));
         },
         /**
          *
@@ -893,6 +1043,17 @@ export const UCApiFactory = function (configuration?: Configuration, basePath?: 
 };
 
 /**
+ * Request parameters for ucApprovalSubmit operation in UCApi.
+ */
+export interface UCApiUcApprovalSubmitRequest {
+    readonly oauthApproval: string
+
+    readonly currentUser: UserInfo
+
+    readonly approvalSubmit: ApprovalSubmit
+}
+
+/**
  * Request parameters for ucMfaStatus operation in UCApi.
  */
 export interface UCApiUcMfaStatusRequest {
@@ -938,6 +1099,15 @@ export interface UCApiUcPasswordChangeRequest {
     readonly currentUser: UserInfo
 
     readonly passwordChange: PasswordChange
+}
+
+/**
+ * Request parameters for ucProfileAvatarUpdate operation in UCApi.
+ */
+export interface UCApiUcProfileAvatarUpdateRequest {
+    readonly currentUser: UserInfo
+
+    readonly avatarUpdate: AvatarUpdate
 }
 
 /**
@@ -994,6 +1164,16 @@ export interface UCApiUcSocialListRequest {
  * UCApi - object-oriented interface
  */
 export class UCApi extends BaseAPI {
+    /**
+     *
+     * @param {UCApiUcApprovalSubmitRequest} requestParameters Request parameters.
+     * @param {*} [options] Override http request option.
+     * @throws {RequiredError}
+     */
+    public ucApprovalSubmit(requestParameters: UCApiUcApprovalSubmitRequest, options?: RawAxiosRequestConfig) {
+        return UCApiFp(this.configuration).ucApprovalSubmit(requestParameters.oauthApproval, requestParameters.currentUser, requestParameters.approvalSubmit, options).then((request) => request(this.axios, this.basePath));
+    }
+
     /**
      *
      * @summary 双因素认证状态
@@ -1058,6 +1238,17 @@ export class UCApi extends BaseAPI {
      */
     public ucPasswordChange(requestParameters: UCApiUcPasswordChangeRequest, options?: RawAxiosRequestConfig) {
         return UCApiFp(this.configuration).ucPasswordChange(requestParameters.currentUser, requestParameters.passwordChange, options).then((request) => request(this.axios, this.basePath));
+    }
+
+    /**
+     *
+     * @summary 更新头像
+     * @param {UCApiUcProfileAvatarUpdateRequest} requestParameters Request parameters.
+     * @param {*} [options] Override http request option.
+     * @throws {RequiredError}
+     */
+    public ucProfileAvatarUpdate(requestParameters: UCApiUcProfileAvatarUpdateRequest, options?: RawAxiosRequestConfig) {
+        return UCApiFp(this.configuration).ucProfileAvatarUpdate(requestParameters.currentUser, requestParameters.avatarUpdate, options).then((request) => request(this.axios, this.basePath));
     }
 
     /**

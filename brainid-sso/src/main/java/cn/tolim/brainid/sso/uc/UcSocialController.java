@@ -109,7 +109,8 @@ public class UcSocialController extends AbstractSocialSignOnEndpoint {
         associate.setUsername(currentUser.getUsername());
         associate.setInstId(currentUser.getInstId());
         socialsAssociateService.associate(associate);
-        response.sendRedirect(ucUri.isBlank() ? baseUrl : ucUri + "/socials");
+        String target = ucUri.isBlank() ? baseUrl : ucUri;
+        response.sendRedirect(target + "/socials?social=bound");
     }
 
     @Operation(summary = "解除社交绑定", operationId = "ucSocialDelete")

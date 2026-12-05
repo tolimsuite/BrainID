@@ -12,6 +12,9 @@ public final class UcViews {
 
     public record Profile(
             String username,
+            String email,
+            String mobile,
+            String picture,
             String displayName,
             String nickName,
             String givenName,
@@ -20,6 +23,10 @@ public final class UcViews {
             String locale,
             String timeZone,
             String preferredLanguage) {
+    }
+
+    public record AvatarUpdate(
+            @NotBlank @Size(max = 300000) String image) {
     }
 
     public record ProfileUpdate(
@@ -96,6 +103,10 @@ public final class UcViews {
     public record CredentialDescriptor(String type, String id) {
     }
 
+    public record PasskeyRename(
+            @NotBlank @Size(max = 100) String displayName) {
+    }
+
     public record PasskeyRegistrationFinish(
             @NotBlank String challengeId,
             @NotBlank String credentialId,
@@ -121,6 +132,12 @@ public final class UcViews {
             String clientId,
             String appName,
             String iconBase64,
+            List<String> scopes,
+            String approvalPrompt) {
+    }
+
+    public record ApprovalSubmit(
+            boolean approved,
             List<String> scopes) {
     }
 }

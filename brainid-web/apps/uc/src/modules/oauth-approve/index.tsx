@@ -16,16 +16,16 @@ import {
 
 import { UcShell } from '../../components/uc-shell';
 import { useI18n } from '../../i18n';
-import { authClient } from '../../utils/client';
 import { describeError } from '../../utils/errors';
-import { ssoApiBaseUrl } from '../../utils/sso';
 import { ucApi, type OauthApproval } from '../../utils/uc-api';
 
 const approvalRouteApi = getRouteApi('/oauth2/approve');
-const API_PREFIX = '/apis/brainid.tolim.cn/v1alpha1';
-const APPROVAL_ENDPOINT = `${API_PREFIX}/authz/oauth/v20/authorize/approval`;
 
-type MessageEnvelope = { code: number; message?: string; data?: string };
+const scopeDescriptions: Record<string, string> = {
+  openid: 'Confirm your identity',
+  profile: 'Read your basic profile',
+  email: 'Read your email address'
+};
 
 export function OauthApprovePage() {
   const { t } = useI18n();
@@ -43,6 +43,9 @@ export function OauthApprovePage() {
         const data = await ucApi.approval(oauthApproval);
         setApproval(data);
         setSelected(new Set(data.scopes));
+        if (data.approvalPrompt === 'auto') {
+          void submit(true, new Set(data.scopes));
+        }
       } catch (error) {
         toast.error(describeError(error, t('approval.invalid')), {
           id: 'approval-load',
@@ -64,31 +67,19 @@ export function OauthApprovePage() {
     });
   }
 
-  async function submit(approved: boolean) {
+  async function submit(approved: boolean, scopeOverride?: Set<string>) {
     if (!oauthApproval || busy) {
       return;
     }
     setBusy(true);
     try {
-      const params: Record<string, string> = {
-        user_oauth_approval: String(approved)
-      };
-      if (approved) {
-        for (const scope of selected) {
-          params[`scope.${scope}`] = 'true';
-        }
-      }
-      const response = await authClient.http.post<MessageEnvelope>(
-        `${ssoApiBaseUrl()}${APPROVAL_ENDPOINT}`,
-        null,
-        { params, withCredentials: true }
-      );
-      const redirect = response.data?.data;
-      if (response.data?.code === 0 && redirect) {
+      const scopes = [...(scopeOverride ?? selected)];
+      const redirect = await ucApi.approve(oauthApproval, approved, scopes);
+      if (redirect) {
         window.location.assign(redirect);
         return;
       }
-      throw new Error(response.data?.message || 'Approval was rejected');
+      throw new Error('Approval was rejected');
     } catch (error) {
       toast.error(describeError(error, t('approval.invalid')), {
         id: 'approval-submit',
@@ -126,8 +117,11 @@ export function OauthApprovePage() {
                         checked={selected.has(scope)}
                         onCheckedChange={(checked) => toggle(scope, checked === true)}
                       />
-                      <label htmlFor={`scope-${scope}`} className="font-mono text-sm">
-                        {scope}
+                      <label htmlFor={`scope-${scope}`} className="text-sm">
+                        <span className="font-medium">{scopeDescriptions[scope] ?? scope}</span>
+                        <span className="ml-2 font-mono text-xs text-muted-foreground">
+                          {scope}
+                        </span>
                       </label>
                     </li>
                   ))}

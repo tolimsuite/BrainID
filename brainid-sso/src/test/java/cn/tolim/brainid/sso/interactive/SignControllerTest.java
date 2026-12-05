@@ -1,5 +1,7 @@
 package cn.tolim.brainid.sso.interactive;
 
+import java.text.ParseException;
+
 import cn.tolim.brainid.communal.authentication.core.SignPrincipal;
 import cn.tolim.brainid.communal.authentication.core.jwt.AuthRefreshTokenService;
 import cn.tolim.brainid.communal.authentication.core.jwt.AuthTokenService;
@@ -28,7 +30,7 @@ class SignControllerTest {
             mock(AuthRefreshTokenService.class));
 
     @Test
-    void logoutWithoutSessionSucceedsAndStillClearsRememberMeCookie() {
+    void logoutWithoutSessionSucceedsAndStillClearsRememberMeCookie() throws ParseException {
         MockHttpServletRequest request = new MockHttpServletRequest();
 
         SignViews.Envelope<Void> result = controller.logout(request);
@@ -40,7 +42,7 @@ class SignControllerTest {
     }
 
     @Test
-    void logoutTerminatesTheOnlineSessionAndInvalidatesTheHttpSession() {
+    void logoutTerminatesTheOnlineSessionAndInvalidatesTheHttpSession() throws ParseException {
         UserInfo user = new UserInfo();
         user.setId("user-1");
         user.setUsername("alice");

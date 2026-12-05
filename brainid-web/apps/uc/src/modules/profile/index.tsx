@@ -37,13 +37,16 @@ export function ProfilePage() {
   const { t } = useI18n();
   const [profile, setProfile] = useState<UcProfile | null>(null);
   const [form, setForm] = useState<ProfileForm>(emptyForm);
+  const [picture, setPicture] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
+  const [uploading, setUploading] = useState(false);
 
   useEffect(() => {
     void (async () => {
       try {
         const data = await ucApi.profile();
         setProfile(data);
+        setPicture(data.picture ?? null);
         setForm({
           displayName: data.displayName ?? '',
           nickName: data.nickName ?? '',
@@ -62,6 +65,31 @@ export function ProfilePage() {
 
   function update(field: keyof ProfileForm, value: string) {
     setForm((current) => ({ ...current, [field]: value }));
+  }
+
+  async function uploadAvatar(file: File) {
+    if (uploading) {
+      return;
+    }
+    setUploading(true);
+    try {
+      const image = await new Promise<string>((resolve, reject) => {
+        const reader = new FileReader();
+        reader.onload = () => resolve(String(reader.result));
+        reader.onerror = () => reject(reader.error);
+        reader.readAsDataURL(file);
+      });
+      const updated = await ucApi.updateAvatar(image);
+      setPicture(updated.picture ?? image);
+      setProfile(updated);
+      toast.success(t('profile.avatarUpdated'), { id: 'profile-avatar' });
+    } catch (error) {
+      toast.error(describeError(error, t('profile.avatarFailed')), {
+        id: 'profile-avatar'
+      });
+    } finally {
+      setUploading(false);
+    }
   }
 
   async function submit(event: FormEvent<HTMLFormElement>) {
@@ -97,10 +125,46 @@ export function ProfilePage() {
             </div>
           ) : (
             <form onSubmit={submit} className="space-y-6">
+              <div className="flex items-center gap-4">
+                {picture ? (
+                  <img
+                    src={picture}
+                    alt=""
+                    className="size-16 rounded-full border border-border object-cover"
+                  />
+                ) : (
+                  <span className="grid size-16 place-items-center rounded-full bg-muted text-lg font-medium text-muted-foreground">
+                    {(profile.displayName ?? profile.username ?? '?').slice(0, 1)}
+                  </span>
+                )}
+                <label className="cursor-pointer text-sm text-brand underline-offset-4 hover:underline">
+                  {uploading ? t('profile.uploading') : t('profile.changeAvatar')}
+                  <input
+                    type="file"
+                    accept="image/png,image/jpeg,image/webp"
+                    className="sr-only"
+                    onChange={(event) => {
+                      const file = event.target.files?.[0];
+                      if (file) {
+                        void uploadAvatar(file);
+                      }
+                      event.target.value = '';
+                    }}
+                  />
+                </label>
+              </div>
               <FieldGroup className="grid gap-4 sm:grid-cols-2">
                 <Field>
-                  <FieldLabel htmlFor="profile-username">Username</FieldLabel>
+                  <FieldLabel htmlFor="profile-username">{t('profile.username')}</FieldLabel>
                   <Input id="profile-username" value={profile.username} disabled />
+                </Field>
+                <Field>
+                  <FieldLabel htmlFor="profile-email">{t('profile.email')}</FieldLabel>
+                  <Input id="profile-email" value={profile.email ?? ''} disabled />
+                </Field>
+                <Field>
+                  <FieldLabel htmlFor="profile-mobile">{t('profile.mobile')}</FieldLabel>
+                  <Input id="profile-mobile" value={profile.mobile ?? ''} disabled />
                 </Field>
                 <Field>
                   <FieldLabel htmlFor="profile-displayName">

@@ -100,7 +100,8 @@ public class SignController {
     }
 
     @GetMapping("/logout")
-    public SignViews.Envelope<Void> logout(HttpServletRequest request) {
+    public SignViews.Envelope<Void> logout(HttpServletRequest request) throws ParseException {
+        AuthorizationUtils.authenticate(request, authTokenService, sessionManager);
         HttpSession session = request.getSession(false);
         Authentication authentication = session == null
                 ? null

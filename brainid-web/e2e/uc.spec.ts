@@ -33,8 +33,8 @@ test.describe('user center', () => {
   test('signs in through SSO and opens the profile page', async ({ page }) => {
     await signIn(page);
 
-    await expect(page.getByRole('heading', { name: /Profile|个人资料/ })).toBeVisible();
-    await expect(page.getByLabel('Username')).toHaveValue('demo');
+    await expect(page.getByText(/^Profile$|^个人资料$/).first()).toBeVisible();
+    await expect(page.getByLabel(/Username|用户名/)).toHaveValue('demo');
   });
 
   test('saves the profile', async ({ page }) => {
@@ -47,6 +47,24 @@ test.describe('user center', () => {
     );
     await page.getByRole('button', { name: /Save|保存/ }).click();
     await expect(saved).resolves.toBeTruthy();
+  });
+
+  test('shows linked social accounts from the mock api', async ({ page }) => {
+    await signIn(page);
+    await page.goto(`${ucBaseUrl}/socials`);
+
+    await expect(page.getByText(/^Linked accounts$|^社交绑定$/).first()).toBeVisible();
+    await expect(page.getByRole('button', { name: /wecom/ })).toBeVisible();
+  });
+
+  test('renders and approves an oauth authorization request', async ({ page }) => {
+    await signIn(page);
+    await page.goto(`${ucBaseUrl}/oauth2/approve?oauth_approval=mock-token`);
+
+    await expect(page.getByText('Demo App')).toBeVisible();
+    await expect(page.getByText('openid')).toBeVisible();
+    await page.getByRole('button', { name: /Approve|同意授权/ }).click();
+    await expect(page).toHaveURL('http://localhost:4201/done');
   });
 
   test('signs out through SSO and returns to sign-in', async ({ page }) => {
