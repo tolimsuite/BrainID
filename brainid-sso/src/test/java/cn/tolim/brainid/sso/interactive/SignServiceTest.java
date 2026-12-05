@@ -489,19 +489,19 @@ class SignServiceTest {
     }
 
     @Test
-    void createPortalCongressAllowsNonAdministrator() {
+    void createUserCenterCongressAllowsNonAdministrator() {
         SignPrincipal principal = new SignPrincipal();
         principal.setRoleAdministrators(false);
         Authentication user = mock(Authentication.class);
         when(user.getPrincipal()).thenReturn(principal);
-        when(authTokenService.createCongress(user, CongressAudience.PORTAL))
-                .thenReturn("portal-ticket");
+        when(authTokenService.createCongress(user, CongressAudience.UC))
+                .thenReturn("uc-ticket");
 
         SignViews.Envelope<String> result =
-                signService.createCongress(user, CongressAudience.PORTAL);
+                signService.createCongress(user, CongressAudience.UC);
 
         assertThat(result.code()).isZero();
-        assertThat(result.data()).isEqualTo("portal-ticket");
+        assertThat(result.data()).isEqualTo("uc-ticket");
     }
 
     @Test

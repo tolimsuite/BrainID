@@ -157,17 +157,17 @@ class LoginApplicationServiceTest {
     }
 
     @Test
-    void portalCongressLoginAllowsNonAdministrator() {
-        when(authTokenService.consumeCongress("portal-ticket", CongressAudience.PORTAL))
+    void ucCongressLoginAllowsNonAdministrator() {
+        when(authTokenService.consumeCongress("uc-ticket", CongressAudience.UC))
                 .thenReturn(
-                        new AuthJwt("portal-ticket", "Bearer", "access-token",
+                        new AuthJwt("uc-ticket", "Bearer", "access-token",
                                 "refresh-token", 1800, "false", "user-1",
                                 "alice", "alice", "Alice", "alice@example.test",
                                 "inst-1", "BrainID", 0,
                                 List.of("ROLE_USER")));
 
         ApiEnvelope<LoginViews.AuthToken> result =
-                service.congress("portal-ticket", CongressAudience.PORTAL);
+                service.congress("uc-ticket", CongressAudience.UC);
 
         assertThat(result.code()).isEqualTo(ApiEnvelope.SUCCESS);
         assertThat(result.data().token()).isEqualTo("access-token");

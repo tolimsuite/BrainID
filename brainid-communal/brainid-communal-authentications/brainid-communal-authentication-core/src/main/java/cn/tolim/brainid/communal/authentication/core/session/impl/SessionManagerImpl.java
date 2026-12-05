@@ -18,9 +18,7 @@ import java.sql.SQLException;
 import java.sql.Types;
 import java.sql.Timestamp;
 import java.time.LocalDateTime;
-import java.util.LinkedHashSet;
 import java.util.List;
-import java.util.Set;
 
 public class SessionManagerImpl implements SessionManager {
     private static final Logger _logger = LoggerFactory.getLogger(SessionManagerImpl.class);
@@ -69,28 +67,10 @@ public class SessionManagerImpl implements SessionManager {
 
     @Override
     public void create(String sessionId, Session session) {
-        if (get(sessionId) == null) {
-            String userId = session.getUserId();
-            if (StringUtils.isNotBlank(userId)) {
-                for (String previousSessionId : findUserSessionIds(userId, sessionId)) {
-                    terminate(previousSessionId, userId, session.getUsername());
-                }
-            }
-        }
         inMemorySessionManager.create(sessionId, session);
         if (isRedis) {
             redisSessionManager.create(sessionId, session);
         }
-    }
-
-    private Set<String> findUserSessionIds(String userId, String excludeSessionId) {
-        Set<String> sessionIds = new LinkedHashSet<>(
-                inMemorySessionManager.findUserSessionIds(userId, excludeSessionId));
-        if (isRedis) {
-            sessionIds.addAll(redisSessionManager.findUserSessionIds(userId, excludeSessionId));
-        }
-        sessionIds.remove(excludeSessionId);
-        return sessionIds;
     }
 
     @Override
@@ -179,16 +159,6 @@ public class SessionManagerImpl implements SessionManager {
         this.sessionLogoff(sessionId, lastLogoffTime);
         this.remove(sessionId);
         this.removeTwoFactor(sessionId);
-    }
-
-    @Override
-    public void terminateAll(String userId) {
-        if (StringUtils.isBlank(userId)) {
-            return;
-        }
-        for (String sessionId : findUserSessionIds(userId, null)) {
-            terminate(sessionId, userId, null);
-        }
     }
 
     private HistoryLogin findActiveSession(String sessionId) {

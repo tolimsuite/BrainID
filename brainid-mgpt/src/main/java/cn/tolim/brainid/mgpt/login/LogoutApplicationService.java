@@ -14,6 +14,12 @@ public class LogoutApplicationService {
     }
 
     public void logout(UserInfo currentUser) {
-        sessionManager.terminateAll(currentUser.getId());
+        if (currentUser == null
+                || currentUser.getSessionId() == null
+                || currentUser.getSessionId().isBlank()) {
+            return;
+        }
+        sessionManager.terminate(currentUser.getSessionId(),
+                currentUser.getId(), currentUser.getUsername());
     }
 }

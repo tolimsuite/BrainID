@@ -24,7 +24,11 @@ public class ForceLogoutController {
     public String logout(HttpServletRequest request,
                          @CurrentUser UserInfo currentUser) {
         if (currentUser != null) {
-            sessionManager.terminateAll(currentUser.getId());
+            if (currentUser.getSessionId() != null
+                    && !currentUser.getSessionId().isBlank()) {
+                sessionManager.terminate(currentUser.getSessionId(),
+                        currentUser.getId(), currentUser.getUsername());
+            }
             signService.clearRememberMe(currentUser);
         }
         HttpSession session = request.getSession(false);
