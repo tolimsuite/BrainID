@@ -1,0 +1,172 @@
+name: brainid
+
+x-brainid-environment: &brainid-environment
+  TZ: ${TZ:-Asia/Shanghai}
+  SERVER_PERSISTENCE: "2"
+  DATABASE_HOST: postgres
+  DATABASE_PORT: "5432"
+  DATABASE_NAME: ${POSTGRES_DB:-brainid}
+  DATABASE_USER: ${POSTGRES_USER:-brainid}
+  DATABASE_PWD: ${POSTGRES_PASSWORD:?POSTGRES_PASSWORD is required}
+  REDIS_HOST: redis
+  REDIS_PORT: "6379"
+  REDIS_PWD: ${REDIS_PASSWORD:?REDIS_PASSWORD is required}
+  JWT_SECRET: ${JWT_SECRET:?JWT_SECRET is required}
+  JWT_REFRESH_SECRET: ${JWT_REFRESH_SECRET:?JWT_REFRESH_SECRET is required}
+  BRAINID_RECIPROCAL: ${BRAINID_RECIPROCAL:?BRAINID_RECIPROCAL is required}
+  BRAINID_JOBS_ENABLED: ${BRAINID_JOBS_ENABLED:-true}
+  LOGIN_CAPTCHA: ${LOGIN_CAPTCHA:-true}
+  SPRING_SECURITY_ENABLED: "false"
+
+services:
+  postgres:
+    image: postgres:18-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: ${POSTGRES_DB:-brainid}
+      POSTGRES_USER: ${POSTGRES_USER:-brainid}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?POSTGRES_PASSWORD is required}
+      TZ: ${TZ:-Asia/Shanghai}
+    ports:
+      - "${POSTGRES_PORT:-5432}:5432"
+    volumes:
+      - postgres-data:/var/lib/postgresql
+      - ./database/init:/docker-entrypoint-initdb.d:ro
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U \"$$POSTGRES_USER\" -d \"$$POSTGRES_DB\""]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+      start_period: 20s
+
+  redis:
+    image: redis:8-alpine
+    restart: unless-stopped
+    command:
+      - redis-server
+      - --appendonly
+      - "yes"
+      - --requirepass
+      - ${REDIS_PASSWORD:?REDIS_PASSWORD is required}
+    environment:
+      REDIS_PASSWORD: ${REDIS_PASSWORD:?REDIS_PASSWORD is required}
+      TZ: ${TZ:-Asia/Shanghai}
+    ports:
+      - "${REDIS_PORT:-6379}:6379"
+    volumes:
+      - redis-data:/data
+    healthcheck:
+      test: ["CMD-SHELL", "redis-cli --no-auth-warning -a \"$$REDIS_PASSWORD\" ping | grep -q PONG"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+      start_period: 10s
+
+  brainid-sso:
+    image: brainid-sso:local
+    build:
+      context: ..
+      dockerfile: deploy/docker/backend/Dockerfile
+      target: sso
+    restart: unless-stopped
+    environment:
+      <<: *brainid-environment
+      BRAINID_AUTHZ_URI: ${SSO_PUBLIC_URL:?SSO_PUBLIC_URL is required}
+      BRAINID_OIDC_ISSUER: ${SSO_PUBLIC_URL:?SSO_PUBLIC_URL is required}
+      BRAINID_MGPT_EXTERNAL_URI: ${MGPT_PUBLIC_URL:?MGPT_PUBLIC_URL is required}
+      BRAINID_JWKS_LOCATION: /run/secrets/oauth-jwks
+      SAML_ENABLED: "false"
+    secrets:
+      - oauth-jwks
+    depends_on:
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD-SHELL", "curl -fsS http://127.0.0.1:9525/actuator/health >/dev/null || exit 1"]
+      interval: 15s
+      timeout: 5s
+      retries: 20
+      start_period: 90s
+
+  brainid-mgpt:
+    image: brainid-mgpt:local
+    build:
+      context: ..
+      dockerfile: deploy/docker/backend/Dockerfile
+      target: mgpt
+    restart: unless-stopped
+    environment:
+      <<: *brainid-environment
+      BRAINID_AUTHZ_URI: ${SSO_PUBLIC_URL:?SSO_PUBLIC_URL is required}
+    depends_on:
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD-SHELL", "curl -fsS http://127.0.0.1:9526/actuator/health >/dev/null || exit 1"]
+      interval: 15s
+      timeout: 5s
+      retries: 20
+      start_period: 90s
+
+  brainid-gateway:
+    image: brainid-gateway:local
+    build:
+      context: ..
+      dockerfile: deploy/docker/backend/Dockerfile
+      target: gateway
+    restart: unless-stopped
+    environment:
+      BRAINID_SSO_URI: http://brainid-sso:9525
+      BRAINID_MGPT_URI: http://brainid-mgpt:9526
+      BRAINID_CORS_ALLOWED_ORIGIN_PATTERNS: ${SSO_PUBLIC_URL:?SSO_PUBLIC_URL is required},${MGPT_PUBLIC_URL:?MGPT_PUBLIC_URL is required},${PORTAL_PUBLIC_URL:?PORTAL_PUBLIC_URL is required}
+      TZ: ${TZ:-Asia/Shanghai}
+    ports:
+      - "${GATEWAY_PORT:-9000}:9000"
+    depends_on:
+      brainid-sso:
+        condition: service_healthy
+      brainid-mgpt:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD-SHELL", "curl -fsS http://127.0.0.1:9000/actuator/health >/dev/null || exit 1"]
+      interval: 15s
+      timeout: 5s
+      retries: 10
+      start_period: 30s
+
+  brainid-web:
+    image: brainid-web:local
+    build:
+      context: ..
+      dockerfile: deploy/docker/frontend/Dockerfile
+      args:
+        VITE_PORTAL_URL: ${PORTAL_PUBLIC_URL:?PORTAL_PUBLIC_URL is required}
+        VITE_SSO_LOGIN_URL: ${SSO_PUBLIC_URL:?SSO_PUBLIC_URL is required}/login
+        VITE_MGPT_URL: ${MGPT_PUBLIC_URL:?MGPT_PUBLIC_URL is required}
+        VITE_ALLOWED_REDIRECT_ORIGINS: ${SSO_PUBLIC_URL:?SSO_PUBLIC_URL is required},${MGPT_PUBLIC_URL:?MGPT_PUBLIC_URL is required}
+    restart: unless-stopped
+    ports:
+      - "${SSO_WEB_PORT:-4200}:80"
+      - "${MGPT_WEB_PORT:-4201}:81"
+      - "${PORTAL_WEB_PORT:-4202}:82"
+    depends_on:
+      brainid-gateway:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD-SHELL", "wget -q -O /dev/null http://127.0.0.1/ || exit 1"]
+      interval: 15s
+      timeout: 5s
+      retries: 10
+      start_period: 10s
+
+volumes:
+  postgres-data:
+  redis-data:
+
+secrets:
+  oauth-jwks:
+    file: ./secrets/oauth-jwks.json

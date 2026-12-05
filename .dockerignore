@@ -1,0 +1,17 @@
+.git
+.gitattributes
+.gitignore
+.idea
+.agents
+.gradle
+build
+**/build
+logs
+brainid-web/node_modules
+brainid-web/**/node_modules
+brainid-web/**/dist
+brainid-web/playwright-report
+brainid-web/test-results
+deploy/.env
+deploy/secrets
+deploy/database/init
