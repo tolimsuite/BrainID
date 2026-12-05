@@ -100,8 +100,8 @@ test.describe('SSO portal authentication', () => {
 
     await page.goto(`${ssoBaseUrl}/logout`);
 
-    await expect(page.getByText('You have been signed out.')).toBeVisible();
-    expect(logoutRequests).toContain('POST');
+    await expect(page).toHaveURL((url) => isPortalUrl(url) && url.pathname === '/');
+    expect(logoutRequests).toContain('GET');
   });
 
   test('rejects an untrusted redirect with the reason code and a persistent explanation', async ({

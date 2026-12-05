@@ -2,7 +2,10 @@ import http from 'node:http';
 
 const port = Number(process.env.MOCK_PORT ?? 9000);
 const appOrigin = process.env.MOCK_APP_ORIGIN ?? 'http://localhost:4200';
-const state = { remembered: false };
+const state = {
+  remembered: false,
+  authorities: ['ROLE_USER', 'ROLE_ADMINISTRATORS']
+};
 
 function token(overrides = {}) {
   return {
@@ -24,6 +27,14 @@ function token(overrides = {}) {
     authorities: ['ROLE_USER'],
     ...overrides
   };
+}
+
+function authoritiesFor(username) {
+  return username === 'user' ? ['ROLE_USER'] : ['ROLE_USER', 'ROLE_ADMINISTRATORS'];
+}
+
+function isAdministrator(authorities = state.authorities) {
+  return authorities.includes('ROLE_ADMINISTRATORS');
 }
 
 function envelope(data) {
@@ -805,8 +816,7 @@ const users = [
     lastLoginTime: '2026-12-04 07:50:00',
     modifiedDate: '2026-12-01 14:20:00',
     description: 'Operations engineer'
-  }
-,
+  },
   {
     id: 'user-6',
     username: 'user-06',
@@ -2498,7 +2508,11 @@ const server = http.createServer(async (request, response) => {
     return send(envelope(token({ token: 'mock-access-token' })));
   }
   if (path.endsWith('/sign/login/remember')) {
-    return send(state.remembered ? envelope(token({ remeberMe: 'true' })) : envelope(null));
+    return send(
+      state.remembered
+        ? envelope(token({ remeberMe: 'true', authorities: state.authorities }))
+        : envelope(null)
+    );
   }
   if (path.endsWith('/sign/logon/qrcode/status')) {
     return send(envelope({ status: 'PENDING' }));
@@ -2516,17 +2530,20 @@ const server = http.createServer(async (request, response) => {
     if (payload.password === 'wrong') {
       return send(failure('Invalid username or password'));
     }
+    state.authorities = authoritiesFor(payload.username);
     if (String(payload.remeberMe) === 'true') {
       state.remembered = true;
     }
     return send(
       envelope(
-        payload.password === 'mfa' ? token({ twoFactor: 1, token: 'pending-token' }) : token()
+        payload.password === 'mfa'
+          ? token({ twoFactor: 1, token: 'pending-token', authorities: state.authorities })
+          : token({ authorities: state.authorities })
       )
     );
   }
   if (path.endsWith('/sign/login/mfa')) {
-    return send(envelope(token()));
+    return send(envelope(token({ authorities: state.authorities })));
   }
   if (
     path.endsWith('/sign/login/otp/mobile') ||
@@ -2541,7 +2558,20 @@ const server = http.createServer(async (request, response) => {
     );
   }
   if (path.endsWith('/sign/login/congress')) {
-    return send(envelope('mock-congress'));
+    const audience = (url.searchParams.get('audience') ?? 'MANAGEMENT').toUpperCase();
+    if (audience === 'MANAGEMENT' && !isAdministrator()) {
+      return send(
+        JSON.stringify({
+          type: 'about:blank',
+          title: 'Forbidden',
+          status: 403,
+          detail: 'Administrator role required',
+          code: 'FORBIDDEN'
+        }),
+        403
+      );
+    }
+    return send(envelope(`${audience.toLowerCase()}:mock-congress`));
   }
   if (path.endsWith('/login/get')) {
     return send(
@@ -2562,7 +2592,12 @@ const server = http.createServer(async (request, response) => {
     return send(failure('MFA_NOT_ENABLED'));
   }
   if (path.endsWith('/login/congress')) {
-    if (payload.congress === 'invalid-congress') {
+    const audience = (url.searchParams.get('audience') ?? 'MANAGEMENT').toUpperCase();
+    const expectedPrefix = `${audience.toLowerCase()}:`;
+    if (
+      payload.congress === 'invalid-congress' ||
+      !String(payload.congress ?? '').startsWith(expectedPrefix)
+    ) {
       return send(
         JSON.stringify({
           type: 'about:blank',
@@ -2575,7 +2610,10 @@ const server = http.createServer(async (request, response) => {
         400
       );
     }
-    return send(envelope(token()));
+    if (audience === 'MANAGEMENT' && !isAdministrator()) {
+      return send(failure('Administrator role required'));
+    }
+    return send(envelope(token({ authorities: state.authorities })));
   }
   if (path.endsWith('/permissions/dataPolicies/fetch')) {
     return send(JSON.stringify(dataPolicyPage(url.searchParams)));

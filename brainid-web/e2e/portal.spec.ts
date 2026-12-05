@@ -2,6 +2,7 @@ import { expect, test, type Page } from '@playwright/test';
 
 const baseUrl = process.env.E2E_PORTAL_BASE_URL ?? 'http://localhost:4202';
 const ssoBaseUrl = process.env.E2E_BASE_URL ?? 'http://localhost:4200';
+const mgptBaseUrl = process.env.E2E_MGPT_BASE_URL ?? 'http://localhost:4201';
 
 async function disableRememberMe(page: Page) {
   await page.route('**/sign/login/remember', (route) =>
@@ -22,9 +23,7 @@ test.describe('application portal', () => {
     ).toBeVisible();
     await expect(page.getByRole('banner').getByRole('link', { name: 'Sign in' })).toBeVisible();
     await expect(page.getByRole('main').getByRole('link', { name: 'Sign in' })).toBeVisible();
-    await expect(
-      page.getByText('Manage identities, organizations, applications and access policies.')
-    ).toBeVisible();
+    await expect(page.getByRole('heading', { name: 'Platform capabilities' })).toBeVisible();
   });
 
   test('signs in through the portal and returns to the portal home', async ({ page }) => {
@@ -42,5 +41,57 @@ test.describe('application portal', () => {
     await expect(page).toHaveURL(`${baseUrl}/`);
     await expect(page.getByRole('heading', { name: 'Welcome back, 演示账号' })).toBeVisible();
     await expect(page.getByRole('button', { name: '演示账号' })).toBeVisible();
+  });
+
+  test('signs in a non-administrator without exposing the management console', async ({ page }) => {
+    await disableRememberMe(page);
+    await page.goto(baseUrl);
+    await page.getByRole('banner').getByRole('link', { name: 'Sign in' }).click();
+    await page.getByLabel('Username').fill('user');
+    await page.getByLabel('Password').fill('secret');
+    await page.getByRole('button', { name: 'Sign in' }).click();
+
+    await expect(page).toHaveURL(`${baseUrl}/`);
+    await expect(page.getByRole('heading', { name: 'Welcome back, 演示账号' })).toBeVisible();
+    await expect(page.getByText('No applications assigned')).toBeVisible();
+    await expect(page.getByRole('button', { name: 'Open management console' })).toHaveCount(0);
+  });
+
+  test('signs out through SSO and returns to the portal', async ({ page }) => {
+    await disableRememberMe(page);
+    let logoutRequests = 0;
+    page.on('request', (request) => {
+      if (request.url().includes('/sign/logout')) {
+        logoutRequests += 1;
+      }
+    });
+
+    await page.goto(baseUrl);
+    await page.getByRole('banner').getByRole('link', { name: 'Sign in' }).click();
+    await page.getByLabel('Username').fill('demo');
+    await page.getByLabel('Password').fill('secret');
+    await page.getByRole('button', { name: 'Sign in' }).click();
+    await expect(page).toHaveURL(`${baseUrl}/`);
+
+    await page.getByRole('button', { name: '演示账号' }).click();
+    await page.getByRole('menuitem', { name: 'Sign out' }).click();
+
+    await expect(page.getByRole('banner').getByRole('link', { name: 'Sign in' })).toBeVisible();
+    expect(logoutRequests).toBeGreaterThan(0);
+  });
+
+  test('opens the management console without signing in again', async ({ page }) => {
+    await disableRememberMe(page);
+    await page.goto(baseUrl);
+    await page.getByRole('banner').getByRole('link', { name: 'Sign in' }).click();
+    await page.getByLabel('Username').fill('demo');
+    await page.getByLabel('Password').fill('secret');
+    await page.getByRole('button', { name: 'Sign in' }).click();
+
+    await expect(page).toHaveURL(`${baseUrl}/`);
+    await page.getByRole('button', { name: 'Open management console' }).click();
+
+    await expect(page).toHaveURL(`${mgptBaseUrl}/dashboard`);
+    await expect(page.getByRole('heading', { name: 'Dashboard' })).toBeVisible();
   });
 });
