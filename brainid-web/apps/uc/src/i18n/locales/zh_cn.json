@@ -56,7 +56,14 @@
     "timeZone": "时区",
     "preferredLanguage": "首选语言",
     "saved": "个人资料已保存",
-    "failed": "个人资料保存失败"
+    "failed": "个人资料保存失败",
+    "username": "用户名",
+    "email": "邮箱",
+    "mobile": "手机号",
+    "changeAvatar": "更换头像",
+    "uploading": "上传中…",
+    "avatarUpdated": "头像已更新",
+    "avatarFailed": "头像更新失败"
   },
   "password": {
     "title": "修改密码",
@@ -97,7 +104,9 @@
     "disabled": "Passkey 未启用",
     "registered": "Passkey 注册成功",
     "failed": "Passkey 注册失败",
-    "removed": "Passkey 已移除"
+    "removed": "Passkey 已移除",
+    "rename": "重命名",
+    "renamed": "Passkey 已重命名"
   },
   "socials": {
     "title": "社交绑定",

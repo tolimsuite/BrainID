@@ -17,6 +17,7 @@ import {
   toast
 } from '@brainid/share-ui';
 
+import { ConfirmDialog } from '../../components/confirm-dialog';
 import { UcShell } from '../../components/uc-shell';
 import { useI18n } from '../../i18n';
 import { describeError } from '../../utils/errors';
@@ -29,6 +30,7 @@ export function MfaPage() {
   const [qrCode, setQrCode] = useState<string | null>(null);
   const [code, setCode] = useState('');
   const [busy, setBusy] = useState(false);
+  const [confirmDisable, setConfirmDisable] = useState(false);
 
   async function load() {
     try {
@@ -43,7 +45,7 @@ export function MfaPage() {
   }, []);
 
   useEffect(() => {
-    if (!setup) {
+    if (!setup?.otpauthUri) {
       setQrCode(null);
       return;
     }
@@ -63,7 +65,7 @@ export function MfaPage() {
   }
 
   async function bind() {
-    if (!setup) {
+    if (!setup?.secret) {
       return;
     }
     setBusy(true);
@@ -81,9 +83,7 @@ export function MfaPage() {
   }
 
   async function disable() {
-    if (!window.confirm(t('mfa.disable') + '?')) {
-      return;
-    }
+    setConfirmDisable(false);
     setBusy(true);
     try {
       await ucApi.mfaUnbind();
@@ -118,7 +118,12 @@ export function MfaPage() {
           )}
 
           {status?.totpEnabled ? (
-            <Button type="button" variant="destructive" disabled={busy} onClick={disable}>
+            <Button
+              type="button"
+              variant="destructive"
+              disabled={busy}
+              onClick={() => setConfirmDisable(true)}
+            >
               {t('mfa.disable')}
             </Button>
           ) : setup ? (
@@ -157,6 +162,17 @@ export function MfaPage() {
           )}
         </CardContent>
       </Card>
+
+      <ConfirmDialog
+        open={confirmDisable}
+        title={t('mfa.disable')}
+        description={t('mfa.scanHint')}
+        confirmLabel={t('mfa.disable')}
+        cancelLabel={t('common.cancel')}
+        destructive
+        onConfirm={() => void disable()}
+        onOpenChange={setConfirmDisable}
+      />
     </UcShell>
   );
 }

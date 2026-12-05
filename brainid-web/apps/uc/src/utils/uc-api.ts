@@ -1,20 +1,17 @@
+import {
+  UCApi,
+  type OauthApprovalView,
+  type Profile,
+  type ProfileUpdate
+} from '@brainid/api-client';
+
 import { authClient } from './client';
 
 const PREFIX = '/apis/brainid.tolim.cn/v1alpha1';
+const ucapi = new UCApi(undefined, '', authClient.http);
 
-export type UcProfile = {
-  username: string;
-  displayName?: string;
-  nickName?: string;
-  givenName?: string;
-  familyName?: string;
-  webSite?: string;
-  locale?: string;
-  timeZone?: string;
-  preferredLanguage?: string;
-};
-
-export type ProfileUpdate = Partial<Omit<UcProfile, 'username'>>;
+export type UcProfile = Profile & { picture?: string };
+export type { ProfileUpdate };
 
 export type MfaStatus = {
   totpEnabled: boolean;
@@ -24,16 +21,16 @@ export type MfaStatus = {
 };
 
 export type MfaSetup = {
-  secret: string;
-  otpauthUri: string;
+  secret?: string;
+  otpauthUri?: string;
 };
 
 export type PasskeyView = {
-  id: string;
-  credentialId: string;
+  id?: string;
+  credentialId?: string;
   displayName?: string;
   deviceType?: string;
-  signatureCount: number;
+  signatureCount?: number;
   createdDate?: string;
   lastUsedDate?: string;
 };
@@ -54,17 +51,36 @@ export type PasskeyOptions = {
   excludeCredentials: { type: string; id: string }[];
 };
 
+export type SocialBinding = {
+  id?: string;
+  provider?: string;
+  socialUserId?: string;
+};
+
 export type Socials = {
   providers: string[];
-  bindings: { id: string; provider: string; socialUserId?: string }[];
+  bindings: SocialBinding[];
 };
 
 export type OauthApproval = {
-  clientId: string;
-  appName: string;
+  clientId?: string;
+  appName?: string;
   iconBase64?: string;
   scopes: string[];
+  approvalPrompt?: string;
 };
+
+const emptyUser = {};
+
+function normalizeApproval(view: OauthApprovalView): OauthApproval {
+  return {
+    clientId: view.clientId,
+    appName: view.appName,
+    iconBase64: view.iconBase64,
+    scopes: view.scopes ?? [],
+    approvalPrompt: view.approvalPrompt
+  };
+}
 
 async function get<T>(path: string): Promise<T> {
   const response = await authClient.http.get<T>(PREFIX + path);
@@ -76,8 +92,8 @@ async function post<T>(path: string, body?: unknown): Promise<T> {
   return response.data;
 }
 
-async function put<T>(path: string, body: unknown): Promise<T> {
-  const response = await authClient.http.put<T>(PREFIX + path, body);
+async function patch<T>(path: string, body: unknown): Promise<T> {
+  const response = await authClient.http.patch<T>(PREFIX + path, body);
   return response.data;
 }
 
@@ -86,18 +102,42 @@ async function del(path: string): Promise<void> {
 }
 
 export const ucApi = {
-  profile: () => get<UcProfile>('/uc/profile'),
-  updateProfile: (body: ProfileUpdate) => put<UcProfile>('/uc/profile', body),
-  changePassword: (body: {
+  profile: async () =>
+    (await ucapi.ucProfileGet({ currentUser: emptyUser })).data as UcProfile,
+  updateProfile: async (body: ProfileUpdate) =>
+    (await ucapi.ucProfileUpdate({
+      currentUser: emptyUser,
+      profileUpdate: body
+    })).data as UcProfile,
+  updateAvatar: (image: string) =>
+    patch<UcProfile>('/uc/profile/avatar', { image }),
+  changePassword: async (body: {
     oldPassword: string;
     newPassword: string;
     confirmPassword: string;
-  }) => post<void>('/uc/password', body),
-  mfaStatus: () => get<MfaStatus>('/uc/mfa'),
-  mfaGenerate: () => post<MfaSetup>('/uc/mfa/totp/generate'),
-  mfaBind: (body: { secret: string; code: string }) =>
-    post<void>('/uc/mfa/totp/bind', body),
-  mfaUnbind: () => del('/uc/mfa/totp'),
+  }) => {
+    await ucapi.ucPasswordChange({
+      currentUser: emptyUser,
+      passwordChange: body
+    });
+  },
+  mfaStatus: async (): Promise<MfaStatus> => {
+    const data = (await ucapi.ucMfaStatus({ currentUser: emptyUser })).data;
+    return {
+      totpEnabled: data.totpEnabled === true,
+      digits: data.digits ?? 6,
+      period: data.period ?? 30,
+      issuer: data.issuer
+    };
+  },
+  mfaGenerate: async (): Promise<MfaSetup> =>
+    (await ucapi.ucMfaTotpGenerate({ currentUser: emptyUser })).data,
+  mfaBind: async (body: { secret: string; code: string }) => {
+    await ucapi.ucMfaTotpBind({ currentUser: emptyUser, mfaBind: body });
+  },
+  mfaUnbind: async () => {
+    await ucapi.ucMfaTotpUnbind({ currentUser: emptyUser });
+  },
   passkeys: () => get<PasskeyView[]>('/uc/passkeys'),
   passkeyOptions: () => post<PasskeyOptions>('/uc/passkeys/registration/options'),
   passkeyRegister: (body: {
@@ -106,14 +146,42 @@ export const ucApi = {
     attestationObject: string;
     clientDataJSON: string;
   }) => post<PasskeyView>('/uc/passkeys/registration', body),
+  passkeyRename: (credentialId: string, displayName: string) =>
+    patch<PasskeyView>(`/uc/passkeys/${encodeURIComponent(credentialId)}`, {
+      displayName
+    }),
   passkeyDelete: (credentialId: string) =>
     del(`/uc/passkeys/${encodeURIComponent(credentialId)}`),
-  socials: () => get<Socials>('/uc/socials'),
-  socialAuthorize: (provider: string) =>
-    post<{ authorizeUrl: string }>(
-      `/uc/socials/${encodeURIComponent(provider)}/authorize`
+  socials: async (): Promise<Socials> => {
+    const data = (await ucapi.ucSocialList({ currentUser: emptyUser })).data;
+    return {
+      providers: data.providers ?? [],
+      bindings: data.bindings ?? []
+    };
+  },
+  socialAuthorize: async (provider: string) => {
+    const response = await ucapi.ucSocialAuthorize(
+      { currentUser: emptyUser, provider },
+      { withCredentials: true }
+    );
+    return response.data;
+  },
+  socialDelete: async (id: string) => {
+    await ucapi.ucSocialDelete({ currentUser: emptyUser, id });
+  },
+  approval: async (token: string) =>
+    normalizeApproval(
+      (await ucapi.ucOauthApprovalGet({
+        currentUser: emptyUser,
+        oauthApproval: token
+      })).data
     ),
-  socialDelete: (id: string) => del(`/uc/socials/${encodeURIComponent(id)}`),
-  approval: (token: string) =>
-    get<OauthApproval>(`/uc/oauth/approval/${encodeURIComponent(token)}`)
+  approve: async (token: string, approved: boolean, scopes: string[]) =>
+    (
+      await ucapi.ucApprovalSubmit({
+        currentUser: emptyUser,
+        oauthApproval: token,
+        approvalSubmit: { approved, scopes }
+      })
+    ).data
 };

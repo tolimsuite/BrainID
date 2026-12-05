@@ -5,6 +5,8 @@ import cn.tolim.brainid.communal.core.api.ApiVersion;
 import cn.tolim.brainid.communal.core.error.ValidationException;
 import cn.tolim.brainid.communal.data.account.entity.ChangePassword;
 import cn.tolim.brainid.communal.data.idm.entity.UserInfo;
+import cn.tolim.brainid.communal.data.account.service.impl.PasswordPolicyValidatorServiceImpl;
+import cn.tolim.brainid.communal.data.common.entity.WebContext;
 import cn.tolim.brainid.communal.data.idm.service.UserInfoService;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
@@ -38,9 +40,13 @@ public class UcPasswordController {
         changePassword.setPassword(request.newPassword());
         changePassword.setConfirmPassword(request.confirmPassword());
         if (!userInfoService.changePassword(changePassword)) {
-            throw new ValidationException("PASSWORD_CHANGE_FAILED",
-                    "The current password is incorrect or the new password does not "
-                            + "meet the password policy");
+            Object policyMessage = WebContext.getAttribute(
+                    PasswordPolicyValidatorServiceImpl.PASSWORD_POLICY_VALIDATE_RESULT);
+            String message = policyMessage == null || policyMessage.toString().isBlank()
+                    ? "The current password is incorrect or the new password does not "
+                            + "meet the password policy"
+                    : policyMessage.toString();
+            throw new ValidationException("PASSWORD_CHANGE_FAILED", message);
         }
     }
 }

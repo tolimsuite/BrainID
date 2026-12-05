@@ -3,6 +3,7 @@ package cn.tolim.brainid.sso.uc;
 import cn.tolim.brainid.communal.authentication.core.annotation.CurrentUser;
 import cn.tolim.brainid.communal.core.api.ApiVersion;
 import cn.tolim.brainid.communal.core.error.NotFoundException;
+import cn.tolim.brainid.communal.core.error.ValidationException;
 import cn.tolim.brainid.communal.data.idm.entity.UserInfo;
 import cn.tolim.brainid.communal.data.idm.service.UserInfoService;
 import io.swagger.v3.oas.annotations.Operation;
@@ -14,6 +15,8 @@ import org.springframework.web.bind.annotation.PutMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
+
+import java.util.Base64;
 
 @Tag(name = "UC个人中心")
 @RestController
@@ -29,6 +32,34 @@ public class UcProfileController {
     @Operation(summary = "读取个人资料", operationId = "ucProfileGet")
     @GetMapping
     public UcViews.Profile profile(@CurrentUser UserInfo currentUser) {
+        return view(requireUser(currentUser));
+    }
+
+    @Operation(summary = "更新头像", operationId = "ucProfileAvatarUpdate")
+    @PutMapping("/avatar")
+    public UcViews.Profile updateAvatar(
+            @Valid @RequestBody UcViews.AvatarUpdate request,
+            @CurrentUser UserInfo currentUser) {
+        int marker = request.image().indexOf(";base64,");
+        if (!request.image().startsWith("data:image/") || marker < 0) {
+            throw new ValidationException("AVATAR_INVALID",
+                    "The avatar must be a base64 image data URL");
+        }
+        byte[] image;
+        try {
+            image = Base64.getDecoder().decode(
+                    request.image().substring(marker + ";base64,".length()));
+        } catch (IllegalArgumentException exception) {
+            throw new ValidationException("AVATAR_INVALID",
+                    "The avatar is not valid base64 data");
+        }
+        UserInfo user = requireUser(currentUser);
+        user.setPicture(image);
+        user.setModifiedBy(currentUser.getUsername());
+        if (userInfoService.updateProfile(user) != 1) {
+            throw new IllegalStateException(
+                    "Avatar could not be updated for user " + user.getId());
+        }
         return view(requireUser(currentUser));
     }
 
@@ -81,6 +112,12 @@ public class UcProfileController {
     private static UcViews.Profile view(UserInfo user) {
         return new UcViews.Profile(
                 user.getUsername(),
+                user.getEmail(),
+                user.getMobile(),
+                user.getPicture() == null
+                        ? null
+                        : "data:image/png;base64,"
+                                + Base64.getEncoder().encodeToString(user.getPicture()),
                 user.getDisplayName(),
                 user.getNickName(),
                 user.getGivenName(),

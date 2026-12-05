@@ -8997,6 +8997,52 @@
         "tags" : [
           "UC个人中心"
         ]
+      },
+      "post" : {
+        "operationId" : "ucApprovalSubmit",
+        "parameters" : [
+          {
+            "in" : "path",
+            "name" : "oauthApproval",
+            "required" : true,
+            "schema" : {
+              "type" : "string"
+            }
+          },
+          {
+            "in" : "query",
+            "name" : "currentUser",
+            "required" : true,
+            "schema" : {
+              "$ref" : "#/components/schemas/UserInfo"
+            }
+          }
+        ],
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/ApprovalSubmit"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "type" : "string"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "tags" : [
+          "UC个人中心"
+        ]
       }
     },
     "/apis/brainid.tolim.cn/v1alpha1/uc/password" : {
@@ -9098,6 +9144,47 @@
           }
         },
         "summary" : "更新个人资料",
+        "tags" : [
+          "UC个人中心"
+        ]
+      }
+    },
+    "/apis/brainid.tolim.cn/v1alpha1/uc/profile/avatar" : {
+      "put" : {
+        "operationId" : "ucProfileAvatarUpdate",
+        "parameters" : [
+          {
+            "in" : "query",
+            "name" : "currentUser",
+            "required" : true,
+            "schema" : {
+              "$ref" : "#/components/schemas/UserInfo"
+            }
+          }
+        ],
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/AvatarUpdate"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/Profile"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "summary" : "更新头像",
         "tags" : [
           "UC个人中心"
         ]
@@ -11546,6 +11633,20 @@
           }
         }
       },
+      "ApprovalSubmit" : {
+        "type" : "object",
+        "properties" : {
+          "approved" : {
+            "type" : "boolean"
+          },
+          "scopes" : {
+            "type" : "array",
+            "items" : {
+              "type" : "string"
+            }
+          }
+        }
+      },
       "AuthJwt" : {
         "type" : "object",
         "properties" : {
@@ -11664,6 +11765,19 @@
             "type" : "string"
           }
         }
+      },
+      "AvatarUpdate" : {
+        "type" : "object",
+        "properties" : {
+          "image" : {
+            "type" : "string",
+            "maxLength" : 300000,
+            "minLength" : 0
+          }
+        },
+        "required" : [
+          "image"
+        ]
       },
       "CongressRequest" : {
         "type" : "object",
@@ -13514,6 +13628,9 @@
           "appName" : {
             "type" : "string"
           },
+          "approvalPrompt" : {
+            "type" : "string"
+          },
           "clientId" : {
             "type" : "string"
           },
@@ -14939,6 +15056,9 @@
           "displayName" : {
             "type" : "string"
           },
+          "email" : {
+            "type" : "string"
+          },
           "familyName" : {
             "type" : "string"
           },
@@ -14948,7 +15068,13 @@
           "locale" : {
             "type" : "string"
           },
+          "mobile" : {
+            "type" : "string"
+          },
           "nickName" : {
+            "type" : "string"
+          },
+          "picture" : {
             "type" : "string"
           },
           "preferredLanguage" : {

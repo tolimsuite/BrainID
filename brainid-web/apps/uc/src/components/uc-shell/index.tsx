@@ -11,6 +11,7 @@ import { useI18n } from '../../i18n';
 import { authClient } from '../../utils/client';
 import { buildSsoLogoutUrl } from '../../utils/sso';
 import { Brand } from '../brand';
+import { ThemeButton } from '../theme-button';
 import { LocaleButton } from '../locale-button';
 
 const navItems = [
@@ -51,7 +52,7 @@ export function UcShell({ children }: { children: ReactNode }) {
       <header className="border-b border-border bg-background">
         <div className="mx-auto flex h-16 w-full max-w-5xl items-center justify-between gap-4 px-5">
           <Brand />
-          <nav aria-label={t('nav.label')} className="hidden items-center gap-1 md:flex">
+          <nav aria-label={t('nav.label')} className="flex max-w-full items-center gap-1 overflow-x-auto">
             {navItems.map((item) => (
               <Link
                 key={item.to}
@@ -65,6 +66,7 @@ export function UcShell({ children }: { children: ReactNode }) {
           </nav>
           <div className="flex items-center gap-2">
             <LocaleButton />
+            <ThemeButton />
             <Button type="button" variant="ghost" size="sm" onClick={signOut}>
               <LogOutIcon className="size-4" />
               <span className="hidden sm:inline">{t('header.logout')}</span>

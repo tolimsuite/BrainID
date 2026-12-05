@@ -14,6 +14,7 @@ import {
   toast
 } from '@brainid/share-ui';
 
+import { ConfirmDialog } from '../../components/confirm-dialog';
 import { UcShell } from '../../components/uc-shell';
 import { useI18n } from '../../i18n';
 import { describeError } from '../../utils/errors';
@@ -23,6 +24,7 @@ export function SocialsPage() {
   const { t } = useI18n();
   const [socials, setSocials] = useState<Socials | null>(null);
   const [busy, setBusy] = useState(false);
+  const [unbinding, setUnbinding] = useState<string | null>(null);
 
   async function load() {
     try {
@@ -33,6 +35,10 @@ export function SocialsPage() {
   }
 
   useEffect(() => {
+    if (new URLSearchParams(window.location.search).get('social') === 'bound') {
+      toast.success(t('socials.bound'), { id: 'socials-bound' });
+      window.history.replaceState(null, '', window.location.pathname);
+    }
     void load();
   }, []);
 
@@ -40,6 +46,9 @@ export function SocialsPage() {
     setBusy(true);
     try {
       const result = await ucApi.socialAuthorize(provider);
+      if (!result.authorizeUrl) {
+        throw new Error('The provider did not return an authorization URL');
+      }
       window.location.assign(result.authorizeUrl);
     } catch (error) {
       toast.error(describeError(error, t('socials.failed')), { id: 'socials-bind' });
@@ -48,9 +57,7 @@ export function SocialsPage() {
   }
 
   async function unbind(id: string) {
-    if (!window.confirm(`${t('socials.unbind')}?`)) {
-      return;
-    }
+    setUnbinding(null);
     setBusy(true);
     try {
       await ucApi.socialDelete(id);
@@ -119,7 +126,7 @@ export function SocialsPage() {
                           variant="ghost"
                           size="sm"
                           disabled={busy}
-                          onClick={() => void unbind(binding.id)}
+                          onClick={() => binding.id && setUnbinding(binding.id)}
                         >
                           <UnlinkIcon className="size-4" />
                           {t('socials.unbind')}
@@ -133,6 +140,16 @@ export function SocialsPage() {
           )}
         </CardContent>
       </Card>
+
+      <ConfirmDialog
+        open={unbinding !== null}
+        title={t('socials.unbind')}
+        confirmLabel={t('socials.unbind')}
+        cancelLabel={t('common.cancel')}
+        destructive
+        onConfirm={() => unbinding && void unbind(unbinding)}
+        onOpenChange={(open) => !open && setUnbinding(null)}
+      />
     </UcShell>
   );
 }

@@ -16,10 +16,13 @@
 
 export interface Profile {
     'displayName'?: string;
+    'email'?: string;
     'familyName'?: string;
     'givenName'?: string;
     'locale'?: string;
+    'mobile'?: string;
     'nickName'?: string;
+    'picture'?: string;
     'preferredLanguage'?: string;
     'timeZone'?: string;
     'username'?: string;

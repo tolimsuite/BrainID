@@ -42,6 +42,9 @@ export function PasswordPage() {
       setNewPassword('');
       setConfirmPassword('');
       toast.success(t('password.success'), { id: 'password-save' });
+      window.setTimeout(() => {
+        window.location.assign('/login');
+      }, 1200);
     } catch (error) {
       toast.error(describeError(error, t('password.failed')), {
         id: 'password-save',

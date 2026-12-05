@@ -56,7 +56,14 @@
     "timeZone": "Time zone",
     "preferredLanguage": "Preferred language",
     "saved": "Profile saved",
-    "failed": "Unable to save the profile"
+    "failed": "Unable to save the profile",
+    "username": "Username",
+    "email": "Email",
+    "mobile": "Mobile",
+    "changeAvatar": "Change avatar",
+    "uploading": "Uploading…",
+    "avatarUpdated": "Avatar updated",
+    "avatarFailed": "Unable to update the avatar"
   },
   "password": {
     "title": "Change password",
@@ -97,7 +104,9 @@
     "disabled": "Passkeys are not enabled",
     "registered": "Passkey registered",
     "failed": "Unable to register the passkey",
-    "removed": "Passkey removed"
+    "removed": "Passkey removed",
+    "rename": "Rename",
+    "renamed": "Passkey renamed"
   },
   "socials": {
     "title": "Linked accounts",

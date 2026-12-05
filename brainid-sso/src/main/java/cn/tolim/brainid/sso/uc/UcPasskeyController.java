@@ -2,6 +2,7 @@ package cn.tolim.brainid.sso.uc;
 
 import cn.tolim.brainid.communal.authentication.core.annotation.CurrentUser;
 import cn.tolim.brainid.communal.authentication.provider.passkey.manager.PasskeyManager;
+import cn.tolim.brainid.communal.authentication.provider.passkey.service.PasskeyService;
 import cn.tolim.brainid.communal.core.api.ApiVersion;
 import cn.tolim.brainid.communal.core.error.NotFoundException;
 import cn.tolim.brainid.communal.core.error.ValidationException;
@@ -15,6 +16,7 @@ import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
+import org.springframework.web.bind.annotation.PatchMapping;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
@@ -32,9 +34,12 @@ import java.util.Map;
 public class UcPasskeyController {
 
     private final PasskeyManager passkeyManager;
+    private final PasskeyService passkeyService;
 
-    public UcPasskeyController(PasskeyManager passkeyManager) {
+    public UcPasskeyController(PasskeyManager passkeyManager,
+                               PasskeyService passkeyService) {
         this.passkeyManager = passkeyManager;
+        this.passkeyService = passkeyService;
     }
 
     @Operation(summary = "Passkey列表", operationId = "ucPasskeyList")
@@ -71,6 +76,24 @@ public class UcPasskeyController {
         if (passkey == null) {
             throw new ValidationException("PASSKEY_REGISTRATION_FAILED",
                     "The passkey could not be registered");
+        }
+        return view(passkey);
+    }
+
+    @Operation(summary = "重命名Passkey", operationId = "ucPasskeyRename")
+    @PatchMapping("/{credentialId}")
+    public UcViews.PasskeyView rename(@PathVariable String credentialId,
+                                      @Valid @RequestBody UcViews.PasskeyRename request,
+                                      @CurrentUser UserInfo currentUser) {
+        UserPasskey passkey = passkeyService.getPasskeyByCredentialId(credentialId);
+        if (passkey == null || !currentUser.getId().equals(passkey.getUserId())) {
+            throw new NotFoundException("PASSKEY_NOT_FOUND",
+                    "Passkey was not found: " + credentialId);
+        }
+        passkey.setDisplayName(request.displayName());
+        if (!passkeyService.savePasskey(passkey)) {
+            throw new IllegalStateException(
+                    "Passkey could not be renamed: " + credentialId);
         }
         return view(passkey);
     }
