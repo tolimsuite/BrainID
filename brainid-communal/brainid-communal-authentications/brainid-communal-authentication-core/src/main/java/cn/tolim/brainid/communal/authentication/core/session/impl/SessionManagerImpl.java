@@ -96,7 +96,9 @@ public class SessionManagerImpl implements SessionManager {
         Session session = null;
         if (isRedis) {
             session = redisSessionManager.refresh(sessionId, refreshTime);
-            inMemorySessionManager.create(sessionId, session);
+            if (session != null) {
+                inMemorySessionManager.create(sessionId, session);
+            }
         } else {
             session = inMemorySessionManager.refresh(sessionId, refreshTime);
         }
@@ -109,7 +111,9 @@ public class SessionManagerImpl implements SessionManager {
         if (isRedis) {
             session = redisSessionManager.refresh(sessionId);
             inMemorySessionManager.remove(sessionId);
-            inMemorySessionManager.create(sessionId, session);
+            if (session != null) {
+                inMemorySessionManager.create(sessionId, session);
+            }
         } else {
             session = inMemorySessionManager.refresh(sessionId);
         }
