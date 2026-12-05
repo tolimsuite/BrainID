@@ -35,7 +35,6 @@ export function LogoutPage() {
         }
       } catch {
         if (active) {
-          clear();
           setStatus('failed');
         }
       }
@@ -57,7 +56,8 @@ export function LogoutPage() {
             <p className="text-sm text-muted-foreground">{t('logout.subtitle')}</p>
           </div>
           <Button
-            className="mt-2 bg-brand px-8 text-brand-foreground hover:bg-brand/90"
+            variant="brand"
+            className="mt-2 px-8"
             onClick={() => navigate({ to: '/login', replace: true })}
           >
             {t('logout.back')}
@@ -73,10 +73,7 @@ export function LogoutPage() {
             <p className="text-sm text-muted-foreground">{t('logout.failed')}</p>
           </div>
           <div className="mt-2 flex flex-col gap-2 sm:flex-row">
-            <Button
-              className="bg-brand px-6 text-brand-foreground hover:bg-brand/90"
-              onClick={() => setAttempt((value) => value + 1)}
-            >
+            <Button variant="brand" className="px-6" onClick={() => setAttempt((value) => value + 1)}>
               {t('logout.retry')}
             </Button>
             <Button variant="outline" onClick={() => navigate({ to: '/login', replace: true })}>

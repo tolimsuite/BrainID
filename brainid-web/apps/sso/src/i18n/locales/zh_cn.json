@@ -31,6 +31,11 @@
     "codeFailed": "验证码发送失败，请稍后重试。",
     "username": "账号",
     "password": "密码",
+    "showPassword": "显示密码",
+    "hidePassword": "隐藏密码",
+    "invalidCredentials": "用户名或密码错误。",
+    "adminRequired": "该账号无权访问管理控制台。",
+    "resendIn": "{seconds} 秒后重发",
     "captcha": "验证码",
     "captchaRefresh": "点击刷新验证码",
     "rememberMe": "记住我",
@@ -99,7 +104,8 @@
     "submit": "验证",
     "submitting": "验证中…",
     "back": "返回登录",
-    "failed": "验证失败，请检查验证码后重试。"
+    "failed": "验证失败，请检查验证码后重试。",
+    "recoveryHint": "无法使用验证设备？请联系管理员恢复账号。"
   },
   "trust": {
     "processing": "正在完成登录…",

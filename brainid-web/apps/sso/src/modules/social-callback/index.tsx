@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 
-import { getRouteApi, useNavigate } from '@tanstack/react-router';
+import { getRouteApi } from '@tanstack/react-router';
 
 import { Button, Skeleton, toast } from '@brainid/share-ui';
 
@@ -17,10 +17,10 @@ export function SocialCallbackPage() {
   const { t } = useI18n();
   const { provider } = callbackRouteApi.useParams();
   const search = callbackRouteApi.useSearch();
-  const navigate = useNavigate();
   const finishLogin = useFinishLogin();
   const started = useRef(false);
   const [failed, setFailed] = useState(false);
+  const [retrySearch] = useState(() => takeSocialLoginSearch() ?? '');
 
   useEffect(() => {
     if (started.current) {
@@ -31,7 +31,7 @@ export function SocialCallbackPage() {
     authClient
       .socialCallback(provider, search)
       .then((session) => {
-        finishLogin(session, takeSocialLoginSearch());
+        finishLogin(session, retrySearch || undefined);
       })
       .catch((socialError) => {
         setFailed(true);
@@ -39,7 +39,7 @@ export function SocialCallbackPage() {
           id: 'social-callback'
         });
       });
-  }, [finishLogin, search, provider]);
+  }, [finishLogin, search, provider, retrySearch]);
 
   return (
     <LoginLayout size="compact">
@@ -52,8 +52,9 @@ export function SocialCallbackPage() {
             <p className="text-sm text-muted-foreground">{t('login.socialFailed')}</p>
             <Button
               type="button"
+              variant="brand"
               className="w-full"
-              onClick={() => navigate({ to: '/login', replace: true })}
+              onClick={() => window.location.assign(`/login${retrySearch}`)}
             >
               {t('error.back')}
             </Button>

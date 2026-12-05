@@ -31,6 +31,7 @@ export function MfaPage() {
 
   const [code, setCode] = useState('');
   const [fieldError, setFieldError] = useState('');
+  const [formError, setFormError] = useState('');
   const codeRef = useRef<HTMLInputElement>(null);
   const [submitting, setSubmitting] = useState(false);
 
@@ -47,6 +48,7 @@ export function MfaPage() {
       return;
     }
     setFieldError('');
+    setFormError('');
 
     setSubmitting(true);
 
@@ -58,7 +60,9 @@ export function MfaPage() {
       });
       finishLogin(session);
     } catch (verifyError) {
-      toast.error(describeError(verifyError, t('mfa.failed')), { id: 'mfa-error' });
+      const message = describeError(verifyError, t('mfa.failed'));
+      setFormError(message);
+      toast.error(message, { id: 'mfa-error', duration: 8000 });
     } finally {
       setSubmitting(false);
     }
@@ -81,11 +85,20 @@ export function MfaPage() {
           </div>
         </div>
 
-        <p className="rounded-lg bg-muted px-3 py-2 text-center text-sm text-muted-foreground">
-          {methodMessage(pendingMfa.twoFactor, t)}
-        </p>
+        <div className="space-y-1 rounded-lg bg-muted px-3 py-2 text-center">
+          <p className="text-sm text-muted-foreground">{methodMessage(pendingMfa.twoFactor, t)}</p>
+          <p className="text-xs text-muted-foreground">{t('mfa.recoveryHint')}</p>
+        </div>
 
         <form className="space-y-4" noValidate onSubmit={handleSubmit}>
+          {formError ? (
+            <div
+              role="alert"
+              className="rounded-lg border border-destructive/30 bg-destructive/10 px-3 py-2 text-sm text-destructive"
+            >
+              {formError}
+            </div>
+          ) : null}
           <FieldGroup>
             <Field>
               <FieldLabel htmlFor="otp">{t('mfa.code')}</FieldLabel>
@@ -95,9 +108,11 @@ export function MfaPage() {
                 inputMode="numeric"
                 autoComplete="one-time-code"
                 autoFocus
+                maxLength={6}
                 value={code}
                 onChange={(event) => {
                   setCode(event.target.value);
+                  setFormError('');
                   if (fieldError) {
                     setFieldError('');
                   }
@@ -111,11 +126,7 @@ export function MfaPage() {
             </Field>
 
             <Field>
-              <Button
-                type="submit"
-                className="w-full bg-brand text-brand-foreground hover:bg-brand/90"
-                disabled={submitting}
-              >
+              <Button type="submit" variant="brand" className="w-full" disabled={submitting}>
                 {submitting ? t('mfa.submitting') : t('mfa.submit')}
               </Button>
             </Field>
