@@ -7,6 +7,7 @@ import { TokenStore } from '../core/token-store';
 import { createAuthenticationHttpClient } from '../http/client';
 import type {
   AuthenticationClientOptions,
+  BrainIdCongressAudience,
   BrainIdInstitution,
   BrainIdLoginOptions,
   BrainIdLoginRequest,
@@ -104,8 +105,8 @@ export function createSsoAuthenticationClient(options: AuthenticationClientOptio
     return persist(unwrap((await loginApi.signTrust({ ticket })).data));
   }
 
-  async function createCongress(): Promise<string> {
-    return unwrap((await loginApi.signCongress()).data);
+  async function createCongress(audience: BrainIdCongressAudience): Promise<string> {
+    return unwrap((await loginApi.signCongress({ params: { audience } })).data);
   }
 
   async function logout(): Promise<void> {

@@ -1,4 +1,4 @@
-import { isAllowedRedirectUri } from '@brainid/authentication';
+import { isAllowedRedirectUri, type BrainIdCongressAudience } from '@brainid/authentication';
 
 import { portalOrigin } from './portal';
 
@@ -11,6 +11,20 @@ export function hasLoginRedirect(search: string): boolean {
   const params = new URLSearchParams(search);
   const candidate = params.get('redirect_uri') ?? params.get('redirect');
   return Boolean(candidate?.trim());
+}
+
+export function resolveCongressAudience(
+  search: string,
+  hasRedirect: boolean
+): BrainIdCongressAudience {
+  const requested = new URLSearchParams(search).get('audience');
+  if (requested === 'PORTAL') {
+    return 'PORTAL';
+  }
+  if (requested === 'MANAGEMENT') {
+    return 'MANAGEMENT';
+  }
+  return hasRedirect ? 'MANAGEMENT' : 'PORTAL';
 }
 
 export function resolveLoginRedirect(

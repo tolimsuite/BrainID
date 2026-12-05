@@ -2,7 +2,7 @@ import { useState } from 'react';
 
 import { getRouteApi, useNavigate } from '@tanstack/react-router';
 
-import { isAllowedRedirectUri } from '@brainid/authentication';
+import { isAllowedRedirectUri, type BrainIdCongressAudience } from '@brainid/authentication';
 import { Button, toast } from '@brainid/share-ui';
 import { CircleAlertIcon, Loader2Icon } from 'lucide-react';
 
@@ -19,16 +19,21 @@ export function LoginHandoffPage() {
   const { t } = useI18n();
   const navigate = useNavigate();
   const { session } = useSession();
-  const { target = '', reason } = handoffRouteApi.useSearch();
+  const { target = '', reason, audience } = handoffRouteApi.useSearch();
   const [retrying, setRetrying] = useState(false);
   const forbidden = reason === 'forbidden';
+  const congressAudience: BrainIdCongressAudience = audience === 'PORTAL' ? 'PORTAL' : 'MANAGEMENT';
   const trustedTarget =
     target !== '' && isAllowedRedirectUri(target, allowedRedirectOrigins(), window.location.origin);
 
   function rejectUntrustedTarget() {
     navigate({
       to: '/error',
-      search: { code: '400', message: i18n.t('login.untrustedRedirect') },
+      search: {
+        code: '400',
+        message: i18n.t('login.untrustedRedirect'),
+        reason: 'untrustedRedirect'
+      },
       replace: true
     });
   }
@@ -45,14 +50,14 @@ export function LoginHandoffPage() {
     if (!session) {
       navigate({
         to: '/login',
-        search: { redirect_uri: target, handoff: 'congress' },
+        search: { redirect_uri: target, handoff: 'congress', audience: congressAudience },
         replace: true
       });
       return;
     }
     setRetrying(true);
     try {
-      await redirectWithCongress(target);
+      await redirectWithCongress(target, congressAudience);
     } catch (error) {
       setRetrying(false);
       toast.error(
@@ -68,7 +73,7 @@ export function LoginHandoffPage() {
     if (trustedTarget) {
       navigate({
         to: '/login',
-        search: { redirect_uri: target, handoff: 'congress' },
+        search: { redirect_uri: target, handoff: 'congress', audience: congressAudience },
         replace: true
       });
       return;

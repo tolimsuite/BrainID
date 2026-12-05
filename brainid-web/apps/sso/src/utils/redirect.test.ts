@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
-import { hasLoginRedirect, resolveLoginRedirect } from './redirect';
+import { hasLoginRedirect, resolveCongressAudience, resolveLoginRedirect } from './redirect';
 
 const origin = 'https://sso.example.com';
 
@@ -46,5 +46,22 @@ describe('login redirect', () => {
 
   it('returns missing when no candidate is supplied', () => {
     expect(resolveLoginRedirect('', origin, [])).toEqual({ status: 'missing' });
+  });
+});
+
+describe('congress audience', () => {
+  it('defaults sign-ins without a redirect target to the portal audience', () => {
+    expect(resolveCongressAudience('', false)).toBe('PORTAL');
+  });
+
+  it('defaults redirect handoffs without an explicit audience to management', () => {
+    expect(resolveCongressAudience('?redirect_uri=https%3A%2F%2Fapp.example.com', true)).toBe(
+      'MANAGEMENT'
+    );
+  });
+
+  it('honors an explicit audience', () => {
+    expect(resolveCongressAudience('?audience=PORTAL', true)).toBe('PORTAL');
+    expect(resolveCongressAudience('?audience=MANAGEMENT', true)).toBe('MANAGEMENT');
   });
 });

@@ -29,14 +29,13 @@ export function LoginCallbackPage() {
     }
     started.current = true;
 
-    const existing = authClient.session();
-    if (existing && existing.expiresAt > Date.now()) {
-      setSession(existing);
-      void navigate({ to: '/', replace: true });
-      return;
-    }
-
     if (!congress) {
+      const existing = authClient.session();
+      if (existing && existing.expiresAt > Date.now()) {
+        setSession(existing);
+        void navigate({ to: '/', replace: true });
+        return;
+      }
       setFailed(true);
       toast.error(i18n.t('login.callbackMissing'), { id: 'login-callback' });
       return;
@@ -44,7 +43,7 @@ export function LoginCallbackPage() {
 
     void (async () => {
       try {
-        const session = await authClient.loginByCongress(congress);
+        const session = await authClient.loginByCongress(congress, 'PORTAL');
         setSession(session);
         await navigate({ to: '/', replace: true });
       } catch (error) {

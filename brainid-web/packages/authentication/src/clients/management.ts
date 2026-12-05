@@ -6,6 +6,7 @@ import { TokenStore } from '../core/token-store';
 import { createAuthenticationHttpClient } from '../http/client';
 import type {
   AuthenticationClientOptions,
+  BrainIdCongressAudience,
   BrainIdLoginRequest,
   BrainIdManagementLoginOptions,
   BrainIdSession,
@@ -34,14 +35,28 @@ export function createManagementAuthenticationClient(options: AuthenticationClie
     return persist(unwrap((await loginApi.postLoginSignin({ loginRequest: request })).data));
   }
 
-  async function loginByCongress(congress: string): Promise<BrainIdSession> {
+  async function loginByCongress(
+    congress: string,
+    audience: BrainIdCongressAudience = 'MANAGEMENT'
+  ): Promise<BrainIdSession> {
     return persist(
-      unwrap((await loginApi.postLoginCongress({ congressRequest: { congress } })).data)
+      unwrap(
+        (
+          await loginApi.postLoginCongress(
+            { congressRequest: { congress } },
+            { params: { audience } }
+          )
+        ).data
+      )
     );
   }
 
   async function completeMfa(request: BrainIdLoginRequest): Promise<BrainIdSession> {
     return persist(unwrap((await loginApi.postLoginMfa({ loginRequest: request })).data));
+  }
+
+  async function createCongress(audience: BrainIdCongressAudience): Promise<string> {
+    return unwrap((await loginApi.signCongress({ params: { audience } })).data);
   }
 
   async function logout(): Promise<void> {
@@ -83,6 +98,7 @@ export function createManagementAuthenticationClient(options: AuthenticationClie
     signIn,
     loginByCongress,
     completeMfa,
+    createCongress,
     logout,
     refresh,
     session: () => store.current,
