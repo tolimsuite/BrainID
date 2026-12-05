@@ -26,6 +26,19 @@ test.describe('application portal', () => {
     await expect(page.getByRole('heading', { name: 'Platform capabilities' })).toBeVisible();
   });
 
+  test('returns to the portal home when leaving the SSO sign-in page', async ({ page }) => {
+    await page.goto(baseUrl);
+    await page.getByRole('banner').getByRole('link', { name: 'Sign in' }).click();
+    await expect(page).toHaveURL(new RegExp(`${ssoBaseUrl}/login`));
+
+    await page.goBack();
+
+    await expect(page).toHaveURL(`${baseUrl}/`);
+    await expect(
+      page.getByRole('heading', { name: 'BrainID unified identity platform' })
+    ).toBeVisible();
+  });
+
   test('signs in through the portal and returns to the portal home', async ({ page }) => {
     await disableRememberMe(page);
     await page.goto(baseUrl);
@@ -78,6 +91,63 @@ test.describe('application portal', () => {
 
     await expect(page.getByRole('banner').getByRole('link', { name: 'Sign in' })).toBeVisible();
     expect(logoutRequests).toBeGreaterThan(0);
+  });
+
+  test('clears a stale portal session returned from SSO sign-out', async ({ page }) => {
+    await page.addInitScript(() => {
+      sessionStorage.setItem(
+        'brainid.portal.session',
+        JSON.stringify({
+          accessToken: 'stale-access-token',
+          refreshToken: 'stale-refresh-token',
+          expiresAt: Date.now() + 60_000,
+          authorities: ['ROLE_USER'],
+          user: {
+            id: 'demo',
+            username: 'demo',
+            displayName: '演示账号',
+            instId: 'mock-inst'
+          }
+        })
+      );
+    });
+
+    await page.goto(`${baseUrl}/?signedOut=1`);
+
+    await expect(page.getByRole('banner').getByRole('link', { name: 'Sign in' })).toBeVisible();
+    await expect(page.getByText('Welcome back, 演示账号')).toHaveCount(0);
+    await expect
+      .poll(() => page.evaluate(() => sessionStorage.getItem('brainid.portal.session')))
+      .toBeNull();
+    expect(new URL(page.url()).searchParams.has('signedOut')).toBe(false);
+  });
+
+  test('clears other open portal tabs when one tab completes sign-out', async ({ context }) => {
+    const openTab = await context.newPage();
+    await openTab.addInitScript(() => {
+      sessionStorage.setItem(
+        'brainid.portal.session',
+        JSON.stringify({
+          accessToken: 'stale-access-token',
+          refreshToken: 'stale-refresh-token',
+          expiresAt: Date.now() + 60_000,
+          authorities: ['ROLE_USER'],
+          user: {
+            id: 'demo',
+            username: 'demo',
+            displayName: '演示账号',
+            instId: 'mock-inst'
+          }
+        })
+      );
+    });
+    await openTab.goto(baseUrl);
+    await expect(openTab.getByRole('heading', { name: 'Welcome back, 演示账号' })).toBeVisible();
+
+    const logoutTab = await context.newPage();
+    await logoutTab.goto(`${baseUrl}/?signedOut=1`);
+
+    await expect(openTab.getByRole('banner').getByRole('link', { name: 'Sign in' })).toBeVisible();
   });
 
   test('opens the management console without signing in again', async ({ page }) => {

@@ -29,7 +29,9 @@ export function LogoutPage() {
         if (active) {
           clear();
           setStatus('done');
-          window.location.assign(portalHomeUrl());
+          const target = new URL(portalHomeUrl());
+          target.searchParams.set('signedOut', '1');
+          window.location.assign(target.toString());
         }
       } catch {
         if (active) {
