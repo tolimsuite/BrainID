@@ -26,7 +26,7 @@ export function LoginPage() {
       return;
     }
     redirecting.current = true;
-    window.location.assign(ssoLoginUrl);
+    window.location.replace(ssoLoginUrl);
   }, [navigate, session, ssoLoginUrl]);
 
   return (
