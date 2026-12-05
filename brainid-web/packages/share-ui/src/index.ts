@@ -3,7 +3,10 @@ export type { EChartProps } from './components/charts/echart';
 export { ThemeProvider, useTheme } from 'next-themes';
 export { DateRangePicker } from './components/date-range-picker';
 export type { DateRangePickerProps, DateRangeValue } from './components/date-range-picker';
+export { EmptyState } from './components/empty-state';
 export { NavigationProgress } from './components/navigation-progress';
+export { PasswordInput } from './components/password-input';
+export { StatusBadge, statusBadgeVariants } from './components/status-badge';
 export { Avatar, AvatarFallback, AvatarImage } from './components/ui/avatar';
 export { Badge, badgeVariants } from './components/ui/badge';
 export {
@@ -89,6 +92,16 @@ export {
 } from './components/ui/progress';
 export { Separator } from './components/ui/separator';
 export {
+  Sheet,
+  SheetClose,
+  SheetContent,
+  SheetDescription,
+  SheetFooter,
+  SheetHeader,
+  SheetTitle,
+  SheetTrigger
+} from './components/ui/sheet';
+export {
   Sidebar,
   SidebarContent,
   SidebarFooter,
@@ -132,5 +145,7 @@ export { createEChartsTheme, readChartPalette } from './lib/chart-theme';
 export type { ChartPalette } from './lib/chart-theme';
 export { readMotionTokens, prefersReducedMotion } from './lib/gsap-tokens';
 export type { MotionTokens } from './lib/gsap-tokens';
+export { useGsapReveal } from './hooks/use-gsap-reveal';
+export type { RevealVars } from './hooks/use-gsap-reveal';
 export { toEChartsColor } from './lib/css-color';
 export { cn } from './lib/utils';

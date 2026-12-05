@@ -39,10 +39,15 @@ function NavigationProgress({ active, ariaLabel = 'Loading', className }: Naviga
     if (active || !visible) {
       return;
     }
-    const timer = window.setTimeout(() => {
-      setVisible(false);
-      setValue(0);
-    }, 260);
+    const styles = getComputedStyle(document.documentElement);
+    const slow = Number.parseFloat(styles.getPropertyValue('--motion-duration-slow'));
+    const timer = window.setTimeout(
+      () => {
+        setVisible(false);
+        setValue(0);
+      },
+      Number.isFinite(slow) ? slow : 260
+    );
     return () => window.clearTimeout(timer);
   }, [active, visible]);
 
@@ -83,8 +88,7 @@ function NavigationProgress({ active, ariaLabel = 'Loading', className }: Naviga
     >
       <div
         ref={barRef}
-        className="h-full w-full origin-left rounded-r-full bg-primary"
-        style={{ transform: `scaleX(${value / 100})`, opacity: value >= 100 ? 0 : 1 }}
+        className="h-full w-full origin-left scale-x-0 rounded-r-full bg-primary opacity-0"
       />
     </div>
   );
