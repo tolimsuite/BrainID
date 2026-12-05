@@ -63,57 +63,26 @@ public class LoginServiceImpl implements LoginService {
                     and u.instid = app.instid
                     and u.status = 1
               )
-              and (
-                  upper(app.accessmode) = 'OPEN'
-                  or exists (
-                      select 1
-                      from brainid_access gp
-                      where gp.appid = app.id
-                        and gp.instid = app.instid
-                        and gp.status = 1
-                        and (
-                            gp.subject_type = 'ALL'
-                            or (gp.subject_type = 'USER' and gp.subject_id = ?)
-                            or (gp.subject_type = 'GROUP' and exists (
-                                select 1
-                                from brainid_groups g
-                                where g.id = gp.subject_id
-                                  and g.instid = gp.instid
-                                  and g.status = 1
-                                  and (
-                                      g.groupcode = 'ROLE_ALL_USER'
-                                      or exists (
-                                          select 1
-                                          from brainid_group_member gm
-                                          where gm.instid = gp.instid
-                                            and gm.groupid = g.id
-                                            and gm.memberid = ?
-                                            and gm.type in ('USER', 'USER-DYNAMIC')
-                                      )
-                                  )
-                            ))
-                            or (gp.subject_type = 'ORG' and exists (
-                                select 1
-                                from brainid_organizations o
-                                join brainid_organizations t
-                                  on t.id = gp.subject_id
-                                 and t.instid = gp.instid
-                                where o.id = ?
-                                  and o.instid = gp.instid
-                                  and t.status = 1
-                                  and (
-                                      o.id = t.id
-                                      or (gp.include_descendants = 1
-                                          and t.codepath is not null
-                                          and rtrim(t.codepath, '/') <> ''
-                                          and (
-                                              o.codepath = rtrim(t.codepath, '/')
-                                              or o.codepath like rtrim(t.codepath, '/') || '/%'
-                                          ))
-                                  )
-                            ))
+              and exists (
+                  select 1
+                  from brainid_access gp
+                  join brainid_groups g
+                    on g.id = gp.groupid
+                   and g.instid = gp.instid
+                  where gp.appid = app.id
+                    and gp.instid = app.instid
+                    and g.status = 1
+                    and (
+                        g.groupcode = 'ROLE_ALL_USER'
+                        or exists (
+                            select 1
+                            from brainid_group_member gm
+                            where gm.instid = gp.instid
+                              and gm.groupid = g.id
+                              and gm.memberid = ?
+                              and gm.type in ('USER', 'USER-DYNAMIC')
                         )
-                  )
+                    )
               )
             order by app.id
             """;
@@ -388,9 +357,7 @@ public class LoginServiceImpl implements LoginService {
                     },
                     userInfo.getInstId(),
                     userInfo.getId(),
-                    userInfo.getId(),
-                    userInfo.getId(),
-                    userInfo.getDepartmentId());
+                    userInfo.getId());
         }
 
         Set<GrantedAuthority> authorizedApps = new LinkedHashSet<>();

@@ -1,6 +1,5 @@
 package cn.tolim.brainid.mgpt.application;
 
-import cn.tolim.brainid.mgpt.application.manifest.ApplicationManifestSyncService;
 import cn.tolim.brainid.mgpt.support.AdminDtoMapper;
 import cn.tolim.brainid.mgpt.support.PageResult;
 import cn.tolim.brainid.communal.core.constant.auth.ConstsAct;
@@ -16,9 +15,6 @@ import cn.tolim.brainid.communal.data.apps.entity.Apps;
 import cn.tolim.brainid.communal.data.apps.entity.AppsAdapters;
 import cn.tolim.brainid.communal.data.apps.service.AppsAdaptersService;
 import cn.tolim.brainid.communal.data.apps.service.AppsService;
-import cn.tolim.brainid.communal.data.authz.decision.AccessMode;
-import cn.tolim.brainid.communal.data.authz.decision.AuthorizationVersionService;
-import cn.tolim.brainid.communal.data.authz.decision.DataDefault;
 import cn.tolim.brainid.communal.data.history.service.HistorySystemLogsService;
 import cn.tolim.brainid.communal.data.idm.entity.UserInfo;
 import com.nimbusds.jose.JWEAlgorithm;
@@ -27,20 +23,14 @@ import com.nimbusds.jose.jwk.KeyUse;
 import com.nimbusds.jose.jwk.OctetSequenceKey;
 import com.nimbusds.jose.util.Base64URL;
 import org.apache.commons.lang3.StringUtils;
-import org.slf4j.Logger;
-import org.slf4j.LoggerFactory;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
-import org.springframework.transaction.support.TransactionSynchronization;
-import org.springframework.transaction.support.TransactionSynchronizationManager;
 
 import java.util.List;
 
 @Service
 public class ApplicationManagementService {
 
-    private static final Logger LOGGER =
-            LoggerFactory.getLogger(ApplicationManagementService.class);
     private static final String MASK = "********";
 
     private final AppsService appsService;
@@ -49,9 +39,7 @@ public class ApplicationManagementService {
     private final PasswordReciprocal passwordReciprocal;
     private final AdminDtoMapper dtoMapper;
     private final ApplicationSecretGenerator secretGenerator;
-    private final AuthorizationVersionService versionService;
     private final HistorySystemLogsService systemLogsService;
-    private final ApplicationManifestSyncService manifestSyncService;
 
     public ApplicationManagementService(AppsService appsService,
                                         AppsAdaptersService adaptersService,
@@ -59,18 +47,14 @@ public class ApplicationManagementService {
                                         PasswordReciprocal passwordReciprocal,
                                         AdminDtoMapper dtoMapper,
                                         ApplicationSecretGenerator secretGenerator,
-                                        AuthorizationVersionService versionService,
-                                        HistorySystemLogsService systemLogsService,
-                                        ApplicationManifestSyncService manifestSyncService) {
+                                        HistorySystemLogsService systemLogsService) {
         this.appsService = appsService;
         this.adaptersService = adaptersService;
         this.fileUploadService = fileUploadService;
         this.passwordReciprocal = passwordReciprocal;
         this.dtoMapper = dtoMapper;
         this.secretGenerator = secretGenerator;
-        this.versionService = versionService;
         this.systemLogsService = systemLogsService;
-        this.manifestSyncService = manifestSyncService;
     }
 
     public ApplicationDto initialize() {
@@ -112,17 +96,13 @@ public class ApplicationManagementService {
         if (request.status() == null) {
             application.setStatus(1);
         }
-        application.setAccessMode(AccessMode.RESTRICTED.name());
-        application.setDataDefault(DataDefault.NONE.name());
         transform(application, true, true, currentUser);
         application.setInstId(currentUser.getInstId());
         if (!appsService.insert(application)) {
             throw new IllegalStateException("Application could not be inserted: " + application.getId());
         }
-        versionService.bumpAll(currentUser.getInstId(), application.getId());
         systemLogsService.insert(ConstsEntryType.APPLICATION, application,
                 ConstsAct.CREATE, ConstsActResult.SUCCESS, currentUser);
-        scheduleManifestSync(application, currentUser);
     }
 
     @Transactional
@@ -141,18 +121,14 @@ public class ApplicationManagementService {
         if (request.status() == null) {
             application.setStatus(existing.getStatus());
         }
-        application.setAccessMode(existing.getAccessMode());
-        application.setDataDefault(existing.getDataDefault());
         transform(application, sharedPasswordSupplied, secretSupplied, currentUser);
         application.setInstId(currentUser.getInstId());
         if (!appsService.update(application)) {
             throw new IllegalStateException("Application could not be updated: " + application.getId());
         }
         appsService.invalidate(application.getId());
-        versionService.bumpTenant(currentUser.getInstId());
         systemLogsService.insert(ConstsEntryType.APPLICATION, application,
                 ConstsAct.UPDATE, ConstsActResult.SUCCESS, currentUser);
-        scheduleManifestSync(application, currentUser);
     }
 
     @Transactional
@@ -164,29 +140,8 @@ public class ApplicationManagementService {
             throw new IllegalStateException("Applications could not be deleted");
         }
         ids.forEach(appsService::invalidate);
-        versionService.bumpTenant(currentUser.getInstId());
         systemLogsService.insert(ConstsEntryType.APPLICATION, ids,
                 ConstsAct.DELETE, ConstsActResult.SUCCESS, currentUser);
-    }
-
-    @Transactional
-    public ApplicationAccessModeResponse updateAccessMode(
-            String id, AccessMode mode, UserInfo currentUser) {
-        if (mode == null) {
-            throw new ValidationException("APPLICATION_ACCESS_MODE_REQUIRED",
-                    "An access mode is required");
-        }
-        Apps application = requireApplication(id, currentUser);
-        application.setAccessMode(mode.name());
-        if (!appsService.updateApp(application)) {
-            throw new IllegalStateException(
-                    "Application access mode could not be updated: " + id);
-        }
-        appsService.invalidate(id);
-        versionService.bumpApp(currentUser.getInstId(), id);
-        systemLogsService.insert(ConstsEntryType.APPLICATION, application,
-                ConstsAct.UPDATE, ConstsActResult.SUCCESS, currentUser);
-        return new ApplicationAccessModeResponse(id, mode);
     }
 
     @Transactional
@@ -197,40 +152,8 @@ public class ApplicationManagementService {
             throw new IllegalStateException("Application extend attributes could not be updated");
         }
         appsService.invalidate(application.getId());
-        versionService.bumpTenant(currentUser.getInstId());
         systemLogsService.insert(ConstsEntryType.APPLICATION, application,
                 ConstsAct.UPDATE, ConstsActResult.SUCCESS, currentUser);
-    }
-
-    private void scheduleManifestSync(Apps application, UserInfo currentUser) {
-        if (StringUtils.isBlank(application.getLoginUrl())) {
-            return;
-        }
-        String appId = application.getId();
-        String instId = currentUser.getInstId();
-        String actorId = currentUser.getId();
-        Runnable sync = () -> {
-            try {
-                manifestSyncService.sync(appId, instId, actorId);
-            } catch (RuntimeException exception) {
-                LOGGER.warn(
-                        "Application manifest sync failed: appId={}, instId={}",
-                        appId,
-                        instId,
-                        exception);
-            }
-        };
-        if (TransactionSynchronizationManager.isSynchronizationActive()) {
-            TransactionSynchronizationManager.registerSynchronization(
-                    new TransactionSynchronization() {
-                        @Override
-                        public void afterCommit() {
-                            sync.run();
-                        }
-                    });
-        } else {
-            sync.run();
-        }
     }
 
     public String generateSecret(String type, String id) {

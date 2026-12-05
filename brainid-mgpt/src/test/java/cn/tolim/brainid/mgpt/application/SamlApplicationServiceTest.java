@@ -7,9 +7,6 @@ import cn.tolim.brainid.communal.data.app.service.FileUploadService;
 import cn.tolim.brainid.communal.data.apps.entity.Apps;
 import cn.tolim.brainid.communal.data.apps.service.AppsSaml20DetailsService;
 import cn.tolim.brainid.communal.data.apps.service.AppsService;
-import cn.tolim.brainid.communal.data.authz.decision.AccessMode;
-import cn.tolim.brainid.communal.data.authz.decision.AuthorizationVersionService;
-import cn.tolim.brainid.communal.data.authz.decision.DataDefault;
 import cn.tolim.brainid.communal.data.history.service.HistorySystemLogsService;
 import cn.tolim.brainid.communal.data.idm.entity.UserInfo;
 import org.junit.jupiter.api.Test;
@@ -28,41 +25,33 @@ import static org.mockito.Mockito.when;
 class SamlApplicationServiceTest {
 
     @Test
-    void createBumpsTenantVersion() throws Exception {
+    void createPersistsApplication() throws Exception {
         AppsService appsService = mock(AppsService.class);
         AppsSaml20DetailsService detailsService = mock(AppsSaml20DetailsService.class);
-        AuthorizationVersionService versionService = mock(AuthorizationVersionService.class);
         when(detailsService.insert(any())).thenReturn(true);
         when(appsService.insertApp(any())).thenReturn(true);
-        SamlApplicationService service = service(appsService, detailsService, versionService);
+        SamlApplicationService service = service(appsService, detailsService);
 
         service.create(applicationDetails(), currentUser());
 
-        verify(versionService).bumpAll("inst-1", "app-1");
         ArgumentCaptor<Apps> captor = ArgumentCaptor.forClass(Apps.class);
         verify(appsService).insertApp(captor.capture());
-        assertThat(captor.getValue().getAccessMode())
-                .isEqualTo(AccessMode.RESTRICTED.name());
-        assertThat(captor.getValue().getDataDefault())
-                .isEqualTo(DataDefault.NONE.name());
     }
 
     @Test
-    void updateBumpsTenantVersion() throws Exception {
+    void updatePersistsApplication() throws Exception {
         AppsService appsService = mock(AppsService.class);
         AppsSaml20DetailsService detailsService = mock(AppsSaml20DetailsService.class);
-        AuthorizationVersionService versionService = mock(AuthorizationVersionService.class);
         Apps application = new Apps();
         application.setId("app-1");
         application.setInstId("inst-1");
         when(appsService.get("app-1")).thenReturn(application);
         when(detailsService.update(any())).thenReturn(true);
         when(appsService.updateApp(any())).thenReturn(true);
-        SamlApplicationService service = service(appsService, detailsService, versionService);
+        SamlApplicationService service = service(appsService, detailsService);
 
         service.update(applicationDetails(), currentUser());
 
-        verify(versionService).bumpTenant("inst-1");
     }
 
     @Test
@@ -75,7 +64,6 @@ class SamlApplicationServiceTest {
         when(appsService.get("app-1")).thenReturn(application);
         when(detailsService.deleteBatch(List.of("app-1"))).thenReturn(true);
         when(appsService.deleteBatch(List.of("app-1"))).thenReturn(true);
-        AuthorizationVersionService versionService = mock(AuthorizationVersionService.class);
         SamlApplicationService service = new SamlApplicationService(
                 appsService,
                 detailsService,
@@ -86,7 +74,6 @@ class SamlApplicationServiceTest {
                         .disable(DeserializationFeature.FAIL_ON_NULL_FOR_PRIMITIVES)
                         .build()),
                 new ApplicationSecretGenerator(),
-                versionService,
                 mock(HistorySystemLogsService.class));
         UserInfo currentUser = new UserInfo();
         currentUser.setInstId("inst-1");
@@ -94,13 +81,11 @@ class SamlApplicationServiceTest {
         service.delete(List.of("app-1"), currentUser);
 
         verify(appsService).invalidate("app-1");
-        verify(versionService).bumpTenant("inst-1");
     }
 
     private static SamlApplicationService service(
             AppsService appsService,
-            AppsSaml20DetailsService detailsService,
-            AuthorizationVersionService versionService) {
+            AppsSaml20DetailsService detailsService) {
         return new SamlApplicationService(
                 appsService,
                 detailsService,
@@ -111,7 +96,6 @@ class SamlApplicationServiceTest {
                         .disable(DeserializationFeature.FAIL_ON_NULL_FOR_PRIMITIVES)
                         .build()),
                 new ApplicationSecretGenerator(),
-                versionService,
                 mock(HistorySystemLogsService.class));
     }
 

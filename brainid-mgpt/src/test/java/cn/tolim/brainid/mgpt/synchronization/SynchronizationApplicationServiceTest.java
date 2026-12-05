@@ -53,7 +53,6 @@ class SynchronizationApplicationServiceTest {
                 synchronizersService,
                 applicationContext,
                 mock(PasswordReciprocal.class),
-                mock(cn.tolim.brainid.communal.data.authz.decision.AuthorizationVersionService.class),
                 dtoMapper);
         currentUser = new UserInfo();
         currentUser.setId("admin-1");

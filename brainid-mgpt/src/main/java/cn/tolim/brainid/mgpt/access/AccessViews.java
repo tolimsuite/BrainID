@@ -13,11 +13,7 @@ public final class AccessViews {
             String appName,
             String instId,
             String instName,
-            String iconBase64,
-            String subjectType,
-            String subjectId,
-            int includeDescendants,
-            int status) {
+            String iconBase64) {
     }
 
     public record AccessQuery(
@@ -31,21 +27,11 @@ public final class AccessViews {
             String sortKey,
             String sortOrder,
             Integer rows,
-            Integer startRow,
-            String subjectType,
-            String subjectId,
-            Boolean includeDescendants) {
+            Integer startRow) {
     }
 
     public record AccessRequest(
             String groupId,
-            String appId,
-            String subjectType,
-            String subjectId,
-            Boolean includeDescendants) {
-
-        public AccessRequest(String groupId, String appId) {
-            this(groupId, appId, null, null, null);
-        }
+            String appId) {
     }
 }

@@ -2,7 +2,6 @@ package cn.tolim.brainid.mgpt.application;
 
 import cn.tolim.brainid.mgpt.support.PageResult;
 import cn.tolim.brainid.communal.core.error.NotFoundException;
-import cn.tolim.brainid.communal.data.authz.decision.AccessMode;
 import cn.tolim.brainid.communal.data.idm.entity.UserInfo;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -88,20 +87,6 @@ class ApplicationControllerTest extends ApplicationContractTestSupport {
         mockMvc.perform(get("/apps/get/missing"))
                 .andExpect(status().isNotFound())
                 .andExpect(jsonPath("$.code").value("APPLICATION_NOT_FOUND"));
-    }
-
-    @Test
-    void updatesApplicationAccessMode() throws Exception {
-        when(service.updateAccessMode(eq("app-1"), eq(AccessMode.RESTRICTED),
-                any(UserInfo.class))).thenReturn(
-                new ApplicationAccessModeResponse("app-1", AccessMode.RESTRICTED));
-
-        mockMvc.perform(put("/apps/app-1/access-mode")
-                        .contentType(MediaType.APPLICATION_JSON)
-                        .content("{\"mode\":\"RESTRICTED\"}"))
-                .andExpect(status().isOk())
-                .andExpect(jsonPath("$.appId").value("app-1"))
-                .andExpect(jsonPath("$.accessMode").value("RESTRICTED"));
     }
 
     private String validApplicationJson() {

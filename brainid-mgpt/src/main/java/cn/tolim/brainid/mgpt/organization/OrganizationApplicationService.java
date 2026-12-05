@@ -5,10 +5,9 @@ import cn.tolim.brainid.mgpt.support.PageResult;
 import cn.tolim.brainid.communal.core.constant.auth.ConstsAct;
 import cn.tolim.brainid.communal.core.constant.auth.ConstsActResult;
 import cn.tolim.brainid.communal.core.constant.auth.ConstsEntryType;
-import cn.tolim.brainid.communal.core.error.NotFoundException;
 import cn.tolim.brainid.communal.core.error.ValidationException;
 import cn.tolim.brainid.communal.core.util.io.ExcelUtils;
-import cn.tolim.brainid.communal.data.authz.decision.AuthorizationVersionService;
+import cn.tolim.brainid.communal.core.error.NotFoundException;
 import cn.tolim.brainid.communal.data.history.service.HistorySystemLogsService;
 import cn.tolim.brainid.communal.data.idm.entity.Organizations;
 import cn.tolim.brainid.communal.data.idm.entity.UserInfo;
@@ -39,16 +38,13 @@ public class OrganizationApplicationService {
 
     private final OrganizationsService organizationsService;
     private final HistorySystemLogsService systemLogs;
-    private final AuthorizationVersionService versionService;
     private final AdminDtoMapper dtoMapper;
 
     public OrganizationApplicationService(OrganizationsService organizationsService,
                                           HistorySystemLogsService systemLogs,
-                                          AuthorizationVersionService versionService,
                                           AdminDtoMapper dtoMapper) {
         this.organizationsService = organizationsService;
         this.systemLogs = systemLogs;
-        this.versionService = versionService;
         this.dtoMapper = dtoMapper;
     }
 
@@ -100,7 +96,7 @@ public class OrganizationApplicationService {
             throw new ValidationException("ORGANIZATION_CREATE_FAILED",
                     "Organization could not be created");
         }
-        versionService.bumpTenant(currentUser.getInstId());
+
         systemLogs.insert(ConstsEntryType.ORGANIZATION, entity, ConstsAct.CREATE,
                 ConstsActResult.SUCCESS, currentUser);
     }
@@ -126,7 +122,7 @@ public class OrganizationApplicationService {
             throw new ValidationException("ORGANIZATION_UPDATE_FAILED",
                     "Organization could not be updated");
         }
-        versionService.bumpTenant(currentUser.getInstId());
+
         systemLogs.insert(ConstsEntryType.ORGANIZATION, entity, ConstsAct.UPDATE,
                 ConstsActResult.SUCCESS, currentUser);
     }
@@ -157,7 +153,7 @@ public class OrganizationApplicationService {
             throw new ValidationException("ORGANIZATION_DELETE_FAILED",
                     "Organizations could not be deleted");
         }
-        versionService.bumpTenant(currentUser.getInstId());
+
         systemLogs.insert(ConstsEntryType.ORGANIZATION, ids, ConstsAct.DELETE,
                 ConstsActResult.SUCCESS, currentUser);
     }
@@ -206,7 +202,7 @@ public class OrganizationApplicationService {
             throw new ValidationException("ORGANIZATION_IMPORT_FAILED",
                     "Organizations could not be imported");
         }
-        versionService.bumpTenant(currentUser.getInstId());
+
     }
 
     private Organizations toEntity(OrganizationQuery query, UserInfo currentUser) {

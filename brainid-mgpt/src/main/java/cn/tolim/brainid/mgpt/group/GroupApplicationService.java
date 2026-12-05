@@ -8,7 +8,6 @@ import cn.tolim.brainid.communal.core.constant.auth.ConstsEntryType;
 import cn.tolim.brainid.communal.core.error.NotFoundException;
 import cn.tolim.brainid.communal.core.error.ValidationException;
 import cn.tolim.brainid.communal.data.common.entity.WebContext;
-import cn.tolim.brainid.communal.data.authz.decision.AuthorizationVersionService;
 import cn.tolim.brainid.communal.data.history.service.HistorySystemLogsService;
 import cn.tolim.brainid.communal.data.idm.entity.Groups;
 import cn.tolim.brainid.communal.data.idm.entity.UserInfo;
@@ -29,16 +28,13 @@ public class GroupApplicationService {
 
     private final GroupsService groupsService;
     private final HistorySystemLogsService systemLogs;
-    private final AuthorizationVersionService versionService;
     private final AdminDtoMapper dtoMapper;
 
     public GroupApplicationService(GroupsService groupsService,
                                    HistorySystemLogsService systemLogs,
-                                   AuthorizationVersionService versionService,
                                    AdminDtoMapper dtoMapper) {
         this.groupsService = groupsService;
         this.systemLogs = systemLogs;
-        this.versionService = versionService;
         this.dtoMapper = dtoMapper;
     }
 
@@ -83,7 +79,7 @@ public class GroupApplicationService {
             throw new ValidationException("GROUP_CREATE_FAILED", "Group could not be created");
         }
         groupsService.refreshDynamicGroups(group);
-        versionService.bumpTenant(currentUser.getInstId());
+
         systemLogs.insert(ConstsEntryType.ROLE, group, ConstsAct.CREATE,
                 ConstsActResult.SUCCESS, currentUser);
     }
@@ -103,7 +99,7 @@ public class GroupApplicationService {
             throw new ValidationException("GROUP_UPDATE_FAILED", "Group could not be updated");
         }
         groupsService.refreshDynamicGroups(group);
-        versionService.bumpTenant(currentUser.getInstId());
+
         systemLogs.insert(ConstsEntryType.ROLE, group, ConstsAct.UPDATE,
                 ConstsActResult.SUCCESS, currentUser);
     }
@@ -124,7 +120,7 @@ public class GroupApplicationService {
                         "Groups could not be deleted");
             }
         }
-        versionService.bumpTenant(currentUser.getInstId());
+
         systemLogs.insert(ConstsEntryType.ROLE, deletable, ConstsAct.DELETE,
                 ConstsActResult.SUCCESS, currentUser);
     }

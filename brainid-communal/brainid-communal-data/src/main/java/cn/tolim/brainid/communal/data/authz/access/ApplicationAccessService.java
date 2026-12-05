@@ -1,4 +1,4 @@
-package cn.tolim.brainid.communal.data.authz.decision;
+package cn.tolim.brainid.communal.data.authz.access;
 
 public interface ApplicationAccessService {
 

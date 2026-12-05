@@ -12,9 +12,6 @@ import cn.tolim.brainid.communal.data.apps.service.AppsFormBasedDetailsService;
 import cn.tolim.brainid.communal.data.apps.service.AppsJwtDetailsService;
 import cn.tolim.brainid.communal.data.apps.service.AppsService;
 import cn.tolim.brainid.communal.data.apps.service.AppsTokenBasedDetailsService;
-import cn.tolim.brainid.communal.data.authz.decision.AccessMode;
-import cn.tolim.brainid.communal.data.authz.decision.AuthorizationVersionService;
-import cn.tolim.brainid.communal.data.authz.decision.DataDefault;
 import cn.tolim.brainid.communal.data.history.service.HistorySystemLogsService;
 import cn.tolim.brainid.communal.data.idm.entity.UserInfo;
 import cn.tolim.brainid.communal.protocol.oauth20.provider.client.JdbcClientDetailsService;
@@ -43,7 +40,6 @@ class ApplicationDetailsServiceTest {
     private AppsJwtDetailsService jwtDetailsService;
     private JdbcClientDetailsService clientDetailsService;
     private PasswordReciprocal passwordReciprocal;
-    private AuthorizationVersionService versionService;
     private ApplicationDetailsService service;
     private UserInfo currentUser;
 
@@ -53,7 +49,6 @@ class ApplicationDetailsServiceTest {
         jwtDetailsService = mock(AppsJwtDetailsService.class);
         clientDetailsService = mock(JdbcClientDetailsService.class);
         passwordReciprocal = mock(PasswordReciprocal.class);
-        versionService = mock(AuthorizationVersionService.class);
         service = new ApplicationDetailsService(
                 appsService,
                 mock(AppsCasDetailsService.class),
@@ -68,7 +63,6 @@ class ApplicationDetailsServiceTest {
                         .disable(DeserializationFeature.FAIL_ON_NULL_FOR_PRIMITIVES)
                         .build()),
                 new ApplicationSecretGenerator(),
-                versionService,
                 mock(HistorySystemLogsService.class));
         currentUser = new UserInfo();
         currentUser.setId("admin-1");
@@ -152,7 +146,6 @@ class ApplicationDetailsServiceTest {
         assertThat(captor.getValue().getSignatureKey())
                 .isEqualTo("existing-signature-key");
         verify(passwordReciprocal, never()).encode("cipher-shared-password");
-        verify(versionService).bumpTenant("inst-1");
     }
 
     @Test
@@ -181,11 +174,6 @@ class ApplicationDetailsServiceTest {
         ArgumentCaptor<Apps> appCaptor = ArgumentCaptor.forClass(Apps.class);
         verify(appsService).insertApp(appCaptor.capture());
         assertThat(appCaptor.getValue().getSecret()).isEqualTo("encoded-new-secret");
-        assertThat(appCaptor.getValue().getAccessMode())
-                .isEqualTo(AccessMode.RESTRICTED.name());
-        assertThat(appCaptor.getValue().getDataDefault())
-                .isEqualTo(DataDefault.NONE.name());
-        verify(versionService).bumpAll("inst-1", "app-1");
     }
 
     @Test
@@ -230,7 +218,6 @@ class ApplicationDetailsServiceTest {
         service.update(ApplicationProtocol.OAUTH20, omitted, currentUser);
         verify(clientDetailsService, times(1)).updateClientSecret(anyString(), anyString());
         verify(clientDetailsService).updateClientSecret("app-1", "new-secret");
-        verify(versionService, times(2)).bumpTenant("inst-1");
     }
 
     @Test
@@ -244,6 +231,5 @@ class ApplicationDetailsServiceTest {
 
         service.delete(ApplicationProtocol.JWT, List.of("app-1"), currentUser);
 
-        verify(versionService).bumpTenant("inst-1");
     }
 }

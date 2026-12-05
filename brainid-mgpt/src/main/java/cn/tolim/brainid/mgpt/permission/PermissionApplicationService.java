@@ -11,7 +11,6 @@ import cn.tolim.brainid.communal.core.error.NotFoundException;
 import cn.tolim.brainid.communal.core.error.ValidationException;
 import cn.tolim.brainid.communal.data.apps.entity.Apps;
 import cn.tolim.brainid.communal.data.apps.service.AppsService;
-import cn.tolim.brainid.communal.data.authz.decision.AuthorizationVersionService;
 import cn.tolim.brainid.communal.data.history.service.HistorySystemLogsService;
 import cn.tolim.brainid.communal.data.idm.entity.Groups;
 import cn.tolim.brainid.communal.data.idm.entity.UserInfo;
@@ -57,7 +56,6 @@ public class PermissionApplicationService {
     private final RolesService rolesService;
     private final UserInfoService userInfoService;
     private final HistorySystemLogsService systemLogsService;
-    private final AuthorizationVersionService versionService;
     private final AdminDtoMapper dtoMapper;
 
     public PermissionApplicationService(
@@ -70,7 +68,6 @@ public class PermissionApplicationService {
             RolesService rolesService,
             UserInfoService userInfoService,
             HistorySystemLogsService systemLogsService,
-            AuthorizationVersionService versionService,
             AdminDtoMapper dtoMapper) {
         this.permissionService = permissionService;
         this.permissionRoleService = permissionRoleService;
@@ -81,7 +78,6 @@ public class PermissionApplicationService {
         this.rolesService = rolesService;
         this.userInfoService = userInfoService;
         this.systemLogsService = systemLogsService;
-        this.versionService = versionService;
         this.dtoMapper = dtoMapper;
     }
 
@@ -129,7 +125,7 @@ public class PermissionApplicationService {
             requireSaved(permissionService.insertGroupPrivileges(additions),
                     "PERMISSION_UPDATE_FAILED");
         }
-        versionService.bumpApp(currentUser.getInstId(), request.appId());
+
     }
 
     public List<PermissionViews.PermissionView> permissions(
@@ -195,7 +191,7 @@ public class PermissionApplicationService {
             requireSaved(permissionRoleService.insertPermissionRoles(additions),
                     "PERMISSION_ROLE_UPDATE_FAILED");
         }
-        versionService.bumpApp(currentUser.getInstId(), request.appId());
+
     }
 
     public List<PermissionViews.PermissionRoleView> permissionRoles(
@@ -260,7 +256,7 @@ public class PermissionApplicationService {
             throw new ConflictException("RESOURCE_PERMISSION_CONFLICT",
                     "The resource permission already exists in this application");
         }
-        versionService.bumpApp(currentUser.getInstId(), request.appId());
+
         systemLogsService.insert(ConstsEntryType.RESOURCE, source,
                 ConstsAct.CREATE, ConstsActResult.SUCCESS, currentUser);
     }
@@ -291,7 +287,7 @@ public class PermissionApplicationService {
             throw new ConflictException("RESOURCE_PERMISSION_CONFLICT",
                     "The resource permission already exists in this application");
         }
-        versionService.bumpApp(currentUser.getInstId(), request.appId());
+
         systemLogsService.insert(ConstsEntryType.RESOURCE, source,
                 ConstsAct.UPDATE, ConstsActResult.SUCCESS, currentUser);
     }
@@ -309,12 +305,6 @@ public class PermissionApplicationService {
         }
         requireSaved(resourcesService.deleteBatch(ids, currentUser.getInstId()),
                 "RESOURCE_DELETE_FAILED");
-        resources.stream()
-                .map(Resources::getAppId)
-                .filter(StringUtils::isNotBlank)
-                .distinct()
-                .forEach(appId -> versionService.bumpApp(
-                        currentUser.getInstId(), appId));
         systemLogsService.insert(ConstsEntryType.RESOURCE, ids,
                 ConstsAct.DELETE, ConstsActResult.SUCCESS, currentUser);
     }
@@ -402,7 +392,7 @@ public class PermissionApplicationService {
             requireSaved(roleMemberService.insert(member),
                     "ROLE_MEMBER_CREATE_FAILED");
         }
-        bumpRole(currentUser.getInstId(), role);
+
     }
 
     @Transactional
@@ -437,7 +427,7 @@ public class PermissionApplicationService {
             member.setId(member.generateId());
             requireSaved(roleMemberService.insert(member),
                     "ROLE_MEMBER_CREATE_FAILED");
-            bumpRole(currentUser.getInstId(), role);
+
         }
     }
 
@@ -456,7 +446,7 @@ public class PermissionApplicationService {
             roleIds.add(member.getRoleId());
         }
         for (String roleId : roleIds.stream().distinct().toList()) {
-            bumpRole(currentUser.getInstId(), requireRole(roleId, currentUser));
+
         }
     }
 
@@ -497,7 +487,7 @@ public class PermissionApplicationService {
         source.setInstId(currentUser.getInstId());
         requireSaved(rolesService.insert(source), "ROLE_CREATE_FAILED");
         rolesService.refreshDynamicRoles(source);
-        bumpRole(currentUser.getInstId(), source);
+
         systemLogsService.insert(ConstsEntryType.ROLE, source,
                 ConstsAct.CREATE, ConstsActResult.SUCCESS, currentUser);
     }
@@ -516,7 +506,7 @@ public class PermissionApplicationService {
         source.setInstId(currentUser.getInstId());
         requireSaved(rolesService.update(source), "ROLE_UPDATE_FAILED");
         rolesService.refreshDynamicRoles(source);
-        bumpRole(currentUser.getInstId(), source);
+
         systemLogsService.insert(ConstsEntryType.ROLE, source,
                 ConstsAct.UPDATE, ConstsActResult.SUCCESS, currentUser);
     }
@@ -538,7 +528,7 @@ public class PermissionApplicationService {
                     "ROLE_DELETE_FAILED");
         }
         for (Roles role : deletableRoles) {
-            bumpRole(currentUser.getInstId(), role);
+
         }
         systemLogsService.insert(ConstsEntryType.ROLE, deletable,
                 ConstsAct.DELETE, ConstsActResult.SUCCESS, currentUser);
@@ -673,14 +663,6 @@ public class PermissionApplicationService {
         if (conflict) {
             throw new ConflictException("RESOURCE_PERMISSION_CONFLICT",
                     "The resource permission already exists in this application");
-        }
-    }
-
-    private void bumpRole(String instId, Roles role) {
-        if (StringUtils.isBlank(role.getAppId())) {
-            versionService.bumpTenant(instId);
-        } else {
-            versionService.bumpApp(instId, role.getAppId());
         }
     }
 }

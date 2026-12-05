@@ -1,6 +1,5 @@
 package cn.tolim.brainid.mgpt.application;
 
-import cn.tolim.brainid.mgpt.application.manifest.ApplicationManifestSyncService;
 import cn.tolim.brainid.mgpt.support.AdminDtoMapper;
 import cn.tolim.brainid.communal.core.error.NotFoundException;
 import cn.tolim.brainid.communal.crypto.password.PasswordReciprocal;
@@ -8,9 +7,6 @@ import cn.tolim.brainid.communal.data.app.service.FileUploadService;
 import cn.tolim.brainid.communal.data.apps.entity.Apps;
 import cn.tolim.brainid.communal.data.apps.service.AppsAdaptersService;
 import cn.tolim.brainid.communal.data.apps.service.AppsService;
-import cn.tolim.brainid.communal.data.authz.decision.AccessMode;
-import cn.tolim.brainid.communal.data.authz.decision.AuthorizationVersionService;
-import cn.tolim.brainid.communal.data.authz.decision.DataDefault;
 import cn.tolim.brainid.communal.data.history.service.HistorySystemLogsService;
 import cn.tolim.brainid.communal.data.idm.entity.UserInfo;
 import org.junit.jupiter.api.BeforeEach;
@@ -35,7 +31,6 @@ class ApplicationManagementServiceTest {
     private ApplicationManagementService service;
     private JsonMapper jsonMapper;
     private PasswordReciprocal passwordReciprocal;
-    private AuthorizationVersionService versionService;
     private HistorySystemLogsService systemLogsService;
     private UserInfo currentUser;
 
@@ -47,7 +42,6 @@ class ApplicationManagementServiceTest {
                 .disable(DeserializationFeature.FAIL_ON_NULL_FOR_PRIMITIVES)
                 .build();
         passwordReciprocal = mock(PasswordReciprocal.class);
-        versionService = mock(AuthorizationVersionService.class);
         systemLogsService = mock(HistorySystemLogsService.class);
         service = new ApplicationManagementService(
                 appsService,
@@ -56,9 +50,7 @@ class ApplicationManagementServiceTest {
                 passwordReciprocal,
                 new AdminDtoMapper(jsonMapper),
                 new ApplicationSecretGenerator(),
-                versionService,
-                systemLogsService,
-                mock(ApplicationManifestSyncService.class));
+                systemLogsService);
         currentUser = new UserInfo();
         currentUser.setId("admin-1");
         currentUser.setUsername("admin");
@@ -104,8 +96,6 @@ class ApplicationManagementServiceTest {
         existing.setSecret("stored-secret");
         existing.setSharedPassword("stored-shared-password");
         existing.setStatus(1);
-        existing.setAccessMode(AccessMode.RESTRICTED.name());
-        existing.setDataDefault(DataDefault.NONE.name());
         when(appsService.get("app-1")).thenReturn(existing);
         when(appsService.update(any(Apps.class))).thenReturn(true);
         ApplicationDto request = jsonMapper.readValue("""
@@ -120,10 +110,6 @@ class ApplicationManagementServiceTest {
         assertThat(captor.getValue().getSharedPassword())
                 .isEqualTo("stored-shared-password");
         assertThat(captor.getValue().getStatus()).isEqualTo(1);
-        assertThat(captor.getValue().getAccessMode())
-                .isEqualTo(AccessMode.RESTRICTED.name());
-        assertThat(captor.getValue().getDataDefault())
-                .isEqualTo(DataDefault.NONE.name());
         verify(appsService).invalidate("app-1");
     }
 
@@ -138,7 +124,6 @@ class ApplicationManagementServiceTest {
 
         service.updateExtendAttribute(request, currentUser);
 
-        verify(versionService).bumpTenant("inst-1");
         verify(systemLogsService).insert(
                 any(), any(), any(), any(), any(UserInfo.class));
     }
@@ -181,11 +166,6 @@ class ApplicationManagementServiceTest {
 
         ArgumentCaptor<Apps> captor = ArgumentCaptor.forClass(Apps.class);
         verify(appsService).insert(captor.capture());
-        assertThat(captor.getValue().getAccessMode())
-                .isEqualTo(AccessMode.RESTRICTED.name());
-        assertThat(captor.getValue().getDataDefault())
-                .isEqualTo(DataDefault.NONE.name());
-        verify(versionService).bumpAll("inst-1", "app-1");
     }
 
     private static Apps application(String id, String instId) {

@@ -4,7 +4,6 @@ import cn.tolim.brainid.mgpt.support.AdminDtoMapper;
 import cn.tolim.brainid.communal.core.error.NotFoundException;
 import cn.tolim.brainid.communal.data.app.entity.FileUpload;
 import cn.tolim.brainid.communal.data.app.service.FileUploadService;
-import cn.tolim.brainid.communal.data.authz.decision.AuthorizationVersionService;
 import cn.tolim.brainid.communal.data.history.service.HistorySystemLogsService;
 import cn.tolim.brainid.communal.data.idm.entity.UserInfo;
 import cn.tolim.brainid.communal.data.idm.service.UserInfoService;
@@ -30,7 +29,6 @@ class UserApplicationServiceTest {
 
     private UserInfoService userInfoService;
     private FileUploadService fileUploadService;
-    private AuthorizationVersionService versionService;
     private UserApplicationService service;
     private UserInfo currentUser;
 
@@ -38,12 +36,10 @@ class UserApplicationServiceTest {
     void setUp() {
         userInfoService = mock(UserInfoService.class);
         fileUploadService = mock(FileUploadService.class);
-        versionService = mock(AuthorizationVersionService.class);
         service = new UserApplicationService(
                 userInfoService,
                 fileUploadService,
                 mock(HistorySystemLogsService.class),
-                versionService,
                 new AdminDtoMapper(JsonMapper.builder()
                         .disable(DeserializationFeature.FAIL_ON_UNKNOWN_PROPERTIES)
                         .build()));

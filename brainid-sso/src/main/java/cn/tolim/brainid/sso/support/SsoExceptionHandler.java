@@ -4,7 +4,6 @@ import cn.tolim.brainid.communal.core.error.NotFoundException;
 import cn.tolim.brainid.communal.core.error.ValidationException;
 import cn.tolim.brainid.communal.protocol.oauth20.common.exceptions.InvalidTokenException;
 import cn.tolim.brainid.communal.protocol.oauth20.common.exceptions.OAuth2Exception;
-import cn.tolim.brainid.sso.authorization.SessionTerminatedException;
 import jakarta.validation.ConstraintViolationException;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -51,12 +50,6 @@ public class SsoExceptionHandler {
     ProblemDetail authentication(AuthenticationException exception) {
         return problem(HttpStatus.UNAUTHORIZED, "UNAUTHORIZED",
                 "Authentication failed");
-    }
-
-    @ExceptionHandler(SessionTerminatedException.class)
-    ProblemDetail sessionTerminated(SessionTerminatedException exception) {
-        return problem(HttpStatus.UNAUTHORIZED, "SESSION_TERMINATED",
-                "Session is no longer active");
     }
 
     @ExceptionHandler(AccessDeniedException.class)

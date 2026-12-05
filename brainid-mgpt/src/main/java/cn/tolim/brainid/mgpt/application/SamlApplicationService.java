@@ -16,9 +16,6 @@ import cn.tolim.brainid.communal.data.apps.entity.Apps;
 import cn.tolim.brainid.communal.data.apps.entity.AppsSAML20Details;
 import cn.tolim.brainid.communal.data.apps.service.AppsSaml20DetailsService;
 import cn.tolim.brainid.communal.data.apps.service.AppsService;
-import cn.tolim.brainid.communal.data.authz.decision.AccessMode;
-import cn.tolim.brainid.communal.data.authz.decision.AuthorizationVersionService;
-import cn.tolim.brainid.communal.data.authz.decision.DataDefault;
 import cn.tolim.brainid.communal.data.history.service.HistorySystemLogsService;
 import cn.tolim.brainid.communal.data.idm.entity.UserInfo;
 import cn.tolim.brainid.communal.protocol.saml20.metadata.MetadataDescriptorUtil;
@@ -47,7 +44,6 @@ public class SamlApplicationService {
     private final KeyStoreLoader keyStoreLoader;
     private final AdminDtoMapper dtoMapper;
     private final ApplicationSecretGenerator secretGenerator;
-    private final AuthorizationVersionService versionService;
     private final HistorySystemLogsService systemLogsService;
 
     public SamlApplicationService(AppsService appsService,
@@ -57,7 +53,6 @@ public class SamlApplicationService {
                                   KeyStoreLoader keyStoreLoader,
                                   AdminDtoMapper dtoMapper,
                                   ApplicationSecretGenerator secretGenerator,
-                                  AuthorizationVersionService versionService,
                                   HistorySystemLogsService systemLogsService) {
         this.appsService = appsService;
         this.detailsService = detailsService;
@@ -66,7 +61,7 @@ public class SamlApplicationService {
         this.keyStoreLoader = keyStoreLoader;
         this.dtoMapper = dtoMapper;
         this.secretGenerator = secretGenerator;
-        this.versionService = versionService;
+
         this.systemLogsService = systemLogsService;
     }
 
@@ -97,12 +92,11 @@ public class SamlApplicationService {
         if (request.status() == null) {
             details.setStatus(1);
         }
-        details.setAccessMode(AccessMode.RESTRICTED.name());
-        details.setDataDefault(DataDefault.NONE.name());
+
         transform(details, true, true, currentUser);
         details.setInstId(currentUser.getInstId());
         if (detailsService.insert(details) && appsService.insertApp(details)) {
-            versionService.bumpAll(currentUser.getInstId(), details.getId());
+
             systemLogsService.insert(ConstsEntryType.APPLICATION, details,
                     ConstsAct.CREATE, ConstsActResult.SUCCESS, currentUser);
             return;
@@ -130,7 +124,7 @@ public class SamlApplicationService {
         details.setInstId(currentUser.getInstId());
         if (detailsService.update(details) && appsService.updateApp(details)) {
             appsService.invalidate(details.getId());
-            versionService.bumpTenant(currentUser.getInstId());
+
             systemLogsService.insert(ConstsEntryType.APPLICATION, details,
                     ConstsAct.UPDATE, ConstsActResult.SUCCESS, currentUser);
             return;
@@ -145,7 +139,7 @@ public class SamlApplicationService {
         }
         if (detailsService.deleteBatch(ids) && appsService.deleteBatch(ids)) {
             ids.forEach(appsService::invalidate);
-            versionService.bumpTenant(currentUser.getInstId());
+
             systemLogsService.insert(ConstsEntryType.APPLICATION, ids,
                     ConstsAct.DELETE, ConstsActResult.SUCCESS, currentUser);
             return;
