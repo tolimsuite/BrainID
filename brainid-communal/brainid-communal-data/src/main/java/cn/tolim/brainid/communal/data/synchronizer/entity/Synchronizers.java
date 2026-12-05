@@ -51,6 +51,8 @@ public class Synchronizers extends JpaEntity implements Serializable {
     String orgBasedn;
     @Column
     String orgFilters;
+    @Column(name = "incremental_column")
+    String incrementalColumn;
     @Column
     String msadDomain;
     @Column
@@ -207,6 +209,14 @@ public class Synchronizers extends JpaEntity implements Serializable {
         this.orgFilters = orgFilters;
     }
 
+    public String getIncrementalColumn() {
+        return incrementalColumn;
+    }
+
+    public void setIncrementalColumn(String incrementalColumn) {
+        this.incrementalColumn = incrementalColumn;
+    }
+
     public String getMsadDomain() {
         return msadDomain;
     }
@@ -344,6 +354,8 @@ public class Synchronizers extends JpaEntity implements Serializable {
         builder.append(orgBasedn);
         builder.append(", orgFilters=");
         builder.append(orgFilters);
+        builder.append(", incrementalColumn=");
+        builder.append(incrementalColumn);
         builder.append(", msadDomain=");
         builder.append(msadDomain);
         builder.append(", sslSwitch=");

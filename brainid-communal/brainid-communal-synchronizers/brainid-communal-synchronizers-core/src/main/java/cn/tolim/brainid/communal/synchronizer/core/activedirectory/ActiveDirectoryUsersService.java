@@ -9,6 +9,8 @@ import cn.tolim.brainid.communal.data.synchronizer.entity.SynchroAssociation;
 import cn.tolim.brainid.communal.data.synchronizer.entity.SynchroRelated;
 import cn.tolim.brainid.communal.synchronizer.core.contract.AbstractSynchronizerService;
 import cn.tolim.brainid.communal.synchronizer.core.contract.ISynchronizerService;
+import cn.tolim.brainid.communal.synchronizer.core.contract.SyncMode;
+import cn.tolim.brainid.communal.synchronizer.core.ldap.DeltaCheckpoint;
 import cn.tolim.brainid.communal.synchronizer.core.ldap.LdapUtils;
 import cn.tolim.brainid.communal.synchronizer.core.ldap.activedirectory.ActiveDirectoryUser;
 import cn.tolim.brainid.communal.synchronizer.core.ldap.activedirectory.ActiveDirectoryUtils;
@@ -22,6 +24,7 @@ import javax.naming.NamingException;
 import javax.naming.directory.Attribute;
 import javax.naming.directory.SearchResult;
 import java.lang.reflect.InvocationTargetException;
+import java.time.Instant;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
@@ -33,15 +36,27 @@ public class ActiveDirectoryUsersService extends AbstractSynchronizerService imp
     final static Logger _logger = LoggerFactory.getLogger(ActiveDirectoryUsersService.class);
 
     private static final Integer USER_TYPE = 1;
+    private static final String WHEN_CHANGED = "whenChanged";
     ActiveDirectoryUtils ldapUtils;
+
+    private SyncMode syncMode = SyncMode.FULL;
+    private String incrementalCheckpoint;
+    private String latestCheckpoint;
 
     @Override
     public void sync() {
         _logger.info("Sync ActiveDirectory Users...");
         loadOrgsByInstId(this.synchronizer.getInstId(), Organizations.ROOT_ORG_ID);
+        Instant runStart = Instant.now();
+        boolean deltaSupported = syncMode == SyncMode.INCREMENTAL
+                && DeltaCheckpoint.supports(ldapUtils.getConnection(), ldapUtils.getBaseDN(),
+                WHEN_CHANGED);
         try {
             String filter = StringUtils.isNotBlank(this.getSynchronizer().getUserFilters()) ?
                     getSynchronizer().getUserFilters() : "(&(objectClass=User))";
+            if (deltaSupported && DeltaCheckpoint.isGeneralizedTime(incrementalCheckpoint)) {
+                filter = "(&" + filter + "(" + WHEN_CHANGED + ">=" + incrementalCheckpoint + "))";
+            }
 
             long recordCount = 0;
             for (SearchResult sr : ldapUtils.search(filter)) {
@@ -91,7 +106,25 @@ public class ActiveDirectoryUsersService extends AbstractSynchronizerService imp
         } catch (NamingException e) {
             _logger.error("NamingException ", e);
         }
+        // the position is recorded before the run started, so a failed run is replayed by the next delta
+        latestCheckpoint = deltaSupported ? DeltaCheckpoint.of(runStart) : null;
+    }
 
+    @Override
+    public void setSyncMode(SyncMode syncMode) {
+        this.syncMode = syncMode;
+        this.latestCheckpoint = null;
+    }
+
+    @Override
+    public void setIncrementalCheckpoint(String lastValue) {
+        this.incrementalCheckpoint = lastValue;
+        this.latestCheckpoint = null;
+    }
+
+    @Override
+    public String checkpointAfterRun() {
+        return latestCheckpoint;
     }
 
     public UserInfo buildUserInfo(HashMap<String, Attribute> attributeMap, String name, String nameInNamespace) {

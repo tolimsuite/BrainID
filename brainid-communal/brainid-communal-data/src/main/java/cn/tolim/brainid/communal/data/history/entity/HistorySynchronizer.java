@@ -36,6 +36,8 @@ public class HistorySynchronizer extends JpaEntity implements Serializable {
     String startDate;
     String endDate;
     @Column
+    String detail;
+    @Column
     private String instId;
     private String instName;
 
@@ -154,6 +156,14 @@ public class HistorySynchronizer extends JpaEntity implements Serializable {
         this.endDate = endDate;
     }
 
+    public String getDetail() {
+        return detail;
+    }
+
+    public void setDetail(String detail) {
+        this.detail = detail;
+    }
+
     public String getSessionId() {
         return sessionId;
     }
@@ -199,6 +209,8 @@ public class HistorySynchronizer extends JpaEntity implements Serializable {
         builder.append(syncTime);
         builder.append(", result=");
         builder.append(result);
+        builder.append(", detail=");
+        builder.append(detail);
         builder.append(", startDate=");
         builder.append(startDate);
         builder.append(", endDate=");

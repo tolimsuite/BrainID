@@ -1,6 +1,7 @@
 package cn.tolim.brainid.communal.synchronizer.core.jdbc;
 
 import cn.tolim.brainid.communal.core.constant.auth.ConstsStatus;
+import cn.tolim.brainid.communal.core.error.ValidationException;
 import cn.tolim.brainid.communal.data.common.entity.DbTableMetaData;
 import cn.tolim.brainid.communal.data.common.support.JdbcMetadataReader;
 import cn.tolim.brainid.communal.data.common.support.JdbcUtils;
@@ -9,6 +10,7 @@ import cn.tolim.brainid.communal.data.idm.entity.UserInfo;
 import cn.tolim.brainid.communal.data.synchronizer.entity.SynchroAssociation;
 import cn.tolim.brainid.communal.synchronizer.core.contract.AbstractSynchronizerService;
 import cn.tolim.brainid.communal.synchronizer.core.contract.ISynchronizerService;
+import cn.tolim.brainid.communal.synchronizer.core.contract.SyncMode;
 import org.apache.commons.beanutils.PropertyUtils;
 import org.apache.commons.lang3.StringUtils;
 import org.slf4j.Logger;
@@ -17,13 +19,15 @@ import org.springframework.stereotype.Service;
 
 import java.lang.reflect.InvocationTargetException;
 import java.sql.Connection;
+import java.sql.PreparedStatement;
 import java.sql.ResultSet;
 import java.sql.SQLException;
-import java.sql.Statement;
+import java.time.Instant;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.regex.Pattern;
 
 import static cn.tolim.brainid.communal.synchronizer.core.support.FieldUtil.setFieldValue;
 
@@ -32,7 +36,12 @@ public class JdbcUsersService extends AbstractSynchronizerService implements ISy
     static final Logger _logger = LoggerFactory.getLogger(JdbcUsersService.class);
 
     private static final Integer USER_TYPE = 1;
+    private static final Pattern INCREMENTAL_COLUMN = Pattern.compile("[A-Za-z_][A-Za-z0-9_]*");
     static ArrayList<ColumnFieldMapper> mapperList = new ArrayList<>();
+
+    private SyncMode syncMode = SyncMode.FULL;
+    private String incrementalCheckpoint;
+    private String latestCheckpoint;
 
     static {
         mapperList.add(new ColumnFieldMapper("id", "id", "String"));
@@ -96,28 +105,42 @@ public class JdbcUsersService extends AbstractSynchronizerService implements ISy
     @Override
     public void sync() {
         _logger.info("Sync Jdbc Users...");
+        String incrementalColumn = incrementalColumn();
+        boolean incremental = incrementalColumn != null
+                && syncMode == SyncMode.INCREMENTAL
+                && StringUtils.isNotBlank(incrementalCheckpoint);
+        String query = incremental
+                ? incrementalQuery(synchronizer.getUserFilters(), incrementalColumn)
+                : synchronizer.getUserFilters();
         Connection conn = null;
-        Statement stmt = null;
+        PreparedStatement stmt = null;
         ResultSet rs = null;
 
         try {
-            if (StringUtils.isNotBlank(synchronizer.getUserFilters())) {
-                _logger.info("Sync User Filters {}", synchronizer.getUserFilters());
+            if (StringUtils.isNotBlank(query)) {
+                _logger.info("Sync User Filters {}", query);
                 conn = JdbcUtils.connect(
                         synchronizer.getProviderUrl(),
                         synchronizer.getPrincipal(),
                         synchronizer.getCredentials(),
                         synchronizer.getDriverClass());
 
-                stmt = conn.createStatement();
-                rs = stmt.executeQuery(synchronizer.getUserFilters());
+                stmt = conn.prepareStatement(query);
+                if (incremental) {
+                    stmt.setString(1, incrementalCheckpoint);
+                }
+                rs = stmt.executeQuery();
                 long insertCount = 0;
                 long updateCount = 0;
                 long readCount = 0;
+                Object maxValue = null;
                 while (rs.next()) {
                     UserInfo user = buildUserInfo(rs);
                     UserInfo queryUser = userInfoService.findByUsername(user.getUsername());
                     readCount++;
+                    if (incrementalColumn != null) {
+                        maxValue = maxValue(maxValue, rs.getObject(incrementalColumn));
+                    }
                     if (queryUser == null) {
                         if (user.getPassword().indexOf("{") > -1 && user.getPassword().indexOf("}") > -1) {
                             userInfoService.insert(user, false);
@@ -134,12 +157,77 @@ public class JdbcUsersService extends AbstractSynchronizerService implements ISy
                     _logger.trace("read Count {} , insert Count {} , updateCount {} ", readCount, insertCount, updateCount);
                 }
                 _logger.info("read Count {} , insert Count {} , updateCount {} ", readCount, insertCount, updateCount);
+                latestCheckpoint = checkpointAfterSuccess(incrementalColumn, maxValue);
             }
         } catch (Exception e) {
             _logger.error("Exception ", e);
         } finally {
             JdbcUtils.release(conn, stmt, rs);
         }
+    }
+
+    @Override
+    public void setSyncMode(SyncMode syncMode) {
+        this.syncMode = syncMode;
+        this.latestCheckpoint = null;
+    }
+
+    @Override
+    public void setIncrementalCheckpoint(String lastValue) {
+        this.incrementalCheckpoint = lastValue;
+        this.latestCheckpoint = null;
+    }
+
+    @Override
+    public String checkpointAfterRun() {
+        return latestCheckpoint;
+    }
+
+    private String incrementalColumn() {
+        String column = StringUtils.trimToNull(synchronizer.getIncrementalColumn());
+        if (column == null) {
+            return null;
+        }
+        if (!INCREMENTAL_COLUMN.matcher(column).matches()) {
+            throw new ValidationException("SYNC_INCREMENTAL_COLUMN_INVALID",
+                    "Incremental column must be a plain SQL identifier: " + column);
+        }
+        return column;
+    }
+
+    private static String incrementalQuery(String query, String column) {
+        return "select * from (" + query + ") brainid_incremental_users where "
+                + column + " > ? order by " + column;
+    }
+
+    private String checkpointAfterSuccess(String incrementalColumn, Object maxValue) {
+        if (syncMode != SyncMode.INCREMENTAL) {
+            return null;
+        }
+        if (incrementalColumn == null) {
+            // without a delta column the run is a full synchronization and the checkpoint only records when it ran
+            return Instant.now().toString();
+        }
+        if (maxValue == null) {
+            return incrementalCheckpoint;
+        }
+        return maxValue.toString();
+    }
+
+    private static Object maxValue(Object current, Object candidate) {
+        if (candidate == null) {
+            return current;
+        }
+        if (current == null) {
+            return candidate;
+        }
+        if (candidate.getClass().equals(current.getClass())
+                && candidate instanceof Comparable<?> comparable) {
+            @SuppressWarnings("unchecked")
+            Comparable<Object> ordered = (Comparable<Object>) comparable;
+            return ordered.compareTo(current) > 0 ? candidate : current;
+        }
+        return candidate.toString().compareTo(current.toString()) > 0 ? candidate : current;
     }
 
     public UserInfo buildUserInfo(ResultSet rs) throws SQLException {

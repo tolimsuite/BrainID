@@ -6,6 +6,8 @@ import cn.tolim.brainid.communal.core.error.NotFoundException;
 import cn.tolim.brainid.communal.crypto.password.PasswordReciprocal;
 import cn.tolim.brainid.communal.data.app.service.ConnectorsService;
 import cn.tolim.brainid.communal.data.idm.entity.UserInfo;
+import cn.tolim.brainid.communal.data.syncclient.SyncCheckpointRepository;
+import cn.tolim.brainid.communal.data.syncclient.SyncRunReportRepository;
 import cn.tolim.brainid.communal.data.synchronizer.entity.Synchronizers;
 import cn.tolim.brainid.communal.data.synchronizer.service.SynchroAssociationService;
 import cn.tolim.brainid.communal.data.synchronizer.service.SynchronizersService;
@@ -16,6 +18,9 @@ import org.springframework.context.ApplicationContext;
 import tools.jackson.databind.DeserializationFeature;
 import tools.jackson.databind.json.JsonMapper;
 
+import java.time.Clock;
+import java.time.Instant;
+import java.time.ZoneOffset;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
@@ -53,7 +58,10 @@ class SynchronizationApplicationServiceTest {
                 synchronizersService,
                 applicationContext,
                 mock(PasswordReciprocal.class),
-                dtoMapper);
+                dtoMapper,
+                mock(SyncCheckpointRepository.class),
+                mock(SyncRunReportRepository.class),
+                Clock.fixed(Instant.parse("2026-01-02T03:04:05Z"), ZoneOffset.UTC));
         currentUser = new UserInfo();
         currentUser.setId("admin-1");
         currentUser.setInstId("inst-1");
@@ -69,7 +77,7 @@ class SynchronizationApplicationServiceTest {
         when(synchronizersService.get("sync-1", "inst-1")).thenReturn(synchronizer);
         when(applicationContext.containsBean("missingService")).thenReturn(false);
 
-        assertThatThrownBy(() -> service.execute("sync-1", currentUser))
+        assertThatThrownBy(() -> service.execute("sync-1", null, currentUser))
                 .isInstanceOf(NotFoundException.class)
                 .hasMessageContaining("missingService");
     }
@@ -87,10 +95,10 @@ class SynchronizationApplicationServiceTest {
         ExecutorService executor = Executors.newSingleThreadExecutor();
         try {
             java.util.concurrent.Future<?> first = executor.submit(
-                    () -> service.execute("sync-1", currentUser));
+                    () -> service.execute("sync-1", null, currentUser));
             blockingService.awaitStarted();
 
-            assertThatThrownBy(() -> service.execute("sync-1", currentUser))
+            assertThatThrownBy(() -> service.execute("sync-1", null, currentUser))
                     .isInstanceOf(ConflictException.class)
                     .hasMessageContaining("already running");
 

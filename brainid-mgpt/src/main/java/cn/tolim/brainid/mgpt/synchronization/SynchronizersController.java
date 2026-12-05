@@ -6,6 +6,7 @@ import cn.tolim.brainid.communal.authentication.core.annotation.CurrentUser;
 import cn.tolim.brainid.communal.data.idm.entity.UserInfo;
 import jakarta.validation.Valid;
 import org.springframework.http.MediaType;
+import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.ModelAttribute;
@@ -68,10 +69,26 @@ public class SynchronizersController {
     }
 
     @PostMapping(value = "/synchr", produces = MediaType.APPLICATION_JSON_VALUE)
-    public ApiEnvelope<Void> synchronize(
+    public ApiEnvelope<SynchronizationViews.SyncRunResponse> synchronize(
             @RequestParam String id,
+            @RequestParam(required = false) String mode,
             @CurrentUser UserInfo currentUser) {
-        service.execute(id, currentUser);
-        return ApiEnvelope.success();
+        return ApiEnvelope.success(service.execute(id, mode, currentUser));
+    }
+
+    @GetMapping(value = "/{id}/checkpoints", produces = MediaType.APPLICATION_JSON_VALUE)
+    public SynchronizationViews.SyncCheckpointList checkpoints(
+            @PathVariable String id,
+            @CurrentUser UserInfo currentUser) {
+        return service.checkpoints(id, currentUser);
+    }
+
+    @DeleteMapping(value = "/{id}/checkpoints/{resource}")
+    public ResponseEntity<Void> deleteCheckpoint(
+            @PathVariable String id,
+            @PathVariable String resource,
+            @CurrentUser UserInfo currentUser) {
+        service.deleteCheckpoint(id, resource, currentUser);
+        return ResponseEntity.noContent().build();
     }
 }

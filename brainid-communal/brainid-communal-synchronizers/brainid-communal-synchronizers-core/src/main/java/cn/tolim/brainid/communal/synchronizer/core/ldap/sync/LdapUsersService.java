@@ -8,6 +8,8 @@ import cn.tolim.brainid.communal.data.synchronizer.entity.SynchroAssociation;
 import cn.tolim.brainid.communal.data.synchronizer.entity.SynchroRelated;
 import cn.tolim.brainid.communal.synchronizer.core.contract.AbstractSynchronizerService;
 import cn.tolim.brainid.communal.synchronizer.core.contract.ISynchronizerService;
+import cn.tolim.brainid.communal.synchronizer.core.contract.SyncMode;
+import cn.tolim.brainid.communal.synchronizer.core.ldap.DeltaCheckpoint;
 import cn.tolim.brainid.communal.synchronizer.core.ldap.LdapUtils;
 import cn.tolim.brainid.communal.synchronizer.core.ldap.constant.InetOrgPerson;
 import org.apache.commons.lang3.StringUtils;
@@ -20,6 +22,7 @@ import javax.naming.NamingException;
 import javax.naming.directory.Attribute;
 import javax.naming.directory.SearchResult;
 import java.lang.reflect.InvocationTargetException;
+import java.time.Instant;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
@@ -32,15 +35,27 @@ public class LdapUsersService extends AbstractSynchronizerService implements ISy
     final static Logger _logger = LoggerFactory.getLogger(LdapUsersService.class);
 
     private static final Integer USER_TYPE = 1;
+    private static final String MODIFY_TIMESTAMP = "modifyTimestamp";
     LdapUtils ldapUtils;
+
+    private SyncMode syncMode = SyncMode.FULL;
+    private String incrementalCheckpoint;
+    private String latestCheckpoint;
 
     @Override
     public void sync() {
         _logger.info("Sync Ldap Users ...");
         loadOrgsByInstId(this.synchronizer.getInstId(), Organizations.ROOT_ORG_ID);
+        Instant runStart = Instant.now();
+        boolean deltaSupported = syncMode == SyncMode.INCREMENTAL
+                && DeltaCheckpoint.supports(ldapUtils.getConnection(), ldapUtils.getBaseDN(),
+                MODIFY_TIMESTAMP);
         try {
             String filter = StringUtils.isNotBlank(this.getSynchronizer().getUserFilters()) ?
                     getSynchronizer().getUserFilters() : "(&(objectClass=inetOrgPerson))";
+            if (deltaSupported && DeltaCheckpoint.isGeneralizedTime(incrementalCheckpoint)) {
+                filter = "(&" + filter + "(" + MODIFY_TIMESTAMP + ">=" + incrementalCheckpoint + "))";
+            }
             _logger.debug(" User filter {} ", filter);
 
             long recordCount = 0;
@@ -83,7 +98,25 @@ public class LdapUsersService extends AbstractSynchronizerService implements ISy
         } catch (NamingException e) {
             _logger.error("Sync Ldap Users error", e);
         }
+        // the position is recorded before the run started, so a failed run is replayed by the next delta
+        latestCheckpoint = deltaSupported ? DeltaCheckpoint.of(runStart) : null;
+    }
 
+    @Override
+    public void setSyncMode(SyncMode syncMode) {
+        this.syncMode = syncMode;
+        this.latestCheckpoint = null;
+    }
+
+    @Override
+    public void setIncrementalCheckpoint(String lastValue) {
+        this.incrementalCheckpoint = lastValue;
+        this.latestCheckpoint = null;
+    }
+
+    @Override
+    public String checkpointAfterRun() {
+        return latestCheckpoint;
     }
 
     public void postSync(UserInfo userInfo) {
