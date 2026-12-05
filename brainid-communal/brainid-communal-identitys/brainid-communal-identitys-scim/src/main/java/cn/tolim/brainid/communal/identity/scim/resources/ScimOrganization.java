@@ -44,6 +44,8 @@ public class ScimOrganization extends ScimResource {
     private long order;
     private String parent;
     private String parentCode;
+    private Boolean active;
+    private Integer status;
 
 
     public ScimOrganization() {
@@ -202,6 +204,22 @@ public class ScimOrganization extends ScimResource {
 
     public void setParentCode(String parentCode) {
         this.parentCode = parentCode;
+    }
+
+    public Boolean getActive() {
+        return active;
+    }
+
+    public void setActive(Boolean active) {
+        this.active = active;
+    }
+
+    public Integer getStatus() {
+        return status;
+    }
+
+    public void setStatus(Integer status) {
+        this.status = status;
     }
 
 

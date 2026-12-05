@@ -3,6 +3,7 @@ package cn.tolim.brainid.openapi.security;
 import cn.tolim.brainid.communal.crypto.password.PasswordReciprocal;
 import cn.tolim.brainid.communal.data.apps.entity.Apps;
 import cn.tolim.brainid.communal.data.apps.service.AppsService;
+import cn.tolim.brainid.communal.data.risk.QuotaService;
 import cn.tolim.brainid.communal.identity.scim.OpenApiTenant;
 import org.junit.jupiter.api.Test;
 import org.springframework.mock.web.MockHttpServletRequest;
@@ -13,14 +14,18 @@ import java.util.Base64;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
 class RestApiAuthenticationInterceptorTest {
 
     private final AppsService appsService = mock(AppsService.class);
     private final PasswordReciprocal passwordReciprocal = mock(PasswordReciprocal.class);
+    private final QuotaService quotaService = mock(QuotaService.class);
+    private final ApplicationCredentialAuthenticator authenticator =
+            new ApplicationCredentialAuthenticator(appsService, passwordReciprocal);
     private final RestApiAuthenticationInterceptor interceptor =
-            new RestApiAuthenticationInterceptor(appsService, passwordReciprocal);
+            new RestApiAuthenticationInterceptor(authenticator, quotaService);
 
     @Test
     void acceptsValidApplicationCredentialsAndExposesTenant() throws Exception {
@@ -35,6 +40,18 @@ class RestApiAuthenticationInterceptorTest {
                 .isEqualTo("inst-1");
         assertThat(request.getAttribute(OpenApiPrincipal.ATTRIBUTE))
                 .isEqualTo(new OpenApiPrincipal("order", "inst-1"));
+    }
+
+    @Test
+    void countsAnAuthenticatedRequestAgainstTheTenantQuota() throws Exception {
+        when(appsService.get("order")).thenReturn(application(1, "order", "inst-1",
+                "encoded-secret"));
+        when(passwordReciprocal.decoder("encoded-secret")).thenReturn("secret");
+
+        interceptor.preHandle(request("order:secret"), new MockHttpServletResponse(),
+                new Object());
+
+        verify(quotaService).check("inst-1", "openapi.requests", 1);
     }
 
     @Test
