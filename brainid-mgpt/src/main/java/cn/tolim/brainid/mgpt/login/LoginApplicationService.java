@@ -8,6 +8,7 @@ import cn.tolim.brainid.communal.authentication.core.jwt.AuthJwt;
 import cn.tolim.brainid.communal.authentication.core.jwt.AuthTokenService;
 import cn.tolim.brainid.communal.authentication.core.jwt.CongressAudience;
 import cn.tolim.brainid.communal.authentication.provider.AbstractAuthenticationProvider;
+import cn.tolim.brainid.communal.authentication.provider.twofactor.TwoFactorAuthenticationProvider;
 import cn.tolim.brainid.communal.core.config.ApplicationConfig;
 import cn.tolim.brainid.communal.core.constant.auth.ConstsRoles;
 import cn.tolim.brainid.communal.data.common.entity.WebConstants;
@@ -15,9 +16,7 @@ import cn.tolim.brainid.communal.data.common.entity.WebContext;
 import cn.tolim.brainid.communal.data.organization.entity.Institutions;
 import org.springframework.security.core.Authentication;
 import org.springframework.security.core.AuthenticationException;
-import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
-import org.springframework.web.server.ResponseStatusException;
 
 import java.util.ArrayList;
 import java.util.List;
@@ -33,15 +32,18 @@ public class LoginApplicationService {
     private final AuthTokenService authTokenService;
     private final ApplicationConfig applicationConfig;
     private final AbstractAuthenticationProvider authenticationProvider;
+    private final TwoFactorAuthenticationProvider twoFactorAuthenticationProvider;
     private final AdminDtoMapper dtoMapper;
 
     public LoginApplicationService(AuthTokenService authTokenService,
                                     ApplicationConfig applicationConfig,
                                     AbstractAuthenticationProvider authenticationProvider,
+                                    TwoFactorAuthenticationProvider twoFactorAuthenticationProvider,
                                     AdminDtoMapper dtoMapper) {
         this.authTokenService = authTokenService;
         this.applicationConfig = applicationConfig;
         this.authenticationProvider = authenticationProvider;
+        this.twoFactorAuthenticationProvider = twoFactorAuthenticationProvider;
         this.dtoMapper = dtoMapper;
     }
 
@@ -57,9 +59,6 @@ public class LoginApplicationService {
     }
 
     public ApiEnvelope<LoginViews.AuthToken> signIn(LoginViews.LoginRequest request) {
-        if (applicationConfig.getLoginConfig().isMfa()) {
-            throw mfaUnavailable();
-        }
         String authType = request.authType() == null
                 ? "" : request.authType().trim().toLowerCase(Locale.ROOT);
         if (!PUBLIC_AUTH_TYPES.contains(authType)) {
@@ -74,6 +73,9 @@ public class LoginApplicationService {
             if (authentication == null) {
                 return ApiEnvelope.failure(loginFailureMessage());
             }
+            if (applicationConfig.getLoginConfig().isMfa()) {
+                twoFactorAuthenticationProvider.produceOtp(authentication);
+            }
             return ApiEnvelope.success(view(authTokenService.genAuthJwt(authentication)));
         } catch (AuthenticationException exception) {
             return ApiEnvelope.failure(exception.getMessage());
@@ -81,7 +83,23 @@ public class LoginApplicationService {
     }
 
     public ApiEnvelope<LoginViews.AuthToken> mfa(LoginViews.LoginRequest request) {
-        throw mfaUnavailable();
+        if (!applicationConfig.getLoginConfig().isMfa()) {
+            return ApiEnvelope.failure("MFA is not enabled");
+        }
+        if (request.jwtToken() == null || request.jwtToken().isBlank()
+                || request.otpCaptcha() == null || request.otpCaptcha().isBlank()) {
+            return ApiEnvelope.failure("Two-factor verification is required");
+        }
+        try {
+            Authentication authentication =
+                    twoFactorAuthenticationProvider.doAuthenticate(credential(request, "normal"));
+            if (authentication == null) {
+                return ApiEnvelope.failure("Two-factor authentication failed");
+            }
+            return ApiEnvelope.success(view(authTokenService.genAuthJwt(authentication)));
+        } catch (AuthenticationException exception) {
+            return ApiEnvelope.failure("Two-factor authentication failed");
+        }
     }
 
     public ApiEnvelope<LoginViews.AuthToken> congress(String congress) {
@@ -157,8 +175,4 @@ public class LoginApplicationService {
         return message == null ? "" : message.toString();
     }
 
-    private ResponseStatusException mfaUnavailable() {
-        return new ResponseStatusException(HttpStatus.NOT_IMPLEMENTED,
-                "MFA_NOT_ENABLED");
-    }
 }

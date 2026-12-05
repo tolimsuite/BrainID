@@ -16,7 +16,8 @@ async function signInThroughSso(page: Page) {
   await page.getByLabel('Username').fill('demo');
   await page.getByLabel('Password').fill('secret');
   await page.getByRole('button', { name: 'Sign in' }).click();
-  await expect(page).toHaveURL(/localhost:4201\/dashboard$/);
+  await expect(page).toHaveURL((url) =>
+    url.origin === new URL(baseUrl!).origin && url.pathname === '/dashboard');
 }
 
 async function disableRememberMe(page: Page) {
@@ -82,6 +83,20 @@ test.describe('management console skeleton', () => {
     await page.getByRole('button', { name: /演示账号/ }).click();
     await page.getByRole('menuitem', { name: 'Sign out' }).click();
     await expect(page).toHaveURL(/localhost:4201\/login$/);
+  });
+
+  test('completes the two-factor step for local sign-in', async ({ page }) => {
+    await page.goto(`${baseUrl}/login`);
+    await page.getByLabel('Username').fill('mfa');
+    await page.getByLabel('Password').fill('secret');
+    await page.getByRole('button', { name: 'Sign in' }).click();
+
+    const otp = page.getByLabel('Verification code');
+    await expect(otp).toBeVisible();
+    await otp.fill('123456');
+    await page.getByRole('button', { name: 'Verify code' }).click();
+    await expect(page).toHaveURL((url) =>
+      url.origin === new URL(baseUrl!).origin && url.pathname === '/dashboard');
   });
 
   test('opens the user center without signing in again', async ({ page }) => {

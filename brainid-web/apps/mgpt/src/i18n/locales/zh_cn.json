@@ -67,7 +67,8 @@
     "captchaRefresh": "刷新验证码",
     "signIn": "登录",
     "signInFailed": "登录失败",
-    "institution": "机构"
+    "institution": "机构",
+    "verify": "验证"
   },
   "dashboard": {
     "title": "仪表盘",

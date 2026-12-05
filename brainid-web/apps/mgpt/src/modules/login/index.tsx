@@ -35,6 +35,8 @@ export function LoginPage() {
   const [username, setUsername] = useState('');
   const [password, setPassword] = useState('');
   const [captcha, setCaptcha] = useState('');
+  const [otpCode, setOtpCode] = useState('');
+  const [pendingToken, setPendingToken] = useState<string | null>(null);
   const [submitting, setSubmitting] = useState(false);
 
   useEffect(() => {
@@ -91,6 +93,11 @@ export function LoginPage() {
         state: captchaImage?.state ?? options.state,
         authType: 'normal'
       });
+      if ((next.twoFactor ?? 0) > 0) {
+        setPendingToken(next.accessToken ?? null);
+        setOtpCode('');
+        return;
+      }
       setSession(next);
       await navigate({ to: '/dashboard', replace: true });
     } catch (error) {
@@ -99,6 +106,31 @@ export function LoginPage() {
         duration: 8000
       });
       await loadCaptcha();
+    } finally {
+      setSubmitting(false);
+    }
+  }
+
+  async function completeMfa(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    if (submitting || !pendingToken) {
+      return;
+    }
+    setSubmitting(true);
+    try {
+      const next = await authClient.completeMfa({
+        jwtToken: pendingToken,
+        otpCaptcha: otpCode,
+        authType: 'normal'
+      });
+      authClient.clear();
+      setSession(next);
+      await navigate({ to: '/dashboard', replace: true });
+    } catch (error) {
+      toast.error(describeError(error, t('login.signInFailed')), {
+        id: 'login-mfa',
+        duration: 8000
+      });
     } finally {
       setSubmitting(false);
     }
@@ -119,7 +151,10 @@ export function LoginPage() {
               {options.inst.name}
             </p>
           ) : null}
-          <form onSubmit={submit} className="mt-6 space-y-4">
+          <form
+            onSubmit={(event) => (pendingToken ? void completeMfa(event) : void submit(event))}
+            className="mt-6 space-y-4"
+          >
             <FieldGroup className="space-y-4">
               <Field>
                 <FieldLabel htmlFor="mgpt-username">{t('login.username')}</FieldLabel>
@@ -142,7 +177,20 @@ export function LoginPage() {
                   required
                 />
               </Field>
-              {options && options.captcha !== 'NONE' ? (
+              {pendingToken ? (
+                <Field>
+                  <FieldLabel htmlFor="mgpt-otp">{t('login.captcha')}</FieldLabel>
+                  <Input
+                    id="mgpt-otp"
+                    inputMode="numeric"
+                    autoComplete="one-time-code"
+                    value={otpCode}
+                    onChange={(event) => setOtpCode(event.target.value)}
+                    required
+                  />
+                </Field>
+              ) : null}
+              {options && options.captcha !== 'NONE' && !pendingToken ? (
                 <Field>
                   <FieldLabel htmlFor="mgpt-captcha">{t('login.captcha')}</FieldLabel>
                   <div className="flex items-center gap-2">
@@ -174,7 +222,7 @@ export function LoginPage() {
             </FieldGroup>
             <Button type="submit" className="w-full" disabled={submitting}>
               {submitting ? <Loader2Icon className="size-4 animate-spin" /> : null}
-              {t('login.signIn')}
+              {pendingToken ? t('login.verify') : t('login.signIn')}
             </Button>
           </form>
         </div>
