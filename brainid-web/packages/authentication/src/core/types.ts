@@ -10,7 +10,7 @@ import type {
 } from '@brainid/api-client';
 
 export type BrainIdToken = Token | AuthToken;
-export type BrainIdCongressAudience = 'MANAGEMENT' | 'PORTAL';
+export type BrainIdCongressAudience = 'MANAGEMENT' | 'UC';
 export type BrainIdLoginRequest = LoginRequest;
 export type BrainIdLoginOptions = SsoLoginOptions;
 export type BrainIdManagementLoginOptions = LoginOptions;

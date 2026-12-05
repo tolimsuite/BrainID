@@ -21,10 +21,6 @@ export interface AccessView {
     'groupName'?: string;
     'iconBase64'?: string;
     'id'?: string;
-    'includeDescendants'?: number;
     'instId'?: string;
     'instName'?: string;
-    'status'?: number;
-    'subjectId'?: string;
-    'subjectType'?: string;
 }

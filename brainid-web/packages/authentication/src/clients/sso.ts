@@ -106,12 +106,12 @@ export function createSsoAuthenticationClient(options: AuthenticationClientOptio
   }
 
   async function createCongress(audience: BrainIdCongressAudience): Promise<string> {
-    return unwrap((await loginApi.signCongress({ params: { audience } })).data);
+    return unwrap((await loginApi.signCongress({ audience })).data);
   }
 
   async function logout(): Promise<void> {
     try {
-      await loginApi.signLogout({ currentUser: {} });
+      await loginApi.signLogout({});
     } finally {
       store.clear();
     }

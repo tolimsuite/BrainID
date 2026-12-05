@@ -42,10 +42,10 @@ export function createManagementAuthenticationClient(options: AuthenticationClie
     return persist(
       unwrap(
         (
-          await loginApi.postLoginCongress(
-            { congressRequest: { congress } },
-            { params: { audience } }
-          )
+          await loginApi.postLoginCongress({
+            congressRequest: { congress },
+            audience
+          })
         ).data
       )
     );
@@ -56,7 +56,7 @@ export function createManagementAuthenticationClient(options: AuthenticationClie
   }
 
   async function createCongress(audience: BrainIdCongressAudience): Promise<string> {
-    return unwrap((await loginApi.signCongress({ params: { audience } })).data);
+    return unwrap((await loginApi.signCongress({ audience })).data);
   }
 
   async function logout(): Promise<void> {

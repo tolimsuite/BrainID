@@ -28,6 +28,7 @@ import wecomIcon from '../../assets/providers/wecom.svg';
 import { authClient } from '../../utils/client';
 import { useSession } from '../../context/session';
 import { useFinishLogin } from '../../hooks/use-finish-login';
+import { ucHomeUrl } from '../../utils/uc';
 import { GsapReveal } from '../../components/gsap-reveal';
 import { LoginLayout } from '../../components/login-layout';
 import { i18n, useI18n } from '../../i18n';
@@ -528,13 +529,12 @@ export function LoginPage() {
             <Field>
               <div className="flex items-center justify-between">
                 <FieldLabel htmlFor="password">{t('login.password')}</FieldLabel>
-                <Link
-                  to="/login/forgot"
-                  search={true}
+                <a
+                  href={`${ucHomeUrl()}forgot-password`}
                   className="text-xs text-muted-foreground underline-offset-4 transition-colors duration-[var(--motion-duration-fast)] hover:text-brand hover:underline"
                 >
                   {t('login.forgotPassword')}
-                </Link>
+                </a>
               </div>
               <Input
                 id="password"

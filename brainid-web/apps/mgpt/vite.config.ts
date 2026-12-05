@@ -24,21 +24,21 @@ function validateProductionEnv(env: Record<string, string>): void {
     );
   }
 
-  const portalUrl = (env.VITE_PORTAL_URL ?? '').trim();
-  if (!portalUrl) {
+  const ucUrl = (env.VITE_UC_URL ?? '').trim();
+  if (!ucUrl) {
     throw new Error(
-      'VITE_PORTAL_URL is required for a production build of the management console. ' +
-        'Set it to the application portal URL, for example https://portal.example.com.'
+      'VITE_UC_URL is required for a production build of the management console. ' +
+        'Set it to the user center URL, for example https://uc.example.com.'
     );
   }
   try {
-    const parsed = new URL(portalUrl);
+    const parsed = new URL(ucUrl);
     if (parsed.protocol !== 'https:' && parsed.protocol !== 'http:') {
       throw new Error('unsupported protocol');
     }
   } catch {
     throw new Error(
-      'VITE_PORTAL_URL must be an absolute http(s) URL, for example https://portal.example.com.'
+      'VITE_UC_URL must be an absolute http(s) URL, for example https://uc.example.com.'
     );
   }
 }

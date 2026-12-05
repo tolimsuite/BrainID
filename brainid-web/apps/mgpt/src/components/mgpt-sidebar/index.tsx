@@ -45,8 +45,8 @@ type MgptSidebarProps = {
   displayName: string;
   initials: string;
   institutionName: string;
-  openingPortal: boolean;
-  onOpenPortal: () => void;
+  openingUserCenter: boolean;
+  onOpenUserCenter: () => void;
   onLogout: () => void;
 };
 
@@ -55,8 +55,8 @@ export function MgptSidebar({
   displayName,
   initials,
   institutionName,
-  openingPortal,
-  onOpenPortal,
+  openingUserCenter,
+  onOpenUserCenter,
   onLogout
 }: MgptSidebarProps) {
   const { t } = useI18n();
@@ -170,9 +170,9 @@ export function MgptSidebar({
                   </DropdownMenuLabel>
                 </DropdownMenuGroup>
                 <DropdownMenuSeparator />
-                <DropdownMenuItem disabled={openingPortal} onClick={onOpenPortal}>
-                  {openingPortal ? <Loader2Icon className="animate-spin" /> : <AppWindowIcon />}
-                  <span>{t('header.portal')}</span>
+                <DropdownMenuItem disabled={openingUserCenter} onClick={onOpenUserCenter}>
+                  {openingUserCenter ? <Loader2Icon className="animate-spin" /> : <AppWindowIcon />}
+                  <span>{t('header.userCenter')}</span>
                 </DropdownMenuItem>
                 <DropdownMenuItem variant="destructive" onClick={onLogout}>
                   <LogOutIcon />

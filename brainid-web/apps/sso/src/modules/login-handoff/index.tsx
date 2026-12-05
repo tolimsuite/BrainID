@@ -22,7 +22,7 @@ export function LoginHandoffPage() {
   const { target = '', reason, audience } = handoffRouteApi.useSearch();
   const [retrying, setRetrying] = useState(false);
   const forbidden = reason === 'forbidden';
-  const congressAudience: BrainIdCongressAudience = audience === 'PORTAL' ? 'PORTAL' : 'MANAGEMENT';
+  const congressAudience: BrainIdCongressAudience = audience === 'UC' ? 'UC' : 'MANAGEMENT';
   const trustedTarget =
     target !== '' && isAllowedRedirectUri(target, allowedRedirectOrigins(), window.location.origin);
 

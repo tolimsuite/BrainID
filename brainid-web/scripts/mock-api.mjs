@@ -456,130 +456,8 @@ function resourcePage(searchParams) {
   };
 }
 
-const dataPolicies = [
-  {
-    id: 'policy-1',
-    instId: 'mock-inst',
-    appId: 'app-1',
-    dataset: 'sso_user_directory',
-    action: '*',
-    subjectType: 'ROLE',
-    subjectId: 'ROLE_ADMINISTRATORS',
-    effect: 'ALLOW',
-    priority: 10,
-    conditions: [],
-    scope: 'ALL',
-    rowFilter: null,
-    columnMasks: [],
-    status: 1,
-    createdBy: 'user-1',
-    createdDate: '2026-11-20T09:00:00+08:00',
-    modifiedBy: 'user-1',
-    modifiedDate: '2026-12-04T09:10:00+08:00'
-  },
-  {
-    id: 'policy-2',
-    instId: 'mock-inst',
-    appId: 'app-2',
-    dataset: 'orders',
-    action: 'read',
-    subjectType: 'GROUP',
-    subjectId: 'group-1',
-    effect: 'ALLOW',
-    priority: 20,
-    conditions: [
-      {
-        source: 'SUBJECT',
-        field: 'departmentId',
-        op: 'IN',
-        values: [{ type: 'STRING', value: 'org-2' }]
-      }
-    ],
-    scope: 'DEPT_TREE',
-    rowFilter: null,
-    columnMasks: [
-      { column: 'customerPhone', strategy: 'PARTIAL', mask: '*', keepPrefix: 3, keepSuffix: 4 }
-    ],
-    status: 1,
-    createdBy: 'user-1',
-    createdDate: '2026-11-24T14:30:00+08:00',
-    modifiedBy: 'user-1',
-    modifiedDate: '2026-12-03T16:40:00+08:00'
-  },
-  {
-    id: 'policy-3',
-    instId: 'mock-inst',
-    appId: 'app-2',
-    dataset: 'payments',
-    action: 'export',
-    subjectType: 'USER',
-    subjectId: 'user-3',
-    effect: 'DENY',
-    priority: 1,
-    conditions: [],
-    scope: 'NONE',
-    rowFilter: null,
-    columnMasks: [{ column: 'iban', strategy: 'HASH' }],
-    status: 1,
-    createdBy: 'user-1',
-    createdDate: '2026-11-28T10:00:00+08:00',
-    modifiedBy: 'user-1',
-    modifiedDate: '2026-12-02T11:20:00+08:00'
-  },
-  {
-    id: 'policy-4',
-    instId: 'mock-inst',
-    appId: 'app-2',
-    dataset: 'invoices',
-    action: '*',
-    subjectType: 'ALL',
-    subjectId: '*',
-    effect: 'ALLOW',
-    priority: 100,
-    conditions: [],
-    scope: 'CUSTOM',
-    rowFilter: {
-      field: 'tenantId',
-      op: 'EQ',
-      values: [{ type: 'STRING', value: 'mock-inst' }]
-    },
-    columnMasks: [],
-    status: 9,
-    createdBy: 'user-1',
-    createdDate: '2026-11-30T09:15:00+08:00',
-    modifiedBy: 'user-1',
-    modifiedDate: '2026-11-30T09:15:00+08:00'
-  }
-];
-let dataPolicySequence = dataPolicies.length;
 
-function dataPolicyTimestamp() {
-  return new Date().toISOString();
-}
 
-function dataPolicyPage(searchParams) {
-  const appId = searchParams.get('appId') ?? '';
-  const dataset = (searchParams.get('dataset') ?? '').trim().toLowerCase();
-  const pageNumber = Math.max(1, Number(searchParams.get('page') ?? 1));
-  const pageSize = Math.max(1, Math.min(100, Number(searchParams.get('size') ?? 20)));
-  const filtered = dataPolicies
-    .filter((policy) => policy.appId === appId)
-    .filter((policy) => !dataset || policy.dataset.toLowerCase().includes(dataset))
-    .sort((left, right) => left.priority - right.priority)
-    .slice((pageNumber - 1) * pageSize, pageNumber * pageSize);
-  const records = dataPolicies
-    .filter((policy) => policy.appId === appId)
-    .filter((policy) => !dataset || policy.dataset.toLowerCase().includes(dataset)).length;
-  const totalPage = Math.max(1, Math.ceil(records / pageSize));
-  return {
-    page: pageNumber,
-    size: pageSize,
-    total: totalPage,
-    totalPage,
-    records,
-    rows: filtered
-  };
-}
 
 const roles = [
   {
@@ -2573,6 +2451,90 @@ const server = http.createServer(async (request, response) => {
     }
     return send(envelope(`${audience.toLowerCase()}:mock-congress`));
   }
+  if (path.endsWith('/captcha')) {
+    return send(envelope({ state: 'mock-state', image: '' }));
+  }
+  if (path.endsWith('/logout')) {
+    return send(envelope(null));
+  }
+  if (path.endsWith('/uc/profile')) {
+    const profile = {
+      username: 'demo',
+      displayName: '演示账号',
+      nickName: '',
+      givenName: '',
+      familyName: '',
+      webSite: '',
+      locale: 'zh-CN',
+      timeZone: 'Asia/Shanghai',
+      preferredLanguage: 'zh-CN'
+    };
+    return send(JSON.stringify(request.method === 'PUT' ? { ...profile, ...payload } : profile));
+  }
+  if (path.endsWith('/uc/password') && request.method === 'POST') {
+    return send('null');
+  }
+  if (path.endsWith('/uc/mfa')) {
+    return send(JSON.stringify({ totpEnabled: false, digits: 6, period: 30, issuer: 'BrainID' }));
+  }
+  if (path.endsWith('/uc/mfa/totp/generate')) {
+    return send(JSON.stringify({
+      secret: 'MOCKSECRET',
+      otpauthUri: 'otpauth://totp/BrainID:demo?secret=MOCKSECRET&issuer=BrainID'
+    }));
+  }
+  if (path.endsWith('/uc/mfa/totp/bind')) {
+    return send('null');
+  }
+  if (path.endsWith('/uc/mfa/totp') && request.method === 'DELETE') {
+    response.writeHead(204);
+    response.end();
+    return;
+  }
+  if (path.endsWith('/uc/passkeys') && request.method === 'GET') {
+    return send(JSON.stringify([]));
+  }
+  if (path.endsWith('/uc/passkeys/registration/options')) {
+    return send(JSON.stringify({
+      challenge: 'bW9jay1jaGFsbGVuZ2U',
+      challengeId: 'mock-challenge',
+      timeout: 60000,
+      attestation: 'none',
+      rp: { name: 'BrainID', id: 'localhost' },
+      user: { id: 'ZGVtby11c2Vy', name: 'demo', displayName: '演示账号' },
+      pubKeyCredParams: [{ type: 'public-key', alg: -7 }],
+      authenticatorSelection: { residentKey: 'preferred', userVerification: 'preferred', requireResidentKey: false },
+      excludeCredentials: []
+    }));
+  }
+  if (path.endsWith('/uc/passkeys/registration')) {
+    return send(JSON.stringify({
+      id: 'mock-passkey', credentialId: 'mock-credential', displayName: 'Mock passkey',
+      deviceType: 'singleDevice', signatureCount: 0, createdDate: new Date().toISOString(),
+      lastUsedDate: null
+    }));
+  }
+  if (path.startsWith('/apis/brainid.tolim.cn/v1alpha1/uc/passkeys/') && request.method === 'DELETE') {
+    response.writeHead(204);
+    response.end();
+    return;
+  }
+  if (path.endsWith('/uc/socials')) {
+    return send(JSON.stringify({ providers: ['wecom', 'feishu'], bindings: [] }));
+  }
+  if (path.endsWith('/uc/socials/authorize') || /\/uc\/socials\/[^/]+\/authorize$/.test(path)) {
+    return send(JSON.stringify({ authorizeUrl: 'about:blank' }));
+  }
+  if (/\/uc\/socials\/[^/]+$/.test(path) && request.method === 'DELETE') {
+    response.writeHead(204);
+    response.end();
+    return;
+  }
+  if (/\/uc\/oauth\/approval\/[^/]+$/.test(path)) {
+    return send(JSON.stringify({
+      clientId: 'demo-app', appName: 'Demo App', iconBase64: null, scopes: ['openid', 'profile']
+    }));
+  }
   if (path.endsWith('/login/get')) {
     return send(
       envelope({
@@ -2614,51 +2576,6 @@ const server = http.createServer(async (request, response) => {
       return send(failure('Administrator role required'));
     }
     return send(envelope(token({ authorities: state.authorities })));
-  }
-  if (path.endsWith('/permissions/dataPolicies/fetch')) {
-    return send(JSON.stringify(dataPolicyPage(url.searchParams)));
-  }
-  if (path.endsWith('/permissions/dataPolicies/add') && request.method === 'POST') {
-    const policy = {
-      ...payload,
-      id: `policy-${++dataPolicySequence}`,
-      instId: 'mock-inst',
-      action: payload.action || '*',
-      priority: payload.priority ?? 100,
-      conditions: payload.conditions ?? [],
-      rowFilter: payload.rowFilter ?? null,
-      columnMasks: payload.columnMasks ?? [],
-      status: payload.status ?? 1,
-      createdBy: 'user-1',
-      createdDate: dataPolicyTimestamp(),
-      modifiedBy: 'user-1',
-      modifiedDate: dataPolicyTimestamp()
-    };
-    dataPolicies.push(policy);
-    return send(JSON.stringify(policy));
-  }
-  if (path.endsWith('/permissions/dataPolicies/update') && request.method === 'PUT') {
-    const index = dataPolicies.findIndex((policy) => policy.id === payload.id);
-    if (index >= 0) {
-      dataPolicies[index] = {
-        ...dataPolicies[index],
-        ...payload,
-        modifiedDate: dataPolicyTimestamp()
-      };
-    }
-    return send(JSON.stringify(dataPolicies[index] ?? payload));
-  }
-  if (path.endsWith('/permissions/dataPolicies/delete') && request.method === 'DELETE') {
-    for (const id of queryIds(url.searchParams)) {
-      const index = dataPolicies.findIndex((policy) => policy.id === id);
-      if (index >= 0) {
-        dataPolicies.splice(index, 1);
-      }
-    }
-    return send('', 204);
-  }
-  if (path.endsWith('/permissions/dataPolicies/validate') && request.method === 'POST') {
-    return send(JSON.stringify({ valid: true, errors: [] }));
   }
   if (path.endsWith('/permissions/resources/fetch')) {
     return send(envelope(resourcePage(url.searchParams)));

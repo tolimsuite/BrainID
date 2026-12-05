@@ -1,6 +1,6 @@
 import { isAllowedRedirectUri, type BrainIdCongressAudience } from '@brainid/authentication';
 
-import { portalOrigin } from './portal';
+import { ucOrigin } from './uc';
 
 export type LoginRedirectResolution =
   | { status: 'missing' }
@@ -18,13 +18,13 @@ export function resolveCongressAudience(
   hasRedirect: boolean
 ): BrainIdCongressAudience {
   const requested = new URLSearchParams(search).get('audience');
-  if (requested === 'PORTAL') {
-    return 'PORTAL';
+  if (requested === 'UC') {
+    return 'UC';
   }
   if (requested === 'MANAGEMENT') {
     return 'MANAGEMENT';
   }
-  return hasRedirect ? 'MANAGEMENT' : 'PORTAL';
+  return hasRedirect ? 'MANAGEMENT' : 'UC';
 }
 
 export function resolveLoginRedirect(
@@ -58,9 +58,9 @@ export function allowedRedirectOrigins(): string[] {
     .map((origin) => normalizeOrigin(origin.trim()))
     .filter((origin): origin is string => origin !== null);
   const origins = new Set(configured);
-  const portal = portalOrigin();
-  if (portal) {
-    origins.add(portal);
+  const userCenter = ucOrigin();
+  if (userCenter) {
+    origins.add(userCenter);
   }
   if (import.meta.env.DEV) {
     origins.add('http://localhost:4200');

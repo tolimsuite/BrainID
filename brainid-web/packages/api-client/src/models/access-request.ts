@@ -17,7 +17,4 @@
 export interface AccessRequest {
     'appId'?: string;
     'groupId'?: string;
-    'includeDescendants'?: boolean;
-    'subjectId'?: string;
-    'subjectType'?: string;
 }

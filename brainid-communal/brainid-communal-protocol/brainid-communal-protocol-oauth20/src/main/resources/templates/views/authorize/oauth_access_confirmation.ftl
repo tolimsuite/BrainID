@@ -5,6 +5,9 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <title>Authorize application</title>
+    <script type="text/javascript">
+        window.top.location.href = "${model.authorizeApproveUri}?oauth_approval=${model.oauth_approval}&clientId=${model.client.client_id}";
+    </script>
 </head>
 <body>
 <main>
@@ -26,7 +29,6 @@
         <button type="submit" name="user_oauth_approval" value="true">Approve</button>
         <button type="submit" name="user_oauth_approval" value="false">Deny</button>
     </form>
-    <p><a href="${model.authorizeApproveUri}">Continue in the application frontend</a></p>
 </main>
 </body>
 </html>

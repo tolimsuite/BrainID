@@ -20,13 +20,10 @@ export interface AccessQuery {
     'groupId'?: string;
     'groupName'?: string;
     'id'?: string;
-    'includeDescendants'?: boolean;
     'pageNumber'?: number;
     'pageSize'?: number;
     'rows'?: number;
     'sortKey'?: string;
     'sortOrder'?: string;
     'startRow'?: number;
-    'subjectId'?: string;
-    'subjectType'?: string;
 }

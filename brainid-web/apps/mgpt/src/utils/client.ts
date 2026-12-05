@@ -4,7 +4,6 @@ import { createBrainIdAxiosInstance } from '@brainid/api-client';
 import { createJsonStorage } from '@brainid/share-utils';
 
 import { isAuthEndpoint } from './auth-endpoint';
-import { buildSsoLoginUrl } from './sso';
 
 const SESSION_KEY = 'brainid.mgpt.session';
 const sessionStorageJson = createJsonStorage(sessionStorage);
@@ -37,13 +36,7 @@ function redirectToLogin(): void {
   }
   redirectingToLogin = true;
   authClient.clear();
-  let target: string | null;
-  try {
-    target = buildSsoLoginUrl();
-  } catch {
-    target = null;
-  }
-  window.location.assign(target ?? '/login');
+  window.location.assign('/login');
 }
 
 instance.interceptors.request.use(async (config) => {

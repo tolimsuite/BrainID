@@ -2,15 +2,16 @@ import { expect, test, type Page } from '@playwright/test';
 
 const ssoBaseUrl = process.env.E2E_BASE_URL;
 const mgptBaseUrl = process.env.E2E_MGPT_BASE_URL ?? 'http://localhost:4201';
-const portalBaseUrl = process.env.E2E_PORTAL_BASE_URL ?? 'http://localhost:4202';
+const ucBaseUrl = process.env.E2E_UC_BASE_URL ?? 'http://localhost:4202';
 
 const UNTRUSTED_REDIRECT_MESSAGE =
   'The sign-in redirect address is not trusted. Start sign-in from your application again.';
 
-function isPortalUrl(url: URL): boolean {
-  const portal = new URL(portalBaseUrl);
+function isUcUrl(url: URL): boolean {
+  const uc = new URL(ucBaseUrl);
   return (
-    url.origin === portal.origin && (url.pathname === '/login/callback' || url.pathname === '/')
+    url.origin === uc.origin &&
+    (url.pathname === '/login/callback' || url.pathname === '/profile')
   );
 }
 
@@ -29,7 +30,7 @@ async function fillCredentials(page: Page, password = 'secret') {
   await page.getByLabel('Password').fill(password);
 }
 
-test.describe('SSO portal authentication', () => {
+test.describe('SSO sign-in authentication', () => {
   test.beforeAll(() => {
     if (!ssoBaseUrl) {
       throw new Error(
@@ -38,7 +39,7 @@ test.describe('SSO portal authentication', () => {
     }
   });
 
-  test('redirects to the application portal when no redirect target is supplied', async ({
+  test('redirects to the user center when no redirect target is supplied', async ({
     page
   }) => {
     await page.goto(`${ssoBaseUrl}/login`);
@@ -48,7 +49,7 @@ test.describe('SSO portal authentication', () => {
     await fillCredentials(page);
     await page.getByRole('button', { name: 'Sign in' }).click();
 
-    await expect(page).toHaveURL((url) => isPortalUrl(url));
+    await expect(page).toHaveURL((url) => isUcUrl(url));
   });
 
   test('keeps the sign-in form and shows the failure when credentials are rejected', async ({
@@ -83,7 +84,7 @@ test.describe('SSO portal authentication', () => {
       otpCaptcha: '123456'
     });
 
-    await expect(page).toHaveURL((url) => isPortalUrl(url));
+    await expect(page).toHaveURL((url) => isUcUrl(url));
   });
 
   test('requests the server sign-out and confirms it without a local session', async ({ page }) => {
@@ -100,7 +101,7 @@ test.describe('SSO portal authentication', () => {
 
     await page.goto(`${ssoBaseUrl}/logout`);
 
-    await expect(page).toHaveURL((url) => isPortalUrl(url) && url.pathname === '/');
+    await expect(page).toHaveURL((url) => isUcUrl(url) && url.pathname === '/');
     expect(logoutRequests).toContain('GET');
   });
 
