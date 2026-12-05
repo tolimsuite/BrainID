@@ -38,6 +38,8 @@
     },
     "appsTitle": "应用入口",
     "appsHint": "进入已接入统一身份的应用",
+    "noApps": "暂未分配应用",
+    "noAppsHint": "请联系管理员为当前账号分配应用权限。",
     "openApp": "进入应用",
     "apps": {
       "mgpt": {
@@ -53,6 +55,9 @@
     "exchangeFailed": "统一登录票据兑换失败，请重新登录。",
     "exchanging": "正在完成统一登录…",
     "retry": "重新登录"
+  },
+  "console": {
+    "openFailed": "打开管理控制台失败，请重试。"
   },
   "logout": {
     "failed": "已清除本地登录状态，但服务端退出请求失败。"

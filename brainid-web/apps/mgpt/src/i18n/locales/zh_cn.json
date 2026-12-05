@@ -56,6 +56,8 @@
   },
   "header": {
     "logout": "退出登录",
+    "portal": "应用门户",
+    "portalOpenFailed": "打开应用门户失败，请重试。",
     "signedInAs": "当前账号"
   },
   "login": {

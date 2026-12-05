@@ -38,6 +38,8 @@
     },
     "appsTitle": "Applications",
     "appsHint": "Open an application connected to unified identity",
+    "noApps": "No applications assigned",
+    "noAppsHint": "Ask your administrator to grant access to an application.",
     "openApp": "Open",
     "apps": {
       "mgpt": {
@@ -53,6 +55,9 @@
     "exchangeFailed": "The sign-in ticket could not be exchanged. Sign in again.",
     "exchanging": "Completing unified sign-in…",
     "retry": "Sign in again"
+  },
+  "console": {
+    "openFailed": "Unable to open the management console."
   },
   "logout": {
     "failed": "Signed out locally, but the server sign-out request failed."

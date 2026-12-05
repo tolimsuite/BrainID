@@ -9,6 +9,7 @@ import { authClient } from '../../utils/client';
 import { useSession } from '../../context/session';
 import { StatusLayout } from '../../components/status-layout';
 import { useI18n } from '../../i18n';
+import { portalHomeUrl } from '../../utils/portal';
 
 type LogoutStatus = 'processing' | 'done' | 'failed';
 
@@ -28,6 +29,7 @@ export function LogoutPage() {
         if (active) {
           clear();
           setStatus('done');
+          window.location.assign(portalHomeUrl());
         }
       } catch {
         if (active) {

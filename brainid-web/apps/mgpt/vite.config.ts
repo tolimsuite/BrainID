@@ -23,6 +23,24 @@ function validateProductionEnv(env: Record<string, string>): void {
       'VITE_SSO_LOGIN_URL must be an absolute http(s) URL, for example https://sso.example.com/login.'
     );
   }
+
+  const portalUrl = (env.VITE_PORTAL_URL ?? '').trim();
+  if (!portalUrl) {
+    throw new Error(
+      'VITE_PORTAL_URL is required for a production build of the management console. ' +
+        'Set it to the application portal URL, for example https://portal.example.com.'
+    );
+  }
+  try {
+    const parsed = new URL(portalUrl);
+    if (parsed.protocol !== 'https:' && parsed.protocol !== 'http:') {
+      throw new Error('unsupported protocol');
+    }
+  } catch {
+    throw new Error(
+      'VITE_PORTAL_URL must be an absolute http(s) URL, for example https://portal.example.com.'
+    );
+  }
 }
 
 export default defineConfig(({ command, mode }) => {
