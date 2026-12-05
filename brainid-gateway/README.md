@@ -11,6 +11,7 @@ The gateway listens on port `9000` by default and forwards only prefixed busines
 | OIDC user information | `brainid-sso` | `/apis/brainid.tolim.cn/v1alpha1/connect/**` |
 | Protocol metadata | `brainid-sso` | `/apis/brainid.tolim.cn/v1alpha1/metadata/oauth/**`, `/apis/brainid.tolim.cn/v1alpha1/metadata/saml20/**`, `/apis/brainid.tolim.cn/v1alpha1/metadata/jwt/**` |
 | Interactive login, token refresh, and logout | `brainid-sso` | `/apis/brainid.tolim.cn/v1alpha1/sign/**`, `/apis/brainid.tolim.cn/v1alpha1/auth/token/refresh`, `/apis/brainid.tolim.cn/v1alpha1/force/logout`, `/apis/brainid.tolim.cn/v1alpha1/onlineticket/**`, `/apis/brainid.tolim.cn/v1alpha1/logout/saml` |
+| Open API (REST and SCIM) | `brainid-openapi` | `/apis/brainid.tolim.cn/v1alpha1/api/idm/**` |
 | Management API | `brainid-mgpt` | any other path under `/apis/brainid.tolim.cn/v1alpha1/**` |
 
 ## Upstreams
@@ -18,7 +19,8 @@ The gateway listens on port `9000` by default and forwards only prefixed busines
 The gateway includes Spring Cloud LoadBalancer but no service discovery client. Its default
 upstreams are therefore static local addresses:
 
-- `BRAINID_SSO_URI`, default `http://localhost:9525`
+- `BRAINID_SSO_URI`, default `http://localhost:9527`
+- `BRAINID_OPENAPI_URI`, default `http://localhost:9525`
 - `BRAINID_MGPT_URI`, default `http://localhost:9526`
 
 Set either variable to another `http://` or `https://` address in deployment. The `lb://` scheme is
@@ -26,7 +28,7 @@ supported only when a discovery client is added and registered with the gateway.
 
 ## Local start
 
-Start `brainid-sso`, `brainid-mgpt`, and then the gateway:
+Start `brainid-sso`, `brainid-openapi`, `brainid-mgpt`, and then the gateway:
 
 ```bash
 ./gradlew :brainid-sso:bootRun

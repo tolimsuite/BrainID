@@ -84,6 +84,27 @@ services:
       redis:
         condition: service_healthy
     healthcheck:
+      test: ["CMD-SHELL", "curl -fsS http://127.0.0.1:9527/actuator/health >/dev/null || exit 1"]
+      interval: 15s
+      timeout: 5s
+      retries: 20
+      start_period: 90s
+
+  brainid-openapi:
+    image: brainid-openapi:local
+    build:
+      context: ..
+      dockerfile: deploy/docker/backend/Dockerfile
+      target: openapi
+    restart: unless-stopped
+    environment:
+      <<: *brainid-environment
+    depends_on:
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+    healthcheck:
       test: ["CMD-SHELL", "curl -fsS http://127.0.0.1:9525/actuator/health >/dev/null || exit 1"]
       interval: 15s
       timeout: 5s
@@ -120,14 +141,17 @@ services:
       target: gateway
     restart: unless-stopped
     environment:
-      BRAINID_SSO_URI: http://brainid-sso:9525
+      BRAINID_SSO_URI: http://brainid-sso:9527
+      BRAINID_OPENAPI_URI: http://brainid-openapi:9525
       BRAINID_MGPT_URI: http://brainid-mgpt:9526
-      BRAINID_CORS_ALLOWED_ORIGIN_PATTERNS: ${SSO_PUBLIC_URL:?SSO_PUBLIC_URL is required},${MGPT_PUBLIC_URL:?MGPT_PUBLIC_URL is required},${PORTAL_PUBLIC_URL:?PORTAL_PUBLIC_URL is required}
+      BRAINID_CORS_ALLOWED_ORIGIN_PATTERNS: ${SSO_PUBLIC_URL:?SSO_PUBLIC_URL is required},${MGPT_PUBLIC_URL:?MGPT_PUBLIC_URL is required},${UC_PUBLIC_URL:?UC_PUBLIC_URL is required}
       TZ: ${TZ:-Asia/Shanghai}
     ports:
       - "${GATEWAY_PORT:-9000}:9000"
     depends_on:
       brainid-sso:
+        condition: service_healthy
+      brainid-openapi:
         condition: service_healthy
       brainid-mgpt:
         condition: service_healthy
@@ -144,7 +168,7 @@ services:
       context: ..
       dockerfile: deploy/docker/frontend/Dockerfile
       args:
-        VITE_PORTAL_URL: ${PORTAL_PUBLIC_URL:?PORTAL_PUBLIC_URL is required}
+        VITE_UC_URL: ${UC_PUBLIC_URL:?UC_PUBLIC_URL is required}
         VITE_SSO_LOGIN_URL: ${SSO_PUBLIC_URL:?SSO_PUBLIC_URL is required}/login
         VITE_MGPT_URL: ${MGPT_PUBLIC_URL:?MGPT_PUBLIC_URL is required}
         VITE_ALLOWED_REDIRECT_ORIGINS: ${SSO_PUBLIC_URL:?SSO_PUBLIC_URL is required},${MGPT_PUBLIC_URL:?MGPT_PUBLIC_URL is required}
@@ -152,7 +176,7 @@ services:
     ports:
       - "${SSO_WEB_PORT:-4200}:80"
       - "${MGPT_WEB_PORT:-4201}:81"
-      - "${PORTAL_WEB_PORT:-4202}:82"
+      - "${UC_WEB_PORT:-4202}:82"
     depends_on:
       brainid-gateway:
         condition: service_healthy

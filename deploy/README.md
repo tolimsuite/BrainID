@@ -4,10 +4,11 @@ This directory runs the full BrainID stack with Docker Compose:
 
 | Service | Container port | Host port | Purpose |
 | --- | --- | --- | --- |
-| `brainid-web` | 80 / 81 / 82 | 4200 / 4201 / 4202 | Nginx serving the SSO, management and portal SPAs and proxying `/apis` |
+| `brainid-web` | 80 / 81 / 82 | 4200 / 4201 / 4202 | Nginx serving the SSO, management and user-center SPAs and proxying `/apis` |
 | `brainid-gateway` | 9000 | 9000 | Spring Cloud Gateway |
-| `brainid-sso` | 9525 | internal | Login, OAuth 2.0 / OIDC, SAML and CAS |
+| `brainid-sso` | 9527 | internal | Login, OAuth 2.0 / OIDC, SAML, CAS and user-center APIs |
 | `brainid-mgpt` | 9526 | internal | Management API and scheduled jobs |
+| `brainid-openapi` | 9525 | internal | REST and SCIM APIs guarded by application credentials |
 | `postgres` | 5432 | 5432 | PostgreSQL 18 |
 | `redis` | 6379 | 6379 | Redis 8 with AOF persistence |
 
@@ -71,13 +72,13 @@ docker compose exec -T postgres psql -U brainid -d brainid < ../db/ddl/brainid_f
 
 - SSO: `http://localhost:4200`
 - Management console: `http://localhost:4201`
-- Portal: `http://localhost:4202`
+- User center: `http://localhost:4202`
 - Gateway API: `http://localhost:9000`
 - Gateway health: `http://localhost:9000/actuator/health`
 
 ## Configuration
 
-`SSO_PUBLIC_URL`, `MGPT_PUBLIC_URL` and `PORTAL_PUBLIC_URL` are compiled into the frontend
+`SSO_PUBLIC_URL`, `MGPT_PUBLIC_URL` and `UC_PUBLIC_URL` are compiled into the frontend
 bundles, so changing them requires a rebuild:
 
 ```bash

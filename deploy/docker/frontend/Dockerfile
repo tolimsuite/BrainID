@@ -13,7 +13,7 @@ RUN --mount=type=cache,target=/root/.npm npm ci --no-audit --no-fund
 
 RUN npm run build --workspace=@brainid/api-client
 
-ARG VITE_PORTAL_URL
+ARG VITE_UC_URL
 ARG VITE_SSO_LOGIN_URL
 ARG VITE_MGPT_URL
 ARG VITE_ALLOWED_REDIRECT_ORIGINS
@@ -22,7 +22,7 @@ ENV NODE_OPTIONS=--max-old-space-size=4096
 
 RUN npm run build --workspace=@brainid/sso \
     && npm run build --workspace=@brainid/mgpt \
-    && npm run build --workspace=@brainid/portal
+    && npm run build --workspace=@brainid/uc
 
 FROM nginx:1.29-alpine AS runtime
 
@@ -31,6 +31,6 @@ COPY deploy/docker/frontend/locations.conf /etc/nginx/snippets/brainid-locations
 
 COPY --from=builder /workspace/brainid-web/apps/sso/dist /usr/share/nginx/html/sso
 COPY --from=builder /workspace/brainid-web/apps/mgpt/dist /usr/share/nginx/html/mgpt
-COPY --from=builder /workspace/brainid-web/apps/portal/dist /usr/share/nginx/html/portal
+COPY --from=builder /workspace/brainid-web/apps/uc/dist /usr/share/nginx/html/uc
 
 EXPOSE 80 81 82
