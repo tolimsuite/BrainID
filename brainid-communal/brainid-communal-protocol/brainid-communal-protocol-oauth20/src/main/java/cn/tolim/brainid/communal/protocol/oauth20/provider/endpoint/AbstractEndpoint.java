@@ -1,9 +1,15 @@
 package cn.tolim.brainid.communal.protocol.oauth20.provider.endpoint;
 
 import cn.tolim.brainid.communal.core.config.ApplicationConfig;
+import cn.tolim.brainid.communal.data.account.service.LoginService;
 import cn.tolim.brainid.communal.data.apps.service.AppsService;
 import cn.tolim.brainid.communal.datasource.cache.contract.MomentaryService;
 import cn.tolim.brainid.communal.protocol.authorize.access.ApplicationAccessGuard;
+import cn.tolim.brainid.communal.protocol.oauth20.ciba.CibaService;
+import cn.tolim.brainid.communal.protocol.oauth20.ciba.CibaTokenGranter;
+import cn.tolim.brainid.communal.protocol.oauth20.device.DeviceCodeService;
+import cn.tolim.brainid.communal.protocol.oauth20.device.DeviceCodeTokenGranter;
+import cn.tolim.brainid.communal.protocol.oauth20.exchange.TokenExchangeTokenGranter;
 import cn.tolim.brainid.communal.protocol.oauth20.provider.ClientDetailsService;
 import cn.tolim.brainid.communal.protocol.oauth20.provider.CompositeTokenGranter;
 import cn.tolim.brainid.communal.protocol.oauth20.provider.OAuth2RequestFactory;
@@ -17,6 +23,7 @@ import cn.tolim.brainid.communal.protocol.oauth20.provider.password.ResourceOwne
 import cn.tolim.brainid.communal.protocol.oauth20.provider.refresh.RefreshTokenGranter;
 import cn.tolim.brainid.communal.protocol.oauth20.provider.request.DefaultOAuth2RequestFactory;
 import cn.tolim.brainid.communal.protocol.oauth20.provider.token.AuthorizationServerTokenServices;
+import cn.tolim.brainid.communal.protocol.oauth20.provider.token.DefaultTokenServices;
 import org.apache.commons.logging.Log;
 import org.apache.commons.logging.LogFactory;
 import org.springframework.beans.factory.InitializingBean;
@@ -37,6 +44,15 @@ public class AbstractEndpoint implements InitializingBean {
     @Autowired
     @Qualifier("oauth20TokenServices")
     protected AuthorizationServerTokenServices tokenServices;
+    @Autowired
+    @Qualifier("oauth20TokenServices")
+    protected DefaultTokenServices resourceServerTokenServices;
+    @Autowired
+    protected DeviceCodeService deviceCodeService;
+    @Autowired
+    protected CibaService cibaService;
+    @Autowired
+    protected LoginService loginService;
     @Autowired
     @Qualifier("oauth20JdbcClientDetailsService")
     protected ClientDetailsService clientDetailsService;
@@ -79,6 +95,12 @@ public class AbstractEndpoint implements InitializingBean {
                 tokenGranters.add(new ResourceOwnerPasswordTokenGranter(authenticationManager, tokenServices,
                         clientDetailsService, oAuth2RequestFactory));
             }
+            tokenGranters.add(new DeviceCodeTokenGranter(tokenServices, clientDetailsService,
+                    oAuth2RequestFactory, deviceCodeService, loginService, applicationAccessGuard));
+            tokenGranters.add(new TokenExchangeTokenGranter(tokenServices, resourceServerTokenServices,
+                    clientDetailsService, oAuth2RequestFactory, applicationAccessGuard));
+            tokenGranters.add(new CibaTokenGranter(tokenServices, clientDetailsService,
+                    oAuth2RequestFactory, cibaService, loginService, applicationAccessGuard));
             tokenGranter = new CompositeTokenGranter(tokenGranters);
         }
         Assert.state(tokenGranter != null, "TokenGranter must be provided");

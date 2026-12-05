@@ -7,9 +7,13 @@ import cn.tolim.brainid.communal.crypto.jose.JWKSetKeyStore;
 import cn.tolim.brainid.communal.crypto.jwt.DefaultJwtEncryptionAndDecryptionService;
 import cn.tolim.brainid.communal.crypto.jwt.DefaultJwtSigningAndValidationService;
 import cn.tolim.brainid.communal.data.account.service.LoginService;
+import cn.tolim.brainid.communal.data.action.ActionHttpHookService;
+import cn.tolim.brainid.communal.data.action.ActionService;
 import cn.tolim.brainid.communal.data.apps.service.AppsService;
 import cn.tolim.brainid.communal.datasource.cache.redis.RedisConnectionFactory;
 import cn.tolim.brainid.communal.protocol.oauth20.common.OAuth2Constants;
+import cn.tolim.brainid.communal.protocol.oauth20.dpop.DpopProofValidator;
+import cn.tolim.brainid.communal.protocol.oauth20.dpop.DpopProofVerifier;
 import cn.tolim.brainid.communal.protocol.oauth20.oidc.idtoken.OIDCIdTokenEnhancer;
 import cn.tolim.brainid.communal.protocol.oauth20.provider.ClientDetailsService;
 import cn.tolim.brainid.communal.protocol.oauth20.provider.OAuth2UserDetailsService;
@@ -57,10 +61,22 @@ import java.security.spec.InvalidKeySpecException;
         "cn.tolim.brainid.communal.protocol.oauth20.provider.endpoint",
         "cn.tolim.brainid.communal.protocol.oauth20.provider.userinfo.endpoint",
         "cn.tolim.brainid.communal.protocol.oauth20.provider.approval.controller",
-        "cn.tolim.brainid.communal.protocol.oauth20.provider.wellknown.endpoint"
+        "cn.tolim.brainid.communal.protocol.oauth20.provider.authentication",
+        "cn.tolim.brainid.communal.protocol.oauth20.provider.wellknown.endpoint",
+        "cn.tolim.brainid.communal.protocol.oauth20.device",
+        "cn.tolim.brainid.communal.protocol.oauth20.par",
+        "cn.tolim.brainid.communal.protocol.oauth20.ciba",
+        "cn.tolim.brainid.communal.protocol.oauth20.dpop",
+        "cn.tolim.brainid.communal.protocol.oauth20.registration"
 })
 public class Oauth20AutoConfiguration implements InitializingBean {
     private static final Logger _logger = LoggerFactory.getLogger(Oauth20AutoConfiguration.class);
+
+    @Bean
+    DpopProofValidator dpopProofValidator(DpopProofVerifier dpopProofVerifier) {
+        _logger.debug("DPoP proof validator init.");
+        return DpopProofValidator.proofHeader(dpopProofVerifier);
+    }
 
     @Bean
     FilterRegistrationBean<Filter> tokenEndpointAuthenticationFilter() {
@@ -133,10 +149,16 @@ public class Oauth20AutoConfiguration implements InitializingBean {
     @Bean(name = "tokenEnhancer")
     OIDCIdTokenEnhancer tokenEnhancer(
             OIDCProviderMetadataDetails oidcProviderMetadata,
-            ClientDetailsService oauth20JdbcClientDetailsService) {
+            ClientDetailsService oauth20JdbcClientDetailsService,
+            AppsService appsService,
+            ActionService actionService,
+            ActionHttpHookService actionHttpHookService) {
         OIDCIdTokenEnhancer tokenEnhancer = new OIDCIdTokenEnhancer();
         tokenEnhancer.setClientDetailsService(oauth20JdbcClientDetailsService);
         tokenEnhancer.setProviderMetadata(oidcProviderMetadata);
+        tokenEnhancer.setAppsService(appsService);
+        tokenEnhancer.setActionService(actionService);
+        tokenEnhancer.setActionHttpHookService(actionHttpHookService);
         _logger.debug("OIDC IdToken Enhancer init.");
         return tokenEnhancer;
     }

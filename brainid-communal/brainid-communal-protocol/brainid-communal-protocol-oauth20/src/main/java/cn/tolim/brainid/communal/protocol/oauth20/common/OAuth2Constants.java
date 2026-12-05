@@ -37,6 +37,46 @@ public class OAuth2Constants {
         public static final String GRANT_TYPE_CLIENT_CREDENTIALS = "client_credentials";
         public static final String GRANT_TYPE_REFRESH_TOKEN = "refresh_token";
 
+        public static final String GRANT_TYPE_DEVICE_CODE = "urn:ietf:params:oauth:grant-type:device_code";
+
+        public static final String GRANT_TYPE_TOKEN_EXCHANGE = "urn:ietf:params:oauth:grant-type:token-exchange";
+
+        public static final String GRANT_TYPE_CIBA = "urn:openid:params:grant-type:ciba";
+
+        public static final String TOKEN_TYPE_ACCESS_TOKEN = "urn:ietf:params:oauth:token-type:access_token";
+
+        public static final String DEVICE_CODE = "device_code";
+
+        public static final String USER_CODE = "user_code";
+
+        public static final String VERIFICATION_URI = "verification_uri";
+
+        public static final String VERIFICATION_URI_COMPLETE = "verification_uri_complete";
+
+        public static final String INTERVAL = "interval";
+
+        public static final String SUBJECT_TOKEN = "subject_token";
+
+        public static final String SUBJECT_TOKEN_TYPE = "subject_token_type";
+
+        public static final String REQUESTED_TOKEN_TYPE = "requested_token_type";
+
+        public static final String ISSUED_TOKEN_TYPE = "issued_token_type";
+
+        public static final String AUDIENCE = "audience";
+
+        public static final String LOGIN_HINT = "login_hint";
+
+        public static final String BINDING_MESSAGE = "binding_message";
+
+        public static final String AUTH_REQ_ID = "auth_req_id";
+
+        public static final String REQUEST_URI = "request_uri";
+
+        public static final String REQUEST = "request";
+
+        public static final String REQUEST_URI_PREFIX = "urn:ietf:params:oauth:request_uri:";
+
         public static final String ACCESS_TOKEN = "access_token";
 
         public static final String APPROVAL_PROMPT = "approval_prompt";
@@ -82,5 +122,29 @@ public class OAuth2Constants {
         public static final String ENDPOINT_TENCENT_IOA_AUTHORIZE = ApiVersion.PREFIX + "/oauth2/authorize";
         public static final String ENDPOINT_TENCENT_IOA_TOKEN = ApiVersion.PREFIX + "/oauth2/token";
 
+        public static final String ENDPOINT_DEVICE_AUTHORIZATION = ENDPOINT_BASE + "/device_authorization";
+
+        public static final String ENDPOINT_BACKCHANNEL_AUTHENTICATION = ENDPOINT_BASE + "/backchannel_authentication";
+
+        public static final String ENDPOINT_PAR = ENDPOINT_BASE + "/par";
+
+        public static final String ENDPOINT_REGISTER = ENDPOINT_BASE + "/register";
+
+    }
+
+    public static class DPOP {
+        public static final String HEADER = "DPoP";
+
+        public static final String PROOF_TYPE = "dpop+jwt";
+
+        public static final String CLAIM_THUMBPRINT = "jkt";
+
+        public static final String CLAIM_CONFIRMATION = "cnf";
+
+        public static final long PROOF_LIFETIME_SECONDS = 300;
+
+        public static final int REPLAY_MARKER_SECONDS = 600;
+
+        public static final String REPLAY_KEY_PREFIX = "brainid:oauth:dpop:";
     }
 }

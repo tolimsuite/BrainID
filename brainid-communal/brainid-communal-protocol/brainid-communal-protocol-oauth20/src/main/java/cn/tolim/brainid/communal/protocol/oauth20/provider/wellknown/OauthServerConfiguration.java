@@ -30,6 +30,10 @@ public class OauthServerConfiguration {
     Set<String> request_object_signing_alg_values_supported;
     Set<String> backchannel_token_delivery_modes_supported;
     Set<String> backchannel_authentication_request_signing_alg_values_supported;
+    String device_authorization_endpoint;
+    String pushed_authorization_request_endpoint;
+    String backchannel_authentication_endpoint;
+    Set<String> dpop_signing_alg_values_supported;
 
     public OauthServerConfiguration() {
         super();
@@ -238,6 +242,38 @@ public class OauthServerConfiguration {
     public void setBackchannel_authentication_request_signing_alg_values_supported(
             Set<String> backchannel_authentication_request_signing_alg_values_supported) {
         this.backchannel_authentication_request_signing_alg_values_supported = backchannel_authentication_request_signing_alg_values_supported;
+    }
+
+    public String getDevice_authorization_endpoint() {
+        return device_authorization_endpoint;
+    }
+
+    public void setDevice_authorization_endpoint(String device_authorization_endpoint) {
+        this.device_authorization_endpoint = device_authorization_endpoint;
+    }
+
+    public String getPushed_authorization_request_endpoint() {
+        return pushed_authorization_request_endpoint;
+    }
+
+    public void setPushed_authorization_request_endpoint(String pushed_authorization_request_endpoint) {
+        this.pushed_authorization_request_endpoint = pushed_authorization_request_endpoint;
+    }
+
+    public String getBackchannel_authentication_endpoint() {
+        return backchannel_authentication_endpoint;
+    }
+
+    public void setBackchannel_authentication_endpoint(String backchannel_authentication_endpoint) {
+        this.backchannel_authentication_endpoint = backchannel_authentication_endpoint;
+    }
+
+    public Set<String> getDpop_signing_alg_values_supported() {
+        return dpop_signing_alg_values_supported;
+    }
+
+    public void setDpop_signing_alg_values_supported(Set<String> dpop_signing_alg_values_supported) {
+        this.dpop_signing_alg_values_supported = dpop_signing_alg_values_supported;
     }
 
 }

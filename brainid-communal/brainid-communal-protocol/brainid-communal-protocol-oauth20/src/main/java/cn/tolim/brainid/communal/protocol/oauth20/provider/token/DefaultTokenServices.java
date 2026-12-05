@@ -107,16 +107,21 @@ public class DefaultTokenServices implements AuthorizationServerTokenServices, R
         // Store OAuth and OIDC tokens so logout can remove them.
         if (authentication.getUserAuthentication() != null
                 && authentication.getUserAuthentication().getPrincipal() instanceof SignPrincipal principal) {
+            String sessionId = principal.getSessionId();
+            if (sessionId == null || sessionId.isBlank()) {
+                // Device and CIBA grants have no browser session to track.
+                return;
+            }
             _logger.debug("{}({}) , session {} access for logout clear ",
-                    principal.getUsername(), principal.getUserId(), principal.getSessionId());
+                    principal.getUsername(), principal.getUserId(), sessionId);
             String clientId = authentication.getOAuth2Request().getRequestParameters().get(OAuth2Constants.PARAMETER.CLIENT_ID);
             Apps app = appsService.get(clientId, true);
-            VisitedDto visited = new VisitedDto(app, principal.getSessionId());
+            VisitedDto visited = new VisitedDto(app, sessionId);
             visited.setToken(accessToken.getValue());
             if (Objects.nonNull(accessToken.getRefreshToken())) {
                 visited.setRefreshToken(accessToken.getRefreshToken().getValue());
             }
-            sessionManager.visited(principal.getSessionId(), visited);
+            sessionManager.visited(sessionId, visited);
         }
     }
 

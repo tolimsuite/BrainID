@@ -1,6 +1,8 @@
 package cn.tolim.brainid.communal.protocol.saml20.provider;
 
 import cn.tolim.brainid.communal.core.constant.web.ConstsBoolean;
+import cn.tolim.brainid.communal.data.action.ActionContext;
+import cn.tolim.brainid.communal.data.action.ActionService;
 import cn.tolim.brainid.communal.data.apps.entity.AppsSAML20Details;
 import cn.tolim.brainid.communal.data.idm.entity.UserInfo;
 import cn.tolim.brainid.communal.protocol.saml20.binding.BindingAdapter;
@@ -25,6 +27,8 @@ import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
 import java.util.HashMap;
+import java.util.LinkedHashMap;
+import java.util.Map;
 
 public class AuthnResponseGenerator {
     private static final Logger logger = LoggerFactory.getLogger(AuthnResponseGenerator.class);
@@ -34,11 +38,14 @@ public class AuthnResponseGenerator {
     private AssertionGenerator assertionGenerator;
     private IssuerGenerator issuerGenerator;
     private StatusGenerator statusGenerator;
+    private ActionService actionService;
 
-    public AuthnResponseGenerator(String issuerName, TimeService timeService, IDService idService) {
+    public AuthnResponseGenerator(String issuerName, TimeService timeService, IDService idService,
+                                  ActionService actionService) {
         this.issuerName = issuerName;
         this.idService = idService;
         this.timeService = timeService;
+        this.actionService = actionService;
         issuerGenerator = new IssuerGenerator(this.issuerName);
         assertionGenerator = new AssertionGenerator(issuerName, timeService, idService);
         statusGenerator = new StatusGenerator();
@@ -51,6 +58,7 @@ public class AuthnResponseGenerator {
                                           UserInfo currentUser) {
 
         Response authResponse = new ResponseBuilder().buildObject();
+        attributeMap.putAll(actionClaims(saml20Details, currentUser, attributeMap));
         Assertion assertion = assertionGenerator.generateAssertion(
                 saml20Details,
                 bindingAdapter,
@@ -98,6 +106,20 @@ public class AuthnResponseGenerator {
         logger.debug("authResponse.getStatus().getElementQName().getNamespaceURI {}", authResponse.getStatus().getElementQName().getNamespaceURI());
         logger.debug("authResponse.isSigned {}", authResponse.isSigned());
         return authResponse;
+    }
+
+    // Standard SAML user attributes replace mapped values that reuse the same attribute name.
+    private Map<String, String> actionClaims(AppsSAML20Details saml20Details, UserInfo currentUser,
+                                             HashMap<String, String> attributeMap) {
+        ActionContext context = new ActionContext(
+                ActionContext.userAttributes(currentUser),
+                ActionContext.applicationAttributes(saml20Details.getId(),
+                        saml20Details.getAppName(), saml20Details.getProtocol(),
+                        saml20Details.getOrgId()),
+                ActionContext.sessionAttributes(saml20Details.getInstId(), null, null),
+                new LinkedHashMap<>(attributeMap));
+        return actionService.claimValues(saml20Details.getInstId(), saml20Details.getId(),
+                context);
     }
 
 }

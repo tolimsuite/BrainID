@@ -12,6 +12,7 @@ import io.swagger.v3.oas.annotations.tags.Tag;
 import org.apache.commons.lang3.StringUtils;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Controller;
 import org.springframework.web.bind.annotation.*;
 
@@ -23,6 +24,9 @@ import java.util.Set;
 @Controller
 public class OauthAuthorizationServerEndpoint extends AbstractEndpoint {
     static final Logger _logger = LoggerFactory.getLogger(OauthAuthorizationServerEndpoint.class);
+
+    @Value("${brainid.oauth.dcr.enabled:false}")
+    private boolean dynamicClientRegistrationEnabled;
 
     @Operation(summary = "OAuth v2 metadata 元数据接口", description = "参数client_id", method = "GET,POST")
     @RequestMapping(value = {OAuth2Constants.ENDPOINT.ENDPOINT_BASE + "/.well-known/oauth-authorization-server"},
@@ -74,6 +78,27 @@ public class OauthAuthorizationServerEndpoint extends AbstractEndpoint {
         oauthConfig.setRevocation_endpoint_auth_methods_supported(
                 revocation_endpoint_auth_methods_supported);
         oauthConfig.setEnd_session_endpoint(baseUrl + ApiVersion.PREFIX + "/force/logout");
+        oauthConfig.setDevice_authorization_endpoint(
+                baseUrl + OAuth2Constants.ENDPOINT.ENDPOINT_DEVICE_AUTHORIZATION);
+        oauthConfig.setPushed_authorization_request_endpoint(
+                baseUrl + OAuth2Constants.ENDPOINT.ENDPOINT_PAR);
+        oauthConfig.setBackchannel_authentication_endpoint(
+                baseUrl + OAuth2Constants.ENDPOINT.ENDPOINT_BACKCHANNEL_AUTHENTICATION);
+        if (dynamicClientRegistrationEnabled) {
+            oauthConfig.setRegistration_endpoint(baseUrl + OAuth2Constants.ENDPOINT.ENDPOINT_REGISTER);
+        }
+        Set<String> dpopSigningAlgValues = new HashSet<>();
+        dpopSigningAlgValues.add("RS256");
+        dpopSigningAlgValues.add("RS384");
+        dpopSigningAlgValues.add("RS512");
+        oauthConfig.setDpop_signing_alg_values_supported(dpopSigningAlgValues);
+        Set<String> backchannelDeliveryModes = new HashSet<>();
+        backchannelDeliveryModes.add("poll");
+        oauthConfig.setBackchannel_token_delivery_modes_supported(backchannelDeliveryModes);
+        Set<String> backchannelRequestSigningAlgValues = new HashSet<>();
+        backchannelRequestSigningAlgValues.add("RS256");
+        oauthConfig.setBackchannel_authentication_request_signing_alg_values_supported(
+                backchannelRequestSigningAlgValues);
 
         Set<String> code_challenge_methods_supported = new HashSet<String>();
         code_challenge_methods_supported.add("S256");
@@ -194,6 +219,9 @@ public class OauthAuthorizationServerEndpoint extends AbstractEndpoint {
             grant_types_supported.add("refresh_token");
             grant_types_supported.add("password");
             grant_types_supported.add("client_credentials");
+            grant_types_supported.add(OAuth2Constants.PARAMETER.GRANT_TYPE_DEVICE_CODE);
+            grant_types_supported.add(OAuth2Constants.PARAMETER.GRANT_TYPE_TOKEN_EXCHANGE);
+            grant_types_supported.add(OAuth2Constants.PARAMETER.GRANT_TYPE_CIBA);
             oauthConfig.setGrant_types_supported(grant_types_supported);
 
             Set<String> id_token_signing_alg_values_supported = new HashSet<String>();

@@ -4,7 +4,14 @@ import cn.tolim.brainid.communal.authentication.core.web.AuthorizationUtils;
 import cn.tolim.brainid.communal.core.config.oidc.OIDCProviderMetadata;
 import cn.tolim.brainid.communal.crypto.jwt.DefaultJwtEncryptionAndDecryptionService;
 import cn.tolim.brainid.communal.crypto.jwt.DefaultJwtSigningAndValidationService;
+import cn.tolim.brainid.communal.data.action.ActionContext;
+import cn.tolim.brainid.communal.data.action.ActionHttpHookService;
+import cn.tolim.brainid.communal.data.action.ActionHttpPayload;
+import cn.tolim.brainid.communal.data.action.ActionService;
+import cn.tolim.brainid.communal.data.apps.entity.Apps;
 import cn.tolim.brainid.communal.data.apps.entity.ClientDetails;
+import cn.tolim.brainid.communal.data.apps.service.AppsService;
+import cn.tolim.brainid.communal.data.idm.entity.UserInfo;
 import cn.tolim.brainid.communal.protocol.oauth20.common.DefaultOAuth2AccessToken;
 import cn.tolim.brainid.communal.protocol.oauth20.common.OAuth2AccessToken;
 import cn.tolim.brainid.communal.protocol.oauth20.provider.ClientDetailsService;
@@ -26,6 +33,7 @@ import java.security.NoSuchAlgorithmException;
 import java.security.spec.InvalidKeySpecException;
 import java.util.Arrays;
 import java.util.Date;
+import java.util.Map;
 import java.util.Set;
 import java.util.UUID;
 
@@ -36,6 +44,12 @@ public class OIDCIdTokenEnhancer implements TokenEnhancer {
 
     private ClientDetailsService clientDetailsService;
 
+    private ActionService actionService;
+
+    private ActionHttpHookService actionHttpHookService;
+
+    private AppsService appsService;
+
     public void setProviderMetadata(OIDCProviderMetadata providerMetadata) {
         this.providerMetadata = providerMetadata;
     }
@@ -44,12 +58,26 @@ public class OIDCIdTokenEnhancer implements TokenEnhancer {
         this.clientDetailsService = clientDetailsService;
     }
 
+    public void setActionService(ActionService actionService) {
+        this.actionService = actionService;
+    }
+
+    public void setActionHttpHookService(ActionHttpHookService actionHttpHookService) {
+        this.actionHttpHookService = actionHttpHookService;
+    }
+
+    public void setAppsService(AppsService appsService) {
+        this.appsService = appsService;
+    }
+
     @Override
     public OAuth2AccessToken enhance(OAuth2AccessToken accessToken, OAuth2Authentication authentication) {
         OAuth2Request request = authentication.getOAuth2Request();
         if (request.getScope().contains(ID_TOKEN_SCOPE)) {
             ClientDetails clientDetails =
                     clientDetailsService.loadClientByClientId(authentication.getOAuth2Request().getClientId(), true);
+            // Client-credentials tokens carry no user, so user-scoped claim mappings do not apply.
+            UserInfo userInfo = AuthorizationUtils.getUserInfo();
 
             DefaultJwtSigningAndValidationService jwtSignerService = null;
             JWSAlgorithm signingAlg = null;
@@ -103,6 +131,22 @@ public class OIDCIdTokenEnhancer implements TokenEnhancer {
                     builder.claim("at_hash", at_hash);
                 }
             }
+            JWTClaimsSet assembledClaims = builder.build();
+            Map<String, String> actionClaims = actionClaims(clientDetails, userInfo,
+                    request.getScope(), assembledClaims);
+            if (!actionClaims.isEmpty()) {
+                JWTClaimsSet.Builder enriched = new JWTClaimsSet.Builder(assembledClaims);
+                actionClaims.forEach(enriched::claim);
+                builder = enriched;
+            }
+            // HTTP hooks run against the assembled claims and must fail the issuance when they fail.
+            Map<String, Object> hookClaims = httpClaims(clientDetails, userInfo,
+                    request.getScope(), builder.build());
+            if (!hookClaims.isEmpty()) {
+                JWTClaimsSet.Builder enriched = new JWTClaimsSet.Builder(builder.build());
+                hookClaims.forEach(enriched::claim);
+                builder = enriched;
+            }
             String idTokenString = "";
             if (StringUtils.isNotBlank(clientDetails.getSignature())
                     && !"none".equalsIgnoreCase(clientDetails.getSignature())) {
@@ -151,6 +195,32 @@ public class OIDCIdTokenEnhancer implements TokenEnhancer {
             }
         }
         return accessToken;
+    }
+
+    private Map<String, String> actionClaims(ClientDetails clientDetails, UserInfo userInfo,
+                                             Set<String> scopes, JWTClaimsSet claims) {
+        if (userInfo == null) {
+            return Map.of();
+        }
+        String clientId = clientDetails.getClientId();
+        Apps app = appsService.get(clientId, true);
+        ActionContext context = new ActionContext(
+                ActionContext.userAttributes(userInfo),
+                ActionContext.applicationAttributes(clientId, app, clientDetails.getProtocol()),
+                ActionContext.sessionAttributes(userInfo.getInstId(), clientId, scopes),
+                claims.getClaims());
+        return actionService.claimValues(userInfo.getInstId(), clientId, context);
+    }
+
+    private Map<String, Object> httpClaims(ClientDetails clientDetails, UserInfo userInfo,
+                                           Set<String> scopes, JWTClaimsSet claims) {
+        if (userInfo == null) {
+            return Map.of();
+        }
+        String clientId = clientDetails.getClientId();
+        ActionHttpPayload payload = ActionHttpPayload.forClient(userInfo, clientId, scopes,
+                claims.getClaims());
+        return actionHttpHookService.preTokenClaims(userInfo.getInstId(), clientId, payload);
     }
 
 }

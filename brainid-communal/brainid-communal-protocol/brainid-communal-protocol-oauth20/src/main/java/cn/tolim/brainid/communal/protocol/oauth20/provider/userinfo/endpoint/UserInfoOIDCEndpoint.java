@@ -9,6 +9,11 @@ import cn.tolim.brainid.communal.core.util.codec.JsonUtils;
 import cn.tolim.brainid.communal.core.util.text.StringGenerator;
 import cn.tolim.brainid.communal.crypto.jwt.DefaultJwtEncryptionAndDecryptionService;
 import cn.tolim.brainid.communal.crypto.jwt.DefaultJwtSigningAndValidationService;
+import cn.tolim.brainid.communal.data.action.ActionContext;
+import cn.tolim.brainid.communal.data.action.ActionHttpHookService;
+import cn.tolim.brainid.communal.data.action.ActionHttpPayload;
+import cn.tolim.brainid.communal.data.action.ActionService;
+import cn.tolim.brainid.communal.data.apps.entity.Apps;
 import cn.tolim.brainid.communal.data.apps.entity.ClientDetails;
 import cn.tolim.brainid.communal.data.apps.service.AppsService;
 import cn.tolim.brainid.communal.data.common.entity.WebConstants;
@@ -60,6 +65,10 @@ public class UserInfoOIDCEndpoint {
     private DefaultTokenServices oauth20tokenServices;
     @Autowired
     private UserInfoService userInfoService;
+    @Autowired
+    private ActionService actionService;
+    @Autowired
+    private ActionHttpHookService actionHttpHookService;
 
     @Operation(summary = "OIDC 用户信息接口", description = "请求参数access_token , header Authorization , token ", method = "GET")
     @RequestMapping(value = OAuth2Constants.ENDPOINT.ENDPOINT_OPENID_CONNECT_USERINFO, method = {RequestMethod.POST, RequestMethod.GET})
@@ -162,6 +171,21 @@ public class UserInfoOIDCEndpoint {
                     .expirationTime(new Date(new Date().getTime() + clientDetails.getAccessTokenValiditySeconds() * 1000));
 
             JWTClaimsSet userInfoJWTClaims = jwtClaimsSetBuilder.build();
+            Map<String, String> actionClaims = actionClaims(clientDetails, userInfo, scopes,
+                    userInfoJWTClaims);
+            if (!actionClaims.isEmpty()) {
+                JWTClaimsSet.Builder enriched = new JWTClaimsSet.Builder(userInfoJWTClaims);
+                actionClaims.forEach(enriched::claim);
+                userInfoJWTClaims = enriched.build();
+            }
+            // HTTP hooks run before the response is built and fail the response when they fail.
+            Map<String, Object> hookClaims = httpClaims(clientDetails, userInfo, scopes,
+                    userInfoJWTClaims);
+            if (!hookClaims.isEmpty()) {
+                JWTClaimsSet.Builder enriched = new JWTClaimsSet.Builder(userInfoJWTClaims);
+                hookClaims.forEach(enriched::claim);
+                userInfoJWTClaims = enriched.build();
+            }
             userJson = serializeUserInfo(clientDetails, userInfoJWTClaims, response);
             return userJson;
 
@@ -256,6 +280,26 @@ public class UserInfoOIDCEndpoint {
 
     public UserInfo queryUserInfo(String userId) {
         return (UserInfo) userInfoService.findByUsername(userId);
+    }
+
+    private Map<String, String> actionClaims(ClientDetails clientDetails, UserInfo userInfo,
+                                             Set<String> scopes, JWTClaimsSet claims) {
+        String clientId = clientDetails.getClientId();
+        Apps app = appsService.get(clientId, true);
+        ActionContext context = new ActionContext(
+                ActionContext.userAttributes(userInfo),
+                ActionContext.applicationAttributes(clientId, app, clientDetails.getProtocol()),
+                ActionContext.sessionAttributes(userInfo.getInstId(), clientId, scopes),
+                claims.getClaims());
+        return actionService.claimValues(userInfo.getInstId(), clientId, context);
+    }
+
+    private Map<String, Object> httpClaims(ClientDetails clientDetails, UserInfo userInfo,
+                                           Set<String> scopes, JWTClaimsSet claims) {
+        String clientId = clientDetails.getClientId();
+        ActionHttpPayload payload = ActionHttpPayload.forClient(userInfo, clientId, scopes,
+                claims.getClaims());
+        return actionHttpHookService.preTokenClaims(userInfo.getInstId(), clientId, payload);
     }
 
     public void setOauth20tokenServices(DefaultTokenServices oauth20tokenServices) {
