@@ -1,6 +1,8 @@
 package cn.tolim.brainid.communal.identity.scim;
 
+import cn.tolim.brainid.communal.core.error.NotFoundException;
 import cn.tolim.brainid.communal.data.idm.entity.Organizations;
+import jakarta.servlet.http.HttpServletRequest;
 import cn.tolim.brainid.communal.data.organization.service.OrganizationsService;
 import cn.tolim.brainid.communal.identity.scim.resources.ScimMeta;
 import cn.tolim.brainid.communal.identity.scim.resources.ScimOrganization;
@@ -29,51 +31,72 @@ public class ScimOrganizationController {
 
     @GetMapping(value = "/{id}")
     public ScimOrganization get(@PathVariable String id,
-                                @RequestParam(required = false) String attributes) {
+                                @RequestParam(required = false) String attributes,
+                                HttpServletRequest request) {
         _logger.debug("ScimOrganization id {} , attributes {}", id, attributes);
         Organizations org = organizationsService.get(id);
-        ScimOrganization scimOrg = org2ScimOrg(org);
-
-        return scimOrg;
+        if (org == null || !OpenApiTenant.require(request).equals(org.getInstId())) {
+            throw new NotFoundException("SCIM_ORGANIZATION_NOT_FOUND",
+                    "Organization was not found: " + id);
+        }
+        return org2ScimOrg(org);
     }
 
     @PostMapping
     public ScimOrganization create(@RequestBody ScimOrganization scimOrg,
                                    @RequestParam(required = false) String attributes,
+                                   HttpServletRequest request,
                                    UriComponentsBuilder builder) throws IOException {
         _logger.debug("ScimOrganization content {} , attributes {}", scimOrg, attributes);
         Organizations createOrg = scimOrg2Org(scimOrg);
+        createOrg.setInstId(OpenApiTenant.require(request));
         organizationsService.insert(createOrg);
-        return get(createOrg.getId(), attributes);
+        return get(createOrg.getId(), attributes, request);
     }
 
     @PutMapping(value = "/{id}")
     public ScimOrganization replace(@PathVariable String id,
                                     @RequestBody ScimOrganization scimOrg,
-                                    @RequestParam(required = false) String attributes) throws IOException {
+                                    @RequestParam(required = false) String attributes,
+                                    HttpServletRequest request) throws IOException {
         _logger.debug("ScimOrganization content {} , attributes {}", scimOrg, attributes);
+        Organizations existing = organizationsService.get(id);
+        if (existing == null || !OpenApiTenant.require(request).equals(existing.getInstId())) {
+            throw new NotFoundException("SCIM_ORGANIZATION_NOT_FOUND",
+                    "Organization was not found: " + id);
+        }
         Organizations updateOrg = scimOrg2Org(scimOrg);
+        updateOrg.setId(id);
+        updateOrg.setInstId(existing.getInstId());
         organizationsService.update(updateOrg);
-        return get(id, attributes);
+        return get(id, attributes, request);
     }
 
     @DeleteMapping(value = "/{id}")
     @ResponseStatus(HttpStatus.OK)
-    public void delete(@PathVariable final String id) {
+    public void delete(@PathVariable final String id, HttpServletRequest request) {
         _logger.debug("ScimOrganization id {}", id);
+        Organizations existing = organizationsService.get(id);
+        if (existing == null || !OpenApiTenant.require(request).equals(existing.getInstId())) {
+            throw new NotFoundException("SCIM_ORGANIZATION_NOT_FOUND",
+                    "Organization was not found: " + id);
+        }
         organizationsService.delete(id);
     }
 
     @GetMapping
-    public ScimSearchResult<ScimOrganization> searchWithGet(@ModelAttribute ScimParameters requestParameters) {
-        return searchWithPost(requestParameters);
+    public ScimSearchResult<ScimOrganization> searchWithGet(@ModelAttribute ScimParameters requestParameters,
+                                                            HttpServletRequest request) {
+        return searchWithPost(requestParameters, request);
     }
 
     @PostMapping(value = "/.search")
-    public ScimSearchResult<ScimOrganization> searchWithPost(@ModelAttribute ScimParameters requestParameters) {
+    public ScimSearchResult<ScimOrganization> searchWithPost(@ModelAttribute ScimParameters requestParameters,
+                                                             HttpServletRequest request) {
         requestParameters.parse();
         _logger.debug("requestParameters {} ", requestParameters);
         Organizations queryModel = new Organizations();
+        queryModel.setInstId(OpenApiTenant.require(request));
         queryModel.setPageSize(requestParameters.getCount());
         queryModel.calculate(requestParameters.getStartIndex());
 
