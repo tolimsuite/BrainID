@@ -81,7 +81,17 @@ test.describe('management console skeleton', () => {
 
     await page.getByRole('button', { name: /演示账号/ }).click();
     await page.getByRole('menuitem', { name: 'Sign out' }).click();
-    await expect(page).toHaveURL(/localhost:4200\/login/);
+    await expect(page).toHaveURL((url) => isPortalUrl(url) && url.pathname === '/');
+  });
+
+  test('opens the application portal without signing in again', async ({ page }) => {
+    await signInThroughSso(page);
+
+    await page.getByRole('button', { name: /演示账号/ }).click();
+    await page.getByRole('menuitem', { name: 'Application portal' }).click();
+
+    await expect(page).toHaveURL((url) => isPortalUrl(url) && url.pathname === '/');
+    await expect(page.getByRole('heading', { name: 'Welcome back, 演示账号' })).toBeVisible();
   });
 
   test('completes a social login through the SSO portal', async ({ page }) => {
@@ -209,16 +219,18 @@ test.describe('management console skeleton', () => {
 
     await expect(page).toHaveURL(/localhost:4200\/error\?code=400/);
     await expect(
-      page.getByText(
-        'The sign-in redirect address is not trusted. Start sign-in from your application again.'
-      )
+      page
+        .locator('main')
+        .getByText(
+          'The sign-in redirect address is not trusted. Start sign-in from your application again.'
+        )
     ).toBeVisible();
     await expect(page.getByRole('button', { name: 'Back to sign in' })).toBeVisible();
   });
 
   test('shows a persistent reason when the congress handoff is forbidden', async ({ page }) => {
     await disableRememberMe(page);
-    await page.route('**/sign/login/congress', (route) =>
+    await page.route('**/sign/login/congress*', (route) =>
       route.fulfill({
         status: 403,
         contentType: 'application/problem+json',
@@ -256,7 +268,7 @@ test.describe('management console skeleton', () => {
     });
 
     await page.goto('http://localhost:4200/logout');
-    await expect(page.getByText('You have been signed out.')).toBeVisible();
+    await expect(page).toHaveURL((url) => isPortalUrl(url) && url.pathname === '/');
     expect(calls).toBeGreaterThan(0);
   });
 
