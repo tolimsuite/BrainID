@@ -1,3 +1,5 @@
+import { useEffect, useState } from 'react';
+
 import { Link } from '@tanstack/react-router';
 
 import {
@@ -5,12 +7,14 @@ import {
   ChevronRightIcon,
   ChevronsUpDownIcon,
   Loader2Icon,
-  LogOutIcon
+  LogOutIcon,
+  XIcon
 } from 'lucide-react';
 
 import {
   Avatar,
   AvatarFallback,
+  Button,
   Collapsible,
   CollapsibleContent,
   CollapsibleTrigger,
@@ -37,7 +41,7 @@ import {
 } from '@brainid/share-ui';
 
 import { useI18n } from '../../i18n';
-import { NAV_SECTIONS } from '../../navigation';
+import { NAV_SECTIONS, type NavGroup } from '../../navigation';
 import { Brand } from '../brand';
 
 type MgptSidebarProps = {
@@ -50,6 +54,65 @@ type MgptSidebarProps = {
   onLogout: () => void;
 };
 
+function NavGroupItem({
+  item,
+  pathname,
+  onNavigate
+}: {
+  item: NavGroup;
+  pathname: string;
+  onNavigate: () => void;
+}) {
+  const { t } = useI18n();
+  const isActive = item.items.some(
+    (child) => pathname === child.to || pathname.startsWith(`${child.to}/`)
+  );
+  const [open, setOpen] = useState(isActive);
+
+  useEffect(() => {
+    if (isActive) {
+      setOpen(true);
+    }
+  }, [isActive]);
+
+  const GroupIcon = item.icon;
+
+  return (
+    <SidebarMenuItem>
+      <Collapsible open={open} onOpenChange={setOpen}>
+        <CollapsibleTrigger
+          render={<SidebarMenuButton className="group/trigger" tooltip={t(item.labelKey)} />}
+        >
+          <GroupIcon />
+          <span>{t(item.labelKey)}</span>
+          <ChevronRightIcon className="ml-auto transition-transform group-data-[state=open]/trigger:rotate-90" />
+        </CollapsibleTrigger>
+        <CollapsibleContent>
+          <SidebarMenuSub className="ml-0 border-l-0 px-1.5">
+            {item.items.map((child) => {
+              const ChildIcon = child.icon;
+              const childActive =
+                pathname === child.to || pathname.startsWith(`${child.to}/`);
+              return (
+                <SidebarMenuSubItem key={child.to}>
+                  <SidebarMenuSubButton
+                    render={<Link to={child.to} aria-current={childActive ? 'page' : undefined} />}
+                    isActive={childActive}
+                    onClick={onNavigate}
+                  >
+                    <ChildIcon />
+                    <span>{t(child.labelKey)}</span>
+                  </SidebarMenuSubButton>
+                </SidebarMenuSubItem>
+              );
+            })}
+          </SidebarMenuSub>
+        </CollapsibleContent>
+      </Collapsible>
+    </SidebarMenuItem>
+  );
+}
+
 export function MgptSidebar({
   pathname,
   displayName,
@@ -60,18 +123,36 @@ export function MgptSidebar({
   onLogout
 }: MgptSidebarProps) {
   const { t } = useI18n();
-  const { setOpenMobile } = useSidebar();
+  const { isMobile, setOpenMobile } = useSidebar();
 
   return (
     <Sidebar variant="inset">
       <SidebarHeader>
-        <SidebarMenu>
-          <SidebarMenuItem>
-            <SidebarMenuButton size="lg" render={<Link to="/dashboard" />}>
-              <Brand />
-            </SidebarMenuButton>
-          </SidebarMenuItem>
-        </SidebarMenu>
+        <div className="flex items-center gap-2">
+          <SidebarMenu className="flex-1">
+            <SidebarMenuItem>
+              <SidebarMenuButton
+                size="lg"
+                render={<Link to="/dashboard" />}
+                onClick={() => setOpenMobile(false)}
+              >
+                <Brand />
+              </SidebarMenuButton>
+            </SidebarMenuItem>
+          </SidebarMenu>
+          {isMobile ? (
+            <Button
+              type="button"
+              variant="ghost"
+              size="icon-sm"
+              aria-label={t('common.closeNavigation')}
+              title={t('common.closeNavigation')}
+              onClick={() => setOpenMobile(false)}
+            >
+              <XIcon className="size-4" />
+            </Button>
+          ) : null}
+        </div>
       </SidebarHeader>
 
       <SidebarContent>
@@ -86,8 +167,14 @@ export function MgptSidebar({
                   return (
                     <SidebarMenuItem key={item.to}>
                       <SidebarMenuButton
-                        render={<Link to={item.to} />}
+                        render={
+                          <Link
+                            to={item.to}
+                            aria-current={isActive ? 'page' : undefined}
+                          />
+                        }
                         isActive={isActive}
+                        tooltip={t(item.labelKey)}
                         onClick={() => setOpenMobile(false)}
                       >
                         <Icon />
@@ -97,41 +184,13 @@ export function MgptSidebar({
                   );
                 }
 
-                const GroupIcon = item.icon;
-                const isActive = item.items.some(
-                  (child) => pathname === child.to || pathname.startsWith(`${child.to}/`)
-                );
                 return (
-                  <SidebarMenuItem key={item.labelKey}>
-                    <Collapsible defaultOpen={isActive}>
-                      <CollapsibleTrigger render={<SidebarMenuButton className="group/trigger" />}>
-                        <GroupIcon />
-                        <span>{t(item.labelKey)}</span>
-                        <ChevronRightIcon className="ml-auto transition-transform group-data-[state=open]/trigger:rotate-90" />
-                      </CollapsibleTrigger>
-                      <CollapsibleContent>
-                        <SidebarMenuSub className="ml-0 border-l-0 px-1.5">
-                          {item.items.map((child) => {
-                            const ChildIcon = child.icon;
-                            return (
-                              <SidebarMenuSubItem key={child.to}>
-                                <SidebarMenuSubButton
-                                  render={<Link to={child.to} />}
-                                  isActive={
-                                    pathname === child.to || pathname.startsWith(`${child.to}/`)
-                                  }
-                                  onClick={() => setOpenMobile(false)}
-                                >
-                                  <ChildIcon />
-                                  <span>{t(child.labelKey)}</span>
-                                </SidebarMenuSubButton>
-                              </SidebarMenuSubItem>
-                            );
-                          })}
-                        </SidebarMenuSub>
-                      </CollapsibleContent>
-                    </Collapsible>
-                  </SidebarMenuItem>
+                  <NavGroupItem
+                    key={item.labelKey}
+                    item={item}
+                    pathname={pathname}
+                    onNavigate={() => setOpenMobile(false)}
+                  />
                 );
               })}
             </SidebarMenu>

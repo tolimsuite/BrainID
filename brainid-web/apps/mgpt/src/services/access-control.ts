@@ -20,19 +20,35 @@ function unwrapLegacyPage(
   throw new Error(envelope?.message || 'Access request failed');
 }
 
-export async function fetchAppsInAccess(query: AccessQuery): Promise<PageResultAccessView> {
+export type AccessSubjectType = 'GROUP' | 'ORG' | 'USER';
+
+export type AccessSubjectQuery = AccessQuery & {
+  subjectType?: AccessSubjectType;
+  subjectId?: string;
+  includeDescendants?: boolean;
+};
+
+export type AccessSubjectRequest = AccessRequest & {
+  subjectType?: AccessSubjectType;
+  subjectId?: string;
+  includeDescendants?: boolean;
+};
+
+export async function fetchAppsInAccess(query: AccessSubjectQuery): Promise<PageResultAccessView> {
   return unwrapLegacyPage(
     (await accessControlApi.getAccessAccessAppsInGroupEndpoint({ query, currentUser: {} })).data
   );
 }
 
-export async function fetchAppsNotInAccess(query: AccessQuery): Promise<PageResultAccessView> {
+export async function fetchAppsNotInAccess(
+  query: AccessSubjectQuery
+): Promise<PageResultAccessView> {
   return unwrapLegacyPage(
     (await accessControlApi.getAccessAccessAppsNotInGroupEndpoint({ query, currentUser: {} })).data
   );
 }
 
-export async function addAccess(request: AccessRequest): Promise<void> {
+export async function addAccess(request: AccessSubjectRequest): Promise<void> {
   unwrap(
     (
       await accessControlApi.postAccessAccessAddEndpoint({

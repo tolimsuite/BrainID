@@ -50,6 +50,7 @@ import {
   toast
 } from '@brainid/share-ui';
 
+import { useDiscardGuard } from '../../hooks/use-discard-guard';
 import { useGsapReveal } from '../../hooks/use-gsap-reveal';
 import { i18n, useI18n } from '../../i18n';
 import { formatDate } from '../../utils/date';
@@ -144,6 +145,12 @@ export function SocialServicePage() {
   const [saving, setSaving] = useState(false);
   const [deleteTarget, setDeleteTarget] = useState<SocialProvider | null>(null);
   const [deleting, setDeleting] = useState(false);
+  const { markClean, handleOpenChange } = useDiscardGuard(
+    form,
+    dialogOpen,
+    setDialogOpen,
+    t
+  );
 
   useEffect(() => {
     let active = true;
@@ -153,7 +160,9 @@ export function SocialServicePage() {
     fetchSocialProviders({
       pageNumber: page,
       pageSize,
-      providerName: search || undefined
+      providerName: search || undefined,
+      provider: providerFilter === PROVIDER_ALL ? undefined : providerFilter,
+      status: statusFilter === STATUS_ALL ? undefined : Number(statusFilter)
     })
       .then((result) => {
         if (!active) {
@@ -187,7 +196,7 @@ export function SocialServicePage() {
     return () => {
       active = false;
     };
-  }, [page, pageSize, reloadNonce, search]);
+  }, [page, pageSize, providerFilter, reloadNonce, search, statusFilter]);
 
   const providerItems = useMemo(
     () => [
@@ -225,20 +234,6 @@ export function SocialServicePage() {
     [t]
   );
 
-  const visibleRows = useMemo(
-    () =>
-      rows.filter((provider) => {
-        if (providerFilter !== PROVIDER_ALL && provider.provider !== providerFilter) {
-          return false;
-        }
-        if (statusFilter !== STATUS_ALL && provider.status !== Number(statusFilter)) {
-          return false;
-        }
-        return true;
-      }),
-    [rows, providerFilter, statusFilter]
-  );
-
   function providerLabel(value: string | undefined): string {
     if (!value) {
       return '—';
@@ -251,21 +246,29 @@ export function SocialServicePage() {
   }
 
   function openCreate() {
+    const next = emptyForm();
     setEditing(null);
-    setForm(emptyForm());
+    setForm(next);
+    markClean(next);
     setDialogOpen(true);
   }
 
   function openEdit(provider: SocialProvider) {
     setEditing(provider);
-    setForm(toForm(provider));
+    const initial = toForm(provider);
+    setForm(initial);
+    markClean(initial);
     setDialogOpen(true);
     if (!provider.id) {
       return;
     }
     setDetailLoading(true);
     fetchSocialProvider(provider.id)
-      .then((detail) => setForm(toForm(detail)))
+      .then((detail) => {
+        const next = toForm(detail);
+        setForm(next);
+        markClean(next);
+      })
       .catch((error) => {
         toast.error(describeError(error, t('socialServices.detailFailed')), {
           id: 'social-provider-detail'
@@ -411,6 +414,7 @@ export function SocialServicePage() {
                 return;
               }
               setProviderFilter(String(value));
+              setPage(1);
             }}
             items={providerItems}
           >
@@ -432,6 +436,7 @@ export function SocialServicePage() {
                 return;
               }
               setStatusFilter(String(value));
+              setPage(1);
             }}
             items={statusItems}
           >
@@ -448,7 +453,7 @@ export function SocialServicePage() {
           </Select>
         </div>
 
-        <Table>
+        <Table stickyLastColumn>
           <TableHeader>
             <TableRow>
               <TableHead>{t('socialServices.columns.service')}</TableHead>
@@ -470,7 +475,7 @@ export function SocialServicePage() {
                   </TableCell>
                 </TableRow>
               ))
-            ) : visibleRows.length === 0 ? (
+            ) : rows.length === 0 ? (
               <TableRow>
                 <TableCell colSpan={8} className="py-10 text-center text-sm text-muted-foreground">
                   {failed ? (
@@ -488,7 +493,7 @@ export function SocialServicePage() {
                 </TableCell>
               </TableRow>
             ) : (
-              visibleRows.map((provider) => (
+              rows.map((provider) => (
                 <TableRow key={provider.id}>
                   <TableCell>
                     <div className="min-w-0 max-w-xs">
@@ -638,7 +643,7 @@ export function SocialServicePage() {
         open={dialogOpen}
         onOpenChange={(open) => {
           if (!saving) {
-            setDialogOpen(open);
+            handleOpenChange(open);
           }
         }}
       >

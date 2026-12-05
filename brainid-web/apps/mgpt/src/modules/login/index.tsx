@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useState, type FormEvent } from 'react';
 
-import { useNavigate } from '@tanstack/react-router';
+import { getRouteApi, useNavigate } from '@tanstack/react-router';
 
 import { Loader2Icon, RefreshCwIcon } from 'lucide-react';
 
@@ -8,9 +8,11 @@ import type { BrainIdManagementLoginOptions } from '@brainid/authentication';
 import {
   Button,
   Field,
+  FieldError,
   FieldGroup,
   FieldLabel,
   Input,
+  PasswordInput,
   toast
 } from '@brainid/share-ui';
 
@@ -19,17 +21,23 @@ import { LocaleButton } from '../../components/locale-button';
 import { useSession } from '../../context/session';
 import { useI18n } from '../../i18n';
 import { authClient } from '../../utils/client';
-import { describeError } from '../../utils/errors';
+import { describeError, localizeError } from '../../utils/errors';
 
 type CaptchaImage = { state: string; image: string };
 type Message<T> = { code: number; message?: string; data?: T };
 
 const CAPTCHA_ENDPOINT = '/apis/brainid.tolim.cn/v1alpha1/captcha';
+const loginRouteApi = getRouteApi('/login');
+
+function safeRedirect(value: string | undefined): string {
+  return value && value.startsWith('/') && !value.startsWith('//') ? value : '/dashboard';
+}
 
 export function LoginPage() {
   const { t } = useI18n();
   const { session, setSession } = useSession();
   const navigate = useNavigate();
+  const { redirect } = loginRouteApi.useSearch();
   const [options, setOptions] = useState<BrainIdManagementLoginOptions | null>(null);
   const [captchaImage, setCaptchaImage] = useState<CaptchaImage | null>(null);
   const [username, setUsername] = useState('');
@@ -38,19 +46,31 @@ export function LoginPage() {
   const [otpCode, setOtpCode] = useState('');
   const [pendingToken, setPendingToken] = useState<string | null>(null);
   const [submitting, setSubmitting] = useState(false);
+  const [formError, setFormError] = useState('');
+  const [optionsFailed, setOptionsFailed] = useState(false);
 
   useEffect(() => {
-    if (session) {
-      void navigate({ to: '/dashboard', replace: true });
+    if (!session) {
+      return;
     }
-  }, [navigate, session]);
+    const target = safeRedirect(redirect);
+    if (target === '/dashboard') {
+      void navigate({ to: '/dashboard', replace: true });
+      return;
+    }
+    window.location.replace(target);
+  }, [navigate, redirect, session]);
 
   useEffect(() => {
     void authClient
       .loginOptions()
-      .then(setOptions)
+      .then((next) => {
+        setOptions(next);
+        setOptionsFailed(false);
+      })
       .catch((error) => {
-        toast.error(describeError(error, t('login.signInFailed')), {
+        setOptionsFailed(true);
+        toast.error(describeError(error, t('login.optionsFailed')), {
           id: 'login-options'
         });
       });
@@ -85,6 +105,7 @@ export function LoginPage() {
       return;
     }
     setSubmitting(true);
+    setFormError('');
     try {
       const next = await authClient.signIn({
         username,
@@ -99,9 +120,11 @@ export function LoginPage() {
         return;
       }
       setSession(next);
-      await navigate({ to: '/dashboard', replace: true });
+      window.location.replace(safeRedirect(redirect));
     } catch (error) {
-      toast.error(describeError(error, t('login.signInFailed')), {
+      const message = localizeError(error, t('login.signInFailed'), t);
+      setFormError(message);
+      toast.error(message, {
         id: 'login-submit',
         duration: 8000
       });
@@ -117,6 +140,7 @@ export function LoginPage() {
       return;
     }
     setSubmitting(true);
+    setFormError('');
     try {
       const next = await authClient.completeMfa({
         jwtToken: pendingToken,
@@ -125,9 +149,11 @@ export function LoginPage() {
       });
       authClient.clear();
       setSession(next);
-      await navigate({ to: '/dashboard', replace: true });
+      window.location.replace(safeRedirect(redirect));
     } catch (error) {
-      toast.error(describeError(error, t('login.signInFailed')), {
+      const message = localizeError(error, t('login.signInFailed'), t);
+      setFormError(message);
+      toast.error(message, {
         id: 'login-mfa',
         duration: 8000
       });
@@ -151,6 +177,22 @@ export function LoginPage() {
               {options.inst.name}
             </p>
           ) : null}
+          {optionsFailed ? (
+            <div
+              role="alert"
+              className="mt-4 flex flex-col gap-2 rounded-lg border border-destructive/30 bg-destructive/10 px-3 py-2 text-sm text-destructive sm:flex-row sm:items-center sm:justify-between"
+            >
+              <span>{t('login.optionsFailed')}</span>
+              <Button
+                type="button"
+                variant="outline"
+                size="sm"
+                onClick={() => window.location.reload()}
+              >
+                {t('common.retry')}
+              </Button>
+            </div>
+          ) : null}
           <form
             onSubmit={(event) => (pendingToken ? void completeMfa(event) : void submit(event))}
             className="mt-6 space-y-4"
@@ -161,31 +203,43 @@ export function LoginPage() {
                 <Input
                   id="mgpt-username"
                   autoComplete="username"
+                  autoFocus
                   value={username}
-                  onChange={(event) => setUsername(event.target.value)}
+                  onChange={(event) => {
+                    setUsername(event.target.value);
+                    setFormError('');
+                  }}
                   required
                 />
               </Field>
               <Field>
                 <FieldLabel htmlFor="mgpt-password">{t('login.password')}</FieldLabel>
-                <Input
+                <PasswordInput
                   id="mgpt-password"
-                  type="password"
                   autoComplete="current-password"
+                  showPasswordLabel={t('login.showPassword')}
+                  hidePasswordLabel={t('login.hidePassword')}
                   value={password}
-                  onChange={(event) => setPassword(event.target.value)}
+                  onChange={(event) => {
+                    setPassword(event.target.value);
+                    setFormError('');
+                  }}
                   required
                 />
               </Field>
               {pendingToken ? (
                 <Field>
-                  <FieldLabel htmlFor="mgpt-otp">{t('login.captcha')}</FieldLabel>
+                  <FieldLabel htmlFor="mgpt-otp">{t('login.code')}</FieldLabel>
                   <Input
                     id="mgpt-otp"
                     inputMode="numeric"
                     autoComplete="one-time-code"
+                    maxLength={6}
                     value={otpCode}
-                    onChange={(event) => setOtpCode(event.target.value)}
+                    onChange={(event) => {
+                      setOtpCode(event.target.value);
+                      setFormError('');
+                    }}
                     required
                   />
                 </Field>
@@ -220,7 +274,8 @@ export function LoginPage() {
                 </Field>
               ) : null}
             </FieldGroup>
-            <Button type="submit" className="w-full" disabled={submitting}>
+            {formError ? <FieldError>{formError}</FieldError> : null}
+            <Button type="submit" variant="brand" className="w-full" disabled={submitting}>
               {submitting ? <Loader2Icon className="size-4 animate-spin" /> : null}
               {pendingToken ? t('login.verify') : t('login.signIn')}
             </Button>

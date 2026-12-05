@@ -52,6 +52,7 @@ import {
   toast
 } from '@brainid/share-ui';
 
+import { useDiscardGuard } from '../../hooks/use-discard-guard';
 import { useGsapReveal } from '../../hooks/use-gsap-reveal';
 import { i18n, useI18n } from '../../i18n';
 import { formatDate } from '../../utils/date';
@@ -187,6 +188,12 @@ export function SynchronizationPage() {
   const [deleting, setDeleting] = useState(false);
   const [runTarget, setRunTarget] = useState<Synchronizer | null>(null);
   const [running, setRunning] = useState(false);
+  const { markClean, handleOpenChange } = useDiscardGuard(
+    form,
+    dialogOpen,
+    setDialogOpen,
+    t
+  );
 
   useEffect(() => {
     let active = true;
@@ -196,7 +203,9 @@ export function SynchronizationPage() {
     fetchSynchronizers({
       pageNumber: page,
       pageSize,
-      name: search || undefined
+      name: search || undefined,
+      sourceType: sourceTypeFilter === SOURCE_TYPE_ALL ? undefined : sourceTypeFilter,
+      status: statusFilter === STATUS_ALL ? undefined : statusFilter
     })
       .then((result) => {
         if (!active) {
@@ -230,7 +239,7 @@ export function SynchronizationPage() {
     return () => {
       active = false;
     };
-  }, [page, pageSize, reloadNonce, search]);
+  }, [page, pageSize, reloadNonce, search, sourceTypeFilter, statusFilter]);
 
   const sourceTypeItems = useMemo(
     () => [
@@ -279,20 +288,6 @@ export function SynchronizationPage() {
     return items;
   }, [form.service, t]);
 
-  const visibleRows = useMemo(
-    () =>
-      rows.filter((synchronizer) => {
-        if (sourceTypeFilter !== SOURCE_TYPE_ALL && synchronizer.sourceType !== sourceTypeFilter) {
-          return false;
-        }
-        if (statusFilter !== STATUS_ALL && synchronizer.status !== statusFilter) {
-          return false;
-        }
-        return true;
-      }),
-    [rows, sourceTypeFilter, statusFilter]
-  );
-
   function sourceTypeLabel(value: string | undefined): string {
     if (!value) {
       return '—';
@@ -305,21 +300,29 @@ export function SynchronizationPage() {
   }
 
   function openCreate() {
+    const next = emptyForm();
     setEditing(null);
-    setForm(emptyForm());
+    setForm(next);
+    markClean(next);
     setDialogOpen(true);
   }
 
   function openEdit(synchronizer: Synchronizer) {
     setEditing(synchronizer);
-    setForm(toForm(synchronizer));
+    const initial = toForm(synchronizer);
+    setForm(initial);
+    markClean(initial);
     setDialogOpen(true);
     if (!synchronizer.id) {
       return;
     }
     setDetailLoading(true);
     fetchSynchronizer(synchronizer.id)
-      .then((detail) => setForm(toForm(detail)))
+      .then((detail) => {
+        const next = toForm(detail);
+        setForm(next);
+        markClean(next);
+      })
       .catch((error) => {
         toast.error(describeError(error, t('synchronizers.detailFailed')), {
           id: 'synchronizer-detail'
@@ -487,6 +490,7 @@ export function SynchronizationPage() {
                 return;
               }
               setSourceTypeFilter(String(value));
+              setPage(1);
             }}
             items={sourceTypeItems}
           >
@@ -508,6 +512,7 @@ export function SynchronizationPage() {
                 return;
               }
               setStatusFilter(String(value));
+              setPage(1);
             }}
             items={statusItems}
           >
@@ -524,7 +529,7 @@ export function SynchronizationPage() {
           </Select>
         </div>
 
-        <Table>
+        <Table stickyLastColumn>
           <TableHeader>
             <TableRow>
               <TableHead>{t('synchronizers.columns.name')}</TableHead>
@@ -545,7 +550,7 @@ export function SynchronizationPage() {
                   </TableCell>
                 </TableRow>
               ))
-            ) : visibleRows.length === 0 ? (
+            ) : rows.length === 0 ? (
               <TableRow>
                 <TableCell colSpan={7} className="py-10 text-center text-sm text-muted-foreground">
                   {failed ? (
@@ -563,7 +568,7 @@ export function SynchronizationPage() {
                 </TableCell>
               </TableRow>
             ) : (
-              visibleRows.map((synchronizer) => (
+              rows.map((synchronizer) => (
                 <TableRow key={synchronizer.id}>
                   <TableCell>
                     <div className="min-w-0 max-w-xs">
@@ -700,7 +705,7 @@ export function SynchronizationPage() {
         open={dialogOpen}
         onOpenChange={(open) => {
           if (!saving) {
-            setDialogOpen(open);
+            handleOpenChange(open);
           }
         }}
       >

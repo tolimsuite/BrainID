@@ -58,7 +58,7 @@ import { describeError } from '../../utils/errors';
 const PAGE_SIZES = [10, 20, 50];
 const STATUS_ACTIVE = 1;
 const STATUS_DISABLED = 4;
-const STATUS_ALL = 'all';
+
 
 type FormState = {
   id?: string;
@@ -98,7 +98,6 @@ export function GroupPage() {
   const [pageSize, setPageSize] = useState(20);
   const [searchInput, setSearchInput] = useState('');
   const [search, setSearch] = useState('');
-  const [statusFilter, setStatusFilter] = useState(STATUS_ALL);
   const [reloadNonce, setReloadNonce] = useState(0);
   const [loading, setLoading] = useState(true);
   const [failed, setFailed] = useState(false);
@@ -153,15 +152,6 @@ export function GroupPage() {
       active = false;
     };
   }, [page, pageSize, reloadNonce, search]);
-
-  const statusItems = useMemo(
-    () => [
-      { value: STATUS_ALL, label: t('groups.status.all') },
-      { value: String(STATUS_ACTIVE), label: t('groups.status.active') },
-      { value: String(STATUS_DISABLED), label: t('groups.status.disabled') }
-    ],
-    [t]
-  );
 
   const formStatusItems = useMemo(
     () => [
@@ -251,15 +241,6 @@ export function GroupPage() {
     }
   }
 
-  const visibleRows = useMemo(
-    () =>
-      rows.filter((group) => {
-        const status = statusFilter === STATUS_ALL ? null : Number(statusFilter);
-        return status === null || group.status === status;
-      }),
-    [rows, statusFilter]
-  );
-
   return (
     <div ref={scope} className="space-y-6">
       <header className="flex flex-wrap items-center justify-between gap-3">
@@ -295,31 +276,9 @@ export function GroupPage() {
               {t('groups.search')}
             </Button>
           </form>
-          <Select
-            value={statusFilter}
-            onValueChange={(value) => {
-              if (!value) {
-                return;
-              }
-              setStatusFilter(String(value));
-              setPage(1);
-            }}
-            items={statusItems}
-          >
-            <SelectTrigger size="sm" className="w-28">
-              <SelectValue />
-            </SelectTrigger>
-            <SelectContent>
-              {statusItems.map((item) => (
-                <SelectItem key={item.value} value={item.value}>
-                  {item.label}
-                </SelectItem>
-              ))}
-            </SelectContent>
-          </Select>
-        </div>
+          </div>
 
-        <Table>
+        <Table stickyLastColumn>
           <TableHeader>
             <TableRow>
               <TableHead>{t('groups.columns.name')}</TableHead>
@@ -339,7 +298,7 @@ export function GroupPage() {
                   </TableCell>
                 </TableRow>
               ))
-            ) : visibleRows.length === 0 ? (
+            ) : rows.length === 0 ? (
               <TableRow>
                 <TableCell colSpan={6} className="py-10 text-center text-sm text-muted-foreground">
                   {failed ? (
@@ -357,7 +316,7 @@ export function GroupPage() {
                 </TableCell>
               </TableRow>
             ) : (
-              visibleRows.map((group) => (
+              rows.map((group) => (
                 <TableRow key={group.id}>
                   <TableCell>
                     <div className="min-w-0">

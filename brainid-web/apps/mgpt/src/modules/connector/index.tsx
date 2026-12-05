@@ -51,6 +51,7 @@ import {
   toast
 } from '@brainid/share-ui';
 
+import { useDiscardGuard } from '../../hooks/use-discard-guard';
 import { useGsapReveal } from '../../hooks/use-gsap-reveal';
 import { i18n, useI18n } from '../../i18n';
 import { formatDate } from '../../utils/date';
@@ -133,6 +134,12 @@ export function ConnectorPage() {
   const [saving, setSaving] = useState(false);
   const [deleteTarget, setDeleteTarget] = useState<Connector | null>(null);
   const [deleting, setDeleting] = useState(false);
+  const { markClean, handleOpenChange } = useDiscardGuard(
+    form,
+    dialogOpen,
+    setDialogOpen,
+    t
+  );
 
   useEffect(() => {
     let active = true;
@@ -142,7 +149,8 @@ export function ConnectorPage() {
     fetchConnectors({
       pageNumber: page,
       pageSize,
-      connName: search || undefined
+      connName: search || undefined,
+      status: statusFilter === STATUS_ALL ? undefined : statusFilter
     })
       .then((result) => {
         if (!active) {
@@ -176,7 +184,7 @@ export function ConnectorPage() {
     return () => {
       active = false;
     };
-  }, [page, pageSize, reloadNonce, search]);
+  }, [page, pageSize, reloadNonce, search, statusFilter]);
 
   const statusItems = useMemo(
     () => [
@@ -195,32 +203,34 @@ export function ConnectorPage() {
     [t]
   );
 
-  const visibleRows = useMemo(
-    () =>
-      rows.filter((connector) => statusFilter === STATUS_ALL || connector.status === statusFilter),
-    [rows, statusFilter]
-  );
-
   function setField<K extends keyof FormState>(key: K, value: FormState[K]) {
     setForm((current) => ({ ...current, [key]: value }));
   }
 
   function openCreate() {
+    const next = emptyForm();
     setEditing(null);
-    setForm(emptyForm());
+    setForm(next);
+    markClean(next);
     setDialogOpen(true);
   }
 
   function openEdit(connector: Connector) {
     setEditing(connector);
-    setForm(toForm(connector));
+    const initial = toForm(connector);
+    setForm(initial);
+    markClean(initial);
     setDialogOpen(true);
     if (!connector.id) {
       return;
     }
     setDetailLoading(true);
     fetchConnector(connector.id)
-      .then((detail) => setForm(toForm(detail)))
+      .then((detail) => {
+        const next = toForm(detail);
+        setForm(next);
+        markClean(next);
+      })
       .catch((error) => {
         toast.error(describeError(error, t('connectors.detailFailed')), {
           id: 'connector-detail'
@@ -350,6 +360,7 @@ export function ConnectorPage() {
                 return;
               }
               setStatusFilter(String(value));
+              setPage(1);
             }}
             items={statusItems}
           >
@@ -366,7 +377,7 @@ export function ConnectorPage() {
           </Select>
         </div>
 
-        <Table>
+        <Table stickyLastColumn>
           <TableHeader>
             <TableRow>
               <TableHead>{t('connectors.columns.name')}</TableHead>
@@ -388,7 +399,7 @@ export function ConnectorPage() {
                   </TableCell>
                 </TableRow>
               ))
-            ) : visibleRows.length === 0 ? (
+            ) : rows.length === 0 ? (
               <TableRow>
                 <TableCell colSpan={8} className="py-10 text-center text-sm text-muted-foreground">
                   {failed ? (
@@ -406,7 +417,7 @@ export function ConnectorPage() {
                 </TableCell>
               </TableRow>
             ) : (
-              visibleRows.map((connector) => (
+              rows.map((connector) => (
                 <TableRow key={connector.id}>
                   <TableCell>
                     <div className="min-w-0 max-w-xs">
@@ -547,7 +558,7 @@ export function ConnectorPage() {
         open={dialogOpen}
         onOpenChange={(open) => {
           if (!saving) {
-            setDialogOpen(open);
+            handleOpenChange(open);
           }
         }}
       >

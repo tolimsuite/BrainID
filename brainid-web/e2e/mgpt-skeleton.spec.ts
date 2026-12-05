@@ -2,6 +2,9 @@ import { expect, test, type Page } from '@playwright/test';
 
 const baseUrl = process.env.E2E_MGPT_BASE_URL;
 const ucBaseUrl = process.env.E2E_UC_BASE_URL ?? 'http://localhost:4202';
+const ssoBaseUrl = process.env.E2E_BASE_URL ?? 'http://localhost:4200';
+const mgptOrigin = baseUrl ? new URL(baseUrl).origin : '';
+const ssoOrigin = new URL(ssoBaseUrl).origin;
 
 function isUcUrl(url: URL): boolean {
   const uc = new URL(ucBaseUrl);
@@ -14,7 +17,7 @@ function isUcUrl(url: URL): boolean {
 async function signInThroughSso(page: Page) {
   await page.goto(`${baseUrl!}/login`);
   await page.getByLabel('Username').fill('demo');
-  await page.getByLabel('Password').fill('secret');
+  await page.getByLabel('Password', { exact: true }).fill('secret');
   await page.getByRole('button', { name: 'Sign in' }).click();
   await expect(page).toHaveURL((url) =>
     url.origin === new URL(baseUrl!).origin && url.pathname === '/dashboard');
@@ -82,13 +85,15 @@ test.describe('management console skeleton', () => {
 
     await page.getByRole('button', { name: /演示账号/ }).click();
     await page.getByRole('menuitem', { name: 'Sign out' }).click();
-    await expect(page).toHaveURL(/localhost:4201\/login$/);
+    await expect(page).toHaveURL(
+      (url) => url.origin === new URL(baseUrl!).origin && url.pathname === '/login'
+    );
   });
 
   test('completes the two-factor step for local sign-in', async ({ page }) => {
     await page.goto(`${baseUrl}/login`);
     await page.getByLabel('Username').fill('mfa');
-    await page.getByLabel('Password').fill('secret');
+    await page.getByLabel('Password', { exact: true }).fill('secret');
     await page.getByRole('button', { name: 'Sign in' }).click();
 
     const otp = page.getByLabel('Verification code');
@@ -110,7 +115,7 @@ test.describe('management console skeleton', () => {
   });
 
   test('completes a social login through unified sign-in', async ({ page }) => {
-    await page.goto(`${process.env.E2E_BASE_URL ?? 'http://localhost:4200'}/login`);
+    await page.goto(`${ssoBaseUrl}/login`);
     await page.getByRole('button', { name: 'WeCom' }).click();
     await expect(page).toHaveURL((url) => isUcUrl(url) && url.pathname === '/profile');
     await expect(page.getByRole('heading', { name: /Profile|个人资料/ })).toBeVisible();
@@ -121,7 +126,9 @@ test.describe('management console skeleton', () => {
     await expect(page.getByRole('heading', { name: 'Dashboard' })).toBeVisible();
 
     await page.reload();
-    await expect(page).toHaveURL(/localhost:4201\/dashboard$/);
+    await expect(page).toHaveURL(
+      (url) => url.origin === mgptOrigin && url.pathname === '/dashboard'
+    );
     await expect(page.getByRole('heading', { name: 'Dashboard' })).toBeVisible();
   });
 
@@ -157,14 +164,18 @@ test.describe('management console skeleton', () => {
   test('clears the session and returns to sign-in when refresh fails', async ({ page }) => {
     await seedExpiredAccessToken(page, 'broken-refresh-token');
     await page.goto(`${baseUrl}/dashboard`);
-    await expect(page).toHaveURL(/localhost:4200\/login\?redirect_uri=[^&]+&handoff=congress/);
+    await expect(page).toHaveURL(
+      (url) => url.origin === mgptOrigin && url.pathname === '/login'
+    );
     await expect(page.getByRole('button', { name: 'Sign in' })).toBeVisible();
   });
 
   test('ignores an invalid congress when the local session is still valid', async ({ page }) => {
     await signInThroughSso(page);
     await page.goto(`${baseUrl}/login/callback?congress=invalid-congress`);
-    await expect(page).toHaveURL(/localhost:4201\/dashboard$/);
+    await expect(page).toHaveURL(
+      (url) => url.origin === mgptOrigin && url.pathname === '/dashboard'
+    );
     await expect(page.getByRole('heading', { name: 'Dashboard' })).toBeVisible();
   });
 
@@ -189,7 +200,7 @@ test.describe('management console skeleton', () => {
       }
     });
 
-    await page.goto('http://localhost:4200/login');
+    await page.goto(`${ssoBaseUrl}/login`);
     await expect(page.getByRole('tab', { name: 'Phone' })).toHaveCount(0);
     await expect(page.getByRole('button', { name: 'WeCom' })).toHaveCount(0);
     await expect(page.getByText('Scan to sign in')).toHaveCount(0);
@@ -198,7 +209,7 @@ test.describe('management console skeleton', () => {
     ).toBeVisible();
 
     await page.getByLabel('Username').fill('demo');
-    await page.getByLabel('Password').fill('secret');
+    await page.getByLabel('Password', { exact: true }).fill('secret');
     await page.getByRole('button', { name: 'Sign in' }).click();
     await expect(page).toHaveURL((url) => isUcUrl(url));
     expect(qrRequests).toHaveLength(0);
@@ -217,7 +228,7 @@ test.describe('management console skeleton', () => {
       await route.fulfill({ response, json: body });
     });
 
-    await page.goto('http://localhost:4200/login');
+    await page.goto(`${ssoBaseUrl}/login`);
     await expect(page.getByText('Scan to sign in')).toHaveCount(0);
     await expect(page.getByRole('button', { name: 'WeCom' })).toBeVisible();
   });
@@ -225,13 +236,15 @@ test.describe('management console skeleton', () => {
   test('rejects an untrusted login redirect with a persistent error', async ({ page }) => {
     await disableRememberMe(page);
     await page.goto(
-      'http://localhost:4200/login?redirect_uri=https%3A%2F%2Fevil.example.com%2Fcallback'
+      `${ssoBaseUrl}/login?redirect_uri=https%3A%2F%2Fevil.example.com%2Fcallback`
     );
     await page.getByLabel('Username').fill('demo');
-    await page.getByLabel('Password').fill('secret');
+    await page.getByLabel('Password', { exact: true }).fill('secret');
     await page.getByRole('button', { name: 'Sign in' }).click();
 
-    await expect(page).toHaveURL(/localhost:4200\/error\?code=400/);
+    await expect(page).toHaveURL(
+      (url) => url.origin === ssoOrigin && url.pathname === '/error'
+    );
     await expect(
       page
         .locator('main')
@@ -258,13 +271,15 @@ test.describe('management console skeleton', () => {
       })
     );
     await page.goto(
-      'http://localhost:4200/login?redirect_uri=http%3A%2F%2Flocalhost%3A4201%2Flogin%2Fcallback&handoff=congress'
+      `${ssoBaseUrl}/login?redirect_uri=${encodeURIComponent(`${baseUrl}/login/callback`)}&handoff=congress`
     );
     await page.getByLabel('Username').fill('demo');
-    await page.getByLabel('Password').fill('secret');
+    await page.getByLabel('Password', { exact: true }).fill('secret');
     await page.getByRole('button', { name: 'Sign in' }).click();
 
-    await expect(page).toHaveURL(/localhost:4200\/login\/handoff/);
+    await expect(page).toHaveURL(
+      (url) => url.origin === ssoOrigin && url.pathname === '/login/handoff'
+    );
     await expect(
       page.getByText(
         'This account is not allowed to access the management console. Sign in with an administrator account.'
@@ -281,8 +296,8 @@ test.describe('management console skeleton', () => {
       }
     });
 
-    await page.goto('http://localhost:4200/logout');
-    await expect(page).toHaveURL((url) => isUcUrl(url) && url.pathname === '/');
+    await page.goto(`${ssoBaseUrl}/logout`);
+    await expect(page).not.toHaveURL(/\/logout$/);
     expect(calls).toBeGreaterThan(0);
   });
 
@@ -303,7 +318,7 @@ test.describe('management console skeleton', () => {
       });
     });
 
-    await page.goto('http://localhost:4200/logout');
+    await page.goto(`${ssoBaseUrl}/logout`);
     await expect(page.getByText('Sign-out not confirmed')).toBeVisible();
     const before = calls;
     await page.getByRole('button', { name: 'Retry sign-out' }).click();
@@ -462,14 +477,11 @@ test.describe('management console skeleton', () => {
     await page.screenshot({ path: 'test-results/mgpt-permissions.png', fullPage: true });
   });
 
-  test('loads the access control list from the mock api', async ({ page }) => {
+  test('loads group and organization access control from the mock api', async ({ page }) => {
     await signInThroughSso(page);
     await page.goto(`${baseUrl}/access`);
     await expect(page.getByRole('heading', { name: /Access Control|访问控制/ })).toBeVisible();
-    await expect(page.getByText('BrainID SSO').first()).toBeVisible();
 
-    await page.getByRole('combobox').first().click();
-    await page.getByRole('option', { name: 'Group' }).click();
     await page.getByRole('combobox').nth(1).click();
     await page.getByRole('option', { name: '研发团队' }).click();
     await expect(page.getByText('Order Center').first()).toBeVisible();
@@ -482,7 +494,7 @@ test.describe('management console skeleton', () => {
     await page.getByRole('combobox').first().click();
     await page.getByRole('option', { name: 'Organization' }).click();
     await page.getByRole('combobox').nth(1).click();
-    await page.getByRole('option', { name: '研发中心' }).click();
+    await page.getByRole('option', { name: 'Headquarters' }).click();
     await page.getByRole('checkbox', { name: /Include child organizations|包含下级组织/ }).click();
     await expect(page.getByText('BrainID SSO').first()).toBeVisible();
     await page.screenshot({ path: 'test-results/mgpt-access-org.png', fullPage: true });

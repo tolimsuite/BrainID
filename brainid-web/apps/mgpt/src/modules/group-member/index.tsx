@@ -373,7 +373,7 @@ export function GroupMemberPage() {
           </Select>
         </div>
 
-        <Table>
+        <Table stickyLastColumn>
           <TableHeader>
             <TableRow>
               <TableHead>{t('groupMembers.columns.member')}</TableHead>

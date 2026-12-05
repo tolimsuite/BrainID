@@ -24,6 +24,7 @@ import { historyRoute } from './history';
 import { identityRoute } from './identity';
 import { indexRoute } from './index';
 import { loginRoute } from './login';
+import { loginCallbackRoute } from './login/callback';
 import { organizationRoute } from './organization';
 import { permissionRoute } from './permission';
 import { roleRoute } from './role';
@@ -35,6 +36,7 @@ import { synchronizationRoute } from './synchronization';
 export const routeTree = rootRoute.addChildren([
   indexRoute,
   loginRoute,
+  loginCallbackRoute,
   errorRoute,
   consoleRoute.addChildren([
     dashboardRoute,

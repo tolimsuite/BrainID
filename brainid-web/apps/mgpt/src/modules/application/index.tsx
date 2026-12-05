@@ -361,7 +361,7 @@ export function ApplicationPage() {
           </Select>
         </div>
 
-        <Table>
+        <Table stickyLastColumn>
           <TableHeader>
             <TableRow>
               <TableHead>{t('applications.columns.application')}</TableHead>

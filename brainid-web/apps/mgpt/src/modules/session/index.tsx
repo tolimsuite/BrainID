@@ -223,7 +223,7 @@ export function SessionPage() {
           </Select>
         </div>
 
-        <Table>
+        <Table stickyLastColumn>
           <TableHeader>
             <TableRow>
               <TableHead>{t('sessions.columns.user')}</TableHead>

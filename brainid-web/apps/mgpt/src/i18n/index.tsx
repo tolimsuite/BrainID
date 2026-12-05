@@ -1,16 +1,26 @@
 import { createContext, useContext, useEffect, useMemo, useState, type ReactNode } from 'react';
 
-import { createI18n, type MessageParams, type MessageTree } from '@brainid/i18n';
+import {
+  applyDocumentLang,
+  createI18n,
+  persistLocale,
+  readStoredLocale,
+  type MessageParams,
+  type MessageTree
+} from '@brainid/i18n';
 
 import en from './locales/en.json';
 import zhCn from './locales/zh_cn.json';
 
 const messages: Record<string, MessageTree> = { 'zh-CN': zhCn, en };
+const storedLocale = readStoredLocale();
 
 const initialLocale =
-  typeof navigator !== 'undefined' && navigator.language.toLowerCase().startsWith('en')
-    ? 'en'
-    : 'zh-CN';
+  storedLocale && storedLocale in messages
+    ? storedLocale
+    : typeof navigator !== 'undefined' && navigator.language.toLowerCase().startsWith('en')
+      ? 'en'
+      : 'zh-CN';
 
 export const i18n = createI18n({
   defaultLocale: initialLocale,
@@ -29,7 +39,14 @@ const I18nContext = createContext<I18nContextValue | null>(null);
 export function I18nProvider({ children }: { children: ReactNode }) {
   const [locale, setLocaleState] = useState(i18n.locale);
 
-  useEffect(() => i18n.onLocaleChange(setLocaleState), []);
+  useEffect(() => {
+    applyDocumentLang(i18n.locale);
+    return i18n.onLocaleChange((next) => {
+      setLocaleState(next);
+      applyDocumentLang(next);
+      persistLocale(next);
+    });
+  }, []);
 
   const value = useMemo<I18nContextValue>(
     () => ({

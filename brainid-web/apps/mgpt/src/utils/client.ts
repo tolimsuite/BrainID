@@ -36,7 +36,11 @@ function redirectToLogin(): void {
   }
   redirectingToLogin = true;
   authClient.clear();
-  window.location.assign('/login');
+  const current = `${window.location.pathname}${window.location.search}`;
+  const target = current.startsWith('/login')
+    ? '/login'
+    : `/login?redirect=${encodeURIComponent(current)}`;
+  window.location.assign(target);
 }
 
 instance.interceptors.request.use(async (config) => {

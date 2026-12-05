@@ -8,7 +8,8 @@
     "loading": "Loading…",
     "retry": "Retry",
     "openNavigation": "Open navigation",
-    "closeNavigation": "Close navigation"
+    "closeNavigation": "Close navigation",
+    "discardChanges": "You have unsaved changes. Discard them?"
   },
   "nav": {
     "menu": "Management",
@@ -63,12 +64,26 @@
     "title": "Sign in to the management console",
     "username": "Username",
     "password": "Password",
-    "captcha": "Verification code",
+    "showPassword": "Show password",
+    "hidePassword": "Hide password",
+    "captcha": "Captcha",
     "captchaRefresh": "Refresh captcha",
+    "code": "Verification code",
     "signIn": "Sign in",
     "signInFailed": "Sign-in failed",
+    "optionsFailed": "Unable to load the sign-in configuration.",
+    "invalidCredentials": "Invalid username or password.",
+    "adminRequired": "This account is not allowed to access the management console.",
     "institution": "Institution",
-    "verify": "Verify code"
+    "verify": "Verify code",
+    "callback": {
+      "title": "Completing sign-in",
+      "processing": "Exchanging the unified sign-in ticket…",
+      "missingTicket": "The sign-in ticket is missing. Start sign-in from the management console again.",
+      "failed": "Sign-in could not be completed. Try again.",
+      "retry": "Retry sign-in",
+      "backToLogin": "Back to sign in"
+    }
   },
   "dashboard": {
     "title": "Dashboard",
@@ -616,6 +631,7 @@
   },
   "accessControl": {
     "title": "Access Control",
+    "description": "Grant applications to a group, organization, or user and review current access.",
     "refresh": "Refresh",
     "add": "Add app access",
     "searchPlaceholder": "Search applications",
@@ -630,6 +646,8 @@
     "remove": "Remove",
     "selectSubjectRequired": "Select a subject first.",
     "subject": {
+      "label": "Subject",
+      "type": "Subject type",
       "all": "All subjects",
       "group": "Group",
       "user": "User",

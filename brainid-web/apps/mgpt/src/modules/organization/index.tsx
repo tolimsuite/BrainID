@@ -483,7 +483,7 @@ export function OrganizationPage() {
           </form>
         </div>
 
-        <Table>
+        <Table stickyLastColumn>
           <TableHeader>
             <TableRow>
               <TableHead>{t('organizations.columns.name')}</TableHead>
