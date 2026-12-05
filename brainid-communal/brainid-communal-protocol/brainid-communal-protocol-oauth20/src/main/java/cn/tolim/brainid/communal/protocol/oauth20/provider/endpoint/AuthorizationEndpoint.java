@@ -13,6 +13,8 @@ import cn.tolim.brainid.communal.protocol.oauth20.common.OAuth2AccessToken;
 import cn.tolim.brainid.communal.protocol.oauth20.common.OAuth2Constants;
 import cn.tolim.brainid.communal.protocol.oauth20.common.exceptions.*;
 import cn.tolim.brainid.communal.protocol.oauth20.common.util.OAuth2Utils;
+import cn.tolim.brainid.communal.protocol.oauth20.par.AuthorizationParametersResolver;
+import cn.tolim.brainid.communal.protocol.oauth20.par.ParService;
 import cn.tolim.brainid.communal.protocol.oauth20.provider.*;
 import cn.tolim.brainid.communal.protocol.oauth20.provider.approval.DefaultUserApprovalHandler;
 import cn.tolim.brainid.communal.protocol.oauth20.provider.approval.UserApprovalHandler;
@@ -25,6 +27,7 @@ import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.security.authentication.InsufficientAuthenticationException;
 import org.springframework.security.core.Authentication;
 import org.springframework.security.core.AuthenticationException;
@@ -58,6 +61,10 @@ public class AuthorizationEndpoint extends AbstractEndpoint {
     private UserApprovalHandler userApprovalHandler = new DefaultUserApprovalHandler();
 
     private OAuth2RequestValidator oauth2RequestValidator = new DefaultOAuth2RequestValidator();
+
+    private AuthorizationParametersResolver authorizationParametersResolver = parameters -> parameters;
+
+    private ParService parService;
 
     private String userApprovalPage = "forward:" + OAuth2Constants.ENDPOINT.ENDPOINT_APPROVAL_CONFIRM;
 
@@ -93,7 +100,8 @@ public class AuthorizationEndpoint extends AbstractEndpoint {
             SessionStatus sessionStatus) {
 
         Principal principal = (Principal) AuthorizationUtils.getAuthentication();
-        AuthorizationRequest authorizationRequest = getOAuth2RequestFactory().createAuthorizationRequest(parameters);
+        Map<String, String> authorizationParameters = authorizationParametersResolver.resolve(parameters);
+        AuthorizationRequest authorizationRequest = getOAuth2RequestFactory().createAuthorizationRequest(authorizationParameters);
 
         Set<String> responseTypes = authorizationRequest.getResponseTypes();
 
@@ -131,6 +139,7 @@ public class AuthorizationEndpoint extends AbstractEndpoint {
             if (!applicationAccessGuard.isAllowed(client.getClientId())) {
                 return WebContext.redirect(getAccessDeniedRedirect(authorizationRequest, responseTypes));
             }
+            consumePushedRequest(parameters);
 
             authorizationRequest = userApprovalHandler.checkForPreApproval(authorizationRequest,
                     (Authentication) principal);
@@ -221,6 +230,14 @@ public class AuthorizationEndpoint extends AbstractEndpoint {
                 authorizationRequest,
                 new UserDeniedAuthorizationException("Application access denied"),
                 responseTypes.contains(OAuth2Constants.PARAMETER.TOKEN));
+    }
+
+    private void consumePushedRequest(Map<String, String> parameters) {
+        String requestUri = parameters.get(OAuth2Constants.PARAMETER.REQUEST_URI);
+        // The pushed request is single use, but only once the authenticated request is accepted.
+        if (StringUtils.hasText(requestUri)) {
+            parService.markConsumed(requestUri);
+        }
     }
 
     private ModelAndView getUserApprovalPageResponse(Map<String, Object> model,
@@ -467,6 +484,16 @@ public class AuthorizationEndpoint extends AbstractEndpoint {
 
     public void setOAuth2RequestValidator(OAuth2RequestValidator oauth2RequestValidator) {
         this.oauth2RequestValidator = oauth2RequestValidator;
+    }
+
+    @Autowired
+    public void setAuthorizationParametersResolver(AuthorizationParametersResolver authorizationParametersResolver) {
+        this.authorizationParametersResolver = authorizationParametersResolver;
+    }
+
+    @Autowired
+    public void setParService(ParService parService) {
+        this.parService = parService;
     }
 
 }

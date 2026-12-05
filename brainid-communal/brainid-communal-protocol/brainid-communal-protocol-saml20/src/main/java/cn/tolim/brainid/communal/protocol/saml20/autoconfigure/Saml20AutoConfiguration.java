@@ -1,6 +1,7 @@
 package cn.tolim.brainid.communal.protocol.saml20.autoconfigure;
 
 import cn.tolim.brainid.communal.crypto.keystore.KeyStoreLoader;
+import cn.tolim.brainid.communal.data.action.ActionService;
 import cn.tolim.brainid.communal.data.metadata.entity.Saml20Metadata;
 import cn.tolim.brainid.communal.protocol.saml20.binding.PostBindingAdapter;
 import cn.tolim.brainid.communal.protocol.saml20.extract.ExtractPostBindingAdapter;
@@ -64,9 +65,11 @@ public class Saml20AutoConfiguration {
 
     @Bean(name = "authnResponseGenerator")
     AuthnResponseGenerator authnResponseGenerator(TimeService timeService, IDService idService,
+                                                  ActionService actionService,
                                                   @Value("${brainid.saml.v20.idp.issuer}") String issuerEntityName) {
         _logger.debug("issuerEntityName {}", issuerEntityName);
-        AuthnResponseGenerator generator = new AuthnResponseGenerator(issuerEntityName, timeService, idService);
+        AuthnResponseGenerator generator = new AuthnResponseGenerator(
+                issuerEntityName, timeService, idService, actionService);
         return generator;
     }
 

@@ -16,6 +16,10 @@ public class RsaVerifier implements SignatureVerifier {
         this(RsaSignatureFacade.readPublicKey(keyMaterial), OAuthRsaSigner.DEFAULT_ALGORITHM);
     }
 
+    public RsaVerifier(byte[] keyMaterial, String algorithm) {
+        this(RsaSignatureFacade.readPublicKey(keyMaterial), algorithm);
+    }
+
     public RsaVerifier(String keyMaterial, String algorithm) {
         this(readVerifiedPublicKey(keyMaterial, algorithm), algorithm);
     }

@@ -10,12 +10,15 @@ import cn.tolim.brainid.communal.protocol.oauth20.common.OAuth2AccessToken;
 import cn.tolim.brainid.communal.protocol.oauth20.common.OAuth2Constants;
 import cn.tolim.brainid.communal.protocol.oauth20.common.exceptions.*;
 import cn.tolim.brainid.communal.protocol.oauth20.common.util.OAuth2Utils;
+import cn.tolim.brainid.communal.protocol.oauth20.dpop.DpopProofValidator;
 import cn.tolim.brainid.communal.protocol.oauth20.provider.OAuth2Authentication;
 import cn.tolim.brainid.communal.protocol.oauth20.provider.OAuth2RequestValidator;
 import cn.tolim.brainid.communal.protocol.oauth20.provider.TokenRequest;
 import cn.tolim.brainid.communal.protocol.oauth20.provider.request.DefaultOAuth2RequestValidator;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
+import jakarta.servlet.http.HttpServletRequest;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpMethod;
 import org.springframework.http.HttpStatus;
@@ -41,17 +44,20 @@ public class TokenEndpoint extends AbstractEndpoint {
 
     private Set<HttpMethod> allowedRequestMethods = Set.of(HttpMethod.POST);
 
+    private DpopProofValidator dpopProofValidator = DpopProofValidator.disabled();
+
     @Operation(summary = "OAuth 2.0 获取AccessToken接口", description = "传递参数token等", method = "POST")
     @GetMapping({
             OAuth2Constants.ENDPOINT.ENDPOINT_TOKEN,
             OAuth2Constants.ENDPOINT.ENDPOINT_TENCENT_IOA_TOKEN
     })
     public ResponseEntity<OAuth2AccessToken> getAccessToken(@RequestParam
-                                                            Map<String, String> parameters) throws HttpRequestMethodNotSupportedException {
+                                                            Map<String, String> parameters,
+                                                            HttpServletRequest request) throws HttpRequestMethodNotSupportedException {
         if (!allowedRequestMethods.contains(HttpMethod.GET)) {
             throw new HttpRequestMethodNotSupportedException("GET");
         }
-        return postAccessToken(parameters);
+        return postAccessToken(parameters, request);
     }
 
     @Operation(summary = "OAuth 2.0 获取AccessToken接口", description = "传递参数token等", method = "POST")
@@ -60,7 +66,8 @@ public class TokenEndpoint extends AbstractEndpoint {
             OAuth2Constants.ENDPOINT.ENDPOINT_TENCENT_IOA_TOKEN
     })
     public ResponseEntity<OAuth2AccessToken> postAccessToken(@RequestParam
-                                                             Map<String, String> parameters) throws HttpRequestMethodNotSupportedException {
+                                                             Map<String, String> parameters,
+                                                             HttpServletRequest request) throws HttpRequestMethodNotSupportedException {
         OAuth2AccessToken token = null;
         try {
             Object principal = AuthorizationUtils.getAuthentication();
@@ -72,6 +79,7 @@ public class TokenEndpoint extends AbstractEndpoint {
 
             String clientId = getClientId((Authentication) principal);
             ClientDetails authenticatedClient = getClientDetailsService().loadClientByClientId(clientId, true);
+            String dpopThumbprint = dpopProofValidator.validate(request, authenticatedClient);
 
             TokenRequest tokenRequest = getOAuth2RequestFactory().createTokenRequest(parameters, authenticatedClient);
 
@@ -109,6 +117,7 @@ public class TokenEndpoint extends AbstractEndpoint {
             if (token == null) {
                 throw new UnsupportedGrantTypeException("Unsupported grant type: " + tokenRequest.getGrantType());
             }
+            token = bindDpop(token, dpopThumbprint);
         } catch (OAuth2Exception oauth2Exception) {
             token = new DefaultOAuth2AccessToken(oauth2Exception);
         } catch (InsufficientAuthenticationException authenticationException) {
@@ -156,6 +165,21 @@ public class TokenEndpoint extends AbstractEndpoint {
 
     public void setAllowedRequestMethods(Set<HttpMethod> allowedRequestMethods) {
         this.allowedRequestMethods = allowedRequestMethods;
+    }
+
+    @Autowired
+    public void setDpopProofValidator(DpopProofValidator dpopProofValidator) {
+        this.dpopProofValidator = dpopProofValidator;
+    }
+
+    private OAuth2AccessToken bindDpop(OAuth2AccessToken token, String thumbprint) {
+        if (thumbprint == null || token.getOAuth2Exception() != null) {
+            return token;
+        }
+        DefaultOAuth2AccessToken bound = new DefaultOAuth2AccessToken(token);
+        bound.getAdditionalInformation().put(OAuth2Constants.DPOP.CLAIM_CONFIRMATION,
+                Map.of(OAuth2Constants.DPOP.CLAIM_THUMBPRINT, thumbprint));
+        return bound;
     }
 
 }

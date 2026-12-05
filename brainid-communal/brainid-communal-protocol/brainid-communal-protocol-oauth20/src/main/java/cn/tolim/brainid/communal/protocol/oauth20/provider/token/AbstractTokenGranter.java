@@ -1,11 +1,13 @@
 package cn.tolim.brainid.communal.protocol.oauth20.provider.token;
 
+import cn.tolim.brainid.communal.authentication.provider.AbstractAuthenticationProvider;
 import cn.tolim.brainid.communal.data.apps.entity.ClientDetails;
 import cn.tolim.brainid.communal.protocol.oauth20.common.OAuth2AccessToken;
 import cn.tolim.brainid.communal.protocol.oauth20.common.exceptions.InvalidClientException;
 import cn.tolim.brainid.communal.protocol.oauth20.provider.*;
 import org.apache.commons.logging.Log;
 import org.apache.commons.logging.LogFactory;
+import org.springframework.security.core.GrantedAuthority;
 
 import java.util.Collection;
 
@@ -61,6 +63,15 @@ public abstract class AbstractTokenGranter implements TokenGranter {
                 && !authorizedGrantTypes.contains(grantType)) {
             throw new InvalidClientException("Unauthorized grant type: " + grantType);
         }
+    }
+
+    protected static boolean hasAdministratorRole(Collection<? extends GrantedAuthority> authorities) {
+        for (GrantedAuthority administrator : AbstractAuthenticationProvider.grantedAdministratorsAuthoritys) {
+            if (authorities.contains(administrator)) {
+                return true;
+            }
+        }
+        return false;
     }
 
     protected AuthorizationServerTokenServices getTokenServices() {
