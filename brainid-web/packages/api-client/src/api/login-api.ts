@@ -222,6 +222,36 @@ export const LoginApiAxiosParamCreator = function (configuration?: Configuration
         },
         /**
          *
+         * @summary 读取当前会话令牌
+         * @param {*} [options] Override http request option.
+         * @throws {RequiredError}
+         */
+        signCurrentSession: async (options: RawAxiosRequestConfig = {}): Promise<RequestArgs> => {
+            const localVarPath = `/apis/brainid.tolim.cn/v1alpha1/sign/login/session`;
+            // use dummy base URL string because the URL constructor only accepts absolute URLs.
+            const localVarUrlObj = new URL(localVarPath, DUMMY_BASE_URL);
+            let baseOptions;
+            if (configuration) {
+                baseOptions = configuration.baseOptions;
+            }
+
+            const localVarRequestOptions = { method: 'GET', ...baseOptions, ...options};
+            const localVarHeaderParameter = {} as any;
+            const localVarQueryParameter = {} as any;
+
+            localVarHeaderParameter['Accept'] = '*/*';
+
+            setSearchParams(localVarUrlObj, localVarQueryParameter);
+            let headersFromBaseOptions = baseOptions && baseOptions.headers ? baseOptions.headers : {};
+            localVarRequestOptions.headers = {...localVarHeaderParameter, ...headersFromBaseOptions, ...options.headers};
+
+            return {
+                url: toPathString(localVarUrlObj),
+                options: localVarRequestOptions,
+            };
+        },
+        /**
+         *
          * @param {*} [options] Override http request option.
          * @throws {RequiredError}
          */
@@ -649,6 +679,18 @@ export const LoginApiFp = function(configuration?: Configuration) {
         },
         /**
          *
+         * @summary 读取当前会话令牌
+         * @param {*} [options] Override http request option.
+         * @throws {RequiredError}
+         */
+        async signCurrentSession(options?: RawAxiosRequestConfig): Promise<(axios?: AxiosInstance, basePath?: string) => AxiosPromise<EnvelopeToken>> {
+            const localVarAxiosArgs = await localVarAxiosParamCreator.signCurrentSession(options);
+            const localVarOperationServerIndex = configuration?.serverIndex ?? 0;
+            const localVarOperationServerBasePath = operationServerMap['LoginApi.signCurrentSession']?.[localVarOperationServerIndex]?.url;
+            return (axios, basePath) => createRequestFunction(localVarAxiosArgs, globalAxios, BASE_PATH, configuration)(axios, localVarOperationServerBasePath || basePath);
+        },
+        /**
+         *
          * @param {*} [options] Override http request option.
          * @throws {RequiredError}
          */
@@ -827,6 +869,15 @@ export const LoginApiFactory = function (configuration?: Configuration, basePath
          */
         signCongress(requestParameters: LoginApiSignCongressRequest = {}, options?: RawAxiosRequestConfig): AxiosPromise<EnvelopeString> {
             return localVarFp.signCongress(requestParameters.audience, options).then((request) => request(axios, basePath));
+        },
+        /**
+         *
+         * @summary 读取当前会话令牌
+         * @param {*} [options] Override http request option.
+         * @throws {RequiredError}
+         */
+        signCurrentSession(options?: RawAxiosRequestConfig): AxiosPromise<EnvelopeToken> {
+            return localVarFp.signCurrentSession(options).then((request) => request(axios, basePath));
         },
         /**
          *
@@ -1056,6 +1107,16 @@ export class LoginApi extends BaseAPI {
      */
     public signCongress(requestParameters: LoginApiSignCongressRequest = {}, options?: RawAxiosRequestConfig) {
         return LoginApiFp(this.configuration).signCongress(requestParameters.audience, options).then((request) => request(this.axios, this.basePath));
+    }
+
+    /**
+     *
+     * @summary 读取当前会话令牌
+     * @param {*} [options] Override http request option.
+     * @throws {RequiredError}
+     */
+    public signCurrentSession(options?: RawAxiosRequestConfig) {
+        return LoginApiFp(this.configuration).signCurrentSession(options).then((request) => request(this.axios, this.basePath));
     }
 
     /**

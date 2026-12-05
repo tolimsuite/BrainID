@@ -181,32 +181,54 @@ export function LoginPage() {
   }, [availableTabs, options, tab]);
 
   useEffect(() => {
-    if (session || qrNotice || !hasLoginRedirect(searchStr)) {
+    if (session || qrNotice) {
       return;
     }
     let cancelled = false;
+    const restoreRemembered = () => {
+      if (!hasLoginRedirect(searchStr)) {
+        return;
+      }
+      void authClient
+        .rememberMe()
+        .then((restored) => {
+          if (!cancelled && restored) {
+            finishLoginRef.current(restored);
+          }
+        })
+        .catch((rememberError) => {
+          if (cancelled) {
+            return;
+          }
+          toast.error(describeError(rememberError, i18n.t('login.rememberFailed')), {
+            id: 'login-remember',
+            duration: 8000,
+            action: {
+              label: i18n.t('common.retry'),
+              onClick: () => {
+                toast.dismiss('login-remember');
+                setRememberNonce((value) => value + 1);
+              }
+            }
+          });
+        });
+    };
     void authClient
-      .rememberMe()
-      .then((restored) => {
-        if (!cancelled && restored) {
-          finishLoginRef.current(restored);
-        }
-      })
-      .catch((rememberError) => {
+      .currentSession()
+      .then((existing) => {
         if (cancelled) {
           return;
         }
-        toast.error(describeError(rememberError, i18n.t('login.rememberFailed')), {
-          id: 'login-remember',
-          duration: 8000,
-          action: {
-            label: i18n.t('common.retry'),
-            onClick: () => {
-              toast.dismiss('login-remember');
-              setRememberNonce((value) => value + 1);
-            }
-          }
-        });
+        if (existing) {
+          finishLoginRef.current(existing);
+          return;
+        }
+        restoreRemembered();
+      })
+      .catch(() => {
+        if (!cancelled) {
+          restoreRemembered();
+        }
       });
     return () => {
       cancelled = true;

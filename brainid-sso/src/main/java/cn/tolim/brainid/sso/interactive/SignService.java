@@ -335,7 +335,7 @@ public class SignService {
                 authJwt.setRemeberMe("true");
             }
         }
-        return SignViews.Envelope.success(view(authJwt));
+        return SignViews.Envelope.success(viewToken(authJwt));
     }
 
     public SignViews.Envelope<SignViews.Token> rememberMe(HttpServletRequest request) {
@@ -360,7 +360,7 @@ public class SignService {
             Authentication authentication = authenticationProvider.createOnlineTicket(credential, user);
             String refreshed = remeberMeManager.updateRemeberMe(rememberMe);
             writeRememberMeCookie(refreshed);
-            return SignViews.Envelope.success(view(authTokenService.genAuthJwt(authentication)));
+            return SignViews.Envelope.success(viewToken(authTokenService.genAuthJwt(authentication)));
         } catch (ParseException exception) {
             _logger.debug("Remember-me token could not be parsed", exception);
             return SignViews.Envelope.success();
@@ -470,7 +470,7 @@ public class SignService {
         return credential;
     }
 
-    private SignViews.Token view(AuthJwt source) {
+    public SignViews.Token viewToken(AuthJwt source) {
         List<String> authorities = source.getAuthorities() == null
                 ? List.of() : List.copyOf(source.getAuthorities());
         return new SignViews.Token(
