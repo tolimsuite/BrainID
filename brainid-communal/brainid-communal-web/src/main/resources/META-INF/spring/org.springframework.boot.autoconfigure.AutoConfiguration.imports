@@ -8,3 +8,4 @@ cn.tolim.brainid.communal.web.autoconfigure.SwaggerTagAutoConfiguration
 cn.tolim.brainid.communal.web.autoconfigure.SwaggerOperationIdAutoConfiguration
 cn.tolim.brainid.communal.web.autoconfigure.ApiPathPrefixAutoConfiguration
 cn.tolim.brainid.communal.web.autoconfigure.ApiRoutePrefixAutoConfiguration
+cn.tolim.brainid.communal.web.autoconfigure.RiskInfrastructureAutoConfiguration
