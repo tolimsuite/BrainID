@@ -29,7 +29,7 @@ export function LoginPage() {
   }, [navigate, session, ssoLoginUrl]);
 
   return (
-    <AuthShell label="brainid / user-center">
+    <AuthShell>
       {ssoLoginUrl ? (
         <>
           <Loader2Icon className="size-6 animate-spin text-muted-foreground" />

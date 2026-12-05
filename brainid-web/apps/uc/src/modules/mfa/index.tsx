@@ -2,18 +2,20 @@ import { useEffect, useState } from 'react';
 
 import QRCode from 'qrcode';
 
+import { CopyIcon } from 'lucide-react';
+
 import {
-  Badge,
   Button,
   Card,
   CardContent,
   CardDescription,
   CardHeader,
-  CardTitle,
   Field,
+  FieldGroup,
   FieldLabel,
   Input,
   Skeleton,
+  StatusBadge,
   toast
 } from '@brainid/share-ui';
 
@@ -31,18 +33,22 @@ export function MfaPage() {
   const [code, setCode] = useState('');
   const [busy, setBusy] = useState(false);
   const [confirmDisable, setConfirmDisable] = useState(false);
+  const [loadFailed, setLoadFailed] = useState(false);
+  const [loadNonce, setLoadNonce] = useState(0);
 
   async function load() {
     try {
+      setLoadFailed(false);
       setStatus(await ucApi.mfaStatus());
     } catch (error) {
-      toast.error(describeError(error, t('mfa.failed')), { id: 'mfa-status' });
+      setLoadFailed(true);
+      toast.error(describeError(error, t('mfa.loadFailed')), { id: 'mfa-status' });
     }
   }
 
   useEffect(() => {
     void load();
-  }, []);
+  }, [loadNonce, t]);
 
   useEffect(() => {
     if (!setup?.otpauthUri) {
@@ -96,69 +102,122 @@ export function MfaPage() {
     }
   }
 
+  async function copySecret() {
+    if (!setup?.secret) {
+      return;
+    }
+    try {
+      await navigator.clipboard.writeText(setup.secret);
+      toast.success(t('mfa.secretCopied'), { id: 'mfa-copy' });
+    } catch {
+      toast.error(t('mfa.copyFailed'), { id: 'mfa-copy' });
+    }
+  }
+
+  const digits = status?.digits ?? 6;
+
   return (
     <UcShell>
       <Card>
         <CardHeader>
-          <CardTitle>{t('mfa.title')}</CardTitle>
+          <h1 className="font-heading text-2xl font-semibold">{t('mfa.title')}</h1>
           <CardDescription>{t('mfa.description')}</CardDescription>
         </CardHeader>
         <CardContent className="space-y-6">
-          {!status ? (
+          {loadFailed ? (
+            <div
+              role="alert"
+              className="flex flex-col items-start gap-3 rounded-lg border border-destructive/30 bg-destructive/10 p-4 text-sm text-destructive sm:flex-row sm:items-center sm:justify-between"
+            >
+              <span>{t('mfa.loadFailed')}</span>
+              <Button
+                type="button"
+                variant="outline"
+                size="sm"
+                onClick={() => setLoadNonce((value) => value + 1)}
+              >
+                {t('common.retry')}
+              </Button>
+            </div>
+          ) : !status ? (
             <Skeleton className="h-9 w-48" />
           ) : (
-            <div className="flex items-center gap-3">
-              <Badge variant={status.totpEnabled ? 'default' : 'secondary'}>
-                {status.totpEnabled ? t('mfa.enabled') : t('mfa.disabled')}
-              </Badge>
-              <span className="text-sm text-muted-foreground">
-                {status.issuer} · {status.digits} digits · {status.period}s
-              </span>
-            </div>
-          )}
+            <>
+              <div className="flex flex-wrap items-center gap-3">
+                <StatusBadge tone={status.totpEnabled ? 'success' : 'neutral'}>
+                  {status.totpEnabled ? t('mfa.enabled') : t('mfa.disabled')}
+                </StatusBadge>
+                <span className="text-sm text-muted-foreground">
+                  {t('mfa.statusLine', {
+                    issuer: status.issuer,
+                    digits: status.digits,
+                    period: status.period
+                  })}
+                </span>
+              </div>
 
-          {status?.totpEnabled ? (
-            <Button
-              type="button"
-              variant="destructive"
-              disabled={busy}
-              onClick={() => setConfirmDisable(true)}
-            >
-              {t('mfa.disable')}
-            </Button>
-          ) : setup ? (
-            <div className="space-y-4">
-              <p className="text-sm text-muted-foreground">{t('mfa.scanHint')}</p>
-              {qrCode ? (
-                <img
-                  src={qrCode}
-                  alt="otpauth"
-                  className="size-56 rounded-lg border border-border bg-white p-2"
-                />
-              ) : null}
-              <div className="rounded-md border border-border bg-muted/40 p-3 font-mono text-xs break-all">
-                {setup.secret}
-              </div>
-              <div className="flex max-w-sm items-end gap-3">
-                <Field className="flex-1">
-                  <FieldLabel htmlFor="mfa-code">{t('mfa.code')}</FieldLabel>
-                  <Input
-                    id="mfa-code"
-                    inputMode="numeric"
-                    autoComplete="one-time-code"
-                    value={code}
-                    onChange={(event) => setCode(event.target.value)}
-                  />
-                </Field>
-                <Button type="button" disabled={busy || code.length < 6} onClick={bind}>
-                  {t('mfa.bind')}
+              {status.totpEnabled ? (
+                <Button
+                  type="button"
+                  variant="destructive"
+                  disabled={busy}
+                  onClick={() => setConfirmDisable(true)}
+                >
+                  {t('mfa.disable')}
                 </Button>
-              </div>
-            </div>
-          ) : (
-            <Button type="button" disabled={busy} onClick={generate}>
-              {t('mfa.generate')}
-            </Button>
+              ) : setup ? (
+                <div className="space-y-4">
+                  <p className="text-sm text-muted-foreground">{t('mfa.scanHint')}</p>
+                  {qrCode ? (
+                    <img
+                      src={qrCode}
+                      alt={t('mfa.qrAlt')}
+                      className="size-56 rounded-lg border border-border bg-card p-2"
+                    />
+                  ) : null}
+                  <div className="flex flex-wrap items-center gap-2">
+                    <code className="rounded-md border border-border bg-muted/40 px-3 py-2 font-mono text-xs break-all">
+                      {setup.secret}
+                    </code>
+                    <Button
+                      type="button"
+                      variant="outline"
+                      size="sm"
+                      onClick={() => void copySecret()}
+                    >
+                      <CopyIcon className="size-4" />
+                      {t('mfa.copySecret')}
+                    </Button>
+                  </div>
+                  <FieldGroup className="max-w-sm">
+                    <Field>
+                      <FieldLabel htmlFor="mfa-code">{t('mfa.code')}</FieldLabel>
+                      <Input
+                        id="mfa-code"
+                        inputMode="numeric"
+                        autoComplete="one-time-code"
+                        maxLength={digits}
+                        value={code}
+                        onChange={(event) => setCode(event.target.value)}
+                      />
+                      <p className="text-xs text-muted-foreground">{t('mfa.bindHint')}</p>
+                    </Field>
+                    <Button
+                      type="button"
+                      variant="brand"
+                      disabled={busy || code.length < digits}
+                      onClick={bind}
+                    >
+                      {t('mfa.bind')}
+                    </Button>
+                  </FieldGroup>
+                </div>
+              ) : (
+                <Button type="button" variant="brand" disabled={busy} onClick={generate}>
+                  {t('mfa.generate')}
+                </Button>
+              )}
+            </>
           )}
         </CardContent>
       </Card>
@@ -166,7 +225,7 @@ export function MfaPage() {
       <ConfirmDialog
         open={confirmDisable}
         title={t('mfa.disable')}
-        description={t('mfa.scanHint')}
+        description={t('mfa.disableConfirm')}
         confirmLabel={t('mfa.disable')}
         cancelLabel={t('common.cancel')}
         destructive

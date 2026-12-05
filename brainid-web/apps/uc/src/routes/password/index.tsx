@@ -1,10 +1,9 @@
-import { createRoute } from '@tanstack/react-router';
+import { createRoute, lazyRouteComponent } from '@tanstack/react-router';
 
-import { PasswordPage } from '../../modules/password';
 import { rootRoute } from '../root';
 
 export const passwordRoute = createRoute({
   getParentRoute: () => rootRoute,
   path: '/password',
-  component: PasswordPage
+  component: lazyRouteComponent(() => import('../../modules/password'), 'PasswordPage')
 });

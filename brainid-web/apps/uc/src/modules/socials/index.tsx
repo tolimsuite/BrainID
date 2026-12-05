@@ -9,7 +9,6 @@ import {
   CardContent,
   CardDescription,
   CardHeader,
-  CardTitle,
   Skeleton,
   toast
 } from '@brainid/share-ui';
@@ -20,27 +19,54 @@ import { useI18n } from '../../i18n';
 import { describeError } from '../../utils/errors';
 import { ucApi, type Socials } from '../../utils/uc-api';
 
+const PROVIDER_KEYS: Record<string, string> = {
+  wecom: 'socials.providerWecom',
+  feishu: 'socials.providerFeishu',
+  dingtalk: 'socials.providerDingtalk',
+  wechatopen: 'socials.providerWechatopen'
+};
+
+type UnbindTarget = { id: string; provider: string; account: string };
+
 export function SocialsPage() {
   const { t } = useI18n();
   const [socials, setSocials] = useState<Socials | null>(null);
   const [busy, setBusy] = useState(false);
-  const [unbinding, setUnbinding] = useState<string | null>(null);
+  const [unbinding, setUnbinding] = useState<UnbindTarget | null>(null);
+  const [loadFailed, setLoadFailed] = useState(false);
+  const [loadNonce, setLoadNonce] = useState(0);
+
+  function providerLabel(provider: string | undefined): string {
+    if (!provider) {
+      return '—';
+    }
+    const key = PROVIDER_KEYS[provider];
+    return key ? t(key) : provider;
+  }
 
   async function load() {
     try {
+      setLoadFailed(false);
       setSocials(await ucApi.socials());
     } catch (error) {
-      toast.error(describeError(error, t('socials.failed')), { id: 'socials-load' });
+      setLoadFailed(true);
+      toast.error(describeError(error, t('socials.loadFailed')), { id: 'socials-load' });
     }
   }
 
   useEffect(() => {
-    if (new URLSearchParams(window.location.search).get('social') === 'bound') {
+    const social = new URLSearchParams(window.location.search).get('social');
+    if (social === 'bound') {
       toast.success(t('socials.bound'), { id: 'socials-bound' });
+    }
+    if (social === 'error' || social === 'failed') {
+      toast.error(t('socials.bindFailed'), { id: 'socials-bound' });
+    }
+    if (social) {
       window.history.replaceState(null, '', window.location.pathname);
     }
     void load();
-  }, []);
+  }, [loadNonce, t]);
 
   async function bind(provider: string) {
     setBusy(true);
@@ -51,7 +77,7 @@ export function SocialsPage() {
       }
       window.location.assign(result.authorizeUrl);
     } catch (error) {
-      toast.error(describeError(error, t('socials.failed')), { id: 'socials-bind' });
+      toast.error(describeError(error, t('socials.bindFailed')), { id: 'socials-bind' });
       setBusy(false);
     }
   }
@@ -74,11 +100,26 @@ export function SocialsPage() {
     <UcShell>
       <Card>
         <CardHeader>
-          <CardTitle>{t('socials.title')}</CardTitle>
+          <h1 className="font-heading text-2xl font-semibold">{t('socials.title')}</h1>
           <CardDescription>{t('socials.description')}</CardDescription>
         </CardHeader>
         <CardContent className="space-y-6">
-          {!socials ? (
+          {loadFailed ? (
+            <div
+              role="alert"
+              className="flex flex-col items-start gap-3 rounded-lg border border-destructive/30 bg-destructive/10 p-4 text-sm text-destructive sm:flex-row sm:items-center sm:justify-between"
+            >
+              <span>{t('socials.loadFailed')}</span>
+              <Button
+                type="button"
+                variant="outline"
+                size="sm"
+                onClick={() => setLoadNonce((value) => value + 1)}
+              >
+                {t('common.retry')}
+              </Button>
+            </div>
+          ) : !socials ? (
             <Skeleton className="h-16 w-full" />
           ) : (
             <>
@@ -98,7 +139,7 @@ export function SocialsPage() {
                         onClick={() => void bind(provider)}
                       >
                         <LinkIcon className="size-4" />
-                        {t('socials.bind')} {provider}
+                        {t('socials.bind')} {providerLabel(provider)}
                       </Button>
                     ))
                   )}
@@ -113,11 +154,11 @@ export function SocialsPage() {
                     {socials.bindings.map((binding) => (
                       <li
                         key={binding.id}
-                        className="flex items-center justify-between gap-3 px-4 py-3"
+                        className="flex flex-wrap items-center justify-between gap-3 px-4 py-3"
                       >
-                        <div className="flex items-center gap-3">
-                          <Badge variant="secondary">{binding.provider}</Badge>
-                          <span className="text-xs text-muted-foreground">
+                        <div className="flex min-w-0 items-center gap-3">
+                          <Badge variant="secondary">{providerLabel(binding.provider)}</Badge>
+                          <span className="text-xs break-all text-muted-foreground">
                             {binding.socialUserId ?? '—'}
                           </span>
                         </div>
@@ -126,7 +167,14 @@ export function SocialsPage() {
                           variant="ghost"
                           size="sm"
                           disabled={busy}
-                          onClick={() => binding.id && setUnbinding(binding.id)}
+                          onClick={() =>
+                            binding.id &&
+                            setUnbinding({
+                              id: binding.id,
+                              provider: binding.provider ?? '',
+                              account: binding.socialUserId ?? '—'
+                            })
+                          }
                         >
                           <UnlinkIcon className="size-4" />
                           {t('socials.unbind')}
@@ -144,10 +192,18 @@ export function SocialsPage() {
       <ConfirmDialog
         open={unbinding !== null}
         title={t('socials.unbind')}
+        description={
+          unbinding
+            ? t('socials.unbindConfirm', {
+                provider: providerLabel(unbinding.provider),
+                account: unbinding.account
+              })
+            : undefined
+        }
         confirmLabel={t('socials.unbind')}
         cancelLabel={t('common.cancel')}
         destructive
-        onConfirm={() => unbinding && void unbind(unbinding)}
+        onConfirm={() => unbinding && void unbind(unbinding.id)}
         onOpenChange={(open) => !open && setUnbinding(null)}
       />
     </UcShell>

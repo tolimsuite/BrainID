@@ -6,11 +6,11 @@ import {
   CardContent,
   CardDescription,
   CardHeader,
-  CardTitle,
   Field,
+  FieldDescription,
   FieldGroup,
   FieldLabel,
-  Input,
+  PasswordInput,
   toast
 } from '@brainid/share-ui';
 
@@ -25,6 +25,8 @@ export function PasswordPage() {
   const [newPassword, setNewPassword] = useState('');
   const [confirmPassword, setConfirmPassword] = useState('');
   const [saving, setSaving] = useState(false);
+  const [changed, setChanged] = useState(false);
+  const [formError, setFormError] = useState('');
 
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -32,21 +34,23 @@ export function PasswordPage() {
       return;
     }
     if (newPassword !== confirmPassword) {
+      setFormError(t('password.mismatch'));
       toast.error(t('password.mismatch'), { id: 'password-save' });
       return;
     }
+    setFormError('');
     setSaving(true);
     try {
       await ucApi.changePassword({ oldPassword, newPassword, confirmPassword });
       setOldPassword('');
       setNewPassword('');
       setConfirmPassword('');
-      toast.success(t('password.success'), { id: 'password-save' });
-      window.setTimeout(() => {
-        window.location.assign('/login');
-      }, 1200);
+      setChanged(true);
+      toast.success(t('password.success'), { id: 'password-save', duration: 8000 });
     } catch (error) {
-      toast.error(describeError(error, t('password.failed')), {
+      const message = describeError(error, t('password.failed'));
+      setFormError(message);
+      toast.error(message, {
         id: 'password-save',
         duration: 8000
       });
@@ -59,54 +63,90 @@ export function PasswordPage() {
     <UcShell>
       <Card>
         <CardHeader>
-          <CardTitle>{t('password.title')}</CardTitle>
+          <h1 className="font-heading text-2xl font-semibold">{t('password.title')}</h1>
           <CardDescription>{t('password.description')}</CardDescription>
         </CardHeader>
         <CardContent>
-          <form onSubmit={submit} className="space-y-6">
-            <FieldGroup className="max-w-md space-y-4">
-              <Field>
-                <FieldLabel htmlFor="password-old">{t('password.oldPassword')}</FieldLabel>
-                <Input
-                  id="password-old"
-                  type="password"
-                  autoComplete="current-password"
-                  value={oldPassword}
-                  onChange={(event) => setOldPassword(event.target.value)}
-                  required
-                />
-              </Field>
-              <Field>
-                <FieldLabel htmlFor="password-new">{t('password.newPassword')}</FieldLabel>
-                <Input
-                  id="password-new"
-                  type="password"
-                  autoComplete="new-password"
-                  value={newPassword}
-                  onChange={(event) => setNewPassword(event.target.value)}
-                  required
-                  minLength={8}
-                />
-              </Field>
-              <Field>
-                <FieldLabel htmlFor="password-confirm">
-                  {t('password.confirmPassword')}
-                </FieldLabel>
-                <Input
-                  id="password-confirm"
-                  type="password"
-                  autoComplete="new-password"
-                  value={confirmPassword}
-                  onChange={(event) => setConfirmPassword(event.target.value)}
-                  required
-                  minLength={8}
-                />
-              </Field>
-            </FieldGroup>
-            <Button type="submit" disabled={saving}>
-              {t('password.submit')}
-            </Button>
-          </form>
+          {changed ? (
+            <div className="space-y-4">
+              <p role="status" className="text-sm text-success">
+                {t('password.success')}
+              </p>
+              <Button
+                type="button"
+                variant="brand"
+                onClick={() => window.location.assign('/login')}
+              >
+                {t('password.backToLogin')}
+              </Button>
+            </div>
+          ) : (
+            <form onSubmit={submit} className="space-y-6">
+              {formError ? (
+                <div
+                  role="alert"
+                  className="rounded-lg border border-destructive/30 bg-destructive/10 px-3 py-2 text-sm text-destructive"
+                >
+                  {formError}
+                </div>
+              ) : null}
+              <FieldGroup className="max-w-md space-y-4">
+                <Field>
+                  <FieldLabel htmlFor="password-old">{t('password.oldPassword')}</FieldLabel>
+                  <PasswordInput
+                    id="password-old"
+                    autoComplete="current-password"
+                    showPasswordLabel={t('password.showPassword')}
+                    hidePasswordLabel={t('password.hidePassword')}
+                    value={oldPassword}
+                    onChange={(event) => {
+                      setOldPassword(event.target.value);
+                      setFormError('');
+                    }}
+                    required
+                  />
+                </Field>
+                <Field>
+                  <FieldLabel htmlFor="password-new">{t('password.newPassword')}</FieldLabel>
+                  <PasswordInput
+                    id="password-new"
+                    autoComplete="new-password"
+                    showPasswordLabel={t('password.showPassword')}
+                    hidePasswordLabel={t('password.hidePassword')}
+                    value={newPassword}
+                    onChange={(event) => {
+                      setNewPassword(event.target.value);
+                      setFormError('');
+                    }}
+                    required
+                    minLength={8}
+                  />
+                  <FieldDescription>{t('password.description')}</FieldDescription>
+                </Field>
+                <Field>
+                  <FieldLabel htmlFor="password-confirm">
+                    {t('password.confirmPassword')}
+                  </FieldLabel>
+                  <PasswordInput
+                    id="password-confirm"
+                    autoComplete="new-password"
+                    showPasswordLabel={t('password.showPassword')}
+                    hidePasswordLabel={t('password.hidePassword')}
+                    value={confirmPassword}
+                    onChange={(event) => {
+                      setConfirmPassword(event.target.value);
+                      setFormError('');
+                    }}
+                    required
+                    minLength={8}
+                  />
+                </Field>
+              </FieldGroup>
+              <Button type="submit" variant="brand" disabled={saving}>
+                {t('password.submit')}
+              </Button>
+            </form>
+          )}
         </CardContent>
       </Card>
     </UcShell>

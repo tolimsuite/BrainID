@@ -11,6 +11,7 @@ import { useSession } from '../../../context/session';
 import { i18n, useI18n } from '../../../i18n';
 import { authClient } from '../../../utils/client';
 import { describeError } from '../../../utils/errors';
+import { buildSsoLogoutUrl } from '../../../utils/sso';
 
 const callbackRouteApi = getRouteApi('/login/callback');
 
@@ -21,6 +22,7 @@ export function LoginCallbackPage() {
   const navigate = useNavigate();
   const started = useRef(false);
   const [failed, setFailed] = useState(false);
+  const [reason, setReason] = useState('');
 
   useEffect(() => {
     if (started.current) {
@@ -36,6 +38,7 @@ export function LoginCallbackPage() {
         return;
       }
       setFailed(true);
+      setReason(t('login.callbackMissing'));
       toast.error(i18n.t('login.callbackMissing'), { id: 'login-callback' });
       return;
     }
@@ -52,8 +55,10 @@ export function LoginCallbackPage() {
           await navigate({ to: '/profile', replace: true });
           return;
         }
+        const message = describeError(error, i18n.t('login.exchangeFailed'));
         setFailed(true);
-        toast.error(describeError(error, i18n.t('login.exchangeFailed')), {
+        setReason(message);
+        toast.error(message, {
           id: 'login-callback',
           duration: 8000
         });
@@ -62,19 +67,29 @@ export function LoginCallbackPage() {
   }, [congress, navigate, setSession]);
 
   return (
-    <AuthShell label="brainid / callback">
+    <AuthShell>
       {failed ? (
         <>
           <span className="grid size-12 place-items-center rounded-full bg-destructive/10 text-destructive">
             <CircleAlertIcon className="size-6" />
           </span>
-          <p className="max-w-sm text-sm text-muted-foreground">{t('login.exchangeFailed')}</p>
+          <p className="max-w-sm text-sm text-muted-foreground">
+            {reason || t('login.exchangeFailed')}
+          </p>
           <Button
             type="button"
-            className="mt-2 bg-brand px-8 text-brand-foreground hover:bg-brand/90"
+            variant="brand"
+            className="mt-2 px-8"
             onClick={() => void navigate({ to: '/login', replace: true })}
           >
             {t('login.retry')}
+          </Button>
+          <Button
+            type="button"
+            variant="ghost"
+            onClick={() => window.location.assign(buildSsoLogoutUrl() ?? '/login')}
+          >
+            {t('header.logout')}
           </Button>
         </>
       ) : (

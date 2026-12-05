@@ -8,7 +8,6 @@ import {
   CardContent,
   CardDescription,
   CardHeader,
-  CardTitle,
   Dialog,
   DialogContent,
   DialogFooter,
@@ -79,9 +78,12 @@ export function PasskeyPage() {
   const [renaming, setRenaming] = useState<PasskeyView | null>(null);
   const [renameValue, setRenameValue] = useState('');
   const [deleting, setDeleting] = useState<PasskeyView | null>(null);
+  const [loadFailed, setLoadFailed] = useState(false);
+  const [loadNonce, setLoadNonce] = useState(0);
 
   async function load() {
     try {
+      setLoadFailed(false);
       setPasskeys(await ucApi.passkeys());
       setDisabled(false);
     } catch (error) {
@@ -90,13 +92,14 @@ export function PasskeyPage() {
         setPasskeys([]);
         return;
       }
-      toast.error(describeError(error, t('passkey.failed')), { id: 'passkey-load' });
+      setLoadFailed(true);
+      toast.error(describeError(error, t('passkey.loadFailed')), { id: 'passkey-load' });
     }
   }
 
   useEffect(() => {
     void load();
-  }, []);
+  }, [loadNonce, t]);
 
   async function register() {
     if (!window.PublicKeyCredential) {
@@ -163,11 +166,26 @@ export function PasskeyPage() {
     <UcShell>
       <Card>
         <CardHeader>
-          <CardTitle>{t('passkey.title')}</CardTitle>
+          <h1 className="font-heading text-2xl font-semibold">{t('passkey.title')}</h1>
           <CardDescription>{t('passkey.description')}</CardDescription>
         </CardHeader>
         <CardContent className="space-y-4">
-          {disabled ? (
+          {loadFailed ? (
+            <div
+              role="alert"
+              className="flex flex-col items-start gap-3 rounded-lg border border-destructive/30 bg-destructive/10 p-4 text-sm text-destructive sm:flex-row sm:items-center sm:justify-between"
+            >
+              <span>{t('passkey.loadFailed')}</span>
+              <Button
+                type="button"
+                variant="outline"
+                size="sm"
+                onClick={() => setLoadNonce((value) => value + 1)}
+              >
+                {t('common.retry')}
+              </Button>
+            </div>
+          ) : disabled ? (
             <p className="text-sm text-muted-foreground">{t('passkey.disabled')}</p>
           ) : !passkeys ? (
             <Skeleton className="h-16 w-full" />
@@ -220,7 +238,7 @@ export function PasskeyPage() {
             </ul>
           )}
           {!disabled ? (
-            <Button type="button" disabled={busy} onClick={register}>
+            <Button type="button" variant="brand" disabled={busy} onClick={register}>
               <PlusIcon className="size-4" />
               {t('passkey.add')}
             </Button>

@@ -1,6 +1,5 @@
-import { createRoute } from '@tanstack/react-router';
+import { createRoute, lazyRouteComponent } from '@tanstack/react-router';
 
-import { OauthApprovePage } from '../../modules/oauth-approve';
 import { rootRoute } from '../root';
 import { looseSearch } from '../search';
 
@@ -8,5 +7,5 @@ export const oauthApproveRoute = createRoute({
   getParentRoute: () => rootRoute,
   path: '/oauth2/approve',
   validateSearch: looseSearch,
-  component: OauthApprovePage
+  component: lazyRouteComponent(() => import('../../modules/oauth-approve'), 'OauthApprovePage')
 });
