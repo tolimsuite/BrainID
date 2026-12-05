@@ -6,8 +6,8 @@
         <if test="id != null and id != ''">
             and id = #{id}
         </if>
-        <if test="name != null and name != '' ">
-            and name like concat('%',#{name},'%')
+        <if test="orgName != null and orgName != '' ">
+            and orgname like concat('%',#{orgName},'%')
         </if>
         <if test="parentId != null and parentId != '' ">
             and parentid = #{parentId}
