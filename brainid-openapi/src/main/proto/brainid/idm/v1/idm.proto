@@ -1,0 +1,194 @@
+syntax = "proto3";
+
+package brainid.idm.v1;
+
+import "google/protobuf/empty.proto";
+import "google/protobuf/timestamp.proto";
+import "google/protobuf/wrappers.proto";
+
+option java_multiple_files = true;
+option java_package = "cn.tolim.brainid.openapi.grpc.v1";
+option java_outer_classname = "IdmProto";
+
+message Page {
+  int32 page = 1;
+  int32 size = 2;
+  int32 total_pages = 3;
+  int64 total_elements = 4;
+}
+
+message UserItem {
+  string id = 1;
+  string username = 2;
+  string display_name = 3;
+  string email = 4;
+  string mobile = 5;
+  string org_id = 6;
+  bool active = 7;
+  int32 status = 8;
+  google.protobuf.Timestamp created_date = 9;
+}
+
+message OrganizationItem {
+  string id = 1;
+  string name = 2;
+  string code = 3;
+  string parent_id = 4;
+  int32 status = 5;
+}
+
+message GroupItem {
+  string id = 1;
+  string name = 2;
+  string code = 3;
+  int32 status = 4;
+}
+
+message PolicyItem {
+  string id = 1;
+  string ptype = 2;
+  string v0 = 3;
+  string v1 = 4;
+  string v2 = 5;
+  string v3 = 6;
+  string v4 = 7;
+  string v5 = 8;
+  string condition_expr = 9;
+}
+
+message ListUsersRequest {
+  int32 page = 1;
+  int32 size = 2;
+  string user_name = 3;
+  string email = 4;
+  string mobile = 5;
+}
+
+message ListUsersResponse {
+  Page page = 1;
+  repeated UserItem items = 2;
+}
+
+message GetUserRequest {
+  string id = 1;
+}
+
+message CreateUserRequest {
+  string username = 1;
+  string password = 2;
+  string display_name = 3;
+  string email = 4;
+  string mobile = 5;
+  string org_id = 6;
+  bool active = 7;
+}
+
+message UpdateUserRequest {
+  string id = 1;
+  string display_name = 2;
+  string email = 3;
+  string mobile = 4;
+  string org_id = 5;
+  google.protobuf.BoolValue active = 6;
+}
+
+message DeleteUserRequest {
+  string id = 1;
+}
+
+message ListOrganizationsRequest {
+  int32 page = 1;
+  int32 size = 2;
+  string name = 3;
+}
+
+message ListOrganizationsResponse {
+  Page page = 1;
+  repeated OrganizationItem items = 2;
+}
+
+message GetOrganizationRequest {
+  string id = 1;
+}
+
+message CreateOrganizationRequest {
+  string name = 1;
+  string code = 2;
+  string parent_id = 3;
+}
+
+message UpdateOrganizationRequest {
+  string id = 1;
+  string name = 2;
+  string code = 3;
+  string parent_id = 4;
+  google.protobuf.BoolValue active = 5;
+}
+
+message DeleteOrganizationRequest {
+  string id = 1;
+}
+
+message ListGroupsRequest {
+  int32 page = 1;
+  int32 size = 2;
+  string name = 3;
+}
+
+message ListGroupsResponse {
+  Page page = 1;
+  repeated GroupItem items = 2;
+}
+
+message GetGroupRequest {
+  string id = 1;
+}
+
+message ListPoliciesRequest {
+  int32 page = 1;
+  int32 size = 2;
+  string ptype = 3;
+}
+
+message ListPoliciesResponse {
+  Page page = 1;
+  repeated PolicyItem items = 2;
+}
+
+message EnforcePolicyRequest {
+  string sub = 1;
+  string dom = 2;
+  string obj = 3;
+  string act = 4;
+  map<string, string> context = 5;
+}
+
+message EnforcePolicyResponse {
+  bool allowed = 1;
+}
+
+service UserService {
+  rpc ListUsers(ListUsersRequest) returns (ListUsersResponse);
+  rpc GetUser(GetUserRequest) returns (UserItem);
+  rpc CreateUser(CreateUserRequest) returns (UserItem);
+  rpc UpdateUser(UpdateUserRequest) returns (UserItem);
+  rpc DeleteUser(DeleteUserRequest) returns (google.protobuf.Empty);
+}
+
+service OrganizationService {
+  rpc ListOrganizations(ListOrganizationsRequest) returns (ListOrganizationsResponse);
+  rpc GetOrganization(GetOrganizationRequest) returns (OrganizationItem);
+  rpc CreateOrganization(CreateOrganizationRequest) returns (OrganizationItem);
+  rpc UpdateOrganization(UpdateOrganizationRequest) returns (OrganizationItem);
+  rpc DeleteOrganization(DeleteOrganizationRequest) returns (google.protobuf.Empty);
+}
+
+service GroupService {
+  rpc ListGroups(ListGroupsRequest) returns (ListGroupsResponse);
+  rpc GetGroup(GetGroupRequest) returns (GroupItem);
+}
+
+service PolicyService {
+  rpc ListPolicies(ListPoliciesRequest) returns (ListPoliciesResponse);
+  rpc EnforcePolicy(EnforcePolicyRequest) returns (EnforcePolicyResponse);
+}
