@@ -122,6 +122,14 @@
         id = #{id}
     </update>
 
+    <update id="advanceSharedCounter" parameterType="UserInfo">
+        update brainid_userinfo
+        set sharedcounter = (coalesce(nullif(sharedcounter, ''), '0')::bigint + 1)::text,
+            modifieddate = current_timestamp
+        where id = #{id}
+          and sharedcounter = #{sharedCounter}
+    </update>
+
     <update id="updateAppLoginPassword" parameterType="UserInfo">
         update brainid_userinfo set
         <if test="appLoginPassword != null">

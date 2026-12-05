@@ -72,6 +72,7 @@ CREATE TABLE brainid_apps
     logouturl      varchar(300)  DEFAULT NULL,
     logouttype     integer       DEFAULT NULL,
     instid         varchar(45)  NOT NULL,
+    orgid          varchar(45)   DEFAULT NULL,
     frequently     varchar(45)   DEFAULT 'no',
     resourcemgt    varchar(10)   DEFAULT 'n',
     openapiright   varchar(10)   DEFAULT 'read',
@@ -658,23 +659,6 @@ CREATE TABLE brainid_permission_role
     PRIMARY KEY (id)
 );
 
-DROP TABLE IF EXISTS brainid_register;
-CREATE TABLE brainid_register
-(
-    id           varchar(50) NOT NULL,
-    displayname  varchar(200) DEFAULT NULL,
-    workemail    varchar(100) DEFAULT NULL,
-    workphone    varchar(50)  DEFAULT NULL,
-    employees    integer      DEFAULT NULL,
-    instname     varchar(200) DEFAULT NULL,
-    status       integer      DEFAULT NULL,
-    createdby    varchar(50)  DEFAULT NULL,
-    createddate  timestamp    DEFAULT CURRENT_TIMESTAMP,
-    modifiedby   varchar(50)  DEFAULT NULL,
-    modifieddate timestamp    DEFAULT NULL,
-    PRIMARY KEY (id)
-);
-
 DROP TABLE IF EXISTS brainid_remember_me;
 CREATE TABLE brainid_remember_me
 (
@@ -994,6 +978,7 @@ CREATE TABLE brainid_userinfo
     description          varchar(400)  DEFAULT NULL,
     ldapdn               varchar(1000) DEFAULT NULL,
     instid               varchar(45)  NOT NULL,
+    orgid                varchar(45)   DEFAULT NULL,
     regionhistory        text,
     passwordhistory      text,
     PRIMARY KEY (id),
