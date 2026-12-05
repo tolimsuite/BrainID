@@ -55,6 +55,7 @@ dependencies {
     implementation libs.nimbus.jose.jwt
     implementation libs.commons.lang3
     implementation libs.jackson2.databind
+    implementation libs.swagger.annotations.jakarta
     runtimeOnly libs.postgresql
     runtimeOnly libs.spring.boot.starter.log4j2
 

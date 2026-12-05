@@ -1,0 +1,133 @@
+{
+  "app": {
+    "name": "BrainID",
+    "subtitle": "个人中心"
+  },
+  "common": {
+    "loading": "加载中…",
+    "retry": "重试",
+    "switchLanguage": "切换语言",
+    "save": "保存",
+    "delete": "删除",
+    "cancel": "取消",
+    "required": "此项为必填项"
+  },
+  "nav": {
+    "label": "个人中心",
+    "profile": "个人资料",
+    "password": "修改密码",
+    "mfa": "双因素认证",
+    "passkey": "Passkey",
+    "socials": "社交绑定"
+  },
+  "header": {
+    "logout": "退出登录"
+  },
+  "login": {
+    "redirecting": "正在跳转到登录页…",
+    "missing": "未配置登录地址",
+    "exchanging": "正在完成登录…",
+    "exchangeFailed": "登录失败",
+    "callbackMissing": "登录响应缺少票据",
+    "retry": "重试"
+  },
+  "forgot": {
+    "title": "找回密码",
+    "account": "账号",
+    "code": "验证码",
+    "newPassword": "新密码",
+    "confirmPassword": "确认密码",
+    "sendCode": "发送验证码",
+    "submit": "重置密码",
+    "success": "密码已重置，请重新登录",
+    "failed": "密码重置失败",
+    "sent": "如果账号存在，验证码已发送",
+    "mismatch": "两次输入的密码不一致"
+  },
+  "profile": {
+    "title": "个人资料",
+    "description": "你在所有应用中共享的账号信息。",
+    "displayName": "显示名称",
+    "nickName": "昵称",
+    "givenName": "名",
+    "familyName": "姓",
+    "webSite": "网站",
+    "locale": "区域",
+    "timeZone": "时区",
+    "preferredLanguage": "首选语言",
+    "saved": "个人资料已保存",
+    "failed": "个人资料保存失败"
+  },
+  "password": {
+    "title": "修改密码",
+    "description": "至少 8 个字符，并需符合密码策略。",
+    "oldPassword": "当前密码",
+    "newPassword": "新密码",
+    "confirmPassword": "确认新密码",
+    "submit": "修改密码",
+    "success": "密码已修改",
+    "failed": "密码修改失败",
+    "mismatch": "两次输入的密码不一致"
+  },
+  "mfa": {
+    "title": "双因素认证",
+    "description": "使用基于时间的一次性密码保护账号。",
+    "enabled": "已启用",
+    "disabled": "未配置",
+    "generate": "配置认证器",
+    "scanHint": "将密钥添加到认证器应用，然后输入六位验证码。",
+    "secret": "密钥",
+    "code": "验证码",
+    "bind": "验证并启用",
+    "disable": "停用",
+    "bound": "双因素认证已启用",
+    "unbound": "双因素认证已停用",
+    "invalid": "验证码不正确",
+    "failed": "双因素认证更新失败"
+  },
+  "passkey": {
+    "title": "Passkey",
+    "description": "使用设备绑定的凭据实现免密登录。",
+    "empty": "尚未注册 Passkey",
+    "add": "注册 Passkey",
+    "delete": "移除",
+    "created": "注册时间",
+    "lastUsed": "最近使用",
+    "unsupported": "当前浏览器不支持 Passkey",
+    "disabled": "Passkey 未启用",
+    "registered": "Passkey 注册成功",
+    "failed": "Passkey 注册失败",
+    "removed": "Passkey 已移除"
+  },
+  "socials": {
+    "title": "社交绑定",
+    "description": "绑定第三方账号以使用社交登录。",
+    "providers": "可用渠道",
+    "bindings": "已绑定",
+    "bind": "绑定",
+    "unbind": "解绑",
+    "empty": "暂无已绑定账号",
+    "bound": "账号已绑定",
+    "unbound": "账号已解绑",
+    "failed": "账号绑定失败"
+  },
+  "approval": {
+    "title": "授权应用",
+    "description": "请确认应用申请的权限。",
+    "scopes": "申请的权限范围",
+    "approve": "同意授权",
+    "deny": "拒绝",
+    "invalid": "授权请求无效或已过期"
+  },
+  "error": {
+    "title": "出错了",
+    "back": "返回",
+    "notFound": "页面不存在",
+    "badRequest": "请求无效",
+    "unauthorized": "请重新登录",
+    "forbidden": "无权访问",
+    "server": "服务器处理失败",
+    "unavailable": "服务不可用",
+    "unknown": "发生了未知错误"
+  }
+}

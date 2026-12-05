@@ -20,15 +20,14 @@ import { i18n, useI18n } from '../../i18n';
 import { findNavItem } from '../../navigation';
 import { authClient } from '../../utils/client';
 import { describeError } from '../../utils/errors';
-import { buildPortalCallbackUrl } from '../../utils/portal';
-import { buildSsoLogoutUrl } from '../../utils/sso';
+import { buildUserCenterCallbackUrl } from '../../utils/uc';
 import { MgptSidebar } from '../mgpt-sidebar';
 import { LocaleButton } from '../locale-button';
 
 export function MgptLayout() {
   const { t } = useI18n();
   const { session } = useSession();
-  const [openingPortal, setOpeningPortal] = useState(false);
+  const [openingUserCenter, setOpeningUserCenter] = useState(false);
   const pathname = useRouterState({ select: (state) => state.location.pathname });
   const activeItem = findNavItem(pathname);
 
@@ -41,18 +40,18 @@ export function MgptLayout() {
   const institutionName = session.user.instName || t('header.signedInAs');
   const activeTitle = activeItem ? t(activeItem.labelKey) : t('nav.dashboard');
 
-  async function handleOpenPortal() {
-    if (openingPortal) {
+  async function handleOpenUserCenter() {
+    if (openingUserCenter) {
       return;
     }
-    setOpeningPortal(true);
+    setOpeningUserCenter(true);
     try {
-      const congress = await authClient.createCongress('PORTAL');
-      window.location.assign(buildPortalCallbackUrl(congress));
+      const congress = await authClient.createCongress('UC');
+      window.location.assign(buildUserCenterCallbackUrl(congress));
     } catch (error) {
-      setOpeningPortal(false);
-      toast.error(describeError(error, i18n.t('header.portalOpenFailed')), {
-        id: 'portal-open',
+      setOpeningUserCenter(false);
+      toast.error(describeError(error, i18n.t('header.userCenterOpenFailed')), {
+        id: 'user-center-open',
         duration: 8000
       });
     }
@@ -64,7 +63,8 @@ export function MgptLayout() {
     } catch {
       toast.error(i18n.t('logout.failed'), { id: 'logout-error', duration: 8000 });
     } finally {
-      window.location.assign(buildSsoLogoutUrl() ?? '/login');
+      authClient.clear();
+      window.location.assign('/login');
     }
   }
 
@@ -75,8 +75,8 @@ export function MgptLayout() {
         displayName={displayName}
         initials={initials}
         institutionName={institutionName}
-        openingPortal={openingPortal}
-        onOpenPortal={() => void handleOpenPortal()}
+        openingUserCenter={openingUserCenter}
+        onOpenUserCenter={() => void handleOpenUserCenter()}
         onLogout={() => void handleLogout()}
       />
 

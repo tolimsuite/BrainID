@@ -1,5 +1,4 @@
 import { errorRoute } from './error';
-import { forgotPasswordRoute } from './forgot-password';
 import { indexRoute } from './index';
 import { loginRoute } from './login';
 import { loginHandoffRoute } from './login-handoff';
@@ -14,7 +13,6 @@ export const routeTree = rootRoute.addChildren([
   loginRoute,
   loginHandoffRoute,
   mfaRoute,
-  forgotPasswordRoute,
   trustRoute,
   socialCallbackRoute,
   logoutRoute,

@@ -1,33 +1,108 @@
-import { useEffect, useRef } from 'react';
+import { useCallback, useEffect, useState, type FormEvent } from 'react';
 
 import { useNavigate } from '@tanstack/react-router';
 
-import { Loader2Icon } from 'lucide-react';
+import { Loader2Icon, RefreshCwIcon } from 'lucide-react';
+
+import type { BrainIdManagementLoginOptions } from '@brainid/authentication';
+import {
+  Button,
+  Field,
+  FieldGroup,
+  FieldLabel,
+  Input,
+  toast
+} from '@brainid/share-ui';
 
 import { Brand } from '../../components/brand';
 import { LocaleButton } from '../../components/locale-button';
 import { useSession } from '../../context/session';
 import { useI18n } from '../../i18n';
-import { buildSsoLoginUrl } from '../../utils/sso';
+import { authClient } from '../../utils/client';
+import { describeError } from '../../utils/errors';
+
+type CaptchaImage = { state: string; image: string };
+type Message<T> = { code: number; message?: string; data?: T };
+
+const CAPTCHA_ENDPOINT = '/apis/brainid.tolim.cn/v1alpha1/captcha';
 
 export function LoginPage() {
   const { t } = useI18n();
-  const { session } = useSession();
+  const { session, setSession } = useSession();
   const navigate = useNavigate();
-  const redirecting = useRef(false);
-  const ssoLoginUrl = buildSsoLoginUrl();
+  const [options, setOptions] = useState<BrainIdManagementLoginOptions | null>(null);
+  const [captchaImage, setCaptchaImage] = useState<CaptchaImage | null>(null);
+  const [username, setUsername] = useState('');
+  const [password, setPassword] = useState('');
+  const [captcha, setCaptcha] = useState('');
+  const [submitting, setSubmitting] = useState(false);
 
   useEffect(() => {
     if (session) {
       void navigate({ to: '/dashboard', replace: true });
+    }
+  }, [navigate, session]);
+
+  useEffect(() => {
+    void authClient
+      .loginOptions()
+      .then(setOptions)
+      .catch((error) => {
+        toast.error(describeError(error, t('login.signInFailed')), {
+          id: 'login-options'
+        });
+      });
+  }, [t]);
+
+  const loadCaptcha = useCallback(async () => {
+    if (!options) {
       return;
     }
-    if (!ssoLoginUrl || redirecting.current) {
+    try {
+      const response = await authClient.http.get<Message<CaptchaImage>>(CAPTCHA_ENDPOINT, {
+        params: { captcha: options.captcha, state: options.state }
+      });
+      if (response.data.code === 0 && response.data.data) {
+        setCaptchaImage(response.data.data);
+        setCaptcha('');
+      }
+    } catch (error) {
+      toast.error(describeError(error, t('login.signInFailed')), {
+        id: 'login-captcha'
+      });
+    }
+  }, [options, t]);
+
+  useEffect(() => {
+    void loadCaptcha();
+  }, [loadCaptcha]);
+
+  async function submit(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    if (submitting || !options) {
       return;
     }
-    redirecting.current = true;
-    window.location.replace(ssoLoginUrl);
-  }, [navigate, session, ssoLoginUrl]);
+    setSubmitting(true);
+    try {
+      const next = await authClient.signIn({
+        username,
+        password,
+        captcha,
+        state: captchaImage?.state ?? options.state,
+        authType: 'normal'
+      });
+      setSession(next);
+      await navigate({ to: '/dashboard', replace: true });
+    } catch (error) {
+      toast.error(describeError(error, t('login.signInFailed')), {
+        id: 'login-submit',
+        duration: 8000
+      });
+      await loadCaptcha();
+    } finally {
+      setSubmitting(false);
+    }
+  }
 
   return (
     <div className="flex min-h-svh flex-col bg-muted/40">
@@ -36,15 +111,73 @@ export function LoginPage() {
         <LocaleButton />
       </header>
 
-      <main className="flex flex-1 flex-col items-center justify-center gap-3 px-6 pb-20 text-center">
-        {ssoLoginUrl ? (
-          <>
-            <Loader2Icon className="size-6 animate-spin text-muted-foreground" />
-            <p className="text-sm text-muted-foreground">{t('login.redirecting')}</p>
-          </>
-        ) : (
-          <p className="max-w-sm text-sm text-destructive">{t('login.ssoMissing')}</p>
-        )}
+      <main className="flex flex-1 items-start justify-center px-6 pb-20">
+        <div className="w-full max-w-sm rounded-xl border border-border bg-card p-8 shadow-sm">
+          <h1 className="text-center text-lg font-semibold">{t('login.title')}</h1>
+          {options?.inst ? (
+            <p className="mt-1 text-center text-xs text-muted-foreground">
+              {options.inst.name}
+            </p>
+          ) : null}
+          <form onSubmit={submit} className="mt-6 space-y-4">
+            <FieldGroup className="space-y-4">
+              <Field>
+                <FieldLabel htmlFor="mgpt-username">{t('login.username')}</FieldLabel>
+                <Input
+                  id="mgpt-username"
+                  autoComplete="username"
+                  value={username}
+                  onChange={(event) => setUsername(event.target.value)}
+                  required
+                />
+              </Field>
+              <Field>
+                <FieldLabel htmlFor="mgpt-password">{t('login.password')}</FieldLabel>
+                <Input
+                  id="mgpt-password"
+                  type="password"
+                  autoComplete="current-password"
+                  value={password}
+                  onChange={(event) => setPassword(event.target.value)}
+                  required
+                />
+              </Field>
+              {options && options.captcha !== 'NONE' ? (
+                <Field>
+                  <FieldLabel htmlFor="mgpt-captcha">{t('login.captcha')}</FieldLabel>
+                  <div className="flex items-center gap-2">
+                    <Input
+                      id="mgpt-captcha"
+                      value={captcha}
+                      onChange={(event) => setCaptcha(event.target.value)}
+                      required
+                    />
+                    <Button
+                      type="button"
+                      variant="ghost"
+                      size="icon"
+                      aria-label={t('login.captchaRefresh')}
+                      onClick={() => void loadCaptcha()}
+                    >
+                      <RefreshCwIcon className="size-4" />
+                    </Button>
+                  </div>
+                  {captchaImage ? (
+                    <img
+                      src={captchaImage.image}
+                      alt=""
+                      className="mt-2 h-11 w-full rounded-md border border-border bg-white object-contain"
+                    />
+                  ) : null}
+                </Field>
+              ) : null}
+            </FieldGroup>
+            <Button type="submit" className="w-full" disabled={submitting}>
+              {submitting ? <Loader2Icon className="size-4 animate-spin" /> : null}
+              {t('login.signIn')}
+            </Button>
+          </form>
+        </div>
       </main>
     </div>
   );

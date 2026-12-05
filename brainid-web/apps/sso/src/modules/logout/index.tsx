@@ -9,7 +9,7 @@ import { authClient } from '../../utils/client';
 import { useSession } from '../../context/session';
 import { StatusLayout } from '../../components/status-layout';
 import { useI18n } from '../../i18n';
-import { portalHomeUrl } from '../../utils/portal';
+import { ucHomeUrl } from '../../utils/uc';
 
 type LogoutStatus = 'processing' | 'done' | 'failed';
 
@@ -29,7 +29,7 @@ export function LogoutPage() {
         if (active) {
           clear();
           setStatus('done');
-          const target = new URL(portalHomeUrl());
+          const target = new URL(ucHomeUrl());
           target.searchParams.set('signedOut', '1');
           window.location.assign(target.toString());
         }

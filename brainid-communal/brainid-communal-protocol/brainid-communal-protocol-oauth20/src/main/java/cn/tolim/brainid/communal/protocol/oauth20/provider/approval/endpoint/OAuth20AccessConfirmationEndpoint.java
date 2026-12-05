@@ -21,6 +21,7 @@ import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Qualifier;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Controller;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.RequestMapping;
@@ -54,6 +55,9 @@ public class OAuth20AccessConfirmationEndpoint {
     @Autowired
     @Qualifier("oauth20ApprovalStore")
     private ApprovalStore approvalStore;
+
+    @Value("${brainid.server.uc.uri:}")
+    private String ucUri;
 
     @RequestMapping(OAuth2Constants.ENDPOINT.ENDPOINT_APPROVAL_CONFIRM)
     public ModelAndView getAccessConfirmation(
@@ -90,7 +94,9 @@ public class OAuth20AccessConfirmationEndpoint {
         ModelAndView modelAndView = new ModelAndView("authorize/oauth_access_confirmation");
         _logger.trace("Confirmation details for keys {}", model.keySet());
 
-        model.put("authorizeApproveUri", applicationConfig.getFrontendUri() + "/#/authz/oauth2approve");
+        model.put("authorizeApproveUri", (ucUri == null || ucUri.isBlank()
+                ? applicationConfig.getFrontendUri()
+                : ucUri) + "/oauth2/approve");
         model.put("approvalAction", OAuth2Constants.ENDPOINT.ENDPOINT_AUTHORIZE + "/approval");
 
         modelAndView.addObject("model", model);

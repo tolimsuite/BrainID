@@ -3,7 +3,6 @@ import {
   BlocksIcon,
   Building2Icon,
   CableIcon,
-  DatabaseIcon,
   FileTextIcon,
   FileClockIcon,
   FingerprintIcon,
@@ -33,7 +32,6 @@ export type NavPath =
   | '/applications'
   | '/roles'
   | '/permissions'
-  | '/data-policies'
   | '/access'
   | '/sessions'
   | '/settings'
@@ -93,8 +91,7 @@ export const NAV_SECTIONS: readonly NavSection[] = [
         icon: KeyRoundIcon,
         items: [
           { to: '/roles', labelKey: 'nav.roles', icon: ShieldCheckIcon },
-          { to: '/permissions', labelKey: 'nav.permissions', icon: KeyRoundIcon },
-          { to: '/data-policies', labelKey: 'nav.dataPolicies', icon: DatabaseIcon }
+          { to: '/permissions', labelKey: 'nav.permissions', icon: KeyRoundIcon }
         ]
       },
       {

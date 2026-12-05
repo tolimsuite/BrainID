@@ -12,7 +12,6 @@
     "build:api-client": "npm run build --workspace @brainid/api-client",
     "dev:sso": "npm run dev --workspace @brainid/sso",
     "dev:mgpt": "npm run dev --workspace @brainid/mgpt",
-    "dev:portal": "npm run dev --workspace @brainid/portal",
     "lint": "eslint .",
     "lint:fix": "eslint . --fix",
     "format": "prettier --write .",
@@ -21,7 +20,8 @@
     "test:e2e": "playwright test",
     "test:e2e:list": "playwright test --list",
     "typecheck": "npm run typecheck --workspaces --if-present && tsc --noEmit -p tsconfig.json",
-    "mock:api": "node ./scripts/mock-api.mjs"
+    "mock:api": "node ./scripts/mock-api.mjs",
+    "dev:uc": "npm run dev --workspace @brainid/uc"
   },
   "devDependencies": {
     "@eslint/js": "^10.0.1",

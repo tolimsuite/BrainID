@@ -50,8 +50,8 @@ describe('login redirect', () => {
 });
 
 describe('congress audience', () => {
-  it('defaults sign-ins without a redirect target to the portal audience', () => {
-    expect(resolveCongressAudience('', false)).toBe('PORTAL');
+  it('defaults sign-ins without a redirect target to the user center audience', () => {
+    expect(resolveCongressAudience('', false)).toBe('UC');
   });
 
   it('defaults redirect handoffs without an explicit audience to management', () => {
@@ -61,7 +61,7 @@ describe('congress audience', () => {
   });
 
   it('honors an explicit audience', () => {
-    expect(resolveCongressAudience('?audience=PORTAL', true)).toBe('PORTAL');
+    expect(resolveCongressAudience('?audience=UC', true)).toBe('UC');
     expect(resolveCongressAudience('?audience=MANAGEMENT', true)).toBe('MANAGEMENT');
   });
 });

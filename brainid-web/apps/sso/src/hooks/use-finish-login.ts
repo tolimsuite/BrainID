@@ -8,7 +8,7 @@ import { useSession } from '../context/session';
 import { i18n } from '../i18n';
 import { errorStatus } from '../utils/errors';
 import { redirectWithCongress } from '../utils/handoff';
-import { buildPortalCallbackUrl } from '../utils/portal';
+import { buildUcCallbackUrl } from '../utils/uc';
 import {
   allowedRedirectOrigins,
   resolveCongressAudience,
@@ -53,7 +53,7 @@ export function useFinishLogin() {
         return;
       }
 
-      const target = resolution.status === 'ok' ? resolution.target : buildPortalCallbackUrl();
+      const target = resolution.status === 'ok' ? resolution.target : buildUcCallbackUrl();
       const audience = resolveCongressAudience(effectiveSearch, resolution.status !== 'missing');
       const handoff =
         resolution.status === 'missing' ||

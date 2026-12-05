@@ -1,0 +1,133 @@
+{
+  "app": {
+    "name": "BrainID",
+    "subtitle": "User Center"
+  },
+  "common": {
+    "loading": "Loading…",
+    "retry": "Retry",
+    "switchLanguage": "Switch language",
+    "save": "Save",
+    "delete": "Delete",
+    "cancel": "Cancel",
+    "required": "This field is required"
+  },
+  "nav": {
+    "label": "Personal center",
+    "profile": "Profile",
+    "password": "Password",
+    "mfa": "Two-factor",
+    "passkey": "Passkeys",
+    "socials": "Linked accounts"
+  },
+  "header": {
+    "logout": "Sign out"
+  },
+  "login": {
+    "redirecting": "Redirecting to sign-in…",
+    "missing": "Sign-in is not configured",
+    "exchanging": "Completing sign-in…",
+    "exchangeFailed": "Sign-in failed",
+    "callbackMissing": "The sign-in response is missing a ticket",
+    "retry": "Try again"
+  },
+  "forgot": {
+    "title": "Reset password",
+    "account": "Account",
+    "code": "Verification code",
+    "newPassword": "New password",
+    "confirmPassword": "Confirm password",
+    "sendCode": "Send code",
+    "submit": "Reset password",
+    "success": "Password reset. Please sign in again.",
+    "failed": "Unable to reset the password",
+    "sent": "If the account exists, a verification code has been sent",
+    "mismatch": "The passwords do not match"
+  },
+  "profile": {
+    "title": "Profile",
+    "description": "Your account information used across all applications.",
+    "displayName": "Display name",
+    "nickName": "Nickname",
+    "givenName": "Given name",
+    "familyName": "Family name",
+    "webSite": "Website",
+    "locale": "Locale",
+    "timeZone": "Time zone",
+    "preferredLanguage": "Preferred language",
+    "saved": "Profile saved",
+    "failed": "Unable to save the profile"
+  },
+  "password": {
+    "title": "Change password",
+    "description": "Use at least eight characters and follow the password policy.",
+    "oldPassword": "Current password",
+    "newPassword": "New password",
+    "confirmPassword": "Confirm password",
+    "submit": "Change password",
+    "success": "Password changed",
+    "failed": "Unable to change the password",
+    "mismatch": "The passwords do not match"
+  },
+  "mfa": {
+    "title": "Two-factor authentication",
+    "description": "Protect your account with a time-based one-time password.",
+    "enabled": "Enabled",
+    "disabled": "Not configured",
+    "generate": "Set up authenticator",
+    "scanHint": "Add this secret to your authenticator app, then enter the six-digit code.",
+    "secret": "Secret",
+    "code": "Verification code",
+    "bind": "Verify and enable",
+    "disable": "Disable",
+    "bound": "Two-factor authentication enabled",
+    "unbound": "Two-factor authentication disabled",
+    "invalid": "The verification code is invalid",
+    "failed": "Unable to update two-factor authentication"
+  },
+  "passkey": {
+    "title": "Passkeys",
+    "description": "Sign in without a password using device-bound credentials.",
+    "empty": "No passkeys registered",
+    "add": "Register passkey",
+    "delete": "Remove",
+    "created": "Registered",
+    "lastUsed": "Last used",
+    "unsupported": "Passkeys are not available in this browser",
+    "disabled": "Passkeys are not enabled",
+    "registered": "Passkey registered",
+    "failed": "Unable to register the passkey",
+    "removed": "Passkey removed"
+  },
+  "socials": {
+    "title": "Linked accounts",
+    "description": "Connect third-party accounts for social sign-in.",
+    "providers": "Available providers",
+    "bindings": "Connected",
+    "bind": "Connect",
+    "unbind": "Disconnect",
+    "empty": "No connected accounts",
+    "bound": "Account connected",
+    "unbound": "Account disconnected",
+    "failed": "Unable to connect the account"
+  },
+  "approval": {
+    "title": "Authorize application",
+    "description": "Review the permissions requested by the application.",
+    "scopes": "Requested scopes",
+    "approve": "Approve",
+    "deny": "Deny",
+    "invalid": "The authorization request is invalid or expired"
+  },
+  "error": {
+    "title": "Something went wrong",
+    "back": "Back",
+    "notFound": "Page not found",
+    "badRequest": "The request is invalid",
+    "unauthorized": "Please sign in again",
+    "forbidden": "Access is denied",
+    "server": "The server failed to process the request",
+    "unavailable": "The service is unavailable",
+    "unknown": "An unexpected error occurred"
+  }
+}

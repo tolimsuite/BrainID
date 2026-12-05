@@ -6,16 +6,16 @@ import { defineConfig, loadEnv } from 'vite';
 const appDir = fileURLToPath(new URL('.', import.meta.url));
 
 function validateProductionEnv(env: Record<string, string>): void {
-  const portalUrl = (env.VITE_PORTAL_URL ?? '').trim();
-  if (!portalUrl) {
+  const ucUrl = (env.VITE_UC_URL ?? '').trim();
+  if (!ucUrl) {
     throw new Error(
-      'VITE_PORTAL_URL is required for a production build of the SSO portal. ' +
-        'Set it to the application portal origin so sign-ins without a redirect target can ' +
-        'hand off to the portal, for example https://portal.example.com.'
+      'VITE_UC_URL is required for a production build of the SSO. ' +
+        'Set it to the user center origin so sign-ins without a redirect target can ' +
+        'hand off to the user center, for example https://uc.example.com.'
     );
   }
   try {
-    const parsed = new URL(portalUrl);
+    const parsed = new URL(ucUrl);
     const valid =
       (parsed.protocol === 'https:' || parsed.protocol === 'http:') &&
       parsed.pathname === '/' &&
@@ -26,7 +26,7 @@ function validateProductionEnv(env: Record<string, string>): void {
     }
   } catch {
     throw new Error(
-      'VITE_PORTAL_URL must be an origin such as https://portal.example.com so the ' +
+      'VITE_UC_URL must be an origin such as https://uc.example.com so the ' +
         '/login/callback handoff target can be built.'
     );
   }
@@ -38,7 +38,7 @@ function validateProductionEnv(env: Record<string, string>): void {
     .filter(Boolean);
   if (origins.length === 0) {
     throw new Error(
-      'VITE_ALLOWED_REDIRECT_ORIGINS is required for a production build of the SSO portal. ' +
+      'VITE_ALLOWED_REDIRECT_ORIGINS is required for a production build of the SSO. ' +
         'Set a comma-separated list of trusted redirect origins and include the management ' +
         'console origin, for example https://sso.example.com,https://mgpt.example.com.'
     );

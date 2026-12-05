@@ -1,18 +1,18 @@
 import { expect, test, type Page } from '@playwright/test';
 
 const baseUrl = process.env.E2E_MGPT_BASE_URL;
-const portalBaseUrl = process.env.E2E_PORTAL_BASE_URL ?? 'http://localhost:4202';
+const ucBaseUrl = process.env.E2E_UC_BASE_URL ?? 'http://localhost:4202';
 
-function isPortalUrl(url: URL): boolean {
-  const portal = new URL(portalBaseUrl);
+function isUcUrl(url: URL): boolean {
+  const uc = new URL(ucBaseUrl);
   return (
-    url.origin === portal.origin && (url.pathname === '/login/callback' || url.pathname === '/')
+    url.origin === uc.origin &&
+    (url.pathname === '/login/callback' || url.pathname === '/profile')
   );
 }
 
 async function signInThroughSso(page: Page) {
-  await page.goto(baseUrl!);
-  await expect(page).toHaveURL(/localhost:4200\/login/);
+  await page.goto(`${baseUrl!}/login`);
   await page.getByLabel('Username').fill('demo');
   await page.getByLabel('Password').fill('secret');
   await page.getByRole('button', { name: 'Sign in' }).click();
@@ -61,7 +61,7 @@ test.describe('management console skeleton', () => {
     }
   });
 
-  test('signs in through the SSO portal and opens a management module', async ({ page }) => {
+  test('signs in locally and opens a management module', async ({ page }) => {
     await signInThroughSso(page);
     await expect(page.getByRole('heading', { name: 'Dashboard' })).toBeVisible();
     await expect(page.getByText('Total users')).toBeVisible();
@@ -81,25 +81,24 @@ test.describe('management console skeleton', () => {
 
     await page.getByRole('button', { name: /演示账号/ }).click();
     await page.getByRole('menuitem', { name: 'Sign out' }).click();
-    await expect(page).toHaveURL((url) => isPortalUrl(url) && url.pathname === '/');
+    await expect(page).toHaveURL(/localhost:4201\/login$/);
   });
 
-  test('opens the application portal without signing in again', async ({ page }) => {
+  test('opens the user center without signing in again', async ({ page }) => {
     await signInThroughSso(page);
 
     await page.getByRole('button', { name: /演示账号/ }).click();
-    await page.getByRole('menuitem', { name: 'Application portal' }).click();
+    await page.getByRole('menuitem', { name: 'User center' }).click();
 
-    await expect(page).toHaveURL((url) => isPortalUrl(url) && url.pathname === '/');
-    await expect(page.getByRole('heading', { name: 'Welcome back, 演示账号' })).toBeVisible();
+    await expect(page).toHaveURL((url) => isUcUrl(url) && url.pathname === '/profile');
+    await expect(page.getByRole('heading', { name: /Profile|个人资料/ })).toBeVisible();
   });
 
-  test('completes a social login through the SSO portal', async ({ page }) => {
-    await page.goto(baseUrl!);
-    await expect(page).toHaveURL(/localhost:4200\/login/);
+  test('completes a social login through unified sign-in', async ({ page }) => {
+    await page.goto(`${process.env.E2E_BASE_URL ?? 'http://localhost:4200'}/login`);
     await page.getByRole('button', { name: 'WeCom' }).click();
-    await expect(page).toHaveURL(/localhost:4201\/dashboard$/);
-    await expect(page.getByRole('heading', { name: 'Dashboard' })).toBeVisible();
+    await expect(page).toHaveURL((url) => isUcUrl(url) && url.pathname === '/profile');
+    await expect(page.getByRole('heading', { name: /Profile|个人资料/ })).toBeVisible();
   });
 
   test('keeps the session after a page reload', async ({ page }) => {
@@ -186,7 +185,7 @@ test.describe('management console skeleton', () => {
     await page.getByLabel('Username').fill('demo');
     await page.getByLabel('Password').fill('secret');
     await page.getByRole('button', { name: 'Sign in' }).click();
-    await expect(page).toHaveURL((url) => isPortalUrl(url));
+    await expect(page).toHaveURL((url) => isUcUrl(url));
     expect(qrRequests).toHaveLength(0);
   });
 
@@ -268,7 +267,7 @@ test.describe('management console skeleton', () => {
     });
 
     await page.goto('http://localhost:4200/logout');
-    await expect(page).toHaveURL((url) => isPortalUrl(url) && url.pathname === '/');
+    await expect(page).toHaveURL((url) => isUcUrl(url) && url.pathname === '/');
     expect(calls).toBeGreaterThan(0);
   });
 
@@ -731,48 +730,6 @@ test.describe('management console skeleton', () => {
     await expect(
       page.getByText(/The page does not exist or has been removed|页面不存在或已被移除/)
     ).toBeVisible();
-  });
-
-  test('loads the data policies from the mock api', async ({ page }) => {
-    await signInThroughSso(page);
-    await page.goto(`${baseUrl}/data-policies`);
-    await expect(page.getByRole('heading', { name: /Data Policies|数据策略/ })).toBeVisible();
-    await page.getByRole('combobox').first().click();
-    await page.getByRole('option', { name: 'Order Center' }).click();
-    await expect(page.getByText('orders', { exact: true }).first()).toBeVisible();
-    await page.getByRole('button', { name: /New policy|新建策略/ }).click();
-    await expect(page.getByText(/New data policy|新建数据策略/).first()).toBeVisible();
-    await page.screenshot({ path: 'test-results/mgpt-data-policies.png', fullPage: true });
-
-    await page.getByLabel(/Dataset|数据集/).fill('orders_archive');
-    await page.getByRole('dialog').getByRole('combobox').nth(1).click();
-    await page.getByRole('option', { name: '研发团队' }).click();
-    await page.getByRole('button', { name: /^(Save|保存)$/ }).click();
-    await expect(page.getByText(/Data policy created|数据策略已创建/)).toBeVisible();
-    await expect(page.getByText('orders_archive').first()).toBeVisible();
-  });
-
-  test('keeps the data policy dialog inside a short viewport', async ({ page }) => {
-    await page.setViewportSize({ width: 900, height: 420 });
-    await signInThroughSso(page);
-    await page.goto(`${baseUrl}/data-policies`);
-    await expect(page.getByRole('heading', { name: /Data Policies|数据策略/ })).toBeVisible();
-    await page.getByRole('button', { name: /New policy|新建策略/ }).click();
-
-    const dialog = page.getByRole('dialog');
-    await expect(dialog).toBeVisible();
-    const box = await dialog.boundingBox();
-    expect(box).not.toBeNull();
-    expect(box!.y).toBeGreaterThanOrEqual(0);
-    expect(box!.y + box!.height).toBeLessThanOrEqual(421);
-
-    await dialog
-      .locator('form > div')
-      .first()
-      .evaluate((node) => {
-        node.scrollTop = node.scrollHeight;
-      });
-    await page.screenshot({ path: 'test-results/mgpt-data-policies-dialog-compact.png' });
   });
 
   test('opens the sidebar navigation on a narrow viewport', async ({ page }) => {
