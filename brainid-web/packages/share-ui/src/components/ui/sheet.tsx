@@ -37,12 +37,14 @@ function SheetContent({
   children,
   side = 'right',
   showCloseButton = true,
+  closeLabel = 'Close',
   ...props
 }: Omit<React.ComponentProps<typeof SheetPrimitive.DialogContent>, 'children'> & {
   children?: React.ReactNode;
 } & {
   side?: 'top' | 'right' | 'bottom' | 'left';
   showCloseButton?: boolean;
+  closeLabel?: string;
 }) {
   return (
     <>
@@ -61,7 +63,7 @@ function SheetContent({
             render={<Button variant="ghost" className="absolute top-3 right-3" size="icon-sm" />}
           >
             <XIcon />
-            <span className="sr-only">Close</span>
+            <span className="sr-only">{closeLabel}</span>
           </SheetPrimitive.DialogClose>
         )}
       </SheetPrimitive.DialogContent>

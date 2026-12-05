@@ -10,7 +10,8 @@ describe('NavigationProgress', () => {
     expect(markup).toContain('role="progressbar"');
     expect(markup).toContain('data-slot="navigation-progress"');
     expect(markup).toContain('aria-valuenow="12"');
-    expect(markup).toContain('scaleX(0.12)');
+    expect(markup).toContain('origin-left');
+    expect(markup).toContain('bg-primary');
   });
 
   it('renders nothing while idle', () => {

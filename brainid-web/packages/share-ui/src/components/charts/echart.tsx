@@ -25,7 +25,7 @@ export function EChart({ option, ariaLabel, className }: EChartProps) {
     if (!container) return;
 
     let disposed = false;
-    let echarts: typeof import('echarts') | null = null;
+    let echarts: typeof import('../../lib/echarts').echarts | null = null;
     let resizeObserver: ResizeObserver | null = null;
     let themeObserver: MutationObserver | null = null;
     let dark = document.documentElement.classList.contains('dark');
@@ -64,9 +64,9 @@ export function EChart({ option, ariaLabel, className }: EChartProps) {
 
     motionQuery.addEventListener('change', handleMotionChange);
 
-    void import('echarts').then((module) => {
+    void import('../../lib/echarts').then((module) => {
       if (disposed) return;
-      echarts = module;
+      echarts = module.echarts;
       mount();
       themeObserver = new MutationObserver(handleThemeChange);
       themeObserver.observe(document.documentElement, {
