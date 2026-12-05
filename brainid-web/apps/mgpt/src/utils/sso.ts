@@ -1,13 +1,30 @@
 const DEV_SSO_LOGIN_URL = 'http://localhost:4200/login';
 
-export function buildSsoLoginUrl(): string | null {
+function ssoLoginUrl(): URL | null {
   const configured = import.meta.env.VITE_SSO_LOGIN_URL;
   const base = configured ?? (import.meta.env.DEV ? DEV_SSO_LOGIN_URL : null);
-  if (!base) {
+  return base ? new URL(base, window.location.origin) : null;
+}
+
+export function buildSsoLoginUrl(): string | null {
+  const url = ssoLoginUrl();
+  if (!url) {
     return null;
   }
-  const url = new URL(base, window.location.origin);
   url.searchParams.set('redirect_uri', `${window.location.origin}/login/callback`);
   url.searchParams.set('handoff', 'congress');
+  url.searchParams.set('audience', 'MANAGEMENT');
+  return url.toString();
+}
+
+export function buildSsoLogoutUrl(): string | null {
+  const url = ssoLoginUrl();
+  if (!url) {
+    return null;
+  }
+  const logoutPath = url.pathname.replace(/\/login\/?$/, '/logout');
+  url.pathname = logoutPath === url.pathname ? '/logout' : logoutPath;
+  url.search = '';
+  url.hash = '';
   return url.toString();
 }

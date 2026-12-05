@@ -9,7 +9,11 @@ import { i18n } from '../i18n';
 import { errorStatus } from '../utils/errors';
 import { redirectWithCongress } from '../utils/handoff';
 import { buildPortalCallbackUrl } from '../utils/portal';
-import { allowedRedirectOrigins, resolveLoginRedirect } from '../utils/redirect';
+import {
+  allowedRedirectOrigins,
+  resolveCongressAudience,
+  resolveLoginRedirect
+} from '../utils/redirect';
 
 let lastAssignedTarget: string | null = null;
 
@@ -39,13 +43,18 @@ export function useFinishLogin() {
       if (resolution.status === 'untrusted') {
         navigate({
           to: '/error',
-          search: { code: '400', message: i18n.t('login.untrustedRedirect') },
+          search: {
+            code: '400',
+            message: i18n.t('login.untrustedRedirect'),
+            reason: 'untrustedRedirect'
+          },
           replace: true
         });
         return;
       }
 
       const target = resolution.status === 'ok' ? resolution.target : buildPortalCallbackUrl();
+      const audience = resolveCongressAudience(effectiveSearch, resolution.status !== 'missing');
       const handoff =
         resolution.status === 'missing' ||
         new URLSearchParams(effectiveSearch).get('handoff') === 'congress';
@@ -71,14 +80,15 @@ export function useFinishLogin() {
         return;
       }
       try {
-        await redirectWithCongress(target);
+        await redirectWithCongress(target, audience);
       } catch (error) {
         lastAssignedTarget = null;
         navigate({
           to: '/login/handoff',
           search: {
             target,
-            reason: errorStatus(error) === 403 ? 'forbidden' : 'failed'
+            reason: errorStatus(error) === 403 ? 'forbidden' : 'failed',
+            audience
           },
           replace: true
         });
