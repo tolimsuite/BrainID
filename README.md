@@ -193,7 +193,7 @@ Vite reads configuration from the environment or `brainid-web/apps/*/.env.local`
 | Variable | App | Required | Purpose |
 | --- | --- | --- | --- |
 | `VITE_SSO_LOGIN_URL` | management console, portal | production build | Absolute SSO login page, e.g. `https://sso.example.com/login`. Development falls back to `http://localhost:4200/login`. |
-| `VITE_PORTAL_URL` | SSO portal | production build | Portal origin, e.g. `https://portal.example.com`. Sign-ins without a redirect target hand off to `<origin>/login/callback`; the origin is also trusted for redirects. Development falls back to `http://localhost:4202`. |
+| `VITE_PORTAL_URL` | SSO portal, management console | production build | Portal origin, e.g. `https://portal.example.com`. The SSO app uses it for sign-ins without a redirect target; the management console uses it for its portal entry. The origin is also trusted for redirects. Development falls back to `http://localhost:4202`. |
 | `VITE_MGPT_URL` | portal | production build | Management console URL, e.g. `https://mgpt.example.com`. Development falls back to `http://localhost:4201`. |
 | `VITE_ALLOWED_REDIRECT_ORIGINS` | SSO portal | production build | Comma-separated redirect origins, e.g. `https://sso.example.com,https://mgpt.example.com`. It must include the management console origin so `redirect_uri=https://mgpt.example.com/login/callback` is accepted. Same-origin redirects and the portal origin are always allowed. |
 | `VITE_API_PROXY_TARGET` | all three | no | Dev-server proxy target for `/apis`; defaults to `http://localhost:9000`. |
@@ -204,6 +204,12 @@ blocked.
 
 After sign-in, the SSO portal redirects to the requested application when the login request carries
 a `redirect_uri`; otherwise it hands off to the portal homepage with a one-time congress ticket.
+
+The application portal is available to every authenticated user. Administrators also see the
+management console in the portal and can open it without signing in again; the console can open the
+portal the same way. Both directions use an audience-bound congress tied to the current session, so
+the portal audience cannot be exchanged for a management token. Signing out from either application
+goes through the SSO logout route, clears remember-me, and returns to the portal.
 
 The SSO portal treats the login capability fields returned by `/sign/login/get` (`mfaEnabled`,
 `phoneLoginEnabled`, `qrEnabled`, `socialProviders`) as fail-closed: when a field is missing, that
