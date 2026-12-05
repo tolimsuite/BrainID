@@ -1,0 +1,6 @@
+.env
+secrets/
+database/init/*.sql
+database/seed-admin.sql
+database/init/*.sql.gz
+database/init/*.sh
