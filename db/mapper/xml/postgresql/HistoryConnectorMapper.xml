@@ -11,8 +11,8 @@
             and conName = #{conName}
         </if>
 
-        <if test="conType != null and conType != ''">
-            and conType = #{conType}
+        <if test="topic != null and topic != ''">
+            and topic = #{topic}
         </if>
 
         <if test="sourceId != null and sourceId != ''">
