@@ -74,6 +74,7 @@ services:
       BRAINID_AUTHZ_URI: ${SSO_PUBLIC_URL:?SSO_PUBLIC_URL is required}
       BRAINID_OIDC_ISSUER: ${SSO_PUBLIC_URL:?SSO_PUBLIC_URL is required}
       BRAINID_MGPT_EXTERNAL_URI: ${MGPT_PUBLIC_URL:?MGPT_PUBLIC_URL is required}
+      UC_URI: ${UC_PUBLIC_URL:?UC_PUBLIC_URL is required}
       BRAINID_JWKS_LOCATION: /run/secrets/oauth-jwks
       SAML_ENABLED: "false"
     secrets:
