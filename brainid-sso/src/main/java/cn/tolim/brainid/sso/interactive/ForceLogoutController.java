@@ -13,19 +13,19 @@ import org.springframework.web.bind.annotation.GetMapping;
 public class ForceLogoutController {
 
     private final SessionManager sessionManager;
+    private final SignService signService;
 
-    public ForceLogoutController(SessionManager sessionManager) {
+    public ForceLogoutController(SessionManager sessionManager, SignService signService) {
         this.sessionManager = sessionManager;
+        this.signService = signService;
     }
 
     @GetMapping(ApiVersion.PREFIX + "/force/logout")
     public String logout(HttpServletRequest request,
                          @CurrentUser UserInfo currentUser) {
         if (currentUser != null) {
-            sessionManager.terminate(
-                    currentUser.getSessionId(),
-                    currentUser.getId(),
-                    currentUser.getUsername());
+            sessionManager.terminateAll(currentUser.getId());
+            signService.clearRememberMe(currentUser);
         }
         HttpSession session = request.getSession(false);
         if (session != null) {

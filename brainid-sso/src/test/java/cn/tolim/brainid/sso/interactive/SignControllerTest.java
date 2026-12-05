@@ -58,7 +58,7 @@ class SignControllerTest {
 
         assertThat(result.code()).isZero();
         assertThat(session.isInvalid()).isTrue();
-        verify(sessionManager).terminate("session-1", "user-1", "alice");
+        verify(sessionManager).terminateAll("user-1");
         verify(signService).clearRememberMe(user);
     }
 }

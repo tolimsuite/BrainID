@@ -4,7 +4,6 @@ import cn.tolim.brainid.communal.authentication.core.session.Session;
 import cn.tolim.brainid.communal.authentication.core.session.SessionManager;
 import cn.tolim.brainid.communal.authentication.core.session.VisitedDto;
 import cn.tolim.brainid.communal.core.constant.database.ConstsPersistence;
-import cn.tolim.brainid.communal.core.util.date.DateUtils;
 import cn.tolim.brainid.communal.data.history.entity.HistoryLogin;
 import cn.tolim.brainid.communal.data.idm.entity.UserInfo;
 import cn.tolim.brainid.communal.datasource.cache.redis.RedisConnectionFactory;
@@ -17,9 +16,11 @@ import org.springframework.jdbc.core.RowMapper;
 import java.sql.ResultSet;
 import java.sql.SQLException;
 import java.sql.Types;
+import java.sql.Timestamp;
 import java.time.LocalDateTime;
-import java.util.Date;
+import java.util.LinkedHashSet;
 import java.util.List;
+import java.util.Set;
 
 public class SessionManagerImpl implements SessionManager {
     private static final Logger _logger = LoggerFactory.getLogger(SessionManagerImpl.class);
@@ -68,10 +69,28 @@ public class SessionManagerImpl implements SessionManager {
 
     @Override
     public void create(String sessionId, Session session) {
+        if (get(sessionId) == null) {
+            String userId = session.getUserId();
+            if (StringUtils.isNotBlank(userId)) {
+                for (String previousSessionId : findUserSessionIds(userId, sessionId)) {
+                    terminate(previousSessionId, userId, session.getUsername());
+                }
+            }
+        }
         inMemorySessionManager.create(sessionId, session);
         if (isRedis) {
             redisSessionManager.create(sessionId, session);
         }
+    }
+
+    private Set<String> findUserSessionIds(String userId, String excludeSessionId) {
+        Set<String> sessionIds = new LinkedHashSet<>(
+                inMemorySessionManager.findUserSessionIds(userId, excludeSessionId));
+        if (isRedis) {
+            sessionIds.addAll(redisSessionManager.findUserSessionIds(userId, excludeSessionId));
+        }
+        sessionIds.remove(excludeSessionId);
+        return sessionIds;
     }
 
     @Override
@@ -132,23 +151,23 @@ public class SessionManagerImpl implements SessionManager {
         return listSessions;
     }
 
-    private void profileLastLogoffTime(String userId, String lastLogoffTime) {
+    private void profileLastLogoffTime(String userId, Timestamp lastLogoffTime) {
         _logger.trace("userId {} , lastlogofftime {}", userId, lastLogoffTime);
         jdbcTemplate.update(LOGOUT_USERINFO_UPDATE_STATEMENT,
                 new Object[]{lastLogoffTime, userId},
                 new int[]{Types.TIMESTAMP, Types.VARCHAR});
     }
 
-    private void sessionLogoff(String sessionId, String lastLogoffTime) {
+    private void sessionLogoff(String sessionId, Timestamp lastLogoffTime) {
         _logger.trace("sessionId {} , lastlogofftime {}", sessionId, lastLogoffTime);
         jdbcTemplate.update(HISTORY_LOGOUT_UPDATE_STATEMENT,
                 new Object[]{lastLogoffTime, sessionId},
-                new int[]{Types.VARCHAR, Types.VARCHAR});
+                new int[]{Types.TIMESTAMP, Types.VARCHAR});
     }
 
     @Override
     public void terminate(String sessionId, String userId, String username) {
-        String lastLogoffTime = DateUtils.formatDateTime(new Date());
+        Timestamp lastLogoffTime = new Timestamp(System.currentTimeMillis());
         HistoryLogin target = findActiveSession(sessionId);
         String targetUserId = target == null ? null : target.getUserId();
         String targetUsername = target == null ? username : target.getUsername();
@@ -159,6 +178,17 @@ public class SessionManagerImpl implements SessionManager {
         }
         this.sessionLogoff(sessionId, lastLogoffTime);
         this.remove(sessionId);
+        this.removeTwoFactor(sessionId);
+    }
+
+    @Override
+    public void terminateAll(String userId) {
+        if (StringUtils.isBlank(userId)) {
+            return;
+        }
+        for (String sessionId : findUserSessionIds(userId, null)) {
+            terminate(sessionId, userId, null);
+        }
     }
 
     private HistoryLogin findActiveSession(String sessionId) {

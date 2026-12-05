@@ -1,5 +1,6 @@
 package cn.tolim.brainid.communal.authentication.core.session;
 
+import cn.tolim.brainid.communal.authentication.core.SignPrincipal;
 import cn.tolim.brainid.communal.data.common.entity.WebContext;
 import org.springframework.security.core.Authentication;
 
@@ -84,6 +85,20 @@ public class Session implements Serializable {
 
     public void setAuthentication(Authentication authentication) {
         this.authentication = authentication;
+    }
+
+    public String getUserId() {
+        if (authentication != null && authentication.getPrincipal() instanceof SignPrincipal principal) {
+            return principal.getUserId();
+        }
+        return null;
+    }
+
+    public String getUsername() {
+        if (authentication != null && authentication.getPrincipal() instanceof SignPrincipal principal) {
+            return principal.getUsername();
+        }
+        return null;
     }
 
     public void visited(VisitedDto visited) {
