@@ -225,6 +225,8 @@ public class UserInfo extends JpaEntity implements Serializable {
     @Column
     @PartitionKey
     private String instId;
+    @Column
+    private String orgId;
     private String instName;
 
     public UserInfo() {
@@ -1120,6 +1122,14 @@ public class UserInfo extends JpaEntity implements Serializable {
 
     public void setInstId(String instId) {
         this.instId = instId;
+    }
+
+    public String getOrgId() {
+        return orgId;
+    }
+
+    public void setOrgId(String orgId) {
+        this.orgId = orgId;
     }
 
     public String getInstName() {

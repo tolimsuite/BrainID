@@ -41,6 +41,8 @@ public interface UserInfoMapper extends IJpaMapper<UserInfo, String> {
 
     public int updateSharedSecret(UserInfo userInfo);
 
+    public int advanceSharedCounter(UserInfo userInfo);
+
     public int updatePasswordQuestion(UserInfo userInfo);
 
     public int updateAuthnType(UserInfo userInfo);

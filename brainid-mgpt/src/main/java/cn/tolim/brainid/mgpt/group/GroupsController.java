@@ -48,6 +48,11 @@ public class GroupsController {
         return ApiEnvelope.success(service.get(id, currentUser));
     }
 
+    @GetMapping(value = "/tree", produces = MediaType.APPLICATION_JSON_VALUE)
+    public ApiEnvelope<List<GroupTreeNode>> tree(@CurrentUser UserInfo currentUser) {
+        return ApiEnvelope.success(service.tree(currentUser));
+    }
+
     @PostMapping(value = "/add", produces = MediaType.APPLICATION_JSON_VALUE)
     public ApiEnvelope<Void> add(@RequestBody GroupView request,
                                  @CurrentUser UserInfo currentUser) {

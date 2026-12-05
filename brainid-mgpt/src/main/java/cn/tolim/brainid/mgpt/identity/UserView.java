@@ -122,5 +122,6 @@ public record UserView(
         List<OrganizationView> depts,
         String instId,
         String instName,
+        String orgId,
         List<String> apps) {
 }

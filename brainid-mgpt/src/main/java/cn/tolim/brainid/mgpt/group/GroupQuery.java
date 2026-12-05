@@ -10,5 +10,6 @@ public record GroupQuery(
         String sortKey,
         String sortOrder,
         Integer rows,
-        Integer startRow) {
+        Integer startRow,
+        String parentId) {
 }
