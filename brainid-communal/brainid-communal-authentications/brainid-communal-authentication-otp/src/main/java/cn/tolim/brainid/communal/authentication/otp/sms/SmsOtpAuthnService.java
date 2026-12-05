@@ -10,9 +10,11 @@ import cn.tolim.brainid.communal.data.cnf.entity.CnfEmailSenders;
 import cn.tolim.brainid.communal.data.cnf.entity.CnfSmsProvider;
 import cn.tolim.brainid.communal.data.cnf.service.CnfEmailSendersService;
 import cn.tolim.brainid.communal.data.cnf.service.CnfSmsProviderService;
+import cn.tolim.brainid.communal.data.notification.NotificationDeliveryException;
 import com.github.benmanes.caffeine.cache.Cache;
 import com.github.benmanes.caffeine.cache.Caffeine;
 import cn.tolim.brainid.communal.data.jpa.query.LambdaQuery;
+import org.apache.commons.lang3.StringUtils;
 
 import java.util.concurrent.TimeUnit;
 
@@ -66,6 +68,11 @@ public class SmsOtpAuthnService {
                     LambdaQuery<CnfEmailSenders> emailSenderslambdaQuery = new LambdaQuery<CnfEmailSenders>();
                     emailSenderslambdaQuery.eq(CnfEmailSenders::getInstId, instId);
                     CnfEmailSenders emailSender = emailSendersService.get(emailSenderslambdaQuery);
+                    if (emailSender == null || StringUtils.isBlank(emailSender.getSmtpHost())) {
+                        throw new NotificationDeliveryException("SMS_PROVIDER_UNAVAILABLE",
+                                "The provider is configured for email but no email sender exists"
+                                        + " for the institution");
+                    }
                     String credentials = PasswordReciprocal.getInstance().decoder(emailSender.getCredentials());
                     EmailConfig emailConfig = new EmailConfig(
                             emailSender.getAccount(),
@@ -75,6 +82,10 @@ public class SmsOtpAuthnService {
                             ConstsBoolean.isTrue(emailSender.getSslSwitch()),
                             emailSender.getSender());
                     smsOtpAuthn = new MailOtpAuthn(emailConfig);
+                } else {
+                    throw new NotificationDeliveryException("SMS_PROVIDER_UNAVAILABLE",
+                            "Unsupported SMS provider for the institution: "
+                                    + smsProvider.getProvider());
                 }
 
                 if (redisOptTokenStore != null) {

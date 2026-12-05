@@ -19,6 +19,7 @@ import java.util.ArrayList;
 import java.util.Date;
 import java.util.List;
 
+// The Yunxin REST API only sends generated codes, so it inherits the unavailable notification path.
 public class SmsOtpAuthnYunxin extends SmsOtpAuthn {
     private static final Logger logger = LoggerFactory.getLogger(SmsOtpAuthnYunxin.class);
     private static final String

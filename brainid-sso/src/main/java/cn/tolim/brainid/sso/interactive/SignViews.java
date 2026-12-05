@@ -61,6 +61,9 @@ public final class SignViews {
     public record OtpRequest(String mobile, String state) {
     }
 
+    public record OrgResolution(String orgId, String orgName, String domain) {
+    }
+
     public record PasswordResetRequest(String account, String state) {
     }
 
@@ -88,7 +91,8 @@ public final class SignViews {
             String message,
             String instId,
             List<String> grantedAuthority,
-            String mobile) {
+            String mobile,
+            String recoveryCode) {
     }
 
     public record Token(
@@ -107,6 +111,8 @@ public final class SignViews {
             String instId,
             String instName,
             int passwordSetType,
-            List<String> authorities) {
+            List<String> authorities,
+            String orgId,
+            String orgName) {
     }
 }

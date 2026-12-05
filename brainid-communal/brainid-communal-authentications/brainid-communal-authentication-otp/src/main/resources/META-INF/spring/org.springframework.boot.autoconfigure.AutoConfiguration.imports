@@ -1,2 +1,3 @@
 cn.tolim.brainid.communal.authentication.otp.autoconfigure.OneTimePasswordAutoConfiguration
+cn.tolim.brainid.communal.authentication.otp.autoconfigure.NotificationDeliveryAutoConfiguration
 cn.tolim.brainid.communal.authentication.otp.sms.autoconfigure.SmsAutoConfiguration

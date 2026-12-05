@@ -25,6 +25,8 @@ public class LoginCredential implements Authentication {
     String message = WebConstants.LOGIN_RESULT.SUCCESS;
     String instId;
 
+    String recoveryCode;
+
     ArrayList<GrantedAuthority> grantedAuthority;
     boolean authenticated;
     boolean roleAdministrators;
@@ -209,6 +211,14 @@ public class LoginCredential implements Authentication {
 
     public void setMobile(String mobile) {
         this.mobile = mobile;
+    }
+
+    public String getRecoveryCode() {
+        return recoveryCode;
+    }
+
+    public void setRecoveryCode(String recoveryCode) {
+        this.recoveryCode = recoveryCode;
     }
 
     @Override

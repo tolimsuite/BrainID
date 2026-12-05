@@ -1,5 +1,6 @@
 package cn.tolim.brainid.mgpt.application;
 
+import cn.tolim.brainid.mgpt.authorization.ConsoleScopeGuard;
 import cn.tolim.brainid.mgpt.support.AdminDtoMapper;
 import cn.tolim.brainid.communal.core.error.NotFoundException;
 import cn.tolim.brainid.communal.crypto.password.PasswordReciprocal;
@@ -9,6 +10,7 @@ import cn.tolim.brainid.communal.data.apps.service.AppsAdaptersService;
 import cn.tolim.brainid.communal.data.apps.service.AppsService;
 import cn.tolim.brainid.communal.data.history.service.HistorySystemLogsService;
 import cn.tolim.brainid.communal.data.idm.entity.UserInfo;
+import cn.tolim.brainid.communal.data.organization.service.OrganizationsService;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.mockito.ArgumentCaptor;
@@ -50,7 +52,9 @@ class ApplicationManagementServiceTest {
                 passwordReciprocal,
                 new AdminDtoMapper(jsonMapper),
                 new ApplicationSecretGenerator(),
-                systemLogsService);
+                systemLogsService,
+                mock(ConsoleScopeGuard.class),
+                mock(OrganizationsService.class));
         currentUser = new UserInfo();
         currentUser.setId("admin-1");
         currentUser.setUsername("admin");

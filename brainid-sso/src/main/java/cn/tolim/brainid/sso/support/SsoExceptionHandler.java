@@ -1,5 +1,6 @@
 package cn.tolim.brainid.sso.support;
 
+import cn.tolim.brainid.communal.core.error.ConflictException;
 import cn.tolim.brainid.communal.core.error.NotFoundException;
 import cn.tolim.brainid.communal.core.error.ValidationException;
 import cn.tolim.brainid.communal.protocol.oauth20.common.exceptions.InvalidTokenException;
@@ -63,6 +64,13 @@ public class SsoExceptionHandler {
         String code = exception.getCode() == null
                 ? "APPLICATION_NOT_FOUND" : exception.getCode();
         return problem(HttpStatus.NOT_FOUND, code, exception.getMessage());
+    }
+
+    @ExceptionHandler(ConflictException.class)
+    ProblemDetail conflict(ConflictException exception) {
+        String code = exception.getCode() == null
+                ? "CONFLICT" : exception.getCode();
+        return problem(HttpStatus.CONFLICT, code, exception.getMessage());
     }
 
     @ExceptionHandler(ValidationException.class)

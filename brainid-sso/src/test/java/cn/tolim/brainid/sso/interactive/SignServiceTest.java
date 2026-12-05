@@ -21,12 +21,19 @@ import cn.tolim.brainid.communal.authentication.provider.twofactor.TwoFactorAuth
 import cn.tolim.brainid.communal.authentication.social.service.SocialSignOnProviderService;
 import cn.tolim.brainid.communal.core.config.ApplicationConfig;
 import cn.tolim.brainid.communal.core.config.LoginConfig;
+import cn.tolim.brainid.communal.core.error.NotFoundException;
 import cn.tolim.brainid.communal.core.error.ValidationException;
 import cn.tolim.brainid.communal.data.account.entity.ChangePassword;
+import cn.tolim.brainid.communal.data.authorization.OrgDomain;
+import cn.tolim.brainid.communal.data.authorization.OrgDomainService;
 import cn.tolim.brainid.communal.data.common.entity.WebConstants;
+import cn.tolim.brainid.communal.data.common.entity.WebContext;
+import cn.tolim.brainid.communal.data.idm.entity.Organizations;
 import cn.tolim.brainid.communal.data.idm.entity.UserInfo;
 import cn.tolim.brainid.communal.data.idm.service.UserInfoService;
 import cn.tolim.brainid.communal.data.organization.entity.Institutions;
+import cn.tolim.brainid.communal.data.organization.service.OrganizationsService;
+import cn.tolim.brainid.communal.data.risk.LoginRiskService;
 import cn.tolim.brainid.communal.data.social.entity.SocialsProvider;
 import cn.tolim.brainid.communal.data.social.entity.SocialsProviderLogin;
 import org.junit.jupiter.api.AfterEach;
@@ -75,7 +82,11 @@ class SignServiceTest {
     private UserInfoService userInfoService;
     private SocialSignOnProviderService socialSignOnProviderService;
     private OtpRateLimiter otpRateLimiter;
+    private LoginRiskService loginRiskService;
     private AbstractRemeberMeManager remeberMeManager;
+    private OrgDomainService orgDomainService;
+    private OrganizationsService organizationsService;
+    private boolean orgRoutingEnforce;
     private SignService signService;
     private Authentication authentication;
     private AuthJwt authJwt;
@@ -94,7 +105,13 @@ class SignServiceTest {
         when(otpRateLimiter.tryAcquire(anyString(), anyString(), anyInt(), anyInt()))
                 .thenReturn(true);
         remeberMeManager = mock(AbstractRemeberMeManager.class);
+        loginRiskService = mock(LoginRiskService.class);
+        orgDomainService = mock(OrgDomainService.class);
+        organizationsService = mock(OrganizationsService.class);
+        orgRoutingEnforce = false;
         signService = newSignService(authenticationProvider);
+        RequestContextHolder.setRequestAttributes(new ServletRequestAttributes(
+                new MockHttpServletRequest(), new MockHttpServletResponse()));
         authentication = new UsernamePasswordAuthenticationToken("alice", null);
         authJwt = new AuthJwt(
                 "ticket", "Bearer", "access", "refresh", 60, null,
@@ -147,6 +164,90 @@ class SignServiceTest {
     }
 
     @Test
+    void signInResolvesTheOrganizationFromTheEmailDomain() {
+        stubInstAttribute("inst");
+        Authentication organizationAuthentication = organizationAuthentication("org-1");
+        when(authTokenService.validateJwtToken("state")).thenReturn(true);
+        when(authenticationProvider.authenticate(any())).thenReturn(organizationAuthentication);
+        when(authTokenService.genAuthJwt(organizationAuthentication)).thenReturn(authJwt);
+        when(orgDomainService.resolveVerifiedDomain("inst", "alice@example.test"))
+                .thenReturn(java.util.Optional.of(verifiedDomain("org-1")));
+        when(organizationsService.get("org-1", "inst")).thenReturn(organization("org-1", "Acme"));
+
+        SignViews.Envelope<SignViews.Token> result = signService.signIn(
+                request("alice@example.test", "secret", AuthType.NORMAL, null, null, "state"));
+
+        assertThat(result.code()).isZero();
+        assertThat(result.data().orgId()).isEqualTo("org-1");
+        assertThat(result.data().orgName()).isEqualTo("Acme");
+    }
+
+    @Test
+    void signInRejectsAnAccountOrganizationThatDiffersFromTheEmailDomainWhenEnforced() {
+        orgRoutingEnforce = true;
+        signService = newSignService(authenticationProvider);
+        stubInstAttribute("inst");
+        Authentication organizationAuthentication = organizationAuthentication("org-2");
+        when(authTokenService.validateJwtToken("state")).thenReturn(true);
+        when(authenticationProvider.authenticate(any())).thenReturn(organizationAuthentication);
+        when(orgDomainService.resolveVerifiedDomain("inst", "alice@example.test"))
+                .thenReturn(java.util.Optional.of(verifiedDomain("org-1")));
+
+        SignViews.Envelope<SignViews.Token> result = signService.signIn(
+                request("alice@example.test", "secret", AuthType.NORMAL, null, null, "state"));
+
+        assertThat(result.code()).isEqualTo(2);
+        assertThat(result.message()).isEqualTo("Organization does not match the account domain");
+        assertThat(result.data()).isNull();
+        verify(authTokenService, never()).genAuthJwt(any());
+    }
+
+    @Test
+    void signInKeepsTheAccountOrganizationWhenTheEmailDomainMismatchIsNotEnforced() {
+        stubInstAttribute("inst");
+        Authentication organizationAuthentication = organizationAuthentication("org-2");
+        when(authTokenService.validateJwtToken("state")).thenReturn(true);
+        when(authenticationProvider.authenticate(any())).thenReturn(organizationAuthentication);
+        when(authTokenService.genAuthJwt(organizationAuthentication)).thenReturn(authJwt);
+        when(orgDomainService.resolveVerifiedDomain("inst", "alice@example.test"))
+                .thenReturn(java.util.Optional.of(verifiedDomain("org-1")));
+        when(organizationsService.get("org-2", "inst")).thenReturn(organization("org-2", "Beta"));
+
+        SignViews.Envelope<SignViews.Token> result = signService.signIn(
+                request("alice@example.test", "secret", AuthType.NORMAL, null, null, "state"));
+
+        assertThat(result.code()).isZero();
+        assertThat(result.data().orgId()).isEqualTo("org-2");
+        assertThat(result.data().orgName()).isEqualTo("Beta");
+    }
+
+    @Test
+    void organizationResolutionReturnsTheVerifiedOrganizationMapping() {
+        stubInstAttribute("inst");
+        when(orgDomainService.resolveVerifiedDomain("inst", "alice@example.test"))
+                .thenReturn(java.util.Optional.of(verifiedDomain("org-1")));
+        when(organizationsService.get("org-1", "inst")).thenReturn(organization("org-1", "Acme"));
+
+        SignViews.OrgResolution resolution = signService.resolveOrganization(
+                "alice@example.test", null);
+
+        assertThat(resolution.orgId()).isEqualTo("org-1");
+        assertThat(resolution.orgName()).isEqualTo("Acme");
+        assertThat(resolution.domain()).isEqualTo("example.test");
+    }
+
+    @Test
+    void organizationResolutionHidesUnmappedDomainsBehindNotFound() {
+        stubInstAttribute("inst");
+        when(orgDomainService.resolveVerifiedDomain("inst", "alice@unknown.test"))
+                .thenReturn(java.util.Optional.empty());
+
+        assertThatThrownBy(() -> signService.resolveOrganization("alice@unknown.test", null))
+                .isInstanceOf(NotFoundException.class)
+                .hasMessageContaining("No organization matches");
+    }
+
+    @Test
     void publicSignInRejectsPasswordlessNormalAuthentication() {
         when(authTokenService.validateJwtToken("state")).thenReturn(true);
         when(authenticationProvider.authenticate(any()))
@@ -183,6 +284,43 @@ class SignServiceTest {
         assertThat(result.code()).isEqualTo(2);
         assertThat(result.data()).isNull();
         verifyNoInteractions(twoFactorAuthenticationProvider);
+    }
+
+    @Test
+    void mfaRejectsRequestWithoutSecondFactorProof() {
+        SignViews.Envelope<SignViews.Token> result = signService.completeTwoFactor(
+                recoveryRequest("two-factor-jwt", " "));
+
+        assertThat(result.code()).isEqualTo(2);
+        assertThat(result.message()).isEqualTo("Two-factor verification is required");
+        verifyNoInteractions(twoFactorAuthenticationProvider);
+    }
+
+    @Test
+    void mfaRecoveryCodeUsesRecoveryPath() {
+        when(twoFactorAuthenticationProvider.doRecoveryAuthenticate(any()))
+                .thenReturn(authentication);
+        when(authTokenService.genAuthJwt(authentication)).thenReturn(authJwt);
+
+        SignViews.Envelope<SignViews.Token> result = signService.completeTwoFactor(
+                recoveryRequest("two-factor-jwt", "ABCDE-FGHJK"));
+
+        assertThat(result.code()).isZero();
+        assertThat(result.data().token()).isEqualTo("access");
+        verify(twoFactorAuthenticationProvider).doRecoveryAuthenticate(any());
+        verify(twoFactorAuthenticationProvider, never()).doAuthenticate(any());
+    }
+
+    @Test
+    void mfaRecoveryCodeFailureReturnsGenericMessage() {
+        when(twoFactorAuthenticationProvider.doRecoveryAuthenticate(any()))
+                .thenThrow(new BadCredentialsException("recovery code rejected"));
+
+        SignViews.Envelope<SignViews.Token> result = signService.completeTwoFactor(
+                recoveryRequest("two-factor-jwt", "ABCDE-FGHJK"));
+
+        assertThat(result.code()).isEqualTo(2);
+        assertThat(result.message()).isEqualTo("Two-factor authentication failed");
     }
 
     @Test
@@ -674,7 +812,34 @@ class SignServiceTest {
                 remeberMeManager,
                 userInfoService,
                 socialSignOnProviderService,
-                otpRateLimiter);
+                otpRateLimiter,
+                loginRiskService,
+                orgDomainService,
+                organizationsService,
+                orgRoutingEnforce);
+    }
+
+    private void stubInstAttribute(String instId) {
+        Institutions institution = new Institutions();
+        institution.setId(instId);
+        WebContext.getSession().setAttribute(WebConstants.CURRENT_INST, institution);
+    }
+
+    private static Authentication organizationAuthentication(String orgId) {
+        UserInfo user = user();
+        user.setOrgId(orgId);
+        return new UsernamePasswordAuthenticationToken(new SignPrincipal(user), null);
+    }
+
+    private static OrgDomain verifiedDomain(String orgId) {
+        return new OrgDomain("domain-1", "inst", orgId, "example.test", true, "admin-1", null);
+    }
+
+    private static Organizations organization(String orgId, String orgName) {
+        Organizations organization = new Organizations();
+        organization.setId(orgId);
+        organization.setOrgName(orgName);
+        return organization;
     }
 
     private static Institutions institution() {
@@ -708,6 +873,12 @@ class SignServiceTest {
                                                    String state) {
         return new SignViews.LoginRequest(
                 null, username, password, state, null, otpCaptcha, null,
-                authType, jwtToken, null, null, null, null, null, null, null);
+                authType, jwtToken, null, null, null, null, null, null, null, null);
+    }
+
+    private static SignViews.LoginRequest recoveryRequest(String jwtToken, String recoveryCode) {
+        return new SignViews.LoginRequest(
+                null, "alice", null, null, null, null, null,
+                null, jwtToken, null, null, null, null, null, null, null, recoveryCode);
     }
 }
