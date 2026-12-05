@@ -194,6 +194,11 @@ congress 票据跳转到门户首页。
 票据，门户受众的票据不能兑换成管理端 token。任一应用退出都会经过 SSO 退出路由，清理
 remember-me 后返回门户。
 
+BrainID 对每个用户只保留一个活跃会话。新登录成功会结束该用户之前的会话；任一客户端退出
+（管理台、门户、SAML 登出或 OIDC RP-initiated logout）都会结束该用户的全部会话。签发给用户的
+access/refresh token 与会话绑定，会话结束后即被拒绝；client-credentials token 属于应用凭据，
+不代表用户会话。
+
 ## 授权流程
 
 1. 应用把浏览器重定向到 BrainID 授权端点，并携带 OIDC `client_id`、PKCE challenge、`state`、

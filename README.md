@@ -211,6 +211,12 @@ portal the same way. Both directions use an audience-bound congress tied to the 
 the portal audience cannot be exchanged for a management token. Signing out from either application
 goes through the SSO logout route, clears remember-me, and returns to the portal.
 
+BrainID keeps a single active session per user. A successful sign-in ends the user's previous
+sessions, and signing out from any client (management console, portal, SAML logout or OIDC
+RP-initiated logout) ends all sessions for that user. Access and refresh tokens issued to users stay
+bound to their session and are rejected once it ends; client-credentials tokens are application
+credentials and do not represent a user session.
+
 The SSO portal treats the login capability fields returned by `/sign/login/get` (`mfaEnabled`,
 `phoneLoginEnabled`, `qrEnabled`, `socialProviders`) as fail-closed: when a field is missing, that
 sign-in method stays hidden. Deploy the backend that serves these fields before, or in the same

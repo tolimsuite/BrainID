@@ -14,9 +14,6 @@ public class LogoutApplicationService {
     }
 
     public void logout(UserInfo currentUser) {
-        sessionManager.terminate(
-                currentUser.getSessionId(),
-                currentUser.getId(),
-                currentUser.getUsername());
+        sessionManager.terminateAll(currentUser.getId());
     }
 }

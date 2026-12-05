@@ -1,6 +1,7 @@
 package cn.tolim.brainid.communal.protocol.oauth20.provider.token;
 
 import cn.tolim.brainid.communal.authentication.core.SignPrincipal;
+import cn.tolim.brainid.communal.authentication.core.session.Session;
 import cn.tolim.brainid.communal.authentication.core.session.SessionManager;
 import cn.tolim.brainid.communal.authentication.core.session.VisitedDto;
 import cn.tolim.brainid.communal.data.apps.entity.Apps;
@@ -55,6 +56,53 @@ public class DefaultTokenServices implements AuthorizationServerTokenServices, R
         Assert.notNull(tokenStore, "tokenStore must be set");
     }
 
+    private SignPrincipal userPrincipal(OAuth2Authentication authentication) {
+        if (authentication == null || authentication.getUserAuthentication() == null) {
+            return null;
+        }
+        Object principal = authentication.getUserAuthentication().getPrincipal();
+        return principal instanceof SignPrincipal signPrincipal ? signPrincipal : null;
+    }
+
+    private void prepareUserSession(OAuth2Authentication authentication) {
+        if (sessionManager == null) {
+            return;
+        }
+        SignPrincipal principal = userPrincipal(authentication);
+        if (principal == null) {
+            return;
+        }
+        String sessionId = principal.getSessionId();
+        if (sessionId == null || sessionId.isBlank() || sessionManager.get(sessionId) != null) {
+            return;
+        }
+        if (!OAuth2Constants.PARAMETER.GRANT_TYPE_PASSWORD.equalsIgnoreCase(
+                authentication.getOAuth2Request().getGrantType())) {
+            throw new InvalidTokenException("Session has ended");
+        }
+        Session session = new Session(sessionId);
+        session.setAuthentication(authentication.getUserAuthentication());
+        sessionManager.create(sessionId, session);
+    }
+
+    private void requireActiveUserSession(OAuth2Authentication authentication, boolean invalidGrant) {
+        if (sessionManager == null) {
+            return;
+        }
+        SignPrincipal principal = userPrincipal(authentication);
+        if (principal == null) {
+            return;
+        }
+        String sessionId = principal.getSessionId();
+        if (sessionId == null || sessionId.isBlank() || sessionManager.get(sessionId) != null) {
+            return;
+        }
+        if (invalidGrant) {
+            throw new InvalidGrantException("Session has ended");
+        }
+        throw new InvalidTokenException("Session has ended");
+    }
+
     private void saveVisited(OAuth2Authentication authentication, OAuth2AccessToken accessToken) {
         // Store OAuth and OIDC tokens so logout can remove them.
         if (authentication.getUserAuthentication() != null
@@ -76,6 +124,7 @@ public class DefaultTokenServices implements AuthorizationServerTokenServices, R
     @Transactional
     public OAuth2AccessToken createAccessToken(OAuth2Authentication authentication) throws AuthenticationException {
 
+        prepareUserSession(authentication);
         OAuth2AccessToken existingAccessToken = tokenStore.getAccessToken(authentication);
         OAuth2RefreshToken refreshToken = null;
         if (existingAccessToken != null) {
@@ -139,6 +188,7 @@ public class DefaultTokenServices implements AuthorizationServerTokenServices, R
             throw new InvalidGrantException("Wrong client for this refresh token.");
         }
 
+        requireActiveUserSession(authentication, true);
         tokenStore.removeAccessTokenUsingRefreshToken(refreshToken);
 
         if (isExpired(refreshToken)) {
@@ -221,6 +271,7 @@ public class DefaultTokenServices implements AuthorizationServerTokenServices, R
                 throw new InvalidTokenException("Client not valid: " + clientId, e);
             }
         }
+        requireActiveUserSession(result, false);
         return result;
     }
 
