@@ -178,7 +178,7 @@ Vite 从环境变量或 `brainid-web/apps/*/.env.local` 读取配置：
 | 变量 | 应用 | 必填 | 用途 |
 | --- | --- | --- | --- |
 | `VITE_SSO_LOGIN_URL` | 管理控制台、门户 | 生产构建 | SSO 登录页绝对地址，例如 `https://sso.example.com/login`。开发环境默认回退到 `http://localhost:4200/login`。 |
-| `VITE_PORTAL_URL` | SSO 门户 | 生产构建 | 门户 origin，例如 `https://portal.example.com`。缺少跳转目标的登录会跳转到 `<origin>/login/callback`，该 origin 同时视为可信跳转来源。开发环境默认回退到 `http://localhost:4202`。 |
+| `VITE_PORTAL_URL` | SSO 门户、管理控制台 | 生产构建 | 门户 origin，例如 `https://portal.example.com`。SSO 用于缺少跳转目标的登录，管理控制台用于门户入口；该 origin 同时视为可信跳转来源。开发环境默认回退到 `http://localhost:4202`。 |
 | `VITE_MGPT_URL` | 门户 | 生产构建 | 管理控制台地址，例如 `https://mgpt.example.com`。开发环境默认回退到 `http://localhost:4201`。 |
 | `VITE_ALLOWED_REDIRECT_ORIGINS` | SSO 门户 | 生产构建 | 逗号分隔的可信跳转 origin，例如 `https://sso.example.com,https://mgpt.example.com`。必须包含管理控制台 origin，否则 `redirect_uri=https://mgpt.example.com/login/callback` 会被拒绝。同源跳转与门户 origin 始终允许。 |
 | `VITE_API_PROXY_TARGET` | 三者 | 否 | 开发服务器 `/apis` 代理目标，默认 `http://localhost:9000`。 |
@@ -188,6 +188,11 @@ Vite 从环境变量或 `brainid-web/apps/*/.env.local` 读取配置：
 
 登录完成后，SSO 门户在登录请求携带 `redirect_uri` 时直接跳转到目标应用；否则通过一次性
 congress 票据跳转到门户首页。
+
+应用门户面向所有已登录用户。管理员还会在门户中看到管理控制台，并可直接进入而无需再次登录；
+管理控制台也可以同样打开门户。两个方向都使用与当前会话绑定、带受众隔离的一次性 congress
+票据，门户受众的票据不能兑换成管理端 token。任一应用退出都会经过 SSO 退出路由，清理
+remember-me 后返回门户。
 
 ## 授权流程
 
