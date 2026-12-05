@@ -3,6 +3,7 @@ package cn.tolim.brainid.sso.interactive;
 import cn.tolim.brainid.communal.authentication.core.SignPrincipal;
 import cn.tolim.brainid.communal.authentication.core.jwt.AuthJwt;
 import cn.tolim.brainid.communal.authentication.core.jwt.AuthTokenService;
+import cn.tolim.brainid.communal.authentication.core.jwt.CongressAudience;
 import cn.tolim.brainid.communal.authentication.core.realm.AbstractAuthenticationRealm;
 import cn.tolim.brainid.communal.authentication.core.session.SessionManager;
 import cn.tolim.brainid.communal.authentication.core.support.rememberme.AbstractRemeberMeManager;
@@ -478,12 +479,29 @@ class SignServiceTest {
         principal.setRoleAdministrators(true);
         Authentication admin = mock(Authentication.class);
         when(admin.getPrincipal()).thenReturn(principal);
-        when(authTokenService.createCongress(admin)).thenReturn("congress-ticket");
+        when(authTokenService.createCongress(admin, CongressAudience.MANAGEMENT))
+                .thenReturn("congress-ticket");
 
         SignViews.Envelope<String> result = signService.createCongress(admin);
 
         assertThat(result.code()).isZero();
         assertThat(result.data()).isEqualTo("congress-ticket");
+    }
+
+    @Test
+    void createPortalCongressAllowsNonAdministrator() {
+        SignPrincipal principal = new SignPrincipal();
+        principal.setRoleAdministrators(false);
+        Authentication user = mock(Authentication.class);
+        when(user.getPrincipal()).thenReturn(principal);
+        when(authTokenService.createCongress(user, CongressAudience.PORTAL))
+                .thenReturn("portal-ticket");
+
+        SignViews.Envelope<String> result =
+                signService.createCongress(user, CongressAudience.PORTAL);
+
+        assertThat(result.code()).isZero();
+        assertThat(result.data()).isEqualTo("portal-ticket");
     }
 
     @Test

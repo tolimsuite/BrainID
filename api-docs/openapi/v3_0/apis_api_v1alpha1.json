@@ -6475,6 +6475,21 @@
     "/apis/brainid.tolim.cn/v1alpha1/login/congress" : {
       "post" : {
         "operationId" : "postLoginCongress",
+        "parameters" : [
+          {
+            "in" : "query",
+            "name" : "audience",
+            "required" : false,
+            "schema" : {
+              "type" : "string",
+              "default" : "MANAGEMENT",
+              "enum" : [
+                "MANAGEMENT",
+                "PORTAL"
+              ]
+            }
+          }
+        ],
         "requestBody" : {
           "content" : {
             "application/json" : {
@@ -8748,6 +8763,21 @@
     "/apis/brainid.tolim.cn/v1alpha1/sign/login/congress" : {
       "post" : {
         "operationId" : "signCongress",
+        "parameters" : [
+          {
+            "in" : "query",
+            "name" : "audience",
+            "required" : false,
+            "schema" : {
+              "type" : "string",
+              "default" : "MANAGEMENT",
+              "enum" : [
+                "MANAGEMENT",
+                "PORTAL"
+              ]
+            }
+          }
+        ],
         "responses" : {
           "200" : {
             "content" : {

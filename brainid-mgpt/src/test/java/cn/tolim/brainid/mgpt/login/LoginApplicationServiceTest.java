@@ -4,6 +4,7 @@ import cn.tolim.brainid.mgpt.support.AdminDtoMapper;
 import cn.tolim.brainid.mgpt.support.ApiEnvelope;
 import cn.tolim.brainid.communal.authentication.core.jwt.AuthJwt;
 import cn.tolim.brainid.communal.authentication.core.jwt.AuthTokenService;
+import cn.tolim.brainid.communal.authentication.core.jwt.CongressAudience;
 import cn.tolim.brainid.communal.authentication.provider.AbstractAuthenticationProvider;
 import cn.tolim.brainid.communal.core.config.ApplicationConfig;
 import cn.tolim.brainid.communal.core.config.LoginConfig;
@@ -114,7 +115,8 @@ class LoginApplicationServiceTest {
 
     @Test
     void congressLoginRejectsUnknownTicket() {
-        when(authTokenService.consumeCongress("expired")).thenReturn(null);
+        when(authTokenService.consumeCongress("expired", CongressAudience.MANAGEMENT))
+                .thenReturn(null);
 
         ApiEnvelope<LoginViews.AuthToken> result = service.congress("expired");
 
@@ -124,12 +126,13 @@ class LoginApplicationServiceTest {
 
     @Test
     void congressLoginRejectsNonAdministrator() {
-        when(authTokenService.consumeCongress("ticket-1")).thenReturn(
-                new AuthJwt("ticket-1", "Bearer", "access-token",
-                        "refresh-token", 1800, "false", "user-1",
-                        "alice", "alice", "Alice", "alice@example.test",
-                        "inst-1", "BrainID", 0,
-                        List.of("ROLE_USER")));
+        when(authTokenService.consumeCongress("ticket-1", CongressAudience.MANAGEMENT))
+                .thenReturn(
+                        new AuthJwt("ticket-1", "Bearer", "access-token",
+                                "refresh-token", 1800, "false", "user-1",
+                                "alice", "alice", "Alice", "alice@example.test",
+                                "inst-1", "BrainID", 0,
+                                List.of("ROLE_USER")));
 
         ApiEnvelope<LoginViews.AuthToken> result = service.congress("ticket-1");
 
@@ -139,14 +142,32 @@ class LoginApplicationServiceTest {
 
     @Test
     void congressLoginReturnsTokenForAdministrator() {
-        when(authTokenService.consumeCongress("ticket-1")).thenReturn(
-                new AuthJwt("ticket-1", "Bearer", "access-token",
-                        "refresh-token", 1800, "false", "user-1",
-                        "alice", "alice", "Alice", "alice@example.test",
-                        "inst-1", "BrainID", 0,
-                        List.of("ROLE_ADMINISTRATORS")));
+        when(authTokenService.consumeCongress("ticket-1", CongressAudience.MANAGEMENT))
+                .thenReturn(
+                        new AuthJwt("ticket-1", "Bearer", "access-token",
+                                "refresh-token", 1800, "false", "user-1",
+                                "alice", "alice", "Alice", "alice@example.test",
+                                "inst-1", "BrainID", 0,
+                                List.of("ROLE_ADMINISTRATORS")));
 
         ApiEnvelope<LoginViews.AuthToken> result = service.congress("ticket-1");
+
+        assertThat(result.code()).isEqualTo(ApiEnvelope.SUCCESS);
+        assertThat(result.data().token()).isEqualTo("access-token");
+    }
+
+    @Test
+    void portalCongressLoginAllowsNonAdministrator() {
+        when(authTokenService.consumeCongress("portal-ticket", CongressAudience.PORTAL))
+                .thenReturn(
+                        new AuthJwt("portal-ticket", "Bearer", "access-token",
+                                "refresh-token", 1800, "false", "user-1",
+                                "alice", "alice", "Alice", "alice@example.test",
+                                "inst-1", "BrainID", 0,
+                                List.of("ROLE_USER")));
+
+        ApiEnvelope<LoginViews.AuthToken> result =
+                service.congress("portal-ticket", CongressAudience.PORTAL);
 
         assertThat(result.code()).isEqualTo(ApiEnvelope.SUCCESS);
         assertThat(result.data().token()).isEqualTo("access-token");

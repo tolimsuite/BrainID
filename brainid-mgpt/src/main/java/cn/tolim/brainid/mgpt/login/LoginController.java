@@ -1,11 +1,13 @@
 package cn.tolim.brainid.mgpt.login;
 
+import cn.tolim.brainid.communal.authentication.core.jwt.CongressAudience;
 import cn.tolim.brainid.mgpt.support.ApiEnvelope;
 import jakarta.validation.Valid;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
 @RestController
@@ -37,7 +39,9 @@ public class LoginController {
 
     @PostMapping("/congress")
     public ApiEnvelope<LoginViews.AuthToken> congress(
-            @Valid @RequestBody LoginViews.CongressRequest request) {
-        return loginApplicationService.congress(request.congress());
+            @Valid @RequestBody LoginViews.CongressRequest request,
+            @RequestParam(name = "audience", defaultValue = "MANAGEMENT")
+            CongressAudience audience) {
+        return loginApplicationService.congress(request.congress(), audience);
     }
 }
