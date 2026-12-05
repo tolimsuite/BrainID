@@ -31,6 +31,11 @@
     "codeFailed": "Unable to send the verification code. Try again later.",
     "username": "Username",
     "password": "Password",
+    "showPassword": "Show password",
+    "hidePassword": "Hide password",
+    "invalidCredentials": "Invalid username or password.",
+    "adminRequired": "This account is not allowed to access the management console.",
+    "resendIn": "Resend in {seconds}s",
     "captcha": "Captcha",
     "captchaRefresh": "Click to refresh the captcha",
     "rememberMe": "Remember me",
@@ -99,7 +104,8 @@
     "submit": "Verify",
     "submitting": "Verifying…",
     "back": "Back to sign in",
-    "failed": "Verification failed. Check the code and try again."
+    "failed": "Verification failed. Check the code and try again.",
+    "recoveryHint": "Lost access to your verification device? Contact your administrator to recover your account."
   },
   "trust": {
     "processing": "Completing sign-in…",

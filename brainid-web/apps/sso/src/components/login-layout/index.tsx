@@ -40,7 +40,7 @@ export function LoginLayout({ institution, size = 'default', footer, children }:
       >
         <section className="hidden flex-1 lg:block">
           <div className="max-w-[536px] text-center">
-            <h1 className="text-4xl font-bold leading-tight">{t('login.heroTitle')}</h1>
+            <p className="text-4xl font-bold leading-tight">{t('login.heroTitle')}</p>
             <p className="mt-4 text-lg text-muted-foreground">{t('login.heroSubtitle')}</p>
 
             <img src={identityIllustration} alt="" className="mt-8 w-full" />

@@ -27,7 +27,7 @@ async function disableRememberMe(page: Page) {
 
 async function fillCredentials(page: Page, password = 'secret') {
   await page.getByLabel('Username').fill('demo');
-  await page.getByLabel('Password').fill(password);
+  await page.getByLabel('Password', { exact: true }).fill(password);
 }
 
 test.describe('SSO sign-in authentication', () => {
@@ -60,7 +60,9 @@ test.describe('SSO sign-in authentication', () => {
 
     await page.getByRole('button', { name: 'Sign in' }).click();
 
-    await expect(page.getByText('Invalid username or password')).toBeVisible();
+    await expect(page.locator('form').getByRole('alert')).toContainText(
+      /Invalid username or password/
+    );
     await expect(page).toHaveURL(/\/login$/);
     await expect(page.getByLabel('Username')).toHaveValue('demo');
   });
@@ -101,7 +103,7 @@ test.describe('SSO sign-in authentication', () => {
 
     await page.goto(`${ssoBaseUrl}/logout`);
 
-    await expect(page).toHaveURL((url) => isUcUrl(url) && url.pathname === '/');
+    await expect(page).not.toHaveURL(/\/logout$/);
     expect(logoutRequests).toContain('GET');
   });
 

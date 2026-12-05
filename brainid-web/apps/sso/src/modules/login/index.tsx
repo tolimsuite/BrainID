@@ -1,7 +1,7 @@
 import QRCode from 'qrcode';
-import { useCallback, useEffect, useRef, useState, type FormEvent } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState, type FormEvent } from 'react';
 
-import { getRouteApi, Link, useNavigate, useRouterState } from '@tanstack/react-router';
+import { getRouteApi, useNavigate, useRouterState } from '@tanstack/react-router';
 
 import { Loader2Icon, MessageCircleIcon } from 'lucide-react';
 
@@ -14,6 +14,7 @@ import {
   FieldGroup,
   FieldLabel,
   Input,
+  PasswordInput,
   Skeleton,
   Tabs,
   TabsContent,
@@ -32,8 +33,12 @@ import { ucHomeUrl } from '../../utils/uc';
 import { GsapReveal } from '../../components/gsap-reveal';
 import { LoginLayout } from '../../components/login-layout';
 import { i18n, useI18n } from '../../i18n';
-import { describeError } from '../../utils/errors';
-import { hasLoginRedirect } from '../../utils/redirect';
+import { describeError, localizeError } from '../../utils/errors';
+import {
+  allowedRedirectOrigins,
+  hasLoginRedirect,
+  resolveLoginRedirect
+} from '../../utils/redirect';
 import { rememberSocialLoginSearch } from '../../utils/social-login';
 
 function captchaEnabled(options: BrainIdLoginOptions | null): boolean {
@@ -84,7 +89,7 @@ function qrStatusText(state: string, message: string, t: (key: string) => string
 export function LoginPage() {
   const { t } = useI18n();
   const navigate = useNavigate();
-  const { session, setPendingMfa } = useSession();
+  const { session, pendingMfa, setPendingMfa } = useSession();
   const finishLogin = useFinishLogin();
 
   const [options, setOptions] = useState<BrainIdLoginOptions | null>(null);
@@ -103,6 +108,9 @@ export function LoginPage() {
   const [captchaImage, setCaptchaImage] = useState('');
   const [captchaState, setCaptchaState] = useState('');
   const [submitting, setSubmitting] = useState(false);
+  const [formError, setFormError] = useState('');
+  const [optionsFailed, setOptionsFailed] = useState(false);
+  const [codeCooldown, setCodeCooldown] = useState(0);
   const [fieldError, setFieldError] = useState<LoginFieldError | null>(null);
   const identifierRef = useRef<HTMLInputElement>(null);
   const passwordRef = useRef<HTMLInputElement>(null);
@@ -115,6 +123,10 @@ export function LoginPage() {
   const searchStr = useRouterState({ select: (state) => state.location.searchStr });
   const finishLoginRef = useRef(finishLogin);
   finishLoginRef.current = finishLogin;
+  const redirectResolution = useMemo(
+    () => resolveLoginRedirect(searchStr, window.location.origin, allowedRedirectOrigins()),
+    [searchStr]
+  );
 
   const phoneEnabled = options?.phoneLoginEnabled === true;
   const qrEnabled = options?.qrEnabled === true;
@@ -144,12 +156,14 @@ export function LoginPage() {
 
   const loadOptions = useCallback(async () => {
     setLoading(true);
+    setOptionsFailed(false);
     try {
       const next = await authClient.loginOptions();
       setOptions(next);
       setCaptchaState(next.state ?? '');
       await loadCaptcha(next);
     } catch (optionsError) {
+      setOptionsFailed(true);
       const title = i18n.t('login.loadFailed');
       const description = describeError(optionsError, title);
       toast.error(title, {
@@ -181,7 +195,15 @@ export function LoginPage() {
   }, [availableTabs, options, tab]);
 
   useEffect(() => {
-    if (session || qrNotice) {
+    if (codeCooldown <= 0) {
+      return;
+    }
+    const timer = window.setTimeout(() => setCodeCooldown((value) => value - 1), 1000);
+    return () => window.clearTimeout(timer);
+  }, [codeCooldown]);
+
+  useEffect(() => {
+    if (session || pendingMfa || qrNotice) {
       return;
     }
     let cancelled = false;
@@ -220,6 +242,15 @@ export function LoginPage() {
           return;
         }
         if (existing) {
+          if ((existing.twoFactor ?? 0) > 0) {
+            setPendingMfa({
+              token: existing.accessToken,
+              twoFactor: existing.twoFactor ?? 0,
+              rememberMe: false
+            });
+            void navigate({ to: '/login/mfa', search: true, replace: true });
+            return;
+          }
           finishLoginRef.current(existing);
           return;
         }
@@ -233,7 +264,13 @@ export function LoginPage() {
     return () => {
       cancelled = true;
     };
-  }, [qrNotice, rememberNonce, searchStr, session]);
+  }, [navigate, pendingMfa, qrNotice, rememberNonce, searchStr, session, setPendingMfa]);
+
+  useEffect(() => {
+    if (pendingMfa && !session) {
+      void navigate({ to: '/login/mfa', search: true, replace: true });
+    }
+  }, [navigate, pendingMfa, session]);
 
   useEffect(() => {
     if (qrNotice === 'unbound') {
@@ -324,11 +361,11 @@ export function LoginPage() {
     }
     previousTab.current = tab;
     setTab(value as LoginTab);
-    setUsername('');
     setPassword('');
     setOtpCode('');
     setCaptcha('');
     setFieldError(null);
+    setFormError('');
   }
 
   function identifierError() {
@@ -364,15 +401,24 @@ export function LoginPage() {
   }
 
   async function sendMobileCode() {
-    if (!options || !phoneEnabled) {
+    if (!options || !phoneEnabled || sendingCode || codeCooldown > 0) {
+      return;
+    }
+    const message = identifierError();
+    if (message) {
+      setFieldError({ field: 'identifier', message });
+      identifierRef.current?.focus();
+      toast.error(message, { id: 'login-input' });
       return;
     }
     setSendingCode(true);
+    setFieldError(null);
     try {
       await authClient.sendMobileCode(username.trim(), options.state ?? '');
+      setCodeCooldown(60);
       toast.success(i18n.t('login.codeSent'), { id: 'login-code' });
     } catch (codeError) {
-      toast.error(describeError(codeError, i18n.t('login.codeFailed')), {
+      toast.error(localizeError(codeError, i18n.t('login.codeFailed'), (key) => i18n.t(key)), {
         id: 'login-code'
       });
     } finally {
@@ -383,6 +429,18 @@ export function LoginPage() {
   async function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     if (submitting) {
+      return;
+    }
+    if (redirectResolution.status === 'untrusted') {
+      void navigate({
+        to: '/error',
+        search: {
+          code: '400',
+          message: t('login.untrustedRedirect'),
+          reason: 'untrustedRedirect'
+        },
+        replace: true
+      });
       return;
     }
     if (!options) {
@@ -415,6 +473,7 @@ export function LoginPage() {
       return;
     }
     setFieldError(null);
+    setFormError('');
 
     setSubmitting(true);
 
@@ -449,7 +508,9 @@ export function LoginPage() {
 
       finishLogin(session);
     } catch (signInError) {
-      toast.error(describeError(signInError, t('login.failed')), { id: 'login-submit' });
+      const message = localizeError(signInError, t('login.failed'), t);
+      setFormError(message);
+      toast.error(message, { id: 'login-submit', duration: 8000 });
       if (tab !== 'phone') {
         setCaptcha('');
         void loadCaptcha(options);
@@ -482,6 +543,14 @@ export function LoginPage() {
 
     return (
       <form noValidate onSubmit={handleSubmit}>
+        {formError ? (
+          <div
+            role="alert"
+            className="mb-4 rounded-lg border border-destructive/30 bg-destructive/10 px-3 py-2 text-sm text-destructive"
+          >
+            {formError}
+          </div>
+        ) : null}
         <FieldGroup>
           <Field>
             <FieldLabel htmlFor="identifier">{label}</FieldLabel>
@@ -495,6 +564,7 @@ export function LoginPage() {
               value={username}
               onChange={(event) => {
                 setUsername(event.target.value);
+                setFormError('');
                 if (fieldError?.field === 'identifier') {
                   setFieldError(null);
                 }
@@ -524,10 +594,12 @@ export function LoginPage() {
                   value={otpCode}
                   onChange={(event) => {
                     setOtpCode(event.target.value);
+                    setFormError('');
                     if (fieldError?.field === 'otp') {
                       setFieldError(null);
                     }
                   }}
+                  maxLength={6}
                   ref={otpRef}
                   aria-invalid={fieldError?.field === 'otp' ? true : undefined}
                   aria-describedby={fieldError?.field === 'otp' ? 'login-otp-error' : undefined}
@@ -537,10 +609,14 @@ export function LoginPage() {
                   type="button"
                   variant="outline"
                   className="shrink-0"
-                  disabled={sendingCode}
+                  disabled={sendingCode || codeCooldown > 0}
                   onClick={() => void sendMobileCode()}
                 >
-                  {sendingCode ? t('common.loading') : t('login.getCode')}
+                  {sendingCode
+                    ? t('common.loading')
+                    : codeCooldown > 0
+                      ? t('login.resendIn', { seconds: codeCooldown })
+                      : t('login.getCode')}
                 </Button>
               </div>
               {fieldError?.field === 'otp' ? (
@@ -558,15 +634,17 @@ export function LoginPage() {
                   {t('login.forgotPassword')}
                 </a>
               </div>
-              <Input
+              <PasswordInput
                 id="password"
                 name="password"
-                type="password"
                 autoComplete="current-password"
                 className={inputClass}
+                showPasswordLabel={t('login.showPassword')}
+                hidePasswordLabel={t('login.hidePassword')}
                 value={password}
                 onChange={(event) => {
                   setPassword(event.target.value);
+                  setFormError('');
                   if (fieldError?.field === 'password') {
                     setFieldError(null);
                   }
@@ -631,7 +709,8 @@ export function LoginPage() {
           <Field>
             <Button
               type="submit"
-              className="w-full bg-brand text-brand-foreground hover:bg-brand/90"
+              variant="brand"
+              className="w-full"
               disabled={submitting}
             >
               {submitting ? t('login.submitting') : t('login.submit')}
@@ -712,6 +791,7 @@ export function LoginPage() {
   const qrPanel = (
     <div className="flex flex-col items-center gap-2 text-center">
       <h2 className="text-sm font-semibold">{t('login.qrTitle')}</h2>
+      <p className="text-xs text-muted-foreground">{t('login.qrHint')}</p>
 
       <div className="relative rounded-xl bg-muted p-2">
         {qrImage ? (
@@ -730,7 +810,7 @@ export function LoginPage() {
             <Button
               type="button"
               size="sm"
-              className="bg-brand text-brand-foreground hover:bg-brand/90"
+              variant="brand"
               onClick={() => setQrNonce((value) => value + 1)}
             >
               {t('login.qrRefresh')}
@@ -759,9 +839,37 @@ export function LoginPage() {
           <h1 className="text-2xl font-bold">{cardTitle}</h1>
           <p className="text-sm text-muted-foreground">{t('login.subtitle')}</p>
           {options?.mfaEnabled === false ? (
-            <p className="text-xs text-amber-600 dark:text-amber-400">{t('login.mfaDisabled')}</p>
+            <p className="rounded-md bg-warning/10 px-2 py-1 text-xs text-warning-foreground dark:text-warning">
+              {t('login.mfaDisabled')}
+            </p>
           ) : null}
         </div>
+
+        {optionsFailed ? (
+          <div
+            role="alert"
+            className="mt-4 flex flex-col gap-2 rounded-lg border border-destructive/30 bg-destructive/10 px-3 py-2 text-sm text-destructive sm:flex-row sm:items-center sm:justify-between"
+          >
+            <span>{t('login.loadFailed')}</span>
+            <Button
+              type="button"
+              variant="outline"
+              size="sm"
+              onClick={() => setReloadNonce((value) => value + 1)}
+            >
+              {t('common.retry')}
+            </Button>
+          </div>
+        ) : null}
+
+        {redirectResolution.status === 'untrusted' ? (
+          <div
+            role="alert"
+            className="mt-4 rounded-lg border border-destructive/30 bg-destructive/10 px-3 py-2 text-sm text-destructive"
+          >
+            {t('login.untrustedRedirect')}
+          </div>
+        ) : null}
 
         <div className={qrEnabled ? 'mt-6 grid gap-8 md:grid-cols-[200px_1fr]' : 'mt-6 grid gap-8'}>
           {qrEnabled ? <div className="hidden md:block">{qrPanel}</div> : null}

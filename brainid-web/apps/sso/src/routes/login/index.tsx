@@ -1,6 +1,5 @@
-import { createRoute } from '@tanstack/react-router';
+import { createRoute, lazyRouteComponent } from '@tanstack/react-router';
 
-import { LoginPage } from '../../modules/login';
 import { rootRoute } from '../root';
 import { looseSearch } from '../search';
 
@@ -8,5 +7,5 @@ export const loginRoute = createRoute({
   getParentRoute: () => rootRoute,
   path: '/login',
   validateSearch: looseSearch,
-  component: LoginPage
+  component: lazyRouteComponent(() => import('../../modules/login'), 'LoginPage')
 });
