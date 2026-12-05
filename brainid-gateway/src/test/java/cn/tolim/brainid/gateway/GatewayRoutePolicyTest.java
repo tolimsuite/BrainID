@@ -46,6 +46,9 @@ class GatewayRoutePolicyTest {
         Properties properties = loadProperties();
 
         assertThat(properties.getProperty("brainid.gateway.routes.sso-uri"))
+                .contains("http://localhost:9527")
+                .doesNotContain("lb://");
+        assertThat(properties.getProperty("brainid.gateway.routes.openapi-uri"))
                 .contains("http://localhost:9525")
                 .doesNotContain("lb://");
         assertThat(properties.getProperty("brainid.gateway.routes.mgpt-uri"))
@@ -66,7 +69,7 @@ class GatewayRoutePolicyTest {
         assertThat(credentials).isEqualTo("true");
         assertThat(origins)
                 .contains("https://sso.tolim.cn", "https://mgpt.tolim.cn",
-                        "http://localhost:4200")
+                        "https://uc.tolim.cn", "http://localhost:4200")
                 .doesNotContain("*");
     }
 
