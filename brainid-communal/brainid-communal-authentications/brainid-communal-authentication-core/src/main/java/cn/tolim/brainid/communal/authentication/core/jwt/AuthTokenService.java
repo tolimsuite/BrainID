@@ -81,7 +81,11 @@ public class AuthTokenService extends AuthJwtService {
     }
 
     public String createCongress(Authentication authentication) {
-        String congress = WebContext.genId();
+        return createCongress(authentication, CongressAudience.MANAGEMENT);
+    }
+
+    public String createCongress(Authentication authentication, CongressAudience audience) {
+        String congress = audience.ticketPrefix() + WebContext.genId();
         String refreshToken = refreshTokenService.genRefreshToken(authentication);
         congressService.store(
                 congress,
@@ -95,6 +99,13 @@ public class AuthTokenService extends AuthJwtService {
     }
 
     public AuthJwt consumeCongress(String congress) {
+        return consumeCongress(congress, CongressAudience.MANAGEMENT);
+    }
+
+    public AuthJwt consumeCongress(String congress, CongressAudience audience) {
+        if (!congress.startsWith(audience.ticketPrefix())) {
+            return null;
+        }
         return congressService.consume(congress);
     }
 

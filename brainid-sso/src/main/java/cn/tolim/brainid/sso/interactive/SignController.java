@@ -5,6 +5,7 @@ import cn.tolim.brainid.communal.authentication.core.SignPrincipal;
 import cn.tolim.brainid.communal.authentication.core.jwt.AuthJwt;
 import cn.tolim.brainid.communal.authentication.core.jwt.AuthRefreshTokenService;
 import cn.tolim.brainid.communal.authentication.core.jwt.AuthTokenService;
+import cn.tolim.brainid.communal.authentication.core.jwt.CongressAudience;
 import cn.tolim.brainid.communal.authentication.core.jwt.RefreshTokenReuseException;
 import cn.tolim.brainid.communal.authentication.core.session.Session;
 import cn.tolim.brainid.communal.authentication.core.session.SessionManager;
@@ -85,9 +86,12 @@ public class SignController {
     }
 
     @PostMapping("/login/congress")
-    public SignViews.Envelope<String> congress(HttpServletRequest request) throws ParseException {
+    public SignViews.Envelope<String> congress(
+            HttpServletRequest request,
+            @RequestParam(name = "audience", defaultValue = "MANAGEMENT")
+            CongressAudience audience) throws ParseException {
         AuthorizationUtils.authenticate(request, authTokenService, sessionManager);
-        return signService.createCongress(AuthorizationUtils.getAuthentication());
+        return signService.createCongress(AuthorizationUtils.getAuthentication(), audience);
     }
 
     @GetMapping("/login/trust")

@@ -6,6 +6,7 @@ import cn.tolim.brainid.mgpt.support.ApiEnvelope;
 import cn.tolim.brainid.communal.authentication.core.LoginCredential;
 import cn.tolim.brainid.communal.authentication.core.jwt.AuthJwt;
 import cn.tolim.brainid.communal.authentication.core.jwt.AuthTokenService;
+import cn.tolim.brainid.communal.authentication.core.jwt.CongressAudience;
 import cn.tolim.brainid.communal.authentication.provider.AbstractAuthenticationProvider;
 import cn.tolim.brainid.communal.core.config.ApplicationConfig;
 import cn.tolim.brainid.communal.core.constant.auth.ConstsRoles;
@@ -84,13 +85,19 @@ public class LoginApplicationService {
     }
 
     public ApiEnvelope<LoginViews.AuthToken> congress(String congress) {
-        AuthJwt authJwt = authTokenService.consumeCongress(congress);
+        return congress(congress, CongressAudience.MANAGEMENT);
+    }
+
+    public ApiEnvelope<LoginViews.AuthToken> congress(String congress,
+                                                      CongressAudience audience) {
+        AuthJwt authJwt = authTokenService.consumeCongress(congress, audience);
         if (authJwt == null) {
             return ApiEnvelope.failure("Congress ticket is invalid or expired");
         }
         List<String> authorities = authJwt.getAuthorities() == null
                 ? List.of() : authJwt.getAuthorities();
-        if (!authorities.contains(ConstsRoles.ROLE_ADMINISTRATORS.getAuthority())) {
+        if (audience == CongressAudience.MANAGEMENT
+                && !authorities.contains(ConstsRoles.ROLE_ADMINISTRATORS.getAuthority())) {
             return ApiEnvelope.failure("Administrator role required");
         }
         return ApiEnvelope.success(view(authJwt));

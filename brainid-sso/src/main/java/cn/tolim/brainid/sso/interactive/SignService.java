@@ -4,6 +4,7 @@ import cn.tolim.brainid.communal.authentication.core.LoginCredential;
 import cn.tolim.brainid.communal.authentication.core.SignPrincipal;
 import cn.tolim.brainid.communal.authentication.core.jwt.AuthJwt;
 import cn.tolim.brainid.communal.authentication.core.jwt.AuthTokenService;
+import cn.tolim.brainid.communal.authentication.core.jwt.CongressAudience;
 import cn.tolim.brainid.communal.authentication.core.support.rememberme.AbstractRemeberMeManager;
 import cn.tolim.brainid.communal.authentication.core.support.rememberme.RemeberMe;
 import cn.tolim.brainid.communal.authentication.otp.AbstractOtpAuthn;
@@ -271,14 +272,19 @@ public class SignService {
     }
 
     public SignViews.Envelope<String> createCongress(Authentication authentication) {
-        if (authentication == null) {
+        return createCongress(authentication, CongressAudience.MANAGEMENT);
+    }
+
+    public SignViews.Envelope<String> createCongress(Authentication authentication,
+                                                     CongressAudience audience) {
+        if (authentication == null
+                || !(authentication.getPrincipal() instanceof SignPrincipal principal)) {
             throw new ResponseStatusException(HttpStatus.UNAUTHORIZED, "Authentication is required");
         }
-        if (!(authentication.getPrincipal() instanceof SignPrincipal principal)
-                || !principal.isRoleAdministrators()) {
+        if (audience == CongressAudience.MANAGEMENT && !principal.isRoleAdministrators()) {
             throw new ResponseStatusException(HttpStatus.FORBIDDEN, "Administrator role required");
         }
-        return SignViews.Envelope.success(authTokenService.createCongress(authentication));
+        return SignViews.Envelope.success(authTokenService.createCongress(authentication, audience));
     }
 
     public SignViews.Envelope<SignViews.Token> trust(String ticket) {
