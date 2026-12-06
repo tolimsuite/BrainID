@@ -62,6 +62,82 @@ export type Socials = {
   bindings: SocialBinding[];
 };
 
+export type UcToken = {
+  id?: string;
+  name?: string;
+  tokenPrefix?: string;
+  scopes?: string[];
+  expiresAt?: string;
+  lastUsed?: string;
+  status?: string;
+  createdDate?: string;
+};
+
+export type IssuedUcToken = UcToken & { token?: string };
+
+export type UcTokenPage = {
+  items: UcToken[];
+  page: number;
+  size: number;
+  total: number;
+};
+
+export type AppPasswordStatus = {
+  configured: boolean;
+  protectedApps: string[];
+};
+
+export type PrivacyRequestType = 'EXPORT' | 'DELETE';
+
+export type PrivacyRequest = {
+  id?: string;
+  type?: string;
+  status?: string;
+  requestedDate?: string;
+  completedDate?: string;
+};
+
+export type PrivacyRequestPage = {
+  page: number;
+  size: number;
+  total: number;
+  rows: PrivacyRequest[];
+};
+
+export type PrivacyExport = {
+  generatedAt?: string;
+  [key: string]: unknown;
+};
+
+export type TrustedDevice = {
+  id?: string;
+  deviceId?: string;
+  name?: string;
+  platform?: string;
+  trustState?: string;
+  lastSeen?: string;
+  createdDate?: string;
+  revokedDate?: string;
+};
+
+export type TrustedDevicePage = {
+  page: number;
+  size: number;
+  total: number;
+  rows: TrustedDevice[];
+};
+
+export type IdentityVerification = {
+  id?: string;
+  type?: string;
+  provider?: string;
+  status?: string;
+  score?: number;
+  reference?: string;
+  detail?: string;
+  createdDate?: string;
+};
+
 export type OauthApproval = {
   clientId?: string;
   appName?: string;
@@ -104,6 +180,11 @@ async function put<T>(path: string, body: unknown): Promise<T> {
 
 async function del(path: string): Promise<void> {
   await authClient.http.delete(PREFIX + path);
+}
+
+async function delData<T>(path: string): Promise<T> {
+  const response = await authClient.http.delete<T>(PREFIX + path);
+  return response.data;
 }
 
 export const ucApi = {
@@ -187,5 +268,29 @@ export const ucApi = {
         oauthApproval: token,
         approvalSubmit: { approved, scopes }
       })
-    ).data
+    ).data,
+  tokens: (page = 0, size = 50) => get<UcTokenPage>(`/uc/tokens?page=${page}&size=${size}`),
+  createToken: (body: { name: string; scopes: string[]; expiresInDays?: number }) =>
+    post<IssuedUcToken>('/uc/tokens', body),
+  revokeToken: (id: string) => del(`/uc/tokens/${encodeURIComponent(id)}`),
+  appPasswordStatus: () => get<AppPasswordStatus>('/uc/app-password'),
+  setAppPassword: (body: { oldPassword: string; newPassword: string; confirmPassword: string }) =>
+    put<AppPasswordStatus>('/uc/app-password', body),
+  clearAppPassword: () => delData<AppPasswordStatus>('/uc/app-password'),
+  updateProtectedApps: (appIds: string[]) =>
+    put<AppPasswordStatus>('/uc/app-password/protected-apps', { appIds }),
+  privacyExport: () => get<PrivacyExport>('/uc/privacy/export'),
+  createPrivacyRequest: (type: PrivacyRequestType, confirm = false) =>
+    post<PrivacyRequest>('/uc/privacy/requests', { type, confirm }),
+  privacyRequests: (page = 1, size = 20) =>
+    get<PrivacyRequestPage>(`/uc/privacy/requests?page=${page}&size=${size}`),
+  devices: (page = 1, size = 50) => get<TrustedDevicePage>(`/uc/devices?page=${page}&size=${size}`),
+  revokeDevice: (id: string) => post<TrustedDevice>(`/uc/devices/${encodeURIComponent(id)}/revoke`),
+  identityStart: () => post<IdentityVerification>('/uc/identity/verification/start'),
+  identityComplete: (reference: string) =>
+    post<IdentityVerification>('/uc/identity/verification/complete', { reference }),
+  identityStatus: (reference?: string) =>
+    get<IdentityVerification>(
+      `/uc/identity/verification/status${reference ? `?reference=${encodeURIComponent(reference)}` : ''}`
+    )
 };
