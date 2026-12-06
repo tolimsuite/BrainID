@@ -22,21 +22,27 @@ import { fileRoute } from './file';
 import { groupRoute } from './group';
 import { historyRoute } from './history';
 import { identityRoute } from './identity';
+import { impersonateRoute } from './impersonate';
 import { indexRoute } from './index';
 import { loginRoute } from './login';
 import { loginCallbackRoute } from './login/callback';
+import { migrationRoute } from './migration';
 import { organizationRoute } from './organization';
 import { permissionRoute } from './permission';
 import { roleRoute } from './role';
 import { rootRoute } from './root';
 import { scheduleRoute } from './schedule';
+import { sessionPolicyRoute } from './session-policy';
 import { sessionRoute } from './session';
+import { siemRoute } from './siem';
 import { synchronizationRoute } from './synchronization';
+import { userTagRoute } from './user-tag';
 
 export const routeTree = rootRoute.addChildren([
   indexRoute,
   loginRoute,
   loginCallbackRoute,
+  impersonateRoute,
   errorRoute,
   consoleRoute.addChildren([
     dashboardRoute,
@@ -49,6 +55,8 @@ export const routeTree = rootRoute.addChildren([
     roleRoute,
     accessRoute,
     sessionRoute,
+    sessionPolicyRoute,
+    userTagRoute,
     historyRoute,
     synchronizationRoute,
     connectorRoute,
@@ -59,6 +67,8 @@ export const routeTree = rootRoute.addChildren([
     emailRoute,
     smsRoute,
     passwordPolicyRoute,
+    siemRoute,
+    migrationRoute,
     loginLogsRoute,
     accessLogsRoute,
     synchronizerLogsRoute,

@@ -8,10 +8,13 @@ import {
 import { unwrap } from '@brainid/authentication';
 
 import { authClient } from '../utils/client';
+import { API_PREFIX } from '../utils/api-path';
 
 const usersApi = new UsersApi(undefined, '', authClient.http);
 
-export async function fetchUsers(query: UserQuery): Promise<PageResultUserView> {
+export type UserListQuery = UserQuery & { tagId?: string };
+
+export async function fetchUsers(query: UserListQuery): Promise<PageResultUserView> {
   return unwrap((await usersApi.getUsersFetch({ query, currentUser: {} })).data);
 }
 
@@ -52,4 +55,54 @@ export async function changeUserPassword(request: UserChangePasswordRequest): Pr
 
 export async function updateUserStatus(query: UserQuery): Promise<void> {
   unwrap((await usersApi.postUsersUpdateStatus({ request: query, currentUser: {} })).data);
+}
+
+export interface UserExportQuery {
+  username?: string;
+  displayName?: string;
+  employeeNumber?: string;
+  userType?: string;
+  departmentId?: string;
+  email?: string;
+  mobile?: string;
+  orgId?: string;
+  status?: number;
+  tagId?: string;
+}
+
+export interface UserExportResult {
+  blob: Blob;
+  fileName?: string;
+}
+
+export async function exportUsers(query: UserExportQuery): Promise<UserExportResult> {
+  const response = await authClient.http.get<Blob>(`${API_PREFIX}/users/export`, {
+    params: query,
+    responseType: 'blob'
+  });
+  const disposition = String(response.headers['content-disposition'] ?? '');
+  const match = /filename="?([^";]+)"?/i.exec(disposition);
+  return { blob: response.data, fileName: match?.[1] };
+}
+
+export interface ImpersonationRequest {
+  reason: string;
+  ttlSeconds?: number;
+}
+
+export interface ImpersonationTicketView {
+  ticket: string;
+  targetUserId: string;
+  expiresInSeconds: number;
+}
+
+export async function impersonateUser(
+  userId: string,
+  request: ImpersonationRequest
+): Promise<ImpersonationTicketView> {
+  const response = await authClient.http.post<ImpersonationTicketView>(
+    `${API_PREFIX}/users/${encodeURIComponent(userId)}/impersonate`,
+    request
+  );
+  return response.data;
 }

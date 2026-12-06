@@ -4,8 +4,8 @@ import { createBrainIdAxiosInstance } from '@brainid/api-client';
 import { createJsonStorage } from '@brainid/share-utils';
 
 import { isAuthEndpoint } from './auth-endpoint';
+import { MGPT_SESSION_KEY } from './session-storage';
 
-const SESSION_KEY = 'brainid.mgpt.session';
 const sessionStorageJson = createJsonStorage(sessionStorage);
 
 const REFRESH_SKEW_MS = 30_000;
@@ -24,9 +24,9 @@ const instance = createBrainIdAxiosInstance();
 export const authClient = createManagementAuthenticationClient({
   axiosInstance: instance,
   storage: {
-    read: () => sessionStorageJson.get<BrainIdSession>(SESSION_KEY),
-    write: (session) => sessionStorageJson.set(SESSION_KEY, session),
-    clear: () => sessionStorageJson.remove(SESSION_KEY)
+    read: () => sessionStorageJson.get<BrainIdSession>(MGPT_SESSION_KEY),
+    write: (session) => sessionStorageJson.set(MGPT_SESSION_KEY, session),
+    clear: () => sessionStorageJson.remove(MGPT_SESSION_KEY)
   }
 });
 

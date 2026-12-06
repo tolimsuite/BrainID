@@ -3,6 +3,7 @@ import {
   BlocksIcon,
   Building2Icon,
   CableIcon,
+  DatabaseZapIcon,
   FileTextIcon,
   FileClockIcon,
   FingerprintIcon,
@@ -13,11 +14,14 @@ import {
   MessageSquareIcon,
   MonitorSmartphoneIcon,
   NetworkIcon,
+  RadarIcon,
   RefreshCwIcon,
   ScrollTextIcon,
   SettingsIcon,
   Share2Icon,
   ShieldCheckIcon,
+  TagIcon,
+  TimerIcon,
   UsersIcon,
   UsersRoundIcon,
   UserRoundCogIcon
@@ -27,6 +31,7 @@ export type NavPath =
   | '/dashboard'
   | '/organizations'
   | '/identity'
+  | '/tags'
   | '/groups'
   | '/group-members'
   | '/applications'
@@ -34,7 +39,10 @@ export type NavPath =
   | '/permissions'
   | '/access'
   | '/sessions'
+  | '/session-policies'
   | '/settings'
+  | '/settings/siem'
+  | '/settings/migrations'
   | '/synchronization'
   | '/connectors'
   | '/settings/social'
@@ -81,6 +89,7 @@ export const NAV_SECTIONS: readonly NavSection[] = [
         items: [
           { to: '/organizations', labelKey: 'nav.organizations', icon: Building2Icon },
           { to: '/identity', labelKey: 'nav.users', icon: UsersIcon },
+          { to: '/tags', labelKey: 'nav.tags', icon: TagIcon },
           { to: '/groups', labelKey: 'nav.groups', icon: UserRoundCogIcon },
           { to: '/group-members', labelKey: 'nav.groupMembers', icon: UsersRoundIcon }
         ]
@@ -99,7 +108,8 @@ export const NAV_SECTIONS: readonly NavSection[] = [
         icon: ShieldCheckIcon,
         items: [
           { to: '/access', labelKey: 'nav.access', icon: ScrollTextIcon },
-          { to: '/sessions', labelKey: 'nav.sessions', icon: MonitorSmartphoneIcon }
+          { to: '/sessions', labelKey: 'nav.sessions', icon: MonitorSmartphoneIcon },
+          { to: '/session-policies', labelKey: 'nav.sessionPolicies', icon: TimerIcon }
         ]
       }
     ]
@@ -118,7 +128,9 @@ export const NAV_SECTIONS: readonly NavSection[] = [
           { to: '/settings/ldap', labelKey: 'nav.ldap', icon: NetworkIcon },
           { to: '/settings/email', labelKey: 'nav.email', icon: MailIcon },
           { to: '/settings/sms', labelKey: 'nav.sms', icon: MessageSquareIcon },
-          { to: '/settings/password-policy', labelKey: 'nav.passwordPolicy', icon: KeyRoundIcon }
+          { to: '/settings/password-policy', labelKey: 'nav.passwordPolicy', icon: KeyRoundIcon },
+          { to: '/settings/siem', labelKey: 'nav.siem', icon: RadarIcon },
+          { to: '/settings/migrations', labelKey: 'nav.migrations', icon: DatabaseZapIcon }
         ]
       },
       {
