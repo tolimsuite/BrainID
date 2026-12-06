@@ -3,6 +3,7 @@ package cn.tolim.brainid.communal.data.event;
 import cn.tolim.brainid.communal.core.error.NotFoundException;
 import cn.tolim.brainid.communal.crypto.CryptoFacade;
 import cn.tolim.brainid.communal.crypto.codec.HexUtils;
+import cn.tolim.brainid.communal.data.audit.mask.SensitiveDataMasker;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.PlatformTransactionManager;
@@ -25,12 +26,14 @@ public class EventStore {
 
     private final EventRepository repository;
     private final Clock clock;
+    private final SensitiveDataMasker sensitiveDataMasker;
     private final byte[] hashKey;
     private final TransactionTemplate transactionTemplate;
 
     public EventStore(EventRepository repository,
                       Clock clock,
                       PlatformTransactionManager transactionManager,
+                      SensitiveDataMasker sensitiveDataMasker,
                       @Value("${brainid.event.hash.key:${brainid.crypto.reciprocal:}}") String hashKey) {
         if (hashKey == null || hashKey.isBlank()) {
             throw new IllegalStateException(
@@ -39,6 +42,7 @@ public class EventStore {
         }
         this.repository = repository;
         this.clock = clock;
+        this.sensitiveDataMasker = sensitiveDataMasker;
         this.hashKey = hashKey.getBytes(StandardCharsets.UTF_8);
         this.transactionTemplate = new TransactionTemplate(transactionManager);
     }
@@ -47,7 +51,8 @@ public class EventStore {
                               String eventType, String aggregate, String aggregateId,
                               Map<String, Object> payload) {
         Instant occurredDate = clock.instant().truncatedTo(ChronoUnit.MILLIS);
-        String payloadText = JsonText.object(payload);
+        // Secrets are masked before hashing so the chain never covers or stores the plaintext value.
+        String payloadText = JsonText.object(sensitiveDataMasker.mask(payload));
         EventRecord event = transactionTemplate.execute(status -> {
             // The advisory lock spans this transaction so two nodes cannot read the same tail hash.
             repository.lockChain(instId);
@@ -100,12 +105,13 @@ public class EventStore {
                     event.orgId(), event.actorId(), event.actorName(), event.eventType(),
                     event.aggregate(), event.aggregateId(), event.occurredDate(), event.payload());
             if (!previousMatches || !expectedHash.equals(event.hash())) {
-                return new ChainVerification(false, checked, event.id());
+                return new ChainVerification(false, checked, event.id(), event.seq(),
+                        expectedHash, event.hash(), expectedPrevious, event.previousHash());
             }
             expectedPrevious = event.hash();
             checked++;
         }
-        return new ChainVerification(true, checked, null);
+        return new ChainVerification(true, checked, null, null, null, null, null, null);
     }
 
     private String hash(String previousHash, long seq, String instId, String orgId, String actorId,

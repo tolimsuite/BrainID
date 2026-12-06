@@ -1,5 +1,6 @@
 package cn.tolim.brainid.communal.data.event;
 
+import cn.tolim.brainid.communal.data.audit.mask.SensitiveDataMasker;
 import org.junit.jupiter.api.Test;
 import org.springframework.transaction.PlatformTransactionManager;
 import org.springframework.transaction.TransactionDefinition;
@@ -24,8 +25,10 @@ class EventHashChainTest {
 
     private final FakeEventRepository repository = new FakeEventRepository();
 
+    private final SensitiveDataMasker masker = new SensitiveDataMasker(List.of());
+
     private final EventStore store = new EventStore(repository,
-            Clock.fixed(NOW, ZoneOffset.UTC), new NoOpTransactionManager(), HASH_KEY);
+            Clock.fixed(NOW, ZoneOffset.UTC), new NoOpTransactionManager(), masker, HASH_KEY);
 
     @Test
     void linksEachAppendedEventToThePreviousHash() {
@@ -58,13 +61,19 @@ class EventHashChainTest {
     void detectsATamperedPayloadAndReportsTheFirstBrokenEvent() {
         append("USER_CREATED", "alice");
         EventRecord second = append("USER_UPDATED", "alice-renamed");
-        repository.events.set(1, withPayload(second, "{\"name\":\"mallory\"}"));
+        EventRecord tampered = withPayload(second, "{\"name\":\"mallory\"}");
+        repository.events.set(1, tampered);
 
         ChainVerification verification = store.verifyChain("inst-1");
 
         assertThat(verification.valid()).isFalse();
         assertThat(verification.checked()).isEqualTo(1);
         assertThat(verification.firstBrokenId()).isEqualTo(second.id());
+        assertThat(verification.firstBrokenSeq()).isEqualTo(second.seq());
+        assertThat(verification.expectedHash()).isNotEqualTo(tampered.hash()).hasSize(64);
+        assertThat(verification.actualHash()).isEqualTo(tampered.hash());
+        assertThat(verification.expectedPreviousHash()).isEqualTo(tampered.previousHash());
+        assertThat(verification.actualPreviousHash()).isEqualTo(tampered.previousHash());
     }
 
     @Test
@@ -99,17 +108,60 @@ class EventHashChainTest {
 
     @Test
     void detectsATamperedPreviousHash() {
-        append("USER_CREATED", "alice");
+        EventRecord first = append("USER_CREATED", "alice");
         EventRecord second = append("USER_UPDATED", "alice-renamed");
-        repository.events.set(1, new EventRecord(second.id(), second.seq(), second.instId(),
+        EventRecord tampered = new EventRecord(second.id(), second.seq(), second.instId(),
                 second.orgId(), second.actorId(), second.actorName(), second.eventType(),
                 second.aggregate(), second.aggregateId(), second.payload(), "0".repeat(64),
-                second.hash(), second.occurredDate()));
+                second.hash(), second.occurredDate());
+        repository.events.set(1, tampered);
 
         ChainVerification verification = store.verifyChain("inst-1");
 
         assertThat(verification.valid()).isFalse();
         assertThat(verification.firstBrokenId()).isEqualTo(second.id());
+        assertThat(verification.expectedPreviousHash()).isEqualTo(first.hash());
+        assertThat(verification.actualPreviousHash()).isEqualTo("0".repeat(64));
+    }
+
+    @Test
+    void keepsEveryLinkOfALongAppendChain() {
+        List<EventRecord> appended = new ArrayList<>();
+        for (int index = 0; index < 25; index++) {
+            appended.add(append("USER_UPDATED", "name-" + index));
+        }
+
+        ChainVerification verification = store.verifyChain("inst-1");
+
+        assertThat(verification.valid()).isTrue();
+        assertThat(verification.checked()).isEqualTo(25);
+        assertThat(verification.firstBrokenId()).isNull();
+        for (int index = 1; index < appended.size(); index++) {
+            assertThat(appended.get(index).seq()).isEqualTo(appended.get(index - 1).seq() + 1);
+            assertThat(appended.get(index).previousHash())
+                    .isEqualTo(appended.get(index - 1).hash());
+        }
+    }
+
+    @Test
+    void masksSensitivePayloadKeysBeforeHashingAndStoring() {
+        EventRecord event = store.append("inst-1", "org-1", "user-1", "alice", "USER_LOGIN",
+                "user", "u-1", Map.of(
+                        "username", "alice",
+                        "password", "s3cr3t-value",
+                        "nested", Map.of("clientSecret", "secret-value", "name", "kept"),
+                        "items", List.of(Map.of("refreshToken", "token-value",
+                                "action", "login"))));
+
+        assertThat(event.payload())
+                .contains("\"username\":\"alice\"")
+                .contains("\"password\":\"***\"")
+                .contains("\"clientSecret\":\"***\"")
+                .contains("\"refreshToken\":\"***\"")
+                .contains("\"name\":\"kept\"")
+                .contains("\"action\":\"login\"")
+                .doesNotContain("s3cr3t-value", "secret-value", "token-value");
+        assertThat(store.verifyChain("inst-1").valid()).isTrue();
     }
 
     @Test
@@ -127,7 +179,8 @@ class EventHashChainTest {
     @Test
     void hashesWithTheConfiguredHmacKey() {
         EventStore otherKey = new EventStore(new FakeEventRepository(),
-                Clock.fixed(NOW, ZoneOffset.UTC), new NoOpTransactionManager(), "event-hash-key");
+                Clock.fixed(NOW, ZoneOffset.UTC), new NoOpTransactionManager(), masker,
+                "event-hash-key");
 
         EventRecord event = otherKey.append("inst-1", null, "user-1", "alice", "USER_CREATED",
                 "user", "u-1", Map.of("name", "alice"));
@@ -139,7 +192,7 @@ class EventHashChainTest {
     @Test
     void refusesToHashWithoutAKey() {
         assertThatThrownBy(() -> new EventStore(new FakeEventRepository(),
-                Clock.fixed(NOW, ZoneOffset.UTC), new NoOpTransactionManager(), " "))
+                Clock.fixed(NOW, ZoneOffset.UTC), new NoOpTransactionManager(), masker, " "))
                 .isInstanceOf(IllegalStateException.class)
                 .hasMessageContaining("brainid.event.hash.key");
     }

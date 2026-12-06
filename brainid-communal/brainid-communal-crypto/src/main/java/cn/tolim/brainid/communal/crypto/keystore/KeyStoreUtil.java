@@ -30,8 +30,11 @@ public final class KeyStoreUtil {
     public static KeyStore createKeyStore(KeyStoreType keyStoreType)
             throws CryptoException {
         try {
-            return KeyStore.getInstance(keyStoreType.getJavaType());
-        } catch (GeneralSecurityException e) {
+            KeyStore keyStore = KeyStore.getInstance(keyStoreType.getJavaType());
+            // An in-memory store must be loaded before entries can be added.
+            keyStore.load(null, null);
+            return keyStore;
+        } catch (GeneralSecurityException | IOException e) {
             throw new CryptoException("Unable to create keystore type " + keyStoreType, e);
         }
     }

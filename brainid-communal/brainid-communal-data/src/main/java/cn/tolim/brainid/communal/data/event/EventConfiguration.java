@@ -1,5 +1,6 @@
 package cn.tolim.brainid.communal.data.event;
 
+import cn.tolim.brainid.communal.data.audit.mask.SensitiveDataMasker;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
@@ -20,6 +21,12 @@ public class EventConfiguration {
     @Bean
     WebhookSender webhookSender() {
         return new WebhookSender();
+    }
+
+    @Bean
+    SensitiveDataMasker sensitiveDataMasker(
+            @Value("${brainid.event.audit.mask-patterns:}") String[] extraPatterns) {
+        return new SensitiveDataMasker(Arrays.asList(extraPatterns));
     }
 
     @Bean(destroyMethod = "close")

@@ -1,6 +1,7 @@
 package cn.tolim.brainid.communal.crypto;
 
 import cn.tolim.brainid.communal.crypto.codec.HexUtils;
+import cn.tolim.brainid.communal.crypto.rsa.RSAUtils;
 import cn.tolim.brainid.communal.crypto.rsa.RsaPkcs1ShaProvider;
 import cn.tolim.spissatus4j.contract.algorithm.AlgorithmId;
 import cn.tolim.spissatus4j.contract.algorithm.KeyUsage;
@@ -29,6 +30,7 @@ public final class CryptoFacade {
     private static final byte ENVELOPE_VERSION = 1;
     private static final String HKDF_DIGEST = "HmacSHA256";
     private static final int SYMMETRIC_KEY_BYTES = 32;
+    private static final int SIGNING_RSA_KEY_BITS = 2048;
 
     private CryptoFacade() {
     }
@@ -116,6 +118,28 @@ public final class CryptoFacade {
         return crypto().verify(VerifyRequest.builder(algorithmId, message, signature, CALLER)
                 .keyId(keyId)
                 .build());
+    }
+
+    public static GeneratedKeyPair generateSigningKeyPair(String algorithm) {
+        String canonical = signingKeyAlgorithm(algorithm);
+        boolean ecKey = "ES256".equals(canonical);
+        KeyGenerationRequest request = KeyGenerationRequest.builder(
+                        ecKey ? KeyType.EC : KeyType.RSA,
+                        ecKey ? AlgorithmId.ECDSA_P256 : AlgorithmId.RSA_PKCS1_SIGNATURE,
+                        Set.of(KeyUsage.SIGN, KeyUsage.VERIFY))
+                .keyBits(ecKey ? 0 : SIGNING_RSA_KEY_BITS)
+                .build();
+        KeyDescriptor descriptor = keyManager().generate(request, CALLER);
+        try {
+            byte[] privateKey = keyManager().privateKey(descriptor.keyId(), descriptor.version(),
+                    KeyUsage.SIGN, CALLER).getEncoded();
+            byte[] publicKey = keyManager().exportPublicKey(descriptor.keyId(),
+                    descriptor.version(), CALLER);
+            return new GeneratedKeyPair(privateKeyPem(privateKey),
+                    RSAUtils.getPublicKeyPEM(publicKey));
+        } finally {
+            keyManager().destroy(descriptor.keyId(), descriptor.version(), CALLER);
+        }
     }
 
     public static byte[] rsaOaepEncrypt(byte[] publicKey, byte[] plaintext) {
@@ -246,6 +270,21 @@ public final class CryptoFacade {
             default -> throw new CryptoUnavailableException(
                     "Unsupported signature algorithm: " + algorithm);
         };
+    }
+
+    private static String signingKeyAlgorithm(String algorithm) {
+        String normalized = normalize(algorithm);
+        return switch (normalized) {
+            case "RS256", "RS384", "RS512", "ES256" -> normalized;
+            default -> throw new CryptoUnavailableException(
+                    "Unsupported signing key algorithm: " + algorithm);
+        };
+    }
+
+    private static String privateKeyPem(byte[] pkcs8) {
+        return "-----BEGIN PRIVATE KEY-----" + RSAUtils.LINE_SEPARATOR
+                + RSAUtils.getBase64PEM(pkcs8) + RSAUtils.LINE_SEPARATOR
+                + "-----END PRIVATE KEY-----" + RSAUtils.LINE_SEPARATOR;
     }
 
     private static String normalize(String algorithm) {
@@ -425,6 +464,9 @@ public final class CryptoFacade {
     }
 
     private record Unpacked(Nonce nonce, byte[] tag, long keyVersion, byte[] ciphertext) {
+    }
+
+    public record GeneratedKeyPair(String privateKeyPem, String publicKeyPem) {
     }
 
     public record AeadPayload(byte[] nonce, byte[] ciphertext, byte[] tag) {

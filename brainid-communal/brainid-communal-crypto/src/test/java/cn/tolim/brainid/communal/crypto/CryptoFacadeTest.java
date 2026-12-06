@@ -67,6 +67,29 @@ class CryptoFacadeTest {
                 .hasMessageContaining("2048");
     }
 
+    @Test
+    void generatesRsaAndEcSigningKeyPairs() {
+        CryptoFacade.GeneratedKeyPair rsa = CryptoFacade.generateSigningKeyPair("RS256");
+        assertThat(rsa.privateKeyPem())
+                .startsWith("-----BEGIN PRIVATE KEY-----")
+                .endsWith("-----END PRIVATE KEY-----\n");
+        assertThat(rsa.publicKeyPem()).startsWith("-----BEGIN PUBLIC KEY-----");
+
+        CryptoFacade.GeneratedKeyPair ec = CryptoFacade.generateSigningKeyPair("ES256");
+        assertThat(ec.privateKeyPem())
+                .startsWith("-----BEGIN PRIVATE KEY-----")
+                .endsWith("-----END PRIVATE KEY-----\n");
+        assertThat(ec.publicKeyPem()).startsWith("-----BEGIN PUBLIC KEY-----");
+        assertThat(ec.privateKeyPem()).isNotEqualTo(rsa.privateKeyPem());
+    }
+
+    @Test
+    void rejectsUnsupportedSigningKeyAlgorithms() {
+        assertThatThrownBy(() -> CryptoFacade.generateSigningKeyPair("HS256"))
+                .isInstanceOf(CryptoUnavailableException.class)
+                .hasMessageContaining("HS256");
+    }
+
     private static KeyPair rsaKeyPair(int bits) throws Exception {
         KeyPairGenerator generator = KeyPairGenerator.getInstance("RSA");
         generator.initialize(bits);
