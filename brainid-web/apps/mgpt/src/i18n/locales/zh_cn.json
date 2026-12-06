@@ -22,6 +22,7 @@
     "identityControl": "身份管控",
     "organizations": "组织",
     "users": "用户",
+    "tags": "用户标签",
     "groups": "用户组",
     "groupMembers": "用户组成员",
     "applications": "应用管理",
@@ -31,6 +32,7 @@
     "accessControl": "访问控制",
     "access": "访问控制",
     "sessions": "会话管理",
+    "sessionPolicies": "会话策略",
     "configuration": "配置信息",
     "institutions": "机构配置",
     "storage": "存储配置",
@@ -41,6 +43,8 @@
     "email": "邮件配置",
     "sms": "短信服务",
     "passwordPolicy": "密码策略",
+    "siem": "SIEM 目标",
+    "migrations": "迁移作业",
     "audit": "日志审计",
     "loginLogs": "登录日志",
     "accessLogs": "访问日志",
@@ -307,6 +311,56 @@
       "description": "确定删除已选择的 {count} 个用户吗？该操作不可撤销。",
       "cancel": "取消",
       "confirm": "删除"
+    },
+    "tagsFilter": "标签筛选",
+    "allTags": "全部标签",
+    "manageTags": "管理标签",
+    "tagsDialog": {
+      "title": "管理用户标签",
+      "description": "查看、添加或移除「{name}」的标签。",
+      "assigned": "已打标签",
+      "empty": "该用户还没有标签。",
+      "loadFailed": "用户标签加载失败",
+      "assign": "添加标签",
+      "selectTag": "选择标签",
+      "tagRequired": "请选择要添加的标签。",
+      "assignFailed": "添加标签失败",
+      "assignSuccess": "标签已添加",
+      "remove": "移除",
+      "removeFailed": "移除标签失败",
+      "removed": "标签已移除",
+      "noAvailable": "没有可添加的标签，请先在用户标签页面创建。",
+      "close": "关闭"
+    },
+    "export": {
+      "action": "导出 CSV",
+      "exporting": "导出中…",
+      "success": "用户数据已开始下载",
+      "failed": "导出用户数据失败"
+    },
+    "impersonation": {
+      "action": "以此用户登录",
+      "actionLabel": "以此用户登录 {name}",
+      "title": "以此用户登录",
+      "description": "为「{name}」签发一次性代登录票据，票据将在新窗口中被消费。",
+      "warning": "该操作会写入审计日志，请谨慎使用。",
+      "reason": "操作原因",
+      "reasonPlaceholder": "说明本次代登录的原因，便于审计追溯",
+      "reasonRequired": "请输入代登录原因。",
+      "ttl": "票据有效期（秒）",
+      "ttlHint": "范围 10-300 秒，默认 60 秒。",
+      "ttlInvalid": "票据有效期需在 10 到 300 秒之间。",
+      "cancel": "取消",
+      "continue": "下一步",
+      "confirmTitle": "确认代登录",
+      "confirmDescription": "确认以「{name}」身份打开新窗口并进入其会话吗？原因：{reason}",
+      "confirm": "确认并打开",
+      "issuing": "正在签发…",
+      "issued": "代登录票据已签发",
+      "issuedDescription": "已在新窗口打开代登录会话。",
+      "failed": "代登录失败",
+      "popupBlocked": "新窗口被浏览器拦截，请允许弹窗后重试。",
+      "openWindow": "打开窗口"
     }
   },
   "groups": {
@@ -1302,6 +1356,315 @@
       "history": "历史密码数量",
       "historyHint": "新密码不能与最近若干次使用过的密码相同。"
     }
+  },
+  "tags": {
+    "title": "用户标签",
+    "refresh": "刷新",
+    "create": "新建标签",
+    "edit": "编辑",
+    "delete": "删除",
+    "empty": "暂无用户标签",
+    "loadFailed": "用户标签加载失败",
+    "saveFailed": "保存标签失败",
+    "deleteFailed": "删除标签失败",
+    "created": "标签已创建",
+    "updated": "标签已更新",
+    "deleted": "标签已删除",
+    "columns": {
+      "name": "标签",
+      "status": "状态",
+      "createdBy": "创建人",
+      "createdDate": "创建时间",
+      "actions": "操作"
+    },
+    "status": {
+      "active": "启用",
+      "disabled": "停用"
+    },
+    "form": {
+      "createTitle": "新建用户标签",
+      "editTitle": "编辑用户标签",
+      "description": "标签用于用户分组筛选与批量操作。",
+      "name": "标签名称",
+      "color": "标签颜色",
+      "colorPlaceholder": "#3B82F6",
+      "colorHint": "可选，支持 #RGB 或 #RRGGBB 十六进制颜色。",
+      "status": "状态",
+      "nameRequired": "请输入标签名称。",
+      "colorInvalid": "颜色格式无效，请使用 #RGB 或 #RRGGBB。",
+      "cancel": "取消",
+      "submit": "保存",
+      "saving": "保存中…"
+    },
+    "deleteDialog": {
+      "title": "删除用户标签",
+      "description": "确定删除标签「{name}」吗？该操作不可撤销。",
+      "cancel": "取消",
+      "confirm": "删除"
+    },
+    "pagination": {
+      "summary": "第 {page} / {totalPage} 页 · 共 {total} 条",
+      "previous": "上一页",
+      "next": "下一页",
+      "pageSize": "每页"
+    }
+  },
+  "sessionPolicies": {
+    "title": "会话策略",
+    "refresh": "刷新",
+    "create": "新建策略",
+    "edit": "编辑",
+    "delete": "删除",
+    "empty": "暂无会话策略，默认策略生效中",
+    "loadFailed": "会话策略加载失败",
+    "saveFailed": "保存会话策略失败",
+    "deleteFailed": "删除会话策略失败",
+    "created": "会话策略已创建",
+    "updated": "会话策略已更新",
+    "deleted": "会话策略已删除",
+    "columns": {
+      "maxConcurrent": "最大并发会话",
+      "idleTimeout": "空闲超时",
+      "absoluteTimeout": "绝对超时",
+      "status": "状态",
+      "updated": "更新时间",
+      "actions": "操作"
+    },
+    "status": {
+      "active": "启用",
+      "disabled": "停用"
+    },
+    "units": {
+      "seconds": "秒",
+      "minutes": "分钟",
+      "hours": "小时",
+      "days": "天"
+    },
+    "form": {
+      "createTitle": "新建会话策略",
+      "editTitle": "编辑会话策略",
+      "description": "限制每个用户的并发会话与超时时间，每个机构仅保留一条策略。",
+      "maxConcurrent": "最大并发会话数",
+      "maxConcurrentHint": "1-1000，超出后最早的会话将被挤出。",
+      "idleTimeout": "空闲超时（秒）",
+      "idleTimeoutHint": "60-86400 秒，空闲超过该时长自动登出。",
+      "absoluteTimeout": "绝对超时（秒）",
+      "absoluteTimeoutHint": "60-2592000 秒，会话最长存活时间。",
+      "status": "状态",
+      "maxConcurrentInvalid": "最大并发会话数需在 1 到 1000 之间。",
+      "idleTimeoutInvalid": "空闲超时需在 60 到 86400 秒之间。",
+      "absoluteTimeoutInvalid": "绝对超时需在 60 到 2592000 秒之间。",
+      "timeoutOrder": "空闲超时不能大于绝对超时。",
+      "cancel": "取消",
+      "submit": "保存",
+      "saving": "保存中…"
+    },
+    "deleteDialog": {
+      "title": "删除会话策略",
+      "description": "确定删除当前会话策略吗？删除后恢复默认策略。",
+      "cancel": "取消",
+      "confirm": "删除"
+    },
+    "pagination": {
+      "summary": "第 {page} / {totalPage} 页 · 共 {total} 条",
+      "previous": "上一页",
+      "next": "下一页",
+      "pageSize": "每页"
+    }
+  },
+  "siem": {
+    "title": "SIEM 目标",
+    "refresh": "刷新",
+    "create": "新建目标",
+    "edit": "编辑",
+    "delete": "删除",
+    "empty": "暂无 SIEM 目标",
+    "loadFailed": "SIEM 目标加载失败",
+    "saveFailed": "保存 SIEM 目标失败",
+    "deleteFailed": "删除 SIEM 目标失败",
+    "created": "SIEM 目标已创建",
+    "updated": "SIEM 目标已更新",
+    "deleted": "SIEM 目标已删除",
+    "columns": {
+      "name": "名称",
+      "endpoint": "地址",
+      "format": "格式",
+      "facility": "Facility",
+      "tls": "TLS",
+      "status": "状态",
+      "createdDate": "创建时间",
+      "actions": "操作"
+    },
+    "status": {
+      "active": "启用",
+      "disabled": "停用"
+    },
+    "tls": {
+      "enabled": "启用",
+      "disabled": "关闭"
+    },
+    "form": {
+      "createTitle": "新建 SIEM 目标",
+      "editTitle": "编辑 SIEM 目标",
+      "description": "将审计事件以 syslog 或 CEF 格式外发到 SIEM 目标。",
+      "name": "名称",
+      "host": "主机",
+      "hostPlaceholder": "siem.example.com",
+      "port": "端口",
+      "protocol": "协议",
+      "format": "格式",
+      "facility": "Facility",
+      "facilityHint": "0-23，默认 1。",
+      "tls": "启用 TLS",
+      "tlsHint": "仅 TCP 协议支持 TLS。",
+      "status": "状态",
+      "nameRequired": "请输入目标名称。",
+      "hostRequired": "请输入目标主机。",
+      "portInvalid": "端口需在 1 到 65535 之间。",
+      "facilityInvalid": "Facility 需在 0 到 23 之间。",
+      "tlsRequiresTcp": "TLS 仅支持 TCP 协议。",
+      "cancel": "取消",
+      "submit": "保存",
+      "saving": "保存中…"
+    },
+    "test": {
+      "action": "测试发送",
+      "title": "测试发送",
+      "description": "向「{name}」发送一条测试日志，确认链路可达。",
+      "cancel": "取消",
+      "confirm": "发送",
+      "sending": "发送中…",
+      "delivered": "测试消息已发送",
+      "deliveredDescription": "目标「{name}」已接收测试消息。",
+      "undelivered": "测试消息未送达",
+      "undeliveredDescription": "目标未确认接收，请检查地址与网络。",
+      "failed": "测试发送失败"
+    },
+    "deleteDialog": {
+      "title": "删除 SIEM 目标",
+      "description": "确定删除目标「{name}」吗？该操作不可撤销。",
+      "cancel": "取消",
+      "confirm": "删除"
+    },
+    "pagination": {
+      "summary": "第 {page} / {totalPage} 页 · 共 {total} 条",
+      "previous": "上一页",
+      "next": "下一页",
+      "pageSize": "每页"
+    }
+  },
+  "migrations": {
+    "title": "迁移作业",
+    "refresh": "刷新",
+    "create": "新建作业",
+    "empty": "暂无迁移作业",
+    "loadFailed": "迁移作业加载失败",
+    "createFailed": "创建迁移作业失败",
+    "created": "迁移作业已创建",
+    "runFailed": "执行迁移作业失败",
+    "started": "迁移作业已启动",
+    "retried": "迁移作业已重试",
+    "cancelFailed": "取消迁移作业失败",
+    "cancelled": "迁移作业已取消",
+    "dryRunBadge": "试运行",
+    "status": {
+      "pending": "待执行",
+      "running": "执行中",
+      "completed": "已完成",
+      "failed": "失败"
+    },
+    "columns": {
+      "name": "名称",
+      "sourceType": "来源",
+      "status": "状态",
+      "summary": "成功/总数",
+      "createdDate": "创建时间",
+      "completedDate": "完成时间",
+      "actions": "操作"
+    },
+    "actions": {
+      "view": "查看摘要",
+      "start": "启动",
+      "retry": "重试",
+      "cancel": "取消"
+    },
+    "form": {
+      "createTitle": "新建迁移作业",
+      "description": "从 CSV 或 JDBC 数据源导入用户、组织与用户组。",
+      "name": "作业名称",
+      "sourceCsv": "CSV 文件",
+      "sourceJdbc": "JDBC 数据源",
+      "csvFile": "CSV 文件",
+      "csvFileHint": "支持 .csv 文件，最大 5 MB，最多 50000 行。",
+      "jdbcUrl": "JDBC URL",
+      "jdbcDriver": "驱动类",
+      "jdbcUsername": "数据库账号",
+      "jdbcQuery": "查询语句",
+      "jdbcQueryHint": "以 SELECT 或 WITH 开头的只读单条语句。",
+      "jdbcTable": "表名",
+      "jdbcTableHint": "未填写查询语句时按表名读取全表。",
+      "mapping": "字段映射（JSON）",
+      "mappingHint": "键为目标字段，值为来源列名；users.username 为必填。支持 users、organizations、groups。",
+      "dryRun": "试运行",
+      "dryRunHint": "只校验数据，不写入任何记录。",
+      "nameRequired": "请输入作业名称。",
+      "fileRequired": "请选择要迁移的 CSV 文件。",
+      "jdbcUrlRequired": "请输入 JDBC URL。",
+      "jdbcDriverRequired": "请输入驱动类。",
+      "jdbcUsernameRequired": "请输入数据库账号。",
+      "jdbcQueryRequired": "请填写查询语句或表名。",
+      "mappingInvalid": "字段映射不是有效的 JSON 对象。",
+      "mappingUsernameRequired": "字段映射必须包含 users.username。",
+      "cancel": "取消",
+      "submit": "创建作业",
+      "saving": "创建中…"
+    },
+    "detail": {
+      "title": "迁移作业摘要",
+      "description": "查看运行结果、来源配置与字段映射。",
+      "summary": {
+        "total": "总数",
+        "succeeded": "成功",
+        "skipped": "跳过",
+        "failed": "失败"
+      },
+      "messages": "执行信息",
+      "source": "来源配置",
+      "mapping": "字段映射",
+      "close": "关闭",
+      "loadFailed": "加载迁移作业详情失败"
+    },
+    "run": {
+      "startTitle": "启动迁移作业",
+      "retryTitle": "重试迁移作业",
+      "description": "运行「{name}」需要提供 JDBC 源数据库密码。",
+      "password": "源数据库密码",
+      "passwordHint": "仅用于本次读取源数据，不会持久化。",
+      "passwordRequired": "请输入源数据库密码。",
+      "cancel": "取消",
+      "running": "执行中…"
+    },
+    "cancelDialog": {
+      "title": "取消迁移作业",
+      "description": "确定取消迁移作业「{name}」吗？",
+      "cancel": "返回",
+      "confirm": "取消作业"
+    },
+    "runningTitle": "正在执行迁移作业",
+    "runningDescription": "迁移执行期间请勿关闭页面。",
+    "pagination": {
+      "summary": "第 {page} / {totalPage} 页 · 共 {total} 条",
+      "previous": "上一页",
+      "next": "下一页",
+      "pageSize": "每页"
+    }
+  },
+  "impersonation": {
+    "title": "正在切换代登录",
+    "processing": "正在兑换代登录票据…",
+    "missingTicket": "代登录票据缺失，请从管理控制台重新发起。",
+    "failed": "代登录票据兑换失败。",
+    "close": "关闭窗口"
   },
   "logs": {
     "search": "搜索",

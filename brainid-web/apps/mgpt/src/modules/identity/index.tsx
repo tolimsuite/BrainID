@@ -3,12 +3,15 @@ import { useEffect, useMemo, useState, type FormEvent } from 'react';
 import {
   ChevronLeftIcon,
   ChevronRightIcon,
+  DownloadIcon,
+  LogInIcon,
   PencilIcon,
   PlusIcon,
   PowerIcon,
   PowerOffIcon,
   RefreshCwIcon,
   SearchIcon,
+  TagIcon,
   Trash2Icon,
   UploadIcon,
   WandSparklesIcon
@@ -62,18 +65,29 @@ import { formatDate } from '../../utils/date';
 import {
   createUser,
   deleteUsers,
+  exportUsers,
   fetchUsers,
+  impersonateUser,
   importUsers,
   randomPassword as requestRandomPassword,
   updateUser,
   updateUserStatus
 } from '../../services/users';
+import {
+  assignUserTag,
+  fetchUserTags,
+  fetchUserTagsOfUser,
+  unassignUserTag,
+  type UserTagView
+} from '../../services/user-tags';
+import { downloadBlob } from '../../utils/download';
 import { describeError } from '../../utils/errors';
 
 const PAGE_SIZES = [10, 20, 50];
 const STATUS_ACTIVE = 1;
 const STATUS_DISABLED = 4;
 const STATUS_ALL = 'all';
+const TAG_ALL = 'all';
 
 type FormState = {
   id?: string;
@@ -141,12 +155,7 @@ export function IdentityPage() {
   const [form, setForm] = useState<FormState>(() => emptyForm());
   const [saving, setSaving] = useState(false);
   const [formError, setFormError] = useState('');
-  const { markClean, handleOpenChange } = useDiscardGuard(
-    form,
-    dialogOpen,
-    setDialogOpen,
-    t
-  );
+  const { markClean, handleOpenChange } = useDiscardGuard(form, dialogOpen, setDialogOpen, t);
   const [generatingPassword, setGeneratingPassword] = useState(false);
   const [deleteTarget, setDeleteTarget] = useState<UserView | null>(null);
   const [deleting, setDeleting] = useState(false);
@@ -158,9 +167,75 @@ export function IdentityPage() {
   const [updateExist, setUpdateExist] = useState(false);
   const [importing, setImporting] = useState(false);
 
+  const [tagFilter, setTagFilter] = useState(TAG_ALL);
+  const [tags, setTags] = useState<UserTagView[]>([]);
+  const [exporting, setExporting] = useState(false);
+  const [tagDialogUser, setTagDialogUser] = useState<UserView | null>(null);
+  const [userTags, setUserTags] = useState<UserTagView[]>([]);
+  const [userTagsLoading, setUserTagsLoading] = useState(false);
+  const [userTagsNonce, setUserTagsNonce] = useState(0);
+  const [assignTagId, setAssignTagId] = useState('');
+  const [tagAction, setTagAction] = useState(false);
+  const [impersonateTarget, setImpersonateTarget] = useState<UserView | null>(null);
+  const [impersonationReason, setImpersonationReason] = useState('');
+  const [impersonationTtl, setImpersonationTtl] = useState('60');
+  const [impersonationConfirmOpen, setImpersonationConfirmOpen] = useState(false);
+  const [impersonating, setImpersonating] = useState(false);
+
   useEffect(() => {
     setSelectedIds(new Set());
-  }, [page, pageSize, search, statusFilter]);
+  }, [page, pageSize, search, statusFilter, tagFilter]);
+
+  useEffect(() => {
+    let active = true;
+    fetchUserTags(1, 100)
+      .then((result) => {
+        if (active) {
+          setTags(result.rows ?? []);
+        }
+      })
+      .catch((error) => {
+        if (active) {
+          toast.error(describeError(error, i18n.t('users.tagsDialog.loadFailed')), {
+            id: 'user-tag-options'
+          });
+        }
+      });
+    return () => {
+      active = false;
+    };
+  }, []);
+
+  useEffect(() => {
+    if (!tagDialogUser?.id) {
+      setUserTags([]);
+      return;
+    }
+    let active = true;
+    setUserTagsLoading(true);
+    fetchUserTagsOfUser(tagDialogUser.id, 1, 100)
+      .then((result) => {
+        if (active) {
+          setUserTags(result.rows ?? []);
+        }
+      })
+      .catch((error) => {
+        if (active) {
+          setUserTags([]);
+          toast.error(describeError(error, i18n.t('users.tagsDialog.loadFailed')), {
+            id: 'user-tags-load'
+          });
+        }
+      })
+      .finally(() => {
+        if (active) {
+          setUserTagsLoading(false);
+        }
+      });
+    return () => {
+      active = false;
+    };
+  }, [tagDialogUser, userTagsNonce]);
 
   useEffect(() => {
     let active = true;
@@ -171,7 +246,8 @@ export function IdentityPage() {
       pageNumber: page,
       pageSize,
       username: search || undefined,
-      status: statusFilter === STATUS_ALL ? undefined : Number(statusFilter)
+      status: statusFilter === STATUS_ALL ? undefined : Number(statusFilter),
+      tagId: tagFilter === TAG_ALL ? undefined : tagFilter
     })
       .then((result) => {
         if (!active) {
@@ -205,7 +281,7 @@ export function IdentityPage() {
     return () => {
       active = false;
     };
-  }, [page, pageSize, reloadNonce, search, statusFilter]);
+  }, [page, pageSize, reloadNonce, search, statusFilter, tagFilter]);
 
   const statusItems = useMemo(
     () => [
@@ -222,6 +298,19 @@ export function IdentityPage() {
       { value: String(STATUS_DISABLED), label: t('users.status.disabled') }
     ],
     [t]
+  );
+
+  const tagFilterItems = useMemo(
+    () => [
+      { value: TAG_ALL, label: t('users.allTags') },
+      ...tags.map((tag) => ({ value: tag.id, label: tag.name }))
+    ],
+    [t, tags]
+  );
+
+  const assignableTags = useMemo(
+    () => tags.filter((tag) => !userTags.some((assigned) => assigned.id === tag.id)),
+    [tags, userTags]
   );
 
   function setField<K extends keyof FormState>(key: K, value: FormState[K]) {
@@ -431,6 +520,145 @@ export function IdentityPage() {
     }
   }
 
+  async function handleExport() {
+    if (exporting) {
+      return;
+    }
+    setExporting(true);
+    try {
+      const result = await exportUsers({
+        username: search || undefined,
+        status: statusFilter === STATUS_ALL ? undefined : Number(statusFilter),
+        tagId: tagFilter === TAG_ALL ? undefined : tagFilter
+      });
+      downloadBlob(result.blob, result.fileName || 'users.csv');
+      toast.success(t('users.export.success'), { id: 'users-export' });
+    } catch (error) {
+      toast.error(describeError(error, t('users.export.failed')), { id: 'users-export' });
+    } finally {
+      setExporting(false);
+    }
+  }
+
+  function openTagDialog(user: UserView) {
+    setTagDialogUser(user);
+    setAssignTagId('');
+  }
+
+  function closeTagDialog() {
+    if (tagAction) {
+      return;
+    }
+    setTagDialogUser(null);
+    setAssignTagId('');
+  }
+
+  async function handleAssignTag() {
+    if (!tagDialogUser?.id || tagAction) {
+      return;
+    }
+    if (!assignTagId) {
+      toast.error(t('users.tagsDialog.tagRequired'), { id: 'user-tags' });
+      return;
+    }
+    setTagAction(true);
+    try {
+      await assignUserTag(tagDialogUser.id, assignTagId);
+      toast.success(t('users.tagsDialog.assignSuccess'), { id: 'user-tags' });
+      setAssignTagId('');
+      setUserTagsNonce((value) => value + 1);
+    } catch (error) {
+      toast.error(describeError(error, t('users.tagsDialog.assignFailed')), {
+        id: 'user-tags'
+      });
+    } finally {
+      setTagAction(false);
+    }
+  }
+
+  async function handleUnassignTag(tag: UserTagView) {
+    if (!tagDialogUser?.id || tagAction) {
+      return;
+    }
+    setTagAction(true);
+    try {
+      await unassignUserTag(tagDialogUser.id, tag.id);
+      toast.success(t('users.tagsDialog.removed'), { id: 'user-tags' });
+      setUserTagsNonce((value) => value + 1);
+    } catch (error) {
+      toast.error(describeError(error, t('users.tagsDialog.removeFailed')), {
+        id: 'user-tags'
+      });
+    } finally {
+      setTagAction(false);
+    }
+  }
+
+  function openImpersonation(user: UserView) {
+    setImpersonateTarget(user);
+    setImpersonationReason('');
+    setImpersonationTtl('60');
+  }
+
+  function handleImpersonationSubmit(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    const reason = impersonationReason.trim();
+    if (!reason) {
+      toast.error(t('users.impersonation.reasonRequired'), { id: 'user-impersonate' });
+      return;
+    }
+    const ttl = impersonationTtl.trim() ? Number(impersonationTtl) : 60;
+    if (!Number.isInteger(ttl) || ttl < 10 || ttl > 300) {
+      toast.error(t('users.impersonation.ttlInvalid'), { id: 'user-impersonate' });
+      return;
+    }
+    setImpersonationConfirmOpen(true);
+  }
+
+  async function confirmImpersonation() {
+    if (!impersonateTarget?.id || impersonating) {
+      return;
+    }
+    const reason = impersonationReason.trim();
+    const ttl = impersonationTtl.trim() ? Number(impersonationTtl) : 60;
+    setImpersonating(true);
+    try {
+      const ticket = await impersonateUser(impersonateTarget.id, {
+        reason,
+        ttlSeconds: ttl
+      });
+      const url = `/impersonate?ticket=${encodeURIComponent(ticket.ticket)}`;
+      const opened = window.open(url, '_blank');
+      if (opened) {
+        opened.opener = null;
+      }
+      toast.success(t('users.impersonation.issued'), {
+        id: 'user-impersonate',
+        description: t('users.impersonation.issuedDescription')
+      });
+      setImpersonateTarget(null);
+      setImpersonationConfirmOpen(false);
+      if (!opened) {
+        toast.warning(t('users.impersonation.popupBlocked'), {
+          id: 'user-impersonate-popup',
+          duration: 10000,
+          action: {
+            label: t('users.impersonation.openWindow'),
+            onClick: () => {
+              window.open(url, '_blank');
+            }
+          }
+        });
+      }
+    } catch (error) {
+      toast.error(describeError(error, t('users.impersonation.failed')), {
+        id: 'user-impersonate'
+      });
+    } finally {
+      setImpersonating(false);
+    }
+  }
+
   const allSelected =
     rows.length > 0 && rows.every((user) => Boolean(user.id && selectedIds.has(user.id)));
   const someSelected = selectedIds.size > 0 && !allSelected;
@@ -448,6 +676,16 @@ export function IdentityPage() {
           >
             <RefreshCwIcon className="size-3.5" />
             {t('users.refresh')}
+          </Button>
+          <Button
+            type="button"
+            variant="outline"
+            size="sm"
+            disabled={exporting}
+            onClick={() => void handleExport()}
+          >
+            <DownloadIcon className="size-3.5" />
+            {exporting ? t('users.export.exporting') : t('users.export.action')}
           </Button>
           <Button type="button" variant="outline" size="sm" onClick={() => setImportOpen(true)}>
             <UploadIcon className="size-3.5" />
@@ -490,6 +728,28 @@ export function IdentityPage() {
             </SelectTrigger>
             <SelectContent>
               {statusItems.map((item) => (
+                <SelectItem key={item.value} value={item.value}>
+                  {item.label}
+                </SelectItem>
+              ))}
+            </SelectContent>
+          </Select>
+          <Select
+            value={tagFilter}
+            onValueChange={(value) => {
+              if (!value) {
+                return;
+              }
+              setTagFilter(String(value));
+              setPage(1);
+            }}
+            items={tagFilterItems}
+          >
+            <SelectTrigger size="sm" className="w-32" aria-label={t('users.tagsFilter')}>
+              <SelectValue />
+            </SelectTrigger>
+            <SelectContent>
+              {tagFilterItems.map((item) => (
                 <SelectItem key={item.value} value={item.value}>
                   {item.label}
                 </SelectItem>
@@ -632,6 +892,26 @@ export function IdentityPage() {
                   </TableCell>
                   <TableCell>
                     <div className="flex justify-end gap-1">
+                      <Button
+                        type="button"
+                        variant="ghost"
+                        size="icon-sm"
+                        aria-label={t('users.manageTags')}
+                        onClick={() => openTagDialog(user)}
+                      >
+                        <TagIcon className="size-4" />
+                      </Button>
+                      <Button
+                        type="button"
+                        variant="ghost"
+                        size="icon-sm"
+                        aria-label={t('users.impersonation.actionLabel', {
+                          name: user.displayName || user.username || ''
+                        })}
+                        onClick={() => openImpersonation(user)}
+                      >
+                        <LogInIcon className="size-4" />
+                      </Button>
                       <Button
                         type="button"
                         variant="ghost"
@@ -974,6 +1254,204 @@ export function IdentityPage() {
               }}
             >
               {t('users.deleteDialog.confirm')}
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
+
+      <Dialog
+        open={Boolean(tagDialogUser)}
+        onOpenChange={(open) => {
+          if (!open) {
+            closeTagDialog();
+          }
+        }}
+      >
+        <DialogContent className="sm:max-w-lg">
+          <DialogHeader>
+            <DialogTitle>{t('users.tagsDialog.title')}</DialogTitle>
+            <DialogDescription>
+              {t('users.tagsDialog.description', {
+                name: tagDialogUser?.displayName || tagDialogUser?.username || ''
+              })}
+            </DialogDescription>
+          </DialogHeader>
+          <div className="space-y-4">
+            <div>
+              <p className="mb-2 text-sm font-medium">{t('users.tagsDialog.assigned')}</p>
+              <div className="max-h-40 space-y-1 overflow-y-auto rounded-lg border p-2">
+                {userTagsLoading ? (
+                  <Skeleton className="h-16 w-full" />
+                ) : userTags.length === 0 ? (
+                  <p className="py-4 text-center text-sm text-muted-foreground">
+                    {t('users.tagsDialog.empty')}
+                  </p>
+                ) : (
+                  userTags.map((tag) => (
+                    <div
+                      key={tag.id}
+                      className="flex items-center gap-2 rounded-md px-2 py-1.5 hover:bg-muted"
+                    >
+                      <span
+                        aria-hidden="true"
+                        className="size-2.5 shrink-0 rounded-full bg-muted-foreground/30"
+                        style={tag.color ? { backgroundColor: tag.color } : undefined}
+                      />
+                      <span className="min-w-0 flex-1 truncate text-sm">{tag.name}</span>
+                      <Button
+                        type="button"
+                        variant="ghost"
+                        size="icon-xs"
+                        aria-label={t('users.tagsDialog.remove')}
+                        className="text-destructive hover:text-destructive"
+                        disabled={tagAction}
+                        onClick={() => void handleUnassignTag(tag)}
+                      >
+                        <Trash2Icon className="size-3.5" />
+                      </Button>
+                    </div>
+                  ))
+                )}
+              </div>
+            </div>
+            <div>
+              <p className="mb-2 text-sm font-medium">{t('users.tagsDialog.assign')}</p>
+              {assignableTags.length === 0 ? (
+                <p className="text-xs text-muted-foreground">{t('users.tagsDialog.noAvailable')}</p>
+              ) : (
+                <div className="flex items-center gap-2">
+                  <Select
+                    value={assignTagId}
+                    onValueChange={(value) => setAssignTagId(String(value))}
+                    items={assignableTags.map((tag) => ({ value: tag.id, label: tag.name }))}
+                  >
+                    <SelectTrigger className="w-full">
+                      <SelectValue placeholder={t('users.tagsDialog.selectTag')} />
+                    </SelectTrigger>
+                    <SelectContent>
+                      {assignableTags.map((tag) => (
+                        <SelectItem key={tag.id} value={tag.id}>
+                          {tag.name}
+                        </SelectItem>
+                      ))}
+                    </SelectContent>
+                  </Select>
+                  <Button
+                    type="button"
+                    disabled={tagAction || !assignTagId}
+                    onClick={() => void handleAssignTag()}
+                  >
+                    {t('users.tagsDialog.assign')}
+                  </Button>
+                </div>
+              )}
+            </div>
+          </div>
+          <DialogFooter className="mt-2">
+            <Button type="button" variant="outline" onClick={closeTagDialog}>
+              {t('users.tagsDialog.close')}
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+
+      <Dialog
+        open={Boolean(impersonateTarget)}
+        onOpenChange={(open) => {
+          if (!open && !impersonating) {
+            setImpersonateTarget(null);
+            setImpersonationConfirmOpen(false);
+          }
+        }}
+      >
+        <DialogContent className="sm:max-w-md">
+          <DialogHeader>
+            <DialogTitle>{t('users.impersonation.title')}</DialogTitle>
+            <DialogDescription>
+              {t('users.impersonation.description', {
+                name: impersonateTarget?.displayName || impersonateTarget?.username || ''
+              })}
+            </DialogDescription>
+          </DialogHeader>
+          <form onSubmit={handleImpersonationSubmit}>
+            <FieldGroup>
+              <Field>
+                <FieldLabel htmlFor="user-impersonation-reason">
+                  {t('users.impersonation.reason')}
+                </FieldLabel>
+                <Textarea
+                  id="user-impersonation-reason"
+                  value={impersonationReason}
+                  maxLength={500}
+                  placeholder={t('users.impersonation.reasonPlaceholder')}
+                  onChange={(event) => setImpersonationReason(event.target.value)}
+                  required
+                />
+              </Field>
+              <Field>
+                <FieldLabel htmlFor="user-impersonation-ttl">
+                  {t('users.impersonation.ttl')}
+                </FieldLabel>
+                <Input
+                  id="user-impersonation-ttl"
+                  type="number"
+                  inputMode="numeric"
+                  min={10}
+                  max={300}
+                  value={impersonationTtl}
+                  onChange={(event) => setImpersonationTtl(event.target.value)}
+                />
+                <p className="text-xs text-muted-foreground">{t('users.impersonation.ttlHint')}</p>
+              </Field>
+              <p className="text-xs text-warning">{t('users.impersonation.warning')}</p>
+            </FieldGroup>
+            <DialogFooter className="mt-6">
+              <Button
+                type="button"
+                variant="outline"
+                disabled={impersonating}
+                onClick={() => setImpersonateTarget(null)}
+              >
+                {t('users.impersonation.cancel')}
+              </Button>
+              <Button type="submit" disabled={impersonating}>
+                {t('users.impersonation.continue')}
+              </Button>
+            </DialogFooter>
+          </form>
+        </DialogContent>
+      </Dialog>
+
+      <AlertDialog
+        open={impersonationConfirmOpen}
+        onOpenChange={(open) => {
+          if (!open && !impersonating) {
+            setImpersonationConfirmOpen(false);
+          }
+        }}
+      >
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>{t('users.impersonation.confirmTitle')}</AlertDialogTitle>
+            <AlertDialogDescription>
+              {t('users.impersonation.confirmDescription', {
+                name: impersonateTarget?.displayName || impersonateTarget?.username || '',
+                reason: impersonationReason.trim()
+              })}
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel disabled={impersonating}>
+              {t('users.impersonation.cancel')}
+            </AlertDialogCancel>
+            <AlertDialogAction
+              disabled={impersonating}
+              onClick={(event) => {
+                event.preventDefault();
+                void confirmImpersonation();
+              }}
+            >
+              {impersonating ? t('users.impersonation.issuing') : t('users.impersonation.confirm')}
             </AlertDialogAction>
           </AlertDialogFooter>
         </AlertDialogContent>

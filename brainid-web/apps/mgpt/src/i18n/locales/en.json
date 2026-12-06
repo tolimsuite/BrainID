@@ -22,6 +22,7 @@
     "identityControl": "Identity Control",
     "organizations": "Organizations",
     "users": "Users",
+    "tags": "User Tags",
     "groups": "Groups",
     "groupMembers": "Group Members",
     "applications": "Applications",
@@ -31,6 +32,7 @@
     "accessControl": "Access Control",
     "access": "Access Control",
     "sessions": "Session Management",
+    "sessionPolicies": "Session Policies",
     "configuration": "Configuration",
     "institutions": "Institution Settings",
     "storage": "Storage Settings",
@@ -41,6 +43,8 @@
     "email": "Email Settings",
     "sms": "SMS Settings",
     "passwordPolicy": "Password Policy",
+    "siem": "SIEM Targets",
+    "migrations": "Migration Jobs",
     "audit": "Audit Logs",
     "loginLogs": "Login Logs",
     "accessLogs": "Access Logs",
@@ -307,6 +311,56 @@
       "description": "Delete the {count} selected users? This action cannot be undone.",
       "cancel": "Cancel",
       "confirm": "Delete"
+    },
+    "tagsFilter": "Tag filter",
+    "allTags": "All tags",
+    "manageTags": "Manage tags",
+    "tagsDialog": {
+      "title": "Manage user tags",
+      "description": "View, assign or remove tags for \"{name}\".",
+      "assigned": "Assigned tags",
+      "empty": "This user has no tags yet.",
+      "loadFailed": "Failed to load user tags",
+      "assign": "Assign tag",
+      "selectTag": "Select a tag",
+      "tagRequired": "Select a tag to assign.",
+      "assignFailed": "Failed to assign the tag",
+      "assignSuccess": "Tag assigned",
+      "remove": "Remove",
+      "removeFailed": "Failed to remove the tag",
+      "removed": "Tag removed",
+      "noAvailable": "No tags are available. Create one on the user tags page first.",
+      "close": "Close"
+    },
+    "export": {
+      "action": "Export CSV",
+      "exporting": "Exporting…",
+      "success": "User export started",
+      "failed": "Failed to export users"
+    },
+    "impersonation": {
+      "action": "Sign in as this user",
+      "actionLabel": "Sign in as {name}",
+      "title": "Sign in as this user",
+      "description": "Issue a one-time impersonation ticket for \"{name}\". The ticket is consumed in a new window.",
+      "warning": "This action is recorded in the audit log. Use it with care.",
+      "reason": "Reason",
+      "reasonPlaceholder": "Describe why this impersonation is needed for the audit trail",
+      "reasonRequired": "Enter a reason for the impersonation.",
+      "ttl": "Ticket lifetime (seconds)",
+      "ttlHint": "Between 10 and 300 seconds, defaults to 60.",
+      "ttlInvalid": "The ticket lifetime must be between 10 and 300 seconds.",
+      "cancel": "Cancel",
+      "continue": "Continue",
+      "confirmTitle": "Confirm impersonation",
+      "confirmDescription": "Open a new window and enter the session of \"{name}\"? Reason: {reason}",
+      "confirm": "Confirm and open",
+      "issuing": "Issuing…",
+      "issued": "Impersonation ticket issued",
+      "issuedDescription": "The impersonated session was opened in a new window.",
+      "failed": "Impersonation failed",
+      "popupBlocked": "The browser blocked the new window. Allow popups and try again.",
+      "openWindow": "Open window"
     }
   },
   "groups": {
@@ -1302,6 +1356,315 @@
       "history": "Password history size",
       "historyHint": "A new password cannot match any of the most recently used passwords."
     }
+  },
+  "tags": {
+    "title": "User Tags",
+    "refresh": "Refresh",
+    "create": "New tag",
+    "edit": "Edit",
+    "delete": "Delete",
+    "empty": "No user tags yet",
+    "loadFailed": "Failed to load user tags",
+    "saveFailed": "Failed to save the tag",
+    "deleteFailed": "Failed to delete the tag",
+    "created": "Tag created",
+    "updated": "Tag updated",
+    "deleted": "Tag deleted",
+    "columns": {
+      "name": "Tag",
+      "status": "Status",
+      "createdBy": "Created by",
+      "createdDate": "Created",
+      "actions": "Actions"
+    },
+    "status": {
+      "active": "Active",
+      "disabled": "Disabled"
+    },
+    "form": {
+      "createTitle": "New user tag",
+      "editTitle": "Edit user tag",
+      "description": "Tags group users for filtering and bulk operations.",
+      "name": "Tag name",
+      "color": "Tag color",
+      "colorPlaceholder": "#3B82F6",
+      "colorHint": "Optional, accepts #RGB or #RRGGBB hexadecimal colors.",
+      "status": "Status",
+      "nameRequired": "Enter a tag name.",
+      "colorInvalid": "Invalid color. Use #RGB or #RRGGBB.",
+      "cancel": "Cancel",
+      "submit": "Save",
+      "saving": "Saving…"
+    },
+    "deleteDialog": {
+      "title": "Delete user tag",
+      "description": "Delete the tag \"{name}\"? This action cannot be undone.",
+      "cancel": "Cancel",
+      "confirm": "Delete"
+    },
+    "pagination": {
+      "summary": "Page {page} of {totalPage} · {total} records",
+      "previous": "Previous",
+      "next": "Next",
+      "pageSize": "Page size"
+    }
+  },
+  "sessionPolicies": {
+    "title": "Session Policies",
+    "refresh": "Refresh",
+    "create": "New policy",
+    "edit": "Edit",
+    "delete": "Delete",
+    "empty": "No session policy yet, the default policy is in effect",
+    "loadFailed": "Failed to load session policies",
+    "saveFailed": "Failed to save the session policy",
+    "deleteFailed": "Failed to delete the session policy",
+    "created": "Session policy created",
+    "updated": "Session policy updated",
+    "deleted": "Session policy deleted",
+    "columns": {
+      "maxConcurrent": "Max concurrent sessions",
+      "idleTimeout": "Idle timeout",
+      "absoluteTimeout": "Absolute timeout",
+      "status": "Status",
+      "updated": "Updated",
+      "actions": "Actions"
+    },
+    "status": {
+      "active": "Active",
+      "disabled": "Disabled"
+    },
+    "units": {
+      "seconds": "s",
+      "minutes": "min",
+      "hours": "h",
+      "days": "d"
+    },
+    "form": {
+      "createTitle": "New session policy",
+      "editTitle": "Edit session policy",
+      "description": "Limit concurrent sessions and timeouts per user. Each institution keeps a single policy.",
+      "maxConcurrent": "Max concurrent sessions",
+      "maxConcurrentHint": "1-1000, the oldest session is evicted when exceeded.",
+      "idleTimeout": "Idle timeout (seconds)",
+      "idleTimeoutHint": "60-86400 seconds, sessions idle longer are signed out.",
+      "absoluteTimeout": "Absolute timeout (seconds)",
+      "absoluteTimeoutHint": "60-2592000 seconds, the maximum session lifetime.",
+      "status": "Status",
+      "maxConcurrentInvalid": "Max concurrent sessions must be between 1 and 1000.",
+      "idleTimeoutInvalid": "Idle timeout must be between 60 and 86400 seconds.",
+      "absoluteTimeoutInvalid": "Absolute timeout must be between 60 and 2592000 seconds.",
+      "timeoutOrder": "Idle timeout cannot exceed the absolute timeout.",
+      "cancel": "Cancel",
+      "submit": "Save",
+      "saving": "Saving…"
+    },
+    "deleteDialog": {
+      "title": "Delete session policy",
+      "description": "Delete the current session policy? The default policy takes effect afterwards.",
+      "cancel": "Cancel",
+      "confirm": "Delete"
+    },
+    "pagination": {
+      "summary": "Page {page} of {totalPage} · {total} records",
+      "previous": "Previous",
+      "next": "Next",
+      "pageSize": "Page size"
+    }
+  },
+  "siem": {
+    "title": "SIEM Targets",
+    "refresh": "Refresh",
+    "create": "New target",
+    "edit": "Edit",
+    "delete": "Delete",
+    "empty": "No SIEM targets yet",
+    "loadFailed": "Failed to load SIEM targets",
+    "saveFailed": "Failed to save the SIEM target",
+    "deleteFailed": "Failed to delete the SIEM target",
+    "created": "SIEM target created",
+    "updated": "SIEM target updated",
+    "deleted": "SIEM target deleted",
+    "columns": {
+      "name": "Name",
+      "endpoint": "Endpoint",
+      "format": "Format",
+      "facility": "Facility",
+      "tls": "TLS",
+      "status": "Status",
+      "createdDate": "Created",
+      "actions": "Actions"
+    },
+    "status": {
+      "active": "Active",
+      "disabled": "Disabled"
+    },
+    "tls": {
+      "enabled": "Enabled",
+      "disabled": "Off"
+    },
+    "form": {
+      "createTitle": "New SIEM target",
+      "editTitle": "Edit SIEM target",
+      "description": "Forward audit events to a SIEM target as syslog or CEF.",
+      "name": "Name",
+      "host": "Host",
+      "hostPlaceholder": "siem.example.com",
+      "port": "Port",
+      "protocol": "Protocol",
+      "format": "Format",
+      "facility": "Facility",
+      "facilityHint": "0-23, defaults to 1.",
+      "tls": "Enable TLS",
+      "tlsHint": "TLS is only available with the TCP protocol.",
+      "status": "Status",
+      "nameRequired": "Enter a target name.",
+      "hostRequired": "Enter a target host.",
+      "portInvalid": "The port must be between 1 and 65535.",
+      "facilityInvalid": "The facility must be between 0 and 23.",
+      "tlsRequiresTcp": "TLS requires the TCP protocol.",
+      "cancel": "Cancel",
+      "submit": "Save",
+      "saving": "Saving…"
+    },
+    "test": {
+      "action": "Send test",
+      "title": "Send test message",
+      "description": "Send a test message to \"{name}\" to verify connectivity.",
+      "cancel": "Cancel",
+      "confirm": "Send",
+      "sending": "Sending…",
+      "delivered": "Test message sent",
+      "deliveredDescription": "The target \"{name}\" received the test message.",
+      "undelivered": "Test message not delivered",
+      "undeliveredDescription": "The target did not confirm delivery. Check the endpoint and network.",
+      "failed": "Failed to send the test message"
+    },
+    "deleteDialog": {
+      "title": "Delete SIEM target",
+      "description": "Delete the target \"{name}\"? This action cannot be undone.",
+      "cancel": "Cancel",
+      "confirm": "Delete"
+    },
+    "pagination": {
+      "summary": "Page {page} of {totalPage} · {total} records",
+      "previous": "Previous",
+      "next": "Next",
+      "pageSize": "Page size"
+    }
+  },
+  "migrations": {
+    "title": "Migration Jobs",
+    "refresh": "Refresh",
+    "create": "New job",
+    "empty": "No migration jobs yet",
+    "loadFailed": "Failed to load migration jobs",
+    "createFailed": "Failed to create the migration job",
+    "created": "Migration job created",
+    "runFailed": "Failed to run the migration job",
+    "started": "Migration job started",
+    "retried": "Migration job retried",
+    "cancelFailed": "Failed to cancel the migration job",
+    "cancelled": "Migration job cancelled",
+    "dryRunBadge": "Dry run",
+    "status": {
+      "pending": "Pending",
+      "running": "Running",
+      "completed": "Completed",
+      "failed": "Failed"
+    },
+    "columns": {
+      "name": "Name",
+      "sourceType": "Source",
+      "status": "Status",
+      "summary": "Succeeded/Total",
+      "createdDate": "Created",
+      "completedDate": "Completed",
+      "actions": "Actions"
+    },
+    "actions": {
+      "view": "View summary",
+      "start": "Start",
+      "retry": "Retry",
+      "cancel": "Cancel"
+    },
+    "form": {
+      "createTitle": "New migration job",
+      "description": "Import users, organizations and groups from a CSV file or a JDBC source.",
+      "name": "Job name",
+      "sourceCsv": "CSV file",
+      "sourceJdbc": "JDBC source",
+      "csvFile": "CSV file",
+      "csvFileHint": "Supports .csv files up to 5 MB and 50000 rows.",
+      "jdbcUrl": "JDBC URL",
+      "jdbcDriver": "Driver class",
+      "jdbcUsername": "Database user",
+      "jdbcQuery": "Query",
+      "jdbcQueryHint": "A single read-only statement starting with SELECT or WITH.",
+      "jdbcTable": "Table",
+      "jdbcTableHint": "Reads the whole table when no query is provided.",
+      "mapping": "Field mapping (JSON)",
+      "mappingHint": "Keys are target fields and values are source columns; users.username is required. users, organizations and groups are supported.",
+      "dryRun": "Dry run",
+      "dryRunHint": "Validate the data without writing any records.",
+      "nameRequired": "Enter a job name.",
+      "fileRequired": "Select a CSV file to migrate.",
+      "jdbcUrlRequired": "Enter the JDBC URL.",
+      "jdbcDriverRequired": "Enter the driver class.",
+      "jdbcUsernameRequired": "Enter the database user.",
+      "jdbcQueryRequired": "Enter a query or a table name.",
+      "mappingInvalid": "The field mapping is not a valid JSON object.",
+      "mappingUsernameRequired": "The field mapping must include users.username.",
+      "cancel": "Cancel",
+      "submit": "Create job",
+      "saving": "Creating…"
+    },
+    "detail": {
+      "title": "Migration job summary",
+      "description": "Review the run result, source configuration and field mapping.",
+      "summary": {
+        "total": "Total",
+        "succeeded": "Succeeded",
+        "skipped": "Skipped",
+        "failed": "Failed"
+      },
+      "messages": "Run messages",
+      "source": "Source configuration",
+      "mapping": "Field mapping",
+      "close": "Close",
+      "loadFailed": "Failed to load the migration job"
+    },
+    "run": {
+      "startTitle": "Start migration job",
+      "retryTitle": "Retry migration job",
+      "description": "Running \"{name}\" requires the JDBC source password.",
+      "password": "Source database password",
+      "passwordHint": "Only used to read the source for this run and never stored.",
+      "passwordRequired": "Enter the source database password.",
+      "cancel": "Cancel",
+      "running": "Running…"
+    },
+    "cancelDialog": {
+      "title": "Cancel migration job",
+      "description": "Cancel the migration job \"{name}\"?",
+      "cancel": "Back",
+      "confirm": "Cancel job"
+    },
+    "runningTitle": "Migration job is running",
+    "runningDescription": "Keep this page open while the migration runs.",
+    "pagination": {
+      "summary": "Page {page} of {totalPage} · {total} records",
+      "previous": "Previous",
+      "next": "Next",
+      "pageSize": "Page size"
+    }
+  },
+  "impersonation": {
+    "title": "Switching impersonated session",
+    "processing": "Exchanging the impersonation ticket…",
+    "missingTicket": "The impersonation ticket is missing. Start again from the management console.",
+    "failed": "Failed to exchange the impersonation ticket.",
+    "close": "Close window"
   },
   "logs": {
     "search": "Search",
