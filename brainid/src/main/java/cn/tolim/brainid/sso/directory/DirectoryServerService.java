@@ -22,9 +22,11 @@ import org.springframework.core.env.Environment;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
 
+import javax.net.ssl.SSLContext;
 import java.net.InetAddress;
 import java.net.UnknownHostException;
 import java.time.Instant;
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
 import java.util.concurrent.Executors;
@@ -52,6 +54,8 @@ public class DirectoryServerService {
     public DirectoryServerService(
             DirectorySnapshotLoader snapshotLoader,
             DirectoryStatusService statusService,
+            DirectoryDataGateway directoryDataGateway,
+            DirectoryTlsProperties tlsProperties,
             @Qualifier("passwordEncoder") PasswordEncoder passwordEncoder,
             Environment environment,
             @Value("${brainid.directory.bind-address:127.0.0.1}") String bindAddress,
@@ -71,8 +75,11 @@ public class DirectoryServerService {
         this.snapshotLoader = snapshotLoader;
         this.statusService = statusService;
         this.entryMapper = new DirectoryEntryMapper(baseDn);
+        DirectoryMutationService mutationService =
+                new DirectoryMutationService(entryMapper, directoryDataGateway);
         this.server = createServer(baseDn, bindAddress, port, passwordEncoder,
-                additionalBindAccounts(environment));
+                additionalBindAccounts(environment),
+                new DirectoryWriteInterceptor(mutationService, this::refreshNow), tlsProperties);
         this.baseDn = baseDn;
         this.instId = instId;
         this.bindAddress = bindAddress;
@@ -133,14 +140,20 @@ public class DirectoryServerService {
 
     private InMemoryDirectoryServer createServer(String baseDn, String bindAddress, int port,
                                                  PasswordEncoder passwordEncoder,
-                                                 Map<String, String> bindAccounts) {
+                                                 Map<String, String> bindAccounts,
+                                                 DirectoryWriteInterceptor writeInterceptor,
+                                                 DirectoryTlsProperties tlsProperties) {
         try {
             InMemoryDirectoryServerConfig config = new InMemoryDirectoryServerConfig(baseDn);
-            config.setListenerConfigs(InMemoryListenerConfig.createLDAPConfig("brainid-directory",
-                    InetAddress.getByName(bindAddress), port, null));
+            config.setListenerConfigs(listeners(bindAddress, port, tlsProperties));
             config.setPasswordEncoders(new BrainIdLdapPasswordEncoder(passwordEncoder));
-            config.setAllowedOperationTypes(OperationType.BIND, OperationType.SEARCH);
-            config.setAuthenticationRequiredOperationTypes(OperationType.SEARCH);
+            config.setAllowedOperationTypes(OperationType.BIND, OperationType.SEARCH,
+                    OperationType.ADD, OperationType.MODIFY, OperationType.DELETE,
+                    OperationType.MODIFY_DN, OperationType.EXTENDED);
+            config.setAuthenticationRequiredOperationTypes(OperationType.SEARCH,
+                    OperationType.ADD, OperationType.MODIFY, OperationType.DELETE,
+                    OperationType.MODIFY_DN, OperationType.EXTENDED);
+            config.addInMemoryOperationInterceptor(writeInterceptor);
             for (Map.Entry<String, String> account : bindAccounts.entrySet()) {
                 config.addAdditionalBindCredentials(account.getKey(), account.getValue());
             }
@@ -151,6 +164,23 @@ public class DirectoryServerService {
             throw new IllegalStateException(
                     "Directory server configuration is invalid for base DN " + baseDn, exception);
         }
+    }
+
+    private static InMemoryListenerConfig[] listeners(String bindAddress, int port,
+                                                      DirectoryTlsProperties tlsProperties)
+            throws LDAPException, UnknownHostException {
+        InetAddress address = InetAddress.getByName(bindAddress);
+        if (!tlsProperties.enabled()) {
+            return new InMemoryListenerConfig[]{InMemoryListenerConfig.createLDAPConfig(
+                    "brainid-directory", address, port, null)};
+        }
+        SSLContext tlsContext = DirectoryTlsContext.create(tlsProperties);
+        List<InMemoryListenerConfig> listeners = new ArrayList<>(2);
+        listeners.add(InMemoryListenerConfig.createLDAPConfig("brainid-directory", address, port,
+                tlsProperties.startTls() ? tlsContext.getSocketFactory() : null));
+        listeners.add(InMemoryListenerConfig.createLDAPSConfig("brainid-directory-ldaps", address,
+                tlsProperties.port(), tlsContext.getServerSocketFactory(), null));
+        return listeners.toArray(new InMemoryListenerConfig[0]);
     }
 
     private static Map<String, String> additionalBindAccounts(Environment environment) {
