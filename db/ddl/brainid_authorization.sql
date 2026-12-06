@@ -13,7 +13,6 @@ CREATE TABLE IF NOT EXISTS brainid_org_domains
     instid      varchar(45) NOT NULL,
     orgid       varchar(45) NOT NULL,
     domain      varchar(255) NOT NULL,
-    verified    smallint    DEFAULT 0,
     createdby   varchar(45) DEFAULT NULL,
     createddate timestamp   DEFAULT CURRENT_TIMESTAMP,
     PRIMARY KEY (id),

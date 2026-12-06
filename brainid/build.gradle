@@ -6,6 +6,8 @@ description = "brainid"
 
 configurations.configureEach {
     exclude group: "org.springframework.boot", module: "spring-boot-starter-logging"
+    exclude group: "org.bouncycastle", module: "bcprov-jdk15on"
+    exclude group: "org.bouncycastle", module: "bcpkix-jdk15on"
 }
 
 bootJar {
@@ -53,6 +55,12 @@ dependencies {
     implementation libs.druid.spring.boot4.starter
     implementation libs.mybatis.spring
     implementation libs.nimbus.jose.jwt
+    implementation libs.opensaml
+    implementation libs.openws
+    implementation libs.xmltooling
+    implementation libs.java.support
+    implementation libs.commons.ssl
+    implementation libs.joda.time
     implementation libs.commons.lang3
     implementation libs.jackson2.databind
     implementation libs.swagger.annotations.jakarta

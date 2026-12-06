@@ -1,2 +1,3 @@
 cn.tolim.brainid.communal.security.autoconfigure.SaTokenWebAutoConfiguration
 cn.tolim.brainid.communal.security.autoconfigure.FeignTokenRelayAutoConfiguration
+cn.tolim.brainid.communal.security.autoconfigure.PersonalAccessTokenAutoConfiguration

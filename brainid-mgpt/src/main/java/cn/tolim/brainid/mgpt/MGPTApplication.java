@@ -3,6 +3,7 @@ package cn.tolim.brainid.mgpt;
 import cn.tolim.brainid.communal.data.jpa.IJpaMapper;
 import cn.tolim.brainid.communal.authentication.core.web.PersistFieldAutoFillHandler;
 import cn.tolim.brainid.communal.authentication.core.web.aspect.InjectInstAspect;
+import cn.tolim.brainid.communal.security.autoconfigure.SaTokenWebAutoConfiguration;
 import cn.tolim.brainid.communal.web.autoconfigure.MvcSecurityAutoConfiguration;
 import org.mybatis.spring.annotation.MapperScan;
 import org.springframework.boot.SpringApplication;
@@ -11,7 +12,8 @@ import org.springframework.boot.context.properties.ConfigurationPropertiesScan;
 import org.springframework.boot.web.servlet.support.SpringBootServletInitializer;
 import org.springframework.context.annotation.Import;
 
-@SpringBootApplication(exclude = MvcSecurityAutoConfiguration.class, scanBasePackages = {
+@SpringBootApplication(exclude = {MvcSecurityAutoConfiguration.class,
+        SaTokenWebAutoConfiguration.class}, scanBasePackages = {
         "cn.tolim.brainid.mgpt",
         "cn.tolim.brainid.communal.authentication.captcha.endpoint",
         "cn.tolim.brainid.communal.authentication.provider.scancode",

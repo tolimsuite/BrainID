@@ -10,6 +10,7 @@ import cn.tolim.brainid.communal.identity.scim.ScimOrganizationService;
 import cn.tolim.brainid.communal.identity.scim.ScimServiceProviderConfigController;
 import cn.tolim.brainid.communal.identity.scim.ScimUserController;
 import cn.tolim.brainid.communal.identity.scim.ScimUserService;
+import cn.tolim.brainid.communal.security.autoconfigure.SaTokenWebAutoConfiguration;
 import cn.tolim.brainid.communal.web.autoconfigure.MvcSecurityAutoConfiguration;
 import org.mybatis.spring.annotation.MapperScan;
 import org.springframework.boot.SpringApplication;
@@ -18,7 +19,8 @@ import org.springframework.boot.context.properties.ConfigurationPropertiesScan;
 import org.springframework.boot.web.servlet.support.SpringBootServletInitializer;
 import org.springframework.context.annotation.Import;
 
-@SpringBootApplication(exclude = MvcSecurityAutoConfiguration.class, scanBasePackages = {
+@SpringBootApplication(exclude = {MvcSecurityAutoConfiguration.class,
+        SaTokenWebAutoConfiguration.class}, scanBasePackages = {
         "cn.tolim.brainid.openapi",
         "cn.tolim.brainid.communal.core.config",
         "cn.tolim.brainid.communal.data"

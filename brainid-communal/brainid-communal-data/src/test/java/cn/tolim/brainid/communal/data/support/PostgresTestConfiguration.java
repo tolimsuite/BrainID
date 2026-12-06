@@ -10,6 +10,7 @@ import cn.tolim.brainid.communal.data.access.service.AccessService;
 import cn.tolim.brainid.communal.data.access.service.impl.AccessServiceImpl;
 import cn.tolim.brainid.communal.data.authz.service.AuthzResourceService;
 import cn.tolim.brainid.communal.data.authz.service.impl.AuthzResourceServiceImpl;
+import cn.tolim.brainid.communal.data.authorization.EffectiveRoleService;
 import cn.tolim.brainid.communal.data.idm.service.GroupMemberService;
 import cn.tolim.brainid.communal.data.idm.service.GroupsService;
 import cn.tolim.brainid.communal.data.idm.service.UserInfoService;
@@ -59,6 +60,11 @@ public class PostgresTestConfiguration {
     @Bean
     JdbcTemplate jdbcTemplate(DataSource dataSource) {
         return new JdbcTemplate(dataSource);
+    }
+
+    @Bean
+    EffectiveRoleService effectiveRoleService(JdbcTemplate jdbcTemplate) {
+        return new EffectiveRoleService(jdbcTemplate);
     }
 
     @Bean
