@@ -2,6 +2,7 @@
 secrets/
 database/init/*.sql
 !database/init/01-local-schema.sql
+!database/init/[0-9][0-9]-*.sql
 database/seed-admin.sql
 database/init/*.sql.gz
 database/init/*.sh

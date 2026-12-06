@@ -34,6 +34,7 @@ dependencies {
     implementation project(":brainid-communal:brainid-communal-data")
     implementation project(":brainid-communal:brainid-communal-web")
     implementation project(":brainid-communal:brainid-communal-authentications:brainid-communal-authentication-core")
+    implementation project(":brainid-communal:brainid-communal-security")
     implementation project(":brainid-communal:brainid-communal-identitys:brainid-communal-identitys-rest")
     implementation project(":brainid-communal:brainid-communal-identitys:brainid-communal-identitys-scim")
 
@@ -65,4 +66,30 @@ dependencies {
     testImplementation libs.junit.jupiter
     testImplementation libs.assertj.core
     testRuntimeOnly libs.junit.platform.launcher
+}
+
+def apiDocsFragment = layout.buildDirectory.file('api-docs/openapi.json')
+
+tasks.register('generateOpenApiDocs', Test) {
+    group = 'documentation'
+    description = 'Generate the Open API application OpenAPI fragment used by :api-docs.'
+    testClassesDirs = sourceSets.test.output.classesDirs
+    classpath = sourceSets.test.runtimeClasspath
+    useJUnitPlatform {
+        includeTags 'api-docs'
+    }
+    filter {
+        includeTestsMatching 'cn.tolim.brainid.openapi.ApiDocsGenerationTest'
+    }
+    systemProperty 'brainid.api-docs.output', apiDocsFragment.get().asFile.absolutePath
+    systemProperty 'brainid.api-docs.version', project.version.toString()
+    outputs.file(apiDocsFragment)
+    outputs.upToDateWhen { apiDocsFragment.get().asFile.exists() }
+    dependsOn testClasses
+}
+
+tasks.named('test') {
+    useJUnitPlatform {
+        excludeTags 'api-docs'
+    }
 }

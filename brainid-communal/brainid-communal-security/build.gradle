@@ -1,6 +1,8 @@
 description = "brainid-communal-security"
 
 dependencies {
+    api project(":brainid-communal:brainid-communal-authentications:brainid-communal-authentication-core")
+
     implementation libs.spring.boot.starter.web
     implementation libs.satoken.spring.boot3.starter
     implementation libs.satoken.spring.boot.webmvc.v3v4.common
@@ -11,5 +13,6 @@ dependencies {
     testImplementation libs.junit.jupiter
     testImplementation libs.assertj.core
     testImplementation libs.mockito.core
+    testImplementation libs.spring.boot.starter.test
     testRuntimeOnly libs.junit.platform.launcher
 }

@@ -26,6 +26,7 @@ dependencies {
     implementation project(":brainid-communal:brainid-communal-crypto")
     implementation project(":brainid-communal:brainid-communal-data")
     implementation project(":brainid-communal:brainid-communal-web")
+    implementation project(":brainid-communal:brainid-communal-security")
     implementation project(":brainid-communal:brainid-communal-authentications:brainid-communal-authentication-core")
     implementation project(":brainid-communal:brainid-communal-authentications:brainid-communal-authentication-provider")
     implementation project(":brainid-communal:brainid-communal-authentications:brainid-communal-authentication-social")
@@ -59,6 +60,7 @@ dependencies {
     implementation libs.guava
     implementation libs.poi.ooxml
     implementation libs.commons.lang3
+    implementation libs.swagger.annotations.jakarta
     implementation libs.commons.collections4
     implementation libs.joda.time
     implementation libs.opensaml
