@@ -3,6 +3,8 @@ package cn.tolim.brainid.mgpt.risk;
 import cn.tolim.brainid.communal.authentication.core.annotation.CurrentUser;
 import cn.tolim.brainid.communal.data.idm.entity.UserInfo;
 import cn.tolim.brainid.mgpt.support.PageResult;
+import io.swagger.v3.oas.annotations.Operation;
+import io.swagger.v3.oas.annotations.security.SecurityRequirement;
 import jakarta.validation.Valid;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.DeleteMapping;
@@ -16,6 +18,7 @@ import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 import org.springframework.web.servlet.support.ServletUriComponentsBuilder;
 
+@SecurityRequirement(name = "bearerAuth")
 @RestController
 @RequestMapping("/config/quotas")
 public class QuotasController {
@@ -26,6 +29,7 @@ public class QuotasController {
         this.quotaApplicationService = quotaApplicationService;
     }
 
+    @Operation(summary = "分页查询配额规则")
     @GetMapping
     public PageResult<RiskViews.Quota> list(
             @RequestParam(name = "page", required = false) Integer page,
@@ -34,6 +38,7 @@ public class QuotasController {
         return quotaApplicationService.list(page, size, currentUser);
     }
 
+    @Operation(summary = "创建配额规则")
     @PostMapping
     public ResponseEntity<RiskViews.Quota> create(
             @Valid @RequestBody RiskViews.QuotaRequest request,
@@ -45,6 +50,7 @@ public class QuotasController {
                 .toUri()).body(created);
     }
 
+    @Operation(summary = "更新配额规则")
     @PutMapping("/{id}")
     public RiskViews.Quota update(@PathVariable("id") String id,
                                   @Valid @RequestBody RiskViews.QuotaRequest request,
@@ -52,6 +58,7 @@ public class QuotasController {
         return quotaApplicationService.update(id, request, currentUser);
     }
 
+    @Operation(summary = "删除配额规则")
     @DeleteMapping("/{id}")
     public ResponseEntity<Void> delete(@PathVariable("id") String id,
                                        @CurrentUser UserInfo currentUser) {
