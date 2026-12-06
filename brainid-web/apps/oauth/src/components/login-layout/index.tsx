@@ -1,9 +1,10 @@
-import { useEffect, type ReactNode } from 'react';
+import { useEffect, type CSSProperties, type ReactNode } from 'react';
 
 import type { InstitutionSummary } from '@brainid/authentication';
-import { Card } from '@brainid/share-ui';
+import { Card, cn } from '@brainid/share-ui';
 
 import identityIllustration from '../../assets/illustrations/identity.svg';
+import type { LoginBranding } from '../../utils/branding';
 import { useGsapReveal } from '../../hooks/use-gsap-reveal';
 import { useI18n } from '../../i18n';
 import { Brand } from '../brand';
@@ -11,26 +12,61 @@ import { LocaleButton } from '../locale-button';
 
 type LoginLayoutProps = {
   institution?: InstitutionSummary;
+  branding?: LoginBranding | null;
   size?: 'default' | 'compact';
   footer?: ReactNode;
   children: ReactNode;
 };
 
-export function LoginLayout({ institution, size = 'default', footer, children }: LoginLayoutProps) {
+export function LoginLayout({
+  institution,
+  branding,
+  size = 'default',
+  footer,
+  children
+}: LoginLayoutProps) {
   const { t } = useI18n();
   const title =
-    institution?.frontTitle || institution?.name || institution?.fullName || t('app.name');
+    branding?.displayName ||
+    institution?.frontTitle ||
+    institution?.name ||
+    institution?.fullName ||
+    t('app.name');
 
   useEffect(() => {
     document.title = `${title} · ${t('app.subtitle')}`;
   }, [title, t]);
 
+  const customCss = branding?.customCss;
+
+  useEffect(() => {
+    if (!customCss) {
+      return undefined;
+    }
+    const styleElement = document.createElement('style');
+    styleElement.setAttribute('data-login-branding', 'true');
+    styleElement.textContent = customCss;
+    document.head.appendChild(styleElement);
+    return () => styleElement.remove();
+  }, [customCss]);
+
+  const brandStyle = {
+    '--brand': branding?.primaryColor,
+    '--login-background': branding?.backgroundColor
+  } as CSSProperties;
+
   const scope = useGsapReveal<HTMLElement>({ opacity: 0, scale: 0.985 });
 
   return (
-    <div className="flex min-h-svh flex-col bg-muted/40">
+    <div
+      className={cn(
+        'flex min-h-svh flex-col',
+        branding?.backgroundColor ? 'bg-[var(--login-background)]' : 'bg-muted/40'
+      )}
+      style={brandStyle}
+    >
       <header className="flex items-center justify-between gap-4 px-6 py-5 lg:px-10">
-        <Brand institution={institution} />
+        <Brand institution={institution} branding={branding} />
         <LocaleButton />
       </header>
 
@@ -55,7 +91,9 @@ export function LoginLayout({ institution, size = 'default', footer, children }:
         </section>
       </main>
 
-      <footer className="px-6 pb-6 text-center text-xs text-muted-foreground">BrainID</footer>
+      <footer className="px-6 pb-6 text-center text-xs text-muted-foreground">
+        {branding?.footerText || 'BrainID'}
+      </footer>
     </div>
   );
 }

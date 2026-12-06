@@ -5,7 +5,7 @@ import { getRouteApi, useNavigate, useRouterState } from '@tanstack/react-router
 
 import { Loader2Icon, MessageCircleIcon } from 'lucide-react';
 
-import type { BrainIdLoginOptions } from '@brainid/authentication';
+import type { BrainIdLoginOptions, BrainIdSession } from '@brainid/authentication';
 import {
   Button,
   Checkbox,
@@ -26,6 +26,7 @@ import {
 import dingtalkIcon from '../../assets/providers/dingtalk.svg';
 import feishuIcon from '../../assets/providers/feishu.svg';
 import wecomIcon from '../../assets/providers/wecom.svg';
+import { loadLoginBranding, type LoginBranding } from '../../utils/branding';
 import { authClient } from '../../utils/client';
 import { useSession } from '../../context/session';
 import { useFinishLogin } from '../../hooks/use-finish-login';
@@ -35,11 +36,17 @@ import { LoginLayout } from '../../components/login-layout';
 import { i18n, useI18n } from '../../i18n';
 import { describeError, localizeError } from '../../utils/errors';
 import {
+  magicLinkConsumeUrl,
+  readMagicLinkToken,
+  searchWithoutMagicToken
+} from '../../utils/passwordless';
+import {
   allowedRedirectOrigins,
   hasLoginRedirect,
   resolveLoginRedirect
 } from '../../utils/redirect';
 import { rememberSocialLoginSearch } from '../../utils/social-login';
+import { AlternativeMethods } from './alternative-methods';
 
 function captchaEnabled(options: BrainIdLoginOptions | null): boolean {
   return Boolean(options?.captcha && options.captcha !== 'NONE');
@@ -119,7 +126,7 @@ export function LoginPage() {
   const [qrImage, setQrImage] = useState('');
   const [qrState, setQrState] = useState('IDLE');
   const [qrMessage, setQrMessage] = useState('');
-  const { qr: qrNotice } = loginRouteApi.useSearch();
+  const { qr: qrNotice, appId, stepUpToken, stepUpTwoFactor } = loginRouteApi.useSearch();
   const searchStr = useRouterState({ select: (state) => state.location.searchStr });
   const finishLoginRef = useRef(finishLogin);
   finishLoginRef.current = finishLogin;
@@ -127,6 +134,41 @@ export function LoginPage() {
     () => resolveLoginRedirect(searchStr, window.location.origin, allowedRedirectOrigins()),
     [searchStr]
   );
+  const magicToken = useMemo(() => readMagicLinkToken(searchStr), [searchStr]);
+  const magicConsumeTarget = useMemo(
+    () =>
+      magicToken
+        ? magicLinkConsumeUrl(
+            window.location.origin,
+            magicToken,
+            `/login${searchWithoutMagicToken(searchStr)}`
+          )
+        : '',
+    [magicToken, searchStr]
+  );
+  const [branding, setBranding] = useState<LoginBranding | null>(null);
+
+  useEffect(() => {
+    if (magicConsumeTarget) {
+      window.location.replace(magicConsumeTarget);
+    }
+  }, [magicConsumeTarget]);
+
+  useEffect(() => {
+    if (!appId) {
+      setBranding(null);
+      return undefined;
+    }
+    let cancelled = false;
+    void loadLoginBranding(appId).then((value) => {
+      if (!cancelled) {
+        setBranding(value);
+      }
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, [appId]);
 
   const phoneEnabled = options?.phoneLoginEnabled === true;
   const qrEnabled = options?.qrEnabled === true;
@@ -203,7 +245,19 @@ export function LoginPage() {
   }, [codeCooldown]);
 
   useEffect(() => {
-    if (session || pendingMfa || qrNotice) {
+    if (!stepUpToken || session || pendingMfa) {
+      return;
+    }
+    const twoFactor = Number(stepUpTwoFactor);
+    if (!Number.isInteger(twoFactor) || twoFactor <= 0) {
+      return;
+    }
+    setPendingMfa({ token: stepUpToken, twoFactor, rememberMe: false });
+    void navigate({ to: '/login/mfa', search: true, replace: true });
+  }, [navigate, pendingMfa, session, setPendingMfa, stepUpToken, stepUpTwoFactor]);
+
+  useEffect(() => {
+    if (session || pendingMfa || qrNotice || stepUpToken) {
       return;
     }
     let cancelled = false;
@@ -264,7 +318,16 @@ export function LoginPage() {
     return () => {
       cancelled = true;
     };
-  }, [navigate, pendingMfa, qrNotice, rememberNonce, searchStr, session, setPendingMfa]);
+  }, [
+    navigate,
+    pendingMfa,
+    qrNotice,
+    rememberNonce,
+    searchStr,
+    session,
+    setPendingMfa,
+    stepUpToken
+  ]);
 
   useEffect(() => {
     if (pendingMfa && !session) {
@@ -520,6 +583,19 @@ export function LoginPage() {
     }
   }
 
+  function handleAlternativeLogin(next: BrainIdSession) {
+    if ((next.twoFactor ?? 0) > 0) {
+      setPendingMfa({
+        token: next.accessToken,
+        twoFactor: next.twoFactor ?? 0,
+        rememberMe: false
+      });
+      void navigate({ to: '/login/mfa', search: true });
+      return;
+    }
+    void finishLogin(next);
+  }
+
   const qrFailed = QR_FAILED_STATES.includes(qrState);
   const orgName = options?.inst?.frontTitle || options?.inst?.name || options?.inst?.fullName || '';
   const cardTitle = orgName ? t('login.welcome', { name: orgName }) : t('login.title');
@@ -721,9 +797,28 @@ export function LoginPage() {
     );
   }
 
+  if (magicToken) {
+    return (
+      <LoginLayout branding={branding}>
+        <div className="flex flex-col items-center gap-3 p-8 text-center">
+          <Loader2Icon className="size-6 animate-spin text-muted-foreground" aria-hidden />
+          <h1 className="text-xl font-semibold">{t('login.magicTokenTitle')}</h1>
+          <p className="text-sm text-muted-foreground">{t('login.magicTokenHint')}</p>
+          <Button
+            type="button"
+            variant="outline"
+            onClick={() => window.location.assign(magicConsumeTarget)}
+          >
+            {t('login.magicTokenContinue')}
+          </Button>
+        </div>
+      </LoginLayout>
+    );
+  }
+
   if (qrNotice === 'success') {
     return (
-      <LoginLayout>
+      <LoginLayout branding={branding}>
         <div className="space-y-2 p-8 text-center">
           <h1 className="text-xl font-semibold">{t('login.qrSuccessTitle')}</h1>
           <p className="text-sm text-muted-foreground">{t('login.qrSuccessHint')}</p>
@@ -734,7 +829,7 @@ export function LoginPage() {
 
   if (loading) {
     return (
-      <LoginLayout institution={options?.inst}>
+      <LoginLayout institution={options?.inst} branding={branding}>
         <div className="grid gap-8 p-8 md:grid-cols-[200px_1fr]">
           <Skeleton className="hidden h-72 rounded-xl md:block" />
           <div className="space-y-4">
@@ -833,7 +928,7 @@ export function LoginPage() {
   );
 
   return (
-    <LoginLayout institution={options?.inst} footer={mobileProviderPanel}>
+    <LoginLayout institution={options?.inst} branding={branding} footer={mobileProviderPanel}>
       <div className="p-8">
         <div className="space-y-1">
           <h1 className="text-2xl font-bold">{cardTitle}</h1>
@@ -875,31 +970,33 @@ export function LoginPage() {
           {qrEnabled ? <div className="hidden md:block">{qrPanel}</div> : null}
 
           <div className={qrEnabled ? 'md:border-l md:pl-8' : undefined}>
-            <Tabs value={tab} onValueChange={handleTabChange} className="w-full">
-              <TabsList className="w-full">
-                {availableTabs.map((mode) => (
-                  <TabsTrigger key={mode} value={mode}>
-                    {mode === 'account'
-                      ? t('login.tabAccount')
-                      : mode === 'email'
-                        ? t('login.tabEmail')
-                        : t('login.tabPhone')}
-                  </TabsTrigger>
-                ))}
-              </TabsList>
+            <AlternativeMethods onLogin={handleAlternativeLogin}>
+              <Tabs value={tab} onValueChange={handleTabChange} className="w-full">
+                <TabsList className="w-full">
+                  {availableTabs.map((mode) => (
+                    <TabsTrigger key={mode} value={mode}>
+                      {mode === 'account'
+                        ? t('login.tabAccount')
+                        : mode === 'email'
+                          ? t('login.tabEmail')
+                          : t('login.tabPhone')}
+                    </TabsTrigger>
+                  ))}
+                </TabsList>
 
-              {availableTabs.map((mode) => {
-                const direction =
-                  TAB_ORDER.indexOf(mode) >= TAB_ORDER.indexOf(previousTab.current) ? 1 : -1;
-                return (
-                  <TabsContent key={mode} value={mode} className="mt-4">
-                    <GsapReveal from={{ opacity: 0, x: direction * 16 }}>
-                      {renderForm(mode)}
-                    </GsapReveal>
-                  </TabsContent>
-                );
-              })}
-            </Tabs>
+                {availableTabs.map((mode) => {
+                  const direction =
+                    TAB_ORDER.indexOf(mode) >= TAB_ORDER.indexOf(previousTab.current) ? 1 : -1;
+                  return (
+                    <TabsContent key={mode} value={mode} className="mt-4">
+                      <GsapReveal from={{ opacity: 0, x: direction * 16 }}>
+                        {renderForm(mode)}
+                      </GsapReveal>
+                    </TabsContent>
+                  );
+                })}
+              </Tabs>
+            </AlternativeMethods>
 
             {!qrEnabled && socialButtons.length > 0 ? (
               <div className="mt-6">
