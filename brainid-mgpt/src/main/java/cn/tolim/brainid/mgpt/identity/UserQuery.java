@@ -16,5 +16,6 @@ public record UserQuery(
         String sortKey,
         String sortOrder,
         Integer rows,
-        Integer startRow) {
+        Integer startRow,
+        String tagId) {
 }
