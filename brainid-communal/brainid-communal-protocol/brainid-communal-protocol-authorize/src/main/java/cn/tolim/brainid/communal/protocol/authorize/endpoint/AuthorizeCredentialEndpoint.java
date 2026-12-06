@@ -1,5 +1,7 @@
 package cn.tolim.brainid.communal.protocol.authorize.endpoint;
 
+import io.swagger.v3.oas.annotations.Operation;
+
 import cn.tolim.brainid.communal.authentication.core.annotation.CurrentUser;
 import cn.tolim.brainid.communal.authentication.core.condition.ConditionalOnProtocolEndpoints;
 import cn.tolim.brainid.communal.core.api.ApiVersion;
@@ -19,6 +21,7 @@ import org.springframework.web.bind.annotation.*;
 @RequestMapping(value = {ApiVersion.PREFIX + "/authz/credential"})
 public class AuthorizeCredentialEndpoint extends AuthorizeBaseEndpoint {
 
+    @Operation(summary = "查询应用授权凭证")
     @GetMapping("/get/{appId}")
     public Message<Accounts> get(
             @PathVariable String appId,
@@ -46,6 +49,7 @@ public class AuthorizeCredentialEndpoint extends AuthorizeBaseEndpoint {
         return new Message<>(withoutRelatedPassword(account));
     }
 
+    @Operation(summary = "更新应用授权凭证")
     @PutMapping("/update")
     public Message<Accounts> update(
             @RequestBody Accounts account,

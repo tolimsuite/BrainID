@@ -9,6 +9,7 @@ def document = docsDir.file('apis_api_v1alpha1.json')
 def apiPrefix = '/apis/brainid.tolim.cn/v1alpha1'
 def mgptFragment = project(':brainid-mgpt').layout.buildDirectory.file('api-docs/mgpt.json')
 def ssoFragment = project(':brainid').layout.buildDirectory.file('api-docs/sso.json')
+def openapiFragment = project(':brainid-openapi').layout.buildDirectory.file('api-docs/openapi.json')
 
 dependencies {
     implementation libs.jackson2.databind
@@ -20,18 +21,19 @@ dependencies {
 
 tasks.register('generateOpenApiDocs', JavaExec) {
     group = 'documentation'
-    description = 'Generate the merged OpenAPI document from the management and SSO applications.'
-    dependsOn ':brainid-mgpt:generateOpenApiDocs', ':brainid:generateOpenApiDocs'
+    description = 'Generate the merged OpenAPI document from the management, SSO and Open API applications.'
+    dependsOn ':brainid-mgpt:generateOpenApiDocs', ':brainid:generateOpenApiDocs', ':brainid-openapi:generateOpenApiDocs'
     classpath = sourceSets.main.runtimeClasspath
     mainClass = 'cn.tolim.brainid.apidocs.OpenApiDocumentMerger'
-    inputs.files(mgptFragment, ssoFragment)
+    inputs.files(mgptFragment, ssoFragment, openapiFragment)
     outputs.file(document)
     doFirst {
         args document.asFile.absolutePath,
+                apiPrefix,
+                project.version.toString(),
                 mgptFragment.get().asFile.absolutePath,
                 ssoFragment.get().asFile.absolutePath,
-                apiPrefix,
-                project.version.toString()
+                openapiFragment.get().asFile.absolutePath
     }
 }
 

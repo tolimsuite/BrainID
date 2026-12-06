@@ -10,8 +10,9 @@ The gateway listens on port `9000` by default and forwards only prefixed busines
 | OAuth token and connection APIs | `brainid` | `/apis/brainid.tolim.cn/v1alpha1/oauth2/**`, `/apis/brainid.tolim.cn/v1alpha1/oauth/v20/**` |
 | OIDC user information | `brainid` | `/apis/brainid.tolim.cn/v1alpha1/connect/**` |
 | Protocol metadata | `brainid` | `/apis/brainid.tolim.cn/v1alpha1/metadata/oauth/**`, `/apis/brainid.tolim.cn/v1alpha1/metadata/saml20/**`, `/apis/brainid.tolim.cn/v1alpha1/metadata/jwt/**` |
-| Interactive login, token refresh, and logout | `brainid` | `/apis/brainid.tolim.cn/v1alpha1/sign/**`, `/apis/brainid.tolim.cn/v1alpha1/auth/token/refresh`, `/apis/brainid.tolim.cn/v1alpha1/force/logout`, `/apis/brainid.tolim.cn/v1alpha1/onlineticket/**`, `/apis/brainid.tolim.cn/v1alpha1/logout/saml` |
-| Open API (REST and SCIM) | `brainid-openapi` | `/apis/brainid.tolim.cn/v1alpha1/api/idm/**` |
+| Interactive login, user center, token refresh, and logout | `brainid` | `/apis/brainid.tolim.cn/v1alpha1/sign/**`, `/apis/brainid.tolim.cn/v1alpha1/uc/**`, `/apis/brainid.tolim.cn/v1alpha1/auth/token/refresh`, `/apis/brainid.tolim.cn/v1alpha1/force/logout`, `/apis/brainid.tolim.cn/v1alpha1/onlineticket/**`, `/apis/brainid.tolim.cn/v1alpha1/logout/saml` |
+| Directory and RADIUS status | `brainid` | `/apis/brainid.tolim.cn/v1alpha1/directory/**`, `/apis/brainid.tolim.cn/v1alpha1/radius/**` |
+| Open API (REST and SCIM) | `brainid-openapi` | `/apis/brainid.tolim.cn/v1alpha1/open/idm/**` |
 | Management API | `brainid-mgpt` | any other path under `/apis/brainid.tolim.cn/v1alpha1/**` |
 
 ## Upstreams

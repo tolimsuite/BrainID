@@ -7,6 +7,7 @@ import cn.tolim.brainid.communal.data.apps.service.AppsService;
 import cn.tolim.brainid.communal.data.common.entity.Message;
 import cn.tolim.brainid.communal.data.idm.entity.UserInfo;
 import cn.tolim.brainid.communal.data.idm.service.UserInfoService;
+import io.swagger.v3.oas.annotations.Operation;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -20,7 +21,7 @@ import org.springframework.web.bind.annotation.ResponseBody;
 import java.io.IOException;
 
 @Controller("identityUserPasswordController")
-@RequestMapping(value = {"/api/idm/Users"})
+@RequestMapping(value = {"/open/idm/Users"})
 public class UserPasswordController {
 
     static final Logger _logger = LoggerFactory.getLogger(UserPasswordController.class);
@@ -31,6 +32,7 @@ public class UserPasswordController {
     @Autowired
     AppsService appsService;
 
+    @Operation(summary = "修改用户密码")
     @PostMapping(value = "/changePassword")
     @ResponseBody
     public Message<Boolean> changePassword(@RequestParam(required = true) String username,

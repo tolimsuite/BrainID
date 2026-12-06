@@ -59,7 +59,7 @@ class OpenApiUserControllerTest {
                 .thenReturn(view());
         MockHttpServletRequest request = request("inst-1");
         request.setMethod("POST");
-        request.setRequestURI("/apis/brainid.tolim.cn/v1alpha1/api/idm/Users");
+        request.setRequestURI("/apis/brainid.tolim.cn/v1alpha1/open/idm/Users");
         RequestContextHolder.setRequestAttributes(new ServletRequestAttributes(request));
         try {
             ResponseEntity<UserView> response = controller.create(

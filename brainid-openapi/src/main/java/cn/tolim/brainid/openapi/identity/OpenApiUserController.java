@@ -21,7 +21,7 @@ import java.net.URI;
 
 @Tag(name = "Open API 用户")
 @RestController
-@RequestMapping("/api/idm/Users")
+@RequestMapping("/open/idm/Users")
 public class OpenApiUserController {
 
     private final OpenApiUserService userService;

@@ -22,7 +22,7 @@ import java.util.List;
 
 @Tag(name = "Open API 用户组")
 @RestController
-@RequestMapping("/api/idm/Groups")
+@RequestMapping("/open/idm/Groups")
 public class OpenApiGroupController {
 
     private final OpenApiGroupService groupService;

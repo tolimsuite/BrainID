@@ -27,6 +27,7 @@ class GatewayRoutingTest {
     private static final String API_PREFIX = "/apis/brainid.tolim.cn/v1alpha1";
     private static final TestUpstream OAUTH_UPSTREAM = TestUpstream.start("oauth");
     private static final TestUpstream MGPT_UPSTREAM = TestUpstream.start("mgpt");
+    private static final TestUpstream OPENAPI_UPSTREAM = TestUpstream.start("openapi");
 
     @LocalServerPort
     private int port;
@@ -40,6 +41,7 @@ class GatewayRoutingTest {
     static void registerUpstreams(DynamicPropertyRegistry registry) {
         registry.add("brainid.gateway.routes.sso-uri", OAUTH_UPSTREAM::uri);
         registry.add("brainid.gateway.routes.mgpt-uri", MGPT_UPSTREAM::uri);
+        registry.add("brainid.gateway.routes.openapi-uri", OPENAPI_UPSTREAM::uri);
     }
 
     @BeforeEach
@@ -53,6 +55,7 @@ class GatewayRoutingTest {
     static void stopUpstreams() {
         OAUTH_UPSTREAM.close();
         MGPT_UPSTREAM.close();
+        OPENAPI_UPSTREAM.close();
     }
 
     @Test
@@ -119,6 +122,44 @@ class GatewayRoutingTest {
                 .expectBody(String.class)
                 .consumeWith(result -> assertThat(result.getResponseBody())
                         .startsWith("oauth|" + API_PREFIX + "/oauth/v20/authorizations/check|"));
+    }
+
+    @Test
+    void directoryAndRadiusStatusPathsTakePrecedenceOverTheManagementRoute() {
+        client.get()
+                .uri(API_PREFIX + "/directory/status")
+                .exchange()
+                .expectStatus().isOk()
+                .expectBody(String.class)
+                .consumeWith(result -> assertThat(result.getResponseBody())
+                        .startsWith("oauth|" + API_PREFIX + "/directory/status|"));
+
+        client.get()
+                .uri(API_PREFIX + "/radius/status")
+                .exchange()
+                .expectStatus().isOk()
+                .expectBody(String.class)
+                .consumeWith(result -> assertThat(result.getResponseBody())
+                        .startsWith("oauth|" + API_PREFIX + "/radius/status|"));
+    }
+
+    @Test
+    void openApiPathsRouteToTheOpenApiService() {
+        client.get()
+                .uri(API_PREFIX + "/open/idm/Users")
+                .exchange()
+                .expectStatus().isOk()
+                .expectBody(String.class)
+                .consumeWith(result -> assertThat(result.getResponseBody())
+                        .startsWith("openapi|" + API_PREFIX + "/open/idm/Users|"));
+
+        client.get()
+                .uri(API_PREFIX + "/open/idm/SCIM/v2/Users")
+                .exchange()
+                .expectStatus().isOk()
+                .expectBody(String.class)
+                .consumeWith(result -> assertThat(result.getResponseBody())
+                        .startsWith("openapi|" + API_PREFIX + "/open/idm/SCIM/v2/Users|"));
     }
 
     @Test

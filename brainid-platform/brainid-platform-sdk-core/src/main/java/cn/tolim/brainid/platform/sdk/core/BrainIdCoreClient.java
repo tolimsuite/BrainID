@@ -40,7 +40,7 @@ import java.util.StringJoiner;
 public final class BrainIdCoreClient {
 
     // The SDK must stay independent of server modules, so it cannot reuse ApiVersion.PREFIX.
-    public static final String API_BASE_PATH = "/apis/brainid.tolim.cn/v1alpha1/api/idm";
+    public static final String API_BASE_PATH = "/apis/brainid.tolim.cn/v1alpha1/open/idm";
 
     private static final String USER_AGENT = "brainid-platform-sdk-core/0.1.0";
 

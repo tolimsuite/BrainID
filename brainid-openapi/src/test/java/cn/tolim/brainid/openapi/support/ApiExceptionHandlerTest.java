@@ -14,7 +14,7 @@ class ApiExceptionHandlerTest {
 
     private final ApiExceptionHandler handler = new ApiExceptionHandler("/problems");
     private final MockHttpServletRequest request =
-            new MockHttpServletRequest("PATCH", "/api/idm/Users/user-1");
+            new MockHttpServletRequest("PATCH", "/open/idm/Users/user-1");
 
     @Test
     void mapsUnsupportedMethodsToMethodNotAllowed() {
@@ -41,12 +41,12 @@ class ApiExceptionHandlerTest {
     @Test
     void mapsMissingResourcesToNotFound() {
         ProblemDetail problem = handler.resourceNotFound(
-                new NoResourceFoundException(HttpMethod.GET, "/api/idm/Unknown", "Unknown"),
+                new NoResourceFoundException(HttpMethod.GET, "/open/idm/Unknown", "Unknown"),
                 request);
 
         assertThat(problem.getStatus()).isEqualTo(404);
         assertThat(problem.getProperties()).containsEntry("code", "RESOURCE_NOT_FOUND");
-        assertThat(problem.getDetail()).doesNotContain("/api/idm/Unknown");
+        assertThat(problem.getDetail()).doesNotContain("/open/idm/Unknown");
         assertThat(problem.getType().toString()).isEqualTo("/problems/not_found");
     }
 }

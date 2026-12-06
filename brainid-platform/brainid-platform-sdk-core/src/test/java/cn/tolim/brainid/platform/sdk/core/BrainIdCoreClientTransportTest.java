@@ -118,7 +118,7 @@ class BrainIdCoreClientTransportTest {
         });
         assertThat(method.get()).isEqualTo("GET");
         assertThat(rawPath.get())
-                .isEqualTo("/apis/brainid.tolim.cn/v1alpha1/api/idm/Users");
+                .isEqualTo("/apis/brainid.tolim.cn/v1alpha1/open/idm/Users");
         assertThat(rawQuery.get()).isEqualTo("page=2&size=2");
         assertThat(decodeBasic(authorization.get())).isEqualTo("order:app-secret");
     }
@@ -151,7 +151,7 @@ class BrainIdCoreClientTransportTest {
         assertThat(user.id()).isEqualTo("user 1/2?x#y");
         assertThat(method.get()).isEqualTo("GET");
         assertThat(rawPath.get())
-                .isEqualTo("/apis/brainid.tolim.cn/v1alpha1/api/idm/Users/user%201%2F2%3Fx%23y");
+                .isEqualTo("/apis/brainid.tolim.cn/v1alpha1/open/idm/Users/user%201%2F2%3Fx%23y");
         assertThat(rawQuery.get()).isNull();
     }
 
@@ -232,7 +232,7 @@ class BrainIdCoreClientTransportTest {
 
         assertThat(method.get()).isEqualTo("DELETE");
         assertThat(rawPath.get())
-                .isEqualTo("/apis/brainid.tolim.cn/v1alpha1/api/idm/Users/user-1");
+                .isEqualTo("/apis/brainid.tolim.cn/v1alpha1/open/idm/Users/user-1");
         assertThat(decodeBasic(authorization.get())).isEqualTo("order:app-secret");
     }
 
@@ -250,7 +250,7 @@ class BrainIdCoreClientTransportTest {
         assertThat(user.orgId()).isEqualTo("org-1");
         assertThat(method.get()).isEqualTo("POST");
         assertThat(rawPath.get())
-                .isEqualTo("/apis/brainid.tolim.cn/v1alpha1/api/idm/Users");
+                .isEqualTo("/apis/brainid.tolim.cn/v1alpha1/open/idm/Users");
         assertThat(contentType.get()).startsWith("application/json");
         assertThat(requestBody.get())
                 .contains("\"username\":\"alice\"")
@@ -294,7 +294,7 @@ class BrainIdCoreClientTransportTest {
         });
         assertThat(method.get()).isEqualTo("POST");
         assertThat(rawPath.get())
-                .isEqualTo("/apis/brainid.tolim.cn/v1alpha1/api/idm/Groups/group%201/members");
+                .isEqualTo("/apis/brainid.tolim.cn/v1alpha1/open/idm/Groups/group%201/members");
         assertThat(requestBody.get()).contains("\"memberIds\":[\"user-1\",\"user 2\"]");
     }
 
@@ -307,7 +307,7 @@ class BrainIdCoreClientTransportTest {
 
         assertThat(method.get()).isEqualTo("DELETE");
         assertThat(rawPath.get())
-                .isEqualTo("/apis/brainid.tolim.cn/v1alpha1/api/idm/Groups/group-1/members");
+                .isEqualTo("/apis/brainid.tolim.cn/v1alpha1/open/idm/Groups/group-1/members");
         assertThat(rawQuery.get()).isEqualTo("memberIds=user+1&memberIds=user-2");
         assertThat(decodeBasic(authorization.get())).isEqualTo("order:app-secret");
     }
@@ -346,7 +346,7 @@ class BrainIdCoreClientTransportTest {
             assertThat(role.active()).isTrue();
         });
         assertThat(rawPath.get())
-                .isEqualTo("/apis/brainid.tolim.cn/v1alpha1/api/idm/Roles");
+                .isEqualTo("/apis/brainid.tolim.cn/v1alpha1/open/idm/Roles");
         assertThat(rawQuery.get()).isEqualTo("appId=portal&page=1&size=10");
     }
 
@@ -372,7 +372,7 @@ class BrainIdCoreClientTransportTest {
         client.listPolicies(1, 10, "p");
 
         assertThat(rawPath.get())
-                .isEqualTo("/apis/brainid.tolim.cn/v1alpha1/api/idm/Policies");
+                .isEqualTo("/apis/brainid.tolim.cn/v1alpha1/open/idm/Policies");
         assertThat(rawQuery.get()).isEqualTo("page=1&size=10&ptype=p");
 
         client.listPolicies(1, 10, null);
@@ -393,7 +393,7 @@ class BrainIdCoreClientTransportTest {
         assertThat(result.allowed()).isTrue();
         assertThat(method.get()).isEqualTo("POST");
         assertThat(rawPath.get())
-                .isEqualTo("/apis/brainid.tolim.cn/v1alpha1/api/idm/Policies/enforce");
+                .isEqualTo("/apis/brainid.tolim.cn/v1alpha1/open/idm/Policies/enforce");
         assertThat(requestBody.get())
                 .contains("\"sub\":\"user-1\"")
                 .contains("\"dom\":\"default\"")

@@ -14,7 +14,7 @@ import org.springframework.web.bind.annotation.RestController;
 
 @Tag(name = "Open API 策略")
 @RestController
-@RequestMapping("/api/idm/Policies")
+@RequestMapping("/open/idm/Policies")
 public class OpenApiPolicyController {
 
     private final OpenApiPolicyService policyService;

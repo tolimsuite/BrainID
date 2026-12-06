@@ -11,7 +11,7 @@ import org.springframework.web.bind.annotation.RestController;
 
 @Tag(name = "Open API 角色")
 @RestController
-@RequestMapping("/api/idm/Roles")
+@RequestMapping("/open/idm/Roles")
 public class OpenApiRoleController {
 
     private final OpenApiRoleService roleService;
