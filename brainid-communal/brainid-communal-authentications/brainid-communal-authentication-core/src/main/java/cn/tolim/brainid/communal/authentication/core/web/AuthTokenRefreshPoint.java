@@ -10,6 +10,7 @@ import cn.tolim.brainid.communal.authentication.core.session.Session;
 import cn.tolim.brainid.communal.authentication.core.session.SessionManager;
 import cn.tolim.brainid.communal.data.common.entity.Message;
 import cn.tolim.brainid.communal.data.idm.entity.UserInfo;
+import io.swagger.v3.oas.annotations.Operation;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.http.HttpStatus;
@@ -33,6 +34,7 @@ public class AuthTokenRefreshPoint {
         this.sessionManager = sessionManager;
     }
 
+    @Operation(summary = "刷新访问令牌")
     @PostMapping(value = {"/token/refresh"})
     public ResponseEntity<?> refresh(
             @RequestParam(name = "refresh_token") String refreshToken) {

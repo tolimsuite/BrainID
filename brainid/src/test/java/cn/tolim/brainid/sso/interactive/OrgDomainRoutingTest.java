@@ -19,10 +19,10 @@ class OrgDomainRoutingTest {
     private final OrgDomainService service = new OrgDomainService(repository);
 
     @Test
-    void resolvesTheOrganizationThatOwnsTheVerifiedEmailDomain() {
-        repository.add(INSTANCE, "org-1", "example.test", true);
+    void resolvesTheOrganizationThatOwnsTheEmailDomain() {
+        repository.add(INSTANCE, "org-1", "example.test");
 
-        String resolvedOrgId = service.resolveVerifiedDomain(INSTANCE, "alice@example.test")
+        String resolvedOrgId = service.resolveDomain(INSTANCE, "alice@example.test")
                 .map(OrgDomain::orgId)
                 .orElse(null);
         OrgDomainRouting.Route route = OrgDomainRouting.route(null, resolvedOrgId, false);
@@ -33,7 +33,7 @@ class OrgDomainRoutingTest {
 
     @Test
     void anUnmappedDomainKeepsTheAccountOrganization() {
-        String resolvedOrgId = service.resolveVerifiedDomain(INSTANCE, "alice@unknown.test")
+        String resolvedOrgId = service.resolveDomain(INSTANCE, "alice@unknown.test")
                 .map(OrgDomain::orgId)
                 .orElse(null);
         OrgDomainRouting.Route route = OrgDomainRouting.route("org-2", resolvedOrgId, true);
@@ -43,10 +43,12 @@ class OrgDomainRoutingTest {
     }
 
     @Test
-    void anUnverifiedDomainIsIgnoredForLoginRouting() {
-        repository.add(INSTANCE, "org-1", "pending.test", false);
+    void aRegisteredDomainIsUsedForLoginRouting() {
+        repository.add(INSTANCE, "org-1", "pending.test");
 
-        assertThat(service.resolveVerifiedDomain(INSTANCE, "alice@pending.test")).isEmpty();
+        assertThat(service.resolveDomain(INSTANCE, "alice@pending.test"))
+                .map(OrgDomain::orgId)
+                .contains("org-1");
     }
 
     @Test
@@ -72,9 +74,9 @@ class OrgDomainRoutingTest {
 
         private final Map<String, OrgDomain> domains = new HashMap<>();
 
-        private void add(String instId, String orgId, String domain, boolean verified) {
+        private void add(String instId, String orgId, String domain) {
             OrgDomain mapping = new OrgDomain("domain-" + domain, instId, orgId, domain,
-                    verified, "admin-1", null);
+                    "admin-1", null);
             domains.put(instId + "|" + domain, mapping);
         }
 
@@ -106,11 +108,6 @@ class OrgDomainRoutingTest {
         @Override
         public OrgDomain insert(String instId, String orgId, String domain, String createdBy) {
             throw new UnsupportedOperationException("inserting is not part of login routing");
-        }
-
-        @Override
-        public OrgDomain updateVerified(String instId, String id, boolean verified) {
-            throw new UnsupportedOperationException("updating is not part of login routing");
         }
 
         @Override

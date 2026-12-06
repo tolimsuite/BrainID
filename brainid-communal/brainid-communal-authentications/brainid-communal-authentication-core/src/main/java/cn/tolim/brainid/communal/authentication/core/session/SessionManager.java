@@ -19,6 +19,8 @@ public interface SessionManager {
 
     public List<HistoryLogin> querySessions(Integer category);
 
+    public List<Session> activeSessions(String userId);
+
     public int getValiditySeconds();
 
     public void terminate(String sessionId, String userId, String username);

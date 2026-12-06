@@ -32,6 +32,8 @@ public class LoginCredential implements Authentication {
     boolean roleAdministrators;
     String mobile;
 
+    boolean requireMfa;
+
     public LoginCredential() {
     }
 
@@ -203,6 +205,14 @@ public class LoginCredential implements Authentication {
 
     public void setInstId(String instId) {
         this.instId = instId;
+    }
+
+    public boolean isRequireMfa() {
+        return requireMfa;
+    }
+
+    public void setRequireMfa(boolean requireMfa) {
+        this.requireMfa = requireMfa;
     }
 
     public String getMobile() {

@@ -3,6 +3,9 @@ package cn.tolim.brainid.communal.authentication.core.session.impl;
 import cn.tolim.brainid.communal.authentication.core.session.Session;
 import cn.tolim.brainid.communal.authentication.core.session.SessionManager;
 import cn.tolim.brainid.communal.authentication.core.session.VisitedDto;
+import cn.tolim.brainid.communal.authentication.core.session.policy.SessionPolicy;
+import cn.tolim.brainid.communal.authentication.core.session.policy.SessionPolicyProvider;
+import cn.tolim.brainid.communal.authentication.core.session.policy.SessionPolicyStore;
 import cn.tolim.brainid.communal.core.constant.database.ConstsPersistence;
 import cn.tolim.brainid.communal.data.history.entity.HistoryLogin;
 import cn.tolim.brainid.communal.data.idm.entity.UserInfo;
@@ -18,10 +21,16 @@ import java.sql.SQLException;
 import java.sql.Types;
 import java.sql.Timestamp;
 import java.time.LocalDateTime;
+import java.util.ArrayList;
+import java.util.Comparator;
 import java.util.List;
 
 public class SessionManagerImpl implements SessionManager {
     private static final Logger _logger = LoggerFactory.getLogger(SessionManagerImpl.class);
+
+    static final int DEFAULT_MAX_CONCURRENT = 5;
+    static final int DEFAULT_IDLE_TIMEOUT_SECONDS = 1800;
+    static final int DEFAULT_ABSOLUTE_TIMEOUT_SECONDS = 28800;
 
     private static final String DEFAULT_DEFAULT_SELECT_STATEMENT =
             "select id,sessionid,userId,username,displayname,logintime from brainid_history_login where sessionstatus = 1";
@@ -48,12 +57,26 @@ public class SessionManagerImpl implements SessionManager {
 
     private int validitySeconds;
 
+    private SessionPolicyProvider policyProvider;
+
     public SessionManagerImpl(int persistence,
                               JdbcTemplate jdbcTemplate,
                               RedisConnectionFactory redisConnFactory,
                               int validitySeconds) {
+        this(persistence, jdbcTemplate, redisConnFactory, validitySeconds,
+                new SessionPolicyProvider(new SessionPolicyStore(jdbcTemplate),
+                        DEFAULT_MAX_CONCURRENT, DEFAULT_IDLE_TIMEOUT_SECONDS,
+                        DEFAULT_ABSOLUTE_TIMEOUT_SECONDS));
+    }
+
+    public SessionManagerImpl(int persistence,
+                              JdbcTemplate jdbcTemplate,
+                              RedisConnectionFactory redisConnFactory,
+                              int validitySeconds,
+                              SessionPolicyProvider policyProvider) {
         this.validitySeconds = validitySeconds;
         this.jdbcTemplate = jdbcTemplate;
+        this.policyProvider = policyProvider;
         this.inMemorySessionManager =
                 new InMemorySessionManager(validitySeconds);
         _logger.debug("InMemorySessionManager");
@@ -67,9 +90,35 @@ public class SessionManagerImpl implements SessionManager {
 
     @Override
     public void create(String sessionId, Session session) {
+        enforceConcurrencyPolicy(session);
         inMemorySessionManager.create(sessionId, session);
         if (isRedis) {
             redisSessionManager.create(sessionId, session);
+        }
+    }
+
+    private void enforceConcurrencyPolicy(Session session) {
+        String userId = session.getUserId();
+        if (userId == null) {
+            return;
+        }
+        SessionPolicy policy = policyProvider.policy(session.getInstId());
+        if (!policy.enforcesConcurrency()) {
+            return;
+        }
+        List<Session> others = activeSessions(userId).stream()
+                .filter(active -> !active.getId().equals(session.getId()))
+                .sorted(Comparator.comparing(Session::getStartTimestamp))
+                .toList();
+        int excess = others.size() - (policy.maxConcurrent() - 1);
+        if (excess <= 0) {
+            return;
+        }
+        for (Session evicted : others.subList(0, excess)) {
+            _logger.info("Evicting the oldest session of user {} because the concurrent session"
+                    + " limit {} was reached", userId, policy.maxConcurrent());
+            remove(evicted.getId());
+            sessionLogoff(evicted.getId(), new Timestamp(System.currentTimeMillis()));
         }
     }
 
@@ -88,11 +137,17 @@ public class SessionManagerImpl implements SessionManager {
         if (session == null && isRedis) {
             session = redisSessionManager.get(sessionId);
         }
+        if (session == null || !isActive(session)) {
+            return null;
+        }
         return session;
     }
 
     @Override
     public Session refresh(String sessionId, LocalDateTime refreshTime) {
+        if (get(sessionId) == null) {
+            return null;
+        }
         Session session = null;
         if (isRedis) {
             session = redisSessionManager.refresh(sessionId, refreshTime);
@@ -107,6 +162,9 @@ public class SessionManagerImpl implements SessionManager {
 
     @Override
     public Session refresh(String sessionId) {
+        if (get(sessionId) == null) {
+            return null;
+        }
         Session session = null;
         if (isRedis) {
             session = redisSessionManager.refresh(sessionId);
@@ -119,6 +177,45 @@ public class SessionManagerImpl implements SessionManager {
         }
 
         return session;
+    }
+
+    @Override
+    public List<Session> activeSessions(String userId) {
+        List<Session> candidates = isRedis
+                ? redisSessionManager.activeSessions(userId)
+                : inMemorySessionManager.activeSessions(userId);
+        List<Session> active = new ArrayList<>(candidates.size());
+        for (Session session : candidates) {
+            if (isActive(session)) {
+                active.add(session);
+            }
+        }
+        return active;
+    }
+
+    private boolean isActive(Session session) {
+        SessionPolicy policy = policyProvider.policy(session.getInstId());
+        LocalDateTime now = LocalDateTime.now();
+        if (policy.enforcesAbsoluteTimeout()
+                && !session.getStartTimestamp()
+                .plusSeconds(policy.absoluteTimeoutSeconds()).isAfter(now)) {
+            expire(session, "absolute time limit");
+            return false;
+        }
+        if (policy.enforcesIdleTimeout()
+                && !session.getLastAccessTime()
+                .plusSeconds(policy.idleTimeoutSeconds()).isAfter(now)) {
+            expire(session, "idle time limit");
+            return false;
+        }
+        return true;
+    }
+
+    private void expire(Session session, String limit) {
+        _logger.info("Terminating the session of user {} because the {} was reached",
+                session.getUserId(), limit);
+        remove(session.getId());
+        sessionLogoff(session.getId(), new Timestamp(System.currentTimeMillis()));
     }
 
     @Override
