@@ -2,17 +2,29 @@ import brandLogo from '@brand-assets/BrainID.svg';
 
 import type { InstitutionSummary } from '@brainid/authentication';
 
+import type { LoginBranding } from '../../utils/branding';
 import { useI18n } from '../../i18n';
 
-export function Brand({ institution }: { institution?: InstitutionSummary }) {
+export function Brand({
+  institution,
+  branding
+}: {
+  institution?: InstitutionSummary;
+  branding?: LoginBranding | null;
+}) {
   const { t } = useI18n();
   const title =
-    institution?.frontTitle || institution?.name || institution?.fullName || t('app.name');
+    branding?.displayName ||
+    institution?.frontTitle ||
+    institution?.name ||
+    institution?.fullName ||
+    t('app.name');
+  const logo = branding?.logoUrl || institution?.logo;
 
   return (
     <div className="flex min-w-0 items-center gap-3">
-      {institution?.logo ? (
-        <img src={institution.logo} alt="" className="size-10 rounded-lg object-contain" />
+      {logo ? (
+        <img src={logo} alt="" className="size-10 rounded-lg object-contain" />
       ) : (
         <img src={brandLogo} alt="" className="size-10 object-contain" />
       )}

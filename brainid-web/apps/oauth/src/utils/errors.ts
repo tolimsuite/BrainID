@@ -10,7 +10,17 @@ export function errorStatus(error: unknown): number | undefined {
 
 const SERVER_MESSAGE_KEYS: Record<string, string> = {
   'Invalid username or password': 'login.invalidCredentials',
-  'Administrator role required': 'login.adminRequired'
+  'Administrator role required': 'login.adminRequired',
+  'The verification code is invalid': 'login.codeInvalid',
+  'Authentication failed': 'login.faceFailed',
+  'Face verification failed': 'login.faceFailed',
+  'Please wait before requesting another code': 'login.rateLimited',
+  'Too many verification codes were requested': 'login.rateLimited',
+  'Too many verification attempts, please try again later': 'login.rateLimited',
+  'Please wait before requesting another sign-in link': 'login.rateLimited',
+  'Too many sign-in links were requested': 'login.rateLimited',
+  'The sign-in link has expired': 'login.magicExpired',
+  'The sign-in link has already been used': 'login.magicUsed'
 };
 
 export function localizeError(
