@@ -6,6 +6,7 @@ import cn.tolim.brainid.communal.authentication.core.session.SessionManager;
 import cn.tolim.brainid.communal.authentication.core.web.AuthorizationUtils;
 import cn.tolim.brainid.communal.core.http.AuthorizationHeaderUtils;
 import cn.tolim.brainid.communal.data.common.entity.WebConstants;
+import cn.tolim.brainid.communal.security.pat.PersonalAccessTokenAuthenticationFilter;
 import cn.tolim.brainid.mgpt.authorization.ConsoleScopeGuard;
 import jakarta.servlet.FilterChain;
 import jakarta.servlet.http.HttpServletRequest;
@@ -54,19 +55,22 @@ public class ManagementAuthInterceptor extends OncePerRequestFilter {
             filterChain.doFilter(request, response);
             return;
         }
-        HttpSession existingSession = request.getSession(false);
-        if (existingSession != null) {
-            existingSession.removeAttribute(WebConstants.AUTHENTICATION);
-        }
-        if (AuthorizationHeaderUtils.resolveBearer(request) == null) {
-            reject(request, response, HttpStatus.UNAUTHORIZED, "UNAUTHORIZED");
-            return;
-        }
-        try {
-            AuthorizationUtils.authenticate(request, authTokenService, sessionManager);
-        } catch (ParseException exception) {
-            reject(request, response, HttpStatus.UNAUTHORIZED, "UNAUTHORIZED");
-            return;
+        // A personal access token already established the identity, so the management bearer and session checks must not run.
+        if (!PersonalAccessTokenAuthenticationFilter.isAuthenticated(request)) {
+            HttpSession existingSession = request.getSession(false);
+            if (existingSession != null) {
+                existingSession.removeAttribute(WebConstants.AUTHENTICATION);
+            }
+            if (AuthorizationHeaderUtils.resolveBearer(request) == null) {
+                reject(request, response, HttpStatus.UNAUTHORIZED, "UNAUTHORIZED");
+                return;
+            }
+            try {
+                AuthorizationUtils.authenticate(request, authTokenService, sessionManager);
+            } catch (ParseException exception) {
+                reject(request, response, HttpStatus.UNAUTHORIZED, "UNAUTHORIZED");
+                return;
+            }
         }
         SignPrincipal principal = AuthorizationUtils.getPrincipal();
         if (principal == null) {

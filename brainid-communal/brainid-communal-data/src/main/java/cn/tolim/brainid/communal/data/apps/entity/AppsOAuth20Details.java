@@ -24,6 +24,8 @@ public class AppsOAuth20Details extends Apps implements Serializable {
 
     private String registeredRedirectUris;
 
+    private String postLogoutRedirectUris;
+
     private String authorities;
 
     private Integer accessTokenValiditySeconds;
@@ -101,6 +103,8 @@ public class AppsOAuth20Details extends Apps implements Serializable {
                 .collectionToCommaDelimitedString(baseClientDetails.getAuthorizedGrantTypes());
         detail.registeredRedirectUris = StringUtils
                 .collectionToCommaDelimitedString(baseClientDetails.getRegisteredRedirectUri());
+        detail.postLogoutRedirectUris = StringUtils
+                .collectionToCommaDelimitedString(baseClientDetails.getPostLogoutRedirectUris());
         detail.authorities = StringUtils
                 .collectionToCommaDelimitedString(baseClientDetails.getAuthorities());
         detail.accessTokenValiditySeconds = baseClientDetails.getAccessTokenValiditySeconds();
@@ -204,6 +208,14 @@ public class AppsOAuth20Details extends Apps implements Serializable {
 
     public void setRegisteredRedirectUris(String registeredRedirectUris) {
         this.registeredRedirectUris = registeredRedirectUris;
+    }
+
+    public String getPostLogoutRedirectUris() {
+        return postLogoutRedirectUris;
+    }
+
+    public void setPostLogoutRedirectUris(String postLogoutRedirectUris) {
+        this.postLogoutRedirectUris = postLogoutRedirectUris;
     }
 
     public String getAuthorities() {
@@ -315,6 +327,10 @@ public class AppsOAuth20Details extends Apps implements Serializable {
         baseClientDetails.setRefreshTokenValiditySeconds(this.getRefreshTokenValiditySeconds());
         baseClientDetails.setClientSecret(this.getClientSecret());
         baseClientDetails.setAutoApproveScopes(baseClientDetails.getScope());
+        if (StringUtils.hasText(this.getPostLogoutRedirectUris())) {
+            baseClientDetails.setPostLogoutRedirectUris(
+                    StringUtils.commaDelimitedListToSet(this.getPostLogoutRedirectUris()));
+        }
 
         baseClientDetails.setAudience(this.getAudience());
         baseClientDetails.setIssuer(this.getIssuer());

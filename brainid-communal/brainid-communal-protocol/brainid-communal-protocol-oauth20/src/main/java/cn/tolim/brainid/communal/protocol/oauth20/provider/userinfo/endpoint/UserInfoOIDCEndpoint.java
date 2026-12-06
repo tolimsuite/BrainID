@@ -19,9 +19,11 @@ import cn.tolim.brainid.communal.data.apps.service.AppsService;
 import cn.tolim.brainid.communal.data.common.entity.WebConstants;
 import cn.tolim.brainid.communal.data.idm.entity.UserInfo;
 import cn.tolim.brainid.communal.data.idm.service.UserInfoService;
+import cn.tolim.brainid.communal.data.scope.ScopePermissionService;
 import cn.tolim.brainid.communal.protocol.authorize.endpoint.AbstractAuthorizeAdapter;
 import cn.tolim.brainid.communal.protocol.oauth20.common.OAuth2Constants;
 import cn.tolim.brainid.communal.protocol.oauth20.common.exceptions.OAuth2Exception;
+import cn.tolim.brainid.communal.protocol.oauth20.oidc.idtoken.OIDCIdTokenEnhancer;
 import cn.tolim.brainid.communal.protocol.oauth20.provider.ClientDetailsService;
 import cn.tolim.brainid.communal.protocol.oauth20.provider.OAuth2Authentication;
 import cn.tolim.brainid.communal.protocol.oauth20.provider.token.DefaultTokenServices;
@@ -38,6 +40,7 @@ import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Qualifier;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Controller;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestMethod;
@@ -69,6 +72,9 @@ public class UserInfoOIDCEndpoint {
     private ActionService actionService;
     @Autowired
     private ActionHttpHookService actionHttpHookService;
+    @Value("${brainid.oauth.scope-permissions.enabled:false}")
+    private boolean permissionClaimsEnabled;
+    private ScopePermissionService scopePermissionService;
 
     @Operation(summary = "OIDC 用户信息接口", description = "请求参数access_token , header Authorization , token ", method = "GET")
     @RequestMapping(value = OAuth2Constants.ENDPOINT.ENDPOINT_OPENID_CONNECT_USERINFO, method = {RequestMethod.POST, RequestMethod.GET})
@@ -186,6 +192,7 @@ public class UserInfoOIDCEndpoint {
                 hookClaims.forEach(enriched::claim);
                 userInfoJWTClaims = enriched.build();
             }
+            userInfoJWTClaims = withPermissionClaims(userInfoJWTClaims, clientDetails, scopes);
             userJson = serializeUserInfo(clientDetails, userInfoJWTClaims, response);
             return userJson;
 
@@ -300,6 +307,34 @@ public class UserInfoOIDCEndpoint {
         ActionHttpPayload payload = ActionHttpPayload.forClient(userInfo, clientId, scopes,
                 claims.getClaims());
         return actionHttpHookService.preTokenClaims(userInfo.getInstId(), clientId, payload);
+    }
+
+    JWTClaimsSet withPermissionClaims(JWTClaimsSet claims, ClientDetails clientDetails,
+                                      Set<String> scopes) {
+        Set<String> permissions = permissions(clientDetails, scopes);
+        if (permissions.isEmpty()) {
+            return claims;
+        }
+        return new JWTClaimsSet.Builder(claims)
+                .claim(OIDCIdTokenEnhancer.PERMISSIONS_CLAIM, permissions)
+                .build();
+    }
+
+    private Set<String> permissions(ClientDetails clientDetails, Set<String> scopes) {
+        if (!permissionClaimsEnabled) {
+            return Set.of();
+        }
+        return scopePermissionService.permissions(clientDetails.getInstId(),
+                clientDetails.getClientId(), scopes);
+    }
+
+    @Autowired
+    public void setScopePermissionService(ScopePermissionService scopePermissionService) {
+        this.scopePermissionService = scopePermissionService;
+    }
+
+    public void setPermissionClaimsEnabled(boolean permissionClaimsEnabled) {
+        this.permissionClaimsEnabled = permissionClaimsEnabled;
     }
 
     public void setOauth20tokenServices(DefaultTokenServices oauth20tokenServices) {

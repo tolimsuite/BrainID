@@ -18,6 +18,6 @@ public class OpenApiWebConfiguration implements WebMvcConfigurer {
     @Override
     public void addInterceptors(InterceptorRegistry registry) {
         registry.addInterceptor(authenticationInterceptor)
-                .addPathPatterns(ApiVersion.PREFIX + "/api/idm/**");
+                .addPathPatterns(ApiVersion.PREFIX + "/open/idm/**");
     }
 }

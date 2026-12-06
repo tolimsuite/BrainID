@@ -41,14 +41,14 @@ public class JdbcClientDetailsService implements ClientDetailsService, ClientReg
             + "AUTHORIZED_GRANT_TYPES, WEB_SERVER_REDIRECT_URI, AUTHORITIES, ACCESS_TOKEN_VALIDITY, "
             + "REFRESH_TOKEN_VALIDITY, ADDITIONAL_INFORMATION, AUTOAPPROVE, APPROVALPROMPT , "
             + "ALGORITHM, ALGORITHMKEY, ENCRYPTIONMETHOD, SIGNATURE, SIGNATUREKEY, SUBJECT, "
-            + "USERINFORESPONSE, ISSUER, AUDIENCE, PKCE, PROTOCOL , INSTID ";
+            + "USERINFORESPONSE, ISSUER, AUDIENCE, PKCE, PROTOCOL , INSTID, POST_LOGOUT_REDIRECT_URIS ";
     private static final String CLIENT_FIELDS = "client_secret, " + CLIENT_FIELDS_FOR_UPDATE;
     private static final String BASE_FIND_STATEMENT = "select client_id, " + CLIENT_FIELDS
             + " from brainid_apps_oauth_client_details";
     private static final String DEFAULT_FIND_STATEMENT = BASE_FIND_STATEMENT + " order by client_id";
     private static final String DEFAULT_SELECT_STATEMENT = BASE_FIND_STATEMENT + " where client_id = ?";
     private static final String DEFAULT_INSERT_STATEMENT = "insert into brainid_apps_oauth_client_details (" + CLIENT_FIELDS
-            + ", client_id) values (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)";
+            + ", client_id) values (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)";
     private static final String DEFAULT_UPDATE_STATEMENT = "update brainid_apps_oauth_client_details " + "set "
             + CLIENT_FIELDS_FOR_UPDATE.replaceAll(", ", "=?, ") + "=? where client_id = ?";
     private static final String DEFAULT_UPDATE_SECRET_STATEMENT = "update brainid_apps_oauth_client_details "
@@ -189,6 +189,10 @@ public class JdbcClientDetailsService implements ClientDetailsService, ClientReg
                 clientDetails.getSubject(), clientDetails.getUserInfoResponse(),
                 clientDetails.getIssuer(), clientDetails.getAudience(),
                 clientDetails.getPkce(), clientDetails.getProtocol(), clientDetails.getInstId(),
+                clientDetails.getPostLogoutRedirectUris() == null
+                        ? null
+                        : StringUtils.collectionToCommaDelimitedString(
+                                clientDetails.getPostLogoutRedirectUris()),
 
                 clientDetails.getClientId()
 
@@ -275,6 +279,11 @@ public class JdbcClientDetailsService implements ClientDetailsService, ClientReg
             details.setPkce(rs.getString("PKCE"));
             details.setProtocol(rs.getString("PROTOCOL"));
             details.setInstId(rs.getString("INSTID"));
+            String postLogoutRedirectUris = rs.getString("POST_LOGOUT_REDIRECT_URIS");
+            if (postLogoutRedirectUris != null) {
+                details.setPostLogoutRedirectUris(
+                        StringUtils.commaDelimitedListToSet(postLogoutRedirectUris));
+            }
             String json = rs.getString(10);
             if (json != null) {
                 try {

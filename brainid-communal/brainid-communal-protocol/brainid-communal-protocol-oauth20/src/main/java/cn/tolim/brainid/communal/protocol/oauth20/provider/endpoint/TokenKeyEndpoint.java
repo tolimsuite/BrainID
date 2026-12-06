@@ -3,6 +3,7 @@ package cn.tolim.brainid.communal.protocol.oauth20.provider.endpoint;
 import cn.tolim.brainid.communal.authentication.core.condition.ConditionalOnProtocolEndpoints;
 import cn.tolim.brainid.communal.protocol.oauth20.common.OAuth2Constants;
 import cn.tolim.brainid.communal.protocol.oauth20.provider.token.store.JwtAccessTokenConverter;
+import io.swagger.v3.oas.annotations.Operation;
 import org.apache.commons.logging.Log;
 import org.apache.commons.logging.LogFactory;
 import org.springframework.security.access.AccessDeniedException;
@@ -27,6 +28,7 @@ public class TokenKeyEndpoint {
         this.converter = converter;
     }
 
+    @Operation(summary = "查询 JWT 令牌签名密钥")
     @GetMapping(OAuth2Constants.ENDPOINT.ENDPOINT_TOKEN_KEY)
     @ResponseBody
     public Map<String, String> getKey(Principal principal) {

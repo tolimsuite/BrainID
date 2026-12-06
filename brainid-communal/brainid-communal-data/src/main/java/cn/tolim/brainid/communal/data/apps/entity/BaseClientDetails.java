@@ -32,6 +32,10 @@ public class BaseClientDetails implements ClientDetails {
     @com.fasterxml.jackson.databind.annotation.JsonDeserialize(using = Jackson2ArrayOrStringDeserializer.class)
     private Set<String> registeredRedirectUris;
 
+    @com.fasterxml.jackson.annotation.JsonProperty("post_logout_redirect_uris")
+    @com.fasterxml.jackson.databind.annotation.JsonDeserialize(using = Jackson2ArrayOrStringDeserializer.class)
+    private Set<String> postLogoutRedirectUris = Collections.emptySet();
+
     @com.fasterxml.jackson.annotation.JsonProperty("autoapprove")
     @com.fasterxml.jackson.databind.annotation.JsonDeserialize(using = Jackson2ArrayOrStringDeserializer.class)
     private Set<String> autoApproveScopes;
@@ -88,6 +92,7 @@ public class BaseClientDetails implements ClientDetails {
         setClientId(prototype.getClientId());
         setClientSecret(prototype.getClientSecret());
         setRegisteredRedirectUri(prototype.getRegisteredRedirectUri());
+        setPostLogoutRedirectUris(prototype.getPostLogoutRedirectUris());
         setScope(prototype.getScope());
         setResourceIds(prototype.getResourceIds());
     }
@@ -232,6 +237,17 @@ public class BaseClientDetails implements ClientDetails {
     public void setRegisteredRedirectUri(Set<String> registeredRedirectUris) {
         this.registeredRedirectUris = registeredRedirectUris == null ? null
                 : new LinkedHashSet<String>(registeredRedirectUris);
+    }
+
+    @Override
+    @com.fasterxml.jackson.annotation.JsonIgnore
+    public Set<String> getPostLogoutRedirectUris() {
+        return postLogoutRedirectUris;
+    }
+
+    public void setPostLogoutRedirectUris(Set<String> postLogoutRedirectUris) {
+        this.postLogoutRedirectUris = postLogoutRedirectUris == null ? Collections.emptySet()
+                : new LinkedHashSet<String>(postLogoutRedirectUris);
     }
 
     @com.fasterxml.jackson.annotation.JsonProperty("authorities")

@@ -4,6 +4,7 @@ import cn.tolim.brainid.communal.authentication.social.model.QrCodeViews;
 import cn.tolim.brainid.communal.authentication.social.service.QrCodeLoginService;
 import cn.tolim.brainid.communal.data.common.entity.Message;
 import cn.tolim.brainid.communal.data.common.entity.WebContext;
+import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
@@ -27,6 +28,7 @@ public class QrCodeLoginEndpoint {
         this.qrCodeLoginService = qrCodeLoginService;
     }
 
+    @Operation(summary = "创建扫码登录票据")
     @PostMapping
     public Message<QrCodeViews.Ticket> create(HttpServletRequest request) {
         return Message.ok(qrCodeLoginService.create(
@@ -34,6 +36,7 @@ public class QrCodeLoginEndpoint {
                 WebContext.getContextPath(request, false)));
     }
 
+    @Operation(summary = "扫码登录授权跳转")
     @GetMapping("/scan/{ticket}")
     public void scan(@PathVariable String ticket,
                      HttpServletRequest request,
@@ -44,6 +47,7 @@ public class QrCodeLoginEndpoint {
         response.sendRedirect(target == null ? origin + "/login?qr=unavailable" : target);
     }
 
+    @Operation(summary = "轮询扫码登录状态")
     @GetMapping("/status")
     public Message<QrCodeViews.Status> status(@RequestParam String ticket,
                                               @RequestParam String pollToken) {
