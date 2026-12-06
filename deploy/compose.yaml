@@ -170,7 +170,7 @@ services:
       dockerfile: deploy/docker/frontend/Dockerfile
       args:
         VITE_UC_URL: ${UC_PUBLIC_URL:?UC_PUBLIC_URL is required}
-        VITE_SSO_LOGIN_URL: ${SSO_PUBLIC_URL:?SSO_PUBLIC_URL is required}/login
+        VITE_OAUTH_LOGIN_URL: ${SSO_PUBLIC_URL:?SSO_PUBLIC_URL is required}/login
         VITE_MGPT_URL: ${MGPT_PUBLIC_URL:?MGPT_PUBLIC_URL is required}
         VITE_ALLOWED_REDIRECT_ORIGINS: ${SSO_PUBLIC_URL:?SSO_PUBLIC_URL is required},${MGPT_PUBLIC_URL:?MGPT_PUBLIC_URL is required}
     restart: unless-stopped

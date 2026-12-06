@@ -1,6 +1,6 @@
 import { expect, test, type Page } from '@playwright/test';
 
-const ssoBaseUrl = process.env.E2E_BASE_URL;
+const oauthBaseUrl = process.env.E2E_BASE_URL;
 const mgptBaseUrl = process.env.E2E_MGPT_BASE_URL ?? 'http://localhost:4201';
 const ucBaseUrl = process.env.E2E_UC_BASE_URL ?? 'http://localhost:4202';
 
@@ -32,9 +32,9 @@ async function fillCredentials(page: Page, password = 'secret') {
 
 test.describe('SSO sign-in authentication', () => {
   test.beforeAll(() => {
-    if (!ssoBaseUrl) {
+    if (!oauthBaseUrl) {
       throw new Error(
-        'E2E_BASE_URL is not configured; start the mock API and the SSO dev server, then set it (for example http://localhost:4200)'
+        'E2E_BASE_URL is not configured; start the mock API and the OAuth dev server, then set it (for example http://localhost:4200)'
       );
     }
   });
@@ -42,7 +42,7 @@ test.describe('SSO sign-in authentication', () => {
   test('redirects to the user center when no redirect target is supplied', async ({
     page
   }) => {
-    await page.goto(`${ssoBaseUrl}/login`);
+    await page.goto(`${oauthBaseUrl}/login`);
     await expect(page.getByRole('heading', { name: 'Welcome to BrainID' })).toBeVisible();
     await expect(page.getByRole('tab', { name: 'Account' })).toBeVisible();
 
@@ -55,7 +55,7 @@ test.describe('SSO sign-in authentication', () => {
   test('keeps the sign-in form and shows the failure when credentials are rejected', async ({
     page
   }) => {
-    await page.goto(`${ssoBaseUrl}/login`);
+    await page.goto(`${oauthBaseUrl}/login`);
     await fillCredentials(page, 'wrong');
 
     await page.getByRole('button', { name: 'Sign in' }).click();
@@ -68,7 +68,7 @@ test.describe('SSO sign-in authentication', () => {
   });
 
   test('asks for the second factor before completing sign-in', async ({ page }) => {
-    await page.goto(`${ssoBaseUrl}/login`);
+    await page.goto(`${oauthBaseUrl}/login`);
     const mfaRequest = page.waitForRequest((request) => request.url().includes('/sign/login/mfa'));
 
     await fillCredentials(page, 'mfa');
@@ -101,7 +101,7 @@ test.describe('SSO sign-in authentication', () => {
       }
     });
 
-    await page.goto(`${ssoBaseUrl}/logout`);
+    await page.goto(`${oauthBaseUrl}/logout`);
 
     await expect(page).not.toHaveURL(/\/logout$/);
     expect(logoutRequests).toContain('GET');
@@ -112,7 +112,7 @@ test.describe('SSO sign-in authentication', () => {
   }) => {
     await disableRememberMe(page);
     await page.goto(
-      `${ssoBaseUrl}/login?redirect_uri=${encodeURIComponent('https://evil.example.com/callback')}`
+      `${oauthBaseUrl}/login?redirect_uri=${encodeURIComponent('https://evil.example.com/callback')}`
     );
 
     await fillCredentials(page);
@@ -130,7 +130,7 @@ test.describe('SSO sign-in authentication', () => {
     await disableRememberMe(page);
     const target = new URL('/login/callback', mgptBaseUrl).toString();
     await page.goto(
-      `${ssoBaseUrl}/login?redirect_uri=${encodeURIComponent(target)}&handoff=congress`
+      `${oauthBaseUrl}/login?redirect_uri=${encodeURIComponent(target)}&handoff=congress`
     );
 
     await fillCredentials(page);

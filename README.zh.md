@@ -52,7 +52,7 @@ BrainID 是一个可自托管的企业身份与权限管理平台。它为整套
         │                   │               │                    │
 ┌───────▼────────┐  ┌───────▼────────┐  ┌───▼─────────────┐  ┌───▼──────────────┐
 │ brainid    │  │ brainid-mgpt   │  │ brainid-openapi │  │ brainid-web       │
-│ :9527          │  │ :9526          │  │ :9525           │  │ sso/mgpt/uc       │
+│ :9527          │  │ :9526          │  │ :9525           │  │ oauth/mgpt/uc       │
 │ 统一登录       │  │ 管理后台       │  │ REST 与 SCIM    │  │ React 单页应用    │
 │ OAuth2 · OIDC  │  │ 应用 · 用户    │  │ 应用凭据 Basic  │  │                   │
 │ SAML · CAS     │  │ 角色 · 权限    │  │ 认证            │  │                   │
@@ -77,7 +77,7 @@ BrainID 是一个可自托管的企业身份与权限管理平台。它为整套
 | `brainid-gateway` | 端口 `9000` 的 Spring Cloud Gateway |
 | `brainid-communal` | 共享数据模型、加密、数据源、Web、锁、幂等、存储、认证、协议与同步器 |
 | `brainid-platform` | 应用侧 OIDC SSO 过滤器 SDK（`brainid-platform-sdk-sso`、`-spring`） |
-| `brainid-web` | 三个 React 应用：`sso`、`mgpt`、`uc` |
+| `brainid-web` | 三个 React 应用：`oauth`、`mgpt`、`uc` |
 | `api-docs` | 自动生成的 OpenAPI 文档，以及生成与校验任务 |
 
 ## 环境要求
@@ -119,7 +119,7 @@ cd BrainID
 ```bash
 cd brainid-web
 npm ci
-npm run dev:sso     # http://localhost:4200
+npm run dev:oauth     # http://localhost:4200
 npm run dev:mgpt    # http://localhost:4201
 npm run dev:uc      # http://localhost:4202
 npm run mock:api    # 可选的界面联调 mock API，http://localhost:9000
@@ -129,16 +129,16 @@ Vite 从环境变量或 `brainid-web/apps/*/.env.local` 读取配置：
 
 | 变量 | 应用 | 必填 | 用途 |
 | --- | --- | --- | --- |
-| `VITE_SSO_LOGIN_URL` | 管理控制台、个人中心 | 生产构建 | SSO 登录页绝对地址，例如 `https://sso.example.com/login`。开发环境默认回退到 `http://localhost:4200/login`。 |
-| `VITE_UC_URL` | SSO、管理控制台 | 生产构建 | 个人中心 origin，例如 `https://uc.example.com`。SSO 用于缺少跳转目标的登录，管理控制台用于打开个人中心。 |
+| `VITE_OAUTH_LOGIN_URL` | 管理控制台、个人中心 | 生产构建 | OAuth 登录页绝对地址，例如 `https://sso.example.com/login`。开发环境默认回退到 `http://localhost:4200/login`。 |
+| `VITE_UC_URL` | OAuth 登录页、管理控制台 | 生产构建 | 个人中心 origin，例如 `https://uc.example.com`。OAuth 登录页用于缺少跳转目标的登录，管理控制台用于打开个人中心。 |
 | `VITE_MGPT_URL` | 个人中心 | 生产构建 | 管理控制台地址，例如 `https://mgpt.example.com`。 |
-| `VITE_ALLOWED_REDIRECT_ORIGINS` | SSO | 生产构建 | 逗号分隔的可信跳转 origin。必须包含管理控制台与个人中心 origin。 |
+| `VITE_ALLOWED_REDIRECT_ORIGINS` | OAuth 登录页 | 生产构建 | 逗号分隔的可信跳转 origin。必须包含管理控制台与个人中心 origin。 |
 | `VITE_API_PROXY_TARGET` | 三者 | 否 | 开发服务器 `/apis` 代理目标，默认 `http://localhost:9000`。 |
 
 ## 登录与会话
 
-- SSO 门户在登录请求携带 `redirect_uri` 时直接跳转到目标应用；否则通过一次性 congress 票据跳转到个人中心（受众 `UC`）。
-- 管理控制台拥有独立的登录页，直接使用账号密码与图形验证码登录，不经过 SSO 登录页。
+- OAuth 登录页在登录请求携带 `redirect_uri` 时直接跳转到目标应用；否则通过一次性 congress 票据跳转到个人中心（受众 `UC`）。
+- 管理控制台拥有独立的登录页，直接使用账号密码与图形验证码登录，不经过 OAuth 登录页。
 - 会话语义：同一用户可以同时保有多个活跃会话；从任一客户端退出只结束当前会话；签发给用户的 access/refresh token 仍与会话绑定。
 
 ## 授权

@@ -7,14 +7,14 @@ import { Loader2Icon } from 'lucide-react';
 import { AuthShell } from '../../components/auth-shell';
 import { useSession } from '../../context/session';
 import { useI18n } from '../../i18n';
-import { buildSsoLoginUrl } from '../../utils/sso';
+import { buildOAuthLoginUrl } from '../../utils/oauth';
 
 export function LoginPage() {
   const { t } = useI18n();
   const { session } = useSession();
   const navigate = useNavigate();
   const redirecting = useRef(false);
-  const ssoLoginUrl = buildSsoLoginUrl();
+  const ssoLoginUrl = buildOAuthLoginUrl();
 
   useEffect(() => {
     if (session) {

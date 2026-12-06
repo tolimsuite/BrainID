@@ -1,12 +1,12 @@
-const DEV_SSO_LOGIN_URL = 'http://localhost:4200/login';
+const DEV_OAUTH_LOGIN_URL = 'http://localhost:4200/login';
 
 function ssoLoginUrl(): URL | null {
-  const configured = import.meta.env.VITE_SSO_LOGIN_URL;
-  const base = configured ?? (import.meta.env.DEV ? DEV_SSO_LOGIN_URL : null);
+  const configured = import.meta.env.VITE_OAUTH_LOGIN_URL;
+  const base = configured ?? (import.meta.env.DEV ? DEV_OAUTH_LOGIN_URL : null);
   return base ? new URL(base, window.location.origin) : null;
 }
 
-export function buildSsoLoginUrl(): string | null {
+export function buildOAuthLoginUrl(): string | null {
   const url = ssoLoginUrl();
   if (!url) {
     return null;
@@ -17,7 +17,7 @@ export function buildSsoLoginUrl(): string | null {
   return url.toString();
 }
 
-export function buildSsoLogoutUrl(): string | null {
+export function buildOAuthLogoutUrl(): string | null {
   const url = ssoLoginUrl();
   if (!url) {
     return null;
@@ -37,10 +37,10 @@ export function buildForgotPasswordUrl(): string | null {
   return `${url.origin}/forgot-password`;
 }
 
-export function ssoApiBaseUrl(): string {
+export function oauthApiBaseUrl(): string {
   const url = ssoLoginUrl();
   if (!url) {
-    throw new Error('VITE_SSO_LOGIN_URL is not configured');
+    throw new Error('VITE_OAUTH_LOGIN_URL is not configured');
   }
   return url.origin;
 }

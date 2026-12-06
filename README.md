@@ -43,7 +43,7 @@ Authorization is centralized RBAC: applications are registered in the management
         │                   │               │                    │
 ┌───────▼────────┐  ┌───────▼────────┐  ┌───▼─────────────┐  ┌───▼──────────────┐
 │ brainid    │  │ brainid-mgpt   │  │ brainid-openapi │  │ brainid-web       │
-│ :9527          │  │ :9526          │  │ :9525           │  │ sso/mgpt/uc       │
+│ :9527          │  │ :9526          │  │ :9525           │  │ oauth/mgpt/uc       │
 │ sign-in        │  │ management     │  │ REST + SCIM     │  │ React SPAs        │
 │ OAuth2 · OIDC  │  │ apps · users   │  │ Basic app auth  │  │                   │
 │ SAML · CAS     │  │ roles · perms  │  │                 │  │                   │
@@ -65,7 +65,7 @@ Authorization is centralized RBAC: applications are registered in the management
 | `brainid-gateway` | Spring Cloud Gateway on port `9000` |
 | `brainid-communal` | Shared data model, crypto, datasource, web, lock, idempotency, storage, authentication, protocols and synchronizers |
 | `brainid-platform` | OIDC SSO filter SDK for applications (`brainid-platform-sdk-sso`, `-spring`) |
-| `brainid-web` | Three React applications: `sso`, `mgpt`, `uc` |
+| `brainid-web` | Three React applications: `oauth`, `mgpt`, `uc` |
 | `api-docs` | Generated OpenAPI document and validation tasks |
 
 ## Requirements
@@ -95,18 +95,18 @@ The gateway health check is `http://localhost:9000/actuator/health`.
 ```bash
 cd brainid-web
 npm ci
-npm run dev:sso     # http://localhost:4200
+npm run dev:oauth     # http://localhost:4200
 npm run dev:mgpt    # http://localhost:4201
 npm run dev:uc      # http://localhost:4202
 npm run mock:api    # optional mock API on http://localhost:9000
 ```
 
-Production builds require `VITE_SSO_LOGIN_URL` for `mgpt` and `uc`, `VITE_UC_URL` for `sso` and `mgpt`, `VITE_MGPT_URL` for `uc`, and `VITE_ALLOWED_REDIRECT_ORIGINS` for `sso`. Development falls back to `localhost:4200` / `4201` / `4202`.
+Production builds require `VITE_OAUTH_LOGIN_URL` for `mgpt` and `uc`, `VITE_UC_URL` for `oauth` and `mgpt`, `VITE_MGPT_URL` for `uc`, and `VITE_ALLOWED_REDIRECT_ORIGINS` for `oauth`. Development falls back to `localhost:4200` / `4201` / `4202`.
 
 ## Sessions
 
-- The SSO sign-in app redirects to `redirect_uri` when one is supplied; otherwise it hands off to the user center with a one-time congress ticket for audience `UC`.
-- The management console has its own sign-in page and does not route through the SSO login page.
+- The OAuth sign-in app redirects to `redirect_uri` when one is supplied; otherwise it hands off to the user center with a one-time congress ticket for audience `UC`.
+- The management console has its own sign-in page and does not route through the OAuth sign-in page.
 - Session semantics: a user may keep multiple active sessions, signing out ends only the current session, and access/refresh tokens remain bound to that session.
 
 ## Authorization

@@ -2,9 +2,9 @@ import { expect, test, type Page } from '@playwright/test';
 
 const baseUrl = process.env.E2E_MGPT_BASE_URL;
 const ucBaseUrl = process.env.E2E_UC_BASE_URL ?? 'http://localhost:4202';
-const ssoBaseUrl = process.env.E2E_BASE_URL ?? 'http://localhost:4200';
+const oauthBaseUrl = process.env.E2E_BASE_URL ?? 'http://localhost:4200';
 const mgptOrigin = baseUrl ? new URL(baseUrl).origin : '';
-const ssoOrigin = new URL(ssoBaseUrl).origin;
+const ssoOrigin = new URL(oauthBaseUrl).origin;
 
 function isUcUrl(url: URL): boolean {
   const uc = new URL(ucBaseUrl);
@@ -115,7 +115,7 @@ test.describe('management console skeleton', () => {
   });
 
   test('completes a social login through unified sign-in', async ({ page }) => {
-    await page.goto(`${ssoBaseUrl}/login`);
+    await page.goto(`${oauthBaseUrl}/login`);
     await page.getByRole('button', { name: 'WeCom' }).click();
     await expect(page).toHaveURL((url) => isUcUrl(url) && url.pathname === '/profile');
     await expect(page.getByRole('heading', { name: /Profile|个人资料/ })).toBeVisible();
@@ -200,7 +200,7 @@ test.describe('management console skeleton', () => {
       }
     });
 
-    await page.goto(`${ssoBaseUrl}/login`);
+    await page.goto(`${oauthBaseUrl}/login`);
     await expect(page.getByRole('tab', { name: 'Phone' })).toHaveCount(0);
     await expect(page.getByRole('button', { name: 'WeCom' })).toHaveCount(0);
     await expect(page.getByText('Scan to sign in')).toHaveCount(0);
@@ -228,7 +228,7 @@ test.describe('management console skeleton', () => {
       await route.fulfill({ response, json: body });
     });
 
-    await page.goto(`${ssoBaseUrl}/login`);
+    await page.goto(`${oauthBaseUrl}/login`);
     await expect(page.getByText('Scan to sign in')).toHaveCount(0);
     await expect(page.getByRole('button', { name: 'WeCom' })).toBeVisible();
   });
@@ -236,7 +236,7 @@ test.describe('management console skeleton', () => {
   test('rejects an untrusted login redirect with a persistent error', async ({ page }) => {
     await disableRememberMe(page);
     await page.goto(
-      `${ssoBaseUrl}/login?redirect_uri=https%3A%2F%2Fevil.example.com%2Fcallback`
+      `${oauthBaseUrl}/login?redirect_uri=https%3A%2F%2Fevil.example.com%2Fcallback`
     );
     await page.getByLabel('Username').fill('demo');
     await page.getByLabel('Password', { exact: true }).fill('secret');
@@ -271,7 +271,7 @@ test.describe('management console skeleton', () => {
       })
     );
     await page.goto(
-      `${ssoBaseUrl}/login?redirect_uri=${encodeURIComponent(`${baseUrl}/login/callback`)}&handoff=congress`
+      `${oauthBaseUrl}/login?redirect_uri=${encodeURIComponent(`${baseUrl}/login/callback`)}&handoff=congress`
     );
     await page.getByLabel('Username').fill('demo');
     await page.getByLabel('Password', { exact: true }).fill('secret');
@@ -296,7 +296,7 @@ test.describe('management console skeleton', () => {
       }
     });
 
-    await page.goto(`${ssoBaseUrl}/logout`);
+    await page.goto(`${oauthBaseUrl}/logout`);
     await expect(page).not.toHaveURL(/\/logout$/);
     expect(calls).toBeGreaterThan(0);
   });
@@ -318,7 +318,7 @@ test.describe('management console skeleton', () => {
       });
     });
 
-    await page.goto(`${ssoBaseUrl}/logout`);
+    await page.goto(`${oauthBaseUrl}/logout`);
     await expect(page.getByText('Sign-out not confirmed')).toBeVisible();
     const before = calls;
     await page.getByRole('button', { name: 'Retry sign-out' }).click();

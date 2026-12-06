@@ -6,10 +6,10 @@ import { defineConfig, loadEnv } from 'vite';
 const appDir = fileURLToPath(new URL('.', import.meta.url));
 
 function validateProductionEnv(env: Record<string, string>): void {
-  const loginUrl = (env.VITE_SSO_LOGIN_URL ?? '').trim();
+  const loginUrl = (env.VITE_OAUTH_LOGIN_URL ?? '').trim();
   if (!loginUrl) {
     throw new Error(
-      'VITE_SSO_LOGIN_URL is required for a production build of the management console. ' +
+      'VITE_OAUTH_LOGIN_URL is required for a production build of the management console. ' +
         'Set it to the absolute SSO login URL, for example https://sso.example.com/login.'
     );
   }
@@ -20,7 +20,7 @@ function validateProductionEnv(env: Record<string, string>): void {
     }
   } catch {
     throw new Error(
-      'VITE_SSO_LOGIN_URL must be an absolute http(s) URL, for example https://sso.example.com/login.'
+      'VITE_OAUTH_LOGIN_URL must be an absolute http(s) URL, for example https://sso.example.com/login.'
     );
   }
 
