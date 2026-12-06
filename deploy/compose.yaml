@@ -62,12 +62,12 @@ services:
       retries: 10
       start_period: 10s
 
-  brainid-sso:
-    image: brainid-sso:local
+  brainid:
+    image: brainid:local
     build:
       context: ..
       dockerfile: deploy/docker/backend/Dockerfile
-      target: sso
+      target: brainid
     restart: unless-stopped
     environment:
       <<: *brainid-environment
@@ -142,7 +142,7 @@ services:
       target: gateway
     restart: unless-stopped
     environment:
-      BRAINID_SSO_URI: http://brainid-sso:9527
+      BRAINID_SSO_URI: http://brainid:9527
       BRAINID_OPENAPI_URI: http://brainid-openapi:9525
       BRAINID_MGPT_URI: http://brainid-mgpt:9526
       BRAINID_CORS_ALLOWED_ORIGIN_PATTERNS: ${SSO_PUBLIC_URL:?SSO_PUBLIC_URL is required},${MGPT_PUBLIC_URL:?MGPT_PUBLIC_URL is required},${UC_PUBLIC_URL:?UC_PUBLIC_URL is required}
@@ -150,7 +150,7 @@ services:
     ports:
       - "${GATEWAY_PORT:-9000}:9000"
     depends_on:
-      brainid-sso:
+      brainid:
         condition: service_healthy
       brainid-openapi:
         condition: service_healthy

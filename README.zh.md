@@ -51,7 +51,7 @@ BrainID 是一个可自托管的企业身份与权限管理平台。它为整套
         ┌───────────────────┼───────────────┼────────────────────┐
         │                   │               │                    │
 ┌───────▼────────┐  ┌───────▼────────┐  ┌───▼─────────────┐  ┌───▼──────────────┐
-│ brainid-sso    │  │ brainid-mgpt   │  │ brainid-openapi │  │ brainid-web       │
+│ brainid    │  │ brainid-mgpt   │  │ brainid-openapi │  │ brainid-web       │
 │ :9527          │  │ :9526          │  │ :9525           │  │ sso/mgpt/uc       │
 │ 统一登录       │  │ 管理后台       │  │ REST 与 SCIM    │  │ React 单页应用    │
 │ OAuth2 · OIDC  │  │ 应用 · 用户    │  │ 应用凭据 Basic  │  │                   │
@@ -65,13 +65,13 @@ BrainID 是一个可自托管的企业身份与权限管理平台。它为整套
                    PostgreSQL + Redis
 ```
 
-`brainid-gateway` 只负责转发带前缀的业务路径。`brainid-sso` 负责交互登录、个人中心 API 与协议端点。`brainid-mgpt` 负责管理 API 与定时任务。`brainid-openapi` 提供应用凭据保护的 REST 与 SCIM 接口。`brainid-communal` 是共享库。
+`brainid-gateway` 只负责转发带前缀的业务路径。`brainid` 负责交互登录、个人中心 API 与协议端点。`brainid-mgpt` 负责管理 API 与定时任务。`brainid-openapi` 提供应用凭据保护的 REST 与 SCIM 接口。`brainid-communal` 是共享库。
 
 ## 仓库结构
 
 | 路径 | 用途 |
 | --- | --- |
-| `brainid-sso` | 统一登录、OAuth 2.0 / OIDC 授权服务器、撤销、SAML 2.0 / CAS / JWT / Token-based 端点、个人中心 API |
+| `brainid` | 统一登录、OAuth 2.0 / OIDC 授权服务器、撤销、SAML 2.0 / CAS / JWT / Token-based 端点、个人中心 API |
 | `brainid-mgpt` | 管理后台：应用、身份、组织、用户组、角色、权限、资源、访问、配置、仪表盘、文件、历史、会话、同步与定时任务 |
 | `brainid-openapi` | 应用凭据认证的 REST 与 SCIM 接口 |
 | `brainid-gateway` | 端口 `9000` 的 Spring Cloud Gateway |
@@ -104,7 +104,7 @@ cd BrainID
 在四个终端中分别启动：
 
 ```bash
-./gradlew :brainid-sso:bootRun      # 9527
+./gradlew :brainid:bootRun      # 9527
 ./gradlew :brainid-mgpt:bootRun     # 9526
 ./gradlew :brainid-openapi:bootRun  # 9525
 ./gradlew :brainid-gateway:bootRun  # 9000
