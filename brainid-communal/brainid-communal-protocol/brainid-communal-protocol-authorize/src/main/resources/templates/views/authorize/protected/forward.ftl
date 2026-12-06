@@ -10,8 +10,12 @@
 <main>
     <h1>Protected application</h1>
     <p>Enter the application login password to continue.</p>
+    <#if error??>
+    <p class="error">${error}</p>
+    </#if>
     <form id="protected-forward" method="post" action="${action}">
-        <input type="hidden" name="redirect_uri" value="${redirect_uri}">
+        <input type="hidden" name="redirect_uri" value="${redirect_uri!''}">
+        <input type="hidden" name="appId" value="${appId!''}">
         <label>
             Password
             <input type="password" name="password" autocomplete="current-password" required>
