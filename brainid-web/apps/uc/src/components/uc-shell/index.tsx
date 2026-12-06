@@ -25,7 +25,12 @@ const navItems = [
   { to: '/password', key: 'nav.password' },
   { to: '/mfa', key: 'nav.mfa' },
   { to: '/passkey', key: 'nav.passkey' },
-  { to: '/socials', key: 'nav.socials' }
+  { to: '/socials', key: 'nav.socials' },
+  { to: '/tokens', key: 'nav.tokens' },
+  { to: '/app-password', key: 'nav.appPassword' },
+  { to: '/devices', key: 'nav.devices' },
+  { to: '/identity', key: 'nav.identity' },
+  { to: '/privacy', key: 'nav.privacy' }
 ] as const;
 
 export function UcShell({ children }: { children: ReactNode }) {
@@ -67,7 +72,7 @@ export function UcShell({ children }: { children: ReactNode }) {
           <Brand />
           <nav
             aria-label={t('nav.label')}
-            className="hidden min-w-0 items-center gap-1 md:flex"
+            className="hidden min-w-0 flex-1 items-center gap-1 overflow-x-auto py-1 md:flex"
           >
             {navItems.map((item) => (
               <Link
