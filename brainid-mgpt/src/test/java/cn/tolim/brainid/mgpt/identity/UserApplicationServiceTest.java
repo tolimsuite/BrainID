@@ -14,6 +14,7 @@ import cn.tolim.brainid.communal.data.app.service.FileUploadService;
 import cn.tolim.brainid.communal.data.history.service.HistorySystemLogsService;
 import cn.tolim.brainid.communal.data.idm.entity.UserInfo;
 import cn.tolim.brainid.communal.data.idm.service.UserInfoService;
+import cn.tolim.brainid.communal.data.idm.usertag.UserTagStore;
 import cn.tolim.brainid.communal.data.jpa.entity.JpaPageResults;
 import cn.tolim.brainid.communal.data.jpa.query.Query;
 import cn.tolim.brainid.communal.data.organization.service.OrganizationsService;
@@ -66,7 +67,8 @@ class UserApplicationServiceTest {
                 mock(OrganizationsService.class),
                 userCommandService,
                 actorResolver,
-                passwordPolicyValidatorService);
+                passwordPolicyValidatorService,
+                mock(UserTagStore.class));
         currentUser = new UserInfo();
         currentUser.setId("admin-1");
         currentUser.setUsername("admin");
@@ -111,7 +113,7 @@ class UserApplicationServiceTest {
         when(userInfoService.query(any(Query.class))).thenReturn(List.of(scoped));
 
         List<UserView> rows = service.fetch(new UserQuery(null, null, null, null, null,
-                null, null, null, null, null, 1, 20, null, null, null, null), currentUser)
+                null, null, null, null, null, 1, 20, null, null, null, null, null), currentUser)
                 .rows();
 
         assertThat(rows).extracting(UserView::username).containsExactly("carol");
@@ -187,7 +189,7 @@ class UserApplicationServiceTest {
                 .thenReturn(new JpaPageResults<>(1, 10, 1L, List.of(user)));
 
         UserView view = service.fetch(new UserQuery(null, null, null, null, null,
-                null, null, null, null, null, 1, 10, null, null, null, null), currentUser)
+                null, null, null, null, null, 1, 10, null, null, null, null, null), currentUser)
                 .rows().get(0);
         String json = JsonMapper.builder().build().writeValueAsString(view);
 
@@ -290,7 +292,7 @@ class UserApplicationServiceTest {
         when(userInfoService.get("user-1", "inst-1")).thenReturn(loaded);
 
         service.updateStatus(new UserQuery("user-1", null, null, null, null, null,
-                null, null, null, 2, null, null, null, null, null, null), currentUser);
+                null, null, null, 2, null, null, null, null, null, null, null), currentUser);
 
         verify(userCommandService).updateStatus("inst-1", loaded, 2, Actor.SYSTEM);
     }

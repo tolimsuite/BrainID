@@ -37,7 +37,7 @@ class AdminIdentityMappingTest {
                         method, RequestMapping.class).value()[0])
                 .collect(Collectors.toSet());
 
-        assertThat(mappings).hasSize(41);
+        assertThat(mappings).hasSize(47);
         assertThat(paths).contains(
                 "/fetch", "/query", "/get/{id}", "/add", "/update", "/delete",
                 "/updateStatus", "/getByUsername/{username}", "/randomPassword",

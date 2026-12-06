@@ -21,6 +21,8 @@ import cn.tolim.brainid.communal.data.common.entity.WebContext;
 import cn.tolim.brainid.communal.data.history.service.HistorySystemLogsService;
 import cn.tolim.brainid.communal.data.idm.entity.UserInfo;
 import cn.tolim.brainid.communal.data.idm.service.UserInfoService;
+import cn.tolim.brainid.communal.data.idm.usertag.UserTag;
+import cn.tolim.brainid.communal.data.idm.usertag.UserTagStore;
 import cn.tolim.brainid.communal.data.jpa.entity.JpaPageResults;
 import cn.tolim.brainid.communal.data.jpa.query.Query;
 import cn.tolim.brainid.communal.data.organization.service.OrganizationsService;
@@ -56,6 +58,7 @@ public class UserApplicationService {
     private final UserCommandService userCommandService;
     private final ActorResolver actorResolver;
     private final PasswordPolicyValidatorService passwordPolicyValidatorService;
+    private final UserTagStore userTagStore;
 
     public UserApplicationService(UserInfoService userInfoService,
                                   FileUploadService fileUploadService,
@@ -65,7 +68,8 @@ public class UserApplicationService {
                                   OrganizationsService organizationsService,
                                   UserCommandService userCommandService,
                                   ActorResolver actorResolver,
-                                  PasswordPolicyValidatorService passwordPolicyValidatorService) {
+                                  PasswordPolicyValidatorService passwordPolicyValidatorService,
+                                  UserTagStore userTagStore) {
         this.userInfoService = userInfoService;
         this.fileUploadService = fileUploadService;
         this.systemLogs = systemLogs;
@@ -75,12 +79,14 @@ public class UserApplicationService {
         this.userCommandService = userCommandService;
         this.actorResolver = actorResolver;
         this.passwordPolicyValidatorService = passwordPolicyValidatorService;
+        this.userTagStore = userTagStore;
     }
 
     @Transactional(readOnly = true)
     public PageResult<UserView> fetch(UserQuery query, UserInfo currentUser) {
-        if (!scopeGuard.isInstanceAdmin(currentUser)) {
-            return fetchScoped(query, currentUser);
+        boolean instanceAdmin = scopeGuard.isInstanceAdmin(currentUser);
+        if (!instanceAdmin || StringUtils.isNotBlank(query.tagId())) {
+            return fetchScoped(query, currentUser, instanceAdmin);
         }
         UserInfo entity = toEntity(query, currentUser);
         JpaPageResults<UserInfo> results = userInfoService.fetchPageResults(entity);
@@ -258,13 +264,32 @@ public class UserApplicationService {
         userCommandService.importUsers(currentUser.getInstId(), unique, actorResolver.resolve());
     }
 
-    private PageResult<UserView> fetchScoped(UserQuery query, UserInfo currentUser) {
-        Set<String> orgIds = scopeGuard.orgScopes(currentUser);
-        if (query.orgId() != null && !query.orgId().isBlank()) {
+    private PageResult<UserView> fetchScoped(UserQuery query, UserInfo currentUser,
+                                             boolean instanceAdmin) {
+        Set<String> orgIds = instanceAdmin ? null : scopeGuard.orgScopes(currentUser);
+        if (orgIds != null && query.orgId() != null && !query.orgId().isBlank()) {
             orgIds = orgIds.contains(query.orgId()) ? Set.of(query.orgId()) : Set.of();
         }
-        List<UserInfo> users = orgIds.isEmpty()
-                ? List.of() : userInfoService.query(scopedQuery(query, currentUser, orgIds));
+        if (orgIds != null && orgIds.isEmpty()) {
+            return emptyPage(query);
+        }
+        List<UserInfo> users;
+        if (StringUtils.isNotBlank(query.tagId())) {
+            UserTag tag = userTagStore.findById(query.tagId(), currentUser.getInstId());
+            if (tag == null) {
+                throw new NotFoundException("USER_TAG_NOT_FOUND",
+                        "User tag was not found: " + query.tagId());
+            }
+            List<String> taggedUserIds = userTagStore.userIdsByTag(
+                    currentUser.getInstId(), tag.id());
+            if (taggedUserIds.isEmpty()) {
+                return emptyPage(query);
+            }
+            users = userInfoService.query(
+                    scopedQuery(query, currentUser, orgIds).in("id", taggedUserIds.toArray()));
+        } else {
+            users = userInfoService.query(scopedQuery(query, currentUser, orgIds));
+        }
         int page = query.pageNumber() == null ? 1 : Math.max(query.pageNumber(), 1);
         int size = query.pageSize() == null || query.pageSize() <= 0 ? 20 : query.pageSize();
         int totalPage = (int) Math.ceil((double) users.size() / size);
@@ -274,10 +299,25 @@ public class UserApplicationService {
         return new PageResult<>(page, size, totalPage, users.size(), rows);
     }
 
+    private PageResult<UserView> emptyPage(UserQuery query) {
+        int page = query.pageNumber() == null ? 1 : Math.max(query.pageNumber(), 1);
+        int size = query.pageSize() == null || query.pageSize() <= 0 ? 20 : query.pageSize();
+        return new PageResult<>(page, size, 0, 0, List.of());
+    }
+
     private Query scopedQuery(UserQuery query, UserInfo currentUser, Set<String> orgIds) {
         Query scoped = Query.builder()
-                .eq("instid", currentUser.getInstId())
-                .in("orgid", orgIds.toArray());
+                .eq("instid", currentUser.getInstId());
+        if (orgIds == null) {
+            if (StringUtils.isNotBlank(query.orgId())) {
+                scoped.eq("orgid", query.orgId());
+            }
+        } else {
+            scoped.in("orgid", orgIds.toArray());
+        }
+        if (StringUtils.isNotBlank(query.id())) {
+            scoped.eq("id", query.id());
+        }
         if (StringUtils.isNotBlank(query.username())) {
             scoped.eq("username", query.username());
         }
@@ -289,6 +329,15 @@ public class UserApplicationService {
         }
         if (StringUtils.isNotBlank(query.departmentId())) {
             scoped.eq("departmentid", query.departmentId());
+        }
+        if (StringUtils.isNotBlank(query.email())) {
+            scoped.eq("email", query.email());
+        }
+        if (StringUtils.isNotBlank(query.mobile())) {
+            scoped.eq("mobile", query.mobile());
+        }
+        if (query.status() != null) {
+            scoped.eq("status", query.status());
         }
         if (StringUtils.isNotBlank(query.displayName())) {
             scoped.like("displayname", "%" + query.displayName() + "%");

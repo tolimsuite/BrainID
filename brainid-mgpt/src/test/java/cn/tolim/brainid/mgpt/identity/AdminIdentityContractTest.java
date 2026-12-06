@@ -12,6 +12,7 @@ import cn.tolim.brainid.mgpt.organization.OrganizationView;
 import cn.tolim.brainid.mgpt.organization.OrganizationsController;
 import cn.tolim.brainid.mgpt.support.ApiExceptionHandler;
 import cn.tolim.brainid.mgpt.support.PageResult;
+import cn.tolim.brainid.mgpt.tag.UserTagApplicationService;
 import cn.tolim.brainid.communal.authentication.core.annotation.CurrentUser;
 import cn.tolim.brainid.communal.core.error.NotFoundException;
 import cn.tolim.brainid.communal.core.error.ValidationException;
@@ -61,7 +62,11 @@ class AdminIdentityContractTest {
         groupMembers = mock(GroupMemberApplicationService.class);
         mockMvc = MockMvcBuilders.standaloneSetup(
                         new AccountsController(accounts),
-                        new UsersController(users),
+                        new UsersController(users,
+                                mock(UserExportApplicationService.class),
+                                mock(UserMergeApplicationService.class),
+                                mock(UserImpersonationApplicationService.class),
+                                mock(UserTagApplicationService.class)),
                         new OrganizationsController(organizations),
                         new GroupsController(groups),
                         new GroupMembersController(groupMembers))
