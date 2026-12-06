@@ -1,1 +1,3 @@
 cn.tolim.brainid.communal.datasource.autoconfigure.RedisAutoConfiguration
+cn.tolim.brainid.communal.datasource.autoconfigure.RedisHealthAutoConfiguration
+cn.tolim.brainid.communal.datasource.autoconfigure.RedisHealthIndicatorAutoConfiguration

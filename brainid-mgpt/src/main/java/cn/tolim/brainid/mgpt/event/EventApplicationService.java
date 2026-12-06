@@ -61,7 +61,9 @@ public class EventApplicationService {
     public EventViews.VerifyResult verify(UserInfo currentUser) {
         ChainVerification verification = eventStore.verifyChain(currentUser.getInstId());
         return new EventViews.VerifyResult(verification.valid(), verification.checked(),
-                verification.firstBrokenId());
+                verification.firstBrokenId(), verification.firstBrokenSeq(),
+                verification.expectedHash(), verification.actualHash(),
+                verification.expectedPreviousHash(), verification.actualPreviousHash());
     }
 
     public EventViews.ReplayResult replay(EventViews.ReplayRequest request, UserInfo currentUser) {

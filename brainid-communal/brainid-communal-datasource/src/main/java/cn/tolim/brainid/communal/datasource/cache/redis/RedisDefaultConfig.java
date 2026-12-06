@@ -1,8 +1,9 @@
 package cn.tolim.brainid.communal.datasource.cache.redis;
 
 public class RedisDefaultConfig {
-    public static final String DEFAULT_ADDRESS = "127.0.0.1";
+    public static final String DEFAULT_ADDRESS = "localhost";
     public static final int DEFAULT_PORT = 6379;
+    public static final int DEFAULT_DATABASE = 0;
     public static final int DEFAULT_MAX_ACTIVE = 5000;
 
     public static final int DEFAULT_MAX_IDLE = 5000;

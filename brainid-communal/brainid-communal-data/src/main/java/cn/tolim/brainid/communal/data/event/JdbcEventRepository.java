@@ -16,7 +16,7 @@ public class JdbcEventRepository implements EventRepository {
 
     private static final String COLUMNS =
             "id, seq, instid, orgid, actorid, actorname, eventtype, aggregate, aggregateid, "
-                    + "payload, previoushash, hash, occurreddate";
+                    + "payload, prevhash, hash, occurreddate";
 
     private final JdbcTemplate jdbcTemplate;
 
@@ -58,7 +58,7 @@ public class JdbcEventRepository implements EventRepository {
         jdbcTemplate.update("""
                 insert into brainid_event
                     (id, seq, instid, orgid, actorid, actorname, eventtype, aggregate, aggregateid,
-                     payload, previoushash, hash, occurreddate)
+                     payload, prevhash, hash, occurreddate)
                 values (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
                 """,
                 event.id(),
@@ -164,7 +164,7 @@ public class JdbcEventRepository implements EventRepository {
                 resultSet.getString("aggregate"),
                 resultSet.getString("aggregateid"),
                 resultSet.getString("payload"),
-                resultSet.getString("previoushash"),
+                resultSet.getString("prevhash"),
                 resultSet.getString("hash"),
                 resultSet.getTimestamp("occurreddate").toInstant());
     }

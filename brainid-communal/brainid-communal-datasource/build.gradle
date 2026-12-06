@@ -4,6 +4,7 @@ dependencies {
     api project(":brainid-communal:brainid-communal-core")
 
     implementation libs.spring.boot.starter
+    implementation libs.spring.boot.starter.actuator
     implementation libs.caffeine
     api libs.jedis
     implementation libs.slf4j.api
