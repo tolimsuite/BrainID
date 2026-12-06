@@ -5,6 +5,7 @@ import cn.tolim.brainid.communal.core.util.text.StrUtils;
 import cn.tolim.brainid.communal.data.jpa.service.impl.JpaServiceImpl;
 import cn.tolim.brainid.communal.data.organization.entity.Institutions;
 import cn.tolim.brainid.communal.data.organization.service.InstitutionsService;
+import cn.tolim.brainid.communal.data.permissions.RoleTree;
 import cn.tolim.brainid.communal.data.permissions.entity.Roles;
 import cn.tolim.brainid.communal.data.permissions.mapper.RolesMapper;
 import cn.tolim.brainid.communal.data.permissions.service.RoleMemberService;
@@ -16,7 +17,10 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Repository;
 
 import java.sql.Types;
+import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.Set;
 
 @Repository
@@ -84,6 +88,45 @@ public class RolesServiceImpl extends JpaServiceImpl<RolesMapper, Roles, String>
     @Override
     public List<Roles> queryRolesByUserId(String userId, String instId) {
         return this.getMapper().queryRolesByUserIdAndInstId(userId, instId);
+    }
+
+    @Override
+    public List<Roles> queryEffectiveRolesByUserId(String userId, String instId) {
+        return this.getMapper().queryEffectiveRolesByUserIdAndInstId(userId, instId);
+    }
+
+    @Override
+    public List<Roles> inheritanceChain(Roles role, String instId) {
+        List<String> chainIds = RoleTree.chainIds(RoleTree.currentPath(role));
+        Map<String, Roles> rolesById = new HashMap<>();
+        for (Roles row : this.getMapper().queryRolesByIdsAndInstId(chainIds, instId)) {
+            rolesById.put(row.getId(), row);
+        }
+        List<Roles> chain = new ArrayList<>();
+        for (String roleId : chainIds) {
+            Roles row = rolesById.get(roleId);
+            if (row != null) {
+                chain.add(row);
+            }
+        }
+        return chain;
+    }
+
+    @Override
+    public boolean updateHierarchy(String roleId, String instId, String parentId,
+                                   String codePath) {
+        return this.getMapper().updateHierarchy(roleId, instId, parentId, codePath) > 0;
+    }
+
+    @Override
+    public int rebaseDescendantCodePaths(String instId, String oldPrefix, String newPrefix,
+                                         String roleId) {
+        return this.getMapper().rebaseDescendantCodePaths(instId, oldPrefix, newPrefix, roleId);
+    }
+
+    @Override
+    public int maxSubtreeDepth(String instId, String prefix, String roleId) {
+        return this.getMapper().maxSubtreeDepth(instId, prefix, roleId);
     }
 
     @Override

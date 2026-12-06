@@ -2,6 +2,8 @@ package cn.tolim.brainid.mgpt.authorization;
 
 import cn.tolim.brainid.communal.authentication.core.annotation.CurrentUser;
 import cn.tolim.brainid.communal.data.idm.entity.UserInfo;
+import io.swagger.v3.oas.annotations.Operation;
+import io.swagger.v3.oas.annotations.security.SecurityRequirement;
 import jakarta.validation.Valid;
 import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
@@ -9,7 +11,6 @@ import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
-import org.springframework.web.bind.annotation.PutMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
@@ -18,6 +19,7 @@ import org.springframework.web.servlet.support.ServletUriComponentsBuilder;
 
 import java.net.URI;
 
+@SecurityRequirement(name = "bearerAuth")
 @RestController
 @RequestMapping("/orgs/domains")
 public class OrgDomainController {
@@ -28,6 +30,7 @@ public class OrgDomainController {
         this.service = service;
     }
 
+    @Operation(summary = "分页查询组织域名")
     @GetMapping(produces = MediaType.APPLICATION_JSON_VALUE)
     public AuthorizationPage<OrgDomainViews.OrgDomainView> domains(
             @RequestParam(required = false) String orgId,
@@ -37,6 +40,7 @@ public class OrgDomainController {
         return service.domains(orgId, page, size, currentUser);
     }
 
+    @Operation(summary = "新增组织域名")
     @PostMapping(produces = MediaType.APPLICATION_JSON_VALUE)
     public ResponseEntity<OrgDomainViews.OrgDomainView> create(
             @Valid @RequestBody OrgDomainViews.OrgDomainCreateRequest request,
@@ -49,14 +53,7 @@ public class OrgDomainController {
         return ResponseEntity.created(location).body(created);
     }
 
-    @PutMapping(value = "/{id}", produces = MediaType.APPLICATION_JSON_VALUE)
-    public OrgDomainViews.OrgDomainView update(
-            @PathVariable String id,
-            @Valid @RequestBody OrgDomainViews.OrgDomainUpdateRequest request,
-            @CurrentUser UserInfo currentUser) {
-        return service.update(id, request, currentUser);
-    }
-
+    @Operation(summary = "删除组织域名")
     @DeleteMapping("/{id}")
     public ResponseEntity<Void> delete(@PathVariable String id,
                                        @CurrentUser UserInfo currentUser) {

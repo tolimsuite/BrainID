@@ -17,10 +17,12 @@ import cn.tolim.brainid.communal.data.idm.entity.UserInfo;
 import cn.tolim.brainid.communal.data.idm.service.GroupsService;
 import cn.tolim.brainid.communal.data.idm.service.UserInfoService;
 import cn.tolim.brainid.communal.data.jpa.query.Query;
+import cn.tolim.brainid.communal.data.permissions.RoleTree;
 import cn.tolim.brainid.communal.data.permissions.entity.Permission;
 import cn.tolim.brainid.communal.data.permissions.entity.PermissionRole;
 import cn.tolim.brainid.communal.data.permissions.entity.Resources;
 import cn.tolim.brainid.communal.data.permissions.entity.RoleMember;
+import cn.tolim.brainid.communal.data.permissions.entity.RoleMemberType;
 import cn.tolim.brainid.communal.data.permissions.entity.Roles;
 import cn.tolim.brainid.communal.data.permissions.service.PermissionRoleService;
 import cn.tolim.brainid.communal.data.permissions.service.PermissionService;
@@ -356,6 +358,21 @@ public class PermissionApplicationService {
                 roleMemberFilter(query, currentUser));
     }
 
+    public PageResult<PermissionViews.RoleMemberView> groupsInRole(
+            PermissionViews.RoleMemberQuery query, UserInfo currentUser) {
+        return roleMemberPage("groupInRole", roleMemberFilter(query, currentUser));
+    }
+
+    public PageResult<PermissionViews.RoleMemberView> groupsNotInRole(
+            PermissionViews.RoleMemberQuery query, UserInfo currentUser) {
+        return roleMemberPage("groupNotInRole", roleMemberFilter(query, currentUser));
+    }
+
+    public long roleMemberCount(String roleId, UserInfo currentUser) {
+        requireRole(roleId, currentUser);
+        return roleMemberService.countMembers(roleId, currentUser.getInstId());
+    }
+
     public PageResult<PermissionViews.RoleView> rolesWithoutMember(
             PermissionViews.RoleMemberQuery query, UserInfo currentUser) {
         RoleMember filter = roleMemberFilter(query, currentUser);
@@ -473,6 +490,28 @@ public class PermissionApplicationService {
         return dtoMapper.view(source, PermissionViews.RoleView.class);
     }
 
+    public PermissionViews.RoleChainView roleChain(String id, UserInfo currentUser) {
+        Roles source = requireRole(id, currentUser);
+        List<PermissionViews.RoleView> ancestors = new ArrayList<>();
+        for (Roles ancestor : rolesService.inheritanceChain(source, currentUser.getInstId())) {
+            if (!ancestor.getId().equals(source.getId())) {
+                ancestors.add(dtoMapper.view(ancestor, PermissionViews.RoleView.class));
+            }
+        }
+        return new PermissionViews.RoleChainView(
+                dtoMapper.view(source, PermissionViews.RoleView.class), ancestors);
+    }
+
+    public List<PermissionViews.RoleView> effectiveRoles(String userId, UserInfo currentUser) {
+        if (userInfoService.get(userId, currentUser.getInstId()) == null) {
+            throw new NotFoundException("USER_NOT_FOUND", "User was not found: " + userId);
+        }
+        return rolesService.queryEffectiveRolesByUserId(userId, currentUser.getInstId())
+                .stream()
+                .map(source -> dtoMapper.view(source, PermissionViews.RoleView.class))
+                .toList();
+    }
+
     @Transactional
     public void createRole(PermissionViews.RoleView request, UserInfo currentUser) {
         Roles source = dtoMapper.entity(request, Roles.class);
@@ -483,6 +522,13 @@ public class PermissionApplicationService {
         if (StringUtils.isBlank(source.getCategory())) {
             source.setCategory(Roles.Category.STATIC);
         }
+        Roles parent = requireRoleParent(request.parentId(), source.getAppId(), currentUser);
+        String codePath = parent == null
+                ? RoleTree.rootPath(source.getId())
+                : RoleTree.childPath(RoleTree.currentPath(parent), source.getId());
+        requireRoleDepth(codePath);
+        source.setParentId(parent == null ? null : parent.getId());
+        source.setCodePath(codePath);
         source.setCreatedBy(currentUser.getId());
         source.setInstId(currentUser.getInstId());
         requireSaved(rolesService.insert(source), "ROLE_CREATE_FAILED");
@@ -502,9 +548,30 @@ public class PermissionApplicationService {
         if ("ROLE_ALL_USER".equalsIgnoreCase(source.getId())) {
             source.setDefaultAllUser();
         }
+        String appId = source.getAppId() == null ? existing.getAppId() : source.getAppId();
+        Roles parent = requireRoleParent(
+                effectiveParentId(request, existing), appId, currentUser);
+        if (parent != null && RoleTree.isSelfOrDescendant(parent, existing)) {
+            throw new ValidationException("ROLE_PARENT_INVALID",
+                    "A role cannot inherit from itself or its descendants: " + existing.getId());
+        }
+        String previousCodePath = RoleTree.currentPath(existing);
+        String codePath = parent == null
+                ? RoleTree.rootPath(existing.getId())
+                : RoleTree.childPath(RoleTree.currentPath(parent), existing.getId());
+        requireRoleDepth(codePath);
+        requireSubtreeDepth(existing, previousCodePath, codePath, currentUser);
+        source.setParentId(parent == null ? null : parent.getId());
+        source.setCodePath(codePath);
         source.setModifiedBy(currentUser.getId());
         source.setInstId(currentUser.getInstId());
         requireSaved(rolesService.update(source), "ROLE_UPDATE_FAILED");
+        requireSaved(rolesService.updateHierarchy(existing.getId(), currentUser.getInstId(),
+                parent == null ? null : parent.getId(), codePath), "ROLE_UPDATE_FAILED");
+        if (!previousCodePath.equals(codePath)) {
+            rolesService.rebaseDescendantCodePaths(currentUser.getInstId(), previousCodePath,
+                    codePath, existing.getId());
+        }
         rolesService.refreshDynamicRoles(source);
 
         systemLogsService.insert(ConstsEntryType.ROLE, source,
@@ -604,6 +671,53 @@ public class PermissionApplicationService {
         return role;
     }
 
+    private Roles requireRoleParent(String parentId, String appId, UserInfo currentUser) {
+        if (StringUtils.isBlank(parentId)) {
+            return null;
+        }
+        Roles parent = rolesService.get(parentId, currentUser.getInstId());
+        if (parent == null) {
+            throw new ValidationException("ROLE_PARENT_NOT_FOUND",
+                    "Parent role was not found: " + parentId);
+        }
+        // Keeping inheritance inside one application prevents a role from gaining another app's grants.
+        if (!StringUtils.equals(parent.getAppId(), appId)) {
+            throw new ValidationException("ROLE_PARENT_APP_MISMATCH",
+                    "A role can only inherit from a role of the same application");
+        }
+        return parent;
+    }
+
+    private void requireRoleDepth(String codePath) {
+        if (RoleTree.depth(codePath) > RoleTree.MAX_DEPTH) {
+            throw new ValidationException("ROLE_DEPTH_EXCEEDED",
+                    "Role inheritance depth must not exceed " + RoleTree.MAX_DEPTH);
+        }
+    }
+
+    private void requireSubtreeDepth(Roles role, String previousCodePath, String codePath,
+                                     UserInfo currentUser) {
+        if (previousCodePath.equals(codePath)) {
+            return;
+        }
+        int deepestDescendant = rolesService.maxSubtreeDepth(
+                currentUser.getInstId(), previousCodePath, role.getId());
+        if (deepestDescendant == 0) {
+            return;
+        }
+        int descendantDepth = RoleTree.depth(codePath)
+                + (deepestDescendant - RoleTree.depth(previousCodePath));
+        if (descendantDepth > RoleTree.MAX_DEPTH) {
+            throw new ValidationException("ROLE_DEPTH_EXCEEDED",
+                    "Role inheritance depth must not exceed " + RoleTree.MAX_DEPTH);
+        }
+    }
+
+    // A null parentId means the field was omitted; a blank value moves the role to the root.
+    private static String effectiveParentId(PermissionViews.RoleView request, Roles existing) {
+        return request.parentId() == null ? existing.getParentId() : request.parentId();
+    }
+
     private void requireResourcesInApp(List<String> resourceIds, String appId,
                                        UserInfo currentUser) {
         for (String resourceId : resourceIds) {
@@ -620,12 +734,12 @@ public class PermissionApplicationService {
     }
 
     private void requireMember(String memberId, String type, UserInfo currentUser) {
-        if ("USER".equalsIgnoreCase(type) && userInfoService.get(
+        if (RoleMemberType.isUser(type) && userInfoService.get(
                 memberId, currentUser.getInstId()) == null) {
             throw new NotFoundException("USER_NOT_FOUND",
                     "User was not found: " + memberId);
         }
-        if ("GROUP".equalsIgnoreCase(type) && groupsService.get(
+        if (RoleMemberType.isGroup(type) && groupsService.get(
                 memberId, currentUser.getInstId()) == null) {
             throw new NotFoundException("GROUP_NOT_FOUND",
                     "Group was not found: " + memberId);

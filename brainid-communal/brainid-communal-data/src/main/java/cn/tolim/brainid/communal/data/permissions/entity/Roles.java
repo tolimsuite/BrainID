@@ -44,6 +44,12 @@ public class Roles extends JpaEntity implements Serializable {
     int status;
     @Column
     String appId;
+    @Column
+    @Length(max = 45)
+    String parentId;
+    @Column
+    @Length(max = 1000)
+    String codePath;
     List<String> orgIds;
     @PartitionKey
     @Column
@@ -176,6 +182,22 @@ public class Roles extends JpaEntity implements Serializable {
         this.appId = appId;
     }
 
+    public String getParentId() {
+        return parentId;
+    }
+
+    public void setParentId(String parentId) {
+        this.parentId = parentId;
+    }
+
+    public String getCodePath() {
+        return codePath;
+    }
+
+    public void setCodePath(String codePath) {
+        this.codePath = codePath;
+    }
+
     public String getInstId() {
         return instId;
     }
@@ -227,6 +249,12 @@ public class Roles extends JpaEntity implements Serializable {
         builder.append(modifiedDate);
         builder.append(", status=");
         builder.append(status);
+        builder.append(", appId=");
+        builder.append(appId);
+        builder.append(", parentId=");
+        builder.append(parentId);
+        builder.append(", codePath=");
+        builder.append(codePath);
         builder.append(", instId=");
         builder.append(instId);
         builder.append(", instName=");

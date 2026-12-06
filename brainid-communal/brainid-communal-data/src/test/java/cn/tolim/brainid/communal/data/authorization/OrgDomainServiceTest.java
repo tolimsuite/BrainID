@@ -17,7 +17,7 @@ class OrgDomainServiceTest {
     void resolvesOrganizationIdFromEmailDomainCaseInsensitively() {
         when(repository.findByDomain("inst-1", "example.com"))
                 .thenReturn(new OrgDomain("domain-1", "inst-1", "org-1", "example.com",
-                        true, "admin-1", null));
+                        "admin-1", null));
 
         assertThat(service.resolveOrgIdByEmailDomain("inst-1", "Alice@Example.COM"))
                 .contains("org-1");
@@ -38,24 +38,23 @@ class OrgDomainServiceTest {
     }
 
     @Test
-    void resolvesOnlyVerifiedDomainsForLoginRouting() {
-        OrgDomain verified = new OrgDomain("domain-1", "inst-1", "org-1", "example.com",
-                true, "admin-1", null);
-        when(repository.findByDomain("inst-1", "example.com")).thenReturn(verified);
-        when(repository.findByDomain("inst-1", "pending.test"))
-                .thenReturn(new OrgDomain("domain-2", "inst-1", "org-2", "pending.test",
-                        false, "admin-1", null));
+    void resolvesRegisteredDomainsForLoginRouting() {
+        OrgDomain registered = new OrgDomain("domain-1", "inst-1", "org-1", "example.com",
+                "admin-1", null);
+        OrgDomain second = new OrgDomain("domain-2", "inst-1", "org-2", "second.test",
+                "admin-1", null);
+        when(repository.findByDomain("inst-1", "example.com")).thenReturn(registered);
+        when(repository.findByDomain("inst-1", "second.test")).thenReturn(second);
 
-        assertThat(service.resolveVerifiedDomain("inst-1", "alice@example.com"))
-                .contains(verified);
-        assertThat(service.resolveVerifiedDomain("inst-1", "alice@pending.test")).isEmpty();
-        assertThat(service.resolveVerifiedDomain("unknown-inst", "alice@example.com")).isEmpty();
+        assertThat(service.resolveDomain("inst-1", "alice@example.com")).contains(registered);
+        assertThat(service.resolveDomain("inst-1", "alice@second.test")).contains(second);
+        assertThat(service.resolveDomain("unknown-inst", "alice@example.com")).isEmpty();
     }
 
     @Test
     void findsDomainsByOrganization() {
         OrgDomain domain = new OrgDomain("domain-1", "inst-1", "org-1", "example.com",
-                false, "admin-1", null);
+                "admin-1", null);
         when(repository.findByOrg("inst-1", "org-1")).thenReturn(List.of(domain));
 
         assertThat(service.findByOrg("inst-1", "org-1")).containsExactly(domain);

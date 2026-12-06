@@ -19,6 +19,18 @@ public interface RolesService extends IJpaService<Roles, String> {
 
     public List<Roles> queryRolesByUserId(String userId, String instId);
 
+    public List<Roles> queryEffectiveRolesByUserId(String userId, String instId);
+
+    public List<Roles> inheritanceChain(Roles role, String instId);
+
+    public boolean updateHierarchy(String roleId, String instId, String parentId,
+                                   String codePath);
+
+    public int rebaseDescendantCodePaths(String instId, String oldPrefix, String newPrefix,
+                                         String roleId);
+
+    public int maxSubtreeDepth(String instId, String prefix, String roleId);
+
     public void refreshDynamicRoles(Roles dynamicRole);
 
     public void refreshAllDynamicRoles();

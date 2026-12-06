@@ -19,6 +19,12 @@ public interface RoleMemberMapper extends IJpaMapper<RoleMember, String> {
 
     public List<Roles> rolesNoMember(RoleMember entity);
 
+    public List<RoleMember> groupInRole(RoleMember entity);
+
+    public List<RoleMember> groupNotInRole(RoleMember entity);
+
+    public int countMembers(@Param("roleId") String roleId, @Param("instId") String instId);
+
     public int addDynamicRoleMember(Roles dynamicRole);
 
     public int deleteDynamicRoleMember(Roles dynamicRole);

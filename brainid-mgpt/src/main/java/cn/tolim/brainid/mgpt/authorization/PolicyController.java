@@ -3,6 +3,8 @@ package cn.tolim.brainid.mgpt.authorization;
 import cn.tolim.brainid.communal.authentication.core.annotation.CurrentUser;
 import cn.tolim.brainid.communal.data.authorization.ConsoleRole;
 import cn.tolim.brainid.communal.data.idm.entity.UserInfo;
+import io.swagger.v3.oas.annotations.Operation;
+import io.swagger.v3.oas.annotations.security.SecurityRequirement;
 import jakarta.validation.Valid;
 import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
@@ -18,6 +20,7 @@ import org.springframework.web.servlet.support.ServletUriComponentsBuilder;
 
 import java.net.URI;
 
+@SecurityRequirement(name = "bearerAuth")
 @RestController
 @RequestMapping("/policies")
 public class PolicyController {
@@ -28,6 +31,7 @@ public class PolicyController {
         this.service = service;
     }
 
+    @Operation(summary = "分页查询策略")
     @GetMapping(produces = MediaType.APPLICATION_JSON_VALUE)
     public AuthorizationPage<PolicyViews.PolicyView> policies(
             @RequestParam(required = false) String ptype,
@@ -37,6 +41,7 @@ public class PolicyController {
         return service.policies(ptype, page, size, currentUser);
     }
 
+    @Operation(summary = "新增策略")
     @PostMapping(produces = MediaType.APPLICATION_JSON_VALUE)
     public ResponseEntity<PolicyViews.PolicyView> create(
             @Valid @RequestBody PolicyViews.PolicyCreateRequest request,
@@ -49,6 +54,7 @@ public class PolicyController {
         return ResponseEntity.created(location).body(created);
     }
 
+    @Operation(summary = "删除策略")
     @DeleteMapping("/{id}")
     public ResponseEntity<Void> delete(@PathVariable String id,
                                        @CurrentUser UserInfo currentUser) {
@@ -56,6 +62,7 @@ public class PolicyController {
         return ResponseEntity.noContent().build();
     }
 
+    @Operation(summary = "执行策略鉴权判定")
     @PostMapping(value = "/enforce", produces = MediaType.APPLICATION_JSON_VALUE)
     public PolicyViews.EnforceResult enforce(
             @Valid @RequestBody PolicyViews.EnforceRequest request,
@@ -63,12 +70,14 @@ public class PolicyController {
         return service.enforce(request, currentUser);
     }
 
+    @Operation(summary = "查询主体拥有的角色")
     @GetMapping(value = "/roles", produces = MediaType.APPLICATION_JSON_VALUE)
     public PolicyViews.SubjectRolesView roles(@RequestParam String subject,
                                               @CurrentUser UserInfo currentUser) {
         return service.roles(subject, currentUser);
     }
 
+    @Operation(summary = "查询主体可访问的对象")
     @GetMapping(value = "/objects", produces = MediaType.APPLICATION_JSON_VALUE)
     public PolicyViews.SubjectObjectsView objects(@RequestParam String subject,
                                                   @RequestParam(required = false) String dom,
@@ -76,6 +85,7 @@ public class PolicyController {
         return service.objects(subject, dom, currentUser);
     }
 
+    @Operation(summary = "查询主体对对象的可执行操作")
     @GetMapping(value = "/actions", produces = MediaType.APPLICATION_JSON_VALUE)
     public PolicyViews.SubjectActionsView actions(@RequestParam String subject,
                                                   @RequestParam(required = false) String dom,
@@ -84,6 +94,7 @@ public class PolicyController {
         return service.actions(subject, dom, obj, currentUser);
     }
 
+    @Operation(summary = "分页查询控制台成员")
     @GetMapping(value = "/console-members", produces = MediaType.APPLICATION_JSON_VALUE)
     public AuthorizationPage<PolicyViews.ConsoleMemberView> consoleMembers(
             @RequestParam(defaultValue = "1") int page,
@@ -92,6 +103,7 @@ public class PolicyController {
         return service.consoleMembers(page, size, currentUser);
     }
 
+    @Operation(summary = "新增控制台成员")
     @PostMapping(value = "/console-members", produces = MediaType.APPLICATION_JSON_VALUE)
     public ResponseEntity<PolicyViews.ConsoleMemberView> addConsoleMember(
             @Valid @RequestBody PolicyViews.ConsoleMemberCreateRequest request,
@@ -104,6 +116,7 @@ public class PolicyController {
         return ResponseEntity.created(location).body(created);
     }
 
+    @Operation(summary = "移除控制台成员")
     @DeleteMapping("/console-members")
     public ResponseEntity<Void> removeConsoleMember(@RequestParam String userId,
                                                     @RequestParam ConsoleRole role,

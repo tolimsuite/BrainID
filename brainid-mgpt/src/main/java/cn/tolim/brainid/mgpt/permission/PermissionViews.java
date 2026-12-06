@@ -141,7 +141,14 @@ public final class PermissionViews {
             String modifiedBy,
             Date modifiedDate,
             String instId,
-            String instName) {
+            String instName,
+            String parentId,
+            String codePath) {
+    }
+
+    public record RoleChainView(
+            RoleView role,
+            List<RoleView> ancestors) {
     }
 
     public record RoleQuery(

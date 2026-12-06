@@ -1,7 +1,6 @@
 package cn.tolim.brainid.communal.data.authorization;
 
 import cn.tolim.brainid.communal.core.error.ConflictException;
-import cn.tolim.brainid.communal.core.error.NotFoundException;
 import cn.tolim.brainid.communal.core.id.generator.IdGeneratorFactory;
 import org.springframework.dao.DuplicateKeyException;
 import org.springframework.jdbc.core.JdbcTemplate;
@@ -20,16 +19,13 @@ public class JdbcOrgDomainRepository implements OrgDomainRepository {
     private static final IdGeneratorFactory ID_GENERATOR = new IdGeneratorFactory();
 
     private static final String COLUMNS =
-            "id, instid, orgid, domain, verified, createdby, createddate";
+            "id, instid, orgid, domain, createdby, createddate";
 
     private static final String INSERT_DOMAIN = """
             insert into brainid_org_domains
-                (id, instid, orgid, domain, verified, createdby, createddate)
-            values (?, ?, ?, ?, 0, ?, current_timestamp)
+                (id, instid, orgid, domain, createdby, createddate)
+            values (?, ?, ?, ?, ?, current_timestamp)
             """;
-
-    private static final String UPDATE_VERIFIED =
-            "update brainid_org_domains set verified = ? where instid = ? and id = ?";
 
     private static final String DELETE_DOMAIN =
             "delete from brainid_org_domains where instid = ? and id = ?";
@@ -93,17 +89,7 @@ public class JdbcOrgDomainRepository implements OrgDomainRepository {
                     "The email domain is already mapped in this institution: " + domain,
                     exception);
         }
-        return new OrgDomain(id, instId, orgId, domain, false, createdBy, Instant.now());
-    }
-
-    @Override
-    public OrgDomain updateVerified(String instId, String id, boolean verified) {
-        // PostgreSQL rejects a boolean parameter for the smallint column, so the flag is bound as 1/0.
-        if (jdbcTemplate.update(UPDATE_VERIFIED, verified ? 1 : 0, instId, id) == 0) {
-            throw new NotFoundException("ORG_DOMAIN_NOT_FOUND",
-                    "Organization domain was not found: " + id);
-        }
-        return findById(instId, id);
+        return new OrgDomain(id, instId, orgId, domain, createdBy, Instant.now());
     }
 
     @Override
@@ -127,7 +113,6 @@ public class JdbcOrgDomainRepository implements OrgDomainRepository {
                 resultSet.getString("instid"),
                 resultSet.getString("orgid"),
                 resultSet.getString("domain"),
-                resultSet.getInt("verified") != 0,
                 resultSet.getString("createdby"),
                 createdDate(resultSet));
     }

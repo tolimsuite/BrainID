@@ -139,7 +139,7 @@ public final class PolicyMatcher {
         return conditionEvaluator.evaluate(rule.conditionExpr(), context);
     }
 
-    private static boolean matchesDomain(String pattern, String value) {
+    static boolean matchesDomain(String pattern, String value) {
         return value == null || value.isBlank()
                 || isWildcard(pattern) || pattern.equalsIgnoreCase(value);
     }

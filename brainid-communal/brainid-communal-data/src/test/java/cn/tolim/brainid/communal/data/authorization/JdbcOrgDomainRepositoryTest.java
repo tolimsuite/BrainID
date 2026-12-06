@@ -2,7 +2,6 @@ package cn.tolim.brainid.communal.data.authorization;
 
 import org.junit.jupiter.api.Test;
 import org.springframework.jdbc.core.JdbcTemplate;
-import org.springframework.jdbc.core.RowMapper;
 
 import java.util.ArrayList;
 import java.util.Arrays;
@@ -20,22 +19,34 @@ class JdbcOrgDomainRepositoryTest {
     private final JdbcOrgDomainRepository repository = new JdbcOrgDomainRepository(jdbcTemplate);
 
     @Test
-    void updateVerifiedBindsTheSmallintFlagAsOneOrZero() {
+    void insertBindsTheDomainArgumentsAndReturnsTheMapping() {
         List<Object[]> boundArguments = new ArrayList<>();
         when(jdbcTemplate.update(anyString(), any(Object[].class))).thenAnswer(invocation -> {
             Object[] arguments = invocation.getArguments();
             boundArguments.add(Arrays.copyOfRange(arguments, 1, arguments.length));
             return 1;
         });
-        when(jdbcTemplate.query(anyString(), any(RowMapper.class), any(Object[].class)))
-                .thenReturn(List.of(new OrgDomain("domain-1", "inst-1", "org-1",
-                        "example.com", true, "admin-1", null)));
 
-        repository.updateVerified("inst-1", "domain-1", true);
-        repository.updateVerified("inst-1", "domain-1", false);
+        OrgDomain inserted = repository.insert("inst-1", "org-1", "example.com", "admin-1");
 
-        assertThat(boundArguments).hasSize(2);
-        assertThat(boundArguments.get(0)).containsExactly(1, "inst-1", "domain-1");
-        assertThat(boundArguments.get(1)).containsExactly(0, "inst-1", "domain-1");
+        assertThat(inserted.domain()).isEqualTo("example.com");
+        assertThat(inserted.instId()).isEqualTo("inst-1");
+        assertThat(boundArguments).hasSize(1);
+        Object[] arguments = boundArguments.get(0);
+        assertThat(arguments).hasSize(5);
+        assertThat(arguments[0]).isInstanceOf(String.class);
+        assertThat((String) arguments[0]).isNotBlank();
+        assertThat(arguments[1]).isEqualTo("inst-1");
+        assertThat(arguments[2]).isEqualTo("org-1");
+        assertThat(arguments[3]).isEqualTo("example.com");
+        assertThat(arguments[4]).isEqualTo("admin-1");
+    }
+
+    @Test
+    void deleteReportsWhetherARowWasRemoved() {
+        when(jdbcTemplate.update(anyString(), any(Object[].class))).thenReturn(1, 0);
+
+        assertThat(repository.delete("inst-1", "domain-1")).isTrue();
+        assertThat(repository.delete("inst-1", "domain-2")).isFalse();
     }
 }

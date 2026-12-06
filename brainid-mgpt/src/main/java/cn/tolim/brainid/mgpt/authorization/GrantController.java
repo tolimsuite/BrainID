@@ -2,6 +2,8 @@ package cn.tolim.brainid.mgpt.authorization;
 
 import cn.tolim.brainid.communal.authentication.core.annotation.CurrentUser;
 import cn.tolim.brainid.communal.data.idm.entity.UserInfo;
+import io.swagger.v3.oas.annotations.Operation;
+import io.swagger.v3.oas.annotations.security.SecurityRequirement;
 import jakarta.validation.Valid;
 import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
@@ -17,6 +19,7 @@ import org.springframework.web.servlet.support.ServletUriComponentsBuilder;
 
 import java.net.URI;
 
+@SecurityRequirement(name = "bearerAuth")
 @RestController
 @RequestMapping("/grants")
 public class GrantController {
@@ -27,6 +30,7 @@ public class GrantController {
         this.service = service;
     }
 
+    @Operation(summary = "分页查询用户授权")
     @GetMapping(value = "/user-grants", produces = MediaType.APPLICATION_JSON_VALUE)
     public AuthorizationPage<GrantViews.UserGrantView> userGrants(
             @RequestParam(required = false) String userId,
@@ -37,6 +41,7 @@ public class GrantController {
         return service.userGrants(userId, appId, page, size, currentUser);
     }
 
+    @Operation(summary = "新增用户授权")
     @PostMapping(value = "/user-grants", produces = MediaType.APPLICATION_JSON_VALUE)
     public ResponseEntity<GrantViews.UserGrantView> createUserGrant(
             @Valid @RequestBody GrantViews.UserGrantCreateRequest request,
@@ -49,6 +54,7 @@ public class GrantController {
         return ResponseEntity.created(location).body(created);
     }
 
+    @Operation(summary = "删除用户授权")
     @DeleteMapping("/user-grants/{id}")
     public ResponseEntity<Void> deleteUserGrant(@PathVariable String id,
                                                 @CurrentUser UserInfo currentUser) {
@@ -56,6 +62,7 @@ public class GrantController {
         return ResponseEntity.noContent().build();
     }
 
+    @Operation(summary = "分页查询项目授权")
     @GetMapping(value = "/project-grants", produces = MediaType.APPLICATION_JSON_VALUE)
     public AuthorizationPage<GrantViews.ProjectGrantView> projectGrants(
             @RequestParam(required = false) String appId,
@@ -66,6 +73,7 @@ public class GrantController {
         return service.projectGrants(appId, orgId, page, size, currentUser);
     }
 
+    @Operation(summary = "新增项目授权")
     @PostMapping(value = "/project-grants", produces = MediaType.APPLICATION_JSON_VALUE)
     public ResponseEntity<GrantViews.ProjectGrantView> createProjectGrant(
             @Valid @RequestBody GrantViews.ProjectGrantCreateRequest request,
@@ -78,6 +86,7 @@ public class GrantController {
         return ResponseEntity.created(location).body(created);
     }
 
+    @Operation(summary = "删除项目授权")
     @DeleteMapping("/project-grants/{id}")
     public ResponseEntity<Void> deleteProjectGrant(@PathVariable String id,
                                                    @CurrentUser UserInfo currentUser) {
