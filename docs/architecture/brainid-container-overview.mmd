@@ -1,0 +1,74 @@
+flowchart TB
+    subgraph actors["Actors"]
+        endUser(["End User"])
+        admin(["Administrator"])
+        integrator(["Application Integrator"])
+    end
+
+    subgraph platform["BrainID platform"]
+        web["brainid-web<br/>React SPAs: oauth / mgpt / uc"]
+        gateway["brainid-gateway :9000<br/>Spring Cloud Gateway<br/>/apis/brainid.tolim.cn/v1alpha1/**"]
+        auth["brainid :9527<br/>Sign-in · OAuth 2.0 / OIDC<br/>SAML 2.0 · CAS · JWT<br/>UC APIs · LDAP :1389 · RADIUS :1812"]
+        mgpt["brainid-mgpt :9526<br/>Management backend<br/>identity · apps · roles · sync"]
+        openapi["brainid-openapi :9525<br/>REST · SCIM 2.0<br/>gRPC :9530"]
+        communal["brainid-communal<br/>shared libraries (packaged)"]
+        db[("PostgreSQL 18<br/>shared brainid schema")]
+        redis[("Redis 8<br/>sessions · OTP · tickets")]
+    end
+
+    subgraph external["External systems"]
+        enterpriseApp["Enterprise applications<br/>OIDC / SAML / CAS / SDK"]
+        businessSystem["Business systems<br/>REST / SCIM / gRPC / webhooks"]
+        imDirectory["DingTalk / Feishu / WeCom"]
+        socialProviders["Social login providers"]
+        smtpServer["SMTP mail server"]
+        objectStorage["Object storage<br/>OSS / S3 / MinIO"]
+        ldapClient["LDAP clients"]
+        radiusClient["RADIUS clients"]
+    end
+
+    endUser -->|HTTPS| web
+    admin -->|HTTPS| web
+    integrator -->|HTTPS| web
+    integrator -->|HTTPS| gateway
+
+    web -->|HTTPS JSON| gateway
+    gateway -->|HTTP :9527| auth
+    gateway -->|HTTP :9526| mgpt
+    gateway -->|HTTP :9525| openapi
+
+    enterpriseApp -->|sign-in / token| gateway
+    businessSystem -->|REST / SCIM| gateway
+    businessSystem -.->|gRPC :9530| openapi
+    ldapClient -.->|LDAP :1389| auth
+    radiusClient -.->|RADIUS :1812| auth
+
+    auth --> db
+    mgpt --> db
+    openapi --> db
+    auth --> redis
+    mgpt --> redis
+    openapi --> redis
+
+    auth -->|SMTP| smtpServer
+    mgpt -->|SMTP| smtpServer
+    mgpt -->|connector APIs| imDirectory
+    mgpt -->|OSS / S3| objectStorage
+    mgpt -.->|CDC webhooks / SCIM| businessSystem
+    auth -->|OAuth 2.0| socialProviders
+
+    auth -.->|packaged| communal
+    mgpt -.->|packaged| communal
+    openapi -.->|packaged| communal
+
+    classDef person fill:#08427B,color:#FFFFFF,stroke:#052F5A
+    classDef container fill:#438DD5,color:#FFFFFF,stroke:#2E6B8A
+    classDef dataStore fill:#2E6B8A,color:#FFFFFF,stroke:#1E4A5F
+    classDef externalSystem fill:#7A7A7A,color:#FFFFFF,stroke:#555555
+    classDef library fill:#EEF3F8,color:#1168BD,stroke:#1168BD,stroke-dasharray:4 3
+
+    class endUser,admin,integrator person
+    class web,gateway,auth,mgpt,openapi container
+    class db,redis dataStore
+    class enterpriseApp,businessSystem,imDirectory,socialProviders,smtpServer,objectStorage,ldapClient,radiusClient externalSystem
+    class communal library
