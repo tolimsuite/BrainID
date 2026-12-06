@@ -27,6 +27,14 @@ export type {
   UserInfo
 };
 
+export type {
+  AcceptedAccount,
+  Decision,
+  DeviceApproval,
+  InvitationAcceptance,
+  InvitationValidation
+} from '@brainid/api-client';
+
 export interface BrainIdUser {
   id?: string;
   username?: string;

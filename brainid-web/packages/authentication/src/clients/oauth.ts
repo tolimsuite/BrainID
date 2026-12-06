@@ -1,4 +1,11 @@
-import { CaptchaApi, LoginApi, QrCodeLoginApi, SocialLoginApi } from '@brainid/api-client';
+import {
+  AccountLifecycleApi,
+  CaptchaApi,
+  LoginApi,
+  Oauth20DeviceApprovalApi,
+  QrCodeLoginApi,
+  SocialLoginApi
+} from '@brainid/api-client';
 import type { PasswordResetConfirm, Ticket } from '@brainid/api-client';
 
 import { toSession, unwrap } from '../core/envelope';
@@ -6,13 +13,19 @@ import { TokenRefreshError } from '../core/errors';
 import { TokenStore } from '../core/token-store';
 import { createAuthenticationHttpClient } from '../http/client';
 import type {
+  AcceptedAccount,
   AuthenticationClientOptions,
   BrainIdCongressAudience,
   BrainIdInstitution,
   BrainIdLoginOptions,
   BrainIdLoginRequest,
   BrainIdSession,
-  BrainIdToken
+  BrainIdToken,
+  Decision,
+  DeviceApproval,
+  InvitationAcceptance,
+  InvitationValidation,
+  UserInfo
 } from '../core/types';
 
 export function createOAuthAuthenticationClient(options: AuthenticationClientOptions = {}) {
@@ -22,6 +35,12 @@ export function createOAuthAuthenticationClient(options: AuthenticationClientOpt
   const captchaApi = new CaptchaApi(undefined, http.defaults.baseURL ?? '', http);
   const qrCodeApi = new QrCodeLoginApi(undefined, http.defaults.baseURL ?? '', http);
   const socialLoginApi = new SocialLoginApi(undefined, http.defaults.baseURL ?? '', http);
+  const accountLifecycleApi = new AccountLifecycleApi(undefined, http.defaults.baseURL ?? '', http);
+  const deviceApprovalApi = new Oauth20DeviceApprovalApi(
+    undefined,
+    http.defaults.baseURL ?? '',
+    http
+  );
   let refreshPromise: Promise<BrainIdSession> | null = null;
 
   function persist(token: BrainIdToken | undefined): BrainIdSession {
@@ -114,6 +133,36 @@ export function createOAuthAuthenticationClient(options: AuthenticationClientOpt
     return unwrap((await loginApi.signCongress({ audience })).data);
   }
 
+  async function validateInvitation(token: string): Promise<InvitationValidation> {
+    return (await accountLifecycleApi.signInvitationValidate({ token })).data;
+  }
+
+  async function acceptInvitation(request: InvitationAcceptance): Promise<AcceptedAccount> {
+    return (await accountLifecycleApi.signInvitationAccept({ invitationAcceptance: request })).data;
+  }
+
+  // The server resolves the current user from the session; the generated client only models it as a
+  // required parameter, so an empty placeholder serializes to no query values.
+  const sessionPlaceholder = {} as UserInfo;
+
+  async function deviceApproval(userCode: string): Promise<DeviceApproval> {
+    return (
+      await deviceApprovalApi.oauthDeviceApprovalGet({
+        userCode,
+        currentUser: sessionPlaceholder
+      })
+    ).data;
+  }
+
+  async function decideDevice(userCode: string, approve: boolean): Promise<Decision> {
+    return (
+      await deviceApprovalApi.oauthDeviceApprovalSubmit({
+        currentUser: sessionPlaceholder,
+        deviceApprovalSubmit: { userCode, approve }
+      })
+    ).data;
+  }
+
   async function logout(): Promise<void> {
     try {
       await loginApi.signLogout({});
@@ -165,6 +214,10 @@ export function createOAuthAuthenticationClient(options: AuthenticationClientOpt
     completeMfa,
     trust,
     createCongress,
+    validateInvitation,
+    acceptInvitation,
+    deviceApproval,
+    decideDevice,
     logout,
     refresh,
     session: () => store.current,
