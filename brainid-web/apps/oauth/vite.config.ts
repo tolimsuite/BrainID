@@ -9,7 +9,7 @@ function validateProductionEnv(env: Record<string, string>): void {
   const ucUrl = (env.VITE_UC_URL ?? '').trim();
   if (!ucUrl) {
     throw new Error(
-      'VITE_UC_URL is required for a production build of the SSO. ' +
+      'VITE_UC_URL is required for a production build of the OAuth sign-in app. ' +
         'Set it to the user center origin so sign-ins without a redirect target can ' +
         'hand off to the user center, for example https://uc.example.com.'
     );
@@ -38,7 +38,7 @@ function validateProductionEnv(env: Record<string, string>): void {
     .filter(Boolean);
   if (origins.length === 0) {
     throw new Error(
-      'VITE_ALLOWED_REDIRECT_ORIGINS is required for a production build of the SSO. ' +
+      'VITE_ALLOWED_REDIRECT_ORIGINS is required for a production build of the OAuth sign-in app. ' +
         'Set a comma-separated list of trusted redirect origins and include the management ' +
         'console origin, for example https://sso.example.com,https://mgpt.example.com.'
     );

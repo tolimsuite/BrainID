@@ -4,7 +4,7 @@ import { createBrainIdAxiosInstance } from '@brainid/api-client';
 import { createJsonStorage } from '@brainid/share-utils';
 
 import { isAuthEndpoint } from './auth-endpoint';
-import { buildSsoLoginUrl } from './sso';
+import { buildOAuthLoginUrl } from './oauth';
 
 const SESSION_KEY = 'brainid.uc.session';
 const sessionStorageJson = createJsonStorage(sessionStorage);
@@ -39,7 +39,7 @@ function redirectToLogin(): void {
   authClient.clear();
   let target: string | null;
   try {
-    target = buildSsoLoginUrl();
+    target = buildOAuthLoginUrl();
   } catch {
     target = null;
   }

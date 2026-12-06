@@ -10,7 +10,7 @@
   "scripts": {
     "openapi:generate": "npm run gen --workspace @brainid/api-client",
     "build:api-client": "npm run build --workspace @brainid/api-client",
-    "dev:sso": "npm run dev --workspace @brainid/sso",
+    "dev:oauth": "npm run dev --workspace @brainid/oauth",
     "dev:mgpt": "npm run dev --workspace @brainid/mgpt",
     "lint": "eslint .",
     "lint:fix": "eslint . --fix",

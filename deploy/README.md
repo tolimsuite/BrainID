@@ -4,7 +4,7 @@ This directory runs the full BrainID stack with Docker Compose:
 
 | Service | Container port | Host port | Purpose |
 | --- | --- | --- | --- |
-| `brainid-web` | 80 / 81 / 82 | 4200 / 4201 / 4202 | Nginx serving the SSO, management and user-center SPAs and proxying `/apis` |
+| `brainid-web` | 80 / 81 / 82 | 4200 / 4201 / 4202 | Nginx serving the OAuth sign-in, management and user-center SPAs and proxying `/apis` |
 | `brainid-gateway` | 9000 | 9000 | Spring Cloud Gateway |
 | `brainid` | 9527 | internal | Login, OAuth 2.0 / OIDC, SAML, CAS and user-center APIs |
 | `brainid-mgpt` | 9526 | internal | Management API and scheduled jobs |
@@ -70,7 +70,7 @@ docker compose exec -T postgres psql -U brainid -d brainid < ../db/ddl/brainid_f
 
 ## Endpoints
 
-- SSO: `http://localhost:4200`
+- OAuth sign-in: `http://localhost:4200`
 - Management console: `http://localhost:4201`
 - User center: `http://localhost:4202`
 - Gateway API: `http://localhost:9000`

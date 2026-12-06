@@ -15,7 +15,7 @@ import {
 import { useSession } from '../../context/session';
 import { useI18n } from '../../i18n';
 import { authClient } from '../../utils/client';
-import { buildSsoLogoutUrl } from '../../utils/sso';
+import { buildOAuthLogoutUrl } from '../../utils/oauth';
 import { Brand } from '../brand';
 import { ThemeButton } from '../theme-button';
 import { LocaleButton } from '../locale-button';
@@ -56,7 +56,7 @@ export function UcShell({ children }: { children: ReactNode }) {
 
   function signOut() {
     authClient.clear();
-    const target = buildSsoLogoutUrl();
+    const target = buildOAuthLogoutUrl();
     window.location.assign(target ?? '/login');
   }
 

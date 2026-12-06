@@ -11,7 +11,7 @@ import { useSession } from '../../../context/session';
 import { i18n, useI18n } from '../../../i18n';
 import { authClient } from '../../../utils/client';
 import { describeError } from '../../../utils/errors';
-import { buildSsoLogoutUrl } from '../../../utils/sso';
+import { buildOAuthLogoutUrl } from '../../../utils/oauth';
 
 const callbackRouteApi = getRouteApi('/login/callback');
 
@@ -87,7 +87,7 @@ export function LoginCallbackPage() {
           <Button
             type="button"
             variant="ghost"
-            onClick={() => window.location.assign(buildSsoLogoutUrl() ?? '/login')}
+            onClick={() => window.location.assign(buildOAuthLogoutUrl() ?? '/login')}
           >
             {t('header.logout')}
           </Button>

@@ -1,7 +1,7 @@
 import { expect, test, type Page } from '@playwright/test';
 
 const ucBaseUrl = process.env.E2E_UC_BASE_URL ?? 'http://localhost:4202';
-const ssoBaseUrl = process.env.E2E_BASE_URL ?? 'http://localhost:4200';
+const oauthBaseUrl = process.env.E2E_BASE_URL ?? 'http://localhost:4200';
 
 async function disableRememberMe(page: Page) {
   await page.route('**/sign/login/remember', (route) =>
@@ -16,7 +16,7 @@ async function disableRememberMe(page: Page) {
 async function signIn(page: Page) {
   await disableRememberMe(page);
   await page.goto(ucBaseUrl);
-  await expect(page).toHaveURL(new RegExp(`${ssoBaseUrl}/login`));
+  await expect(page).toHaveURL(new RegExp(`${oauthBaseUrl}/login`));
   await page.getByLabel('Username').fill('demo');
   await page.getByLabel('Password', { exact: true }).fill('secret');
   await page.getByRole('button', { name: 'Sign in' }).click();
@@ -27,7 +27,7 @@ test.describe('user center', () => {
   test('redirects anonymous visitors to unified sign-in', async ({ page }) => {
     await page.goto(ucBaseUrl);
 
-    await expect(page).toHaveURL(new RegExp(`${ssoBaseUrl}/login`));
+    await expect(page).toHaveURL(new RegExp(`${oauthBaseUrl}/login`));
   });
 
   test('signs in through SSO and opens the profile page', async ({ page }) => {
@@ -71,6 +71,6 @@ test.describe('user center', () => {
     await signIn(page);
     await page.getByRole('button', { name: /Sign out|退出登录/ }).click();
 
-    await expect(page).toHaveURL(new RegExp(`${ssoBaseUrl}/logout`));
+    await expect(page).toHaveURL(new RegExp(`${oauthBaseUrl}/logout`));
   });
 });
