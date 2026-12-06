@@ -21,7 +21,7 @@ import java.net.URI;
 
 @Tag(name = "Open API 组织")
 @RestController
-@RequestMapping("/api/idm/Organizations")
+@RequestMapping("/open/idm/Organizations")
 public class OpenApiOrganizationController {
 
     private final OpenApiOrganizationService organizationService;

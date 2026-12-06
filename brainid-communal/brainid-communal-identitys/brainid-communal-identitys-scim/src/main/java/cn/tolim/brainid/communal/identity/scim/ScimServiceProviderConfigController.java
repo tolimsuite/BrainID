@@ -1,5 +1,8 @@
 package cn.tolim.brainid.communal.identity.scim;
 
+import io.swagger.v3.oas.annotations.Operation;
+import io.swagger.v3.oas.annotations.security.SecurityRequirement;
+
 import com.fasterxml.jackson.annotation.JsonInclude;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.RequestMapping;
@@ -10,12 +13,14 @@ import java.util.HashSet;
 import java.util.Set;
 
 @RestController
-@RequestMapping(value = "/api/idm/SCIM/v2/ServiceProviderConfig")
+@SecurityRequirement(name = "basicAuth")
+@RequestMapping(value = "/open/idm/SCIM/v2/ServiceProviderConfig")
 public class ScimServiceProviderConfigController {
 
     public static final int MAX_RESULTS = 500;
     public static final int MAX_RESULTS_LIMIT = 5000;
 
+    @Operation(summary = "查询 SCIM 服务提供者配置")
     @GetMapping
     @ResponseBody
     public ServiceProviderConfig getConfig() {

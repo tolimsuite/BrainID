@@ -23,7 +23,7 @@ import java.util.HashSet;
 import java.util.Set;
 
 @RestController("identityResourceController")
-@RequestMapping("/api/idm/Resources")
+@RequestMapping("/open/idm/Resources")
 public class ResourceController {
     static final Logger logger = LoggerFactory.getLogger(ResourceController.class);
 

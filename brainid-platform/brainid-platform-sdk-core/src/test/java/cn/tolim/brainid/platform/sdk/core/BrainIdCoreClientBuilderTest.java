@@ -15,16 +15,16 @@ class BrainIdCoreClientBuilderTest {
         BrainIdCoreClient client = client("HTTP://localhost:8080/");
 
         assertThat(client.baseUri().toString())
-                .isEqualTo("http://localhost:8080/apis/brainid.tolim.cn/v1alpha1/api/idm");
+                .isEqualTo("http://localhost:8080/apis/brainid.tolim.cn/v1alpha1/open/idm");
     }
 
     @Test
     void keepsBaseUriThatAlreadyContainsApiBasePath() {
         BrainIdCoreClient client =
-                client("https://id.example.com/apis/brainid.tolim.cn/v1alpha1/api/idm/");
+                client("https://id.example.com/apis/brainid.tolim.cn/v1alpha1/open/idm/");
 
         assertThat(client.baseUri().toString())
-                .isEqualTo("https://id.example.com/apis/brainid.tolim.cn/v1alpha1/api/idm");
+                .isEqualTo("https://id.example.com/apis/brainid.tolim.cn/v1alpha1/open/idm");
     }
 
     @Test
@@ -36,7 +36,7 @@ class BrainIdCoreClientBuilderTest {
 
     @Test
     void rejectsRelativeBaseUri() {
-        assertThatThrownBy(() -> client("/apis/brainid.tolim.cn/v1alpha1/api/idm"))
+        assertThatThrownBy(() -> client("/apis/brainid.tolim.cn/v1alpha1/open/idm"))
                 .isInstanceOf(IllegalArgumentException.class)
                 .hasMessageContaining("absolute");
     }

@@ -41,14 +41,17 @@ public final class OpenApiDocumentMerger {
     }
 
     public static void main(String[] args) throws IOException {
-        if (args.length != 5) {
+        if (args.length < 4) {
             throw new IllegalArgumentException(
-                    "Expected arguments: <output> <mgpt fragment> <oauth fragment> <api-prefix> <version>");
+                    "Expected arguments: <output> <api-prefix> <version> <fragment>...");
         }
         Path output = Path.of(args[0]);
-        List<Path> inputs = List.of(Path.of(args[1]), Path.of(args[2]));
+        List<Path> inputs = new ArrayList<>();
+        for (int index = 3; index < args.length; index++) {
+            inputs.add(Path.of(args[index]));
+        }
         new OpenApiDocumentMerger(new ObjectMapper())
-                .merge(output, inputs, args[3], args[4]);
+                .merge(output, inputs, args[1], args[2]);
         LOGGER.log(System.Logger.Level.INFO, "Generated " + output.toAbsolutePath());
     }
 
@@ -58,6 +61,7 @@ public final class OpenApiDocumentMerger {
         Map<String, ObjectNode> paths = mergePaths(documents, apiPrefix);
         Map<String, ObjectNode> schemas = mergeSchemas(documents, paths);
         Map<String, ObjectNode> tags = collectTags(documents, paths);
+        Map<String, ObjectNode> securitySchemes = mergeSecuritySchemes(documents);
 
         ObjectNode document = mapper.createObjectNode();
         document.put("openapi", OPENAPI_VERSION);
@@ -81,6 +85,10 @@ public final class OpenApiDocumentMerger {
         ObjectNode components = document.putObject("components");
         ObjectNode schemaObject = components.putObject("schemas");
         schemas.forEach(schemaObject::set);
+        if (!securitySchemes.isEmpty()) {
+            ObjectNode securityObject = components.putObject("securitySchemes");
+            securitySchemes.forEach(securityObject::set);
+        }
 
         Files.createDirectories(output.toAbsolutePath().getParent());
         Files.writeString(output, toJson(document) + System.lineSeparator());
@@ -411,6 +419,30 @@ public final class OpenApiDocumentMerger {
             pending.addAll(collectReferences(merged));
         }
         return schemas;
+    }
+
+    private Map<String, ObjectNode> mergeSecuritySchemes(List<InputDocument> documents) {
+        Map<String, ObjectNode> merged = new TreeMap<>();
+        for (InputDocument document : documents) {
+            JsonNode schemes = document.root().path("components").path("securitySchemes");
+            if (!schemes.isObject()) {
+                continue;
+            }
+            for (Map.Entry<String, JsonNode> entry : schemes.properties()) {
+                if (!entry.getValue().isObject()) {
+                    throw new IllegalStateException(
+                            "Security scheme is not an object: " + entry.getKey());
+                }
+                ObjectNode existing = merged.get(entry.getKey());
+                if (existing == null) {
+                    merged.put(entry.getKey(), (ObjectNode) entry.getValue().deepCopy());
+                } else if (!existing.equals(entry.getValue())) {
+                    throw new IllegalStateException(
+                            "Conflicting security scheme: " + entry.getKey());
+                }
+            }
+        }
+        return merged;
     }
 
     private Set<String> collectReferences(JsonNode node) {

@@ -8,6 +8,7 @@ dependencies {
     implementation libs.spring.tx
     implementation libs.jackson2.databind
     implementation libs.commons.lang3
+    implementation libs.swagger.annotations.jakarta
     implementation libs.slf4j.api
 
     testImplementation libs.junit.jupiter

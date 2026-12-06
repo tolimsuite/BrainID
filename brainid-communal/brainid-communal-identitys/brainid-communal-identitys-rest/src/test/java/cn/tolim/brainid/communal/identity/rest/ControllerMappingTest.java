@@ -15,13 +15,13 @@ class ControllerMappingTest {
     @Test
     void keepsPublicPathsAndDistinctControllerNames() {
         assertThat(UserInfoController.class.getAnnotation(RequestMapping.class).value())
-                .containsExactly("/api/idm/Users");
+                .containsExactly("/open/idm/Users");
         assertThat(UserPasswordController.class.getAnnotation(RequestMapping.class).value())
-                .containsExactly("/api/idm/Users");
+                .containsExactly("/open/idm/Users");
         assertThat(OrganizationController.class.getAnnotation(RequestMapping.class).value())
-                .containsExactly("/api/idm/Organization");
+                .containsExactly("/open/idm/Organization");
         assertThat(ResourceController.class.getAnnotation(RequestMapping.class).value())
-                .containsExactly("/api/idm/Resources");
+                .containsExactly("/open/idm/Resources");
 
         assertThat(UserInfoController.class.getAnnotation(RestController.class).value())
                 .isEqualTo("identityUserInfoController");

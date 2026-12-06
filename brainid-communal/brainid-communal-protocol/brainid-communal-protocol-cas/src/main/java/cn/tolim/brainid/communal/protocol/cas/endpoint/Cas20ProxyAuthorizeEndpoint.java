@@ -37,6 +37,7 @@ import java.lang.reflect.InvocationTargetException;
 public class Cas20ProxyAuthorizeEndpoint extends CasBaseAuthorizeEndpoint {
     static final Logger _logger = LoggerFactory.getLogger(Cas20ProxyAuthorizeEndpoint.class);
 
+    @Operation(summary = "CAS 2.0 代理票据签发接口", description = "通过代理授权票据获取代理票据", method = "POST")
     @RequestMapping(value = CasConstants.ENDPOINT.ENDPOINT_PROXY, produces = MediaType.APPLICATION_XML_VALUE, method = {RequestMethod.GET, RequestMethod.POST})
 
     public String proxy(
