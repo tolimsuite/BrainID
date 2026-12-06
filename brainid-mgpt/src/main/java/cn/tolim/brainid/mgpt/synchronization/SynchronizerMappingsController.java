@@ -3,6 +3,8 @@ package cn.tolim.brainid.mgpt.synchronization;
 import cn.tolim.brainid.mgpt.support.ApiEnvelope;
 import cn.tolim.brainid.communal.authentication.core.annotation.CurrentUser;
 import cn.tolim.brainid.communal.data.idm.entity.UserInfo;
+import io.swagger.v3.oas.annotations.Operation;
+import io.swagger.v3.oas.annotations.security.SecurityRequirement;
 import jakarta.validation.Valid;
 import org.springframework.http.MediaType;
 import org.springframework.web.bind.annotation.DeleteMapping;
@@ -16,6 +18,7 @@ import org.springframework.web.bind.annotation.RestController;
 
 import java.util.List;
 
+@SecurityRequirement(name = "bearerAuth")
 @RestController
 @RequestMapping("/config/synchronizers")
 public class SynchronizerMappingsController {
@@ -26,6 +29,7 @@ public class SynchronizerMappingsController {
         this.service = service;
     }
 
+    @Operation(summary = "查询同步器属性映射列表")
     @GetMapping(value = "/mapping-list/{syncId}",
             produces = MediaType.APPLICATION_JSON_VALUE)
     public ApiEnvelope<List<SynchronizationViews.SyncMapping>> mappings(
@@ -34,6 +38,7 @@ public class SynchronizerMappingsController {
         return ApiEnvelope.success(service.mappings(syncId, currentUser));
     }
 
+    @Operation(summary = "查询同步器属性映射详情")
     @GetMapping(value = "/mapping-get/{id}",
             produces = MediaType.APPLICATION_JSON_VALUE)
     public ApiEnvelope<SynchronizationViews.SyncMapping> mapping(
@@ -42,6 +47,7 @@ public class SynchronizerMappingsController {
         return ApiEnvelope.success(service.mapping(id, currentUser));
     }
 
+    @Operation(summary = "删除同步器属性映射")
     @DeleteMapping(value = "/mapping-delete/{id}",
             produces = MediaType.APPLICATION_JSON_VALUE)
     public ApiEnvelope<Void> deleteMapping(
@@ -51,6 +57,7 @@ public class SynchronizerMappingsController {
         return ApiEnvelope.success();
     }
 
+    @Operation(summary = "创建同步器属性映射")
     @PostMapping(value = "/mapping-add",
             produces = MediaType.APPLICATION_JSON_VALUE)
     public ApiEnvelope<Void> addMapping(
@@ -60,6 +67,7 @@ public class SynchronizerMappingsController {
         return ApiEnvelope.success();
     }
 
+    @Operation(summary = "更新同步器属性映射")
     @PutMapping(value = "/mapping-update",
             produces = MediaType.APPLICATION_JSON_VALUE)
     public ApiEnvelope<Void> updateMapping(

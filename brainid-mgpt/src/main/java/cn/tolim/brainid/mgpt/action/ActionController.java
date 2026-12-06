@@ -2,6 +2,8 @@ package cn.tolim.brainid.mgpt.action;
 
 import cn.tolim.brainid.communal.authentication.core.annotation.CurrentUser;
 import cn.tolim.brainid.communal.data.idm.entity.UserInfo;
+import io.swagger.v3.oas.annotations.Operation;
+import io.swagger.v3.oas.annotations.security.SecurityRequirement;
 import jakarta.validation.Valid;
 import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
@@ -18,6 +20,7 @@ import org.springframework.web.servlet.support.ServletUriComponentsBuilder;
 
 import java.net.URI;
 
+@SecurityRequirement(name = "bearerAuth")
 @RestController
 @RequestMapping("/config/actions")
 public class ActionController {
@@ -28,6 +31,7 @@ public class ActionController {
         this.service = service;
     }
 
+    @Operation(summary = "分页查询操作钩子")
     @GetMapping(produces = MediaType.APPLICATION_JSON_VALUE)
     public ActionViews.ActionPage actions(
             @RequestParam(required = false) String appId,
@@ -39,6 +43,7 @@ public class ActionController {
         return service.actions(appId, hookType, enabled, page, size, currentUser);
     }
 
+    @Operation(summary = "创建操作钩子")
     @PostMapping(produces = MediaType.APPLICATION_JSON_VALUE)
     public ResponseEntity<ActionViews.ActionView> create(
             @Valid @RequestBody ActionViews.ActionRequest request,
@@ -51,6 +56,7 @@ public class ActionController {
         return ResponseEntity.created(location).body(created);
     }
 
+    @Operation(summary = "更新操作钩子")
     @PutMapping(value = "/{id}", produces = MediaType.APPLICATION_JSON_VALUE)
     public ActionViews.ActionView update(
             @PathVariable String id,
@@ -59,6 +65,7 @@ public class ActionController {
         return service.update(id, request, currentUser);
     }
 
+    @Operation(summary = "删除操作钩子")
     @DeleteMapping("/{id}")
     public ResponseEntity<Void> delete(@PathVariable String id,
                                        @CurrentUser UserInfo currentUser) {

@@ -3,6 +3,8 @@ package cn.tolim.brainid.mgpt.application;
 import cn.tolim.brainid.mgpt.support.ApiEnvelope;
 import cn.tolim.brainid.communal.authentication.core.annotation.CurrentUser;
 import cn.tolim.brainid.communal.data.idm.entity.UserInfo;
+import io.swagger.v3.oas.annotations.Operation;
+import io.swagger.v3.oas.annotations.security.SecurityRequirement;
 import jakarta.validation.Valid;
 import org.springframework.http.MediaType;
 import org.springframework.web.bind.annotation.DeleteMapping;
@@ -17,6 +19,7 @@ import org.springframework.web.bind.annotation.RestController;
 
 import java.util.List;
 
+@SecurityRequirement(name = "bearerAuth")
 @RestController
 @RequestMapping("/apps/cas")
 public class CasDetailsController {
@@ -27,17 +30,20 @@ public class CasDetailsController {
         this.service = service;
     }
 
+    @Operation(summary = "初始化 CAS 应用配置模板")
     @GetMapping(value = "/init", produces = MediaType.APPLICATION_JSON_VALUE)
     public ApiEnvelope<ApplicationDetailsDto> initialize() {
         return ApiEnvelope.success(service.initialize(ApplicationProtocol.CAS));
     }
 
+    @Operation(summary = "获取 CAS 应用配置")
     @GetMapping(value = "/get/{id}", produces = MediaType.APPLICATION_JSON_VALUE)
     public ApiEnvelope<ApplicationDetailsDto> get(@PathVariable String id,
                                                   @CurrentUser UserInfo currentUser) {
         return ApiEnvelope.success(service.get(ApplicationProtocol.CAS, id, currentUser));
     }
 
+    @Operation(summary = "新增 CAS 应用")
     @PostMapping(value = "/add", produces = MediaType.APPLICATION_JSON_VALUE)
     public ApiEnvelope<ApplicationDetailsDto> create(
             @Valid @RequestBody ApplicationDetailsDto request,
@@ -46,6 +52,7 @@ public class CasDetailsController {
         return ApiEnvelope.success();
     }
 
+    @Operation(summary = "更新 CAS 应用配置")
     @PutMapping(value = "/update", produces = MediaType.APPLICATION_JSON_VALUE)
     public ApiEnvelope<ApplicationDetailsDto> update(
             @Valid @RequestBody ApplicationDetailsDto request,
@@ -54,6 +61,7 @@ public class CasDetailsController {
         return ApiEnvelope.success();
     }
 
+    @Operation(summary = "删除 CAS 应用")
     @DeleteMapping(value = "/delete", produces = MediaType.APPLICATION_JSON_VALUE)
     public ApiEnvelope<ApplicationDetailsDto> delete(
             @RequestParam List<String> ids,
