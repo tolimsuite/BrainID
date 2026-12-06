@@ -6,11 +6,11 @@ The gateway listens on port `9000` by default and forwards only prefixed busines
 
 | Route | Upstream | Paths |
 | --- | --- | --- |
-| OAuth authorization | `brainid-sso` | `/apis/brainid.tolim.cn/v1alpha1/authz/**` |
-| OAuth token and connection APIs | `brainid-sso` | `/apis/brainid.tolim.cn/v1alpha1/oauth2/**`, `/apis/brainid.tolim.cn/v1alpha1/oauth/v20/**` |
-| OIDC user information | `brainid-sso` | `/apis/brainid.tolim.cn/v1alpha1/connect/**` |
-| Protocol metadata | `brainid-sso` | `/apis/brainid.tolim.cn/v1alpha1/metadata/oauth/**`, `/apis/brainid.tolim.cn/v1alpha1/metadata/saml20/**`, `/apis/brainid.tolim.cn/v1alpha1/metadata/jwt/**` |
-| Interactive login, token refresh, and logout | `brainid-sso` | `/apis/brainid.tolim.cn/v1alpha1/sign/**`, `/apis/brainid.tolim.cn/v1alpha1/auth/token/refresh`, `/apis/brainid.tolim.cn/v1alpha1/force/logout`, `/apis/brainid.tolim.cn/v1alpha1/onlineticket/**`, `/apis/brainid.tolim.cn/v1alpha1/logout/saml` |
+| OAuth authorization | `brainid` | `/apis/brainid.tolim.cn/v1alpha1/authz/**` |
+| OAuth token and connection APIs | `brainid` | `/apis/brainid.tolim.cn/v1alpha1/oauth2/**`, `/apis/brainid.tolim.cn/v1alpha1/oauth/v20/**` |
+| OIDC user information | `brainid` | `/apis/brainid.tolim.cn/v1alpha1/connect/**` |
+| Protocol metadata | `brainid` | `/apis/brainid.tolim.cn/v1alpha1/metadata/oauth/**`, `/apis/brainid.tolim.cn/v1alpha1/metadata/saml20/**`, `/apis/brainid.tolim.cn/v1alpha1/metadata/jwt/**` |
+| Interactive login, token refresh, and logout | `brainid` | `/apis/brainid.tolim.cn/v1alpha1/sign/**`, `/apis/brainid.tolim.cn/v1alpha1/auth/token/refresh`, `/apis/brainid.tolim.cn/v1alpha1/force/logout`, `/apis/brainid.tolim.cn/v1alpha1/onlineticket/**`, `/apis/brainid.tolim.cn/v1alpha1/logout/saml` |
 | Open API (REST and SCIM) | `brainid-openapi` | `/apis/brainid.tolim.cn/v1alpha1/api/idm/**` |
 | Management API | `brainid-mgpt` | any other path under `/apis/brainid.tolim.cn/v1alpha1/**` |
 
@@ -28,10 +28,10 @@ supported only when a discovery client is added and registered with the gateway.
 
 ## Local start
 
-Start `brainid-sso`, `brainid-openapi`, `brainid-mgpt`, and then the gateway:
+Start `brainid`, `brainid-openapi`, `brainid-mgpt`, and then the gateway:
 
 ```bash
-./gradlew :brainid-sso:bootRun
+./gradlew :brainid:bootRun
 ./gradlew :brainid-mgpt:bootRun
 ./gradlew :brainid-gateway:bootRun
 ```

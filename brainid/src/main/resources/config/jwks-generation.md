@@ -14,6 +14,6 @@ openssl pkey -in /secure/path/oauth-signing.pem -pubout -out /secure/path/oauth-
 
 Convert the key to a JWK set with your approved key tooling and store the private
 JWK set outside the repository, readable only by the runtime account. Export its
-absolute path as `BRAINID_JWKS_LOCATION` before starting `brainid-sso`. Use the
+absolute path as `BRAINID_JWKS_LOCATION` before starting `brainid`. Use the
 same `JWT_SECRET` and `JWT_REFRESH_SECRET` values for OAuth and MGPT; never commit
 the generated JWK set or secrets.

@@ -38,5 +38,5 @@ These rules apply to every controller, protocol endpoint, gateway route, and gen
 
 ```bash
 rg -n --glob '*.java' '@(RequestMapping|GetMapping|PostMapping|PutMapping|DeleteMapping|PatchMapping)' \
-  brainid-mgpt/src/main/java brainid-sso/src/main/java brainid-communal
+  brainid-mgpt/src/main/java brainid/src/main/java brainid-communal
 ```

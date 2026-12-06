@@ -6,7 +6,7 @@ This directory runs the full BrainID stack with Docker Compose:
 | --- | --- | --- | --- |
 | `brainid-web` | 80 / 81 / 82 | 4200 / 4201 / 4202 | Nginx serving the SSO, management and user-center SPAs and proxying `/apis` |
 | `brainid-gateway` | 9000 | 9000 | Spring Cloud Gateway |
-| `brainid-sso` | 9527 | internal | Login, OAuth 2.0 / OIDC, SAML, CAS and user-center APIs |
+| `brainid` | 9527 | internal | Login, OAuth 2.0 / OIDC, SAML, CAS and user-center APIs |
 | `brainid-mgpt` | 9526 | internal | Management API and scheduled jobs |
 | `brainid-openapi` | 9525 | internal | REST and SCIM APIs guarded by application credentials |
 | `postgres` | 5432 | 5432 | PostgreSQL 18 |
@@ -98,7 +98,7 @@ keystore read-only and set `SAML_ENABLED=true`.
 
 ```bash
 docker compose ps
-docker compose logs -f brainid-sso brainid-mgpt brainid-gateway
+docker compose logs -f brainid brainid-mgpt brainid-gateway
 docker compose restart brainid-web
 docker compose down
 docker compose down -v

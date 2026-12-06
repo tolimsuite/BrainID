@@ -42,7 +42,7 @@ Authorization is centralized RBAC: applications are registered in the management
         ┌───────────────────┼───────────────┼────────────────────┐
         │                   │               │                    │
 ┌───────▼────────┐  ┌───────▼────────┐  ┌───▼─────────────┐  ┌───▼──────────────┐
-│ brainid-sso    │  │ brainid-mgpt   │  │ brainid-openapi │  │ brainid-web       │
+│ brainid    │  │ brainid-mgpt   │  │ brainid-openapi │  │ brainid-web       │
 │ :9527          │  │ :9526          │  │ :9525           │  │ sso/mgpt/uc       │
 │ sign-in        │  │ management     │  │ REST + SCIM     │  │ React SPAs        │
 │ OAuth2 · OIDC  │  │ apps · users   │  │ Basic app auth  │  │                   │
@@ -59,7 +59,7 @@ Authorization is centralized RBAC: applications are registered in the management
 
 | Path | Purpose |
 | --- | --- |
-| `brainid-sso` | Interactive sign-in, OAuth 2.0 / OIDC authorization server, revocation, SAML 2.0 / CAS / JWT / Token-based endpoints, user-center APIs |
+| `brainid` | Interactive sign-in, OAuth 2.0 / OIDC authorization server, revocation, SAML 2.0 / CAS / JWT / Token-based endpoints, user-center APIs |
 | `brainid-mgpt` | Management console: applications, identities, organizations, groups, roles, permissions, resources, access, configuration, dashboard, files, history, sessions, synchronization and scheduled jobs |
 | `brainid-openapi` | Application-credential protected REST and SCIM endpoints |
 | `brainid-gateway` | Spring Cloud Gateway on port `9000` |
@@ -80,7 +80,7 @@ Authorization is centralized RBAC: applications are registered in the management
 ```bash
 git clone https://github.com/tolimsuite/BrainID.git
 cd BrainID
-./gradlew :brainid-sso:bootRun      # 9527
+./gradlew :brainid:bootRun      # 9527
 ./gradlew :brainid-mgpt:bootRun     # 9526
 ./gradlew :brainid-openapi:bootRun  # 9525
 ./gradlew :brainid-gateway:bootRun  # 9000

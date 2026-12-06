@@ -2,7 +2,7 @@ plugins {
     alias(libs.plugins.spring.boot)
 }
 
-description = "brainid-sso"
+description = "brainid"
 
 configurations.configureEach {
     exclude group: "org.springframework.boot", module: "spring-boot-starter-logging"
@@ -10,7 +10,7 @@ configurations.configureEach {
 
 bootJar {
     dependsOn jar
-    archiveBaseName = "brainid-sso-boot"
+    archiveBaseName = "brainid-boot"
     archiveVersion = "${project.version}-ga"
     mainClass = "cn.tolim.brainid.sso.SsoApplication"
 }

@@ -15,11 +15,11 @@ COPY brainid-gateway ./brainid-gateway
 COPY brainid-mgpt ./brainid-mgpt
 COPY brainid-openapi ./brainid-openapi
 COPY brainid-platform ./brainid-platform
-COPY brainid-sso ./brainid-sso
+COPY brainid ./brainid
 
 RUN --mount=type=cache,target=/root/.gradle \
     ./gradlew --no-daemon \
-    :brainid-sso:bootJar \
+    :brainid:bootJar \
     :brainid-openapi:bootJar \
     :brainid-mgpt:bootJar \
     :brainid-gateway:bootJar
@@ -42,9 +42,9 @@ USER 10001:10001
 
 ENTRYPOINT ["java", "-jar", "/app/app.jar"]
 
-FROM runtime AS sso
+FROM runtime AS brainid
 
-COPY --from=builder /workspace/brainid-sso/build/libs/brainid-sso-boot-*.jar /app/app.jar
+COPY --from=builder /workspace/brainid/build/libs/brainid-boot-*.jar /app/app.jar
 
 EXPOSE 9527
 
