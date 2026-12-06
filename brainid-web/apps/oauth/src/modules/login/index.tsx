@@ -105,7 +105,6 @@ export function LoginPage() {
   const [rememberNonce, setRememberNonce] = useState(0);
   const [tab, setTab] = useState<LoginTab>('account');
   const previousTab = useRef<LoginTab>('account');
-  const [username, setUsername] = useState('');
   const [password, setPassword] = useState('');
   const [otpCode, setOtpCode] = useState('');
   const [sendingCode, setSendingCode] = useState(false);
@@ -126,7 +125,8 @@ export function LoginPage() {
   const [qrImage, setQrImage] = useState('');
   const [qrState, setQrState] = useState('IDLE');
   const [qrMessage, setQrMessage] = useState('');
-  const { qr: qrNotice, appId, stepUpToken, stepUpTwoFactor } = loginRouteApi.useSearch();
+  const { qr: qrNotice, appId, stepUpToken, stepUpTwoFactor, account } = loginRouteApi.useSearch();
+  const [username, setUsername] = useState(account?.trim() ?? '');
   const searchStr = useRouterState({ select: (state) => state.location.searchStr });
   const finishLoginRef = useRef(finishLogin);
   finishLoginRef.current = finishLogin;

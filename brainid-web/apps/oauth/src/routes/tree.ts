@@ -1,5 +1,7 @@
+import { deviceRoute } from './device';
 import { errorRoute } from './error';
 import { indexRoute } from './index';
+import { invitationRoute } from './invitation';
 import { loginRoute } from './login';
 import { loginHandoffRoute } from './login-handoff';
 import { logoutRoute } from './logout';
@@ -16,5 +18,7 @@ export const routeTree = rootRoute.addChildren([
   trustRoute,
   socialCallbackRoute,
   logoutRoute,
+  deviceRoute,
+  invitationRoute,
   errorRoute
 ]);
