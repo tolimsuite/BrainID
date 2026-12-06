@@ -20,8 +20,21 @@ const SERVER_MESSAGE_KEYS: Record<string, string> = {
   'Please wait before requesting another sign-in link': 'login.rateLimited',
   'Too many sign-in links were requested': 'login.rateLimited',
   'The sign-in link has expired': 'login.magicExpired',
-  'The sign-in link has already been used': 'login.magicUsed'
+  'The sign-in link has already been used': 'login.magicUsed',
+  'The invitation token is invalid or has expired': 'invitation.invalid',
+  'The invitation has already been used': 'invitation.used',
+  'Too many invitation attempts, please try again later': 'invitation.rateLimited',
+  'Too many invitation checks, please try again later': 'invitation.rateLimited',
+  'The password does not meet the password policy': 'invitation.passwordPolicy',
+  'No device authorization was found for this code': 'device.invalidCode',
+  'The user code is not valid': 'device.invalidCode',
+  'The device authorization has expired': 'device.expiredCode'
 };
+
+const SERVER_MESSAGE_PREFIX_KEYS: Array<[string, string]> = [
+  ['An account already exists for ', 'invitation.userExists'],
+  ['The device authorization is ', 'device.notPending']
+];
 
 export function localizeError(
   error: unknown,
@@ -29,7 +42,9 @@ export function localizeError(
   translate: (key: string) => string
 ): string {
   const message = describeError(error, fallback);
-  const key = SERVER_MESSAGE_KEYS[message];
+  const key =
+    SERVER_MESSAGE_KEYS[message] ??
+    SERVER_MESSAGE_PREFIX_KEYS.find(([prefix]) => message.startsWith(prefix))?.[1];
   return key ? translate(key) : message;
 }
 
