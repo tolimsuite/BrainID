@@ -43,6 +43,17 @@ public class OAuth2Constants {
 
         public static final String GRANT_TYPE_CIBA = "urn:openid:params:grant-type:ciba";
 
+        public static final String GRANT_TYPE_JWT_BEARER = "urn:ietf:params:oauth:grant-type:jwt-bearer";
+
+        public static final String ASSERTION = "assertion";
+
+        public static final String CLIENT_ASSERTION = "client_assertion";
+
+        public static final String CLIENT_ASSERTION_TYPE = "client_assertion_type";
+
+        public static final String CLIENT_ASSERTION_TYPE_JWT_BEARER =
+                "urn:ietf:params:oauth:client-assertion-type:jwt-bearer";
+
         public static final String TOKEN_TYPE_ACCESS_TOKEN = "urn:ietf:params:oauth:token-type:access_token";
 
         public static final String DEVICE_CODE = "device_code";

@@ -6,6 +6,7 @@ import cn.tolim.brainid.communal.authentication.core.session.Session;
 import cn.tolim.brainid.communal.authentication.core.session.SessionManager;
 import cn.tolim.brainid.communal.data.common.entity.WebConstants;
 import cn.tolim.brainid.communal.data.idm.entity.UserInfo;
+import cn.tolim.brainid.communal.security.pat.PersonalAccessTokenAuthenticationFilter;
 import cn.tolim.brainid.mgpt.authorization.ConsoleScopeGuard;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Test;
@@ -192,6 +193,64 @@ class ManagementAuthInterceptorTest {
         assertForbidden(scopeGuard, "/apis/brainid.tolim.cn/v1alpha1/users/fetch");
     }
 
+    @Test
+    void personalAccessTokenSkipsTheBearerCheckAndKeepsItsPrincipal() throws Exception {
+        ConsoleScopeGuard scopeGuard = mock(ConsoleScopeGuard.class);
+        when(scopeGuard.hasProjectScope("inst-1", "user-1")).thenReturn(true);
+        MockHttpServletRequest request = personalAccessTokenRequest(
+                "GET", "/apis/brainid.tolim.cn/v1alpha1/apps/fetch");
+        MockHttpServletResponse response = new MockHttpServletResponse();
+        MockFilterChain chain = new MockFilterChain();
+
+        try {
+            interceptor(scopeGuard).doFilter(request, response, chain);
+        } finally {
+            RequestContextHolder.resetRequestAttributes();
+        }
+
+        assertThat(response.getStatus()).isEqualTo(HttpStatus.OK.value());
+        assertThat(chain.getRequest()).isNotNull();
+        assertThat(request.getSession(false).getAttribute(WebConstants.AUTHENTICATION)).isNotNull();
+    }
+
+    @Test
+    void personalAccessTokenWithoutConsoleScopeIsForbidden() throws Exception {
+        ConsoleScopeGuard scopeGuard = mock(ConsoleScopeGuard.class);
+        MockHttpServletRequest request = personalAccessTokenRequest(
+                "GET", "/apis/brainid.tolim.cn/v1alpha1/apps/fetch");
+        MockHttpServletResponse response = new MockHttpServletResponse();
+        MockFilterChain chain = new MockFilterChain();
+
+        try {
+            interceptor(scopeGuard).doFilter(request, response, chain);
+        } finally {
+            RequestContextHolder.resetRequestAttributes();
+        }
+
+        assertThat(response.getStatus()).isEqualTo(HttpStatus.FORBIDDEN.value());
+        assertThat(chain.getRequest()).isNull();
+        assertThat(response.getContentAsString()).contains("\"code\":\"FORBIDDEN\"");
+    }
+
+    @Test
+    void personalAccessTokenIsForbiddenOnInstanceOnlyPaths() throws Exception {
+        ConsoleScopeGuard scopeGuard = mock(ConsoleScopeGuard.class);
+        when(scopeGuard.hasProjectScope("inst-1", "user-1")).thenReturn(true);
+        MockHttpServletRequest request = personalAccessTokenRequest(
+                "GET", "/apis/brainid.tolim.cn/v1alpha1/policies/fetch");
+        MockHttpServletResponse response = new MockHttpServletResponse();
+        MockFilterChain chain = new MockFilterChain();
+
+        try {
+            interceptor(scopeGuard).doFilter(request, response, chain);
+        } finally {
+            RequestContextHolder.resetRequestAttributes();
+        }
+
+        assertThat(response.getStatus()).isEqualTo(HttpStatus.FORBIDDEN.value());
+        assertThat(chain.getRequest()).isNull();
+    }
+
     private void assertAllowed(ConsoleScopeGuard scopeGuard, String path) throws Exception {
         MockHttpServletResponse response = new MockHttpServletResponse();
         MockFilterChain chain = new MockFilterChain();
@@ -235,6 +294,24 @@ class ManagementAuthInterceptorTest {
     private MockHttpServletRequest authenticatedRequest(String method, String path) {
         MockHttpServletRequest request = new MockHttpServletRequest(method, path);
         request.addHeader("Authorization", "Bearer token-1");
+        RequestContextHolder.setRequestAttributes(new ServletRequestAttributes(request));
+        return request;
+    }
+
+    private MockHttpServletRequest personalAccessTokenRequest(String method, String path) {
+        UserInfo user = new UserInfo();
+        user.setId("user-1");
+        user.setInstId("inst-1");
+        SignPrincipal principal = new SignPrincipal(user);
+        principal.setRoleAdministrators(false);
+        Authentication authentication = mock(Authentication.class);
+        when(authentication.getPrincipal()).thenReturn(principal);
+        MockHttpServletRequest request = new MockHttpServletRequest(method, path);
+        MockHttpSession session = new MockHttpSession();
+        session.setAttribute(WebConstants.AUTHENTICATION, authentication);
+        request.setSession(session);
+        request.setAttribute(
+                PersonalAccessTokenAuthenticationFilter.AUTHENTICATED_ATTRIBUTE, Boolean.TRUE);
         RequestContextHolder.setRequestAttributes(new ServletRequestAttributes(request));
         return request;
     }

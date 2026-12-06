@@ -25,6 +25,8 @@ public interface ClientDetails extends Serializable {
 
     Set<String> getRegisteredRedirectUri();
 
+    Set<String> getPostLogoutRedirectUris();
+
     Collection<GrantedAuthority> getAuthorities();
 
     Integer getAccessTokenValiditySeconds();

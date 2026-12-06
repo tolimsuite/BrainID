@@ -5,6 +5,8 @@ import cn.tolim.brainid.communal.data.account.service.LoginService;
 import cn.tolim.brainid.communal.data.apps.service.AppsService;
 import cn.tolim.brainid.communal.datasource.cache.contract.MomentaryService;
 import cn.tolim.brainid.communal.protocol.authorize.access.ApplicationAccessGuard;
+import cn.tolim.brainid.communal.protocol.oauth20.assertion.JwtAssertionService;
+import cn.tolim.brainid.communal.protocol.oauth20.assertion.JwtBearerTokenGranter;
 import cn.tolim.brainid.communal.protocol.oauth20.ciba.CibaService;
 import cn.tolim.brainid.communal.protocol.oauth20.ciba.CibaTokenGranter;
 import cn.tolim.brainid.communal.protocol.oauth20.device.DeviceCodeService;
@@ -51,6 +53,8 @@ public class AbstractEndpoint implements InitializingBean {
     protected DeviceCodeService deviceCodeService;
     @Autowired
     protected CibaService cibaService;
+    @Autowired
+    protected JwtAssertionService jwtAssertionService;
     @Autowired
     protected LoginService loginService;
     @Autowired
@@ -101,6 +105,8 @@ public class AbstractEndpoint implements InitializingBean {
                     clientDetailsService, oAuth2RequestFactory, applicationAccessGuard));
             tokenGranters.add(new CibaTokenGranter(tokenServices, clientDetailsService,
                     oAuth2RequestFactory, cibaService, loginService, applicationAccessGuard));
+            tokenGranters.add(new JwtBearerTokenGranter(tokenServices, clientDetailsService,
+                    oAuth2RequestFactory, jwtAssertionService));
             tokenGranter = new CompositeTokenGranter(tokenGranters);
         }
         Assert.state(tokenGranter != null, "TokenGranter must be provided");

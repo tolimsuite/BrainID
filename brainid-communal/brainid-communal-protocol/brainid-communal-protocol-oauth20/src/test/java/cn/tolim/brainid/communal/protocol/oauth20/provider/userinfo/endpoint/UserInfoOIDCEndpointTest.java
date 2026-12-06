@@ -1,15 +1,21 @@
 package cn.tolim.brainid.communal.protocol.oauth20.provider.userinfo.endpoint;
 
 import cn.tolim.brainid.communal.data.apps.entity.BaseClientDetails;
+import cn.tolim.brainid.communal.data.scope.ScopePermissionService;
 import cn.tolim.brainid.communal.protocol.oauth20.common.exceptions.OAuth2Exception;
+import cn.tolim.brainid.communal.protocol.oauth20.oidc.idtoken.OIDCIdTokenEnhancer;
 import com.nimbusds.jwt.JWTClaimsSet;
 import org.junit.jupiter.api.Test;
 import org.springframework.mock.web.MockHttpServletResponse;
 
 import java.util.List;
+import java.util.Set;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
+import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.verifyNoInteractions;
+import static org.mockito.Mockito.when;
 
 class UserInfoOIDCEndpointTest {
 
@@ -62,6 +68,54 @@ class UserInfoOIDCEndpointTest {
 
         assertThat(token.split("\\.")).hasSize(3);
         assertThat(token.split("\\.")[2]).isNotBlank();
+    }
+
+    @Test
+    void addsPermissionClaimsResolvedForTheClientInstitution() {
+        ScopePermissionService scopePermissionService = mock(ScopePermissionService.class);
+        UserInfoOIDCEndpoint endpoint = new UserInfoOIDCEndpoint();
+        endpoint.setScopePermissionService(scopePermissionService);
+        endpoint.setPermissionClaimsEnabled(true);
+        BaseClientDetails client = client("NORMAL", "none");
+        client.setInstId("inst-1");
+        when(scopePermissionService.permissions("inst-1", "client-1", Set.of("orders")))
+                .thenReturn(Set.of("orders.read"));
+
+        JWTClaimsSet enriched = endpoint.withPermissionClaims(claims(), client,
+                Set.of("orders"));
+
+        assertThat(enriched.getClaim(OIDCIdTokenEnhancer.PERMISSIONS_CLAIM))
+                .isEqualTo(Set.of("orders.read"));
+        assertThat(enriched.getSubject()).isEqualTo("alice");
+    }
+
+    @Test
+    void addsNoPermissionClaimsWhenDisabled() {
+        ScopePermissionService scopePermissionService = mock(ScopePermissionService.class);
+        UserInfoOIDCEndpoint endpoint = new UserInfoOIDCEndpoint();
+        endpoint.setScopePermissionService(scopePermissionService);
+        JWTClaimsSet claims = claims();
+
+        assertThat(endpoint.withPermissionClaims(claims, client("NORMAL", "none"),
+                Set.of("orders")))
+                .isSameAs(claims);
+        verifyNoInteractions(scopePermissionService);
+    }
+
+    @Test
+    void addsNoPermissionClaimsForUnmappedScopes() {
+        ScopePermissionService scopePermissionService = mock(ScopePermissionService.class);
+        UserInfoOIDCEndpoint endpoint = new UserInfoOIDCEndpoint();
+        endpoint.setScopePermissionService(scopePermissionService);
+        endpoint.setPermissionClaimsEnabled(true);
+        BaseClientDetails client = client("NORMAL", "none");
+        client.setInstId("inst-1");
+        when(scopePermissionService.permissions("inst-1", "client-1", Set.of("profile")))
+                .thenReturn(Set.of());
+        JWTClaimsSet claims = claims();
+
+        assertThat(endpoint.withPermissionClaims(claims, client, Set.of("profile")))
+                .isSameAs(claims);
     }
 
     private BaseClientDetails client(String userInfoResponse, String signature) {

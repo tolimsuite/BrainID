@@ -5,6 +5,7 @@ import cn.tolim.brainid.communal.core.api.ApiVersion;
 import cn.tolim.brainid.communal.core.http.AuthorizationHeader;
 import cn.tolim.brainid.communal.core.http.AuthorizationHeaderUtils;
 import cn.tolim.brainid.communal.protocol.oauth20.provider.token.DefaultTokenServices;
+import io.swagger.v3.oas.annotations.Operation;
 import jakarta.servlet.http.HttpServletRequest;
 import org.springframework.beans.factory.annotation.Qualifier;
 import org.springframework.http.HttpHeaders;
@@ -39,6 +40,7 @@ public class RevocationEndpoint {
         this.tokenServices = tokenServices;
     }
 
+    @Operation(summary = "撤销 OAuth 2.0 令牌")
     @PostMapping(ENDPOINT)
     public ResponseEntity<RevocationResponse> revoke(
             @RequestParam("token") String token,

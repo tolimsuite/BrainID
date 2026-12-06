@@ -10,7 +10,10 @@ import cn.tolim.brainid.communal.data.account.service.LoginService;
 import cn.tolim.brainid.communal.data.action.ActionHttpHookService;
 import cn.tolim.brainid.communal.data.action.ActionService;
 import cn.tolim.brainid.communal.data.apps.service.AppsService;
+import cn.tolim.brainid.communal.data.scope.ScopePermissionService;
 import cn.tolim.brainid.communal.datasource.cache.redis.RedisConnectionFactory;
+import cn.tolim.brainid.communal.protocol.oauth20.assertion.ClientAssertionAuthenticationFilter;
+import cn.tolim.brainid.communal.protocol.oauth20.assertion.JwtAssertionService;
 import cn.tolim.brainid.communal.protocol.oauth20.common.OAuth2Constants;
 import cn.tolim.brainid.communal.protocol.oauth20.dpop.DpopProofValidator;
 import cn.tolim.brainid.communal.protocol.oauth20.dpop.DpopProofVerifier;
@@ -67,7 +70,8 @@ import java.security.spec.InvalidKeySpecException;
         "cn.tolim.brainid.communal.protocol.oauth20.par",
         "cn.tolim.brainid.communal.protocol.oauth20.ciba",
         "cn.tolim.brainid.communal.protocol.oauth20.dpop",
-        "cn.tolim.brainid.communal.protocol.oauth20.registration"
+        "cn.tolim.brainid.communal.protocol.oauth20.registration",
+        "cn.tolim.brainid.communal.protocol.oauth20.assertion"
 })
 public class Oauth20AutoConfiguration implements InitializingBean {
     private static final Logger _logger = LoggerFactory.getLogger(Oauth20AutoConfiguration.class);
@@ -88,6 +92,23 @@ public class Oauth20AutoConfiguration implements InitializingBean {
                 OAuth2Constants.ENDPOINT.ENDPOINT_TENCENT_IOA_TOKEN + "/" + "*");
         registration.setName("TokenEndpointAuthenticationFilter");
         registration.setOrder(1);
+        return registration;
+    }
+
+    @Bean
+    FilterRegistrationBean<Filter> clientAssertionAuthenticationFilter(
+            @Qualifier("oauth20JdbcClientDetailsService")
+            JdbcClientDetailsService oauth20JdbcClientDetailsService,
+            JwtAssertionService jwtAssertionService) {
+        _logger.debug("ClientAssertionAuthenticationFilter init ");
+        FilterRegistrationBean<Filter> registration = new FilterRegistrationBean<>();
+        registration.setFilter(new ClientAssertionAuthenticationFilter(
+                oauth20JdbcClientDetailsService, jwtAssertionService));
+        registration.addUrlPatterns(
+                OAuth2Constants.ENDPOINT.ENDPOINT_TOKEN + "/" + "*",
+                OAuth2Constants.ENDPOINT.ENDPOINT_TENCENT_IOA_TOKEN + "/" + "*");
+        registration.setName("ClientAssertionAuthenticationFilter");
+        registration.setOrder(0);
         return registration;
     }
 
@@ -152,13 +173,18 @@ public class Oauth20AutoConfiguration implements InitializingBean {
             ClientDetailsService oauth20JdbcClientDetailsService,
             AppsService appsService,
             ActionService actionService,
-            ActionHttpHookService actionHttpHookService) {
+            ActionHttpHookService actionHttpHookService,
+            ScopePermissionService scopePermissionService,
+            @Value("${brainid.oauth.scope-permissions.enabled:false}")
+            boolean scopePermissionClaimsEnabled) {
         OIDCIdTokenEnhancer tokenEnhancer = new OIDCIdTokenEnhancer();
         tokenEnhancer.setClientDetailsService(oauth20JdbcClientDetailsService);
         tokenEnhancer.setProviderMetadata(oidcProviderMetadata);
         tokenEnhancer.setAppsService(appsService);
         tokenEnhancer.setActionService(actionService);
         tokenEnhancer.setActionHttpHookService(actionHttpHookService);
+        tokenEnhancer.setScopePermissionService(scopePermissionService);
+        tokenEnhancer.setPermissionClaimsEnabled(scopePermissionClaimsEnabled);
         _logger.debug("OIDC IdToken Enhancer init.");
         return tokenEnhancer;
     }

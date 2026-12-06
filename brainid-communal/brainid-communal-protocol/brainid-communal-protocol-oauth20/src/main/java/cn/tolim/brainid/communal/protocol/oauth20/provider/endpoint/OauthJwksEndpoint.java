@@ -4,11 +4,14 @@ import cn.tolim.brainid.communal.authentication.core.condition.ConditionalOnProt
 import cn.tolim.brainid.communal.core.api.ApiVersion;
 import cn.tolim.brainid.communal.core.constant.web.ContentType;
 import cn.tolim.brainid.communal.crypto.jose.JWKSetKeyStore;
+import cn.tolim.brainid.communal.crypto.jose.PublicJwks;
 import cn.tolim.brainid.communal.data.apps.entity.ClientDetails;
 import cn.tolim.brainid.communal.data.common.entity.WebConstants;
 import cn.tolim.brainid.communal.data.common.entity.WebContext;
 import cn.tolim.brainid.communal.protocol.oauth20.common.OAuth2Constants;
-import cn.tolim.brainid.communal.crypto.jose.JWKSetKeyStore;
+import cn.tolim.brainid.communal.protocol.oauth20.signing.ManagedSigningKeyProvider;
+import com.fasterxml.jackson.core.JsonProcessingException;
+import com.fasterxml.jackson.databind.ObjectMapper;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.servlet.http.HttpServletRequest;
@@ -20,17 +23,26 @@ import org.springframework.stereotype.Controller;
 import org.springframework.util.StringUtils;
 import org.springframework.web.bind.annotation.*;
 
+import java.util.ArrayList;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Map;
+
 @Tag(name = "OAuth 2.0 认证")
 @ConditionalOnProtocolEndpoints
 @Controller
 public class OauthJwksEndpoint extends AbstractEndpoint {
     static final Logger _logger = LoggerFactory.getLogger(OauthJwksEndpoint.class);
+    private static final ObjectMapper OBJECT_MAPPER = new ObjectMapper();
 
     private final JWKSetKeyStore defaultJwkSetKeyStore;
+    private final ManagedSigningKeyProvider managedSigningKeyProvider;
 
     public OauthJwksEndpoint(
-            @Qualifier("jwkSetKeyStore") JWKSetKeyStore defaultJwkSetKeyStore) {
+            @Qualifier("jwkSetKeyStore") JWKSetKeyStore defaultJwkSetKeyStore,
+            ManagedSigningKeyProvider managedSigningKeyProvider) {
         this.defaultJwkSetKeyStore = defaultJwkSetKeyStore;
+        this.managedSigningKeyProvider = managedSigningKeyProvider;
     }
 
     @Operation(summary = "OAuth JWk 元数据接口", description = "参数inst_id , client_id", method = "GET")
@@ -77,6 +89,14 @@ public class OauthJwksEndpoint extends AbstractEndpoint {
             _logger.error("getClientDetailsService", e);
         }
         if (clientDetails != null) {
+            if (!hasClientSigning(clientDetails) && !hasClientEncryption(clientDetails)) {
+                List<PublicJwks.PublicJwk> managedKeys =
+                        managedSigningKeyProvider.publishedForInst(clientDetails.getInstId());
+                if (!managedKeys.isEmpty()) {
+                    response.setContentType(ContentType.APPLICATION_JSON_UTF8);
+                    return managedJwks(managedKeys);
+                }
+            }
             String jwkSetString = "";
             if (!"none".equalsIgnoreCase(clientDetails.getSignature())) {
                 jwkSetString = clientDetails.getSignatureKey();
@@ -98,6 +118,48 @@ public class OauthJwksEndpoint extends AbstractEndpoint {
             return jwkSetKeyStore.toString(mediaType);
         } else {
             return clientId + " not exist . \n" + WebContext.version();
+        }
+    }
+
+    private static boolean hasClientSigning(ClientDetails clientDetails) {
+        return StringUtils.hasText(clientDetails.getSignature())
+                && !"none".equalsIgnoreCase(clientDetails.getSignature());
+    }
+
+    private static boolean hasClientEncryption(ClientDetails clientDetails) {
+        return StringUtils.hasText(clientDetails.getAlgorithm())
+                && !"none".equalsIgnoreCase(clientDetails.getAlgorithm());
+    }
+
+    private static String managedJwks(List<PublicJwks.PublicJwk> keys) {
+        List<Map<String, String>> jwks = new ArrayList<>(keys.size());
+        for (PublicJwks.PublicJwk key : keys) {
+            jwks.add(jwk(key));
+        }
+        try {
+            return OBJECT_MAPPER.writeValueAsString(Map.of("keys", jwks));
+        } catch (JsonProcessingException exception) {
+            throw new IllegalStateException("Managed JWKS could not be serialized", exception);
+        }
+    }
+
+    private static Map<String, String> jwk(PublicJwks.PublicJwk key) {
+        Map<String, String> jwk = new LinkedHashMap<>();
+        jwk.put("kty", key.kty());
+        jwk.put("use", key.use());
+        jwk.put("kid", key.kid());
+        jwk.put("alg", key.alg());
+        addIfPresent(jwk, "crv", key.crv());
+        addIfPresent(jwk, "n", key.n());
+        addIfPresent(jwk, "e", key.e());
+        addIfPresent(jwk, "x", key.x());
+        addIfPresent(jwk, "y", key.y());
+        return jwk;
+    }
+
+    private static void addIfPresent(Map<String, String> jwk, String name, String value) {
+        if (value != null) {
+            jwk.put(name, value);
         }
     }
 

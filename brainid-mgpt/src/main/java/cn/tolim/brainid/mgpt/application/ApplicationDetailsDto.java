@@ -77,6 +77,7 @@ public record ApplicationDetailsDto(
         String resourceIds,
         String authorizedGrantTypes,
         String registeredRedirectUris,
+        String postLogoutRedirectUris,
         String authorities,
         Integer accessTokenValiditySeconds,
         Integer refreshTokenValiditySeconds,

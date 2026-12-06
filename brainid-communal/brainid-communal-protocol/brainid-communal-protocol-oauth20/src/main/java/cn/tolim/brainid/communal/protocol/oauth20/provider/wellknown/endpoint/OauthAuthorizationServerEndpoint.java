@@ -77,7 +77,7 @@ public class OauthAuthorizationServerEndpoint extends AbstractEndpoint {
         revocation_endpoint_auth_methods_supported.add("client_secret_post");
         oauthConfig.setRevocation_endpoint_auth_methods_supported(
                 revocation_endpoint_auth_methods_supported);
-        oauthConfig.setEnd_session_endpoint(baseUrl + ApiVersion.PREFIX + "/force/logout");
+        oauthConfig.setEnd_session_endpoint(baseUrl + ApiVersion.PREFIX + "/connect/logout");
         oauthConfig.setDevice_authorization_endpoint(
                 baseUrl + OAuth2Constants.ENDPOINT.ENDPOINT_DEVICE_AUTHORIZATION);
         oauthConfig.setPushed_authorization_request_endpoint(
@@ -146,6 +146,7 @@ public class OauthAuthorizationServerEndpoint extends AbstractEndpoint {
             Set<String> token_endpoint_auth_methods_supported = new HashSet<String>();
             token_endpoint_auth_methods_supported.add("client_secret_basic");
             token_endpoint_auth_methods_supported.add("client_secret_post");
+            token_endpoint_auth_methods_supported.add("private_key_jwt");
             token_endpoint_auth_methods_supported.add("none");
             oauthConfig.setToken_endpoint_auth_methods_supported(token_endpoint_auth_methods_supported);
 
@@ -222,6 +223,7 @@ public class OauthAuthorizationServerEndpoint extends AbstractEndpoint {
             grant_types_supported.add(OAuth2Constants.PARAMETER.GRANT_TYPE_DEVICE_CODE);
             grant_types_supported.add(OAuth2Constants.PARAMETER.GRANT_TYPE_TOKEN_EXCHANGE);
             grant_types_supported.add(OAuth2Constants.PARAMETER.GRANT_TYPE_CIBA);
+            grant_types_supported.add(OAuth2Constants.PARAMETER.GRANT_TYPE_JWT_BEARER);
             oauthConfig.setGrant_types_supported(grant_types_supported);
 
             Set<String> id_token_signing_alg_values_supported = new HashSet<String>();
@@ -239,6 +241,7 @@ public class OauthAuthorizationServerEndpoint extends AbstractEndpoint {
             Set<String> token_endpoint_auth_methods_supported = new HashSet<String>();
             token_endpoint_auth_methods_supported.add("client_secret_basic");
             token_endpoint_auth_methods_supported.add("client_secret_post");
+            token_endpoint_auth_methods_supported.add("private_key_jwt");
             token_endpoint_auth_methods_supported.add("none");
             oauthConfig.setToken_endpoint_auth_methods_supported(token_endpoint_auth_methods_supported);
 

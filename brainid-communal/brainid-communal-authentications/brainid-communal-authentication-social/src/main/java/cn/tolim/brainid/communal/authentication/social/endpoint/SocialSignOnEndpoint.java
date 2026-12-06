@@ -16,6 +16,7 @@ import cn.tolim.brainid.communal.data.common.entity.WebContext;
 import cn.tolim.brainid.communal.data.idm.entity.UserInfo;
 import cn.tolim.brainid.communal.data.social.entity.SocialsAssociate;
 import cn.tolim.brainid.communal.data.social.entity.SocialsProvider;
+import io.swagger.v3.oas.annotations.Operation;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
 import org.apache.commons.lang3.StringUtils;
@@ -49,6 +50,7 @@ public class SocialSignOnEndpoint extends AbstractSocialSignOnEndpoint {
         this.qrCodeLoginService = qrCodeLoginService;
     }
 
+    @Operation(summary = "发起社交登录授权")
     @GetMapping("/authorize/{provider}")
     public Message<Object> authorize(HttpServletRequest request, @PathVariable String provider) {
         String instId = WebContext.getInst().getId();
@@ -60,6 +62,7 @@ public class SocialSignOnEndpoint extends AbstractSocialSignOnEndpoint {
         return new Message<>(authorizationUrl);
     }
 
+    @Operation(summary = "获取社交登录扫码信息")
     @GetMapping("/scanqrcode/{provider}")
     public Message<SocialsProvider> scanQrCode(HttpServletRequest request, @PathVariable String provider) {
         String instId = WebContext.getInst().getId();
@@ -76,6 +79,7 @@ public class SocialSignOnEndpoint extends AbstractSocialSignOnEndpoint {
         return new Message<>(socialsProvider);
     }
 
+    @Operation(summary = "绑定社交登录账号")
     @GetMapping("/bind/{provider}")
     public Message<AuthJwt> bind(
             @PathVariable String provider,
@@ -92,6 +96,7 @@ public class SocialSignOnEndpoint extends AbstractSocialSignOnEndpoint {
         return new Message<>();
     }
 
+    @Operation(summary = "处理社交登录回调")
     @GetMapping("/callback/{provider}")
     public Message<AuthJwt> callback(@PathVariable String provider,
                                      HttpServletRequest request,

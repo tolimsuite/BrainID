@@ -173,6 +173,7 @@ public class AuthorizationEndpoint extends AbstractEndpoint {
 
     }
 
+    @Operation(summary = "提交 OAuth 2.0 授权确认", description = "根据用户授权结果批准或拒绝授权请求", method = "POST")
     @PostMapping(value = {OAuth2Constants.ENDPOINT.ENDPOINT_AUTHORIZE + "/approval"}, params = OAuth2Constants.PARAMETER.USER_OAUTH_APPROVAL)
     @ResponseBody
     public Message<String> authorizeApproveOrDeny(@RequestParam Map<String, String> approvalParameters, @CurrentUser UserInfo currentUser) {

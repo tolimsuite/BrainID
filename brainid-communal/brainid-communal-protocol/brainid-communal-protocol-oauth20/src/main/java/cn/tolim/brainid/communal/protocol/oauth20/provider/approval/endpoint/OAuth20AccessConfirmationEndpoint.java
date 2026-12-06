@@ -17,6 +17,7 @@ import cn.tolim.brainid.communal.protocol.oauth20.provider.ClientDetailsService;
 import cn.tolim.brainid.communal.protocol.oauth20.provider.approval.Approval;
 import cn.tolim.brainid.communal.protocol.oauth20.provider.approval.Approval.ApprovalStatus;
 import cn.tolim.brainid.communal.protocol.oauth20.provider.approval.ApprovalStore;
+import io.swagger.v3.oas.annotations.Operation;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -59,6 +60,7 @@ public class OAuth20AccessConfirmationEndpoint {
     @Value("${brainid.server.uc.uri:}")
     private String ucUri;
 
+    @Operation(summary = "渲染 OAuth 2.0 授权确认页面")
     @RequestMapping(OAuth2Constants.ENDPOINT.ENDPOINT_APPROVAL_CONFIRM)
     public ModelAndView getAccessConfirmation(
             @RequestParam Map<String, Object> model, @CurrentUser UserInfo currentUser) {
@@ -103,6 +105,7 @@ public class OAuth20AccessConfirmationEndpoint {
         return modelAndView;
     }
 
+    @Operation(summary = "查询 OAuth 2.0 授权确认信息")
     @RequestMapping(OAuth2Constants.ENDPOINT.ENDPOINT_APPROVAL_CONFIRM + "/get/{oauth_approval}")
     @ResponseBody
     public Message<Map<String, Object>> getAccess(
