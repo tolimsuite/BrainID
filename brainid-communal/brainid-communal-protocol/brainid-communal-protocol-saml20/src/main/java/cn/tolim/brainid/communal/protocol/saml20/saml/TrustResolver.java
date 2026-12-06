@@ -42,6 +42,19 @@ public class TrustResolver {
         loadStaticSecurityPolicyResolver(issueInstantRule, messageReplayRule);
     }
 
+    public TrustResolver(byte[] trustKeyStore, String keyStoreType, String storePassword,
+                         String issuing, IssueInstantRule issueInstantRule,
+                         MessageReplayRule messageReplayRule, String binding) {
+        super();
+        this.binding = binding;
+        // Trusted certificate entries reject a password, so the resolver must use a null entry password.
+        keyStoreCredentialResolver = KeyStoreUtil.withKeyStore(
+                trustKeyStore, keyStoreType, storePassword,
+                store -> new KeyStoreCredentialResolver(store, Map.of()));
+        initPolicyRule();
+        loadStaticSecurityPolicyResolver(issueInstantRule, messageReplayRule);
+    }
+
     public KeyStoreCredentialResolver buildKeyStoreCredentialResolver(
             KeyStoreLoader keyStoreLoader, String key, String password) {
         Map<String, String> passwords = Map.of(key, password);
