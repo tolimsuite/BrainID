@@ -62,12 +62,14 @@ public class SignController {
         if (session == null) {
             return SignViews.Envelope.success();
         }
+        signService.registerAccount(authentication);
         AuthJwt token = authTokenService.genAuthJwt(session.getAuthentication());
         UserInfo user = AuthorizationUtils.getUserInfo(session.getAuthentication());
         return SignViews.Envelope.success(
                 signService.viewToken(token, user == null ? null : user.getOrgId()));
     }
 
+    @Operation(summary = "解析邮箱所属组织")
     @GetMapping("/org/resolve")
     public SignViews.OrgResolution resolveOrganization(
             @RequestParam("email") String email,
@@ -75,46 +77,54 @@ public class SignController {
         return signService.resolveOrganization(email, instId);
     }
 
+    @Operation(summary = "读取登录页选项")
     @GetMapping("/login/get")
     public SignViews.Envelope<SignViews.LoginOptions> options() {
         return signService.options();
     }
 
+    @Operation(summary = "账号密码登录")
     @PostMapping("/login/signin")
     public SignViews.Envelope<SignViews.Token> signIn(
             @Valid @RequestBody SignViews.LoginRequest request) {
         return signService.signIn(request);
     }
 
+    @Operation(summary = "完成二次认证登录")
     @PostMapping("/login/mfa")
     public SignViews.Envelope<SignViews.Token> mfa(
             @Valid @RequestBody SignViews.LoginRequest request) {
         return signService.completeTwoFactor(request);
     }
 
+    @Operation(summary = "发送手机验证码")
     @PostMapping("/login/otp/mobile")
     public SignViews.Envelope<Void> sendMobileOtp(
             @Valid @RequestBody SignViews.OtpRequest request) {
         return signService.sendMobileOtp(request);
     }
 
+    @Operation(summary = "发送密码重置验证码")
     @PostMapping("/login/password/send")
     public SignViews.Envelope<Void> sendPasswordResetCode(
             @Valid @RequestBody SignViews.PasswordResetRequest request) {
         return signService.sendPasswordResetCode(request);
     }
 
+    @Operation(summary = "重置密码")
     @PostMapping("/login/password/reset")
     public SignViews.Envelope<Void> resetPassword(
             @Valid @RequestBody SignViews.PasswordResetConfirm request) {
         return signService.resetPassword(request);
     }
 
+    @Operation(summary = "使用记住我凭证登录")
     @GetMapping("/login/remember")
     public SignViews.Envelope<SignViews.Token> rememberMe(HttpServletRequest request) {
         return signService.rememberMe(request);
     }
 
+    @Operation(summary = "签发会话通证票据")
     @PostMapping("/login/congress")
     public SignViews.Envelope<String> congress(
             HttpServletRequest request,
@@ -124,11 +134,13 @@ public class SignController {
         return signService.createCongress(AuthorizationUtils.getAuthentication(), audience);
     }
 
+    @Operation(summary = "使用信任票据登录")
     @GetMapping("/login/trust")
     public SignViews.Envelope<SignViews.Token> trust(@RequestParam("ticket") String ticket) {
         return signService.trust(ticket);
     }
 
+    @Operation(summary = "退出登录")
     @GetMapping("/logout")
     public SignViews.Envelope<Void> logout(HttpServletRequest request) throws ParseException {
         AuthorizationUtils.authenticate(request, authTokenService, sessionManager);
@@ -145,6 +157,7 @@ public class SignController {
             sessionManager.terminate(principal.getSessionId(),
                     currentUser.getId(), currentUser.getUsername());
         }
+        signService.forgetAccount(request);
         if (session != null) {
             session.invalidate();
         }
@@ -152,12 +165,14 @@ public class SignController {
         return SignViews.Envelope.success();
     }
 
+    @Operation(summary = "读取当前机构信息")
     @GetMapping("/inst/get")
     public SignViews.Envelope<SignViews.InstitutionSummary> institution() {
         return SignViews.Envelope.success(
                 signService.options().data().inst());
     }
 
+    @Operation(summary = "刷新访问令牌")
     @PostMapping("/auth/token/refresh")
     public SignViews.Envelope<SignViews.Token> refreshPost(
             @RequestParam("refresh_token") String refreshToken) throws ParseException {

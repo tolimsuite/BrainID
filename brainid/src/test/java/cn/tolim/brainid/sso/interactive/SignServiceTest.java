@@ -36,6 +36,9 @@ import cn.tolim.brainid.communal.data.organization.service.OrganizationsService;
 import cn.tolim.brainid.communal.data.risk.LoginRiskService;
 import cn.tolim.brainid.communal.data.social.entity.SocialsProvider;
 import cn.tolim.brainid.communal.data.social.entity.SocialsProviderLogin;
+import cn.tolim.brainid.sso.accounts.AccountSelectionService;
+import cn.tolim.brainid.sso.devicetrust.DeviceTrustProperties;
+import cn.tolim.brainid.sso.devicetrust.DeviceTrustService;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -87,6 +90,9 @@ class SignServiceTest {
     private OrgDomainService orgDomainService;
     private OrganizationsService organizationsService;
     private boolean orgRoutingEnforce;
+    private AccountSelectionService accountSelectionService;
+    private DeviceTrustService deviceTrustService;
+    private DeviceTrustProperties deviceTrustProperties;
     private SignService signService;
     private Authentication authentication;
     private AuthJwt authJwt;
@@ -108,6 +114,9 @@ class SignServiceTest {
         loginRiskService = mock(LoginRiskService.class);
         orgDomainService = mock(OrgDomainService.class);
         organizationsService = mock(OrganizationsService.class);
+        accountSelectionService = mock(AccountSelectionService.class);
+        deviceTrustService = mock(DeviceTrustService.class);
+        deviceTrustProperties = deviceTrustProperties(false);
         orgRoutingEnforce = false;
         signService = newSignService(authenticationProvider);
         RequestContextHolder.setRequestAttributes(new ServletRequestAttributes(
@@ -164,13 +173,82 @@ class SignServiceTest {
     }
 
     @Test
+    void enforcedDeviceTrustRejectsASignInWithoutADeviceCookie() {
+        signService = newSignService(authenticationProvider, deviceTrustProperties(true));
+        when(authTokenService.validateJwtToken("state")).thenReturn(true);
+        when(authenticationProvider.authenticate(any()))
+                .thenReturn(organizationAuthentication(null));
+
+        SignViews.Envelope<SignViews.Token> result = signService.signIn(
+                request("alice", "secret", AuthType.NORMAL, null, null, "state"));
+
+        assertThat(result.code()).isEqualTo(2);
+        assertThat(result.message()).contains("device");
+        assertThat(result.data()).isNull();
+        verify(deviceTrustService, never()).isTrusted(anyString(), anyString(), anyString());
+        verify(authTokenService, never()).genAuthJwt(any());
+    }
+
+    @Test
+    void enforcedDeviceTrustRejectsADeviceRegisteredForAnotherAccount() {
+        signService = newSignService(authenticationProvider, deviceTrustProperties(true));
+        stubDeviceCookie("client-device-01");
+        when(authTokenService.validateJwtToken("state")).thenReturn(true);
+        when(authenticationProvider.authenticate(any()))
+                .thenReturn(organizationAuthentication(null));
+        when(deviceTrustService.isTrusted("inst", "id", "client-device-01")).thenReturn(false);
+
+        SignViews.Envelope<SignViews.Token> result = signService.signIn(
+                request("alice", "secret", AuthType.NORMAL, null, null, "state"));
+
+        assertThat(result.code()).isEqualTo(2);
+        assertThat(result.message()).isEqualTo("The device is not trusted for this account");
+        assertThat(result.data()).isNull();
+        verify(deviceTrustService).isTrusted("inst", "id", "client-device-01");
+        verify(authTokenService, never()).genAuthJwt(any());
+    }
+
+    @Test
+    void enforcedDeviceTrustAcceptsATrustedDeviceOfTheAccount() {
+        signService = newSignService(authenticationProvider, deviceTrustProperties(true));
+        stubDeviceCookie("client-device-01");
+        Authentication organizationAuthentication = organizationAuthentication(null);
+        when(authTokenService.validateJwtToken("state")).thenReturn(true);
+        when(authenticationProvider.authenticate(any())).thenReturn(organizationAuthentication);
+        when(deviceTrustService.isTrusted("inst", "id", "client-device-01")).thenReturn(true);
+        when(authTokenService.genAuthJwt(organizationAuthentication)).thenReturn(authJwt);
+
+        SignViews.Envelope<SignViews.Token> result = signService.signIn(
+                request("alice", "secret", AuthType.NORMAL, null, null, "state"));
+
+        assertThat(result.code()).isZero();
+        assertThat(result.data().token()).isEqualTo("access");
+        verify(deviceTrustService).isTrusted("inst", "id", "client-device-01");
+    }
+
+    @Test
+    void disabledDeviceTrustSkipsTheDeviceBindingCheck() {
+        when(authTokenService.validateJwtToken("state")).thenReturn(true);
+        when(authenticationProvider.authenticate(any()))
+                .thenReturn(organizationAuthentication(null));
+        when(authTokenService.genAuthJwt(any())).thenReturn(authJwt);
+
+        SignViews.Envelope<SignViews.Token> result = signService.signIn(
+                request("alice", "secret", AuthType.NORMAL, null, null, "state"));
+
+        assertThat(result.code()).isZero();
+        assertThat(result.data().token()).isEqualTo("access");
+        verifyNoInteractions(deviceTrustService);
+    }
+
+    @Test
     void signInResolvesTheOrganizationFromTheEmailDomain() {
         stubInstAttribute("inst");
         Authentication organizationAuthentication = organizationAuthentication("org-1");
         when(authTokenService.validateJwtToken("state")).thenReturn(true);
         when(authenticationProvider.authenticate(any())).thenReturn(organizationAuthentication);
         when(authTokenService.genAuthJwt(organizationAuthentication)).thenReturn(authJwt);
-        when(orgDomainService.resolveVerifiedDomain("inst", "alice@example.test"))
+        when(orgDomainService.resolveDomain("inst", "alice@example.test"))
                 .thenReturn(java.util.Optional.of(verifiedDomain("org-1")));
         when(organizationsService.get("org-1", "inst")).thenReturn(organization("org-1", "Acme"));
 
@@ -190,7 +268,7 @@ class SignServiceTest {
         Authentication organizationAuthentication = organizationAuthentication("org-2");
         when(authTokenService.validateJwtToken("state")).thenReturn(true);
         when(authenticationProvider.authenticate(any())).thenReturn(organizationAuthentication);
-        when(orgDomainService.resolveVerifiedDomain("inst", "alice@example.test"))
+        when(orgDomainService.resolveDomain("inst", "alice@example.test"))
                 .thenReturn(java.util.Optional.of(verifiedDomain("org-1")));
 
         SignViews.Envelope<SignViews.Token> result = signService.signIn(
@@ -209,7 +287,7 @@ class SignServiceTest {
         when(authTokenService.validateJwtToken("state")).thenReturn(true);
         when(authenticationProvider.authenticate(any())).thenReturn(organizationAuthentication);
         when(authTokenService.genAuthJwt(organizationAuthentication)).thenReturn(authJwt);
-        when(orgDomainService.resolveVerifiedDomain("inst", "alice@example.test"))
+        when(orgDomainService.resolveDomain("inst", "alice@example.test"))
                 .thenReturn(java.util.Optional.of(verifiedDomain("org-1")));
         when(organizationsService.get("org-2", "inst")).thenReturn(organization("org-2", "Beta"));
 
@@ -224,7 +302,7 @@ class SignServiceTest {
     @Test
     void organizationResolutionReturnsTheVerifiedOrganizationMapping() {
         stubInstAttribute("inst");
-        when(orgDomainService.resolveVerifiedDomain("inst", "alice@example.test"))
+        when(orgDomainService.resolveDomain("inst", "alice@example.test"))
                 .thenReturn(java.util.Optional.of(verifiedDomain("org-1")));
         when(organizationsService.get("org-1", "inst")).thenReturn(organization("org-1", "Acme"));
 
@@ -239,7 +317,7 @@ class SignServiceTest {
     @Test
     void organizationResolutionHidesUnmappedDomainsBehindNotFound() {
         stubInstAttribute("inst");
-        when(orgDomainService.resolveVerifiedDomain("inst", "alice@unknown.test"))
+        when(orgDomainService.resolveDomain("inst", "alice@unknown.test"))
                 .thenReturn(java.util.Optional.empty());
 
         assertThatThrownBy(() -> signService.resolveOrganization("alice@unknown.test", null))
@@ -801,6 +879,11 @@ class SignServiceTest {
     }
 
     private SignService newSignService(AbstractAuthenticationProvider provider) {
+        return newSignService(provider, deviceTrustProperties);
+    }
+
+    private SignService newSignService(AbstractAuthenticationProvider provider,
+                                       DeviceTrustProperties trustProperties) {
         return new SignService(
                 authTokenService,
                 applicationConfig,
@@ -816,13 +899,27 @@ class SignServiceTest {
                 loginRiskService,
                 orgDomainService,
                 organizationsService,
+                accountSelectionService,
+                deviceTrustService,
+                trustProperties,
                 orgRoutingEnforce);
+    }
+
+    private static DeviceTrustProperties deviceTrustProperties(boolean enforce) {
+        return new DeviceTrustProperties(enforce, "BRAINID_TRUSTED_DEVICE", true, "Lax", 31536000L);
     }
 
     private void stubInstAttribute(String instId) {
         Institutions institution = new Institutions();
         institution.setId(instId);
         WebContext.getSession().setAttribute(WebConstants.CURRENT_INST, institution);
+    }
+
+    private void stubDeviceCookie(String deviceId) {
+        MockHttpServletRequest request = new MockHttpServletRequest();
+        request.setCookies(new Cookie("BRAINID_TRUSTED_DEVICE", deviceId));
+        RequestContextHolder.setRequestAttributes(
+                new ServletRequestAttributes(request, new MockHttpServletResponse()));
     }
 
     private static Authentication organizationAuthentication(String orgId) {
@@ -832,7 +929,7 @@ class SignServiceTest {
     }
 
     private static OrgDomain verifiedDomain(String orgId) {
-        return new OrgDomain("domain-1", "inst", orgId, "example.test", true, "admin-1", null);
+        return new OrgDomain("domain-1", "inst", orgId, "example.test", "admin-1", null);
     }
 
     private static Organizations organization(String orgId, String orgName) {

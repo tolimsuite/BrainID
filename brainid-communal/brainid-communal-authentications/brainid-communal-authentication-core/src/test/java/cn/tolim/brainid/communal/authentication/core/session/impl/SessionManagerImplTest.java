@@ -2,6 +2,10 @@ package cn.tolim.brainid.communal.authentication.core.session.impl;
 
 import cn.tolim.brainid.communal.authentication.core.SignPrincipal;
 import cn.tolim.brainid.communal.authentication.core.session.Session;
+import cn.tolim.brainid.communal.authentication.core.session.policy.SessionPolicyProvider;
+import cn.tolim.brainid.communal.authentication.core.session.policy.SessionPolicyRecord;
+import cn.tolim.brainid.communal.authentication.core.session.policy.SessionPolicyStore;
+import cn.tolim.brainid.communal.core.util.bean.ObjectTransformer;
 import cn.tolim.brainid.communal.data.history.entity.HistoryLogin;
 import cn.tolim.brainid.communal.data.idm.entity.UserInfo;
 import cn.tolim.brainid.communal.datasource.cache.redis.RedisConnection;
@@ -11,11 +15,17 @@ import org.mockito.ArgumentCaptor;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.jdbc.core.RowMapper;
 import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
+import redis.clients.jedis.Jedis;
 
+import java.time.Instant;
+import java.time.LocalDateTime;
 import java.util.List;
+import java.util.Optional;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.anyDouble;
+import static org.mockito.ArgumentMatchers.anyInt;
 import static org.mockito.ArgumentMatchers.contains;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.atLeastOnce;
@@ -32,6 +42,7 @@ class SessionManagerImplTest {
         RedisConnectionFactory connectionFactory = mock(RedisConnectionFactory.class);
         RedisConnection connection = mock(RedisConnection.class);
         when(connectionFactory.getConnection()).thenReturn(connection);
+        when(connectionFactory.open()).thenReturn(mock(Jedis.class));
         SessionManagerImpl writer = new SessionManagerImpl(
                 2, jdbcTemplate, connectionFactory, 60);
         Session session = new Session("session-1");
@@ -105,7 +116,6 @@ class SessionManagerImplTest {
         assertThat(manager.get("bob-session")).isSameAs(bob);
     }
 
-
     @Test
     void refreshReturnsNullWhenTheSessionIsMissing() {
         JdbcTemplate jdbcTemplate = emptyHistoryJdbcTemplate();
@@ -131,6 +141,7 @@ class SessionManagerImplTest {
         UserInfo userInfo = new UserInfo();
         userInfo.setId(userId);
         userInfo.setUsername(username);
+        userInfo.setInstId("inst-1");
         SignPrincipal principal = new SignPrincipal(userInfo);
         principal.setSessionId(sessionId);
         UsernamePasswordAuthenticationToken authentication =
@@ -159,5 +170,120 @@ class SessionManagerImplTest {
                 contains("update brainid_history_login set logouttime"),
                 any(Object[].class),
                 any(int[].class));
+    }
+
+    @Test
+    void evictsTheOldestSessionWhenTheConcurrencyLimitIsReached() {
+        JdbcTemplate jdbcTemplate = emptyHistoryJdbcTemplate();
+        SessionManagerImpl manager = new SessionManagerImpl(
+                0, jdbcTemplate, null, 60, policyProvider(1));
+        Session oldest = session("session-1", "user-1", "alice");
+        oldest.setStartTimestamp(LocalDateTime.now().minusMinutes(10));
+        Session newest = session("session-2", "user-1", "alice");
+        newest.setStartTimestamp(LocalDateTime.now().minusMinutes(5));
+
+        manager.create("session-1", oldest);
+        manager.create("session-2", newest);
+
+        assertThat(manager.get("session-1")).isNull();
+        assertThat(manager.get("session-2")).isSameAs(newest);
+        verify(jdbcTemplate).update(
+                contains("update brainid_history_login set logouttime"),
+                any(Object[].class),
+                any(int[].class));
+    }
+
+    @Test
+    void keepsAllSessionsWithinTheConcurrencyLimit() {
+        JdbcTemplate jdbcTemplate = emptyHistoryJdbcTemplate();
+        SessionManagerImpl manager = new SessionManagerImpl(
+                0, jdbcTemplate, null, 60, policyProvider(2));
+        Session first = session("session-1", "user-1", "alice");
+        Session second = session("session-2", "user-1", "alice");
+
+        manager.create("session-1", first);
+        manager.create("session-2", second);
+
+        assertThat(manager.get("session-1")).isSameAs(first);
+        assertThat(manager.get("session-2")).isSameAs(second);
+    }
+
+    @Test
+    void getRejectsAnIdleExpiredSessionAndEndsIt() {
+        JdbcTemplate jdbcTemplate = emptyHistoryJdbcTemplate();
+        SessionManagerImpl manager = new SessionManagerImpl(
+                0, jdbcTemplate, null, 60);
+        Session session = session("session-1", "user-1", "alice");
+        session.setLastAccessTime(LocalDateTime.now().minusHours(2));
+        manager.create("session-1", session);
+
+        assertThat(manager.get("session-1")).isNull();
+        assertThat(manager.get("session-1")).isNull();
+        verify(jdbcTemplate).update(
+                contains("update brainid_history_login set logouttime"),
+                any(Object[].class),
+                any(int[].class));
+    }
+
+    @Test
+    void getRejectsASessionPastTheAbsoluteTimeLimit() {
+        JdbcTemplate jdbcTemplate = emptyHistoryJdbcTemplate();
+        SessionManagerImpl manager = new SessionManagerImpl(
+                0, jdbcTemplate, null, 60);
+        Session session = session("session-1", "user-1", "alice");
+        session.setStartTimestamp(LocalDateTime.now().minusHours(9));
+        manager.create("session-1", session);
+
+        assertThat(manager.get("session-1")).isNull();
+    }
+
+    @Test
+    void refreshRejectsAnIdleExpiredSession() {
+        JdbcTemplate jdbcTemplate = emptyHistoryJdbcTemplate();
+        SessionManagerImpl manager = new SessionManagerImpl(
+                0, jdbcTemplate, null, 60);
+        Session session = session("session-1", "user-1", "alice");
+        session.setLastAccessTime(LocalDateTime.now().minusHours(2));
+        manager.create("session-1", session);
+
+        assertThat(manager.refresh("session-1")).isNull();
+        assertThat(manager.get("session-1")).isNull();
+    }
+
+    @Test
+    void redisPersistenceUsesTheSharedUserIndexForTheConcurrencyLimit() {
+        JdbcTemplate jdbcTemplate = emptyHistoryJdbcTemplate();
+        RedisConnectionFactory connectionFactory = mock(RedisConnectionFactory.class);
+        RedisConnection connection = mock(RedisConnection.class);
+        Jedis jedis = mock(Jedis.class);
+        when(connectionFactory.getConnection()).thenReturn(connection);
+        when(connectionFactory.open()).thenReturn(jedis);
+        Session existing = session("session-1", "user-1", "alice");
+        existing.setStartTimestamp(LocalDateTime.now().minusMinutes(10));
+        when(jedis.zrange("brainid:session:user:user-1", 0, -1))
+                .thenReturn(List.of("session-1"));
+        when(jedis.get("brainid:session:session-1"))
+                .thenReturn(ObjectTransformer.serialize(existing));
+        when(connection.getObject("brainid:session:session-1")).thenReturn(existing);
+        SessionManagerImpl manager = new SessionManagerImpl(
+                2, jdbcTemplate, connectionFactory, 60, policyProvider(1));
+        Session newest = session("session-2", "user-1", "alice");
+
+        manager.create("session-2", newest);
+
+        verify(jedis).zadd(eq("brainid:session:user:user-1"), anyDouble(), eq("session-2"));
+        verify(jedis).zrem("brainid:session:user:user-1", "session-1");
+        verify(jdbcTemplate).update(
+                contains("update brainid_history_login set logouttime"),
+                any(Object[].class),
+                any(int[].class));
+    }
+
+    private SessionPolicyProvider policyProvider(int maxConcurrent) {
+        SessionPolicyStore store = mock(SessionPolicyStore.class);
+        when(store.findActive("inst-1")).thenReturn(Optional.of(new SessionPolicyRecord(
+                "policy-1", "inst-1", maxConcurrent, 1800, 28800, 1, "admin",
+                Instant.EPOCH, null, null)));
+        return new SessionPolicyProvider(store, 5, 1800, 28800);
     }
 }

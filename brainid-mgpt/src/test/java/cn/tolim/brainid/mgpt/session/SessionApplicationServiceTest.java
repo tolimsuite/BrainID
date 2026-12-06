@@ -2,6 +2,7 @@ package cn.tolim.brainid.mgpt.session;
 
 import cn.tolim.brainid.mgpt.support.AdminDtoMapper;
 import cn.tolim.brainid.communal.authentication.core.session.SessionManager;
+import cn.tolim.brainid.communal.authentication.core.session.policy.SessionPolicyProvider;
 import cn.tolim.brainid.communal.core.error.NotFoundException;
 import cn.tolim.brainid.communal.data.history.entity.HistoryLogin;
 import cn.tolim.brainid.communal.data.history.service.HistoryLoginService;
@@ -37,7 +38,8 @@ class SessionApplicationServiceTest {
                 sessionManager,
                 new AdminDtoMapper(JsonMapper.builder()
                         .disable(DeserializationFeature.FAIL_ON_UNKNOWN_PROPERTIES)
-                        .build()));
+                        .build()),
+                mock(SessionPolicyProvider.class));
         currentUser = new UserInfo();
         currentUser.setId("admin-1");
         currentUser.setUsername("admin");

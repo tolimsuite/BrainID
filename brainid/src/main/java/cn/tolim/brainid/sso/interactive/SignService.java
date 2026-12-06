@@ -34,9 +34,13 @@ import cn.tolim.brainid.communal.data.organization.service.OrganizationsService;
 import cn.tolim.brainid.communal.data.risk.LoginRiskService;
 import cn.tolim.brainid.communal.data.social.entity.SocialsProvider;
 import cn.tolim.brainid.communal.data.social.entity.SocialsProviderLogin;
+import cn.tolim.brainid.sso.accounts.AccountSelectionService;
+import cn.tolim.brainid.sso.devicetrust.DeviceTrustProperties;
+import cn.tolim.brainid.sso.devicetrust.DeviceTrustService;
 import jakarta.servlet.http.Cookie;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
+import jakarta.servlet.http.HttpSession;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Value;
@@ -75,6 +79,8 @@ public class SignService {
     private static final int ORG_RESOLVE_MAX_LOOKUPS = 20;
     private static final int ORG_RESOLVE_WINDOW_SECONDS = 60;
     private static final String REMEMBER_ME_COOKIE = "BRAINID_REMEMBER_ME";
+    private static final String DEVICE_TRUST_MESSAGE =
+            "The device is not trusted for this account";
 
     private final AuthTokenService authTokenService;
     private final ApplicationConfig applicationConfig;
@@ -90,6 +96,9 @@ public class SignService {
     private final LoginRiskService loginRiskService;
     private final OrgDomainService orgDomainService;
     private final OrganizationsService organizationsService;
+    private final AccountSelectionService accountSelectionService;
+    private final DeviceTrustService deviceTrustService;
+    private final DeviceTrustProperties deviceTrustProperties;
     private final boolean orgRoutingEnforce;
 
     public SignService(AuthTokenService authTokenService,
@@ -106,6 +115,9 @@ public class SignService {
                        LoginRiskService loginRiskService,
                        OrgDomainService orgDomainService,
                        OrganizationsService organizationsService,
+                       AccountSelectionService accountSelectionService,
+                       DeviceTrustService deviceTrustService,
+                       DeviceTrustProperties deviceTrustProperties,
                        @Value("${brainid.login.org-routing.enforce:false}")
                        boolean orgRoutingEnforce) {
         this.authTokenService = authTokenService;
@@ -122,6 +134,9 @@ public class SignService {
         this.loginRiskService = loginRiskService;
         this.orgDomainService = orgDomainService;
         this.organizationsService = organizationsService;
+        this.accountSelectionService = accountSelectionService;
+        this.deviceTrustService = deviceTrustService;
+        this.deviceTrustProperties = deviceTrustProperties;
         this.orgRoutingEnforce = orgRoutingEnforce;
     }
 
@@ -175,6 +190,9 @@ public class SignService {
             if (route.rejected()) {
                 return SignViews.Envelope.failure(ORG_MISMATCH_MESSAGE);
             }
+            if (authentication != null && !deviceTrusted(authentication)) {
+                return SignViews.Envelope.failure(DEVICE_TRUST_MESSAGE);
+            }
             return authenticated(authentication, request.remeberMe(), route.orgId());
         } catch (AuthenticationException exception) {
             return SignViews.Envelope.failure(exception.getMessage());
@@ -193,7 +211,7 @@ public class SignService {
         }
         String requiredInstId = StringUtils.hasText(instId) ? instId : currentInstId();
         OrgDomain mapping = StringUtils.hasText(requiredInstId)
-                ? orgDomainService.resolveVerifiedDomain(requiredInstId, email).orElse(null)
+                ? orgDomainService.resolveDomain(requiredInstId, email).orElse(null)
                 : null;
         if (mapping == null) {
             throw new NotFoundException("ORG_DOMAIN_NOT_FOUND",
@@ -222,7 +240,7 @@ public class SignService {
         if (!StringUtils.hasText(instId)) {
             return null;
         }
-        return orgDomainService.resolveVerifiedDomain(instId, account)
+        return orgDomainService.resolveDomain(instId, account)
                 .map(OrgDomain::orgId)
                 .orElse(null);
     }
@@ -250,6 +268,23 @@ public class SignService {
                 : null;
         loginRiskService.enforceSignIn(riskUser, WebContext.getRequestIpAddress(),
                 WebContext.getRequest().getHeader(HttpHeaders.USER_AGENT));
+    }
+
+    private boolean deviceTrusted(Authentication authentication) {
+        if (!deviceTrustProperties.enforce()) {
+            return true;
+        }
+        UserInfo user = principalUser(authentication);
+        String deviceId = readCookie(WebContext.getRequest(), deviceTrustProperties.cookieName());
+        return user != null
+                && StringUtils.hasText(deviceId)
+                && deviceTrustService.isTrusted(user.getInstId(), user.getId(), deviceId);
+    }
+
+    private static UserInfo principalUser(Authentication authentication) {
+        // A principal without user details cannot prove the device binding, so the check fails closed.
+        return authentication.getPrincipal() instanceof SignPrincipal principal
+                ? principal.getUserInfo() : null;
     }
 
     public SignViews.Envelope<SignViews.Token> completeTwoFactor(SignViews.LoginRequest request) {
@@ -449,6 +484,9 @@ public class SignService {
             }
         }
         String orgId = resolvedOrgId == null ? userOrganizationId(authentication) : resolvedOrgId;
+        if (!pendingTwoFactor) {
+            accountSelectionService.register(authentication);
+        }
         return SignViews.Envelope.success(viewToken(authJwt, orgId));
     }
 
@@ -474,6 +512,7 @@ public class SignService {
             Authentication authentication = authenticationProvider.createOnlineTicket(credential, user);
             String refreshed = remeberMeManager.updateRemeberMe(rememberMe);
             writeRememberMeCookie(refreshed);
+            accountSelectionService.register(authentication);
             return SignViews.Envelope.success(viewToken(
                     authTokenService.genAuthJwt(authentication), user.getOrgId()));
         } catch (ParseException exception) {
@@ -523,6 +562,18 @@ public class SignService {
         } catch (RuntimeException exception) {
             _logger.warn("Failed to remove the remember-me record", exception);
         }
+    }
+
+    public void forgetAccount(HttpServletRequest request) {
+        HttpSession httpSession = request.getSession(false);
+        Authentication authentication = httpSession == null
+                ? null
+                : (Authentication) httpSession.getAttribute(WebConstants.AUTHENTICATION);
+        accountSelectionService.forget(request, authentication);
+    }
+
+    public void registerAccount(Authentication authentication) {
+        accountSelectionService.register(authentication);
     }
 
     private boolean isRememberMe(String value) {

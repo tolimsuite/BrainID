@@ -13,12 +13,16 @@ import org.slf4j.LoggerFactory;
 import redis.clients.jedis.Jedis;
 
 import java.time.LocalDateTime;
+import java.time.ZoneOffset;
+import java.util.ArrayList;
 import java.util.List;
 
 public class RedisSessionManager implements SessionManager {
     public static final String PREFIX = "brainid:session:";
     public static final String PREFIX_TWOFACTOR = "brainid:session:twofactor:%s";
+    public static final String PREFIX_USER_INDEX = "brainid:session:user:";
     private static final Logger _logger = LoggerFactory.getLogger(RedisSessionManager.class);
+    private static final int USER_INDEX_TTL_SECONDS = 30 * 24 * 60 * 60;
     protected int validitySeconds = 60 * 30;
     int twoFactorValidity = 10 * 60;
     RedisConnectionFactory connectionFactory;
@@ -54,6 +58,7 @@ public class RedisSessionManager implements SessionManager {
         _logger.trace("close conn ...");
         conn.close();
         _logger.trace("close conn successful .");
+        registerUserIndex(session);
     }
 
     @Override
@@ -63,6 +68,7 @@ public class RedisSessionManager implements SessionManager {
         conn.delete(getKey(sessionId));
         conn.delete(RedisRefreshTokenRegistry.KEY_PREFIX + sessionId);
         conn.close();
+        removeUserIndex(ticket);
         return ticket;
     }
 
@@ -109,6 +115,50 @@ public class RedisSessionManager implements SessionManager {
     @Override
     public List<HistoryLogin> querySessions(Integer category) {
         return List.of();
+    }
+
+    public String formatUserIndexKey(String userId) {
+        return PREFIX_USER_INDEX + userId;
+    }
+
+    @Override
+    public List<Session> activeSessions(String userId) {
+        List<Session> sessions = new ArrayList<>();
+        try (Jedis jedis = connectionFactory.open()) {
+            String indexKey = formatUserIndexKey(userId);
+            for (String sessionId : jedis.zrange(indexKey, 0, -1)) {
+                Session session = readSession(jedis, getKey(sessionId));
+                if (session == null) {
+                    jedis.zrem(indexKey, sessionId);
+                } else {
+                    sessions.add(session);
+                }
+            }
+        }
+        return sessions;
+    }
+
+    private void registerUserIndex(Session session) {
+        String userId = session.getUserId();
+        if (userId == null) {
+            return;
+        }
+        try (Jedis jedis = connectionFactory.open()) {
+            String indexKey = formatUserIndexKey(userId);
+            jedis.zadd(indexKey, session.getStartTimestamp().toInstant(ZoneOffset.UTC).toEpochMilli(),
+                    session.getId());
+            jedis.expire(indexKey, USER_INDEX_TTL_SECONDS);
+        }
+    }
+
+    private void removeUserIndex(Session session) {
+        String userId = session == null ? null : session.getUserId();
+        if (userId == null) {
+            return;
+        }
+        try (Jedis jedis = connectionFactory.open()) {
+            jedis.zrem(formatUserIndexKey(userId), session.getId());
+        }
     }
 
     @Override

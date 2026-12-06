@@ -15,6 +15,7 @@ import cn.tolim.brainid.communal.protocol.oauth20.provider.AuthorizationRequest;
 import cn.tolim.brainid.communal.protocol.oauth20.provider.ClientDetailsService;
 import cn.tolim.brainid.communal.protocol.oauth20.provider.endpoint.AuthorizationEndpoint;
 import io.swagger.v3.oas.annotations.Operation;
+import io.swagger.v3.oas.annotations.security.SecurityRequirement;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import org.springframework.beans.factory.annotation.Qualifier;
 import org.springframework.web.bind.annotation.GetMapping;
@@ -30,6 +31,7 @@ import java.util.List;
 import java.util.Map;
 
 @Tag(name = "UC个人中心")
+@SecurityRequirement(name = "bearerAuth")
 @RestController
 @RequestMapping(ApiVersion.PREFIX + "/uc/oauth/approval")
 public class UcApprovalController {
@@ -83,6 +85,7 @@ public class UcApprovalController {
                 client.getApprovalPrompt());
     }
 
+    @Operation(summary = "提交 OAuth2 授权确认结果")
     @PostMapping("/{oauthApproval}")
     public String submit(@PathVariable String oauthApproval,
                          @RequestBody UcViews.ApprovalSubmit body,

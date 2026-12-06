@@ -101,6 +101,13 @@ public class Session implements Serializable {
         return null;
     }
 
+    public String getInstId() {
+        if (authentication != null && authentication.getPrincipal() instanceof SignPrincipal principal) {
+            return principal.getInstId();
+        }
+        return null;
+    }
+
     public void visited(VisitedDto visited) {
         this.visited.put(visited.getAppId(), visited);
     }

@@ -12,6 +12,7 @@ import cn.tolim.brainid.communal.data.history.service.HistoryLoginService;
 import cn.tolim.brainid.communal.data.idm.entity.Groups;
 import cn.tolim.brainid.communal.data.idm.entity.UserInfo;
 import cn.tolim.brainid.communal.data.idm.service.UserInfoService;
+import cn.tolim.brainid.communal.data.permissions.RoleGrantQuery;
 import cn.tolim.brainid.communal.web.ip.IpLocationParser;
 import cn.tolim.brainid.communal.web.ip.Region;
 import org.slf4j.Logger;
@@ -19,8 +20,10 @@ import org.slf4j.LoggerFactory;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.security.core.Authentication;
 import org.springframework.security.core.GrantedAuthority;
+import org.springframework.security.core.authority.SimpleGrantedAuthority;
 
 import java.util.Date;
+import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Set;
 
@@ -72,7 +75,18 @@ public abstract class AbstractAuthenticationRealm {
     }
 
     public Set<GrantedAuthority> grantAuthority(UserInfo userInfo) {
-        return loginService.grantAuthority(userInfo);
+        Set<GrantedAuthority> grantedAuthority =
+                new LinkedHashSet<>(loginService.grantAuthority(userInfo));
+        // Group-granted roles must join the final authority set that consoles and tokens carry.
+        for (RoleGrantQuery.RoleGrant role : RoleGrantQuery.grantedRoles(
+                jdbcTemplate, userInfo.getInstId(), userInfo.getId())) {
+            grantedAuthority.add(new SimpleGrantedAuthority(role.id()));
+            if (role.roleCode() != null && role.roleCode().startsWith("ROLE_")) {
+                grantedAuthority.add(new SimpleGrantedAuthority(role.roleCode()));
+            }
+        }
+        _logger.debug("Granted authority : {}", grantedAuthority);
+        return grantedAuthority;
     }
 
     public Set<GrantedAuthority> queryAuthorizedApps(

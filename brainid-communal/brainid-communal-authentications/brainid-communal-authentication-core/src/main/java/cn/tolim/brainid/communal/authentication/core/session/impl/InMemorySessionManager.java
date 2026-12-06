@@ -98,6 +98,13 @@ public class InMemorySessionManager implements SessionManager {
     }
 
     @Override
+    public List<Session> activeSessions(String userId) {
+        return sessionStore.asMap().values().stream()
+                .filter(session -> userId.equals(session.getUserId()))
+                .toList();
+    }
+
+    @Override
     public void terminate(String sessionId, String userId, String username) {
         sessionStore.invalidate(sessionId);
         sessionTwoFactorStore.invalidate(sessionId);

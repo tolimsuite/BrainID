@@ -1,5 +1,10 @@
 package cn.tolim.brainid.mgpt.session;
 
+import jakarta.validation.constraints.Max;
+import jakarta.validation.constraints.Min;
+import jakarta.validation.constraints.NotNull;
+
+import java.time.Instant;
 import java.util.Date;
 
 public final class SessionViews {
@@ -61,5 +66,31 @@ public final class SessionViews {
             int sessionStatus,
             String instId,
             String instName) {
+    }
+
+    public record SessionPolicyView(
+            String id,
+            int maxConcurrent,
+            long idleTimeoutSeconds,
+            long absoluteTimeoutSeconds,
+            int status,
+            String createdBy,
+            Instant createdDate,
+            String modifiedBy,
+            Instant modifiedDate) {
+    }
+
+    public record SessionPolicyRequest(
+            @NotNull @Min(1) @Max(1000) Integer maxConcurrent,
+            @NotNull @Min(60) @Max(86400) Integer idleTimeoutSeconds,
+            @NotNull @Min(60) @Max(2592000) Integer absoluteTimeoutSeconds,
+            @Min(0) @Max(1) Integer status) {
+    }
+
+    public record SessionPolicySummary(
+            int maxConcurrent,
+            long idleTimeoutSeconds,
+            long absoluteTimeoutSeconds,
+            boolean overridden) {
     }
 }
