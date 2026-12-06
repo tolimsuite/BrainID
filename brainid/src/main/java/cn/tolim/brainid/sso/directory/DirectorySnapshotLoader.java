@@ -14,13 +14,14 @@ public class DirectorySnapshotLoader {
 
     static final String USERS_SQL = """
             select username, displayname, familyname, givenname, email, mobile,
-                   workphonenumber, employeenumber, jobtitle, department, organization, password
+                   workphonenumber, employeenumber, jobtitle, department, organization, password,
+                   status
             from brainid_userinfo
             where instid = ?
             """;
 
     static final String GROUPS_SQL = """
-            select id, groupcode, groupname, description
+            select id, groupcode, groupname, description, category
             from brainid_groups
             where instid = ?
             """;
@@ -33,7 +34,7 @@ public class DirectorySnapshotLoader {
             """;
 
     static final String ORGANIZATIONS_SQL = """
-            select orgcode, orgname, description
+            select orgcode, orgname, description, parentcode
             from brainid_organizations
             where instid = ?
             """;
@@ -55,7 +56,8 @@ public class DirectorySnapshotLoader {
                         resultSet.getString("groupcode"),
                         resultSet.getString("groupname"),
                         resultSet.getString("description"),
-                        membersByGroup.getOrDefault(resultSet.getString("id"), List.of())),
+                        membersByGroup.getOrDefault(resultSet.getString("id"), List.of()),
+                        resultSet.getString("category")),
                 instId);
         List<DirectoryUser> users = jdbcTemplate.query(USERS_SQL, (resultSet, rowNumber) ->
                 new DirectoryUser(
@@ -70,12 +72,14 @@ public class DirectorySnapshotLoader {
                         resultSet.getString("jobtitle"),
                         resultSet.getString("department"),
                         resultSet.getString("organization"),
-                        resultSet.getString("password")), instId);
+                        resultSet.getString("password"),
+                        resultSet.getInt("status")), instId);
         List<DirectoryOrganization> organizations = jdbcTemplate.query(ORGANIZATIONS_SQL,
                 (resultSet, rowNumber) -> new DirectoryOrganization(
                         resultSet.getString("orgcode"),
                         resultSet.getString("orgname"),
-                        resultSet.getString("description")), instId);
+                        resultSet.getString("description"),
+                        resultSet.getString("parentcode")), instId);
         return new DirectorySnapshot(users, groups, organizations);
     }
 }

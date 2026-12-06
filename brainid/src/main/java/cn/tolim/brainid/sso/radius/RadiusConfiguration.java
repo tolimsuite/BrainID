@@ -1,5 +1,9 @@
 package cn.tolim.brainid.sso.radius;
 
+import cn.tolim.brainid.communal.data.radius.JdbcRadiusAccountingRepository;
+import cn.tolim.brainid.communal.data.radius.JdbcRadiusClientRepository;
+import cn.tolim.brainid.communal.data.radius.RadiusAccountingRepository;
+import cn.tolim.brainid.communal.data.radius.RadiusClientRepository;
 import org.apache.commons.lang3.StringUtils;
 import org.springframework.beans.factory.annotation.Qualifier;
 import org.springframework.beans.factory.annotation.Value;
@@ -14,9 +18,9 @@ import java.net.DatagramSocket;
 import java.net.InetAddress;
 import java.net.SocketException;
 import java.net.UnknownHostException;
+import java.nio.charset.StandardCharsets;
 import java.util.Arrays;
 import java.util.List;
-import java.nio.charset.StandardCharsets;
 
 @Configuration(proxyBeanMethods = false)
 @ConditionalOnProperty(prefix = "brainid.radius", name = "enabled", havingValue = "true")
@@ -52,6 +56,18 @@ public class RadiusConfiguration {
     }
 
     @Bean
+    RadiusClientRepository radiusClientRepository(JdbcTemplate jdbcTemplate) {
+        return new JdbcRadiusClientRepository(jdbcTemplate);
+    }
+
+    @Bean
+    RadiusAccountingRepository radiusAccountingRepository(
+            JdbcTemplate jdbcTemplate,
+            @Value("${brainid.radius.inst-id:}") String instId) {
+        return new JdbcRadiusAccountingRepository(jdbcTemplate, instId);
+    }
+
+    @Bean
     RadiusClientFilter radiusClientFilter(
             @Value("${brainid.radius.allowed-clients:}") String allowedClients) {
         List<String> subnets = Arrays.stream(allowedClients.split(","))
@@ -66,31 +82,53 @@ public class RadiusConfiguration {
     }
 
     @Bean
+    RadiusClientSecrets radiusClientSecrets(
+            RadiusClientRepository radiusClientRepository,
+            RadiusClientFilter radiusClientFilter,
+            @Value("${brainid.radius.inst-id:}") String instId,
+            @Value("${brainid.radius.shared-secret:}") String sharedSecret,
+            @Value("${brainid.radius.client-secret-key:}") String clientSecretKey) {
+        return new RadiusClientSecrets(radiusClientRepository.findActive(instId),
+                radiusClientFilter, secret(sharedSecret), clientSecretKey);
+    }
+
+    @Bean
+    RadiusReplyAttributes radiusReplyAttributes(
+            @Value("${brainid.radius.session-timeout-seconds:0}") long sessionTimeoutSeconds,
+            @Value("${brainid.radius.filter-id:}") String filterId,
+            @Value("${brainid.radius.reply-message:}") String replyMessage) {
+        return new RadiusReplyAttributes(sessionTimeoutSeconds, filterId, replyMessage);
+    }
+
+    @Bean
     RadiusAuthenticator radiusAuthenticator(
             @Qualifier("passwordEncoder") PasswordEncoder passwordEncoder,
             RadiusUserDirectory radiusUserDirectory,
+            RadiusDigest radiusDigest,
             @Value("${brainid.radius.inst-id:}") String instId) {
         if (StringUtils.isBlank(instId)) {
             throw new IllegalStateException(
                     "brainid.radius.inst-id is required when brainid.radius.enabled=true");
         }
-        return new RadiusAuthenticator(passwordEncoder, radiusUserDirectory, instId);
+        return new RadiusAuthenticator(passwordEncoder, radiusUserDirectory, radiusDigest, instId);
     }
 
     @Bean(destroyMethod = "stop")
     RadiusServer radiusServer(
             @Value("${brainid.radius.address:127.0.0.1}") String address,
             @Value("${brainid.radius.port:1812}") int port,
-            @Value("${brainid.radius.shared-secret:}") String sharedSecret,
+            RadiusClientSecrets radiusClientSecrets,
             RadiusPapCipher radiusPapCipher,
             RadiusMessageAuthenticator radiusMessageAuthenticator,
             RadiusResponseAuthenticator radiusResponseAuthenticator,
             RadiusAuthenticator radiusAuthenticator,
-            RadiusClientFilter radiusClientFilter,
-            RadiusStatusService radiusStatusService) {
-        RadiusServer server = new RadiusServer(bind(address, port), secret(sharedSecret),
+            RadiusStatusService radiusStatusService,
+            RadiusAccountingRepository radiusAccountingRepository,
+            RadiusReplyAttributes radiusReplyAttributes) {
+        RadiusServer server = new RadiusServer(bind(address, port), radiusClientSecrets,
                 radiusPapCipher, radiusMessageAuthenticator, radiusResponseAuthenticator,
-                radiusAuthenticator, radiusClientFilter, radiusStatusService);
+                radiusAuthenticator, radiusStatusService, radiusAccountingRepository,
+                radiusReplyAttributes);
         server.start();
         return server;
     }

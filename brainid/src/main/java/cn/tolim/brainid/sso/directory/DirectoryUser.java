@@ -12,5 +12,6 @@ public record DirectoryUser(
         String title,
         String department,
         String organization,
-        String password) {
+        String password,
+        int status) {
 }

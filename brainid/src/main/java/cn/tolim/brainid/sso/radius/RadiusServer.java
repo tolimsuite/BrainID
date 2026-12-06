@@ -1,5 +1,6 @@
 package cn.tolim.brainid.sso.radius;
 
+import cn.tolim.brainid.communal.data.radius.RadiusAccountingRepository;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.security.core.AuthenticationException;
@@ -8,42 +9,50 @@ import java.io.IOException;
 import java.net.DatagramPacket;
 import java.net.DatagramSocket;
 import java.nio.charset.StandardCharsets;
+import java.time.Instant;
+import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
+import java.util.Optional;
 
 public final class RadiusServer {
 
     private static final Logger LOGGER = LoggerFactory.getLogger(RadiusServer.class);
     private static final byte[] REJECT_MESSAGE =
             "Access denied".getBytes(StandardCharsets.UTF_8);
+    private static final byte[] STATUS_MESSAGE =
+            "RADIUS server is alive".getBytes(StandardCharsets.UTF_8);
 
     private final DatagramSocket socket;
-    private final byte[] sharedSecret;
+    private final RadiusClientSecrets clientSecrets;
     private final RadiusPacketCodec codec = new RadiusPacketCodec();
     private final RadiusPapCipher papCipher;
     private final RadiusMessageAuthenticator messageAuthenticator;
     private final RadiusResponseAuthenticator responseAuthenticator;
     private final RadiusAuthenticator authenticator;
-    private final RadiusClientFilter clientFilter;
     private final RadiusStatusService statusService;
+    private final RadiusAccountingRepository accountingRepository;
+    private final RadiusReplyAttributes replyAttributes;
     private volatile boolean running;
 
     public RadiusServer(DatagramSocket socket,
-                        byte[] sharedSecret,
+                        RadiusClientSecrets clientSecrets,
                         RadiusPapCipher papCipher,
                         RadiusMessageAuthenticator messageAuthenticator,
                         RadiusResponseAuthenticator responseAuthenticator,
                         RadiusAuthenticator authenticator,
-                        RadiusClientFilter clientFilter,
-                        RadiusStatusService statusService) {
+                        RadiusStatusService statusService,
+                        RadiusAccountingRepository accountingRepository,
+                        RadiusReplyAttributes replyAttributes) {
         this.socket = socket;
-        this.sharedSecret = sharedSecret.clone();
+        this.clientSecrets = clientSecrets;
         this.papCipher = papCipher;
         this.messageAuthenticator = messageAuthenticator;
         this.responseAuthenticator = responseAuthenticator;
         this.authenticator = authenticator;
-        this.clientFilter = clientFilter;
         this.statusService = statusService;
+        this.accountingRepository = accountingRepository;
+        this.replyAttributes = replyAttributes;
     }
 
     public void start() {
@@ -82,10 +91,11 @@ public final class RadiusServer {
     }
 
     private void handle(DatagramPacket datagram) {
-        if (!clientFilter.allows(datagram.getAddress().getHostAddress())) {
+        String clientAddress = datagram.getAddress().getHostAddress();
+        Optional<byte[]> secret = clientSecrets.secretFor(clientAddress);
+        if (secret.isEmpty()) {
             statusService.recordRejected();
-            LOGGER.warn("RADIUS request rejected from a non-allowed client: {}",
-                    datagram.getAddress().getHostAddress());
+            LOGGER.warn("RADIUS request rejected from a non-allowed client: {}", clientAddress);
             return;
         }
         byte[] payload = Arrays.copyOfRange(datagram.getData(),
@@ -102,58 +112,126 @@ public final class RadiusServer {
             return;
         }
         switch (request.code()) {
-            case RadiusProtocol.ACCESS_REQUEST -> access(payload, request, datagram);
+            case RadiusProtocol.ACCESS_REQUEST -> access(payload, request, datagram, secret.get());
             case RadiusProtocol.ACCOUNTING_REQUEST ->
-                    accounting(payload, request, datagram);
+                    accounting(payload, request, datagram, secret.get());
+            case RadiusProtocol.STATUS_SERVER ->
+                    statusServer(payload, request, datagram, secret.get());
             default -> statusService.recordMalformed();
         }
     }
 
-    private void access(byte[] payload, RadiusPacket request, DatagramPacket datagram) {
+    private void access(byte[] payload, RadiusPacket request, DatagramPacket datagram,
+                        byte[] secret) {
         statusService.recordRequest();
-        if (!messageAuthenticatorValid(payload, request)) {
+        if (!messageAuthenticatorValid(payload, request, secret)) {
             statusService.recordMalformed();
             return;
         }
         List<RadiusAttribute> userNames = request.attributes(RadiusProtocol.ATTRIBUTE_USER_NAME);
         List<RadiusAttribute> passwords =
                 request.attributes(RadiusProtocol.ATTRIBUTE_USER_PASSWORD);
-        if (userNames.isEmpty() || passwords.isEmpty()) {
-            reject(request, datagram);
+        List<RadiusAttribute> chapPasswords =
+                request.attributes(RadiusProtocol.ATTRIBUTE_CHAP_PASSWORD);
+        if (userNames.isEmpty() || (passwords.isEmpty() && chapPasswords.isEmpty())) {
+            reject(request, datagram, secret);
             return;
         }
         String username = new String(userNames.get(0).value(), StandardCharsets.UTF_8);
+        if (!passwords.isEmpty()) {
+            if (!authenticatePap(username, passwords.get(0), request, secret)) {
+                reject(request, datagram, secret);
+                return;
+            }
+        } else if (!authenticateChap(username, chapPasswords.get(0), request)) {
+            reject(request, datagram, secret);
+            return;
+        }
+        statusService.recordAccepted();
+        send(responseAuthenticator.sign(secret, RadiusProtocol.ACCESS_ACCEPT,
+                request.identifier(), request.authenticator(),
+                replyAttributes.accessAccept()), datagram);
+    }
+
+    private boolean authenticatePap(String username, RadiusAttribute password,
+                                    RadiusPacket request, byte[] secret) {
         byte[] clearPassword;
         try {
-            clearPassword = papCipher.decrypt(sharedSecret, request.authenticator(),
-                    passwords.get(0).value());
+            clearPassword = papCipher.decrypt(secret, request.authenticator(), password.value());
         } catch (RadiusPacketFormatException exception) {
-            reject(request, datagram);
-            return;
+            return false;
         }
         try {
             authenticator.authenticate(username, clearPassword);
+            return true;
         } catch (AuthenticationException exception) {
-            reject(request, datagram);
-            return;
+            return false;
         } finally {
             Arrays.fill(clearPassword, (byte) 0);
         }
-        statusService.recordAccepted();
-        send(responseAuthenticator.sign(sharedSecret, RadiusProtocol.ACCESS_ACCEPT,
-                request.identifier(), request.authenticator(), List.of()), datagram);
     }
 
-    private void accounting(byte[] payload, RadiusPacket request, DatagramPacket datagram) {
-        if (!messageAuthenticatorValid(payload, request)) {
+    private boolean authenticateChap(String username, RadiusAttribute chapPassword,
+                                     RadiusPacket request) {
+        byte[] challenge = chapChallenge(request);
+        try {
+            authenticator.authenticateChap(username, chapPassword.value(), challenge);
+            return true;
+        } catch (AuthenticationException exception) {
+            return false;
+        }
+    }
+
+    private byte[] chapChallenge(RadiusPacket request) {
+        List<RadiusAttribute> attributes =
+                request.attributes(RadiusProtocol.ATTRIBUTE_CHAP_CHALLENGE);
+        if (attributes.isEmpty() || attributes.get(0).value().length == 0) {
+            // RFC 2865 section 2.2 uses the Request Authenticator when no CHAP-Challenge is sent.
+            return request.authenticator();
+        }
+        return attributes.get(0).value();
+    }
+
+    private void accounting(byte[] payload, RadiusPacket request, DatagramPacket datagram,
+                            byte[] secret) {
+        if (!messageAuthenticatorValid(payload, request, secret)) {
             statusService.recordMalformed();
             return;
         }
-        send(responseAuthenticator.sign(sharedSecret, RadiusProtocol.ACCOUNTING_RESPONSE,
+        RadiusAccountingEvents.parse(request, Instant.now(), datagram.getAddress())
+                .ifPresent(accountingRepository::save);
+        send(responseAuthenticator.sign(secret, RadiusProtocol.ACCOUNTING_RESPONSE,
                 request.identifier(), request.authenticator(), List.of()), datagram);
     }
 
-    private boolean messageAuthenticatorValid(byte[] payload, RadiusPacket request) {
+    private void statusServer(byte[] payload, RadiusPacket request, DatagramPacket datagram,
+                              byte[] secret) {
+        statusService.recordRequest();
+        if (request.attributes(RadiusProtocol.ATTRIBUTE_MESSAGE_AUTHENTICATOR).isEmpty()
+                || !messageAuthenticatorValid(payload, request, secret)) {
+            statusService.recordMalformed();
+            return;
+        }
+        send(responseAuthenticator.sign(secret, RadiusProtocol.ACCESS_ACCEPT,
+                request.identifier(), request.authenticator(),
+                statusResponse(secret, request)), datagram);
+    }
+
+    // RFC 5997 answers a Status-Server probe with Access-Accept plus a Message-Authenticator.
+    private List<RadiusAttribute> statusResponse(byte[] secret, RadiusPacket request) {
+        List<RadiusAttribute> attributes = new ArrayList<>(2);
+        attributes.add(new RadiusAttribute(RadiusProtocol.ATTRIBUTE_REPLY_MESSAGE, STATUS_MESSAGE));
+        attributes.add(new RadiusAttribute(
+                RadiusProtocol.ATTRIBUTE_MESSAGE_AUTHENTICATOR, new byte[RadiusProtocol.AUTHENTICATOR_LENGTH]));
+        byte[] messageAuthenticatorValue = messageAuthenticator.computeForResponse(secret,
+                RadiusProtocol.ACCESS_ACCEPT, request.identifier(), request.authenticator(),
+                attributes);
+        attributes.set(1, new RadiusAttribute(
+                RadiusProtocol.ATTRIBUTE_MESSAGE_AUTHENTICATOR, messageAuthenticatorValue));
+        return attributes;
+    }
+
+    private boolean messageAuthenticatorValid(byte[] payload, RadiusPacket request, byte[] secret) {
         List<RadiusAttribute> attributes =
                 request.attributes(RadiusProtocol.ATTRIBUTE_MESSAGE_AUTHENTICATOR);
         if (attributes.isEmpty()) {
@@ -161,12 +239,12 @@ public final class RadiusServer {
         }
         byte[] received = attributes.get(0).value();
         return received.length == RadiusProtocol.AUTHENTICATOR_LENGTH
-                && messageAuthenticator.verify(sharedSecret, payload, received);
+                && messageAuthenticator.verify(secret, payload, received);
     }
 
-    private void reject(RadiusPacket request, DatagramPacket datagram) {
+    private void reject(RadiusPacket request, DatagramPacket datagram, byte[] secret) {
         statusService.recordRejected();
-        send(responseAuthenticator.sign(sharedSecret, RadiusProtocol.ACCESS_REJECT,
+        send(responseAuthenticator.sign(secret, RadiusProtocol.ACCESS_REJECT,
                         request.identifier(), request.authenticator(),
                         List.of(new RadiusAttribute(
                                 RadiusProtocol.ATTRIBUTE_REPLY_MESSAGE, REJECT_MESSAGE))),

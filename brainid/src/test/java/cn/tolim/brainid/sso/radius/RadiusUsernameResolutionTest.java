@@ -17,6 +17,18 @@ class RadiusUsernameResolutionTest {
 
     private static final String ENCODED_PASSWORD = "{plain}s3cret";
 
+    private static final RadiusDigest DIGEST = new RadiusDigest() {
+        @Override
+        public byte[] md5(byte[] data) {
+            return new byte[16];
+        }
+
+        @Override
+        public byte[] hmacMd5(byte[] key, byte[] data) {
+            return new byte[16];
+        }
+    };
+
     private final FakeUserDirectory directory = new FakeUserDirectory();
     private final PasswordEncoder passwordEncoder = new MatchingPasswordEncoder();
 
@@ -24,7 +36,7 @@ class RadiusUsernameResolutionTest {
     void authenticatesAnActiveAccountInsideTheConfiguredTenant() {
         directory.accounts.put("alice", List.of(activeAccount("alice")));
         RadiusAuthenticator authenticator =
-                new RadiusAuthenticator(passwordEncoder, directory, "tenant-1");
+                new RadiusAuthenticator(passwordEncoder, directory, DIGEST, "tenant-1");
 
         authenticator.authenticate(" alice ", password("s3cret"));
 
@@ -35,7 +47,7 @@ class RadiusUsernameResolutionTest {
     void resolvesAcrossTenantsWhenNoInstIdIsConfigured() {
         directory.accounts.put("alice", List.of(activeAccount("alice")));
         RadiusAuthenticator authenticator =
-                new RadiusAuthenticator(passwordEncoder, directory, "");
+                new RadiusAuthenticator(passwordEncoder, directory, DIGEST, "");
 
         authenticator.authenticate("alice", password("s3cret"));
 
@@ -47,7 +59,7 @@ class RadiusUsernameResolutionTest {
         directory.accounts.put("alice", List.of(
                 activeAccount("alice"), activeAccount("alice")));
         RadiusAuthenticator authenticator =
-                new RadiusAuthenticator(passwordEncoder, directory, "");
+                new RadiusAuthenticator(passwordEncoder, directory, DIGEST, "");
 
         assertThatThrownBy(() -> authenticator.authenticate("alice", password("s3cret")))
                 .isInstanceOf(BadCredentialsException.class)
@@ -57,7 +69,7 @@ class RadiusUsernameResolutionTest {
     @Test
     void rejectsUnknownUsernames() {
         RadiusAuthenticator authenticator =
-                new RadiusAuthenticator(passwordEncoder, directory, "");
+                new RadiusAuthenticator(passwordEncoder, directory, DIGEST, "");
 
         assertThatThrownBy(() -> authenticator.authenticate("nobody", password("s3cret")))
                 .isInstanceOf(BadCredentialsException.class);
@@ -66,7 +78,7 @@ class RadiusUsernameResolutionTest {
     @Test
     void rejectsBlankUsernamesWithoutQueryingTheDirectory() {
         RadiusAuthenticator authenticator =
-                new RadiusAuthenticator(passwordEncoder, directory, "");
+                new RadiusAuthenticator(passwordEncoder, directory, DIGEST, "");
 
         assertThatThrownBy(() -> authenticator.authenticate("   ", password("s3cret")))
                 .isInstanceOf(BadCredentialsException.class)
@@ -77,9 +89,9 @@ class RadiusUsernameResolutionTest {
     @Test
     void rejectsLockedAccounts() {
         directory.accounts.put("alice", List.of(new RadiusUserAccount(
-                "alice", ENCODED_PASSWORD, ConstsStatus.ACTIVE, ConstsStatus.LOCK)));
+                "alice", ENCODED_PASSWORD, null, ConstsStatus.ACTIVE, ConstsStatus.LOCK)));
         RadiusAuthenticator authenticator =
-                new RadiusAuthenticator(passwordEncoder, directory, "");
+                new RadiusAuthenticator(passwordEncoder, directory, DIGEST, "");
 
         assertThatThrownBy(() -> authenticator.authenticate("alice", password("s3cret")))
                 .isInstanceOf(BadCredentialsException.class)
@@ -89,9 +101,9 @@ class RadiusUsernameResolutionTest {
     @Test
     void rejectsInactiveAccounts() {
         directory.accounts.put("alice", List.of(new RadiusUserAccount(
-                "alice", ENCODED_PASSWORD, ConstsStatus.INACTIVE, ConstsStatus.UNLOCK)));
+                "alice", ENCODED_PASSWORD, null, ConstsStatus.INACTIVE, ConstsStatus.UNLOCK)));
         RadiusAuthenticator authenticator =
-                new RadiusAuthenticator(passwordEncoder, directory, "");
+                new RadiusAuthenticator(passwordEncoder, directory, DIGEST, "");
 
         assertThatThrownBy(() -> authenticator.authenticate("alice", password("s3cret")))
                 .isInstanceOf(BadCredentialsException.class)
@@ -102,7 +114,7 @@ class RadiusUsernameResolutionTest {
     void rejectsWrongPasswords() {
         directory.accounts.put("alice", List.of(activeAccount("alice")));
         RadiusAuthenticator authenticator =
-                new RadiusAuthenticator(passwordEncoder, directory, "");
+                new RadiusAuthenticator(passwordEncoder, directory, DIGEST, "");
 
         assertThatThrownBy(() -> authenticator.authenticate("alice", password("guess")))
                 .isInstanceOf(BadCredentialsException.class)
@@ -112,16 +124,16 @@ class RadiusUsernameResolutionTest {
     @Test
     void rejectsAccountsWithoutAStoredPassword() {
         directory.accounts.put("alice", List.of(new RadiusUserAccount(
-                "alice", null, ConstsStatus.ACTIVE, ConstsStatus.UNLOCK)));
+                "alice", null, null, ConstsStatus.ACTIVE, ConstsStatus.UNLOCK)));
         RadiusAuthenticator authenticator =
-                new RadiusAuthenticator(passwordEncoder, directory, "");
+                new RadiusAuthenticator(passwordEncoder, directory, DIGEST, "");
 
         assertThatThrownBy(() -> authenticator.authenticate("alice", password("s3cret")))
                 .isInstanceOf(BadCredentialsException.class);
     }
 
     private static RadiusUserAccount activeAccount(String username) {
-        return new RadiusUserAccount(username, ENCODED_PASSWORD,
+        return new RadiusUserAccount(username, ENCODED_PASSWORD, null,
                 ConstsStatus.ACTIVE, ConstsStatus.UNLOCK);
     }
 

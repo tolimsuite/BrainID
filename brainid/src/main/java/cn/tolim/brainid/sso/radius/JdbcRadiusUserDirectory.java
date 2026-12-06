@@ -10,13 +10,13 @@ import java.util.List;
 public final class JdbcRadiusUserDirectory implements RadiusUserDirectory {
 
     private static final String USERNAME_SQL = """
-            select username, password, status, islocked
+            select username, password, decipherable, status, islocked
             from brainid_userinfo
             where username = ?
             """;
 
     private static final String TENANT_USERNAME_SQL = """
-            select username, password, status, islocked
+            select username, password, decipherable, status, islocked
             from brainid_userinfo
             where username = ? and instid = ?
             """;
@@ -42,6 +42,7 @@ public final class JdbcRadiusUserDirectory implements RadiusUserDirectory {
         return new RadiusUserAccount(
                 resultSet.getString("username"),
                 resultSet.getString("password"),
+                resultSet.getString("decipherable"),
                 resultSet.getInt("status"),
                 resultSet.getInt("islocked"));
     }
