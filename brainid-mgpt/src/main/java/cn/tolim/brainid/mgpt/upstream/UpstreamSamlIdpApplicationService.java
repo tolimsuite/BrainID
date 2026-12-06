@@ -66,7 +66,7 @@ public class UpstreamSamlIdpApplicationService {
                 currentUser.getInstId(),
                 request.name().trim(),
                 entityId,
-                request.ssoUrl().trim(),
+                request.oauthUrl().trim(),
                 trimToNull(request.sloUrl()),
                 request.signingCert().trim(),
                 request.nameIdFormat().trim(),
@@ -91,7 +91,7 @@ public class UpstreamSamlIdpApplicationService {
                 existing.instId(),
                 request.name().trim(),
                 entityId,
-                request.ssoUrl().trim(),
+                request.oauthUrl().trim(),
                 trimToNull(request.sloUrl()),
                 request.signingCert().trim(),
                 request.nameIdFormat().trim(),
@@ -124,7 +124,7 @@ public class UpstreamSamlIdpApplicationService {
     }
 
     private static void assertValid(UpstreamViews.UpstreamSamlIdpRequest request) {
-        requireAbsoluteHttpUrl(request.ssoUrl());
+        requireAbsoluteHttpUrl(request.oauthUrl());
         if (request.sloUrl() != null && !request.sloUrl().isBlank()) {
             requireAbsoluteHttpUrl(request.sloUrl());
         }
@@ -180,7 +180,7 @@ public class UpstreamSamlIdpApplicationService {
                 idp.id(),
                 idp.name(),
                 idp.entityId(),
-                idp.ssoUrl(),
+                idp.oauthUrl(),
                 idp.sloUrl(),
                 idp.signingCert(),
                 idp.nameIdFormat(),

@@ -20,7 +20,7 @@ public class FormBasedDefaultAdapter extends AbstractAuthorizeAdapter {
 
     @Override
     public ModelAndView authorize(ModelAndView modelAndView) {
-        modelAndView.setViewName("authorize/formbased_sso_submint");
+        modelAndView.setViewName("authorize/formbased_oauth_submint");
         AppsFormBasedDetails details = (AppsFormBasedDetails) app;
 
         String password = account.getRelatedPassword();
@@ -53,7 +53,7 @@ public class FormBasedDefaultAdapter extends AbstractAuthorizeAdapter {
         }
 
         modelAndView.setViewName(resolveAuthorizeView(
-                details.getAuthorizeView(), "authorize/formbased_sso_submint"));
+                details.getAuthorizeView(), "authorize/formbased_oauth_submint"));
 
         return modelAndView;
     }

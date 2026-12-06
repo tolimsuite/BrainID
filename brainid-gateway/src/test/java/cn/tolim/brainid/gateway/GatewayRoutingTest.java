@@ -39,7 +39,7 @@ class GatewayRoutingTest {
 
     @DynamicPropertySource
     static void registerUpstreams(DynamicPropertyRegistry registry) {
-        registry.add("brainid.gateway.routes.sso-uri", OAUTH_UPSTREAM::uri);
+        registry.add("brainid.gateway.routes.oauth-uri", OAUTH_UPSTREAM::uri);
         registry.add("brainid.gateway.routes.mgpt-uri", MGPT_UPSTREAM::uri);
         registry.add("brainid.gateway.routes.openapi-uri", OPENAPI_UPSTREAM::uri);
     }

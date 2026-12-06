@@ -50,7 +50,7 @@ public class ZentaoAdapter extends AbstractAuthorizeAdapter {
         }
 
         _logger.debug("redirect_uri : " + redirect_uri);
-        modelAndView = new ModelAndView("authorize/redirect_sso_submit");
+        modelAndView = new ModelAndView("authorize/redirect_oauth_submit");
         modelAndView.addObject("redirect_uri", redirect_uri);
 
         return modelAndView;

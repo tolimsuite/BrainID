@@ -17,6 +17,7 @@
 export interface RoleView {
     'appId'?: string;
     'category'?: string;
+    'codePath'?: string;
     'createdBy'?: string;
     'createdDate'?: string;
     'description'?: string;
@@ -28,6 +29,7 @@ export interface RoleView {
     'modifiedDate'?: string;
     'orgIds'?: Array<string>;
     'orgIdsList'?: string;
+    'parentId'?: string;
     'roleCode'?: string;
     'roleName'?: string;
     'status'?: number;

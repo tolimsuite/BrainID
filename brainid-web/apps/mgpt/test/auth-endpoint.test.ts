@@ -14,7 +14,7 @@ describe('isAuthEndpoint', () => {
     expect(isAuthEndpoint('/apis/brainid.tolim.cn/v1alpha1/logout')).toBe(true);
     expect(isAuthEndpoint('/login')).toBe(true);
     expect(isAuthEndpoint('/logout')).toBe(true);
-    expect(isAuthEndpoint('https://sso.example.com/login?redirect_uri=%2Fapps')).toBe(true);
+    expect(isAuthEndpoint('https://oauth.example.com/login?redirect_uri=%2Fapps')).toBe(true);
   });
 
   it('keeps business paths that merely contain an auth word eligible for replay', () => {

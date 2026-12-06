@@ -45,6 +45,7 @@ export interface ApplicationDto {
     'modifiedBy'?: string;
     'modifiedDate'?: string;
     'openapiRight'?: string;
+    'orgId'?: string;
     'principal'?: string;
     'protocol': string;
     'resourceMgt'?: string;

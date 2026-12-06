@@ -4,7 +4,7 @@ CREATE TABLE IF NOT EXISTS brainid_upstream_saml_idps
     instid           varchar(45)   NOT NULL,
     name             varchar(100)  NOT NULL,
     entityid         varchar(255)  NOT NULL,
-    ssourl           varchar(1024) NOT NULL,
+    oauthurl           varchar(1024) NOT NULL,
     slourl           varchar(1024) DEFAULT NULL,
     signingcert      text          NOT NULL,
     nameidformat     varchar(255)  NOT NULL,

@@ -64,7 +64,7 @@ Authorization is centralized RBAC: applications are registered in the management
 | `brainid-openapi` | Application-credential protected REST and SCIM endpoints |
 | `brainid-gateway` | Spring Cloud Gateway on port `9000` |
 | `brainid-communal` | Shared data model, crypto, datasource, web, lock, idempotency, storage, authentication, protocols and synchronizers |
-| `brainid-platform` | OIDC SSO filter SDK for applications (`brainid-platform-sdk-sso`, `-spring`) |
+| `brainid-platform` | OIDC OAuth filter SDK for applications (`brainid-platform-sdk-oauth`, `-spring`) |
 | `brainid-web` | Three React applications: `oauth`, `mgpt`, `uc` |
 | `api-docs` | Generated OpenAPI document and validation tasks |
 

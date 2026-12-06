@@ -16,7 +16,7 @@ These rules apply whenever an agent stages or commits changes in this repository
   each commit or sub-task.
 - Check the current branch with `git branch --show-current` before staging.
 - Create a branch only when starting an unrelated feature or after the current branch is merged,
-  using `git switch -c <type>/<short-subject>`, for example `feat/sso`.
+  using `git switch -c <type>/<short-subject>`, for example `feat/oauth`.
 - Create the branch from the current `HEAD` so existing work moves with it.
 - Do not rename, delete, or rewrite an existing branch unless the user asks.
 

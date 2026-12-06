@@ -32,6 +32,7 @@ export const LogoutApiAxiosParamCreator = function (configuration?: Configuratio
     return {
         /**
          *
+         * @summary 退出登录
          * @param {UserInfo} currentUser
          * @param {*} [options] Override http request option.
          * @throws {RequiredError}
@@ -50,6 +51,10 @@ export const LogoutApiAxiosParamCreator = function (configuration?: Configuratio
             const localVarRequestOptions = { method: 'POST', ...baseOptions, ...options};
             const localVarHeaderParameter = {} as any;
             const localVarQueryParameter = {} as any;
+
+            // authentication bearerAuth required
+            // http bearer authentication required
+            await setBearerAuthToObject(localVarHeaderParameter, configuration)
 
             if (currentUser !== undefined) {
                 if (typeof currentUser === 'object' && currentUser !== null && !Array.isArray(currentUser)) {
@@ -83,6 +88,7 @@ export const LogoutApiFp = function(configuration?: Configuration) {
     return {
         /**
          *
+         * @summary 退出登录
          * @param {UserInfo} currentUser
          * @param {*} [options] Override http request option.
          * @throws {RequiredError}
@@ -104,6 +110,7 @@ export const LogoutApiFactory = function (configuration?: Configuration, basePat
     return {
         /**
          *
+         * @summary 退出登录
          * @param {LogoutApiPostLogoutRequest} requestParameters Request parameters.
          * @param {*} [options] Override http request option.
          * @throws {RequiredError}
@@ -127,6 +134,7 @@ export interface LogoutApiPostLogoutRequest {
 export class LogoutApi extends BaseAPI {
     /**
      *
+     * @summary 退出登录
      * @param {LogoutApiPostLogoutRequest} requestParameters Request parameters.
      * @param {*} [options] Override http request option.
      * @throws {RequiredError}

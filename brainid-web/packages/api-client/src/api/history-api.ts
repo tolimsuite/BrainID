@@ -42,6 +42,7 @@ export const HistoryApiAxiosParamCreator = function (configuration?: Configurati
     return {
         /**
          *
+         * @summary 分页查询连接器同步历史
          * @param {HistoryQuery} query
          * @param {UserInfo} currentUser
          * @param {*} [options] Override http request option.
@@ -64,6 +65,10 @@ export const HistoryApiAxiosParamCreator = function (configuration?: Configurati
             const localVarHeaderParameter = {} as any;
             const localVarQueryParameter = {} as any;
 
+            // authentication bearerAuth required
+            // http bearer authentication required
+            await setBearerAuthToObject(localVarHeaderParameter, configuration)
+
             if (query !== undefined) {
                 if (typeof query === 'object' && query !== null && !Array.isArray(query)) {
                     for (const [key, value] of Object.entries(query)) {
@@ -97,6 +102,7 @@ export const HistoryApiAxiosParamCreator = function (configuration?: Configurati
         },
         /**
          *
+         * @summary 分页查询登录应用历史
          * @param {HistoryQuery} query
          * @param {UserInfo} currentUser
          * @param {*} [options] Override http request option.
@@ -119,6 +125,10 @@ export const HistoryApiAxiosParamCreator = function (configuration?: Configurati
             const localVarHeaderParameter = {} as any;
             const localVarQueryParameter = {} as any;
 
+            // authentication bearerAuth required
+            // http bearer authentication required
+            await setBearerAuthToObject(localVarHeaderParameter, configuration)
+
             if (query !== undefined) {
                 if (typeof query === 'object' && query !== null && !Array.isArray(query)) {
                     for (const [key, value] of Object.entries(query)) {
@@ -152,6 +162,7 @@ export const HistoryApiAxiosParamCreator = function (configuration?: Configurati
         },
         /**
          *
+         * @summary 分页查询登录历史
          * @param {HistoryQuery} query
          * @param {UserInfo} currentUser
          * @param {*} [options] Override http request option.
@@ -174,6 +185,10 @@ export const HistoryApiAxiosParamCreator = function (configuration?: Configurati
             const localVarHeaderParameter = {} as any;
             const localVarQueryParameter = {} as any;
 
+            // authentication bearerAuth required
+            // http bearer authentication required
+            await setBearerAuthToObject(localVarHeaderParameter, configuration)
+
             if (query !== undefined) {
                 if (typeof query === 'object' && query !== null && !Array.isArray(query)) {
                     for (const [key, value] of Object.entries(query)) {
@@ -207,6 +222,7 @@ export const HistoryApiAxiosParamCreator = function (configuration?: Configurati
         },
         /**
          *
+         * @summary 分页查询同步器历史
          * @param {HistoryQuery} query
          * @param {UserInfo} currentUser
          * @param {*} [options] Override http request option.
@@ -229,6 +245,10 @@ export const HistoryApiAxiosParamCreator = function (configuration?: Configurati
             const localVarHeaderParameter = {} as any;
             const localVarQueryParameter = {} as any;
 
+            // authentication bearerAuth required
+            // http bearer authentication required
+            await setBearerAuthToObject(localVarHeaderParameter, configuration)
+
             if (query !== undefined) {
                 if (typeof query === 'object' && query !== null && !Array.isArray(query)) {
                     for (const [key, value] of Object.entries(query)) {
@@ -262,6 +282,7 @@ export const HistoryApiAxiosParamCreator = function (configuration?: Configurati
         },
         /**
          *
+         * @summary 分页查询系统日志
          * @param {HistoryQuery} query
          * @param {UserInfo} currentUser
          * @param {*} [options] Override http request option.
@@ -283,6 +304,10 @@ export const HistoryApiAxiosParamCreator = function (configuration?: Configurati
             const localVarRequestOptions = { method: 'GET', ...baseOptions, ...options};
             const localVarHeaderParameter = {} as any;
             const localVarQueryParameter = {} as any;
+
+            // authentication bearerAuth required
+            // http bearer authentication required
+            await setBearerAuthToObject(localVarHeaderParameter, configuration)
 
             if (query !== undefined) {
                 if (typeof query === 'object' && query !== null && !Array.isArray(query)) {
@@ -326,6 +351,7 @@ export const HistoryApiFp = function(configuration?: Configuration) {
     return {
         /**
          *
+         * @summary 分页查询连接器同步历史
          * @param {HistoryQuery} query
          * @param {UserInfo} currentUser
          * @param {*} [options] Override http request option.
@@ -339,6 +365,7 @@ export const HistoryApiFp = function(configuration?: Configuration) {
         },
         /**
          *
+         * @summary 分页查询登录应用历史
          * @param {HistoryQuery} query
          * @param {UserInfo} currentUser
          * @param {*} [options] Override http request option.
@@ -352,6 +379,7 @@ export const HistoryApiFp = function(configuration?: Configuration) {
         },
         /**
          *
+         * @summary 分页查询登录历史
          * @param {HistoryQuery} query
          * @param {UserInfo} currentUser
          * @param {*} [options] Override http request option.
@@ -365,6 +393,7 @@ export const HistoryApiFp = function(configuration?: Configuration) {
         },
         /**
          *
+         * @summary 分页查询同步器历史
          * @param {HistoryQuery} query
          * @param {UserInfo} currentUser
          * @param {*} [options] Override http request option.
@@ -378,6 +407,7 @@ export const HistoryApiFp = function(configuration?: Configuration) {
         },
         /**
          *
+         * @summary 分页查询系统日志
          * @param {HistoryQuery} query
          * @param {UserInfo} currentUser
          * @param {*} [options] Override http request option.
@@ -400,6 +430,7 @@ export const HistoryApiFactory = function (configuration?: Configuration, basePa
     return {
         /**
          *
+         * @summary 分页查询连接器同步历史
          * @param {HistoryApiGetHistorysConnectorHistoryFetchRequest} requestParameters Request parameters.
          * @param {*} [options] Override http request option.
          * @throws {RequiredError}
@@ -409,6 +440,7 @@ export const HistoryApiFactory = function (configuration?: Configuration, basePa
         },
         /**
          *
+         * @summary 分页查询登录应用历史
          * @param {HistoryApiGetHistorysLoginAppsHistoryFetchRequest} requestParameters Request parameters.
          * @param {*} [options] Override http request option.
          * @throws {RequiredError}
@@ -418,6 +450,7 @@ export const HistoryApiFactory = function (configuration?: Configuration, basePa
         },
         /**
          *
+         * @summary 分页查询登录历史
          * @param {HistoryApiGetHistorysLoginHistoryFetchRequest} requestParameters Request parameters.
          * @param {*} [options] Override http request option.
          * @throws {RequiredError}
@@ -427,6 +460,7 @@ export const HistoryApiFactory = function (configuration?: Configuration, basePa
         },
         /**
          *
+         * @summary 分页查询同步器历史
          * @param {HistoryApiGetHistorysSynchronizerHistoryFetchRequest} requestParameters Request parameters.
          * @param {*} [options] Override http request option.
          * @throws {RequiredError}
@@ -436,6 +470,7 @@ export const HistoryApiFactory = function (configuration?: Configuration, basePa
         },
         /**
          *
+         * @summary 分页查询系统日志
          * @param {HistoryApiGetHistorysSystemLogsFetchRequest} requestParameters Request parameters.
          * @param {*} [options] Override http request option.
          * @throws {RequiredError}
@@ -497,6 +532,7 @@ export interface HistoryApiGetHistorysSystemLogsFetchRequest {
 export class HistoryApi extends BaseAPI {
     /**
      *
+     * @summary 分页查询连接器同步历史
      * @param {HistoryApiGetHistorysConnectorHistoryFetchRequest} requestParameters Request parameters.
      * @param {*} [options] Override http request option.
      * @throws {RequiredError}
@@ -507,6 +543,7 @@ export class HistoryApi extends BaseAPI {
 
     /**
      *
+     * @summary 分页查询登录应用历史
      * @param {HistoryApiGetHistorysLoginAppsHistoryFetchRequest} requestParameters Request parameters.
      * @param {*} [options] Override http request option.
      * @throws {RequiredError}
@@ -517,6 +554,7 @@ export class HistoryApi extends BaseAPI {
 
     /**
      *
+     * @summary 分页查询登录历史
      * @param {HistoryApiGetHistorysLoginHistoryFetchRequest} requestParameters Request parameters.
      * @param {*} [options] Override http request option.
      * @throws {RequiredError}
@@ -527,6 +565,7 @@ export class HistoryApi extends BaseAPI {
 
     /**
      *
+     * @summary 分页查询同步器历史
      * @param {HistoryApiGetHistorysSynchronizerHistoryFetchRequest} requestParameters Request parameters.
      * @param {*} [options] Override http request option.
      * @throws {RequiredError}
@@ -537,6 +576,7 @@ export class HistoryApi extends BaseAPI {
 
     /**
      *
+     * @summary 分页查询系统日志
      * @param {HistoryApiGetHistorysSystemLogsFetchRequest} requestParameters Request parameters.
      * @param {*} [options] Override http request option.
      * @throws {RequiredError}

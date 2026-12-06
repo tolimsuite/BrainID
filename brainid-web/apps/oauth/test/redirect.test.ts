@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 
 import { resolveLoginRedirect } from '../src/utils/redirect';
 
-const origin = 'https://sso.example.com';
+const origin = 'https://oauth.example.com';
 
 describe('resolveLoginRedirect', () => {
   it('reports a missing redirect instead of inventing one', () => {
@@ -12,7 +12,7 @@ describe('resolveLoginRedirect', () => {
   it('resolves same-origin redirects', () => {
     expect(resolveLoginRedirect('?redirect_uri=/console', origin, [])).toEqual({
       status: 'ok',
-      target: 'https://sso.example.com/console'
+      target: 'https://oauth.example.com/console'
     });
   });
 

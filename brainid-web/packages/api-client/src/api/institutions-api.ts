@@ -36,6 +36,7 @@ export const InstitutionsApiAxiosParamCreator = function (configuration?: Config
     return {
         /**
          *
+         * @summary 获取机构配置
          * @param {UserInfo} currentUser
          * @param {*} [options] Override http request option.
          * @throws {RequiredError}
@@ -54,6 +55,10 @@ export const InstitutionsApiAxiosParamCreator = function (configuration?: Config
             const localVarRequestOptions = { method: 'GET', ...baseOptions, ...options};
             const localVarHeaderParameter = {} as any;
             const localVarQueryParameter = {} as any;
+
+            // authentication bearerAuth required
+            // http bearer authentication required
+            await setBearerAuthToObject(localVarHeaderParameter, configuration)
 
             if (currentUser !== undefined) {
                 if (typeof currentUser === 'object' && currentUser !== null && !Array.isArray(currentUser)) {
@@ -78,6 +83,7 @@ export const InstitutionsApiAxiosParamCreator = function (configuration?: Config
         },
         /**
          *
+         * @summary 更新机构配置
          * @param {UserInfo} currentUser
          * @param {InstitutionView} institutionView
          * @param {*} [options] Override http request option.
@@ -99,6 +105,10 @@ export const InstitutionsApiAxiosParamCreator = function (configuration?: Config
             const localVarRequestOptions = { method: 'PUT', ...baseOptions, ...options};
             const localVarHeaderParameter = {} as any;
             const localVarQueryParameter = {} as any;
+
+            // authentication bearerAuth required
+            // http bearer authentication required
+            await setBearerAuthToObject(localVarHeaderParameter, configuration)
 
             if (currentUser !== undefined) {
                 if (typeof currentUser === 'object' && currentUser !== null && !Array.isArray(currentUser)) {
@@ -134,6 +144,7 @@ export const InstitutionsApiFp = function(configuration?: Configuration) {
     return {
         /**
          *
+         * @summary 获取机构配置
          * @param {UserInfo} currentUser
          * @param {*} [options] Override http request option.
          * @throws {RequiredError}
@@ -146,6 +157,7 @@ export const InstitutionsApiFp = function(configuration?: Configuration) {
         },
         /**
          *
+         * @summary 更新机构配置
          * @param {UserInfo} currentUser
          * @param {InstitutionView} institutionView
          * @param {*} [options] Override http request option.
@@ -168,6 +180,7 @@ export const InstitutionsApiFactory = function (configuration?: Configuration, b
     return {
         /**
          *
+         * @summary 获取机构配置
          * @param {InstitutionsApiGetConfigInstitutionsGetRequest} requestParameters Request parameters.
          * @param {*} [options] Override http request option.
          * @throws {RequiredError}
@@ -177,6 +190,7 @@ export const InstitutionsApiFactory = function (configuration?: Configuration, b
         },
         /**
          *
+         * @summary 更新机构配置
          * @param {InstitutionsApiPutConfigInstitutionsUpdateRequest} requestParameters Request parameters.
          * @param {*} [options] Override http request option.
          * @throws {RequiredError}
@@ -209,6 +223,7 @@ export interface InstitutionsApiPutConfigInstitutionsUpdateRequest {
 export class InstitutionsApi extends BaseAPI {
     /**
      *
+     * @summary 获取机构配置
      * @param {InstitutionsApiGetConfigInstitutionsGetRequest} requestParameters Request parameters.
      * @param {*} [options] Override http request option.
      * @throws {RequiredError}
@@ -219,6 +234,7 @@ export class InstitutionsApi extends BaseAPI {
 
     /**
      *
+     * @summary 更新机构配置
      * @param {InstitutionsApiPutConfigInstitutionsUpdateRequest} requestParameters Request parameters.
      * @param {*} [options] Override http request option.
      * @throws {RequiredError}

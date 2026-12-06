@@ -4,7 +4,7 @@ import type {
   InstitutionSummary,
   LoginOptions,
   LoginRequest,
-  SsoLoginOptions,
+  OAuthLoginOptions,
   Token,
   UserInfo
 } from '@brainid/api-client';
@@ -12,7 +12,7 @@ import type {
 export type BrainIdToken = Token | AuthToken;
 export type BrainIdCongressAudience = 'MANAGEMENT' | 'UC';
 export type BrainIdLoginRequest = LoginRequest;
-export type BrainIdLoginOptions = SsoLoginOptions;
+export type BrainIdLoginOptions = OAuthLoginOptions;
 export type BrainIdManagementLoginOptions = LoginOptions;
 export type BrainIdInstitution = InstitutionSummary;
 export type BrainIdUserInfo = UserInfo;
@@ -22,7 +22,7 @@ export type {
   InstitutionSummary,
   LoginOptions,
   LoginRequest,
-  SsoLoginOptions,
+  OAuthLoginOptions,
   Token,
   UserInfo
 };

@@ -76,7 +76,7 @@ BrainID 是一个可自托管的企业身份与权限管理平台。它为整套
 | `brainid-openapi` | 应用凭据认证的 REST 与 SCIM 接口 |
 | `brainid-gateway` | 端口 `9000` 的 Spring Cloud Gateway |
 | `brainid-communal` | 共享数据模型、加密、数据源、Web、锁、幂等、存储、认证、协议与同步器 |
-| `brainid-platform` | 应用侧 OIDC SSO 过滤器 SDK（`brainid-platform-sdk-sso`、`-spring`） |
+| `brainid-platform` | 应用侧 OIDC OAuth 过滤器 SDK（`brainid-platform-sdk-oauth`、`-spring`） |
 | `brainid-web` | 三个 React 应用：`oauth`、`mgpt`、`uc` |
 | `api-docs` | 自动生成的 OpenAPI 文档，以及生成与校验任务 |
 
@@ -129,7 +129,7 @@ Vite 从环境变量或 `brainid-web/apps/*/.env.local` 读取配置：
 
 | 变量 | 应用 | 必填 | 用途 |
 | --- | --- | --- | --- |
-| `VITE_OAUTH_LOGIN_URL` | 管理控制台、个人中心 | 生产构建 | OAuth 登录页绝对地址，例如 `https://sso.example.com/login`。开发环境默认回退到 `http://localhost:4200/login`。 |
+| `VITE_OAUTH_LOGIN_URL` | 管理控制台、个人中心 | 生产构建 | OAuth 登录页绝对地址，例如 `https://oauth.example.com/login`。开发环境默认回退到 `http://localhost:4200/login`。 |
 | `VITE_UC_URL` | OAuth 登录页、管理控制台 | 生产构建 | 个人中心 origin，例如 `https://uc.example.com`。OAuth 登录页用于缺少跳转目标的登录，管理控制台用于打开个人中心。 |
 | `VITE_MGPT_URL` | 个人中心 | 生产构建 | 管理控制台地址，例如 `https://mgpt.example.com`。 |
 | `VITE_ALLOWED_REDIRECT_ORIGINS` | OAuth 登录页 | 生产构建 | 逗号分隔的可信跳转 origin。必须包含管理控制台与个人中心 origin。 |

@@ -7,7 +7,7 @@ public record UpstreamSamlIdp(
         String instId,
         String name,
         String entityId,
-        String ssoUrl,
+        String oauthUrl,
         String sloUrl,
         String signingCert,
         String nameIdFormat,

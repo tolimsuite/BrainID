@@ -12,7 +12,7 @@ public class FormBasedNeteaseNoteYoudaoAdapter extends AbstractAuthorizeAdapter 
     @Override
     public ModelAndView authorize(ModelAndView modelAndView) {
         throw new UnsupportedOperationException(
-                "Youdao note SSO is retired because the provider requires MD5.");
+                "Youdao note OAuth is retired because the provider requires MD5.");
     }
 
 }

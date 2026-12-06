@@ -24,6 +24,8 @@ import { BASE_PATH, COLLECTION_FORMATS, type RequestArgs, BaseAPI, RequiredError
 // @ts-ignore
 import type { ApiEnvelopePageResultHistoryLoginView } from '../models';
 // @ts-ignore
+import type { ApiEnvelopeSessionPolicySummary } from '../models';
+// @ts-ignore
 import type { ApiEnvelopeVoid } from '../models';
 // @ts-ignore
 import type { SessionQuery } from '../models';
@@ -36,6 +38,7 @@ export const SessionsApiAxiosParamCreator = function (configuration?: Configurat
     return {
         /**
          *
+         * @summary 分页查询登录历史
          * @param {SessionQuery} query
          * @param {UserInfo} currentUser
          * @param {*} [options] Override http request option.
@@ -57,6 +60,10 @@ export const SessionsApiAxiosParamCreator = function (configuration?: Configurat
             const localVarRequestOptions = { method: 'GET', ...baseOptions, ...options};
             const localVarHeaderParameter = {} as any;
             const localVarQueryParameter = {} as any;
+
+            // authentication bearerAuth required
+            // http bearer authentication required
+            await setBearerAuthToObject(localVarHeaderParameter, configuration)
 
             if (query !== undefined) {
                 if (typeof query === 'object' && query !== null && !Array.isArray(query)) {
@@ -91,6 +98,54 @@ export const SessionsApiAxiosParamCreator = function (configuration?: Configurat
         },
         /**
          *
+         * @summary 获取会话策略摘要
+         * @param {UserInfo} currentUser
+         * @param {*} [options] Override http request option.
+         * @throws {RequiredError}
+         */
+        getAccessSessionPolicyEndpoint: async (currentUser: UserInfo, options: RawAxiosRequestConfig = {}): Promise<RequestArgs> => {
+            // verify required parameter 'currentUser' is not null or undefined
+            assertParamExists('getAccessSessionPolicyEndpoint', 'currentUser', currentUser)
+            const localVarPath = `/apis/brainid.tolim.cn/v1alpha1/access/session/policy`;
+            // use dummy base URL string because the URL constructor only accepts absolute URLs.
+            const localVarUrlObj = new URL(localVarPath, DUMMY_BASE_URL);
+            let baseOptions;
+            if (configuration) {
+                baseOptions = configuration.baseOptions;
+            }
+
+            const localVarRequestOptions = { method: 'GET', ...baseOptions, ...options};
+            const localVarHeaderParameter = {} as any;
+            const localVarQueryParameter = {} as any;
+
+            // authentication bearerAuth required
+            // http bearer authentication required
+            await setBearerAuthToObject(localVarHeaderParameter, configuration)
+
+            if (currentUser !== undefined) {
+                if (typeof currentUser === 'object' && currentUser !== null && !Array.isArray(currentUser)) {
+                    for (const [key, value] of Object.entries(currentUser)) {
+                        localVarQueryParameter[key] = value;
+                    }
+                } else {
+                    localVarQueryParameter['currentUser'] = currentUser;
+                }
+            }
+
+            localVarHeaderParameter['Accept'] = '*/*';
+
+            setSearchParams(localVarUrlObj, localVarQueryParameter);
+            let headersFromBaseOptions = baseOptions && baseOptions.headers ? baseOptions.headers : {};
+            localVarRequestOptions.headers = {...localVarHeaderParameter, ...headersFromBaseOptions, ...options.headers};
+
+            return {
+                url: toPathString(localVarUrlObj),
+                options: localVarRequestOptions,
+            };
+        },
+        /**
+         *
+         * @summary 终止会话
          * @param {string} ids
          * @param {UserInfo} currentUser
          * @param {*} [options] Override http request option.
@@ -112,6 +167,10 @@ export const SessionsApiAxiosParamCreator = function (configuration?: Configurat
             const localVarRequestOptions = { method: 'POST', ...baseOptions, ...options};
             const localVarHeaderParameter = {} as any;
             const localVarQueryParameter = {} as any;
+
+            // authentication bearerAuth required
+            // http bearer authentication required
+            await setBearerAuthToObject(localVarHeaderParameter, configuration)
 
             if (ids !== undefined) {
                 localVarQueryParameter['ids'] = ids;
@@ -149,6 +208,7 @@ export const SessionsApiFp = function(configuration?: Configuration) {
     return {
         /**
          *
+         * @summary 分页查询登录历史
          * @param {SessionQuery} query
          * @param {UserInfo} currentUser
          * @param {*} [options] Override http request option.
@@ -162,6 +222,20 @@ export const SessionsApiFp = function(configuration?: Configuration) {
         },
         /**
          *
+         * @summary 获取会话策略摘要
+         * @param {UserInfo} currentUser
+         * @param {*} [options] Override http request option.
+         * @throws {RequiredError}
+         */
+        async getAccessSessionPolicyEndpoint(currentUser: UserInfo, options?: RawAxiosRequestConfig): Promise<(axios?: AxiosInstance, basePath?: string) => AxiosPromise<ApiEnvelopeSessionPolicySummary>> {
+            const localVarAxiosArgs = await localVarAxiosParamCreator.getAccessSessionPolicyEndpoint(currentUser, options);
+            const localVarOperationServerIndex = configuration?.serverIndex ?? 0;
+            const localVarOperationServerBasePath = operationServerMap['SessionsApi.getAccessSessionPolicyEndpoint']?.[localVarOperationServerIndex]?.url;
+            return (axios, basePath) => createRequestFunction(localVarAxiosArgs, globalAxios, BASE_PATH, configuration)(axios, localVarOperationServerBasePath || basePath);
+        },
+        /**
+         *
+         * @summary 终止会话
          * @param {string} ids
          * @param {UserInfo} currentUser
          * @param {*} [options] Override http request option.
@@ -184,6 +258,7 @@ export const SessionsApiFactory = function (configuration?: Configuration, baseP
     return {
         /**
          *
+         * @summary 分页查询登录历史
          * @param {SessionsApiGetAccessSessionFetchEndpointRequest} requestParameters Request parameters.
          * @param {*} [options] Override http request option.
          * @throws {RequiredError}
@@ -193,6 +268,17 @@ export const SessionsApiFactory = function (configuration?: Configuration, baseP
         },
         /**
          *
+         * @summary 获取会话策略摘要
+         * @param {SessionsApiGetAccessSessionPolicyEndpointRequest} requestParameters Request parameters.
+         * @param {*} [options] Override http request option.
+         * @throws {RequiredError}
+         */
+        getAccessSessionPolicyEndpoint(requestParameters: SessionsApiGetAccessSessionPolicyEndpointRequest, options?: RawAxiosRequestConfig): AxiosPromise<ApiEnvelopeSessionPolicySummary> {
+            return localVarFp.getAccessSessionPolicyEndpoint(requestParameters.currentUser, options).then((request) => request(axios, basePath));
+        },
+        /**
+         *
+         * @summary 终止会话
          * @param {SessionsApiPostAccessSessionTerminateEndpointRequest} requestParameters Request parameters.
          * @param {*} [options] Override http request option.
          * @throws {RequiredError}
@@ -213,6 +299,13 @@ export interface SessionsApiGetAccessSessionFetchEndpointRequest {
 }
 
 /**
+ * Request parameters for getAccessSessionPolicyEndpoint operation in SessionsApi.
+ */
+export interface SessionsApiGetAccessSessionPolicyEndpointRequest {
+    readonly currentUser: UserInfo
+}
+
+/**
  * Request parameters for postAccessSessionTerminateEndpoint operation in SessionsApi.
  */
 export interface SessionsApiPostAccessSessionTerminateEndpointRequest {
@@ -227,6 +320,7 @@ export interface SessionsApiPostAccessSessionTerminateEndpointRequest {
 export class SessionsApi extends BaseAPI {
     /**
      *
+     * @summary 分页查询登录历史
      * @param {SessionsApiGetAccessSessionFetchEndpointRequest} requestParameters Request parameters.
      * @param {*} [options] Override http request option.
      * @throws {RequiredError}
@@ -237,6 +331,18 @@ export class SessionsApi extends BaseAPI {
 
     /**
      *
+     * @summary 获取会话策略摘要
+     * @param {SessionsApiGetAccessSessionPolicyEndpointRequest} requestParameters Request parameters.
+     * @param {*} [options] Override http request option.
+     * @throws {RequiredError}
+     */
+    public getAccessSessionPolicyEndpoint(requestParameters: SessionsApiGetAccessSessionPolicyEndpointRequest, options?: RawAxiosRequestConfig) {
+        return SessionsApiFp(this.configuration).getAccessSessionPolicyEndpoint(requestParameters.currentUser, options).then((request) => request(this.axios, this.basePath));
+    }
+
+    /**
+     *
+     * @summary 终止会话
      * @param {SessionsApiPostAccessSessionTerminateEndpointRequest} requestParameters Request parameters.
      * @param {*} [options] Override http request option.
      * @throws {RequiredError}

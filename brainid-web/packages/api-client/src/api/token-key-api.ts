@@ -28,6 +28,7 @@ export const TokenKeyApiAxiosParamCreator = function (configuration?: Configurat
     return {
         /**
          *
+         * @summary 查询 JWT 令牌签名密钥
          * @param {*} [options] Override http request option.
          * @throws {RequiredError}
          */
@@ -66,6 +67,7 @@ export const TokenKeyApiFp = function(configuration?: Configuration) {
     return {
         /**
          *
+         * @summary 查询 JWT 令牌签名密钥
          * @param {*} [options] Override http request option.
          * @throws {RequiredError}
          */
@@ -86,6 +88,7 @@ export const TokenKeyApiFactory = function (configuration?: Configuration, baseP
     return {
         /**
          *
+         * @summary 查询 JWT 令牌签名密钥
          * @param {*} [options] Override http request option.
          * @throws {RequiredError}
          */
@@ -101,6 +104,7 @@ export const TokenKeyApiFactory = function (configuration?: Configuration, baseP
 export class TokenKeyApi extends BaseAPI {
     /**
      *
+     * @summary 查询 JWT 令牌签名密钥
      * @param {*} [options] Override http request option.
      * @throws {RequiredError}
      */

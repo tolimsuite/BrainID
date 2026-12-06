@@ -37,7 +37,8 @@ import type { UserInfo } from '../models';
 export const AuthzOauth20ApiAxiosParamCreator = function (configuration?: Configuration) {
     return {
         /**
-         *
+         * 根据用户授权结果批准或拒绝授权请求
+         * @summary 提交 OAuth 2.0 授权确认
          * @param {{ [key: string]: string; }} approvalParameters
          * @param {UserInfo} currentUser
          * @param {*} [options] Override http request option.
@@ -285,13 +286,30 @@ export const AuthzOauth20ApiAxiosParamCreator = function (configuration?: Config
         /**
          * 传递参数token等
          * @summary OAuth 2.0 获取AccessToken接口
-         * @param {{ [key: string]: string; }} parameters
+         * @param {GetAuthzOauthV20TokenGrantTypeEnum} grantType
+         * @param {string} [code]
+         * @param {string} [redirectUri]
+         * @param {string} [clientId]
+         * @param {string} [clientSecret]
+         * @param {string} [refreshToken]
+         * @param {string} [deviceCode]
+         * @param {string} [subjectToken]
+         * @param {string} [subjectTokenType]
+         * @param {string} [requestedTokenType]
+         * @param {string} [audience]
+         * @param {string} [scope]
+         * @param {string} [username]
+         * @param {string} [password]
+         * @param {string} [assertion]
+         * @param {string} [clientAssertion]
+         * @param {string} [clientAssertionType]
+         * @param {string} [dPoP] DPoP proof JWT (RFC 9449)，令牌绑定到 cnf.jkt
          * @param {*} [options] Override http request option.
          * @throws {RequiredError}
          */
-        getAuthzOauthV20Token: async (parameters: { [key: string]: string; }, options: RawAxiosRequestConfig = {}): Promise<RequestArgs> => {
-            // verify required parameter 'parameters' is not null or undefined
-            assertParamExists('getAuthzOauthV20Token', 'parameters', parameters)
+        getAuthzOauthV20Token: async (grantType: GetAuthzOauthV20TokenGrantTypeEnum, code?: string, redirectUri?: string, clientId?: string, clientSecret?: string, refreshToken?: string, deviceCode?: string, subjectToken?: string, subjectTokenType?: string, requestedTokenType?: string, audience?: string, scope?: string, username?: string, password?: string, assertion?: string, clientAssertion?: string, clientAssertionType?: string, dPoP?: string, options: RawAxiosRequestConfig = {}): Promise<RequestArgs> => {
+            // verify required parameter 'grantType' is not null or undefined
+            assertParamExists('getAuthzOauthV20Token', 'grantType', grantType)
             const localVarPath = `/apis/brainid.tolim.cn/v1alpha1/authz/oauth/v20/token`;
             // use dummy base URL string because the URL constructor only accepts absolute URLs.
             const localVarUrlObj = new URL(localVarPath, DUMMY_BASE_URL);
@@ -304,18 +322,79 @@ export const AuthzOauth20ApiAxiosParamCreator = function (configuration?: Config
             const localVarHeaderParameter = {} as any;
             const localVarQueryParameter = {} as any;
 
-            if (parameters !== undefined) {
-                if (typeof parameters === 'object' && parameters !== null && !Array.isArray(parameters)) {
-                    for (const [key, value] of Object.entries(parameters)) {
-                        localVarQueryParameter[key] = value;
-                    }
-                } else {
-                    localVarQueryParameter['parameters'] = parameters;
-                }
+            if (grantType !== undefined) {
+                localVarQueryParameter['grant_type'] = grantType;
+            }
+
+            if (code !== undefined) {
+                localVarQueryParameter['code'] = code;
+            }
+
+            if (redirectUri !== undefined) {
+                localVarQueryParameter['redirect_uri'] = redirectUri;
+            }
+
+            if (clientId !== undefined) {
+                localVarQueryParameter['client_id'] = clientId;
+            }
+
+            if (clientSecret !== undefined) {
+                localVarQueryParameter['client_secret'] = clientSecret;
+            }
+
+            if (refreshToken !== undefined) {
+                localVarQueryParameter['refresh_token'] = refreshToken;
+            }
+
+            if (deviceCode !== undefined) {
+                localVarQueryParameter['device_code'] = deviceCode;
+            }
+
+            if (subjectToken !== undefined) {
+                localVarQueryParameter['subject_token'] = subjectToken;
+            }
+
+            if (subjectTokenType !== undefined) {
+                localVarQueryParameter['subject_token_type'] = subjectTokenType;
+            }
+
+            if (requestedTokenType !== undefined) {
+                localVarQueryParameter['requested_token_type'] = requestedTokenType;
+            }
+
+            if (audience !== undefined) {
+                localVarQueryParameter['audience'] = audience;
+            }
+
+            if (scope !== undefined) {
+                localVarQueryParameter['scope'] = scope;
+            }
+
+            if (username !== undefined) {
+                localVarQueryParameter['username'] = username;
+            }
+
+            if (password !== undefined) {
+                localVarQueryParameter['password'] = password;
+            }
+
+            if (assertion !== undefined) {
+                localVarQueryParameter['assertion'] = assertion;
+            }
+
+            if (clientAssertion !== undefined) {
+                localVarQueryParameter['client_assertion'] = clientAssertion;
+            }
+
+            if (clientAssertionType !== undefined) {
+                localVarQueryParameter['client_assertion_type'] = clientAssertionType;
             }
 
             localVarHeaderParameter['Accept'] = '*/*';
 
+            if (dPoP != null) {
+                localVarHeaderParameter['DPoP'] = String(dPoP);
+            }
             setSearchParams(localVarUrlObj, localVarQueryParameter);
             let headersFromBaseOptions = baseOptions && baseOptions.headers ? baseOptions.headers : {};
             localVarRequestOptions.headers = {...localVarHeaderParameter, ...headersFromBaseOptions, ...options.headers};
@@ -575,6 +654,104 @@ export const AuthzOauth20ApiAxiosParamCreator = function (configuration?: Config
             };
         },
         /**
+         * 授权码与隐式授权端点，支持 PKCE、PAR(request_uri)、JAR(request) 与 CIBA login_hint。
+         * @summary OAuth 2.0 / OIDC 授权端点
+         * @param {string} clientId
+         * @param {string} responseType
+         * @param {string} [redirectUri]
+         * @param {string} [scope]
+         * @param {string} [state]
+         * @param {string} [nonce]
+         * @param {string} [codeChallenge]
+         * @param {OauthAuthorizeCodeChallengeMethodEnum} [codeChallengeMethod]
+         * @param {string} [request]
+         * @param {string} [requestUri]
+         * @param {string} [approvalPrompt]
+         * @param {string} [loginHint]
+         * @param {string} [maxAge]
+         * @param {*} [options] Override http request option.
+         * @throws {RequiredError}
+         */
+        oauthAuthorize: async (clientId: string, responseType: string, redirectUri?: string, scope?: string, state?: string, nonce?: string, codeChallenge?: string, codeChallengeMethod?: OauthAuthorizeCodeChallengeMethodEnum, request?: string, requestUri?: string, approvalPrompt?: string, loginHint?: string, maxAge?: string, options: RawAxiosRequestConfig = {}): Promise<RequestArgs> => {
+            // verify required parameter 'clientId' is not null or undefined
+            assertParamExists('oauthAuthorize', 'clientId', clientId)
+            // verify required parameter 'responseType' is not null or undefined
+            assertParamExists('oauthAuthorize', 'responseType', responseType)
+            const localVarPath = `/apis/brainid.tolim.cn/v1alpha1/authz/oauth/v20/authorize`;
+            // use dummy base URL string because the URL constructor only accepts absolute URLs.
+            const localVarUrlObj = new URL(localVarPath, DUMMY_BASE_URL);
+            let baseOptions;
+            if (configuration) {
+                baseOptions = configuration.baseOptions;
+            }
+
+            const localVarRequestOptions = { method: 'GET', ...baseOptions, ...options};
+            const localVarHeaderParameter = {} as any;
+            const localVarQueryParameter = {} as any;
+
+            if (clientId !== undefined) {
+                localVarQueryParameter['client_id'] = clientId;
+            }
+
+            if (responseType !== undefined) {
+                localVarQueryParameter['response_type'] = responseType;
+            }
+
+            if (redirectUri !== undefined) {
+                localVarQueryParameter['redirect_uri'] = redirectUri;
+            }
+
+            if (scope !== undefined) {
+                localVarQueryParameter['scope'] = scope;
+            }
+
+            if (state !== undefined) {
+                localVarQueryParameter['state'] = state;
+            }
+
+            if (nonce !== undefined) {
+                localVarQueryParameter['nonce'] = nonce;
+            }
+
+            if (codeChallenge !== undefined) {
+                localVarQueryParameter['code_challenge'] = codeChallenge;
+            }
+
+            if (codeChallengeMethod !== undefined) {
+                localVarQueryParameter['code_challenge_method'] = codeChallengeMethod;
+            }
+
+            if (request !== undefined) {
+                localVarQueryParameter['request'] = request;
+            }
+
+            if (requestUri !== undefined) {
+                localVarQueryParameter['request_uri'] = requestUri;
+            }
+
+            if (approvalPrompt !== undefined) {
+                localVarQueryParameter['approval_prompt'] = approvalPrompt;
+            }
+
+            if (loginHint !== undefined) {
+                localVarQueryParameter['login_hint'] = loginHint;
+            }
+
+            if (maxAge !== undefined) {
+                localVarQueryParameter['max_age'] = maxAge;
+            }
+
+
+            setSearchParams(localVarUrlObj, localVarQueryParameter);
+            let headersFromBaseOptions = baseOptions && baseOptions.headers ? baseOptions.headers : {};
+            localVarRequestOptions.headers = {...localVarHeaderParameter, ...headersFromBaseOptions, ...options.headers};
+
+            return {
+                url: toPathString(localVarUrlObj),
+                options: localVarRequestOptions,
+            };
+        },
+        /**
          * 参数instId , clientId
          * @summary OAuth JWk 元数据接口
          * @param {string} instId
@@ -731,13 +908,30 @@ export const AuthzOauth20ApiAxiosParamCreator = function (configuration?: Config
         /**
          * 传递参数token等
          * @summary OAuth 2.0 获取AccessToken接口
-         * @param {{ [key: string]: string; }} parameters
+         * @param {PostAuthzOauthV20TokenGrantTypeEnum} grantType
+         * @param {string} [dPoP] DPoP proof JWT (RFC 9449)，令牌绑定到 cnf.jkt
+         * @param {string} [assertion]
+         * @param {string} [audience]
+         * @param {string} [clientAssertion]
+         * @param {string} [clientAssertionType]
+         * @param {string} [clientId]
+         * @param {string} [clientSecret]
+         * @param {string} [code]
+         * @param {string} [deviceCode]
+         * @param {string} [password]
+         * @param {string} [redirectUri]
+         * @param {string} [refreshToken]
+         * @param {string} [requestedTokenType]
+         * @param {string} [scope]
+         * @param {string} [subjectToken]
+         * @param {string} [subjectTokenType]
+         * @param {string} [username]
          * @param {*} [options] Override http request option.
          * @throws {RequiredError}
          */
-        postAuthzOauthV20Token: async (parameters: { [key: string]: string; }, options: RawAxiosRequestConfig = {}): Promise<RequestArgs> => {
-            // verify required parameter 'parameters' is not null or undefined
-            assertParamExists('postAuthzOauthV20Token', 'parameters', parameters)
+        postAuthzOauthV20Token: async (grantType: PostAuthzOauthV20TokenGrantTypeEnum, dPoP?: string, assertion?: string, audience?: string, clientAssertion?: string, clientAssertionType?: string, clientId?: string, clientSecret?: string, code?: string, deviceCode?: string, password?: string, redirectUri?: string, refreshToken?: string, requestedTokenType?: string, scope?: string, subjectToken?: string, subjectTokenType?: string, username?: string, options: RawAxiosRequestConfig = {}): Promise<RequestArgs> => {
+            // verify required parameter 'grantType' is not null or undefined
+            assertParamExists('postAuthzOauthV20Token', 'grantType', grantType)
             const localVarPath = `/apis/brainid.tolim.cn/v1alpha1/authz/oauth/v20/token`;
             // use dummy base URL string because the URL constructor only accepts absolute URLs.
             const localVarUrlObj = new URL(localVarPath, DUMMY_BASE_URL);
@@ -749,22 +943,86 @@ export const AuthzOauth20ApiAxiosParamCreator = function (configuration?: Config
             const localVarRequestOptions = { method: 'POST', ...baseOptions, ...options};
             const localVarHeaderParameter = {} as any;
             const localVarQueryParameter = {} as any;
+            const localVarFormParams = new URLSearchParams();
 
-            if (parameters !== undefined) {
-                if (typeof parameters === 'object' && parameters !== null && !Array.isArray(parameters)) {
-                    for (const [key, value] of Object.entries(parameters)) {
-                        localVarQueryParameter[key] = value;
-                    }
-                } else {
-                    localVarQueryParameter['parameters'] = parameters;
-                }
+
+            if (assertion !== undefined) {
+                localVarFormParams.set('assertion', assertion as any);
             }
 
+            if (audience !== undefined) {
+                localVarFormParams.set('audience', audience as any);
+            }
+
+            if (clientAssertion !== undefined) {
+                localVarFormParams.set('client_assertion', clientAssertion as any);
+            }
+
+            if (clientAssertionType !== undefined) {
+                localVarFormParams.set('client_assertion_type', clientAssertionType as any);
+            }
+
+            if (clientId !== undefined) {
+                localVarFormParams.set('client_id', clientId as any);
+            }
+
+            if (clientSecret !== undefined) {
+                localVarFormParams.set('client_secret', clientSecret as any);
+            }
+
+            if (code !== undefined) {
+                localVarFormParams.set('code', code as any);
+            }
+
+            if (deviceCode !== undefined) {
+                localVarFormParams.set('device_code', deviceCode as any);
+            }
+
+            if (grantType !== undefined) {
+                localVarFormParams.set('grant_type', grantType as any);
+            }
+
+            if (password !== undefined) {
+                localVarFormParams.set('password', password as any);
+            }
+
+            if (redirectUri !== undefined) {
+                localVarFormParams.set('redirect_uri', redirectUri as any);
+            }
+
+            if (refreshToken !== undefined) {
+                localVarFormParams.set('refresh_token', refreshToken as any);
+            }
+
+            if (requestedTokenType !== undefined) {
+                localVarFormParams.set('requested_token_type', requestedTokenType as any);
+            }
+
+            if (scope !== undefined) {
+                localVarFormParams.set('scope', scope as any);
+            }
+
+            if (subjectToken !== undefined) {
+                localVarFormParams.set('subject_token', subjectToken as any);
+            }
+
+            if (subjectTokenType !== undefined) {
+                localVarFormParams.set('subject_token_type', subjectTokenType as any);
+            }
+
+            if (username !== undefined) {
+                localVarFormParams.set('username', username as any);
+            }
+            localVarHeaderParameter['Content-Type'] = 'application/x-www-form-urlencoded';
             localVarHeaderParameter['Accept'] = '*/*';
 
+            if (dPoP != null) {
+                localVarHeaderParameter['DPoP'] = String(dPoP);
+            }
             setSearchParams(localVarUrlObj, localVarQueryParameter);
             let headersFromBaseOptions = baseOptions && baseOptions.headers ? baseOptions.headers : {};
             localVarRequestOptions.headers = {...localVarHeaderParameter, ...headersFromBaseOptions, ...options.headers};
+            localVarRequestOptions.data = localVarFormParams.toString();
 
             return {
                 url: toPathString(localVarUrlObj),
@@ -1001,7 +1259,8 @@ export const AuthzOauth20ApiFp = function(configuration?: Configuration) {
     const localVarAxiosParamCreator = AuthzOauth20ApiAxiosParamCreator(configuration)
     return {
         /**
-         *
+         * 根据用户授权结果批准或拒绝授权请求
+         * @summary 提交 OAuth 2.0 授权确认
          * @param {{ [key: string]: string; }} approvalParameters
          * @param {UserInfo} currentUser
          * @param {*} [options] Override http request option.
@@ -1085,12 +1344,29 @@ export const AuthzOauth20ApiFp = function(configuration?: Configuration) {
         /**
          * 传递参数token等
          * @summary OAuth 2.0 获取AccessToken接口
-         * @param {{ [key: string]: string; }} parameters
+         * @param {GetAuthzOauthV20TokenGrantTypeEnum} grantType
+         * @param {string} [code]
+         * @param {string} [redirectUri]
+         * @param {string} [clientId]
+         * @param {string} [clientSecret]
+         * @param {string} [refreshToken]
+         * @param {string} [deviceCode]
+         * @param {string} [subjectToken]
+         * @param {string} [subjectTokenType]
+         * @param {string} [requestedTokenType]
+         * @param {string} [audience]
+         * @param {string} [scope]
+         * @param {string} [username]
+         * @param {string} [password]
+         * @param {string} [assertion]
+         * @param {string} [clientAssertion]
+         * @param {string} [clientAssertionType]
+         * @param {string} [dPoP] DPoP proof JWT (RFC 9449)，令牌绑定到 cnf.jkt
          * @param {*} [options] Override http request option.
          * @throws {RequiredError}
          */
-        async getAuthzOauthV20Token(parameters: { [key: string]: string; }, options?: RawAxiosRequestConfig): Promise<(axios?: AxiosInstance, basePath?: string) => AxiosPromise<OAuth2AccessToken>> {
-            const localVarAxiosArgs = await localVarAxiosParamCreator.getAuthzOauthV20Token(parameters, options);
+        async getAuthzOauthV20Token(grantType: GetAuthzOauthV20TokenGrantTypeEnum, code?: string, redirectUri?: string, clientId?: string, clientSecret?: string, refreshToken?: string, deviceCode?: string, subjectToken?: string, subjectTokenType?: string, requestedTokenType?: string, audience?: string, scope?: string, username?: string, password?: string, assertion?: string, clientAssertion?: string, clientAssertionType?: string, dPoP?: string, options?: RawAxiosRequestConfig): Promise<(axios?: AxiosInstance, basePath?: string) => AxiosPromise<OAuth2AccessToken>> {
+            const localVarAxiosArgs = await localVarAxiosParamCreator.getAuthzOauthV20Token(grantType, code, redirectUri, clientId, clientSecret, refreshToken, deviceCode, subjectToken, subjectTokenType, requestedTokenType, audience, scope, username, password, assertion, clientAssertion, clientAssertionType, dPoP, options);
             const localVarOperationServerIndex = configuration?.serverIndex ?? 0;
             const localVarOperationServerBasePath = operationServerMap['AuthzOauth20Api.getAuthzOauthV20Token']?.[localVarOperationServerIndex]?.url;
             return (axios, basePath) => createRequestFunction(localVarAxiosArgs, globalAxios, BASE_PATH, configuration)(axios, localVarOperationServerBasePath || basePath);
@@ -1187,6 +1463,31 @@ export const AuthzOauth20ApiFp = function(configuration?: Configuration) {
             return (axios, basePath) => createRequestFunction(localVarAxiosArgs, globalAxios, BASE_PATH, configuration)(axios, localVarOperationServerBasePath || basePath);
         },
         /**
+         * 授权码与隐式授权端点，支持 PKCE、PAR(request_uri)、JAR(request) 与 CIBA login_hint。
+         * @summary OAuth 2.0 / OIDC 授权端点
+         * @param {string} clientId
+         * @param {string} responseType
+         * @param {string} [redirectUri]
+         * @param {string} [scope]
+         * @param {string} [state]
+         * @param {string} [nonce]
+         * @param {string} [codeChallenge]
+         * @param {OauthAuthorizeCodeChallengeMethodEnum} [codeChallengeMethod]
+         * @param {string} [request]
+         * @param {string} [requestUri]
+         * @param {string} [approvalPrompt]
+         * @param {string} [loginHint]
+         * @param {string} [maxAge]
+         * @param {*} [options] Override http request option.
+         * @throws {RequiredError}
+         */
+        async oauthAuthorize(clientId: string, responseType: string, redirectUri?: string, scope?: string, state?: string, nonce?: string, codeChallenge?: string, codeChallengeMethod?: OauthAuthorizeCodeChallengeMethodEnum, request?: string, requestUri?: string, approvalPrompt?: string, loginHint?: string, maxAge?: string, options?: RawAxiosRequestConfig): Promise<(axios?: AxiosInstance, basePath?: string) => AxiosPromise<void>> {
+            const localVarAxiosArgs = await localVarAxiosParamCreator.oauthAuthorize(clientId, responseType, redirectUri, scope, state, nonce, codeChallenge, codeChallengeMethod, request, requestUri, approvalPrompt, loginHint, maxAge, options);
+            const localVarOperationServerIndex = configuration?.serverIndex ?? 0;
+            const localVarOperationServerBasePath = operationServerMap['AuthzOauth20Api.oauthAuthorize']?.[localVarOperationServerIndex]?.url;
+            return (axios, basePath) => createRequestFunction(localVarAxiosArgs, globalAxios, BASE_PATH, configuration)(axios, localVarOperationServerBasePath || basePath);
+        },
+        /**
          * 参数instId , clientId
          * @summary OAuth JWk 元数据接口
          * @param {string} instId
@@ -1245,12 +1546,29 @@ export const AuthzOauth20ApiFp = function(configuration?: Configuration) {
         /**
          * 传递参数token等
          * @summary OAuth 2.0 获取AccessToken接口
-         * @param {{ [key: string]: string; }} parameters
+         * @param {PostAuthzOauthV20TokenGrantTypeEnum} grantType
+         * @param {string} [dPoP] DPoP proof JWT (RFC 9449)，令牌绑定到 cnf.jkt
+         * @param {string} [assertion]
+         * @param {string} [audience]
+         * @param {string} [clientAssertion]
+         * @param {string} [clientAssertionType]
+         * @param {string} [clientId]
+         * @param {string} [clientSecret]
+         * @param {string} [code]
+         * @param {string} [deviceCode]
+         * @param {string} [password]
+         * @param {string} [redirectUri]
+         * @param {string} [refreshToken]
+         * @param {string} [requestedTokenType]
+         * @param {string} [scope]
+         * @param {string} [subjectToken]
+         * @param {string} [subjectTokenType]
+         * @param {string} [username]
          * @param {*} [options] Override http request option.
          * @throws {RequiredError}
          */
-        async postAuthzOauthV20Token(parameters: { [key: string]: string; }, options?: RawAxiosRequestConfig): Promise<(axios?: AxiosInstance, basePath?: string) => AxiosPromise<OAuth2AccessToken>> {
-            const localVarAxiosArgs = await localVarAxiosParamCreator.postAuthzOauthV20Token(parameters, options);
+        async postAuthzOauthV20Token(grantType: PostAuthzOauthV20TokenGrantTypeEnum, dPoP?: string, assertion?: string, audience?: string, clientAssertion?: string, clientAssertionType?: string, clientId?: string, clientSecret?: string, code?: string, deviceCode?: string, password?: string, redirectUri?: string, refreshToken?: string, requestedTokenType?: string, scope?: string, subjectToken?: string, subjectTokenType?: string, username?: string, options?: RawAxiosRequestConfig): Promise<(axios?: AxiosInstance, basePath?: string) => AxiosPromise<OAuth2AccessToken>> {
+            const localVarAxiosArgs = await localVarAxiosParamCreator.postAuthzOauthV20Token(grantType, dPoP, assertion, audience, clientAssertion, clientAssertionType, clientId, clientSecret, code, deviceCode, password, redirectUri, refreshToken, requestedTokenType, scope, subjectToken, subjectTokenType, username, options);
             const localVarOperationServerIndex = configuration?.serverIndex ?? 0;
             const localVarOperationServerBasePath = operationServerMap['AuthzOauth20Api.postAuthzOauthV20Token']?.[localVarOperationServerIndex]?.url;
             return (axios, basePath) => createRequestFunction(localVarAxiosArgs, globalAxios, BASE_PATH, configuration)(axios, localVarOperationServerBasePath || basePath);
@@ -1344,7 +1662,8 @@ export const AuthzOauth20ApiFactory = function (configuration?: Configuration, b
     const localVarFp = AuthzOauth20ApiFp(configuration)
     return {
         /**
-         *
+         * 根据用户授权结果批准或拒绝授权请求
+         * @summary 提交 OAuth 2.0 授权确认
          * @param {AuthzOauth20ApiAuthorizationAuthorizeApproveOrDenyRequest} requestParameters Request parameters.
          * @param {*} [options] Override http request option.
          * @throws {RequiredError}
@@ -1410,7 +1729,7 @@ export const AuthzOauth20ApiFactory = function (configuration?: Configuration, b
          * @throws {RequiredError}
          */
         getAuthzOauthV20Token(requestParameters: AuthzOauth20ApiGetAuthzOauthV20TokenRequest, options?: RawAxiosRequestConfig): AxiosPromise<OAuth2AccessToken> {
-            return localVarFp.getAuthzOauthV20Token(requestParameters.parameters, options).then((request) => request(axios, basePath));
+            return localVarFp.getAuthzOauthV20Token(requestParameters.grantType, requestParameters.code, requestParameters.redirectUri, requestParameters.clientId, requestParameters.clientSecret, requestParameters.refreshToken, requestParameters.deviceCode, requestParameters.subjectToken, requestParameters.subjectTokenType, requestParameters.requestedTokenType, requestParameters.audience, requestParameters.scope, requestParameters.username, requestParameters.password, requestParameters.assertion, requestParameters.clientAssertion, requestParameters.clientAssertionType, requestParameters.dPoP, options).then((request) => request(axios, basePath));
         },
         /**
          * 参数client_id
@@ -1480,6 +1799,16 @@ export const AuthzOauth20ApiFactory = function (configuration?: Configuration, b
             return localVarFp.introspectIntrospect(options).then((request) => request(axios, basePath));
         },
         /**
+         * 授权码与隐式授权端点，支持 PKCE、PAR(request_uri)、JAR(request) 与 CIBA login_hint。
+         * @summary OAuth 2.0 / OIDC 授权端点
+         * @param {AuthzOauth20ApiOauthAuthorizeRequest} requestParameters Request parameters.
+         * @param {*} [options] Override http request option.
+         * @throws {RequiredError}
+         */
+        oauthAuthorize(requestParameters: AuthzOauth20ApiOauthAuthorizeRequest, options?: RawAxiosRequestConfig): AxiosPromise<void> {
+            return localVarFp.oauthAuthorize(requestParameters.clientId, requestParameters.responseType, requestParameters.redirectUri, requestParameters.scope, requestParameters.state, requestParameters.nonce, requestParameters.codeChallenge, requestParameters.codeChallengeMethod, requestParameters.request, requestParameters.requestUri, requestParameters.approvalPrompt, requestParameters.loginHint, requestParameters.maxAge, options).then((request) => request(axios, basePath));
+        },
+        /**
          * 参数instId , clientId
          * @summary OAuth JWk 元数据接口
          * @param {AuthzOauth20ApiPostAuthzOauthV20ByInstIdByClientIdJwksRequest} requestParameters Request parameters.
@@ -1527,7 +1856,7 @@ export const AuthzOauth20ApiFactory = function (configuration?: Configuration, b
          * @throws {RequiredError}
          */
         postAuthzOauthV20Token(requestParameters: AuthzOauth20ApiPostAuthzOauthV20TokenRequest, options?: RawAxiosRequestConfig): AxiosPromise<OAuth2AccessToken> {
-            return localVarFp.postAuthzOauthV20Token(requestParameters.parameters, options).then((request) => request(axios, basePath));
+            return localVarFp.postAuthzOauthV20Token(requestParameters.grantType, requestParameters.dPoP, requestParameters.assertion, requestParameters.audience, requestParameters.clientAssertion, requestParameters.clientAssertionType, requestParameters.clientId, requestParameters.clientSecret, requestParameters.code, requestParameters.deviceCode, requestParameters.password, requestParameters.redirectUri, requestParameters.refreshToken, requestParameters.requestedTokenType, requestParameters.scope, requestParameters.subjectToken, requestParameters.subjectTokenType, requestParameters.username, options).then((request) => request(axios, basePath));
         },
         /**
          * 参数client_id
@@ -1646,7 +1975,44 @@ export interface AuthzOauth20ApiGetAuthzOauthV20JwksRequest {
  * Request parameters for getAuthzOauthV20Token operation in AuthzOauth20Api.
  */
 export interface AuthzOauth20ApiGetAuthzOauthV20TokenRequest {
-    readonly parameters: { [key: string]: string; }
+    readonly grantType: GetAuthzOauthV20TokenGrantTypeEnum
+
+    readonly code?: string
+
+    readonly redirectUri?: string
+
+    readonly clientId?: string
+
+    readonly clientSecret?: string
+
+    readonly refreshToken?: string
+
+    readonly deviceCode?: string
+
+    readonly subjectToken?: string
+
+    readonly subjectTokenType?: string
+
+    readonly requestedTokenType?: string
+
+    readonly audience?: string
+
+    readonly scope?: string
+
+    readonly username?: string
+
+    readonly password?: string
+
+    readonly assertion?: string
+
+    readonly clientAssertion?: string
+
+    readonly clientAssertionType?: string
+
+    /**
+     * DPoP proof JWT (RFC 9449)，令牌绑定到 cnf.jkt
+     */
+    readonly dPoP?: string
 }
 
 /**
@@ -1681,6 +2047,37 @@ export interface AuthzOauth20ApiGetMetadataOauthV20BrainidMetadataByClientIdByMe
  */
 export interface AuthzOauth20ApiGetOauth2TokenRequest {
     readonly parameters: { [key: string]: string; }
+}
+
+/**
+ * Request parameters for oauthAuthorize operation in AuthzOauth20Api.
+ */
+export interface AuthzOauth20ApiOauthAuthorizeRequest {
+    readonly clientId: string
+
+    readonly responseType: string
+
+    readonly redirectUri?: string
+
+    readonly scope?: string
+
+    readonly state?: string
+
+    readonly nonce?: string
+
+    readonly codeChallenge?: string
+
+    readonly codeChallengeMethod?: OauthAuthorizeCodeChallengeMethodEnum
+
+    readonly request?: string
+
+    readonly requestUri?: string
+
+    readonly approvalPrompt?: string
+
+    readonly loginHint?: string
+
+    readonly maxAge?: string
 }
 
 /**
@@ -1723,7 +2120,44 @@ export interface AuthzOauth20ApiPostAuthzOauthV20JwksRequest {
  * Request parameters for postAuthzOauthV20Token operation in AuthzOauth20Api.
  */
 export interface AuthzOauth20ApiPostAuthzOauthV20TokenRequest {
-    readonly parameters: { [key: string]: string; }
+    readonly grantType: PostAuthzOauthV20TokenGrantTypeEnum
+
+    /**
+     * DPoP proof JWT (RFC 9449)，令牌绑定到 cnf.jkt
+     */
+    readonly dPoP?: string
+
+    readonly assertion?: string
+
+    readonly audience?: string
+
+    readonly clientAssertion?: string
+
+    readonly clientAssertionType?: string
+
+    readonly clientId?: string
+
+    readonly clientSecret?: string
+
+    readonly code?: string
+
+    readonly deviceCode?: string
+
+    readonly password?: string
+
+    readonly redirectUri?: string
+
+    readonly refreshToken?: string
+
+    readonly requestedTokenType?: string
+
+    readonly scope?: string
+
+    readonly subjectToken?: string
+
+    readonly subjectTokenType?: string
+
+    readonly username?: string
 }
 
 /**
@@ -1765,7 +2199,8 @@ export interface AuthzOauth20ApiPostOauth2TokenRequest {
  */
 export class AuthzOauth20Api extends BaseAPI {
     /**
-     *
+     * 根据用户授权结果批准或拒绝授权请求
+     * @summary 提交 OAuth 2.0 授权确认
      * @param {AuthzOauth20ApiAuthorizationAuthorizeApproveOrDenyRequest} requestParameters Request parameters.
      * @param {*} [options] Override http request option.
      * @throws {RequiredError}
@@ -1837,7 +2272,7 @@ export class AuthzOauth20Api extends BaseAPI {
      * @throws {RequiredError}
      */
     public getAuthzOauthV20Token(requestParameters: AuthzOauth20ApiGetAuthzOauthV20TokenRequest, options?: RawAxiosRequestConfig) {
-        return AuthzOauth20ApiFp(this.configuration).getAuthzOauthV20Token(requestParameters.parameters, options).then((request) => request(this.axios, this.basePath));
+        return AuthzOauth20ApiFp(this.configuration).getAuthzOauthV20Token(requestParameters.grantType, requestParameters.code, requestParameters.redirectUri, requestParameters.clientId, requestParameters.clientSecret, requestParameters.refreshToken, requestParameters.deviceCode, requestParameters.subjectToken, requestParameters.subjectTokenType, requestParameters.requestedTokenType, requestParameters.audience, requestParameters.scope, requestParameters.username, requestParameters.password, requestParameters.assertion, requestParameters.clientAssertion, requestParameters.clientAssertionType, requestParameters.dPoP, options).then((request) => request(this.axios, this.basePath));
     }
 
     /**
@@ -1915,6 +2350,17 @@ export class AuthzOauth20Api extends BaseAPI {
     }
 
     /**
+     * 授权码与隐式授权端点，支持 PKCE、PAR(request_uri)、JAR(request) 与 CIBA login_hint。
+     * @summary OAuth 2.0 / OIDC 授权端点
+     * @param {AuthzOauth20ApiOauthAuthorizeRequest} requestParameters Request parameters.
+     * @param {*} [options] Override http request option.
+     * @throws {RequiredError}
+     */
+    public oauthAuthorize(requestParameters: AuthzOauth20ApiOauthAuthorizeRequest, options?: RawAxiosRequestConfig) {
+        return AuthzOauth20ApiFp(this.configuration).oauthAuthorize(requestParameters.clientId, requestParameters.responseType, requestParameters.redirectUri, requestParameters.scope, requestParameters.state, requestParameters.nonce, requestParameters.codeChallenge, requestParameters.codeChallengeMethod, requestParameters.request, requestParameters.requestUri, requestParameters.approvalPrompt, requestParameters.loginHint, requestParameters.maxAge, options).then((request) => request(this.axios, this.basePath));
+    }
+
+    /**
      * 参数instId , clientId
      * @summary OAuth JWk 元数据接口
      * @param {AuthzOauth20ApiPostAuthzOauthV20ByInstIdByClientIdJwksRequest} requestParameters Request parameters.
@@ -1966,7 +2412,7 @@ export class AuthzOauth20Api extends BaseAPI {
      * @throws {RequiredError}
      */
     public postAuthzOauthV20Token(requestParameters: AuthzOauth20ApiPostAuthzOauthV20TokenRequest, options?: RawAxiosRequestConfig) {
-        return AuthzOauth20ApiFp(this.configuration).postAuthzOauthV20Token(requestParameters.parameters, options).then((request) => request(this.axios, this.basePath));
+        return AuthzOauth20ApiFp(this.configuration).postAuthzOauthV20Token(requestParameters.grantType, requestParameters.dPoP, requestParameters.assertion, requestParameters.audience, requestParameters.clientAssertion, requestParameters.clientAssertionType, requestParameters.clientId, requestParameters.clientSecret, requestParameters.code, requestParameters.deviceCode, requestParameters.password, requestParameters.redirectUri, requestParameters.refreshToken, requestParameters.requestedTokenType, requestParameters.scope, requestParameters.subjectToken, requestParameters.subjectTokenType, requestParameters.username, options).then((request) => request(this.axios, this.basePath));
     }
 
     /**
@@ -2033,3 +2479,31 @@ export class AuthzOauth20Api extends BaseAPI {
         return AuthzOauth20ApiFp(this.configuration).postOauthV20Me(options).then((request) => request(this.axios, this.basePath));
     }
 }
+
+export const GetAuthzOauthV20TokenGrantTypeEnum = {
+    AuthorizationCode: 'authorization_code',
+    RefreshToken: 'refresh_token',
+    ClientCredentials: 'client_credentials',
+    Password: 'password',
+    UrnIetfParamsOauthGrantTypeDeviceCode: 'urn:ietf:params:oauth:grant-type:device_code',
+    UrnIetfParamsOauthGrantTypeTokenExchange: 'urn:ietf:params:oauth:grant-type:token-exchange',
+    UrnIetfParamsOauthGrantTypeJwtBearer: 'urn:ietf:params:oauth:grant-type:jwt-bearer',
+    UrnOpenidParamsGrantTypeCiba: 'urn:openid:params:grant-type:ciba',
+} as const;
+export type GetAuthzOauthV20TokenGrantTypeEnum = typeof GetAuthzOauthV20TokenGrantTypeEnum[keyof typeof GetAuthzOauthV20TokenGrantTypeEnum];
+export const OauthAuthorizeCodeChallengeMethodEnum = {
+    S256: 'S256',
+    Plain: 'plain',
+} as const;
+export type OauthAuthorizeCodeChallengeMethodEnum = typeof OauthAuthorizeCodeChallengeMethodEnum[keyof typeof OauthAuthorizeCodeChallengeMethodEnum];
+export const PostAuthzOauthV20TokenGrantTypeEnum = {
+    AuthorizationCode: 'authorization_code',
+    RefreshToken: 'refresh_token',
+    ClientCredentials: 'client_credentials',
+    Password: 'password',
+    UrnIetfParamsOauthGrantTypeDeviceCode: 'urn:ietf:params:oauth:grant-type:device_code',
+    UrnIetfParamsOauthGrantTypeTokenExchange: 'urn:ietf:params:oauth:grant-type:token-exchange',
+    UrnIetfParamsOauthGrantTypeJwtBearer: 'urn:ietf:params:oauth:grant-type:jwt-bearer',
+    UrnOpenidParamsGrantTypeCiba: 'urn:openid:params:grant-type:ciba',
+} as const;
+export type PostAuthzOauthV20TokenGrantTypeEnum = typeof PostAuthzOauthV20TokenGrantTypeEnum[keyof typeof PostAuthzOauthV20TokenGrantTypeEnum];

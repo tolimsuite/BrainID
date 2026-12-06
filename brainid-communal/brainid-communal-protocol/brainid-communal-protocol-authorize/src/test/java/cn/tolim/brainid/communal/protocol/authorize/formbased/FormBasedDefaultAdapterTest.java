@@ -24,6 +24,6 @@ class FormBasedDefaultAdapterTest {
 
         ModelAndView modelAndView = adapter.authorize(new ModelAndView());
 
-        assertThat(modelAndView.getViewName()).isEqualTo("authorize/formbased_sso_submint");
+        assertThat(modelAndView.getViewName()).isEqualTo("authorize/formbased_oauth_submint");
     }
 }

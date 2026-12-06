@@ -20,12 +20,12 @@ class SamlPostBindingTemplateTest {
 
         StringWriter output = new StringWriter();
         template.process(Map.of(
-                "action", "https://idp.example/sso?x=\"1\"",
+                "action", "https://idp.example/oauth?x=\"1\"",
                 "SAMLResponse", "response<&>",
                 "RelayState", "state<&>"), output);
 
         assertThat(output.toString())
-                .contains("action=\"https://idp.example/sso?x=&quot;1&quot;\"")
+                .contains("action=\"https://idp.example/oauth?x=&quot;1&quot;\"")
                 .contains("value=\"response&lt;&amp;&gt;\"")
                 .contains("name=\"RelayState\"");
     }

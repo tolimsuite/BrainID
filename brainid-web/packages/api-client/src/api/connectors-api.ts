@@ -40,6 +40,7 @@ export const ConnectorsApiAxiosParamCreator = function (configuration?: Configur
     return {
         /**
          *
+         * @summary 删除连接器
          * @param {Array<string>} ids
          * @param {UserInfo} currentUser
          * @param {*} [options] Override http request option.
@@ -61,6 +62,10 @@ export const ConnectorsApiAxiosParamCreator = function (configuration?: Configur
             const localVarRequestOptions = { method: 'DELETE', ...baseOptions, ...options};
             const localVarHeaderParameter = {} as any;
             const localVarQueryParameter = {} as any;
+
+            // authentication bearerAuth required
+            // http bearer authentication required
+            await setBearerAuthToObject(localVarHeaderParameter, configuration)
 
             if (ids) {
                 localVarQueryParameter['ids'] = ids;
@@ -89,6 +94,7 @@ export const ConnectorsApiAxiosParamCreator = function (configuration?: Configur
         },
         /**
          *
+         * @summary 分页查询连接器
          * @param {ConnectorQuery} query
          * @param {UserInfo} currentUser
          * @param {*} [options] Override http request option.
@@ -110,6 +116,10 @@ export const ConnectorsApiAxiosParamCreator = function (configuration?: Configur
             const localVarRequestOptions = { method: 'GET', ...baseOptions, ...options};
             const localVarHeaderParameter = {} as any;
             const localVarQueryParameter = {} as any;
+
+            // authentication bearerAuth required
+            // http bearer authentication required
+            await setBearerAuthToObject(localVarHeaderParameter, configuration)
 
             if (query !== undefined) {
                 if (typeof query === 'object' && query !== null && !Array.isArray(query)) {
@@ -144,6 +154,7 @@ export const ConnectorsApiAxiosParamCreator = function (configuration?: Configur
         },
         /**
          *
+         * @summary 查询连接器详情
          * @param {string} id
          * @param {UserInfo} currentUser
          * @param {*} [options] Override http request option.
@@ -166,6 +177,10 @@ export const ConnectorsApiAxiosParamCreator = function (configuration?: Configur
             const localVarRequestOptions = { method: 'GET', ...baseOptions, ...options};
             const localVarHeaderParameter = {} as any;
             const localVarQueryParameter = {} as any;
+
+            // authentication bearerAuth required
+            // http bearer authentication required
+            await setBearerAuthToObject(localVarHeaderParameter, configuration)
 
             if (currentUser !== undefined) {
                 if (typeof currentUser === 'object' && currentUser !== null && !Array.isArray(currentUser)) {
@@ -190,6 +205,7 @@ export const ConnectorsApiAxiosParamCreator = function (configuration?: Configur
         },
         /**
          *
+         * @summary 创建连接器
          * @param {UserInfo} currentUser
          * @param {Connector} connector
          * @param {*} [options] Override http request option.
@@ -211,6 +227,10 @@ export const ConnectorsApiAxiosParamCreator = function (configuration?: Configur
             const localVarRequestOptions = { method: 'POST', ...baseOptions, ...options};
             const localVarHeaderParameter = {} as any;
             const localVarQueryParameter = {} as any;
+
+            // authentication bearerAuth required
+            // http bearer authentication required
+            await setBearerAuthToObject(localVarHeaderParameter, configuration)
 
             if (currentUser !== undefined) {
                 if (typeof currentUser === 'object' && currentUser !== null && !Array.isArray(currentUser)) {
@@ -237,6 +257,7 @@ export const ConnectorsApiAxiosParamCreator = function (configuration?: Configur
         },
         /**
          *
+         * @summary 更新连接器
          * @param {UserInfo} currentUser
          * @param {Connector} connector
          * @param {*} [options] Override http request option.
@@ -258,6 +279,10 @@ export const ConnectorsApiAxiosParamCreator = function (configuration?: Configur
             const localVarRequestOptions = { method: 'PUT', ...baseOptions, ...options};
             const localVarHeaderParameter = {} as any;
             const localVarQueryParameter = {} as any;
+
+            // authentication bearerAuth required
+            // http bearer authentication required
+            await setBearerAuthToObject(localVarHeaderParameter, configuration)
 
             if (currentUser !== undefined) {
                 if (typeof currentUser === 'object' && currentUser !== null && !Array.isArray(currentUser)) {
@@ -293,6 +318,7 @@ export const ConnectorsApiFp = function(configuration?: Configuration) {
     return {
         /**
          *
+         * @summary 删除连接器
          * @param {Array<string>} ids
          * @param {UserInfo} currentUser
          * @param {*} [options] Override http request option.
@@ -306,6 +332,7 @@ export const ConnectorsApiFp = function(configuration?: Configuration) {
         },
         /**
          *
+         * @summary 分页查询连接器
          * @param {ConnectorQuery} query
          * @param {UserInfo} currentUser
          * @param {*} [options] Override http request option.
@@ -319,6 +346,7 @@ export const ConnectorsApiFp = function(configuration?: Configuration) {
         },
         /**
          *
+         * @summary 查询连接器详情
          * @param {string} id
          * @param {UserInfo} currentUser
          * @param {*} [options] Override http request option.
@@ -332,6 +360,7 @@ export const ConnectorsApiFp = function(configuration?: Configuration) {
         },
         /**
          *
+         * @summary 创建连接器
          * @param {UserInfo} currentUser
          * @param {Connector} connector
          * @param {*} [options] Override http request option.
@@ -345,6 +374,7 @@ export const ConnectorsApiFp = function(configuration?: Configuration) {
         },
         /**
          *
+         * @summary 更新连接器
          * @param {UserInfo} currentUser
          * @param {Connector} connector
          * @param {*} [options] Override http request option.
@@ -367,6 +397,7 @@ export const ConnectorsApiFactory = function (configuration?: Configuration, bas
     return {
         /**
          *
+         * @summary 删除连接器
          * @param {ConnectorsApiDeleteConfigConnectorsDeleteRequest} requestParameters Request parameters.
          * @param {*} [options] Override http request option.
          * @throws {RequiredError}
@@ -376,6 +407,7 @@ export const ConnectorsApiFactory = function (configuration?: Configuration, bas
         },
         /**
          *
+         * @summary 分页查询连接器
          * @param {ConnectorsApiGetConfigConnectorsFetchRequest} requestParameters Request parameters.
          * @param {*} [options] Override http request option.
          * @throws {RequiredError}
@@ -385,6 +417,7 @@ export const ConnectorsApiFactory = function (configuration?: Configuration, bas
         },
         /**
          *
+         * @summary 查询连接器详情
          * @param {ConnectorsApiGetConfigConnectorsGetByIdRequest} requestParameters Request parameters.
          * @param {*} [options] Override http request option.
          * @throws {RequiredError}
@@ -394,6 +427,7 @@ export const ConnectorsApiFactory = function (configuration?: Configuration, bas
         },
         /**
          *
+         * @summary 创建连接器
          * @param {ConnectorsApiPostConfigConnectorsAddRequest} requestParameters Request parameters.
          * @param {*} [options] Override http request option.
          * @throws {RequiredError}
@@ -403,6 +437,7 @@ export const ConnectorsApiFactory = function (configuration?: Configuration, bas
         },
         /**
          *
+         * @summary 更新连接器
          * @param {ConnectorsApiPutConfigConnectorsUpdateRequest} requestParameters Request parameters.
          * @param {*} [options] Override http request option.
          * @throws {RequiredError}
@@ -464,6 +499,7 @@ export interface ConnectorsApiPutConfigConnectorsUpdateRequest {
 export class ConnectorsApi extends BaseAPI {
     /**
      *
+     * @summary 删除连接器
      * @param {ConnectorsApiDeleteConfigConnectorsDeleteRequest} requestParameters Request parameters.
      * @param {*} [options] Override http request option.
      * @throws {RequiredError}
@@ -474,6 +510,7 @@ export class ConnectorsApi extends BaseAPI {
 
     /**
      *
+     * @summary 分页查询连接器
      * @param {ConnectorsApiGetConfigConnectorsFetchRequest} requestParameters Request parameters.
      * @param {*} [options] Override http request option.
      * @throws {RequiredError}
@@ -484,6 +521,7 @@ export class ConnectorsApi extends BaseAPI {
 
     /**
      *
+     * @summary 查询连接器详情
      * @param {ConnectorsApiGetConfigConnectorsGetByIdRequest} requestParameters Request parameters.
      * @param {*} [options] Override http request option.
      * @throws {RequiredError}
@@ -494,6 +532,7 @@ export class ConnectorsApi extends BaseAPI {
 
     /**
      *
+     * @summary 创建连接器
      * @param {ConnectorsApiPostConfigConnectorsAddRequest} requestParameters Request parameters.
      * @param {*} [options] Override http request option.
      * @throws {RequiredError}
@@ -504,6 +543,7 @@ export class ConnectorsApi extends BaseAPI {
 
     /**
      *
+     * @summary 更新连接器
      * @param {ConnectorsApiPutConfigConnectorsUpdateRequest} requestParameters Request parameters.
      * @param {*} [options] Override http request option.
      * @throws {RequiredError}

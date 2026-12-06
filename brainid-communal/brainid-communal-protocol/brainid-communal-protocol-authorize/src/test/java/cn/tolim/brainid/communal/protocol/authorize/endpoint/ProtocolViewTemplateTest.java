@@ -21,13 +21,13 @@ class ProtocolViewTemplateTest {
     @Test
     void resolvesAllStaticAuthorizeViews() throws Exception {
         for (String view : new String[]{
-                "authorize/formbased_sso_submint.ftl",
+                "authorize/formbased_oauth_submint.ftl",
                 "authorize/formbased_redirect_submint.ftl",
                 "authorize/formbased_redirect_post_submint.ftl",
-                "authorize/formbased_163email_sso_submint.ftl",
-                "authorize/tokenbased_sso_submint.ftl",
-                "authorize/cas_sso_submint.ftl",
-                "authorize/redirect_sso_submit.ftl",
+                "authorize/formbased_163email_oauth_submint.ftl",
+                "authorize/tokenbased_oauth_submint.ftl",
+                "authorize/cas_oauth_submint.ftl",
+                "authorize/redirect_oauth_submit.ftl",
                 "authorize/protected/forward.ftl",
                 "authorize/authorize_refused.ftl"}) {
             assertThat(CONFIGURATION.getTemplate(view)).isNotNull();
@@ -39,11 +39,11 @@ class ProtocolViewTemplateTest {
         String malicious = "https://example.test/?x=\"><script>alert(1)</script>";
 
         for (String view : new String[]{
-                "authorize/formbased_sso_submint.ftl",
+                "authorize/formbased_oauth_submint.ftl",
                 "authorize/formbased_redirect_submint.ftl",
                 "authorize/formbased_redirect_post_submint.ftl",
-                "authorize/formbased_163email_sso_submint.ftl",
-                "authorize/tokenbased_sso_submint.ftl"}) {
+                "authorize/formbased_163email_oauth_submint.ftl",
+                "authorize/tokenbased_oauth_submint.ftl"}) {
             String output = render(view, Map.of(
                     "action", malicious,
                     "username", "user",
@@ -56,7 +56,7 @@ class ProtocolViewTemplateTest {
                     .doesNotContain(malicious);
         }
 
-        String redirectOutput = render("authorize/redirect_sso_submit.ftl",
+        String redirectOutput = render("authorize/redirect_oauth_submit.ftl",
                 Map.of("redirect_uri", malicious));
         assertThat(redirectOutput)
                 .contains("url=https://example.test/?x=&quot;&gt;&lt;script&gt;alert(1)&lt;/script&gt;")

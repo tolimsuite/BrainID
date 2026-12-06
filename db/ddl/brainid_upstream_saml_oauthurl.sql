@@ -1,0 +1,1 @@
+ALTER TABLE brainid_upstream_saml_idps RENAME COLUMN ssourl TO oauthurl;

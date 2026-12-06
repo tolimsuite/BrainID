@@ -32,7 +32,7 @@ export function ErrorPage() {
   }, [code, message, t]);
 
   useEffect(() => {
-    toast.error(description, { id: 'sso-error' });
+    toast.error(description, { id: 'oauth-error' });
   }, [description]);
 
   return (

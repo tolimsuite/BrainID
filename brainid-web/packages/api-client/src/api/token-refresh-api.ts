@@ -28,6 +28,7 @@ export const TokenRefreshApiAxiosParamCreator = function (configuration?: Config
     return {
         /**
          *
+         * @summary 刷新访问令牌
          * @param {string} refreshToken
          * @param {*} [options] Override http request option.
          * @throws {RequiredError}
@@ -73,6 +74,7 @@ export const TokenRefreshApiFp = function(configuration?: Configuration) {
     return {
         /**
          *
+         * @summary 刷新访问令牌
          * @param {string} refreshToken
          * @param {*} [options] Override http request option.
          * @throws {RequiredError}
@@ -94,6 +96,7 @@ export const TokenRefreshApiFactory = function (configuration?: Configuration, b
     return {
         /**
          *
+         * @summary 刷新访问令牌
          * @param {TokenRefreshApiPostAuthTokenRefreshRequest} requestParameters Request parameters.
          * @param {*} [options] Override http request option.
          * @throws {RequiredError}
@@ -117,6 +120,7 @@ export interface TokenRefreshApiPostAuthTokenRefreshRequest {
 export class TokenRefreshApi extends BaseAPI {
     /**
      *
+     * @summary 刷新访问令牌
      * @param {TokenRefreshApiPostAuthTokenRefreshRequest} requestParameters Request parameters.
      * @param {*} [options] Override http request option.
      * @throws {RequiredError}

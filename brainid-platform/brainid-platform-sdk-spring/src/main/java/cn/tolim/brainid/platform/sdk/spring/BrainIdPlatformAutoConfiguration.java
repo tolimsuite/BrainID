@@ -3,8 +3,8 @@ package cn.tolim.brainid.platform.sdk.spring;
 import cn.tolim.brainid.platform.sdk.client.BrainIdOidcClient;
 import cn.tolim.brainid.platform.sdk.client.BrainIdOidcOperations;
 import cn.tolim.brainid.platform.sdk.oidc.model.OidcConfiguration;
-import cn.tolim.brainid.platform.sdk.servlet.BrainIdSsoConfiguration;
-import cn.tolim.brainid.platform.sdk.servlet.BrainIdSsoFilter;
+import cn.tolim.brainid.platform.sdk.servlet.BrainIdOAuthConfiguration;
+import cn.tolim.brainid.platform.sdk.servlet.BrainIdOAuthFilter;
 import org.springframework.boot.autoconfigure.AutoConfiguration;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnMissingBean;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
@@ -48,12 +48,12 @@ public class BrainIdPlatformAutoConfiguration {
 
     @Bean
     @ConditionalOnMissingBean
-    BrainIdSsoConfiguration brainIdSsoConfiguration(
+    BrainIdOAuthConfiguration brainIdOAuthConfiguration(
             BrainIdPlatformProperties properties,
             BrainIdOidcOperations oidc) {
         String redirectUri = requireText(
                 properties.redirectUri(), "brainid.platform.redirect-uri");
-        BrainIdSsoConfiguration.Builder builder = BrainIdSsoConfiguration
+        BrainIdOAuthConfiguration.Builder builder = BrainIdOAuthConfiguration
                 .builder(oidc)
                 .redirectUri(URI.create(redirectUri))
                 .scopes(properties.scopes())
@@ -67,11 +67,11 @@ public class BrainIdPlatformAutoConfiguration {
     }
 
     @Bean
-    @ConditionalOnMissingBean(name = "brainIdSsoFilterRegistration")
-    FilterRegistrationBean<BrainIdSsoFilter> brainIdSsoFilterRegistration(
-            BrainIdSsoConfiguration configuration) {
-        FilterRegistrationBean<BrainIdSsoFilter> registration =
-                new FilterRegistrationBean<>(new BrainIdSsoFilter(configuration));
+    @ConditionalOnMissingBean(name = "brainIdOAuthFilterRegistration")
+    FilterRegistrationBean<BrainIdOAuthFilter> brainIdOAuthFilterRegistration(
+            BrainIdOAuthConfiguration configuration) {
+        FilterRegistrationBean<BrainIdOAuthFilter> registration =
+                new FilterRegistrationBean<>(new BrainIdOAuthFilter(configuration));
         registration.addUrlPatterns("/*");
         registration.setOrder(Ordered.HIGHEST_PRECEDENCE + 10);
         return registration;

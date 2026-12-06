@@ -31,7 +31,7 @@ jar {
 }
 
 dependencies {
-    api project(':brainid-platform:brainid-platform-sdk-sso')
+    api project(':brainid-platform:brainid-platform-sdk-oauth')
 
     implementation 'org.springframework.boot:spring-boot:4.2.0'
     implementation 'org.springframework.boot:spring-boot-autoconfigure:4.2.0'

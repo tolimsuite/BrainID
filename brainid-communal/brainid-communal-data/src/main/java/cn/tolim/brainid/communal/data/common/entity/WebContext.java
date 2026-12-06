@@ -331,7 +331,7 @@ public final class WebContext {
         StringBuffer version = new StringBuffer();
         version.append("-----------------------------------------------------------");
         version.append("+                      BrainID Community  Edition  ");
-        version.append("+                      Single   Sign   On ( SSO ) ");
+        version.append("+                      OAuth 2.0 / OIDC ");
         version.append("+                           Version %s".formatted(
                 WebContext.properties.getProperty("application.formatted-version")));
         version.append("+");

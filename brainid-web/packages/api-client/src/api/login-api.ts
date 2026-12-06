@@ -40,6 +40,10 @@ import type { EnvelopeVoid } from '../models';
 // @ts-ignore
 import type { LoginRequest } from '../models';
 // @ts-ignore
+import type { OAuthLoginRequest } from '../models';
+// @ts-ignore
+import type { OrgResolution } from '../models';
+// @ts-ignore
 import type { OtpRequest } from '../models';
 // @ts-ignore
 import type { PasswordResetConfirm } from '../models';
@@ -52,6 +56,7 @@ export const LoginApiAxiosParamCreator = function (configuration?: Configuration
     return {
         /**
          *
+         * @summary 读取管理台登录选项
          * @param {*} [options] Override http request option.
          * @throws {RequiredError}
          */
@@ -81,6 +86,7 @@ export const LoginApiAxiosParamCreator = function (configuration?: Configuration
         },
         /**
          *
+         * @summary 创建管理台登录票据
          * @param {CongressRequest} congressRequest
          * @param {PostLoginCongressAudienceEnum} [audience]
          * @param {*} [options] Override http request option.
@@ -120,6 +126,7 @@ export const LoginApiAxiosParamCreator = function (configuration?: Configuration
         },
         /**
          *
+         * @summary 完成管理台二次验证
          * @param {LoginRequest} loginRequest
          * @param {*} [options] Override http request option.
          * @throws {RequiredError}
@@ -154,6 +161,7 @@ export const LoginApiAxiosParamCreator = function (configuration?: Configuration
         },
         /**
          *
+         * @summary 管理台账号密码登录
          * @param {LoginRequest} loginRequest
          * @param {*} [options] Override http request option.
          * @throws {RequiredError}
@@ -188,6 +196,7 @@ export const LoginApiAxiosParamCreator = function (configuration?: Configuration
         },
         /**
          *
+         * @summary 签发会话通证票据
          * @param {SignCongressAudienceEnum} [audience]
          * @param {*} [options] Override http request option.
          * @throws {RequiredError}
@@ -252,6 +261,7 @@ export const LoginApiAxiosParamCreator = function (configuration?: Configuration
         },
         /**
          *
+         * @summary 读取当前机构信息
          * @param {*} [options] Override http request option.
          * @throws {RequiredError}
          */
@@ -281,6 +291,7 @@ export const LoginApiAxiosParamCreator = function (configuration?: Configuration
         },
         /**
          *
+         * @summary 退出登录
          * @param {*} [options] Override http request option.
          * @throws {RequiredError}
          */
@@ -310,13 +321,14 @@ export const LoginApiAxiosParamCreator = function (configuration?: Configuration
         },
         /**
          *
-         * @param {LoginRequest} loginRequest
+         * @summary 完成二次认证登录
+         * @param {OAuthLoginRequest} oAuthLoginRequest
          * @param {*} [options] Override http request option.
          * @throws {RequiredError}
          */
-        signMfa: async (loginRequest: LoginRequest, options: RawAxiosRequestConfig = {}): Promise<RequestArgs> => {
-            // verify required parameter 'loginRequest' is not null or undefined
-            assertParamExists('signMfa', 'loginRequest', loginRequest)
+        signMfa: async (oAuthLoginRequest: OAuthLoginRequest, options: RawAxiosRequestConfig = {}): Promise<RequestArgs> => {
+            // verify required parameter 'oAuthLoginRequest' is not null or undefined
+            assertParamExists('signMfa', 'oAuthLoginRequest', oAuthLoginRequest)
             const localVarPath = `/apis/brainid.tolim.cn/v1alpha1/sign/login/mfa`;
             // use dummy base URL string because the URL constructor only accepts absolute URLs.
             const localVarUrlObj = new URL(localVarPath, DUMMY_BASE_URL);
@@ -335,7 +347,7 @@ export const LoginApiAxiosParamCreator = function (configuration?: Configuration
             setSearchParams(localVarUrlObj, localVarQueryParameter);
             let headersFromBaseOptions = baseOptions && baseOptions.headers ? baseOptions.headers : {};
             localVarRequestOptions.headers = {...localVarHeaderParameter, ...headersFromBaseOptions, ...options.headers};
-            localVarRequestOptions.data = serializeDataIfNeeded(loginRequest, localVarRequestOptions, configuration)
+            localVarRequestOptions.data = serializeDataIfNeeded(oAuthLoginRequest, localVarRequestOptions, configuration)
 
             return {
                 url: toPathString(localVarUrlObj),
@@ -344,6 +356,7 @@ export const LoginApiAxiosParamCreator = function (configuration?: Configuration
         },
         /**
          *
+         * @summary 读取登录页选项
          * @param {*} [options] Override http request option.
          * @throws {RequiredError}
          */
@@ -373,6 +386,7 @@ export const LoginApiAxiosParamCreator = function (configuration?: Configuration
         },
         /**
          *
+         * @summary 刷新访问令牌
          * @param {string} refreshToken
          * @param {*} [options] Override http request option.
          * @throws {RequiredError}
@@ -409,6 +423,7 @@ export const LoginApiAxiosParamCreator = function (configuration?: Configuration
         },
         /**
          *
+         * @summary 使用记住我凭证登录
          * @param {*} [options] Override http request option.
          * @throws {RequiredError}
          */
@@ -438,6 +453,7 @@ export const LoginApiAxiosParamCreator = function (configuration?: Configuration
         },
         /**
          *
+         * @summary 重置密码
          * @param {PasswordResetConfirm} passwordResetConfirm
          * @param {*} [options] Override http request option.
          * @throws {RequiredError}
@@ -472,6 +488,49 @@ export const LoginApiAxiosParamCreator = function (configuration?: Configuration
         },
         /**
          *
+         * @summary 解析邮箱所属组织
+         * @param {string} email
+         * @param {string} [instId]
+         * @param {*} [options] Override http request option.
+         * @throws {RequiredError}
+         */
+        signResolveOrganization: async (email: string, instId?: string, options: RawAxiosRequestConfig = {}): Promise<RequestArgs> => {
+            // verify required parameter 'email' is not null or undefined
+            assertParamExists('signResolveOrganization', 'email', email)
+            const localVarPath = `/apis/brainid.tolim.cn/v1alpha1/sign/org/resolve`;
+            // use dummy base URL string because the URL constructor only accepts absolute URLs.
+            const localVarUrlObj = new URL(localVarPath, DUMMY_BASE_URL);
+            let baseOptions;
+            if (configuration) {
+                baseOptions = configuration.baseOptions;
+            }
+
+            const localVarRequestOptions = { method: 'GET', ...baseOptions, ...options};
+            const localVarHeaderParameter = {} as any;
+            const localVarQueryParameter = {} as any;
+
+            if (email !== undefined) {
+                localVarQueryParameter['email'] = email;
+            }
+
+            if (instId !== undefined) {
+                localVarQueryParameter['instId'] = instId;
+            }
+
+            localVarHeaderParameter['Accept'] = '*/*';
+
+            setSearchParams(localVarUrlObj, localVarQueryParameter);
+            let headersFromBaseOptions = baseOptions && baseOptions.headers ? baseOptions.headers : {};
+            localVarRequestOptions.headers = {...localVarHeaderParameter, ...headersFromBaseOptions, ...options.headers};
+
+            return {
+                url: toPathString(localVarUrlObj),
+                options: localVarRequestOptions,
+            };
+        },
+        /**
+         *
+         * @summary 发送手机验证码
          * @param {OtpRequest} otpRequest
          * @param {*} [options] Override http request option.
          * @throws {RequiredError}
@@ -506,6 +565,7 @@ export const LoginApiAxiosParamCreator = function (configuration?: Configuration
         },
         /**
          *
+         * @summary 发送密码重置验证码
          * @param {PasswordResetRequest} passwordResetRequest
          * @param {*} [options] Override http request option.
          * @throws {RequiredError}
@@ -540,13 +600,14 @@ export const LoginApiAxiosParamCreator = function (configuration?: Configuration
         },
         /**
          *
-         * @param {LoginRequest} loginRequest
+         * @summary 账号密码登录
+         * @param {OAuthLoginRequest} oAuthLoginRequest
          * @param {*} [options] Override http request option.
          * @throws {RequiredError}
          */
-        signSignIn: async (loginRequest: LoginRequest, options: RawAxiosRequestConfig = {}): Promise<RequestArgs> => {
-            // verify required parameter 'loginRequest' is not null or undefined
-            assertParamExists('signSignIn', 'loginRequest', loginRequest)
+        signSignIn: async (oAuthLoginRequest: OAuthLoginRequest, options: RawAxiosRequestConfig = {}): Promise<RequestArgs> => {
+            // verify required parameter 'oAuthLoginRequest' is not null or undefined
+            assertParamExists('signSignIn', 'oAuthLoginRequest', oAuthLoginRequest)
             const localVarPath = `/apis/brainid.tolim.cn/v1alpha1/sign/login/signin`;
             // use dummy base URL string because the URL constructor only accepts absolute URLs.
             const localVarUrlObj = new URL(localVarPath, DUMMY_BASE_URL);
@@ -565,7 +626,7 @@ export const LoginApiAxiosParamCreator = function (configuration?: Configuration
             setSearchParams(localVarUrlObj, localVarQueryParameter);
             let headersFromBaseOptions = baseOptions && baseOptions.headers ? baseOptions.headers : {};
             localVarRequestOptions.headers = {...localVarHeaderParameter, ...headersFromBaseOptions, ...options.headers};
-            localVarRequestOptions.data = serializeDataIfNeeded(loginRequest, localVarRequestOptions, configuration)
+            localVarRequestOptions.data = serializeDataIfNeeded(oAuthLoginRequest, localVarRequestOptions, configuration)
 
             return {
                 url: toPathString(localVarUrlObj),
@@ -574,6 +635,7 @@ export const LoginApiAxiosParamCreator = function (configuration?: Configuration
         },
         /**
          *
+         * @summary 使用信任票据登录
          * @param {string} ticket
          * @param {*} [options] Override http request option.
          * @throws {RequiredError}
@@ -619,6 +681,7 @@ export const LoginApiFp = function(configuration?: Configuration) {
     return {
         /**
          *
+         * @summary 读取管理台登录选项
          * @param {*} [options] Override http request option.
          * @throws {RequiredError}
          */
@@ -630,6 +693,7 @@ export const LoginApiFp = function(configuration?: Configuration) {
         },
         /**
          *
+         * @summary 创建管理台登录票据
          * @param {CongressRequest} congressRequest
          * @param {PostLoginCongressAudienceEnum} [audience]
          * @param {*} [options] Override http request option.
@@ -643,6 +707,7 @@ export const LoginApiFp = function(configuration?: Configuration) {
         },
         /**
          *
+         * @summary 完成管理台二次验证
          * @param {LoginRequest} loginRequest
          * @param {*} [options] Override http request option.
          * @throws {RequiredError}
@@ -655,6 +720,7 @@ export const LoginApiFp = function(configuration?: Configuration) {
         },
         /**
          *
+         * @summary 管理台账号密码登录
          * @param {LoginRequest} loginRequest
          * @param {*} [options] Override http request option.
          * @throws {RequiredError}
@@ -667,6 +733,7 @@ export const LoginApiFp = function(configuration?: Configuration) {
         },
         /**
          *
+         * @summary 签发会话通证票据
          * @param {SignCongressAudienceEnum} [audience]
          * @param {*} [options] Override http request option.
          * @throws {RequiredError}
@@ -691,6 +758,7 @@ export const LoginApiFp = function(configuration?: Configuration) {
         },
         /**
          *
+         * @summary 读取当前机构信息
          * @param {*} [options] Override http request option.
          * @throws {RequiredError}
          */
@@ -702,6 +770,7 @@ export const LoginApiFp = function(configuration?: Configuration) {
         },
         /**
          *
+         * @summary 退出登录
          * @param {*} [options] Override http request option.
          * @throws {RequiredError}
          */
@@ -713,18 +782,20 @@ export const LoginApiFp = function(configuration?: Configuration) {
         },
         /**
          *
-         * @param {LoginRequest} loginRequest
+         * @summary 完成二次认证登录
+         * @param {OAuthLoginRequest} oAuthLoginRequest
          * @param {*} [options] Override http request option.
          * @throws {RequiredError}
          */
-        async signMfa(loginRequest: LoginRequest, options?: RawAxiosRequestConfig): Promise<(axios?: AxiosInstance, basePath?: string) => AxiosPromise<EnvelopeToken>> {
-            const localVarAxiosArgs = await localVarAxiosParamCreator.signMfa(loginRequest, options);
+        async signMfa(oAuthLoginRequest: OAuthLoginRequest, options?: RawAxiosRequestConfig): Promise<(axios?: AxiosInstance, basePath?: string) => AxiosPromise<EnvelopeToken>> {
+            const localVarAxiosArgs = await localVarAxiosParamCreator.signMfa(oAuthLoginRequest, options);
             const localVarOperationServerIndex = configuration?.serverIndex ?? 0;
             const localVarOperationServerBasePath = operationServerMap['LoginApi.signMfa']?.[localVarOperationServerIndex]?.url;
             return (axios, basePath) => createRequestFunction(localVarAxiosArgs, globalAxios, BASE_PATH, configuration)(axios, localVarOperationServerBasePath || basePath);
         },
         /**
          *
+         * @summary 读取登录页选项
          * @param {*} [options] Override http request option.
          * @throws {RequiredError}
          */
@@ -736,6 +807,7 @@ export const LoginApiFp = function(configuration?: Configuration) {
         },
         /**
          *
+         * @summary 刷新访问令牌
          * @param {string} refreshToken
          * @param {*} [options] Override http request option.
          * @throws {RequiredError}
@@ -748,6 +820,7 @@ export const LoginApiFp = function(configuration?: Configuration) {
         },
         /**
          *
+         * @summary 使用记住我凭证登录
          * @param {*} [options] Override http request option.
          * @throws {RequiredError}
          */
@@ -759,6 +832,7 @@ export const LoginApiFp = function(configuration?: Configuration) {
         },
         /**
          *
+         * @summary 重置密码
          * @param {PasswordResetConfirm} passwordResetConfirm
          * @param {*} [options] Override http request option.
          * @throws {RequiredError}
@@ -771,6 +845,21 @@ export const LoginApiFp = function(configuration?: Configuration) {
         },
         /**
          *
+         * @summary 解析邮箱所属组织
+         * @param {string} email
+         * @param {string} [instId]
+         * @param {*} [options] Override http request option.
+         * @throws {RequiredError}
+         */
+        async signResolveOrganization(email: string, instId?: string, options?: RawAxiosRequestConfig): Promise<(axios?: AxiosInstance, basePath?: string) => AxiosPromise<OrgResolution>> {
+            const localVarAxiosArgs = await localVarAxiosParamCreator.signResolveOrganization(email, instId, options);
+            const localVarOperationServerIndex = configuration?.serverIndex ?? 0;
+            const localVarOperationServerBasePath = operationServerMap['LoginApi.signResolveOrganization']?.[localVarOperationServerIndex]?.url;
+            return (axios, basePath) => createRequestFunction(localVarAxiosArgs, globalAxios, BASE_PATH, configuration)(axios, localVarOperationServerBasePath || basePath);
+        },
+        /**
+         *
+         * @summary 发送手机验证码
          * @param {OtpRequest} otpRequest
          * @param {*} [options] Override http request option.
          * @throws {RequiredError}
@@ -783,6 +872,7 @@ export const LoginApiFp = function(configuration?: Configuration) {
         },
         /**
          *
+         * @summary 发送密码重置验证码
          * @param {PasswordResetRequest} passwordResetRequest
          * @param {*} [options] Override http request option.
          * @throws {RequiredError}
@@ -795,18 +885,20 @@ export const LoginApiFp = function(configuration?: Configuration) {
         },
         /**
          *
-         * @param {LoginRequest} loginRequest
+         * @summary 账号密码登录
+         * @param {OAuthLoginRequest} oAuthLoginRequest
          * @param {*} [options] Override http request option.
          * @throws {RequiredError}
          */
-        async signSignIn(loginRequest: LoginRequest, options?: RawAxiosRequestConfig): Promise<(axios?: AxiosInstance, basePath?: string) => AxiosPromise<EnvelopeToken>> {
-            const localVarAxiosArgs = await localVarAxiosParamCreator.signSignIn(loginRequest, options);
+        async signSignIn(oAuthLoginRequest: OAuthLoginRequest, options?: RawAxiosRequestConfig): Promise<(axios?: AxiosInstance, basePath?: string) => AxiosPromise<EnvelopeToken>> {
+            const localVarAxiosArgs = await localVarAxiosParamCreator.signSignIn(oAuthLoginRequest, options);
             const localVarOperationServerIndex = configuration?.serverIndex ?? 0;
             const localVarOperationServerBasePath = operationServerMap['LoginApi.signSignIn']?.[localVarOperationServerIndex]?.url;
             return (axios, basePath) => createRequestFunction(localVarAxiosArgs, globalAxios, BASE_PATH, configuration)(axios, localVarOperationServerBasePath || basePath);
         },
         /**
          *
+         * @summary 使用信任票据登录
          * @param {string} ticket
          * @param {*} [options] Override http request option.
          * @throws {RequiredError}
@@ -828,6 +920,7 @@ export const LoginApiFactory = function (configuration?: Configuration, basePath
     return {
         /**
          *
+         * @summary 读取管理台登录选项
          * @param {*} [options] Override http request option.
          * @throws {RequiredError}
          */
@@ -836,6 +929,7 @@ export const LoginApiFactory = function (configuration?: Configuration, basePath
         },
         /**
          *
+         * @summary 创建管理台登录票据
          * @param {LoginApiPostLoginCongressRequest} requestParameters Request parameters.
          * @param {*} [options] Override http request option.
          * @throws {RequiredError}
@@ -845,6 +939,7 @@ export const LoginApiFactory = function (configuration?: Configuration, basePath
         },
         /**
          *
+         * @summary 完成管理台二次验证
          * @param {LoginApiPostLoginMfaRequest} requestParameters Request parameters.
          * @param {*} [options] Override http request option.
          * @throws {RequiredError}
@@ -854,6 +949,7 @@ export const LoginApiFactory = function (configuration?: Configuration, basePath
         },
         /**
          *
+         * @summary 管理台账号密码登录
          * @param {LoginApiPostLoginSigninRequest} requestParameters Request parameters.
          * @param {*} [options] Override http request option.
          * @throws {RequiredError}
@@ -863,6 +959,7 @@ export const LoginApiFactory = function (configuration?: Configuration, basePath
         },
         /**
          *
+         * @summary 签发会话通证票据
          * @param {LoginApiSignCongressRequest} requestParameters Request parameters.
          * @param {*} [options] Override http request option.
          * @throws {RequiredError}
@@ -881,6 +978,7 @@ export const LoginApiFactory = function (configuration?: Configuration, basePath
         },
         /**
          *
+         * @summary 读取当前机构信息
          * @param {*} [options] Override http request option.
          * @throws {RequiredError}
          */
@@ -889,6 +987,7 @@ export const LoginApiFactory = function (configuration?: Configuration, basePath
         },
         /**
          *
+         * @summary 退出登录
          * @param {*} [options] Override http request option.
          * @throws {RequiredError}
          */
@@ -897,15 +996,17 @@ export const LoginApiFactory = function (configuration?: Configuration, basePath
         },
         /**
          *
+         * @summary 完成二次认证登录
          * @param {LoginApiSignMfaRequest} requestParameters Request parameters.
          * @param {*} [options] Override http request option.
          * @throws {RequiredError}
          */
         signMfa(requestParameters: LoginApiSignMfaRequest, options?: RawAxiosRequestConfig): AxiosPromise<EnvelopeToken> {
-            return localVarFp.signMfa(requestParameters.loginRequest, options).then((request) => request(axios, basePath));
+            return localVarFp.signMfa(requestParameters.oAuthLoginRequest, options).then((request) => request(axios, basePath));
         },
         /**
          *
+         * @summary 读取登录页选项
          * @param {*} [options] Override http request option.
          * @throws {RequiredError}
          */
@@ -914,6 +1015,7 @@ export const LoginApiFactory = function (configuration?: Configuration, basePath
         },
         /**
          *
+         * @summary 刷新访问令牌
          * @param {LoginApiSignRefreshPostRequest} requestParameters Request parameters.
          * @param {*} [options] Override http request option.
          * @throws {RequiredError}
@@ -923,6 +1025,7 @@ export const LoginApiFactory = function (configuration?: Configuration, basePath
         },
         /**
          *
+         * @summary 使用记住我凭证登录
          * @param {*} [options] Override http request option.
          * @throws {RequiredError}
          */
@@ -931,6 +1034,7 @@ export const LoginApiFactory = function (configuration?: Configuration, basePath
         },
         /**
          *
+         * @summary 重置密码
          * @param {LoginApiSignResetPasswordRequest} requestParameters Request parameters.
          * @param {*} [options] Override http request option.
          * @throws {RequiredError}
@@ -940,6 +1044,17 @@ export const LoginApiFactory = function (configuration?: Configuration, basePath
         },
         /**
          *
+         * @summary 解析邮箱所属组织
+         * @param {LoginApiSignResolveOrganizationRequest} requestParameters Request parameters.
+         * @param {*} [options] Override http request option.
+         * @throws {RequiredError}
+         */
+        signResolveOrganization(requestParameters: LoginApiSignResolveOrganizationRequest, options?: RawAxiosRequestConfig): AxiosPromise<OrgResolution> {
+            return localVarFp.signResolveOrganization(requestParameters.email, requestParameters.instId, options).then((request) => request(axios, basePath));
+        },
+        /**
+         *
+         * @summary 发送手机验证码
          * @param {LoginApiSignSendMobileOtpRequest} requestParameters Request parameters.
          * @param {*} [options] Override http request option.
          * @throws {RequiredError}
@@ -949,6 +1064,7 @@ export const LoginApiFactory = function (configuration?: Configuration, basePath
         },
         /**
          *
+         * @summary 发送密码重置验证码
          * @param {LoginApiSignSendPasswordResetCodeRequest} requestParameters Request parameters.
          * @param {*} [options] Override http request option.
          * @throws {RequiredError}
@@ -958,15 +1074,17 @@ export const LoginApiFactory = function (configuration?: Configuration, basePath
         },
         /**
          *
+         * @summary 账号密码登录
          * @param {LoginApiSignSignInRequest} requestParameters Request parameters.
          * @param {*} [options] Override http request option.
          * @throws {RequiredError}
          */
         signSignIn(requestParameters: LoginApiSignSignInRequest, options?: RawAxiosRequestConfig): AxiosPromise<EnvelopeToken> {
-            return localVarFp.signSignIn(requestParameters.loginRequest, options).then((request) => request(axios, basePath));
+            return localVarFp.signSignIn(requestParameters.oAuthLoginRequest, options).then((request) => request(axios, basePath));
         },
         /**
          *
+         * @summary 使用信任票据登录
          * @param {LoginApiSignTrustRequest} requestParameters Request parameters.
          * @param {*} [options] Override http request option.
          * @throws {RequiredError}
@@ -1011,7 +1129,7 @@ export interface LoginApiSignCongressRequest {
  * Request parameters for signMfa operation in LoginApi.
  */
 export interface LoginApiSignMfaRequest {
-    readonly loginRequest: LoginRequest
+    readonly oAuthLoginRequest: OAuthLoginRequest
 }
 
 /**
@@ -1026,6 +1144,15 @@ export interface LoginApiSignRefreshPostRequest {
  */
 export interface LoginApiSignResetPasswordRequest {
     readonly passwordResetConfirm: PasswordResetConfirm
+}
+
+/**
+ * Request parameters for signResolveOrganization operation in LoginApi.
+ */
+export interface LoginApiSignResolveOrganizationRequest {
+    readonly email: string
+
+    readonly instId?: string
 }
 
 /**
@@ -1046,7 +1173,7 @@ export interface LoginApiSignSendPasswordResetCodeRequest {
  * Request parameters for signSignIn operation in LoginApi.
  */
 export interface LoginApiSignSignInRequest {
-    readonly loginRequest: LoginRequest
+    readonly oAuthLoginRequest: OAuthLoginRequest
 }
 
 /**
@@ -1062,6 +1189,7 @@ export interface LoginApiSignTrustRequest {
 export class LoginApi extends BaseAPI {
     /**
      *
+     * @summary 读取管理台登录选项
      * @param {*} [options] Override http request option.
      * @throws {RequiredError}
      */
@@ -1071,6 +1199,7 @@ export class LoginApi extends BaseAPI {
 
     /**
      *
+     * @summary 创建管理台登录票据
      * @param {LoginApiPostLoginCongressRequest} requestParameters Request parameters.
      * @param {*} [options] Override http request option.
      * @throws {RequiredError}
@@ -1081,6 +1210,7 @@ export class LoginApi extends BaseAPI {
 
     /**
      *
+     * @summary 完成管理台二次验证
      * @param {LoginApiPostLoginMfaRequest} requestParameters Request parameters.
      * @param {*} [options] Override http request option.
      * @throws {RequiredError}
@@ -1091,6 +1221,7 @@ export class LoginApi extends BaseAPI {
 
     /**
      *
+     * @summary 管理台账号密码登录
      * @param {LoginApiPostLoginSigninRequest} requestParameters Request parameters.
      * @param {*} [options] Override http request option.
      * @throws {RequiredError}
@@ -1101,6 +1232,7 @@ export class LoginApi extends BaseAPI {
 
     /**
      *
+     * @summary 签发会话通证票据
      * @param {LoginApiSignCongressRequest} requestParameters Request parameters.
      * @param {*} [options] Override http request option.
      * @throws {RequiredError}
@@ -1121,6 +1253,7 @@ export class LoginApi extends BaseAPI {
 
     /**
      *
+     * @summary 读取当前机构信息
      * @param {*} [options] Override http request option.
      * @throws {RequiredError}
      */
@@ -1130,6 +1263,7 @@ export class LoginApi extends BaseAPI {
 
     /**
      *
+     * @summary 退出登录
      * @param {*} [options] Override http request option.
      * @throws {RequiredError}
      */
@@ -1139,16 +1273,18 @@ export class LoginApi extends BaseAPI {
 
     /**
      *
+     * @summary 完成二次认证登录
      * @param {LoginApiSignMfaRequest} requestParameters Request parameters.
      * @param {*} [options] Override http request option.
      * @throws {RequiredError}
      */
     public signMfa(requestParameters: LoginApiSignMfaRequest, options?: RawAxiosRequestConfig) {
-        return LoginApiFp(this.configuration).signMfa(requestParameters.loginRequest, options).then((request) => request(this.axios, this.basePath));
+        return LoginApiFp(this.configuration).signMfa(requestParameters.oAuthLoginRequest, options).then((request) => request(this.axios, this.basePath));
     }
 
     /**
      *
+     * @summary 读取登录页选项
      * @param {*} [options] Override http request option.
      * @throws {RequiredError}
      */
@@ -1158,6 +1294,7 @@ export class LoginApi extends BaseAPI {
 
     /**
      *
+     * @summary 刷新访问令牌
      * @param {LoginApiSignRefreshPostRequest} requestParameters Request parameters.
      * @param {*} [options] Override http request option.
      * @throws {RequiredError}
@@ -1168,6 +1305,7 @@ export class LoginApi extends BaseAPI {
 
     /**
      *
+     * @summary 使用记住我凭证登录
      * @param {*} [options] Override http request option.
      * @throws {RequiredError}
      */
@@ -1177,6 +1315,7 @@ export class LoginApi extends BaseAPI {
 
     /**
      *
+     * @summary 重置密码
      * @param {LoginApiSignResetPasswordRequest} requestParameters Request parameters.
      * @param {*} [options] Override http request option.
      * @throws {RequiredError}
@@ -1187,6 +1326,18 @@ export class LoginApi extends BaseAPI {
 
     /**
      *
+     * @summary 解析邮箱所属组织
+     * @param {LoginApiSignResolveOrganizationRequest} requestParameters Request parameters.
+     * @param {*} [options] Override http request option.
+     * @throws {RequiredError}
+     */
+    public signResolveOrganization(requestParameters: LoginApiSignResolveOrganizationRequest, options?: RawAxiosRequestConfig) {
+        return LoginApiFp(this.configuration).signResolveOrganization(requestParameters.email, requestParameters.instId, options).then((request) => request(this.axios, this.basePath));
+    }
+
+    /**
+     *
+     * @summary 发送手机验证码
      * @param {LoginApiSignSendMobileOtpRequest} requestParameters Request parameters.
      * @param {*} [options] Override http request option.
      * @throws {RequiredError}
@@ -1197,6 +1348,7 @@ export class LoginApi extends BaseAPI {
 
     /**
      *
+     * @summary 发送密码重置验证码
      * @param {LoginApiSignSendPasswordResetCodeRequest} requestParameters Request parameters.
      * @param {*} [options] Override http request option.
      * @throws {RequiredError}
@@ -1207,16 +1359,18 @@ export class LoginApi extends BaseAPI {
 
     /**
      *
+     * @summary 账号密码登录
      * @param {LoginApiSignSignInRequest} requestParameters Request parameters.
      * @param {*} [options] Override http request option.
      * @throws {RequiredError}
      */
     public signSignIn(requestParameters: LoginApiSignSignInRequest, options?: RawAxiosRequestConfig) {
-        return LoginApiFp(this.configuration).signSignIn(requestParameters.loginRequest, options).then((request) => request(this.axios, this.basePath));
+        return LoginApiFp(this.configuration).signSignIn(requestParameters.oAuthLoginRequest, options).then((request) => request(this.axios, this.basePath));
     }
 
     /**
      *
+     * @summary 使用信任票据登录
      * @param {LoginApiSignTrustRequest} requestParameters Request parameters.
      * @param {*} [options] Override http request option.
      * @throws {RequiredError}

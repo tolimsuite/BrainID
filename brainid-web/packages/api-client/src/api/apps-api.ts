@@ -40,6 +40,7 @@ export const AppsApiAxiosParamCreator = function (configuration?: Configuration)
     return {
         /**
          *
+         * @summary 删除应用
          * @param {Array<string>} ids
          * @param {UserInfo} currentUser
          * @param {*} [options] Override http request option.
@@ -61,6 +62,10 @@ export const AppsApiAxiosParamCreator = function (configuration?: Configuration)
             const localVarRequestOptions = { method: 'DELETE', ...baseOptions, ...options};
             const localVarHeaderParameter = {} as any;
             const localVarQueryParameter = {} as any;
+
+            // authentication bearerAuth required
+            // http bearer authentication required
+            await setBearerAuthToObject(localVarHeaderParameter, configuration)
 
             if (ids) {
                 localVarQueryParameter['ids'] = ids;
@@ -89,6 +94,7 @@ export const AppsApiAxiosParamCreator = function (configuration?: Configuration)
         },
         /**
          *
+         * @summary 分页查询应用
          * @param {ApplicationQuery} query
          * @param {UserInfo} currentUser
          * @param {*} [options] Override http request option.
@@ -110,6 +116,10 @@ export const AppsApiAxiosParamCreator = function (configuration?: Configuration)
             const localVarRequestOptions = { method: 'GET', ...baseOptions, ...options};
             const localVarHeaderParameter = {} as any;
             const localVarQueryParameter = {} as any;
+
+            // authentication bearerAuth required
+            // http bearer authentication required
+            await setBearerAuthToObject(localVarHeaderParameter, configuration)
 
             if (query !== undefined) {
                 if (typeof query === 'object' && query !== null && !Array.isArray(query)) {
@@ -144,6 +154,7 @@ export const AppsApiAxiosParamCreator = function (configuration?: Configuration)
         },
         /**
          *
+         * @summary 获取应用详情
          * @param {string} id
          * @param {UserInfo} currentUser
          * @param {*} [options] Override http request option.
@@ -167,6 +178,10 @@ export const AppsApiAxiosParamCreator = function (configuration?: Configuration)
             const localVarHeaderParameter = {} as any;
             const localVarQueryParameter = {} as any;
 
+            // authentication bearerAuth required
+            // http bearer authentication required
+            await setBearerAuthToObject(localVarHeaderParameter, configuration)
+
             if (currentUser !== undefined) {
                 if (typeof currentUser === 'object' && currentUser !== null && !Array.isArray(currentUser)) {
                     for (const [key, value] of Object.entries(currentUser)) {
@@ -190,6 +205,7 @@ export const AppsApiAxiosParamCreator = function (configuration?: Configuration)
         },
         /**
          *
+         * @summary 初始化应用配置模板
          * @param {*} [options] Override http request option.
          * @throws {RequiredError}
          */
@@ -206,6 +222,10 @@ export const AppsApiAxiosParamCreator = function (configuration?: Configuration)
             const localVarHeaderParameter = {} as any;
             const localVarQueryParameter = {} as any;
 
+            // authentication bearerAuth required
+            // http bearer authentication required
+            await setBearerAuthToObject(localVarHeaderParameter, configuration)
+
             localVarHeaderParameter['Accept'] = 'application/json';
 
             setSearchParams(localVarUrlObj, localVarQueryParameter);
@@ -219,6 +239,7 @@ export const AppsApiAxiosParamCreator = function (configuration?: Configuration)
         },
         /**
          *
+         * @summary 检查应用是否存在
          * @param {ApplicationQuery} query
          * @param {UserInfo} currentUser
          * @param {*} [options] Override http request option.
@@ -240,6 +261,10 @@ export const AppsApiAxiosParamCreator = function (configuration?: Configuration)
             const localVarRequestOptions = { method: 'GET', ...baseOptions, ...options};
             const localVarHeaderParameter = {} as any;
             const localVarQueryParameter = {} as any;
+
+            // authentication bearerAuth required
+            // http bearer authentication required
+            await setBearerAuthToObject(localVarHeaderParameter, configuration)
 
             if (query !== undefined) {
                 if (typeof query === 'object' && query !== null && !Array.isArray(query)) {
@@ -274,6 +299,7 @@ export const AppsApiAxiosParamCreator = function (configuration?: Configuration)
         },
         /**
          *
+         * @summary 新增应用
          * @param {UserInfo} currentUser
          * @param {ApplicationDto} applicationDto
          * @param {*} [options] Override http request option.
@@ -295,6 +321,10 @@ export const AppsApiAxiosParamCreator = function (configuration?: Configuration)
             const localVarRequestOptions = { method: 'POST', ...baseOptions, ...options};
             const localVarHeaderParameter = {} as any;
             const localVarQueryParameter = {} as any;
+
+            // authentication bearerAuth required
+            // http bearer authentication required
+            await setBearerAuthToObject(localVarHeaderParameter, configuration)
 
             if (currentUser !== undefined) {
                 if (typeof currentUser === 'object' && currentUser !== null && !Array.isArray(currentUser)) {
@@ -321,6 +351,7 @@ export const AppsApiAxiosParamCreator = function (configuration?: Configuration)
         },
         /**
          *
+         * @summary 生成应用密钥
          * @param {string} type
          * @param {string} [id]
          * @param {*} [options] Override http request option.
@@ -342,6 +373,10 @@ export const AppsApiAxiosParamCreator = function (configuration?: Configuration)
             const localVarHeaderParameter = {} as any;
             const localVarQueryParameter = {} as any;
 
+            // authentication bearerAuth required
+            // http bearer authentication required
+            await setBearerAuthToObject(localVarHeaderParameter, configuration)
+
             if (id !== undefined) {
                 localVarQueryParameter['id'] = id;
             }
@@ -359,6 +394,7 @@ export const AppsApiAxiosParamCreator = function (configuration?: Configuration)
         },
         /**
          *
+         * @summary 更新应用扩展属性
          * @param {UserInfo} currentUser
          * @param {ApplicationDto} applicationDto
          * @param {*} [options] Override http request option.
@@ -380,6 +416,10 @@ export const AppsApiAxiosParamCreator = function (configuration?: Configuration)
             const localVarRequestOptions = { method: 'POST', ...baseOptions, ...options};
             const localVarHeaderParameter = {} as any;
             const localVarQueryParameter = {} as any;
+
+            // authentication bearerAuth required
+            // http bearer authentication required
+            await setBearerAuthToObject(localVarHeaderParameter, configuration)
 
             if (currentUser !== undefined) {
                 if (typeof currentUser === 'object' && currentUser !== null && !Array.isArray(currentUser)) {
@@ -406,6 +446,7 @@ export const AppsApiAxiosParamCreator = function (configuration?: Configuration)
         },
         /**
          *
+         * @summary 更新应用
          * @param {UserInfo} currentUser
          * @param {ApplicationDto} applicationDto
          * @param {*} [options] Override http request option.
@@ -427,6 +468,10 @@ export const AppsApiAxiosParamCreator = function (configuration?: Configuration)
             const localVarRequestOptions = { method: 'PUT', ...baseOptions, ...options};
             const localVarHeaderParameter = {} as any;
             const localVarQueryParameter = {} as any;
+
+            // authentication bearerAuth required
+            // http bearer authentication required
+            await setBearerAuthToObject(localVarHeaderParameter, configuration)
 
             if (currentUser !== undefined) {
                 if (typeof currentUser === 'object' && currentUser !== null && !Array.isArray(currentUser)) {
@@ -462,6 +507,7 @@ export const AppsApiFp = function(configuration?: Configuration) {
     return {
         /**
          *
+         * @summary 删除应用
          * @param {Array<string>} ids
          * @param {UserInfo} currentUser
          * @param {*} [options] Override http request option.
@@ -475,6 +521,7 @@ export const AppsApiFp = function(configuration?: Configuration) {
         },
         /**
          *
+         * @summary 分页查询应用
          * @param {ApplicationQuery} query
          * @param {UserInfo} currentUser
          * @param {*} [options] Override http request option.
@@ -488,6 +535,7 @@ export const AppsApiFp = function(configuration?: Configuration) {
         },
         /**
          *
+         * @summary 获取应用详情
          * @param {string} id
          * @param {UserInfo} currentUser
          * @param {*} [options] Override http request option.
@@ -501,6 +549,7 @@ export const AppsApiFp = function(configuration?: Configuration) {
         },
         /**
          *
+         * @summary 初始化应用配置模板
          * @param {*} [options] Override http request option.
          * @throws {RequiredError}
          */
@@ -512,6 +561,7 @@ export const AppsApiFp = function(configuration?: Configuration) {
         },
         /**
          *
+         * @summary 检查应用是否存在
          * @param {ApplicationQuery} query
          * @param {UserInfo} currentUser
          * @param {*} [options] Override http request option.
@@ -525,6 +575,7 @@ export const AppsApiFp = function(configuration?: Configuration) {
         },
         /**
          *
+         * @summary 新增应用
          * @param {UserInfo} currentUser
          * @param {ApplicationDto} applicationDto
          * @param {*} [options] Override http request option.
@@ -538,6 +589,7 @@ export const AppsApiFp = function(configuration?: Configuration) {
         },
         /**
          *
+         * @summary 生成应用密钥
          * @param {string} type
          * @param {string} [id]
          * @param {*} [options] Override http request option.
@@ -551,6 +603,7 @@ export const AppsApiFp = function(configuration?: Configuration) {
         },
         /**
          *
+         * @summary 更新应用扩展属性
          * @param {UserInfo} currentUser
          * @param {ApplicationDto} applicationDto
          * @param {*} [options] Override http request option.
@@ -564,6 +617,7 @@ export const AppsApiFp = function(configuration?: Configuration) {
         },
         /**
          *
+         * @summary 更新应用
          * @param {UserInfo} currentUser
          * @param {ApplicationDto} applicationDto
          * @param {*} [options] Override http request option.
@@ -586,6 +640,7 @@ export const AppsApiFactory = function (configuration?: Configuration, basePath?
     return {
         /**
          *
+         * @summary 删除应用
          * @param {AppsApiDeleteAppsDeleteRequest} requestParameters Request parameters.
          * @param {*} [options] Override http request option.
          * @throws {RequiredError}
@@ -595,6 +650,7 @@ export const AppsApiFactory = function (configuration?: Configuration, basePath?
         },
         /**
          *
+         * @summary 分页查询应用
          * @param {AppsApiGetAppsFetchRequest} requestParameters Request parameters.
          * @param {*} [options] Override http request option.
          * @throws {RequiredError}
@@ -604,6 +660,7 @@ export const AppsApiFactory = function (configuration?: Configuration, basePath?
         },
         /**
          *
+         * @summary 获取应用详情
          * @param {AppsApiGetAppsGetByIdRequest} requestParameters Request parameters.
          * @param {*} [options] Override http request option.
          * @throws {RequiredError}
@@ -613,6 +670,7 @@ export const AppsApiFactory = function (configuration?: Configuration, basePath?
         },
         /**
          *
+         * @summary 初始化应用配置模板
          * @param {*} [options] Override http request option.
          * @throws {RequiredError}
          */
@@ -621,6 +679,7 @@ export const AppsApiFactory = function (configuration?: Configuration, basePath?
         },
         /**
          *
+         * @summary 检查应用是否存在
          * @param {AppsApiGetAppsQueryRequest} requestParameters Request parameters.
          * @param {*} [options] Override http request option.
          * @throws {RequiredError}
@@ -630,6 +689,7 @@ export const AppsApiFactory = function (configuration?: Configuration, basePath?
         },
         /**
          *
+         * @summary 新增应用
          * @param {AppsApiPostAppsAddRequest} requestParameters Request parameters.
          * @param {*} [options] Override http request option.
          * @throws {RequiredError}
@@ -639,6 +699,7 @@ export const AppsApiFactory = function (configuration?: Configuration, basePath?
         },
         /**
          *
+         * @summary 生成应用密钥
          * @param {AppsApiPostAppsGenerateSecretByTypeRequest} requestParameters Request parameters.
          * @param {*} [options] Override http request option.
          * @throws {RequiredError}
@@ -648,6 +709,7 @@ export const AppsApiFactory = function (configuration?: Configuration, basePath?
         },
         /**
          *
+         * @summary 更新应用扩展属性
          * @param {AppsApiPostAppsUpdateExtendAttrRequest} requestParameters Request parameters.
          * @param {*} [options] Override http request option.
          * @throws {RequiredError}
@@ -657,6 +719,7 @@ export const AppsApiFactory = function (configuration?: Configuration, basePath?
         },
         /**
          *
+         * @summary 更新应用
          * @param {AppsApiPutAppsUpdateRequest} requestParameters Request parameters.
          * @param {*} [options] Override http request option.
          * @throws {RequiredError}
@@ -745,6 +808,7 @@ export interface AppsApiPutAppsUpdateRequest {
 export class AppsApi extends BaseAPI {
     /**
      *
+     * @summary 删除应用
      * @param {AppsApiDeleteAppsDeleteRequest} requestParameters Request parameters.
      * @param {*} [options] Override http request option.
      * @throws {RequiredError}
@@ -755,6 +819,7 @@ export class AppsApi extends BaseAPI {
 
     /**
      *
+     * @summary 分页查询应用
      * @param {AppsApiGetAppsFetchRequest} requestParameters Request parameters.
      * @param {*} [options] Override http request option.
      * @throws {RequiredError}
@@ -765,6 +830,7 @@ export class AppsApi extends BaseAPI {
 
     /**
      *
+     * @summary 获取应用详情
      * @param {AppsApiGetAppsGetByIdRequest} requestParameters Request parameters.
      * @param {*} [options] Override http request option.
      * @throws {RequiredError}
@@ -775,6 +841,7 @@ export class AppsApi extends BaseAPI {
 
     /**
      *
+     * @summary 初始化应用配置模板
      * @param {*} [options] Override http request option.
      * @throws {RequiredError}
      */
@@ -784,6 +851,7 @@ export class AppsApi extends BaseAPI {
 
     /**
      *
+     * @summary 检查应用是否存在
      * @param {AppsApiGetAppsQueryRequest} requestParameters Request parameters.
      * @param {*} [options] Override http request option.
      * @throws {RequiredError}
@@ -794,6 +862,7 @@ export class AppsApi extends BaseAPI {
 
     /**
      *
+     * @summary 新增应用
      * @param {AppsApiPostAppsAddRequest} requestParameters Request parameters.
      * @param {*} [options] Override http request option.
      * @throws {RequiredError}
@@ -804,6 +873,7 @@ export class AppsApi extends BaseAPI {
 
     /**
      *
+     * @summary 生成应用密钥
      * @param {AppsApiPostAppsGenerateSecretByTypeRequest} requestParameters Request parameters.
      * @param {*} [options] Override http request option.
      * @throws {RequiredError}
@@ -814,6 +884,7 @@ export class AppsApi extends BaseAPI {
 
     /**
      *
+     * @summary 更新应用扩展属性
      * @param {AppsApiPostAppsUpdateExtendAttrRequest} requestParameters Request parameters.
      * @param {*} [options] Override http request option.
      * @throws {RequiredError}
@@ -824,6 +895,7 @@ export class AppsApi extends BaseAPI {
 
     /**
      *
+     * @summary 更新应用
      * @param {AppsApiPutAppsUpdateRequest} requestParameters Request parameters.
      * @param {*} [options] Override http request option.
      * @throws {RequiredError}

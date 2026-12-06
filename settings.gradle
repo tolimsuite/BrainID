@@ -38,6 +38,6 @@ include 'brainid-openapi'
 include 'brainid-gateway'
 include 'brainid'
 
-include 'brainid-platform:brainid-platform-sdk-sso'
+include 'brainid-platform:brainid-platform-sdk-oauth'
 include 'brainid-platform:brainid-platform-sdk-spring'
 include 'brainid-platform:brainid-platform-sdk-core'

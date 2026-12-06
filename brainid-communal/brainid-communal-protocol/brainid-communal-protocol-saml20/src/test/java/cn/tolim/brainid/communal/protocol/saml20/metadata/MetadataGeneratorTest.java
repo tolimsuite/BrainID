@@ -52,7 +52,7 @@ class MetadataGeneratorTest {
         MetadataGenerator metadataGenerator = new MetadataGenerator();
         IDPSSODescriptor descriptor = metadataGenerator.buildIDPSSODescriptor();
         descriptor.getSingleSignOnServices().add(
-                metadataGenerator.getSingleSignOnService("https://sso.example.test/saml", null));
+                metadataGenerator.getSingleSignOnService("https://oauth.example.test/saml", null));
         descriptor.getKeyDescriptors().add(
                 metadataGenerator.generateSignKeyDescriptor(signingCredential));
         descriptor.getNameIDFormats().add(

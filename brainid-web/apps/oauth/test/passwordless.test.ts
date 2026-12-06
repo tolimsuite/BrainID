@@ -49,11 +49,11 @@ describe('passwordless endpoints', () => {
   });
 
   it('builds the magic link consume url with an encoded token and redirect', () => {
-    expect(magicLinkConsumeUrl('https://sso.example.com', 'tok en')).toBe(
-      'https://sso.example.com/apis/brainid.tolim.cn/v1alpha1/sign/passwordless/magic-link/consume?token=tok+en'
+    expect(magicLinkConsumeUrl('https://oauth.example.com', 'tok en')).toBe(
+      'https://oauth.example.com/apis/brainid.tolim.cn/v1alpha1/sign/passwordless/magic-link/consume?token=tok+en'
     );
-    expect(magicLinkConsumeUrl('https://sso.example.com', 'abc', '/login?appId=app-1')).toBe(
-      'https://sso.example.com/apis/brainid.tolim.cn/v1alpha1/sign/passwordless/magic-link/consume?token=abc&redirect=%2Flogin%3FappId%3Dapp-1'
+    expect(magicLinkConsumeUrl('https://oauth.example.com', 'abc', '/login?appId=app-1')).toBe(
+      'https://oauth.example.com/apis/brainid.tolim.cn/v1alpha1/sign/passwordless/magic-link/consume?token=abc&redirect=%2Flogin%3FappId%3Dapp-1'
     );
   });
 

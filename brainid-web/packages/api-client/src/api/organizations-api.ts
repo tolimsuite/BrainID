@@ -46,6 +46,7 @@ export const OrganizationsApiAxiosParamCreator = function (configuration?: Confi
     return {
         /**
          *
+         * @summary 删除组织
          * @param {Array<string>} ids
          * @param {UserInfo} currentUser
          * @param {*} [options] Override http request option.
@@ -67,6 +68,10 @@ export const OrganizationsApiAxiosParamCreator = function (configuration?: Confi
             const localVarRequestOptions = { method: 'DELETE', ...baseOptions, ...options};
             const localVarHeaderParameter = {} as any;
             const localVarQueryParameter = {} as any;
+
+            // authentication bearerAuth required
+            // http bearer authentication required
+            await setBearerAuthToObject(localVarHeaderParameter, configuration)
 
             if (ids) {
                 localVarQueryParameter['ids'] = ids;
@@ -95,6 +100,7 @@ export const OrganizationsApiAxiosParamCreator = function (configuration?: Confi
         },
         /**
          *
+         * @summary 分页查询组织
          * @param {OrganizationQuery} query
          * @param {UserInfo} currentUser
          * @param {*} [options] Override http request option.
@@ -116,6 +122,10 @@ export const OrganizationsApiAxiosParamCreator = function (configuration?: Confi
             const localVarRequestOptions = { method: 'GET', ...baseOptions, ...options};
             const localVarHeaderParameter = {} as any;
             const localVarQueryParameter = {} as any;
+
+            // authentication bearerAuth required
+            // http bearer authentication required
+            await setBearerAuthToObject(localVarHeaderParameter, configuration)
 
             if (query !== undefined) {
                 if (typeof query === 'object' && query !== null && !Array.isArray(query)) {
@@ -150,6 +160,7 @@ export const OrganizationsApiAxiosParamCreator = function (configuration?: Confi
         },
         /**
          *
+         * @summary 获取组织详情
          * @param {string} id
          * @param {UserInfo} currentUser
          * @param {*} [options] Override http request option.
@@ -173,6 +184,10 @@ export const OrganizationsApiAxiosParamCreator = function (configuration?: Confi
             const localVarHeaderParameter = {} as any;
             const localVarQueryParameter = {} as any;
 
+            // authentication bearerAuth required
+            // http bearer authentication required
+            await setBearerAuthToObject(localVarHeaderParameter, configuration)
+
             if (currentUser !== undefined) {
                 if (typeof currentUser === 'object' && currentUser !== null && !Array.isArray(currentUser)) {
                     for (const [key, value] of Object.entries(currentUser)) {
@@ -196,6 +211,7 @@ export const OrganizationsApiAxiosParamCreator = function (configuration?: Confi
         },
         /**
          *
+         * @summary 查询组织列表
          * @param {OrganizationQuery} query
          * @param {UserInfo} currentUser
          * @param {*} [options] Override http request option.
@@ -217,6 +233,10 @@ export const OrganizationsApiAxiosParamCreator = function (configuration?: Confi
             const localVarRequestOptions = { method: 'GET', ...baseOptions, ...options};
             const localVarHeaderParameter = {} as any;
             const localVarQueryParameter = {} as any;
+
+            // authentication bearerAuth required
+            // http bearer authentication required
+            await setBearerAuthToObject(localVarHeaderParameter, configuration)
 
             if (query !== undefined) {
                 if (typeof query === 'object' && query !== null && !Array.isArray(query)) {
@@ -251,6 +271,7 @@ export const OrganizationsApiAxiosParamCreator = function (configuration?: Confi
         },
         /**
          *
+         * @summary 获取组织树
          * @param {UserInfo} currentUser
          * @param {*} [options] Override http request option.
          * @throws {RequiredError}
@@ -269,6 +290,10 @@ export const OrganizationsApiAxiosParamCreator = function (configuration?: Confi
             const localVarRequestOptions = { method: 'GET', ...baseOptions, ...options};
             const localVarHeaderParameter = {} as any;
             const localVarQueryParameter = {} as any;
+
+            // authentication bearerAuth required
+            // http bearer authentication required
+            await setBearerAuthToObject(localVarHeaderParameter, configuration)
 
             if (currentUser !== undefined) {
                 if (typeof currentUser === 'object' && currentUser !== null && !Array.isArray(currentUser)) {
@@ -293,6 +318,7 @@ export const OrganizationsApiAxiosParamCreator = function (configuration?: Confi
         },
         /**
          *
+         * @summary 新增组织
          * @param {UserInfo} currentUser
          * @param {OrganizationView} organizationView
          * @param {*} [options] Override http request option.
@@ -314,6 +340,10 @@ export const OrganizationsApiAxiosParamCreator = function (configuration?: Confi
             const localVarRequestOptions = { method: 'POST', ...baseOptions, ...options};
             const localVarHeaderParameter = {} as any;
             const localVarQueryParameter = {} as any;
+
+            // authentication bearerAuth required
+            // http bearer authentication required
+            await setBearerAuthToObject(localVarHeaderParameter, configuration)
 
             if (currentUser !== undefined) {
                 if (typeof currentUser === 'object' && currentUser !== null && !Array.isArray(currentUser)) {
@@ -340,6 +370,7 @@ export const OrganizationsApiAxiosParamCreator = function (configuration?: Confi
         },
         /**
          *
+         * @summary 导入组织
          * @param {OrganizationImportForm} form
          * @param {UserInfo} currentUser
          * @param {*} [options] Override http request option.
@@ -361,6 +392,10 @@ export const OrganizationsApiAxiosParamCreator = function (configuration?: Confi
             const localVarRequestOptions = { method: 'POST', ...baseOptions, ...options};
             const localVarHeaderParameter = {} as any;
             const localVarQueryParameter = {} as any;
+
+            // authentication bearerAuth required
+            // http bearer authentication required
+            await setBearerAuthToObject(localVarHeaderParameter, configuration)
 
             if (form !== undefined) {
                 if (typeof form === 'object' && form !== null && !Array.isArray(form)) {
@@ -395,6 +430,7 @@ export const OrganizationsApiAxiosParamCreator = function (configuration?: Confi
         },
         /**
          *
+         * @summary 更新组织
          * @param {UserInfo} currentUser
          * @param {OrganizationView} organizationView
          * @param {*} [options] Override http request option.
@@ -416,6 +452,10 @@ export const OrganizationsApiAxiosParamCreator = function (configuration?: Confi
             const localVarRequestOptions = { method: 'PUT', ...baseOptions, ...options};
             const localVarHeaderParameter = {} as any;
             const localVarQueryParameter = {} as any;
+
+            // authentication bearerAuth required
+            // http bearer authentication required
+            await setBearerAuthToObject(localVarHeaderParameter, configuration)
 
             if (currentUser !== undefined) {
                 if (typeof currentUser === 'object' && currentUser !== null && !Array.isArray(currentUser)) {
@@ -451,6 +491,7 @@ export const OrganizationsApiFp = function(configuration?: Configuration) {
     return {
         /**
          *
+         * @summary 删除组织
          * @param {Array<string>} ids
          * @param {UserInfo} currentUser
          * @param {*} [options] Override http request option.
@@ -464,6 +505,7 @@ export const OrganizationsApiFp = function(configuration?: Configuration) {
         },
         /**
          *
+         * @summary 分页查询组织
          * @param {OrganizationQuery} query
          * @param {UserInfo} currentUser
          * @param {*} [options] Override http request option.
@@ -477,6 +519,7 @@ export const OrganizationsApiFp = function(configuration?: Configuration) {
         },
         /**
          *
+         * @summary 获取组织详情
          * @param {string} id
          * @param {UserInfo} currentUser
          * @param {*} [options] Override http request option.
@@ -490,6 +533,7 @@ export const OrganizationsApiFp = function(configuration?: Configuration) {
         },
         /**
          *
+         * @summary 查询组织列表
          * @param {OrganizationQuery} query
          * @param {UserInfo} currentUser
          * @param {*} [options] Override http request option.
@@ -503,6 +547,7 @@ export const OrganizationsApiFp = function(configuration?: Configuration) {
         },
         /**
          *
+         * @summary 获取组织树
          * @param {UserInfo} currentUser
          * @param {*} [options] Override http request option.
          * @throws {RequiredError}
@@ -515,6 +560,7 @@ export const OrganizationsApiFp = function(configuration?: Configuration) {
         },
         /**
          *
+         * @summary 新增组织
          * @param {UserInfo} currentUser
          * @param {OrganizationView} organizationView
          * @param {*} [options] Override http request option.
@@ -528,6 +574,7 @@ export const OrganizationsApiFp = function(configuration?: Configuration) {
         },
         /**
          *
+         * @summary 导入组织
          * @param {OrganizationImportForm} form
          * @param {UserInfo} currentUser
          * @param {*} [options] Override http request option.
@@ -541,6 +588,7 @@ export const OrganizationsApiFp = function(configuration?: Configuration) {
         },
         /**
          *
+         * @summary 更新组织
          * @param {UserInfo} currentUser
          * @param {OrganizationView} organizationView
          * @param {*} [options] Override http request option.
@@ -563,6 +611,7 @@ export const OrganizationsApiFactory = function (configuration?: Configuration, 
     return {
         /**
          *
+         * @summary 删除组织
          * @param {OrganizationsApiDeleteOrgsDeleteRequest} requestParameters Request parameters.
          * @param {*} [options] Override http request option.
          * @throws {RequiredError}
@@ -572,6 +621,7 @@ export const OrganizationsApiFactory = function (configuration?: Configuration, 
         },
         /**
          *
+         * @summary 分页查询组织
          * @param {OrganizationsApiGetOrgsFetchRequest} requestParameters Request parameters.
          * @param {*} [options] Override http request option.
          * @throws {RequiredError}
@@ -581,6 +631,7 @@ export const OrganizationsApiFactory = function (configuration?: Configuration, 
         },
         /**
          *
+         * @summary 获取组织详情
          * @param {OrganizationsApiGetOrgsGetByIdRequest} requestParameters Request parameters.
          * @param {*} [options] Override http request option.
          * @throws {RequiredError}
@@ -590,6 +641,7 @@ export const OrganizationsApiFactory = function (configuration?: Configuration, 
         },
         /**
          *
+         * @summary 查询组织列表
          * @param {OrganizationsApiGetOrgsQueryRequest} requestParameters Request parameters.
          * @param {*} [options] Override http request option.
          * @throws {RequiredError}
@@ -599,6 +651,7 @@ export const OrganizationsApiFactory = function (configuration?: Configuration, 
         },
         /**
          *
+         * @summary 获取组织树
          * @param {OrganizationsApiGetOrgsTreeRequest} requestParameters Request parameters.
          * @param {*} [options] Override http request option.
          * @throws {RequiredError}
@@ -608,6 +661,7 @@ export const OrganizationsApiFactory = function (configuration?: Configuration, 
         },
         /**
          *
+         * @summary 新增组织
          * @param {OrganizationsApiPostOrgsAddRequest} requestParameters Request parameters.
          * @param {*} [options] Override http request option.
          * @throws {RequiredError}
@@ -617,6 +671,7 @@ export const OrganizationsApiFactory = function (configuration?: Configuration, 
         },
         /**
          *
+         * @summary 导入组织
          * @param {OrganizationsApiPostOrgsImportRequest} requestParameters Request parameters.
          * @param {*} [options] Override http request option.
          * @throws {RequiredError}
@@ -626,6 +681,7 @@ export const OrganizationsApiFactory = function (configuration?: Configuration, 
         },
         /**
          *
+         * @summary 更新组织
          * @param {OrganizationsApiPutOrgsUpdateRequest} requestParameters Request parameters.
          * @param {*} [options] Override http request option.
          * @throws {RequiredError}
@@ -712,6 +768,7 @@ export interface OrganizationsApiPutOrgsUpdateRequest {
 export class OrganizationsApi extends BaseAPI {
     /**
      *
+     * @summary 删除组织
      * @param {OrganizationsApiDeleteOrgsDeleteRequest} requestParameters Request parameters.
      * @param {*} [options] Override http request option.
      * @throws {RequiredError}
@@ -722,6 +779,7 @@ export class OrganizationsApi extends BaseAPI {
 
     /**
      *
+     * @summary 分页查询组织
      * @param {OrganizationsApiGetOrgsFetchRequest} requestParameters Request parameters.
      * @param {*} [options] Override http request option.
      * @throws {RequiredError}
@@ -732,6 +790,7 @@ export class OrganizationsApi extends BaseAPI {
 
     /**
      *
+     * @summary 获取组织详情
      * @param {OrganizationsApiGetOrgsGetByIdRequest} requestParameters Request parameters.
      * @param {*} [options] Override http request option.
      * @throws {RequiredError}
@@ -742,6 +801,7 @@ export class OrganizationsApi extends BaseAPI {
 
     /**
      *
+     * @summary 查询组织列表
      * @param {OrganizationsApiGetOrgsQueryRequest} requestParameters Request parameters.
      * @param {*} [options] Override http request option.
      * @throws {RequiredError}
@@ -752,6 +812,7 @@ export class OrganizationsApi extends BaseAPI {
 
     /**
      *
+     * @summary 获取组织树
      * @param {OrganizationsApiGetOrgsTreeRequest} requestParameters Request parameters.
      * @param {*} [options] Override http request option.
      * @throws {RequiredError}
@@ -762,6 +823,7 @@ export class OrganizationsApi extends BaseAPI {
 
     /**
      *
+     * @summary 新增组织
      * @param {OrganizationsApiPostOrgsAddRequest} requestParameters Request parameters.
      * @param {*} [options] Override http request option.
      * @throws {RequiredError}
@@ -772,6 +834,7 @@ export class OrganizationsApi extends BaseAPI {
 
     /**
      *
+     * @summary 导入组织
      * @param {OrganizationsApiPostOrgsImportRequest} requestParameters Request parameters.
      * @param {*} [options] Override http request option.
      * @throws {RequiredError}
@@ -782,6 +845,7 @@ export class OrganizationsApi extends BaseAPI {
 
     /**
      *
+     * @summary 更新组织
      * @param {OrganizationsApiPutOrgsUpdateRequest} requestParameters Request parameters.
      * @param {*} [options] Override http request option.
      * @throws {RequiredError}

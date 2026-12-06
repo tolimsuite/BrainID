@@ -16,11 +16,14 @@
 
 export interface OauthServerConfiguration {
     'authorization_endpoint'?: string;
+    'backchannel_authentication_endpoint'?: string;
     'backchannel_authentication_request_signing_alg_values_supported'?: Array<string>;
     'backchannel_token_delivery_modes_supported'?: Array<string>;
     'claims_supported'?: Array<string>;
     'client_id'?: string;
     'code_challenge_methods_supported'?: Array<string>;
+    'device_authorization_endpoint'?: string;
+    'dpop_signing_alg_values_supported'?: Array<string>;
     'end_session_endpoint'?: string;
     'grant_types_supported'?: Array<string>;
     'id_token_signing_alg_values_supported'?: Array<string>;
@@ -28,6 +31,7 @@ export interface OauthServerConfiguration {
     'introspection_endpoint_auth_methods_supported'?: Array<string>;
     'issuer'?: string;
     'jwks_uri'?: string;
+    'pushed_authorization_request_endpoint'?: string;
     'registration_endpoint'?: string;
     'request_object_signing_alg_values_supported'?: Array<string>;
     'request_parameter_supported'?: boolean;

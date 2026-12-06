@@ -40,6 +40,7 @@ export const SocialProvidersApiAxiosParamCreator = function (configuration?: Con
     return {
         /**
          *
+         * @summary 删除社交登录提供商
          * @param {Array<string>} ids
          * @param {UserInfo} currentUser
          * @param {*} [options] Override http request option.
@@ -61,6 +62,10 @@ export const SocialProvidersApiAxiosParamCreator = function (configuration?: Con
             const localVarRequestOptions = { method: 'DELETE', ...baseOptions, ...options};
             const localVarHeaderParameter = {} as any;
             const localVarQueryParameter = {} as any;
+
+            // authentication bearerAuth required
+            // http bearer authentication required
+            await setBearerAuthToObject(localVarHeaderParameter, configuration)
 
             if (ids) {
                 localVarQueryParameter['ids'] = ids;
@@ -89,6 +94,7 @@ export const SocialProvidersApiAxiosParamCreator = function (configuration?: Con
         },
         /**
          *
+         * @summary 分页查询社交登录提供商
          * @param {SocialProviderQuery} query
          * @param {UserInfo} currentUser
          * @param {*} [options] Override http request option.
@@ -110,6 +116,10 @@ export const SocialProvidersApiAxiosParamCreator = function (configuration?: Con
             const localVarRequestOptions = { method: 'GET', ...baseOptions, ...options};
             const localVarHeaderParameter = {} as any;
             const localVarQueryParameter = {} as any;
+
+            // authentication bearerAuth required
+            // http bearer authentication required
+            await setBearerAuthToObject(localVarHeaderParameter, configuration)
 
             if (query !== undefined) {
                 if (typeof query === 'object' && query !== null && !Array.isArray(query)) {
@@ -144,6 +154,7 @@ export const SocialProvidersApiAxiosParamCreator = function (configuration?: Con
         },
         /**
          *
+         * @summary 获取社交登录提供商详情
          * @param {string} id
          * @param {UserInfo} currentUser
          * @param {*} [options] Override http request option.
@@ -167,6 +178,10 @@ export const SocialProvidersApiAxiosParamCreator = function (configuration?: Con
             const localVarHeaderParameter = {} as any;
             const localVarQueryParameter = {} as any;
 
+            // authentication bearerAuth required
+            // http bearer authentication required
+            await setBearerAuthToObject(localVarHeaderParameter, configuration)
+
             if (currentUser !== undefined) {
                 if (typeof currentUser === 'object' && currentUser !== null && !Array.isArray(currentUser)) {
                     for (const [key, value] of Object.entries(currentUser)) {
@@ -190,6 +205,7 @@ export const SocialProvidersApiAxiosParamCreator = function (configuration?: Con
         },
         /**
          *
+         * @summary 检查社交登录提供商是否存在
          * @param {SocialProviderQuery} query
          * @param {UserInfo} currentUser
          * @param {*} [options] Override http request option.
@@ -211,6 +227,10 @@ export const SocialProvidersApiAxiosParamCreator = function (configuration?: Con
             const localVarRequestOptions = { method: 'GET', ...baseOptions, ...options};
             const localVarHeaderParameter = {} as any;
             const localVarQueryParameter = {} as any;
+
+            // authentication bearerAuth required
+            // http bearer authentication required
+            await setBearerAuthToObject(localVarHeaderParameter, configuration)
 
             if (query !== undefined) {
                 if (typeof query === 'object' && query !== null && !Array.isArray(query)) {
@@ -245,6 +265,7 @@ export const SocialProvidersApiAxiosParamCreator = function (configuration?: Con
         },
         /**
          *
+         * @summary 新增社交登录提供商
          * @param {UserInfo} currentUser
          * @param {SocialProvider} socialProvider
          * @param {*} [options] Override http request option.
@@ -266,6 +287,10 @@ export const SocialProvidersApiAxiosParamCreator = function (configuration?: Con
             const localVarRequestOptions = { method: 'POST', ...baseOptions, ...options};
             const localVarHeaderParameter = {} as any;
             const localVarQueryParameter = {} as any;
+
+            // authentication bearerAuth required
+            // http bearer authentication required
+            await setBearerAuthToObject(localVarHeaderParameter, configuration)
 
             if (currentUser !== undefined) {
                 if (typeof currentUser === 'object' && currentUser !== null && !Array.isArray(currentUser)) {
@@ -292,6 +317,7 @@ export const SocialProvidersApiAxiosParamCreator = function (configuration?: Con
         },
         /**
          *
+         * @summary 更新社交登录提供商
          * @param {UserInfo} currentUser
          * @param {SocialProvider} socialProvider
          * @param {*} [options] Override http request option.
@@ -313,6 +339,10 @@ export const SocialProvidersApiAxiosParamCreator = function (configuration?: Con
             const localVarRequestOptions = { method: 'PUT', ...baseOptions, ...options};
             const localVarHeaderParameter = {} as any;
             const localVarQueryParameter = {} as any;
+
+            // authentication bearerAuth required
+            // http bearer authentication required
+            await setBearerAuthToObject(localVarHeaderParameter, configuration)
 
             if (currentUser !== undefined) {
                 if (typeof currentUser === 'object' && currentUser !== null && !Array.isArray(currentUser)) {
@@ -348,6 +378,7 @@ export const SocialProvidersApiFp = function(configuration?: Configuration) {
     return {
         /**
          *
+         * @summary 删除社交登录提供商
          * @param {Array<string>} ids
          * @param {UserInfo} currentUser
          * @param {*} [options] Override http request option.
@@ -361,6 +392,7 @@ export const SocialProvidersApiFp = function(configuration?: Configuration) {
         },
         /**
          *
+         * @summary 分页查询社交登录提供商
          * @param {SocialProviderQuery} query
          * @param {UserInfo} currentUser
          * @param {*} [options] Override http request option.
@@ -374,6 +406,7 @@ export const SocialProvidersApiFp = function(configuration?: Configuration) {
         },
         /**
          *
+         * @summary 获取社交登录提供商详情
          * @param {string} id
          * @param {UserInfo} currentUser
          * @param {*} [options] Override http request option.
@@ -387,6 +420,7 @@ export const SocialProvidersApiFp = function(configuration?: Configuration) {
         },
         /**
          *
+         * @summary 检查社交登录提供商是否存在
          * @param {SocialProviderQuery} query
          * @param {UserInfo} currentUser
          * @param {*} [options] Override http request option.
@@ -400,6 +434,7 @@ export const SocialProvidersApiFp = function(configuration?: Configuration) {
         },
         /**
          *
+         * @summary 新增社交登录提供商
          * @param {UserInfo} currentUser
          * @param {SocialProvider} socialProvider
          * @param {*} [options] Override http request option.
@@ -413,6 +448,7 @@ export const SocialProvidersApiFp = function(configuration?: Configuration) {
         },
         /**
          *
+         * @summary 更新社交登录提供商
          * @param {UserInfo} currentUser
          * @param {SocialProvider} socialProvider
          * @param {*} [options] Override http request option.
@@ -435,6 +471,7 @@ export const SocialProvidersApiFactory = function (configuration?: Configuration
     return {
         /**
          *
+         * @summary 删除社交登录提供商
          * @param {SocialProvidersApiDeleteConfigSocialsproviderDeleteRequest} requestParameters Request parameters.
          * @param {*} [options] Override http request option.
          * @throws {RequiredError}
@@ -444,6 +481,7 @@ export const SocialProvidersApiFactory = function (configuration?: Configuration
         },
         /**
          *
+         * @summary 分页查询社交登录提供商
          * @param {SocialProvidersApiGetConfigSocialsproviderFetchRequest} requestParameters Request parameters.
          * @param {*} [options] Override http request option.
          * @throws {RequiredError}
@@ -453,6 +491,7 @@ export const SocialProvidersApiFactory = function (configuration?: Configuration
         },
         /**
          *
+         * @summary 获取社交登录提供商详情
          * @param {SocialProvidersApiGetConfigSocialsproviderGetByIdRequest} requestParameters Request parameters.
          * @param {*} [options] Override http request option.
          * @throws {RequiredError}
@@ -462,6 +501,7 @@ export const SocialProvidersApiFactory = function (configuration?: Configuration
         },
         /**
          *
+         * @summary 检查社交登录提供商是否存在
          * @param {SocialProvidersApiGetConfigSocialsproviderQueryRequest} requestParameters Request parameters.
          * @param {*} [options] Override http request option.
          * @throws {RequiredError}
@@ -471,6 +511,7 @@ export const SocialProvidersApiFactory = function (configuration?: Configuration
         },
         /**
          *
+         * @summary 新增社交登录提供商
          * @param {SocialProvidersApiPostConfigSocialsproviderAddRequest} requestParameters Request parameters.
          * @param {*} [options] Override http request option.
          * @throws {RequiredError}
@@ -480,6 +521,7 @@ export const SocialProvidersApiFactory = function (configuration?: Configuration
         },
         /**
          *
+         * @summary 更新社交登录提供商
          * @param {SocialProvidersApiPutConfigSocialsproviderUpdateRequest} requestParameters Request parameters.
          * @param {*} [options] Override http request option.
          * @throws {RequiredError}
@@ -550,6 +592,7 @@ export interface SocialProvidersApiPutConfigSocialsproviderUpdateRequest {
 export class SocialProvidersApi extends BaseAPI {
     /**
      *
+     * @summary 删除社交登录提供商
      * @param {SocialProvidersApiDeleteConfigSocialsproviderDeleteRequest} requestParameters Request parameters.
      * @param {*} [options] Override http request option.
      * @throws {RequiredError}
@@ -560,6 +603,7 @@ export class SocialProvidersApi extends BaseAPI {
 
     /**
      *
+     * @summary 分页查询社交登录提供商
      * @param {SocialProvidersApiGetConfigSocialsproviderFetchRequest} requestParameters Request parameters.
      * @param {*} [options] Override http request option.
      * @throws {RequiredError}
@@ -570,6 +614,7 @@ export class SocialProvidersApi extends BaseAPI {
 
     /**
      *
+     * @summary 获取社交登录提供商详情
      * @param {SocialProvidersApiGetConfigSocialsproviderGetByIdRequest} requestParameters Request parameters.
      * @param {*} [options] Override http request option.
      * @throws {RequiredError}
@@ -580,6 +625,7 @@ export class SocialProvidersApi extends BaseAPI {
 
     /**
      *
+     * @summary 检查社交登录提供商是否存在
      * @param {SocialProvidersApiGetConfigSocialsproviderQueryRequest} requestParameters Request parameters.
      * @param {*} [options] Override http request option.
      * @throws {RequiredError}
@@ -590,6 +636,7 @@ export class SocialProvidersApi extends BaseAPI {
 
     /**
      *
+     * @summary 新增社交登录提供商
      * @param {SocialProvidersApiPostConfigSocialsproviderAddRequest} requestParameters Request parameters.
      * @param {*} [options] Override http request option.
      * @throws {RequiredError}
@@ -600,6 +647,7 @@ export class SocialProvidersApi extends BaseAPI {
 
     /**
      *
+     * @summary 更新社交登录提供商
      * @param {SocialProvidersApiPutConfigSocialsproviderUpdateRequest} requestParameters Request parameters.
      * @param {*} [options] Override http request option.
      * @throws {RequiredError}

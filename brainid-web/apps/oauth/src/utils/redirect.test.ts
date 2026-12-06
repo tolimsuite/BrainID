@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 
 import { hasLoginRedirect, resolveCongressAudience, resolveLoginRedirect } from './redirect';
 
-const origin = 'https://sso.example.com';
+const origin = 'https://oauth.example.com';
 
 describe('login redirect', () => {
   it('reports whether a redirect candidate is present', () => {

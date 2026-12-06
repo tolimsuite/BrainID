@@ -16,7 +16,10 @@
 
 export interface MfaStatus {
     'digits'?: number;
+    'hotpEnabled'?: boolean;
     'issuer'?: string;
     'period'?: number;
+    'recoveryRemaining'?: number;
+    'supported'?: Array<string>;
     'totpEnabled'?: boolean;
 }

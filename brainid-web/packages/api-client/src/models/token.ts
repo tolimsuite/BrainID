@@ -23,6 +23,8 @@ export interface Token {
     'instId'?: string;
     'instName'?: string;
     'name'?: string;
+    'orgId'?: string;
+    'orgName'?: string;
     'passwordSetType'?: number;
     'refresh_token'?: string;
     'remeberMe'?: string;

@@ -19648,7 +19648,7 @@
           "content" : {
             "application/json" : {
               "schema" : {
-                "$ref" : "#/components/schemas/SsoLoginRequest"
+                "$ref" : "#/components/schemas/OAuthLoginRequest"
               }
             }
           },
@@ -19814,7 +19814,7 @@
           "content" : {
             "application/json" : {
               "schema" : {
-                "$ref" : "#/components/schemas/SsoLoginRequest"
+                "$ref" : "#/components/schemas/OAuthLoginRequest"
               }
             }
           },
@@ -27777,7 +27777,7 @@
             "format" : "int32"
           },
           "data" : {
-            "$ref" : "#/components/schemas/SsoLoginOptions"
+            "$ref" : "#/components/schemas/OAuthLoginOptions"
           },
           "message" : {
             "type" : "string"
@@ -30648,6 +30648,94 @@
         "required" : [
           "grant_type"
         ]
+      },
+      "OAuthLoginOptions" : {
+        "type" : "object",
+        "properties" : {
+          "captcha" : {
+            "type" : "string"
+          },
+          "inst" : {
+            "$ref" : "#/components/schemas/InstitutionSummary"
+          },
+          "mfaEnabled" : {
+            "type" : "boolean"
+          },
+          "phoneLoginEnabled" : {
+            "type" : "boolean"
+          },
+          "qrEnabled" : {
+            "type" : "boolean"
+          },
+          "socialProviders" : {
+            "type" : "array",
+            "items" : {
+              "type" : "string"
+            }
+          },
+          "state" : {
+            "type" : "string"
+          }
+        }
+      },
+      "OAuthLoginRequest" : {
+        "type" : "object",
+        "properties" : {
+          "authType" : {
+            "type" : "string"
+          },
+          "captcha" : {
+            "type" : "string"
+          },
+          "code" : {
+            "type" : "string"
+          },
+          "congress" : {
+            "type" : "string"
+          },
+          "grantedAuthority" : {
+            "type" : "array",
+            "items" : {
+              "type" : "string"
+            }
+          },
+          "instId" : {
+            "type" : "string"
+          },
+          "jwtToken" : {
+            "type" : "string"
+          },
+          "message" : {
+            "type" : "string"
+          },
+          "mobile" : {
+            "type" : "string"
+          },
+          "onlineTicket" : {
+            "type" : "string"
+          },
+          "otpCaptcha" : {
+            "type" : "string"
+          },
+          "password" : {
+            "type" : "string"
+          },
+          "provider" : {
+            "type" : "string"
+          },
+          "recoveryCode" : {
+            "type" : "string"
+          },
+          "remeberMe" : {
+            "type" : "string"
+          },
+          "state" : {
+            "type" : "string"
+          },
+          "username" : {
+            "type" : "string"
+          }
+        }
       },
       "OauthApprovalView" : {
         "type" : "object",
@@ -36498,94 +36586,6 @@
           }
         }
       },
-      "SsoLoginOptions" : {
-        "type" : "object",
-        "properties" : {
-          "captcha" : {
-            "type" : "string"
-          },
-          "inst" : {
-            "$ref" : "#/components/schemas/InstitutionSummary"
-          },
-          "mfaEnabled" : {
-            "type" : "boolean"
-          },
-          "phoneLoginEnabled" : {
-            "type" : "boolean"
-          },
-          "qrEnabled" : {
-            "type" : "boolean"
-          },
-          "socialProviders" : {
-            "type" : "array",
-            "items" : {
-              "type" : "string"
-            }
-          },
-          "state" : {
-            "type" : "string"
-          }
-        }
-      },
-      "SsoLoginRequest" : {
-        "type" : "object",
-        "properties" : {
-          "authType" : {
-            "type" : "string"
-          },
-          "captcha" : {
-            "type" : "string"
-          },
-          "code" : {
-            "type" : "string"
-          },
-          "congress" : {
-            "type" : "string"
-          },
-          "grantedAuthority" : {
-            "type" : "array",
-            "items" : {
-              "type" : "string"
-            }
-          },
-          "instId" : {
-            "type" : "string"
-          },
-          "jwtToken" : {
-            "type" : "string"
-          },
-          "message" : {
-            "type" : "string"
-          },
-          "mobile" : {
-            "type" : "string"
-          },
-          "onlineTicket" : {
-            "type" : "string"
-          },
-          "otpCaptcha" : {
-            "type" : "string"
-          },
-          "password" : {
-            "type" : "string"
-          },
-          "provider" : {
-            "type" : "string"
-          },
-          "recoveryCode" : {
-            "type" : "string"
-          },
-          "remeberMe" : {
-            "type" : "string"
-          },
-          "state" : {
-            "type" : "string"
-          },
-          "username" : {
-            "type" : "string"
-          }
-        }
-      },
       "Status" : {
         "type" : "object",
         "properties" : {
@@ -37530,17 +37530,17 @@
             "maxLength" : 255,
             "minLength" : 0
           },
+          "oauthUrl" : {
+            "type" : "string",
+            "maxLength" : 1024,
+            "minLength" : 0
+          },
           "signingCert" : {
             "type" : "string",
             "maxLength" : 20000,
             "minLength" : 0
           },
           "sloUrl" : {
-            "type" : "string",
-            "maxLength" : 1024,
-            "minLength" : 0
-          },
-          "ssoUrl" : {
             "type" : "string",
             "maxLength" : 1024,
             "minLength" : 0
@@ -37558,8 +37558,8 @@
           "jitEnabled",
           "name",
           "nameIdFormat",
-          "signingCert",
-          "ssoUrl"
+          "oauthUrl",
+          "signingCert"
         ]
       },
       "UpstreamSamlIdpView" : {
@@ -37591,13 +37591,13 @@
           "nameIdFormat" : {
             "type" : "string"
           },
+          "oauthUrl" : {
+            "type" : "string"
+          },
           "signingCert" : {
             "type" : "string"
           },
           "sloUrl" : {
-            "type" : "string"
-          },
-          "ssoUrl" : {
             "type" : "string"
           },
           "status" : {

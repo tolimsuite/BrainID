@@ -30,7 +30,7 @@ async function fillCredentials(page: Page, password = 'secret') {
   await page.getByLabel('Password', { exact: true }).fill(password);
 }
 
-test.describe('SSO sign-in authentication', () => {
+test.describe('OAuth sign-in authentication', () => {
   test.beforeAll(() => {
     if (!oauthBaseUrl) {
       throw new Error(

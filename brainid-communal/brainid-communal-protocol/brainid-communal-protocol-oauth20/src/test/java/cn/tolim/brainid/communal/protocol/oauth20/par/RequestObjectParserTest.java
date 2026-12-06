@@ -37,7 +37,7 @@ class RequestObjectParserTest {
 
     private static final String CLIENT_ID = "client-1";
 
-    private static final String ISSUER = "https://sso.example";
+    private static final String ISSUER = "https://oauth.example";
 
     private static final String REDIRECT_URI = "https://client.example/callback";
 

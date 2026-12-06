@@ -21,6 +21,7 @@ export interface UserQuery {
     'employeeNumber'?: string;
     'id'?: string;
     'mobile'?: string;
+    'orgId'?: string;
     'pageNumber'?: number;
     'pageSize'?: number;
     'rows'?: number;
@@ -28,6 +29,7 @@ export interface UserQuery {
     'sortOrder'?: string;
     'startRow'?: number;
     'status'?: number;
+    'tagId'?: string;
     'userType'?: string;
     'username'?: string;
 }

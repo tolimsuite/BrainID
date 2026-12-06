@@ -20,7 +20,7 @@ The gateway listens on port `9000` by default and forwards only prefixed busines
 The gateway includes Spring Cloud LoadBalancer but no service discovery client. Its default
 upstreams are therefore static local addresses:
 
-- `BRAINID_SSO_URI`, default `http://localhost:9527`
+- `BRAINID_OAUTH_URI`, default `http://localhost:9527`
 - `BRAINID_OPENAPI_URI`, default `http://localhost:9525`
 - `BRAINID_MGPT_URI`, default `http://localhost:9526`
 
@@ -42,7 +42,7 @@ Health is available at `http://localhost:9000/actuator/health`.
 ## CORS
 
 Credentialed CORS is allowed only for explicit origins. The defaults are
-`https://sso.tolim.cn`, `https://mgpt.tolim.cn`, and the local frontend at
+`https://oauth.tolim.cn`, `https://mgpt.tolim.cn`, and the local frontend at
 `http://localhost:4200`. Override `BRAINID_CORS_ALLOWED_ORIGIN_PATTERNS` with a comma-separated
 list in every other deployment. Do not use `*` or a wildcard subdomain when
 `allow-credentials=true`.

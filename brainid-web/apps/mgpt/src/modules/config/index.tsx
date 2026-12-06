@@ -469,7 +469,7 @@ export function ConfigurationPage() {
                   <Input
                     id="institution-domain"
                     value={form.domain}
-                    placeholder="sso.example.com"
+                    placeholder="oauth.example.com"
                     onChange={(event) => setField('domain', event.target.value)}
                   />
                   <FieldDescription>{t('institutionSettings.hints.domain')}</FieldDescription>

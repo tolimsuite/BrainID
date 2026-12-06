@@ -41,7 +41,7 @@ describe('buildImpersonationSession', () => {
 });
 
 describe('IMPERSONATION_CONSUME_PATH', () => {
-  it('points at the SSO impersonation consumer endpoint', () => {
+  it('points at the OAuth impersonation consumer endpoint', () => {
     expect(IMPERSONATION_CONSUME_PATH).toBe(
       '/apis/brainid.tolim.cn/v1alpha1/impersonation/consume'
     );

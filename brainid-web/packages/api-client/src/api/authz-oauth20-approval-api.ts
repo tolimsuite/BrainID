@@ -32,6 +32,7 @@ export const AuthzOauth20ApprovalApiAxiosParamCreator = function (configuration?
     return {
         /**
          *
+         * @summary 查询 OAuth 2.0 授权确认信息
          * @param {string} oauthApproval
          * @param {UserInfo} currentUser
          * @param {*} [options] Override http request option.
@@ -78,6 +79,7 @@ export const AuthzOauth20ApprovalApiAxiosParamCreator = function (configuration?
         },
         /**
          *
+         * @summary 查询 OAuth 2.0 授权确认信息
          * @param {string} oauthApproval
          * @param {UserInfo} currentUser
          * @param {*} [options] Override http request option.
@@ -124,6 +126,7 @@ export const AuthzOauth20ApprovalApiAxiosParamCreator = function (configuration?
         },
         /**
          *
+         * @summary 查询 OAuth 2.0 授权确认信息
          * @param {string} oauthApproval
          * @param {UserInfo} currentUser
          * @param {*} [options] Override http request option.
@@ -170,6 +173,7 @@ export const AuthzOauth20ApprovalApiAxiosParamCreator = function (configuration?
         },
         /**
          *
+         * @summary 查询 OAuth 2.0 授权确认信息
          * @param {string} oauthApproval
          * @param {UserInfo} currentUser
          * @param {*} [options] Override http request option.
@@ -216,6 +220,7 @@ export const AuthzOauth20ApprovalApiAxiosParamCreator = function (configuration?
         },
         /**
          *
+         * @summary 查询 OAuth 2.0 授权确认信息
          * @param {string} oauthApproval
          * @param {UserInfo} currentUser
          * @param {*} [options] Override http request option.
@@ -262,6 +267,7 @@ export const AuthzOauth20ApprovalApiAxiosParamCreator = function (configuration?
         },
         /**
          *
+         * @summary 查询 OAuth 2.0 授权确认信息
          * @param {string} oauthApproval
          * @param {UserInfo} currentUser
          * @param {*} [options] Override http request option.
@@ -308,6 +314,7 @@ export const AuthzOauth20ApprovalApiAxiosParamCreator = function (configuration?
         },
         /**
          *
+         * @summary 查询 OAuth 2.0 授权确认信息
          * @param {string} oauthApproval
          * @param {UserInfo} currentUser
          * @param {*} [options] Override http request option.
@@ -363,6 +370,7 @@ export const AuthzOauth20ApprovalApiFp = function(configuration?: Configuration)
     return {
         /**
          *
+         * @summary 查询 OAuth 2.0 授权确认信息
          * @param {string} oauthApproval
          * @param {UserInfo} currentUser
          * @param {*} [options] Override http request option.
@@ -376,6 +384,7 @@ export const AuthzOauth20ApprovalApiFp = function(configuration?: Configuration)
         },
         /**
          *
+         * @summary 查询 OAuth 2.0 授权确认信息
          * @param {string} oauthApproval
          * @param {UserInfo} currentUser
          * @param {*} [options] Override http request option.
@@ -389,6 +398,7 @@ export const AuthzOauth20ApprovalApiFp = function(configuration?: Configuration)
         },
         /**
          *
+         * @summary 查询 OAuth 2.0 授权确认信息
          * @param {string} oauthApproval
          * @param {UserInfo} currentUser
          * @param {*} [options] Override http request option.
@@ -402,6 +412,7 @@ export const AuthzOauth20ApprovalApiFp = function(configuration?: Configuration)
         },
         /**
          *
+         * @summary 查询 OAuth 2.0 授权确认信息
          * @param {string} oauthApproval
          * @param {UserInfo} currentUser
          * @param {*} [options] Override http request option.
@@ -415,6 +426,7 @@ export const AuthzOauth20ApprovalApiFp = function(configuration?: Configuration)
         },
         /**
          *
+         * @summary 查询 OAuth 2.0 授权确认信息
          * @param {string} oauthApproval
          * @param {UserInfo} currentUser
          * @param {*} [options] Override http request option.
@@ -428,6 +440,7 @@ export const AuthzOauth20ApprovalApiFp = function(configuration?: Configuration)
         },
         /**
          *
+         * @summary 查询 OAuth 2.0 授权确认信息
          * @param {string} oauthApproval
          * @param {UserInfo} currentUser
          * @param {*} [options] Override http request option.
@@ -441,6 +454,7 @@ export const AuthzOauth20ApprovalApiFp = function(configuration?: Configuration)
         },
         /**
          *
+         * @summary 查询 OAuth 2.0 授权确认信息
          * @param {string} oauthApproval
          * @param {UserInfo} currentUser
          * @param {*} [options] Override http request option.
@@ -463,6 +477,7 @@ export const AuthzOauth20ApprovalApiFactory = function (configuration?: Configur
     return {
         /**
          *
+         * @summary 查询 OAuth 2.0 授权确认信息
          * @param {AuthzOauth20ApprovalApiDeleteAuthzOauthV20ApprovalConfirmGetByOauthapprovalRequest} requestParameters Request parameters.
          * @param {*} [options] Override http request option.
          * @throws {RequiredError}
@@ -472,6 +487,7 @@ export const AuthzOauth20ApprovalApiFactory = function (configuration?: Configur
         },
         /**
          *
+         * @summary 查询 OAuth 2.0 授权确认信息
          * @param {AuthzOauth20ApprovalApiGetAuthzOauthV20ApprovalConfirmGetByOauthapprovalRequest} requestParameters Request parameters.
          * @param {*} [options] Override http request option.
          * @throws {RequiredError}
@@ -481,6 +497,7 @@ export const AuthzOauth20ApprovalApiFactory = function (configuration?: Configur
         },
         /**
          *
+         * @summary 查询 OAuth 2.0 授权确认信息
          * @param {AuthzOauth20ApprovalApiHeadAuthzOauthV20ApprovalConfirmGetByOauthapprovalRequest} requestParameters Request parameters.
          * @param {*} [options] Override http request option.
          * @throws {RequiredError}
@@ -490,6 +507,7 @@ export const AuthzOauth20ApprovalApiFactory = function (configuration?: Configur
         },
         /**
          *
+         * @summary 查询 OAuth 2.0 授权确认信息
          * @param {AuthzOauth20ApprovalApiOptionsAuthzOauthV20ApprovalConfirmGetByOauthapprovalRequest} requestParameters Request parameters.
          * @param {*} [options] Override http request option.
          * @throws {RequiredError}
@@ -499,6 +517,7 @@ export const AuthzOauth20ApprovalApiFactory = function (configuration?: Configur
         },
         /**
          *
+         * @summary 查询 OAuth 2.0 授权确认信息
          * @param {AuthzOauth20ApprovalApiPatchAuthzOauthV20ApprovalConfirmGetByOauthapprovalRequest} requestParameters Request parameters.
          * @param {*} [options] Override http request option.
          * @throws {RequiredError}
@@ -508,6 +527,7 @@ export const AuthzOauth20ApprovalApiFactory = function (configuration?: Configur
         },
         /**
          *
+         * @summary 查询 OAuth 2.0 授权确认信息
          * @param {AuthzOauth20ApprovalApiPostAuthzOauthV20ApprovalConfirmGetByOauthapprovalRequest} requestParameters Request parameters.
          * @param {*} [options] Override http request option.
          * @throws {RequiredError}
@@ -517,6 +537,7 @@ export const AuthzOauth20ApprovalApiFactory = function (configuration?: Configur
         },
         /**
          *
+         * @summary 查询 OAuth 2.0 授权确认信息
          * @param {AuthzOauth20ApprovalApiPutAuthzOauthV20ApprovalConfirmGetByOauthapprovalRequest} requestParameters Request parameters.
          * @param {*} [options] Override http request option.
          * @throws {RequiredError}
@@ -596,6 +617,7 @@ export interface AuthzOauth20ApprovalApiPutAuthzOauthV20ApprovalConfirmGetByOaut
 export class AuthzOauth20ApprovalApi extends BaseAPI {
     /**
      *
+     * @summary 查询 OAuth 2.0 授权确认信息
      * @param {AuthzOauth20ApprovalApiDeleteAuthzOauthV20ApprovalConfirmGetByOauthapprovalRequest} requestParameters Request parameters.
      * @param {*} [options] Override http request option.
      * @throws {RequiredError}
@@ -606,6 +628,7 @@ export class AuthzOauth20ApprovalApi extends BaseAPI {
 
     /**
      *
+     * @summary 查询 OAuth 2.0 授权确认信息
      * @param {AuthzOauth20ApprovalApiGetAuthzOauthV20ApprovalConfirmGetByOauthapprovalRequest} requestParameters Request parameters.
      * @param {*} [options] Override http request option.
      * @throws {RequiredError}
@@ -616,6 +639,7 @@ export class AuthzOauth20ApprovalApi extends BaseAPI {
 
     /**
      *
+     * @summary 查询 OAuth 2.0 授权确认信息
      * @param {AuthzOauth20ApprovalApiHeadAuthzOauthV20ApprovalConfirmGetByOauthapprovalRequest} requestParameters Request parameters.
      * @param {*} [options] Override http request option.
      * @throws {RequiredError}
@@ -626,6 +650,7 @@ export class AuthzOauth20ApprovalApi extends BaseAPI {
 
     /**
      *
+     * @summary 查询 OAuth 2.0 授权确认信息
      * @param {AuthzOauth20ApprovalApiOptionsAuthzOauthV20ApprovalConfirmGetByOauthapprovalRequest} requestParameters Request parameters.
      * @param {*} [options] Override http request option.
      * @throws {RequiredError}
@@ -636,6 +661,7 @@ export class AuthzOauth20ApprovalApi extends BaseAPI {
 
     /**
      *
+     * @summary 查询 OAuth 2.0 授权确认信息
      * @param {AuthzOauth20ApprovalApiPatchAuthzOauthV20ApprovalConfirmGetByOauthapprovalRequest} requestParameters Request parameters.
      * @param {*} [options] Override http request option.
      * @throws {RequiredError}
@@ -646,6 +672,7 @@ export class AuthzOauth20ApprovalApi extends BaseAPI {
 
     /**
      *
+     * @summary 查询 OAuth 2.0 授权确认信息
      * @param {AuthzOauth20ApprovalApiPostAuthzOauthV20ApprovalConfirmGetByOauthapprovalRequest} requestParameters Request parameters.
      * @param {*} [options] Override http request option.
      * @throws {RequiredError}
@@ -656,6 +683,7 @@ export class AuthzOauth20ApprovalApi extends BaseAPI {
 
     /**
      *
+     * @summary 查询 OAuth 2.0 授权确认信息
      * @param {AuthzOauth20ApprovalApiPutAuthzOauthV20ApprovalConfirmGetByOauthapprovalRequest} requestParameters Request parameters.
      * @param {*} [options] Override http request option.
      * @throws {RequiredError}

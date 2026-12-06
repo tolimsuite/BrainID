@@ -30,6 +30,7 @@ export const TokenRevokeApiAxiosParamCreator = function (configuration?: Configu
     return {
         /**
          *
+         * @summary 撤销 OAuth 2.0 令牌
          * @param {string} token
          * @param {string} [tokenTypeHint]
          * @param {string} [clientId]
@@ -85,6 +86,7 @@ export const TokenRevokeApiFp = function(configuration?: Configuration) {
     return {
         /**
          *
+         * @summary 撤销 OAuth 2.0 令牌
          * @param {string} token
          * @param {string} [tokenTypeHint]
          * @param {string} [clientId]
@@ -108,6 +110,7 @@ export const TokenRevokeApiFactory = function (configuration?: Configuration, ba
     return {
         /**
          *
+         * @summary 撤销 OAuth 2.0 令牌
          * @param {TokenRevokeApiRevocationRevokeRequest} requestParameters Request parameters.
          * @param {*} [options] Override http request option.
          * @throws {RequiredError}
@@ -135,6 +138,7 @@ export interface TokenRevokeApiRevocationRevokeRequest {
 export class TokenRevokeApi extends BaseAPI {
     /**
      *
+     * @summary 撤销 OAuth 2.0 令牌
      * @param {TokenRevokeApiRevocationRevokeRequest} requestParameters Request parameters.
      * @param {*} [options] Override http request option.
      * @throws {RequiredError}

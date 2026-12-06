@@ -32,6 +32,7 @@ export const DashboardApiAxiosParamCreator = function (configuration?: Configura
     return {
         /**
          *
+         * @summary 查询管理控制台概览
          * @param {UserInfo} currentUser
          * @param {*} [options] Override http request option.
          * @throws {RequiredError}
@@ -50,6 +51,10 @@ export const DashboardApiAxiosParamCreator = function (configuration?: Configura
             const localVarRequestOptions = { method: 'GET', ...baseOptions, ...options};
             const localVarHeaderParameter = {} as any;
             const localVarQueryParameter = {} as any;
+
+            // authentication bearerAuth required
+            // http bearer authentication required
+            await setBearerAuthToObject(localVarHeaderParameter, configuration)
 
             if (currentUser !== undefined) {
                 if (typeof currentUser === 'object' && currentUser !== null && !Array.isArray(currentUser)) {
@@ -83,6 +88,7 @@ export const DashboardApiFp = function(configuration?: Configuration) {
     return {
         /**
          *
+         * @summary 查询管理控制台概览
          * @param {UserInfo} currentUser
          * @param {*} [options] Override http request option.
          * @throws {RequiredError}
@@ -104,6 +110,7 @@ export const DashboardApiFactory = function (configuration?: Configuration, base
     return {
         /**
          *
+         * @summary 查询管理控制台概览
          * @param {DashboardApiGetDashboardRequest} requestParameters Request parameters.
          * @param {*} [options] Override http request option.
          * @throws {RequiredError}
@@ -127,6 +134,7 @@ export interface DashboardApiGetDashboardRequest {
 export class DashboardApi extends BaseAPI {
     /**
      *
+     * @summary 查询管理控制台概览
      * @param {DashboardApiGetDashboardRequest} requestParameters Request parameters.
      * @param {*} [options] Override http request option.
      * @throws {RequiredError}

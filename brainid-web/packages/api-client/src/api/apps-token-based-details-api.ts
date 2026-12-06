@@ -34,6 +34,7 @@ export const AppsTokenBasedDetailsApiAxiosParamCreator = function (configuration
     return {
         /**
          *
+         * @summary 删除令牌认证应用
          * @param {Array<string>} ids
          * @param {UserInfo} currentUser
          * @param {*} [options] Override http request option.
@@ -55,6 +56,10 @@ export const AppsTokenBasedDetailsApiAxiosParamCreator = function (configuration
             const localVarRequestOptions = { method: 'DELETE', ...baseOptions, ...options};
             const localVarHeaderParameter = {} as any;
             const localVarQueryParameter = {} as any;
+
+            // authentication bearerAuth required
+            // http bearer authentication required
+            await setBearerAuthToObject(localVarHeaderParameter, configuration)
 
             if (ids) {
                 localVarQueryParameter['ids'] = ids;
@@ -83,6 +88,7 @@ export const AppsTokenBasedDetailsApiAxiosParamCreator = function (configuration
         },
         /**
          *
+         * @summary 获取令牌认证应用配置
          * @param {string} id
          * @param {UserInfo} currentUser
          * @param {*} [options] Override http request option.
@@ -105,6 +111,10 @@ export const AppsTokenBasedDetailsApiAxiosParamCreator = function (configuration
             const localVarRequestOptions = { method: 'GET', ...baseOptions, ...options};
             const localVarHeaderParameter = {} as any;
             const localVarQueryParameter = {} as any;
+
+            // authentication bearerAuth required
+            // http bearer authentication required
+            await setBearerAuthToObject(localVarHeaderParameter, configuration)
 
             if (currentUser !== undefined) {
                 if (typeof currentUser === 'object' && currentUser !== null && !Array.isArray(currentUser)) {
@@ -129,6 +139,7 @@ export const AppsTokenBasedDetailsApiAxiosParamCreator = function (configuration
         },
         /**
          *
+         * @summary 初始化令牌认证应用配置模板
          * @param {*} [options] Override http request option.
          * @throws {RequiredError}
          */
@@ -145,6 +156,10 @@ export const AppsTokenBasedDetailsApiAxiosParamCreator = function (configuration
             const localVarHeaderParameter = {} as any;
             const localVarQueryParameter = {} as any;
 
+            // authentication bearerAuth required
+            // http bearer authentication required
+            await setBearerAuthToObject(localVarHeaderParameter, configuration)
+
             localVarHeaderParameter['Accept'] = 'application/json';
 
             setSearchParams(localVarUrlObj, localVarQueryParameter);
@@ -158,6 +173,7 @@ export const AppsTokenBasedDetailsApiAxiosParamCreator = function (configuration
         },
         /**
          *
+         * @summary 新增令牌认证应用
          * @param {UserInfo} currentUser
          * @param {ApplicationDetailsDto} applicationDetailsDto
          * @param {*} [options] Override http request option.
@@ -179,6 +195,10 @@ export const AppsTokenBasedDetailsApiAxiosParamCreator = function (configuration
             const localVarRequestOptions = { method: 'POST', ...baseOptions, ...options};
             const localVarHeaderParameter = {} as any;
             const localVarQueryParameter = {} as any;
+
+            // authentication bearerAuth required
+            // http bearer authentication required
+            await setBearerAuthToObject(localVarHeaderParameter, configuration)
 
             if (currentUser !== undefined) {
                 if (typeof currentUser === 'object' && currentUser !== null && !Array.isArray(currentUser)) {
@@ -205,6 +225,7 @@ export const AppsTokenBasedDetailsApiAxiosParamCreator = function (configuration
         },
         /**
          *
+         * @summary 更新令牌认证应用配置
          * @param {UserInfo} currentUser
          * @param {ApplicationDetailsDto} applicationDetailsDto
          * @param {*} [options] Override http request option.
@@ -226,6 +247,10 @@ export const AppsTokenBasedDetailsApiAxiosParamCreator = function (configuration
             const localVarRequestOptions = { method: 'PUT', ...baseOptions, ...options};
             const localVarHeaderParameter = {} as any;
             const localVarQueryParameter = {} as any;
+
+            // authentication bearerAuth required
+            // http bearer authentication required
+            await setBearerAuthToObject(localVarHeaderParameter, configuration)
 
             if (currentUser !== undefined) {
                 if (typeof currentUser === 'object' && currentUser !== null && !Array.isArray(currentUser)) {
@@ -261,6 +286,7 @@ export const AppsTokenBasedDetailsApiFp = function(configuration?: Configuration
     return {
         /**
          *
+         * @summary 删除令牌认证应用
          * @param {Array<string>} ids
          * @param {UserInfo} currentUser
          * @param {*} [options] Override http request option.
@@ -274,6 +300,7 @@ export const AppsTokenBasedDetailsApiFp = function(configuration?: Configuration
         },
         /**
          *
+         * @summary 获取令牌认证应用配置
          * @param {string} id
          * @param {UserInfo} currentUser
          * @param {*} [options] Override http request option.
@@ -287,6 +314,7 @@ export const AppsTokenBasedDetailsApiFp = function(configuration?: Configuration
         },
         /**
          *
+         * @summary 初始化令牌认证应用配置模板
          * @param {*} [options] Override http request option.
          * @throws {RequiredError}
          */
@@ -298,6 +326,7 @@ export const AppsTokenBasedDetailsApiFp = function(configuration?: Configuration
         },
         /**
          *
+         * @summary 新增令牌认证应用
          * @param {UserInfo} currentUser
          * @param {ApplicationDetailsDto} applicationDetailsDto
          * @param {*} [options] Override http request option.
@@ -311,6 +340,7 @@ export const AppsTokenBasedDetailsApiFp = function(configuration?: Configuration
         },
         /**
          *
+         * @summary 更新令牌认证应用配置
          * @param {UserInfo} currentUser
          * @param {ApplicationDetailsDto} applicationDetailsDto
          * @param {*} [options] Override http request option.
@@ -333,6 +363,7 @@ export const AppsTokenBasedDetailsApiFactory = function (configuration?: Configu
     return {
         /**
          *
+         * @summary 删除令牌认证应用
          * @param {AppsTokenBasedDetailsApiDeleteAppsTokenbasedDeleteRequest} requestParameters Request parameters.
          * @param {*} [options] Override http request option.
          * @throws {RequiredError}
@@ -342,6 +373,7 @@ export const AppsTokenBasedDetailsApiFactory = function (configuration?: Configu
         },
         /**
          *
+         * @summary 获取令牌认证应用配置
          * @param {AppsTokenBasedDetailsApiGetAppsTokenbasedGetByIdRequest} requestParameters Request parameters.
          * @param {*} [options] Override http request option.
          * @throws {RequiredError}
@@ -351,6 +383,7 @@ export const AppsTokenBasedDetailsApiFactory = function (configuration?: Configu
         },
         /**
          *
+         * @summary 初始化令牌认证应用配置模板
          * @param {*} [options] Override http request option.
          * @throws {RequiredError}
          */
@@ -359,6 +392,7 @@ export const AppsTokenBasedDetailsApiFactory = function (configuration?: Configu
         },
         /**
          *
+         * @summary 新增令牌认证应用
          * @param {AppsTokenBasedDetailsApiPostAppsTokenbasedAddRequest} requestParameters Request parameters.
          * @param {*} [options] Override http request option.
          * @throws {RequiredError}
@@ -368,6 +402,7 @@ export const AppsTokenBasedDetailsApiFactory = function (configuration?: Configu
         },
         /**
          *
+         * @summary 更新令牌认证应用配置
          * @param {AppsTokenBasedDetailsApiPutAppsTokenbasedUpdateRequest} requestParameters Request parameters.
          * @param {*} [options] Override http request option.
          * @throws {RequiredError}
@@ -420,6 +455,7 @@ export interface AppsTokenBasedDetailsApiPutAppsTokenbasedUpdateRequest {
 export class AppsTokenBasedDetailsApi extends BaseAPI {
     /**
      *
+     * @summary 删除令牌认证应用
      * @param {AppsTokenBasedDetailsApiDeleteAppsTokenbasedDeleteRequest} requestParameters Request parameters.
      * @param {*} [options] Override http request option.
      * @throws {RequiredError}
@@ -430,6 +466,7 @@ export class AppsTokenBasedDetailsApi extends BaseAPI {
 
     /**
      *
+     * @summary 获取令牌认证应用配置
      * @param {AppsTokenBasedDetailsApiGetAppsTokenbasedGetByIdRequest} requestParameters Request parameters.
      * @param {*} [options] Override http request option.
      * @throws {RequiredError}
@@ -440,6 +477,7 @@ export class AppsTokenBasedDetailsApi extends BaseAPI {
 
     /**
      *
+     * @summary 初始化令牌认证应用配置模板
      * @param {*} [options] Override http request option.
      * @throws {RequiredError}
      */
@@ -449,6 +487,7 @@ export class AppsTokenBasedDetailsApi extends BaseAPI {
 
     /**
      *
+     * @summary 新增令牌认证应用
      * @param {AppsTokenBasedDetailsApiPostAppsTokenbasedAddRequest} requestParameters Request parameters.
      * @param {*} [options] Override http request option.
      * @throws {RequiredError}
@@ -459,6 +498,7 @@ export class AppsTokenBasedDetailsApi extends BaseAPI {
 
     /**
      *
+     * @summary 更新令牌认证应用配置
      * @param {AppsTokenBasedDetailsApiPutAppsTokenbasedUpdateRequest} requestParameters Request parameters.
      * @param {*} [options] Override http request option.
      * @throws {RequiredError}

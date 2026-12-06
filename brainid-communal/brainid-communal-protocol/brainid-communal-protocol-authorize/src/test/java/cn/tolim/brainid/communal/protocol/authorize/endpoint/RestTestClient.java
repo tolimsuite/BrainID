@@ -19,7 +19,7 @@ import java.util.Set;
 public class RestTestClient {
 
     public static void main(String[] args) throws HttpAction {
-        final String casUrlPrefix = "http://sso.tolim.cn" + ApiVersion.PREFIX + "/authz/cas/";
+        final String casUrlPrefix = "http://oauth.tolim.cn" + ApiVersion.PREFIX + "/authz/cas/";
         String username = "admin";
         String password = "brainid";
         String serviceUrl = "http://cas.demo.tolim.cn:9521/demo-cas/";

@@ -34,6 +34,7 @@ export const FilesApiAxiosParamCreator = function (configuration?: Configuration
     return {
         /**
          *
+         * @summary 上传文件
          * @param {UserInfo} currentUser
          * @param {PostFileUploadRequest} [postFileUploadRequest]
          * @param {*} [options] Override http request option.
@@ -53,6 +54,10 @@ export const FilesApiAxiosParamCreator = function (configuration?: Configuration
             const localVarRequestOptions = { method: 'POST', ...baseOptions, ...options};
             const localVarHeaderParameter = {} as any;
             const localVarQueryParameter = {} as any;
+
+            // authentication bearerAuth required
+            // http bearer authentication required
+            await setBearerAuthToObject(localVarHeaderParameter, configuration)
 
             if (currentUser !== undefined) {
                 if (typeof currentUser === 'object' && currentUser !== null && !Array.isArray(currentUser)) {
@@ -88,6 +93,7 @@ export const FilesApiFp = function(configuration?: Configuration) {
     return {
         /**
          *
+         * @summary 上传文件
          * @param {UserInfo} currentUser
          * @param {PostFileUploadRequest} [postFileUploadRequest]
          * @param {*} [options] Override http request option.
@@ -110,6 +116,7 @@ export const FilesApiFactory = function (configuration?: Configuration, basePath
     return {
         /**
          *
+         * @summary 上传文件
          * @param {FilesApiPostFileUploadRequest} requestParameters Request parameters.
          * @param {*} [options] Override http request option.
          * @throws {RequiredError}
@@ -135,6 +142,7 @@ export interface FilesApiPostFileUploadRequest {
 export class FilesApi extends BaseAPI {
     /**
      *
+     * @summary 上传文件
      * @param {FilesApiPostFileUploadRequest} requestParameters Request parameters.
      * @param {*} [options] Override http request option.
      * @throws {RequiredError}

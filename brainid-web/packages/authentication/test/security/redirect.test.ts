@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 
 import {
   isAllowedRedirectUri,
-  isSsoSelfRoutePath,
+  isOAuthSelfRoutePath,
   resolveRedirectUri
 } from '../../src/security/redirect';
 
@@ -15,7 +15,7 @@ describe('redirect', () => {
 
   it('allows explicitly configured origins', () => {
     expect(
-      isAllowedRedirectUri('https://sso.example.com/callback', ['https://sso.example.com'], baseUrl)
+      isAllowedRedirectUri('https://oauth.example.com/callback', ['https://oauth.example.com'], baseUrl)
     ).toBe(true);
   });
 
@@ -33,17 +33,17 @@ describe('redirect', () => {
     );
   });
 
-  it('recognises sso self routes and their nested paths', () => {
-    expect(isSsoSelfRoutePath('/login')).toBe(true);
-    expect(isSsoSelfRoutePath('/login/step')).toBe(true);
-    expect(isSsoSelfRoutePath('/logout')).toBe(true);
-    expect(isSsoSelfRoutePath('/error')).toBe(true);
-    expect(isSsoSelfRoutePath('/passport/callback/wechat')).toBe(true);
-    expect(isSsoSelfRoutePath('/loginx')).toBe(false);
-    expect(isSsoSelfRoutePath('/dashboard')).toBe(false);
+  it('recognises oauth self routes and their nested paths', () => {
+    expect(isOAuthSelfRoutePath('/login')).toBe(true);
+    expect(isOAuthSelfRoutePath('/login/step')).toBe(true);
+    expect(isOAuthSelfRoutePath('/logout')).toBe(true);
+    expect(isOAuthSelfRoutePath('/error')).toBe(true);
+    expect(isOAuthSelfRoutePath('/passport/callback/wechat')).toBe(true);
+    expect(isOAuthSelfRoutePath('/loginx')).toBe(false);
+    expect(isOAuthSelfRoutePath('/dashboard')).toBe(false);
   });
 
-  it('rejects the sso origin self routes as redirect targets', () => {
+  it('rejects the oauth origin self routes as redirect targets', () => {
     expect(isAllowedRedirectUri('/login', [], baseUrl)).toBe(false);
     expect(isAllowedRedirectUri('/login?redirect_uri=/login', [], baseUrl)).toBe(false);
     expect(isAllowedRedirectUri('/logout', [], baseUrl)).toBe(false);

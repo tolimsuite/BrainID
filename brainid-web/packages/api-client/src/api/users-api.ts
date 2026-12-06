@@ -30,13 +30,29 @@ import type { ApiEnvelopeUserView } from '../models';
 // @ts-ignore
 import type { ApiEnvelopeVoid } from '../models';
 // @ts-ignore
+import type { ImpersonationRequest } from '../models';
+// @ts-ignore
+import type { ImpersonationTicketView } from '../models';
+// @ts-ignore
+import type { PageResultUserTagView } from '../models';
+// @ts-ignore
 import type { UserChangePasswordRequest } from '../models';
+// @ts-ignore
+import type { UserExportQuery } from '../models';
 // @ts-ignore
 import type { UserImportForm } from '../models';
 // @ts-ignore
 import type { UserInfo } from '../models';
 // @ts-ignore
+import type { UserMergeRequest } from '../models';
+// @ts-ignore
+import type { UserMergeView } from '../models';
+// @ts-ignore
 import type { UserQuery } from '../models';
+// @ts-ignore
+import type { UserTagAssignmentRequest } from '../models';
+// @ts-ignore
+import type { UserTagView } from '../models';
 // @ts-ignore
 import type { UserView } from '../models';
 /**
@@ -46,6 +62,61 @@ export const UsersApiAxiosParamCreator = function (configuration?: Configuration
     return {
         /**
          *
+         * @summary 移除用户标签
+         * @param {string} id
+         * @param {string} tagId
+         * @param {UserInfo} currentUser
+         * @param {*} [options] Override http request option.
+         * @throws {RequiredError}
+         */
+        deleteUsersByIdTagsByTagId: async (id: string, tagId: string, currentUser: UserInfo, options: RawAxiosRequestConfig = {}): Promise<RequestArgs> => {
+            // verify required parameter 'id' is not null or undefined
+            assertParamExists('deleteUsersByIdTagsByTagId', 'id', id)
+            // verify required parameter 'tagId' is not null or undefined
+            assertParamExists('deleteUsersByIdTagsByTagId', 'tagId', tagId)
+            // verify required parameter 'currentUser' is not null or undefined
+            assertParamExists('deleteUsersByIdTagsByTagId', 'currentUser', currentUser)
+            const localVarPath = `/apis/brainid.tolim.cn/v1alpha1/users/{id}/tags/{tagId}`
+                .replace('{id}', encodeURIComponent(String(id)))
+                .replace('{tagId}', encodeURIComponent(String(tagId)));
+            // use dummy base URL string because the URL constructor only accepts absolute URLs.
+            const localVarUrlObj = new URL(localVarPath, DUMMY_BASE_URL);
+            let baseOptions;
+            if (configuration) {
+                baseOptions = configuration.baseOptions;
+            }
+
+            const localVarRequestOptions = { method: 'DELETE', ...baseOptions, ...options};
+            const localVarHeaderParameter = {} as any;
+            const localVarQueryParameter = {} as any;
+
+            // authentication bearerAuth required
+            // http bearer authentication required
+            await setBearerAuthToObject(localVarHeaderParameter, configuration)
+
+            if (currentUser !== undefined) {
+                if (typeof currentUser === 'object' && currentUser !== null && !Array.isArray(currentUser)) {
+                    for (const [key, value] of Object.entries(currentUser)) {
+                        localVarQueryParameter[key] = value;
+                    }
+                } else {
+                    localVarQueryParameter['currentUser'] = currentUser;
+                }
+            }
+
+
+            setSearchParams(localVarUrlObj, localVarQueryParameter);
+            let headersFromBaseOptions = baseOptions && baseOptions.headers ? baseOptions.headers : {};
+            localVarRequestOptions.headers = {...localVarHeaderParameter, ...headersFromBaseOptions, ...options.headers};
+
+            return {
+                url: toPathString(localVarUrlObj),
+                options: localVarRequestOptions,
+            };
+        },
+        /**
+         *
+         * @summary 删除用户
          * @param {Array<string>} ids
          * @param {UserInfo} currentUser
          * @param {*} [options] Override http request option.
@@ -67,6 +138,10 @@ export const UsersApiAxiosParamCreator = function (configuration?: Configuration
             const localVarRequestOptions = { method: 'DELETE', ...baseOptions, ...options};
             const localVarHeaderParameter = {} as any;
             const localVarQueryParameter = {} as any;
+
+            // authentication bearerAuth required
+            // http bearer authentication required
+            await setBearerAuthToObject(localVarHeaderParameter, configuration)
 
             if (ids) {
                 localVarQueryParameter['ids'] = ids;
@@ -95,6 +170,128 @@ export const UsersApiAxiosParamCreator = function (configuration?: Configuration
         },
         /**
          *
+         * @summary 分页查询用户标签
+         * @param {string} id
+         * @param {UserInfo} currentUser
+         * @param {number} [page]
+         * @param {number} [size]
+         * @param {*} [options] Override http request option.
+         * @throws {RequiredError}
+         */
+        getUsersByIdTags: async (id: string, currentUser: UserInfo, page?: number, size?: number, options: RawAxiosRequestConfig = {}): Promise<RequestArgs> => {
+            // verify required parameter 'id' is not null or undefined
+            assertParamExists('getUsersByIdTags', 'id', id)
+            // verify required parameter 'currentUser' is not null or undefined
+            assertParamExists('getUsersByIdTags', 'currentUser', currentUser)
+            const localVarPath = `/apis/brainid.tolim.cn/v1alpha1/users/{id}/tags`
+                .replace('{id}', encodeURIComponent(String(id)));
+            // use dummy base URL string because the URL constructor only accepts absolute URLs.
+            const localVarUrlObj = new URL(localVarPath, DUMMY_BASE_URL);
+            let baseOptions;
+            if (configuration) {
+                baseOptions = configuration.baseOptions;
+            }
+
+            const localVarRequestOptions = { method: 'GET', ...baseOptions, ...options};
+            const localVarHeaderParameter = {} as any;
+            const localVarQueryParameter = {} as any;
+
+            // authentication bearerAuth required
+            // http bearer authentication required
+            await setBearerAuthToObject(localVarHeaderParameter, configuration)
+
+            if (page !== undefined) {
+                localVarQueryParameter['page'] = page;
+            }
+
+            if (size !== undefined) {
+                localVarQueryParameter['size'] = size;
+            }
+
+            if (currentUser !== undefined) {
+                if (typeof currentUser === 'object' && currentUser !== null && !Array.isArray(currentUser)) {
+                    for (const [key, value] of Object.entries(currentUser)) {
+                        localVarQueryParameter[key] = value;
+                    }
+                } else {
+                    localVarQueryParameter['currentUser'] = currentUser;
+                }
+            }
+
+            localVarHeaderParameter['Accept'] = 'application/json';
+
+            setSearchParams(localVarUrlObj, localVarQueryParameter);
+            let headersFromBaseOptions = baseOptions && baseOptions.headers ? baseOptions.headers : {};
+            localVarRequestOptions.headers = {...localVarHeaderParameter, ...headersFromBaseOptions, ...options.headers};
+
+            return {
+                url: toPathString(localVarUrlObj),
+                options: localVarRequestOptions,
+            };
+        },
+        /**
+         *
+         * @summary 导出用户
+         * @param {UserExportQuery} query
+         * @param {UserInfo} currentUser
+         * @param {*} [options] Override http request option.
+         * @throws {RequiredError}
+         */
+        getUsersExport: async (query: UserExportQuery, currentUser: UserInfo, options: RawAxiosRequestConfig = {}): Promise<RequestArgs> => {
+            // verify required parameter 'query' is not null or undefined
+            assertParamExists('getUsersExport', 'query', query)
+            // verify required parameter 'currentUser' is not null or undefined
+            assertParamExists('getUsersExport', 'currentUser', currentUser)
+            const localVarPath = `/apis/brainid.tolim.cn/v1alpha1/users/export`;
+            // use dummy base URL string because the URL constructor only accepts absolute URLs.
+            const localVarUrlObj = new URL(localVarPath, DUMMY_BASE_URL);
+            let baseOptions;
+            if (configuration) {
+                baseOptions = configuration.baseOptions;
+            }
+
+            const localVarRequestOptions = { method: 'GET', ...baseOptions, ...options};
+            const localVarHeaderParameter = {} as any;
+            const localVarQueryParameter = {} as any;
+
+            // authentication bearerAuth required
+            // http bearer authentication required
+            await setBearerAuthToObject(localVarHeaderParameter, configuration)
+
+            if (query !== undefined) {
+                if (typeof query === 'object' && query !== null && !Array.isArray(query)) {
+                    for (const [key, value] of Object.entries(query)) {
+                        localVarQueryParameter[key] = value;
+                    }
+                } else {
+                    localVarQueryParameter['query'] = query;
+                }
+            }
+
+            if (currentUser !== undefined) {
+                if (typeof currentUser === 'object' && currentUser !== null && !Array.isArray(currentUser)) {
+                    for (const [key, value] of Object.entries(currentUser)) {
+                        localVarQueryParameter[key] = value;
+                    }
+                } else {
+                    localVarQueryParameter['currentUser'] = currentUser;
+                }
+            }
+
+            localVarHeaderParameter['Accept'] = 'text/csv';
+
+            setSearchParams(localVarUrlObj, localVarQueryParameter);
+            let headersFromBaseOptions = baseOptions && baseOptions.headers ? baseOptions.headers : {};
+            localVarRequestOptions.headers = {...localVarHeaderParameter, ...headersFromBaseOptions, ...options.headers};
+
+            return {
+                url: toPathString(localVarUrlObj),
+                options: localVarRequestOptions,
+            };
+        },
+        /**
+         *
+         * @summary 分页查询用户
          * @param {UserQuery} query
          * @param {UserInfo} currentUser
          * @param {*} [options] Override http request option.
@@ -116,6 +313,10 @@ export const UsersApiAxiosParamCreator = function (configuration?: Configuration
             const localVarRequestOptions = { method: 'GET', ...baseOptions, ...options};
             const localVarHeaderParameter = {} as any;
             const localVarQueryParameter = {} as any;
+
+            // authentication bearerAuth required
+            // http bearer authentication required
+            await setBearerAuthToObject(localVarHeaderParameter, configuration)
 
             if (query !== undefined) {
                 if (typeof query === 'object' && query !== null && !Array.isArray(query)) {
@@ -150,6 +351,7 @@ export const UsersApiAxiosParamCreator = function (configuration?: Configuration
         },
         /**
          *
+         * @summary 获取用户详情
          * @param {string} id
          * @param {UserInfo} currentUser
          * @param {*} [options] Override http request option.
@@ -173,6 +375,10 @@ export const UsersApiAxiosParamCreator = function (configuration?: Configuration
             const localVarHeaderParameter = {} as any;
             const localVarQueryParameter = {} as any;
 
+            // authentication bearerAuth required
+            // http bearer authentication required
+            await setBearerAuthToObject(localVarHeaderParameter, configuration)
+
             if (currentUser !== undefined) {
                 if (typeof currentUser === 'object' && currentUser !== null && !Array.isArray(currentUser)) {
                     for (const [key, value] of Object.entries(currentUser)) {
@@ -196,6 +402,7 @@ export const UsersApiAxiosParamCreator = function (configuration?: Configuration
         },
         /**
          *
+         * @summary 按用户名获取用户详情
          * @param {string} username
          * @param {UserInfo} currentUser
          * @param {*} [options] Override http request option.
@@ -219,6 +426,10 @@ export const UsersApiAxiosParamCreator = function (configuration?: Configuration
             const localVarHeaderParameter = {} as any;
             const localVarQueryParameter = {} as any;
 
+            // authentication bearerAuth required
+            // http bearer authentication required
+            await setBearerAuthToObject(localVarHeaderParameter, configuration)
+
             if (currentUser !== undefined) {
                 if (typeof currentUser === 'object' && currentUser !== null && !Array.isArray(currentUser)) {
                     for (const [key, value] of Object.entries(currentUser)) {
@@ -242,6 +453,7 @@ export const UsersApiAxiosParamCreator = function (configuration?: Configuration
         },
         /**
          *
+         * @summary 检查用户是否存在
          * @param {UserQuery} query
          * @param {UserInfo} currentUser
          * @param {*} [options] Override http request option.
@@ -263,6 +475,10 @@ export const UsersApiAxiosParamCreator = function (configuration?: Configuration
             const localVarRequestOptions = { method: 'GET', ...baseOptions, ...options};
             const localVarHeaderParameter = {} as any;
             const localVarQueryParameter = {} as any;
+
+            // authentication bearerAuth required
+            // http bearer authentication required
+            await setBearerAuthToObject(localVarHeaderParameter, configuration)
 
             if (query !== undefined) {
                 if (typeof query === 'object' && query !== null && !Array.isArray(query)) {
@@ -297,6 +513,7 @@ export const UsersApiAxiosParamCreator = function (configuration?: Configuration
         },
         /**
          *
+         * @summary 生成随机密码
          * @param {*} [options] Override http request option.
          * @throws {RequiredError}
          */
@@ -313,6 +530,10 @@ export const UsersApiAxiosParamCreator = function (configuration?: Configuration
             const localVarHeaderParameter = {} as any;
             const localVarQueryParameter = {} as any;
 
+            // authentication bearerAuth required
+            // http bearer authentication required
+            await setBearerAuthToObject(localVarHeaderParameter, configuration)
+
             localVarHeaderParameter['Accept'] = 'application/json';
 
             setSearchParams(localVarUrlObj, localVarQueryParameter);
@@ -326,6 +547,7 @@ export const UsersApiAxiosParamCreator = function (configuration?: Configuration
         },
         /**
          *
+         * @summary 新增用户
          * @param {UserInfo} currentUser
          * @param {UserView} userView
          * @param {*} [options] Override http request option.
@@ -347,6 +569,10 @@ export const UsersApiAxiosParamCreator = function (configuration?: Configuration
             const localVarRequestOptions = { method: 'POST', ...baseOptions, ...options};
             const localVarHeaderParameter = {} as any;
             const localVarQueryParameter = {} as any;
+
+            // authentication bearerAuth required
+            // http bearer authentication required
+            await setBearerAuthToObject(localVarHeaderParameter, configuration)
 
             if (currentUser !== undefined) {
                 if (typeof currentUser === 'object' && currentUser !== null && !Array.isArray(currentUser)) {
@@ -373,6 +599,175 @@ export const UsersApiAxiosParamCreator = function (configuration?: Configuration
         },
         /**
          *
+         * @summary 为用户创建模拟登录票据
+         * @param {string} id
+         * @param {UserInfo} currentUser
+         * @param {ImpersonationRequest} impersonationRequest
+         * @param {*} [options] Override http request option.
+         * @throws {RequiredError}
+         */
+        postUsersByIdImpersonate: async (id: string, currentUser: UserInfo, impersonationRequest: ImpersonationRequest, options: RawAxiosRequestConfig = {}): Promise<RequestArgs> => {
+            // verify required parameter 'id' is not null or undefined
+            assertParamExists('postUsersByIdImpersonate', 'id', id)
+            // verify required parameter 'currentUser' is not null or undefined
+            assertParamExists('postUsersByIdImpersonate', 'currentUser', currentUser)
+            // verify required parameter 'impersonationRequest' is not null or undefined
+            assertParamExists('postUsersByIdImpersonate', 'impersonationRequest', impersonationRequest)
+            const localVarPath = `/apis/brainid.tolim.cn/v1alpha1/users/{id}/impersonate`
+                .replace('{id}', encodeURIComponent(String(id)));
+            // use dummy base URL string because the URL constructor only accepts absolute URLs.
+            const localVarUrlObj = new URL(localVarPath, DUMMY_BASE_URL);
+            let baseOptions;
+            if (configuration) {
+                baseOptions = configuration.baseOptions;
+            }
+
+            const localVarRequestOptions = { method: 'POST', ...baseOptions, ...options};
+            const localVarHeaderParameter = {} as any;
+            const localVarQueryParameter = {} as any;
+
+            // authentication bearerAuth required
+            // http bearer authentication required
+            await setBearerAuthToObject(localVarHeaderParameter, configuration)
+
+            if (currentUser !== undefined) {
+                if (typeof currentUser === 'object' && currentUser !== null && !Array.isArray(currentUser)) {
+                    for (const [key, value] of Object.entries(currentUser)) {
+                        localVarQueryParameter[key] = value;
+                    }
+                } else {
+                    localVarQueryParameter['currentUser'] = currentUser;
+                }
+            }
+
+            localVarHeaderParameter['Content-Type'] = 'application/json';
+            localVarHeaderParameter['Accept'] = 'application/json';
+
+            setSearchParams(localVarUrlObj, localVarQueryParameter);
+            let headersFromBaseOptions = baseOptions && baseOptions.headers ? baseOptions.headers : {};
+            localVarRequestOptions.headers = {...localVarHeaderParameter, ...headersFromBaseOptions, ...options.headers};
+            localVarRequestOptions.data = serializeDataIfNeeded(impersonationRequest, localVarRequestOptions, configuration)
+
+            return {
+                url: toPathString(localVarUrlObj),
+                options: localVarRequestOptions,
+            };
+        },
+        /**
+         *
+         * @summary 合并用户
+         * @param {string} id
+         * @param {UserInfo} currentUser
+         * @param {UserMergeRequest} userMergeRequest
+         * @param {*} [options] Override http request option.
+         * @throws {RequiredError}
+         */
+        postUsersByIdMerge: async (id: string, currentUser: UserInfo, userMergeRequest: UserMergeRequest, options: RawAxiosRequestConfig = {}): Promise<RequestArgs> => {
+            // verify required parameter 'id' is not null or undefined
+            assertParamExists('postUsersByIdMerge', 'id', id)
+            // verify required parameter 'currentUser' is not null or undefined
+            assertParamExists('postUsersByIdMerge', 'currentUser', currentUser)
+            // verify required parameter 'userMergeRequest' is not null or undefined
+            assertParamExists('postUsersByIdMerge', 'userMergeRequest', userMergeRequest)
+            const localVarPath = `/apis/brainid.tolim.cn/v1alpha1/users/{id}/merge`
+                .replace('{id}', encodeURIComponent(String(id)));
+            // use dummy base URL string because the URL constructor only accepts absolute URLs.
+            const localVarUrlObj = new URL(localVarPath, DUMMY_BASE_URL);
+            let baseOptions;
+            if (configuration) {
+                baseOptions = configuration.baseOptions;
+            }
+
+            const localVarRequestOptions = { method: 'POST', ...baseOptions, ...options};
+            const localVarHeaderParameter = {} as any;
+            const localVarQueryParameter = {} as any;
+
+            // authentication bearerAuth required
+            // http bearer authentication required
+            await setBearerAuthToObject(localVarHeaderParameter, configuration)
+
+            if (currentUser !== undefined) {
+                if (typeof currentUser === 'object' && currentUser !== null && !Array.isArray(currentUser)) {
+                    for (const [key, value] of Object.entries(currentUser)) {
+                        localVarQueryParameter[key] = value;
+                    }
+                } else {
+                    localVarQueryParameter['currentUser'] = currentUser;
+                }
+            }
+
+            localVarHeaderParameter['Content-Type'] = 'application/json';
+            localVarHeaderParameter['Accept'] = 'application/json';
+
+            setSearchParams(localVarUrlObj, localVarQueryParameter);
+            let headersFromBaseOptions = baseOptions && baseOptions.headers ? baseOptions.headers : {};
+            localVarRequestOptions.headers = {...localVarHeaderParameter, ...headersFromBaseOptions, ...options.headers};
+            localVarRequestOptions.data = serializeDataIfNeeded(userMergeRequest, localVarRequestOptions, configuration)
+
+            return {
+                url: toPathString(localVarUrlObj),
+                options: localVarRequestOptions,
+            };
+        },
+        /**
+         *
+         * @summary 为用户分配标签
+         * @param {string} id
+         * @param {UserInfo} currentUser
+         * @param {UserTagAssignmentRequest} userTagAssignmentRequest
+         * @param {*} [options] Override http request option.
+         * @throws {RequiredError}
+         */
+        postUsersByIdTags: async (id: string, currentUser: UserInfo, userTagAssignmentRequest: UserTagAssignmentRequest, options: RawAxiosRequestConfig = {}): Promise<RequestArgs> => {
+            // verify required parameter 'id' is not null or undefined
+            assertParamExists('postUsersByIdTags', 'id', id)
+            // verify required parameter 'currentUser' is not null or undefined
+            assertParamExists('postUsersByIdTags', 'currentUser', currentUser)
+            // verify required parameter 'userTagAssignmentRequest' is not null or undefined
+            assertParamExists('postUsersByIdTags', 'userTagAssignmentRequest', userTagAssignmentRequest)
+            const localVarPath = `/apis/brainid.tolim.cn/v1alpha1/users/{id}/tags`
+                .replace('{id}', encodeURIComponent(String(id)));
+            // use dummy base URL string because the URL constructor only accepts absolute URLs.
+            const localVarUrlObj = new URL(localVarPath, DUMMY_BASE_URL);
+            let baseOptions;
+            if (configuration) {
+                baseOptions = configuration.baseOptions;
+            }
+
+            const localVarRequestOptions = { method: 'POST', ...baseOptions, ...options};
+            const localVarHeaderParameter = {} as any;
+            const localVarQueryParameter = {} as any;
+
+            // authentication bearerAuth required
+            // http bearer authentication required
+            await setBearerAuthToObject(localVarHeaderParameter, configuration)
+
+            if (currentUser !== undefined) {
+                if (typeof currentUser === 'object' && currentUser !== null && !Array.isArray(currentUser)) {
+                    for (const [key, value] of Object.entries(currentUser)) {
+                        localVarQueryParameter[key] = value;
+                    }
+                } else {
+                    localVarQueryParameter['currentUser'] = currentUser;
+                }
+            }
+
+            localVarHeaderParameter['Content-Type'] = 'application/json';
+            localVarHeaderParameter['Accept'] = 'application/json';
+
+            setSearchParams(localVarUrlObj, localVarQueryParameter);
+            let headersFromBaseOptions = baseOptions && baseOptions.headers ? baseOptions.headers : {};
+            localVarRequestOptions.headers = {...localVarHeaderParameter, ...headersFromBaseOptions, ...options.headers};
+            localVarRequestOptions.data = serializeDataIfNeeded(userTagAssignmentRequest, localVarRequestOptions, configuration)
+
+            return {
+                url: toPathString(localVarUrlObj),
+                options: localVarRequestOptions,
+            };
+        },
+        /**
+         *
+         * @summary 导入用户
          * @param {UserImportForm} form
          * @param {UserInfo} currentUser
          * @param {*} [options] Override http request option.
@@ -394,6 +789,10 @@ export const UsersApiAxiosParamCreator = function (configuration?: Configuration
             const localVarRequestOptions = { method: 'POST', ...baseOptions, ...options};
             const localVarHeaderParameter = {} as any;
             const localVarQueryParameter = {} as any;
+
+            // authentication bearerAuth required
+            // http bearer authentication required
+            await setBearerAuthToObject(localVarHeaderParameter, configuration)
 
             if (form !== undefined) {
                 if (typeof form === 'object' && form !== null && !Array.isArray(form)) {
@@ -428,6 +827,7 @@ export const UsersApiAxiosParamCreator = function (configuration?: Configuration
         },
         /**
          *
+         * @summary 更新用户状态
          * @param {UserQuery} request
          * @param {UserInfo} currentUser
          * @param {*} [options] Override http request option.
@@ -449,6 +849,10 @@ export const UsersApiAxiosParamCreator = function (configuration?: Configuration
             const localVarRequestOptions = { method: 'POST', ...baseOptions, ...options};
             const localVarHeaderParameter = {} as any;
             const localVarQueryParameter = {} as any;
+
+            // authentication bearerAuth required
+            // http bearer authentication required
+            await setBearerAuthToObject(localVarHeaderParameter, configuration)
 
             if (request !== undefined) {
                 if (typeof request === 'object' && request !== null && !Array.isArray(request)) {
@@ -483,6 +887,7 @@ export const UsersApiAxiosParamCreator = function (configuration?: Configuration
         },
         /**
          *
+         * @summary 修改用户密码
          * @param {UserInfo} currentUser
          * @param {UserChangePasswordRequest} userChangePasswordRequest
          * @param {*} [options] Override http request option.
@@ -504,6 +909,10 @@ export const UsersApiAxiosParamCreator = function (configuration?: Configuration
             const localVarRequestOptions = { method: 'PUT', ...baseOptions, ...options};
             const localVarHeaderParameter = {} as any;
             const localVarQueryParameter = {} as any;
+
+            // authentication bearerAuth required
+            // http bearer authentication required
+            await setBearerAuthToObject(localVarHeaderParameter, configuration)
 
             if (currentUser !== undefined) {
                 if (typeof currentUser === 'object' && currentUser !== null && !Array.isArray(currentUser)) {
@@ -530,6 +939,7 @@ export const UsersApiAxiosParamCreator = function (configuration?: Configuration
         },
         /**
          *
+         * @summary 更新用户
          * @param {UserInfo} currentUser
          * @param {UserView} userView
          * @param {*} [options] Override http request option.
@@ -551,6 +961,10 @@ export const UsersApiAxiosParamCreator = function (configuration?: Configuration
             const localVarRequestOptions = { method: 'PUT', ...baseOptions, ...options};
             const localVarHeaderParameter = {} as any;
             const localVarQueryParameter = {} as any;
+
+            // authentication bearerAuth required
+            // http bearer authentication required
+            await setBearerAuthToObject(localVarHeaderParameter, configuration)
 
             if (currentUser !== undefined) {
                 if (typeof currentUser === 'object' && currentUser !== null && !Array.isArray(currentUser)) {
@@ -577,6 +991,7 @@ export const UsersApiAxiosParamCreator = function (configuration?: Configuration
         },
         /**
          *
+         * @summary 更新用户认证方式
          * @param {UserInfo} currentUser
          * @param {UserView} userView
          * @param {*} [options] Override http request option.
@@ -598,6 +1013,10 @@ export const UsersApiAxiosParamCreator = function (configuration?: Configuration
             const localVarRequestOptions = { method: 'PUT', ...baseOptions, ...options};
             const localVarHeaderParameter = {} as any;
             const localVarQueryParameter = {} as any;
+
+            // authentication bearerAuth required
+            // http bearer authentication required
+            await setBearerAuthToObject(localVarHeaderParameter, configuration)
 
             if (currentUser !== undefined) {
                 if (typeof currentUser === 'object' && currentUser !== null && !Array.isArray(currentUser)) {
@@ -633,6 +1052,22 @@ export const UsersApiFp = function(configuration?: Configuration) {
     return {
         /**
          *
+         * @summary 移除用户标签
+         * @param {string} id
+         * @param {string} tagId
+         * @param {UserInfo} currentUser
+         * @param {*} [options] Override http request option.
+         * @throws {RequiredError}
+         */
+        async deleteUsersByIdTagsByTagId(id: string, tagId: string, currentUser: UserInfo, options?: RawAxiosRequestConfig): Promise<(axios?: AxiosInstance, basePath?: string) => AxiosPromise<void>> {
+            const localVarAxiosArgs = await localVarAxiosParamCreator.deleteUsersByIdTagsByTagId(id, tagId, currentUser, options);
+            const localVarOperationServerIndex = configuration?.serverIndex ?? 0;
+            const localVarOperationServerBasePath = operationServerMap['UsersApi.deleteUsersByIdTagsByTagId']?.[localVarOperationServerIndex]?.url;
+            return (axios, basePath) => createRequestFunction(localVarAxiosArgs, globalAxios, BASE_PATH, configuration)(axios, localVarOperationServerBasePath || basePath);
+        },
+        /**
+         *
+         * @summary 删除用户
          * @param {Array<string>} ids
          * @param {UserInfo} currentUser
          * @param {*} [options] Override http request option.
@@ -646,6 +1081,37 @@ export const UsersApiFp = function(configuration?: Configuration) {
         },
         /**
          *
+         * @summary 分页查询用户标签
+         * @param {string} id
+         * @param {UserInfo} currentUser
+         * @param {number} [page]
+         * @param {number} [size]
+         * @param {*} [options] Override http request option.
+         * @throws {RequiredError}
+         */
+        async getUsersByIdTags(id: string, currentUser: UserInfo, page?: number, size?: number, options?: RawAxiosRequestConfig): Promise<(axios?: AxiosInstance, basePath?: string) => AxiosPromise<PageResultUserTagView>> {
+            const localVarAxiosArgs = await localVarAxiosParamCreator.getUsersByIdTags(id, currentUser, page, size, options);
+            const localVarOperationServerIndex = configuration?.serverIndex ?? 0;
+            const localVarOperationServerBasePath = operationServerMap['UsersApi.getUsersByIdTags']?.[localVarOperationServerIndex]?.url;
+            return (axios, basePath) => createRequestFunction(localVarAxiosArgs, globalAxios, BASE_PATH, configuration)(axios, localVarOperationServerBasePath || basePath);
+        },
+        /**
+         *
+         * @summary 导出用户
+         * @param {UserExportQuery} query
+         * @param {UserInfo} currentUser
+         * @param {*} [options] Override http request option.
+         * @throws {RequiredError}
+         */
+        async getUsersExport(query: UserExportQuery, currentUser: UserInfo, options?: RawAxiosRequestConfig): Promise<(axios?: AxiosInstance, basePath?: string) => AxiosPromise<object>> {
+            const localVarAxiosArgs = await localVarAxiosParamCreator.getUsersExport(query, currentUser, options);
+            const localVarOperationServerIndex = configuration?.serverIndex ?? 0;
+            const localVarOperationServerBasePath = operationServerMap['UsersApi.getUsersExport']?.[localVarOperationServerIndex]?.url;
+            return (axios, basePath) => createRequestFunction(localVarAxiosArgs, globalAxios, BASE_PATH, configuration)(axios, localVarOperationServerBasePath || basePath);
+        },
+        /**
+         *
+         * @summary 分页查询用户
          * @param {UserQuery} query
          * @param {UserInfo} currentUser
          * @param {*} [options] Override http request option.
@@ -659,6 +1125,7 @@ export const UsersApiFp = function(configuration?: Configuration) {
         },
         /**
          *
+         * @summary 获取用户详情
          * @param {string} id
          * @param {UserInfo} currentUser
          * @param {*} [options] Override http request option.
@@ -672,6 +1139,7 @@ export const UsersApiFp = function(configuration?: Configuration) {
         },
         /**
          *
+         * @summary 按用户名获取用户详情
          * @param {string} username
          * @param {UserInfo} currentUser
          * @param {*} [options] Override http request option.
@@ -685,6 +1153,7 @@ export const UsersApiFp = function(configuration?: Configuration) {
         },
         /**
          *
+         * @summary 检查用户是否存在
          * @param {UserQuery} query
          * @param {UserInfo} currentUser
          * @param {*} [options] Override http request option.
@@ -698,6 +1167,7 @@ export const UsersApiFp = function(configuration?: Configuration) {
         },
         /**
          *
+         * @summary 生成随机密码
          * @param {*} [options] Override http request option.
          * @throws {RequiredError}
          */
@@ -709,6 +1179,7 @@ export const UsersApiFp = function(configuration?: Configuration) {
         },
         /**
          *
+         * @summary 新增用户
          * @param {UserInfo} currentUser
          * @param {UserView} userView
          * @param {*} [options] Override http request option.
@@ -722,6 +1193,52 @@ export const UsersApiFp = function(configuration?: Configuration) {
         },
         /**
          *
+         * @summary 为用户创建模拟登录票据
+         * @param {string} id
+         * @param {UserInfo} currentUser
+         * @param {ImpersonationRequest} impersonationRequest
+         * @param {*} [options] Override http request option.
+         * @throws {RequiredError}
+         */
+        async postUsersByIdImpersonate(id: string, currentUser: UserInfo, impersonationRequest: ImpersonationRequest, options?: RawAxiosRequestConfig): Promise<(axios?: AxiosInstance, basePath?: string) => AxiosPromise<ImpersonationTicketView>> {
+            const localVarAxiosArgs = await localVarAxiosParamCreator.postUsersByIdImpersonate(id, currentUser, impersonationRequest, options);
+            const localVarOperationServerIndex = configuration?.serverIndex ?? 0;
+            const localVarOperationServerBasePath = operationServerMap['UsersApi.postUsersByIdImpersonate']?.[localVarOperationServerIndex]?.url;
+            return (axios, basePath) => createRequestFunction(localVarAxiosArgs, globalAxios, BASE_PATH, configuration)(axios, localVarOperationServerBasePath || basePath);
+        },
+        /**
+         *
+         * @summary 合并用户
+         * @param {string} id
+         * @param {UserInfo} currentUser
+         * @param {UserMergeRequest} userMergeRequest
+         * @param {*} [options] Override http request option.
+         * @throws {RequiredError}
+         */
+        async postUsersByIdMerge(id: string, currentUser: UserInfo, userMergeRequest: UserMergeRequest, options?: RawAxiosRequestConfig): Promise<(axios?: AxiosInstance, basePath?: string) => AxiosPromise<UserMergeView>> {
+            const localVarAxiosArgs = await localVarAxiosParamCreator.postUsersByIdMerge(id, currentUser, userMergeRequest, options);
+            const localVarOperationServerIndex = configuration?.serverIndex ?? 0;
+            const localVarOperationServerBasePath = operationServerMap['UsersApi.postUsersByIdMerge']?.[localVarOperationServerIndex]?.url;
+            return (axios, basePath) => createRequestFunction(localVarAxiosArgs, globalAxios, BASE_PATH, configuration)(axios, localVarOperationServerBasePath || basePath);
+        },
+        /**
+         *
+         * @summary 为用户分配标签
+         * @param {string} id
+         * @param {UserInfo} currentUser
+         * @param {UserTagAssignmentRequest} userTagAssignmentRequest
+         * @param {*} [options] Override http request option.
+         * @throws {RequiredError}
+         */
+        async postUsersByIdTags(id: string, currentUser: UserInfo, userTagAssignmentRequest: UserTagAssignmentRequest, options?: RawAxiosRequestConfig): Promise<(axios?: AxiosInstance, basePath?: string) => AxiosPromise<UserTagView>> {
+            const localVarAxiosArgs = await localVarAxiosParamCreator.postUsersByIdTags(id, currentUser, userTagAssignmentRequest, options);
+            const localVarOperationServerIndex = configuration?.serverIndex ?? 0;
+            const localVarOperationServerBasePath = operationServerMap['UsersApi.postUsersByIdTags']?.[localVarOperationServerIndex]?.url;
+            return (axios, basePath) => createRequestFunction(localVarAxiosArgs, globalAxios, BASE_PATH, configuration)(axios, localVarOperationServerBasePath || basePath);
+        },
+        /**
+         *
+         * @summary 导入用户
          * @param {UserImportForm} form
          * @param {UserInfo} currentUser
          * @param {*} [options] Override http request option.
@@ -735,6 +1252,7 @@ export const UsersApiFp = function(configuration?: Configuration) {
         },
         /**
          *
+         * @summary 更新用户状态
          * @param {UserQuery} request
          * @param {UserInfo} currentUser
          * @param {*} [options] Override http request option.
@@ -748,6 +1266,7 @@ export const UsersApiFp = function(configuration?: Configuration) {
         },
         /**
          *
+         * @summary 修改用户密码
          * @param {UserInfo} currentUser
          * @param {UserChangePasswordRequest} userChangePasswordRequest
          * @param {*} [options] Override http request option.
@@ -761,6 +1280,7 @@ export const UsersApiFp = function(configuration?: Configuration) {
         },
         /**
          *
+         * @summary 更新用户
          * @param {UserInfo} currentUser
          * @param {UserView} userView
          * @param {*} [options] Override http request option.
@@ -774,6 +1294,7 @@ export const UsersApiFp = function(configuration?: Configuration) {
         },
         /**
          *
+         * @summary 更新用户认证方式
          * @param {UserInfo} currentUser
          * @param {UserView} userView
          * @param {*} [options] Override http request option.
@@ -796,6 +1317,17 @@ export const UsersApiFactory = function (configuration?: Configuration, basePath
     return {
         /**
          *
+         * @summary 移除用户标签
+         * @param {UsersApiDeleteUsersByIdTagsByTagIdRequest} requestParameters Request parameters.
+         * @param {*} [options] Override http request option.
+         * @throws {RequiredError}
+         */
+        deleteUsersByIdTagsByTagId(requestParameters: UsersApiDeleteUsersByIdTagsByTagIdRequest, options?: RawAxiosRequestConfig): AxiosPromise<void> {
+            return localVarFp.deleteUsersByIdTagsByTagId(requestParameters.id, requestParameters.tagId, requestParameters.currentUser, options).then((request) => request(axios, basePath));
+        },
+        /**
+         *
+         * @summary 删除用户
          * @param {UsersApiDeleteUsersDeleteRequest} requestParameters Request parameters.
          * @param {*} [options] Override http request option.
          * @throws {RequiredError}
@@ -805,6 +1337,27 @@ export const UsersApiFactory = function (configuration?: Configuration, basePath
         },
         /**
          *
+         * @summary 分页查询用户标签
+         * @param {UsersApiGetUsersByIdTagsRequest} requestParameters Request parameters.
+         * @param {*} [options] Override http request option.
+         * @throws {RequiredError}
+         */
+        getUsersByIdTags(requestParameters: UsersApiGetUsersByIdTagsRequest, options?: RawAxiosRequestConfig): AxiosPromise<PageResultUserTagView> {
+            return localVarFp.getUsersByIdTags(requestParameters.id, requestParameters.currentUser, requestParameters.page, requestParameters.size, options).then((request) => request(axios, basePath));
+        },
+        /**
+         *
+         * @summary 导出用户
+         * @param {UsersApiGetUsersExportRequest} requestParameters Request parameters.
+         * @param {*} [options] Override http request option.
+         * @throws {RequiredError}
+         */
+        getUsersExport(requestParameters: UsersApiGetUsersExportRequest, options?: RawAxiosRequestConfig): AxiosPromise<object> {
+            return localVarFp.getUsersExport(requestParameters.query, requestParameters.currentUser, options).then((request) => request(axios, basePath));
+        },
+        /**
+         *
+         * @summary 分页查询用户
          * @param {UsersApiGetUsersFetchRequest} requestParameters Request parameters.
          * @param {*} [options] Override http request option.
          * @throws {RequiredError}
@@ -814,6 +1367,7 @@ export const UsersApiFactory = function (configuration?: Configuration, basePath
         },
         /**
          *
+         * @summary 获取用户详情
          * @param {UsersApiGetUsersGetByIdRequest} requestParameters Request parameters.
          * @param {*} [options] Override http request option.
          * @throws {RequiredError}
@@ -823,6 +1377,7 @@ export const UsersApiFactory = function (configuration?: Configuration, basePath
         },
         /**
          *
+         * @summary 按用户名获取用户详情
          * @param {UsersApiGetUsersGetByUsernameByUsernameRequest} requestParameters Request parameters.
          * @param {*} [options] Override http request option.
          * @throws {RequiredError}
@@ -832,6 +1387,7 @@ export const UsersApiFactory = function (configuration?: Configuration, basePath
         },
         /**
          *
+         * @summary 检查用户是否存在
          * @param {UsersApiGetUsersQueryRequest} requestParameters Request parameters.
          * @param {*} [options] Override http request option.
          * @throws {RequiredError}
@@ -841,6 +1397,7 @@ export const UsersApiFactory = function (configuration?: Configuration, basePath
         },
         /**
          *
+         * @summary 生成随机密码
          * @param {*} [options] Override http request option.
          * @throws {RequiredError}
          */
@@ -849,6 +1406,7 @@ export const UsersApiFactory = function (configuration?: Configuration, basePath
         },
         /**
          *
+         * @summary 新增用户
          * @param {UsersApiPostUsersAddRequest} requestParameters Request parameters.
          * @param {*} [options] Override http request option.
          * @throws {RequiredError}
@@ -858,6 +1416,37 @@ export const UsersApiFactory = function (configuration?: Configuration, basePath
         },
         /**
          *
+         * @summary 为用户创建模拟登录票据
+         * @param {UsersApiPostUsersByIdImpersonateRequest} requestParameters Request parameters.
+         * @param {*} [options] Override http request option.
+         * @throws {RequiredError}
+         */
+        postUsersByIdImpersonate(requestParameters: UsersApiPostUsersByIdImpersonateRequest, options?: RawAxiosRequestConfig): AxiosPromise<ImpersonationTicketView> {
+            return localVarFp.postUsersByIdImpersonate(requestParameters.id, requestParameters.currentUser, requestParameters.impersonationRequest, options).then((request) => request(axios, basePath));
+        },
+        /**
+         *
+         * @summary 合并用户
+         * @param {UsersApiPostUsersByIdMergeRequest} requestParameters Request parameters.
+         * @param {*} [options] Override http request option.
+         * @throws {RequiredError}
+         */
+        postUsersByIdMerge(requestParameters: UsersApiPostUsersByIdMergeRequest, options?: RawAxiosRequestConfig): AxiosPromise<UserMergeView> {
+            return localVarFp.postUsersByIdMerge(requestParameters.id, requestParameters.currentUser, requestParameters.userMergeRequest, options).then((request) => request(axios, basePath));
+        },
+        /**
+         *
+         * @summary 为用户分配标签
+         * @param {UsersApiPostUsersByIdTagsRequest} requestParameters Request parameters.
+         * @param {*} [options] Override http request option.
+         * @throws {RequiredError}
+         */
+        postUsersByIdTags(requestParameters: UsersApiPostUsersByIdTagsRequest, options?: RawAxiosRequestConfig): AxiosPromise<UserTagView> {
+            return localVarFp.postUsersByIdTags(requestParameters.id, requestParameters.currentUser, requestParameters.userTagAssignmentRequest, options).then((request) => request(axios, basePath));
+        },
+        /**
+         *
+         * @summary 导入用户
          * @param {UsersApiPostUsersImportRequest} requestParameters Request parameters.
          * @param {*} [options] Override http request option.
          * @throws {RequiredError}
@@ -867,6 +1456,7 @@ export const UsersApiFactory = function (configuration?: Configuration, basePath
         },
         /**
          *
+         * @summary 更新用户状态
          * @param {UsersApiPostUsersUpdateStatusRequest} requestParameters Request parameters.
          * @param {*} [options] Override http request option.
          * @throws {RequiredError}
@@ -876,6 +1466,7 @@ export const UsersApiFactory = function (configuration?: Configuration, basePath
         },
         /**
          *
+         * @summary 修改用户密码
          * @param {UsersApiPutUsersChangePasswordRequest} requestParameters Request parameters.
          * @param {*} [options] Override http request option.
          * @throws {RequiredError}
@@ -885,6 +1476,7 @@ export const UsersApiFactory = function (configuration?: Configuration, basePath
         },
         /**
          *
+         * @summary 更新用户
          * @param {UsersApiPutUsersUpdateRequest} requestParameters Request parameters.
          * @param {*} [options] Override http request option.
          * @throws {RequiredError}
@@ -894,6 +1486,7 @@ export const UsersApiFactory = function (configuration?: Configuration, basePath
         },
         /**
          *
+         * @summary 更新用户认证方式
          * @param {UsersApiPutUsersUpdateAuthnTypeRequest} requestParameters Request parameters.
          * @param {*} [options] Override http request option.
          * @throws {RequiredError}
@@ -905,10 +1498,43 @@ export const UsersApiFactory = function (configuration?: Configuration, basePath
 };
 
 /**
+ * Request parameters for deleteUsersByIdTagsByTagId operation in UsersApi.
+ */
+export interface UsersApiDeleteUsersByIdTagsByTagIdRequest {
+    readonly id: string
+
+    readonly tagId: string
+
+    readonly currentUser: UserInfo
+}
+
+/**
  * Request parameters for deleteUsersDelete operation in UsersApi.
  */
 export interface UsersApiDeleteUsersDeleteRequest {
     readonly ids: Array<string>
+
+    readonly currentUser: UserInfo
+}
+
+/**
+ * Request parameters for getUsersByIdTags operation in UsersApi.
+ */
+export interface UsersApiGetUsersByIdTagsRequest {
+    readonly id: string
+
+    readonly currentUser: UserInfo
+
+    readonly page?: number
+
+    readonly size?: number
+}
+
+/**
+ * Request parameters for getUsersExport operation in UsersApi.
+ */
+export interface UsersApiGetUsersExportRequest {
+    readonly query: UserExportQuery
 
     readonly currentUser: UserInfo
 }
@@ -956,6 +1582,39 @@ export interface UsersApiPostUsersAddRequest {
     readonly currentUser: UserInfo
 
     readonly userView: UserView
+}
+
+/**
+ * Request parameters for postUsersByIdImpersonate operation in UsersApi.
+ */
+export interface UsersApiPostUsersByIdImpersonateRequest {
+    readonly id: string
+
+    readonly currentUser: UserInfo
+
+    readonly impersonationRequest: ImpersonationRequest
+}
+
+/**
+ * Request parameters for postUsersByIdMerge operation in UsersApi.
+ */
+export interface UsersApiPostUsersByIdMergeRequest {
+    readonly id: string
+
+    readonly currentUser: UserInfo
+
+    readonly userMergeRequest: UserMergeRequest
+}
+
+/**
+ * Request parameters for postUsersByIdTags operation in UsersApi.
+ */
+export interface UsersApiPostUsersByIdTagsRequest {
+    readonly id: string
+
+    readonly currentUser: UserInfo
+
+    readonly userTagAssignmentRequest: UserTagAssignmentRequest
 }
 
 /**
@@ -1009,6 +1668,18 @@ export interface UsersApiPutUsersUpdateAuthnTypeRequest {
 export class UsersApi extends BaseAPI {
     /**
      *
+     * @summary 移除用户标签
+     * @param {UsersApiDeleteUsersByIdTagsByTagIdRequest} requestParameters Request parameters.
+     * @param {*} [options] Override http request option.
+     * @throws {RequiredError}
+     */
+    public deleteUsersByIdTagsByTagId(requestParameters: UsersApiDeleteUsersByIdTagsByTagIdRequest, options?: RawAxiosRequestConfig) {
+        return UsersApiFp(this.configuration).deleteUsersByIdTagsByTagId(requestParameters.id, requestParameters.tagId, requestParameters.currentUser, options).then((request) => request(this.axios, this.basePath));
+    }
+
+    /**
+     *
+     * @summary 删除用户
      * @param {UsersApiDeleteUsersDeleteRequest} requestParameters Request parameters.
      * @param {*} [options] Override http request option.
      * @throws {RequiredError}
@@ -1019,6 +1690,29 @@ export class UsersApi extends BaseAPI {
 
     /**
      *
+     * @summary 分页查询用户标签
+     * @param {UsersApiGetUsersByIdTagsRequest} requestParameters Request parameters.
+     * @param {*} [options] Override http request option.
+     * @throws {RequiredError}
+     */
+    public getUsersByIdTags(requestParameters: UsersApiGetUsersByIdTagsRequest, options?: RawAxiosRequestConfig) {
+        return UsersApiFp(this.configuration).getUsersByIdTags(requestParameters.id, requestParameters.currentUser, requestParameters.page, requestParameters.size, options).then((request) => request(this.axios, this.basePath));
+    }
+
+    /**
+     *
+     * @summary 导出用户
+     * @param {UsersApiGetUsersExportRequest} requestParameters Request parameters.
+     * @param {*} [options] Override http request option.
+     * @throws {RequiredError}
+     */
+    public getUsersExport(requestParameters: UsersApiGetUsersExportRequest, options?: RawAxiosRequestConfig) {
+        return UsersApiFp(this.configuration).getUsersExport(requestParameters.query, requestParameters.currentUser, options).then((request) => request(this.axios, this.basePath));
+    }
+
+    /**
+     *
+     * @summary 分页查询用户
      * @param {UsersApiGetUsersFetchRequest} requestParameters Request parameters.
      * @param {*} [options] Override http request option.
      * @throws {RequiredError}
@@ -1029,6 +1723,7 @@ export class UsersApi extends BaseAPI {
 
     /**
      *
+     * @summary 获取用户详情
      * @param {UsersApiGetUsersGetByIdRequest} requestParameters Request parameters.
      * @param {*} [options] Override http request option.
      * @throws {RequiredError}
@@ -1039,6 +1734,7 @@ export class UsersApi extends BaseAPI {
 
     /**
      *
+     * @summary 按用户名获取用户详情
      * @param {UsersApiGetUsersGetByUsernameByUsernameRequest} requestParameters Request parameters.
      * @param {*} [options] Override http request option.
      * @throws {RequiredError}
@@ -1049,6 +1745,7 @@ export class UsersApi extends BaseAPI {
 
     /**
      *
+     * @summary 检查用户是否存在
      * @param {UsersApiGetUsersQueryRequest} requestParameters Request parameters.
      * @param {*} [options] Override http request option.
      * @throws {RequiredError}
@@ -1059,6 +1756,7 @@ export class UsersApi extends BaseAPI {
 
     /**
      *
+     * @summary 生成随机密码
      * @param {*} [options] Override http request option.
      * @throws {RequiredError}
      */
@@ -1068,6 +1766,7 @@ export class UsersApi extends BaseAPI {
 
     /**
      *
+     * @summary 新增用户
      * @param {UsersApiPostUsersAddRequest} requestParameters Request parameters.
      * @param {*} [options] Override http request option.
      * @throws {RequiredError}
@@ -1078,6 +1777,40 @@ export class UsersApi extends BaseAPI {
 
     /**
      *
+     * @summary 为用户创建模拟登录票据
+     * @param {UsersApiPostUsersByIdImpersonateRequest} requestParameters Request parameters.
+     * @param {*} [options] Override http request option.
+     * @throws {RequiredError}
+     */
+    public postUsersByIdImpersonate(requestParameters: UsersApiPostUsersByIdImpersonateRequest, options?: RawAxiosRequestConfig) {
+        return UsersApiFp(this.configuration).postUsersByIdImpersonate(requestParameters.id, requestParameters.currentUser, requestParameters.impersonationRequest, options).then((request) => request(this.axios, this.basePath));
+    }
+
+    /**
+     *
+     * @summary 合并用户
+     * @param {UsersApiPostUsersByIdMergeRequest} requestParameters Request parameters.
+     * @param {*} [options] Override http request option.
+     * @throws {RequiredError}
+     */
+    public postUsersByIdMerge(requestParameters: UsersApiPostUsersByIdMergeRequest, options?: RawAxiosRequestConfig) {
+        return UsersApiFp(this.configuration).postUsersByIdMerge(requestParameters.id, requestParameters.currentUser, requestParameters.userMergeRequest, options).then((request) => request(this.axios, this.basePath));
+    }
+
+    /**
+     *
+     * @summary 为用户分配标签
+     * @param {UsersApiPostUsersByIdTagsRequest} requestParameters Request parameters.
+     * @param {*} [options] Override http request option.
+     * @throws {RequiredError}
+     */
+    public postUsersByIdTags(requestParameters: UsersApiPostUsersByIdTagsRequest, options?: RawAxiosRequestConfig) {
+        return UsersApiFp(this.configuration).postUsersByIdTags(requestParameters.id, requestParameters.currentUser, requestParameters.userTagAssignmentRequest, options).then((request) => request(this.axios, this.basePath));
+    }
+
+    /**
+     *
+     * @summary 导入用户
      * @param {UsersApiPostUsersImportRequest} requestParameters Request parameters.
      * @param {*} [options] Override http request option.
      * @throws {RequiredError}
@@ -1088,6 +1821,7 @@ export class UsersApi extends BaseAPI {
 
     /**
      *
+     * @summary 更新用户状态
      * @param {UsersApiPostUsersUpdateStatusRequest} requestParameters Request parameters.
      * @param {*} [options] Override http request option.
      * @throws {RequiredError}
@@ -1098,6 +1832,7 @@ export class UsersApi extends BaseAPI {
 
     /**
      *
+     * @summary 修改用户密码
      * @param {UsersApiPutUsersChangePasswordRequest} requestParameters Request parameters.
      * @param {*} [options] Override http request option.
      * @throws {RequiredError}
@@ -1108,6 +1843,7 @@ export class UsersApi extends BaseAPI {
 
     /**
      *
+     * @summary 更新用户
      * @param {UsersApiPutUsersUpdateRequest} requestParameters Request parameters.
      * @param {*} [options] Override http request option.
      * @throws {RequiredError}
@@ -1118,6 +1854,7 @@ export class UsersApi extends BaseAPI {
 
     /**
      *
+     * @summary 更新用户认证方式
      * @param {UsersApiPutUsersUpdateAuthnTypeRequest} requestParameters Request parameters.
      * @param {*} [options] Override http request option.
      * @throws {RequiredError}

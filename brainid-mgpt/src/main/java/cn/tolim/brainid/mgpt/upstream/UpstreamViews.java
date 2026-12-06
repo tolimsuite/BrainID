@@ -18,7 +18,7 @@ public final class UpstreamViews {
             String id,
             String name,
             String entityId,
-            String ssoUrl,
+            String oauthUrl,
             String sloUrl,
             String signingCert,
             String nameIdFormat,
@@ -32,7 +32,7 @@ public final class UpstreamViews {
     public record UpstreamSamlIdpRequest(
             @NotBlank @Size(max = 100) String name,
             @NotBlank @Size(max = 255) String entityId,
-            @NotBlank @Size(max = 1024) String ssoUrl,
+            @NotBlank @Size(max = 1024) String oauthUrl,
             @Size(max = 1024) String sloUrl,
             @NotBlank @Size(max = 20000) String signingCert,
             @NotBlank @Size(max = 255) String nameIdFormat,

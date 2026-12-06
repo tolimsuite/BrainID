@@ -36,6 +36,7 @@ export const SocialLoginApiAxiosParamCreator = function (configuration?: Configu
     return {
         /**
          *
+         * @summary 发起社交登录授权
          * @param {string} provider
          * @param {*} [options] Override http request option.
          * @throws {RequiredError}
@@ -69,6 +70,7 @@ export const SocialLoginApiAxiosParamCreator = function (configuration?: Configu
         },
         /**
          *
+         * @summary 绑定社交登录账号
          * @param {string} provider
          * @param {UserInfo} userInfo
          * @param {*} [options] Override http request option.
@@ -115,6 +117,7 @@ export const SocialLoginApiAxiosParamCreator = function (configuration?: Configu
         },
         /**
          *
+         * @summary 处理社交登录回调
          * @param {string} provider
          * @param {*} [options] Override http request option.
          * @throws {RequiredError}
@@ -148,6 +151,7 @@ export const SocialLoginApiAxiosParamCreator = function (configuration?: Configu
         },
         /**
          *
+         * @summary 获取社交登录扫码信息
          * @param {string} provider
          * @param {*} [options] Override http request option.
          * @throws {RequiredError}
@@ -181,6 +185,7 @@ export const SocialLoginApiAxiosParamCreator = function (configuration?: Configu
         },
         /**
          *
+         * @summary 发起社交登录授权
          * @param {string} provider
          * @param {*} [options] Override http request option.
          * @throws {RequiredError}
@@ -214,6 +219,7 @@ export const SocialLoginApiAxiosParamCreator = function (configuration?: Configu
         },
         /**
          *
+         * @summary 绑定社交登录账号
          * @param {string} provider
          * @param {UserInfo} userInfo
          * @param {*} [options] Override http request option.
@@ -260,6 +266,7 @@ export const SocialLoginApiAxiosParamCreator = function (configuration?: Configu
         },
         /**
          *
+         * @summary 处理社交登录回调
          * @param {string} provider
          * @param {*} [options] Override http request option.
          * @throws {RequiredError}
@@ -293,6 +300,7 @@ export const SocialLoginApiAxiosParamCreator = function (configuration?: Configu
         },
         /**
          *
+         * @summary 获取社交登录扫码信息
          * @param {string} provider
          * @param {*} [options] Override http request option.
          * @throws {RequiredError}
@@ -335,6 +343,7 @@ export const SocialLoginApiFp = function(configuration?: Configuration) {
     return {
         /**
          *
+         * @summary 发起社交登录授权
          * @param {string} provider
          * @param {*} [options] Override http request option.
          * @throws {RequiredError}
@@ -347,6 +356,7 @@ export const SocialLoginApiFp = function(configuration?: Configuration) {
         },
         /**
          *
+         * @summary 绑定社交登录账号
          * @param {string} provider
          * @param {UserInfo} userInfo
          * @param {*} [options] Override http request option.
@@ -360,6 +370,7 @@ export const SocialLoginApiFp = function(configuration?: Configuration) {
         },
         /**
          *
+         * @summary 处理社交登录回调
          * @param {string} provider
          * @param {*} [options] Override http request option.
          * @throws {RequiredError}
@@ -372,6 +383,7 @@ export const SocialLoginApiFp = function(configuration?: Configuration) {
         },
         /**
          *
+         * @summary 获取社交登录扫码信息
          * @param {string} provider
          * @param {*} [options] Override http request option.
          * @throws {RequiredError}
@@ -384,6 +396,7 @@ export const SocialLoginApiFp = function(configuration?: Configuration) {
         },
         /**
          *
+         * @summary 发起社交登录授权
          * @param {string} provider
          * @param {*} [options] Override http request option.
          * @throws {RequiredError}
@@ -396,6 +409,7 @@ export const SocialLoginApiFp = function(configuration?: Configuration) {
         },
         /**
          *
+         * @summary 绑定社交登录账号
          * @param {string} provider
          * @param {UserInfo} userInfo
          * @param {*} [options] Override http request option.
@@ -409,6 +423,7 @@ export const SocialLoginApiFp = function(configuration?: Configuration) {
         },
         /**
          *
+         * @summary 处理社交登录回调
          * @param {string} provider
          * @param {*} [options] Override http request option.
          * @throws {RequiredError}
@@ -421,6 +436,7 @@ export const SocialLoginApiFp = function(configuration?: Configuration) {
         },
         /**
          *
+         * @summary 获取社交登录扫码信息
          * @param {string} provider
          * @param {*} [options] Override http request option.
          * @throws {RequiredError}
@@ -442,6 +458,7 @@ export const SocialLoginApiFactory = function (configuration?: Configuration, ba
     return {
         /**
          *
+         * @summary 发起社交登录授权
          * @param {SocialLoginApiGetLogonOauth20AuthorizeByProviderRequest} requestParameters Request parameters.
          * @param {*} [options] Override http request option.
          * @throws {RequiredError}
@@ -451,6 +468,7 @@ export const SocialLoginApiFactory = function (configuration?: Configuration, ba
         },
         /**
          *
+         * @summary 绑定社交登录账号
          * @param {SocialLoginApiGetLogonOauth20BindByProviderRequest} requestParameters Request parameters.
          * @param {*} [options] Override http request option.
          * @throws {RequiredError}
@@ -460,6 +478,7 @@ export const SocialLoginApiFactory = function (configuration?: Configuration, ba
         },
         /**
          *
+         * @summary 处理社交登录回调
          * @param {SocialLoginApiGetLogonOauth20CallbackByProviderRequest} requestParameters Request parameters.
          * @param {*} [options] Override http request option.
          * @throws {RequiredError}
@@ -469,6 +488,7 @@ export const SocialLoginApiFactory = function (configuration?: Configuration, ba
         },
         /**
          *
+         * @summary 获取社交登录扫码信息
          * @param {SocialLoginApiGetLogonOauth20ScanqrcodeByProviderRequest} requestParameters Request parameters.
          * @param {*} [options] Override http request option.
          * @throws {RequiredError}
@@ -478,6 +498,7 @@ export const SocialLoginApiFactory = function (configuration?: Configuration, ba
         },
         /**
          *
+         * @summary 发起社交登录授权
          * @param {SocialLoginApiGetSignLogonOauth20AuthorizeByProviderRequest} requestParameters Request parameters.
          * @param {*} [options] Override http request option.
          * @throws {RequiredError}
@@ -487,6 +508,7 @@ export const SocialLoginApiFactory = function (configuration?: Configuration, ba
         },
         /**
          *
+         * @summary 绑定社交登录账号
          * @param {SocialLoginApiGetSignLogonOauth20BindByProviderRequest} requestParameters Request parameters.
          * @param {*} [options] Override http request option.
          * @throws {RequiredError}
@@ -496,6 +518,7 @@ export const SocialLoginApiFactory = function (configuration?: Configuration, ba
         },
         /**
          *
+         * @summary 处理社交登录回调
          * @param {SocialLoginApiGetSignLogonOauth20CallbackByProviderRequest} requestParameters Request parameters.
          * @param {*} [options] Override http request option.
          * @throws {RequiredError}
@@ -505,6 +528,7 @@ export const SocialLoginApiFactory = function (configuration?: Configuration, ba
         },
         /**
          *
+         * @summary 获取社交登录扫码信息
          * @param {SocialLoginApiGetSignLogonOauth20ScanqrcodeByProviderRequest} requestParameters Request parameters.
          * @param {*} [options] Override http request option.
          * @throws {RequiredError}
@@ -581,6 +605,7 @@ export interface SocialLoginApiGetSignLogonOauth20ScanqrcodeByProviderRequest {
 export class SocialLoginApi extends BaseAPI {
     /**
      *
+     * @summary 发起社交登录授权
      * @param {SocialLoginApiGetLogonOauth20AuthorizeByProviderRequest} requestParameters Request parameters.
      * @param {*} [options] Override http request option.
      * @throws {RequiredError}
@@ -591,6 +616,7 @@ export class SocialLoginApi extends BaseAPI {
 
     /**
      *
+     * @summary 绑定社交登录账号
      * @param {SocialLoginApiGetLogonOauth20BindByProviderRequest} requestParameters Request parameters.
      * @param {*} [options] Override http request option.
      * @throws {RequiredError}
@@ -601,6 +627,7 @@ export class SocialLoginApi extends BaseAPI {
 
     /**
      *
+     * @summary 处理社交登录回调
      * @param {SocialLoginApiGetLogonOauth20CallbackByProviderRequest} requestParameters Request parameters.
      * @param {*} [options] Override http request option.
      * @throws {RequiredError}
@@ -611,6 +638,7 @@ export class SocialLoginApi extends BaseAPI {
 
     /**
      *
+     * @summary 获取社交登录扫码信息
      * @param {SocialLoginApiGetLogonOauth20ScanqrcodeByProviderRequest} requestParameters Request parameters.
      * @param {*} [options] Override http request option.
      * @throws {RequiredError}
@@ -621,6 +649,7 @@ export class SocialLoginApi extends BaseAPI {
 
     /**
      *
+     * @summary 发起社交登录授权
      * @param {SocialLoginApiGetSignLogonOauth20AuthorizeByProviderRequest} requestParameters Request parameters.
      * @param {*} [options] Override http request option.
      * @throws {RequiredError}
@@ -631,6 +660,7 @@ export class SocialLoginApi extends BaseAPI {
 
     /**
      *
+     * @summary 绑定社交登录账号
      * @param {SocialLoginApiGetSignLogonOauth20BindByProviderRequest} requestParameters Request parameters.
      * @param {*} [options] Override http request option.
      * @throws {RequiredError}
@@ -641,6 +671,7 @@ export class SocialLoginApi extends BaseAPI {
 
     /**
      *
+     * @summary 处理社交登录回调
      * @param {SocialLoginApiGetSignLogonOauth20CallbackByProviderRequest} requestParameters Request parameters.
      * @param {*} [options] Override http request option.
      * @throws {RequiredError}
@@ -651,6 +682,7 @@ export class SocialLoginApi extends BaseAPI {
 
     /**
      *
+     * @summary 获取社交登录扫码信息
      * @param {SocialLoginApiGetSignLogonOauth20ScanqrcodeByProviderRequest} requestParameters Request parameters.
      * @param {*} [options] Override http request option.
      * @throws {RequiredError}

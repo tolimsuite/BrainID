@@ -36,6 +36,7 @@ export const PermissionsApiAxiosParamCreator = function (configuration?: Configu
     return {
         /**
          *
+         * @summary 查询权限列表
          * @param {PermissionRequest} request
          * @param {UserInfo} currentUser
          * @param {*} [options] Override http request option.
@@ -57,6 +58,10 @@ export const PermissionsApiAxiosParamCreator = function (configuration?: Configu
             const localVarRequestOptions = { method: 'GET', ...baseOptions, ...options};
             const localVarHeaderParameter = {} as any;
             const localVarQueryParameter = {} as any;
+
+            // authentication bearerAuth required
+            // http bearer authentication required
+            await setBearerAuthToObject(localVarHeaderParameter, configuration)
 
             if (request !== undefined) {
                 if (typeof request === 'object' && request !== null && !Array.isArray(request)) {
@@ -91,6 +96,7 @@ export const PermissionsApiAxiosParamCreator = function (configuration?: Configu
         },
         /**
          *
+         * @summary 更新权限
          * @param {UserInfo} currentUser
          * @param {PermissionRequest} permissionRequest
          * @param {*} [options] Override http request option.
@@ -112,6 +118,10 @@ export const PermissionsApiAxiosParamCreator = function (configuration?: Configu
             const localVarRequestOptions = { method: 'PUT', ...baseOptions, ...options};
             const localVarHeaderParameter = {} as any;
             const localVarQueryParameter = {} as any;
+
+            // authentication bearerAuth required
+            // http bearer authentication required
+            await setBearerAuthToObject(localVarHeaderParameter, configuration)
 
             if (currentUser !== undefined) {
                 if (typeof currentUser === 'object' && currentUser !== null && !Array.isArray(currentUser)) {
@@ -147,6 +157,7 @@ export const PermissionsApiFp = function(configuration?: Configuration) {
     return {
         /**
          *
+         * @summary 查询权限列表
          * @param {PermissionRequest} request
          * @param {UserInfo} currentUser
          * @param {*} [options] Override http request option.
@@ -160,6 +171,7 @@ export const PermissionsApiFp = function(configuration?: Configuration) {
         },
         /**
          *
+         * @summary 更新权限
          * @param {UserInfo} currentUser
          * @param {PermissionRequest} permissionRequest
          * @param {*} [options] Override http request option.
@@ -182,6 +194,7 @@ export const PermissionsApiFactory = function (configuration?: Configuration, ba
     return {
         /**
          *
+         * @summary 查询权限列表
          * @param {PermissionsApiGetPermissionsPermissionGetRequest} requestParameters Request parameters.
          * @param {*} [options] Override http request option.
          * @throws {RequiredError}
@@ -191,6 +204,7 @@ export const PermissionsApiFactory = function (configuration?: Configuration, ba
         },
         /**
          *
+         * @summary 更新权限
          * @param {PermissionsApiPutPermissionsPermissionUpdateRequest} requestParameters Request parameters.
          * @param {*} [options] Override http request option.
          * @throws {RequiredError}
@@ -225,6 +239,7 @@ export interface PermissionsApiPutPermissionsPermissionUpdateRequest {
 export class PermissionsApi extends BaseAPI {
     /**
      *
+     * @summary 查询权限列表
      * @param {PermissionsApiGetPermissionsPermissionGetRequest} requestParameters Request parameters.
      * @param {*} [options] Override http request option.
      * @throws {RequiredError}
@@ -235,6 +250,7 @@ export class PermissionsApi extends BaseAPI {
 
     /**
      *
+     * @summary 更新权限
      * @param {PermissionsApiPutPermissionsPermissionUpdateRequest} requestParameters Request parameters.
      * @param {*} [options] Override http request option.
      * @throws {RequiredError}

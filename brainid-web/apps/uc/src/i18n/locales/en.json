@@ -104,6 +104,7 @@
     "scanHint": "Add this secret to your authenticator app, then enter the six-digit code.",
     "secret": "Secret",
     "code": "Verification code",
+    "password": "Account password",
     "bind": "Verify and enable",
     "disable": "Disable",
     "bound": "Two-factor authentication enabled",

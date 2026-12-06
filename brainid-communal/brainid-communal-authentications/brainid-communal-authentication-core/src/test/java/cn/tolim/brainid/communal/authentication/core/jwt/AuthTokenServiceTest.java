@@ -45,7 +45,7 @@ class AuthTokenServiceTest {
     private AuthTokenService service(CongressService congressService) throws Exception {
         AuthJwkConfig config = new AuthJwkConfig();
         config.setSecret(SECRET);
-        config.setIssuer("https://sso.example.test/");
+        config.setIssuer("https://oauth.example.test/");
         config.setExpires(1800);
         return new AuthTokenService(
                 config,

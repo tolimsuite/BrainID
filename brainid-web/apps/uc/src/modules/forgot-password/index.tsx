@@ -15,7 +15,7 @@ import {
 import { AuthShell } from '../../components/auth-shell';
 import { useI18n } from '../../i18n';
 import { describeError } from '../../utils/errors';
-import { ssoClient } from '../../utils/sso-client';
+import { oauthClient } from '../../utils/oauth-client';
 
 export function ForgotPasswordPage() {
   const { t } = useI18n();
@@ -31,7 +31,7 @@ export function ForgotPasswordPage() {
   const [formError, setFormError] = useState('');
 
   useEffect(() => {
-    void ssoClient
+    void oauthClient
       .loginOptions()
       .then((options) => setState(options.state ?? ''))
       .catch(() => setState(''));
@@ -52,7 +52,7 @@ export function ForgotPasswordPage() {
     }
     setSending(true);
     try {
-      await ssoClient.sendPasswordResetCode(account.trim(), state);
+      await oauthClient.sendPasswordResetCode(account.trim(), state);
       toast.success(t('forgot.sent'), { id: 'forgot-send' });
       setCountdown(60);
     } catch (error) {
@@ -75,7 +75,7 @@ export function ForgotPasswordPage() {
     setFormError('');
     setSubmitting(true);
     try {
-      await ssoClient.resetPassword({
+      await oauthClient.resetPassword({
         account: account.trim(),
         code: code.trim(),
         password,
