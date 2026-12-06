@@ -24,9 +24,13 @@ import { BASE_PATH, COLLECTION_FORMATS, type RequestArgs, BaseAPI, RequiredError
 // @ts-ignore
 import type { ApiEnvelopePageResultSynchronizer } from '../models';
 // @ts-ignore
+import type { ApiEnvelopeSyncRunResponse } from '../models';
+// @ts-ignore
 import type { ApiEnvelopeSynchronizer } from '../models';
 // @ts-ignore
 import type { ApiEnvelopeVoid } from '../models';
+// @ts-ignore
+import type { SyncCheckpointList } from '../models';
 // @ts-ignore
 import type { Synchronizer } from '../models';
 // @ts-ignore
@@ -40,6 +44,61 @@ export const SynchronizersApiAxiosParamCreator = function (configuration?: Confi
     return {
         /**
          *
+         * @summary 删除同步器检查点
+         * @param {string} id
+         * @param {string} resource
+         * @param {UserInfo} currentUser
+         * @param {*} [options] Override http request option.
+         * @throws {RequiredError}
+         */
+        deleteConfigSynchronizersByIdCheckpointsByResource: async (id: string, resource: string, currentUser: UserInfo, options: RawAxiosRequestConfig = {}): Promise<RequestArgs> => {
+            // verify required parameter 'id' is not null or undefined
+            assertParamExists('deleteConfigSynchronizersByIdCheckpointsByResource', 'id', id)
+            // verify required parameter 'resource' is not null or undefined
+            assertParamExists('deleteConfigSynchronizersByIdCheckpointsByResource', 'resource', resource)
+            // verify required parameter 'currentUser' is not null or undefined
+            assertParamExists('deleteConfigSynchronizersByIdCheckpointsByResource', 'currentUser', currentUser)
+            const localVarPath = `/apis/brainid.tolim.cn/v1alpha1/config/synchronizers/{id}/checkpoints/{resource}`
+                .replace('{id}', encodeURIComponent(String(id)))
+                .replace('{resource}', encodeURIComponent(String(resource)));
+            // use dummy base URL string because the URL constructor only accepts absolute URLs.
+            const localVarUrlObj = new URL(localVarPath, DUMMY_BASE_URL);
+            let baseOptions;
+            if (configuration) {
+                baseOptions = configuration.baseOptions;
+            }
+
+            const localVarRequestOptions = { method: 'DELETE', ...baseOptions, ...options};
+            const localVarHeaderParameter = {} as any;
+            const localVarQueryParameter = {} as any;
+
+            // authentication bearerAuth required
+            // http bearer authentication required
+            await setBearerAuthToObject(localVarHeaderParameter, configuration)
+
+            if (currentUser !== undefined) {
+                if (typeof currentUser === 'object' && currentUser !== null && !Array.isArray(currentUser)) {
+                    for (const [key, value] of Object.entries(currentUser)) {
+                        localVarQueryParameter[key] = value;
+                    }
+                } else {
+                    localVarQueryParameter['currentUser'] = currentUser;
+                }
+            }
+
+
+            setSearchParams(localVarUrlObj, localVarQueryParameter);
+            let headersFromBaseOptions = baseOptions && baseOptions.headers ? baseOptions.headers : {};
+            localVarRequestOptions.headers = {...localVarHeaderParameter, ...headersFromBaseOptions, ...options.headers};
+
+            return {
+                url: toPathString(localVarUrlObj),
+                options: localVarRequestOptions,
+            };
+        },
+        /**
+         *
+         * @summary 删除同步器
          * @param {Array<string>} ids
          * @param {UserInfo} currentUser
          * @param {*} [options] Override http request option.
@@ -61,6 +120,10 @@ export const SynchronizersApiAxiosParamCreator = function (configuration?: Confi
             const localVarRequestOptions = { method: 'DELETE', ...baseOptions, ...options};
             const localVarHeaderParameter = {} as any;
             const localVarQueryParameter = {} as any;
+
+            // authentication bearerAuth required
+            // http bearer authentication required
+            await setBearerAuthToObject(localVarHeaderParameter, configuration)
 
             if (ids) {
                 localVarQueryParameter['ids'] = ids;
@@ -89,6 +152,58 @@ export const SynchronizersApiAxiosParamCreator = function (configuration?: Confi
         },
         /**
          *
+         * @summary 查询同步器检查点
+         * @param {string} id
+         * @param {UserInfo} currentUser
+         * @param {*} [options] Override http request option.
+         * @throws {RequiredError}
+         */
+        getConfigSynchronizersByIdCheckpoints: async (id: string, currentUser: UserInfo, options: RawAxiosRequestConfig = {}): Promise<RequestArgs> => {
+            // verify required parameter 'id' is not null or undefined
+            assertParamExists('getConfigSynchronizersByIdCheckpoints', 'id', id)
+            // verify required parameter 'currentUser' is not null or undefined
+            assertParamExists('getConfigSynchronizersByIdCheckpoints', 'currentUser', currentUser)
+            const localVarPath = `/apis/brainid.tolim.cn/v1alpha1/config/synchronizers/{id}/checkpoints`
+                .replace('{id}', encodeURIComponent(String(id)));
+            // use dummy base URL string because the URL constructor only accepts absolute URLs.
+            const localVarUrlObj = new URL(localVarPath, DUMMY_BASE_URL);
+            let baseOptions;
+            if (configuration) {
+                baseOptions = configuration.baseOptions;
+            }
+
+            const localVarRequestOptions = { method: 'GET', ...baseOptions, ...options};
+            const localVarHeaderParameter = {} as any;
+            const localVarQueryParameter = {} as any;
+
+            // authentication bearerAuth required
+            // http bearer authentication required
+            await setBearerAuthToObject(localVarHeaderParameter, configuration)
+
+            if (currentUser !== undefined) {
+                if (typeof currentUser === 'object' && currentUser !== null && !Array.isArray(currentUser)) {
+                    for (const [key, value] of Object.entries(currentUser)) {
+                        localVarQueryParameter[key] = value;
+                    }
+                } else {
+                    localVarQueryParameter['currentUser'] = currentUser;
+                }
+            }
+
+            localVarHeaderParameter['Accept'] = 'application/json';
+
+            setSearchParams(localVarUrlObj, localVarQueryParameter);
+            let headersFromBaseOptions = baseOptions && baseOptions.headers ? baseOptions.headers : {};
+            localVarRequestOptions.headers = {...localVarHeaderParameter, ...headersFromBaseOptions, ...options.headers};
+
+            return {
+                url: toPathString(localVarUrlObj),
+                options: localVarRequestOptions,
+            };
+        },
+        /**
+         *
+         * @summary 分页查询同步器
          * @param {SynchronizerQuery} query
          * @param {UserInfo} currentUser
          * @param {*} [options] Override http request option.
@@ -110,6 +225,10 @@ export const SynchronizersApiAxiosParamCreator = function (configuration?: Confi
             const localVarRequestOptions = { method: 'GET', ...baseOptions, ...options};
             const localVarHeaderParameter = {} as any;
             const localVarQueryParameter = {} as any;
+
+            // authentication bearerAuth required
+            // http bearer authentication required
+            await setBearerAuthToObject(localVarHeaderParameter, configuration)
 
             if (query !== undefined) {
                 if (typeof query === 'object' && query !== null && !Array.isArray(query)) {
@@ -144,6 +263,7 @@ export const SynchronizersApiAxiosParamCreator = function (configuration?: Confi
         },
         /**
          *
+         * @summary 查询同步器详情
          * @param {string} id
          * @param {UserInfo} currentUser
          * @param {*} [options] Override http request option.
@@ -166,6 +286,10 @@ export const SynchronizersApiAxiosParamCreator = function (configuration?: Confi
             const localVarRequestOptions = { method: 'GET', ...baseOptions, ...options};
             const localVarHeaderParameter = {} as any;
             const localVarQueryParameter = {} as any;
+
+            // authentication bearerAuth required
+            // http bearer authentication required
+            await setBearerAuthToObject(localVarHeaderParameter, configuration)
 
             if (currentUser !== undefined) {
                 if (typeof currentUser === 'object' && currentUser !== null && !Array.isArray(currentUser)) {
@@ -190,6 +314,7 @@ export const SynchronizersApiAxiosParamCreator = function (configuration?: Confi
         },
         /**
          *
+         * @summary 创建同步器
          * @param {UserInfo} currentUser
          * @param {Synchronizer} synchronizer
          * @param {*} [options] Override http request option.
@@ -211,6 +336,10 @@ export const SynchronizersApiAxiosParamCreator = function (configuration?: Confi
             const localVarRequestOptions = { method: 'POST', ...baseOptions, ...options};
             const localVarHeaderParameter = {} as any;
             const localVarQueryParameter = {} as any;
+
+            // authentication bearerAuth required
+            // http bearer authentication required
+            await setBearerAuthToObject(localVarHeaderParameter, configuration)
 
             if (currentUser !== undefined) {
                 if (typeof currentUser === 'object' && currentUser !== null && !Array.isArray(currentUser)) {
@@ -237,12 +366,14 @@ export const SynchronizersApiAxiosParamCreator = function (configuration?: Confi
         },
         /**
          *
+         * @summary 触发同步器执行同步
          * @param {string} id
          * @param {UserInfo} currentUser
+         * @param {string} [mode]
          * @param {*} [options] Override http request option.
          * @throws {RequiredError}
          */
-        postConfigSynchronizersSynchr: async (id: string, currentUser: UserInfo, options: RawAxiosRequestConfig = {}): Promise<RequestArgs> => {
+        postConfigSynchronizersSynchr: async (id: string, currentUser: UserInfo, mode?: string, options: RawAxiosRequestConfig = {}): Promise<RequestArgs> => {
             // verify required parameter 'id' is not null or undefined
             assertParamExists('postConfigSynchronizersSynchr', 'id', id)
             // verify required parameter 'currentUser' is not null or undefined
@@ -259,8 +390,16 @@ export const SynchronizersApiAxiosParamCreator = function (configuration?: Confi
             const localVarHeaderParameter = {} as any;
             const localVarQueryParameter = {} as any;
 
+            // authentication bearerAuth required
+            // http bearer authentication required
+            await setBearerAuthToObject(localVarHeaderParameter, configuration)
+
             if (id !== undefined) {
                 localVarQueryParameter['id'] = id;
+            }
+
+            if (mode !== undefined) {
+                localVarQueryParameter['mode'] = mode;
             }
 
             if (currentUser !== undefined) {
@@ -286,6 +425,7 @@ export const SynchronizersApiAxiosParamCreator = function (configuration?: Confi
         },
         /**
          *
+         * @summary 更新同步器
          * @param {UserInfo} currentUser
          * @param {Synchronizer} synchronizer
          * @param {*} [options] Override http request option.
@@ -307,6 +447,10 @@ export const SynchronizersApiAxiosParamCreator = function (configuration?: Confi
             const localVarRequestOptions = { method: 'PUT', ...baseOptions, ...options};
             const localVarHeaderParameter = {} as any;
             const localVarQueryParameter = {} as any;
+
+            // authentication bearerAuth required
+            // http bearer authentication required
+            await setBearerAuthToObject(localVarHeaderParameter, configuration)
 
             if (currentUser !== undefined) {
                 if (typeof currentUser === 'object' && currentUser !== null && !Array.isArray(currentUser)) {
@@ -342,6 +486,22 @@ export const SynchronizersApiFp = function(configuration?: Configuration) {
     return {
         /**
          *
+         * @summary 删除同步器检查点
+         * @param {string} id
+         * @param {string} resource
+         * @param {UserInfo} currentUser
+         * @param {*} [options] Override http request option.
+         * @throws {RequiredError}
+         */
+        async deleteConfigSynchronizersByIdCheckpointsByResource(id: string, resource: string, currentUser: UserInfo, options?: RawAxiosRequestConfig): Promise<(axios?: AxiosInstance, basePath?: string) => AxiosPromise<void>> {
+            const localVarAxiosArgs = await localVarAxiosParamCreator.deleteConfigSynchronizersByIdCheckpointsByResource(id, resource, currentUser, options);
+            const localVarOperationServerIndex = configuration?.serverIndex ?? 0;
+            const localVarOperationServerBasePath = operationServerMap['SynchronizersApi.deleteConfigSynchronizersByIdCheckpointsByResource']?.[localVarOperationServerIndex]?.url;
+            return (axios, basePath) => createRequestFunction(localVarAxiosArgs, globalAxios, BASE_PATH, configuration)(axios, localVarOperationServerBasePath || basePath);
+        },
+        /**
+         *
+         * @summary 删除同步器
          * @param {Array<string>} ids
          * @param {UserInfo} currentUser
          * @param {*} [options] Override http request option.
@@ -355,6 +515,21 @@ export const SynchronizersApiFp = function(configuration?: Configuration) {
         },
         /**
          *
+         * @summary 查询同步器检查点
+         * @param {string} id
+         * @param {UserInfo} currentUser
+         * @param {*} [options] Override http request option.
+         * @throws {RequiredError}
+         */
+        async getConfigSynchronizersByIdCheckpoints(id: string, currentUser: UserInfo, options?: RawAxiosRequestConfig): Promise<(axios?: AxiosInstance, basePath?: string) => AxiosPromise<SyncCheckpointList>> {
+            const localVarAxiosArgs = await localVarAxiosParamCreator.getConfigSynchronizersByIdCheckpoints(id, currentUser, options);
+            const localVarOperationServerIndex = configuration?.serverIndex ?? 0;
+            const localVarOperationServerBasePath = operationServerMap['SynchronizersApi.getConfigSynchronizersByIdCheckpoints']?.[localVarOperationServerIndex]?.url;
+            return (axios, basePath) => createRequestFunction(localVarAxiosArgs, globalAxios, BASE_PATH, configuration)(axios, localVarOperationServerBasePath || basePath);
+        },
+        /**
+         *
+         * @summary 分页查询同步器
          * @param {SynchronizerQuery} query
          * @param {UserInfo} currentUser
          * @param {*} [options] Override http request option.
@@ -368,6 +543,7 @@ export const SynchronizersApiFp = function(configuration?: Configuration) {
         },
         /**
          *
+         * @summary 查询同步器详情
          * @param {string} id
          * @param {UserInfo} currentUser
          * @param {*} [options] Override http request option.
@@ -381,6 +557,7 @@ export const SynchronizersApiFp = function(configuration?: Configuration) {
         },
         /**
          *
+         * @summary 创建同步器
          * @param {UserInfo} currentUser
          * @param {Synchronizer} synchronizer
          * @param {*} [options] Override http request option.
@@ -394,19 +571,22 @@ export const SynchronizersApiFp = function(configuration?: Configuration) {
         },
         /**
          *
+         * @summary 触发同步器执行同步
          * @param {string} id
          * @param {UserInfo} currentUser
+         * @param {string} [mode]
          * @param {*} [options] Override http request option.
          * @throws {RequiredError}
          */
-        async postConfigSynchronizersSynchr(id: string, currentUser: UserInfo, options?: RawAxiosRequestConfig): Promise<(axios?: AxiosInstance, basePath?: string) => AxiosPromise<ApiEnvelopeVoid>> {
-            const localVarAxiosArgs = await localVarAxiosParamCreator.postConfigSynchronizersSynchr(id, currentUser, options);
+        async postConfigSynchronizersSynchr(id: string, currentUser: UserInfo, mode?: string, options?: RawAxiosRequestConfig): Promise<(axios?: AxiosInstance, basePath?: string) => AxiosPromise<ApiEnvelopeSyncRunResponse>> {
+            const localVarAxiosArgs = await localVarAxiosParamCreator.postConfigSynchronizersSynchr(id, currentUser, mode, options);
             const localVarOperationServerIndex = configuration?.serverIndex ?? 0;
             const localVarOperationServerBasePath = operationServerMap['SynchronizersApi.postConfigSynchronizersSynchr']?.[localVarOperationServerIndex]?.url;
             return (axios, basePath) => createRequestFunction(localVarAxiosArgs, globalAxios, BASE_PATH, configuration)(axios, localVarOperationServerBasePath || basePath);
         },
         /**
          *
+         * @summary 更新同步器
          * @param {UserInfo} currentUser
          * @param {Synchronizer} synchronizer
          * @param {*} [options] Override http request option.
@@ -429,6 +609,17 @@ export const SynchronizersApiFactory = function (configuration?: Configuration, 
     return {
         /**
          *
+         * @summary 删除同步器检查点
+         * @param {SynchronizersApiDeleteConfigSynchronizersByIdCheckpointsByResourceRequest} requestParameters Request parameters.
+         * @param {*} [options] Override http request option.
+         * @throws {RequiredError}
+         */
+        deleteConfigSynchronizersByIdCheckpointsByResource(requestParameters: SynchronizersApiDeleteConfigSynchronizersByIdCheckpointsByResourceRequest, options?: RawAxiosRequestConfig): AxiosPromise<void> {
+            return localVarFp.deleteConfigSynchronizersByIdCheckpointsByResource(requestParameters.id, requestParameters.resource, requestParameters.currentUser, options).then((request) => request(axios, basePath));
+        },
+        /**
+         *
+         * @summary 删除同步器
          * @param {SynchronizersApiDeleteConfigSynchronizersDeleteRequest} requestParameters Request parameters.
          * @param {*} [options] Override http request option.
          * @throws {RequiredError}
@@ -438,6 +629,17 @@ export const SynchronizersApiFactory = function (configuration?: Configuration, 
         },
         /**
          *
+         * @summary 查询同步器检查点
+         * @param {SynchronizersApiGetConfigSynchronizersByIdCheckpointsRequest} requestParameters Request parameters.
+         * @param {*} [options] Override http request option.
+         * @throws {RequiredError}
+         */
+        getConfigSynchronizersByIdCheckpoints(requestParameters: SynchronizersApiGetConfigSynchronizersByIdCheckpointsRequest, options?: RawAxiosRequestConfig): AxiosPromise<SyncCheckpointList> {
+            return localVarFp.getConfigSynchronizersByIdCheckpoints(requestParameters.id, requestParameters.currentUser, options).then((request) => request(axios, basePath));
+        },
+        /**
+         *
+         * @summary 分页查询同步器
          * @param {SynchronizersApiGetConfigSynchronizersFetchRequest} requestParameters Request parameters.
          * @param {*} [options] Override http request option.
          * @throws {RequiredError}
@@ -447,6 +649,7 @@ export const SynchronizersApiFactory = function (configuration?: Configuration, 
         },
         /**
          *
+         * @summary 查询同步器详情
          * @param {SynchronizersApiGetConfigSynchronizersGetByIdRequest} requestParameters Request parameters.
          * @param {*} [options] Override http request option.
          * @throws {RequiredError}
@@ -456,6 +659,7 @@ export const SynchronizersApiFactory = function (configuration?: Configuration, 
         },
         /**
          *
+         * @summary 创建同步器
          * @param {SynchronizersApiPostConfigSynchronizersAddRequest} requestParameters Request parameters.
          * @param {*} [options] Override http request option.
          * @throws {RequiredError}
@@ -465,15 +669,17 @@ export const SynchronizersApiFactory = function (configuration?: Configuration, 
         },
         /**
          *
+         * @summary 触发同步器执行同步
          * @param {SynchronizersApiPostConfigSynchronizersSynchrRequest} requestParameters Request parameters.
          * @param {*} [options] Override http request option.
          * @throws {RequiredError}
          */
-        postConfigSynchronizersSynchr(requestParameters: SynchronizersApiPostConfigSynchronizersSynchrRequest, options?: RawAxiosRequestConfig): AxiosPromise<ApiEnvelopeVoid> {
-            return localVarFp.postConfigSynchronizersSynchr(requestParameters.id, requestParameters.currentUser, options).then((request) => request(axios, basePath));
+        postConfigSynchronizersSynchr(requestParameters: SynchronizersApiPostConfigSynchronizersSynchrRequest, options?: RawAxiosRequestConfig): AxiosPromise<ApiEnvelopeSyncRunResponse> {
+            return localVarFp.postConfigSynchronizersSynchr(requestParameters.id, requestParameters.currentUser, requestParameters.mode, options).then((request) => request(axios, basePath));
         },
         /**
          *
+         * @summary 更新同步器
          * @param {SynchronizersApiPutConfigSynchronizersUpdateRequest} requestParameters Request parameters.
          * @param {*} [options] Override http request option.
          * @throws {RequiredError}
@@ -485,10 +691,30 @@ export const SynchronizersApiFactory = function (configuration?: Configuration, 
 };
 
 /**
+ * Request parameters for deleteConfigSynchronizersByIdCheckpointsByResource operation in SynchronizersApi.
+ */
+export interface SynchronizersApiDeleteConfigSynchronizersByIdCheckpointsByResourceRequest {
+    readonly id: string
+
+    readonly resource: string
+
+    readonly currentUser: UserInfo
+}
+
+/**
  * Request parameters for deleteConfigSynchronizersDelete operation in SynchronizersApi.
  */
 export interface SynchronizersApiDeleteConfigSynchronizersDeleteRequest {
     readonly ids: Array<string>
+
+    readonly currentUser: UserInfo
+}
+
+/**
+ * Request parameters for getConfigSynchronizersByIdCheckpoints operation in SynchronizersApi.
+ */
+export interface SynchronizersApiGetConfigSynchronizersByIdCheckpointsRequest {
+    readonly id: string
 
     readonly currentUser: UserInfo
 }
@@ -527,6 +753,8 @@ export interface SynchronizersApiPostConfigSynchronizersSynchrRequest {
     readonly id: string
 
     readonly currentUser: UserInfo
+
+    readonly mode?: string
 }
 
 /**
@@ -544,6 +772,18 @@ export interface SynchronizersApiPutConfigSynchronizersUpdateRequest {
 export class SynchronizersApi extends BaseAPI {
     /**
      *
+     * @summary 删除同步器检查点
+     * @param {SynchronizersApiDeleteConfigSynchronizersByIdCheckpointsByResourceRequest} requestParameters Request parameters.
+     * @param {*} [options] Override http request option.
+     * @throws {RequiredError}
+     */
+    public deleteConfigSynchronizersByIdCheckpointsByResource(requestParameters: SynchronizersApiDeleteConfigSynchronizersByIdCheckpointsByResourceRequest, options?: RawAxiosRequestConfig) {
+        return SynchronizersApiFp(this.configuration).deleteConfigSynchronizersByIdCheckpointsByResource(requestParameters.id, requestParameters.resource, requestParameters.currentUser, options).then((request) => request(this.axios, this.basePath));
+    }
+
+    /**
+     *
+     * @summary 删除同步器
      * @param {SynchronizersApiDeleteConfigSynchronizersDeleteRequest} requestParameters Request parameters.
      * @param {*} [options] Override http request option.
      * @throws {RequiredError}
@@ -554,6 +794,18 @@ export class SynchronizersApi extends BaseAPI {
 
     /**
      *
+     * @summary 查询同步器检查点
+     * @param {SynchronizersApiGetConfigSynchronizersByIdCheckpointsRequest} requestParameters Request parameters.
+     * @param {*} [options] Override http request option.
+     * @throws {RequiredError}
+     */
+    public getConfigSynchronizersByIdCheckpoints(requestParameters: SynchronizersApiGetConfigSynchronizersByIdCheckpointsRequest, options?: RawAxiosRequestConfig) {
+        return SynchronizersApiFp(this.configuration).getConfigSynchronizersByIdCheckpoints(requestParameters.id, requestParameters.currentUser, options).then((request) => request(this.axios, this.basePath));
+    }
+
+    /**
+     *
+     * @summary 分页查询同步器
      * @param {SynchronizersApiGetConfigSynchronizersFetchRequest} requestParameters Request parameters.
      * @param {*} [options] Override http request option.
      * @throws {RequiredError}
@@ -564,6 +816,7 @@ export class SynchronizersApi extends BaseAPI {
 
     /**
      *
+     * @summary 查询同步器详情
      * @param {SynchronizersApiGetConfigSynchronizersGetByIdRequest} requestParameters Request parameters.
      * @param {*} [options] Override http request option.
      * @throws {RequiredError}
@@ -574,6 +827,7 @@ export class SynchronizersApi extends BaseAPI {
 
     /**
      *
+     * @summary 创建同步器
      * @param {SynchronizersApiPostConfigSynchronizersAddRequest} requestParameters Request parameters.
      * @param {*} [options] Override http request option.
      * @throws {RequiredError}
@@ -584,16 +838,18 @@ export class SynchronizersApi extends BaseAPI {
 
     /**
      *
+     * @summary 触发同步器执行同步
      * @param {SynchronizersApiPostConfigSynchronizersSynchrRequest} requestParameters Request parameters.
      * @param {*} [options] Override http request option.
      * @throws {RequiredError}
      */
     public postConfigSynchronizersSynchr(requestParameters: SynchronizersApiPostConfigSynchronizersSynchrRequest, options?: RawAxiosRequestConfig) {
-        return SynchronizersApiFp(this.configuration).postConfigSynchronizersSynchr(requestParameters.id, requestParameters.currentUser, options).then((request) => request(this.axios, this.basePath));
+        return SynchronizersApiFp(this.configuration).postConfigSynchronizersSynchr(requestParameters.id, requestParameters.currentUser, requestParameters.mode, options).then((request) => request(this.axios, this.basePath));
     }
 
     /**
      *
+     * @summary 更新同步器
      * @param {SynchronizersApiPutConfigSynchronizersUpdateRequest} requestParameters Request parameters.
      * @param {*} [options] Override http request option.
      * @throws {RequiredError}

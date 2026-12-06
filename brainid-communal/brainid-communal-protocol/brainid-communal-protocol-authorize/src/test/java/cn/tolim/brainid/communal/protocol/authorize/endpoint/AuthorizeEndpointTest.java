@@ -21,7 +21,7 @@ class AuthorizeEndpointTest {
             protected Apps getApp(String id) {
                 Apps app = new Apps();
                 app.setId(id);
-                app.setAppName("SSO App");
+                app.setAppName("OAuth App");
                 return app;
             }
         };

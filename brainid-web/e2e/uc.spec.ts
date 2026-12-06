@@ -30,7 +30,7 @@ test.describe('user center', () => {
     await expect(page).toHaveURL(new RegExp(`${oauthBaseUrl}/login`));
   });
 
-  test('signs in through SSO and opens the profile page', async ({ page }) => {
+  test('signs in through OAuth and opens the profile page', async ({ page }) => {
     await signIn(page);
 
     await expect(page.getByText(/^Profile$|^个人资料$/).first()).toBeVisible();
@@ -67,7 +67,7 @@ test.describe('user center', () => {
     await expect(page).toHaveURL('http://localhost:4201/done');
   });
 
-  test('signs out through SSO and returns to sign-in', async ({ page }) => {
+  test('signs out through OAuth and returns to sign-in', async ({ page }) => {
     await signIn(page);
     await page.getByRole('button', { name: /Sign out|退出登录/ }).click();
 

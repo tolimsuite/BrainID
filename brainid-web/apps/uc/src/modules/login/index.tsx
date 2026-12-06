@@ -14,23 +14,23 @@ export function LoginPage() {
   const { session } = useSession();
   const navigate = useNavigate();
   const redirecting = useRef(false);
-  const ssoLoginUrl = buildOAuthLoginUrl();
+  const oauthLoginUrl = buildOAuthLoginUrl();
 
   useEffect(() => {
     if (session) {
       void navigate({ to: '/profile', replace: true });
       return;
     }
-    if (!ssoLoginUrl || redirecting.current) {
+    if (!oauthLoginUrl || redirecting.current) {
       return;
     }
     redirecting.current = true;
-    window.location.replace(ssoLoginUrl);
-  }, [navigate, session, ssoLoginUrl]);
+    window.location.replace(oauthLoginUrl);
+  }, [navigate, session, oauthLoginUrl]);
 
   return (
     <AuthShell>
-      {ssoLoginUrl ? (
+      {oauthLoginUrl ? (
         <>
           <Loader2Icon className="size-6 animate-spin text-muted-foreground" />
           <p className="text-sm text-muted-foreground">{t('login.redirecting')}</p>

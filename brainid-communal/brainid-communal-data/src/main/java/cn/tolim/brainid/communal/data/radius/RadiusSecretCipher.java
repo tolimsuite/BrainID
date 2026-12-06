@@ -2,7 +2,7 @@ package cn.tolim.brainid.communal.data.radius;
 
 import cn.tolim.brainid.communal.crypto.CryptoFacade;
 
-// The SSO RADIUS listener decrypts stored secrets with this purpose and AAD, so management writes must match.
+// The OAuth RADIUS listener decrypts stored secrets with this purpose and AAD, so management writes must match.
 public final class RadiusSecretCipher {
 
     private static final String PURPOSE = "radius-client-secret";

@@ -243,10 +243,10 @@ function groupPage(searchParams) {
 const applications = [
   {
     id: 'app-1',
-    appName: 'BrainID SSO',
+    appName: 'BrainID OAuth',
     category: 'Identity',
     protocol: 'OAuth_v2.0',
-    loginUrl: 'https://sso.tolim.cn',
+    loginUrl: 'https://oauth.tolim.cn',
     description: 'Unified sign-on portal',
     vendor: 'TOLIM',
     vendorUrl: 'https://tolim.cn',
@@ -347,9 +347,9 @@ const resources = [
   {
     id: 'res-1',
     appId: 'app-1',
-    appName: 'BrainID SSO',
+    appName: 'BrainID OAuth',
     resourceName: '统一登录页',
-    permission: 'menu:sso:login',
+    permission: 'menu:oauth:login',
     resourceType: 'MENU',
     resourceUrl: '/login',
     resourceAction: null,
@@ -360,9 +360,9 @@ const resources = [
   {
     id: 'res-2',
     appId: 'app-1',
-    appName: 'BrainID SSO',
+    appName: 'BrainID OAuth',
     resourceName: '获取登录配置',
-    permission: 'api:sso:login:get',
+    permission: 'api:oauth:login:get',
     resourceType: 'API',
     resourceUrl: '/sign/login/get',
     resourceAction: 'GET',
@@ -373,9 +373,9 @@ const resources = [
   {
     id: 'res-3',
     appId: 'app-1',
-    appName: 'BrainID SSO',
+    appName: 'BrainID OAuth',
     resourceName: '退出登录',
-    permission: 'api:sso:logout',
+    permission: 'api:oauth:logout',
     resourceType: 'API',
     resourceUrl: '/sign/logout',
     resourceAction: 'GET',
@@ -1190,7 +1190,7 @@ function dashboard() {
       { reportcount: 90, reportstring: 'Firefox' }
     ],
     reportApp: [
-      { appname: 'BrainID SSO', reportcount: 980 },
+      { appname: 'BrainID OAuth', reportcount: 980 },
       { appname: 'Order Center', reportcount: 720 },
       { appname: 'Finance', reportcount: 460 },
       { appname: 'HR Portal', reportcount: 310 },
@@ -1357,7 +1357,7 @@ const loginSessions = [
     location: 'Beijing, China',
     browser: 'Chrome',
     platform: 'macOS',
-    application: 'BrainID SSO',
+    application: 'BrainID OAuth',
     loginTime: '2026-12-04 09:12:00',
     logoutTime: null,
     sessionStatus: 1,
@@ -1379,7 +1379,7 @@ const loginSessions = [
     location: 'Shanghai, China',
     browser: 'Safari',
     platform: 'macOS',
-    application: 'BrainID SSO',
+    application: 'BrainID OAuth',
     loginTime: '2026-12-04 08:36:00',
     logoutTime: null,
     sessionStatus: 1,
@@ -1445,7 +1445,7 @@ const loginSessions = [
     location: 'Chengdu · Sichuan · China',
     browser: 'Firefox',
     platform: 'Linux',
-    application: 'BrainID SSO',
+    application: 'BrainID OAuth',
     loginTime: '2026-12-02 10:00:00',
     logoutTime: null,
     sessionStatus: 1,
@@ -1489,7 +1489,7 @@ const loginSessions = [
     location: 'Shanghai, China',
     browser: 'WeCom',
     platform: 'iOS',
-    application: 'BrainID SSO',
+    application: 'BrainID OAuth',
     loginTime: '2026-12-03 18:05:00',
     logoutTime: null,
     sessionStatus: 1,
@@ -1899,7 +1899,7 @@ const loginHistories = [
     location: 'Shanghai, China',
     browser: 'Chrome',
     platform: 'macOS',
-    application: 'BrainID SSO',
+    application: 'BrainID OAuth',
     loginTime: '2026-12-04 09:12:00',
     logoutTime: null
   },
@@ -1920,7 +1920,7 @@ const loginHistories = [
     location: 'Shanghai, China',
     browser: 'Chrome',
     platform: 'macOS',
-    application: 'BrainID SSO',
+    application: 'BrainID OAuth',
     loginTime: '2026-12-04 08:36:00',
     logoutTime: null
   },
@@ -1941,7 +1941,7 @@ const loginHistories = [
     location: 'Beijing, China',
     browser: 'WeCom',
     platform: 'iOS',
-    application: 'BrainID SSO',
+    application: 'BrainID OAuth',
     loginTime: '2026-12-03 15:20:00',
     logoutTime: '2026-12-03 18:02:00'
   },
@@ -1962,7 +1962,7 @@ const loginHistories = [
     location: 'Shenzhen, China',
     browser: 'Safari',
     platform: 'macOS',
-    application: 'BrainID SSO',
+    application: 'BrainID OAuth',
     loginTime: '2026-12-03 11:05:00',
     logoutTime: null
   },
@@ -2004,7 +2004,7 @@ const loginHistories = [
     location: 'Shanghai, China',
     browser: 'Firefox',
     platform: 'Linux',
-    application: 'BrainID SSO',
+    application: 'BrainID OAuth',
     loginTime: '2026-12-01 22:14:00',
     logoutTime: null
   }
@@ -2015,7 +2015,7 @@ const loginAppsHistories = [
     id: 'access-h1',
     sessionId: 'sess-h1',
     appId: 'app-1',
-    appName: 'BrainID SSO',
+    appName: 'BrainID OAuth',
     userId: 'user-1',
     username: 'admin',
     displayName: '系统管理员',
@@ -2035,7 +2035,7 @@ const loginAppsHistories = [
     id: 'access-h3',
     sessionId: 'sess-h2',
     appId: 'app-1',
-    appName: 'BrainID SSO',
+    appName: 'BrainID OAuth',
     userId: 'user-2',
     username: 'alice',
     displayName: 'Alice Chen',
@@ -2346,11 +2346,11 @@ const institution = {
   email: 'contact@brainid.test',
   description: 'BrainID 统一身份与访问管理平台',
   logo: '',
-  domain: 'sso.brainid.test',
+  domain: 'oauth.brainid.test',
   frontTitle: 'BrainID 统一身份平台',
   consoleDomain: 'mgpt.brainid.test',
   consoleTitle: 'BrainID MGPT',
-  defaultUri: 'https://sso.brainid.test'
+  defaultUri: 'https://oauth.brainid.test'
 };
 
 const server = http.createServer(async (request, response) => {

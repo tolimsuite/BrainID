@@ -21,6 +21,7 @@ export interface Synchronizer {
     'description'?: string;
     'driverClass'?: string;
     'id'?: string;
+    'incrementalColumn'?: string;
     'instId'?: string;
     'instName'?: string;
     'modifiedBy'?: string;

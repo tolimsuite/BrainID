@@ -33,7 +33,7 @@ class DpopProofVerifierTest {
     private static final Instant NOW = Instant.parse("2026-01-01T00:00:00Z");
 
     private static final String TOKEN_URI =
-            "https://sso.example/apis/brainid.tolim.cn/v1alpha1/authz/oauth/v20/token";
+            "https://oauth.example/apis/brainid.tolim.cn/v1alpha1/authz/oauth/v20/token";
 
     private RSAKey publicJwk;
     private OAuthRsaSigner signer;

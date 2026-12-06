@@ -14,7 +14,7 @@ function isUcUrl(url: URL): boolean {
   );
 }
 
-async function signInThroughSso(page: Page) {
+async function signInThroughOAuth(page: Page) {
   await page.goto(`${baseUrl!}/login`);
   await page.getByLabel('Username').fill('demo');
   await page.getByLabel('Password', { exact: true }).fill('secret');
@@ -66,7 +66,7 @@ test.describe('management console skeleton', () => {
   });
 
   test('signs in locally and opens a management module', async ({ page }) => {
-    await signInThroughSso(page);
+    await signInThroughOAuth(page);
     await expect(page.getByRole('heading', { name: 'Dashboard' })).toBeVisible();
     await expect(page.getByText('Total users')).toBeVisible();
     await page.screenshot({
@@ -79,7 +79,7 @@ test.describe('management console skeleton', () => {
     await sidebar.getByRole('link', { name: 'Applications' }).click();
     await expect(page).toHaveURL(/\/applications$/);
     await expect(page.getByRole('heading', { name: 'Applications' })).toBeVisible();
-    await expect(page.getByText('BrainID SSO').first()).toBeVisible();
+    await expect(page.getByText('BrainID OAuth').first()).toBeVisible();
 
     await page.screenshot({ path: 'test-results/mgpt-skeleton.png', fullPage: true });
 
@@ -105,7 +105,7 @@ test.describe('management console skeleton', () => {
   });
 
   test('opens the user center without signing in again', async ({ page }) => {
-    await signInThroughSso(page);
+    await signInThroughOAuth(page);
 
     await page.getByRole('button', { name: /演示账号/ }).click();
     await page.getByRole('menuitem', { name: 'User center' }).click();
@@ -122,7 +122,7 @@ test.describe('management console skeleton', () => {
   });
 
   test('keeps the session after a page reload', async ({ page }) => {
-    await signInThroughSso(page);
+    await signInThroughOAuth(page);
     await expect(page.getByRole('heading', { name: 'Dashboard' })).toBeVisible();
 
     await page.reload();
@@ -171,7 +171,7 @@ test.describe('management console skeleton', () => {
   });
 
   test('ignores an invalid congress when the local session is still valid', async ({ page }) => {
-    await signInThroughSso(page);
+    await signInThroughOAuth(page);
     await page.goto(`${baseUrl}/login/callback?congress=invalid-congress`);
     await expect(page).toHaveURL(
       (url) => url.origin === mgptOrigin && url.pathname === '/dashboard'
@@ -327,7 +327,7 @@ test.describe('management console skeleton', () => {
   });
 
   test('loads the organization list from the mock api', async ({ page }) => {
-    await signInThroughSso(page);
+    await signInThroughOAuth(page);
     await page.goto(`${baseUrl}/organizations`);
     await expect(page.getByRole('heading', { name: /Organizations|组织/ })).toBeVisible();
     await expect(page.getByText('Headquarters').first()).toBeVisible();
@@ -335,7 +335,7 @@ test.describe('management console skeleton', () => {
   });
 
   test('shows a friendly message when deleting an organization with children', async ({ page }) => {
-    await signInThroughSso(page);
+    await signInThroughOAuth(page);
     await page.goto(`${baseUrl}/organizations`);
 
     const row = page.getByRole('row', { name: /Headquarters/ }).first();
@@ -350,7 +350,7 @@ test.describe('management console skeleton', () => {
   });
 
   test('covers the viewport with the dialog backdrop', async ({ page }) => {
-    await signInThroughSso(page);
+    await signInThroughOAuth(page);
     await page.goto(`${baseUrl}/organizations`);
     await page.getByRole('button', { name: /New organization|新建组织/ }).click();
 
@@ -373,7 +373,7 @@ test.describe('management console skeleton', () => {
   });
 
   test('loads the user list from the mock api', async ({ page }) => {
-    await signInThroughSso(page);
+    await signInThroughOAuth(page);
     await page.goto(`${baseUrl}/identity`);
     await expect(page.getByRole('heading', { name: /Users|用户/ })).toBeVisible();
     await expect(page.getByText('Alice Chen').first()).toBeVisible();
@@ -387,7 +387,7 @@ test.describe('management console skeleton', () => {
   test('paginates the user list and resets to the first page when the page size changes', async ({
     page
   }) => {
-    await signInThroughSso(page);
+    await signInThroughOAuth(page);
     await page.goto(`${baseUrl}/identity`);
     await expect(page.getByRole('heading', { name: /Users|用户/ })).toBeVisible();
     await expect(page.getByText('Page 1 of 2 · 25 records')).toBeVisible();
@@ -407,7 +407,7 @@ test.describe('management console skeleton', () => {
   test('resets to the first page when the status filter or the search changes', async ({
     page
   }) => {
-    await signInThroughSso(page);
+    await signInThroughOAuth(page);
     await page.goto(`${baseUrl}/identity`);
     await expect(page.getByText('Page 1 of 2 · 25 records')).toBeVisible();
 
@@ -432,7 +432,7 @@ test.describe('management console skeleton', () => {
   });
 
   test('loads the group list from the mock api', async ({ page }) => {
-    await signInThroughSso(page);
+    await signInThroughOAuth(page);
     await page.goto(`${baseUrl}/groups`);
     await expect(page.getByRole('heading', { name: /Groups|用户组/ })).toBeVisible();
     await expect(page.getByText('研发团队').first()).toBeVisible();
@@ -440,7 +440,7 @@ test.describe('management console skeleton', () => {
   });
 
   test('loads the group member list from the mock api', async ({ page }) => {
-    await signInThroughSso(page);
+    await signInThroughOAuth(page);
     await page.goto(`${baseUrl}/group-members`);
     await expect(page.getByRole('heading', { name: /Group Members|用户组成员/ })).toBeVisible();
     await page.getByRole('combobox').first().click();
@@ -452,15 +452,15 @@ test.describe('management console skeleton', () => {
   });
 
   test('loads the application list from the mock api', async ({ page }) => {
-    await signInThroughSso(page);
+    await signInThroughOAuth(page);
     await page.goto(`${baseUrl}/applications`);
     await expect(page.getByRole('heading', { name: /Applications|应用管理/ })).toBeVisible();
-    await expect(page.getByText('BrainID SSO').first()).toBeVisible();
+    await expect(page.getByText('BrainID OAuth').first()).toBeVisible();
     await page.screenshot({ path: 'test-results/mgpt-applications.png', fullPage: true });
   });
 
   test('loads the role list from the mock api', async ({ page }) => {
-    await signInThroughSso(page);
+    await signInThroughOAuth(page);
     await page.goto(`${baseUrl}/roles`);
     await expect(page.getByRole('heading', { name: /Roles|角色/ })).toBeVisible();
     await expect(page.getByText('审计员').first()).toBeVisible();
@@ -470,7 +470,7 @@ test.describe('management console skeleton', () => {
   });
 
   test('loads the permission catalog from the mock api', async ({ page }) => {
-    await signInThroughSso(page);
+    await signInThroughOAuth(page);
     await page.goto(`${baseUrl}/permissions`);
     await expect(page.getByRole('heading', { name: /Permission Catalog|权限目录/ })).toBeVisible();
     await expect(page.getByText('统一登录页').first()).toBeVisible();
@@ -478,7 +478,7 @@ test.describe('management console skeleton', () => {
   });
 
   test('loads group and organization access control from the mock api', async ({ page }) => {
-    await signInThroughSso(page);
+    await signInThroughOAuth(page);
     await page.goto(`${baseUrl}/access`);
     await expect(page.getByRole('heading', { name: /Access Control|访问控制/ })).toBeVisible();
 
@@ -496,12 +496,12 @@ test.describe('management console skeleton', () => {
     await page.getByRole('combobox').nth(1).click();
     await page.getByRole('option', { name: 'Headquarters' }).click();
     await page.getByRole('checkbox', { name: /Include child organizations|包含下级组织/ }).click();
-    await expect(page.getByText('BrainID SSO').first()).toBeVisible();
+    await expect(page.getByText('BrainID OAuth').first()).toBeVisible();
     await page.screenshot({ path: 'test-results/mgpt-access-org.png', fullPage: true });
   });
 
   test('loads the sessions from the mock api', async ({ page }) => {
-    await signInThroughSso(page);
+    await signInThroughOAuth(page);
     await page.goto(`${baseUrl}/sessions`);
     await expect(page.getByRole('heading', { name: /Sessions|会话管理/ })).toBeVisible();
     await expect(page.getByText('Alice Chen').first()).toBeVisible();
@@ -521,7 +521,7 @@ test.describe('management console skeleton', () => {
   });
 
   test('loads the synchronizers from the mock api', async ({ page }) => {
-    await signInThroughSso(page);
+    await signInThroughOAuth(page);
     await page.goto(`${baseUrl}/synchronization`);
     await expect(page.getByRole('heading', { name: /Synchronizers|同步器管理/ })).toBeVisible();
     await expect(page.getByText('LDAP 研发目录同步').first()).toBeVisible();
@@ -551,7 +551,7 @@ test.describe('management console skeleton', () => {
   });
 
   test('loads the connectors from the mock api', async ({ page }) => {
-    await signInThroughSso(page);
+    await signInThroughOAuth(page);
     await page.goto(`${baseUrl}/connectors`);
     await expect(page.getByRole('heading', { name: /Connectors|连接器管理/ })).toBeVisible();
     await expect(page.getByText('HR 系统连接器').first()).toBeVisible();
@@ -583,7 +583,7 @@ test.describe('management console skeleton', () => {
   });
 
   test('loads the social services from the mock api', async ({ page }) => {
-    await signInThroughSso(page);
+    await signInThroughOAuth(page);
     await page.goto(`${baseUrl}/settings/social`);
     await expect(page.getByRole('heading', { name: /Social Services|社交服务/ })).toBeVisible();
     await expect(page.getByText('企业微信').first()).toBeVisible();
@@ -606,7 +606,7 @@ test.describe('management console skeleton', () => {
   });
 
   test('loads the LDAP settings from the mock api', async ({ page }) => {
-    await signInThroughSso(page);
+    await signInThroughOAuth(page);
     await page.goto(`${baseUrl}/settings/ldap`);
     await expect(page.getByRole('heading', { name: /LDAP Settings|LDAP 配置/ })).toBeVisible();
     await expect(page.getByLabel(/Provider URL/)).toHaveValue('ldap://ldap.brainid.test:389');
@@ -619,7 +619,7 @@ test.describe('management console skeleton', () => {
   });
 
   test('loads the email settings from the mock api', async ({ page }) => {
-    await signInThroughSso(page);
+    await signInThroughOAuth(page);
     await page.goto(`${baseUrl}/settings/email`);
     await expect(page.getByRole('heading', { name: /Email Settings|邮件配置/ })).toBeVisible();
     await expect(page.getByLabel(/SMTP host|SMTP 主机/)).toHaveValue('smtp.brainid.test');
@@ -630,7 +630,7 @@ test.describe('management console skeleton', () => {
   });
 
   test('loads the SMS settings from the mock api', async ({ page }) => {
-    await signInThroughSso(page);
+    await signInThroughOAuth(page);
     await page.goto(`${baseUrl}/settings/sms`);
     await expect(page.getByRole('heading', { name: /SMS Settings|短信服务/ })).toBeVisible();
     await expect(page.getByLabel(/App Key/)).toHaveValue('LTAI5tMockKey');
@@ -648,7 +648,7 @@ test.describe('management console skeleton', () => {
   });
 
   test('loads the password policy from the mock api', async ({ page }) => {
-    await signInThroughSso(page);
+    await signInThroughOAuth(page);
     await page.goto(`${baseUrl}/settings/password-policy`);
     await expect(page.getByRole('heading', { name: /Password Policy|密码策略/ })).toBeVisible();
     await expect(page.getByLabel(/Minimum length|最小长度/)).toHaveValue('8');
@@ -660,7 +660,7 @@ test.describe('management console skeleton', () => {
   });
 
   test('loads the login logs from the mock api', async ({ page }) => {
-    await signInThroughSso(page);
+    await signInThroughOAuth(page);
     await page.goto(`${baseUrl}/logs/login`);
     await expect(page.getByRole('heading', { name: /Login Logs|登录日志/ })).toBeVisible();
     await expect(page.getByText('Alice Chen').first()).toBeVisible();
@@ -683,7 +683,7 @@ test.describe('management console skeleton', () => {
   });
 
   test('loads the access logs from the mock api', async ({ page }) => {
-    await signInThroughSso(page);
+    await signInThroughOAuth(page);
     await page.goto(`${baseUrl}/logs/access`);
     await expect(page.getByRole('heading', { name: /Access Logs|访问日志/ })).toBeVisible();
     await expect(page.getByText('Order Center').first()).toBeVisible();
@@ -691,7 +691,7 @@ test.describe('management console skeleton', () => {
   });
 
   test('loads the synchronizer logs from the mock api', async ({ page }) => {
-    await signInThroughSso(page);
+    await signInThroughOAuth(page);
     await page.goto(`${baseUrl}/logs/synchronizer`);
     await expect(page.getByRole('heading', { name: /Synchronizer Logs|同步器日志/ })).toBeVisible();
     await expect(page.getByText('LDAP 研发目录同步').first()).toBeVisible();
@@ -704,7 +704,7 @@ test.describe('management console skeleton', () => {
   });
 
   test('loads the connector logs from the mock api', async ({ page }) => {
-    await signInThroughSso(page);
+    await signInThroughOAuth(page);
     await page.goto(`${baseUrl}/logs/connector`);
     await expect(page.getByRole('heading', { name: /Connector Logs|连接器日志/ })).toBeVisible();
     await expect(page.getByText('HR 系统连接器').first()).toBeVisible();
@@ -717,7 +717,7 @@ test.describe('management console skeleton', () => {
   });
 
   test('loads the system logs and opens the detail dialog', async ({ page }) => {
-    await signInThroughSso(page);
+    await signInThroughOAuth(page);
     await page.goto(`${baseUrl}/logs/system`);
     await expect(page.getByRole('heading', { name: /System Logs|系统日志/ })).toBeVisible();
     await expect(page.getByText('Alice Chen[alice]').first()).toBeVisible();
@@ -734,7 +734,7 @@ test.describe('management console skeleton', () => {
   });
 
   test('loads the institution settings from the mock api', async ({ page }) => {
-    await signInThroughSso(page);
+    await signInThroughOAuth(page);
     await page.goto(`${baseUrl}/settings`);
     await expect(
       page.getByRole('heading', { name: /Institution Settings|机构配置/ })
@@ -748,7 +748,7 @@ test.describe('management console skeleton', () => {
   });
 
   test('does not expose the storage settings entry', async ({ page }) => {
-    await signInThroughSso(page);
+    await signInThroughOAuth(page);
     const sidebar = page.locator('[data-sidebar="sidebar"]');
     await expect(sidebar.getByRole('link', { name: /Storage|存储/ })).toHaveCount(0);
 
@@ -761,7 +761,7 @@ test.describe('management console skeleton', () => {
 
   test('opens the sidebar navigation on a narrow viewport', async ({ page }) => {
     await page.setViewportSize({ width: 390, height: 844 });
-    await signInThroughSso(page);
+    await signInThroughOAuth(page);
 
     await expect(page.getByRole('dialog')).toHaveCount(0);
     await page.getByRole('button', { name: 'Open navigation' }).click();

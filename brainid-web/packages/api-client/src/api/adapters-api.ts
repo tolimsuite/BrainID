@@ -38,6 +38,7 @@ export const AdaptersApiAxiosParamCreator = function (configuration?: Configurat
     return {
         /**
          *
+         * @summary 删除适配器
          * @param {Array<string>} ids
          * @param {UserInfo} currentUser
          * @param {*} [options] Override http request option.
@@ -59,6 +60,10 @@ export const AdaptersApiAxiosParamCreator = function (configuration?: Configurat
             const localVarRequestOptions = { method: 'DELETE', ...baseOptions, ...options};
             const localVarHeaderParameter = {} as any;
             const localVarQueryParameter = {} as any;
+
+            // authentication bearerAuth required
+            // http bearer authentication required
+            await setBearerAuthToObject(localVarHeaderParameter, configuration)
 
             if (ids) {
                 localVarQueryParameter['ids'] = ids;
@@ -87,6 +92,7 @@ export const AdaptersApiAxiosParamCreator = function (configuration?: Configurat
         },
         /**
          *
+         * @summary 分页查询适配器
          * @param {AdapterQuery} query
          * @param {*} [options] Override http request option.
          * @throws {RequiredError}
@@ -105,6 +111,10 @@ export const AdaptersApiAxiosParamCreator = function (configuration?: Configurat
             const localVarRequestOptions = { method: 'GET', ...baseOptions, ...options};
             const localVarHeaderParameter = {} as any;
             const localVarQueryParameter = {} as any;
+
+            // authentication bearerAuth required
+            // http bearer authentication required
+            await setBearerAuthToObject(localVarHeaderParameter, configuration)
 
             if (query !== undefined) {
                 if (typeof query === 'object' && query !== null && !Array.isArray(query)) {
@@ -129,6 +139,7 @@ export const AdaptersApiAxiosParamCreator = function (configuration?: Configurat
         },
         /**
          *
+         * @summary 获取适配器详情
          * @param {string} id
          * @param {*} [options] Override http request option.
          * @throws {RequiredError}
@@ -149,6 +160,10 @@ export const AdaptersApiAxiosParamCreator = function (configuration?: Configurat
             const localVarHeaderParameter = {} as any;
             const localVarQueryParameter = {} as any;
 
+            // authentication bearerAuth required
+            // http bearer authentication required
+            await setBearerAuthToObject(localVarHeaderParameter, configuration)
+
             localVarHeaderParameter['Accept'] = 'application/json';
 
             setSearchParams(localVarUrlObj, localVarQueryParameter);
@@ -162,6 +177,7 @@ export const AdaptersApiAxiosParamCreator = function (configuration?: Configurat
         },
         /**
          *
+         * @summary 检查适配器是否存在
          * @param {AdapterQuery} query
          * @param {UserInfo} currentUser
          * @param {*} [options] Override http request option.
@@ -183,6 +199,10 @@ export const AdaptersApiAxiosParamCreator = function (configuration?: Configurat
             const localVarRequestOptions = { method: 'GET', ...baseOptions, ...options};
             const localVarHeaderParameter = {} as any;
             const localVarQueryParameter = {} as any;
+
+            // authentication bearerAuth required
+            // http bearer authentication required
+            await setBearerAuthToObject(localVarHeaderParameter, configuration)
 
             if (query !== undefined) {
                 if (typeof query === 'object' && query !== null && !Array.isArray(query)) {
@@ -217,6 +237,7 @@ export const AdaptersApiAxiosParamCreator = function (configuration?: Configurat
         },
         /**
          *
+         * @summary 新增适配器
          * @param {UserInfo} currentUser
          * @param {AdapterDto} adapterDto
          * @param {*} [options] Override http request option.
@@ -238,6 +259,10 @@ export const AdaptersApiAxiosParamCreator = function (configuration?: Configurat
             const localVarRequestOptions = { method: 'POST', ...baseOptions, ...options};
             const localVarHeaderParameter = {} as any;
             const localVarQueryParameter = {} as any;
+
+            // authentication bearerAuth required
+            // http bearer authentication required
+            await setBearerAuthToObject(localVarHeaderParameter, configuration)
 
             if (currentUser !== undefined) {
                 if (typeof currentUser === 'object' && currentUser !== null && !Array.isArray(currentUser)) {
@@ -264,6 +289,7 @@ export const AdaptersApiAxiosParamCreator = function (configuration?: Configurat
         },
         /**
          *
+         * @summary 更新适配器
          * @param {UserInfo} currentUser
          * @param {AdapterDto} adapterDto
          * @param {*} [options] Override http request option.
@@ -285,6 +311,10 @@ export const AdaptersApiAxiosParamCreator = function (configuration?: Configurat
             const localVarRequestOptions = { method: 'PUT', ...baseOptions, ...options};
             const localVarHeaderParameter = {} as any;
             const localVarQueryParameter = {} as any;
+
+            // authentication bearerAuth required
+            // http bearer authentication required
+            await setBearerAuthToObject(localVarHeaderParameter, configuration)
 
             if (currentUser !== undefined) {
                 if (typeof currentUser === 'object' && currentUser !== null && !Array.isArray(currentUser)) {
@@ -320,6 +350,7 @@ export const AdaptersApiFp = function(configuration?: Configuration) {
     return {
         /**
          *
+         * @summary 删除适配器
          * @param {Array<string>} ids
          * @param {UserInfo} currentUser
          * @param {*} [options] Override http request option.
@@ -333,6 +364,7 @@ export const AdaptersApiFp = function(configuration?: Configuration) {
         },
         /**
          *
+         * @summary 分页查询适配器
          * @param {AdapterQuery} query
          * @param {*} [options] Override http request option.
          * @throws {RequiredError}
@@ -345,6 +377,7 @@ export const AdaptersApiFp = function(configuration?: Configuration) {
         },
         /**
          *
+         * @summary 获取适配器详情
          * @param {string} id
          * @param {*} [options] Override http request option.
          * @throws {RequiredError}
@@ -357,6 +390,7 @@ export const AdaptersApiFp = function(configuration?: Configuration) {
         },
         /**
          *
+         * @summary 检查适配器是否存在
          * @param {AdapterQuery} query
          * @param {UserInfo} currentUser
          * @param {*} [options] Override http request option.
@@ -370,6 +404,7 @@ export const AdaptersApiFp = function(configuration?: Configuration) {
         },
         /**
          *
+         * @summary 新增适配器
          * @param {UserInfo} currentUser
          * @param {AdapterDto} adapterDto
          * @param {*} [options] Override http request option.
@@ -383,6 +418,7 @@ export const AdaptersApiFp = function(configuration?: Configuration) {
         },
         /**
          *
+         * @summary 更新适配器
          * @param {UserInfo} currentUser
          * @param {AdapterDto} adapterDto
          * @param {*} [options] Override http request option.
@@ -405,6 +441,7 @@ export const AdaptersApiFactory = function (configuration?: Configuration, baseP
     return {
         /**
          *
+         * @summary 删除适配器
          * @param {AdaptersApiDeleteConfigAdaptersDeleteRequest} requestParameters Request parameters.
          * @param {*} [options] Override http request option.
          * @throws {RequiredError}
@@ -414,6 +451,7 @@ export const AdaptersApiFactory = function (configuration?: Configuration, baseP
         },
         /**
          *
+         * @summary 分页查询适配器
          * @param {AdaptersApiGetConfigAdaptersFetchRequest} requestParameters Request parameters.
          * @param {*} [options] Override http request option.
          * @throws {RequiredError}
@@ -423,6 +461,7 @@ export const AdaptersApiFactory = function (configuration?: Configuration, baseP
         },
         /**
          *
+         * @summary 获取适配器详情
          * @param {AdaptersApiGetConfigAdaptersGetByIdRequest} requestParameters Request parameters.
          * @param {*} [options] Override http request option.
          * @throws {RequiredError}
@@ -432,6 +471,7 @@ export const AdaptersApiFactory = function (configuration?: Configuration, baseP
         },
         /**
          *
+         * @summary 检查适配器是否存在
          * @param {AdaptersApiGetConfigAdaptersQueryRequest} requestParameters Request parameters.
          * @param {*} [options] Override http request option.
          * @throws {RequiredError}
@@ -441,6 +481,7 @@ export const AdaptersApiFactory = function (configuration?: Configuration, baseP
         },
         /**
          *
+         * @summary 新增适配器
          * @param {AdaptersApiPostConfigAdaptersAddRequest} requestParameters Request parameters.
          * @param {*} [options] Override http request option.
          * @throws {RequiredError}
@@ -450,6 +491,7 @@ export const AdaptersApiFactory = function (configuration?: Configuration, baseP
         },
         /**
          *
+         * @summary 更新适配器
          * @param {AdaptersApiPutConfigAdaptersUpdateRequest} requestParameters Request parameters.
          * @param {*} [options] Override http request option.
          * @throws {RequiredError}
@@ -516,6 +558,7 @@ export interface AdaptersApiPutConfigAdaptersUpdateRequest {
 export class AdaptersApi extends BaseAPI {
     /**
      *
+     * @summary 删除适配器
      * @param {AdaptersApiDeleteConfigAdaptersDeleteRequest} requestParameters Request parameters.
      * @param {*} [options] Override http request option.
      * @throws {RequiredError}
@@ -526,6 +569,7 @@ export class AdaptersApi extends BaseAPI {
 
     /**
      *
+     * @summary 分页查询适配器
      * @param {AdaptersApiGetConfigAdaptersFetchRequest} requestParameters Request parameters.
      * @param {*} [options] Override http request option.
      * @throws {RequiredError}
@@ -536,6 +580,7 @@ export class AdaptersApi extends BaseAPI {
 
     /**
      *
+     * @summary 获取适配器详情
      * @param {AdaptersApiGetConfigAdaptersGetByIdRequest} requestParameters Request parameters.
      * @param {*} [options] Override http request option.
      * @throws {RequiredError}
@@ -546,6 +591,7 @@ export class AdaptersApi extends BaseAPI {
 
     /**
      *
+     * @summary 检查适配器是否存在
      * @param {AdaptersApiGetConfigAdaptersQueryRequest} requestParameters Request parameters.
      * @param {*} [options] Override http request option.
      * @throws {RequiredError}
@@ -556,6 +602,7 @@ export class AdaptersApi extends BaseAPI {
 
     /**
      *
+     * @summary 新增适配器
      * @param {AdaptersApiPostConfigAdaptersAddRequest} requestParameters Request parameters.
      * @param {*} [options] Override http request option.
      * @throws {RequiredError}
@@ -566,6 +613,7 @@ export class AdaptersApi extends BaseAPI {
 
     /**
      *
+     * @summary 更新适配器
      * @param {AdaptersApiPutConfigAdaptersUpdateRequest} requestParameters Request parameters.
      * @param {*} [options] Override http request option.
      * @throws {RequiredError}

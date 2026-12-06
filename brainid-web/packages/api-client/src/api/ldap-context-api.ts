@@ -36,6 +36,7 @@ export const LdapContextApiAxiosParamCreator = function (configuration?: Configu
     return {
         /**
          *
+         * @summary 获取 LDAP 配置
          * @param {UserInfo} currentUser
          * @param {*} [options] Override http request option.
          * @throws {RequiredError}
@@ -55,6 +56,10 @@ export const LdapContextApiAxiosParamCreator = function (configuration?: Configu
             const localVarHeaderParameter = {} as any;
             const localVarQueryParameter = {} as any;
 
+            // authentication bearerAuth required
+            // http bearer authentication required
+            await setBearerAuthToObject(localVarHeaderParameter, configuration)
+
             if (currentUser !== undefined) {
                 if (typeof currentUser === 'object' && currentUser !== null && !Array.isArray(currentUser)) {
                     for (const [key, value] of Object.entries(currentUser)) {
@@ -78,6 +83,7 @@ export const LdapContextApiAxiosParamCreator = function (configuration?: Configu
         },
         /**
          *
+         * @summary 测试 LDAP 连接
          * @param {UserInfo} currentUser
          * @param {*} [options] Override http request option.
          * @throws {RequiredError}
@@ -97,6 +103,10 @@ export const LdapContextApiAxiosParamCreator = function (configuration?: Configu
             const localVarHeaderParameter = {} as any;
             const localVarQueryParameter = {} as any;
 
+            // authentication bearerAuth required
+            // http bearer authentication required
+            await setBearerAuthToObject(localVarHeaderParameter, configuration)
+
             if (currentUser !== undefined) {
                 if (typeof currentUser === 'object' && currentUser !== null && !Array.isArray(currentUser)) {
                     for (const [key, value] of Object.entries(currentUser)) {
@@ -120,6 +130,7 @@ export const LdapContextApiAxiosParamCreator = function (configuration?: Configu
         },
         /**
          *
+         * @summary 更新 LDAP 配置
          * @param {UserInfo} currentUser
          * @param {LdapContext} ldapContext
          * @param {*} [options] Override http request option.
@@ -141,6 +152,10 @@ export const LdapContextApiAxiosParamCreator = function (configuration?: Configu
             const localVarRequestOptions = { method: 'PUT', ...baseOptions, ...options};
             const localVarHeaderParameter = {} as any;
             const localVarQueryParameter = {} as any;
+
+            // authentication bearerAuth required
+            // http bearer authentication required
+            await setBearerAuthToObject(localVarHeaderParameter, configuration)
 
             if (currentUser !== undefined) {
                 if (typeof currentUser === 'object' && currentUser !== null && !Array.isArray(currentUser)) {
@@ -176,6 +191,7 @@ export const LdapContextApiFp = function(configuration?: Configuration) {
     return {
         /**
          *
+         * @summary 获取 LDAP 配置
          * @param {UserInfo} currentUser
          * @param {*} [options] Override http request option.
          * @throws {RequiredError}
@@ -188,6 +204,7 @@ export const LdapContextApiFp = function(configuration?: Configuration) {
         },
         /**
          *
+         * @summary 测试 LDAP 连接
          * @param {UserInfo} currentUser
          * @param {*} [options] Override http request option.
          * @throws {RequiredError}
@@ -200,6 +217,7 @@ export const LdapContextApiFp = function(configuration?: Configuration) {
         },
         /**
          *
+         * @summary 更新 LDAP 配置
          * @param {UserInfo} currentUser
          * @param {LdapContext} ldapContext
          * @param {*} [options] Override http request option.
@@ -222,6 +240,7 @@ export const LdapContextApiFactory = function (configuration?: Configuration, ba
     return {
         /**
          *
+         * @summary 获取 LDAP 配置
          * @param {LdapContextApiGetConfigLdapcontextGetRequest} requestParameters Request parameters.
          * @param {*} [options] Override http request option.
          * @throws {RequiredError}
@@ -231,6 +250,7 @@ export const LdapContextApiFactory = function (configuration?: Configuration, ba
         },
         /**
          *
+         * @summary 测试 LDAP 连接
          * @param {LdapContextApiPostConfigLdapcontextTestRequest} requestParameters Request parameters.
          * @param {*} [options] Override http request option.
          * @throws {RequiredError}
@@ -240,6 +260,7 @@ export const LdapContextApiFactory = function (configuration?: Configuration, ba
         },
         /**
          *
+         * @summary 更新 LDAP 配置
          * @param {LdapContextApiPutConfigLdapcontextUpdateRequest} requestParameters Request parameters.
          * @param {*} [options] Override http request option.
          * @throws {RequiredError}
@@ -279,6 +300,7 @@ export interface LdapContextApiPutConfigLdapcontextUpdateRequest {
 export class LdapContextApi extends BaseAPI {
     /**
      *
+     * @summary 获取 LDAP 配置
      * @param {LdapContextApiGetConfigLdapcontextGetRequest} requestParameters Request parameters.
      * @param {*} [options] Override http request option.
      * @throws {RequiredError}
@@ -289,6 +311,7 @@ export class LdapContextApi extends BaseAPI {
 
     /**
      *
+     * @summary 测试 LDAP 连接
      * @param {LdapContextApiPostConfigLdapcontextTestRequest} requestParameters Request parameters.
      * @param {*} [options] Override http request option.
      * @throws {RequiredError}
@@ -299,6 +322,7 @@ export class LdapContextApi extends BaseAPI {
 
     /**
      *
+     * @summary 更新 LDAP 配置
      * @param {LdapContextApiPutConfigLdapcontextUpdateRequest} requestParameters Request parameters.
      * @param {*} [options] Override http request option.
      * @throws {RequiredError}

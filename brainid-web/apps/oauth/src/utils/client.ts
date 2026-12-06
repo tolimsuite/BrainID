@@ -1,3 +1,3 @@
-import { createSsoAuthenticationClient } from '@brainid/authentication';
+import { createOAuthAuthenticationClient } from '@brainid/authentication';
 
-export const authClient = createSsoAuthenticationClient();
+export const authClient = createOAuthAuthenticationClient();

@@ -24,6 +24,8 @@ import { BASE_PATH, COLLECTION_FORMATS, type RequestArgs, BaseAPI, RequiredError
 // @ts-ignore
 import type { ApiEnvelopeGroupView } from '../models';
 // @ts-ignore
+import type { ApiEnvelopeListGroupTreeNode } from '../models';
+// @ts-ignore
 import type { ApiEnvelopePageResultGroupView } from '../models';
 // @ts-ignore
 import type { ApiEnvelopeVoid } from '../models';
@@ -40,6 +42,7 @@ export const GroupsApiAxiosParamCreator = function (configuration?: Configuratio
     return {
         /**
          *
+         * @summary 删除用户组
          * @param {Array<string>} ids
          * @param {UserInfo} currentUser
          * @param {*} [options] Override http request option.
@@ -61,6 +64,10 @@ export const GroupsApiAxiosParamCreator = function (configuration?: Configuratio
             const localVarRequestOptions = { method: 'DELETE', ...baseOptions, ...options};
             const localVarHeaderParameter = {} as any;
             const localVarQueryParameter = {} as any;
+
+            // authentication bearerAuth required
+            // http bearer authentication required
+            await setBearerAuthToObject(localVarHeaderParameter, configuration)
 
             if (ids) {
                 localVarQueryParameter['ids'] = ids;
@@ -89,6 +96,7 @@ export const GroupsApiAxiosParamCreator = function (configuration?: Configuratio
         },
         /**
          *
+         * @summary 分页查询用户组
          * @param {GroupQuery} query
          * @param {UserInfo} currentUser
          * @param {*} [options] Override http request option.
@@ -110,6 +118,10 @@ export const GroupsApiAxiosParamCreator = function (configuration?: Configuratio
             const localVarRequestOptions = { method: 'GET', ...baseOptions, ...options};
             const localVarHeaderParameter = {} as any;
             const localVarQueryParameter = {} as any;
+
+            // authentication bearerAuth required
+            // http bearer authentication required
+            await setBearerAuthToObject(localVarHeaderParameter, configuration)
 
             if (query !== undefined) {
                 if (typeof query === 'object' && query !== null && !Array.isArray(query)) {
@@ -144,6 +156,7 @@ export const GroupsApiAxiosParamCreator = function (configuration?: Configuratio
         },
         /**
          *
+         * @summary 获取用户组详情
          * @param {string} id
          * @param {UserInfo} currentUser
          * @param {*} [options] Override http request option.
@@ -167,6 +180,10 @@ export const GroupsApiAxiosParamCreator = function (configuration?: Configuratio
             const localVarHeaderParameter = {} as any;
             const localVarQueryParameter = {} as any;
 
+            // authentication bearerAuth required
+            // http bearer authentication required
+            await setBearerAuthToObject(localVarHeaderParameter, configuration)
+
             if (currentUser !== undefined) {
                 if (typeof currentUser === 'object' && currentUser !== null && !Array.isArray(currentUser)) {
                     for (const [key, value] of Object.entries(currentUser)) {
@@ -190,6 +207,7 @@ export const GroupsApiAxiosParamCreator = function (configuration?: Configuratio
         },
         /**
          *
+         * @summary 检查用户组是否存在
          * @param {GroupQuery} query
          * @param {UserInfo} currentUser
          * @param {*} [options] Override http request option.
@@ -211,6 +229,10 @@ export const GroupsApiAxiosParamCreator = function (configuration?: Configuratio
             const localVarRequestOptions = { method: 'GET', ...baseOptions, ...options};
             const localVarHeaderParameter = {} as any;
             const localVarQueryParameter = {} as any;
+
+            // authentication bearerAuth required
+            // http bearer authentication required
+            await setBearerAuthToObject(localVarHeaderParameter, configuration)
 
             if (query !== undefined) {
                 if (typeof query === 'object' && query !== null && !Array.isArray(query)) {
@@ -245,6 +267,54 @@ export const GroupsApiAxiosParamCreator = function (configuration?: Configuratio
         },
         /**
          *
+         * @summary 获取用户组树
+         * @param {UserInfo} currentUser
+         * @param {*} [options] Override http request option.
+         * @throws {RequiredError}
+         */
+        getAccessGroupsTreeEndpoint: async (currentUser: UserInfo, options: RawAxiosRequestConfig = {}): Promise<RequestArgs> => {
+            // verify required parameter 'currentUser' is not null or undefined
+            assertParamExists('getAccessGroupsTreeEndpoint', 'currentUser', currentUser)
+            const localVarPath = `/apis/brainid.tolim.cn/v1alpha1/access/groups/tree`;
+            // use dummy base URL string because the URL constructor only accepts absolute URLs.
+            const localVarUrlObj = new URL(localVarPath, DUMMY_BASE_URL);
+            let baseOptions;
+            if (configuration) {
+                baseOptions = configuration.baseOptions;
+            }
+
+            const localVarRequestOptions = { method: 'GET', ...baseOptions, ...options};
+            const localVarHeaderParameter = {} as any;
+            const localVarQueryParameter = {} as any;
+
+            // authentication bearerAuth required
+            // http bearer authentication required
+            await setBearerAuthToObject(localVarHeaderParameter, configuration)
+
+            if (currentUser !== undefined) {
+                if (typeof currentUser === 'object' && currentUser !== null && !Array.isArray(currentUser)) {
+                    for (const [key, value] of Object.entries(currentUser)) {
+                        localVarQueryParameter[key] = value;
+                    }
+                } else {
+                    localVarQueryParameter['currentUser'] = currentUser;
+                }
+            }
+
+            localVarHeaderParameter['Accept'] = 'application/json';
+
+            setSearchParams(localVarUrlObj, localVarQueryParameter);
+            let headersFromBaseOptions = baseOptions && baseOptions.headers ? baseOptions.headers : {};
+            localVarRequestOptions.headers = {...localVarHeaderParameter, ...headersFromBaseOptions, ...options.headers};
+
+            return {
+                url: toPathString(localVarUrlObj),
+                options: localVarRequestOptions,
+            };
+        },
+        /**
+         *
+         * @summary 新增用户组
          * @param {UserInfo} currentUser
          * @param {GroupView} groupView
          * @param {*} [options] Override http request option.
@@ -266,6 +336,10 @@ export const GroupsApiAxiosParamCreator = function (configuration?: Configuratio
             const localVarRequestOptions = { method: 'POST', ...baseOptions, ...options};
             const localVarHeaderParameter = {} as any;
             const localVarQueryParameter = {} as any;
+
+            // authentication bearerAuth required
+            // http bearer authentication required
+            await setBearerAuthToObject(localVarHeaderParameter, configuration)
 
             if (currentUser !== undefined) {
                 if (typeof currentUser === 'object' && currentUser !== null && !Array.isArray(currentUser)) {
@@ -292,6 +366,7 @@ export const GroupsApiAxiosParamCreator = function (configuration?: Configuratio
         },
         /**
          *
+         * @summary 更新用户组
          * @param {UserInfo} currentUser
          * @param {GroupView} groupView
          * @param {*} [options] Override http request option.
@@ -313,6 +388,10 @@ export const GroupsApiAxiosParamCreator = function (configuration?: Configuratio
             const localVarRequestOptions = { method: 'PUT', ...baseOptions, ...options};
             const localVarHeaderParameter = {} as any;
             const localVarQueryParameter = {} as any;
+
+            // authentication bearerAuth required
+            // http bearer authentication required
+            await setBearerAuthToObject(localVarHeaderParameter, configuration)
 
             if (currentUser !== undefined) {
                 if (typeof currentUser === 'object' && currentUser !== null && !Array.isArray(currentUser)) {
@@ -348,6 +427,7 @@ export const GroupsApiFp = function(configuration?: Configuration) {
     return {
         /**
          *
+         * @summary 删除用户组
          * @param {Array<string>} ids
          * @param {UserInfo} currentUser
          * @param {*} [options] Override http request option.
@@ -361,6 +441,7 @@ export const GroupsApiFp = function(configuration?: Configuration) {
         },
         /**
          *
+         * @summary 分页查询用户组
          * @param {GroupQuery} query
          * @param {UserInfo} currentUser
          * @param {*} [options] Override http request option.
@@ -374,6 +455,7 @@ export const GroupsApiFp = function(configuration?: Configuration) {
         },
         /**
          *
+         * @summary 获取用户组详情
          * @param {string} id
          * @param {UserInfo} currentUser
          * @param {*} [options] Override http request option.
@@ -387,6 +469,7 @@ export const GroupsApiFp = function(configuration?: Configuration) {
         },
         /**
          *
+         * @summary 检查用户组是否存在
          * @param {GroupQuery} query
          * @param {UserInfo} currentUser
          * @param {*} [options] Override http request option.
@@ -400,6 +483,20 @@ export const GroupsApiFp = function(configuration?: Configuration) {
         },
         /**
          *
+         * @summary 获取用户组树
+         * @param {UserInfo} currentUser
+         * @param {*} [options] Override http request option.
+         * @throws {RequiredError}
+         */
+        async getAccessGroupsTreeEndpoint(currentUser: UserInfo, options?: RawAxiosRequestConfig): Promise<(axios?: AxiosInstance, basePath?: string) => AxiosPromise<ApiEnvelopeListGroupTreeNode>> {
+            const localVarAxiosArgs = await localVarAxiosParamCreator.getAccessGroupsTreeEndpoint(currentUser, options);
+            const localVarOperationServerIndex = configuration?.serverIndex ?? 0;
+            const localVarOperationServerBasePath = operationServerMap['GroupsApi.getAccessGroupsTreeEndpoint']?.[localVarOperationServerIndex]?.url;
+            return (axios, basePath) => createRequestFunction(localVarAxiosArgs, globalAxios, BASE_PATH, configuration)(axios, localVarOperationServerBasePath || basePath);
+        },
+        /**
+         *
+         * @summary 新增用户组
          * @param {UserInfo} currentUser
          * @param {GroupView} groupView
          * @param {*} [options] Override http request option.
@@ -413,6 +510,7 @@ export const GroupsApiFp = function(configuration?: Configuration) {
         },
         /**
          *
+         * @summary 更新用户组
          * @param {UserInfo} currentUser
          * @param {GroupView} groupView
          * @param {*} [options] Override http request option.
@@ -435,6 +533,7 @@ export const GroupsApiFactory = function (configuration?: Configuration, basePat
     return {
         /**
          *
+         * @summary 删除用户组
          * @param {GroupsApiDeleteAccessGroupsDeleteEndpointRequest} requestParameters Request parameters.
          * @param {*} [options] Override http request option.
          * @throws {RequiredError}
@@ -444,6 +543,7 @@ export const GroupsApiFactory = function (configuration?: Configuration, basePat
         },
         /**
          *
+         * @summary 分页查询用户组
          * @param {GroupsApiGetAccessGroupsFetchEndpointRequest} requestParameters Request parameters.
          * @param {*} [options] Override http request option.
          * @throws {RequiredError}
@@ -453,6 +553,7 @@ export const GroupsApiFactory = function (configuration?: Configuration, basePat
         },
         /**
          *
+         * @summary 获取用户组详情
          * @param {GroupsApiGetAccessGroupsGetByIdEndpointRequest} requestParameters Request parameters.
          * @param {*} [options] Override http request option.
          * @throws {RequiredError}
@@ -462,6 +563,7 @@ export const GroupsApiFactory = function (configuration?: Configuration, basePat
         },
         /**
          *
+         * @summary 检查用户组是否存在
          * @param {GroupsApiGetAccessGroupsQueryEndpointRequest} requestParameters Request parameters.
          * @param {*} [options] Override http request option.
          * @throws {RequiredError}
@@ -471,6 +573,17 @@ export const GroupsApiFactory = function (configuration?: Configuration, basePat
         },
         /**
          *
+         * @summary 获取用户组树
+         * @param {GroupsApiGetAccessGroupsTreeEndpointRequest} requestParameters Request parameters.
+         * @param {*} [options] Override http request option.
+         * @throws {RequiredError}
+         */
+        getAccessGroupsTreeEndpoint(requestParameters: GroupsApiGetAccessGroupsTreeEndpointRequest, options?: RawAxiosRequestConfig): AxiosPromise<ApiEnvelopeListGroupTreeNode> {
+            return localVarFp.getAccessGroupsTreeEndpoint(requestParameters.currentUser, options).then((request) => request(axios, basePath));
+        },
+        /**
+         *
+         * @summary 新增用户组
          * @param {GroupsApiPostAccessGroupsAddEndpointRequest} requestParameters Request parameters.
          * @param {*} [options] Override http request option.
          * @throws {RequiredError}
@@ -480,6 +593,7 @@ export const GroupsApiFactory = function (configuration?: Configuration, basePat
         },
         /**
          *
+         * @summary 更新用户组
          * @param {GroupsApiPutAccessGroupsUpdateEndpointRequest} requestParameters Request parameters.
          * @param {*} [options] Override http request option.
          * @throws {RequiredError}
@@ -527,6 +641,13 @@ export interface GroupsApiGetAccessGroupsQueryEndpointRequest {
 }
 
 /**
+ * Request parameters for getAccessGroupsTreeEndpoint operation in GroupsApi.
+ */
+export interface GroupsApiGetAccessGroupsTreeEndpointRequest {
+    readonly currentUser: UserInfo
+}
+
+/**
  * Request parameters for postAccessGroupsAddEndpoint operation in GroupsApi.
  */
 export interface GroupsApiPostAccessGroupsAddEndpointRequest {
@@ -550,6 +671,7 @@ export interface GroupsApiPutAccessGroupsUpdateEndpointRequest {
 export class GroupsApi extends BaseAPI {
     /**
      *
+     * @summary 删除用户组
      * @param {GroupsApiDeleteAccessGroupsDeleteEndpointRequest} requestParameters Request parameters.
      * @param {*} [options] Override http request option.
      * @throws {RequiredError}
@@ -560,6 +682,7 @@ export class GroupsApi extends BaseAPI {
 
     /**
      *
+     * @summary 分页查询用户组
      * @param {GroupsApiGetAccessGroupsFetchEndpointRequest} requestParameters Request parameters.
      * @param {*} [options] Override http request option.
      * @throws {RequiredError}
@@ -570,6 +693,7 @@ export class GroupsApi extends BaseAPI {
 
     /**
      *
+     * @summary 获取用户组详情
      * @param {GroupsApiGetAccessGroupsGetByIdEndpointRequest} requestParameters Request parameters.
      * @param {*} [options] Override http request option.
      * @throws {RequiredError}
@@ -580,6 +704,7 @@ export class GroupsApi extends BaseAPI {
 
     /**
      *
+     * @summary 检查用户组是否存在
      * @param {GroupsApiGetAccessGroupsQueryEndpointRequest} requestParameters Request parameters.
      * @param {*} [options] Override http request option.
      * @throws {RequiredError}
@@ -590,6 +715,18 @@ export class GroupsApi extends BaseAPI {
 
     /**
      *
+     * @summary 获取用户组树
+     * @param {GroupsApiGetAccessGroupsTreeEndpointRequest} requestParameters Request parameters.
+     * @param {*} [options] Override http request option.
+     * @throws {RequiredError}
+     */
+    public getAccessGroupsTreeEndpoint(requestParameters: GroupsApiGetAccessGroupsTreeEndpointRequest, options?: RawAxiosRequestConfig) {
+        return GroupsApiFp(this.configuration).getAccessGroupsTreeEndpoint(requestParameters.currentUser, options).then((request) => request(this.axios, this.basePath));
+    }
+
+    /**
+     *
+     * @summary 新增用户组
      * @param {GroupsApiPostAccessGroupsAddEndpointRequest} requestParameters Request parameters.
      * @param {*} [options] Override http request option.
      * @throws {RequiredError}
@@ -600,6 +737,7 @@ export class GroupsApi extends BaseAPI {
 
     /**
      *
+     * @summary 更新用户组
      * @param {GroupsApiPutAccessGroupsUpdateEndpointRequest} requestParameters Request parameters.
      * @param {*} [options] Override http request option.
      * @throws {RequiredError}

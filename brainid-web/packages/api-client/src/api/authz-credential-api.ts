@@ -34,6 +34,7 @@ export const AuthzCredentialApiAxiosParamCreator = function (configuration?: Con
     return {
         /**
          *
+         * @summary 查询应用授权凭证
          * @param {string} appId
          * @param {UserInfo} currentUser
          * @param {*} [options] Override http request option.
@@ -80,6 +81,7 @@ export const AuthzCredentialApiAxiosParamCreator = function (configuration?: Con
         },
         /**
          *
+         * @summary 更新应用授权凭证
          * @param {UserInfo} currentUser
          * @param {Accounts} accounts
          * @param {*} [options] Override http request option.
@@ -136,6 +138,7 @@ export const AuthzCredentialApiFp = function(configuration?: Configuration) {
     return {
         /**
          *
+         * @summary 查询应用授权凭证
          * @param {string} appId
          * @param {UserInfo} currentUser
          * @param {*} [options] Override http request option.
@@ -149,6 +152,7 @@ export const AuthzCredentialApiFp = function(configuration?: Configuration) {
         },
         /**
          *
+         * @summary 更新应用授权凭证
          * @param {UserInfo} currentUser
          * @param {Accounts} accounts
          * @param {*} [options] Override http request option.
@@ -171,6 +175,7 @@ export const AuthzCredentialApiFactory = function (configuration?: Configuration
     return {
         /**
          *
+         * @summary 查询应用授权凭证
          * @param {AuthzCredentialApiAuthorizeCredentialGetRequest} requestParameters Request parameters.
          * @param {*} [options] Override http request option.
          * @throws {RequiredError}
@@ -180,6 +185,7 @@ export const AuthzCredentialApiFactory = function (configuration?: Configuration
         },
         /**
          *
+         * @summary 更新应用授权凭证
          * @param {AuthzCredentialApiAuthorizeCredentialUpdateRequest} requestParameters Request parameters.
          * @param {*} [options] Override http request option.
          * @throws {RequiredError}
@@ -214,6 +220,7 @@ export interface AuthzCredentialApiAuthorizeCredentialUpdateRequest {
 export class AuthzCredentialApi extends BaseAPI {
     /**
      *
+     * @summary 查询应用授权凭证
      * @param {AuthzCredentialApiAuthorizeCredentialGetRequest} requestParameters Request parameters.
      * @param {*} [options] Override http request option.
      * @throws {RequiredError}
@@ -224,6 +231,7 @@ export class AuthzCredentialApi extends BaseAPI {
 
     /**
      *
+     * @summary 更新应用授权凭证
      * @param {AuthzCredentialApiAuthorizeCredentialUpdateRequest} requestParameters Request parameters.
      * @param {*} [options] Override http request option.
      * @throws {RequiredError}

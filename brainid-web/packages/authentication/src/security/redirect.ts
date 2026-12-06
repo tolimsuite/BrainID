@@ -4,10 +4,10 @@ function defaultBaseUrl(): string {
     : 'http://localhost';
 }
 
-const SSO_SELF_ROUTE_PREFIXES = ['/login', '/logout', '/error', '/passport/callback'];
+const OAUTH_SELF_ROUTE_PREFIXES = ['/login', '/logout', '/error', '/passport/callback'];
 
-export function isSsoSelfRoutePath(pathname: string): boolean {
-  return SSO_SELF_ROUTE_PREFIXES.some(
+export function isOAuthSelfRoutePath(pathname: string): boolean {
+  return OAUTH_SELF_ROUTE_PREFIXES.some(
     (route) => pathname === route || pathname.startsWith(`${route}/`)
   );
 }
@@ -23,7 +23,7 @@ export function isAllowedRedirectUri(
     if (url.protocol !== 'http:' && url.protocol !== 'https:') {
       return false;
     }
-    if (url.origin === base.origin && isSsoSelfRoutePath(url.pathname)) {
+    if (url.origin === base.origin && isOAuthSelfRoutePath(url.pathname)) {
       return false;
     }
     return url.origin === base.origin || allowedOrigins.includes(url.origin);

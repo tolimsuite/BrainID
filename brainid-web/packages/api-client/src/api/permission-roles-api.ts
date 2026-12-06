@@ -36,6 +36,7 @@ export const PermissionRolesApiAxiosParamCreator = function (configuration?: Con
     return {
         /**
          *
+         * @summary 查询角色已分配的权限
          * @param {PermissionRoleRequest} request
          * @param {UserInfo} currentUser
          * @param {*} [options] Override http request option.
@@ -57,6 +58,10 @@ export const PermissionRolesApiAxiosParamCreator = function (configuration?: Con
             const localVarRequestOptions = { method: 'GET', ...baseOptions, ...options};
             const localVarHeaderParameter = {} as any;
             const localVarQueryParameter = {} as any;
+
+            // authentication bearerAuth required
+            // http bearer authentication required
+            await setBearerAuthToObject(localVarHeaderParameter, configuration)
 
             if (request !== undefined) {
                 if (typeof request === 'object' && request !== null && !Array.isArray(request)) {
@@ -91,6 +96,7 @@ export const PermissionRolesApiAxiosParamCreator = function (configuration?: Con
         },
         /**
          *
+         * @summary 更新角色权限
          * @param {UserInfo} currentUser
          * @param {PermissionRoleRequest} permissionRoleRequest
          * @param {*} [options] Override http request option.
@@ -112,6 +118,10 @@ export const PermissionRolesApiAxiosParamCreator = function (configuration?: Con
             const localVarRequestOptions = { method: 'PUT', ...baseOptions, ...options};
             const localVarHeaderParameter = {} as any;
             const localVarQueryParameter = {} as any;
+
+            // authentication bearerAuth required
+            // http bearer authentication required
+            await setBearerAuthToObject(localVarHeaderParameter, configuration)
 
             if (currentUser !== undefined) {
                 if (typeof currentUser === 'object' && currentUser !== null && !Array.isArray(currentUser)) {
@@ -147,6 +157,7 @@ export const PermissionRolesApiFp = function(configuration?: Configuration) {
     return {
         /**
          *
+         * @summary 查询角色已分配的权限
          * @param {PermissionRoleRequest} request
          * @param {UserInfo} currentUser
          * @param {*} [options] Override http request option.
@@ -160,6 +171,7 @@ export const PermissionRolesApiFp = function(configuration?: Configuration) {
         },
         /**
          *
+         * @summary 更新角色权限
          * @param {UserInfo} currentUser
          * @param {PermissionRoleRequest} permissionRoleRequest
          * @param {*} [options] Override http request option.
@@ -182,6 +194,7 @@ export const PermissionRolesApiFactory = function (configuration?: Configuration
     return {
         /**
          *
+         * @summary 查询角色已分配的权限
          * @param {PermissionRolesApiGetPermissionsPermissionRoleGetRequest} requestParameters Request parameters.
          * @param {*} [options] Override http request option.
          * @throws {RequiredError}
@@ -191,6 +204,7 @@ export const PermissionRolesApiFactory = function (configuration?: Configuration
         },
         /**
          *
+         * @summary 更新角色权限
          * @param {PermissionRolesApiPutPermissionsPermissionRoleUpdateRequest} requestParameters Request parameters.
          * @param {*} [options] Override http request option.
          * @throws {RequiredError}
@@ -225,6 +239,7 @@ export interface PermissionRolesApiPutPermissionsPermissionRoleUpdateRequest {
 export class PermissionRolesApi extends BaseAPI {
     /**
      *
+     * @summary 查询角色已分配的权限
      * @param {PermissionRolesApiGetPermissionsPermissionRoleGetRequest} requestParameters Request parameters.
      * @param {*} [options] Override http request option.
      * @throws {RequiredError}
@@ -235,6 +250,7 @@ export class PermissionRolesApi extends BaseAPI {
 
     /**
      *
+     * @summary 更新角色权限
      * @param {PermissionRolesApiPutPermissionsPermissionRoleUpdateRequest} requestParameters Request parameters.
      * @param {*} [options] Override http request option.
      * @throws {RequiredError}

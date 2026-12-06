@@ -8,7 +8,7 @@ export type PendingMfa = {
   rememberMe: boolean;
 };
 
-const PENDING_MFA_KEY = 'brainid.sso.pending-mfa';
+const PENDING_MFA_KEY = 'brainid.oauth.pending-mfa';
 
 function readPendingMfa(): PendingMfa | null {
   try {

@@ -6,7 +6,7 @@ The platform SDK is part of the root Gradle build and is published to a local Ma
 
 | Module | Purpose |
 |---|---|
-| `brainid-platform-sdk-sso` | OIDC client, PKCE, ID Token verification, SSO servlet filter |
+| `brainid-platform-sdk-oauth` | OIDC client, PKCE, ID Token verification, OAuth servlet filter |
 | `brainid-platform-sdk-spring` | Spring Boot auto-configuration and starter |
 
 ## Build and test
@@ -14,7 +14,7 @@ The platform SDK is part of the root Gradle build and is published to a local Ma
 From the repository root:
 
 ```bash
-./gradlew :brainid-platform:brainid-platform-sdk-sso:test
+./gradlew :brainid-platform:brainid-platform-sdk-oauth:test
 ./gradlew :brainid-platform:brainid-platform-sdk-spring:test
 ```
 
@@ -32,7 +32,7 @@ Configure the OIDC client and the filter paths:
 brainid:
   platform:
     enabled: true
-    discovery-uri: https://sso.example.com/apis/brainid.tolim.cn/v1alpha1/authz/oauth/v20/.well-known/openid-configuration
+    discovery-uri: https://oauth.example.com/apis/brainid.tolim.cn/v1alpha1/authz/oauth/v20/.well-known/openid-configuration
     client-id: order
     client-secret: ${BRAINID_CLIENT_SECRET}
     redirect-uri: https://app.example.com/brainid/callback

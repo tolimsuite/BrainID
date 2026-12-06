@@ -22,6 +22,8 @@ import { DUMMY_BASE_URL, assertParamExists, setApiKeyToObject, setBasicAuthToObj
 // @ts-ignore
 import { BASE_PATH, COLLECTION_FORMATS, type RequestArgs, BaseAPI, RequiredError, operationServerMap } from '../base';
 // @ts-ignore
+import type { ApiEnvelopeLong } from '../models';
+// @ts-ignore
 import type { ApiEnvelopePageResultRoleMemberView } from '../models';
 // @ts-ignore
 import type { ApiEnvelopePageResultRoleView } from '../models';
@@ -40,6 +42,7 @@ export const RoleMembersApiAxiosParamCreator = function (configuration?: Configu
     return {
         /**
          *
+         * @summary 删除角色成员
          * @param {Array<string>} ids
          * @param {UserInfo} currentUser
          * @param {*} [options] Override http request option.
@@ -61,6 +64,10 @@ export const RoleMembersApiAxiosParamCreator = function (configuration?: Configu
             const localVarRequestOptions = { method: 'DELETE', ...baseOptions, ...options};
             const localVarHeaderParameter = {} as any;
             const localVarQueryParameter = {} as any;
+
+            // authentication bearerAuth required
+            // http bearer authentication required
+            await setBearerAuthToObject(localVarHeaderParameter, configuration)
 
             if (ids) {
                 localVarQueryParameter['ids'] = ids;
@@ -89,6 +96,61 @@ export const RoleMembersApiAxiosParamCreator = function (configuration?: Configu
         },
         /**
          *
+         * @summary 统计角色成员数量
+         * @param {string} roleId
+         * @param {UserInfo} currentUser
+         * @param {*} [options] Override http request option.
+         * @throws {RequiredError}
+         */
+        getPermissionsRolemembersCount: async (roleId: string, currentUser: UserInfo, options: RawAxiosRequestConfig = {}): Promise<RequestArgs> => {
+            // verify required parameter 'roleId' is not null or undefined
+            assertParamExists('getPermissionsRolemembersCount', 'roleId', roleId)
+            // verify required parameter 'currentUser' is not null or undefined
+            assertParamExists('getPermissionsRolemembersCount', 'currentUser', currentUser)
+            const localVarPath = `/apis/brainid.tolim.cn/v1alpha1/permissions/rolemembers/count`;
+            // use dummy base URL string because the URL constructor only accepts absolute URLs.
+            const localVarUrlObj = new URL(localVarPath, DUMMY_BASE_URL);
+            let baseOptions;
+            if (configuration) {
+                baseOptions = configuration.baseOptions;
+            }
+
+            const localVarRequestOptions = { method: 'GET', ...baseOptions, ...options};
+            const localVarHeaderParameter = {} as any;
+            const localVarQueryParameter = {} as any;
+
+            // authentication bearerAuth required
+            // http bearer authentication required
+            await setBearerAuthToObject(localVarHeaderParameter, configuration)
+
+            if (roleId !== undefined) {
+                localVarQueryParameter['roleId'] = roleId;
+            }
+
+            if (currentUser !== undefined) {
+                if (typeof currentUser === 'object' && currentUser !== null && !Array.isArray(currentUser)) {
+                    for (const [key, value] of Object.entries(currentUser)) {
+                        localVarQueryParameter[key] = value;
+                    }
+                } else {
+                    localVarQueryParameter['currentUser'] = currentUser;
+                }
+            }
+
+            localVarHeaderParameter['Accept'] = '*/*';
+
+            setSearchParams(localVarUrlObj, localVarQueryParameter);
+            let headersFromBaseOptions = baseOptions && baseOptions.headers ? baseOptions.headers : {};
+            localVarRequestOptions.headers = {...localVarHeaderParameter, ...headersFromBaseOptions, ...options.headers};
+
+            return {
+                url: toPathString(localVarUrlObj),
+                options: localVarRequestOptions,
+            };
+        },
+        /**
+         *
+         * @summary 分页查询角色成员
          * @param {RoleMemberQuery} query
          * @param {UserInfo} currentUser
          * @param {*} [options] Override http request option.
@@ -111,6 +173,10 @@ export const RoleMembersApiAxiosParamCreator = function (configuration?: Configu
             const localVarHeaderParameter = {} as any;
             const localVarQueryParameter = {} as any;
 
+            // authentication bearerAuth required
+            // http bearer authentication required
+            await setBearerAuthToObject(localVarHeaderParameter, configuration)
+
             if (query !== undefined) {
                 if (typeof query === 'object' && query !== null && !Array.isArray(query)) {
                     for (const [key, value] of Object.entries(query)) {
@@ -144,6 +210,127 @@ export const RoleMembersApiAxiosParamCreator = function (configuration?: Configu
         },
         /**
          *
+         * @summary 分页查询角色内的用户组
+         * @param {RoleMemberQuery} query
+         * @param {UserInfo} currentUser
+         * @param {*} [options] Override http request option.
+         * @throws {RequiredError}
+         */
+        getPermissionsRolemembersGroupsInRole: async (query: RoleMemberQuery, currentUser: UserInfo, options: RawAxiosRequestConfig = {}): Promise<RequestArgs> => {
+            // verify required parameter 'query' is not null or undefined
+            assertParamExists('getPermissionsRolemembersGroupsInRole', 'query', query)
+            // verify required parameter 'currentUser' is not null or undefined
+            assertParamExists('getPermissionsRolemembersGroupsInRole', 'currentUser', currentUser)
+            const localVarPath = `/apis/brainid.tolim.cn/v1alpha1/permissions/rolemembers/groupsInRole`;
+            // use dummy base URL string because the URL constructor only accepts absolute URLs.
+            const localVarUrlObj = new URL(localVarPath, DUMMY_BASE_URL);
+            let baseOptions;
+            if (configuration) {
+                baseOptions = configuration.baseOptions;
+            }
+
+            const localVarRequestOptions = { method: 'GET', ...baseOptions, ...options};
+            const localVarHeaderParameter = {} as any;
+            const localVarQueryParameter = {} as any;
+
+            // authentication bearerAuth required
+            // http bearer authentication required
+            await setBearerAuthToObject(localVarHeaderParameter, configuration)
+
+            if (query !== undefined) {
+                if (typeof query === 'object' && query !== null && !Array.isArray(query)) {
+                    for (const [key, value] of Object.entries(query)) {
+                        localVarQueryParameter[key] = value;
+                    }
+                } else {
+                    localVarQueryParameter['query'] = query;
+                }
+            }
+
+            if (currentUser !== undefined) {
+                if (typeof currentUser === 'object' && currentUser !== null && !Array.isArray(currentUser)) {
+                    for (const [key, value] of Object.entries(currentUser)) {
+                        localVarQueryParameter[key] = value;
+                    }
+                } else {
+                    localVarQueryParameter['currentUser'] = currentUser;
+                }
+            }
+
+            localVarHeaderParameter['Accept'] = '*/*';
+
+            setSearchParams(localVarUrlObj, localVarQueryParameter);
+            let headersFromBaseOptions = baseOptions && baseOptions.headers ? baseOptions.headers : {};
+            localVarRequestOptions.headers = {...localVarHeaderParameter, ...headersFromBaseOptions, ...options.headers};
+
+            return {
+                url: toPathString(localVarUrlObj),
+                options: localVarRequestOptions,
+            };
+        },
+        /**
+         *
+         * @summary 分页查询未加入角色的用户组
+         * @param {RoleMemberQuery} query
+         * @param {UserInfo} currentUser
+         * @param {*} [options] Override http request option.
+         * @throws {RequiredError}
+         */
+        getPermissionsRolemembersGroupsNotInRole: async (query: RoleMemberQuery, currentUser: UserInfo, options: RawAxiosRequestConfig = {}): Promise<RequestArgs> => {
+            // verify required parameter 'query' is not null or undefined
+            assertParamExists('getPermissionsRolemembersGroupsNotInRole', 'query', query)
+            // verify required parameter 'currentUser' is not null or undefined
+            assertParamExists('getPermissionsRolemembersGroupsNotInRole', 'currentUser', currentUser)
+            const localVarPath = `/apis/brainid.tolim.cn/v1alpha1/permissions/rolemembers/groupsNotInRole`;
+            // use dummy base URL string because the URL constructor only accepts absolute URLs.
+            const localVarUrlObj = new URL(localVarPath, DUMMY_BASE_URL);
+            let baseOptions;
+            if (configuration) {
+                baseOptions = configuration.baseOptions;
+            }
+
+            const localVarRequestOptions = { method: 'GET', ...baseOptions, ...options};
+            const localVarHeaderParameter = {} as any;
+            const localVarQueryParameter = {} as any;
+
+            // authentication bearerAuth required
+            // http bearer authentication required
+            await setBearerAuthToObject(localVarHeaderParameter, configuration)
+
+            if (query !== undefined) {
+                if (typeof query === 'object' && query !== null && !Array.isArray(query)) {
+                    for (const [key, value] of Object.entries(query)) {
+                        localVarQueryParameter[key] = value;
+                    }
+                } else {
+                    localVarQueryParameter['query'] = query;
+                }
+            }
+
+            if (currentUser !== undefined) {
+                if (typeof currentUser === 'object' && currentUser !== null && !Array.isArray(currentUser)) {
+                    for (const [key, value] of Object.entries(currentUser)) {
+                        localVarQueryParameter[key] = value;
+                    }
+                } else {
+                    localVarQueryParameter['currentUser'] = currentUser;
+                }
+            }
+
+            localVarHeaderParameter['Accept'] = '*/*';
+
+            setSearchParams(localVarUrlObj, localVarQueryParameter);
+            let headersFromBaseOptions = baseOptions && baseOptions.headers ? baseOptions.headers : {};
+            localVarRequestOptions.headers = {...localVarHeaderParameter, ...headersFromBaseOptions, ...options.headers};
+
+            return {
+                url: toPathString(localVarUrlObj),
+                options: localVarRequestOptions,
+            };
+        },
+        /**
+         *
+         * @summary 分页查询角色内成员
          * @param {RoleMemberQuery} query
          * @param {UserInfo} currentUser
          * @param {*} [options] Override http request option.
@@ -166,6 +353,10 @@ export const RoleMembersApiAxiosParamCreator = function (configuration?: Configu
             const localVarHeaderParameter = {} as any;
             const localVarQueryParameter = {} as any;
 
+            // authentication bearerAuth required
+            // http bearer authentication required
+            await setBearerAuthToObject(localVarHeaderParameter, configuration)
+
             if (query !== undefined) {
                 if (typeof query === 'object' && query !== null && !Array.isArray(query)) {
                     for (const [key, value] of Object.entries(query)) {
@@ -199,6 +390,7 @@ export const RoleMembersApiAxiosParamCreator = function (configuration?: Configu
         },
         /**
          *
+         * @summary 分页查询未加入角色的成员
          * @param {RoleMemberQuery} query
          * @param {UserInfo} currentUser
          * @param {*} [options] Override http request option.
@@ -221,6 +413,10 @@ export const RoleMembersApiAxiosParamCreator = function (configuration?: Configu
             const localVarHeaderParameter = {} as any;
             const localVarQueryParameter = {} as any;
 
+            // authentication bearerAuth required
+            // http bearer authentication required
+            await setBearerAuthToObject(localVarHeaderParameter, configuration)
+
             if (query !== undefined) {
                 if (typeof query === 'object' && query !== null && !Array.isArray(query)) {
                     for (const [key, value] of Object.entries(query)) {
@@ -254,6 +450,7 @@ export const RoleMembersApiAxiosParamCreator = function (configuration?: Configu
         },
         /**
          *
+         * @summary 分页查询未加入角色的岗位
          * @param {RoleMemberQuery} query
          * @param {UserInfo} currentUser
          * @param {*} [options] Override http request option.
@@ -276,6 +473,10 @@ export const RoleMembersApiAxiosParamCreator = function (configuration?: Configu
             const localVarHeaderParameter = {} as any;
             const localVarQueryParameter = {} as any;
 
+            // authentication bearerAuth required
+            // http bearer authentication required
+            await setBearerAuthToObject(localVarHeaderParameter, configuration)
+
             if (query !== undefined) {
                 if (typeof query === 'object' && query !== null && !Array.isArray(query)) {
                     for (const [key, value] of Object.entries(query)) {
@@ -309,6 +510,7 @@ export const RoleMembersApiAxiosParamCreator = function (configuration?: Configu
         },
         /**
          *
+         * @summary 分页查询无成员的角色
          * @param {RoleMemberQuery} query
          * @param {UserInfo} currentUser
          * @param {*} [options] Override http request option.
@@ -331,6 +533,10 @@ export const RoleMembersApiAxiosParamCreator = function (configuration?: Configu
             const localVarHeaderParameter = {} as any;
             const localVarQueryParameter = {} as any;
 
+            // authentication bearerAuth required
+            // http bearer authentication required
+            await setBearerAuthToObject(localVarHeaderParameter, configuration)
+
             if (query !== undefined) {
                 if (typeof query === 'object' && query !== null && !Array.isArray(query)) {
                     for (const [key, value] of Object.entries(query)) {
@@ -364,6 +570,7 @@ export const RoleMembersApiAxiosParamCreator = function (configuration?: Configu
         },
         /**
          *
+         * @summary 添加角色成员
          * @param {UserInfo} currentUser
          * @param {RoleMemberRequest} roleMemberRequest
          * @param {*} [options] Override http request option.
@@ -385,6 +592,10 @@ export const RoleMembersApiAxiosParamCreator = function (configuration?: Configu
             const localVarRequestOptions = { method: 'POST', ...baseOptions, ...options};
             const localVarHeaderParameter = {} as any;
             const localVarQueryParameter = {} as any;
+
+            // authentication bearerAuth required
+            // http bearer authentication required
+            await setBearerAuthToObject(localVarHeaderParameter, configuration)
 
             if (currentUser !== undefined) {
                 if (typeof currentUser === 'object' && currentUser !== null && !Array.isArray(currentUser)) {
@@ -411,6 +622,7 @@ export const RoleMembersApiAxiosParamCreator = function (configuration?: Configu
         },
         /**
          *
+         * @summary 将成员加入多个角色
          * @param {UserInfo} currentUser
          * @param {RoleMemberRequest} roleMemberRequest
          * @param {*} [options] Override http request option.
@@ -432,6 +644,10 @@ export const RoleMembersApiAxiosParamCreator = function (configuration?: Configu
             const localVarRequestOptions = { method: 'POST', ...baseOptions, ...options};
             const localVarHeaderParameter = {} as any;
             const localVarQueryParameter = {} as any;
+
+            // authentication bearerAuth required
+            // http bearer authentication required
+            await setBearerAuthToObject(localVarHeaderParameter, configuration)
 
             if (currentUser !== undefined) {
                 if (typeof currentUser === 'object' && currentUser !== null && !Array.isArray(currentUser)) {
@@ -467,6 +683,7 @@ export const RoleMembersApiFp = function(configuration?: Configuration) {
     return {
         /**
          *
+         * @summary 删除角色成员
          * @param {Array<string>} ids
          * @param {UserInfo} currentUser
          * @param {*} [options] Override http request option.
@@ -480,6 +697,21 @@ export const RoleMembersApiFp = function(configuration?: Configuration) {
         },
         /**
          *
+         * @summary 统计角色成员数量
+         * @param {string} roleId
+         * @param {UserInfo} currentUser
+         * @param {*} [options] Override http request option.
+         * @throws {RequiredError}
+         */
+        async getPermissionsRolemembersCount(roleId: string, currentUser: UserInfo, options?: RawAxiosRequestConfig): Promise<(axios?: AxiosInstance, basePath?: string) => AxiosPromise<ApiEnvelopeLong>> {
+            const localVarAxiosArgs = await localVarAxiosParamCreator.getPermissionsRolemembersCount(roleId, currentUser, options);
+            const localVarOperationServerIndex = configuration?.serverIndex ?? 0;
+            const localVarOperationServerBasePath = operationServerMap['RoleMembersApi.getPermissionsRolemembersCount']?.[localVarOperationServerIndex]?.url;
+            return (axios, basePath) => createRequestFunction(localVarAxiosArgs, globalAxios, BASE_PATH, configuration)(axios, localVarOperationServerBasePath || basePath);
+        },
+        /**
+         *
+         * @summary 分页查询角色成员
          * @param {RoleMemberQuery} query
          * @param {UserInfo} currentUser
          * @param {*} [options] Override http request option.
@@ -493,6 +725,35 @@ export const RoleMembersApiFp = function(configuration?: Configuration) {
         },
         /**
          *
+         * @summary 分页查询角色内的用户组
+         * @param {RoleMemberQuery} query
+         * @param {UserInfo} currentUser
+         * @param {*} [options] Override http request option.
+         * @throws {RequiredError}
+         */
+        async getPermissionsRolemembersGroupsInRole(query: RoleMemberQuery, currentUser: UserInfo, options?: RawAxiosRequestConfig): Promise<(axios?: AxiosInstance, basePath?: string) => AxiosPromise<ApiEnvelopePageResultRoleMemberView>> {
+            const localVarAxiosArgs = await localVarAxiosParamCreator.getPermissionsRolemembersGroupsInRole(query, currentUser, options);
+            const localVarOperationServerIndex = configuration?.serverIndex ?? 0;
+            const localVarOperationServerBasePath = operationServerMap['RoleMembersApi.getPermissionsRolemembersGroupsInRole']?.[localVarOperationServerIndex]?.url;
+            return (axios, basePath) => createRequestFunction(localVarAxiosArgs, globalAxios, BASE_PATH, configuration)(axios, localVarOperationServerBasePath || basePath);
+        },
+        /**
+         *
+         * @summary 分页查询未加入角色的用户组
+         * @param {RoleMemberQuery} query
+         * @param {UserInfo} currentUser
+         * @param {*} [options] Override http request option.
+         * @throws {RequiredError}
+         */
+        async getPermissionsRolemembersGroupsNotInRole(query: RoleMemberQuery, currentUser: UserInfo, options?: RawAxiosRequestConfig): Promise<(axios?: AxiosInstance, basePath?: string) => AxiosPromise<ApiEnvelopePageResultRoleMemberView>> {
+            const localVarAxiosArgs = await localVarAxiosParamCreator.getPermissionsRolemembersGroupsNotInRole(query, currentUser, options);
+            const localVarOperationServerIndex = configuration?.serverIndex ?? 0;
+            const localVarOperationServerBasePath = operationServerMap['RoleMembersApi.getPermissionsRolemembersGroupsNotInRole']?.[localVarOperationServerIndex]?.url;
+            return (axios, basePath) => createRequestFunction(localVarAxiosArgs, globalAxios, BASE_PATH, configuration)(axios, localVarOperationServerBasePath || basePath);
+        },
+        /**
+         *
+         * @summary 分页查询角色内成员
          * @param {RoleMemberQuery} query
          * @param {UserInfo} currentUser
          * @param {*} [options] Override http request option.
@@ -506,6 +767,7 @@ export const RoleMembersApiFp = function(configuration?: Configuration) {
         },
         /**
          *
+         * @summary 分页查询未加入角色的成员
          * @param {RoleMemberQuery} query
          * @param {UserInfo} currentUser
          * @param {*} [options] Override http request option.
@@ -519,6 +781,7 @@ export const RoleMembersApiFp = function(configuration?: Configuration) {
         },
         /**
          *
+         * @summary 分页查询未加入角色的岗位
          * @param {RoleMemberQuery} query
          * @param {UserInfo} currentUser
          * @param {*} [options] Override http request option.
@@ -532,6 +795,7 @@ export const RoleMembersApiFp = function(configuration?: Configuration) {
         },
         /**
          *
+         * @summary 分页查询无成员的角色
          * @param {RoleMemberQuery} query
          * @param {UserInfo} currentUser
          * @param {*} [options] Override http request option.
@@ -545,6 +809,7 @@ export const RoleMembersApiFp = function(configuration?: Configuration) {
         },
         /**
          *
+         * @summary 添加角色成员
          * @param {UserInfo} currentUser
          * @param {RoleMemberRequest} roleMemberRequest
          * @param {*} [options] Override http request option.
@@ -558,6 +823,7 @@ export const RoleMembersApiFp = function(configuration?: Configuration) {
         },
         /**
          *
+         * @summary 将成员加入多个角色
          * @param {UserInfo} currentUser
          * @param {RoleMemberRequest} roleMemberRequest
          * @param {*} [options] Override http request option.
@@ -580,6 +846,7 @@ export const RoleMembersApiFactory = function (configuration?: Configuration, ba
     return {
         /**
          *
+         * @summary 删除角色成员
          * @param {RoleMembersApiDeletePermissionsRolemembersDeleteRequest} requestParameters Request parameters.
          * @param {*} [options] Override http request option.
          * @throws {RequiredError}
@@ -589,6 +856,17 @@ export const RoleMembersApiFactory = function (configuration?: Configuration, ba
         },
         /**
          *
+         * @summary 统计角色成员数量
+         * @param {RoleMembersApiGetPermissionsRolemembersCountRequest} requestParameters Request parameters.
+         * @param {*} [options] Override http request option.
+         * @throws {RequiredError}
+         */
+        getPermissionsRolemembersCount(requestParameters: RoleMembersApiGetPermissionsRolemembersCountRequest, options?: RawAxiosRequestConfig): AxiosPromise<ApiEnvelopeLong> {
+            return localVarFp.getPermissionsRolemembersCount(requestParameters.roleId, requestParameters.currentUser, options).then((request) => request(axios, basePath));
+        },
+        /**
+         *
+         * @summary 分页查询角色成员
          * @param {RoleMembersApiGetPermissionsRolemembersFetchRequest} requestParameters Request parameters.
          * @param {*} [options] Override http request option.
          * @throws {RequiredError}
@@ -598,6 +876,27 @@ export const RoleMembersApiFactory = function (configuration?: Configuration, ba
         },
         /**
          *
+         * @summary 分页查询角色内的用户组
+         * @param {RoleMembersApiGetPermissionsRolemembersGroupsInRoleRequest} requestParameters Request parameters.
+         * @param {*} [options] Override http request option.
+         * @throws {RequiredError}
+         */
+        getPermissionsRolemembersGroupsInRole(requestParameters: RoleMembersApiGetPermissionsRolemembersGroupsInRoleRequest, options?: RawAxiosRequestConfig): AxiosPromise<ApiEnvelopePageResultRoleMemberView> {
+            return localVarFp.getPermissionsRolemembersGroupsInRole(requestParameters.query, requestParameters.currentUser, options).then((request) => request(axios, basePath));
+        },
+        /**
+         *
+         * @summary 分页查询未加入角色的用户组
+         * @param {RoleMembersApiGetPermissionsRolemembersGroupsNotInRoleRequest} requestParameters Request parameters.
+         * @param {*} [options] Override http request option.
+         * @throws {RequiredError}
+         */
+        getPermissionsRolemembersGroupsNotInRole(requestParameters: RoleMembersApiGetPermissionsRolemembersGroupsNotInRoleRequest, options?: RawAxiosRequestConfig): AxiosPromise<ApiEnvelopePageResultRoleMemberView> {
+            return localVarFp.getPermissionsRolemembersGroupsNotInRole(requestParameters.query, requestParameters.currentUser, options).then((request) => request(axios, basePath));
+        },
+        /**
+         *
+         * @summary 分页查询角色内成员
          * @param {RoleMembersApiGetPermissionsRolemembersMemberInRoleRequest} requestParameters Request parameters.
          * @param {*} [options] Override http request option.
          * @throws {RequiredError}
@@ -607,6 +906,7 @@ export const RoleMembersApiFactory = function (configuration?: Configuration, ba
         },
         /**
          *
+         * @summary 分页查询未加入角色的成员
          * @param {RoleMembersApiGetPermissionsRolemembersMemberNotInRoleRequest} requestParameters Request parameters.
          * @param {*} [options] Override http request option.
          * @throws {RequiredError}
@@ -616,6 +916,7 @@ export const RoleMembersApiFactory = function (configuration?: Configuration, ba
         },
         /**
          *
+         * @summary 分页查询未加入角色的岗位
          * @param {RoleMembersApiGetPermissionsRolemembersMemberPostNotInRoleRequest} requestParameters Request parameters.
          * @param {*} [options] Override http request option.
          * @throws {RequiredError}
@@ -625,6 +926,7 @@ export const RoleMembersApiFactory = function (configuration?: Configuration, ba
         },
         /**
          *
+         * @summary 分页查询无成员的角色
          * @param {RoleMembersApiGetPermissionsRolemembersRolesNoMemberRequest} requestParameters Request parameters.
          * @param {*} [options] Override http request option.
          * @throws {RequiredError}
@@ -634,6 +936,7 @@ export const RoleMembersApiFactory = function (configuration?: Configuration, ba
         },
         /**
          *
+         * @summary 添加角色成员
          * @param {RoleMembersApiPostPermissionsRolemembersAddRequest} requestParameters Request parameters.
          * @param {*} [options] Override http request option.
          * @throws {RequiredError}
@@ -643,6 +946,7 @@ export const RoleMembersApiFactory = function (configuration?: Configuration, ba
         },
         /**
          *
+         * @summary 将成员加入多个角色
          * @param {RoleMembersApiPostPermissionsRolemembersAddMember2RolesRequest} requestParameters Request parameters.
          * @param {*} [options] Override http request option.
          * @throws {RequiredError}
@@ -663,9 +967,36 @@ export interface RoleMembersApiDeletePermissionsRolemembersDeleteRequest {
 }
 
 /**
+ * Request parameters for getPermissionsRolemembersCount operation in RoleMembersApi.
+ */
+export interface RoleMembersApiGetPermissionsRolemembersCountRequest {
+    readonly roleId: string
+
+    readonly currentUser: UserInfo
+}
+
+/**
  * Request parameters for getPermissionsRolemembersFetch operation in RoleMembersApi.
  */
 export interface RoleMembersApiGetPermissionsRolemembersFetchRequest {
+    readonly query: RoleMemberQuery
+
+    readonly currentUser: UserInfo
+}
+
+/**
+ * Request parameters for getPermissionsRolemembersGroupsInRole operation in RoleMembersApi.
+ */
+export interface RoleMembersApiGetPermissionsRolemembersGroupsInRoleRequest {
+    readonly query: RoleMemberQuery
+
+    readonly currentUser: UserInfo
+}
+
+/**
+ * Request parameters for getPermissionsRolemembersGroupsNotInRole operation in RoleMembersApi.
+ */
+export interface RoleMembersApiGetPermissionsRolemembersGroupsNotInRoleRequest {
     readonly query: RoleMemberQuery
 
     readonly currentUser: UserInfo
@@ -731,6 +1062,7 @@ export interface RoleMembersApiPostPermissionsRolemembersAddMember2RolesRequest 
 export class RoleMembersApi extends BaseAPI {
     /**
      *
+     * @summary 删除角色成员
      * @param {RoleMembersApiDeletePermissionsRolemembersDeleteRequest} requestParameters Request parameters.
      * @param {*} [options] Override http request option.
      * @throws {RequiredError}
@@ -741,6 +1073,18 @@ export class RoleMembersApi extends BaseAPI {
 
     /**
      *
+     * @summary 统计角色成员数量
+     * @param {RoleMembersApiGetPermissionsRolemembersCountRequest} requestParameters Request parameters.
+     * @param {*} [options] Override http request option.
+     * @throws {RequiredError}
+     */
+    public getPermissionsRolemembersCount(requestParameters: RoleMembersApiGetPermissionsRolemembersCountRequest, options?: RawAxiosRequestConfig) {
+        return RoleMembersApiFp(this.configuration).getPermissionsRolemembersCount(requestParameters.roleId, requestParameters.currentUser, options).then((request) => request(this.axios, this.basePath));
+    }
+
+    /**
+     *
+     * @summary 分页查询角色成员
      * @param {RoleMembersApiGetPermissionsRolemembersFetchRequest} requestParameters Request parameters.
      * @param {*} [options] Override http request option.
      * @throws {RequiredError}
@@ -751,6 +1095,29 @@ export class RoleMembersApi extends BaseAPI {
 
     /**
      *
+     * @summary 分页查询角色内的用户组
+     * @param {RoleMembersApiGetPermissionsRolemembersGroupsInRoleRequest} requestParameters Request parameters.
+     * @param {*} [options] Override http request option.
+     * @throws {RequiredError}
+     */
+    public getPermissionsRolemembersGroupsInRole(requestParameters: RoleMembersApiGetPermissionsRolemembersGroupsInRoleRequest, options?: RawAxiosRequestConfig) {
+        return RoleMembersApiFp(this.configuration).getPermissionsRolemembersGroupsInRole(requestParameters.query, requestParameters.currentUser, options).then((request) => request(this.axios, this.basePath));
+    }
+
+    /**
+     *
+     * @summary 分页查询未加入角色的用户组
+     * @param {RoleMembersApiGetPermissionsRolemembersGroupsNotInRoleRequest} requestParameters Request parameters.
+     * @param {*} [options] Override http request option.
+     * @throws {RequiredError}
+     */
+    public getPermissionsRolemembersGroupsNotInRole(requestParameters: RoleMembersApiGetPermissionsRolemembersGroupsNotInRoleRequest, options?: RawAxiosRequestConfig) {
+        return RoleMembersApiFp(this.configuration).getPermissionsRolemembersGroupsNotInRole(requestParameters.query, requestParameters.currentUser, options).then((request) => request(this.axios, this.basePath));
+    }
+
+    /**
+     *
+     * @summary 分页查询角色内成员
      * @param {RoleMembersApiGetPermissionsRolemembersMemberInRoleRequest} requestParameters Request parameters.
      * @param {*} [options] Override http request option.
      * @throws {RequiredError}
@@ -761,6 +1128,7 @@ export class RoleMembersApi extends BaseAPI {
 
     /**
      *
+     * @summary 分页查询未加入角色的成员
      * @param {RoleMembersApiGetPermissionsRolemembersMemberNotInRoleRequest} requestParameters Request parameters.
      * @param {*} [options] Override http request option.
      * @throws {RequiredError}
@@ -771,6 +1139,7 @@ export class RoleMembersApi extends BaseAPI {
 
     /**
      *
+     * @summary 分页查询未加入角色的岗位
      * @param {RoleMembersApiGetPermissionsRolemembersMemberPostNotInRoleRequest} requestParameters Request parameters.
      * @param {*} [options] Override http request option.
      * @throws {RequiredError}
@@ -781,6 +1150,7 @@ export class RoleMembersApi extends BaseAPI {
 
     /**
      *
+     * @summary 分页查询无成员的角色
      * @param {RoleMembersApiGetPermissionsRolemembersRolesNoMemberRequest} requestParameters Request parameters.
      * @param {*} [options] Override http request option.
      * @throws {RequiredError}
@@ -791,6 +1161,7 @@ export class RoleMembersApi extends BaseAPI {
 
     /**
      *
+     * @summary 添加角色成员
      * @param {RoleMembersApiPostPermissionsRolemembersAddRequest} requestParameters Request parameters.
      * @param {*} [options] Override http request option.
      * @throws {RequiredError}
@@ -801,6 +1172,7 @@ export class RoleMembersApi extends BaseAPI {
 
     /**
      *
+     * @summary 将成员加入多个角色
      * @param {RoleMembersApiPostPermissionsRolemembersAddMember2RolesRequest} requestParameters Request parameters.
      * @param {*} [options] Override http request option.
      * @throws {RequiredError}

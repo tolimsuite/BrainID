@@ -36,6 +36,7 @@ export const PasswordPolicyApiAxiosParamCreator = function (configuration?: Conf
     return {
         /**
          *
+         * @summary 获取密码策略
          * @param {UserInfo} currentUser
          * @param {*} [options] Override http request option.
          * @throws {RequiredError}
@@ -54,6 +55,10 @@ export const PasswordPolicyApiAxiosParamCreator = function (configuration?: Conf
             const localVarRequestOptions = { method: 'GET', ...baseOptions, ...options};
             const localVarHeaderParameter = {} as any;
             const localVarQueryParameter = {} as any;
+
+            // authentication bearerAuth required
+            // http bearer authentication required
+            await setBearerAuthToObject(localVarHeaderParameter, configuration)
 
             if (currentUser !== undefined) {
                 if (typeof currentUser === 'object' && currentUser !== null && !Array.isArray(currentUser)) {
@@ -78,6 +83,7 @@ export const PasswordPolicyApiAxiosParamCreator = function (configuration?: Conf
         },
         /**
          *
+         * @summary 更新密码策略
          * @param {UserInfo} currentUser
          * @param {PasswordPolicy} passwordPolicy
          * @param {*} [options] Override http request option.
@@ -99,6 +105,10 @@ export const PasswordPolicyApiAxiosParamCreator = function (configuration?: Conf
             const localVarRequestOptions = { method: 'PUT', ...baseOptions, ...options};
             const localVarHeaderParameter = {} as any;
             const localVarQueryParameter = {} as any;
+
+            // authentication bearerAuth required
+            // http bearer authentication required
+            await setBearerAuthToObject(localVarHeaderParameter, configuration)
 
             if (currentUser !== undefined) {
                 if (typeof currentUser === 'object' && currentUser !== null && !Array.isArray(currentUser)) {
@@ -134,6 +144,7 @@ export const PasswordPolicyApiFp = function(configuration?: Configuration) {
     return {
         /**
          *
+         * @summary 获取密码策略
          * @param {UserInfo} currentUser
          * @param {*} [options] Override http request option.
          * @throws {RequiredError}
@@ -146,6 +157,7 @@ export const PasswordPolicyApiFp = function(configuration?: Configuration) {
         },
         /**
          *
+         * @summary 更新密码策略
          * @param {UserInfo} currentUser
          * @param {PasswordPolicy} passwordPolicy
          * @param {*} [options] Override http request option.
@@ -168,6 +180,7 @@ export const PasswordPolicyApiFactory = function (configuration?: Configuration,
     return {
         /**
          *
+         * @summary 获取密码策略
          * @param {PasswordPolicyApiGetConfigPasswordpolicyGetRequest} requestParameters Request parameters.
          * @param {*} [options] Override http request option.
          * @throws {RequiredError}
@@ -177,6 +190,7 @@ export const PasswordPolicyApiFactory = function (configuration?: Configuration,
         },
         /**
          *
+         * @summary 更新密码策略
          * @param {PasswordPolicyApiPutConfigPasswordpolicyUpdateRequest} requestParameters Request parameters.
          * @param {*} [options] Override http request option.
          * @throws {RequiredError}
@@ -209,6 +223,7 @@ export interface PasswordPolicyApiPutConfigPasswordpolicyUpdateRequest {
 export class PasswordPolicyApi extends BaseAPI {
     /**
      *
+     * @summary 获取密码策略
      * @param {PasswordPolicyApiGetConfigPasswordpolicyGetRequest} requestParameters Request parameters.
      * @param {*} [options] Override http request option.
      * @throws {RequiredError}
@@ -219,6 +234,7 @@ export class PasswordPolicyApi extends BaseAPI {
 
     /**
      *
+     * @summary 更新密码策略
      * @param {PasswordPolicyApiPutConfigPasswordpolicyUpdateRequest} requestParameters Request parameters.
      * @param {*} [options] Override http request option.
      * @throws {RequiredError}

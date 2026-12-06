@@ -21,6 +21,7 @@ export interface GroupQuery {
     'name'?: string;
     'pageNumber'?: number;
     'pageSize'?: number;
+    'parentId'?: string;
     'rows'?: number;
     'sortKey'?: string;
     'sortOrder'?: string;

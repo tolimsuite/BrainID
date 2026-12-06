@@ -18,7 +18,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 
 class QrCodeLoginServiceTest {
 
-    private static final String ORIGIN = "https://sso.example.com";
+    private static final String ORIGIN = "https://oauth.example.com";
 
     private static QrCodeLoginService service() {
         return new QrCodeLoginService(

@@ -133,7 +133,7 @@ public class JwtAdapter extends AbstractAuthorizeAdapter {
 
     @Override
     public ModelAndView authorize(ModelAndView modelAndView) {
-        modelAndView.setViewName("authorize/jwt_sso_submint");
+        modelAndView.setViewName("authorize/jwt_oauth_submint");
         modelAndView.addObject("action", jwtDetails.getRedirectUri());
 
         modelAndView.addObject("token", serialize());

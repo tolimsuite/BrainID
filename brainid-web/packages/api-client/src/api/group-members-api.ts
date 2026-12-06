@@ -40,6 +40,7 @@ export const GroupMembersApiAxiosParamCreator = function (configuration?: Config
     return {
         /**
          *
+         * @summary 删除用户组成员
          * @param {Array<string>} ids
          * @param {UserInfo} currentUser
          * @param {*} [options] Override http request option.
@@ -61,6 +62,10 @@ export const GroupMembersApiAxiosParamCreator = function (configuration?: Config
             const localVarRequestOptions = { method: 'DELETE', ...baseOptions, ...options};
             const localVarHeaderParameter = {} as any;
             const localVarQueryParameter = {} as any;
+
+            // authentication bearerAuth required
+            // http bearer authentication required
+            await setBearerAuthToObject(localVarHeaderParameter, configuration)
 
             if (ids) {
                 localVarQueryParameter['ids'] = ids;
@@ -89,6 +94,7 @@ export const GroupMembersApiAxiosParamCreator = function (configuration?: Config
         },
         /**
          *
+         * @summary 分页查询用户组成员
          * @param {GroupMemberQuery} query
          * @param {UserInfo} currentUser
          * @param {*} [options] Override http request option.
@@ -110,6 +116,10 @@ export const GroupMembersApiAxiosParamCreator = function (configuration?: Config
             const localVarRequestOptions = { method: 'GET', ...baseOptions, ...options};
             const localVarHeaderParameter = {} as any;
             const localVarQueryParameter = {} as any;
+
+            // authentication bearerAuth required
+            // http bearer authentication required
+            await setBearerAuthToObject(localVarHeaderParameter, configuration)
 
             if (query !== undefined) {
                 if (typeof query === 'object' && query !== null && !Array.isArray(query)) {
@@ -144,6 +154,7 @@ export const GroupMembersApiAxiosParamCreator = function (configuration?: Config
         },
         /**
          *
+         * @summary 分页查询组内成员
          * @param {GroupMemberQuery} query
          * @param {UserInfo} currentUser
          * @param {*} [options] Override http request option.
@@ -166,6 +177,10 @@ export const GroupMembersApiAxiosParamCreator = function (configuration?: Config
             const localVarHeaderParameter = {} as any;
             const localVarQueryParameter = {} as any;
 
+            // authentication bearerAuth required
+            // http bearer authentication required
+            await setBearerAuthToObject(localVarHeaderParameter, configuration)
+
             if (query !== undefined) {
                 if (typeof query === 'object' && query !== null && !Array.isArray(query)) {
                     for (const [key, value] of Object.entries(query)) {
@@ -199,6 +214,7 @@ export const GroupMembersApiAxiosParamCreator = function (configuration?: Config
         },
         /**
          *
+         * @summary 分页查询未加入组的成员
          * @param {GroupMemberQuery} query
          * @param {UserInfo} currentUser
          * @param {*} [options] Override http request option.
@@ -221,6 +237,10 @@ export const GroupMembersApiAxiosParamCreator = function (configuration?: Config
             const localVarHeaderParameter = {} as any;
             const localVarQueryParameter = {} as any;
 
+            // authentication bearerAuth required
+            // http bearer authentication required
+            await setBearerAuthToObject(localVarHeaderParameter, configuration)
+
             if (query !== undefined) {
                 if (typeof query === 'object' && query !== null && !Array.isArray(query)) {
                     for (const [key, value] of Object.entries(query)) {
@@ -254,6 +274,7 @@ export const GroupMembersApiAxiosParamCreator = function (configuration?: Config
         },
         /**
          *
+         * @summary 分页查询无成员的用户组
          * @param {GroupMemberQuery} query
          * @param {UserInfo} currentUser
          * @param {*} [options] Override http request option.
@@ -276,6 +297,10 @@ export const GroupMembersApiAxiosParamCreator = function (configuration?: Config
             const localVarHeaderParameter = {} as any;
             const localVarQueryParameter = {} as any;
 
+            // authentication bearerAuth required
+            // http bearer authentication required
+            await setBearerAuthToObject(localVarHeaderParameter, configuration)
+
             if (query !== undefined) {
                 if (typeof query === 'object' && query !== null && !Array.isArray(query)) {
                     for (const [key, value] of Object.entries(query)) {
@@ -309,6 +334,7 @@ export const GroupMembersApiAxiosParamCreator = function (configuration?: Config
         },
         /**
          *
+         * @summary 添加用户组成员
          * @param {UserInfo} currentUser
          * @param {GroupMemberView} groupMemberView
          * @param {*} [options] Override http request option.
@@ -330,6 +356,10 @@ export const GroupMembersApiAxiosParamCreator = function (configuration?: Config
             const localVarRequestOptions = { method: 'POST', ...baseOptions, ...options};
             const localVarHeaderParameter = {} as any;
             const localVarQueryParameter = {} as any;
+
+            // authentication bearerAuth required
+            // http bearer authentication required
+            await setBearerAuthToObject(localVarHeaderParameter, configuration)
 
             if (currentUser !== undefined) {
                 if (typeof currentUser === 'object' && currentUser !== null && !Array.isArray(currentUser)) {
@@ -356,6 +386,7 @@ export const GroupMembersApiAxiosParamCreator = function (configuration?: Config
         },
         /**
          *
+         * @summary 将成员加入多个用户组
          * @param {UserInfo} currentUser
          * @param {GroupMemberView} groupMemberView
          * @param {*} [options] Override http request option.
@@ -377,6 +408,10 @@ export const GroupMembersApiAxiosParamCreator = function (configuration?: Config
             const localVarRequestOptions = { method: 'POST', ...baseOptions, ...options};
             const localVarHeaderParameter = {} as any;
             const localVarQueryParameter = {} as any;
+
+            // authentication bearerAuth required
+            // http bearer authentication required
+            await setBearerAuthToObject(localVarHeaderParameter, configuration)
 
             if (currentUser !== undefined) {
                 if (typeof currentUser === 'object' && currentUser !== null && !Array.isArray(currentUser)) {
@@ -412,6 +447,7 @@ export const GroupMembersApiFp = function(configuration?: Configuration) {
     return {
         /**
          *
+         * @summary 删除用户组成员
          * @param {Array<string>} ids
          * @param {UserInfo} currentUser
          * @param {*} [options] Override http request option.
@@ -425,6 +461,7 @@ export const GroupMembersApiFp = function(configuration?: Configuration) {
         },
         /**
          *
+         * @summary 分页查询用户组成员
          * @param {GroupMemberQuery} query
          * @param {UserInfo} currentUser
          * @param {*} [options] Override http request option.
@@ -438,6 +475,7 @@ export const GroupMembersApiFp = function(configuration?: Configuration) {
         },
         /**
          *
+         * @summary 分页查询组内成员
          * @param {GroupMemberQuery} query
          * @param {UserInfo} currentUser
          * @param {*} [options] Override http request option.
@@ -451,6 +489,7 @@ export const GroupMembersApiFp = function(configuration?: Configuration) {
         },
         /**
          *
+         * @summary 分页查询未加入组的成员
          * @param {GroupMemberQuery} query
          * @param {UserInfo} currentUser
          * @param {*} [options] Override http request option.
@@ -464,6 +503,7 @@ export const GroupMembersApiFp = function(configuration?: Configuration) {
         },
         /**
          *
+         * @summary 分页查询无成员的用户组
          * @param {GroupMemberQuery} query
          * @param {UserInfo} currentUser
          * @param {*} [options] Override http request option.
@@ -477,6 +517,7 @@ export const GroupMembersApiFp = function(configuration?: Configuration) {
         },
         /**
          *
+         * @summary 添加用户组成员
          * @param {UserInfo} currentUser
          * @param {GroupMemberView} groupMemberView
          * @param {*} [options] Override http request option.
@@ -490,6 +531,7 @@ export const GroupMembersApiFp = function(configuration?: Configuration) {
         },
         /**
          *
+         * @summary 将成员加入多个用户组
          * @param {UserInfo} currentUser
          * @param {GroupMemberView} groupMemberView
          * @param {*} [options] Override http request option.
@@ -512,6 +554,7 @@ export const GroupMembersApiFactory = function (configuration?: Configuration, b
     return {
         /**
          *
+         * @summary 删除用户组成员
          * @param {GroupMembersApiDeleteAccessGroupmembersDeleteEndpointRequest} requestParameters Request parameters.
          * @param {*} [options] Override http request option.
          * @throws {RequiredError}
@@ -521,6 +564,7 @@ export const GroupMembersApiFactory = function (configuration?: Configuration, b
         },
         /**
          *
+         * @summary 分页查询用户组成员
          * @param {GroupMembersApiGetAccessGroupmembersFetchEndpointRequest} requestParameters Request parameters.
          * @param {*} [options] Override http request option.
          * @throws {RequiredError}
@@ -530,6 +574,7 @@ export const GroupMembersApiFactory = function (configuration?: Configuration, b
         },
         /**
          *
+         * @summary 分页查询组内成员
          * @param {GroupMembersApiGetAccessGroupmembersMemberInEndpointRequest} requestParameters Request parameters.
          * @param {*} [options] Override http request option.
          * @throws {RequiredError}
@@ -539,6 +584,7 @@ export const GroupMembersApiFactory = function (configuration?: Configuration, b
         },
         /**
          *
+         * @summary 分页查询未加入组的成员
          * @param {GroupMembersApiGetAccessGroupmembersMemberNotInEndpointRequest} requestParameters Request parameters.
          * @param {*} [options] Override http request option.
          * @throws {RequiredError}
@@ -548,6 +594,7 @@ export const GroupMembersApiFactory = function (configuration?: Configuration, b
         },
         /**
          *
+         * @summary 分页查询无成员的用户组
          * @param {GroupMembersApiGetAccessGroupmembersNoMemberEndpointRequest} requestParameters Request parameters.
          * @param {*} [options] Override http request option.
          * @throws {RequiredError}
@@ -557,6 +604,7 @@ export const GroupMembersApiFactory = function (configuration?: Configuration, b
         },
         /**
          *
+         * @summary 添加用户组成员
          * @param {GroupMembersApiPostAccessGroupmembersAddEndpointRequest} requestParameters Request parameters.
          * @param {*} [options] Override http request option.
          * @throws {RequiredError}
@@ -566,6 +614,7 @@ export const GroupMembersApiFactory = function (configuration?: Configuration, b
         },
         /**
          *
+         * @summary 将成员加入多个用户组
          * @param {GroupMembersApiPostAccessGroupmembersAddMember2GroupsEndpointRequest} requestParameters Request parameters.
          * @param {*} [options] Override http request option.
          * @throws {RequiredError}
@@ -645,6 +694,7 @@ export interface GroupMembersApiPostAccessGroupmembersAddMember2GroupsEndpointRe
 export class GroupMembersApi extends BaseAPI {
     /**
      *
+     * @summary 删除用户组成员
      * @param {GroupMembersApiDeleteAccessGroupmembersDeleteEndpointRequest} requestParameters Request parameters.
      * @param {*} [options] Override http request option.
      * @throws {RequiredError}
@@ -655,6 +705,7 @@ export class GroupMembersApi extends BaseAPI {
 
     /**
      *
+     * @summary 分页查询用户组成员
      * @param {GroupMembersApiGetAccessGroupmembersFetchEndpointRequest} requestParameters Request parameters.
      * @param {*} [options] Override http request option.
      * @throws {RequiredError}
@@ -665,6 +716,7 @@ export class GroupMembersApi extends BaseAPI {
 
     /**
      *
+     * @summary 分页查询组内成员
      * @param {GroupMembersApiGetAccessGroupmembersMemberInEndpointRequest} requestParameters Request parameters.
      * @param {*} [options] Override http request option.
      * @throws {RequiredError}
@@ -675,6 +727,7 @@ export class GroupMembersApi extends BaseAPI {
 
     /**
      *
+     * @summary 分页查询未加入组的成员
      * @param {GroupMembersApiGetAccessGroupmembersMemberNotInEndpointRequest} requestParameters Request parameters.
      * @param {*} [options] Override http request option.
      * @throws {RequiredError}
@@ -685,6 +738,7 @@ export class GroupMembersApi extends BaseAPI {
 
     /**
      *
+     * @summary 分页查询无成员的用户组
      * @param {GroupMembersApiGetAccessGroupmembersNoMemberEndpointRequest} requestParameters Request parameters.
      * @param {*} [options] Override http request option.
      * @throws {RequiredError}
@@ -695,6 +749,7 @@ export class GroupMembersApi extends BaseAPI {
 
     /**
      *
+     * @summary 添加用户组成员
      * @param {GroupMembersApiPostAccessGroupmembersAddEndpointRequest} requestParameters Request parameters.
      * @param {*} [options] Override http request option.
      * @throws {RequiredError}
@@ -705,6 +760,7 @@ export class GroupMembersApi extends BaseAPI {
 
     /**
      *
+     * @summary 将成员加入多个用户组
      * @param {GroupMembersApiPostAccessGroupmembersAddMember2GroupsEndpointRequest} requestParameters Request parameters.
      * @param {*} [options] Override http request option.
      * @throws {RequiredError}

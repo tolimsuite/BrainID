@@ -13,7 +13,7 @@ import java.util.List;
 @Repository
 public class JdbcUpstreamSamlIdpRepository implements UpstreamSamlIdpRepository {
 
-    private static final String COLUMNS = "id, instid, name, entityid, ssourl, slourl, signingcert,"
+    private static final String COLUMNS = "id, instid, name, entityid, oauthurl, slourl, signingcert,"
             + " nameidformat, attributemapping, jitenabled, status, createdby, createddate";
 
     private static final ObjectMapper MAPPER = new ObjectMapper();
@@ -61,7 +61,7 @@ public class JdbcUpstreamSamlIdpRepository implements UpstreamSamlIdpRepository 
     public UpstreamSamlIdp insert(UpstreamSamlIdp idp) {
         jdbcTemplate.update("""
                 insert into brainid_upstream_saml_idps
-                    (id, instid, name, entityid, ssourl, slourl, signingcert, nameidformat,
+                    (id, instid, name, entityid, oauthurl, slourl, signingcert, nameidformat,
                      attributemapping, jitenabled, status, createdby, createddate)
                 values (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
                 """,
@@ -69,7 +69,7 @@ public class JdbcUpstreamSamlIdpRepository implements UpstreamSamlIdpRepository 
                 idp.instId(),
                 idp.name(),
                 idp.entityId(),
-                idp.ssoUrl(),
+                idp.oauthUrl(),
                 idp.sloUrl(),
                 idp.signingCert(),
                 idp.nameIdFormat(),
@@ -85,13 +85,13 @@ public class JdbcUpstreamSamlIdpRepository implements UpstreamSamlIdpRepository 
     public UpstreamSamlIdp update(UpstreamSamlIdp idp) {
         jdbcTemplate.update("""
                 update brainid_upstream_saml_idps
-                   set name = ?, entityid = ?, ssourl = ?, slourl = ?, signingcert = ?,
+                   set name = ?, entityid = ?, oauthurl = ?, slourl = ?, signingcert = ?,
                        nameidformat = ?, attributemapping = ?, jitenabled = ?, status = ?
                  where instid = ? and id = ?
                 """,
                 idp.name(),
                 idp.entityId(),
-                idp.ssoUrl(),
+                idp.oauthUrl(),
                 idp.sloUrl(),
                 idp.signingCert(),
                 idp.nameIdFormat(),
@@ -121,7 +121,7 @@ public class JdbcUpstreamSamlIdpRepository implements UpstreamSamlIdpRepository 
                 resultSet.getString("instid"),
                 resultSet.getString("name"),
                 resultSet.getString("entityid"),
-                resultSet.getString("ssourl"),
+                resultSet.getString("oauthurl"),
                 resultSet.getString("slourl"),
                 resultSet.getString("signingcert"),
                 resultSet.getString("nameidformat"),

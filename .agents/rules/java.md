@@ -7,7 +7,7 @@ These rules apply to Java code under `src/main/java` and `src/test/java`.
 - Keep code under `cn.tolim.brainid`.
 - Organize packages by feature once a feature contains multiple types; do not create root-level
   `controller`, `service`, or `repository` packages.
-- Keep `BrainIDApplication` in the root package.
+- Keep `Application` in the root package.
 - Do not create catch-all `util` or `common` packages. Share code only after a second concrete use
   and place it in a narrowly named package.
 - Keep controllers, application services, domain logic, and persistence adapters separate when

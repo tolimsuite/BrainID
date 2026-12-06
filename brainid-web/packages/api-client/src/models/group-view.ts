@@ -16,6 +16,7 @@
 
 export interface GroupView {
     'category'?: string;
+    'codePath'?: string;
     'createdBy'?: string;
     'createdDate'?: string;
     'description'?: string;
@@ -29,5 +30,6 @@ export interface GroupView {
     'modifiedDate'?: string;
     'orgIds'?: Array<string>;
     'orgIdsList'?: string;
+    'parentId'?: string;
     'status'?: number;
 }

@@ -42,7 +42,7 @@ class JwtAssertionServiceTest {
 
     private static final Instant NOW = Instant.parse("2026-01-01T00:00:00Z");
 
-    private static final String AUTHZ_URI = "https://sso.example";
+    private static final String AUTHZ_URI = "https://oauth.example";
 
     private static final String CLIENT_ID = "client-1";
 

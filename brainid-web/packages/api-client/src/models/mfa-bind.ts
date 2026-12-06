@@ -16,5 +16,6 @@
 
 export interface MfaBind {
     'code': string;
+    'password': string;
     'secret': string;
 }

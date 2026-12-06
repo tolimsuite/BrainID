@@ -217,11 +217,11 @@ export const ucApi = {
   },
   mfaGenerate: async (): Promise<MfaSetup> =>
     (await ucapi.ucMfaTotpGenerate({ currentUser: emptyUser })).data,
-  mfaBind: async (body: { secret: string; code: string }) => {
+  mfaBind: async (body: { secret: string; code: string; password: string }) => {
     await ucapi.ucMfaTotpBind({ currentUser: emptyUser, mfaBind: body });
   },
-  mfaUnbind: async () => {
-    await ucapi.ucMfaTotpUnbind({ currentUser: emptyUser });
+  mfaUnbind: async (password: string) => {
+    await ucapi.ucMfaTotpUnbind({ currentUser: emptyUser, mfaReauth: { password } });
   },
   passkeys: () => get<PasskeyView[]>('/uc/passkeys'),
   passkeyOptions: () => post<PasskeyOptions>('/uc/passkeys/registration/options'),

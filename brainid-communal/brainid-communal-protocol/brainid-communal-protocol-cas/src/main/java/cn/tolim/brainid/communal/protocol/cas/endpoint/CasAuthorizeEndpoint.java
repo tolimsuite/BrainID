@@ -64,7 +64,7 @@ public class CasAuthorizeEndpoint extends CasBaseAuthorizeEndpoint {
                                               String casService) {
         if (casDetails == null) {
             _logger.debug("service {} not registered  ", casService);
-            ModelAndView modelAndView = new ModelAndView("authorize/cas_sso_submint");
+            ModelAndView modelAndView = new ModelAndView("authorize/cas_oauth_submint");
             modelAndView.addObject("errorMessage", casService);
             return modelAndView;
         }
@@ -98,7 +98,7 @@ public class CasAuthorizeEndpoint extends CasBaseAuthorizeEndpoint {
     public ModelAndView grantingTicket(Principal principal,
                                        HttpServletRequest request,
                                        HttpServletResponse response) {
-        ModelAndView modelAndView = new ModelAndView("authorize/cas_sso_submint");
+        ModelAndView modelAndView = new ModelAndView("authorize/cas_oauth_submint");
         AppsCasDetails casDetails = (AppsCasDetails) WebContext.getAttribute(CasConstants.PARAMETER.ENDPOINT_CAS_DETAILS);
         if (!canAccessApplication(casDetails)) {
             return applicationAccessRefusedView(casDetails);

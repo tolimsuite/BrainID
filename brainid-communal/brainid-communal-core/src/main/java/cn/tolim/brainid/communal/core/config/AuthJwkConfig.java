@@ -20,7 +20,7 @@ public class AuthJwkConfig {
     @Value("${brainid.auth.jwt.refresh.secret}")
     String refreshSecret;
 
-    @Value("${brainid.auth.jwt.issuer:https://sso.tolim.cn/}")
+    @Value("${brainid.auth.jwt.issuer:https://oauth.tolim.cn/}")
     String issuer;
 
     public AuthJwkConfig() {

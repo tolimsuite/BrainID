@@ -14,7 +14,7 @@ bootJar {
     dependsOn jar
     archiveBaseName = "brainid-boot"
     archiveVersion = "${project.version}-ga"
-    mainClass = "cn.tolim.brainid.sso.SsoApplication"
+    mainClass = "cn.tolim.brainid.Application"
 }
 
 processResources {
@@ -78,18 +78,18 @@ dependencies {
     testRuntimeOnly libs.junit.platform.launcher
 }
 
-def apiDocsFragment = layout.buildDirectory.file('api-docs/sso.json')
+def apiDocsFragment = layout.buildDirectory.file('api-docs/oauth.json')
 
 tasks.register('generateOpenApiDocs', Test) {
     group = 'documentation'
-    description = 'Generate the SSO application OpenAPI fragment used by :api-docs.'
+    description = 'Generate the OAuth application OpenAPI fragment used by :api-docs.'
     testClassesDirs = sourceSets.test.output.classesDirs
     classpath = sourceSets.test.runtimeClasspath
     useJUnitPlatform {
         includeTags 'api-docs'
     }
     filter {
-        includeTestsMatching 'cn.tolim.brainid.sso.ApiDocsGenerationTest'
+        includeTestsMatching 'cn.tolim.brainid.ApiDocsGenerationTest'
     }
     systemProperty 'brainid.api-docs.output', apiDocsFragment.get().asFile.absolutePath
     systemProperty 'brainid.api-docs.version', project.version.toString()

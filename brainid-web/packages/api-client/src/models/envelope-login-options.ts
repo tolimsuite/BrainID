@@ -15,10 +15,10 @@
 
 // May contain unused imports in some cases
 // @ts-ignore
-import type { SsoLoginOptions } from './sso-login-options';
+import type { OAuthLoginOptions } from './oauth-login-options';
 
 export interface EnvelopeLoginOptions {
     'code'?: number;
-    'data'?: SsoLoginOptions;
+    'data'?: OAuthLoginOptions;
     'message'?: string;
 }

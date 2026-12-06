@@ -34,6 +34,7 @@ export const AppsExtendApiDetailsApiAxiosParamCreator = function (configuration?
     return {
         /**
          *
+         * @summary 删除扩展 API 应用
          * @param {Array<string>} ids
          * @param {UserInfo} currentUser
          * @param {*} [options] Override http request option.
@@ -56,6 +57,10 @@ export const AppsExtendApiDetailsApiAxiosParamCreator = function (configuration?
             const localVarHeaderParameter = {} as any;
             const localVarQueryParameter = {} as any;
 
+            // authentication bearerAuth required
+            // http bearer authentication required
+            await setBearerAuthToObject(localVarHeaderParameter, configuration)
+
             if (ids) {
                 localVarQueryParameter['ids'] = ids;
             }
@@ -83,6 +88,7 @@ export const AppsExtendApiDetailsApiAxiosParamCreator = function (configuration?
         },
         /**
          *
+         * @summary 删除扩展 API 应用
          * @param {Array<string>} ids
          * @param {UserInfo} currentUser
          * @param {*} [options] Override http request option.
@@ -105,6 +111,10 @@ export const AppsExtendApiDetailsApiAxiosParamCreator = function (configuration?
             const localVarHeaderParameter = {} as any;
             const localVarQueryParameter = {} as any;
 
+            // authentication bearerAuth required
+            // http bearer authentication required
+            await setBearerAuthToObject(localVarHeaderParameter, configuration)
+
             if (ids) {
                 localVarQueryParameter['ids'] = ids;
             }
@@ -132,6 +142,7 @@ export const AppsExtendApiDetailsApiAxiosParamCreator = function (configuration?
         },
         /**
          *
+         * @summary 获取扩展 API 应用配置
          * @param {string} id
          * @param {UserInfo} currentUser
          * @param {*} [options] Override http request option.
@@ -155,6 +166,10 @@ export const AppsExtendApiDetailsApiAxiosParamCreator = function (configuration?
             const localVarHeaderParameter = {} as any;
             const localVarQueryParameter = {} as any;
 
+            // authentication bearerAuth required
+            // http bearer authentication required
+            await setBearerAuthToObject(localVarHeaderParameter, configuration)
+
             if (currentUser !== undefined) {
                 if (typeof currentUser === 'object' && currentUser !== null && !Array.isArray(currentUser)) {
                     for (const [key, value] of Object.entries(currentUser)) {
@@ -178,6 +193,7 @@ export const AppsExtendApiDetailsApiAxiosParamCreator = function (configuration?
         },
         /**
          *
+         * @summary 初始化扩展 API 应用配置模板
          * @param {*} [options] Override http request option.
          * @throws {RequiredError}
          */
@@ -194,6 +210,10 @@ export const AppsExtendApiDetailsApiAxiosParamCreator = function (configuration?
             const localVarHeaderParameter = {} as any;
             const localVarQueryParameter = {} as any;
 
+            // authentication bearerAuth required
+            // http bearer authentication required
+            await setBearerAuthToObject(localVarHeaderParameter, configuration)
+
             localVarHeaderParameter['Accept'] = 'application/json';
 
             setSearchParams(localVarUrlObj, localVarQueryParameter);
@@ -207,6 +227,7 @@ export const AppsExtendApiDetailsApiAxiosParamCreator = function (configuration?
         },
         /**
          *
+         * @summary 获取扩展 API 应用配置
          * @param {string} id
          * @param {UserInfo} currentUser
          * @param {*} [options] Override http request option.
@@ -230,6 +251,10 @@ export const AppsExtendApiDetailsApiAxiosParamCreator = function (configuration?
             const localVarHeaderParameter = {} as any;
             const localVarQueryParameter = {} as any;
 
+            // authentication bearerAuth required
+            // http bearer authentication required
+            await setBearerAuthToObject(localVarHeaderParameter, configuration)
+
             if (currentUser !== undefined) {
                 if (typeof currentUser === 'object' && currentUser !== null && !Array.isArray(currentUser)) {
                     for (const [key, value] of Object.entries(currentUser)) {
@@ -253,6 +278,7 @@ export const AppsExtendApiDetailsApiAxiosParamCreator = function (configuration?
         },
         /**
          *
+         * @summary 初始化扩展 API 应用配置模板
          * @param {*} [options] Override http request option.
          * @throws {RequiredError}
          */
@@ -269,6 +295,10 @@ export const AppsExtendApiDetailsApiAxiosParamCreator = function (configuration?
             const localVarHeaderParameter = {} as any;
             const localVarQueryParameter = {} as any;
 
+            // authentication bearerAuth required
+            // http bearer authentication required
+            await setBearerAuthToObject(localVarHeaderParameter, configuration)
+
             localVarHeaderParameter['Accept'] = 'application/json';
 
             setSearchParams(localVarUrlObj, localVarQueryParameter);
@@ -282,6 +312,7 @@ export const AppsExtendApiDetailsApiAxiosParamCreator = function (configuration?
         },
         /**
          *
+         * @summary 新增扩展 API 应用
          * @param {UserInfo} currentUser
          * @param {ApplicationDetailsDto} applicationDetailsDto
          * @param {*} [options] Override http request option.
@@ -304,6 +335,10 @@ export const AppsExtendApiDetailsApiAxiosParamCreator = function (configuration?
             const localVarHeaderParameter = {} as any;
             const localVarQueryParameter = {} as any;
 
+            // authentication bearerAuth required
+            // http bearer authentication required
+            await setBearerAuthToObject(localVarHeaderParameter, configuration)
+
             if (currentUser !== undefined) {
                 if (typeof currentUser === 'object' && currentUser !== null && !Array.isArray(currentUser)) {
                     for (const [key, value] of Object.entries(currentUser)) {
@@ -329,6 +364,7 @@ export const AppsExtendApiDetailsApiAxiosParamCreator = function (configuration?
         },
         /**
          *
+         * @summary 新增扩展 API 应用
          * @param {UserInfo} currentUser
          * @param {ApplicationDetailsDto} applicationDetailsDto
          * @param {*} [options] Override http request option.
@@ -351,6 +387,10 @@ export const AppsExtendApiDetailsApiAxiosParamCreator = function (configuration?
             const localVarHeaderParameter = {} as any;
             const localVarQueryParameter = {} as any;
 
+            // authentication bearerAuth required
+            // http bearer authentication required
+            await setBearerAuthToObject(localVarHeaderParameter, configuration)
+
             if (currentUser !== undefined) {
                 if (typeof currentUser === 'object' && currentUser !== null && !Array.isArray(currentUser)) {
                     for (const [key, value] of Object.entries(currentUser)) {
@@ -376,6 +416,7 @@ export const AppsExtendApiDetailsApiAxiosParamCreator = function (configuration?
         },
         /**
          *
+         * @summary 更新扩展 API 应用配置
          * @param {UserInfo} currentUser
          * @param {ApplicationDetailsDto} applicationDetailsDto
          * @param {*} [options] Override http request option.
@@ -398,6 +439,10 @@ export const AppsExtendApiDetailsApiAxiosParamCreator = function (configuration?
             const localVarHeaderParameter = {} as any;
             const localVarQueryParameter = {} as any;
 
+            // authentication bearerAuth required
+            // http bearer authentication required
+            await setBearerAuthToObject(localVarHeaderParameter, configuration)
+
             if (currentUser !== undefined) {
                 if (typeof currentUser === 'object' && currentUser !== null && !Array.isArray(currentUser)) {
                     for (const [key, value] of Object.entries(currentUser)) {
@@ -423,6 +468,7 @@ export const AppsExtendApiDetailsApiAxiosParamCreator = function (configuration?
         },
         /**
          *
+         * @summary 更新扩展 API 应用配置
          * @param {UserInfo} currentUser
          * @param {ApplicationDetailsDto} applicationDetailsDto
          * @param {*} [options] Override http request option.
@@ -444,6 +490,10 @@ export const AppsExtendApiDetailsApiAxiosParamCreator = function (configuration?
             const localVarRequestOptions = { method: 'PUT', ...baseOptions, ...options};
             const localVarHeaderParameter = {} as any;
             const localVarQueryParameter = {} as any;
+
+            // authentication bearerAuth required
+            // http bearer authentication required
+            await setBearerAuthToObject(localVarHeaderParameter, configuration)
 
             if (currentUser !== undefined) {
                 if (typeof currentUser === 'object' && currentUser !== null && !Array.isArray(currentUser)) {
@@ -479,6 +529,7 @@ export const AppsExtendApiDetailsApiFp = function(configuration?: Configuration)
     return {
         /**
          *
+         * @summary 删除扩展 API 应用
          * @param {Array<string>} ids
          * @param {UserInfo} currentUser
          * @param {*} [options] Override http request option.
@@ -492,6 +543,7 @@ export const AppsExtendApiDetailsApiFp = function(configuration?: Configuration)
         },
         /**
          *
+         * @summary 删除扩展 API 应用
          * @param {Array<string>} ids
          * @param {UserInfo} currentUser
          * @param {*} [options] Override http request option.
@@ -505,6 +557,7 @@ export const AppsExtendApiDetailsApiFp = function(configuration?: Configuration)
         },
         /**
          *
+         * @summary 获取扩展 API 应用配置
          * @param {string} id
          * @param {UserInfo} currentUser
          * @param {*} [options] Override http request option.
@@ -518,6 +571,7 @@ export const AppsExtendApiDetailsApiFp = function(configuration?: Configuration)
         },
         /**
          *
+         * @summary 初始化扩展 API 应用配置模板
          * @param {*} [options] Override http request option.
          * @throws {RequiredError}
          */
@@ -529,6 +583,7 @@ export const AppsExtendApiDetailsApiFp = function(configuration?: Configuration)
         },
         /**
          *
+         * @summary 获取扩展 API 应用配置
          * @param {string} id
          * @param {UserInfo} currentUser
          * @param {*} [options] Override http request option.
@@ -542,6 +597,7 @@ export const AppsExtendApiDetailsApiFp = function(configuration?: Configuration)
         },
         /**
          *
+         * @summary 初始化扩展 API 应用配置模板
          * @param {*} [options] Override http request option.
          * @throws {RequiredError}
          */
@@ -553,6 +609,7 @@ export const AppsExtendApiDetailsApiFp = function(configuration?: Configuration)
         },
         /**
          *
+         * @summary 新增扩展 API 应用
          * @param {UserInfo} currentUser
          * @param {ApplicationDetailsDto} applicationDetailsDto
          * @param {*} [options] Override http request option.
@@ -566,6 +623,7 @@ export const AppsExtendApiDetailsApiFp = function(configuration?: Configuration)
         },
         /**
          *
+         * @summary 新增扩展 API 应用
          * @param {UserInfo} currentUser
          * @param {ApplicationDetailsDto} applicationDetailsDto
          * @param {*} [options] Override http request option.
@@ -579,6 +637,7 @@ export const AppsExtendApiDetailsApiFp = function(configuration?: Configuration)
         },
         /**
          *
+         * @summary 更新扩展 API 应用配置
          * @param {UserInfo} currentUser
          * @param {ApplicationDetailsDto} applicationDetailsDto
          * @param {*} [options] Override http request option.
@@ -592,6 +651,7 @@ export const AppsExtendApiDetailsApiFp = function(configuration?: Configuration)
         },
         /**
          *
+         * @summary 更新扩展 API 应用配置
          * @param {UserInfo} currentUser
          * @param {ApplicationDetailsDto} applicationDetailsDto
          * @param {*} [options] Override http request option.
@@ -614,6 +674,7 @@ export const AppsExtendApiDetailsApiFactory = function (configuration?: Configur
     return {
         /**
          *
+         * @summary 删除扩展 API 应用
          * @param {AppsExtendApiDetailsApiDeleteAppsExtendapiDeleteRequest} requestParameters Request parameters.
          * @param {*} [options] Override http request option.
          * @throws {RequiredError}
@@ -623,6 +684,7 @@ export const AppsExtendApiDetailsApiFactory = function (configuration?: Configur
         },
         /**
          *
+         * @summary 删除扩展 API 应用
          * @param {AppsExtendApiDetailsApiDeleteAppsExtendedapiDeleteRequest} requestParameters Request parameters.
          * @param {*} [options] Override http request option.
          * @throws {RequiredError}
@@ -632,6 +694,7 @@ export const AppsExtendApiDetailsApiFactory = function (configuration?: Configur
         },
         /**
          *
+         * @summary 获取扩展 API 应用配置
          * @param {AppsExtendApiDetailsApiGetAppsExtendapiGetByIdRequest} requestParameters Request parameters.
          * @param {*} [options] Override http request option.
          * @throws {RequiredError}
@@ -641,6 +704,7 @@ export const AppsExtendApiDetailsApiFactory = function (configuration?: Configur
         },
         /**
          *
+         * @summary 初始化扩展 API 应用配置模板
          * @param {*} [options] Override http request option.
          * @throws {RequiredError}
          */
@@ -649,6 +713,7 @@ export const AppsExtendApiDetailsApiFactory = function (configuration?: Configur
         },
         /**
          *
+         * @summary 获取扩展 API 应用配置
          * @param {AppsExtendApiDetailsApiGetAppsExtendedapiGetByIdRequest} requestParameters Request parameters.
          * @param {*} [options] Override http request option.
          * @throws {RequiredError}
@@ -658,6 +723,7 @@ export const AppsExtendApiDetailsApiFactory = function (configuration?: Configur
         },
         /**
          *
+         * @summary 初始化扩展 API 应用配置模板
          * @param {*} [options] Override http request option.
          * @throws {RequiredError}
          */
@@ -666,6 +732,7 @@ export const AppsExtendApiDetailsApiFactory = function (configuration?: Configur
         },
         /**
          *
+         * @summary 新增扩展 API 应用
          * @param {AppsExtendApiDetailsApiPostAppsExtendapiAddRequest} requestParameters Request parameters.
          * @param {*} [options] Override http request option.
          * @throws {RequiredError}
@@ -675,6 +742,7 @@ export const AppsExtendApiDetailsApiFactory = function (configuration?: Configur
         },
         /**
          *
+         * @summary 新增扩展 API 应用
          * @param {AppsExtendApiDetailsApiPostAppsExtendedapiAddRequest} requestParameters Request parameters.
          * @param {*} [options] Override http request option.
          * @throws {RequiredError}
@@ -684,6 +752,7 @@ export const AppsExtendApiDetailsApiFactory = function (configuration?: Configur
         },
         /**
          *
+         * @summary 更新扩展 API 应用配置
          * @param {AppsExtendApiDetailsApiPutAppsExtendapiUpdateRequest} requestParameters Request parameters.
          * @param {*} [options] Override http request option.
          * @throws {RequiredError}
@@ -693,6 +762,7 @@ export const AppsExtendApiDetailsApiFactory = function (configuration?: Configur
         },
         /**
          *
+         * @summary 更新扩展 API 应用配置
          * @param {AppsExtendApiDetailsApiPutAppsExtendedapiUpdateRequest} requestParameters Request parameters.
          * @param {*} [options] Override http request option.
          * @throws {RequiredError}
@@ -781,6 +851,7 @@ export interface AppsExtendApiDetailsApiPutAppsExtendedapiUpdateRequest {
 export class AppsExtendApiDetailsApi extends BaseAPI {
     /**
      *
+     * @summary 删除扩展 API 应用
      * @param {AppsExtendApiDetailsApiDeleteAppsExtendapiDeleteRequest} requestParameters Request parameters.
      * @param {*} [options] Override http request option.
      * @throws {RequiredError}
@@ -791,6 +862,7 @@ export class AppsExtendApiDetailsApi extends BaseAPI {
 
     /**
      *
+     * @summary 删除扩展 API 应用
      * @param {AppsExtendApiDetailsApiDeleteAppsExtendedapiDeleteRequest} requestParameters Request parameters.
      * @param {*} [options] Override http request option.
      * @throws {RequiredError}
@@ -801,6 +873,7 @@ export class AppsExtendApiDetailsApi extends BaseAPI {
 
     /**
      *
+     * @summary 获取扩展 API 应用配置
      * @param {AppsExtendApiDetailsApiGetAppsExtendapiGetByIdRequest} requestParameters Request parameters.
      * @param {*} [options] Override http request option.
      * @throws {RequiredError}
@@ -811,6 +884,7 @@ export class AppsExtendApiDetailsApi extends BaseAPI {
 
     /**
      *
+     * @summary 初始化扩展 API 应用配置模板
      * @param {*} [options] Override http request option.
      * @throws {RequiredError}
      */
@@ -820,6 +894,7 @@ export class AppsExtendApiDetailsApi extends BaseAPI {
 
     /**
      *
+     * @summary 获取扩展 API 应用配置
      * @param {AppsExtendApiDetailsApiGetAppsExtendedapiGetByIdRequest} requestParameters Request parameters.
      * @param {*} [options] Override http request option.
      * @throws {RequiredError}
@@ -830,6 +905,7 @@ export class AppsExtendApiDetailsApi extends BaseAPI {
 
     /**
      *
+     * @summary 初始化扩展 API 应用配置模板
      * @param {*} [options] Override http request option.
      * @throws {RequiredError}
      */
@@ -839,6 +915,7 @@ export class AppsExtendApiDetailsApi extends BaseAPI {
 
     /**
      *
+     * @summary 新增扩展 API 应用
      * @param {AppsExtendApiDetailsApiPostAppsExtendapiAddRequest} requestParameters Request parameters.
      * @param {*} [options] Override http request option.
      * @throws {RequiredError}
@@ -849,6 +926,7 @@ export class AppsExtendApiDetailsApi extends BaseAPI {
 
     /**
      *
+     * @summary 新增扩展 API 应用
      * @param {AppsExtendApiDetailsApiPostAppsExtendedapiAddRequest} requestParameters Request parameters.
      * @param {*} [options] Override http request option.
      * @throws {RequiredError}
@@ -859,6 +937,7 @@ export class AppsExtendApiDetailsApi extends BaseAPI {
 
     /**
      *
+     * @summary 更新扩展 API 应用配置
      * @param {AppsExtendApiDetailsApiPutAppsExtendapiUpdateRequest} requestParameters Request parameters.
      * @param {*} [options] Override http request option.
      * @throws {RequiredError}
@@ -869,6 +948,7 @@ export class AppsExtendApiDetailsApi extends BaseAPI {
 
     /**
      *
+     * @summary 更新扩展 API 应用配置
      * @param {AppsExtendApiDetailsApiPutAppsExtendedapiUpdateRequest} requestParameters Request parameters.
      * @param {*} [options] Override http request option.
      * @throws {RequiredError}

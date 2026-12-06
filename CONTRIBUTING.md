@@ -57,7 +57,7 @@ docs: add the bilingual readme
   traffic. Shared modules must not depend on application modules.
 - The platform SDK targets Java 17 for external applications. Do not raise the release level of
   `brainid-platform` modules to 25.
-- `brainid-platform-sdk-spring` aggregates the OIDC SSO client and filter modules.
+- `brainid-platform-sdk-spring` aggregates the OIDC OAuth client and filter modules.
 - PostgreSQL is the only relational database. Use lower snake case, prefix tables with `brainid_`
   and Redis keys with `brainid:`. The database schema is provisioned externally; this repository
   does not bundle migrations.

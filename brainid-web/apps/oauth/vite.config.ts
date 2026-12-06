@@ -40,7 +40,7 @@ function validateProductionEnv(env: Record<string, string>): void {
     throw new Error(
       'VITE_ALLOWED_REDIRECT_ORIGINS is required for a production build of the OAuth sign-in app. ' +
         'Set a comma-separated list of trusted redirect origins and include the management ' +
-        'console origin, for example https://sso.example.com,https://mgpt.example.com.'
+        'console origin, for example https://oauth.example.com,https://mgpt.example.com.'
     );
   }
   for (const origin of origins) {

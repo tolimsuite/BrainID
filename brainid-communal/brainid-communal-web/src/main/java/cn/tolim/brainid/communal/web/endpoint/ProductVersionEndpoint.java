@@ -23,13 +23,13 @@ public class ProductVersionEndpoint {
                 <meta http-equiv="Content-Type" content="text/html; charset=utf-8"/>
                 <link rel="shortcut icon" type="image/x-icon" href="%s/static/favicon.ico"/>
                 <base href='%s'/>
-                <title>BrainID Single Sign-On</title>
+                <title>BrainID</title>
             </head>
             <body>
                 <center>
                     <hr>
                     BrainID Community Edition <br>
-                    Single   Sign  On ( SSO ) <br>
+                    OAuth 2.0 / OIDC <br>
                     Version %s <br>
                     <br>
                     &copy; Copyright 2018 - %d https://www.tolim.cn/<br>

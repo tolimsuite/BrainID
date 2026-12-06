@@ -17,7 +17,7 @@ class AuthWeComRequestTest {
                 .clientId("corp-id")
                 .clientSecret("corp-secret")
                 .agentId("100001")
-                .redirectUri("https://sso.example.com/apis/brainid.tolim.cn/v1alpha1/sign/logon/oauth20/callback/wecom")
+                .redirectUri("https://oauth.example.com/apis/brainid.tolim.cn/v1alpha1/sign/logon/oauth20/callback/wecom")
                 .build();
     }
 
@@ -34,7 +34,7 @@ class AuthWeComRequestTest {
                 .contains("scope=snsapi_base")
                 .contains("response_type=code")
                 .contains("state=wecom-state")
-                .contains("redirect_uri=https%3A%2F%2Fsso.example.com")
+                .contains("redirect_uri=https%3A%2F%2Foauth.example.com")
                 .endsWith("#wechat_redirect");
     }
 

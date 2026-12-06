@@ -32,6 +32,7 @@ export const QrCodeLoginApiAxiosParamCreator = function (configuration?: Configu
     return {
         /**
          *
+         * @summary 扫码登录授权跳转
          * @param {string} ticket
          * @param {*} [options] Override http request option.
          * @throws {RequiredError}
@@ -64,6 +65,7 @@ export const QrCodeLoginApiAxiosParamCreator = function (configuration?: Configu
         },
         /**
          *
+         * @summary 轮询扫码登录状态
          * @param {string} ticket
          * @param {string} pollToken
          * @param {*} [options] Override http request option.
@@ -107,6 +109,7 @@ export const QrCodeLoginApiAxiosParamCreator = function (configuration?: Configu
         },
         /**
          *
+         * @summary 扫码登录授权跳转
          * @param {string} ticket
          * @param {*} [options] Override http request option.
          * @throws {RequiredError}
@@ -139,6 +142,7 @@ export const QrCodeLoginApiAxiosParamCreator = function (configuration?: Configu
         },
         /**
          *
+         * @summary 轮询扫码登录状态
          * @param {string} ticket
          * @param {string} pollToken
          * @param {*} [options] Override http request option.
@@ -182,6 +186,7 @@ export const QrCodeLoginApiAxiosParamCreator = function (configuration?: Configu
         },
         /**
          *
+         * @summary 创建扫码登录票据
          * @param {*} [options] Override http request option.
          * @throws {RequiredError}
          */
@@ -211,6 +216,7 @@ export const QrCodeLoginApiAxiosParamCreator = function (configuration?: Configu
         },
         /**
          *
+         * @summary 创建扫码登录票据
          * @param {*} [options] Override http request option.
          * @throws {RequiredError}
          */
@@ -249,6 +255,7 @@ export const QrCodeLoginApiFp = function(configuration?: Configuration) {
     return {
         /**
          *
+         * @summary 扫码登录授权跳转
          * @param {string} ticket
          * @param {*} [options] Override http request option.
          * @throws {RequiredError}
@@ -261,6 +268,7 @@ export const QrCodeLoginApiFp = function(configuration?: Configuration) {
         },
         /**
          *
+         * @summary 轮询扫码登录状态
          * @param {string} ticket
          * @param {string} pollToken
          * @param {*} [options] Override http request option.
@@ -274,6 +282,7 @@ export const QrCodeLoginApiFp = function(configuration?: Configuration) {
         },
         /**
          *
+         * @summary 扫码登录授权跳转
          * @param {string} ticket
          * @param {*} [options] Override http request option.
          * @throws {RequiredError}
@@ -286,6 +295,7 @@ export const QrCodeLoginApiFp = function(configuration?: Configuration) {
         },
         /**
          *
+         * @summary 轮询扫码登录状态
          * @param {string} ticket
          * @param {string} pollToken
          * @param {*} [options] Override http request option.
@@ -299,6 +309,7 @@ export const QrCodeLoginApiFp = function(configuration?: Configuration) {
         },
         /**
          *
+         * @summary 创建扫码登录票据
          * @param {*} [options] Override http request option.
          * @throws {RequiredError}
          */
@@ -310,6 +321,7 @@ export const QrCodeLoginApiFp = function(configuration?: Configuration) {
         },
         /**
          *
+         * @summary 创建扫码登录票据
          * @param {*} [options] Override http request option.
          * @throws {RequiredError}
          */
@@ -330,6 +342,7 @@ export const QrCodeLoginApiFactory = function (configuration?: Configuration, ba
     return {
         /**
          *
+         * @summary 扫码登录授权跳转
          * @param {QrCodeLoginApiGetLogonQrcodeScanByTicketRequest} requestParameters Request parameters.
          * @param {*} [options] Override http request option.
          * @throws {RequiredError}
@@ -339,6 +352,7 @@ export const QrCodeLoginApiFactory = function (configuration?: Configuration, ba
         },
         /**
          *
+         * @summary 轮询扫码登录状态
          * @param {QrCodeLoginApiGetLogonQrcodeStatusRequest} requestParameters Request parameters.
          * @param {*} [options] Override http request option.
          * @throws {RequiredError}
@@ -348,6 +362,7 @@ export const QrCodeLoginApiFactory = function (configuration?: Configuration, ba
         },
         /**
          *
+         * @summary 扫码登录授权跳转
          * @param {QrCodeLoginApiGetSignLogonQrcodeScanByTicketRequest} requestParameters Request parameters.
          * @param {*} [options] Override http request option.
          * @throws {RequiredError}
@@ -357,6 +372,7 @@ export const QrCodeLoginApiFactory = function (configuration?: Configuration, ba
         },
         /**
          *
+         * @summary 轮询扫码登录状态
          * @param {QrCodeLoginApiGetSignLogonQrcodeStatusRequest} requestParameters Request parameters.
          * @param {*} [options] Override http request option.
          * @throws {RequiredError}
@@ -366,6 +382,7 @@ export const QrCodeLoginApiFactory = function (configuration?: Configuration, ba
         },
         /**
          *
+         * @summary 创建扫码登录票据
          * @param {*} [options] Override http request option.
          * @throws {RequiredError}
          */
@@ -374,6 +391,7 @@ export const QrCodeLoginApiFactory = function (configuration?: Configuration, ba
         },
         /**
          *
+         * @summary 创建扫码登录票据
          * @param {*} [options] Override http request option.
          * @throws {RequiredError}
          */
@@ -421,6 +439,7 @@ export interface QrCodeLoginApiGetSignLogonQrcodeStatusRequest {
 export class QrCodeLoginApi extends BaseAPI {
     /**
      *
+     * @summary 扫码登录授权跳转
      * @param {QrCodeLoginApiGetLogonQrcodeScanByTicketRequest} requestParameters Request parameters.
      * @param {*} [options] Override http request option.
      * @throws {RequiredError}
@@ -431,6 +450,7 @@ export class QrCodeLoginApi extends BaseAPI {
 
     /**
      *
+     * @summary 轮询扫码登录状态
      * @param {QrCodeLoginApiGetLogonQrcodeStatusRequest} requestParameters Request parameters.
      * @param {*} [options] Override http request option.
      * @throws {RequiredError}
@@ -441,6 +461,7 @@ export class QrCodeLoginApi extends BaseAPI {
 
     /**
      *
+     * @summary 扫码登录授权跳转
      * @param {QrCodeLoginApiGetSignLogonQrcodeScanByTicketRequest} requestParameters Request parameters.
      * @param {*} [options] Override http request option.
      * @throws {RequiredError}
@@ -451,6 +472,7 @@ export class QrCodeLoginApi extends BaseAPI {
 
     /**
      *
+     * @summary 轮询扫码登录状态
      * @param {QrCodeLoginApiGetSignLogonQrcodeStatusRequest} requestParameters Request parameters.
      * @param {*} [options] Override http request option.
      * @throws {RequiredError}
@@ -461,6 +483,7 @@ export class QrCodeLoginApi extends BaseAPI {
 
     /**
      *
+     * @summary 创建扫码登录票据
      * @param {*} [options] Override http request option.
      * @throws {RequiredError}
      */
@@ -470,6 +493,7 @@ export class QrCodeLoginApi extends BaseAPI {
 
     /**
      *
+     * @summary 创建扫码登录票据
      * @param {*} [options] Override http request option.
      * @throws {RequiredError}
      */

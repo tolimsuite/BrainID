@@ -31,10 +31,10 @@ public class LoginConfig {
     @Value("${brainid.login.registration:false}")
     boolean registration;
 
-    @Value("${brainid.login.cas.serverUrlPrefix:http://sso.tolim.cn" + ApiVersion.PREFIX + "/authz/cas}")
+    @Value("${brainid.login.cas.serverUrlPrefix:http://oauth.tolim.cn" + ApiVersion.PREFIX + "/authz/cas}")
     String casServerUrlPrefix;
 
-    @Value("${brainid.login.cas.service:http://sso.tolim.cn" + ApiVersion.PREFIX + "/sign/login/trust}")
+    @Value("${brainid.login.cas.service:http://oauth.tolim.cn" + ApiVersion.PREFIX + "/sign/login/trust}")
     String casService;
 
     public LoginConfig() {

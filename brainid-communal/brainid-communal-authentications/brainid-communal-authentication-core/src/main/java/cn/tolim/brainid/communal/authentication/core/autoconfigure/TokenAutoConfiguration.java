@@ -83,7 +83,7 @@ public class TokenAutoConfiguration {
             throw new IllegalStateException(
                     "brainid.server.persistence=1 (JDBC) is not supported: congress tickets, "
                             + "refresh tokens and sessions have no JDBC store. Use 2 (Redis) for "
-                            + "shared state across SSO and management nodes, or 0 (in-memory) "
+                            + "shared state across OAuth and management nodes, or 0 (in-memory) "
                             + "for single-process development and tests.");
         }
         if (persistence == ConstsPersistence.REDIS) {
@@ -102,7 +102,7 @@ public class TokenAutoConfiguration {
         }
         if (persistence == ConstsPersistence.INMEMORY) {
             _logger.warn("brainid.server.persistence=0 keeps sessions, congress tickets and "
-                    + "refresh tokens in process memory; SSO and management nodes will not share "
+                    + "refresh tokens in process memory; OAuth and management nodes will not share "
                     + "login state");
         }
     }

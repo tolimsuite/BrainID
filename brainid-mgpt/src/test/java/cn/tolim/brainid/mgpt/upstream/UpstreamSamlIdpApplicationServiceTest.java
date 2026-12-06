@@ -62,7 +62,7 @@ class UpstreamSamlIdpApplicationServiceTest {
                 .thenAnswer(invocation -> invocation.getArgument(0));
 
         UpstreamViews.UpstreamSamlIdpView created = service.create(request(
-                "https://idp.example.test/metadata", "https://idp.example.test/sso",
+                "https://idp.example.test/metadata", "https://idp.example.test/oauth",
                 null, PEM_CERTIFICATE, 1, null), currentUser);
 
         ArgumentCaptor<UpstreamSamlIdp> stored = ArgumentCaptor.forClass(UpstreamSamlIdp.class);
@@ -85,7 +85,7 @@ class UpstreamSamlIdpApplicationServiceTest {
     @Test
     void createRejectsAnEndpointUrlThatIsNotAbsoluteHttp() {
         assertThatThrownBy(() -> service.create(request(
-                "https://idp.example.test/metadata", "idp.example.test/sso", null,
+                "https://idp.example.test/metadata", "idp.example.test/oauth", null,
                 PEM_CERTIFICATE, 1, 1), currentUser))
                 .isInstanceOfSatisfying(ValidationException.class,
                         exception -> assertThat(exception.getCode())
@@ -96,7 +96,7 @@ class UpstreamSamlIdpApplicationServiceTest {
     @Test
     void createRejectsASigningCertificateThatIsNotPem() {
         assertThatThrownBy(() -> service.create(request(
-                "https://idp.example.test/metadata", "https://idp.example.test/sso", null,
+                "https://idp.example.test/metadata", "https://idp.example.test/oauth", null,
                 "not-a-certificate", 1, 1), currentUser))
                 .isInstanceOfSatisfying(ValidationException.class,
                         exception -> assertThat(exception.getCode())
@@ -110,7 +110,7 @@ class UpstreamSamlIdpApplicationServiceTest {
                 .thenReturn(idp("idp-1", "inst-1"));
 
         assertThatThrownBy(() -> service.create(request(
-                "https://idp.example.test/metadata", "https://idp.example.test/sso", null,
+                "https://idp.example.test/metadata", "https://idp.example.test/oauth", null,
                 PEM_CERTIFICATE, 1, 1), currentUser))
                 .isInstanceOfSatisfying(ConflictException.class,
                         exception -> assertThat(exception.getCode())
@@ -135,7 +135,7 @@ class UpstreamSamlIdpApplicationServiceTest {
     @Test
     void updateKeepsTheCreationAuditFields() {
         UpstreamSamlIdp existing = new UpstreamSamlIdp("idp-1", "inst-1", "Old IdP",
-                "https://idp.example.test/old", "https://idp.example.test/sso", null,
+                "https://idp.example.test/old", "https://idp.example.test/oauth", null,
                 PEM_CERTIFICATE, "urn:oasis:names:tc:SAML:2.0:nameid-format:persistent",
                 new SamlAttributeMapping("uid", null, null), false, 0, "creator",
                 Instant.parse("2026-01-01T00:00:00Z"));
@@ -146,7 +146,7 @@ class UpstreamSamlIdpApplicationServiceTest {
                 .thenAnswer(invocation -> invocation.getArgument(0));
 
         UpstreamViews.UpstreamSamlIdpView updated = service.update("idp-1", request(
-                "https://idp.example.test/metadata", "https://idp.example.test/sso2",
+                "https://idp.example.test/metadata", "https://idp.example.test/oauth2",
                 null, PEM_CERTIFICATE, 0, null), currentUser);
 
         ArgumentCaptor<UpstreamSamlIdp> stored = ArgumentCaptor.forClass(UpstreamSamlIdp.class);
@@ -185,13 +185,13 @@ class UpstreamSamlIdpApplicationServiceTest {
                 eq(currentUser), any(UpstreamSamlIdp.class));
     }
 
-    private static UpstreamViews.UpstreamSamlIdpRequest request(String entityId, String ssoUrl,
+    private static UpstreamViews.UpstreamSamlIdpRequest request(String entityId, String oauthUrl,
                                                                String sloUrl, String signingCert,
                                                                int jitEnabled, Integer status) {
         return new UpstreamViews.UpstreamSamlIdpRequest(
                 " Corporate IdP ",
                 entityId,
-                ssoUrl,
+                oauthUrl,
                 sloUrl,
                 signingCert,
                 "urn:oasis:names:tc:SAML:2.0:nameid-format:persistent",
@@ -202,7 +202,7 @@ class UpstreamSamlIdpApplicationServiceTest {
 
     private static UpstreamSamlIdp idp(String id, String instId) {
         return new UpstreamSamlIdp(id, instId, "Corporate IdP",
-                "https://idp.example.test/metadata", "https://idp.example.test/sso", null,
+                "https://idp.example.test/metadata", "https://idp.example.test/oauth", null,
                 PEM_CERTIFICATE, "urn:oasis:names:tc:SAML:2.0:nameid-format:persistent",
                 new SamlAttributeMapping("uid", "mail", "displayName"), true, 1, "admin-1",
                 NOW);

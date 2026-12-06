@@ -14,7 +14,7 @@ public class FormBasedNetease163EmailAdapter extends AbstractAuthorizeAdapter {
 
     @Override
     public ModelAndView authorize(ModelAndView modelAndView) {
-        modelAndView.setViewName("authorize/formbased_163email_sso_submint");
+        modelAndView.setViewName("authorize/formbased_163email_oauth_submint");
         AppsFormBasedDetails details = (AppsFormBasedDetails) app;
         modelAndView.addObject("username", account.getRelatedUsername().substring(account.getRelatedUsername().indexOf("@")));
         modelAndView.addObject("email", account.getRelatedUsername());

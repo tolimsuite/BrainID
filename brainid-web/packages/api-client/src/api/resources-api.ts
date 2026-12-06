@@ -44,6 +44,7 @@ export const ResourcesApiAxiosParamCreator = function (configuration?: Configura
     return {
         /**
          *
+         * @summary 删除资源
          * @param {Array<string>} ids
          * @param {UserInfo} currentUser
          * @param {*} [options] Override http request option.
@@ -65,6 +66,10 @@ export const ResourcesApiAxiosParamCreator = function (configuration?: Configura
             const localVarRequestOptions = { method: 'DELETE', ...baseOptions, ...options};
             const localVarHeaderParameter = {} as any;
             const localVarQueryParameter = {} as any;
+
+            // authentication bearerAuth required
+            // http bearer authentication required
+            await setBearerAuthToObject(localVarHeaderParameter, configuration)
 
             if (ids) {
                 localVarQueryParameter['ids'] = ids;
@@ -93,6 +98,7 @@ export const ResourcesApiAxiosParamCreator = function (configuration?: Configura
         },
         /**
          *
+         * @summary 分页查询资源
          * @param {ResourceQuery} query
          * @param {UserInfo} currentUser
          * @param {*} [options] Override http request option.
@@ -114,6 +120,10 @@ export const ResourcesApiAxiosParamCreator = function (configuration?: Configura
             const localVarRequestOptions = { method: 'GET', ...baseOptions, ...options};
             const localVarHeaderParameter = {} as any;
             const localVarQueryParameter = {} as any;
+
+            // authentication bearerAuth required
+            // http bearer authentication required
+            await setBearerAuthToObject(localVarHeaderParameter, configuration)
 
             if (query !== undefined) {
                 if (typeof query === 'object' && query !== null && !Array.isArray(query)) {
@@ -148,6 +158,7 @@ export const ResourcesApiAxiosParamCreator = function (configuration?: Configura
         },
         /**
          *
+         * @summary 获取资源详情
          * @param {string} id
          * @param {UserInfo} currentUser
          * @param {*} [options] Override http request option.
@@ -171,6 +182,10 @@ export const ResourcesApiAxiosParamCreator = function (configuration?: Configura
             const localVarHeaderParameter = {} as any;
             const localVarQueryParameter = {} as any;
 
+            // authentication bearerAuth required
+            // http bearer authentication required
+            await setBearerAuthToObject(localVarHeaderParameter, configuration)
+
             if (currentUser !== undefined) {
                 if (typeof currentUser === 'object' && currentUser !== null && !Array.isArray(currentUser)) {
                     for (const [key, value] of Object.entries(currentUser)) {
@@ -194,6 +209,7 @@ export const ResourcesApiAxiosParamCreator = function (configuration?: Configura
         },
         /**
          *
+         * @summary 查询资源列表
          * @param {ResourceQuery} query
          * @param {UserInfo} currentUser
          * @param {*} [options] Override http request option.
@@ -216,6 +232,10 @@ export const ResourcesApiAxiosParamCreator = function (configuration?: Configura
             const localVarHeaderParameter = {} as any;
             const localVarQueryParameter = {} as any;
 
+            // authentication bearerAuth required
+            // http bearer authentication required
+            await setBearerAuthToObject(localVarHeaderParameter, configuration)
+
             if (query !== undefined) {
                 if (typeof query === 'object' && query !== null && !Array.isArray(query)) {
                     for (const [key, value] of Object.entries(query)) {
@@ -249,6 +269,7 @@ export const ResourcesApiAxiosParamCreator = function (configuration?: Configura
         },
         /**
          *
+         * @summary 获取资源树
          * @param {ResourceQuery} query
          * @param {UserInfo} currentUser
          * @param {*} [options] Override http request option.
@@ -271,6 +292,10 @@ export const ResourcesApiAxiosParamCreator = function (configuration?: Configura
             const localVarHeaderParameter = {} as any;
             const localVarQueryParameter = {} as any;
 
+            // authentication bearerAuth required
+            // http bearer authentication required
+            await setBearerAuthToObject(localVarHeaderParameter, configuration)
+
             if (query !== undefined) {
                 if (typeof query === 'object' && query !== null && !Array.isArray(query)) {
                     for (const [key, value] of Object.entries(query)) {
@@ -304,6 +329,7 @@ export const ResourcesApiAxiosParamCreator = function (configuration?: Configura
         },
         /**
          *
+         * @summary 新增资源
          * @param {UserInfo} currentUser
          * @param {ResourceView} resourceView
          * @param {*} [options] Override http request option.
@@ -325,6 +351,10 @@ export const ResourcesApiAxiosParamCreator = function (configuration?: Configura
             const localVarRequestOptions = { method: 'POST', ...baseOptions, ...options};
             const localVarHeaderParameter = {} as any;
             const localVarQueryParameter = {} as any;
+
+            // authentication bearerAuth required
+            // http bearer authentication required
+            await setBearerAuthToObject(localVarHeaderParameter, configuration)
 
             if (currentUser !== undefined) {
                 if (typeof currentUser === 'object' && currentUser !== null && !Array.isArray(currentUser)) {
@@ -351,6 +381,7 @@ export const ResourcesApiAxiosParamCreator = function (configuration?: Configura
         },
         /**
          *
+         * @summary 更新资源
          * @param {UserInfo} currentUser
          * @param {ResourceView} resourceView
          * @param {*} [options] Override http request option.
@@ -372,6 +403,10 @@ export const ResourcesApiAxiosParamCreator = function (configuration?: Configura
             const localVarRequestOptions = { method: 'PUT', ...baseOptions, ...options};
             const localVarHeaderParameter = {} as any;
             const localVarQueryParameter = {} as any;
+
+            // authentication bearerAuth required
+            // http bearer authentication required
+            await setBearerAuthToObject(localVarHeaderParameter, configuration)
 
             if (currentUser !== undefined) {
                 if (typeof currentUser === 'object' && currentUser !== null && !Array.isArray(currentUser)) {
@@ -407,6 +442,7 @@ export const ResourcesApiFp = function(configuration?: Configuration) {
     return {
         /**
          *
+         * @summary 删除资源
          * @param {Array<string>} ids
          * @param {UserInfo} currentUser
          * @param {*} [options] Override http request option.
@@ -420,6 +456,7 @@ export const ResourcesApiFp = function(configuration?: Configuration) {
         },
         /**
          *
+         * @summary 分页查询资源
          * @param {ResourceQuery} query
          * @param {UserInfo} currentUser
          * @param {*} [options] Override http request option.
@@ -433,6 +470,7 @@ export const ResourcesApiFp = function(configuration?: Configuration) {
         },
         /**
          *
+         * @summary 获取资源详情
          * @param {string} id
          * @param {UserInfo} currentUser
          * @param {*} [options] Override http request option.
@@ -446,6 +484,7 @@ export const ResourcesApiFp = function(configuration?: Configuration) {
         },
         /**
          *
+         * @summary 查询资源列表
          * @param {ResourceQuery} query
          * @param {UserInfo} currentUser
          * @param {*} [options] Override http request option.
@@ -459,6 +498,7 @@ export const ResourcesApiFp = function(configuration?: Configuration) {
         },
         /**
          *
+         * @summary 获取资源树
          * @param {ResourceQuery} query
          * @param {UserInfo} currentUser
          * @param {*} [options] Override http request option.
@@ -472,6 +512,7 @@ export const ResourcesApiFp = function(configuration?: Configuration) {
         },
         /**
          *
+         * @summary 新增资源
          * @param {UserInfo} currentUser
          * @param {ResourceView} resourceView
          * @param {*} [options] Override http request option.
@@ -485,6 +526,7 @@ export const ResourcesApiFp = function(configuration?: Configuration) {
         },
         /**
          *
+         * @summary 更新资源
          * @param {UserInfo} currentUser
          * @param {ResourceView} resourceView
          * @param {*} [options] Override http request option.
@@ -507,6 +549,7 @@ export const ResourcesApiFactory = function (configuration?: Configuration, base
     return {
         /**
          *
+         * @summary 删除资源
          * @param {ResourcesApiDeletePermissionsResourcesDeleteRequest} requestParameters Request parameters.
          * @param {*} [options] Override http request option.
          * @throws {RequiredError}
@@ -516,6 +559,7 @@ export const ResourcesApiFactory = function (configuration?: Configuration, base
         },
         /**
          *
+         * @summary 分页查询资源
          * @param {ResourcesApiGetPermissionsResourcesFetchRequest} requestParameters Request parameters.
          * @param {*} [options] Override http request option.
          * @throws {RequiredError}
@@ -525,6 +569,7 @@ export const ResourcesApiFactory = function (configuration?: Configuration, base
         },
         /**
          *
+         * @summary 获取资源详情
          * @param {ResourcesApiGetPermissionsResourcesGetByIdRequest} requestParameters Request parameters.
          * @param {*} [options] Override http request option.
          * @throws {RequiredError}
@@ -534,6 +579,7 @@ export const ResourcesApiFactory = function (configuration?: Configuration, base
         },
         /**
          *
+         * @summary 查询资源列表
          * @param {ResourcesApiGetPermissionsResourcesQueryRequest} requestParameters Request parameters.
          * @param {*} [options] Override http request option.
          * @throws {RequiredError}
@@ -543,6 +589,7 @@ export const ResourcesApiFactory = function (configuration?: Configuration, base
         },
         /**
          *
+         * @summary 获取资源树
          * @param {ResourcesApiGetPermissionsResourcesTreeRequest} requestParameters Request parameters.
          * @param {*} [options] Override http request option.
          * @throws {RequiredError}
@@ -552,6 +599,7 @@ export const ResourcesApiFactory = function (configuration?: Configuration, base
         },
         /**
          *
+         * @summary 新增资源
          * @param {ResourcesApiPostPermissionsResourcesAddRequest} requestParameters Request parameters.
          * @param {*} [options] Override http request option.
          * @throws {RequiredError}
@@ -561,6 +609,7 @@ export const ResourcesApiFactory = function (configuration?: Configuration, base
         },
         /**
          *
+         * @summary 更新资源
          * @param {ResourcesApiPutPermissionsResourcesUpdateRequest} requestParameters Request parameters.
          * @param {*} [options] Override http request option.
          * @throws {RequiredError}
@@ -640,6 +689,7 @@ export interface ResourcesApiPutPermissionsResourcesUpdateRequest {
 export class ResourcesApi extends BaseAPI {
     /**
      *
+     * @summary 删除资源
      * @param {ResourcesApiDeletePermissionsResourcesDeleteRequest} requestParameters Request parameters.
      * @param {*} [options] Override http request option.
      * @throws {RequiredError}
@@ -650,6 +700,7 @@ export class ResourcesApi extends BaseAPI {
 
     /**
      *
+     * @summary 分页查询资源
      * @param {ResourcesApiGetPermissionsResourcesFetchRequest} requestParameters Request parameters.
      * @param {*} [options] Override http request option.
      * @throws {RequiredError}
@@ -660,6 +711,7 @@ export class ResourcesApi extends BaseAPI {
 
     /**
      *
+     * @summary 获取资源详情
      * @param {ResourcesApiGetPermissionsResourcesGetByIdRequest} requestParameters Request parameters.
      * @param {*} [options] Override http request option.
      * @throws {RequiredError}
@@ -670,6 +722,7 @@ export class ResourcesApi extends BaseAPI {
 
     /**
      *
+     * @summary 查询资源列表
      * @param {ResourcesApiGetPermissionsResourcesQueryRequest} requestParameters Request parameters.
      * @param {*} [options] Override http request option.
      * @throws {RequiredError}
@@ -680,6 +733,7 @@ export class ResourcesApi extends BaseAPI {
 
     /**
      *
+     * @summary 获取资源树
      * @param {ResourcesApiGetPermissionsResourcesTreeRequest} requestParameters Request parameters.
      * @param {*} [options] Override http request option.
      * @throws {RequiredError}
@@ -690,6 +744,7 @@ export class ResourcesApi extends BaseAPI {
 
     /**
      *
+     * @summary 新增资源
      * @param {ResourcesApiPostPermissionsResourcesAddRequest} requestParameters Request parameters.
      * @param {*} [options] Override http request option.
      * @throws {RequiredError}
@@ -700,6 +755,7 @@ export class ResourcesApi extends BaseAPI {
 
     /**
      *
+     * @summary 更新资源
      * @param {ResourcesApiPutPermissionsResourcesUpdateRequest} requestParameters Request parameters.
      * @param {*} [options] Override http request option.
      * @throws {RequiredError}

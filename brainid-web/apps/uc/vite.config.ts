@@ -23,7 +23,7 @@ function validateProductionEnv(env: Record<string, string>): void {
   if (!loginUrl) {
     throw new Error(
       'VITE_OAUTH_LOGIN_URL is required for a production build of the user center. ' +
-        'Set it to the absolute SSO login URL, for example https://sso.example.com/login.'
+        'Set it to the absolute OAuth login URL, for example https://oauth.example.com/login.'
     );
   }
   requireHttpUrl('VITE_OAUTH_LOGIN_URL', loginUrl);

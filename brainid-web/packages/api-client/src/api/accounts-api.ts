@@ -40,6 +40,7 @@ export const AccountsApiAxiosParamCreator = function (configuration?: Configurat
     return {
         /**
          *
+         * @summary 删除账号
          * @param {Array<string>} ids
          * @param {UserInfo} currentUser
          * @param {*} [options] Override http request option.
@@ -61,6 +62,10 @@ export const AccountsApiAxiosParamCreator = function (configuration?: Configurat
             const localVarRequestOptions = { method: 'DELETE', ...baseOptions, ...options};
             const localVarHeaderParameter = {} as any;
             const localVarQueryParameter = {} as any;
+
+            // authentication bearerAuth required
+            // http bearer authentication required
+            await setBearerAuthToObject(localVarHeaderParameter, configuration)
 
             if (ids) {
                 localVarQueryParameter['ids'] = ids;
@@ -89,6 +94,7 @@ export const AccountsApiAxiosParamCreator = function (configuration?: Configurat
         },
         /**
          *
+         * @summary 分页查询账号
          * @param {AccountQuery} query
          * @param {UserInfo} currentUser
          * @param {*} [options] Override http request option.
@@ -110,6 +116,10 @@ export const AccountsApiAxiosParamCreator = function (configuration?: Configurat
             const localVarRequestOptions = { method: 'GET', ...baseOptions, ...options};
             const localVarHeaderParameter = {} as any;
             const localVarQueryParameter = {} as any;
+
+            // authentication bearerAuth required
+            // http bearer authentication required
+            await setBearerAuthToObject(localVarHeaderParameter, configuration)
 
             if (query !== undefined) {
                 if (typeof query === 'object' && query !== null && !Array.isArray(query)) {
@@ -144,6 +154,7 @@ export const AccountsApiAxiosParamCreator = function (configuration?: Configurat
         },
         /**
          *
+         * @summary 获取账号详情
          * @param {string} id
          * @param {UserInfo} currentUser
          * @param {*} [options] Override http request option.
@@ -167,6 +178,10 @@ export const AccountsApiAxiosParamCreator = function (configuration?: Configurat
             const localVarHeaderParameter = {} as any;
             const localVarQueryParameter = {} as any;
 
+            // authentication bearerAuth required
+            // http bearer authentication required
+            await setBearerAuthToObject(localVarHeaderParameter, configuration)
+
             if (currentUser !== undefined) {
                 if (typeof currentUser === 'object' && currentUser !== null && !Array.isArray(currentUser)) {
                     for (const [key, value] of Object.entries(currentUser)) {
@@ -190,6 +205,7 @@ export const AccountsApiAxiosParamCreator = function (configuration?: Configurat
         },
         /**
          *
+         * @summary 检查账号是否存在
          * @param {AccountQuery} query
          * @param {UserInfo} currentUser
          * @param {*} [options] Override http request option.
@@ -211,6 +227,10 @@ export const AccountsApiAxiosParamCreator = function (configuration?: Configurat
             const localVarRequestOptions = { method: 'GET', ...baseOptions, ...options};
             const localVarHeaderParameter = {} as any;
             const localVarQueryParameter = {} as any;
+
+            // authentication bearerAuth required
+            // http bearer authentication required
+            await setBearerAuthToObject(localVarHeaderParameter, configuration)
 
             if (query !== undefined) {
                 if (typeof query === 'object' && query !== null && !Array.isArray(query)) {
@@ -245,6 +265,7 @@ export const AccountsApiAxiosParamCreator = function (configuration?: Configurat
         },
         /**
          *
+         * @summary 新增账号
          * @param {UserInfo} currentUser
          * @param {AccountView} accountView
          * @param {*} [options] Override http request option.
@@ -266,6 +287,10 @@ export const AccountsApiAxiosParamCreator = function (configuration?: Configurat
             const localVarRequestOptions = { method: 'POST', ...baseOptions, ...options};
             const localVarHeaderParameter = {} as any;
             const localVarQueryParameter = {} as any;
+
+            // authentication bearerAuth required
+            // http bearer authentication required
+            await setBearerAuthToObject(localVarHeaderParameter, configuration)
 
             if (currentUser !== undefined) {
                 if (typeof currentUser === 'object' && currentUser !== null && !Array.isArray(currentUser)) {
@@ -292,6 +317,7 @@ export const AccountsApiAxiosParamCreator = function (configuration?: Configurat
         },
         /**
          *
+         * @summary 更新账号状态
          * @param {AccountQuery} request
          * @param {UserInfo} currentUser
          * @param {*} [options] Override http request option.
@@ -313,6 +339,10 @@ export const AccountsApiAxiosParamCreator = function (configuration?: Configurat
             const localVarRequestOptions = { method: 'POST', ...baseOptions, ...options};
             const localVarHeaderParameter = {} as any;
             const localVarQueryParameter = {} as any;
+
+            // authentication bearerAuth required
+            // http bearer authentication required
+            await setBearerAuthToObject(localVarHeaderParameter, configuration)
 
             if (request !== undefined) {
                 if (typeof request === 'object' && request !== null && !Array.isArray(request)) {
@@ -347,6 +377,7 @@ export const AccountsApiAxiosParamCreator = function (configuration?: Configurat
         },
         /**
          *
+         * @summary 更新账号
          * @param {UserInfo} currentUser
          * @param {AccountView} accountView
          * @param {*} [options] Override http request option.
@@ -368,6 +399,10 @@ export const AccountsApiAxiosParamCreator = function (configuration?: Configurat
             const localVarRequestOptions = { method: 'PUT', ...baseOptions, ...options};
             const localVarHeaderParameter = {} as any;
             const localVarQueryParameter = {} as any;
+
+            // authentication bearerAuth required
+            // http bearer authentication required
+            await setBearerAuthToObject(localVarHeaderParameter, configuration)
 
             if (currentUser !== undefined) {
                 if (typeof currentUser === 'object' && currentUser !== null && !Array.isArray(currentUser)) {
@@ -403,6 +438,7 @@ export const AccountsApiFp = function(configuration?: Configuration) {
     return {
         /**
          *
+         * @summary 删除账号
          * @param {Array<string>} ids
          * @param {UserInfo} currentUser
          * @param {*} [options] Override http request option.
@@ -416,6 +452,7 @@ export const AccountsApiFp = function(configuration?: Configuration) {
         },
         /**
          *
+         * @summary 分页查询账号
          * @param {AccountQuery} query
          * @param {UserInfo} currentUser
          * @param {*} [options] Override http request option.
@@ -429,6 +466,7 @@ export const AccountsApiFp = function(configuration?: Configuration) {
         },
         /**
          *
+         * @summary 获取账号详情
          * @param {string} id
          * @param {UserInfo} currentUser
          * @param {*} [options] Override http request option.
@@ -442,6 +480,7 @@ export const AccountsApiFp = function(configuration?: Configuration) {
         },
         /**
          *
+         * @summary 检查账号是否存在
          * @param {AccountQuery} query
          * @param {UserInfo} currentUser
          * @param {*} [options] Override http request option.
@@ -455,6 +494,7 @@ export const AccountsApiFp = function(configuration?: Configuration) {
         },
         /**
          *
+         * @summary 新增账号
          * @param {UserInfo} currentUser
          * @param {AccountView} accountView
          * @param {*} [options] Override http request option.
@@ -468,6 +508,7 @@ export const AccountsApiFp = function(configuration?: Configuration) {
         },
         /**
          *
+         * @summary 更新账号状态
          * @param {AccountQuery} request
          * @param {UserInfo} currentUser
          * @param {*} [options] Override http request option.
@@ -481,6 +522,7 @@ export const AccountsApiFp = function(configuration?: Configuration) {
         },
         /**
          *
+         * @summary 更新账号
          * @param {UserInfo} currentUser
          * @param {AccountView} accountView
          * @param {*} [options] Override http request option.
@@ -503,6 +545,7 @@ export const AccountsApiFactory = function (configuration?: Configuration, baseP
     return {
         /**
          *
+         * @summary 删除账号
          * @param {AccountsApiDeleteAccountsDeleteEndpointRequest} requestParameters Request parameters.
          * @param {*} [options] Override http request option.
          * @throws {RequiredError}
@@ -512,6 +555,7 @@ export const AccountsApiFactory = function (configuration?: Configuration, baseP
         },
         /**
          *
+         * @summary 分页查询账号
          * @param {AccountsApiGetAccountsFetchEndpointRequest} requestParameters Request parameters.
          * @param {*} [options] Override http request option.
          * @throws {RequiredError}
@@ -521,6 +565,7 @@ export const AccountsApiFactory = function (configuration?: Configuration, baseP
         },
         /**
          *
+         * @summary 获取账号详情
          * @param {AccountsApiGetAccountsGetByIdEndpointRequest} requestParameters Request parameters.
          * @param {*} [options] Override http request option.
          * @throws {RequiredError}
@@ -530,6 +575,7 @@ export const AccountsApiFactory = function (configuration?: Configuration, baseP
         },
         /**
          *
+         * @summary 检查账号是否存在
          * @param {AccountsApiGetAccountsQueryEndpointRequest} requestParameters Request parameters.
          * @param {*} [options] Override http request option.
          * @throws {RequiredError}
@@ -539,6 +585,7 @@ export const AccountsApiFactory = function (configuration?: Configuration, baseP
         },
         /**
          *
+         * @summary 新增账号
          * @param {AccountsApiPostAccountsAddEndpointRequest} requestParameters Request parameters.
          * @param {*} [options] Override http request option.
          * @throws {RequiredError}
@@ -548,6 +595,7 @@ export const AccountsApiFactory = function (configuration?: Configuration, baseP
         },
         /**
          *
+         * @summary 更新账号状态
          * @param {AccountsApiPostAccountsUpdateStatusEndpointRequest} requestParameters Request parameters.
          * @param {*} [options] Override http request option.
          * @throws {RequiredError}
@@ -557,6 +605,7 @@ export const AccountsApiFactory = function (configuration?: Configuration, baseP
         },
         /**
          *
+         * @summary 更新账号
          * @param {AccountsApiPutAccountsUpdateEndpointRequest} requestParameters Request parameters.
          * @param {*} [options] Override http request option.
          * @throws {RequiredError}
@@ -636,6 +685,7 @@ export interface AccountsApiPutAccountsUpdateEndpointRequest {
 export class AccountsApi extends BaseAPI {
     /**
      *
+     * @summary 删除账号
      * @param {AccountsApiDeleteAccountsDeleteEndpointRequest} requestParameters Request parameters.
      * @param {*} [options] Override http request option.
      * @throws {RequiredError}
@@ -646,6 +696,7 @@ export class AccountsApi extends BaseAPI {
 
     /**
      *
+     * @summary 分页查询账号
      * @param {AccountsApiGetAccountsFetchEndpointRequest} requestParameters Request parameters.
      * @param {*} [options] Override http request option.
      * @throws {RequiredError}
@@ -656,6 +707,7 @@ export class AccountsApi extends BaseAPI {
 
     /**
      *
+     * @summary 获取账号详情
      * @param {AccountsApiGetAccountsGetByIdEndpointRequest} requestParameters Request parameters.
      * @param {*} [options] Override http request option.
      * @throws {RequiredError}
@@ -666,6 +718,7 @@ export class AccountsApi extends BaseAPI {
 
     /**
      *
+     * @summary 检查账号是否存在
      * @param {AccountsApiGetAccountsQueryEndpointRequest} requestParameters Request parameters.
      * @param {*} [options] Override http request option.
      * @throws {RequiredError}
@@ -676,6 +729,7 @@ export class AccountsApi extends BaseAPI {
 
     /**
      *
+     * @summary 新增账号
      * @param {AccountsApiPostAccountsAddEndpointRequest} requestParameters Request parameters.
      * @param {*} [options] Override http request option.
      * @throws {RequiredError}
@@ -686,6 +740,7 @@ export class AccountsApi extends BaseAPI {
 
     /**
      *
+     * @summary 更新账号状态
      * @param {AccountsApiPostAccountsUpdateStatusEndpointRequest} requestParameters Request parameters.
      * @param {*} [options] Override http request option.
      * @throws {RequiredError}
@@ -696,6 +751,7 @@ export class AccountsApi extends BaseAPI {
 
     /**
      *
+     * @summary 更新账号
      * @param {AccountsApiPutAccountsUpdateEndpointRequest} requestParameters Request parameters.
      * @param {*} [options] Override http request option.
      * @throws {RequiredError}

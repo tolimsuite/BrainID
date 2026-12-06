@@ -38,6 +38,7 @@ export const SynchronizerMappingsApiAxiosParamCreator = function (configuration?
     return {
         /**
          *
+         * @summary 删除同步器属性映射
          * @param {number} id
          * @param {UserInfo} currentUser
          * @param {*} [options] Override http request option.
@@ -61,6 +62,10 @@ export const SynchronizerMappingsApiAxiosParamCreator = function (configuration?
             const localVarHeaderParameter = {} as any;
             const localVarQueryParameter = {} as any;
 
+            // authentication bearerAuth required
+            // http bearer authentication required
+            await setBearerAuthToObject(localVarHeaderParameter, configuration)
+
             if (currentUser !== undefined) {
                 if (typeof currentUser === 'object' && currentUser !== null && !Array.isArray(currentUser)) {
                     for (const [key, value] of Object.entries(currentUser)) {
@@ -84,6 +89,7 @@ export const SynchronizerMappingsApiAxiosParamCreator = function (configuration?
         },
         /**
          *
+         * @summary 查询同步器属性映射详情
          * @param {number} id
          * @param {UserInfo} currentUser
          * @param {*} [options] Override http request option.
@@ -107,6 +113,10 @@ export const SynchronizerMappingsApiAxiosParamCreator = function (configuration?
             const localVarHeaderParameter = {} as any;
             const localVarQueryParameter = {} as any;
 
+            // authentication bearerAuth required
+            // http bearer authentication required
+            await setBearerAuthToObject(localVarHeaderParameter, configuration)
+
             if (currentUser !== undefined) {
                 if (typeof currentUser === 'object' && currentUser !== null && !Array.isArray(currentUser)) {
                     for (const [key, value] of Object.entries(currentUser)) {
@@ -130,6 +140,7 @@ export const SynchronizerMappingsApiAxiosParamCreator = function (configuration?
         },
         /**
          *
+         * @summary 查询同步器属性映射列表
          * @param {number} syncId
          * @param {UserInfo} currentUser
          * @param {*} [options] Override http request option.
@@ -153,6 +164,10 @@ export const SynchronizerMappingsApiAxiosParamCreator = function (configuration?
             const localVarHeaderParameter = {} as any;
             const localVarQueryParameter = {} as any;
 
+            // authentication bearerAuth required
+            // http bearer authentication required
+            await setBearerAuthToObject(localVarHeaderParameter, configuration)
+
             if (currentUser !== undefined) {
                 if (typeof currentUser === 'object' && currentUser !== null && !Array.isArray(currentUser)) {
                     for (const [key, value] of Object.entries(currentUser)) {
@@ -176,6 +191,7 @@ export const SynchronizerMappingsApiAxiosParamCreator = function (configuration?
         },
         /**
          *
+         * @summary 创建同步器属性映射
          * @param {UserInfo} currentUser
          * @param {SyncMapping} syncMapping
          * @param {*} [options] Override http request option.
@@ -197,6 +213,10 @@ export const SynchronizerMappingsApiAxiosParamCreator = function (configuration?
             const localVarRequestOptions = { method: 'POST', ...baseOptions, ...options};
             const localVarHeaderParameter = {} as any;
             const localVarQueryParameter = {} as any;
+
+            // authentication bearerAuth required
+            // http bearer authentication required
+            await setBearerAuthToObject(localVarHeaderParameter, configuration)
 
             if (currentUser !== undefined) {
                 if (typeof currentUser === 'object' && currentUser !== null && !Array.isArray(currentUser)) {
@@ -223,6 +243,7 @@ export const SynchronizerMappingsApiAxiosParamCreator = function (configuration?
         },
         /**
          *
+         * @summary 更新同步器属性映射
          * @param {UserInfo} currentUser
          * @param {SyncMapping} syncMapping
          * @param {*} [options] Override http request option.
@@ -244,6 +265,10 @@ export const SynchronizerMappingsApiAxiosParamCreator = function (configuration?
             const localVarRequestOptions = { method: 'PUT', ...baseOptions, ...options};
             const localVarHeaderParameter = {} as any;
             const localVarQueryParameter = {} as any;
+
+            // authentication bearerAuth required
+            // http bearer authentication required
+            await setBearerAuthToObject(localVarHeaderParameter, configuration)
 
             if (currentUser !== undefined) {
                 if (typeof currentUser === 'object' && currentUser !== null && !Array.isArray(currentUser)) {
@@ -279,6 +304,7 @@ export const SynchronizerMappingsApiFp = function(configuration?: Configuration)
     return {
         /**
          *
+         * @summary 删除同步器属性映射
          * @param {number} id
          * @param {UserInfo} currentUser
          * @param {*} [options] Override http request option.
@@ -292,6 +318,7 @@ export const SynchronizerMappingsApiFp = function(configuration?: Configuration)
         },
         /**
          *
+         * @summary 查询同步器属性映射详情
          * @param {number} id
          * @param {UserInfo} currentUser
          * @param {*} [options] Override http request option.
@@ -305,6 +332,7 @@ export const SynchronizerMappingsApiFp = function(configuration?: Configuration)
         },
         /**
          *
+         * @summary 查询同步器属性映射列表
          * @param {number} syncId
          * @param {UserInfo} currentUser
          * @param {*} [options] Override http request option.
@@ -318,6 +346,7 @@ export const SynchronizerMappingsApiFp = function(configuration?: Configuration)
         },
         /**
          *
+         * @summary 创建同步器属性映射
          * @param {UserInfo} currentUser
          * @param {SyncMapping} syncMapping
          * @param {*} [options] Override http request option.
@@ -331,6 +360,7 @@ export const SynchronizerMappingsApiFp = function(configuration?: Configuration)
         },
         /**
          *
+         * @summary 更新同步器属性映射
          * @param {UserInfo} currentUser
          * @param {SyncMapping} syncMapping
          * @param {*} [options] Override http request option.
@@ -353,6 +383,7 @@ export const SynchronizerMappingsApiFactory = function (configuration?: Configur
     return {
         /**
          *
+         * @summary 删除同步器属性映射
          * @param {SynchronizerMappingsApiDeleteConfigSynchronizersMappingDeleteByIdRequest} requestParameters Request parameters.
          * @param {*} [options] Override http request option.
          * @throws {RequiredError}
@@ -362,6 +393,7 @@ export const SynchronizerMappingsApiFactory = function (configuration?: Configur
         },
         /**
          *
+         * @summary 查询同步器属性映射详情
          * @param {SynchronizerMappingsApiGetConfigSynchronizersMappingGetByIdRequest} requestParameters Request parameters.
          * @param {*} [options] Override http request option.
          * @throws {RequiredError}
@@ -371,6 +403,7 @@ export const SynchronizerMappingsApiFactory = function (configuration?: Configur
         },
         /**
          *
+         * @summary 查询同步器属性映射列表
          * @param {SynchronizerMappingsApiGetConfigSynchronizersMappingListBySyncIdRequest} requestParameters Request parameters.
          * @param {*} [options] Override http request option.
          * @throws {RequiredError}
@@ -380,6 +413,7 @@ export const SynchronizerMappingsApiFactory = function (configuration?: Configur
         },
         /**
          *
+         * @summary 创建同步器属性映射
          * @param {SynchronizerMappingsApiPostConfigSynchronizersMappingAddRequest} requestParameters Request parameters.
          * @param {*} [options] Override http request option.
          * @throws {RequiredError}
@@ -389,6 +423,7 @@ export const SynchronizerMappingsApiFactory = function (configuration?: Configur
         },
         /**
          *
+         * @summary 更新同步器属性映射
          * @param {SynchronizerMappingsApiPutConfigSynchronizersMappingUpdateRequest} requestParameters Request parameters.
          * @param {*} [options] Override http request option.
          * @throws {RequiredError}
@@ -450,6 +485,7 @@ export interface SynchronizerMappingsApiPutConfigSynchronizersMappingUpdateReque
 export class SynchronizerMappingsApi extends BaseAPI {
     /**
      *
+     * @summary 删除同步器属性映射
      * @param {SynchronizerMappingsApiDeleteConfigSynchronizersMappingDeleteByIdRequest} requestParameters Request parameters.
      * @param {*} [options] Override http request option.
      * @throws {RequiredError}
@@ -460,6 +496,7 @@ export class SynchronizerMappingsApi extends BaseAPI {
 
     /**
      *
+     * @summary 查询同步器属性映射详情
      * @param {SynchronizerMappingsApiGetConfigSynchronizersMappingGetByIdRequest} requestParameters Request parameters.
      * @param {*} [options] Override http request option.
      * @throws {RequiredError}
@@ -470,6 +507,7 @@ export class SynchronizerMappingsApi extends BaseAPI {
 
     /**
      *
+     * @summary 查询同步器属性映射列表
      * @param {SynchronizerMappingsApiGetConfigSynchronizersMappingListBySyncIdRequest} requestParameters Request parameters.
      * @param {*} [options] Override http request option.
      * @throws {RequiredError}
@@ -480,6 +518,7 @@ export class SynchronizerMappingsApi extends BaseAPI {
 
     /**
      *
+     * @summary 创建同步器属性映射
      * @param {SynchronizerMappingsApiPostConfigSynchronizersMappingAddRequest} requestParameters Request parameters.
      * @param {*} [options] Override http request option.
      * @throws {RequiredError}
@@ -490,6 +529,7 @@ export class SynchronizerMappingsApi extends BaseAPI {
 
     /**
      *
+     * @summary 更新同步器属性映射
      * @param {SynchronizerMappingsApiPutConfigSynchronizersMappingUpdateRequest} requestParameters Request parameters.
      * @param {*} [options] Override http request option.
      * @throws {RequiredError}

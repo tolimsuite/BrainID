@@ -52,7 +52,7 @@ docs: add the bilingual readme
 - 保持依赖方向：`brainid-communal-*` 是共享库；`brainid`、`brainid-mgpt` 与 `brainid-openapi` 是可部署
   应用；`brainid-gateway` 只负责路由。共享模块不得依赖应用模块。
 - 平台 SDK 面向外部应用，目标 Java 17。禁止把 `brainid-platform` 模块的 release 级别提高到 25。
-- `brainid-platform-sdk-spring` 聚合 OIDC SSO 客户端与登录过滤器模块。
+- `brainid-platform-sdk-spring` 聚合 OIDC OAuth 客户端与登录过滤器模块。
 - PostgreSQL 是唯一的关系数据库。表和列使用小写下划线命名，表前缀为 `brainid_`，Redis key
   前缀为 `brainid:`。数据库结构由外部初始化，本仓库不再内置迁移脚本。
 - 所有 API 路由必须以 `/apis/brainid.tolim.cn/v1alpha1` 开头。成功响应不要包一层 `data`；

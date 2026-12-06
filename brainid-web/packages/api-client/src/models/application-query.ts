@@ -43,6 +43,7 @@ export interface ApplicationQuery {
     'modifiedBy'?: string;
     'modifiedDate'?: string;
     'openapiRight'?: string;
+    'orgId'?: string;
     'pageNumber'?: number;
     'pageSize'?: number;
     'principal'?: string;

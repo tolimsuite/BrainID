@@ -26,10 +26,10 @@ cp .env.example .env
 ```
 
 Edit `.env` and replace every `replace-with-...` value. `JWT_SECRET` and `JWT_REFRESH_SECRET`
-must each be at least 64 bytes because tokens are signed with HS512, and the SSO and management
+must each be at least 64 bytes because tokens are signed with HS512, and the OAuth and management
 services must receive the same values.
 
-Generate the OAuth RSA signing key set. The SSO service refuses to start without it:
+Generate the OAuth RSA signing key set. The OAuth service refuses to start without it:
 
 ```bash
 node scripts/generate-jwks.mjs
@@ -44,7 +44,7 @@ docker run --rm --user "$(id -u):$(id -g)" \
   node:24-bookworm-slim node /scripts/generate-jwks.mjs /out/oauth-jwks.json
 ```
 
-The file is written to `deploy/secrets/oauth-jwks.json`, is mounted read-only into the SSO
+The file is written to `deploy/secrets/oauth-jwks.json`, is mounted read-only into the OAuth
 container and is ignored by Git. Keep it out of source control and back it up with the deployment
 secrets.
 
@@ -78,7 +78,7 @@ docker compose exec -T postgres psql -U brainid -d brainid < ../db/ddl/brainid_f
 
 ## Configuration
 
-`SSO_PUBLIC_URL`, `MGPT_PUBLIC_URL` and `UC_PUBLIC_URL` are compiled into the frontend
+`OAUTH_PUBLIC_URL`, `MGPT_PUBLIC_URL` and `UC_PUBLIC_URL` are compiled into the frontend
 bundles, so changing them requires a rebuild:
 
 ```bash
@@ -91,7 +91,7 @@ frontend URLs consistently in `.env`. For HTTPS deployments put a TLS-terminatin
 proxy in front of `brainid-web` and the gateway, and use the public HTTPS origins in `.env`.
 
 SAML stays disabled (`SAML_ENABLED=false`). To enable it, add the keystore and passwords from
-`brainid-mgpt/src/main/resources/config/README-SECRETS.md` to the SSO service, mount the
+`brainid-mgpt/src/main/resources/config/README-SECRETS.md` to the OAuth service, mount the
 keystore read-only and set `SAML_ENABLED=true`.
 
 ## Operations

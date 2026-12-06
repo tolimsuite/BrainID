@@ -82,7 +82,7 @@ public class TokenBasedDefaultAdapter extends AbstractAuthorizeAdapter {
 
     @Override
     public ModelAndView authorize(ModelAndView modelAndView) {
-        modelAndView.setViewName("authorize/tokenbased_sso_submint");
+        modelAndView.setViewName("authorize/tokenbased_oauth_submint");
         AppsTokenBasedDetails details = (AppsTokenBasedDetails) app;
         modelAndView.addObject("action", details.getRedirectUri());
 

@@ -31,8 +31,11 @@ for (const file of collect(directory)) {
   const source = readFileSync(file, 'utf8');
   const normalized = source.replaceAll('Set<', 'Array<');
   const cleaned = `${normalized.replace(/[ \t]+$/gm, '').replace(/\n+$/, '')}\n`;
+  const fixed = file === join(directory, 'api.ts')
+    ? cleaned.replaceAll('./api/radius-api', './api/radius0-api')
+    : cleaned;
 
-  if (cleaned !== source) {
-    writeFileSync(file, cleaned);
+  if (fixed !== source) {
+    writeFileSync(file, fixed);
   }
 }

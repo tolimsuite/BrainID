@@ -22,11 +22,31 @@ import { DUMMY_BASE_URL, assertParamExists, setApiKeyToObject, setBasicAuthToObj
 // @ts-ignore
 import { BASE_PATH, COLLECTION_FORMATS, type RequestArgs, BaseAPI, RequiredError, operationServerMap } from '../base';
 // @ts-ignore
+import type { AppPasswordStatus } from '../models';
+// @ts-ignore
 import type { ApprovalSubmit } from '../models';
 // @ts-ignore
 import type { AvatarUpdate } from '../models';
 // @ts-ignore
+import type { CodeIssued } from '../models';
+// @ts-ignore
+import type { CodeVerification } from '../models';
+// @ts-ignore
+import type { Device } from '../models';
+// @ts-ignore
+import type { DevicePage } from '../models';
+// @ts-ignore
+import type { IdentityVerificationView } from '../models';
+// @ts-ignore
+import type { IdvCompleteRequest } from '../models';
+// @ts-ignore
+import type { IssuedToken } from '../models';
+// @ts-ignore
 import type { MfaBind } from '../models';
+// @ts-ignore
+import type { MfaHotpSetup } from '../models';
+// @ts-ignore
+import type { MfaReauth } from '../models';
 // @ts-ignore
 import type { MfaSetup } from '../models';
 // @ts-ignore
@@ -40,11 +60,25 @@ import type { Profile } from '../models';
 // @ts-ignore
 import type { ProfileUpdate } from '../models';
 // @ts-ignore
+import type { ProtectedAppsRequest } from '../models';
+// @ts-ignore
+import type { RecoveryCodes } from '../models';
+// @ts-ignore
+import type { RecoveryStatus } from '../models';
+// @ts-ignore
+import type { SetRequest } from '../models';
+// @ts-ignore
 import type { SocialAuthorize } from '../models';
 // @ts-ignore
 import type { Socials } from '../models';
 // @ts-ignore
+import type { TokenCreate } from '../models';
+// @ts-ignore
+import type { TokenPage } from '../models';
+// @ts-ignore
 import type { UserInfo } from '../models';
+// @ts-ignore
+import type { VerificationState } from '../models';
 /**
  * UCApi - axios parameter creator
  */
@@ -52,6 +86,189 @@ export const UCApiAxiosParamCreator = function (configuration?: Configuration) {
     return {
         /**
          *
+         * @summary 清除应用二次密码
+         * @param {UserInfo} currentUser
+         * @param {*} [options] Override http request option.
+         * @throws {RequiredError}
+         */
+        ucAppPasswordClear: async (currentUser: UserInfo, options: RawAxiosRequestConfig = {}): Promise<RequestArgs> => {
+            // verify required parameter 'currentUser' is not null or undefined
+            assertParamExists('ucAppPasswordClear', 'currentUser', currentUser)
+            const localVarPath = `/apis/brainid.tolim.cn/v1alpha1/uc/app-password`;
+            // use dummy base URL string because the URL constructor only accepts absolute URLs.
+            const localVarUrlObj = new URL(localVarPath, DUMMY_BASE_URL);
+            let baseOptions;
+            if (configuration) {
+                baseOptions = configuration.baseOptions;
+            }
+
+            const localVarRequestOptions = { method: 'DELETE', ...baseOptions, ...options};
+            const localVarHeaderParameter = {} as any;
+            const localVarQueryParameter = {} as any;
+
+            if (currentUser !== undefined) {
+                if (typeof currentUser === 'object' && currentUser !== null && !Array.isArray(currentUser)) {
+                    for (const [key, value] of Object.entries(currentUser)) {
+                        localVarQueryParameter[key] = value;
+                    }
+                } else {
+                    localVarQueryParameter['currentUser'] = currentUser;
+                }
+            }
+
+            localVarHeaderParameter['Accept'] = '*/*';
+
+            setSearchParams(localVarUrlObj, localVarQueryParameter);
+            let headersFromBaseOptions = baseOptions && baseOptions.headers ? baseOptions.headers : {};
+            localVarRequestOptions.headers = {...localVarHeaderParameter, ...headersFromBaseOptions, ...options.headers};
+
+            return {
+                url: toPathString(localVarUrlObj),
+                options: localVarRequestOptions,
+            };
+        },
+        /**
+         *
+         * @summary 维护受保护应用清单
+         * @param {UserInfo} currentUser
+         * @param {ProtectedAppsRequest} protectedAppsRequest
+         * @param {*} [options] Override http request option.
+         * @throws {RequiredError}
+         */
+        ucAppPasswordProtectedApps: async (currentUser: UserInfo, protectedAppsRequest: ProtectedAppsRequest, options: RawAxiosRequestConfig = {}): Promise<RequestArgs> => {
+            // verify required parameter 'currentUser' is not null or undefined
+            assertParamExists('ucAppPasswordProtectedApps', 'currentUser', currentUser)
+            // verify required parameter 'protectedAppsRequest' is not null or undefined
+            assertParamExists('ucAppPasswordProtectedApps', 'protectedAppsRequest', protectedAppsRequest)
+            const localVarPath = `/apis/brainid.tolim.cn/v1alpha1/uc/app-password/protected-apps`;
+            // use dummy base URL string because the URL constructor only accepts absolute URLs.
+            const localVarUrlObj = new URL(localVarPath, DUMMY_BASE_URL);
+            let baseOptions;
+            if (configuration) {
+                baseOptions = configuration.baseOptions;
+            }
+
+            const localVarRequestOptions = { method: 'PUT', ...baseOptions, ...options};
+            const localVarHeaderParameter = {} as any;
+            const localVarQueryParameter = {} as any;
+
+            if (currentUser !== undefined) {
+                if (typeof currentUser === 'object' && currentUser !== null && !Array.isArray(currentUser)) {
+                    for (const [key, value] of Object.entries(currentUser)) {
+                        localVarQueryParameter[key] = value;
+                    }
+                } else {
+                    localVarQueryParameter['currentUser'] = currentUser;
+                }
+            }
+
+            localVarHeaderParameter['Content-Type'] = 'application/json';
+            localVarHeaderParameter['Accept'] = '*/*';
+
+            setSearchParams(localVarUrlObj, localVarQueryParameter);
+            let headersFromBaseOptions = baseOptions && baseOptions.headers ? baseOptions.headers : {};
+            localVarRequestOptions.headers = {...localVarHeaderParameter, ...headersFromBaseOptions, ...options.headers};
+            localVarRequestOptions.data = serializeDataIfNeeded(protectedAppsRequest, localVarRequestOptions, configuration)
+
+            return {
+                url: toPathString(localVarUrlObj),
+                options: localVarRequestOptions,
+            };
+        },
+        /**
+         *
+         * @summary 设置应用二次密码
+         * @param {UserInfo} currentUser
+         * @param {SetRequest} setRequest
+         * @param {*} [options] Override http request option.
+         * @throws {RequiredError}
+         */
+        ucAppPasswordSet: async (currentUser: UserInfo, setRequest: SetRequest, options: RawAxiosRequestConfig = {}): Promise<RequestArgs> => {
+            // verify required parameter 'currentUser' is not null or undefined
+            assertParamExists('ucAppPasswordSet', 'currentUser', currentUser)
+            // verify required parameter 'setRequest' is not null or undefined
+            assertParamExists('ucAppPasswordSet', 'setRequest', setRequest)
+            const localVarPath = `/apis/brainid.tolim.cn/v1alpha1/uc/app-password`;
+            // use dummy base URL string because the URL constructor only accepts absolute URLs.
+            const localVarUrlObj = new URL(localVarPath, DUMMY_BASE_URL);
+            let baseOptions;
+            if (configuration) {
+                baseOptions = configuration.baseOptions;
+            }
+
+            const localVarRequestOptions = { method: 'PUT', ...baseOptions, ...options};
+            const localVarHeaderParameter = {} as any;
+            const localVarQueryParameter = {} as any;
+
+            if (currentUser !== undefined) {
+                if (typeof currentUser === 'object' && currentUser !== null && !Array.isArray(currentUser)) {
+                    for (const [key, value] of Object.entries(currentUser)) {
+                        localVarQueryParameter[key] = value;
+                    }
+                } else {
+                    localVarQueryParameter['currentUser'] = currentUser;
+                }
+            }
+
+            localVarHeaderParameter['Content-Type'] = 'application/json';
+            localVarHeaderParameter['Accept'] = '*/*';
+
+            setSearchParams(localVarUrlObj, localVarQueryParameter);
+            let headersFromBaseOptions = baseOptions && baseOptions.headers ? baseOptions.headers : {};
+            localVarRequestOptions.headers = {...localVarHeaderParameter, ...headersFromBaseOptions, ...options.headers};
+            localVarRequestOptions.data = serializeDataIfNeeded(setRequest, localVarRequestOptions, configuration)
+
+            return {
+                url: toPathString(localVarUrlObj),
+                options: localVarRequestOptions,
+            };
+        },
+        /**
+         *
+         * @summary 查询应用二次密码状态
+         * @param {UserInfo} currentUser
+         * @param {*} [options] Override http request option.
+         * @throws {RequiredError}
+         */
+        ucAppPasswordStatus: async (currentUser: UserInfo, options: RawAxiosRequestConfig = {}): Promise<RequestArgs> => {
+            // verify required parameter 'currentUser' is not null or undefined
+            assertParamExists('ucAppPasswordStatus', 'currentUser', currentUser)
+            const localVarPath = `/apis/brainid.tolim.cn/v1alpha1/uc/app-password`;
+            // use dummy base URL string because the URL constructor only accepts absolute URLs.
+            const localVarUrlObj = new URL(localVarPath, DUMMY_BASE_URL);
+            let baseOptions;
+            if (configuration) {
+                baseOptions = configuration.baseOptions;
+            }
+
+            const localVarRequestOptions = { method: 'GET', ...baseOptions, ...options};
+            const localVarHeaderParameter = {} as any;
+            const localVarQueryParameter = {} as any;
+
+            if (currentUser !== undefined) {
+                if (typeof currentUser === 'object' && currentUser !== null && !Array.isArray(currentUser)) {
+                    for (const [key, value] of Object.entries(currentUser)) {
+                        localVarQueryParameter[key] = value;
+                    }
+                } else {
+                    localVarQueryParameter['currentUser'] = currentUser;
+                }
+            }
+
+            localVarHeaderParameter['Accept'] = '*/*';
+
+            setSearchParams(localVarUrlObj, localVarQueryParameter);
+            let headersFromBaseOptions = baseOptions && baseOptions.headers ? baseOptions.headers : {};
+            localVarRequestOptions.headers = {...localVarHeaderParameter, ...headersFromBaseOptions, ...options.headers};
+
+            return {
+                url: toPathString(localVarUrlObj),
+                options: localVarRequestOptions,
+            };
+        },
+        /**
+         *
+         * @summary 提交 OAuth2 授权确认结果
          * @param {string} oauthApproval
          * @param {UserInfo} currentUser
          * @param {ApprovalSubmit} approvalSubmit
@@ -78,6 +295,10 @@ export const UCApiAxiosParamCreator = function (configuration?: Configuration) {
             const localVarHeaderParameter = {} as any;
             const localVarQueryParameter = {} as any;
 
+            // authentication bearerAuth required
+            // http bearer authentication required
+            await setBearerAuthToObject(localVarHeaderParameter, configuration)
+
             if (currentUser !== undefined) {
                 if (typeof currentUser === 'object' && currentUser !== null && !Array.isArray(currentUser)) {
                     for (const [key, value] of Object.entries(currentUser)) {
@@ -95,6 +316,530 @@ export const UCApiAxiosParamCreator = function (configuration?: Configuration) {
             let headersFromBaseOptions = baseOptions && baseOptions.headers ? baseOptions.headers : {};
             localVarRequestOptions.headers = {...localVarHeaderParameter, ...headersFromBaseOptions, ...options.headers};
             localVarRequestOptions.data = serializeDataIfNeeded(approvalSubmit, localVarRequestOptions, configuration)
+
+            return {
+                url: toPathString(localVarUrlObj),
+                options: localVarRequestOptions,
+            };
+        },
+        /**
+         *
+         * @summary 当前用户设备列表
+         * @param {UserInfo} currentUser
+         * @param {number} [page]
+         * @param {number} [size]
+         * @param {*} [options] Override http request option.
+         * @throws {RequiredError}
+         */
+        ucDeviceList: async (currentUser: UserInfo, page?: number, size?: number, options: RawAxiosRequestConfig = {}): Promise<RequestArgs> => {
+            // verify required parameter 'currentUser' is not null or undefined
+            assertParamExists('ucDeviceList', 'currentUser', currentUser)
+            const localVarPath = `/apis/brainid.tolim.cn/v1alpha1/uc/devices`;
+            // use dummy base URL string because the URL constructor only accepts absolute URLs.
+            const localVarUrlObj = new URL(localVarPath, DUMMY_BASE_URL);
+            let baseOptions;
+            if (configuration) {
+                baseOptions = configuration.baseOptions;
+            }
+
+            const localVarRequestOptions = { method: 'GET', ...baseOptions, ...options};
+            const localVarHeaderParameter = {} as any;
+            const localVarQueryParameter = {} as any;
+
+            // authentication bearerAuth required
+            // http bearer authentication required
+            await setBearerAuthToObject(localVarHeaderParameter, configuration)
+
+            if (page !== undefined) {
+                localVarQueryParameter['page'] = page;
+            }
+
+            if (size !== undefined) {
+                localVarQueryParameter['size'] = size;
+            }
+
+            if (currentUser !== undefined) {
+                if (typeof currentUser === 'object' && currentUser !== null && !Array.isArray(currentUser)) {
+                    for (const [key, value] of Object.entries(currentUser)) {
+                        localVarQueryParameter[key] = value;
+                    }
+                } else {
+                    localVarQueryParameter['currentUser'] = currentUser;
+                }
+            }
+
+            localVarHeaderParameter['Accept'] = '*/*';
+
+            setSearchParams(localVarUrlObj, localVarQueryParameter);
+            let headersFromBaseOptions = baseOptions && baseOptions.headers ? baseOptions.headers : {};
+            localVarRequestOptions.headers = {...localVarHeaderParameter, ...headersFromBaseOptions, ...options.headers};
+
+            return {
+                url: toPathString(localVarUrlObj),
+                options: localVarRequestOptions,
+            };
+        },
+        /**
+         *
+         * @summary 撤销受信设备
+         * @param {string} id
+         * @param {UserInfo} currentUser
+         * @param {*} [options] Override http request option.
+         * @throws {RequiredError}
+         */
+        ucDeviceRevoke: async (id: string, currentUser: UserInfo, options: RawAxiosRequestConfig = {}): Promise<RequestArgs> => {
+            // verify required parameter 'id' is not null or undefined
+            assertParamExists('ucDeviceRevoke', 'id', id)
+            // verify required parameter 'currentUser' is not null or undefined
+            assertParamExists('ucDeviceRevoke', 'currentUser', currentUser)
+            const localVarPath = `/apis/brainid.tolim.cn/v1alpha1/uc/devices/{id}/revoke`
+                .replace('{id}', encodeURIComponent(String(id)));
+            // use dummy base URL string because the URL constructor only accepts absolute URLs.
+            const localVarUrlObj = new URL(localVarPath, DUMMY_BASE_URL);
+            let baseOptions;
+            if (configuration) {
+                baseOptions = configuration.baseOptions;
+            }
+
+            const localVarRequestOptions = { method: 'POST', ...baseOptions, ...options};
+            const localVarHeaderParameter = {} as any;
+            const localVarQueryParameter = {} as any;
+
+            // authentication bearerAuth required
+            // http bearer authentication required
+            await setBearerAuthToObject(localVarHeaderParameter, configuration)
+
+            if (currentUser !== undefined) {
+                if (typeof currentUser === 'object' && currentUser !== null && !Array.isArray(currentUser)) {
+                    for (const [key, value] of Object.entries(currentUser)) {
+                        localVarQueryParameter[key] = value;
+                    }
+                } else {
+                    localVarQueryParameter['currentUser'] = currentUser;
+                }
+            }
+
+            localVarHeaderParameter['Accept'] = '*/*';
+
+            setSearchParams(localVarUrlObj, localVarQueryParameter);
+            let headersFromBaseOptions = baseOptions && baseOptions.headers ? baseOptions.headers : {};
+            localVarRequestOptions.headers = {...localVarHeaderParameter, ...headersFromBaseOptions, ...options.headers};
+
+            return {
+                url: toPathString(localVarUrlObj),
+                options: localVarRequestOptions,
+            };
+        },
+        /**
+         *
+         * @summary 完成证件核验
+         * @param {UserInfo} currentUser
+         * @param {IdvCompleteRequest} idvCompleteRequest
+         * @param {*} [options] Override http request option.
+         * @throws {RequiredError}
+         */
+        ucIdentityVerificationComplete: async (currentUser: UserInfo, idvCompleteRequest: IdvCompleteRequest, options: RawAxiosRequestConfig = {}): Promise<RequestArgs> => {
+            // verify required parameter 'currentUser' is not null or undefined
+            assertParamExists('ucIdentityVerificationComplete', 'currentUser', currentUser)
+            // verify required parameter 'idvCompleteRequest' is not null or undefined
+            assertParamExists('ucIdentityVerificationComplete', 'idvCompleteRequest', idvCompleteRequest)
+            const localVarPath = `/apis/brainid.tolim.cn/v1alpha1/uc/identity/verification/complete`;
+            // use dummy base URL string because the URL constructor only accepts absolute URLs.
+            const localVarUrlObj = new URL(localVarPath, DUMMY_BASE_URL);
+            let baseOptions;
+            if (configuration) {
+                baseOptions = configuration.baseOptions;
+            }
+
+            const localVarRequestOptions = { method: 'POST', ...baseOptions, ...options};
+            const localVarHeaderParameter = {} as any;
+            const localVarQueryParameter = {} as any;
+
+            // authentication bearerAuth required
+            // http bearer authentication required
+            await setBearerAuthToObject(localVarHeaderParameter, configuration)
+
+            if (currentUser !== undefined) {
+                if (typeof currentUser === 'object' && currentUser !== null && !Array.isArray(currentUser)) {
+                    for (const [key, value] of Object.entries(currentUser)) {
+                        localVarQueryParameter[key] = value;
+                    }
+                } else {
+                    localVarQueryParameter['currentUser'] = currentUser;
+                }
+            }
+
+            localVarHeaderParameter['Content-Type'] = 'application/json';
+            localVarHeaderParameter['Accept'] = '*/*';
+
+            setSearchParams(localVarUrlObj, localVarQueryParameter);
+            let headersFromBaseOptions = baseOptions && baseOptions.headers ? baseOptions.headers : {};
+            localVarRequestOptions.headers = {...localVarHeaderParameter, ...headersFromBaseOptions, ...options.headers};
+            localVarRequestOptions.data = serializeDataIfNeeded(idvCompleteRequest, localVarRequestOptions, configuration)
+
+            return {
+                url: toPathString(localVarUrlObj),
+                options: localVarRequestOptions,
+            };
+        },
+        /**
+         *
+         * @summary 发起证件核验
+         * @param {UserInfo} currentUser
+         * @param {*} [options] Override http request option.
+         * @throws {RequiredError}
+         */
+        ucIdentityVerificationStart: async (currentUser: UserInfo, options: RawAxiosRequestConfig = {}): Promise<RequestArgs> => {
+            // verify required parameter 'currentUser' is not null or undefined
+            assertParamExists('ucIdentityVerificationStart', 'currentUser', currentUser)
+            const localVarPath = `/apis/brainid.tolim.cn/v1alpha1/uc/identity/verification/start`;
+            // use dummy base URL string because the URL constructor only accepts absolute URLs.
+            const localVarUrlObj = new URL(localVarPath, DUMMY_BASE_URL);
+            let baseOptions;
+            if (configuration) {
+                baseOptions = configuration.baseOptions;
+            }
+
+            const localVarRequestOptions = { method: 'POST', ...baseOptions, ...options};
+            const localVarHeaderParameter = {} as any;
+            const localVarQueryParameter = {} as any;
+
+            // authentication bearerAuth required
+            // http bearer authentication required
+            await setBearerAuthToObject(localVarHeaderParameter, configuration)
+
+            if (currentUser !== undefined) {
+                if (typeof currentUser === 'object' && currentUser !== null && !Array.isArray(currentUser)) {
+                    for (const [key, value] of Object.entries(currentUser)) {
+                        localVarQueryParameter[key] = value;
+                    }
+                } else {
+                    localVarQueryParameter['currentUser'] = currentUser;
+                }
+            }
+
+            localVarHeaderParameter['Accept'] = '*/*';
+
+            setSearchParams(localVarUrlObj, localVarQueryParameter);
+            let headersFromBaseOptions = baseOptions && baseOptions.headers ? baseOptions.headers : {};
+            localVarRequestOptions.headers = {...localVarHeaderParameter, ...headersFromBaseOptions, ...options.headers};
+
+            return {
+                url: toPathString(localVarUrlObj),
+                options: localVarRequestOptions,
+            };
+        },
+        /**
+         *
+         * @summary 查询证件核验状态
+         * @param {UserInfo} currentUser
+         * @param {string} [reference]
+         * @param {*} [options] Override http request option.
+         * @throws {RequiredError}
+         */
+        ucIdentityVerificationStatus: async (currentUser: UserInfo, reference?: string, options: RawAxiosRequestConfig = {}): Promise<RequestArgs> => {
+            // verify required parameter 'currentUser' is not null or undefined
+            assertParamExists('ucIdentityVerificationStatus', 'currentUser', currentUser)
+            const localVarPath = `/apis/brainid.tolim.cn/v1alpha1/uc/identity/verification/status`;
+            // use dummy base URL string because the URL constructor only accepts absolute URLs.
+            const localVarUrlObj = new URL(localVarPath, DUMMY_BASE_URL);
+            let baseOptions;
+            if (configuration) {
+                baseOptions = configuration.baseOptions;
+            }
+
+            const localVarRequestOptions = { method: 'GET', ...baseOptions, ...options};
+            const localVarHeaderParameter = {} as any;
+            const localVarQueryParameter = {} as any;
+
+            // authentication bearerAuth required
+            // http bearer authentication required
+            await setBearerAuthToObject(localVarHeaderParameter, configuration)
+
+            if (reference !== undefined) {
+                localVarQueryParameter['reference'] = reference;
+            }
+
+            if (currentUser !== undefined) {
+                if (typeof currentUser === 'object' && currentUser !== null && !Array.isArray(currentUser)) {
+                    for (const [key, value] of Object.entries(currentUser)) {
+                        localVarQueryParameter[key] = value;
+                    }
+                } else {
+                    localVarQueryParameter['currentUser'] = currentUser;
+                }
+            }
+
+            localVarHeaderParameter['Accept'] = '*/*';
+
+            setSearchParams(localVarUrlObj, localVarQueryParameter);
+            let headersFromBaseOptions = baseOptions && baseOptions.headers ? baseOptions.headers : {};
+            localVarRequestOptions.headers = {...localVarHeaderParameter, ...headersFromBaseOptions, ...options.headers};
+
+            return {
+                url: toPathString(localVarUrlObj),
+                options: localVarRequestOptions,
+            };
+        },
+        /**
+         *
+         * @summary 绑定HOTP
+         * @param {UserInfo} currentUser
+         * @param {MfaBind} mfaBind
+         * @param {*} [options] Override http request option.
+         * @throws {RequiredError}
+         */
+        ucMfaHotpBind: async (currentUser: UserInfo, mfaBind: MfaBind, options: RawAxiosRequestConfig = {}): Promise<RequestArgs> => {
+            // verify required parameter 'currentUser' is not null or undefined
+            assertParamExists('ucMfaHotpBind', 'currentUser', currentUser)
+            // verify required parameter 'mfaBind' is not null or undefined
+            assertParamExists('ucMfaHotpBind', 'mfaBind', mfaBind)
+            const localVarPath = `/apis/brainid.tolim.cn/v1alpha1/uc/mfa/hotp/bind`;
+            // use dummy base URL string because the URL constructor only accepts absolute URLs.
+            const localVarUrlObj = new URL(localVarPath, DUMMY_BASE_URL);
+            let baseOptions;
+            if (configuration) {
+                baseOptions = configuration.baseOptions;
+            }
+
+            const localVarRequestOptions = { method: 'POST', ...baseOptions, ...options};
+            const localVarHeaderParameter = {} as any;
+            const localVarQueryParameter = {} as any;
+
+            if (currentUser !== undefined) {
+                if (typeof currentUser === 'object' && currentUser !== null && !Array.isArray(currentUser)) {
+                    for (const [key, value] of Object.entries(currentUser)) {
+                        localVarQueryParameter[key] = value;
+                    }
+                } else {
+                    localVarQueryParameter['currentUser'] = currentUser;
+                }
+            }
+
+            localVarHeaderParameter['Content-Type'] = 'application/json';
+
+            setSearchParams(localVarUrlObj, localVarQueryParameter);
+            let headersFromBaseOptions = baseOptions && baseOptions.headers ? baseOptions.headers : {};
+            localVarRequestOptions.headers = {...localVarHeaderParameter, ...headersFromBaseOptions, ...options.headers};
+            localVarRequestOptions.data = serializeDataIfNeeded(mfaBind, localVarRequestOptions, configuration)
+
+            return {
+                url: toPathString(localVarUrlObj),
+                options: localVarRequestOptions,
+            };
+        },
+        /**
+         *
+         * @summary 生成HOTP密钥
+         * @param {UserInfo} currentUser
+         * @param {*} [options] Override http request option.
+         * @throws {RequiredError}
+         */
+        ucMfaHotpGenerate: async (currentUser: UserInfo, options: RawAxiosRequestConfig = {}): Promise<RequestArgs> => {
+            // verify required parameter 'currentUser' is not null or undefined
+            assertParamExists('ucMfaHotpGenerate', 'currentUser', currentUser)
+            const localVarPath = `/apis/brainid.tolim.cn/v1alpha1/uc/mfa/hotp/generate`;
+            // use dummy base URL string because the URL constructor only accepts absolute URLs.
+            const localVarUrlObj = new URL(localVarPath, DUMMY_BASE_URL);
+            let baseOptions;
+            if (configuration) {
+                baseOptions = configuration.baseOptions;
+            }
+
+            const localVarRequestOptions = { method: 'POST', ...baseOptions, ...options};
+            const localVarHeaderParameter = {} as any;
+            const localVarQueryParameter = {} as any;
+
+            if (currentUser !== undefined) {
+                if (typeof currentUser === 'object' && currentUser !== null && !Array.isArray(currentUser)) {
+                    for (const [key, value] of Object.entries(currentUser)) {
+                        localVarQueryParameter[key] = value;
+                    }
+                } else {
+                    localVarQueryParameter['currentUser'] = currentUser;
+                }
+            }
+
+            localVarHeaderParameter['Accept'] = '*/*';
+
+            setSearchParams(localVarUrlObj, localVarQueryParameter);
+            let headersFromBaseOptions = baseOptions && baseOptions.headers ? baseOptions.headers : {};
+            localVarRequestOptions.headers = {...localVarHeaderParameter, ...headersFromBaseOptions, ...options.headers};
+
+            return {
+                url: toPathString(localVarUrlObj),
+                options: localVarRequestOptions,
+            };
+        },
+        /**
+         *
+         * @summary 解绑HOTP
+         * @param {UserInfo} currentUser
+         * @param {MfaReauth} mfaReauth
+         * @param {*} [options] Override http request option.
+         * @throws {RequiredError}
+         */
+        ucMfaHotpUnbind: async (currentUser: UserInfo, mfaReauth: MfaReauth, options: RawAxiosRequestConfig = {}): Promise<RequestArgs> => {
+            // verify required parameter 'currentUser' is not null or undefined
+            assertParamExists('ucMfaHotpUnbind', 'currentUser', currentUser)
+            // verify required parameter 'mfaReauth' is not null or undefined
+            assertParamExists('ucMfaHotpUnbind', 'mfaReauth', mfaReauth)
+            const localVarPath = `/apis/brainid.tolim.cn/v1alpha1/uc/mfa/hotp`;
+            // use dummy base URL string because the URL constructor only accepts absolute URLs.
+            const localVarUrlObj = new URL(localVarPath, DUMMY_BASE_URL);
+            let baseOptions;
+            if (configuration) {
+                baseOptions = configuration.baseOptions;
+            }
+
+            const localVarRequestOptions = { method: 'DELETE', ...baseOptions, ...options};
+            const localVarHeaderParameter = {} as any;
+            const localVarQueryParameter = {} as any;
+
+            if (currentUser !== undefined) {
+                if (typeof currentUser === 'object' && currentUser !== null && !Array.isArray(currentUser)) {
+                    for (const [key, value] of Object.entries(currentUser)) {
+                        localVarQueryParameter[key] = value;
+                    }
+                } else {
+                    localVarQueryParameter['currentUser'] = currentUser;
+                }
+            }
+
+            localVarHeaderParameter['Content-Type'] = 'application/json';
+
+            setSearchParams(localVarUrlObj, localVarQueryParameter);
+            let headersFromBaseOptions = baseOptions && baseOptions.headers ? baseOptions.headers : {};
+            localVarRequestOptions.headers = {...localVarHeaderParameter, ...headersFromBaseOptions, ...options.headers};
+            localVarRequestOptions.data = serializeDataIfNeeded(mfaReauth, localVarRequestOptions, configuration)
+
+            return {
+                url: toPathString(localVarUrlObj),
+                options: localVarRequestOptions,
+            };
+        },
+        /**
+         *
+         * @summary 生成恢复代码
+         * @param {UserInfo} currentUser
+         * @param {*} [options] Override http request option.
+         * @throws {RequiredError}
+         */
+        ucMfaRecoveryGenerate: async (currentUser: UserInfo, options: RawAxiosRequestConfig = {}): Promise<RequestArgs> => {
+            // verify required parameter 'currentUser' is not null or undefined
+            assertParamExists('ucMfaRecoveryGenerate', 'currentUser', currentUser)
+            const localVarPath = `/apis/brainid.tolim.cn/v1alpha1/uc/mfa/recovery-codes`;
+            // use dummy base URL string because the URL constructor only accepts absolute URLs.
+            const localVarUrlObj = new URL(localVarPath, DUMMY_BASE_URL);
+            let baseOptions;
+            if (configuration) {
+                baseOptions = configuration.baseOptions;
+            }
+
+            const localVarRequestOptions = { method: 'POST', ...baseOptions, ...options};
+            const localVarHeaderParameter = {} as any;
+            const localVarQueryParameter = {} as any;
+
+            if (currentUser !== undefined) {
+                if (typeof currentUser === 'object' && currentUser !== null && !Array.isArray(currentUser)) {
+                    for (const [key, value] of Object.entries(currentUser)) {
+                        localVarQueryParameter[key] = value;
+                    }
+                } else {
+                    localVarQueryParameter['currentUser'] = currentUser;
+                }
+            }
+
+            localVarHeaderParameter['Accept'] = '*/*';
+
+            setSearchParams(localVarUrlObj, localVarQueryParameter);
+            let headersFromBaseOptions = baseOptions && baseOptions.headers ? baseOptions.headers : {};
+            localVarRequestOptions.headers = {...localVarHeaderParameter, ...headersFromBaseOptions, ...options.headers};
+
+            return {
+                url: toPathString(localVarUrlObj),
+                options: localVarRequestOptions,
+            };
+        },
+        /**
+         *
+         * @summary 撤销恢复代码
+         * @param {UserInfo} currentUser
+         * @param {*} [options] Override http request option.
+         * @throws {RequiredError}
+         */
+        ucMfaRecoveryRevoke: async (currentUser: UserInfo, options: RawAxiosRequestConfig = {}): Promise<RequestArgs> => {
+            // verify required parameter 'currentUser' is not null or undefined
+            assertParamExists('ucMfaRecoveryRevoke', 'currentUser', currentUser)
+            const localVarPath = `/apis/brainid.tolim.cn/v1alpha1/uc/mfa/recovery-codes`;
+            // use dummy base URL string because the URL constructor only accepts absolute URLs.
+            const localVarUrlObj = new URL(localVarPath, DUMMY_BASE_URL);
+            let baseOptions;
+            if (configuration) {
+                baseOptions = configuration.baseOptions;
+            }
+
+            const localVarRequestOptions = { method: 'DELETE', ...baseOptions, ...options};
+            const localVarHeaderParameter = {} as any;
+            const localVarQueryParameter = {} as any;
+
+            if (currentUser !== undefined) {
+                if (typeof currentUser === 'object' && currentUser !== null && !Array.isArray(currentUser)) {
+                    for (const [key, value] of Object.entries(currentUser)) {
+                        localVarQueryParameter[key] = value;
+                    }
+                } else {
+                    localVarQueryParameter['currentUser'] = currentUser;
+                }
+            }
+
+
+            setSearchParams(localVarUrlObj, localVarQueryParameter);
+            let headersFromBaseOptions = baseOptions && baseOptions.headers ? baseOptions.headers : {};
+            localVarRequestOptions.headers = {...localVarHeaderParameter, ...headersFromBaseOptions, ...options.headers};
+
+            return {
+                url: toPathString(localVarUrlObj),
+                options: localVarRequestOptions,
+            };
+        },
+        /**
+         *
+         * @summary 恢复代码状态
+         * @param {UserInfo} currentUser
+         * @param {*} [options] Override http request option.
+         * @throws {RequiredError}
+         */
+        ucMfaRecoveryStatus: async (currentUser: UserInfo, options: RawAxiosRequestConfig = {}): Promise<RequestArgs> => {
+            // verify required parameter 'currentUser' is not null or undefined
+            assertParamExists('ucMfaRecoveryStatus', 'currentUser', currentUser)
+            const localVarPath = `/apis/brainid.tolim.cn/v1alpha1/uc/mfa/recovery-codes`;
+            // use dummy base URL string because the URL constructor only accepts absolute URLs.
+            const localVarUrlObj = new URL(localVarPath, DUMMY_BASE_URL);
+            let baseOptions;
+            if (configuration) {
+                baseOptions = configuration.baseOptions;
+            }
+
+            const localVarRequestOptions = { method: 'GET', ...baseOptions, ...options};
+            const localVarHeaderParameter = {} as any;
+            const localVarQueryParameter = {} as any;
+
+            if (currentUser !== undefined) {
+                if (typeof currentUser === 'object' && currentUser !== null && !Array.isArray(currentUser)) {
+                    for (const [key, value] of Object.entries(currentUser)) {
+                        localVarQueryParameter[key] = value;
+                    }
+                } else {
+                    localVarQueryParameter['currentUser'] = currentUser;
+                }
+            }
+
+            localVarHeaderParameter['Accept'] = '*/*';
+
+            setSearchParams(localVarUrlObj, localVarQueryParameter);
+            let headersFromBaseOptions = baseOptions && baseOptions.headers ? baseOptions.headers : {};
+            localVarRequestOptions.headers = {...localVarHeaderParameter, ...headersFromBaseOptions, ...options.headers};
 
             return {
                 url: toPathString(localVarUrlObj),
@@ -238,12 +983,15 @@ export const UCApiAxiosParamCreator = function (configuration?: Configuration) {
          *
          * @summary 解绑TOTP
          * @param {UserInfo} currentUser
+         * @param {MfaReauth} mfaReauth
          * @param {*} [options] Override http request option.
          * @throws {RequiredError}
          */
-        ucMfaTotpUnbind: async (currentUser: UserInfo, options: RawAxiosRequestConfig = {}): Promise<RequestArgs> => {
+        ucMfaTotpUnbind: async (currentUser: UserInfo, mfaReauth: MfaReauth, options: RawAxiosRequestConfig = {}): Promise<RequestArgs> => {
             // verify required parameter 'currentUser' is not null or undefined
             assertParamExists('ucMfaTotpUnbind', 'currentUser', currentUser)
+            // verify required parameter 'mfaReauth' is not null or undefined
+            assertParamExists('ucMfaTotpUnbind', 'mfaReauth', mfaReauth)
             const localVarPath = `/apis/brainid.tolim.cn/v1alpha1/uc/mfa/totp`;
             // use dummy base URL string because the URL constructor only accepts absolute URLs.
             const localVarUrlObj = new URL(localVarPath, DUMMY_BASE_URL);
@@ -266,10 +1014,12 @@ export const UCApiAxiosParamCreator = function (configuration?: Configuration) {
                 }
             }
 
+            localVarHeaderParameter['Content-Type'] = 'application/json';
 
             setSearchParams(localVarUrlObj, localVarQueryParameter);
             let headersFromBaseOptions = baseOptions && baseOptions.headers ? baseOptions.headers : {};
             localVarRequestOptions.headers = {...localVarHeaderParameter, ...headersFromBaseOptions, ...options.headers};
+            localVarRequestOptions.data = serializeDataIfNeeded(mfaReauth, localVarRequestOptions, configuration)
 
             return {
                 url: toPathString(localVarUrlObj),
@@ -301,6 +1051,10 @@ export const UCApiAxiosParamCreator = function (configuration?: Configuration) {
             const localVarRequestOptions = { method: 'GET', ...baseOptions, ...options};
             const localVarHeaderParameter = {} as any;
             const localVarQueryParameter = {} as any;
+
+            // authentication bearerAuth required
+            // http bearer authentication required
+            await setBearerAuthToObject(localVarHeaderParameter, configuration)
 
             if (currentUser !== undefined) {
                 if (typeof currentUser === 'object' && currentUser !== null && !Array.isArray(currentUser)) {
@@ -691,6 +1445,335 @@ export const UCApiAxiosParamCreator = function (configuration?: Configuration) {
                 options: localVarRequestOptions,
             };
         },
+        /**
+         *
+         * @summary 签发个人访问令牌
+         * @param {UserInfo} currentUser
+         * @param {TokenCreate} tokenCreate
+         * @param {*} [options] Override http request option.
+         * @throws {RequiredError}
+         */
+        ucTokenCreate: async (currentUser: UserInfo, tokenCreate: TokenCreate, options: RawAxiosRequestConfig = {}): Promise<RequestArgs> => {
+            // verify required parameter 'currentUser' is not null or undefined
+            assertParamExists('ucTokenCreate', 'currentUser', currentUser)
+            // verify required parameter 'tokenCreate' is not null or undefined
+            assertParamExists('ucTokenCreate', 'tokenCreate', tokenCreate)
+            const localVarPath = `/apis/brainid.tolim.cn/v1alpha1/uc/tokens`;
+            // use dummy base URL string because the URL constructor only accepts absolute URLs.
+            const localVarUrlObj = new URL(localVarPath, DUMMY_BASE_URL);
+            let baseOptions;
+            if (configuration) {
+                baseOptions = configuration.baseOptions;
+            }
+
+            const localVarRequestOptions = { method: 'POST', ...baseOptions, ...options};
+            const localVarHeaderParameter = {} as any;
+            const localVarQueryParameter = {} as any;
+
+            if (currentUser !== undefined) {
+                if (typeof currentUser === 'object' && currentUser !== null && !Array.isArray(currentUser)) {
+                    for (const [key, value] of Object.entries(currentUser)) {
+                        localVarQueryParameter[key] = value;
+                    }
+                } else {
+                    localVarQueryParameter['currentUser'] = currentUser;
+                }
+            }
+
+            localVarHeaderParameter['Content-Type'] = 'application/json';
+            localVarHeaderParameter['Accept'] = '*/*';
+
+            setSearchParams(localVarUrlObj, localVarQueryParameter);
+            let headersFromBaseOptions = baseOptions && baseOptions.headers ? baseOptions.headers : {};
+            localVarRequestOptions.headers = {...localVarHeaderParameter, ...headersFromBaseOptions, ...options.headers};
+            localVarRequestOptions.data = serializeDataIfNeeded(tokenCreate, localVarRequestOptions, configuration)
+
+            return {
+                url: toPathString(localVarUrlObj),
+                options: localVarRequestOptions,
+            };
+        },
+        /**
+         *
+         * @summary 个人访问令牌列表
+         * @param {UserInfo} currentUser
+         * @param {number} [page]
+         * @param {number} [size]
+         * @param {*} [options] Override http request option.
+         * @throws {RequiredError}
+         */
+        ucTokenList: async (currentUser: UserInfo, page?: number, size?: number, options: RawAxiosRequestConfig = {}): Promise<RequestArgs> => {
+            // verify required parameter 'currentUser' is not null or undefined
+            assertParamExists('ucTokenList', 'currentUser', currentUser)
+            const localVarPath = `/apis/brainid.tolim.cn/v1alpha1/uc/tokens`;
+            // use dummy base URL string because the URL constructor only accepts absolute URLs.
+            const localVarUrlObj = new URL(localVarPath, DUMMY_BASE_URL);
+            let baseOptions;
+            if (configuration) {
+                baseOptions = configuration.baseOptions;
+            }
+
+            const localVarRequestOptions = { method: 'GET', ...baseOptions, ...options};
+            const localVarHeaderParameter = {} as any;
+            const localVarQueryParameter = {} as any;
+
+            if (page !== undefined) {
+                localVarQueryParameter['page'] = page;
+            }
+
+            if (size !== undefined) {
+                localVarQueryParameter['size'] = size;
+            }
+
+            if (currentUser !== undefined) {
+                if (typeof currentUser === 'object' && currentUser !== null && !Array.isArray(currentUser)) {
+                    for (const [key, value] of Object.entries(currentUser)) {
+                        localVarQueryParameter[key] = value;
+                    }
+                } else {
+                    localVarQueryParameter['currentUser'] = currentUser;
+                }
+            }
+
+            localVarHeaderParameter['Accept'] = '*/*';
+
+            setSearchParams(localVarUrlObj, localVarQueryParameter);
+            let headersFromBaseOptions = baseOptions && baseOptions.headers ? baseOptions.headers : {};
+            localVarRequestOptions.headers = {...localVarHeaderParameter, ...headersFromBaseOptions, ...options.headers};
+
+            return {
+                url: toPathString(localVarUrlObj),
+                options: localVarRequestOptions,
+            };
+        },
+        /**
+         *
+         * @summary 撤销个人访问令牌
+         * @param {string} id
+         * @param {UserInfo} currentUser
+         * @param {*} [options] Override http request option.
+         * @throws {RequiredError}
+         */
+        ucTokenRevoke: async (id: string, currentUser: UserInfo, options: RawAxiosRequestConfig = {}): Promise<RequestArgs> => {
+            // verify required parameter 'id' is not null or undefined
+            assertParamExists('ucTokenRevoke', 'id', id)
+            // verify required parameter 'currentUser' is not null or undefined
+            assertParamExists('ucTokenRevoke', 'currentUser', currentUser)
+            const localVarPath = `/apis/brainid.tolim.cn/v1alpha1/uc/tokens/{id}`
+                .replace('{id}', encodeURIComponent(String(id)));
+            // use dummy base URL string because the URL constructor only accepts absolute URLs.
+            const localVarUrlObj = new URL(localVarPath, DUMMY_BASE_URL);
+            let baseOptions;
+            if (configuration) {
+                baseOptions = configuration.baseOptions;
+            }
+
+            const localVarRequestOptions = { method: 'DELETE', ...baseOptions, ...options};
+            const localVarHeaderParameter = {} as any;
+            const localVarQueryParameter = {} as any;
+
+            if (currentUser !== undefined) {
+                if (typeof currentUser === 'object' && currentUser !== null && !Array.isArray(currentUser)) {
+                    for (const [key, value] of Object.entries(currentUser)) {
+                        localVarQueryParameter[key] = value;
+                    }
+                } else {
+                    localVarQueryParameter['currentUser'] = currentUser;
+                }
+            }
+
+
+            setSearchParams(localVarUrlObj, localVarQueryParameter);
+            let headersFromBaseOptions = baseOptions && baseOptions.headers ? baseOptions.headers : {};
+            localVarRequestOptions.headers = {...localVarHeaderParameter, ...headersFromBaseOptions, ...options.headers};
+
+            return {
+                url: toPathString(localVarUrlObj),
+                options: localVarRequestOptions,
+            };
+        },
+        /**
+         *
+         * @summary 发送邮箱验证码
+         * @param {UserInfo} currentUser
+         * @param {*} [options] Override http request option.
+         * @throws {RequiredError}
+         */
+        ucVerificationEmailSend: async (currentUser: UserInfo, options: RawAxiosRequestConfig = {}): Promise<RequestArgs> => {
+            // verify required parameter 'currentUser' is not null or undefined
+            assertParamExists('ucVerificationEmailSend', 'currentUser', currentUser)
+            const localVarPath = `/apis/brainid.tolim.cn/v1alpha1/uc/verification/email/send`;
+            // use dummy base URL string because the URL constructor only accepts absolute URLs.
+            const localVarUrlObj = new URL(localVarPath, DUMMY_BASE_URL);
+            let baseOptions;
+            if (configuration) {
+                baseOptions = configuration.baseOptions;
+            }
+
+            const localVarRequestOptions = { method: 'POST', ...baseOptions, ...options};
+            const localVarHeaderParameter = {} as any;
+            const localVarQueryParameter = {} as any;
+
+            if (currentUser !== undefined) {
+                if (typeof currentUser === 'object' && currentUser !== null && !Array.isArray(currentUser)) {
+                    for (const [key, value] of Object.entries(currentUser)) {
+                        localVarQueryParameter[key] = value;
+                    }
+                } else {
+                    localVarQueryParameter['currentUser'] = currentUser;
+                }
+            }
+
+            localVarHeaderParameter['Accept'] = '*/*';
+
+            setSearchParams(localVarUrlObj, localVarQueryParameter);
+            let headersFromBaseOptions = baseOptions && baseOptions.headers ? baseOptions.headers : {};
+            localVarRequestOptions.headers = {...localVarHeaderParameter, ...headersFromBaseOptions, ...options.headers};
+
+            return {
+                url: toPathString(localVarUrlObj),
+                options: localVarRequestOptions,
+            };
+        },
+        /**
+         *
+         * @summary 校验邮箱验证码
+         * @param {UserInfo} currentUser
+         * @param {CodeVerification} codeVerification
+         * @param {*} [options] Override http request option.
+         * @throws {RequiredError}
+         */
+        ucVerificationEmailVerify: async (currentUser: UserInfo, codeVerification: CodeVerification, options: RawAxiosRequestConfig = {}): Promise<RequestArgs> => {
+            // verify required parameter 'currentUser' is not null or undefined
+            assertParamExists('ucVerificationEmailVerify', 'currentUser', currentUser)
+            // verify required parameter 'codeVerification' is not null or undefined
+            assertParamExists('ucVerificationEmailVerify', 'codeVerification', codeVerification)
+            const localVarPath = `/apis/brainid.tolim.cn/v1alpha1/uc/verification/email/verify`;
+            // use dummy base URL string because the URL constructor only accepts absolute URLs.
+            const localVarUrlObj = new URL(localVarPath, DUMMY_BASE_URL);
+            let baseOptions;
+            if (configuration) {
+                baseOptions = configuration.baseOptions;
+            }
+
+            const localVarRequestOptions = { method: 'POST', ...baseOptions, ...options};
+            const localVarHeaderParameter = {} as any;
+            const localVarQueryParameter = {} as any;
+
+            if (currentUser !== undefined) {
+                if (typeof currentUser === 'object' && currentUser !== null && !Array.isArray(currentUser)) {
+                    for (const [key, value] of Object.entries(currentUser)) {
+                        localVarQueryParameter[key] = value;
+                    }
+                } else {
+                    localVarQueryParameter['currentUser'] = currentUser;
+                }
+            }
+
+            localVarHeaderParameter['Content-Type'] = 'application/json';
+            localVarHeaderParameter['Accept'] = '*/*';
+
+            setSearchParams(localVarUrlObj, localVarQueryParameter);
+            let headersFromBaseOptions = baseOptions && baseOptions.headers ? baseOptions.headers : {};
+            localVarRequestOptions.headers = {...localVarHeaderParameter, ...headersFromBaseOptions, ...options.headers};
+            localVarRequestOptions.data = serializeDataIfNeeded(codeVerification, localVarRequestOptions, configuration)
+
+            return {
+                url: toPathString(localVarUrlObj),
+                options: localVarRequestOptions,
+            };
+        },
+        /**
+         *
+         * @summary 发送手机验证码
+         * @param {UserInfo} currentUser
+         * @param {*} [options] Override http request option.
+         * @throws {RequiredError}
+         */
+        ucVerificationMobileSend: async (currentUser: UserInfo, options: RawAxiosRequestConfig = {}): Promise<RequestArgs> => {
+            // verify required parameter 'currentUser' is not null or undefined
+            assertParamExists('ucVerificationMobileSend', 'currentUser', currentUser)
+            const localVarPath = `/apis/brainid.tolim.cn/v1alpha1/uc/verification/mobile/send`;
+            // use dummy base URL string because the URL constructor only accepts absolute URLs.
+            const localVarUrlObj = new URL(localVarPath, DUMMY_BASE_URL);
+            let baseOptions;
+            if (configuration) {
+                baseOptions = configuration.baseOptions;
+            }
+
+            const localVarRequestOptions = { method: 'POST', ...baseOptions, ...options};
+            const localVarHeaderParameter = {} as any;
+            const localVarQueryParameter = {} as any;
+
+            if (currentUser !== undefined) {
+                if (typeof currentUser === 'object' && currentUser !== null && !Array.isArray(currentUser)) {
+                    for (const [key, value] of Object.entries(currentUser)) {
+                        localVarQueryParameter[key] = value;
+                    }
+                } else {
+                    localVarQueryParameter['currentUser'] = currentUser;
+                }
+            }
+
+            localVarHeaderParameter['Accept'] = '*/*';
+
+            setSearchParams(localVarUrlObj, localVarQueryParameter);
+            let headersFromBaseOptions = baseOptions && baseOptions.headers ? baseOptions.headers : {};
+            localVarRequestOptions.headers = {...localVarHeaderParameter, ...headersFromBaseOptions, ...options.headers};
+
+            return {
+                url: toPathString(localVarUrlObj),
+                options: localVarRequestOptions,
+            };
+        },
+        /**
+         *
+         * @summary 校验手机验证码
+         * @param {UserInfo} currentUser
+         * @param {CodeVerification} codeVerification
+         * @param {*} [options] Override http request option.
+         * @throws {RequiredError}
+         */
+        ucVerificationMobileVerify: async (currentUser: UserInfo, codeVerification: CodeVerification, options: RawAxiosRequestConfig = {}): Promise<RequestArgs> => {
+            // verify required parameter 'currentUser' is not null or undefined
+            assertParamExists('ucVerificationMobileVerify', 'currentUser', currentUser)
+            // verify required parameter 'codeVerification' is not null or undefined
+            assertParamExists('ucVerificationMobileVerify', 'codeVerification', codeVerification)
+            const localVarPath = `/apis/brainid.tolim.cn/v1alpha1/uc/verification/mobile/verify`;
+            // use dummy base URL string because the URL constructor only accepts absolute URLs.
+            const localVarUrlObj = new URL(localVarPath, DUMMY_BASE_URL);
+            let baseOptions;
+            if (configuration) {
+                baseOptions = configuration.baseOptions;
+            }
+
+            const localVarRequestOptions = { method: 'POST', ...baseOptions, ...options};
+            const localVarHeaderParameter = {} as any;
+            const localVarQueryParameter = {} as any;
+
+            if (currentUser !== undefined) {
+                if (typeof currentUser === 'object' && currentUser !== null && !Array.isArray(currentUser)) {
+                    for (const [key, value] of Object.entries(currentUser)) {
+                        localVarQueryParameter[key] = value;
+                    }
+                } else {
+                    localVarQueryParameter['currentUser'] = currentUser;
+                }
+            }
+
+            localVarHeaderParameter['Content-Type'] = 'application/json';
+            localVarHeaderParameter['Accept'] = '*/*';
+
+            setSearchParams(localVarUrlObj, localVarQueryParameter);
+            let headersFromBaseOptions = baseOptions && baseOptions.headers ? baseOptions.headers : {};
+            localVarRequestOptions.headers = {...localVarHeaderParameter, ...headersFromBaseOptions, ...options.headers};
+            localVarRequestOptions.data = serializeDataIfNeeded(codeVerification, localVarRequestOptions, configuration)
+
+            return {
+                url: toPathString(localVarUrlObj),
+                options: localVarRequestOptions,
+            };
+        },
     }
 };
 
@@ -702,6 +1785,61 @@ export const UCApiFp = function(configuration?: Configuration) {
     return {
         /**
          *
+         * @summary 清除应用二次密码
+         * @param {UserInfo} currentUser
+         * @param {*} [options] Override http request option.
+         * @throws {RequiredError}
+         */
+        async ucAppPasswordClear(currentUser: UserInfo, options?: RawAxiosRequestConfig): Promise<(axios?: AxiosInstance, basePath?: string) => AxiosPromise<AppPasswordStatus>> {
+            const localVarAxiosArgs = await localVarAxiosParamCreator.ucAppPasswordClear(currentUser, options);
+            const localVarOperationServerIndex = configuration?.serverIndex ?? 0;
+            const localVarOperationServerBasePath = operationServerMap['UCApi.ucAppPasswordClear']?.[localVarOperationServerIndex]?.url;
+            return (axios, basePath) => createRequestFunction(localVarAxiosArgs, globalAxios, BASE_PATH, configuration)(axios, localVarOperationServerBasePath || basePath);
+        },
+        /**
+         *
+         * @summary 维护受保护应用清单
+         * @param {UserInfo} currentUser
+         * @param {ProtectedAppsRequest} protectedAppsRequest
+         * @param {*} [options] Override http request option.
+         * @throws {RequiredError}
+         */
+        async ucAppPasswordProtectedApps(currentUser: UserInfo, protectedAppsRequest: ProtectedAppsRequest, options?: RawAxiosRequestConfig): Promise<(axios?: AxiosInstance, basePath?: string) => AxiosPromise<AppPasswordStatus>> {
+            const localVarAxiosArgs = await localVarAxiosParamCreator.ucAppPasswordProtectedApps(currentUser, protectedAppsRequest, options);
+            const localVarOperationServerIndex = configuration?.serverIndex ?? 0;
+            const localVarOperationServerBasePath = operationServerMap['UCApi.ucAppPasswordProtectedApps']?.[localVarOperationServerIndex]?.url;
+            return (axios, basePath) => createRequestFunction(localVarAxiosArgs, globalAxios, BASE_PATH, configuration)(axios, localVarOperationServerBasePath || basePath);
+        },
+        /**
+         *
+         * @summary 设置应用二次密码
+         * @param {UserInfo} currentUser
+         * @param {SetRequest} setRequest
+         * @param {*} [options] Override http request option.
+         * @throws {RequiredError}
+         */
+        async ucAppPasswordSet(currentUser: UserInfo, setRequest: SetRequest, options?: RawAxiosRequestConfig): Promise<(axios?: AxiosInstance, basePath?: string) => AxiosPromise<AppPasswordStatus>> {
+            const localVarAxiosArgs = await localVarAxiosParamCreator.ucAppPasswordSet(currentUser, setRequest, options);
+            const localVarOperationServerIndex = configuration?.serverIndex ?? 0;
+            const localVarOperationServerBasePath = operationServerMap['UCApi.ucAppPasswordSet']?.[localVarOperationServerIndex]?.url;
+            return (axios, basePath) => createRequestFunction(localVarAxiosArgs, globalAxios, BASE_PATH, configuration)(axios, localVarOperationServerBasePath || basePath);
+        },
+        /**
+         *
+         * @summary 查询应用二次密码状态
+         * @param {UserInfo} currentUser
+         * @param {*} [options] Override http request option.
+         * @throws {RequiredError}
+         */
+        async ucAppPasswordStatus(currentUser: UserInfo, options?: RawAxiosRequestConfig): Promise<(axios?: AxiosInstance, basePath?: string) => AxiosPromise<AppPasswordStatus>> {
+            const localVarAxiosArgs = await localVarAxiosParamCreator.ucAppPasswordStatus(currentUser, options);
+            const localVarOperationServerIndex = configuration?.serverIndex ?? 0;
+            const localVarOperationServerBasePath = operationServerMap['UCApi.ucAppPasswordStatus']?.[localVarOperationServerIndex]?.url;
+            return (axios, basePath) => createRequestFunction(localVarAxiosArgs, globalAxios, BASE_PATH, configuration)(axios, localVarOperationServerBasePath || basePath);
+        },
+        /**
+         *
+         * @summary 提交 OAuth2 授权确认结果
          * @param {string} oauthApproval
          * @param {UserInfo} currentUser
          * @param {ApprovalSubmit} approvalSubmit
@@ -712,6 +1850,156 @@ export const UCApiFp = function(configuration?: Configuration) {
             const localVarAxiosArgs = await localVarAxiosParamCreator.ucApprovalSubmit(oauthApproval, currentUser, approvalSubmit, options);
             const localVarOperationServerIndex = configuration?.serverIndex ?? 0;
             const localVarOperationServerBasePath = operationServerMap['UCApi.ucApprovalSubmit']?.[localVarOperationServerIndex]?.url;
+            return (axios, basePath) => createRequestFunction(localVarAxiosArgs, globalAxios, BASE_PATH, configuration)(axios, localVarOperationServerBasePath || basePath);
+        },
+        /**
+         *
+         * @summary 当前用户设备列表
+         * @param {UserInfo} currentUser
+         * @param {number} [page]
+         * @param {number} [size]
+         * @param {*} [options] Override http request option.
+         * @throws {RequiredError}
+         */
+        async ucDeviceList(currentUser: UserInfo, page?: number, size?: number, options?: RawAxiosRequestConfig): Promise<(axios?: AxiosInstance, basePath?: string) => AxiosPromise<DevicePage>> {
+            const localVarAxiosArgs = await localVarAxiosParamCreator.ucDeviceList(currentUser, page, size, options);
+            const localVarOperationServerIndex = configuration?.serverIndex ?? 0;
+            const localVarOperationServerBasePath = operationServerMap['UCApi.ucDeviceList']?.[localVarOperationServerIndex]?.url;
+            return (axios, basePath) => createRequestFunction(localVarAxiosArgs, globalAxios, BASE_PATH, configuration)(axios, localVarOperationServerBasePath || basePath);
+        },
+        /**
+         *
+         * @summary 撤销受信设备
+         * @param {string} id
+         * @param {UserInfo} currentUser
+         * @param {*} [options] Override http request option.
+         * @throws {RequiredError}
+         */
+        async ucDeviceRevoke(id: string, currentUser: UserInfo, options?: RawAxiosRequestConfig): Promise<(axios?: AxiosInstance, basePath?: string) => AxiosPromise<Device>> {
+            const localVarAxiosArgs = await localVarAxiosParamCreator.ucDeviceRevoke(id, currentUser, options);
+            const localVarOperationServerIndex = configuration?.serverIndex ?? 0;
+            const localVarOperationServerBasePath = operationServerMap['UCApi.ucDeviceRevoke']?.[localVarOperationServerIndex]?.url;
+            return (axios, basePath) => createRequestFunction(localVarAxiosArgs, globalAxios, BASE_PATH, configuration)(axios, localVarOperationServerBasePath || basePath);
+        },
+        /**
+         *
+         * @summary 完成证件核验
+         * @param {UserInfo} currentUser
+         * @param {IdvCompleteRequest} idvCompleteRequest
+         * @param {*} [options] Override http request option.
+         * @throws {RequiredError}
+         */
+        async ucIdentityVerificationComplete(currentUser: UserInfo, idvCompleteRequest: IdvCompleteRequest, options?: RawAxiosRequestConfig): Promise<(axios?: AxiosInstance, basePath?: string) => AxiosPromise<IdentityVerificationView>> {
+            const localVarAxiosArgs = await localVarAxiosParamCreator.ucIdentityVerificationComplete(currentUser, idvCompleteRequest, options);
+            const localVarOperationServerIndex = configuration?.serverIndex ?? 0;
+            const localVarOperationServerBasePath = operationServerMap['UCApi.ucIdentityVerificationComplete']?.[localVarOperationServerIndex]?.url;
+            return (axios, basePath) => createRequestFunction(localVarAxiosArgs, globalAxios, BASE_PATH, configuration)(axios, localVarOperationServerBasePath || basePath);
+        },
+        /**
+         *
+         * @summary 发起证件核验
+         * @param {UserInfo} currentUser
+         * @param {*} [options] Override http request option.
+         * @throws {RequiredError}
+         */
+        async ucIdentityVerificationStart(currentUser: UserInfo, options?: RawAxiosRequestConfig): Promise<(axios?: AxiosInstance, basePath?: string) => AxiosPromise<IdentityVerificationView>> {
+            const localVarAxiosArgs = await localVarAxiosParamCreator.ucIdentityVerificationStart(currentUser, options);
+            const localVarOperationServerIndex = configuration?.serverIndex ?? 0;
+            const localVarOperationServerBasePath = operationServerMap['UCApi.ucIdentityVerificationStart']?.[localVarOperationServerIndex]?.url;
+            return (axios, basePath) => createRequestFunction(localVarAxiosArgs, globalAxios, BASE_PATH, configuration)(axios, localVarOperationServerBasePath || basePath);
+        },
+        /**
+         *
+         * @summary 查询证件核验状态
+         * @param {UserInfo} currentUser
+         * @param {string} [reference]
+         * @param {*} [options] Override http request option.
+         * @throws {RequiredError}
+         */
+        async ucIdentityVerificationStatus(currentUser: UserInfo, reference?: string, options?: RawAxiosRequestConfig): Promise<(axios?: AxiosInstance, basePath?: string) => AxiosPromise<IdentityVerificationView>> {
+            const localVarAxiosArgs = await localVarAxiosParamCreator.ucIdentityVerificationStatus(currentUser, reference, options);
+            const localVarOperationServerIndex = configuration?.serverIndex ?? 0;
+            const localVarOperationServerBasePath = operationServerMap['UCApi.ucIdentityVerificationStatus']?.[localVarOperationServerIndex]?.url;
+            return (axios, basePath) => createRequestFunction(localVarAxiosArgs, globalAxios, BASE_PATH, configuration)(axios, localVarOperationServerBasePath || basePath);
+        },
+        /**
+         *
+         * @summary 绑定HOTP
+         * @param {UserInfo} currentUser
+         * @param {MfaBind} mfaBind
+         * @param {*} [options] Override http request option.
+         * @throws {RequiredError}
+         */
+        async ucMfaHotpBind(currentUser: UserInfo, mfaBind: MfaBind, options?: RawAxiosRequestConfig): Promise<(axios?: AxiosInstance, basePath?: string) => AxiosPromise<void>> {
+            const localVarAxiosArgs = await localVarAxiosParamCreator.ucMfaHotpBind(currentUser, mfaBind, options);
+            const localVarOperationServerIndex = configuration?.serverIndex ?? 0;
+            const localVarOperationServerBasePath = operationServerMap['UCApi.ucMfaHotpBind']?.[localVarOperationServerIndex]?.url;
+            return (axios, basePath) => createRequestFunction(localVarAxiosArgs, globalAxios, BASE_PATH, configuration)(axios, localVarOperationServerBasePath || basePath);
+        },
+        /**
+         *
+         * @summary 生成HOTP密钥
+         * @param {UserInfo} currentUser
+         * @param {*} [options] Override http request option.
+         * @throws {RequiredError}
+         */
+        async ucMfaHotpGenerate(currentUser: UserInfo, options?: RawAxiosRequestConfig): Promise<(axios?: AxiosInstance, basePath?: string) => AxiosPromise<MfaHotpSetup>> {
+            const localVarAxiosArgs = await localVarAxiosParamCreator.ucMfaHotpGenerate(currentUser, options);
+            const localVarOperationServerIndex = configuration?.serverIndex ?? 0;
+            const localVarOperationServerBasePath = operationServerMap['UCApi.ucMfaHotpGenerate']?.[localVarOperationServerIndex]?.url;
+            return (axios, basePath) => createRequestFunction(localVarAxiosArgs, globalAxios, BASE_PATH, configuration)(axios, localVarOperationServerBasePath || basePath);
+        },
+        /**
+         *
+         * @summary 解绑HOTP
+         * @param {UserInfo} currentUser
+         * @param {MfaReauth} mfaReauth
+         * @param {*} [options] Override http request option.
+         * @throws {RequiredError}
+         */
+        async ucMfaHotpUnbind(currentUser: UserInfo, mfaReauth: MfaReauth, options?: RawAxiosRequestConfig): Promise<(axios?: AxiosInstance, basePath?: string) => AxiosPromise<void>> {
+            const localVarAxiosArgs = await localVarAxiosParamCreator.ucMfaHotpUnbind(currentUser, mfaReauth, options);
+            const localVarOperationServerIndex = configuration?.serverIndex ?? 0;
+            const localVarOperationServerBasePath = operationServerMap['UCApi.ucMfaHotpUnbind']?.[localVarOperationServerIndex]?.url;
+            return (axios, basePath) => createRequestFunction(localVarAxiosArgs, globalAxios, BASE_PATH, configuration)(axios, localVarOperationServerBasePath || basePath);
+        },
+        /**
+         *
+         * @summary 生成恢复代码
+         * @param {UserInfo} currentUser
+         * @param {*} [options] Override http request option.
+         * @throws {RequiredError}
+         */
+        async ucMfaRecoveryGenerate(currentUser: UserInfo, options?: RawAxiosRequestConfig): Promise<(axios?: AxiosInstance, basePath?: string) => AxiosPromise<RecoveryCodes>> {
+            const localVarAxiosArgs = await localVarAxiosParamCreator.ucMfaRecoveryGenerate(currentUser, options);
+            const localVarOperationServerIndex = configuration?.serverIndex ?? 0;
+            const localVarOperationServerBasePath = operationServerMap['UCApi.ucMfaRecoveryGenerate']?.[localVarOperationServerIndex]?.url;
+            return (axios, basePath) => createRequestFunction(localVarAxiosArgs, globalAxios, BASE_PATH, configuration)(axios, localVarOperationServerBasePath || basePath);
+        },
+        /**
+         *
+         * @summary 撤销恢复代码
+         * @param {UserInfo} currentUser
+         * @param {*} [options] Override http request option.
+         * @throws {RequiredError}
+         */
+        async ucMfaRecoveryRevoke(currentUser: UserInfo, options?: RawAxiosRequestConfig): Promise<(axios?: AxiosInstance, basePath?: string) => AxiosPromise<void>> {
+            const localVarAxiosArgs = await localVarAxiosParamCreator.ucMfaRecoveryRevoke(currentUser, options);
+            const localVarOperationServerIndex = configuration?.serverIndex ?? 0;
+            const localVarOperationServerBasePath = operationServerMap['UCApi.ucMfaRecoveryRevoke']?.[localVarOperationServerIndex]?.url;
+            return (axios, basePath) => createRequestFunction(localVarAxiosArgs, globalAxios, BASE_PATH, configuration)(axios, localVarOperationServerBasePath || basePath);
+        },
+        /**
+         *
+         * @summary 恢复代码状态
+         * @param {UserInfo} currentUser
+         * @param {*} [options] Override http request option.
+         * @throws {RequiredError}
+         */
+        async ucMfaRecoveryStatus(currentUser: UserInfo, options?: RawAxiosRequestConfig): Promise<(axios?: AxiosInstance, basePath?: string) => AxiosPromise<RecoveryStatus>> {
+            const localVarAxiosArgs = await localVarAxiosParamCreator.ucMfaRecoveryStatus(currentUser, options);
+            const localVarOperationServerIndex = configuration?.serverIndex ?? 0;
+            const localVarOperationServerBasePath = operationServerMap['UCApi.ucMfaRecoveryStatus']?.[localVarOperationServerIndex]?.url;
             return (axios, basePath) => createRequestFunction(localVarAxiosArgs, globalAxios, BASE_PATH, configuration)(axios, localVarOperationServerBasePath || basePath);
         },
         /**
@@ -758,11 +2046,12 @@ export const UCApiFp = function(configuration?: Configuration) {
          *
          * @summary 解绑TOTP
          * @param {UserInfo} currentUser
+         * @param {MfaReauth} mfaReauth
          * @param {*} [options] Override http request option.
          * @throws {RequiredError}
          */
-        async ucMfaTotpUnbind(currentUser: UserInfo, options?: RawAxiosRequestConfig): Promise<(axios?: AxiosInstance, basePath?: string) => AxiosPromise<void>> {
-            const localVarAxiosArgs = await localVarAxiosParamCreator.ucMfaTotpUnbind(currentUser, options);
+        async ucMfaTotpUnbind(currentUser: UserInfo, mfaReauth: MfaReauth, options?: RawAxiosRequestConfig): Promise<(axios?: AxiosInstance, basePath?: string) => AxiosPromise<void>> {
+            const localVarAxiosArgs = await localVarAxiosParamCreator.ucMfaTotpUnbind(currentUser, mfaReauth, options);
             const localVarOperationServerIndex = configuration?.serverIndex ?? 0;
             const localVarOperationServerBasePath = operationServerMap['UCApi.ucMfaTotpUnbind']?.[localVarOperationServerIndex]?.url;
             return (axios, basePath) => createRequestFunction(localVarAxiosArgs, globalAxios, BASE_PATH, configuration)(axios, localVarOperationServerBasePath || basePath);
@@ -891,6 +2180,103 @@ export const UCApiFp = function(configuration?: Configuration) {
             const localVarOperationServerBasePath = operationServerMap['UCApi.ucSocialList']?.[localVarOperationServerIndex]?.url;
             return (axios, basePath) => createRequestFunction(localVarAxiosArgs, globalAxios, BASE_PATH, configuration)(axios, localVarOperationServerBasePath || basePath);
         },
+        /**
+         *
+         * @summary 签发个人访问令牌
+         * @param {UserInfo} currentUser
+         * @param {TokenCreate} tokenCreate
+         * @param {*} [options] Override http request option.
+         * @throws {RequiredError}
+         */
+        async ucTokenCreate(currentUser: UserInfo, tokenCreate: TokenCreate, options?: RawAxiosRequestConfig): Promise<(axios?: AxiosInstance, basePath?: string) => AxiosPromise<IssuedToken>> {
+            const localVarAxiosArgs = await localVarAxiosParamCreator.ucTokenCreate(currentUser, tokenCreate, options);
+            const localVarOperationServerIndex = configuration?.serverIndex ?? 0;
+            const localVarOperationServerBasePath = operationServerMap['UCApi.ucTokenCreate']?.[localVarOperationServerIndex]?.url;
+            return (axios, basePath) => createRequestFunction(localVarAxiosArgs, globalAxios, BASE_PATH, configuration)(axios, localVarOperationServerBasePath || basePath);
+        },
+        /**
+         *
+         * @summary 个人访问令牌列表
+         * @param {UserInfo} currentUser
+         * @param {number} [page]
+         * @param {number} [size]
+         * @param {*} [options] Override http request option.
+         * @throws {RequiredError}
+         */
+        async ucTokenList(currentUser: UserInfo, page?: number, size?: number, options?: RawAxiosRequestConfig): Promise<(axios?: AxiosInstance, basePath?: string) => AxiosPromise<TokenPage>> {
+            const localVarAxiosArgs = await localVarAxiosParamCreator.ucTokenList(currentUser, page, size, options);
+            const localVarOperationServerIndex = configuration?.serverIndex ?? 0;
+            const localVarOperationServerBasePath = operationServerMap['UCApi.ucTokenList']?.[localVarOperationServerIndex]?.url;
+            return (axios, basePath) => createRequestFunction(localVarAxiosArgs, globalAxios, BASE_PATH, configuration)(axios, localVarOperationServerBasePath || basePath);
+        },
+        /**
+         *
+         * @summary 撤销个人访问令牌
+         * @param {string} id
+         * @param {UserInfo} currentUser
+         * @param {*} [options] Override http request option.
+         * @throws {RequiredError}
+         */
+        async ucTokenRevoke(id: string, currentUser: UserInfo, options?: RawAxiosRequestConfig): Promise<(axios?: AxiosInstance, basePath?: string) => AxiosPromise<void>> {
+            const localVarAxiosArgs = await localVarAxiosParamCreator.ucTokenRevoke(id, currentUser, options);
+            const localVarOperationServerIndex = configuration?.serverIndex ?? 0;
+            const localVarOperationServerBasePath = operationServerMap['UCApi.ucTokenRevoke']?.[localVarOperationServerIndex]?.url;
+            return (axios, basePath) => createRequestFunction(localVarAxiosArgs, globalAxios, BASE_PATH, configuration)(axios, localVarOperationServerBasePath || basePath);
+        },
+        /**
+         *
+         * @summary 发送邮箱验证码
+         * @param {UserInfo} currentUser
+         * @param {*} [options] Override http request option.
+         * @throws {RequiredError}
+         */
+        async ucVerificationEmailSend(currentUser: UserInfo, options?: RawAxiosRequestConfig): Promise<(axios?: AxiosInstance, basePath?: string) => AxiosPromise<CodeIssued>> {
+            const localVarAxiosArgs = await localVarAxiosParamCreator.ucVerificationEmailSend(currentUser, options);
+            const localVarOperationServerIndex = configuration?.serverIndex ?? 0;
+            const localVarOperationServerBasePath = operationServerMap['UCApi.ucVerificationEmailSend']?.[localVarOperationServerIndex]?.url;
+            return (axios, basePath) => createRequestFunction(localVarAxiosArgs, globalAxios, BASE_PATH, configuration)(axios, localVarOperationServerBasePath || basePath);
+        },
+        /**
+         *
+         * @summary 校验邮箱验证码
+         * @param {UserInfo} currentUser
+         * @param {CodeVerification} codeVerification
+         * @param {*} [options] Override http request option.
+         * @throws {RequiredError}
+         */
+        async ucVerificationEmailVerify(currentUser: UserInfo, codeVerification: CodeVerification, options?: RawAxiosRequestConfig): Promise<(axios?: AxiosInstance, basePath?: string) => AxiosPromise<VerificationState>> {
+            const localVarAxiosArgs = await localVarAxiosParamCreator.ucVerificationEmailVerify(currentUser, codeVerification, options);
+            const localVarOperationServerIndex = configuration?.serverIndex ?? 0;
+            const localVarOperationServerBasePath = operationServerMap['UCApi.ucVerificationEmailVerify']?.[localVarOperationServerIndex]?.url;
+            return (axios, basePath) => createRequestFunction(localVarAxiosArgs, globalAxios, BASE_PATH, configuration)(axios, localVarOperationServerBasePath || basePath);
+        },
+        /**
+         *
+         * @summary 发送手机验证码
+         * @param {UserInfo} currentUser
+         * @param {*} [options] Override http request option.
+         * @throws {RequiredError}
+         */
+        async ucVerificationMobileSend(currentUser: UserInfo, options?: RawAxiosRequestConfig): Promise<(axios?: AxiosInstance, basePath?: string) => AxiosPromise<CodeIssued>> {
+            const localVarAxiosArgs = await localVarAxiosParamCreator.ucVerificationMobileSend(currentUser, options);
+            const localVarOperationServerIndex = configuration?.serverIndex ?? 0;
+            const localVarOperationServerBasePath = operationServerMap['UCApi.ucVerificationMobileSend']?.[localVarOperationServerIndex]?.url;
+            return (axios, basePath) => createRequestFunction(localVarAxiosArgs, globalAxios, BASE_PATH, configuration)(axios, localVarOperationServerBasePath || basePath);
+        },
+        /**
+         *
+         * @summary 校验手机验证码
+         * @param {UserInfo} currentUser
+         * @param {CodeVerification} codeVerification
+         * @param {*} [options] Override http request option.
+         * @throws {RequiredError}
+         */
+        async ucVerificationMobileVerify(currentUser: UserInfo, codeVerification: CodeVerification, options?: RawAxiosRequestConfig): Promise<(axios?: AxiosInstance, basePath?: string) => AxiosPromise<VerificationState>> {
+            const localVarAxiosArgs = await localVarAxiosParamCreator.ucVerificationMobileVerify(currentUser, codeVerification, options);
+            const localVarOperationServerIndex = configuration?.serverIndex ?? 0;
+            const localVarOperationServerBasePath = operationServerMap['UCApi.ucVerificationMobileVerify']?.[localVarOperationServerIndex]?.url;
+            return (axios, basePath) => createRequestFunction(localVarAxiosArgs, globalAxios, BASE_PATH, configuration)(axios, localVarOperationServerBasePath || basePath);
+        },
     }
 };
 
@@ -902,12 +2288,163 @@ export const UCApiFactory = function (configuration?: Configuration, basePath?: 
     return {
         /**
          *
+         * @summary 清除应用二次密码
+         * @param {UCApiUcAppPasswordClearRequest} requestParameters Request parameters.
+         * @param {*} [options] Override http request option.
+         * @throws {RequiredError}
+         */
+        ucAppPasswordClear(requestParameters: UCApiUcAppPasswordClearRequest, options?: RawAxiosRequestConfig): AxiosPromise<AppPasswordStatus> {
+            return localVarFp.ucAppPasswordClear(requestParameters.currentUser, options).then((request) => request(axios, basePath));
+        },
+        /**
+         *
+         * @summary 维护受保护应用清单
+         * @param {UCApiUcAppPasswordProtectedAppsRequest} requestParameters Request parameters.
+         * @param {*} [options] Override http request option.
+         * @throws {RequiredError}
+         */
+        ucAppPasswordProtectedApps(requestParameters: UCApiUcAppPasswordProtectedAppsRequest, options?: RawAxiosRequestConfig): AxiosPromise<AppPasswordStatus> {
+            return localVarFp.ucAppPasswordProtectedApps(requestParameters.currentUser, requestParameters.protectedAppsRequest, options).then((request) => request(axios, basePath));
+        },
+        /**
+         *
+         * @summary 设置应用二次密码
+         * @param {UCApiUcAppPasswordSetRequest} requestParameters Request parameters.
+         * @param {*} [options] Override http request option.
+         * @throws {RequiredError}
+         */
+        ucAppPasswordSet(requestParameters: UCApiUcAppPasswordSetRequest, options?: RawAxiosRequestConfig): AxiosPromise<AppPasswordStatus> {
+            return localVarFp.ucAppPasswordSet(requestParameters.currentUser, requestParameters.setRequest, options).then((request) => request(axios, basePath));
+        },
+        /**
+         *
+         * @summary 查询应用二次密码状态
+         * @param {UCApiUcAppPasswordStatusRequest} requestParameters Request parameters.
+         * @param {*} [options] Override http request option.
+         * @throws {RequiredError}
+         */
+        ucAppPasswordStatus(requestParameters: UCApiUcAppPasswordStatusRequest, options?: RawAxiosRequestConfig): AxiosPromise<AppPasswordStatus> {
+            return localVarFp.ucAppPasswordStatus(requestParameters.currentUser, options).then((request) => request(axios, basePath));
+        },
+        /**
+         *
+         * @summary 提交 OAuth2 授权确认结果
          * @param {UCApiUcApprovalSubmitRequest} requestParameters Request parameters.
          * @param {*} [options] Override http request option.
          * @throws {RequiredError}
          */
         ucApprovalSubmit(requestParameters: UCApiUcApprovalSubmitRequest, options?: RawAxiosRequestConfig): AxiosPromise<string> {
             return localVarFp.ucApprovalSubmit(requestParameters.oauthApproval, requestParameters.currentUser, requestParameters.approvalSubmit, options).then((request) => request(axios, basePath));
+        },
+        /**
+         *
+         * @summary 当前用户设备列表
+         * @param {UCApiUcDeviceListRequest} requestParameters Request parameters.
+         * @param {*} [options] Override http request option.
+         * @throws {RequiredError}
+         */
+        ucDeviceList(requestParameters: UCApiUcDeviceListRequest, options?: RawAxiosRequestConfig): AxiosPromise<DevicePage> {
+            return localVarFp.ucDeviceList(requestParameters.currentUser, requestParameters.page, requestParameters.size, options).then((request) => request(axios, basePath));
+        },
+        /**
+         *
+         * @summary 撤销受信设备
+         * @param {UCApiUcDeviceRevokeRequest} requestParameters Request parameters.
+         * @param {*} [options] Override http request option.
+         * @throws {RequiredError}
+         */
+        ucDeviceRevoke(requestParameters: UCApiUcDeviceRevokeRequest, options?: RawAxiosRequestConfig): AxiosPromise<Device> {
+            return localVarFp.ucDeviceRevoke(requestParameters.id, requestParameters.currentUser, options).then((request) => request(axios, basePath));
+        },
+        /**
+         *
+         * @summary 完成证件核验
+         * @param {UCApiUcIdentityVerificationCompleteRequest} requestParameters Request parameters.
+         * @param {*} [options] Override http request option.
+         * @throws {RequiredError}
+         */
+        ucIdentityVerificationComplete(requestParameters: UCApiUcIdentityVerificationCompleteRequest, options?: RawAxiosRequestConfig): AxiosPromise<IdentityVerificationView> {
+            return localVarFp.ucIdentityVerificationComplete(requestParameters.currentUser, requestParameters.idvCompleteRequest, options).then((request) => request(axios, basePath));
+        },
+        /**
+         *
+         * @summary 发起证件核验
+         * @param {UCApiUcIdentityVerificationStartRequest} requestParameters Request parameters.
+         * @param {*} [options] Override http request option.
+         * @throws {RequiredError}
+         */
+        ucIdentityVerificationStart(requestParameters: UCApiUcIdentityVerificationStartRequest, options?: RawAxiosRequestConfig): AxiosPromise<IdentityVerificationView> {
+            return localVarFp.ucIdentityVerificationStart(requestParameters.currentUser, options).then((request) => request(axios, basePath));
+        },
+        /**
+         *
+         * @summary 查询证件核验状态
+         * @param {UCApiUcIdentityVerificationStatusRequest} requestParameters Request parameters.
+         * @param {*} [options] Override http request option.
+         * @throws {RequiredError}
+         */
+        ucIdentityVerificationStatus(requestParameters: UCApiUcIdentityVerificationStatusRequest, options?: RawAxiosRequestConfig): AxiosPromise<IdentityVerificationView> {
+            return localVarFp.ucIdentityVerificationStatus(requestParameters.currentUser, requestParameters.reference, options).then((request) => request(axios, basePath));
+        },
+        /**
+         *
+         * @summary 绑定HOTP
+         * @param {UCApiUcMfaHotpBindRequest} requestParameters Request parameters.
+         * @param {*} [options] Override http request option.
+         * @throws {RequiredError}
+         */
+        ucMfaHotpBind(requestParameters: UCApiUcMfaHotpBindRequest, options?: RawAxiosRequestConfig): AxiosPromise<void> {
+            return localVarFp.ucMfaHotpBind(requestParameters.currentUser, requestParameters.mfaBind, options).then((request) => request(axios, basePath));
+        },
+        /**
+         *
+         * @summary 生成HOTP密钥
+         * @param {UCApiUcMfaHotpGenerateRequest} requestParameters Request parameters.
+         * @param {*} [options] Override http request option.
+         * @throws {RequiredError}
+         */
+        ucMfaHotpGenerate(requestParameters: UCApiUcMfaHotpGenerateRequest, options?: RawAxiosRequestConfig): AxiosPromise<MfaHotpSetup> {
+            return localVarFp.ucMfaHotpGenerate(requestParameters.currentUser, options).then((request) => request(axios, basePath));
+        },
+        /**
+         *
+         * @summary 解绑HOTP
+         * @param {UCApiUcMfaHotpUnbindRequest} requestParameters Request parameters.
+         * @param {*} [options] Override http request option.
+         * @throws {RequiredError}
+         */
+        ucMfaHotpUnbind(requestParameters: UCApiUcMfaHotpUnbindRequest, options?: RawAxiosRequestConfig): AxiosPromise<void> {
+            return localVarFp.ucMfaHotpUnbind(requestParameters.currentUser, requestParameters.mfaReauth, options).then((request) => request(axios, basePath));
+        },
+        /**
+         *
+         * @summary 生成恢复代码
+         * @param {UCApiUcMfaRecoveryGenerateRequest} requestParameters Request parameters.
+         * @param {*} [options] Override http request option.
+         * @throws {RequiredError}
+         */
+        ucMfaRecoveryGenerate(requestParameters: UCApiUcMfaRecoveryGenerateRequest, options?: RawAxiosRequestConfig): AxiosPromise<RecoveryCodes> {
+            return localVarFp.ucMfaRecoveryGenerate(requestParameters.currentUser, options).then((request) => request(axios, basePath));
+        },
+        /**
+         *
+         * @summary 撤销恢复代码
+         * @param {UCApiUcMfaRecoveryRevokeRequest} requestParameters Request parameters.
+         * @param {*} [options] Override http request option.
+         * @throws {RequiredError}
+         */
+        ucMfaRecoveryRevoke(requestParameters: UCApiUcMfaRecoveryRevokeRequest, options?: RawAxiosRequestConfig): AxiosPromise<void> {
+            return localVarFp.ucMfaRecoveryRevoke(requestParameters.currentUser, options).then((request) => request(axios, basePath));
+        },
+        /**
+         *
+         * @summary 恢复代码状态
+         * @param {UCApiUcMfaRecoveryStatusRequest} requestParameters Request parameters.
+         * @param {*} [options] Override http request option.
+         * @throws {RequiredError}
+         */
+        ucMfaRecoveryStatus(requestParameters: UCApiUcMfaRecoveryStatusRequest, options?: RawAxiosRequestConfig): AxiosPromise<RecoveryStatus> {
+            return localVarFp.ucMfaRecoveryStatus(requestParameters.currentUser, options).then((request) => request(axios, basePath));
         },
         /**
          *
@@ -947,7 +2484,7 @@ export const UCApiFactory = function (configuration?: Configuration, basePath?: 
          * @throws {RequiredError}
          */
         ucMfaTotpUnbind(requestParameters: UCApiUcMfaTotpUnbindRequest, options?: RawAxiosRequestConfig): AxiosPromise<void> {
-            return localVarFp.ucMfaTotpUnbind(requestParameters.currentUser, options).then((request) => request(axios, basePath));
+            return localVarFp.ucMfaTotpUnbind(requestParameters.currentUser, requestParameters.mfaReauth, options).then((request) => request(axios, basePath));
         },
         /**
          *
@@ -1039,8 +2576,110 @@ export const UCApiFactory = function (configuration?: Configuration, basePath?: 
         ucSocialList(requestParameters: UCApiUcSocialListRequest, options?: RawAxiosRequestConfig): AxiosPromise<Socials> {
             return localVarFp.ucSocialList(requestParameters.currentUser, options).then((request) => request(axios, basePath));
         },
+        /**
+         *
+         * @summary 签发个人访问令牌
+         * @param {UCApiUcTokenCreateRequest} requestParameters Request parameters.
+         * @param {*} [options] Override http request option.
+         * @throws {RequiredError}
+         */
+        ucTokenCreate(requestParameters: UCApiUcTokenCreateRequest, options?: RawAxiosRequestConfig): AxiosPromise<IssuedToken> {
+            return localVarFp.ucTokenCreate(requestParameters.currentUser, requestParameters.tokenCreate, options).then((request) => request(axios, basePath));
+        },
+        /**
+         *
+         * @summary 个人访问令牌列表
+         * @param {UCApiUcTokenListRequest} requestParameters Request parameters.
+         * @param {*} [options] Override http request option.
+         * @throws {RequiredError}
+         */
+        ucTokenList(requestParameters: UCApiUcTokenListRequest, options?: RawAxiosRequestConfig): AxiosPromise<TokenPage> {
+            return localVarFp.ucTokenList(requestParameters.currentUser, requestParameters.page, requestParameters.size, options).then((request) => request(axios, basePath));
+        },
+        /**
+         *
+         * @summary 撤销个人访问令牌
+         * @param {UCApiUcTokenRevokeRequest} requestParameters Request parameters.
+         * @param {*} [options] Override http request option.
+         * @throws {RequiredError}
+         */
+        ucTokenRevoke(requestParameters: UCApiUcTokenRevokeRequest, options?: RawAxiosRequestConfig): AxiosPromise<void> {
+            return localVarFp.ucTokenRevoke(requestParameters.id, requestParameters.currentUser, options).then((request) => request(axios, basePath));
+        },
+        /**
+         *
+         * @summary 发送邮箱验证码
+         * @param {UCApiUcVerificationEmailSendRequest} requestParameters Request parameters.
+         * @param {*} [options] Override http request option.
+         * @throws {RequiredError}
+         */
+        ucVerificationEmailSend(requestParameters: UCApiUcVerificationEmailSendRequest, options?: RawAxiosRequestConfig): AxiosPromise<CodeIssued> {
+            return localVarFp.ucVerificationEmailSend(requestParameters.currentUser, options).then((request) => request(axios, basePath));
+        },
+        /**
+         *
+         * @summary 校验邮箱验证码
+         * @param {UCApiUcVerificationEmailVerifyRequest} requestParameters Request parameters.
+         * @param {*} [options] Override http request option.
+         * @throws {RequiredError}
+         */
+        ucVerificationEmailVerify(requestParameters: UCApiUcVerificationEmailVerifyRequest, options?: RawAxiosRequestConfig): AxiosPromise<VerificationState> {
+            return localVarFp.ucVerificationEmailVerify(requestParameters.currentUser, requestParameters.codeVerification, options).then((request) => request(axios, basePath));
+        },
+        /**
+         *
+         * @summary 发送手机验证码
+         * @param {UCApiUcVerificationMobileSendRequest} requestParameters Request parameters.
+         * @param {*} [options] Override http request option.
+         * @throws {RequiredError}
+         */
+        ucVerificationMobileSend(requestParameters: UCApiUcVerificationMobileSendRequest, options?: RawAxiosRequestConfig): AxiosPromise<CodeIssued> {
+            return localVarFp.ucVerificationMobileSend(requestParameters.currentUser, options).then((request) => request(axios, basePath));
+        },
+        /**
+         *
+         * @summary 校验手机验证码
+         * @param {UCApiUcVerificationMobileVerifyRequest} requestParameters Request parameters.
+         * @param {*} [options] Override http request option.
+         * @throws {RequiredError}
+         */
+        ucVerificationMobileVerify(requestParameters: UCApiUcVerificationMobileVerifyRequest, options?: RawAxiosRequestConfig): AxiosPromise<VerificationState> {
+            return localVarFp.ucVerificationMobileVerify(requestParameters.currentUser, requestParameters.codeVerification, options).then((request) => request(axios, basePath));
+        },
     };
 };
+
+/**
+ * Request parameters for ucAppPasswordClear operation in UCApi.
+ */
+export interface UCApiUcAppPasswordClearRequest {
+    readonly currentUser: UserInfo
+}
+
+/**
+ * Request parameters for ucAppPasswordProtectedApps operation in UCApi.
+ */
+export interface UCApiUcAppPasswordProtectedAppsRequest {
+    readonly currentUser: UserInfo
+
+    readonly protectedAppsRequest: ProtectedAppsRequest
+}
+
+/**
+ * Request parameters for ucAppPasswordSet operation in UCApi.
+ */
+export interface UCApiUcAppPasswordSetRequest {
+    readonly currentUser: UserInfo
+
+    readonly setRequest: SetRequest
+}
+
+/**
+ * Request parameters for ucAppPasswordStatus operation in UCApi.
+ */
+export interface UCApiUcAppPasswordStatusRequest {
+    readonly currentUser: UserInfo
+}
 
 /**
  * Request parameters for ucApprovalSubmit operation in UCApi.
@@ -1051,6 +2690,97 @@ export interface UCApiUcApprovalSubmitRequest {
     readonly currentUser: UserInfo
 
     readonly approvalSubmit: ApprovalSubmit
+}
+
+/**
+ * Request parameters for ucDeviceList operation in UCApi.
+ */
+export interface UCApiUcDeviceListRequest {
+    readonly currentUser: UserInfo
+
+    readonly page?: number
+
+    readonly size?: number
+}
+
+/**
+ * Request parameters for ucDeviceRevoke operation in UCApi.
+ */
+export interface UCApiUcDeviceRevokeRequest {
+    readonly id: string
+
+    readonly currentUser: UserInfo
+}
+
+/**
+ * Request parameters for ucIdentityVerificationComplete operation in UCApi.
+ */
+export interface UCApiUcIdentityVerificationCompleteRequest {
+    readonly currentUser: UserInfo
+
+    readonly idvCompleteRequest: IdvCompleteRequest
+}
+
+/**
+ * Request parameters for ucIdentityVerificationStart operation in UCApi.
+ */
+export interface UCApiUcIdentityVerificationStartRequest {
+    readonly currentUser: UserInfo
+}
+
+/**
+ * Request parameters for ucIdentityVerificationStatus operation in UCApi.
+ */
+export interface UCApiUcIdentityVerificationStatusRequest {
+    readonly currentUser: UserInfo
+
+    readonly reference?: string
+}
+
+/**
+ * Request parameters for ucMfaHotpBind operation in UCApi.
+ */
+export interface UCApiUcMfaHotpBindRequest {
+    readonly currentUser: UserInfo
+
+    readonly mfaBind: MfaBind
+}
+
+/**
+ * Request parameters for ucMfaHotpGenerate operation in UCApi.
+ */
+export interface UCApiUcMfaHotpGenerateRequest {
+    readonly currentUser: UserInfo
+}
+
+/**
+ * Request parameters for ucMfaHotpUnbind operation in UCApi.
+ */
+export interface UCApiUcMfaHotpUnbindRequest {
+    readonly currentUser: UserInfo
+
+    readonly mfaReauth: MfaReauth
+}
+
+/**
+ * Request parameters for ucMfaRecoveryGenerate operation in UCApi.
+ */
+export interface UCApiUcMfaRecoveryGenerateRequest {
+    readonly currentUser: UserInfo
+}
+
+/**
+ * Request parameters for ucMfaRecoveryRevoke operation in UCApi.
+ */
+export interface UCApiUcMfaRecoveryRevokeRequest {
+    readonly currentUser: UserInfo
+}
+
+/**
+ * Request parameters for ucMfaRecoveryStatus operation in UCApi.
+ */
+export interface UCApiUcMfaRecoveryStatusRequest {
+    readonly currentUser: UserInfo
 }
 
 /**
@@ -1081,6 +2811,8 @@ export interface UCApiUcMfaTotpGenerateRequest {
  */
 export interface UCApiUcMfaTotpUnbindRequest {
     readonly currentUser: UserInfo
+
+    readonly mfaReauth: MfaReauth
 }
 
 /**
@@ -1161,17 +2893,244 @@ export interface UCApiUcSocialListRequest {
 }
 
 /**
+ * Request parameters for ucTokenCreate operation in UCApi.
+ */
+export interface UCApiUcTokenCreateRequest {
+    readonly currentUser: UserInfo
+
+    readonly tokenCreate: TokenCreate
+}
+
+/**
+ * Request parameters for ucTokenList operation in UCApi.
+ */
+export interface UCApiUcTokenListRequest {
+    readonly currentUser: UserInfo
+
+    readonly page?: number
+
+    readonly size?: number
+}
+
+/**
+ * Request parameters for ucTokenRevoke operation in UCApi.
+ */
+export interface UCApiUcTokenRevokeRequest {
+    readonly id: string
+
+    readonly currentUser: UserInfo
+}
+
+/**
+ * Request parameters for ucVerificationEmailSend operation in UCApi.
+ */
+export interface UCApiUcVerificationEmailSendRequest {
+    readonly currentUser: UserInfo
+}
+
+/**
+ * Request parameters for ucVerificationEmailVerify operation in UCApi.
+ */
+export interface UCApiUcVerificationEmailVerifyRequest {
+    readonly currentUser: UserInfo
+
+    readonly codeVerification: CodeVerification
+}
+
+/**
+ * Request parameters for ucVerificationMobileSend operation in UCApi.
+ */
+export interface UCApiUcVerificationMobileSendRequest {
+    readonly currentUser: UserInfo
+}
+
+/**
+ * Request parameters for ucVerificationMobileVerify operation in UCApi.
+ */
+export interface UCApiUcVerificationMobileVerifyRequest {
+    readonly currentUser: UserInfo
+
+    readonly codeVerification: CodeVerification
+}
+
+/**
  * UCApi - object-oriented interface
  */
 export class UCApi extends BaseAPI {
     /**
      *
+     * @summary 清除应用二次密码
+     * @param {UCApiUcAppPasswordClearRequest} requestParameters Request parameters.
+     * @param {*} [options] Override http request option.
+     * @throws {RequiredError}
+     */
+    public ucAppPasswordClear(requestParameters: UCApiUcAppPasswordClearRequest, options?: RawAxiosRequestConfig) {
+        return UCApiFp(this.configuration).ucAppPasswordClear(requestParameters.currentUser, options).then((request) => request(this.axios, this.basePath));
+    }
+
+    /**
+     *
+     * @summary 维护受保护应用清单
+     * @param {UCApiUcAppPasswordProtectedAppsRequest} requestParameters Request parameters.
+     * @param {*} [options] Override http request option.
+     * @throws {RequiredError}
+     */
+    public ucAppPasswordProtectedApps(requestParameters: UCApiUcAppPasswordProtectedAppsRequest, options?: RawAxiosRequestConfig) {
+        return UCApiFp(this.configuration).ucAppPasswordProtectedApps(requestParameters.currentUser, requestParameters.protectedAppsRequest, options).then((request) => request(this.axios, this.basePath));
+    }
+
+    /**
+     *
+     * @summary 设置应用二次密码
+     * @param {UCApiUcAppPasswordSetRequest} requestParameters Request parameters.
+     * @param {*} [options] Override http request option.
+     * @throws {RequiredError}
+     */
+    public ucAppPasswordSet(requestParameters: UCApiUcAppPasswordSetRequest, options?: RawAxiosRequestConfig) {
+        return UCApiFp(this.configuration).ucAppPasswordSet(requestParameters.currentUser, requestParameters.setRequest, options).then((request) => request(this.axios, this.basePath));
+    }
+
+    /**
+     *
+     * @summary 查询应用二次密码状态
+     * @param {UCApiUcAppPasswordStatusRequest} requestParameters Request parameters.
+     * @param {*} [options] Override http request option.
+     * @throws {RequiredError}
+     */
+    public ucAppPasswordStatus(requestParameters: UCApiUcAppPasswordStatusRequest, options?: RawAxiosRequestConfig) {
+        return UCApiFp(this.configuration).ucAppPasswordStatus(requestParameters.currentUser, options).then((request) => request(this.axios, this.basePath));
+    }
+
+    /**
+     *
+     * @summary 提交 OAuth2 授权确认结果
      * @param {UCApiUcApprovalSubmitRequest} requestParameters Request parameters.
      * @param {*} [options] Override http request option.
      * @throws {RequiredError}
      */
     public ucApprovalSubmit(requestParameters: UCApiUcApprovalSubmitRequest, options?: RawAxiosRequestConfig) {
         return UCApiFp(this.configuration).ucApprovalSubmit(requestParameters.oauthApproval, requestParameters.currentUser, requestParameters.approvalSubmit, options).then((request) => request(this.axios, this.basePath));
+    }
+
+    /**
+     *
+     * @summary 当前用户设备列表
+     * @param {UCApiUcDeviceListRequest} requestParameters Request parameters.
+     * @param {*} [options] Override http request option.
+     * @throws {RequiredError}
+     */
+    public ucDeviceList(requestParameters: UCApiUcDeviceListRequest, options?: RawAxiosRequestConfig) {
+        return UCApiFp(this.configuration).ucDeviceList(requestParameters.currentUser, requestParameters.page, requestParameters.size, options).then((request) => request(this.axios, this.basePath));
+    }
+
+    /**
+     *
+     * @summary 撤销受信设备
+     * @param {UCApiUcDeviceRevokeRequest} requestParameters Request parameters.
+     * @param {*} [options] Override http request option.
+     * @throws {RequiredError}
+     */
+    public ucDeviceRevoke(requestParameters: UCApiUcDeviceRevokeRequest, options?: RawAxiosRequestConfig) {
+        return UCApiFp(this.configuration).ucDeviceRevoke(requestParameters.id, requestParameters.currentUser, options).then((request) => request(this.axios, this.basePath));
+    }
+
+    /**
+     *
+     * @summary 完成证件核验
+     * @param {UCApiUcIdentityVerificationCompleteRequest} requestParameters Request parameters.
+     * @param {*} [options] Override http request option.
+     * @throws {RequiredError}
+     */
+    public ucIdentityVerificationComplete(requestParameters: UCApiUcIdentityVerificationCompleteRequest, options?: RawAxiosRequestConfig) {
+        return UCApiFp(this.configuration).ucIdentityVerificationComplete(requestParameters.currentUser, requestParameters.idvCompleteRequest, options).then((request) => request(this.axios, this.basePath));
+    }
+
+    /**
+     *
+     * @summary 发起证件核验
+     * @param {UCApiUcIdentityVerificationStartRequest} requestParameters Request parameters.
+     * @param {*} [options] Override http request option.
+     * @throws {RequiredError}
+     */
+    public ucIdentityVerificationStart(requestParameters: UCApiUcIdentityVerificationStartRequest, options?: RawAxiosRequestConfig) {
+        return UCApiFp(this.configuration).ucIdentityVerificationStart(requestParameters.currentUser, options).then((request) => request(this.axios, this.basePath));
+    }
+
+    /**
+     *
+     * @summary 查询证件核验状态
+     * @param {UCApiUcIdentityVerificationStatusRequest} requestParameters Request parameters.
+     * @param {*} [options] Override http request option.
+     * @throws {RequiredError}
+     */
+    public ucIdentityVerificationStatus(requestParameters: UCApiUcIdentityVerificationStatusRequest, options?: RawAxiosRequestConfig) {
+        return UCApiFp(this.configuration).ucIdentityVerificationStatus(requestParameters.currentUser, requestParameters.reference, options).then((request) => request(this.axios, this.basePath));
+    }
+
+    /**
+     *
+     * @summary 绑定HOTP
+     * @param {UCApiUcMfaHotpBindRequest} requestParameters Request parameters.
+     * @param {*} [options] Override http request option.
+     * @throws {RequiredError}
+     */
+    public ucMfaHotpBind(requestParameters: UCApiUcMfaHotpBindRequest, options?: RawAxiosRequestConfig) {
+        return UCApiFp(this.configuration).ucMfaHotpBind(requestParameters.currentUser, requestParameters.mfaBind, options).then((request) => request(this.axios, this.basePath));
+    }
+
+    /**
+     *
+     * @summary 生成HOTP密钥
+     * @param {UCApiUcMfaHotpGenerateRequest} requestParameters Request parameters.
+     * @param {*} [options] Override http request option.
+     * @throws {RequiredError}
+     */
+    public ucMfaHotpGenerate(requestParameters: UCApiUcMfaHotpGenerateRequest, options?: RawAxiosRequestConfig) {
+        return UCApiFp(this.configuration).ucMfaHotpGenerate(requestParameters.currentUser, options).then((request) => request(this.axios, this.basePath));
+    }
+
+    /**
+     *
+     * @summary 解绑HOTP
+     * @param {UCApiUcMfaHotpUnbindRequest} requestParameters Request parameters.
+     * @param {*} [options] Override http request option.
+     * @throws {RequiredError}
+     */
+    public ucMfaHotpUnbind(requestParameters: UCApiUcMfaHotpUnbindRequest, options?: RawAxiosRequestConfig) {
+        return UCApiFp(this.configuration).ucMfaHotpUnbind(requestParameters.currentUser, requestParameters.mfaReauth, options).then((request) => request(this.axios, this.basePath));
+    }
+
+    /**
+     *
+     * @summary 生成恢复代码
+     * @param {UCApiUcMfaRecoveryGenerateRequest} requestParameters Request parameters.
+     * @param {*} [options] Override http request option.
+     * @throws {RequiredError}
+     */
+    public ucMfaRecoveryGenerate(requestParameters: UCApiUcMfaRecoveryGenerateRequest, options?: RawAxiosRequestConfig) {
+        return UCApiFp(this.configuration).ucMfaRecoveryGenerate(requestParameters.currentUser, options).then((request) => request(this.axios, this.basePath));
+    }
+
+    /**
+     *
+     * @summary 撤销恢复代码
+     * @param {UCApiUcMfaRecoveryRevokeRequest} requestParameters Request parameters.
+     * @param {*} [options] Override http request option.
+     * @throws {RequiredError}
+     */
+    public ucMfaRecoveryRevoke(requestParameters: UCApiUcMfaRecoveryRevokeRequest, options?: RawAxiosRequestConfig) {
+        return UCApiFp(this.configuration).ucMfaRecoveryRevoke(requestParameters.currentUser, options).then((request) => request(this.axios, this.basePath));
+    }
+
+    /**
+     *
+     * @summary 恢复代码状态
+     * @param {UCApiUcMfaRecoveryStatusRequest} requestParameters Request parameters.
+     * @param {*} [options] Override http request option.
+     * @throws {RequiredError}
+     */
+    public ucMfaRecoveryStatus(requestParameters: UCApiUcMfaRecoveryStatusRequest, options?: RawAxiosRequestConfig) {
+        return UCApiFp(this.configuration).ucMfaRecoveryStatus(requestParameters.currentUser, options).then((request) => request(this.axios, this.basePath));
     }
 
     /**
@@ -1215,7 +3174,7 @@ export class UCApi extends BaseAPI {
      * @throws {RequiredError}
      */
     public ucMfaTotpUnbind(requestParameters: UCApiUcMfaTotpUnbindRequest, options?: RawAxiosRequestConfig) {
-        return UCApiFp(this.configuration).ucMfaTotpUnbind(requestParameters.currentUser, options).then((request) => request(this.axios, this.basePath));
+        return UCApiFp(this.configuration).ucMfaTotpUnbind(requestParameters.currentUser, requestParameters.mfaReauth, options).then((request) => request(this.axios, this.basePath));
     }
 
     /**
@@ -1315,5 +3274,82 @@ export class UCApi extends BaseAPI {
      */
     public ucSocialList(requestParameters: UCApiUcSocialListRequest, options?: RawAxiosRequestConfig) {
         return UCApiFp(this.configuration).ucSocialList(requestParameters.currentUser, options).then((request) => request(this.axios, this.basePath));
+    }
+
+    /**
+     *
+     * @summary 签发个人访问令牌
+     * @param {UCApiUcTokenCreateRequest} requestParameters Request parameters.
+     * @param {*} [options] Override http request option.
+     * @throws {RequiredError}
+     */
+    public ucTokenCreate(requestParameters: UCApiUcTokenCreateRequest, options?: RawAxiosRequestConfig) {
+        return UCApiFp(this.configuration).ucTokenCreate(requestParameters.currentUser, requestParameters.tokenCreate, options).then((request) => request(this.axios, this.basePath));
+    }
+
+    /**
+     *
+     * @summary 个人访问令牌列表
+     * @param {UCApiUcTokenListRequest} requestParameters Request parameters.
+     * @param {*} [options] Override http request option.
+     * @throws {RequiredError}
+     */
+    public ucTokenList(requestParameters: UCApiUcTokenListRequest, options?: RawAxiosRequestConfig) {
+        return UCApiFp(this.configuration).ucTokenList(requestParameters.currentUser, requestParameters.page, requestParameters.size, options).then((request) => request(this.axios, this.basePath));
+    }
+
+    /**
+     *
+     * @summary 撤销个人访问令牌
+     * @param {UCApiUcTokenRevokeRequest} requestParameters Request parameters.
+     * @param {*} [options] Override http request option.
+     * @throws {RequiredError}
+     */
+    public ucTokenRevoke(requestParameters: UCApiUcTokenRevokeRequest, options?: RawAxiosRequestConfig) {
+        return UCApiFp(this.configuration).ucTokenRevoke(requestParameters.id, requestParameters.currentUser, options).then((request) => request(this.axios, this.basePath));
+    }
+
+    /**
+     *
+     * @summary 发送邮箱验证码
+     * @param {UCApiUcVerificationEmailSendRequest} requestParameters Request parameters.
+     * @param {*} [options] Override http request option.
+     * @throws {RequiredError}
+     */
+    public ucVerificationEmailSend(requestParameters: UCApiUcVerificationEmailSendRequest, options?: RawAxiosRequestConfig) {
+        return UCApiFp(this.configuration).ucVerificationEmailSend(requestParameters.currentUser, options).then((request) => request(this.axios, this.basePath));
+    }
+
+    /**
+     *
+     * @summary 校验邮箱验证码
+     * @param {UCApiUcVerificationEmailVerifyRequest} requestParameters Request parameters.
+     * @param {*} [options] Override http request option.
+     * @throws {RequiredError}
+     */
+    public ucVerificationEmailVerify(requestParameters: UCApiUcVerificationEmailVerifyRequest, options?: RawAxiosRequestConfig) {
+        return UCApiFp(this.configuration).ucVerificationEmailVerify(requestParameters.currentUser, requestParameters.codeVerification, options).then((request) => request(this.axios, this.basePath));
+    }
+
+    /**
+     *
+     * @summary 发送手机验证码
+     * @param {UCApiUcVerificationMobileSendRequest} requestParameters Request parameters.
+     * @param {*} [options] Override http request option.
+     * @throws {RequiredError}
+     */
+    public ucVerificationMobileSend(requestParameters: UCApiUcVerificationMobileSendRequest, options?: RawAxiosRequestConfig) {
+        return UCApiFp(this.configuration).ucVerificationMobileSend(requestParameters.currentUser, options).then((request) => request(this.axios, this.basePath));
+    }
+
+    /**
+     *
+     * @summary 校验手机验证码
+     * @param {UCApiUcVerificationMobileVerifyRequest} requestParameters Request parameters.
+     * @param {*} [options] Override http request option.
+     * @throws {RequiredError}
+     */
+    public ucVerificationMobileVerify(requestParameters: UCApiUcVerificationMobileVerifyRequest, options?: RawAxiosRequestConfig) {
+        return UCApiFp(this.configuration).ucVerificationMobileVerify(requestParameters.currentUser, requestParameters.codeVerification, options).then((request) => request(this.axios, this.basePath));
     }
 }

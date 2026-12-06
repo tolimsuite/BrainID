@@ -34,7 +34,7 @@ public class ExtendedApiAuthorizeEndpoint extends AuthorizeBaseEndpoint {
             @PathVariable String id,
             @CurrentUser UserInfo currentUser) {
 
-        ModelAndView modelAndView = new ModelAndView("authorize/redirect_sso_submit");
+        ModelAndView modelAndView = new ModelAndView("authorize/redirect_oauth_submit");
         modelAndView.addObject("errorCode", 0);
         modelAndView.addObject("errorMessage", "");
 

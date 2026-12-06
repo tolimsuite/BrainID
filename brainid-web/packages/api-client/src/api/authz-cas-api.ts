@@ -191,7 +191,8 @@ export const AuthzCasApiAxiosParamCreator = function (configuration?: Configurat
             };
         },
         /**
-         *
+         * 通过代理授权票据获取代理票据
+         * @summary CAS 2.0 代理票据签发接口
          * @param {string} pgt
          * @param {string} targetService
          * @param {string} [format]
@@ -570,7 +571,8 @@ export const AuthzCasApiAxiosParamCreator = function (configuration?: Configurat
             };
         },
         /**
-         *
+         * 通过代理授权票据获取代理票据
+         * @summary CAS 2.0 代理票据签发接口
          * @param {string} pgt
          * @param {string} targetService
          * @param {string} [format]
@@ -843,7 +845,8 @@ export const AuthzCasApiFp = function(configuration?: Configuration) {
             return (axios, basePath) => createRequestFunction(localVarAxiosArgs, globalAxios, BASE_PATH, configuration)(axios, localVarOperationServerBasePath || basePath);
         },
         /**
-         *
+         * 通过代理授权票据获取代理票据
+         * @summary CAS 2.0 代理票据签发接口
          * @param {string} pgt
          * @param {string} targetService
          * @param {string} [format]
@@ -955,7 +958,8 @@ export const AuthzCasApiFp = function(configuration?: Configuration) {
             return (axios, basePath) => createRequestFunction(localVarAxiosArgs, globalAxios, BASE_PATH, configuration)(axios, localVarOperationServerBasePath || basePath);
         },
         /**
-         *
+         * 通过代理授权票据获取代理票据
+         * @summary CAS 2.0 代理票据签发接口
          * @param {string} pgt
          * @param {string} targetService
          * @param {string} [format]
@@ -1057,7 +1061,8 @@ export const AuthzCasApiFactory = function (configuration?: Configuration, baseP
             return localVarFp.getAuthzCasP3ServiceValidate(requestParameters.ticket, requestParameters.service, requestParameters.pgtUrl, requestParameters.renew, requestParameters.format, options).then((request) => request(axios, basePath));
         },
         /**
-         *
+         * 通过代理授权票据获取代理票据
+         * @summary CAS 2.0 代理票据签发接口
          * @param {AuthzCasApiGetAuthzCasProxyRequest} requestParameters Request parameters.
          * @param {*} [options] Override http request option.
          * @throws {RequiredError}
@@ -1126,7 +1131,8 @@ export const AuthzCasApiFactory = function (configuration?: Configuration, baseP
             return localVarFp.postAuthzCasP3ServiceValidate(requestParameters.ticket, requestParameters.service, requestParameters.pgtUrl, requestParameters.renew, requestParameters.format, options).then((request) => request(axios, basePath));
         },
         /**
-         *
+         * 通过代理授权票据获取代理票据
+         * @summary CAS 2.0 代理票据签发接口
          * @param {AuthzCasApiPostAuthzCasProxyRequest} requestParameters Request parameters.
          * @param {*} [options] Override http request option.
          * @throws {RequiredError}
@@ -1391,7 +1397,8 @@ export class AuthzCasApi extends BaseAPI {
     }
 
     /**
-     *
+     * 通过代理授权票据获取代理票据
+     * @summary CAS 2.0 代理票据签发接口
      * @param {AuthzCasApiGetAuthzCasProxyRequest} requestParameters Request parameters.
      * @param {*} [options] Override http request option.
      * @throws {RequiredError}
@@ -1467,7 +1474,8 @@ export class AuthzCasApi extends BaseAPI {
     }
 
     /**
-     *
+     * 通过代理授权票据获取代理票据
+     * @summary CAS 2.0 代理票据签发接口
      * @param {AuthzCasApiPostAuthzCasProxyRequest} requestParameters Request parameters.
      * @param {*} [options] Override http request option.
      * @throws {RequiredError}

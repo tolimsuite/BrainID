@@ -82,6 +82,7 @@ export interface ApplicationDetailsDto {
     'passwordAlgorithm'?: string;
     'passwordMapping'?: string;
     'pkce'?: string;
+    'postLogoutRedirectUris'?: string;
     'principal'?: string;
     'protocol': string;
     'redirectUri'?: string;

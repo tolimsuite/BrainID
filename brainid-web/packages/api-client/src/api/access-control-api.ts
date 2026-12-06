@@ -38,6 +38,7 @@ export const AccessControlApiAxiosParamCreator = function (configuration?: Confi
     return {
         /**
          *
+         * @summary 删除应用访问授权
          * @param {Array<string>} ids
          * @param {UserInfo} currentUser
          * @param {*} [options] Override http request option.
@@ -59,6 +60,10 @@ export const AccessControlApiAxiosParamCreator = function (configuration?: Confi
             const localVarRequestOptions = { method: 'DELETE', ...baseOptions, ...options};
             const localVarHeaderParameter = {} as any;
             const localVarQueryParameter = {} as any;
+
+            // authentication bearerAuth required
+            // http bearer authentication required
+            await setBearerAuthToObject(localVarHeaderParameter, configuration)
 
             if (ids) {
                 localVarQueryParameter['ids'] = ids;
@@ -87,6 +92,7 @@ export const AccessControlApiAxiosParamCreator = function (configuration?: Confi
         },
         /**
          *
+         * @summary 分页查询用户组已授权的应用
          * @param {AccessQuery} query
          * @param {UserInfo} currentUser
          * @param {*} [options] Override http request option.
@@ -109,6 +115,10 @@ export const AccessControlApiAxiosParamCreator = function (configuration?: Confi
             const localVarHeaderParameter = {} as any;
             const localVarQueryParameter = {} as any;
 
+            // authentication bearerAuth required
+            // http bearer authentication required
+            await setBearerAuthToObject(localVarHeaderParameter, configuration)
+
             if (query !== undefined) {
                 if (typeof query === 'object' && query !== null && !Array.isArray(query)) {
                     for (const [key, value] of Object.entries(query)) {
@@ -142,6 +152,7 @@ export const AccessControlApiAxiosParamCreator = function (configuration?: Confi
         },
         /**
          *
+         * @summary 分页查询用户组未授权的应用
          * @param {AccessQuery} query
          * @param {UserInfo} currentUser
          * @param {*} [options] Override http request option.
@@ -164,6 +175,10 @@ export const AccessControlApiAxiosParamCreator = function (configuration?: Confi
             const localVarHeaderParameter = {} as any;
             const localVarQueryParameter = {} as any;
 
+            // authentication bearerAuth required
+            // http bearer authentication required
+            await setBearerAuthToObject(localVarHeaderParameter, configuration)
+
             if (query !== undefined) {
                 if (typeof query === 'object' && query !== null && !Array.isArray(query)) {
                     for (const [key, value] of Object.entries(query)) {
@@ -197,6 +212,7 @@ export const AccessControlApiAxiosParamCreator = function (configuration?: Confi
         },
         /**
          *
+         * @summary 新增应用访问授权
          * @param {UserInfo} currentUser
          * @param {AccessRequest} accessRequest
          * @param {*} [options] Override http request option.
@@ -218,6 +234,10 @@ export const AccessControlApiAxiosParamCreator = function (configuration?: Confi
             const localVarRequestOptions = { method: 'POST', ...baseOptions, ...options};
             const localVarHeaderParameter = {} as any;
             const localVarQueryParameter = {} as any;
+
+            // authentication bearerAuth required
+            // http bearer authentication required
+            await setBearerAuthToObject(localVarHeaderParameter, configuration)
 
             if (currentUser !== undefined) {
                 if (typeof currentUser === 'object' && currentUser !== null && !Array.isArray(currentUser)) {
@@ -253,6 +273,7 @@ export const AccessControlApiFp = function(configuration?: Configuration) {
     return {
         /**
          *
+         * @summary 删除应用访问授权
          * @param {Array<string>} ids
          * @param {UserInfo} currentUser
          * @param {*} [options] Override http request option.
@@ -266,6 +287,7 @@ export const AccessControlApiFp = function(configuration?: Configuration) {
         },
         /**
          *
+         * @summary 分页查询用户组已授权的应用
          * @param {AccessQuery} query
          * @param {UserInfo} currentUser
          * @param {*} [options] Override http request option.
@@ -279,6 +301,7 @@ export const AccessControlApiFp = function(configuration?: Configuration) {
         },
         /**
          *
+         * @summary 分页查询用户组未授权的应用
          * @param {AccessQuery} query
          * @param {UserInfo} currentUser
          * @param {*} [options] Override http request option.
@@ -292,6 +315,7 @@ export const AccessControlApiFp = function(configuration?: Configuration) {
         },
         /**
          *
+         * @summary 新增应用访问授权
          * @param {UserInfo} currentUser
          * @param {AccessRequest} accessRequest
          * @param {*} [options] Override http request option.
@@ -314,6 +338,7 @@ export const AccessControlApiFactory = function (configuration?: Configuration, 
     return {
         /**
          *
+         * @summary 删除应用访问授权
          * @param {AccessControlApiDeleteAccessAccessDeleteEndpointRequest} requestParameters Request parameters.
          * @param {*} [options] Override http request option.
          * @throws {RequiredError}
@@ -323,6 +348,7 @@ export const AccessControlApiFactory = function (configuration?: Configuration, 
         },
         /**
          *
+         * @summary 分页查询用户组已授权的应用
          * @param {AccessControlApiGetAccessAccessAppsInGroupEndpointRequest} requestParameters Request parameters.
          * @param {*} [options] Override http request option.
          * @throws {RequiredError}
@@ -332,6 +358,7 @@ export const AccessControlApiFactory = function (configuration?: Configuration, 
         },
         /**
          *
+         * @summary 分页查询用户组未授权的应用
          * @param {AccessControlApiGetAccessAccessAppsNotInGroupEndpointRequest} requestParameters Request parameters.
          * @param {*} [options] Override http request option.
          * @throws {RequiredError}
@@ -341,6 +368,7 @@ export const AccessControlApiFactory = function (configuration?: Configuration, 
         },
         /**
          *
+         * @summary 新增应用访问授权
          * @param {AccessControlApiPostAccessAccessAddEndpointRequest} requestParameters Request parameters.
          * @param {*} [options] Override http request option.
          * @throws {RequiredError}
@@ -393,6 +421,7 @@ export interface AccessControlApiPostAccessAccessAddEndpointRequest {
 export class AccessControlApi extends BaseAPI {
     /**
      *
+     * @summary 删除应用访问授权
      * @param {AccessControlApiDeleteAccessAccessDeleteEndpointRequest} requestParameters Request parameters.
      * @param {*} [options] Override http request option.
      * @throws {RequiredError}
@@ -403,6 +432,7 @@ export class AccessControlApi extends BaseAPI {
 
     /**
      *
+     * @summary 分页查询用户组已授权的应用
      * @param {AccessControlApiGetAccessAccessAppsInGroupEndpointRequest} requestParameters Request parameters.
      * @param {*} [options] Override http request option.
      * @throws {RequiredError}
@@ -413,6 +443,7 @@ export class AccessControlApi extends BaseAPI {
 
     /**
      *
+     * @summary 分页查询用户组未授权的应用
      * @param {AccessControlApiGetAccessAccessAppsNotInGroupEndpointRequest} requestParameters Request parameters.
      * @param {*} [options] Override http request option.
      * @throws {RequiredError}
@@ -423,6 +454,7 @@ export class AccessControlApi extends BaseAPI {
 
     /**
      *
+     * @summary 新增应用访问授权
      * @param {AccessControlApiPostAccessAccessAddEndpointRequest} requestParameters Request parameters.
      * @param {*} [options] Override http request option.
      * @throws {RequiredError}

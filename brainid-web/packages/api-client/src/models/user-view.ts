@@ -91,6 +91,7 @@ export interface UserView {
     'nameZhSpell'?: string;
     'nickName'?: string;
     'online'?: number;
+    'orgId'?: string;
     'organization'?: string;
     'originId'?: string;
     'originId2'?: string;

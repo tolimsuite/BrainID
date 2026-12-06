@@ -29,12 +29,12 @@ class PasskeyPropertiesTest {
                 .isInstanceOf(IllegalStateException.class)
                 .hasMessageContaining("PASSKEY_RP_ID");
 
-        properties.getRelyingParty().setId("sso.example.test");
+        properties.getRelyingParty().setId("oauth.example.test");
         assertThatThrownBy(properties::validateConfiguration)
                 .isInstanceOf(IllegalStateException.class)
                 .hasMessageContaining("PASSKEY_ALLOWED_ORIGINS");
 
-        properties.getRelyingParty().setAllowedOrigins(List.of("https://sso.example.test"));
+        properties.getRelyingParty().setAllowedOrigins(List.of("https://oauth.example.test"));
         assertThatCode(properties::validateConfiguration).doesNotThrowAnyException();
     }
 }

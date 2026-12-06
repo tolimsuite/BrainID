@@ -138,7 +138,7 @@ class JwtAdapterTest {
 
         ModelAndView modelAndView = adapter.authorize(new ModelAndView());
 
-        assertThat(modelAndView.getViewName()).isEqualTo("authorize/jwt_sso_submint");
+        assertThat(modelAndView.getViewName()).isEqualTo("authorize/jwt_oauth_submint");
         assertThat(modelAndView.getModel().get("token")).isEqualTo(adapter.serialize());
         assertThat((String) modelAndView.getModel().get("token")).contains(".");
     }
@@ -151,7 +151,7 @@ class JwtAdapterTest {
 
         ModelAndView modelAndView = adapter.authorize(new ModelAndView());
 
-        assertThat(modelAndView.getViewName()).isEqualTo("authorize/jwt_sso_submint");
+        assertThat(modelAndView.getViewName()).isEqualTo("authorize/jwt_oauth_submint");
         assertThat((String) modelAndView.getModel().get("token")).isEqualTo(adapter.serialize());
         assertThat(((String) modelAndView.getModel().get("token")).split("\\.")).hasSize(3);
     }

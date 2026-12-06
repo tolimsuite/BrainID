@@ -31,6 +31,7 @@ export function MfaPage() {
   const [setup, setSetup] = useState<MfaSetup | null>(null);
   const [qrCode, setQrCode] = useState<string | null>(null);
   const [code, setCode] = useState('');
+  const [password, setPassword] = useState('');
   const [busy, setBusy] = useState(false);
   const [confirmDisable, setConfirmDisable] = useState(false);
   const [loadFailed, setLoadFailed] = useState(false);
@@ -63,6 +64,7 @@ export function MfaPage() {
     try {
       setSetup(await ucApi.mfaGenerate());
       setCode('');
+      setPassword('');
     } catch (error) {
       toast.error(describeError(error, t('mfa.failed')), { id: 'mfa-generate' });
     } finally {
@@ -71,14 +73,15 @@ export function MfaPage() {
   }
 
   async function bind() {
-    if (!setup?.secret) {
+    if (!setup?.secret || !password) {
       return;
     }
     setBusy(true);
     try {
-      await ucApi.mfaBind({ secret: setup.secret, code });
+      await ucApi.mfaBind({ secret: setup.secret, code, password });
       setSetup(null);
       setCode('');
+      setPassword('');
       toast.success(t('mfa.bound'), { id: 'mfa-bind' });
       await load();
     } catch (error) {
@@ -89,10 +92,14 @@ export function MfaPage() {
   }
 
   async function disable() {
+    if (!password) {
+      return;
+    }
     setConfirmDisable(false);
     setBusy(true);
     try {
-      await ucApi.mfaUnbind();
+      await ucApi.mfaUnbind(password);
+      setPassword('');
       toast.success(t('mfa.unbound'), { id: 'mfa-unbind' });
       await load();
     } catch (error) {
@@ -157,14 +164,26 @@ export function MfaPage() {
               </div>
 
               {status.totpEnabled ? (
-                <Button
-                  type="button"
-                  variant="destructive"
-                  disabled={busy}
-                  onClick={() => setConfirmDisable(true)}
-                >
-                  {t('mfa.disable')}
-                </Button>
+                <FieldGroup className="max-w-sm">
+                  <Field>
+                    <FieldLabel htmlFor="mfa-reauth-password">{t('mfa.password')}</FieldLabel>
+                    <Input
+                      id="mfa-reauth-password"
+                      type="password"
+                      autoComplete="current-password"
+                      value={password}
+                      onChange={(event) => setPassword(event.target.value)}
+                    />
+                  </Field>
+                  <Button
+                    type="button"
+                    variant="destructive"
+                    disabled={busy || password.length === 0}
+                    onClick={() => setConfirmDisable(true)}
+                  >
+                    {t('mfa.disable')}
+                  </Button>
+                </FieldGroup>
               ) : setup ? (
                 <div className="space-y-4">
                   <p className="text-sm text-muted-foreground">{t('mfa.scanHint')}</p>
@@ -202,10 +221,20 @@ export function MfaPage() {
                       />
                       <p className="text-xs text-muted-foreground">{t('mfa.bindHint')}</p>
                     </Field>
+                    <Field>
+                      <FieldLabel htmlFor="mfa-password">{t('mfa.password')}</FieldLabel>
+                      <Input
+                        id="mfa-password"
+                        type="password"
+                        autoComplete="current-password"
+                        value={password}
+                        onChange={(event) => setPassword(event.target.value)}
+                      />
+                    </Field>
                     <Button
                       type="button"
                       variant="brand"
-                      disabled={busy || code.length < digits}
+                      disabled={busy || code.length < digits || password.length === 0}
                       onClick={bind}
                     >
                       {t('mfa.bind')}
