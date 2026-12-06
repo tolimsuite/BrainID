@@ -42,12 +42,14 @@ class PermissionAccessMappingTest {
                                 method, RequestMapping.class).value()))
                 .collect(Collectors.toSet());
 
-        assertThat(mappings).hasSize(37);
+        assertThat(mappings).hasSize(43);
         assertThat(paths).contains(
                 "/appsInGroup", "/appsNotInGroup", "/add", "/delete",
                 "/fetch", "/terminate", "/update", "/get", "/query",
-                "/get/{id}", "/tree", "/memberInRole", "/memberNotInRole",
+                "/get/{id}", "/chain/{id}", "/effective", "/tree",
+                "/memberInRole", "/memberNotInRole",
                 "/memberPostNotInRole", "/rolesNoMember", "/addMember2Roles",
+                "/groupsInRole", "/groupsNotInRole", "/count",
                 "/connectorHistory/fetch", "/loginAppsHistory/fetch",
                 "/loginHistory/fetch", "/synchronizerHistory/fetch",
                 "/systemLogs/fetch", "");

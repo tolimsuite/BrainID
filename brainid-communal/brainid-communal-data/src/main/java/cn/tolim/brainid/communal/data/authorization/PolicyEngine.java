@@ -12,6 +12,7 @@ import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
+import java.util.Optional;
 import java.util.Set;
 
 @Service
@@ -27,6 +28,8 @@ public class PolicyEngine {
 
     private final PolicyRepository policyRepository;
 
+    private final PolicyModelRepository policyModelRepository;
+
     private final EditionConfig editionConfig;
 
     private final Cache<String, PolicySnapshot> snapshotCache = Caffeine.newBuilder()
@@ -34,8 +37,17 @@ public class PolicyEngine {
             .maximumSize(1000)
             .build();
 
-    public PolicyEngine(PolicyRepository policyRepository, EditionConfig editionConfig) {
+    private final Cache<String, Optional<PolicyModelDefinition>> modelCache =
+            Caffeine.newBuilder()
+                    .expireAfterWrite(Duration.ofSeconds(10))
+                    .maximumSize(1000)
+                    .build();
+
+    public PolicyEngine(PolicyRepository policyRepository,
+                        PolicyModelRepository policyModelRepository,
+                        EditionConfig editionConfig) {
         this.policyRepository = policyRepository;
+        this.policyModelRepository = policyModelRepository;
         this.editionConfig = editionConfig;
     }
 
@@ -48,8 +60,14 @@ public class PolicyEngine {
     public PolicyMatcher.Decision decide(String instId, String subject, String domain,
                                          String object, String action,
                                          Map<String, Object> context) {
-        return matcher(instId).decide(subject, domain, object, action,
-                context == null ? EMPTY_CONTEXT : context);
+        PolicyModelDefinition model = modelDefinition(instId);
+        if (model == null) {
+            return matcher(instId).decide(subject, domain, object, action,
+                    context == null ? EMPTY_CONTEXT : context);
+        }
+        PolicySnapshot snapshot = snapshot(instId);
+        return new PolicyModelMatcher(model, snapshot.permissions(), snapshot.memberships())
+                .decide(subject, domain, object, action);
     }
 
     public boolean enforceForOrg(String instId, String orgId, String subject, String object,
@@ -62,11 +80,10 @@ public class PolicyEngine {
                                                String object, String action,
                                                Map<String, Object> context) {
         Map<String, Object> requiredContext = context == null ? EMPTY_CONTEXT : context;
-        PolicyMatcher matcher = matcher(instId);
         PolicyMatcher.Decision organization = orgId == null || orgId.isBlank()
                 ? PolicyMatcher.Decision.UNDEFINED
-                : matcher.decide(subject, orgId, object, action, requiredContext);
-        PolicyMatcher.Decision institution = matcher.decide(subject, instId, object, action,
+                : decide(instId, subject, orgId, object, action, requiredContext);
+        PolicyMatcher.Decision institution = decide(instId, subject, instId, object, action,
                 requiredContext);
         if (organization == PolicyMatcher.Decision.DENY
                 || institution == PolicyMatcher.Decision.DENY) {
@@ -123,6 +140,25 @@ public class PolicyEngine {
 
     public void invalidate(String instId) {
         snapshotCache.invalidate(instId);
+        modelCache.invalidate(instId);
+    }
+
+    private PolicyModelDefinition modelDefinition(String instId) {
+        return modelCache.get(instId, this::loadModelDefinition).orElse(null);
+    }
+
+    private Optional<PolicyModelDefinition> loadModelDefinition(String instId) {
+        PolicyModel model = policyModelRepository.findEnabledDefault(instId);
+        if (model == null) {
+            return Optional.empty();
+        }
+        try {
+            return Optional.of(PolicyModelValidator.validate(model.modelText()));
+        } catch (ValidationException exception) {
+            throw new ValidationException(exception.getCode(),
+                    "Default policy model " + model.id() + " is invalid: "
+                            + exception.getMessage(), exception);
+        }
     }
 
     private PolicyMatcher matcher(String instId) {

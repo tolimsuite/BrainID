@@ -7,7 +7,6 @@ public record OrgDomain(
         String instId,
         String orgId,
         String domain,
-        boolean verified,
         String createdBy,
         Instant createdDate) {
 }

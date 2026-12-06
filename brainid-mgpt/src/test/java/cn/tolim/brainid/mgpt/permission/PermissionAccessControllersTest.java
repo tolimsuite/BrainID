@@ -173,6 +173,10 @@ class PermissionAccessControllersTest {
                 new PageResult<>(1, 1, 1, 1, List.of(role)));
         when(permissionService.queryRoles(any(), any())).thenReturn(ApiEnvelope.success());
         when(permissionService.role(eq("role-1"), any())).thenReturn(role);
+        when(permissionService.roleChain(eq("role-1"), any())).thenReturn(
+                new PermissionViews.RoleChainView(role, List.of()));
+        when(permissionService.effectiveRoles(eq("user-1"), any()))
+                .thenReturn(List.of(role));
         when(permissionService.roleMembers(any(), any())).thenReturn(
                 new PageResult<>(1, 1, 1, 1, List.of(member)));
         when(permissionService.membersInRole(any(), any())).thenReturn(
@@ -181,6 +185,11 @@ class PermissionAccessControllersTest {
                 new PageResult<>(1, 1, 1, 1, List.of(member)));
         when(permissionService.membersPostNotInRole(any(), any())).thenReturn(
                 new PageResult<>(1, 1, 1, 1, List.of(member)));
+        when(permissionService.groupsInRole(any(), any())).thenReturn(
+                new PageResult<>(1, 1, 1, 1, List.of(member)));
+        when(permissionService.groupsNotInRole(any(), any())).thenReturn(
+                new PageResult<>(1, 1, 1, 1, List.of(member)));
+        when(permissionService.roleMemberCount(eq("role-1"), any())).thenReturn(1L);
         when(permissionService.rolesWithoutMember(any(), any())).thenReturn(
                 new PageResult<>(1, 1, 1, 1, List.of(role)));
         MockMvc roles = mvc(new RolesController(permissionService));
@@ -193,6 +202,12 @@ class PermissionAccessControllersTest {
                 .andExpect(status().isOk());
         roles.perform(get("/permissions/roles/get/role-1"))
                 .andExpect(status().isOk());
+        roles.perform(get("/permissions/roles/chain/role-1"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.role.id").value("role-1"));
+        roles.perform(get("/permissions/roles/effective?userId=user-1"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data[0].id").value("role-1"));
         roles.perform(post("/permissions/roles/add")
                         .contentType(MediaType.APPLICATION_JSON)
                         .content(roleJson()))
@@ -213,6 +228,13 @@ class PermissionAccessControllersTest {
                 .andExpect(status().isOk());
         members.perform(get("/permissions/rolemembers/memberPostNotInRole"))
                 .andExpect(status().isOk());
+        members.perform(get("/permissions/rolemembers/groupsInRole"))
+                .andExpect(status().isOk());
+        members.perform(get("/permissions/rolemembers/groupsNotInRole"))
+                .andExpect(status().isOk());
+        members.perform(get("/permissions/rolemembers/count?roleId=role-1"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data").value(1));
         members.perform(get("/permissions/rolemembers/rolesNoMember"))
                 .andExpect(status().isOk());
         members.perform(post("/permissions/rolemembers/add")
@@ -290,7 +312,8 @@ class PermissionAccessControllersTest {
         return new PermissionViews.RoleView(
                 "role-1", "ROLE_ADMINISTRATORS", "Administrators",
                 "STATIC", null, 0, null, 1, "app-1", List.of(),
-                "admin-1", new Date(), null, null, "inst-1", "BrainID");
+                "admin-1", new Date(), null, null, "inst-1", "BrainID",
+                null, "/role-1/");
     }
 
     private static String roleJson() {

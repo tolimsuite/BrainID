@@ -63,4 +63,9 @@ public class RoleMemberServiceImpl extends JpaServiceImpl<RoleMemberMapper, Role
         return new JpaPageResults<Roles>(entity.getPageNumber(), entity.getPageSize(), records, totalCount, resultslist);
     }
 
+    @Override
+    public int countMembers(String roleId, String instId) {
+        return getMapper().countMembers(roleId, instId);
+    }
+
 }

@@ -65,15 +65,6 @@ public class OrgDomainApplicationService {
     }
 
     @Transactional
-    public OrgDomainViews.OrgDomainView update(String id, OrgDomainViews.OrgDomainUpdateRequest request,
-                                              UserInfo currentUser) {
-        requireDomain(id, currentUser);
-        OrgDomain updated = orgDomainRepository.updateVerified(currentUser.getInstId(), id,
-                request.verified());
-        return view(updated);
-    }
-
-    @Transactional
     public void delete(String id, UserInfo currentUser) {
         requireDomain(id, currentUser);
         if (!orgDomainRepository.delete(currentUser.getInstId(), id)) {
@@ -93,6 +84,6 @@ public class OrgDomainApplicationService {
 
     private static OrgDomainViews.OrgDomainView view(OrgDomain domain) {
         return new OrgDomainViews.OrgDomainView(domain.id(), domain.orgId(), domain.domain(),
-                domain.verified(), domain.createdBy(), domain.createdDate());
+                domain.createdBy(), domain.createdDate());
     }
 }

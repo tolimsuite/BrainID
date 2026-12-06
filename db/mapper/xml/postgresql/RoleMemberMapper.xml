@@ -224,6 +224,69 @@
         </if>
     </select>
 
+    <select id="groupInRole" parameterType="RoleMember" resultType="RoleMember">
+        select distinct
+        rm.id,
+        rm.roleid,
+        r.rolename,
+        rm.memberid,
+        g.groupname membername,
+        rm.type,
+        rm.instid
+        from brainid_role_member rm
+        join brainid_roles r
+          on r.id = rm.roleid
+         and r.instid = rm.instid
+        join brainid_groups g
+          on g.id = rm.memberid
+         and g.instid = rm.instid
+        where rm.instid = #{instId}
+        and rm.type in ('GROUP', 'GROUP-DYNAMIC')
+        and g.status = 1
+        <if test="roleId != null and roleId != ''">
+            and rm.roleid = #{roleId}
+        </if>
+        <if test="roleName != null and roleName != ''">
+            and r.rolename like concat('%',#{roleName},'%')
+        </if>
+        <if test="memberId != null and memberId != ''">
+            and rm.memberid = #{memberId}
+        </if>
+        <if test="memberName != null and memberName != ''">
+            and g.groupname like concat('%',#{memberName},'%')
+        </if>
+    </select>
+
+    <select id="groupNotInRole" parameterType="RoleMember" resultType="RoleMember">
+        select distinct
+        g.id memberid,
+        g.groupname membername,
+        g.instid
+        from brainid_groups g
+        where g.instid = #{instId}
+        and g.status = 1
+        and not exists(
+        select 1
+        from brainid_role_member rm
+        where rm.instid = g.instid
+        and rm.memberid = g.id
+        and rm.type in ('GROUP', 'GROUP-DYNAMIC')
+        <if test="roleId != null and roleId != ''">
+            and rm.roleid = #{roleId}
+        </if>
+        )
+        <if test="memberName != null and memberName != ''">
+            and g.groupname like concat('%',#{memberName},'%')
+        </if>
+    </select>
+
+    <select id="countMembers" resultType="int">
+        select count(1)
+        from brainid_role_member rm
+        where rm.instid = #{instId}
+        and rm.roleid = #{roleId}
+    </select>
+
     <update id="addDynamicRoleMember" parameterType="Roles">
         insert into brainid_role_member(
         id,

@@ -16,13 +16,29 @@ class PolicyEngineTest {
 
     private static final String INSTANCE = "inst-1";
 
+    private static final String EQUALITY_MODEL = """
+            [request_definition]
+            r = sub, obj, act
+
+            [policy_definition]
+            p = sub, obj, act
+
+            [policy_effect]
+            e = some(where (p.eft == allow))
+
+            [matchers]
+            m = r.sub == p.sub && r.obj == p.obj && r.act == p.act
+            """;
+
     private InMemoryPolicyRepository repository;
+    private InMemoryPolicyModelRepository modelRepository;
     private PolicyEngine engine;
 
     @BeforeEach
     void setUp() {
         repository = new InMemoryPolicyRepository();
-        engine = new PolicyEngine(repository, new EditionConfig("community"));
+        modelRepository = new InMemoryPolicyModelRepository();
+        engine = new PolicyEngine(repository, modelRepository, new EditionConfig("community"));
     }
 
     @Test
@@ -156,6 +172,97 @@ class PolicyEngineTest {
     void invalidPolicyTypeIsRejected() {
         assertThatThrownBy(() -> engine.rules(INSTANCE, "x"))
                 .isInstanceOf(ValidationException.class);
+    }
+
+    @Test
+    void withoutAnEnabledModelEnforcementKeepsBuiltInMatching() {
+        repository.add(permission("user-1", "*", "/apps/*", "read", null, null));
+
+        assertThat(engine.enforce(INSTANCE, "user-1", INSTANCE, "/apps/portal/settings",
+                "read", Map.of())).isTrue();
+    }
+
+    @Test
+    void anEnabledDefaultModelDrivesEnforcement() {
+        repository.add(permission("user-1", INSTANCE, "/apps/portal", "read", null, null));
+        repository.add(permission("user-1", INSTANCE, "/apps/*", "read", null, null));
+        modelRepository.add(model("model-1", PolicyModel.STATUS_ENABLED, true, EQUALITY_MODEL));
+
+        assertThat(engine.enforce(INSTANCE, "user-1", INSTANCE, "/apps/portal", "read",
+                Map.of())).isTrue();
+        assertThat(engine.enforce(INSTANCE, "user-1", INSTANCE, "/apps/other", "read",
+                Map.of())).isFalse();
+    }
+
+    @Test
+    void anEnabledModelSupportsGroupingRules() {
+        repository.add(grouping("user-1", "role:viewer", "*"));
+        repository.add(permission("role:viewer", INSTANCE, "/apps/portal", "read", null, null));
+        modelRepository.add(model("model-1", PolicyModel.STATUS_ENABLED, true, """
+                [request_definition]
+                r = sub, obj, act
+
+                [policy_definition]
+                p = sub, obj, act
+
+                [role_definition]
+                g = _, _
+
+                [policy_effect]
+                e = some(where (p.eft == allow))
+
+                [matchers]
+                m = (g(r.sub, p.sub) || r.sub == p.sub) && r.obj == p.obj && r.act == p.act
+                """));
+
+        assertThat(engine.enforce(INSTANCE, "user-1", INSTANCE, "/apps/portal", "read",
+                Map.of())).isTrue();
+        assertThat(engine.enforce(INSTANCE, "user-1", INSTANCE, "/apps/portal", "write",
+                Map.of())).isFalse();
+    }
+
+    @Test
+    void disabledOrNonDefaultModelsLeaveTheBuiltInMatcherInPlace() {
+        repository.add(permission("user-1", "*", "/apps/*", "read", null, null));
+        modelRepository.add(model("model-disabled", 0, true, EQUALITY_MODEL));
+        modelRepository.add(model("model-secondary", PolicyModel.STATUS_ENABLED, false,
+                EQUALITY_MODEL));
+
+        assertThat(engine.enforce(INSTANCE, "user-1", INSTANCE, "/apps/portal/settings",
+                "read", Map.of())).isTrue();
+    }
+
+    @Test
+    void invalidatingClearsTheCachedModelLookup() {
+        repository.add(permission("user-1", "*", "/apps/*", "read", null, null));
+        assertThat(engine.enforce(INSTANCE, "user-1", INSTANCE, "/apps/portal/settings",
+                "read", Map.of())).isTrue();
+
+        modelRepository.add(model("model-1", PolicyModel.STATUS_ENABLED, true, EQUALITY_MODEL));
+        assertThat(engine.enforce(INSTANCE, "user-1", INSTANCE, "/apps/portal/settings",
+                "read", Map.of())).isTrue();
+
+        engine.invalidate(INSTANCE);
+        assertThat(engine.enforce(INSTANCE, "user-1", INSTANCE, "/apps/portal/settings",
+                "read", Map.of())).isFalse();
+    }
+
+    @Test
+    void anInvalidStoredDefaultModelFailsLoudly() {
+        modelRepository.add(model("model-1", PolicyModel.STATUS_ENABLED, true, "not a model"));
+
+        assertThatThrownBy(() -> engine.enforce(INSTANCE, "user-1", INSTANCE, "/apps/portal",
+                "read", Map.of()))
+                .isInstanceOfSatisfying(ValidationException.class, exception -> {
+                    assertThat(exception.getCode()).isEqualTo("POLICY_MODEL_INVALID");
+                    assertThat(exception.getMessage())
+                            .contains("Default policy model model-1 is invalid");
+                });
+    }
+
+    private static PolicyModel model(String id, int status, boolean isDefault, String modelText) {
+        return new PolicyModel(id, INSTANCE, id, modelText, status, isDefault, "admin-1",
+                null, null, null);
     }
 
     private static PolicyRule grouping(String subject, String role, String domain) {

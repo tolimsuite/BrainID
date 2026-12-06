@@ -16,7 +16,5 @@ public interface OrgDomainRepository {
 
     OrgDomain insert(String instId, String orgId, String domain, String createdBy);
 
-    OrgDomain updateVerified(String instId, String id, boolean verified);
-
     boolean delete(String instId, String id);
 }
