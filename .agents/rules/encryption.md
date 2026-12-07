@@ -39,8 +39,8 @@ The only permitted JCA/JCE interop boundary is:
 
 Those packages may use `java.security.KeyStore`, `java.security.cert.*`, `CertificateFactory`, and
 `KeyFactory` only for loading, parsing, cloning, trust-entry import, serialization, and lookup of
-keystores, certificates, and key material. The exception exists because OpenSAML 2.x requires a
-`java.security.KeyStore` and spissatus4j 0.1.0 has no equivalent X.509 keystore loader.
+keystores, certificates, and key material. The exception exists because the OpenSAML 5 SAML stack
+requires a `java.security.KeyStore` and spissatus4j 0.1.0 has no equivalent X.509 keystore loader.
 
 Inside the boundary, `Cipher`, `Signature`, `MessageDigest`, `KeyPairGenerator`, `SecureRandom`,
 `javax.crypto.*`, and Bouncy Castle APIs remain prohibited for cryptographic operations. Signing,
