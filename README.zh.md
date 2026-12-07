@@ -84,7 +84,7 @@ BrainID 是一个可自托管的企业身份与权限管理平台。它为整套
 
 - JDK 25
 - Gradle Wrapper 9.9.3（仓库自带）
-- PostgreSQL，需在启动前完成数据库结构初始化（不再内置迁移；初始化脚本见 `deploy/database/init`）
+- PostgreSQL，数据库结构由 Liquibase 管理，服务启动时自动初始化与升级
 - 每个服务实例都可访问的 Redis；默认 `SERVER_PERSISTENCE=2` 把会话、congress 票据、OTP 验证码与 OTP 限流计数保存在 Redis 中
 - Docker（可选，用于数据库集成测试中的 Redis 容器）
 
@@ -131,7 +131,6 @@ Vite 从环境变量或 `brainid-web/apps/*/.env.local` 读取配置：
 | --- | --- | --- | --- |
 | `VITE_OAUTH_LOGIN_URL` | 管理控制台、个人中心 | 生产构建 | OAuth 登录页绝对地址，例如 `https://oauth.example.com/login`。开发环境默认回退到 `http://localhost:4200/login`。 |
 | `VITE_UC_URL` | OAuth 登录页、管理控制台 | 生产构建 | 个人中心 origin，例如 `https://uc.example.com`。OAuth 登录页用于缺少跳转目标的登录，管理控制台用于打开个人中心。 |
-| `VITE_MGPT_URL` | 个人中心 | 生产构建 | 管理控制台地址，例如 `https://mgpt.example.com`。 |
 | `VITE_ALLOWED_REDIRECT_ORIGINS` | OAuth 登录页 | 生产构建 | 逗号分隔的可信跳转 origin。必须包含管理控制台与个人中心 origin。 |
 | `VITE_API_PROXY_TARGET` | 三者 | 否 | 开发服务器 `/apis` 代理目标，默认 `http://localhost:9000`。 |
 
@@ -167,11 +166,12 @@ SDK 的本地发布方式与配置示例见 [`brainid-platform/README.md`](brain
 ./gradlew :api-docs:validateOpenApiDocs  # 校验仓库中的 OpenAPI 文档
 ```
 
-数据库集成测试带有 `database` 标签，默认跳过。可通过 Docker（Testcontainers）或测试数据库地址启用：
+数据库集成测试带有 `database` 标签，默认执行；当 Docker 或通过 `BRAINID_TEST_DATABASE_URL` 配置的数据库不可用时会自动跳过。可通过 `-Pdb=false` 显式跳过：
 
 ```bash
-./gradlew test -Pdb=true
-BRAINID_TEST_DATABASE_URL=... ./gradlew test -Pdb=true
+./gradlew test
+BRAINID_TEST_DATABASE_URL=... ./gradlew test
+./gradlew test -Pdb=false
 ```
 
 ## 项目状态
