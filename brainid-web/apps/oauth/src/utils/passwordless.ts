@@ -37,6 +37,10 @@ export function faceVerifyPath(): string {
   return `${SIGN_API_PREFIX}/sign/face/verify`;
 }
 
+export function faceVerifyStreamPath(): string {
+  return `${SIGN_API_PREFIX}/sign/face/verify/stream`;
+}
+
 export function readMagicLinkToken(search: string): string | null {
   const token = new URLSearchParams(search).get('token')?.trim();
   return token ? token : null;
@@ -153,4 +157,17 @@ export async function verifyFaceLogin(
     throw new AuthenticationError('Face verification failed');
   }
   return session;
+}
+
+export async function verifyFaceStream(
+  username: string,
+  framesBase64: string[],
+  http: SignFetch = fetch
+): Promise<BrainIdSession | null> {
+  const payload = await postJson(
+    faceVerifyStreamPath(),
+    { username: username.trim(), framesBase64 },
+    http
+  );
+  return faceSessionFromView(payload);
 }

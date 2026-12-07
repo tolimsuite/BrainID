@@ -110,29 +110,58 @@ test.describe('OAuth passwordless sign-in', () => {
     await expect(page).toHaveURL(isUserCenter);
   });
 
-  test('verifies a face photo and completes sign-in', async ({ page }) => {
-    await page.route('**/sign/face/verify', (route) =>
-      route.fulfill({
+  test('continuously scans frames and signs in after a match', async ({ page }) => {
+    const attempts: Array<{ username: string; framesBase64: string[] }> = [];
+    await page.route('**/sign/face/verify/stream', (route) => {
+      attempts.push(route.request().postDataJSON());
+      const matched = attempts.length >= 2;
+      return route.fulfill({
         status: 200,
         contentType: 'application/json',
-        body: JSON.stringify({ matched: true, token: mockToken() })
-      })
-    );
+        body: JSON.stringify({
+          matched,
+          score: matched ? 0.96 : 0.2,
+          subject: 'demo',
+          message: matched ? 'Matched' : 'No face matched',
+          framesEvaluated: 3,
+          token: matched ? mockToken() : null
+        })
+      });
+    });
+    await page.addInitScript(() => {
+      const canvas = document.createElement('canvas');
+      canvas.width = 320;
+      canvas.height = 240;
+      const context = canvas.getContext('2d');
+      if (context) {
+        context.fillStyle = '#1d4ed8';
+        context.fillRect(0, 0, canvas.width, canvas.height);
+      }
+      const stream = canvas.captureStream(5);
+      const getUserMedia = async () => stream;
+      if (navigator.mediaDevices) {
+        Object.defineProperty(navigator.mediaDevices, 'getUserMedia', {
+          configurable: true,
+          value: getUserMedia
+        });
+      } else {
+        Object.defineProperty(navigator, 'mediaDevices', {
+          configurable: true,
+          value: { getUserMedia }
+        });
+      }
+    });
 
     await page.goto(`${oauthBaseUrl}/login`);
     await page.getByRole('button', { name: 'Face sign-in' }).click();
     await page.getByLabel('Username').fill('demo');
-    await page.locator('#face-image').setInputFiles({
-      name: 'face.png',
-      mimeType: 'image/png',
-      buffer: Buffer.from(
-        'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAusB9Y9Zl1sAAAAASUVORK5CYII=',
-        'base64'
-      )
-    });
-    await page.getByRole('button', { name: 'Sign in with face' }).click();
+    await page.getByRole('button', { name: 'Start face scan' }).click();
+    await expect(page.getByText('Scanning your face…').first()).toBeVisible();
 
-    await expect(page).toHaveURL(isUserCenter);
+    await expect(page).toHaveURL(isUserCenter, { timeout: 15000 });
+    expect(attempts.length).toBeGreaterThanOrEqual(2);
+    expect(attempts[0]?.username).toBe('demo');
+    expect(attempts[0]?.framesBase64.length).toBeGreaterThan(1);
   });
 });
 

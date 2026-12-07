@@ -8,6 +8,7 @@ import {
   faceImageBase64,
   faceSessionFromView,
   faceVerifyPath,
+  faceVerifyStreamPath,
   magicLinkConsumeUrl,
   magicLinkPath,
   readMagicLinkToken,
@@ -15,7 +16,8 @@ import {
   requestMagicLink,
   searchWithoutMagicToken,
   verifyEmailOtp,
-  verifyFaceLogin
+  verifyFaceLogin,
+  verifyFaceStream
 } from '../src/utils/passwordless';
 
 const tokenPayload = {
@@ -46,6 +48,9 @@ describe('passwordless endpoints', () => {
       '/apis/brainid.tolim.cn/v1alpha1/sign/passwordless/email-otp/verify'
     );
     expect(faceVerifyPath()).toBe('/apis/brainid.tolim.cn/v1alpha1/sign/face/verify');
+    expect(faceVerifyStreamPath()).toBe(
+      '/apis/brainid.tolim.cn/v1alpha1/sign/face/verify/stream'
+    );
   });
 
   it('builds the magic link consume url with an encoded token and redirect', () => {
@@ -185,5 +190,34 @@ describe('face verification', () => {
     expect(faceImageBase64('data:image/png;base64,QUJD')).toBe('QUJD');
     expect(faceImageBase64('QUJD')).toBe('QUJD');
     expect(FACE_IMAGE_MAX_BYTES).toBe(2 * 1024 * 1024);
+  });
+
+  it('posts a multi-frame batch to the stream endpoint and resolves a session on a match', async () => {
+    const calls: { url: string; init?: RequestInit }[] = [];
+    const http = async (url: string, init?: RequestInit) => {
+      calls.push({ url, init });
+      return jsonResponse(200, {
+        matched: true,
+        score: 0.97,
+        framesEvaluated: 2,
+        token: tokenPayload
+      });
+    };
+
+    const session = await verifyFaceStream(' alice ', ['QUJD', 'REVG'], http);
+
+    expect(calls[0]?.url).toBe(faceVerifyStreamPath());
+    expect(JSON.parse(String(calls[0]?.init?.body))).toEqual({
+      username: 'alice',
+      framesBase64: ['QUJD', 'REVG']
+    });
+    expect(session?.accessToken).toBe('access-token');
+  });
+
+  it('resolves null while the stream has not matched yet', async () => {
+    const http = async () =>
+      jsonResponse(200, { matched: false, score: 0.2, framesEvaluated: 3, token: null });
+
+    await expect(verifyFaceStream('alice', ['QUJD'], http)).resolves.toBeNull();
   });
 });
