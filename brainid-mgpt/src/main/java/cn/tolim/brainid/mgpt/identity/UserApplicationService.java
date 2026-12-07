@@ -19,6 +19,7 @@ import cn.tolim.brainid.communal.data.app.entity.FileUpload;
 import cn.tolim.brainid.communal.data.app.service.FileUploadService;
 import cn.tolim.brainid.communal.data.common.entity.WebContext;
 import cn.tolim.brainid.communal.data.history.service.HistorySystemLogsService;
+import cn.tolim.brainid.communal.data.idm.entity.Organizations;
 import cn.tolim.brainid.communal.data.idm.entity.UserInfo;
 import cn.tolim.brainid.communal.data.idm.service.UserInfoService;
 import cn.tolim.brainid.communal.data.idm.usertag.UserTag;
@@ -90,7 +91,9 @@ public class UserApplicationService {
         }
         UserInfo entity = toEntity(query, currentUser);
         JpaPageResults<UserInfo> results = userInfoService.fetchPageResults(entity);
-        return PageResult.from(results, this::view);
+        Map<String, Organizations> organizations = organizationIndex(
+                results.getRows(), currentUser.getInstId());
+        return PageResult.from(results, user -> view(user, organizations));
     }
 
     @Transactional(readOnly = true)
@@ -106,7 +109,7 @@ public class UserApplicationService {
         }
         scopeGuard.requireUserScope(currentUser, user);
         user.trans();
-        return view(user);
+        return view(user, organizationIndex(List.of(user), currentUser.getInstId()));
     }
 
     @Transactional(readOnly = true)
@@ -119,7 +122,7 @@ public class UserApplicationService {
         }
         scopeGuard.requireUserScope(currentUser, user);
         user.trans();
-        return view(user);
+        return view(user, organizationIndex(List.of(user), currentUser.getInstId()));
     }
 
     @Transactional
@@ -295,7 +298,12 @@ public class UserApplicationService {
         int totalPage = (int) Math.ceil((double) users.size() / size);
         int start = Math.min((page - 1) * size, users.size());
         int end = Math.min(start + size, users.size());
-        List<UserView> rows = users.subList(start, end).stream().map(this::view).toList();
+        List<UserInfo> pageUsers = users.subList(start, end);
+        Map<String, Organizations> organizations = organizationIndex(
+                pageUsers, currentUser.getInstId());
+        List<UserView> rows = pageUsers.stream()
+                .map(user -> view(user, organizations))
+                .toList();
         return new PageResult<>(page, size, totalPage, users.size(), rows);
     }
 
@@ -347,8 +355,11 @@ public class UserApplicationService {
 
     private String assignOrganization(String requestedOrgId, UserInfo currentUser,
                                       String fallbackOrgId) {
-        if (requestedOrgId == null || requestedOrgId.isBlank()) {
+        if (requestedOrgId == null) {
             return fallbackOrgId;
+        }
+        if (requestedOrgId.isBlank()) {
+            return null;
         }
         if (organizationsService.get(requestedOrgId, currentUser.getInstId()) == null) {
             throw new NotFoundException("ORGANIZATION_NOT_FOUND",
@@ -382,8 +393,44 @@ public class UserApplicationService {
         return dtoMapper.entity(view, UserInfo.class);
     }
 
-    private UserView view(UserInfo user) {
+    private UserView view(UserInfo user, Map<String, Organizations> organizations) {
+        Organizations organization = StringUtils.isBlank(user.getOrgId())
+                ? null : organizations.get(user.getOrgId());
+        if (organization != null) {
+            Organizations summary = new Organizations();
+            summary.setId(organization.getId());
+            summary.setOrgCode(organization.getOrgCode());
+            summary.setOrgName(organization.getOrgName());
+            summary.setFullName(organization.getFullName());
+            summary.setInstId(organization.getInstId());
+            user.setDepts(List.of(summary));
+        }
         return dtoMapper.view(user, UserView.class);
+    }
+
+    private Map<String, Organizations> organizationIndex(List<UserInfo> users, String instId) {
+        if (users == null || users.isEmpty()) {
+            return Map.of();
+        }
+        List<String> orgIds = users.stream()
+                .map(UserInfo::getOrgId)
+                .filter(StringUtils::isNotBlank)
+                .distinct()
+                .toList();
+        if (orgIds.isEmpty()) {
+            return Map.of();
+        }
+        List<Organizations> found = organizationsService.findByIds(orgIds);
+        if (found == null) {
+            return Map.of();
+        }
+        Map<String, Organizations> organizations = new HashMap<>();
+        for (Organizations organization : found) {
+            if (instId.equals(organization.getInstId())) {
+                organizations.put(organization.getId(), organization);
+            }
+        }
+        return organizations;
     }
 
     private void attachPicture(UserInfo user, UserInfo currentUser) {

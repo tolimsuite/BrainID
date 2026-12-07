@@ -11,8 +11,10 @@ import cn.tolim.brainid.communal.data.lifecycle.IssuedInvitation;
 import cn.tolim.brainid.communal.data.organization.service.OrganizationsService;
 import org.springframework.stereotype.Service;
 
+import java.util.HashMap;
 import java.util.List;
 import java.util.Locale;
+import java.util.Map;
 
 @Service
 public class InvitationApplicationService {
@@ -45,11 +47,15 @@ public class InvitationApplicationService {
         List<Invitation> invitations = invitationService.page(
                 currentUser.getInstId(), statusFilter, emailFilter,
                 (currentPage - 1) * pageSize, pageSize);
+        Map<String, String> organizationNames = organizationNames(invitations);
         return new InvitationViews.InvitationPage(
                 currentPage,
                 pageSize,
                 total,
-                invitations.stream().map(InvitationApplicationService::view).toList());
+                invitations.stream()
+                        .map(invitation -> view(invitation,
+                                organizationNames.get(invitation.orgId())))
+                        .toList());
     }
 
     public InvitationViews.InvitationCreated create(InvitationViews.InvitationCreate request,
@@ -71,6 +77,7 @@ public class InvitationApplicationService {
                 invitation.id(),
                 invitation.email(),
                 invitation.orgId(),
+                organization == null ? null : organization.getOrgName(),
                 issued.token(),
                 invitation.expires(),
                 invitation.status().name());
@@ -92,11 +99,32 @@ public class InvitationApplicationService {
         }
     }
 
-    private static InvitationViews.InvitationView view(Invitation invitation) {
+    private Map<String, String> organizationNames(List<Invitation> invitations) {
+        List<String> orgIds = invitations.stream()
+                .map(Invitation::orgId)
+                .filter(orgId -> orgId != null && !orgId.isBlank())
+                .distinct()
+                .toList();
+        Map<String, String> names = new HashMap<>();
+        if (orgIds.isEmpty()) {
+            return names;
+        }
+        List<Organizations> organizations = organizationsService.findByIds(orgIds);
+        if (organizations == null) {
+            return names;
+        }
+        for (Organizations organization : organizations) {
+            names.put(organization.getId(), organization.getOrgName());
+        }
+        return names;
+    }
+
+    private static InvitationViews.InvitationView view(Invitation invitation, String orgName) {
         return new InvitationViews.InvitationView(
                 invitation.id(),
                 invitation.email(),
                 invitation.orgId(),
+                orgName,
                 invitation.status().name(),
                 invitation.expires(),
                 invitation.invitedBy(),

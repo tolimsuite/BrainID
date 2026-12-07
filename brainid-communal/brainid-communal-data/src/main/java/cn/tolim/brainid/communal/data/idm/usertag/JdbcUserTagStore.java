@@ -21,22 +21,41 @@ public class JdbcUserTagStore implements UserTagStore {
     }
 
     @Override
-    public List<UserTag> page(String instId, int offset, int limit) {
+    public List<UserTag> page(String instId, String name, int offset, int limit) {
+        if (name == null || name.isBlank()) {
+            return jdbcTemplate.query(
+                    "select " + COLUMNS + " from brainid_user_tags where instid = ?"
+                            + " order by createddate desc, id desc limit ? offset ?",
+                    JdbcUserTagStore::mapTag,
+                    instId,
+                    limit,
+                    offset);
+        }
         return jdbcTemplate.query(
-                "select " + COLUMNS + " from brainid_user_tags where instid = ?"
+                "select " + COLUMNS + " from brainid_user_tags"
+                        + " where instid = ? and lower(name) like ?"
                         + " order by createddate desc, id desc limit ? offset ?",
                 JdbcUserTagStore::mapTag,
                 instId,
+                "%" + name.trim().toLowerCase() + "%",
                 limit,
                 offset);
     }
 
     @Override
-    public long count(String instId) {
+    public long count(String instId, String name) {
+        if (name == null || name.isBlank()) {
+            Long total = jdbcTemplate.queryForObject(
+                    "select count(*) from brainid_user_tags where instid = ?",
+                    Long.class,
+                    instId);
+            return total == null ? 0 : total;
+        }
         Long total = jdbcTemplate.queryForObject(
-                "select count(*) from brainid_user_tags where instid = ?",
+                "select count(*) from brainid_user_tags where instid = ? and lower(name) like ?",
                 Long.class,
-                instId);
+                instId,
+                "%" + name.trim().toLowerCase() + "%");
         return total == null ? 0 : total;
     }
 
