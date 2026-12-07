@@ -6,7 +6,7 @@
     document.documentElement.classList.toggle('dark', dark);
     document.documentElement.classList.toggle('light', !dark);
     document.documentElement.style.colorScheme = dark ? 'dark' : 'light';
-  } catch (error) {
+  } catch {
     return;
   }
 })();
