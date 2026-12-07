@@ -9,7 +9,7 @@ export type LoginBranding = {
 
 const LOGIN_BRANDING_PATH = '/apis/brainid.tolim.cn/v1alpha1/sign/branding';
 const HEX_COLOR = /^#(?:[0-9a-f]{3}|[0-9a-f]{6})$/i;
-const REMOTE_OR_DATA_IMAGE = /^(?:https?:\/\/|data:image\/)/i;
+const REMOTE_OR_DATA_IMAGE = /^(?:https:\/\/|data:image\/)/i;
 const MAX_CUSTOM_CSS_LENGTH = 20000;
 const UNSAFE_CUSTOM_CSS = [
   /@import/i,

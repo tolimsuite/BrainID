@@ -41,6 +41,15 @@ describe('parseLoginBranding', () => {
     expect(branding?.logoUrl).toBe('data:image/svg+xml;base64,PHN2Zy8+');
   });
 
+  it('rejects insecure http logo urls', () => {
+    expect(
+      parseLoginBranding({
+        code: 0,
+        data: { logoUrl: 'http://cdn.example.com/logo.svg' }
+      })
+    ).toBeNull();
+  });
+
   it('drops values that could escape the theme or inject scripts', () => {
     const branding = parseLoginBranding({
       code: 0,
