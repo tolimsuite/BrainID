@@ -1,12 +1,3 @@
-ALTER TABLE brainid_userinfo ADD COLUMN IF NOT EXISTS orgid varchar(45) DEFAULT NULL;
-ALTER TABLE brainid_apps ADD COLUMN IF NOT EXISTS orgid varchar(45) DEFAULT NULL;
-
-CREATE INDEX IF NOT EXISTS idx_brainid_userinfo_orgid
-    ON brainid_userinfo (orgid);
-
-CREATE INDEX IF NOT EXISTS idx_brainid_apps_orgid
-    ON brainid_apps (orgid);
-
 CREATE TABLE IF NOT EXISTS brainid_org_domains
 (
     id          varchar(45) NOT NULL,
@@ -75,6 +66,15 @@ CREATE TABLE IF NOT EXISTS brainid_policy
 
 CREATE INDEX IF NOT EXISTS idx_brainid_policy_instid_ptype
     ON brainid_policy (instid, ptype);
+
+ALTER TABLE brainid_userinfo ADD COLUMN IF NOT EXISTS orgid varchar(45) DEFAULT NULL;
+ALTER TABLE brainid_apps ADD COLUMN IF NOT EXISTS orgid varchar(45) DEFAULT NULL;
+
+CREATE INDEX IF NOT EXISTS idx_brainid_userinfo_orgid
+    ON brainid_userinfo (orgid);
+
+CREATE INDEX IF NOT EXISTS idx_brainid_apps_orgid
+    ON brainid_apps (orgid);
 
 CREATE INDEX IF NOT EXISTS idx_brainid_policy_v0
     ON brainid_policy (instid, ptype, v0);

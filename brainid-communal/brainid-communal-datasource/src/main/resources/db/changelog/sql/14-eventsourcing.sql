@@ -24,14 +24,14 @@ CREATE UNIQUE INDEX IF NOT EXISTS idx_brainid_domain_event_aggregate_type_aggreg
 CREATE INDEX IF NOT EXISTS idx_brainid_domain_event_instid_occurreddate
     ON brainid_domain_event (instid, occurreddate);
 
-CREATE INDEX IF NOT EXISTS idx_brainid_domain_event_instid_seq
-    ON brainid_domain_event (instid, seq);
-
 CREATE INDEX IF NOT EXISTS idx_brainid_domain_event_aggregate_type_aggregate_id
     ON brainid_domain_event (aggregate_type, aggregate_id);
 
 CREATE INDEX IF NOT EXISTS idx_brainid_domain_event_event_type
     ON brainid_domain_event (event_type);
+
+CREATE INDEX IF NOT EXISTS idx_brainid_domain_event_instid_seq
+    ON brainid_domain_event (instid, seq);
 
 CREATE TABLE IF NOT EXISTS brainid_aggregate_snapshot
 (
@@ -51,20 +51,6 @@ CREATE TABLE IF NOT EXISTS brainid_projection_checkpoint
     updatedate timestamp,
     PRIMARY KEY (projector, instid)
 );
-
-ALTER TABLE brainid_projection_checkpoint
-    ADD COLUMN IF NOT EXISTS instid varchar(45);
-
-UPDATE brainid_projection_checkpoint
-SET instid = (SELECT min(instid) FROM brainid_domain_event)
-WHERE instid IS NULL
-  AND (SELECT count(DISTINCT instid) FROM brainid_domain_event) = 1;
-
-ALTER TABLE brainid_projection_checkpoint
-    ALTER COLUMN instid SET NOT NULL;
-
-ALTER TABLE brainid_projection_checkpoint
-    DROP CONSTRAINT IF EXISTS brainid_projection_checkpoint_pkey;
 
 CREATE UNIQUE INDEX IF NOT EXISTS idx_brainid_projection_checkpoint_projector_instid
     ON brainid_projection_checkpoint (projector, instid);
