@@ -46,15 +46,15 @@ public class UserTagApplicationService {
     }
 
     @Transactional(readOnly = true)
-    public PageResult<UserTagViews.UserTagView> fetch(Integer page, Integer size,
+    public PageResult<UserTagViews.UserTagView> fetch(Integer page, Integer size, String name,
                                                       UserInfo currentUser) {
         PageWindow window = PageWindow.of(page, size);
         List<UserTagViews.UserTagView> rows = userTagStore
-                .page(currentUser.getInstId(), window.offset(), window.size())
+                .page(currentUser.getInstId(), name, window.offset(), window.size())
                 .stream()
                 .map(UserTagApplicationService::view)
                 .toList();
-        long records = userTagStore.count(currentUser.getInstId());
+        long records = userTagStore.count(currentUser.getInstId(), name);
         int totalPages = window.totalPages(records);
         return new PageResult<>(window.page(), totalPages, totalPages, records, rows);
     }

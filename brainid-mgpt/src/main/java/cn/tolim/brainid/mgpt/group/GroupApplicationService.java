@@ -199,6 +199,10 @@ public class GroupApplicationService {
         if (group.getStatus() == 0) {
             group.setStatus(existing.getStatus());
         }
+        // The management UI never edits this built-in marker, so an omitted flag keeps it.
+        if (group.getIsdefault() == 0) {
+            group.setIsdefault(existing.getIsdefault());
+        }
     }
 
     private List<GroupChange> descendantsToRebase(String instId, Groups existing,

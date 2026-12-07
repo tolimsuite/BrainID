@@ -18,6 +18,7 @@ public final class InvitationViews {
             String id,
             String email,
             String orgId,
+            String orgName,
             String status,
             Instant expires,
             String invitedBy,
@@ -35,6 +36,7 @@ public final class InvitationViews {
             String id,
             String email,
             String orgId,
+            String orgName,
             String token,
             Instant expires,
             String status) {

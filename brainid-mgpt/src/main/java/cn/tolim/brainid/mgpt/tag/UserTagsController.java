@@ -34,8 +34,9 @@ public class UserTagsController {
     public PageResult<UserTagViews.UserTagView> fetch(
             @RequestParam(name = "page", required = false) Integer page,
             @RequestParam(name = "size", required = false) Integer size,
+            @RequestParam(name = "name", required = false) String name,
             @CurrentUser UserInfo currentUser) {
-        return service.fetch(page, size, currentUser);
+        return service.fetch(page, size, name, currentUser);
     }
 
     @Operation(summary = "创建用户标签")

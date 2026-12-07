@@ -12,6 +12,7 @@ import cn.tolim.brainid.communal.core.error.ValidationException;
 import cn.tolim.brainid.communal.data.app.entity.FileUpload;
 import cn.tolim.brainid.communal.data.app.service.FileUploadService;
 import cn.tolim.brainid.communal.data.history.service.HistorySystemLogsService;
+import cn.tolim.brainid.communal.data.idm.entity.Organizations;
 import cn.tolim.brainid.communal.data.idm.entity.UserInfo;
 import cn.tolim.brainid.communal.data.idm.service.UserInfoService;
 import cn.tolim.brainid.communal.data.idm.usertag.UserTagStore;
@@ -25,12 +26,14 @@ import tools.jackson.databind.DeserializationFeature;
 import tools.jackson.databind.json.JsonMapper;
 
 import java.util.List;
+import java.util.Map;
 import java.util.Set;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyString;
+import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.doThrow;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.never;
@@ -45,6 +48,8 @@ class UserApplicationServiceTest {
     private UserCommandService userCommandService;
     private ActorResolver actorResolver;
     private PasswordPolicyValidatorService passwordPolicyValidatorService;
+    private OrganizationsService organizationsService;
+    private AdminDtoMapper dtoMapper;
     private UserApplicationService service;
     private UserInfo currentUser;
 
@@ -56,15 +61,17 @@ class UserApplicationServiceTest {
         userCommandService = mock(UserCommandService.class);
         actorResolver = mock(ActorResolver.class);
         passwordPolicyValidatorService = mock(PasswordPolicyValidatorService.class);
+        organizationsService = mock(OrganizationsService.class);
+        dtoMapper = new AdminDtoMapper(JsonMapper.builder()
+                .disable(DeserializationFeature.FAIL_ON_UNKNOWN_PROPERTIES)
+                .build());
         service = new UserApplicationService(
                 userInfoService,
                 fileUploadService,
                 mock(HistorySystemLogsService.class),
-                new AdminDtoMapper(JsonMapper.builder()
-                        .disable(DeserializationFeature.FAIL_ON_UNKNOWN_PROPERTIES)
-                        .build()),
+                dtoMapper,
                 scopeGuard,
-                mock(OrganizationsService.class),
+                organizationsService,
                 userCommandService,
                 actorResolver,
                 passwordPolicyValidatorService,
@@ -119,6 +126,55 @@ class UserApplicationServiceTest {
         assertThat(rows).extracting(UserView::username).containsExactly("carol");
         verify(userInfoService).query(any(Query.class));
     }
+
+
+    @Test
+    void getAttachesTheAssignedOrganizationSummary() {
+        UserInfo target = new UserInfo();
+        target.setId("user-1");
+        target.setUsername("alice");
+        target.setInstId("inst-1");
+        target.setOrgId("org-2");
+        when(userInfoService.get("user-1", "inst-1")).thenReturn(target);
+        Organizations organization = new Organizations();
+        organization.setId("org-2");
+        organization.setOrgCode("RND");
+        organization.setOrgName("Research");
+        organization.setFullName("Research and Development");
+        organization.setInstId("inst-1");
+        when(organizationsService.findByIds(List.of("org-2"))).thenReturn(List.of(organization));
+
+        UserView view = service.get("user-1", currentUser);
+
+        assertThat(view.depts()).singleElement()
+                .satisfies(dept -> {
+                    assertThat(dept.id()).isEqualTo("org-2");
+                    assertThat(dept.orgName()).isEqualTo("Research");
+                });
+    }
+
+    @Test
+    void updateClearsTheOrganizationWhenTheRequestExplicitlySendsABlankValue() {
+        UserInfo existing = new UserInfo();
+        existing.setId("user-1");
+        existing.setUsername("alice");
+        existing.setDisplayName("Alice");
+        existing.setInstId("inst-1");
+        existing.setOrgId("org-2");
+        when(userInfoService.get("user-1", "inst-1")).thenReturn(existing);
+        UserView request = dtoMapper.view(Map.of(
+                "id", "user-1",
+                "username", "alice",
+                "displayName", "Alice",
+                "orgId", ""), UserView.class);
+
+        service.update(request, currentUser);
+
+        ArgumentCaptor<UserInfo> change = ArgumentCaptor.forClass(UserInfo.class);
+        verify(userCommandService).update(eq("inst-1"), eq(existing), change.capture(), eq(Actor.SYSTEM));
+        assertThat(change.getValue().getOrgId()).isNull();
+    }
+
 
     @Test
     void deleteDelegatesTheCurrentTenantAndValidatedIds() {

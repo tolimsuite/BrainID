@@ -194,7 +194,7 @@
         and gm.type='USER-DYNAMIC'
         )
         <if test="orgIds != null and orgIds.size() > 0">
-            and u.departmentid in (
+            and coalesce(u.orgid, u.departmentid) in (
             <foreach collection="orgIds" item="item" separator=",">
                 &#35;{item}
             </foreach>
@@ -216,7 +216,7 @@
         and u.instid=#{instId}
         and u.status = 1
         <if test="orgIds != null and orgIds.size() > 0">
-            and u.departmentid in (
+            and coalesce(u.orgid, u.departmentid) in (
             <foreach collection="orgIds" item="item" separator=",">
                 &#35;{item}
             </foreach>

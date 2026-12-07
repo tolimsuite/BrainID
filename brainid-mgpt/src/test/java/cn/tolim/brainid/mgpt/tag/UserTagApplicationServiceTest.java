@@ -189,14 +189,28 @@ class UserTagApplicationServiceTest {
     }
 
     @Test
-    void fetchReturnsTenantPage() {
-        when(userTagStore.page("inst-1", 0, 20)).thenReturn(List.of(tag("tag-1", "VIP")));
-        when(userTagStore.count("inst-1")).thenReturn(1L);
+    void fetchPassesTheNameFilterToTheStore() {
+        when(userTagStore.page("inst-1", "vip", 0, 20))
+                .thenReturn(List.of(tag("tag-1", "VIP")));
+        when(userTagStore.count("inst-1", "vip")).thenReturn(1L);
 
-        PageResult<UserTagViews.UserTagView> page = service.fetch(null, null, currentUser);
+        PageResult<UserTagViews.UserTagView> page =
+                service.fetch(null, null, "vip", currentUser);
 
         assertThat(page.rows()).extracting(UserTagViews.UserTagView::name).containsExactly("VIP");
-        verify(userTagStore).page(eq("inst-1"), anyInt(), anyInt());
+        verify(userTagStore).page("inst-1", "vip", 0, 20);
+        verify(userTagStore).count("inst-1", "vip");
+    }
+
+    @Test
+    void fetchReturnsTenantPage() {
+        when(userTagStore.page("inst-1", null, 0, 20)).thenReturn(List.of(tag("tag-1", "VIP")));
+        when(userTagStore.count("inst-1", null)).thenReturn(1L);
+
+        PageResult<UserTagViews.UserTagView> page = service.fetch(null, null, null, currentUser);
+
+        assertThat(page.rows()).extracting(UserTagViews.UserTagView::name).containsExactly("VIP");
+        verify(userTagStore).page(eq("inst-1"), isNull(), anyInt(), anyInt());
     }
 
     private static UserTag tag(String id, String name) {

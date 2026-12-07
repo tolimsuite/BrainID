@@ -4,9 +4,9 @@ import java.util.List;
 
 public interface UserTagStore {
 
-    List<UserTag> page(String instId, int offset, int limit);
+    List<UserTag> page(String instId, String name, int offset, int limit);
 
-    long count(String instId);
+    long count(String instId, String name);
 
     UserTag findById(String id, String instId);
 
