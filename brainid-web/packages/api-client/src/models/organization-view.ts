@@ -15,7 +15,10 @@
 
 
 export interface OrganizationView {
+    'accountItems'?: string;
     'address'?: string;
+    'advancedPolicy'?: string;
+    'basicProfile'?: string;
     'codePath'?: string;
     'contact'?: string;
     'country'?: string;
@@ -24,6 +27,7 @@ export interface OrganizationView {
     'description'?: string;
     'division'?: string;
     'email'?: string;
+    'enterprisePolicy'?: string;
     'fax'?: string;
     'fullName'?: string;
     'hasChild'?: string;
@@ -44,9 +48,11 @@ export interface OrganizationView {
     'parentCode'?: string;
     'parentId'?: string;
     'parentName'?: string;
+    'passwordPolicy'?: string;
     'phone'?: string;
     'postalCode'?: string;
     'region'?: string;
+    'securityPolicy'?: string;
     'sortIndex'?: number;
     'status'?: number;
     'street'?: string;

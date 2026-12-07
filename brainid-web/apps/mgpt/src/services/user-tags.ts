@@ -1,6 +1,7 @@
 import { DefaultApi, UsersApi } from '@brainid/api-client';
 
 import { authClient } from '../utils/client';
+import { API_PREFIX } from './http';
 
 const defaultApi = new DefaultApi(undefined, '', authClient.http);
 const usersApi = new UsersApi(undefined, '', authClient.http);
@@ -28,8 +29,10 @@ export interface UserTagRequest {
   status?: number;
 }
 
-export async function fetchUserTags(page = 1, size = 100): Promise<UserTagPage> {
-  const response = await defaultApi.getUserTags({ currentUser: {}, page, size });
+export async function fetchUserTags(page = 1, size = 100, name?: string): Promise<UserTagPage> {
+  const response = await authClient.http.get(`${API_PREFIX}/user-tags`, {
+    params: { page, size, name: name || undefined }
+  });
   return response.data as UserTagPage;
 }
 
