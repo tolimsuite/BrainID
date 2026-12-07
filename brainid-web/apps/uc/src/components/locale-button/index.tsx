@@ -16,7 +16,7 @@ export function LocaleButton() {
       aria-label={t('common.switchLanguage')}
       onClick={() => setLocale(locale === 'zh-CN' ? 'en' : 'zh-CN')}
     >
-      <GlobeIcon className="size-4" />
+      <GlobeIcon className="size-4" aria-hidden />
       <span className="hidden sm:inline">{locale === 'zh-CN' ? '简体中文' : 'English'}</span>
     </Button>
   );

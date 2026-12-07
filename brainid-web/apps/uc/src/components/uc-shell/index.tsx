@@ -4,15 +4,9 @@ import { Link, useNavigate, useRouterState } from '@tanstack/react-router';
 
 import { Loader2Icon, LogOutIcon, MenuIcon } from 'lucide-react';
 
-import {
-  Button,
-  Sheet,
-  SheetContent,
-  SheetHeader,
-  SheetTitle
-} from '@brainid/share-ui';
+import { Button, Sheet, SheetContent, SheetHeader, SheetTitle } from '@brainid/share-ui';
 
-import { useSession } from '../../context/session';
+import { useSession } from '../../store/session';
 import { useI18n } from '../../i18n';
 import { authClient } from '../../utils/client';
 import { buildOAuthLogoutUrl } from '../../utils/oauth';
@@ -21,6 +15,7 @@ import { ThemeButton } from '../theme-button';
 import { LocaleButton } from '../locale-button';
 
 const navItems = [
+  { to: '/', key: 'nav.overview' },
   { to: '/profile', key: 'nav.profile' },
   { to: '/password', key: 'nav.password' },
   { to: '/mfa', key: 'nav.mfa' },
@@ -54,7 +49,10 @@ export function UcShell({ children }: { children: ReactNode }) {
   if (!session) {
     return (
       <div className="grid min-h-svh place-items-center bg-background">
-        <Loader2Icon className="size-6 animate-spin text-muted-foreground" />
+        <Loader2Icon
+          className="size-6 animate-spin text-muted-foreground"
+          aria-label={t('common.loading')}
+        />
       </div>
     );
   }
@@ -78,6 +76,7 @@ export function UcShell({ children }: { children: ReactNode }) {
               <Link
                 key={item.to}
                 to={item.to}
+                activeOptions={{ exact: item.to === '/' }}
                 className="shrink-0 whitespace-nowrap rounded-md px-3 py-1.5 text-sm text-muted-foreground transition-colors hover:bg-muted hover:text-foreground"
                 activeProps={{ className: 'bg-muted text-foreground font-medium' }}
               >
@@ -96,7 +95,7 @@ export function UcShell({ children }: { children: ReactNode }) {
               aria-label={t('common.openNavigation')}
               onClick={() => setMenuOpen(true)}
             >
-              <MenuIcon className="size-4" />
+              <MenuIcon className="size-4" aria-hidden />
             </Button>
             <Button
               type="button"
@@ -105,7 +104,7 @@ export function UcShell({ children }: { children: ReactNode }) {
               aria-label={t('header.logout')}
               onClick={signOut}
             >
-              <LogOutIcon className="size-4" />
+              <LogOutIcon className="size-4" aria-hidden />
               <span className="hidden sm:inline">{t('header.logout')}</span>
             </Button>
           </div>
@@ -122,6 +121,7 @@ export function UcShell({ children }: { children: ReactNode }) {
               <Link
                 key={item.to}
                 to={item.to}
+                activeOptions={{ exact: item.to === '/' }}
                 onClick={() => setMenuOpen(false)}
                 className="rounded-md px-3 py-2.5 text-sm text-muted-foreground transition-colors hover:bg-muted hover:text-foreground"
                 activeProps={{ className: 'bg-muted text-foreground font-medium' }}

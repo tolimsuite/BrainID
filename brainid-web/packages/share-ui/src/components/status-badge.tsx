@@ -9,10 +9,10 @@ const statusBadgeVariants = cva('border-transparent', {
   variants: {
     tone: {
       neutral: 'bg-muted text-muted-foreground',
-      success: 'bg-success/12 text-success',
+      success: 'bg-success/12 text-foreground',
       warning: 'bg-warning/15 text-warning-foreground dark:text-warning',
-      danger: 'bg-destructive/10 text-destructive',
-      info: 'bg-info/12 text-info'
+      danger: 'bg-destructive/10 text-foreground',
+      info: 'bg-info/12 text-foreground'
     }
   },
   defaultVariants: {
