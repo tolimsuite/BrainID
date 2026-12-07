@@ -162,6 +162,8 @@ export * from './established';
 export * from './event-summary';
 export * from './event-type-count';
 export * from './event-view';
+export * from './face-stream-verification-view';
+export * from './face-stream-verify-request';
 export * from './face-verification-view';
 export * from './face-verify-request';
 export * from './factor';

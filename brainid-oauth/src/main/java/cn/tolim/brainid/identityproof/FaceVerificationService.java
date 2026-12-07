@@ -26,6 +26,7 @@ import org.springframework.stereotype.Service;
 
 import java.time.Instant;
 import java.util.Base64;
+import java.util.List;
 
 @Service
 public class FaceVerificationService {
@@ -60,17 +61,49 @@ public class FaceVerificationService {
     public IdentityProofViews.FaceVerificationView verify(
             IdentityProofViews.FaceVerifyRequest request) {
         byte[] image = decodeImage(request.imageBase64());
-        UserInfo user = authenticationProvider.loadUserInfo(request.username(), "");
-        if (user == null) {
-            throw new BadCredentialsException("Face verification failed");
-        }
-        requireActive(user);
+        UserInfo user = requireUser(request.username());
         FaceResult result = provider.verify(
                 new FaceVerificationRequest(user.getUsername(), image));
         recordAttempt(user, result);
         if (!result.matched()) {
             throw new BadCredentialsException("Face verification failed");
         }
+        SignViews.Token token = completeLogin(user);
+        return new IdentityProofViews.FaceVerificationView(result.matched(), result.score(),
+                result.subject(), result.message(), token);
+    }
+
+    public IdentityProofViews.FaceStreamVerificationView verifyStream(
+            IdentityProofViews.FaceStreamVerifyRequest request) {
+        List<byte[]> images = request.framesBase64().stream()
+                .map(FaceVerificationService::decodeImage)
+                .toList();
+        UserInfo user = requireUser(request.username());
+        FaceResult best = null;
+        int evaluated = 0;
+        for (byte[] image : images) {
+            FaceResult result = provider.verify(
+                    new FaceVerificationRequest(user.getUsername(), image));
+            evaluated++;
+            if (best == null || result.score() > best.score()) {
+                best = result;
+            }
+            if (result.matched()) {
+                best = result;
+                break;
+            }
+        }
+        recordAttempt(user, best);
+        if (!best.matched()) {
+            return new IdentityProofViews.FaceStreamVerificationView(false, best.score(),
+                    best.subject(), best.message(), evaluated, null);
+        }
+        SignViews.Token token = completeLogin(user);
+        return new IdentityProofViews.FaceStreamVerificationView(true, best.score(),
+                best.subject(), best.message(), evaluated, token);
+    }
+
+    private SignViews.Token completeLogin(UserInfo user) {
         LoginCredential credential = new LoginCredential(user.getUsername(), "",
                 AbstractAuthenticationProvider.AuthType.TRUSTED);
         // A face match alone must still clear the second factor configured for the account.
@@ -81,9 +114,16 @@ public class FaceVerificationService {
                 WebConstants.LOGIN_RESULT.SUCCESS);
         loginCompletionService.registerAccount(authentication);
         AuthJwt authJwt = authTokenService.genAuthJwt(authentication);
-        SignViews.Token token = signService.viewToken(authJwt, user.getOrgId());
-        return new IdentityProofViews.FaceVerificationView(result.matched(), result.score(),
-                result.subject(), result.message(), token);
+        return signService.viewToken(authJwt, user.getOrgId());
+    }
+
+    private UserInfo requireUser(String username) {
+        UserInfo user = authenticationProvider.loadUserInfo(username, "");
+        if (user == null) {
+            throw new BadCredentialsException("Face verification failed");
+        }
+        requireActive(user);
+        return user;
     }
 
     private void requireActive(UserInfo user) {
