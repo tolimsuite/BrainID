@@ -81,6 +81,18 @@ public class Organizations extends JpaEntity implements Serializable {
     @Column
     private String description;
     @Column
+    private String basicProfile;
+    @Column
+    private String passwordPolicy;
+    @Column
+    private String accountItems;
+    @Column
+    private String securityPolicy;
+    @Column
+    private String enterprisePolicy;
+    @Column
+    private String advancedPolicy;
+    @Column
     private int status;
     @PartitionKey
     @Column
@@ -406,6 +418,55 @@ public class Organizations extends JpaEntity implements Serializable {
 
     public void setOriginId2(String originId2) {
         this.originId2 = originId2;
+    }
+
+
+    public String getBasicProfile() {
+        return basicProfile;
+    }
+
+    public void setBasicProfile(String basicProfile) {
+        this.basicProfile = basicProfile;
+    }
+
+    public String getPasswordPolicy() {
+        return passwordPolicy;
+    }
+
+    public void setPasswordPolicy(String passwordPolicy) {
+        this.passwordPolicy = passwordPolicy;
+    }
+
+    public String getAccountItems() {
+        return accountItems;
+    }
+
+    public void setAccountItems(String accountItems) {
+        this.accountItems = accountItems;
+    }
+
+    public String getSecurityPolicy() {
+        return securityPolicy;
+    }
+
+    public void setSecurityPolicy(String securityPolicy) {
+        this.securityPolicy = securityPolicy;
+    }
+
+    public String getEnterprisePolicy() {
+        return enterprisePolicy;
+    }
+
+    public void setEnterprisePolicy(String enterprisePolicy) {
+        this.enterprisePolicy = enterprisePolicy;
+    }
+
+    public String getAdvancedPolicy() {
+        return advancedPolicy;
+    }
+
+    public void setAdvancedPolicy(String advancedPolicy) {
+        this.advancedPolicy = advancedPolicy;
     }
 
     @Override

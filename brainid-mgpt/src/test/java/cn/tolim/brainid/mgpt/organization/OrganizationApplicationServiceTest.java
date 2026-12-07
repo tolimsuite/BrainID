@@ -328,7 +328,8 @@ class OrganizationApplicationServiceTest {
         return new OrganizationView(
                 id, null, "Org " + id, null, parentId, null, null, null,
                 null, null, 0, null, null, null, null, null, null, null, null,
-                null, null, null, null, 0, null, null, 0, null, null, 0,
-                null, null, null, null, null, null, null, null);
+                null, null, null, null, 0, null, null, null, null, null, null,
+                null, null, 0, null, null, 0, null, null, null, null, null,
+                null, null, null);
     }
 }

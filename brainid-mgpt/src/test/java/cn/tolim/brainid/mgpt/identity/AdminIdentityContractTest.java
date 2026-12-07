@@ -209,8 +209,9 @@ class AdminIdentityContractTest {
         return new OrganizationView(id, id, name, name, null, null, null,
                 "DEPT", null, null, 1, "0", null, null, null, null,
                 null, null, null, null, null, null, null, 1,
-                null, null, 1, "inst1", "BrainID", 0, null, null,
-                null, null, null, null, null, null);
+                null, null, null, null, null, null, null, null, 1,
+                "inst1", "BrainID", 0, null, null, null, null, null, null,
+                null, null);
     }
 
     private static final class CurrentUserResolver

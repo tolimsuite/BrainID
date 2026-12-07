@@ -26,6 +26,9 @@ import org.apache.poi.ss.usermodel.WorkbookFactory;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.multipart.MultipartFile;
+import tools.jackson.core.JacksonException;
+import tools.jackson.databind.JsonNode;
+import tools.jackson.databind.json.JsonMapper;
 
 import java.io.IOException;
 import java.io.InputStream;
@@ -40,6 +43,7 @@ import java.util.TreeSet;
 public class OrganizationApplicationService {
 
     private static final int MAX_HIERARCHY_DEPTH = 64;
+    private static final JsonMapper JSON_MAPPER = JsonMapper.builder().build();
 
     private static final Comparator<Organizations> ORGANIZATION_ORDER =
             Comparator.comparingLong(Organizations::getSortIndex)
@@ -109,6 +113,7 @@ public class OrganizationApplicationService {
     public void create(OrganizationView request, UserInfo currentUser) {
         Organizations entity = entity(request);
         entity.setInstId(currentUser.getInstId());
+        validatePolicies(entity);
         String parentId = entity.getParentId();
         if (isSelfParent(parentId, entity.getId(), currentUser.getInstId())) {
             throw new ValidationException("ORGANIZATION_PARENT_SELF",
@@ -129,6 +134,8 @@ public class OrganizationApplicationService {
         Organizations existing = requireOrganization(request.id(), currentUser);
         Organizations entity = entity(request);
         entity.setInstId(currentUser.getInstId());
+        preservePolicies(entity, existing);
+        validatePolicies(entity);
         String parentId = entity.getParentId();
         if (isSelfParent(parentId, existing.getId(), currentUser.getInstId())) {
             throw new ValidationException("ORGANIZATION_PARENT_SELF",
@@ -293,6 +300,62 @@ public class OrganizationApplicationService {
                         ArrayList::new));
         organizationCommandService.importOrganizations(currentUser.getInstId(), unique,
                 actorResolver.resolve());
+    }
+
+    private static void preservePolicies(Organizations target, Organizations existing) {
+        if (target.getBasicProfile() == null) {
+            target.setBasicProfile(existing.getBasicProfile());
+        }
+        if (target.getPasswordPolicy() == null) {
+            target.setPasswordPolicy(existing.getPasswordPolicy());
+        }
+        if (target.getAccountItems() == null) {
+            target.setAccountItems(existing.getAccountItems());
+        }
+        if (target.getSecurityPolicy() == null) {
+            target.setSecurityPolicy(existing.getSecurityPolicy());
+        }
+        if (target.getEnterprisePolicy() == null) {
+            target.setEnterprisePolicy(existing.getEnterprisePolicy());
+        }
+        if (target.getAdvancedPolicy() == null) {
+            target.setAdvancedPolicy(existing.getAdvancedPolicy());
+        }
+    }
+
+    private static void validatePolicies(Organizations organization) {
+        requireJsonObject("basicProfile", organization.getBasicProfile());
+        requireJsonObject("passwordPolicy", organization.getPasswordPolicy());
+        requireJsonArray("accountItems", organization.getAccountItems());
+        requireJsonObject("securityPolicy", organization.getSecurityPolicy());
+        requireJsonObject("enterprisePolicy", organization.getEnterprisePolicy());
+        requireJsonObject("advancedPolicy", organization.getAdvancedPolicy());
+    }
+
+    private static void requireJsonObject(String field, String json) {
+        requireJson(field, json, true);
+    }
+
+    private static void requireJsonArray(String field, String json) {
+        requireJson(field, json, false);
+    }
+
+    private static void requireJson(String field, String json, boolean object) {
+        if (StringUtils.isBlank(json)) {
+            return;
+        }
+        JsonNode node;
+        try {
+            node = JSON_MAPPER.readTree(json);
+        } catch (JacksonException exception) {
+            throw new ValidationException("ORGANIZATION_POLICY_INVALID",
+                    "Organization " + field + " must be valid JSON", exception);
+        }
+        if (object ? !node.isObject() : !node.isArray()) {
+            throw new ValidationException("ORGANIZATION_POLICY_INVALID",
+                    "Organization " + field + " must be a JSON "
+                            + (object ? "object" : "array"));
+        }
     }
 
     private Organizations toEntity(OrganizationQuery query, UserInfo currentUser) {

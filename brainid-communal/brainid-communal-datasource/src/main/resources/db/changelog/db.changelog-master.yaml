@@ -193,3 +193,13 @@ databaseChangeLog:
             relativeToChangelogFile: true
             splitStatements: true
             endDelimiter: ;
+
+  - changeSet:
+      id: "3"
+      author: brainid
+      changes:
+        - sqlFile:
+            path: sql/37-organization-policies.sql
+            relativeToChangelogFile: true
+            splitStatements: true
+            endDelimiter: ;
