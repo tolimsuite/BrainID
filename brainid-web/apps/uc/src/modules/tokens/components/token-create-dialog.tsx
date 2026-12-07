@@ -15,7 +15,6 @@ import {
   Input
 } from '@brainid/share-ui';
 
-import { FormAlert } from '../../../components/form-alert';
 import { brandInputClass } from '../../../components/form-styles';
 import { useI18n } from '../../../i18n';
 import type { IssuedUcToken } from '../../../utils/uc-api';
@@ -29,7 +28,7 @@ type TokenCreateDialogProps = {
 
 export function TokenCreateDialog({ open, onOpenChange, onCreated }: TokenCreateDialogProps) {
   const { t } = useI18n();
-  const { form, formError, busy, change, reset, submit } = useTokenForm();
+  const { form, busy, change, reset, submit } = useTokenForm();
 
   function close() {
     reset();
@@ -93,7 +92,6 @@ export function TokenCreateDialog({ open, onOpenChange, onCreated }: TokenCreate
               <FieldDescription>{t('tokens.expiresHint')}</FieldDescription>
             </Field>
           </FieldGroup>
-          {formError ? <FormAlert message={formError} /> : null}
           <DialogFooter>
             <Button type="button" variant="outline" onClick={close}>
               {t('common.cancel')}

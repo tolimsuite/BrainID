@@ -19,12 +19,10 @@ type UseAppPasswordFormOptions = {
 export function useAppPasswordForm({ applyStatus }: UseAppPasswordFormOptions) {
   const { t } = useI18n();
   const [form, setForm] = useState<AppPasswordFormValues>(emptyAppPasswordForm);
-  const [formError, setFormError] = useState('');
   const [saving, setSaving] = useState(false);
 
   function update(field: keyof AppPasswordFormValues, value: string) {
     setForm((current) => ({ ...current, [field]: value }));
-    setFormError('');
   }
 
   async function submit(event: FormEvent<HTMLFormElement>) {
@@ -39,11 +37,9 @@ export function useAppPasswordForm({ applyStatus }: UseAppPasswordFormOptions) {
     );
     if (failure) {
       const message = t(APP_PASSWORD_ERROR_KEYS[failure]);
-      setFormError(message);
       toast.error(message, { id: 'app-password-save' });
       return;
     }
-    setFormError('');
     setSaving(true);
     try {
       applyStatus(await ucApi.setAppPassword(form));
@@ -51,12 +47,11 @@ export function useAppPasswordForm({ applyStatus }: UseAppPasswordFormOptions) {
       toast.success(t('appPassword.saved'), { id: 'app-password-save' });
     } catch (error) {
       const message = describeError(error, t('appPassword.saveFailed'));
-      setFormError(message);
       toast.error(message, { id: 'app-password-save', duration: 8000 });
     } finally {
       setSaving(false);
     }
   }
 
-  return { form, formError, saving, update, submit };
+  return { form, saving, update, submit };
 }

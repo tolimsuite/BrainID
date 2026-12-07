@@ -12,11 +12,9 @@ export type PasswordFormController = {
   confirmPassword: string;
   saving: boolean;
   changed: boolean;
-  formError: string;
   setOldPassword: (value: string) => void;
   setNewPassword: (value: string) => void;
   setConfirmPassword: (value: string) => void;
-  setFormError: (message: string) => void;
   submit: (event: FormEvent<HTMLFormElement>) => Promise<void>;
 };
 
@@ -27,7 +25,6 @@ export function usePasswordChange(): PasswordFormController {
   const [confirmPassword, setConfirmPassword] = useState('');
   const [saving, setSaving] = useState(false);
   const [changed, setChanged] = useState(false);
-  const [formError, setFormError] = useState('');
 
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -35,11 +32,9 @@ export function usePasswordChange(): PasswordFormController {
       return;
     }
     if (newPassword !== confirmPassword) {
-      setFormError(t('password.mismatch'));
       toast.error(t('password.mismatch'), { id: 'password-save' });
       return;
     }
-    setFormError('');
     setSaving(true);
     try {
       await ucApi.changePassword({ oldPassword, newPassword, confirmPassword });
@@ -50,7 +45,6 @@ export function usePasswordChange(): PasswordFormController {
       toast.success(t('password.success'), { id: 'password-save', duration: 8000 });
     } catch (error) {
       const message = describeError(error, t('password.failed'));
-      setFormError(message);
       toast.error(message, {
         id: 'password-save',
         duration: 8000
@@ -66,11 +60,9 @@ export function usePasswordChange(): PasswordFormController {
     confirmPassword,
     saving,
     changed,
-    formError,
     setOldPassword,
     setNewPassword,
     setConfirmPassword,
-    setFormError,
     submit
   };
 }

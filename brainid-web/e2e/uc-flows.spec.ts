@@ -275,9 +275,7 @@ test.describe('user center flows', () => {
     await page.getByLabel('Confirm password').fill('next-secret-2');
     await page.getByRole('button', { name: 'Change password' }).click();
 
-    await expect(
-      page.getByRole('alert').filter({ hasText: 'The passwords do not match' }).first()
-    ).toBeVisible();
+    await expect(page.getByText('The passwords do not match').first()).toBeVisible();
     expect(passwordPosts).toBe(0);
 
     await page.getByLabel('Confirm password').fill('next-secret-1');

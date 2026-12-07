@@ -15,7 +15,6 @@ import {
   PasswordInput
 } from '@brainid/share-ui';
 
-import { FormAlert } from '../../../components/form-alert';
 import { brandInputClass } from '../../../components/form-styles';
 import { useI18n } from '../../../i18n';
 import type { UcProfile } from '../../../utils/uc-api';
@@ -88,10 +87,7 @@ export function ContactChangeDialog({
                   autoComplete={kind === 'email' ? 'email' : 'tel'}
                   className={brandInputClass}
                   value={contact.value}
-                  onChange={(event) => {
-                    contact.setValue(event.target.value);
-                    contact.setFormError('');
-                  }}
+                  onChange={(event) => contact.setValue(event.target.value)}
                   autoFocus
                   required
                 />
@@ -105,15 +101,11 @@ export function ContactChangeDialog({
                   showPasswordLabel={t('password.showPassword')}
                   hidePasswordLabel={t('password.hidePassword')}
                   value={contact.password}
-                  onChange={(event) => {
-                    contact.setPassword(event.target.value);
-                    contact.setFormError('');
-                  }}
+                  onChange={(event) => contact.setPassword(event.target.value)}
                   required
                 />
               </Field>
             </FieldGroup>
-            {contact.formError ? <FormAlert message={contact.formError} /> : null}
             <p role="status" aria-live="polite" className="text-sm text-muted-foreground">
               {contact.sending ? t('common.loading') : null}
             </p>
@@ -148,16 +140,12 @@ export function ContactChangeDialog({
                   maxLength={6}
                   className={brandInputClass}
                   value={contact.code}
-                  onChange={(event) => {
-                    contact.setCode(event.target.value.replace(/\D/g, ''));
-                    contact.setFormError('');
-                  }}
+                  onChange={(event) => contact.setCode(event.target.value.replace(/\D/g, ''))}
                   autoFocus
                   required
                 />
               </Field>
             </FieldGroup>
-            {contact.formError ? <FormAlert message={contact.formError} /> : null}
             <div className="flex items-center justify-between gap-2">
               <Button
                 type="button"

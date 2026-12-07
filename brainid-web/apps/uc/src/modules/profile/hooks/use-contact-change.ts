@@ -37,7 +37,6 @@ export function useContactChange(kind: ContactKind) {
   const [sending, setSending] = useState(false);
   const [confirming, setConfirming] = useState(false);
   const [countdown, setCountdown] = useState(0);
-  const [formError, setFormError] = useState('');
 
   useEffect(() => {
     if (countdown <= 0) {
@@ -54,20 +53,19 @@ export function useContactChange(kind: ContactKind) {
     setCode('');
     setDestination('');
     setCountdown(0);
-    setFormError('');
   }
 
   async function requestCode(): Promise<boolean> {
     if (sending || countdown > 0) {
       return false;
     }
+    const toastId = `profile-contact-${kind}`;
     const failure = validateContactValue(kind, value) ?? validateContactPassword(password);
     if (failure) {
-      setFormError(t(contactFailureKey(kind, failure)));
+      toast.error(t(contactFailureKey(kind, failure)), { id: toastId });
       return false;
     }
     const normalized = normalizeContactValue(kind, value);
-    setFormError('');
     setSending(true);
     try {
       const challenge = await CONTACT_API[kind].send(normalized, password);
@@ -76,11 +74,14 @@ export function useContactChange(kind: ContactKind) {
       setCountdown(challenge.resendIntervalSeconds ?? DEFAULT_RESEND_SECONDS);
       setStep('confirm');
       toast.success(t('profile.codeSent', { destination: target }), {
-        id: `profile-contact-${kind}`
+        id: toastId
       });
       return true;
     } catch (error) {
-      setFormError(describeError(error, t('profile.contactChangeFailed')));
+      toast.error(describeError(error, t('profile.contactChangeFailed')), {
+        id: toastId,
+        duration: 8000
+      });
       return false;
     } finally {
       setSending(false);
@@ -91,12 +92,12 @@ export function useContactChange(kind: ContactKind) {
     if (confirming) {
       return null;
     }
+    const toastId = `profile-contact-${kind}`;
     const failure = validateContactCode(code);
     if (failure) {
-      setFormError(t(contactFailureKey(kind, failure)));
+      toast.error(t(contactFailureKey(kind, failure)), { id: toastId });
       return null;
     }
-    setFormError('');
     setConfirming(true);
     try {
       const updated = await CONTACT_API[kind].confirm(
@@ -104,10 +105,13 @@ export function useContactChange(kind: ContactKind) {
         code.trim(),
         password
       );
-      toast.success(t('profile.contactChanged'), { id: `profile-contact-${kind}` });
+      toast.success(t('profile.contactChanged'), { id: toastId });
       return updated;
     } catch (error) {
-      setFormError(describeError(error, t('profile.contactChangeFailed')));
+      toast.error(describeError(error, t('profile.contactChangeFailed')), {
+        id: toastId,
+        duration: 8000
+      });
       return null;
     } finally {
       setConfirming(false);
@@ -123,11 +127,9 @@ export function useContactChange(kind: ContactKind) {
     sending,
     confirming,
     countdown,
-    formError,
     setValue,
     setPassword,
     setCode,
-    setFormError,
     requestCode,
     confirmChange,
     reset

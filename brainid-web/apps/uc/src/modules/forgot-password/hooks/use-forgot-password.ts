@@ -17,12 +17,10 @@ export type ForgotPasswordController = {
   sending: boolean;
   submitting: boolean;
   countdown: number;
-  formError: string;
   setAccount: (value: string) => void;
   setCode: (value: string) => void;
   setPassword: (value: string) => void;
   setConfirmPassword: (value: string) => void;
-  setFormError: (message: string) => void;
   sendCode: () => Promise<void>;
   submit: (event: FormEvent<HTMLFormElement>) => Promise<void>;
 };
@@ -38,7 +36,6 @@ export function useForgotPassword(): ForgotPasswordController {
   const [sending, setSending] = useState(false);
   const [submitting, setSubmitting] = useState(false);
   const [countdown, setCountdown] = useState(0);
-  const [formError, setFormError] = useState('');
 
   useEffect(() => {
     void oauthClient
@@ -78,11 +75,9 @@ export function useForgotPassword(): ForgotPasswordController {
       return;
     }
     if (password !== confirmPassword) {
-      setFormError(t('forgot.mismatch'));
       toast.error(t('forgot.mismatch'), { id: 'forgot-submit' });
       return;
     }
-    setFormError('');
     setSubmitting(true);
     try {
       await oauthClient.resetPassword({
@@ -96,7 +91,6 @@ export function useForgotPassword(): ForgotPasswordController {
       await navigate({ to: '/login', search: true, replace: true });
     } catch (error) {
       const message = describeError(error, t('forgot.failed'));
-      setFormError(message);
       toast.error(message, { id: 'forgot-submit', duration: 8000 });
     } finally {
       setSubmitting(false);
@@ -111,12 +105,10 @@ export function useForgotPassword(): ForgotPasswordController {
     sending,
     submitting,
     countdown,
-    formError,
     setAccount,
     setCode,
     setPassword,
     setConfirmPassword,
-    setFormError,
     sendCode,
     submit
   };
