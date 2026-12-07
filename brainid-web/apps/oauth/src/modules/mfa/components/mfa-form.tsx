@@ -1,6 +1,7 @@
 import type { BrainIdSession } from '@brainid/authentication';
 import { Button, Field, FieldError, FieldGroup, FieldLabel, Input } from '@brainid/share-ui';
 
+import { FormAlert } from '../../../components/form-alert';
 import type { PendingMfa } from '../../../context/session';
 import { useI18n } from '../../../i18n';
 import { useMfaForm } from '../hooks/use-mfa-form';
@@ -26,14 +27,7 @@ export function MfaForm({ pendingMfa, onLogin }: MfaFormProps) {
 
   return (
     <form className="space-y-4" noValidate onSubmit={handleSubmit}>
-      {formError ? (
-        <div
-          role="alert"
-          className="rounded-lg border border-destructive/30 bg-destructive/10 px-3 py-2 text-sm text-destructive"
-        >
-          {formError}
-        </div>
-      ) : null}
+      {formError ? <FormAlert message={formError} /> : null}
       <FieldGroup>
         <Field>
           <FieldLabel htmlFor="otp">{t('mfa.code')}</FieldLabel>

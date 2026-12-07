@@ -14,6 +14,8 @@ import {
 } from '@brainid/share-ui';
 
 import { useI18n } from '../../../i18n';
+import { FormAlert } from '../../../components/form-alert';
+import { brandInputClass } from '../../../components/form-styles';
 import { authClient } from '../../../utils/client';
 import { localizeError } from '../../../utils/errors';
 import { validateInvitationForm, type InvitationFormErrorKey } from '../../../utils/invitation';
@@ -72,14 +74,7 @@ export function InvitationForm({ token, onAccepted }: InvitationFormProps) {
 
   return (
     <form noValidate onSubmit={handleSubmit}>
-      {formError ? (
-        <div
-          role="alert"
-          className="mb-4 rounded-lg border border-destructive/30 bg-destructive/10 px-3 py-2 text-sm text-destructive"
-        >
-          {formError}
-        </div>
-      ) : null}
+      {formError ? <FormAlert message={formError} className="mb-4" /> : null}
       <FieldGroup>
         <Field>
           <FieldLabel htmlFor="invitation-display-name">{t('invitation.displayName')}</FieldLabel>
@@ -87,7 +82,7 @@ export function InvitationForm({ token, onAccepted }: InvitationFormProps) {
             id="invitation-display-name"
             name="displayName"
             autoComplete="name"
-            className="focus-visible:border-brand focus-visible:ring-brand/30"
+            className={brandInputClass}
             value={displayName}
             onChange={(event) => setDisplayName(event.target.value)}
           />
@@ -99,7 +94,7 @@ export function InvitationForm({ token, onAccepted }: InvitationFormProps) {
             id="invitation-password"
             name="password"
             autoComplete="new-password"
-            className="focus-visible:border-brand focus-visible:ring-brand/30"
+            className={brandInputClass}
             showPasswordLabel={t('login.showPassword')}
             hidePasswordLabel={t('login.hidePassword')}
             value={password}
@@ -130,7 +125,7 @@ export function InvitationForm({ token, onAccepted }: InvitationFormProps) {
             id="invitation-password-confirm"
             name="confirmPassword"
             autoComplete="new-password"
-            className="focus-visible:border-brand focus-visible:ring-brand/30"
+            className={brandInputClass}
             showPasswordLabel={t('login.showPassword')}
             hidePasswordLabel={t('login.hidePassword')}
             value={confirmPassword}

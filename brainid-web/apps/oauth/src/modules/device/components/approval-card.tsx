@@ -69,11 +69,15 @@ export function ApprovalCard({
 
       <div className="grid gap-2 sm:grid-cols-2">
         <Button type="button" variant="brand" disabled={submitting !== null} onClick={onApprove}>
-          {submitting === 'approve' ? <Loader2Icon className="size-4 animate-spin" /> : null}
+          {submitting === 'approve' ? (
+            <Loader2Icon className="size-4 animate-spin" aria-hidden />
+          ) : null}
           {t(submitting === 'approve' ? 'device.approving' : 'device.approve')}
         </Button>
         <Button type="button" variant="outline" disabled={submitting !== null} onClick={onDeny}>
-          {submitting === 'deny' ? <Loader2Icon className="size-4 animate-spin" /> : null}
+          {submitting === 'deny' ? (
+            <Loader2Icon className="size-4 animate-spin" aria-hidden />
+          ) : null}
           {t(submitting === 'deny' ? 'device.denying' : 'device.deny')}
         </Button>
       </div>
