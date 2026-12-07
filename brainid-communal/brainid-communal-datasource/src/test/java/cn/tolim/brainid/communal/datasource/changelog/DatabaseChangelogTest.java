@@ -26,7 +26,7 @@ class DatabaseChangelogTest {
 
         assertThat(BASELINE_CHANGESET.matcher(changelog).find()).isTrue();
         List<String> sqlFiles = sqlFilePaths(changelog);
-        assertThat(sqlFiles).hasSize(35);
+        assertThat(sqlFiles).hasSize(36);
         assertThat(sqlFiles).isSorted();
         for (String sqlFile : sqlFiles) {
             assertThat(readClasspathText(CHANGELOG_DIRECTORY + sqlFile))
