@@ -1,42 +1,71 @@
-import { accessRoute } from './access';
-import { applicationRoute } from './application';
-import { configRoute } from './config';
-import { consoleRoute } from './console';
+import {
+  reviewsRoute,
+  authorizationRoute,
+  permissionTemplatesRoute,
+  permissionsRoute,
+  rolesRoute,
+  socialRoute,
+  specialAccessRoute
+} from './access';
 import {
   accessLogsRoute,
+  auditEventsRoute,
   connectorLogsRoute,
-  connectorRoute,
-  emailRoute,
-  groupMemberRoute,
-  ldapRoute,
   loginLogsRoute,
-  passwordPolicyRoute,
-  smsRoute,
-  socialServiceRoute,
+  logsRoute,
   synchronizerLogsRoute,
   systemLogsRoute
-} from './control';
-import { dashboardRoute } from './dashboard';
+} from './audit';
+import {
+  applicationSettingsRoute,
+  applicationsRoute,
+  federationRoute,
+  resourcesRoute,
+  signingKeysRoute
+} from './authentication';
+import {
+  configurationRoute,
+  connectorsRoute,
+  emailRoute,
+  ldapRoute,
+  notificationsRoute,
+  passwordPolicyRoute,
+  siemRoute,
+  smsRoute,
+  syncAdvancedRoute,
+  synchronizersRoute
+} from './configuration';
+import { consoleRoute } from './console';
 import { errorRoute } from './error';
-import { fileRoute } from './file';
-import { groupRoute } from './group';
-import { historyRoute } from './history';
-import { identityRoute } from './identity';
+import { aboutRoute, appListRoute, dashboardRoute, quickActionsRoute } from './home';
 import { impersonateRoute } from './impersonate';
 import { indexRoute } from './index';
 import { loginRoute } from './login';
 import { loginCallbackRoute } from './login/callback';
-import { migrationRoute } from './migration';
-import { organizationRoute } from './organization';
-import { permissionRoute } from './permission';
-import { roleRoute } from './role';
 import { rootRoute } from './root';
-import { scheduleRoute } from './schedule';
-import { sessionPolicyRoute } from './session-policy';
-import { sessionRoute } from './session';
-import { siemRoute } from './siem';
-import { synchronizationRoute } from './synchronization';
-import { userTagRoute } from './user-tag';
+import { privacyRoute, riskRoute, securityDashboardRoute } from './security';
+import {
+  fileRoute,
+  filesRoute,
+  migrationsRoute,
+  radiusRoute,
+  scheduleRoute,
+  sessionPoliciesRoute,
+  sessionsRoute
+} from './tools';
+import {
+  groupMembersRoute,
+  groupsRoute,
+  invitationsRoute,
+  organizationCreateRoute,
+  organizationEditRoute,
+  organizationsRoute,
+  tagsRoute,
+  userCreateRoute,
+  userEditRoute,
+  userLifecycleRoute,
+  usersRoute
+} from './users';
 
 export const routeTree = rootRoute.addChildren([
   indexRoute,
@@ -46,34 +75,65 @@ export const routeTree = rootRoute.addChildren([
   errorRoute,
   consoleRoute.addChildren([
     dashboardRoute,
-    identityRoute,
-    organizationRoute,
-    groupRoute,
-    groupMemberRoute,
-    applicationRoute,
-    permissionRoute,
-    roleRoute,
-    accessRoute,
-    sessionRoute,
-    sessionPolicyRoute,
-    userTagRoute,
-    historyRoute,
-    synchronizationRoute,
-    connectorRoute,
+    quickActionsRoute,
+    appListRoute,
+    aboutRoute,
+
+    organizationsRoute,
+    organizationCreateRoute,
+    organizationEditRoute,
+    usersRoute,
+    userCreateRoute,
+    userEditRoute,
+    groupsRoute,
+    groupMembersRoute,
+    tagsRoute,
+    userLifecycleRoute,
+    invitationsRoute,
+
+    applicationsRoute,
+    applicationSettingsRoute,
+    federationRoute,
+    resourcesRoute,
+    signingKeysRoute,
+
+    rolesRoute,
+    permissionsRoute,
+    permissionTemplatesRoute,
+    authorizationRoute,
+    reviewsRoute,
+    socialRoute,
+    specialAccessRoute,
+
+    riskRoute,
+    privacyRoute,
+    securityDashboardRoute,
+
+    sessionsRoute,
+    sessionPoliciesRoute,
+    radiusRoute,
+    migrationsRoute,
+    filesRoute,
+    scheduleRoute,
     fileRoute,
-    configRoute,
-    socialServiceRoute,
+
+    configurationRoute,
+    connectorsRoute,
+    synchronizersRoute,
+    syncAdvancedRoute,
     ldapRoute,
     emailRoute,
     smsRoute,
+    notificationsRoute,
     passwordPolicyRoute,
     siemRoute,
-    migrationRoute,
+
+    logsRoute,
     loginLogsRoute,
     accessLogsRoute,
     synchronizerLogsRoute,
     connectorLogsRoute,
     systemLogsRoute,
-    scheduleRoute
+    auditEventsRoute
   ])
 ]);

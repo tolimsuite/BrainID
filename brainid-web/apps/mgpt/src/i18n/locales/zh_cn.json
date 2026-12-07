@@ -9,14 +9,51 @@
     "retry": "重试",
     "openNavigation": "打开导航",
     "closeNavigation": "关闭导航",
-    "discardChanges": "有未保存的修改，确定放弃吗？"
+    "discardChanges": "有未保存的修改，确定放弃吗？",
+    "actions": "操作",
+    "cancel": "取消",
+    "close": "关闭",
+    "create": "新建",
+    "createTitle": "新建",
+    "created": "已创建",
+    "createdDate": "创建时间",
+    "delete": "删除",
+    "deleteDescription": "此操作不可撤销。",
+    "deleteFailed": "删除失败",
+    "deleteTitle": "确认删除",
+    "deleted": "已删除",
+    "deleting": "删除中…",
+    "description": "描述",
+    "edit": "编辑",
+    "editTitle": "编辑",
+    "empty": "暂无数据",
+    "fieldRequired": "{field}为必填项",
+    "invalidJson": "{field}不是有效的 JSON",
+    "loadFailed": "加载失败",
+    "modifiedDate": "修改时间",
+    "name": "名称",
+    "next": "下一页",
+    "no": "否",
+    "pageSize": "每页条数",
+    "paginationSummary": "第 {page} / {totalPage} 页 · 共 {total} 条",
+    "previous": "上一页",
+    "refresh": "刷新",
+    "save": "保存",
+    "saveFailed": "保存失败",
+    "saving": "保存中…",
+    "search": "查询",
+    "status": "状态",
+    "updated": "已更新",
+    "view": "查看",
+    "yes": "是"
   },
   "nav": {
     "menu": "管理菜单",
     "sections": {
       "overview": "概览",
       "control": "控制",
-      "other": "其他"
+      "other": "其他",
+      "security": "安全与合规"
     },
     "dashboard": "仪表盘",
     "identityControl": "身份管控",
@@ -56,7 +93,90 @@
     "synchronization": "同步管理",
     "files": "文件管理",
     "settings": "系统配置",
-    "jobs": "定时任务"
+    "jobs": "定时任务",
+    "securityDashboard": "安全看板",
+    "lifecycle": "用户生命周期",
+    "applicationAdvanced": "应用高级配置",
+    "permissionTemplates": "权限模板",
+    "authorization": "授权策略",
+    "radius": "RADIUS",
+    "signingKeys": "签名密钥",
+    "risk": "风险控制",
+    "governance": "访问治理",
+    "gdpr": "隐私请求",
+    "syncAdvanced": "同步高级",
+    "federation": "身份联邦",
+    "notifications": "通知模板",
+    "auditEvents": "事件流",
+    "identityTools": "身份工具",
+    "sidebarGroups": {
+      "home": "首页",
+      "users": "用户管理",
+      "authentication": "身份认证",
+      "accessControl": "访问控制",
+      "security": "安全与合规",
+      "tools": "其他工具",
+      "configuration": "配置管理",
+      "audit": "日志审计"
+    },
+    "sidebarItems": {
+      "homeDashboard": "数据看板",
+      "quickActions": "快捷操作",
+      "appList": "应用列表",
+      "versionFeatures": "版本与功能",
+      "organizations": "组织",
+      "users": "用户",
+      "groups": "用户组",
+      "tags": "用户标签",
+      "userLifecycle": "用户生命周期",
+      "invitations": "邀请码",
+      "applications": "应用",
+      "providers": "提供商",
+      "integrations": "集成",
+      "resources": "资源",
+      "certificates": "证书",
+      "keys": "密钥",
+      "roles": "角色",
+      "permissions": "权限",
+      "accessReviews": "权限复核",
+      "policies": "策略",
+      "grants": "授权",
+      "policyModels": "模型",
+      "policyAdapters": "适配器",
+      "executors": "执行器",
+      "federation": "身份联邦",
+      "social": "社交服务",
+      "specialAccounts": "特殊账号",
+      "specialAccess": "特殊访问",
+      "riskControls": "风险控制",
+      "accessGovernance": "访问治理",
+      "privacyRequests": "隐私请求",
+      "sessions": "会话管理",
+      "sessionPolicies": "会话策略",
+      "radius": "RADIUS",
+      "migrations": "迁移作业",
+      "files": "文件管理",
+      "systemSettings": "系统配置",
+      "connectors": "连接器管理",
+      "synchronizers": "同步器管理",
+      "syncAdvanced": "同步高级",
+      "ldap": "LDAP配置",
+      "email": "邮件配置",
+      "sms": "短信服务",
+      "notifications": "通知模板",
+      "passwordPolicy": "密码策略",
+      "siem": "SIEM目标",
+      "loginLogs": "登录日志",
+      "accessLogs": "访问日志",
+      "synchronizerLogs": "同步器日志",
+      "connectorLogs": "连接器日志",
+      "systemLogs": "系统日志",
+      "eventStream": "事件流"
+    },
+    "sidebar": {
+      "label": "平台"
+    },
+    "toggle": "展开或收起菜单"
   },
   "header": {
     "logout": "退出登录",
@@ -123,7 +243,12 @@
     "resources": {
       "title": "资源概览",
       "description": "当前组织的身份与应用资源总量。"
-    }
+    },
+    "tabs": {
+      "overview": "仪表盘",
+      "security": "安全面板"
+    },
+    "description": "登录、活跃用户、应用与访问趋势概览。"
   },
   "placeholder": {
     "badge": "骨架已就绪",
@@ -215,6 +340,263 @@
       "parentCycle": "所选上级组织会造成层级循环。",
       "hasChildren": "该组织存在下级组织，请先删除或移动下级组织。",
       "rootDelete": "根组织不能删除。"
+    },
+    "editor": {
+      "back": "返回组织列表"
+    },
+    "tabs": {
+      "basic": "基础",
+      "password": "密码类型",
+      "account": "个人页设置项",
+      "security": "安全设置",
+      "compliance": "安全合规",
+      "advanced": "高级"
+    },
+    "common": {
+      "add": "添加",
+      "removeTag": "移除 {tag}"
+    },
+    "basic": {
+      "identityTitle": "组织信息",
+      "contactTitle": "联系方式",
+      "contact": "联系人",
+      "email": "邮箱",
+      "phone": "电话",
+      "fax": "传真",
+      "postalCode": "邮政编码",
+      "country": "国家",
+      "region": "省份/地区",
+      "locality": "城市",
+      "street": "街道",
+      "address": "详细地址",
+      "brandingTitle": "品牌与访问",
+      "brandingDescription": "配置该组织的品牌资源与登录行为。",
+      "logo": "Logo 地址",
+      "favicon": "Favicon 地址",
+      "websiteUrl": "网站地址",
+      "defaultAvatar": "默认头像地址",
+      "enableDarkLogo": "启用深色 Logo",
+      "logoDark": "深色 Logo 地址",
+      "preferencesTitle": "偏好设置",
+      "languages": "语言",
+      "languagePlaceholder": "输入语言后按回车",
+      "countryCodes": "支持的国家代码",
+      "countryCodePlaceholder": "输入国家代码后按回车",
+      "userTypes": "用户类型",
+      "userTypePlaceholder": "输入用户类型后按回车",
+      "tags": "标签",
+      "blockedEmailDomains": "屏蔽邮箱域名",
+      "blockedEmailDomainPlaceholder": "输入域名后按回车",
+      "blockDisposableEmails": "屏蔽一次性邮箱",
+      "enableTour": "启用新手引导",
+      "disableSignin": "禁止登录",
+      "disableConsole": "禁止访问管理控制台"
+    },
+    "password": {
+      "policyTitle": "密码策略",
+      "policyDescription": "该组织使用的哈希、复杂度与混淆设置。",
+      "type": "密码类型",
+      "typeDescription": "保存密码时使用的哈希算法。",
+      "salt": "密码盐值",
+      "complexityOptions": "复杂度要求",
+      "obfuscatorType": "密码混淆方式",
+      "obfuscatorDescription": "在保存密码前进行混淆。",
+      "obfuscatorKey": "混淆密钥",
+      "defaultsTitle": "默认凭据",
+      "masterPassword": "主密码",
+      "defaultPassword": "默认密码",
+      "masterVerificationCode": "主管验证码",
+      "expiryTitle": "有效期与 MFA",
+      "expireDays": "密码有效期（天）",
+      "historyCount": "密码历史数量",
+      "mfaRememberHours": "MFA 记住时间（小时）",
+      "options": {
+        "AtLeast6": "至少 6 个字符",
+        "AtLeast8": "至少 8 个字符",
+        "Aa123": "包含大写字母、小写字母和数字",
+        "SpecialChar": "至少包含一个特殊字符",
+        "NoRepeat": "不能包含重复字符"
+      }
+    },
+    "account": {
+      "title": "个人页设置项",
+      "description": "选择个人页展示的资料字段，并配置可见范围与修改权限。",
+      "addItem": "添加设置项",
+      "empty": "暂未配置个人页设置项。",
+      "name": "字段",
+      "tab": "页签",
+      "tabPlaceholder": "默认",
+      "regex": "校验正则",
+      "viewRule": "可见规则",
+      "modifyRule": "修改规则",
+      "visible": "可见",
+      "removeItem": "移除设置项"
+    },
+    "security": {
+      "sessionsTitle": "会话与账号",
+      "inactiveTimeoutMinutes": "无操作超时（分钟）",
+      "disableInactiveUserDays": "非活跃用户禁用天数",
+      "stuffingTitle": "撞库防护",
+      "stuffingFailureThreshold": "失败次数阈值",
+      "stuffingBlockMinutes": "封禁时长（分钟）",
+      "alertsTitle": "登录提醒",
+      "alertOnNewLocation": "新地点登录提醒",
+      "alertOnNewDevice": "新设备登录提醒",
+      "alertEmails": "提醒接收人",
+      "alertEmailPlaceholder": "输入邮箱后按回车",
+      "adaptiveRiskTitle": "自适应风控",
+      "adaptiveRiskDescription": "评估登录风险，并在需要时要求额外验证。",
+      "adaptiveRisk": "启用自适应风控",
+      "riskMfaScore": "触发 MFA 的风险分",
+      "riskDenyScore": "拒绝登录的风险分",
+      "impossibleTravelHours": "不可能旅行窗口（小时）",
+      "riskCountryHeader": "国家请求头",
+      "riskTrustedNetworks": "可信网络",
+      "riskBlockedCountries": "封禁国家/地区",
+      "privacyTitle": "个人信息",
+      "maskSensitiveData": "在控制台脱敏显示个人信息",
+      "allowDataExport": "允许用户导出个人数据",
+      "allowAccountDeletion": "允许用户注销账号",
+      "smsTitle": "短信限制",
+      "smsDomesticOnly": "仅允许中国大陆号码",
+      "smsPerPhoneHourly": "单号码每小时短信数",
+      "smsPerPhoneDaily": "单号码每日短信数",
+      "smsPerPrefixHourly": "单号段每小时短信数",
+      "smsDailyAlertCount": "短信每日告警阈值",
+      "smsDailyLimit": "短信每日上限",
+      "migrationTitle": "密码迁移",
+      "passwordMigrationPlugin": "密码迁移插件",
+      "passwordMigrationUrl": "密码迁移地址",
+      "passwordMigrationSecret": "密码迁移密钥",
+      "certificatesTitle": "证书与代理",
+      "certExpireAlertDays": "证书到期提醒（天）",
+      "autoRotateCerts": "自动轮换签名密钥",
+      "recordMcpToolCalls": "记录 MCP 工具调用"
+    },
+    "compliance": {
+      "separationTitle": "管理员分离",
+      "separationDescription": "避免同一人同时拥有相互冲突的管理角色。",
+      "separationOfDuties": "分离管理员职责",
+      "systemAdmins": "系统管理员",
+      "securityAdmins": "安全管理员",
+      "auditAdmins": "审计管理员",
+      "recordsTitle": "记录与个人信息",
+      "tamperProofRecords": "防篡改审计记录",
+      "recordConsents": "记录用户授权",
+      "encryptedFields": "加密字段",
+      "certLoginTitle": "证书与 UKey 登录",
+      "certLoginDescription": "信任由 CA 签发的证书，并将其映射到本地用户。",
+      "enableCertLogin": "启用证书登录",
+      "trustedCas": "受信任 CA 证书",
+      "certField": "证书字段",
+      "certUserField": "匹配的用户属性",
+      "crlUrl": "CRL 地址",
+      "certLoginUrl": "证书登录地址",
+      "sodTitle": "职责分离",
+      "sodDescription": "定义不能由同一身份同时拥有的角色与 MCP 工具。",
+      "ruleName": "规则名称",
+      "ruleRoles": "角色",
+      "ruleTools": "MCP 工具",
+      "removeRule": "移除规则",
+      "addRule": "添加规则",
+      "agentsTitle": "代理变更",
+      "mcpApproval": "代理变更审批"
+    },
+    "advanced": {
+      "tokenTitle": "令牌",
+      "defaultTokenFormat": "默认令牌格式",
+      "defaultTokenFields": "默认令牌字段",
+      "defaultTokenFieldPlaceholder": "输入声明后按回车",
+      "profileTitle": "资料与账号行为",
+      "isProfilePublic": "公开用户资料",
+      "useEmailAsUsername": "使用邮箱作为用户名",
+      "useOrganizationIssuer": "使用组织作为签发者",
+      "usePermanentAvatar": "使用永久头像",
+      "enableSoftDeletion": "启用软删除",
+      "hasPrivilegeConsent": "包含特权授权确认",
+      "networkTitle": "网络与数据库",
+      "ipWhitelist": "IP 白名单",
+      "trustedDbHosts": "可信数据库主机",
+      "retentionTitle": "评分与保留",
+      "initScore": "初始信任分",
+      "recordRetentionDays": "记录保留天数",
+      "tokenRetentionDays": "令牌保留天数",
+      "integrationTitle": "目录与协议集成",
+      "accountMenu": "账户菜单布局",
+      "ldapAttributes": "LDAP 属性",
+      "ldapAttributePlaceholder": "输入属性后按回车",
+      "enableLdapPassword": "启用 LDAP 密码",
+      "enableRadius": "启用 RADIUS",
+      "disableRadiusMfa": "RADIUS 跳过 MFA",
+      "dcrPolicy": "动态客户端注册"
+    },
+    "options": {
+      "viewRules": {
+        "public": "公开",
+        "self": "仅本人",
+        "admin": "管理员"
+      },
+      "modifyRules": {
+        "self": "仅本人",
+        "admin": "管理员",
+        "immutable": "不可修改"
+      },
+      "accountItems": {
+        "displayName": "显示名称",
+        "password": "密码",
+        "email": "邮箱",
+        "phone": "手机号",
+        "location": "所在地",
+        "title": "职位",
+        "homepage": "主页",
+        "bio": "个人简介",
+        "gender": "性别",
+        "birthday": "生日",
+        "education": "学历",
+        "idCard": "证件号",
+        "idCardType": "证件类型"
+      },
+      "encryptedFields": {
+        "idCard": "证件号",
+        "realName": "真实姓名",
+        "birthday": "生日",
+        "location": "所在地",
+        "address": "地址",
+        "managedAccounts": "托管账号密码"
+      },
+      "certFields": {
+        "cn": "证书主体通用名（CN）",
+        "serialNumber": "证书主体序列号（SERIALNUMBER）",
+        "email": "证书中的邮箱地址",
+        "uid": "证书主体用户 ID（UID）",
+        "fingerprint": "证书 SHA-256 指纹"
+      },
+      "certUserFields": {
+        "name": "姓名",
+        "idCard": "证件号",
+        "email": "邮箱",
+        "phone": "手机号",
+        "certFingerprint": "绑定证书指纹"
+      },
+      "mcpApproval": {
+        "none": "无需审批",
+        "delete": "删除操作需审批",
+        "write": "所有变更需审批"
+      },
+      "accountMenu": {
+        "horizontal": "水平",
+        "vertical": "垂直"
+      },
+      "dcrPolicy": {
+        "disabled": "禁用",
+        "open": "开放"
+      },
+      "types": {
+        "company": "公司",
+        "department": "部门",
+        "team": "团队",
+        "division": "事业部"
+      }
     }
   },
   "users": {
@@ -240,7 +622,8 @@
       "type": "类型",
       "status": "状态",
       "lastLogin": "最后登录",
-      "actions": "操作"
+      "actions": "操作",
+      "organization": "所属组织"
     },
     "status": {
       "all": "全部状态",
@@ -361,6 +744,44 @@
       "failed": "代登录失败",
       "popupBlocked": "新窗口被浏览器拦截，请允许弹窗后重试。",
       "openWindow": "打开窗口"
+    },
+    "organizationFilter": "所属组织",
+    "allOrganizations": "全部组织",
+    "editor": {
+      "back": "返回用户列表",
+      "tabs": {
+        "basic": "基础资料",
+        "organization": "组织与任职",
+        "associations": "用户组与标签"
+      },
+      "usernameHint": "用于登录，创建后不可修改。",
+      "nickName": "昵称",
+      "password": "密码",
+      "passwordHint": "留空表示暂不设置密码，可稍后重置。",
+      "passwordKeepHint": "留空保持当前密码；填写后将重置密码。",
+      "showPassword": "显示密码",
+      "hidePassword": "隐藏密码",
+      "unassigned": "未分配",
+      "organization": "所属组织",
+      "organizationHint": "用户的主要组织；未分配组织时显示为未分配。",
+      "jobTitle": "职位",
+      "jobLevel": "职级",
+      "manager": "上级",
+      "entryDate": "入职日期",
+      "quitDate": "离职日期",
+      "workEmail": "工作邮箱",
+      "workPhone": "工作电话",
+      "groupsTitle": "用户组",
+      "groupsDescription": "保存后会同步静态组成员关系。",
+      "tagsTitle": "用户标签",
+      "tagsDescription": "用户保存后立即同步标签。",
+      "selectedCount": "已选 {count} 项",
+      "searchGroups": "搜索用户组",
+      "noGroups": "暂无可选用户组。",
+      "noCode": "无编码",
+      "searchTags": "搜索标签",
+      "noTags": "暂无可选标签。",
+      "noSelfSignup": "本系统不支持自助注册。请在此创建用户，或通过邀请码邀请加入。"
     }
   },
   "groups": {
@@ -385,7 +806,8 @@
       "description": "描述",
       "status": "状态",
       "updated": "更新时间",
-      "actions": "操作"
+      "actions": "操作",
+      "category": "类型"
     },
     "status": {
       "all": "全部状态",
@@ -403,7 +825,14 @@
       "cancel": "取消",
       "submit": "保存",
       "saving": "保存中…",
-      "nameRequired": "请输入用户组名称。"
+      "nameRequired": "请输入用户组名称。",
+      "category": "类型",
+      "dynamicHint": "动态组按所选组织自动纳入用户。",
+      "parent": "上级用户组",
+      "rootOption": "无上级（根组）",
+      "organizations": "组织范围",
+      "organizationsHint": "动态组成员将按这些组织计算。",
+      "noOrganizations": "暂无可选组织。"
     },
     "deleteDialog": {
       "title": "删除用户组",
@@ -416,7 +845,12 @@
       "previous": "上一页",
       "next": "下一页",
       "pageSize": "每页"
-    }
+    },
+    "category": {
+      "static": "静态",
+      "dynamic": "动态"
+    },
+    "manageMembers": "管理成员"
   },
   "groupMembers": {
     "title": "用户组成员",
@@ -1407,7 +1841,8 @@
       "previous": "上一页",
       "next": "下一页",
       "pageSize": "每页"
-    }
+    },
+    "searchPlaceholder": "搜索标签"
   },
   "sessionPolicies": {
     "title": "会话策略",
@@ -1762,5 +2197,989 @@
       "detailTitle": "系统日志详情",
       "noDetail": "该日志没有附加数据。"
     }
+  },
+  "risk": {
+    "title": "风险控制",
+    "description": "管理 IP 规则、限流、配额并查看登录风险。",
+    "tabs": {
+      "ipRules": "IP 规则",
+      "rateLimits": "限流",
+      "quotas": "配额",
+      "summary": "风险概览"
+    },
+    "status": {
+      "active": "启用",
+      "disabled": "停用"
+    },
+    "ipRules": {
+      "title": "IP 规则",
+      "description": "按 CIDR 允许或拒绝访问。",
+      "columns": {
+        "ruleType": "类型",
+        "cidr": "CIDR"
+      },
+      "form": {
+        "ruleType": "规则类型",
+        "cidr": "CIDR",
+        "allow": "允许",
+        "deny": "拒绝"
+      }
+    },
+    "rateLimits": {
+      "title": "限流规则",
+      "description": "按作用域限制请求频率。",
+      "columns": {
+        "scope": "作用域",
+        "limit": "次数",
+        "window": "窗口（秒）"
+      },
+      "form": {
+        "scope": "作用域",
+        "limitCount": "次数",
+        "windowSeconds": "窗口（秒）"
+      }
+    },
+    "quotas": {
+      "title": "配额",
+      "description": "限制租户资源使用量。",
+      "columns": {
+        "quotaKey": "配额键",
+        "maxValue": "上限"
+      },
+      "form": {
+        "quotaKey": "配额键",
+        "maxValue": "上限"
+      }
+    },
+    "summary": {
+      "window": "统计窗口",
+      "days": "天",
+      "total": "风险登录总数",
+      "topFactors": "主要风险因子",
+      "historyTitle": "登录风险历史",
+      "historyDescription": "最近的登录风险评分。",
+      "columns": {
+        "username": "用户",
+        "ip": "IP",
+        "score": "评分",
+        "level": "等级",
+        "factors": "因子",
+        "createdDate": "时间"
+      }
+    }
+  },
+  "signingKeys": {
+    "title": "签名密钥",
+    "description": "管理 OAuth/SAML 签名密钥、轮换与 JWKS。",
+    "columns": {
+      "purpose": "用途",
+      "algorithm": "算法",
+      "fingerprint": "指纹"
+    },
+    "form": {
+      "purpose": "用途",
+      "algorithm": "算法"
+    },
+    "rotate": "轮换",
+    "rotateTitle": "轮换签名密钥",
+    "rotateDescription": "为指定用途生成并激活新密钥。",
+    "rotated": "密钥已轮换",
+    "activate": "启用",
+    "activated": "密钥已启用",
+    "retire": "停用",
+    "retired": "密钥已停用",
+    "jwks": "JWKS",
+    "jwksTitle": "JWKS",
+    "jwksDescription": "当前用途的公钥集。"
+  },
+  "governance": {
+    "title": "访问治理",
+    "description": "访问复核与职责分离（SoD）管理。",
+    "tabs": {
+      "reviews": "访问复核",
+      "sodRules": "SoD 规则",
+      "sodViolations": "SoD 违规"
+    },
+    "reviews": {
+      "title": "访问复核任务",
+      "description": "创建复核任务并对条目批准或撤销。",
+      "columns": {
+        "dueDate": "截止时间",
+        "user": "用户",
+        "role": "角色"
+      },
+      "form": {
+        "dueDate": "截止时间",
+        "appId": "应用 ID",
+        "roleIds": "角色 ID",
+        "roleIdsHelp": "多个角色 ID 用逗号分隔。"
+      },
+      "items": "复核条目",
+      "itemsDescription": "对每个条目作出批准或撤销决定。",
+      "approve": "批准",
+      "revoke": "撤销",
+      "close": "关闭任务"
+    },
+    "decisionSaved": "决策已保存",
+    "reviewClosed": "复核任务已关闭",
+    "sodRules": {
+      "title": "SoD 规则",
+      "description": "定义互斥角色组合。",
+      "columns": {
+        "roleA": "角色 A",
+        "roleB": "角色 B",
+        "severity": "严重度"
+      },
+      "form": {
+        "roleA": "角色 A",
+        "roleB": "角色 B",
+        "severity": "严重度"
+      }
+    },
+    "sodViolations": {
+      "title": "SoD 违规记录",
+      "description": "当前违反职责分离的用户。",
+      "columns": {
+        "rule": "规则",
+        "user": "用户"
+      }
+    }
+  },
+  "audit": {
+    "title": "审计与事件",
+    "description": "查询事件流、Webhook 订阅和事件溯源数据。",
+    "tabs": {
+      "events": "事件流",
+      "webhooks": "Webhook",
+      "eventsourcing": "事件溯源"
+    },
+    "events": {
+      "title": "审计事件",
+      "description": "不可篡改的事件链，可校验完整性并重放。",
+      "columns": {
+        "occurredDate": "发生时间",
+        "eventType": "事件类型",
+        "aggregate": "聚合",
+        "actor": "操作者",
+        "hash": "哈希",
+        "attempts": "尝试次数",
+        "lastError": "最近错误",
+        "status": "状态"
+      },
+      "detailTitle": "事件详情",
+      "deliveries": "投递记录",
+      "filters": {
+        "eventType": "事件类型",
+        "aggregate": "聚合"
+      },
+      "replay": "重放",
+      "replayTitle": "重放事件",
+      "replayDescription": "可按事件 ID、时间范围或事件类型重放。",
+      "form": {
+        "eventIds": "事件 ID",
+        "from": "开始时间",
+        "to": "结束时间"
+      },
+      "replayed": "已重放 {count} 个事件",
+      "verified": "事件链校验完成",
+      "verifyChain": "校验事件链",
+      "verifyDescription": "事件链校验结果。"
+    },
+    "webhooks": {
+      "title": "Webhook 订阅",
+      "description": "将事件推送到外部系统。",
+      "columns": {
+        "url": "地址",
+        "eventTypes": "事件类型"
+      },
+      "form": {
+        "url": "地址",
+        "secret": "签名密钥",
+        "secretHelp": "用于生成请求签名。",
+        "eventTypes": "事件类型",
+        "eventTypesHelp": "逗号分隔，例如 user.created,user.deleted。"
+      },
+      "test": "测试",
+      "testSuccess": "投递成功",
+      "testFailed": "投递失败"
+    },
+    "eventsourcing": {
+      "projections": "投影进度",
+      "projectionsDescription": "各投影当前处理位置与延迟。",
+      "bootstrap": "回填存量事件",
+      "bootstrapDone": "已回填 {users} 个用户、{organizations} 个组织",
+      "eventsTitle": "领域事件流",
+      "eventsDescription": "事件溯源存储中的原始事件。",
+      "columns": {
+        "seq": "序号",
+        "version": "版本"
+      },
+      "tools": "事件存储工具",
+      "replayTitle": "重放投影",
+      "replay": "重放",
+      "replayDone": "投影重放完成",
+      "rebuildTitle": "重建聚合",
+      "rebuild": "重建",
+      "rebuildDone": "聚合重建完成",
+      "projector": "投影器",
+      "fromPosition": "起始位置",
+      "maxEvents": "最大事件数",
+      "dryRun": "试运行",
+      "aggregateType": "聚合类型",
+      "aggregateId": "聚合 ID",
+      "loadAggregate": "加载聚合"
+    }
+  },
+  "privacy": {
+    "title": "数据隐私",
+    "description": "处理 GDPR 导出与删除请求。",
+    "requestsTitle": "GDPR 请求",
+    "requestsDescription": "查看并执行用户数据导出或删除请求。",
+    "columns": {
+      "user": "用户",
+      "type": "类型",
+      "requestedDate": "申请时间",
+      "completedDate": "完成时间"
+    },
+    "detailTitle": "请求详情",
+    "execute": "执行",
+    "executed": "请求已执行"
+  },
+  "lifecycle": {
+    "title": "用户生命周期",
+    "description": "管理邀请与应用账号映射。",
+    "tabs": {
+      "invitations": "邀请",
+      "accounts": "应用账号"
+    },
+    "invitations": {
+      "title": "用户邀请",
+      "description": "邀请用户加入组织。",
+      "columns": {
+        "email": "邮箱",
+        "orgId": "组织 ID",
+        "expires": "过期时间",
+        "organization": "所属组织",
+        "invitedBy": "邀请人"
+      },
+      "form": {
+        "email": "邮箱",
+        "orgId": "组织 ID",
+        "ttlHours": "有效期（小时）",
+        "organization": "所属组织",
+        "organizationPlaceholder": "请选择组织",
+        "organizationHint": "账号将创建到该组织。"
+      },
+      "revokeTitle": "撤销邀请",
+      "revokeDescription": "确定撤销发给 {email} 的邀请吗？",
+      "refresh": "刷新",
+      "searchPlaceholder": "按邮箱搜索",
+      "loadFailed": "邀请码加载失败",
+      "empty": "暂无邀请码",
+      "createTitle": "创建邀请码",
+      "createDescription": "向指定邮箱生成邀请链接。受邀人通过链接创建账号，系统不开放自助注册。",
+      "createAction": "新建邀请码",
+      "createFailed": "创建邀请码失败",
+      "revokeAction": "撤销邀请",
+      "revoked": "邀请已撤销",
+      "revokeFailed": "撤销邀请失败",
+      "copied": "邀请链接已复制",
+      "copiedAction": "已复制",
+      "copyAction": "复制链接",
+      "copyFailed": "复制链接失败",
+      "linkTitle": "邀请链接",
+      "linkDescription": "请将链接发送给 {email}，链接在过期前仅可使用一次。",
+      "linkHint": "受邀人打开链接并设置密码后，账号会自动创建到所选组织。",
+      "status": {
+        "all": "全部状态",
+        "pending": "待接受",
+        "accepted": "已接受",
+        "revoked": "已撤销"
+      }
+    },
+    "accounts": {
+      "title": "应用账号映射",
+      "description": "维护用户在外部应用中的账号映射。",
+      "columns": {
+        "username": "用户名",
+        "displayName": "显示名",
+        "app": "应用",
+        "relatedUsername": "关联账号"
+      },
+      "form": {
+        "userId": "用户 ID",
+        "username": "用户名",
+        "displayName": "显示名",
+        "appId": "应用 ID",
+        "relatedUsername": "关联账号",
+        "relatedPassword": "关联密码",
+        "createType": "创建方式",
+        "strategyId": "策略 ID"
+      }
+    }
+  },
+  "appAdmin": {
+    "title": "应用高级配置",
+    "description": "配置应用协议、OAuth 客户端密钥、登录品牌、扩展属性、操作钩子与适配器。",
+    "app": "应用",
+    "protocol": "协议",
+    "protocolNew": "从模板新建",
+    "protocolHelp": "直接编辑后端返回的协议配置 JSON；保存时按当前协议调用对应详情接口。",
+    "tabs": {
+      "protocols": "协议配置",
+      "keys": "OAuth 客户端密钥",
+      "branding": "登录品牌",
+      "extend": "扩展属性",
+      "actions": "操作钩子",
+      "adapters": "适配器"
+    },
+    "keys": {
+      "create": "新建密钥",
+      "createDescription": "上传或粘贴公钥并指定 kid 与算法。",
+      "columns": {
+        "kid": "Key ID",
+        "alg": "算法",
+        "createdDate": "创建时间"
+      },
+      "disable": "停用",
+      "form": {
+        "publicKey": "公钥"
+      }
+    },
+    "branding": {
+      "displayName": "显示名称",
+      "logoUrl": "Logo 地址",
+      "backgroundColor": "背景色",
+      "primaryColor": "主色",
+      "footerText": "页脚文案",
+      "customCss": "自定义 CSS"
+    },
+    "extend": {
+      "secretType": "密钥类型",
+      "generateSecret": "生成密钥",
+      "secretGenerated": "密钥已生成"
+    },
+    "actions": {
+      "title": "操作钩子",
+      "description": "登录/授权流程中的操作钩子。",
+      "columns": {
+        "hookType": "钩子类型"
+      },
+      "form": {
+        "hookType": "钩子类型",
+        "expression": "表达式",
+        "endpoint": "端点",
+        "secret": "密钥",
+        "sortIndex": "排序",
+        "enabled": "启用"
+      }
+    },
+    "adapters": {
+      "title": "适配器",
+      "description": "应用协议适配器。",
+      "columns": {
+        "adapter": "适配器类"
+      }
+    }
+  },
+  "federation": {
+    "title": "身份联邦",
+    "description": "管理上游 OIDC/SAML 身份源、SCIM 出站连接和人脸/证件核验 Provider。",
+    "tabs": {
+      "oidc": "上游 OIDC",
+      "saml": "上游 SAML",
+      "scim": "SCIM",
+      "identityProviders": "核验 Provider"
+    },
+    "oidc": {
+      "title": "上游 OIDC 身份源",
+      "description": "对接企业 OIDC 身份提供方。",
+      "discover": "发现端点",
+      "discoverTitle": "OIDC Discovery",
+      "discoverDescription": "输入 issuer 探测授权、令牌、用户信息和 JWKS 端点。",
+      "columns": {
+        "issuer": "Issuer",
+        "clientId": "Client ID",
+        "jit": "JIT"
+      },
+      "form": {
+        "issuer": "Issuer",
+        "clientId": "Client ID",
+        "clientSecret": "Client Secret",
+        "scopes": "Scopes",
+        "authorizationEndpoint": "授权端点",
+        "tokenEndpoint": "令牌端点",
+        "userinfoEndpoint": "用户信息端点",
+        "jwksUri": "JWKS URI",
+        "attributeMapping": "属性映射",
+        "attributeMappingHelp": "JSON 格式的属性映射。",
+        "jit": "首次登录自动创建用户"
+      }
+    },
+    "saml": {
+      "title": "上游 SAML 身份源",
+      "description": "对接企业 SAML 身份提供方。",
+      "columns": {
+        "entityId": "Entity ID",
+        "oauthUrl": "SSO URL"
+      },
+      "form": {
+        "entityId": "Entity ID",
+        "oauthUrl": "SSO URL",
+        "sloUrl": "SLO URL",
+        "signingCert": "签名证书",
+        "nameIdFormat": "NameID 格式",
+        "mappingUsername": "用户名属性",
+        "mappingEmail": "邮箱属性",
+        "mappingDisplayName": "显示名属性"
+      }
+    },
+    "scim": {
+      "title": "SCIM 连接",
+      "description": "将用户/组/组织同步到外部 SCIM 服务。",
+      "columns": {
+        "endpoint": "端点",
+        "authMode": "认证方式",
+        "lastRun": "最近运行",
+        "resource": "资源",
+        "created": "新建",
+        "updated": "更新",
+        "failed": "失败"
+      },
+      "form": {
+        "endpoint": "端点",
+        "authMode": "认证方式",
+        "token": "Token",
+        "username": "用户名",
+        "password": "密码",
+        "enabled": "启用",
+        "resource": "同步资源"
+      },
+      "resources": {
+        "users": "用户",
+        "groups": "用户组",
+        "organizations": "组织"
+      },
+      "test": "测试连接",
+      "testSuccess": "连接可达",
+      "testFailed": "连接失败",
+      "run": "立即同步",
+      "runTitle": "触发 SCIM 同步",
+      "runDone": "已执行 {runs} 个同步任务",
+      "logs": "日志",
+      "logsTitle": "SCIM 同步日志"
+    },
+    "identityProviders": {
+      "columns": {
+        "type": "类型",
+        "endpoint": "端点",
+        "apiKey": "API Key",
+        "timeout": "超时"
+      },
+      "configured": "已配置",
+      "notConfigured": "未配置",
+      "editTitle": "编辑 {type} Provider",
+      "editDescription": "配置核验服务端点和凭据。",
+      "form": {
+        "endpoint": "端点",
+        "apiKey": "API Key",
+        "apiKeyPlaceholder": "留空表示不修改",
+        "timeout": "超时秒数"
+      }
+    }
+  },
+  "notifications": {
+    "title": "通知配置",
+    "description": "管理邮件/短信模板与投递日志。",
+    "tabs": {
+      "templates": "模板",
+      "logs": "投递日志"
+    },
+    "templates": {
+      "title": "通知模板",
+      "description": "管理渠道模板与测试发送。",
+      "columns": {
+        "code": "模板编码",
+        "channel": "渠道",
+        "locale": "语言",
+        "subject": "主题"
+      },
+      "form": {
+        "code": "模板编码",
+        "channel": "渠道",
+        "locale": "语言",
+        "subject": "主题",
+        "body": "正文",
+        "recipient": "收件人",
+        "variables": "变量 JSON"
+      },
+      "test": "测试发送"
+    },
+    "testTitle": "测试发送",
+    "testDone": "投递状态：{status}",
+    "logs": {
+      "title": "投递日志",
+      "description": "通知发送记录。",
+      "columns": {
+        "channel": "渠道",
+        "recipient": "收件人",
+        "template": "模板",
+        "error": "错误"
+      }
+    }
+  },
+  "radius": {
+    "title": "RADIUS",
+    "description": "管理 RADIUS 客户端与计费记录。",
+    "tabs": {
+      "clients": "客户端",
+      "accounting": "计费"
+    },
+    "clients": {
+      "title": "RADIUS 客户端",
+      "description": "管理允许接入的 NAS 客户端。",
+      "columns": {
+        "cidr": "CIDR"
+      },
+      "form": {
+        "cidr": "CIDR",
+        "secret": "共享密钥",
+        "secretHelp": "留空表示不修改。"
+      }
+    },
+    "accounting": {
+      "title": "计费记录",
+      "description": "RADIUS 会话计费数据。",
+      "columns": {
+        "sessionId": "会话 ID",
+        "username": "用户名",
+        "nasIp": "NAS IP",
+        "input": "入流量",
+        "output": "出流量",
+        "sessionTime": "会话时长",
+        "eventTime": "事件时间"
+      }
+    }
+  },
+  "securityDashboard": {
+    "title": "安全看板",
+    "description": "登录失败、MFA 覆盖率、风险登录与事件概览。",
+    "activeSessions": "活跃会话",
+    "mfaAdoption": "MFA 覆盖率",
+    "riskyLogins": "风险登录",
+    "invitations": "邀请",
+    "pending": "待处理",
+    "accepted": "已接受",
+    "failedLoginsByDay": "每日登录失败",
+    "failedLoginsByReason": "失败原因",
+    "milestones": "安全里程碑",
+    "achieved": "已达成",
+    "eventsByType": "事件类型分布"
+  },
+  "permissionTemplates": {
+    "title": "权限模板",
+    "description": "按用户组或角色整体配置资源权限。",
+    "tabs": {
+      "groups": "用户组权限",
+      "roles": "角色权限"
+    },
+    "groupLabel": "用户组",
+    "roleLabel": "角色",
+    "resourceIds": "资源 ID"
+  },
+  "syncAdmin": {
+    "title": "同步高级配置",
+    "description": "管理属性映射、检查点、Webhook Token 与 CDC 状态。",
+    "synchronizer": "同步器",
+    "tabs": {
+      "mappings": "属性映射",
+      "checkpoints": "检查点",
+      "webhook": "Webhook Token",
+      "cdc": "CDC 状态"
+    },
+    "mappings": {
+      "create": "新建映射",
+      "formTitle": "属性映射",
+      "columns": {
+        "objectType": "对象类型",
+        "target": "目标字段",
+        "source": "来源字段",
+        "targetField": "目标字段",
+        "targetFieldName": "目标字段名",
+        "sourceField": "来源字段",
+        "sourceFieldName": "来源字段名"
+      }
+    },
+    "checkpoints": {
+      "columns": {
+        "resource": "资源",
+        "lastValue": "最后值",
+        "updateDate": "更新时间"
+      }
+    },
+    "webhook": {
+      "title": "同步器 Webhook",
+      "description": "外部系统推送变更时使用的令牌。",
+      "rotate": "轮换 Token",
+      "rotated": "Token 已轮换",
+      "configured": "已配置",
+      "notConfigured": "未配置"
+    },
+    "cdc": {
+      "enabled": "启用",
+      "received": "接收事件",
+      "batches": "批次",
+      "failures": "失败"
+    }
+  },
+  "files": {
+    "title": "文件上传",
+    "description": "后端仅提供上传接口，用于图标、证书等静态文件。",
+    "selectFile": "选择文件",
+    "upload": "上传",
+    "uploaded": "上传成功",
+    "result": "存储标识"
+  },
+  "authorization": {
+    "title": "授权策略",
+    "description": "管理策略、策略模型、适配器、授权关系与 Scope 映射。",
+    "tabs": {
+      "policies": "策略",
+      "models": "策略模型",
+      "adapters": "策略适配器",
+      "userGrants": "用户授权",
+      "projectGrants": "项目授权",
+      "domains": "组织域名",
+      "scopes": "OAuth Scope",
+      "consoleMembers": "控制台成员"
+    },
+    "policies": {
+      "title": "ABAC 策略",
+      "description": "定义主体、域、对象、操作与条件。",
+      "columns": {
+        "ptype": "策略类型",
+        "condition": "条件表达式"
+      },
+      "enforce": "鉴权测试",
+      "enforceTitle": "执行策略鉴权",
+      "enforceDescription": "输入主体、域、对象和操作执行判定。",
+      "form": {
+        "subject": "主体",
+        "domain": "域",
+        "object": "对象",
+        "action": "操作"
+      },
+      "allowed": "判定通过",
+      "denied": "判定拒绝",
+      "inspect": "策略查询",
+      "inspectTitle": "策略检查器",
+      "inspectDescription": "查询主体的角色、可访问对象和允许操作。",
+      "subjectRoles": "主体角色",
+      "subjectObjects": "可访问对象",
+      "subjectActions": "允许操作"
+    },
+    "models": {
+      "title": "策略模型",
+      "description": "管理策略语言模型与校验。",
+      "columns": {
+        "default": "默认"
+      },
+      "form": {
+        "modelText": "模型内容",
+        "default": "设为默认"
+      },
+      "validate": "校验",
+      "valid": "模型有效",
+      "invalid": "模型无效"
+    },
+    "adapters": {
+      "title": "策略适配器",
+      "description": "策略数据的存储适配器。",
+      "columns": {
+        "type": "类型",
+        "table": "表名"
+      }
+    },
+    "userGrants": {
+      "title": "用户授权",
+      "description": "直接授予用户的应用角色。",
+      "columns": {
+        "user": "用户 ID",
+        "role": "角色 ID",
+        "org": "组织 ID"
+      }
+    },
+    "projectGrants": {
+      "title": "项目授权",
+      "description": "授予项目（组织）的应用角色。"
+    },
+    "domains": {
+      "title": "组织域名",
+      "description": "将邮箱域名映射到组织。",
+      "columns": {
+        "domain": "域名"
+      }
+    },
+    "scopes": {
+      "title": "OAuth Scope 映射",
+      "description": "将 Scope 映射到资源权限。",
+      "columns": {
+        "scope": "Scope",
+        "resource": "资源 ID",
+        "permission": "权限码"
+      }
+    },
+    "consoleMembers": {
+      "title": "控制台成员",
+      "description": "管理实例/组织/项目级控制台管理员。",
+      "columns": {
+        "user": "用户",
+        "role": "角色",
+        "scope": "Scope ID"
+      },
+      "form": {
+        "userId": "用户 ID"
+      },
+      "deleteDescription": "确定移除成员 {user} 吗？"
+    }
+  },
+  "identityTools": {
+    "title": "用户生命周期",
+    "description": "用户生命周期操作与查询工具。",
+    "tabs": {
+      "userTools": "用户工具",
+      "import": "组织导入",
+      "lookup": "查询工具",
+      "membership": "批量成员"
+    },
+    "mergeTitle": "合并用户",
+    "mergeDescription": "将源用户合并到目标用户，冲突项会在结果中返回。",
+    "targetUser": "目标用户 ID",
+    "sourceUser": "源用户 ID",
+    "merge": "合并",
+    "mergeDone": "用户已合并",
+    "authnTitle": "认证方式",
+    "authnDescription": "更新用户的认证方式。",
+    "userId": "用户 ID",
+    "authnType": "认证方式",
+    "authnTypeHelp": "后端使用的数字认证方式。",
+    "importTitle": "导入组织",
+    "importDescription": "上传 Excel 文件以创建或更新组织。",
+    "importFile": "Excel 文件",
+    "updateExist": "更新已存在的组织",
+    "import": "导入",
+    "importDone": "组织已导入",
+    "lookupType": "查询类型",
+    "lookupId": "ID / 用户名",
+    "lookupAppId": "应用 ID（可选）",
+    "lookupTypes": {
+      "userById": "按 ID 查询用户",
+      "userByUsername": "按用户名查询用户",
+      "organizationById": "按 ID 查询组织",
+      "groupById": "按 ID 查询用户组",
+      "roleChain": "角色继承链",
+      "effectiveRoles": "用户有效角色",
+      "resourceTree": "资源树",
+      "groupTree": "用户组树",
+      "sessionPolicy": "会话策略摘要",
+      "groupMembersIn": "组内成员",
+      "groupsWithoutMember": "无成员的用户组",
+      "roleMembersIn": "角色内成员",
+      "roleMemberCount": "角色成员数",
+      "rolesWithoutMember": "无成员的角色",
+      "groupsInRole": "角色内的用户组"
+    },
+    "groupBulkTitle": "将用户加入多个用户组",
+    "groupBulkDescription": "输入用户名和逗号分隔的用户组 ID。",
+    "roleBulkTitle": "将用户加入多个角色",
+    "roleBulkDescription": "输入用户名、逗号分隔的角色 ID 与对应角色名称。",
+    "username": "用户名",
+    "groupIds": "用户组 ID",
+    "roleIds": "角色 ID",
+    "roleNames": "角色名称",
+    "roleNamesHelp": "数量与顺序必须与角色 ID 一致。",
+    "bulkDone": "成员关系已更新",
+    "selectUser": "请选择用户"
+  },
+  "about": {
+    "title": "版本与功能",
+    "description": "查看当前控制台版本与已启用能力。",
+    "console": "BrainID 管理控制台",
+    "version": "版本 {version}",
+    "build": "构建 {build}",
+    "summary": "BrainID 统一身份与访问管理控制台，覆盖身份、认证、授权、审计与同步能力。",
+    "featuresTitle": "已启用能力",
+    "releaseNotesTitle": "版本说明",
+    "releaseNotes": "当前为开发构建，功能以实际后端能力为准。",
+    "features": {
+      "identity": "用户与组织",
+      "federation": "身份联邦",
+      "authorization": "授权策略",
+      "risk": "风险控制",
+      "audit": "审计事件",
+      "sync": "目录同步"
+    },
+    "apiVersion": "API {version}",
+    "runtimeTitle": "运行时信息",
+    "javaVersion": "Java 版本",
+    "javaVendor": "Java 厂商",
+    "springBootVersion": "Spring Boot",
+    "operatingSystem": "操作系统",
+    "runtimeHint": "直接读取当前运行的管理服务。",
+    "loadFailed": "版本信息加载失败",
+    "categories": {
+      "identity": "身份与组织",
+      "authentication": "认证协议",
+      "federation": "身份联邦",
+      "authorization": "授权与治理",
+      "security": "安全能力",
+      "operations": "运维与审计",
+      "platform": "平台功能"
+    },
+    "featureCatalog": {
+      "users": "用户管理",
+      "organizations": "组织管理",
+      "groups": "用户组管理",
+      "user-tags": "用户标签",
+      "invitations": "邀请码",
+      "oauth-oidc": "OAuth 2.0 / OIDC",
+      "saml": "SAML 2.0",
+      "wsfed": "WS-Federation",
+      "cas": "CAS",
+      "jwt": "JWT",
+      "upstream-idps": "上游身份源",
+      "social-login": "社交登录",
+      "ldap": "LDAP 目录",
+      "scim": "SCIM 同步",
+      "rbac": "RBAC 角色授权",
+      "policies": "ABAC 策略",
+      "grants": "直接授权",
+      "access-reviews": "访问复核",
+      "mfa": "多因素认证",
+      "passkeys": "Passkey",
+      "device-trust": "设备信任",
+      "face-verification": "人脸与证件核验",
+      "risk-rules": "风险与 IP 规则",
+      "signing-keys": "签名密钥",
+      "sessions": "会话管理",
+      "audit-events": "审计事件",
+      "webhooks": "Webhook",
+      "event-sourcing": "事件溯源",
+      "siem": "SIEM 目标",
+      "notifications": "通知模板",
+      "migrations": "数据迁移",
+      "radius": "RADIUS",
+      "gdpr": "GDPR 隐私请求",
+      "quick-actions": "快捷操作",
+      "app-catalog": "应用目录"
+    }
+  },
+  "appList": {
+    "title": "应用列表",
+    "description": "查看当前租户已接入的应用。",
+    "searchPlaceholder": "搜索应用名称、协议或 ID"
+  },
+  "quickActions": {
+    "title": "快捷操作",
+    "description": "常用管理操作入口。",
+    "open": "打开",
+    "footerHint": "需要更多操作？可从左侧菜单进入对应功能。",
+    "createUser": "新建用户",
+    "createUserDescription": "创建用户并分配组织与标签。",
+    "createApplication": "新建应用",
+    "createApplicationDescription": "接入 OAuth、SAML 或其他协议应用。",
+    "reviewRisk": "查看风险",
+    "reviewRiskDescription": "检查登录风险、IP 规则与限流。",
+    "rotateKeys": "轮换签名密钥",
+    "rotateKeysDescription": "管理 OAuth/SAML 签名密钥。",
+    "terminateSession": "管理会话",
+    "terminateSessionDescription": "查看在线会话并强制下线。",
+    "systemSettings": "系统配置",
+    "systemSettingsDescription": "配置 LDAP、邮件、短信与密码策略。",
+    "new": "新建快捷方式",
+    "emptyTitle": "还没有快捷方式",
+    "emptyDescription": "添加常用页面，或直接从推荐快捷方式开始。",
+    "addPresets": "添加推荐快捷方式",
+    "presetsAdded": "已添加推荐快捷方式",
+    "loadFailed": "快捷方式加载失败",
+    "created": "快捷方式已创建",
+    "updated": "快捷方式已更新",
+    "deleted": "快捷方式已删除",
+    "moveUp": "上移",
+    "moveDown": "下移",
+    "deleteTitle": "删除快捷方式",
+    "deleteDescription": "确定删除快捷方式“{label}”吗？",
+    "form": {
+      "createTitle": "新建快捷方式",
+      "editTitle": "编辑快捷方式",
+      "description": "快捷方式会显示在首页，点击后直接打开目标。",
+      "label": "名称",
+      "descriptionField": "描述",
+      "icon": "图标",
+      "type": "类型",
+      "target": "目标",
+      "internal": "MGPT",
+      "external": "外部链接",
+      "internalHint": "从左侧菜单中选择一个控制台页面。",
+      "externalHint": "选择协议后输入域名或路径，例如 example.com/dashboard。",
+      "labelRequired": "名称为必填项",
+      "targetRequired": "目标为必填项",
+      "internalTargetInvalid": "内部目标必须以单个斜杠开头",
+      "externalTargetInvalid": "外部目标必须是 http(s) URL",
+      "selectTarget": "选择菜单"
+    },
+    "icons": {
+      "grid": "网格",
+      "users": "用户",
+      "userPlus": "新增用户",
+      "blocks": "应用",
+      "shield": "安全",
+      "key": "密钥",
+      "timer": "会话",
+      "settings": "设置",
+      "apps": "应用",
+      "book": "文档",
+      "mail": "邮件",
+      "network": "网络",
+      "database": "数据",
+      "folder": "文件",
+      "lock": "安全策略",
+      "globe": "网站",
+      "external": "外部链接"
+    }
+  },
+  "resources": {
+    "title": "资源",
+    "description": "管理应用资源与权限点。",
+    "columns": {
+      "resourceName": "资源名称",
+      "resourceType": "资源类型",
+      "app": "应用",
+      "permission": "权限点"
+    },
+    "form": {
+      "parentId": "父资源 ID",
+      "resourceUrl": "资源 URL",
+      "resourceAction": "资源操作"
+    }
+  },
+  "securityPanel": {
+    "scoreTitle": "安全态势",
+    "scoreDescription": "根据 MFA 覆盖率与近期风险登录计算。",
+    "gradeStrong": "稳健",
+    "gradeFair": "一般",
+    "gradeAttention": "需关注",
+    "checks": {
+      "mfa": "MFA 覆盖率",
+      "mfaDetail": "{percentage}% 的活跃用户启用了 MFA",
+      "highRisk": "高风险登录",
+      "highRiskDetail": "高 {high} · 中 {medium} · 低 {low}",
+      "failed": "失败登录",
+      "failedDetail": "近期失败登录 {count} 次"
+    },
+    "riskLow": "低风险",
+    "riskMedium": "中风险",
+    "riskHigh": "高风险",
+    "riskyLoginsTitle": "风险登录分布"
   }
 }

@@ -28,8 +28,9 @@ export function MgptLayout() {
   const { t } = useI18n();
   const { session } = useSession();
   const [openingUserCenter, setOpeningUserCenter] = useState(false);
-  const pathname = useRouterState({ select: (state) => state.location.pathname });
-  const activeItem = findNavItem(pathname);
+  const location = useRouterState({ select: (state) => state.location });
+  const pathname = location.pathname;
+  const activeItem = findNavItem(pathname, location.hash);
   const activeTitle = activeItem ? t(activeItem.labelKey) : t('nav.dashboard');
 
   useEffect(() => {
@@ -90,7 +91,9 @@ export function MgptLayout() {
           <Breadcrumb>
             <BreadcrumbList>
               <BreadcrumbItem className="hidden md:block">
-                <BreadcrumbLink render={<Link to="/dashboard" />}>{t('app.name')}</BreadcrumbLink>
+                <BreadcrumbLink render={<Link to="/home/dashboard" />}>
+                  {t('app.name')}
+                </BreadcrumbLink>
               </BreadcrumbItem>
               <BreadcrumbSeparator className="hidden md:block" />
               <BreadcrumbItem>

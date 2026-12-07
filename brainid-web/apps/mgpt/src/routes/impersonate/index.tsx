@@ -7,5 +7,5 @@ export const impersonateRoute = createRoute({
   getParentRoute: () => rootRoute,
   path: '/impersonate',
   validateSearch: looseSearch,
-  component: lazyRouteComponent(() => import('../../modules/impersonate'), 'ImpersonatePage')
+  component: lazyRouteComponent(() => import('../../modules/users/impersonate'), 'ImpersonatePage')
 });

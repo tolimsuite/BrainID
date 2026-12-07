@@ -5,7 +5,7 @@ import type { ApplicationDto } from '@brainid/api-client';
 import {
   buildApplicationPayload,
   type ApplicationFormState
-} from '../src/modules/application/application-payload';
+} from '../src/modules/authentication/applications/application-payload';
 
 const editing: ApplicationDto = {
   id: 'app-1',

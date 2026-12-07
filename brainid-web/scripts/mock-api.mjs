@@ -9,6 +9,49 @@ const state = {
   authorities: ['ROLE_USER', 'ROLE_ADMINISTRATORS']
 };
 
+const quickActions = [
+  {
+    id: 'quick-1',
+    label: '用户管理',
+    description: '查看和管理用户',
+    icon: 'users',
+    target: '/users/list',
+    type: 'INTERNAL',
+    sortIndex: 0,
+    createdBy: 'demo',
+    createdDate: '2026-12-01T08:00:00Z',
+    modifiedBy: null,
+    modifiedDate: null
+  },
+  {
+    id: 'quick-2',
+    label: '风险控制',
+    description: '查看登录风险与规则',
+    icon: 'shield',
+    target: '/security/risk',
+    type: 'INTERNAL',
+    sortIndex: 1,
+    createdBy: 'demo',
+    createdDate: '2026-12-01T08:05:00Z',
+    modifiedBy: null,
+    modifiedDate: null
+  },
+  {
+    id: 'quick-3',
+    label: '系统配置',
+    description: '机构与品牌配置',
+    icon: 'settings',
+    target: '/configuration/system',
+    type: 'INTERNAL',
+    sortIndex: 2,
+    createdBy: 'demo',
+    createdDate: '2026-12-01T08:10:00Z',
+    modifiedBy: null,
+    modifiedDate: null
+  }
+];
+let quickActionSequence = 3;
+
 function refreshCookie(value, maxAge = REFRESH_COOKIE_MAX_AGE) {
   return `${REFRESH_COOKIE}=${value}; Path=/; Max-Age=${maxAge}; HttpOnly; SameSite=Lax`;
 }
@@ -143,6 +186,120 @@ const organizations = [
 ];
 let organizationSequence = organizations.length;
 
+organizations[0].basicProfile = JSON.stringify({
+  logo: 'https://cdn.brainid.example/branding/logo.svg',
+  enableDarkLogo: false,
+  logoDark: '',
+  favicon: 'https://cdn.brainid.example/branding/favicon.ico',
+  websiteUrl: 'https://brainid.example',
+  defaultAvatar: '',
+  languages: ['zh-CN', 'en'],
+  countryCodes: ['CN', 'US'],
+  userTypes: ['employee', 'contractor'],
+  tags: ['headquarters'],
+  blockedEmailDomains: ['mailinator.com'],
+  blockDisposableEmails: true,
+  enableTour: true,
+  disableSignin: false,
+  disableConsole: false
+});
+organizations[0].passwordPolicy = JSON.stringify({
+  passwordType: 'bcrypt',
+  passwordSalt: '',
+  passwordOptions: ['AtLeast8', 'Aa123'],
+  passwordObfuscatorType: 'Plain',
+  passwordObfuscatorKey: '',
+  masterPassword: '',
+  defaultPassword: '',
+  masterVerificationCode: '',
+  passwordExpireDays: 90,
+  passwordHistoryCount: 5,
+  mfaRememberInHours: 12
+});
+organizations[0].accountItems = JSON.stringify([
+  {
+    name: 'displayName',
+    visible: true,
+    tab: '',
+    regex: '',
+    viewRule: 'Public',
+    modifyRule: 'Self'
+  },
+  { name: 'email', visible: true, tab: '', regex: '', viewRule: 'Public', modifyRule: 'Self' },
+  { name: 'phone', visible: true, tab: '', regex: '', viewRule: 'Self', modifyRule: 'Self' }
+]);
+organizations[0].securityPolicy = JSON.stringify({
+  inactiveTimeoutMinutes: 30,
+  disableInactiveUserDays: 0,
+  stuffingFailureThreshold: 10,
+  stuffingBlockMinutes: 60,
+  alertOnNewLocation: true,
+  alertOnNewDevice: true,
+  adaptiveRisk: true,
+  riskMfaScore: 40,
+  riskDenyScore: 100,
+  impossibleTravelHours: 2,
+  riskTrustedNetworks: ['10.0.0.0/8'],
+  riskBlockedCountries: [],
+  riskCountryHeader: 'CF-IPCountry',
+  maskSensitiveData: true,
+  allowDataExport: true,
+  allowAccountDeletion: false,
+  smsDomesticOnly: true,
+  smsPerPhoneHourly: 5,
+  smsPerPhoneDaily: 20,
+  smsPerPrefixHourly: 100,
+  smsDailyAlertCount: 200,
+  smsDailyLimit: 1000,
+  passwordMigrationPlugin: '',
+  passwordMigrationUrl: '',
+  passwordMigrationSecret: '',
+  certExpireAlertDays: 30,
+  autoRotateCerts: true,
+  recordMcpToolCalls: false,
+  alertEmails: ['security@brainid.example']
+});
+organizations[0].enterprisePolicy = JSON.stringify({
+  separationOfDuties: false,
+  systemAdmins: [],
+  securityAdmins: [],
+  auditAdmins: [],
+  tamperProofRecords: true,
+  encryptedFields: ['idCard', 'realName'],
+  recordConsents: true,
+  certLogin: {
+    enabled: false,
+    trustedCas: '',
+    certField: 'CN',
+    userField: 'name',
+    crlUrl: '',
+    loginUrl: ''
+  },
+  sodRules: [],
+  mcpApproval: 'Delete'
+});
+organizations[0].advancedPolicy = JSON.stringify({
+  defaultTokenFormat: 'JWT',
+  defaultTokenFields: ['signinMethod', 'provider'],
+  isProfilePublic: true,
+  useEmailAsUsername: false,
+  useOrganizationIssuer: true,
+  usePermanentAvatar: false,
+  enableSoftDeletion: true,
+  hasPrivilegeConsent: false,
+  ipWhitelist: '',
+  trustedDbHosts: '',
+  initScore: 0,
+  recordRetentionDays: 365,
+  tokenRetentionDays: 30,
+  accountMenu: 'Horizontal',
+  ldapAttributes: ['uid', 'mail'],
+  enableLdapPassword: false,
+  enableRadius: false,
+  disableRadiusMfa: false,
+  dcrPolicy: 'disabled'
+});
+
 function organizationTimestamp() {
   return new Date().toISOString().slice(0, 19).replace('T', ' ');
 }
@@ -238,6 +395,10 @@ const groups = [
   }
 ];
 let groupSequence = groups.length;
+for (const group of groups) {
+  group.category = group.id === 'ROLE_ALL_USER' ? 'dynamic' : 'static';
+  group.orgIdsList = group.orgIdsList ?? '';
+}
 
 function groupTimestamp() {
   return new Date().toISOString().slice(0, 19).replace('T', ' ');
@@ -258,6 +419,69 @@ function groupPage(searchParams) {
     total: filtered.length,
     totalPage: Math.max(1, Math.ceil(filtered.length / pageSize))
   };
+}
+
+const userTags = [
+  {
+    id: 'tag-1',
+    name: '研发',
+    color: '#2563eb',
+    status: 1,
+    createdBy: 'admin',
+    createdDate: '2026-11-20 09:00:00'
+  },
+  {
+    id: 'tag-2',
+    name: '财务',
+    color: '#16a34a',
+    status: 1,
+    createdBy: 'admin',
+    createdDate: '2026-11-21 10:00:00'
+  },
+  {
+    id: 'tag-3',
+    name: '外包',
+    color: '#f97316',
+    status: 1,
+    createdBy: 'admin',
+    createdDate: '2026-11-22 11:00:00'
+  }
+];
+let userTagSequence = userTags.length;
+const userTagAssignments = [
+  { userId: 'user-1', tagId: 'tag-1' },
+  { userId: 'user-2', tagId: 'tag-1' },
+  { userId: 'user-3', tagId: 'tag-2' },
+  { userId: 'user-4', tagId: 'tag-3' }
+];
+
+const invitations = [
+  {
+    id: 'inv-1',
+    email: 'new.hire@brainid.test',
+    orgId: 'org-2',
+    status: 'PENDING',
+    expires: '2026-12-10T09:00:00Z',
+    invitedBy: 'admin',
+    createdDate: '2026-12-07T09:00:00Z',
+    acceptedDate: null
+  },
+  {
+    id: 'inv-2',
+    email: 'contractor@brainid.test',
+    orgId: 'org-4',
+    status: 'ACCEPTED',
+    expires: '2026-12-09T14:30:00Z',
+    invitedBy: 'admin',
+    createdDate: '2026-12-02T14:30:00Z',
+    acceptedDate: '2026-12-03T08:15:00Z'
+  }
+];
+let invitationSequence = invitations.length;
+
+function invitationWithOrganization(invitation) {
+  const organization = organizations.find((item) => item.id === invitation.orgId);
+  return { ...invitation, orgName: organization?.orgName ?? null };
 }
 
 const applications = [
@@ -995,6 +1219,22 @@ const users = [
 ];
 let userSequence = users.length;
 
+const userOrganizationAssignments = {
+  'user-1': 'org-2',
+  'user-2': 'org-2',
+  'user-3': 'org-3',
+  'user-4': 'org-5',
+  'user-5': 'org-4'
+};
+for (const user of users) {
+  user.orgId = userOrganizationAssignments[user.id] ?? 'org-2';
+}
+
+function userWithOrganization(user) {
+  const organization = organizations.find((item) => item.id === user.orgId);
+  return organization ? { ...user, depts: [organization] } : user;
+}
+
 function userTimestamp() {
   return new Date().toISOString().slice(0, 19).replace('T', ' ');
 }
@@ -1004,19 +1244,30 @@ function userPage(searchParams) {
   const pageSize = Math.max(1, Number(searchParams.get('pageSize') ?? 20));
   const keyword = (searchParams.get('username') ?? '').trim().toLowerCase();
   const status = searchParams.get('status');
+  const orgId = searchParams.get('orgId');
+  const tagId = searchParams.get('tagId');
+  const taggedUserIds = tagId
+    ? new Set(userTagAssignments.filter((item) => item.tagId === tagId).map((item) => item.userId))
+    : null;
   const filtered = users
     .filter((user) => {
       if (keyword && !user.username.toLowerCase().includes(keyword)) {
         return false;
       }
-      return !status || String(user.status) === status;
+      if (status && String(user.status) !== status) {
+        return false;
+      }
+      if (orgId && user.orgId !== orgId) {
+        return false;
+      }
+      return !taggedUserIds || taggedUserIds.has(user.id);
     })
     .sort((left, right) => left.username.localeCompare(right.username));
   const start = (pageNumber - 1) * pageSize;
   return {
     page: pageNumber,
     records: filtered.slice(start, start + pageSize).length,
-    rows: filtered.slice(start, start + pageSize),
+    rows: filtered.slice(start, start + pageSize).map(userWithOrganization),
     total: filtered.length,
     totalPage: Math.max(1, Math.ceil(filtered.length / pageSize))
   };
@@ -3201,8 +3452,56 @@ const server = http.createServer(async (request, response) => {
   if (path.endsWith('/access/groupmembers/fetch')) {
     return send(envelope(groupMemberPage(url.searchParams)));
   }
+  if (path.endsWith('/access/groupmembers/memberIn')) {
+    const username = url.searchParams.get('username');
+    const groupId = url.searchParams.get('groupId');
+    const filtered = groupMembers.filter(
+      (member) =>
+        (!username || member.username === username) && (!groupId || member.groupId === groupId)
+    );
+    return send(
+      envelope({
+        page: 1,
+        size: filtered.length,
+        records: filtered.length,
+        total: filtered.length,
+        totalPage: 1,
+        rows: filtered
+      })
+    );
+  }
   if (path.endsWith('/access/groupmembers/memberNotIn')) {
     return send(envelope(groupMemberCandidates(url.searchParams)));
+  }
+  if (path.endsWith('/access/groupmembers/addMember2Groups') && request.method === 'POST') {
+    const user = users.find((item) => item.username === payload.username);
+    for (const groupId of String(payload.groupId ?? '').split(',')) {
+      const group = groups.find((item) => item.id === groupId);
+      if (!user || !group) {
+        continue;
+      }
+      if (
+        groupMembers.some((member) => member.groupId === group.id && member.memberId === user.id)
+      ) {
+        continue;
+      }
+      groupMembers.push({
+        id: `gm-${++groupMemberSequence}`,
+        groupId: group.id,
+        groupName: group.groupName,
+        memberId: user.id,
+        memberName: user.displayName,
+        type: 'USER',
+        username: user.username,
+        displayName: user.displayName,
+        email: user.email,
+        mobile: user.mobile,
+        department: user.department,
+        status: user.status,
+        createdDate: groupTimestamp()
+      });
+    }
+    return send(envelope(null));
   }
   if (path.endsWith('/access/groupmembers/add') && request.method === 'POST') {
     const group = groups.find((item) => item.id === payload.groupId);
@@ -3272,6 +3571,56 @@ const server = http.createServer(async (request, response) => {
     }
     return send(envelope(null));
   }
+  if (path.includes('/users/getByUsername/')) {
+    const username = decodeURIComponent(path.split('/').pop());
+    const user = users.find((item) => item.username === username);
+    return user ? send(envelope(userWithOrganization(user))) : send(failure('User was not found'));
+  }
+  if (path.includes('/users/get/')) {
+    const id = decodeURIComponent(path.split('/').pop());
+    const user = users.find((item) => item.id === id);
+    return user ? send(envelope(userWithOrganization(user))) : send(failure('User was not found'));
+  }
+  if (/\/users\/[^/]+\/tags\/[^/]+$/.test(path) && request.method === 'DELETE') {
+    const parts = path.split('/');
+    const userId = decodeURIComponent(parts[parts.length - 3]);
+    const tagId = decodeURIComponent(parts[parts.length - 1]);
+    const index = userTagAssignments.findIndex(
+      (item) => item.userId === userId && item.tagId === tagId
+    );
+    if (index >= 0) {
+      userTagAssignments.splice(index, 1);
+    }
+    return send(null);
+  }
+  if (/\/users\/[^/]+\/tags$/.test(path)) {
+    const parts = path.split('/');
+    const userId = decodeURIComponent(parts[parts.length - 2]);
+    if (request.method === 'POST') {
+      const tag = userTags.find((item) => item.id === payload.tagId);
+      if (!tag) {
+        return send(failure('User tag was not found'));
+      }
+      if (!userTagAssignments.some((item) => item.userId === userId && item.tagId === tag.id)) {
+        userTagAssignments.push({ userId, tagId: tag.id });
+      }
+      return send(JSON.stringify(tag));
+    }
+    const rows = userTagAssignments
+      .filter((item) => item.userId === userId)
+      .map((item) => userTags.find((tag) => tag.id === item.tagId))
+      .filter(Boolean);
+    return send(
+      JSON.stringify({
+        page: 1,
+        size: rows.length,
+        records: rows.length,
+        total: rows.length,
+        totalPage: 1,
+        rows
+      })
+    );
+  }
   if (path.endsWith('/users/fetch')) {
     return send(envelope(userPage(url.searchParams)));
   }
@@ -3335,8 +3684,127 @@ const server = http.createServer(async (request, response) => {
     }
     return send(envelope(null));
   }
+  if (path.endsWith('/user-tags')) {
+    if (request.method === 'GET') {
+      const page = Math.max(1, Number(url.searchParams.get('page') ?? 1));
+      const size = Math.max(1, Number(url.searchParams.get('size') ?? 20));
+      const keyword = (url.searchParams.get('name') ?? '').trim().toLowerCase();
+      const filtered = userTags
+        .filter((tag) => !keyword || tag.name.toLowerCase().includes(keyword))
+        .sort((left, right) => right.createdDate.localeCompare(left.createdDate));
+      const start = (page - 1) * size;
+      const rows = filtered.slice(start, start + size);
+      return send(
+        JSON.stringify({
+          page,
+          size,
+          records: rows.length,
+          total: filtered.length,
+          totalPage: Math.max(1, Math.ceil(filtered.length / size)),
+          rows
+        })
+      );
+    }
+    if (request.method === 'POST') {
+      const tag = {
+        id: `tag-${++userTagSequence}`,
+        name: payload.name,
+        color: payload.color ?? '',
+        status: payload.status ?? 1,
+        createdBy: 'admin',
+        createdDate: userTimestamp()
+      };
+      userTags.push(tag);
+      return send(JSON.stringify(tag));
+    }
+  }
+  if (path.includes('/user-tags/') && request.method === 'PUT') {
+    const id = decodeURIComponent(path.split('/').pop());
+    const tag = userTags.find((item) => item.id === id);
+    if (tag) {
+      tag.name = payload.name;
+      tag.color = payload.color ?? '';
+      tag.status = payload.status ?? tag.status;
+    }
+    return send(JSON.stringify(tag));
+  }
+  if (path.includes('/user-tags/') && request.method === 'DELETE') {
+    const id = decodeURIComponent(path.split('/').pop());
+    const index = userTags.findIndex((item) => item.id === id);
+    if (index >= 0) {
+      userTags.splice(index, 1);
+      for (let cursor = userTagAssignments.length - 1; cursor >= 0; cursor -= 1) {
+        if (userTagAssignments[cursor].tagId === id) {
+          userTagAssignments.splice(cursor, 1);
+        }
+      }
+    }
+    return send(null);
+  }
+  if (path.endsWith('/invitations')) {
+    if (request.method === 'GET') {
+      const page = Math.max(1, Number(url.searchParams.get('page') ?? 1));
+      const size = Math.max(1, Number(url.searchParams.get('size') ?? 20));
+      const status = (url.searchParams.get('status') ?? '').toUpperCase();
+      const email = (url.searchParams.get('email') ?? '').trim().toLowerCase();
+      const filtered = invitations
+        .filter(
+          (invitation) =>
+            (!status || invitation.status === status) &&
+            (!email || invitation.email.toLowerCase().includes(email))
+        )
+        .sort((left, right) => right.createdDate.localeCompare(left.createdDate));
+      const start = (page - 1) * size;
+      const rows = filtered.slice(start, start + size).map(invitationWithOrganization);
+      return send(
+        JSON.stringify({
+          page,
+          size,
+          total: filtered.length,
+          totalPage: Math.max(1, Math.ceil(filtered.length / size)),
+          rows
+        })
+      );
+    }
+    if (request.method === 'POST') {
+      const organization = organizations.find((item) => item.id === payload.orgId);
+      const invitation = {
+        id: `inv-${++invitationSequence}`,
+        email: String(payload.email ?? '').toLowerCase(),
+        orgId: payload.orgId,
+        status: 'PENDING',
+        expires: new Date(Date.now() + 72 * 3600 * 1000).toISOString(),
+        invitedBy: 'admin',
+        createdDate: new Date().toISOString(),
+        acceptedDate: null
+      };
+      invitations.push(invitation);
+      return send(
+        JSON.stringify({
+          ...invitation,
+          orgName: organization?.orgName ?? null,
+          token: `mock-invitation-token-${invitation.id}`
+        })
+      );
+    }
+  }
+  if (path.includes('/invitations/') && request.method === 'DELETE') {
+    const id = decodeURIComponent(path.split('/').pop());
+    const invitation = invitations.find((item) => item.id === id);
+    if (invitation) {
+      invitation.status = 'REVOKED';
+    }
+    return send(null);
+  }
   if (path.endsWith('/orgs/fetch')) {
     return send(envelope(organizationPage(url.searchParams)));
+  }
+  if (path.includes('/orgs/get/')) {
+    const id = decodeURIComponent(path.split('/').pop());
+    const organization = organizations.find((item) => item.id === id);
+    return organization
+      ? send(envelope(organization))
+      : send(failure('Organization was not found'));
   }
   if (path.endsWith('/orgs/tree')) {
     return send(envelope(organizationTree()));
@@ -3399,6 +3867,123 @@ const server = http.createServer(async (request, response) => {
       }
     }
     return send(envelope(null));
+  }
+  if (path.endsWith('/about') && request.method === 'GET') {
+    const features = [
+      ['users', 'identity'],
+      ['organizations', 'identity'],
+      ['groups', 'identity'],
+      ['user-tags', 'identity'],
+      ['invitations', 'identity'],
+      ['oauth-oidc', 'authentication'],
+      ['saml', 'authentication'],
+      ['wsfed', 'authentication'],
+      ['cas', 'authentication'],
+      ['jwt', 'authentication'],
+      ['upstream-idps', 'federation'],
+      ['social-login', 'federation'],
+      ['ldap', 'federation'],
+      ['scim', 'federation'],
+      ['rbac', 'authorization'],
+      ['policies', 'authorization'],
+      ['grants', 'authorization'],
+      ['access-reviews', 'authorization'],
+      ['mfa', 'security'],
+      ['passkeys', 'security'],
+      ['device-trust', 'security'],
+      ['face-verification', 'security'],
+      ['risk-rules', 'security'],
+      ['signing-keys', 'security'],
+      ['sessions', 'security'],
+      ['audit-events', 'operations'],
+      ['webhooks', 'operations'],
+      ['event-sourcing', 'operations'],
+      ['siem', 'operations'],
+      ['notifications', 'operations'],
+      ['migrations', 'operations'],
+      ['radius', 'operations'],
+      ['gdpr', 'operations'],
+      ['quick-actions', 'platform'],
+      ['app-catalog', 'platform']
+    ].map(([key, category]) => ({ key, category }));
+    return send(
+      envelope({
+        product: 'BrainID MGPT',
+        edition: 'Community Edition',
+        version: '0.1.0-alpha.1',
+        apiVersion: '/apis/brainid.tolim.cn/v1alpha1',
+        runtime: {
+          javaVersion: '25',
+          javaVendor: 'Mock Runtime',
+          springBootVersion: '4.2',
+          operatingSystem: 'mock'
+        },
+        features
+      })
+    );
+  }
+  if (path.endsWith('/quick-actions') && request.method === 'GET') {
+    const rows = [...quickActions].sort((left, right) => left.sortIndex - right.sortIndex);
+    return send(
+      envelope({
+        page: 1,
+        total: rows.length,
+        totalPage: 1,
+        records: rows.length,
+        rows
+      })
+    );
+  }
+  if (path.endsWith('/quick-actions') && request.method === 'POST') {
+    const created = {
+      id: `quick-${++quickActionSequence}`,
+      label: payload.label,
+      description: payload.description ?? null,
+      icon: payload.icon ?? null,
+      target: payload.target,
+      type: payload.type ?? 'INTERNAL',
+      sortIndex: quickActions.reduce((max, item) => Math.max(max, item.sortIndex), -1) + 1,
+      createdBy: 'demo',
+      createdDate: new Date().toISOString(),
+      modifiedBy: null,
+      modifiedDate: null
+    };
+    quickActions.push(created);
+    return send(envelope(created), 201);
+  }
+  const quickActionMatch = path.match(/\/quick-actions\/([^/]+)$/);
+  if (quickActionMatch && request.method === 'PUT') {
+    const id = decodeURIComponent(quickActionMatch[1]);
+    const index = quickActions.findIndex((item) => item.id === id);
+    if (index < 0) {
+      return send(
+        JSON.stringify({
+          type: 'about:blank',
+          title: 'Not Found',
+          status: 404,
+          detail: 'Quick action was not found',
+          code: 'QUICK_ACTION_NOT_FOUND',
+          traceId: 'mock-trace'
+        }),
+        404
+      );
+    }
+    quickActions[index] = {
+      ...quickActions[index],
+      ...payload,
+      id,
+      modifiedBy: 'demo',
+      modifiedDate: new Date().toISOString()
+    };
+    return send(envelope(quickActions[index]));
+  }
+  if (quickActionMatch && request.method === 'DELETE') {
+    const id = decodeURIComponent(quickActionMatch[1]);
+    const index = quickActions.findIndex((item) => item.id === id);
+    if (index >= 0) {
+      quickActions.splice(index, 1);
+    }
+    return send('', 204);
   }
   if (path.endsWith('/dashboard')) {
     const authorization = String(request.headers.authorization ?? '');

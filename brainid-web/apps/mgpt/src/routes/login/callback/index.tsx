@@ -7,5 +7,8 @@ export const loginCallbackRoute = createRoute({
   getParentRoute: () => rootRoute,
   path: '/login/callback',
   validateSearch: looseSearch,
-  component: lazyRouteComponent(() => import('../../../modules/login/callback'), 'LoginCallbackPage')
+  component: lazyRouteComponent(
+    () => import('../../../modules/login/callback'),
+    'LoginCallbackPage'
+  )
 });

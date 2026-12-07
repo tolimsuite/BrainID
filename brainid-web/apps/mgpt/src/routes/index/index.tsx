@@ -5,5 +5,5 @@ import { rootRoute } from '../root';
 export const indexRoute = createRoute({
   getParentRoute: () => rootRoute,
   path: '/',
-  component: () => <Navigate to="/dashboard" replace />
+  component: () => <Navigate to="/home/dashboard" replace />
 });

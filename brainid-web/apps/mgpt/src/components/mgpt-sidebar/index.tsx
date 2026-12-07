@@ -29,9 +29,9 @@ import {
   SidebarContent,
   SidebarFooter,
   SidebarGroup,
-  SidebarGroupLabel,
   SidebarHeader,
   SidebarMenu,
+  SidebarMenuAction,
   SidebarMenuButton,
   SidebarMenuItem,
   SidebarMenuSub,
@@ -64,10 +64,9 @@ function NavGroupItem({
   onNavigate: () => void;
 }) {
   const { t } = useI18n();
-  const isActive = item.items.some(
-    (child) => pathname === child.to || pathname.startsWith(`${child.to}/`)
-  );
+  const isActive = item.items.some((child) => pathname === child.to);
   const [open, setOpen] = useState(isActive);
+  const firstChild = item.items[0];
 
   useEffect(() => {
     if (isActive) {
@@ -75,41 +74,56 @@ function NavGroupItem({
     }
   }, [isActive]);
 
+  if (!firstChild) {
+    return null;
+  }
+
   const GroupIcon = item.icon;
 
   return (
-    <SidebarMenuItem>
-      <Collapsible open={open} onOpenChange={setOpen}>
-        <CollapsibleTrigger
-          render={<SidebarMenuButton className="group/trigger" tooltip={t(item.labelKey)} />}
-        >
-          <GroupIcon />
-          <span>{t(item.labelKey)}</span>
-          <ChevronRightIcon className="ml-auto transition-transform group-data-[state=open]/trigger:rotate-90" />
-        </CollapsibleTrigger>
-        <CollapsibleContent>
-          <SidebarMenuSub className="ml-0 border-l-0 px-1.5">
-            {item.items.map((child) => {
-              const ChildIcon = child.icon;
-              const childActive =
-                pathname === child.to || pathname.startsWith(`${child.to}/`);
-              return (
-                <SidebarMenuSubItem key={child.to}>
-                  <SidebarMenuSubButton
-                    render={<Link to={child.to} aria-current={childActive ? 'page' : undefined} />}
-                    isActive={childActive}
-                    onClick={onNavigate}
-                  >
-                    <ChildIcon />
-                    <span>{t(child.labelKey)}</span>
-                  </SidebarMenuSubButton>
-                </SidebarMenuSubItem>
-              );
-            })}
-          </SidebarMenuSub>
-        </CollapsibleContent>
-      </Collapsible>
-    </SidebarMenuItem>
+    <Collapsible open={open} onOpenChange={setOpen} render={<SidebarMenuItem />}>
+      <SidebarMenuButton
+        type="button"
+        isActive={isActive}
+        aria-expanded={open}
+        onClick={() => setOpen((current) => !current)}
+      >
+        <GroupIcon />
+        <span>{t(item.labelKey)}</span>
+      </SidebarMenuButton>
+      <CollapsibleTrigger
+        render={
+          <SidebarMenuAction className="transition-transform group-data-[open]/menu-item:rotate-90" />
+        }
+      >
+        <ChevronRightIcon />
+        <span className="sr-only">{t('nav.toggle')}</span>
+      </CollapsibleTrigger>
+      <CollapsibleContent>
+        <SidebarMenuSub>
+          {item.items.map((child) => {
+            const childActive = pathname === child.to;
+            return (
+              <SidebarMenuSubItem key={`${child.to}${child.hash ?? ''}`}>
+                <SidebarMenuSubButton
+                  render={
+                    <Link
+                      to={child.to}
+                      hash={child.hash}
+                      aria-current={childActive ? 'page' : undefined}
+                    />
+                  }
+                  isActive={childActive}
+                  onClick={onNavigate}
+                >
+                  <span>{t(child.labelKey)}</span>
+                </SidebarMenuSubButton>
+              </SidebarMenuSubItem>
+            );
+          })}
+        </SidebarMenuSub>
+      </CollapsibleContent>
+    </Collapsible>
   );
 }
 
@@ -133,7 +147,7 @@ export function MgptSidebar({
             <SidebarMenuItem>
               <SidebarMenuButton
                 size="lg"
-                render={<Link to="/dashboard" />}
+                render={<Link to="/home/dashboard" />}
                 onClick={() => setOpenMobile(false)}
               >
                 <Brand />
@@ -158,23 +172,16 @@ export function MgptSidebar({
       <SidebarContent>
         {NAV_SECTIONS.map((section) => (
           <SidebarGroup key={section.labelKey}>
-            <SidebarGroupLabel>{t(section.labelKey)}</SidebarGroupLabel>
             <SidebarMenu>
               {section.items.map((item) => {
                 if ('to' in item) {
                   const Icon = item.icon;
-                  const isActive = pathname === item.to || pathname.startsWith(`${item.to}/`);
+                  const isActive = pathname === item.to;
                   return (
                     <SidebarMenuItem key={item.to}>
                       <SidebarMenuButton
-                        render={
-                          <Link
-                            to={item.to}
-                            aria-current={isActive ? 'page' : undefined}
-                          />
-                        }
+                        render={<Link to={item.to} aria-current={isActive ? 'page' : undefined} />}
                         isActive={isActive}
-                        tooltip={t(item.labelKey)}
                         onClick={() => setOpenMobile(false)}
                       >
                         <Icon />
