@@ -1,12 +1,6 @@
 export type DecisionChoice = 'APPROVED' | 'DENIED';
 type ResultTone = 'success' | 'danger' | 'muted';
 
-export const TONE_CLASS: Record<ResultTone, string> = {
-  success: 'bg-emerald-500/10 text-emerald-600 dark:text-emerald-400',
-  danger: 'bg-destructive/10 text-destructive',
-  muted: 'bg-muted text-muted-foreground'
-};
-
 export function resultCopy(
   status: string,
   t: (key: string) => string

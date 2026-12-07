@@ -30,7 +30,7 @@ export function ProviderButtons({ buttons, loading, onSelect }: ProviderButtonsP
             className="size-10 rounded-xl"
           >
             {loading === item.provider ? (
-              <Loader2Icon className="size-4 animate-spin text-muted-foreground" />
+              <Loader2Icon className="size-4 animate-spin text-muted-foreground" aria-hidden />
             ) : item.icon ? (
               <img src={item.icon} alt="" className="size-6" />
             ) : (

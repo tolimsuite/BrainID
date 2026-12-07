@@ -36,7 +36,9 @@ export function QrPanel({ image, state, message, failed, onRefresh, children }: 
             className="absolute inset-0 flex flex-col items-center justify-center gap-2 rounded-xl bg-background/80 px-3 backdrop-blur-[1px]"
             from={{ opacity: 0, scale: 0.96 }}
           >
-            <p className="text-xs text-muted-foreground">{qrStatusText(state, message, t)}</p>
+            <p role="alert" className="text-xs text-muted-foreground">
+              {qrStatusText(state, message, t)}
+            </p>
             <Button type="button" size="sm" variant="brand" onClick={onRefresh}>
               {t('login.qrRefresh')}
             </Button>
@@ -45,7 +47,9 @@ export function QrPanel({ image, state, message, failed, onRefresh, children }: 
       </div>
 
       {!failed ? (
-        <p className="text-xs text-muted-foreground">{qrStatusText(state, message, t)}</p>
+        <p role="status" aria-live="polite" className="text-xs text-muted-foreground">
+          {qrStatusText(state, message, t)}
+        </p>
       ) : null}
 
       {children}

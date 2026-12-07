@@ -49,9 +49,10 @@ export function QrSuccessFallback({ branding }: BrandingProps) {
 
 type LoginLoadingFallbackProps = BrandingProps & {
   institution?: InstitutionSummary;
+  label?: string;
 };
 
-export function LoginLoadingFallback({ institution, branding }: LoginLoadingFallbackProps) {
+export function LoginLoadingFallback({ institution, branding, label }: LoginLoadingFallbackProps) {
   const { t } = useI18n();
 
   return (
@@ -59,7 +60,7 @@ export function LoginLoadingFallback({ institution, branding }: LoginLoadingFall
       <div className="grid gap-8 p-8 md:grid-cols-[200px_1fr]">
         <Skeleton className="hidden h-72 rounded-xl md:block" />
         <div className="space-y-4">
-          <p className="text-sm text-muted-foreground">{t('login.loading')}</p>
+          <p className="text-sm text-muted-foreground">{label ?? t('login.loading')}</p>
           <Skeleton className="h-9 w-full" />
           <Skeleton className="h-9 w-full" />
           <Skeleton className="h-9 w-full" />
