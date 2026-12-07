@@ -28,11 +28,10 @@ import {
 } from './components/login-fallbacks';
 import { socialProviders, TAB_ORDER } from './model';
 import { ProviderButtons } from './components/provider-buttons';
-import { QrPanel } from './components/qr-panel';
+import { QrLoginPanel } from './components/qr-login-panel';
 import { useLoginBranding } from './hooks/use-login-branding';
 import { useLoginForm } from './hooks/use-login-form';
 import { useLoginOptions } from './hooks/use-login-options';
-import { useQrLogin } from './hooks/use-qr-login';
 import { useSessionRestore } from './hooks/use-session-restore';
 
 const loginRouteApi = getRouteApi('/login');
@@ -82,7 +81,7 @@ export function LoginPage() {
   }, [magicConsumeTarget]);
 
   const handleLogin = useCallback(
-    (session: BrainIdSession, rememberMe: boolean) => {
+    (session: BrainIdSession, rememberMe = false) => {
       if ((session.twoFactor ?? 0) > 0) {
         setPendingMfa({
           token: session.accessToken,
@@ -97,19 +96,15 @@ export function LoginPage() {
     [finishLogin, navigate, setPendingMfa]
   );
 
-  useSessionRestore({
+  const { checking: restoring } = useSessionRestore({
     searchStr,
     blocked: Boolean(qrNotice) || Boolean(stepUpToken),
     stepUpToken,
-    stepUpTwoFactor
+    stepUpTwoFactor,
+    onSession: handleLogin
   });
 
   const qrEnabled = options?.qrEnabled === true;
-  const qr = useQrLogin({
-    enabled: qrEnabled,
-    notice: qrNotice,
-    onSession: (session) => void finishLogin(session)
-  });
 
   const form = useLoginForm({
     options,
@@ -155,8 +150,14 @@ export function LoginPage() {
     return <QrSuccessFallback branding={branding} />;
   }
 
-  if (loading) {
-    return <LoginLoadingFallback institution={options?.inst} branding={branding} />;
+  if (loading || restoring) {
+    return (
+      <LoginLoadingFallback
+        institution={options?.inst}
+        branding={branding}
+        label={loading ? undefined : t('login.restoring')}
+      />
+    );
   }
 
   const orgName = options?.inst?.frontTitle || options?.inst?.name || options?.inst?.fullName || '';
@@ -183,20 +184,14 @@ export function LoginPage() {
   );
 
   const qrPanel = (
-    <QrPanel
-      image={qr.image}
-      state={qr.state}
-      message={qr.message}
-      failed={qr.failed}
-      onRefresh={qr.refresh}
-    >
+    <QrLoginPanel notice={qrNotice} onSession={(session) => handleLogin(session, false)}>
       {socialButtons.length > 0 ? (
         <div className="w-full space-y-3 border-t pt-3">
           <p className="text-xs font-medium text-foreground">{t('login.otherMethods')}</p>
           {providerButtons}
         </div>
       ) : null}
-    </QrPanel>
+    </QrLoginPanel>
   );
 
   return (

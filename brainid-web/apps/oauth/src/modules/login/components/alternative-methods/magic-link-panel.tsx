@@ -3,9 +3,11 @@ import { useState, type FormEvent } from 'react';
 import { Button, Field, FieldGroup, toast } from '@brainid/share-ui';
 
 import { i18n, useI18n } from '../../../../i18n';
+import { FormAlert } from '../../../../components/form-alert';
 import { localizeError } from '../../../../utils/errors';
+import { trackLoginEvent } from '../../../../utils/metrics';
 import { requestMagicLink } from '../../../../utils/passwordless';
-import { AccountField, FormError, PanelHeader, useCooldown } from './shared';
+import { AccountField, PanelHeader, useCooldown } from './shared';
 
 export function MagicLinkPanel({ onBack }: { onBack: () => void }) {
   const { t } = useI18n();
@@ -31,10 +33,12 @@ export function MagicLinkPanel({ onBack }: { onBack: () => void }) {
     setError('');
     try {
       await requestMagicLink(value);
+      trackLoginEvent('passwordless_magic_sent');
       setSent(true);
       setCooldown(60);
       toast.success(i18n.t('login.magicSent'), { id: 'login-magic' });
     } catch (requestError) {
+      trackLoginEvent('passwordless_magic_failed');
       const message = localizeError(requestError, i18n.t('login.magicFailed'), (key) =>
         i18n.t(key)
       );
@@ -49,7 +53,7 @@ export function MagicLinkPanel({ onBack }: { onBack: () => void }) {
     <div className="mt-6 space-y-4">
       <PanelHeader title={t('login.magicTitle')} hint={t('login.magicHint')} onBack={onBack} />
       <form noValidate onSubmit={handleSubmit}>
-        {error ? <FormError message={error} /> : null}
+        {error ? <FormAlert message={error} className="mb-4" /> : null}
         <FieldGroup>
           <AccountField
             id="magic-account"

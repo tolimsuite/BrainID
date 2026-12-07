@@ -43,6 +43,7 @@
     "submit": "登录",
     "submitting": "登录中…",
     "loading": "正在加载登录配置…",
+    "restoring": "正在恢复登录状态…",
     "loadFailed": "无法加载登录配置，请稍后重试。",
     "captchaFailed": "验证码加载失败，请重试。",
     "failed": "登录失败，请检查账号或密码。",

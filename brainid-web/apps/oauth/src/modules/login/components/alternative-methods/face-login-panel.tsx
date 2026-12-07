@@ -13,13 +13,16 @@ import {
 import { ImageUpIcon } from 'lucide-react';
 
 import { i18n, useI18n } from '../../../../i18n';
+import { FormAlert } from '../../../../components/form-alert';
+import { brandInputClass } from '../../../../components/form-styles';
 import { localizeError } from '../../../../utils/errors';
+import { trackLoginEvent } from '../../../../utils/metrics';
 import {
   FACE_IMAGE_MAX_BYTES,
   faceImageBase64,
   verifyFaceLogin
 } from '../../../../utils/passwordless';
-import { FormError, PanelHeader } from './shared';
+import { PanelHeader } from './shared';
 
 type FaceLoginPanelProps = {
   onBack: () => void;
@@ -81,8 +84,10 @@ export function FaceLoginPanel({ onBack, onLogin }: FaceLoginPanelProps) {
     setError('');
     try {
       const session = await verifyFaceLogin(value, faceImageBase64(image));
+      trackLoginEvent('passwordless_face_succeeded');
       onLogin(session);
     } catch (verifyError) {
+      trackLoginEvent('passwordless_face_failed');
       const message = localizeError(verifyError, i18n.t('login.faceFailed'), (key) => i18n.t(key));
       setError(message);
       toast.error(message, { id: 'login-face', duration: 8000 });
@@ -95,7 +100,7 @@ export function FaceLoginPanel({ onBack, onLogin }: FaceLoginPanelProps) {
     <div className="mt-6 space-y-4">
       <PanelHeader title={t('login.faceTitle')} hint={t('login.faceHint')} onBack={onBack} />
       <form noValidate onSubmit={handleSubmit}>
-        {error ? <FormError message={error} /> : null}
+        {error ? <FormAlert message={error} className="mb-4" /> : null}
         <FieldGroup>
           <Field>
             <FieldLabel htmlFor="face-username">{t('login.faceUsername')}</FieldLabel>
@@ -104,7 +109,7 @@ export function FaceLoginPanel({ onBack, onLogin }: FaceLoginPanelProps) {
               name="username"
               type="text"
               autoComplete="username"
-              className="focus-visible:border-brand focus-visible:ring-brand/30"
+              className={brandInputClass}
               value={username}
               onChange={(event) => {
                 setUsername(event.target.value);

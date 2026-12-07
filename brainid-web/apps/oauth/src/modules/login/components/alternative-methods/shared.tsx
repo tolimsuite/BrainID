@@ -3,6 +3,7 @@ import { useEffect, useState } from 'react';
 import { Button, Field, FieldLabel, Input } from '@brainid/share-ui';
 import { ArrowLeftIcon } from 'lucide-react';
 
+import { brandInputClass } from '../../../../components/form-styles';
 import { useI18n } from '../../../../i18n';
 
 export function useCooldown() {
@@ -44,17 +45,6 @@ export function PanelHeader({
   );
 }
 
-export function FormError({ message }: { message: string }) {
-  return (
-    <div
-      role="alert"
-      className="mb-4 rounded-lg border border-destructive/30 bg-destructive/10 px-3 py-2 text-sm text-destructive"
-    >
-      {message}
-    </div>
-  );
-}
-
 export function AccountField({
   id,
   value,
@@ -75,7 +65,7 @@ export function AccountField({
         type="text"
         autoComplete="username"
         placeholder={t('login.emailOrUsernamePlaceholder')}
-        className="focus-visible:border-brand focus-visible:ring-brand/30"
+        className={brandInputClass}
         value={value}
         onChange={(event) => onChange(event.target.value)}
         required

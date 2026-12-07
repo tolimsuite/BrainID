@@ -12,6 +12,10 @@ export type SocialProvider = { provider: string; nameKey: string; icon?: string 
 export const TAB_ORDER: LoginTab[] = ['account', 'email', 'phone'];
 export const QR_FAILED_STATES = ['EXPIRED', 'FAILED', 'INVALID', 'UNAVAILABLE'];
 
+export function isLoginTab(value: string): value is LoginTab {
+  return value === 'account' || value === 'email' || value === 'phone';
+}
+
 const SOCIAL_PROVIDER_UI: Record<string, { nameKey: string; icon?: string }> = {
   wechatopen: { nameKey: 'login.providerWechatOpen' },
   wecom: { nameKey: 'login.providerWecom', icon: wecomIcon },
