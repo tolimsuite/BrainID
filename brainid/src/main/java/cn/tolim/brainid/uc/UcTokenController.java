@@ -37,9 +37,11 @@ public class UcTokenController {
     @GetMapping
     public UcTokenViews.TokenPage list(@RequestParam(defaultValue = "0") int page,
                                        @RequestParam(defaultValue = "20") int size,
+                                       @RequestParam(name = "q", required = false) String q,
+                                       @RequestParam(name = "status", required = false) String status,
                                        @CurrentUser UserInfo currentUser) {
         PersonalAccessTokenService.TokenPage tokens = tokenService.list(
-                currentUser.getInstId(), currentUser.getId(), page, size);
+                currentUser.getInstId(), currentUser.getId(), page, size, q, status);
         List<UcTokenViews.Token> items = tokens.items().stream()
                 .map(UcTokenController::view)
                 .toList();

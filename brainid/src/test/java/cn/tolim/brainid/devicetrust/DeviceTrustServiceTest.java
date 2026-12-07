@@ -1,5 +1,7 @@
 package cn.tolim.brainid.devicetrust;
 
+import cn.tolim.brainid.communal.authentication.core.session.Session;
+import cn.tolim.brainid.communal.authentication.core.session.SessionManager;
 import cn.tolim.brainid.communal.core.error.ConflictException;
 import cn.tolim.brainid.communal.core.error.NotFoundException;
 import cn.tolim.brainid.communal.core.error.ValidationException;
@@ -18,6 +20,8 @@ import java.util.Map;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.anyInt;
+import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.ArgumentMatchers.argThat;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.mock;
@@ -32,6 +36,7 @@ class DeviceTrustServiceTest {
     private TrustedDeviceRepository deviceRepository;
     private DevicePostureRepository postureRepository;
     private AuditEventPublisher auditEventPublisher;
+    private SessionManager sessionManager;
     private DeviceTrustService service;
     private UserInfo currentUser;
 
@@ -40,8 +45,9 @@ class DeviceTrustServiceTest {
         deviceRepository = mock(TrustedDeviceRepository.class);
         postureRepository = mock(DevicePostureRepository.class);
         auditEventPublisher = mock(AuditEventPublisher.class);
+        sessionManager = mock(SessionManager.class);
         service = new DeviceTrustService(deviceRepository, postureRepository,
-                auditEventPublisher, Clock.fixed(NOW, ZoneOffset.UTC));
+                auditEventPublisher, sessionManager, Clock.fixed(NOW, ZoneOffset.UTC));
         currentUser = new UserInfo();
         currentUser.setId("user-1");
         currentUser.setUsername("alice");
@@ -187,9 +193,9 @@ class DeviceTrustServiceTest {
 
     @Test
     void listReturnsOnlyTheSignedInUsersDevices() {
-        when(deviceRepository.pageByUser("inst-1", "user-1", 0, 20))
+        when(deviceRepository.pageByUser("inst-1", "user-1", null, null, 0, 20))
                 .thenReturn(List.of(device("row-1", "client-device-01", TrustState.TRUSTED)));
-        when(deviceRepository.countByUser("inst-1", "user-1")).thenReturn(1L);
+        when(deviceRepository.countByUser("inst-1", "user-1", null, null)).thenReturn(1L);
 
         DeviceTrustViews.DevicePage page = service.list(currentUser, null, null);
 
@@ -202,10 +208,71 @@ class DeviceTrustServiceTest {
 
     @Test
     void listCapsThePageSize() {
-        when(deviceRepository.pageByUser("inst-1", "user-1", 0, 100)).thenReturn(List.of());
-        when(deviceRepository.countByUser("inst-1", "user-1")).thenReturn(0L);
+        when(deviceRepository.pageByUser("inst-1", "user-1", null, null, 0, 100))
+                .thenReturn(List.of());
+        when(deviceRepository.countByUser("inst-1", "user-1", null, null)).thenReturn(0L);
 
         assertThat(service.list(currentUser, null, 500).size()).isEqualTo(100);
+    }
+
+    @Test
+    void listPassesTheTrimmedQueryAndParsedStateToTheRepository() {
+        when(deviceRepository.pageByUser("inst-1", "user-1", "mac", TrustState.TRUSTED, 20, 20))
+                .thenReturn(List.of(device("row-1", "client-device-01", TrustState.TRUSTED)));
+        when(deviceRepository.countByUser("inst-1", "user-1", "mac", TrustState.TRUSTED))
+                .thenReturn(21L);
+
+        DeviceTrustViews.DevicePage page = service.list(currentUser, 2, 20, "  mac  ", "trusted");
+
+        assertThat(page.page()).isEqualTo(2);
+        assertThat(page.total()).isEqualTo(21);
+        assertThat(page.rows()).extracting(DeviceTrustViews.Device::deviceId)
+                .containsExactly("client-device-01");
+    }
+
+    @Test
+    void listRejectsAnUnknownState() {
+        assertThatThrownBy(() -> service.list(currentUser, null, null, null, "lost"))
+                .isInstanceOf(ValidationException.class)
+                .hasFieldOrPropertyWithValue("code", "DEVICE_STATE_INVALID");
+        verify(deviceRepository, never()).pageByUser(anyString(), anyString(), any(), any(),
+                anyInt(), anyInt());
+    }
+
+    @Test
+    void listRejectsAnOverlongQuery() {
+        assertThatThrownBy(() -> service.list(currentUser, null, null, "x".repeat(101), null))
+                .isInstanceOf(ValidationException.class)
+                .hasFieldOrPropertyWithValue("code", "DEVICE_QUERY_TOO_LONG");
+        verify(deviceRepository, never()).countByUser(anyString(), anyString(), any(), any());
+    }
+
+    @Test
+    void revokeAllRevokesTheTrustedDevicesOfTheSignedInUserAndAuditsTheCount() {
+        when(deviceRepository.revokeAllTrusted("inst-1", "user-1", NOW)).thenReturn(3);
+
+        DeviceTrustViews.RevokedDevices revoked = service.revokeAll(currentUser);
+
+        assertThat(revoked.revoked()).isEqualTo(3);
+        verify(deviceRepository).revokeAllTrusted("inst-1", "user-1", NOW);
+        verify(auditEventPublisher).publish(eq("inst-1"), eq("org-1"), eq("user-1"),
+                eq("alice"), eq("DEVICE_TRUST_REVOKED_ALL"), eq("trusted_device"),
+                eq("user-1"), eq(Map.of("revoked", 3, "sessionsTerminated", 0)));
+    }
+
+    @Test
+    void revokeAllTerminatesEveryActiveSession() {
+        when(deviceRepository.revokeAllTrusted("inst-1", "user-1", NOW)).thenReturn(1);
+        when(sessionManager.activeSessions("user-1")).thenReturn(
+                List.of(new Session("session-1"), new Session("session-2")));
+
+        service.revokeAll(currentUser);
+
+        verify(sessionManager).terminate("session-1", "user-1", "alice");
+        verify(sessionManager).terminate("session-2", "user-1", "alice");
+        verify(auditEventPublisher).publish(eq("inst-1"), eq("org-1"), eq("user-1"),
+                eq("alice"), eq("DEVICE_TRUST_REVOKED_ALL"), eq("trusted_device"),
+                eq("user-1"), eq(Map.of("revoked", 1, "sessionsTerminated", 2)));
     }
 
     @Test

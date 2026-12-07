@@ -25,6 +25,7 @@ import java.util.List;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.anyInt;
 import static org.mockito.ArgumentMatchers.argThat;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.mock;
@@ -125,17 +126,54 @@ class UcPrivacyServiceTest {
 
     @Test
     void requestsListsOnlyTheCurrentUserHistory() {
-        when(gdprRequestStore.pageByUser("inst-1", "user-1", 0, 20))
+        when(gdprRequestStore.page("inst-1", "user-1", null, null, null, 0, 20))
                 .thenReturn(List.of(request(GdprRequestType.EXPORT, "user-1")));
-        when(gdprRequestStore.countByUser("inst-1", "user-1")).thenReturn(1L);
+        when(gdprRequestStore.count("inst-1", "user-1", null, null, null)).thenReturn(1L);
 
-        UcPrivacyViews.RequestPage page = service.requests(null, null, currentUser);
+        UcPrivacyViews.RequestPage page = service.requests(null, null, null, null, currentUser);
 
         assertThat(page.rows()).extracting(UcPrivacyViews.RequestView::id)
                 .containsExactly("request-1");
         assertThat(page.total()).isEqualTo(1L);
         assertThat(page.page()).isEqualTo(1);
         assertThat(page.size()).isEqualTo(20);
+        verify(gdprRequestStore).page("inst-1", "user-1", null, null, null, 0, 20);
+        verify(gdprRequestStore).count("inst-1", "user-1", null, null, null);
+    }
+
+    @Test
+    void requestsFiltersByTrimmedTypeAndParsedStatusWithinTheCurrentUser() {
+        when(gdprRequestStore.page("inst-1", "user-1", GdprRequestType.DELETE,
+                GdprRequestStatus.COMPLETED, null, 0, 20)).thenReturn(List.of());
+        when(gdprRequestStore.count("inst-1", "user-1", GdprRequestType.DELETE,
+                GdprRequestStatus.COMPLETED, null)).thenReturn(0L);
+
+        UcPrivacyViews.RequestPage page = service.requests(1, 20, " delete ", "completed",
+                currentUser);
+
+        assertThat(page.rows()).isEmpty();
+        assertThat(page.total()).isZero();
+        verify(gdprRequestStore).page("inst-1", "user-1", GdprRequestType.DELETE,
+                GdprRequestStatus.COMPLETED, null, 0, 20);
+        verify(gdprRequestStore).count("inst-1", "user-1", GdprRequestType.DELETE,
+                GdprRequestStatus.COMPLETED, null);
+    }
+
+    @Test
+    void requestsRejectsAnUnknownType() {
+        assertThatThrownBy(() -> service.requests(null, null, "ERASE", null, currentUser))
+                .isInstanceOf(ValidationException.class)
+                .hasFieldOrPropertyWithValue("code", "GDPR_REQUEST_TYPE_INVALID");
+        verify(gdprRequestStore, never()).page(any(), any(), any(), any(), any(), anyInt(),
+                anyInt());
+    }
+
+    @Test
+    void requestsRejectsAnUnknownStatus() {
+        assertThatThrownBy(() -> service.requests(null, null, null, "ARCHIVED", currentUser))
+                .isInstanceOf(ValidationException.class)
+                .hasFieldOrPropertyWithValue("code", "GDPR_REQUEST_STATUS_INVALID");
+        verify(gdprRequestStore, never()).count(any(), any(), any(), any(), any());
     }
 
     @Test

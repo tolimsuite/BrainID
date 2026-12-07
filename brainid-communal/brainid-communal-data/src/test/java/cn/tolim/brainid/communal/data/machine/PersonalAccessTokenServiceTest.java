@@ -91,10 +91,12 @@ class PersonalAccessTokenServiceTest {
 
     @Test
     void listClampsPageParametersAndPassesTheWindowToTheRepository() {
-        when(repository.countByUser(INST_ID, USER_ID)).thenReturn(250L);
-        when(repository.pageByUser(anyString(), anyString(), any(Integer.class), any(Integer.class)))
+        when(repository.countByUser(INST_ID, USER_ID, null, null)).thenReturn(250L);
+        when(repository.pageByUser(INST_ID, USER_ID, null, null, 200, 100))
                 .thenReturn(List.of(token("hash", PersonalAccessTokenStatus.ACTIVE,
                         NOW.plusSeconds(60), null)));
+        when(repository.pageByUser(INST_ID, USER_ID, null, null, 0, 1))
+                .thenReturn(List.of());
 
         PersonalAccessTokenService.TokenPage page = service.list(INST_ID, USER_ID, 2, 500);
         PersonalAccessTokenService.TokenPage firstPage = service.list(INST_ID, USER_ID, -3, 0);
@@ -105,8 +107,51 @@ class PersonalAccessTokenServiceTest {
         assertThat(page.items()).hasSize(1);
         assertThat(firstPage.page()).isZero();
         assertThat(firstPage.size()).isEqualTo(1);
-        verify(repository).pageByUser(INST_ID, USER_ID, 200, 100);
-        verify(repository).pageByUser(INST_ID, USER_ID, 0, 1);
+        verify(repository).pageByUser(INST_ID, USER_ID, null, null, 200, 100);
+        verify(repository).pageByUser(INST_ID, USER_ID, null, null, 0, 1);
+    }
+
+    @Test
+    void listPassesTheTrimmedQueryAndParsedStatusToTheRepository() {
+        when(repository.countByUser(INST_ID, USER_ID, "ci", PersonalAccessTokenStatus.REVOKED))
+                .thenReturn(1L);
+        when(repository.pageByUser(INST_ID, USER_ID, "ci", PersonalAccessTokenStatus.REVOKED,
+                0, 20)).thenReturn(List.of(token("hash", PersonalAccessTokenStatus.REVOKED,
+                NOW.plusSeconds(60), null)));
+
+        PersonalAccessTokenService.TokenPage page = service.list(INST_ID, USER_ID, 0, 20,
+                "  ci  ", " revoked ");
+
+        assertThat(page.total()).isEqualTo(1);
+        assertThat(page.items()).hasSize(1);
+        verify(repository).countByUser(INST_ID, USER_ID, "ci",
+                PersonalAccessTokenStatus.REVOKED);
+        verify(repository).pageByUser(INST_ID, USER_ID, "ci",
+                PersonalAccessTokenStatus.REVOKED, 0, 20);
+    }
+
+    @Test
+    void listTreatsBlankFiltersAsAbsent() {
+        service.list(INST_ID, USER_ID, 0, 20, "   ", "");
+
+        verify(repository).countByUser(INST_ID, USER_ID, null, null);
+        verify(repository).pageByUser(INST_ID, USER_ID, null, null, 0, 20);
+    }
+
+    @Test
+    void listRejectsAnUnknownStatus() {
+        assertThatThrownBy(() -> service.list(INST_ID, USER_ID, 0, 20, null, "expired"))
+                .isInstanceOf(ValidationException.class)
+                .hasFieldOrPropertyWithValue("code", "TOKEN_STATUS_INVALID");
+        verify(repository, never()).countByUser(anyString(), anyString(), any(), any());
+    }
+
+    @Test
+    void listRejectsAnOverlongQuery() {
+        assertThatThrownBy(() -> service.list(INST_ID, USER_ID, 0, 20, "x".repeat(101), null))
+                .isInstanceOf(ValidationException.class)
+                .hasFieldOrPropertyWithValue("code", "TOKEN_QUERY_TOO_LONG");
+        verify(repository, never()).countByUser(anyString(), anyString(), any(), any());
     }
 
     @Test

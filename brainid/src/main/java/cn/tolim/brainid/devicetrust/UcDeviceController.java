@@ -30,8 +30,16 @@ public class UcDeviceController {
     public DeviceTrustViews.DevicePage list(
             @RequestParam(name = "page", required = false) Integer page,
             @RequestParam(name = "size", required = false) Integer size,
+            @RequestParam(name = "q", required = false) String q,
+            @RequestParam(name = "state", required = false) String state,
             @CurrentUser UserInfo currentUser) {
-        return service.list(currentUser, page, size);
+        return service.list(currentUser, page, size, q, state);
+    }
+
+    @Operation(summary = "撤销全部受信设备", operationId = "ucDeviceRevokeAll")
+    @PostMapping("/revoke-all")
+    public DeviceTrustViews.RevokedDevices revokeAll(@CurrentUser UserInfo currentUser) {
+        return service.revokeAll(currentUser);
     }
 
     @Operation(summary = "撤销受信设备", operationId = "ucDeviceRevoke")

@@ -20,7 +20,14 @@ public interface TrustedDeviceRepository {
 
     void revoke(String instId, String userId, String id, Instant revokedDate);
 
+    int revokeAllTrusted(String instId, String userId, Instant revokedDate);
+
     List<TrustedDevice> pageByUser(String instId, String userId, int offset, int limit);
 
     long countByUser(String instId, String userId);
+
+    List<TrustedDevice> pageByUser(String instId, String userId, String query, TrustState state,
+                                   int offset, int limit);
+
+    long countByUser(String instId, String userId, String query, TrustState state);
 }

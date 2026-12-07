@@ -52,8 +52,10 @@ public class UcPrivacyController {
     public UcPrivacyViews.RequestPage requests(
             @RequestParam(name = "page", required = false) Integer page,
             @RequestParam(name = "size", required = false) Integer size,
+            @RequestParam(name = "type", required = false) String type,
+            @RequestParam(name = "status", required = false) String status,
             @CurrentUser UserInfo currentUser) {
-        return service.requests(page, size, currentUser);
+        return service.requests(page, size, type, status, currentUser);
     }
 
     @Operation(summary = "查询隐私数据主体请求详情")

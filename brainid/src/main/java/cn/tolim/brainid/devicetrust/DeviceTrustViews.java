@@ -43,4 +43,7 @@ public final class DeviceTrustViews {
             long total,
             List<Device> rows) {
     }
+
+    public record RevokedDevices(int revoked) {
+    }
 }
