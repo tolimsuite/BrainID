@@ -57,7 +57,9 @@ describe('useContactChange', () => {
     });
 
     expect(accepted).toBe(false);
-    expect(result.current.formError).toBe('profile.passwordRequired');
+    expect(mocks.toastError).toHaveBeenCalledWith('profile.passwordRequired', {
+      id: 'profile-contact-email'
+    });
     expect(result.current.step).toBe('request');
     expect(sendEmailChange).not.toHaveBeenCalled();
   });
@@ -75,7 +77,9 @@ describe('useContactChange', () => {
     });
 
     expect(accepted).toBe(false);
-    expect(result.current.formError).toBe('common.required');
+    expect(mocks.toastError).toHaveBeenCalledWith('common.required', {
+      id: 'profile-contact-email'
+    });
     expect(sendEmailChange).not.toHaveBeenCalled();
   });
 
@@ -93,7 +97,9 @@ describe('useContactChange', () => {
     });
 
     expect(accepted).toBe(false);
-    expect(result.current.formError).toBe('profile.emailInvalid');
+    expect(mocks.toastError).toHaveBeenCalledWith('profile.emailInvalid', {
+      id: 'profile-contact-email'
+    });
     expect(sendEmailChange).not.toHaveBeenCalled();
   });
 
@@ -111,7 +117,9 @@ describe('useContactChange', () => {
     });
 
     expect(accepted).toBe(false);
-    expect(result.current.formError).toBe('profile.mobileInvalid');
+    expect(mocks.toastError).toHaveBeenCalledWith('profile.mobileInvalid', {
+      id: 'profile-contact-mobile'
+    });
     expect(sendMobileChange).not.toHaveBeenCalled();
   });
 
@@ -138,7 +146,6 @@ describe('useContactChange', () => {
     expect(result.current.step).toBe('confirm');
     expect(result.current.destination).toBe('new@example.com');
     expect(result.current.countdown).toBe(30);
-    expect(result.current.formError).toBe('');
     expect(mocks.t).toHaveBeenCalledWith('profile.codeSent', { destination: 'new@example.com' });
     expect(mocks.toastSuccess).toHaveBeenCalledWith('profile.codeSent', {
       id: 'profile-contact-email'
@@ -264,7 +271,6 @@ describe('useContactChange', () => {
     expect(confirmEmailChange).toHaveBeenCalledTimes(1);
     expect(confirmEmailChange).toHaveBeenCalledWith('new@example.com', '123456', 'secret');
     expect(updated).toEqual({ email: 'new@example.com' });
-    expect(result.current.formError).toBe('');
     expect(result.current.confirming).toBe(false);
     expect(mocks.toastSuccess).toHaveBeenCalledWith('profile.contactChanged', {
       id: 'profile-contact-email'
@@ -309,7 +315,9 @@ describe('useContactChange', () => {
     });
 
     expect(updated).toBeNull();
-    expect(result.current.formError).toBe('profile.codeRequired');
+    expect(mocks.toastError).toHaveBeenCalledWith('profile.codeRequired', {
+      id: 'profile-contact-email'
+    });
     expect(confirmEmailChange).not.toHaveBeenCalled();
   });
 
@@ -331,7 +339,10 @@ describe('useContactChange', () => {
     });
 
     expect(accepted).toBe(false);
-    expect(result.current.formError).toBe('Email already registered');
+    expect(mocks.toastError).toHaveBeenCalledWith('Email already registered', {
+      id: 'profile-contact-email',
+      duration: 8000
+    });
     expect(result.current.step).toBe('request');
     expect(result.current.sending).toBe(false);
     expect(mocks.toastSuccess).not.toHaveBeenCalled();
@@ -350,7 +361,10 @@ describe('useContactChange', () => {
       await result.current.requestCode();
     });
 
-    expect(result.current.formError).toBe('profile.contactChangeFailed');
+    expect(mocks.toastError).toHaveBeenCalledWith('profile.contactChangeFailed', {
+      id: 'profile-contact-email',
+      duration: 8000
+    });
   });
 
   it('shows the API problem message when confirmation fails', async () => {
@@ -369,7 +383,10 @@ describe('useContactChange', () => {
     });
 
     expect(updated).toBeNull();
-    expect(result.current.formError).toBe('Code expired');
+    expect(mocks.toastError).toHaveBeenCalledWith('Code expired', {
+      id: 'profile-contact-email',
+      duration: 8000
+    });
     expect(result.current.confirming).toBe(false);
     expect(mocks.toastSuccess).not.toHaveBeenCalled();
   });
@@ -400,6 +417,5 @@ describe('useContactChange', () => {
     expect(result.current.code).toBe('');
     expect(result.current.destination).toBe('');
     expect(result.current.countdown).toBe(0);
-    expect(result.current.formError).toBe('');
   });
 });

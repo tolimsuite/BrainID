@@ -7,7 +7,6 @@ import {
   PasswordInput
 } from '@brainid/share-ui';
 
-import { FormAlert } from '../../../components/form-alert';
 import { brandInputClass } from '../../../components/form-styles';
 import { useI18n } from '../../../i18n';
 import type { PasswordFormController } from '../hooks/use-password-change';
@@ -23,17 +22,14 @@ export function PasswordForm({ form }: PasswordFormProps) {
     newPassword,
     confirmPassword,
     saving,
-    formError,
     setOldPassword,
     setNewPassword,
     setConfirmPassword,
-    setFormError,
     submit
   } = form;
 
   return (
     <form onSubmit={submit} className="space-y-6">
-      {formError ? <FormAlert message={formError} /> : null}
       <FieldGroup className="max-w-md space-y-4">
         <Field>
           <FieldLabel htmlFor="password-old">{t('password.oldPassword')}</FieldLabel>
@@ -44,10 +40,7 @@ export function PasswordForm({ form }: PasswordFormProps) {
             showPasswordLabel={t('password.showPassword')}
             hidePasswordLabel={t('password.hidePassword')}
             value={oldPassword}
-            onChange={(event) => {
-              setOldPassword(event.target.value);
-              setFormError('');
-            }}
+            onChange={(event) => setOldPassword(event.target.value)}
             required
           />
         </Field>
@@ -60,10 +53,7 @@ export function PasswordForm({ form }: PasswordFormProps) {
             showPasswordLabel={t('password.showPassword')}
             hidePasswordLabel={t('password.hidePassword')}
             value={newPassword}
-            onChange={(event) => {
-              setNewPassword(event.target.value);
-              setFormError('');
-            }}
+            onChange={(event) => setNewPassword(event.target.value)}
             required
             minLength={8}
           />
@@ -78,10 +68,7 @@ export function PasswordForm({ form }: PasswordFormProps) {
             showPasswordLabel={t('password.showPassword')}
             hidePasswordLabel={t('password.hidePassword')}
             value={confirmPassword}
-            onChange={(event) => {
-              setConfirmPassword(event.target.value);
-              setFormError('');
-            }}
+            onChange={(event) => setConfirmPassword(event.target.value)}
             required
             minLength={8}
           />

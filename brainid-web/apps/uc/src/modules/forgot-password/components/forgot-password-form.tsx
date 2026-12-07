@@ -2,7 +2,6 @@ import { Link } from '@tanstack/react-router';
 
 import { Button, Field, FieldGroup, FieldLabel, Input, PasswordInput } from '@brainid/share-ui';
 
-import { FormAlert } from '../../../components/form-alert';
 import { brandInputClass } from '../../../components/form-styles';
 import { useI18n } from '../../../i18n';
 import type { ForgotPasswordController } from '../hooks/use-forgot-password';
@@ -21,19 +20,16 @@ export function ForgotPasswordForm({ form }: ForgotPasswordFormProps) {
     sending,
     submitting,
     countdown,
-    formError,
     setAccount,
     setCode,
     setPassword,
     setConfirmPassword,
-    setFormError,
     sendCode,
     submit
   } = form;
 
   return (
     <form onSubmit={submit} className="w-full space-y-4 text-left">
-      {formError ? <FormAlert message={formError} /> : null}
       <FieldGroup className="space-y-4">
         <Field>
           <FieldLabel htmlFor="forgot-account">{t('forgot.account')}</FieldLabel>
@@ -77,10 +73,7 @@ export function ForgotPasswordForm({ form }: ForgotPasswordFormProps) {
             showPasswordLabel={t('password.showPassword')}
             hidePasswordLabel={t('password.hidePassword')}
             value={password}
-            onChange={(event) => {
-              setPassword(event.target.value);
-              setFormError('');
-            }}
+            onChange={(event) => setPassword(event.target.value)}
             required
             minLength={8}
           />
@@ -94,10 +87,7 @@ export function ForgotPasswordForm({ form }: ForgotPasswordFormProps) {
             showPasswordLabel={t('password.showPassword')}
             hidePasswordLabel={t('password.hidePassword')}
             value={confirmPassword}
-            onChange={(event) => {
-              setConfirmPassword(event.target.value);
-              setFormError('');
-            }}
+            onChange={(event) => setConfirmPassword(event.target.value)}
             required
             minLength={8}
           />

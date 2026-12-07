@@ -73,7 +73,7 @@ export function PrivacyRequestsCard({
         {loadFailed ? (
           <div
             role="alert"
-            className="flex flex-col items-start gap-3 rounded-lg border border-destructive/30 bg-destructive/10 p-4 text-sm text-destructive sm:flex-row sm:items-center sm:justify-between"
+            className="flex flex-col items-start gap-3 text-sm text-muted-foreground sm:flex-row sm:items-center sm:justify-between"
           >
             <span>{t('privacy.loadFailed')}</span>
             <Button type="button" variant="outline" size="sm" onClick={onRetry}>

@@ -7,7 +7,6 @@ import {
   PasswordInput
 } from '@brainid/share-ui';
 
-import { FormAlert } from '../../../components/form-alert';
 import { brandInputClass } from '../../../components/form-styles';
 import { useI18n } from '../../../i18n';
 import type { AppPasswordStatus } from '../../../utils/uc-api';
@@ -19,11 +18,10 @@ type AppPasswordFormProps = {
 
 export function AppPasswordForm({ applyStatus }: AppPasswordFormProps) {
   const { t } = useI18n();
-  const { form, formError, saving, update, submit } = useAppPasswordForm({ applyStatus });
+  const { form, saving, update, submit } = useAppPasswordForm({ applyStatus });
 
   return (
     <form onSubmit={submit} className="space-y-4" aria-busy={saving}>
-      {formError ? <FormAlert message={formError} /> : null}
       <FieldGroup className="max-w-md gap-4">
         <Field>
           <FieldLabel htmlFor="app-password-old">{t('appPassword.oldPassword')}</FieldLabel>

@@ -1,15 +1,18 @@
-import { Button } from '@brainid/share-ui';
+import { useEffect } from 'react';
+
+import { Button, toast } from '@brainid/share-ui';
 
 import { useI18n } from '../../../i18n';
 
 export function ApprovalMissing() {
   const { t } = useI18n();
 
+  useEffect(() => {
+    toast.error(t('approval.missingRequest'), { id: 'approval-missing', duration: 8000 });
+  }, []);
+
   return (
-    <div
-      role="alert"
-      className="space-y-3 rounded-lg border border-destructive/30 bg-destructive/10 p-4 text-sm text-destructive"
-    >
+    <div role="alert" className="space-y-3 text-sm text-muted-foreground">
       <p>{t('approval.missingRequest')}</p>
       <Button type="button" variant="outline" size="sm" onClick={() => window.location.assign('/')}>
         {t('error.back')}
@@ -28,7 +31,7 @@ export function ApprovalLoadError({ onRetry }: ApprovalLoadErrorProps) {
   return (
     <div
       role="alert"
-      className="flex flex-col items-start gap-3 rounded-lg border border-destructive/30 bg-destructive/10 p-4 text-sm text-destructive sm:flex-row sm:items-center sm:justify-between"
+      className="flex flex-col items-start gap-3 text-sm text-muted-foreground sm:flex-row sm:items-center sm:justify-between"
     >
       <span>{t('approval.loadFailed')}</span>
       <Button type="button" variant="outline" size="sm" onClick={onRetry}>
