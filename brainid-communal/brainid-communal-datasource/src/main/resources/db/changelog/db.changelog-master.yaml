@@ -183,3 +183,13 @@ databaseChangeLog:
             relativeToChangelogFile: true
             splitStatements: true
             endDelimiter: ;
+
+  - changeSet:
+      id: "2"
+      author: brainid
+      changes:
+        - sqlFile:
+            path: sql/36-quick-actions.sql
+            relativeToChangelogFile: true
+            splitStatements: true
+            endDelimiter: ;
