@@ -36,7 +36,7 @@ include 'api-docs'
 include 'brainid-mgpt'
 include 'brainid-openapi'
 include 'brainid-gateway'
-include 'brainid'
+include 'brainid-oauth'
 
 include 'brainid-platform:brainid-platform-sdk-oauth'
 include 'brainid-platform:brainid-platform-sdk-spring'

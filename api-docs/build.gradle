@@ -8,7 +8,7 @@ def docsDir = layout.projectDirectory.dir('openapi/v3_0')
 def document = docsDir.file('apis_api_v1alpha1.json')
 def apiPrefix = '/apis/brainid.tolim.cn/v1alpha1'
 def mgptFragment = project(':brainid-mgpt').layout.buildDirectory.file('api-docs/mgpt.json')
-def oauthFragment = project(':brainid').layout.buildDirectory.file('api-docs/oauth.json')
+def oauthFragment = project(':brainid-oauth').layout.buildDirectory.file('api-docs/oauth.json')
 def openapiFragment = project(':brainid-openapi').layout.buildDirectory.file('api-docs/openapi.json')
 
 dependencies {
@@ -22,7 +22,7 @@ dependencies {
 tasks.register('generateOpenApiDocs', JavaExec) {
     group = 'documentation'
     description = 'Generate the merged OpenAPI document from the management, OAuth and Open API applications.'
-    dependsOn ':brainid-mgpt:generateOpenApiDocs', ':brainid:generateOpenApiDocs', ':brainid-openapi:generateOpenApiDocs'
+    dependsOn ':brainid-mgpt:generateOpenApiDocs', ':brainid-oauth:generateOpenApiDocs', ':brainid-openapi:generateOpenApiDocs'
     classpath = sourceSets.main.runtimeClasspath
     mainClass = 'cn.tolim.brainid.apidocs.OpenApiDocumentMerger'
     inputs.files(mgptFragment, oauthFragment, openapiFragment)
