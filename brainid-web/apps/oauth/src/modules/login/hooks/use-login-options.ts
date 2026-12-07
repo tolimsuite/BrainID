@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 
 import type { BrainIdLoginOptions } from '@brainid/authentication';
 import { toast } from '@brainid/share-ui';
@@ -6,6 +6,7 @@ import { toast } from '@brainid/share-ui';
 import { i18n } from '../../../i18n';
 import { authClient } from '../../../utils/client';
 import { describeError } from '../../../utils/errors';
+import { trackLoginEvent } from '../../../utils/metrics';
 import { captchaEnabled, toCaptchaSource } from '../model';
 
 export function useLoginOptions() {
@@ -15,6 +16,9 @@ export function useLoginOptions() {
   const [reloadNonce, setReloadNonce] = useState(0);
   const [captchaImage, setCaptchaImage] = useState('');
   const [captchaState, setCaptchaState] = useState('');
+  const loadCaptchaRef = useRef<((current: BrainIdLoginOptions | null) => Promise<void>) | null>(
+    null
+  );
 
   const loadCaptcha = useCallback(async (current: BrainIdLoginOptions | null) => {
     if (!current || !captchaEnabled(current)) {
@@ -25,22 +29,42 @@ export function useLoginOptions() {
       setCaptchaImage(toCaptchaSource(image.image));
       setCaptchaState(image.state ?? current.state ?? '');
     } catch (captchaError) {
-      toast.error(describeError(captchaError, i18n.t('login.captchaFailed')), {
-        id: 'login-captcha'
+      setCaptchaImage('');
+      setCaptchaState(current.state ?? '');
+      trackLoginEvent('captcha_failed');
+      const message = describeError(captchaError, i18n.t('login.captchaFailed'));
+      toast.error(message, {
+        id: 'login-captcha',
+        action: {
+          label: i18n.t('common.retry'),
+          onClick: () => {
+            toast.dismiss('login-captcha');
+            void loadCaptchaRef.current?.(current);
+          }
+        }
       });
     }
   }, []);
 
+  loadCaptchaRef.current = loadCaptcha;
+
   const loadOptions = useCallback(async () => {
     setLoading(true);
     setOptionsFailed(false);
+    const startedAt = performance.now();
     try {
       const next = await authClient.loginOptions();
       setOptions(next);
       setCaptchaState(next.state ?? '');
       await loadCaptcha(next);
+      trackLoginEvent('login_options_loaded', {
+        durationMs: Math.round(performance.now() - startedAt)
+      });
     } catch (optionsError) {
       setOptionsFailed(true);
+      trackLoginEvent('login_options_failed', {
+        durationMs: Math.round(performance.now() - startedAt)
+      });
       const title = i18n.t('login.loadFailed');
       const description = describeError(optionsError, title);
       toast.error(title, {

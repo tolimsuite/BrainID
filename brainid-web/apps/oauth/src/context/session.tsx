@@ -1,6 +1,16 @@
-import { createContext, useContext, useMemo, useState, type ReactNode } from 'react';
+import {
+  createContext,
+  useContext,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+  type ReactNode
+} from 'react';
 
 import type { BrainIdSession } from '@brainid/authentication';
+
+import { authClient } from '../utils/client';
 
 export type PendingMfa = {
   token: string;
@@ -9,6 +19,7 @@ export type PendingMfa = {
 };
 
 const PENDING_MFA_KEY = 'brainid.oauth.pending-mfa';
+const SESSION_SYNC_CHANNEL = 'brainid.oauth.session';
 
 function readPendingMfa(): PendingMfa | null {
   try {
@@ -55,6 +66,30 @@ const SessionContext = createContext<SessionContextValue | null>(null);
 export function SessionProvider({ children }: { children: ReactNode }) {
   const [session, setSessionState] = useState<BrainIdSession | null>(null);
   const [pendingMfa, setPendingMfaState] = useState<PendingMfa | null>(readPendingMfa);
+  const channelRef = useRef<BroadcastChannel | null>(null);
+
+  useEffect(() => {
+    if (typeof BroadcastChannel === 'undefined') {
+      return undefined;
+    }
+    const channel = new BroadcastChannel(SESSION_SYNC_CHANNEL);
+    channel.onmessage = (event) => {
+      if (event.data !== 'cleared') {
+        return;
+      }
+      authClient.clear();
+      setSessionState(null);
+      setPendingMfaState(null);
+      writePendingMfa(null);
+    };
+    channelRef.current = channel;
+    return () => {
+      channel.close();
+      if (channelRef.current === channel) {
+        channelRef.current = null;
+      }
+    };
+  }, []);
 
   const value = useMemo<SessionContextValue>(
     () => ({
@@ -70,9 +105,11 @@ export function SessionProvider({ children }: { children: ReactNode }) {
         writePendingMfa(next);
       },
       clear: () => {
+        authClient.clear();
         setSessionState(null);
         setPendingMfaState(null);
         writePendingMfa(null);
+        channelRef.current?.postMessage('cleared');
       }
     }),
     [session, pendingMfa]

@@ -3,11 +3,11 @@ import { Navigate, useNavigate, useRouterState } from '@tanstack/react-router';
 import { Button } from '@brainid/share-ui';
 import { ShieldCheckIcon } from 'lucide-react';
 
+import { AuthPageHeader } from '../../components/auth-page-header';
 import { OAuthShell } from '../../components/oauth-shell';
 import { useSession } from '../../context/session';
 import { useFinishLogin } from '../../hooks/use-finish-login';
 import { useI18n } from '../../i18n';
-import { authClient } from '../../utils/client';
 import { MfaForm } from './components/mfa-form';
 import { methodMessage } from './model';
 
@@ -25,15 +25,11 @@ export function MfaPage() {
   return (
     <OAuthShell>
       <div className="space-y-6">
-        <div className="flex flex-col items-center gap-3 text-center">
-          <span className="grid size-12 place-items-center rounded-2xl bg-brand-soft text-brand">
-            <ShieldCheckIcon className="size-6" />
-          </span>
-          <div className="space-y-1">
-            <h1 className="text-xl font-semibold">{t('mfa.title')}</h1>
-            <p className="text-sm text-muted-foreground">{t('mfa.subtitle')}</p>
-          </div>
-        </div>
+        <AuthPageHeader
+          icon={<ShieldCheckIcon className="size-6" />}
+          title={t('mfa.title')}
+          description={t('mfa.subtitle')}
+        />
 
         <div className="space-y-1 rounded-lg bg-muted px-3 py-2 text-center">
           <p className="text-sm text-muted-foreground">{methodMessage(pendingMfa.twoFactor, t)}</p>
@@ -47,7 +43,6 @@ export function MfaPage() {
           variant="ghost"
           className="w-full"
           onClick={() => {
-            authClient.clear();
             clear();
             navigate({ to: '/login', search: true, replace: true });
           }}

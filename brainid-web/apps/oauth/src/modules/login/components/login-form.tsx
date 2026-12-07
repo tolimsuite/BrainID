@@ -13,10 +13,10 @@ import {
 
 import { useI18n } from '../../../i18n';
 import { ucHomeUrl } from '../../../utils/uc';
+import { FormAlert } from '../../../components/form-alert';
+import { brandInputClass } from '../../../components/form-styles';
 import { captchaEnabled, type LoginTab } from '../model';
 import type { LoginFormController } from '../hooks/use-login-form';
-
-const inputClass = 'focus-visible:border-brand focus-visible:ring-brand/30';
 
 type LoginFormProps = {
   mode: LoginTab;
@@ -70,14 +70,7 @@ export function LoginForm({ mode, options, form, captchaImage, onRefreshCaptcha 
 
   return (
     <form noValidate onSubmit={handleSubmit}>
-      {formError ? (
-        <div
-          role="alert"
-          className="mb-4 rounded-lg border border-destructive/30 bg-destructive/10 px-3 py-2 text-sm text-destructive"
-        >
-          {formError}
-        </div>
-      ) : null}
+      {formError ? <FormAlert message={formError} className="mb-4" /> : null}
       <FieldGroup>
         <Field>
           <FieldLabel htmlFor="identifier">{label}</FieldLabel>
@@ -87,7 +80,7 @@ export function LoginForm({ mode, options, form, captchaImage, onRefreshCaptcha 
             type={type}
             autoComplete={autoComplete}
             placeholder={placeholder}
-            className={inputClass}
+            className={brandInputClass}
             value={username}
             onChange={(event) => {
               setUsername(event.target.value);
@@ -117,7 +110,7 @@ export function LoginForm({ mode, options, form, captchaImage, onRefreshCaptcha 
                 name="otp"
                 inputMode="numeric"
                 autoComplete="one-time-code"
-                className={inputClass}
+                className={brandInputClass}
                 value={otpCode}
                 onChange={(event) => {
                   setOtpCode(event.target.value);
@@ -165,7 +158,7 @@ export function LoginForm({ mode, options, form, captchaImage, onRefreshCaptcha 
               id="password"
               name="password"
               autoComplete="current-password"
-              className={inputClass}
+              className={brandInputClass}
               showPasswordLabel={t('login.showPassword')}
               hidePasswordLabel={t('login.hidePassword')}
               value={password}
@@ -197,7 +190,7 @@ export function LoginForm({ mode, options, form, captchaImage, onRefreshCaptcha 
                 id="captcha"
                 name="captcha"
                 autoComplete="off"
-                className={inputClass}
+                className={brandInputClass}
                 value={captcha}
                 onChange={(event) => setCaptcha(event.target.value)}
                 required

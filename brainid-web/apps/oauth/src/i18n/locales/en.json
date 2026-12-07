@@ -43,6 +43,7 @@
     "submit": "Sign in",
     "submitting": "Signing in…",
     "loading": "Loading sign-in configuration…",
+    "restoring": "Restoring your session…",
     "loadFailed": "Unable to load the sign-in configuration. Try again later.",
     "captchaFailed": "Unable to load the captcha. Try again.",
     "failed": "Sign-in failed. Check your username and password.",

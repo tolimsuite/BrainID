@@ -1,3 +1,15 @@
+const formatterCache = new Map<string, Intl.DateTimeFormat>();
+
+function formatter(locale: string): Intl.DateTimeFormat {
+  const cached = formatterCache.get(locale);
+  if (cached) {
+    return cached;
+  }
+  const next = new Intl.DateTimeFormat(locale, { dateStyle: 'medium', timeStyle: 'short' });
+  formatterCache.set(locale, next);
+  return next;
+}
+
 export function formatExpiry(value: string | undefined, locale: string): string {
   if (!value) {
     return '';
@@ -6,5 +18,5 @@ export function formatExpiry(value: string | undefined, locale: string): string 
   if (Number.isNaN(date.getTime())) {
     return '';
   }
-  return new Intl.DateTimeFormat(locale, { dateStyle: 'medium', timeStyle: 'short' }).format(date);
+  return formatter(locale).format(date);
 }

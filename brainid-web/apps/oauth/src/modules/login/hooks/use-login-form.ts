@@ -5,11 +5,13 @@ import { toast } from '@brainid/share-ui';
 
 import { i18n } from '../../../i18n';
 import { authClient } from '../../../utils/client';
-import { localizeError } from '../../../utils/errors';
+import { errorCode, localizeError } from '../../../utils/errors';
+import { trackLoginEvent } from '../../../utils/metrics';
 import {
   TAB_ORDER,
   captchaEnabled,
   identifierError,
+  isLoginTab,
   type LoginFieldError,
   type LoginTab
 } from '../model';
@@ -71,11 +73,11 @@ export function useLoginForm({
   }, [codeCooldown]);
 
   function handleTabChange(value: string | null) {
-    if (!value || (value === 'phone' && !phoneEnabled)) {
+    if (!value || !isLoginTab(value) || (value === 'phone' && !phoneEnabled)) {
       return;
     }
     previousTab.current = tab;
-    setTab(value as LoginTab);
+    setTab(value);
     setPassword('');
     setOtpCode('');
     setCaptcha('');
@@ -157,6 +159,7 @@ export function useLoginForm({
     setFieldError(null);
     setFormError('');
 
+    trackLoginEvent('login_attempted', { mode: tab });
     setSubmitting(true);
 
     try {
@@ -178,8 +181,13 @@ export function useLoginForm({
               remeberMe: rememberMe ? 'true' : undefined
             });
 
+      trackLoginEvent('login_succeeded', {
+        mode: tab,
+        twoFactor: (session.twoFactor ?? 0) > 0
+      });
       onLogin(session, rememberMe);
     } catch (signInError) {
+      trackLoginEvent('login_failed', { mode: tab, code: errorCode(signInError) ?? 0 });
       const errorMessage = localizeError(signInError, i18n.t('login.failed'), (key) => i18n.t(key));
       setFormError(errorMessage);
       toast.error(errorMessage, { id: 'login-submit', duration: 8000 });

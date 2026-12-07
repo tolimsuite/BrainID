@@ -8,6 +8,16 @@ export function errorStatus(error: unknown): number | undefined {
   return undefined;
 }
 
+export function errorCode(error: unknown): number | undefined {
+  if (typeof error === 'object' && error !== null) {
+    const code = (error as { code?: unknown }).code;
+    if (typeof code === 'number') {
+      return code;
+    }
+  }
+  return undefined;
+}
+
 const SERVER_MESSAGE_KEYS: Record<string, string> = {
   'Invalid username or password': 'login.invalidCredentials',
   'Administrator role required': 'login.adminRequired',

@@ -12,9 +12,12 @@ import {
 } from '@brainid/share-ui';
 
 import { i18n, useI18n } from '../../../../i18n';
+import { FormAlert } from '../../../../components/form-alert';
+import { brandInputClass } from '../../../../components/form-styles';
 import { localizeError } from '../../../../utils/errors';
+import { trackLoginEvent } from '../../../../utils/metrics';
 import { requestEmailOtp, verifyEmailOtp } from '../../../../utils/passwordless';
-import { AccountField, FormError, PanelHeader, useCooldown } from './shared';
+import { AccountField, PanelHeader, useCooldown } from './shared';
 
 const EMAIL_OTP_PATTERN = /^\d{6}$/;
 
@@ -48,10 +51,12 @@ export function EmailOtpPanel({ onBack, onLogin }: EmailOtpPanelProps) {
     setError('');
     try {
       await requestEmailOtp(value);
+      trackLoginEvent('passwordless_email_otp_sent');
       setCodeSent(true);
       setCooldown(60);
       toast.success(i18n.t('login.emailOtpSent'), { id: 'login-email-otp' });
     } catch (requestError) {
+      trackLoginEvent('passwordless_email_otp_failed');
       const message = localizeError(requestError, i18n.t('login.emailOtpFailed'), (key) =>
         i18n.t(key)
       );
@@ -85,8 +90,10 @@ export function EmailOtpPanel({ onBack, onLogin }: EmailOtpPanelProps) {
     setError('');
     try {
       const session = await verifyEmailOtp(value, trimmedCode);
+      trackLoginEvent('passwordless_email_otp_verified');
       onLogin(session);
     } catch (verifyError) {
+      trackLoginEvent('passwordless_email_otp_failed');
       const message = localizeError(verifyError, i18n.t('login.emailOtpFailed'), (key) =>
         i18n.t(key)
       );
@@ -105,7 +112,7 @@ export function EmailOtpPanel({ onBack, onLogin }: EmailOtpPanelProps) {
         onBack={onBack}
       />
       <form noValidate onSubmit={handleSubmit}>
-        {error ? <FormError message={error} /> : null}
+        {error ? <FormAlert message={error} className="mb-4" /> : null}
         <FieldGroup>
           <AccountField
             id="email-otp-account"
@@ -123,7 +130,7 @@ export function EmailOtpPanel({ onBack, onLogin }: EmailOtpPanelProps) {
                 name="code"
                 inputMode="numeric"
                 autoComplete="one-time-code"
-                className="focus-visible:border-brand focus-visible:ring-brand/30"
+                className={brandInputClass}
                 value={code}
                 onChange={(event) => {
                   setCode(event.target.value);
