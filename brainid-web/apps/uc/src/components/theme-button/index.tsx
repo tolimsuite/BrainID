@@ -19,7 +19,11 @@ export function ThemeButton() {
       title={label}
       onClick={() => setTheme(dark ? 'light' : 'dark')}
     >
-      {dark ? <SunIcon className="size-4" /> : <MoonIcon className="size-4" />}
+      {dark ? (
+        <SunIcon className="size-4" aria-hidden />
+      ) : (
+        <MoonIcon className="size-4" aria-hidden />
+      )}
     </Button>
   );
 }
