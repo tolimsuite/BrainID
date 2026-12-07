@@ -5,7 +5,7 @@ import { useNavigate } from '@tanstack/react-router';
 import { isAllowedRedirectUri, type BrainIdCongressAudience } from '@brainid/authentication';
 import { toast } from '@brainid/share-ui';
 
-import { useSession } from '../../../context/session';
+import { useSession } from '../../../store/session';
 import { useI18n } from '../../../i18n';
 import { describeError, errorStatus } from '../../../utils/errors';
 import { redirectWithCongress } from '../../../utils/handoff';

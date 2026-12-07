@@ -4,7 +4,7 @@ import { useNavigate, useRouterState } from '@tanstack/react-router';
 
 import type { BrainIdSession } from '@brainid/authentication';
 
-import { useSession } from '../context/session';
+import { useSession } from '../store/session';
 import { i18n } from '../i18n';
 import { errorStatus } from '../utils/errors';
 import { redirectWithCongress } from '../utils/handoff';

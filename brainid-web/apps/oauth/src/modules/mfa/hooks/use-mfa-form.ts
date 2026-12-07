@@ -3,7 +3,7 @@ import { useRef, useState, type FormEvent } from 'react';
 import type { BrainIdSession } from '@brainid/authentication';
 import { toast } from '@brainid/share-ui';
 
-import type { PendingMfa } from '../../../context/session';
+import type { PendingMfa } from '../../../store/session';
 import { useI18n } from '../../../i18n';
 import { authClient } from '../../../utils/client';
 import { describeError } from '../../../utils/errors';

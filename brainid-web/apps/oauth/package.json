@@ -15,6 +15,7 @@
     "@brainid/i18n": "^0.1.0-alpha.1",
     "@brainid/share-ui": "0.1.0-alpha.1",
     "@tanstack/react-router": "^1.171.0",
+    "jotai": "^3.1.0",
     "lucide-react": "^1.88.0",
     "qrcode": "^1.5.4",
     "react": "^19.3.1",

@@ -7,7 +7,7 @@ import { Button, Tabs, TabsContent, TabsList, TabsTrigger, toast } from '@braini
 
 import { GsapReveal } from '../../components/gsap-reveal';
 import { LoginLayout } from '../../components/login-layout';
-import { useSession } from '../../context/session';
+import { useSession } from '../../store/session';
 import { useFinishLogin } from '../../hooks/use-finish-login';
 import { i18n, useI18n } from '../../i18n';
 import { authClient } from '../../utils/client';
