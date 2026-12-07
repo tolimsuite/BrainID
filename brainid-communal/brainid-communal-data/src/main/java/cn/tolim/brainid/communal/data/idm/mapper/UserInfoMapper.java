@@ -23,6 +23,12 @@ public interface UserInfoMapper extends IJpaMapper<UserInfo, String> {
     @Select("select * from  brainid_userinfo where ( email = #{value} or mobile= #{value} ) and status = " + ConstsStatus.ACTIVE)
     public UserInfo findByEmailMobile(String emailMobile);
 
+    @Select("select * from  brainid_userinfo where ( email = #{value} or mobile= #{value} ) and instid = #{instId} and status = " + ConstsStatus.ACTIVE)
+    public UserInfo findByEmailMobileAndInstId(@Param("value") String emailMobile, @Param("instId") String instId);
+
+    @Update("update brainid_userinfo set picture = null, modifieddate = current_timestamp where id = #{id}")
+    public int clearAvatar(@Param("id") String id);
+
     public List<Organizations> findDeptsByUserId(@Param("userId") String userId);
 
     public void updateLocked(UserInfo userInfo);

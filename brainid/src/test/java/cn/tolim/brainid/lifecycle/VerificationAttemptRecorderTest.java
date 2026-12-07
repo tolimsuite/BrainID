@@ -49,6 +49,12 @@ class VerificationAttemptRecorderTest {
         }
 
         @Override
+        public Optional<VerificationCode> findLatestPending(String userId, VerificationChannel type,
+                                                            String destination, String purpose) {
+            return Optional.empty();
+        }
+
+        @Override
         public void incrementAttempts(String id) {
             this.incrementedId = id;
         }

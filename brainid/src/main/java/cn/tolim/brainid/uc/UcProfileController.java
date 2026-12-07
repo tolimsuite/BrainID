@@ -1,6 +1,7 @@
 package cn.tolim.brainid.uc;
 
 import cn.tolim.brainid.communal.authentication.core.annotation.CurrentUser;
+import cn.tolim.brainid.communal.authentication.otp.sms.SmsOtpAuthnService;
 import cn.tolim.brainid.communal.core.api.ApiVersion;
 import cn.tolim.brainid.communal.core.error.NotFoundException;
 import cn.tolim.brainid.communal.core.error.ValidationException;
@@ -9,8 +10,10 @@ import cn.tolim.brainid.communal.data.idm.service.UserInfoService;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.validation.Valid;
-import org.apache.commons.lang3.StringUtils;
+import org.springframework.http.ResponseEntity;
+import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.PutMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
@@ -24,9 +27,15 @@ import java.util.Base64;
 public class UcProfileController {
 
     private final UserInfoService userInfoService;
+    private final UcContactService ucContactService;
+    private final SmsOtpAuthnService smsOtpAuthnService;
 
-    public UcProfileController(UserInfoService userInfoService) {
+    public UcProfileController(UserInfoService userInfoService,
+                               UcContactService ucContactService,
+                               SmsOtpAuthnService smsOtpAuthnService) {
         this.userInfoService = userInfoService;
+        this.ucContactService = ucContactService;
+        this.smsOtpAuthnService = smsOtpAuthnService;
     }
 
     @Operation(summary = "读取个人资料", operationId = "ucProfileGet")
@@ -61,6 +70,46 @@ public class UcProfileController {
                     "Avatar could not be updated for user " + user.getId());
         }
         return view(requireUser(currentUser));
+    }
+
+    @Operation(summary = "移除头像", operationId = "ucProfileAvatarDelete")
+    @DeleteMapping("/avatar")
+    public ResponseEntity<Void> deleteAvatar(@CurrentUser UserInfo currentUser) {
+        if (!userInfoService.clearAvatar(currentUser.getId())) {
+            throw new IllegalStateException(
+                    "Avatar could not be removed for user " + currentUser.getId());
+        }
+        return ResponseEntity.noContent().build();
+    }
+
+    @Operation(summary = "发送邮箱变更验证码", operationId = "ucProfileEmailChangeSend")
+    @PostMapping("/email/change")
+    public UcViews.ContactChallenge sendEmailChange(@Valid @RequestBody UcViews.EmailChange request,
+                                                    @CurrentUser UserInfo currentUser) {
+        return ucContactService.sendEmailCode(currentUser, request);
+    }
+
+    @Operation(summary = "确认邮箱变更", operationId = "ucProfileEmailChangeConfirm")
+    @PostMapping("/email/change/confirm")
+    public UcViews.Profile confirmEmailChange(
+            @Valid @RequestBody UcViews.EmailChangeConfirm request,
+            @CurrentUser UserInfo currentUser) {
+        return ucContactService.confirmEmail(currentUser, request);
+    }
+
+    @Operation(summary = "发送手机号变更验证码", operationId = "ucProfileMobileChangeSend")
+    @PostMapping("/mobile/change")
+    public UcViews.ContactChallenge sendMobileChange(@Valid @RequestBody UcViews.MobileChange request,
+                                                     @CurrentUser UserInfo currentUser) {
+        return ucContactService.sendMobileCode(currentUser, request);
+    }
+
+    @Operation(summary = "确认手机号变更", operationId = "ucProfileMobileChangeConfirm")
+    @PostMapping("/mobile/change/confirm")
+    public UcViews.Profile confirmMobileChange(
+            @Valid @RequestBody UcViews.MobileChangeConfirm request,
+            @CurrentUser UserInfo currentUser) {
+        return ucContactService.confirmMobile(currentUser, request);
     }
 
     @Operation(summary = "更新个人资料", operationId = "ucProfileUpdate")
@@ -100,6 +149,10 @@ public class UcProfileController {
         return view(requireUser(currentUser));
     }
 
+    private UcViews.Profile view(UserInfo user) {
+        return UcViews.Profile.from(user, smsOtpAuthnService.isAvailable(user.getInstId()));
+    }
+
     private UserInfo requireUser(UserInfo currentUser) {
         UserInfo user = userInfoService.get(currentUser.getId());
         if (user == null) {
@@ -107,24 +160,5 @@ public class UcProfileController {
                     "User was not found: " + currentUser.getId());
         }
         return user;
-    }
-
-    private static UcViews.Profile view(UserInfo user) {
-        return new UcViews.Profile(
-                user.getUsername(),
-                user.getEmail(),
-                user.getMobile(),
-                user.getPicture() == null
-                        ? null
-                        : "data:image/png;base64,"
-                                + Base64.getEncoder().encodeToString(user.getPicture()),
-                user.getDisplayName(),
-                user.getNickName(),
-                user.getGivenName(),
-                user.getFamilyName(),
-                user.getWebSite(),
-                user.getLocale(),
-                user.getTimeZone(),
-                user.getPreferredLanguage());
     }
 }

@@ -1,8 +1,12 @@
 package cn.tolim.brainid.uc;
 
+import cn.tolim.brainid.communal.data.idm.entity.UserInfo;
 import jakarta.validation.constraints.NotBlank;
+import jakarta.validation.constraints.Pattern;
 import jakarta.validation.constraints.Size;
 
+import java.time.Instant;
+import java.util.Base64;
 import java.util.List;
 
 public final class UcViews {
@@ -13,7 +17,9 @@ public final class UcViews {
     public record Profile(
             String username,
             String email,
+            boolean emailVerified,
             String mobile,
+            boolean mobileVerified,
             String picture,
             String displayName,
             String nickName,
@@ -22,7 +28,58 @@ public final class UcViews {
             String webSite,
             String locale,
             String timeZone,
-            String preferredLanguage) {
+            String preferredLanguage,
+            boolean smsAvailable) {
+
+        public static Profile from(UserInfo user, boolean smsAvailable) {
+            return new Profile(
+                    user.getUsername(),
+                    user.getEmail(),
+                    user.getEmailVerified() == 1,
+                    user.getMobile(),
+                    user.getMobileVerified() == 1,
+                    user.getPicture() == null
+                            ? null
+                            : "data:image/png;base64,"
+                                    + Base64.getEncoder().encodeToString(user.getPicture()),
+                    user.getDisplayName(),
+                    user.getNickName(),
+                    user.getGivenName(),
+                    user.getFamilyName(),
+                    user.getWebSite(),
+                    user.getLocale(),
+                    user.getTimeZone(),
+                    user.getPreferredLanguage(),
+                    smsAvailable);
+        }
+    }
+
+    public record ContactChallenge(
+            String destination,
+            Instant expires,
+            int resendIntervalSeconds) {
+    }
+
+    public record EmailChange(
+            @NotBlank @Size(max = 320) String value,
+            @NotBlank String password) {
+    }
+
+    public record EmailChangeConfirm(
+            @NotBlank @Size(max = 320) String value,
+            @NotBlank @Pattern(regexp = "^\\d{6}$") String code,
+            @NotBlank String password) {
+    }
+
+    public record MobileChange(
+            @NotBlank @Size(max = 32) String value,
+            @NotBlank String password) {
+    }
+
+    public record MobileChangeConfirm(
+            @NotBlank @Size(max = 32) String value,
+            @NotBlank @Pattern(regexp = "^\\d{6}$") String code,
+            @NotBlank String password) {
     }
 
     public record AvatarUpdate(

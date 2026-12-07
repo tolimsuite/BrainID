@@ -28,6 +28,10 @@ public interface UserInfoService extends IJpaService<UserInfo, String> {
 
     public UserInfo findByEmailMobile(String emailMobile);
 
+    public UserInfo findByEmailMobileAndInstId(String emailMobile, String instId);
+
+    public boolean clearAvatar(String userId);
+
     public ChangePassword passwordEncoder(UserInfo userInfo);
 
     public ChangePassword passwordEncoder(ChangePassword changePassword);

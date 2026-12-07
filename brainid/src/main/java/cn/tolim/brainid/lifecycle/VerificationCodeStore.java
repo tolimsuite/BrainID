@@ -9,6 +9,9 @@ public interface VerificationCodeStore {
     Optional<VerificationCode> findLatestPending(String userId, VerificationChannel type,
                                                  String purpose);
 
+    Optional<VerificationCode> findLatestPending(String userId, VerificationChannel type,
+                                                 String destination, String purpose);
+
     void incrementAttempts(String id);
 
     boolean consume(String id);

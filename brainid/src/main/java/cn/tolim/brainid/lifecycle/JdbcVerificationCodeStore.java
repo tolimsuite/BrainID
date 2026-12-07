@@ -58,6 +58,22 @@ public class JdbcVerificationCodeStore implements VerificationCodeStore {
     }
 
     @Override
+    public Optional<VerificationCode> findLatestPending(String userId, VerificationChannel type,
+                                                        String destination, String purpose) {
+        List<VerificationCode> rows = jdbcTemplate.query(
+                "select " + COLUMNS + " from brainid_verification"
+                        + " where userid = ? and type = ? and destination = ? and purpose = ?"
+                        + " and consumed = 0"
+                        + " order by createddate desc, id desc limit 1",
+                JdbcVerificationCodeStore::mapRow,
+                userId,
+                type.name(),
+                destination,
+                purpose);
+        return rows.stream().findFirst();
+    }
+
+    @Override
     public void incrementAttempts(String id) {
         jdbcTemplate.update(
                 "update brainid_verification set attempts = attempts + 1 where id = ?", id);
