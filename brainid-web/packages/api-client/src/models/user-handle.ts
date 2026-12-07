@@ -14,13 +14,8 @@
 
 
 
-export interface OAuth2ExceptionCauseCauseStackTraceInner {
-    'classLoaderName'?: string;
-    'className'?: string;
-    'fileName'?: string;
-    'lineNumber'?: number;
-    'methodName'?: string;
-    'moduleName'?: string;
-    'moduleVersion'?: string;
-    'nativeMethod'?: boolean;
+export interface UserHandle {
+    'displayName'?: string;
+    'id'?: string;
+    'name'?: string;
 }

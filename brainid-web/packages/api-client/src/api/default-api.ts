@@ -486,6 +486,43 @@ export const DefaultApiAxiosParamCreator = function (configuration?: Configurati
         },
         /**
          *
+         * @param {string} userId
+         * @param {string} credentialId
+         * @param {*} [options] Override http request option.
+         * @throws {RequiredError}
+         */
+        deleteSignPasskeyRegistrationDeleteByUserIdByCredentialId: async (userId: string, credentialId: string, options: RawAxiosRequestConfig = {}): Promise<RequestArgs> => {
+            // verify required parameter 'userId' is not null or undefined
+            assertParamExists('deleteSignPasskeyRegistrationDeleteByUserIdByCredentialId', 'userId', userId)
+            // verify required parameter 'credentialId' is not null or undefined
+            assertParamExists('deleteSignPasskeyRegistrationDeleteByUserIdByCredentialId', 'credentialId', credentialId)
+            const localVarPath = `/apis/brainid.tolim.cn/v1alpha1/sign/passkey/registration/delete/{userId}/{credentialId}`
+                .replace('{userId}', encodeURIComponent(String(userId)))
+                .replace('{credentialId}', encodeURIComponent(String(credentialId)));
+            // use dummy base URL string because the URL constructor only accepts absolute URLs.
+            const localVarUrlObj = new URL(localVarPath, DUMMY_BASE_URL);
+            let baseOptions;
+            if (configuration) {
+                baseOptions = configuration.baseOptions;
+            }
+
+            const localVarRequestOptions = { method: 'DELETE', ...baseOptions, ...options};
+            const localVarHeaderParameter = {} as any;
+            const localVarQueryParameter = {} as any;
+
+            localVarHeaderParameter['Accept'] = '*/*';
+
+            setSearchParams(localVarUrlObj, localVarQueryParameter);
+            let headersFromBaseOptions = baseOptions && baseOptions.headers ? baseOptions.headers : {};
+            localVarRequestOptions.headers = {...localVarHeaderParameter, ...headersFromBaseOptions, ...options.headers};
+
+            return {
+                url: toPathString(localVarUrlObj),
+                options: localVarRequestOptions,
+            };
+        },
+        /**
+         *
          * @summary 删除签名密钥
          * @param {string} id
          * @param {UserInfo} currentUser
@@ -1500,6 +1537,134 @@ export const DefaultApiAxiosParamCreator = function (configuration?: Configurati
                     localVarQueryParameter['currentUser'] = currentUser;
                 }
             }
+
+            localVarHeaderParameter['Accept'] = '*/*';
+
+            setSearchParams(localVarUrlObj, localVarQueryParameter);
+            let headersFromBaseOptions = baseOptions && baseOptions.headers ? baseOptions.headers : {};
+            localVarRequestOptions.headers = {...localVarHeaderParameter, ...headersFromBaseOptions, ...options.headers};
+
+            return {
+                url: toPathString(localVarUrlObj),
+                options: localVarRequestOptions,
+            };
+        },
+        /**
+         *
+         * @param {*} [options] Override http request option.
+         * @throws {RequiredError}
+         */
+        getSignPasskeyAuthenticationStatus: async (options: RawAxiosRequestConfig = {}): Promise<RequestArgs> => {
+            const localVarPath = `/apis/brainid.tolim.cn/v1alpha1/sign/passkey/authentication/status`;
+            // use dummy base URL string because the URL constructor only accepts absolute URLs.
+            const localVarUrlObj = new URL(localVarPath, DUMMY_BASE_URL);
+            let baseOptions;
+            if (configuration) {
+                baseOptions = configuration.baseOptions;
+            }
+
+            const localVarRequestOptions = { method: 'GET', ...baseOptions, ...options};
+            const localVarHeaderParameter = {} as any;
+            const localVarQueryParameter = {} as any;
+
+            localVarHeaderParameter['Accept'] = '*/*';
+
+            setSearchParams(localVarUrlObj, localVarQueryParameter);
+            let headersFromBaseOptions = baseOptions && baseOptions.headers ? baseOptions.headers : {};
+            localVarRequestOptions.headers = {...localVarHeaderParameter, ...headersFromBaseOptions, ...options.headers};
+
+            return {
+                url: toPathString(localVarUrlObj),
+                options: localVarRequestOptions,
+            };
+        },
+        /**
+         *
+         * @param {string} userId
+         * @param {*} [options] Override http request option.
+         * @throws {RequiredError}
+         */
+        getSignPasskeyRegistrationListByUserId: async (userId: string, options: RawAxiosRequestConfig = {}): Promise<RequestArgs> => {
+            // verify required parameter 'userId' is not null or undefined
+            assertParamExists('getSignPasskeyRegistrationListByUserId', 'userId', userId)
+            const localVarPath = `/apis/brainid.tolim.cn/v1alpha1/sign/passkey/registration/list/{userId}`
+                .replace('{userId}', encodeURIComponent(String(userId)));
+            // use dummy base URL string because the URL constructor only accepts absolute URLs.
+            const localVarUrlObj = new URL(localVarPath, DUMMY_BASE_URL);
+            let baseOptions;
+            if (configuration) {
+                baseOptions = configuration.baseOptions;
+            }
+
+            const localVarRequestOptions = { method: 'GET', ...baseOptions, ...options};
+            const localVarHeaderParameter = {} as any;
+            const localVarQueryParameter = {} as any;
+
+            localVarHeaderParameter['Accept'] = '*/*';
+
+            setSearchParams(localVarUrlObj, localVarQueryParameter);
+            let headersFromBaseOptions = baseOptions && baseOptions.headers ? baseOptions.headers : {};
+            localVarRequestOptions.headers = {...localVarHeaderParameter, ...headersFromBaseOptions, ...options.headers};
+
+            return {
+                url: toPathString(localVarUrlObj),
+                options: localVarRequestOptions,
+            };
+        },
+        /**
+         *
+         * @param {string} userId
+         * @param {*} [options] Override http request option.
+         * @throws {RequiredError}
+         */
+        getSignPasskeyRegistrationStatsByUserId: async (userId: string, options: RawAxiosRequestConfig = {}): Promise<RequestArgs> => {
+            // verify required parameter 'userId' is not null or undefined
+            assertParamExists('getSignPasskeyRegistrationStatsByUserId', 'userId', userId)
+            const localVarPath = `/apis/brainid.tolim.cn/v1alpha1/sign/passkey/registration/stats/{userId}`
+                .replace('{userId}', encodeURIComponent(String(userId)));
+            // use dummy base URL string because the URL constructor only accepts absolute URLs.
+            const localVarUrlObj = new URL(localVarPath, DUMMY_BASE_URL);
+            let baseOptions;
+            if (configuration) {
+                baseOptions = configuration.baseOptions;
+            }
+
+            const localVarRequestOptions = { method: 'GET', ...baseOptions, ...options};
+            const localVarHeaderParameter = {} as any;
+            const localVarQueryParameter = {} as any;
+
+            localVarHeaderParameter['Accept'] = '*/*';
+
+            setSearchParams(localVarUrlObj, localVarQueryParameter);
+            let headersFromBaseOptions = baseOptions && baseOptions.headers ? baseOptions.headers : {};
+            localVarRequestOptions.headers = {...localVarHeaderParameter, ...headersFromBaseOptions, ...options.headers};
+
+            return {
+                url: toPathString(localVarUrlObj),
+                options: localVarRequestOptions,
+            };
+        },
+        /**
+         *
+         * @param {string} userId
+         * @param {*} [options] Override http request option.
+         * @throws {RequiredError}
+         */
+        getSignPasskeyRegistrationSupportByUserId: async (userId: string, options: RawAxiosRequestConfig = {}): Promise<RequestArgs> => {
+            // verify required parameter 'userId' is not null or undefined
+            assertParamExists('getSignPasskeyRegistrationSupportByUserId', 'userId', userId)
+            const localVarPath = `/apis/brainid.tolim.cn/v1alpha1/sign/passkey/registration/support/{userId}`
+                .replace('{userId}', encodeURIComponent(String(userId)));
+            // use dummy base URL string because the URL constructor only accepts absolute URLs.
+            const localVarUrlObj = new URL(localVarPath, DUMMY_BASE_URL);
+            let baseOptions;
+            if (configuration) {
+                baseOptions = configuration.baseOptions;
+            }
+
+            const localVarRequestOptions = { method: 'GET', ...baseOptions, ...options};
+            const localVarHeaderParameter = {} as any;
+            const localVarQueryParameter = {} as any;
 
             localVarHeaderParameter['Accept'] = '*/*';
 
@@ -2598,6 +2763,198 @@ export const DefaultApiAxiosParamCreator = function (configuration?: Configurati
         },
         /**
          *
+         * @param {{ [key: string]: object; }} [requestBody]
+         * @param {*} [options] Override http request option.
+         * @throws {RequiredError}
+         */
+        postSignPasskeyAuthenticationBegin: async (requestBody?: { [key: string]: object; }, options: RawAxiosRequestConfig = {}): Promise<RequestArgs> => {
+            const localVarPath = `/apis/brainid.tolim.cn/v1alpha1/sign/passkey/authentication/begin`;
+            // use dummy base URL string because the URL constructor only accepts absolute URLs.
+            const localVarUrlObj = new URL(localVarPath, DUMMY_BASE_URL);
+            let baseOptions;
+            if (configuration) {
+                baseOptions = configuration.baseOptions;
+            }
+
+            const localVarRequestOptions = { method: 'POST', ...baseOptions, ...options};
+            const localVarHeaderParameter = {} as any;
+            const localVarQueryParameter = {} as any;
+
+            localVarHeaderParameter['Content-Type'] = 'application/json';
+            localVarHeaderParameter['Accept'] = '*/*';
+
+            setSearchParams(localVarUrlObj, localVarQueryParameter);
+            let headersFromBaseOptions = baseOptions && baseOptions.headers ? baseOptions.headers : {};
+            localVarRequestOptions.headers = {...localVarHeaderParameter, ...headersFromBaseOptions, ...options.headers};
+            localVarRequestOptions.data = serializeDataIfNeeded(requestBody, localVarRequestOptions, configuration)
+
+            return {
+                url: toPathString(localVarUrlObj),
+                options: localVarRequestOptions,
+            };
+        },
+        /**
+         *
+         * @param {{ [key: string]: object; }} requestBody
+         * @param {*} [options] Override http request option.
+         * @throws {RequiredError}
+         */
+        postSignPasskeyAuthenticationFinish: async (requestBody: { [key: string]: object; }, options: RawAxiosRequestConfig = {}): Promise<RequestArgs> => {
+            // verify required parameter 'requestBody' is not null or undefined
+            assertParamExists('postSignPasskeyAuthenticationFinish', 'requestBody', requestBody)
+            const localVarPath = `/apis/brainid.tolim.cn/v1alpha1/sign/passkey/authentication/finish`;
+            // use dummy base URL string because the URL constructor only accepts absolute URLs.
+            const localVarUrlObj = new URL(localVarPath, DUMMY_BASE_URL);
+            let baseOptions;
+            if (configuration) {
+                baseOptions = configuration.baseOptions;
+            }
+
+            const localVarRequestOptions = { method: 'POST', ...baseOptions, ...options};
+            const localVarHeaderParameter = {} as any;
+            const localVarQueryParameter = {} as any;
+
+            localVarHeaderParameter['Content-Type'] = 'application/json';
+            localVarHeaderParameter['Accept'] = '*/*';
+
+            setSearchParams(localVarUrlObj, localVarQueryParameter);
+            let headersFromBaseOptions = baseOptions && baseOptions.headers ? baseOptions.headers : {};
+            localVarRequestOptions.headers = {...localVarHeaderParameter, ...headersFromBaseOptions, ...options.headers};
+            localVarRequestOptions.data = serializeDataIfNeeded(requestBody, localVarRequestOptions, configuration)
+
+            return {
+                url: toPathString(localVarUrlObj),
+                options: localVarRequestOptions,
+            };
+        },
+        /**
+         *
+         * @param {*} [options] Override http request option.
+         * @throws {RequiredError}
+         */
+        postSignPasskeyAuthenticationLogout: async (options: RawAxiosRequestConfig = {}): Promise<RequestArgs> => {
+            const localVarPath = `/apis/brainid.tolim.cn/v1alpha1/sign/passkey/authentication/logout`;
+            // use dummy base URL string because the URL constructor only accepts absolute URLs.
+            const localVarUrlObj = new URL(localVarPath, DUMMY_BASE_URL);
+            let baseOptions;
+            if (configuration) {
+                baseOptions = configuration.baseOptions;
+            }
+
+            const localVarRequestOptions = { method: 'POST', ...baseOptions, ...options};
+            const localVarHeaderParameter = {} as any;
+            const localVarQueryParameter = {} as any;
+
+            localVarHeaderParameter['Accept'] = '*/*';
+
+            setSearchParams(localVarUrlObj, localVarQueryParameter);
+            let headersFromBaseOptions = baseOptions && baseOptions.headers ? baseOptions.headers : {};
+            localVarRequestOptions.headers = {...localVarHeaderParameter, ...headersFromBaseOptions, ...options.headers};
+
+            return {
+                url: toPathString(localVarUrlObj),
+                options: localVarRequestOptions,
+            };
+        },
+        /**
+         *
+         * @param {*} [options] Override http request option.
+         * @throws {RequiredError}
+         */
+        postSignPasskeyAuthenticationVerify: async (options: RawAxiosRequestConfig = {}): Promise<RequestArgs> => {
+            const localVarPath = `/apis/brainid.tolim.cn/v1alpha1/sign/passkey/authentication/verify`;
+            // use dummy base URL string because the URL constructor only accepts absolute URLs.
+            const localVarUrlObj = new URL(localVarPath, DUMMY_BASE_URL);
+            let baseOptions;
+            if (configuration) {
+                baseOptions = configuration.baseOptions;
+            }
+
+            const localVarRequestOptions = { method: 'POST', ...baseOptions, ...options};
+            const localVarHeaderParameter = {} as any;
+            const localVarQueryParameter = {} as any;
+
+            localVarHeaderParameter['Accept'] = '*/*';
+
+            setSearchParams(localVarUrlObj, localVarQueryParameter);
+            let headersFromBaseOptions = baseOptions && baseOptions.headers ? baseOptions.headers : {};
+            localVarRequestOptions.headers = {...localVarHeaderParameter, ...headersFromBaseOptions, ...options.headers};
+
+            return {
+                url: toPathString(localVarUrlObj),
+                options: localVarRequestOptions,
+            };
+        },
+        /**
+         *
+         * @param {{ [key: string]: object; }} requestBody
+         * @param {*} [options] Override http request option.
+         * @throws {RequiredError}
+         */
+        postSignPasskeyRegistrationBegin: async (requestBody: { [key: string]: object; }, options: RawAxiosRequestConfig = {}): Promise<RequestArgs> => {
+            // verify required parameter 'requestBody' is not null or undefined
+            assertParamExists('postSignPasskeyRegistrationBegin', 'requestBody', requestBody)
+            const localVarPath = `/apis/brainid.tolim.cn/v1alpha1/sign/passkey/registration/begin`;
+            // use dummy base URL string because the URL constructor only accepts absolute URLs.
+            const localVarUrlObj = new URL(localVarPath, DUMMY_BASE_URL);
+            let baseOptions;
+            if (configuration) {
+                baseOptions = configuration.baseOptions;
+            }
+
+            const localVarRequestOptions = { method: 'POST', ...baseOptions, ...options};
+            const localVarHeaderParameter = {} as any;
+            const localVarQueryParameter = {} as any;
+
+            localVarHeaderParameter['Content-Type'] = 'application/json';
+            localVarHeaderParameter['Accept'] = '*/*';
+
+            setSearchParams(localVarUrlObj, localVarQueryParameter);
+            let headersFromBaseOptions = baseOptions && baseOptions.headers ? baseOptions.headers : {};
+            localVarRequestOptions.headers = {...localVarHeaderParameter, ...headersFromBaseOptions, ...options.headers};
+            localVarRequestOptions.data = serializeDataIfNeeded(requestBody, localVarRequestOptions, configuration)
+
+            return {
+                url: toPathString(localVarUrlObj),
+                options: localVarRequestOptions,
+            };
+        },
+        /**
+         *
+         * @param {{ [key: string]: object; }} requestBody
+         * @param {*} [options] Override http request option.
+         * @throws {RequiredError}
+         */
+        postSignPasskeyRegistrationFinish: async (requestBody: { [key: string]: object; }, options: RawAxiosRequestConfig = {}): Promise<RequestArgs> => {
+            // verify required parameter 'requestBody' is not null or undefined
+            assertParamExists('postSignPasskeyRegistrationFinish', 'requestBody', requestBody)
+            const localVarPath = `/apis/brainid.tolim.cn/v1alpha1/sign/passkey/registration/finish`;
+            // use dummy base URL string because the URL constructor only accepts absolute URLs.
+            const localVarUrlObj = new URL(localVarPath, DUMMY_BASE_URL);
+            let baseOptions;
+            if (configuration) {
+                baseOptions = configuration.baseOptions;
+            }
+
+            const localVarRequestOptions = { method: 'POST', ...baseOptions, ...options};
+            const localVarHeaderParameter = {} as any;
+            const localVarQueryParameter = {} as any;
+
+            localVarHeaderParameter['Content-Type'] = 'application/json';
+            localVarHeaderParameter['Accept'] = '*/*';
+
+            setSearchParams(localVarUrlObj, localVarQueryParameter);
+            let headersFromBaseOptions = baseOptions && baseOptions.headers ? baseOptions.headers : {};
+            localVarRequestOptions.headers = {...localVarHeaderParameter, ...headersFromBaseOptions, ...options.headers};
+            localVarRequestOptions.data = serializeDataIfNeeded(requestBody, localVarRequestOptions, configuration)
+
+            return {
+                url: toPathString(localVarUrlObj),
+                options: localVarRequestOptions,
+            };
+        },
+        /**
+         *
          * @summary 生成签名密钥
          * @param {UserInfo} currentUser
          * @param {GenerateRequest} generateRequest
@@ -3585,6 +3942,19 @@ export const DefaultApiFp = function(configuration?: Configuration) {
         },
         /**
          *
+         * @param {string} userId
+         * @param {string} credentialId
+         * @param {*} [options] Override http request option.
+         * @throws {RequiredError}
+         */
+        async deleteSignPasskeyRegistrationDeleteByUserIdByCredentialId(userId: string, credentialId: string, options?: RawAxiosRequestConfig): Promise<(axios?: AxiosInstance, basePath?: string) => AxiosPromise<object>> {
+            const localVarAxiosArgs = await localVarAxiosParamCreator.deleteSignPasskeyRegistrationDeleteByUserIdByCredentialId(userId, credentialId, options);
+            const localVarOperationServerIndex = configuration?.serverIndex ?? 0;
+            const localVarOperationServerBasePath = operationServerMap['DefaultApi.deleteSignPasskeyRegistrationDeleteByUserIdByCredentialId']?.[localVarOperationServerIndex]?.url;
+            return (axios, basePath) => createRequestFunction(localVarAxiosArgs, globalAxios, BASE_PATH, configuration)(axios, localVarOperationServerBasePath || basePath);
+        },
+        /**
+         *
          * @summary 删除签名密钥
          * @param {string} id
          * @param {UserInfo} currentUser
@@ -3866,6 +4236,53 @@ export const DefaultApiFp = function(configuration?: Configuration) {
             const localVarAxiosArgs = await localVarAxiosParamCreator.getSessionPolicies(currentUser, page, size, options);
             const localVarOperationServerIndex = configuration?.serverIndex ?? 0;
             const localVarOperationServerBasePath = operationServerMap['DefaultApi.getSessionPolicies']?.[localVarOperationServerIndex]?.url;
+            return (axios, basePath) => createRequestFunction(localVarAxiosArgs, globalAxios, BASE_PATH, configuration)(axios, localVarOperationServerBasePath || basePath);
+        },
+        /**
+         *
+         * @param {*} [options] Override http request option.
+         * @throws {RequiredError}
+         */
+        async getSignPasskeyAuthenticationStatus(options?: RawAxiosRequestConfig): Promise<(axios?: AxiosInstance, basePath?: string) => AxiosPromise<object>> {
+            const localVarAxiosArgs = await localVarAxiosParamCreator.getSignPasskeyAuthenticationStatus(options);
+            const localVarOperationServerIndex = configuration?.serverIndex ?? 0;
+            const localVarOperationServerBasePath = operationServerMap['DefaultApi.getSignPasskeyAuthenticationStatus']?.[localVarOperationServerIndex]?.url;
+            return (axios, basePath) => createRequestFunction(localVarAxiosArgs, globalAxios, BASE_PATH, configuration)(axios, localVarOperationServerBasePath || basePath);
+        },
+        /**
+         *
+         * @param {string} userId
+         * @param {*} [options] Override http request option.
+         * @throws {RequiredError}
+         */
+        async getSignPasskeyRegistrationListByUserId(userId: string, options?: RawAxiosRequestConfig): Promise<(axios?: AxiosInstance, basePath?: string) => AxiosPromise<object>> {
+            const localVarAxiosArgs = await localVarAxiosParamCreator.getSignPasskeyRegistrationListByUserId(userId, options);
+            const localVarOperationServerIndex = configuration?.serverIndex ?? 0;
+            const localVarOperationServerBasePath = operationServerMap['DefaultApi.getSignPasskeyRegistrationListByUserId']?.[localVarOperationServerIndex]?.url;
+            return (axios, basePath) => createRequestFunction(localVarAxiosArgs, globalAxios, BASE_PATH, configuration)(axios, localVarOperationServerBasePath || basePath);
+        },
+        /**
+         *
+         * @param {string} userId
+         * @param {*} [options] Override http request option.
+         * @throws {RequiredError}
+         */
+        async getSignPasskeyRegistrationStatsByUserId(userId: string, options?: RawAxiosRequestConfig): Promise<(axios?: AxiosInstance, basePath?: string) => AxiosPromise<object>> {
+            const localVarAxiosArgs = await localVarAxiosParamCreator.getSignPasskeyRegistrationStatsByUserId(userId, options);
+            const localVarOperationServerIndex = configuration?.serverIndex ?? 0;
+            const localVarOperationServerBasePath = operationServerMap['DefaultApi.getSignPasskeyRegistrationStatsByUserId']?.[localVarOperationServerIndex]?.url;
+            return (axios, basePath) => createRequestFunction(localVarAxiosArgs, globalAxios, BASE_PATH, configuration)(axios, localVarOperationServerBasePath || basePath);
+        },
+        /**
+         *
+         * @param {string} userId
+         * @param {*} [options] Override http request option.
+         * @throws {RequiredError}
+         */
+        async getSignPasskeyRegistrationSupportByUserId(userId: string, options?: RawAxiosRequestConfig): Promise<(axios?: AxiosInstance, basePath?: string) => AxiosPromise<object>> {
+            const localVarAxiosArgs = await localVarAxiosParamCreator.getSignPasskeyRegistrationSupportByUserId(userId, options);
+            const localVarOperationServerIndex = configuration?.serverIndex ?? 0;
+            const localVarOperationServerBasePath = operationServerMap['DefaultApi.getSignPasskeyRegistrationSupportByUserId']?.[localVarOperationServerIndex]?.url;
             return (axios, basePath) => createRequestFunction(localVarAxiosArgs, globalAxios, BASE_PATH, configuration)(axios, localVarOperationServerBasePath || basePath);
         },
         /**
@@ -4178,6 +4595,76 @@ export const DefaultApiFp = function(configuration?: Configuration) {
             const localVarAxiosArgs = await localVarAxiosParamCreator.postSessionPolicies(currentUser, sessionPolicyRequest, options);
             const localVarOperationServerIndex = configuration?.serverIndex ?? 0;
             const localVarOperationServerBasePath = operationServerMap['DefaultApi.postSessionPolicies']?.[localVarOperationServerIndex]?.url;
+            return (axios, basePath) => createRequestFunction(localVarAxiosArgs, globalAxios, BASE_PATH, configuration)(axios, localVarOperationServerBasePath || basePath);
+        },
+        /**
+         *
+         * @param {{ [key: string]: object; }} [requestBody]
+         * @param {*} [options] Override http request option.
+         * @throws {RequiredError}
+         */
+        async postSignPasskeyAuthenticationBegin(requestBody?: { [key: string]: object; }, options?: RawAxiosRequestConfig): Promise<(axios?: AxiosInstance, basePath?: string) => AxiosPromise<object>> {
+            const localVarAxiosArgs = await localVarAxiosParamCreator.postSignPasskeyAuthenticationBegin(requestBody, options);
+            const localVarOperationServerIndex = configuration?.serverIndex ?? 0;
+            const localVarOperationServerBasePath = operationServerMap['DefaultApi.postSignPasskeyAuthenticationBegin']?.[localVarOperationServerIndex]?.url;
+            return (axios, basePath) => createRequestFunction(localVarAxiosArgs, globalAxios, BASE_PATH, configuration)(axios, localVarOperationServerBasePath || basePath);
+        },
+        /**
+         *
+         * @param {{ [key: string]: object; }} requestBody
+         * @param {*} [options] Override http request option.
+         * @throws {RequiredError}
+         */
+        async postSignPasskeyAuthenticationFinish(requestBody: { [key: string]: object; }, options?: RawAxiosRequestConfig): Promise<(axios?: AxiosInstance, basePath?: string) => AxiosPromise<object>> {
+            const localVarAxiosArgs = await localVarAxiosParamCreator.postSignPasskeyAuthenticationFinish(requestBody, options);
+            const localVarOperationServerIndex = configuration?.serverIndex ?? 0;
+            const localVarOperationServerBasePath = operationServerMap['DefaultApi.postSignPasskeyAuthenticationFinish']?.[localVarOperationServerIndex]?.url;
+            return (axios, basePath) => createRequestFunction(localVarAxiosArgs, globalAxios, BASE_PATH, configuration)(axios, localVarOperationServerBasePath || basePath);
+        },
+        /**
+         *
+         * @param {*} [options] Override http request option.
+         * @throws {RequiredError}
+         */
+        async postSignPasskeyAuthenticationLogout(options?: RawAxiosRequestConfig): Promise<(axios?: AxiosInstance, basePath?: string) => AxiosPromise<object>> {
+            const localVarAxiosArgs = await localVarAxiosParamCreator.postSignPasskeyAuthenticationLogout(options);
+            const localVarOperationServerIndex = configuration?.serverIndex ?? 0;
+            const localVarOperationServerBasePath = operationServerMap['DefaultApi.postSignPasskeyAuthenticationLogout']?.[localVarOperationServerIndex]?.url;
+            return (axios, basePath) => createRequestFunction(localVarAxiosArgs, globalAxios, BASE_PATH, configuration)(axios, localVarOperationServerBasePath || basePath);
+        },
+        /**
+         *
+         * @param {*} [options] Override http request option.
+         * @throws {RequiredError}
+         */
+        async postSignPasskeyAuthenticationVerify(options?: RawAxiosRequestConfig): Promise<(axios?: AxiosInstance, basePath?: string) => AxiosPromise<object>> {
+            const localVarAxiosArgs = await localVarAxiosParamCreator.postSignPasskeyAuthenticationVerify(options);
+            const localVarOperationServerIndex = configuration?.serverIndex ?? 0;
+            const localVarOperationServerBasePath = operationServerMap['DefaultApi.postSignPasskeyAuthenticationVerify']?.[localVarOperationServerIndex]?.url;
+            return (axios, basePath) => createRequestFunction(localVarAxiosArgs, globalAxios, BASE_PATH, configuration)(axios, localVarOperationServerBasePath || basePath);
+        },
+        /**
+         *
+         * @param {{ [key: string]: object; }} requestBody
+         * @param {*} [options] Override http request option.
+         * @throws {RequiredError}
+         */
+        async postSignPasskeyRegistrationBegin(requestBody: { [key: string]: object; }, options?: RawAxiosRequestConfig): Promise<(axios?: AxiosInstance, basePath?: string) => AxiosPromise<object>> {
+            const localVarAxiosArgs = await localVarAxiosParamCreator.postSignPasskeyRegistrationBegin(requestBody, options);
+            const localVarOperationServerIndex = configuration?.serverIndex ?? 0;
+            const localVarOperationServerBasePath = operationServerMap['DefaultApi.postSignPasskeyRegistrationBegin']?.[localVarOperationServerIndex]?.url;
+            return (axios, basePath) => createRequestFunction(localVarAxiosArgs, globalAxios, BASE_PATH, configuration)(axios, localVarOperationServerBasePath || basePath);
+        },
+        /**
+         *
+         * @param {{ [key: string]: object; }} requestBody
+         * @param {*} [options] Override http request option.
+         * @throws {RequiredError}
+         */
+        async postSignPasskeyRegistrationFinish(requestBody: { [key: string]: object; }, options?: RawAxiosRequestConfig): Promise<(axios?: AxiosInstance, basePath?: string) => AxiosPromise<object>> {
+            const localVarAxiosArgs = await localVarAxiosParamCreator.postSignPasskeyRegistrationFinish(requestBody, options);
+            const localVarOperationServerIndex = configuration?.serverIndex ?? 0;
+            const localVarOperationServerBasePath = operationServerMap['DefaultApi.postSignPasskeyRegistrationFinish']?.[localVarOperationServerIndex]?.url;
             return (axios, basePath) => createRequestFunction(localVarAxiosArgs, globalAxios, BASE_PATH, configuration)(axios, localVarOperationServerBasePath || basePath);
         },
         /**
@@ -4512,6 +4999,15 @@ export const DefaultApiFactory = function (configuration?: Configuration, basePa
         },
         /**
          *
+         * @param {DefaultApiDeleteSignPasskeyRegistrationDeleteByUserIdByCredentialIdRequest} requestParameters Request parameters.
+         * @param {*} [options] Override http request option.
+         * @throws {RequiredError}
+         */
+        deleteSignPasskeyRegistrationDeleteByUserIdByCredentialId(requestParameters: DefaultApiDeleteSignPasskeyRegistrationDeleteByUserIdByCredentialIdRequest, options?: RawAxiosRequestConfig): AxiosPromise<object> {
+            return localVarFp.deleteSignPasskeyRegistrationDeleteByUserIdByCredentialId(requestParameters.userId, requestParameters.credentialId, options).then((request) => request(axios, basePath));
+        },
+        /**
+         *
          * @summary 删除签名密钥
          * @param {DefaultApiDeleteSigningKeysByIdRequest} requestParameters Request parameters.
          * @param {*} [options] Override http request option.
@@ -4707,6 +5203,41 @@ export const DefaultApiFactory = function (configuration?: Configuration, basePa
          */
         getSessionPolicies(requestParameters: DefaultApiGetSessionPoliciesRequest, options?: RawAxiosRequestConfig): AxiosPromise<PageResultSessionPolicyView> {
             return localVarFp.getSessionPolicies(requestParameters.currentUser, requestParameters.page, requestParameters.size, options).then((request) => request(axios, basePath));
+        },
+        /**
+         *
+         * @param {*} [options] Override http request option.
+         * @throws {RequiredError}
+         */
+        getSignPasskeyAuthenticationStatus(options?: RawAxiosRequestConfig): AxiosPromise<object> {
+            return localVarFp.getSignPasskeyAuthenticationStatus(options).then((request) => request(axios, basePath));
+        },
+        /**
+         *
+         * @param {DefaultApiGetSignPasskeyRegistrationListByUserIdRequest} requestParameters Request parameters.
+         * @param {*} [options] Override http request option.
+         * @throws {RequiredError}
+         */
+        getSignPasskeyRegistrationListByUserId(requestParameters: DefaultApiGetSignPasskeyRegistrationListByUserIdRequest, options?: RawAxiosRequestConfig): AxiosPromise<object> {
+            return localVarFp.getSignPasskeyRegistrationListByUserId(requestParameters.userId, options).then((request) => request(axios, basePath));
+        },
+        /**
+         *
+         * @param {DefaultApiGetSignPasskeyRegistrationStatsByUserIdRequest} requestParameters Request parameters.
+         * @param {*} [options] Override http request option.
+         * @throws {RequiredError}
+         */
+        getSignPasskeyRegistrationStatsByUserId(requestParameters: DefaultApiGetSignPasskeyRegistrationStatsByUserIdRequest, options?: RawAxiosRequestConfig): AxiosPromise<object> {
+            return localVarFp.getSignPasskeyRegistrationStatsByUserId(requestParameters.userId, options).then((request) => request(axios, basePath));
+        },
+        /**
+         *
+         * @param {DefaultApiGetSignPasskeyRegistrationSupportByUserIdRequest} requestParameters Request parameters.
+         * @param {*} [options] Override http request option.
+         * @throws {RequiredError}
+         */
+        getSignPasskeyRegistrationSupportByUserId(requestParameters: DefaultApiGetSignPasskeyRegistrationSupportByUserIdRequest, options?: RawAxiosRequestConfig): AxiosPromise<object> {
+            return localVarFp.getSignPasskeyRegistrationSupportByUserId(requestParameters.userId, options).then((request) => request(axios, basePath));
         },
         /**
          *
@@ -4927,6 +5458,58 @@ export const DefaultApiFactory = function (configuration?: Configuration, basePa
          */
         postSessionPolicies(requestParameters: DefaultApiPostSessionPoliciesRequest, options?: RawAxiosRequestConfig): AxiosPromise<SessionPolicyView> {
             return localVarFp.postSessionPolicies(requestParameters.currentUser, requestParameters.sessionPolicyRequest, options).then((request) => request(axios, basePath));
+        },
+        /**
+         *
+         * @param {DefaultApiPostSignPasskeyAuthenticationBeginRequest} requestParameters Request parameters.
+         * @param {*} [options] Override http request option.
+         * @throws {RequiredError}
+         */
+        postSignPasskeyAuthenticationBegin(requestParameters: DefaultApiPostSignPasskeyAuthenticationBeginRequest = {}, options?: RawAxiosRequestConfig): AxiosPromise<object> {
+            return localVarFp.postSignPasskeyAuthenticationBegin(requestParameters.requestBody, options).then((request) => request(axios, basePath));
+        },
+        /**
+         *
+         * @param {DefaultApiPostSignPasskeyAuthenticationFinishRequest} requestParameters Request parameters.
+         * @param {*} [options] Override http request option.
+         * @throws {RequiredError}
+         */
+        postSignPasskeyAuthenticationFinish(requestParameters: DefaultApiPostSignPasskeyAuthenticationFinishRequest, options?: RawAxiosRequestConfig): AxiosPromise<object> {
+            return localVarFp.postSignPasskeyAuthenticationFinish(requestParameters.requestBody, options).then((request) => request(axios, basePath));
+        },
+        /**
+         *
+         * @param {*} [options] Override http request option.
+         * @throws {RequiredError}
+         */
+        postSignPasskeyAuthenticationLogout(options?: RawAxiosRequestConfig): AxiosPromise<object> {
+            return localVarFp.postSignPasskeyAuthenticationLogout(options).then((request) => request(axios, basePath));
+        },
+        /**
+         *
+         * @param {*} [options] Override http request option.
+         * @throws {RequiredError}
+         */
+        postSignPasskeyAuthenticationVerify(options?: RawAxiosRequestConfig): AxiosPromise<object> {
+            return localVarFp.postSignPasskeyAuthenticationVerify(options).then((request) => request(axios, basePath));
+        },
+        /**
+         *
+         * @param {DefaultApiPostSignPasskeyRegistrationBeginRequest} requestParameters Request parameters.
+         * @param {*} [options] Override http request option.
+         * @throws {RequiredError}
+         */
+        postSignPasskeyRegistrationBegin(requestParameters: DefaultApiPostSignPasskeyRegistrationBeginRequest, options?: RawAxiosRequestConfig): AxiosPromise<object> {
+            return localVarFp.postSignPasskeyRegistrationBegin(requestParameters.requestBody, options).then((request) => request(axios, basePath));
+        },
+        /**
+         *
+         * @param {DefaultApiPostSignPasskeyRegistrationFinishRequest} requestParameters Request parameters.
+         * @param {*} [options] Override http request option.
+         * @throws {RequiredError}
+         */
+        postSignPasskeyRegistrationFinish(requestParameters: DefaultApiPostSignPasskeyRegistrationFinishRequest, options?: RawAxiosRequestConfig): AxiosPromise<object> {
+            return localVarFp.postSignPasskeyRegistrationFinish(requestParameters.requestBody, options).then((request) => request(axios, basePath));
         },
         /**
          *
@@ -5161,6 +5744,15 @@ export interface DefaultApiDeleteSessionPoliciesByIdRequest {
 }
 
 /**
+ * Request parameters for deleteSignPasskeyRegistrationDeleteByUserIdByCredentialId operation in DefaultApi.
+ */
+export interface DefaultApiDeleteSignPasskeyRegistrationDeleteByUserIdByCredentialIdRequest {
+    readonly userId: string
+
+    readonly credentialId: string
+}
+
+/**
  * Request parameters for deleteSigningKeysById operation in DefaultApi.
  */
 export interface DefaultApiDeleteSigningKeysByIdRequest {
@@ -5338,6 +5930,27 @@ export interface DefaultApiGetSessionPoliciesRequest {
     readonly page?: number
 
     readonly size?: number
+}
+
+/**
+ * Request parameters for getSignPasskeyRegistrationListByUserId operation in DefaultApi.
+ */
+export interface DefaultApiGetSignPasskeyRegistrationListByUserIdRequest {
+    readonly userId: string
+}
+
+/**
+ * Request parameters for getSignPasskeyRegistrationStatsByUserId operation in DefaultApi.
+ */
+export interface DefaultApiGetSignPasskeyRegistrationStatsByUserIdRequest {
+    readonly userId: string
+}
+
+/**
+ * Request parameters for getSignPasskeyRegistrationSupportByUserId operation in DefaultApi.
+ */
+export interface DefaultApiGetSignPasskeyRegistrationSupportByUserIdRequest {
+    readonly userId: string
 }
 
 /**
@@ -5544,6 +6157,34 @@ export interface DefaultApiPostSessionPoliciesRequest {
     readonly currentUser: UserInfo
 
     readonly sessionPolicyRequest: SessionPolicyRequest
+}
+
+/**
+ * Request parameters for postSignPasskeyAuthenticationBegin operation in DefaultApi.
+ */
+export interface DefaultApiPostSignPasskeyAuthenticationBeginRequest {
+    readonly requestBody?: { [key: string]: object; }
+}
+
+/**
+ * Request parameters for postSignPasskeyAuthenticationFinish operation in DefaultApi.
+ */
+export interface DefaultApiPostSignPasskeyAuthenticationFinishRequest {
+    readonly requestBody: { [key: string]: object; }
+}
+
+/**
+ * Request parameters for postSignPasskeyRegistrationBegin operation in DefaultApi.
+ */
+export interface DefaultApiPostSignPasskeyRegistrationBeginRequest {
+    readonly requestBody: { [key: string]: object; }
+}
+
+/**
+ * Request parameters for postSignPasskeyRegistrationFinish operation in DefaultApi.
+ */
+export interface DefaultApiPostSignPasskeyRegistrationFinishRequest {
+    readonly requestBody: { [key: string]: object; }
 }
 
 /**
@@ -5800,6 +6441,16 @@ export class DefaultApi extends BaseAPI {
 
     /**
      *
+     * @param {DefaultApiDeleteSignPasskeyRegistrationDeleteByUserIdByCredentialIdRequest} requestParameters Request parameters.
+     * @param {*} [options] Override http request option.
+     * @throws {RequiredError}
+     */
+    public deleteSignPasskeyRegistrationDeleteByUserIdByCredentialId(requestParameters: DefaultApiDeleteSignPasskeyRegistrationDeleteByUserIdByCredentialIdRequest, options?: RawAxiosRequestConfig) {
+        return DefaultApiFp(this.configuration).deleteSignPasskeyRegistrationDeleteByUserIdByCredentialId(requestParameters.userId, requestParameters.credentialId, options).then((request) => request(this.axios, this.basePath));
+    }
+
+    /**
+     *
      * @summary 删除签名密钥
      * @param {DefaultApiDeleteSigningKeysByIdRequest} requestParameters Request parameters.
      * @param {*} [options] Override http request option.
@@ -6014,6 +6665,45 @@ export class DefaultApi extends BaseAPI {
      */
     public getSessionPolicies(requestParameters: DefaultApiGetSessionPoliciesRequest, options?: RawAxiosRequestConfig) {
         return DefaultApiFp(this.configuration).getSessionPolicies(requestParameters.currentUser, requestParameters.page, requestParameters.size, options).then((request) => request(this.axios, this.basePath));
+    }
+
+    /**
+     *
+     * @param {*} [options] Override http request option.
+     * @throws {RequiredError}
+     */
+    public getSignPasskeyAuthenticationStatus(options?: RawAxiosRequestConfig) {
+        return DefaultApiFp(this.configuration).getSignPasskeyAuthenticationStatus(options).then((request) => request(this.axios, this.basePath));
+    }
+
+    /**
+     *
+     * @param {DefaultApiGetSignPasskeyRegistrationListByUserIdRequest} requestParameters Request parameters.
+     * @param {*} [options] Override http request option.
+     * @throws {RequiredError}
+     */
+    public getSignPasskeyRegistrationListByUserId(requestParameters: DefaultApiGetSignPasskeyRegistrationListByUserIdRequest, options?: RawAxiosRequestConfig) {
+        return DefaultApiFp(this.configuration).getSignPasskeyRegistrationListByUserId(requestParameters.userId, options).then((request) => request(this.axios, this.basePath));
+    }
+
+    /**
+     *
+     * @param {DefaultApiGetSignPasskeyRegistrationStatsByUserIdRequest} requestParameters Request parameters.
+     * @param {*} [options] Override http request option.
+     * @throws {RequiredError}
+     */
+    public getSignPasskeyRegistrationStatsByUserId(requestParameters: DefaultApiGetSignPasskeyRegistrationStatsByUserIdRequest, options?: RawAxiosRequestConfig) {
+        return DefaultApiFp(this.configuration).getSignPasskeyRegistrationStatsByUserId(requestParameters.userId, options).then((request) => request(this.axios, this.basePath));
+    }
+
+    /**
+     *
+     * @param {DefaultApiGetSignPasskeyRegistrationSupportByUserIdRequest} requestParameters Request parameters.
+     * @param {*} [options] Override http request option.
+     * @throws {RequiredError}
+     */
+    public getSignPasskeyRegistrationSupportByUserId(requestParameters: DefaultApiGetSignPasskeyRegistrationSupportByUserIdRequest, options?: RawAxiosRequestConfig) {
+        return DefaultApiFp(this.configuration).getSignPasskeyRegistrationSupportByUserId(requestParameters.userId, options).then((request) => request(this.axios, this.basePath));
     }
 
     /**
@@ -6256,6 +6946,64 @@ export class DefaultApi extends BaseAPI {
      */
     public postSessionPolicies(requestParameters: DefaultApiPostSessionPoliciesRequest, options?: RawAxiosRequestConfig) {
         return DefaultApiFp(this.configuration).postSessionPolicies(requestParameters.currentUser, requestParameters.sessionPolicyRequest, options).then((request) => request(this.axios, this.basePath));
+    }
+
+    /**
+     *
+     * @param {DefaultApiPostSignPasskeyAuthenticationBeginRequest} requestParameters Request parameters.
+     * @param {*} [options] Override http request option.
+     * @throws {RequiredError}
+     */
+    public postSignPasskeyAuthenticationBegin(requestParameters: DefaultApiPostSignPasskeyAuthenticationBeginRequest = {}, options?: RawAxiosRequestConfig) {
+        return DefaultApiFp(this.configuration).postSignPasskeyAuthenticationBegin(requestParameters.requestBody, options).then((request) => request(this.axios, this.basePath));
+    }
+
+    /**
+     *
+     * @param {DefaultApiPostSignPasskeyAuthenticationFinishRequest} requestParameters Request parameters.
+     * @param {*} [options] Override http request option.
+     * @throws {RequiredError}
+     */
+    public postSignPasskeyAuthenticationFinish(requestParameters: DefaultApiPostSignPasskeyAuthenticationFinishRequest, options?: RawAxiosRequestConfig) {
+        return DefaultApiFp(this.configuration).postSignPasskeyAuthenticationFinish(requestParameters.requestBody, options).then((request) => request(this.axios, this.basePath));
+    }
+
+    /**
+     *
+     * @param {*} [options] Override http request option.
+     * @throws {RequiredError}
+     */
+    public postSignPasskeyAuthenticationLogout(options?: RawAxiosRequestConfig) {
+        return DefaultApiFp(this.configuration).postSignPasskeyAuthenticationLogout(options).then((request) => request(this.axios, this.basePath));
+    }
+
+    /**
+     *
+     * @param {*} [options] Override http request option.
+     * @throws {RequiredError}
+     */
+    public postSignPasskeyAuthenticationVerify(options?: RawAxiosRequestConfig) {
+        return DefaultApiFp(this.configuration).postSignPasskeyAuthenticationVerify(options).then((request) => request(this.axios, this.basePath));
+    }
+
+    /**
+     *
+     * @param {DefaultApiPostSignPasskeyRegistrationBeginRequest} requestParameters Request parameters.
+     * @param {*} [options] Override http request option.
+     * @throws {RequiredError}
+     */
+    public postSignPasskeyRegistrationBegin(requestParameters: DefaultApiPostSignPasskeyRegistrationBeginRequest, options?: RawAxiosRequestConfig) {
+        return DefaultApiFp(this.configuration).postSignPasskeyRegistrationBegin(requestParameters.requestBody, options).then((request) => request(this.axios, this.basePath));
+    }
+
+    /**
+     *
+     * @param {DefaultApiPostSignPasskeyRegistrationFinishRequest} requestParameters Request parameters.
+     * @param {*} [options] Override http request option.
+     * @throws {RequiredError}
+     */
+    public postSignPasskeyRegistrationFinish(requestParameters: DefaultApiPostSignPasskeyRegistrationFinishRequest, options?: RawAxiosRequestConfig) {
+        return DefaultApiFp(this.configuration).postSignPasskeyRegistrationFinish(requestParameters.requestBody, options).then((request) => request(this.axios, this.basePath));
     }
 
     /**
