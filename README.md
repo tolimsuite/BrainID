@@ -80,7 +80,7 @@ Authorization is centralized RBAC: applications are registered in the management
 ```bash
 git clone https://github.com/tolimsuite/BrainID.git
 cd BrainID
-./gradlew :brainid:bootRun      # 9527
+./gradlew :brainid-oauth:bootRun      # 9527
 ./gradlew :brainid-mgpt:bootRun     # 9526
 ./gradlew :brainid-openapi:bootRun  # 9525
 ./gradlew :brainid-gateway:bootRun  # 9000

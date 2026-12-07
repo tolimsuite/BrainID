@@ -104,7 +104,7 @@ cd BrainID
 在四个终端中分别启动：
 
 ```bash
-./gradlew :brainid:bootRun      # 9527
+./gradlew :brainid-oauth:bootRun      # 9527
 ./gradlew :brainid-mgpt:bootRun     # 9526
 ./gradlew :brainid-openapi:bootRun  # 9525
 ./gradlew :brainid-gateway:bootRun  # 9000
