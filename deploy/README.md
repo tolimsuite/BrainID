@@ -15,8 +15,7 @@ This directory runs the full BrainID stack with Docker Compose:
 ## Prerequisites
 
 - Docker with Compose v2.
-- The BrainID database schema. BrainID does not create or migrate its schema at startup,
-  so the schema must be imported before the applications can serve real traffic.
+- PostgreSQL is started empty. The services apply the schema with Liquibase when they start.
 
 ## First start
 
@@ -48,24 +47,14 @@ The file is written to `deploy/secrets/oauth-jwks.json`, is mounted read-only in
 container and is ignored by Git. Keep it out of source control and back it up with the deployment
 secrets.
 
-For a fresh database, place the schema SQL in `deploy/database/init/` before the first start.
-PostgreSQL executes every `.sql`, `.sql.gz` and `.sh` file in that directory only when the
-`postgres-data` volume is created for the first time.
+Liquibase runs at application startup and creates the schema on a fresh database. On an existing
+database it baselines the current schema at changeset `1` and does not re-run the baseline. Every
+future schema change is a Liquibase changelog under
+`brainid-communal/brainid-communal-datasource/src/main/resources/db/changelog`; do not import SQL
+manually.
 
 ```bash
 docker compose up -d --build
-```
-
-For an existing database, start the stack and import the schema manually:
-
-```bash
-docker compose exec -T postgres psql -U brainid -d brainid < /path/to/schema.sql
-```
-
-Apply the tenant-scoped upload patch documented in `db/ddl/README.md` after the schema import:
-
-```bash
-docker compose exec -T postgres psql -U brainid -d brainid < ../db/ddl/brainid_file_upload_instid.sql
 ```
 
 ## Endpoints
@@ -86,13 +75,28 @@ docker compose build brainid-web
 docker compose up -d brainid-web
 ```
 
-When the public host or scheme changes, set `BRAINID_AUTHZ_URI`, the CORS origins and the
-frontend URLs consistently in `.env`. For HTTPS deployments put a TLS-terminating reverse
-proxy in front of `brainid-web` and the gateway, and use the public HTTPS origins in `.env`.
+When the public host or scheme changes, set `SERVER_DOMAIN`, `SERVER_SCHEME`,
+`BRAINID_AUTHZ_URI`, the CORS origins and the frontend URLs consistently in `.env`. For HTTPS
+deployments put a TLS-terminating reverse proxy in front of `brainid-web` and the gateway, and
+use the public HTTPS origins in `.env`.
 
 SAML stays disabled (`SAML_ENABLED=false`). To enable it, add the keystore and passwords from
 `brainid-mgpt/src/main/resources/config/README-SECRETS.md` to the OAuth service, mount the
 keystore read-only and set `SAML_ENABLED=true`.
+
+## Security defaults
+
+- MFA is enabled by default. Only users who have enrolled a second factor are challenged;
+  set `OAUTH_LOGIN_MFA=false` to disable the capability.
+- Passkey login and registration are enabled by default. The default relying party is
+  `localhost`; set `PASSKEY_RP_ID` and `PASSKEY_ALLOWED_ORIGINS` to the public origins.
+- CSRF protection is enabled. Behind HTTPS, set `BRAINID_WEB_CSRF_SECURE=true` and
+  `BRAINID_REFRESH_COOKIE_SECURE=true` so both cookies carry the Secure attribute.
+- The access token is held in memory only. The refresh token is an HttpOnly cookie and is
+  never stored in browser storage.
+- Liquibase creates the schema and the default password policy. The initial administrator is
+  not seeded automatically; apply `deploy/database/seed-admin.sql` manually (it is gitignored)
+  and reset the password before exposing the deployment.
 
 ## Operations
 
