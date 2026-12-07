@@ -11,7 +11,6 @@ commons-collections4 = "4.6.0"
 commons-io = "2.22.0"
 commons-lang3 = "3.22.0"
 commons-logging = "1.4.0"
-commons-ssl = "0.3.9"
 commons-text = "1.15.0"
 dingtalk-sdk = "2.0.0"
 druid = "1.2.28"
@@ -38,8 +37,7 @@ mockito = "5.25.0"
 mybatis = "3.6.0"
 mybatis-spring = "4.1.0"
 nimbus-jose-jwt = "10.11"
-opensaml = "2.6.6"
-openws = "1.5.6"
+opensaml = "5.3.0"
 passay = "2.0.0"
 pinyin4j = "2.5.1"
 poi = "6.0.0"
@@ -59,7 +57,6 @@ testcontainers = "1.21.4"
 tencentcloud-sdk-java = "3.2.65"
 unboundid-ldapsdk = "7.0.5"
 wiremock = "3.13.2"
-xmltooling = "1.4.6"
 java-support = "8.0.0"
 zxing = "3.5.4"
 webauthn4j = "0.32.1.RELEASE"
@@ -78,7 +75,7 @@ commons-collections4 = { module = "org.apache.commons:commons-collections4", ver
 commons-io = { module = "commons-io:commons-io", version.ref = "commons-io" }
 commons-lang3 = { module = "org.apache.commons:commons-lang3", version.ref = "commons-lang3" }
 commons-logging = { module = "commons-logging:commons-logging", version.ref = "commons-logging" }
-commons-ssl = { module = "ca.juliusdavies:not-yet-commons-ssl", version.ref = "commons-ssl" }
+
 commons-text = { module = "org.apache.commons:commons-text", version.ref = "commons-text" }
 dingtalk-sdk = { module = "com.aliyun:alibaba-dingtalk-service-sdk", version.ref = "dingtalk-sdk" }
 druid-spring-boot4-starter = { module = "com.alibaba:druid-spring-boot-4-starter", version.ref = "druid" }
@@ -112,13 +109,27 @@ jspecify = { module = "org.jspecify:jspecify", version.ref = "jspecify" }
 junit-jupiter = { module = "org.junit.jupiter:junit-jupiter", version.ref = "junit" }
 junit-platform-launcher = { module = "org.junit.platform:junit-platform-launcher" }
 kaptcha = { module = "com.github.penggle:kaptcha", version.ref = "kaptcha" }
+micrometer-registry-prometheus = { module = "io.micrometer:micrometer-registry-prometheus" }
 minio = { module = "io.minio:minio", version.ref = "minio" }
 mockito-core = { module = "org.mockito:mockito-core", version.ref = "mockito" }
 mybatis = { module = "org.mybatis:mybatis", version.ref = "mybatis" }
 mybatis-spring = { module = "org.mybatis:mybatis-spring", version.ref = "mybatis-spring" }
 nimbus-jose-jwt = { module = "com.nimbusds:nimbus-jose-jwt", version.ref = "nimbus-jose-jwt" }
-opensaml = { module = "org.opensaml:opensaml", version.ref = "opensaml" }
-openws = { module = "org.opensaml:openws", version.ref = "openws" }
+opensaml-bom = { module = "org.opensaml:opensaml-bom", version.ref = "opensaml" }
+opensaml-core-api = { module = "org.opensaml:opensaml-core-api" }
+opensaml-core-impl = { module = "org.opensaml:opensaml-core-impl" }
+opensaml-messaging-api = { module = "org.opensaml:opensaml-messaging-api" }
+opensaml-messaging-impl = { module = "org.opensaml:opensaml-messaging-impl" }
+opensaml-profile-api = { module = "org.opensaml:opensaml-profile-api" }
+opensaml-profile-impl = { module = "org.opensaml:opensaml-profile-impl" }
+opensaml-saml-api = { module = "org.opensaml:opensaml-saml-api" }
+opensaml-saml-impl = { module = "org.opensaml:opensaml-saml-impl" }
+opensaml-security-api = { module = "org.opensaml:opensaml-security-api" }
+opensaml-security-impl = { module = "org.opensaml:opensaml-security-impl" }
+opensaml-storage-api = { module = "org.opensaml:opensaml-storage-api" }
+opensaml-storage-impl = { module = "org.opensaml:opensaml-storage-impl" }
+opensaml-xmlsec-api = { module = "org.opensaml:opensaml-xmlsec-api" }
+opensaml-xmlsec-impl = { module = "org.opensaml:opensaml-xmlsec-impl" }
 passay = { module = "org.passay:passay", version.ref = "passay" }
 pinyin4j = { module = "com.belerweb:pinyin4j", version.ref = "pinyin4j" }
 poi-ooxml = { module = "org.apache.poi:poi-ooxml", version.ref = "poi" }
@@ -178,7 +189,7 @@ testcontainers-minio = { module = "org.testcontainers:minio", version.ref = "tes
 testcontainers-postgresql = { module = "org.testcontainers:postgresql", version.ref = "testcontainers" }
 tencentcloud-sdk-java = { module = "com.tencentcloudapi:tencentcloud-sdk-java", version.ref = "tencentcloud-sdk-java" }
 unboundid-ldapsdk = { module = "com.unboundid:unboundid-ldapsdk", version.ref = "unboundid-ldapsdk" }
-xmltooling = { module = "org.opensaml:xmltooling", version.ref = "xmltooling" }
+
 zxing-core = { module = "com.google.zxing:core", version.ref = "zxing" }
 webauthn4j-core = { module = "com.webauthn4j:webauthn4j-core", version.ref = "webauthn4j" }
 webauthn4j-util = { module = "com.webauthn4j:webauthn4j-util", version.ref = "webauthn4j" }

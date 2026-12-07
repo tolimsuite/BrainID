@@ -51,6 +51,7 @@ dependencies {
     implementation libs.spring.boot.starter.security
     implementation libs.spring.boot.starter.jdbc
     implementation libs.spring.boot.starter.actuator
+    implementation libs.micrometer.registry.prometheus
     implementation libs.spring.boot.starter.validation
     implementation libs.druid.spring.boot4.starter
     implementation libs.mybatis.spring
@@ -63,7 +64,8 @@ dependencies {
     implementation libs.swagger.annotations.jakarta
     implementation libs.commons.collections4
     implementation libs.joda.time
-    implementation libs.opensaml
+    implementation platform(libs.opensaml.bom)
+    implementation libs.opensaml.saml.api
     implementation libs.spring.cloud.commons
     implementation libs.slf4j.api
     runtimeOnly libs.postgresql

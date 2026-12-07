@@ -51,15 +51,15 @@ dependencies {
     implementation libs.spring.boot.starter.security
     implementation libs.spring.boot.starter.jdbc
     implementation libs.spring.boot.starter.actuator
+    implementation libs.micrometer.registry.prometheus
     implementation libs.spring.boot.starter.validation
     implementation libs.druid.spring.boot4.starter
     implementation libs.mybatis.spring
     implementation libs.nimbus.jose.jwt
-    implementation libs.opensaml
-    implementation libs.openws
-    implementation libs.xmltooling
+    implementation platform(libs.opensaml.bom)
+    implementation libs.opensaml.saml.impl
+    implementation libs.opensaml.storage.impl
     implementation libs.java.support
-    implementation libs.commons.ssl
     implementation libs.joda.time
     implementation libs.commons.lang3
     implementation libs.jackson2.databind
