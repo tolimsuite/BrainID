@@ -476,9 +476,6 @@ function resourcePage(searchParams) {
   };
 }
 
-
-
-
 const roles = [
   {
     id: 'ROLE_ALL_USER',
@@ -2503,21 +2500,58 @@ const server = http.createServer(async (request, response) => {
       webSite: '',
       locale: 'zh-CN',
       timeZone: 'Asia/Shanghai',
-      preferredLanguage: 'zh-CN'
+      preferredLanguage: 'zh-CN',
+      email: 'demo@example.com',
+      emailVerified: true,
+      mobile: '',
+      mobileVerified: false,
+      smsAvailable: true,
+      picture: null
     };
     return send(JSON.stringify(request.method === 'PUT' ? { ...profile, ...payload } : profile));
+  }
+  if (path.endsWith('/uc/tokens') && request.method === 'GET') {
+    return send(JSON.stringify({ items: [], page: 0, size: 50, total: 0 }));
+  }
+  if (path.endsWith('/uc/devices') && request.method === 'GET') {
+    return send(JSON.stringify({ page: 1, size: 50, total: 0, rows: [] }));
+  }
+  if (path.endsWith('/uc/devices/revoke-all') && request.method === 'POST') {
+    return send(JSON.stringify({ revoked: 0 }));
   }
   if (path.endsWith('/uc/password') && request.method === 'POST') {
     return send('null');
   }
   if (path.endsWith('/uc/mfa')) {
-    return send(JSON.stringify({ totpEnabled: false, digits: 6, period: 30, issuer: 'BrainID' }));
+    return send(
+      JSON.stringify({
+        totpEnabled: false,
+        digits: 6,
+        period: 30,
+        issuer: 'BrainID',
+        recoveryRemaining: 0,
+        supported: ['TOTP', 'RECOVERY']
+      })
+    );
+  }
+  if (path.endsWith('/uc/mfa/recovery-codes') && request.method === 'GET') {
+    return send(JSON.stringify({ remaining: 0 }));
+  }
+  if (path.endsWith('/uc/mfa/recovery-codes') && request.method === 'POST') {
+    return send(JSON.stringify({ codes: ['AAAA-1111', 'BBBB-2222'] }));
+  }
+  if (path.endsWith('/uc/mfa/recovery-codes') && request.method === 'DELETE') {
+    response.writeHead(204);
+    response.end();
+    return;
   }
   if (path.endsWith('/uc/mfa/totp/generate')) {
-    return send(JSON.stringify({
-      secret: 'MOCKSECRET',
-      otpauthUri: 'otpauth://totp/BrainID:demo?secret=MOCKSECRET&issuer=BrainID'
-    }));
+    return send(
+      JSON.stringify({
+        secret: 'MOCKSECRET',
+        otpauthUri: 'otpauth://totp/BrainID:demo?secret=MOCKSECRET&issuer=BrainID'
+      })
+    );
   }
   if (path.endsWith('/uc/mfa/totp/bind')) {
     return send('null');
@@ -2531,26 +2565,41 @@ const server = http.createServer(async (request, response) => {
     return send(JSON.stringify([]));
   }
   if (path.endsWith('/uc/passkeys/registration/options')) {
-    return send(JSON.stringify({
-      challenge: 'bW9jay1jaGFsbGVuZ2U',
-      challengeId: 'mock-challenge',
-      timeout: 60000,
-      attestation: 'none',
-      rp: { name: 'BrainID', id: 'localhost' },
-      user: { id: 'ZGVtby11c2Vy', name: 'demo', displayName: '演示账号' },
-      pubKeyCredParams: [{ type: 'public-key', alg: -7 }],
-      authenticatorSelection: { residentKey: 'preferred', userVerification: 'preferred', requireResidentKey: false },
-      excludeCredentials: []
-    }));
+    return send(
+      JSON.stringify({
+        challenge: 'bW9jay1jaGFsbGVuZ2U',
+        challengeId: 'mock-challenge',
+        timeout: 60000,
+        attestation: 'none',
+        rp: { name: 'BrainID', id: 'localhost' },
+        user: { id: 'ZGVtby11c2Vy', name: 'demo', displayName: '演示账号' },
+        pubKeyCredParams: [{ type: 'public-key', alg: -7 }],
+        authenticatorSelection: {
+          residentKey: 'preferred',
+          userVerification: 'preferred',
+          requireResidentKey: false
+        },
+        excludeCredentials: []
+      })
+    );
   }
   if (path.endsWith('/uc/passkeys/registration')) {
-    return send(JSON.stringify({
-      id: 'mock-passkey', credentialId: 'mock-credential', displayName: 'Mock passkey',
-      deviceType: 'singleDevice', signatureCount: 0, createdDate: new Date().toISOString(),
-      lastUsedDate: null
-    }));
+    return send(
+      JSON.stringify({
+        id: 'mock-passkey',
+        credentialId: 'mock-credential',
+        displayName: 'Mock passkey',
+        deviceType: 'singleDevice',
+        signatureCount: 0,
+        createdDate: new Date().toISOString(),
+        lastUsedDate: null
+      })
+    );
   }
-  if (path.startsWith('/apis/brainid.tolim.cn/v1alpha1/uc/passkeys/') && request.method === 'DELETE') {
+  if (
+    path.startsWith('/apis/brainid.tolim.cn/v1alpha1/uc/passkeys/') &&
+    request.method === 'DELETE'
+  ) {
     response.writeHead(204);
     response.end();
     return;
@@ -2570,10 +2619,15 @@ const server = http.createServer(async (request, response) => {
     return send(JSON.stringify('http://localhost:4201/done'));
   }
   if (/\/uc\/oauth\/approval\/[^/]+$/.test(path)) {
-    return send(JSON.stringify({
-      clientId: 'demo-app', appName: 'Demo App', iconBase64: null,
-      scopes: ['openid', 'profile'], approvalPrompt: 'force'
-    }));
+    return send(
+      JSON.stringify({
+        clientId: 'demo-app',
+        appName: 'Demo App',
+        iconBase64: null,
+        scopes: ['openid', 'profile'],
+        approvalPrompt: 'force'
+      })
+    );
   }
   if (path.endsWith('/login/get')) {
     return send(
@@ -2588,9 +2642,9 @@ const server = http.createServer(async (request, response) => {
     return send(envelope({ image: '', state: 'mock-state' }));
   }
   if (path.endsWith('/login/signin')) {
-    return sendToken(token(
-      payload.username === 'mfa' ? { twoFactor: 1, token: 'pending-token' } : {}
-    ));
+    return sendToken(
+      token(payload.username === 'mfa' ? { twoFactor: 1, token: 'pending-token' } : {})
+    );
   }
   if (path.endsWith('/login/mfa')) {
     return sendToken(token());

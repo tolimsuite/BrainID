@@ -21,7 +21,7 @@ async function signIn(page: Page) {
   await page.getByLabel('Username').fill('demo');
   await page.getByLabel('Password', { exact: true }).fill('secret');
   await page.getByRole('button', { name: 'Sign in' }).click();
-  await expect(page).toHaveURL(`${ucBaseUrl}/profile`);
+  await expect(page).toHaveURL(`${ucBaseUrl}/`);
 }
 
 test.describe('user center', () => {
@@ -33,6 +33,7 @@ test.describe('user center', () => {
 
   test('signs in through OAuth and opens the profile page', async ({ page }) => {
     await signIn(page);
+    await page.goto(`${ucBaseUrl}/profile`);
 
     await expect(page.getByText(/^Profile$|^个人资料$/).first()).toBeVisible();
     await expect(page.getByLabel(/Username|用户名/)).toHaveValue('demo');
@@ -40,11 +41,11 @@ test.describe('user center', () => {
 
   test('saves the profile', async ({ page }) => {
     await signIn(page);
+    await page.goto(`${ucBaseUrl}/profile`);
     await page.getByLabel(/Display name|显示名称/).fill('演示账号');
 
     const saved = page.waitForResponse(
-      (response) =>
-        response.url().endsWith('/uc/profile') && response.request().method() === 'PUT'
+      (response) => response.url().endsWith('/uc/profile') && response.request().method() === 'PUT'
     );
     await page.getByRole('button', { name: /Save|保存/ }).click();
     await expect(saved).resolves.toBeTruthy();
