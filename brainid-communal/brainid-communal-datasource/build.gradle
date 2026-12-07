@@ -5,6 +5,8 @@ dependencies {
 
     implementation libs.spring.boot.starter
     implementation libs.spring.boot.starter.actuator
+    implementation "org.springframework.boot:spring-boot-liquibase"
+    implementation "org.liquibase:liquibase-core"
     implementation libs.caffeine
     api libs.jedis
     implementation libs.slf4j.api
