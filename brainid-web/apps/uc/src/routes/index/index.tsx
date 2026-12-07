@@ -5,5 +5,5 @@ import { rootRoute } from '../root';
 export const indexRoute = createRoute({
   getParentRoute: () => rootRoute,
   path: '/',
-  component: lazyRouteComponent(() => import('../../modules/index'), 'IndexPage')
+  component: lazyRouteComponent(() => import('../../modules/overview'), 'OverviewPage')
 });

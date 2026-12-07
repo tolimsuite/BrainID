@@ -17,9 +17,26 @@ export type { ProfileUpdate };
 
 export type MfaStatus = {
   totpEnabled: boolean;
+  hotpEnabled?: boolean;
   digits: number;
   period: number;
   issuer?: string;
+  recoveryRemaining?: number;
+  supported?: string[];
+};
+
+export type ContactChallenge = {
+  destination?: string;
+  expires?: string;
+  resendIntervalSeconds?: number;
+};
+
+export type RecoveryStatus = {
+  remaining?: number;
+};
+
+export type RecoveryCodes = {
+  codes?: string[];
 };
 
 export type MfaSetup = {
@@ -161,13 +178,14 @@ function normalizeApproval(view: OauthApprovalView): OauthApproval {
 }
 
 export const ucApi = {
-  profile: async () =>
-    (await ucapi.ucProfileGet({ currentUser: emptyUser })).data as UcProfile,
+  profile: async () => (await ucapi.ucProfileGet({ currentUser: emptyUser })).data as UcProfile,
   updateProfile: async (body: ProfileUpdate) =>
-    (await ucapi.ucProfileUpdate({
-      currentUser: emptyUser,
-      profileUpdate: body
-    })).data as UcProfile,
+    (
+      await ucapi.ucProfileUpdate({
+        currentUser: emptyUser,
+        profileUpdate: body
+      })
+    ).data as UcProfile,
   updateAvatar: async (image: string) =>
     (
       await ucapi.ucProfileAvatarUpdate({
@@ -175,6 +193,37 @@ export const ucApi = {
         avatarUpdate: { image }
       })
     ).data,
+  removeAvatar: async () => {
+    await ucapi.ucProfileAvatarDelete({ currentUser: emptyUser });
+  },
+  sendEmailChange: async (value: string, password: string) =>
+    (
+      await ucapi.ucProfileEmailChangeSend({
+        currentUser: emptyUser,
+        emailChange: { value, password }
+      })
+    ).data,
+  confirmEmailChange: async (value: string, code: string, password: string) =>
+    (
+      await ucapi.ucProfileEmailChangeConfirm({
+        currentUser: emptyUser,
+        emailChangeConfirm: { value, code, password }
+      })
+    ).data as UcProfile,
+  sendMobileChange: async (value: string, password: string) =>
+    (
+      await ucapi.ucProfileMobileChangeSend({
+        currentUser: emptyUser,
+        mobileChange: { value, password }
+      })
+    ).data,
+  confirmMobileChange: async (value: string, code: string, password: string) =>
+    (
+      await ucapi.ucProfileMobileChangeConfirm({
+        currentUser: emptyUser,
+        mobileChangeConfirm: { value, code, password }
+      })
+    ).data as UcProfile,
   changePassword: async (body: {
     oldPassword: string;
     newPassword: string;
@@ -191,7 +240,10 @@ export const ucApi = {
       totpEnabled: data.totpEnabled === true,
       digits: data.digits ?? 6,
       period: data.period ?? 30,
-      issuer: data.issuer
+      issuer: data.issuer,
+      recoveryRemaining: data.recoveryRemaining,
+      hotpEnabled: data.hotpEnabled,
+      supported: data.supported
     };
   },
   mfaGenerate: async (): Promise<MfaSetup> =>
@@ -201,6 +253,13 @@ export const ucApi = {
   },
   mfaUnbind: async (password: string) => {
     await ucapi.ucMfaTotpUnbind({ currentUser: emptyUser, mfaReauth: { password } });
+  },
+  mfaRecoveryStatus: async (): Promise<RecoveryStatus> =>
+    (await ucapi.ucMfaRecoveryStatus({ currentUser: emptyUser })).data as RecoveryStatus,
+  mfaRecoveryGenerate: async (): Promise<RecoveryCodes> =>
+    (await ucapi.ucMfaRecoveryGenerate({ currentUser: emptyUser })).data as RecoveryCodes,
+  mfaRecoveryRevoke: async () => {
+    await ucapi.ucMfaRecoveryRevoke({ currentUser: emptyUser });
   },
   passkeys: async () =>
     (await ucapi.ucPasskeyList({ currentUser: emptyUser })).data as unknown as PasskeyView[],
@@ -249,10 +308,12 @@ export const ucApi = {
   },
   approval: async (token: string) =>
     normalizeApproval(
-      (await ucapi.ucOauthApprovalGet({
-        currentUser: emptyUser,
-        oauthApproval: token
-      })).data
+      (
+        await ucapi.ucOauthApprovalGet({
+          currentUser: emptyUser,
+          oauthApproval: token
+        })
+      ).data
     ),
   approve: async (token: string, approved: boolean, scopes: string[]) =>
     (
@@ -262,8 +323,9 @@ export const ucApi = {
         approvalSubmit: { approved, scopes }
       })
     ).data,
-  tokens: async (page = 0, size = 50): Promise<UcTokenPage> =>
-    (await ucapi.ucTokenList({ currentUser: emptyUser, page, size })).data as UcTokenPage,
+  tokens: async (page = 0, size = 50, q?: string, status?: string): Promise<UcTokenPage> =>
+    (await ucapi.ucTokenList({ currentUser: emptyUser, page, size, q, status }))
+      .data as UcTokenPage,
   createToken: async (body: { name: string; scopes: string[]; expiresInDays?: number }) =>
     (await ucapi.ucTokenCreate({ currentUser: emptyUser, tokenCreate: body })).data,
   revokeToken: async (id: string) => {
@@ -292,13 +354,21 @@ export const ucApi = {
         createRequest: { type, confirm }
       })
     ).data,
-  privacyRequests: async (page = 1, size = 20): Promise<PrivacyRequestPage> =>
-    (await defaultApi.ucPrivacyRequests({ currentUser: emptyUser, page, size }))
+  privacyRequests: async (
+    page = 1,
+    size = 20,
+    type?: string,
+    status?: string
+  ): Promise<PrivacyRequestPage> =>
+    (await defaultApi.ucPrivacyRequests({ currentUser: emptyUser, page, size, type, status }))
       .data as PrivacyRequestPage,
-  devices: async (page = 1, size = 50): Promise<TrustedDevicePage> =>
-    (await ucapi.ucDeviceList({ currentUser: emptyUser, page, size })).data as TrustedDevicePage,
+  devices: async (page = 1, size = 50, q?: string, state?: string): Promise<TrustedDevicePage> =>
+    (await ucapi.ucDeviceList({ currentUser: emptyUser, page, size, q, state }))
+      .data as TrustedDevicePage,
   revokeDevice: async (id: string) =>
     (await ucapi.ucDeviceRevoke({ currentUser: emptyUser, id })).data,
+  revokeAllDevices: async () =>
+    (await ucapi.ucDeviceRevokeAll({ currentUser: emptyUser })).data as { revoked?: number },
   identityStart: async () =>
     (await ucapi.ucIdentityVerificationStart({ currentUser: emptyUser })).data,
   identityComplete: async (reference: string) =>
