@@ -1,21 +1,53 @@
 package cn.tolim.brainid.communal.protocol.saml20.metadata;
 
-import org.opensaml.DefaultBootstrap;
-import org.opensaml.common.xml.SAMLConstants;
-import org.opensaml.saml2.metadata.*;
-import org.opensaml.saml2.metadata.impl.*;
-import org.opensaml.xml.ConfigurationException;
-import org.opensaml.xml.XMLObject;
-import org.opensaml.xml.XMLObjectBuilder;
-import org.opensaml.xml.XMLObjectBuilderFactory;
-import org.opensaml.xml.io.*;
-import org.opensaml.xml.parse.BasicParserPool;
-import org.opensaml.xml.security.SecurityException;
-import org.opensaml.xml.security.credential.Credential;
-import org.opensaml.xml.security.credential.UsageType;
-import org.opensaml.xml.security.keyinfo.KeyInfoGenerator;
-import org.opensaml.xml.security.x509.X509KeyInfoGeneratorFactory;
-import org.opensaml.xml.util.XMLHelper;
+import cn.tolim.brainid.communal.protocol.saml20.saml.SamlBootstrap;
+import net.shibboleth.shared.component.ComponentInitializationException;
+import net.shibboleth.shared.xml.SerializeSupport;
+import net.shibboleth.shared.xml.impl.BasicParserPool;
+import org.opensaml.core.xml.XMLObject;
+import org.opensaml.core.xml.config.XMLObjectProviderRegistrySupport;
+import org.opensaml.core.xml.io.Marshaller;
+import org.opensaml.core.xml.io.Unmarshaller;
+import org.opensaml.core.xml.io.UnmarshallingException;
+import org.opensaml.core.xml.util.XMLObjectSupport;
+import org.opensaml.saml.common.xml.SAMLConstants;
+import org.opensaml.saml.saml2.metadata.Company;
+import org.opensaml.saml.saml2.metadata.ContactPerson;
+import org.opensaml.saml.saml2.metadata.ContactPersonTypeEnumeration;
+import org.opensaml.saml.saml2.metadata.EmailAddress;
+import org.opensaml.saml.saml2.metadata.EntityDescriptor;
+import org.opensaml.saml.saml2.metadata.GivenName;
+import org.opensaml.saml.saml2.metadata.IDPSSODescriptor;
+import org.opensaml.saml.saml2.metadata.KeyDescriptor;
+import org.opensaml.saml.saml2.metadata.ManageNameIDService;
+import org.opensaml.saml.saml2.metadata.NameIDFormat;
+import org.opensaml.saml.saml2.metadata.Organization;
+import org.opensaml.saml.saml2.metadata.OrganizationDisplayName;
+import org.opensaml.saml.saml2.metadata.OrganizationName;
+import org.opensaml.saml.saml2.metadata.OrganizationURL;
+import org.opensaml.saml.saml2.metadata.RoleDescriptor;
+import org.opensaml.saml.saml2.metadata.SingleLogoutService;
+import org.opensaml.saml.saml2.metadata.SingleSignOnService;
+import org.opensaml.saml.saml2.metadata.SurName;
+import org.opensaml.saml.saml2.metadata.TelephoneNumber;
+import org.opensaml.saml.saml2.metadata.impl.CompanyBuilder;
+import org.opensaml.saml.saml2.metadata.impl.EmailAddressBuilder;
+import org.opensaml.saml.saml2.metadata.impl.EntityDescriptorBuilder;
+import org.opensaml.saml.saml2.metadata.impl.GivenNameBuilder;
+import org.opensaml.saml.saml2.metadata.impl.KeyDescriptorBuilder;
+import org.opensaml.saml.saml2.metadata.impl.ManageNameIDServiceBuilder;
+import org.opensaml.saml.saml2.metadata.impl.NameIDFormatBuilder;
+import org.opensaml.saml.saml2.metadata.impl.OrganizationBuilder;
+import org.opensaml.saml.saml2.metadata.impl.OrganizationDisplayNameBuilder;
+import org.opensaml.saml.saml2.metadata.impl.OrganizationNameBuilder;
+import org.opensaml.saml.saml2.metadata.impl.OrganizationURLBuilder;
+import org.opensaml.saml.saml2.metadata.impl.SurNameBuilder;
+import org.opensaml.saml.saml2.metadata.impl.TelephoneNumberBuilder;
+import org.opensaml.security.SecurityException;
+import org.opensaml.security.credential.Credential;
+import org.opensaml.security.credential.UsageType;
+import org.opensaml.xmlsec.keyinfo.KeyInfoGenerator;
+import org.opensaml.xmlsec.keyinfo.impl.X509KeyInfoGeneratorFactory;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.w3c.dom.Document;
@@ -30,41 +62,35 @@ public class MetadataGenerator {
 
     protected static BasicParserPool parser;
 
-    protected static XMLObjectBuilderFactory builderFactory;
-
-    protected static MarshallerFactory marshallerFactory;
-
-    protected static UnmarshallerFactory unmarshallerFactory;
-
     public MetadataGenerator() {
+        SamlBootstrap.initialize();
         try {
-            parser = new BasicParserPool();
-            parser.setNamespaceAware(true);
-            DefaultBootstrap.bootstrap();
-            builderFactory = org.opensaml.xml.Configuration.getBuilderFactory();
-            marshallerFactory = org.opensaml.xml.Configuration.getMarshallerFactory();
-            unmarshallerFactory = org.opensaml.xml.Configuration.getUnmarshallerFactory();
-        } catch (ConfigurationException e) {
+            if (parser == null) {
+                BasicParserPool samlParser = new BasicParserPool();
+                samlParser.setNamespaceAware(true);
+                samlParser.initialize();
+                parser = samlParser;
+            }
+        } catch (ComponentInitializationException e) {
             logger.error("Unable to initialize SAML metadata generator", e);
             throw new IllegalStateException("Unable to initialize SAML metadata generator", e);
         }
-
     }
 
-    @SuppressWarnings("rawtypes")
     public static XMLObject buildXMLObject(QName objectQName) {
-        XMLObjectBuilder builder = builderFactory.getBuilder(objectQName);
-        if (builder == null) {
+        XMLObject xmlObject = XMLObjectSupport.buildXMLObject(objectQName);
+        if (xmlObject == null) {
             throw new IllegalStateException("Unable to locate XML builder for " + objectQName);
         }
-        return builder.buildObject(objectQName.getNamespaceURI(), objectQName.getLocalPart(), objectQName.getPrefix());
+        return xmlObject;
     }
 
     public static XMLObject unmarshallElement(Document doc) {
         try {
             Element samlElement = doc.getDocumentElement();
 
-            Unmarshaller unmarshaller = org.opensaml.xml.Configuration.getUnmarshallerFactory().getUnmarshaller(samlElement);
+            Unmarshaller unmarshaller = XMLObjectProviderRegistrySupport.getUnmarshallerFactory()
+                    .getUnmarshaller(samlElement);
             if (unmarshaller == null) {
                 throw new IllegalStateException(
                         "Unable to retrieve unmarshaller for element " + samlElement.getTagName());
@@ -78,7 +104,8 @@ public class MetadataGenerator {
     }
 
     public static Element marshallerElement(XMLObject xmlObject) {
-        Marshaller marshaller = marshallerFactory.getMarshaller(xmlObject);
+        Marshaller marshaller = XMLObjectProviderRegistrySupport.getMarshallerFactory()
+                .getMarshaller(xmlObject);
         if (marshaller == null) {
             throw new IllegalStateException(
                     "Unable to locate marshaller for " + xmlObject.getElementQName());
@@ -87,7 +114,7 @@ public class MetadataGenerator {
         try {
             Element generatedDOM = marshaller.marshall(xmlObject, parser.newDocument());
             if (logger.isDebugEnabled()) {
-                logger.debug("Marshalled DOM was " + XMLHelper.nodeToString(generatedDOM));
+                logger.debug("Marshalled DOM was " + SerializeSupport.nodeToString(generatedDOM));
             }
             return generatedDOM;
         } catch (Exception e) {
@@ -119,7 +146,8 @@ public class MetadataGenerator {
 
             Document document = documentBuilder.newDocument();
 
-            Marshaller marshaller = marshallerFactory.getMarshaller(entityDescriptor);
+            Marshaller marshaller = XMLObjectProviderRegistrySupport.getMarshallerFactory()
+                    .getMarshaller(entityDescriptor);
             if (marshaller == null) {
                 throw new IllegalStateException(
                         "Unable to locate marshaller for " + entityDescriptor.getElementQName());
@@ -143,21 +171,15 @@ public class MetadataGenerator {
         Organization organization = new OrganizationBuilder().buildObject();
 
         OrganizationName organizationName = new OrganizationNameBuilder().buildObject();
-        LocalizedString orglocalizedString = new LocalizedString();
-        orglocalizedString.setLocalizedString(name);
-        organizationName.setName(orglocalizedString);
+        organizationName.setValue(name);
         organization.getOrganizationNames().add(organizationName);
 
         OrganizationDisplayName organizationDisplayName = new OrganizationDisplayNameBuilder().buildObject();
-        LocalizedString localizedString = new LocalizedString();
-        localizedString.setLocalizedString(displayName);
-        organizationDisplayName.setName(localizedString);
+        organizationDisplayName.setValue(displayName);
         organization.getDisplayNames().add(organizationDisplayName);
 
         OrganizationURL organizationURL = new OrganizationURLBuilder().buildObject();
-        LocalizedString urllocalizedString = new LocalizedString();
-        urllocalizedString.setLocalizedString(url);
-        organizationURL.setURL(urllocalizedString);
+        organizationURL.setURI(url);
         organization.getURLs().add(organizationURL);
 
         return organization;
@@ -169,23 +191,23 @@ public class MetadataGenerator {
         contactPerson.setType(contactPersonType);
 
         Company company = new CompanyBuilder().buildObject();
-        company.setName(companyName);
+        company.setValue(companyName);
         contactPerson.setCompany(company);
 
         GivenName contactPersonGivenName = (new GivenNameBuilder()).buildObject();
-        contactPersonGivenName.setName(givenName);
+        contactPersonGivenName.setValue(givenName);
         contactPerson.setGivenName(contactPersonGivenName);
 
         SurName contactPersonSurName = new SurNameBuilder().buildObject();
-        contactPersonSurName.setName(surName);
+        contactPersonSurName.setValue(surName);
         contactPerson.setSurName(contactPersonSurName);
 
         EmailAddress contactPersonEmailAddress = (new EmailAddressBuilder()).buildObject();
-        contactPersonEmailAddress.setAddress(emailAddress);
+        contactPersonEmailAddress.setURI(emailAddress);
         contactPerson.getEmailAddresses().add(contactPersonEmailAddress);
 
         TelephoneNumber contactPersonTelephoneNumber = (new TelephoneNumberBuilder()).buildObject();
-        contactPersonTelephoneNumber.setNumber(telephoneNumber);
+        contactPersonTelephoneNumber.setValue(telephoneNumber);
         contactPerson.getTelephoneNumbers().add(contactPersonTelephoneNumber);
 
         return contactPerson;
@@ -214,7 +236,7 @@ public class MetadataGenerator {
 
     public NameIDFormat generateNameIDFormat(String nameIDType) {
         NameIDFormat nameIDFormat = new NameIDFormatBuilder().buildObject();
-        nameIDFormat.setFormat(nameIDType);
+        nameIDFormat.setURI(nameIDType);
         return nameIDFormat;
     }
 

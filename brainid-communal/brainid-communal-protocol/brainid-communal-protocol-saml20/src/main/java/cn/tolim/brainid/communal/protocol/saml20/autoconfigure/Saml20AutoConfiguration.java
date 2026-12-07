@@ -3,24 +3,19 @@ package cn.tolim.brainid.communal.protocol.saml20.autoconfigure;
 import cn.tolim.brainid.communal.crypto.keystore.KeyStoreLoader;
 import cn.tolim.brainid.communal.data.action.ActionService;
 import cn.tolim.brainid.communal.data.metadata.entity.Saml20Metadata;
-import cn.tolim.brainid.communal.protocol.saml20.binding.PostBindingAdapter;
-import cn.tolim.brainid.communal.protocol.saml20.extract.ExtractPostBindingAdapter;
-import cn.tolim.brainid.communal.protocol.saml20.extract.ExtractRedirectBindingAdapter;
-import cn.tolim.brainid.communal.protocol.saml20.extract.OpenHTTPPostDecoder;
-import cn.tolim.brainid.communal.protocol.saml20.extract.OpenHTTPRedirectDecoder;
 import cn.tolim.brainid.communal.protocol.saml20.provider.AuthnResponseGenerator;
 import cn.tolim.brainid.communal.protocol.saml20.provider.SamlBindingAdapterFactory;
 import cn.tolim.brainid.communal.protocol.saml20.saml.EndpointGenerator;
 import cn.tolim.brainid.communal.protocol.saml20.saml.IDService;
+import cn.tolim.brainid.communal.protocol.saml20.saml.SamlBootstrap;
 import cn.tolim.brainid.communal.protocol.saml20.saml.TimeService;
-import cn.tolim.brainid.communal.protocol.saml20.xml.SAML2ValidatorSuite;
-import org.opensaml.common.binding.security.IssueInstantRule;
-import org.opensaml.common.binding.security.MessageReplayRule;
-import org.opensaml.util.storage.MapBasedStorageService;
-import org.opensaml.util.storage.ReplayCache;
-import org.opensaml.util.storage.ReplayCacheEntry;
-import org.opensaml.xml.ConfigurationException;
-import org.opensaml.xml.parse.BasicParserPool;
+import net.shibboleth.shared.component.ComponentInitializationException;
+import net.shibboleth.shared.xml.impl.BasicParserPool;
+import org.opensaml.core.xml.config.XMLObjectProviderRegistrySupport;
+import org.opensaml.saml.common.binding.security.impl.MessageLifetimeSecurityHandler;
+import org.opensaml.saml.common.binding.security.impl.MessageReplaySecurityHandler;
+import org.opensaml.storage.impl.MemoryStorageService;
+import org.opensaml.storage.impl.StorageServiceReplayCache;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Qualifier;
@@ -29,6 +24,8 @@ import org.springframework.boot.autoconfigure.AutoConfiguration;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.ComponentScan;
+
+import java.time.Duration;
 
 @AutoConfiguration
 @ConditionalOnProperty(prefix = "brainid.saml.v20", name = "enabled", havingValue = "true")
@@ -40,8 +37,8 @@ public class Saml20AutoConfiguration {
     private static final Logger _logger = LoggerFactory.getLogger(Saml20AutoConfiguration.class);
 
     @Bean(name = "samlBootstrapInitializer")
-    String samlBootstrapInitializer() throws ConfigurationException {
-        org.opensaml.DefaultBootstrap.bootstrap();
+    String samlBootstrapInitializer() {
+        SamlBootstrap.initialize();
         return "";
     }
 
@@ -103,79 +100,75 @@ public class Saml20AutoConfiguration {
         return metadata;
     }
 
-    @Bean(name = "samlValidaotrSuite")
-    SAML2ValidatorSuite validatorSuite() {
-        SAML2ValidatorSuite validatorSuite = new SAML2ValidatorSuite();
-        return validatorSuite;
-    }
-
-    @SuppressWarnings("rawtypes")
-    @Bean(name = "mapBasedStorageService")
-    MapBasedStorageService mapBasedStorageService() {
-        MapBasedStorageService mapBasedStorageService = new MapBasedStorageService();
-        return mapBasedStorageService;
+    @Bean(name = "samlMemoryStorageService")
+    MemoryStorageService samlMemoryStorageService() throws ComponentInitializationException {
+        MemoryStorageService memoryStorageService = new MemoryStorageService();
+        memoryStorageService.setId("brainid.saml.replay.storage");
+        memoryStorageService.initialize();
+        return memoryStorageService;
     }
 
     @Bean(name = "replayCache")
-    ReplayCache replayCache(MapBasedStorageService<String, ReplayCacheEntry> mapBasedStorageService,
-                            @Value("${brainid.saml.v20.replay.cache.life.in.millis}") long duration) {
-        ReplayCache replayCache = new ReplayCache(mapBasedStorageService, duration);
+    StorageServiceReplayCache replayCache(MemoryStorageService samlMemoryStorageService)
+            throws ComponentInitializationException {
+        StorageServiceReplayCache replayCache = new StorageServiceReplayCache();
+        replayCache.setId("brainid.saml.replay.cache");
+        replayCache.setStorage(samlMemoryStorageService);
+        replayCache.initialize();
         return replayCache;
     }
 
-    @Bean(name = "messageReplayRule")
-    MessageReplayRule messageReplayRule(ReplayCache replayCache) {
-        MessageReplayRule messageReplayRule = new MessageReplayRule(replayCache);
-        return messageReplayRule;
+    @Bean(name = "messageReplaySecurityHandler")
+    MessageReplaySecurityHandler messageReplaySecurityHandler(
+            StorageServiceReplayCache replayCache,
+            @Value("${brainid.saml.v20.replay.cache.life.in.millis}") long duration)
+            throws ComponentInitializationException {
+        MessageReplaySecurityHandler messageReplaySecurityHandler = new MessageReplaySecurityHandler();
+        messageReplaySecurityHandler.setReplayCache(replayCache);
+        messageReplaySecurityHandler.setExpires(Duration.ofMillis(duration));
+        messageReplaySecurityHandler.setRequiredRule(true);
+        messageReplaySecurityHandler.initialize();
+        return messageReplaySecurityHandler;
     }
 
     @Bean(name = "samlParserPool")
     BasicParserPool samlParserPool(
-            @Value("${brainid.saml.v20.max.parser.pool.size}") int maxPoolSize) {
+            @Value("${brainid.saml.v20.max.parser.pool.size}") int maxPoolSize)
+            throws ComponentInitializationException {
+        SamlBootstrap.initialize();
         BasicParserPool samlParserPool = new BasicParserPool();
         samlParserPool.setMaxPoolSize(maxPoolSize);
+        samlParserPool.initialize();
+        XMLObjectProviderRegistrySupport.setParserPool(samlParserPool);
         return samlParserPool;
     }
 
-    @Bean(name = "issueInstantRule")
-    IssueInstantRule issueInstantRule(
+    @Bean(name = "messageLifetimeSecurityHandler")
+    MessageLifetimeSecurityHandler messageLifetimeSecurityHandler(
             @Value("${brainid.saml.v20.issue.instant.check.clock.skew.in.seconds}") int newClockSkew,
-            @Value("${brainid.saml.v20.issue.instant.check.validity.time.in.seconds}") int newExpires) {
-        IssueInstantRule decoder = new IssueInstantRule(newClockSkew, newExpires);
-        decoder.setRequiredRule(true);
-        return decoder;
-    }
-
-    @Bean(name = "openHTTPPostDecoder")
-    OpenHTTPPostDecoder openHTTPPostDecoder(BasicParserPool samlParserPool,
-                                            @Value("${brainid.saml.v20.idp.receiver.endpoint}") String receiverEndpoint) {
-        OpenHTTPPostDecoder decoder = new OpenHTTPPostDecoder(samlParserPool);
-        decoder.setReceiverEndpoint(receiverEndpoint);
-        return decoder;
-    }
-
-    @Bean(name = "openHTTPRedirectDecoder")
-    OpenHTTPRedirectDecoder openHTTPRedirectDecoder(BasicParserPool samlParserPool,
-                                                    @Value("${brainid.saml.v20.idp.receiver.endpoint}") String receiverEndpoint) {
-        OpenHTTPRedirectDecoder decoder = new OpenHTTPRedirectDecoder(samlParserPool);
-        decoder.setReceiverEndpoint(receiverEndpoint);
-        return decoder;
+            @Value("${brainid.saml.v20.issue.instant.check.validity.time.in.seconds}") int newExpires)
+            throws ComponentInitializationException {
+        MessageLifetimeSecurityHandler messageLifetimeSecurityHandler =
+                new MessageLifetimeSecurityHandler();
+        messageLifetimeSecurityHandler.setClockSkew(Duration.ofSeconds(newClockSkew));
+        messageLifetimeSecurityHandler.setMessageLifetime(Duration.ofSeconds(newExpires));
+        messageLifetimeSecurityHandler.setRequiredRule(true);
+        messageLifetimeSecurityHandler.initialize();
+        return messageLifetimeSecurityHandler;
     }
 
     @Bean
     SamlBindingAdapterFactory samlBindingAdapterFactory(
-            OpenHTTPPostDecoder openHTTPPostDecoder,
-            OpenHTTPRedirectDecoder openHTTPRedirectDecoder,
+            BasicParserPool samlParserPool,
             @Qualifier("keyStoreLoader") KeyStoreLoader keyStoreLoader,
-            IssueInstantRule issueInstantRule,
-            MessageReplayRule messageReplayRule,
+            MessageLifetimeSecurityHandler messageLifetimeSecurityHandler,
+            MessageReplaySecurityHandler messageReplaySecurityHandler,
             @Value("${brainid.saml.v20.idp.issuer}") String issuerEntityName) {
         return new SamlBindingAdapterFactory(
-                openHTTPPostDecoder,
-                openHTTPRedirectDecoder,
+                samlParserPool,
                 keyStoreLoader,
-                issueInstantRule,
-                messageReplayRule,
+                messageLifetimeSecurityHandler,
+                messageReplaySecurityHandler,
                 issuerEntityName);
     }
 

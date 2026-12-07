@@ -4,46 +4,42 @@ import cn.tolim.brainid.communal.crypto.keystore.KeyStoreLoader;
 import cn.tolim.brainid.communal.protocol.saml20.binding.PostBindingAdapter;
 import cn.tolim.brainid.communal.protocol.saml20.extract.ExtractPostBindingAdapter;
 import cn.tolim.brainid.communal.protocol.saml20.extract.ExtractRedirectBindingAdapter;
-import cn.tolim.brainid.communal.protocol.saml20.extract.OpenHTTPPostDecoder;
-import cn.tolim.brainid.communal.protocol.saml20.extract.OpenHTTPRedirectDecoder;
-import org.opensaml.common.binding.security.IssueInstantRule;
-import org.opensaml.common.binding.security.MessageReplayRule;
+import net.shibboleth.shared.xml.ParserPool;
+import org.opensaml.saml.common.binding.security.impl.MessageLifetimeSecurityHandler;
+import org.opensaml.saml.common.binding.security.impl.MessageReplaySecurityHandler;
 
 public final class SamlBindingAdapterFactory {
 
-    private final OpenHTTPPostDecoder postDecoder;
-    private final OpenHTTPRedirectDecoder redirectDecoder;
+    private final ParserPool samlParserPool;
     private final KeyStoreLoader keyStoreLoader;
-    private final IssueInstantRule issueInstantRule;
-    private final MessageReplayRule messageReplayRule;
+    private final MessageLifetimeSecurityHandler issueInstantHandler;
+    private final MessageReplaySecurityHandler replayHandler;
     private final String issuerEntityName;
 
-    public SamlBindingAdapterFactory(OpenHTTPPostDecoder postDecoder,
-                                     OpenHTTPRedirectDecoder redirectDecoder,
+    public SamlBindingAdapterFactory(ParserPool samlParserPool,
                                      KeyStoreLoader keyStoreLoader,
-                                     IssueInstantRule issueInstantRule,
-                                     MessageReplayRule messageReplayRule,
+                                     MessageLifetimeSecurityHandler issueInstantHandler,
+                                     MessageReplaySecurityHandler replayHandler,
                                      String issuerEntityName) {
-        this.postDecoder = postDecoder;
-        this.redirectDecoder = redirectDecoder;
+        this.samlParserPool = samlParserPool;
         this.keyStoreLoader = keyStoreLoader;
-        this.issueInstantRule = issueInstantRule;
-        this.messageReplayRule = messageReplayRule;
+        this.issueInstantHandler = issueInstantHandler;
+        this.replayHandler = replayHandler;
         this.issuerEntityName = issuerEntityName;
     }
 
     public ExtractPostBindingAdapter postExtractor() {
-        ExtractPostBindingAdapter adapter = new ExtractPostBindingAdapter(postDecoder);
-        adapter.setIssueInstantRule(issueInstantRule);
-        adapter.setMessageReplayRule(messageReplayRule);
+        ExtractPostBindingAdapter adapter = new ExtractPostBindingAdapter(samlParserPool);
+        adapter.setIssueInstantHandler(issueInstantHandler);
+        adapter.setReplayHandler(replayHandler);
         adapter.setKeyStoreLoader(keyStoreLoader);
         return adapter;
     }
 
     public ExtractRedirectBindingAdapter redirectExtractor() {
-        ExtractRedirectBindingAdapter adapter = new ExtractRedirectBindingAdapter(redirectDecoder);
-        adapter.setIssueInstantRule(issueInstantRule);
-        adapter.setMessageReplayRule(messageReplayRule);
+        ExtractRedirectBindingAdapter adapter = new ExtractRedirectBindingAdapter(samlParserPool);
+        adapter.setIssueInstantHandler(issueInstantHandler);
+        adapter.setReplayHandler(replayHandler);
         adapter.setKeyStoreLoader(keyStoreLoader);
         return adapter;
     }

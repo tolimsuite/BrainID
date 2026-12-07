@@ -4,11 +4,10 @@ import cn.tolim.brainid.communal.crypto.keystore.KeyStoreLoader;
 import cn.tolim.brainid.communal.protocol.saml20.binding.BindingAdapter;
 import cn.tolim.brainid.communal.protocol.saml20.extract.ExtractPostBindingAdapter;
 import cn.tolim.brainid.communal.protocol.saml20.extract.ExtractRedirectBindingAdapter;
-import cn.tolim.brainid.communal.protocol.saml20.extract.OpenHTTPPostDecoder;
-import cn.tolim.brainid.communal.protocol.saml20.extract.OpenHTTPRedirectDecoder;
+import net.shibboleth.shared.xml.ParserPool;
 import org.junit.jupiter.api.Test;
-import org.opensaml.common.binding.security.IssueInstantRule;
-import org.opensaml.common.binding.security.MessageReplayRule;
+import org.opensaml.saml.common.binding.security.impl.MessageLifetimeSecurityHandler;
+import org.opensaml.saml.common.binding.security.impl.MessageReplaySecurityHandler;
 
 import java.util.ArrayList;
 import java.util.Collections;
@@ -29,11 +28,10 @@ class SamlBindingAdapterFactoryTest {
     @Test
     void createsIndependentRequestScopedAdaptersForConcurrentCallers() throws Exception {
         SamlBindingAdapterFactory factory = new SamlBindingAdapterFactory(
-                mock(OpenHTTPPostDecoder.class),
-                mock(OpenHTTPRedirectDecoder.class),
+                mock(ParserPool.class),
                 mock(KeyStoreLoader.class),
-                mock(IssueInstantRule.class),
-                mock(MessageReplayRule.class),
+                mock(MessageLifetimeSecurityHandler.class),
+                mock(MessageReplaySecurityHandler.class),
                 "brainid");
         int callers = 32;
         CountDownLatch ready = new CountDownLatch(callers);
@@ -67,11 +65,10 @@ class SamlBindingAdapterFactoryTest {
     @Test
     void createsIndependentPostBindingAdapters() {
         SamlBindingAdapterFactory factory = new SamlBindingAdapterFactory(
-                mock(OpenHTTPPostDecoder.class),
-                mock(OpenHTTPRedirectDecoder.class),
+                mock(ParserPool.class),
                 mock(KeyStoreLoader.class),
-                mock(IssueInstantRule.class),
-                mock(MessageReplayRule.class),
+                mock(MessageLifetimeSecurityHandler.class),
+                mock(MessageReplaySecurityHandler.class),
                 "brainid");
 
         BindingAdapter first = factory.postBindingAdapter();

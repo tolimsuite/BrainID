@@ -18,29 +18,29 @@ import cn.tolim.brainid.communal.data.common.entity.WebContext;
 import cn.tolim.brainid.communal.data.idm.entity.UserInfo;
 import cn.tolim.brainid.communal.data.idm.service.UserInfoService;
 import cn.tolim.brainid.communal.protocol.saml20.extract.ExtractPostBindingAdapter;
-import cn.tolim.brainid.communal.protocol.saml20.extract.OpenHTTPPostDecoder;
 import cn.tolim.brainid.communal.protocol.saml20.saml.TrustResolver;
 import cn.tolim.brainid.security.LoginCompletionService;
 import jakarta.servlet.http.HttpServletRequest;
-import org.opensaml.common.binding.SAMLMessageContext;
-import org.opensaml.common.binding.security.IssueInstantRule;
-import org.opensaml.common.binding.security.MessageReplayRule;
-import org.opensaml.saml2.core.Assertion;
-import org.opensaml.saml2.core.Attribute;
-import org.opensaml.saml2.core.AttributeStatement;
-import org.opensaml.saml2.core.Conditions;
-import org.opensaml.saml2.core.NameID;
-import org.opensaml.saml2.core.Response;
-import org.opensaml.saml2.core.StatusCode;
-import org.opensaml.saml2.core.Subject;
-import org.opensaml.saml2.core.SubjectConfirmation;
-import org.opensaml.saml2.core.SubjectConfirmationData;
-import org.opensaml.util.storage.MapBasedStorageService;
-import org.opensaml.util.storage.ReplayCache;
-import org.opensaml.ws.message.decoder.MessageDecodingException;
-import org.opensaml.ws.security.SecurityPolicyResolver;
-import org.opensaml.xml.XMLObject;
-import org.opensaml.xml.security.SecurityException;
+import cn.tolim.brainid.communal.protocol.saml20.saml.SecurityPolicyDelegate;
+import net.shibboleth.shared.component.ComponentInitializationException;
+import org.opensaml.core.xml.XMLObject;
+import org.opensaml.messaging.context.MessageContext;
+import org.opensaml.messaging.decoder.MessageDecodingException;
+import org.opensaml.saml.common.binding.security.impl.MessageLifetimeSecurityHandler;
+import org.opensaml.saml.common.binding.security.impl.MessageReplaySecurityHandler;
+import org.opensaml.saml.saml2.core.Assertion;
+import org.opensaml.saml.saml2.core.Attribute;
+import org.opensaml.saml.saml2.core.AttributeStatement;
+import org.opensaml.saml.saml2.core.Conditions;
+import org.opensaml.saml.saml2.core.NameID;
+import org.opensaml.saml.saml2.core.Response;
+import org.opensaml.saml.saml2.core.StatusCode;
+import org.opensaml.saml.saml2.core.Subject;
+import org.opensaml.saml.saml2.core.SubjectConfirmation;
+import org.opensaml.saml.saml2.core.SubjectConfirmationData;
+import org.opensaml.security.SecurityException;
+import org.opensaml.storage.impl.MemoryStorageService;
+import org.opensaml.storage.impl.StorageServiceReplayCache;
 import org.springframework.dao.DuplicateKeyException;
 import org.springframework.security.authentication.BadCredentialsException;
 import org.springframework.security.core.Authentication;
@@ -134,7 +134,7 @@ public class SamlFederationAcsService {
     }
 
     private Response decode(UpstreamSamlIdp idp, HttpServletRequest request) {
-        SecurityPolicyResolver securityPolicy;
+        SecurityPolicyDelegate securityPolicy;
         try {
             securityPolicy = securityPolicy(idp);
         } catch (CryptoException exception) {
@@ -142,11 +142,11 @@ public class SamlFederationAcsService {
                     "The trust store could not be built for identity provider " + idp.id(),
                     exception);
         }
-        ExtractPostBindingAdapter extractor = new ExtractPostBindingAdapter(
-                new OpenHTTPPostDecoder(protocol.parserPool()), idp.entityId(), securityPolicy);
+        ExtractPostBindingAdapter extractor = new ExtractPostBindingAdapter(protocol.parserPool());
+        extractor.setSecurityPolicyResolver(securityPolicy);
         try {
-            SAMLMessageContext messageContext = extractor.extractSAMLMessageContext(request);
-            Object message = messageContext.getInboundSAMLMessage();
+            MessageContext messageContext = extractor.extractSAMLMessageContext(request);
+            Object message = messageContext.getMessage();
             if (!(message instanceof Response response)) {
                 throw invalid();
             }
@@ -157,7 +157,7 @@ public class SamlFederationAcsService {
         }
     }
 
-    private static SecurityPolicyResolver securityPolicy(UpstreamSamlIdp idp)
+    private static SecurityPolicyDelegate securityPolicy(UpstreamSamlIdp idp)
             throws CryptoException {
         // The crypto facades operate on opaque JCA values that production code must not name.
         var trustStore = KeyStoreUtil.createKeyStore(KeyStoreType.JKS);
@@ -165,21 +165,38 @@ public class SamlFederationAcsService {
         KeyStoreUtil.importTrustCertificate(trustStore, certificate, idp.entityId());
         String storePassword = UUID.randomUUID().toString();
         byte[] trustBytes = KeyStoreUtil.keyStore2Bytes(trustStore, storePassword);
-        IssueInstantRule issueInstantRule =
-                new IssueInstantRule(CLOCK_SKEW_SECONDS, ISSUE_INSTANT_VALIDITY_SECONDS);
-        issueInstantRule.setRequiredRule(true);
-        MessageReplayRule replayRule = new MessageReplayRule(
-                new ReplayCache(new MapBasedStorageService<>(), REPLAY_CACHE_MILLIS));
-        TrustResolver trustResolver = new TrustResolver(trustBytes,
-                KeyStoreType.JKS.getJavaType(), storePassword, idp.entityId(),
-                issueInstantRule, replayRule, "POST");
-        return trustResolver.getStaticSecurityPolicyResolver();
+        try {
+            MessageLifetimeSecurityHandler issueInstantHandler = new MessageLifetimeSecurityHandler();
+            issueInstantHandler.setClockSkew(Duration.ofSeconds(CLOCK_SKEW_SECONDS));
+            issueInstantHandler.setMessageLifetime(Duration.ofSeconds(ISSUE_INSTANT_VALIDITY_SECONDS));
+            issueInstantHandler.setRequiredRule(true);
+            issueInstantHandler.initialize();
+            MemoryStorageService storageService = new MemoryStorageService();
+            storageService.setId("brainid.federation.saml.replay.storage");
+            storageService.initialize();
+            StorageServiceReplayCache replayCache = new StorageServiceReplayCache();
+            replayCache.setId("brainid.federation.saml.replay.cache");
+            replayCache.setStorage(storageService);
+            replayCache.initialize();
+            MessageReplaySecurityHandler replayHandler = new MessageReplaySecurityHandler();
+            replayHandler.setReplayCache(replayCache);
+            replayHandler.setExpires(Duration.ofMillis(REPLAY_CACHE_MILLIS));
+            replayHandler.setRequiredRule(true);
+            replayHandler.initialize();
+            TrustResolver trustResolver = new TrustResolver(trustBytes,
+                    KeyStoreType.JKS.getJavaType(), storePassword, idp.entityId(),
+                    issueInstantHandler, replayHandler, "POST");
+            return trustResolver.getStaticSecurityPolicyResolver();
+        } catch (ComponentInitializationException exception) {
+            throw new IllegalStateException(
+                    "The SAML message security policy could not be built", exception);
+        }
     }
 
     private static void requireSuccess(Response response) {
         if (response.getStatus() == null
                 || response.getStatus().getStatusCode() == null
-                || !StatusCode.SUCCESS_URI.equals(response.getStatus().getStatusCode().getValue())) {
+                || !StatusCode.SUCCESS.equals(response.getStatus().getStatusCode().getValue())) {
             throw invalid();
         }
     }
@@ -221,17 +238,17 @@ public class SamlFederationAcsService {
             throw invalid();
         }
         Instant now = clock.instant();
-        Instant notBefore = instant(conditions.getNotBefore());
+        Instant notBefore = conditions.getNotBefore();
         if (notBefore != null && now.plus(ASSERTION_SKEW).isBefore(notBefore)) {
             throw invalid();
         }
-        Instant notOnOrAfter = instant(conditions.getNotOnOrAfter());
+        Instant notOnOrAfter = conditions.getNotOnOrAfter();
         if (notOnOrAfter == null || !now.minus(ASSERTION_SKEW).isBefore(notOnOrAfter)) {
             throw invalid();
         }
         boolean audienceMatched = conditions.getAudienceRestrictions().stream()
                 .flatMap(restriction -> restriction.getAudiences().stream())
-                .anyMatch(audience -> pending.audience().equals(audience.getAudienceURI()));
+                .anyMatch(audience -> pending.audience().equals(audience.getURI()));
         if (!audienceMatched) {
             throw invalid();
         }
@@ -256,7 +273,7 @@ public class SamlFederationAcsService {
             if (data.getRecipient() != null && !data.getRecipient().equals(pending.acsUrl())) {
                 throw invalid();
             }
-            Instant notOnOrAfter = instant(data.getNotOnOrAfter());
+            Instant notOnOrAfter = data.getNotOnOrAfter();
             if (notOnOrAfter != null && !clock.instant().minus(ASSERTION_SKEW).isBefore(notOnOrAfter)) {
                 throw invalid();
             }
@@ -380,10 +397,6 @@ public class SamlFederationAcsService {
                     "Stored relay state is not a relative path: " + pending.relayState());
         }
         return pending.relayState();
-    }
-
-    private static Instant instant(org.joda.time.DateTime value) {
-        return value == null ? null : Instant.ofEpochMilli(value.getMillis());
     }
 
     private static ValidationException invalid() {

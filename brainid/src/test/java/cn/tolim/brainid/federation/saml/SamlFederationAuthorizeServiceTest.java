@@ -4,7 +4,8 @@ import cn.tolim.brainid.communal.core.error.ValidationException;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
-import org.opensaml.xml.parse.BasicParserPool;
+import cn.tolim.brainid.communal.protocol.saml20.saml.SamlBootstrap;
+import net.shibboleth.shared.xml.impl.BasicParserPool;
 
 import java.io.ByteArrayOutputStream;
 import java.net.URI;
@@ -34,12 +35,12 @@ class SamlFederationAuthorizeServiceTest {
     private SamlFederationAuthorizeService service;
 
     @BeforeAll
-    static void bootstrapOpenSaml() throws Exception {
-        org.opensaml.DefaultBootstrap.bootstrap();
+    static void bootstrapOpenSaml() {
+        SamlBootstrap.initialize();
     }
 
     @BeforeEach
-    void setUp() {
+    void setUp() throws Exception {
         idpRepository = new InMemoryIdpRepository(enabledIdp(true));
         requestStore = new InMemoryRequestStore();
         service = new SamlFederationAuthorizeService(idpRepository, requestStore, protocol());
@@ -102,8 +103,10 @@ class SamlFederationAuthorizeServiceTest {
         assertThat(requestStore.lastSaved).isNull();
     }
 
-    private static SamlFederationProtocol protocol() {
-        return new SamlFederationProtocol(new BasicParserPool(),
+    private static SamlFederationProtocol protocol() throws Exception {
+        BasicParserPool parserPool = new BasicParserPool();
+        parserPool.initialize();
+        return new SamlFederationProtocol(parserPool,
                 new SamlFederationProtocol.HTTPRedirectSignEncoder());
     }
 

@@ -1,7 +1,7 @@
 package cn.tolim.brainid.communal.protocol.saml20.provider;
 
 import org.junit.jupiter.api.Test;
-import org.opensaml.xml.security.SecurityException;
+import org.opensaml.security.SecurityException;
 import org.springframework.mock.web.MockHttpServletRequest;
 
 import static org.assertj.core.api.Assertions.assertThat;

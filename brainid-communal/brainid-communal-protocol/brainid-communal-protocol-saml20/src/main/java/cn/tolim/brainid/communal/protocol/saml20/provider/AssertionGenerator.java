@@ -8,24 +8,23 @@ import cn.tolim.brainid.communal.protocol.saml20.binding.BindingAdapter;
 import cn.tolim.brainid.communal.protocol.saml20.saml.IDService;
 import cn.tolim.brainid.communal.protocol.saml20.saml.SignatureAlgorithmPolicy;
 import cn.tolim.brainid.communal.protocol.saml20.saml.TimeService;
+import cn.tolim.brainid.communal.protocol.saml20.saml.XmlSigningSupport;
 import cn.tolim.brainid.communal.protocol.saml20.xml.IssuerGenerator;
-import org.joda.time.DateTime;
-import org.opensaml.Configuration;
-import org.opensaml.saml2.core.*;
-import org.opensaml.saml2.core.impl.AssertionBuilder;
-import org.opensaml.xml.security.BasicSecurityConfiguration;
-import org.opensaml.xml.security.credential.BasicCredential;
-import org.opensaml.xml.security.keyinfo.KeyInfoGeneratorFactory;
-import org.opensaml.xml.signature.Signature;
-import org.opensaml.xml.signature.SignatureConstants;
-import org.opensaml.xml.signature.Signer;
-import org.opensaml.xml.signature.impl.SignatureBuilder;
+import org.opensaml.saml.saml2.core.Assertion;
+import org.opensaml.saml.saml2.core.AttributeStatement;
+import org.opensaml.saml.saml2.core.AuthnStatement;
+import org.opensaml.saml.saml2.core.Conditions;
+import org.opensaml.saml.saml2.core.Issuer;
+import org.opensaml.saml.saml2.core.Subject;
+import org.opensaml.saml.saml2.core.impl.AssertionBuilder;
+import org.opensaml.security.SecurityException;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
 import org.springframework.security.core.GrantedAuthority;
 import org.springframework.security.core.authority.SimpleGrantedAuthority;
 
+import java.time.Instant;
 import java.util.ArrayList;
 import java.util.HashMap;
 
@@ -65,7 +64,6 @@ public class AssertionGenerator {
     ) {
 
         Assertion assertion = new AssertionBuilder().buildObject();
-        ;
         Subject subject = subjectGenerator.generateSubject(
                 saml20Details,
                 assertionConsumerURL,
@@ -75,7 +73,7 @@ public class AssertionGenerator {
         assertion.setSubject(subject);
         Issuer issuer = issuerGenerator.generateIssuer();
         assertion.setIssuer(issuer);
-        DateTime authnInstant = new DateTime(WebContext.getSession().getCreationTime());
+        Instant authnInstant = Instant.ofEpochMilli(WebContext.getSession().getCreationTime());
         AuthnStatement authnStatement = authnStatementGenerator.generateAuthnStatement(authnInstant);
         assertion.getAuthnStatements().add(authnStatement);
         ArrayList<GrantedAuthority> grantedAuthoritys = new ArrayList<GrantedAuthority>();
@@ -96,38 +94,17 @@ public class AssertionGenerator {
         assertion.setConditions(conditions);
         try {
             if (bindingAdapter.getSigningCredential() == null) {
-                throw new Exception("Signing Credential is null...");
+                throw new SecurityException("Signing Credential is null...");
             }
             logger.debug("EntityId " + bindingAdapter.getSigningCredential().getEntityId());
-            BasicCredential basicCredential = new BasicCredential();
-            basicCredential.setPrivateKey(bindingAdapter.getSigningCredential().getPrivateKey());
-
-            Signature signature = new SignatureBuilder().buildObject();
-            signature.setCanonicalizationAlgorithm(SignatureConstants.ALGO_ID_C14N_EXCL_OMIT_COMMENTS);
-
-            signature.setSigningCredential(basicCredential);
-            KeyInfoGeneratorFactory keyInfoGeneratorFactory = Configuration
-                    .getGlobalSecurityConfiguration()
-                    .getKeyInfoGeneratorManager().getDefaultManager()
-                    .getFactory(bindingAdapter.getSigningCredential());
-
-            signature.setKeyInfo(keyInfoGeneratorFactory.newInstance().generate(bindingAdapter.getSigningCredential()));
-            BasicSecurityConfiguration config = (BasicSecurityConfiguration) Configuration.getGlobalSecurityConfiguration();
             String signatureAlgorithm = SignatureAlgorithmPolicy.signatureAlgorithmUri(
                     saml20Details.getSignature());
             String digestAlgorithm = SignatureAlgorithmPolicy.digestAlgorithmUri(
                     saml20Details.getDigestMethod());
-            signature.setSignatureAlgorithm(signatureAlgorithm);
-            config.registerSignatureAlgorithmURI(saml20Details.getSignature(), signatureAlgorithm);
-            config.setSignatureReferenceDigestMethod(digestAlgorithm);
-
-            assertion.setSignature(signature);
-
-            Configuration.getMarshallerFactory().getMarshaller(assertion).marshall(assertion);
-            Signer.signObject(signature);
-
+            XmlSigningSupport.sign(assertion, bindingAdapter.getSigningCredential(),
+                    signatureAlgorithm, digestAlgorithm);
             logger.debug("assertion.isSigned " + assertion.isSigned());
-        } catch (Exception e) {
+        } catch (SecurityException e) {
             logger.error("Unable to sign SAML assertion", e);
             throw new IllegalStateException("Unable to sign SAML assertion", e);
         }

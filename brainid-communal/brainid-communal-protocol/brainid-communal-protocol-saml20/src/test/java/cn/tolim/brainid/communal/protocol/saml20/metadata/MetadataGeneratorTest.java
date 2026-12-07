@@ -1,23 +1,26 @@
 package cn.tolim.brainid.communal.protocol.saml20.metadata;
 
 import cn.tolim.brainid.communal.crypto.keystore.KeyStoreLoader;
+import cn.tolim.brainid.communal.protocol.saml20.saml.SamlBootstrap;
 import cn.tolim.brainid.communal.protocol.saml20.saml.TrustResolver;
+import net.shibboleth.shared.resolver.CriteriaSet;
+import net.shibboleth.shared.resolver.ResolverException;
 import org.junit.jupiter.api.Test;
-import org.opensaml.common.binding.security.IssueInstantRule;
-import org.opensaml.common.binding.security.MessageReplayRule;
-import org.opensaml.saml2.core.NameIDType;
-import org.opensaml.saml2.metadata.EntityDescriptor;
-import org.opensaml.saml2.metadata.IDPSSODescriptor;
-import org.opensaml.util.storage.MapBasedStorageService;
-import org.opensaml.util.storage.ReplayCache;
-import org.opensaml.xml.security.CriteriaSet;
-import org.opensaml.xml.security.SecurityException;
-import org.opensaml.xml.security.credential.Credential;
-import org.opensaml.xml.security.credential.CredentialResolver;
-import org.opensaml.xml.security.credential.UsageType;
-import org.opensaml.xml.security.criteria.EntityIDCriteria;
-import org.opensaml.xml.security.criteria.UsageCriteria;
+import org.opensaml.core.criterion.EntityIdCriterion;
+import org.opensaml.saml.common.binding.security.impl.MessageLifetimeSecurityHandler;
+import org.opensaml.saml.common.binding.security.impl.MessageReplaySecurityHandler;
+import org.opensaml.saml.saml2.core.NameIDType;
+import org.opensaml.saml.saml2.metadata.EntityDescriptor;
+import org.opensaml.saml.saml2.metadata.IDPSSODescriptor;
+import org.opensaml.security.credential.Credential;
+import org.opensaml.security.credential.CredentialResolver;
+import org.opensaml.security.credential.UsageType;
+import org.opensaml.security.criteria.UsageCriterion;
+import org.opensaml.storage.impl.MemoryStorageService;
+import org.opensaml.storage.impl.StorageServiceReplayCache;
 import org.springframework.core.io.ClassPathResource;
+
+import java.time.Duration;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
@@ -28,7 +31,7 @@ class MetadataGeneratorTest {
 
     @Test
     void buildsMetadataFromRealTestKeyStore() throws Exception {
-        org.opensaml.DefaultBootstrap.bootstrap();
+        SamlBootstrap.initialize();
         KeyStoreLoader keyStoreLoader = new KeyStoreLoader();
         keyStoreLoader.setKeystoreFile(new ClassPathResource("keystore/test-idp.jks"));
         keyStoreLoader.setKeystorePassword(PASSWORD);
@@ -41,8 +44,8 @@ class MetadataGeneratorTest {
                 keyStoreLoader,
                 ALIAS,
                 PASSWORD,
-                new IssueInstantRule(90, 300),
-                new MessageReplayRule(new ReplayCache(new MapBasedStorageService<>(), 14400000)),
+                issueInstantHandler(),
+                replayHandler(),
                 "POST");
 
         Credential signingCredential = resolveSigningCredential(
@@ -69,10 +72,35 @@ class MetadataGeneratorTest {
     }
 
     private Credential resolveSigningCredential(CredentialResolver credentialResolver)
-            throws SecurityException {
+            throws ResolverException {
         CriteriaSet criteriaSet = new CriteriaSet();
-        criteriaSet.add(new EntityIDCriteria(ALIAS));
-        criteriaSet.add(new UsageCriteria(UsageType.SIGNING));
+        criteriaSet.add(new EntityIdCriterion(ALIAS));
+        criteriaSet.add(new UsageCriterion(UsageType.SIGNING));
         return credentialResolver.resolveSingle(criteriaSet);
+    }
+
+    private static MessageLifetimeSecurityHandler issueInstantHandler()
+            throws Exception {
+        MessageLifetimeSecurityHandler handler = new MessageLifetimeSecurityHandler();
+        handler.setClockSkew(Duration.ofSeconds(90));
+        handler.setMessageLifetime(Duration.ofSeconds(300));
+        handler.setRequiredRule(true);
+        handler.initialize();
+        return handler;
+    }
+
+    private static MessageReplaySecurityHandler replayHandler() throws Exception {
+        MemoryStorageService storageService = new MemoryStorageService();
+        storageService.setId("test.replay.storage");
+        storageService.initialize();
+        StorageServiceReplayCache replayCache = new StorageServiceReplayCache();
+        replayCache.setId("test.replay.cache");
+        replayCache.setStorage(storageService);
+        replayCache.initialize();
+        MessageReplaySecurityHandler handler = new MessageReplaySecurityHandler();
+        handler.setReplayCache(replayCache);
+        handler.setExpires(Duration.ofHours(4));
+        handler.initialize();
+        return handler;
     }
 }

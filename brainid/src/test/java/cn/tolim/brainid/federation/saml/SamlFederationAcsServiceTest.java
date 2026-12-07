@@ -16,59 +16,57 @@ import cn.tolim.brainid.communal.crypto.keystore.KeyStoreUtil;
 import cn.tolim.brainid.communal.data.idm.entity.UserInfo;
 import cn.tolim.brainid.communal.data.idm.service.UserInfoService;
 import cn.tolim.brainid.security.LoginCompletionService;
-import org.joda.time.DateTime;
+import cn.tolim.brainid.communal.protocol.saml20.saml.SamlBootstrap;
+import net.shibboleth.shared.resolver.CriteriaSet;
+import net.shibboleth.shared.xml.SerializeSupport;
+import net.shibboleth.shared.xml.impl.BasicParserPool;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.mockito.ArgumentCaptor;
 import org.mockito.InOrder;
-import org.opensaml.Configuration;
-import org.opensaml.common.impl.SAMLObjectContentReference;
-import org.opensaml.saml2.core.Assertion;
-import org.opensaml.saml2.core.Attribute;
-import org.opensaml.saml2.core.AttributeStatement;
-import org.opensaml.saml2.core.AttributeValue;
-import org.opensaml.saml2.core.Audience;
-import org.opensaml.saml2.core.AudienceRestriction;
-import org.opensaml.saml2.core.Conditions;
-import org.opensaml.saml2.core.Issuer;
-import org.opensaml.saml2.core.NameID;
-import org.opensaml.saml2.core.Response;
-import org.opensaml.saml2.core.Status;
-import org.opensaml.saml2.core.StatusCode;
-import org.opensaml.saml2.core.Subject;
-import org.opensaml.saml2.core.SubjectConfirmation;
-import org.opensaml.saml2.core.SubjectConfirmationData;
-import org.opensaml.saml2.core.impl.AssertionBuilder;
-import org.opensaml.saml2.core.impl.AttributeBuilder;
-import org.opensaml.saml2.core.impl.AttributeStatementBuilder;
-import org.opensaml.saml2.core.impl.AudienceBuilder;
-import org.opensaml.saml2.core.impl.AudienceRestrictionBuilder;
-import org.opensaml.saml2.core.impl.ConditionsBuilder;
-import org.opensaml.saml2.core.impl.IssuerBuilder;
-import org.opensaml.saml2.core.impl.NameIDBuilder;
-import org.opensaml.saml2.core.impl.ResponseBuilder;
-import org.opensaml.saml2.core.impl.StatusBuilder;
-import org.opensaml.saml2.core.impl.StatusCodeBuilder;
-import org.opensaml.saml2.core.impl.SubjectBuilder;
-import org.opensaml.saml2.core.impl.SubjectConfirmationBuilder;
-import org.opensaml.saml2.core.impl.SubjectConfirmationDataBuilder;
-import org.opensaml.xml.io.Marshaller;
-import org.opensaml.xml.parse.BasicParserPool;
-import org.opensaml.xml.schema.XSString;
-import org.opensaml.xml.schema.impl.XSStringBuilder;
-import org.opensaml.xml.security.CriteriaSet;
-import org.opensaml.xml.security.SecurityHelper;
-import org.opensaml.xml.security.credential.Credential;
-import org.opensaml.xml.security.credential.KeyStoreCredentialResolver;
-import org.opensaml.xml.security.credential.UsageType;
-import org.opensaml.xml.security.criteria.EntityIDCriteria;
-import org.opensaml.xml.security.criteria.UsageCriteria;
-import org.opensaml.xml.signature.ContentReference;
-import org.opensaml.xml.signature.Signature;
-import org.opensaml.xml.signature.SignatureConstants;
-import org.opensaml.xml.signature.Signer;
-import org.opensaml.xml.util.XMLHelper;
+import org.opensaml.core.xml.config.XMLObjectProviderRegistrySupport;
+import org.opensaml.core.criterion.EntityIdCriterion;
+import org.opensaml.core.xml.schema.XSString;
+import org.opensaml.core.xml.schema.impl.XSStringBuilder;
+import org.opensaml.core.xml.util.XMLObjectSupport;
+import org.opensaml.saml.common.SAMLObjectContentReference;
+import org.opensaml.saml.saml2.core.Assertion;
+import org.opensaml.saml.saml2.core.Attribute;
+import org.opensaml.saml.saml2.core.AttributeStatement;
+import org.opensaml.saml.saml2.core.AttributeValue;
+import org.opensaml.saml.saml2.core.Audience;
+import org.opensaml.saml.saml2.core.AudienceRestriction;
+import org.opensaml.saml.saml2.core.Conditions;
+import org.opensaml.saml.saml2.core.Issuer;
+import org.opensaml.saml.saml2.core.NameID;
+import org.opensaml.saml.saml2.core.Response;
+import org.opensaml.saml.saml2.core.Status;
+import org.opensaml.saml.saml2.core.StatusCode;
+import org.opensaml.saml.saml2.core.Subject;
+import org.opensaml.saml.saml2.core.SubjectConfirmation;
+import org.opensaml.saml.saml2.core.SubjectConfirmationData;
+import org.opensaml.saml.saml2.core.impl.AssertionBuilder;
+import org.opensaml.saml.saml2.core.impl.AttributeBuilder;
+import org.opensaml.saml.saml2.core.impl.AttributeStatementBuilder;
+import org.opensaml.saml.saml2.core.impl.AudienceBuilder;
+import org.opensaml.saml.saml2.core.impl.AudienceRestrictionBuilder;
+import org.opensaml.saml.saml2.core.impl.ConditionsBuilder;
+import org.opensaml.saml.saml2.core.impl.IssuerBuilder;
+import org.opensaml.saml.saml2.core.impl.NameIDBuilder;
+import org.opensaml.saml.saml2.core.impl.ResponseBuilder;
+import org.opensaml.saml.saml2.core.impl.StatusBuilder;
+import org.opensaml.saml.saml2.core.impl.StatusCodeBuilder;
+import org.opensaml.saml.saml2.core.impl.SubjectBuilder;
+import org.opensaml.saml.saml2.core.impl.SubjectConfirmationBuilder;
+import org.opensaml.saml.saml2.core.impl.SubjectConfirmationDataBuilder;
+import org.opensaml.security.credential.Credential;
+import org.opensaml.security.credential.UsageType;
+import org.opensaml.security.credential.impl.KeyStoreCredentialResolver;
+import org.opensaml.security.criteria.UsageCriterion;
+import org.opensaml.xmlsec.signature.Signature;
+import org.opensaml.xmlsec.signature.support.SignatureConstants;
+import org.opensaml.xmlsec.signature.support.Signer;
 import org.springframework.core.io.ClassPathResource;
 import org.springframework.mock.web.MockHttpServletRequest;
 import org.springframework.security.authentication.BadCredentialsException;
@@ -77,6 +75,7 @@ import org.springframework.security.authentication.UsernamePasswordAuthenticatio
 import java.nio.charset.StandardCharsets;
 import java.security.cert.X509Certificate;
 import java.time.Clock;
+import java.time.Instant;
 import java.time.ZoneOffset;
 import java.util.ArrayDeque;
 import java.util.Base64;
@@ -120,12 +119,12 @@ class SamlFederationAcsServiceTest {
 
     @BeforeAll
     static void bootstrapOpenSaml() throws Exception {
-        org.opensaml.DefaultBootstrap.bootstrap();
+        SamlBootstrap.initialize();
         pemCertificate = pemCertificate();
     }
 
     @BeforeEach
-    void setUp() {
+    void setUp() throws Exception {
         idpRepository = new StubIdpRepository(idp(true));
         requestStore = new PendingRequestStore();
         userInfoService = mock(UserInfoService.class);
@@ -338,8 +337,10 @@ class SamlFederationAcsServiceTest {
         verifyNoInteractions(completionService);
     }
 
-    private static SamlFederationProtocol protocol() {
-        return new SamlFederationProtocol(new BasicParserPool(),
+    private static SamlFederationProtocol protocol() throws Exception {
+        BasicParserPool parserPool = new BasicParserPool();
+        parserPool.initialize();
+        return new SamlFederationProtocol(parserPool,
                 new SamlFederationProtocol.HTTPRedirectSignEncoder());
     }
 
@@ -368,7 +369,7 @@ class SamlFederationAcsServiceTest {
                                      String mail, String displayName) {
         Response response = new ResponseBuilder().buildObject();
         response.setID("response-1");
-        response.setIssueInstant(new DateTime());
+        response.setIssueInstant(Instant.now());
         response.setInResponseTo(inResponseTo);
         response.setDestination(ACS_URL);
         response.setIssuer(issuer());
@@ -381,7 +382,7 @@ class SamlFederationAcsServiceTest {
                                        String displayName) {
         Assertion assertion = new AssertionBuilder().buildObject();
         assertion.setID("assertion-1");
-        assertion.setIssueInstant(new DateTime());
+        assertion.setIssueInstant(Instant.now());
         assertion.setIssuer(issuer());
         assertion.setSubject(subject());
         assertion.setConditions(conditions(audience));
@@ -399,7 +400,7 @@ class SamlFederationAcsServiceTest {
         confirmation.setMethod(SubjectConfirmation.METHOD_BEARER);
         SubjectConfirmationData data = new SubjectConfirmationDataBuilder().buildObject();
         data.setRecipient(ACS_URL);
-        data.setNotOnOrAfter(new DateTime().plusMinutes(5));
+        data.setNotOnOrAfter(Instant.now().plusSeconds(300));
         confirmation.setSubjectConfirmationData(data);
         subject.getSubjectConfirmations().add(confirmation);
         return subject;
@@ -407,11 +408,11 @@ class SamlFederationAcsServiceTest {
 
     private static Conditions conditions(String audience) {
         Conditions conditions = new ConditionsBuilder().buildObject();
-        conditions.setNotBefore(new DateTime().minusMinutes(1));
-        conditions.setNotOnOrAfter(new DateTime().plusMinutes(5));
+        conditions.setNotBefore(Instant.now().minusSeconds(60));
+        conditions.setNotOnOrAfter(Instant.now().plusSeconds(300));
         AudienceRestriction restriction = new AudienceRestrictionBuilder().buildObject();
         Audience audienceObject = new AudienceBuilder().buildObject();
-        audienceObject.setAudienceURI(audience);
+        audienceObject.setURI(audience);
         restriction.getAudiences().add(audienceObject);
         conditions.getAudienceRestrictions().add(restriction);
         return conditions;
@@ -444,7 +445,7 @@ class SamlFederationAcsServiceTest {
 
     private static Status successStatus() {
         StatusCode statusCode = new StatusCodeBuilder().buildObject();
-        statusCode.setValue(StatusCode.SUCCESS_URI);
+        statusCode.setValue(StatusCode.SUCCESS);
         Status status = new StatusBuilder().buildObject();
         status.setStatusCode(statusCode);
         return status;
@@ -457,21 +458,19 @@ class SamlFederationAcsServiceTest {
 
     private static String signedResponseXml(Response response) throws Exception {
         Credential credential = signingCredential();
-        Signature signature = (Signature) Configuration.getBuilderFactory()
-                .getBuilder(Signature.DEFAULT_ELEMENT_NAME)
-                .buildObject(Signature.DEFAULT_ELEMENT_NAME);
+        Signature signature = (Signature) XMLObjectSupport.buildXMLObject(
+                Signature.DEFAULT_ELEMENT_NAME);
         signature.setSigningCredential(credential);
         signature.setSignatureAlgorithm(SignatureConstants.ALGO_ID_SIGNATURE_RSA_SHA256);
-        SecurityHelper.prepareSignatureParams(signature, credential, null, null);
+        signature.setCanonicalizationAlgorithm(SignatureConstants.ALGO_ID_C14N_EXCL_OMIT_COMMENTS);
+        SAMLObjectContentReference reference = new SAMLObjectContentReference(response);
+        reference.setDigestAlgorithm(SignatureConstants.ALGO_ID_DIGEST_SHA256);
+        signature.getContentReferences().add(reference);
         response.setSignature(signature);
-        for (ContentReference reference : signature.getContentReferences()) {
-            ((SAMLObjectContentReference) reference)
-                    .setDigestAlgorithm(SignatureConstants.ALGO_ID_DIGEST_SHA256);
-        }
-        Marshaller marshaller = Configuration.getMarshallerFactory().getMarshaller(response);
-        marshaller.marshall(response);
+        XMLObjectProviderRegistrySupport.getMarshallerFactory().getMarshaller(response)
+                .marshall(response);
         Signer.signObject(signature);
-        return XMLHelper.nodeToString(response.getDOM());
+        return SerializeSupport.nodeToString(response.getDOM());
     }
 
     private static Credential signingCredential() throws Exception {
@@ -480,8 +479,8 @@ class SamlFederationAcsServiceTest {
         KeyStoreCredentialResolver resolver = new KeyStoreCredentialResolver(store,
                 Map.of("test-idp", KEYSTORE_PASSWORD));
         CriteriaSet criteriaSet = new CriteriaSet();
-        criteriaSet.add(new EntityIDCriteria("test-idp"));
-        criteriaSet.add(new UsageCriteria(UsageType.SIGNING));
+        criteriaSet.add(new EntityIdCriterion("test-idp"));
+        criteriaSet.add(new UsageCriterion(UsageType.SIGNING));
         return resolver.resolveSingle(criteriaSet);
     }
 

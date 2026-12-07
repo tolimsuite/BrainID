@@ -1,65 +1,81 @@
 package cn.tolim.brainid.communal.protocol.saml20.binding;
 
-import org.opensaml.common.SAMLObject;
-import org.opensaml.common.binding.SAMLMessageContext;
-import org.opensaml.saml2.binding.encoding.BaseSAML2MessageEncoder;
-import org.opensaml.saml2.core.StatusResponseType;
-import org.opensaml.ws.message.MessageContext;
-import org.opensaml.ws.message.encoder.MessageEncodingException;
-import org.opensaml.xml.XMLObject;
-import org.opensaml.xml.util.Base64;
-import org.opensaml.xml.util.XMLHelper;
+import cn.tolim.brainid.communal.protocol.saml20.saml.XmlSigningSupport;
+import net.shibboleth.shared.codec.Base64Support;
+import net.shibboleth.shared.codec.EncodingException;
+import net.shibboleth.shared.xml.SerializeSupport;
+import org.opensaml.messaging.context.MessageContext;
+import org.opensaml.messaging.encoder.MessageEncodingException;
+import org.opensaml.saml.common.SAMLObject;
+import org.opensaml.saml.common.SignableSAMLObject;
+import org.opensaml.saml.common.xml.SAMLConstants;
+import org.opensaml.saml.saml2.binding.encoding.impl.BaseSAML2MessageEncoder;
+import org.opensaml.saml.saml2.core.StatusResponseType;
+import org.opensaml.security.SecurityException;
+import org.opensaml.security.credential.Credential;
+import org.opensaml.xmlsec.signature.support.SignatureConstants;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import org.w3c.dom.Element;
 
 import java.nio.charset.StandardCharsets;
 
 public class HTTPPostSignEncoder extends BaseSAML2MessageEncoder {
     private static final Logger log = LoggerFactory.getLogger(HTTPPostSignEncoder.class);
 
+    private Credential signingCredential;
+
     @Override
     public String getBindingURI() {
-        return "urn:oasis:names:tc:SAML:2.0:bindings:HTTP-POST";
+        return SAMLConstants.SAML2_POST_BINDING_URI;
     }
 
-    @Override
-    public boolean providesMessageConfidentiality(MessageContext messageContext) throws MessageEncodingException {
-        return false;
-    }
-
-    @Override
-    public boolean providesMessageIntegrity(MessageContext messageContext) throws MessageEncodingException {
-        return false;
+    public void setSigningCredential(Credential signingCredential) {
+        this.signingCredential = signingCredential;
     }
 
     public String doSignEncode(MessageContext messageContext) throws MessageEncodingException {
-        if (!(messageContext instanceof SAMLMessageContext samlMessageContext)) {
-            throw new MessageEncodingException("Invalid message context type, this encoder only supports SAMLMessageContext");
+        if (messageContext == null) {
+            throw new MessageEncodingException("Invalid message context");
         }
-        SAMLObject outboundMessage = samlMessageContext.getOutboundSAMLMessage();
+        SAMLObject outboundMessage = (SAMLObject) messageContext.getMessage();
         if (outboundMessage == null) {
             throw new MessageEncodingException("No outbound SAML message contained in message context");
         }
-        String endpointURL = getEndpointURL(samlMessageContext).buildURL();
+        String endpointURL = getEndpointURL(messageContext).toString();
         if (outboundMessage instanceof StatusResponseType statusResponse) {
             log.debug("Setting SAML response destination to {}", endpointURL);
             statusResponse.setDestination(endpointURL);
         }
-        signMessage(samlMessageContext);
-        samlMessageContext.setOutboundMessage((XMLObject) outboundMessage);
-        return encodedMessage(samlMessageContext);
+        signMessage(outboundMessage);
+        Element messageDom = marshallMessage(outboundMessage);
+        try {
+            return Base64Support.encode(
+                    SerializeSupport.nodeToString(messageDom).getBytes(StandardCharsets.UTF_8),
+                    Base64Support.UNCHUNKED);
+        } catch (EncodingException e) {
+            throw new MessageEncodingException("Unable to Base64 encode SAML message", e);
+        }
     }
 
-    public String encodedMessage(SAMLMessageContext messageContext) throws MessageEncodingException {
-        if (messageContext.getOutboundSAMLMessage().getDOM() == null) {
-            marshallMessage(messageContext.getOutboundSAMLMessage());
+    private void signMessage(SAMLObject outboundMessage) throws MessageEncodingException {
+        if (signingCredential == null) {
+            return;
         }
-        String messageXML = XMLHelper.nodeToString(messageContext.getOutboundSAMLMessage().getDOM());
-        return Base64.encodeBytes(messageXML.getBytes(StandardCharsets.UTF_8), Base64.DONT_BREAK_LINES);
+        if (!(outboundMessage instanceof SignableSAMLObject signableMessage)) {
+            throw new MessageEncodingException("Outbound SAML message is not signable");
+        }
+        try {
+            XmlSigningSupport.sign(signableMessage, signingCredential,
+                    SignatureConstants.ALGO_ID_SIGNATURE_RSA_SHA256,
+                    SignatureConstants.ALGO_ID_DIGEST_SHA256);
+        } catch (SecurityException e) {
+            throw new MessageEncodingException("Unable to sign the SAML message", e);
+        }
     }
 
     @Override
-    protected void doEncode(MessageContext messageContext) throws MessageEncodingException {
+    protected void doEncode() throws MessageEncodingException {
         throw new MessageEncodingException("HTTPPostSignEncoder only supports doSignEncode");
     }
 }

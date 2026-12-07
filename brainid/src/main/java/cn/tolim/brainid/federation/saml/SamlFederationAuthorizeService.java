@@ -4,14 +4,12 @@ import cn.tolim.brainid.communal.core.error.ValidationException;
 import cn.tolim.brainid.communal.protocol.saml20.consumer.AuthnRequestGenerator;
 import cn.tolim.brainid.communal.protocol.saml20.saml.IDService;
 import cn.tolim.brainid.communal.protocol.saml20.saml.TimeService;
-import org.opensaml.common.binding.BasicSAMLMessageContext;
-import org.opensaml.common.xml.SAMLConstants;
-import org.opensaml.saml2.core.AuthnRequest;
-import org.opensaml.saml2.core.NameID;
-import org.opensaml.saml2.core.NameIDPolicy;
-import org.opensaml.saml2.core.Response;
-import org.opensaml.saml2.core.impl.NameIDPolicyBuilder;
-import org.opensaml.ws.message.encoder.MessageEncodingException;
+import org.opensaml.messaging.context.MessageContext;
+import org.opensaml.messaging.encoder.MessageEncodingException;
+import org.opensaml.saml.common.xml.SAMLConstants;
+import org.opensaml.saml.saml2.core.AuthnRequest;
+import org.opensaml.saml.saml2.core.NameIDPolicy;
+import org.opensaml.saml.saml2.core.impl.NameIDPolicyBuilder;
 import org.springframework.stereotype.Service;
 
 @Service
@@ -52,10 +50,8 @@ public class SamlFederationAuthorizeService {
     }
 
     private String encode(AuthnRequest authnRequest, String spEntityId, String oauthUrl) {
-        BasicSAMLMessageContext<Response, AuthnRequest, NameID> messageContext =
-                new BasicSAMLMessageContext<>();
-        messageContext.setOutboundSAMLMessage(authnRequest);
-        messageContext.setOutboundMessageIssuer(spEntityId);
+        MessageContext messageContext = new MessageContext();
+        messageContext.setMessage(authnRequest);
         try {
             return protocol.redirectEncoder().encode(messageContext, oauthUrl);
         } catch (MessageEncodingException exception) {

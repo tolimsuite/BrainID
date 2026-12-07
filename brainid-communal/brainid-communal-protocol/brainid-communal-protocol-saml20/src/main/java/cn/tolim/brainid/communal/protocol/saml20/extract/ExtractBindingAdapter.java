@@ -2,21 +2,20 @@ package cn.tolim.brainid.communal.protocol.saml20.extract;
 
 import cn.tolim.brainid.communal.crypto.keystore.KeyStoreLoader;
 import cn.tolim.brainid.communal.data.apps.entity.AppsSAML20Details;
+import cn.tolim.brainid.communal.protocol.saml20.saml.SecurityPolicyDelegate;
 import jakarta.servlet.http.HttpServletRequest;
-import org.opensaml.common.binding.SAMLMessageContext;
-import org.opensaml.ws.message.decoder.MessageDecodingException;
-import org.opensaml.ws.security.SecurityPolicyResolver;
-import org.opensaml.xml.security.SecurityException;
-import org.opensaml.xml.security.credential.CredentialResolver;
+import org.opensaml.messaging.context.MessageContext;
+import org.opensaml.messaging.decoder.MessageDecodingException;
+import org.opensaml.security.SecurityException;
+import org.opensaml.security.credential.CredentialResolver;
 
 public interface ExtractBindingAdapter {
 
-    @SuppressWarnings("rawtypes")
-    public SAMLMessageContext extractSAMLMessageContext(HttpServletRequest request) throws MessageDecodingException, SecurityException;
+    public MessageContext extractSAMLMessageContext(HttpServletRequest request) throws MessageDecodingException, SecurityException;
 
     public String extractSAMLMessage(HttpServletRequest request);
 
-    public void setSecurityPolicyResolver(SecurityPolicyResolver securityPolicyResolver);
+    public void setSecurityPolicyResolver(SecurityPolicyDelegate securityPolicyResolver);
 
     public void buildSecurityPolicyResolver(byte[] trustKeyStore, String keyStoreType);
 

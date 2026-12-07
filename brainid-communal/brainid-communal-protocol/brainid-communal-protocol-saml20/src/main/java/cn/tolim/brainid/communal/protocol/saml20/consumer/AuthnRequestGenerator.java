@@ -3,8 +3,8 @@ package cn.tolim.brainid.communal.protocol.saml20.consumer;
 import cn.tolim.brainid.communal.protocol.saml20.saml.IDService;
 import cn.tolim.brainid.communal.protocol.saml20.saml.TimeService;
 import cn.tolim.brainid.communal.protocol.saml20.xml.IssuerGenerator;
-import org.opensaml.saml2.core.AuthnRequest;
-import org.opensaml.saml2.core.impl.AuthnRequestBuilder;
+import org.opensaml.saml.saml2.core.AuthnRequest;
+import org.opensaml.saml.saml2.core.impl.AuthnRequestBuilder;
 
 public class AuthnRequestGenerator {
 

@@ -1,11 +1,11 @@
 package cn.tolim.brainid.communal.protocol.saml20.provider;
 
-import org.opensaml.saml2.core.Status;
-import org.opensaml.saml2.core.StatusCode;
-import org.opensaml.saml2.core.StatusMessage;
-import org.opensaml.saml2.core.impl.StatusBuilder;
-import org.opensaml.saml2.core.impl.StatusCodeBuilder;
-import org.opensaml.saml2.core.impl.StatusMessageBuilder;
+import org.opensaml.saml.saml2.core.Status;
+import org.opensaml.saml.saml2.core.StatusCode;
+import org.opensaml.saml.saml2.core.StatusMessage;
+import org.opensaml.saml.saml2.core.impl.StatusBuilder;
+import org.opensaml.saml.saml2.core.impl.StatusCodeBuilder;
+import org.opensaml.saml.saml2.core.impl.StatusMessageBuilder;
 
 public class StatusGenerator {
 
@@ -52,7 +52,7 @@ public class StatusGenerator {
     public StatusMessage builderStatusMessage(String message) {
         StatusMessage statusMessage = new StatusMessageBuilder().buildObject();
 
-        statusMessage.setMessage(message);
+        statusMessage.setValue(message);
 
         return statusMessage;
     }

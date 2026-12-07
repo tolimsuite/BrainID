@@ -15,19 +15,19 @@ import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
 import org.apache.commons.lang3.Validate;
-import org.opensaml.common.xml.SAMLConstants;
-import org.opensaml.saml2.core.NameIDType;
-import org.opensaml.saml2.metadata.ContactPersonTypeEnumeration;
-import org.opensaml.saml2.metadata.EntityDescriptor;
-import org.opensaml.saml2.metadata.IDPSSODescriptor;
-import org.opensaml.xml.security.CriteriaSet;
-import org.opensaml.xml.security.SecurityException;
-import org.opensaml.xml.security.credential.Credential;
-import org.opensaml.xml.security.credential.CredentialResolver;
-import org.opensaml.xml.security.credential.UsageType;
-import org.opensaml.xml.security.criteria.EntityIDCriteria;
-import org.opensaml.xml.security.criteria.UsageCriteria;
-import org.opensaml.xml.util.XMLHelper;
+import org.opensaml.saml.common.xml.SAMLConstants;
+import org.opensaml.saml.saml2.core.NameIDType;
+import org.opensaml.saml.saml2.metadata.ContactPersonTypeEnumeration;
+import org.opensaml.saml.saml2.metadata.EntityDescriptor;
+import org.opensaml.saml.saml2.metadata.IDPSSODescriptor;
+import net.shibboleth.shared.resolver.CriteriaSet;
+import net.shibboleth.shared.resolver.ResolverException;
+import org.opensaml.security.credential.Credential;
+import org.opensaml.security.credential.CredentialResolver;
+import org.opensaml.security.credential.UsageType;
+import org.opensaml.core.criterion.EntityIdCriterion;
+import org.opensaml.security.criteria.UsageCriterion;
+import net.shibboleth.shared.xml.SerializeSupport;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Qualifier;
@@ -80,13 +80,13 @@ public class SamlMetadataEndpoint {
 
             CriteriaSet criteriaSet = new CriteriaSet();
 
-            criteriaSet.add(new EntityIDCriteria(keyStoreLoader.getAlias()));
+            criteriaSet.add(new EntityIdCriterion(keyStoreLoader.getAlias()));
 
-            criteriaSet.add(new UsageCriteria(UsageType.SIGNING));
+            criteriaSet.add(new UsageCriterion(UsageType.SIGNING));
 
             try {
                 signingCredential = credentialResolver.resolveSingle(criteriaSet);
-            } catch (SecurityException e) {
+            } catch (ResolverException e) {
                 logger.error("Credential Resolver error .", e);
 
             }
@@ -154,7 +154,7 @@ public class SamlMetadataEndpoint {
 
             EntityDescriptor entityDescriptor = metadataGenerator.buildEntityDescriptor(issuerEntityName, descriptor);
 
-            String entityDescriptorXml = XMLHelper.prettyPrintXML(metadataGenerator.marshallerMetadata(entityDescriptor));
+            String entityDescriptorXml = SerializeSupport.prettyPrintXML(metadataGenerator.marshallerMetadata(entityDescriptor));
 
             logger.trace("EntityDescriptor element XML : \\n");
             logger.trace(entityDescriptorXml);

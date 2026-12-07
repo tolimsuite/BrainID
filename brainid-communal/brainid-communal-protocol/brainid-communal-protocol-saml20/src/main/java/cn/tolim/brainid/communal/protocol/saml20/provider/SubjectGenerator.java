@@ -5,11 +5,13 @@ import cn.tolim.brainid.communal.data.common.entity.WebContext;
 import cn.tolim.brainid.communal.data.idm.entity.UserInfo;
 import cn.tolim.brainid.communal.protocol.saml20.saml.TimeService;
 import org.apache.commons.lang3.StringUtils;
-import org.opensaml.saml2.core.*;
-import org.opensaml.saml2.core.impl.NameIDBuilder;
-import org.opensaml.saml2.core.impl.SubjectBuilder;
-import org.opensaml.saml2.core.impl.SubjectConfirmationBuilder;
-import org.opensaml.saml2.core.impl.SubjectConfirmationDataBuilder;
+import org.opensaml.saml.saml2.core.*;
+import org.opensaml.saml.saml2.core.impl.NameIDBuilder;
+import org.opensaml.saml.saml2.core.impl.SubjectBuilder;
+import org.opensaml.saml.saml2.core.impl.SubjectConfirmationBuilder;
+import org.opensaml.saml.saml2.core.impl.SubjectConfirmationDataBuilder;
+
+import java.time.temporal.ChronoUnit;
 
 public class SubjectGenerator {
 
@@ -109,7 +111,8 @@ public class SubjectGenerator {
         if (null != inResponseTo) {
             subjectConfirmationData.setInResponseTo(inResponseTo);
         }
-        subjectConfirmationData.setNotOnOrAfter(timeService.getCurrentDateTime().plusSeconds(validInSeconds));
+        subjectConfirmationData.setNotOnOrAfter(
+                timeService.getCurrentDateTime().plus(validInSeconds, ChronoUnit.SECONDS));
         subjectConfirmationData.setAddress(clientAddress);
 
         subjectConfirmation.setSubjectConfirmationData(subjectConfirmationData);

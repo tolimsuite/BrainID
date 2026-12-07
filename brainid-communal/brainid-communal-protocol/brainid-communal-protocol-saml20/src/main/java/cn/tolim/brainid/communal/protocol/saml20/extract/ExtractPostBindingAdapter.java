@@ -2,75 +2,87 @@ package cn.tolim.brainid.communal.protocol.saml20.extract;
 
 import cn.tolim.brainid.communal.crypto.keystore.KeyStoreLoader;
 import cn.tolim.brainid.communal.data.apps.entity.AppsSAML20Details;
+import cn.tolim.brainid.communal.protocol.saml20.saml.SamlDestinationSecurityPolicyRule;
+import cn.tolim.brainid.communal.protocol.saml20.saml.SecurityPolicyDelegate;
 import cn.tolim.brainid.communal.protocol.saml20.saml.TrustResolver;
 import jakarta.servlet.http.HttpServletRequest;
+import net.shibboleth.shared.component.ComponentInitializationException;
+import net.shibboleth.shared.xml.ParserPool;
 import org.apache.commons.lang3.StringUtils;
-import org.opensaml.common.binding.BasicSAMLMessageContext;
-import org.opensaml.common.binding.SAMLMessageContext;
-import org.opensaml.common.binding.decoding.SAMLMessageDecoder;
-import org.opensaml.common.binding.security.IssueInstantRule;
-import org.opensaml.common.binding.security.MessageReplayRule;
-import org.opensaml.ws.message.decoder.MessageDecodingException;
-import org.opensaml.ws.security.SecurityPolicyResolver;
-import org.opensaml.xml.security.SecurityException;
-import org.opensaml.xml.security.credential.CredentialResolver;
+import org.opensaml.messaging.context.MessageContext;
+import org.opensaml.messaging.decoder.MessageDecodingException;
+import org.opensaml.messaging.decoder.servlet.BaseHttpServletRequestXMLMessageDecoder;
+import org.opensaml.messaging.handler.MessageHandlerException;
+import org.opensaml.saml.common.binding.security.impl.MessageLifetimeSecurityHandler;
+import org.opensaml.saml.common.binding.security.impl.MessageReplaySecurityHandler;
+import org.opensaml.saml.saml2.binding.decoding.impl.HTTPPostDecoder;
+import org.opensaml.security.SecurityException;
+import org.opensaml.security.credential.CredentialResolver;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
-import org.springframework.beans.factory.InitializingBean;
 
-public class ExtractPostBindingAdapter implements ExtractBindingAdapter, InitializingBean {
+public class ExtractPostBindingAdapter implements ExtractBindingAdapter {
     static final String SAML_REQUEST_POST_PARAM_NAME = "SAMLRequest";
     static final String SAML_RESPONSE_POST_PARAM_NAME = "SAMLResponse";
     private static final Logger _logger = LoggerFactory.getLogger(ExtractPostBindingAdapter.class);
-    protected SAMLMessageDecoder decoder;
-    protected String issuingEntityName;
-    protected SecurityPolicyResolver securityPolicyResolver;
 
-    protected IssueInstantRule issueInstantRule;
-    protected MessageReplayRule messageReplayRule;
+    private final SamlDestinationSecurityPolicyRule destinationRule =
+            new SamlDestinationSecurityPolicyRule();
+
+    protected ParserPool parserPool;
+    protected SecurityPolicyDelegate securityPolicyResolver;
+
+    protected MessageLifetimeSecurityHandler issueInstantHandler;
+    protected MessageReplaySecurityHandler replayHandler;
 
     protected KeyStoreLoader keyStoreLoader;
     protected CredentialResolver credentialResolver;
 
     protected AppsSAML20Details saml20Detail;
 
-    public ExtractPostBindingAdapter() {
-
+    public ExtractPostBindingAdapter(ParserPool parserPool) {
+        super();
+        this.parserPool = parserPool;
     }
 
-    public ExtractPostBindingAdapter(SAMLMessageDecoder decoder) {
+    public ExtractPostBindingAdapter(ParserPool parserPool, SecurityPolicyDelegate securityPolicyResolver) {
         super();
-        this.decoder = decoder;
-    }
-
-    public ExtractPostBindingAdapter(SAMLMessageDecoder decoder, String issuingEntityName) {
-        super();
-        this.decoder = decoder;
-        this.issuingEntityName = issuingEntityName;
-    }
-
-    public ExtractPostBindingAdapter(SAMLMessageDecoder decoder, String issuingEntityName, SecurityPolicyResolver securityPolicyResolver) {
-        super();
-        this.decoder = decoder;
-        this.issuingEntityName = issuingEntityName;
-
+        this.parserPool = parserPool;
         this.securityPolicyResolver = securityPolicyResolver;
     }
 
     @Override
-    @SuppressWarnings("rawtypes")
-    public SAMLMessageContext extractSAMLMessageContext(HttpServletRequest request) throws MessageDecodingException, SecurityException {
-
-        BasicSAMLMessageContext messageContext = new BasicSAMLMessageContext();
-
-        messageContext.setInboundMessageTransport(new JakartaHttpServletRequestAdapter(request));
-
-        messageContext.setSecurityPolicyResolver(securityPolicyResolver);
-
-        decoder.decode(messageContext);
+    public MessageContext extractSAMLMessageContext(HttpServletRequest request)
+            throws MessageDecodingException, SecurityException {
+        BaseHttpServletRequestXMLMessageDecoder decoder = newDecoder();
+        decoder.setHttpServletRequestSupplier(() -> request);
+        decoder.setParserPool(parserPool);
+        try {
+            decoder.initialize();
+        } catch (ComponentInitializationException e) {
+            throw new MessageDecodingException("Unable to initialize the SAML message decoder", e);
+        }
+        decoder.decode();
+        MessageContext messageContext = decoder.getMessageContext();
+        if (messageContext == null) {
+            throw new MessageDecodingException("SAML message decoder produced no message context");
+        }
+        messageContext.addSubcontext(new SamlHttpRequestContext(request), true);
         _logger.debug("decode successed ");
-        return messageContext;
 
+        try {
+            destinationRule.invoke(messageContext);
+            if (securityPolicyResolver != null) {
+                securityPolicyResolver.invoke(messageContext);
+            }
+        } catch (MessageHandlerException e) {
+            throw new SecurityException("SAML message security policy rejected the message", e);
+        }
+        return messageContext;
+    }
+
+    protected BaseHttpServletRequestXMLMessageDecoder newDecoder() {
+        return new HTTPPostDecoder();
     }
 
     @Override
@@ -94,21 +106,16 @@ public class ExtractPostBindingAdapter implements ExtractBindingAdapter, Initial
                 keyStoreLoader.getKeystorePassword(),
                 credentialAlias,
                 keyStoreLoader.getKeystorePassword(),
-                issueInstantRule,
-                messageReplayRule, "POST");
-        credentialResolver = (CredentialResolver) trustResolver.getKeyStoreCredentialResolver();
+                issueInstantHandler,
+                replayHandler, "POST");
+        credentialResolver = trustResolver.getKeyStoreCredentialResolver();
         this.securityPolicyResolver = trustResolver.getStaticSecurityPolicyResolver();
     }
 
     @Override
     public void setSecurityPolicyResolver(
-            SecurityPolicyResolver securityPolicyResolver) {
+            SecurityPolicyDelegate securityPolicyResolver) {
         this.securityPolicyResolver = securityPolicyResolver;
-    }
-
-    @Override
-    public void afterPropertiesSet() throws Exception {
-
     }
 
     @Override
@@ -135,16 +142,12 @@ public class ExtractPostBindingAdapter implements ExtractBindingAdapter, Initial
         return this.credentialResolver;
     }
 
-    public void setIssuingEntityName(String issuingEntityName) {
-        this.issuingEntityName = issuingEntityName;
+    public void setIssueInstantHandler(MessageLifetimeSecurityHandler issueInstantHandler) {
+        this.issueInstantHandler = issueInstantHandler;
     }
 
-    public void setIssueInstantRule(IssueInstantRule issueInstantRule) {
-        this.issueInstantRule = issueInstantRule;
-    }
-
-    public void setMessageReplayRule(MessageReplayRule messageReplayRule) {
-        this.messageReplayRule = messageReplayRule;
+    public void setReplayHandler(MessageReplaySecurityHandler replayHandler) {
+        this.replayHandler = replayHandler;
     }
 
 }

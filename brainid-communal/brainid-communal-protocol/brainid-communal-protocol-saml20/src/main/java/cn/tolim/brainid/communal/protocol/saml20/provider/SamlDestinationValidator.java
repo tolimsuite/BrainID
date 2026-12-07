@@ -2,7 +2,7 @@ package cn.tolim.brainid.communal.protocol.saml20.provider;
 
 import jakarta.servlet.http.HttpServletRequest;
 import org.apache.commons.lang3.StringUtils;
-import org.opensaml.xml.security.SecurityException;
+import org.opensaml.security.SecurityException;
 import org.springframework.security.web.util.UrlUtils;
 
 import java.net.URI;
