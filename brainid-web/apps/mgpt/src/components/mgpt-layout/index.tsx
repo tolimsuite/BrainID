@@ -30,6 +30,11 @@ export function MgptLayout() {
   const [openingUserCenter, setOpeningUserCenter] = useState(false);
   const pathname = useRouterState({ select: (state) => state.location.pathname });
   const activeItem = findNavItem(pathname);
+  const activeTitle = activeItem ? t(activeItem.labelKey) : t('nav.dashboard');
+
+  useEffect(() => {
+    document.title = `${activeTitle} · ${t('app.name')}`;
+  }, [activeTitle, t]);
 
   if (!session) {
     return <Navigate to="/login" replace />;
@@ -38,11 +43,6 @@ export function MgptLayout() {
   const displayName = session.user.displayName || session.user.username || session.user.email || '';
   const initials = displayName.slice(0, 1).toUpperCase() || 'B';
   const institutionName = session.user.instName || t('header.signedInAs');
-  const activeTitle = activeItem ? t(activeItem.labelKey) : t('nav.dashboard');
-
-  useEffect(() => {
-    document.title = `${activeTitle} · ${t('app.name')}`;
-  }, [activeTitle, t]);
 
   async function handleOpenUserCenter() {
     if (openingUserCenter) {

@@ -4,6 +4,7 @@ import { getRouteApi, useNavigate } from '@tanstack/react-router';
 
 import { Loader2Icon, RefreshCwIcon } from 'lucide-react';
 
+import { CaptchaApi, type ImageCaptcha } from '@brainid/api-client';
 import type { BrainIdManagementLoginOptions } from '@brainid/authentication';
 import {
   Button,
@@ -23,10 +24,7 @@ import { useI18n } from '../../i18n';
 import { authClient } from '../../utils/client';
 import { describeError, localizeError } from '../../utils/errors';
 
-type CaptchaImage = { state: string; image: string };
-type Message<T> = { code: number; message?: string; data?: T };
-
-const CAPTCHA_ENDPOINT = '/apis/brainid.tolim.cn/v1alpha1/captcha';
+const captchaApi = new CaptchaApi(undefined, '', authClient.http);
 const loginRouteApi = getRouteApi('/login');
 
 function safeRedirect(value: string | undefined): string {
@@ -39,7 +37,7 @@ export function LoginPage() {
   const navigate = useNavigate();
   const { redirect } = loginRouteApi.useSearch();
   const [options, setOptions] = useState<BrainIdManagementLoginOptions | null>(null);
-  const [captchaImage, setCaptchaImage] = useState<CaptchaImage | null>(null);
+  const [captchaImage, setCaptchaImage] = useState<ImageCaptcha | null>(null);
   const [username, setUsername] = useState('');
   const [password, setPassword] = useState('');
   const [captcha, setCaptcha] = useState('');
@@ -81,8 +79,9 @@ export function LoginPage() {
       return;
     }
     try {
-      const response = await authClient.http.get<Message<CaptchaImage>>(CAPTCHA_ENDPOINT, {
-        params: { captcha: options.captcha, state: options.state }
+      const response = await captchaApi.getLoginCaptcha({
+        captcha: options.captcha,
+        state: options.state
       });
       if (response.data.code === 0 && response.data.data) {
         setCaptchaImage(response.data.data);
@@ -209,6 +208,8 @@ export function LoginPage() {
                     setUsername(event.target.value);
                     setFormError('');
                   }}
+                  aria-invalid={formError && !pendingToken ? true : undefined}
+                  aria-describedby={formError && !pendingToken ? 'mgpt-login-error' : undefined}
                   required
                 />
               </Field>
@@ -224,6 +225,8 @@ export function LoginPage() {
                     setPassword(event.target.value);
                     setFormError('');
                   }}
+                  aria-invalid={formError && !pendingToken ? true : undefined}
+                  aria-describedby={formError && !pendingToken ? 'mgpt-login-error' : undefined}
                   required
                 />
               </Field>
@@ -240,6 +243,8 @@ export function LoginPage() {
                       setOtpCode(event.target.value);
                       setFormError('');
                     }}
+                    aria-invalid={formError ? true : undefined}
+                    aria-describedby={formError ? 'mgpt-login-error' : undefined}
                     required
                   />
                 </Field>
@@ -252,6 +257,8 @@ export function LoginPage() {
                       id="mgpt-captcha"
                       value={captcha}
                       onChange={(event) => setCaptcha(event.target.value)}
+                      aria-invalid={formError ? true : undefined}
+                      aria-describedby={formError ? 'mgpt-login-error' : undefined}
                       required
                     />
                     <Button
@@ -274,7 +281,7 @@ export function LoginPage() {
                 </Field>
               ) : null}
             </FieldGroup>
-            {formError ? <FieldError>{formError}</FieldError> : null}
+            {formError ? <FieldError id="mgpt-login-error">{formError}</FieldError> : null}
             <Button type="submit" variant="brand" className="w-full" disabled={submitting}>
               {submitting ? <Loader2Icon className="size-4 animate-spin" /> : null}
               {pendingToken ? t('login.verify') : t('login.signIn')}

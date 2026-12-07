@@ -1,8 +1,7 @@
 import { createRootRoute, Navigate, Outlet } from '@tanstack/react-router';
 
-import { NavigationProgress } from '@brainid/share-ui';
+import { NavigationProgress, useNavigationProgress } from '@brainid/share-ui';
 
-import { useNavigationProgress } from '../../hooks/use-navigation-progress';
 import { useI18n } from '../../i18n';
 
 function RootComponent() {

@@ -122,7 +122,7 @@ describe('email otp verification', () => {
       code: '123456'
     });
     expect(session.accessToken).toBe('access-token');
-    expect(session.refreshToken).toBe('refresh-token');
+    expect(session).not.toHaveProperty('refreshToken');
     expect(session.user.username).toBe('alice');
   });
 

@@ -1,5 +1,8 @@
+import { DefaultApi } from '@brainid/api-client';
+
 import { authClient } from '../utils/client';
-import { API_PREFIX } from '../utils/api-path';
+
+const defaultApi = new DefaultApi(undefined, '', authClient.http);
 
 export interface SessionPolicyView {
   id: string;
@@ -29,33 +32,32 @@ export interface SessionPolicyRequest {
 }
 
 export async function fetchSessionPolicies(page = 1, size = 100): Promise<SessionPolicyPage> {
-  const response = await authClient.http.get<SessionPolicyPage>(`${API_PREFIX}/session-policies`, {
-    params: { page, size }
-  });
-  return response.data;
+  const response = await defaultApi.getSessionPolicies({ currentUser: {}, page, size });
+  return response.data as SessionPolicyPage;
 }
 
 export async function createSessionPolicy(
   request: SessionPolicyRequest
 ): Promise<SessionPolicyView> {
-  const response = await authClient.http.post<SessionPolicyView>(
-    `${API_PREFIX}/session-policies`,
-    request
-  );
-  return response.data;
+  const response = await defaultApi.postSessionPolicies({
+    currentUser: {},
+    sessionPolicyRequest: request
+  });
+  return response.data as SessionPolicyView;
 }
 
 export async function updateSessionPolicy(
   id: string,
   request: SessionPolicyRequest
 ): Promise<SessionPolicyView> {
-  const response = await authClient.http.put<SessionPolicyView>(
-    `${API_PREFIX}/session-policies/${encodeURIComponent(id)}`,
-    request
-  );
-  return response.data;
+  const response = await defaultApi.putSessionPoliciesById({
+    id,
+    currentUser: {},
+    sessionPolicyRequest: request
+  });
+  return response.data as SessionPolicyView;
 }
 
 export async function deleteSessionPolicy(id: string): Promise<void> {
-  await authClient.http.delete(`${API_PREFIX}/session-policies/${encodeURIComponent(id)}`);
+  await defaultApi.deleteSessionPoliciesById({ id, currentUser: {} });
 }

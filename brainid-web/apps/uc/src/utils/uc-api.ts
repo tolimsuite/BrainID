@@ -1,14 +1,16 @@
 import {
+  DefaultApi,
   UCApi,
   type OauthApprovalView,
   type Profile,
-  type ProfileUpdate
+  type ProfileUpdate,
+  type SetRequest
 } from '@brainid/api-client';
 
 import { authClient } from './client';
 
-const PREFIX = '/apis/brainid.tolim.cn/v1alpha1';
 const ucapi = new UCApi(undefined, '', authClient.http);
+const defaultApi = new DefaultApi(undefined, '', authClient.http);
 
 export type UcProfile = Profile & { picture?: string };
 export type { ProfileUpdate };
@@ -158,35 +160,6 @@ function normalizeApproval(view: OauthApprovalView): OauthApproval {
   };
 }
 
-async function get<T>(path: string): Promise<T> {
-  const response = await authClient.http.get<T>(PREFIX + path);
-  return response.data;
-}
-
-async function post<T>(path: string, body?: unknown): Promise<T> {
-  const response = await authClient.http.post<T>(PREFIX + path, body);
-  return response.data;
-}
-
-async function patch<T>(path: string, body: unknown): Promise<T> {
-  const response = await authClient.http.patch<T>(PREFIX + path, body);
-  return response.data;
-}
-
-async function put<T>(path: string, body: unknown): Promise<T> {
-  const response = await authClient.http.put<T>(PREFIX + path, body);
-  return response.data;
-}
-
-async function del(path: string): Promise<void> {
-  await authClient.http.delete(PREFIX + path);
-}
-
-async function delData<T>(path: string): Promise<T> {
-  const response = await authClient.http.delete<T>(PREFIX + path);
-  return response.data;
-}
-
 export const ucApi = {
   profile: async () =>
     (await ucapi.ucProfileGet({ currentUser: emptyUser })).data as UcProfile,
@@ -195,7 +168,13 @@ export const ucApi = {
       currentUser: emptyUser,
       profileUpdate: body
     })).data as UcProfile,
-  updateAvatar: (image: string) => put<UcProfile>('/uc/profile/avatar', { image }),
+  updateAvatar: async (image: string) =>
+    (
+      await ucapi.ucProfileAvatarUpdate({
+        currentUser: emptyUser,
+        avatarUpdate: { image }
+      })
+    ).data,
   changePassword: async (body: {
     oldPassword: string;
     newPassword: string;
@@ -223,20 +202,34 @@ export const ucApi = {
   mfaUnbind: async (password: string) => {
     await ucapi.ucMfaTotpUnbind({ currentUser: emptyUser, mfaReauth: { password } });
   },
-  passkeys: () => get<PasskeyView[]>('/uc/passkeys'),
-  passkeyOptions: () => post<PasskeyOptions>('/uc/passkeys/registration/options'),
-  passkeyRegister: (body: {
+  passkeys: async () =>
+    (await ucapi.ucPasskeyList({ currentUser: emptyUser })).data as unknown as PasskeyView[],
+  passkeyOptions: async () =>
+    (await ucapi.ucPasskeyRegistrationOptions({ currentUser: emptyUser }))
+      .data as unknown as PasskeyOptions,
+  passkeyRegister: async (body: {
     challengeId: string;
     credentialId: string;
     attestationObject: string;
     clientDataJSON: string;
-  }) => post<PasskeyView>('/uc/passkeys/registration', body),
-  passkeyRename: (credentialId: string, displayName: string) =>
-    patch<PasskeyView>(`/uc/passkeys/${encodeURIComponent(credentialId)}`, {
-      displayName
-    }),
-  passkeyDelete: (credentialId: string) =>
-    del(`/uc/passkeys/${encodeURIComponent(credentialId)}`),
+  }) =>
+    (
+      await ucapi.ucPasskeyRegister({
+        currentUser: emptyUser,
+        passkeyRegistrationFinish: body
+      })
+    ).data as unknown as PasskeyView,
+  passkeyRename: async (credentialId: string, displayName: string) =>
+    (
+      await ucapi.ucPasskeyRename({
+        credentialId,
+        currentUser: emptyUser,
+        passkeyRename: { displayName }
+      })
+    ).data as unknown as PasskeyView,
+  passkeyDelete: async (credentialId: string) => {
+    await ucapi.ucPasskeyDelete({ credentialId, currentUser: emptyUser });
+  },
   socials: async (): Promise<Socials> => {
     const data = (await ucapi.ucSocialList({ currentUser: emptyUser })).data;
     return {
@@ -269,28 +262,52 @@ export const ucApi = {
         approvalSubmit: { approved, scopes }
       })
     ).data,
-  tokens: (page = 0, size = 50) => get<UcTokenPage>(`/uc/tokens?page=${page}&size=${size}`),
-  createToken: (body: { name: string; scopes: string[]; expiresInDays?: number }) =>
-    post<IssuedUcToken>('/uc/tokens', body),
-  revokeToken: (id: string) => del(`/uc/tokens/${encodeURIComponent(id)}`),
-  appPasswordStatus: () => get<AppPasswordStatus>('/uc/app-password'),
-  setAppPassword: (body: { oldPassword: string; newPassword: string; confirmPassword: string }) =>
-    put<AppPasswordStatus>('/uc/app-password', body),
-  clearAppPassword: () => delData<AppPasswordStatus>('/uc/app-password'),
-  updateProtectedApps: (appIds: string[]) =>
-    put<AppPasswordStatus>('/uc/app-password/protected-apps', { appIds }),
-  privacyExport: () => get<PrivacyExport>('/uc/privacy/export'),
-  createPrivacyRequest: (type: PrivacyRequestType, confirm = false) =>
-    post<PrivacyRequest>('/uc/privacy/requests', { type, confirm }),
-  privacyRequests: (page = 1, size = 20) =>
-    get<PrivacyRequestPage>(`/uc/privacy/requests?page=${page}&size=${size}`),
-  devices: (page = 1, size = 50) => get<TrustedDevicePage>(`/uc/devices?page=${page}&size=${size}`),
-  revokeDevice: (id: string) => post<TrustedDevice>(`/uc/devices/${encodeURIComponent(id)}/revoke`),
-  identityStart: () => post<IdentityVerification>('/uc/identity/verification/start'),
-  identityComplete: (reference: string) =>
-    post<IdentityVerification>('/uc/identity/verification/complete', { reference }),
-  identityStatus: (reference?: string) =>
-    get<IdentityVerification>(
-      `/uc/identity/verification/status${reference ? `?reference=${encodeURIComponent(reference)}` : ''}`
-    )
+  tokens: async (page = 0, size = 50): Promise<UcTokenPage> =>
+    (await ucapi.ucTokenList({ currentUser: emptyUser, page, size })).data as UcTokenPage,
+  createToken: async (body: { name: string; scopes: string[]; expiresInDays?: number }) =>
+    (await ucapi.ucTokenCreate({ currentUser: emptyUser, tokenCreate: body })).data,
+  revokeToken: async (id: string) => {
+    await ucapi.ucTokenRevoke({ currentUser: emptyUser, id });
+  },
+  appPasswordStatus: async (): Promise<AppPasswordStatus> =>
+    (await ucapi.ucAppPasswordStatus({ currentUser: emptyUser })).data as AppPasswordStatus,
+  setAppPassword: async (body: SetRequest): Promise<AppPasswordStatus> =>
+    (await ucapi.ucAppPasswordSet({ currentUser: emptyUser, setRequest: body }))
+      .data as AppPasswordStatus,
+  clearAppPassword: async (): Promise<AppPasswordStatus> =>
+    (await ucapi.ucAppPasswordClear({ currentUser: emptyUser })).data as AppPasswordStatus,
+  updateProtectedApps: async (appIds: string[]): Promise<AppPasswordStatus> =>
+    (
+      await ucapi.ucAppPasswordProtectedApps({
+        currentUser: emptyUser,
+        protectedAppsRequest: { appIds }
+      })
+    ).data as AppPasswordStatus,
+  privacyExport: async (): Promise<PrivacyExport> =>
+    (await defaultApi.ucPrivacyExport({ currentUser: emptyUser })).data as PrivacyExport,
+  createPrivacyRequest: async (type: PrivacyRequestType, confirm = false) =>
+    (
+      await defaultApi.ucPrivacyCreate({
+        currentUser: emptyUser,
+        createRequest: { type, confirm }
+      })
+    ).data,
+  privacyRequests: async (page = 1, size = 20): Promise<PrivacyRequestPage> =>
+    (await defaultApi.ucPrivacyRequests({ currentUser: emptyUser, page, size }))
+      .data as PrivacyRequestPage,
+  devices: async (page = 1, size = 50): Promise<TrustedDevicePage> =>
+    (await ucapi.ucDeviceList({ currentUser: emptyUser, page, size })).data as TrustedDevicePage,
+  revokeDevice: async (id: string) =>
+    (await ucapi.ucDeviceRevoke({ currentUser: emptyUser, id })).data,
+  identityStart: async () =>
+    (await ucapi.ucIdentityVerificationStart({ currentUser: emptyUser })).data,
+  identityComplete: async (reference: string) =>
+    (
+      await ucapi.ucIdentityVerificationComplete({
+        currentUser: emptyUser,
+        idvCompleteRequest: { reference }
+      })
+    ).data,
+  identityStatus: async (reference?: string) =>
+    (await ucapi.ucIdentityVerificationStatus({ currentUser: emptyUser, reference })).data
 };

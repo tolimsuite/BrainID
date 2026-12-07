@@ -10,7 +10,17 @@ export type LoginBranding = {
 const LOGIN_BRANDING_PATH = '/apis/brainid.tolim.cn/v1alpha1/sign/branding';
 const HEX_COLOR = /^#(?:[0-9a-f]{3}|[0-9a-f]{6})$/i;
 const REMOTE_OR_DATA_IMAGE = /^(?:https?:\/\/|data:image\/)/i;
-const SCRIPT_TAG = /<script/i;
+const MAX_CUSTOM_CSS_LENGTH = 20000;
+const UNSAFE_CUSTOM_CSS = [
+  /@import/i,
+  /url\s*\(/i,
+  /expression\s*\(/i,
+  /javascript\s*:/i,
+  /behavior\s*:/i,
+  /-moz-binding/i,
+  /<\s*\/\s*style/i,
+  /<script/i
+];
 
 export function loginBrandingPath(appId: string): string {
   return `${LOGIN_BRANDING_PATH}/${encodeURIComponent(appId)}`;
@@ -34,6 +44,17 @@ function logoUrl(value: unknown): string | undefined {
   return trimmed && REMOTE_OR_DATA_IMAGE.test(trimmed) ? trimmed : undefined;
 }
 
+export function sanitizeCustomCss(value: unknown): string | undefined {
+  if (typeof value !== 'string' || value.length > MAX_CUSTOM_CSS_LENGTH) {
+    return undefined;
+  }
+  const trimmed = value.trim();
+  if (!trimmed) {
+    return undefined;
+  }
+  return UNSAFE_CUSTOM_CSS.some((pattern) => pattern.test(trimmed)) ? undefined : trimmed;
+}
+
 export function parseLoginBranding(payload: unknown): LoginBranding | null {
   if (!payload || typeof payload !== 'object') {
     return null;
@@ -49,10 +70,7 @@ export function parseLoginBranding(payload: unknown): LoginBranding | null {
     backgroundColor: hexColor(data.backgroundColor),
     primaryColor: hexColor(data.primaryColor),
     footerText: textValue(data.footerText, 200),
-    customCss:
-      typeof data.customCss === 'string' && !SCRIPT_TAG.test(data.customCss)
-        ? data.customCss
-        : undefined
+    customCss: sanitizeCustomCss(data.customCss)
   };
   return Object.values(branding).some((value) => value !== undefined) ? branding : null;
 }

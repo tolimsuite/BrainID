@@ -15,7 +15,6 @@ RUN npm run build --workspace=@brainid/api-client
 
 ARG VITE_UC_URL
 ARG VITE_OAUTH_LOGIN_URL
-ARG VITE_MGPT_URL
 ARG VITE_ALLOWED_REDIRECT_ORIGINS
 
 ENV NODE_OPTIONS=--max-old-space-size=4096

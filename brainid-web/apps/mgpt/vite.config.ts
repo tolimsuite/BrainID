@@ -65,6 +65,33 @@ export default defineConfig(({ command, mode }) => {
           changeOrigin: true
         }
       }
+    },
+    build: {
+      rollupOptions: {
+        output: {
+          manualChunks(id: string) {
+            if (!id.includes('node_modules')) {
+              return undefined;
+            }
+            if (/node_modules[\\/](?:react|react-dom|scheduler)[\\/]/.test(id)) {
+              return 'vendor-react';
+            }
+            if (id.includes('node_modules/@tanstack/')) {
+              return 'vendor-tanstack';
+            }
+            if (/node_modules[\\/](?:echarts|zrender)[\\/]/.test(id)) {
+              return 'vendor-echarts';
+            }
+            if (id.includes('node_modules/gsap/') || id.includes('node_modules/@gsap/')) {
+              return 'vendor-gsap';
+            }
+            if (id.includes('node_modules/@ui-sdk/')) {
+              return 'vendor-ui-sdk';
+            }
+            return undefined;
+          }
+        }
+      }
     }
   };
 });

@@ -8,7 +8,6 @@ import {
 import { unwrap } from '@brainid/authentication';
 
 import { authClient } from '../utils/client';
-import { API_PREFIX } from '../utils/api-path';
 
 const usersApi = new UsersApi(undefined, '', authClient.http);
 
@@ -76,13 +75,13 @@ export interface UserExportResult {
 }
 
 export async function exportUsers(query: UserExportQuery): Promise<UserExportResult> {
-  const response = await authClient.http.get<Blob>(`${API_PREFIX}/users/export`, {
-    params: query,
-    responseType: 'blob'
-  });
+  const response = await usersApi.getUsersExport(
+    { query, currentUser: {} },
+    { responseType: 'blob' }
+  );
   const disposition = String(response.headers['content-disposition'] ?? '');
   const match = /filename="?([^";]+)"?/i.exec(disposition);
-  return { blob: response.data, fileName: match?.[1] };
+  return { blob: response.data as Blob, fileName: match?.[1] };
 }
 
 export interface ImpersonationRequest {
@@ -100,9 +99,10 @@ export async function impersonateUser(
   userId: string,
   request: ImpersonationRequest
 ): Promise<ImpersonationTicketView> {
-  const response = await authClient.http.post<ImpersonationTicketView>(
-    `${API_PREFIX}/users/${encodeURIComponent(userId)}/impersonate`,
-    request
-  );
-  return response.data;
+  const response = await usersApi.postUsersByIdImpersonate({
+    id: userId,
+    currentUser: {},
+    impersonationRequest: request
+  });
+  return response.data as ImpersonationTicketView;
 }
