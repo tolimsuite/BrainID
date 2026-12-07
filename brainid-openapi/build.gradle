@@ -44,6 +44,7 @@ dependencies {
     implementation libs.spring.boot.starter.security
     implementation libs.spring.boot.starter.jdbc
     implementation libs.spring.boot.starter.actuator
+    implementation libs.micrometer.registry.prometheus
     implementation libs.spring.boot.starter.validation
     implementation libs.druid.spring.boot4.starter
     implementation libs.mybatis.spring
