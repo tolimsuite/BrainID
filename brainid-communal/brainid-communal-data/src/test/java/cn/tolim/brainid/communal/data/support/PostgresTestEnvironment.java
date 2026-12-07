@@ -11,7 +11,6 @@ public final class PostgresTestEnvironment {
     private static final Logger LOG = LoggerFactory.getLogger(PostgresTestEnvironment.class);
     private static final String SCHEMA = setting(
             "BRAINID_TEST_DATABASE_SCHEMA", "brainid.test.database.schema", "public");
-    private static final Database DATABASE = Database.fromSettings();
 
     private PostgresTestEnvironment() {
     }
@@ -21,7 +20,20 @@ public final class PostgresTestEnvironment {
     }
 
     public static DataSource dataSource() {
-        return DATABASE.dataSource();
+        String url = requiredSetting(
+                "BRAINID_TEST_DATABASE_URL", "brainid.test.database.url");
+        String username = requiredSetting(
+                "BRAINID_TEST_DATABASE_USERNAME", "brainid.test.database.username");
+        String password = requiredSetting(
+                "BRAINID_TEST_DATABASE_PASSWORD", "brainid.test.database.password");
+        String separator = url.contains("?") ? "&" : "?";
+        DriverManagerDataSource dataSource = new DriverManagerDataSource();
+        dataSource.setDriverClassName("org.postgresql.Driver");
+        dataSource.setUrl(url + separator + "currentSchema=" + SCHEMA);
+        dataSource.setUsername(username);
+        dataSource.setPassword(password);
+        LOG.info("Using external PostgreSQL test database with schema {}", SCHEMA);
+        return dataSource;
     }
 
     private static String setting(String environmentName, String propertyName, String defaultValue) {
@@ -44,39 +56,5 @@ public final class PostgresTestEnvironment {
                     environmentName + " must be configured for database integration tests");
         }
         return value;
-    }
-
-    private static final class Database {
-
-        private final String url;
-        private final String username;
-        private final String password;
-
-        private Database(String url, String username, String password) {
-            this.url = url;
-            this.username = username;
-            this.password = password;
-        }
-
-        static Database fromSettings() {
-            String url = requiredSetting(
-                    "BRAINID_TEST_DATABASE_URL", "brainid.test.database.url");
-            String username = requiredSetting(
-                    "BRAINID_TEST_DATABASE_USERNAME", "brainid.test.database.username");
-            String password = requiredSetting(
-                    "BRAINID_TEST_DATABASE_PASSWORD", "brainid.test.database.password");
-            LOG.info("Using external PostgreSQL test database with schema {}", SCHEMA);
-            return new Database(url, username, password);
-        }
-
-        DataSource dataSource() {
-            String separator = url.contains("?") ? "&" : "?";
-            DriverManagerDataSource dataSource = new DriverManagerDataSource();
-            dataSource.setDriverClassName("org.postgresql.Driver");
-            dataSource.setUrl(url + separator + "currentSchema=" + SCHEMA);
-            dataSource.setUsername(username);
-            dataSource.setPassword(password);
-            return dataSource;
-        }
     }
 }

@@ -2,6 +2,7 @@ import { expect, test, type Page } from '@playwright/test';
 
 const ucBaseUrl = process.env.E2E_UC_BASE_URL ?? 'http://localhost:4202';
 const oauthBaseUrl = process.env.E2E_BASE_URL ?? 'http://localhost:4200';
+const mgptBaseUrl = process.env.E2E_MGPT_BASE_URL ?? 'http://localhost:4201';
 
 async function disableRememberMe(page: Page) {
   await page.route('**/sign/login/remember', (route) =>
@@ -64,7 +65,7 @@ test.describe('user center', () => {
     await expect(page.getByText('Demo App')).toBeVisible();
     await expect(page.getByText('openid')).toBeVisible();
     await page.getByRole('button', { name: /Approve|同意授权/ }).click();
-    await expect(page).toHaveURL('http://localhost:4201/done');
+    await expect(page).toHaveURL(`${mgptBaseUrl}/done`);
   });
 
   test('signs out through OAuth and returns to sign-in', async ({ page }) => {
