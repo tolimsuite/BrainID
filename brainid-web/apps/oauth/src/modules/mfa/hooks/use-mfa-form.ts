@@ -17,7 +17,6 @@ export function useMfaForm({ pendingMfa, onLogin }: UseMfaFormOptions) {
   const { t } = useI18n();
   const [code, setCode] = useState('');
   const [fieldError, setFieldError] = useState('');
-  const [formError, setFormError] = useState('');
   const codeRef = useRef<HTMLInputElement>(null);
   const [submitting, setSubmitting] = useState(false);
 
@@ -34,8 +33,6 @@ export function useMfaForm({ pendingMfa, onLogin }: UseMfaFormOptions) {
       return;
     }
     setFieldError('');
-    setFormError('');
-
     setSubmitting(true);
 
     try {
@@ -47,7 +44,6 @@ export function useMfaForm({ pendingMfa, onLogin }: UseMfaFormOptions) {
       onLogin(session);
     } catch (verifyError) {
       const message = describeError(verifyError, t('mfa.failed'));
-      setFormError(message);
       toast.error(message, { id: 'mfa-error', duration: 8000 });
     } finally {
       setSubmitting(false);
@@ -57,11 +53,9 @@ export function useMfaForm({ pendingMfa, onLogin }: UseMfaFormOptions) {
   return {
     code,
     fieldError,
-    formError,
     submitting,
     codeRef,
     setCode,
-    setFormError,
     setFieldError,
     handleSubmit
   };

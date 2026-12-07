@@ -3,7 +3,6 @@ import { useState, type FormEvent } from 'react';
 import { Button, Field, FieldGroup, toast } from '@brainid/share-ui';
 
 import { i18n, useI18n } from '../../../../i18n';
-import { FormAlert } from '../../../../components/form-alert';
 import { localizeError } from '../../../../utils/errors';
 import { trackLoginEvent } from '../../../../utils/metrics';
 import { requestMagicLink } from '../../../../utils/passwordless';
@@ -14,7 +13,6 @@ export function MagicLinkPanel({ onBack }: { onBack: () => void }) {
   const [account, setAccount] = useState('');
   const [sending, setSending] = useState(false);
   const [sent, setSent] = useState(false);
-  const [error, setError] = useState('');
   const [cooldown, setCooldown] = useCooldown();
 
   async function handleSubmit(event: FormEvent<HTMLFormElement>) {
@@ -24,13 +22,10 @@ export function MagicLinkPanel({ onBack }: { onBack: () => void }) {
     }
     const value = account.trim();
     if (!value) {
-      const message = i18n.t('login.accountRequired');
-      setError(message);
-      toast.error(message, { id: 'login-magic' });
+      toast.error(i18n.t('login.accountRequired'), { id: 'login-magic' });
       return;
     }
     setSending(true);
-    setError('');
     try {
       await requestMagicLink(value);
       trackLoginEvent('passwordless_magic_sent');
@@ -42,7 +37,6 @@ export function MagicLinkPanel({ onBack }: { onBack: () => void }) {
       const message = localizeError(requestError, i18n.t('login.magicFailed'), (key) =>
         i18n.t(key)
       );
-      setError(message);
       toast.error(message, { id: 'login-magic' });
     } finally {
       setSending(false);
@@ -53,15 +47,11 @@ export function MagicLinkPanel({ onBack }: { onBack: () => void }) {
     <div className="mt-6 space-y-4">
       <PanelHeader title={t('login.magicTitle')} hint={t('login.magicHint')} onBack={onBack} />
       <form noValidate onSubmit={handleSubmit}>
-        {error ? <FormAlert message={error} className="mb-4" /> : null}
         <FieldGroup>
           <AccountField
             id="magic-account"
             value={account}
-            onChange={(value) => {
-              setAccount(value);
-              setError('');
-            }}
+            onChange={(value) => setAccount(value)}
           />
           {sent ? (
             <p className="rounded-lg bg-muted px-3 py-2 text-sm text-muted-foreground">

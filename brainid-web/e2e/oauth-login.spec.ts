@@ -50,9 +50,7 @@ test.describe('OAuth sign-in authentication', () => {
 
     await page.getByRole('button', { name: 'Sign in' }).click();
 
-    await expect(page.locator('form').getByRole('alert')).toContainText(
-      /Invalid username or password/
-    );
+    await expect(page.getByText(/Invalid username or password/).first()).toBeVisible();
     await expect(page).toHaveURL(/\/login$/);
     await expect(page.getByLabel('Username')).toHaveValue('demo');
   });

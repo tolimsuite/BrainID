@@ -12,7 +12,6 @@ import {
 } from '@brainid/share-ui';
 
 import { i18n, useI18n } from '../../../../i18n';
-import { FormAlert } from '../../../../components/form-alert';
 import { brandInputClass } from '../../../../components/form-styles';
 import { localizeError } from '../../../../utils/errors';
 import { trackLoginEvent } from '../../../../utils/metrics';
@@ -33,7 +32,6 @@ export function EmailOtpPanel({ onBack, onLogin }: EmailOtpPanelProps) {
   const [sending, setSending] = useState(false);
   const [verifying, setVerifying] = useState(false);
   const [codeSent, setCodeSent] = useState(false);
-  const [error, setError] = useState('');
   const [cooldown, setCooldown] = useCooldown();
 
   async function sendCode() {
@@ -43,12 +41,10 @@ export function EmailOtpPanel({ onBack, onLogin }: EmailOtpPanelProps) {
     const value = account.trim();
     if (!value) {
       const message = i18n.t('login.accountRequired');
-      setError(message);
       toast.error(message, { id: 'login-email-otp' });
       return;
     }
     setSending(true);
-    setError('');
     try {
       await requestEmailOtp(value);
       trackLoginEvent('passwordless_email_otp_sent');
@@ -60,7 +56,6 @@ export function EmailOtpPanel({ onBack, onLogin }: EmailOtpPanelProps) {
       const message = localizeError(requestError, i18n.t('login.emailOtpFailed'), (key) =>
         i18n.t(key)
       );
-      setError(message);
       toast.error(message, { id: 'login-email-otp' });
     } finally {
       setSending(false);
@@ -74,20 +69,17 @@ export function EmailOtpPanel({ onBack, onLogin }: EmailOtpPanelProps) {
     }
     const value = account.trim();
     if (!value) {
-      const message = i18n.t('login.accountRequired');
-      setError(message);
-      toast.error(message, { id: 'login-email-otp' });
+      toast.error(i18n.t('login.accountRequired'), { id: 'login-email-otp' });
       return;
     }
     const trimmedCode = code.trim();
     if (!EMAIL_OTP_PATTERN.test(trimmedCode)) {
-      const message = i18n.t(trimmedCode ? 'login.codeFormat' : 'login.codeRequired');
-      setError(message);
-      toast.error(message, { id: 'login-email-otp' });
+      toast.error(i18n.t(trimmedCode ? 'login.codeFormat' : 'login.codeRequired'), {
+        id: 'login-email-otp'
+      });
       return;
     }
     setVerifying(true);
-    setError('');
     try {
       const session = await verifyEmailOtp(value, trimmedCode);
       trackLoginEvent('passwordless_email_otp_verified');
@@ -97,7 +89,6 @@ export function EmailOtpPanel({ onBack, onLogin }: EmailOtpPanelProps) {
       const message = localizeError(verifyError, i18n.t('login.emailOtpFailed'), (key) =>
         i18n.t(key)
       );
-      setError(message);
       toast.error(message, { id: 'login-email-otp', duration: 8000 });
     } finally {
       setVerifying(false);
@@ -112,15 +103,11 @@ export function EmailOtpPanel({ onBack, onLogin }: EmailOtpPanelProps) {
         onBack={onBack}
       />
       <form noValidate onSubmit={handleSubmit}>
-        {error ? <FormAlert message={error} className="mb-4" /> : null}
         <FieldGroup>
           <AccountField
             id="email-otp-account"
             value={account}
-            onChange={(value) => {
-              setAccount(value);
-              setError('');
-            }}
+            onChange={(value) => setAccount(value)}
           />
           <Field>
             <FieldLabel htmlFor="email-otp-code">{t('login.code')}</FieldLabel>
@@ -132,10 +119,7 @@ export function EmailOtpPanel({ onBack, onLogin }: EmailOtpPanelProps) {
                 autoComplete="one-time-code"
                 className={brandInputClass}
                 value={code}
-                onChange={(event) => {
-                  setCode(event.target.value);
-                  setError('');
-                }}
+                onChange={(event) => setCode(event.target.value)}
                 maxLength={6}
                 required
               />

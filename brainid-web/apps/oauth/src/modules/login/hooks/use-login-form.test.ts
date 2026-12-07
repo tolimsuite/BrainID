@@ -85,7 +85,10 @@ describe('useLoginForm', () => {
       await result.current.handleSubmit(submitEvent());
     });
 
-    expect(result.current.formError).toBe(i18n.t('login.invalidCredentials'));
+    expect(mocks.toastError).toHaveBeenCalledWith(i18n.t('login.invalidCredentials'), {
+      id: 'login-submit',
+      duration: 8000
+    });
     expect(onRefreshCaptcha).toHaveBeenCalledTimes(1);
     expect(result.current.submitting).toBe(false);
   });

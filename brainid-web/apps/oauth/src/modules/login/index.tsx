@@ -61,6 +61,15 @@ export function LoginPage() {
   );
   const redirectBlocked = redirectResolution.status === 'untrusted';
 
+  useEffect(() => {
+    if (redirectBlocked) {
+      toast.error(i18n.t('login.untrustedRedirect'), {
+        id: 'login-redirect',
+        duration: 8000
+      });
+    }
+  }, [redirectBlocked]);
+
   const magicToken = useMemo(() => readMagicLinkToken(searchStr), [searchStr]);
   const magicConsumeTarget = useMemo(
     () =>
@@ -200,18 +209,10 @@ export function LoginPage() {
         <div className="space-y-1">
           <h1 className="text-2xl font-bold">{cardTitle}</h1>
           <p className="text-sm text-muted-foreground">{t('login.subtitle')}</p>
-          {options?.mfaEnabled === false ? (
-            <p className="rounded-md bg-warning/10 px-2 py-1 text-xs text-warning-foreground dark:text-warning">
-              {t('login.mfaDisabled')}
-            </p>
-          ) : null}
         </div>
 
         {optionsFailed ? (
-          <div
-            role="alert"
-            className="mt-4 flex flex-col gap-2 rounded-lg border border-destructive/30 bg-destructive/10 px-3 py-2 text-sm text-destructive sm:flex-row sm:items-center sm:justify-between"
-          >
+          <div className="mt-4 flex items-center justify-between gap-2 text-sm text-muted-foreground">
             <span>{t('login.loadFailed')}</span>
             <Button type="button" variant="outline" size="sm" onClick={reloadOptions}>
               {t('common.retry')}
@@ -220,12 +221,7 @@ export function LoginPage() {
         ) : null}
 
         {redirectBlocked ? (
-          <div
-            role="alert"
-            className="mt-4 rounded-lg border border-destructive/30 bg-destructive/10 px-3 py-2 text-sm text-destructive"
-          >
-            {t('login.untrustedRedirect')}
-          </div>
+          <p className="mt-4 text-sm text-muted-foreground">{t('login.untrustedRedirect')}</p>
         ) : null}
 
         <div className={qrEnabled ? 'mt-6 grid gap-8 md:grid-cols-[200px_1fr]' : 'mt-6 grid gap-8'}>

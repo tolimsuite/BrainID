@@ -14,7 +14,6 @@ import {
 } from '@brainid/share-ui';
 
 import { useI18n } from '../../../i18n';
-import { FormAlert } from '../../../components/form-alert';
 import { brandInputClass } from '../../../components/form-styles';
 import { authClient } from '../../../utils/client';
 import { localizeError } from '../../../utils/errors';
@@ -31,7 +30,6 @@ export function InvitationForm({ token, onAccepted }: InvitationFormProps) {
   const [password, setPassword] = useState('');
   const [confirmPassword, setConfirmPassword] = useState('');
   const [fieldError, setFieldError] = useState<InvitationFormErrorKey | null>(null);
-  const [formError, setFormError] = useState('');
   const [submitting, setSubmitting] = useState(false);
   const passwordRef = useRef<HTMLInputElement>(null);
   const confirmPasswordRef = useRef<HTMLInputElement>(null);
@@ -49,7 +47,6 @@ export function InvitationForm({ token, onAccepted }: InvitationFormProps) {
       return;
     }
     setFieldError(null);
-    setFormError('');
     setSubmitting(true);
 
     try {
@@ -62,7 +59,6 @@ export function InvitationForm({ token, onAccepted }: InvitationFormProps) {
       onAccepted(account);
     } catch (acceptError) {
       const message = localizeError(acceptError, t('invitation.failed'), t);
-      setFormError(message);
       toast.error(message, { id: 'invitation-accept', duration: 8000 });
     } finally {
       setSubmitting(false);
@@ -74,7 +70,6 @@ export function InvitationForm({ token, onAccepted }: InvitationFormProps) {
 
   return (
     <form noValidate onSubmit={handleSubmit}>
-      {formError ? <FormAlert message={formError} className="mb-4" /> : null}
       <FieldGroup>
         <Field>
           <FieldLabel htmlFor="invitation-display-name">{t('invitation.displayName')}</FieldLabel>
