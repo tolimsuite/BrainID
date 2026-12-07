@@ -14,11 +14,13 @@ import cn.tolim.brainid.communal.data.idm.privacy.GdprRequestType;
 import cn.tolim.brainid.communal.data.idm.privacy.PrivacyExportService;
 import cn.tolim.brainid.communal.data.idm.privacy.UserPrivacyExport;
 import cn.tolim.brainid.communal.data.idm.service.UserInfoService;
+import org.apache.commons.lang3.StringUtils;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.time.Clock;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
 
 @Service
@@ -74,16 +76,22 @@ public class UcPrivacyService {
     }
 
     @Transactional(readOnly = true)
-    public UcPrivacyViews.RequestPage requests(Integer page, Integer size, UserInfo currentUser) {
+    public UcPrivacyViews.RequestPage requests(Integer page, Integer size, String type,
+                                               String status, UserInfo currentUser) {
         UserInfo user = requireUser(currentUser);
         int pageNumber = EventPage.pageNumber(page);
         int pageSize = EventPage.pageSize(size);
+        GdprRequestType requestType = filterType(type);
+        GdprRequestStatus requestStatus = status(status);
+        // A null orgIds keeps the store scoped to the signed-in user only.
         List<UcPrivacyViews.RequestView> rows = gdprRequestStore
-                .pageByUser(user.getInstId(), user.getId(), (pageNumber - 1) * pageSize, pageSize)
+                .page(user.getInstId(), user.getId(), requestType, requestStatus, null,
+                        (pageNumber - 1) * pageSize, pageSize)
                 .stream()
                 .map(UcPrivacyService::view)
                 .toList();
-        long total = gdprRequestStore.countByUser(user.getInstId(), user.getId());
+        long total = gdprRequestStore.count(user.getInstId(), user.getId(), requestType,
+                requestStatus, null);
         return new UcPrivacyViews.RequestPage(pageNumber, pageSize, total, rows);
     }
 
@@ -113,6 +121,24 @@ public class UcPrivacyService {
         } catch (IllegalArgumentException exception) {
             throw new ValidationException("GDPR_REQUEST_TYPE_INVALID",
                     "GDPR request type must be EXPORT or DELETE but was " + value.trim(),
+                    exception);
+        }
+    }
+
+    private static GdprRequestType filterType(String value) {
+        return StringUtils.isBlank(value) ? null : type(value);
+    }
+
+    private static GdprRequestStatus status(String value) {
+        if (StringUtils.isBlank(value)) {
+            return null;
+        }
+        String normalized = value.trim().toUpperCase(Locale.ROOT);
+        try {
+            return GdprRequestStatus.valueOf(normalized);
+        } catch (IllegalArgumentException exception) {
+            throw new ValidationException("GDPR_REQUEST_STATUS_INVALID",
+                    "GDPR request status must be PENDING or COMPLETED but was " + normalized,
                     exception);
         }
     }

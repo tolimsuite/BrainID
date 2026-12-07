@@ -1,5 +1,7 @@
 package cn.tolim.brainid.devicetrust;
 
+import cn.tolim.brainid.communal.authentication.core.session.Session;
+import cn.tolim.brainid.communal.authentication.core.session.SessionManager;
 import cn.tolim.brainid.communal.core.error.ConflictException;
 import cn.tolim.brainid.communal.core.error.NotFoundException;
 import cn.tolim.brainid.communal.core.error.ValidationException;
@@ -8,6 +10,7 @@ import cn.tolim.brainid.communal.data.common.entity.WebContext;
 import cn.tolim.brainid.communal.data.event.AuditEventPublisher;
 import cn.tolim.brainid.communal.data.event.EventPage;
 import cn.tolim.brainid.communal.data.idm.entity.UserInfo;
+import org.apache.commons.lang3.StringUtils;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -15,6 +18,7 @@ import java.time.Clock;
 import java.time.Instant;
 import java.util.Base64;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
 import java.util.regex.Pattern;
 
@@ -33,18 +37,25 @@ public class DeviceTrustService {
 
     private static final String REVOKED_EVENT = "DEVICE_TRUST_REVOKED";
 
+    private static final String REVOKED_ALL_EVENT = "DEVICE_TRUST_REVOKED_ALL";
+
+    private static final int MAX_QUERY_LENGTH = 100;
+
     private final TrustedDeviceRepository deviceRepository;
     private final DevicePostureRepository postureRepository;
     private final AuditEventPublisher auditEventPublisher;
+    private final SessionManager sessionManager;
     private final Clock clock;
 
     public DeviceTrustService(TrustedDeviceRepository deviceRepository,
                               DevicePostureRepository postureRepository,
                               AuditEventPublisher auditEventPublisher,
+                              SessionManager sessionManager,
                               Clock clock) {
         this.deviceRepository = deviceRepository;
         this.postureRepository = postureRepository;
         this.auditEventPublisher = auditEventPublisher;
+        this.sessionManager = sessionManager;
         this.clock = clock;
     }
 
@@ -106,11 +117,21 @@ public class DeviceTrustService {
 
     @Transactional(readOnly = true)
     public DeviceTrustViews.DevicePage list(UserInfo currentUser, Integer page, Integer size) {
+        return list(currentUser, page, size, null, null);
+    }
+
+    @Transactional(readOnly = true)
+    public DeviceTrustViews.DevicePage list(UserInfo currentUser, Integer page, Integer size,
+                                            String query, String state) {
         int pageNumber = EventPage.pageNumber(page);
         int pageSize = EventPage.pageSize(size);
+        String filterQuery = query(query);
+        TrustState filterState = state(state);
         List<TrustedDevice> devices = deviceRepository.pageByUser(currentUser.getInstId(),
-                currentUser.getId(), (pageNumber - 1) * pageSize, pageSize);
-        long total = deviceRepository.countByUser(currentUser.getInstId(), currentUser.getId());
+                currentUser.getId(), filterQuery, filterState, (pageNumber - 1) * pageSize,
+                pageSize);
+        long total = deviceRepository.countByUser(currentUser.getInstId(), currentUser.getId(),
+                filterQuery, filterState);
         return new DeviceTrustViews.DevicePage(pageNumber, pageSize, total,
                 devices.stream().map(DeviceTrustService::view).toList());
     }
@@ -132,6 +153,21 @@ public class DeviceTrustService {
         return new DeviceTrustViews.Device(device.id(), device.deviceId(), device.name(),
                 device.platform(), TrustState.REVOKED.value(), device.lastSeen(),
                 device.createdDate(), now);
+    }
+
+    @Transactional
+    public DeviceTrustViews.RevokedDevices revokeAll(UserInfo currentUser) {
+        Instant now = clock.instant();
+        int revoked = deviceRepository.revokeAllTrusted(
+                currentUser.getInstId(), currentUser.getId(), now);
+        List<Session> sessions = sessionManager.activeSessions(currentUser.getId());
+        for (Session session : sessions) {
+            sessionManager.terminate(
+                    session.getId(), currentUser.getId(), currentUser.getUsername());
+        }
+        audit(currentUser, REVOKED_ALL_EVENT, currentUser.getId(),
+                Map.of("revoked", revoked, "sessionsTerminated", sessions.size()));
+        return new DeviceTrustViews.RevokedDevices(revoked);
     }
 
     @Transactional(readOnly = true)
@@ -162,6 +198,32 @@ public class DeviceTrustService {
                     "The device id must be 8 to 128 characters of letters, digits, '-' or '_'");
         }
         return provided;
+    }
+
+    private static String query(String value) {
+        String query = StringUtils.trimToNull(value);
+        if (query == null) {
+            return null;
+        }
+        if (query.length() > MAX_QUERY_LENGTH) {
+            throw new ValidationException("DEVICE_QUERY_TOO_LONG",
+                    "The device search query must not exceed " + MAX_QUERY_LENGTH + " characters");
+        }
+        return query;
+    }
+
+    private static TrustState state(String value) {
+        String state = StringUtils.trimToNull(value);
+        if (state == null) {
+            return null;
+        }
+        try {
+            return TrustState.valueOf(state.toUpperCase(Locale.ROOT));
+        } catch (IllegalArgumentException exception) {
+            throw new ValidationException("DEVICE_STATE_INVALID",
+                    "Device state must be TRUSTED, REVOKED or UNTRUSTED but was "
+                            + state.toUpperCase(Locale.ROOT), exception);
+        }
     }
 
     private static DeviceTrustViews.Device view(TrustedDevice device) {

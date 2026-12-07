@@ -13,6 +13,7 @@ import java.time.Clock;
 import java.time.Instant;
 import java.time.temporal.ChronoUnit;
 import java.util.List;
+import java.util.Locale;
 import java.util.Optional;
 import java.util.UUID;
 
@@ -30,6 +31,8 @@ public class PersonalAccessTokenService {
     private static final int MAX_EXPIRY_DAYS = 365;
 
     private static final int MAX_PAGE_SIZE = 100;
+
+    private static final int MAX_QUERY_LENGTH = 100;
 
     // Rewriting lastused on every request would double the write volume of a busy token.
     private static final long LAST_USED_REFRESH_SECONDS = 60;
@@ -79,11 +82,18 @@ public class PersonalAccessTokenService {
     }
 
     public TokenPage list(String instId, String userId, int page, int size) {
+        return list(instId, userId, page, size, null, null);
+    }
+
+    public TokenPage list(String instId, String userId, int page, int size, String query,
+                          String status) {
         int safePage = Math.max(page, 0);
         int safeSize = Math.min(Math.max(size, 1), MAX_PAGE_SIZE);
-        long total = repository.countByUser(instId, userId);
+        String filterQuery = query(query);
+        PersonalAccessTokenStatus filterStatus = status(status);
+        long total = repository.countByUser(instId, userId, filterQuery, filterStatus);
         List<PersonalAccessToken> items = repository.pageByUser(
-                instId, userId, safePage * safeSize, safeSize);
+                instId, userId, filterQuery, filterStatus, safePage * safeSize, safeSize);
         return new TokenPage(items, safePage, safeSize, total);
     }
 
@@ -124,6 +134,32 @@ public class PersonalAccessTokenService {
     public static List<String> scopesOf(PersonalAccessToken token) {
         return StringUtils.isBlank(token.scopes())
                 ? List.of() : List.of(token.scopes().split(" "));
+    }
+
+    private static String query(String value) {
+        String query = StringUtils.trimToNull(value);
+        if (query == null) {
+            return null;
+        }
+        if (query.length() > MAX_QUERY_LENGTH) {
+            throw new ValidationException("TOKEN_QUERY_TOO_LONG",
+                    "The token search query must not exceed " + MAX_QUERY_LENGTH + " characters");
+        }
+        return query;
+    }
+
+    private static PersonalAccessTokenStatus status(String value) {
+        String status = StringUtils.trimToNull(value);
+        if (status == null) {
+            return null;
+        }
+        try {
+            return PersonalAccessTokenStatus.valueOf(status.toUpperCase(Locale.ROOT));
+        } catch (IllegalArgumentException exception) {
+            throw new ValidationException("TOKEN_STATUS_INVALID",
+                    "Token status must be ACTIVE or REVOKED but was "
+                            + status.toUpperCase(Locale.ROOT), exception);
+        }
     }
 
     private static ParsedToken parse(String presentedToken) {

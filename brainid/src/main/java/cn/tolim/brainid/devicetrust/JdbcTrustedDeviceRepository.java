@@ -8,6 +8,7 @@ import java.sql.ResultSet;
 import java.sql.SQLException;
 import java.sql.Timestamp;
 import java.time.Instant;
+import java.util.ArrayList;
 import java.util.List;
 
 @Repository
@@ -109,20 +110,65 @@ public class JdbcTrustedDeviceRepository implements TrustedDeviceRepository {
     }
 
     @Override
+    public int revokeAllTrusted(String instId, String userId, Instant revokedDate) {
+        return jdbcTemplate.update("""
+                update brainid_trusted_devices
+                   set truststate = ?, revokeddate = ?
+                 where instid = ? and userid = ? and truststate = ?
+                """,
+                TrustState.REVOKED.value(), Timestamp.from(revokedDate), instId, userId,
+                TrustState.TRUSTED.value());
+    }
+
+    @Override
     public List<TrustedDevice> pageByUser(String instId, String userId, int offset, int limit) {
-        return jdbcTemplate.query(
-                "select " + COLUMNS + " from brainid_trusted_devices"
-                        + " where instid = ? and userid = ?"
-                        + " order by createddate desc, id desc limit ? offset ?",
-                ROW_MAPPER, instId, userId, limit, offset);
+        return pageByUser(instId, userId, null, null, offset, limit);
     }
 
     @Override
     public long countByUser(String instId, String userId) {
-        Long total = jdbcTemplate.queryForObject(
-                "select count(*) from brainid_trusted_devices where instid = ? and userid = ?",
-                Long.class, instId, userId);
+        return countByUser(instId, userId, null, null);
+    }
+
+    @Override
+    public List<TrustedDevice> pageByUser(String instId, String userId, String query,
+                                          TrustState state, int offset, int limit) {
+        List<Object> arguments = new ArrayList<>();
+        arguments.add(instId);
+        arguments.add(userId);
+        String sql = "select " + COLUMNS + " from brainid_trusted_devices"
+                + " where instid = ? and userid = ?" + filters(query, state, arguments)
+                + " order by createddate desc, id desc limit ? offset ?";
+        arguments.add(limit);
+        arguments.add(offset);
+        return jdbcTemplate.query(sql, ROW_MAPPER, arguments.toArray());
+    }
+
+    @Override
+    public long countByUser(String instId, String userId, String query, TrustState state) {
+        List<Object> arguments = new ArrayList<>();
+        String sql = "select count(*) from brainid_trusted_devices"
+                + " where instid = ? and userid = ?" + filters(query, state, arguments);
+        arguments.add(0, instId);
+        arguments.add(1, userId);
+        Long total = jdbcTemplate.queryForObject(sql, Long.class, arguments.toArray());
         return total == null ? 0 : total;
+    }
+
+    private static String filters(String query, TrustState state, List<Object> arguments) {
+        StringBuilder sql = new StringBuilder();
+        if (query != null) {
+            String pattern = "%" + query + "%";
+            sql.append(" and (name ilike ? or deviceid ilike ? or platform ilike ?)");
+            arguments.add(pattern);
+            arguments.add(pattern);
+            arguments.add(pattern);
+        }
+        if (state != null) {
+            sql.append(" and truststate = ?");
+            arguments.add(state.value());
+        }
+        return sql.toString();
     }
 
     private static TrustedDevice mapRow(ResultSet resultSet, int rowNumber) throws SQLException {

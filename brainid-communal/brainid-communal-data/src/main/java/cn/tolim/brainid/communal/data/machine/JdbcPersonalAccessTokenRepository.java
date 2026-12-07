@@ -9,6 +9,7 @@ import java.sql.ResultSet;
 import java.sql.SQLException;
 import java.sql.Timestamp;
 import java.time.Instant;
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;
 
@@ -65,16 +66,38 @@ public class JdbcPersonalAccessTokenRepository implements PersonalAccessTokenRep
 
     @Override
     public List<PersonalAccessToken> pageByUser(String instId, String userId, int offset, int limit) {
-        return jdbcTemplate.query(SELECT_COLUMNS + " where instid = ? and userid = ? "
-                        + "order by createddate desc limit ? offset ?",
-                ROW_MAPPER, instId, userId, limit, offset);
+        return pageByUser(instId, userId, null, null, offset, limit);
     }
 
     @Override
     public long countByUser(String instId, String userId) {
-        Long count = jdbcTemplate.queryForObject(
-                "select count(*) from brainid_personal_access_tokens where instid = ? and userid = ?",
-                Long.class, instId, userId);
+        return countByUser(instId, userId, null, null);
+    }
+
+    @Override
+    public List<PersonalAccessToken> pageByUser(String instId, String userId, String query,
+                                                PersonalAccessTokenStatus status,
+                                                int offset, int limit) {
+        List<Object> arguments = new ArrayList<>();
+        arguments.add(instId);
+        arguments.add(userId);
+        String sql = SELECT_COLUMNS + " where instid = ? and userid = ?"
+                + filters(query, status, arguments)
+                + " order by createddate desc limit ? offset ?";
+        arguments.add(limit);
+        arguments.add(offset);
+        return jdbcTemplate.query(sql, ROW_MAPPER, arguments.toArray());
+    }
+
+    @Override
+    public long countByUser(String instId, String userId, String query,
+                            PersonalAccessTokenStatus status) {
+        List<Object> arguments = new ArrayList<>();
+        String sql = "select count(*) from brainid_personal_access_tokens"
+                + " where instid = ? and userid = ?" + filters(query, status, arguments);
+        arguments.add(0, instId);
+        arguments.add(1, userId);
+        Long count = jdbcTemplate.queryForObject(sql, Long.class, arguments.toArray());
         return count == null ? 0 : count;
     }
 
@@ -89,6 +112,22 @@ public class JdbcPersonalAccessTokenRepository implements PersonalAccessTokenRep
     public void updateLastUsed(String id, Instant lastUsed) {
         jdbcTemplate.update("update brainid_personal_access_tokens set lastused = ? where id = ?",
                 Timestamp.from(lastUsed), id);
+    }
+
+    private static String filters(String query, PersonalAccessTokenStatus status,
+                                  List<Object> arguments) {
+        StringBuilder sql = new StringBuilder();
+        if (query != null) {
+            String pattern = "%" + query + "%";
+            sql.append(" and (name ilike ? or tokenprefix ilike ?)");
+            arguments.add(pattern);
+            arguments.add(pattern);
+        }
+        if (status != null) {
+            sql.append(" and status = ?");
+            arguments.add(status.name());
+        }
+        return sql.toString();
     }
 
     private static Timestamp toTimestamp(Instant instant) {
