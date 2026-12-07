@@ -20,7 +20,7 @@ vi.mock('@tanstack/react-router', () => ({
   useNavigate: () => mocks.navigate
 }));
 
-vi.mock('../../../context/session', () => ({
+vi.mock('../../../store/session', () => ({
   useSession: () => ({
     session: mocks.session,
     pendingMfa: mocks.pendingMfa,

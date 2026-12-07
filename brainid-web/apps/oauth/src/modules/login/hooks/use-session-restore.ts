@@ -5,7 +5,7 @@ import { useNavigate } from '@tanstack/react-router';
 import type { BrainIdSession } from '@brainid/authentication';
 import { toast } from '@brainid/share-ui';
 
-import { useSession } from '../../../context/session';
+import { useSession } from '../../../store/session';
 import { i18n } from '../../../i18n';
 import { authClient } from '../../../utils/client';
 import { describeError } from '../../../utils/errors';

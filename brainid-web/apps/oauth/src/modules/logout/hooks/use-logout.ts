@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useState } from 'react';
 
-import { useSession } from '../../../context/session';
+import { useSession } from '../../../store/session';
 import { authClient } from '../../../utils/client';
 import { ucHomeUrl } from '../../../utils/uc';
 

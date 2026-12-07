@@ -2,7 +2,7 @@ import type { BrainIdSession } from '@brainid/authentication';
 import { Button, Field, FieldError, FieldGroup, FieldLabel, Input } from '@brainid/share-ui';
 
 import { FormAlert } from '../../../components/form-alert';
-import type { PendingMfa } from '../../../context/session';
+import type { PendingMfa } from '../../../store/session';
 import { useI18n } from '../../../i18n';
 import { useMfaForm } from '../hooks/use-mfa-form';
 

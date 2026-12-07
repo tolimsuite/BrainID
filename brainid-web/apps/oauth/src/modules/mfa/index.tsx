@@ -5,7 +5,7 @@ import { ShieldCheckIcon } from 'lucide-react';
 
 import { AuthPageHeader } from '../../components/auth-page-header';
 import { OAuthShell } from '../../components/oauth-shell';
-import { useSession } from '../../context/session';
+import { useSession } from '../../store/session';
 import { useFinishLogin } from '../../hooks/use-finish-login';
 import { useI18n } from '../../i18n';
 import { MfaForm } from './components/mfa-form';
