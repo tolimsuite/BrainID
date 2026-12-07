@@ -71,7 +71,7 @@ Authorization is centralized RBAC: applications are registered in the management
 ## Requirements
 
 - JDK 25 and the Gradle 9.9.3 wrapper
-- PostgreSQL, initialized before startup from `deploy/database/init`
+- PostgreSQL; Liquibase creates and upgrades the schema when the services start
 - Redis reachable from every instance; `SERVER_PERSISTENCE=2` (default) stores sessions, congress tickets, OTP codes and OTP rate-limit counters in Redis
 - Docker (optional, for database integration tests)
 
@@ -101,7 +101,7 @@ npm run dev:uc      # http://localhost:4202
 npm run mock:api    # optional mock API on http://localhost:9000
 ```
 
-Production builds require `VITE_OAUTH_LOGIN_URL` for `mgpt` and `uc`, `VITE_UC_URL` for `oauth` and `mgpt`, `VITE_MGPT_URL` for `uc`, and `VITE_ALLOWED_REDIRECT_ORIGINS` for `oauth`. Development falls back to `localhost:4200` / `4201` / `4202`.
+Production builds require `VITE_OAUTH_LOGIN_URL` for `mgpt` and `uc`, `VITE_UC_URL` for `oauth` and `mgpt`, and `VITE_ALLOWED_REDIRECT_ORIGINS` for `oauth`. Development falls back to `localhost:4200` / `4201` / `4202`.
 
 ## Sessions
 
@@ -132,7 +132,7 @@ See [`brainid-platform/README.md`](brainid-platform/README.md).
 ./gradlew :api-docs:validateOpenApiDocs
 ```
 
-Database integration tests carry the `database` tag and are skipped by default; enable them with `-Pdb=true` plus Docker or `BRAINID_TEST_DATABASE_URL`.
+Database integration tests carry the `database` tag and run by default; they skip automatically when Docker or the database configured through `BRAINID_TEST_DATABASE_URL` is unavailable. Opt out with `-Pdb=false`.
 
 ## License
 
