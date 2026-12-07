@@ -1,5 +1,8 @@
+import { SIEMApi } from '@brainid/api-client';
+
 import { authClient } from '../utils/client';
-import { API_PREFIX } from '../utils/api-path';
+
+const siemApi = new SIEMApi(undefined, '', authClient.http);
 
 export interface SiemTargetView {
   id: string;
@@ -40,38 +43,38 @@ export interface SiemTestResult {
 }
 
 export async function fetchSiemTargets(page = 1, size = 100): Promise<SiemTargetPage> {
-  const response = await authClient.http.get<SiemTargetPage>(`${API_PREFIX}/siem/targets`, {
-    params: { page, size }
-  });
-  return response.data;
+  const response = await siemApi.getSiemTargets({ currentUser: {}, page, size });
+  return response.data as SiemTargetPage;
 }
 
 export async function createSiemTarget(request: SiemTargetRequest): Promise<SiemTargetView> {
-  const response = await authClient.http.post<SiemTargetView>(
-    `${API_PREFIX}/siem/targets`,
-    request
-  );
-  return response.data;
+  const response = await siemApi.postSiemTargets({
+    currentUser: {},
+    targetRequest: request
+  });
+  return response.data as SiemTargetView;
 }
 
 export async function updateSiemTarget(
   id: string,
   request: SiemTargetRequest
 ): Promise<SiemTargetView> {
-  const response = await authClient.http.put<SiemTargetView>(
-    `${API_PREFIX}/siem/targets/${encodeURIComponent(id)}`,
-    request
-  );
-  return response.data;
+  const response = await siemApi.putSiemTargetsById({
+    id,
+    currentUser: {},
+    targetRequest: request
+  });
+  return response.data as SiemTargetView;
 }
 
 export async function deleteSiemTarget(id: string): Promise<void> {
-  await authClient.http.delete(`${API_PREFIX}/siem/targets/${encodeURIComponent(id)}`);
+  await siemApi.deleteSiemTargetsById({ id, currentUser: {} });
 }
 
 export async function testSiemTarget(targetId: string): Promise<SiemTestResult> {
-  const response = await authClient.http.post<SiemTestResult>(`${API_PREFIX}/siem/test`, {
-    targetId
+  const response = await siemApi.postSiemTest({
+    currentUser: {},
+    testRequest: { targetId }
   });
-  return response.data;
+  return response.data as SiemTestResult;
 }

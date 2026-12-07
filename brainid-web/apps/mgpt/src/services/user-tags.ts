@@ -1,5 +1,9 @@
+import { DefaultApi, UsersApi } from '@brainid/api-client';
+
 import { authClient } from '../utils/client';
-import { API_PREFIX } from '../utils/api-path';
+
+const defaultApi = new DefaultApi(undefined, '', authClient.http);
+const usersApi = new UsersApi(undefined, '', authClient.http);
 
 export interface UserTagView {
   id: string;
@@ -25,27 +29,29 @@ export interface UserTagRequest {
 }
 
 export async function fetchUserTags(page = 1, size = 100): Promise<UserTagPage> {
-  const response = await authClient.http.get<UserTagPage>(`${API_PREFIX}/user-tags`, {
-    params: { page, size }
-  });
-  return response.data;
+  const response = await defaultApi.getUserTags({ currentUser: {}, page, size });
+  return response.data as UserTagPage;
 }
 
 export async function createUserTag(request: UserTagRequest): Promise<UserTagView> {
-  const response = await authClient.http.post<UserTagView>(`${API_PREFIX}/user-tags`, request);
-  return response.data;
+  const response = await defaultApi.postUserTags({
+    currentUser: {},
+    userTagRequest: request
+  });
+  return response.data as UserTagView;
 }
 
 export async function updateUserTag(id: string, request: UserTagRequest): Promise<UserTagView> {
-  const response = await authClient.http.put<UserTagView>(
-    `${API_PREFIX}/user-tags/${encodeURIComponent(id)}`,
-    request
-  );
-  return response.data;
+  const response = await defaultApi.putUserTagsById({
+    id,
+    currentUser: {},
+    userTagRequest: request
+  });
+  return response.data as UserTagView;
 }
 
 export async function deleteUserTag(id: string): Promise<void> {
-  await authClient.http.delete(`${API_PREFIX}/user-tags/${encodeURIComponent(id)}`);
+  await defaultApi.deleteUserTagsById({ id, currentUser: {} });
 }
 
 export async function fetchUserTagsOfUser(
@@ -53,23 +59,24 @@ export async function fetchUserTagsOfUser(
   page = 1,
   size = 100
 ): Promise<UserTagPage> {
-  const response = await authClient.http.get<UserTagPage>(
-    `${API_PREFIX}/users/${encodeURIComponent(userId)}/tags`,
-    { params: { page, size } }
-  );
-  return response.data;
+  const response = await usersApi.getUsersByIdTags({
+    id: userId,
+    currentUser: {},
+    page,
+    size
+  });
+  return response.data as UserTagPage;
 }
 
 export async function assignUserTag(userId: string, tagId: string): Promise<UserTagView> {
-  const response = await authClient.http.post<UserTagView>(
-    `${API_PREFIX}/users/${encodeURIComponent(userId)}/tags`,
-    { tagId }
-  );
-  return response.data;
+  const response = await usersApi.postUsersByIdTags({
+    id: userId,
+    currentUser: {},
+    userTagAssignmentRequest: { tagId }
+  });
+  return response.data as UserTagView;
 }
 
 export async function unassignUserTag(userId: string, tagId: string): Promise<void> {
-  await authClient.http.delete(
-    `${API_PREFIX}/users/${encodeURIComponent(userId)}/tags/${encodeURIComponent(tagId)}`
-  );
+  await usersApi.deleteUsersByIdTagsByTagId({ id: userId, tagId, currentUser: {} });
 }

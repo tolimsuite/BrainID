@@ -6,6 +6,10 @@ export type { DateRangePickerProps, DateRangeValue } from './components/date-ran
 export { EmptyState } from './components/empty-state';
 export { NavigationProgress } from './components/navigation-progress';
 export { PasswordInput } from './components/password-input';
+export { RouteError } from './components/route-error';
+export type { RouteErrorProps } from './components/route-error';
+export { RoutePending } from './components/route-pending';
+export type { RoutePendingProps } from './components/route-pending';
 export { StatusBadge, statusBadgeVariants } from './components/status-badge';
 export { Avatar, AvatarFallback, AvatarImage } from './components/ui/avatar';
 export { Badge, badgeVariants } from './components/ui/badge';
@@ -147,5 +151,6 @@ export { readMotionTokens, prefersReducedMotion } from './lib/gsap-tokens';
 export type { MotionTokens } from './lib/gsap-tokens';
 export { useGsapReveal } from './hooks/use-gsap-reveal';
 export type { RevealVars } from './hooks/use-gsap-reveal';
+export { useNavigationProgress } from './hooks/use-navigation-progress';
 export { toEChartsColor } from './lib/css-color';
 export { cn } from './lib/utils';

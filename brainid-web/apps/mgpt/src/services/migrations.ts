@@ -1,5 +1,8 @@
+import { DefaultApi } from '@brainid/api-client';
+
 import { authClient } from '../utils/client';
-import { API_PREFIX } from '../utils/api-path';
+
+const defaultApi = new DefaultApi(undefined, '', authClient.http);
 
 export interface MigrationRunSummary {
   total: number;
@@ -74,69 +77,62 @@ export interface JdbcMigrationRequest {
 }
 
 export async function fetchMigrationJobs(page = 1, size = 20): Promise<MigrationJobPage> {
-  const response = await authClient.http.get<MigrationJobPage>(`${API_PREFIX}/migrations`, {
-    params: { page, size }
-  });
-  return response.data;
+  const response = await defaultApi.getMigrations({ currentUser: {}, page, size });
+  return response.data as MigrationJobPage;
 }
 
 export async function fetchMigrationJob(id: string): Promise<MigrationJobDetailView> {
-  const response = await authClient.http.get<MigrationJobDetailView>(
-    `${API_PREFIX}/migrations/${encodeURIComponent(id)}`
-  );
-  return response.data;
+  const response = await defaultApi.getMigrationsById({ id, currentUser: {} });
+  return response.data as MigrationJobDetailView;
 }
 
 export async function createCsvMigrationJob(
   request: CsvMigrationRequest
 ): Promise<MigrationJobDetailView> {
-  const form = new FormData();
-  form.append('name', request.name);
-  form.append('mapping', request.mapping);
-  form.append('file', request.file);
-  form.append('dryRun', request.dryRun ? 'true' : 'false');
-  const response = await authClient.http.post<MigrationJobDetailView>(
-    `${API_PREFIX}/migrations/csv`,
-    form
-  );
-  return response.data;
+  const response = await defaultApi.postMigrationsCsv({
+    name: request.name,
+    mapping: request.mapping,
+    file: request.file,
+    dryRun: request.dryRun ? true : false
+  });
+  return response.data as MigrationJobDetailView;
 }
 
 export async function createJdbcMigrationJob(
   request: JdbcMigrationRequest
 ): Promise<MigrationJobDetailView> {
-  const response = await authClient.http.post<MigrationJobDetailView>(
-    `${API_PREFIX}/migrations/jdbc`,
-    request
-  );
-  return response.data;
+  const response = await defaultApi.postMigrationsJdbc({
+    currentUser: {},
+    jdbcMigrationRequest: request
+  });
+  return response.data as MigrationJobDetailView;
 }
 
 export async function startMigrationJob(
   id: string,
   password?: string
 ): Promise<MigrationJobDetailView> {
-  const response = await authClient.http.post<MigrationJobDetailView>(
-    `${API_PREFIX}/migrations/${encodeURIComponent(id)}/start`,
-    password ? { password } : {}
-  );
-  return response.data;
+  const response = await defaultApi.postMigrationsByIdStart({
+    id,
+    currentUser: {},
+    runRequest: password ? { password } : {}
+  });
+  return response.data as MigrationJobDetailView;
 }
 
 export async function retryMigrationJob(
   id: string,
   password?: string
 ): Promise<MigrationJobDetailView> {
-  const response = await authClient.http.post<MigrationJobDetailView>(
-    `${API_PREFIX}/migrations/${encodeURIComponent(id)}/retry`,
-    password ? { password } : {}
-  );
-  return response.data;
+  const response = await defaultApi.postMigrationsByIdRetry({
+    id,
+    currentUser: {},
+    runRequest: password ? { password } : {}
+  });
+  return response.data as MigrationJobDetailView;
 }
 
 export async function cancelMigrationJob(id: string): Promise<MigrationJobDetailView> {
-  const response = await authClient.http.post<MigrationJobDetailView>(
-    `${API_PREFIX}/migrations/${encodeURIComponent(id)}/cancel`
-  );
-  return response.data;
+  const response = await defaultApi.postMigrationsByIdCancel({ id, currentUser: {} });
+  return response.data as MigrationJobDetailView;
 }
