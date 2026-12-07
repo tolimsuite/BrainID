@@ -1,7 +1,8 @@
 import { fileURLToPath, URL } from 'node:url';
 
 import react from '@vitejs/plugin-react';
-import { defineConfig, loadEnv } from 'vite';
+import { loadEnv } from 'vite';
+import { defineConfig } from 'vitest/config';
 
 const appDir = fileURLToPath(new URL('.', import.meta.url));
 
@@ -70,6 +71,9 @@ export default defineConfig(({ command, mode }) => {
   }
   return {
     plugins: [react()],
+    test: {
+      environment: 'jsdom'
+    },
     resolve: {
       alias: {
         '@brand-assets': fileURLToPath(new URL('../../../assets', import.meta.url))
@@ -108,6 +112,14 @@ export default defineConfig(({ command, mode }) => {
             }
             if (id.includes('node_modules/@ui-sdk/')) {
               return 'vendor-ui-sdk';
+            }
+            if (
+              id.includes('node_modules/qrcode/') ||
+              id.includes('node_modules/dijkstrajs/') ||
+              id.includes('node_modules/encode-utf8/') ||
+              id.includes('node_modules/pngjs/')
+            ) {
+              return 'vendor-qrcode';
             }
             return undefined;
           }
