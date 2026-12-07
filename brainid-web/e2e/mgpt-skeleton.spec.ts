@@ -1,6 +1,6 @@
 import { expect, test, type Page } from '@playwright/test';
 
-const baseUrl = process.env.E2E_MGPT_BASE_URL;
+const baseUrl = process.env.E2E_MGPT_BASE_URL ?? 'http://localhost:4201';
 const ucBaseUrl = process.env.E2E_UC_BASE_URL ?? 'http://localhost:4202';
 const oauthBaseUrl = process.env.E2E_BASE_URL ?? 'http://localhost:4200';
 const mgptOrigin = baseUrl ? new URL(baseUrl).origin : '';
@@ -9,8 +9,7 @@ const ssoOrigin = new URL(oauthBaseUrl).origin;
 function isUcUrl(url: URL): boolean {
   const uc = new URL(ucBaseUrl);
   return (
-    url.origin === uc.origin &&
-    (url.pathname === '/login/callback' || url.pathname === '/profile')
+    url.origin === uc.origin && (url.pathname === '/login/callback' || url.pathname === '/profile')
   );
 }
 
@@ -19,8 +18,9 @@ async function signInThroughOAuth(page: Page) {
   await page.getByLabel('Username').fill('demo');
   await page.getByLabel('Password', { exact: true }).fill('secret');
   await page.getByRole('button', { name: 'Sign in' }).click();
-  await expect(page).toHaveURL((url) =>
-    url.origin === new URL(baseUrl!).origin && url.pathname === '/dashboard');
+  await expect(page).toHaveURL(
+    (url) => url.origin === new URL(baseUrl!).origin && url.pathname === '/dashboard'
+  );
 }
 
 async function disableRememberMe(page: Page) {
@@ -33,38 +33,24 @@ async function disableRememberMe(page: Page) {
   );
 }
 
-async function seedExpiredAccessToken(
-  page: Page,
-  refreshToken: string,
-  expiresInMs = 10 * 60 * 1000
-) {
-  await page.addInitScript(
-    ({ token, expiresAt }) => {
-      sessionStorage.setItem(
-        'brainid.mgpt.session',
-        JSON.stringify({
-          accessToken: 'mock-access-token-expired',
-          refreshToken: token,
-          type: 'Bearer',
-          expiresAt,
-          authorities: ['ROLE_USER'],
-          user: { id: 'mock-user', username: 'demo', displayName: '演示账号' }
-        })
-      );
-    },
-    { token: refreshToken, expiresAt: Date.now() + expiresInMs }
-  );
+async function seedRefreshCookie(page: Page, refreshToken: string) {
+  await page.context().addCookies([
+    {
+      name: 'BRAINID_REFRESH_TOKEN',
+      value: refreshToken,
+      url: baseUrl,
+      httpOnly: true,
+      sameSite: 'Lax'
+    }
+  ]);
+}
+
+function isApiPath(requestUrl: string, suffix: string): boolean {
+  const pathname = new URL(requestUrl).pathname;
+  return pathname.startsWith('/apis/') && pathname.endsWith(suffix);
 }
 
 test.describe('management console skeleton', () => {
-  test.beforeAll(() => {
-    if (!baseUrl) {
-      throw new Error(
-        'E2E_MGPT_BASE_URL is not configured; start the mock API and the mgpt dev server, then set it (for example http://localhost:4201)'
-      );
-    }
-  });
-
   test('signs in locally and opens a management module', async ({ page }) => {
     await signInThroughOAuth(page);
     await expect(page.getByRole('heading', { name: 'Dashboard' })).toBeVisible();
@@ -100,8 +86,9 @@ test.describe('management console skeleton', () => {
     await expect(otp).toBeVisible();
     await otp.fill('123456');
     await page.getByRole('button', { name: 'Verify code' }).click();
-    await expect(page).toHaveURL((url) =>
-      url.origin === new URL(baseUrl!).origin && url.pathname === '/dashboard');
+    await expect(page).toHaveURL(
+      (url) => url.origin === new URL(baseUrl!).origin && url.pathname === '/dashboard'
+    );
   });
 
   test('opens the user center without signing in again', async ({ page }) => {
@@ -132,41 +119,106 @@ test.describe('management console skeleton', () => {
     await expect(page.getByRole('heading', { name: 'Dashboard' })).toBeVisible();
   });
 
-  test('refreshes an expired access token and replays the request', async ({ page }) => {
-    await seedExpiredAccessToken(page, 'mock-refresh-token');
-    await page.goto(`${baseUrl}/dashboard`);
-    await expect(page.getByRole('heading', { name: 'Dashboard' })).toBeVisible();
-
-    const accessToken = await page.evaluate(() => {
-      const raw = sessionStorage.getItem('brainid.mgpt.session');
-      return raw ? JSON.parse(raw).accessToken : null;
-    });
-    expect(accessToken).toBe('mock-access-token');
-  });
-
-  test('proactively refreshes a token that is about to expire', async ({ page }) => {
-    await seedExpiredAccessToken(page, 'mock-refresh-token', 5_000);
-    const staleRequests: string[] = [];
+  test('restores the session from the refresh cookie and sends the refreshed token', async ({
+    page
+  }) => {
+    await seedRefreshCookie(page, 'mock-refresh-token');
+    const dashboardAuthorizations: string[] = [];
     page.on('request', (request) => {
-      if (
-        request.url().includes('/dashboard') &&
-        (request.headers().authorization ?? '').includes('mock-access-token-expired')
-      ) {
-        staleRequests.push(request.url());
+      if (isApiPath(request.url(), '/dashboard')) {
+        dashboardAuthorizations.push(request.headers().authorization ?? '');
       }
     });
 
     await page.goto(`${baseUrl}/dashboard`);
     await expect(page.getByRole('heading', { name: 'Dashboard' })).toBeVisible();
-    expect(staleRequests).toHaveLength(0);
+
+    expect(dashboardAuthorizations).toContain('Bearer mock-access-token');
+    expect(await page.evaluate(() => sessionStorage.getItem('brainid.mgpt.session'))).toBeNull();
   });
 
-  test('clears the session and returns to sign-in when refresh fails', async ({ page }) => {
-    await seedExpiredAccessToken(page, 'broken-refresh-token');
+  test('refreshes from the cookie before the first authenticated request', async ({ page }) => {
+    await seedRefreshCookie(page, 'mock-refresh-token');
+    const sequence: Array<{ kind: 'refresh' | 'dashboard'; authorization: string }> = [];
+    page.on('request', (request) => {
+      if (isApiPath(request.url(), '/sign/auth/token/refresh')) {
+        sequence.push({ kind: 'refresh', authorization: request.headers().authorization ?? '' });
+        return;
+      }
+      if (isApiPath(request.url(), '/dashboard')) {
+        sequence.push({ kind: 'dashboard', authorization: request.headers().authorization ?? '' });
+      }
+    });
+
     await page.goto(`${baseUrl}/dashboard`);
-    await expect(page).toHaveURL(
-      (url) => url.origin === mgptOrigin && url.pathname === '/login'
-    );
+    await expect(page.getByRole('heading', { name: 'Dashboard' })).toBeVisible();
+
+    const firstDashboard = sequence.findIndex((entry) => entry.kind === 'dashboard');
+    expect(firstDashboard).toBeGreaterThan(-1);
+    expect(sequence.slice(0, firstDashboard).some((entry) => entry.kind === 'refresh')).toBe(true);
+    expect(sequence[firstDashboard]?.authorization).toBe('Bearer mock-access-token');
+  });
+
+  test('refreshes and replays a request that is rejected with 401', async ({ page }) => {
+    await seedRefreshCookie(page, 'mock-refresh-token');
+    let refreshCalls = 0;
+    await page.route('**/sign/auth/token/refresh', async (route) => {
+      refreshCalls += 1;
+      if (refreshCalls === 1) {
+        await route.continue();
+        return;
+      }
+      const response = await route.fetch();
+      const body = (await response.json()) as { data?: { token?: string } };
+      body.data = { ...(body.data ?? {}), token: 'mock-access-token-refreshed' };
+      await route.fulfill({ response, json: body });
+    });
+    const dashboardAuthorizations: string[] = [];
+    let dashboardCalls = 0;
+    await page.route('**/dashboard', async (route) => {
+      if (!isApiPath(route.request().url(), '/dashboard')) {
+        await route.continue();
+        return;
+      }
+      dashboardCalls += 1;
+      if (dashboardCalls === 1) {
+        await route.fulfill({
+          status: 401,
+          contentType: 'application/problem+json',
+          body: JSON.stringify({
+            type: 'about:blank',
+            title: 'Unauthorized',
+            status: 401,
+            detail: 'Access token expired',
+            code: 'UNAUTHORIZED'
+          })
+        });
+        return;
+      }
+      dashboardAuthorizations.push(route.request().headers().authorization ?? '');
+      await route.continue();
+    });
+
+    await page.goto(`${baseUrl}/dashboard`);
+    await expect(page.getByRole('heading', { name: 'Dashboard' })).toBeVisible();
+
+    await expect
+      .poll(() => dashboardAuthorizations, { timeout: 5000 })
+      .toContain('Bearer mock-access-token-refreshed');
+    expect(refreshCalls).toBeGreaterThanOrEqual(2);
+    expect(dashboardCalls).toBeGreaterThanOrEqual(2);
+  });
+
+  test('returns to sign-in when the refresh cookie is rejected', async ({ page }) => {
+    await seedRefreshCookie(page, 'broken-refresh-token');
+    await page.goto(`${baseUrl}/dashboard`);
+    await expect(page).toHaveURL((url) => url.origin === mgptOrigin && url.pathname === '/login');
+    await expect(page.getByRole('button', { name: 'Sign in' })).toBeVisible();
+  });
+
+  test('returns to sign-in when the refresh cookie is missing', async ({ page }) => {
+    await page.goto(`${baseUrl}/dashboard`);
+    await expect(page).toHaveURL((url) => url.origin === mgptOrigin && url.pathname === '/login');
     await expect(page.getByRole('button', { name: 'Sign in' })).toBeVisible();
   });
 
@@ -235,16 +287,12 @@ test.describe('management console skeleton', () => {
 
   test('rejects an untrusted login redirect with a persistent error', async ({ page }) => {
     await disableRememberMe(page);
-    await page.goto(
-      `${oauthBaseUrl}/login?redirect_uri=https%3A%2F%2Fevil.example.com%2Fcallback`
-    );
+    await page.goto(`${oauthBaseUrl}/login?redirect_uri=https%3A%2F%2Fevil.example.com%2Fcallback`);
     await page.getByLabel('Username').fill('demo');
     await page.getByLabel('Password', { exact: true }).fill('secret');
     await page.getByRole('button', { name: 'Sign in' }).click();
 
-    await expect(page).toHaveURL(
-      (url) => url.origin === ssoOrigin && url.pathname === '/error'
-    );
+    await expect(page).toHaveURL((url) => url.origin === ssoOrigin && url.pathname === '/error');
     await expect(
       page
         .locator('main')
@@ -398,7 +446,7 @@ test.describe('management console skeleton', () => {
     await expect(page.getByText('user-21@brainid.test')).toBeVisible();
     await expect(page.getByText('admin@brainid.test')).toHaveCount(0);
 
-    await page.getByRole('combobox').nth(1).click();
+    await page.getByRole('combobox', { name: /Page size|每页/ }).click();
     await page.getByRole('option', { name: '10', exact: true }).click();
     await expect(page.getByText('Page 1 of 3 · 25 records')).toBeVisible();
     await expect(page.getByText('user-21@brainid.test')).toHaveCount(0);
@@ -755,7 +803,9 @@ test.describe('management console skeleton', () => {
     await page.goto(`${baseUrl}/settings/storage`);
     await expect(page).toHaveURL(/\/error\?code=404$/);
     await expect(
-      page.getByText(/The page does not exist or has been removed|页面不存在或已被移除/)
+      page
+        .getByRole('main')
+        .getByText(/The page does not exist or has been removed|页面不存在或已被移除/)
     ).toBeVisible();
   });
 

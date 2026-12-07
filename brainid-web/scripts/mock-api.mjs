@@ -2,10 +2,30 @@ import http from 'node:http';
 
 const port = Number(process.env.MOCK_PORT ?? 9000);
 const appOrigin = process.env.MOCK_APP_ORIGIN ?? 'http://localhost:4200';
+const REFRESH_COOKIE = 'BRAINID_REFRESH_TOKEN';
+const REFRESH_COOKIE_MAX_AGE = 86400;
 const state = {
   remembered: false,
   authorities: ['ROLE_USER', 'ROLE_ADMINISTRATORS']
 };
+
+function refreshCookie(value, maxAge = REFRESH_COOKIE_MAX_AGE) {
+  return `${REFRESH_COOKIE}=${value}; Path=/; Max-Age=${maxAge}; HttpOnly; SameSite=Lax`;
+}
+
+function readCookie(request, name) {
+  const header = request.headers.cookie ?? '';
+  for (const part of header.split(';')) {
+    const separator = part.indexOf('=');
+    if (separator < 0) {
+      continue;
+    }
+    if (part.slice(0, separator).trim() === name) {
+      return part.slice(separator + 1).trim();
+    }
+  }
+  return null;
+}
 
 function token(overrides = {}) {
   return {
@@ -2356,12 +2376,18 @@ const institution = {
 const server = http.createServer(async (request, response) => {
   const url = new URL(request.url ?? '/', `http://localhost:${port}`);
   const path = url.pathname;
-  const send = (body, status = 200) => {
+  const send = (body, status = 200, headers = {}) => {
     response.writeHead(status, {
       'content-type': 'application/json; charset=utf-8',
-      'cache-control': 'no-store'
+      'cache-control': 'no-store',
+      ...headers
     });
     response.end(body);
+  };
+  const sendToken = (tokenBody, status = 200) => {
+    return send(envelope(tokenBody), status, {
+      'set-cookie': refreshCookie(tokenBody.refresh_token ?? 'mock-refresh-token')
+    });
   };
 
   let body = '';
@@ -2389,18 +2415,20 @@ const server = http.createServer(async (request, response) => {
     );
   }
   if (path.endsWith('/sign/auth/token/refresh')) {
-    const refreshToken = url.searchParams.get('refresh_token');
+    const bodyToken = typeof payload.refreshToken === 'string' ? payload.refreshToken.trim() : '';
+    const refreshToken = bodyToken || readCookie(request, REFRESH_COOKIE);
     if (!refreshToken || refreshToken === 'broken-refresh-token') {
-      return send(failure('Invalid refresh token'), 401);
+      return send(failure('Invalid refresh token'), 401, {
+        'set-cookie': refreshCookie('', 0)
+      });
     }
-    return send(envelope(token({ token: 'mock-access-token' })));
+    return sendToken(token({ token: 'mock-access-token' }));
   }
   if (path.endsWith('/sign/login/remember')) {
-    return send(
-      state.remembered
-        ? envelope(token({ remeberMe: 'true', authorities: state.authorities }))
-        : envelope(null)
-    );
+    if (!state.remembered) {
+      return send(envelope(null));
+    }
+    return sendToken(token({ remeberMe: 'true', authorities: state.authorities }));
   }
   if (path.endsWith('/sign/logon/qrcode/status')) {
     return send(envelope({ status: 'PENDING' }));
@@ -2422,16 +2450,14 @@ const server = http.createServer(async (request, response) => {
     if (String(payload.remeberMe) === 'true') {
       state.remembered = true;
     }
-    return send(
-      envelope(
-        payload.password === 'mfa'
-          ? token({ twoFactor: 1, token: 'pending-token', authorities: state.authorities })
-          : token({ authorities: state.authorities })
-      )
+    return sendToken(
+      payload.password === 'mfa'
+        ? token({ twoFactor: 1, token: 'pending-token', authorities: state.authorities })
+        : token({ authorities: state.authorities })
     );
   }
   if (path.endsWith('/sign/login/mfa')) {
-    return send(envelope(token({ authorities: state.authorities })));
+    return sendToken(token({ authorities: state.authorities }));
   }
   if (
     path.endsWith('/sign/login/otp/mobile') ||
@@ -2441,9 +2467,9 @@ const server = http.createServer(async (request, response) => {
     return send(envelope(null));
   }
   if (path.endsWith('/sign/login/trust')) {
-    return send(
-      url.searchParams.get('ticket') === 'bad' ? failure('Invalid ticket') : envelope(token())
-    );
+    return url.searchParams.get('ticket') === 'bad'
+      ? send(failure('Invalid ticket'))
+      : sendToken(token());
   }
   if (path.endsWith('/sign/login/congress')) {
     const audience = (url.searchParams.get('audience') ?? 'MANAGEMENT').toUpperCase();
@@ -2562,12 +2588,12 @@ const server = http.createServer(async (request, response) => {
     return send(envelope({ image: '', state: 'mock-state' }));
   }
   if (path.endsWith('/login/signin')) {
-    return send(envelope(token(
+    return sendToken(token(
       payload.username === 'mfa' ? { twoFactor: 1, token: 'pending-token' } : {}
-    )));
+    ));
   }
   if (path.endsWith('/login/mfa')) {
-    return send(envelope(token()));
+    return sendToken(token());
   }
   if (path.endsWith('/login/congress')) {
     const audience = (url.searchParams.get('audience') ?? 'MANAGEMENT').toUpperCase();
@@ -2591,7 +2617,7 @@ const server = http.createServer(async (request, response) => {
     if (audience === 'MANAGEMENT' && !isAdministrator()) {
       return send(failure('Administrator role required'));
     }
-    return send(envelope(token({ authorities: state.authorities })));
+    return sendToken(token({ authorities: state.authorities }));
   }
   if (path.endsWith('/permissions/resources/fetch')) {
     return send(envelope(resourcePage(url.searchParams)));
@@ -3344,14 +3370,14 @@ const server = http.createServer(async (request, response) => {
     );
   }
   if (path.includes('/sign/logon/oauth20/callback/')) {
-    return send(envelope(token()));
+    return sendToken(token());
   }
   if (path.endsWith('/sign/logout')) {
     state.remembered = false;
-    return send(envelope(null));
+    return send(envelope(null), 200, { 'set-cookie': refreshCookie('', 0) });
   }
   if (path.endsWith('/logout')) {
-    return send(envelope(null));
+    return send(envelope(null), 200, { 'set-cookie': refreshCookie('', 0) });
   }
   if (path.endsWith('/sign/captcha')) {
     return send(envelope({ image: '', state: 'mock-state' }));

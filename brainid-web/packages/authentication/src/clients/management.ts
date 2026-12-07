@@ -1,4 +1,5 @@
 import { LoginApi, LogoutApi } from '@brainid/api-client';
+import type { RefreshTokenRequest } from '@brainid/api-client';
 
 import { toSession, unwrap } from '../core/envelope';
 import { TokenRefreshError } from '../core/errors';
@@ -13,8 +14,10 @@ import type {
   BrainIdToken
 } from '../core/types';
 
+const COOKIE_REFRESH_REQUEST: RefreshTokenRequest = { refreshToken: '' };
+
 export function createManagementAuthenticationClient(options: AuthenticationClientOptions = {}) {
-  const store = new TokenStore(options.storage);
+  const store = new TokenStore();
   const http = createAuthenticationHttpClient(options, store);
   const basePath = http.defaults.baseURL ?? '';
   const loginApi = new LoginApi(undefined, basePath, http);
@@ -71,13 +74,13 @@ export function createManagementAuthenticationClient(options: AuthenticationClie
     if (refreshPromise) {
       return refreshPromise;
     }
-    const refreshToken = store.refreshToken;
-    if (!refreshToken) {
-      throw new TokenRefreshError('No refresh token is available');
-    }
     refreshPromise = (async () => {
       try {
-        return persist(unwrap((await loginApi.signRefreshPost({ refreshToken })).data));
+        return persist(
+          unwrap(
+            (await loginApi.signRefreshPost({ refreshTokenRequest: COOKIE_REFRESH_REQUEST })).data
+          )
+        );
       } catch (error) {
         store.clear();
         throw error instanceof TokenRefreshError
@@ -93,6 +96,18 @@ export function createManagementAuthenticationClient(options: AuthenticationClie
     return refreshPromise;
   }
 
+  async function restore(): Promise<BrainIdSession | null> {
+    const current = store.current;
+    if (current && !store.isExpired()) {
+      return current;
+    }
+    try {
+      return await refresh();
+    } catch {
+      return null;
+    }
+  }
+
   return {
     loginOptions,
     signIn,
@@ -101,6 +116,8 @@ export function createManagementAuthenticationClient(options: AuthenticationClie
     createCongress,
     logout,
     refresh,
+    restore,
+    setSession: (session: BrainIdSession) => store.set(session),
     session: () => store.current,
     accessToken: () => store.accessToken,
     isAuthenticated: () => store.current !== null,

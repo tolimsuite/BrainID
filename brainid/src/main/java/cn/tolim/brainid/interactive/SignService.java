@@ -99,6 +99,7 @@ public class SignService {
     private final AccountSelectionService accountSelectionService;
     private final DeviceTrustService deviceTrustService;
     private final DeviceTrustProperties deviceTrustProperties;
+    private final RefreshTokenCookie refreshTokenCookie;
     private final boolean orgRoutingEnforce;
 
     public SignService(AuthTokenService authTokenService,
@@ -118,6 +119,7 @@ public class SignService {
                        AccountSelectionService accountSelectionService,
                        DeviceTrustService deviceTrustService,
                        DeviceTrustProperties deviceTrustProperties,
+                       RefreshTokenCookie refreshTokenCookie,
                        @Value("${brainid.login.org-routing.enforce:false}")
                        boolean orgRoutingEnforce) {
         this.authTokenService = authTokenService;
@@ -137,6 +139,7 @@ public class SignService {
         this.accountSelectionService = accountSelectionService;
         this.deviceTrustService = deviceTrustService;
         this.deviceTrustProperties = deviceTrustProperties;
+        this.refreshTokenCookie = refreshTokenCookie;
         this.orgRoutingEnforce = orgRoutingEnforce;
     }
 
@@ -638,6 +641,7 @@ public class SignService {
     }
 
     public SignViews.Token viewToken(AuthJwt source, String orgId) {
+        refreshTokenCookie.issue(WebContext.getResponse(), source.getRefreshToken());
         List<String> authorities = source.getAuthorities() == null
                 ? List.of() : List.copyOf(source.getAuthorities());
         return new SignViews.Token(

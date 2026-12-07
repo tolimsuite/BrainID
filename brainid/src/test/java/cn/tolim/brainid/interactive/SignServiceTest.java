@@ -20,6 +20,7 @@ import cn.tolim.brainid.communal.authentication.provider.support.cas.CasTrustLog
 import cn.tolim.brainid.communal.authentication.provider.twofactor.TwoFactorAuthenticationProvider;
 import cn.tolim.brainid.communal.authentication.social.service.SocialSignOnProviderService;
 import cn.tolim.brainid.communal.core.config.ApplicationConfig;
+import cn.tolim.brainid.communal.core.config.AuthJwkConfig;
 import cn.tolim.brainid.communal.core.config.LoginConfig;
 import cn.tolim.brainid.communal.core.error.NotFoundException;
 import cn.tolim.brainid.communal.core.error.ValidationException;
@@ -75,6 +76,8 @@ class SignServiceTest {
 
     private static final String CODE_SENT_MESSAGE =
             "If the account exists, a verification code has been sent";
+
+    private static final String REFRESH_COOKIE_PREFIX = "BRAINID_REFRESH_TOKEN=refresh;";
 
     private AuthTokenService authTokenService;
     private ApplicationConfig applicationConfig;
@@ -170,6 +173,24 @@ class SignServiceTest {
         assertThat(result.data().token()).isEqualTo("access");
         verify(authenticationProvider).authenticate(any());
         verify(authenticationProvider, never()).authenticateTrusted(any());
+    }
+
+    @Test
+    void publicSignInWritesTheRefreshTokenIntoAnHttpOnlyCookie() {
+        when(authTokenService.validateJwtToken("state")).thenReturn(true);
+        when(authenticationProvider.authenticate(any())).thenReturn(authentication);
+        when(authTokenService.genAuthJwt(authentication)).thenReturn(authJwt);
+
+        SignViews.Envelope<SignViews.Token> result = signService.signIn(
+                request("alice", "secret", AuthType.NORMAL, null, null, "state"));
+
+        assertThat(result.code()).isZero();
+        MockHttpServletResponse response = (MockHttpServletResponse) WebContext.getResponse();
+        assertThat(response.getHeader("Set-Cookie"))
+                .startsWith(REFRESH_COOKIE_PREFIX)
+                .contains("HttpOnly")
+                .contains("SameSite=Lax")
+                .contains("Path=/");
     }
 
     @Test
@@ -902,7 +923,14 @@ class SignServiceTest {
                 accountSelectionService,
                 deviceTrustService,
                 trustProperties,
+                refreshTokenCookie(),
                 orgRoutingEnforce);
+    }
+
+    private static RefreshTokenCookie refreshTokenCookie() {
+        AuthJwkConfig authJwkConfig = mock(AuthJwkConfig.class);
+        when(authJwkConfig.getRefreshExpires()).thenReturn(86400);
+        return new RefreshTokenCookie(authJwkConfig, false);
     }
 
     private static DeviceTrustProperties deviceTrustProperties(boolean enforce) {

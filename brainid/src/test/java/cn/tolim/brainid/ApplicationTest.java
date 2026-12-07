@@ -38,7 +38,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 
 @SpringBootTest(classes = Application.class)
 @ActiveProfiles("test")
-@Testcontainers
+@Testcontainers(disabledWithoutDocker = true)
 @AutoConfigureMockMvc
 @EnabledIf("externalDatabaseConfigured")
 @Tag("database")
@@ -137,7 +137,7 @@ class ApplicationTest {
     }
 
     @Test
-    void loginSucceedsAndPreservesLegacyTokenFields() throws Exception {
+    void loginSucceedsAndKeepsTheRefreshTokenOutOfTheResponseBody() throws Exception {
         seed();
         MockHttpSession session = new MockHttpSession();
         MvcResult options = mockMvc.perform(get(SIGN_PATH + "/login/get").session(session))
@@ -151,8 +151,13 @@ class ApplicationTest {
         String body = login.getResponse().getContentAsString(StandardCharsets.UTF_8);
         assertThat(JsonPath.<Integer>read(body, "$.code")).isZero();
         assertThat(JsonPath.<String>read(body, "$.data.token")).isNotBlank();
-        assertThat(JsonPath.<String>read(body, "$.data.refresh_token")).isNotBlank();
         assertThat(JsonPath.<Integer>read(body, "$.data.expired")).isPositive();
+        assertThat(login.getResponse().getHeader("Set-Cookie"))
+                .startsWith("BRAINID_REFRESH_TOKEN=")
+                .contains("HttpOnly")
+                .contains("SameSite=Lax")
+                .contains("Path=/");
+        assertThat(body).doesNotContain("refresh_token");
     }
 
     @Test

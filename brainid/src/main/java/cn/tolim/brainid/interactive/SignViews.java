@@ -1,5 +1,6 @@
 package cn.tolim.brainid.interactive;
 
+import com.fasterxml.jackson.annotation.JsonIgnore;
 import com.fasterxml.jackson.annotation.JsonProperty;
 
 import java.util.List;
@@ -100,7 +101,8 @@ public final class SignViews {
             String ticket,
             String type,
             String token,
-            @JsonProperty("refresh_token") String refreshToken,
+            @JsonIgnore
+            String refreshToken,
             @JsonProperty("expired") int expiresIn,
             String remeberMe,
             String id,

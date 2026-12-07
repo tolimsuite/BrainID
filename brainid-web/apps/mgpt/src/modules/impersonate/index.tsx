@@ -1,12 +1,13 @@
 import { useEffect, useRef, useState } from 'react';
 
-import { getRouteApi } from '@tanstack/react-router';
+import { getRouteApi, useNavigate } from '@tanstack/react-router';
 
 import { CircleAlertIcon, Loader2Icon } from 'lucide-react';
 
 import { Button, toast } from '@brainid/share-ui';
 
 import { Brand } from '../../components/brand';
+import { useSession } from '../../context/session';
 import { i18n, useI18n } from '../../i18n';
 import { describeError } from '../../utils/errors';
 import {
@@ -20,6 +21,8 @@ const impersonateRouteApi = getRouteApi('/impersonate');
 export function ImpersonatePage() {
   const { t } = useI18n();
   const { ticket } = impersonateRouteApi.useSearch();
+  const { setSession } = useSession();
+  const navigate = useNavigate();
   const started = useRef(false);
   const [failed, setFailed] = useState(false);
   const [reason, setReason] = useState('');
@@ -41,8 +44,10 @@ export function ImpersonatePage() {
     void (async () => {
       try {
         const consumption = await consumeImpersonationTicket(ticket);
-        storeImpersonationSession(buildImpersonationSession(consumption));
-        window.location.replace('/dashboard');
+        const session = buildImpersonationSession(consumption);
+        storeImpersonationSession(session);
+        setSession(session);
+        void navigate({ to: '/dashboard', replace: true });
       } catch (error) {
         const message = describeError(error, i18n.t('impersonation.failed'));
         setFailed(true);
@@ -50,7 +55,7 @@ export function ImpersonatePage() {
         toast.error(message, { id: 'impersonation', duration: 8000 });
       }
     })();
-  }, [t, ticket]);
+  }, [navigate, setSession, t, ticket]);
 
   return (
     <div className="flex min-h-svh flex-col bg-muted/40">

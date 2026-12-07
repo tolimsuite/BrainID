@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 
 import { TokenStore } from '../../src/core/token-store';
-import type { BrainIdSession, SessionStorageAdapter } from '../../src/core/types';
+import type { BrainIdSession } from '../../src/core/types';
 
 function createSession(expiresAt = Date.now() + 60_000): BrainIdSession {
   return {
@@ -26,26 +26,12 @@ describe('TokenStore', () => {
     expect(store.current).toBeNull();
   });
 
-  it('persists through a storage adapter', () => {
-    let persisted: BrainIdSession | null = null;
-    const storage: SessionStorageAdapter = {
-      read: () => persisted,
-      write: (session) => {
-        persisted = session;
-      },
-      clear: () => {
-        persisted = null;
-      }
-    };
-    const store = new TokenStore(storage);
-    const session = createSession();
+  it('does not persist sessions outside the store', () => {
+    const store = new TokenStore();
 
-    store.set(session);
+    store.set(createSession());
 
-    expect(persisted).toBe(session);
-    expect(new TokenStore(storage).current).toBe(session);
-    store.clear();
-    expect(persisted).toBeNull();
+    expect(new TokenStore().current).toBeNull();
   });
 
   it('reports expiry', () => {
