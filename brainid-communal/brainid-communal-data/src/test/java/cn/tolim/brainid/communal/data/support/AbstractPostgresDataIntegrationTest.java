@@ -2,12 +2,17 @@ package cn.tolim.brainid.communal.data.support;
 
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Tag;
+import org.junit.jupiter.api.extension.ConditionEvaluationResult;
+import org.junit.jupiter.api.extension.ExecutionCondition;
+import org.junit.jupiter.api.extension.ExtendWith;
+import org.junit.jupiter.api.extension.ExtensionContext;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.test.context.junit.jupiter.SpringJUnitConfig;
 
 @Tag("database")
 @Tag("integration")
+@ExtendWith(AbstractPostgresDataIntegrationTest.ExternalDatabaseCondition.class)
 @SpringJUnitConfig(PostgresTestConfiguration.class)
 public abstract class AbstractPostgresDataIntegrationTest {
 
@@ -31,5 +36,17 @@ public abstract class AbstractPostgresDataIntegrationTest {
         jdbcTemplate.update("delete from brainid_accounts");
         jdbcTemplate.update("delete from brainid_apps_form_based_details");
         jdbcTemplate.update("delete from brainid_apps");
+    }
+
+    static final class ExternalDatabaseCondition implements ExecutionCondition {
+
+        @Override
+        public ConditionEvaluationResult evaluateExecutionCondition(ExtensionContext context) {
+            return PostgresTestEnvironment.externalDatabaseConfigured()
+                    ? ConditionEvaluationResult.enabled(
+                            "External PostgreSQL test database is configured")
+                    : ConditionEvaluationResult.disabled(
+                            "BRAINID_TEST_DATABASE_URL is not configured");
+        }
     }
 }

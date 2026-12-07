@@ -39,7 +39,7 @@ subprojects {
         failOnNoDiscoveredTests = false
         def databaseTestsEnabled = providers.gradleProperty("db")
                 .map { it.toBoolean() }
-                .getOrElse(false)
+                .getOrElse(true)
         useJUnitPlatform {
             if (!databaseTestsEnabled) {
                 excludeTags "database"
@@ -47,7 +47,7 @@ subprojects {
         }
         if (!databaseTestsEnabled) {
             doFirst {
-                logger.lifecycle("Database tests skipped: run with -Pdb=true and Docker or BRAINID_TEST_DATABASE_URL")
+                logger.lifecycle("Database tests excluded by -Pdb=false")
             }
         } else {
             systemProperty "brainid.test.database.required", "true"

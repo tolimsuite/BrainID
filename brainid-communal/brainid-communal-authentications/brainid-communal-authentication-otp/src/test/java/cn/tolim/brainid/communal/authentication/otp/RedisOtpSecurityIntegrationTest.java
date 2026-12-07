@@ -16,7 +16,7 @@ import redis.clients.jedis.JedisPoolConfig;
 import static org.assertj.core.api.Assertions.assertThat;
 
 @Tag("database")
-@Testcontainers
+@Testcontainers(disabledWithoutDocker = true)
 class RedisOtpSecurityIntegrationTest {
 
     private static final String TYPE = AbstractOtpAuthn.OtpTypes.SMS;

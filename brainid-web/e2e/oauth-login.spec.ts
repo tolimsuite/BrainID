@@ -1,6 +1,6 @@
 import { expect, test, type Page } from '@playwright/test';
 
-const oauthBaseUrl = process.env.E2E_BASE_URL;
+const oauthBaseUrl = process.env.E2E_BASE_URL ?? 'http://localhost:4200';
 const mgptBaseUrl = process.env.E2E_MGPT_BASE_URL ?? 'http://localhost:4201';
 const ucBaseUrl = process.env.E2E_UC_BASE_URL ?? 'http://localhost:4202';
 
@@ -31,14 +31,6 @@ async function fillCredentials(page: Page, password = 'secret') {
 }
 
 test.describe('OAuth sign-in authentication', () => {
-  test.beforeAll(() => {
-    if (!oauthBaseUrl) {
-      throw new Error(
-        'E2E_BASE_URL is not configured; start the mock API and the OAuth dev server, then set it (for example http://localhost:4200)'
-      );
-    }
-  });
-
   test('redirects to the user center when no redirect target is supplied', async ({
     page
   }) => {

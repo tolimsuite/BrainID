@@ -1,6 +1,6 @@
 import { expect, test, type Page } from '@playwright/test';
 
-const oauthBaseUrl = process.env.E2E_BASE_URL;
+const oauthBaseUrl = process.env.E2E_BASE_URL ?? 'http://localhost:4200';
 
 function envelope(data: unknown): string {
   return JSON.stringify({ code: 0, message: 'ok', data });
@@ -33,14 +33,6 @@ async function mockSession(page: Page, token: unknown) {
 }
 
 test.describe('OAuth device approval', () => {
-  test.beforeAll(() => {
-    if (!oauthBaseUrl) {
-      throw new Error(
-        'E2E_BASE_URL is not configured; start the mock API and the OAuth dev server, then set it (for example http://localhost:4200)'
-      );
-    }
-  });
-
   test('approves a pending device code and reports the result', async ({ page }) => {
     await mockSession(page, mockToken());
     let submitted: unknown = null;
@@ -95,14 +87,6 @@ test.describe('OAuth device approval', () => {
 });
 
 test.describe('OAuth invitation acceptance', () => {
-  test.beforeAll(() => {
-    if (!oauthBaseUrl) {
-      throw new Error(
-        'E2E_BASE_URL is not configured; start the mock API and the OAuth dev server, then set it (for example http://localhost:4200)'
-      );
-    }
-  });
-
   test('creates an account from a valid invitation', async ({ page }) => {
     let accepted: unknown = null;
     await page.route('**/sign/invitations/validate**', (route) =>
