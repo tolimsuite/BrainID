@@ -172,14 +172,12 @@ export function LoginPage() {
         <div className="w-full max-w-sm rounded-xl border border-border bg-card p-8 shadow-sm">
           <h1 className="text-center text-lg font-semibold">{t('login.title')}</h1>
           {options?.inst ? (
-            <p className="mt-1 text-center text-xs text-muted-foreground">
-              {options.inst.name}
-            </p>
+            <p className="mt-1 text-center text-xs text-muted-foreground">{options.inst.name}</p>
           ) : null}
           {optionsFailed ? (
             <div
               role="alert"
-              className="mt-4 flex flex-col gap-2 rounded-lg border border-destructive/30 bg-destructive/10 px-3 py-2 text-sm text-destructive sm:flex-row sm:items-center sm:justify-between"
+              className="mt-4 flex items-center justify-between gap-2 text-sm text-muted-foreground"
             >
               <span>{t('login.optionsFailed')}</span>
               <Button
