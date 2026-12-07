@@ -13,21 +13,11 @@
  */
 
 
-// May contain unused imports in some cases
-// @ts-ignore
-import type { OAuth2ExceptionCause } from './oauth2-exception-cause';
-// May contain unused imports in some cases
-// @ts-ignore
-import type { OAuth2ExceptionCauseCauseStackTraceInner } from './oauth2-exception-cause-cause-stack-trace-inner';
 
 export interface OAuth2Exception {
     'OAuth2ErrorCode'?: string;
     'additionalInformation'?: { [key: string]: string; };
-    'cause'?: OAuth2ExceptionCause;
     'httpErrorCode'?: number;
-    'localizedMessage'?: string;
     'message'?: string;
-    'stackTrace'?: Array<OAuth2ExceptionCauseCauseStackTraceInner>;
     'summary'?: string;
-    'suppressed'?: Array<OAuth2ExceptionCause>;
 }

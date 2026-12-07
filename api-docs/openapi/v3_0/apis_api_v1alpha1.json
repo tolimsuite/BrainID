@@ -337,6 +337,12 @@
       "name" : "通知模板"
     },
     {
+      "name" : "通行密钥注册"
+    },
+    {
+      "name" : "通行密钥认证"
+    },
+    {
       "name" : "邀请"
     },
     {
@@ -18988,16 +18994,15 @@
     "/apis/brainid.tolim.cn/v1alpha1/sign/auth/token/refresh" : {
       "post" : {
         "operationId" : "signRefreshPost",
-        "parameters" : [
-          {
-            "in" : "query",
-            "name" : "refresh_token",
-            "required" : true,
-            "schema" : {
-              "type" : "string"
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/RefreshTokenRequest"
+              }
             }
           }
-        ],
+        },
         "responses" : {
           "200" : {
             "content" : {
@@ -20145,6 +20150,325 @@
         ]
       }
     },
+    "/apis/brainid.tolim.cn/v1alpha1/sign/passkey/authentication/begin" : {
+      "post" : {
+        "operationId" : "postSignPasskeyAuthenticationBegin",
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "type" : "object",
+                "additionalProperties" : {
+                  "type" : "object"
+                }
+              }
+            }
+          }
+        },
+        "responses" : {
+          "200" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "type" : "object"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "tags" : [
+          "通行密钥认证"
+        ]
+      }
+    },
+    "/apis/brainid.tolim.cn/v1alpha1/sign/passkey/authentication/finish" : {
+      "post" : {
+        "operationId" : "postSignPasskeyAuthenticationFinish",
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "type" : "object",
+                "additionalProperties" : {
+                  "type" : "object"
+                }
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "type" : "object"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "tags" : [
+          "通行密钥认证"
+        ]
+      }
+    },
+    "/apis/brainid.tolim.cn/v1alpha1/sign/passkey/authentication/logout" : {
+      "post" : {
+        "operationId" : "postSignPasskeyAuthenticationLogout",
+        "responses" : {
+          "200" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "type" : "object"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "tags" : [
+          "通行密钥认证"
+        ]
+      }
+    },
+    "/apis/brainid.tolim.cn/v1alpha1/sign/passkey/authentication/status" : {
+      "get" : {
+        "operationId" : "getSignPasskeyAuthenticationStatus",
+        "responses" : {
+          "200" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "type" : "object"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "tags" : [
+          "通行密钥认证"
+        ]
+      }
+    },
+    "/apis/brainid.tolim.cn/v1alpha1/sign/passkey/authentication/verify" : {
+      "post" : {
+        "operationId" : "postSignPasskeyAuthenticationVerify",
+        "responses" : {
+          "200" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "type" : "object"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "tags" : [
+          "通行密钥认证"
+        ]
+      }
+    },
+    "/apis/brainid.tolim.cn/v1alpha1/sign/passkey/registration/begin" : {
+      "post" : {
+        "operationId" : "postSignPasskeyRegistrationBegin",
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "type" : "object",
+                "additionalProperties" : {
+                  "type" : "object"
+                }
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "type" : "object"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "tags" : [
+          "通行密钥注册"
+        ]
+      }
+    },
+    "/apis/brainid.tolim.cn/v1alpha1/sign/passkey/registration/delete/{userId}/{credentialId}" : {
+      "delete" : {
+        "operationId" : "deleteSignPasskeyRegistrationDeleteByUserIdByCredentialId",
+        "parameters" : [
+          {
+            "in" : "path",
+            "name" : "userId",
+            "required" : true,
+            "schema" : {
+              "type" : "string"
+            }
+          },
+          {
+            "in" : "path",
+            "name" : "credentialId",
+            "required" : true,
+            "schema" : {
+              "type" : "string"
+            }
+          }
+        ],
+        "responses" : {
+          "200" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "type" : "object"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "tags" : [
+          "通行密钥注册"
+        ]
+      }
+    },
+    "/apis/brainid.tolim.cn/v1alpha1/sign/passkey/registration/finish" : {
+      "post" : {
+        "operationId" : "postSignPasskeyRegistrationFinish",
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "type" : "object",
+                "additionalProperties" : {
+                  "type" : "object"
+                }
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "type" : "object"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "tags" : [
+          "通行密钥注册"
+        ]
+      }
+    },
+    "/apis/brainid.tolim.cn/v1alpha1/sign/passkey/registration/list/{userId}" : {
+      "get" : {
+        "operationId" : "getSignPasskeyRegistrationListByUserId",
+        "parameters" : [
+          {
+            "in" : "path",
+            "name" : "userId",
+            "required" : true,
+            "schema" : {
+              "type" : "string"
+            }
+          }
+        ],
+        "responses" : {
+          "200" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "type" : "object"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "tags" : [
+          "通行密钥注册"
+        ]
+      }
+    },
+    "/apis/brainid.tolim.cn/v1alpha1/sign/passkey/registration/stats/{userId}" : {
+      "get" : {
+        "operationId" : "getSignPasskeyRegistrationStatsByUserId",
+        "parameters" : [
+          {
+            "in" : "path",
+            "name" : "userId",
+            "required" : true,
+            "schema" : {
+              "type" : "string"
+            }
+          }
+        ],
+        "responses" : {
+          "200" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "type" : "object"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "tags" : [
+          "通行密钥注册"
+        ]
+      }
+    },
+    "/apis/brainid.tolim.cn/v1alpha1/sign/passkey/registration/support/{userId}" : {
+      "get" : {
+        "operationId" : "getSignPasskeyRegistrationSupportByUserId",
+        "parameters" : [
+          {
+            "in" : "path",
+            "name" : "userId",
+            "required" : true,
+            "schema" : {
+              "type" : "string"
+            }
+          }
+        ],
+        "responses" : {
+          "200" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "type" : "object"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "tags" : [
+          "通行密钥注册"
+        ]
+      }
+    },
     "/apis/brainid.tolim.cn/v1alpha1/sign/passwordless/email-otp/send" : {
       "post" : {
         "operationId" : "passwordlessEmailOtpSend",
@@ -20906,6 +21230,27 @@
         ]
       }
     },
+    "/apis/brainid.tolim.cn/v1alpha1/uc/csrf" : {
+      "get" : {
+        "operationId" : "ucCsrfTokenGet",
+        "responses" : {
+          "200" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/CsrfToken"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "summary" : "读取CSRF令牌",
+        "tags" : [
+          "UC个人中心"
+        ]
+      }
+    },
     "/apis/brainid.tolim.cn/v1alpha1/uc/devices" : {
       "get" : {
         "operationId" : "ucDeviceList",
@@ -21532,6 +21877,191 @@
           }
         ],
         "summary" : "提交 OAuth2 授权确认结果",
+        "tags" : [
+          "UC个人中心"
+        ]
+      }
+    },
+    "/apis/brainid.tolim.cn/v1alpha1/uc/passkeys" : {
+      "get" : {
+        "operationId" : "ucPasskeyList",
+        "parameters" : [
+          {
+            "in" : "query",
+            "name" : "currentUser",
+            "required" : true,
+            "schema" : {
+              "$ref" : "#/components/schemas/UserInfo"
+            }
+          }
+        ],
+        "responses" : {
+          "200" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "type" : "array",
+                  "items" : {
+                    "$ref" : "#/components/schemas/PasskeyView"
+                  }
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "summary" : "Passkey列表",
+        "tags" : [
+          "UC个人中心"
+        ]
+      }
+    },
+    "/apis/brainid.tolim.cn/v1alpha1/uc/passkeys/registration" : {
+      "post" : {
+        "operationId" : "ucPasskeyRegister",
+        "parameters" : [
+          {
+            "in" : "query",
+            "name" : "currentUser",
+            "required" : true,
+            "schema" : {
+              "$ref" : "#/components/schemas/UserInfo"
+            }
+          }
+        ],
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/PasskeyRegistrationFinish"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/PasskeyView"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "summary" : "Passkey注册",
+        "tags" : [
+          "UC个人中心"
+        ]
+      }
+    },
+    "/apis/brainid.tolim.cn/v1alpha1/uc/passkeys/registration/options" : {
+      "post" : {
+        "operationId" : "ucPasskeyRegistrationOptions",
+        "parameters" : [
+          {
+            "in" : "query",
+            "name" : "currentUser",
+            "required" : true,
+            "schema" : {
+              "$ref" : "#/components/schemas/UserInfo"
+            }
+          }
+        ],
+        "responses" : {
+          "200" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/PasskeyRegistrationOptions"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "summary" : "Passkey注册选项",
+        "tags" : [
+          "UC个人中心"
+        ]
+      }
+    },
+    "/apis/brainid.tolim.cn/v1alpha1/uc/passkeys/{credentialId}" : {
+      "delete" : {
+        "operationId" : "ucPasskeyDelete",
+        "parameters" : [
+          {
+            "in" : "path",
+            "name" : "credentialId",
+            "required" : true,
+            "schema" : {
+              "type" : "string"
+            }
+          },
+          {
+            "in" : "query",
+            "name" : "currentUser",
+            "required" : true,
+            "schema" : {
+              "$ref" : "#/components/schemas/UserInfo"
+            }
+          }
+        ],
+        "responses" : {
+          "200" : {
+            "description" : "OK"
+          }
+        },
+        "summary" : "删除Passkey",
+        "tags" : [
+          "UC个人中心"
+        ]
+      },
+      "patch" : {
+        "operationId" : "ucPasskeyRename",
+        "parameters" : [
+          {
+            "in" : "path",
+            "name" : "credentialId",
+            "required" : true,
+            "schema" : {
+              "type" : "string"
+            }
+          },
+          {
+            "in" : "query",
+            "name" : "currentUser",
+            "required" : true,
+            "schema" : {
+              "$ref" : "#/components/schemas/UserInfo"
+            }
+          }
+        ],
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/PasskeyRename"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/PasskeyView"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "summary" : "重命名Passkey",
         "tags" : [
           "UC个人中心"
         ]
@@ -26329,6 +26859,20 @@
           }
         }
       },
+      "AuthenticatorSelection" : {
+        "type" : "object",
+        "properties" : {
+          "authenticatorAttachment" : {
+            "type" : "string"
+          },
+          "requireResidentKey" : {
+            "type" : "boolean"
+          },
+          "userVerification" : {
+            "type" : "string"
+          }
+        }
+      },
       "AuthorizationPageConsoleMemberView" : {
         "type" : "object",
         "properties" : {
@@ -27267,6 +27811,40 @@
             "type" : "string"
           },
           "sessionToken" : {
+            "type" : "string"
+          }
+        }
+      },
+      "CredentialDescriptor" : {
+        "type" : "object",
+        "properties" : {
+          "id" : {
+            "type" : "string"
+          },
+          "type" : {
+            "type" : "string"
+          }
+        }
+      },
+      "CredentialParameter" : {
+        "type" : "object",
+        "properties" : {
+          "alg" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "type" : {
+            "type" : "string"
+          }
+        }
+      },
+      "CsrfToken" : {
+        "type" : "object",
+        "properties" : {
+          "headerName" : {
+            "type" : "string"
+          },
+          "token" : {
             "type" : "string"
           }
         }
@@ -30165,418 +30743,15 @@
               "type" : "string"
             }
           },
-          "cause" : {
-            "type" : "object",
-            "properties" : {
-              "cause" : {
-                "type" : "object",
-                "properties" : {
-                  "localizedMessage" : {
-                    "type" : "string"
-                  },
-                  "message" : {
-                    "type" : "string"
-                  },
-                  "stackTrace" : {
-                    "type" : "array",
-                    "items" : {
-                      "type" : "object",
-                      "properties" : {
-                        "classLoaderName" : {
-                          "type" : "string"
-                        },
-                        "className" : {
-                          "type" : "string"
-                        },
-                        "fileName" : {
-                          "type" : "string"
-                        },
-                        "lineNumber" : {
-                          "type" : "integer",
-                          "format" : "int32"
-                        },
-                        "methodName" : {
-                          "type" : "string"
-                        },
-                        "moduleName" : {
-                          "type" : "string"
-                        },
-                        "moduleVersion" : {
-                          "type" : "string"
-                        },
-                        "nativeMethod" : {
-                          "type" : "boolean"
-                        }
-                      }
-                    }
-                  },
-                  "suppressed" : {
-                    "type" : "array",
-                    "items" : {
-                      "type" : "object",
-                      "properties" : {
-                        "localizedMessage" : {
-                          "type" : "string"
-                        },
-                        "message" : {
-                          "type" : "string"
-                        },
-                        "stackTrace" : {
-                          "type" : "array",
-                          "items" : {
-                            "type" : "object",
-                            "properties" : {
-                              "classLoaderName" : {
-                                "type" : "string"
-                              },
-                              "className" : {
-                                "type" : "string"
-                              },
-                              "fileName" : {
-                                "type" : "string"
-                              },
-                              "lineNumber" : {
-                                "type" : "integer",
-                                "format" : "int32"
-                              },
-                              "methodName" : {
-                                "type" : "string"
-                              },
-                              "moduleName" : {
-                                "type" : "string"
-                              },
-                              "moduleVersion" : {
-                                "type" : "string"
-                              },
-                              "nativeMethod" : {
-                                "type" : "boolean"
-                              }
-                            }
-                          }
-                        }
-                      }
-                    }
-                  }
-                }
-              },
-              "localizedMessage" : {
-                "type" : "string"
-              },
-              "message" : {
-                "type" : "string"
-              },
-              "stackTrace" : {
-                "type" : "array",
-                "items" : {
-                  "type" : "object",
-                  "properties" : {
-                    "classLoaderName" : {
-                      "type" : "string"
-                    },
-                    "className" : {
-                      "type" : "string"
-                    },
-                    "fileName" : {
-                      "type" : "string"
-                    },
-                    "lineNumber" : {
-                      "type" : "integer",
-                      "format" : "int32"
-                    },
-                    "methodName" : {
-                      "type" : "string"
-                    },
-                    "moduleName" : {
-                      "type" : "string"
-                    },
-                    "moduleVersion" : {
-                      "type" : "string"
-                    },
-                    "nativeMethod" : {
-                      "type" : "boolean"
-                    }
-                  }
-                }
-              },
-              "suppressed" : {
-                "type" : "array",
-                "items" : {
-                  "type" : "object",
-                  "properties" : {
-                    "localizedMessage" : {
-                      "type" : "string"
-                    },
-                    "message" : {
-                      "type" : "string"
-                    },
-                    "stackTrace" : {
-                      "type" : "array",
-                      "items" : {
-                        "type" : "object",
-                        "properties" : {
-                          "classLoaderName" : {
-                            "type" : "string"
-                          },
-                          "className" : {
-                            "type" : "string"
-                          },
-                          "fileName" : {
-                            "type" : "string"
-                          },
-                          "lineNumber" : {
-                            "type" : "integer",
-                            "format" : "int32"
-                          },
-                          "methodName" : {
-                            "type" : "string"
-                          },
-                          "moduleName" : {
-                            "type" : "string"
-                          },
-                          "moduleVersion" : {
-                            "type" : "string"
-                          },
-                          "nativeMethod" : {
-                            "type" : "boolean"
-                          }
-                        }
-                      }
-                    }
-                  }
-                }
-              }
-            }
-          },
           "httpErrorCode" : {
             "type" : "integer",
             "format" : "int32"
           },
-          "localizedMessage" : {
-            "type" : "string"
-          },
           "message" : {
             "type" : "string"
           },
-          "stackTrace" : {
-            "type" : "array",
-            "items" : {
-              "type" : "object",
-              "properties" : {
-                "classLoaderName" : {
-                  "type" : "string"
-                },
-                "className" : {
-                  "type" : "string"
-                },
-                "fileName" : {
-                  "type" : "string"
-                },
-                "lineNumber" : {
-                  "type" : "integer",
-                  "format" : "int32"
-                },
-                "methodName" : {
-                  "type" : "string"
-                },
-                "moduleName" : {
-                  "type" : "string"
-                },
-                "moduleVersion" : {
-                  "type" : "string"
-                },
-                "nativeMethod" : {
-                  "type" : "boolean"
-                }
-              }
-            }
-          },
           "summary" : {
             "type" : "string"
-          },
-          "suppressed" : {
-            "type" : "array",
-            "items" : {
-              "type" : "object",
-              "properties" : {
-                "cause" : {
-                  "type" : "object",
-                  "properties" : {
-                    "localizedMessage" : {
-                      "type" : "string"
-                    },
-                    "message" : {
-                      "type" : "string"
-                    },
-                    "stackTrace" : {
-                      "type" : "array",
-                      "items" : {
-                        "type" : "object",
-                        "properties" : {
-                          "classLoaderName" : {
-                            "type" : "string"
-                          },
-                          "className" : {
-                            "type" : "string"
-                          },
-                          "fileName" : {
-                            "type" : "string"
-                          },
-                          "lineNumber" : {
-                            "type" : "integer",
-                            "format" : "int32"
-                          },
-                          "methodName" : {
-                            "type" : "string"
-                          },
-                          "moduleName" : {
-                            "type" : "string"
-                          },
-                          "moduleVersion" : {
-                            "type" : "string"
-                          },
-                          "nativeMethod" : {
-                            "type" : "boolean"
-                          }
-                        }
-                      }
-                    },
-                    "suppressed" : {
-                      "type" : "array",
-                      "items" : {
-                        "type" : "object",
-                        "properties" : {
-                          "localizedMessage" : {
-                            "type" : "string"
-                          },
-                          "message" : {
-                            "type" : "string"
-                          },
-                          "stackTrace" : {
-                            "type" : "array",
-                            "items" : {
-                              "type" : "object",
-                              "properties" : {
-                                "classLoaderName" : {
-                                  "type" : "string"
-                                },
-                                "className" : {
-                                  "type" : "string"
-                                },
-                                "fileName" : {
-                                  "type" : "string"
-                                },
-                                "lineNumber" : {
-                                  "type" : "integer",
-                                  "format" : "int32"
-                                },
-                                "methodName" : {
-                                  "type" : "string"
-                                },
-                                "moduleName" : {
-                                  "type" : "string"
-                                },
-                                "moduleVersion" : {
-                                  "type" : "string"
-                                },
-                                "nativeMethod" : {
-                                  "type" : "boolean"
-                                }
-                              }
-                            }
-                          }
-                        }
-                      }
-                    }
-                  }
-                },
-                "localizedMessage" : {
-                  "type" : "string"
-                },
-                "message" : {
-                  "type" : "string"
-                },
-                "stackTrace" : {
-                  "type" : "array",
-                  "items" : {
-                    "type" : "object",
-                    "properties" : {
-                      "classLoaderName" : {
-                        "type" : "string"
-                      },
-                      "className" : {
-                        "type" : "string"
-                      },
-                      "fileName" : {
-                        "type" : "string"
-                      },
-                      "lineNumber" : {
-                        "type" : "integer",
-                        "format" : "int32"
-                      },
-                      "methodName" : {
-                        "type" : "string"
-                      },
-                      "moduleName" : {
-                        "type" : "string"
-                      },
-                      "moduleVersion" : {
-                        "type" : "string"
-                      },
-                      "nativeMethod" : {
-                        "type" : "boolean"
-                      }
-                    }
-                  }
-                },
-                "suppressed" : {
-                  "type" : "array",
-                  "items" : {
-                    "type" : "object",
-                    "properties" : {
-                      "localizedMessage" : {
-                        "type" : "string"
-                      },
-                      "message" : {
-                        "type" : "string"
-                      },
-                      "stackTrace" : {
-                        "type" : "array",
-                        "items" : {
-                          "type" : "object",
-                          "properties" : {
-                            "classLoaderName" : {
-                              "type" : "string"
-                            },
-                            "className" : {
-                              "type" : "string"
-                            },
-                            "fileName" : {
-                              "type" : "string"
-                            },
-                            "lineNumber" : {
-                              "type" : "integer",
-                              "format" : "int32"
-                            },
-                            "methodName" : {
-                              "type" : "string"
-                            },
-                            "moduleName" : {
-                              "type" : "string"
-                            },
-                            "moduleVersion" : {
-                              "type" : "string"
-                            },
-                            "nativeMethod" : {
-                              "type" : "boolean"
-                            }
-                          }
-                        }
-                      }
-                    }
-                  }
-                }
-              }
-            }
           }
         }
       },
@@ -32980,6 +33155,112 @@
           }
         }
       },
+      "PasskeyRegistrationFinish" : {
+        "type" : "object",
+        "properties" : {
+          "attestationObject" : {
+            "type" : "string",
+            "minLength" : 1
+          },
+          "challengeId" : {
+            "type" : "string",
+            "minLength" : 1
+          },
+          "clientDataJSON" : {
+            "type" : "string",
+            "minLength" : 1
+          },
+          "credentialId" : {
+            "type" : "string",
+            "minLength" : 1
+          }
+        },
+        "required" : [
+          "attestationObject",
+          "challengeId",
+          "clientDataJSON",
+          "credentialId"
+        ]
+      },
+      "PasskeyRegistrationOptions" : {
+        "type" : "object",
+        "properties" : {
+          "attestation" : {
+            "type" : "string"
+          },
+          "authenticatorSelection" : {
+            "$ref" : "#/components/schemas/AuthenticatorSelection"
+          },
+          "challenge" : {
+            "type" : "string"
+          },
+          "challengeId" : {
+            "type" : "string"
+          },
+          "excludeCredentials" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/CredentialDescriptor"
+            }
+          },
+          "pubKeyCredParams" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/CredentialParameter"
+            }
+          },
+          "rp" : {
+            "$ref" : "#/components/schemas/RelyingParty"
+          },
+          "timeout" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "user" : {
+            "$ref" : "#/components/schemas/UserHandle"
+          }
+        }
+      },
+      "PasskeyRename" : {
+        "type" : "object",
+        "properties" : {
+          "displayName" : {
+            "type" : "string",
+            "maxLength" : 100,
+            "minLength" : 0
+          }
+        },
+        "required" : [
+          "displayName"
+        ]
+      },
+      "PasskeyView" : {
+        "type" : "object",
+        "properties" : {
+          "createdDate" : {
+            "type" : "string"
+          },
+          "credentialId" : {
+            "type" : "string"
+          },
+          "deviceType" : {
+            "type" : "string"
+          },
+          "displayName" : {
+            "type" : "string"
+          },
+          "id" : {
+            "type" : "string"
+          },
+          "lastUsedDate" : {
+            "type" : "string"
+          },
+          "signatureCount" : {
+            "type" : "integer",
+            "format" : "int64"
+          }
+        }
+      },
       "PasswordChange" : {
         "type" : "object",
         "properties" : {
@@ -33883,6 +34164,14 @@
           }
         }
       },
+      "RefreshTokenRequest" : {
+        "type" : "object",
+        "properties" : {
+          "refreshToken" : {
+            "type" : "string"
+          }
+        }
+      },
       "RegisterRequest" : {
         "type" : "object",
         "properties" : {
@@ -33898,6 +34187,17 @@
             "type" : "string",
             "maxLength" : 64,
             "minLength" : 0
+          }
+        }
+      },
+      "RelyingParty" : {
+        "type" : "object",
+        "properties" : {
+          "id" : {
+            "type" : "string"
+          },
+          "name" : {
+            "type" : "string"
           }
         }
       },
@@ -37327,9 +37627,6 @@
             "type" : "integer",
             "format" : "int32"
           },
-          "refresh_token" : {
-            "type" : "string"
-          },
           "remeberMe" : {
             "type" : "string"
           },
@@ -37779,6 +38076,20 @@
             "type" : "string"
           },
           "userId" : {
+            "type" : "string"
+          }
+        }
+      },
+      "UserHandle" : {
+        "type" : "object",
+        "properties" : {
+          "displayName" : {
+            "type" : "string"
+          },
+          "id" : {
+            "type" : "string"
+          },
+          "name" : {
             "type" : "string"
           }
         }

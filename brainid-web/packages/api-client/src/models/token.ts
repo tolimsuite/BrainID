@@ -26,7 +26,6 @@ export interface Token {
     'orgId'?: string;
     'orgName'?: string;
     'passwordSetType'?: number;
-    'refresh_token'?: string;
     'remeberMe'?: string;
     'ticket'?: string;
     'token'?: string;

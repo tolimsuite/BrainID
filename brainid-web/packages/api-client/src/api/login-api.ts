@@ -49,6 +49,8 @@ import type { OtpRequest } from '../models';
 import type { PasswordResetConfirm } from '../models';
 // @ts-ignore
 import type { PasswordResetRequest } from '../models';
+// @ts-ignore
+import type { RefreshTokenRequest } from '../models';
 /**
  * LoginApi - axios parameter creator
  */
@@ -387,13 +389,11 @@ export const LoginApiAxiosParamCreator = function (configuration?: Configuration
         /**
          *
          * @summary 刷新访问令牌
-         * @param {string} refreshToken
+         * @param {RefreshTokenRequest} [refreshTokenRequest]
          * @param {*} [options] Override http request option.
          * @throws {RequiredError}
          */
-        signRefreshPost: async (refreshToken: string, options: RawAxiosRequestConfig = {}): Promise<RequestArgs> => {
-            // verify required parameter 'refreshToken' is not null or undefined
-            assertParamExists('signRefreshPost', 'refreshToken', refreshToken)
+        signRefreshPost: async (refreshTokenRequest?: RefreshTokenRequest, options: RawAxiosRequestConfig = {}): Promise<RequestArgs> => {
             const localVarPath = `/apis/brainid.tolim.cn/v1alpha1/sign/auth/token/refresh`;
             // use dummy base URL string because the URL constructor only accepts absolute URLs.
             const localVarUrlObj = new URL(localVarPath, DUMMY_BASE_URL);
@@ -406,15 +406,13 @@ export const LoginApiAxiosParamCreator = function (configuration?: Configuration
             const localVarHeaderParameter = {} as any;
             const localVarQueryParameter = {} as any;
 
-            if (refreshToken !== undefined) {
-                localVarQueryParameter['refresh_token'] = refreshToken;
-            }
-
+            localVarHeaderParameter['Content-Type'] = 'application/json';
             localVarHeaderParameter['Accept'] = '*/*';
 
             setSearchParams(localVarUrlObj, localVarQueryParameter);
             let headersFromBaseOptions = baseOptions && baseOptions.headers ? baseOptions.headers : {};
             localVarRequestOptions.headers = {...localVarHeaderParameter, ...headersFromBaseOptions, ...options.headers};
+            localVarRequestOptions.data = serializeDataIfNeeded(refreshTokenRequest, localVarRequestOptions, configuration)
 
             return {
                 url: toPathString(localVarUrlObj),
@@ -808,12 +806,12 @@ export const LoginApiFp = function(configuration?: Configuration) {
         /**
          *
          * @summary 刷新访问令牌
-         * @param {string} refreshToken
+         * @param {RefreshTokenRequest} [refreshTokenRequest]
          * @param {*} [options] Override http request option.
          * @throws {RequiredError}
          */
-        async signRefreshPost(refreshToken: string, options?: RawAxiosRequestConfig): Promise<(axios?: AxiosInstance, basePath?: string) => AxiosPromise<EnvelopeToken>> {
-            const localVarAxiosArgs = await localVarAxiosParamCreator.signRefreshPost(refreshToken, options);
+        async signRefreshPost(refreshTokenRequest?: RefreshTokenRequest, options?: RawAxiosRequestConfig): Promise<(axios?: AxiosInstance, basePath?: string) => AxiosPromise<EnvelopeToken>> {
+            const localVarAxiosArgs = await localVarAxiosParamCreator.signRefreshPost(refreshTokenRequest, options);
             const localVarOperationServerIndex = configuration?.serverIndex ?? 0;
             const localVarOperationServerBasePath = operationServerMap['LoginApi.signRefreshPost']?.[localVarOperationServerIndex]?.url;
             return (axios, basePath) => createRequestFunction(localVarAxiosArgs, globalAxios, BASE_PATH, configuration)(axios, localVarOperationServerBasePath || basePath);
@@ -1020,8 +1018,8 @@ export const LoginApiFactory = function (configuration?: Configuration, basePath
          * @param {*} [options] Override http request option.
          * @throws {RequiredError}
          */
-        signRefreshPost(requestParameters: LoginApiSignRefreshPostRequest, options?: RawAxiosRequestConfig): AxiosPromise<EnvelopeToken> {
-            return localVarFp.signRefreshPost(requestParameters.refreshToken, options).then((request) => request(axios, basePath));
+        signRefreshPost(requestParameters: LoginApiSignRefreshPostRequest = {}, options?: RawAxiosRequestConfig): AxiosPromise<EnvelopeToken> {
+            return localVarFp.signRefreshPost(requestParameters.refreshTokenRequest, options).then((request) => request(axios, basePath));
         },
         /**
          *
@@ -1136,7 +1134,7 @@ export interface LoginApiSignMfaRequest {
  * Request parameters for signRefreshPost operation in LoginApi.
  */
 export interface LoginApiSignRefreshPostRequest {
-    readonly refreshToken: string
+    readonly refreshTokenRequest?: RefreshTokenRequest
 }
 
 /**
@@ -1299,8 +1297,8 @@ export class LoginApi extends BaseAPI {
      * @param {*} [options] Override http request option.
      * @throws {RequiredError}
      */
-    public signRefreshPost(requestParameters: LoginApiSignRefreshPostRequest, options?: RawAxiosRequestConfig) {
-        return LoginApiFp(this.configuration).signRefreshPost(requestParameters.refreshToken, options).then((request) => request(this.axios, this.basePath));
+    public signRefreshPost(requestParameters: LoginApiSignRefreshPostRequest = {}, options?: RawAxiosRequestConfig) {
+        return LoginApiFp(this.configuration).signRefreshPost(requestParameters.refreshTokenRequest, options).then((request) => request(this.axios, this.basePath));
     }
 
     /**

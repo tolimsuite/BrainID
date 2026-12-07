@@ -32,6 +32,8 @@ import type { CodeIssued } from '../models';
 // @ts-ignore
 import type { CodeVerification } from '../models';
 // @ts-ignore
+import type { CsrfToken } from '../models';
+// @ts-ignore
 import type { Device } from '../models';
 // @ts-ignore
 import type { DevicePage } from '../models';
@@ -53,6 +55,14 @@ import type { MfaSetup } from '../models';
 import type { MfaStatus } from '../models';
 // @ts-ignore
 import type { OauthApprovalView } from '../models';
+// @ts-ignore
+import type { PasskeyRegistrationFinish } from '../models';
+// @ts-ignore
+import type { PasskeyRegistrationOptions } from '../models';
+// @ts-ignore
+import type { PasskeyRename } from '../models';
+// @ts-ignore
+import type { PasskeyView } from '../models';
 // @ts-ignore
 import type { PasswordChange } from '../models';
 // @ts-ignore
@@ -316,6 +326,36 @@ export const UCApiAxiosParamCreator = function (configuration?: Configuration) {
             let headersFromBaseOptions = baseOptions && baseOptions.headers ? baseOptions.headers : {};
             localVarRequestOptions.headers = {...localVarHeaderParameter, ...headersFromBaseOptions, ...options.headers};
             localVarRequestOptions.data = serializeDataIfNeeded(approvalSubmit, localVarRequestOptions, configuration)
+
+            return {
+                url: toPathString(localVarUrlObj),
+                options: localVarRequestOptions,
+            };
+        },
+        /**
+         *
+         * @summary 读取CSRF令牌
+         * @param {*} [options] Override http request option.
+         * @throws {RequiredError}
+         */
+        ucCsrfTokenGet: async (options: RawAxiosRequestConfig = {}): Promise<RequestArgs> => {
+            const localVarPath = `/apis/brainid.tolim.cn/v1alpha1/uc/csrf`;
+            // use dummy base URL string because the URL constructor only accepts absolute URLs.
+            const localVarUrlObj = new URL(localVarPath, DUMMY_BASE_URL);
+            let baseOptions;
+            if (configuration) {
+                baseOptions = configuration.baseOptions;
+            }
+
+            const localVarRequestOptions = { method: 'GET', ...baseOptions, ...options};
+            const localVarHeaderParameter = {} as any;
+            const localVarQueryParameter = {} as any;
+
+            localVarHeaderParameter['Accept'] = '*/*';
+
+            setSearchParams(localVarUrlObj, localVarQueryParameter);
+            let headersFromBaseOptions = baseOptions && baseOptions.headers ? baseOptions.headers : {};
+            localVarRequestOptions.headers = {...localVarHeaderParameter, ...headersFromBaseOptions, ...options.headers};
 
             return {
                 url: toPathString(localVarUrlObj),
@@ -1071,6 +1111,238 @@ export const UCApiAxiosParamCreator = function (configuration?: Configuration) {
             setSearchParams(localVarUrlObj, localVarQueryParameter);
             let headersFromBaseOptions = baseOptions && baseOptions.headers ? baseOptions.headers : {};
             localVarRequestOptions.headers = {...localVarHeaderParameter, ...headersFromBaseOptions, ...options.headers};
+
+            return {
+                url: toPathString(localVarUrlObj),
+                options: localVarRequestOptions,
+            };
+        },
+        /**
+         *
+         * @summary 删除Passkey
+         * @param {string} credentialId
+         * @param {UserInfo} currentUser
+         * @param {*} [options] Override http request option.
+         * @throws {RequiredError}
+         */
+        ucPasskeyDelete: async (credentialId: string, currentUser: UserInfo, options: RawAxiosRequestConfig = {}): Promise<RequestArgs> => {
+            // verify required parameter 'credentialId' is not null or undefined
+            assertParamExists('ucPasskeyDelete', 'credentialId', credentialId)
+            // verify required parameter 'currentUser' is not null or undefined
+            assertParamExists('ucPasskeyDelete', 'currentUser', currentUser)
+            const localVarPath = `/apis/brainid.tolim.cn/v1alpha1/uc/passkeys/{credentialId}`
+                .replace('{credentialId}', encodeURIComponent(String(credentialId)));
+            // use dummy base URL string because the URL constructor only accepts absolute URLs.
+            const localVarUrlObj = new URL(localVarPath, DUMMY_BASE_URL);
+            let baseOptions;
+            if (configuration) {
+                baseOptions = configuration.baseOptions;
+            }
+
+            const localVarRequestOptions = { method: 'DELETE', ...baseOptions, ...options};
+            const localVarHeaderParameter = {} as any;
+            const localVarQueryParameter = {} as any;
+
+            if (currentUser !== undefined) {
+                if (typeof currentUser === 'object' && currentUser !== null && !Array.isArray(currentUser)) {
+                    for (const [key, value] of Object.entries(currentUser)) {
+                        localVarQueryParameter[key] = value;
+                    }
+                } else {
+                    localVarQueryParameter['currentUser'] = currentUser;
+                }
+            }
+
+
+            setSearchParams(localVarUrlObj, localVarQueryParameter);
+            let headersFromBaseOptions = baseOptions && baseOptions.headers ? baseOptions.headers : {};
+            localVarRequestOptions.headers = {...localVarHeaderParameter, ...headersFromBaseOptions, ...options.headers};
+
+            return {
+                url: toPathString(localVarUrlObj),
+                options: localVarRequestOptions,
+            };
+        },
+        /**
+         *
+         * @summary Passkey列表
+         * @param {UserInfo} currentUser
+         * @param {*} [options] Override http request option.
+         * @throws {RequiredError}
+         */
+        ucPasskeyList: async (currentUser: UserInfo, options: RawAxiosRequestConfig = {}): Promise<RequestArgs> => {
+            // verify required parameter 'currentUser' is not null or undefined
+            assertParamExists('ucPasskeyList', 'currentUser', currentUser)
+            const localVarPath = `/apis/brainid.tolim.cn/v1alpha1/uc/passkeys`;
+            // use dummy base URL string because the URL constructor only accepts absolute URLs.
+            const localVarUrlObj = new URL(localVarPath, DUMMY_BASE_URL);
+            let baseOptions;
+            if (configuration) {
+                baseOptions = configuration.baseOptions;
+            }
+
+            const localVarRequestOptions = { method: 'GET', ...baseOptions, ...options};
+            const localVarHeaderParameter = {} as any;
+            const localVarQueryParameter = {} as any;
+
+            if (currentUser !== undefined) {
+                if (typeof currentUser === 'object' && currentUser !== null && !Array.isArray(currentUser)) {
+                    for (const [key, value] of Object.entries(currentUser)) {
+                        localVarQueryParameter[key] = value;
+                    }
+                } else {
+                    localVarQueryParameter['currentUser'] = currentUser;
+                }
+            }
+
+            localVarHeaderParameter['Accept'] = '*/*';
+
+            setSearchParams(localVarUrlObj, localVarQueryParameter);
+            let headersFromBaseOptions = baseOptions && baseOptions.headers ? baseOptions.headers : {};
+            localVarRequestOptions.headers = {...localVarHeaderParameter, ...headersFromBaseOptions, ...options.headers};
+
+            return {
+                url: toPathString(localVarUrlObj),
+                options: localVarRequestOptions,
+            };
+        },
+        /**
+         *
+         * @summary Passkey注册
+         * @param {UserInfo} currentUser
+         * @param {PasskeyRegistrationFinish} passkeyRegistrationFinish
+         * @param {*} [options] Override http request option.
+         * @throws {RequiredError}
+         */
+        ucPasskeyRegister: async (currentUser: UserInfo, passkeyRegistrationFinish: PasskeyRegistrationFinish, options: RawAxiosRequestConfig = {}): Promise<RequestArgs> => {
+            // verify required parameter 'currentUser' is not null or undefined
+            assertParamExists('ucPasskeyRegister', 'currentUser', currentUser)
+            // verify required parameter 'passkeyRegistrationFinish' is not null or undefined
+            assertParamExists('ucPasskeyRegister', 'passkeyRegistrationFinish', passkeyRegistrationFinish)
+            const localVarPath = `/apis/brainid.tolim.cn/v1alpha1/uc/passkeys/registration`;
+            // use dummy base URL string because the URL constructor only accepts absolute URLs.
+            const localVarUrlObj = new URL(localVarPath, DUMMY_BASE_URL);
+            let baseOptions;
+            if (configuration) {
+                baseOptions = configuration.baseOptions;
+            }
+
+            const localVarRequestOptions = { method: 'POST', ...baseOptions, ...options};
+            const localVarHeaderParameter = {} as any;
+            const localVarQueryParameter = {} as any;
+
+            if (currentUser !== undefined) {
+                if (typeof currentUser === 'object' && currentUser !== null && !Array.isArray(currentUser)) {
+                    for (const [key, value] of Object.entries(currentUser)) {
+                        localVarQueryParameter[key] = value;
+                    }
+                } else {
+                    localVarQueryParameter['currentUser'] = currentUser;
+                }
+            }
+
+            localVarHeaderParameter['Content-Type'] = 'application/json';
+            localVarHeaderParameter['Accept'] = '*/*';
+
+            setSearchParams(localVarUrlObj, localVarQueryParameter);
+            let headersFromBaseOptions = baseOptions && baseOptions.headers ? baseOptions.headers : {};
+            localVarRequestOptions.headers = {...localVarHeaderParameter, ...headersFromBaseOptions, ...options.headers};
+            localVarRequestOptions.data = serializeDataIfNeeded(passkeyRegistrationFinish, localVarRequestOptions, configuration)
+
+            return {
+                url: toPathString(localVarUrlObj),
+                options: localVarRequestOptions,
+            };
+        },
+        /**
+         *
+         * @summary Passkey注册选项
+         * @param {UserInfo} currentUser
+         * @param {*} [options] Override http request option.
+         * @throws {RequiredError}
+         */
+        ucPasskeyRegistrationOptions: async (currentUser: UserInfo, options: RawAxiosRequestConfig = {}): Promise<RequestArgs> => {
+            // verify required parameter 'currentUser' is not null or undefined
+            assertParamExists('ucPasskeyRegistrationOptions', 'currentUser', currentUser)
+            const localVarPath = `/apis/brainid.tolim.cn/v1alpha1/uc/passkeys/registration/options`;
+            // use dummy base URL string because the URL constructor only accepts absolute URLs.
+            const localVarUrlObj = new URL(localVarPath, DUMMY_BASE_URL);
+            let baseOptions;
+            if (configuration) {
+                baseOptions = configuration.baseOptions;
+            }
+
+            const localVarRequestOptions = { method: 'POST', ...baseOptions, ...options};
+            const localVarHeaderParameter = {} as any;
+            const localVarQueryParameter = {} as any;
+
+            if (currentUser !== undefined) {
+                if (typeof currentUser === 'object' && currentUser !== null && !Array.isArray(currentUser)) {
+                    for (const [key, value] of Object.entries(currentUser)) {
+                        localVarQueryParameter[key] = value;
+                    }
+                } else {
+                    localVarQueryParameter['currentUser'] = currentUser;
+                }
+            }
+
+            localVarHeaderParameter['Accept'] = '*/*';
+
+            setSearchParams(localVarUrlObj, localVarQueryParameter);
+            let headersFromBaseOptions = baseOptions && baseOptions.headers ? baseOptions.headers : {};
+            localVarRequestOptions.headers = {...localVarHeaderParameter, ...headersFromBaseOptions, ...options.headers};
+
+            return {
+                url: toPathString(localVarUrlObj),
+                options: localVarRequestOptions,
+            };
+        },
+        /**
+         *
+         * @summary 重命名Passkey
+         * @param {string} credentialId
+         * @param {UserInfo} currentUser
+         * @param {PasskeyRename} passkeyRename
+         * @param {*} [options] Override http request option.
+         * @throws {RequiredError}
+         */
+        ucPasskeyRename: async (credentialId: string, currentUser: UserInfo, passkeyRename: PasskeyRename, options: RawAxiosRequestConfig = {}): Promise<RequestArgs> => {
+            // verify required parameter 'credentialId' is not null or undefined
+            assertParamExists('ucPasskeyRename', 'credentialId', credentialId)
+            // verify required parameter 'currentUser' is not null or undefined
+            assertParamExists('ucPasskeyRename', 'currentUser', currentUser)
+            // verify required parameter 'passkeyRename' is not null or undefined
+            assertParamExists('ucPasskeyRename', 'passkeyRename', passkeyRename)
+            const localVarPath = `/apis/brainid.tolim.cn/v1alpha1/uc/passkeys/{credentialId}`
+                .replace('{credentialId}', encodeURIComponent(String(credentialId)));
+            // use dummy base URL string because the URL constructor only accepts absolute URLs.
+            const localVarUrlObj = new URL(localVarPath, DUMMY_BASE_URL);
+            let baseOptions;
+            if (configuration) {
+                baseOptions = configuration.baseOptions;
+            }
+
+            const localVarRequestOptions = { method: 'PATCH', ...baseOptions, ...options};
+            const localVarHeaderParameter = {} as any;
+            const localVarQueryParameter = {} as any;
+
+            if (currentUser !== undefined) {
+                if (typeof currentUser === 'object' && currentUser !== null && !Array.isArray(currentUser)) {
+                    for (const [key, value] of Object.entries(currentUser)) {
+                        localVarQueryParameter[key] = value;
+                    }
+                } else {
+                    localVarQueryParameter['currentUser'] = currentUser;
+                }
+            }
+
+            localVarHeaderParameter['Content-Type'] = 'application/json';
+            localVarHeaderParameter['Accept'] = '*/*';
+
+            setSearchParams(localVarUrlObj, localVarQueryParameter);
+            let headersFromBaseOptions = baseOptions && baseOptions.headers ? baseOptions.headers : {};
+            localVarRequestOptions.headers = {...localVarHeaderParameter, ...headersFromBaseOptions, ...options.headers};
+            localVarRequestOptions.data = serializeDataIfNeeded(passkeyRename, localVarRequestOptions, configuration)
 
             return {
                 url: toPathString(localVarUrlObj),
@@ -1854,6 +2126,18 @@ export const UCApiFp = function(configuration?: Configuration) {
         },
         /**
          *
+         * @summary 读取CSRF令牌
+         * @param {*} [options] Override http request option.
+         * @throws {RequiredError}
+         */
+        async ucCsrfTokenGet(options?: RawAxiosRequestConfig): Promise<(axios?: AxiosInstance, basePath?: string) => AxiosPromise<CsrfToken>> {
+            const localVarAxiosArgs = await localVarAxiosParamCreator.ucCsrfTokenGet(options);
+            const localVarOperationServerIndex = configuration?.serverIndex ?? 0;
+            const localVarOperationServerBasePath = operationServerMap['UCApi.ucCsrfTokenGet']?.[localVarOperationServerIndex]?.url;
+            return (axios, basePath) => createRequestFunction(localVarAxiosArgs, globalAxios, BASE_PATH, configuration)(axios, localVarOperationServerBasePath || basePath);
+        },
+        /**
+         *
          * @summary 当前用户设备列表
          * @param {UserInfo} currentUser
          * @param {number} [page]
@@ -2068,6 +2352,75 @@ export const UCApiFp = function(configuration?: Configuration) {
             const localVarAxiosArgs = await localVarAxiosParamCreator.ucOauthApprovalGet(oauthApproval, currentUser, options);
             const localVarOperationServerIndex = configuration?.serverIndex ?? 0;
             const localVarOperationServerBasePath = operationServerMap['UCApi.ucOauthApprovalGet']?.[localVarOperationServerIndex]?.url;
+            return (axios, basePath) => createRequestFunction(localVarAxiosArgs, globalAxios, BASE_PATH, configuration)(axios, localVarOperationServerBasePath || basePath);
+        },
+        /**
+         *
+         * @summary 删除Passkey
+         * @param {string} credentialId
+         * @param {UserInfo} currentUser
+         * @param {*} [options] Override http request option.
+         * @throws {RequiredError}
+         */
+        async ucPasskeyDelete(credentialId: string, currentUser: UserInfo, options?: RawAxiosRequestConfig): Promise<(axios?: AxiosInstance, basePath?: string) => AxiosPromise<void>> {
+            const localVarAxiosArgs = await localVarAxiosParamCreator.ucPasskeyDelete(credentialId, currentUser, options);
+            const localVarOperationServerIndex = configuration?.serverIndex ?? 0;
+            const localVarOperationServerBasePath = operationServerMap['UCApi.ucPasskeyDelete']?.[localVarOperationServerIndex]?.url;
+            return (axios, basePath) => createRequestFunction(localVarAxiosArgs, globalAxios, BASE_PATH, configuration)(axios, localVarOperationServerBasePath || basePath);
+        },
+        /**
+         *
+         * @summary Passkey列表
+         * @param {UserInfo} currentUser
+         * @param {*} [options] Override http request option.
+         * @throws {RequiredError}
+         */
+        async ucPasskeyList(currentUser: UserInfo, options?: RawAxiosRequestConfig): Promise<(axios?: AxiosInstance, basePath?: string) => AxiosPromise<Array<PasskeyView>>> {
+            const localVarAxiosArgs = await localVarAxiosParamCreator.ucPasskeyList(currentUser, options);
+            const localVarOperationServerIndex = configuration?.serverIndex ?? 0;
+            const localVarOperationServerBasePath = operationServerMap['UCApi.ucPasskeyList']?.[localVarOperationServerIndex]?.url;
+            return (axios, basePath) => createRequestFunction(localVarAxiosArgs, globalAxios, BASE_PATH, configuration)(axios, localVarOperationServerBasePath || basePath);
+        },
+        /**
+         *
+         * @summary Passkey注册
+         * @param {UserInfo} currentUser
+         * @param {PasskeyRegistrationFinish} passkeyRegistrationFinish
+         * @param {*} [options] Override http request option.
+         * @throws {RequiredError}
+         */
+        async ucPasskeyRegister(currentUser: UserInfo, passkeyRegistrationFinish: PasskeyRegistrationFinish, options?: RawAxiosRequestConfig): Promise<(axios?: AxiosInstance, basePath?: string) => AxiosPromise<PasskeyView>> {
+            const localVarAxiosArgs = await localVarAxiosParamCreator.ucPasskeyRegister(currentUser, passkeyRegistrationFinish, options);
+            const localVarOperationServerIndex = configuration?.serverIndex ?? 0;
+            const localVarOperationServerBasePath = operationServerMap['UCApi.ucPasskeyRegister']?.[localVarOperationServerIndex]?.url;
+            return (axios, basePath) => createRequestFunction(localVarAxiosArgs, globalAxios, BASE_PATH, configuration)(axios, localVarOperationServerBasePath || basePath);
+        },
+        /**
+         *
+         * @summary Passkey注册选项
+         * @param {UserInfo} currentUser
+         * @param {*} [options] Override http request option.
+         * @throws {RequiredError}
+         */
+        async ucPasskeyRegistrationOptions(currentUser: UserInfo, options?: RawAxiosRequestConfig): Promise<(axios?: AxiosInstance, basePath?: string) => AxiosPromise<PasskeyRegistrationOptions>> {
+            const localVarAxiosArgs = await localVarAxiosParamCreator.ucPasskeyRegistrationOptions(currentUser, options);
+            const localVarOperationServerIndex = configuration?.serverIndex ?? 0;
+            const localVarOperationServerBasePath = operationServerMap['UCApi.ucPasskeyRegistrationOptions']?.[localVarOperationServerIndex]?.url;
+            return (axios, basePath) => createRequestFunction(localVarAxiosArgs, globalAxios, BASE_PATH, configuration)(axios, localVarOperationServerBasePath || basePath);
+        },
+        /**
+         *
+         * @summary 重命名Passkey
+         * @param {string} credentialId
+         * @param {UserInfo} currentUser
+         * @param {PasskeyRename} passkeyRename
+         * @param {*} [options] Override http request option.
+         * @throws {RequiredError}
+         */
+        async ucPasskeyRename(credentialId: string, currentUser: UserInfo, passkeyRename: PasskeyRename, options?: RawAxiosRequestConfig): Promise<(axios?: AxiosInstance, basePath?: string) => AxiosPromise<PasskeyView>> {
+            const localVarAxiosArgs = await localVarAxiosParamCreator.ucPasskeyRename(credentialId, currentUser, passkeyRename, options);
+            const localVarOperationServerIndex = configuration?.serverIndex ?? 0;
+            const localVarOperationServerBasePath = operationServerMap['UCApi.ucPasskeyRename']?.[localVarOperationServerIndex]?.url;
             return (axios, basePath) => createRequestFunction(localVarAxiosArgs, globalAxios, BASE_PATH, configuration)(axios, localVarOperationServerBasePath || basePath);
         },
         /**
@@ -2338,6 +2691,15 @@ export const UCApiFactory = function (configuration?: Configuration, basePath?: 
         },
         /**
          *
+         * @summary 读取CSRF令牌
+         * @param {*} [options] Override http request option.
+         * @throws {RequiredError}
+         */
+        ucCsrfTokenGet(options?: RawAxiosRequestConfig): AxiosPromise<CsrfToken> {
+            return localVarFp.ucCsrfTokenGet(options).then((request) => request(axios, basePath));
+        },
+        /**
+         *
          * @summary 当前用户设备列表
          * @param {UCApiUcDeviceListRequest} requestParameters Request parameters.
          * @param {*} [options] Override http request option.
@@ -2495,6 +2857,56 @@ export const UCApiFactory = function (configuration?: Configuration, basePath?: 
          */
         ucOauthApprovalGet(requestParameters: UCApiUcOauthApprovalGetRequest, options?: RawAxiosRequestConfig): AxiosPromise<OauthApprovalView> {
             return localVarFp.ucOauthApprovalGet(requestParameters.oauthApproval, requestParameters.currentUser, options).then((request) => request(axios, basePath));
+        },
+        /**
+         *
+         * @summary 删除Passkey
+         * @param {UCApiUcPasskeyDeleteRequest} requestParameters Request parameters.
+         * @param {*} [options] Override http request option.
+         * @throws {RequiredError}
+         */
+        ucPasskeyDelete(requestParameters: UCApiUcPasskeyDeleteRequest, options?: RawAxiosRequestConfig): AxiosPromise<void> {
+            return localVarFp.ucPasskeyDelete(requestParameters.credentialId, requestParameters.currentUser, options).then((request) => request(axios, basePath));
+        },
+        /**
+         *
+         * @summary Passkey列表
+         * @param {UCApiUcPasskeyListRequest} requestParameters Request parameters.
+         * @param {*} [options] Override http request option.
+         * @throws {RequiredError}
+         */
+        ucPasskeyList(requestParameters: UCApiUcPasskeyListRequest, options?: RawAxiosRequestConfig): AxiosPromise<Array<PasskeyView>> {
+            return localVarFp.ucPasskeyList(requestParameters.currentUser, options).then((request) => request(axios, basePath));
+        },
+        /**
+         *
+         * @summary Passkey注册
+         * @param {UCApiUcPasskeyRegisterRequest} requestParameters Request parameters.
+         * @param {*} [options] Override http request option.
+         * @throws {RequiredError}
+         */
+        ucPasskeyRegister(requestParameters: UCApiUcPasskeyRegisterRequest, options?: RawAxiosRequestConfig): AxiosPromise<PasskeyView> {
+            return localVarFp.ucPasskeyRegister(requestParameters.currentUser, requestParameters.passkeyRegistrationFinish, options).then((request) => request(axios, basePath));
+        },
+        /**
+         *
+         * @summary Passkey注册选项
+         * @param {UCApiUcPasskeyRegistrationOptionsRequest} requestParameters Request parameters.
+         * @param {*} [options] Override http request option.
+         * @throws {RequiredError}
+         */
+        ucPasskeyRegistrationOptions(requestParameters: UCApiUcPasskeyRegistrationOptionsRequest, options?: RawAxiosRequestConfig): AxiosPromise<PasskeyRegistrationOptions> {
+            return localVarFp.ucPasskeyRegistrationOptions(requestParameters.currentUser, options).then((request) => request(axios, basePath));
+        },
+        /**
+         *
+         * @summary 重命名Passkey
+         * @param {UCApiUcPasskeyRenameRequest} requestParameters Request parameters.
+         * @param {*} [options] Override http request option.
+         * @throws {RequiredError}
+         */
+        ucPasskeyRename(requestParameters: UCApiUcPasskeyRenameRequest, options?: RawAxiosRequestConfig): AxiosPromise<PasskeyView> {
+            return localVarFp.ucPasskeyRename(requestParameters.credentialId, requestParameters.currentUser, requestParameters.passkeyRename, options).then((request) => request(axios, basePath));
         },
         /**
          *
@@ -2825,6 +3237,49 @@ export interface UCApiUcOauthApprovalGetRequest {
 }
 
 /**
+ * Request parameters for ucPasskeyDelete operation in UCApi.
+ */
+export interface UCApiUcPasskeyDeleteRequest {
+    readonly credentialId: string
+
+    readonly currentUser: UserInfo
+}
+
+/**
+ * Request parameters for ucPasskeyList operation in UCApi.
+ */
+export interface UCApiUcPasskeyListRequest {
+    readonly currentUser: UserInfo
+}
+
+/**
+ * Request parameters for ucPasskeyRegister operation in UCApi.
+ */
+export interface UCApiUcPasskeyRegisterRequest {
+    readonly currentUser: UserInfo
+
+    readonly passkeyRegistrationFinish: PasskeyRegistrationFinish
+}
+
+/**
+ * Request parameters for ucPasskeyRegistrationOptions operation in UCApi.
+ */
+export interface UCApiUcPasskeyRegistrationOptionsRequest {
+    readonly currentUser: UserInfo
+}
+
+/**
+ * Request parameters for ucPasskeyRename operation in UCApi.
+ */
+export interface UCApiUcPasskeyRenameRequest {
+    readonly credentialId: string
+
+    readonly currentUser: UserInfo
+
+    readonly passkeyRename: PasskeyRename
+}
+
+/**
  * Request parameters for ucPasswordChange operation in UCApi.
  */
 export interface UCApiUcPasswordChangeRequest {
@@ -3014,6 +3469,16 @@ export class UCApi extends BaseAPI {
 
     /**
      *
+     * @summary 读取CSRF令牌
+     * @param {*} [options] Override http request option.
+     * @throws {RequiredError}
+     */
+    public ucCsrfTokenGet(options?: RawAxiosRequestConfig) {
+        return UCApiFp(this.configuration).ucCsrfTokenGet(options).then((request) => request(this.axios, this.basePath));
+    }
+
+    /**
+     *
      * @summary 当前用户设备列表
      * @param {UCApiUcDeviceListRequest} requestParameters Request parameters.
      * @param {*} [options] Override http request option.
@@ -3186,6 +3651,61 @@ export class UCApi extends BaseAPI {
      */
     public ucOauthApprovalGet(requestParameters: UCApiUcOauthApprovalGetRequest, options?: RawAxiosRequestConfig) {
         return UCApiFp(this.configuration).ucOauthApprovalGet(requestParameters.oauthApproval, requestParameters.currentUser, options).then((request) => request(this.axios, this.basePath));
+    }
+
+    /**
+     *
+     * @summary 删除Passkey
+     * @param {UCApiUcPasskeyDeleteRequest} requestParameters Request parameters.
+     * @param {*} [options] Override http request option.
+     * @throws {RequiredError}
+     */
+    public ucPasskeyDelete(requestParameters: UCApiUcPasskeyDeleteRequest, options?: RawAxiosRequestConfig) {
+        return UCApiFp(this.configuration).ucPasskeyDelete(requestParameters.credentialId, requestParameters.currentUser, options).then((request) => request(this.axios, this.basePath));
+    }
+
+    /**
+     *
+     * @summary Passkey列表
+     * @param {UCApiUcPasskeyListRequest} requestParameters Request parameters.
+     * @param {*} [options] Override http request option.
+     * @throws {RequiredError}
+     */
+    public ucPasskeyList(requestParameters: UCApiUcPasskeyListRequest, options?: RawAxiosRequestConfig) {
+        return UCApiFp(this.configuration).ucPasskeyList(requestParameters.currentUser, options).then((request) => request(this.axios, this.basePath));
+    }
+
+    /**
+     *
+     * @summary Passkey注册
+     * @param {UCApiUcPasskeyRegisterRequest} requestParameters Request parameters.
+     * @param {*} [options] Override http request option.
+     * @throws {RequiredError}
+     */
+    public ucPasskeyRegister(requestParameters: UCApiUcPasskeyRegisterRequest, options?: RawAxiosRequestConfig) {
+        return UCApiFp(this.configuration).ucPasskeyRegister(requestParameters.currentUser, requestParameters.passkeyRegistrationFinish, options).then((request) => request(this.axios, this.basePath));
+    }
+
+    /**
+     *
+     * @summary Passkey注册选项
+     * @param {UCApiUcPasskeyRegistrationOptionsRequest} requestParameters Request parameters.
+     * @param {*} [options] Override http request option.
+     * @throws {RequiredError}
+     */
+    public ucPasskeyRegistrationOptions(requestParameters: UCApiUcPasskeyRegistrationOptionsRequest, options?: RawAxiosRequestConfig) {
+        return UCApiFp(this.configuration).ucPasskeyRegistrationOptions(requestParameters.currentUser, options).then((request) => request(this.axios, this.basePath));
+    }
+
+    /**
+     *
+     * @summary 重命名Passkey
+     * @param {UCApiUcPasskeyRenameRequest} requestParameters Request parameters.
+     * @param {*} [options] Override http request option.
+     * @throws {RequiredError}
+     */
+    public ucPasskeyRename(requestParameters: UCApiUcPasskeyRenameRequest, options?: RawAxiosRequestConfig) {
+        return UCApiFp(this.configuration).ucPasskeyRename(requestParameters.credentialId, requestParameters.currentUser, requestParameters.passkeyRename, options).then((request) => request(this.axios, this.basePath));
     }
 
     /**

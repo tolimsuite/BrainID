@@ -5,6 +5,8 @@ import java.util.Set;
 import java.util.TreeMap;
 
 @SuppressWarnings("serial")
+@com.fasterxml.jackson.annotation.JsonIgnoreProperties(
+        {"cause", "stackTrace", "suppressed", "localizedMessage"})
 @com.fasterxml.jackson.databind.annotation.JsonSerialize(using = OAuth2ExceptionJackson2Serializer.class)
 @com.fasterxml.jackson.databind.annotation.JsonDeserialize(using = OAuth2ExceptionJackson2Deserializer.class)
 public class OAuth2Exception extends RuntimeException {

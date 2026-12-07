@@ -40,6 +40,8 @@ final class SwaggerTagNames {
             Map.entry("o-auth-20-details-controller", "OAuth 2.0 详情"),
             Map.entry("org-domain-controller", "组织域名"),
             Map.entry("organizations-controller", "组织"),
+            Map.entry("passkey-authentication-endpoint", "通行密钥认证"),
+            Map.entry("passkey-registration-endpoint", "通行密钥注册"),
             Map.entry("password-policy-controller", "密码策略"),
             Map.entry("permission-controller", "权限"),
             Map.entry("permission-role-controller", "权限角色"),
