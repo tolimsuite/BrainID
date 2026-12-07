@@ -11,15 +11,23 @@ dependencies {
     api project(":brainid-communal:brainid-communal-authentications:brainid-communal-authentication-core")
     api project(":brainid-communal:brainid-communal-synchronizers:brainid-communal-synchronizers-core")
 
+    api platform(libs.opensaml.bom)
+    api libs.opensaml.saml.api
+    api libs.opensaml.xmlsec.api
+
     implementation libs.spring.boot.starter.web
     implementation libs.spring.boot.starter.security
-    implementation libs.opensaml
-    implementation libs.openws
-    implementation libs.xmltooling
-    implementation libs.java.support
-    implementation libs.commons.ssl
+    implementation libs.opensaml.core.api
+    implementation libs.opensaml.core.impl
+    implementation libs.opensaml.messaging.api
+    implementation libs.opensaml.messaging.impl
+    implementation libs.opensaml.saml.impl
+    implementation libs.opensaml.security.api
+    implementation libs.opensaml.security.impl
+    implementation libs.opensaml.storage.api
+    implementation libs.opensaml.storage.impl
+    implementation libs.opensaml.xmlsec.impl
     implementation libs.commons.lang3
-    implementation libs.joda.time
     implementation libs.swagger.annotations.jakarta
     implementation libs.slf4j.api
 
