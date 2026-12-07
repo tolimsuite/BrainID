@@ -27,10 +27,29 @@ export async function fetchGroupMembersNotIn(
   );
 }
 
+export async function fetchGroupMemberships(
+  query: GroupMemberQuery
+): Promise<PageResultGroupMemberView> {
+  return unwrap(
+    (await groupMembersApi.getAccessGroupmembersMemberInEndpoint({ query, currentUser: {} })).data
+  );
+}
+
 export async function addGroupMembers(member: GroupMemberView): Promise<void> {
   unwrap(
     (
       await groupMembersApi.postAccessGroupmembersAddEndpoint({
+        currentUser: {},
+        groupMemberView: member
+      })
+    ).data
+  );
+}
+
+export async function addMemberToGroups(member: GroupMemberView): Promise<void> {
+  unwrap(
+    (
+      await groupMembersApi.postAccessGroupmembersAddMember2GroupsEndpoint({
         currentUser: {},
         groupMemberView: member
       })

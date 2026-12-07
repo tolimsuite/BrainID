@@ -76,6 +76,14 @@ export {
   FieldTitle
 } from './components/ui/field';
 export { Input } from './components/ui/input';
+export {
+  InputGroup,
+  InputGroupAddon,
+  InputGroupButton,
+  InputGroupInput,
+  InputGroupText,
+  InputGroupTextarea
+} from './components/ui/input-group';
 export { Label } from './components/ui/label';
 export {
   Select,

@@ -17,6 +17,16 @@ export async function fetchUsers(query: UserListQuery): Promise<PageResultUserVi
   return unwrap((await usersApi.getUsersFetch({ query, currentUser: {} })).data);
 }
 
+export async function fetchUser(id: string): Promise<UserView> {
+  return unwrap((await usersApi.getUsersGetById({ id, currentUser: {} })).data);
+}
+
+export async function fetchUserByUsername(username: string): Promise<UserView> {
+  return unwrap(
+    (await usersApi.getUsersGetByUsernameByUsername({ username, currentUser: {} })).data
+  );
+}
+
 export async function createUser(user: UserView): Promise<void> {
   unwrap((await usersApi.postUsersAdd({ currentUser: {}, userView: user })).data);
 }

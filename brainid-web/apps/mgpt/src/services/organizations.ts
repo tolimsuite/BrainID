@@ -21,6 +21,10 @@ export async function fetchOrganizationTree(): Promise<TreeAttributesView> {
   return unwrap((await organizationsApi.getOrgsTree({ currentUser: {} })).data);
 }
 
+export async function fetchOrganization(id: string): Promise<OrganizationView> {
+  return unwrap((await organizationsApi.getOrgsGetById({ id, currentUser: {} })).data);
+}
+
 export async function createOrganization(organization: OrganizationView): Promise<void> {
   unwrap(
     (
