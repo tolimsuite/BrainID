@@ -1,13 +1,8 @@
-import type { BrainIdSession } from '@brainid/authentication';
 import { createManagementAuthenticationClient } from '@brainid/authentication';
 import { createBrainIdAxiosInstance } from '@brainid/api-client';
-import { createJsonStorage } from '@brainid/share-utils';
 
 import { isAuthEndpoint } from './auth-endpoint';
 import { buildOAuthLoginUrl } from './oauth';
-
-const SESSION_KEY = 'brainid.uc.session';
-const sessionStorageJson = createJsonStorage(sessionStorage);
 
 const REFRESH_SKEW_MS = 30_000;
 
@@ -22,14 +17,7 @@ let redirectingToLogin = false;
 
 const instance = createBrainIdAxiosInstance();
 
-export const authClient = createManagementAuthenticationClient({
-  axiosInstance: instance,
-  storage: {
-    read: () => sessionStorageJson.get<BrainIdSession>(SESSION_KEY),
-    write: (session) => sessionStorageJson.set(SESSION_KEY, session),
-    clear: () => sessionStorageJson.remove(SESSION_KEY)
-  }
-});
+export const authClient = createManagementAuthenticationClient({ axiosInstance: instance });
 
 function redirectToLogin(): void {
   if (redirectingToLogin) {

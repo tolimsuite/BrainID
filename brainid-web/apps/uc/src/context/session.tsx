@@ -1,7 +1,10 @@
 import { createContext, useContext, useEffect, useMemo, useState, type ReactNode } from 'react';
 
+import { Loader2Icon } from 'lucide-react';
+
 import type { BrainIdSession } from '@brainid/authentication';
 
+import { useI18n } from '../i18n';
 import { authClient } from '../utils/client';
 
 const SIGNED_OUT_PARAM = 'signedOut';
@@ -16,10 +19,31 @@ type SessionContextValue = {
 const SessionContext = createContext<SessionContextValue | null>(null);
 
 export function SessionProvider({ children }: { children: ReactNode }) {
+  const { t } = useI18n();
   const signedOut = new URLSearchParams(window.location.search).get(SIGNED_OUT_PARAM) === '1';
   const [session, setSessionState] = useState<BrainIdSession | null>(() =>
     signedOut ? null : authClient.session()
   );
+  const [restoring, setRestoring] = useState(() => !signedOut && authClient.session() === null);
+
+  useEffect(() => {
+    if (signedOut) {
+      return;
+    }
+    let active = true;
+    void authClient.restore().then((restored) => {
+      if (!active) {
+        return;
+      }
+      if (restored) {
+        setSessionState(restored);
+      }
+      setRestoring(false);
+    });
+    return () => {
+      active = false;
+    };
+  }, [signedOut]);
 
   useEffect(() => {
     function handleSignedOut(event: StorageEvent) {
@@ -63,6 +87,17 @@ export function SessionProvider({ children }: { children: ReactNode }) {
     }),
     [session]
   );
+
+  if (restoring) {
+    return (
+      <div className="grid min-h-svh place-items-center bg-background">
+        <Loader2Icon
+          className="size-6 animate-spin text-muted-foreground"
+          aria-label={t('common.loading')}
+        />
+      </div>
+    );
+  }
 
   return <SessionContext.Provider value={value}>{children}</SessionContext.Provider>;
 }

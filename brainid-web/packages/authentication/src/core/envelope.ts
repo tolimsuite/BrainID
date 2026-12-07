@@ -24,7 +24,6 @@ export function toSession(token: BrainIdToken | undefined): BrainIdSession {
   const expiresIn = token.expired ?? 0;
   return {
     accessToken: token.token,
-    refreshToken: token.refresh_token,
     ticket: token.ticket,
     type: token.type ?? 'Bearer',
     expiresAt: Date.now() + Math.max(expiresIn, 0) * 1000,

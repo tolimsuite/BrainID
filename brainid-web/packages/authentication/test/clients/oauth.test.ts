@@ -73,6 +73,42 @@ describe('invitation endpoints', () => {
   });
 });
 
+describe('session refresh', () => {
+  it('refreshes from the cookie without a local refresh token', async () => {
+    const { instance, requests } = createStub(() => ({
+      status: 200,
+      data: {
+        code: 0,
+        data: {
+          token: 'access-2',
+          expired: 60,
+          username: 'alice',
+          authorities: []
+        }
+      }
+    }));
+    const client = createOAuthAuthenticationClient({ axiosInstance: instance });
+
+    const session = await client.restore();
+
+    expect(requests[0]?.method).toBe('post');
+    expect(requests[0]?.url).toContain('/apis/brainid.tolim.cn/v1alpha1/sign/auth/token/refresh');
+    expect(parseBody(requests[0]!)).toEqual({ refreshToken: '' });
+    expect(session?.accessToken).toBe('access-2');
+  });
+
+  it('settles the restore without a session when the cookie is rejected', async () => {
+    const { instance } = createStub(() => ({
+      status: 401,
+      data: { title: 'Unauthorized', status: 401, code: 'UNAUTHORIZED' }
+    }));
+    const client = createOAuthAuthenticationClient({ axiosInstance: instance });
+
+    await expect(client.restore()).resolves.toBeNull();
+    expect(client.session()).toBeNull();
+  });
+});
+
 describe('device approval endpoints', () => {
   it('describes the approval without sending a current user parameter', async () => {
     const { instance, requests } = createStub(() => ({

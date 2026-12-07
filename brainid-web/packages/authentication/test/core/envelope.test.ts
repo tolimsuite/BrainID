@@ -34,7 +34,7 @@ describe('envelope', () => {
     });
 
     expect(session.accessToken).toBe('access-token');
-    expect(session.refreshToken).toBe('refresh-token');
+    expect(session).not.toHaveProperty('refreshToken');
     expect(session.user.username).toBe('admin');
     expect(session.authorities).toEqual(['ROLE_ADMIN']);
     expect(session.expiresAt).toBeGreaterThan(Date.now());

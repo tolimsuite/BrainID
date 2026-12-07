@@ -14,6 +14,7 @@ import cn.tolim.brainid.communal.authentication.core.web.AuthorizationUtils;
 import cn.tolim.brainid.communal.data.common.entity.WebConstants;
 import cn.tolim.brainid.communal.data.idm.entity.UserInfo;
 import jakarta.servlet.http.HttpServletRequest;
+import jakarta.servlet.http.HttpServletResponse;
 import jakarta.servlet.http.HttpSession;
 import jakarta.validation.Valid;
 import org.springframework.http.HttpStatus;
@@ -35,15 +36,18 @@ public class SignController {
     private final SessionManager sessionManager;
     private final AuthTokenService authTokenService;
     private final AuthRefreshTokenService refreshTokenService;
+    private final RefreshTokenCookie refreshTokenCookie;
 
     public SignController(SignService signService,
                           SessionManager sessionManager,
                           AuthTokenService authTokenService,
-                          AuthRefreshTokenService refreshTokenService) {
+                          AuthRefreshTokenService refreshTokenService,
+                          RefreshTokenCookie refreshTokenCookie) {
         this.signService = signService;
         this.sessionManager = sessionManager;
         this.authTokenService = authTokenService;
         this.refreshTokenService = refreshTokenService;
+        this.refreshTokenCookie = refreshTokenCookie;
     }
 
     @Operation(summary = "读取当前会话令牌", operationId = "signCurrentSession")
@@ -142,7 +146,8 @@ public class SignController {
 
     @Operation(summary = "退出登录")
     @GetMapping("/logout")
-    public SignViews.Envelope<Void> logout(HttpServletRequest request) throws ParseException {
+    public SignViews.Envelope<Void> logout(HttpServletRequest request,
+                                           HttpServletResponse response) throws ParseException {
         AuthorizationUtils.authenticate(request, authTokenService, sessionManager);
         HttpSession session = request.getSession(false);
         Authentication authentication = session == null
@@ -162,6 +167,7 @@ public class SignController {
             session.invalidate();
         }
         signService.clearRememberMe(currentUser);
+        refreshTokenCookie.clear(response);
         return SignViews.Envelope.success();
     }
 
@@ -175,21 +181,28 @@ public class SignController {
     @Operation(summary = "刷新访问令牌")
     @PostMapping("/auth/token/refresh")
     public SignViews.Envelope<SignViews.Token> refreshPost(
-            @RequestParam("refresh_token") String refreshToken) throws ParseException {
-        return refresh(refreshToken);
+            @Valid @RequestBody(required = false) RefreshTokenRequest request,
+            HttpServletRequest httpRequest,
+            HttpServletResponse httpResponse) throws ParseException {
+        String bodyToken = request == null ? null : request.refreshToken();
+        return refresh(refreshTokenCookie.resolve(httpRequest, bodyToken), httpResponse);
     }
 
-    private SignViews.Envelope<SignViews.Token> refresh(String refreshToken)
+    private SignViews.Envelope<SignViews.Token> refresh(String refreshToken,
+                                                        HttpServletResponse response)
             throws ParseException {
         if (!refreshTokenService.validateJwtToken(refreshToken)) {
+            refreshTokenCookie.clear(response);
             throw new ResponseStatusException(HttpStatus.UNAUTHORIZED, "Refresh token is invalid");
         }
         String sessionId = refreshTokenService.resolveSessionId(refreshToken);
         if (sessionId == null || sessionId.isBlank()) {
+            refreshTokenCookie.clear(response);
             throw new ResponseStatusException(HttpStatus.UNAUTHORIZED, "Refresh token is invalid");
         }
         Session session = sessionManager.refresh(sessionId);
         if (session == null) {
+            refreshTokenCookie.clear(response);
             throw new ResponseStatusException(HttpStatus.UNAUTHORIZED, "Session has expired");
         }
         String nextRefreshToken;
@@ -198,6 +211,7 @@ public class SignController {
                     refreshToken, session.getAuthentication());
         } catch (RefreshTokenReuseException e) {
             terminate(sessionId);
+            refreshTokenCookie.clear(response);
             throw new ResponseStatusException(HttpStatus.UNAUTHORIZED, "Refresh token reuse detected");
         }
         AuthJwt token = authTokenService.genAuthJwt(

@@ -108,6 +108,57 @@ export interface BrainIdAxiosOptions {
   withCredentials?: boolean;
 }
 
+const CSRF_COOKIE_NAME = "XSRF-TOKEN";
+const CSRF_HEADER_NAME = "X-XSRF-TOKEN";
+const CSRF_TOKEN_PATH = "/apis/brainid.tolim.cn/v1alpha1/uc/csrf";
+const CSRF_METHODS = new Set(["post", "put", "patch", "delete"]);
+
+const csrfAxios = axios.create();
+
+let csrfTokenRequest: Promise<string | null> | null = null;
+
+function readCsrfCookie(): string | null {
+  if (typeof document === "undefined") {
+    return null;
+  }
+  let cookies: string;
+  try {
+    cookies = document.cookie;
+  } catch {
+    return null;
+  }
+  for (const cookie of cookies.split(";")) {
+    const separator = cookie.indexOf("=");
+    if (separator < 0 || cookie.slice(0, separator).trim() !== CSRF_COOKIE_NAME) {
+      continue;
+    }
+    const value = cookie.slice(separator + 1).trim();
+    return value || null;
+  }
+  return null;
+}
+
+function isSameOriginRequest(baseUrl: string): boolean {
+  try {
+    return new URL(baseUrl, document.location.href).origin === document.location.origin;
+  } catch {
+    return false;
+  }
+}
+
+function loadCsrfToken(): Promise<string | null> {
+  if (csrfTokenRequest === null) {
+    csrfTokenRequest = csrfAxios
+      .get(CSRF_TOKEN_PATH)
+      .catch(() => undefined)
+      .then(() => readCsrfCookie())
+      .finally(() => {
+        csrfTokenRequest = null;
+      });
+  }
+  return csrfTokenRequest;
+}
+
 export function createBrainIdAxiosInstance(options: BrainIdAxiosOptions = {}): AxiosInstance {
   const instance = axios.create({
     baseURL: options.baseUrl ?? "",
@@ -126,6 +177,23 @@ export function createBrainIdAxiosInstance(options: BrainIdAxiosOptions = {}): A
       return config;
     });
   }
+  instance.interceptors.request.use(async (config) => {
+    if (typeof document === "undefined") {
+      return config;
+    }
+    const method = (config.method ?? "get").toLowerCase();
+    if (!CSRF_METHODS.has(method) || !config.url || !config.url.startsWith("/apis/")) {
+      return config;
+    }
+    if (!isSameOriginRequest(config.baseURL ?? "")) {
+      return config;
+    }
+    const token = readCsrfCookie() ?? (await loadCsrfToken());
+    if (token) {
+      config.headers.set(CSRF_HEADER_NAME, token);
+    }
+    return config;
+  });
   return instance;
 }
 

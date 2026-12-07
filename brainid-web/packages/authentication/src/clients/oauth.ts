@@ -6,7 +6,7 @@ import {
   QrCodeLoginApi,
   SocialLoginApi
 } from '@brainid/api-client';
-import type { PasswordResetConfirm, Ticket } from '@brainid/api-client';
+import type { PasswordResetConfirm, RefreshTokenRequest, Ticket } from '@brainid/api-client';
 
 import { toSession, unwrap } from '../core/envelope';
 import { TokenRefreshError } from '../core/errors';
@@ -28,8 +28,10 @@ import type {
   UserInfo
 } from '../core/types';
 
+const COOKIE_REFRESH_REQUEST: RefreshTokenRequest = { refreshToken: '' };
+
 export function createOAuthAuthenticationClient(options: AuthenticationClientOptions = {}) {
-  const store = new TokenStore(options.storage);
+  const store = new TokenStore();
   const http = createAuthenticationHttpClient(options, store);
   const loginApi = new LoginApi(undefined, http.defaults.baseURL ?? '', http);
   const captchaApi = new CaptchaApi(undefined, http.defaults.baseURL ?? '', http);
@@ -175,13 +177,13 @@ export function createOAuthAuthenticationClient(options: AuthenticationClientOpt
     if (refreshPromise) {
       return refreshPromise;
     }
-    const refreshToken = store.refreshToken;
-    if (!refreshToken) {
-      throw new TokenRefreshError('No refresh token is available');
-    }
     refreshPromise = (async () => {
       try {
-        return persist(unwrap((await loginApi.signRefreshPost({ refreshToken })).data));
+        return persist(
+          unwrap(
+            (await loginApi.signRefreshPost({ refreshTokenRequest: COOKIE_REFRESH_REQUEST })).data
+          )
+        );
       } catch (error) {
         store.clear();
         throw error instanceof TokenRefreshError
@@ -195,6 +197,18 @@ export function createOAuthAuthenticationClient(options: AuthenticationClientOpt
       refreshPromise = null;
     });
     return refreshPromise;
+  }
+
+  async function restore(): Promise<BrainIdSession | null> {
+    const current = store.current;
+    if (current && !store.isExpired()) {
+      return current;
+    }
+    try {
+      return await refresh();
+    } catch {
+      return null;
+    }
   }
 
   return {
@@ -220,6 +234,7 @@ export function createOAuthAuthenticationClient(options: AuthenticationClientOpt
     decideDevice,
     logout,
     refresh,
+    restore,
     session: () => store.current,
     accessToken: () => store.accessToken,
     isAuthenticated: () => store.current !== null,

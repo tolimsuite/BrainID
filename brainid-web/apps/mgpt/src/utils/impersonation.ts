@@ -2,7 +2,7 @@ import type { BrainIdSession } from '@brainid/authentication';
 import { createBrainIdAxiosInstance } from '@brainid/api-client';
 
 import { API_PREFIX } from './api-path';
-import { MGPT_SESSION_KEY } from './session-storage';
+import { authClient } from './client';
 
 export const IMPERSONATION_CONSUME_PATH = `${API_PREFIX}/impersonation/consume`;
 
@@ -45,5 +45,5 @@ export async function consumeImpersonationTicket(
 }
 
 export function storeImpersonationSession(session: BrainIdSession): void {
-  sessionStorage.setItem(MGPT_SESSION_KEY, JSON.stringify(session));
+  authClient.setSession(session);
 }

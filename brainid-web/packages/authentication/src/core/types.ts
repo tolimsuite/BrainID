@@ -46,7 +46,6 @@ export interface BrainIdUser {
 
 export interface BrainIdSession {
   accessToken: string;
-  refreshToken?: string;
   ticket?: string;
   type: string;
   expiresAt: number;
@@ -57,15 +56,8 @@ export interface BrainIdSession {
   user: BrainIdUser;
 }
 
-export interface SessionStorageAdapter {
-  read(): BrainIdSession | null;
-  write(session: BrainIdSession): void;
-  clear(): void;
-}
-
 export interface AuthenticationClientOptions {
   baseUrl?: string;
   axiosInstance?: AxiosInstance;
-  storage?: SessionStorageAdapter;
   withCredentials?: boolean;
 }
