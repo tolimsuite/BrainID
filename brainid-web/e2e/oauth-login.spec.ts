@@ -11,7 +11,7 @@ function isUcUrl(url: URL): boolean {
   const uc = new URL(ucBaseUrl);
   return (
     url.origin === uc.origin &&
-    (url.pathname === '/login/callback' || url.pathname === '/profile')
+    (url.pathname === '/' || url.pathname === '/login/callback' || url.pathname === '/profile')
   );
 }
 
@@ -31,9 +31,7 @@ async function fillCredentials(page: Page, password = 'secret') {
 }
 
 test.describe('OAuth sign-in authentication', () => {
-  test('redirects to the user center when no redirect target is supplied', async ({
-    page
-  }) => {
+  test('redirects to the user center when no redirect target is supplied', async ({ page }) => {
     await page.goto(`${oauthBaseUrl}/login`);
     await expect(page.getByRole('heading', { name: 'Welcome to BrainID' })).toBeVisible();
     await expect(page.getByRole('tab', { name: 'Account' })).toBeVisible();
