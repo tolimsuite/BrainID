@@ -54,6 +54,10 @@ import type { EnvelopeToken } from '../models';
 // @ts-ignore
 import type { EnvelopeVoid } from '../models';
 // @ts-ignore
+import type { FaceStreamVerificationView } from '../models';
+// @ts-ignore
+import type { FaceStreamVerifyRequest } from '../models';
+// @ts-ignore
 import type { FaceVerificationView } from '../models';
 // @ts-ignore
 import type { FaceVerifyRequest } from '../models';
@@ -3618,6 +3622,41 @@ export const DefaultApiAxiosParamCreator = function (configuration?: Configurati
         },
         /**
          *
+         * @summary 连续多帧人脸识别登录
+         * @param {FaceStreamVerifyRequest} faceStreamVerifyRequest
+         * @param {*} [options] Override http request option.
+         * @throws {RequiredError}
+         */
+        signFaceVerifyStream: async (faceStreamVerifyRequest: FaceStreamVerifyRequest, options: RawAxiosRequestConfig = {}): Promise<RequestArgs> => {
+            // verify required parameter 'faceStreamVerifyRequest' is not null or undefined
+            assertParamExists('signFaceVerifyStream', 'faceStreamVerifyRequest', faceStreamVerifyRequest)
+            const localVarPath = `/apis/brainid.tolim.cn/v1alpha1/sign/face/verify/stream`;
+            // use dummy base URL string because the URL constructor only accepts absolute URLs.
+            const localVarUrlObj = new URL(localVarPath, DUMMY_BASE_URL);
+            let baseOptions;
+            if (configuration) {
+                baseOptions = configuration.baseOptions;
+            }
+
+            const localVarRequestOptions = { method: 'POST', ...baseOptions, ...options};
+            const localVarHeaderParameter = {} as any;
+            const localVarQueryParameter = {} as any;
+
+            localVarHeaderParameter['Content-Type'] = 'application/json';
+            localVarHeaderParameter['Accept'] = '*/*';
+
+            setSearchParams(localVarUrlObj, localVarQueryParameter);
+            let headersFromBaseOptions = baseOptions && baseOptions.headers ? baseOptions.headers : {};
+            localVarRequestOptions.headers = {...localVarHeaderParameter, ...headersFromBaseOptions, ...options.headers};
+            localVarRequestOptions.data = serializeDataIfNeeded(faceStreamVerifyRequest, localVarRequestOptions, configuration)
+
+            return {
+                url: toPathString(localVarUrlObj),
+                options: localVarRequestOptions,
+            };
+        },
+        /**
+         *
          * @summary 提交隐私数据主体请求
          * @param {UserInfo} currentUser
          * @param {CreateRequest} createRequest
@@ -4865,6 +4904,19 @@ export const DefaultApiFp = function(configuration?: Configuration) {
         },
         /**
          *
+         * @summary 连续多帧人脸识别登录
+         * @param {FaceStreamVerifyRequest} faceStreamVerifyRequest
+         * @param {*} [options] Override http request option.
+         * @throws {RequiredError}
+         */
+        async signFaceVerifyStream(faceStreamVerifyRequest: FaceStreamVerifyRequest, options?: RawAxiosRequestConfig): Promise<(axios?: AxiosInstance, basePath?: string) => AxiosPromise<FaceStreamVerificationView>> {
+            const localVarAxiosArgs = await localVarAxiosParamCreator.signFaceVerifyStream(faceStreamVerifyRequest, options);
+            const localVarOperationServerIndex = configuration?.serverIndex ?? 0;
+            const localVarOperationServerBasePath = operationServerMap['DefaultApi.signFaceVerifyStream']?.[localVarOperationServerIndex]?.url;
+            return (axios, basePath) => createRequestFunction(localVarAxiosArgs, globalAxios, BASE_PATH, configuration)(axios, localVarOperationServerBasePath || basePath);
+        },
+        /**
+         *
          * @summary 提交隐私数据主体请求
          * @param {UserInfo} currentUser
          * @param {CreateRequest} createRequest
@@ -5655,6 +5707,16 @@ export const DefaultApiFactory = function (configuration?: Configuration, basePa
         },
         /**
          *
+         * @summary 连续多帧人脸识别登录
+         * @param {DefaultApiSignFaceVerifyStreamRequest} requestParameters Request parameters.
+         * @param {*} [options] Override http request option.
+         * @throws {RequiredError}
+         */
+        signFaceVerifyStream(requestParameters: DefaultApiSignFaceVerifyStreamRequest, options?: RawAxiosRequestConfig): AxiosPromise<FaceStreamVerificationView> {
+            return localVarFp.signFaceVerifyStream(requestParameters.faceStreamVerifyRequest, options).then((request) => request(axios, basePath));
+        },
+        /**
+         *
          * @summary 提交隐私数据主体请求
          * @param {DefaultApiUcPrivacyCreateRequest} requestParameters Request parameters.
          * @param {*} [options] Override http request option.
@@ -6322,6 +6384,13 @@ export interface DefaultApiSignBrandingRequest {
  */
 export interface DefaultApiSignFaceVerifyRequest {
     readonly faceVerifyRequest: FaceVerifyRequest
+}
+
+/**
+ * Request parameters for signFaceVerifyStream operation in DefaultApi.
+ */
+export interface DefaultApiSignFaceVerifyStreamRequest {
+    readonly faceStreamVerifyRequest: FaceStreamVerifyRequest
 }
 
 /**
@@ -7163,6 +7232,17 @@ export class DefaultApi extends BaseAPI {
      */
     public signFaceVerify(requestParameters: DefaultApiSignFaceVerifyRequest, options?: RawAxiosRequestConfig) {
         return DefaultApiFp(this.configuration).signFaceVerify(requestParameters.faceVerifyRequest, options).then((request) => request(this.axios, this.basePath));
+    }
+
+    /**
+     *
+     * @summary 连续多帧人脸识别登录
+     * @param {DefaultApiSignFaceVerifyStreamRequest} requestParameters Request parameters.
+     * @param {*} [options] Override http request option.
+     * @throws {RequiredError}
+     */
+    public signFaceVerifyStream(requestParameters: DefaultApiSignFaceVerifyStreamRequest, options?: RawAxiosRequestConfig) {
+        return DefaultApiFp(this.configuration).signFaceVerifyStream(requestParameters.faceStreamVerifyRequest, options).then((request) => request(this.axios, this.basePath));
     }
 
     /**

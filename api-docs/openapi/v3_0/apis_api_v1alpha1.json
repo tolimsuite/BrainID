@@ -19295,6 +19295,37 @@
         ]
       }
     },
+    "/apis/brainid.tolim.cn/v1alpha1/sign/face/verify/stream" : {
+      "post" : {
+        "operationId" : "signFaceVerifyStream",
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/FaceStreamVerifyRequest"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/FaceStreamVerificationView"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "summary" : "连续多帧人脸识别登录",
+        "tags" : [
+          "人脸识别登录"
+        ]
+      }
+    },
     "/apis/brainid.tolim.cn/v1alpha1/sign/federation/oidc/{id}/authorize" : {
       "get" : {
         "operationId" : "federationOidcAuthorize",
@@ -28833,6 +28864,54 @@
             "format" : "int64"
           }
         }
+      },
+      "FaceStreamVerificationView" : {
+        "type" : "object",
+        "properties" : {
+          "framesEvaluated" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "matched" : {
+            "type" : "boolean"
+          },
+          "message" : {
+            "type" : "string"
+          },
+          "score" : {
+            "type" : "number",
+            "format" : "double"
+          },
+          "subject" : {
+            "type" : "string"
+          },
+          "token" : {
+            "$ref" : "#/components/schemas/Token"
+          }
+        }
+      },
+      "FaceStreamVerifyRequest" : {
+        "type" : "object",
+        "properties" : {
+          "framesBase64" : {
+            "type" : "array",
+            "items" : {
+              "type" : "string",
+              "maxLength" : 2796204,
+              "minLength" : 0
+            },
+            "maxItems" : 5,
+            "minItems" : 0
+          },
+          "username" : {
+            "type" : "string",
+            "minLength" : 1
+          }
+        },
+        "required" : [
+          "framesBase64",
+          "username"
+        ]
       },
       "FaceVerificationView" : {
         "type" : "object",

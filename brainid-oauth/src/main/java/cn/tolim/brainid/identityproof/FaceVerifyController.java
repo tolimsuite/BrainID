@@ -26,4 +26,11 @@ public class FaceVerifyController {
             @Valid @RequestBody IdentityProofViews.FaceVerifyRequest request) {
         return faceVerificationService.verify(request);
     }
+
+    @Operation(summary = "连续多帧人脸识别登录", operationId = "signFaceVerifyStream")
+    @PostMapping("/verify/stream")
+    public IdentityProofViews.FaceStreamVerificationView verifyStream(
+            @Valid @RequestBody IdentityProofViews.FaceStreamVerifyRequest request) {
+        return faceVerificationService.verifyStream(request);
+    }
 }

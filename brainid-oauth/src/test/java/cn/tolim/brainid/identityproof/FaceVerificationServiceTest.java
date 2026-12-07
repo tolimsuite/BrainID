@@ -141,6 +141,78 @@ class FaceVerificationServiceTest {
     }
 
     @Test
+    void verifiesFramesContinuouslyAndStopsAtTheFirstMatch() {
+        UserInfo user = activeUser();
+        when(authenticationProvider.loadUserInfo("alice", "")).thenReturn(user);
+        when(provider.name()).thenReturn("stub");
+        when(provider.verify(any(FaceVerificationRequest.class))).thenReturn(
+                new FaceResult(false, 0.2d, "alice", "not yet"),
+                new FaceResult(false, 0.4d, "alice", "not yet"),
+                new FaceResult(true, 0.97d, "alice", "matched"));
+        UsernamePasswordAuthenticationToken ticket = ticket(user);
+        when(authenticationProvider.createOnlineTicket(any(LoginCredential.class), eq(user)))
+                .thenReturn(ticket);
+        AuthJwt authJwt = authJwt();
+        when(authTokenService.genAuthJwt(ticket)).thenReturn(authJwt);
+        SignViews.Token token = token();
+        when(signService.viewToken(authJwt, "org-1")).thenReturn(token);
+
+        IdentityProofViews.FaceStreamVerificationView result = service.verifyStream(
+                new IdentityProofViews.FaceStreamVerifyRequest("alice",
+                        List.of(encode("one"), encode("two"), encode("three"))));
+
+        assertThat(result.matched()).isTrue();
+        assertThat(result.framesEvaluated()).isEqualTo(3);
+        assertThat(result.token()).isSameAs(token);
+        verify(provider, org.mockito.Mockito.times(3))
+                .verify(any(FaceVerificationRequest.class));
+        ArgumentCaptor<IdentityVerification> recorded =
+                ArgumentCaptor.forClass(IdentityVerification.class);
+        verify(verificationStore).insert(recorded.capture());
+        assertThat(recorded.getValue().status()).isEqualTo(IdentityVerificationStatus.VERIFIED);
+        assertThat(recorded.getValue().score()).isEqualTo(0.97d);
+    }
+
+    @Test
+    void returnsAnUnmatchedStreamViewWithoutIssuingASession() {
+        UserInfo user = activeUser();
+        when(authenticationProvider.loadUserInfo("alice", "")).thenReturn(user);
+        when(provider.name()).thenReturn("stub");
+        when(provider.verify(any(FaceVerificationRequest.class))).thenReturn(
+                new FaceResult(false, 0.2d, "alice", "not yet"),
+                new FaceResult(false, 0.6d, "alice", "still not"));
+
+        IdentityProofViews.FaceStreamVerificationView result = service.verifyStream(
+                new IdentityProofViews.FaceStreamVerifyRequest("alice",
+                        List.of(encode("one"), encode("two"))));
+
+        assertThat(result.matched()).isFalse();
+        assertThat(result.score()).isEqualTo(0.6d);
+        assertThat(result.framesEvaluated()).isEqualTo(2);
+        assertThat(result.token()).isNull();
+        ArgumentCaptor<IdentityVerification> recorded =
+                ArgumentCaptor.forClass(IdentityVerification.class);
+        verify(verificationStore).insert(recorded.capture());
+        assertThat(recorded.getValue().status()).isEqualTo(IdentityVerificationStatus.FAILED);
+        verifyNoInteractions(authenticationRealm, authTokenService, signService,
+                loginCompletionService);
+    }
+
+    @Test
+    void rejectsAnOversizedStreamFrameBeforeLoadingTheUser() {
+        byte[] oversized = new byte[FaceVerificationProvider.MAX_IMAGE_BYTES + 1];
+        String imageBase64 = Base64.getEncoder().encodeToString(oversized);
+
+        assertThatThrownBy(() -> service.verifyStream(
+                new IdentityProofViews.FaceStreamVerifyRequest("alice",
+                        List.of(imageBase64))))
+                .isInstanceOfSatisfying(ValidationException.class,
+                        exception -> assertThat(exception.getCode())
+                                .isEqualTo("FACE_IMAGE_TOO_LARGE"));
+        verifyNoInteractions(authenticationProvider, provider, verificationStore);
+    }
+
+    @Test
     void rejectsALockedUserWithoutCallingTheProvider() {
         UserInfo user = activeUser();
         user.setIsLocked(ConstsStatus.LOCK);
