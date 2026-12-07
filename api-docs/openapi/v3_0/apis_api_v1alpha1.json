@@ -21275,6 +21275,22 @@
           },
           {
             "in" : "query",
+            "name" : "q",
+            "required" : false,
+            "schema" : {
+              "type" : "string"
+            }
+          },
+          {
+            "in" : "query",
+            "name" : "state",
+            "required" : false,
+            "schema" : {
+              "type" : "string"
+            }
+          },
+          {
+            "in" : "query",
             "name" : "currentUser",
             "required" : true,
             "schema" : {
@@ -21300,6 +21316,42 @@
           }
         ],
         "summary" : "当前用户设备列表",
+        "tags" : [
+          "UC个人中心"
+        ]
+      }
+    },
+    "/apis/brainid.tolim.cn/v1alpha1/uc/devices/revoke-all" : {
+      "post" : {
+        "operationId" : "ucDeviceRevokeAll",
+        "parameters" : [
+          {
+            "in" : "query",
+            "name" : "currentUser",
+            "required" : true,
+            "schema" : {
+              "$ref" : "#/components/schemas/UserInfo"
+            }
+          }
+        ],
+        "responses" : {
+          "200" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/RevokedDevices"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "security" : [
+          {
+            "bearerAuth" : [ ]
+          }
+        ],
+        "summary" : "撤销全部受信设备",
         "tags" : [
           "UC个人中心"
         ]
@@ -22161,6 +22213,22 @@
           },
           {
             "in" : "query",
+            "name" : "type",
+            "required" : false,
+            "schema" : {
+              "type" : "string"
+            }
+          },
+          {
+            "in" : "query",
+            "name" : "status",
+            "required" : false,
+            "schema" : {
+              "type" : "string"
+            }
+          },
+          {
+            "in" : "query",
             "name" : "currentUser",
             "required" : true,
             "schema" : {
@@ -22350,6 +22418,28 @@
       }
     },
     "/apis/brainid.tolim.cn/v1alpha1/uc/profile/avatar" : {
+      "delete" : {
+        "operationId" : "ucProfileAvatarDelete",
+        "parameters" : [
+          {
+            "in" : "query",
+            "name" : "currentUser",
+            "required" : true,
+            "schema" : {
+              "$ref" : "#/components/schemas/UserInfo"
+            }
+          }
+        ],
+        "responses" : {
+          "200" : {
+            "description" : "OK"
+          }
+        },
+        "summary" : "移除头像",
+        "tags" : [
+          "UC个人中心"
+        ]
+      },
       "put" : {
         "operationId" : "ucProfileAvatarUpdate",
         "parameters" : [
@@ -22385,6 +22475,170 @@
           }
         },
         "summary" : "更新头像",
+        "tags" : [
+          "UC个人中心"
+        ]
+      }
+    },
+    "/apis/brainid.tolim.cn/v1alpha1/uc/profile/email/change" : {
+      "post" : {
+        "operationId" : "ucProfileEmailChangeSend",
+        "parameters" : [
+          {
+            "in" : "query",
+            "name" : "currentUser",
+            "required" : true,
+            "schema" : {
+              "$ref" : "#/components/schemas/UserInfo"
+            }
+          }
+        ],
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/EmailChange"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ContactChallenge"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "summary" : "发送邮箱变更验证码",
+        "tags" : [
+          "UC个人中心"
+        ]
+      }
+    },
+    "/apis/brainid.tolim.cn/v1alpha1/uc/profile/email/change/confirm" : {
+      "post" : {
+        "operationId" : "ucProfileEmailChangeConfirm",
+        "parameters" : [
+          {
+            "in" : "query",
+            "name" : "currentUser",
+            "required" : true,
+            "schema" : {
+              "$ref" : "#/components/schemas/UserInfo"
+            }
+          }
+        ],
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/EmailChangeConfirm"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/Profile"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "summary" : "确认邮箱变更",
+        "tags" : [
+          "UC个人中心"
+        ]
+      }
+    },
+    "/apis/brainid.tolim.cn/v1alpha1/uc/profile/mobile/change" : {
+      "post" : {
+        "operationId" : "ucProfileMobileChangeSend",
+        "parameters" : [
+          {
+            "in" : "query",
+            "name" : "currentUser",
+            "required" : true,
+            "schema" : {
+              "$ref" : "#/components/schemas/UserInfo"
+            }
+          }
+        ],
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/MobileChange"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ContactChallenge"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "summary" : "发送手机号变更验证码",
+        "tags" : [
+          "UC个人中心"
+        ]
+      }
+    },
+    "/apis/brainid.tolim.cn/v1alpha1/uc/profile/mobile/change/confirm" : {
+      "post" : {
+        "operationId" : "ucProfileMobileChangeConfirm",
+        "parameters" : [
+          {
+            "in" : "query",
+            "name" : "currentUser",
+            "required" : true,
+            "schema" : {
+              "$ref" : "#/components/schemas/UserInfo"
+            }
+          }
+        ],
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/MobileChangeConfirm"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/Profile"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "summary" : "确认手机号变更",
         "tags" : [
           "UC个人中心"
         ]
@@ -22546,6 +22800,22 @@
               "type" : "integer",
               "format" : "int32",
               "default" : 20
+            }
+          },
+          {
+            "in" : "query",
+            "name" : "q",
+            "required" : false,
+            "schema" : {
+              "type" : "string"
+            }
+          },
+          {
+            "in" : "query",
+            "name" : "status",
+            "required" : false,
+            "schema" : {
+              "type" : "string"
             }
           },
           {
@@ -27759,6 +28029,22 @@
           }
         }
       },
+      "ContactChallenge" : {
+        "type" : "object",
+        "properties" : {
+          "destination" : {
+            "type" : "string"
+          },
+          "expires" : {
+            "type" : "string",
+            "format" : "date-time"
+          },
+          "resendIntervalSeconds" : {
+            "type" : "integer",
+            "format" : "int32"
+          }
+        }
+      },
       "Create" : {
         "type" : "object",
         "properties" : {
@@ -28180,6 +28466,48 @@
             "type" : "string"
           }
         }
+      },
+      "EmailChange" : {
+        "type" : "object",
+        "properties" : {
+          "password" : {
+            "type" : "string",
+            "minLength" : 1
+          },
+          "value" : {
+            "type" : "string",
+            "maxLength" : 320,
+            "minLength" : 0
+          }
+        },
+        "required" : [
+          "password",
+          "value"
+        ]
+      },
+      "EmailChangeConfirm" : {
+        "type" : "object",
+        "properties" : {
+          "code" : {
+            "type" : "string",
+            "minLength" : 1,
+            "pattern" : "^\\d{6}$"
+          },
+          "password" : {
+            "type" : "string",
+            "minLength" : 1
+          },
+          "value" : {
+            "type" : "string",
+            "maxLength" : 320,
+            "minLength" : 0
+          }
+        },
+        "required" : [
+          "code",
+          "password",
+          "value"
+        ]
       },
       "EmailOtpVerification" : {
         "type" : "object",
@@ -30689,6 +31017,48 @@
             "type" : "string"
           }
         }
+      },
+      "MobileChange" : {
+        "type" : "object",
+        "properties" : {
+          "password" : {
+            "type" : "string",
+            "minLength" : 1
+          },
+          "value" : {
+            "type" : "string",
+            "maxLength" : 32,
+            "minLength" : 0
+          }
+        },
+        "required" : [
+          "password",
+          "value"
+        ]
+      },
+      "MobileChangeConfirm" : {
+        "type" : "object",
+        "properties" : {
+          "code" : {
+            "type" : "string",
+            "minLength" : 1,
+            "pattern" : "^\\d{6}$"
+          },
+          "password" : {
+            "type" : "string",
+            "minLength" : 1
+          },
+          "value" : {
+            "type" : "string",
+            "maxLength" : 32,
+            "minLength" : 0
+          }
+        },
+        "required" : [
+          "code",
+          "password",
+          "value"
+        ]
       },
       "OAuth2AccessToken" : {
         "type" : "object",
@@ -33786,6 +34156,9 @@
           "email" : {
             "type" : "string"
           },
+          "emailVerified" : {
+            "type" : "boolean"
+          },
           "familyName" : {
             "type" : "string"
           },
@@ -33798,6 +34171,9 @@
           "mobile" : {
             "type" : "string"
           },
+          "mobileVerified" : {
+            "type" : "boolean"
+          },
           "nickName" : {
             "type" : "string"
           },
@@ -33806,6 +34182,9 @@
           },
           "preferredLanguage" : {
             "type" : "string"
+          },
+          "smsAvailable" : {
+            "type" : "boolean"
           },
           "timeZone" : {
             "type" : "string"
@@ -34584,6 +34963,15 @@
           },
           "errorDescription" : {
             "type" : "string"
+          }
+        }
+      },
+      "RevokedDevices" : {
+        "type" : "object",
+        "properties" : {
+          "revoked" : {
+            "type" : "integer",
+            "format" : "int32"
           }
         }
       },

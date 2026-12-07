@@ -3772,10 +3772,12 @@ export const DefaultApiAxiosParamCreator = function (configuration?: Configurati
          * @param {UserInfo} currentUser
          * @param {number} [page]
          * @param {number} [size]
+         * @param {string} [type]
+         * @param {string} [status]
          * @param {*} [options] Override http request option.
          * @throws {RequiredError}
          */
-        ucPrivacyRequests: async (currentUser: UserInfo, page?: number, size?: number, options: RawAxiosRequestConfig = {}): Promise<RequestArgs> => {
+        ucPrivacyRequests: async (currentUser: UserInfo, page?: number, size?: number, type?: string, status?: string, options: RawAxiosRequestConfig = {}): Promise<RequestArgs> => {
             // verify required parameter 'currentUser' is not null or undefined
             assertParamExists('ucPrivacyRequests', 'currentUser', currentUser)
             const localVarPath = `/apis/brainid.tolim.cn/v1alpha1/uc/privacy/requests`;
@@ -3800,6 +3802,14 @@ export const DefaultApiAxiosParamCreator = function (configuration?: Configurati
 
             if (size !== undefined) {
                 localVarQueryParameter['size'] = size;
+            }
+
+            if (type !== undefined) {
+                localVarQueryParameter['type'] = type;
+            }
+
+            if (status !== undefined) {
+                localVarQueryParameter['status'] = status;
             }
 
             if (currentUser !== undefined) {
@@ -4900,11 +4910,13 @@ export const DefaultApiFp = function(configuration?: Configuration) {
          * @param {UserInfo} currentUser
          * @param {number} [page]
          * @param {number} [size]
+         * @param {string} [type]
+         * @param {string} [status]
          * @param {*} [options] Override http request option.
          * @throws {RequiredError}
          */
-        async ucPrivacyRequests(currentUser: UserInfo, page?: number, size?: number, options?: RawAxiosRequestConfig): Promise<(axios?: AxiosInstance, basePath?: string) => AxiosPromise<RequestPage>> {
-            const localVarAxiosArgs = await localVarAxiosParamCreator.ucPrivacyRequests(currentUser, page, size, options);
+        async ucPrivacyRequests(currentUser: UserInfo, page?: number, size?: number, type?: string, status?: string, options?: RawAxiosRequestConfig): Promise<(axios?: AxiosInstance, basePath?: string) => AxiosPromise<RequestPage>> {
+            const localVarAxiosArgs = await localVarAxiosParamCreator.ucPrivacyRequests(currentUser, page, size, type, status, options);
             const localVarOperationServerIndex = configuration?.serverIndex ?? 0;
             const localVarOperationServerBasePath = operationServerMap['DefaultApi.ucPrivacyRequests']?.[localVarOperationServerIndex]?.url;
             return (axios, basePath) => createRequestFunction(localVarAxiosArgs, globalAxios, BASE_PATH, configuration)(axios, localVarOperationServerBasePath || basePath);
@@ -5679,7 +5691,7 @@ export const DefaultApiFactory = function (configuration?: Configuration, basePa
          * @throws {RequiredError}
          */
         ucPrivacyRequests(requestParameters: DefaultApiUcPrivacyRequestsRequest, options?: RawAxiosRequestConfig): AxiosPromise<RequestPage> {
-            return localVarFp.ucPrivacyRequests(requestParameters.currentUser, requestParameters.page, requestParameters.size, options).then((request) => request(axios, basePath));
+            return localVarFp.ucPrivacyRequests(requestParameters.currentUser, requestParameters.page, requestParameters.size, requestParameters.type, requestParameters.status, options).then((request) => request(axios, basePath));
         },
     };
 };
@@ -6346,6 +6358,10 @@ export interface DefaultApiUcPrivacyRequestsRequest {
     readonly page?: number
 
     readonly size?: number
+
+    readonly type?: string
+
+    readonly status?: string
 }
 
 /**
@@ -7190,6 +7206,6 @@ export class DefaultApi extends BaseAPI {
      * @throws {RequiredError}
      */
     public ucPrivacyRequests(requestParameters: DefaultApiUcPrivacyRequestsRequest, options?: RawAxiosRequestConfig) {
-        return DefaultApiFp(this.configuration).ucPrivacyRequests(requestParameters.currentUser, requestParameters.page, requestParameters.size, options).then((request) => request(this.axios, this.basePath));
+        return DefaultApiFp(this.configuration).ucPrivacyRequests(requestParameters.currentUser, requestParameters.page, requestParameters.size, requestParameters.type, requestParameters.status, options).then((request) => request(this.axios, this.basePath));
     }
 }

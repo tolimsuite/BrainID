@@ -17,13 +17,16 @@
 export interface Profile {
     'displayName'?: string;
     'email'?: string;
+    'emailVerified'?: boolean;
     'familyName'?: string;
     'givenName'?: string;
     'locale'?: string;
     'mobile'?: string;
+    'mobileVerified'?: boolean;
     'nickName'?: string;
     'picture'?: string;
     'preferredLanguage'?: string;
+    'smsAvailable'?: boolean;
     'timeZone'?: string;
     'username'?: string;
     'webSite'?: string;
