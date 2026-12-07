@@ -40,6 +40,14 @@ public class SmsOtpAuthnService {
         this.redisOptTokenStore = redisOptTokenStore;
     }
 
+    public boolean isAvailable(String instId) {
+        try {
+            return getByInstId(instId) != null;
+        } catch (NotificationDeliveryException exception) {
+            return false;
+        }
+    }
+
     public AbstractOtpAuthn getByInstId(String instId) {
         AbstractOtpAuthn smsOtpAuthn = smsAuthnStore.getIfPresent(instId);
         if (smsOtpAuthn == null) {

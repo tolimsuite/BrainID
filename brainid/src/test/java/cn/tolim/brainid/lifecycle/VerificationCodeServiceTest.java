@@ -50,6 +50,21 @@ class VerificationCodeServiceTest {
     }
 
     @Test
+    void changeCodesAreOnlyAcceptedByTheChangeVerification() {
+        VerificationCodeService.IssuedCode issued = service.issueChange(
+                "inst-1", USER_ID, VerificationChannel.EMAIL, DESTINATION);
+
+        assertThatThrownBy(() -> service.verify(
+                USER_ID, VerificationChannel.EMAIL, DESTINATION, issued.code()))
+                .isInstanceOf(ValidationException.class)
+                .hasMessageContaining("invalid");
+
+        service.verifyChange(USER_ID, VerificationChannel.EMAIL, DESTINATION, issued.code());
+
+        assertThat(store.latest().consumed()).isTrue();
+    }
+
+    @Test
     void consumesTheCodeAfterTheFirstSuccessfulVerification() {
         VerificationCodeService.IssuedCode issued = service.issue(
                 "inst-1", USER_ID, VerificationChannel.EMAIL, DESTINATION);
@@ -143,6 +158,21 @@ class VerificationCodeServiceTest {
         service.verify(USER_ID, VerificationChannel.MOBILE, mobileCode.code());
     }
 
+    @Test
+    void verifiesOnlyTheCodeIssuedForTheRequestedDestination() {
+        VerificationCodeService.IssuedCode issued = service.issue(
+                "inst-1", USER_ID, VerificationChannel.EMAIL, DESTINATION);
+
+        assertThatThrownBy(() -> service.verify(USER_ID, VerificationChannel.EMAIL,
+                "other@example.com", issued.code()))
+                .isInstanceOf(ValidationException.class)
+                .hasMessageContaining("invalid");
+
+        service.verify(USER_ID, VerificationChannel.EMAIL, DESTINATION, issued.code());
+
+        assertThat(store.latest().consumed()).isTrue();
+    }
+
     private static VerificationCode copy(VerificationCode code, boolean consumed, int attempts) {
         return new VerificationCode(
                 code.id(),
@@ -212,6 +242,20 @@ class VerificationCodeServiceTest {
             return codes.values().stream()
                     .filter(code -> code.userId().equals(userId))
                     .filter(code -> code.type() == type)
+                    .filter(code -> code.purpose().equals(purpose))
+                    .filter(code -> !code.consumed())
+                    .reduce((first, second) -> second);
+        }
+
+        @Override
+        public Optional<VerificationCode> findLatestPending(String userId,
+                                                            VerificationChannel type,
+                                                            String destination,
+                                                            String purpose) {
+            return codes.values().stream()
+                    .filter(code -> code.userId().equals(userId))
+                    .filter(code -> code.type() == type)
+                    .filter(code -> code.destination().equals(destination))
                     .filter(code -> code.purpose().equals(purpose))
                     .filter(code -> !code.consumed())
                     .reduce((first, second) -> second);

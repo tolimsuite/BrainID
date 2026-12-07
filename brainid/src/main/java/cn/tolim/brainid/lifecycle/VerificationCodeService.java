@@ -10,15 +10,17 @@ import org.springframework.stereotype.Service;
 import java.time.Clock;
 import java.time.Instant;
 import java.time.temporal.ChronoUnit;
+import java.util.Optional;
 import java.util.UUID;
 
 @Service
 public class VerificationCodeService {
 
     static final String PURPOSE_VERIFY = "VERIFY";
+    static final String PURPOSE_CHANGE = "CHANGE";
     static final int CODE_TTL_MINUTES = 5;
     static final int MAX_ATTEMPTS = 5;
-    static final int RESEND_INTERVAL_SECONDS = 60;
+    public static final int RESEND_INTERVAL_SECONDS = 60;
 
     private static final int CODE_DIGITS = 6;
     private static final String SEND_SCOPE = "verification_code_send";
@@ -43,7 +45,18 @@ public class VerificationCodeService {
 
     public IssuedCode issue(String instId, String userId, VerificationChannel channel,
                             String destination) {
-        if (!otpRateLimiter.tryAcquire(SEND_SCOPE, userId + ":" + channel.name(), 1,
+        return issue(instId, userId, channel, destination, PURPOSE_VERIFY);
+    }
+
+    public IssuedCode issueChange(String instId, String userId, VerificationChannel channel,
+                                  String destination) {
+        return issue(instId, userId, channel, destination, PURPOSE_CHANGE);
+    }
+
+    private IssuedCode issue(String instId, String userId, VerificationChannel channel,
+                             String destination, String purpose) {
+        if (!otpRateLimiter.tryAcquire(SEND_SCOPE,
+                userId + ":" + channel.name() + ":" + purpose, 1,
                 RESEND_INTERVAL_SECONDS)) {
             throw new ValidationException("VERIFICATION_RATE_LIMITED",
                     "A verification code was sent recently, please wait before retrying");
@@ -59,7 +72,7 @@ public class VerificationCodeService {
                 channel,
                 destination,
                 passwordEncoder.encode(code),
-                PURPOSE_VERIFY,
+                purpose,
                 expires,
                 false,
                 0,
@@ -68,8 +81,21 @@ public class VerificationCodeService {
     }
 
     public void verify(String userId, VerificationChannel channel, String code) {
-        VerificationCode record = store.findLatestPending(userId, channel, PURPOSE_VERIFY)
-                .orElseThrow(VerificationCodeService::invalidCode);
+        accept(store.findLatestPending(userId, channel, PURPOSE_VERIFY), code);
+    }
+
+    public void verify(String userId, VerificationChannel channel, String destination,
+                       String code) {
+        accept(store.findLatestPending(userId, channel, destination, PURPOSE_VERIFY), code);
+    }
+
+    public void verifyChange(String userId, VerificationChannel channel, String destination,
+                             String code) {
+        accept(store.findLatestPending(userId, channel, destination, PURPOSE_CHANGE), code);
+    }
+
+    private void accept(Optional<VerificationCode> pending, String code) {
+        VerificationCode record = pending.orElseThrow(VerificationCodeService::invalidCode);
         if (!clock.instant().isBefore(record.expires())) {
             throw new ValidationException("VERIFICATION_CODE_EXPIRED",
                     "The verification code has expired");

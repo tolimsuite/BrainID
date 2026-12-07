@@ -163,6 +163,16 @@ public class UserInfoServiceImpl extends JpaServiceImpl<UserInfoMapper, UserInfo
     }
 
     @Override
+    public UserInfo findByEmailMobileAndInstId(String emailMobile, String instId) {
+        return getMapper().findByEmailMobileAndInstId(emailMobile, instId);
+    }
+
+    @Override
+    public boolean clearAvatar(String userId) {
+        return getMapper().clearAvatar(userId) > 0;
+    }
+
+    @Override
     public ChangePassword passwordEncoder(UserInfo userInfo) {
         ChangePassword changePassword = null;
         if (StringUtils.isNotBlank(userInfo.getPassword())) {
