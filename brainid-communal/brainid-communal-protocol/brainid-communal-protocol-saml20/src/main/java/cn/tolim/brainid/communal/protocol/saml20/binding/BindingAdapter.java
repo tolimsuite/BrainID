@@ -3,18 +3,18 @@ package cn.tolim.brainid.communal.protocol.saml20.binding;
 import cn.tolim.brainid.communal.data.apps.entity.AppsSAML20Details;
 import cn.tolim.brainid.communal.protocol.saml20.extract.ExtractBindingAdapter;
 import cn.tolim.brainid.communal.protocol.saml20.saml.AuthnRequestInfo;
-import org.opensaml.common.SignableSAMLObject;
-import org.opensaml.saml2.metadata.Endpoint;
-import org.opensaml.ws.message.encoder.MessageEncodingException;
-import org.opensaml.ws.security.SecurityPolicyResolver;
-import org.opensaml.xml.security.credential.Credential;
+import cn.tolim.brainid.communal.protocol.saml20.saml.SecurityPolicyDelegate;
+import org.opensaml.messaging.encoder.MessageEncodingException;
+import org.opensaml.saml.common.SignableSAMLObject;
+import org.opensaml.saml.saml2.metadata.Endpoint;
+import org.opensaml.security.credential.Credential;
 import org.springframework.web.servlet.ModelAndView;
 
 public interface BindingAdapter {
 
     public ModelAndView sendSAMLMessage(SignableSAMLObject samlMessage, Endpoint endpoint) throws MessageEncodingException;
 
-    public void setSecurityPolicyResolver(SecurityPolicyResolver securityPolicyResolver);
+    public void setSecurityPolicyResolver(SecurityPolicyDelegate securityPolicyResolver);
 
     public void setExtractBindingAdapter(ExtractBindingAdapter extractBindingAdapter);
 

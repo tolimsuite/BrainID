@@ -1,25 +1,21 @@
 package cn.tolim.brainid.communal.protocol.saml20.metadata;
 
 import cn.tolim.brainid.communal.crypto.cert.StringUtil;
-import org.opensaml.saml2.metadata.EntityDescriptor;
-import org.opensaml.saml2.metadata.impl.EntityDescriptorImpl;
-import org.opensaml.saml2.metadata.provider.DOMMetadataProvider;
-import org.opensaml.saml2.metadata.provider.FilesystemMetadataProvider;
-import org.opensaml.saml2.metadata.provider.MetadataProviderException;
-import org.opensaml.xml.Configuration;
-import org.opensaml.xml.ConfigurationException;
-import org.opensaml.xml.XMLObject;
-import org.opensaml.xml.io.Unmarshaller;
-import org.opensaml.xml.io.UnmarshallerFactory;
-import org.opensaml.xml.io.UnmarshallingException;
-import org.opensaml.xml.parse.BasicParserPool;
-import org.opensaml.xml.parse.XMLParserException;
+import cn.tolim.brainid.communal.protocol.saml20.saml.SamlBootstrap;
+import net.shibboleth.shared.xml.XMLParserException;
+import org.opensaml.core.xml.XMLObject;
+import org.opensaml.core.xml.config.XMLObjectProviderRegistrySupport;
+import org.opensaml.core.xml.io.Unmarshaller;
+import org.opensaml.core.xml.io.UnmarshallingException;
+import org.opensaml.core.xml.util.XMLObjectSupport;
+import org.opensaml.saml.saml2.metadata.EntityDescriptor;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
-import org.w3c.dom.Document;
 import org.w3c.dom.Element;
 
 import java.io.File;
+import java.io.FileInputStream;
+import java.io.IOException;
 import java.io.InputStream;
 
 public class MetadataDescriptorUtil {
@@ -28,12 +24,7 @@ public class MetadataDescriptorUtil {
     private static MetadataDescriptorUtil instance = null;
 
     public MetadataDescriptorUtil() {
-        try {
-            org.opensaml.DefaultBootstrap.bootstrap();
-        } catch (ConfigurationException e) {
-            logger.error("Unable to initialize OpenSAML", e);
-            throw new IllegalStateException("Unable to initialize OpenSAML", e);
-        }
+        SamlBootstrap.initialize();
     }
 
     public static synchronized MetadataDescriptorUtil getInstance() {
@@ -46,40 +37,21 @@ public class MetadataDescriptorUtil {
 
     public EntityDescriptor getEntityDescriptor(File file)
             throws Exception {
-        try {
-            FilesystemMetadataProvider filesystemMetadataProvider = new FilesystemMetadataProvider(
-                    file);
-            filesystemMetadataProvider.setRequireValidMetadata(true);
-            filesystemMetadataProvider.setParserPool(new BasicParserPool());
-            filesystemMetadataProvider.initialize();
-            EntityDescriptor entityDescriptor = (EntityDescriptorImpl) filesystemMetadataProvider.getMetadata();
-            return entityDescriptor;
-        } catch (MetadataProviderException e) {
+        try (InputStream inputStream = new FileInputStream(file)) {
+            return getEntityDescriptor(inputStream);
+        } catch (IOException e) {
             logger.error("元数据解析出错", e);
             throw new Exception("元数据文件解析出错", e);
         }
-
     }
 
     public EntityDescriptor getEntityDescriptor(InputStream inputStream)
             throws Exception {
-        BasicParserPool basicParserPool = new BasicParserPool();
-        basicParserPool.setNamespaceAware(true);
         try {
-            Document inMetadataDoc = basicParserPool.parse(inputStream);
-            Element metadataRoot = inMetadataDoc.getDocumentElement();
-
-            UnmarshallerFactory unmarshallerFactory = Configuration.getUnmarshallerFactory();
-            Unmarshaller unmarshaller = unmarshallerFactory.getUnmarshaller(metadataRoot);
-
-            XMLObject xMLObject = unmarshaller.unmarshall(metadataRoot);
-
-            EntityDescriptor entityDescriptor = (EntityDescriptorImpl) xMLObject;
-            return entityDescriptor;
-        } catch (XMLParserException e) {
-            logger.error("元数据解析出错", e);
-            throw new Exception("元数据文件解析出错", e);
-        } catch (UnmarshallingException e) {
+            XMLObject xmlObject = XMLObjectSupport.unmarshallFromInputStream(
+                    XMLObjectProviderRegistrySupport.getParserPool(), inputStream);
+            return requireEntityDescriptor(xmlObject);
+        } catch (XMLParserException | UnmarshallingException e) {
             logger.error("元数据解析出错", e);
             throw new Exception("元数据文件解析出错", e);
         }
@@ -95,17 +67,24 @@ public class MetadataDescriptorUtil {
     public EntityDescriptor getEntityDescriptor(Element elementMetadata)
             throws Exception {
         try {
-            DOMMetadataProvider dOMMetadataProvider = new DOMMetadataProvider(elementMetadata);
-            dOMMetadataProvider.setRequireValidMetadata(true);
-            dOMMetadataProvider.setParserPool(new BasicParserPool());
-            dOMMetadataProvider.initialize();
-            EntityDescriptor entityDescriptor = (EntityDescriptorImpl) dOMMetadataProvider.getMetadata();
-            return entityDescriptor;
-        } catch (MetadataProviderException e) {
+            Unmarshaller unmarshaller = XMLObjectProviderRegistrySupport.getUnmarshallerFactory()
+                    .getUnmarshaller(elementMetadata);
+            if (unmarshaller == null) {
+                throw new Exception("Metadata root element is not supported");
+            }
+            return requireEntityDescriptor(unmarshaller.unmarshall(elementMetadata));
+        } catch (UnmarshallingException e) {
             logger.error("元数据解析出错", e);
             throw new Exception("元数据解析出错", e);
         }
 
+    }
+
+    private static EntityDescriptor requireEntityDescriptor(XMLObject xmlObject) throws Exception {
+        if (!(xmlObject instanceof EntityDescriptor entityDescriptor)) {
+            throw new Exception("Metadata root element is not an entity descriptor");
+        }
+        return entityDescriptor;
     }
 
 }

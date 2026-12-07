@@ -1,7 +1,7 @@
 package cn.tolim.brainid.communal.protocol.saml20.saml;
 
 import org.junit.jupiter.api.Test;
-import org.opensaml.xml.signature.SignatureConstants;
+import org.opensaml.xmlsec.signature.support.SignatureConstants;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;

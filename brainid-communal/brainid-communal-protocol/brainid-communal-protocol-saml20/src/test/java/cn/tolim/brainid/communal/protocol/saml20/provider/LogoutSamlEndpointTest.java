@@ -5,15 +5,14 @@ import cn.tolim.brainid.communal.data.apps.entity.AppsSAML20Details;
 import cn.tolim.brainid.communal.data.apps.service.AppsSaml20DetailsService;
 import cn.tolim.brainid.communal.data.jpa.query.Query;
 import cn.tolim.brainid.communal.protocol.saml20.extract.ExtractRedirectBindingAdapter;
-import cn.tolim.brainid.communal.protocol.saml20.xml.SAML2ValidatorSuite;
 import jakarta.servlet.http.HttpServletRequest;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
-import org.opensaml.common.binding.BasicSAMLMessageContext;
-import org.opensaml.common.binding.SAMLMessageContext;
-import org.opensaml.saml2.core.Issuer;
-import org.opensaml.saml2.core.LogoutRequest;
-import org.opensaml.xml.security.SecurityException;
+import org.opensaml.messaging.context.MessageContext;
+import org.opensaml.saml.common.messaging.context.SAMLPeerEntityContext;
+import org.opensaml.saml.saml2.core.Issuer;
+import org.opensaml.saml.saml2.core.LogoutRequest;
+import org.opensaml.security.SecurityException;
 import org.springframework.http.HttpStatus;
 import org.springframework.mock.web.MockHttpServletRequest;
 import org.springframework.mock.web.MockHttpServletResponse;
@@ -36,7 +35,6 @@ class LogoutSamlEndpointTest {
 
     private AppsSAML20Details saml20Details;
     private AppsSaml20DetailsService saml20DetailsService;
-    private SAML2ValidatorSuite validatorSuite;
     private LogoutRequest logoutRequest;
 
     @BeforeEach
@@ -54,7 +52,6 @@ class LogoutSamlEndpointTest {
         when(logoutRequest.getID()).thenReturn("logout-1");
 
         saml20DetailsService = mock(AppsSaml20DetailsService.class);
-        validatorSuite = mock(SAML2ValidatorSuite.class);
     }
 
     @Test
@@ -114,7 +111,6 @@ class LogoutSamlEndpointTest {
         when(factory.redirectExtractor()).thenReturn(adapter);
         LogoutSamlEndpoint endpoint = new LogoutSamlEndpoint();
         endpoint.setBindingAdapterFactory(factory);
-        endpoint.setValidatorSuite(validatorSuite);
         endpoint.setSaml20DetailsService(saml20DetailsService);
         return endpoint;
     }
@@ -145,17 +141,18 @@ class LogoutSamlEndpointTest {
         }
 
         @Override
-        @SuppressWarnings("rawtypes")
-        public SAMLMessageContext extractSAMLMessageContext(HttpServletRequest request)
+        public MessageContext extractSAMLMessageContext(HttpServletRequest request)
                 throws SecurityException {
             extractCalls++;
             if (extractCalls == 2 && (!policyConfigured || saml20Detail == null)) {
                 throw new SecurityException("Redirect signature policy was not configured.");
             }
-            BasicSAMLMessageContext context = new BasicSAMLMessageContext();
-            context.setInboundSAMLMessage(logoutRequest);
-            context.setInboundMessageIssuer(issuer);
-            context.setInboundSAMLMessageAuthenticated(extractCalls == 2 && authenticated);
+            MessageContext context = new MessageContext();
+            context.setMessage(logoutRequest);
+            SAMLPeerEntityContext peerContext =
+                    context.ensureSubcontext(SAMLPeerEntityContext.class);
+            peerContext.setEntityId(issuer);
+            peerContext.setAuthenticated(extractCalls == 2 && authenticated);
             return context;
         }
 

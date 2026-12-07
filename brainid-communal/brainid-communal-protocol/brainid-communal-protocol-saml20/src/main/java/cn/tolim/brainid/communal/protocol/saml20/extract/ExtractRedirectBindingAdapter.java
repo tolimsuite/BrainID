@@ -1,26 +1,26 @@
 package cn.tolim.brainid.communal.protocol.saml20.extract;
 
+import cn.tolim.brainid.communal.protocol.saml20.saml.SecurityPolicyDelegate;
 import cn.tolim.brainid.communal.protocol.saml20.saml.TrustResolver;
-import org.opensaml.common.binding.decoding.SAMLMessageDecoder;
-import org.opensaml.ws.security.SecurityPolicyResolver;
-import org.opensaml.xml.security.credential.CredentialResolver;
+import net.shibboleth.shared.xml.ParserPool;
+import org.opensaml.messaging.decoder.servlet.BaseHttpServletRequestXMLMessageDecoder;
+import org.opensaml.saml.saml2.binding.decoding.impl.HTTPRedirectDeflateDecoder;
+import org.opensaml.security.credential.CredentialResolver;
 
 public class ExtractRedirectBindingAdapter extends ExtractPostBindingAdapter {
 
-    public ExtractRedirectBindingAdapter(SAMLMessageDecoder decoder) {
-        this.decoder = decoder;
+    public ExtractRedirectBindingAdapter(ParserPool parserPool) {
+        super(parserPool);
     }
 
-    public ExtractRedirectBindingAdapter(SAMLMessageDecoder decoder, String issuingEntityName) {
-        this.decoder = decoder;
-        this.issuingEntityName = issuingEntityName;
+    public ExtractRedirectBindingAdapter(ParserPool parserPool,
+                                         SecurityPolicyDelegate securityPolicyResolver) {
+        super(parserPool, securityPolicyResolver);
     }
 
-    public ExtractRedirectBindingAdapter(SAMLMessageDecoder decoder, String issuingEntityName, SecurityPolicyResolver securityPolicyResolver) {
-        this.decoder = decoder;
-        this.issuingEntityName = issuingEntityName;
-
-        this.securityPolicyResolver = securityPolicyResolver;
+    @Override
+    protected BaseHttpServletRequestXMLMessageDecoder newDecoder() {
+        return new HTTPRedirectDeflateDecoder();
     }
 
     @Override
@@ -33,10 +33,10 @@ public class ExtractRedirectBindingAdapter extends ExtractPostBindingAdapter {
                 keyStoreLoader.getKeystorePassword(),
                 credentialAlias,
                 keyStoreLoader.getKeystorePassword(),
-                issueInstantRule,
-                messageReplayRule,
+                issueInstantHandler,
+                replayHandler,
                 "Redirect");
-        credentialResolver = (CredentialResolver) trustResolver.getKeyStoreCredentialResolver();
+        credentialResolver = trustResolver.getKeyStoreCredentialResolver();
         this.securityPolicyResolver = trustResolver.getStaticSecurityPolicyResolver();
     }
 

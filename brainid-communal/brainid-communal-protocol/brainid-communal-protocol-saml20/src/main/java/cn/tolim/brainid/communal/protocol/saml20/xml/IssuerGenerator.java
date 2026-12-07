@@ -1,8 +1,8 @@
 package cn.tolim.brainid.communal.protocol.saml20.xml;
 
-import org.opensaml.saml2.core.Issuer;
-import org.opensaml.saml2.core.NameIDType;
-import org.opensaml.saml2.core.impl.IssuerBuilder;
+import org.opensaml.saml.saml2.core.Issuer;
+import org.opensaml.saml.saml2.core.NameIDType;
+import org.opensaml.saml.saml2.core.impl.IssuerBuilder;
 
 public class IssuerGenerator {
 

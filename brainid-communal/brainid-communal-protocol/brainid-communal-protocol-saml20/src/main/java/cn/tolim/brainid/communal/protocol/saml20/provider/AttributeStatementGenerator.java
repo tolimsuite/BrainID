@@ -6,15 +6,12 @@ import cn.tolim.brainid.communal.data.app.entity.ExtraAttrs;
 import cn.tolim.brainid.communal.data.apps.entity.AppsSAML20Details;
 import cn.tolim.brainid.communal.data.idm.entity.UserInfo;
 import cn.tolim.brainid.communal.synchronizer.core.ldap.activedirectory.ActiveDirectoryUser;
-import org.opensaml.Configuration;
-import org.opensaml.saml2.core.Attribute;
-import org.opensaml.saml2.core.AttributeStatement;
-import org.opensaml.saml2.core.AttributeValue;
-import org.opensaml.saml2.core.impl.AttributeBuilder;
-import org.opensaml.saml2.core.impl.AttributeStatementBuilder;
-import org.opensaml.xml.XMLObjectBuilderFactory;
-import org.opensaml.xml.schema.XSString;
-import org.opensaml.xml.schema.impl.XSStringBuilder;
+import org.opensaml.core.xml.schema.XSString;
+import org.opensaml.core.xml.schema.impl.XSStringBuilder;
+import org.opensaml.core.xml.util.XMLObjectSupport;
+import org.opensaml.saml.saml2.core.Attribute;
+import org.opensaml.saml.saml2.core.AttributeStatement;
+import org.opensaml.saml.saml2.core.AttributeValue;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.security.core.GrantedAuthority;
@@ -26,7 +23,6 @@ public class AttributeStatementGenerator {
     private static final Logger logger = LoggerFactory.getLogger(AttributeStatementGenerator.class);
     public static String COMMA = ",";
     public static String COMMA_ISO8859_1 = "#44;";
-    private final XMLObjectBuilderFactory builderFactory = Configuration.getBuilderFactory();
 
     public AttributeStatement generateAttributeStatement(
             AppsSAML20Details saml20Details,
@@ -43,8 +39,8 @@ public class AttributeStatementGenerator {
             HashMap<String, String> attributeMap,
             UserInfo userInfo) {
 
-        AttributeStatementBuilder attributeStatementBuilder = (AttributeStatementBuilder) builderFactory.getBuilder(AttributeStatement.DEFAULT_ELEMENT_NAME);
-        AttributeStatement attributeStatement = attributeStatementBuilder.buildObject();
+        AttributeStatement attributeStatement = (AttributeStatement) XMLObjectSupport.buildXMLObject(
+                AttributeStatement.DEFAULT_ELEMENT_NAME);
 
         Attribute attributeGrantedAuthority = builderGrantedAuthority(grantedAuthoritys);
         attributeStatement.getAttributes().add(attributeGrantedAuthority);
@@ -83,8 +79,7 @@ public class AttributeStatementGenerator {
     }
 
     public Attribute builderAttribute(String attributeName, String value, String nameFormat) {
-        AttributeBuilder attributeBuilder = (AttributeBuilder) builderFactory.getBuilder(Attribute.DEFAULT_ELEMENT_NAME);
-        Attribute attribute = attributeBuilder.buildObject();
+        Attribute attribute = (Attribute) XMLObjectSupport.buildXMLObject(Attribute.DEFAULT_ELEMENT_NAME);
         attribute.setName(attributeName);
 
         if (nameFormat == null || "".equals(nameFormat)) {
@@ -109,7 +104,8 @@ public class AttributeStatementGenerator {
     }
 
     public XSString builderAttributeValue(String value) {
-        XSString xsStringValue = new XSStringBuilder().buildObject(AttributeValue.DEFAULT_ELEMENT_NAME, XSString.TYPE_NAME);
+        XSString xsStringValue = new XSStringBuilder().buildObject(
+                AttributeValue.DEFAULT_ELEMENT_NAME, XSString.TYPE_NAME);
         xsStringValue.setValue(value);
         return xsStringValue;
     }

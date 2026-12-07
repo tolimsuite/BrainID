@@ -1,10 +1,10 @@
 package cn.tolim.brainid.communal.protocol.saml20.saml;
 
-import org.opensaml.Configuration;
-import org.opensaml.ws.security.SecurityPolicyException;
-import org.opensaml.xml.io.MarshallingException;
-import org.opensaml.xml.signature.Signature;
-import org.opensaml.xml.signature.SignatureConstants;
+import org.opensaml.core.xml.config.XMLObjectProviderRegistrySupport;
+import org.opensaml.core.xml.io.MarshallingException;
+import org.opensaml.security.SecurityException;
+import org.opensaml.xmlsec.signature.Signature;
+import org.opensaml.xmlsec.signature.support.SignatureConstants;
 import org.w3c.dom.Element;
 import org.w3c.dom.NamedNodeMap;
 import org.w3c.dom.Node;
@@ -77,9 +77,9 @@ public final class SignatureAlgorithmPolicy {
         return signatureAlgorithmUri(configuredAlgorithm);
     }
 
-    public static void validateInboundSignature(Signature signature) throws SecurityPolicyException {
+    public static void validateInboundSignature(Signature signature) throws SecurityException {
         if (signature == null) {
-            throw new SecurityPolicyException("SAML signature is missing.");
+            throw new SecurityException("SAML signature is missing.");
         }
         Element signatureElement = signatureElement(signature);
         String signatureAlgorithm = signature.getSignatureAlgorithm();
@@ -87,20 +87,20 @@ public final class SignatureAlgorithmPolicy {
             signatureAlgorithm = firstAlgorithm(signatureElement, "SignatureMethod");
         }
         if (!ALLOWED_SIGNATURE_URIS.contains(signatureAlgorithm)) {
-            throw new SecurityPolicyException("SAML signature algorithm is not allowed.");
+            throw new SecurityException("SAML signature algorithm is not allowed.");
         }
 
         NodeList digestMethods = signatureElement.getElementsByTagNameNS(
                 XMLDSIG_NAMESPACE, "DigestMethod");
         if (digestMethods.getLength() == 0) {
-            throw new SecurityPolicyException("SAML signature digest algorithm is missing.");
+            throw new SecurityException("SAML signature digest algorithm is missing.");
         }
         for (int index = 0; index < digestMethods.getLength(); index++) {
             Node digestMethod = digestMethods.item(index);
             NamedNodeMap attributes = digestMethod.getAttributes();
             Node algorithm = attributes == null ? null : attributes.getNamedItem(ALGORITHM_ATTRIBUTE);
             if (algorithm == null || !ALLOWED_DIGEST_URIS.contains(algorithm.getNodeValue())) {
-                throw new SecurityPolicyException("SAML signature digest algorithm is not allowed.");
+                throw new SecurityException("SAML signature digest algorithm is not allowed.");
             }
         }
     }
@@ -119,15 +119,16 @@ public final class SignatureAlgorithmPolicy {
         return allowed.get(normalized);
     }
 
-    private static Element signatureElement(Signature signature) throws SecurityPolicyException {
+    private static Element signatureElement(Signature signature) throws SecurityException {
         Element element = signature.getDOM();
         if (element != null) {
             return element;
         }
         try {
-            return Configuration.getMarshallerFactory().getMarshaller(signature).marshall(signature);
+            return XMLObjectProviderRegistrySupport.getMarshallerFactory()
+                    .getMarshaller(signature).marshall(signature);
         } catch (MarshallingException e) {
-            throw new SecurityPolicyException("SAML signature could not be inspected.", e);
+            throw new SecurityException("SAML signature could not be inspected.", e);
         }
     }
 

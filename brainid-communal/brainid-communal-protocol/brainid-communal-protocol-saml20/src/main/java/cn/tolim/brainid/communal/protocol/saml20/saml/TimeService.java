@@ -1,11 +1,11 @@
 package cn.tolim.brainid.communal.protocol.saml20.saml;
 
-import org.joda.time.DateTime;
+import java.time.Instant;
 
 public class TimeService {
 
-    public DateTime getCurrentDateTime() {
-        return new DateTime();
+    public Instant getCurrentDateTime() {
+        return Instant.now();
     }
 
 }

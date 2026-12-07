@@ -6,16 +6,16 @@ import cn.tolim.brainid.communal.data.idm.entity.UserInfo;
 import cn.tolim.brainid.communal.protocol.saml20.binding.PostBindingAdapter;
 import cn.tolim.brainid.communal.protocol.saml20.saml.IDService;
 import cn.tolim.brainid.communal.protocol.saml20.saml.TimeService;
+import net.shibboleth.shared.resolver.CriteriaSet;
+import net.shibboleth.shared.resolver.ResolverException;
+import net.shibboleth.shared.xml.SerializeSupport;
 import org.apache.commons.lang3.StringUtils;
-import org.opensaml.saml2.core.Assertion;
-import org.opensaml.xml.security.CriteriaSet;
-import org.opensaml.xml.security.SecurityException;
-import org.opensaml.xml.security.credential.Credential;
-import org.opensaml.xml.security.credential.KeyStoreCredentialResolver;
-import org.opensaml.xml.security.credential.UsageType;
-import org.opensaml.xml.security.criteria.EntityIDCriteria;
-import org.opensaml.xml.security.criteria.UsageCriteria;
-import org.opensaml.xml.util.XMLHelper;
+import org.opensaml.core.criterion.EntityIdCriterion;
+import org.opensaml.saml.saml2.core.Assertion;
+import org.opensaml.security.credential.Credential;
+import org.opensaml.security.credential.UsageType;
+import org.opensaml.security.credential.impl.KeyStoreCredentialResolver;
+import org.opensaml.security.criteria.UsageCriterion;
 
 import java.util.HashMap;
 import java.util.Map;
@@ -54,7 +54,7 @@ public final class Saml20AssertionIssuer {
 
     // The token is embedded into the WS-Federation response, where an XML declaration would be misplaced.
     private static String tokenXml(Assertion assertion) {
-        String xml = XMLHelper.nodeToString(assertion.getDOM());
+        String xml = SerializeSupport.nodeToString(assertion.getDOM());
         return xml.startsWith("<?xml")
                 ? xml.substring(xml.indexOf("?>") + 2)
                 : xml;
@@ -77,12 +77,12 @@ public final class Saml20AssertionIssuer {
                 store -> new KeyStoreCredentialResolver(store,
                         Map.of(alias, keyStoreLoader.getKeystorePassword())));
         CriteriaSet criteriaSet = new CriteriaSet();
-        criteriaSet.add(new EntityIDCriteria(alias));
-        criteriaSet.add(new UsageCriteria(UsageType.SIGNING));
+        criteriaSet.add(new EntityIdCriterion(alias));
+        criteriaSet.add(new UsageCriterion(UsageType.SIGNING));
         Credential credential;
         try {
             credential = credentialResolver.resolveSingle(criteriaSet);
-        } catch (SecurityException exception) {
+        } catch (ResolverException exception) {
             throw new IllegalStateException(
                     "Unable to resolve the SAML signing credential for alias " + alias, exception);
         }

@@ -9,16 +9,17 @@ import cn.tolim.brainid.communal.data.common.entity.WebContext;
 import cn.tolim.brainid.communal.protocol.saml20.binding.BindingAdapter;
 import cn.tolim.brainid.communal.protocol.saml20.extract.ExtractBindingAdapter;
 import cn.tolim.brainid.communal.protocol.saml20.saml.AuthnRequestInfo;
-import cn.tolim.brainid.communal.protocol.saml20.xml.SAML2ValidatorSuite;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
-import org.opensaml.common.binding.SAMLMessageContext;
-import org.opensaml.saml2.core.AuthnRequest;
-import org.opensaml.ws.message.decoder.MessageDecodingException;
-import org.opensaml.xml.security.SecurityException;
-import org.opensaml.xml.validation.ValidationException;
+import org.opensaml.messaging.context.MessageContext;
+import org.opensaml.messaging.decoder.MessageDecodingException;
+import org.opensaml.saml.common.binding.SAMLBindingSupport;
+import org.opensaml.saml.common.messaging.context.SAMLMessageInfoContext;
+import org.opensaml.saml.common.messaging.context.SAMLPeerEntityContext;
+import org.opensaml.saml.saml2.core.AuthnRequest;
+import org.opensaml.security.SecurityException;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -39,9 +40,6 @@ public class SingleSignOnEndpoint {
 
     @Autowired
     private SamlBindingAdapterFactory bindingAdapterFactory;
-
-    @Autowired
-    private SAML2ValidatorSuite validatorSuite;
 
     @Autowired
     private AppsSaml20DetailsService saml20DetailsService;
@@ -99,7 +97,6 @@ public class SingleSignOnEndpoint {
                 extractBindingAdapter.getKeyStoreLoader().getKeystoreType());
     }
 
-    @SuppressWarnings("rawtypes")
     public void extractSAMLMessage(ExtractBindingAdapter extractBindingAdapter,
                                    HttpServletRequest request) throws Exception {
         extractSAMLMessageBinding(extractBindingAdapter, request);
@@ -108,23 +105,24 @@ public class SingleSignOnEndpoint {
     private BindingAdapter extractSAMLMessageBinding(ExtractBindingAdapter extractBindingAdapter,
                                                      HttpServletRequest request) throws Exception {
 
-        SAMLMessageContext messageContext;
+        MessageContext messageContext;
         logger.debug("extract SAML Message .");
 
         try {
             messageContext = extractBindingAdapter.extractSAMLMessageContext(request);
             logger.debug("validate SAML AuthnRequest .");
-            AuthnRequest authnRequest = (AuthnRequest) messageContext.getInboundSAMLMessage();
+            AuthnRequest authnRequest = (AuthnRequest) messageContext.getMessage();
+            SAMLMessageInfoContext messageInfo =
+                    messageContext.ensureSubcontext(SAMLMessageInfoContext.class);
             logger.debug("AuthnRequest ProtocolBinding {}", authnRequest.getProtocolBinding());
-            logger.debug("InboundSAMLMessage Id {}", messageContext.getInboundSAMLMessageId());
+            logger.debug("InboundSAMLMessage Id {}", messageInfo.getMessageId());
             logger.debug("AuthnRequest AssertionConsumerServiceURL {}", authnRequest.getAssertionConsumerServiceURL());
-            logger.debug("InboundMessage Issuer {}", messageContext.getInboundMessageIssuer());
-            logger.debug("InboundSAMLMessage IssueInstant {}", messageContext.getInboundSAMLMessageIssueInstant());
-            logger.debug("InboundSAMLMessage RelayState {}", messageContext.getRelayState());
+            logger.debug("InboundMessage Issuer {}",
+                    messageContext.ensureSubcontext(SAMLPeerEntityContext.class).getEntityId());
+            logger.debug("InboundSAMLMessage IssueInstant {}", messageInfo.getMessageIssueInstant());
+            logger.debug("InboundSAMLMessage RelayState {}", SAMLBindingSupport.getRelayState(messageContext));
             logger.debug("AuthnRequest isPassive {}", authnRequest.isPassive());
             logger.debug("AuthnRequest ForceAuthn {}", authnRequest.isForceAuthn());
-
-            validatorSuite.validate(authnRequest);
 
             BindingAdapter bindingAdapter = bindingAdapterFactory.postBindingAdapter();
             logger.debug("Authz POST Binding is  use Post .");
@@ -146,14 +144,10 @@ public class SingleSignOnEndpoint {
             }
             return bindingAdapter;
 
-        } catch (MessageDecodingException | SecurityException | ValidationException e1) {
+        } catch (MessageDecodingException | SecurityException e1) {
             logger.error("Exception decoding SAML Message", e1);
             throw new SecurityException("SAML AuthnRequest validation failed.", e1);
         }
-    }
-
-    public void setValidatorSuite(SAML2ValidatorSuite validatorSuite) {
-        this.validatorSuite = validatorSuite;
     }
 
     public void setBindingAdapterFactory(SamlBindingAdapterFactory bindingAdapterFactory) {

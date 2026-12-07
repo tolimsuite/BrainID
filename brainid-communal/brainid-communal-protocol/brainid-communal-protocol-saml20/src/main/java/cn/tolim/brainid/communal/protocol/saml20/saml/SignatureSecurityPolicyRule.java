@@ -1,99 +1,107 @@
 package cn.tolim.brainid.communal.protocol.saml20.saml;
 
-import org.opensaml.Configuration;
-import org.opensaml.common.SignableSAMLObject;
-import org.opensaml.security.SAMLSignatureProfileValidator;
-import org.opensaml.ws.message.MessageContext;
-import org.opensaml.ws.security.SecurityPolicyException;
-import org.opensaml.ws.security.SecurityPolicyRule;
-import org.opensaml.xml.security.CriteriaSet;
-import org.opensaml.xml.security.SecurityException;
-import org.opensaml.xml.security.credential.CredentialResolver;
-import org.opensaml.xml.security.credential.UsageType;
-import org.opensaml.xml.security.criteria.EntityIDCriteria;
-import org.opensaml.xml.security.criteria.UsageCriteria;
-import org.opensaml.xml.security.keyinfo.KeyInfoCredentialResolver;
-import org.opensaml.xml.signature.SignatureTrustEngine;
-import org.opensaml.xml.signature.impl.ExplicitKeySignatureTrustEngine;
-import org.opensaml.xml.validation.ValidationException;
+import org.opensaml.core.criterion.EntityIdCriterion;
+import org.opensaml.messaging.context.MessageContext;
+import org.opensaml.messaging.handler.MessageHandler;
+import org.opensaml.messaging.handler.MessageHandlerException;
+import org.opensaml.saml.common.SignableSAMLObject;
+import org.opensaml.saml.common.messaging.context.SAMLPeerEntityContext;
+import org.opensaml.saml.security.impl.SAMLSignatureProfileValidator;
+import org.opensaml.security.SecurityException;
+import org.opensaml.security.credential.CredentialResolver;
+import org.opensaml.security.credential.UsageType;
+import org.opensaml.security.criteria.UsageCriterion;
+import org.opensaml.xmlsec.config.impl.DefaultSecurityConfigurationBootstrap;
+import org.opensaml.xmlsec.keyinfo.KeyInfoCredentialResolver;
+import org.opensaml.xmlsec.signature.support.SignatureException;
+import org.opensaml.xmlsec.signature.support.SignatureTrustEngine;
+import org.opensaml.xmlsec.signature.support.impl.ExplicitKeySignatureTrustEngine;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
-import org.springframework.beans.factory.InitializingBean;
 
-public class SignatureSecurityPolicyRule implements InitializingBean, SecurityPolicyRule {
+import net.shibboleth.shared.component.ComponentInitializationException;
+import net.shibboleth.shared.resolver.CriteriaSet;
+
+public class SignatureSecurityPolicyRule implements MessageHandler {
 
     private static final Logger logger = LoggerFactory.getLogger(SignatureSecurityPolicyRule.class);
 
     private final CredentialResolver credentialResolver;
     private final SAMLSignatureProfileValidator samlSignatureProfileValidator;
-    ExplicitKeySignatureTrustEngine trustEngine;
+    private SignatureTrustEngine trustEngine;
 
-    public SignatureSecurityPolicyRule(CredentialResolver credentialResolver, SAMLSignatureProfileValidator samlSignatureProfileValidator) {
+    public SignatureSecurityPolicyRule(CredentialResolver credentialResolver,
+                                       SAMLSignatureProfileValidator samlSignatureProfileValidator) {
         super();
         this.credentialResolver = credentialResolver;
         this.samlSignatureProfileValidator = samlSignatureProfileValidator;
+        loadTrustEngine();
     }
 
     @Override
-    public void afterPropertiesSet() throws Exception {
-
-        KeyInfoCredentialResolver keyInfoCredResolver =
-                Configuration.getGlobalSecurityConfiguration().getDefaultKeyInfoCredentialResolver();
-
-        trustEngine = new ExplicitKeySignatureTrustEngine(credentialResolver, keyInfoCredResolver);
+    public void initialize() throws ComponentInitializationException {
     }
 
-    public void loadTrustEngine() {
-        KeyInfoCredentialResolver keyInfoCredResolver =
-                Configuration.getGlobalSecurityConfiguration().getDefaultKeyInfoCredentialResolver();
+    @Override
+    public boolean isInitialized() {
+        return true;
+    }
 
+    public final void loadTrustEngine() {
+        KeyInfoCredentialResolver keyInfoCredResolver =
+                DefaultSecurityConfigurationBootstrap.buildBasicInlineKeyInfoCredentialResolver();
         trustEngine = new ExplicitKeySignatureTrustEngine(credentialResolver, keyInfoCredResolver);
     }
 
     @Override
-    public void evaluate(MessageContext messageContext) throws SecurityPolicyException {
-
+    public void invoke(MessageContext messageContext) throws MessageHandlerException {
         logger.debug("evaluating signature of {}", messageContext);
 
-        if (!(messageContext.getInboundMessage() instanceof SignableSAMLObject)) {
-            throw new SecurityPolicyException("Inbound Message is not a SignableSAMLObject");
+        if (!(messageContext.getMessage() instanceof SignableSAMLObject samlMessage)) {
+            throw new MessageHandlerException("Inbound Message is not a SignableSAMLObject");
         }
 
-        SignableSAMLObject samlMessage = (SignableSAMLObject) messageContext.getInboundMessage();
         if (!samlMessage.isSigned()) {
             logger.debug("evaluating signature POST NEED Signed,but some is not.");
-            throw new SecurityPolicyException("InboundMessage was not signed.");
+            throw new MessageHandlerException("InboundMessage was not signed.");
         }
 
-        SignatureAlgorithmPolicy.validateInboundSignature(samlMessage.getSignature());
+        try {
+            SignatureAlgorithmPolicy.validateInboundSignature(samlMessage.getSignature());
+            checkSignatureProfile(samlMessage);
+            checkMessageSignature(messageContext, samlMessage);
+        } catch (SecurityException e) {
+            throw new MessageHandlerException(e.getMessage(), e);
+        }
 
-        checkSignatureProfile(samlMessage);
-
-        checkMessageSignature(messageContext, samlMessage);
-
+        messageContext.ensureSubcontext(SAMLPeerEntityContext.class).setAuthenticated(true);
     }
 
-    private void checkMessageSignature(MessageContext messageContext, SignableSAMLObject samlMessage) throws SecurityPolicyException {
+    private void checkMessageSignature(MessageContext messageContext, SignableSAMLObject samlMessage)
+            throws SecurityException {
+        SAMLPeerEntityContext peerContext =
+                messageContext.ensureSubcontext(SAMLPeerEntityContext.class);
+        String issuer = peerContext.getEntityId();
+        logger.debug("Inbound issuer is {}", issuer);
         CriteriaSet criteriaSet = new CriteriaSet();
-        logger.debug("Inbound issuer is {}", messageContext.getInboundMessageIssuer());
-        criteriaSet.add(new EntityIDCriteria(messageContext.getInboundMessageIssuer()));
-        criteriaSet.add(new UsageCriteria(UsageType.SIGNING));
+        criteriaSet.add(new EntityIdCriterion(issuer));
+        criteriaSet.add(new UsageCriterion(UsageType.SIGNING));
 
         try {
             if (!trustEngine.validate(samlMessage.getSignature(), criteriaSet)) {
-                throw new SecurityPolicyException("Signature was either invalid or signing key could not be established as trusted");
+                throw new SecurityException(
+                        "Signature was either invalid or signing key could not be established as trusted");
             }
         } catch (SecurityException se) {
-            throw new SecurityPolicyException("Error evaluating the signature", se);
+            throw new SecurityException("Error evaluating the signature", se);
         }
     }
 
-    private void checkSignatureProfile(SignableSAMLObject samlMessage) throws SecurityPolicyException {
+    private void checkSignatureProfile(SignableSAMLObject samlMessage) throws SecurityException {
         try {
             samlSignatureProfileValidator.validate(samlMessage.getSignature());
-        } catch (ValidationException ve) {
-
-            throw new SecurityPolicyException("Signature did not conform to SAML Signature profile", ve);
+        } catch (SignatureException se) {
+            throw new SecurityException("Signature did not conform to SAML Signature profile", se);
         }
     }
 

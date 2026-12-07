@@ -1,14 +1,14 @@
 package cn.tolim.brainid.federation.saml;
 
 import cn.tolim.brainid.communal.core.api.ApiVersion;
-import org.opensaml.common.SAMLObject;
-import org.opensaml.common.binding.SAMLMessageContext;
-import org.opensaml.saml2.binding.encoding.HTTPRedirectDeflateEncoder;
-import org.opensaml.ws.message.encoder.MessageEncodingException;
-import org.opensaml.xml.parse.BasicParserPool;
+import net.shibboleth.shared.xml.ParserPool;
+import org.opensaml.messaging.context.MessageContext;
+import org.opensaml.messaging.encoder.MessageEncodingException;
+import org.opensaml.saml.common.SAMLObject;
+import org.opensaml.saml.saml2.binding.encoding.impl.HTTPRedirectDeflateEncoder;
 
 public record SamlFederationProtocol(
-        BasicParserPool parserPool,
+        ParserPool parserPool,
         HTTPRedirectSignEncoder redirectEncoder) {
 
     public static final String BASE_PATH = ApiVersion.PREFIX + "/sign/federation/saml";
@@ -27,12 +27,10 @@ public record SamlFederationProtocol(
 
     public static final class HTTPRedirectSignEncoder extends HTTPRedirectDeflateEncoder {
 
-        public <Inbound extends SAMLObject, Outbound extends SAMLObject,
-                NameIdentifier extends SAMLObject> String encode(
-                SAMLMessageContext<Inbound, Outbound, NameIdentifier> messageContext,
-                String endpointUrl) throws MessageEncodingException {
+        public String encode(MessageContext messageContext, String endpointUrl)
+                throws MessageEncodingException {
             return buildRedirectURL(messageContext, endpointUrl,
-                    deflateAndBase64Encode(messageContext.getOutboundSAMLMessage()));
+                    deflateAndBase64Encode((SAMLObject) messageContext.getMessage()));
         }
     }
 }

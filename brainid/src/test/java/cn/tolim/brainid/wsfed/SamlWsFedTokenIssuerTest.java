@@ -3,18 +3,19 @@ package cn.tolim.brainid.wsfed;
 import cn.tolim.brainid.communal.crypto.keystore.KeyStoreLoader;
 import cn.tolim.brainid.communal.data.common.entity.WebConstants;
 import cn.tolim.brainid.communal.data.idm.entity.UserInfo;
+import cn.tolim.brainid.communal.protocol.saml20.saml.SamlBootstrap;
+import net.shibboleth.shared.resolver.CriteriaSet;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.Test;
-import org.opensaml.Configuration;
-import org.opensaml.saml2.core.Assertion;
-import org.opensaml.xml.security.CriteriaSet;
-import org.opensaml.xml.security.credential.Credential;
-import org.opensaml.xml.security.credential.KeyStoreCredentialResolver;
-import org.opensaml.xml.security.credential.UsageType;
-import org.opensaml.xml.security.criteria.EntityIDCriteria;
-import org.opensaml.xml.security.criteria.UsageCriteria;
-import org.opensaml.xml.signature.SignatureValidator;
+import org.opensaml.core.xml.config.XMLObjectProviderRegistrySupport;
+import org.opensaml.core.criterion.EntityIdCriterion;
+import org.opensaml.saml.saml2.core.Assertion;
+import org.opensaml.security.credential.Credential;
+import org.opensaml.security.credential.UsageType;
+import org.opensaml.security.credential.impl.KeyStoreCredentialResolver;
+import org.opensaml.security.criteria.UsageCriterion;
+import org.opensaml.xmlsec.signature.support.SignatureValidator;
 import org.springframework.core.io.ClassPathResource;
 import org.springframework.mock.web.MockHttpServletRequest;
 import org.springframework.mock.web.MockHttpSession;
@@ -47,8 +48,8 @@ class SamlWsFedTokenIssuerTest {
     private static final String KEYSTORE_ALIAS = "test-idp";
 
     @BeforeAll
-    static void bootstrapOpenSaml() throws Exception {
-        org.opensaml.DefaultBootstrap.bootstrap();
+    static void bootstrapOpenSaml() {
+        SamlBootstrap.initialize();
     }
 
     @AfterEach
@@ -94,9 +95,9 @@ class SamlWsFedTokenIssuerTest {
 
         Element assertionElement = (Element) document.getElementsByTagNameNS(
                 "urn:oasis:names:tc:SAML:2.0:assertion", "Assertion").item(0);
-        Assertion assertion = (Assertion) Configuration.getUnmarshallerFactory()
+        Assertion assertion = (Assertion) XMLObjectProviderRegistrySupport.getUnmarshallerFactory()
                 .getUnmarshaller(assertionElement).unmarshall(assertionElement);
-        new SignatureValidator(signingCredential()).validate(assertion.getSignature());
+        SignatureValidator.validate(assertion.getSignature(), signingCredential());
     }
 
     @Test
@@ -136,8 +137,8 @@ class SamlWsFedTokenIssuerTest {
                 store -> new KeyStoreCredentialResolver(store,
                         Map.of(KEYSTORE_ALIAS, KEYSTORE_PASSWORD)));
         CriteriaSet criteriaSet = new CriteriaSet();
-        criteriaSet.add(new EntityIDCriteria(KEYSTORE_ALIAS));
-        criteriaSet.add(new UsageCriteria(UsageType.SIGNING));
+        criteriaSet.add(new EntityIdCriterion(KEYSTORE_ALIAS));
+        criteriaSet.add(new UsageCriterion(UsageType.SIGNING));
         return credentialResolver.resolveSingle(criteriaSet);
     }
 
