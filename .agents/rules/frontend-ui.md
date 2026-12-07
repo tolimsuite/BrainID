@@ -34,6 +34,24 @@ These rules apply to the frontend under `brainid-web`, including the shared UI p
   duplicate it per app.
 - Use `lucide-react` for icons.
 
+## App Page Modules
+
+- Organize each page feature under `brainid-web/apps/<app>/src/modules/<feature>/`:
+  - `index.tsx` is the page entry. Keep it to layout wiring, early-return states, and composing
+    module hooks and components. Do not put field markup, request handlers, or long effects in it.
+  - `components/` holds the feature UI, including stateful form and panel components.
+  - `hooks/` holds feature-private state, effects, and submit logic as `use-*` modules.
+  - `model.ts` holds the feature types, constants, and pure helpers.
+  - A subfeature that needs several files may keep its own directory with an `index.tsx` entry.
+- Keep route definitions in `src/routes`; page modules do not own router configuration.
+- Keep everything a module uses inside that module. Promote a component or hook to `src/components`
+  or `src/hooks` only when at least two modules use it. Do not import between sibling module
+  directories.
+- Only create `components/` or `hooks/` when they contain files; do not commit empty directories.
+- Keep the existing module `index.tsx` export name, such as `LoginPage`, so lazy routes keep
+  resolving `import('../../modules/<feature>')`.
+- Apply this layout when adding or restructuring a page module. Leave untouched modules unchanged.
+
 ## Styling
 
 - Author styles in SCSS only, starting from `packages/share-ui/src/styles/globals.scss`. Do not add
@@ -123,3 +141,4 @@ These rules apply to the frontend under `brainid-web`, including the shared UI p
   Tailwind transitions, and `prefers-reduced-motion` is honored.
 - Confirm charts use `EChart`, theme tokens, and no additional chart library.
 - Confirm transient messages use top-right toasts instead of inline banners.
+- Confirm new or restructured page modules follow the App Page Modules layout.
