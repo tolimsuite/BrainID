@@ -13,7 +13,6 @@ import {
 
 import { useI18n } from '../../../i18n';
 import { ucHomeUrl } from '../../../utils/uc';
-import { FormAlert } from '../../../components/form-alert';
 import { brandInputClass } from '../../../components/form-styles';
 import { captchaEnabled, type LoginTab } from '../model';
 import type { LoginFormController } from '../hooks/use-login-form';
@@ -36,7 +35,6 @@ export function LoginForm({ mode, options, form, captchaImage, onRefreshCaptcha 
     rememberMe,
     sendingCode,
     submitting,
-    formError,
     fieldError,
     codeCooldown,
     identifierRef,
@@ -47,7 +45,6 @@ export function LoginForm({ mode, options, form, captchaImage, onRefreshCaptcha 
     setOtpCode,
     setCaptcha,
     setRememberMe,
-    setFormError,
     setFieldError,
     sendMobileCode,
     handleSubmit
@@ -70,7 +67,6 @@ export function LoginForm({ mode, options, form, captchaImage, onRefreshCaptcha 
 
   return (
     <form noValidate onSubmit={handleSubmit}>
-      {formError ? <FormAlert message={formError} className="mb-4" /> : null}
       <FieldGroup>
         <Field>
           <FieldLabel htmlFor="identifier">{label}</FieldLabel>
@@ -84,7 +80,6 @@ export function LoginForm({ mode, options, form, captchaImage, onRefreshCaptcha 
             value={username}
             onChange={(event) => {
               setUsername(event.target.value);
-              setFormError('');
               if (fieldError?.field === 'identifier') {
                 setFieldError(null);
               }
@@ -114,7 +109,6 @@ export function LoginForm({ mode, options, form, captchaImage, onRefreshCaptcha 
                 value={otpCode}
                 onChange={(event) => {
                   setOtpCode(event.target.value);
-                  setFormError('');
                   if (fieldError?.field === 'otp') {
                     setFieldError(null);
                   }
@@ -164,7 +158,6 @@ export function LoginForm({ mode, options, form, captchaImage, onRefreshCaptcha 
               value={password}
               onChange={(event) => {
                 setPassword(event.target.value);
-                setFormError('');
                 if (fieldError?.field === 'password') {
                   setFieldError(null);
                 }

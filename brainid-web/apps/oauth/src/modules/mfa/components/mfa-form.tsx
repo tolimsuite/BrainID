@@ -1,7 +1,6 @@
 import type { BrainIdSession } from '@brainid/authentication';
 import { Button, Field, FieldError, FieldGroup, FieldLabel, Input } from '@brainid/share-ui';
 
-import { FormAlert } from '../../../components/form-alert';
 import type { PendingMfa } from '../../../store/session';
 import { useI18n } from '../../../i18n';
 import { useMfaForm } from '../hooks/use-mfa-form';
@@ -13,21 +12,11 @@ type MfaFormProps = {
 
 export function MfaForm({ pendingMfa, onLogin }: MfaFormProps) {
   const { t } = useI18n();
-  const {
-    code,
-    fieldError,
-    formError,
-    submitting,
-    codeRef,
-    setCode,
-    setFormError,
-    setFieldError,
-    handleSubmit
-  } = useMfaForm({ pendingMfa, onLogin });
+  const { code, fieldError, submitting, codeRef, setCode, setFieldError, handleSubmit } =
+    useMfaForm({ pendingMfa, onLogin });
 
   return (
     <form className="space-y-4" noValidate onSubmit={handleSubmit}>
-      {formError ? <FormAlert message={formError} /> : null}
       <FieldGroup>
         <Field>
           <FieldLabel htmlFor="otp">{t('mfa.code')}</FieldLabel>
@@ -41,7 +30,6 @@ export function MfaForm({ pendingMfa, onLogin }: MfaFormProps) {
             value={code}
             onChange={(event) => {
               setCode(event.target.value);
-              setFormError('');
               if (fieldError) {
                 setFieldError('');
               }

@@ -44,7 +44,6 @@ export function useLoginForm({
   const [captcha, setCaptcha] = useState('');
   const [rememberMe, setRememberMe] = useState(false);
   const [submitting, setSubmitting] = useState(false);
-  const [formError, setFormError] = useState('');
   const [codeCooldown, setCodeCooldown] = useState(0);
   const [fieldError, setFieldError] = useState<LoginFieldError | null>(null);
   const identifierRef = useRef<HTMLInputElement>(null);
@@ -82,7 +81,6 @@ export function useLoginForm({
     setOtpCode('');
     setCaptcha('');
     setFieldError(null);
-    setFormError('');
   }
 
   function validateIdentifier() {
@@ -157,7 +155,6 @@ export function useLoginForm({
       return;
     }
     setFieldError(null);
-    setFormError('');
 
     trackLoginEvent('login_attempted', { mode: tab });
     setSubmitting(true);
@@ -189,7 +186,6 @@ export function useLoginForm({
     } catch (signInError) {
       trackLoginEvent('login_failed', { mode: tab, code: errorCode(signInError) ?? 0 });
       const errorMessage = localizeError(signInError, i18n.t('login.failed'), (key) => i18n.t(key));
-      setFormError(errorMessage);
       toast.error(errorMessage, { id: 'login-submit', duration: 8000 });
       if (tab !== 'phone') {
         setCaptcha('');
@@ -212,7 +208,6 @@ export function useLoginForm({
     rememberMe,
     sendingCode,
     submitting,
-    formError,
     fieldError,
     codeCooldown,
     identifierRef,
@@ -223,7 +218,6 @@ export function useLoginForm({
     setOtpCode,
     setCaptcha,
     setRememberMe,
-    setFormError,
     setFieldError,
     sendMobileCode,
     handleSubmit
