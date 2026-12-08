@@ -1,0 +1,30 @@
+@use "@brainid/share-ui/globals.scss";
+@import "nprogress/nprogress.css";
+
+@source "../../../../packages/share-ui/src";
+
+.auth-bg {
+  background-color: #edf4ff;
+  background-image: url("/ui-assets/background.svg");
+  background-size: cover;
+  background-position: center;
+  background-repeat: no-repeat;
+}
+
+#nprogress .bar {
+  background: var(--primary);
+}
+
+#nprogress .peg {
+  box-shadow: 0 0 10px var(--primary), 0 0 5px var(--primary);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  #nprogress .bar {
+    transition: none !important;
+  }
+
+  #nprogress .peg {
+    box-shadow: none;
+  }
+}

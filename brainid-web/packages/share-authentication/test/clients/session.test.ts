@@ -20,7 +20,9 @@ const sessionResponse: SessionResponse = {
   tokenValue: "session-token",
   tokenTimeout: "3600",
   sessionTimeout: "3600",
-  tokenActiveTimeout: "1800"
+  tokenActiveTimeout: "1800",
+  loginName: "alice",
+  displayName: "Alice"
 };
 
 const loginResponse: LoginResponse = {
@@ -128,7 +130,11 @@ describe("createAuthenticationClient", () => {
     });
 
     const current = await client.current();
-    expect(current.account).toEqual(session.account);
+    expect(current.account).toEqual({
+      id: "42",
+      loginName: "alice",
+      displayName: "Alice"
+    });
 
     await client.signOut();
     expect(sessions.deleteCurrentSession).toHaveBeenCalledTimes(1);

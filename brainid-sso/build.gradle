@@ -23,6 +23,7 @@ dependencies {
     implementation project(':brainid-authentication:brainid-authentication-core')
     implementation project(':brainid-authentication:brainid-authentication-email')
     implementation project(':brainid-authentication:brainid-authentication-sms')
+    implementation project(':brainid-authentication:brainid-authentication-web')
     implementation project(':brainid-notify:brainid-notify-email')
     implementation project(':brainid-notify:brainid-notify-sms')
     implementation project(':brainid-application')
@@ -43,6 +44,7 @@ dependencies {
     implementation libs.commons.pool2
     implementation libs.mybatis.plus.spring.boot4.starter
     implementation libs.liquibase.core
+    implementation libs.spring.boot.liquibase
     implementation libs.jackson.databind
     runtimeOnly libs.postgresql
 

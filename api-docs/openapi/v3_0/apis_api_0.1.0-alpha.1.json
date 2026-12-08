@@ -39,6 +39,9 @@
     },
     {
       "name": "SCIM 2.0 目录"
+    },
+    {
+      "name": "仪表盘"
     }
   ],
   "paths": {
@@ -3548,6 +3551,56 @@
           }
         ]
       }
+    },
+    "/apis/brainid.tolim.cn/0.1.0-alpha.1/mgt/dashboard/overview": {
+      "get": {
+        "operationId": "getDashboardOverview",
+        "tags": [
+          "仪表盘"
+        ],
+        "summary": "Read the management dashboard overview",
+        "parameters": [
+          {
+            "name": "days",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "format": "int32",
+              "default": 30,
+              "minimum": 1,
+              "maximum": 90
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Dashboard overview",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DashboardOverviewResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Login required",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "sessionToken": []
+          }
+        ]
+      }
     }
   },
   "components": {
@@ -3605,7 +3658,8 @@
           "tokenValue",
           "tokenTimeout",
           "sessionTimeout",
-          "tokenActiveTimeout"
+          "tokenActiveTimeout",
+          "loginName"
         ],
         "properties": {
           "loginId": {
@@ -3634,6 +3688,13 @@
           "tokenActiveTimeout": {
             "type": "string",
             "description": "Active timeout in seconds, encoded as a string."
+          },
+          "loginName": {
+            "type": "string"
+          },
+          "displayName": {
+            "type": "string",
+            "nullable": true
           }
         }
       },
@@ -4390,6 +4451,193 @@
           },
           "meta": {
             "$ref": "#/components/schemas/ScimMeta"
+          }
+        }
+      },
+      "DashboardOverviewResponse": {
+        "type": "object",
+        "required": [
+          "accounts",
+          "tenants",
+          "applications",
+          "todayLogins",
+          "newAccounts",
+          "newTenants",
+          "newApplications",
+          "successRate",
+          "successes",
+          "failures",
+          "trend",
+          "loginMethods",
+          "devices",
+          "applicationUsage",
+          "recentLogins"
+        ],
+        "properties": {
+          "accounts": {
+            "type": "string",
+            "description": "Count encoded as a string."
+          },
+          "tenants": {
+            "type": "string",
+            "description": "Count encoded as a string."
+          },
+          "applications": {
+            "type": "string",
+            "description": "Count encoded as a string."
+          },
+          "todayLogins": {
+            "type": "string",
+            "description": "Count encoded as a string."
+          },
+          "newAccounts": {
+            "type": "string",
+            "description": "Count encoded as a string."
+          },
+          "newTenants": {
+            "type": "string",
+            "description": "Count encoded as a string."
+          },
+          "newApplications": {
+            "type": "string",
+            "description": "Count encoded as a string."
+          },
+          "successRate": {
+            "type": "integer",
+            "format": "int32",
+            "description": "Successful sign-in percentage within the range."
+          },
+          "successes": {
+            "type": "string",
+            "description": "Count encoded as a string."
+          },
+          "failures": {
+            "type": "string",
+            "description": "Count encoded as a string."
+          },
+          "trend": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/TrendPoint"
+            }
+          },
+          "loginMethods": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/LoginMethodCount"
+            }
+          },
+          "devices": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/DeviceCount"
+            }
+          },
+          "applicationUsage": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ApplicationUsage"
+            }
+          },
+          "recentLogins": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/RecentLogin"
+            }
+          }
+        }
+      },
+      "TrendPoint": {
+        "type": "object",
+        "required": [
+          "date",
+          "success",
+          "failure"
+        ],
+        "properties": {
+          "date": {
+            "type": "string",
+            "format": "date"
+          },
+          "success": {
+            "type": "string",
+            "description": "Count encoded as a string."
+          },
+          "failure": {
+            "type": "string",
+            "description": "Count encoded as a string."
+          }
+        }
+      },
+      "LoginMethodCount": {
+        "type": "object",
+        "required": [
+          "method",
+          "count"
+        ],
+        "properties": {
+          "method": {
+            "type": "string"
+          },
+          "count": {
+            "type": "string",
+            "description": "Count encoded as a string."
+          }
+        }
+      },
+      "DeviceCount": {
+        "type": "object",
+        "required": [
+          "device",
+          "count"
+        ],
+        "properties": {
+          "device": {
+            "type": "string"
+          },
+          "count": {
+            "type": "string",
+            "description": "Count encoded as a string."
+          }
+        }
+      },
+      "ApplicationUsage": {
+        "type": "object",
+        "required": [
+          "clientId",
+          "name",
+          "count"
+        ],
+        "properties": {
+          "clientId": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "count": {
+            "type": "string",
+            "description": "Count encoded as a string."
+          }
+        }
+      },
+      "RecentLogin": {
+        "type": "object",
+        "required": [
+          "accountName",
+          "method",
+          "occurredAt"
+        ],
+        "properties": {
+          "accountName": {
+            "type": "string"
+          },
+          "method": {
+            "type": "string"
+          },
+          "occurredAt": {
+            "type": "string",
+            "format": "date-time"
           }
         }
       }

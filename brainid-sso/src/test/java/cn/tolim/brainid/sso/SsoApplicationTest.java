@@ -92,7 +92,7 @@ class SsoApplicationTest {
         registry.add("brainid.crypto.key-provider", () -> "memory");
         registry.add("brainid.data.node-id", () -> "1");
         registry.add("brainid.oauth2.issuer", () -> ISSUER);
-        registry.add("brainid.sso.login-rate-limit.limit", () -> "100");
+        registry.add("brainid.authentication.web.login-rate-limit.limit", () -> "100");
         registry.add("brainid.notify.sms.secret-id", () -> "test-secret-id");
         registry.add("brainid.notify.sms.secret-key", () -> "test-secret-key");
         registry.add("brainid.notify.sms.sdk-app-id", () -> "test-sdk-app-id");
@@ -174,7 +174,8 @@ class SsoApplicationTest {
         this.mockMvc.perform(get(ApiVersion.path("auth/sessions/current")).header(tokenName, tokenValue))
                 .andExpect(status().isOk())
                 .andExpect(header().string("Cache-Control", "no-store"))
-                .andExpect(jsonPath("$.loginId").value(Long.toString(this.accountId)));
+                .andExpect(jsonPath("$.loginId").value(Long.toString(this.accountId)))
+                .andExpect(jsonPath("$.loginName").value(LOGIN_NAME));
 
         this.mockMvc.perform(delete(ApiVersion.path("auth/sessions/current")).header(tokenName, tokenValue))
                 .andExpect(status().isNoContent());
