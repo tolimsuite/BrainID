@@ -5,6 +5,7 @@ import java.util.List;
 import cn.tolim.brainid.protocol.oauth2.oidc.OidcLogoutHandler;
 import cn.tolim.brainid.protocol.oauth2.oidc.OidcProviderMetadataCustomizer;
 import cn.tolim.brainid.protocol.oauth2.oidc.OidcUserInfoMapper;
+import cn.tolim.brainid.protocol.oauth2.security.AuthorizationRequestLoginEntryPoint;
 import cn.tolim.brainid.protocol.oauth2.security.SaTokenSecurityContextRepository;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
@@ -54,6 +55,8 @@ public class OAuth2SecurityConfiguration {
             List<OidcProviderMetadataCustomizer> oidcMetadataCustomizers) throws Exception {
         OAuth2AuthorizationServerConfigurer server = new OAuth2AuthorizationServerConfigurer();
         http.securityMatcher(server.getEndpointsMatcher())
+                // SAS endpoints receive session-bound consent submissions, not browser forms from other origins
+                .csrf(csrf -> csrf.ignoringRequestMatchers(server.getEndpointsMatcher()))
                 .with(server, configurer -> {
                     configurer.registeredClientRepository(registeredClients)
                             .authorizationService(authorizations)
@@ -85,7 +88,7 @@ public class OAuth2SecurityConfiguration {
                         .anyRequest().authenticated())
                 .exceptionHandling(exceptions -> exceptions
                         .defaultAuthenticationEntryPointFor(
-                                new LoginUrlAuthenticationEntryPoint(properties.loginPage()),
+                                new AuthorizationRequestLoginEntryPoint(properties.loginPage()),
                                 loginEntryPointMatchers(settings))
                         .authenticationEntryPoint(new HttpStatusEntryPoint(HttpStatus.UNAUTHORIZED)))
                 .logout(AbstractHttpConfigurer::disable);

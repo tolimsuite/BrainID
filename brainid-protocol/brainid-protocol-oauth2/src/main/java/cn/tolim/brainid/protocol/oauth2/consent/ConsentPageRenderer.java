@@ -11,7 +11,7 @@ public final class ConsentPageRenderer {
             "profile", "Your name, picture, and basic profile",
             "email", "Your email address",
             "phone", "Your phone number",
-            "address", "Your postal address",
+            "address", "Your address",
             "offline_access", "Access while you are not using the application");
 
     public String render(ConsentPageView view, String formAction, String state, String userCode) {
