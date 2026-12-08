@@ -1,5 +1,11 @@
-import { SessionsApi } from "@brainid/api-client";
-import type { PasswordLoginRequest } from "@brainid/api-client";
+import { PasswordResetApi, SessionsApi } from "@brainid/api-client";
+import type {
+  EmailLoginRequest,
+  PasswordLoginRequest,
+  PasswordResetCodeRequest,
+  PasswordResetRequest,
+  SmsLoginRequest
+} from "@brainid/api-client";
 
 import { isUnauthorizedError, toAuthenticationError } from "../core/errors";
 import { toSession } from "../core/session";
@@ -12,6 +18,8 @@ export function createAuthenticationClient(options: AuthenticationClientOptions 
   const http = createAuthenticationHttpClient(options, store);
   const sessions =
     options.sessionsApi ?? new SessionsApi(undefined, http.defaults.baseURL ?? "", http);
+  const passwordResets =
+    options.passwordResetApi ?? new PasswordResetApi(undefined, http.defaults.baseURL ?? "", http);
   let restorePromise: Promise<BrainIdSession | null> | null = null;
 
   async function signIn(request: PasswordLoginRequest): Promise<BrainIdSession> {
@@ -20,6 +28,60 @@ export function createAuthenticationClient(options: AuthenticationClientOptions 
       const session = toSession(response.data);
       store.set(session);
       return session;
+    } catch (error) {
+      throw toAuthenticationError(error);
+    }
+  }
+
+  async function requestSmsCode(phone: string): Promise<void> {
+    try {
+      await sessions.requestSmsCode({ smsCodeRequest: { phone } });
+    } catch (error) {
+      throw toAuthenticationError(error);
+    }
+  }
+
+  async function signInWithSmsCode(request: SmsLoginRequest): Promise<BrainIdSession> {
+    try {
+      const response = await sessions.createSmsSession({ smsLoginRequest: request });
+      const session = toSession(response.data);
+      store.set(session);
+      return session;
+    } catch (error) {
+      throw toAuthenticationError(error);
+    }
+  }
+
+  async function requestEmailCode(email: string): Promise<void> {
+    try {
+      await sessions.requestEmailCode({ emailCodeRequest: { email } });
+    } catch (error) {
+      throw toAuthenticationError(error);
+    }
+  }
+
+  async function signInWithEmailCode(request: EmailLoginRequest): Promise<BrainIdSession> {
+    try {
+      const response = await sessions.createEmailSession({ emailLoginRequest: request });
+      const session = toSession(response.data);
+      store.set(session);
+      return session;
+    } catch (error) {
+      throw toAuthenticationError(error);
+    }
+  }
+
+  async function requestPasswordResetCode(request: PasswordResetCodeRequest): Promise<void> {
+    try {
+      await passwordResets.requestPasswordResetCode({ passwordResetCodeRequest: request });
+    } catch (error) {
+      throw toAuthenticationError(error);
+    }
+  }
+
+  async function resetPassword(request: PasswordResetRequest): Promise<void> {
+    try {
+      await passwordResets.resetPassword({ passwordResetRequest: request });
     } catch (error) {
       throw toAuthenticationError(error);
     }
@@ -75,6 +137,12 @@ export function createAuthenticationClient(options: AuthenticationClientOptions 
 
   return {
     signIn,
+    requestSmsCode,
+    signInWithSmsCode,
+    requestEmailCode,
+    signInWithEmailCode,
+    requestPasswordResetCode,
+    resetPassword,
     current,
     restore,
     signOut,

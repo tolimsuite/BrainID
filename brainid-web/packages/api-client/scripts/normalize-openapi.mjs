@@ -99,6 +99,7 @@ const TAG_ALIASES = new Map([
   ['限流', 'RateLimits'],
   ['风险概览', 'RiskSummary'],
   ['认证会话', 'Sessions'],
+  ['密码重置', 'PasswordReset'],
   ['OAuth 2.0 授权', 'AuthzOauth20'],
   ['OAuth 2.0 令牌', 'OAuth20Token'],
   ['OpenID Connect 认证', 'OpenIDConnect'],

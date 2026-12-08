@@ -17,7 +17,7 @@
 // @ts-ignore
 import type { SessionResponse } from './session-response';
 
-export interface PasswordLoginResponse {
+export interface LoginResponse {
     'session': SessionResponse;
     /**
      * Account identifier encoded as a string.
@@ -25,11 +25,13 @@ export interface PasswordLoginResponse {
     'accountId': string;
     'loginName': string;
     'displayName'?: string | null;
-    'method': PasswordLoginResponseMethodEnum;
+    'method': LoginResponseMethodEnum;
 }
 
-export const PasswordLoginResponseMethodEnum = {
+export const LoginResponseMethodEnum = {
     Password: 'PASSWORD',
+    SmsCode: 'SMS_CODE',
+    EmailCode: 'EMAIL_CODE',
 } as const;
 
-export type PasswordLoginResponseMethodEnum = typeof PasswordLoginResponseMethodEnum[keyof typeof PasswordLoginResponseMethodEnum];
+export type LoginResponseMethodEnum = typeof LoginResponseMethodEnum[keyof typeof LoginResponseMethodEnum];

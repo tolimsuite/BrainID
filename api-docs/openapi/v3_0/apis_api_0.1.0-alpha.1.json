@@ -62,7 +62,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/PasswordLoginResponse"
+                  "$ref": "#/components/schemas/LoginResponse"
                 }
               }
             }
@@ -181,6 +181,358 @@
             "sessionToken": []
           }
         ]
+      }
+    },
+    "/apis/brainid.tolim.cn/0.1.0-alpha.1/auth/password-reset/code": {
+      "post": {
+        "operationId": "requestPasswordResetCode",
+        "tags": [
+          "密码重置"
+        ],
+        "summary": "Send a password reset verification code",
+        "responses": {
+          "204": {
+            "description": "Verification code sent"
+          },
+          "400": {
+            "description": "Malformed reset request",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Verification code requests are throttled",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                }
+              }
+            }
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PasswordResetCodeRequest"
+              }
+            }
+          }
+        }
+      }
+    },
+    "/apis/brainid.tolim.cn/0.1.0-alpha.1/auth/password-reset": {
+      "post": {
+        "operationId": "resetPassword",
+        "tags": [
+          "密码重置"
+        ],
+        "summary": "Reset the password with a verification code",
+        "responses": {
+          "204": {
+            "description": "Password reset"
+          },
+          "400": {
+            "description": "Password does not meet the policy",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Invalid verification code",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Account disabled",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Verification code attempts are exhausted",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                }
+              }
+            }
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PasswordResetRequest"
+              }
+            }
+          }
+        }
+      }
+    },
+    "/apis/brainid.tolim.cn/0.1.0-alpha.1/auth/sessions/sms-code": {
+      "post": {
+        "operationId": "requestSmsCode",
+        "tags": [
+          "认证会话"
+        ],
+        "summary": "Send a login verification code",
+        "responses": {
+          "204": {
+            "description": "Verification code sent"
+          },
+          "400": {
+            "description": "Malformed phone number",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Verification code requests are throttled",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                }
+              }
+            }
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SmsCodeRequest"
+              }
+            }
+          }
+        }
+      }
+    },
+    "/apis/brainid.tolim.cn/0.1.0-alpha.1/auth/sessions/sms": {
+      "post": {
+        "operationId": "createSmsSession",
+        "tags": [
+          "认证会话"
+        ],
+        "summary": "Create a session with an SMS code",
+        "responses": {
+          "201": {
+            "description": "Session created",
+            "headers": {
+              "Location": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LoginResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Malformed login request",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Invalid verification code",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Account disabled or locked",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Too many login attempts",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                }
+              }
+            }
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SmsLoginRequest"
+              }
+            }
+          }
+        }
+      }
+    },
+    "/apis/brainid.tolim.cn/0.1.0-alpha.1/auth/sessions/email-code": {
+      "post": {
+        "operationId": "requestEmailCode",
+        "tags": [
+          "认证会话"
+        ],
+        "summary": "Send a login verification code email",
+        "responses": {
+          "204": {
+            "description": "Verification code sent"
+          },
+          "400": {
+            "description": "Malformed email address",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Verification code requests are throttled",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                }
+              }
+            }
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/EmailCodeRequest"
+              }
+            }
+          }
+        }
+      }
+    },
+    "/apis/brainid.tolim.cn/0.1.0-alpha.1/auth/sessions/email": {
+      "post": {
+        "operationId": "createEmailSession",
+        "tags": [
+          "认证会话"
+        ],
+        "summary": "Create a session with an email code",
+        "responses": {
+          "201": {
+            "description": "Session created",
+            "headers": {
+              "Location": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LoginResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Malformed login request",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Invalid verification code",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Account disabled or locked",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Too many login attempts",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                }
+              }
+            }
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/EmailLoginRequest"
+              }
+            }
+          }
+        }
       }
     },
     "/apis/brainid.tolim.cn/0.1.0-alpha.1/oauth2/authorize": {
@@ -983,48 +1335,6 @@
             "sessionToken": []
           }
         ]
-      }
-    },
-    "/.well-known/oauth-authorization-server": {
-      "get": {
-        "operationId": "getAuthorizationServerMetadata",
-        "tags": [
-          "OAuth 2.0 授权"
-        ],
-        "summary": "Read OAuth 2.0 authorization server metadata",
-        "responses": {
-          "200": {
-            "description": "Authorization server metadata",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/OidcProviderMetadata"
-                }
-              }
-            }
-          }
-        }
-      }
-    },
-    "/.well-known/openid-configuration": {
-      "get": {
-        "operationId": "getOpenIdConfiguration",
-        "tags": [
-          "OpenID Connect 认证"
-        ],
-        "summary": "Read OpenID Provider metadata",
-        "responses": {
-          "200": {
-            "description": "OpenID Provider metadata",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/OidcProviderMetadata"
-                }
-              }
-            }
-          }
-        }
       }
     },
     "/apis/brainid.tolim.cn/0.1.0-alpha.1/saml2/sso": {
@@ -3258,7 +3568,7 @@
           }
         }
       },
-      "PasswordLoginResponse": {
+      "LoginResponse": {
         "type": "object",
         "required": [
           "session",
@@ -3284,8 +3594,120 @@
           "method": {
             "type": "string",
             "enum": [
-              "PASSWORD"
+              "PASSWORD",
+              "SMS_CODE",
+              "EMAIL_CODE"
             ]
+          }
+        }
+      },
+      "SmsCodeRequest": {
+        "type": "object",
+        "required": [
+          "phone"
+        ],
+        "properties": {
+          "phone": {
+            "type": "string",
+            "description": "Phone number that receives the verification code."
+          }
+        }
+      },
+      "SmsLoginRequest": {
+        "type": "object",
+        "required": [
+          "phone",
+          "code"
+        ],
+        "properties": {
+          "phone": {
+            "type": "string",
+            "description": "Phone number bound to the account."
+          },
+          "code": {
+            "type": "string",
+            "format": "password"
+          }
+        }
+      },
+      "EmailCodeRequest": {
+        "type": "object",
+        "required": [
+          "email"
+        ],
+        "properties": {
+          "email": {
+            "type": "string",
+            "format": "email",
+            "description": "Email address that receives the verification code."
+          }
+        }
+      },
+      "EmailLoginRequest": {
+        "type": "object",
+        "required": [
+          "email",
+          "code"
+        ],
+        "properties": {
+          "email": {
+            "type": "string",
+            "format": "email",
+            "description": "Email address bound to the account."
+          },
+          "code": {
+            "type": "string",
+            "format": "password"
+          }
+        }
+      },
+      "PasswordResetCodeRequest": {
+        "type": "object",
+        "required": [
+          "channel",
+          "subject"
+        ],
+        "properties": {
+          "channel": {
+            "type": "string",
+            "enum": [
+              "SMS",
+              "EMAIL"
+            ]
+          },
+          "subject": {
+            "type": "string",
+            "description": "Phone number or email address that receives the code."
+          }
+        }
+      },
+      "PasswordResetRequest": {
+        "type": "object",
+        "required": [
+          "channel",
+          "subject",
+          "code",
+          "newPassword"
+        ],
+        "properties": {
+          "channel": {
+            "type": "string",
+            "enum": [
+              "SMS",
+              "EMAIL"
+            ]
+          },
+          "subject": {
+            "type": "string",
+            "description": "Phone number or email address bound to the account."
+          },
+          "code": {
+            "type": "string",
+            "format": "password"
+          },
+          "newPassword": {
+            "type": "string",
+            "format": "password"
           }
         }
       },
@@ -3434,73 +3856,6 @@
             "type": "array",
             "items": {
               "$ref": "#/components/schemas/Jwk"
-            }
-          }
-        }
-      },
-      "OidcProviderMetadata": {
-        "type": "object",
-        "properties": {
-          "issuer": {
-            "type": "string",
-            "format": "uri"
-          },
-          "authorization_endpoint": {
-            "type": "string",
-            "format": "uri"
-          },
-          "token_endpoint": {
-            "type": "string",
-            "format": "uri"
-          },
-          "jwks_uri": {
-            "type": "string",
-            "format": "uri"
-          },
-          "userinfo_endpoint": {
-            "type": "string",
-            "format": "uri"
-          },
-          "end_session_endpoint": {
-            "type": "string",
-            "format": "uri"
-          },
-          "device_authorization_endpoint": {
-            "type": "string",
-            "format": "uri"
-          },
-          "pushed_authorization_request_endpoint": {
-            "type": "string",
-            "format": "uri"
-          },
-          "response_types_supported": {
-            "type": "array",
-            "items": {
-              "type": "string"
-            }
-          },
-          "grant_types_supported": {
-            "type": "array",
-            "items": {
-              "type": "string"
-            }
-          },
-          "scopes_supported": {
-            "type": "array",
-            "items": {
-              "type": "string"
-            }
-          },
-          "token_endpoint_auth_methods_supported": {
-            "type": "array",
-            "items": {
-              "type": "string"
-            }
-          },
-          "code_challenge_methods_supported": {
-            "type": "array",
-            "items": {
-              "type": "string"
             }
           }
         }
