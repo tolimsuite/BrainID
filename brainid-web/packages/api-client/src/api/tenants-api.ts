@@ -26,6 +26,22 @@ import type { ProblemDetail } from '../models';
 // @ts-ignore
 import type { TenantCreateRequest } from '../models';
 // @ts-ignore
+import type { TenantDataSourceEnabledRequest } from '../models';
+// @ts-ignore
+import type { TenantDataSourceRoutingResult } from '../models';
+// @ts-ignore
+import type { TenantDataSourceTestResult } from '../models';
+// @ts-ignore
+import type { TenantDataSourceUpsertRequest } from '../models';
+// @ts-ignore
+import type { TenantDataSourceView } from '../models';
+// @ts-ignore
+import type { TenantIntegrationTestResult } from '../models';
+// @ts-ignore
+import type { TenantIntegrationUpsertRequest } from '../models';
+// @ts-ignore
+import type { TenantIntegrationView } from '../models';
+// @ts-ignore
 import type { TenantMemberAddRequest } from '../models';
 // @ts-ignore
 import type { TenantMemberView } from '../models';
@@ -86,6 +102,43 @@ export const TenantsApiAxiosParamCreator = function (configuration?: Configurati
         },
         /**
          *
+         * @summary Verify tenant database routing
+         * @param {string} id
+         * @param {*} [options] Override http request option.
+         * @throws {RequiredError}
+         */
+        checkTenantDataSourceRouting: async (id: string, options: RawAxiosRequestConfig = {}): Promise<RequestArgs> => {
+            // verify required parameter 'id' is not null or undefined
+            assertParamExists('checkTenantDataSourceRouting', 'id', id)
+            const localVarPath = `/apis/brainid.tolim.cn/0.1.0-alpha.1/mgt/tenants/{id}/data-source/routing-check`
+                .replace('{id}', encodeURIComponent(String(id)));
+            // use dummy base URL string because the URL constructor only accepts absolute URLs.
+            const localVarUrlObj = new URL(localVarPath, DUMMY_BASE_URL);
+            let baseOptions;
+            if (configuration) {
+                baseOptions = configuration.baseOptions;
+            }
+
+            const localVarRequestOptions = { method: 'GET', ...baseOptions, ...options};
+            const localVarHeaderParameter = {} as any;
+            const localVarQueryParameter = {} as any;
+
+            // authentication sessionToken required
+            await setApiKeyToObject(localVarHeaderParameter, "brainid-sso", configuration)
+
+            localVarHeaderParameter['Accept'] = 'application/json,application/problem+json';
+
+            setSearchParams(localVarUrlObj, localVarQueryParameter);
+            let headersFromBaseOptions = baseOptions && baseOptions.headers ? baseOptions.headers : {};
+            localVarRequestOptions.headers = {...localVarHeaderParameter, ...headersFromBaseOptions, ...options.headers};
+
+            return {
+                url: toPathString(localVarUrlObj),
+                options: localVarRequestOptions,
+            };
+        },
+        /**
+         *
          * @summary Create a tenant
          * @param {TenantCreateRequest} tenantCreateRequest
          * @param {*} [options] Override http request option.
@@ -133,6 +186,80 @@ export const TenantsApiAxiosParamCreator = function (configuration?: Configurati
             // verify required parameter 'id' is not null or undefined
             assertParamExists('getTenant', 'id', id)
             const localVarPath = `/apis/brainid.tolim.cn/0.1.0-alpha.1/mgt/tenants/{id}`
+                .replace('{id}', encodeURIComponent(String(id)));
+            // use dummy base URL string because the URL constructor only accepts absolute URLs.
+            const localVarUrlObj = new URL(localVarPath, DUMMY_BASE_URL);
+            let baseOptions;
+            if (configuration) {
+                baseOptions = configuration.baseOptions;
+            }
+
+            const localVarRequestOptions = { method: 'GET', ...baseOptions, ...options};
+            const localVarHeaderParameter = {} as any;
+            const localVarQueryParameter = {} as any;
+
+            // authentication sessionToken required
+            await setApiKeyToObject(localVarHeaderParameter, "brainid-sso", configuration)
+
+            localVarHeaderParameter['Accept'] = 'application/json,application/problem+json';
+
+            setSearchParams(localVarUrlObj, localVarQueryParameter);
+            let headersFromBaseOptions = baseOptions && baseOptions.headers ? baseOptions.headers : {};
+            localVarRequestOptions.headers = {...localVarHeaderParameter, ...headersFromBaseOptions, ...options.headers};
+
+            return {
+                url: toPathString(localVarUrlObj),
+                options: localVarRequestOptions,
+            };
+        },
+        /**
+         *
+         * @summary Read the tenant data source
+         * @param {string} id
+         * @param {*} [options] Override http request option.
+         * @throws {RequiredError}
+         */
+        getTenantDataSource: async (id: string, options: RawAxiosRequestConfig = {}): Promise<RequestArgs> => {
+            // verify required parameter 'id' is not null or undefined
+            assertParamExists('getTenantDataSource', 'id', id)
+            const localVarPath = `/apis/brainid.tolim.cn/0.1.0-alpha.1/mgt/tenants/{id}/data-source`
+                .replace('{id}', encodeURIComponent(String(id)));
+            // use dummy base URL string because the URL constructor only accepts absolute URLs.
+            const localVarUrlObj = new URL(localVarPath, DUMMY_BASE_URL);
+            let baseOptions;
+            if (configuration) {
+                baseOptions = configuration.baseOptions;
+            }
+
+            const localVarRequestOptions = { method: 'GET', ...baseOptions, ...options};
+            const localVarHeaderParameter = {} as any;
+            const localVarQueryParameter = {} as any;
+
+            // authentication sessionToken required
+            await setApiKeyToObject(localVarHeaderParameter, "brainid-sso", configuration)
+
+            localVarHeaderParameter['Accept'] = 'application/json,application/problem+json';
+
+            setSearchParams(localVarUrlObj, localVarQueryParameter);
+            let headersFromBaseOptions = baseOptions && baseOptions.headers ? baseOptions.headers : {};
+            localVarRequestOptions.headers = {...localVarHeaderParameter, ...headersFromBaseOptions, ...options.headers};
+
+            return {
+                url: toPathString(localVarUrlObj),
+                options: localVarRequestOptions,
+            };
+        },
+        /**
+         *
+         * @summary List tenant integrations
+         * @param {string} id
+         * @param {*} [options] Override http request option.
+         * @throws {RequiredError}
+         */
+        getTenantIntegrations: async (id: string, options: RawAxiosRequestConfig = {}): Promise<RequestArgs> => {
+            // verify required parameter 'id' is not null or undefined
+            assertParamExists('getTenantIntegrations', 'id', id)
+            const localVarPath = `/apis/brainid.tolim.cn/0.1.0-alpha.1/mgt/tenants/{id}/integrations`
                 .replace('{id}', encodeURIComponent(String(id)));
             // use dummy base URL string because the URL constructor only accepts absolute URLs.
             const localVarUrlObj = new URL(localVarPath, DUMMY_BASE_URL);
@@ -251,6 +378,43 @@ export const TenantsApiAxiosParamCreator = function (configuration?: Configurati
         },
         /**
          *
+         * @summary Migrate the tenant database schema
+         * @param {string} id
+         * @param {*} [options] Override http request option.
+         * @throws {RequiredError}
+         */
+        migrateTenantDataSource: async (id: string, options: RawAxiosRequestConfig = {}): Promise<RequestArgs> => {
+            // verify required parameter 'id' is not null or undefined
+            assertParamExists('migrateTenantDataSource', 'id', id)
+            const localVarPath = `/apis/brainid.tolim.cn/0.1.0-alpha.1/mgt/tenants/{id}/data-source/migrate`
+                .replace('{id}', encodeURIComponent(String(id)));
+            // use dummy base URL string because the URL constructor only accepts absolute URLs.
+            const localVarUrlObj = new URL(localVarPath, DUMMY_BASE_URL);
+            let baseOptions;
+            if (configuration) {
+                baseOptions = configuration.baseOptions;
+            }
+
+            const localVarRequestOptions = { method: 'POST', ...baseOptions, ...options};
+            const localVarHeaderParameter = {} as any;
+            const localVarQueryParameter = {} as any;
+
+            // authentication sessionToken required
+            await setApiKeyToObject(localVarHeaderParameter, "brainid-sso", configuration)
+
+            localVarHeaderParameter['Accept'] = 'application/json,application/problem+json';
+
+            setSearchParams(localVarUrlObj, localVarQueryParameter);
+            let headersFromBaseOptions = baseOptions && baseOptions.headers ? baseOptions.headers : {};
+            localVarRequestOptions.headers = {...localVarHeaderParameter, ...headersFromBaseOptions, ...options.headers};
+
+            return {
+                url: toPathString(localVarUrlObj),
+                options: localVarRequestOptions,
+            };
+        },
+        /**
+         *
          * @summary Remove a tenant member
          * @param {string} id
          * @param {string} accountId
@@ -280,6 +444,130 @@ export const TenantsApiAxiosParamCreator = function (configuration?: Configurati
             await setApiKeyToObject(localVarHeaderParameter, "brainid-sso", configuration)
 
             localVarHeaderParameter['Accept'] = 'application/problem+json';
+
+            setSearchParams(localVarUrlObj, localVarQueryParameter);
+            let headersFromBaseOptions = baseOptions && baseOptions.headers ? baseOptions.headers : {};
+            localVarRequestOptions.headers = {...localVarHeaderParameter, ...headersFromBaseOptions, ...options.headers};
+
+            return {
+                url: toPathString(localVarUrlObj),
+                options: localVarRequestOptions,
+            };
+        },
+        /**
+         *
+         * @summary Enable or disable tenant database routing
+         * @param {string} id
+         * @param {TenantDataSourceEnabledRequest} tenantDataSourceEnabledRequest
+         * @param {*} [options] Override http request option.
+         * @throws {RequiredError}
+         */
+        setTenantDataSourceEnabled: async (id: string, tenantDataSourceEnabledRequest: TenantDataSourceEnabledRequest, options: RawAxiosRequestConfig = {}): Promise<RequestArgs> => {
+            // verify required parameter 'id' is not null or undefined
+            assertParamExists('setTenantDataSourceEnabled', 'id', id)
+            // verify required parameter 'tenantDataSourceEnabledRequest' is not null or undefined
+            assertParamExists('setTenantDataSourceEnabled', 'tenantDataSourceEnabledRequest', tenantDataSourceEnabledRequest)
+            const localVarPath = `/apis/brainid.tolim.cn/0.1.0-alpha.1/mgt/tenants/{id}/data-source/enabled`
+                .replace('{id}', encodeURIComponent(String(id)));
+            // use dummy base URL string because the URL constructor only accepts absolute URLs.
+            const localVarUrlObj = new URL(localVarPath, DUMMY_BASE_URL);
+            let baseOptions;
+            if (configuration) {
+                baseOptions = configuration.baseOptions;
+            }
+
+            const localVarRequestOptions = { method: 'PUT', ...baseOptions, ...options};
+            const localVarHeaderParameter = {} as any;
+            const localVarQueryParameter = {} as any;
+
+            // authentication sessionToken required
+            await setApiKeyToObject(localVarHeaderParameter, "brainid-sso", configuration)
+
+            localVarHeaderParameter['Content-Type'] = 'application/json';
+            localVarHeaderParameter['Accept'] = 'application/json,application/problem+json';
+
+            setSearchParams(localVarUrlObj, localVarQueryParameter);
+            let headersFromBaseOptions = baseOptions && baseOptions.headers ? baseOptions.headers : {};
+            localVarRequestOptions.headers = {...localVarHeaderParameter, ...headersFromBaseOptions, ...options.headers};
+            localVarRequestOptions.data = serializeDataIfNeeded(tenantDataSourceEnabledRequest, localVarRequestOptions, configuration)
+
+            return {
+                url: toPathString(localVarUrlObj),
+                options: localVarRequestOptions,
+            };
+        },
+        /**
+         *
+         * @summary Test the tenant data source connection
+         * @param {string} id
+         * @param {*} [options] Override http request option.
+         * @throws {RequiredError}
+         */
+        testTenantDataSource: async (id: string, options: RawAxiosRequestConfig = {}): Promise<RequestArgs> => {
+            // verify required parameter 'id' is not null or undefined
+            assertParamExists('testTenantDataSource', 'id', id)
+            const localVarPath = `/apis/brainid.tolim.cn/0.1.0-alpha.1/mgt/tenants/{id}/data-source/test`
+                .replace('{id}', encodeURIComponent(String(id)));
+            // use dummy base URL string because the URL constructor only accepts absolute URLs.
+            const localVarUrlObj = new URL(localVarPath, DUMMY_BASE_URL);
+            let baseOptions;
+            if (configuration) {
+                baseOptions = configuration.baseOptions;
+            }
+
+            const localVarRequestOptions = { method: 'POST', ...baseOptions, ...options};
+            const localVarHeaderParameter = {} as any;
+            const localVarQueryParameter = {} as any;
+
+            // authentication sessionToken required
+            await setApiKeyToObject(localVarHeaderParameter, "brainid-sso", configuration)
+
+            localVarHeaderParameter['Accept'] = 'application/json,application/problem+json';
+
+            setSearchParams(localVarUrlObj, localVarQueryParameter);
+            let headersFromBaseOptions = baseOptions && baseOptions.headers ? baseOptions.headers : {};
+            localVarRequestOptions.headers = {...localVarHeaderParameter, ...headersFromBaseOptions, ...options.headers};
+
+            return {
+                url: toPathString(localVarUrlObj),
+                options: localVarRequestOptions,
+            };
+        },
+        /**
+         *
+         * @summary Test tenant integration credentials
+         * @param {string} id
+         * @param {string} provider
+         * @param {string} purpose
+         * @param {*} [options] Override http request option.
+         * @throws {RequiredError}
+         */
+        testTenantIntegration: async (id: string, provider: string, purpose: string, options: RawAxiosRequestConfig = {}): Promise<RequestArgs> => {
+            // verify required parameter 'id' is not null or undefined
+            assertParamExists('testTenantIntegration', 'id', id)
+            // verify required parameter 'provider' is not null or undefined
+            assertParamExists('testTenantIntegration', 'provider', provider)
+            // verify required parameter 'purpose' is not null or undefined
+            assertParamExists('testTenantIntegration', 'purpose', purpose)
+            const localVarPath = `/apis/brainid.tolim.cn/0.1.0-alpha.1/mgt/tenants/{id}/integrations/{provider}/{purpose}/test`
+                .replace('{id}', encodeURIComponent(String(id)))
+                .replace('{provider}', encodeURIComponent(String(provider)))
+                .replace('{purpose}', encodeURIComponent(String(purpose)));
+            // use dummy base URL string because the URL constructor only accepts absolute URLs.
+            const localVarUrlObj = new URL(localVarPath, DUMMY_BASE_URL);
+            let baseOptions;
+            if (configuration) {
+                baseOptions = configuration.baseOptions;
+            }
+
+            const localVarRequestOptions = { method: 'POST', ...baseOptions, ...options};
+            const localVarHeaderParameter = {} as any;
+            const localVarQueryParameter = {} as any;
+
+            // authentication sessionToken required
+            await setApiKeyToObject(localVarHeaderParameter, "brainid-sso", configuration)
+
+            localVarHeaderParameter['Accept'] = 'application/json,application/problem+json';
 
             setSearchParams(localVarUrlObj, localVarQueryParameter);
             let headersFromBaseOptions = baseOptions && baseOptions.headers ? baseOptions.headers : {};
@@ -374,6 +662,98 @@ export const TenantsApiAxiosParamCreator = function (configuration?: Configurati
                 options: localVarRequestOptions,
             };
         },
+        /**
+         *
+         * @summary Create or update the tenant data source
+         * @param {string} id
+         * @param {TenantDataSourceUpsertRequest} tenantDataSourceUpsertRequest
+         * @param {*} [options] Override http request option.
+         * @throws {RequiredError}
+         */
+        upsertTenantDataSource: async (id: string, tenantDataSourceUpsertRequest: TenantDataSourceUpsertRequest, options: RawAxiosRequestConfig = {}): Promise<RequestArgs> => {
+            // verify required parameter 'id' is not null or undefined
+            assertParamExists('upsertTenantDataSource', 'id', id)
+            // verify required parameter 'tenantDataSourceUpsertRequest' is not null or undefined
+            assertParamExists('upsertTenantDataSource', 'tenantDataSourceUpsertRequest', tenantDataSourceUpsertRequest)
+            const localVarPath = `/apis/brainid.tolim.cn/0.1.0-alpha.1/mgt/tenants/{id}/data-source`
+                .replace('{id}', encodeURIComponent(String(id)));
+            // use dummy base URL string because the URL constructor only accepts absolute URLs.
+            const localVarUrlObj = new URL(localVarPath, DUMMY_BASE_URL);
+            let baseOptions;
+            if (configuration) {
+                baseOptions = configuration.baseOptions;
+            }
+
+            const localVarRequestOptions = { method: 'PUT', ...baseOptions, ...options};
+            const localVarHeaderParameter = {} as any;
+            const localVarQueryParameter = {} as any;
+
+            // authentication sessionToken required
+            await setApiKeyToObject(localVarHeaderParameter, "brainid-sso", configuration)
+
+            localVarHeaderParameter['Content-Type'] = 'application/json';
+            localVarHeaderParameter['Accept'] = 'application/json,application/problem+json';
+
+            setSearchParams(localVarUrlObj, localVarQueryParameter);
+            let headersFromBaseOptions = baseOptions && baseOptions.headers ? baseOptions.headers : {};
+            localVarRequestOptions.headers = {...localVarHeaderParameter, ...headersFromBaseOptions, ...options.headers};
+            localVarRequestOptions.data = serializeDataIfNeeded(tenantDataSourceUpsertRequest, localVarRequestOptions, configuration)
+
+            return {
+                url: toPathString(localVarUrlObj),
+                options: localVarRequestOptions,
+            };
+        },
+        /**
+         *
+         * @summary Create or update a tenant integration
+         * @param {string} id
+         * @param {string} provider
+         * @param {string} purpose
+         * @param {TenantIntegrationUpsertRequest} tenantIntegrationUpsertRequest
+         * @param {*} [options] Override http request option.
+         * @throws {RequiredError}
+         */
+        upsertTenantIntegration: async (id: string, provider: string, purpose: string, tenantIntegrationUpsertRequest: TenantIntegrationUpsertRequest, options: RawAxiosRequestConfig = {}): Promise<RequestArgs> => {
+            // verify required parameter 'id' is not null or undefined
+            assertParamExists('upsertTenantIntegration', 'id', id)
+            // verify required parameter 'provider' is not null or undefined
+            assertParamExists('upsertTenantIntegration', 'provider', provider)
+            // verify required parameter 'purpose' is not null or undefined
+            assertParamExists('upsertTenantIntegration', 'purpose', purpose)
+            // verify required parameter 'tenantIntegrationUpsertRequest' is not null or undefined
+            assertParamExists('upsertTenantIntegration', 'tenantIntegrationUpsertRequest', tenantIntegrationUpsertRequest)
+            const localVarPath = `/apis/brainid.tolim.cn/0.1.0-alpha.1/mgt/tenants/{id}/integrations/{provider}/{purpose}`
+                .replace('{id}', encodeURIComponent(String(id)))
+                .replace('{provider}', encodeURIComponent(String(provider)))
+                .replace('{purpose}', encodeURIComponent(String(purpose)));
+            // use dummy base URL string because the URL constructor only accepts absolute URLs.
+            const localVarUrlObj = new URL(localVarPath, DUMMY_BASE_URL);
+            let baseOptions;
+            if (configuration) {
+                baseOptions = configuration.baseOptions;
+            }
+
+            const localVarRequestOptions = { method: 'PUT', ...baseOptions, ...options};
+            const localVarHeaderParameter = {} as any;
+            const localVarQueryParameter = {} as any;
+
+            // authentication sessionToken required
+            await setApiKeyToObject(localVarHeaderParameter, "brainid-sso", configuration)
+
+            localVarHeaderParameter['Content-Type'] = 'application/json';
+            localVarHeaderParameter['Accept'] = 'application/json,application/problem+json';
+
+            setSearchParams(localVarUrlObj, localVarQueryParameter);
+            let headersFromBaseOptions = baseOptions && baseOptions.headers ? baseOptions.headers : {};
+            localVarRequestOptions.headers = {...localVarHeaderParameter, ...headersFromBaseOptions, ...options.headers};
+            localVarRequestOptions.data = serializeDataIfNeeded(tenantIntegrationUpsertRequest, localVarRequestOptions, configuration)
+
+            return {
+                url: toPathString(localVarUrlObj),
+                options: localVarRequestOptions,
+            };
+        },
     }
 };
 
@@ -395,6 +775,19 @@ export const TenantsApiFp = function(configuration?: Configuration) {
             const localVarAxiosArgs = await localVarAxiosParamCreator.addTenantMember(id, tenantMemberAddRequest, options);
             const localVarOperationServerIndex = configuration?.serverIndex ?? 0;
             const localVarOperationServerBasePath = operationServerMap['TenantsApi.addTenantMember']?.[localVarOperationServerIndex]?.url;
+            return (axios, basePath) => createRequestFunction(localVarAxiosArgs, globalAxios, BASE_PATH, configuration)(axios, localVarOperationServerBasePath || basePath);
+        },
+        /**
+         *
+         * @summary Verify tenant database routing
+         * @param {string} id
+         * @param {*} [options] Override http request option.
+         * @throws {RequiredError}
+         */
+        async checkTenantDataSourceRouting(id: string, options?: RawAxiosRequestConfig): Promise<(axios?: AxiosInstance, basePath?: string) => AxiosPromise<TenantDataSourceRoutingResult>> {
+            const localVarAxiosArgs = await localVarAxiosParamCreator.checkTenantDataSourceRouting(id, options);
+            const localVarOperationServerIndex = configuration?.serverIndex ?? 0;
+            const localVarOperationServerBasePath = operationServerMap['TenantsApi.checkTenantDataSourceRouting']?.[localVarOperationServerIndex]?.url;
             return (axios, basePath) => createRequestFunction(localVarAxiosArgs, globalAxios, BASE_PATH, configuration)(axios, localVarOperationServerBasePath || basePath);
         },
         /**
@@ -421,6 +814,32 @@ export const TenantsApiFp = function(configuration?: Configuration) {
             const localVarAxiosArgs = await localVarAxiosParamCreator.getTenant(id, options);
             const localVarOperationServerIndex = configuration?.serverIndex ?? 0;
             const localVarOperationServerBasePath = operationServerMap['TenantsApi.getTenant']?.[localVarOperationServerIndex]?.url;
+            return (axios, basePath) => createRequestFunction(localVarAxiosArgs, globalAxios, BASE_PATH, configuration)(axios, localVarOperationServerBasePath || basePath);
+        },
+        /**
+         *
+         * @summary Read the tenant data source
+         * @param {string} id
+         * @param {*} [options] Override http request option.
+         * @throws {RequiredError}
+         */
+        async getTenantDataSource(id: string, options?: RawAxiosRequestConfig): Promise<(axios?: AxiosInstance, basePath?: string) => AxiosPromise<TenantDataSourceView>> {
+            const localVarAxiosArgs = await localVarAxiosParamCreator.getTenantDataSource(id, options);
+            const localVarOperationServerIndex = configuration?.serverIndex ?? 0;
+            const localVarOperationServerBasePath = operationServerMap['TenantsApi.getTenantDataSource']?.[localVarOperationServerIndex]?.url;
+            return (axios, basePath) => createRequestFunction(localVarAxiosArgs, globalAxios, BASE_PATH, configuration)(axios, localVarOperationServerBasePath || basePath);
+        },
+        /**
+         *
+         * @summary List tenant integrations
+         * @param {string} id
+         * @param {*} [options] Override http request option.
+         * @throws {RequiredError}
+         */
+        async getTenantIntegrations(id: string, options?: RawAxiosRequestConfig): Promise<(axios?: AxiosInstance, basePath?: string) => AxiosPromise<Array<TenantIntegrationView>>> {
+            const localVarAxiosArgs = await localVarAxiosParamCreator.getTenantIntegrations(id, options);
+            const localVarOperationServerIndex = configuration?.serverIndex ?? 0;
+            const localVarOperationServerBasePath = operationServerMap['TenantsApi.getTenantIntegrations']?.[localVarOperationServerIndex]?.url;
             return (axios, basePath) => createRequestFunction(localVarAxiosArgs, globalAxios, BASE_PATH, configuration)(axios, localVarOperationServerBasePath || basePath);
         },
         /**
@@ -454,6 +873,19 @@ export const TenantsApiFp = function(configuration?: Configuration) {
         },
         /**
          *
+         * @summary Migrate the tenant database schema
+         * @param {string} id
+         * @param {*} [options] Override http request option.
+         * @throws {RequiredError}
+         */
+        async migrateTenantDataSource(id: string, options?: RawAxiosRequestConfig): Promise<(axios?: AxiosInstance, basePath?: string) => AxiosPromise<TenantDataSourceView>> {
+            const localVarAxiosArgs = await localVarAxiosParamCreator.migrateTenantDataSource(id, options);
+            const localVarOperationServerIndex = configuration?.serverIndex ?? 0;
+            const localVarOperationServerBasePath = operationServerMap['TenantsApi.migrateTenantDataSource']?.[localVarOperationServerIndex]?.url;
+            return (axios, basePath) => createRequestFunction(localVarAxiosArgs, globalAxios, BASE_PATH, configuration)(axios, localVarOperationServerBasePath || basePath);
+        },
+        /**
+         *
          * @summary Remove a tenant member
          * @param {string} id
          * @param {string} accountId
@@ -464,6 +896,48 @@ export const TenantsApiFp = function(configuration?: Configuration) {
             const localVarAxiosArgs = await localVarAxiosParamCreator.removeTenantMember(id, accountId, options);
             const localVarOperationServerIndex = configuration?.serverIndex ?? 0;
             const localVarOperationServerBasePath = operationServerMap['TenantsApi.removeTenantMember']?.[localVarOperationServerIndex]?.url;
+            return (axios, basePath) => createRequestFunction(localVarAxiosArgs, globalAxios, BASE_PATH, configuration)(axios, localVarOperationServerBasePath || basePath);
+        },
+        /**
+         *
+         * @summary Enable or disable tenant database routing
+         * @param {string} id
+         * @param {TenantDataSourceEnabledRequest} tenantDataSourceEnabledRequest
+         * @param {*} [options] Override http request option.
+         * @throws {RequiredError}
+         */
+        async setTenantDataSourceEnabled(id: string, tenantDataSourceEnabledRequest: TenantDataSourceEnabledRequest, options?: RawAxiosRequestConfig): Promise<(axios?: AxiosInstance, basePath?: string) => AxiosPromise<TenantDataSourceView>> {
+            const localVarAxiosArgs = await localVarAxiosParamCreator.setTenantDataSourceEnabled(id, tenantDataSourceEnabledRequest, options);
+            const localVarOperationServerIndex = configuration?.serverIndex ?? 0;
+            const localVarOperationServerBasePath = operationServerMap['TenantsApi.setTenantDataSourceEnabled']?.[localVarOperationServerIndex]?.url;
+            return (axios, basePath) => createRequestFunction(localVarAxiosArgs, globalAxios, BASE_PATH, configuration)(axios, localVarOperationServerBasePath || basePath);
+        },
+        /**
+         *
+         * @summary Test the tenant data source connection
+         * @param {string} id
+         * @param {*} [options] Override http request option.
+         * @throws {RequiredError}
+         */
+        async testTenantDataSource(id: string, options?: RawAxiosRequestConfig): Promise<(axios?: AxiosInstance, basePath?: string) => AxiosPromise<TenantDataSourceTestResult>> {
+            const localVarAxiosArgs = await localVarAxiosParamCreator.testTenantDataSource(id, options);
+            const localVarOperationServerIndex = configuration?.serverIndex ?? 0;
+            const localVarOperationServerBasePath = operationServerMap['TenantsApi.testTenantDataSource']?.[localVarOperationServerIndex]?.url;
+            return (axios, basePath) => createRequestFunction(localVarAxiosArgs, globalAxios, BASE_PATH, configuration)(axios, localVarOperationServerBasePath || basePath);
+        },
+        /**
+         *
+         * @summary Test tenant integration credentials
+         * @param {string} id
+         * @param {string} provider
+         * @param {string} purpose
+         * @param {*} [options] Override http request option.
+         * @throws {RequiredError}
+         */
+        async testTenantIntegration(id: string, provider: string, purpose: string, options?: RawAxiosRequestConfig): Promise<(axios?: AxiosInstance, basePath?: string) => AxiosPromise<TenantIntegrationTestResult>> {
+            const localVarAxiosArgs = await localVarAxiosParamCreator.testTenantIntegration(id, provider, purpose, options);
+            const localVarOperationServerIndex = configuration?.serverIndex ?? 0;
+            const localVarOperationServerBasePath = operationServerMap['TenantsApi.testTenantIntegration']?.[localVarOperationServerIndex]?.url;
             return (axios, basePath) => createRequestFunction(localVarAxiosArgs, globalAxios, BASE_PATH, configuration)(axios, localVarOperationServerBasePath || basePath);
         },
         /**
@@ -494,6 +968,36 @@ export const TenantsApiFp = function(configuration?: Configuration) {
             const localVarOperationServerBasePath = operationServerMap['TenantsApi.updateTenantProfile']?.[localVarOperationServerIndex]?.url;
             return (axios, basePath) => createRequestFunction(localVarAxiosArgs, globalAxios, BASE_PATH, configuration)(axios, localVarOperationServerBasePath || basePath);
         },
+        /**
+         *
+         * @summary Create or update the tenant data source
+         * @param {string} id
+         * @param {TenantDataSourceUpsertRequest} tenantDataSourceUpsertRequest
+         * @param {*} [options] Override http request option.
+         * @throws {RequiredError}
+         */
+        async upsertTenantDataSource(id: string, tenantDataSourceUpsertRequest: TenantDataSourceUpsertRequest, options?: RawAxiosRequestConfig): Promise<(axios?: AxiosInstance, basePath?: string) => AxiosPromise<TenantDataSourceView>> {
+            const localVarAxiosArgs = await localVarAxiosParamCreator.upsertTenantDataSource(id, tenantDataSourceUpsertRequest, options);
+            const localVarOperationServerIndex = configuration?.serverIndex ?? 0;
+            const localVarOperationServerBasePath = operationServerMap['TenantsApi.upsertTenantDataSource']?.[localVarOperationServerIndex]?.url;
+            return (axios, basePath) => createRequestFunction(localVarAxiosArgs, globalAxios, BASE_PATH, configuration)(axios, localVarOperationServerBasePath || basePath);
+        },
+        /**
+         *
+         * @summary Create or update a tenant integration
+         * @param {string} id
+         * @param {string} provider
+         * @param {string} purpose
+         * @param {TenantIntegrationUpsertRequest} tenantIntegrationUpsertRequest
+         * @param {*} [options] Override http request option.
+         * @throws {RequiredError}
+         */
+        async upsertTenantIntegration(id: string, provider: string, purpose: string, tenantIntegrationUpsertRequest: TenantIntegrationUpsertRequest, options?: RawAxiosRequestConfig): Promise<(axios?: AxiosInstance, basePath?: string) => AxiosPromise<TenantIntegrationView>> {
+            const localVarAxiosArgs = await localVarAxiosParamCreator.upsertTenantIntegration(id, provider, purpose, tenantIntegrationUpsertRequest, options);
+            const localVarOperationServerIndex = configuration?.serverIndex ?? 0;
+            const localVarOperationServerBasePath = operationServerMap['TenantsApi.upsertTenantIntegration']?.[localVarOperationServerIndex]?.url;
+            return (axios, basePath) => createRequestFunction(localVarAxiosArgs, globalAxios, BASE_PATH, configuration)(axios, localVarOperationServerBasePath || basePath);
+        },
     }
 };
 
@@ -512,6 +1016,16 @@ export const TenantsApiFactory = function (configuration?: Configuration, basePa
          */
         addTenantMember(requestParameters: TenantsApiAddTenantMemberRequest, options?: RawAxiosRequestConfig): AxiosPromise<TenantMemberView> {
             return localVarFp.addTenantMember(requestParameters.id, requestParameters.tenantMemberAddRequest, options).then((request) => request(axios, basePath));
+        },
+        /**
+         *
+         * @summary Verify tenant database routing
+         * @param {TenantsApiCheckTenantDataSourceRoutingRequest} requestParameters Request parameters.
+         * @param {*} [options] Override http request option.
+         * @throws {RequiredError}
+         */
+        checkTenantDataSourceRouting(requestParameters: TenantsApiCheckTenantDataSourceRoutingRequest, options?: RawAxiosRequestConfig): AxiosPromise<TenantDataSourceRoutingResult> {
+            return localVarFp.checkTenantDataSourceRouting(requestParameters.id, options).then((request) => request(axios, basePath));
         },
         /**
          *
@@ -535,6 +1049,26 @@ export const TenantsApiFactory = function (configuration?: Configuration, basePa
         },
         /**
          *
+         * @summary Read the tenant data source
+         * @param {TenantsApiGetTenantDataSourceRequest} requestParameters Request parameters.
+         * @param {*} [options] Override http request option.
+         * @throws {RequiredError}
+         */
+        getTenantDataSource(requestParameters: TenantsApiGetTenantDataSourceRequest, options?: RawAxiosRequestConfig): AxiosPromise<TenantDataSourceView> {
+            return localVarFp.getTenantDataSource(requestParameters.id, options).then((request) => request(axios, basePath));
+        },
+        /**
+         *
+         * @summary List tenant integrations
+         * @param {TenantsApiGetTenantIntegrationsRequest} requestParameters Request parameters.
+         * @param {*} [options] Override http request option.
+         * @throws {RequiredError}
+         */
+        getTenantIntegrations(requestParameters: TenantsApiGetTenantIntegrationsRequest, options?: RawAxiosRequestConfig): AxiosPromise<Array<TenantIntegrationView>> {
+            return localVarFp.getTenantIntegrations(requestParameters.id, options).then((request) => request(axios, basePath));
+        },
+        /**
+         *
          * @summary List tenant members
          * @param {TenantsApiGetTenantMembersRequest} requestParameters Request parameters.
          * @param {*} [options] Override http request option.
@@ -555,6 +1089,16 @@ export const TenantsApiFactory = function (configuration?: Configuration, basePa
         },
         /**
          *
+         * @summary Migrate the tenant database schema
+         * @param {TenantsApiMigrateTenantDataSourceRequest} requestParameters Request parameters.
+         * @param {*} [options] Override http request option.
+         * @throws {RequiredError}
+         */
+        migrateTenantDataSource(requestParameters: TenantsApiMigrateTenantDataSourceRequest, options?: RawAxiosRequestConfig): AxiosPromise<TenantDataSourceView> {
+            return localVarFp.migrateTenantDataSource(requestParameters.id, options).then((request) => request(axios, basePath));
+        },
+        /**
+         *
          * @summary Remove a tenant member
          * @param {TenantsApiRemoveTenantMemberRequest} requestParameters Request parameters.
          * @param {*} [options] Override http request option.
@@ -562,6 +1106,36 @@ export const TenantsApiFactory = function (configuration?: Configuration, basePa
          */
         removeTenantMember(requestParameters: TenantsApiRemoveTenantMemberRequest, options?: RawAxiosRequestConfig): AxiosPromise<void> {
             return localVarFp.removeTenantMember(requestParameters.id, requestParameters.accountId, options).then((request) => request(axios, basePath));
+        },
+        /**
+         *
+         * @summary Enable or disable tenant database routing
+         * @param {TenantsApiSetTenantDataSourceEnabledRequest} requestParameters Request parameters.
+         * @param {*} [options] Override http request option.
+         * @throws {RequiredError}
+         */
+        setTenantDataSourceEnabled(requestParameters: TenantsApiSetTenantDataSourceEnabledRequest, options?: RawAxiosRequestConfig): AxiosPromise<TenantDataSourceView> {
+            return localVarFp.setTenantDataSourceEnabled(requestParameters.id, requestParameters.tenantDataSourceEnabledRequest, options).then((request) => request(axios, basePath));
+        },
+        /**
+         *
+         * @summary Test the tenant data source connection
+         * @param {TenantsApiTestTenantDataSourceRequest} requestParameters Request parameters.
+         * @param {*} [options] Override http request option.
+         * @throws {RequiredError}
+         */
+        testTenantDataSource(requestParameters: TenantsApiTestTenantDataSourceRequest, options?: RawAxiosRequestConfig): AxiosPromise<TenantDataSourceTestResult> {
+            return localVarFp.testTenantDataSource(requestParameters.id, options).then((request) => request(axios, basePath));
+        },
+        /**
+         *
+         * @summary Test tenant integration credentials
+         * @param {TenantsApiTestTenantIntegrationRequest} requestParameters Request parameters.
+         * @param {*} [options] Override http request option.
+         * @throws {RequiredError}
+         */
+        testTenantIntegration(requestParameters: TenantsApiTestTenantIntegrationRequest, options?: RawAxiosRequestConfig): AxiosPromise<TenantIntegrationTestResult> {
+            return localVarFp.testTenantIntegration(requestParameters.id, requestParameters.provider, requestParameters.purpose, options).then((request) => request(axios, basePath));
         },
         /**
          *
@@ -583,6 +1157,26 @@ export const TenantsApiFactory = function (configuration?: Configuration, basePa
         updateTenantProfile(requestParameters: TenantsApiUpdateTenantProfileRequest, options?: RawAxiosRequestConfig): AxiosPromise<TenantProfileResponse> {
             return localVarFp.updateTenantProfile(requestParameters.id, requestParameters.tenantProfileUpdateRequest, options).then((request) => request(axios, basePath));
         },
+        /**
+         *
+         * @summary Create or update the tenant data source
+         * @param {TenantsApiUpsertTenantDataSourceRequest} requestParameters Request parameters.
+         * @param {*} [options] Override http request option.
+         * @throws {RequiredError}
+         */
+        upsertTenantDataSource(requestParameters: TenantsApiUpsertTenantDataSourceRequest, options?: RawAxiosRequestConfig): AxiosPromise<TenantDataSourceView> {
+            return localVarFp.upsertTenantDataSource(requestParameters.id, requestParameters.tenantDataSourceUpsertRequest, options).then((request) => request(axios, basePath));
+        },
+        /**
+         *
+         * @summary Create or update a tenant integration
+         * @param {TenantsApiUpsertTenantIntegrationRequest} requestParameters Request parameters.
+         * @param {*} [options] Override http request option.
+         * @throws {RequiredError}
+         */
+        upsertTenantIntegration(requestParameters: TenantsApiUpsertTenantIntegrationRequest, options?: RawAxiosRequestConfig): AxiosPromise<TenantIntegrationView> {
+            return localVarFp.upsertTenantIntegration(requestParameters.id, requestParameters.provider, requestParameters.purpose, requestParameters.tenantIntegrationUpsertRequest, options).then((request) => request(axios, basePath));
+        },
     };
 };
 
@@ -596,6 +1190,13 @@ export interface TenantsApiAddTenantMemberRequest {
 }
 
 /**
+ * Request parameters for checkTenantDataSourceRouting operation in TenantsApi.
+ */
+export interface TenantsApiCheckTenantDataSourceRoutingRequest {
+    readonly id: string
+}
+
+/**
  * Request parameters for createTenant operation in TenantsApi.
  */
 export interface TenantsApiCreateTenantRequest {
@@ -606,6 +1207,20 @@ export interface TenantsApiCreateTenantRequest {
  * Request parameters for getTenant operation in TenantsApi.
  */
 export interface TenantsApiGetTenantRequest {
+    readonly id: string
+}
+
+/**
+ * Request parameters for getTenantDataSource operation in TenantsApi.
+ */
+export interface TenantsApiGetTenantDataSourceRequest {
+    readonly id: string
+}
+
+/**
+ * Request parameters for getTenantIntegrations operation in TenantsApi.
+ */
+export interface TenantsApiGetTenantIntegrationsRequest {
     readonly id: string
 }
 
@@ -630,12 +1245,46 @@ export interface TenantsApiGetTenantsRequest {
 }
 
 /**
+ * Request parameters for migrateTenantDataSource operation in TenantsApi.
+ */
+export interface TenantsApiMigrateTenantDataSourceRequest {
+    readonly id: string
+}
+
+/**
  * Request parameters for removeTenantMember operation in TenantsApi.
  */
 export interface TenantsApiRemoveTenantMemberRequest {
     readonly id: string
 
     readonly accountId: string
+}
+
+/**
+ * Request parameters for setTenantDataSourceEnabled operation in TenantsApi.
+ */
+export interface TenantsApiSetTenantDataSourceEnabledRequest {
+    readonly id: string
+
+    readonly tenantDataSourceEnabledRequest: TenantDataSourceEnabledRequest
+}
+
+/**
+ * Request parameters for testTenantDataSource operation in TenantsApi.
+ */
+export interface TenantsApiTestTenantDataSourceRequest {
+    readonly id: string
+}
+
+/**
+ * Request parameters for testTenantIntegration operation in TenantsApi.
+ */
+export interface TenantsApiTestTenantIntegrationRequest {
+    readonly id: string
+
+    readonly provider: string
+
+    readonly purpose: string
 }
 
 /**
@@ -657,6 +1306,28 @@ export interface TenantsApiUpdateTenantProfileRequest {
 }
 
 /**
+ * Request parameters for upsertTenantDataSource operation in TenantsApi.
+ */
+export interface TenantsApiUpsertTenantDataSourceRequest {
+    readonly id: string
+
+    readonly tenantDataSourceUpsertRequest: TenantDataSourceUpsertRequest
+}
+
+/**
+ * Request parameters for upsertTenantIntegration operation in TenantsApi.
+ */
+export interface TenantsApiUpsertTenantIntegrationRequest {
+    readonly id: string
+
+    readonly provider: string
+
+    readonly purpose: string
+
+    readonly tenantIntegrationUpsertRequest: TenantIntegrationUpsertRequest
+}
+
+/**
  * TenantsApi - object-oriented interface
  */
 export class TenantsApi extends BaseAPI {
@@ -669,6 +1340,17 @@ export class TenantsApi extends BaseAPI {
      */
     public addTenantMember(requestParameters: TenantsApiAddTenantMemberRequest, options?: RawAxiosRequestConfig) {
         return TenantsApiFp(this.configuration).addTenantMember(requestParameters.id, requestParameters.tenantMemberAddRequest, options).then((request) => request(this.axios, this.basePath));
+    }
+
+    /**
+     *
+     * @summary Verify tenant database routing
+     * @param {TenantsApiCheckTenantDataSourceRoutingRequest} requestParameters Request parameters.
+     * @param {*} [options] Override http request option.
+     * @throws {RequiredError}
+     */
+    public checkTenantDataSourceRouting(requestParameters: TenantsApiCheckTenantDataSourceRoutingRequest, options?: RawAxiosRequestConfig) {
+        return TenantsApiFp(this.configuration).checkTenantDataSourceRouting(requestParameters.id, options).then((request) => request(this.axios, this.basePath));
     }
 
     /**
@@ -695,6 +1377,28 @@ export class TenantsApi extends BaseAPI {
 
     /**
      *
+     * @summary Read the tenant data source
+     * @param {TenantsApiGetTenantDataSourceRequest} requestParameters Request parameters.
+     * @param {*} [options] Override http request option.
+     * @throws {RequiredError}
+     */
+    public getTenantDataSource(requestParameters: TenantsApiGetTenantDataSourceRequest, options?: RawAxiosRequestConfig) {
+        return TenantsApiFp(this.configuration).getTenantDataSource(requestParameters.id, options).then((request) => request(this.axios, this.basePath));
+    }
+
+    /**
+     *
+     * @summary List tenant integrations
+     * @param {TenantsApiGetTenantIntegrationsRequest} requestParameters Request parameters.
+     * @param {*} [options] Override http request option.
+     * @throws {RequiredError}
+     */
+    public getTenantIntegrations(requestParameters: TenantsApiGetTenantIntegrationsRequest, options?: RawAxiosRequestConfig) {
+        return TenantsApiFp(this.configuration).getTenantIntegrations(requestParameters.id, options).then((request) => request(this.axios, this.basePath));
+    }
+
+    /**
+     *
      * @summary List tenant members
      * @param {TenantsApiGetTenantMembersRequest} requestParameters Request parameters.
      * @param {*} [options] Override http request option.
@@ -717,6 +1421,17 @@ export class TenantsApi extends BaseAPI {
 
     /**
      *
+     * @summary Migrate the tenant database schema
+     * @param {TenantsApiMigrateTenantDataSourceRequest} requestParameters Request parameters.
+     * @param {*} [options] Override http request option.
+     * @throws {RequiredError}
+     */
+    public migrateTenantDataSource(requestParameters: TenantsApiMigrateTenantDataSourceRequest, options?: RawAxiosRequestConfig) {
+        return TenantsApiFp(this.configuration).migrateTenantDataSource(requestParameters.id, options).then((request) => request(this.axios, this.basePath));
+    }
+
+    /**
+     *
      * @summary Remove a tenant member
      * @param {TenantsApiRemoveTenantMemberRequest} requestParameters Request parameters.
      * @param {*} [options] Override http request option.
@@ -724,6 +1439,39 @@ export class TenantsApi extends BaseAPI {
      */
     public removeTenantMember(requestParameters: TenantsApiRemoveTenantMemberRequest, options?: RawAxiosRequestConfig) {
         return TenantsApiFp(this.configuration).removeTenantMember(requestParameters.id, requestParameters.accountId, options).then((request) => request(this.axios, this.basePath));
+    }
+
+    /**
+     *
+     * @summary Enable or disable tenant database routing
+     * @param {TenantsApiSetTenantDataSourceEnabledRequest} requestParameters Request parameters.
+     * @param {*} [options] Override http request option.
+     * @throws {RequiredError}
+     */
+    public setTenantDataSourceEnabled(requestParameters: TenantsApiSetTenantDataSourceEnabledRequest, options?: RawAxiosRequestConfig) {
+        return TenantsApiFp(this.configuration).setTenantDataSourceEnabled(requestParameters.id, requestParameters.tenantDataSourceEnabledRequest, options).then((request) => request(this.axios, this.basePath));
+    }
+
+    /**
+     *
+     * @summary Test the tenant data source connection
+     * @param {TenantsApiTestTenantDataSourceRequest} requestParameters Request parameters.
+     * @param {*} [options] Override http request option.
+     * @throws {RequiredError}
+     */
+    public testTenantDataSource(requestParameters: TenantsApiTestTenantDataSourceRequest, options?: RawAxiosRequestConfig) {
+        return TenantsApiFp(this.configuration).testTenantDataSource(requestParameters.id, options).then((request) => request(this.axios, this.basePath));
+    }
+
+    /**
+     *
+     * @summary Test tenant integration credentials
+     * @param {TenantsApiTestTenantIntegrationRequest} requestParameters Request parameters.
+     * @param {*} [options] Override http request option.
+     * @throws {RequiredError}
+     */
+    public testTenantIntegration(requestParameters: TenantsApiTestTenantIntegrationRequest, options?: RawAxiosRequestConfig) {
+        return TenantsApiFp(this.configuration).testTenantIntegration(requestParameters.id, requestParameters.provider, requestParameters.purpose, options).then((request) => request(this.axios, this.basePath));
     }
 
     /**
@@ -746,6 +1494,28 @@ export class TenantsApi extends BaseAPI {
      */
     public updateTenantProfile(requestParameters: TenantsApiUpdateTenantProfileRequest, options?: RawAxiosRequestConfig) {
         return TenantsApiFp(this.configuration).updateTenantProfile(requestParameters.id, requestParameters.tenantProfileUpdateRequest, options).then((request) => request(this.axios, this.basePath));
+    }
+
+    /**
+     *
+     * @summary Create or update the tenant data source
+     * @param {TenantsApiUpsertTenantDataSourceRequest} requestParameters Request parameters.
+     * @param {*} [options] Override http request option.
+     * @throws {RequiredError}
+     */
+    public upsertTenantDataSource(requestParameters: TenantsApiUpsertTenantDataSourceRequest, options?: RawAxiosRequestConfig) {
+        return TenantsApiFp(this.configuration).upsertTenantDataSource(requestParameters.id, requestParameters.tenantDataSourceUpsertRequest, options).then((request) => request(this.axios, this.basePath));
+    }
+
+    /**
+     *
+     * @summary Create or update a tenant integration
+     * @param {TenantsApiUpsertTenantIntegrationRequest} requestParameters Request parameters.
+     * @param {*} [options] Override http request option.
+     * @throws {RequiredError}
+     */
+    public upsertTenantIntegration(requestParameters: TenantsApiUpsertTenantIntegrationRequest, options?: RawAxiosRequestConfig) {
+        return TenantsApiFp(this.configuration).upsertTenantIntegration(requestParameters.id, requestParameters.provider, requestParameters.purpose, requestParameters.tenantIntegrationUpsertRequest, options).then((request) => request(this.axios, this.basePath));
     }
 }
 

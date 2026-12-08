@@ -1,7 +1,7 @@
 import type { TenantSummary } from "@brainid/api-client";
 import { PlusSignIcon, RefreshCwIcon, Search01Icon } from "@hugeicons/core-free-icons";
 import { HugeiconsIcon } from "@hugeicons/react";
-import { Button, Input, toast } from "@brainid/share-ui";
+import { Button, Input, Select, toast } from "@brainid/share-ui";
 import { useNavigate } from "@tanstack/react-router";
 import { useState } from "react";
 
@@ -104,23 +104,20 @@ export function TenantListPage() {
                 }}
               />
             </label>
-            <label className="flex w-40 flex-col gap-1.5">
+            <div className="flex w-40 flex-col gap-1.5">
               <span className="text-xs font-medium text-muted-foreground">
                 {i18n.t("console.tenants.search.status")}
               </span>
-              <select
-                className="h-9 rounded-md border border-input bg-transparent px-2.5 text-sm shadow-xs outline-none focus-visible:ring-3 focus-visible:ring-ring/50 dark:bg-input/30"
-                name="status"
+              <Select
+                ariaLabel={i18n.t("console.tenants.search.status")}
                 value={status}
-                onChange={(event) => setStatus(event.target.value as TenantStatusFilter)}
-              >
-                {TENANT_STATUS_FILTERS.map((option) => (
-                  <option key={option} value={option}>
-                    {i18n.t(`console.tenants.search.status_${option}`)}
-                  </option>
-                ))}
-              </select>
-            </label>
+                onValueChange={(value) => setStatus(value as TenantStatusFilter)}
+                options={TENANT_STATUS_FILTERS.map((option) => ({
+                  value: option,
+                  label: i18n.t(`console.tenants.search.status_${option}`)
+                }))}
+              />
+            </div>
             <Button size="sm" type="button" onClick={query}>
               <HugeiconsIcon icon={Search01Icon} size={15} strokeWidth={1.8} />
               {i18n.t("console.tenants.search.submit")}

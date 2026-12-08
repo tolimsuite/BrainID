@@ -702,7 +702,8 @@ export const enUS = {
       tabs: {
         basic: "Basic",
         branding: "Branding & quota",
-        members: "Members"
+        members: "Members",
+        integrations: "Integrations",
       },
       basic: {
         title: "Basic information",
@@ -732,6 +733,46 @@ export const enUS = {
         invalidColor: "The primary color must be #RRGGBB",
         invalidMaxMembers: "The member limit must be an integer between 1 and 1000000"
       },
+      integrations: {
+        loadFailed: "Integration configuration could not be loaded. Try again later.",
+        cards: {
+          feishu_login: "Feishu sign-in",
+          feishu_sync: "Feishu directory sync",
+          dingtalk_login: "DingTalk sign-in",
+          dingtalk_sync: "DingTalk directory sync"
+        },
+        status: {
+          unconfigured: "Not configured",
+          enabled: "Enabled",
+          disabled: "Disabled"
+        },
+        fields: {
+          appId: "App ID / Client ID",
+          secret: "App Secret",
+          secretSaved: "Configured; leave blank to keep it",
+          secretPlaceholder: "Enter the app secret",
+          corpId: "CorpId",
+          agentId: "AgentId",
+          redirectUri: "Redirect URI",
+          redirectUriPlaceholder: "https://…/callback",
+          scope: "Scope",
+          rootDeptId: "Root department ID",
+          schedule: "Sync schedule",
+          schedulePlaceholder: "For example 0 0 * * * *"
+        },
+        enabled: "Enable this integration",
+        save: "Save",
+        saved: "Integration configuration saved",
+        saveFailed: "Save failed. Try again later.",
+        test: "Test connection",
+        testing: "Testing…",
+        testNeedsSave: "Save the configuration first",
+        testOk: "Connection succeeded",
+        testFailed: "Connection failed",
+        lastChecked: "Last checked {time}",
+        lastError: "Last error: {error}",
+        appIdRequired: "Enter an App ID"
+      },
       members: {
         title: "Tenant members",
         description: "Only members can sign in with this tenant code",
@@ -753,6 +794,156 @@ export const enUS = {
         cancel: "Cancel",
         removed: "Member removed",
         removeFailed: "Remove failed. Try again later."
+      }
+    },
+    tenantDataSource: {
+      title: "Data source",
+      tenantLabel: "Select tenant",
+      loading: "Loading the data source configuration…",
+      error: "The data source configuration could not be loaded. Try again later.",
+      retry: "Retry",
+      emptyDescription: "No tenants yet. Create a tenant before configuring a data source.",
+      goToList: "Go to tenants",
+      formTitle: "Dedicated database",
+      formDescription: "Configure a dedicated PostgreSQL database for this tenant; leave it unset to use the shared database.",
+      statusLabel: "Status",
+      schemaVersion: "Schema version",
+      lastChecked: "Last checked",
+      routing: "Routing",
+      lastError: "Last error: {error}",
+      status: {
+        unconfigured: "Not configured",
+        draft: "Draft",
+        ready: "Migrated",
+        enabled: "Enabled",
+        disabled: "Disabled"
+      },
+      fields: {
+        host: "Host",
+        port: "Port",
+        database: "Database",
+        schema: "Schema",
+        username: "Username",
+        password: "Password",
+        passwordSaved: "Configured; leave blank to keep it",
+        sslMode: "SSL mode",
+        poolMax: "Max pool size",
+        poolMin: "Min idle connections",
+        timeout: "Connect timeout (ms)"
+      },
+      save: "Save draft",
+      saved: "Data source configuration saved",
+      saveFailed: "Save failed. Try again later.",
+      validation: "Check the host, database, username and numeric fields",
+      test: "Test connection",
+      testing: "Testing…",
+      testOk: "Connection succeeded",
+      testFailed: "Connection failed",
+      migrate: "Run migration",
+      migrating: "Migrating…",
+      migrateTitle: "Run database migration",
+      migrateMessage: "Run the full Liquibase migration on this tenant's dedicated database?",
+      migrateConfirm: "Start migration",
+      migrateCancel: "Cancel",
+      migrated: "Migration completed",
+      migrateFailed: "Migration failed. Check the error details.",
+      enable: "Enable routing",
+      disable: "Disable routing",
+      enabled: "Routing enabled",
+      disabled: "Routing disabled",
+      enableFailed: "The operation failed. Try again later.",
+      enableRequiresReady: "Run the database migration first",
+      routingCheck: "Verify routing",
+      routingDisabled: "Routing is not enabled",
+      routingMatched: "Routed to {database}",
+      routingMismatch: "Routing does not target the tenant database"
+    },
+    thirdParty: {
+      pageTitle: "Third-party platforms",
+      tenantLabel: "Select tenant",
+      emptyDescription: "No tenants yet. Create a tenant before configuring third-party platforms.",
+      goToList: "Go to tenants",
+      tabs: {
+        overview: "Overview",
+        feishu: "Feishu",
+        dingtalk: "DingTalk"
+      },
+      purpose: {
+        login: "Sign-in",
+        sync: "Directory sync"
+      },
+      header: {
+        feishu: {
+          description: "Enter the self-built app credentials created in the Feishu Open Platform (App ID / App Secret). After a user authorizes through Feishu, sign-in or account binding completes in the platform center.",
+          syncDescription: "Configure the Feishu directory sync credentials, root department and schedule."
+        },
+        dingtalk: {
+          description: "Enter the internal app credentials created in the DingTalk Open Platform (Client ID / Client Secret). After a user authorizes through DingTalk, sign-in or account binding completes in the platform center.",
+          syncDescription: "Configure the DingTalk directory sync credentials, root department and schedule."
+        }
+      },
+      open: {
+        feishu: "Enable Feishu sign-in",
+        dingtalk: "Enable DingTalk sign-in",
+        hint: "The platform center sign-in page will",
+        suffixLogin: "show this sign-in entry",
+        suffixSync: "run directory sync",
+        yes: "Enabled",
+        no: "Disabled"
+      },
+      fields: {
+        authEndpoint: "Authorization endpoint",
+        authEndpointHint: "This endpoint is provided by the platform and cannot be customized",
+        appId: "App ID",
+        appIdHint: "App ID: Feishu Open Platform → [your app] → Base information → Credentials & basic information → App credentials → App ID",
+        clientId: "Client ID",
+        clientIdHint: "App ID: DingTalk Open Platform → App development → [your app] → Base information → Credentials & basic information (also labeled AppKey / SuiteKey)",
+        secret: "App Secret",
+        secretSaved: "Configured; leave blank to keep it",
+        secretHint: "App secret: Feishu Open Platform → [your app] → Base information → Credentials & basic information → App credentials → App Secret",
+        clientSecret: "Client Secret",
+        clientSecretHint: "App secret: DingTalk Open Platform → App development → [your app] → Base information → Credentials & basic information (also labeled AppSecret / SuiteSecret)",
+        corpId: "CorpId",
+        agentId: "AgentId",
+        redirects: "Redirect URIs",
+        redirectsHintFeishu: "Add every address above to the app's Security settings → Redirect URLs in the Feishu developer console; otherwise the redirect flow may fail.",
+        redirectsHintDingtalk: "Set the platform center domain (without a path) under Development configuration → Security settings → Callback domain in the DingTalk developer console, and enable the Contact.User.Read permission; otherwise the redirect flow may fail."
+      },
+      sync: {
+        rootDeptId: "Root department ID",
+        schedule: "Sync schedule",
+        schedulePlaceholder: "For example 0 0 * * * *"
+      },
+      save: "Save",
+      saved: "Third-party configuration saved",
+      saveFailed: "Save failed. Try again later.",
+      appIdRequired: "Enter an App ID",
+      test: "Test connection",
+      testing: "Testing…",
+      testOk: "Connection succeeded",
+      testFailed: "Connection failed",
+      testNeedsSave: "Save the configuration first",
+      copy: "Copy",
+      copied: "Copied",
+      copyFailed: "Copy failed",
+      overview: {
+        username: "Username",
+        password: "Password",
+        loginButton: "Sign in",
+        dragHint: "Drag the logo icons to reorder the sign-in page; changes take effect after saving",
+        error: "The global configuration could not be loaded. Try again later.",
+        retry: "Retry",
+        title: "Overview",
+        description: "Manage the enabled third-party platforms and the sign-in icon order; changes take effect on the platform center sign-in page after saving.",
+        platformSwitches: "Third-party platforms:",
+        previewOrder: "Icon order:",
+        previewTitle: "BrainID platform sign-in",
+        thirdPartyLogin: "Third-party sign-in",
+        noProviders: "No third-party sign-in is enabled",
+        previewNote: "Takes effect on the platform center sign-in page after saving",
+        configure: "Configure",
+        enabled: "Third-party sign-in enabled",
+        disabled: "Third-party sign-in disabled"
       }
     },
     placeholder: {

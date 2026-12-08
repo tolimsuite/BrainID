@@ -702,7 +702,8 @@ export const zhCN = {
       tabs: {
         basic: "基本配置",
         branding: "品牌与配额",
-        members: "成员"
+        members: "成员",
+        integrations: "第三方集成",
       },
       basic: {
         title: "基本信息",
@@ -732,6 +733,46 @@ export const zhCN = {
         invalidColor: "主题色必须是 #RRGGBB 格式",
         invalidMaxMembers: "成员上限必须是 1-1000000 的整数"
       },
+      integrations: {
+        loadFailed: "第三方集成配置加载失败，请稍后重试。",
+        cards: {
+          feishu_login: "飞书登录",
+          feishu_sync: "飞书通讯录同步",
+          dingtalk_login: "钉钉登录",
+          dingtalk_sync: "钉钉通讯录同步"
+        },
+        status: {
+          unconfigured: "未配置",
+          enabled: "已启用",
+          disabled: "已停用"
+        },
+        fields: {
+          appId: "App ID / Client ID",
+          secret: "App Secret",
+          secretSaved: "已配置，留空保持不变",
+          secretPlaceholder: "请输入 App Secret",
+          corpId: "CorpId",
+          agentId: "AgentId",
+          redirectUri: "回调地址",
+          redirectUriPlaceholder: "https://…/callback",
+          scope: "Scope",
+          rootDeptId: "根部门 ID",
+          schedule: "同步周期",
+          schedulePlaceholder: "例如 0 0 * * * *"
+        },
+        enabled: "启用该集成",
+        save: "保存",
+        saved: "集成配置已保存",
+        saveFailed: "保存失败，请稍后重试。",
+        test: "测试连接",
+        testing: "测试中…",
+        testNeedsSave: "请先保存配置",
+        testOk: "连接成功",
+        testFailed: "连接失败",
+        lastChecked: "最近检查：{time}",
+        lastError: "最近错误：{error}",
+        appIdRequired: "请输入 App ID"
+      },
       members: {
         title: "租户成员",
         description: "只有成员才能通过该租户编码登录",
@@ -753,6 +794,156 @@ export const zhCN = {
         cancel: "取消",
         removed: "成员已移除",
         removeFailed: "移除失败，请稍后重试。"
+      }
+    },
+    tenantDataSource: {
+      title: "数据源配置",
+      tenantLabel: "选择租户",
+      loading: "正在加载数据源配置…",
+      error: "数据源配置加载失败，请稍后重试。",
+      retry: "重试",
+      emptyDescription: "还没有租户，先创建租户后再配置数据源。",
+      goToList: "前往租户列表",
+      formTitle: "独立数据库",
+      formDescription: "配置该租户的 PostgreSQL 独立库；不配置则使用共享库。",
+      statusLabel: "状态",
+      schemaVersion: "Schema 版本",
+      lastChecked: "最近检查",
+      routing: "路由",
+      lastError: "最近错误：{error}",
+      status: {
+        unconfigured: "未配置",
+        draft: "草稿",
+        ready: "已迁移",
+        enabled: "已启用",
+        disabled: "未启用"
+      },
+      fields: {
+        host: "主机",
+        port: "端口",
+        database: "数据库",
+        schema: "Schema",
+        username: "用户名",
+        password: "密码",
+        passwordSaved: "已配置，留空保持不变",
+        sslMode: "SSL 模式",
+        poolMax: "最大连接数",
+        poolMin: "最小空闲连接",
+        timeout: "连接超时（毫秒）"
+      },
+      save: "保存为草稿",
+      saved: "数据源配置已保存",
+      saveFailed: "保存失败，请稍后重试。",
+      validation: "请检查主机、数据库、用户名和数字字段",
+      test: "测试连接",
+      testing: "测试中…",
+      testOk: "连接成功",
+      testFailed: "连接失败",
+      migrate: "执行迁移",
+      migrating: "迁移中…",
+      migrateTitle: "执行数据库迁移",
+      migrateMessage: "将在该租户独立库上执行全量 Liquibase 迁移，确定继续吗？",
+      migrateConfirm: "开始迁移",
+      migrateCancel: "取消",
+      migrated: "迁移完成",
+      migrateFailed: "迁移失败，请查看错误信息。",
+      enable: "启用路由",
+      disable: "停用路由",
+      enabled: "已启用路由",
+      disabled: "已停用路由",
+      enableFailed: "操作失败，请稍后重试。",
+      enableRequiresReady: "请先完成数据库迁移",
+      routingCheck: "验证路由",
+      routingDisabled: "路由未启用",
+      routingMatched: "路由正确：{database}",
+      routingMismatch: "路由未指向租户库"
+    },
+    thirdParty: {
+      pageTitle: "第三方平台配置",
+      tenantLabel: "选择租户",
+      emptyDescription: "还没有租户，先创建租户后再配置第三方平台。",
+      goToList: "前往租户列表",
+      tabs: {
+        overview: "全局速览",
+        feishu: "飞书",
+        dingtalk: "钉钉"
+      },
+      purpose: {
+        login: "登录",
+        sync: "通讯录同步"
+      },
+      header: {
+        feishu: {
+          description: "填写在飞书开放平台创建的企业自建应用参数（App ID / App Secret）。用户通过飞书授权后，将在平台中心完成登录或账号绑定。",
+          syncDescription: "配置飞书通讯录同步凭据、根部门与同步周期。"
+        },
+        dingtalk: {
+          description: "填写在钉钉开放平台创建的企业内部应用参数（Client ID / Client Secret）。用户通过钉钉授权后，将在平台中心完成登录或账号绑定。",
+          syncDescription: "配置钉钉通讯录同步凭据、根部门与同步周期。"
+        }
+      },
+      open: {
+        feishu: "开放飞书登录",
+        dingtalk: "开放钉钉登录",
+        hint: "平台中心登录页将",
+        suffixLogin: "登录入口",
+        suffixSync: "通讯录同步",
+        yes: "开放",
+        no: "不开放"
+      },
+      fields: {
+        authEndpoint: "授权端点",
+        authEndpointHint: "此授权地址由平台官方提供，不可自定义",
+        appId: "App ID",
+        appIdHint: "应用 ID：飞书开放平台 → [你的应用] → 基础信息 → 凭证与基础信息 → 应用凭证 → App ID",
+        clientId: "Client ID",
+        clientIdHint: "应用 ID：钉钉开放平台 → 应用开发 → [你的应用] → 基础信息 → 凭证与基础信息（页面亦标注原 AppKey / SuiteKey）",
+        secret: "App Secret",
+        secretSaved: "已配置，留空保持不变",
+        secretHint: "应用密钥：飞书开放平台 → [你的应用] → 基础信息 → 凭证与基础信息 → 应用凭证 → App Secret",
+        clientSecret: "Client Secret",
+        clientSecretHint: "应用密钥：钉钉开放平台 → 应用开发 → [你的应用] → 基础信息 → 凭证与基础信息（页面亦标注原 AppSecret / SuiteSecret）",
+        corpId: "CorpId",
+        agentId: "AgentId",
+        redirects: "授权重定向地址",
+        redirectsHintFeishu: "请在飞书开发者后台该应用的「安全设置 → 重定向 URL」中完整添加上述地址；否则将可能无法完成授权重定向流程。",
+        redirectsHintDingtalk: "请在钉钉开发者后台该应用的「开发配置 → 安全设置 → 回调域名」中填写平台中心域名（不含路径），并开通「通讯录个人信息读权限」；否则将可能无法完成授权重定向流程。"
+      },
+      sync: {
+        rootDeptId: "根部门 ID",
+        schedule: "同步周期",
+        schedulePlaceholder: "例如 0 0 * * * *"
+      },
+      save: "保存",
+      saved: "第三方配置已保存",
+      saveFailed: "保存失败，请稍后重试。",
+      appIdRequired: "请输入 App ID",
+      test: "测试连接",
+      testing: "测试中…",
+      testOk: "连接成功",
+      testFailed: "连接失败",
+      testNeedsSave: "请先保存配置",
+      copy: "复制",
+      copied: "已复制",
+      copyFailed: "复制失败",
+      overview: {
+        username: "用户名",
+        password: "密码",
+        loginButton: "登录",
+        dragHint: "拖动 logo 图标调整登录页展示顺序；保存配置后生效",
+        error: "全局配置加载失败，请稍后重试。",
+        retry: "重试",
+        title: "全局速览",
+        description: "集中管理各第三方平台的开放状态与登录图标展示顺序，保存后同步生效于平台中心登录页。",
+        platformSwitches: "第三方平台开关：",
+        previewOrder: "图标展示顺序：",
+        previewTitle: "BrainID 平台中心登录",
+        thirdPartyLogin: "第三方账号登录",
+        noProviders: "暂无启用的第三方登录",
+        previewNote: "启用并保存后生效于平台中心登录页",
+        configure: "去配置",
+        enabled: "已启用第三方登录",
+        disabled: "已停用第三方登录"
       }
     },
     placeholder: {

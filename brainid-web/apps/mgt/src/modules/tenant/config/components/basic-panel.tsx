@@ -1,5 +1,5 @@
 import type { TenantProfileResponse, TenantUpdateRequestStatusEnum } from "@brainid/api-client";
-import { Button, Input, toast } from "@brainid/share-ui";
+import { Button, Input, Select, toast } from "@brainid/share-ui";
 import { useEffect, useState } from "react";
 
 import { Panel } from "../../../../components/charts/panel";
@@ -66,20 +66,20 @@ export function BasicPanel({ onSaved, profile }: Readonly<BasicPanelProps>) {
           </span>
           <Input name="name" value={name} onChange={(event) => setName(event.target.value)} />
         </label>
-        <label className="flex flex-col gap-1.5">
+        <div className="flex flex-col gap-1.5">
           <span className="text-xs font-medium text-muted-foreground">
             {i18n.t("console.tenantConfig.basic.status")}
           </span>
-          <select
-            className="h-9 rounded-md border border-input bg-transparent px-2.5 text-sm shadow-xs outline-none focus-visible:ring-3 focus-visible:ring-ring/50 dark:bg-input/30"
-            name="status"
+          <Select
+            ariaLabel={i18n.t("console.tenantConfig.basic.status")}
             value={status}
-            onChange={(event) => setStatus(event.target.value)}
-          >
-            <option value="active">{i18n.t("console.tenants.status.active")}</option>
-            <option value="disabled">{i18n.t("console.tenants.status.disabled")}</option>
-          </select>
-        </label>
+            onValueChange={setStatus}
+            options={[
+              { value: "active", label: i18n.t("console.tenants.status.active") },
+              { value: "disabled", label: i18n.t("console.tenants.status.disabled") }
+            ]}
+          />
+        </div>
         <label className="flex flex-col gap-1.5">
           <span className="text-xs font-medium text-muted-foreground">
             {i18n.t("console.tenantConfig.basic.contactName")}
