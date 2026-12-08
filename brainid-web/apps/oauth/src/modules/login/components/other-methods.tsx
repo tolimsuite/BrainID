@@ -1,6 +1,7 @@
 import { cn, toast } from "@brainid/share-ui";
 
 import { i18n } from "../../../i18n";
+import { dingtalkLogo, feishuLogo } from "../../../lib/assets";
 
 export function OtherMethods({ className }: Readonly<{ className?: string }>) {
   function showUnavailable() {
@@ -17,7 +18,7 @@ export function OtherMethods({ className }: Readonly<{ className?: string }>) {
           type="button"
           onClick={showUnavailable}
         >
-          <img alt="" className="size-6" src="/ui-assets/feishu.svg" />
+          <img alt="" className="size-6" src={feishuLogo} />
         </button>
         <button
           aria-label={i18n.t("login.dingtalk.iconLabel")}
@@ -25,7 +26,7 @@ export function OtherMethods({ className }: Readonly<{ className?: string }>) {
           type="button"
           onClick={showUnavailable}
         >
-          <img alt="" className="size-6" src="/ui-assets/dingtalk.svg" />
+          <img alt="" className="size-6" src={dingtalkLogo} />
         </button>
       </div>
     </div>
