@@ -19,6 +19,7 @@ export * from './api/authz-oauth20-api';
 export * from './api/oauth20-token-api';
 export * from './api/oauth20-device-api';
 export * from './api/open-idconnect-api';
+export * from './api/password-reset-api';
 export * from './api/saml20-api';
 export * from './api/scim-api';
 export * from './api/sessions-api';

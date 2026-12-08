@@ -1,9 +1,9 @@
-import type { PasswordLoginResponse, SessionResponse } from "@brainid/api-client";
+import type { LoginResponse, SessionResponse } from "@brainid/api-client";
 
 import type { BrainIdAccount, BrainIdSession } from "./types";
 
 export function toSession(
-  response: PasswordLoginResponse | SessionResponse,
+  response: LoginResponse | SessionResponse,
   account?: BrainIdAccount
 ): BrainIdSession {
   const session = "session" in response ? response.session : response;

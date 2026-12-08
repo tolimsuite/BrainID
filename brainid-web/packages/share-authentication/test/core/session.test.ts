@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import type { PasswordLoginResponse, SessionResponse } from "@brainid/api-client";
+import type { LoginResponse, SessionResponse } from "@brainid/api-client";
 
 import { toSession } from "../../src/core/session";
 import type { BrainIdAccount } from "../../src/core/types";
@@ -14,7 +14,7 @@ const sessionResponse: SessionResponse = {
   tokenActiveTimeout: "1800"
 };
 
-const loginResponse: PasswordLoginResponse = {
+const loginResponse: LoginResponse = {
   session: sessionResponse,
   accountId: "42",
   loginName: "alice",

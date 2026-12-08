@@ -1,18 +1,28 @@
 import type { AxiosInstance } from "axios";
 import type {
+  EmailLoginRequest,
+  LoginResponse,
   PasswordLoginRequest,
-  PasswordLoginResponse,
+  PasswordResetApi,
+  PasswordResetCodeRequest,
+  PasswordResetRequest,
   SessionResponse,
-  SessionsApi
+  SessionsApi,
+  SmsLoginRequest
 } from "@brainid/api-client";
 
 export type BrainIdLoginRequest = PasswordLoginRequest;
-export type BrainIdLoginResponse = PasswordLoginResponse;
+export type BrainIdLoginResponse = LoginResponse;
+export type BrainIdSmsLoginRequest = SmsLoginRequest;
 
 export type {
+  EmailLoginRequest,
+  LoginResponse,
   PasswordLoginRequest,
-  PasswordLoginResponse,
-  SessionResponse
+  PasswordResetCodeRequest,
+  PasswordResetRequest,
+  SessionResponse,
+  SmsLoginRequest
 } from "@brainid/api-client";
 
 export interface BrainIdAccount {
@@ -39,5 +49,6 @@ export interface AuthenticationClientOptions {
   withCredentials?: boolean;
   storage?: SessionStorage;
   sessionsApi?: SessionsApi;
+  passwordResetApi?: PasswordResetApi;
   onSessionChange?: (session: BrainIdSession | null) => void;
 }

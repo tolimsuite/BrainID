@@ -26,8 +26,6 @@ import type { OAuth2Error } from '../models';
 // @ts-ignore
 import type { OAuth2PushedAuthorizationResponse } from '../models';
 // @ts-ignore
-import type { OidcProviderMetadata } from '../models';
-// @ts-ignore
 import type { ProblemDetail } from '../models';
 /**
  * AuthzOauth20Api - axios parameter creator
@@ -121,36 +119,6 @@ export const AuthzOauth20ApiAxiosParamCreator = function (configuration?: Config
             if (requestUri !== undefined) {
                 localVarQueryParameter['request_uri'] = requestUri;
             }
-
-            localVarHeaderParameter['Accept'] = 'application/json';
-
-            setSearchParams(localVarUrlObj, localVarQueryParameter);
-            let headersFromBaseOptions = baseOptions && baseOptions.headers ? baseOptions.headers : {};
-            localVarRequestOptions.headers = {...localVarHeaderParameter, ...headersFromBaseOptions, ...options.headers};
-
-            return {
-                url: toPathString(localVarUrlObj),
-                options: localVarRequestOptions,
-            };
-        },
-        /**
-         *
-         * @summary Read OAuth 2.0 authorization server metadata
-         * @param {*} [options] Override http request option.
-         * @throws {RequiredError}
-         */
-        getAuthorizationServerMetadata: async (options: RawAxiosRequestConfig = {}): Promise<RequestArgs> => {
-            const localVarPath = `/.well-known/oauth-authorization-server`;
-            // use dummy base URL string because the URL constructor only accepts absolute URLs.
-            const localVarUrlObj = new URL(localVarPath, DUMMY_BASE_URL);
-            let baseOptions;
-            if (configuration) {
-                baseOptions = configuration.baseOptions;
-            }
-
-            const localVarRequestOptions = { method: 'GET', ...baseOptions, ...options};
-            const localVarHeaderParameter = {} as any;
-            const localVarQueryParameter = {} as any;
 
             localVarHeaderParameter['Accept'] = 'application/json';
 
@@ -336,18 +304,6 @@ export const AuthzOauth20ApiFp = function(configuration?: Configuration) {
         },
         /**
          *
-         * @summary Read OAuth 2.0 authorization server metadata
-         * @param {*} [options] Override http request option.
-         * @throws {RequiredError}
-         */
-        async getAuthorizationServerMetadata(options?: RawAxiosRequestConfig): Promise<(axios?: AxiosInstance, basePath?: string) => AxiosPromise<OidcProviderMetadata>> {
-            const localVarAxiosArgs = await localVarAxiosParamCreator.getAuthorizationServerMetadata(options);
-            const localVarOperationServerIndex = configuration?.serverIndex ?? 0;
-            const localVarOperationServerBasePath = operationServerMap['AuthzOauth20Api.getAuthorizationServerMetadata']?.[localVarOperationServerIndex]?.url;
-            return (axios, basePath) => createRequestFunction(localVarAxiosArgs, globalAxios, BASE_PATH, configuration)(axios, localVarOperationServerBasePath || basePath);
-        },
-        /**
-         *
          * @summary Push an authorization request
          * @param {string} clientId
          * @param {string} responseType
@@ -400,15 +356,6 @@ export const AuthzOauth20ApiFactory = function (configuration?: Configuration, b
          */
         authorizeOAuth2(requestParameters: AuthzOauth20ApiAuthorizeOAuth2Request, options?: RawAxiosRequestConfig): AxiosPromise<void> {
             return localVarFp.authorizeOAuth2(requestParameters.responseType, requestParameters.clientId, requestParameters.redirectUri, requestParameters.scope, requestParameters.state, requestParameters.codeChallenge, requestParameters.codeChallengeMethod, requestParameters.nonce, requestParameters.prompt, requestParameters.loginHint, requestParameters.request, requestParameters.requestUri, options).then((request) => request(axios, basePath));
-        },
-        /**
-         *
-         * @summary Read OAuth 2.0 authorization server metadata
-         * @param {*} [options] Override http request option.
-         * @throws {RequiredError}
-         */
-        getAuthorizationServerMetadata(options?: RawAxiosRequestConfig): AxiosPromise<OidcProviderMetadata> {
-            return localVarFp.getAuthorizationServerMetadata(options).then((request) => request(axios, basePath));
         },
         /**
          *
@@ -509,16 +456,6 @@ export class AuthzOauth20Api extends BaseAPI {
      */
     public authorizeOAuth2(requestParameters: AuthzOauth20ApiAuthorizeOAuth2Request, options?: RawAxiosRequestConfig) {
         return AuthzOauth20ApiFp(this.configuration).authorizeOAuth2(requestParameters.responseType, requestParameters.clientId, requestParameters.redirectUri, requestParameters.scope, requestParameters.state, requestParameters.codeChallenge, requestParameters.codeChallengeMethod, requestParameters.nonce, requestParameters.prompt, requestParameters.loginHint, requestParameters.request, requestParameters.requestUri, options).then((request) => request(this.axios, this.basePath));
-    }
-
-    /**
-     *
-     * @summary Read OAuth 2.0 authorization server metadata
-     * @param {*} [options] Override http request option.
-     * @throws {RequiredError}
-     */
-    public getAuthorizationServerMetadata(options?: RawAxiosRequestConfig) {
-        return AuthzOauth20ApiFp(this.configuration).getAuthorizationServerMetadata(options).then((request) => request(this.axios, this.basePath));
     }
 
     /**

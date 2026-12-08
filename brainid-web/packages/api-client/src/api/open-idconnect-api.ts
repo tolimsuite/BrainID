@@ -24,44 +24,12 @@ import { BASE_PATH, COLLECTION_FORMATS, type RequestArgs, BaseAPI, RequiredError
 // @ts-ignore
 import type { OAuth2Error } from '../models';
 // @ts-ignore
-import type { OidcProviderMetadata } from '../models';
-// @ts-ignore
 import type { OidcUserInfo } from '../models';
 /**
  * OpenIDConnectApi - axios parameter creator
  */
 export const OpenIDConnectApiAxiosParamCreator = function (configuration?: Configuration) {
     return {
-        /**
-         *
-         * @summary Read OpenID Provider metadata
-         * @param {*} [options] Override http request option.
-         * @throws {RequiredError}
-         */
-        getOpenIdConfiguration: async (options: RawAxiosRequestConfig = {}): Promise<RequestArgs> => {
-            const localVarPath = `/.well-known/openid-configuration`;
-            // use dummy base URL string because the URL constructor only accepts absolute URLs.
-            const localVarUrlObj = new URL(localVarPath, DUMMY_BASE_URL);
-            let baseOptions;
-            if (configuration) {
-                baseOptions = configuration.baseOptions;
-            }
-
-            const localVarRequestOptions = { method: 'GET', ...baseOptions, ...options};
-            const localVarHeaderParameter = {} as any;
-            const localVarQueryParameter = {} as any;
-
-            localVarHeaderParameter['Accept'] = 'application/json';
-
-            setSearchParams(localVarUrlObj, localVarQueryParameter);
-            let headersFromBaseOptions = baseOptions && baseOptions.headers ? baseOptions.headers : {};
-            localVarRequestOptions.headers = {...localVarHeaderParameter, ...headersFromBaseOptions, ...options.headers};
-
-            return {
-                url: toPathString(localVarUrlObj),
-                options: localVarRequestOptions,
-            };
-        },
         /**
          *
          * @summary Read the authenticated user\'s claims
@@ -160,18 +128,6 @@ export const OpenIDConnectApiFp = function(configuration?: Configuration) {
     return {
         /**
          *
-         * @summary Read OpenID Provider metadata
-         * @param {*} [options] Override http request option.
-         * @throws {RequiredError}
-         */
-        async getOpenIdConfiguration(options?: RawAxiosRequestConfig): Promise<(axios?: AxiosInstance, basePath?: string) => AxiosPromise<OidcProviderMetadata>> {
-            const localVarAxiosArgs = await localVarAxiosParamCreator.getOpenIdConfiguration(options);
-            const localVarOperationServerIndex = configuration?.serverIndex ?? 0;
-            const localVarOperationServerBasePath = operationServerMap['OpenIDConnectApi.getOpenIdConfiguration']?.[localVarOperationServerIndex]?.url;
-            return (axios, basePath) => createRequestFunction(localVarAxiosArgs, globalAxios, BASE_PATH, configuration)(axios, localVarOperationServerBasePath || basePath);
-        },
-        /**
-         *
          * @summary Read the authenticated user\'s claims
          * @param {*} [options] Override http request option.
          * @throws {RequiredError}
@@ -207,15 +163,6 @@ export const OpenIDConnectApiFp = function(configuration?: Configuration) {
 export const OpenIDConnectApiFactory = function (configuration?: Configuration, basePath?: string, axios?: AxiosInstance) {
     const localVarFp = OpenIDConnectApiFp(configuration)
     return {
-        /**
-         *
-         * @summary Read OpenID Provider metadata
-         * @param {*} [options] Override http request option.
-         * @throws {RequiredError}
-         */
-        getOpenIdConfiguration(options?: RawAxiosRequestConfig): AxiosPromise<OidcProviderMetadata> {
-            return localVarFp.getOpenIdConfiguration(options).then((request) => request(axios, basePath));
-        },
         /**
          *
          * @summary Read the authenticated user\'s claims
@@ -255,16 +202,6 @@ export interface OpenIDConnectApiLogoutOidcRequest {
  * OpenIDConnectApi - object-oriented interface
  */
 export class OpenIDConnectApi extends BaseAPI {
-    /**
-     *
-     * @summary Read OpenID Provider metadata
-     * @param {*} [options] Override http request option.
-     * @throws {RequiredError}
-     */
-    public getOpenIdConfiguration(options?: RawAxiosRequestConfig) {
-        return OpenIDConnectApiFp(this.configuration).getOpenIdConfiguration(options).then((request) => request(this.axios, this.basePath));
-    }
-
     /**
      *
      * @summary Read the authenticated user\'s claims

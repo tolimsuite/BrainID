@@ -1,6 +1,6 @@
 import { AxiosError } from "axios";
 import type { AxiosResponse } from "axios";
-import type { PasswordLoginResponse, SessionResponse, SessionsApi } from "@brainid/api-client";
+import type { LoginResponse, PasswordResetApi, SessionResponse, SessionsApi } from "@brainid/api-client";
 import { describe, expect, it, vi } from "vitest";
 
 import { createAuthenticationClient } from "../../src/clients/session";
@@ -16,12 +16,28 @@ const sessionResponse: SessionResponse = {
   tokenActiveTimeout: "1800"
 };
 
-const loginResponse: PasswordLoginResponse = {
+const loginResponse: LoginResponse = {
   session: sessionResponse,
   accountId: "42",
   loginName: "alice",
   displayName: "Alice",
   method: "PASSWORD"
+};
+
+const smsLoginResponse: LoginResponse = {
+  session: sessionResponse,
+  accountId: "42",
+  loginName: "alice",
+  displayName: "Alice",
+  method: "SMS_CODE"
+};
+
+const emailLoginResponse: LoginResponse = {
+  session: sessionResponse,
+  accountId: "42",
+  loginName: "alice",
+  displayName: "Alice",
+  method: "EMAIL_CODE"
 };
 
 function unauthorized(): AxiosError {
@@ -44,9 +60,20 @@ function unauthorized(): AxiosError {
 function fakeSessions() {
   return {
     createSession: vi.fn(async () => ({ data: loginResponse })),
+    createSmsSession: vi.fn(async () => ({ data: smsLoginResponse })),
+    createEmailSession: vi.fn(async () => ({ data: emailLoginResponse })),
+    requestSmsCode: vi.fn(async () => ({ data: undefined })),
+    requestEmailCode: vi.fn(async () => ({ data: undefined })),
     getCurrentSession: vi.fn(async () => ({ data: sessionResponse })),
     deleteCurrentSession: vi.fn(async () => ({ data: undefined }))
   } as unknown as SessionsApi;
+}
+
+function fakePasswordResets() {
+  return {
+    requestPasswordResetCode: vi.fn(async () => ({ data: undefined })),
+    resetPassword: vi.fn(async () => ({ data: undefined }))
+  } as unknown as PasswordResetApi;
 }
 
 describe("createAuthenticationClient", () => {
@@ -77,6 +104,83 @@ describe("createAuthenticationClient", () => {
     expect(sessions.deleteCurrentSession).toHaveBeenCalledTimes(1);
     expect(client.session()).toBeNull();
     expect(client.isAuthenticated()).toBe(false);
+  });
+
+  it("requests an SMS code and signs in with it", async () => {
+    const sessions = fakeSessions();
+    const client = createAuthenticationClient({ sessionsApi: sessions });
+
+    await client.requestSmsCode("+8613800138000");
+    expect(sessions.requestSmsCode).toHaveBeenCalledWith({
+      smsCodeRequest: { phone: "+8613800138000" }
+    });
+
+    const session = await client.signInWithSmsCode({ phone: "+8613800138000", code: "123456" });
+    expect(sessions.createSmsSession).toHaveBeenCalledWith({
+      smsLoginRequest: { phone: "+8613800138000", code: "123456" }
+    });
+    expect(session.account?.method).toBe("SMS_CODE");
+    expect(client.session()).toBe(session);
+  });
+
+  it("requests an email code and signs in with it", async () => {
+    const sessions = fakeSessions();
+    const client = createAuthenticationClient({ sessionsApi: sessions });
+
+    await client.requestEmailCode("alice@example.com");
+    expect(sessions.requestEmailCode).toHaveBeenCalledWith({
+      emailCodeRequest: { email: "alice@example.com" }
+    });
+
+    const session = await client.signInWithEmailCode({
+      email: "alice@example.com",
+      code: "123456"
+    });
+    expect(sessions.createEmailSession).toHaveBeenCalledWith({
+      emailLoginRequest: { email: "alice@example.com", code: "123456" }
+    });
+    expect(session.account?.method).toBe("EMAIL_CODE");
+    expect(client.session()).toBe(session);
+  });
+
+  it("requests a reset code and resets the password", async () => {
+    const passwordResets = fakePasswordResets();
+    const client = createAuthenticationClient({
+      sessionsApi: fakeSessions(),
+      passwordResetApi: passwordResets
+    });
+
+    await client.requestPasswordResetCode({ channel: "SMS", subject: "+8613800138000" });
+    expect(passwordResets.requestPasswordResetCode).toHaveBeenCalledWith({
+      passwordResetCodeRequest: { channel: "SMS", subject: "+8613800138000" }
+    });
+
+    await client.resetPassword({
+      channel: "SMS",
+      subject: "+8613800138000",
+      code: "123456",
+      newPassword: "a new password"
+    });
+    expect(passwordResets.resetPassword).toHaveBeenCalledWith({
+      passwordResetRequest: {
+        channel: "SMS",
+        subject: "+8613800138000",
+        code: "123456",
+        newPassword: "a new password"
+      }
+    });
+  });
+
+  it("maps SMS code failures to authentication errors", async () => {
+    const error = unauthorized();
+    const sessions = {
+      requestSmsCode: vi.fn(async () => {
+        throw error;
+      })
+    } as unknown as SessionsApi;
+    const client = createAuthenticationClient({ sessionsApi: sessions });
+
+    await expect(client.requestSmsCode("+8613800138000")).rejects.toBeInstanceOf(AuthenticationError);
   });
 
   it("clears the session when restoring an unauthorized session", async () => {
