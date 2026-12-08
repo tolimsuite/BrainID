@@ -55,6 +55,20 @@ public final class MybatisTenantRepository implements TenantRepository {
     }
 
     @Override
+    public Tenant update(long id, String name, TenantStatus status) {
+        TenantEntity entity = tenants.selectById(id);
+        if (entity == null) {
+            throw new NotFoundException(TenantErrorCodes.TENANT_NOT_FOUND, "tenant not found: " + id);
+        }
+        entity.setName(requireName(name));
+        entity.setStatus(status.databaseValue());
+        if (tenants.updateById(entity) != 1) {
+            throw new IllegalStateException("tenant was modified concurrently: tenant " + id);
+        }
+        return toTenant(entity);
+    }
+
+    @Override
     public Optional<TenantProfile> findProfile(long tenantId) {
         return Optional.ofNullable(tenants.selectById(tenantId)).map(MybatisTenantRepository::toProfile);
     }

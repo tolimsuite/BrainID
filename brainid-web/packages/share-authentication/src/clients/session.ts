@@ -7,6 +7,7 @@ import {
 import type {
   ConsentContextResponse,
   EmailLoginRequest,
+  TenantDirectoryResponse,
   OAuth2TokenResponse,
   PasswordLoginRequest,
   PasswordResetCodeRequest,
@@ -43,6 +44,15 @@ export function createAuthenticationClient(options: AuthenticationClientOptions 
       const session = toSession(response.data);
       store.set(session);
       return session;
+    } catch (error) {
+      throw toAuthenticationError(error);
+    }
+  }
+
+  async function getTenant(code: string): Promise<TenantDirectoryResponse> {
+    try {
+      const response = await sessions.getTenantDirectoryEntry({ code });
+      return response.data;
     } catch (error) {
       throw toAuthenticationError(error);
     }
@@ -184,6 +194,7 @@ export function createAuthenticationClient(options: AuthenticationClientOptions 
 
   return {
     signIn,
+    getTenant,
     requestSmsCode,
     signInWithSmsCode,
     requestEmailCode,

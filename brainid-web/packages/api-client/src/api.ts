@@ -26,3 +26,4 @@ export * from './api/password-reset-api';
 export * from './api/saml20-api';
 export * from './api/scim-api';
 export * from './api/sessions-api';
+export * from './api/tenants-api';

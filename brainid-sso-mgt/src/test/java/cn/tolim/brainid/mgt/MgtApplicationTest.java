@@ -12,6 +12,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Path;
 import java.util.Map;
+import java.util.UUID;
 
 import cn.dev33.satoken.filter.SaTokenContextFilterForJakartaServlet;
 import cn.tolim.brainid.communal.core.contract.ApiVersion;
@@ -545,6 +546,123 @@ class MgtApplicationTest {
                 .andExpect(jsonPath("$.code").value(WebErrorCodes.INVALID_REQUEST));
     }
 
+    @Test
+    void managesTenantsAndTenantCodeLogins() throws Exception {
+        MvcResult login = this.mockMvc.perform(post(ApiVersion.path("auth/sessions"))
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(loginBody()))
+                .andExpect(status().isCreated())
+                .andReturn();
+        Map<String, Object> session = session(login);
+        String tokenName = (String) session.get("tokenName");
+        String tokenValue = (String) session.get("tokenValue");
+        String tenantCode = "t" + UUID.randomUUID().toString().replace("-", "").substring(0, 12);
+
+        MvcResult created = this.mockMvc.perform(post(ApiVersion.path("mgt/tenants"))
+                        .header(tokenName, tokenValue)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(this.jsonMapper.writeValueAsString(
+                                Map.of("code", tenantCode, "name", "Tenant One"))))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.code").value(tenantCode))
+                .andExpect(jsonPath("$.name").value("Tenant One"))
+                .andExpect(jsonPath("$.status").value("active"))
+                .andReturn();
+        String tenantId = this.jsonMapper.readTree(created.getResponse().getContentAsString())
+                .get("id").asText();
+
+        this.mockMvc.perform(get(ApiVersion.path("auth/tenants/" + tenantCode)))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.name").value("Tenant One"));
+
+        this.mockMvc.perform(post(ApiVersion.path("mgt/tenants/" + tenantId + "/members"))
+                        .header(tokenName, tokenValue)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(this.jsonMapper.writeValueAsString(Map.of("loginName", LOGIN_NAME))))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.accountId").value(String.valueOf(this.accountId)))
+                .andExpect(jsonPath("$.loginName").value(LOGIN_NAME));
+
+        this.mockMvc.perform(put(ApiVersion.path("mgt/tenants/" + tenantId + "/profile"))
+                        .header(tokenName, tokenValue)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(this.jsonMapper.writeValueAsString(Map.of(
+                                "branding", Map.of("title", "Tenant Login", "primaryColor", "#123456"),
+                                "settings", Map.of("contactName", "Owner"),
+                                "quota", Map.of("maxMembers", 10)))))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.branding.title").value("Tenant Login"))
+                .andExpect(jsonPath("$.quota.maxMembers").value(10));
+
+        this.mockMvc.perform(post(ApiVersion.path("auth/sessions"))
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(loginBody(tenantCode)))
+                .andExpect(status().isCreated())
+                .andExpect(jsonPath("$.session.tenantCode").value(tenantCode))
+                .andExpect(jsonPath("$.loginName").value(LOGIN_NAME));
+
+        this.mockMvc.perform(get(ApiVersion.path("mgt/tenants"))
+                        .header(tokenName, tokenValue)
+                        .queryParam("keyword", tenantCode))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.total").value("1"))
+                .andExpect(jsonPath("$.items[0].code").value(tenantCode))
+                .andExpect(jsonPath("$.items[0].members").value("1"));
+    }
+
+    @Test
+    void rejectsTenantLoginsWithoutMembershipAndForDisabledTenants() throws Exception {
+        MvcResult login = this.mockMvc.perform(post(ApiVersion.path("auth/sessions"))
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(loginBody()))
+                .andExpect(status().isCreated())
+                .andReturn();
+        Map<String, Object> session = session(login);
+        String tokenName = (String) session.get("tokenName");
+        String tokenValue = (String) session.get("tokenValue");
+        String tenantCode = "t" + UUID.randomUUID().toString().replace("-", "").substring(0, 12);
+
+        MvcResult created = this.mockMvc.perform(post(ApiVersion.path("mgt/tenants"))
+                        .header(tokenName, tokenValue)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(this.jsonMapper.writeValueAsString(
+                                Map.of("code", tenantCode, "name", "Tenant Two"))))
+                .andExpect(status().isOk())
+                .andReturn();
+        String tenantId = this.jsonMapper.readTree(created.getResponse().getContentAsString())
+                .get("id").asText();
+
+        this.mockMvc.perform(post(ApiVersion.path("auth/sessions"))
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(loginBody(tenantCode)))
+                .andExpect(status().isUnauthorized())
+                .andExpect(jsonPath("$.code").value(SessionErrorCodes.TENANT_LOGIN_REJECTED));
+
+        this.mockMvc.perform(post(ApiVersion.path("mgt/tenants/" + tenantId + "/members"))
+                        .header(tokenName, tokenValue)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(this.jsonMapper.writeValueAsString(Map.of("loginName", LOGIN_NAME))))
+                .andExpect(status().isOk());
+
+        this.mockMvc.perform(put(ApiVersion.path("mgt/tenants/" + tenantId))
+                        .header(tokenName, tokenValue)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(this.jsonMapper.writeValueAsString(
+                                Map.of("name", "Tenant Two", "status", "disabled"))))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.status").value("disabled"));
+
+        this.mockMvc.perform(post(ApiVersion.path("auth/sessions"))
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(loginBody(tenantCode)))
+                .andExpect(status().isUnauthorized())
+                .andExpect(jsonPath("$.code").value(SessionErrorCodes.TENANT_LOGIN_REJECTED));
+
+        this.mockMvc.perform(get(ApiVersion.path("auth/tenants/" + tenantCode)))
+                .andExpect(status().isConflict())
+                .andExpect(jsonPath("$.code").value(cn.tolim.brainid.core.tenant.error.TenantErrorCodes.TENANT_DISABLED));
+    }
+
     @SuppressWarnings("unchecked")
     private Map<String, Object> session(MvcResult result) throws Exception {
         Map<String, Object> body = this.jsonMapper.readValue(result.getResponse().getContentAsByteArray(), Map.class);
@@ -553,5 +671,10 @@ class MgtApplicationTest {
 
     private String loginBody() throws Exception {
         return this.jsonMapper.writeValueAsString(Map.of("loginName", LOGIN_NAME, "password", PASSWORD));
+    }
+
+    private String loginBody(String tenantCode) throws Exception {
+        return this.jsonMapper.writeValueAsString(Map.of(
+                "loginName", LOGIN_NAME, "password", PASSWORD, "tenantCode", tenantCode));
     }
 }

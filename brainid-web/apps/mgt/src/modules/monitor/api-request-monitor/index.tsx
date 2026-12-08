@@ -19,7 +19,7 @@ import { ConfirmDialog } from "./components/confirm-dialog";
 import { LogDetailDialog } from "./components/log-detail-dialog";
 import { LogsSkeleton } from "./components/logs-skeleton";
 import { LogsTable } from "./components/logs-table";
-import { Pagination } from "./components/pagination";
+import { Pagination } from "../../../components/pagination";
 import { SearchPanel } from "./components/search-panel";
 import { useApiRequestLogs } from "./hooks/use-api-request-logs";
 import {

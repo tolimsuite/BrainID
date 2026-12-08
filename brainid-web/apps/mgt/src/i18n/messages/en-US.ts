@@ -10,6 +10,14 @@ export const enUS = {
   console: {
     common: {
       close: "Close",
+      pagination: {
+        total: "{count} records",
+        sizeLabel: "Page size",
+        size: "{size} per page",
+        previous: "Previous",
+        next: "Next",
+        page: "Page {page} / {pages}"
+      },
       units: {
         days: "d",
         hours: "h",
@@ -623,6 +631,130 @@ export const enUS = {
         rangeFilterRequired: "Set at least one filter first"
       }
     },
+    tenants: {
+      title: "Tenants",
+      create: "New tenant",
+      error: "Tenants could not be loaded. Try again later.",
+      retry: "Retry",
+      search: {
+        title: "Search",
+        keyword: "Keyword",
+        keywordPlaceholder: "Search code or name",
+        status: "Status",
+        status_all: "All",
+        status_active: "Active",
+        status_disabled: "Disabled",
+        submit: "Search",
+        reset: "Reset"
+      },
+      status: {
+        active: "Active",
+        disabled: "Disabled"
+      },
+      table: {
+        caption: "Tenants",
+        code: "Code",
+        name: "Name",
+        status: "Status",
+        members: "Members",
+        orgUnits: "Org units",
+        createdAt: "Created",
+        actions: "Actions",
+        configure: "Configure",
+        disable: "Disable",
+        enable: "Enable",
+        empty: "No tenants"
+      },
+      createDialog: {
+        title: "New tenant",
+        code: "Tenant code",
+        codePlaceholder: "For example acme (cannot be changed)",
+        name: "Tenant name",
+        namePlaceholder: "Enter a tenant name",
+        submit: "Create",
+        cancel: "Cancel",
+        created: "Tenant created",
+        failed: "Creation failed. Try again later.",
+        invalidCode: "The code must be 2-64 lowercase letters, digits, '_' or '-', starting with a letter",
+        nameRequired: "Enter a tenant name"
+      },
+      confirm: {
+        disableTitle: "Disable tenant",
+        disableMessage: "Disable \"{name}\"? Users of this tenant will no longer be able to sign in.",
+        enableTitle: "Enable tenant",
+        enableMessage: "Enable \"{name}\"?",
+        confirm: "Confirm",
+        cancel: "Cancel"
+      },
+      messages: {
+        statusUpdated: "Tenant status updated",
+        statusFailed: "Tenant status update failed. Try again later."
+      }
+    },
+    tenantConfig: {
+      title: "Tenant configuration",
+      tenantLabel: "Select tenant",
+      loading: "Refreshing tenant configuration…",
+      error: "Tenant configuration could not be loaded. Try again later.",
+      retry: "Retry",
+      emptyDescription: "No tenants yet. Create a tenant before configuring it.",
+      goToList: "Go to tenants",
+      tabs: {
+        basic: "Basic",
+        branding: "Branding & quota",
+        members: "Members"
+      },
+      basic: {
+        title: "Basic information",
+        name: "Tenant name",
+        status: "Status",
+        contactName: "Contact",
+        contactEmail: "Contact email",
+        save: "Save",
+        saved: "Basic information saved",
+        failed: "Save failed. Try again later.",
+        nameRequired: "Enter a tenant name"
+      },
+      branding: {
+        title: "Branding & quota",
+        description: "The branding appears on the tenant sign-in page",
+        titleLabel: "Sign-in title",
+        titlePlaceholder: "For example Acme single sign-on",
+        logoUrl: "Logo URL",
+        logoUrlPlaceholder: "https://… or /assets/logo.svg",
+        primaryColor: "Primary color",
+        primaryColorPlaceholder: "#1177ff",
+        maxMembers: "Member limit",
+        maxMembersPlaceholder: "Leave blank for no limit",
+        save: "Save",
+        saved: "Branding and quota saved",
+        failed: "Save failed. Try again later.",
+        invalidColor: "The primary color must be #RRGGBB",
+        invalidMaxMembers: "The member limit must be an integer between 1 and 1000000"
+      },
+      members: {
+        title: "Tenant members",
+        description: "Only members can sign in with this tenant code",
+        loginName: "Login name",
+        loginNamePlaceholder: "Enter a login name to add",
+        add: "Add member",
+        added: "Member added",
+        addFailed: "Add failed. Check that the account exists and is not already a member.",
+        loginNameRequired: "Enter a login name",
+        displayName: "Display name",
+        status: "Status",
+        addedAt: "Joined",
+        actions: "Actions",
+        empty: "No members",
+        remove: "Remove",
+        removeTitle: "Remove member",
+        removeMessage: "Remove \"{name}\" from this tenant? The account will no longer be able to sign in with this tenant.",
+        confirm: "Remove",
+        cancel: "Cancel",
+        removed: "Member removed",
+        removeFailed: "Remove failed. Try again later."
+      }
+    },
     placeholder: {
       title: "Under construction"
     },
@@ -632,6 +764,11 @@ export const enUS = {
     title: "Sign in",
     accountLabel: "Account",
     accountPlaceholder: "Enter your email or phone number",
+    tenantLabel: "Tenant code",
+    tenantPlaceholder: "Enter a tenant code; leave blank for platform admins",
+    tenantLoading: "Identifying tenant…",
+    tenantInvalid: "The tenant code is unknown or disabled",
+    tenantTarget: "Signing in to {name}",
     passwordLabel: "Password",
     passwordPlaceholder: "Enter your password",
     showPassword: "Show password",

@@ -17,4 +17,6 @@ public interface TenantMemberRepository {
     TenantMember add(long tenantId, long accountId);
 
     TenantMember updateStatus(long tenantId, long accountId, TenantMemberStatus status);
+
+    void remove(long tenantId, long accountId);
 }
