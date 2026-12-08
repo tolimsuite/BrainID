@@ -90,7 +90,7 @@ public final class SamlRequestSignatureVerifier {
     private String importCertificate(SamlClient client, String certificate) {
         byte[] certificateDer;
         try {
-            certificateDer = Base64.getDecoder().decode(certificate);
+            certificateDer = Base64.getDecoder().decode(stripWhitespace(certificate));
         } catch (IllegalArgumentException e) {
             throw new SamlResponderException(
                     SamlErrorCodes.SIGNATURE_UNVERIFIABLE,
@@ -107,6 +107,18 @@ public final class SamlRequestSignatureVerifier {
                     "the signing certificate of SAML client " + client.clientId() + " cannot be imported", e);
         }
         return keyId;
+    }
+
+    // metadata commonly wraps certificate values across lines, which the basic base64 decoder rejects
+    private static String stripWhitespace(String value) {
+        StringBuilder normalized = new StringBuilder(value.length());
+        for (int index = 0; index < value.length(); index++) {
+            char character = value.charAt(index);
+            if (!Character.isWhitespace(character)) {
+                normalized.append(character);
+            }
+        }
+        return normalized.toString();
     }
 
     // certificate parsing is not a cryptographic operation; verification still goes through spissatus
