@@ -7,6 +7,7 @@ import cn.tolim.brainid.communal.crypto.facade.CryptoFacade;
 import cn.tolim.brainid.communal.ratelimit.idempotency.IdempotencyStore;
 import cn.tolim.brainid.communal.ratelimit.limit.RateLimiter;
 import cn.tolim.brainid.communal.ratelimit.replay.ReplayGuard;
+import org.springframework.boot.autoconfigure.condition.ConditionalOnMissingBean;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 
@@ -14,6 +15,7 @@ import org.springframework.context.annotation.Configuration;
 public class RateLimitConfiguration {
 
     @Bean
+    @ConditionalOnMissingBean(Clock.class)
     public Clock clock() {
         return Clock.systemUTC();
     }
