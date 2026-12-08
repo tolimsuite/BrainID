@@ -20,9 +20,11 @@ import org.mybatis.spring.annotation.MapperScan;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnMissingBean;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
+import org.springframework.context.annotation.FullyQualifiedAnnotationBeanNameGenerator;
 
 @Configuration(proxyBeanMethods = false)
-@MapperScan(basePackageClasses = RoleMapper.class)
+@MapperScan(basePackageClasses = RoleMapper.class,
+        nameGenerator = FullyQualifiedAnnotationBeanNameGenerator.class)
 public class SecurityConfiguration {
 
     @Bean

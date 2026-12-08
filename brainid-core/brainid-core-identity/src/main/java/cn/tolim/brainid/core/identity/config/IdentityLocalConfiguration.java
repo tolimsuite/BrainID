@@ -13,10 +13,12 @@ import org.mybatis.spring.annotation.MapperScan;
 import org.springframework.beans.factory.annotation.Qualifier;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
+import org.springframework.context.annotation.FullyQualifiedAnnotationBeanNameGenerator;
 import org.springframework.context.annotation.Primary;
 
 @Configuration(proxyBeanMethods = false)
-@MapperScan(basePackageClasses = AccountMapper.class)
+@MapperScan(basePackageClasses = AccountMapper.class,
+        nameGenerator = FullyQualifiedAnnotationBeanNameGenerator.class)
 public class IdentityLocalConfiguration {
 
     @Bean
