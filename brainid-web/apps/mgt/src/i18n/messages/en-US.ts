@@ -8,6 +8,14 @@ export const enUS = {
     switch: "Switch language"
   },
   console: {
+    common: {
+      units: {
+        days: "d",
+        hours: "h",
+        minutes: "m"
+      },
+      liveUsage: "Live usage"
+    },
     brandSubtitle: "Identity & access control",
     breadcrumb: "Access control",
     nav: {
@@ -236,11 +244,6 @@ export const enUS = {
       gauge: {
         current: "Live usage"
       },
-      units: {
-        days: "d",
-        hours: "h",
-        minutes: "m"
-      },
       cpu: {
         title: "CPU",
         summary: "User {user} · System {system} · Wait {wait} · Process {process}"
@@ -297,6 +300,155 @@ export const enUS = {
         network: "Network traffic",
         inbound: "Inbound",
         outbound: "Outbound"
+      }
+    },
+    redis: {
+      title: "Redis dashboard",
+      loading: "Loading Redis metrics",
+      error: "The Redis metrics could not be loaded. Try again later.",
+      retry: "Retry",
+      metrics: {
+        uptime: "Uptime",
+        keys: "Total keys",
+        hits: "Keyspace hits",
+        peakMemory: "Peak memory",
+        datasetPercent: "Dataset share",
+        totalConnections: "Total connections"
+      },
+      memory: {
+        title: "Memory",
+        unlimited: "Memory · unlimited",
+        caption: "System memory {total}",
+        captionLimited: "Used {used} / max {max}"
+      },
+      frag: {
+        title: "Fragmentation",
+        caption: "Used {used} · peak {peak} · RSS {rss}"
+      },
+      hitRate: {
+        title: "Hit rate",
+        caption: "Lookups {lookups} · hits {hits}"
+      },
+      connections: {
+        title: "Connections",
+        caption: "Max clients {max}"
+      },
+      commands: {
+        title: "Command statistics",
+        description: "By call count",
+        center: "Calls",
+        total: "Total calls {count}",
+        empty: "No command statistics yet",
+        other: "Other"
+      },
+      trends: {
+        empty: "No samples yet",
+        hours: "Last 3 hours",
+        qps: "Average QPS",
+        lookups: "Lookups",
+        network: "Network traffic",
+        inbound: "Inbound",
+        outbound: "Outbound"
+      }
+    },
+    redisKeys: {
+      title: "Redis keys",
+      properties: {
+        title: "Redis properties",
+        refresh: "Refresh",
+        version: "Version",
+        role: "Role",
+        mode: "Mode",
+        uptime: "Uptime",
+        keys: "Total keys",
+        hits: "Keyspace hits",
+        misses: "Keyspace misses",
+        expired: "Expired keys",
+        usedMemory: "Used memory",
+        peakMemory: "Peak memory",
+        maxMemory: "Max memory",
+        unlimited: "Unlimited",
+        fragmentation: "Fragmentation",
+        policy: "Memory policy",
+        clients: "Clients",
+        rdb: "RDB",
+        aof: "AOF",
+        aofOn: "On",
+        aofOff: "Off",
+        aofStatus: "{state} · last write {status}"
+      },
+      warning: "Editing Redis keys incorrectly can take the system down. Only make changes when strictly necessary.",
+      search: {
+        label: "Search keys",
+        fuzzyPlaceholder: "Type to fuzzy search",
+        exactPlaceholder: "Type an exact key name",
+        submit: "Search",
+        add: "Add",
+        batchDelete: "Delete selected",
+        toExact: "Switch to exact search",
+        toFuzzy: "Switch to fuzzy search"
+      },
+      columns: {
+        select: "Select",
+        key: "Key",
+        type: "Type",
+        value: "Value",
+        ttl: "TTL (s)",
+        actions: "Actions"
+      },
+      load: "Click to load",
+      loadingValue: "Loading…",
+      actions: {
+        query: "View",
+        editValue: "Edit value",
+        editTtl: "Edit TTL",
+        delete: "Delete"
+      },
+      ttl: {
+        permanent: "Persistent",
+        missing: "Expired"
+      },
+      types: {
+        string: "String",
+        hash: "Hash",
+        list: "List",
+        set: "Set",
+        zset: "Sorted set",
+        none: "Missing",
+        other: "Other"
+      },
+      loading: "Searching…",
+      error: "The key query failed. Try again later.",
+      empty: "No matching keys. Try another pattern.",
+      loadMore: "Load more",
+      resultCount: "{count} keys",
+      dialogs: {
+        addTitle: "Add a key",
+        valueTitle: "Edit value",
+        ttlTitle: "Edit TTL",
+        deleteTitle: "Delete key",
+        batchDeleteTitle: "Delete selected keys",
+        keyLabel: "Key",
+        keyPlaceholder: "Enter the key",
+        valueLabel: "Value",
+        valuePlaceholder: "Enter a string value",
+        ttlLabel: "TTL (seconds, empty or -1 for persistent)",
+        ttlPlaceholder: "e.g. 3600",
+        keyRequired: "Enter a key name",
+        ttlInvalid: "Enter a valid TTL in seconds",
+        deleteMessage: "Delete the key \"{key}\"? This cannot be undone.",
+        batchDeleteMessage: "Delete the {count} selected keys? This cannot be undone.",
+        confirm: "Confirm",
+        cancel: "Cancel",
+        emptyValue: "(empty)"
+      },
+      messages: {
+        created: "Key created",
+        valueUpdated: "Value updated",
+        ttlUpdated: "TTL updated",
+        deleted: "Key deleted",
+        batchDeleted: "Deleted {count} keys",
+        failure: "The operation failed. Try again later."
       }
     },
     placeholder: {

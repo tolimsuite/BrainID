@@ -25,11 +25,143 @@ import { BASE_PATH, COLLECTION_FORMATS, type RequestArgs, BaseAPI, RequiredError
 import type { HostOverviewResponse } from '../models';
 // @ts-ignore
 import type { ProblemDetail } from '../models';
+// @ts-ignore
+import type { RedisKeyCreateRequest } from '../models';
+// @ts-ignore
+import type { RedisKeyDeleteRequest } from '../models';
+// @ts-ignore
+import type { RedisKeyDeleteResult } from '../models';
+// @ts-ignore
+import type { RedisKeyPage } from '../models';
+// @ts-ignore
+import type { RedisKeyTtlUpdateRequest } from '../models';
+// @ts-ignore
+import type { RedisKeyValue } from '../models';
+// @ts-ignore
+import type { RedisKeyValueUpdateRequest } from '../models';
+// @ts-ignore
+import type { RedisOverviewResponse } from '../models';
 /**
  * MonitorApi - axios parameter creator
  */
 export const MonitorApiAxiosParamCreator = function (configuration?: Configuration) {
     return {
+        /**
+         *
+         * @summary Create or overwrite a redis key
+         * @param {RedisKeyCreateRequest} redisKeyCreateRequest
+         * @param {*} [options] Override http request option.
+         * @throws {RequiredError}
+         */
+        createRedisKey: async (redisKeyCreateRequest: RedisKeyCreateRequest, options: RawAxiosRequestConfig = {}): Promise<RequestArgs> => {
+            // verify required parameter 'redisKeyCreateRequest' is not null or undefined
+            assertParamExists('createRedisKey', 'redisKeyCreateRequest', redisKeyCreateRequest)
+            const localVarPath = `/apis/brainid.tolim.cn/0.1.0-alpha.1/mgt/monitor/redis/keys`;
+            // use dummy base URL string because the URL constructor only accepts absolute URLs.
+            const localVarUrlObj = new URL(localVarPath, DUMMY_BASE_URL);
+            let baseOptions;
+            if (configuration) {
+                baseOptions = configuration.baseOptions;
+            }
+
+            const localVarRequestOptions = { method: 'POST', ...baseOptions, ...options};
+            const localVarHeaderParameter = {} as any;
+            const localVarQueryParameter = {} as any;
+
+            // authentication sessionToken required
+            await setApiKeyToObject(localVarHeaderParameter, "brainid-sso", configuration)
+
+            localVarHeaderParameter['Content-Type'] = 'application/json';
+            localVarHeaderParameter['Accept'] = 'application/problem+json';
+
+            setSearchParams(localVarUrlObj, localVarQueryParameter);
+            let headersFromBaseOptions = baseOptions && baseOptions.headers ? baseOptions.headers : {};
+            localVarRequestOptions.headers = {...localVarHeaderParameter, ...headersFromBaseOptions, ...options.headers};
+            localVarRequestOptions.data = serializeDataIfNeeded(redisKeyCreateRequest, localVarRequestOptions, configuration)
+
+            return {
+                url: toPathString(localVarUrlObj),
+                options: localVarRequestOptions,
+            };
+        },
+        /**
+         *
+         * @summary Delete a redis key
+         * @param {string} key
+         * @param {*} [options] Override http request option.
+         * @throws {RequiredError}
+         */
+        deleteRedisKey: async (key: string, options: RawAxiosRequestConfig = {}): Promise<RequestArgs> => {
+            // verify required parameter 'key' is not null or undefined
+            assertParamExists('deleteRedisKey', 'key', key)
+            const localVarPath = `/apis/brainid.tolim.cn/0.1.0-alpha.1/mgt/monitor/redis/keys`;
+            // use dummy base URL string because the URL constructor only accepts absolute URLs.
+            const localVarUrlObj = new URL(localVarPath, DUMMY_BASE_URL);
+            let baseOptions;
+            if (configuration) {
+                baseOptions = configuration.baseOptions;
+            }
+
+            const localVarRequestOptions = { method: 'DELETE', ...baseOptions, ...options};
+            const localVarHeaderParameter = {} as any;
+            const localVarQueryParameter = {} as any;
+
+            // authentication sessionToken required
+            await setApiKeyToObject(localVarHeaderParameter, "brainid-sso", configuration)
+
+            if (key !== undefined) {
+                localVarQueryParameter['key'] = key;
+            }
+
+            localVarHeaderParameter['Accept'] = 'application/problem+json';
+
+            setSearchParams(localVarUrlObj, localVarQueryParameter);
+            let headersFromBaseOptions = baseOptions && baseOptions.headers ? baseOptions.headers : {};
+            localVarRequestOptions.headers = {...localVarHeaderParameter, ...headersFromBaseOptions, ...options.headers};
+
+            return {
+                url: toPathString(localVarUrlObj),
+                options: localVarRequestOptions,
+            };
+        },
+        /**
+         *
+         * @summary Delete redis keys in bulk
+         * @param {RedisKeyDeleteRequest} redisKeyDeleteRequest
+         * @param {*} [options] Override http request option.
+         * @throws {RequiredError}
+         */
+        deleteRedisKeys: async (redisKeyDeleteRequest: RedisKeyDeleteRequest, options: RawAxiosRequestConfig = {}): Promise<RequestArgs> => {
+            // verify required parameter 'redisKeyDeleteRequest' is not null or undefined
+            assertParamExists('deleteRedisKeys', 'redisKeyDeleteRequest', redisKeyDeleteRequest)
+            const localVarPath = `/apis/brainid.tolim.cn/0.1.0-alpha.1/mgt/monitor/redis/keys/delete`;
+            // use dummy base URL string because the URL constructor only accepts absolute URLs.
+            const localVarUrlObj = new URL(localVarPath, DUMMY_BASE_URL);
+            let baseOptions;
+            if (configuration) {
+                baseOptions = configuration.baseOptions;
+            }
+
+            const localVarRequestOptions = { method: 'POST', ...baseOptions, ...options};
+            const localVarHeaderParameter = {} as any;
+            const localVarQueryParameter = {} as any;
+
+            // authentication sessionToken required
+            await setApiKeyToObject(localVarHeaderParameter, "brainid-sso", configuration)
+
+            localVarHeaderParameter['Content-Type'] = 'application/json';
+            localVarHeaderParameter['Accept'] = 'application/json,application/problem+json';
+
+            setSearchParams(localVarUrlObj, localVarQueryParameter);
+            let headersFromBaseOptions = baseOptions && baseOptions.headers ? baseOptions.headers : {};
+            localVarRequestOptions.headers = {...localVarHeaderParameter, ...headersFromBaseOptions, ...options.headers};
+            localVarRequestOptions.data = serializeDataIfNeeded(redisKeyDeleteRequest, localVarRequestOptions, configuration)
+
+            return {
+                url: toPathString(localVarUrlObj),
+                options: localVarRequestOptions,
+            };
+        },
         /**
          *
          * @summary Read the host monitoring overview
@@ -63,6 +195,208 @@ export const MonitorApiAxiosParamCreator = function (configuration?: Configurati
                 options: localVarRequestOptions,
             };
         },
+        /**
+         *
+         * @summary Read a redis key value
+         * @param {string} key
+         * @param {*} [options] Override http request option.
+         * @throws {RequiredError}
+         */
+        getRedisKeyValue: async (key: string, options: RawAxiosRequestConfig = {}): Promise<RequestArgs> => {
+            // verify required parameter 'key' is not null or undefined
+            assertParamExists('getRedisKeyValue', 'key', key)
+            const localVarPath = `/apis/brainid.tolim.cn/0.1.0-alpha.1/mgt/monitor/redis/keys/value`;
+            // use dummy base URL string because the URL constructor only accepts absolute URLs.
+            const localVarUrlObj = new URL(localVarPath, DUMMY_BASE_URL);
+            let baseOptions;
+            if (configuration) {
+                baseOptions = configuration.baseOptions;
+            }
+
+            const localVarRequestOptions = { method: 'GET', ...baseOptions, ...options};
+            const localVarHeaderParameter = {} as any;
+            const localVarQueryParameter = {} as any;
+
+            // authentication sessionToken required
+            await setApiKeyToObject(localVarHeaderParameter, "brainid-sso", configuration)
+
+            if (key !== undefined) {
+                localVarQueryParameter['key'] = key;
+            }
+
+            localVarHeaderParameter['Accept'] = 'application/json,application/problem+json';
+
+            setSearchParams(localVarUrlObj, localVarQueryParameter);
+            let headersFromBaseOptions = baseOptions && baseOptions.headers ? baseOptions.headers : {};
+            localVarRequestOptions.headers = {...localVarHeaderParameter, ...headersFromBaseOptions, ...options.headers};
+
+            return {
+                url: toPathString(localVarUrlObj),
+                options: localVarRequestOptions,
+            };
+        },
+        /**
+         *
+         * @summary Scan redis keys
+         * @param {string} [pattern]
+         * @param {string} [cursor]
+         * @param {number} [count]
+         * @param {boolean} [exact]
+         * @param {*} [options] Override http request option.
+         * @throws {RequiredError}
+         */
+        getRedisKeys: async (pattern?: string, cursor?: string, count?: number, exact?: boolean, options: RawAxiosRequestConfig = {}): Promise<RequestArgs> => {
+            const localVarPath = `/apis/brainid.tolim.cn/0.1.0-alpha.1/mgt/monitor/redis/keys`;
+            // use dummy base URL string because the URL constructor only accepts absolute URLs.
+            const localVarUrlObj = new URL(localVarPath, DUMMY_BASE_URL);
+            let baseOptions;
+            if (configuration) {
+                baseOptions = configuration.baseOptions;
+            }
+
+            const localVarRequestOptions = { method: 'GET', ...baseOptions, ...options};
+            const localVarHeaderParameter = {} as any;
+            const localVarQueryParameter = {} as any;
+
+            // authentication sessionToken required
+            await setApiKeyToObject(localVarHeaderParameter, "brainid-sso", configuration)
+
+            if (pattern !== undefined) {
+                localVarQueryParameter['pattern'] = pattern;
+            }
+
+            if (cursor !== undefined) {
+                localVarQueryParameter['cursor'] = cursor;
+            }
+
+            if (count !== undefined) {
+                localVarQueryParameter['count'] = count;
+            }
+
+            if (exact !== undefined) {
+                localVarQueryParameter['exact'] = exact;
+            }
+
+            localVarHeaderParameter['Accept'] = 'application/json,application/problem+json';
+
+            setSearchParams(localVarUrlObj, localVarQueryParameter);
+            let headersFromBaseOptions = baseOptions && baseOptions.headers ? baseOptions.headers : {};
+            localVarRequestOptions.headers = {...localVarHeaderParameter, ...headersFromBaseOptions, ...options.headers};
+
+            return {
+                url: toPathString(localVarUrlObj),
+                options: localVarRequestOptions,
+            };
+        },
+        /**
+         *
+         * @summary Read the redis monitoring overview
+         * @param {*} [options] Override http request option.
+         * @throws {RequiredError}
+         */
+        getRedisOverview: async (options: RawAxiosRequestConfig = {}): Promise<RequestArgs> => {
+            const localVarPath = `/apis/brainid.tolim.cn/0.1.0-alpha.1/mgt/monitor/redis`;
+            // use dummy base URL string because the URL constructor only accepts absolute URLs.
+            const localVarUrlObj = new URL(localVarPath, DUMMY_BASE_URL);
+            let baseOptions;
+            if (configuration) {
+                baseOptions = configuration.baseOptions;
+            }
+
+            const localVarRequestOptions = { method: 'GET', ...baseOptions, ...options};
+            const localVarHeaderParameter = {} as any;
+            const localVarQueryParameter = {} as any;
+
+            // authentication sessionToken required
+            await setApiKeyToObject(localVarHeaderParameter, "brainid-sso", configuration)
+
+            localVarHeaderParameter['Accept'] = 'application/json,application/problem+json';
+
+            setSearchParams(localVarUrlObj, localVarQueryParameter);
+            let headersFromBaseOptions = baseOptions && baseOptions.headers ? baseOptions.headers : {};
+            localVarRequestOptions.headers = {...localVarHeaderParameter, ...headersFromBaseOptions, ...options.headers};
+
+            return {
+                url: toPathString(localVarUrlObj),
+                options: localVarRequestOptions,
+            };
+        },
+        /**
+         *
+         * @summary Update a redis key TTL
+         * @param {RedisKeyTtlUpdateRequest} redisKeyTtlUpdateRequest
+         * @param {*} [options] Override http request option.
+         * @throws {RequiredError}
+         */
+        updateRedisKeyTtl: async (redisKeyTtlUpdateRequest: RedisKeyTtlUpdateRequest, options: RawAxiosRequestConfig = {}): Promise<RequestArgs> => {
+            // verify required parameter 'redisKeyTtlUpdateRequest' is not null or undefined
+            assertParamExists('updateRedisKeyTtl', 'redisKeyTtlUpdateRequest', redisKeyTtlUpdateRequest)
+            const localVarPath = `/apis/brainid.tolim.cn/0.1.0-alpha.1/mgt/monitor/redis/keys/ttl`;
+            // use dummy base URL string because the URL constructor only accepts absolute URLs.
+            const localVarUrlObj = new URL(localVarPath, DUMMY_BASE_URL);
+            let baseOptions;
+            if (configuration) {
+                baseOptions = configuration.baseOptions;
+            }
+
+            const localVarRequestOptions = { method: 'PUT', ...baseOptions, ...options};
+            const localVarHeaderParameter = {} as any;
+            const localVarQueryParameter = {} as any;
+
+            // authentication sessionToken required
+            await setApiKeyToObject(localVarHeaderParameter, "brainid-sso", configuration)
+
+            localVarHeaderParameter['Content-Type'] = 'application/json';
+            localVarHeaderParameter['Accept'] = 'application/problem+json';
+
+            setSearchParams(localVarUrlObj, localVarQueryParameter);
+            let headersFromBaseOptions = baseOptions && baseOptions.headers ? baseOptions.headers : {};
+            localVarRequestOptions.headers = {...localVarHeaderParameter, ...headersFromBaseOptions, ...options.headers};
+            localVarRequestOptions.data = serializeDataIfNeeded(redisKeyTtlUpdateRequest, localVarRequestOptions, configuration)
+
+            return {
+                url: toPathString(localVarUrlObj),
+                options: localVarRequestOptions,
+            };
+        },
+        /**
+         *
+         * @summary Update a string redis value
+         * @param {RedisKeyValueUpdateRequest} redisKeyValueUpdateRequest
+         * @param {*} [options] Override http request option.
+         * @throws {RequiredError}
+         */
+        updateRedisKeyValue: async (redisKeyValueUpdateRequest: RedisKeyValueUpdateRequest, options: RawAxiosRequestConfig = {}): Promise<RequestArgs> => {
+            // verify required parameter 'redisKeyValueUpdateRequest' is not null or undefined
+            assertParamExists('updateRedisKeyValue', 'redisKeyValueUpdateRequest', redisKeyValueUpdateRequest)
+            const localVarPath = `/apis/brainid.tolim.cn/0.1.0-alpha.1/mgt/monitor/redis/keys/value`;
+            // use dummy base URL string because the URL constructor only accepts absolute URLs.
+            const localVarUrlObj = new URL(localVarPath, DUMMY_BASE_URL);
+            let baseOptions;
+            if (configuration) {
+                baseOptions = configuration.baseOptions;
+            }
+
+            const localVarRequestOptions = { method: 'PUT', ...baseOptions, ...options};
+            const localVarHeaderParameter = {} as any;
+            const localVarQueryParameter = {} as any;
+
+            // authentication sessionToken required
+            await setApiKeyToObject(localVarHeaderParameter, "brainid-sso", configuration)
+
+            localVarHeaderParameter['Content-Type'] = 'application/json';
+            localVarHeaderParameter['Accept'] = 'application/problem+json';
+
+            setSearchParams(localVarUrlObj, localVarQueryParameter);
+            let headersFromBaseOptions = baseOptions && baseOptions.headers ? baseOptions.headers : {};
+            localVarRequestOptions.headers = {...localVarHeaderParameter, ...headersFromBaseOptions, ...options.headers};
+            localVarRequestOptions.data = serializeDataIfNeeded(redisKeyValueUpdateRequest, localVarRequestOptions, configuration)
+
+            return {
+                url: toPathString(localVarUrlObj),
+                options: localVarRequestOptions,
+            };
+        },
     }
 };
 
@@ -74,6 +408,45 @@ export const MonitorApiFp = function(configuration?: Configuration) {
     return {
         /**
          *
+         * @summary Create or overwrite a redis key
+         * @param {RedisKeyCreateRequest} redisKeyCreateRequest
+         * @param {*} [options] Override http request option.
+         * @throws {RequiredError}
+         */
+        async createRedisKey(redisKeyCreateRequest: RedisKeyCreateRequest, options?: RawAxiosRequestConfig): Promise<(axios?: AxiosInstance, basePath?: string) => AxiosPromise<void>> {
+            const localVarAxiosArgs = await localVarAxiosParamCreator.createRedisKey(redisKeyCreateRequest, options);
+            const localVarOperationServerIndex = configuration?.serverIndex ?? 0;
+            const localVarOperationServerBasePath = operationServerMap['MonitorApi.createRedisKey']?.[localVarOperationServerIndex]?.url;
+            return (axios, basePath) => createRequestFunction(localVarAxiosArgs, globalAxios, BASE_PATH, configuration)(axios, localVarOperationServerBasePath || basePath);
+        },
+        /**
+         *
+         * @summary Delete a redis key
+         * @param {string} key
+         * @param {*} [options] Override http request option.
+         * @throws {RequiredError}
+         */
+        async deleteRedisKey(key: string, options?: RawAxiosRequestConfig): Promise<(axios?: AxiosInstance, basePath?: string) => AxiosPromise<void>> {
+            const localVarAxiosArgs = await localVarAxiosParamCreator.deleteRedisKey(key, options);
+            const localVarOperationServerIndex = configuration?.serverIndex ?? 0;
+            const localVarOperationServerBasePath = operationServerMap['MonitorApi.deleteRedisKey']?.[localVarOperationServerIndex]?.url;
+            return (axios, basePath) => createRequestFunction(localVarAxiosArgs, globalAxios, BASE_PATH, configuration)(axios, localVarOperationServerBasePath || basePath);
+        },
+        /**
+         *
+         * @summary Delete redis keys in bulk
+         * @param {RedisKeyDeleteRequest} redisKeyDeleteRequest
+         * @param {*} [options] Override http request option.
+         * @throws {RequiredError}
+         */
+        async deleteRedisKeys(redisKeyDeleteRequest: RedisKeyDeleteRequest, options?: RawAxiosRequestConfig): Promise<(axios?: AxiosInstance, basePath?: string) => AxiosPromise<RedisKeyDeleteResult>> {
+            const localVarAxiosArgs = await localVarAxiosParamCreator.deleteRedisKeys(redisKeyDeleteRequest, options);
+            const localVarOperationServerIndex = configuration?.serverIndex ?? 0;
+            const localVarOperationServerBasePath = operationServerMap['MonitorApi.deleteRedisKeys']?.[localVarOperationServerIndex]?.url;
+            return (axios, basePath) => createRequestFunction(localVarAxiosArgs, globalAxios, BASE_PATH, configuration)(axios, localVarOperationServerBasePath || basePath);
+        },
+        /**
+         *
          * @summary Read the host monitoring overview
          * @param {*} [options] Override http request option.
          * @throws {RequiredError}
@@ -82,6 +455,73 @@ export const MonitorApiFp = function(configuration?: Configuration) {
             const localVarAxiosArgs = await localVarAxiosParamCreator.getHostOverview(options);
             const localVarOperationServerIndex = configuration?.serverIndex ?? 0;
             const localVarOperationServerBasePath = operationServerMap['MonitorApi.getHostOverview']?.[localVarOperationServerIndex]?.url;
+            return (axios, basePath) => createRequestFunction(localVarAxiosArgs, globalAxios, BASE_PATH, configuration)(axios, localVarOperationServerBasePath || basePath);
+        },
+        /**
+         *
+         * @summary Read a redis key value
+         * @param {string} key
+         * @param {*} [options] Override http request option.
+         * @throws {RequiredError}
+         */
+        async getRedisKeyValue(key: string, options?: RawAxiosRequestConfig): Promise<(axios?: AxiosInstance, basePath?: string) => AxiosPromise<RedisKeyValue>> {
+            const localVarAxiosArgs = await localVarAxiosParamCreator.getRedisKeyValue(key, options);
+            const localVarOperationServerIndex = configuration?.serverIndex ?? 0;
+            const localVarOperationServerBasePath = operationServerMap['MonitorApi.getRedisKeyValue']?.[localVarOperationServerIndex]?.url;
+            return (axios, basePath) => createRequestFunction(localVarAxiosArgs, globalAxios, BASE_PATH, configuration)(axios, localVarOperationServerBasePath || basePath);
+        },
+        /**
+         *
+         * @summary Scan redis keys
+         * @param {string} [pattern]
+         * @param {string} [cursor]
+         * @param {number} [count]
+         * @param {boolean} [exact]
+         * @param {*} [options] Override http request option.
+         * @throws {RequiredError}
+         */
+        async getRedisKeys(pattern?: string, cursor?: string, count?: number, exact?: boolean, options?: RawAxiosRequestConfig): Promise<(axios?: AxiosInstance, basePath?: string) => AxiosPromise<RedisKeyPage>> {
+            const localVarAxiosArgs = await localVarAxiosParamCreator.getRedisKeys(pattern, cursor, count, exact, options);
+            const localVarOperationServerIndex = configuration?.serverIndex ?? 0;
+            const localVarOperationServerBasePath = operationServerMap['MonitorApi.getRedisKeys']?.[localVarOperationServerIndex]?.url;
+            return (axios, basePath) => createRequestFunction(localVarAxiosArgs, globalAxios, BASE_PATH, configuration)(axios, localVarOperationServerBasePath || basePath);
+        },
+        /**
+         *
+         * @summary Read the redis monitoring overview
+         * @param {*} [options] Override http request option.
+         * @throws {RequiredError}
+         */
+        async getRedisOverview(options?: RawAxiosRequestConfig): Promise<(axios?: AxiosInstance, basePath?: string) => AxiosPromise<RedisOverviewResponse>> {
+            const localVarAxiosArgs = await localVarAxiosParamCreator.getRedisOverview(options);
+            const localVarOperationServerIndex = configuration?.serverIndex ?? 0;
+            const localVarOperationServerBasePath = operationServerMap['MonitorApi.getRedisOverview']?.[localVarOperationServerIndex]?.url;
+            return (axios, basePath) => createRequestFunction(localVarAxiosArgs, globalAxios, BASE_PATH, configuration)(axios, localVarOperationServerBasePath || basePath);
+        },
+        /**
+         *
+         * @summary Update a redis key TTL
+         * @param {RedisKeyTtlUpdateRequest} redisKeyTtlUpdateRequest
+         * @param {*} [options] Override http request option.
+         * @throws {RequiredError}
+         */
+        async updateRedisKeyTtl(redisKeyTtlUpdateRequest: RedisKeyTtlUpdateRequest, options?: RawAxiosRequestConfig): Promise<(axios?: AxiosInstance, basePath?: string) => AxiosPromise<void>> {
+            const localVarAxiosArgs = await localVarAxiosParamCreator.updateRedisKeyTtl(redisKeyTtlUpdateRequest, options);
+            const localVarOperationServerIndex = configuration?.serverIndex ?? 0;
+            const localVarOperationServerBasePath = operationServerMap['MonitorApi.updateRedisKeyTtl']?.[localVarOperationServerIndex]?.url;
+            return (axios, basePath) => createRequestFunction(localVarAxiosArgs, globalAxios, BASE_PATH, configuration)(axios, localVarOperationServerBasePath || basePath);
+        },
+        /**
+         *
+         * @summary Update a string redis value
+         * @param {RedisKeyValueUpdateRequest} redisKeyValueUpdateRequest
+         * @param {*} [options] Override http request option.
+         * @throws {RequiredError}
+         */
+        async updateRedisKeyValue(redisKeyValueUpdateRequest: RedisKeyValueUpdateRequest, options?: RawAxiosRequestConfig): Promise<(axios?: AxiosInstance, basePath?: string) => AxiosPromise<void>> {
+            const localVarAxiosArgs = await localVarAxiosParamCreator.updateRedisKeyValue(redisKeyValueUpdateRequest, options);
+            const localVarOperationServerIndex = configuration?.serverIndex ?? 0;
+            const localVarOperationServerBasePath = operationServerMap['MonitorApi.updateRedisKeyValue']?.[localVarOperationServerIndex]?.url;
             return (axios, basePath) => createRequestFunction(localVarAxiosArgs, globalAxios, BASE_PATH, configuration)(axios, localVarOperationServerBasePath || basePath);
         },
     }
@@ -95,6 +535,36 @@ export const MonitorApiFactory = function (configuration?: Configuration, basePa
     return {
         /**
          *
+         * @summary Create or overwrite a redis key
+         * @param {MonitorApiCreateRedisKeyRequest} requestParameters Request parameters.
+         * @param {*} [options] Override http request option.
+         * @throws {RequiredError}
+         */
+        createRedisKey(requestParameters: MonitorApiCreateRedisKeyRequest, options?: RawAxiosRequestConfig): AxiosPromise<void> {
+            return localVarFp.createRedisKey(requestParameters.redisKeyCreateRequest, options).then((request) => request(axios, basePath));
+        },
+        /**
+         *
+         * @summary Delete a redis key
+         * @param {MonitorApiDeleteRedisKeyRequest} requestParameters Request parameters.
+         * @param {*} [options] Override http request option.
+         * @throws {RequiredError}
+         */
+        deleteRedisKey(requestParameters: MonitorApiDeleteRedisKeyRequest, options?: RawAxiosRequestConfig): AxiosPromise<void> {
+            return localVarFp.deleteRedisKey(requestParameters.key, options).then((request) => request(axios, basePath));
+        },
+        /**
+         *
+         * @summary Delete redis keys in bulk
+         * @param {MonitorApiDeleteRedisKeysRequest} requestParameters Request parameters.
+         * @param {*} [options] Override http request option.
+         * @throws {RequiredError}
+         */
+        deleteRedisKeys(requestParameters: MonitorApiDeleteRedisKeysRequest, options?: RawAxiosRequestConfig): AxiosPromise<RedisKeyDeleteResult> {
+            return localVarFp.deleteRedisKeys(requestParameters.redisKeyDeleteRequest, options).then((request) => request(axios, basePath));
+        },
+        /**
+         *
          * @summary Read the host monitoring overview
          * @param {*} [options] Override http request option.
          * @throws {RequiredError}
@@ -102,13 +572,150 @@ export const MonitorApiFactory = function (configuration?: Configuration, basePa
         getHostOverview(options?: RawAxiosRequestConfig): AxiosPromise<HostOverviewResponse> {
             return localVarFp.getHostOverview(options).then((request) => request(axios, basePath));
         },
+        /**
+         *
+         * @summary Read a redis key value
+         * @param {MonitorApiGetRedisKeyValueRequest} requestParameters Request parameters.
+         * @param {*} [options] Override http request option.
+         * @throws {RequiredError}
+         */
+        getRedisKeyValue(requestParameters: MonitorApiGetRedisKeyValueRequest, options?: RawAxiosRequestConfig): AxiosPromise<RedisKeyValue> {
+            return localVarFp.getRedisKeyValue(requestParameters.key, options).then((request) => request(axios, basePath));
+        },
+        /**
+         *
+         * @summary Scan redis keys
+         * @param {MonitorApiGetRedisKeysRequest} requestParameters Request parameters.
+         * @param {*} [options] Override http request option.
+         * @throws {RequiredError}
+         */
+        getRedisKeys(requestParameters: MonitorApiGetRedisKeysRequest = {}, options?: RawAxiosRequestConfig): AxiosPromise<RedisKeyPage> {
+            return localVarFp.getRedisKeys(requestParameters.pattern, requestParameters.cursor, requestParameters.count, requestParameters.exact, options).then((request) => request(axios, basePath));
+        },
+        /**
+         *
+         * @summary Read the redis monitoring overview
+         * @param {*} [options] Override http request option.
+         * @throws {RequiredError}
+         */
+        getRedisOverview(options?: RawAxiosRequestConfig): AxiosPromise<RedisOverviewResponse> {
+            return localVarFp.getRedisOverview(options).then((request) => request(axios, basePath));
+        },
+        /**
+         *
+         * @summary Update a redis key TTL
+         * @param {MonitorApiUpdateRedisKeyTtlRequest} requestParameters Request parameters.
+         * @param {*} [options] Override http request option.
+         * @throws {RequiredError}
+         */
+        updateRedisKeyTtl(requestParameters: MonitorApiUpdateRedisKeyTtlRequest, options?: RawAxiosRequestConfig): AxiosPromise<void> {
+            return localVarFp.updateRedisKeyTtl(requestParameters.redisKeyTtlUpdateRequest, options).then((request) => request(axios, basePath));
+        },
+        /**
+         *
+         * @summary Update a string redis value
+         * @param {MonitorApiUpdateRedisKeyValueRequest} requestParameters Request parameters.
+         * @param {*} [options] Override http request option.
+         * @throws {RequiredError}
+         */
+        updateRedisKeyValue(requestParameters: MonitorApiUpdateRedisKeyValueRequest, options?: RawAxiosRequestConfig): AxiosPromise<void> {
+            return localVarFp.updateRedisKeyValue(requestParameters.redisKeyValueUpdateRequest, options).then((request) => request(axios, basePath));
+        },
     };
 };
+
+/**
+ * Request parameters for createRedisKey operation in MonitorApi.
+ */
+export interface MonitorApiCreateRedisKeyRequest {
+    readonly redisKeyCreateRequest: RedisKeyCreateRequest
+}
+
+/**
+ * Request parameters for deleteRedisKey operation in MonitorApi.
+ */
+export interface MonitorApiDeleteRedisKeyRequest {
+    readonly key: string
+}
+
+/**
+ * Request parameters for deleteRedisKeys operation in MonitorApi.
+ */
+export interface MonitorApiDeleteRedisKeysRequest {
+    readonly redisKeyDeleteRequest: RedisKeyDeleteRequest
+}
+
+/**
+ * Request parameters for getRedisKeyValue operation in MonitorApi.
+ */
+export interface MonitorApiGetRedisKeyValueRequest {
+    readonly key: string
+}
+
+/**
+ * Request parameters for getRedisKeys operation in MonitorApi.
+ */
+export interface MonitorApiGetRedisKeysRequest {
+    readonly pattern?: string
+
+    readonly cursor?: string
+
+    readonly count?: number
+
+    readonly exact?: boolean
+}
+
+/**
+ * Request parameters for updateRedisKeyTtl operation in MonitorApi.
+ */
+export interface MonitorApiUpdateRedisKeyTtlRequest {
+    readonly redisKeyTtlUpdateRequest: RedisKeyTtlUpdateRequest
+}
+
+/**
+ * Request parameters for updateRedisKeyValue operation in MonitorApi.
+ */
+export interface MonitorApiUpdateRedisKeyValueRequest {
+    readonly redisKeyValueUpdateRequest: RedisKeyValueUpdateRequest
+}
 
 /**
  * MonitorApi - object-oriented interface
  */
 export class MonitorApi extends BaseAPI {
+    /**
+     *
+     * @summary Create or overwrite a redis key
+     * @param {MonitorApiCreateRedisKeyRequest} requestParameters Request parameters.
+     * @param {*} [options] Override http request option.
+     * @throws {RequiredError}
+     */
+    public createRedisKey(requestParameters: MonitorApiCreateRedisKeyRequest, options?: RawAxiosRequestConfig) {
+        return MonitorApiFp(this.configuration).createRedisKey(requestParameters.redisKeyCreateRequest, options).then((request) => request(this.axios, this.basePath));
+    }
+
+    /**
+     *
+     * @summary Delete a redis key
+     * @param {MonitorApiDeleteRedisKeyRequest} requestParameters Request parameters.
+     * @param {*} [options] Override http request option.
+     * @throws {RequiredError}
+     */
+    public deleteRedisKey(requestParameters: MonitorApiDeleteRedisKeyRequest, options?: RawAxiosRequestConfig) {
+        return MonitorApiFp(this.configuration).deleteRedisKey(requestParameters.key, options).then((request) => request(this.axios, this.basePath));
+    }
+
+    /**
+     *
+     * @summary Delete redis keys in bulk
+     * @param {MonitorApiDeleteRedisKeysRequest} requestParameters Request parameters.
+     * @param {*} [options] Override http request option.
+     * @throws {RequiredError}
+     */
+    public deleteRedisKeys(requestParameters: MonitorApiDeleteRedisKeysRequest, options?: RawAxiosRequestConfig) {
+        return MonitorApiFp(this.configuration).deleteRedisKeys(requestParameters.redisKeyDeleteRequest, options).then((request) => request(this.axios, this.basePath));
+    }
+
     /**
      *
      * @summary Read the host monitoring overview
@@ -117,5 +724,59 @@ export class MonitorApi extends BaseAPI {
      */
     public getHostOverview(options?: RawAxiosRequestConfig) {
         return MonitorApiFp(this.configuration).getHostOverview(options).then((request) => request(this.axios, this.basePath));
+    }
+
+    /**
+     *
+     * @summary Read a redis key value
+     * @param {MonitorApiGetRedisKeyValueRequest} requestParameters Request parameters.
+     * @param {*} [options] Override http request option.
+     * @throws {RequiredError}
+     */
+    public getRedisKeyValue(requestParameters: MonitorApiGetRedisKeyValueRequest, options?: RawAxiosRequestConfig) {
+        return MonitorApiFp(this.configuration).getRedisKeyValue(requestParameters.key, options).then((request) => request(this.axios, this.basePath));
+    }
+
+    /**
+     *
+     * @summary Scan redis keys
+     * @param {MonitorApiGetRedisKeysRequest} requestParameters Request parameters.
+     * @param {*} [options] Override http request option.
+     * @throws {RequiredError}
+     */
+    public getRedisKeys(requestParameters: MonitorApiGetRedisKeysRequest = {}, options?: RawAxiosRequestConfig) {
+        return MonitorApiFp(this.configuration).getRedisKeys(requestParameters.pattern, requestParameters.cursor, requestParameters.count, requestParameters.exact, options).then((request) => request(this.axios, this.basePath));
+    }
+
+    /**
+     *
+     * @summary Read the redis monitoring overview
+     * @param {*} [options] Override http request option.
+     * @throws {RequiredError}
+     */
+    public getRedisOverview(options?: RawAxiosRequestConfig) {
+        return MonitorApiFp(this.configuration).getRedisOverview(options).then((request) => request(this.axios, this.basePath));
+    }
+
+    /**
+     *
+     * @summary Update a redis key TTL
+     * @param {MonitorApiUpdateRedisKeyTtlRequest} requestParameters Request parameters.
+     * @param {*} [options] Override http request option.
+     * @throws {RequiredError}
+     */
+    public updateRedisKeyTtl(requestParameters: MonitorApiUpdateRedisKeyTtlRequest, options?: RawAxiosRequestConfig) {
+        return MonitorApiFp(this.configuration).updateRedisKeyTtl(requestParameters.redisKeyTtlUpdateRequest, options).then((request) => request(this.axios, this.basePath));
+    }
+
+    /**
+     *
+     * @summary Update a string redis value
+     * @param {MonitorApiUpdateRedisKeyValueRequest} requestParameters Request parameters.
+     * @param {*} [options] Override http request option.
+     * @throws {RequiredError}
+     */
+    public updateRedisKeyValue(requestParameters: MonitorApiUpdateRedisKeyValueRequest, options?: RawAxiosRequestConfig) {
+        return MonitorApiFp(this.configuration).updateRedisKeyValue(requestParameters.redisKeyValueUpdateRequest, options).then((request) => request(this.axios, this.basePath));
     }
 }

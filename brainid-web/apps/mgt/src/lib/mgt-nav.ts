@@ -95,7 +95,7 @@ export const mgtNavGroups: MgtNavGroup[] = [
       navItem("monitorDashboards", MonitorDotIcon, undefined, [
         navChild("hostDashboard", "/monitor/hosts"),
         navChild("redisDashboard", "/monitor/redis"),
-        navChild("redisKeys", "/monitor/redis/keys"),
+        navChild("redisKeys", "/monitor/redis-keys"),
         navChild("apiDashboard", "/monitor/api-requests"),
         navChild("apiMonitor", "/monitor/api-request-monitor")
       ])

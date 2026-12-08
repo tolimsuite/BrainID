@@ -3690,6 +3690,371 @@
           }
         ]
       }
+    },
+    "/apis/brainid.tolim.cn/0.1.0-alpha.1/mgt/monitor/redis": {
+      "get": {
+        "operationId": "getRedisOverview",
+        "tags": [
+          "监控"
+        ],
+        "summary": "Read the redis monitoring overview",
+        "responses": {
+          "200": {
+            "description": "Redis monitoring overview",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RedisOverviewResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Login required",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "sessionToken": []
+          }
+        ]
+      }
+    },
+    "/apis/brainid.tolim.cn/0.1.0-alpha.1/mgt/monitor/redis/keys": {
+      "get": {
+        "operationId": "getRedisKeys",
+        "tags": [
+          "监控"
+        ],
+        "summary": "Scan redis keys",
+        "parameters": [
+          {
+            "name": "pattern",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "default": "*"
+            }
+          },
+          {
+            "name": "cursor",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "default": "0"
+            }
+          },
+          {
+            "name": "count",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "format": "int32",
+              "default": 100,
+              "minimum": 1,
+              "maximum": 500
+            }
+          },
+          {
+            "name": "exact",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "boolean",
+              "default": false
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Redis key page",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RedisKeyPage"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Login required",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "sessionToken": []
+          }
+        ]
+      },
+      "post": {
+        "operationId": "createRedisKey",
+        "tags": [
+          "监控"
+        ],
+        "summary": "Create or overwrite a redis key",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RedisKeyCreateRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "204": {
+            "description": "Key stored"
+          },
+          "401": {
+            "description": "Login required",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "sessionToken": []
+          }
+        ]
+      },
+      "delete": {
+        "operationId": "deleteRedisKey",
+        "tags": [
+          "监控"
+        ],
+        "summary": "Delete a redis key",
+        "parameters": [
+          {
+            "name": "key",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Key deleted"
+          },
+          "401": {
+            "description": "Login required",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "sessionToken": []
+          }
+        ]
+      }
+    },
+    "/apis/brainid.tolim.cn/0.1.0-alpha.1/mgt/monitor/redis/keys/value": {
+      "put": {
+        "operationId": "updateRedisKeyValue",
+        "tags": [
+          "监控"
+        ],
+        "summary": "Update a string redis value",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RedisKeyValueUpdateRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "204": {
+            "description": "Value updated"
+          },
+          "401": {
+            "description": "Login required",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "sessionToken": []
+          }
+        ]
+      },
+      "get": {
+        "operationId": "getRedisKeyValue",
+        "tags": [
+          "监控"
+        ],
+        "summary": "Read a redis key value",
+        "parameters": [
+          {
+            "name": "key",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Redis key value",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RedisKeyValue"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Login required",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Key not found",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "sessionToken": []
+          }
+        ]
+      }
+    },
+    "/apis/brainid.tolim.cn/0.1.0-alpha.1/mgt/monitor/redis/keys/ttl": {
+      "put": {
+        "operationId": "updateRedisKeyTtl",
+        "tags": [
+          "监控"
+        ],
+        "summary": "Update a redis key TTL",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RedisKeyTtlUpdateRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "204": {
+            "description": "TTL updated"
+          },
+          "401": {
+            "description": "Login required",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "sessionToken": []
+          }
+        ]
+      }
+    },
+    "/apis/brainid.tolim.cn/0.1.0-alpha.1/mgt/monitor/redis/keys/delete": {
+      "post": {
+        "operationId": "deleteRedisKeys",
+        "tags": [
+          "监控"
+        ],
+        "summary": "Delete redis keys in bulk",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RedisKeyDeleteRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Deleted keys",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RedisKeyDeleteResult"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Login required",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "sessionToken": []
+          }
+        ]
+      }
     }
   },
   "components": {
@@ -5211,6 +5576,339 @@
           "networkOutBytesPerSecond": {
             "type": "number",
             "format": "double"
+          }
+        }
+      },
+      "RedisOverviewResponse": {
+        "type": "object",
+        "required": [
+          "uptimeSeconds",
+          "keys",
+          "hits",
+          "misses",
+          "hitRate",
+          "usedMemory",
+          "peakMemory",
+          "datasetPercent",
+          "fragmentationRatio",
+          "rssMemory",
+          "systemTotalMemory",
+          "maxMemory",
+          "connectedClients",
+          "maxClients",
+          "totalConnections",
+          "totalCommands",
+          "commands",
+          "trend",
+          "version",
+          "role",
+          "mode",
+          "expiredKeys",
+          "maxMemoryPolicy",
+          "rdbLastSaveStatus",
+          "aofEnabled"
+        ],
+        "properties": {
+          "uptimeSeconds": {
+            "type": "string",
+            "description": "Count encoded as a string."
+          },
+          "keys": {
+            "type": "string",
+            "description": "Count encoded as a string."
+          },
+          "hits": {
+            "type": "string",
+            "description": "Count encoded as a string."
+          },
+          "misses": {
+            "type": "string",
+            "description": "Count encoded as a string."
+          },
+          "hitRate": {
+            "type": "number",
+            "format": "double"
+          },
+          "usedMemory": {
+            "type": "string",
+            "description": "Count encoded as a string."
+          },
+          "peakMemory": {
+            "type": "string",
+            "description": "Count encoded as a string."
+          },
+          "datasetPercent": {
+            "type": "number",
+            "format": "double"
+          },
+          "fragmentationRatio": {
+            "type": "number",
+            "format": "double"
+          },
+          "rssMemory": {
+            "type": "string",
+            "description": "Count encoded as a string."
+          },
+          "systemTotalMemory": {
+            "type": "string",
+            "description": "Count encoded as a string."
+          },
+          "maxMemory": {
+            "type": "string",
+            "description": "Count encoded as a string."
+          },
+          "connectedClients": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "maxClients": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "totalConnections": {
+            "type": "string",
+            "description": "Count encoded as a string."
+          },
+          "totalCommands": {
+            "type": "string",
+            "description": "Count encoded as a string."
+          },
+          "commands": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/RedisCommandCount"
+            }
+          },
+          "trend": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/RedisTrendPoint"
+            }
+          },
+          "version": {
+            "type": "string"
+          },
+          "role": {
+            "type": "string"
+          },
+          "mode": {
+            "type": "string"
+          },
+          "expiredKeys": {
+            "type": "string",
+            "description": "Count encoded as a string."
+          },
+          "maxMemoryPolicy": {
+            "type": "string"
+          },
+          "rdbLastSaveStatus": {
+            "type": "string"
+          },
+          "aofEnabled": {
+            "type": "boolean"
+          },
+          "aofLastWriteStatus": {
+            "type": "string",
+            "nullable": true
+          }
+        }
+      },
+      "RedisCommandCount": {
+        "type": "object",
+        "required": [
+          "name",
+          "calls"
+        ],
+        "properties": {
+          "name": {
+            "type": "string"
+          },
+          "calls": {
+            "type": "string",
+            "description": "Count encoded as a string."
+          }
+        }
+      },
+      "RedisTrendPoint": {
+        "type": "object",
+        "required": [
+          "time",
+          "qps",
+          "lookups",
+          "netInBytesPerSecond",
+          "netOutBytesPerSecond"
+        ],
+        "properties": {
+          "time": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "qps": {
+            "type": "number",
+            "format": "double"
+          },
+          "lookups": {
+            "type": "string",
+            "description": "Count encoded as a string."
+          },
+          "netInBytesPerSecond": {
+            "type": "number",
+            "format": "double"
+          },
+          "netOutBytesPerSecond": {
+            "type": "number",
+            "format": "double"
+          }
+        }
+      },
+      "RedisKeyPage": {
+        "type": "object",
+        "required": [
+          "cursor",
+          "finished",
+          "keys"
+        ],
+        "properties": {
+          "cursor": {
+            "type": "string"
+          },
+          "finished": {
+            "type": "boolean"
+          },
+          "keys": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/RedisKeyInfo"
+            }
+          }
+        }
+      },
+      "RedisKeyInfo": {
+        "type": "object",
+        "required": [
+          "name",
+          "type",
+          "ttlSeconds"
+        ],
+        "properties": {
+          "name": {
+            "type": "string"
+          },
+          "type": {
+            "type": "string"
+          },
+          "ttlSeconds": {
+            "type": "string",
+            "description": "Count encoded as a string."
+          }
+        }
+      },
+      "RedisKeyValue": {
+        "type": "object",
+        "required": [
+          "key",
+          "type",
+          "ttlSeconds",
+          "value"
+        ],
+        "properties": {
+          "key": {
+            "type": "string"
+          },
+          "type": {
+            "type": "string"
+          },
+          "ttlSeconds": {
+            "type": "string",
+            "description": "Count encoded as a string."
+          },
+          "value": {
+            "type": "string"
+          }
+        }
+      },
+      "RedisKeyCreateRequest": {
+        "type": "object",
+        "required": [
+          "key",
+          "value"
+        ],
+        "properties": {
+          "key": {
+            "type": "string",
+            "maxLength": 512
+          },
+          "value": {
+            "type": "string",
+            "maxLength": 65536
+          },
+          "ttlSeconds": {
+            "type": "integer",
+            "format": "int64",
+            "minimum": -1
+          }
+        }
+      },
+      "RedisKeyValueUpdateRequest": {
+        "type": "object",
+        "required": [
+          "key",
+          "value"
+        ],
+        "properties": {
+          "key": {
+            "type": "string",
+            "maxLength": 512
+          },
+          "value": {
+            "type": "string",
+            "maxLength": 65536
+          }
+        }
+      },
+      "RedisKeyTtlUpdateRequest": {
+        "type": "object",
+        "required": [
+          "key",
+          "ttlSeconds"
+        ],
+        "properties": {
+          "key": {
+            "type": "string",
+            "maxLength": 512
+          },
+          "ttlSeconds": {
+            "type": "integer",
+            "format": "int64",
+            "minimum": -1
+          }
+        }
+      },
+      "RedisKeyDeleteRequest": {
+        "type": "object",
+        "required": [
+          "keys"
+        ],
+        "properties": {
+          "keys": {
+            "type": "array",
+            "maxItems": 200,
+            "items": {
+              "type": "string",
+              "maxLength": 512
+            }
+          }
+        }
+      },
+      "RedisKeyDeleteResult": {
+        "type": "object",
+        "required": [
+          "deleted"
+        ],
+        "properties": {
+          "deleted": {
+            "type": "integer",
+            "format": "int32"
           }
         }
       }
