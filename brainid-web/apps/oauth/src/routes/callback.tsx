@@ -1,6 +1,6 @@
 import { createFileRoute } from "@tanstack/react-router";
 
-import { CallbackPage } from "../modules/callback/callback-page";
+import { CallbackPage } from "../modules/callback";
 
 export const Route = createFileRoute("/callback")({
   validateSearch: (search: Record<string, unknown>) => ({

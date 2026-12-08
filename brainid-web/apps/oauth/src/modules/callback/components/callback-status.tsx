@@ -1,61 +1,14 @@
 import { Link } from "@tanstack/react-router";
 import { buttonVariants } from "@brainid/share-ui";
-import { useEffect, useRef, useState } from "react";
 
-import { useLocale } from "../../hooks/use-locale";
-import { i18n } from "../../i18n";
-import { authClient } from "../../lib/auth";
-import { clearPkce, readPkce } from "../../lib/pkce";
+import { i18n } from "../../../i18n";
 
-export interface CallbackPageProps {
-  code?: string;
-  state?: string;
+interface CallbackStatusProps {
+  failed: boolean;
+  message: string;
 }
 
-export function CallbackPage({ code, state }: Readonly<CallbackPageProps>) {
-  useLocale();
-  const [failed, setFailed] = useState(false);
-  const [message, setMessage] = useState(i18n.t("callback.exchanging"));
-  const validatedRef = useRef<string | null>(null);
-
-  useEffect(() => {
-    const key = `${code ?? ""}|${state ?? ""}`;
-    if (validatedRef.current === key) {
-      return;
-    }
-    validatedRef.current = key;
-    const stored = readPkce();
-    if (!code) {
-      setFailed(true);
-      setMessage(i18n.t("callback.missingCode"));
-      return;
-    }
-    const verifier = stored.verifier;
-    if (!verifier || !stored.state || stored.state !== state) {
-      setFailed(true);
-      setMessage(i18n.t("callback.stateMismatch"));
-      return;
-    }
-    clearPkce();
-    setFailed(false);
-    setMessage(i18n.t("callback.exchanging"));
-    authClient
-      .exchangeAuthorizationCode({
-        clientId: String(import.meta.env.VITE_OAUTH_CLIENT_ID ?? "sso-web"),
-        code,
-        codeVerifier: verifier,
-        redirectUri: `${window.location.origin}/callback`
-      })
-      .then(() => {
-        setFailed(false);
-        setMessage(i18n.t("callback.exchanged"));
-      })
-      .catch(() => {
-        setFailed(true);
-        setMessage(i18n.t("callback.exchangeFailed"));
-      });
-  }, [code, state]);
-
+export function CallbackStatus({ failed, message }: Readonly<CallbackStatusProps>) {
   return (
     <main className="auth-bg grid min-h-svh place-items-center p-4 sm:p-8">
       <section className="w-full max-w-md rounded-2xl bg-card p-8 text-center text-card-foreground shadow-sm sm:p-10">

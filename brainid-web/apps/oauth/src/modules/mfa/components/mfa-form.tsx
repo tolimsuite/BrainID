@@ -1,29 +1,19 @@
 import { Link } from "@tanstack/react-router";
-import { Button, Input, toast } from "@brainid/share-ui";
-import { useId, useState } from "react";
+import { Button, Input } from "@brainid/share-ui";
+import { useId } from "react";
 import type { FormEvent } from "react";
 
-import { useLocale } from "../../hooks/use-locale";
-import { i18n } from "../../i18n";
+import { i18n } from "../../../i18n";
 
-const CODE_PATTERN = /^\d{6}$/;
+interface MfaFormProps {
+  busy: boolean;
+  code: string;
+  onChange: (value: string) => void;
+  onSubmit: (event: FormEvent<HTMLFormElement>) => void;
+}
 
-export function MfaPage() {
-  useLocale();
+export function MfaForm({ busy, code, onChange, onSubmit }: Readonly<MfaFormProps>) {
   const codeId = useId();
-  const [code, setCode] = useState("");
-  const [busy, setBusy] = useState(false);
-
-  function onSubmit(event: FormEvent<HTMLFormElement>) {
-    event.preventDefault();
-    if (!CODE_PATTERN.test(code.trim())) {
-      toast.error(i18n.t("mfa.invalid"));
-      return;
-    }
-    setBusy(true);
-    toast.info(i18n.t("mfa.unavailable"));
-    setBusy(false);
-  }
 
   return (
     <main className="auth-bg grid min-h-svh place-items-center p-4 sm:p-8">
@@ -42,7 +32,7 @@ export function MfaPage() {
             maxLength={6}
             placeholder={i18n.t("mfa.placeholder")}
             value={code}
-            onChange={(event) => setCode(event.target.value.replace(/\D/g, ""))}
+            onChange={(event) => onChange(event.target.value.replace(/\D/g, ""))}
           />
           <Button
             className="mt-5 h-11 w-full rounded-lg text-base font-semibold"

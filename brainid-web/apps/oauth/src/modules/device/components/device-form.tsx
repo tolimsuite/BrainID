@@ -1,31 +1,18 @@
 import { Link } from "@tanstack/react-router";
-import { Button, Input, toast } from "@brainid/share-ui";
-import { isBlank } from "@brainid/share-utils";
-import { useId, useState } from "react";
+import { Button, Input } from "@brainid/share-ui";
+import { useId } from "react";
 import type { FormEvent } from "react";
 
-import { useLocale } from "../../hooks/use-locale";
-import { i18n } from "../../i18n";
-import { apiUrl } from "../../lib/api";
+import { i18n } from "../../../i18n";
 
-const USER_CODE_PATTERN = /^[A-Z0-9-]{4,64}$/;
+interface DeviceFormProps {
+  code: string;
+  onChange: (value: string) => void;
+  onSubmit: (event: FormEvent<HTMLFormElement>) => void;
+}
 
-export function DevicePage() {
-  useLocale();
+export function DeviceForm({ code, onChange, onSubmit }: Readonly<DeviceFormProps>) {
   const codeId = useId();
-  const [code, setCode] = useState("");
-
-  function onSubmit(event: FormEvent<HTMLFormElement>) {
-    event.preventDefault();
-    const normalized = code.trim().toUpperCase();
-    if (isBlank(normalized) || !USER_CODE_PATTERN.test(normalized)) {
-      toast.error(i18n.t("device.invalid"));
-      return;
-    }
-    window.location.assign(
-      `${apiUrl("oauth2/device_verification")}?user_code=${encodeURIComponent(normalized)}`
-    );
-  }
 
   return (
     <main className="auth-bg grid min-h-svh place-items-center p-4 sm:p-8">
@@ -42,7 +29,7 @@ export function DevicePage() {
             maxLength={64}
             placeholder={i18n.t("device.placeholder")}
             value={code}
-            onChange={(event) => setCode(event.target.value.toUpperCase())}
+            onChange={(event) => onChange(event.target.value.toUpperCase())}
           />
           <Button className="mt-5 h-11 w-full rounded-lg text-base font-semibold" type="submit">
             {i18n.t("device.submit")}

@@ -1,34 +1,13 @@
 import { Link } from "@tanstack/react-router";
-import { buttonVariants, toast } from "@brainid/share-ui";
-import { useEffect, useState } from "react";
+import { buttonVariants } from "@brainid/share-ui";
 
-import { useLocale } from "../../hooks/use-locale";
-import { i18n } from "../../i18n";
-import { authClient } from "../../lib/auth";
+import { i18n } from "../../../i18n";
 
-type LogoutState = "signing-out" | "done";
+interface LogoutStatusProps {
+  state: "signing-out" | "done";
+}
 
-export function LogoutPage() {
-  useLocale();
-  const [state, setState] = useState<LogoutState>("signing-out");
-
-  useEffect(() => {
-    let active = true;
-    authClient
-      .signOut()
-      .catch((failure: unknown) => {
-        toast.error(failure instanceof Error ? failure.message : i18n.t("logout.failed"));
-      })
-      .finally(() => {
-        if (active) {
-          setState("done");
-        }
-      });
-    return () => {
-      active = false;
-    };
-  }, []);
-
+export function LogoutStatus({ state }: Readonly<LogoutStatusProps>) {
   return (
     <main className="auth-bg grid min-h-svh place-items-center p-4 sm:p-8">
       <section className="w-full max-w-md rounded-2xl bg-card p-8 text-center text-card-foreground shadow-sm sm:p-10">

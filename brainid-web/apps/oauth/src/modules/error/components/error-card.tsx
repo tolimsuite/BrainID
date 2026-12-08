@@ -1,17 +1,14 @@
 import { Link } from "@tanstack/react-router";
 import { buttonVariants } from "@brainid/share-ui";
 
-import { useLocale } from "../../hooks/use-locale";
-import { i18n } from "../../i18n";
+import { i18n } from "../../../i18n";
 
-export interface ErrorPageProps {
+interface ErrorCardProps {
   code?: string;
   description?: string;
 }
 
-export function ErrorPage({ code, description }: Readonly<ErrorPageProps>) {
-  useLocale();
-
+export function ErrorCard({ code, description }: Readonly<ErrorCardProps>) {
   return (
     <main className="auth-bg grid min-h-svh place-items-center p-4 sm:p-8">
       <section className="w-full max-w-md rounded-2xl bg-card p-8 text-center text-card-foreground shadow-sm sm:p-10">

@@ -1,20 +1,17 @@
 import { Link } from "@tanstack/react-router";
-import { cn } from "@brainid/share-ui";
-import { useEffect, useState } from "react";
-import type { ReactNode } from "react";
+import { useState } from "react";
+
+import { TextTabButton } from "../../components/text-tab-button";
 
 import { useLocale } from "../../hooks/use-locale";
-import { useRestoredSession } from "../../hooks/use-restored-session";
 import { i18n } from "../../i18n";
-import { safeAuthorizeRedirect } from "../../lib/authorize-redirect";
-import { startOAuthAuthorization } from "../../lib/pkce";
 import { AccountPasswordForm } from "./components/account-password-form";
 import { EmailCodeForm } from "./components/email-code-form";
-import { PhoneCodeForm } from "./components/phone-code-form";
 import { FeishuQrPanel } from "./components/feishu-qr-panel";
 import { OtherMethods } from "./components/other-methods";
-
-type LoginMethod = "phone" | "account" | "email";
+import { PhoneCodeForm } from "./components/phone-code-form";
+import { useLoginContinuation } from "./hooks/use-login-continuation";
+import type { LoginMethod } from "./model";
 
 export interface LoginPageProps {
   redirect?: string;
@@ -22,23 +19,8 @@ export interface LoginPageProps {
 
 export function LoginPage({ redirect }: Readonly<LoginPageProps>) {
   useLocale();
-  const { session, loading } = useRestoredSession();
+  const { continueSignIn } = useLoginContinuation(redirect);
   const [method, setMethod] = useState<LoginMethod>("account");
-
-  function continueSignIn() {
-    const target = safeAuthorizeRedirect(redirect, window.location.origin);
-    if (target) {
-      window.location.assign(target);
-      return;
-    }
-    startOAuthAuthorization();
-  }
-
-  useEffect(() => {
-    if (!loading && session) {
-      continueSignIn();
-    }
-  }, [loading, session, redirect]);
 
   return (
     <main className="auth-bg flex min-h-svh flex-col items-center justify-center gap-6 p-4 sm:p-8">
@@ -54,12 +36,12 @@ export function LoginPage({ redirect }: Readonly<LoginPageProps>) {
               className="flex items-center gap-6"
               role="group"
             >
-              <MethodButton active={method === "phone"} onSelect={() => setMethod("phone")}>
+              <TextTabButton active={method === "phone"} onSelect={() => setMethod("phone")}>
                 {i18n.t("login.tabs.phone")}
-              </MethodButton>
-              <MethodButton active={method === "account"} onSelect={() => setMethod("account")}>
+              </TextTabButton>
+              <TextTabButton active={method === "account"} onSelect={() => setMethod("account")}>
                 {i18n.t("login.tabs.account")}
-              </MethodButton>
+              </TextTabButton>
             </div>
           )}
           <div className="mt-7">
@@ -109,29 +91,5 @@ export function LoginPage({ redirect }: Readonly<LoginPageProps>) {
       </section>
       <OtherMethods className="max-w-xs lg:hidden" />
     </main>
-  );
-}
-
-interface MethodButtonProps {
-  active: boolean;
-  children: ReactNode;
-  onSelect: () => void;
-}
-
-function MethodButton({ active, children, onSelect }: Readonly<MethodButtonProps>) {
-  return (
-    <button
-      aria-pressed={active}
-      className={cn(
-        "rounded-md text-lg transition-colors outline-none focus-visible:ring-3 focus-visible:ring-ring/50",
-        active
-          ? "font-semibold text-foreground"
-          : "font-medium text-muted-foreground hover:text-foreground"
-      )}
-      type="button"
-      onClick={onSelect}
-    >
-      {children}
-    </button>
   );
 }
