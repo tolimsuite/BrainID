@@ -48,6 +48,18 @@ These rules apply to every frontend application and shared UI package in the rep
   resolving the module.
 - Apply this layout when adding or restructuring a page module. Leave untouched modules unchanged.
 
+## Routes
+
+- Keep TanStack file routes in `src/routes` and group them by concern with pathless folders:
+  `(auth)/` for sign-in, password reset, MFA, and device-code pages, `(oauth)/` for consent,
+  callback, and logout pages, and `(errors)/` for error pages. Group names never appear in URLs.
+- Name each route id with its group path, such as `createFileRoute("/(auth)/login")`.
+- Keep route files thin: the route definition, search validation, and wiring to the page module
+  entry. Do not put page markup or feature logic in route files. Import page entries as
+  `../../modules/<feature>` from grouped folders.
+- `__root.tsx` owns the document shell and global chrome and must define the `notFoundComponent`
+  and `errorComponent` fallbacks. `index.tsx` owns the `/` entry behavior.
+
 ## Motion
 
 - Use one animation engine across the frontend. Do not add a second animation library.
