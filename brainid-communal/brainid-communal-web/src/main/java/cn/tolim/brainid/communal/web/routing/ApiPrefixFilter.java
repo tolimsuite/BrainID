@@ -24,7 +24,7 @@ public class ApiPrefixFilter extends OncePerRequestFilter {
     private static final List<String> EXEMPT_PATHS = List.of("/", "/favicon.ico");
 
     private static final List<String> EXEMPT_PREFIXES = List.of(
-            "/error", "/actuator", "/swagger-ui", "/v3/api-docs", "/webjars");
+            "/error", "/actuator", "/swagger-ui", "/v3/api-docs", "/webjars", "/.well-known");
 
     private final JsonMapper jsonMapper;
 
