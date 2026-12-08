@@ -4,6 +4,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatExceptionOfType;
 
 import java.io.ByteArrayInputStream;
+import java.nio.charset.StandardCharsets;
 import java.security.cert.CertificateFactory;
 import java.security.cert.X509Certificate;
 import java.util.Base64;
@@ -12,6 +13,7 @@ import java.util.Map;
 
 import cn.tolim.brainid.communal.crypto.facade.CryptoFacade;
 import cn.tolim.brainid.protocol.saml2.SamlTestCertificates;
+import cn.tolim.brainid.protocol.saml2.binding.RedirectBinding;
 import cn.tolim.brainid.protocol.saml2.error.SamlErrorCodes;
 import cn.tolim.brainid.protocol.saml2.error.SamlRequestException;
 import cn.tolim.brainid.protocol.saml2.error.SamlResponderException;
@@ -60,6 +62,34 @@ class SamlRequestSignatureVerifierTest {
     }
 
     @Test
+    void importsACertificateWhoseBase64ValueIsLineWrapped() throws Exception {
+        SamlClient client = client(List.of(wrap(SamlTestCertificates.SP_SIGNING_CERTIFICATE)));
+
+        assertThatExceptionOfType(SamlRequestException.class)
+                .isThrownBy(() -> verifier.verifyRedirect(
+                        client, "SAMLRequest=abc", Base64.getEncoder().encodeToString(new byte[] {1, 2, 3}),
+                        XmlSignatures.RSA_SHA256))
+                .satisfies(exception -> assertThat(exception.code()).isEqualTo(SamlErrorCodes.SIGNATURE_INVALID));
+
+        String keyId = keyId(crypto, SamlTestCertificates.SP_SIGNING_CERTIFICATE);
+        assertThat(crypto.signatures().publicKeyJwk(keyId).keyId()).isEqualTo(keyId);
+    }
+
+    @Test
+    void usesTheConfiguredVerificationKeyInsteadOfTheMetadataCertificate() {
+        String keyId = crypto.signatures().createRsaKey(2048);
+        SamlClient client = new SamlClient(
+                42L, ENTITY_ID, ACS_URL, null, keyId, false, List.of("not-a-certificate"), Map.of());
+        String rawQuery = "SAMLRequest=abc";
+        byte[] signedContent = RedirectBinding.signedContent(rawQuery).getBytes(StandardCharsets.UTF_8);
+        String signature = Base64.getEncoder().encodeToString(crypto.signatures().sign(keyId, signedContent));
+
+        verifier.verifyRedirect(client, rawQuery, signature, XmlSignatures.RSA_SHA256);
+
+        assertThat(crypto.signatures().publicKeyJwk(keyId).keyId()).isEqualTo(keyId);
+    }
+
+    @Test
     void rejectsASignedMessageWithoutAKeyOrCertificate() {
         SamlClient client = client(List.of());
 
@@ -85,5 +115,24 @@ class SamlRequestSignatureVerifierTest {
 
     private static SamlClient client(List<String> certificates) {
         return new SamlClient(42L, ENTITY_ID, ACS_URL, null, null, false, certificates, Map.of());
+    }
+
+    private static String wrap(String value) {
+        StringBuilder wrapped = new StringBuilder(value.length() + value.length() / 64 + 1);
+        for (int index = 0; index < value.length(); index++) {
+            if (index > 0 && index % 64 == 0) {
+                wrapped.append('\n');
+            }
+            wrapped.append(value.charAt(index));
+        }
+        return wrapped.toString();
+    }
+
+    private static String keyId(CryptoFacade crypto, String certificate) throws Exception {
+        X509Certificate parsed = (X509Certificate) CertificateFactory.getInstance("X.509")
+                .generateCertificate(new ByteArrayInputStream(Base64.getDecoder().decode(certificate)));
+        return "saml-sp-" + crypto.digests()
+                .sha256Hex(parsed.getPublicKey().getEncoded())
+                .substring(0, 32);
     }
 }
