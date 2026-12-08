@@ -1,8 +1,8 @@
 import { createFileRoute } from "@tanstack/react-router";
 
-import { ConsentPage } from "../modules/consent";
+import { ConsentPage } from "../../modules/consent";
 
-export const Route = createFileRoute("/consent")({
+export const Route = createFileRoute("/(oauth)/consent")({
   validateSearch: (search: Record<string, unknown>) => ({
     client_id: typeof search.client_id === "string" ? search.client_id : undefined,
     scope: typeof search.scope === "string" ? search.scope : undefined,

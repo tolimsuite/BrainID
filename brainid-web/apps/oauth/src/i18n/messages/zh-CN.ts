@@ -121,6 +121,10 @@ export const zhCN = {
   error: {
     title: "出错了",
     description: "请求未能完成，请返回登录后重试。",
+    notFoundTitle: "页面不存在",
+    notFoundDescription: "你访问的页面不存在或已被移动。",
+    generalTitle: "页面出错了",
+    generalDescription: "页面加载失败，请刷新后重试。",
     backToLogin: "返回登录"
   },
   device: {

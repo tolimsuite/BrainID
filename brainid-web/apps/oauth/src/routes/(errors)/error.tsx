@@ -1,8 +1,8 @@
 import { createFileRoute } from "@tanstack/react-router";
 
-import { ErrorPage } from "../modules/error";
+import { ErrorPage } from "../../modules/error";
 
-export const Route = createFileRoute("/error")({
+export const Route = createFileRoute("/(errors)/error")({
   validateSearch: (search: Record<string, unknown>) => ({
     error: typeof search.error === "string" ? search.error : undefined,
     error_description:

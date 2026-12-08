@@ -6,8 +6,9 @@ import { LocaleToggle } from "../components/locale-toggle";
 import { NavigationProgress } from "../components/navigation-progress";
 import { useDocumentTitle } from "../hooks/use-document-title";
 import { useInitialLocale } from "../hooks/use-initial-locale";
-import { brainIdLogo } from "../lib/assets";
 import { i18n } from "../i18n";
+import { GeneralErrorPage, NotFoundPage } from "../modules/error";
+import { brainIdLogo } from "../lib/assets";
 import "../styles/styles.scss";
 
 export const Route = createRootRoute({
@@ -16,8 +17,11 @@ export const Route = createRootRoute({
       { charSet: "utf-8" },
       { name: "viewport", content: "width=device-width, initial-scale=1" },
       { title: "BrainID SSO" }
-    ]
+    ],
+    links: [{ rel: "icon", href: brainIdLogo, type: "image/svg+xml" }]
   }),
+  errorComponent: GeneralErrorPage,
+  notFoundComponent: NotFoundPage,
   component: RootComponent
 });
 
