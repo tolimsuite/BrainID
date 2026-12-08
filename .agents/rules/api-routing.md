@@ -28,9 +28,9 @@ These rules apply to every HTTP endpoint, protocol endpoint, gateway route, and 
 
 - Gateway business routes may only expose paths under the versioned prefix.
 - Do not add rewrite or strip-prefix aliases that expose an unprefixed API path.
-- Health checks, metrics, API documentation, and static resources are not business APIs and may
-  remain outside the prefix; the exemption list is explicit and changes only with an explicit
-  rule change.
+- Health checks, metrics, API documentation, static resources, and OAuth 2.0 / OpenID Connect
+  discovery documents under `/.well-known/` are not business APIs and may remain outside the
+  prefix; the exemption list is explicit and changes only with an explicit rule change.
 
 ## Enforcement
 
