@@ -23,15 +23,30 @@ These rules apply to every frontend application and shared UI package in the rep
 - Do not override component internals through global selectors; pass the supported props or
   adjust the component source.
 
-## Structure
+## App Source Layout
 
-- Organize app code by feature module. Keep route definitions in the routing layer; feature
-  modules do not own router configuration.
-- Keep a feature's components, hooks, and types inside its module. Promote to shared folders only
-  when a second module uses them.
-- Keep page entries thin: layout wiring, state selection, and composition. Move request handling
-  and long effects into hooks.
-- Do not create empty directories.
+- Keep app source under these top-level buckets in `brainid-web/apps/<app>/src`: `components`,
+  `context`, `hooks`, `i18n`, `lib`, `modules`, `routes`, `stores`, and `styles`. Only create a
+  bucket when it holds files; do not commit empty directories.
+- Keep route definitions in `src/routes`; feature modules do not own router configuration.
+- Put app-wide shared components and hooks in `src/components` and `src/hooks`. Promote a shared
+  asset or hook out of a module only when at least two modules use it.
+
+## App Page Modules
+
+- Organize each page feature under `src/modules/<feature>/`:
+  - `index.tsx` is the page entry. Keep it to layout wiring, early-return states, and composing
+    module hooks and components. Do not put field markup, request handlers, or long effects in it.
+  - `components/` holds the feature UI, including stateful form and panel components.
+  - `hooks/` holds feature-private state, effects, and submit logic as `use-*` modules.
+  - `model.ts` holds the feature types, constants, and pure helpers.
+  - A subfeature that needs several files may keep its own directory with an `index.tsx` entry.
+- Keep everything a module uses inside that module. Do not import between sibling module
+  directories.
+- Only create `components/` or `hooks/` when they contain files; do not commit empty directories.
+- Keep the module `index.tsx` export name stable, such as `LoginPage`, so route entries keep
+  resolving the module.
+- Apply this layout when adding or restructuring a page module. Leave untouched modules unchanged.
 
 ## Motion
 
