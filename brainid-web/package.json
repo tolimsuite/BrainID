@@ -1,0 +1,29 @@
+{
+  "name": "brainid-web",
+  "version": "0.1.0-alpha.1",
+  "private": true,
+  "type": "module",
+  "workspaces": [
+    "apps/*",
+    "packages/*"
+  ],
+  "scripts": {
+    "openapi:generate": "npm run gen --workspace @brainid/api-client",
+    "build:api-client": "npm run build --workspace @brainid/api-client",
+    "predev:oauth": "npm run build:api-client",
+    "dev:oauth": "npm run dev --workspace @brainid/oauth",
+    "prebuild:oauth": "npm run build:api-client",
+    "build:oauth": "npm run build --workspace @brainid/oauth",
+    "pretypecheck:oauth": "npm run build:api-client",
+    "typecheck:oauth": "npm run typecheck --workspace @brainid/oauth",
+    "start:oauth": "npm run start --workspace @brainid/oauth",
+    "test": "npm test --workspaces --if-present",
+    "typecheck": "npm run typecheck --workspaces --if-present",
+    "test:api-client": "npm test --workspace @brainid/api-client",
+    "test:share-utils": "npm test --workspace @brainid/share-utils",
+    "test:share-i18n": "npm test --workspace @brainid/share-i18n",
+    "test:share-authentication": "npm test --workspace @brainid/share-authentication",
+    "test:share-ui": "npm test --workspace @brainid/share-ui",
+    "typecheck:share-libs": "npm run typecheck --workspace @brainid/share-utils && npm run typecheck --workspace @brainid/share-i18n && npm run typecheck --workspace @brainid/share-authentication && npm run typecheck --workspace @brainid/share-ui"
+  }
+}
