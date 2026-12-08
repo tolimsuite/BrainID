@@ -2,6 +2,7 @@ package cn.tolim.brainid.sso.web;
 
 import java.net.URI;
 
+import cn.tolim.brainid.authentication.core.domain.CodeChannel;
 import cn.tolim.brainid.communal.core.contract.ApiVersion;
 import cn.tolim.brainid.sso.session.AuthenticatedSession;
 import cn.tolim.brainid.sso.session.SessionService;
@@ -26,11 +27,40 @@ public final class SessionController {
     }
 
     @PostMapping
-    public ResponseEntity<PasswordLoginResponse> login(@Valid @RequestBody PasswordLoginRequest request) {
-        AuthenticatedSession authenticated = sessions.login(request.loginName(), request.password());
+    public ResponseEntity<LoginResponse> login(@Valid @RequestBody PasswordLoginRequest request) {
+        return created(sessions.login(request.loginName(), request.password()));
+    }
+
+    @PostMapping("/sms-code")
+    public ResponseEntity<Void> requestSmsCode(@Valid @RequestBody SmsCodeRequest request) {
+        sessions.requestLoginCode(CodeChannel.SMS, request.phone());
+        return ResponseEntity.noContent()
+                .cacheControl(CacheControl.noStore())
+                .build();
+    }
+
+    @PostMapping("/sms")
+    public ResponseEntity<LoginResponse> loginWithSmsCode(@Valid @RequestBody SmsLoginRequest request) {
+        return created(sessions.loginByCode(CodeChannel.SMS, request.phone(), request.code()));
+    }
+
+    @PostMapping("/email-code")
+    public ResponseEntity<Void> requestEmailCode(@Valid @RequestBody EmailCodeRequest request) {
+        sessions.requestLoginCode(CodeChannel.EMAIL, request.email());
+        return ResponseEntity.noContent()
+                .cacheControl(CacheControl.noStore())
+                .build();
+    }
+
+    @PostMapping("/email")
+    public ResponseEntity<LoginResponse> loginWithEmailCode(@Valid @RequestBody EmailLoginRequest request) {
+        return created(sessions.loginByCode(CodeChannel.EMAIL, request.email(), request.code()));
+    }
+
+    private static ResponseEntity<LoginResponse> created(AuthenticatedSession authenticated) {
         return ResponseEntity.created(URI.create(ApiVersion.path("auth/sessions/current")))
                 .cacheControl(CacheControl.noStore())
-                .body(PasswordLoginResponse.from(authenticated));
+                .body(LoginResponse.from(authenticated));
     }
 
     @GetMapping("/current")
