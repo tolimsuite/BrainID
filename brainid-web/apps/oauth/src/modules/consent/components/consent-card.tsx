@@ -1,52 +1,26 @@
 import { Button } from "@brainid/share-ui";
 import type { ConsentContextResponse } from "@brainid/share-authentication";
-import { useEffect, useState } from "react";
 
-import { useLocale } from "../../hooks/use-locale";
-import { useRestoredSession } from "../../hooks/use-restored-session";
-import { i18n } from "../../i18n";
-import { apiUrl } from "../../lib/api";
-import { authClient } from "../../lib/auth";
+import { i18n } from "../../../i18n";
+import { apiUrl } from "../../../lib/api";
 
-export interface ConsentPageProps {
-  clientId?: string;
-  scope?: string;
+interface ConsentCardProps {
+  accountName: string;
+  context: ConsentContextResponse | null;
+  failed: boolean;
+  missingRequest: boolean;
   state?: string;
   userCode?: string;
 }
 
-export function ConsentPage({ clientId, scope, state, userCode }: Readonly<ConsentPageProps>) {
-  useLocale();
-  const { session } = useRestoredSession();
-  const [context, setContext] = useState<ConsentContextResponse | null>(null);
-  const [failed, setFailed] = useState(false);
-  const missingRequest = !clientId || !state;
-
-  useEffect(() => {
-    if (!clientId || !state) {
-      setFailed(true);
-      return;
-    }
-    let active = true;
-    authClient
-      .getConsentContext({ clientId, scope })
-      .then((loaded) => {
-        if (active) {
-          setContext(loaded);
-        }
-      })
-      .catch(() => {
-        if (active) {
-          setFailed(true);
-        }
-      });
-    return () => {
-      active = false;
-    };
-  }, [clientId, scope, state]);
-
-  const accountName =
-    session?.account?.displayName ?? session?.account?.loginName ?? context?.principalName ?? "";
+export function ConsentCard({
+  accountName,
+  context,
+  failed,
+  missingRequest,
+  state,
+  userCode
+}: Readonly<ConsentCardProps>) {
   const action = apiUrl(userCode ? "oauth2/device_verification" : "oauth2/authorize");
 
   return (
