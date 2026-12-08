@@ -1,0 +1,64 @@
+databaseChangeLog:
+  - changeSet:
+      id: tenant-003-org-unit-members
+      author: brainid
+      changes:
+        - createTable:
+            tableName: brainid_org_unit_members
+            columns:
+              - column:
+                  name: id
+                  type: bigint
+                  constraints:
+                    primaryKey: true
+                    nullable: false
+              - column:
+                  name: org_unit_id
+                  type: bigint
+                  constraints:
+                    nullable: false
+              - column:
+                  name: account_id
+                  type: bigint
+                  constraints:
+                    nullable: false
+              - column:
+                  name: version
+                  type: integer
+                  defaultValueNumeric: 0
+                  constraints:
+                    nullable: false
+              - column:
+                  name: created_at
+                  type: timestamptz
+                  constraints:
+                    nullable: false
+              - column:
+                  name: updated_at
+                  type: timestamptz
+                  constraints:
+                    nullable: false
+        - addUniqueConstraint:
+            tableName: brainid_org_unit_members
+            columnNames: org_unit_id, account_id
+            constraintName: uq_brainid_org_unit_members_org_unit_account
+        - createIndex:
+            tableName: brainid_org_unit_members
+            indexName: idx_brainid_org_unit_members_account_id
+            columns:
+              - column:
+                  name: account_id
+        - addForeignKeyConstraint:
+            baseTableName: brainid_org_unit_members
+            baseColumnNames: org_unit_id
+            referencedTableName: brainid_org_units
+            referencedColumnNames: id
+            constraintName: fk_brainid_org_unit_members_org_unit
+            onDelete: CASCADE
+        - addForeignKeyConstraint:
+            baseTableName: brainid_org_unit_members
+            baseColumnNames: account_id
+            referencedTableName: brainid_accounts
+            referencedColumnNames: id
+            constraintName: fk_brainid_org_unit_members_account
+            onDelete: CASCADE

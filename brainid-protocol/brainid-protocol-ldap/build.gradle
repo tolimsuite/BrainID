@@ -1,0 +1,19 @@
+plugins {
+    id 'java-library'
+}
+
+dependencies {
+    implementation platform(libs.spring.boot.dependencies)
+
+    api project(':brainid-protocol:brainid-protocol-core')
+    implementation project(':brainid-core:brainid-core-identity')
+    implementation project(':brainid-synchronizer:brainid-synchronizer-core')
+    implementation libs.spring.boot.starter
+    implementation libs.unboundid.ldapsdk
+
+    testImplementation libs.junit.jupiter
+    testImplementation libs.assertj.core
+    testImplementation libs.spring.boot.starter.test
+    testRuntimeOnly libs.junit.platform.launcher
+    testRuntimeOnly libs.logback.classic
+}

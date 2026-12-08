@@ -1,0 +1,135 @@
+databaseChangeLog:
+  - changeSet:
+      id: client-001-clients
+      author: brainid
+      changes:
+        - createTable:
+            tableName: brainid_clients
+            columns:
+              - column:
+                  name: id
+                  type: bigint
+                  constraints:
+                    primaryKey: true
+                    nullable: false
+              - column:
+                  name: client_id
+                  type: text
+                  constraints:
+                    nullable: false
+              - column:
+                  name: client_secret_hash
+                  type: text
+                  constraints:
+                    nullable: false
+              - column:
+                  name: name
+                  type: text
+                  constraints:
+                    nullable: false
+              - column:
+                  name: redirect_uris
+                  type: jsonb
+                  constraints:
+                    nullable: false
+              - column:
+                  name: grant_types
+                  type: jsonb
+                  constraints:
+                    nullable: false
+              - column:
+                  name: scopes
+                  type: jsonb
+                  constraints:
+                    nullable: false
+              - column:
+                  name: access_paths
+                  type: jsonb
+              - column:
+                  name: ip_whitelist
+                  type: jsonb
+              - column:
+                  name: access_token_ttl_seconds
+                  type: integer
+                  constraints:
+                    nullable: false
+              - column:
+                  name: refresh_token_ttl_seconds
+                  type: integer
+              - column:
+                  name: status
+                  type: text
+                  constraints:
+                    nullable: false
+              - column:
+                  name: version
+                  type: integer
+                  defaultValueNumeric: 0
+                  constraints:
+                    nullable: false
+              - column:
+                  name: created_at
+                  type: timestamptz
+                  constraints:
+                    nullable: false
+              - column:
+                  name: updated_at
+                  type: timestamptz
+                  constraints:
+                    nullable: false
+        - addUniqueConstraint:
+            tableName: brainid_clients
+            columnNames: client_id
+            constraintName: uq_brainid_clients_client_id
+        - createTable:
+            tableName: brainid_client_consents
+            columns:
+              - column:
+                  name: id
+                  type: bigint
+                  constraints:
+                    primaryKey: true
+                    nullable: false
+              - column:
+                  name: client_id
+                  type: bigint
+                  constraints:
+                    nullable: false
+              - column:
+                  name: subject_id
+                  type: text
+                  constraints:
+                    nullable: false
+              - column:
+                  name: scopes
+                  type: jsonb
+                  constraints:
+                    nullable: false
+              - column:
+                  name: granted_at
+                  type: timestamptz
+                  constraints:
+                    nullable: false
+              - column:
+                  name: version
+                  type: integer
+                  defaultValueNumeric: 0
+                  constraints:
+                    nullable: false
+        - addUniqueConstraint:
+            tableName: brainid_client_consents
+            columnNames: client_id, subject_id
+            constraintName: uq_brainid_client_consents_client_subject
+        - createIndex:
+            tableName: brainid_client_consents
+            indexName: idx_brainid_client_consents_subject_id
+            columns:
+              - column:
+                  name: subject_id
+        - addForeignKeyConstraint:
+            baseTableName: brainid_client_consents
+            baseColumnNames: client_id
+            referencedTableName: brainid_clients
+            referencedColumnNames: id
+            constraintName: fk_brainid_client_consents_client
+            onDelete: CASCADE

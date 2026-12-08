@@ -1,0 +1,18 @@
+plugins {
+    id 'java-library'
+}
+
+dependencies {
+    implementation platform(libs.spring.boot.dependencies)
+
+    api project(':brainid-communal:brainid-communal-core')
+    api project(':brainid-communal:brainid-communal-cache')
+    api project(':brainid-communal:brainid-communal-crypto')
+    implementation libs.spring.boot.starter
+
+    testImplementation libs.junit.jupiter
+    testImplementation libs.assertj.core
+    testImplementation libs.spring.boot.starter.test
+    testRuntimeOnly libs.junit.platform.launcher
+    testRuntimeOnly libs.logback.classic
+}

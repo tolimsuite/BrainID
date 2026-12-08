@@ -1,36 +1,65 @@
 package cn.tolim.brainid.communal.core.error;
 
-import org.junit.jupiter.api.Test;
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatIllegalArgumentException;
 
-import static org.junit.jupiter.api.Assertions.*;
+import org.junit.jupiter.api.Test;
 
 class DomainExceptionTest {
 
     @Test
-    void notFoundExceptionPreservesCodeAndMessage() {
-        NotFoundException exception = new NotFoundException("ORDER_NOT_FOUND", "Order was not found");
+    void exposesStableCodeAndMessage() {
+        NotFoundException exception = new NotFoundException("USER_NOT_FOUND", "user missing");
 
-        assertEquals("ORDER_NOT_FOUND", exception.getCode());
-        assertEquals("Order was not found", exception.getMessage());
+        assertThat(exception.getCode()).isEqualTo("USER_NOT_FOUND");
+        assertThat(exception.getMessage()).isEqualTo("user missing");
     }
 
     @Test
-    void conflictExceptionPreservesCodeAndMessage() {
-        ConflictException exception = new ConflictException("ORDER_ALREADY_EXISTS", "Order already exists");
+    void keepsTheWrappedCause() {
+        IllegalStateException cause = new IllegalStateException("storage unavailable");
+        ConflictException exception = new ConflictException("USER_EXISTS", "duplicate", cause);
 
-        assertEquals("ORDER_ALREADY_EXISTS", exception.getCode());
-        assertEquals("Order already exists", exception.getMessage());
+        assertThat(exception.getCause()).isSameAs(cause);
     }
 
     @Test
-    void validationExceptionPreservesCause() {
-        IllegalArgumentException cause = new IllegalArgumentException("invalid");
-        ValidationException exception =
-                new ValidationException("ORDER_INVALID", "Order is invalid", cause);
+    void concreteTypesAreDomainExceptions() {
+        assertThat(new UnauthorizedException("LOGIN_REQUIRED", "login required")).isInstanceOf(DomainException.class);
+        assertThat(new ForbiddenException("ACCESS_DENIED", "access denied")).isInstanceOf(DomainException.class);
+        assertThat(new ValidationException("INVALID_INPUT", "bad input")).isInstanceOf(DomainException.class);
+        assertThat(new NotFoundException("USER_NOT_FOUND", "user missing")).isInstanceOf(DomainException.class);
+        assertThat(new ConflictException("USER_EXISTS", "duplicate")).isInstanceOf(DomainException.class);
+    }
 
-        assertEquals("ORDER_INVALID", exception.getCode());
-        assertEquals("Order is invalid", exception.getMessage());
-        assertSame(cause, exception.getCause());
-        assertInstanceOf(DomainException.class, exception);
+    @Test
+    void rejectsCodeThatIsNotUpperSnakeCase() {
+        assertThatIllegalArgumentException()
+                .isThrownBy(() -> new NotFoundException("user_not_found", "user missing"))
+                .withMessage("code must be UPPER_SNAKE_CASE: user_not_found");
+    }
+
+    @Test
+    void rejectsMissingCode() {
+        assertThatIllegalArgumentException()
+                .isThrownBy(() -> new ValidationException(null, "bad input"))
+                .withMessage("code must be UPPER_SNAKE_CASE: null");
+    }
+
+    @Test
+    void acceptsDigitsInsideCode() {
+        NotFoundException exception = new NotFoundException("AUTH2_FACTOR_NOT_FOUND", "missing");
+
+        assertThat(exception.getCode()).isEqualTo("AUTH2_FACTOR_NOT_FOUND");
+    }
+
+    @Test
+    void rejectsTrailingOrRepeatedSeparators() {
+        assertThatIllegalArgumentException()
+                .isThrownBy(() -> new NotFoundException("USER_", "missing"))
+                .withMessage("code must be UPPER_SNAKE_CASE: USER_");
+        assertThatIllegalArgumentException()
+                .isThrownBy(() -> new NotFoundException("USER__FOUND", "missing"))
+                .withMessage("code must be UPPER_SNAKE_CASE: USER__FOUND");
     }
 }

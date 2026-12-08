@@ -11,12 +11,13 @@ These rules apply whenever an agent stages or commits changes in this repository
 
 ## Branch Workflow
 
-- Commit on one dedicated feature branch per related line of work, never directly on `main`.
+- Commit on one dedicated feature branch per related line of work, never directly on the main
+  branch.
 - Keep using the current feature branch for incremental commits. Do not create a new branch for
   each commit or sub-task.
 - Check the current branch with `git branch --show-current` before staging.
 - Create a branch only when starting an unrelated feature or after the current branch is merged,
-  using `git switch -c <type>/<short-subject>`, for example `feat/oauth`.
+  using an explicit branch name such as `feat/<short-subject>` or `refactor/<short-subject>`.
 - Create the branch from the current `HEAD` so existing work moves with it.
 - Do not rename, delete, or rewrite an existing branch unless the user asks.
 
@@ -66,7 +67,8 @@ If the execution environment appends a mandatory attribution trailer, allow only
 Before committing:
 
 - Confirm the staged change is coherent and belongs to the current task.
-- Run `./gradlew test` when Java, resource, or Gradle files change.
+- Run the repository's documented verification command when source, resource, or build files
+  change. If no verification command exists yet, state that and do not pretend it ran.
 - Run `git diff --check` and `git diff --cached --check`.
 - Confirm `git status --short` and `git diff --cached --stat` contain only intended paths.
 - Review the staged diff for secrets and unintended generated files.

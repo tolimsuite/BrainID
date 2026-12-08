@@ -1,6 +1,0 @@
-node_modules
-dist
-coverage
-package-lock.json
-packages/api-client/src
-packages/api-client/entry/api-client.ts

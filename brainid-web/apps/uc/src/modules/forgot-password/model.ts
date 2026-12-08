@@ -1,1 +1,0 @@
-export const RESEND_COUNTDOWN_SECONDS = 60;

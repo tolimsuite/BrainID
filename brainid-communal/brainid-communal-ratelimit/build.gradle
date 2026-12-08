@@ -1,0 +1,20 @@
+plugins {
+    id 'java-library'
+}
+
+dependencies {
+    implementation platform(libs.spring.boot.dependencies)
+
+    api project(':brainid-communal:brainid-communal-core')
+    api project(':brainid-communal:brainid-communal-cache')
+    api project(':brainid-communal:brainid-communal-crypto')
+    implementation libs.spring.boot.starter
+    implementation libs.spring.boot.starter.aspectj
+
+    testImplementation libs.junit.jupiter
+    testImplementation libs.assertj.core
+    testImplementation libs.spring.boot.starter.test
+    testImplementation testFixtures(project(':brainid-communal:brainid-communal-test'))
+    testRuntimeOnly libs.junit.platform.launcher
+    testRuntimeOnly libs.logback.classic
+}

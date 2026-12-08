@@ -1,58 +1,45 @@
-# Comment rule
+# Comment Rules
+
+These rules apply whenever a comment is added, changed, or reviewed.
 
 ## Scope
 
-- Comments are allowed only in Java source files.
-- Never add comments to SQL, XML, YAML, JSON, Gradle, shell, properties or Markdown files.
-- Existing comments outside Java are not permission to add more; do not copy them into new files.
+- Comments are allowed only in source code files.
+- Never add comments to SQL, XML, YAML, JSON, build scripts, shell scripts, properties, or
+  Markdown files.
+- Existing comments outside source code are not permission to add more; do not copy them into new
+  files.
 - This rule applies to new and changed code. Do not mass-rewrite untouched files.
 
 ## Format
 
-- The only permitted form is a short English single-line comment introduced by `//`.
-- Write the comment directly above the statement, field, method or class it explains.
-- Do not use `/* ... */`, Javadoc `/** ... */`, consecutive `//` blocks, banners, separators,
-  disabled code or decorative slash runs.
+- Default to no comment. Add one only when the code cannot express the why by itself.
+- The only permitted form is a short, single-line comment in the source language's line-comment
+  syntax.
+- Write the comment directly above the statement, field, function, or type it explains.
+- Do not use block comments, doc-comment blocks, consecutive comment lines, banners, separators,
+  disabled code, or decorative runs.
 - Keep one idea per comment. If the idea needs a paragraph, improve the code or move the
-  explanation to a task summary or note.
+  explanation to the change description.
 
 ## Content
 
-- Explain why the code exists, the constraint it preserves or the failure it prevents.
+- Explain why the code exists, the constraint it preserves, or the failure it prevents.
 - Do not restate what a clear name already says.
 - Update or delete a comment when the code changes; stale comments are defects.
-- Rename code instead of adding a comment that explains a poor name.
-- Do not leave commented-out code. Delete it; Git retains the history.
+- Do not leave commented-out code. Delete it; version control keeps the history.
 - A `TODO` or `FIXME` is allowed only when it names a tracked task and a concrete reason the work
   cannot be completed now.
-- Do not add generated, boilerplate or author-tag comments.
+- Do not add generated, boilerplate, or author-tag comments.
 
 ## Generated-code exemption
 
-- Files produced by the shadcn CLI under `brainid-web/packages/share-ui/src/components/ui/`
-  may keep the headers and inline comments that the generator emits.
-- Files produced by the OpenAPI generator under `brainid-web/packages/api-client/src/` may keep
-  the generated banner and comments that the generator emits.
-- The exemption covers only those generated files as emitted. Do not copy their comments into
-  hand-written files, do not add new comments while editing them, and prefer regenerating over
-  editing generated code.
-- The Java-only rule above still applies to every other file.
+- Files emitted by code generators may keep the comments the generator emits.
+- The exemption covers only generated files as emitted. Do not hand-edit generated files to add
+  comments, and prefer regenerating over editing them.
 
 ## Review
 
-For touched Java files, scan for forbidden forms:
-
-```bash
-rg -n --glob '*.java' '/\*' <touched Java paths>
-rg -n -U --glob '*.java' '^\s*//.*\n\s*//' <touched Java paths>
-```
-
-Inspect added lines for comments in non-Java files:
-
-```bash
-git diff --cached -- '*.sql' '*.xml' '*.yml' '*.yaml' '*.json' '*.gradle' '*.sh' '*.md'
-```
-
-Omit `--cached` when reviewing unstaged changes.
-
-Report any removed violations and why each remaining comment earns its place.
+- When a change adds a comment, confirm it explains a non-obvious why and cannot be replaced by a
+  clearer name or structure.
+- Inspect the diff for comment additions in non-source files and remove them.

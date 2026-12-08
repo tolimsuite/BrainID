@@ -1,0 +1,12 @@
+plugins {
+    id 'java-gradle-plugin'
+}
+
+gradlePlugin {
+    plugins {
+        javaConventions {
+            id = 'brainid.java-conventions'
+            implementationClass = 'cn.tolim.brainid.gradle.JavaConventionsPlugin'
+        }
+    }
+}

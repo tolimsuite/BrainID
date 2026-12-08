@@ -1,17 +1,17 @@
-description = "brainid-communal-datasource"
+plugins {
+    id 'java-library'
+}
 
 dependencies {
-    api project(":brainid-communal:brainid-communal-core")
+    implementation platform(libs.spring.boot.dependencies)
 
+    api project(':brainid-communal:brainid-communal-core')
     implementation libs.spring.boot.starter
-    implementation libs.spring.boot.starter.actuator
-    implementation "org.springframework.boot:spring-boot-liquibase"
-    implementation "org.liquibase:liquibase-core"
-    implementation libs.caffeine
-    api libs.jedis
-    implementation libs.slf4j.api
+    implementation libs.spring.boot.starter.jdbc
 
     testImplementation libs.junit.jupiter
     testImplementation libs.assertj.core
+    testImplementation libs.spring.boot.starter.test
     testRuntimeOnly libs.junit.platform.launcher
+    testRuntimeOnly libs.logback.classic
 }

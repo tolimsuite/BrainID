@@ -1,0 +1,23 @@
+plugins {
+    id 'java-library'
+}
+
+dependencies {
+    implementation platform(libs.spring.boot.dependencies)
+
+    api project(':brainid-communal:brainid-communal-core')
+    implementation project(':brainid-communal:brainid-communal-data')
+    implementation libs.spring.boot.starter
+    implementation libs.mybatis.plus.spring.boot4.starter
+
+    testImplementation libs.junit.jupiter
+    testImplementation libs.assertj.core
+    testImplementation libs.spring.boot.starter.test
+    testImplementation testFixtures(project(':brainid-communal:brainid-communal-test'))
+    testRuntimeOnly libs.junit.platform.launcher
+    testRuntimeOnly libs.logback.classic
+}
+
+tasks.named('test') {
+    systemProperty 'brainid.db.dir', rootProject.file('db').absolutePath
+}

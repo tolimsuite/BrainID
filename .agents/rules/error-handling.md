@@ -1,61 +1,55 @@
 # Error Handling Rules
 
-These rules define how a failure becomes a response. They apply to controllers, application
-services, and persistence adapters.
+These rules define how a failure becomes a response. They apply to transport handlers,
+application services, and infrastructure adapters.
 
 ## Error Types
 
-- Keep shared error types in `cn.tolim.brainid.communal.core.error`: an abstract `DomainException` carrying a
-  stable `code`, and the concrete `NotFoundException`, `ConflictException`, and
-  `ValidationException`.
+- Keep shared error types in one location: a base domain error carrying a stable `code`, plus the
+  concrete unauthorized, forbidden, not-found, conflict, and validation errors when those
+  distinctions exist.
 - Write `code` in upper snake case, for example `ORDER_NOT_FOUND`. A code is part of the API
   contract; do not rename one without a migration note.
-- Throw the most specific domain exception. Do not signal failure with a boolean, a null return, an
-  error enum in a success body, or `ResponseStatusException`.
+- Throw the most specific domain error. Do not signal failure with a boolean, a null return, an
+  error field in a success body, or a transport-specific exception.
 
 ## Boundaries
 
-- Handle exceptions in one `@RestControllerAdvice` named `ApiExceptionHandler`. Do not add
-  `try`/`catch` to a controller.
-- Application services throw domain exceptions. Persistence and HTTP adapters translate
-  infrastructure exceptions into domain exceptions.
-- Map each exception type to one status code in the advice: `404`, `409`, `400`. The service does
-  not choose a status code.
-- Let an unexpected exception reach the advice and return `500`. Do not catch `Exception` to turn it
-  into a `4xx`.
+- Translate errors to responses in one transport-level handler (for HTTP, a single exception
+  handling component). Do not add `try`/`catch` to individual handlers.
+- Application services throw domain errors. Persistence and transport adapters translate
+  infrastructure errors into domain errors.
+- Map each domain error type to one status code in the boundary handler; services do not choose
+  status codes.
+- Let unexpected errors reach the boundary handler and become a generic server error. Do not
+  catch the broadest exception type to turn it into a client error.
 
 ## Error Body
 
-- Use `ProblemDetail` from RFC 9457 with `type`, `title`, `status`, `detail`, `code`, and `traceId`.
-  Do not define a second error shape.
-- Return a `detail` only for `4xx`, and only text written for the caller. Never return the message
-  of an infrastructure exception.
-- For a `5xx`, return no exception message, stack trace, SQL, or class name. Return the `traceId`
-  and a fixed `title`.
+- Use one error envelope for the whole API, aligned with RFC 9457 Problem Details: `type`,
+  `title`, `status`, `detail`, `code`, and `traceId`. Do not define a second error shape.
+- Return a `detail` only for client errors, and only text written for the caller. Never return
+  the message of an infrastructure error.
+- For server errors, return no error message, stack trace, SQL, or class name. Return the
+  `traceId` and a fixed `title`.
 - Do not include `code` and `traceId` in a success body.
 
 ## Logging
 
-- Log a failure once, in the advice. Do not also log it in the service.
-- Log a `4xx` at `INFO` without a stack trace; log a `5xx` at `ERROR` with the exception.
+- Log a failure once, in the boundary handler. Do not also log it in the service.
+- Log client errors at `INFO` without a stack trace; log server errors at `ERROR` with the error.
 - Include the method, path, `code`, and `traceId`. Do not log request bodies, headers, tokens, or
   credentials.
 
 ## Validation
 
-- Map a `@Valid` failure in the advice to `400` with the field names. Do not repeat those checks in
+- Map boundary validation failures to `400` with the field names. Do not repeat those checks in
   the service.
-- Keep a rule that the service owns out of the request record; validate it in the domain type or the
+- Keep rules the domain owns out of the request type; validate them in the domain type or the
   service.
 
 ## Review
 
-- Inspect every advice and handler annotation:
-
-```bash
-rg -n --glob '*.java' '@RestControllerAdvice|@ExceptionHandler' src/main/java
-```
-
-- Confirm there is one advice class, one handler per exception type, and no handler returning a
-  status other than `400`, `404`, `409`, or `500`.
-- For every added `catch`, confirm it translates an exception or adds context; otherwise delete it.
+- Confirm there is one boundary handler, one handler per error type, and no error response
+  outside the shared envelope.
+- For every added `catch`, confirm it translates an error or adds context; otherwise delete it.

@@ -1,25 +1,23 @@
-description = "brainid-communal-core"
+plugins {
+    id 'java-library'
+}
+
+def apiVersionResources = tasks.register('generateApiVersionResources') {
+    def version = gradle.ext.appVersion
+    def outputDir = layout.buildDirectory.dir('generated/api-version-resources')
+    inputs.property('version', version)
+    outputs.dir(outputDir)
+    doLast {
+        def propertiesFile = outputDir.get().file('cn/tolim/brainid/communal/core/contract/api-version.properties').asFile
+        propertiesFile.parentFile.mkdirs()
+        propertiesFile.text = "version=${version}\n"
+    }
+}
+
+sourceSets.main.resources.srcDir(apiVersionResources)
 
 dependencies {
-    api project(":brainid-communal:brainid-communal-crypto")
-
-    implementation libs.spring.context
-    implementation libs.spring.web
-    implementation libs.spring.security.core
-    implementation libs.jakarta.servlet.api
-    implementation libs.jackson2.databind
-    implementation libs.jackson3.databind
-    implementation libs.gson
-    implementation libs.zxing.core
-    implementation libs.commons.beanutils
-    implementation libs.commons.collections4
-    implementation libs.commons.lang3
-    implementation libs.commons.logging
-    implementation libs.httpclient
-    implementation libs.poi.ooxml
-    implementation libs.joda.time
-    implementation libs.java.support
-    implementation libs.slf4j.api
+    implementation libs.ip2region
 
     testImplementation libs.junit.jupiter
     testImplementation libs.assertj.core

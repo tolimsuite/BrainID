@@ -1,0 +1,93 @@
+databaseChangeLog:
+  - changeSet:
+      id: mfa-002-credentials
+      author: brainid
+      changes:
+        - createTable:
+            tableName: brainid_mfa_credentials
+            columns:
+              - column:
+                  name: id
+                  type: bigint
+                  constraints:
+                    primaryKey: true
+                    nullable: false
+              - column:
+                  name: account_id
+                  type: bigint
+                  constraints:
+                    nullable: false
+              - column:
+                  name: factor_type
+                  type: text
+                  constraints:
+                    nullable: false
+              - column:
+                  name: name
+                  type: text
+                  constraints:
+                    nullable: false
+              - column:
+                  name: secret_key_id
+                  type: text
+              - column:
+                  name: credential_id
+                  type: text
+              - column:
+                  name: credential_json
+                  type: jsonb
+              - column:
+                  name: sign_count
+                  type: bigint
+              - column:
+                  name: disabled
+                  type: boolean
+                  defaultValueBoolean: false
+                  constraints:
+                    nullable: false
+              - column:
+                  name: last_used_at
+                  type: timestamptz
+              - column:
+                  name: version
+                  type: integer
+                  defaultValueNumeric: 0
+                  constraints:
+                    nullable: false
+              - column:
+                  name: created_at
+                  type: timestamptz
+                  constraints:
+                    nullable: false
+              - column:
+                  name: updated_at
+                  type: timestamptz
+                  constraints:
+                    nullable: false
+              - column:
+                  name: deleted
+                  type: boolean
+                  defaultValueBoolean: false
+                  constraints:
+                    nullable: false
+        - addUniqueConstraint:
+            tableName: brainid_mfa_credentials
+            columnNames: secret_key_id
+            constraintName: uq_brainid_mfa_credentials_secret_key_id
+        - addUniqueConstraint:
+            tableName: brainid_mfa_credentials
+            columnNames: credential_id
+            constraintName: uq_brainid_mfa_credentials_credential_id
+        - createIndex:
+            tableName: brainid_mfa_credentials
+            indexName: idx_brainid_mfa_credentials_account_id
+            columns:
+              - column:
+                  name: account_id
+        - addForeignKeyConstraint:
+            baseTableName: brainid_mfa_credentials
+            baseColumnNames: account_id
+            referencedTableName: brainid_accounts
+            referencedColumnNames: id
+            constraintName: fk_brainid_mfa_credentials_account
+            onDelete: CASCADE

@@ -1,3 +1,0 @@
-cn.tolim.brainid.communal.authentication.provider.autoconfigure.AuthnProviderAutoConfiguration
-cn.tolim.brainid.communal.authentication.provider.autoconfigure.CasAuthnAutoConfiguration
-cn.tolim.brainid.communal.authentication.provider.passkey.autoconfigure.PasskeyAutoConfiguration

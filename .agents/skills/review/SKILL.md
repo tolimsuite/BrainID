@@ -21,49 +21,42 @@ git diff --cached --stat
 
 Read the applicable rule files before judging the changes:
 
-- `.agents/rules/java.md`
+- `.agents/rules/code-style.md`
 - `.agents/rules/web.md`
+- `.agents/rules/api-routing.md`
 - `.agents/rules/error-handling.md`
 - `.agents/rules/defensive-programming.md`
+- `.agents/rules/security.md`
+- `.agents/rules/satoken.md`
+- `.agents/rules/encryption.md`
+- `.agents/rules/database.md`
 - `.agents/rules/testing.md`
+- `.agents/rules/frontend-ui.md`
 - `.agents/rules/comment.md`
 - `.agents/rules/commit.md`
+
+Read only the rules that apply to the changed files.
 
 ## 2. Inspect the Change
 
 Review correctness, not formatting preferences:
 
 - Does the change satisfy the requested behavior and preserve existing contracts?
-- Are error, null, transaction, and concurrency boundaries correct?
-- Are Spring wiring and dependency changes justified?
+- Are error, null, transaction, concurrency, and security boundaries correct?
+- Are new dependencies and abstractions justified by a present need?
 - Do tests cover the changed behavior and important failure paths?
 - Are secrets, generated files, temporary files, or unrelated edits included?
-- Do comments follow the Java-only comment rule, and did any non-Java file gain a comment?
+- Do comments follow the comment rule, and did any non-source file gain a comment?
 
 ## 3. Run Verification
 
 Run the relevant checks and record their actual results:
 
-```bash
-./gradlew test
-git diff --check
-git diff --cached --check
-```
+- the repository's documented verification command;
+- `git diff --check` and `git diff --cached --check`.
 
-For touched Java files, scan for forbidden comment forms:
-
-```bash
-rg -n --glob '*.java' '/\*' <touched Java paths>
-rg -n -U --glob '*.java' '^\s*//.*\n\s*//' <touched Java paths>
-```
-
-Inspect the diff for comment additions in non-Java files:
-
-```bash
-git diff --cached -- '*.sql' '*.xml' '*.yml' '*.yaml' '*.json' '*.gradle' '*.sh' '*.md'
-```
-
-Omit `--cached` for unstaged changes. Do not claim a check passed if it was skipped or failed.
+If no verification command exists yet, state that instead of claiming a pass. Do not claim a
+check passed if it was skipped or failed.
 
 ## 4. Report
 
@@ -74,5 +67,6 @@ Lead with findings, ordered by severity:
 - `P2`: maintainability concern or concrete suggestion.
 
 For each finding, include the file and line, the problem, its impact, and the expected fix. Avoid
-comments that merely restate style preferences not defined by the rules. If there are no findings,
-say so and list residual risks. End with the verification commands that were run and their results.
+comments that merely restate style preferences not defined by the rules. If there are no
+findings, say so and list residual risks. End with the verification commands that were run and
+their results.

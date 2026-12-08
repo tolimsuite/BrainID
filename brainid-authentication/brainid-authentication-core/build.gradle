@@ -1,0 +1,23 @@
+plugins {
+    id 'java-library'
+}
+
+dependencies {
+    implementation platform(libs.spring.boot.dependencies)
+
+    api project(':brainid-core:brainid-core-authn')
+    api project(':brainid-core:brainid-core-identity')
+    api project(':brainid-communal:brainid-communal-captcha')
+    implementation project(':brainid-core:brainid-core-tenant')
+    implementation project(':brainid-audit')
+    implementation project(':brainid-communal:brainid-communal-logger')
+    implementation project(':brainid-communal:brainid-communal-ratelimit')
+    implementation libs.spring.boot.starter
+
+    testImplementation libs.junit.jupiter
+    testImplementation libs.assertj.core
+    testImplementation libs.spring.boot.starter.test
+    testImplementation testFixtures(project(':brainid-communal:brainid-communal-test'))
+    testRuntimeOnly libs.junit.platform.launcher
+    testRuntimeOnly libs.logback.classic
+}

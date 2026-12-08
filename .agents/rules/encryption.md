@@ -1,64 +1,54 @@
 # Encryption Rules
 
-These rules apply whenever code performs encryption, decryption, hashing, message authentication, digital signatures,
-key generation, or key storage.
+These rules apply whenever code performs encryption, decryption, hashing, message
+authentication, digital signatures, random-number generation, key generation, or key storage.
 
 ## Mandatory Library
 
-- Every cryptographic operation must use `spissatus4j` (`cn.tolim.spissatus4j`).
-- `brainid-communal-crypto` is the only module that may declare `spissatus4j` dependencies. Other modules use its facades
-  and must not import `cn.tolim.spissatus4j` types.
-- The library version is declared once in `gradle/libs.versions.toml`; module build files must reference it through the
-  version catalog.
+- Every cryptographic operation must use `spissatus4j` (`cn.tolim.spissatus4j`,
+  https://github.com/tolimsuite/spissatus4j).
+- A single repository-owned module is the only place allowed to declare the spissatus4j
+  dependencies; it exposes facades, and every other module uses those facades. Other modules
+  must not import `cn.tolim.spissatus4j` types.
+- Declare the spissatus4j version once in the single dependency management location; build
+  files reference it through that declaration.
 
 ## Prohibited
 
-- Do not implement or copy cryptographic algorithms.
-- Do not call JCA/JCE or Bouncy Castle APIs directly, including `javax.crypto.*`, `java.security.MessageDigest`,
-  `java.security.Signature`, `java.security.KeyPairGenerator`, `java.security.KeyStore`, and `org.bouncycastle.*`.
+- Do not implement or copy cryptographic algorithms, modes, or padding.
+- Do not call JCA/JCE or Bouncy Castle APIs directly, including `javax.crypto.*`,
+  `java.security.MessageDigest`, `java.security.Signature`, `java.security.KeyPairGenerator`,
+  `java.security.KeyStore`, and `org.bouncycastle.*`.
 - Do not add another general-purpose cryptography library.
-- Do not use ECB, DES, RC4, MD5, or SHA-1.
-- Do not catch a cryptographic exception and continue with a fallback value or a weaker algorithm.
+- Do not use ECB mode, DES, 3DES, RC4, MD5, or SHA-1 for any security purpose.
+- Do not catch a cryptographic failure and continue with a fallback value or a weaker
+  algorithm.
 - Do not hardcode keys, passwords, or secrets in source code or configuration files.
+- Do not compare secrets, tags, or digests with ordinary equality; use a constant-time
+  comparison from the crypto facade.
+
+## TLS and Certificate Parsing
+
+- TLS trust store configuration for outbound connections uses the approved protocol SDK (for LDAP, UnboundID's trust manager); do not use `java.security.KeyStore` or `TrustManagerFactory` directly.
+- Parsing an X.509 certificate to extract its SubjectPublicKeyInfo (`java.security.cert.CertificateFactory`) is allowed only in the SAML adapter, solely to import the SP's verification key into spissatus4j. Signature verification itself must still go through the spissatus4j facade.
 
 ## Required
 
-- Use AEAD algorithms for symmetric encryption, such as AES-256-GCM, ChaCha20-Poly1305, or SM4-GCM.
+- Use AEAD algorithms for symmetric encryption: AES-256-GCM, ChaCha20-Poly1305, or SM4-GCM.
+- TOTP (RFC 6238) uses HMAC-SHA256 with a managed HMAC key imported through spissatus4j. The
+  provisioning secret is returned once to the authenticator app; the server stores only the
+  managed key identifier. HMAC-SHA1 is not permitted.
+- Use a unique, never-reused nonce or IV per encryption operation.
 - Obtain keys through spissatus4j key management; do not generate or store them ad hoc.
-- Treat plaintext and key material as sensitive: never log them or include them in exception messages.
-- When spissatus4j lacks a required capability, stop and report it instead of implementing a workaround.
-
-## Interop exception
-
-See `docs/adr/0001-keystore-x509-interop.md` for context and consequences.
-
-The only permitted JCA/JCE interop boundary is:
-
-- `cn.tolim.brainid.communal.crypto.keystore`
-- `cn.tolim.brainid.communal.crypto.cert`
-
-Those packages may use `java.security.KeyStore`, `java.security.cert.*`, `CertificateFactory`, and
-`KeyFactory` only for loading, parsing, cloning, trust-entry import, serialization, and lookup of
-keystores, certificates, and key material. The exception exists because the OpenSAML 5 SAML stack
-requires a `java.security.KeyStore` and spissatus4j 0.1.0 has no equivalent X.509 keystore loader.
-
-Inside the boundary, `Cipher`, `Signature`, `MessageDigest`, `KeyPairGenerator`, `SecureRandom`,
-`javax.crypto.*`, and Bouncy Castle APIs remain prohibited for cryptographic operations. Signing,
-verification, encryption, decryption, hashing, MACs, and key generation must use spissatus4j.
-
-Outside the boundary, no new JCA/JCE or Bouncy Castle import is permitted. Other modules use the
-crypto facades or the opaque keystore callback API. Existing legacy usage is recorded in
-`CryptoInteropBoundaryTest`; adding to that baseline is not permitted.
-
-An already-loaded `java.security.cert.X509Certificate` may be stored or passed to a library as an
-opaque value in the existing SAML data and transport layers. Loading, parsing, validating,
-converting, or otherwise inspecting it must stay in the interop packages.
+- Treat plaintext and key material as sensitive: never log them or include them in error
+  messages.
+- When spissatus4j lacks a required capability, stop and report it instead of building a
+  workaround.
 
 ## Review
 
 For every change that touches cryptography, confirm:
 
-- the dependency is `spissatus4j` and its version comes from `gradle/libs.versions.toml`;
-- no direct JCA/JCE/BouncyCastle import was introduced outside the interop boundary;
-- the interop boundary test passes and its legacy baseline did not grow;
-- no prohibited algorithm, hardcoded secret, or fallback was added.
+- the operation goes through spissatus4j and the repository's crypto facade;
+- no direct JCA/JCE/Bouncy Castle import was introduced;
+- no prohibited algorithm, hardcoded secret, or insecure fallback was added.

@@ -1,0 +1,188 @@
+databaseChangeLog:
+  - changeSet:
+      id: lifecycle-001-account-lifecycle
+      author: brainid
+      changes:
+        - createTable:
+            tableName: brainid_account_invitations
+            columns:
+              - column:
+                  name: id
+                  type: bigint
+                  constraints:
+                    primaryKey: true
+                    nullable: false
+              - column:
+                  name: account_id
+                  type: bigint
+                  constraints:
+                    nullable: false
+              - column:
+                  name: email
+                  type: text
+                  constraints:
+                    nullable: false
+              - column:
+                  name: token_hash
+                  type: text
+                  constraints:
+                    nullable: false
+              - column:
+                  name: expires_at
+                  type: timestamptz
+                  constraints:
+                    nullable: false
+              - column:
+                  name: used_at
+                  type: timestamptz
+              - column:
+                  name: status
+                  type: text
+                  constraints:
+                    nullable: false
+              - column:
+                  name: version
+                  type: integer
+                  defaultValueNumeric: 0
+                  constraints:
+                    nullable: false
+              - column:
+                  name: created_at
+                  type: timestamptz
+                  constraints:
+                    nullable: false
+              - column:
+                  name: updated_at
+                  type: timestamptz
+                  constraints:
+                    nullable: false
+        - addUniqueConstraint:
+            tableName: brainid_account_invitations
+            columnNames: token_hash
+            constraintName: uq_brainid_account_invitations_token_hash
+        - createIndex:
+            tableName: brainid_account_invitations
+            indexName: idx_brainid_account_invitations_account_id
+            columns:
+              - column:
+                  name: account_id
+        - createIndex:
+            tableName: brainid_account_invitations
+            indexName: idx_brainid_account_invitations_expires_at
+            columns:
+              - column:
+                  name: expires_at
+        - addForeignKeyConstraint:
+            baseTableName: brainid_account_invitations
+            baseColumnNames: account_id
+            referencedTableName: brainid_accounts
+            referencedColumnNames: id
+            constraintName: fk_brainid_account_invitations_account
+            onDelete: CASCADE
+        - createTable:
+            tableName: brainid_account_tokens
+            columns:
+              - column:
+                  name: id
+                  type: bigint
+                  constraints:
+                    primaryKey: true
+                    nullable: false
+              - column:
+                  name: account_id
+                  type: bigint
+                  constraints:
+                    nullable: false
+              - column:
+                  name: purpose
+                  type: text
+                  constraints:
+                    nullable: false
+              - column:
+                  name: token_hash
+                  type: text
+                  constraints:
+                    nullable: false
+              - column:
+                  name: expires_at
+                  type: timestamptz
+                  constraints:
+                    nullable: false
+              - column:
+                  name: used_at
+                  type: timestamptz
+              - column:
+                  name: version
+                  type: integer
+                  defaultValueNumeric: 0
+                  constraints:
+                    nullable: false
+              - column:
+                  name: created_at
+                  type: timestamptz
+                  constraints:
+                    nullable: false
+        - addUniqueConstraint:
+            tableName: brainid_account_tokens
+            columnNames: token_hash
+            constraintName: uq_brainid_account_tokens_token_hash
+        - createIndex:
+            tableName: brainid_account_tokens
+            indexName: idx_brainid_account_tokens_account_purpose
+            columns:
+              - column:
+                  name: account_id
+              - column:
+                  name: purpose
+        - createIndex:
+            tableName: brainid_account_tokens
+            indexName: idx_brainid_account_tokens_expires_at
+            columns:
+              - column:
+                  name: expires_at
+        - addForeignKeyConstraint:
+            baseTableName: brainid_account_tokens
+            baseColumnNames: account_id
+            referencedTableName: brainid_accounts
+            referencedColumnNames: id
+            constraintName: fk_brainid_account_tokens_account
+            onDelete: CASCADE
+        - createTable:
+            tableName: brainid_password_history
+            columns:
+              - column:
+                  name: id
+                  type: bigint
+                  constraints:
+                    primaryKey: true
+                    nullable: false
+              - column:
+                  name: account_id
+                  type: bigint
+                  constraints:
+                    nullable: false
+              - column:
+                  name: password_hash
+                  type: text
+                  constraints:
+                    nullable: false
+              - column:
+                  name: created_at
+                  type: timestamptz
+                  constraints:
+                    nullable: false
+        - createIndex:
+            tableName: brainid_password_history
+            indexName: idx_brainid_password_history_account_created
+            columns:
+              - column:
+                  name: account_id
+              - column:
+                  name: created_at
+        - addForeignKeyConstraint:
+            baseTableName: brainid_password_history
+            baseColumnNames: account_id
+            referencedTableName: brainid_accounts
+            referencedColumnNames: id
+            constraintName: fk_brainid_password_history_account
+            onDelete: CASCADE

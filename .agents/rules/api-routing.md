@@ -1,42 +1,39 @@
 # API Routing Rules
 
-These rules apply to every controller, protocol endpoint, gateway route, and generated endpoint URL.
+These rules apply to every HTTP endpoint, protocol endpoint, gateway route, and generated URL.
 
-## Mandatory Prefix
+## Prefix and Versioning
 
-- Every API route must start with `ApiVersion.PREFIX`, whose value is
-  `/apis/brainid.tolim.cn/v1alpha1`.
-- In Java production code, use `ApiVersion.PREFIX`; never repeat the literal prefix.
-- Do not expose an unprefixed API alias. Interactive login, OAuth, CAS, SAML, JWT, token, and
-  management endpoints are all API routes and must use the prefix.
-- When `ApiPathPrefixAutoConfiguration` applies, declare only the resource-relative path.
-- When it is disabled, such as in the OAuth application and protocol modules, prepend
-  `ApiVersion.PREFIX` explicitly to the class or method mapping.
-- Generated URLs for metadata, discovery documents, redirects, logout endpoints, and gateway
-  routes must use the same prefix.
+- Every business API route must start with `/apis/brainid.tolim.cn/{version}/`.
+- `{version}` is the project version declared in `settings.gradle`; treat that declaration as
+  the single source of truth. Do not hardcode the version or the full prefix anywhere else.
+- Derive the complete prefix once as a shared constant from the `settings.gradle` version, and
+  reference that constant from handlers, configuration, and generated URLs.
+- Do not expose an unprefixed alias for a business route.
+- Generated URLs — discovery documents, redirects, metadata, callback and logout endpoints, and
+  gateway routes — must use the same prefix.
+- A version bump is a contract change: do not silently change paths under an existing version.
+
+## Path Design
+
+- Use lowercase kebab-case path segments and plural nouns for resources.
+- Model resources as paths and operations as HTTP methods. Avoid verbs in paths for standard
+  create, read, update, and delete operations.
+- Use query parameters for filtering, sorting, and pagination; do not encode them as path
+  segments.
+- Keep identifiers opaque in paths; do not expose internal storage keys when a public identifier
+  exists.
 
 ## Gateway
 
-- Gateway business routes may only expose paths starting with `ApiVersion.PREFIX`.
-- Do not add `RewritePath` or `StripPrefix` aliases that expose an unprefixed API path.
-- Actuator, OpenAPI documentation, health checks, and static resources are not business APIs and
-  remain outside the prefix.
-
-## Exemptions
-
-- `/actuator/**`, `/swagger-ui/**`, `/v3/api-docs/**`, `/error`, and static resources are exempt.
-- HTML page controllers in `cn.tolim.brainid.communal.web.endpoint` are exempt and must not be
-  `@RestController`.
-- A new exemption requires an explicit rule change; do not add one silently in code.
+- Gateway business routes may only expose paths under the versioned prefix.
+- Do not add rewrite or strip-prefix aliases that expose an unprefixed API path.
+- Health checks, metrics, API documentation, and static resources are not business APIs and may
+  remain outside the prefix; the exemption list is explicit and changes only with an explicit
+  rule change.
 
 ## Enforcement
 
-- `ApiRoutePrefixAutoConfiguration` rejects every non-prefixed business request at the servlet
-  boundary with `404`, even if an unprefixed controller mapping is added accidentally.
-- Run `./gradlew test` after route changes.
-- Review route changes with:
-
-```bash
-rg -n --glob '*.java' '@(RequestMapping|GetMapping|PostMapping|PutMapping|DeleteMapping|PatchMapping)' \
-  brainid-mgpt/src/main/java brainid-oauth/src/main/java brainid-communal
-```
+- Enforce the prefix in one place — routing configuration, interceptor, or filter — so a
+  misconfigured handler cannot serve an unprefixed business route.
+- Update tests and generated clients when routes change.

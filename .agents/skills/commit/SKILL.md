@@ -30,8 +30,9 @@ the requested commit.
 
 ## 2. Validate
 
-Skip generated output and files ignored by Git. Run `./gradlew test` when Java, resource, or
-Gradle files change. Also run:
+Skip generated output and files ignored by Git. Run the full-repository smoke test
+(`./gradlew build`) before committing; skip it only when the user explicitly waives testing.
+Report failures instead of bypassing them. Also run:
 
 ```bash
 git diff --check
@@ -63,11 +64,9 @@ git diff --cached
 ```
 
 Confirm there are no secrets, local configuration files, build artifacts, temporary files, or
-unrelated changes in the staged diff.
-
-If Java files are staged, run the forbidden-comment scans from `.agents/rules/comment.md` against
-the staged paths. Inspect staged non-Java diffs for comment additions. If the change is
-non-trivial, use the `review` skill before creating the commit.
+unrelated changes in the staged diff. Review staged diffs for comment additions that violate
+`.agents/rules/comment.md`. If the change is non-trivial, use the `review` skill before creating
+the commit.
 
 ## 4. Create the Commit
 
@@ -79,8 +78,8 @@ Write one single-line subject that follows `.agents/rules/commit.md`:
 ```
 
 Keep the complete message to one line and at most 72 characters. Use lowercase English,
-imperative mood, and no trailing period. Do not add a body, change list, or extra trailers. If the
-environment appends a mandatory attribution trailer, allow only that trailer.
+imperative mood, and no trailing period. Do not add a body, change list, or extra trailers. If
+the environment appends a mandatory attribution trailer, allow only that trailer.
 
 Create the commit without bypassing hooks:
 

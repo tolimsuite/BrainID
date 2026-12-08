@@ -1,0 +1,210 @@
+databaseChangeLog:
+  - changeSet:
+      id: event-001-outbox-webhooks
+      author: brainid
+      changes:
+        - createTable:
+            tableName: brainid_outbox_events
+            columns:
+              - column:
+                  name: id
+                  type: bigint
+                  constraints:
+                    primaryKey: true
+                    nullable: false
+              - column:
+                  name: event_type
+                  type: text
+                  constraints:
+                    nullable: false
+              - column:
+                  name: aggregate_type
+                  type: text
+              - column:
+                  name: aggregate_id
+                  type: text
+              - column:
+                  name: payload
+                  type: jsonb
+                  constraints:
+                    nullable: false
+              - column:
+                  name: status
+                  type: text
+                  constraints:
+                    nullable: false
+              - column:
+                  name: attempts
+                  type: integer
+                  defaultValueNumeric: 0
+                  constraints:
+                    nullable: false
+              - column:
+                  name: next_attempt_at
+                  type: timestamptz
+              - column:
+                  name: occurred_at
+                  type: timestamptz
+                  constraints:
+                    nullable: false
+              - column:
+                  name: version
+                  type: integer
+                  defaultValueNumeric: 0
+                  constraints:
+                    nullable: false
+              - column:
+                  name: created_at
+                  type: timestamptz
+                  constraints:
+                    nullable: false
+              - column:
+                  name: updated_at
+                  type: timestamptz
+                  constraints:
+                    nullable: false
+        - createIndex:
+            tableName: brainid_outbox_events
+            indexName: idx_brainid_outbox_events_status_next
+            columns:
+              - column:
+                  name: status
+              - column:
+                  name: next_attempt_at
+        - createIndex:
+            tableName: brainid_outbox_events
+            indexName: idx_brainid_outbox_events_event_type
+            columns:
+              - column:
+                  name: event_type
+        - createTable:
+            tableName: brainid_webhook_subscriptions
+            columns:
+              - column:
+                  name: id
+                  type: bigint
+                  constraints:
+                    primaryKey: true
+                    nullable: false
+              - column:
+                  name: url
+                  type: text
+                  constraints:
+                    nullable: false
+              - column:
+                  name: secret_key_id
+                  type: text
+                  constraints:
+                    nullable: false
+              - column:
+                  name: event_types
+                  type: jsonb
+                  constraints:
+                    nullable: false
+              - column:
+                  name: status
+                  type: text
+                  constraints:
+                    nullable: false
+              - column:
+                  name: version
+                  type: integer
+                  defaultValueNumeric: 0
+                  constraints:
+                    nullable: false
+              - column:
+                  name: created_at
+                  type: timestamptz
+                  constraints:
+                    nullable: false
+              - column:
+                  name: updated_at
+                  type: timestamptz
+                  constraints:
+                    nullable: false
+        - createIndex:
+            tableName: brainid_webhook_subscriptions
+            indexName: idx_brainid_webhook_subscriptions_status
+            columns:
+              - column:
+                  name: status
+        - createTable:
+            tableName: brainid_webhook_deliveries
+            columns:
+              - column:
+                  name: id
+                  type: bigint
+                  constraints:
+                    primaryKey: true
+                    nullable: false
+              - column:
+                  name: subscription_id
+                  type: bigint
+                  constraints:
+                    nullable: false
+              - column:
+                  name: event_id
+                  type: bigint
+                  constraints:
+                    nullable: false
+              - column:
+                  name: status
+                  type: text
+                  constraints:
+                    nullable: false
+              - column:
+                  name: attempts
+                  type: integer
+                  defaultValueNumeric: 0
+                  constraints:
+                    nullable: false
+              - column:
+                  name: last_error
+                  type: text
+              - column:
+                  name: next_attempt_at
+                  type: timestamptz
+              - column:
+                  name: version
+                  type: integer
+                  defaultValueNumeric: 0
+                  constraints:
+                    nullable: false
+              - column:
+                  name: created_at
+                  type: timestamptz
+                  constraints:
+                    nullable: false
+              - column:
+                  name: updated_at
+                  type: timestamptz
+                  constraints:
+                    nullable: false
+        - createIndex:
+            tableName: brainid_webhook_deliveries
+            indexName: idx_brainid_webhook_deliveries_status_next
+            columns:
+              - column:
+                  name: status
+              - column:
+                  name: next_attempt_at
+        - createIndex:
+            tableName: brainid_webhook_deliveries
+            indexName: idx_brainid_webhook_deliveries_subscription_id
+            columns:
+              - column:
+                  name: subscription_id
+        - addForeignKeyConstraint:
+            baseTableName: brainid_webhook_deliveries
+            baseColumnNames: subscription_id
+            referencedTableName: brainid_webhook_subscriptions
+            referencedColumnNames: id
+            constraintName: fk_brainid_webhook_deliveries_subscription
+            onDelete: CASCADE
+        - addForeignKeyConstraint:
+            baseTableName: brainid_webhook_deliveries
+            baseColumnNames: event_id
+            referencedTableName: brainid_outbox_events
+            referencedColumnNames: id
+            constraintName: fk_brainid_webhook_deliveries_event
+            onDelete: CASCADE

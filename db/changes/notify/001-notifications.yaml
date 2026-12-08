@@ -1,0 +1,188 @@
+databaseChangeLog:
+  - changeSet:
+      id: notify-001-notifications
+      author: brainid
+      changes:
+        - createTable:
+            tableName: brainid_notification_templates
+            columns:
+              - column:
+                  name: id
+                  type: bigint
+                  constraints:
+                    primaryKey: true
+                    nullable: false
+              - column:
+                  name: code
+                  type: text
+                  constraints:
+                    nullable: false
+              - column:
+                  name: locale
+                  type: text
+                  constraints:
+                    nullable: false
+              - column:
+                  name: subject
+                  type: text
+              - column:
+                  name: body
+                  type: text
+                  constraints:
+                    nullable: false
+              - column:
+                  name: version
+                  type: integer
+                  defaultValueNumeric: 0
+                  constraints:
+                    nullable: false
+              - column:
+                  name: created_at
+                  type: timestamptz
+                  constraints:
+                    nullable: false
+              - column:
+                  name: updated_at
+                  type: timestamptz
+                  constraints:
+                    nullable: false
+        - addUniqueConstraint:
+            tableName: brainid_notification_templates
+            columnNames: code, locale
+            constraintName: uq_brainid_notification_templates_code_locale
+        - createTable:
+            tableName: brainid_notifications
+            columns:
+              - column:
+                  name: id
+                  type: bigint
+                  constraints:
+                    primaryKey: true
+                    nullable: false
+              - column:
+                  name: recipient
+                  type: text
+                  constraints:
+                    nullable: false
+              - column:
+                  name: channel
+                  type: text
+                  constraints:
+                    nullable: false
+              - column:
+                  name: subject
+                  type: text
+              - column:
+                  name: body
+                  type: text
+                  constraints:
+                    nullable: false
+              - column:
+                  name: status
+                  type: text
+                  constraints:
+                    nullable: false
+              - column:
+                  name: created_at
+                  type: timestamptz
+                  constraints:
+                    nullable: false
+              - column:
+                  name: sent_at
+                  type: timestamptz
+              - column:
+                  name: version
+                  type: integer
+                  defaultValueNumeric: 0
+                  constraints:
+                    nullable: false
+        - createIndex:
+            tableName: brainid_notifications
+            indexName: idx_brainid_notifications_recipient
+            columns:
+              - column:
+                  name: recipient
+        - createIndex:
+            tableName: brainid_notifications
+            indexName: idx_brainid_notifications_status
+            columns:
+              - column:
+                  name: status
+        - createTable:
+            tableName: brainid_notification_deliveries
+            columns:
+              - column:
+                  name: id
+                  type: bigint
+                  constraints:
+                    primaryKey: true
+                    nullable: false
+              - column:
+                  name: notification_id
+                  type: bigint
+                  constraints:
+                    nullable: false
+              - column:
+                  name: channel
+                  type: text
+                  constraints:
+                    nullable: false
+              - column:
+                  name: recipient
+                  type: text
+                  constraints:
+                    nullable: false
+              - column:
+                  name: status
+                  type: text
+                  constraints:
+                    nullable: false
+              - column:
+                  name: attempts
+                  type: integer
+                  defaultValueNumeric: 0
+                  constraints:
+                    nullable: false
+              - column:
+                  name: last_error
+                  type: text
+              - column:
+                  name: next_attempt_at
+                  type: timestamptz
+              - column:
+                  name: version
+                  type: integer
+                  defaultValueNumeric: 0
+                  constraints:
+                    nullable: false
+              - column:
+                  name: created_at
+                  type: timestamptz
+                  constraints:
+                    nullable: false
+              - column:
+                  name: updated_at
+                  type: timestamptz
+                  constraints:
+                    nullable: false
+        - createIndex:
+            tableName: brainid_notification_deliveries
+            indexName: idx_brainid_notification_deliveries_status_next
+            columns:
+              - column:
+                  name: status
+              - column:
+                  name: next_attempt_at
+        - createIndex:
+            tableName: brainid_notification_deliveries
+            indexName: idx_brainid_notification_deliveries_notification_id
+            columns:
+              - column:
+                  name: notification_id
+        - addForeignKeyConstraint:
+            baseTableName: brainid_notification_deliveries
+            baseColumnNames: notification_id
+            referencedTableName: brainid_notifications
+            referencedColumnNames: id
+            constraintName: fk_brainid_notification_deliveries_notification
+            onDelete: CASCADE

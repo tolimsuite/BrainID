@@ -7,34 +7,52 @@ These rules apply to all test changes.
 - Add or update tests for every behavior change. A bug fix must include a regression test that
   demonstrates the failure.
 - Do not weaken, delete, or skip a test merely to make a build pass.
-- Treat context-loading tests as wiring checks, not as coverage for application behavior.
+- Treat smoke tests and context-loading tests as wiring checks, not as coverage for application
+  behavior.
+- Cover the failure paths of boundaries: invalid input, missing resources, conflicts, and
+  permission denials.
 
 ## Test Design
 
-- Mirror production packages under `src/test/java` and name classes `<ClassUnderTest>Test`.
-- Name tests after the behavior and condition, without a `test` prefix.
-- Prefer a plain unit test when the unit can be isolated. Use `@SpringBootTest` only when the
-  application context or cross-bean wiring is the subject.
-- Use Spring test slices when they test the intended boundary more precisely.
-- Use JUnit Jupiter and AssertJ. Use Mockito only for collaborators that cannot be replaced with a
-  simple fake.
+- Mirror the production module structure in the test tree and name test files after the unit
+  under test.
+- Name tests after the behavior and condition, not after the implementation.
+- Prefer a plain unit test when the unit can be isolated. Use integration tests when the subject
+  is wiring, persistence, or protocol behavior.
+- Use the project's established test framework and assertion library; keep one style across the
+  suite.
 - Keep tests deterministic and independent. Do not depend on execution order, wall-clock time,
   shared mutable files, or a live network.
-- Do not use `Thread.sleep` to wait for behavior. Use the project's async test facilities.
-- Database integration tests run against an externally provisioned PostgreSQL configured through
-  `BRAINID_TEST_DATABASE_URL`, `BRAINID_TEST_DATABASE_USERNAME` and `BRAINID_TEST_DATABASE_PASSWORD`;
-  do not substitute H2 for semantics that only the production database provides.
+- Do not use sleep-based waiting. Use the project's async test facilities or await observable
+  conditions.
+- Integration tests run against real dependencies (for example the project's database) when only
+  that dependency provides the semantics under test; do not substitute an in-memory fake for
+  behavior the production system defines.
+- Tests must not weaken security controls: do not disable CSRF protection, TLS verification, or
+  authorization checks to make a test pass.
 
 ## Assertions
 
 - Assert observable behavior instead of private implementation details.
 - Test one logical behavior per test. Multiple assertions are allowed when they describe that
   behavior.
-- Assert the specific value or exception. Do not use `assertNotNull` as the only outcome check.
+- Assert the specific value or error. Do not use a bare not-null assertion as the only outcome
+  check.
 
 ## Verification
 
-- Run `./gradlew test` before handing off Java, resource, or Gradle changes.
-- A focused `./gradlew test --tests '<pattern>'` run is useful during development, but it does not
-  replace the full suite.
+- Run the project's documented verification command before handing off source, resource, or
+  build changes; a focused subset is useful during development but does not replace the full
+  suite.
 - Report any test that could not run and why. Never present an unexecuted test as passing.
+
+## Task Completion
+
+- Run the full-repository smoke test after every completed change, before reporting the task as
+  done: `./gradlew build`, which compiles every module and runs every test.
+- The smoke test must pass for the whole repository, not only the modules touched by the change.
+  A task is not complete while any module fails to build or any test fails.
+- Run it even when the change looks small or only touches documentation.
+- Skip the smoke test only when the user explicitly says testing is not needed for that task.
+- Report the command that was run and its result. If it cannot run, say why, and do not report
+  the task as complete.
