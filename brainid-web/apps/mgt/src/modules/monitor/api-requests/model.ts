@@ -8,6 +8,7 @@ import type {
 
 import type { BarListEntry } from "../../../components/charts/bar-list";
 import { i18n } from "../../../i18n";
+import { shortPath } from "../../../lib/format";
 import { countryLabel, findCountry } from "./geo/map-data";
 
 export type RequestRange = "today" | "7d" | "30d" | "1y" | "all";
@@ -130,12 +131,6 @@ export function durationSlices(buckets: ApiRequestDurationBucket[]): DurationSli
     label: i18n.t(`console.apiRequests.duration.buckets.${bucket.bucket}`),
     value: Number(bucket.requests)
   }));
-}
-
-const API_PATH_PREFIX = /^\/apis\/brainid\.tolim\.cn\/[^/]+/;
-
-export function shortPath(path: string): string {
-  return path.replace(API_PATH_PREFIX, "") || "/";
 }
 
 export function pathEntries(paths: ApiRequestPathCount[]): BarListEntry[] {

@@ -1,5 +1,6 @@
 package cn.tolim.brainid.mgt;
 
+import static org.assertj.core.api.Assertions.assertThat;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
@@ -8,6 +9,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
+import java.nio.charset.StandardCharsets;
 import java.nio.file.Path;
 import java.util.Map;
 
@@ -289,6 +291,107 @@ class MgtApplicationTest {
                         .queryParam("range", "quarter"))
                 .andExpect(status().isBadRequest())
                 .andExpect(jsonPath("$.code").value(WebErrorCodes.INVALID_REQUEST));
+    }
+
+    @Test
+    void listsApiRequestLogsAndDeletesOneById() throws Exception {
+        MvcResult login = this.mockMvc.perform(post(ApiVersion.path("auth/sessions"))
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(loginBody()))
+                .andExpect(status().isCreated())
+                .andReturn();
+        Map<String, Object> session = session(login);
+        String tokenName = (String) session.get("tokenName");
+        String tokenValue = (String) session.get("tokenValue");
+
+        this.mockMvc.perform(get(ApiVersion.path("mgt/dashboard/overview"))
+                        .header(tokenName, tokenValue))
+                .andExpect(status().isOk());
+
+        MvcResult listed = this.mockMvc.perform(get(ApiVersion.path("mgt/monitor/api-request-logs"))
+                        .header(tokenName, tokenValue)
+                        .queryParam("path", ApiVersion.path("mgt/dashboard/overview"))
+                        .queryParam("sort", "time")
+                        .queryParam("page", "1")
+                        .queryParam("size", "10"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.page").value(1))
+                .andExpect(jsonPath("$.size").value(10))
+                .andExpect(jsonPath("$.total").isNotEmpty())
+                .andExpect(jsonPath("$.items[0].method").value("GET"))
+                .andExpect(jsonPath("$.items[0].path").value(ApiVersion.path("mgt/dashboard/overview")))
+                .andExpect(jsonPath("$.items[0].adminId").value(String.valueOf(this.accountId)))
+                .andReturn();
+
+        String id = this.jsonMapper.readTree(listed.getResponse().getContentAsString())
+                .get("items").get(0).get("id").asText();
+        this.mockMvc.perform(post(ApiVersion.path("mgt/monitor/api-request-logs/delete"))
+                        .header(tokenName, tokenValue)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"ids\":[\"" + id + "\"]}"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.deleted").value("1"));
+
+        this.mockMvc.perform(get(ApiVersion.path("mgt/monitor/api-request-logs"))
+                        .header(tokenName, tokenValue)
+                        .queryParam("requestId", id))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.total").value("0"))
+                .andExpect(jsonPath("$.items.length()").value(0));
+    }
+
+    @Test
+    void rejectsInvalidApiRequestLogFilters() throws Exception {
+        MvcResult login = this.mockMvc.perform(post(ApiVersion.path("auth/sessions"))
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(loginBody()))
+                .andExpect(status().isCreated())
+                .andReturn();
+        Map<String, Object> session = session(login);
+        String tokenName = (String) session.get("tokenName");
+        String tokenValue = (String) session.get("tokenValue");
+
+        this.mockMvc.perform(get(ApiVersion.path("mgt/monitor/api-request-logs"))
+                        .header(tokenName, tokenValue)
+                        .queryParam("requestId", "not-a-number"))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.code").value(WebErrorCodes.INVALID_REQUEST));
+
+        this.mockMvc.perform(post(ApiVersion.path("mgt/monitor/api-request-logs/delete-range"))
+                        .header(tokenName, tokenValue)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{}"))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.code").value(WebErrorCodes.INVALID_REQUEST));
+    }
+
+    @Test
+    void exportsApiRequestLogsAsCsv() throws Exception {
+        MvcResult login = this.mockMvc.perform(post(ApiVersion.path("auth/sessions"))
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(loginBody()))
+                .andExpect(status().isCreated())
+                .andReturn();
+        Map<String, Object> session = session(login);
+        String tokenName = (String) session.get("tokenName");
+        String tokenValue = (String) session.get("tokenValue");
+
+        this.mockMvc.perform(get(ApiVersion.path("mgt/dashboard/overview"))
+                        .header(tokenName, tokenValue))
+                .andExpect(status().isOk());
+
+        MvcResult exported = this.mockMvc.perform(get(ApiVersion.path("mgt/monitor/api-request-logs/export"))
+                        .header(tokenName, tokenValue)
+                        .queryParam("path", ApiVersion.path("mgt/dashboard/overview")))
+                .andExpect(status().isOk())
+                .andExpect(header().string("Content-Type", "text/csv;charset=UTF-8"))
+                .andExpect(header().string("Content-Disposition", org.hamcrest.Matchers.containsString("attachment")))
+                .andReturn();
+
+        String csv = exported.getResponse().getContentAsString(StandardCharsets.UTF_8);
+        assertThat(csv)
+                .startsWith("\uFEFFrequest_id,occurred_at,method,path,status,duration_ms")
+                .contains(ApiVersion.path("mgt/dashboard/overview"));
     }
 
     @Test

@@ -9,6 +9,7 @@ export const zhCN = {
   },
   console: {
     common: {
+      close: "关闭",
       units: {
         days: "天",
         hours: "小时",
@@ -519,6 +520,107 @@ export const zhCN = {
           "500to1000": "500–1000ms",
           gte1000: "≥1000ms"
         }
+      }
+    },
+    apiRequestMonitor: {
+      title: "API 请求监控",
+      loading: "正在加载请求记录",
+      error: "请求记录加载失败，请稍后重试。",
+      retry: "重试",
+      search: {
+        title: "检索参数",
+        requestId: "请求 ID",
+        requestIdPlaceholder: "精确定位",
+        ip: "请求 IP",
+        ipPlaceholder: "IP 筛选",
+        path: "请求 API",
+        pathPlaceholder: "API 接口筛选",
+        token: "携带Token",
+        tokenPlaceholder: "定向跟踪 Token",
+        userId: "UserId",
+        userIdPlaceholder: "定向跟踪用户",
+        adminId: "AdminId",
+        adminIdPlaceholder: "定向跟踪用户",
+        time: "请求时间",
+        from: "开始日期",
+        to: "至",
+        toDate: "结束日期",
+        status: "Res状态码",
+        statusPlaceholder: "状态码筛选",
+        sort: "综合排序",
+        sort_default: "默认",
+        sort_time: "请求时间",
+        sort_duration: "请求耗时",
+        submit: "查询"
+      },
+      actions: {
+        copyAll: "复制全部",
+        batchDelete: "批量删除",
+        rangeDelete: "范围删除",
+        export: "导出",
+        statistics: "统计数据",
+        reset: "重置",
+        detail: "详情",
+        copy: "复制",
+        delete: "删除"
+      },
+      table: {
+        caption: "请求记录",
+        selectAll: "全选",
+        select: "选择",
+        requestId: "请求 ID",
+        request: "请求接口",
+        response: "请求返回",
+        account: "请求账号",
+        address: "请求 IP / 归属地",
+        time: "请求时间",
+        actions: "操作",
+        ip: "IP地址",
+        region: "归属地",
+        start: "开始",
+        end: "结束",
+        empty: "没有匹配的请求记录",
+        loading: "正在加载请求记录",
+        total: "共 {count} 条",
+        selected: "已选 {count} 条"
+      },
+      status: {
+        preflight: "OPTIONS 预检请求，不做处理"
+      },
+      detail: {
+        title: "请求详情",
+        requestBody: "请求参数",
+        responseBody: "返回结果",
+        durationLabel: "耗时",
+        duration: "{value} 毫秒",
+        copy: "复制"
+      },
+      confirm: {
+        deleteTitle: "删除请求记录",
+        deleteMessage: "确定删除选中的 {count} 条请求记录吗？该操作不可恢复。",
+        rangeTitle: "按条件删除",
+        rangeMessage: "确定按当前筛选条件删除请求记录吗？该操作不可恢复。",
+        confirm: "确定删除",
+        cancel: "取消"
+      },
+      pagination: {
+        total: "共 {count} 条",
+        sizeLabel: "每页条数",
+        size: "每页 {size} 条",
+        previous: "上一页",
+        next: "下一页",
+        page: "第 {page} / {pages} 页"
+      },
+      messages: {
+        copied: "已复制 {count} 条记录",
+        copyFailed: "复制失败，请检查浏览器剪贴板权限。",
+        deleted: "已删除 {count} 条请求记录",
+        deleteFailed: "删除失败，请稍后重试。",
+        exportFailed: "导出失败，请稍后重试。",
+        invalidRequestId: "请求 ID 必须为数字",
+        invalidStatus: "状态码必须为 100-599 的数字",
+        invalidRange: "开始日期不能晚于结束日期",
+        rangeFilterRequired: "请先设置至少一个筛选条件"
       }
     },
     placeholder: {

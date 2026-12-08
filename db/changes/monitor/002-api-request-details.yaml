@@ -1,0 +1,41 @@
+databaseChangeLog:
+  - changeSet:
+      id: monitor-002-api-request-details
+      author: brainid
+      changes:
+        - addColumn:
+            tableName: brainid_api_requests
+            columns:
+              - column:
+                  name: city
+                  type: varchar(64)
+              - column:
+                  name: isp
+                  type: varchar(64)
+              - column:
+                  name: user_id
+                  type: varchar(64)
+              - column:
+                  name: admin_id
+                  type: varchar(64)
+              - column:
+                  name: token_fingerprint
+                  type: varchar(64)
+              - column:
+                  name: request_body
+                  type: text
+              - column:
+                  name: response_body
+                  type: text
+        - createIndex:
+            tableName: brainid_api_requests
+            indexName: idx_brainid_api_requests_admin_id
+            columns:
+              - column:
+                  name: admin_id
+        - createIndex:
+            tableName: brainid_api_requests
+            indexName: idx_brainid_api_requests_client_ip
+            columns:
+              - column:
+                  name: client_ip

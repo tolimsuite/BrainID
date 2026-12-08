@@ -3,7 +3,7 @@ import { useState } from "react";
 import type { FormEvent, ReactNode } from "react";
 
 import { i18n } from "../../../../i18n";
-import { Modal } from "./modal";
+import { Modal } from "../../../../components/modal";
 
 export type KeyDialogState =
   | { kind: "add" }

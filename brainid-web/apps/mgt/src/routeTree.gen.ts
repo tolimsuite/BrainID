@@ -16,6 +16,7 @@ import { Route as authLoginRouteImport } from './routes/(auth)/login'
 import { Route as mgtIndexRouteImport } from './routes/(mgt)/index'
 import { Route as mgtSplatRouteImport } from './routes/(mgt)/$'
 import { Route as mgtDashboardsSecurityRouteImport } from './routes/(mgt)/dashboards/security'
+import { Route as mgtMonitorApiRequestMonitorRouteImport } from './routes/(mgt)/monitor/api-request-monitor'
 import { Route as mgtMonitorApiRequestsRouteImport } from './routes/(mgt)/monitor/api-requests'
 import { Route as mgtMonitorHostsRouteImport } from './routes/(mgt)/monitor/hosts'
 import { Route as mgtMonitorRedisRouteImport } from './routes/(mgt)/monitor/redis'
@@ -54,6 +55,12 @@ const mgtDashboardsSecurityRoute = mgtDashboardsSecurityRouteImport.update({
   path: '/dashboards/security',
   getParentRoute: () => mgtRouteRoute,
 } as any)
+const mgtMonitorApiRequestMonitorRoute =
+  mgtMonitorApiRequestMonitorRouteImport.update({
+    id: '/monitor/api-request-monitor',
+    path: '/monitor/api-request-monitor',
+    getParentRoute: () => mgtRouteRoute,
+  } as any)
 const mgtMonitorApiRequestsRoute = mgtMonitorApiRequestsRouteImport.update({
   id: '/monitor/api-requests',
   path: '/monitor/api-requests',
@@ -81,6 +88,7 @@ export interface FileRoutesByFullPath {
   '/login': typeof authLoginRoute
   '/$': typeof mgtSplatRoute
   '/dashboards/security': typeof mgtDashboardsSecurityRoute
+  '/monitor/api-request-monitor': typeof mgtMonitorApiRequestMonitorRoute
   '/monitor/api-requests': typeof mgtMonitorApiRequestsRoute
   '/monitor/hosts': typeof mgtMonitorHostsRoute
   '/monitor/redis': typeof mgtMonitorRedisRoute
@@ -92,6 +100,7 @@ export interface FileRoutesByTo {
   '/login': typeof authLoginRoute
   '/$': typeof mgtSplatRoute
   '/dashboards/security': typeof mgtDashboardsSecurityRoute
+  '/monitor/api-request-monitor': typeof mgtMonitorApiRequestMonitorRoute
   '/monitor/api-requests': typeof mgtMonitorApiRequestsRoute
   '/monitor/hosts': typeof mgtMonitorHostsRoute
   '/monitor/redis': typeof mgtMonitorRedisRoute
@@ -106,6 +115,7 @@ export interface FileRoutesById {
   '/(mgt)/$': typeof mgtSplatRoute
   '/(mgt)/': typeof mgtIndexRoute
   '/(mgt)/dashboards/security': typeof mgtDashboardsSecurityRoute
+  '/(mgt)/monitor/api-request-monitor': typeof mgtMonitorApiRequestMonitorRoute
   '/(mgt)/monitor/api-requests': typeof mgtMonitorApiRequestsRoute
   '/(mgt)/monitor/hosts': typeof mgtMonitorHostsRoute
   '/(mgt)/monitor/redis': typeof mgtMonitorRedisRoute
@@ -119,6 +129,7 @@ export interface FileRouteTypes {
     | '/login'
     | '/$'
     | '/dashboards/security'
+    | '/monitor/api-request-monitor'
     | '/monitor/api-requests'
     | '/monitor/hosts'
     | '/monitor/redis'
@@ -130,6 +141,7 @@ export interface FileRouteTypes {
     | '/login'
     | '/$'
     | '/dashboards/security'
+    | '/monitor/api-request-monitor'
     | '/monitor/api-requests'
     | '/monitor/hosts'
     | '/monitor/redis'
@@ -143,6 +155,7 @@ export interface FileRouteTypes {
     | '/(mgt)/$'
     | '/(mgt)/'
     | '/(mgt)/dashboards/security'
+    | '/(mgt)/monitor/api-request-monitor'
     | '/(mgt)/monitor/api-requests'
     | '/(mgt)/monitor/hosts'
     | '/(mgt)/monitor/redis'
@@ -205,6 +218,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof mgtDashboardsSecurityRouteImport
       parentRoute: typeof mgtRouteRoute
     }
+    '/(mgt)/monitor/api-request-monitor': {
+      id: '/(mgt)/monitor/api-request-monitor'
+      path: '/monitor/api-request-monitor'
+      fullPath: '/monitor/api-request-monitor'
+      preLoaderRoute: typeof mgtMonitorApiRequestMonitorRouteImport
+      parentRoute: typeof mgtRouteRoute
+    }
     '/(mgt)/monitor/api-requests': {
       id: '/(mgt)/monitor/api-requests'
       path: '/monitor/api-requests'
@@ -254,6 +274,7 @@ interface mgtRouteRouteChildren {
   mgtSplatRoute: typeof mgtSplatRoute
   mgtIndexRoute: typeof mgtIndexRoute
   mgtDashboardsSecurityRoute: typeof mgtDashboardsSecurityRoute
+  mgtMonitorApiRequestMonitorRoute: typeof mgtMonitorApiRequestMonitorRoute
   mgtMonitorApiRequestsRoute: typeof mgtMonitorApiRequestsRoute
   mgtMonitorHostsRoute: typeof mgtMonitorHostsRoute
   mgtMonitorRedisRoute: typeof mgtMonitorRedisRoute
@@ -264,6 +285,7 @@ const mgtRouteRouteChildren: mgtRouteRouteChildren = {
   mgtSplatRoute: mgtSplatRoute,
   mgtIndexRoute: mgtIndexRoute,
   mgtDashboardsSecurityRoute: mgtDashboardsSecurityRoute,
+  mgtMonitorApiRequestMonitorRoute: mgtMonitorApiRequestMonitorRoute,
   mgtMonitorApiRequestsRoute: mgtMonitorApiRequestsRoute,
   mgtMonitorHostsRoute: mgtMonitorHostsRoute,
   mgtMonitorRedisRoute: mgtMonitorRedisRoute,
