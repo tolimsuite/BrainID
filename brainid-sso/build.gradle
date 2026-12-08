@@ -1,3 +1,61 @@
 plugins {
-    id 'java-library'
+    alias(libs.plugins.spring.boot)
+}
+
+dependencies {
+    implementation platform(libs.spring.boot.dependencies)
+
+    implementation project(':brainid-communal:brainid-communal-core')
+    implementation project(':brainid-communal:brainid-communal-context')
+    implementation project(':brainid-communal:brainid-communal-logger')
+    implementation project(':brainid-communal:brainid-communal-web')
+    implementation project(':brainid-communal:brainid-communal-crypto')
+    implementation project(':brainid-communal:brainid-communal-data')
+    implementation project(':brainid-communal:brainid-communal-cache')
+    implementation project(':brainid-communal:brainid-communal-captcha')
+    implementation project(':brainid-communal:brainid-communal-ratelimit')
+    implementation project(':brainid-core:brainid-core-identity')
+    implementation project(':brainid-core:brainid-core-authn')
+    implementation project(':brainid-core:brainid-core-session')
+    implementation project(':brainid-core:brainid-core-security')
+    implementation project(':brainid-audit')
+    implementation project(':brainid-authentication:brainid-authentication-core')
+    implementation project(':brainid-application')
+    implementation project(':brainid-protocol:brainid-protocol-core')
+    implementation project(':brainid-protocol:brainid-protocol-oauth2')
+    implementation project(':brainid-protocol:brainid-protocol-oidc')
+
+    implementation libs.spring.boot.starter
+    implementation libs.spring.boot.starter.webmvc
+    implementation libs.spring.boot.starter.validation
+    implementation libs.spring.boot.starter.jdbc
+    implementation libs.spring.boot.starter.data.redis
+    implementation libs.spring.boot.starter.security.oauth2.authorization.server
+    implementation libs.spring.boot.starter.actuator
+    implementation libs.sa.token.spring.boot4.starter
+    implementation libs.sa.token.redis.template
+    implementation libs.sa.token.alone.redis.by.spring.boot4
+    implementation libs.commons.pool2
+    implementation libs.mybatis.plus.spring.boot4.starter
+    implementation libs.liquibase.core
+    implementation libs.jackson.databind
+    runtimeOnly libs.postgresql
+
+    testImplementation libs.junit.jupiter
+    testImplementation libs.assertj.core
+    testImplementation libs.spring.boot.starter.test
+    testImplementation libs.spring.boot.webmvc.test
+    testImplementation testFixtures(project(':brainid-communal:brainid-communal-test'))
+    testRuntimeOnly libs.junit.platform.launcher
+    testRuntimeOnly libs.logback.classic
+}
+
+tasks.named('test') {
+    systemProperty 'brainid.db.dir', rootProject.file('db').absolutePath
+}
+
+tasks.named('processResources') {
+    from(rootProject.file('db')) {
+        into 'db'
+    }
 }
