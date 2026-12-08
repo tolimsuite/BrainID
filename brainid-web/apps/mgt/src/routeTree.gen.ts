@@ -15,6 +15,8 @@ import { Route as authForgotPasswordRouteImport } from './routes/(auth)/forgot-p
 import { Route as authLoginRouteImport } from './routes/(auth)/login'
 import { Route as mgtIndexRouteImport } from './routes/(mgt)/index'
 import { Route as mgtSplatRouteImport } from './routes/(mgt)/$'
+import { Route as mgtDashboardsSecurityRouteImport } from './routes/(mgt)/dashboards/security'
+import { Route as mgtMonitorHostsRouteImport } from './routes/(mgt)/monitor/hosts'
 
 const authRouteRoute = authRouteRouteImport.update({
   id: '/(auth)',
@@ -44,18 +46,32 @@ const mgtSplatRoute = mgtSplatRouteImport.update({
   path: '/$',
   getParentRoute: () => mgtRouteRoute,
 } as any)
+const mgtDashboardsSecurityRoute = mgtDashboardsSecurityRouteImport.update({
+  id: '/dashboards/security',
+  path: '/dashboards/security',
+  getParentRoute: () => mgtRouteRoute,
+} as any)
+const mgtMonitorHostsRoute = mgtMonitorHostsRouteImport.update({
+  id: '/monitor/hosts',
+  path: '/monitor/hosts',
+  getParentRoute: () => mgtRouteRoute,
+} as any)
 
 export interface FileRoutesByFullPath {
   '/': typeof mgtIndexRoute
   '/forgot-password': typeof authForgotPasswordRoute
   '/login': typeof authLoginRoute
   '/$': typeof mgtSplatRoute
+  '/dashboards/security': typeof mgtDashboardsSecurityRoute
+  '/monitor/hosts': typeof mgtMonitorHostsRoute
 }
 export interface FileRoutesByTo {
   '/': typeof mgtIndexRoute
   '/forgot-password': typeof authForgotPasswordRoute
   '/login': typeof authLoginRoute
   '/$': typeof mgtSplatRoute
+  '/dashboards/security': typeof mgtDashboardsSecurityRoute
+  '/monitor/hosts': typeof mgtMonitorHostsRoute
 }
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
@@ -65,12 +81,26 @@ export interface FileRoutesById {
   '/(auth)/login': typeof authLoginRoute
   '/(mgt)/$': typeof mgtSplatRoute
   '/(mgt)/': typeof mgtIndexRoute
+  '/(mgt)/dashboards/security': typeof mgtDashboardsSecurityRoute
+  '/(mgt)/monitor/hosts': typeof mgtMonitorHostsRoute
 }
 export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
-  fullPaths: '/' | '/forgot-password' | '/login' | '/$'
+  fullPaths:
+    | '/'
+    | '/forgot-password'
+    | '/login'
+    | '/$'
+    | '/dashboards/security'
+    | '/monitor/hosts'
   fileRoutesByTo: FileRoutesByTo
-  to: '/' | '/forgot-password' | '/login' | '/$'
+  to:
+    | '/'
+    | '/forgot-password'
+    | '/login'
+    | '/$'
+    | '/dashboards/security'
+    | '/monitor/hosts'
   id:
     | '__root__'
     | '/(auth)'
@@ -79,6 +109,8 @@ export interface FileRouteTypes {
     | '/(auth)/login'
     | '/(mgt)/$'
     | '/(mgt)/'
+    | '/(mgt)/dashboards/security'
+    | '/(mgt)/monitor/hosts'
   fileRoutesById: FileRoutesById
 }
 export interface RootRouteChildren {
@@ -130,6 +162,20 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof mgtSplatRouteImport
       parentRoute: typeof mgtRouteRoute
     }
+    '/(mgt)/dashboards/security': {
+      id: '/(mgt)/dashboards/security'
+      path: '/dashboards/security'
+      fullPath: '/dashboards/security'
+      preLoaderRoute: typeof mgtDashboardsSecurityRouteImport
+      parentRoute: typeof mgtRouteRoute
+    }
+    '/(mgt)/monitor/hosts': {
+      id: '/(mgt)/monitor/hosts'
+      path: '/monitor/hosts'
+      fullPath: '/monitor/hosts'
+      preLoaderRoute: typeof mgtMonitorHostsRouteImport
+      parentRoute: typeof mgtRouteRoute
+    }
   }
 }
 
@@ -150,11 +196,15 @@ const authRouteRouteWithChildren = authRouteRoute._addFileChildren(
 interface mgtRouteRouteChildren {
   mgtSplatRoute: typeof mgtSplatRoute
   mgtIndexRoute: typeof mgtIndexRoute
+  mgtDashboardsSecurityRoute: typeof mgtDashboardsSecurityRoute
+  mgtMonitorHostsRoute: typeof mgtMonitorHostsRoute
 }
 
 const mgtRouteRouteChildren: mgtRouteRouteChildren = {
   mgtSplatRoute: mgtSplatRoute,
   mgtIndexRoute: mgtIndexRoute,
+  mgtDashboardsSecurityRoute: mgtDashboardsSecurityRoute,
+  mgtMonitorHostsRoute: mgtMonitorHostsRoute,
 }
 
 const mgtRouteRouteWithChildren = mgtRouteRoute._addFileChildren(

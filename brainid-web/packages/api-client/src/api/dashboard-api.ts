@@ -25,6 +25,8 @@ import { BASE_PATH, COLLECTION_FORMATS, type RequestArgs, BaseAPI, RequiredError
 import type { DashboardOverviewResponse } from '../models';
 // @ts-ignore
 import type { ProblemDetail } from '../models';
+// @ts-ignore
+import type { SecurityOverviewResponse } from '../models';
 /**
  * DashboardApi - axios parameter creator
  */
@@ -39,6 +41,44 @@ export const DashboardApiAxiosParamCreator = function (configuration?: Configura
          */
         getDashboardOverview: async (days?: number, options: RawAxiosRequestConfig = {}): Promise<RequestArgs> => {
             const localVarPath = `/apis/brainid.tolim.cn/0.1.0-alpha.1/mgt/dashboard/overview`;
+            // use dummy base URL string because the URL constructor only accepts absolute URLs.
+            const localVarUrlObj = new URL(localVarPath, DUMMY_BASE_URL);
+            let baseOptions;
+            if (configuration) {
+                baseOptions = configuration.baseOptions;
+            }
+
+            const localVarRequestOptions = { method: 'GET', ...baseOptions, ...options};
+            const localVarHeaderParameter = {} as any;
+            const localVarQueryParameter = {} as any;
+
+            // authentication sessionToken required
+            await setApiKeyToObject(localVarHeaderParameter, "brainid-sso", configuration)
+
+            if (days !== undefined) {
+                localVarQueryParameter['days'] = days;
+            }
+
+            localVarHeaderParameter['Accept'] = 'application/json,application/problem+json';
+
+            setSearchParams(localVarUrlObj, localVarQueryParameter);
+            let headersFromBaseOptions = baseOptions && baseOptions.headers ? baseOptions.headers : {};
+            localVarRequestOptions.headers = {...localVarHeaderParameter, ...headersFromBaseOptions, ...options.headers};
+
+            return {
+                url: toPathString(localVarUrlObj),
+                options: localVarRequestOptions,
+            };
+        },
+        /**
+         *
+         * @summary Read the management security dashboard overview
+         * @param {number} [days]
+         * @param {*} [options] Override http request option.
+         * @throws {RequiredError}
+         */
+        getSecurityOverview: async (days?: number, options: RawAxiosRequestConfig = {}): Promise<RequestArgs> => {
+            const localVarPath = `/apis/brainid.tolim.cn/0.1.0-alpha.1/mgt/dashboard/security`;
             // use dummy base URL string because the URL constructor only accepts absolute URLs.
             const localVarUrlObj = new URL(localVarPath, DUMMY_BASE_URL);
             let baseOptions;
@@ -90,6 +130,19 @@ export const DashboardApiFp = function(configuration?: Configuration) {
             const localVarOperationServerBasePath = operationServerMap['DashboardApi.getDashboardOverview']?.[localVarOperationServerIndex]?.url;
             return (axios, basePath) => createRequestFunction(localVarAxiosArgs, globalAxios, BASE_PATH, configuration)(axios, localVarOperationServerBasePath || basePath);
         },
+        /**
+         *
+         * @summary Read the management security dashboard overview
+         * @param {number} [days]
+         * @param {*} [options] Override http request option.
+         * @throws {RequiredError}
+         */
+        async getSecurityOverview(days?: number, options?: RawAxiosRequestConfig): Promise<(axios?: AxiosInstance, basePath?: string) => AxiosPromise<SecurityOverviewResponse>> {
+            const localVarAxiosArgs = await localVarAxiosParamCreator.getSecurityOverview(days, options);
+            const localVarOperationServerIndex = configuration?.serverIndex ?? 0;
+            const localVarOperationServerBasePath = operationServerMap['DashboardApi.getSecurityOverview']?.[localVarOperationServerIndex]?.url;
+            return (axios, basePath) => createRequestFunction(localVarAxiosArgs, globalAxios, BASE_PATH, configuration)(axios, localVarOperationServerBasePath || basePath);
+        },
     }
 };
 
@@ -109,6 +162,16 @@ export const DashboardApiFactory = function (configuration?: Configuration, base
         getDashboardOverview(requestParameters: DashboardApiGetDashboardOverviewRequest = {}, options?: RawAxiosRequestConfig): AxiosPromise<DashboardOverviewResponse> {
             return localVarFp.getDashboardOverview(requestParameters.days, options).then((request) => request(axios, basePath));
         },
+        /**
+         *
+         * @summary Read the management security dashboard overview
+         * @param {DashboardApiGetSecurityOverviewRequest} requestParameters Request parameters.
+         * @param {*} [options] Override http request option.
+         * @throws {RequiredError}
+         */
+        getSecurityOverview(requestParameters: DashboardApiGetSecurityOverviewRequest = {}, options?: RawAxiosRequestConfig): AxiosPromise<SecurityOverviewResponse> {
+            return localVarFp.getSecurityOverview(requestParameters.days, options).then((request) => request(axios, basePath));
+        },
     };
 };
 
@@ -116,6 +179,13 @@ export const DashboardApiFactory = function (configuration?: Configuration, base
  * Request parameters for getDashboardOverview operation in DashboardApi.
  */
 export interface DashboardApiGetDashboardOverviewRequest {
+    readonly days?: number
+}
+
+/**
+ * Request parameters for getSecurityOverview operation in DashboardApi.
+ */
+export interface DashboardApiGetSecurityOverviewRequest {
     readonly days?: number
 }
 
@@ -132,5 +202,16 @@ export class DashboardApi extends BaseAPI {
      */
     public getDashboardOverview(requestParameters: DashboardApiGetDashboardOverviewRequest = {}, options?: RawAxiosRequestConfig) {
         return DashboardApiFp(this.configuration).getDashboardOverview(requestParameters.days, options).then((request) => request(this.axios, this.basePath));
+    }
+
+    /**
+     *
+     * @summary Read the management security dashboard overview
+     * @param {DashboardApiGetSecurityOverviewRequest} requestParameters Request parameters.
+     * @param {*} [options] Override http request option.
+     * @throws {RequiredError}
+     */
+    public getSecurityOverview(requestParameters: DashboardApiGetSecurityOverviewRequest = {}, options?: RawAxiosRequestConfig) {
+        return DashboardApiFp(this.configuration).getSecurityOverview(requestParameters.days, options).then((request) => request(this.axios, this.basePath));
     }
 }

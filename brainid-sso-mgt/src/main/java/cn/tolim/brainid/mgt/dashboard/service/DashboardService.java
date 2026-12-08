@@ -15,11 +15,21 @@ import cn.tolim.brainid.mgt.dashboard.persistence.DashboardMapper;
 import cn.tolim.brainid.mgt.dashboard.persistence.DashboardMapper.ApplicationUsageRow;
 import cn.tolim.brainid.mgt.dashboard.persistence.DashboardMapper.LoginMethodRow;
 import cn.tolim.brainid.mgt.dashboard.persistence.DashboardMapper.LoginTrendRow;
+import cn.tolim.brainid.mgt.dashboard.persistence.DashboardMapper.FailedAccountRow;
+import cn.tolim.brainid.mgt.dashboard.persistence.DashboardMapper.FailureReasonRow;
+import cn.tolim.brainid.mgt.dashboard.persistence.DashboardMapper.RecentFailureRow;
 import cn.tolim.brainid.mgt.dashboard.persistence.DashboardMapper.RecentLoginRow;
+import cn.tolim.brainid.mgt.dashboard.persistence.DashboardMapper.SecurityEventRow;
 import cn.tolim.brainid.mgt.dashboard.web.ApplicationUsage;
 import cn.tolim.brainid.mgt.dashboard.web.DashboardOverviewResponse;
 import cn.tolim.brainid.mgt.dashboard.web.LoginMethodCount;
+import cn.tolim.brainid.mgt.dashboard.web.FailedAccount;
+import cn.tolim.brainid.mgt.dashboard.web.FailureReasonCount;
+import cn.tolim.brainid.mgt.dashboard.web.FailureTrendPoint;
+import cn.tolim.brainid.mgt.dashboard.web.RecentFailure;
 import cn.tolim.brainid.mgt.dashboard.web.RecentLogin;
+import cn.tolim.brainid.mgt.dashboard.web.SecurityEventCount;
+import cn.tolim.brainid.mgt.dashboard.web.SecurityOverviewResponse;
 import cn.tolim.brainid.mgt.dashboard.web.TrendPoint;
 
 public final class DashboardService {
@@ -103,6 +113,51 @@ public final class DashboardService {
                 List.of(),
                 applicationUsage,
                 recentLogins);
+    }
+
+    public SecurityOverviewResponse securityOverview(int days) {
+        ZoneId zone = ZoneId.systemDefault();
+        LocalDate today = LocalDate.ofInstant(clock.instant(), zone);
+        Instant todayStart = today.atStartOfDay(zone).toInstant();
+        Instant from = today.minusDays(days - 1L).atStartOfDay(zone).toInstant();
+
+        long failures = mapper.countEventsSince(AuditEventCodes.LOGIN_FAILED, from);
+        long todayFailures = mapper.countEventsSince(AuditEventCodes.LOGIN_FAILED, todayStart);
+
+        Map<LocalDate, Long> recordedTrend = new HashMap<>();
+        for (LoginTrendRow row : mapper.loginTrend(from, zone.getId())) {
+            recordedTrend.put(row.day(), row.failure());
+        }
+        List<FailureTrendPoint> failureTrend = new ArrayList<>();
+        for (LocalDate day = today.minusDays(days - 1L); !day.isAfter(today); day = day.plusDays(1)) {
+            failureTrend.add(new FailureTrendPoint(day.toString(), recordedTrend.getOrDefault(day, 0L)));
+        }
+
+        List<FailureReasonCount> failureReasons = mapper.failureReasons(from).stream()
+                .map(row -> new FailureReasonCount(row.reason(), row.total()))
+                .toList();
+        List<RecentFailure> recentFailures = mapper.recentFailures(RECENT_LOGIN_LIMIT).stream()
+                .map(row -> new RecentFailure(
+                        row.accountName(),
+                        methodKey(row.method(), row.channel(), row.provider()),
+                        row.reason(),
+                        row.occurredAt()))
+                .toList();
+        List<FailedAccount> topFailedAccounts = mapper.topFailedAccounts(from, RECENT_LOGIN_LIMIT).stream()
+                .map(row -> new FailedAccount(row.accountName(), row.total()))
+                .toList();
+        List<SecurityEventCount> securityEvents = mapper.securityEvents(from).stream()
+                .map(row -> new SecurityEventCount(row.eventCode(), row.total()))
+                .toList();
+
+        return new SecurityOverviewResponse(
+                failures,
+                todayFailures,
+                failureTrend,
+                failureReasons,
+                recentFailures,
+                topFailedAccounts,
+                securityEvents);
     }
 
     private static String methodKey(String method, String channel, String provider) {

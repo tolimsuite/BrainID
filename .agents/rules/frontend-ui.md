@@ -46,6 +46,10 @@ These rules apply to every frontend application and shared UI package in the rep
 - Only create `components/` or `hooks/` when they contain files; do not commit empty directories.
 - Keep the module `index.tsx` export name stable, such as `LoginPage`, so route entries keep
   resolving the module.
+- Data boards live under `src/modules/databoard/<board>/` (for example `modules/databoard/overview`
+  and `modules/databoard/security`), monitoring boards under `src/modules/monitor/<board>/` (for
+  example `modules/monitor/host`), and both follow the same `index.tsx`/`components`/`hooks`/
+  `model.ts` layout.
 - Apply this layout when adding or restructuring a page module. Leave untouched modules unchanged.
 
 ## Routes

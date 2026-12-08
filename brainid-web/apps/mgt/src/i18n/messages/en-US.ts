@@ -76,6 +76,10 @@ export const enUS = {
         captchaConfig: "Captcha settings"
       }
     },
+    refresh: {
+      label: "Refresh interval",
+      off: "Off"
+    },
     sidebar: {
       collapse: "Collapse sidebar",
       expand: "Expand sidebar"
@@ -94,7 +98,7 @@ export const enUS = {
       close: "Close navigation"
     },
     overview: {
-      welcome: "Welcome back, {name}",
+      title: "Dashboard",
       loading: "Loading dashboard data",
       error: "The dashboard data could not be loaded. Try again later.",
       retry: "Retry",
@@ -155,6 +159,144 @@ export const enUS = {
         title: "Recent sign-ins",
         description: "Latest {count} records",
         empty: "No sign-in records yet"
+      }
+    },
+    security: {
+      title: "Security dashboard",
+      loading: "Loading security data",
+      error: "The security dashboard data could not be loaded. Try again later.",
+      retry: "Retry",
+      stats: {
+        failures: "Failed sign-ins",
+        todayFailures: "Failed today"
+      },
+      trend: {
+        title: "Failed sign-in trend",
+        description: "Failed sign-ins per day",
+        rangeLabel: "Time range",
+        range7: "7 days",
+        range30: "30 days",
+        total: "Total failures"
+      },
+      reasons: {
+        title: "Failure reasons",
+        description: "Failures by reason",
+        empty: "No failures recorded yet"
+      },
+      events: {
+        title: "Security events",
+        description: "Password resets, account disables, permission changes",
+        empty: "No security events yet"
+      },
+      recent: {
+        title: "Recent failures",
+        description: "Latest {count} records",
+        empty: "No failures recorded yet",
+        unknownAccount: "Unknown account"
+      },
+      topAccounts: {
+        title: "Top failed accounts",
+        description: "Ranked by failure count",
+        empty: "No failed accounts yet"
+      },
+      reasonLabels: {
+        invalidCredentials: "Invalid credentials",
+        accountDisabled: "Account disabled",
+        unlinked: "Unlinked identity",
+        codeSubjectNotBound: "Code subject not bound",
+        absent: "Code missing",
+        expired: "Code expired",
+        mismatch: "Code mismatch",
+        attemptsExhausted: "Attempts exhausted",
+        subjectNotBound: "Subject not bound",
+        other: "Other reason"
+      },
+      eventLabels: {
+        passwordResetSucceeded: "Password reset",
+        passwordResetFailed: "Password reset failed",
+        accountDisabled: "Account disabled",
+        permissionChanged: "Permission changed",
+        identityLinked: "Identity linked",
+        tokenRevoked: "Token revoked"
+      }
+    },
+    host: {
+      title: "Host dashboard",
+      loading: "Loading host metrics",
+      error: "The host metrics could not be loaded. Try again later.",
+      retry: "Retry",
+      metrics: {
+        processUptime: "Process uptime",
+        systemProcesses: "System processes",
+        availableMemory: "Available memory",
+        availableDisk: "Available disk",
+        diskReadWrite: "Disk read / write",
+        networkTraffic: "Network in / out"
+      },
+      gauge: {
+        current: "Live usage"
+      },
+      units: {
+        days: "d",
+        hours: "h",
+        minutes: "m"
+      },
+      cpu: {
+        title: "CPU",
+        summary: "User {user} · System {system} · Wait {wait} · Process {process}"
+      },
+      memory: {
+        title: "Memory",
+        used: "Used {used} / {total}"
+      },
+      disk: {
+        title: "Primary disk",
+        used: "Used {used} / {total}"
+      },
+      jvmHeap: {
+        title: "JVM heap",
+        used: "Used {used} / {max}"
+      },
+      info: {
+        title: "Host information",
+        hostname: "Hostname",
+        os: "OS",
+        kernel: "Kernel",
+        arch: "Architecture",
+        cpuModel: "CPU model",
+        logicalCores: "Logical cores",
+        physicalCores: "Physical cores",
+        physicalMemory: "Physical memory",
+        usedMemory: "Used memory",
+        swapTotal: "Swap total",
+        swapUsed: "Swap used",
+        diskUsed: "Disk used",
+        database: "Database",
+        databaseValue: "active {active} · idle {idle} · max {max}",
+        javaVersion: "Java version",
+        vmName: "VM",
+        jvmStartTime: "JVM started",
+        heapUsed: "Heap used",
+        heapMax: "Heap max",
+        nonHeapUsed: "Non-heap used",
+        metaspace: "Metaspace",
+        threads: "Threads",
+        daemonThreads: "Daemon threads",
+        gcCount: "GC count",
+        gcTime: "GC time",
+        loadedClasses: "Loaded classes",
+        redisMemory: "Redis memory",
+        redisHitRate: "Cache hit rate",
+        unknown: "—"
+      },
+      trends: {
+        empty: "No samples yet",
+        minutes: "Last 60 minutes",
+        cpu: "CPU usage",
+        memory: "Memory usage",
+        network: "Network traffic",
+        inbound: "Inbound",
+        outbound: "Outbound"
       }
     },
     placeholder: {

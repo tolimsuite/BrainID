@@ -41,6 +41,7 @@ dependencies {
     implementation libs.liquibase.core
     implementation libs.spring.boot.liquibase
     implementation libs.jackson.databind
+    implementation libs.oshi.core
     runtimeOnly libs.postgresql
 
     testImplementation libs.junit.jupiter
