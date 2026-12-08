@@ -4,13 +4,14 @@
   "private": true,
   "type": "module",
   "sideEffects": [
-    "**/*.css"
+    "**/*.css",
+    "**/*.scss"
   ],
   "main": "./src/index.ts",
   "types": "./src/index.ts",
   "exports": {
     ".": "./src/index.ts",
-    "./globals.css": "./src/styles/globals.css",
+    "./globals.scss": "./src/styles/globals.scss",
     "./components/*": "./src/components/*",
     "./lib/*": "./src/lib/*",
     "./hooks/*": "./src/hooks/*"
