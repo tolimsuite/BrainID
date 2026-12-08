@@ -95,10 +95,68 @@ export const enUS = {
     success: "Password reset. Sign in with the new password.",
     backToLogin: "Back to sign in"
   },
+  consent: {
+    title: "Authorization",
+    subtitle: "This application is requesting access to your BrainID account",
+    currentAccount: "Signed in as",
+    requestHint: "Approve or deny the following access:",
+    permissions: "Requested permissions",
+    signIn: "Sign you in",
+    openidHint: "Confirm your identity",
+    alreadyGranted: "Already granted",
+    approve: "Approve",
+    deny: "Deny",
+    loading: "Loading the authorization request...",
+    invalidRequest: "This authorization request is invalid or has expired. Start the sign-in again.",
+    loadFailed: "The authorization request could not be loaded. Sign in again and retry.",
+    deniedHint: "If you deny, the application receives no information about you.",
+    scopes: {
+      profile: "Your name, picture, and basic profile",
+      email: "Your email address",
+      phone: "Your phone number",
+      address: "Your address",
+      offline_access: "Access while you are not using the application"
+    }
+  },
+  error: {
+    title: "Something went wrong",
+    description: "The request could not be completed. Sign in again and retry.",
+    backToLogin: "Back to sign in"
+  },
+  device: {
+    title: "Device sign-in",
+    subtitle: "Enter the code displayed on your device",
+    codeLabel: "Device code",
+    placeholder: "e.g. ABCD-EFGH",
+    invalid: "Enter a valid device code",
+    submit: "Continue",
+    backToLogin: "Back to sign in"
+  },
+  logout: {
+    title: "Signed out",
+    signingOut: "Signing out securely...",
+    subtitle: "You have signed out of BrainID Unified Identity.",
+    failed: "The sign-out request did not complete, but the local session was cleared.",
+    backToLogin: "Sign in again"
+  },
+  mfa: {
+    title: "Two-factor verification",
+    subtitle: "Enter the 6-digit code from your authenticator app",
+    codeLabel: "Verification code",
+    placeholder: "6-digit code",
+    invalid: "Enter the 6-digit code",
+    submit: "Verify",
+    submitting: "Verifying...",
+    unavailable: "Two-factor verification is not available yet.",
+    backToLogin: "Back to sign in"
+  },
   callback: {
     title: "OAuth 2.0 callback",
     missingCode: "The authorization response did not include a code.",
     stateMismatch: "The authorization response did not match this browser session.",
-    received: "Authorization code received. Token exchange is not wired yet."
+    exchanging: "Completing sign-in...",
+    exchanged: "Authorization complete. You are signed in.",
+    exchangeFailed: "The authorization code could not be exchanged. Sign in again.",
+    backToLogin: "Back to sign in"
   }
 } satisfies MessageTree;
