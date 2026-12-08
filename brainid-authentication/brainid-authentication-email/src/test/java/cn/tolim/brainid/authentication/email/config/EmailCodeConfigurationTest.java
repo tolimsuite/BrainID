@@ -15,7 +15,8 @@ import org.springframework.context.annotation.Configuration;
 class EmailCodeConfigurationTest {
 
     private final ApplicationContextRunner runner = new ApplicationContextRunner()
-            .withUserConfiguration(EmailCodeConfiguration.class, SenderConfiguration.class);
+            .withUserConfiguration(EmailCodeConfiguration.class, SenderConfiguration.class)
+            .withPropertyValues("spring.mail.host=localhost");
 
     @Test
     void registersEmailCodeSender() {
@@ -32,6 +33,16 @@ class EmailCodeConfigurationTest {
         runner.withPropertyValues("brainid.authentication.email.subject=Sign-in code")
                 .run(context -> assertThat(context.getBean(EmailCodeProperties.class).subject())
                         .isEqualTo("Sign-in code"));
+    }
+
+    @Test
+    void staysDisabledWithoutMailHost() {
+        new ApplicationContextRunner()
+                .withUserConfiguration(EmailCodeConfiguration.class, SenderConfiguration.class)
+                .run(context -> {
+                    assertThat(context).hasNotFailed();
+                    assertThat(context).doesNotHaveBean(VerificationCodeSender.class);
+                });
     }
 
     @Configuration(proxyBeanMethods = false)

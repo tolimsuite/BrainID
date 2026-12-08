@@ -30,6 +30,12 @@ public class SsoSecurityConfiguration {
                 .sessionManagement(session -> session.sessionCreationPolicy(SessionCreationPolicy.STATELESS))
                 .authorizeHttpRequests(authorize -> authorize
                         .requestMatchers(matcher.matcher(HttpMethod.POST, AUTH_PATH + "/sessions")).permitAll()
+                        .requestMatchers(matcher.matcher(HttpMethod.POST, AUTH_PATH + "/sessions/sms")).permitAll()
+                        .requestMatchers(matcher.matcher(HttpMethod.POST, AUTH_PATH + "/sessions/sms-code")).permitAll()
+                        .requestMatchers(matcher.matcher(HttpMethod.POST, AUTH_PATH + "/sessions/email-code")).permitAll()
+                        .requestMatchers(matcher.matcher(HttpMethod.POST, AUTH_PATH + "/sessions/email")).permitAll()
+                        .requestMatchers(matcher.matcher(HttpMethod.POST, AUTH_PATH + "/password-reset/code")).permitAll()
+                        .requestMatchers(matcher.matcher(HttpMethod.POST, AUTH_PATH + "/password-reset")).permitAll()
                         .requestMatchers(matcher.matcher(HttpMethod.OPTIONS, AUTH_PATH + "/**")).permitAll()
                         .anyRequest().authenticated())
                 // the auth API is JSON/DELETE only and is called with bearer tokens, not browser forms

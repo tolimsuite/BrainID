@@ -15,7 +15,9 @@ class EmailNotificationConfigurationTest {
 
     private final ApplicationContextRunner runner = new ApplicationContextRunner()
             .withUserConfiguration(EmailNotificationConfiguration.class, MailSenderConfiguration.class)
-            .withPropertyValues("brainid.notify.email.from=no-reply@example.com");
+            .withPropertyValues(
+                    "spring.mail.host=localhost",
+                    "brainid.notify.email.from=no-reply@example.com");
 
     @Test
     void registersEmailNotificationSender() {
@@ -25,6 +27,17 @@ class EmailNotificationConfigurationTest {
             assertThat(sender).isInstanceOf(EmailNotificationSender.class);
             assertThat(sender.channel()).isEqualTo(NotificationChannel.EMAIL);
         });
+    }
+
+    @Test
+    void staysDisabledWithoutMailHost() {
+        new ApplicationContextRunner()
+                .withUserConfiguration(EmailNotificationConfiguration.class, MailSenderConfiguration.class)
+                .withPropertyValues("brainid.notify.email.from=no-reply@example.com")
+                .run(context -> {
+                    assertThat(context).hasNotFailed();
+                    assertThat(context).doesNotHaveBean(NotificationSender.class);
+                });
     }
 
     @Configuration(proxyBeanMethods = false)

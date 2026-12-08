@@ -2,6 +2,7 @@ package cn.tolim.brainid.sso;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.hamcrest.Matchers.containsString;
+import static org.mockito.Mockito.verify;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
@@ -27,18 +28,23 @@ import cn.tolim.brainid.communal.test.redis.TestRedis;
 import cn.tolim.brainid.communal.web.filter.RequestContextFilter;
 import cn.tolim.brainid.communal.web.routing.ApiPrefixFilter;
 import cn.tolim.brainid.core.identity.domain.Account;
+import cn.tolim.brainid.core.identity.external.ExternalIdentity;
 import cn.tolim.brainid.core.identity.domain.LoginName;
 import cn.tolim.brainid.core.identity.repository.LocalIdentityRepository;
 import cn.tolim.brainid.core.session.error.SessionErrorCodes;
+import cn.tolim.brainid.notify.core.Notification;
+import cn.tolim.brainid.notify.core.NotificationSender;
 import cn.tolim.brainid.protocol.oauth2.config.AuthorizationServerSettingsFactory;
 import jakarta.servlet.Filter;
 import org.junit.jupiter.api.BeforeEach;
+import org.mockito.ArgumentCaptor;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Qualifier;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.http.MediaType;
 import org.springframework.test.context.DynamicPropertyRegistry;
+import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.context.DynamicPropertySource;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.MvcResult;
@@ -51,12 +57,16 @@ import tools.jackson.databind.json.JsonMapper;
 @SpringBootTest(classes = SsoApplication.class)
 class SsoApplicationTest {
 
+    private static final String SMS_PHONE = "+8613800138001";
+    private static final String EMAIL_ADDRESS = "alice@example.com";
     private static final String LOGIN_NAME = "alice";
     private static final String PASSWORD = "correct horse battery staple";
     private static final String ISSUER = "http://localhost:7841";
     private static final String CLIENT_ID = "sso-test-client";
     private static final String REDIRECT_URI = "https://portal.example.com/callback";
     private static final String PKCE_VERIFIER = "verifier-0123456789-0123456789-0123456789";
+    private static final String RESET_ORIGINAL_PASSWORD = "original reset password";
+    private static final String RESET_PASSWORD = "updated reset password";
 
     private static final TestPostgres POSTGRES = new TestPostgres();
     private static final TestRedis REDIS = new TestRedis();
@@ -83,6 +93,13 @@ class SsoApplicationTest {
         registry.add("brainid.data.node-id", () -> "1");
         registry.add("brainid.oauth2.issuer", () -> ISSUER);
         registry.add("brainid.sso.login-rate-limit.limit", () -> "100");
+        registry.add("brainid.notify.sms.secret-id", () -> "test-secret-id");
+        registry.add("brainid.notify.sms.secret-key", () -> "test-secret-key");
+        registry.add("brainid.notify.sms.sdk-app-id", () -> "test-sdk-app-id");
+        registry.add("brainid.notify.sms.sign-name", () -> "TestSign");
+        registry.add("brainid.notify.sms.template-id", () -> "test-template-id");
+        registry.add("spring.mail.host", () -> "localhost");
+        registry.add("brainid.notify.email.from", () -> "no-reply@example.com");
     }
 
     @Autowired
@@ -109,6 +126,12 @@ class SsoApplicationTest {
 
     @Autowired
     private JsonMapper jsonMapper;
+
+    @MockitoBean
+    private NotificationSender tencentSmsNotificationSender;
+
+    @MockitoBean
+    private NotificationSender emailNotificationSender;
 
     private MockMvc mockMvc;
     private long accountId;
@@ -180,6 +203,144 @@ class SsoApplicationTest {
     }
 
     @Test
+    void sendsAnSmsCodeAndCreatesASession() throws Exception {
+        bindSmsIdentity(SMS_PHONE);
+        this.mockMvc.perform(post(ApiVersion.path("auth/sessions/sms-code"))
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"phone\":\"" + SMS_PHONE + "\"}"))
+                .andExpect(status().isNoContent())
+                .andExpect(header().string("Cache-Control", "no-store"));
+
+        ArgumentCaptor<Notification> sent = ArgumentCaptor.forClass(Notification.class);
+        verify(this.tencentSmsNotificationSender).send(sent.capture());
+        assertThat(sent.getValue().recipient()).isEqualTo(SMS_PHONE);
+        String code = sent.getValue().body();
+
+        this.mockMvc.perform(post(ApiVersion.path("auth/sessions/sms"))
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(this.jsonMapper.writeValueAsString(Map.of("phone", SMS_PHONE, "code", code))))
+                .andExpect(status().isCreated())
+                .andExpect(header().string("Location", ApiVersion.path("auth/sessions/current")))
+                .andExpect(header().string("Cache-Control", "no-store"))
+                .andExpect(jsonPath("$.accountId").value(Long.toString(this.accountId)))
+                .andExpect(jsonPath("$.method").value("SMS_CODE"));
+    }
+
+    @Test
+    void sendsAnEmailCodeAndCreatesASession() throws Exception {
+        bindIdentity("email", EMAIL_ADDRESS);
+        this.mockMvc.perform(post(ApiVersion.path("auth/sessions/email-code"))
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"email\":\"" + EMAIL_ADDRESS + "\"}"))
+                .andExpect(status().isNoContent());
+
+        ArgumentCaptor<Notification> sent = ArgumentCaptor.forClass(Notification.class);
+        verify(this.emailNotificationSender).send(sent.capture());
+        assertThat(sent.getValue().recipient()).isEqualTo(EMAIL_ADDRESS);
+        String code = extractCode(sent.getValue().body());
+
+        this.mockMvc.perform(post(ApiVersion.path("auth/sessions/email"))
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(this.jsonMapper.writeValueAsString(
+                                Map.of("email", EMAIL_ADDRESS, "code", code))))
+                .andExpect(status().isCreated())
+                .andExpect(jsonPath("$.accountId").value(Long.toString(this.accountId)))
+                .andExpect(jsonPath("$.method").value("EMAIL_CODE"));
+    }
+
+    @Test
+    void resetsThePasswordWithAVerificationCode() throws Exception {
+        Account resetAccount = resetAccount();
+        String phone = "+8613800138100";
+        this.accounts.bindExternalIdentity(resetAccount.id(), new ExternalIdentity("sms", phone));
+
+        String code = requestResetCode(phone);
+        this.mockMvc.perform(post(ApiVersion.path("auth/password-reset"))
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(this.jsonMapper.writeValueAsString(Map.of(
+                                "channel", "SMS",
+                                "subject", phone,
+                                "code", code,
+                                "newPassword", RESET_PASSWORD))))
+                .andExpect(status().isNoContent());
+
+        this.mockMvc.perform(post(ApiVersion.path("auth/sessions"))
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(this.jsonMapper.writeValueAsString(Map.of(
+                                "loginName", "reset-user", "password", RESET_ORIGINAL_PASSWORD))))
+                .andExpect(status().isUnauthorized());
+
+        this.mockMvc.perform(post(ApiVersion.path("auth/sessions"))
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(this.jsonMapper.writeValueAsString(Map.of(
+                                "loginName", "reset-user", "password", RESET_PASSWORD))))
+                .andExpect(status().isCreated());
+    }
+
+    @Test
+    void rejectsAWeakPasswordReset() throws Exception {
+        Account resetAccount = resetAccount();
+        String phone = "+8613800138101";
+        this.accounts.bindExternalIdentity(resetAccount.id(), new ExternalIdentity("sms", phone));
+
+        String code = requestResetCode(phone);
+        this.mockMvc.perform(post(ApiVersion.path("auth/password-reset"))
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(this.jsonMapper.writeValueAsString(Map.of(
+                                "channel", "SMS",
+                                "subject", phone,
+                                "code", code,
+                                "newPassword", "short"))))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.code").value("PASSWORD_TOO_SHORT"));
+    }
+
+    @Test
+    void rejectsAPasswordResetWithAWrongCode() throws Exception {
+        this.mockMvc.perform(post(ApiVersion.path("auth/password-reset"))
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(this.jsonMapper.writeValueAsString(Map.of(
+                                "channel", "SMS",
+                                "subject", "+8613800138102",
+                                "code", "000000",
+                                "newPassword", RESET_PASSWORD))))
+                .andExpect(status().isUnauthorized())
+                .andExpect(jsonPath("$.code").value("AUTHENTICATION_FAILED"));
+    }
+
+    @Test
+    void rejectsAnSmsLoginWithAWrongCode() throws Exception {
+        this.mockMvc.perform(post(ApiVersion.path("auth/sessions/sms"))
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"phone\":\"+8613800138002\",\"code\":\"000000\"}"))
+                .andExpect(status().isUnauthorized())
+                .andExpect(jsonPath("$.code").value("AUTHENTICATION_FAILED"));
+    }
+
+    @Test
+    void throttlesRepeatedSmsCodeRequests() throws Exception {
+        String phone = "+8613800138003";
+        this.mockMvc.perform(post(ApiVersion.path("auth/sessions/sms-code"))
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"phone\":\"" + phone + "\"}"))
+                .andExpect(status().isNoContent());
+        this.mockMvc.perform(post(ApiVersion.path("auth/sessions/sms-code"))
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"phone\":\"" + phone + "\"}"))
+                .andExpect(status().isTooManyRequests())
+                .andExpect(jsonPath("$.code").value("VERIFICATION_CODE_THROTTLED"));
+    }
+
+    @Test
+    void rejectsAMalformedPhoneNumber() throws Exception {
+        this.mockMvc.perform(post(ApiVersion.path("auth/sessions/sms-code"))
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"phone\":\"12\"}"))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.code").value("INVALID_REQUEST"));
+    }
+
+    @Test
     void publishesOidcDiscoveryOutsideTheVersionedPrefix() throws Exception {
         this.mockMvc.perform(get("/.well-known/openid-configuration"))
                 .andExpect(status().isOk())
@@ -237,6 +398,46 @@ class SsoApplicationTest {
                         .queryParam("state", state))
                 .andExpect(status().isOk())
                 .andExpect(content().string(containsString("Reporting Portal")));
+    }
+
+    private void bindSmsIdentity(String phone) {
+        bindIdentity("sms", phone);
+    }
+
+    private void bindIdentity(String provider, String subject) {
+        ExternalIdentity identity = new ExternalIdentity(provider, subject);
+        if (this.accounts.findAccountByExternalIdentity(identity).isEmpty()) {
+            this.accounts.bindExternalIdentity(this.accountId, identity);
+        }
+    }
+
+    private Account resetAccount() {
+        Account account = this.accounts.findAccountByLoginName(LoginName.of("reset-user"))
+                .orElseGet(() -> this.accounts.createAccount(LoginName.of("reset-user"), "Reset User"));
+        if (this.accounts.findPasswordCredential(account.id()).isEmpty()) {
+            this.accounts.setPasswordCredential(
+                    account.id(), this.cryptoFacade.passwordHasher().hash(RESET_ORIGINAL_PASSWORD));
+        }
+        return account;
+    }
+
+    private String requestResetCode(String phone) throws Exception {
+        this.mockMvc.perform(post(ApiVersion.path("auth/password-reset/code"))
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(this.jsonMapper.writeValueAsString(
+                                Map.of("channel", "SMS", "subject", phone))))
+                .andExpect(status().isNoContent());
+        ArgumentCaptor<Notification> sent = ArgumentCaptor.forClass(Notification.class);
+        verify(this.tencentSmsNotificationSender).send(sent.capture());
+        return sent.getValue().body();
+    }
+
+    private static String extractCode(String body) {
+        java.util.regex.Matcher matcher = java.util.regex.Pattern.compile("\\d{6}").matcher(body);
+        if (!matcher.find()) {
+            throw new IllegalStateException("notification body has no verification code");
+        }
+        return matcher.group();
     }
 
     private SessionTokens loginSession() throws Exception {

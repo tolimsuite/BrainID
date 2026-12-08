@@ -32,9 +32,12 @@ class SmsNotificationConfigurationTest {
     }
 
     @Test
-    void failsStartupWithoutCredentials() {
+    void staysDisabledWithoutCredentials() {
         new ApplicationContextRunner()
                 .withUserConfiguration(SmsNotificationConfiguration.class)
-                .run(context -> assertThat(context).hasFailed());
+                .run(context -> {
+                    assertThat(context).hasNotFailed();
+                    assertThat(context).doesNotHaveBean(NotificationSender.class);
+                });
     }
 }
