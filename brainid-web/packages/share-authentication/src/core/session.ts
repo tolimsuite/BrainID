@@ -2,12 +2,9 @@ import type { LoginResponse, SessionResponse } from "@brainid/api-client";
 
 import type { BrainIdAccount, BrainIdSession } from "./types";
 
-export function toSession(
-  response: LoginResponse | SessionResponse,
-  account?: BrainIdAccount
-): BrainIdSession {
+export function toSession(response: LoginResponse | SessionResponse): BrainIdSession {
   const session = "session" in response ? response.session : response;
-  const nextAccount =
+  const account: BrainIdAccount =
     "session" in response
       ? {
           id: response.accountId,
@@ -15,11 +12,15 @@ export function toSession(
           displayName: response.displayName,
           method: response.method
         }
-      : account;
+      : {
+          id: response.loginId,
+          loginName: response.loginName,
+          displayName: response.displayName
+        };
   const tokenTimeout = Number(session.tokenTimeout);
   const expiresAt =
     Number.isFinite(tokenTimeout) && tokenTimeout > 0
       ? Date.now() + tokenTimeout * 1000
       : Number.POSITIVE_INFINITY;
-  return { ...session, expiresAt, account: nextAccount };
+  return { ...session, expiresAt, account };
 }

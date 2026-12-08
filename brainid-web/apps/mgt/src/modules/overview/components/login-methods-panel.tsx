@@ -1,0 +1,28 @@
+import type { LoginMethodCount } from "@brainid/api-client";
+
+import { i18n } from "../../../i18n";
+import { methodLabelKey } from "../model";
+import { BarList } from "./bar-list";
+import { Panel } from "./panel";
+import { PanelEmpty } from "./panel-empty";
+
+export function LoginMethodsPanel({ items }: Readonly<{ items: LoginMethodCount[] }>) {
+  return (
+    <Panel
+      description={i18n.t("console.overview.methods.description")}
+      title={i18n.t("console.overview.methods.title")}
+    >
+      {items.length === 0 ? (
+        <PanelEmpty message={i18n.t("console.overview.methods.empty")} />
+      ) : (
+        <BarList
+          entries={items.map((item) => ({
+            key: item.method,
+            label: i18n.t(methodLabelKey(item.method)),
+            value: Number(item.count)
+          }))}
+        />
+      )}
+    </Panel>
+  );
+}

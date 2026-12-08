@@ -55,6 +55,7 @@ include 'brainid-authentication:brainid-authentication-email'
 include 'brainid-authentication:brainid-authentication-sms'
 include 'brainid-authentication:brainid-authentication-feishu'
 include 'brainid-authentication:brainid-authentication-dingtalk'
+include 'brainid-authentication:brainid-authentication-web'
 
 include 'brainid-synchronizer:brainid-synchronizer-core'
 include 'brainid-synchronizer:brainid-synchronizer-feishu'

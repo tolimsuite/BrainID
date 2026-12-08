@@ -5,6 +5,7 @@ import cn.tolim.brainid.audit.config.AuditConfiguration;
 import cn.tolim.brainid.authentication.core.config.AuthenticationConfiguration;
 import cn.tolim.brainid.authentication.email.config.EmailCodeConfiguration;
 import cn.tolim.brainid.authentication.sms.config.SmsCodeConfiguration;
+import cn.tolim.brainid.authentication.web.config.AuthenticationWebConfiguration;
 import cn.tolim.brainid.communal.cache.config.CacheConfiguration;
 import cn.tolim.brainid.communal.captcha.config.CaptchaConfiguration;
 import cn.tolim.brainid.communal.crypto.config.CryptoConfiguration;
@@ -43,6 +44,7 @@ import org.springframework.context.annotation.Import;
         SecurityConfiguration.class,
         AuditConfiguration.class,
         AuthenticationConfiguration.class,
+        AuthenticationWebConfiguration.class,
         EmailCodeConfiguration.class,
         EmailNotificationConfiguration.class,
         SmsCodeConfiguration.class,

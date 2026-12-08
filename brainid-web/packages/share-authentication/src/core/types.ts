@@ -35,7 +35,7 @@ export interface BrainIdAccount {
   id: string;
   loginName: string;
   displayName?: string | null;
-  method: string;
+  method?: string;
 }
 
 export interface BrainIdSession extends SessionResponse {

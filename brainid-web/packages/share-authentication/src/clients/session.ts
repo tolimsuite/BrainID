@@ -137,7 +137,7 @@ export function createAuthenticationClient(options: AuthenticationClientOptions 
   async function current(): Promise<BrainIdSession> {
     try {
       const response = await sessions.getCurrentSession();
-      const session = toSession(response.data, store.current?.account);
+      const session = toSession(response.data);
       store.set(session);
       return session;
     } catch (error) {

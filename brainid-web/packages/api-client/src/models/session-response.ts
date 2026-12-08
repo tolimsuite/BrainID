@@ -37,4 +37,6 @@ export interface SessionResponse {
      * Active timeout in seconds, encoded as a string.
      */
     'tokenActiveTimeout': string;
+    'loginName': string;
+    'displayName'?: string | null;
 }
