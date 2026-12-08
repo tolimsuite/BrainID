@@ -1,3 +1,4 @@
+export * from './consent-context-response';
 export * from './email-code-request';
 export * from './email-login-request';
 export * from './get-scim-resource-types200-response';

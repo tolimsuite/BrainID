@@ -1,6 +1,13 @@
 import { AxiosError } from "axios";
 import type { AxiosResponse } from "axios";
-import type { LoginResponse, PasswordResetApi, SessionResponse, SessionsApi } from "@brainid/api-client";
+import type {
+  AuthzOauth20ApprovalApi,
+  LoginResponse,
+  OAuth20TokenApi,
+  PasswordResetApi,
+  SessionResponse,
+  SessionsApi
+} from "@brainid/api-client";
 import { describe, expect, it, vi } from "vitest";
 
 import { createAuthenticationClient } from "../../src/clients/session";
@@ -67,6 +74,29 @@ function fakeSessions() {
     getCurrentSession: vi.fn(async () => ({ data: sessionResponse })),
     deleteCurrentSession: vi.fn(async () => ({ data: undefined }))
   } as unknown as SessionsApi;
+}
+
+function fakeTokens() {
+  return {
+    issueToken: vi.fn(async () => ({
+      data: { accessToken: "access-123", tokenType: "Bearer", expiresIn: 900, scope: "openid" }
+    }))
+  } as unknown as OAuth20TokenApi;
+}
+
+function fakeConsents() {
+  return {
+    getConsentContext: vi.fn(async () => ({
+      data: {
+        clientId: "reports",
+        clientName: "Reporting Portal",
+        principalName: "42",
+        newScopes: ["profile"],
+        grantedScopes: [],
+        openidRequested: true
+      }
+    }))
+  } as unknown as AuthzOauth20ApprovalApi;
 }
 
 function fakePasswordResets() {
@@ -169,6 +199,40 @@ describe("createAuthenticationClient", () => {
         newPassword: "a new password"
       }
     });
+  });
+
+  it("exchanges an authorization code with the PKCE verifier", async () => {
+    const tokenApi = fakeTokens();
+    const client = createAuthenticationClient({ sessionsApi: fakeSessions(), tokenApi });
+
+    await client.exchangeAuthorizationCode({
+      clientId: "sso-web",
+      code: "auth-code",
+      codeVerifier: "verifier-1",
+      redirectUri: "http://localhost:4200/callback"
+    });
+
+    expect(tokenApi.issueToken).toHaveBeenCalledWith({
+      grantType: "authorization_code",
+      code: "auth-code",
+      redirectUri: "http://localhost:4200/callback",
+      codeVerifier: "verifier-1",
+      clientId: "sso-web"
+    });
+  });
+
+  it("loads the consent request context", async () => {
+    const consentApi = fakeConsents();
+    const client = createAuthenticationClient({ sessionsApi: fakeSessions(), consentApi });
+
+    const context = await client.getConsentContext({ clientId: "reports", scope: "openid profile" });
+
+    expect(consentApi.getConsentContext).toHaveBeenCalledWith({
+      clientId: "reports",
+      scope: "openid profile"
+    });
+    expect(context.clientName).toBe("Reporting Portal");
+    expect(context.openidRequested).toBe(true);
   });
 
   it("maps SMS code failures to authentication errors", async () => {

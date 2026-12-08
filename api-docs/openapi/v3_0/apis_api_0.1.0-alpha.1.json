@@ -751,6 +751,75 @@
         ]
       }
     },
+    "/apis/brainid.tolim.cn/0.1.0-alpha.1/auth/oauth2/consent/context": {
+      "get": {
+        "operationId": "getConsentContext",
+        "tags": [
+          "OAuth 2.0 授权确认"
+        ],
+        "summary": "Read the consent request context",
+        "parameters": [
+          {
+            "name": "client_id",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "scope",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Consent request context",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ConsentContextResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Malformed consent request",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "No authenticated session",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "The client is not registered",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/apis/brainid.tolim.cn/0.1.0-alpha.1/oauth2/par": {
       "post": {
         "operationId": "pushAuthorizationRequest",
@@ -3598,6 +3667,43 @@
               "SMS_CODE",
               "EMAIL_CODE"
             ]
+          }
+        }
+      },
+      "ConsentContextResponse": {
+        "type": "object",
+        "required": [
+          "clientId",
+          "clientName",
+          "principalName",
+          "newScopes",
+          "grantedScopes",
+          "openidRequested"
+        ],
+        "properties": {
+          "clientId": {
+            "type": "string"
+          },
+          "clientName": {
+            "type": "string"
+          },
+          "principalName": {
+            "type": "string"
+          },
+          "newScopes": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "grantedScopes": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "openidRequested": {
+            "type": "boolean"
           }
         }
       },
