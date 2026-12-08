@@ -1,0 +1,38 @@
+plugins {
+    id 'java-library'
+}
+
+description = 'OpenAPI documentation validation only. No business code.'
+
+def document = layout.projectDirectory.file("openapi/v3_0/apis_api_${project.version}.json")
+def apiPrefix = "/apis/brainid.tolim.cn/${project.version}"
+
+dependencies {
+    implementation libs.jackson.databind
+
+    testImplementation libs.junit.jupiter
+    testImplementation libs.assertj.core
+    testRuntimeOnly libs.junit.platform.launcher
+    testRuntimeOnly libs.logback.classic
+}
+
+tasks.register('validateOpenApiDocs', JavaExec) {
+    group = 'verification'
+    description = 'Validate the committed OpenAPI document against the versioned API prefix.'
+    classpath = sourceSets.main.runtimeClasspath
+    mainClass = 'cn.tolim.brainid.apidocs.OpenApiDocumentValidator'
+    args document.asFile.absolutePath, apiPrefix, project.version.toString()
+    inputs.file(document)
+}
+
+tasks.named('test') {
+    systemProperty 'brainid.app.version', project.version
+}
+
+tasks.named('check') {
+    dependsOn tasks.named('validateOpenApiDocs')
+}
+
+tasks.named('assemble') {
+    dependsOn tasks.named('validateOpenApiDocs')
+}

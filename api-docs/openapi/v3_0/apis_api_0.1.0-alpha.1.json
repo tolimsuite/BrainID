@@ -1,0 +1,3960 @@
+{
+  "openapi": "3.0.1",
+  "info": {
+    "title": "BrainID",
+    "description": "BrainID identity and authorization API",
+    "version": "0.1.0-alpha.1"
+  },
+  "servers": [
+    {
+      "url": "http://localhost:7840",
+      "description": "BrainID gateway"
+    },
+    {
+      "url": "http://localhost:7841",
+      "description": "BrainID SSO (direct)"
+    }
+  ],
+  "tags": [
+    {
+      "name": "认证会话"
+    },
+    {
+      "name": "OAuth 2.0 授权"
+    },
+    {
+      "name": "OAuth 2.0 令牌"
+    },
+    {
+      "name": "OAuth 2.0 设备授权"
+    },
+    {
+      "name": "OpenID Connect 认证"
+    },
+    {
+      "name": "SAML 2.0 认证"
+    },
+    {
+      "name": "CAS 认证"
+    },
+    {
+      "name": "SCIM 2.0 目录"
+    }
+  ],
+  "paths": {
+    "/apis/brainid.tolim.cn/0.1.0-alpha.1/auth/sessions": {
+      "post": {
+        "operationId": "createSession",
+        "tags": [
+          "认证会话"
+        ],
+        "summary": "Create a password session",
+        "responses": {
+          "201": {
+            "description": "Session created",
+            "headers": {
+              "Location": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PasswordLoginResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Malformed login request",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Invalid credentials",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Account disabled or locked",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Too many login attempts",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                }
+              }
+            }
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PasswordLoginRequest"
+              }
+            }
+          }
+        }
+      }
+    },
+    "/apis/brainid.tolim.cn/0.1.0-alpha.1/auth/sessions/current": {
+      "get": {
+        "operationId": "getCurrentSession",
+        "tags": [
+          "认证会话"
+        ],
+        "summary": "Read the current session",
+        "responses": {
+          "200": {
+            "description": "Current session",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SessionResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Login required",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "sessionToken": []
+          }
+        ]
+      },
+      "delete": {
+        "operationId": "deleteCurrentSession",
+        "tags": [
+          "认证会话"
+        ],
+        "summary": "Revoke the current session",
+        "responses": {
+          "204": {
+            "description": "Session revoked"
+          },
+          "401": {
+            "description": "Login required",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "sessionToken": []
+          }
+        ]
+      }
+    },
+    "/apis/brainid.tolim.cn/0.1.0-alpha.1/oauth2/authorize": {
+      "get": {
+        "operationId": "authorizeOAuth2",
+        "tags": [
+          "OAuth 2.0 授权"
+        ],
+        "summary": "Start the authorization code flow",
+        "responses": {
+          "302": {
+            "description": "Redirect to the client, login page, or consent page",
+            "headers": {
+              "Location": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid authorization request",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OAuth2Error"
+                }
+              }
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "response_type",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "enum": [
+                "code"
+              ]
+            }
+          },
+          {
+            "name": "client_id",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "redirect_uri",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "scope",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "state",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "code_challenge",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "code_challenge_method",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "enum": [
+                "S256"
+              ]
+            }
+          },
+          {
+            "name": "nonce",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "prompt",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "enum": [
+                "none",
+                "login",
+                "consent",
+                "select_account"
+              ]
+            }
+          },
+          {
+            "name": "login_hint",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "request",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "request_uri",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "security": [
+          {
+            "sessionToken": []
+          }
+        ]
+      }
+    },
+    "/apis/brainid.tolim.cn/0.1.0-alpha.1/oauth2/consent": {
+      "get": {
+        "operationId": "showConsent",
+        "tags": [
+          "OAuth 2.0 授权"
+        ],
+        "summary": "Show the authorization consent page",
+        "responses": {
+          "200": {
+            "description": "Consent page",
+            "content": {
+              "text/html": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Malformed consent request",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                }
+              }
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "client_id",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "scope",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "state",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "user_code",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "security": [
+          {
+            "sessionToken": []
+          }
+        ]
+      }
+    },
+    "/apis/brainid.tolim.cn/0.1.0-alpha.1/oauth2/par": {
+      "post": {
+        "operationId": "pushAuthorizationRequest",
+        "tags": [
+          "OAuth 2.0 授权"
+        ],
+        "summary": "Push an authorization request",
+        "responses": {
+          "201": {
+            "description": "Authorization request pushed",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OAuth2PushedAuthorizationResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid pushed authorization request",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OAuth2Error"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Invalid client authentication",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OAuth2Error"
+                }
+              }
+            }
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/x-www-form-urlencoded": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "client_id": {
+                    "type": "string"
+                  },
+                  "response_type": {
+                    "type": "string"
+                  },
+                  "redirect_uri": {
+                    "type": "string"
+                  },
+                  "scope": {
+                    "type": "string"
+                  },
+                  "state": {
+                    "type": "string"
+                  },
+                  "code_challenge": {
+                    "type": "string"
+                  },
+                  "code_challenge_method": {
+                    "type": "string"
+                  },
+                  "nonce": {
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "client_id",
+                  "response_type"
+                ]
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "clientBasic": []
+          }
+        ]
+      }
+    },
+    "/apis/brainid.tolim.cn/0.1.0-alpha.1/oauth2/token": {
+      "post": {
+        "operationId": "issueToken",
+        "tags": [
+          "OAuth 2.0 令牌"
+        ],
+        "summary": "Exchange a grant for tokens",
+        "responses": {
+          "200": {
+            "description": "Token response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OAuth2TokenResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid token request",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OAuth2Error"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Invalid client authentication",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OAuth2Error"
+                }
+              }
+            }
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/x-www-form-urlencoded": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "grant_type": {
+                    "type": "string"
+                  },
+                  "code": {
+                    "type": "string"
+                  },
+                  "redirect_uri": {
+                    "type": "string"
+                  },
+                  "code_verifier": {
+                    "type": "string"
+                  },
+                  "refresh_token": {
+                    "type": "string"
+                  },
+                  "client_id": {
+                    "type": "string"
+                  },
+                  "scope": {
+                    "type": "string"
+                  },
+                  "device_code": {
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "grant_type"
+                ]
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "clientBasic": []
+          }
+        ]
+      }
+    },
+    "/apis/brainid.tolim.cn/0.1.0-alpha.1/oauth2/jwks": {
+      "get": {
+        "operationId": "getJwks",
+        "tags": [
+          "OAuth 2.0 令牌"
+        ],
+        "summary": "Read the public signing keys",
+        "responses": {
+          "200": {
+            "description": "JSON Web Key Set",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/JwkSet"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/apis/brainid.tolim.cn/0.1.0-alpha.1/oauth2/revoke": {
+      "post": {
+        "operationId": "revokeToken",
+        "tags": [
+          "OAuth 2.0 令牌"
+        ],
+        "summary": "Revoke an access or refresh token",
+        "responses": {
+          "200": {
+            "description": "Token revoked"
+          },
+          "400": {
+            "description": "Invalid revocation request",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OAuth2Error"
+                }
+              }
+            }
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/x-www-form-urlencoded": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "token": {
+                    "type": "string"
+                  },
+                  "token_type_hint": {
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "token"
+                ]
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "clientBasic": []
+          }
+        ]
+      }
+    },
+    "/apis/brainid.tolim.cn/0.1.0-alpha.1/oauth2/introspect": {
+      "post": {
+        "operationId": "introspectToken",
+        "tags": [
+          "OAuth 2.0 令牌"
+        ],
+        "summary": "Inspect a token",
+        "responses": {
+          "200": {
+            "description": "Token introspection",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OAuth2IntrospectionResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid introspection request",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OAuth2Error"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Invalid client authentication",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OAuth2Error"
+                }
+              }
+            }
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/x-www-form-urlencoded": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "token": {
+                    "type": "string"
+                  },
+                  "token_type_hint": {
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "token"
+                ]
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "clientBasic": []
+          }
+        ]
+      }
+    },
+    "/apis/brainid.tolim.cn/0.1.0-alpha.1/oauth2/device_authorization": {
+      "post": {
+        "operationId": "deviceAuthorization",
+        "tags": [
+          "OAuth 2.0 设备授权"
+        ],
+        "summary": "Start a device authorization",
+        "responses": {
+          "200": {
+            "description": "Device authorization",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OAuth2DeviceAuthorizationResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid device authorization request",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OAuth2Error"
+                }
+              }
+            }
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/x-www-form-urlencoded": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "client_id": {
+                    "type": "string"
+                  },
+                  "scope": {
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "client_id"
+                ]
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "clientBasic": []
+          }
+        ]
+      }
+    },
+    "/apis/brainid.tolim.cn/0.1.0-alpha.1/oauth2/device_verification": {
+      "get": {
+        "operationId": "showDeviceVerification",
+        "tags": [
+          "OAuth 2.0 设备授权"
+        ],
+        "summary": "Show the device verification page",
+        "responses": {
+          "200": {
+            "description": "Verification page",
+            "content": {
+              "text/html": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "302": {
+            "description": "Redirect to login or consent",
+            "headers": {
+              "Location": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Malformed device verification request",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                }
+              }
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "user_code",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "security": [
+          {
+            "sessionToken": []
+          }
+        ]
+      },
+      "post": {
+        "operationId": "submitDeviceVerification",
+        "tags": [
+          "OAuth 2.0 设备授权"
+        ],
+        "summary": "Submit a device verification",
+        "responses": {
+          "302": {
+            "description": "Device verification completed",
+            "headers": {
+              "Location": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Malformed device verification request",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                }
+              }
+            }
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/x-www-form-urlencoded": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "user_code": {
+                    "type": "string"
+                  },
+                  "client_id": {
+                    "type": "string"
+                  },
+                  "state": {
+                    "type": "string"
+                  },
+                  "scope": {
+                    "type": "string"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "sessionToken": []
+          }
+        ]
+      }
+    },
+    "/apis/brainid.tolim.cn/0.1.0-alpha.1/oidc/userinfo": {
+      "get": {
+        "operationId": "getUserInfo",
+        "tags": [
+          "OpenID Connect 认证"
+        ],
+        "summary": "Read the authenticated user's claims",
+        "responses": {
+          "200": {
+            "description": "UserInfo claims",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OidcUserInfo"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Invalid access token",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OAuth2Error"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ]
+      }
+    },
+    "/apis/brainid.tolim.cn/0.1.0-alpha.1/oidc/logout": {
+      "get": {
+        "operationId": "logoutOidc",
+        "tags": [
+          "OpenID Connect 认证"
+        ],
+        "summary": "Terminate an OpenID Connect session",
+        "responses": {
+          "302": {
+            "description": "Post-logout redirect",
+            "headers": {
+              "Location": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid logout request",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OAuth2Error"
+                }
+              }
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "id_token_hint",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "post_logout_redirect_uri",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "state",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "client_id",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "security": [
+          {
+            "sessionToken": []
+          }
+        ]
+      }
+    },
+    "/.well-known/oauth-authorization-server": {
+      "get": {
+        "operationId": "getAuthorizationServerMetadata",
+        "tags": [
+          "OAuth 2.0 授权"
+        ],
+        "summary": "Read OAuth 2.0 authorization server metadata",
+        "responses": {
+          "200": {
+            "description": "Authorization server metadata",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OidcProviderMetadata"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/.well-known/openid-configuration": {
+      "get": {
+        "operationId": "getOpenIdConfiguration",
+        "tags": [
+          "OpenID Connect 认证"
+        ],
+        "summary": "Read OpenID Provider metadata",
+        "responses": {
+          "200": {
+            "description": "OpenID Provider metadata",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OidcProviderMetadata"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/apis/brainid.tolim.cn/0.1.0-alpha.1/saml2/sso": {
+      "get": {
+        "operationId": "samlSsoRedirect",
+        "tags": [
+          "SAML 2.0 认证"
+        ],
+        "summary": "Process a SAML AuthnRequest with the redirect binding",
+        "responses": {
+          "302": {
+            "description": "Redirect to the login page or service provider",
+            "headers": {
+              "Location": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "200": {
+            "description": "SAML HTTP-POST form",
+            "content": {
+              "text/html": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "SAML status response",
+            "content": {
+              "application/xml": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "SAMLRequest",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "RelayState",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "Signature",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "SigAlg",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "requestId",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ]
+      },
+      "post": {
+        "operationId": "samlSsoPost",
+        "tags": [
+          "SAML 2.0 认证"
+        ],
+        "summary": "Process a SAML AuthnRequest with the POST binding",
+        "responses": {
+          "200": {
+            "description": "SAML HTTP-POST form",
+            "content": {
+              "text/html": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "302": {
+            "description": "Redirect to the login page",
+            "headers": {
+              "Location": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "SAML status response",
+            "content": {
+              "application/xml": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/x-www-form-urlencoded": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "SAMLRequest": {
+                    "type": "string"
+                  },
+                  "RelayState": {
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "SAMLRequest"
+                ]
+              }
+            }
+          }
+        }
+      }
+    },
+    "/apis/brainid.tolim.cn/0.1.0-alpha.1/saml2/slo": {
+      "get": {
+        "operationId": "samlSloRedirect",
+        "tags": [
+          "SAML 2.0 认证"
+        ],
+        "summary": "Process a SAML logout message with the redirect binding",
+        "responses": {
+          "302": {
+            "description": "Logout completed",
+            "headers": {
+              "Location": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "200": {
+            "description": "SAML HTTP-POST form",
+            "content": {
+              "text/html": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "SAML status response",
+            "content": {
+              "application/xml": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "SAMLRequest",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "SAMLResponse",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "RelayState",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "Signature",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "SigAlg",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ]
+      },
+      "post": {
+        "operationId": "samlSloPost",
+        "tags": [
+          "SAML 2.0 认证"
+        ],
+        "summary": "Process a SAML logout message with the POST binding",
+        "responses": {
+          "302": {
+            "description": "Logout completed",
+            "headers": {
+              "Location": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "200": {
+            "description": "SAML HTTP-POST form",
+            "content": {
+              "text/html": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "SAML status response",
+            "content": {
+              "application/xml": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/x-www-form-urlencoded": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "SAMLRequest": {
+                    "type": "string"
+                  },
+                  "SAMLResponse": {
+                    "type": "string"
+                  },
+                  "RelayState": {
+                    "type": "string"
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/apis/brainid.tolim.cn/0.1.0-alpha.1/saml2/metadata": {
+      "get": {
+        "operationId": "samlMetadata",
+        "tags": [
+          "SAML 2.0 认证"
+        ],
+        "summary": "Read the IdP metadata",
+        "responses": {
+          "200": {
+            "description": "SAML metadata",
+            "content": {
+              "application/xml": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/apis/brainid.tolim.cn/0.1.0-alpha.1/cas/login": {
+      "get": {
+        "operationId": "casLogin",
+        "tags": [
+          "CAS 认证"
+        ],
+        "summary": "Authenticate a CAS service request",
+        "responses": {
+          "302": {
+            "description": "Redirect to the service or the login page",
+            "headers": {
+              "Location": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "service",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "renew",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "boolean"
+            }
+          },
+          {
+            "name": "gateway",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "boolean"
+            }
+          }
+        ]
+      }
+    },
+    "/apis/brainid.tolim.cn/0.1.0-alpha.1/cas/logout": {
+      "get": {
+        "operationId": "casLogout",
+        "tags": [
+          "CAS 认证"
+        ],
+        "summary": "Log out of a CAS session",
+        "responses": {
+          "302": {
+            "description": "Redirect to the service or the login page",
+            "headers": {
+              "Location": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "service",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ]
+      }
+    },
+    "/apis/brainid.tolim.cn/0.1.0-alpha.1/cas/serviceValidate": {
+      "get": {
+        "operationId": "casServiceValidate",
+        "tags": [
+          "CAS 认证"
+        ],
+        "summary": "Validate a CAS service ticket",
+        "responses": {
+          "200": {
+            "description": "CAS validation response",
+            "content": {
+              "application/xml": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "service",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "ticket",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "pgtUrl",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ]
+      }
+    },
+    "/apis/brainid.tolim.cn/0.1.0-alpha.1/cas/p3/serviceValidate": {
+      "get": {
+        "operationId": "casP3ServiceValidate",
+        "tags": [
+          "CAS 认证"
+        ],
+        "summary": "Validate a CAS service ticket with attributes",
+        "responses": {
+          "200": {
+            "description": "CAS validation response",
+            "content": {
+              "application/xml": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "service",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "ticket",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "pgtUrl",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ]
+      }
+    },
+    "/apis/brainid.tolim.cn/0.1.0-alpha.1/cas/proxyValidate": {
+      "get": {
+        "operationId": "casProxyValidate",
+        "tags": [
+          "CAS 认证"
+        ],
+        "summary": "Validate a CAS proxy ticket",
+        "responses": {
+          "200": {
+            "description": "CAS validation response",
+            "content": {
+              "application/xml": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "service",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "ticket",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "pgtUrl",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ]
+      }
+    },
+    "/apis/brainid.tolim.cn/0.1.0-alpha.1/cas/p3/proxyValidate": {
+      "get": {
+        "operationId": "casP3ProxyValidate",
+        "tags": [
+          "CAS 认证"
+        ],
+        "summary": "Validate a CAS proxy ticket with attributes",
+        "responses": {
+          "200": {
+            "description": "CAS validation response",
+            "content": {
+              "application/xml": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "service",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "ticket",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "pgtUrl",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ]
+      }
+    },
+    "/apis/brainid.tolim.cn/0.1.0-alpha.1/cas/validate": {
+      "get": {
+        "operationId": "casValidate",
+        "tags": [
+          "CAS 认证"
+        ],
+        "summary": "Validate a CAS ticket with the legacy response",
+        "responses": {
+          "200": {
+            "description": "yes or no",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "service",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "ticket",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ]
+      }
+    },
+    "/apis/brainid.tolim.cn/0.1.0-alpha.1/scim/v2/Users": {
+      "get": {
+        "operationId": "listScimUsers",
+        "tags": [
+          "SCIM 2.0 目录"
+        ],
+        "summary": "List SCIM users",
+        "responses": {
+          "200": {
+            "description": "SCIM user list",
+            "content": {
+              "application/scim+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ScimUserListResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid SCIM request",
+            "content": {
+              "application/scim+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ScimError"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Invalid personal access token",
+            "content": {
+              "application/scim+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ScimError"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Token or tenant is not permitted",
+            "content": {
+              "application/scim+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ScimError"
+                }
+              }
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "filter",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "startIndex",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer"
+            }
+          },
+          {
+            "name": "count",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer"
+            }
+          },
+          {
+            "name": "X-Tenant-Id",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "type": "string"
+            },
+            "description": "Tenant code; required when the token account belongs to multiple tenants"
+          }
+        ],
+        "security": [
+          {
+            "patAuth": []
+          }
+        ]
+      },
+      "post": {
+        "operationId": "createScimUser",
+        "tags": [
+          "SCIM 2.0 目录"
+        ],
+        "summary": "Create a SCIM user",
+        "responses": {
+          "201": {
+            "description": "SCIM user created",
+            "headers": {
+              "Location": {
+                "schema": {
+                  "type": "string"
+                }
+              },
+              "ETag": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            },
+            "content": {
+              "application/scim+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ScimUser"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid SCIM request",
+            "content": {
+              "application/scim+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ScimError"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Invalid personal access token",
+            "content": {
+              "application/scim+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ScimError"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Token or tenant is not permitted",
+            "content": {
+              "application/scim+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ScimError"
+                }
+              }
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "X-Tenant-Id",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "type": "string"
+            },
+            "description": "Tenant code; required when the token account belongs to multiple tenants"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/scim+json": {
+              "schema": {
+                "$ref": "#/components/schemas/ScimUserWriteRequest"
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "patAuth": []
+          }
+        ]
+      }
+    },
+    "/apis/brainid.tolim.cn/0.1.0-alpha.1/scim/v2/Users/{id}": {
+      "get": {
+        "operationId": "getScimUser",
+        "tags": [
+          "SCIM 2.0 目录"
+        ],
+        "summary": "Read a SCIM user",
+        "responses": {
+          "200": {
+            "description": "SCIM user",
+            "headers": {
+              "ETag": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            },
+            "content": {
+              "application/scim+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ScimUser"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid SCIM request",
+            "content": {
+              "application/scim+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ScimError"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Invalid personal access token",
+            "content": {
+              "application/scim+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ScimError"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Token or tenant is not permitted",
+            "content": {
+              "application/scim+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ScimError"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "SCIM resource not found",
+            "content": {
+              "application/scim+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ScimError"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "SCIM resource conflict",
+            "content": {
+              "application/scim+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ScimError"
+                }
+              }
+            }
+          },
+          "412": {
+            "description": "ETag precondition failed",
+            "content": {
+              "application/scim+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ScimError"
+                }
+              }
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int64"
+            }
+          },
+          {
+            "name": "X-Tenant-Id",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "type": "string"
+            },
+            "description": "Tenant code; required when the token account belongs to multiple tenants"
+          }
+        ],
+        "security": [
+          {
+            "patAuth": []
+          }
+        ]
+      },
+      "put": {
+        "operationId": "replaceScimUser",
+        "tags": [
+          "SCIM 2.0 目录"
+        ],
+        "summary": "Replace a SCIM user",
+        "responses": {
+          "200": {
+            "description": "SCIM user",
+            "headers": {
+              "ETag": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            },
+            "content": {
+              "application/scim+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ScimUser"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid SCIM request",
+            "content": {
+              "application/scim+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ScimError"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Invalid personal access token",
+            "content": {
+              "application/scim+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ScimError"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Token or tenant is not permitted",
+            "content": {
+              "application/scim+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ScimError"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "SCIM resource not found",
+            "content": {
+              "application/scim+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ScimError"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "SCIM resource conflict",
+            "content": {
+              "application/scim+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ScimError"
+                }
+              }
+            }
+          },
+          "412": {
+            "description": "ETag precondition failed",
+            "content": {
+              "application/scim+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ScimError"
+                }
+              }
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int64"
+            }
+          },
+          {
+            "name": "X-Tenant-Id",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "type": "string"
+            },
+            "description": "Tenant code; required when the token account belongs to multiple tenants"
+          },
+          {
+            "name": "If-Match",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "type": "string"
+            },
+            "description": "ETag precondition for optimistic concurrency"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/scim+json": {
+              "schema": {
+                "$ref": "#/components/schemas/ScimUserWriteRequest"
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "patAuth": []
+          }
+        ]
+      },
+      "patch": {
+        "operationId": "patchScimUser",
+        "tags": [
+          "SCIM 2.0 目录"
+        ],
+        "summary": "Patch a SCIM user",
+        "responses": {
+          "200": {
+            "description": "SCIM user",
+            "headers": {
+              "ETag": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            },
+            "content": {
+              "application/scim+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ScimUser"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid SCIM request",
+            "content": {
+              "application/scim+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ScimError"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Invalid personal access token",
+            "content": {
+              "application/scim+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ScimError"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Token or tenant is not permitted",
+            "content": {
+              "application/scim+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ScimError"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "SCIM resource not found",
+            "content": {
+              "application/scim+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ScimError"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "SCIM resource conflict",
+            "content": {
+              "application/scim+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ScimError"
+                }
+              }
+            }
+          },
+          "412": {
+            "description": "ETag precondition failed",
+            "content": {
+              "application/scim+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ScimError"
+                }
+              }
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int64"
+            }
+          },
+          {
+            "name": "X-Tenant-Id",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "type": "string"
+            },
+            "description": "Tenant code; required when the token account belongs to multiple tenants"
+          },
+          {
+            "name": "If-Match",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "type": "string"
+            },
+            "description": "ETag precondition for optimistic concurrency"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/scim+json": {
+              "schema": {
+                "$ref": "#/components/schemas/ScimPatchRequest"
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "patAuth": []
+          }
+        ]
+      },
+      "delete": {
+        "operationId": "deleteScimUser",
+        "tags": [
+          "SCIM 2.0 目录"
+        ],
+        "summary": "Delete a SCIM user",
+        "responses": {
+          "204": {
+            "description": "SCIM user deleted"
+          },
+          "400": {
+            "description": "Invalid SCIM request",
+            "content": {
+              "application/scim+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ScimError"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Invalid personal access token",
+            "content": {
+              "application/scim+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ScimError"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Token or tenant is not permitted",
+            "content": {
+              "application/scim+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ScimError"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "SCIM resource not found",
+            "content": {
+              "application/scim+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ScimError"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "SCIM resource conflict",
+            "content": {
+              "application/scim+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ScimError"
+                }
+              }
+            }
+          },
+          "412": {
+            "description": "ETag precondition failed",
+            "content": {
+              "application/scim+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ScimError"
+                }
+              }
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int64"
+            }
+          },
+          {
+            "name": "X-Tenant-Id",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "type": "string"
+            },
+            "description": "Tenant code; required when the token account belongs to multiple tenants"
+          },
+          {
+            "name": "If-Match",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "type": "string"
+            },
+            "description": "ETag precondition for optimistic concurrency"
+          }
+        ],
+        "security": [
+          {
+            "patAuth": []
+          }
+        ]
+      }
+    },
+    "/apis/brainid.tolim.cn/0.1.0-alpha.1/scim/v2/Groups": {
+      "get": {
+        "operationId": "listScimGroups",
+        "tags": [
+          "SCIM 2.0 目录"
+        ],
+        "summary": "List SCIM groups",
+        "responses": {
+          "200": {
+            "description": "SCIM group list",
+            "content": {
+              "application/scim+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ScimGroupListResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid SCIM request",
+            "content": {
+              "application/scim+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ScimError"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Invalid personal access token",
+            "content": {
+              "application/scim+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ScimError"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Token or tenant is not permitted",
+            "content": {
+              "application/scim+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ScimError"
+                }
+              }
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "filter",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "startIndex",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer"
+            }
+          },
+          {
+            "name": "count",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer"
+            }
+          },
+          {
+            "name": "X-Tenant-Id",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "type": "string"
+            },
+            "description": "Tenant code; required when the token account belongs to multiple tenants"
+          }
+        ],
+        "security": [
+          {
+            "patAuth": []
+          }
+        ]
+      },
+      "post": {
+        "operationId": "createScimGroup",
+        "tags": [
+          "SCIM 2.0 目录"
+        ],
+        "summary": "Create a SCIM group",
+        "responses": {
+          "201": {
+            "description": "SCIM group created",
+            "headers": {
+              "Location": {
+                "schema": {
+                  "type": "string"
+                }
+              },
+              "ETag": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            },
+            "content": {
+              "application/scim+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ScimGroup"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid SCIM request",
+            "content": {
+              "application/scim+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ScimError"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Invalid personal access token",
+            "content": {
+              "application/scim+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ScimError"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Token or tenant is not permitted",
+            "content": {
+              "application/scim+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ScimError"
+                }
+              }
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "X-Tenant-Id",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "type": "string"
+            },
+            "description": "Tenant code; required when the token account belongs to multiple tenants"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/scim+json": {
+              "schema": {
+                "$ref": "#/components/schemas/ScimGroupWriteRequest"
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "patAuth": []
+          }
+        ]
+      }
+    },
+    "/apis/brainid.tolim.cn/0.1.0-alpha.1/scim/v2/Groups/{id}": {
+      "get": {
+        "operationId": "getScimGroup",
+        "tags": [
+          "SCIM 2.0 目录"
+        ],
+        "summary": "Read a SCIM group",
+        "responses": {
+          "200": {
+            "description": "SCIM group",
+            "headers": {
+              "ETag": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            },
+            "content": {
+              "application/scim+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ScimGroup"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid SCIM request",
+            "content": {
+              "application/scim+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ScimError"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Invalid personal access token",
+            "content": {
+              "application/scim+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ScimError"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Token or tenant is not permitted",
+            "content": {
+              "application/scim+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ScimError"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "SCIM resource not found",
+            "content": {
+              "application/scim+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ScimError"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "SCIM resource conflict",
+            "content": {
+              "application/scim+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ScimError"
+                }
+              }
+            }
+          },
+          "412": {
+            "description": "ETag precondition failed",
+            "content": {
+              "application/scim+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ScimError"
+                }
+              }
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int64"
+            }
+          },
+          {
+            "name": "X-Tenant-Id",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "type": "string"
+            },
+            "description": "Tenant code; required when the token account belongs to multiple tenants"
+          }
+        ],
+        "security": [
+          {
+            "patAuth": []
+          }
+        ]
+      },
+      "put": {
+        "operationId": "replaceScimGroup",
+        "tags": [
+          "SCIM 2.0 目录"
+        ],
+        "summary": "Replace a SCIM group",
+        "responses": {
+          "200": {
+            "description": "SCIM group",
+            "headers": {
+              "ETag": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            },
+            "content": {
+              "application/scim+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ScimGroup"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid SCIM request",
+            "content": {
+              "application/scim+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ScimError"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Invalid personal access token",
+            "content": {
+              "application/scim+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ScimError"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Token or tenant is not permitted",
+            "content": {
+              "application/scim+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ScimError"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "SCIM resource not found",
+            "content": {
+              "application/scim+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ScimError"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "SCIM resource conflict",
+            "content": {
+              "application/scim+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ScimError"
+                }
+              }
+            }
+          },
+          "412": {
+            "description": "ETag precondition failed",
+            "content": {
+              "application/scim+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ScimError"
+                }
+              }
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int64"
+            }
+          },
+          {
+            "name": "X-Tenant-Id",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "type": "string"
+            },
+            "description": "Tenant code; required when the token account belongs to multiple tenants"
+          },
+          {
+            "name": "If-Match",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "type": "string"
+            },
+            "description": "ETag precondition for optimistic concurrency"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/scim+json": {
+              "schema": {
+                "$ref": "#/components/schemas/ScimGroupWriteRequest"
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "patAuth": []
+          }
+        ]
+      },
+      "patch": {
+        "operationId": "patchScimGroup",
+        "tags": [
+          "SCIM 2.0 目录"
+        ],
+        "summary": "Patch a SCIM group",
+        "responses": {
+          "200": {
+            "description": "SCIM group",
+            "headers": {
+              "ETag": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            },
+            "content": {
+              "application/scim+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ScimGroup"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid SCIM request",
+            "content": {
+              "application/scim+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ScimError"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Invalid personal access token",
+            "content": {
+              "application/scim+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ScimError"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Token or tenant is not permitted",
+            "content": {
+              "application/scim+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ScimError"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "SCIM resource not found",
+            "content": {
+              "application/scim+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ScimError"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "SCIM resource conflict",
+            "content": {
+              "application/scim+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ScimError"
+                }
+              }
+            }
+          },
+          "412": {
+            "description": "ETag precondition failed",
+            "content": {
+              "application/scim+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ScimError"
+                }
+              }
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int64"
+            }
+          },
+          {
+            "name": "X-Tenant-Id",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "type": "string"
+            },
+            "description": "Tenant code; required when the token account belongs to multiple tenants"
+          },
+          {
+            "name": "If-Match",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "type": "string"
+            },
+            "description": "ETag precondition for optimistic concurrency"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/scim+json": {
+              "schema": {
+                "$ref": "#/components/schemas/ScimPatchRequest"
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "patAuth": []
+          }
+        ]
+      },
+      "delete": {
+        "operationId": "deleteScimGroup",
+        "tags": [
+          "SCIM 2.0 目录"
+        ],
+        "summary": "Delete a SCIM group",
+        "responses": {
+          "204": {
+            "description": "SCIM group deleted"
+          },
+          "400": {
+            "description": "Invalid SCIM request",
+            "content": {
+              "application/scim+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ScimError"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Invalid personal access token",
+            "content": {
+              "application/scim+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ScimError"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Token or tenant is not permitted",
+            "content": {
+              "application/scim+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ScimError"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "SCIM resource not found",
+            "content": {
+              "application/scim+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ScimError"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "SCIM resource conflict",
+            "content": {
+              "application/scim+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ScimError"
+                }
+              }
+            }
+          },
+          "412": {
+            "description": "ETag precondition failed",
+            "content": {
+              "application/scim+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ScimError"
+                }
+              }
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int64"
+            }
+          },
+          {
+            "name": "X-Tenant-Id",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "type": "string"
+            },
+            "description": "Tenant code; required when the token account belongs to multiple tenants"
+          },
+          {
+            "name": "If-Match",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "type": "string"
+            },
+            "description": "ETag precondition for optimistic concurrency"
+          }
+        ],
+        "security": [
+          {
+            "patAuth": []
+          }
+        ]
+      }
+    },
+    "/apis/brainid.tolim.cn/0.1.0-alpha.1/scim/v2/ServiceProviderConfig": {
+      "get": {
+        "operationId": "getScimServiceProviderConfig",
+        "tags": [
+          "SCIM 2.0 目录"
+        ],
+        "summary": "Read SCIM service provider configuration",
+        "responses": {
+          "200": {
+            "description": "SCIM service provider configuration",
+            "content": {
+              "application/scim+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ScimServiceProviderConfig"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Invalid personal access token",
+            "content": {
+              "application/scim+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ScimError"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Token or tenant is not permitted",
+            "content": {
+              "application/scim+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ScimError"
+                }
+              }
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "X-Tenant-Id",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "type": "string"
+            },
+            "description": "Tenant code; required when the token account belongs to multiple tenants"
+          }
+        ],
+        "security": [
+          {
+            "patAuth": []
+          }
+        ]
+      }
+    },
+    "/apis/brainid.tolim.cn/0.1.0-alpha.1/scim/v2/ResourceTypes": {
+      "get": {
+        "operationId": "getScimResourceTypes",
+        "tags": [
+          "SCIM 2.0 目录"
+        ],
+        "summary": "List SCIM resource types",
+        "responses": {
+          "200": {
+            "description": "SCIM resource types",
+            "content": {
+              "application/scim+json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "schemas": {
+                      "type": "array",
+                      "items": {
+                        "type": "string"
+                      }
+                    },
+                    "totalResults": {
+                      "type": "integer"
+                    },
+                    "startIndex": {
+                      "type": "integer"
+                    },
+                    "itemsPerPage": {
+                      "type": "integer"
+                    },
+                    "Resources": {
+                      "type": "array",
+                      "items": {
+                        "$ref": "#/components/schemas/ScimResourceType"
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Invalid personal access token",
+            "content": {
+              "application/scim+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ScimError"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Token or tenant is not permitted",
+            "content": {
+              "application/scim+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ScimError"
+                }
+              }
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "X-Tenant-Id",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "type": "string"
+            },
+            "description": "Tenant code; required when the token account belongs to multiple tenants"
+          }
+        ],
+        "security": [
+          {
+            "patAuth": []
+          }
+        ]
+      }
+    },
+    "/apis/brainid.tolim.cn/0.1.0-alpha.1/scim/v2/Schemas": {
+      "get": {
+        "operationId": "getScimSchemas",
+        "tags": [
+          "SCIM 2.0 目录"
+        ],
+        "summary": "List SCIM schemas",
+        "responses": {
+          "200": {
+            "description": "SCIM schemas",
+            "content": {
+              "application/scim+json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "schemas": {
+                      "type": "array",
+                      "items": {
+                        "type": "string"
+                      }
+                    },
+                    "totalResults": {
+                      "type": "integer"
+                    },
+                    "startIndex": {
+                      "type": "integer"
+                    },
+                    "itemsPerPage": {
+                      "type": "integer"
+                    },
+                    "Resources": {
+                      "type": "array",
+                      "items": {
+                        "$ref": "#/components/schemas/ScimSchema"
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Invalid personal access token",
+            "content": {
+              "application/scim+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ScimError"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Token or tenant is not permitted",
+            "content": {
+              "application/scim+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ScimError"
+                }
+              }
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "X-Tenant-Id",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "type": "string"
+            },
+            "description": "Tenant code; required when the token account belongs to multiple tenants"
+          }
+        ],
+        "security": [
+          {
+            "patAuth": []
+          }
+        ]
+      }
+    }
+  },
+  "components": {
+    "schemas": {
+      "ProblemDetail": {
+        "type": "object",
+        "description": "RFC 9457 problem details envelope.",
+        "properties": {
+          "type": {
+            "type": "string",
+            "format": "uri"
+          },
+          "title": {
+            "type": "string"
+          },
+          "status": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "detail": {
+            "type": "string"
+          },
+          "code": {
+            "type": "string"
+          },
+          "traceId": {
+            "type": "string",
+            "nullable": true
+          }
+        }
+      },
+      "PasswordLoginRequest": {
+        "type": "object",
+        "required": [
+          "loginName",
+          "password"
+        ],
+        "properties": {
+          "loginName": {
+            "type": "string",
+            "description": "Normalized local login name."
+          },
+          "password": {
+            "type": "string",
+            "format": "password"
+          }
+        }
+      },
+      "SessionResponse": {
+        "type": "object",
+        "required": [
+          "loginId",
+          "loginType",
+          "tokenName",
+          "tokenValue",
+          "tokenTimeout",
+          "sessionTimeout",
+          "tokenActiveTimeout"
+        ],
+        "properties": {
+          "loginId": {
+            "type": "string",
+            "description": "Account identifier."
+          },
+          "loginType": {
+            "type": "string"
+          },
+          "tokenName": {
+            "type": "string",
+            "example": "brainid-sso"
+          },
+          "tokenValue": {
+            "type": "string",
+            "description": "Sa-Token session token."
+          },
+          "tokenTimeout": {
+            "type": "string",
+            "description": "Token lifetime in seconds, encoded as a string."
+          },
+          "sessionTimeout": {
+            "type": "string",
+            "description": "Session lifetime in seconds, encoded as a string."
+          },
+          "tokenActiveTimeout": {
+            "type": "string",
+            "description": "Active timeout in seconds, encoded as a string."
+          }
+        }
+      },
+      "PasswordLoginResponse": {
+        "type": "object",
+        "required": [
+          "session",
+          "accountId",
+          "loginName",
+          "method"
+        ],
+        "properties": {
+          "session": {
+            "$ref": "#/components/schemas/SessionResponse"
+          },
+          "accountId": {
+            "type": "string",
+            "description": "Account identifier encoded as a string."
+          },
+          "loginName": {
+            "type": "string"
+          },
+          "displayName": {
+            "type": "string",
+            "nullable": true
+          },
+          "method": {
+            "type": "string",
+            "enum": [
+              "PASSWORD"
+            ]
+          }
+        }
+      },
+      "OAuth2Error": {
+        "type": "object",
+        "required": [
+          "error"
+        ],
+        "properties": {
+          "error": {
+            "type": "string"
+          },
+          "error_description": {
+            "type": "string"
+          },
+          "error_uri": {
+            "type": "string",
+            "format": "uri"
+          }
+        }
+      },
+      "OAuth2TokenResponse": {
+        "type": "object",
+        "properties": {
+          "access_token": {
+            "type": "string"
+          },
+          "token_type": {
+            "type": "string"
+          },
+          "expires_in": {
+            "type": "integer"
+          },
+          "refresh_token": {
+            "type": "string"
+          },
+          "scope": {
+            "type": "string"
+          },
+          "id_token": {
+            "type": "string"
+          }
+        }
+      },
+      "OAuth2DeviceAuthorizationResponse": {
+        "type": "object",
+        "properties": {
+          "device_code": {
+            "type": "string"
+          },
+          "user_code": {
+            "type": "string"
+          },
+          "verification_uri": {
+            "type": "string",
+            "format": "uri"
+          },
+          "verification_uri_complete": {
+            "type": "string",
+            "format": "uri"
+          },
+          "expires_in": {
+            "type": "integer"
+          },
+          "interval": {
+            "type": "integer"
+          }
+        }
+      },
+      "OAuth2PushedAuthorizationResponse": {
+        "type": "object",
+        "properties": {
+          "request_uri": {
+            "type": "string"
+          },
+          "expires_in": {
+            "type": "integer"
+          }
+        }
+      },
+      "OAuth2IntrospectionResponse": {
+        "type": "object",
+        "properties": {
+          "active": {
+            "type": "boolean"
+          },
+          "scope": {
+            "type": "string"
+          },
+          "client_id": {
+            "type": "string"
+          },
+          "username": {
+            "type": "string"
+          },
+          "token_type": {
+            "type": "string"
+          },
+          "exp": {
+            "type": "integer"
+          },
+          "iat": {
+            "type": "integer"
+          },
+          "sub": {
+            "type": "string"
+          },
+          "aud": {
+            "type": "string"
+          },
+          "iss": {
+            "type": "string"
+          },
+          "jti": {
+            "type": "string"
+          }
+        }
+      },
+      "Jwk": {
+        "type": "object",
+        "properties": {
+          "kty": {
+            "type": "string"
+          },
+          "use": {
+            "type": "string"
+          },
+          "alg": {
+            "type": "string"
+          },
+          "kid": {
+            "type": "string"
+          },
+          "n": {
+            "type": "string"
+          },
+          "e": {
+            "type": "string"
+          }
+        }
+      },
+      "JwkSet": {
+        "type": "object",
+        "properties": {
+          "keys": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/Jwk"
+            }
+          }
+        }
+      },
+      "OidcProviderMetadata": {
+        "type": "object",
+        "properties": {
+          "issuer": {
+            "type": "string",
+            "format": "uri"
+          },
+          "authorization_endpoint": {
+            "type": "string",
+            "format": "uri"
+          },
+          "token_endpoint": {
+            "type": "string",
+            "format": "uri"
+          },
+          "jwks_uri": {
+            "type": "string",
+            "format": "uri"
+          },
+          "userinfo_endpoint": {
+            "type": "string",
+            "format": "uri"
+          },
+          "end_session_endpoint": {
+            "type": "string",
+            "format": "uri"
+          },
+          "device_authorization_endpoint": {
+            "type": "string",
+            "format": "uri"
+          },
+          "pushed_authorization_request_endpoint": {
+            "type": "string",
+            "format": "uri"
+          },
+          "response_types_supported": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "grant_types_supported": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "scopes_supported": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "token_endpoint_auth_methods_supported": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "code_challenge_methods_supported": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          }
+        }
+      },
+      "OidcUserInfo": {
+        "type": "object",
+        "properties": {
+          "sub": {
+            "type": "string"
+          },
+          "preferred_username": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "email": {
+            "type": "string",
+            "format": "email"
+          },
+          "updated_at": {
+            "type": "integer"
+          },
+          "account_id": {
+            "type": "string"
+          }
+        },
+        "additionalProperties": true
+      },
+      "ScimMeta": {
+        "type": "object",
+        "properties": {
+          "created": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "lastModified": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "location": {
+            "type": "string",
+            "format": "uri"
+          },
+          "resourceType": {
+            "type": "string"
+          },
+          "version": {
+            "type": "string"
+          }
+        }
+      },
+      "ScimUser": {
+        "type": "object",
+        "properties": {
+          "schemas": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "id": {
+            "type": "string"
+          },
+          "externalId": {
+            "type": "string"
+          },
+          "userName": {
+            "type": "string"
+          },
+          "displayName": {
+            "type": "string"
+          },
+          "active": {
+            "type": "boolean"
+          },
+          "meta": {
+            "$ref": "#/components/schemas/ScimMeta"
+          }
+        }
+      },
+      "ScimMember": {
+        "type": "object",
+        "properties": {
+          "value": {
+            "type": "string"
+          },
+          "display": {
+            "type": "string"
+          },
+          "type": {
+            "type": "string"
+          }
+        }
+      },
+      "ScimGroup": {
+        "type": "object",
+        "properties": {
+          "schemas": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "id": {
+            "type": "string"
+          },
+          "displayName": {
+            "type": "string"
+          },
+          "members": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ScimMember"
+            }
+          },
+          "meta": {
+            "$ref": "#/components/schemas/ScimMeta"
+          }
+        }
+      },
+      "ScimUserListResponse": {
+        "type": "object",
+        "properties": {
+          "schemas": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "totalResults": {
+            "type": "integer"
+          },
+          "startIndex": {
+            "type": "integer"
+          },
+          "itemsPerPage": {
+            "type": "integer"
+          },
+          "Resources": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ScimUser"
+            }
+          }
+        }
+      },
+      "ScimGroupListResponse": {
+        "type": "object",
+        "properties": {
+          "schemas": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "totalResults": {
+            "type": "integer"
+          },
+          "startIndex": {
+            "type": "integer"
+          },
+          "itemsPerPage": {
+            "type": "integer"
+          },
+          "Resources": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ScimGroup"
+            }
+          }
+        }
+      },
+      "ScimUserWriteRequest": {
+        "type": "object",
+        "required": [
+          "userName"
+        ],
+        "properties": {
+          "schemas": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "userName": {
+            "type": "string"
+          },
+          "displayName": {
+            "type": "string"
+          },
+          "active": {
+            "type": "boolean"
+          },
+          "externalId": {
+            "type": "string"
+          }
+        }
+      },
+      "ScimGroupWriteRequest": {
+        "type": "object",
+        "required": [
+          "displayName"
+        ],
+        "properties": {
+          "schemas": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "displayName": {
+            "type": "string"
+          },
+          "members": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ScimMember"
+            }
+          }
+        }
+      },
+      "ScimPatchOperation": {
+        "type": "object",
+        "required": [
+          "op"
+        ],
+        "properties": {
+          "op": {
+            "type": "string",
+            "enum": [
+              "add",
+              "remove",
+              "replace"
+            ]
+          },
+          "path": {
+            "type": "string"
+          },
+          "value": {
+            "type": "object",
+            "additionalProperties": true
+          }
+        }
+      },
+      "ScimPatchRequest": {
+        "type": "object",
+        "required": [
+          "Operations"
+        ],
+        "properties": {
+          "schemas": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "Operations": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ScimPatchOperation"
+            }
+          }
+        }
+      },
+      "ScimError": {
+        "type": "object",
+        "required": [
+          "schemas",
+          "status"
+        ],
+        "properties": {
+          "schemas": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "scimType": {
+            "type": "string"
+          },
+          "detail": {
+            "type": "string"
+          },
+          "status": {
+            "type": "string"
+          }
+        }
+      },
+      "ScimServiceProviderConfig": {
+        "type": "object",
+        "properties": {
+          "schemas": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "documentationUri": {
+            "type": "string",
+            "format": "uri"
+          },
+          "patch": {
+            "type": "object",
+            "properties": {
+              "supported": {
+                "type": "boolean"
+              }
+            }
+          },
+          "bulk": {
+            "type": "object",
+            "properties": {
+              "supported": {
+                "type": "boolean"
+              },
+              "maxOperations": {
+                "type": "integer"
+              },
+              "maxPayloadSize": {
+                "type": "integer"
+              }
+            }
+          },
+          "filter": {
+            "type": "object",
+            "properties": {
+              "supported": {
+                "type": "boolean"
+              },
+              "maxResults": {
+                "type": "integer"
+              }
+            }
+          },
+          "changePassword": {
+            "type": "object",
+            "properties": {
+              "supported": {
+                "type": "boolean"
+              }
+            }
+          },
+          "sort": {
+            "type": "object",
+            "properties": {
+              "supported": {
+                "type": "boolean"
+              }
+            }
+          },
+          "etag": {
+            "type": "object",
+            "properties": {
+              "supported": {
+                "type": "boolean"
+              }
+            }
+          },
+          "authenticationSchemes": {
+            "type": "array",
+            "items": {
+              "type": "object"
+            }
+          }
+        }
+      },
+      "ScimResourceType": {
+        "type": "object",
+        "properties": {
+          "schemas": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "id": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "endpoint": {
+            "type": "string"
+          },
+          "description": {
+            "type": "string"
+          },
+          "schema": {
+            "type": "string"
+          },
+          "schemaExtensions": {
+            "type": "array",
+            "items": {
+              "type": "object"
+            }
+          },
+          "meta": {
+            "$ref": "#/components/schemas/ScimMeta"
+          }
+        }
+      },
+      "ScimSchema": {
+        "type": "object",
+        "properties": {
+          "schemas": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "id": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "description": {
+            "type": "string"
+          },
+          "attributes": {
+            "type": "array",
+            "items": {
+              "type": "object"
+            }
+          },
+          "meta": {
+            "$ref": "#/components/schemas/ScimMeta"
+          }
+        }
+      }
+    },
+    "securitySchemes": {
+      "sessionToken": {
+        "type": "apiKey",
+        "in": "header",
+        "name": "brainid-sso",
+        "description": "Sa-Token session token issued by POST /auth/sessions."
+      },
+      "bearerAuth": {
+        "type": "http",
+        "scheme": "bearer",
+        "bearerFormat": "JWT"
+      },
+      "patAuth": {
+        "type": "http",
+        "scheme": "bearer",
+        "description": "Personal access token carrying the scim scope."
+      },
+      "clientBasic": {
+        "type": "http",
+        "scheme": "basic",
+        "description": "OAuth 2.0 client credentials."
+      }
+    }
+  }
+}
