@@ -5,6 +5,7 @@ import java.time.Clock;
 import javax.sql.DataSource;
 
 import cn.tolim.brainid.communal.core.ipregion.IpRegionResolver;
+import cn.tolim.brainid.communal.crypto.facade.CryptoFacade;
 import cn.tolim.brainid.mgt.monitor.persistence.ApiRequestLogMapper;
 import cn.tolim.brainid.mgt.monitor.service.ApiRequestLogRecorder;
 import cn.tolim.brainid.mgt.monitor.service.ApiRequestLogService;
@@ -55,8 +56,8 @@ public class MonitorConfiguration {
 
     @Bean
     public ApiRequestLogRecorder apiRequestLogRecorder(
-            ApiRequestLogMapper mapper, IpRegionResolver ipRegionResolver, Clock clock) {
-        return new ApiRequestLogRecorder(mapper, ipRegionResolver, clock);
+            ApiRequestLogMapper mapper, IpRegionResolver ipRegionResolver, CryptoFacade crypto, Clock clock) {
+        return new ApiRequestLogRecorder(mapper, ipRegionResolver, crypto, clock);
     }
 
     @Bean
@@ -65,7 +66,8 @@ public class MonitorConfiguration {
     }
 
     @Bean
-    public ApiRequestLogService apiRequestLogService(ApiRequestLogMapper mapper, Clock clock) {
-        return new ApiRequestLogService(mapper, clock);
+    public ApiRequestLogService apiRequestLogService(
+            ApiRequestLogMapper mapper, CryptoFacade crypto, Clock clock) {
+        return new ApiRequestLogService(mapper, crypto, clock);
     }
 }

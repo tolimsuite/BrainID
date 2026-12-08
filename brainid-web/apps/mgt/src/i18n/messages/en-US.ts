@@ -9,6 +9,7 @@ export const enUS = {
   },
   console: {
     common: {
+      close: "Close",
       units: {
         days: "d",
         hours: "h",
@@ -519,6 +520,107 @@ export const enUS = {
           "500to1000": "500–1000ms",
           gte1000: "≥1000ms"
         }
+      }
+    },
+    apiRequestMonitor: {
+      title: "API request monitoring",
+      loading: "Loading request records",
+      error: "Request records could not be loaded. Try again later.",
+      retry: "Retry",
+      search: {
+        title: "Search parameters",
+        requestId: "Request ID",
+        requestIdPlaceholder: "Exact match",
+        ip: "Request IP",
+        ipPlaceholder: "Filter by IP",
+        path: "Request API",
+        pathPlaceholder: "Filter by API path",
+        token: "Bearer token",
+        tokenPlaceholder: "Track a token",
+        userId: "UserId",
+        userIdPlaceholder: "Track a user",
+        adminId: "AdminId",
+        adminIdPlaceholder: "Track a user",
+        time: "Request time",
+        from: "Start date",
+        to: "to",
+        toDate: "End date",
+        status: "Response status",
+        statusPlaceholder: "Filter by status",
+        sort: "Sort",
+        sort_default: "Default",
+        sort_time: "Request time",
+        sort_duration: "Duration",
+        submit: "Search"
+      },
+      actions: {
+        copyAll: "Copy all",
+        batchDelete: "Delete selected",
+        rangeDelete: "Delete range",
+        export: "Export",
+        statistics: "Statistics",
+        reset: "Reset",
+        detail: "Details",
+        copy: "Copy",
+        delete: "Delete"
+      },
+      table: {
+        caption: "Request records",
+        selectAll: "Select all",
+        select: "Select",
+        requestId: "Request ID",
+        request: "Endpoint",
+        response: "Response",
+        account: "Account",
+        address: "IP / Location",
+        time: "Time",
+        actions: "Actions",
+        ip: "IP",
+        region: "Location",
+        start: "Start",
+        end: "End",
+        empty: "No request records match the filters",
+        loading: "Loading request records",
+        total: "{count} records",
+        selected: "{count} selected"
+      },
+      status: {
+        preflight: "OPTIONS preflight request, not processed"
+      },
+      detail: {
+        title: "Request details",
+        requestBody: "Request body",
+        responseBody: "Response body",
+        durationLabel: "Duration",
+        duration: "{value} ms",
+        copy: "Copy"
+      },
+      confirm: {
+        deleteTitle: "Delete request records",
+        deleteMessage: "Delete the {count} selected request records? This cannot be undone.",
+        rangeTitle: "Delete by filter",
+        rangeMessage: "Delete request records matching the current filters? This cannot be undone.",
+        confirm: "Delete",
+        cancel: "Cancel"
+      },
+      pagination: {
+        total: "{count} records",
+        sizeLabel: "Page size",
+        size: "{size} per page",
+        previous: "Previous",
+        next: "Next",
+        page: "Page {page} / {pages}"
+      },
+      messages: {
+        copied: "Copied {count} records",
+        copyFailed: "Copy failed. Check the browser clipboard permission.",
+        deleted: "Deleted {count} request records",
+        deleteFailed: "Delete failed. Try again later.",
+        exportFailed: "Export failed. Try again later.",
+        invalidRequestId: "The request ID must be numeric",
+        invalidStatus: "The status code must be between 100 and 599",
+        invalidRange: "The start date must not be after the end date",
+        rangeFilterRequired: "Set at least one filter first"
       }
     },
     placeholder: {

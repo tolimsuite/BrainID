@@ -1,5 +1,11 @@
 import { i18n } from "../i18n";
 
+const API_PATH_PREFIX = /^\/apis\/brainid\.tolim\.cn\/[^/]+/;
+
+export function shortPath(path: string): string {
+  return path.replace(API_PATH_PREFIX, "") || "/";
+}
+
 export function toNumber(value?: string | null): number {
   return value ? Number(value) : 0;
 }

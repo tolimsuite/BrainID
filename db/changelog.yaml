@@ -50,3 +50,6 @@ databaseChangeLog:
   - include:
       file: changes/monitor/001-api-requests.yaml
       relativeToChangelogFile: true
+  - include:
+      file: changes/monitor/002-api-request-details.yaml
+      relativeToChangelogFile: true

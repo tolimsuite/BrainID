@@ -3,7 +3,7 @@ import { i18n } from "../../../../i18n";
 import { MAP_SCOPES, REQUEST_RANGES } from "../model";
 import type { MapBucket, MapScope, RequestRange } from "../model";
 import { ChinaMap } from "./china-map";
-import { TabGroup } from "./tab-group";
+import { TabGroup } from "../../../../components/tab-group";
 import { WorldMap } from "./world-map";
 
 interface RequestMapPanelProps {

@@ -22,6 +22,14 @@ import { DUMMY_BASE_URL, assertParamExists, setApiKeyToObject, setBasicAuthToObj
 // @ts-ignore
 import { BASE_PATH, COLLECTION_FORMATS, type RequestArgs, BaseAPI, RequiredError, operationServerMap } from '../base';
 // @ts-ignore
+import type { ApiRequestDeleteResult } from '../models';
+// @ts-ignore
+import type { ApiRequestLogFilterRequest } from '../models';
+// @ts-ignore
+import type { ApiRequestLogIdsRequest } from '../models';
+// @ts-ignore
+import type { ApiRequestLogPageResponse } from '../models';
+// @ts-ignore
 import type { ApiRequestOverviewResponse } from '../models';
 // @ts-ignore
 import type { HostOverviewResponse } from '../models';
@@ -80,6 +88,82 @@ export const MonitorApiAxiosParamCreator = function (configuration?: Configurati
             let headersFromBaseOptions = baseOptions && baseOptions.headers ? baseOptions.headers : {};
             localVarRequestOptions.headers = {...localVarHeaderParameter, ...headersFromBaseOptions, ...options.headers};
             localVarRequestOptions.data = serializeDataIfNeeded(redisKeyCreateRequest, localVarRequestOptions, configuration)
+
+            return {
+                url: toPathString(localVarUrlObj),
+                options: localVarRequestOptions,
+            };
+        },
+        /**
+         *
+         * @summary Delete captured api requests matching a filter
+         * @param {ApiRequestLogFilterRequest} apiRequestLogFilterRequest
+         * @param {*} [options] Override http request option.
+         * @throws {RequiredError}
+         */
+        deleteApiRequestLogRange: async (apiRequestLogFilterRequest: ApiRequestLogFilterRequest, options: RawAxiosRequestConfig = {}): Promise<RequestArgs> => {
+            // verify required parameter 'apiRequestLogFilterRequest' is not null or undefined
+            assertParamExists('deleteApiRequestLogRange', 'apiRequestLogFilterRequest', apiRequestLogFilterRequest)
+            const localVarPath = `/apis/brainid.tolim.cn/0.1.0-alpha.1/mgt/monitor/api-request-logs/delete-range`;
+            // use dummy base URL string because the URL constructor only accepts absolute URLs.
+            const localVarUrlObj = new URL(localVarPath, DUMMY_BASE_URL);
+            let baseOptions;
+            if (configuration) {
+                baseOptions = configuration.baseOptions;
+            }
+
+            const localVarRequestOptions = { method: 'POST', ...baseOptions, ...options};
+            const localVarHeaderParameter = {} as any;
+            const localVarQueryParameter = {} as any;
+
+            // authentication sessionToken required
+            await setApiKeyToObject(localVarHeaderParameter, "brainid-sso", configuration)
+
+            localVarHeaderParameter['Content-Type'] = 'application/json';
+            localVarHeaderParameter['Accept'] = 'application/json,application/problem+json';
+
+            setSearchParams(localVarUrlObj, localVarQueryParameter);
+            let headersFromBaseOptions = baseOptions && baseOptions.headers ? baseOptions.headers : {};
+            localVarRequestOptions.headers = {...localVarHeaderParameter, ...headersFromBaseOptions, ...options.headers};
+            localVarRequestOptions.data = serializeDataIfNeeded(apiRequestLogFilterRequest, localVarRequestOptions, configuration)
+
+            return {
+                url: toPathString(localVarUrlObj),
+                options: localVarRequestOptions,
+            };
+        },
+        /**
+         *
+         * @summary Delete captured api requests by id
+         * @param {ApiRequestLogIdsRequest} apiRequestLogIdsRequest
+         * @param {*} [options] Override http request option.
+         * @throws {RequiredError}
+         */
+        deleteApiRequestLogs: async (apiRequestLogIdsRequest: ApiRequestLogIdsRequest, options: RawAxiosRequestConfig = {}): Promise<RequestArgs> => {
+            // verify required parameter 'apiRequestLogIdsRequest' is not null or undefined
+            assertParamExists('deleteApiRequestLogs', 'apiRequestLogIdsRequest', apiRequestLogIdsRequest)
+            const localVarPath = `/apis/brainid.tolim.cn/0.1.0-alpha.1/mgt/monitor/api-request-logs/delete`;
+            // use dummy base URL string because the URL constructor only accepts absolute URLs.
+            const localVarUrlObj = new URL(localVarPath, DUMMY_BASE_URL);
+            let baseOptions;
+            if (configuration) {
+                baseOptions = configuration.baseOptions;
+            }
+
+            const localVarRequestOptions = { method: 'POST', ...baseOptions, ...options};
+            const localVarHeaderParameter = {} as any;
+            const localVarQueryParameter = {} as any;
+
+            // authentication sessionToken required
+            await setApiKeyToObject(localVarHeaderParameter, "brainid-sso", configuration)
+
+            localVarHeaderParameter['Content-Type'] = 'application/json';
+            localVarHeaderParameter['Accept'] = 'application/json,application/problem+json';
+
+            setSearchParams(localVarUrlObj, localVarQueryParameter);
+            let headersFromBaseOptions = baseOptions && baseOptions.headers ? baseOptions.headers : {};
+            localVarRequestOptions.headers = {...localVarHeaderParameter, ...headersFromBaseOptions, ...options.headers};
+            localVarRequestOptions.data = serializeDataIfNeeded(apiRequestLogIdsRequest, localVarRequestOptions, configuration)
 
             return {
                 url: toPathString(localVarUrlObj),
@@ -158,6 +242,185 @@ export const MonitorApiAxiosParamCreator = function (configuration?: Configurati
             let headersFromBaseOptions = baseOptions && baseOptions.headers ? baseOptions.headers : {};
             localVarRequestOptions.headers = {...localVarHeaderParameter, ...headersFromBaseOptions, ...options.headers};
             localVarRequestOptions.data = serializeDataIfNeeded(redisKeyDeleteRequest, localVarRequestOptions, configuration)
+
+            return {
+                url: toPathString(localVarUrlObj),
+                options: localVarRequestOptions,
+            };
+        },
+        /**
+         *
+         * @summary Export captured api requests as csv
+         * @param {string} [requestId]
+         * @param {string} [ip]
+         * @param {string} [path]
+         * @param {string} [token]
+         * @param {string} [userId]
+         * @param {string} [adminId]
+         * @param {string} [from]
+         * @param {string} [to]
+         * @param {number} [status]
+         * @param {*} [options] Override http request option.
+         * @throws {RequiredError}
+         */
+        exportApiRequestLogs: async (requestId?: string, ip?: string, path?: string, token?: string, userId?: string, adminId?: string, from?: string, to?: string, status?: number, options: RawAxiosRequestConfig = {}): Promise<RequestArgs> => {
+            const localVarPath = `/apis/brainid.tolim.cn/0.1.0-alpha.1/mgt/monitor/api-request-logs/export`;
+            // use dummy base URL string because the URL constructor only accepts absolute URLs.
+            const localVarUrlObj = new URL(localVarPath, DUMMY_BASE_URL);
+            let baseOptions;
+            if (configuration) {
+                baseOptions = configuration.baseOptions;
+            }
+
+            const localVarRequestOptions = { method: 'GET', ...baseOptions, ...options};
+            const localVarHeaderParameter = {} as any;
+            const localVarQueryParameter = {} as any;
+
+            // authentication sessionToken required
+            await setApiKeyToObject(localVarHeaderParameter, "brainid-sso", configuration)
+
+            if (requestId !== undefined) {
+                localVarQueryParameter['requestId'] = requestId;
+            }
+
+            if (ip !== undefined) {
+                localVarQueryParameter['ip'] = ip;
+            }
+
+            if (path !== undefined) {
+                localVarQueryParameter['path'] = path;
+            }
+
+            if (token !== undefined) {
+                localVarQueryParameter['token'] = token;
+            }
+
+            if (userId !== undefined) {
+                localVarQueryParameter['userId'] = userId;
+            }
+
+            if (adminId !== undefined) {
+                localVarQueryParameter['adminId'] = adminId;
+            }
+
+            if (from !== undefined) {
+                localVarQueryParameter['from'] = (from as any instanceof Date) ?
+                    (from as any).toISOString().substring(0,10) :
+                    from;
+            }
+
+            if (to !== undefined) {
+                localVarQueryParameter['to'] = (to as any instanceof Date) ?
+                    (to as any).toISOString().substring(0,10) :
+                    to;
+            }
+
+            if (status !== undefined) {
+                localVarQueryParameter['status'] = status;
+            }
+
+            localVarHeaderParameter['Accept'] = 'text/csv,application/problem+json';
+
+            setSearchParams(localVarUrlObj, localVarQueryParameter);
+            let headersFromBaseOptions = baseOptions && baseOptions.headers ? baseOptions.headers : {};
+            localVarRequestOptions.headers = {...localVarHeaderParameter, ...headersFromBaseOptions, ...options.headers};
+
+            return {
+                url: toPathString(localVarUrlObj),
+                options: localVarRequestOptions,
+            };
+        },
+        /**
+         *
+         * @summary List captured api requests
+         * @param {string} [requestId]
+         * @param {string} [ip]
+         * @param {string} [path]
+         * @param {string} [token]
+         * @param {string} [userId]
+         * @param {string} [adminId]
+         * @param {string} [from]
+         * @param {string} [to]
+         * @param {number} [status]
+         * @param {GetApiRequestLogsSortEnum} [sort]
+         * @param {number} [page]
+         * @param {number} [size]
+         * @param {*} [options] Override http request option.
+         * @throws {RequiredError}
+         */
+        getApiRequestLogs: async (requestId?: string, ip?: string, path?: string, token?: string, userId?: string, adminId?: string, from?: string, to?: string, status?: number, sort?: GetApiRequestLogsSortEnum, page?: number, size?: number, options: RawAxiosRequestConfig = {}): Promise<RequestArgs> => {
+            const localVarPath = `/apis/brainid.tolim.cn/0.1.0-alpha.1/mgt/monitor/api-request-logs`;
+            // use dummy base URL string because the URL constructor only accepts absolute URLs.
+            const localVarUrlObj = new URL(localVarPath, DUMMY_BASE_URL);
+            let baseOptions;
+            if (configuration) {
+                baseOptions = configuration.baseOptions;
+            }
+
+            const localVarRequestOptions = { method: 'GET', ...baseOptions, ...options};
+            const localVarHeaderParameter = {} as any;
+            const localVarQueryParameter = {} as any;
+
+            // authentication sessionToken required
+            await setApiKeyToObject(localVarHeaderParameter, "brainid-sso", configuration)
+
+            if (requestId !== undefined) {
+                localVarQueryParameter['requestId'] = requestId;
+            }
+
+            if (ip !== undefined) {
+                localVarQueryParameter['ip'] = ip;
+            }
+
+            if (path !== undefined) {
+                localVarQueryParameter['path'] = path;
+            }
+
+            if (token !== undefined) {
+                localVarQueryParameter['token'] = token;
+            }
+
+            if (userId !== undefined) {
+                localVarQueryParameter['userId'] = userId;
+            }
+
+            if (adminId !== undefined) {
+                localVarQueryParameter['adminId'] = adminId;
+            }
+
+            if (from !== undefined) {
+                localVarQueryParameter['from'] = (from as any instanceof Date) ?
+                    (from as any).toISOString().substring(0,10) :
+                    from;
+            }
+
+            if (to !== undefined) {
+                localVarQueryParameter['to'] = (to as any instanceof Date) ?
+                    (to as any).toISOString().substring(0,10) :
+                    to;
+            }
+
+            if (status !== undefined) {
+                localVarQueryParameter['status'] = status;
+            }
+
+            if (sort !== undefined) {
+                localVarQueryParameter['sort'] = sort;
+            }
+
+            if (page !== undefined) {
+                localVarQueryParameter['page'] = page;
+            }
+
+            if (size !== undefined) {
+                localVarQueryParameter['size'] = size;
+            }
+
+            localVarHeaderParameter['Accept'] = 'application/json,application/problem+json';
+
+            setSearchParams(localVarUrlObj, localVarQueryParameter);
+            let headersFromBaseOptions = baseOptions && baseOptions.headers ? baseOptions.headers : {};
+            localVarRequestOptions.headers = {...localVarHeaderParameter, ...headersFromBaseOptions, ...options.headers};
 
             return {
                 url: toPathString(localVarUrlObj),
@@ -461,6 +724,32 @@ export const MonitorApiFp = function(configuration?: Configuration) {
         },
         /**
          *
+         * @summary Delete captured api requests matching a filter
+         * @param {ApiRequestLogFilterRequest} apiRequestLogFilterRequest
+         * @param {*} [options] Override http request option.
+         * @throws {RequiredError}
+         */
+        async deleteApiRequestLogRange(apiRequestLogFilterRequest: ApiRequestLogFilterRequest, options?: RawAxiosRequestConfig): Promise<(axios?: AxiosInstance, basePath?: string) => AxiosPromise<ApiRequestDeleteResult>> {
+            const localVarAxiosArgs = await localVarAxiosParamCreator.deleteApiRequestLogRange(apiRequestLogFilterRequest, options);
+            const localVarOperationServerIndex = configuration?.serverIndex ?? 0;
+            const localVarOperationServerBasePath = operationServerMap['MonitorApi.deleteApiRequestLogRange']?.[localVarOperationServerIndex]?.url;
+            return (axios, basePath) => createRequestFunction(localVarAxiosArgs, globalAxios, BASE_PATH, configuration)(axios, localVarOperationServerBasePath || basePath);
+        },
+        /**
+         *
+         * @summary Delete captured api requests by id
+         * @param {ApiRequestLogIdsRequest} apiRequestLogIdsRequest
+         * @param {*} [options] Override http request option.
+         * @throws {RequiredError}
+         */
+        async deleteApiRequestLogs(apiRequestLogIdsRequest: ApiRequestLogIdsRequest, options?: RawAxiosRequestConfig): Promise<(axios?: AxiosInstance, basePath?: string) => AxiosPromise<ApiRequestDeleteResult>> {
+            const localVarAxiosArgs = await localVarAxiosParamCreator.deleteApiRequestLogs(apiRequestLogIdsRequest, options);
+            const localVarOperationServerIndex = configuration?.serverIndex ?? 0;
+            const localVarOperationServerBasePath = operationServerMap['MonitorApi.deleteApiRequestLogs']?.[localVarOperationServerIndex]?.url;
+            return (axios, basePath) => createRequestFunction(localVarAxiosArgs, globalAxios, BASE_PATH, configuration)(axios, localVarOperationServerBasePath || basePath);
+        },
+        /**
+         *
          * @summary Delete a redis key
          * @param {string} key
          * @param {*} [options] Override http request option.
@@ -483,6 +772,51 @@ export const MonitorApiFp = function(configuration?: Configuration) {
             const localVarAxiosArgs = await localVarAxiosParamCreator.deleteRedisKeys(redisKeyDeleteRequest, options);
             const localVarOperationServerIndex = configuration?.serverIndex ?? 0;
             const localVarOperationServerBasePath = operationServerMap['MonitorApi.deleteRedisKeys']?.[localVarOperationServerIndex]?.url;
+            return (axios, basePath) => createRequestFunction(localVarAxiosArgs, globalAxios, BASE_PATH, configuration)(axios, localVarOperationServerBasePath || basePath);
+        },
+        /**
+         *
+         * @summary Export captured api requests as csv
+         * @param {string} [requestId]
+         * @param {string} [ip]
+         * @param {string} [path]
+         * @param {string} [token]
+         * @param {string} [userId]
+         * @param {string} [adminId]
+         * @param {string} [from]
+         * @param {string} [to]
+         * @param {number} [status]
+         * @param {*} [options] Override http request option.
+         * @throws {RequiredError}
+         */
+        async exportApiRequestLogs(requestId?: string, ip?: string, path?: string, token?: string, userId?: string, adminId?: string, from?: string, to?: string, status?: number, options?: RawAxiosRequestConfig): Promise<(axios?: AxiosInstance, basePath?: string) => AxiosPromise<File>> {
+            const localVarAxiosArgs = await localVarAxiosParamCreator.exportApiRequestLogs(requestId, ip, path, token, userId, adminId, from, to, status, options);
+            const localVarOperationServerIndex = configuration?.serverIndex ?? 0;
+            const localVarOperationServerBasePath = operationServerMap['MonitorApi.exportApiRequestLogs']?.[localVarOperationServerIndex]?.url;
+            return (axios, basePath) => createRequestFunction(localVarAxiosArgs, globalAxios, BASE_PATH, configuration)(axios, localVarOperationServerBasePath || basePath);
+        },
+        /**
+         *
+         * @summary List captured api requests
+         * @param {string} [requestId]
+         * @param {string} [ip]
+         * @param {string} [path]
+         * @param {string} [token]
+         * @param {string} [userId]
+         * @param {string} [adminId]
+         * @param {string} [from]
+         * @param {string} [to]
+         * @param {number} [status]
+         * @param {GetApiRequestLogsSortEnum} [sort]
+         * @param {number} [page]
+         * @param {number} [size]
+         * @param {*} [options] Override http request option.
+         * @throws {RequiredError}
+         */
+        async getApiRequestLogs(requestId?: string, ip?: string, path?: string, token?: string, userId?: string, adminId?: string, from?: string, to?: string, status?: number, sort?: GetApiRequestLogsSortEnum, page?: number, size?: number, options?: RawAxiosRequestConfig): Promise<(axios?: AxiosInstance, basePath?: string) => AxiosPromise<ApiRequestLogPageResponse>> {
+            const localVarAxiosArgs = await localVarAxiosParamCreator.getApiRequestLogs(requestId, ip, path, token, userId, adminId, from, to, status, sort, page, size, options);
+            const localVarOperationServerIndex = configuration?.serverIndex ?? 0;
+            const localVarOperationServerBasePath = operationServerMap['MonitorApi.getApiRequestLogs']?.[localVarOperationServerIndex]?.url;
             return (axios, basePath) => createRequestFunction(localVarAxiosArgs, globalAxios, BASE_PATH, configuration)(axios, localVarOperationServerBasePath || basePath);
         },
         /**
@@ -598,6 +932,26 @@ export const MonitorApiFactory = function (configuration?: Configuration, basePa
         },
         /**
          *
+         * @summary Delete captured api requests matching a filter
+         * @param {MonitorApiDeleteApiRequestLogRangeRequest} requestParameters Request parameters.
+         * @param {*} [options] Override http request option.
+         * @throws {RequiredError}
+         */
+        deleteApiRequestLogRange(requestParameters: MonitorApiDeleteApiRequestLogRangeRequest, options?: RawAxiosRequestConfig): AxiosPromise<ApiRequestDeleteResult> {
+            return localVarFp.deleteApiRequestLogRange(requestParameters.apiRequestLogFilterRequest, options).then((request) => request(axios, basePath));
+        },
+        /**
+         *
+         * @summary Delete captured api requests by id
+         * @param {MonitorApiDeleteApiRequestLogsRequest} requestParameters Request parameters.
+         * @param {*} [options] Override http request option.
+         * @throws {RequiredError}
+         */
+        deleteApiRequestLogs(requestParameters: MonitorApiDeleteApiRequestLogsRequest, options?: RawAxiosRequestConfig): AxiosPromise<ApiRequestDeleteResult> {
+            return localVarFp.deleteApiRequestLogs(requestParameters.apiRequestLogIdsRequest, options).then((request) => request(axios, basePath));
+        },
+        /**
+         *
          * @summary Delete a redis key
          * @param {MonitorApiDeleteRedisKeyRequest} requestParameters Request parameters.
          * @param {*} [options] Override http request option.
@@ -615,6 +969,26 @@ export const MonitorApiFactory = function (configuration?: Configuration, basePa
          */
         deleteRedisKeys(requestParameters: MonitorApiDeleteRedisKeysRequest, options?: RawAxiosRequestConfig): AxiosPromise<RedisKeyDeleteResult> {
             return localVarFp.deleteRedisKeys(requestParameters.redisKeyDeleteRequest, options).then((request) => request(axios, basePath));
+        },
+        /**
+         *
+         * @summary Export captured api requests as csv
+         * @param {MonitorApiExportApiRequestLogsRequest} requestParameters Request parameters.
+         * @param {*} [options] Override http request option.
+         * @throws {RequiredError}
+         */
+        exportApiRequestLogs(requestParameters: MonitorApiExportApiRequestLogsRequest = {}, options?: RawAxiosRequestConfig): AxiosPromise<File> {
+            return localVarFp.exportApiRequestLogs(requestParameters.requestId, requestParameters.ip, requestParameters.path, requestParameters.token, requestParameters.userId, requestParameters.adminId, requestParameters.from, requestParameters.to, requestParameters.status, options).then((request) => request(axios, basePath));
+        },
+        /**
+         *
+         * @summary List captured api requests
+         * @param {MonitorApiGetApiRequestLogsRequest} requestParameters Request parameters.
+         * @param {*} [options] Override http request option.
+         * @throws {RequiredError}
+         */
+        getApiRequestLogs(requestParameters: MonitorApiGetApiRequestLogsRequest = {}, options?: RawAxiosRequestConfig): AxiosPromise<ApiRequestLogPageResponse> {
+            return localVarFp.getApiRequestLogs(requestParameters.requestId, requestParameters.ip, requestParameters.path, requestParameters.token, requestParameters.userId, requestParameters.adminId, requestParameters.from, requestParameters.to, requestParameters.status, requestParameters.sort, requestParameters.page, requestParameters.size, options).then((request) => request(axios, basePath));
         },
         /**
          *
@@ -695,6 +1069,20 @@ export interface MonitorApiCreateRedisKeyRequest {
 }
 
 /**
+ * Request parameters for deleteApiRequestLogRange operation in MonitorApi.
+ */
+export interface MonitorApiDeleteApiRequestLogRangeRequest {
+    readonly apiRequestLogFilterRequest: ApiRequestLogFilterRequest
+}
+
+/**
+ * Request parameters for deleteApiRequestLogs operation in MonitorApi.
+ */
+export interface MonitorApiDeleteApiRequestLogsRequest {
+    readonly apiRequestLogIdsRequest: ApiRequestLogIdsRequest
+}
+
+/**
  * Request parameters for deleteRedisKey operation in MonitorApi.
  */
 export interface MonitorApiDeleteRedisKeyRequest {
@@ -706,6 +1094,58 @@ export interface MonitorApiDeleteRedisKeyRequest {
  */
 export interface MonitorApiDeleteRedisKeysRequest {
     readonly redisKeyDeleteRequest: RedisKeyDeleteRequest
+}
+
+/**
+ * Request parameters for exportApiRequestLogs operation in MonitorApi.
+ */
+export interface MonitorApiExportApiRequestLogsRequest {
+    readonly requestId?: string
+
+    readonly ip?: string
+
+    readonly path?: string
+
+    readonly token?: string
+
+    readonly userId?: string
+
+    readonly adminId?: string
+
+    readonly from?: string
+
+    readonly to?: string
+
+    readonly status?: number
+}
+
+/**
+ * Request parameters for getApiRequestLogs operation in MonitorApi.
+ */
+export interface MonitorApiGetApiRequestLogsRequest {
+    readonly requestId?: string
+
+    readonly ip?: string
+
+    readonly path?: string
+
+    readonly token?: string
+
+    readonly userId?: string
+
+    readonly adminId?: string
+
+    readonly from?: string
+
+    readonly to?: string
+
+    readonly status?: number
+
+    readonly sort?: GetApiRequestLogsSortEnum
+
+    readonly page?: number
+
+    readonly size?: number
 }
 
 /**
@@ -766,6 +1206,28 @@ export class MonitorApi extends BaseAPI {
 
     /**
      *
+     * @summary Delete captured api requests matching a filter
+     * @param {MonitorApiDeleteApiRequestLogRangeRequest} requestParameters Request parameters.
+     * @param {*} [options] Override http request option.
+     * @throws {RequiredError}
+     */
+    public deleteApiRequestLogRange(requestParameters: MonitorApiDeleteApiRequestLogRangeRequest, options?: RawAxiosRequestConfig) {
+        return MonitorApiFp(this.configuration).deleteApiRequestLogRange(requestParameters.apiRequestLogFilterRequest, options).then((request) => request(this.axios, this.basePath));
+    }
+
+    /**
+     *
+     * @summary Delete captured api requests by id
+     * @param {MonitorApiDeleteApiRequestLogsRequest} requestParameters Request parameters.
+     * @param {*} [options] Override http request option.
+     * @throws {RequiredError}
+     */
+    public deleteApiRequestLogs(requestParameters: MonitorApiDeleteApiRequestLogsRequest, options?: RawAxiosRequestConfig) {
+        return MonitorApiFp(this.configuration).deleteApiRequestLogs(requestParameters.apiRequestLogIdsRequest, options).then((request) => request(this.axios, this.basePath));
+    }
+
+    /**
+     *
      * @summary Delete a redis key
      * @param {MonitorApiDeleteRedisKeyRequest} requestParameters Request parameters.
      * @param {*} [options] Override http request option.
@@ -784,6 +1246,28 @@ export class MonitorApi extends BaseAPI {
      */
     public deleteRedisKeys(requestParameters: MonitorApiDeleteRedisKeysRequest, options?: RawAxiosRequestConfig) {
         return MonitorApiFp(this.configuration).deleteRedisKeys(requestParameters.redisKeyDeleteRequest, options).then((request) => request(this.axios, this.basePath));
+    }
+
+    /**
+     *
+     * @summary Export captured api requests as csv
+     * @param {MonitorApiExportApiRequestLogsRequest} requestParameters Request parameters.
+     * @param {*} [options] Override http request option.
+     * @throws {RequiredError}
+     */
+    public exportApiRequestLogs(requestParameters: MonitorApiExportApiRequestLogsRequest = {}, options?: RawAxiosRequestConfig) {
+        return MonitorApiFp(this.configuration).exportApiRequestLogs(requestParameters.requestId, requestParameters.ip, requestParameters.path, requestParameters.token, requestParameters.userId, requestParameters.adminId, requestParameters.from, requestParameters.to, requestParameters.status, options).then((request) => request(this.axios, this.basePath));
+    }
+
+    /**
+     *
+     * @summary List captured api requests
+     * @param {MonitorApiGetApiRequestLogsRequest} requestParameters Request parameters.
+     * @param {*} [options] Override http request option.
+     * @throws {RequiredError}
+     */
+    public getApiRequestLogs(requestParameters: MonitorApiGetApiRequestLogsRequest = {}, options?: RawAxiosRequestConfig) {
+        return MonitorApiFp(this.configuration).getApiRequestLogs(requestParameters.requestId, requestParameters.ip, requestParameters.path, requestParameters.token, requestParameters.userId, requestParameters.adminId, requestParameters.from, requestParameters.to, requestParameters.status, requestParameters.sort, requestParameters.page, requestParameters.size, options).then((request) => request(this.axios, this.basePath));
     }
 
     /**
@@ -862,6 +1346,12 @@ export class MonitorApi extends BaseAPI {
     }
 }
 
+export const GetApiRequestLogsSortEnum = {
+    Default: 'default',
+    Time: 'time',
+    Duration: 'duration',
+} as const;
+export type GetApiRequestLogsSortEnum = typeof GetApiRequestLogsSortEnum[keyof typeof GetApiRequestLogsSortEnum];
 export const GetApiRequestOverviewRangeEnum = {
     Today: 'today',
     _7d: '7d',

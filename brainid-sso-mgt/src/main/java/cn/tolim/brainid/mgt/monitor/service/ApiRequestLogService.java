@@ -1,5 +1,7 @@
 package cn.tolim.brainid.mgt.monitor.service;
 
+import java.io.IOException;
+import java.io.Writer;
 import java.time.Clock;
 import java.time.Instant;
 import java.time.LocalDate;
@@ -10,6 +12,11 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 
+import cn.tolim.brainid.communal.core.page.PageQuery;
+import cn.tolim.brainid.communal.core.page.PageResult;
+import cn.tolim.brainid.communal.crypto.facade.CryptoFacade;
+import cn.tolim.brainid.communal.data.pagination.Pagination;
+import cn.tolim.brainid.mgt.monitor.persistence.ApiRequestLogEntity;
 import cn.tolim.brainid.mgt.monitor.persistence.ApiRequestLogMapper;
 import cn.tolim.brainid.mgt.monitor.persistence.ApiRequestLogMapper.DurationBucketsRow;
 import cn.tolim.brainid.mgt.monitor.persistence.ApiRequestLogMapper.GeoSummaryRow;
@@ -18,20 +25,32 @@ import cn.tolim.brainid.mgt.monitor.persistence.ApiRequestLogMapper.RegionCountR
 import cn.tolim.brainid.mgt.monitor.persistence.ApiRequestLogMapper.TrendRow;
 import cn.tolim.brainid.mgt.monitor.web.ApiRequestCountryCount;
 import cn.tolim.brainid.mgt.monitor.web.ApiRequestDurationBucket;
+import cn.tolim.brainid.mgt.monitor.web.ApiRequestLogQuery;
+import cn.tolim.brainid.mgt.monitor.web.ApiRequestLogItem;
 import cn.tolim.brainid.mgt.monitor.web.ApiRequestOverviewResponse;
 import cn.tolim.brainid.mgt.monitor.web.ApiRequestPathCount;
 import cn.tolim.brainid.mgt.monitor.web.ApiRequestProvinceCount;
 import cn.tolim.brainid.mgt.monitor.web.ApiRequestTrendPoint;
+import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
+import com.baomidou.mybatisplus.core.toolkit.Wrappers;
+import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 
 public final class ApiRequestLogService {
 
     private static final int TOP_PATH_LIMIT = 10;
+    private static final int EXPORT_LIMIT = 10_000;
+    private static final String CSV_HEADER = String.join(",",
+            "request_id", "occurred_at", "method", "path", "status", "duration_ms",
+            "user_id", "admin_id", "client_ip", "country", "province", "city", "isp",
+            "request_body", "response_body");
 
     private final ApiRequestLogMapper mapper;
+    private final CryptoFacade crypto;
     private final Clock clock;
 
-    public ApiRequestLogService(ApiRequestLogMapper mapper, Clock clock) {
+    public ApiRequestLogService(ApiRequestLogMapper mapper, CryptoFacade crypto, Clock clock) {
         this.mapper = mapper;
+        this.crypto = crypto;
         this.clock = clock;
     }
 
@@ -84,6 +103,137 @@ public final class ApiRequestLogService {
                 trend,
                 topPaths,
                 durationBuckets);
+    }
+
+    public PageResult<ApiRequestLogItem> search(ApiRequestLogQuery filter, String sort, PageQuery query) {
+        Page<ApiRequestLogEntity> page = Pagination.toPage(query);
+        Page<ApiRequestLogEntity> result = mapper.selectPage(page, applySort(filterWrapper(filter), sort));
+        List<ApiRequestLogItem> items = result.getRecords().stream()
+                .map(ApiRequestLogService::toItem)
+                .toList();
+        return PageResult.of(items, query, result.getTotal());
+    }
+
+    public long deleteByIds(List<Long> ids) {
+        return mapper.deleteByIds(ids);
+    }
+
+    public long deleteRange(ApiRequestLogQuery filter) {
+        return mapper.delete(filterWrapper(filter));
+    }
+
+    public void writeCsv(ApiRequestLogQuery filter, Writer writer) throws IOException {
+        Page<ApiRequestLogEntity> page = new Page<>(1, EXPORT_LIMIT);
+        page.setSearchCount(false);
+        List<ApiRequestLogEntity> rows = mapper.selectPage(page, applySort(filterWrapper(filter), "time"))
+                .getRecords();
+        writer.write('\uFEFF');
+        writer.write(CSV_HEADER);
+        writer.write('\n');
+        for (ApiRequestLogEntity row : rows) {
+            writer.write(String.join(",",
+                    csv(row.getId()),
+                    csv(row.getOccurredAt()),
+                    csv(row.getMethod()),
+                    csv(row.getPath()),
+                    csv(row.getStatus()),
+                    csv(row.getDurationMs()),
+                    csv(row.getUserId()),
+                    csv(row.getAdminId()),
+                    csv(row.getClientIp()),
+                    csv(row.getCountry()),
+                    csv(row.getProvince()),
+                    csv(row.getCity()),
+                    csv(row.getIsp()),
+                    csv(row.getRequestBody()),
+                    csv(row.getResponseBody())));
+            writer.write('\n');
+        }
+        writer.flush();
+    }
+
+    private LambdaQueryWrapper<ApiRequestLogEntity> filterWrapper(ApiRequestLogQuery filter) {
+        LambdaQueryWrapper<ApiRequestLogEntity> wrapper = Wrappers.lambdaQuery();
+        if (filter.requestId() != null) {
+            wrapper.eq(ApiRequestLogEntity::getId, filter.requestId());
+        }
+        String ip = text(filter.ip());
+        if (ip != null) {
+            wrapper.eq(ApiRequestLogEntity::getClientIp, ip);
+        }
+        String path = text(filter.path());
+        if (path != null) {
+            wrapper.like(ApiRequestLogEntity::getPath, path);
+        }
+        String token = text(filter.token());
+        if (token != null) {
+            wrapper.eq(ApiRequestLogEntity::getTokenFingerprint, crypto.digests().sha256Hex(token));
+        }
+        String userId = text(filter.userId());
+        if (userId != null) {
+            wrapper.eq(ApiRequestLogEntity::getUserId, userId);
+        }
+        String adminId = text(filter.adminId());
+        if (adminId != null) {
+            wrapper.eq(ApiRequestLogEntity::getAdminId, adminId);
+        }
+        if (filter.status() != null) {
+            wrapper.eq(ApiRequestLogEntity::getStatus, filter.status());
+        }
+        ZoneId zone = ZoneId.systemDefault();
+        if (filter.from() != null) {
+            wrapper.ge(ApiRequestLogEntity::getOccurredAt, filter.from().atStartOfDay(zone).toInstant());
+        }
+        if (filter.to() != null) {
+            wrapper.lt(ApiRequestLogEntity::getOccurredAt,
+                    filter.to().plusDays(1).atStartOfDay(zone).toInstant());
+        }
+        return wrapper;
+    }
+
+    private static LambdaQueryWrapper<ApiRequestLogEntity> applySort(
+            LambdaQueryWrapper<ApiRequestLogEntity> wrapper, String sort) {
+        return switch (sort) {
+            case "time" -> wrapper.orderByDesc(
+                    ApiRequestLogEntity::getOccurredAt, ApiRequestLogEntity::getId);
+            case "duration" -> wrapper.orderByDesc(
+                    ApiRequestLogEntity::getDurationMs, ApiRequestLogEntity::getId);
+            default -> wrapper.orderByDesc(ApiRequestLogEntity::getId);
+        };
+    }
+
+    private static ApiRequestLogItem toItem(ApiRequestLogEntity entity) {
+        return new ApiRequestLogItem(
+                entity.getId(),
+                entity.getOccurredAt(),
+                entity.getMethod(),
+                entity.getPath(),
+                entity.getRequestBody(),
+                entity.getStatus(),
+                entity.getResponseBody(),
+                entity.getDurationMs(),
+                entity.getUserId(),
+                entity.getAdminId(),
+                entity.getClientIp(),
+                entity.getCountry(),
+                entity.getProvince(),
+                entity.getCity(),
+                entity.getIsp());
+    }
+
+    private static String csv(Object value) {
+        if (value == null) {
+            return "\"\"";
+        }
+        String text = String.valueOf(value);
+        if (!text.isEmpty() && "=+-@\t\r".indexOf(text.charAt(0)) >= 0) {
+            text = "'" + text;
+        }
+        return "\"" + text.replace("\"", "\"\"") + "\"";
+    }
+
+    private static String text(String value) {
+        return value == null || value.isBlank() ? null : value.strip();
     }
 
     private Instant rangeStart(String range, LocalDate today, ZoneId zone) {
