@@ -15,6 +15,7 @@ import cn.tolim.brainid.protocol.oauth2.audit.ProtocolAuditSink;
 import cn.tolim.brainid.protocol.oauth2.audit.ProtocolAuthenticationFailureEvent;
 import cn.tolim.brainid.protocol.oauth2.client.ClientConsentService;
 import cn.tolim.brainid.protocol.oauth2.client.ClientRegisteredClientRepository;
+import cn.tolim.brainid.protocol.oauth2.consent.ConsentPageConfiguration;
 import cn.tolim.brainid.protocol.oauth2.jwt.CryptoJwkSource;
 import cn.tolim.brainid.protocol.oauth2.jwt.CryptoJwtEncoder;
 import cn.tolim.brainid.protocol.oauth2.oidc.OidcClaimsProvider;
@@ -61,7 +62,7 @@ import org.springframework.security.oauth2.server.authorization.token.OAuth2Toke
 import tools.jackson.databind.json.JsonMapper;
 
 @Configuration(proxyBeanMethods = false)
-@Import(OAuth2SecurityConfiguration.class)
+@Import({OAuth2SecurityConfiguration.class, OAuth2WebConfiguration.class, ConsentPageConfiguration.class})
 @EnableConfigurationProperties(OAuth2ProtocolProperties.class)
 public class OAuth2ProtocolConfiguration {
 
