@@ -1,13 +1,13 @@
-import { i18n } from "../../../../i18n";
-import { formatPercent } from "../model";
+import { i18n } from "../../i18n";
 
 interface GaugeCardProps {
   caption?: string;
+  displayValue: string;
   percent: number;
   title: string;
 }
 
-export function GaugeCard({ caption, percent, title }: Readonly<GaugeCardProps>) {
+export function GaugeCard({ caption, displayValue, percent, title }: Readonly<GaugeCardProps>) {
   const clamped = Math.min(Math.max(percent, 0), 100);
   const angle = -90 + (clamped / 100) * 180;
 
@@ -15,7 +15,7 @@ export function GaugeCard({ caption, percent, title }: Readonly<GaugeCardProps>)
     <section className="flex flex-col rounded-xl border border-border bg-card p-5 text-card-foreground shadow-sm">
       <p className="text-sm text-muted-foreground">{title}</p>
       <div className="mx-auto mt-2 w-full max-w-52">
-        <svg aria-label={`${title} ${formatPercent(clamped)}`} role="img" viewBox="0 0 200 124">
+        <svg aria-label={`${title} ${displayValue}`} role="img" viewBox="0 0 200 124">
           <path
             d="M20 100 A80 80 0 0 1 180 100"
             fill="none"
@@ -50,13 +50,15 @@ export function GaugeCard({ caption, percent, title }: Readonly<GaugeCardProps>)
             x="100"
             y="88"
           >
-            {formatPercent(clamped)}
+            {displayValue}
           </text>
         </svg>
       </div>
-      <p className="mt-1 text-center text-xs text-muted-foreground">
-        {caption ?? i18n.t("console.host.gauge.current")}
-      </p>
+      {caption ? (
+        <p className="mt-1 text-center text-xs text-muted-foreground">{caption}</p>
+      ) : (
+        <span className="sr-only">{i18n.t("console.common.liveUsage")}</span>
+      )}
     </section>
   );
 }

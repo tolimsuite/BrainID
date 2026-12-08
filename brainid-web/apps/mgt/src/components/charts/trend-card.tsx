@@ -1,14 +1,15 @@
-import { Panel } from "../../../../components/charts/panel";
-import { PanelEmpty } from "../../../../components/charts/panel-empty";
-import { i18n } from "../../../../i18n";
+import type { ReactNode } from "react";
+
 import { LineChart } from "./line-chart";
 import type { LineSeries } from "./line-chart";
-import type { ReactNode } from "react";
+import { Panel } from "./panel";
+import { PanelEmpty } from "./panel-empty";
 
 interface TrendCardProps {
   action?: ReactNode;
   className?: string;
   description: string;
+  emptyMessage: string;
   formatY?: (value: number) => string;
   labels: string[];
   max: number;
@@ -20,6 +21,7 @@ export function TrendCard({
   action,
   className,
   description,
+  emptyMessage,
   formatY,
   labels,
   max,
@@ -29,7 +31,7 @@ export function TrendCard({
   return (
     <Panel action={action} className={className} description={description} title={title}>
       {labels.length === 0 ? (
-        <PanelEmpty message={i18n.t("console.host.trends.empty")} />
+        <PanelEmpty message={emptyMessage} />
       ) : (
         <LineChart formatY={formatY} labels={labels} max={max} series={series} />
       )}

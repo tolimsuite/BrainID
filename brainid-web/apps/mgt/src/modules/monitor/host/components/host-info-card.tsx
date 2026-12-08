@@ -2,7 +2,7 @@ import type { HostHardwareInfo, HostJvmMetrics } from "@brainid/api-client";
 
 import { Panel } from "../../../../components/charts/panel";
 import { i18n } from "../../../../i18n";
-import { formatBytes, formatDateTime, formatPercent, toNumber } from "../model";
+import { formatBytes, formatDateTime, formatPercent, toNumber } from "../../../../lib/format";
 
 interface HostInfoCardProps {
   className?: string;

@@ -3,6 +3,7 @@ package cn.tolim.brainid.mgt;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.header;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
@@ -88,6 +89,9 @@ class MgtApplicationTest {
 
     @Autowired
     private JsonMapper jsonMapper;
+
+    @Autowired
+    private org.springframework.data.redis.core.StringRedisTemplate redisTemplate;
 
     private MockMvc mockMvc;
     private long accountId;
@@ -212,6 +216,141 @@ class MgtApplicationTest {
                 .andExpect(jsonPath("$.host.hostname").isNotEmpty())
                 .andExpect(jsonPath("$.cpu.totalPercent").isNumber())
                 .andExpect(jsonPath("$.trend").isArray());
+    }
+
+    @Test
+    void returnsTheRedisMonitorOverviewForAnAuthenticatedSession() throws Exception {
+        MvcResult login = this.mockMvc.perform(post(ApiVersion.path("auth/sessions"))
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(loginBody()))
+                .andExpect(status().isCreated())
+                .andReturn();
+        Map<String, Object> session = session(login);
+        String tokenName = (String) session.get("tokenName");
+        String tokenValue = (String) session.get("tokenValue");
+
+        this.mockMvc.perform(get(ApiVersion.path("mgt/monitor/redis"))
+                        .header(tokenName, tokenValue))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.connectedClients").isNumber())
+                .andExpect(jsonPath("$.maxClients").isNumber())
+                .andExpect(jsonPath("$.usedMemory").isNotEmpty())
+                .andExpect(jsonPath("$.commands").isArray())
+                .andExpect(jsonPath("$.trend").isArray());
+    }
+
+    @Test
+    void listsAndReadsRedisKeys() throws Exception {
+        this.redisTemplate.opsForValue().set("board:test:key", "hello");
+
+        MvcResult login = this.mockMvc.perform(post(ApiVersion.path("auth/sessions"))
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(loginBody()))
+                .andExpect(status().isCreated())
+                .andReturn();
+        Map<String, Object> session = session(login);
+        String tokenName = (String) session.get("tokenName");
+        String tokenValue = (String) session.get("tokenValue");
+
+        this.mockMvc.perform(get(ApiVersion.path("mgt/monitor/redis/keys"))
+                        .header(tokenName, tokenValue)
+                        .queryParam("pattern", "board:test:*")
+                        .queryParam("count", "10"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.keys[0].name").value("board:test:key"))
+                .andExpect(jsonPath("$.keys[0].type").value("string"));
+
+        this.mockMvc.perform(get(ApiVersion.path("mgt/monitor/redis/keys/value"))
+                        .header(tokenName, tokenValue)
+                        .queryParam("key", "board:test:key"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.type").value("string"))
+                .andExpect(jsonPath("$.value").value("hello"));
+    }
+
+    @Test
+    void createsUpdatesAndDeletesRedisKeys() throws Exception {
+        MvcResult login = this.mockMvc.perform(post(ApiVersion.path("auth/sessions"))
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(loginBody()))
+                .andExpect(status().isCreated())
+                .andReturn();
+        Map<String, Object> session = session(login);
+        String tokenName = (String) session.get("tokenName");
+        String tokenValue = (String) session.get("tokenValue");
+
+        this.mockMvc.perform(post(ApiVersion.path("mgt/monitor/redis/keys"))
+                        .header(tokenName, tokenValue)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(this.jsonMapper.writeValueAsString(Map.of(
+                                "key", "board:test:crud", "value", "v1", "ttlSeconds", 120))))
+                .andExpect(status().isNoContent());
+
+        this.mockMvc.perform(get(ApiVersion.path("mgt/monitor/redis/keys"))
+                        .header(tokenName, tokenValue)
+                        .queryParam("pattern", "board:test:crud")
+                        .queryParam("exact", "true"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.keys[0].name").value("board:test:crud"))
+                .andExpect(jsonPath("$.keys[0].type").value("string"));
+
+        this.mockMvc.perform(put(ApiVersion.path("mgt/monitor/redis/keys/value"))
+                        .header(tokenName, tokenValue)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(this.jsonMapper.writeValueAsString(Map.of(
+                                "key", "board:test:crud", "value", "v2"))))
+                .andExpect(status().isNoContent());
+
+        this.mockMvc.perform(get(ApiVersion.path("mgt/monitor/redis/keys/value"))
+                        .header(tokenName, tokenValue)
+                        .queryParam("key", "board:test:crud"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.value").value("v2"));
+
+        this.mockMvc.perform(put(ApiVersion.path("mgt/monitor/redis/keys/ttl"))
+                        .header(tokenName, tokenValue)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(this.jsonMapper.writeValueAsString(Map.of(
+                                "key", "board:test:crud", "ttlSeconds", -1))))
+                .andExpect(status().isNoContent());
+
+        this.mockMvc.perform(delete(ApiVersion.path("mgt/monitor/redis/keys"))
+                        .header(tokenName, tokenValue)
+                        .queryParam("key", "board:test:crud"))
+                .andExpect(status().isNoContent());
+
+        this.mockMvc.perform(get(ApiVersion.path("mgt/monitor/redis/keys/value"))
+                        .header(tokenName, tokenValue)
+                        .queryParam("key", "board:test:crud"))
+                .andExpect(status().isNotFound());
+
+        this.redisTemplate.opsForValue().set("board:test:batch1", "a");
+        this.redisTemplate.opsForValue().set("board:test:batch2", "b");
+        this.mockMvc.perform(post(ApiVersion.path("mgt/monitor/redis/keys/delete"))
+                        .header(tokenName, tokenValue)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(this.jsonMapper.writeValueAsString(Map.of(
+                                "keys", java.util.List.of("board:test:batch1", "board:test:batch2")))))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.deleted").value(2));
+    }
+
+    @Test
+    void rejectsAnonymousRedisKeyRequests() throws Exception {
+        this.mockMvc.perform(get(ApiVersion.path("mgt/monitor/redis/keys")))
+                .andExpect(status().isUnauthorized())
+                .andExpect(jsonPath("$.code").value(SessionErrorCodes.LOGIN_REQUIRED));
+        this.mockMvc.perform(get(ApiVersion.path("mgt/monitor/redis/keys/value"))
+                        .queryParam("key", "board:test:key"))
+                .andExpect(status().isUnauthorized())
+                .andExpect(jsonPath("$.code").value(SessionErrorCodes.LOGIN_REQUIRED));
+    }
+
+    @Test
+    void rejectsAnonymousRedisMonitorRequests() throws Exception {
+        this.mockMvc.perform(get(ApiVersion.path("mgt/monitor/redis")))
+                .andExpect(status().isUnauthorized())
+                .andExpect(jsonPath("$.code").value(SessionErrorCodes.LOGIN_REQUIRED));
     }
 
     @Test

@@ -8,6 +8,14 @@ export const zhCN = {
     switch: "切换语言"
   },
   console: {
+    common: {
+      units: {
+        days: "天",
+        hours: "小时",
+        minutes: "分钟"
+      },
+      liveUsage: "实时使用率"
+    },
     brandSubtitle: "统一身份与访问控制",
     breadcrumb: "访问控制",
     nav: {
@@ -236,11 +244,6 @@ export const zhCN = {
       gauge: {
         current: "实时使用率"
       },
-      units: {
-        days: "天",
-        hours: "小时",
-        minutes: "分钟"
-      },
       cpu: {
         title: "CPU",
         summary: "用户 {user} · 系统 {system} · 等待 {wait} · 进程 {process}"
@@ -297,6 +300,155 @@ export const zhCN = {
         network: "进出流量",
         inbound: "入站",
         outbound: "出站"
+      }
+    },
+    redis: {
+      title: "Redis 看板",
+      loading: "正在加载 Redis 数据",
+      error: "Redis 数据加载失败，请稍后重试。",
+      retry: "重试",
+      metrics: {
+        uptime: "启动时间",
+        keys: "键值总数",
+        hits: "命中次数",
+        peakMemory: "内存峰值",
+        datasetPercent: "数据内存占比",
+        totalConnections: "累计连接数"
+      },
+      memory: {
+        title: "内存",
+        unlimited: "内存·未限制",
+        caption: "总可用内存 {total}",
+        captionLimited: "已用 {used} / 最大 {max}"
+      },
+      frag: {
+        title: "碎片率",
+        caption: "已用 {used} · 峰值 {peak} · RSS {rss}"
+      },
+      hitRate: {
+        title: "命中率",
+        caption: "累计查询 {lookups} · 命中 {hits}"
+      },
+      connections: {
+        title: "连接数",
+        caption: "最大连接数 {max}"
+      },
+      commands: {
+        title: "命令统计",
+        description: "按调用次数",
+        center: "调用",
+        total: "总调用次数 {count}",
+        empty: "暂无命令数据",
+        other: "其他"
+      },
+      trends: {
+        empty: "暂无采样数据",
+        hours: "近 3 小时",
+        qps: "平均 QPS",
+        lookups: "查找次数",
+        network: "进出流量",
+        inbound: "入站",
+        outbound: "出站"
+      }
+    },
+    redisKeys: {
+      title: "Redis 键值",
+      properties: {
+        title: "Redis 属性",
+        refresh: "刷新",
+        version: "版本",
+        role: "角色",
+        mode: "运行模式",
+        uptime: "启动时间",
+        keys: "键值总数",
+        hits: "命中次数",
+        misses: "未命中次数",
+        expired: "累计过期键",
+        usedMemory: "已用内存",
+        peakMemory: "内存峰值",
+        maxMemory: "最大内存",
+        unlimited: "未限制",
+        fragmentation: "碎片率",
+        policy: "内存策略",
+        clients: "连接数",
+        rdb: "RDB",
+        aof: "AOF",
+        aofOn: "开启",
+        aofOff: "关闭",
+        aofStatus: "{state} · 上次写入 {status}"
+      },
+      warning: "错误修改 Redis 键值有造成系统不可用的风险，请只在十分必要时再进行修改操作",
+      search: {
+        label: "搜索键值",
+        fuzzyPlaceholder: "手输：模糊搜索",
+        exactPlaceholder: "手输：精确键名",
+        submit: "查询",
+        add: "添加",
+        batchDelete: "批量删除",
+        toExact: "切换为精确搜索",
+        toFuzzy: "切换为模糊搜索"
+      },
+      columns: {
+        select: "选择",
+        key: "键",
+        type: "类型",
+        value: "值",
+        ttl: "TTL（秒）",
+        actions: "操作"
+      },
+      load: "点击加载",
+      loadingValue: "加载中…",
+      actions: {
+        query: "查询",
+        editValue: "修改值",
+        editTtl: "修改TTL",
+        delete: "删除"
+      },
+      ttl: {
+        permanent: "永久",
+        missing: "已过期"
+      },
+      types: {
+        string: "字符串",
+        hash: "哈希",
+        list: "列表",
+        set: "集合",
+        zset: "有序集合",
+        none: "不存在",
+        other: "其他"
+      },
+      loading: "正在查询…",
+      error: "键值查询失败，请稍后重试。",
+      empty: "没有匹配的键，试试调整匹配模式。",
+      loadMore: "加载更多",
+      resultCount: "共 {count} 个键",
+      dialogs: {
+        addTitle: "添加键值",
+        valueTitle: "修改值",
+        ttlTitle: "修改 TTL",
+        deleteTitle: "删除键",
+        batchDeleteTitle: "批量删除",
+        keyLabel: "键名",
+        keyPlaceholder: "输入键名",
+        valueLabel: "值",
+        valuePlaceholder: "输入字符串值",
+        ttlLabel: "TTL（秒，留空或 -1 为永久）",
+        ttlPlaceholder: "例如 3600",
+        keyRequired: "请输入键名",
+        ttlInvalid: "请输入有效的 TTL 秒数",
+        deleteMessage: "确定删除键「{key}」吗？该操作不可恢复。",
+        batchDeleteMessage: "确定删除选中的 {count} 个键吗？该操作不可恢复。",
+        confirm: "确定",
+        cancel: "取消",
+        emptyValue: "（空值）"
+      },
+      messages: {
+        created: "键已创建",
+        valueUpdated: "值已更新",
+        ttlUpdated: "TTL 已更新",
+        deleted: "键已删除",
+        batchDeleted: "已删除 {count} 个键",
+        failure: "操作失败，请稍后重试。"
       }
     },
     placeholder: {

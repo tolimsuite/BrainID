@@ -4,12 +4,12 @@ import { MgtPage } from "../../../components/mgt-page";
 import { RefreshInterval } from "../../../components/refresh-interval";
 import { useLocale } from "../../../hooks/use-locale";
 import { i18n } from "../../../i18n";
-import { GaugeCard } from "./components/gauge-card";
+import { GaugeCard } from "../../../components/charts/gauge-card";
 import { HostError } from "./components/host-error";
 import { HostInfoCard } from "./components/host-info-card";
 import { HostSkeleton } from "./components/host-skeleton";
-import { MetricTile } from "./components/metric-tile";
-import { TrendCard } from "./components/trend-card";
+import { MetricTile } from "../../../components/charts/metric-tile";
+import { TrendCard } from "../../../components/charts/trend-card";
 import { useHostMonitor } from "./hooks/use-host-monitor";
 import {
   formatBytes,
@@ -17,10 +17,10 @@ import {
   formatRate,
   formatRatePair,
   formatUptime,
-  heapPercent,
   toNumber,
   trendTimeLabels
-} from "./model";
+} from "../../../lib/format";
+import { heapPercent } from "./model";
 
 export function HostBoardPage() {
   useLocale();
@@ -81,6 +81,7 @@ export function HostBoardPage() {
                 wait: formatPercent(data.cpu.waitPercent),
                 process: formatPercent(data.cpu.processPercent)
               })}
+              displayValue={formatPercent(data.cpu.totalPercent)}
               percent={data.cpu.totalPercent}
               title={i18n.t("console.host.cpu.title")}
             />
@@ -89,6 +90,7 @@ export function HostBoardPage() {
                 used: formatBytes(toNumber(data.memory.total) - toNumber(data.memory.available)),
                 total: formatBytes(toNumber(data.memory.total))
               })}
+              displayValue={formatPercent(data.memory.usedPercent)}
               percent={data.memory.usedPercent}
               title={i18n.t("console.host.memory.title")}
             />
@@ -102,6 +104,7 @@ export function HostBoardPage() {
                 used: formatBytes(toNumber(data.disk.total) - toNumber(data.disk.usable)),
                 total: formatBytes(toNumber(data.disk.total))
               })}
+              displayValue={formatPercent(data.disk.usedPercent)}
               percent={data.disk.usedPercent}
               title={i18n.t("console.host.disk.title")}
             />
@@ -110,6 +113,7 @@ export function HostBoardPage() {
                 used: formatBytes(toNumber(data.jvm.heapUsed)),
                 max: formatBytes(toNumber(data.jvm.heapMax))
               })}
+              displayValue={formatPercent(heapPercent(toNumber(data.jvm.heapUsed), toNumber(data.jvm.heapMax)))}
               percent={heapPercent(toNumber(data.jvm.heapUsed), toNumber(data.jvm.heapMax))}
               title={i18n.t("console.host.jvmHeap.title")}
             />
@@ -118,6 +122,7 @@ export function HostBoardPage() {
           <div className="grid gap-4 lg:grid-cols-3">
             <TrendCard
               description={i18n.t("console.host.trends.minutes")}
+              emptyMessage={i18n.t("console.host.trends.empty")}
               labels={labels}
               max={100}
               series={[
@@ -127,6 +132,7 @@ export function HostBoardPage() {
             />
             <TrendCard
               description={i18n.t("console.host.trends.minutes")}
+              emptyMessage={i18n.t("console.host.trends.empty")}
               labels={labels}
               max={100}
               series={[
@@ -151,6 +157,7 @@ export function HostBoardPage() {
                 </div>
               }
               description={i18n.t("console.host.trends.minutes")}
+              emptyMessage={i18n.t("console.host.trends.empty")}
               formatY={(value) => formatRate(value)}
               labels={labels}
               max={Math.max(...data.trend.map((point) => point.networkInBytesPerSecond), ...data.trend.map((point) => point.networkOutBytesPerSecond), 1)}
