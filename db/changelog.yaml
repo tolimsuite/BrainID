@@ -45,6 +45,12 @@ databaseChangeLog:
       file: changes/tenant/003-org-unit-members.yaml
       relativeToChangelogFile: true
   - include:
+      file: changes/tenant/004-tenant-integrations.yaml
+      relativeToChangelogFile: true
+  - include:
+      file: changes/tenant/005-tenant-data-sources.yaml
+      relativeToChangelogFile: true
+  - include:
       file: changes/scim/001-scim.yaml
       relativeToChangelogFile: true
   - include:
@@ -52,4 +58,7 @@ databaseChangeLog:
       relativeToChangelogFile: true
   - include:
       file: changes/monitor/002-api-request-details.yaml
+      relativeToChangelogFile: true
+  - include:
+      file: changes/platform/001-login-settings.yaml
       relativeToChangelogFile: true

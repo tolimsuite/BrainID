@@ -1,7 +1,7 @@
 import type { TenantSummary } from "@brainid/api-client";
 import { useEffect, useState } from "react";
 
-import { tenantsApi } from "../../../../lib/tenants";
+import { tenantsApi } from "../lib/tenants";
 
 export function useTenantOptions(): { loaded: boolean; tenants: TenantSummary[] } {
   const [tenants, setTenants] = useState<TenantSummary[]>([]);

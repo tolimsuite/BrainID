@@ -1,4 +1,4 @@
-import { Button } from "@brainid/share-ui";
+import { Button, Select } from "@brainid/share-ui";
 
 import { i18n } from "../i18n";
 
@@ -31,19 +31,16 @@ export function Pagination({
         })}
       </span>
       <div className="flex flex-wrap items-center gap-2">
-        <select
-          aria-label={i18n.t("console.common.pagination.sizeLabel")}
-          className="h-8 rounded-md border border-input bg-transparent px-2 text-xs shadow-xs outline-none focus-visible:ring-3 focus-visible:ring-ring/50 dark:bg-input/30"
-          name="size"
-          value={size}
-          onChange={(event) => onSize(Number(event.target.value))}
-        >
-          {PAGE_SIZES.map((option) => (
-            <option key={option} value={option}>
-              {i18n.t("console.common.pagination.size", { size: option })}
-            </option>
-          ))}
-        </select>
+        <Select
+          ariaLabel={i18n.t("console.common.pagination.sizeLabel")}
+          className="h-8 w-32 text-xs"
+          value={String(size)}
+          onValueChange={(value) => onSize(Number(value))}
+          options={PAGE_SIZES.map((option) => ({
+            value: String(option),
+            label: i18n.t("console.common.pagination.size", { size: option })
+          }))}
+        />
         <Button
           disabled={loading || page <= 1}
           size="sm"

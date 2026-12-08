@@ -594,6 +594,28 @@ class MgtApplicationTest {
                 .andExpect(jsonPath("$.branding.title").value("Tenant Login"))
                 .andExpect(jsonPath("$.quota.maxMembers").value(10));
 
+        this.mockMvc.perform(put(ApiVersion.path("mgt/tenants/" + tenantId + "/integrations/feishu/login"))
+                        .header(tokenName, tokenValue)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(this.jsonMapper.writeValueAsString(Map.of(
+                                "appId", "cli_test",
+                                "secret", "feishu-secret",
+                                "config", Map.of("redirectUri", "https://example.com/callback"),
+                                "enabled", true))))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.provider").value("feishu"))
+                .andExpect(jsonPath("$.purpose").value("login"))
+                .andExpect(jsonPath("$.hasSecret").value(true))
+                .andExpect(jsonPath("$.appId").value("cli_test"));
+
+        MvcResult integrations = this.mockMvc.perform(
+                        get(ApiVersion.path("mgt/tenants/" + tenantId + "/integrations"))
+                                .header(tokenName, tokenValue))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$[0].hasSecret").value(true))
+                .andReturn();
+        assertThat(integrations.getResponse().getContentAsString()).doesNotContain("feishu-secret");
+
         this.mockMvc.perform(post(ApiVersion.path("auth/sessions"))
                         .contentType(MediaType.APPLICATION_JSON)
                         .content(loginBody(tenantCode)))

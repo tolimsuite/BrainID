@@ -1,4 +1,4 @@
-import { Button } from "@brainid/share-ui";
+import { Button, Select } from "@brainid/share-ui";
 import { useNavigate } from "@tanstack/react-router";
 import { useState } from "react";
 
@@ -8,11 +8,12 @@ import { useLocale } from "../../../hooks/use-locale";
 import { i18n } from "../../../i18n";
 import { BasicPanel } from "./components/basic-panel";
 import { BrandingPanel } from "./components/branding-panel";
+import { ThirdPartyIntegrations } from "../../../components/third-party-integrations";
 import { MembersPanel } from "./components/members-panel";
 import { useTenantConfig } from "./hooks/use-tenant-config";
-import { useTenantOptions } from "./hooks/use-tenant-options";
+import { useTenantOptions } from "../../../hooks/use-tenant-options";
 
-const TABS = ["basic", "branding", "members"] as const;
+const TABS = ["basic", "branding", "integrations", "members"] as const;
 type Tab = (typeof TABS)[number];
 
 export function TenantConfigPage({ tenantId }: Readonly<{ tenantId: string | null }>) {
@@ -26,23 +27,18 @@ export function TenantConfigPage({ tenantId }: Readonly<{ tenantId: string | nul
 
   const selector =
     tenants.length > 0 ? (
-      <select
-        aria-label={i18n.t("console.tenantConfig.tenantLabel")}
-        className="h-9 max-w-72 rounded-md border border-input bg-transparent px-2.5 text-sm shadow-xs outline-none focus-visible:ring-3 focus-visible:ring-ring/50 dark:bg-input/30"
+      <Select
+        ariaLabel={i18n.t("console.tenantConfig.tenantLabel")}
+        className="w-72"
         value={effectiveId ?? ""}
-        onChange={(event) =>
-          void navigate({
-            to: "/tenants/config",
-            search: { tenantId: event.target.value }
-          })
+        onValueChange={(value) =>
+          void navigate({ to: "/tenants/config", search: { tenantId: value } })
         }
-      >
-        {tenants.map((tenant) => (
-          <option key={tenant.id} value={tenant.id}>
-            {tenant.code} · {tenant.name}
-          </option>
-        ))}
-      </select>
+        options={tenants.map((tenant) => ({
+          value: tenant.id,
+          label: `${tenant.code} · ${tenant.name}`
+        }))}
+      />
     ) : undefined;
 
   return (
@@ -85,6 +81,7 @@ export function TenantConfigPage({ tenantId }: Readonly<{ tenantId: string | nul
           />
           {tab === "basic" ? <BasicPanel profile={profile} onSaved={reload} /> : null}
           {tab === "branding" ? <BrandingPanel profile={profile} onSaved={reload} /> : null}
+          {tab === "integrations" ? <ThirdPartyIntegrations tenantId={profile.id} /> : null}
           {tab === "members" ? (
             <MembersPanel members={members} tenantId={profile.id} onChanged={reload} />
           ) : null}
