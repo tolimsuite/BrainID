@@ -11,6 +11,7 @@ function createSession(expiresAt = Date.now() + 60_000): BrainIdSession {
   return {
     loginId: "42",
     loginType: "login",
+    loginName: "admin",
     tokenName: "brainid-sso",
     tokenValue: "session-token",
     tokenTimeout: "60",
