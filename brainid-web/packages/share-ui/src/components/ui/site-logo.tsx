@@ -6,7 +6,7 @@ interface SiteLogoProps {
   imageClassName?: string;
   label?: string;
   labelClassName?: string;
-  src?: string;
+  src: string;
 }
 
 function SiteLogo({
@@ -15,7 +15,7 @@ function SiteLogo({
   imageClassName,
   label,
   labelClassName,
-  src = "/ui-assets/BrainID.svg"
+  src
 }: SiteLogoProps) {
   return (
     <span className={cn("inline-flex items-center gap-2.5", className)}>

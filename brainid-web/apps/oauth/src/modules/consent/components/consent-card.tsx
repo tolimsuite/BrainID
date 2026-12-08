@@ -2,6 +2,7 @@ import { Button } from "@brainid/share-ui";
 import type { ConsentContextResponse } from "@brainid/share-authentication";
 
 import { i18n } from "../../../i18n";
+import { brainIdLogo } from "../../../lib/assets";
 import { apiUrl } from "../../../lib/api";
 
 interface ConsentCardProps {
@@ -49,7 +50,7 @@ export function ConsentCard({
               </div>
               <ExchangeIcon className="mt-3 size-9 shrink-0 text-muted-foreground/60" />
               <div className="flex w-28 flex-col items-center gap-2">
-                <img alt="" className="size-12" src="/ui-assets/BrainID.svg" />
+                <img alt="" className="size-12" src={brainIdLogo} />
                 <span className="w-full truncate text-center text-sm font-medium">
                   {i18n.t("app.title")}
                 </span>

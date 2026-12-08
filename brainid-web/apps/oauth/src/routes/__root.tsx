@@ -6,6 +6,7 @@ import { LocaleToggle } from "../components/locale-toggle";
 import { NavigationProgress } from "../components/navigation-progress";
 import { useDocumentTitle } from "../hooks/use-document-title";
 import { useInitialLocale } from "../hooks/use-initial-locale";
+import { brainIdLogo } from "../lib/assets";
 import { i18n } from "../i18n";
 import "../styles/styles.scss";
 
@@ -32,6 +33,7 @@ function RootComponent() {
               alt={i18n.t("app.title")}
               label={i18n.t("app.title")}
               labelClassName="text-xl"
+              src={brainIdLogo}
             />
           </div>
           <NavigationProgress />
