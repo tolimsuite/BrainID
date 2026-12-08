@@ -451,6 +451,76 @@ export const zhCN = {
         failure: "操作失败，请稍后重试。"
       }
     },
+    apiRequests: {
+      title: "API 请求看板",
+      loading: "正在加载 API 请求数据",
+      error: "API 请求数据加载失败，请稍后重试。",
+      retry: "重试",
+      units: {
+        requests: "次",
+        seconds: "秒",
+        millis: "毫秒",
+        count: "个"
+      },
+      metrics: {
+        today: "今日请求",
+        month: "本月请求",
+        total: "总计请求",
+        totalDuration: "总耗时",
+        averageDuration: "平均耗时",
+        slow: "慢请求"
+      },
+      ranges: {
+        label: "时间范围",
+        today: "今天",
+        "7d": "近7天",
+        "30d": "近30天",
+        "1y": "近1年",
+        all: "全部"
+      },
+      map: {
+        title: "访问来源",
+        scopeLabel: "地图范围",
+        china: "国内地图",
+        world: "全球地图",
+        ariaLabel: "API 请求来源地图",
+        southSea: "南海诸岛"
+      },
+      ranking: {
+        provinceTitle: "省排行榜",
+        countryTitle: "国家排行榜",
+        description: "按请求次数排序",
+        empty: "暂无请求记录",
+        unlocated: "未定位",
+        overseas: "境外"
+      },
+      trend: {
+        title: "API 访问走势图",
+        empty: "暂无请求记录",
+        descriptions: {
+          hour: "按小时统计请求量",
+          day: "按天统计请求量",
+          month: "按月统计请求量"
+        }
+      },
+      topPaths: {
+        title: "高频调用 top 10",
+        description: "按请求次数排序",
+        empty: "暂无接口调用"
+      },
+      duration: {
+        title: "耗时分布对比",
+        description: "按请求耗时统计",
+        center: "请求",
+        empty: "暂无耗时数据",
+        buckets: {
+          lt100: "<100ms",
+          "100to500": "100–500ms",
+          "500to1000": "500–1000ms",
+          gte1000: "≥1000ms"
+        }
+      }
+    },
     placeholder: {
       title: "功能建设中"
     },

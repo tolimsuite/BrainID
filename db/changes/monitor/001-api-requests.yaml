@@ -1,0 +1,54 @@
+databaseChangeLog:
+  - changeSet:
+      id: monitor-001-api-requests
+      author: brainid
+      changes:
+        - createTable:
+            tableName: brainid_api_requests
+            columns:
+              - column:
+                  name: id
+                  type: bigint
+                  constraints:
+                    primaryKey: true
+                    nullable: false
+              - column:
+                  name: occurred_at
+                  type: timestamptz
+                  constraints:
+                    nullable: false
+              - column:
+                  name: method
+                  type: varchar(16)
+                  constraints:
+                    nullable: false
+              - column:
+                  name: path
+                  type: text
+                  constraints:
+                    nullable: false
+              - column:
+                  name: status
+                  type: int
+                  constraints:
+                    nullable: false
+              - column:
+                  name: duration_ms
+                  type: bigint
+                  constraints:
+                    nullable: false
+              - column:
+                  name: client_ip
+                  type: varchar(64)
+              - column:
+                  name: country
+                  type: varchar(64)
+              - column:
+                  name: province
+                  type: varchar(64)
+        - createIndex:
+            tableName: brainid_api_requests
+            indexName: idx_brainid_api_requests_occurred_at
+            columns:
+              - column:
+                  name: occurred_at

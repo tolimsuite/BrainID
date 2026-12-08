@@ -16,8 +16,10 @@ import cn.tolim.brainid.communal.core.contract.ApiVersion;
 import cn.tolim.brainid.communal.crypto.facade.CryptoFacade;
 import cn.tolim.brainid.communal.test.db.TestPostgres;
 import cn.tolim.brainid.communal.test.redis.TestRedis;
+import cn.tolim.brainid.communal.web.error.WebErrorCodes;
 import cn.tolim.brainid.communal.web.filter.RequestContextFilter;
 import cn.tolim.brainid.communal.web.routing.ApiPrefixFilter;
+import cn.tolim.brainid.mgt.monitor.web.ApiRequestLogFilter;
 import cn.tolim.brainid.core.identity.domain.Account;
 import cn.tolim.brainid.core.identity.domain.LoginName;
 import cn.tolim.brainid.core.identity.repository.LocalIdentityRepository;
@@ -82,6 +84,9 @@ class MgtApplicationTest {
     private ApiPrefixFilter apiPrefixFilter;
 
     @Autowired
+    private ApiRequestLogFilter apiRequestLogFilter;
+
+    @Autowired
     private LocalIdentityRepository accounts;
 
     @Autowired
@@ -100,7 +105,7 @@ class MgtApplicationTest {
     void setUp() {
         this.mockMvc = MockMvcBuilders.webAppContextSetup(this.applicationContext)
                 .addFilters(new SaTokenContextFilterForJakartaServlet(),
-                        this.requestContextFilter, this.apiPrefixFilter)
+                        this.requestContextFilter, this.apiPrefixFilter, this.apiRequestLogFilter)
                 .build();
         Account account = this.accounts.findAccountByLoginName(LoginName.of(LOGIN_NAME))
                 .orElseGet(() -> this.accounts.createAccount(LoginName.of(LOGIN_NAME), "Manager"));
@@ -237,6 +242,60 @@ class MgtApplicationTest {
                 .andExpect(jsonPath("$.usedMemory").isNotEmpty())
                 .andExpect(jsonPath("$.commands").isArray())
                 .andExpect(jsonPath("$.trend").isArray());
+    }
+
+    @Test
+    void returnsTheApiRequestBoardForAnAuthenticatedSession() throws Exception {
+        MvcResult login = this.mockMvc.perform(post(ApiVersion.path("auth/sessions"))
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(loginBody()))
+                .andExpect(status().isCreated())
+                .andReturn();
+        Map<String, Object> session = session(login);
+        String tokenName = (String) session.get("tokenName");
+        String tokenValue = (String) session.get("tokenValue");
+
+        this.mockMvc.perform(get(ApiVersion.path("mgt/dashboard/overview"))
+                        .header(tokenName, tokenValue))
+                .andExpect(status().isOk());
+
+        this.mockMvc.perform(get(ApiVersion.path("mgt/monitor/api-requests"))
+                        .header(tokenName, tokenValue)
+                        .queryParam("range", "7d"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.todayRequests").isNotEmpty())
+                .andExpect(jsonPath("$.monthRequests").isNotEmpty())
+                .andExpect(jsonPath("$.totalRequests").isNotEmpty())
+                .andExpect(jsonPath("$.granularity").value("day"))
+                .andExpect(jsonPath("$.trend.length()").value(7))
+                .andExpect(jsonPath("$.durationBuckets.length()").value(4))
+                .andExpect(jsonPath("$.topPaths[?(@.path == '" + ApiVersion.path("mgt/dashboard/overview")
+                        + "')].requests").isNotEmpty());
+    }
+
+    @Test
+    void rejectsUnknownApiRequestBoardRanges() throws Exception {
+        MvcResult login = this.mockMvc.perform(post(ApiVersion.path("auth/sessions"))
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(loginBody()))
+                .andExpect(status().isCreated())
+                .andReturn();
+        Map<String, Object> session = session(login);
+        String tokenName = (String) session.get("tokenName");
+        String tokenValue = (String) session.get("tokenValue");
+
+        this.mockMvc.perform(get(ApiVersion.path("mgt/monitor/api-requests"))
+                        .header(tokenName, tokenValue)
+                        .queryParam("range", "quarter"))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.code").value(WebErrorCodes.INVALID_REQUEST));
+    }
+
+    @Test
+    void rejectsAnonymousApiRequestBoardRequests() throws Exception {
+        this.mockMvc.perform(get(ApiVersion.path("mgt/monitor/api-requests")))
+                .andExpect(status().isUnauthorized())
+                .andExpect(jsonPath("$.code").value(SessionErrorCodes.LOGIN_REQUIRED));
     }
 
     @Test
@@ -380,7 +439,7 @@ class MgtApplicationTest {
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("{\"loginName\":\"a\",\"password\":\"" + PASSWORD + "\"}"))
                 .andExpect(status().isBadRequest())
-                .andExpect(jsonPath("$.code").value("INVALID_REQUEST"));
+                .andExpect(jsonPath("$.code").value(WebErrorCodes.INVALID_REQUEST));
     }
 
     @SuppressWarnings("unchecked")

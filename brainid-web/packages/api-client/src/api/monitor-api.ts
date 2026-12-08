@@ -22,6 +22,8 @@ import { DUMMY_BASE_URL, assertParamExists, setApiKeyToObject, setBasicAuthToObj
 // @ts-ignore
 import { BASE_PATH, COLLECTION_FORMATS, type RequestArgs, BaseAPI, RequiredError, operationServerMap } from '../base';
 // @ts-ignore
+import type { ApiRequestOverviewResponse } from '../models';
+// @ts-ignore
 import type { HostOverviewResponse } from '../models';
 // @ts-ignore
 import type { ProblemDetail } from '../models';
@@ -156,6 +158,44 @@ export const MonitorApiAxiosParamCreator = function (configuration?: Configurati
             let headersFromBaseOptions = baseOptions && baseOptions.headers ? baseOptions.headers : {};
             localVarRequestOptions.headers = {...localVarHeaderParameter, ...headersFromBaseOptions, ...options.headers};
             localVarRequestOptions.data = serializeDataIfNeeded(redisKeyDeleteRequest, localVarRequestOptions, configuration)
+
+            return {
+                url: toPathString(localVarUrlObj),
+                options: localVarRequestOptions,
+            };
+        },
+        /**
+         *
+         * @summary Read the api request board overview
+         * @param {GetApiRequestOverviewRangeEnum} [range]
+         * @param {*} [options] Override http request option.
+         * @throws {RequiredError}
+         */
+        getApiRequestOverview: async (range?: GetApiRequestOverviewRangeEnum, options: RawAxiosRequestConfig = {}): Promise<RequestArgs> => {
+            const localVarPath = `/apis/brainid.tolim.cn/0.1.0-alpha.1/mgt/monitor/api-requests`;
+            // use dummy base URL string because the URL constructor only accepts absolute URLs.
+            const localVarUrlObj = new URL(localVarPath, DUMMY_BASE_URL);
+            let baseOptions;
+            if (configuration) {
+                baseOptions = configuration.baseOptions;
+            }
+
+            const localVarRequestOptions = { method: 'GET', ...baseOptions, ...options};
+            const localVarHeaderParameter = {} as any;
+            const localVarQueryParameter = {} as any;
+
+            // authentication sessionToken required
+            await setApiKeyToObject(localVarHeaderParameter, "brainid-sso", configuration)
+
+            if (range !== undefined) {
+                localVarQueryParameter['range'] = range;
+            }
+
+            localVarHeaderParameter['Accept'] = 'application/json,application/problem+json';
+
+            setSearchParams(localVarUrlObj, localVarQueryParameter);
+            let headersFromBaseOptions = baseOptions && baseOptions.headers ? baseOptions.headers : {};
+            localVarRequestOptions.headers = {...localVarHeaderParameter, ...headersFromBaseOptions, ...options.headers};
 
             return {
                 url: toPathString(localVarUrlObj),
@@ -447,6 +487,19 @@ export const MonitorApiFp = function(configuration?: Configuration) {
         },
         /**
          *
+         * @summary Read the api request board overview
+         * @param {GetApiRequestOverviewRangeEnum} [range]
+         * @param {*} [options] Override http request option.
+         * @throws {RequiredError}
+         */
+        async getApiRequestOverview(range?: GetApiRequestOverviewRangeEnum, options?: RawAxiosRequestConfig): Promise<(axios?: AxiosInstance, basePath?: string) => AxiosPromise<ApiRequestOverviewResponse>> {
+            const localVarAxiosArgs = await localVarAxiosParamCreator.getApiRequestOverview(range, options);
+            const localVarOperationServerIndex = configuration?.serverIndex ?? 0;
+            const localVarOperationServerBasePath = operationServerMap['MonitorApi.getApiRequestOverview']?.[localVarOperationServerIndex]?.url;
+            return (axios, basePath) => createRequestFunction(localVarAxiosArgs, globalAxios, BASE_PATH, configuration)(axios, localVarOperationServerBasePath || basePath);
+        },
+        /**
+         *
          * @summary Read the host monitoring overview
          * @param {*} [options] Override http request option.
          * @throws {RequiredError}
@@ -565,6 +618,16 @@ export const MonitorApiFactory = function (configuration?: Configuration, basePa
         },
         /**
          *
+         * @summary Read the api request board overview
+         * @param {MonitorApiGetApiRequestOverviewRequest} requestParameters Request parameters.
+         * @param {*} [options] Override http request option.
+         * @throws {RequiredError}
+         */
+        getApiRequestOverview(requestParameters: MonitorApiGetApiRequestOverviewRequest = {}, options?: RawAxiosRequestConfig): AxiosPromise<ApiRequestOverviewResponse> {
+            return localVarFp.getApiRequestOverview(requestParameters.range, options).then((request) => request(axios, basePath));
+        },
+        /**
+         *
          * @summary Read the host monitoring overview
          * @param {*} [options] Override http request option.
          * @throws {RequiredError}
@@ -646,6 +709,13 @@ export interface MonitorApiDeleteRedisKeysRequest {
 }
 
 /**
+ * Request parameters for getApiRequestOverview operation in MonitorApi.
+ */
+export interface MonitorApiGetApiRequestOverviewRequest {
+    readonly range?: GetApiRequestOverviewRangeEnum
+}
+
+/**
  * Request parameters for getRedisKeyValue operation in MonitorApi.
  */
 export interface MonitorApiGetRedisKeyValueRequest {
@@ -718,6 +788,17 @@ export class MonitorApi extends BaseAPI {
 
     /**
      *
+     * @summary Read the api request board overview
+     * @param {MonitorApiGetApiRequestOverviewRequest} requestParameters Request parameters.
+     * @param {*} [options] Override http request option.
+     * @throws {RequiredError}
+     */
+    public getApiRequestOverview(requestParameters: MonitorApiGetApiRequestOverviewRequest = {}, options?: RawAxiosRequestConfig) {
+        return MonitorApiFp(this.configuration).getApiRequestOverview(requestParameters.range, options).then((request) => request(this.axios, this.basePath));
+    }
+
+    /**
+     *
      * @summary Read the host monitoring overview
      * @param {*} [options] Override http request option.
      * @throws {RequiredError}
@@ -780,3 +861,12 @@ export class MonitorApi extends BaseAPI {
         return MonitorApiFp(this.configuration).updateRedisKeyValue(requestParameters.redisKeyValueUpdateRequest, options).then((request) => request(this.axios, this.basePath));
     }
 }
+
+export const GetApiRequestOverviewRangeEnum = {
+    Today: 'today',
+    _7d: '7d',
+    _30d: '30d',
+    _1y: '1y',
+    All: 'all',
+} as const;
+export type GetApiRequestOverviewRangeEnum = typeof GetApiRequestOverviewRangeEnum[keyof typeof GetApiRequestOverviewRangeEnum];

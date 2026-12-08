@@ -1,8 +1,11 @@
 package cn.tolim.brainid.mgt.monitor.web;
 
+import java.util.Set;
+
 import cn.tolim.brainid.communal.core.error.ValidationException;
 import cn.tolim.brainid.communal.web.error.WebErrorCodes;
 import cn.tolim.brainid.core.security.access.SecurityAccess;
+import cn.tolim.brainid.mgt.monitor.service.ApiRequestLogService;
 import cn.tolim.brainid.mgt.monitor.service.HostMonitorService;
 import cn.tolim.brainid.mgt.monitor.service.RedisMonitorService;
 import jakarta.validation.Valid;
@@ -21,14 +24,22 @@ import org.springframework.web.bind.annotation.RestController;
 @RequestMapping("/monitor")
 public final class MonitorController {
 
+    private static final Set<String> REQUEST_RANGES =
+            Set.of("today", "7d", "30d", "1y", "all");
+
     private final HostMonitorService hostMonitor;
     private final RedisMonitorService redisMonitor;
+    private final ApiRequestLogService apiRequests;
     private final SecurityAccess access;
 
     public MonitorController(
-            HostMonitorService hostMonitor, RedisMonitorService redisMonitor, SecurityAccess access) {
+            HostMonitorService hostMonitor,
+            RedisMonitorService redisMonitor,
+            ApiRequestLogService apiRequests,
+            SecurityAccess access) {
         this.hostMonitor = hostMonitor;
         this.redisMonitor = redisMonitor;
+        this.apiRequests = apiRequests;
         this.access = access;
     }
 
@@ -36,6 +47,17 @@ public final class MonitorController {
     public HostOverviewResponse host() {
         access.requireLoginId();
         return hostMonitor.host();
+    }
+
+    @GetMapping("/api-requests")
+    public ApiRequestOverviewResponse apiRequests(
+            @RequestParam(name = "range", defaultValue = "7d") String range) {
+        access.requireLoginId();
+        if (!REQUEST_RANGES.contains(range)) {
+            throw new ValidationException(
+                    WebErrorCodes.INVALID_REQUEST, "range must be one of today, 7d, 30d, 1y, all");
+        }
+        return apiRequests.overview(range);
     }
 
     @GetMapping("/redis")

@@ -451,6 +451,76 @@ export const enUS = {
         failure: "The operation failed. Try again later."
       }
     },
+    apiRequests: {
+      title: "API requests",
+      loading: "Loading API request data",
+      error: "API request data could not be loaded. Try again later.",
+      retry: "Retry",
+      units: {
+        requests: "req",
+        seconds: "s",
+        millis: "ms",
+        count: "req"
+      },
+      metrics: {
+        today: "Requests today",
+        month: "Requests this month",
+        total: "Total requests",
+        totalDuration: "Total duration",
+        averageDuration: "Average duration",
+        slow: "Slow requests"
+      },
+      ranges: {
+        label: "Time range",
+        today: "Today",
+        "7d": "Last 7 days",
+        "30d": "Last 30 days",
+        "1y": "Last year",
+        all: "All"
+      },
+      map: {
+        title: "Request origins",
+        scopeLabel: "Map scope",
+        china: "China",
+        world: "World",
+        ariaLabel: "API request origin map",
+        southSea: "South China Sea Islands"
+      },
+      ranking: {
+        provinceTitle: "Province ranking",
+        countryTitle: "Country ranking",
+        description: "Ranked by request count",
+        empty: "No requests recorded",
+        unlocated: "Unlocated",
+        overseas: "Overseas"
+      },
+      trend: {
+        title: "API request trend",
+        empty: "No requests recorded",
+        descriptions: {
+          hour: "Requests per hour",
+          day: "Requests per day",
+          month: "Requests per month"
+        }
+      },
+      topPaths: {
+        title: "Top 10 endpoints",
+        description: "Ranked by request count",
+        empty: "No endpoint calls recorded"
+      },
+      duration: {
+        title: "Duration distribution",
+        description: "Requests by response time",
+        center: "requests",
+        empty: "No duration data",
+        buckets: {
+          lt100: "<100ms",
+          "100to500": "100–500ms",
+          "500to1000": "500–1000ms",
+          gte1000: "≥1000ms"
+        }
+      }
+    },
     placeholder: {
       title: "Under construction"
     },

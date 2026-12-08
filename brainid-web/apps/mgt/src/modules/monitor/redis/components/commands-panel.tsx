@@ -3,8 +3,8 @@ import type { RedisCommandCount } from "@brainid/api-client";
 import { Panel } from "../../../../components/charts/panel";
 import { PanelEmpty } from "../../../../components/charts/panel-empty";
 import { i18n } from "../../../../i18n";
+import { DonutChart } from "../../../../components/charts/donut-chart";
 import { commandSlices } from "../model";
-import { DonutChart } from "./donut-chart";
 
 interface CommandsPanelProps {
   className?: string;
