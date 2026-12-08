@@ -1,9 +1,10 @@
 import CryptoJS from "crypto-js";
 import Cookies from "js-cookie";
 
+import { API_PREFIX } from "./api";
+
 const VERIFIER_COOKIE = "brainid.pkce.verifier";
 const STATE_COOKIE = "brainid.pkce.state";
-const DEFAULT_API_PREFIX = "/apis/brainid.tolim.cn/0.1.0-alpha.1";
 
 function base64Url(bytes: Uint8Array): string {
   let binary = "";
@@ -66,10 +67,9 @@ export function clearPkce(): void {
 export function startOAuthAuthorization(): void {
   const clientId = import.meta.env.VITE_OAUTH_CLIENT_ID ?? "sso-web";
   const apiBase = (import.meta.env.VITE_API_BASE_URL ?? "").replace(/\/$/, "");
-  const apiPrefix = import.meta.env.VITE_API_PREFIX ?? DEFAULT_API_PREFIX;
   const { verifier, challenge } = createPkcePair();
   const state = randomBase64Url(16);
-  const redirectUri = `${window.location.origin}/login/callback`;
+  const redirectUri = `${window.location.origin}/callback`;
   persistPkce(verifier, state);
   const params = new URLSearchParams({
     response_type: "code",
@@ -80,5 +80,5 @@ export function startOAuthAuthorization(): void {
     code_challenge: challenge,
     code_challenge_method: "S256"
   });
-  window.location.assign(`${apiBase}${apiPrefix}/oauth2/authorize?${params.toString()}`);
+  window.location.assign(`${apiBase}${API_PREFIX}/oauth2/authorize?${params.toString()}`);
 }

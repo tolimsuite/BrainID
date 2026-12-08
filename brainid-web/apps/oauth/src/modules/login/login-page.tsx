@@ -6,6 +6,7 @@ import type { ReactNode } from "react";
 import { useLocale } from "../../hooks/use-locale";
 import { useRestoredSession } from "../../hooks/use-restored-session";
 import { i18n } from "../../i18n";
+import { safeAuthorizeRedirect } from "../../lib/authorize-redirect";
 import { startOAuthAuthorization } from "../../lib/pkce";
 import { AccountPasswordForm } from "./components/account-password-form";
 import { EmailCodeForm } from "./components/email-code-form";
@@ -15,16 +16,29 @@ import { OtherMethods } from "./components/other-methods";
 
 type LoginMethod = "phone" | "account" | "email";
 
-export function LoginPage() {
+export interface LoginPageProps {
+  redirect?: string;
+}
+
+export function LoginPage({ redirect }: Readonly<LoginPageProps>) {
   useLocale();
   const { session, loading } = useRestoredSession();
   const [method, setMethod] = useState<LoginMethod>("account");
 
+  function continueSignIn() {
+    const target = safeAuthorizeRedirect(redirect, window.location.origin);
+    if (target) {
+      window.location.assign(target);
+      return;
+    }
+    startOAuthAuthorization();
+  }
+
   useEffect(() => {
     if (!loading && session) {
-      startOAuthAuthorization();
+      continueSignIn();
     }
-  }, [loading, session]);
+  }, [loading, session, redirect]);
 
   return (
     <main className="auth-bg flex min-h-svh flex-col items-center justify-center gap-6 p-4 sm:p-8">
@@ -50,22 +64,21 @@ export function LoginPage() {
           )}
           <div className="mt-7">
             {method === "account" ? (
-              <AccountPasswordForm />
+              <AccountPasswordForm onAuthenticated={continueSignIn} />
             ) : method === "phone" ? (
-              <PhoneCodeForm />
+              <PhoneCodeForm onAuthenticated={continueSignIn} />
             ) : (
-              <EmailCodeForm />
+              <EmailCodeForm onAuthenticated={continueSignIn} />
             )}
           </div>
-          <div className="mt-6 flex flex-wrap items-center justify-between gap-2 text-sm">
-            <Link
-              className={cn("text-primary hover:underline", method !== "account" && "invisible")}
-              to="/forgot-password"
-            >
-              {i18n.t("login.forgot")}
-            </Link>
+          <div className="mt-6 flex items-center justify-between gap-2 text-sm">
+            {method === "account" ? (
+              <Link className="text-primary hover:underline" to="/forgot-password">
+                {i18n.t("login.forgot")}
+              </Link>
+            ) : null}
             {method === "email" ? (
-              <div className="flex items-center gap-2 text-muted-foreground">
+              <div className="ml-auto flex items-center gap-2 text-muted-foreground">
                 <button
                   className="hover:text-foreground"
                   type="button"
@@ -84,7 +97,7 @@ export function LoginPage() {
               </div>
             ) : (
               <button
-                className="text-muted-foreground hover:text-foreground"
+                className="ml-auto text-muted-foreground hover:text-foreground"
                 type="button"
                 onClick={() => setMethod("email")}
               >

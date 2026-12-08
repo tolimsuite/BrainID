@@ -5,13 +5,12 @@ import type { FormEvent } from "react";
 
 import { i18n } from "../../../i18n";
 import { authClient } from "../../../lib/auth";
-import { startOAuthAuthorization } from "../../../lib/pkce";
 import { AgreementField } from "./agreement-field";
 
 const EMAIL_PATTERN = /^[^@\s]+@[^@\s]+\.[^@\s]+$/;
 const RESEND_SECONDS = 60;
 
-export function EmailCodeForm() {
+export function EmailCodeForm({ onAuthenticated }: Readonly<{ onAuthenticated: () => void }>) {
   const emailId = useId();
   const codeId = useId();
   const agreementId = useId();
@@ -62,7 +61,7 @@ export function EmailCodeForm() {
     setBusy(true);
     try {
       await authClient.signInWithEmailCode({ email: email.trim(), code: code.trim() });
-      startOAuthAuthorization();
+      onAuthenticated();
     } catch (failure) {
       toast.error(failure instanceof Error ? failure.message : i18n.t("login.email.missingFields"));
     } finally {

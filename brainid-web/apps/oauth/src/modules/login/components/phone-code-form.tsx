@@ -5,13 +5,12 @@ import type { FormEvent } from "react";
 
 import { i18n } from "../../../i18n";
 import { authClient } from "../../../lib/auth";
-import { startOAuthAuthorization } from "../../../lib/pkce";
 import { AgreementField } from "./agreement-field";
 
 const PHONE_PATTERN = /^\+?\d{6,20}$/;
 const RESEND_SECONDS = 60;
 
-export function PhoneCodeForm() {
+export function PhoneCodeForm({ onAuthenticated }: Readonly<{ onAuthenticated: () => void }>) {
   const phoneId = useId();
   const codeId = useId();
   const agreementId = useId();
@@ -62,7 +61,7 @@ export function PhoneCodeForm() {
     setBusy(true);
     try {
       await authClient.signInWithSmsCode({ phone: phone.trim(), code: code.trim() });
-      startOAuthAuthorization();
+      onAuthenticated();
     } catch (failure) {
       toast.error(failure instanceof Error ? failure.message : i18n.t("login.phone.missingFields"));
     } finally {

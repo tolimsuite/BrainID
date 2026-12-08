@@ -6,10 +6,9 @@ import type { FormEvent } from "react";
 import { PasswordInput } from "../../../components/password-input";
 import { i18n } from "../../../i18n";
 import { authClient } from "../../../lib/auth";
-import { startOAuthAuthorization } from "../../../lib/pkce";
 import { AgreementField } from "./agreement-field";
 
-export function AccountPasswordForm() {
+export function AccountPasswordForm({ onAuthenticated }: Readonly<{ onAuthenticated: () => void }>) {
   const accountId = useId();
   const passwordId = useId();
   const agreementId = useId();
@@ -31,7 +30,7 @@ export function AccountPasswordForm() {
     setBusy(true);
     try {
       await authClient.signIn({ loginName: account.trim(), password });
-      startOAuthAuthorization();
+      onAuthenticated();
     } catch (failure) {
       toast.error(failure instanceof Error ? failure.message : i18n.t("login.missingFields"));
     } finally {

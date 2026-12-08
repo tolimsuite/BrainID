@@ -95,10 +95,68 @@ export const zhCN = {
     success: "密码重置成功，请使用新密码登录",
     backToLogin: "返回登录"
   },
+  consent: {
+    title: "授权登录",
+    subtitle: "该应用请求访问你的 BrainID 账号",
+    currentAccount: "当前账号",
+    requestHint: "请确认是否同意以下授权：",
+    permissions: "请求的权限",
+    signIn: "登录身份",
+    openidHint: "确认你的身份",
+    alreadyGranted: "已授权",
+    approve: "同意授权",
+    deny: "拒绝授权",
+    loading: "正在加载授权信息...",
+    invalidRequest: "授权请求无效或已过期，请重新发起登录。",
+    loadFailed: "无法加载授权信息，请重新登录后再试。",
+    deniedHint: "拒绝后，该应用不会获得你的任何信息。",
+    scopes: {
+      profile: "你的姓名、头像和基本资料",
+      email: "你的邮箱地址",
+      phone: "你的手机号",
+      address: "你的地址信息",
+      offline_access: "在你未使用应用时访问"
+    }
+  },
+  error: {
+    title: "出错了",
+    description: "请求未能完成，请返回登录后重试。",
+    backToLogin: "返回登录"
+  },
+  device: {
+    title: "设备登录",
+    subtitle: "请输入你设备上显示的验证码",
+    codeLabel: "设备验证码",
+    placeholder: "例如 ABCD-EFGH",
+    invalid: "请输入有效的设备验证码",
+    submit: "继续",
+    backToLogin: "返回登录"
+  },
+  logout: {
+    title: "已退出登录",
+    signingOut: "正在安全退出...",
+    subtitle: "你已成功退出 BrainID 统一身份。",
+    failed: "退出请求未完全完成，但本地会话已清除。",
+    backToLogin: "重新登录"
+  },
+  mfa: {
+    title: "二次验证",
+    subtitle: "请输入身份验证器中的 6 位动态验证码",
+    codeLabel: "验证码",
+    placeholder: "6 位验证码",
+    invalid: "请输入 6 位数字验证码",
+    submit: "验证",
+    submitting: "验证中...",
+    unavailable: "二次验证接口尚未接入。",
+    backToLogin: "返回登录"
+  },
   callback: {
     title: "OAuth 2.0 回调",
     missingCode: "授权响应中没有 code。",
     stateMismatch: "授权响应与当前浏览器会话不匹配。",
-    received: "已收到授权码，token 交换尚未接入。"
+    exchanging: "正在完成登录...",
+    exchanged: "授权成功，登录已完成。",
+    exchangeFailed: "授权码交换失败，请重新登录。",
+    backToLogin: "返回登录"
   }
 } satisfies MessageTree;
