@@ -351,18 +351,7 @@ class SsoApplicationTest {
 
     @Test
     void authorizesASessionAndRedirectsToTheConsentPage() throws Exception {
-        if (this.clientRegistry.findByClientId(CLIENT_ID).isEmpty()) {
-            this.clientRegistry.register(new ClientRegistration(
-                    CLIENT_ID,
-                    "Reporting Portal",
-                    List.of(REDIRECT_URI),
-                    List.of("authorization_code"),
-                    List.of("openid", "profile"),
-                    List.of(),
-                    List.of(),
-                    900,
-                    null));
-        }
+        ensureConsentClient();
         SessionTokens tokens = loginSession();
         String challenge = Base64.getUrlEncoder().withoutPadding().encodeToString(
                 this.cryptoFacade.digests().sha256(PKCE_VERIFIER.getBytes(StandardCharsets.US_ASCII)));
@@ -381,7 +370,7 @@ class SsoApplicationTest {
                 .andReturn();
 
         String location = authorization.getResponse().getRedirectedUrl();
-        assertThat(location).startsWith("http://localhost" + ApiVersion.path("oauth2/consent") + "?");
+        assertThat(location).startsWith("http://localhost:4200/consent?");
         MultiValueMap<String, String> parameters =
                 UriComponentsBuilder.fromUriString(location).build().getQueryParams();
         String clientId = decode(parameters.getFirst("client_id"));
@@ -398,6 +387,51 @@ class SsoApplicationTest {
                         .queryParam("state", state))
                 .andExpect(status().isOk())
                 .andExpect(content().string(containsString("Reporting Portal")));
+
+        MvcResult approval = this.mockMvc.perform(post(AuthorizationServerSettingsFactory.AUTHORIZATION_ENDPOINT)
+                        .contentType(MediaType.APPLICATION_FORM_URLENCODED)
+                        .header(tokens.tokenName(), tokens.tokenValue())
+                        .param("client_id", CLIENT_ID)
+                        .param("state", state)
+                        .param("scope", "openid")
+                        .param("scope", "profile"))
+                .andExpect(status().is3xxRedirection())
+                .andReturn();
+        String approvalLocation = approval.getResponse().getRedirectedUrl();
+        assertThat(approvalLocation).startsWith(REDIRECT_URI);
+        assertThat(approvalLocation).contains("code=");
+    }
+
+    @Test
+    void returnsTheConsentContextForTheCurrentSession() throws Exception {
+        ensureConsentClient();
+        SessionTokens tokens = loginSession();
+
+        this.mockMvc.perform(get(ApiVersion.path("auth/oauth2/consent/context"))
+                        .header(tokens.tokenName(), tokens.tokenValue())
+                        .queryParam("client_id", CLIENT_ID)
+                        .queryParam("scope", "openid profile"))
+                .andExpect(status().isOk())
+                .andExpect(header().string("Cache-Control", "no-store"))
+                .andExpect(jsonPath("$.clientName").value("Reporting Portal"))
+                .andExpect(jsonPath("$.principalName").value("Alice"))
+                .andExpect(jsonPath("$.openidRequested").value(true))
+                .andExpect(jsonPath("$.newScopes[0]").value("profile"));
+    }
+
+    private void ensureConsentClient() {
+        if (this.clientRegistry.findByClientId(CLIENT_ID).isEmpty()) {
+            this.clientRegistry.register(new ClientRegistration(
+                    CLIENT_ID,
+                    "Reporting Portal",
+                    List.of(REDIRECT_URI),
+                    List.of("authorization_code"),
+                    List.of("openid", "profile"),
+                    List.of(),
+                    List.of(),
+                    900,
+                    null));
+        }
     }
 
     private void bindSmsIdentity(String phone) {
