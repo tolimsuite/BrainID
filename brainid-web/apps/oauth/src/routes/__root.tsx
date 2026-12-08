@@ -1,7 +1,8 @@
 import { HeadContent, Outlet, Scripts, createRootRoute } from "@tanstack/react-router";
 import type { ReactNode } from "react";
 
-import "../styles.css";
+import { NavigationProgress } from "../components/navigation-progress";
+import "../styles.scss";
 
 export const Route = createRootRoute({
   head: () => ({
@@ -17,6 +18,7 @@ export const Route = createRootRoute({
 function RootComponent() {
   return (
     <RootDocument>
+      <NavigationProgress />
       <Outlet />
     </RootDocument>
   );
