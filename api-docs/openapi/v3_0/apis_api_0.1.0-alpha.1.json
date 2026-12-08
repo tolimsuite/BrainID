@@ -4055,6 +4055,70 @@
           }
         ]
       }
+    },
+    "/apis/brainid.tolim.cn/0.1.0-alpha.1/mgt/monitor/api-requests": {
+      "get": {
+        "operationId": "getApiRequestOverview",
+        "tags": [
+          "监控"
+        ],
+        "summary": "Read the api request board overview",
+        "parameters": [
+          {
+            "name": "range",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "default": "7d",
+              "enum": [
+                "today",
+                "7d",
+                "30d",
+                "1y",
+                "all"
+              ]
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Api request board overview",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiRequestOverviewResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid range",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Login required",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "sessionToken": []
+          }
+        ]
+      }
     }
   },
   "components": {
@@ -5909,6 +5973,189 @@
           "deleted": {
             "type": "integer",
             "format": "int32"
+          }
+        }
+      },
+      "ApiRequestOverviewResponse": {
+        "type": "object",
+        "required": [
+          "todayRequests",
+          "monthRequests",
+          "totalRequests",
+          "totalDurationSeconds",
+          "averageDurationMillis",
+          "slowRequests",
+          "located",
+          "unlocated",
+          "overseas",
+          "granularity",
+          "provinces",
+          "countries",
+          "trend",
+          "topPaths",
+          "durationBuckets"
+        ],
+        "properties": {
+          "todayRequests": {
+            "type": "string",
+            "description": "Count encoded as a string."
+          },
+          "monthRequests": {
+            "type": "string",
+            "description": "Count encoded as a string."
+          },
+          "totalRequests": {
+            "type": "string",
+            "description": "Count encoded as a string."
+          },
+          "totalDurationSeconds": {
+            "type": "string",
+            "description": "Count encoded as a string."
+          },
+          "averageDurationMillis": {
+            "type": "string",
+            "description": "Count encoded as a string."
+          },
+          "slowRequests": {
+            "type": "string",
+            "description": "Count encoded as a string."
+          },
+          "located": {
+            "type": "string",
+            "description": "Count encoded as a string."
+          },
+          "unlocated": {
+            "type": "string",
+            "description": "Count encoded as a string."
+          },
+          "overseas": {
+            "type": "string",
+            "description": "Count encoded as a string."
+          },
+          "granularity": {
+            "type": "string",
+            "enum": [
+              "hour",
+              "day",
+              "month"
+            ],
+            "description": "Trend bucket size for the requested range."
+          },
+          "provinces": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ApiRequestProvinceCount"
+            }
+          },
+          "countries": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ApiRequestCountryCount"
+            }
+          },
+          "trend": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ApiRequestTrendPoint"
+            }
+          },
+          "topPaths": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ApiRequestPathCount"
+            }
+          },
+          "durationBuckets": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ApiRequestDurationBucket"
+            }
+          }
+        }
+      },
+      "ApiRequestProvinceCount": {
+        "type": "object",
+        "required": [
+          "province",
+          "requests"
+        ],
+        "properties": {
+          "province": {
+            "type": "string"
+          },
+          "requests": {
+            "type": "string",
+            "description": "Count encoded as a string."
+          }
+        }
+      },
+      "ApiRequestCountryCount": {
+        "type": "object",
+        "required": [
+          "country",
+          "requests"
+        ],
+        "properties": {
+          "country": {
+            "type": "string"
+          },
+          "requests": {
+            "type": "string",
+            "description": "Count encoded as a string."
+          }
+        }
+      },
+      "ApiRequestTrendPoint": {
+        "type": "object",
+        "required": [
+          "time",
+          "requests"
+        ],
+        "properties": {
+          "time": {
+            "type": "string"
+          },
+          "requests": {
+            "type": "string",
+            "description": "Count encoded as a string."
+          }
+        }
+      },
+      "ApiRequestPathCount": {
+        "type": "object",
+        "required": [
+          "path",
+          "requests"
+        ],
+        "properties": {
+          "path": {
+            "type": "string"
+          },
+          "requests": {
+            "type": "string",
+            "description": "Count encoded as a string."
+          }
+        }
+      },
+      "ApiRequestDurationBucket": {
+        "type": "object",
+        "required": [
+          "bucket",
+          "requests"
+        ],
+        "properties": {
+          "bucket": {
+            "type": "string",
+            "enum": [
+              "lt100",
+              "100to500",
+              "500to1000",
+              "gte1000"
+            ]
+          },
+          "requests": {
+            "type": "string",
+            "description": "Count encoded as a string."
           }
         }
       }

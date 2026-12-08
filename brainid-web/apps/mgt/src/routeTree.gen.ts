@@ -16,6 +16,7 @@ import { Route as authLoginRouteImport } from './routes/(auth)/login'
 import { Route as mgtIndexRouteImport } from './routes/(mgt)/index'
 import { Route as mgtSplatRouteImport } from './routes/(mgt)/$'
 import { Route as mgtDashboardsSecurityRouteImport } from './routes/(mgt)/dashboards/security'
+import { Route as mgtMonitorApiRequestsRouteImport } from './routes/(mgt)/monitor/api-requests'
 import { Route as mgtMonitorHostsRouteImport } from './routes/(mgt)/monitor/hosts'
 import { Route as mgtMonitorRedisRouteImport } from './routes/(mgt)/monitor/redis'
 import { Route as mgtMonitorRedisKeysRouteImport } from './routes/(mgt)/monitor/redis-keys'
@@ -53,6 +54,11 @@ const mgtDashboardsSecurityRoute = mgtDashboardsSecurityRouteImport.update({
   path: '/dashboards/security',
   getParentRoute: () => mgtRouteRoute,
 } as any)
+const mgtMonitorApiRequestsRoute = mgtMonitorApiRequestsRouteImport.update({
+  id: '/monitor/api-requests',
+  path: '/monitor/api-requests',
+  getParentRoute: () => mgtRouteRoute,
+} as any)
 const mgtMonitorHostsRoute = mgtMonitorHostsRouteImport.update({
   id: '/monitor/hosts',
   path: '/monitor/hosts',
@@ -75,6 +81,7 @@ export interface FileRoutesByFullPath {
   '/login': typeof authLoginRoute
   '/$': typeof mgtSplatRoute
   '/dashboards/security': typeof mgtDashboardsSecurityRoute
+  '/monitor/api-requests': typeof mgtMonitorApiRequestsRoute
   '/monitor/hosts': typeof mgtMonitorHostsRoute
   '/monitor/redis': typeof mgtMonitorRedisRoute
   '/monitor/redis-keys': typeof mgtMonitorRedisKeysRoute
@@ -85,6 +92,7 @@ export interface FileRoutesByTo {
   '/login': typeof authLoginRoute
   '/$': typeof mgtSplatRoute
   '/dashboards/security': typeof mgtDashboardsSecurityRoute
+  '/monitor/api-requests': typeof mgtMonitorApiRequestsRoute
   '/monitor/hosts': typeof mgtMonitorHostsRoute
   '/monitor/redis': typeof mgtMonitorRedisRoute
   '/monitor/redis-keys': typeof mgtMonitorRedisKeysRoute
@@ -98,6 +106,7 @@ export interface FileRoutesById {
   '/(mgt)/$': typeof mgtSplatRoute
   '/(mgt)/': typeof mgtIndexRoute
   '/(mgt)/dashboards/security': typeof mgtDashboardsSecurityRoute
+  '/(mgt)/monitor/api-requests': typeof mgtMonitorApiRequestsRoute
   '/(mgt)/monitor/hosts': typeof mgtMonitorHostsRoute
   '/(mgt)/monitor/redis': typeof mgtMonitorRedisRoute
   '/(mgt)/monitor/redis-keys': typeof mgtMonitorRedisKeysRoute
@@ -110,6 +119,7 @@ export interface FileRouteTypes {
     | '/login'
     | '/$'
     | '/dashboards/security'
+    | '/monitor/api-requests'
     | '/monitor/hosts'
     | '/monitor/redis'
     | '/monitor/redis-keys'
@@ -120,6 +130,7 @@ export interface FileRouteTypes {
     | '/login'
     | '/$'
     | '/dashboards/security'
+    | '/monitor/api-requests'
     | '/monitor/hosts'
     | '/monitor/redis'
     | '/monitor/redis-keys'
@@ -132,6 +143,7 @@ export interface FileRouteTypes {
     | '/(mgt)/$'
     | '/(mgt)/'
     | '/(mgt)/dashboards/security'
+    | '/(mgt)/monitor/api-requests'
     | '/(mgt)/monitor/hosts'
     | '/(mgt)/monitor/redis'
     | '/(mgt)/monitor/redis-keys'
@@ -193,6 +205,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof mgtDashboardsSecurityRouteImport
       parentRoute: typeof mgtRouteRoute
     }
+    '/(mgt)/monitor/api-requests': {
+      id: '/(mgt)/monitor/api-requests'
+      path: '/monitor/api-requests'
+      fullPath: '/monitor/api-requests'
+      preLoaderRoute: typeof mgtMonitorApiRequestsRouteImport
+      parentRoute: typeof mgtRouteRoute
+    }
     '/(mgt)/monitor/hosts': {
       id: '/(mgt)/monitor/hosts'
       path: '/monitor/hosts'
@@ -235,6 +254,7 @@ interface mgtRouteRouteChildren {
   mgtSplatRoute: typeof mgtSplatRoute
   mgtIndexRoute: typeof mgtIndexRoute
   mgtDashboardsSecurityRoute: typeof mgtDashboardsSecurityRoute
+  mgtMonitorApiRequestsRoute: typeof mgtMonitorApiRequestsRoute
   mgtMonitorHostsRoute: typeof mgtMonitorHostsRoute
   mgtMonitorRedisRoute: typeof mgtMonitorRedisRoute
   mgtMonitorRedisKeysRoute: typeof mgtMonitorRedisKeysRoute
@@ -244,6 +264,7 @@ const mgtRouteRouteChildren: mgtRouteRouteChildren = {
   mgtSplatRoute: mgtSplatRoute,
   mgtIndexRoute: mgtIndexRoute,
   mgtDashboardsSecurityRoute: mgtDashboardsSecurityRoute,
+  mgtMonitorApiRequestsRoute: mgtMonitorApiRequestsRoute,
   mgtMonitorHostsRoute: mgtMonitorHostsRoute,
   mgtMonitorRedisRoute: mgtMonitorRedisRoute,
   mgtMonitorRedisKeysRoute: mgtMonitorRedisKeysRoute,
