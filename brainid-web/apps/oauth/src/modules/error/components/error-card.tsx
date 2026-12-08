@@ -6,16 +6,17 @@ import { i18n } from "../../../i18n";
 interface ErrorCardProps {
   code?: string;
   description?: string;
+  title?: string;
 }
 
-export function ErrorCard({ code, description }: Readonly<ErrorCardProps>) {
+export function ErrorCard({ code, description, title }: Readonly<ErrorCardProps>) {
   return (
     <main className="auth-bg grid min-h-svh place-items-center p-4 sm:p-8">
       <section className="w-full max-w-md rounded-2xl bg-card p-8 text-center text-card-foreground shadow-sm sm:p-10">
         <div className="mx-auto flex size-12 items-center justify-center rounded-full bg-destructive/10 text-destructive">
           <AlertIcon className="size-6" />
         </div>
-        <h1 className="mt-5 text-xl font-semibold">{i18n.t("error.title")}</h1>
+        <h1 className="mt-5 text-xl font-semibold">{title ?? i18n.t("error.title")}</h1>
         <p className="mt-2 text-sm leading-6 text-muted-foreground">
           {description ?? i18n.t("error.description")}
         </p>

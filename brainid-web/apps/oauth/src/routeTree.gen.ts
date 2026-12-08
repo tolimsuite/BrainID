@@ -10,141 +10,141 @@
 
 import { Route as rootRouteImport } from './routes/__root'
 import { Route as IndexRouteImport } from './routes/index'
-import { Route as CallbackRouteImport } from './routes/callback'
-import { Route as ConsentRouteImport } from './routes/consent'
-import { Route as DeviceRouteImport } from './routes/device'
-import { Route as ErrorRouteImport } from './routes/error'
-import { Route as ForgotPasswordRouteImport } from './routes/forgot-password'
-import { Route as LoginRouteImport } from './routes/login'
-import { Route as LogoutRouteImport } from './routes/logout'
-import { Route as MfaRouteImport } from './routes/mfa'
+import { Route as authDeviceRouteImport } from './routes/(auth)/device'
+import { Route as authForgotPasswordRouteImport } from './routes/(auth)/forgot-password'
+import { Route as authLoginRouteImport } from './routes/(auth)/login'
+import { Route as authMfaRouteImport } from './routes/(auth)/mfa'
+import { Route as errorsErrorRouteImport } from './routes/(errors)/error'
+import { Route as oauthCallbackRouteImport } from './routes/(oauth)/callback'
+import { Route as oauthConsentRouteImport } from './routes/(oauth)/consent'
+import { Route as oauthLogoutRouteImport } from './routes/(oauth)/logout'
 
 const IndexRoute = IndexRouteImport.update({
   id: '/',
   path: '/',
   getParentRoute: () => rootRouteImport,
 } as any)
-const CallbackRoute = CallbackRouteImport.update({
-  id: '/callback',
-  path: '/callback',
-  getParentRoute: () => rootRouteImport,
-} as any)
-const ConsentRoute = ConsentRouteImport.update({
-  id: '/consent',
-  path: '/consent',
-  getParentRoute: () => rootRouteImport,
-} as any)
-const DeviceRoute = DeviceRouteImport.update({
-  id: '/device',
+const authDeviceRoute = authDeviceRouteImport.update({
+  id: '/(auth)/device',
   path: '/device',
   getParentRoute: () => rootRouteImport,
 } as any)
-const ErrorRoute = ErrorRouteImport.update({
-  id: '/error',
-  path: '/error',
-  getParentRoute: () => rootRouteImport,
-} as any)
-const ForgotPasswordRoute = ForgotPasswordRouteImport.update({
-  id: '/forgot-password',
+const authForgotPasswordRoute = authForgotPasswordRouteImport.update({
+  id: '/(auth)/forgot-password',
   path: '/forgot-password',
   getParentRoute: () => rootRouteImport,
 } as any)
-const LoginRoute = LoginRouteImport.update({
-  id: '/login',
+const authLoginRoute = authLoginRouteImport.update({
+  id: '/(auth)/login',
   path: '/login',
   getParentRoute: () => rootRouteImport,
 } as any)
-const LogoutRoute = LogoutRouteImport.update({
-  id: '/logout',
-  path: '/logout',
+const authMfaRoute = authMfaRouteImport.update({
+  id: '/(auth)/mfa',
+  path: '/mfa',
   getParentRoute: () => rootRouteImport,
 } as any)
-const MfaRoute = MfaRouteImport.update({
-  id: '/mfa',
-  path: '/mfa',
+const errorsErrorRoute = errorsErrorRouteImport.update({
+  id: '/(errors)/error',
+  path: '/error',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const oauthCallbackRoute = oauthCallbackRouteImport.update({
+  id: '/(oauth)/callback',
+  path: '/callback',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const oauthConsentRoute = oauthConsentRouteImport.update({
+  id: '/(oauth)/consent',
+  path: '/consent',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const oauthLogoutRoute = oauthLogoutRouteImport.update({
+  id: '/(oauth)/logout',
+  path: '/logout',
   getParentRoute: () => rootRouteImport,
 } as any)
 
 export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
-  '/callback': typeof CallbackRoute
-  '/consent': typeof ConsentRoute
-  '/device': typeof DeviceRoute
-  '/error': typeof ErrorRoute
-  '/forgot-password': typeof ForgotPasswordRoute
-  '/login': typeof LoginRoute
-  '/logout': typeof LogoutRoute
-  '/mfa': typeof MfaRoute
+  '/device': typeof authDeviceRoute
+  '/forgot-password': typeof authForgotPasswordRoute
+  '/login': typeof authLoginRoute
+  '/mfa': typeof authMfaRoute
+  '/error': typeof errorsErrorRoute
+  '/callback': typeof oauthCallbackRoute
+  '/consent': typeof oauthConsentRoute
+  '/logout': typeof oauthLogoutRoute
 }
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
-  '/callback': typeof CallbackRoute
-  '/consent': typeof ConsentRoute
-  '/device': typeof DeviceRoute
-  '/error': typeof ErrorRoute
-  '/forgot-password': typeof ForgotPasswordRoute
-  '/login': typeof LoginRoute
-  '/logout': typeof LogoutRoute
-  '/mfa': typeof MfaRoute
+  '/device': typeof authDeviceRoute
+  '/forgot-password': typeof authForgotPasswordRoute
+  '/login': typeof authLoginRoute
+  '/mfa': typeof authMfaRoute
+  '/error': typeof errorsErrorRoute
+  '/callback': typeof oauthCallbackRoute
+  '/consent': typeof oauthConsentRoute
+  '/logout': typeof oauthLogoutRoute
 }
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
   '/': typeof IndexRoute
-  '/callback': typeof CallbackRoute
-  '/consent': typeof ConsentRoute
-  '/device': typeof DeviceRoute
-  '/error': typeof ErrorRoute
-  '/forgot-password': typeof ForgotPasswordRoute
-  '/login': typeof LoginRoute
-  '/logout': typeof LogoutRoute
-  '/mfa': typeof MfaRoute
+  '/(auth)/device': typeof authDeviceRoute
+  '/(auth)/forgot-password': typeof authForgotPasswordRoute
+  '/(auth)/login': typeof authLoginRoute
+  '/(auth)/mfa': typeof authMfaRoute
+  '/(errors)/error': typeof errorsErrorRoute
+  '/(oauth)/callback': typeof oauthCallbackRoute
+  '/(oauth)/consent': typeof oauthConsentRoute
+  '/(oauth)/logout': typeof oauthLogoutRoute
 }
 export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
   fullPaths:
     | '/'
-    | '/callback'
-    | '/consent'
     | '/device'
-    | '/error'
     | '/forgot-password'
     | '/login'
-    | '/logout'
     | '/mfa'
+    | '/error'
+    | '/callback'
+    | '/consent'
+    | '/logout'
   fileRoutesByTo: FileRoutesByTo
   to:
     | '/'
-    | '/callback'
-    | '/consent'
     | '/device'
-    | '/error'
     | '/forgot-password'
     | '/login'
-    | '/logout'
     | '/mfa'
+    | '/error'
+    | '/callback'
+    | '/consent'
+    | '/logout'
   id:
     | '__root__'
     | '/'
-    | '/callback'
-    | '/consent'
-    | '/device'
-    | '/error'
-    | '/forgot-password'
-    | '/login'
-    | '/logout'
-    | '/mfa'
+    | '/(auth)/device'
+    | '/(auth)/forgot-password'
+    | '/(auth)/login'
+    | '/(auth)/mfa'
+    | '/(errors)/error'
+    | '/(oauth)/callback'
+    | '/(oauth)/consent'
+    | '/(oauth)/logout'
   fileRoutesById: FileRoutesById
 }
 export interface RootRouteChildren {
   IndexRoute: typeof IndexRoute
-  CallbackRoute: typeof CallbackRoute
-  ConsentRoute: typeof ConsentRoute
-  DeviceRoute: typeof DeviceRoute
-  ErrorRoute: typeof ErrorRoute
-  ForgotPasswordRoute: typeof ForgotPasswordRoute
-  LoginRoute: typeof LoginRoute
-  LogoutRoute: typeof LogoutRoute
-  MfaRoute: typeof MfaRoute
+  authDeviceRoute: typeof authDeviceRoute
+  authForgotPasswordRoute: typeof authForgotPasswordRoute
+  authLoginRoute: typeof authLoginRoute
+  authMfaRoute: typeof authMfaRoute
+  errorsErrorRoute: typeof errorsErrorRoute
+  oauthCallbackRoute: typeof oauthCallbackRoute
+  oauthConsentRoute: typeof oauthConsentRoute
+  oauthLogoutRoute: typeof oauthLogoutRoute
 }
 
 declare module '@tanstack/react-router' {
@@ -156,60 +156,60 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof IndexRouteImport
       parentRoute: typeof rootRouteImport
     }
-    '/callback': {
-      id: '/callback'
-      path: '/callback'
-      fullPath: '/callback'
-      preLoaderRoute: typeof CallbackRouteImport
-      parentRoute: typeof rootRouteImport
-    }
-    '/consent': {
-      id: '/consent'
-      path: '/consent'
-      fullPath: '/consent'
-      preLoaderRoute: typeof ConsentRouteImport
-      parentRoute: typeof rootRouteImport
-    }
-    '/device': {
-      id: '/device'
+    '/(auth)/device': {
+      id: '/(auth)/device'
       path: '/device'
       fullPath: '/device'
-      preLoaderRoute: typeof DeviceRouteImport
+      preLoaderRoute: typeof authDeviceRouteImport
       parentRoute: typeof rootRouteImport
     }
-    '/error': {
-      id: '/error'
-      path: '/error'
-      fullPath: '/error'
-      preLoaderRoute: typeof ErrorRouteImport
-      parentRoute: typeof rootRouteImport
-    }
-    '/forgot-password': {
-      id: '/forgot-password'
+    '/(auth)/forgot-password': {
+      id: '/(auth)/forgot-password'
       path: '/forgot-password'
       fullPath: '/forgot-password'
-      preLoaderRoute: typeof ForgotPasswordRouteImport
+      preLoaderRoute: typeof authForgotPasswordRouteImport
       parentRoute: typeof rootRouteImport
     }
-    '/login': {
-      id: '/login'
+    '/(auth)/login': {
+      id: '/(auth)/login'
       path: '/login'
       fullPath: '/login'
-      preLoaderRoute: typeof LoginRouteImport
+      preLoaderRoute: typeof authLoginRouteImport
       parentRoute: typeof rootRouteImport
     }
-    '/logout': {
-      id: '/logout'
-      path: '/logout'
-      fullPath: '/logout'
-      preLoaderRoute: typeof LogoutRouteImport
-      parentRoute: typeof rootRouteImport
-    }
-    '/mfa': {
-      id: '/mfa'
+    '/(auth)/mfa': {
+      id: '/(auth)/mfa'
       path: '/mfa'
       fullPath: '/mfa'
-      preLoaderRoute: typeof MfaRouteImport
+      preLoaderRoute: typeof authMfaRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/(errors)/error': {
+      id: '/(errors)/error'
+      path: '/error'
+      fullPath: '/error'
+      preLoaderRoute: typeof errorsErrorRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/(oauth)/callback': {
+      id: '/(oauth)/callback'
+      path: '/callback'
+      fullPath: '/callback'
+      preLoaderRoute: typeof oauthCallbackRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/(oauth)/consent': {
+      id: '/(oauth)/consent'
+      path: '/consent'
+      fullPath: '/consent'
+      preLoaderRoute: typeof oauthConsentRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/(oauth)/logout': {
+      id: '/(oauth)/logout'
+      path: '/logout'
+      fullPath: '/logout'
+      preLoaderRoute: typeof oauthLogoutRouteImport
       parentRoute: typeof rootRouteImport
     }
   }
@@ -217,14 +217,14 @@ declare module '@tanstack/react-router' {
 
 const rootRouteChildren: RootRouteChildren = {
   IndexRoute: IndexRoute,
-  CallbackRoute: CallbackRoute,
-  ConsentRoute: ConsentRoute,
-  DeviceRoute: DeviceRoute,
-  ErrorRoute: ErrorRoute,
-  ForgotPasswordRoute: ForgotPasswordRoute,
-  LoginRoute: LoginRoute,
-  LogoutRoute: LogoutRoute,
-  MfaRoute: MfaRoute,
+  authDeviceRoute: authDeviceRoute,
+  authForgotPasswordRoute: authForgotPasswordRoute,
+  authLoginRoute: authLoginRoute,
+  authMfaRoute: authMfaRoute,
+  errorsErrorRoute: errorsErrorRoute,
+  oauthCallbackRoute: oauthCallbackRoute,
+  oauthConsentRoute: oauthConsentRoute,
+  oauthLogoutRoute: oauthLogoutRoute,
 }
 export const routeTree = rootRouteImport
   ._addFileChildren(rootRouteChildren)

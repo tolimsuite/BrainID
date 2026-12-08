@@ -121,6 +121,10 @@ export const enUS = {
   error: {
     title: "Something went wrong",
     description: "The request could not be completed. Sign in again and retry.",
+    notFoundTitle: "Page not found",
+    notFoundDescription: "The page you are looking for does not exist or has moved.",
+    generalTitle: "Something went wrong",
+    generalDescription: "The page failed to load. Refresh and try again.",
     backToLogin: "Back to sign in"
   },
   device: {
