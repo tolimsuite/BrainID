@@ -5,6 +5,7 @@ import QueryString from "qs";
 import {
   AuthzCasApi,
   AuthzOauth20Api,
+  AuthzOauth20ApprovalApi,
   OAuth20TokenApi,
   Oauth20DeviceApi,
   OpenIDConnectApi,
@@ -127,6 +128,7 @@ export function createApiClient(axiosInstance: AxiosInstance = defaultAxiosInsta
   return {
     authzCas: new AuthzCasApi(undefined, baseURL, axiosInstance),
     authzOauth20: new AuthzOauth20Api(undefined, baseURL, axiosInstance),
+    authzOauth20Approval: new AuthzOauth20ApprovalApi(undefined, baseURL, axiosInstance),
     oAuth20Token: new OAuth20TokenApi(undefined, baseURL, axiosInstance),
     oauth20Device: new Oauth20DeviceApi(undefined, baseURL, axiosInstance),
     openIDConnect: new OpenIDConnectApi(undefined, baseURL, axiosInstance),

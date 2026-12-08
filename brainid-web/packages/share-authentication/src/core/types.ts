@@ -1,5 +1,9 @@
 import type { AxiosInstance } from "axios";
 import type {
+  AuthzOauth20ApprovalApi,
+  ConsentContextResponse,
+  OAuth20TokenApi,
+  OAuth2TokenResponse,
   EmailLoginRequest,
   LoginResponse,
   PasswordLoginRequest,
@@ -16,7 +20,9 @@ export type BrainIdLoginResponse = LoginResponse;
 export type BrainIdSmsLoginRequest = SmsLoginRequest;
 
 export type {
+  ConsentContextResponse,
   EmailLoginRequest,
+  OAuth2TokenResponse,
   LoginResponse,
   PasswordLoginRequest,
   PasswordResetCodeRequest,
@@ -43,6 +49,13 @@ export interface SessionStorage {
   clear(): void;
 }
 
+export interface AuthorizationCodeExchangeRequest {
+  clientId: string;
+  code: string;
+  codeVerifier: string;
+  redirectUri: string;
+}
+
 export interface AuthenticationClientOptions {
   baseUrl?: string;
   axiosInstance?: AxiosInstance;
@@ -50,5 +63,7 @@ export interface AuthenticationClientOptions {
   storage?: SessionStorage;
   sessionsApi?: SessionsApi;
   passwordResetApi?: PasswordResetApi;
+  consentApi?: AuthzOauth20ApprovalApi;
+  tokenApi?: OAuth20TokenApi;
   onSessionChange?: (session: BrainIdSession | null) => void;
 }

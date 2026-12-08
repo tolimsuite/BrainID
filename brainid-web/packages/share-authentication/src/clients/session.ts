@@ -1,6 +1,13 @@
-import { PasswordResetApi, SessionsApi } from "@brainid/api-client";
+import {
+  AuthzOauth20ApprovalApi,
+  OAuth20TokenApi,
+  PasswordResetApi,
+  SessionsApi
+} from "@brainid/api-client";
 import type {
+  ConsentContextResponse,
   EmailLoginRequest,
+  OAuth2TokenResponse,
   PasswordLoginRequest,
   PasswordResetCodeRequest,
   PasswordResetRequest,
@@ -10,7 +17,11 @@ import type {
 import { isUnauthorizedError, toAuthenticationError } from "../core/errors";
 import { toSession } from "../core/session";
 import { SessionStore } from "../core/session-store";
-import type { AuthenticationClientOptions, BrainIdSession } from "../core/types";
+import type {
+  AuthenticationClientOptions,
+  AuthorizationCodeExchangeRequest,
+  BrainIdSession
+} from "../core/types";
 import { createAuthenticationHttpClient } from "../http/client";
 
 export function createAuthenticationClient(options: AuthenticationClientOptions = {}) {
@@ -20,6 +31,10 @@ export function createAuthenticationClient(options: AuthenticationClientOptions 
     options.sessionsApi ?? new SessionsApi(undefined, http.defaults.baseURL ?? "", http);
   const passwordResets =
     options.passwordResetApi ?? new PasswordResetApi(undefined, http.defaults.baseURL ?? "", http);
+  const consents =
+    options.consentApi ?? new AuthzOauth20ApprovalApi(undefined, http.defaults.baseURL ?? "", http);
+  const tokens =
+    options.tokenApi ?? new OAuth20TokenApi(undefined, http.defaults.baseURL ?? "", http);
   let restorePromise: Promise<BrainIdSession | null> | null = null;
 
   async function signIn(request: PasswordLoginRequest): Promise<BrainIdSession> {
@@ -87,6 +102,38 @@ export function createAuthenticationClient(options: AuthenticationClientOptions 
     }
   }
 
+  async function exchangeAuthorizationCode(
+    request: AuthorizationCodeExchangeRequest
+  ): Promise<OAuth2TokenResponse> {
+    try {
+      const response = await tokens.issueToken({
+        grantType: "authorization_code",
+        code: request.code,
+        redirectUri: request.redirectUri,
+        codeVerifier: request.codeVerifier,
+        clientId: request.clientId
+      });
+      return response.data;
+    } catch (error) {
+      throw toAuthenticationError(error);
+    }
+  }
+
+  async function getConsentContext(request: {
+    clientId: string;
+    scope?: string;
+  }): Promise<ConsentContextResponse> {
+    try {
+      const response = await consents.getConsentContext({
+        clientId: request.clientId,
+        scope: request.scope
+      });
+      return response.data;
+    } catch (error) {
+      throw toAuthenticationError(error);
+    }
+  }
+
   async function current(): Promise<BrainIdSession> {
     try {
       const response = await sessions.getCurrentSession();
@@ -143,6 +190,8 @@ export function createAuthenticationClient(options: AuthenticationClientOptions 
     signInWithEmailCode,
     requestPasswordResetCode,
     resetPassword,
+    getConsentContext,
+    exchangeAuthorizationCode,
     current,
     restore,
     signOut,
