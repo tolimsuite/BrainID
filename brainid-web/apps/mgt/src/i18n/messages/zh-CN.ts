@@ -76,6 +76,10 @@ export const zhCN = {
         captchaConfig: "滑块验证配置"
       }
     },
+    refresh: {
+      label: "刷新频率",
+      off: "不刷新"
+    },
     sidebar: {
       collapse: "收起侧边栏",
       expand: "展开侧边栏"
@@ -94,7 +98,7 @@ export const zhCN = {
       close: "关闭导航"
     },
     overview: {
-      welcome: "欢迎回来，{name}",
+      title: "仪表盘",
       loading: "正在加载仪表盘数据",
       error: "仪表盘数据加载失败，请稍后重试。",
       retry: "重试",
@@ -155,6 +159,144 @@ export const zhCN = {
         title: "最近登录",
         description: "最新 {count} 条记录",
         empty: "暂无登录记录"
+      }
+    },
+    security: {
+      title: "安全看板",
+      loading: "正在加载安全数据",
+      error: "安全看板数据加载失败，请稍后重试。",
+      retry: "重试",
+      stats: {
+        failures: "失败登录",
+        todayFailures: "今日失败"
+      },
+      trend: {
+        title: "失败登录趋势",
+        description: "每日登录失败次数",
+        rangeLabel: "时间范围",
+        range7: "7 天",
+        range30: "30 天",
+        total: "失败总数"
+      },
+      reasons: {
+        title: "失败原因分布",
+        description: "按失败原因统计",
+        empty: "暂无失败记录"
+      },
+      events: {
+        title: "安全事件",
+        description: "密码重置、账号停用、权限变更等",
+        empty: "暂无安全事件"
+      },
+      recent: {
+        title: "最近失败记录",
+        description: "最新 {count} 条记录",
+        empty: "暂无失败记录",
+        unknownAccount: "未知账号"
+      },
+      topAccounts: {
+        title: "失败账号 Top 5",
+        description: "按失败次数排序",
+        empty: "暂无失败账号"
+      },
+      reasonLabels: {
+        invalidCredentials: "凭证错误",
+        accountDisabled: "账号已停用",
+        unlinked: "未绑定身份",
+        codeSubjectNotBound: "验证码主体未绑定",
+        absent: "验证码缺失",
+        expired: "验证码已过期",
+        mismatch: "验证码错误",
+        attemptsExhausted: "验证码尝试次数耗尽",
+        subjectNotBound: "主体未绑定",
+        other: "其他原因"
+      },
+      eventLabels: {
+        passwordResetSucceeded: "密码重置成功",
+        passwordResetFailed: "密码重置失败",
+        accountDisabled: "账号停用",
+        permissionChanged: "权限变更",
+        identityLinked: "身份绑定",
+        tokenRevoked: "令牌撤销"
+      }
+    },
+    host: {
+      title: "主机看板",
+      loading: "正在加载主机数据",
+      error: "主机数据加载失败，请稍后重试。",
+      retry: "重试",
+      metrics: {
+        processUptime: "进程已运行",
+        systemProcesses: "系统进程",
+        availableMemory: "可用内存",
+        availableDisk: "可用磁盘",
+        diskReadWrite: "磁盘读写",
+        networkTraffic: "进出流量"
+      },
+      gauge: {
+        current: "实时使用率"
+      },
+      units: {
+        days: "天",
+        hours: "小时",
+        minutes: "分钟"
+      },
+      cpu: {
+        title: "CPU",
+        summary: "用户 {user} · 系统 {system} · 等待 {wait} · 进程 {process}"
+      },
+      memory: {
+        title: "内存",
+        used: "已用 {used} / {total}"
+      },
+      disk: {
+        title: "主磁盘",
+        used: "已用 {used} / {total}"
+      },
+      jvmHeap: {
+        title: "JVM 堆",
+        used: "已用 {used} / {max}"
+      },
+      info: {
+        title: "主机信息",
+        hostname: "主机名",
+        os: "操作系统",
+        kernel: "系统版本",
+        arch: "系统架构",
+        cpuModel: "CPU 型号",
+        logicalCores: "逻辑核",
+        physicalCores: "物理核",
+        physicalMemory: "物理内存",
+        usedMemory: "已用内存",
+        swapTotal: "交换总量",
+        swapUsed: "交换已用",
+        diskUsed: "磁盘已用",
+        database: "数据库",
+        databaseValue: "活跃 {active} · 空闲 {idle} · 最大 {max}",
+        javaVersion: "Java 版本",
+        vmName: "虚拟机",
+        jvmStartTime: "JVM 启动时间",
+        heapUsed: "堆已用",
+        heapMax: "堆最大",
+        nonHeapUsed: "非堆已用",
+        metaspace: "元空间",
+        threads: "当前线程",
+        daemonThreads: "守护线程",
+        gcCount: "GC 次数",
+        gcTime: "GC 耗时",
+        loadedClasses: "已加载类",
+        redisMemory: "Redis 内存",
+        redisHitRate: "缓存命中率",
+        unknown: "—"
+      },
+      trends: {
+        empty: "暂无采样数据",
+        minutes: "近 60 分钟",
+        cpu: "CPU 使用率",
+        memory: "内存使用率",
+        network: "进出流量",
+        inbound: "入站",
+        outbound: "出站"
       }
     },
     placeholder: {

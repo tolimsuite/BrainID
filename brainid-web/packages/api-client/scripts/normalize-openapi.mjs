@@ -41,6 +41,7 @@ const TAG_ALIASES = new Map([
   ['同步器', 'Synchronizers'],
   ['同步映射', 'SynchronizerMappings'],
   ['仪表盘', 'Dashboard'],
+  ['监控', 'Monitor'],
   ['文件上传', 'Files'],
   ['历史记录', 'History'],
   ['验证码', 'Captcha'],

@@ -25,9 +25,21 @@ public final class DashboardController {
     public DashboardOverviewResponse overview(
             @RequestParam(name = "days", defaultValue = "30") int days) {
         access.requireLoginId();
+        requireValidDays(days);
+        return dashboard.overview(days);
+    }
+
+    @GetMapping("/security")
+    public SecurityOverviewResponse security(
+            @RequestParam(name = "days", defaultValue = "30") int days) {
+        access.requireLoginId();
+        requireValidDays(days);
+        return dashboard.securityOverview(days);
+    }
+
+    private static void requireValidDays(int days) {
         if (days < 1 || days > 90) {
             throw new ValidationException(WebErrorCodes.INVALID_REQUEST, "days must be between 1 and 90");
         }
-        return dashboard.overview(days);
     }
 }

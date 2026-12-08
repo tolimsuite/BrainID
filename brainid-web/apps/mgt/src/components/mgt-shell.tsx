@@ -24,10 +24,15 @@ export function MgtShell() {
   }, []);
 
   useEffect(() => {
-    if (!loading && session === null) {
-      const redirect = `${location.pathname}${location.searchStr}`;
-      void navigate({ to: "/login", search: { redirect }, replace: true });
+    if (loading || session !== null) {
+      return;
     }
+    // the shell can still be mounted while the router moves to the sign-in routes
+    if (location.pathname === "/login" || location.pathname === "/forgot-password") {
+      return;
+    }
+    const redirect = `${location.pathname}${location.searchStr}`;
+    void navigate({ to: "/login", search: { redirect }, replace: true });
   }, [loading, session, location.pathname, location.searchStr, navigate]);
 
   useEffect(() => {

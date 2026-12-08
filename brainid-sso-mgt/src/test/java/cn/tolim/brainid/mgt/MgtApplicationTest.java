@@ -168,6 +168,67 @@ class MgtApplicationTest {
     }
 
     @Test
+    void returnsTheSecurityOverviewForAnAuthenticatedSession() throws Exception {
+        this.mockMvc.perform(post(ApiVersion.path("auth/sessions"))
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(this.jsonMapper.writeValueAsString(
+                                Map.of("loginName", LOGIN_NAME, "password", "wrong-password"))))
+                .andExpect(status().isUnauthorized());
+
+        MvcResult login = this.mockMvc.perform(post(ApiVersion.path("auth/sessions"))
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(loginBody()))
+                .andExpect(status().isCreated())
+                .andReturn();
+        Map<String, Object> session = session(login);
+        String tokenName = (String) session.get("tokenName");
+        String tokenValue = (String) session.get("tokenValue");
+
+        this.mockMvc.perform(get(ApiVersion.path("mgt/dashboard/security"))
+                        .header(tokenName, tokenValue)
+                        .queryParam("days", "7"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.failures").isNotEmpty())
+                .andExpect(jsonPath("$.failureTrend.length()").value(7))
+                .andExpect(jsonPath("$.failureReasons[0].reason").value("INVALID_CREDENTIALS"))
+                .andExpect(jsonPath("$.recentFailures").isArray());
+    }
+
+    @Test
+    void returnsTheHostMonitorOverviewForAnAuthenticatedSession() throws Exception {
+        MvcResult login = this.mockMvc.perform(post(ApiVersion.path("auth/sessions"))
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(loginBody()))
+                .andExpect(status().isCreated())
+                .andReturn();
+        Map<String, Object> session = session(login);
+        String tokenName = (String) session.get("tokenName");
+        String tokenValue = (String) session.get("tokenValue");
+
+        this.mockMvc.perform(get(ApiVersion.path("mgt/monitor/host"))
+                        .header(tokenName, tokenValue))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.processUptimeSeconds").isNotEmpty())
+                .andExpect(jsonPath("$.host.hostname").isNotEmpty())
+                .andExpect(jsonPath("$.cpu.totalPercent").isNumber())
+                .andExpect(jsonPath("$.trend").isArray());
+    }
+
+    @Test
+    void rejectsAnonymousHostMonitorRequests() throws Exception {
+        this.mockMvc.perform(get(ApiVersion.path("mgt/monitor/host")))
+                .andExpect(status().isUnauthorized())
+                .andExpect(jsonPath("$.code").value(SessionErrorCodes.LOGIN_REQUIRED));
+    }
+
+    @Test
+    void rejectsAnonymousSecurityRequests() throws Exception {
+        this.mockMvc.perform(get(ApiVersion.path("mgt/dashboard/security")))
+                .andExpect(status().isUnauthorized())
+                .andExpect(jsonPath("$.code").value(SessionErrorCodes.LOGIN_REQUIRED));
+    }
+
+    @Test
     void rejectsAnonymousDashboardRequests() throws Exception {
         this.mockMvc.perform(get(ApiVersion.path("mgt/dashboard/overview")))
                 .andExpect(status().isUnauthorized())

@@ -42,6 +42,9 @@
     },
     {
       "name": "仪表盘"
+    },
+    {
+      "name": "监控"
     }
   ],
   "paths": {
@@ -3601,6 +3604,92 @@
           }
         ]
       }
+    },
+    "/apis/brainid.tolim.cn/0.1.0-alpha.1/mgt/dashboard/security": {
+      "get": {
+        "operationId": "getSecurityOverview",
+        "tags": [
+          "仪表盘"
+        ],
+        "summary": "Read the management security dashboard overview",
+        "parameters": [
+          {
+            "name": "days",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "format": "int32",
+              "default": 30,
+              "minimum": 1,
+              "maximum": 90
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Security dashboard overview",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SecurityOverviewResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Login required",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "sessionToken": []
+          }
+        ]
+      }
+    },
+    "/apis/brainid.tolim.cn/0.1.0-alpha.1/mgt/monitor/host": {
+      "get": {
+        "operationId": "getHostOverview",
+        "tags": [
+          "监控"
+        ],
+        "summary": "Read the host monitoring overview",
+        "responses": {
+          "200": {
+            "description": "Host monitoring overview",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HostOverviewResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Login required",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "sessionToken": []
+          }
+        ]
+      }
     }
   },
   "components": {
@@ -4638,6 +4727,490 @@
           "occurredAt": {
             "type": "string",
             "format": "date-time"
+          }
+        }
+      },
+      "SecurityOverviewResponse": {
+        "type": "object",
+        "required": [
+          "failures",
+          "todayFailures",
+          "failureTrend",
+          "failureReasons",
+          "recentFailures",
+          "topFailedAccounts",
+          "securityEvents"
+        ],
+        "properties": {
+          "failures": {
+            "type": "string",
+            "description": "Count encoded as a string."
+          },
+          "todayFailures": {
+            "type": "string",
+            "description": "Count encoded as a string."
+          },
+          "failureTrend": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/FailureTrendPoint"
+            }
+          },
+          "failureReasons": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/FailureReasonCount"
+            }
+          },
+          "recentFailures": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/RecentFailure"
+            }
+          },
+          "topFailedAccounts": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/FailedAccount"
+            }
+          },
+          "securityEvents": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/SecurityEventCount"
+            }
+          }
+        }
+      },
+      "FailureTrendPoint": {
+        "type": "object",
+        "required": [
+          "date",
+          "count"
+        ],
+        "properties": {
+          "date": {
+            "type": "string",
+            "format": "date"
+          },
+          "count": {
+            "type": "string",
+            "description": "Count encoded as a string."
+          }
+        }
+      },
+      "FailureReasonCount": {
+        "type": "object",
+        "required": [
+          "count"
+        ],
+        "properties": {
+          "reason": {
+            "type": "string",
+            "nullable": true
+          },
+          "count": {
+            "type": "string",
+            "description": "Count encoded as a string."
+          }
+        }
+      },
+      "RecentFailure": {
+        "type": "object",
+        "required": [
+          "method",
+          "occurredAt"
+        ],
+        "properties": {
+          "accountName": {
+            "type": "string",
+            "nullable": true
+          },
+          "method": {
+            "type": "string"
+          },
+          "reason": {
+            "type": "string",
+            "nullable": true
+          },
+          "occurredAt": {
+            "type": "string",
+            "format": "date-time"
+          }
+        }
+      },
+      "FailedAccount": {
+        "type": "object",
+        "required": [
+          "accountName",
+          "count"
+        ],
+        "properties": {
+          "accountName": {
+            "type": "string"
+          },
+          "count": {
+            "type": "string",
+            "description": "Count encoded as a string."
+          }
+        }
+      },
+      "SecurityEventCount": {
+        "type": "object",
+        "required": [
+          "eventCode",
+          "count"
+        ],
+        "properties": {
+          "eventCode": {
+            "type": "string"
+          },
+          "count": {
+            "type": "string",
+            "description": "Count encoded as a string."
+          }
+        }
+      },
+      "HostOverviewResponse": {
+        "type": "object",
+        "required": [
+          "processUptimeSeconds",
+          "systemProcesses",
+          "availableMemory",
+          "availableDisk",
+          "diskReadBytesPerSecond",
+          "diskWriteBytesPerSecond",
+          "networkInBytesPerSecond",
+          "networkOutBytesPerSecond",
+          "cpu",
+          "memory",
+          "disk",
+          "jvm",
+          "host",
+          "trend"
+        ],
+        "properties": {
+          "processUptimeSeconds": {
+            "type": "string",
+            "description": "Count encoded as a string."
+          },
+          "systemProcesses": {
+            "type": "string",
+            "description": "Count encoded as a string."
+          },
+          "availableMemory": {
+            "type": "string",
+            "description": "Count encoded as a string."
+          },
+          "availableDisk": {
+            "type": "string",
+            "description": "Count encoded as a string."
+          },
+          "diskReadBytesPerSecond": {
+            "type": "string",
+            "description": "Count encoded as a string."
+          },
+          "diskWriteBytesPerSecond": {
+            "type": "string",
+            "description": "Count encoded as a string."
+          },
+          "networkInBytesPerSecond": {
+            "type": "string",
+            "description": "Count encoded as a string."
+          },
+          "networkOutBytesPerSecond": {
+            "type": "string",
+            "description": "Count encoded as a string."
+          },
+          "cpu": {
+            "$ref": "#/components/schemas/HostCpuMetrics"
+          },
+          "memory": {
+            "$ref": "#/components/schemas/HostMemoryMetrics"
+          },
+          "disk": {
+            "$ref": "#/components/schemas/HostDiskMetrics"
+          },
+          "jvm": {
+            "$ref": "#/components/schemas/HostJvmMetrics"
+          },
+          "host": {
+            "$ref": "#/components/schemas/HostHardwareInfo"
+          },
+          "trend": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/HostTrendPoint"
+            }
+          }
+        }
+      },
+      "HostCpuMetrics": {
+        "type": "object",
+        "required": [
+          "totalPercent",
+          "userPercent",
+          "systemPercent",
+          "waitPercent",
+          "processPercent"
+        ],
+        "properties": {
+          "totalPercent": {
+            "type": "number",
+            "format": "double"
+          },
+          "userPercent": {
+            "type": "number",
+            "format": "double"
+          },
+          "systemPercent": {
+            "type": "number",
+            "format": "double"
+          },
+          "waitPercent": {
+            "type": "number",
+            "format": "double"
+          },
+          "processPercent": {
+            "type": "number",
+            "format": "double"
+          }
+        }
+      },
+      "HostMemoryMetrics": {
+        "type": "object",
+        "required": [
+          "total",
+          "available",
+          "usedPercent"
+        ],
+        "properties": {
+          "total": {
+            "type": "string",
+            "description": "Count encoded as a string."
+          },
+          "available": {
+            "type": "string",
+            "description": "Count encoded as a string."
+          },
+          "usedPercent": {
+            "type": "number",
+            "format": "double"
+          }
+        }
+      },
+      "HostDiskMetrics": {
+        "type": "object",
+        "required": [
+          "total",
+          "usable",
+          "usedPercent"
+        ],
+        "properties": {
+          "total": {
+            "type": "string",
+            "description": "Count encoded as a string."
+          },
+          "usable": {
+            "type": "string",
+            "description": "Count encoded as a string."
+          },
+          "usedPercent": {
+            "type": "number",
+            "format": "double"
+          }
+        }
+      },
+      "HostJvmMetrics": {
+        "type": "object",
+        "required": [
+          "heapUsed",
+          "heapMax",
+          "heapCommitted",
+          "nonHeapUsed",
+          "metaspaceUsed",
+          "loadedClasses",
+          "threads",
+          "daemonThreads",
+          "gcCount",
+          "gcTimeMillis",
+          "javaVersion",
+          "vmName",
+          "startedAt"
+        ],
+        "properties": {
+          "heapUsed": {
+            "type": "string",
+            "description": "Count encoded as a string."
+          },
+          "heapMax": {
+            "type": "string",
+            "description": "Count encoded as a string."
+          },
+          "heapCommitted": {
+            "type": "string",
+            "description": "Count encoded as a string."
+          },
+          "nonHeapUsed": {
+            "type": "string",
+            "description": "Count encoded as a string."
+          },
+          "metaspaceUsed": {
+            "type": "string",
+            "description": "Count encoded as a string."
+          },
+          "loadedClasses": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "threads": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "daemonThreads": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "gcCount": {
+            "type": "string",
+            "description": "Count encoded as a string."
+          },
+          "gcTimeMillis": {
+            "type": "string",
+            "description": "Count encoded as a string."
+          },
+          "javaVersion": {
+            "type": "string"
+          },
+          "vmName": {
+            "type": "string"
+          },
+          "startedAt": {
+            "type": "string",
+            "format": "date-time"
+          }
+        }
+      },
+      "HostHardwareInfo": {
+        "type": "object",
+        "required": [
+          "hostname",
+          "os",
+          "kernel",
+          "arch",
+          "cpuModel",
+          "physicalCores",
+          "logicalCores",
+          "physicalMemory",
+          "usedMemory",
+          "swapTotal",
+          "swapUsed",
+          "diskTotal",
+          "diskUsed",
+          "databaseActive",
+          "databaseIdle",
+          "databaseMax"
+        ],
+        "properties": {
+          "hostname": {
+            "type": "string"
+          },
+          "os": {
+            "type": "string"
+          },
+          "kernel": {
+            "type": "string"
+          },
+          "arch": {
+            "type": "string"
+          },
+          "cpuModel": {
+            "type": "string"
+          },
+          "physicalCores": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "logicalCores": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "physicalMemory": {
+            "type": "string",
+            "description": "Count encoded as a string."
+          },
+          "usedMemory": {
+            "type": "string",
+            "description": "Count encoded as a string."
+          },
+          "swapTotal": {
+            "type": "string",
+            "description": "Count encoded as a string."
+          },
+          "swapUsed": {
+            "type": "string",
+            "description": "Count encoded as a string."
+          },
+          "diskTotal": {
+            "type": "string",
+            "description": "Count encoded as a string."
+          },
+          "diskUsed": {
+            "type": "string",
+            "description": "Count encoded as a string."
+          },
+          "databaseActive": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "databaseIdle": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "databaseMax": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "redisMemory": {
+            "type": "string",
+            "nullable": true
+          },
+          "redisHitRate": {
+            "type": "number",
+            "format": "double",
+            "nullable": true
+          }
+        }
+      },
+      "HostTrendPoint": {
+        "type": "object",
+        "required": [
+          "time",
+          "cpuPercent",
+          "memoryPercent",
+          "networkInBytesPerSecond",
+          "networkOutBytesPerSecond"
+        ],
+        "properties": {
+          "time": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "cpuPercent": {
+            "type": "number",
+            "format": "double"
+          },
+          "memoryPercent": {
+            "type": "number",
+            "format": "double"
+          },
+          "networkInBytesPerSecond": {
+            "type": "number",
+            "format": "double"
+          },
+          "networkOutBytesPerSecond": {
+            "type": "number",
+            "format": "double"
           }
         }
       }
