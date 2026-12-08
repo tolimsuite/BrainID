@@ -39,4 +39,8 @@ export interface SessionResponse {
     'tokenActiveTimeout': string;
     'loginName': string;
     'displayName'?: string | null;
+    /**
+     * Tenant selected at login, if any.
+     */
+    'tenantCode'?: string | null;
 }

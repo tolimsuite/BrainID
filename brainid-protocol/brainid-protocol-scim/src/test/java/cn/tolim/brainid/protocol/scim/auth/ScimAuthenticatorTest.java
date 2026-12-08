@@ -251,6 +251,11 @@ class ScimAuthenticatorTest {
         }
 
         @Override
+        public Tenant update(long id, String name, TenantStatus status) {
+            throw new UnsupportedOperationException("not used");
+        }
+
+        @Override
         public Optional<TenantProfile> findProfile(long tenantId) {
             throw new UnsupportedOperationException("not used");
         }
@@ -301,6 +306,11 @@ class ScimAuthenticatorTest {
 
         @Override
         public TenantMember add(long tenantId, long accountId) {
+            throw new UnsupportedOperationException("not used");
+        }
+
+        @Override
+        public void remove(long tenantId, long accountId) {
             throw new UnsupportedOperationException("not used");
         }
 

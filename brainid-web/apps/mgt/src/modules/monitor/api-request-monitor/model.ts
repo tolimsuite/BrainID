@@ -6,7 +6,6 @@ import { shortPath } from "../../../lib/format";
 export type LogSort = "default" | "time" | "duration";
 
 export const LOG_SORTS: readonly LogSort[] = ["default", "time", "duration"];
-export const PAGE_SIZES = [20, 50, 100] as const;
 
 export interface LogForm {
   adminId: string;

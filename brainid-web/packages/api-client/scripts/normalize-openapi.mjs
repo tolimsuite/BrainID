@@ -52,6 +52,7 @@ const TAG_ALIASES = new Map([
   ['JWT 令牌', 'JwtMetadata'],
   ['授权决策', 'AuthorizationDecisions'],
   ['在线 Ticket', 'OnlineTicket'],
+  ['租户', 'Tenants'],
   ['组织', 'Organizations'],
   ['授权模拟', 'AuthorizationSimulation'],
   ['数据策略', 'DataPolicies'],

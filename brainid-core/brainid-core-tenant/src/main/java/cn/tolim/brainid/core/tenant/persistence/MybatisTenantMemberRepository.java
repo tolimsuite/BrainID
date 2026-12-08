@@ -96,6 +96,18 @@ public final class MybatisTenantMemberRepository implements TenantMemberReposito
         return toMember(entity);
     }
 
+    @Override
+    public void remove(long tenantId, long accountId) {
+        int deleted = members.delete(Wrappers.<TenantMemberEntity>lambdaQuery()
+                .eq(TenantMemberEntity::getTenantId, tenantId)
+                .eq(TenantMemberEntity::getAccountId, accountId));
+        if (deleted == 0) {
+            throw new NotFoundException(
+                    TenantErrorCodes.TENANT_MEMBER_NOT_FOUND,
+                    "tenant member not found for tenant " + tenantId + " and account " + accountId);
+        }
+    }
+
     private void requireTenant(long tenantId) {
         if (tenants.selectById(tenantId) == null) {
             throw new NotFoundException(TenantErrorCodes.TENANT_NOT_FOUND, "tenant not found: " + tenantId);

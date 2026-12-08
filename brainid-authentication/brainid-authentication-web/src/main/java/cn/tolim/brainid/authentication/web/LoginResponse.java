@@ -13,7 +13,7 @@ public record LoginResponse(
     public static LoginResponse from(AuthenticatedSession authenticated) {
         AuthenticationResult result = authenticated.authentication();
         return new LoginResponse(
-                SessionResponse.from(authenticated.session(), result.account()),
+                SessionResponse.from(authenticated.session(), result.account(), authenticated.tenantCode()),
                 result.account().id(),
                 result.account().loginName(),
                 result.account().displayName(),

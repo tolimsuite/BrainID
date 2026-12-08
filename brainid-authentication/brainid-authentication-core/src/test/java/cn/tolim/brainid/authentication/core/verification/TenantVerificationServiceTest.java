@@ -207,6 +207,11 @@ class TenantVerificationServiceTest {
         }
 
         @Override
+        public Tenant update(long id, String name, TenantStatus status) {
+            throw new UnsupportedOperationException("tenant verification does not update tenants");
+        }
+
+        @Override
         public java.util.Optional<cn.tolim.brainid.core.tenant.domain.TenantProfile> findProfile(long tenantId) {
             return java.util.Optional.empty();
         }

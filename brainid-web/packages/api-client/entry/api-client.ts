@@ -15,6 +15,7 @@ import {
   SAML20Api,
   ScimApi,
   SessionsApi,
+  TenantsApi,
 } from "../src";
 
 export interface BrainIdAxiosOptions {
@@ -140,6 +141,7 @@ export function createApiClient(axiosInstance: AxiosInstance = defaultAxiosInsta
     sAML20: new SAML20Api(undefined, baseURL, axiosInstance),
     scim: new ScimApi(undefined, baseURL, axiosInstance),
     sessions: new SessionsApi(undefined, baseURL, axiosInstance),
+    tenants: new TenantsApi(undefined, baseURL, axiosInstance),
   };
 }
 

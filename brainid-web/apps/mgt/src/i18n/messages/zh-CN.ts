@@ -10,6 +10,14 @@ export const zhCN = {
   console: {
     common: {
       close: "关闭",
+      pagination: {
+        total: "共 {count} 条",
+        sizeLabel: "每页条数",
+        size: "每页 {size} 条",
+        previous: "上一页",
+        next: "下一页",
+        page: "第 {page} / {pages} 页"
+      },
       units: {
         days: "天",
         hours: "小时",
@@ -623,6 +631,130 @@ export const zhCN = {
         rangeFilterRequired: "请先设置至少一个筛选条件"
       }
     },
+    tenants: {
+      title: "租户列表",
+      create: "新建租户",
+      error: "租户列表加载失败，请稍后重试。",
+      retry: "重试",
+      search: {
+        title: "检索条件",
+        keyword: "关键字",
+        keywordPlaceholder: "搜索编码或名称",
+        status: "状态",
+        status_all: "全部",
+        status_active: "启用",
+        status_disabled: "停用",
+        submit: "查询",
+        reset: "重置"
+      },
+      status: {
+        active: "启用",
+        disabled: "停用"
+      },
+      table: {
+        caption: "租户列表",
+        code: "租户编码",
+        name: "名称",
+        status: "状态",
+        members: "成员",
+        orgUnits: "组织单元",
+        createdAt: "创建时间",
+        actions: "操作",
+        configure: "配置",
+        disable: "停用",
+        enable: "启用",
+        empty: "暂无租户"
+      },
+      createDialog: {
+        title: "新建租户",
+        code: "租户编码",
+        codePlaceholder: "例如 acme（创建后不可修改）",
+        name: "租户名称",
+        namePlaceholder: "输入租户名称",
+        submit: "创建",
+        cancel: "取消",
+        created: "租户已创建",
+        failed: "创建失败，请稍后重试。",
+        invalidCode: "租户编码需为 2-64 位小写字母、数字、_ 或 -，且以字母开头",
+        nameRequired: "请输入租户名称"
+      },
+      confirm: {
+        disableTitle: "停用租户",
+        disableMessage: "停用「{name}」后，该租户将无法登录，确定继续吗？",
+        enableTitle: "启用租户",
+        enableMessage: "确定启用「{name}」吗？",
+        confirm: "确定",
+        cancel: "取消"
+      },
+      messages: {
+        statusUpdated: "租户状态已更新",
+        statusFailed: "租户状态更新失败，请稍后重试。"
+      }
+    },
+    tenantConfig: {
+      title: "租户配置",
+      tenantLabel: "选择租户",
+      loading: "正在刷新租户配置…",
+      error: "租户配置加载失败，请稍后重试。",
+      retry: "重试",
+      emptyDescription: "还没有租户，先创建租户后再配置。",
+      goToList: "前往租户列表",
+      tabs: {
+        basic: "基本配置",
+        branding: "品牌与配额",
+        members: "成员"
+      },
+      basic: {
+        title: "基本信息",
+        name: "租户名称",
+        status: "状态",
+        contactName: "联系人",
+        contactEmail: "联系邮箱",
+        save: "保存",
+        saved: "基本信息已保存",
+        failed: "保存失败，请稍后重试。",
+        nameRequired: "请输入租户名称"
+      },
+      branding: {
+        title: "品牌与配额",
+        description: "品牌信息会展示在租户登录页",
+        titleLabel: "登录页标题",
+        titlePlaceholder: "例如 Acme 统一登录",
+        logoUrl: "Logo 地址",
+        logoUrlPlaceholder: "https://… 或 /assets/logo.svg",
+        primaryColor: "主题色",
+        primaryColorPlaceholder: "#1177ff",
+        maxMembers: "成员上限",
+        maxMembersPlaceholder: "留空表示不限制",
+        save: "保存",
+        saved: "品牌与配额已保存",
+        failed: "保存失败，请稍后重试。",
+        invalidColor: "主题色必须是 #RRGGBB 格式",
+        invalidMaxMembers: "成员上限必须是 1-1000000 的整数"
+      },
+      members: {
+        title: "租户成员",
+        description: "只有成员才能通过该租户编码登录",
+        loginName: "账号",
+        loginNamePlaceholder: "输入要添加的登录名",
+        add: "添加成员",
+        added: "成员已添加",
+        addFailed: "添加失败，请确认账号存在且不在租户中。",
+        loginNameRequired: "请输入登录名",
+        displayName: "显示名",
+        status: "状态",
+        addedAt: "加入时间",
+        actions: "操作",
+        empty: "暂无成员",
+        remove: "移除",
+        removeTitle: "移除成员",
+        removeMessage: "确定将「{name}」移出该租户吗？该操作会使该账号无法再通过此租户登录。",
+        confirm: "确定移除",
+        cancel: "取消",
+        removed: "成员已移除",
+        removeFailed: "移除失败，请稍后重试。"
+      }
+    },
     placeholder: {
       title: "功能建设中"
     },
@@ -632,6 +764,11 @@ export const zhCN = {
     title: "登录",
     accountLabel: "账号",
     accountPlaceholder: "请输入您的邮箱或手机号",
+    tenantLabel: "租户编码",
+    tenantPlaceholder: "输入租户编码，平台管理员可留空",
+    tenantLoading: "正在识别租户…",
+    tenantInvalid: "租户编码不存在或已停用",
+    tenantTarget: "登录到 {name}",
     passwordLabel: "密码",
     passwordPlaceholder: "请输入您的密码",
     showPassword: "显示密码",
