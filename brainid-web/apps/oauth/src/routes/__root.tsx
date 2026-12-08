@@ -1,8 +1,13 @@
 import { HeadContent, Outlet, Scripts, createRootRoute } from "@tanstack/react-router";
+import { SiteLogo, Toaster } from "@brainid/share-ui";
 import type { ReactNode } from "react";
 
+import { LocaleToggle } from "../components/locale-toggle";
 import { NavigationProgress } from "../components/navigation-progress";
-import "../styles.scss";
+import { useDocumentTitle } from "../hooks/use-document-title";
+import { useInitialLocale } from "../hooks/use-initial-locale";
+import { i18n } from "../i18n";
+import "../styles/styles.scss";
 
 export const Route = createRootRoute({
   head: () => ({
@@ -16,10 +21,27 @@ export const Route = createRootRoute({
 });
 
 function RootComponent() {
+  useDocumentTitle();
+  const localeReady = useInitialLocale();
   return (
     <RootDocument>
-      <NavigationProgress />
-      <Outlet />
+      {localeReady ? (
+        <>
+          <div className="fixed top-5 left-5 z-10">
+            <SiteLogo
+              alt={i18n.t("app.title")}
+              label={i18n.t("app.title")}
+              labelClassName="text-xl"
+            />
+          </div>
+          <NavigationProgress />
+          <Outlet />
+          <LocaleToggle />
+          <Toaster />
+        </>
+      ) : (
+        <div className="auth-bg min-h-svh" />
+      )}
     </RootDocument>
   );
 }
