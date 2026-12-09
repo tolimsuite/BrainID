@@ -1,1 +1,0 @@
-export type LoginMethod = "phone" | "account" | "email";

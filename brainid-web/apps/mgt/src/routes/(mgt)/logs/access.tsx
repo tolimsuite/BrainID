@@ -1,7 +1,0 @@
-import { createFileRoute } from "@tanstack/react-router";
-
-import { RequestLogsPage } from "../../../modules/logs/request";
-
-export const Route = createFileRoute("/(mgt)/logs/access")({
-  component: () => <RequestLogsPage mode="access" />
-});

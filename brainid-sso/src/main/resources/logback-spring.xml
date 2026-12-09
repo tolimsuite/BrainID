@@ -1,8 +1,0 @@
-<?xml version="1.0" encoding="UTF-8"?>
-<configuration>
-    <include resource="cn/tolim/brainid/communal/logger/logback-defaults.xml"/>
-    <root level="INFO">
-        <appender-ref ref="BRAINID_CONSOLE"/>
-        <appender-ref ref="BRAINID_FILE"/>
-    </root>
-</configuration>
