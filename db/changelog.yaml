@@ -101,3 +101,15 @@ databaseChangeLog:
   - include:
       file: changes/verification/002-channel-settings.yaml
       relativeToChangelogFile: true
+  - include:
+      file: changes/verification/003-records-and-templates.yaml
+      relativeToChangelogFile: true
+  - include:
+      file: changes/verification/004-template-business.yaml
+      relativeToChangelogFile: true
+  - include:
+      file: changes/sync/001-endpoint-settings.yaml
+      relativeToChangelogFile: true
+  - include:
+      file: changes/system/001-parameter-groups.yaml
+      relativeToChangelogFile: true

@@ -1,0 +1,130 @@
+databaseChangeLog:
+  - changeSet:
+      id: verification-003-code-records
+      author: brainid
+      changes:
+        - createTable:
+            tableName: brainid_verification_code_records
+            columns:
+              - column:
+                  name: id
+                  type: bigint
+                  constraints:
+                    primaryKey: true
+                    nullable: false
+              - column:
+                  name: sent_at
+                  type: timestamptz
+                  constraints:
+                    nullable: false
+              - column:
+                  name: channel
+                  type: varchar(16)
+                  constraints:
+                    nullable: false
+              - column:
+                  name: send_provider
+                  type: varchar(32)
+                  constraints:
+                    nullable: false
+              - column:
+                  name: business
+                  type: varchar(64)
+                  constraints:
+                    nullable: false
+              - column:
+                  name: recipient
+                  type: text
+                  constraints:
+                    nullable: false
+              - column:
+                  name: code_digest
+                  type: text
+                  constraints:
+                    nullable: false
+              - column:
+                  name: code_sealed
+                  type: text
+                  constraints:
+                    nullable: false
+              - column:
+                  name: message
+                  type: text
+              - column:
+                  name: status
+                  type: varchar(16)
+                  constraints:
+                    nullable: false
+              - column:
+                  name: attempts
+                  type: int
+                  constraints:
+                    nullable: false
+                    defaultValueNumeric: 0
+              - column:
+                  name: verified_at
+                  type: timestamptz
+              - column:
+                  name: request_ip
+                  type: varchar(64)
+        - createIndex:
+            tableName: brainid_verification_code_records
+            indexName: idx_brainid_verification_code_records_sent_at
+            columns:
+              - column:
+                  name: sent_at
+        - createIndex:
+            tableName: brainid_verification_code_records
+            indexName: idx_brainid_verification_code_records_status
+            columns:
+              - column:
+                  name: status
+        - createIndex:
+            tableName: brainid_verification_code_records
+            indexName: idx_brainid_verification_code_records_business
+            columns:
+              - column:
+                  name: business
+        - createIndex:
+            tableName: brainid_verification_code_records
+            indexName: idx_brainid_verification_code_records_code_digest
+            columns:
+              - column:
+                  name: code_digest
+  - changeSet:
+      id: verification-004-message-templates
+      author: brainid
+      changes:
+        - createTable:
+            tableName: brainid_verification_message_templates
+            columns:
+              - column:
+                  name: template_type
+                  type: varchar(16)
+                  constraints:
+                    primaryKey: true
+                    nullable: false
+              - column:
+                  name: subject
+                  type: text
+              - column:
+                  name: body
+                  type: text
+                  constraints:
+                    nullable: false
+              - column:
+                  name: version
+                  type: integer
+                  defaultValueNumeric: 0
+                  constraints:
+                    nullable: false
+              - column:
+                  name: created_at
+                  type: timestamptz
+                  constraints:
+                    nullable: false
+              - column:
+                  name: updated_at
+                  type: timestamptz
+                  constraints:
+                    nullable: false

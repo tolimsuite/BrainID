@@ -1,0 +1,35 @@
+databaseChangeLog:
+  - changeSet:
+      id: system-001-parameter-groups
+      author: brainid
+      changes:
+        - createTable:
+            tableName: brainid_system_parameter_groups
+            columns:
+              - column:
+                  name: group_key
+                  type: varchar(32)
+                  constraints:
+                    primaryKey: true
+                    nullable: false
+              - column:
+                  name: settings
+                  type: jsonb
+                  constraints:
+                    nullable: false
+              - column:
+                  name: version
+                  type: integer
+                  defaultValueNumeric: 0
+                  constraints:
+                    nullable: false
+              - column:
+                  name: created_at
+                  type: timestamptz
+                  constraints:
+                    nullable: false
+              - column:
+                  name: updated_at
+                  type: timestamptz
+                  constraints:
+                    nullable: false
