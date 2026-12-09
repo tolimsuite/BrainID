@@ -6,6 +6,7 @@ import java.util.Objects;
 import java.util.Optional;
 
 import cn.tolim.brainid.communal.core.error.NotFoundException;
+import cn.tolim.brainid.communal.core.text.Texts;
 import cn.tolim.brainid.core.identity.domain.Account;
 import cn.tolim.brainid.core.identity.domain.AccountStatus;
 import cn.tolim.brainid.core.identity.domain.LoginName;
@@ -63,7 +64,7 @@ public final class ScimUserService {
     @Transactional
     public ScimUser create(ScimUserDraft draft) {
         LoginName loginName = loginName(draft.userName());
-        String externalId = blankToNull(draft.externalId());
+        String externalId = Texts.blankToNull(draft.externalId());
         Account account = accounts.createAccount(loginName, draft.displayName());
         if (Boolean.FALSE.equals(draft.active())) {
             account = accounts.updateStatus(account.id(), AccountStatus.DISABLED);
@@ -79,7 +80,7 @@ public final class ScimUserService {
         Account account = requireAccount(accountId);
         requireVersion(account.version(), expectedVersion);
         requireUserName(account, draft.userName());
-        String displayName = blankToNull(draft.displayName());
+        String displayName = Texts.blankToNull(draft.displayName());
         Account updated = account;
         if (!Objects.equals(displayName, account.displayName())) {
             updated = accounts.updateProfile(accountId, displayName);
@@ -88,7 +89,7 @@ public final class ScimUserService {
         if (active != (updated.status() == AccountStatus.ACTIVE)) {
             updated = accounts.updateStatus(accountId, active ? AccountStatus.ACTIVE : AccountStatus.DISABLED);
         }
-        String externalId = blankToNull(draft.externalId());
+        String externalId = Texts.blankToNull(draft.externalId());
         writeExternalId(accountId, externalId);
         return toUser(updated, externalId);
     }
@@ -212,14 +213,6 @@ public final class ScimUserService {
         return new NotFoundException(ScimErrorCodes.USER_NOT_FOUND, "user not found: " + accountId);
     }
 
-    private static String blankToNull(String value) {
-        if (value == null) {
-            return null;
-        }
-        String normalized = value.strip();
-        return normalized.isEmpty() ? null : normalized;
-    }
-
     private static ScimUser toUser(Account account, String externalId) {
         return new ScimUser(
                 account.id(),
@@ -249,11 +242,11 @@ public final class ScimUserService {
                 case USER_NAME -> applyUserName(operation, currentLoginName);
                 case DISPLAY_NAME -> displayName = operation.op() == ScimPatchOp.REMOVE
                         ? null
-                        : blankToNull(text(operation));
+                        : Texts.blankToNull(text(operation));
                 case ACTIVE -> applyActive(operation);
                 case EXTERNAL_ID -> externalId = operation.op() == ScimPatchOp.REMOVE
                         ? null
-                        : blankToNull(text(operation));
+                        : Texts.blankToNull(text(operation));
             }
         }
 

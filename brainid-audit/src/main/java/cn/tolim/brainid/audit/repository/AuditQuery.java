@@ -4,6 +4,7 @@ import java.time.Instant;
 import java.util.List;
 
 import cn.tolim.brainid.audit.event.AuditOutcome;
+import cn.tolim.brainid.communal.core.text.Texts;
 
 public record AuditQuery(
         String actorId,
@@ -31,7 +32,7 @@ public record AuditQuery(
             throw new IllegalArgumentException("from must not be after to");
         }
         eventCodes = eventCodes == null ? null : List.copyOf(eventCodes);
-        keyword = keyword == null || keyword.isBlank() ? null : keyword.strip();
+        keyword = Texts.blankToNull(keyword);
     }
 
     public AuditQuery(

@@ -18,6 +18,7 @@ import cn.tolim.brainid.audit.service.AuditRecorder;
 import cn.tolim.brainid.communal.core.error.ConflictException;
 import cn.tolim.brainid.communal.core.error.NotFoundException;
 import cn.tolim.brainid.communal.core.error.ValidationException;
+import cn.tolim.brainid.communal.core.text.Texts;
 import cn.tolim.brainid.communal.web.error.WebErrorCodes;
 import cn.tolim.brainid.core.identity.domain.Account;
 import cn.tolim.brainid.core.identity.repository.LocalAccountProvisioning;
@@ -68,8 +69,8 @@ public final class UserGroupService {
     }
 
     public UserGroupListResponse list(UserGroupFilter filter) {
-        String name = normalize(filter.name());
-        String code = normalize(filter.code());
+        String name = Texts.lowercaseOrNull(filter.name());
+        String code = Texts.lowercaseOrNull(filter.code());
         String status = filterValue(filter.status());
         Map<Long, Long> counts = memberCounts();
         List<UserGroupNode> items = groups.selectList(Wrappers.<UserGroupEntity>lambdaQuery()
@@ -269,10 +270,6 @@ public final class UserGroupService {
             throw invalid("status must be one of all, normal, disabled");
         }
         return normalized;
-    }
-
-    private static String normalize(String value) {
-        return value == null || value.isBlank() ? null : value.strip().toLowerCase(Locale.ROOT);
     }
 
     private static String cell(String value) {

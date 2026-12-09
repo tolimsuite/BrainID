@@ -15,6 +15,7 @@ import cn.tolim.brainid.audit.event.AuditOutcome;
 import cn.tolim.brainid.audit.service.AuditRecorder;
 import cn.tolim.brainid.communal.core.error.ValidationException;
 import cn.tolim.brainid.communal.core.page.PageResult;
+import cn.tolim.brainid.communal.core.text.Texts;
 import cn.tolim.brainid.communal.web.error.WebErrorCodes;
 import cn.tolim.brainid.mgt.openplatform.persistence.AuthorizationAdminMapper;
 import cn.tolim.brainid.mgt.openplatform.persistence.AuthorizationRow;
@@ -163,7 +164,7 @@ public class AuthorizationRecordService {
     }
 
     private static String applicationFilter(String applicationId) {
-        String value = text(applicationId);
+        String value = Texts.blankToNull(applicationId);
         if (value == null) {
             return null;
         }
@@ -175,7 +176,7 @@ public class AuthorizationRecordService {
     }
 
     private static String keywordPattern(String keyword) {
-        String value = text(keyword);
+        String value = Texts.blankToNull(keyword);
         if (value == null) {
             return null;
         }
@@ -186,7 +187,7 @@ public class AuthorizationRecordService {
     }
 
     private static String grantTypeFilter(String grantType) {
-        String value = text(grantType);
+        String value = Texts.blankToNull(grantType);
         if (value == null) {
             return null;
         }
@@ -209,10 +210,6 @@ public class AuthorizationRecordService {
 
     private static Instant toInstant(LocalDate to) {
         return to == null ? null : to.atTime(LocalTime.MAX).atZone(ZoneId.systemDefault()).toInstant();
-    }
-
-    private static String text(String value) {
-        return value == null || value.isBlank() ? null : value.strip();
     }
 
     private static String cell(String value) {

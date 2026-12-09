@@ -14,6 +14,7 @@ import java.util.Map;
 
 import cn.tolim.brainid.communal.core.page.PageQuery;
 import cn.tolim.brainid.communal.core.page.PageResult;
+import cn.tolim.brainid.communal.core.text.Texts;
 import cn.tolim.brainid.communal.crypto.facade.CryptoFacade;
 import cn.tolim.brainid.communal.data.pagination.Pagination;
 import cn.tolim.brainid.mgt.monitor.persistence.ApiRequestLogEntity;
@@ -157,23 +158,23 @@ public final class ApiRequestLogService {
         if (filter.requestId() != null) {
             wrapper.eq(ApiRequestLogEntity::getId, filter.requestId());
         }
-        String ip = text(filter.ip());
+        String ip = Texts.blankToNull(filter.ip());
         if (ip != null) {
             wrapper.eq(ApiRequestLogEntity::getClientIp, ip);
         }
-        String path = text(filter.path());
+        String path = Texts.blankToNull(filter.path());
         if (path != null) {
             wrapper.like(ApiRequestLogEntity::getPath, path);
         }
-        String token = text(filter.token());
+        String token = Texts.blankToNull(filter.token());
         if (token != null) {
             wrapper.eq(ApiRequestLogEntity::getTokenFingerprint, crypto.digests().sha256Hex(token));
         }
-        String userId = text(filter.userId());
+        String userId = Texts.blankToNull(filter.userId());
         if (userId != null) {
             wrapper.eq(ApiRequestLogEntity::getUserId, userId);
         }
-        String adminId = text(filter.adminId());
+        String adminId = Texts.blankToNull(filter.adminId());
         if (adminId != null) {
             wrapper.eq(ApiRequestLogEntity::getAdminId, adminId);
         }
@@ -236,10 +237,6 @@ public final class ApiRequestLogService {
             text = "'" + text;
         }
         return "\"" + text.replace("\"", "\"\"") + "\"";
-    }
-
-    private static String text(String value) {
-        return value == null || value.isBlank() ? null : value.strip();
     }
 
     private Instant rangeStart(String range, LocalDate today, ZoneId zone) {

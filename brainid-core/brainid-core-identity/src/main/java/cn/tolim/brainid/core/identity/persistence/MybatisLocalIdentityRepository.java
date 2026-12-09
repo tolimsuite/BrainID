@@ -10,6 +10,7 @@ import java.util.Optional;
 
 import cn.tolim.brainid.communal.core.error.ConflictException;
 import cn.tolim.brainid.communal.core.error.NotFoundException;
+import cn.tolim.brainid.communal.core.text.Texts;
 import cn.tolim.brainid.core.identity.external.ExternalIdentity;
 import cn.tolim.brainid.core.identity.domain.Account;
 import cn.tolim.brainid.core.identity.domain.AccountStatus;
@@ -101,7 +102,7 @@ public final class MybatisLocalIdentityRepository implements LocalIdentityReposi
     public Account createAccount(LoginName loginName, String displayName) {
         AccountEntity entity = new AccountEntity();
         entity.setLoginName(loginName.value());
-        entity.setDisplayName(normalizeDisplayName(displayName));
+        entity.setDisplayName(Texts.blankToNull(displayName));
         entity.setStatus(AccountStatus.ACTIVE.databaseValue());
         try {
             accounts.insert(entity);
@@ -119,7 +120,7 @@ public final class MybatisLocalIdentityRepository implements LocalIdentityReposi
     @Override
     public Account updateProfile(long accountId, String displayName) {
         AccountEntity entity = requireAccountEntity(accountId);
-        entity.setDisplayName(normalizeDisplayName(displayName));
+        entity.setDisplayName(Texts.blankToNull(displayName));
         if (accounts.updateById(entity) != 1) {
             throw new IllegalStateException("account was modified concurrently: account " + accountId);
         }
@@ -226,14 +227,6 @@ public final class MybatisLocalIdentityRepository implements LocalIdentityReposi
             current = current.getCause();
         }
         return false;
-    }
-
-    private static String normalizeDisplayName(String displayName) {
-        if (displayName == null) {
-            return null;
-        }
-        String normalized = displayName.strip();
-        return normalized.isEmpty() ? null : normalized;
     }
 
     private static Account toAccount(AccountEntity entity) {

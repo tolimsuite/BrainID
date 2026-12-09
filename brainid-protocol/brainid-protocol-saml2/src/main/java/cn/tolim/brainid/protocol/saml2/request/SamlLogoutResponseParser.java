@@ -2,6 +2,7 @@ package cn.tolim.brainid.protocol.saml2.request;
 
 import java.util.Objects;
 
+import cn.tolim.brainid.communal.core.text.Texts;
 import cn.tolim.brainid.protocol.saml2.binding.PostBinding;
 import cn.tolim.brainid.protocol.saml2.binding.RedirectBinding;
 import cn.tolim.brainid.protocol.saml2.binding.SamlBinding;
@@ -62,8 +63,8 @@ public final class SamlLogoutResponseParser {
         return new SamlLogoutResponse(
                 logoutResponse.getID(),
                 logoutResponse.getIssuer().getValue().strip(),
-                blankToNull(logoutResponse.getDestination()),
-                blankToNull(logoutResponse.getInResponseTo()),
+                Texts.blankToNull(logoutResponse.getDestination()),
+                Texts.blankToNull(logoutResponse.getInResponseTo()),
                 statusCode(logoutResponse),
                 SamlXmlNodes.firstChild(document.getDocumentElement(), XmlSignatures.NAMESPACE, "Signature").isPresent(),
                 document);
@@ -73,11 +74,7 @@ public final class SamlLogoutResponseParser {
         if (logoutResponse.getStatus() == null || logoutResponse.getStatus().getStatusCode() == null) {
             return null;
         }
-        return blankToNull(logoutResponse.getStatus().getStatusCode().getValue());
-    }
-
-    private static String blankToNull(String value) {
-        return value == null || value.isBlank() ? null : value.strip();
+        return Texts.blankToNull(logoutResponse.getStatus().getStatusCode().getValue());
     }
 
     private static byte[] decode(SamlBinding binding, String message) {

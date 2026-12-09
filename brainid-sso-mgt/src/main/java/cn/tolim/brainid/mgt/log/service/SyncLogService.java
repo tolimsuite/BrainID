@@ -10,6 +10,7 @@ import java.util.Locale;
 
 import cn.tolim.brainid.communal.core.error.ValidationException;
 import cn.tolim.brainid.communal.core.page.PageResult;
+import cn.tolim.brainid.communal.core.text.Texts;
 import cn.tolim.brainid.communal.web.error.WebErrorCodes;
 import cn.tolim.brainid.mgt.log.persistence.SyncLogEntity;
 import cn.tolim.brainid.mgt.log.persistence.SyncLogMapper;
@@ -89,11 +90,11 @@ public class SyncLogService {
     private static LambdaQueryWrapper<SyncLogEntity> filter(
             String provider, String status, LocalDate from, LocalDate to) {
         LambdaQueryWrapper<SyncLogEntity> wrapper = Wrappers.lambdaQuery();
-        String providerText = text(provider);
+        String providerText = Texts.blankToNull(provider);
         if (providerText != null) {
             wrapper.eq(SyncLogEntity::getProvider, providerText.toLowerCase(Locale.ROOT));
         }
-        String statusText = text(status);
+        String statusText = Texts.blankToNull(status);
         if (statusText != null) {
             if (!STATUSES.contains(statusText.toLowerCase(Locale.ROOT))) {
                 throw invalid("status must be one of success, failure");
@@ -126,10 +127,6 @@ public class SyncLogService {
                 entity.getFailed(),
                 entity.getDurationMs(),
                 entity.getMessage());
-    }
-
-    private static String text(String value) {
-        return value == null || value.isBlank() ? null : value.strip();
     }
 
     private static String cell(String value) {

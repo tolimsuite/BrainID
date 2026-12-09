@@ -19,6 +19,7 @@ import cn.tolim.brainid.audit.event.AuditOutcome;
 import cn.tolim.brainid.audit.service.AuditRecorder;
 import cn.tolim.brainid.communal.core.error.NotFoundException;
 import cn.tolim.brainid.communal.core.error.ValidationException;
+import cn.tolim.brainid.communal.core.text.Texts;
 import cn.tolim.brainid.communal.crypto.facade.CryptoFacade;
 import cn.tolim.brainid.communal.web.error.WebErrorCodes;
 import cn.tolim.brainid.core.authn.password.PasswordPolicy;
@@ -371,10 +372,10 @@ public final class UserAdminService {
                 throw invalid("id must be a number");
             }
         }
-        String name = normalize(query.name());
-        String phone = normalize(query.phone());
-        String email = normalize(query.email());
-        String organization = normalize(query.organizationId());
+        String name = Texts.blankToNull(query.name());
+        String phone = Texts.blankToNull(query.phone());
+        String email = Texts.blankToNull(query.email());
+        String organization = Texts.blankToNull(query.organizationId());
         Long organizationId = null;
         boolean unassigned = false;
         boolean includeDescendants = false;
@@ -413,10 +414,6 @@ public final class UserAdminService {
         } catch (IllegalArgumentException e) {
             throw new ValidationException(WebErrorCodes.INVALID_REQUEST, e.getMessage());
         }
-    }
-
-    private static String normalize(String value) {
-        return value == null || value.isBlank() ? null : value.strip();
     }
 
     private static String statusLabel(String status) {

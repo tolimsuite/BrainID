@@ -12,6 +12,7 @@ import cn.tolim.brainid.audit.event.AuditOutcome;
 import cn.tolim.brainid.audit.service.AuditRecorder;
 import cn.tolim.brainid.communal.core.error.ValidationException;
 import cn.tolim.brainid.communal.core.page.PageResult;
+import cn.tolim.brainid.communal.core.text.Texts;
 import cn.tolim.brainid.communal.crypto.facade.CryptoFacade;
 import cn.tolim.brainid.communal.web.error.WebErrorCodes;
 import cn.tolim.brainid.mgt.verification.persistence.VerificationRecordEntity;
@@ -122,27 +123,27 @@ public class VerificationRecordService {
             String id, String requestIp, String recipient, String code,
             String channel, String status, String business) {
         LambdaQueryWrapper<VerificationRecordEntity> wrapper = Wrappers.lambdaQuery();
-        if (text(id) != null) {
+        if (Texts.blankToNull(id) != null) {
             wrapper.eq(VerificationRecordEntity::getId, parseId(id));
         }
-        if (text(requestIp) != null) {
-            wrapper.eq(VerificationRecordEntity::getRequestIp, text(requestIp));
+        if (Texts.blankToNull(requestIp) != null) {
+            wrapper.eq(VerificationRecordEntity::getRequestIp, Texts.blankToNull(requestIp));
         }
-        if (text(recipient) != null) {
-            wrapper.like(VerificationRecordEntity::getRecipient, text(recipient));
+        if (Texts.blankToNull(recipient) != null) {
+            wrapper.like(VerificationRecordEntity::getRecipient, Texts.blankToNull(recipient));
         }
-        if (text(code) != null) {
-            wrapper.eq(VerificationRecordEntity::getCodeDigest, crypto.digests().sha256Hex(text(code)));
+        if (Texts.blankToNull(code) != null) {
+            wrapper.eq(VerificationRecordEntity::getCodeDigest, crypto.digests().sha256Hex(Texts.blankToNull(code)));
         }
-        String channelValue = text(channel);
+        String channelValue = Texts.blankToNull(channel);
         if (channelValue != null) {
             wrapper.eq(VerificationRecordEntity::getChannel, enumValue("channel", channelValue, CHANNELS, null));
         }
-        String statusValue = text(status);
+        String statusValue = Texts.blankToNull(status);
         if (statusValue != null) {
             wrapper.eq(VerificationRecordEntity::getStatus, enumValue("status", statusValue, STATUSES, null));
         }
-        String businessValue = text(business);
+        String businessValue = Texts.blankToNull(business);
         if (businessValue != null) {
             wrapper.eq(VerificationRecordEntity::getBusiness,
                     enumValue("business", businessValue, BUSINESSES, null));
@@ -178,7 +179,7 @@ public class VerificationRecordService {
     }
 
     private static Long parseId(String value) {
-        String text = text(value);
+        String text = Texts.blankToNull(value);
         if (text == null) {
             throw invalid("id must not be blank");
         }
@@ -198,10 +199,6 @@ public class VerificationRecordService {
             throw invalid(field + " is not supported");
         }
         return normalized;
-    }
-
-    private static String text(String value) {
-        return value == null || value.isBlank() ? null : value.strip();
     }
 
     private static String cell(String value) {

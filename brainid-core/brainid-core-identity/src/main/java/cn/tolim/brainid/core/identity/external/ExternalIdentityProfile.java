@@ -3,6 +3,8 @@ package cn.tolim.brainid.core.identity.external;
 import java.util.Locale;
 import java.util.Objects;
 
+import cn.tolim.brainid.communal.core.text.Texts;
+
 public record ExternalIdentityProfile(
         ExternalIdentity identity,
         String displayName,
@@ -11,21 +13,13 @@ public record ExternalIdentityProfile(
 
     public ExternalIdentityProfile {
         Objects.requireNonNull(identity, "identity must not be null");
-        displayName = normalize(displayName);
+        displayName = Texts.blankToNull(displayName);
         email = normalizeEmail(email);
-        phone = normalize(phone);
-    }
-
-    private static String normalize(String value) {
-        if (value == null) {
-            return null;
-        }
-        String normalized = value.strip();
-        return normalized.isEmpty() ? null : normalized;
+        phone = Texts.blankToNull(phone);
     }
 
     private static String normalizeEmail(String value) {
-        String normalized = normalize(value);
+        String normalized = Texts.blankToNull(value);
         return normalized == null ? null : normalized.toLowerCase(Locale.ROOT);
     }
 }

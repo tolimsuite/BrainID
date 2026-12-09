@@ -11,6 +11,7 @@ import java.util.Set;
 import cn.tolim.brainid.audit.event.AuditOutcome;
 import cn.tolim.brainid.audit.service.AuditRecorder;
 import cn.tolim.brainid.communal.core.error.ValidationException;
+import cn.tolim.brainid.communal.core.text.Texts;
 import cn.tolim.brainid.communal.crypto.facade.CryptoFacade;
 import cn.tolim.brainid.communal.web.error.WebErrorCodes;
 import cn.tolim.brainid.mgt.verification.persistence.VerificationChannelSelectionEntity;
@@ -251,7 +252,7 @@ public class VerificationChannelSettingsService {
             if (!allowed.contains(entry.getKey())) {
                 throw invalid("unknown config field: " + entry.getKey());
             }
-            String value = text(entry.getValue());
+            String value = Texts.blankToNull(entry.getValue());
             if (value == null) {
                 continue;
             }
@@ -282,7 +283,7 @@ public class VerificationChannelSettingsService {
             if (!allowed.contains(entry.getKey())) {
                 throw invalid("unknown secret field: " + entry.getKey());
             }
-            String value = text(entry.getValue());
+            String value = Texts.blankToNull(entry.getValue());
             if (value == null) {
                 continue;
             }
@@ -336,10 +337,6 @@ public class VerificationChannelSettingsService {
             throw invalid("provider is not supported for channel " + channel);
         }
         return provider;
-    }
-
-    private static String text(String value) {
-        return value == null || value.isBlank() ? null : value.strip();
     }
 
     private static ValidationException invalid(String message) {

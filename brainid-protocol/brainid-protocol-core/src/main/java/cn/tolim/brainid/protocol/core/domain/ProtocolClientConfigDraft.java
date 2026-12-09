@@ -1,7 +1,8 @@
 package cn.tolim.brainid.protocol.core.domain;
 
 import java.util.Map;
-import java.util.Objects;
+
+import cn.tolim.brainid.communal.core.text.Texts;
 
 public record ProtocolClientConfigDraft(
         String entityId,
@@ -12,17 +13,9 @@ public record ProtocolClientConfigDraft(
 
     public ProtocolClientConfigDraft {
         attributes = attributes == null ? Map.of() : Map.copyOf(attributes);
-        entityId = blankToNull(entityId);
-        acsUrl = blankToNull(acsUrl);
-        sloUrl = blankToNull(sloUrl);
-        metadataXml = blankToNull(metadataXml);
-    }
-
-    private static String blankToNull(String value) {
-        if (value == null) {
-            return null;
-        }
-        String stripped = value.strip();
-        return stripped.isEmpty() ? null : stripped;
+        entityId = Texts.blankToNull(entityId);
+        acsUrl = Texts.blankToNull(acsUrl);
+        sloUrl = Texts.blankToNull(sloUrl);
+        metadataXml = Texts.blankToNull(metadataXml);
     }
 }

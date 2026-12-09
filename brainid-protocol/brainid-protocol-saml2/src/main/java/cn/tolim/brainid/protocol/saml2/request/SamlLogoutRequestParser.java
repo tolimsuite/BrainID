@@ -2,6 +2,7 @@ package cn.tolim.brainid.protocol.saml2.request;
 
 import java.util.Objects;
 
+import cn.tolim.brainid.communal.core.text.Texts;
 import cn.tolim.brainid.protocol.saml2.binding.PostBinding;
 import cn.tolim.brainid.protocol.saml2.binding.RedirectBinding;
 import cn.tolim.brainid.protocol.saml2.binding.SamlBinding;
@@ -72,7 +73,7 @@ public final class SamlLogoutRequestParser {
         return new SamlLogoutRequest(
                 logoutRequest.getID(),
                 logoutRequest.getIssuer().getValue().strip(),
-                destination == null || destination.isBlank() ? null : destination.strip(),
+                Texts.blankToNull(destination),
                 logoutRequest.getIssueInstant(),
                 logoutRequest.getNotOnOrAfter(),
                 SamlXmlNodes.firstChild(document.getDocumentElement(), XmlSignatures.NAMESPACE, "Signature").isPresent(),

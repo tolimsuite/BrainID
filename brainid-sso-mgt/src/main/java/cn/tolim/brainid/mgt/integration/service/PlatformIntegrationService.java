@@ -13,6 +13,7 @@ import cn.tolim.brainid.audit.event.AuditOutcome;
 import cn.tolim.brainid.audit.service.AuditRecorder;
 import cn.tolim.brainid.communal.core.error.NotFoundException;
 import cn.tolim.brainid.communal.core.error.ValidationException;
+import cn.tolim.brainid.communal.core.text.Texts;
 import cn.tolim.brainid.communal.crypto.error.CryptoException;
 import cn.tolim.brainid.communal.crypto.facade.CryptoFacade;
 import cn.tolim.brainid.communal.web.error.WebErrorCodes;
@@ -68,13 +69,13 @@ public final class PlatformIntegrationService {
             String provider, String purpose, PlatformIntegrationUpsertRequest request) {
         String normalizedProvider = enumValue("provider", provider, PROVIDERS);
         String normalizedPurpose = enumValue("purpose", purpose, PURPOSES);
-        String appId = text(request.appId());
+        String appId = Texts.blankToNull(request.appId());
         if (appId == null) {
             throw invalid("appId must not be blank");
         }
         PlatformIntegrationEntity entity = find(normalizedProvider, normalizedPurpose);
         String sealed = entity == null ? null : entity.getSecretSealed();
-        String secret = text(request.secret());
+        String secret = Texts.blankToNull(request.secret());
         if (secret != null) {
             sealed = crypto.seal(DATA_KEY, secret);
         }
@@ -88,8 +89,8 @@ public final class PlatformIntegrationService {
         }
         entity.setAppId(appId);
         entity.setSecretSealed(sealed);
-        entity.setCorpId(text(request.corpId()));
-        entity.setAgentId(text(request.agentId()));
+        entity.setCorpId(Texts.blankToNull(request.corpId()));
+        entity.setAgentId(Texts.blankToNull(request.agentId()));
         entity.setConfig(validateConfig(request.config()));
         entity.setEnabled(request.enabled());
         if (entity.getId() == null) {
@@ -189,10 +190,6 @@ public final class PlatformIntegrationService {
             throw invalid(field + " must be one of " + String.join(", ", allowed));
         }
         return normalized;
-    }
-
-    private static String text(String value) {
-        return value == null || value.isBlank() ? null : value.strip();
     }
 
     private static String truncate(String value) {

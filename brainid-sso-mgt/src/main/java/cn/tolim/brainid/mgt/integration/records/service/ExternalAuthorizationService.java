@@ -9,6 +9,7 @@ import java.util.Locale;
 import java.util.regex.Pattern;
 
 import cn.tolim.brainid.communal.core.page.PageResult;
+import cn.tolim.brainid.communal.core.text.Texts;
 import cn.tolim.brainid.mgt.integration.records.persistence.IntegrationRecordsMapper;
 import cn.tolim.brainid.mgt.integration.records.web.ExternalAuthorizationItem;
 
@@ -95,7 +96,7 @@ public class ExternalAuthorizationService {
     }
 
     private static String providerFilter(String provider) {
-        String value = text(provider);
+        String value = Texts.blankToNull(provider);
         if (value == null) {
             return null;
         }
@@ -106,7 +107,7 @@ public class ExternalAuthorizationService {
     }
 
     private static String outcomeFilter(String outcome) {
-        String value = text(outcome);
+        String value = Texts.blankToNull(outcome);
         if (value == null) {
             return null;
         }
@@ -118,7 +119,7 @@ public class ExternalAuthorizationService {
     }
 
     private static String keywordPattern(String keyword) {
-        String value = text(keyword);
+        String value = Texts.blankToNull(keyword);
         if (value == null) {
             return null;
         }
@@ -140,10 +141,6 @@ public class ExternalAuthorizationService {
 
     private static Instant toInstant(LocalDate to) {
         return to == null ? null : to.atTime(LocalTime.MAX).atZone(ZoneId.systemDefault()).toInstant();
-    }
-
-    private static String text(String value) {
-        return value == null || value.isBlank() ? null : value.strip();
     }
 
     private static String cell(String value) {
