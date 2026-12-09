@@ -2,11 +2,13 @@ package cn.tolim.brainid.support.constant;
 
 import java.time.format.DateTimeFormatter;
 
+import cn.tolim.brainid.support.Version;
+
 public interface BrainIdConstants {
 
   String COLON = ":";
 
-  String API_PATH = "/api";
+  String API_PATH = "/apis/brainid.tolim.cn/" + Version.getVersion();
 
   String ROOT_NODE = "root";
 
@@ -69,5 +71,5 @@ public interface BrainIdConstants {
 
   String SHA256_FILE_PATH = IPADDRESS_FILE_DIRECTORY + "GeoLite2-City.tar.gz.sha256";
 
-  String DEFAULT_ADMIN_USERNAME = "admin";
+  String DEFAULT_ADMIN_USERNAME = "parsonbyte";
 }
