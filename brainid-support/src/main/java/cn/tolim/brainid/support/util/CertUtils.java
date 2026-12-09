@@ -3,12 +3,15 @@ package cn.tolim.brainid.support.util;
 import cn.tolim.brainid.support.crypto.CryptoFacade;
 import cn.tolim.brainid.support.exception.BrainIdException;
 import java.io.InputStream;
+import java.math.BigInteger;
 import java.security.PrivateKey;
 import java.security.PublicKey;
 import java.security.cert.Certificate;
 import java.security.cert.CertificateEncodingException;
 import java.security.cert.CertificateException;
 import java.security.cert.X509Certificate;
+import java.util.Date;
+import javax.security.auth.x500.X500Principal;
 import okhttp3.CertificatePinner;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -22,6 +25,61 @@ public class CertUtils {
 
   public static String getCertificate(Certificate certificate) {
     return encodePem(certificate);
+  }
+
+  public static X500Principal buildX500Principal(
+      String commonName,
+      String organization,
+      String locality,
+      String state,
+      String country,
+      String organizationalUnit) {
+    return new X500Principal(
+        "CN="
+            + escape(commonName)
+            + ",OU="
+            + escape(organizationalUnit)
+            + ",O="
+            + escape(organization)
+            + ",L="
+            + escape(locality)
+            + ",ST="
+            + escape(state)
+            + ",C="
+            + escape(country));
+  }
+
+  public static String getCertificate(
+      X500Principal subject,
+      X500Principal issuer,
+      BigInteger serial,
+      Date notBefore,
+      Date notAfter,
+      PublicKey publicKey,
+      PrivateKey privateKey) {
+    try {
+      return toPem(
+          "CERTIFICATE",
+          CryptoFacade.generateSelfSignedCertificate(
+              subject, issuer, serial, notBefore, notAfter, publicKey, privateKey));
+    } catch (Exception e) {
+      throw new BrainIdException("Failed to generate certificate", e);
+    }
+  }
+
+  private static String escape(String value) {
+    if (value == null) {
+      return "";
+    }
+    return value
+        .replace("\\", "\\\\")
+        .replace(",", "\\,")
+        .replace("+", "\\+")
+        .replace("\"", "\\\"")
+        .replace("<", "\\<")
+        .replace(">", "\\>")
+        .replace(";", "\\;")
+        .replace("=", "\\=");
   }
 
   public static String encodePem(Certificate certificate) {

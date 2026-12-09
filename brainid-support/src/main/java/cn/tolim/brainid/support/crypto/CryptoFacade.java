@@ -1,7 +1,9 @@
 package cn.tolim.brainid.support.crypto;
 
 import java.io.ByteArrayInputStream;
+import java.io.ByteArrayOutputStream;
 import java.io.InputStream;
+import java.math.BigInteger;
 import java.nio.charset.StandardCharsets;
 import java.security.GeneralSecurityException;
 import java.security.Key;
@@ -10,7 +12,10 @@ import java.security.KeyPair;
 import java.security.KeyPairGenerator;
 import java.security.MessageDigest;
 import java.security.NoSuchAlgorithmException;
+import java.security.PrivateKey;
+import java.security.PublicKey;
 import java.security.SecureRandom;
+import java.security.Signature;
 import java.security.cert.CertificateException;
 import java.security.cert.CertificateFactory;
 import java.security.cert.X509Certificate;
@@ -18,12 +23,17 @@ import java.security.interfaces.RSAPrivateKey;
 import java.security.interfaces.RSAPublicKey;
 import java.security.spec.PKCS8EncodedKeySpec;
 import java.security.spec.X509EncodedKeySpec;
+import java.time.Instant;
+import java.time.ZoneOffset;
+import java.time.format.DateTimeFormatter;
 import java.util.Arrays;
 import java.util.Base64;
+import java.util.Date;
 import javax.crypto.Cipher;
 import javax.crypto.KeyGenerator;
 import javax.crypto.spec.GCMParameterSpec;
 import javax.crypto.spec.SecretKeySpec;
+import javax.security.auth.x500.X500Principal;
 
 public final class CryptoFacade {
 
@@ -35,6 +45,10 @@ public final class CryptoFacade {
   private static final int AES_KEY_BITS = 256;
   private static final int GCM_IV_BYTES = 12;
   private static final int GCM_TAG_BITS = 128;
+  private static final String SHA256_WITH_RSA = "SHA256withRSA";
+  private static final byte[] SHA256_WITH_RSA_OID = {
+    0x2A, (byte) 0x86, 0x48, (byte) 0x86, (byte) 0xF7, 0x0D, 0x01, 0x01, 0x0B
+  };
 
   private CryptoFacade() {}
 
@@ -161,6 +175,99 @@ public final class CryptoFacade {
   public static String pemEncode(String type, byte[] data) {
     String encoded = Base64.getMimeEncoder(64, new byte[] {'\n'}).encodeToString(data);
     return "-----BEGIN " + type + "-----\n" + encoded + "\n-----END " + type + "-----";
+  }
+
+  public static byte[] generateSelfSignedCertificate(
+      X500Principal subject,
+      X500Principal issuer,
+      BigInteger serial,
+      Date notBefore,
+      Date notAfter,
+      PublicKey publicKey,
+      PrivateKey privateKey)
+      throws GeneralSecurityException {
+    byte[] algorithm = algorithmIdentifier();
+    byte[] tbsCertificate =
+        sequence(
+            concat(
+                explicit(0, integer(BigInteger.valueOf(2))),
+                integer(serial),
+                algorithm,
+                issuer.getEncoded(),
+                sequence(time(notBefore), time(notAfter)),
+                subject.getEncoded(),
+                publicKey.getEncoded()));
+    Signature signature = Signature.getInstance(SHA256_WITH_RSA);
+    signature.initSign(privateKey);
+    signature.update(tbsCertificate);
+    return sequence(concat(tbsCertificate, algorithm, bitString(signature.sign())));
+  }
+
+  private static byte[] algorithmIdentifier() {
+    return sequence(concat(oid(SHA256_WITH_RSA_OID), new byte[] {0x05, 0x00}));
+  }
+
+  private static byte[] time(Date value) {
+    Instant instant = value.toInstant();
+    int year = instant.atZone(ZoneOffset.UTC).getYear();
+    if (year >= 1950 && year <= 2049) {
+      String formatted =
+          DateTimeFormatter.ofPattern("yyMMddHHmmss'Z'").withZone(ZoneOffset.UTC).format(instant);
+      return tlv(0x17, formatted.getBytes(StandardCharsets.US_ASCII));
+    }
+    String formatted =
+        DateTimeFormatter.ofPattern("yyyyMMddHHmmss'Z'").withZone(ZoneOffset.UTC).format(instant);
+    return tlv(0x18, formatted.getBytes(StandardCharsets.US_ASCII));
+  }
+
+  private static byte[] integer(BigInteger value) {
+    return tlv(0x02, value.toByteArray());
+  }
+
+  private static byte[] oid(byte[] value) {
+    return tlv(0x06, value);
+  }
+
+  private static byte[] bitString(byte[] value) {
+    byte[] content = new byte[value.length + 1];
+    System.arraycopy(value, 0, content, 1, value.length);
+    return tlv(0x03, content);
+  }
+
+  private static byte[] sequence(byte[]... parts) {
+    return tlv(0x30, concat(parts));
+  }
+
+  private static byte[] explicit(int tag, byte[] value) {
+    return tlv(0xA0 | tag, value);
+  }
+
+  private static byte[] tlv(int tag, byte[] value) {
+    return concat(new byte[] {(byte) tag}, length(value.length), value);
+  }
+
+  private static byte[] length(int value) {
+    if (value < 0x80) {
+      return new byte[] {(byte) value};
+    }
+    int bytes = 0;
+    for (int remaining = value; remaining > 0; remaining >>>= 8) {
+      bytes++;
+    }
+    byte[] encoded = new byte[bytes + 1];
+    encoded[0] = (byte) (0x80 | bytes);
+    for (int i = 0; i < bytes; i++) {
+      encoded[bytes - i] = (byte) (value >>> (8 * i));
+    }
+    return encoded;
+  }
+
+  private static byte[] concat(byte[]... parts) {
+    ByteArrayOutputStream out = new ByteArrayOutputStream();
+    for (byte[] part : parts) {
+      out.writeBytes(part);
+    }
+    return out.toByteArray();
   }
 
   public static X509Certificate parseX509(byte[] der) throws CertificateException {
