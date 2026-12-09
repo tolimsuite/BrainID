@@ -7,6 +7,9 @@ These rules apply to schemas, migrations, storage names, and cache keys.
 - Use the project's approved relational database for durable relational state. Do not introduce
   another relational database, document store, or key-value store without an explicit rule
   change.
+- Elasticsearch is approved as a secondary store for audit records and authentication analytics.
+  PostgreSQL remains the system of record for audit records; Elasticsearch holds the search and
+  aggregation read model built from the same audit events.
 - Use the project's approved cache or session store for ephemeral state. Do not add another
   store for the same purpose.
 - Use the approved database's native syntax and types; do not copy idioms from another engine.
