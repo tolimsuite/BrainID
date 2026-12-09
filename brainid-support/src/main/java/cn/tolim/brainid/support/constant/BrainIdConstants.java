@@ -11,6 +11,8 @@ public interface BrainIdConstants {
 
   String API_PATH = "/apis/brainid.tolim.cn/" + Version.VERSION;
 
+  String V1_API_PATH = API_PATH;
+
   String ROOT_NODE = "root";
 
   String ROOT_DEPT_NAME = "BrainID";

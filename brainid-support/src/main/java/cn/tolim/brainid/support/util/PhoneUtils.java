@@ -7,6 +7,8 @@ import com.google.i18n.phonenumbers.Phonenumber;
 
 public class PhoneUtils {
 
+  public static final String PLUS_SIGN = "+";
+
   public static String getPhoneAreaCode(String phone) {
     Phonenumber.PhoneNumber phoneNumber = parsePhone(phone);
     return String.valueOf(phoneNumber.getCountryCode());
