@@ -378,7 +378,7 @@ class ClientRegistryIntegrationTest {
         try (Connection connection = dataSource.getConnection();
              Statement statement = connection.createStatement()) {
             statement.executeUpdate("truncate table brainid_application_organizations,"
-                    + " brainid_application_users, brainid_application_groups,"
+                    + " brainid_application_users, brainid_application_groups, brainid_application_links,"
                     + " brainid_client_consents, brainid_protocol_client_configs, brainid_clients");
         }
     }
