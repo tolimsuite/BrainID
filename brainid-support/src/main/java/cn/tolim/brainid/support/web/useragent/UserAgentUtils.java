@@ -13,11 +13,11 @@ import org.springframework.scheduling.concurrent.CustomizableThreadFactory;
 import org.springframework.stereotype.Component;
 
 public class UserAgentUtils {
-  private static volatile UserAgentParser userAgentParser;
+  private static volatile com.blueconic.browscap.UserAgentParser userAgentParser;
 
   private UserAgentUtils() {}
 
-  public static UserAgentParser getUserAgentParser() {
+  public static com.blueconic.browscap.UserAgentParser getUserAgentParser() {
     try {
       if (userAgentParser == null) {
         synchronized (UserAgentService.class) {
