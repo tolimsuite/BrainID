@@ -1,9 +1,8 @@
-import { Button, Input, toast } from "@brainid/share-ui";
+import { Button, Input, PasswordInput, toast } from "@brainid/share-ui";
 import { isBlank } from "@brainid/share-utils";
 import { useId, useState } from "react";
 import type { FormEvent } from "react";
 
-import { PasswordInput } from "../../../components/password-input";
 import { i18n } from "../../../i18n";
 import { authClient } from "../../../lib/auth";
 import { AgreementField } from "./agreement-field";

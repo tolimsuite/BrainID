@@ -1,4 +1,5 @@
-import { Button, Input } from "@brainid/share-ui";
+import { Button } from "./ui/button";
+import { Input } from "./ui/input";
 import { useId, useState } from "react";
 
 interface PasswordInputProps {

@@ -19,4 +19,6 @@ export * from "./components/ui/separator";
 export * from "./components/ui/sidebar";
 export * from "./components/ui/site-logo";
 export * from "./components/ui/sonner";
+export * from "./components/password-input";
+export * from "./components/text-tab-button";
 export { cn } from "./lib/utils";

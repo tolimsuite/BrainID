@@ -1,7 +1,6 @@
 import { Link } from "@tanstack/react-router";
+import { TextTabButton } from "@brainid/share-ui";
 import { useState } from "react";
-
-import { TextTabButton } from "../../components/text-tab-button";
 
 import { useLocale } from "../../hooks/use-locale";
 import { i18n } from "../../i18n";
