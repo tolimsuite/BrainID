@@ -5,22 +5,20 @@ import static cn.tolim.brainid.support.security.userdetails.UserType.USER;
 import cn.tolim.brainid.audit.endpoint.pojo.AuditListQuery;
 import cn.tolim.brainid.audit.endpoint.pojo.AuditListResult;
 import cn.tolim.brainid.audit.endpoint.pojo.DictResult;
-import cn.tolim.brainid.audit.entity.AuditEntity;
 import cn.tolim.brainid.audit.event.type.EventType;
-import cn.tolim.brainid.audit.repository.AuditRepository;
+import cn.tolim.brainid.audit.search.AuditSearchService;
 import cn.tolim.brainid.audit.service.AuditService;
-import cn.tolim.brainid.audit.service.converter.AuditDataConverter;
 import cn.tolim.brainid.support.exception.BadParamsException;
 import cn.tolim.brainid.support.repository.page.domain.Page;
 import cn.tolim.brainid.support.repository.page.domain.PageModel;
 import cn.tolim.brainid.support.security.userdetails.UserType;
 import cn.tolim.brainid.support.security.util.SecurityUtils;
-import java.util.*;
+import java.util.Arrays;
+import java.util.LinkedHashSet;
+import java.util.List;
+import java.util.Set;
 import java.util.stream.Collectors;
 import lombok.RequiredArgsConstructor;
-import org.springframework.data.domain.PageRequest;
-import org.springframework.data.domain.Sort;
-import org.springframework.data.jpa.domain.Specification;
 import org.springframework.stereotype.Service;
 import org.springframework.util.CollectionUtils;
 
@@ -34,24 +32,7 @@ public class AuditServiceImpl implements AuditService {
         && !USER.getType().equals(query.getUserType())) {
       throw new BadParamsException("Invalid user type");
     }
-
-    Specification<AuditEntity> specification =
-        auditDataConverter.auditListRequestConvertToSpecification(query, page);
-    if (Objects.isNull(specification)) {
-      return new Page<>();
-    }
-
-    List<Sort.Order> orders = new ArrayList<>();
-    for (PageModel.Sort sort : page.getSorts()) {
-      orders.add(
-          new Sort.Order(
-              (sort.getAsc() ? Sort.Direction.ASC : Sort.Direction.DESC), sort.getSorter()));
-    }
-
-    PageRequest request = PageRequest.of(page.getCurrent(), page.getPageSize(), Sort.by(orders));
-
-    return auditDataConverter.entityConvertToAuditListResult(
-        auditRepository.findAll(specification, request), page);
+    return auditSearchService.getAuditList(query, page);
   }
 
   @Override
@@ -92,7 +73,5 @@ public class AuditServiceImpl implements AuditService {
     return list;
   }
 
-  private final AuditDataConverter auditDataConverter;
-
-  private final AuditRepository auditRepository;
+  private final AuditSearchService auditSearchService;
 }

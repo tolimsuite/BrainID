@@ -9,10 +9,9 @@ import static cn.tolim.brainid.support.util.PhoneUtils.getPhoneNumber;
 import static cn.tolim.brainid.support.util.PhoneUtils.isPhoneValidate;
 
 import cn.tolim.brainid.audit.context.AuditContext;
-import cn.tolim.brainid.audit.entity.AuditEntity;
 import cn.tolim.brainid.audit.entity.Target;
 import cn.tolim.brainid.audit.enums.TargetType;
-import cn.tolim.brainid.audit.repository.AuditRepository;
+import cn.tolim.brainid.audit.search.AuditSearchService;
 import cn.tolim.brainid.communal.entity.account.OrganizationMemberEntity;
 import cn.tolim.brainid.communal.entity.account.UserDetailEntity;
 import cn.tolim.brainid.communal.entity.account.UserEntity;
@@ -55,7 +54,6 @@ import lombok.extern.slf4j.Slf4j;
 import org.apache.commons.lang3.StringUtils;
 import org.springframework.data.domain.Example;
 import org.springframework.data.domain.PageRequest;
-import org.springframework.data.jpa.domain.Specification;
 import org.springframework.http.HttpStatus;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
@@ -387,13 +385,8 @@ public class UserServiceImpl implements UserService {
 
   @Override
   public Page<UserLoginAuditListResult> findUserLoginAuditList(String id, PageModel pageModel) {
-
-    Specification<AuditEntity> specification =
-        userConverter.auditListRequestConvertToSpecification(id, pageModel);
-
-    PageRequest request = PageRequest.of(pageModel.getCurrent(), pageModel.getPageSize());
-    return userConverter.entityConvertToAuditListResult(
-        auditRepository.findAll(specification, request), pageModel);
+    return userConverter.documentConvertToAuditListResult(
+        auditSearchService.findUserLoginAudits(id, pageModel));
   }
 
   @Override
@@ -434,5 +427,5 @@ public class UserServiceImpl implements UserService {
 
   private final PasswordPolicyManager passwordPolicyManager;
 
-  private final AuditRepository auditRepository;
+  private final AuditSearchService auditSearchService;
 }

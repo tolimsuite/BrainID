@@ -1,15 +1,12 @@
 package cn.tolim.brainid.mgt.converter.account;
 
-import static cn.tolim.brainid.audit.entity.AuditEntity.ACTOR_ID_FIELD_NAME;
-import static cn.tolim.brainid.audit.entity.AuditEntity.EVENT_TIME_FIELD_NAME;
-import static cn.tolim.brainid.audit.entity.AuditEntity.EVENT_TYPE_FIELD_NAME;
-import static cn.tolim.brainid.audit.service.converter.AuditDataConverter.SORT_EVENT_TIME;
 import static cn.tolim.brainid.support.util.PhoneUtils.getPhoneAreaCode;
 import static cn.tolim.brainid.support.util.PhoneUtils.getPhoneNumber;
 
-import cn.tolim.brainid.audit.entity.AuditEntity;
-import cn.tolim.brainid.audit.entity.GeoLocation;
-import cn.tolim.brainid.audit.entity.UserAgent;
+import cn.tolim.brainid.audit.document.AuditDocument;
+import cn.tolim.brainid.audit.document.AuditGeoLocationDocument;
+import cn.tolim.brainid.audit.document.AuditUserAgentDocument;
+import cn.tolim.brainid.audit.enums.EventStatus;
 import cn.tolim.brainid.audit.enums.TargetType;
 import cn.tolim.brainid.audit.event.type.EventType;
 import cn.tolim.brainid.communal.entity.account.UserDetailEntity;
@@ -25,18 +22,14 @@ import cn.tolim.brainid.mgt.pojo.save.account.UserCreateParam;
 import cn.tolim.brainid.mgt.pojo.update.account.UserUpdateParam;
 import cn.tolim.brainid.support.context.ApplicationContextHelp;
 import cn.tolim.brainid.support.repository.page.domain.Page;
-import cn.tolim.brainid.support.repository.page.domain.PageModel;
 import cn.tolim.brainid.support.security.userdetails.DataOrigin;
-import jakarta.persistence.criteria.Order;
-import jakarta.persistence.criteria.Predicate;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
+import java.time.ZoneId;
 import java.util.ArrayList;
-import java.util.Arrays;
 import java.util.List;
 import java.util.Objects;
 import org.apache.commons.lang3.StringUtils;
-import org.springframework.data.jpa.domain.Specification;
 import org.springframework.stereotype.Component;
 import org.springframework.util.CollectionUtils;
 
@@ -171,66 +164,45 @@ public class UserConverter {
     return new UserDetailEntity();
   }
 
-  public Specification<AuditEntity> auditListRequestConvertToSpecification(
-      String id, PageModel pageModel) {
-    return (root, query, cb) -> {
-      List<Predicate> predicates = new ArrayList<>();
-      List<Order> orders = new ArrayList<>();
-      predicates.add(
-          cb.in(root.get(EVENT_TYPE_FIELD_NAME))
-              .value(
-                  Arrays.asList(EventType.LOGIN_PORTAL, EventType.APP_SSO, EventType.LOGIN_MGT)));
-      predicates.add(cb.equal(root.get(ACTOR_ID_FIELD_NAME), id));
-      orders.add(cb.desc(root.get(EVENT_TIME_FIELD_NAME)));
-      for (PageModel.Sort sort : pageModel.getSorts()) {
-        if (StringUtils.equals(sort.getSorter(), SORT_EVENT_TIME)) {
-          if (sort.getAsc()) {
-            orders.add(cb.asc(root.get(EVENT_TIME_FIELD_NAME)));
-          }
-        }
-      }
-      query.where(cb.and(predicates.toArray(new Predicate[0])));
-      query.orderBy(orders);
-      return query.getRestriction();
-    };
-  }
-
-  public Page<UserLoginAuditListResult> entityConvertToAuditListResult(
-      org.springframework.data.domain.Page<AuditEntity> auditEntityPage, PageModel page) {
+  public Page<UserLoginAuditListResult> documentConvertToAuditListResult(
+      Page<AuditDocument> audits) {
     List<UserLoginAuditListResult> list = new ArrayList<>();
-    auditEntityPage.forEach(audit -> {
-      UserLoginAuditListResult result = new UserLoginAuditListResult();
-      result.setId(audit.getId());
-      if (audit.getEventType() == EventType.APP_SSO) {
-        result.setAppName(getAppName(audit.getTargets().get(0).getId()));
-      }
-      if (audit.getEventType() == EventType.LOGIN_PORTAL) {
-        result.setAppName(TargetType.PORTAL.getDesc());
-      }
-      if (audit.getEventType() == EventType.LOGIN_MGT) {
-        result.setAppName(TargetType.MGT.getDesc());
-      }
-      UserAgent userAgent = audit.getUserAgent();
-      GeoLocation geoLocation = audit.getGeoLocation();
-      result.setEventTime(audit.getEventTime());
-      if (geoLocation != null) {
-        result.setClientIp(geoLocation.getIp());
-        result.setLocation(geoLocation.getCityName());
-      }
-      if (userAgent != null) {
-        result.setBrowser(userAgent.getBrowser());
-        result.setPlatform(userAgent.getPlatform() + " " + userAgent.getPlatformVersion());
-      }
-      result.setEventStatus(audit.getEventStatus());
-      list.add(result);
-    });
+    audits
+        .getList()
+        .forEach(
+            document -> {
+              UserLoginAuditListResult result = new UserLoginAuditListResult();
+              result.setId(document.getId());
+
+              EventType eventType = EventType.getType(document.getEvent().getType());
+              if (EventType.APP_SSO.equals(eventType)) {
+                result.setAppName(getAppName(document.getTargets().get(0).getId()));
+              }
+              if (EventType.LOGIN_PORTAL.equals(eventType)) {
+                result.setAppName(TargetType.PORTAL.getDesc());
+              }
+              if (EventType.LOGIN_MGT.equals(eventType)) {
+                result.setAppName(TargetType.MGT.getDesc());
+              }
+
+              AuditUserAgentDocument userAgent = document.getUserAgent();
+              AuditGeoLocationDocument geoLocation = document.getGeoLocation();
+              result.setEventTime(
+                  LocalDateTime.ofInstant(document.getEvent().getTime(), ZoneId.systemDefault()));
+              if (geoLocation != null) {
+                result.setClientIp(geoLocation.getIp());
+                result.setLocation(geoLocation.getCityName());
+              }
+              if (userAgent != null) {
+                result.setBrowser(userAgent.getBrowser());
+                result.setPlatform(userAgent.getPlatform() + " " + userAgent.getPlatformVersion());
+              }
+              result.setEventStatus(EventStatus.getType(document.getEvent().getStatus()));
+              list.add(result);
+            });
+
     Page<UserLoginAuditListResult> result = new Page<>();
-    result.setPagination(
-        Page.Pagination.builder()
-            .total(auditEntityPage.getTotalElements())
-            .totalPages(auditEntityPage.getTotalPages())
-            .current(page.getCurrent() + 1)
-            .build());
+    result.setPagination(audits.getPagination());
     result.setList(list);
     return result;
   }
