@@ -1,7 +1,15 @@
 package cn.tolim.brainid.audit.event;
 
-import cn.tolim.brainid.audit.entity.*;
+import cn.tolim.brainid.audit.document.AuditDocumentConverter;
+import cn.tolim.brainid.audit.entity.Actor;
+import cn.tolim.brainid.audit.entity.AuditEntity;
+import cn.tolim.brainid.audit.entity.Event;
+import cn.tolim.brainid.audit.entity.GeoLocation;
+import cn.tolim.brainid.audit.entity.Target;
+import cn.tolim.brainid.audit.entity.UserAgent;
 import cn.tolim.brainid.audit.repository.AuditRepository;
+import cn.tolim.brainid.audit.search.AuditIndexManager;
+import java.time.LocalDate;
 import java.util.List;
 import org.jspecify.annotations.NonNull;
 import org.slf4j.Logger;
@@ -42,7 +50,10 @@ public class AuditEventListener implements ApplicationListener<AuditEvent> {
       entity.setActorId(actor.getId());
       entity.setActorType(actor.getType());
       entity.setActorAuthType(actor.getAuthType());
-      auditRepository.save(entity);
+
+      AuditEntity saved = auditRepository.save(entity);
+      auditIndexManager.save(
+          AuditDocumentConverter.toDocument(auditEvent, saved.getId()), LocalDate.now());
     } catch (Exception e) {
       logger.error("Failed to save audit record for event {}", event.getType(), e);
     }
@@ -50,7 +61,11 @@ public class AuditEventListener implements ApplicationListener<AuditEvent> {
 
   private final AuditRepository auditRepository;
 
-  public AuditEventListener(AuditRepository auditRepository) {
+  private final AuditIndexManager auditIndexManager;
+
+  public AuditEventListener(
+      AuditRepository auditRepository, AuditIndexManager auditIndexManager) {
     this.auditRepository = auditRepository;
+    this.auditIndexManager = auditIndexManager;
   }
 }

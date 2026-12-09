@@ -1,10 +1,11 @@
 package cn.tolim.brainid.mgt.service.analysis.impl;
 
+import cn.tolim.brainid.audit.enums.AuditTimeInterval;
 import cn.tolim.brainid.audit.event.type.EventType;
-import cn.tolim.brainid.audit.repository.AuditRepository;
 import cn.tolim.brainid.audit.repository.result.AuditStatisticsResult;
 import cn.tolim.brainid.audit.repository.result.AuthnQuantityResult;
 import cn.tolim.brainid.audit.repository.result.AuthnZoneResult;
+import cn.tolim.brainid.audit.search.AuditSearchService;
 import cn.tolim.brainid.authentication.core.IdentityProviderType;
 import cn.tolim.brainid.communal.entity.app.AppEntity;
 import cn.tolim.brainid.communal.repository.account.UserRepository;
@@ -16,7 +17,9 @@ import cn.tolim.brainid.mgt.pojo.result.analysis.AuthnHotProviderResult;
 import cn.tolim.brainid.mgt.pojo.result.analysis.OverviewResult;
 import cn.tolim.brainid.mgt.service.analysis.AnalysisService;
 import com.google.common.collect.Lists;
+import java.time.LocalDate;
 import java.time.LocalDateTime;
+import java.time.LocalTime;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Objects;
@@ -37,10 +40,11 @@ public class AnalysisServiceImpl implements AnalysisService {
     result.setUserCount(String.valueOf(userRepository.count()));
     result.setIdpCount(String.valueOf(identityProviderRepository.count()));
 
+    LocalDate today = LocalDate.now();
     result.setTodayAuthnCount(
         String.valueOf(
-            auditRepository.countByTypeAndTime(
-                EventType.LOGIN_PORTAL, LocalDateTime.MIN, LocalDateTime.MAX)));
+            auditSearchService.countByTypeAndTime(
+                EventType.LOGIN_PORTAL, today.atStartOfDay(), today.atTime(LocalTime.MAX))));
     return result;
   }
 
@@ -48,19 +52,19 @@ public class AnalysisServiceImpl implements AnalysisService {
   public List<AuthnQuantityResult> authnQuantity(AnalysisQuery params) {
     LocalDateTime min = params.getStartTime();
     LocalDateTime max = params.getEndTime();
-    AnalysisQuery.Interval timeInterval = params.getTimeInterval();
-    return auditRepository.authnQuantity(
+    return auditSearchService.authnQuantity(
         Lists.newArrayList(EventType.LOGIN_PORTAL, EventType.APP_SSO),
         min,
         max,
-        timeInterval.getFormat());
+        AuditTimeInterval.valueOf(params.getTimeInterval().name()));
   }
 
   @Override
   public List<AppVisitRankResult> appVisitRank(AnalysisQuery params) {
     List<AppVisitRankResult> applicationVisitList = new ArrayList<>();
     List<AuditStatisticsResult> auditRankResults =
-        auditRepository.appVisitRank(EventType.APP_SSO, params.getStartTime(), params.getEndTime());
+        auditSearchService.appVisitRank(
+            EventType.APP_SSO, params.getStartTime(), params.getEndTime());
     for (AuditStatisticsResult auditRankResult : auditRankResults) {
 
       String name = getAppName(auditRankResult.getKey());
@@ -73,7 +77,7 @@ public class AnalysisServiceImpl implements AnalysisService {
   public List<AuthnHotProviderResult> authnHotProvider(AnalysisQuery params) {
     List<AuthnHotProviderResult> authTypeList = new ArrayList<>();
     List<AuditStatisticsResult> auditRankResults =
-        auditRepository.authnHotProvider(
+        auditSearchService.authnHotProvider(
             Lists.newArrayList(EventType.LOGIN_PORTAL, EventType.APP_SSO),
             params.getStartTime(),
             params.getEndTime());
@@ -90,13 +94,14 @@ public class AnalysisServiceImpl implements AnalysisService {
   @Override
   public List<AuthnZoneResult> authnZone(AnalysisQuery params) {
     List<AuditStatisticsResult> auditStatisticsResults =
-        auditRepository.authnZone(
+        auditSearchService.authnZone(
             Lists.newArrayList(EventType.LOGIN_PORTAL, EventType.APP_SSO),
             params.getStartTime(),
             params.getEndTime());
     return auditStatisticsResults.stream()
-        .map(auditStatisticsResult ->
-            new AuthnZoneResult(auditStatisticsResult.getKey(), auditStatisticsResult.getCount()))
+        .map(
+            auditStatisticsResult ->
+                new AuthnZoneResult(auditStatisticsResult.getKey(), auditStatisticsResult.getCount()))
         .toList();
   }
 
@@ -108,7 +113,7 @@ public class AnalysisServiceImpl implements AnalysisService {
     return app.getName();
   }
 
-  private final AuditRepository auditRepository;
+  private final AuditSearchService auditSearchService;
 
   private final AppRepository appRepository;
 
