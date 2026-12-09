@@ -1886,6 +1886,387 @@ class MgtApplicationTest {
                 .andExpect(jsonPath("$.code").value(WebErrorCodes.INVALID_REQUEST));
     }
 
+    @Test
+    void managesVerificationRecordsAndTemplates() throws Exception {
+        MvcResult login = this.mockMvc.perform(post(ApiVersion.path("auth/sessions"))
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .characterEncoding(StandardCharsets.UTF_8)
+                        .content(loginBody()))
+                .andExpect(status().isCreated())
+                .andReturn();
+        Map<String, Object> session = session(login);
+        String tokenName = (String) session.get("tokenName");
+        String tokenValue = (String) session.get("tokenValue");
+
+        insertVerificationRecord(8996000000000000001L, "sms", "tencent", "sms_login",
+                "13800000001", "246810", "verified", 2, "203.0.113.10");
+        insertVerificationRecord(8996000000000000002L, "email", "local", "email_login",
+                "demo@example.com", "135790", "sent", 0, "198.51.100.20");
+
+        this.mockMvc.perform(get(ApiVersion.path("mgt/verification/records"))
+                        .header(tokenName, tokenValue)
+                        .param("code", "246810"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.total").value(1))
+                .andExpect(jsonPath("$.items[0].recipient").value("13800000001"))
+                .andExpect(jsonPath("$.items[0].code").value("246810"))
+                .andExpect(jsonPath("$.items[0].sendProvider").value("tencent"))
+                .andExpect(jsonPath("$.items[0].status").value("verified"))
+                .andExpect(jsonPath("$.items[0].attempts").value(2));
+
+        this.mockMvc.perform(get(ApiVersion.path("mgt/verification/records"))
+                        .header(tokenName, tokenValue)
+                        .param("status", "sent"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.total").value(1))
+                .andExpect(jsonPath("$.items[0].business").value("email_login"));
+
+        this.mockMvc.perform(get(ApiVersion.path("mgt/verification/records"))
+                        .header(tokenName, tokenValue)
+                        .param("status", "unknown"))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.code").value(WebErrorCodes.INVALID_REQUEST));
+
+        this.mockMvc.perform(get(ApiVersion.path("mgt/verification/records"))
+                        .header(tokenName, tokenValue)
+                        .param("id", "abc"))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.code").value(WebErrorCodes.INVALID_REQUEST));
+
+        MvcResult exportedRecords = this.mockMvc.perform(get(ApiVersion.path("mgt/verification/records/export"))
+                        .header(tokenName, tokenValue))
+                .andExpect(status().isOk())
+                .andReturn();
+        assertThat(exportedRecords.getResponse().getContentAsString(StandardCharsets.UTF_8))
+                .contains("send_provider", "246810", "sms_login");
+
+        this.mockMvc.perform(post(ApiVersion.path("mgt/verification/records/delete"))
+                        .header(tokenName, tokenValue)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .characterEncoding(StandardCharsets.UTF_8)
+                        .content(this.jsonMapper.writeValueAsString(Map.of(
+                                "ids", java.util.List.of("8996000000000000001", "8996000000000000002")))))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.deleted").value(2));
+
+        this.mockMvc.perform(get(ApiVersion.path("mgt/verification/templates"))
+                        .header(tokenName, tokenValue))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.length()").value(10))
+                .andExpect(jsonPath("$[0].business").value("sms_login"))
+                .andExpect(jsonPath("$[0].body").value("您的验证码为：{{code}}，{{expireMinutes}} 分钟内有效。"))
+                .andExpect(jsonPath("$[5].business").value("email_login"));
+
+        this.mockMvc.perform(put(ApiVersion.path("mgt/verification/templates/email_login"))
+                        .header(tokenName, tokenValue)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .characterEncoding(StandardCharsets.UTF_8)
+                        .content(this.jsonMapper.writeValueAsString(Map.of(
+                                "subject", "测试主题",
+                                "body", "<p>验证码 {{code}}</p>"))))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.subject").value("测试主题"))
+                .andExpect(jsonPath("$.body").value("<p>验证码 {{code}}</p>"));
+
+        this.mockMvc.perform(put(ApiVersion.path("mgt/verification/templates/fax"))
+                        .header(tokenName, tokenValue)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .characterEncoding(StandardCharsets.UTF_8)
+                        .content(this.jsonMapper.writeValueAsString(Map.of("body", "x"))))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.code").value(WebErrorCodes.INVALID_REQUEST));
+
+        this.mockMvc.perform(put(ApiVersion.path("mgt/verification/templates/email_login"))
+                        .header(tokenName, tokenValue)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .characterEncoding(StandardCharsets.UTF_8)
+                        .content(this.jsonMapper.writeValueAsString(Map.of(
+                                "subject", "",
+                                "body", "<p>x</p>"))))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.code").value(WebErrorCodes.INVALID_REQUEST));
+    }
+
+    @Test
+    void managesSyncEndpointSettings() throws Exception {
+        MvcResult login = this.mockMvc.perform(post(ApiVersion.path("auth/sessions"))
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .characterEncoding(StandardCharsets.UTF_8)
+                        .content(loginBody()))
+                .andExpect(status().isCreated())
+                .andReturn();
+        Map<String, Object> session = session(login);
+        String tokenName = (String) session.get("tokenName");
+        String tokenValue = (String) session.get("tokenValue");
+
+        this.mockMvc.perform(get(ApiVersion.path("mgt/sync/inbound/settings"))
+                        .header(tokenName, tokenValue))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.enabled").value(true))
+                .andExpect(jsonPath("$.allowedIps.length()").value(0))
+                .andExpect(jsonPath("$.decryptEnabled").value(true))
+                .andExpect(jsonPath("$.hasSm4Key").value(false))
+                .andExpect(jsonPath("$.timeSkewSeconds").value(900));
+
+        MvcResult savedInbound = this.mockMvc.perform(
+                        put(ApiVersion.path("mgt/sync/inbound/settings"))
+                                .header(tokenName, tokenValue)
+                                .contentType(MediaType.APPLICATION_JSON)
+                                .characterEncoding(StandardCharsets.UTF_8)
+                                .content(this.jsonMapper.writeValueAsString(Map.of(
+                                        "enabled", true,
+                                        "allowedIps", java.util.List.of("127.0.0.1", "117.72.44.110"),
+                                        "decryptEnabled", true,
+                                        "sm4Key", "AbCd1234EfGh5678",
+                                        "signKey", "inbound-sign-key",
+                                        "timeSkewSeconds", 900))))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.allowedIps.length()").value(2))
+                .andExpect(jsonPath("$.hasSm4Key").value(true))
+                .andExpect(jsonPath("$.hasSignKey").value(true))
+                .andReturn();
+        assertThat(savedInbound.getResponse().getContentAsString(StandardCharsets.UTF_8))
+                .doesNotContain("AbCd1234EfGh5678")
+                .doesNotContain("inbound-sign-key");
+
+        this.mockMvc.perform(put(ApiVersion.path("mgt/sync/inbound/settings"))
+                        .header(tokenName, tokenValue)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .characterEncoding(StandardCharsets.UTF_8)
+                        .content(this.jsonMapper.writeValueAsString(Map.of(
+                                "enabled", true,
+                                "allowedIps", java.util.List.of("not-an-ip"),
+                                "decryptEnabled", true,
+                                "timeSkewSeconds", 900))))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.code").value(WebErrorCodes.INVALID_REQUEST));
+
+        this.mockMvc.perform(put(ApiVersion.path("mgt/sync/inbound/settings"))
+                        .header(tokenName, tokenValue)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .characterEncoding(StandardCharsets.UTF_8)
+                        .content(this.jsonMapper.writeValueAsString(Map.of(
+                                "enabled", true,
+                                "allowedIps", java.util.List.of(),
+                                "decryptEnabled", true,
+                                "sm4Key", "short",
+                                "timeSkewSeconds", 900))))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.code").value(WebErrorCodes.INVALID_REQUEST));
+
+        this.mockMvc.perform(get(ApiVersion.path("mgt/sync/outbound/settings"))
+                        .header(tokenName, tokenValue))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.enabled").value(false))
+                .andExpect(jsonPath("$.encryptEnabled").value(true))
+                .andExpect(jsonPath("$.asyncUrls.length()").value(0));
+
+        this.mockMvc.perform(put(ApiVersion.path("mgt/sync/outbound/settings"))
+                        .header(tokenName, tokenValue)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .characterEncoding(StandardCharsets.UTF_8)
+                        .content(this.jsonMapper.writeValueAsString(Map.of(
+                                "enabled", false,
+                                "syncUrl", "http://localhost:9012",
+                                "asyncUrls", java.util.List.of("http://localhost:9013"),
+                                "encryptEnabled", true,
+                                "sm4Key", "ZzYy1122XxWw3344",
+                                "signKey", "outbound-sign-key"))))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.syncUrl").value("http://localhost:9012"))
+                .andExpect(jsonPath("$.asyncUrls.length()").value(1))
+                .andExpect(jsonPath("$.hasSm4Key").value(true));
+
+        this.mockMvc.perform(put(ApiVersion.path("mgt/sync/outbound/settings"))
+                        .header(tokenName, tokenValue)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .characterEncoding(StandardCharsets.UTF_8)
+                        .content(this.jsonMapper.writeValueAsString(Map.of(
+                                "enabled", false,
+                                "syncUrl", "ftp://invalid",
+                                "asyncUrls", java.util.List.of(),
+                                "encryptEnabled", true))))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.code").value(WebErrorCodes.INVALID_REQUEST));
+    }
+
+    @Test
+    void managesSystemParameters() throws Exception {
+        MvcResult login = this.mockMvc.perform(post(ApiVersion.path("auth/sessions"))
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .characterEncoding(StandardCharsets.UTF_8)
+                        .content(loginBody()))
+                .andExpect(status().isCreated())
+                .andReturn();
+        Map<String, Object> session = session(login);
+        String tokenName = (String) session.get("tokenName");
+        String tokenValue = (String) session.get("tokenValue");
+
+        this.mockMvc.perform(get(ApiVersion.path("mgt/system/parameters/global"))
+                        .header(tokenName, tokenValue))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.recoverPasswordEnabled").value(true))
+                .andExpect(jsonPath("$.passwordLoginEnabled").value(true))
+                .andExpect(jsonPath("$.phoneLoginEnabled").value(true))
+                .andExpect(jsonPath("$.emailLoginEnabled").value(true));
+
+        this.mockMvc.perform(put(ApiVersion.path("mgt/system/parameters/global"))
+                        .header(tokenName, tokenValue)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .characterEncoding(StandardCharsets.UTF_8)
+                        .content(this.jsonMapper.writeValueAsString(Map.of(
+                                "recoverPasswordEnabled", false,
+                                "passwordLoginEnabled", true,
+                                "phoneLoginEnabled", false,
+                                "emailLoginEnabled", true))))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.recoverPasswordEnabled").value(false))
+                .andExpect(jsonPath("$.phoneLoginEnabled").value(false));
+
+        this.mockMvc.perform(get(ApiVersion.path("mgt/system/parameters/session"))
+                        .header(tokenName, tokenValue))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.sessionValidityPreset").value("30d"))
+                .andExpect(jsonPath("$.sessionValiditySeconds").value(2592000))
+                .andExpect(jsonPath("$.activeTimeoutEnabled").value(false))
+                .andExpect(jsonPath("$.maxLoginCount").value(60))
+                .andExpect(jsonPath("$.lockoutWindowHours").value(1))
+                .andExpect(jsonPath("$.lockoutMaxAttempts").value(20));
+
+        this.mockMvc.perform(put(ApiVersion.path("mgt/system/parameters/session"))
+                        .header(tokenName, tokenValue)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .characterEncoding(StandardCharsets.UTF_8)
+                        .content(this.jsonMapper.writeValueAsString(Map.of(
+                                "sessionValidityPreset", "custom",
+                                "sessionValiditySeconds", 7200,
+                                "activeTimeoutEnabled", true,
+                                "activeTimeoutPreset", "1h",
+                                "activeTimeoutSeconds", 3600,
+                                "maxLoginCount", 5,
+                                "lockoutWindowHours", 2,
+                                "lockoutMaxAttempts", 10))))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.sessionValidityPreset").value("custom"))
+                .andExpect(jsonPath("$.sessionValiditySeconds").value(7200))
+                .andExpect(jsonPath("$.activeTimeoutEnabled").value(true))
+                .andExpect(jsonPath("$.maxLoginCount").value(5));
+
+        this.mockMvc.perform(put(ApiVersion.path("mgt/system/parameters/session"))
+                        .header(tokenName, tokenValue)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .characterEncoding(StandardCharsets.UTF_8)
+                        .content(this.jsonMapper.writeValueAsString(Map.of(
+                                "sessionValidityPreset", "unknown",
+                                "activeTimeoutEnabled", false,
+                                "maxLoginCount", 5,
+                                "lockoutWindowHours", 2,
+                                "lockoutMaxAttempts", 10))))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.code").value(WebErrorCodes.INVALID_REQUEST));
+
+        this.mockMvc.perform(get(ApiVersion.path("mgt/system/parameters/password"))
+                        .header(tokenName, tokenValue))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.minLength").value(6))
+                .andExpect(jsonPath("$.maxLength").value(30))
+                .andExpect(jsonPath("$.requireSpecial").value(false))
+                .andExpect(jsonPath("$.minClasses").value(2))
+                .andExpect(jsonPath("$.expiryDays").value(180))
+                .andExpect(jsonPath("$.remindDays").value(7))
+                .andExpect(jsonPath("$.hashIterations").value(100000));
+
+        this.mockMvc.perform(put(ApiVersion.path("mgt/system/parameters/password"))
+                        .header(tokenName, tokenValue)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .characterEncoding(StandardCharsets.UTF_8)
+                        .content(this.jsonMapper.writeValueAsString(Map.ofEntries(
+                                Map.entry("minLength", 8),
+                                Map.entry("maxLength", 64),
+                                Map.entry("requireDigit", true),
+                                Map.entry("requireLetter", true),
+                                Map.entry("requireSpecial", true),
+                                Map.entry("minClasses", 3),
+                                Map.entry("expiryDays", 90),
+                                Map.entry("remindDays", 14),
+                                Map.entry("storePlaintext", false),
+                                Map.entry("hashIterations", 200000)))))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.requireSpecial").value(true))
+                .andExpect(jsonPath("$.storePlaintext").value(false))
+                .andExpect(jsonPath("$.hashIterations").value(200000));
+
+        this.mockMvc.perform(put(ApiVersion.path("mgt/system/parameters/password"))
+                        .header(tokenName, tokenValue)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .characterEncoding(StandardCharsets.UTF_8)
+                        .content(this.jsonMapper.writeValueAsString(Map.ofEntries(
+                                Map.entry("minLength", 32),
+                                Map.entry("maxLength", 8),
+                                Map.entry("requireDigit", true),
+                                Map.entry("requireLetter", true),
+                                Map.entry("requireSpecial", false),
+                                Map.entry("minClasses", 2),
+                                Map.entry("expiryDays", 90),
+                                Map.entry("remindDays", 14),
+                                Map.entry("storePlaintext", false),
+                                Map.entry("hashIterations", 200000)))))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.code").value(WebErrorCodes.INVALID_REQUEST));
+
+        this.mockMvc.perform(get(ApiVersion.path("mgt/system/captcha"))
+                        .header(tokenName, tokenValue))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.adminLogin").value(true))
+                .andExpect(jsonPath("$.changeEmail").value(true));
+
+        this.mockMvc.perform(put(ApiVersion.path("mgt/system/captcha"))
+                        .header(tokenName, tokenValue)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .characterEncoding(StandardCharsets.UTF_8)
+                        .content(this.jsonMapper.writeValueAsString(Map.ofEntries(
+                                Map.entry("adminLogin", true),
+                                Map.entry("passwordLogin", true),
+                                Map.entry("phoneLogin", true),
+                                Map.entry("emailLogin", false),
+                                Map.entry("recoverPassword", true),
+                                Map.entry("bindPhone", true),
+                                Map.entry("securityVerify", true),
+                                Map.entry("changePhone", true),
+                                Map.entry("changeEmail", true)))))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.emailLogin").value(false));
+    }
+
+    private void insertVerificationRecord(
+            long id, String channel, String sendProvider, String business, String recipient,
+            String code, String status, int attempts, String requestIp) throws Exception {
+        Instant now = Instant.now();
+        try (Connection connection = this.dataSource.getConnection();
+             PreparedStatement statement = connection.prepareStatement(
+                     "INSERT INTO brainid_verification_code_records (id, sent_at, channel, "
+                             + "send_provider, business, recipient, code_digest, code_sealed, message, "
+                             + "status, attempts, verified_at, request_ip) "
+                             + "VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)")) {
+            statement.setLong(1, id);
+            statement.setObject(2, OffsetDateTime.ofInstant(now, ZoneOffset.UTC));
+            statement.setString(3, channel);
+            statement.setString(4, sendProvider);
+            statement.setString(5, business);
+            statement.setString(6, recipient);
+            statement.setString(7, this.cryptoFacade.digests().sha256Hex(code));
+            statement.setString(8, this.cryptoFacade.seal("verification-code-records", code));
+            statement.setString(9, "您的验证码为：" + code);
+            statement.setString(10, status);
+            statement.setInt(11, attempts);
+            statement.setObject(12, "verified".equals(status)
+                    ? OffsetDateTime.ofInstant(now, ZoneOffset.UTC)
+                    : null);
+            statement.setString(13, requestIp);
+            statement.executeUpdate();
+        }
+    }
+
     private void insertBinding(long id, String provider, String externalId) throws Exception {
         Instant now = Instant.now();
         try (Connection connection = this.dataSource.getConnection();
