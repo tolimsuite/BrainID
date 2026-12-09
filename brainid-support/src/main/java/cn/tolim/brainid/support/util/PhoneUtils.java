@@ -24,4 +24,15 @@ public class PhoneUtils {
       throw new BrainIdException("Failed to parse phone number", e);
     }
   }
+
+  public static boolean isPhoneValidate(String phone) {
+    if (phone == null || phone.isBlank()) {
+      return false;
+    }
+    try {
+      return PhoneNumberUtil.getInstance().isValidNumber(parsePhone(phone));
+    } catch (BrainIdException e) {
+      return false;
+    }
+  }
 }
