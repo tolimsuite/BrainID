@@ -31,15 +31,15 @@ public class AppGroupRepositoryCustomizedImpl implements AppGroupRepositoryCusto
     String hql =
         """
         SELECT
-            NEW cn.tolim.brainid.communal.entity.app.po.AppGroupPO(group.id,
-            group.name,
-            group.code,
-            group.type,
-            group.createTime,
-            group.remark,
+            NEW cn.tolim.brainid.communal.entity.app.po.AppGroupPO(grp.id,
+            grp.name,
+            grp.code,
+            grp.type,
+            grp.createTime,
+            grp.remark,
             IFNULL(ass.appCount, 0 ) AS appCount)
         FROM
-            AppGroupEntity group
+            AppGroupEntity grp
             LEFT JOIN (
             SELECT
                 aga.groupId as groupId,
@@ -49,38 +49,38 @@ public class AppGroupRepositoryCustomizedImpl implements AppGroupRepositoryCusto
                 INNER JOIN AppEntity app ON aga.app.id = app.id
             GROUP BY
                 aga.groupId
-            ) ass ON group.id = ass.groupId
+            ) ass ON grp.id = ass.groupId
         """;
 
     String whereSql = " WHERE 1 = 1 ";
 
     if (StringUtils.isNoneBlank(query.getName())) {
-      whereSql += " AND group.name LIKE :name";
+      whereSql += " AND grp.name LIKE :name";
       args.put("name", "%" + query.getName() + "%");
     }
 
     if (StringUtils.isNoneBlank(query.getCode())) {
-      whereSql += " AND group.code LIKE :code";
+      whereSql += " AND grp.code LIKE :code";
       args.put("code", "%" + query.getCode() + "%");
     }
 
     if (ObjectUtils.isNotEmpty(query.getType())) {
-      whereSql += " AND group.type = :type";
+      whereSql += " AND grp.type = :type";
       args.put("type", query.getType());
     }
 
     TypedQuery<AppGroupPO> listQuery =
         entityManager.createQuery(
-            hql + whereSql + " ORDER BY group.createTime DESC", AppGroupPO.class);
+            hql + whereSql + " ORDER BY grp.createTime DESC", AppGroupPO.class);
     args.forEach(listQuery::setParameter);
     listQuery.setFirstResult((int) pageable.getOffset());
     listQuery.setMaxResults(pageable.getPageSize());
     String countSql =
         """
         SELECT
-             COUNT(DISTINCT group.id)
+             COUNT(DISTINCT grp.id)
          FROM
-             AppGroupEntity group
+             AppGroupEntity grp
              LEFT JOIN (
              SELECT
                  aga.groupId AS groupId,
@@ -90,7 +90,7 @@ public class AppGroupRepositoryCustomizedImpl implements AppGroupRepositoryCusto
                  INNER JOIN AppEntity app ON aga.app.id = app.id
              GROUP BY
                  aga.groupId
-             ) ass ON group.id = ass.groupId
+             ) ass ON grp.id = ass.groupId
         """;
     TypedQuery<Long> countQuery = entityManager.createQuery(countSql + whereSql, Long.class);
     args.forEach(countQuery::setParameter);
@@ -104,15 +104,15 @@ public class AppGroupRepositoryCustomizedImpl implements AppGroupRepositoryCusto
     String hql =
         """
         SELECT
-            NEW cn.tolim.brainid.communal.entity.app.po.AppGroupPO(group.id,
-            group.name,
-            group.code,
-            group.type,
-            group.createTime,
-            group.remark,
+            NEW cn.tolim.brainid.communal.entity.app.po.AppGroupPO(grp.id,
+            grp.name,
+            grp.code,
+            grp.type,
+            grp.createTime,
+            grp.remark,
             IFNULL( ass.appCount, 0 ) AS appCount)
         FROM
-            AppGroupEntity group
+            AppGroupEntity grp
             LEFT JOIN (
             SELECT
                 aga.groupId AS groupId,
@@ -124,7 +124,7 @@ public class AppGroupRepositoryCustomizedImpl implements AppGroupRepositoryCusto
                 WHERE (app_acce.subjectId IN (:subjectIds) OR app.authorizationType = :type) %s
             GROUP BY
                 aga.groupId
-            ) ass ON group.id = ass.groupId
+            ) ass ON grp.id = ass.groupId
         """
             .formatted(
                 StringUtils.isNoneBlank(query.getAppName()) ? " AND app.name LIKE :appName " : "");
@@ -132,17 +132,17 @@ public class AppGroupRepositoryCustomizedImpl implements AppGroupRepositoryCusto
     String whereSql = " WHERE 1 = 1 ";
 
     if (StringUtils.isNoneBlank(query.getName())) {
-      whereSql += "AND group.name LIKE :name";
+      whereSql += "AND grp.name LIKE :name";
       args.put("name", "%" + query.getName() + "%");
     }
 
     if (StringUtils.isNoneBlank(query.getCode())) {
-      whereSql += "AND group.code LIKE :code";
+      whereSql += "AND grp.code LIKE :code";
       args.put("code", "%" + query.getCode() + "%");
     }
 
     if (ObjectUtils.isNotEmpty(query.getType())) {
-      whereSql += "AND group.type =:type";
+      whereSql += "AND grp.type =:type";
       args.put("type", query);
     }
 

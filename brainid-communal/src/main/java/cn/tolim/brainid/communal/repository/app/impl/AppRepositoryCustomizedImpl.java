@@ -31,7 +31,7 @@ public class AppRepositoryCustomizedImpl implements AppRepositoryCustomized {
         """
         SELECT
             NEW cn.tolim.brainid.communal.entity.app.po.AppPO(app.id,app.name,app.code,app.clientId,app.clientSecret,
-            app.template,app.protocol,app.type,app.icon,app.initLoginUrl,app.authorizationType,app.enabled,LISTAGG(DISTINCT ass.groupId,","))
+            app.template,app.protocol,app.type,app.icon,app.initLoginUrl,app.authorizationType,app.enabled,LISTAGG(DISTINCT ass.groupId,','))
         FROM
             AppEntity app
             LEFT JOIN AppAccessPolicyEntity appAcce ON app.id = appAcce.appId AND appAcce.enabled = true
