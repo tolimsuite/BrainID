@@ -57,6 +57,15 @@
     },
     {
       "name": "验证码配置"
+    },
+    {
+      "name": "验证记录"
+    },
+    {
+      "name": "同步"
+    },
+    {
+      "name": "系统参数"
     }
   ],
   "paths": {
@@ -8907,6 +8916,969 @@
           }
         ]
       }
+    },
+    "/apis/brainid.tolim.cn/0.1.0-alpha.1/mgt/verification/records": {
+      "get": {
+        "operationId": "getVerificationRecords",
+        "tags": ["验证记录"],
+        "summary": "Read verification code send records",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string"
+            } },
+          {
+            "name": "requestIp",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string"
+            } },
+          {
+            "name": "recipient",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string"
+            } },
+          {
+            "name": "code",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string"
+            } },
+          {
+            "name": "channel",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string"
+            } },
+          {
+            "name": "status",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string"
+            } },
+          {
+            "name": "business",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string"
+            } },
+          {
+            "name": "sort",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "default": "recent",
+              "enum": [
+                "recent",
+                "verified",
+                "attempts"
+              ]
+            }
+          },
+          {
+            "name": "page",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "format": "int32",
+              "default": 1
+            }
+          },
+          {
+            "name": "size",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "format": "int32",
+              "default": 20
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Verification record page",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/VerificationRecordPageResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid request",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Login required",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "sessionToken": []
+          }
+        ]
+      }
+    },
+    "/apis/brainid.tolim.cn/0.1.0-alpha.1/mgt/verification/records/delete": {
+      "post": {
+        "operationId": "deleteVerificationRecords",
+        "tags": ["验证记录"],
+        "summary": "Delete verification code send records",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/VerificationRecordIdsRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Deleted record count",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/VerificationRecordDeleteResult"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid request",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Login required",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "sessionToken": []
+          }
+        ]
+      }
+    },
+    "/apis/brainid.tolim.cn/0.1.0-alpha.1/mgt/verification/records/export": {
+      "get": {
+        "operationId": "exportVerificationRecords",
+        "tags": ["验证记录"],
+        "summary": "Export verification code send records as CSV",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string"
+            } },
+          {
+            "name": "requestIp",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string"
+            } },
+          {
+            "name": "recipient",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string"
+            } },
+          {
+            "name": "code",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string"
+            } },
+          {
+            "name": "channel",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string"
+            } },
+          {
+            "name": "status",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string"
+            } },
+          {
+            "name": "business",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string"
+            } },
+          {
+            "name": "sort",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "default": "recent"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Verification record csv",
+            "content": {
+              "text/csv": {
+                "schema": {
+                  "type": "string",
+                  "format": "binary"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid request",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Login required",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "sessionToken": []
+          }
+        ]
+      }
+    },
+    "/apis/brainid.tolim.cn/0.1.0-alpha.1/mgt/verification/templates": {
+      "get": {
+        "operationId": "getVerificationTemplates",
+        "tags": ["验证记录"],
+        "summary": "Read the verification message templates",
+        "responses": {
+          "200": {
+            "description": "Verification message templates",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/VerificationTemplateView"
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid request",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Login required",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "sessionToken": []
+          }
+        ]
+      }
+    },
+    "/apis/brainid.tolim.cn/0.1.0-alpha.1/mgt/verification/templates/{business}": {
+      "put": {
+        "operationId": "updateVerificationTemplate",
+        "tags": ["验证记录"],
+        "summary": "Save a verification message template",
+        "parameters": [
+          {
+            "name": "business",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "enum": [
+                "sms_login",
+                "sms_bind",
+                "sms_change",
+                "sms_change_password",
+                "sms_recover",
+                "email_login",
+                "email_bind",
+                "email_change",
+                "email_change_password",
+                "email_recover"
+              ]
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/VerificationTemplateUpdateRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Saved verification message template",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/VerificationTemplateView"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid request",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Login required",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "sessionToken": []
+          }
+        ]
+      }
+    },
+    "/apis/brainid.tolim.cn/0.1.0-alpha.1/mgt/sync/inbound/settings": {
+      "get": {
+        "operationId": "getSyncInboundSettings",
+        "tags": ["同步"],
+        "summary": "Inbound push settings",
+        "responses": {
+          "200": {
+            "description": "Inbound push settings",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SyncInboundSettingsView"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid request",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Login required",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "sessionToken": []
+          }
+        ]
+      },
+      "put": {
+        "operationId": "updateSyncInboundSettings",
+        "tags": ["同步"],
+        "summary": "Update Inbound push settings",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SyncInboundSettingsUpdateRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Updated Inbound push settings",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SyncInboundSettingsView"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid request",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Login required",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "sessionToken": []
+          }
+        ]
+      }
+    },
+    "/apis/brainid.tolim.cn/0.1.0-alpha.1/mgt/sync/outbound/settings": {
+      "get": {
+        "operationId": "getSyncOutboundSettings",
+        "tags": ["同步"],
+        "summary": "Outbound broadcast settings",
+        "responses": {
+          "200": {
+            "description": "Outbound broadcast settings",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SyncOutboundSettingsView"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid request",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Login required",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "sessionToken": []
+          }
+        ]
+      },
+      "put": {
+        "operationId": "updateSyncOutboundSettings",
+        "tags": ["同步"],
+        "summary": "Update Outbound broadcast settings",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SyncOutboundSettingsUpdateRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Updated Outbound broadcast settings",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SyncOutboundSettingsView"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid request",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Login required",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "sessionToken": []
+          }
+        ]
+      }
+    },
+    "/apis/brainid.tolim.cn/0.1.0-alpha.1/mgt/system/parameters/global": {
+      "get": {
+        "operationId": "getGlobalParameters",
+        "tags": ["系统参数"],
+        "summary": "Read global parameters",
+        "responses": {
+          "200": {
+            "description": "global parameters",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/GlobalParametersView" }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid request",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Login required",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "sessionToken": []
+          }
+        ]
+      },
+      "put": {
+        "operationId": "updateGlobalParameters",
+        "tags": ["系统参数"],
+        "summary": "Update global parameters",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": { "$ref": "#/components/schemas/GlobalParametersUpdateRequest" }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Updated global parameters",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/GlobalParametersView" }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid request",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Login required",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "sessionToken": []
+          }
+        ]
+      }
+    },
+    "/apis/brainid.tolim.cn/0.1.0-alpha.1/mgt/system/parameters/session": {
+      "get": {
+        "operationId": "getSessionParameters",
+        "tags": ["系统参数"],
+        "summary": "Read session parameters",
+        "responses": {
+          "200": {
+            "description": "session parameters",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/SessionParametersView" }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid request",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Login required",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "sessionToken": []
+          }
+        ]
+      },
+      "put": {
+        "operationId": "updateSessionParameters",
+        "tags": ["系统参数"],
+        "summary": "Update session parameters",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": { "$ref": "#/components/schemas/SessionParametersUpdateRequest" }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Updated session parameters",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/SessionParametersView" }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid request",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Login required",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "sessionToken": []
+          }
+        ]
+      }
+    },
+    "/apis/brainid.tolim.cn/0.1.0-alpha.1/mgt/system/parameters/password": {
+      "get": {
+        "operationId": "getPasswordParameters",
+        "tags": ["系统参数"],
+        "summary": "Read password parameters",
+        "responses": {
+          "200": {
+            "description": "password parameters",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/PasswordParametersView" }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid request",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Login required",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "sessionToken": []
+          }
+        ]
+      },
+      "put": {
+        "operationId": "updatePasswordParameters",
+        "tags": ["系统参数"],
+        "summary": "Update password parameters",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": { "$ref": "#/components/schemas/PasswordParametersUpdateRequest" }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Updated password parameters",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/PasswordParametersView" }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid request",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Login required",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "sessionToken": []
+          }
+        ]
+      }
+    },
+    "/apis/brainid.tolim.cn/0.1.0-alpha.1/mgt/system/captcha": {
+      "get": {
+        "operationId": "getCaptchaSettings",
+        "tags": ["系统参数"],
+        "summary": "Read captcha settings",
+        "responses": {
+          "200": {
+            "description": "captcha settings",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/CaptchaSettingsView" }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid request",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Login required",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "sessionToken": []
+          }
+        ]
+      },
+      "put": {
+        "operationId": "updateCaptchaSettings",
+        "tags": ["系统参数"],
+        "summary": "Update captcha settings",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": { "$ref": "#/components/schemas/CaptchaSettingsUpdateRequest" }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Updated captcha settings",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/CaptchaSettingsView" }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid request",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Login required",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "sessionToken": []
+          }
+        ]
+      }
     }
   },
   "components": {
@@ -13183,6 +14155,224 @@
             "type": "string",
             "format": "date-time"
           }
+        }
+      },
+      "VerificationRecordItem": {
+        "type": "object",
+        "required": ["id", "channel", "sendProvider", "business", "recipient", "code", "message", "status", "attempts"],
+        "properties": {
+          "id": {"type": "string"},
+          "sentAt": {"type": "string", "format": "date-time"},
+          "channel": {"type": "string", "enum": ["sms", "email"]},
+          "sendProvider": {"type": "string"},
+          "business": {"type": "string"},
+          "recipient": {"type": "string"},
+          "code": {"type": "string"},
+          "message": {"type": "string", "nullable": true},
+          "status": {"type": "string", "enum": ["sent", "verified", "failed"]},
+          "attempts": {"type": "integer", "format": "int32"},
+          "verifiedAt": {"type": "string", "format": "date-time", "nullable": true},
+          "requestIp": {"type": "string", "nullable": true}
+        }
+      },
+      "VerificationRecordPageResponse": {
+        "type": "object",
+        "required": ["items", "page", "size", "total"],
+        "properties": {
+          "items": {"type": "array", "items": {"$ref": "#/components/schemas/VerificationRecordItem"}},
+          "page": {"type": "integer", "format": "int32"},
+          "size": {"type": "integer", "format": "int32"},
+          "total": {"type": "string", "description": "Count encoded as a string."}
+        }
+      },
+      "VerificationRecordIdsRequest": {
+        "type": "object",
+        "required": ["ids"],
+        "properties": {
+          "ids": {"type": "array", "items": {"type": "string"}}
+        }
+      },
+      "VerificationRecordDeleteResult": {
+        "type": "object",
+        "required": ["deleted"],
+        "properties": {
+          "deleted": {"type": "integer", "format": "int32"}
+        }
+      },
+      "VerificationTemplateView": {
+        "type": "object",
+        "required": ["templateType", "body"],
+        "properties": {
+          "business": {"type": "string", "enum": ["sms_login", "sms_bind", "sms_change", "sms_change_password", "sms_recover", "email_login", "email_bind", "email_change", "email_change_password", "email_recover"]},
+          "subject": {"type": "string", "nullable": true},
+          "body": {"type": "string"}
+        }
+      },
+      "VerificationTemplateUpdateRequest": {
+        "type": "object",
+        "required": ["body"],
+        "properties": {
+          "subject": {"type": "string", "nullable": true},
+          "body": {"type": "string"}
+        }
+      },
+      "SyncInboundSettingsView": {
+        "type": "object",
+        "required": ["enabled", "allowedIps", "decryptEnabled", "hasSm4Key", "hasSignKey", "timeSkewSeconds"],
+        "properties": {
+          "enabled": {"type": "boolean"},
+          "allowedIps": {"type": "array", "items": {"type": "string"}},
+          "decryptEnabled": {"type": "boolean"},
+          "hasSm4Key": {"type": "boolean"},
+          "hasSignKey": {"type": "boolean"},
+          "timeSkewSeconds": {"type": "integer", "format": "int32"}
+        }
+      },
+      "SyncInboundSettingsUpdateRequest": {
+        "type": "object",
+        "required": ["enabled", "decryptEnabled"],
+        "properties": {
+          "enabled": {"type": "boolean"},
+          "allowedIps": {"type": "array", "items": {"type": "string"}},
+          "decryptEnabled": {"type": "boolean"},
+          "sm4Key": {"type": "string", "nullable": true},
+          "signKey": {"type": "string", "nullable": true},
+          "timeSkewSeconds": {"type": "integer", "format": "int32"}
+        }
+      },
+      "SyncOutboundSettingsView": {
+        "type": "object",
+        "required": ["enabled", "syncUrl", "asyncUrls", "encryptEnabled", "hasSm4Key", "hasSignKey"],
+        "properties": {
+          "enabled": {"type": "boolean"},
+          "syncUrl": {"type": "string"},
+          "asyncUrls": {"type": "array", "items": {"type": "string"}},
+          "encryptEnabled": {"type": "boolean"},
+          "hasSm4Key": {"type": "boolean"},
+          "hasSignKey": {"type": "boolean"}
+        }
+      },
+      "SyncOutboundSettingsUpdateRequest": {
+        "type": "object",
+        "required": ["enabled", "encryptEnabled"],
+        "properties": {
+          "enabled": {"type": "boolean"},
+          "syncUrl": {"type": "string", "nullable": true},
+          "asyncUrls": {"type": "array", "items": {"type": "string"}},
+          "encryptEnabled": {"type": "boolean"},
+          "sm4Key": {"type": "string", "nullable": true},
+          "signKey": {"type": "string", "nullable": true}
+        }
+      },
+      "GlobalParametersView": {
+        "type": "object",
+        "required": ["recoverPasswordEnabled", "passwordLoginEnabled", "phoneLoginEnabled", "emailLoginEnabled"],
+        "properties": {
+          "recoverPasswordEnabled": {"type": "boolean"},
+          "passwordLoginEnabled": {"type": "boolean"},
+          "phoneLoginEnabled": {"type": "boolean"},
+          "emailLoginEnabled": {"type": "boolean"}
+        }
+      },
+      "GlobalParametersUpdateRequest": {
+        "type": "object",
+        "required": ["recoverPasswordEnabled", "passwordLoginEnabled", "phoneLoginEnabled", "emailLoginEnabled"],
+        "properties": {
+          "recoverPasswordEnabled": {"type": "boolean"},
+          "passwordLoginEnabled": {"type": "boolean"},
+          "phoneLoginEnabled": {"type": "boolean"},
+          "emailLoginEnabled": {"type": "boolean"}
+        }
+      },
+      "SessionParametersView": {
+        "type": "object",
+        "required": ["sessionValidityPreset", "sessionValiditySeconds", "activeTimeoutEnabled", "activeTimeoutPreset", "activeTimeoutSeconds", "maxLoginCount", "lockoutWindowHours", "lockoutMaxAttempts", "dynamicActiveTimeoutSupported"],
+        "properties": {
+          "sessionValidityPreset": {"type": "string"},
+          "sessionValiditySeconds": {"type": "integer", "format": "int32"},
+          "activeTimeoutEnabled": {"type": "boolean"},
+          "activeTimeoutPreset": {"type": "string"},
+          "activeTimeoutSeconds": {"type": "integer", "format": "int32"},
+          "maxLoginCount": {"type": "integer", "format": "int32"},
+          "lockoutWindowHours": {"type": "integer", "format": "int32"},
+          "lockoutMaxAttempts": {"type": "integer", "format": "int32"},
+          "dynamicActiveTimeoutSupported": {"type": "boolean"}
+        }
+      },
+      "SessionParametersUpdateRequest": {
+        "type": "object",
+        "required": ["sessionValidityPreset", "activeTimeoutEnabled", "maxLoginCount", "lockoutWindowHours", "lockoutMaxAttempts"],
+        "properties": {
+          "sessionValidityPreset": {"type": "string", "enum": ["1h", "6h", "1d", "7d", "30d", "1y", "custom"]},
+          "sessionValiditySeconds": {"type": "integer", "format": "int32"},
+          "activeTimeoutEnabled": {"type": "boolean"},
+          "activeTimeoutPreset": {"type": "string", "enum": ["1h", "6h", "1d", "7d", "30d", "custom"]},
+          "activeTimeoutSeconds": {"type": "integer", "format": "int32"},
+          "maxLoginCount": {"type": "integer", "format": "int32"},
+          "lockoutWindowHours": {"type": "integer", "format": "int32"},
+          "lockoutMaxAttempts": {"type": "integer", "format": "int32"}
+        }
+      },
+      "PasswordParametersView": {
+        "type": "object",
+        "required": ["minLength", "maxLength", "requireDigit", "requireLetter", "requireSpecial", "minClasses", "expiryDays", "remindDays", "storePlaintext", "hashIterations"],
+        "properties": {
+          "minLength": {"type": "integer", "format": "int32"},
+          "maxLength": {"type": "integer", "format": "int32"},
+          "requireDigit": {"type": "boolean"},
+          "requireLetter": {"type": "boolean"},
+          "requireSpecial": {"type": "boolean"},
+          "minClasses": {"type": "integer", "format": "int32"},
+          "expiryDays": {"type": "integer", "format": "int32"},
+          "remindDays": {"type": "integer", "format": "int32"},
+          "storePlaintext": {"type": "boolean"},
+          "hashIterations": {"type": "integer", "format": "int32"}
+        }
+      },
+      "PasswordParametersUpdateRequest": {
+        "type": "object",
+        "required": ["minLength", "maxLength", "requireDigit", "requireLetter", "requireSpecial", "minClasses", "expiryDays", "remindDays", "storePlaintext", "hashIterations"],
+        "properties": {
+          "minLength": {"type": "integer", "format": "int32"},
+          "maxLength": {"type": "integer", "format": "int32"},
+          "requireDigit": {"type": "boolean"},
+          "requireLetter": {"type": "boolean"},
+          "requireSpecial": {"type": "boolean"},
+          "minClasses": {"type": "integer", "format": "int32"},
+          "expiryDays": {"type": "integer", "format": "int32"},
+          "remindDays": {"type": "integer", "format": "int32"},
+          "storePlaintext": {"type": "boolean"},
+          "hashIterations": {"type": "integer", "format": "int32"}
+        }
+      },
+      "CaptchaSettingsView": {
+        "type": "object",
+        "required": ["adminLogin", "passwordLogin", "phoneLogin", "emailLogin", "recoverPassword", "bindPhone", "securityVerify", "changePhone", "changeEmail"],
+        "properties": {
+          "adminLogin": {"type": "boolean"},
+          "passwordLogin": {"type": "boolean"},
+          "phoneLogin": {"type": "boolean"},
+          "emailLogin": {"type": "boolean"},
+          "recoverPassword": {"type": "boolean"},
+          "bindPhone": {"type": "boolean"},
+          "securityVerify": {"type": "boolean"},
+          "changePhone": {"type": "boolean"},
+          "changeEmail": {"type": "boolean"}
+        }
+      },
+      "CaptchaSettingsUpdateRequest": {
+        "type": "object",
+        "required": ["adminLogin", "passwordLogin", "phoneLogin", "emailLogin", "recoverPassword", "bindPhone", "securityVerify", "changePhone", "changeEmail"],
+        "properties": {
+          "adminLogin": {"type": "boolean"},
+          "passwordLogin": {"type": "boolean"},
+          "phoneLogin": {"type": "boolean"},
+          "emailLogin": {"type": "boolean"},
+          "recoverPassword": {"type": "boolean"},
+          "bindPhone": {"type": "boolean"},
+          "securityVerify": {"type": "boolean"},
+          "changePhone": {"type": "boolean"},
+          "changeEmail": {"type": "boolean"}
         }
       }
     },
