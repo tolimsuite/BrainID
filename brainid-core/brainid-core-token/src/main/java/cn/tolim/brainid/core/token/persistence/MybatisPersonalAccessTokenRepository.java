@@ -6,6 +6,7 @@ import java.util.Optional;
 
 import cn.tolim.brainid.communal.core.error.ConflictException;
 import cn.tolim.brainid.communal.core.error.NotFoundException;
+import cn.tolim.brainid.communal.data.sql.SqlStateErrors;
 import cn.tolim.brainid.core.token.domain.PersonalAccessToken;
 import cn.tolim.brainid.core.token.error.TokenErrorCodes;
 import cn.tolim.brainid.core.token.repository.NewPersonalAccessToken;
@@ -76,10 +77,10 @@ public final class MybatisPersonalAccessTokenRepository implements PersonalAcces
     }
 
     private static RuntimeException translateInsertFailure(RuntimeException error, long accountId) {
-        if (SqlStates.isForeignKeyViolation(error)) {
+        if (SqlStateErrors.isForeignKeyViolation(error)) {
             return new NotFoundException(TokenErrorCodes.PAT_ACCOUNT_NOT_FOUND, "account not found: " + accountId);
         }
-        if (SqlStates.isUniqueViolation(error)) {
+        if (SqlStateErrors.isUniqueViolation(error)) {
             return new ConflictException(
                     TokenErrorCodes.TOKEN_DUPLICATE, "personal access token hash is already stored");
         }
