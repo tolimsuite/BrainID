@@ -2,6 +2,7 @@ import { Search01Icon } from "@hugeicons/core-free-icons";
 import { HugeiconsIcon } from "@hugeicons/react";
 import { Button, Input, ToggleGroup, ToggleGroupItem } from "@brainid/share-ui";
 
+import { FilterLabel } from "../../../components/filter-label";
 import { i18n } from "../../../i18n";
 import type { DepartmentScope, SortOption, SourceFilter, StatusFilter, UserFilters } from "../model";
 
@@ -46,8 +47,8 @@ export function UserFiltersBar({
       }}
     >
       <div className="flex flex-wrap items-center gap-x-6 gap-y-3">
-        <label className="flex items-center gap-2 text-sm text-muted-foreground">
-          {i18n.t("console.users.filters.id")}:
+        <label className="flex items-center gap-2">
+          <FilterLabel>{i18n.t("console.users.filters.id")}:</FilterLabel>
           <Input
             className="h-9 w-44"
             placeholder={i18n.t("console.users.filters.idPlaceholder")}
@@ -55,8 +56,8 @@ export function UserFiltersBar({
             onChange={(event) => onChange({ ...draft, id: event.target.value })}
           />
         </label>
-        <label className="flex items-center gap-2 text-sm text-muted-foreground">
-          {i18n.t("console.users.filters.name")}:
+        <label className="flex items-center gap-2">
+          <FilterLabel>{i18n.t("console.users.filters.name")}:</FilterLabel>
           <Input
             className="h-9 w-44"
             placeholder={i18n.t("console.users.filters.namePlaceholder")}
@@ -64,8 +65,8 @@ export function UserFiltersBar({
             onChange={(event) => onChange({ ...draft, name: event.target.value })}
           />
         </label>
-        <label className="flex items-center gap-2 text-sm text-muted-foreground">
-          {i18n.t("console.users.filters.phone")}:
+        <label className="flex items-center gap-2">
+          <FilterLabel>{i18n.t("console.users.filters.phone")}:</FilterLabel>
           <Input
             className="h-9 w-44"
             placeholder={i18n.t("console.users.filters.phonePlaceholder")}
@@ -75,8 +76,8 @@ export function UserFiltersBar({
         </label>
       </div>
       <div className="flex flex-wrap items-center gap-x-6 gap-y-3">
-        <label className="flex items-center gap-2 text-sm text-muted-foreground">
-          {i18n.t("console.users.filters.email")}:
+        <label className="flex items-center gap-2">
+          <FilterLabel>{i18n.t("console.users.filters.email")}:</FilterLabel>
           <Input
             className="h-9 w-60"
             placeholder={i18n.t("console.users.filters.emailPlaceholder")}
@@ -89,9 +90,9 @@ export function UserFiltersBar({
           {i18n.t("console.users.filters.search")}
         </Button>
       </div>
-      <div className="flex flex-wrap items-center gap-x-8 gap-y-3 text-sm text-muted-foreground">
+      <div className="flex flex-wrap items-center gap-x-6 gap-y-3">
         <div className="flex items-center gap-2">
-          {i18n.t("console.users.filters.status")}:
+          <FilterLabel>{i18n.t("console.users.filters.status")}:</FilterLabel>
           <ToggleGroup
             aria-label={i18n.t("console.users.filters.status")}
             deselectable={false}
@@ -107,7 +108,7 @@ export function UserFiltersBar({
           </ToggleGroup>
         </div>
         <div className="flex items-center gap-2">
-          {i18n.t("console.users.filters.source")}:
+          <FilterLabel>{i18n.t("console.users.filters.source")}:</FilterLabel>
           <ToggleGroup
             aria-label={i18n.t("console.users.filters.source")}
             deselectable={false}
@@ -123,9 +124,9 @@ export function UserFiltersBar({
           </ToggleGroup>
         </div>
       </div>
-      <div className="flex flex-wrap items-center gap-x-8 gap-y-3 text-sm text-muted-foreground">
+      <div className="flex flex-wrap items-center gap-x-6 gap-y-3">
         <div className="flex items-center gap-2">
-          {i18n.t("console.users.filters.departmentScope")}:
+          <FilterLabel>{i18n.t("console.users.filters.departmentScope")}:</FilterLabel>
           <ToggleGroup
             aria-label={i18n.t("console.users.filters.departmentScope")}
             deselectable={false}
@@ -144,7 +145,7 @@ export function UserFiltersBar({
           </ToggleGroup>
         </div>
         <div className="flex items-center gap-2">
-          {i18n.t("console.users.filters.sort")}:
+          <FilterLabel>{i18n.t("console.users.filters.sort")}:</FilterLabel>
           <ToggleGroup
             aria-label={i18n.t("console.users.filters.sort")}
             deselectable={false}

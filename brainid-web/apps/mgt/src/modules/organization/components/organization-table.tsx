@@ -7,6 +7,7 @@ import {
 import { HugeiconsIcon } from "@hugeicons/react";
 import {
   Badge,
+  Button,
   Checkbox,
   Table,
   TableBody,
@@ -19,6 +20,7 @@ import {
 import { useState } from "react";
 import type { ReactNode } from "react";
 
+import { RowAction } from "../../../components/row-action";
 import { i18n } from "../../../i18n";
 import { findOrganization, siblingsOf } from "../model";
 
@@ -118,12 +120,12 @@ export function OrganizationTable({
           <TableCell>
             <div className="flex items-center gap-1" style={{ paddingLeft: depth * 20 }}>
               {node.children.length > 0 ? (
-                <button
+                <Button
                   aria-label={i18n.t(isCollapsed
                     ? "console.organization.table.expandNode"
                     : "console.organization.table.collapseNode")}
-                  className="rounded p-0.5 text-muted-foreground outline-none hover:text-foreground focus-visible:ring-3 focus-visible:ring-ring/50"
-                  type="button"
+                  size="icon-xs"
+                  variant="ghost"
                   onClick={() => onToggleCollapse(node.id)}
                 >
                   <HugeiconsIcon
@@ -131,7 +133,7 @@ export function OrganizationTable({
                     size={14}
                     strokeWidth={1.8}
                   />
-                </button>
+                </Button>
               ) : (
                 <span className="inline-block size-4" />
               )}
@@ -161,35 +163,19 @@ export function OrganizationTable({
             })}
           </TableCell>
           <TableCell>
-            <div className="flex items-center gap-3 text-sm">
-              <button
-                className="text-primary hover:underline"
-                type="button"
-                onClick={() => onDetail(node)}
-              >
+            <div className="flex items-center gap-2 whitespace-nowrap">
+              <RowAction variant="link-success" onClick={() => onDetail(node)}>
                 {i18n.t("console.organization.table.detail")}
-              </button>
-              <button
-                className="text-primary hover:underline"
-                type="button"
-                onClick={() => onEdit(node)}
-              >
+              </RowAction>
+              <RowAction onClick={() => onEdit(node)}>
                 {i18n.t("console.organization.table.edit")}
-              </button>
-              <button
-                className="text-primary hover:underline"
-                type="button"
-                onClick={() => onAddChild(node)}
-              >
+              </RowAction>
+              <RowAction onClick={() => onAddChild(node)}>
                 {i18n.t("console.organization.table.addChild")}
-              </button>
-              <button
-                className="text-destructive hover:underline"
-                type="button"
-                onClick={() => onDelete(node)}
-              >
+              </RowAction>
+              <RowAction variant="link-destructive" onClick={() => onDelete(node)}>
                 {i18n.t("console.organization.table.delete")}
-              </button>
+              </RowAction>
             </div>
           </TableCell>
         </TableRow>
@@ -227,7 +213,7 @@ export function OrganizationTable({
             <TableHead className="w-36">
               {i18n.t("console.organization.table.memberCount")}
             </TableHead>
-            <TableHead className="w-72">{i18n.t("console.organization.table.actions")}</TableHead>
+            <TableHead className="w-64">{i18n.t("console.organization.table.actions")}</TableHead>
           </TableRow>
         </TableHeader>
         <TableBody>

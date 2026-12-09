@@ -24,6 +24,8 @@ import cn.tolim.brainid.communal.web.routing.ApiPrefixFilter;
 import cn.tolim.brainid.mgt.monitor.web.ApiRequestLogFilter;
 import cn.tolim.brainid.mgt.organization.persistence.OrganizationMemberEntity;
 import cn.tolim.brainid.mgt.organization.persistence.OrganizationMemberMapper;
+import cn.tolim.brainid.mgt.usergroup.persistence.UserGroupMemberEntity;
+import cn.tolim.brainid.mgt.usergroup.persistence.UserGroupMemberMapper;
 import cn.tolim.brainid.core.identity.domain.Account;
 import cn.tolim.brainid.core.identity.domain.LoginName;
 import cn.tolim.brainid.core.identity.repository.LocalIdentityRepository;
@@ -104,6 +106,9 @@ class MgtApplicationTest {
 
     @Autowired
     private OrganizationMemberMapper organizationMembers;
+
+    @Autowired
+    private UserGroupMemberMapper userGroupMembers;
 
 
     private MockMvc mockMvc;
@@ -894,9 +899,148 @@ class MgtApplicationTest {
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.total").value(0));
 
+        this.mockMvc.perform(get(ApiVersion.path("mgt/users/recycle-bin"))
+                        .header(tokenName, tokenValue))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.total").value(1))
+                .andExpect(jsonPath("$.items[0].id").value(Long.toString(userId)));
+
+        this.mockMvc.perform(get(ApiVersion.path("mgt/users/" + userId))
+                        .header(tokenName, tokenValue))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.loginName").value("managed-user"));
+
+        this.mockMvc.perform(post(ApiVersion.path("mgt/users/" + userId + "/restore"))
+                        .header(tokenName, tokenValue))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.deleted").value("1"));
+
+        this.mockMvc.perform(get(ApiVersion.path("mgt/users"))
+                        .header(tokenName, tokenValue)
+                        .param("name", "托管"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.total").value(1));
+
+        this.mockMvc.perform(delete(ApiVersion.path("mgt/users/" + userId))
+                        .header(tokenName, tokenValue))
+                .andExpect(status().isNoContent());
+
+        this.mockMvc.perform(post(ApiVersion.path("mgt/users/" + userId + "/purge"))
+                        .header(tokenName, tokenValue))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.deleted").value("1"));
+
+        this.mockMvc.perform(get(ApiVersion.path("mgt/users/recycle-bin"))
+                        .header(tokenName, tokenValue))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.total").value(0));
+
         this.mockMvc.perform(delete(ApiVersion.path("mgt/organizations/" + organizationId))
                         .header(tokenName, tokenValue))
                 .andExpect(status().isNoContent());
+    }
+
+    @Test
+    void managesUserGroupsWithMembershipOrderingAndExport() throws Exception {
+        MvcResult login = this.mockMvc.perform(post(ApiVersion.path("auth/sessions"))
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .characterEncoding(StandardCharsets.UTF_8)
+                        .content(loginBody()))
+                .andExpect(status().isCreated())
+                .andReturn();
+        Map<String, Object> session = session(login);
+        String tokenName = (String) session.get("tokenName");
+        String tokenValue = (String) session.get("tokenValue");
+
+        MvcResult first = this.mockMvc.perform(post(ApiVersion.path("mgt/user-groups"))
+                        .header(tokenName, tokenValue)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .characterEncoding(StandardCharsets.UTF_8)
+                        .content(this.jsonMapper.writeValueAsString(Map.of(
+                                "name", "项目攻坚组", "code", "GROUP-A", "status", "normal"))))
+                .andExpect(status().isCreated())
+                .andExpect(jsonPath("$.code").value("GROUP-A"))
+                .andReturn();
+        long firstId = this.jsonMapper.readTree(first.getResponse().getContentAsString())
+                .get("id").asLong();
+
+        MvcResult second = this.mockMvc.perform(post(ApiVersion.path("mgt/user-groups"))
+                        .header(tokenName, tokenValue)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .characterEncoding(StandardCharsets.UTF_8)
+                        .content(this.jsonMapper.writeValueAsString(Map.of(
+                                "name", "停用组", "code", "GROUP-B", "status", "disabled"))))
+                .andExpect(status().isCreated())
+                .andReturn();
+        long secondId = this.jsonMapper.readTree(second.getResponse().getContentAsString())
+                .get("id").asLong();
+
+        long memberId = this.accounts.findAccountByLoginName(LoginName.of("group-member"))
+                .orElseGet(() -> this.accounts.createAccount(LoginName.of("group-member"), "群组成员"))
+                .id();
+        UserGroupMemberEntity membership = new UserGroupMemberEntity();
+        membership.setGroupId(firstId);
+        membership.setAccountId(memberId);
+        this.userGroupMembers.insert(membership);
+
+        this.mockMvc.perform(get(ApiVersion.path("mgt/user-groups"))
+                        .header(tokenName, tokenValue))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.total").value(2))
+                .andExpect(jsonPath("$.items[0].code").value("GROUP-A"))
+                .andExpect(jsonPath("$.items[0].memberCount").value("1"))
+                .andExpect(jsonPath("$.items[1].code").value("GROUP-B"));
+
+        this.mockMvc.perform(get(ApiVersion.path("mgt/user-groups"))
+                        .header(tokenName, tokenValue)
+                        .param("status", "disabled"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.total").value(1))
+                .andExpect(jsonPath("$.items[0].code").value("GROUP-B"));
+
+        this.mockMvc.perform(get(ApiVersion.path("mgt/user-groups/" + firstId))
+                        .header(tokenName, tokenValue))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.memberCount").value("1"))
+                .andExpect(jsonPath("$.members[0].loginName").value("group-member"));
+
+        this.mockMvc.perform(put(ApiVersion.path("mgt/user-groups/order"))
+                        .header(tokenName, tokenValue)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .characterEncoding(StandardCharsets.UTF_8)
+                        .content(this.jsonMapper.writeValueAsString(Map.of(
+                                "orderedIds", java.util.List.of(secondId, firstId)))))
+                .andExpect(status().isNoContent());
+
+        MvcResult exported = this.mockMvc.perform(get(ApiVersion.path("mgt/user-groups/export"))
+                        .header(tokenName, tokenValue))
+                .andExpect(status().isOk())
+                .andReturn();
+        assertThat(exported.getResponse().getContentAsString(StandardCharsets.UTF_8))
+                .contains("组名称,组编码,状态", "GROUP-A", "停用");
+
+        this.mockMvc.perform(post(ApiVersion.path("mgt/user-groups/logout-sessions"))
+                        .header(tokenName, tokenValue)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .characterEncoding(StandardCharsets.UTF_8)
+                        .content(this.jsonMapper.writeValueAsString(Map.of(
+                                "ids", java.util.List.of(firstId)))))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.accounts").value("1"));
+
+        this.mockMvc.perform(post(ApiVersion.path("mgt/user-groups/batch-delete"))
+                        .header(tokenName, tokenValue)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .characterEncoding(StandardCharsets.UTF_8)
+                        .content(this.jsonMapper.writeValueAsString(Map.of(
+                                "ids", java.util.List.of(firstId, secondId)))))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.deleted").value("2"));
+
+        this.mockMvc.perform(get(ApiVersion.path("mgt/user-groups"))
+                        .header(tokenName, tokenValue))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.total").value(0));
     }
 
     @SuppressWarnings("unchecked")

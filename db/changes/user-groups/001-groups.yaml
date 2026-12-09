@@ -1,0 +1,98 @@
+databaseChangeLog:
+  - changeSet:
+      id: user-groups-001-groups
+      author: brainid
+      changes:
+        - createTable:
+            tableName: brainid_user_groups
+            columns:
+              - column:
+                  name: id
+                  type: bigint
+                  constraints:
+                    primaryKey: true
+                    nullable: false
+              - column:
+                  name: name
+                  type: varchar(128)
+                  constraints:
+                    nullable: false
+              - column:
+                  name: code
+                  type: varchar(64)
+                  constraints:
+                    nullable: false
+              - column:
+                  name: status
+                  type: varchar(16)
+                  defaultValue: normal
+                  constraints:
+                    nullable: false
+              - column:
+                  name: sort_order
+                  type: integer
+                  defaultValueNumeric: 0
+                  constraints:
+                    nullable: false
+              - column:
+                  name: version
+                  type: integer
+                  defaultValueNumeric: 0
+                  constraints:
+                    nullable: false
+              - column:
+                  name: created_at
+                  type: timestamptz
+                  constraints:
+                    nullable: false
+              - column:
+                  name: updated_at
+                  type: timestamptz
+                  constraints:
+                    nullable: false
+        - addUniqueConstraint:
+            tableName: brainid_user_groups
+            columnNames: code
+            constraintName: uq_brainid_user_groups_code
+        - createTable:
+            tableName: brainid_user_group_members
+            columns:
+              - column:
+                  name: group_id
+                  type: bigint
+                  constraints:
+                    nullable: false
+              - column:
+                  name: account_id
+                  type: bigint
+                  constraints:
+                    nullable: false
+              - column:
+                  name: created_at
+                  type: timestamptz
+                  constraints:
+                    nullable: false
+        - addPrimaryKey:
+            tableName: brainid_user_group_members
+            columnNames: group_id, account_id
+            constraintName: pk_brainid_user_group_members
+        - createIndex:
+            tableName: brainid_user_group_members
+            indexName: idx_brainid_user_group_members_account_id
+            columns:
+              - column:
+                  name: account_id
+        - addForeignKeyConstraint:
+            baseTableName: brainid_user_group_members
+            baseColumnNames: group_id
+            referencedTableName: brainid_user_groups
+            referencedColumnNames: id
+            constraintName: fk_brainid_user_group_members_group
+            onDelete: CASCADE
+        - addForeignKeyConstraint:
+            baseTableName: brainid_user_group_members
+            baseColumnNames: account_id
+            referencedTableName: brainid_accounts
+            referencedColumnNames: id
+            constraintName: fk_brainid_user_group_members_account
+            onDelete: CASCADE

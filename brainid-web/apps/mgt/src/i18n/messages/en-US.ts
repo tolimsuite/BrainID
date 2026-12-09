@@ -705,6 +705,98 @@ export const enUS = {
         previewOrder: "Icon display order:"
       }
     },
+    userGroups: {
+      title: "User groups ({count})",
+      filters: {
+        name: "Group name",
+        namePlaceholder: "Enter a group name",
+        code: "Group code",
+        codePlaceholder: "Enter a group code",
+        status: "Status",
+        statusAll: "All",
+        statusNormal: "Normal",
+        statusDisabled: "Disabled",
+        search: "Search"
+      },
+      actions: {
+        add: "Add",
+        export: "Export",
+        batchDelete: "Batch delete",
+        batchLogout: "Sign out sessions",
+        reset: "Reset"
+      },
+      table: {
+        drag: "Reorder",
+        name: "Group name",
+        code: "Group code",
+        status: "Status",
+        memberCount: "Users",
+        actions: "Actions",
+        detail: "Details",
+        edit: "Edit",
+        delete: "Delete",
+        empty: "No user groups yet",
+        loading: "Loading user groups…",
+        loadFailed: "Failed to load user groups. Please try again.",
+        retry: "Retry",
+        people: "{count} users",
+        selectAll: "Select all groups"
+      },
+      detail: {
+        title: "User group details",
+        name: "Group name",
+        code: "Group code",
+        status: "Status",
+        memberCount: "Users",
+        createdAt: "Created",
+        updatedAt: "Updated",
+        members: "Members",
+        loginName: "Login name",
+        displayName: "Name",
+        noMembers: "No members yet",
+        close: "Close",
+        loadFailed: "Failed to load the user group. Please try again."
+      },
+      form: {
+        createTitle: "Add user group",
+        editTitle: "Edit user group",
+        name: "Group name",
+        namePlaceholder: "Enter a group name",
+        code: "Group code",
+        codePlaceholder: "Enter a group code",
+        status: "Status",
+        save: "Save",
+        saving: "Saving…",
+        cancel: "Cancel",
+        created: "User group created",
+        updated: "User group updated",
+        failed: "Save failed. Please try again.",
+        nameRequired: "Enter a group name",
+        codeRequired: "Enter a group code",
+        invalidCode: "Use 1-64 letters, digits, '_' or '-'"
+      },
+      confirm: {
+        deleteTitle: "Delete user group",
+        deleteMessage: "Delete \"{name}\"? This cannot be undone.",
+        batchDeleteTitle: "Delete user groups",
+        batchDeleteMessage: "Delete the {count} selected user groups? This cannot be undone.",
+        logoutTitle: "Sign out sessions",
+        logoutMessage: "Sign out every member of the selected groups?",
+        confirm: "Delete",
+        logoutConfirm: "Sign out",
+        cancel: "Cancel"
+      },
+      messages: {
+        deleted: "User group deleted",
+        deleteFailed: "Delete failed. Please try again.",
+        exported: "Export completed",
+        exportFailed: "Export failed. Please try again.",
+        reorderFailed: "Failed to save the order. Please try again.",
+        logoutDone: "Signed out {count} accounts",
+        logoutFailed: "Sign-out failed. Please try again.",
+        selectRequired: "Select user groups first"
+      }
+    },
     users: {
       title: "Users",
       filters: {
@@ -772,6 +864,35 @@ export const enUS = {
         unbound: "Not bound",
         noOrganizations: "None",
         selectAll: "Select all users"
+      },
+      recycle: {
+        title: "User recycle bin",
+        actions: {
+          batchRestore: "Batch restore",
+          batchPurge: "Batch purge"
+        },
+        table: {
+          restore: "Restore",
+          purge: "Purge"
+        },
+        confirm: {
+          restoreTitle: "Restore user",
+          restoreMessage: "Restore \"{name}\"? The account becomes active again.",
+          batchRestoreTitle: "Restore users",
+          batchRestoreMessage: "Restore the {count} selected users?",
+          purgeTitle: "Purge user",
+          purgeMessage: "Permanently delete \"{name}\"? This cannot be undone.",
+          batchPurgeTitle: "Purge users",
+          batchPurgeMessage: "Permanently delete the {count} selected users? This cannot be undone.",
+          confirm: "Confirm",
+          cancel: "Cancel"
+        },
+        messages: {
+          restored: "User restored",
+          restoreFailed: "Restore failed. Please try again.",
+          purged: "User permanently deleted",
+          purgeFailed: "Purge failed. Please try again."
+        }
       },
       detail: {
         title: "User details",

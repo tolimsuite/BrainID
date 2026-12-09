@@ -2,6 +2,7 @@ import { Search01Icon } from "@hugeicons/core-free-icons";
 import { HugeiconsIcon } from "@hugeicons/react";
 import { Button, Input, ToggleGroup, ToggleGroupItem } from "@brainid/share-ui";
 
+import { FilterLabel } from "../../../components/filter-label";
 import { i18n } from "../../../i18n";
 import type { OrganizationFilters, StatusFilter } from "../model";
 
@@ -29,26 +30,26 @@ export function OrganizationFiltersBar({
         onSearch();
       }}
     >
-      <label className="flex items-center gap-2 text-sm text-muted-foreground">
-        {i18n.t("console.organization.filters.name")}:
+      <label className="flex items-center gap-2">
+        <FilterLabel>{i18n.t("console.organization.filters.name")}:</FilterLabel>
         <Input
-          className="h-9 w-52"
+          className="h-9 w-44"
           placeholder={i18n.t("console.organization.filters.namePlaceholder")}
           value={draft.name}
           onChange={(event) => onChange({ ...draft, name: event.target.value })}
         />
       </label>
-      <label className="flex items-center gap-2 text-sm text-muted-foreground">
-        {i18n.t("console.organization.filters.code")}:
+      <label className="flex items-center gap-2">
+        <FilterLabel>{i18n.t("console.organization.filters.code")}:</FilterLabel>
         <Input
-          className="h-9 w-52"
+          className="h-9 w-44"
           placeholder={i18n.t("console.organization.filters.codePlaceholder")}
           value={draft.code}
           onChange={(event) => onChange({ ...draft, code: event.target.value })}
         />
       </label>
-      <div className="flex items-center gap-2 text-sm text-muted-foreground">
-        {i18n.t("console.organization.filters.status")}:
+      <div className="flex items-center gap-2">
+        <FilterLabel>{i18n.t("console.organization.filters.status")}:</FilterLabel>
         <ToggleGroup
           aria-label={i18n.t("console.organization.filters.status")}
           deselectable={false}

@@ -86,6 +86,82 @@ export const UsersApiAxiosParamCreator = function (configuration?: Configuration
         },
         /**
          *
+         * @summary Permanently delete several soft-deleted accounts
+         * @param {UserIdsRequest} userIdsRequest
+         * @param {*} [options] Override http request option.
+         * @throws {RequiredError}
+         */
+        batchPurgeUsers: async (userIdsRequest: UserIdsRequest, options: RawAxiosRequestConfig = {}): Promise<RequestArgs> => {
+            // verify required parameter 'userIdsRequest' is not null or undefined
+            assertParamExists('batchPurgeUsers', 'userIdsRequest', userIdsRequest)
+            const localVarPath = `/apis/brainid.tolim.cn/0.1.0-alpha.1/mgt/users/batch-purge`;
+            // use dummy base URL string because the URL constructor only accepts absolute URLs.
+            const localVarUrlObj = new URL(localVarPath, DUMMY_BASE_URL);
+            let baseOptions;
+            if (configuration) {
+                baseOptions = configuration.baseOptions;
+            }
+
+            const localVarRequestOptions = { method: 'POST', ...baseOptions, ...options};
+            const localVarHeaderParameter = {} as any;
+            const localVarQueryParameter = {} as any;
+
+            // authentication sessionToken required
+            await setApiKeyToObject(localVarHeaderParameter, "brainid-sso", configuration)
+
+            localVarHeaderParameter['Content-Type'] = 'application/json';
+            localVarHeaderParameter['Accept'] = 'application/json,application/problem+json';
+
+            setSearchParams(localVarUrlObj, localVarQueryParameter);
+            let headersFromBaseOptions = baseOptions && baseOptions.headers ? baseOptions.headers : {};
+            localVarRequestOptions.headers = {...localVarHeaderParameter, ...headersFromBaseOptions, ...options.headers};
+            localVarRequestOptions.data = serializeDataIfNeeded(userIdsRequest, localVarRequestOptions, configuration)
+
+            return {
+                url: toPathString(localVarUrlObj),
+                options: localVarRequestOptions,
+            };
+        },
+        /**
+         *
+         * @summary Restore several soft-deleted accounts
+         * @param {UserIdsRequest} userIdsRequest
+         * @param {*} [options] Override http request option.
+         * @throws {RequiredError}
+         */
+        batchRestoreUsers: async (userIdsRequest: UserIdsRequest, options: RawAxiosRequestConfig = {}): Promise<RequestArgs> => {
+            // verify required parameter 'userIdsRequest' is not null or undefined
+            assertParamExists('batchRestoreUsers', 'userIdsRequest', userIdsRequest)
+            const localVarPath = `/apis/brainid.tolim.cn/0.1.0-alpha.1/mgt/users/batch-restore`;
+            // use dummy base URL string because the URL constructor only accepts absolute URLs.
+            const localVarUrlObj = new URL(localVarPath, DUMMY_BASE_URL);
+            let baseOptions;
+            if (configuration) {
+                baseOptions = configuration.baseOptions;
+            }
+
+            const localVarRequestOptions = { method: 'POST', ...baseOptions, ...options};
+            const localVarHeaderParameter = {} as any;
+            const localVarQueryParameter = {} as any;
+
+            // authentication sessionToken required
+            await setApiKeyToObject(localVarHeaderParameter, "brainid-sso", configuration)
+
+            localVarHeaderParameter['Content-Type'] = 'application/json';
+            localVarHeaderParameter['Accept'] = 'application/json,application/problem+json';
+
+            setSearchParams(localVarUrlObj, localVarQueryParameter);
+            let headersFromBaseOptions = baseOptions && baseOptions.headers ? baseOptions.headers : {};
+            localVarRequestOptions.headers = {...localVarHeaderParameter, ...headersFromBaseOptions, ...options.headers};
+            localVarRequestOptions.data = serializeDataIfNeeded(userIdsRequest, localVarRequestOptions, configuration)
+
+            return {
+                url: toPathString(localVarUrlObj),
+                options: localVarRequestOptions,
+            };
+        },
+        /**
+         *
          * @summary Create a local account with a password
          * @param {UserCreateRequest} userCreateRequest
          * @param {*} [options] Override http request option.
@@ -149,6 +225,84 @@ export const UsersApiAxiosParamCreator = function (configuration?: Configuration
             await setApiKeyToObject(localVarHeaderParameter, "brainid-sso", configuration)
 
             localVarHeaderParameter['Accept'] = 'application/problem+json';
+
+            setSearchParams(localVarUrlObj, localVarQueryParameter);
+            let headersFromBaseOptions = baseOptions && baseOptions.headers ? baseOptions.headers : {};
+            localVarRequestOptions.headers = {...localVarHeaderParameter, ...headersFromBaseOptions, ...options.headers};
+
+            return {
+                url: toPathString(localVarUrlObj),
+                options: localVarRequestOptions,
+            };
+        },
+        /**
+         *
+         * @summary Export the filtered soft-deleted account list as CSV
+         * @param {string} [id]
+         * @param {string} [name]
+         * @param {string} [phone]
+         * @param {string} [email]
+         * @param {ExportRecycleBinUsersStatusEnum} [status]
+         * @param {ExportRecycleBinUsersSourceEnum} [source]
+         * @param {string} [organizationId]
+         * @param {ExportRecycleBinUsersDepartmentScopeEnum} [departmentScope]
+         * @param {ExportRecycleBinUsersSortEnum} [sort]
+         * @param {*} [options] Override http request option.
+         * @throws {RequiredError}
+         */
+        exportRecycleBinUsers: async (id?: string, name?: string, phone?: string, email?: string, status?: ExportRecycleBinUsersStatusEnum, source?: ExportRecycleBinUsersSourceEnum, organizationId?: string, departmentScope?: ExportRecycleBinUsersDepartmentScopeEnum, sort?: ExportRecycleBinUsersSortEnum, options: RawAxiosRequestConfig = {}): Promise<RequestArgs> => {
+            const localVarPath = `/apis/brainid.tolim.cn/0.1.0-alpha.1/mgt/users/recycle-bin/export`;
+            // use dummy base URL string because the URL constructor only accepts absolute URLs.
+            const localVarUrlObj = new URL(localVarPath, DUMMY_BASE_URL);
+            let baseOptions;
+            if (configuration) {
+                baseOptions = configuration.baseOptions;
+            }
+
+            const localVarRequestOptions = { method: 'GET', ...baseOptions, ...options};
+            const localVarHeaderParameter = {} as any;
+            const localVarQueryParameter = {} as any;
+
+            // authentication sessionToken required
+            await setApiKeyToObject(localVarHeaderParameter, "brainid-sso", configuration)
+
+            if (id !== undefined) {
+                localVarQueryParameter['id'] = id;
+            }
+
+            if (name !== undefined) {
+                localVarQueryParameter['name'] = name;
+            }
+
+            if (phone !== undefined) {
+                localVarQueryParameter['phone'] = phone;
+            }
+
+            if (email !== undefined) {
+                localVarQueryParameter['email'] = email;
+            }
+
+            if (status !== undefined) {
+                localVarQueryParameter['status'] = status;
+            }
+
+            if (source !== undefined) {
+                localVarQueryParameter['source'] = source;
+            }
+
+            if (organizationId !== undefined) {
+                localVarQueryParameter['organizationId'] = organizationId;
+            }
+
+            if (departmentScope !== undefined) {
+                localVarQueryParameter['departmentScope'] = departmentScope;
+            }
+
+            if (sort !== undefined) {
+                localVarQueryParameter['sort'] = sort;
+            }
+
+            localVarHeaderParameter['Accept'] = 'text/csv,application/problem+json';
 
             setSearchParams(localVarUrlObj, localVarQueryParameter);
             let headersFromBaseOptions = baseOptions && baseOptions.headers ? baseOptions.headers : {};
@@ -227,6 +381,94 @@ export const UsersApiAxiosParamCreator = function (configuration?: Configuration
             }
 
             localVarHeaderParameter['Accept'] = 'text/csv,application/problem+json';
+
+            setSearchParams(localVarUrlObj, localVarQueryParameter);
+            let headersFromBaseOptions = baseOptions && baseOptions.headers ? baseOptions.headers : {};
+            localVarRequestOptions.headers = {...localVarHeaderParameter, ...headersFromBaseOptions, ...options.headers};
+
+            return {
+                url: toPathString(localVarUrlObj),
+                options: localVarRequestOptions,
+            };
+        },
+        /**
+         *
+         * @summary Read the soft-deleted account list with filters, organization scope and sorting
+         * @param {string} [id]
+         * @param {string} [name]
+         * @param {string} [phone]
+         * @param {string} [email]
+         * @param {GetRecycleBinUsersStatusEnum} [status]
+         * @param {GetRecycleBinUsersSourceEnum} [source]
+         * @param {string} [organizationId]
+         * @param {GetRecycleBinUsersDepartmentScopeEnum} [departmentScope]
+         * @param {GetRecycleBinUsersSortEnum} [sort]
+         * @param {number} [page]
+         * @param {number} [size]
+         * @param {*} [options] Override http request option.
+         * @throws {RequiredError}
+         */
+        getRecycleBinUsers: async (id?: string, name?: string, phone?: string, email?: string, status?: GetRecycleBinUsersStatusEnum, source?: GetRecycleBinUsersSourceEnum, organizationId?: string, departmentScope?: GetRecycleBinUsersDepartmentScopeEnum, sort?: GetRecycleBinUsersSortEnum, page?: number, size?: number, options: RawAxiosRequestConfig = {}): Promise<RequestArgs> => {
+            const localVarPath = `/apis/brainid.tolim.cn/0.1.0-alpha.1/mgt/users/recycle-bin`;
+            // use dummy base URL string because the URL constructor only accepts absolute URLs.
+            const localVarUrlObj = new URL(localVarPath, DUMMY_BASE_URL);
+            let baseOptions;
+            if (configuration) {
+                baseOptions = configuration.baseOptions;
+            }
+
+            const localVarRequestOptions = { method: 'GET', ...baseOptions, ...options};
+            const localVarHeaderParameter = {} as any;
+            const localVarQueryParameter = {} as any;
+
+            // authentication sessionToken required
+            await setApiKeyToObject(localVarHeaderParameter, "brainid-sso", configuration)
+
+            if (id !== undefined) {
+                localVarQueryParameter['id'] = id;
+            }
+
+            if (name !== undefined) {
+                localVarQueryParameter['name'] = name;
+            }
+
+            if (phone !== undefined) {
+                localVarQueryParameter['phone'] = phone;
+            }
+
+            if (email !== undefined) {
+                localVarQueryParameter['email'] = email;
+            }
+
+            if (status !== undefined) {
+                localVarQueryParameter['status'] = status;
+            }
+
+            if (source !== undefined) {
+                localVarQueryParameter['source'] = source;
+            }
+
+            if (organizationId !== undefined) {
+                localVarQueryParameter['organizationId'] = organizationId;
+            }
+
+            if (departmentScope !== undefined) {
+                localVarQueryParameter['departmentScope'] = departmentScope;
+            }
+
+            if (sort !== undefined) {
+                localVarQueryParameter['sort'] = sort;
+            }
+
+            if (page !== undefined) {
+                localVarQueryParameter['page'] = page;
+            }
+
+            if (size !== undefined) {
+                localVarQueryParameter['size'] = size;
+            }
+
+            localVarHeaderParameter['Accept'] = 'application/json,application/problem+json';
 
             setSearchParams(localVarUrlObj, localVarQueryParameter);
             let headersFromBaseOptions = baseOptions && baseOptions.headers ? baseOptions.headers : {};
@@ -435,6 +677,43 @@ export const UsersApiAxiosParamCreator = function (configuration?: Configuration
         },
         /**
          *
+         * @summary Permanently delete a soft-deleted account
+         * @param {string} id
+         * @param {*} [options] Override http request option.
+         * @throws {RequiredError}
+         */
+        purgeUser: async (id: string, options: RawAxiosRequestConfig = {}): Promise<RequestArgs> => {
+            // verify required parameter 'id' is not null or undefined
+            assertParamExists('purgeUser', 'id', id)
+            const localVarPath = `/apis/brainid.tolim.cn/0.1.0-alpha.1/mgt/users/{id}/purge`
+                .replace('{id}', encodeURIComponent(String(id)));
+            // use dummy base URL string because the URL constructor only accepts absolute URLs.
+            const localVarUrlObj = new URL(localVarPath, DUMMY_BASE_URL);
+            let baseOptions;
+            if (configuration) {
+                baseOptions = configuration.baseOptions;
+            }
+
+            const localVarRequestOptions = { method: 'POST', ...baseOptions, ...options};
+            const localVarHeaderParameter = {} as any;
+            const localVarQueryParameter = {} as any;
+
+            // authentication sessionToken required
+            await setApiKeyToObject(localVarHeaderParameter, "brainid-sso", configuration)
+
+            localVarHeaderParameter['Accept'] = 'application/json,application/problem+json';
+
+            setSearchParams(localVarUrlObj, localVarQueryParameter);
+            let headersFromBaseOptions = baseOptions && baseOptions.headers ? baseOptions.headers : {};
+            localVarRequestOptions.headers = {...localVarHeaderParameter, ...headersFromBaseOptions, ...options.headers};
+
+            return {
+                url: toPathString(localVarUrlObj),
+                options: localVarRequestOptions,
+            };
+        },
+        /**
+         *
          * @summary Reset the password of an account and revoke its sessions
          * @param {string} id
          * @param {UserPasswordRequest} userPasswordRequest
@@ -469,6 +748,43 @@ export const UsersApiAxiosParamCreator = function (configuration?: Configuration
             let headersFromBaseOptions = baseOptions && baseOptions.headers ? baseOptions.headers : {};
             localVarRequestOptions.headers = {...localVarHeaderParameter, ...headersFromBaseOptions, ...options.headers};
             localVarRequestOptions.data = serializeDataIfNeeded(userPasswordRequest, localVarRequestOptions, configuration)
+
+            return {
+                url: toPathString(localVarUrlObj),
+                options: localVarRequestOptions,
+            };
+        },
+        /**
+         *
+         * @summary Restore a soft-deleted account
+         * @param {string} id
+         * @param {*} [options] Override http request option.
+         * @throws {RequiredError}
+         */
+        restoreUser: async (id: string, options: RawAxiosRequestConfig = {}): Promise<RequestArgs> => {
+            // verify required parameter 'id' is not null or undefined
+            assertParamExists('restoreUser', 'id', id)
+            const localVarPath = `/apis/brainid.tolim.cn/0.1.0-alpha.1/mgt/users/{id}/restore`
+                .replace('{id}', encodeURIComponent(String(id)));
+            // use dummy base URL string because the URL constructor only accepts absolute URLs.
+            const localVarUrlObj = new URL(localVarPath, DUMMY_BASE_URL);
+            let baseOptions;
+            if (configuration) {
+                baseOptions = configuration.baseOptions;
+            }
+
+            const localVarRequestOptions = { method: 'POST', ...baseOptions, ...options};
+            const localVarHeaderParameter = {} as any;
+            const localVarQueryParameter = {} as any;
+
+            // authentication sessionToken required
+            await setApiKeyToObject(localVarHeaderParameter, "brainid-sso", configuration)
+
+            localVarHeaderParameter['Accept'] = 'application/json,application/problem+json';
+
+            setSearchParams(localVarUrlObj, localVarQueryParameter);
+            let headersFromBaseOptions = baseOptions && baseOptions.headers ? baseOptions.headers : {};
+            localVarRequestOptions.headers = {...localVarHeaderParameter, ...headersFromBaseOptions, ...options.headers};
 
             return {
                 url: toPathString(localVarUrlObj),
@@ -541,6 +857,32 @@ export const UsersApiFp = function(configuration?: Configuration) {
         },
         /**
          *
+         * @summary Permanently delete several soft-deleted accounts
+         * @param {UserIdsRequest} userIdsRequest
+         * @param {*} [options] Override http request option.
+         * @throws {RequiredError}
+         */
+        async batchPurgeUsers(userIdsRequest: UserIdsRequest, options?: RawAxiosRequestConfig): Promise<(axios?: AxiosInstance, basePath?: string) => AxiosPromise<UserDeleteResult>> {
+            const localVarAxiosArgs = await localVarAxiosParamCreator.batchPurgeUsers(userIdsRequest, options);
+            const localVarOperationServerIndex = configuration?.serverIndex ?? 0;
+            const localVarOperationServerBasePath = operationServerMap['UsersApi.batchPurgeUsers']?.[localVarOperationServerIndex]?.url;
+            return (axios, basePath) => createRequestFunction(localVarAxiosArgs, globalAxios, BASE_PATH, configuration)(axios, localVarOperationServerBasePath || basePath);
+        },
+        /**
+         *
+         * @summary Restore several soft-deleted accounts
+         * @param {UserIdsRequest} userIdsRequest
+         * @param {*} [options] Override http request option.
+         * @throws {RequiredError}
+         */
+        async batchRestoreUsers(userIdsRequest: UserIdsRequest, options?: RawAxiosRequestConfig): Promise<(axios?: AxiosInstance, basePath?: string) => AxiosPromise<UserDeleteResult>> {
+            const localVarAxiosArgs = await localVarAxiosParamCreator.batchRestoreUsers(userIdsRequest, options);
+            const localVarOperationServerIndex = configuration?.serverIndex ?? 0;
+            const localVarOperationServerBasePath = operationServerMap['UsersApi.batchRestoreUsers']?.[localVarOperationServerIndex]?.url;
+            return (axios, basePath) => createRequestFunction(localVarAxiosArgs, globalAxios, BASE_PATH, configuration)(axios, localVarOperationServerBasePath || basePath);
+        },
+        /**
+         *
          * @summary Create a local account with a password
          * @param {UserCreateRequest} userCreateRequest
          * @param {*} [options] Override http request option.
@@ -567,6 +909,27 @@ export const UsersApiFp = function(configuration?: Configuration) {
         },
         /**
          *
+         * @summary Export the filtered soft-deleted account list as CSV
+         * @param {string} [id]
+         * @param {string} [name]
+         * @param {string} [phone]
+         * @param {string} [email]
+         * @param {ExportRecycleBinUsersStatusEnum} [status]
+         * @param {ExportRecycleBinUsersSourceEnum} [source]
+         * @param {string} [organizationId]
+         * @param {ExportRecycleBinUsersDepartmentScopeEnum} [departmentScope]
+         * @param {ExportRecycleBinUsersSortEnum} [sort]
+         * @param {*} [options] Override http request option.
+         * @throws {RequiredError}
+         */
+        async exportRecycleBinUsers(id?: string, name?: string, phone?: string, email?: string, status?: ExportRecycleBinUsersStatusEnum, source?: ExportRecycleBinUsersSourceEnum, organizationId?: string, departmentScope?: ExportRecycleBinUsersDepartmentScopeEnum, sort?: ExportRecycleBinUsersSortEnum, options?: RawAxiosRequestConfig): Promise<(axios?: AxiosInstance, basePath?: string) => AxiosPromise<string>> {
+            const localVarAxiosArgs = await localVarAxiosParamCreator.exportRecycleBinUsers(id, name, phone, email, status, source, organizationId, departmentScope, sort, options);
+            const localVarOperationServerIndex = configuration?.serverIndex ?? 0;
+            const localVarOperationServerBasePath = operationServerMap['UsersApi.exportRecycleBinUsers']?.[localVarOperationServerIndex]?.url;
+            return (axios, basePath) => createRequestFunction(localVarAxiosArgs, globalAxios, BASE_PATH, configuration)(axios, localVarOperationServerBasePath || basePath);
+        },
+        /**
+         *
          * @summary Export the filtered account list as CSV
          * @param {string} [id]
          * @param {string} [name]
@@ -584,6 +947,29 @@ export const UsersApiFp = function(configuration?: Configuration) {
             const localVarAxiosArgs = await localVarAxiosParamCreator.exportUsers(id, name, phone, email, status, source, organizationId, departmentScope, sort, options);
             const localVarOperationServerIndex = configuration?.serverIndex ?? 0;
             const localVarOperationServerBasePath = operationServerMap['UsersApi.exportUsers']?.[localVarOperationServerIndex]?.url;
+            return (axios, basePath) => createRequestFunction(localVarAxiosArgs, globalAxios, BASE_PATH, configuration)(axios, localVarOperationServerBasePath || basePath);
+        },
+        /**
+         *
+         * @summary Read the soft-deleted account list with filters, organization scope and sorting
+         * @param {string} [id]
+         * @param {string} [name]
+         * @param {string} [phone]
+         * @param {string} [email]
+         * @param {GetRecycleBinUsersStatusEnum} [status]
+         * @param {GetRecycleBinUsersSourceEnum} [source]
+         * @param {string} [organizationId]
+         * @param {GetRecycleBinUsersDepartmentScopeEnum} [departmentScope]
+         * @param {GetRecycleBinUsersSortEnum} [sort]
+         * @param {number} [page]
+         * @param {number} [size]
+         * @param {*} [options] Override http request option.
+         * @throws {RequiredError}
+         */
+        async getRecycleBinUsers(id?: string, name?: string, phone?: string, email?: string, status?: GetRecycleBinUsersStatusEnum, source?: GetRecycleBinUsersSourceEnum, organizationId?: string, departmentScope?: GetRecycleBinUsersDepartmentScopeEnum, sort?: GetRecycleBinUsersSortEnum, page?: number, size?: number, options?: RawAxiosRequestConfig): Promise<(axios?: AxiosInstance, basePath?: string) => AxiosPromise<UserPageResponse>> {
+            const localVarAxiosArgs = await localVarAxiosParamCreator.getRecycleBinUsers(id, name, phone, email, status, source, organizationId, departmentScope, sort, page, size, options);
+            const localVarOperationServerIndex = configuration?.serverIndex ?? 0;
+            const localVarOperationServerBasePath = operationServerMap['UsersApi.getRecycleBinUsers']?.[localVarOperationServerIndex]?.url;
             return (axios, basePath) => createRequestFunction(localVarAxiosArgs, globalAxios, BASE_PATH, configuration)(axios, localVarOperationServerBasePath || basePath);
         },
         /**
@@ -649,6 +1035,19 @@ export const UsersApiFp = function(configuration?: Configuration) {
         },
         /**
          *
+         * @summary Permanently delete a soft-deleted account
+         * @param {string} id
+         * @param {*} [options] Override http request option.
+         * @throws {RequiredError}
+         */
+        async purgeUser(id: string, options?: RawAxiosRequestConfig): Promise<(axios?: AxiosInstance, basePath?: string) => AxiosPromise<UserDeleteResult>> {
+            const localVarAxiosArgs = await localVarAxiosParamCreator.purgeUser(id, options);
+            const localVarOperationServerIndex = configuration?.serverIndex ?? 0;
+            const localVarOperationServerBasePath = operationServerMap['UsersApi.purgeUser']?.[localVarOperationServerIndex]?.url;
+            return (axios, basePath) => createRequestFunction(localVarAxiosArgs, globalAxios, BASE_PATH, configuration)(axios, localVarOperationServerBasePath || basePath);
+        },
+        /**
+         *
          * @summary Reset the password of an account and revoke its sessions
          * @param {string} id
          * @param {UserPasswordRequest} userPasswordRequest
@@ -659,6 +1058,19 @@ export const UsersApiFp = function(configuration?: Configuration) {
             const localVarAxiosArgs = await localVarAxiosParamCreator.resetUserPassword(id, userPasswordRequest, options);
             const localVarOperationServerIndex = configuration?.serverIndex ?? 0;
             const localVarOperationServerBasePath = operationServerMap['UsersApi.resetUserPassword']?.[localVarOperationServerIndex]?.url;
+            return (axios, basePath) => createRequestFunction(localVarAxiosArgs, globalAxios, BASE_PATH, configuration)(axios, localVarOperationServerBasePath || basePath);
+        },
+        /**
+         *
+         * @summary Restore a soft-deleted account
+         * @param {string} id
+         * @param {*} [options] Override http request option.
+         * @throws {RequiredError}
+         */
+        async restoreUser(id: string, options?: RawAxiosRequestConfig): Promise<(axios?: AxiosInstance, basePath?: string) => AxiosPromise<UserDeleteResult>> {
+            const localVarAxiosArgs = await localVarAxiosParamCreator.restoreUser(id, options);
+            const localVarOperationServerIndex = configuration?.serverIndex ?? 0;
+            const localVarOperationServerBasePath = operationServerMap['UsersApi.restoreUser']?.[localVarOperationServerIndex]?.url;
             return (axios, basePath) => createRequestFunction(localVarAxiosArgs, globalAxios, BASE_PATH, configuration)(axios, localVarOperationServerBasePath || basePath);
         },
         /**
@@ -696,6 +1108,26 @@ export const UsersApiFactory = function (configuration?: Configuration, basePath
         },
         /**
          *
+         * @summary Permanently delete several soft-deleted accounts
+         * @param {UsersApiBatchPurgeUsersRequest} requestParameters Request parameters.
+         * @param {*} [options] Override http request option.
+         * @throws {RequiredError}
+         */
+        batchPurgeUsers(requestParameters: UsersApiBatchPurgeUsersRequest, options?: RawAxiosRequestConfig): AxiosPromise<UserDeleteResult> {
+            return localVarFp.batchPurgeUsers(requestParameters.userIdsRequest, options).then((request) => request(axios, basePath));
+        },
+        /**
+         *
+         * @summary Restore several soft-deleted accounts
+         * @param {UsersApiBatchRestoreUsersRequest} requestParameters Request parameters.
+         * @param {*} [options] Override http request option.
+         * @throws {RequiredError}
+         */
+        batchRestoreUsers(requestParameters: UsersApiBatchRestoreUsersRequest, options?: RawAxiosRequestConfig): AxiosPromise<UserDeleteResult> {
+            return localVarFp.batchRestoreUsers(requestParameters.userIdsRequest, options).then((request) => request(axios, basePath));
+        },
+        /**
+         *
          * @summary Create a local account with a password
          * @param {UsersApiCreateUserRequest} requestParameters Request parameters.
          * @param {*} [options] Override http request option.
@@ -716,6 +1148,16 @@ export const UsersApiFactory = function (configuration?: Configuration, basePath
         },
         /**
          *
+         * @summary Export the filtered soft-deleted account list as CSV
+         * @param {UsersApiExportRecycleBinUsersRequest} requestParameters Request parameters.
+         * @param {*} [options] Override http request option.
+         * @throws {RequiredError}
+         */
+        exportRecycleBinUsers(requestParameters: UsersApiExportRecycleBinUsersRequest = {}, options?: RawAxiosRequestConfig): AxiosPromise<string> {
+            return localVarFp.exportRecycleBinUsers(requestParameters.id, requestParameters.name, requestParameters.phone, requestParameters.email, requestParameters.status, requestParameters.source, requestParameters.organizationId, requestParameters.departmentScope, requestParameters.sort, options).then((request) => request(axios, basePath));
+        },
+        /**
+         *
          * @summary Export the filtered account list as CSV
          * @param {UsersApiExportUsersRequest} requestParameters Request parameters.
          * @param {*} [options] Override http request option.
@@ -723,6 +1165,16 @@ export const UsersApiFactory = function (configuration?: Configuration, basePath
          */
         exportUsers(requestParameters: UsersApiExportUsersRequest = {}, options?: RawAxiosRequestConfig): AxiosPromise<string> {
             return localVarFp.exportUsers(requestParameters.id, requestParameters.name, requestParameters.phone, requestParameters.email, requestParameters.status, requestParameters.source, requestParameters.organizationId, requestParameters.departmentScope, requestParameters.sort, options).then((request) => request(axios, basePath));
+        },
+        /**
+         *
+         * @summary Read the soft-deleted account list with filters, organization scope and sorting
+         * @param {UsersApiGetRecycleBinUsersRequest} requestParameters Request parameters.
+         * @param {*} [options] Override http request option.
+         * @throws {RequiredError}
+         */
+        getRecycleBinUsers(requestParameters: UsersApiGetRecycleBinUsersRequest = {}, options?: RawAxiosRequestConfig): AxiosPromise<UserPageResponse> {
+            return localVarFp.getRecycleBinUsers(requestParameters.id, requestParameters.name, requestParameters.phone, requestParameters.email, requestParameters.status, requestParameters.source, requestParameters.organizationId, requestParameters.departmentScope, requestParameters.sort, requestParameters.page, requestParameters.size, options).then((request) => request(axios, basePath));
         },
         /**
          *
@@ -765,6 +1217,16 @@ export const UsersApiFactory = function (configuration?: Configuration, basePath
         },
         /**
          *
+         * @summary Permanently delete a soft-deleted account
+         * @param {UsersApiPurgeUserRequest} requestParameters Request parameters.
+         * @param {*} [options] Override http request option.
+         * @throws {RequiredError}
+         */
+        purgeUser(requestParameters: UsersApiPurgeUserRequest, options?: RawAxiosRequestConfig): AxiosPromise<UserDeleteResult> {
+            return localVarFp.purgeUser(requestParameters.id, options).then((request) => request(axios, basePath));
+        },
+        /**
+         *
          * @summary Reset the password of an account and revoke its sessions
          * @param {UsersApiResetUserPasswordRequest} requestParameters Request parameters.
          * @param {*} [options] Override http request option.
@@ -772,6 +1234,16 @@ export const UsersApiFactory = function (configuration?: Configuration, basePath
          */
         resetUserPassword(requestParameters: UsersApiResetUserPasswordRequest, options?: RawAxiosRequestConfig): AxiosPromise<void> {
             return localVarFp.resetUserPassword(requestParameters.id, requestParameters.userPasswordRequest, options).then((request) => request(axios, basePath));
+        },
+        /**
+         *
+         * @summary Restore a soft-deleted account
+         * @param {UsersApiRestoreUserRequest} requestParameters Request parameters.
+         * @param {*} [options] Override http request option.
+         * @throws {RequiredError}
+         */
+        restoreUser(requestParameters: UsersApiRestoreUserRequest, options?: RawAxiosRequestConfig): AxiosPromise<UserDeleteResult> {
+            return localVarFp.restoreUser(requestParameters.id, options).then((request) => request(axios, basePath));
         },
         /**
          *
@@ -794,6 +1266,20 @@ export interface UsersApiBatchDeleteUsersRequest {
 }
 
 /**
+ * Request parameters for batchPurgeUsers operation in UsersApi.
+ */
+export interface UsersApiBatchPurgeUsersRequest {
+    readonly userIdsRequest: UserIdsRequest
+}
+
+/**
+ * Request parameters for batchRestoreUsers operation in UsersApi.
+ */
+export interface UsersApiBatchRestoreUsersRequest {
+    readonly userIdsRequest: UserIdsRequest
+}
+
+/**
  * Request parameters for createUser operation in UsersApi.
  */
 export interface UsersApiCreateUserRequest {
@@ -805,6 +1291,29 @@ export interface UsersApiCreateUserRequest {
  */
 export interface UsersApiDeleteUserRequest {
     readonly id: string
+}
+
+/**
+ * Request parameters for exportRecycleBinUsers operation in UsersApi.
+ */
+export interface UsersApiExportRecycleBinUsersRequest {
+    readonly id?: string
+
+    readonly name?: string
+
+    readonly phone?: string
+
+    readonly email?: string
+
+    readonly status?: ExportRecycleBinUsersStatusEnum
+
+    readonly source?: ExportRecycleBinUsersSourceEnum
+
+    readonly organizationId?: string
+
+    readonly departmentScope?: ExportRecycleBinUsersDepartmentScopeEnum
+
+    readonly sort?: ExportRecycleBinUsersSortEnum
 }
 
 /**
@@ -828,6 +1337,33 @@ export interface UsersApiExportUsersRequest {
     readonly departmentScope?: ExportUsersDepartmentScopeEnum
 
     readonly sort?: ExportUsersSortEnum
+}
+
+/**
+ * Request parameters for getRecycleBinUsers operation in UsersApi.
+ */
+export interface UsersApiGetRecycleBinUsersRequest {
+    readonly id?: string
+
+    readonly name?: string
+
+    readonly phone?: string
+
+    readonly email?: string
+
+    readonly status?: GetRecycleBinUsersStatusEnum
+
+    readonly source?: GetRecycleBinUsersSourceEnum
+
+    readonly organizationId?: string
+
+    readonly departmentScope?: GetRecycleBinUsersDepartmentScopeEnum
+
+    readonly sort?: GetRecycleBinUsersSortEnum
+
+    readonly page?: number
+
+    readonly size?: number
 }
 
 /**
@@ -872,12 +1408,26 @@ export interface UsersApiLogoutUserSessionsRequest {
 }
 
 /**
+ * Request parameters for purgeUser operation in UsersApi.
+ */
+export interface UsersApiPurgeUserRequest {
+    readonly id: string
+}
+
+/**
  * Request parameters for resetUserPassword operation in UsersApi.
  */
 export interface UsersApiResetUserPasswordRequest {
     readonly id: string
 
     readonly userPasswordRequest: UserPasswordRequest
+}
+
+/**
+ * Request parameters for restoreUser operation in UsersApi.
+ */
+export interface UsersApiRestoreUserRequest {
+    readonly id: string
 }
 
 /**
@@ -906,6 +1456,28 @@ export class UsersApi extends BaseAPI {
 
     /**
      *
+     * @summary Permanently delete several soft-deleted accounts
+     * @param {UsersApiBatchPurgeUsersRequest} requestParameters Request parameters.
+     * @param {*} [options] Override http request option.
+     * @throws {RequiredError}
+     */
+    public batchPurgeUsers(requestParameters: UsersApiBatchPurgeUsersRequest, options?: RawAxiosRequestConfig) {
+        return UsersApiFp(this.configuration).batchPurgeUsers(requestParameters.userIdsRequest, options).then((request) => request(this.axios, this.basePath));
+    }
+
+    /**
+     *
+     * @summary Restore several soft-deleted accounts
+     * @param {UsersApiBatchRestoreUsersRequest} requestParameters Request parameters.
+     * @param {*} [options] Override http request option.
+     * @throws {RequiredError}
+     */
+    public batchRestoreUsers(requestParameters: UsersApiBatchRestoreUsersRequest, options?: RawAxiosRequestConfig) {
+        return UsersApiFp(this.configuration).batchRestoreUsers(requestParameters.userIdsRequest, options).then((request) => request(this.axios, this.basePath));
+    }
+
+    /**
+     *
      * @summary Create a local account with a password
      * @param {UsersApiCreateUserRequest} requestParameters Request parameters.
      * @param {*} [options] Override http request option.
@@ -928,6 +1500,17 @@ export class UsersApi extends BaseAPI {
 
     /**
      *
+     * @summary Export the filtered soft-deleted account list as CSV
+     * @param {UsersApiExportRecycleBinUsersRequest} requestParameters Request parameters.
+     * @param {*} [options] Override http request option.
+     * @throws {RequiredError}
+     */
+    public exportRecycleBinUsers(requestParameters: UsersApiExportRecycleBinUsersRequest = {}, options?: RawAxiosRequestConfig) {
+        return UsersApiFp(this.configuration).exportRecycleBinUsers(requestParameters.id, requestParameters.name, requestParameters.phone, requestParameters.email, requestParameters.status, requestParameters.source, requestParameters.organizationId, requestParameters.departmentScope, requestParameters.sort, options).then((request) => request(this.axios, this.basePath));
+    }
+
+    /**
+     *
      * @summary Export the filtered account list as CSV
      * @param {UsersApiExportUsersRequest} requestParameters Request parameters.
      * @param {*} [options] Override http request option.
@@ -935,6 +1518,17 @@ export class UsersApi extends BaseAPI {
      */
     public exportUsers(requestParameters: UsersApiExportUsersRequest = {}, options?: RawAxiosRequestConfig) {
         return UsersApiFp(this.configuration).exportUsers(requestParameters.id, requestParameters.name, requestParameters.phone, requestParameters.email, requestParameters.status, requestParameters.source, requestParameters.organizationId, requestParameters.departmentScope, requestParameters.sort, options).then((request) => request(this.axios, this.basePath));
+    }
+
+    /**
+     *
+     * @summary Read the soft-deleted account list with filters, organization scope and sorting
+     * @param {UsersApiGetRecycleBinUsersRequest} requestParameters Request parameters.
+     * @param {*} [options] Override http request option.
+     * @throws {RequiredError}
+     */
+    public getRecycleBinUsers(requestParameters: UsersApiGetRecycleBinUsersRequest = {}, options?: RawAxiosRequestConfig) {
+        return UsersApiFp(this.configuration).getRecycleBinUsers(requestParameters.id, requestParameters.name, requestParameters.phone, requestParameters.email, requestParameters.status, requestParameters.source, requestParameters.organizationId, requestParameters.departmentScope, requestParameters.sort, requestParameters.page, requestParameters.size, options).then((request) => request(this.axios, this.basePath));
     }
 
     /**
@@ -982,6 +1576,17 @@ export class UsersApi extends BaseAPI {
 
     /**
      *
+     * @summary Permanently delete a soft-deleted account
+     * @param {UsersApiPurgeUserRequest} requestParameters Request parameters.
+     * @param {*} [options] Override http request option.
+     * @throws {RequiredError}
+     */
+    public purgeUser(requestParameters: UsersApiPurgeUserRequest, options?: RawAxiosRequestConfig) {
+        return UsersApiFp(this.configuration).purgeUser(requestParameters.id, options).then((request) => request(this.axios, this.basePath));
+    }
+
+    /**
+     *
      * @summary Reset the password of an account and revoke its sessions
      * @param {UsersApiResetUserPasswordRequest} requestParameters Request parameters.
      * @param {*} [options] Override http request option.
@@ -989,6 +1594,17 @@ export class UsersApi extends BaseAPI {
      */
     public resetUserPassword(requestParameters: UsersApiResetUserPasswordRequest, options?: RawAxiosRequestConfig) {
         return UsersApiFp(this.configuration).resetUserPassword(requestParameters.id, requestParameters.userPasswordRequest, options).then((request) => request(this.axios, this.basePath));
+    }
+
+    /**
+     *
+     * @summary Restore a soft-deleted account
+     * @param {UsersApiRestoreUserRequest} requestParameters Request parameters.
+     * @param {*} [options] Override http request option.
+     * @throws {RequiredError}
+     */
+    public restoreUser(requestParameters: UsersApiRestoreUserRequest, options?: RawAxiosRequestConfig) {
+        return UsersApiFp(this.configuration).restoreUser(requestParameters.id, options).then((request) => request(this.axios, this.basePath));
     }
 
     /**
@@ -1003,6 +1619,29 @@ export class UsersApi extends BaseAPI {
     }
 }
 
+export const ExportRecycleBinUsersStatusEnum = {
+    All: 'all',
+    Active: 'active',
+    Disabled: 'disabled',
+} as const;
+export type ExportRecycleBinUsersStatusEnum = typeof ExportRecycleBinUsersStatusEnum[keyof typeof ExportRecycleBinUsersStatusEnum];
+export const ExportRecycleBinUsersSourceEnum = {
+    All: 'all',
+    Backend: 'backend',
+    Sync: 'sync',
+} as const;
+export type ExportRecycleBinUsersSourceEnum = typeof ExportRecycleBinUsersSourceEnum[keyof typeof ExportRecycleBinUsersSourceEnum];
+export const ExportRecycleBinUsersDepartmentScopeEnum = {
+    Subtree: 'subtree',
+    Own: 'own',
+} as const;
+export type ExportRecycleBinUsersDepartmentScopeEnum = typeof ExportRecycleBinUsersDepartmentScopeEnum[keyof typeof ExportRecycleBinUsersDepartmentScopeEnum];
+export const ExportRecycleBinUsersSortEnum = {
+    RecentCreated: 'recent_created',
+    RecentLogin: 'recent_login',
+    LoginCount: 'login_count',
+} as const;
+export type ExportRecycleBinUsersSortEnum = typeof ExportRecycleBinUsersSortEnum[keyof typeof ExportRecycleBinUsersSortEnum];
 export const ExportUsersStatusEnum = {
     All: 'all',
     Active: 'active',
@@ -1026,6 +1665,29 @@ export const ExportUsersSortEnum = {
     LoginCount: 'login_count',
 } as const;
 export type ExportUsersSortEnum = typeof ExportUsersSortEnum[keyof typeof ExportUsersSortEnum];
+export const GetRecycleBinUsersStatusEnum = {
+    All: 'all',
+    Active: 'active',
+    Disabled: 'disabled',
+} as const;
+export type GetRecycleBinUsersStatusEnum = typeof GetRecycleBinUsersStatusEnum[keyof typeof GetRecycleBinUsersStatusEnum];
+export const GetRecycleBinUsersSourceEnum = {
+    All: 'all',
+    Backend: 'backend',
+    Sync: 'sync',
+} as const;
+export type GetRecycleBinUsersSourceEnum = typeof GetRecycleBinUsersSourceEnum[keyof typeof GetRecycleBinUsersSourceEnum];
+export const GetRecycleBinUsersDepartmentScopeEnum = {
+    Subtree: 'subtree',
+    Own: 'own',
+} as const;
+export type GetRecycleBinUsersDepartmentScopeEnum = typeof GetRecycleBinUsersDepartmentScopeEnum[keyof typeof GetRecycleBinUsersDepartmentScopeEnum];
+export const GetRecycleBinUsersSortEnum = {
+    RecentCreated: 'recent_created',
+    RecentLogin: 'recent_login',
+    LoginCount: 'login_count',
+} as const;
+export type GetRecycleBinUsersSortEnum = typeof GetRecycleBinUsersSortEnum[keyof typeof GetRecycleBinUsersSortEnum];
 export const GetUsersStatusEnum = {
     All: 'all',
     Active: 'active',

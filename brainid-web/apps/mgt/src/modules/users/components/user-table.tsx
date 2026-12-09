@@ -5,6 +5,7 @@ import {
   Avatar,
   AvatarFallback,
   Badge,
+  Button,
   Checkbox,
   DropdownMenu,
   DropdownMenuContent,
@@ -19,10 +20,12 @@ import {
   cn
 } from "@brainid/share-ui";
 
+import { RowAction } from "../../../components/row-action";
 import { i18n } from "../../../i18n";
 
 export function UserTable({
   allSelected,
+  bare = false,
   items,
   loading,
   onBindings,
@@ -37,6 +40,7 @@ export function UserTable({
   someSelected
 }: Readonly<{
   allSelected: boolean;
+  bare?: boolean;
   items: UserSummary[];
   loading: boolean;
   onBindings: (user: UserSummary) => void;
@@ -53,7 +57,7 @@ export function UserTable({
   return (
     <div
       className={cn(
-        "overflow-hidden rounded-xl border border-border bg-card",
+        !bare && "overflow-hidden rounded-xl border border-border bg-card",
         loading ? "opacity-60 transition-opacity" : "transition-opacity"
       )}
     >
@@ -143,18 +147,16 @@ export function UserTable({
                     )}
                   </TableCell>
                   <TableCell>
-                    <div className="flex items-center gap-3 text-sm">
-                      <button
-                        className="text-success hover:underline"
-                        type="button"
-                        onClick={() => onDetail(user)}
-                      >
+                    <div className="flex items-center gap-2 whitespace-nowrap">
+                      <RowAction variant="link-success" onClick={() => onDetail(user)}>
                         {i18n.t("console.users.table.detail")}
-                      </button>
+                      </RowAction>
                       <DropdownMenu>
-                        <DropdownMenuTrigger className="flex items-center gap-1 text-success outline-none hover:underline focus-visible:ring-3 focus-visible:ring-ring/50">
+                        <DropdownMenuTrigger
+                          render={<Button className="h-auto p-0" size="sm" variant="link-success" />}
+                        >
                           {i18n.t("console.users.table.view")}
-                          <HugeiconsIcon icon={ArrowDown01Icon} size={12} strokeWidth={2} />
+                          <HugeiconsIcon data-icon="inline-end" icon={ArrowDown01Icon} />
                         </DropdownMenuTrigger>
                         <DropdownMenuContent className="w-40">
                           <DropdownMenuItem onClick={() => onLoginRecords(user)}>
@@ -166,9 +168,11 @@ export function UserTable({
                         </DropdownMenuContent>
                       </DropdownMenu>
                       <DropdownMenu>
-                        <DropdownMenuTrigger className="flex items-center gap-1 text-primary outline-none hover:underline focus-visible:ring-3 focus-visible:ring-ring/50">
+                        <DropdownMenuTrigger
+                          render={<Button className="h-auto p-0" size="sm" variant="link" />}
+                        >
                           {i18n.t("console.users.table.edit")}
-                          <HugeiconsIcon icon={ArrowDown01Icon} size={12} strokeWidth={2} />
+                          <HugeiconsIcon data-icon="inline-end" icon={ArrowDown01Icon} />
                         </DropdownMenuTrigger>
                         <DropdownMenuContent className="w-40">
                           <DropdownMenuItem onClick={() => onEdit(user)}>
@@ -179,13 +183,9 @@ export function UserTable({
                           </DropdownMenuItem>
                         </DropdownMenuContent>
                       </DropdownMenu>
-                      <button
-                        className="text-destructive hover:underline"
-                        type="button"
-                        onClick={() => onDelete(user)}
-                      >
+                      <RowAction variant="link-destructive" onClick={() => onDelete(user)}>
                         {i18n.t("console.users.table.delete")}
-                      </button>
+                      </RowAction>
                     </div>
                   </TableCell>
                 </TableRow>
