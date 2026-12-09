@@ -260,10 +260,12 @@ export const MonitorApiAxiosParamCreator = function (configuration?: Configurati
          * @param {string} [from]
          * @param {string} [to]
          * @param {number} [status]
+         * @param {number} [statusMin]
+         * @param {number} [statusMax]
          * @param {*} [options] Override http request option.
          * @throws {RequiredError}
          */
-        exportApiRequestLogs: async (requestId?: string, ip?: string, path?: string, token?: string, userId?: string, adminId?: string, from?: string, to?: string, status?: number, options: RawAxiosRequestConfig = {}): Promise<RequestArgs> => {
+        exportApiRequestLogs: async (requestId?: string, ip?: string, path?: string, token?: string, userId?: string, adminId?: string, from?: string, to?: string, status?: number, statusMin?: number, statusMax?: number, options: RawAxiosRequestConfig = {}): Promise<RequestArgs> => {
             const localVarPath = `/apis/brainid.tolim.cn/0.1.0-alpha.1/mgt/monitor/api-request-logs/export`;
             // use dummy base URL string because the URL constructor only accepts absolute URLs.
             const localVarUrlObj = new URL(localVarPath, DUMMY_BASE_URL);
@@ -319,6 +321,14 @@ export const MonitorApiAxiosParamCreator = function (configuration?: Configurati
                 localVarQueryParameter['status'] = status;
             }
 
+            if (statusMin !== undefined) {
+                localVarQueryParameter['statusMin'] = statusMin;
+            }
+
+            if (statusMax !== undefined) {
+                localVarQueryParameter['statusMax'] = statusMax;
+            }
+
             localVarHeaderParameter['Accept'] = 'text/csv,application/problem+json';
 
             setSearchParams(localVarUrlObj, localVarQueryParameter);
@@ -342,13 +352,15 @@ export const MonitorApiAxiosParamCreator = function (configuration?: Configurati
          * @param {string} [from]
          * @param {string} [to]
          * @param {number} [status]
+         * @param {number} [statusMin]
+         * @param {number} [statusMax]
          * @param {GetApiRequestLogsSortEnum} [sort]
          * @param {number} [page]
          * @param {number} [size]
          * @param {*} [options] Override http request option.
          * @throws {RequiredError}
          */
-        getApiRequestLogs: async (requestId?: string, ip?: string, path?: string, token?: string, userId?: string, adminId?: string, from?: string, to?: string, status?: number, sort?: GetApiRequestLogsSortEnum, page?: number, size?: number, options: RawAxiosRequestConfig = {}): Promise<RequestArgs> => {
+        getApiRequestLogs: async (requestId?: string, ip?: string, path?: string, token?: string, userId?: string, adminId?: string, from?: string, to?: string, status?: number, statusMin?: number, statusMax?: number, sort?: GetApiRequestLogsSortEnum, page?: number, size?: number, options: RawAxiosRequestConfig = {}): Promise<RequestArgs> => {
             const localVarPath = `/apis/brainid.tolim.cn/0.1.0-alpha.1/mgt/monitor/api-request-logs`;
             // use dummy base URL string because the URL constructor only accepts absolute URLs.
             const localVarUrlObj = new URL(localVarPath, DUMMY_BASE_URL);
@@ -402,6 +414,14 @@ export const MonitorApiAxiosParamCreator = function (configuration?: Configurati
 
             if (status !== undefined) {
                 localVarQueryParameter['status'] = status;
+            }
+
+            if (statusMin !== undefined) {
+                localVarQueryParameter['statusMin'] = statusMin;
+            }
+
+            if (statusMax !== undefined) {
+                localVarQueryParameter['statusMax'] = statusMax;
             }
 
             if (sort !== undefined) {
@@ -786,11 +806,13 @@ export const MonitorApiFp = function(configuration?: Configuration) {
          * @param {string} [from]
          * @param {string} [to]
          * @param {number} [status]
+         * @param {number} [statusMin]
+         * @param {number} [statusMax]
          * @param {*} [options] Override http request option.
          * @throws {RequiredError}
          */
-        async exportApiRequestLogs(requestId?: string, ip?: string, path?: string, token?: string, userId?: string, adminId?: string, from?: string, to?: string, status?: number, options?: RawAxiosRequestConfig): Promise<(axios?: AxiosInstance, basePath?: string) => AxiosPromise<File>> {
-            const localVarAxiosArgs = await localVarAxiosParamCreator.exportApiRequestLogs(requestId, ip, path, token, userId, adminId, from, to, status, options);
+        async exportApiRequestLogs(requestId?: string, ip?: string, path?: string, token?: string, userId?: string, adminId?: string, from?: string, to?: string, status?: number, statusMin?: number, statusMax?: number, options?: RawAxiosRequestConfig): Promise<(axios?: AxiosInstance, basePath?: string) => AxiosPromise<File>> {
+            const localVarAxiosArgs = await localVarAxiosParamCreator.exportApiRequestLogs(requestId, ip, path, token, userId, adminId, from, to, status, statusMin, statusMax, options);
             const localVarOperationServerIndex = configuration?.serverIndex ?? 0;
             const localVarOperationServerBasePath = operationServerMap['MonitorApi.exportApiRequestLogs']?.[localVarOperationServerIndex]?.url;
             return (axios, basePath) => createRequestFunction(localVarAxiosArgs, globalAxios, BASE_PATH, configuration)(axios, localVarOperationServerBasePath || basePath);
@@ -807,14 +829,16 @@ export const MonitorApiFp = function(configuration?: Configuration) {
          * @param {string} [from]
          * @param {string} [to]
          * @param {number} [status]
+         * @param {number} [statusMin]
+         * @param {number} [statusMax]
          * @param {GetApiRequestLogsSortEnum} [sort]
          * @param {number} [page]
          * @param {number} [size]
          * @param {*} [options] Override http request option.
          * @throws {RequiredError}
          */
-        async getApiRequestLogs(requestId?: string, ip?: string, path?: string, token?: string, userId?: string, adminId?: string, from?: string, to?: string, status?: number, sort?: GetApiRequestLogsSortEnum, page?: number, size?: number, options?: RawAxiosRequestConfig): Promise<(axios?: AxiosInstance, basePath?: string) => AxiosPromise<ApiRequestLogPageResponse>> {
-            const localVarAxiosArgs = await localVarAxiosParamCreator.getApiRequestLogs(requestId, ip, path, token, userId, adminId, from, to, status, sort, page, size, options);
+        async getApiRequestLogs(requestId?: string, ip?: string, path?: string, token?: string, userId?: string, adminId?: string, from?: string, to?: string, status?: number, statusMin?: number, statusMax?: number, sort?: GetApiRequestLogsSortEnum, page?: number, size?: number, options?: RawAxiosRequestConfig): Promise<(axios?: AxiosInstance, basePath?: string) => AxiosPromise<ApiRequestLogPageResponse>> {
+            const localVarAxiosArgs = await localVarAxiosParamCreator.getApiRequestLogs(requestId, ip, path, token, userId, adminId, from, to, status, statusMin, statusMax, sort, page, size, options);
             const localVarOperationServerIndex = configuration?.serverIndex ?? 0;
             const localVarOperationServerBasePath = operationServerMap['MonitorApi.getApiRequestLogs']?.[localVarOperationServerIndex]?.url;
             return (axios, basePath) => createRequestFunction(localVarAxiosArgs, globalAxios, BASE_PATH, configuration)(axios, localVarOperationServerBasePath || basePath);
@@ -978,7 +1002,7 @@ export const MonitorApiFactory = function (configuration?: Configuration, basePa
          * @throws {RequiredError}
          */
         exportApiRequestLogs(requestParameters: MonitorApiExportApiRequestLogsRequest = {}, options?: RawAxiosRequestConfig): AxiosPromise<File> {
-            return localVarFp.exportApiRequestLogs(requestParameters.requestId, requestParameters.ip, requestParameters.path, requestParameters.token, requestParameters.userId, requestParameters.adminId, requestParameters.from, requestParameters.to, requestParameters.status, options).then((request) => request(axios, basePath));
+            return localVarFp.exportApiRequestLogs(requestParameters.requestId, requestParameters.ip, requestParameters.path, requestParameters.token, requestParameters.userId, requestParameters.adminId, requestParameters.from, requestParameters.to, requestParameters.status, requestParameters.statusMin, requestParameters.statusMax, options).then((request) => request(axios, basePath));
         },
         /**
          *
@@ -988,7 +1012,7 @@ export const MonitorApiFactory = function (configuration?: Configuration, basePa
          * @throws {RequiredError}
          */
         getApiRequestLogs(requestParameters: MonitorApiGetApiRequestLogsRequest = {}, options?: RawAxiosRequestConfig): AxiosPromise<ApiRequestLogPageResponse> {
-            return localVarFp.getApiRequestLogs(requestParameters.requestId, requestParameters.ip, requestParameters.path, requestParameters.token, requestParameters.userId, requestParameters.adminId, requestParameters.from, requestParameters.to, requestParameters.status, requestParameters.sort, requestParameters.page, requestParameters.size, options).then((request) => request(axios, basePath));
+            return localVarFp.getApiRequestLogs(requestParameters.requestId, requestParameters.ip, requestParameters.path, requestParameters.token, requestParameters.userId, requestParameters.adminId, requestParameters.from, requestParameters.to, requestParameters.status, requestParameters.statusMin, requestParameters.statusMax, requestParameters.sort, requestParameters.page, requestParameters.size, options).then((request) => request(axios, basePath));
         },
         /**
          *
@@ -1117,6 +1141,10 @@ export interface MonitorApiExportApiRequestLogsRequest {
     readonly to?: string
 
     readonly status?: number
+
+    readonly statusMin?: number
+
+    readonly statusMax?: number
 }
 
 /**
@@ -1140,6 +1168,10 @@ export interface MonitorApiGetApiRequestLogsRequest {
     readonly to?: string
 
     readonly status?: number
+
+    readonly statusMin?: number
+
+    readonly statusMax?: number
 
     readonly sort?: GetApiRequestLogsSortEnum
 
@@ -1256,7 +1288,7 @@ export class MonitorApi extends BaseAPI {
      * @throws {RequiredError}
      */
     public exportApiRequestLogs(requestParameters: MonitorApiExportApiRequestLogsRequest = {}, options?: RawAxiosRequestConfig) {
-        return MonitorApiFp(this.configuration).exportApiRequestLogs(requestParameters.requestId, requestParameters.ip, requestParameters.path, requestParameters.token, requestParameters.userId, requestParameters.adminId, requestParameters.from, requestParameters.to, requestParameters.status, options).then((request) => request(this.axios, this.basePath));
+        return MonitorApiFp(this.configuration).exportApiRequestLogs(requestParameters.requestId, requestParameters.ip, requestParameters.path, requestParameters.token, requestParameters.userId, requestParameters.adminId, requestParameters.from, requestParameters.to, requestParameters.status, requestParameters.statusMin, requestParameters.statusMax, options).then((request) => request(this.axios, this.basePath));
     }
 
     /**
@@ -1267,7 +1299,7 @@ export class MonitorApi extends BaseAPI {
      * @throws {RequiredError}
      */
     public getApiRequestLogs(requestParameters: MonitorApiGetApiRequestLogsRequest = {}, options?: RawAxiosRequestConfig) {
-        return MonitorApiFp(this.configuration).getApiRequestLogs(requestParameters.requestId, requestParameters.ip, requestParameters.path, requestParameters.token, requestParameters.userId, requestParameters.adminId, requestParameters.from, requestParameters.to, requestParameters.status, requestParameters.sort, requestParameters.page, requestParameters.size, options).then((request) => request(this.axios, this.basePath));
+        return MonitorApiFp(this.configuration).getApiRequestLogs(requestParameters.requestId, requestParameters.ip, requestParameters.path, requestParameters.token, requestParameters.userId, requestParameters.adminId, requestParameters.from, requestParameters.to, requestParameters.status, requestParameters.statusMin, requestParameters.statusMax, requestParameters.sort, requestParameters.page, requestParameters.size, options).then((request) => request(this.axios, this.basePath));
     }
 
     /**

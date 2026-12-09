@@ -22,6 +22,10 @@ import { DUMMY_BASE_URL, assertParamExists, setApiKeyToObject, setBasicAuthToObj
 // @ts-ignore
 import { BASE_PATH, COLLECTION_FORMATS, type RequestArgs, BaseAPI, RequiredError, operationServerMap } from '../base';
 // @ts-ignore
+import type { BindingRecordPageResponse } from '../models';
+// @ts-ignore
+import type { ExternalAuthorizationPageResponse } from '../models';
+// @ts-ignore
 import type { PlatformIntegrationTestResult } from '../models';
 // @ts-ignore
 import type { PlatformIntegrationUpsertRequest } from '../models';
@@ -38,6 +42,264 @@ import type { ProblemDetail } from '../models';
  */
 export const IntegrationsApiAxiosParamCreator = function (configuration?: Configuration) {
     return {
+        /**
+         *
+         * @summary Export third-party authorization records as CSV
+         * @param {string} [provider]
+         * @param {ExportIntegrationAuthorizationsOutcomeEnum} [outcome]
+         * @param {string} [keyword]
+         * @param {string} [from]
+         * @param {string} [to]
+         * @param {*} [options] Override http request option.
+         * @throws {RequiredError}
+         */
+        exportIntegrationAuthorizations: async (provider?: string, outcome?: ExportIntegrationAuthorizationsOutcomeEnum, keyword?: string, from?: string, to?: string, options: RawAxiosRequestConfig = {}): Promise<RequestArgs> => {
+            const localVarPath = `/apis/brainid.tolim.cn/0.1.0-alpha.1/mgt/integrations/authorizations/export`;
+            // use dummy base URL string because the URL constructor only accepts absolute URLs.
+            const localVarUrlObj = new URL(localVarPath, DUMMY_BASE_URL);
+            let baseOptions;
+            if (configuration) {
+                baseOptions = configuration.baseOptions;
+            }
+
+            const localVarRequestOptions = { method: 'GET', ...baseOptions, ...options};
+            const localVarHeaderParameter = {} as any;
+            const localVarQueryParameter = {} as any;
+
+            // authentication sessionToken required
+            await setApiKeyToObject(localVarHeaderParameter, "brainid-sso", configuration)
+
+            if (provider !== undefined) {
+                localVarQueryParameter['provider'] = provider;
+            }
+
+            if (outcome !== undefined) {
+                localVarQueryParameter['outcome'] = outcome;
+            }
+
+            if (keyword !== undefined) {
+                localVarQueryParameter['keyword'] = keyword;
+            }
+
+            if (from !== undefined) {
+                localVarQueryParameter['from'] = (from as any instanceof Date) ?
+                    (from as any).toISOString().substring(0,10) :
+                    from;
+            }
+
+            if (to !== undefined) {
+                localVarQueryParameter['to'] = (to as any instanceof Date) ?
+                    (to as any).toISOString().substring(0,10) :
+                    to;
+            }
+
+            localVarHeaderParameter['Accept'] = 'text/csv,application/problem+json';
+
+            setSearchParams(localVarUrlObj, localVarQueryParameter);
+            let headersFromBaseOptions = baseOptions && baseOptions.headers ? baseOptions.headers : {};
+            localVarRequestOptions.headers = {...localVarHeaderParameter, ...headersFromBaseOptions, ...options.headers};
+
+            return {
+                url: toPathString(localVarUrlObj),
+                options: localVarRequestOptions,
+            };
+        },
+        /**
+         *
+         * @summary Export third-party identity binding records as CSV
+         * @param {string} [provider]
+         * @param {string} [keyword]
+         * @param {string} [from]
+         * @param {string} [to]
+         * @param {*} [options] Override http request option.
+         * @throws {RequiredError}
+         */
+        exportIntegrationBindings: async (provider?: string, keyword?: string, from?: string, to?: string, options: RawAxiosRequestConfig = {}): Promise<RequestArgs> => {
+            const localVarPath = `/apis/brainid.tolim.cn/0.1.0-alpha.1/mgt/integrations/bindings/export`;
+            // use dummy base URL string because the URL constructor only accepts absolute URLs.
+            const localVarUrlObj = new URL(localVarPath, DUMMY_BASE_URL);
+            let baseOptions;
+            if (configuration) {
+                baseOptions = configuration.baseOptions;
+            }
+
+            const localVarRequestOptions = { method: 'GET', ...baseOptions, ...options};
+            const localVarHeaderParameter = {} as any;
+            const localVarQueryParameter = {} as any;
+
+            // authentication sessionToken required
+            await setApiKeyToObject(localVarHeaderParameter, "brainid-sso", configuration)
+
+            if (provider !== undefined) {
+                localVarQueryParameter['provider'] = provider;
+            }
+
+            if (keyword !== undefined) {
+                localVarQueryParameter['keyword'] = keyword;
+            }
+
+            if (from !== undefined) {
+                localVarQueryParameter['from'] = (from as any instanceof Date) ?
+                    (from as any).toISOString().substring(0,10) :
+                    from;
+            }
+
+            if (to !== undefined) {
+                localVarQueryParameter['to'] = (to as any instanceof Date) ?
+                    (to as any).toISOString().substring(0,10) :
+                    to;
+            }
+
+            localVarHeaderParameter['Accept'] = 'text/csv,application/problem+json';
+
+            setSearchParams(localVarUrlObj, localVarQueryParameter);
+            let headersFromBaseOptions = baseOptions && baseOptions.headers ? baseOptions.headers : {};
+            localVarRequestOptions.headers = {...localVarHeaderParameter, ...headersFromBaseOptions, ...options.headers};
+
+            return {
+                url: toPathString(localVarUrlObj),
+                options: localVarRequestOptions,
+            };
+        },
+        /**
+         *
+         * @summary Read third-party authorization records (external provider sign-ins)
+         * @param {string} [provider]
+         * @param {GetIntegrationAuthorizationsOutcomeEnum} [outcome]
+         * @param {string} [keyword]
+         * @param {string} [from]
+         * @param {string} [to]
+         * @param {number} [page]
+         * @param {number} [size]
+         * @param {*} [options] Override http request option.
+         * @throws {RequiredError}
+         */
+        getIntegrationAuthorizations: async (provider?: string, outcome?: GetIntegrationAuthorizationsOutcomeEnum, keyword?: string, from?: string, to?: string, page?: number, size?: number, options: RawAxiosRequestConfig = {}): Promise<RequestArgs> => {
+            const localVarPath = `/apis/brainid.tolim.cn/0.1.0-alpha.1/mgt/integrations/authorizations`;
+            // use dummy base URL string because the URL constructor only accepts absolute URLs.
+            const localVarUrlObj = new URL(localVarPath, DUMMY_BASE_URL);
+            let baseOptions;
+            if (configuration) {
+                baseOptions = configuration.baseOptions;
+            }
+
+            const localVarRequestOptions = { method: 'GET', ...baseOptions, ...options};
+            const localVarHeaderParameter = {} as any;
+            const localVarQueryParameter = {} as any;
+
+            // authentication sessionToken required
+            await setApiKeyToObject(localVarHeaderParameter, "brainid-sso", configuration)
+
+            if (provider !== undefined) {
+                localVarQueryParameter['provider'] = provider;
+            }
+
+            if (outcome !== undefined) {
+                localVarQueryParameter['outcome'] = outcome;
+            }
+
+            if (keyword !== undefined) {
+                localVarQueryParameter['keyword'] = keyword;
+            }
+
+            if (from !== undefined) {
+                localVarQueryParameter['from'] = (from as any instanceof Date) ?
+                    (from as any).toISOString().substring(0,10) :
+                    from;
+            }
+
+            if (to !== undefined) {
+                localVarQueryParameter['to'] = (to as any instanceof Date) ?
+                    (to as any).toISOString().substring(0,10) :
+                    to;
+            }
+
+            if (page !== undefined) {
+                localVarQueryParameter['page'] = page;
+            }
+
+            if (size !== undefined) {
+                localVarQueryParameter['size'] = size;
+            }
+
+            localVarHeaderParameter['Accept'] = 'application/json,application/problem+json';
+
+            setSearchParams(localVarUrlObj, localVarQueryParameter);
+            let headersFromBaseOptions = baseOptions && baseOptions.headers ? baseOptions.headers : {};
+            localVarRequestOptions.headers = {...localVarHeaderParameter, ...headersFromBaseOptions, ...options.headers};
+
+            return {
+                url: toPathString(localVarUrlObj),
+                options: localVarRequestOptions,
+            };
+        },
+        /**
+         *
+         * @summary Read third-party identity binding records
+         * @param {string} [provider]
+         * @param {string} [keyword]
+         * @param {string} [from]
+         * @param {string} [to]
+         * @param {number} [page]
+         * @param {number} [size]
+         * @param {*} [options] Override http request option.
+         * @throws {RequiredError}
+         */
+        getIntegrationBindings: async (provider?: string, keyword?: string, from?: string, to?: string, page?: number, size?: number, options: RawAxiosRequestConfig = {}): Promise<RequestArgs> => {
+            const localVarPath = `/apis/brainid.tolim.cn/0.1.0-alpha.1/mgt/integrations/bindings`;
+            // use dummy base URL string because the URL constructor only accepts absolute URLs.
+            const localVarUrlObj = new URL(localVarPath, DUMMY_BASE_URL);
+            let baseOptions;
+            if (configuration) {
+                baseOptions = configuration.baseOptions;
+            }
+
+            const localVarRequestOptions = { method: 'GET', ...baseOptions, ...options};
+            const localVarHeaderParameter = {} as any;
+            const localVarQueryParameter = {} as any;
+
+            // authentication sessionToken required
+            await setApiKeyToObject(localVarHeaderParameter, "brainid-sso", configuration)
+
+            if (provider !== undefined) {
+                localVarQueryParameter['provider'] = provider;
+            }
+
+            if (keyword !== undefined) {
+                localVarQueryParameter['keyword'] = keyword;
+            }
+
+            if (from !== undefined) {
+                localVarQueryParameter['from'] = (from as any instanceof Date) ?
+                    (from as any).toISOString().substring(0,10) :
+                    from;
+            }
+
+            if (to !== undefined) {
+                localVarQueryParameter['to'] = (to as any instanceof Date) ?
+                    (to as any).toISOString().substring(0,10) :
+                    to;
+            }
+
+            if (page !== undefined) {
+                localVarQueryParameter['page'] = page;
+            }
+
+            if (size !== undefined) {
+                localVarQueryParameter['size'] = size;
+            }
+
+            localVarHeaderParameter['Accept'] = 'application/json,application/problem+json';
+
+            setSearchParams(localVarUrlObj, localVarQueryParameter);
+            let headersFromBaseOptions = baseOptions && baseOptions.headers ? baseOptions.headers : {};
+            localVarRequestOptions.headers = {...localVarHeaderParameter, ...headersFromBaseOptions, ...options.headers};
+
+            return {
+                url: toPathString(localVarUrlObj),
+                options: localVarRequestOptions,
+            };
+        },
         /**
          *
          * @summary List the platform Feishu and DingTalk integrations
@@ -240,6 +502,76 @@ export const IntegrationsApiFp = function(configuration?: Configuration) {
     return {
         /**
          *
+         * @summary Export third-party authorization records as CSV
+         * @param {string} [provider]
+         * @param {ExportIntegrationAuthorizationsOutcomeEnum} [outcome]
+         * @param {string} [keyword]
+         * @param {string} [from]
+         * @param {string} [to]
+         * @param {*} [options] Override http request option.
+         * @throws {RequiredError}
+         */
+        async exportIntegrationAuthorizations(provider?: string, outcome?: ExportIntegrationAuthorizationsOutcomeEnum, keyword?: string, from?: string, to?: string, options?: RawAxiosRequestConfig): Promise<(axios?: AxiosInstance, basePath?: string) => AxiosPromise<File>> {
+            const localVarAxiosArgs = await localVarAxiosParamCreator.exportIntegrationAuthorizations(provider, outcome, keyword, from, to, options);
+            const localVarOperationServerIndex = configuration?.serverIndex ?? 0;
+            const localVarOperationServerBasePath = operationServerMap['IntegrationsApi.exportIntegrationAuthorizations']?.[localVarOperationServerIndex]?.url;
+            return (axios, basePath) => createRequestFunction(localVarAxiosArgs, globalAxios, BASE_PATH, configuration)(axios, localVarOperationServerBasePath || basePath);
+        },
+        /**
+         *
+         * @summary Export third-party identity binding records as CSV
+         * @param {string} [provider]
+         * @param {string} [keyword]
+         * @param {string} [from]
+         * @param {string} [to]
+         * @param {*} [options] Override http request option.
+         * @throws {RequiredError}
+         */
+        async exportIntegrationBindings(provider?: string, keyword?: string, from?: string, to?: string, options?: RawAxiosRequestConfig): Promise<(axios?: AxiosInstance, basePath?: string) => AxiosPromise<File>> {
+            const localVarAxiosArgs = await localVarAxiosParamCreator.exportIntegrationBindings(provider, keyword, from, to, options);
+            const localVarOperationServerIndex = configuration?.serverIndex ?? 0;
+            const localVarOperationServerBasePath = operationServerMap['IntegrationsApi.exportIntegrationBindings']?.[localVarOperationServerIndex]?.url;
+            return (axios, basePath) => createRequestFunction(localVarAxiosArgs, globalAxios, BASE_PATH, configuration)(axios, localVarOperationServerBasePath || basePath);
+        },
+        /**
+         *
+         * @summary Read third-party authorization records (external provider sign-ins)
+         * @param {string} [provider]
+         * @param {GetIntegrationAuthorizationsOutcomeEnum} [outcome]
+         * @param {string} [keyword]
+         * @param {string} [from]
+         * @param {string} [to]
+         * @param {number} [page]
+         * @param {number} [size]
+         * @param {*} [options] Override http request option.
+         * @throws {RequiredError}
+         */
+        async getIntegrationAuthorizations(provider?: string, outcome?: GetIntegrationAuthorizationsOutcomeEnum, keyword?: string, from?: string, to?: string, page?: number, size?: number, options?: RawAxiosRequestConfig): Promise<(axios?: AxiosInstance, basePath?: string) => AxiosPromise<ExternalAuthorizationPageResponse>> {
+            const localVarAxiosArgs = await localVarAxiosParamCreator.getIntegrationAuthorizations(provider, outcome, keyword, from, to, page, size, options);
+            const localVarOperationServerIndex = configuration?.serverIndex ?? 0;
+            const localVarOperationServerBasePath = operationServerMap['IntegrationsApi.getIntegrationAuthorizations']?.[localVarOperationServerIndex]?.url;
+            return (axios, basePath) => createRequestFunction(localVarAxiosArgs, globalAxios, BASE_PATH, configuration)(axios, localVarOperationServerBasePath || basePath);
+        },
+        /**
+         *
+         * @summary Read third-party identity binding records
+         * @param {string} [provider]
+         * @param {string} [keyword]
+         * @param {string} [from]
+         * @param {string} [to]
+         * @param {number} [page]
+         * @param {number} [size]
+         * @param {*} [options] Override http request option.
+         * @throws {RequiredError}
+         */
+        async getIntegrationBindings(provider?: string, keyword?: string, from?: string, to?: string, page?: number, size?: number, options?: RawAxiosRequestConfig): Promise<(axios?: AxiosInstance, basePath?: string) => AxiosPromise<BindingRecordPageResponse>> {
+            const localVarAxiosArgs = await localVarAxiosParamCreator.getIntegrationBindings(provider, keyword, from, to, page, size, options);
+            const localVarOperationServerIndex = configuration?.serverIndex ?? 0;
+            const localVarOperationServerBasePath = operationServerMap['IntegrationsApi.getIntegrationBindings']?.[localVarOperationServerIndex]?.url;
+            return (axios, basePath) => createRequestFunction(localVarAxiosArgs, globalAxios, BASE_PATH, configuration)(axios, localVarOperationServerBasePath || basePath);
+        },
+        /**
+         *
          * @summary List the platform Feishu and DingTalk integrations
          * @param {*} [options] Override http request option.
          * @throws {RequiredError}
@@ -315,6 +647,46 @@ export const IntegrationsApiFactory = function (configuration?: Configuration, b
     return {
         /**
          *
+         * @summary Export third-party authorization records as CSV
+         * @param {IntegrationsApiExportIntegrationAuthorizationsRequest} requestParameters Request parameters.
+         * @param {*} [options] Override http request option.
+         * @throws {RequiredError}
+         */
+        exportIntegrationAuthorizations(requestParameters: IntegrationsApiExportIntegrationAuthorizationsRequest = {}, options?: RawAxiosRequestConfig): AxiosPromise<File> {
+            return localVarFp.exportIntegrationAuthorizations(requestParameters.provider, requestParameters.outcome, requestParameters.keyword, requestParameters.from, requestParameters.to, options).then((request) => request(axios, basePath));
+        },
+        /**
+         *
+         * @summary Export third-party identity binding records as CSV
+         * @param {IntegrationsApiExportIntegrationBindingsRequest} requestParameters Request parameters.
+         * @param {*} [options] Override http request option.
+         * @throws {RequiredError}
+         */
+        exportIntegrationBindings(requestParameters: IntegrationsApiExportIntegrationBindingsRequest = {}, options?: RawAxiosRequestConfig): AxiosPromise<File> {
+            return localVarFp.exportIntegrationBindings(requestParameters.provider, requestParameters.keyword, requestParameters.from, requestParameters.to, options).then((request) => request(axios, basePath));
+        },
+        /**
+         *
+         * @summary Read third-party authorization records (external provider sign-ins)
+         * @param {IntegrationsApiGetIntegrationAuthorizationsRequest} requestParameters Request parameters.
+         * @param {*} [options] Override http request option.
+         * @throws {RequiredError}
+         */
+        getIntegrationAuthorizations(requestParameters: IntegrationsApiGetIntegrationAuthorizationsRequest = {}, options?: RawAxiosRequestConfig): AxiosPromise<ExternalAuthorizationPageResponse> {
+            return localVarFp.getIntegrationAuthorizations(requestParameters.provider, requestParameters.outcome, requestParameters.keyword, requestParameters.from, requestParameters.to, requestParameters.page, requestParameters.size, options).then((request) => request(axios, basePath));
+        },
+        /**
+         *
+         * @summary Read third-party identity binding records
+         * @param {IntegrationsApiGetIntegrationBindingsRequest} requestParameters Request parameters.
+         * @param {*} [options] Override http request option.
+         * @throws {RequiredError}
+         */
+        getIntegrationBindings(requestParameters: IntegrationsApiGetIntegrationBindingsRequest = {}, options?: RawAxiosRequestConfig): AxiosPromise<BindingRecordPageResponse> {
+            return localVarFp.getIntegrationBindings(requestParameters.provider, requestParameters.keyword, requestParameters.from, requestParameters.to, requestParameters.page, requestParameters.size, options).then((request) => request(axios, basePath));
+        },
+        /**
+         *
          * @summary List the platform Feishu and DingTalk integrations
          * @param {*} [options] Override http request option.
          * @throws {RequiredError}
@@ -365,6 +737,70 @@ export const IntegrationsApiFactory = function (configuration?: Configuration, b
 };
 
 /**
+ * Request parameters for exportIntegrationAuthorizations operation in IntegrationsApi.
+ */
+export interface IntegrationsApiExportIntegrationAuthorizationsRequest {
+    readonly provider?: string
+
+    readonly outcome?: ExportIntegrationAuthorizationsOutcomeEnum
+
+    readonly keyword?: string
+
+    readonly from?: string
+
+    readonly to?: string
+}
+
+/**
+ * Request parameters for exportIntegrationBindings operation in IntegrationsApi.
+ */
+export interface IntegrationsApiExportIntegrationBindingsRequest {
+    readonly provider?: string
+
+    readonly keyword?: string
+
+    readonly from?: string
+
+    readonly to?: string
+}
+
+/**
+ * Request parameters for getIntegrationAuthorizations operation in IntegrationsApi.
+ */
+export interface IntegrationsApiGetIntegrationAuthorizationsRequest {
+    readonly provider?: string
+
+    readonly outcome?: GetIntegrationAuthorizationsOutcomeEnum
+
+    readonly keyword?: string
+
+    readonly from?: string
+
+    readonly to?: string
+
+    readonly page?: number
+
+    readonly size?: number
+}
+
+/**
+ * Request parameters for getIntegrationBindings operation in IntegrationsApi.
+ */
+export interface IntegrationsApiGetIntegrationBindingsRequest {
+    readonly provider?: string
+
+    readonly keyword?: string
+
+    readonly from?: string
+
+    readonly to?: string
+
+    readonly page?: number
+
+    readonly size?: number
+}
+
+/**
  * Request parameters for testPlatformIntegration operation in IntegrationsApi.
  */
 export interface IntegrationsApiTestPlatformIntegrationRequest {
@@ -395,6 +831,50 @@ export interface IntegrationsApiUpsertPlatformIntegrationRequest {
  * IntegrationsApi - object-oriented interface
  */
 export class IntegrationsApi extends BaseAPI {
+    /**
+     *
+     * @summary Export third-party authorization records as CSV
+     * @param {IntegrationsApiExportIntegrationAuthorizationsRequest} requestParameters Request parameters.
+     * @param {*} [options] Override http request option.
+     * @throws {RequiredError}
+     */
+    public exportIntegrationAuthorizations(requestParameters: IntegrationsApiExportIntegrationAuthorizationsRequest = {}, options?: RawAxiosRequestConfig) {
+        return IntegrationsApiFp(this.configuration).exportIntegrationAuthorizations(requestParameters.provider, requestParameters.outcome, requestParameters.keyword, requestParameters.from, requestParameters.to, options).then((request) => request(this.axios, this.basePath));
+    }
+
+    /**
+     *
+     * @summary Export third-party identity binding records as CSV
+     * @param {IntegrationsApiExportIntegrationBindingsRequest} requestParameters Request parameters.
+     * @param {*} [options] Override http request option.
+     * @throws {RequiredError}
+     */
+    public exportIntegrationBindings(requestParameters: IntegrationsApiExportIntegrationBindingsRequest = {}, options?: RawAxiosRequestConfig) {
+        return IntegrationsApiFp(this.configuration).exportIntegrationBindings(requestParameters.provider, requestParameters.keyword, requestParameters.from, requestParameters.to, options).then((request) => request(this.axios, this.basePath));
+    }
+
+    /**
+     *
+     * @summary Read third-party authorization records (external provider sign-ins)
+     * @param {IntegrationsApiGetIntegrationAuthorizationsRequest} requestParameters Request parameters.
+     * @param {*} [options] Override http request option.
+     * @throws {RequiredError}
+     */
+    public getIntegrationAuthorizations(requestParameters: IntegrationsApiGetIntegrationAuthorizationsRequest = {}, options?: RawAxiosRequestConfig) {
+        return IntegrationsApiFp(this.configuration).getIntegrationAuthorizations(requestParameters.provider, requestParameters.outcome, requestParameters.keyword, requestParameters.from, requestParameters.to, requestParameters.page, requestParameters.size, options).then((request) => request(this.axios, this.basePath));
+    }
+
+    /**
+     *
+     * @summary Read third-party identity binding records
+     * @param {IntegrationsApiGetIntegrationBindingsRequest} requestParameters Request parameters.
+     * @param {*} [options] Override http request option.
+     * @throws {RequiredError}
+     */
+    public getIntegrationBindings(requestParameters: IntegrationsApiGetIntegrationBindingsRequest = {}, options?: RawAxiosRequestConfig) {
+        return IntegrationsApiFp(this.configuration).getIntegrationBindings(requestParameters.provider, requestParameters.keyword, requestParameters.from, requestParameters.to, requestParameters.page, requestParameters.size, options).then((request) => request(this.axios, this.basePath));
+    }
+
     /**
      *
      * @summary List the platform Feishu and DingTalk integrations
@@ -449,6 +929,16 @@ export class IntegrationsApi extends BaseAPI {
     }
 }
 
+export const ExportIntegrationAuthorizationsOutcomeEnum = {
+    Success: 'success',
+    Failure: 'failure',
+} as const;
+export type ExportIntegrationAuthorizationsOutcomeEnum = typeof ExportIntegrationAuthorizationsOutcomeEnum[keyof typeof ExportIntegrationAuthorizationsOutcomeEnum];
+export const GetIntegrationAuthorizationsOutcomeEnum = {
+    Success: 'success',
+    Failure: 'failure',
+} as const;
+export type GetIntegrationAuthorizationsOutcomeEnum = typeof GetIntegrationAuthorizationsOutcomeEnum[keyof typeof GetIntegrationAuthorizationsOutcomeEnum];
 export const TestPlatformIntegrationProviderEnum = {
     Feishu: 'feishu',
     Dingtalk: 'dingtalk',
