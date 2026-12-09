@@ -1,8 +1,0 @@
-plugins {
-    id 'base'
-    id 'brainid.java-conventions' apply false
-}
-
-subprojects {
-    pluginManager.apply('brainid.java-conventions')
-}
