@@ -76,7 +76,7 @@ public class QiNiuKodoStorage extends AbstractStorage {
       Response r = ex.response;
       log.error("qi niu download fail response: {}", r.toString());
       try {
-        log.error("qi niu download fail response body： {}", r.bodyString());
+        log.error("qi niu download fail response body:  {}", r.bodyString());
       } catch (QiniuException ex2) {
 
       }

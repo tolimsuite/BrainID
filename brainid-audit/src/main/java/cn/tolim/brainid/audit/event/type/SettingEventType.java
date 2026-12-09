@@ -1,6 +1,6 @@
 package cn.tolim.brainid.audit.event.type;
 
-import static cn.tolim.brainid.audit.event.ConsoleResource.*;
+import static cn.tolim.brainid.audit.event.MgtResource.*;
 
 import cn.tolim.brainid.audit.event.Type;
 import cn.tolim.brainid.support.security.userdetails.UserType;

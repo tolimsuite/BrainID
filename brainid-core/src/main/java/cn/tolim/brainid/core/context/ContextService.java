@@ -149,8 +149,8 @@ public final class ContextService {
     ApplicationContextHelp.refresh(DEFAULT_SECURITY_FILTER_CHAIN);
   }
 
-  public static String getConsolePublicBaseUrl() {
-    return getSupportProperties().getServer().getConsolePublicBaseUrl();
+  public static String getMgtPublicBaseUrl() {
+    return getSupportProperties().getServer().getMgtPublicBaseUrl();
   }
 
   public static String getPortalPublicBaseUrl() {

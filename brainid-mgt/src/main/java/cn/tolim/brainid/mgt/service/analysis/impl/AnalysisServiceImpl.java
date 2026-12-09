@@ -1,0 +1,118 @@
+package cn.tolim.brainid.mgt.service.analysis.impl;
+
+import cn.tolim.brainid.audit.event.type.EventType;
+import cn.tolim.brainid.audit.repository.AuditRepository;
+import cn.tolim.brainid.audit.repository.result.AuditStatisticsResult;
+import cn.tolim.brainid.audit.repository.result.AuthnQuantityResult;
+import cn.tolim.brainid.audit.repository.result.AuthnZoneResult;
+import cn.tolim.brainid.authentication.core.IdentityProviderType;
+import cn.tolim.brainid.communal.entity.app.AppEntity;
+import cn.tolim.brainid.communal.repository.account.UserRepository;
+import cn.tolim.brainid.communal.repository.app.AppRepository;
+import cn.tolim.brainid.communal.repository.authentication.IdentityProviderRepository;
+import cn.tolim.brainid.mgt.pojo.query.analysis.AnalysisQuery;
+import cn.tolim.brainid.mgt.pojo.result.analysis.AppVisitRankResult;
+import cn.tolim.brainid.mgt.pojo.result.analysis.AuthnHotProviderResult;
+import cn.tolim.brainid.mgt.pojo.result.analysis.OverviewResult;
+import cn.tolim.brainid.mgt.service.analysis.AnalysisService;
+import com.google.common.collect.Lists;
+import java.time.LocalDateTime;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Objects;
+import lombok.RequiredArgsConstructor;
+import lombok.extern.slf4j.Slf4j;
+import org.springframework.stereotype.Service;
+import org.springframework.util.StringUtils;
+
+@Service
+@Slf4j
+@RequiredArgsConstructor
+public class AnalysisServiceImpl implements AnalysisService {
+
+  @Override
+  public OverviewResult overview() {
+    OverviewResult result = new OverviewResult();
+    result.setAppCount(String.valueOf(appRepository.count()));
+    result.setUserCount(String.valueOf(userRepository.count()));
+    result.setIdpCount(String.valueOf(identityProviderRepository.count()));
+
+    result.setTodayAuthnCount(
+        String.valueOf(
+            auditRepository.countByTypeAndTime(
+                EventType.LOGIN_PORTAL, LocalDateTime.MIN, LocalDateTime.MAX)));
+    return result;
+  }
+
+  @Override
+  public List<AuthnQuantityResult> authnQuantity(AnalysisQuery params) {
+    LocalDateTime min = params.getStartTime();
+    LocalDateTime max = params.getEndTime();
+    AnalysisQuery.Interval timeInterval = params.getTimeInterval();
+    return auditRepository.authnQuantity(
+        Lists.newArrayList(EventType.LOGIN_PORTAL, EventType.APP_SSO),
+        min,
+        max,
+        timeInterval.getFormat());
+  }
+
+  @Override
+  public List<AppVisitRankResult> appVisitRank(AnalysisQuery params) {
+    List<AppVisitRankResult> applicationVisitList = new ArrayList<>();
+    List<AuditStatisticsResult> auditRankResults =
+        auditRepository.appVisitRank(EventType.APP_SSO, params.getStartTime(), params.getEndTime());
+    for (AuditStatisticsResult auditRankResult : auditRankResults) {
+
+      String name = getAppName(auditRankResult.getKey());
+      applicationVisitList.add(new AppVisitRankResult(name, auditRankResult.getCount()));
+    }
+    return applicationVisitList;
+  }
+
+  @Override
+  public List<AuthnHotProviderResult> authnHotProvider(AnalysisQuery params) {
+    List<AuthnHotProviderResult> authTypeList = new ArrayList<>();
+    List<AuditStatisticsResult> auditRankResults =
+        auditRepository.authnHotProvider(
+            Lists.newArrayList(EventType.LOGIN_PORTAL, EventType.APP_SSO),
+            params.getStartTime(),
+            params.getEndTime());
+    for (AuditStatisticsResult auditRankResult : auditRankResults) {
+
+      if (Objects.nonNull(auditRankResult.getKey())) {
+        String name = IdentityProviderType.getIdentityProviderType(auditRankResult.getKey()).name();
+        authTypeList.add(new AuthnHotProviderResult(name, auditRankResult.getCount()));
+      }
+    }
+    return authTypeList;
+  }
+
+  @Override
+  public List<AuthnZoneResult> authnZone(AnalysisQuery params) {
+    List<AuditStatisticsResult> auditStatisticsResults =
+        auditRepository.authnZone(
+            Lists.newArrayList(EventType.LOGIN_PORTAL, EventType.APP_SSO),
+            params.getStartTime(),
+            params.getEndTime());
+    return auditStatisticsResults.stream()
+        .map(auditStatisticsResult ->
+            new AuthnZoneResult(auditStatisticsResult.getKey(), auditStatisticsResult.getCount()))
+        .toList();
+  }
+
+  private String getAppName(String targetId) {
+    if (!StringUtils.hasText(targetId)) {
+      return null;
+    }
+    AppEntity app = appRepository.findById(targetId).orElse(new AppEntity());
+    return app.getName();
+  }
+
+  private final AuditRepository auditRepository;
+
+  private final AppRepository appRepository;
+
+  private final IdentityProviderRepository identityProviderRepository;
+
+  private final UserRepository userRepository;
+}

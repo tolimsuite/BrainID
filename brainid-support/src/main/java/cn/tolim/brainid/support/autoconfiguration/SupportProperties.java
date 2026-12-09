@@ -18,7 +18,7 @@ public class SupportProperties {
 
   @Data
   public static class Server {
-    private String consolePublicBaseUrl;
+    private String mgtPublicBaseUrl;
     private String portalPublicBaseUrl;
     private String openApiPublicBaseUrl;
   }

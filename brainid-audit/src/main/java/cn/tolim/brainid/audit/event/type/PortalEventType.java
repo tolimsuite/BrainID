@@ -3,7 +3,7 @@ package cn.tolim.brainid.audit.event.type;
 import static cn.tolim.brainid.audit.event.PortalResource.MY_ACCOUNT_RESOURCE;
 import static cn.tolim.brainid.audit.event.PortalResource.MY_APP_RESOURCE;
 
-import cn.tolim.brainid.audit.event.ConsoleResource;
+import cn.tolim.brainid.audit.event.MgtResource;
 import cn.tolim.brainid.audit.event.Type;
 import cn.tolim.brainid.support.security.userdetails.UserType;
 import java.util.List;
@@ -105,13 +105,13 @@ public class PortalEventType {
       new Type(
           "brainid:event:login:portal",
           "Sign in to portal",
-          ConsoleResource.AUTHENTICATION_RESOURCE,
+          MgtResource.AUTHENTICATION_RESOURCE,
           List.of(UserType.USER));
 
   public static Type LOGOUT_PORTAL =
       new Type(
           "brainid:event:logout:portal",
           "Sign out of portal",
-          ConsoleResource.AUTHENTICATION_RESOURCE,
+          MgtResource.AUTHENTICATION_RESOURCE,
           List.of(UserType.USER));
 }
