@@ -15,12 +15,12 @@ dependencies {
     implementation libs.spring.boot.starter
     implementation libs.spring.boot.starter.webmvc
     implementation libs.spring.boot.starter.validation
-    implementation libs.jackson.databind
 
     testImplementation libs.junit.jupiter
     testImplementation libs.assertj.core
     testImplementation libs.spring.boot.starter.test
     testImplementation libs.spring.boot.webmvc.test
+    testImplementation testFixtures(project(':brainid-communal:brainid-communal-test'))
     testRuntimeOnly libs.junit.platform.launcher
     testRuntimeOnly libs.logback.classic
 }

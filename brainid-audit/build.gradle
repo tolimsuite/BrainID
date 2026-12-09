@@ -15,9 +15,7 @@ dependencies {
 
     testImplementation libs.junit.jupiter
     testImplementation libs.assertj.core
-    testImplementation libs.testcontainers
-    testImplementation libs.testcontainers.postgresql
-    testImplementation libs.liquibase.core
+    testImplementation testFixtures(project(':brainid-communal:brainid-communal-test'))
     testRuntimeOnly libs.junit.platform.launcher
     testRuntimeOnly libs.logback.classic
 }

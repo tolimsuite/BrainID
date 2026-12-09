@@ -5,6 +5,7 @@ import java.time.Duration;
 import java.time.Instant;
 
 import cn.tolim.brainid.communal.crypto.facade.CryptoFacade;
+import cn.tolim.brainid.communal.test.cache.InMemoryCache;
 import cn.tolim.brainid.protocol.cas.config.CasProperties;
 import cn.tolim.brainid.protocol.cas.service.CasLoginService;
 import cn.tolim.brainid.protocol.cas.service.CasLogoutService;

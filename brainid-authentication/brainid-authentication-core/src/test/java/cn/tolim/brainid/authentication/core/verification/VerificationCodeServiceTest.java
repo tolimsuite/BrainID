@@ -5,11 +5,11 @@ import static org.assertj.core.api.Assertions.assertThat;
 import java.time.Duration;
 import java.time.Instant;
 
-import cn.tolim.brainid.authentication.core.InMemoryCache;
 import cn.tolim.brainid.authentication.core.MutableClock;
 import cn.tolim.brainid.authentication.core.domain.CodeChannel;
 import cn.tolim.brainid.communal.cache.key.CacheKey;
 import cn.tolim.brainid.communal.crypto.facade.CryptoFacade;
+import cn.tolim.brainid.communal.test.cache.InMemoryCache;
 import cn.tolim.brainid.core.authn.mfa.VerificationCodePolicy;
 import org.junit.jupiter.api.AfterAll;
 import org.junit.jupiter.api.BeforeAll;

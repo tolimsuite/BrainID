@@ -6,12 +6,12 @@ import static org.assertj.core.api.Assertions.assertThatExceptionOfType;
 import java.time.Duration;
 import java.time.Instant;
 
-import cn.tolim.brainid.authentication.core.InMemoryCache;
 import cn.tolim.brainid.authentication.core.MutableClock;
 import cn.tolim.brainid.authentication.core.domain.CodeChannel;
 import cn.tolim.brainid.authentication.core.error.AuthenticationErrorCodes;
 import cn.tolim.brainid.authentication.core.error.VerificationCodeThrottledException;
 import cn.tolim.brainid.communal.crypto.facade.CryptoFacade;
+import cn.tolim.brainid.communal.test.cache.InMemoryCache;
 import org.assertj.core.api.ThrowableAssert.ThrowingCallable;
 import org.junit.jupiter.api.AfterAll;
 import org.junit.jupiter.api.BeforeAll;
@@ -81,7 +81,7 @@ class VerificationCodeRequestLimiterTest {
 
         limiter.acquire(CodeChannel.EMAIL, SUBJECT);
 
-        assertThat(cache.keys())
+        assertThat(cache.keyValues())
                 .anyMatch(key -> key.startsWith("brainid:authentication:code_cooldown:v1:email:"))
                 .anyMatch(key -> key.startsWith("brainid:ratelimit:bucket:v1:"))
                 .allMatch(key -> key.startsWith("brainid:"))
