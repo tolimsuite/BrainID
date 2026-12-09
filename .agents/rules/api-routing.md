@@ -4,11 +4,11 @@ These rules apply to every HTTP endpoint, protocol endpoint, gateway route, and 
 
 ## Prefix and Versioning
 
-- Every business API route must start with `/apis/brainid.tolim.cn/{version}/`.
-- `{version}` is the project version declared in `settings.gradle`; treat that declaration as
-  the single source of truth. Do not hardcode the version or the full prefix anywhere else.
-- Derive the complete prefix once as a shared constant from the `settings.gradle` version, and
-  reference that constant from handlers, configuration, and generated URLs.
+- Every business API route must start with the project's configured API prefix and version.
+- The project version has a single source of truth in the build or version configuration. Do not
+  hardcode the version or the full prefix anywhere else.
+- Derive the complete prefix once as a shared constant and reference that constant from handlers,
+  configuration, and generated URLs.
 - Do not expose an unprefixed alias for a business route.
 - Generated URLs — discovery documents, redirects, metadata, callback and logout endpoints, and
   gateway routes — must use the same prefix.
@@ -28,9 +28,9 @@ These rules apply to every HTTP endpoint, protocol endpoint, gateway route, and 
 
 - Gateway business routes may only expose paths under the versioned prefix.
 - Do not add rewrite or strip-prefix aliases that expose an unprefixed API path.
-- Health checks, metrics, API documentation, static resources, and OAuth 2.0 / OpenID Connect
-  discovery documents under `/.well-known/` are not business APIs and may remain outside the
-  prefix; the exemption list is explicit and changes only with an explicit rule change.
+- Health checks, metrics, API documentation, static resources, and protocol discovery documents
+  may remain outside the prefix; keep the exemption list explicit and change it only with an
+  explicit rule change.
 
 ## Enforcement
 

@@ -6,8 +6,8 @@ These rules apply to every frontend application and shared UI package in the rep
 
 - Build on one component library and one design-token source. Do not mix component libraries or
   copy primitives from another library.
-- Put shared components and tokens in the shared UI package once the frontend exists; app code
-  consumes them instead of re-implementing primitives.
+- Put shared components and tokens in the shared UI package; app code consumes them instead of
+  re-implementing primitives.
 - Extend a library component instead of hand-rolling the same primitive.
 - Before adding a UI dependency, confirm the existing library does not already cover the need.
 - Keep library and token versions aligned across apps in one place.
@@ -23,47 +23,33 @@ These rules apply to every frontend application and shared UI package in the rep
 - Do not override component internals through global selectors; pass the supported props or
   adjust the component source.
 
-## App Source Layout
+## Source Layout
 
-- Keep app source under these top-level buckets in `brainid-web/apps/<app>/src`: `components`,
-  `context`, `hooks`, `i18n`, `lib`, `modules`, `routes`, `stores`, and `styles`. Only create a
-  bucket when it holds files; do not commit empty directories.
-- Keep route definitions in `src/routes`; feature modules do not own router configuration.
-- Put app-wide shared components and hooks in `src/components` and `src/hooks`. Promote a shared
-  asset or hook out of a module only when at least two modules use it.
+- Follow the frontend workspace layout documented in the repository. Keep app-wide shared
+  components and hooks in shared locations and feature code under feature directories.
+- Only create a directory when it holds files; do not commit empty directories.
+- Promote a shared asset or hook out of a feature only when at least two features use it.
 
-## App Page Modules
+## Feature Modules
 
-- Organize each page feature under `src/modules/<feature>/`:
-  - `index.tsx` is the page entry. Keep it to layout wiring, early-return states, and composing
-    module hooks and components. Do not put field markup, request handlers, or long effects in it.
-  - `components/` holds the feature UI, including stateful form and panel components.
-  - `hooks/` holds feature-private state, effects, and submit logic as `use-*` modules.
-  - `model.ts` holds the feature types, constants, and pure helpers.
-  - A subfeature that needs several files may keep its own directory with an `index.tsx` entry.
-- Keep everything a module uses inside that module. Do not import between sibling module
-  directories.
-- Only create `components/` or `hooks/` when they contain files; do not commit empty directories.
-- Keep the module `index.tsx` export name stable, such as `LoginPage`, so route entries keep
-  resolving the module.
-- Data boards live under `src/modules/databoard/<board>/` (for example `modules/databoard/overview`
-  and `modules/databoard/security`), monitoring boards under `src/modules/monitor/<board>/` (for
-  example `modules/monitor/host`), and both follow the same `index.tsx`/`components`/`hooks`/
-  `model.ts` layout.
-- Apply this layout when adding or restructuring a page module. Leave untouched modules unchanged.
+- Organize each page feature in its own module directory with:
+  - an entry file for layout wiring, early-return states, and composing feature hooks and
+    components;
+  - `components/` for feature UI, including stateful form and panel components;
+  - `hooks/` for feature-private state, effects, and submit logic;
+  - a model file for feature types, constants, and pure helpers.
+- Keep everything a feature uses inside that feature. Do not import between sibling feature
+  modules.
+- Keep the feature entry export name stable so route entries keep resolving the module.
 
 ## Routes
 
-- Keep TanStack file routes in `src/routes` and group them by concern with pathless folders:
-  `(auth)/` for sign-in, password reset, MFA, and device-code pages, `(oauth)/` for consent,
-  callback, and logout pages, `(errors)/` for error pages, and `(mgt)/` for the
-  authenticated management console shell and its pages. Group names never appear in URLs.
-- Name each route id with its group path, such as `createFileRoute("/(auth)/login")`.
-- Keep route files thin: the route definition, search validation, and wiring to the page module
-  entry. Do not put page markup or feature logic in route files. Import page entries as
-  `../../modules/<feature>` from grouped folders.
-- `__root.tsx` owns the document shell and global chrome and must define the `notFoundComponent`
-  and `errorComponent` fallbacks. `index.tsx` owns the `/` entry behavior.
+- Keep route definitions in the router directory defined by the project; group them by concern
+  with pathless folders where the router supports it.
+- Keep route files thin: the route definition, search validation, and wiring to the feature
+  entry. Do not put page markup or feature logic in route files.
+- The root route owns the document shell and global chrome and must define not-found and error
+  fallbacks.
 
 ## Motion
 

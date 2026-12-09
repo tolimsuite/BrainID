@@ -1,8 +1,7 @@
 # Security Rules
 
-This repository builds an authentication and authorization service; security is the product.
-These rules apply to every change, with extra scrutiny on code that handles identity, sessions,
-tokens, secrets, or authorization decisions.
+Security is a product concern. These rules apply to every change, with extra scrutiny on code
+that handles identity, sessions, tokens, secrets, or authorization decisions.
 
 ## Baseline
 
@@ -28,16 +27,17 @@ tokens, secrets, or authorization decisions.
 
 ## Authentication and Sessions
 
-- Do not implement self-service registration. Accounts, credentials, and external identity bindings are created and maintained by the management platform; authentication flows only resolve existing accounts and bindings.
-- Implement login, sessions, and tokens through Sa-Token as defined in
-  `.agents/rules/satoken.md`; do not build parallel mechanisms.
-- Passwords are hashed with a memory-hard KDF (Argon2id, scrypt, or bcrypt with parameters kept
-  current), never encrypted, never stored reversibly.
+- Follow `.agents/rules/authentication-session.md` for login, session, and token mechanisms; do
+  not build parallel mechanisms.
+- Password credentials use an approved memory-hard key-derivation function with parameters kept
+  current; never store passwords reversibly.
 - Access tokens are short-lived; refresh and session mechanisms support rotation and revocation.
 - Session identifiers and reset tokens must come from a cryptographically secure random source
   and be compared in constant time.
 - Authentication endpoints enforce rate limiting and return generic failure messages that do not
   reveal whether an account exists.
+- Account creation and identity binding follow the project's defined provisioning flow. Do not
+  add a self-service registration path unless the project explicitly defines one.
 
 ## Authorization
 

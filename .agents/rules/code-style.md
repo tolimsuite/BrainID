@@ -19,8 +19,8 @@ These rules apply to all source code in the repository, whatever the language or
 - Use English for identifiers, comments, and commit messages across the repository.
 - Name files, types, and functions after what they represent or do, not after the layer that
   contains them.
-- Do not prefix type or file names with the product name (`Brainid` or `brainid`). The package
-  already carries the namespace: use `WebConfiguration`, not `BrainidWebConfiguration`.
+- Do not prefix type or file names with the project or product name. The package already carries
+  the namespace: use `WebConfiguration`, not `<Product>WebConfiguration`.
 
 ## Code
 
