@@ -32,6 +32,7 @@ import java.util.Date;
 import javax.crypto.Cipher;
 import javax.crypto.KeyGenerator;
 import javax.crypto.spec.GCMParameterSpec;
+import javax.crypto.spec.IvParameterSpec;
 import javax.crypto.spec.SecretKeySpec;
 import javax.security.auth.x500.X500Principal;
 
@@ -40,10 +41,12 @@ public final class CryptoFacade {
   private static final SecureRandom RANDOM = new SecureRandom();
   private static final String AES = "AES";
   private static final String AES_GCM = "AES/GCM/NoPadding";
+  private static final String AES_CBC_NO_PADDING = "AES/CBC/NoPadding";
   private static final String RSA = "RSA";
   private static final String RSA_CIPHER = "RSA/ECB/PKCS1Padding";
   private static final int AES_KEY_BITS = 256;
   private static final int GCM_IV_BYTES = 12;
+  private static final int CBC_IV_BYTES = 16;
   private static final int GCM_TAG_BITS = 128;
   private static final String SHA256_WITH_RSA = "SHA256withRSA";
   private static final byte[] SHA256_WITH_RSA_OID = {
@@ -128,6 +131,52 @@ public final class CryptoFacade {
     Cipher cipher = Cipher.getInstance(AES_GCM);
     cipher.init(Cipher.DECRYPT_MODE, aesKey(base64Key), new GCMParameterSpec(GCM_TAG_BITS, iv));
     return new String(cipher.doFinal(ciphertext), StandardCharsets.UTF_8);
+  }
+
+  public static byte[] aesCbcEncrypt(byte[] key, byte[] iv, byte[] data)
+      throws GeneralSecurityException {
+    return aesCbc(Cipher.ENCRYPT_MODE, key, iv, data);
+  }
+
+  public static byte[] aesCbcDecrypt(byte[] key, byte[] iv, byte[] data)
+      throws GeneralSecurityException {
+    return aesCbc(Cipher.DECRYPT_MODE, key, iv, data);
+  }
+
+  private static byte[] aesCbc(int mode, byte[] key, byte[] iv, byte[] data)
+      throws GeneralSecurityException {
+    Cipher cipher = Cipher.getInstance(AES_CBC_NO_PADDING);
+    cipher.init(mode, new SecretKeySpec(key, AES), new IvParameterSpec(iv));
+    return cipher.doFinal(data);
+  }
+
+  public static byte[] sha1(byte[] value) {
+    return digest("SHA-1", value);
+  }
+
+  public static String sha1Hex(byte[] value) {
+    return hex(sha1(value));
+  }
+
+  public static String aesCbcDecrypt(String payload, String secret)
+      throws GeneralSecurityException {
+    byte[] decoded = Base64.getDecoder().decode(payload);
+    if (decoded.length < CBC_IV_BYTES) {
+      throw new GeneralSecurityException("ciphertext is too short");
+    }
+    byte[] iv = Arrays.copyOfRange(decoded, 0, CBC_IV_BYTES);
+    byte[] ciphertext = Arrays.copyOfRange(decoded, CBC_IV_BYTES, decoded.length);
+    Cipher cipher = Cipher.getInstance(AES_CBC_NO_PADDING);
+    cipher.init(
+        Cipher.DECRYPT_MODE,
+        new SecretKeySpec(sha256(secret.getBytes(StandardCharsets.UTF_8)), AES),
+        new IvParameterSpec(iv));
+    byte[] plaintext = cipher.doFinal(ciphertext);
+    int end = plaintext.length;
+    while (end > 0 && (plaintext[end - 1] & 0xFF) <= 0x10) {
+      end--;
+    }
+    return new String(plaintext, 0, end, StandardCharsets.UTF_8);
   }
 
   private static SecretKeySpec aesKey(String base64Key) {

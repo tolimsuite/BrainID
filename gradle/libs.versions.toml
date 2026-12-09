@@ -34,6 +34,8 @@ geoip2 = "4.2.1"
 ip2region = "2.7.0"
 failsafe = "3.3.2"
 cron-utils = "9.2.1"
+dingtalk = "2.2.65"
+dingtalk-service = "2.0.0"
 salvation2 = "3.0.1"
 passay = "1.6.6"
 transmittable-thread-local = "2.14.5"
@@ -94,6 +96,8 @@ maxmind-geoip2 = { module = "com.maxmind.geoip2:geoip2", version.ref = "geoip2" 
 ip2region = { module = "org.lionsoul:ip2region", version.ref = "ip2region" }
 failsafe = { module = "dev.failsafe:failsafe", version.ref = "failsafe" }
 cron-utils = { module = "com.cronutils:cron-utils", version.ref = "cron-utils" }
+aliyun-dingtalk = { module = "com.aliyun:dingtalk", version.ref = "dingtalk" }
+aliyun-dingtalk-service = { module = "com.aliyun:alibaba-dingtalk-service-sdk", version.ref = "dingtalk-service" }
 salvation2 = { module = "com.shapesecurity:salvation2", version.ref = "salvation2" }
 passay = { module = "org.passay:passay", version.ref = "passay" }
 transmittable-thread-local = { module = "com.alibaba:transmittable-thread-local", version.ref = "transmittable-thread-local" }
