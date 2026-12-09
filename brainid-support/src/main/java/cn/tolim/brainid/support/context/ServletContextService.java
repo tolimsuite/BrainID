@@ -3,6 +3,11 @@ package cn.tolim.brainid.support.context;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
 import jakarta.servlet.http.HttpSession;
+import java.util.List;
+import org.springframework.http.HttpHeaders;
+import org.springframework.http.InvalidMediaTypeException;
+import org.springframework.http.MediaType;
+import org.springframework.util.StringUtils;
 import org.springframework.web.context.request.RequestContextHolder;
 import org.springframework.web.context.request.ServletRequestAttributes;
 
@@ -50,5 +55,18 @@ public final class ServletContextService {
 
   public static void removeAttribute(String name) {
     getSession().removeAttribute(name);
+  }
+
+  public static boolean isHtmlRequest(HttpServletRequest request) {
+    String accept = request.getHeader(HttpHeaders.ACCEPT);
+    if (!StringUtils.hasText(accept)) {
+      return false;
+    }
+    try {
+      List<MediaType> mediaTypes = MediaType.parseMediaTypes(accept);
+      return mediaTypes.stream().anyMatch(mediaType -> mediaType.includes(MediaType.TEXT_HTML));
+    } catch (InvalidMediaTypeException exception) {
+      return false;
+    }
   }
 }
