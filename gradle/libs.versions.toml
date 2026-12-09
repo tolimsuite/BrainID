@@ -65,6 +65,8 @@ spring-security-oauth2-jose = { module = "org.springframework.security:spring-se
 spring-session-core = { module = "org.springframework.session:spring-session-core" }
 spring-session-data-redis = { module = "org.springframework.session:spring-session-data-redis" }
 liquibase-core = { module = "org.liquibase:liquibase-core" }
+postgresql = { module = "org.postgresql:postgresql" }
+spring-boot-restclient = { module = "org.springframework.boot:spring-boot-restclient" }
 springdoc-openapi-starter-webmvc-ui = { module = "org.springdoc:springdoc-openapi-starter-webmvc-ui", version.ref = "springdoc" }
 querydsl-jpa = { module = "com.querydsl:querydsl-jpa", version.ref = "querydsl" }
 querydsl-apt = { module = "com.querydsl:querydsl-apt", version.ref = "querydsl" }
