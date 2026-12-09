@@ -18,12 +18,12 @@ out/
 **/build/
 !**/src/main/**/build/
 !**/src/test/**/build/
-!gradle/wrapper/gradle-wrapper.jar
 target/
 *.class
 *.jar
 *.war
 *.ear
+!gradle/wrapper/gradle-wrapper.jar
 bin/
 node_modules/
 dist/

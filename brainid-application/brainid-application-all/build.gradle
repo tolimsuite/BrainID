@@ -1,0 +1,10 @@
+plugins {
+    id 'java-library'
+}
+
+dependencies {
+    api project(':brainid-application:brainid-application-core')
+    api project(':brainid-application:brainid-application-form')
+    api project(':brainid-application:brainid-application-jwt')
+    api project(':brainid-application:brainid-application-oidc')
+}
