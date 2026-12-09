@@ -4,6 +4,7 @@ import cn.tolim.brainid.support.crypto.CryptoFacade;
 import cn.tolim.brainid.support.exception.BrainIdException;
 import java.io.InputStream;
 import java.math.BigInteger;
+import java.security.GeneralSecurityException;
 import java.security.PrivateKey;
 import java.security.PublicKey;
 import java.security.cert.Certificate;
@@ -65,6 +66,26 @@ public class CertUtils {
     } catch (Exception e) {
       throw new BrainIdException("Failed to generate certificate", e);
     }
+  }
+
+  public static PrivateKey readPrivateKey(String privateKey, String password) {
+    try {
+      return CryptoFacade.loadRsaPrivateKey(stripPem(privateKey));
+    } catch (GeneralSecurityException e) {
+      throw new BrainIdException("Failed to read the private key", e);
+    }
+  }
+
+  public static PublicKey readPublicKey(String publicKey, String password) {
+    try {
+      return CryptoFacade.loadRsaPublicKey(stripPem(publicKey));
+    } catch (GeneralSecurityException e) {
+      throw new BrainIdException("Failed to read the public key", e);
+    }
+  }
+
+  private static String stripPem(String value) {
+    return value.replaceAll("-----BEGIN [^-]+-----", "").replaceAll("-----END [^-]+-----", "");
   }
 
   private static String escape(String value) {
