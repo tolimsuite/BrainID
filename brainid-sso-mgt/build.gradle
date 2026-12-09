@@ -26,6 +26,7 @@ dependencies {
     implementation project(':brainid-authentication:brainid-authentication-web')
     implementation project(':brainid-notify:brainid-notify-email')
     implementation project(':brainid-notify:brainid-notify-sms')
+    implementation project(':brainid-assembly')
 
     implementation libs.spring.boot.starter
     implementation libs.spring.boot.starter.webmvc

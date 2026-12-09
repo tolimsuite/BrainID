@@ -73,6 +73,7 @@ include 'brainid-notify:brainid-notify-email'
 include 'brainid-notify:brainid-notify-sms'
 
 include 'brainid-application'
+include 'brainid-assembly'
 include 'brainid-audit'
 
 include 'brainid-gateway'
