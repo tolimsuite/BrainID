@@ -78,8 +78,8 @@ public final class SecuritySettingConstants {
   static {
     SECURITY_DEFENSE_POLICY_DEFAULT_SETTINGS.put(
         SECURITY_DEFENSE_POLICY_CONTENT_SECURITY_POLICY,
-        "default-src 'self' data:; frame-src 'self' login.dingtalk.com open.weixin.qq.com"
-            + " open.work.weixin.qq.com passport.feishu.cn data:; frame-ancestors 'self' data:;"
+        "default-src 'self' data:; frame-src 'self' login.dingtalk.com"
+            + " passport.feishu.cn data:; frame-ancestors 'self' data:;"
             + " script-src 'self' 'unsafe-inline' 'unsafe-eval' https://storage.googleapis.com"
             + " sf3-cn.feishucdn.com;style-src 'self' https://fonts.googleapis.com"
             + " https://cdn.jsdelivr.net 'unsafe-inline'; img-src 'self' https://img.alicdn.com"
