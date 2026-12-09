@@ -9,6 +9,7 @@ import java.util.regex.Pattern;
 import cn.tolim.brainid.audit.event.AuditOutcome;
 import cn.tolim.brainid.audit.service.AuditRecorder;
 import cn.tolim.brainid.communal.core.error.ValidationException;
+import cn.tolim.brainid.communal.core.text.Texts;
 import cn.tolim.brainid.communal.crypto.facade.CryptoFacade;
 import cn.tolim.brainid.communal.web.error.WebErrorCodes;
 import cn.tolim.brainid.mgt.sync.persistence.SyncEndpointSettingsEntity;
@@ -124,7 +125,7 @@ public class SyncEndpointSettingsService {
     }
 
     private String sealSm4(String secret, String currentSealed) {
-        String value = text(secret);
+        String value = Texts.blankToNull(secret);
         if (value == null) {
             return currentSealed;
         }
@@ -135,7 +136,7 @@ public class SyncEndpointSettingsService {
     }
 
     private String sealSign(String secret, String currentSealed) {
-        String value = text(secret);
+        String value = Texts.blankToNull(secret);
         if (value == null) {
             return currentSealed;
         }
@@ -150,7 +151,7 @@ public class SyncEndpointSettingsService {
             return List.of();
         }
         List<String> result = new ArrayList<>(new LinkedHashSet<>(values.stream()
-                .map(SyncEndpointSettingsService::text)
+                .map(Texts::blankToNull)
                 .filter(value -> value != null)
                 .toList()));
         if (result.size() > MAX_ENTRIES) {
@@ -169,7 +170,7 @@ public class SyncEndpointSettingsService {
             return List.of();
         }
         List<String> result = new ArrayList<>(new LinkedHashSet<>(values.stream()
-                .map(SyncEndpointSettingsService::text)
+                .map(Texts::blankToNull)
                 .filter(value -> value != null)
                 .toList()));
         if (result.size() > MAX_ENTRIES) {
@@ -182,7 +183,7 @@ public class SyncEndpointSettingsService {
     }
 
     private static String url(String value, String field) {
-        String text = text(value);
+        String text = Texts.blankToNull(value);
         if (text == null) {
             return null;
         }
@@ -194,10 +195,6 @@ public class SyncEndpointSettingsService {
 
     private static boolean hasText(String value) {
         return value != null && !value.isBlank();
-    }
-
-    private static String text(String value) {
-        return value == null || value.isBlank() ? null : value.strip();
     }
 
     private static ValidationException invalid(String message) {

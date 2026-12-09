@@ -19,6 +19,7 @@ import cn.tolim.brainid.audit.service.AuditRecorder;
 import cn.tolim.brainid.communal.core.error.ConflictException;
 import cn.tolim.brainid.communal.core.error.NotFoundException;
 import cn.tolim.brainid.communal.core.error.ValidationException;
+import cn.tolim.brainid.communal.core.text.Texts;
 import cn.tolim.brainid.communal.web.error.WebErrorCodes;
 import cn.tolim.brainid.core.session.login.LoginSessions;
 import cn.tolim.brainid.mgt.organization.domain.OrganizationStatus;
@@ -243,8 +244,8 @@ public final class OrganizationService {
     }
 
     private Predicate<OrganizationEntity> matcher(Snapshot snapshot, OrganizationFilter filter) {
-        String name = normalize(filter.name());
-        String code = normalize(filter.code());
+        String name = Texts.lowercaseOrNull(filter.name());
+        String code = Texts.lowercaseOrNull(filter.code());
         String status = filter.status() == null || filter.status().isBlank()
                 ? "all"
                 : filter.status().strip().toLowerCase(Locale.ROOT);
@@ -433,10 +434,6 @@ public final class OrganizationService {
         } catch (IllegalArgumentException e) {
             throw new IllegalStateException("organization has an unsupported status: " + entity.getId(), e);
         }
-    }
-
-    private static String normalize(String value) {
-        return value == null || value.isBlank() ? null : value.strip().toLowerCase(Locale.ROOT);
     }
 
     private static ValidationException invalid(String message) {

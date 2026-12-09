@@ -9,6 +9,7 @@ import java.util.regex.Pattern;
 
 import cn.tolim.brainid.communal.core.error.ValidationException;
 import cn.tolim.brainid.communal.core.page.PageResult;
+import cn.tolim.brainid.communal.core.text.Texts;
 import cn.tolim.brainid.communal.web.error.WebErrorCodes;
 import cn.tolim.brainid.mgt.integration.records.persistence.IntegrationRecordsMapper;
 import cn.tolim.brainid.mgt.integration.records.web.BindingRecordItem;
@@ -93,7 +94,7 @@ public class BindingRecordService {
     }
 
     private static String providerFilter(String provider) {
-        String value = text(provider);
+        String value = Texts.blankToNull(provider);
         if (value == null) {
             return null;
         }
@@ -104,7 +105,7 @@ public class BindingRecordService {
     }
 
     private static String keywordPattern(String keyword) {
-        String value = text(keyword);
+        String value = Texts.blankToNull(keyword);
         if (value == null) {
             return null;
         }
@@ -126,10 +127,6 @@ public class BindingRecordService {
 
     private static Instant toInstant(LocalDate to) {
         return to == null ? null : to.atTime(LocalTime.MAX).atZone(ZoneId.systemDefault()).toInstant();
-    }
-
-    private static String text(String value) {
-        return value == null || value.isBlank() ? null : value.strip();
     }
 
     private static String cell(String value) {

@@ -14,6 +14,7 @@ import java.util.Set;
 import cn.tolim.brainid.communal.core.error.ValidationException;
 import cn.tolim.brainid.communal.core.page.PageQuery;
 import cn.tolim.brainid.communal.core.page.PageResult;
+import cn.tolim.brainid.communal.core.text.Texts;
 import cn.tolim.brainid.communal.web.error.WebErrorCodes;
 import cn.tolim.brainid.core.security.access.SecurityAccess;
 import cn.tolim.brainid.mgt.monitor.service.ApiRequestLogService;
@@ -245,12 +246,12 @@ public final class MonitorController {
         if (statusMin != null && statusMax != null && statusMin > statusMax) {
             throw new ValidationException(WebErrorCodes.INVALID_REQUEST, "statusMin must not exceed statusMax");
         }
-        return new ApiRequestLogQuery(parsedRequestId, text(ip), text(path), text(token),
-                text(userId), text(adminId), from, to, status, statusMin, statusMax);
+        return new ApiRequestLogQuery(parsedRequestId, Texts.blankToNull(ip), Texts.blankToNull(path), Texts.blankToNull(token),
+                Texts.blankToNull(userId), Texts.blankToNull(adminId), from, to, status, statusMin, statusMax);
     }
 
     private static Long parseRequestId(String value) {
-        String text = text(value);
+        String text = Texts.blankToNull(value);
         if (text == null) {
             return null;
         }
@@ -316,10 +317,6 @@ public final class MonitorController {
             throw new ValidationException(WebErrorCodes.INVALID_REQUEST,
                     field + " must not exceed " + max + " characters");
         }
-    }
-
-    private static String text(String value) {
-        return value == null || value.isBlank() ? null : value.strip();
     }
 
     private static void requireValidKey(String key) {

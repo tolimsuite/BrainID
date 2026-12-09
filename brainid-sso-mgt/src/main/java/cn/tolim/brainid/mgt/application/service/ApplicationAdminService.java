@@ -17,6 +17,7 @@ import cn.tolim.brainid.audit.service.AuditRecorder;
 import cn.tolim.brainid.communal.core.error.ConflictException;
 import cn.tolim.brainid.communal.core.error.NotFoundException;
 import cn.tolim.brainid.communal.core.error.ValidationException;
+import cn.tolim.brainid.communal.core.text.Texts;
 import cn.tolim.brainid.communal.crypto.facade.CryptoFacade;
 import cn.tolim.brainid.communal.web.error.WebErrorCodes;
 import cn.tolim.brainid.mgt.application.persistence.ApplicationAdminMapper;
@@ -103,15 +104,15 @@ public final class ApplicationAdminService {
         entity.setClientId(request.clientId().strip());
         entity.setClientSecretHash(crypto.passwordHasher().hash(request.secret()));
         entity.setName(request.name().strip());
-        entity.setLogo(text(request.logo()));
-        entity.setIntro(text(request.intro()));
-        entity.setHomeUrl(text(request.homeUrl()));
-        entity.setOneKeyLoginUrl(text(request.oneKeyLoginUrl()));
+        entity.setLogo(Texts.blankToNull(request.logo()));
+        entity.setIntro(Texts.blankToNull(request.intro()));
+        entity.setHomeUrl(Texts.blankToNull(request.homeUrl()));
+        entity.setOneKeyLoginUrl(Texts.blankToNull(request.oneKeyLoginUrl()));
         entity.setRedirectUris(redirectUris);
         entity.setStatus(status(request.status(), "active"));
         entity.setIsPublic(request.isPublic());
         entity.setReceivePush(request.receivePush());
-        entity.setPushUrl(text(request.pushUrl()));
+        entity.setPushUrl(Texts.blankToNull(request.pushUrl()));
         entity.setPushLogout(request.pushLogout());
         entity.setDirectTicket(request.directTicket());
         entity.setProxyCaptcha(request.proxyCaptcha());
@@ -138,21 +139,21 @@ public final class ApplicationAdminService {
                 request.receivePush(), request.pushLogout());
         validateLogo(request.logo());
         entity.setName(request.name().strip());
-        entity.setLogo(text(request.logo()));
-        entity.setIntro(text(request.intro()));
-        entity.setHomeUrl(text(request.homeUrl()));
-        entity.setOneKeyLoginUrl(text(request.oneKeyLoginUrl()));
+        entity.setLogo(Texts.blankToNull(request.logo()));
+        entity.setIntro(Texts.blankToNull(request.intro()));
+        entity.setHomeUrl(Texts.blankToNull(request.homeUrl()));
+        entity.setOneKeyLoginUrl(Texts.blankToNull(request.oneKeyLoginUrl()));
         entity.setRedirectUris(redirectUris);
         if (request.status() != null) {
             entity.setStatus(status(request.status(), entity.getStatus()));
         }
         entity.setIsPublic(request.isPublic());
         entity.setReceivePush(request.receivePush());
-        entity.setPushUrl(text(request.pushUrl()));
+        entity.setPushUrl(Texts.blankToNull(request.pushUrl()));
         entity.setPushLogout(request.pushLogout());
         entity.setDirectTicket(request.directTicket());
         entity.setProxyCaptcha(request.proxyCaptcha());
-        String secret = text(request.secret());
+        String secret = Texts.blankToNull(request.secret());
         if (secret != null) {
             entity.setClientSecretHash(crypto.passwordHasher().hash(secret));
         }
@@ -313,8 +314,8 @@ public final class ApplicationAdminService {
         }
         return new ValidatedQuery(
                 id,
-                normalize(query.clientId()),
-                normalize(query.name()),
+                Texts.blankToNull(query.clientId()),
+                Texts.blankToNull(query.name()),
                 status,
                 isPublic,
                 receivePush,
@@ -425,14 +426,6 @@ public final class ApplicationAdminService {
         if (!(value.startsWith("data:image/") || value.startsWith("http://") || value.startsWith("https://"))) {
             throw invalid("logo must be an uploaded image or an http(s) URL");
         }
-    }
-
-    private static String normalize(String value) {
-        return value == null || value.isBlank() ? null : value.strip();
-    }
-
-    private static String text(String value) {
-        return value == null || value.isBlank() ? null : value.strip();
     }
 
     private static String cell(String value) {

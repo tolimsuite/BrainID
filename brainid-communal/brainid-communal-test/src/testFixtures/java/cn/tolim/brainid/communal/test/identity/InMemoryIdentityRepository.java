@@ -8,6 +8,7 @@ import java.util.Optional;
 
 import cn.tolim.brainid.communal.core.error.ConflictException;
 import cn.tolim.brainid.communal.core.error.NotFoundException;
+import cn.tolim.brainid.communal.core.text.Texts;
 import cn.tolim.brainid.core.identity.external.ExternalIdentity;
 import cn.tolim.brainid.core.identity.domain.Account;
 import cn.tolim.brainid.core.identity.domain.AccountStatus;
@@ -95,7 +96,7 @@ public final class InMemoryIdentityRepository implements LocalIdentityRepository
         long accountId = nextAccountId++;
         Instant now = Instant.now();
         Account account = new Account(
-                accountId, loginName.value(), normalizeDisplayName(displayName), status, now, now, 0);
+                accountId, loginName.value(), Texts.blankToNull(displayName), status, now, now, 0);
         accountsById.put(accountId, account);
         accountIdsByLoginName.put(loginName.value(), accountId);
         return account;
@@ -105,13 +106,5 @@ public final class InMemoryIdentityRepository implements LocalIdentityRepository
         if (!accountsById.containsKey(accountId)) {
             throw new NotFoundException(IdentityErrorCodes.ACCOUNT_NOT_FOUND, "account not found: " + accountId);
         }
-    }
-
-    private static String normalizeDisplayName(String displayName) {
-        if (displayName == null) {
-            return null;
-        }
-        String normalized = displayName.strip();
-        return normalized.isEmpty() ? null : normalized;
     }
 }

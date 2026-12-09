@@ -2,6 +2,7 @@ package cn.tolim.brainid.protocol.saml2.request;
 
 import java.util.Objects;
 
+import cn.tolim.brainid.communal.core.text.Texts;
 import cn.tolim.brainid.protocol.saml2.binding.PostBinding;
 import cn.tolim.brainid.protocol.saml2.binding.RedirectBinding;
 import cn.tolim.brainid.protocol.saml2.binding.SamlBinding;
@@ -67,10 +68,10 @@ public final class SamlAuthnRequestParser {
         return new SamlAuthnRequest(
                 authnRequest.getID(),
                 authnRequest.getIssuer().getValue().strip(),
-                blankToNull(authnRequest.getDestination()),
-                blankToNull(authnRequest.getAssertionConsumerServiceURL()),
-                blankToNull(authnRequest.getProtocolBinding()),
-                nameIdPolicy == null ? null : blankToNull(nameIdPolicy.getFormat()),
+                Texts.blankToNull(authnRequest.getDestination()),
+                Texts.blankToNull(authnRequest.getAssertionConsumerServiceURL()),
+                Texts.blankToNull(authnRequest.getProtocolBinding()),
+                nameIdPolicy == null ? null : Texts.blankToNull(nameIdPolicy.getFormat()),
                 authnRequest.getIssueInstant(),
                 Boolean.TRUE.equals(authnRequest.isPassive()),
                 Boolean.TRUE.equals(authnRequest.isForceAuthn()),
@@ -83,9 +84,5 @@ public final class SamlAuthnRequestParser {
             case HTTP_REDIRECT -> RedirectBinding.decode(samlRequest);
             case HTTP_POST -> PostBinding.decode(samlRequest);
         };
-    }
-
-    private static String blankToNull(String value) {
-        return value == null || value.isBlank() ? null : value.strip();
     }
 }
