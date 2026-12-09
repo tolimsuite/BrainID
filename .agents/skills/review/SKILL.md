@@ -27,7 +27,7 @@ Read the applicable rule files before judging the changes:
 - `.agents/rules/error-handling.md`
 - `.agents/rules/defensive-programming.md`
 - `.agents/rules/security.md`
-- `.agents/rules/satoken.md`
+- `.agents/rules/authentication-session.md`
 - `.agents/rules/encryption.md`
 - `.agents/rules/database.md`
 - `.agents/rules/testing.md`

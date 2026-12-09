@@ -30,8 +30,8 @@ the requested commit.
 
 ## 2. Validate
 
-Skip generated output and files ignored by Git. Run the full-repository smoke test
-(`./gradlew build`) before committing; skip it only when the user explicitly waives testing.
+Skip generated output and files ignored by Git. Run the repository's documented full
+verification command before committing; skip it only when the user explicitly waives testing.
 Report failures instead of bypassing them. Also run:
 
 ```bash

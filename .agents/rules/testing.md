@@ -48,11 +48,11 @@ These rules apply to all test changes.
 
 ## Task Completion
 
-- Run the full-repository smoke test after every completed change, before reporting the task as
-  done: `./gradlew build`, which compiles every module and runs every test.
-- The smoke test must pass for the whole repository, not only the modules touched by the change.
-  A task is not complete while any module fails to build or any test fails.
+- Run the repository's documented full verification command after every completed change, before
+  reporting the task as done. The command compiles every module and runs every test.
+- The verification must pass for the whole repository, not only the modules touched by the
+  change. A task is not complete while any module fails to build or any test fails.
 - Run it even when the change looks small or only touches documentation.
-- Skip the smoke test only when the user explicitly says testing is not needed for that task.
+- Skip the verification only when the user explicitly says testing is not needed for that task.
 - Report the command that was run and its result. If it cannot run, say why, and do not report
   the task as complete.

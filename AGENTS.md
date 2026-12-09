@@ -6,15 +6,13 @@ These instructions apply to the entire repository.
 
 ## Project
 
-- This repository hosts the Unified Authentication Center: the SSO single sign-on and unified
-  authentication service for the platform.
-- The stack is Java 25, Spring Boot 4, and Gradle. Authentication, sessions, and SSO are built
-  on Sa-Token (`cn.dev33`). Cryptographic operations use spissatus4j
-  (`cn.tolim.spissatus4j`).
-- The codebase is being rebuilt from scratch on this branch. The previous implementation is
+- This repository is being rebuilt from scratch on this branch. The previous implementation is
   history, not a reference: do not assume its modules, package names, or code layout.
-- The module layout is established as the project takes shape. When a structural decision is
-  made, record it in the repository and keep these rules aligned.
+- Choose the implementation language, frameworks, and module layout as the project takes shape.
+  When a structural decision is made, record it in the repository and keep these instructions
+  and the rules aligned.
+- Keep build, test, and local development commands documented in the repository root so agents
+  and contributors can run them without guessing.
 
 ## Rule Loading
 
@@ -26,8 +24,8 @@ Read the rules that apply before changing files:
 - `.agents/rules/defensive-programming.md` before writing or changing production or test code.
 - `.agents/rules/security.md` before changing authentication, authorization, session, token, or
   secret-handling code.
-- `.agents/rules/satoken.md` before changing authentication, session, token, permission, or SSO
-  flow code.
+- `.agents/rules/authentication-session.md` before changing authentication, session, token,
+  permission, or SSO flow code.
 - `.agents/rules/encryption.md` before changing encryption, decryption, hashing, signature, or
   key-management code.
 - `.agents/rules/web.md` before changing HTTP endpoints or request and response types.
@@ -50,10 +48,10 @@ that directory.
 
 - Inspect existing code and tests before adding abstractions or dependencies.
 - Keep changes scoped; do not reformat or refactor untouched code.
-- After completing a change, run the full-repository smoke test (`./gradlew build`, which
-  compiles every module and runs all tests) and report the task as done only when it passes.
-  Skip it only when the user explicitly waives testing for that task. If the verification
-  cannot run, say so and do not report the task as complete.
+- After completing a change, run the repository's documented full verification command and
+  report the task as done only when it passes. Skip it only when the user explicitly waives
+  testing for that task. If the verification cannot run, say so and do not report the task as
+  complete.
 - Use the `review` skill for code reviews and pre-commit quality gates.
 - Use the `commit` skill only when the user explicitly asks to commit.
 - Commit on a dedicated branch; create one from the current `HEAD` when on the main branch.

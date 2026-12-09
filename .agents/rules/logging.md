@@ -15,8 +15,8 @@ These rules apply whenever code writes a log statement.
 
 - Use parameterized messages with `{}` placeholders. Do not concatenate strings or call
   `toString()` to build a message.
-- Build structured event detail with `LogFields` from the logger module; render operation,
-  target, and outcome as key=value pairs.
+- Build structured event detail with the project's logging helper; render operation, target, and
+  outcome as key=value pairs.
 - Pass the exception as the last argument. Do not embed stack traces in the message.
 - Write one English, declarative line per event. No banners, separators, or multi-line
   messages.
@@ -25,26 +25,25 @@ These rules apply whenever code writes a log statement.
 
 - Never log secrets, tokens, passwords, session identifiers, full request or response bodies,
   or personal data that operations do not require.
-- Log identifiers such as `traceId`, `subjectId`, and `tenantId` as structured MDC fields, not
-  embedded in prose.
+- Log identifiers such as `traceId`, `subjectId`, and `tenantId` as structured correlation
+  fields, not embedded in prose.
 - Log a failure once, in the layer that handles it. Do not log and rethrow.
 - Include what an operator needs to act: operation, target identifier, and outcome.
 
-## MDC
+## Correlation
 
-- Correlation fields come from `RequestContext` through the logger module
-  (`cn.tolim.brainid.communal.logger.mdc`).
-- The standard keys are `traceId`, `clientIp`, `subjectId`, and `tenantId`.
-- Do not invent ad-hoc MDC keys; extend `MdcKeys` in the logger module instead.
+- Correlation fields come from the project's request context through the shared logging
+  utilities.
+- Keep the standard correlation keys in one place. Do not invent ad-hoc keys; extend the shared
+  key definition instead.
 
 ## Configuration
 
-- Services include the shared defaults from the logger module with
-  `<include resource="cn/tolim/brainid/communal/logger/logback-defaults.xml"/>` in their
-  `logback-spring.xml`, then reference the `BRAINID_CONSOLE` and `BRAINID_FILE` appenders.
+- Services include the shared logging defaults from the logging module in their logging
+  configuration and reference the shared appenders instead of redefining the pattern.
 - Keep the correlation fields in the logged pattern; do not redefine the pattern per service.
-- Set the log directory through the `brainid.log.dir` system property; it defaults to
-  `build/logs`.
+- Set the log directory through the documented system property or configuration key, and keep
+  the default in one place.
 
 ## Prohibited
 
