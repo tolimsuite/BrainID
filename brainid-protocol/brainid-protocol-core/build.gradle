@@ -12,7 +12,6 @@ dependencies {
     implementation libs.spring.boot.starter
     implementation libs.spring.boot.starter.validation
     implementation libs.mybatis.plus.spring.boot4.starter
-    implementation libs.jackson.databind
 
     testImplementation libs.junit.jupiter
     testImplementation libs.assertj.core

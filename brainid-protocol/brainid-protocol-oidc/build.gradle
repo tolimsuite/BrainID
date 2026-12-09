@@ -12,7 +12,6 @@ dependencies {
     implementation libs.spring.boot.starter
     implementation libs.spring.boot.starter.webmvc
     implementation libs.spring.boot.starter.security.oauth2.authorization.server
-    implementation libs.jackson.databind
 
     testImplementation libs.junit.jupiter
     testImplementation libs.assertj.core
