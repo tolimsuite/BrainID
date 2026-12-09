@@ -18,6 +18,8 @@ public class AuthenticationProvider implements Serializable {
 
   public static final AuthenticationProvider FORM = new AuthenticationProvider("form", "Form");
 
+  public static final AuthenticationProvider JWT = new AuthenticationProvider("jwt", "JWT");
+
   private String type;
   private String name;
 }
