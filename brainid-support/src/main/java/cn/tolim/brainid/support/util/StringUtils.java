@@ -41,6 +41,10 @@ public class StringUtils {
     return d;
   }
 
+  public static String replaceBlank(String value) {
+    return value == null ? null : value.replaceAll("\\s+", "");
+  }
+
   public static Map<Character, Long> statisticsCharCount(String string) {
     return Stream.of(string)
         .flatMap(
