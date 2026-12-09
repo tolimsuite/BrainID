@@ -16,6 +16,8 @@ public class AuthenticationProvider implements Serializable {
   public static final AuthenticationProvider USERNAME_PASSWORD =
       new AuthenticationProvider("username_password", "Username password");
 
+  public static final AuthenticationProvider FORM = new AuthenticationProvider("form", "Form");
+
   private String type;
   private String name;
 }
