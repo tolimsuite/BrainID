@@ -3540,7 +3540,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/ApiRequestLogPageResponse"
+                  "$ref": "#/components/schemas/PageResultApiRequestLogItem"
                 }
               }
             }
@@ -3585,7 +3585,7 @@
           "content": {
             "application/json": {
               "schema": {
-                "$ref": "#/components/schemas/ApiRequestLogIdsRequest"
+                "$ref": "#/components/schemas/StringIdsRequest"
               }
             }
           }
@@ -4407,7 +4407,7 @@
           "content": {
             "application/json": {
               "schema": {
-                "$ref": "#/components/schemas/OrganizationIdsRequest"
+                "$ref": "#/components/schemas/LongIdsRequest"
               }
             }
           }
@@ -4512,7 +4512,7 @@
           "content": {
             "application/json": {
               "schema": {
-                "$ref": "#/components/schemas/OrganizationIdsRequest"
+                "$ref": "#/components/schemas/LongIdsRequest"
               }
             }
           }
@@ -4761,7 +4761,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/UserPageResponse"
+                  "$ref": "#/components/schemas/PageResultUserSummary"
                 }
               }
             }
@@ -5106,7 +5106,7 @@
           "content": {
             "application/json": {
               "schema": {
-                "$ref": "#/components/schemas/UserIdsRequest"
+                "$ref": "#/components/schemas/LongIdsRequest"
               }
             }
           }
@@ -5162,7 +5162,7 @@
           "content": {
             "application/json": {
               "schema": {
-                "$ref": "#/components/schemas/UserIdsRequest"
+                "$ref": "#/components/schemas/LongIdsRequest"
               }
             }
           }
@@ -5711,7 +5711,7 @@
           "content": {
             "application/json": {
               "schema": {
-                "$ref": "#/components/schemas/UserGroupIdsRequest"
+                "$ref": "#/components/schemas/LongIdsRequest"
               }
             }
           }
@@ -5816,7 +5816,7 @@
           "content": {
             "application/json": {
               "schema": {
-                "$ref": "#/components/schemas/UserGroupIdsRequest"
+                "$ref": "#/components/schemas/LongIdsRequest"
               }
             }
           }
@@ -6064,7 +6064,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/UserPageResponse"
+                  "$ref": "#/components/schemas/PageResultUserSummary"
                 }
               }
             }
@@ -6294,7 +6294,7 @@
           "content": {
             "application/json": {
               "schema": {
-                "$ref": "#/components/schemas/UserIdsRequest"
+                "$ref": "#/components/schemas/LongIdsRequest"
               }
             }
           }
@@ -6396,7 +6396,7 @@
           "content": {
             "application/json": {
               "schema": {
-                "$ref": "#/components/schemas/UserIdsRequest"
+                "$ref": "#/components/schemas/LongIdsRequest"
               }
             }
           }
@@ -6554,7 +6554,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/ApplicationPageResponse"
+                  "$ref": "#/components/schemas/PageResultApplicationNode"
                 }
               }
             }
@@ -6906,7 +6906,7 @@
           "content": {
             "application/json": {
               "schema": {
-                "$ref": "#/components/schemas/ApplicationIdsRequest"
+                "$ref": "#/components/schemas/LongIdsRequest"
               }
             }
           }
@@ -7460,7 +7460,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/AuditLogPageResponse"
+                  "$ref": "#/components/schemas/PageResultAuditLogItem"
                 }
               }
             }
@@ -7672,7 +7672,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/SyncLogPageResponse"
+                  "$ref": "#/components/schemas/PageResultSyncLogItem"
                 }
               }
             }
@@ -7970,7 +7970,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/AuthorizationRecordPageResponse"
+                  "$ref": "#/components/schemas/PageResultAuthorizationRecordItem"
                 }
               }
             }
@@ -8015,7 +8015,7 @@
           "content": {
             "application/json": {
               "schema": {
-                "$ref": "#/components/schemas/AuthorizationIdsRequest"
+                "$ref": "#/components/schemas/StringIdsRequest"
               }
             }
           }
@@ -8226,7 +8226,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/BindingRecordPageResponse"
+                  "$ref": "#/components/schemas/PageResultBindingRecordItem"
                 }
               }
             }
@@ -8423,7 +8423,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/ExternalAuthorizationPageResponse"
+                  "$ref": "#/components/schemas/PageResultExternalAuthorizationItem"
                 }
               }
             }
@@ -9013,7 +9013,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/VerificationRecordPageResponse"
+                  "$ref": "#/components/schemas/PageResultVerificationRecordItem"
                 }
               }
             }
@@ -9056,7 +9056,7 @@
           "content": {
             "application/json": {
               "schema": {
-                "$ref": "#/components/schemas/VerificationRecordIdsRequest"
+                "$ref": "#/components/schemas/StringIdsRequest"
               }
             }
           }
@@ -11891,7 +11891,7 @@
           }
         }
       },
-      "ApiRequestLogPageResponse": {
+      "PageResultApiRequestLogItem": {
         "type": "object",
         "required": [
           "items",
@@ -11955,7 +11955,7 @@
           }
         }
       },
-      "ApiRequestLogIdsRequest": {
+      "StringIdsRequest": {
         "type": "object",
         "required": [
           "ids"
@@ -12289,7 +12289,7 @@
           }
         }
       },
-      "OrganizationIdsRequest": {
+      "LongIdsRequest": {
         "type": "object",
         "required": [
           "ids"
@@ -12394,7 +12394,7 @@
           }
         }
       },
-      "UserPageResponse": {
+      "PageResultUserSummary": {
         "type": "object",
         "required": [
           "total",
@@ -12595,21 +12595,6 @@
             "type": "string",
             "format": "password",
             "maxLength": 128
-          }
-        }
-      },
-      "UserIdsRequest": {
-        "type": "object",
-        "required": [
-          "ids"
-        ],
-        "properties": {
-          "ids": {
-            "type": "array",
-            "maxItems": 1000,
-            "items": {
-              "type": "string"
-            }
           }
         }
       },
@@ -12824,21 +12809,6 @@
           }
         }
       },
-      "UserGroupIdsRequest": {
-        "type": "object",
-        "required": [
-          "ids"
-        ],
-        "properties": {
-          "ids": {
-            "type": "array",
-            "maxItems": 1000,
-            "items": {
-              "type": "string"
-            }
-          }
-        }
-      },
       "UserGroupReorderRequest": {
         "type": "object",
         "required": [
@@ -12937,7 +12907,7 @@
           }
         }
       },
-      "ApplicationPageResponse": {
+      "PageResultApplicationNode": {
         "type": "object",
         "required": [
           "total",
@@ -13223,21 +13193,6 @@
           }
         }
       },
-      "ApplicationIdsRequest": {
-        "type": "object",
-        "required": [
-          "ids"
-        ],
-        "properties": {
-          "ids": {
-            "type": "array",
-            "maxItems": 1000,
-            "items": {
-              "type": "string"
-            }
-          }
-        }
-      },
       "ApplicationDeleteResult": {
         "type": "object",
         "required": [
@@ -13435,7 +13390,7 @@
           }
         }
       },
-      "AuditLogPageResponse": {
+      "PageResultAuditLogItem": {
         "type": "object",
         "required": [
           "items",
@@ -13526,7 +13481,7 @@
           }
         }
       },
-      "SyncLogPageResponse": {
+      "PageResultSyncLogItem": {
         "type": "object",
         "required": [
           "items",
@@ -13764,7 +13719,7 @@
           }
         }
       },
-      "AuthorizationRecordPageResponse": {
+      "PageResultAuthorizationRecordItem": {
         "type": "object",
         "required": [
           "items",
@@ -13790,20 +13745,6 @@
           "total": {
             "type": "string",
             "description": "Count encoded as a string."
-          }
-        }
-      },
-      "AuthorizationIdsRequest": {
-        "type": "object",
-        "required": [
-          "ids"
-        ],
-        "properties": {
-          "ids": {
-            "type": "array",
-            "items": {
-              "type": "string"
-            }
           }
         }
       },
@@ -13860,7 +13801,7 @@
           }
         }
       },
-      "BindingRecordPageResponse": {
+      "PageResultBindingRecordItem": {
         "type": "object",
         "required": [
           "items",
@@ -13933,7 +13874,7 @@
           }
         }
       },
-      "ExternalAuthorizationPageResponse": {
+      "PageResultExternalAuthorizationItem": {
         "type": "object",
         "required": [
           "items",
@@ -14175,7 +14116,7 @@
           "requestIp": {"type": "string", "nullable": true}
         }
       },
-      "VerificationRecordPageResponse": {
+      "PageResultVerificationRecordItem": {
         "type": "object",
         "required": ["items", "page", "size", "total"],
         "properties": {
@@ -14183,13 +14124,6 @@
           "page": {"type": "integer", "format": "int32"},
           "size": {"type": "integer", "format": "int32"},
           "total": {"type": "string", "description": "Count encoded as a string."}
-        }
-      },
-      "VerificationRecordIdsRequest": {
-        "type": "object",
-        "required": ["ids"],
-        "properties": {
-          "ids": {"type": "array", "items": {"type": "string"}}
         }
       },
       "VerificationRecordDeleteResult": {

@@ -8,6 +8,7 @@ import java.time.format.DateTimeFormatter;
 
 import cn.tolim.brainid.communal.core.page.PageResult;
 import cn.tolim.brainid.core.security.access.SecurityAccess;
+import cn.tolim.brainid.mgt.common.web.StringIdsRequest;
 import cn.tolim.brainid.mgt.openplatform.service.AuthorizationRecordService;
 import cn.tolim.brainid.mgt.openplatform.service.OpenAppSettingsService;
 import jakarta.servlet.http.HttpServletResponse;
@@ -54,7 +55,7 @@ public final class OpenPlatformController {
     }
 
     @GetMapping("/authorizations")
-    public AuthorizationRecordPageResponse authorizations(
+    public PageResult<AuthorizationRecordItem> authorizations(
             @RequestParam(name = "applicationId", required = false) String applicationId,
             @RequestParam(name = "keyword", required = false) String keyword,
             @RequestParam(name = "grantType", required = false) String grantType,
@@ -65,14 +66,11 @@ public final class OpenPlatformController {
             @RequestParam(name = "page", defaultValue = "1") int page,
             @RequestParam(name = "size", defaultValue = "20") int size) {
         access.requireLoginId();
-        PageResult<AuthorizationRecordItem> result = authorizations.search(
-                applicationId, keyword, grantType, from, to, page, size);
-        return new AuthorizationRecordPageResponse(
-                result.items(), result.page(), result.size(), result.total());
+        return authorizations.search(applicationId, keyword, grantType, from, to, page, size);
     }
 
     @PostMapping("/authorizations/revoke")
-    public AuthorizationRevokeResult revoke(@RequestBody AuthorizationIdsRequest request) {
+    public AuthorizationRevokeResult revoke(@RequestBody StringIdsRequest request) {
         access.requireLoginId();
         return new AuthorizationRevokeResult(authorizations.revoke(request.ids()));
     }

@@ -37,7 +37,7 @@ public final class IntegrationRecordsController {
     }
 
     @GetMapping("/bindings")
-    public BindingRecordPageResponse bindings(
+    public PageResult<BindingRecordItem> bindings(
             @RequestParam(name = "provider", required = false) String provider,
             @RequestParam(name = "keyword", required = false) String keyword,
             @RequestParam(name = "from", required = false)
@@ -47,8 +47,7 @@ public final class IntegrationRecordsController {
             @RequestParam(name = "page", defaultValue = "1") int page,
             @RequestParam(name = "size", defaultValue = "20") int size) {
         access.requireLoginId();
-        PageResult<BindingRecordItem> result = bindings.search(provider, keyword, from, to, page, size);
-        return new BindingRecordPageResponse(result.items(), result.page(), result.size(), result.total());
+        return bindings.search(provider, keyword, from, to, page, size);
     }
 
     @GetMapping("/bindings/export")
@@ -65,7 +64,7 @@ public final class IntegrationRecordsController {
     }
 
     @GetMapping("/authorizations")
-    public ExternalAuthorizationPageResponse authorizations(
+    public PageResult<ExternalAuthorizationItem> authorizations(
             @RequestParam(name = "provider", required = false) String provider,
             @RequestParam(name = "outcome", required = false) String outcome,
             @RequestParam(name = "keyword", required = false) String keyword,
@@ -76,10 +75,7 @@ public final class IntegrationRecordsController {
             @RequestParam(name = "page", defaultValue = "1") int page,
             @RequestParam(name = "size", defaultValue = "20") int size) {
         access.requireLoginId();
-        PageResult<ExternalAuthorizationItem> result = authorizations.search(
-                provider, outcome, keyword, from, to, page, size);
-        return new ExternalAuthorizationPageResponse(
-                result.items(), result.page(), result.size(), result.total());
+        return authorizations.search(provider, outcome, keyword, from, to, page, size);
     }
 
     @GetMapping("/authorizations/export")

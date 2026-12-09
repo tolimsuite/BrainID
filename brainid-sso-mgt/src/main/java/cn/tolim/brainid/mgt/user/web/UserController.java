@@ -9,7 +9,9 @@ import java.time.format.DateTimeFormatter;
 import java.util.List;
 
 import cn.tolim.brainid.communal.core.contract.ApiVersion;
+import cn.tolim.brainid.communal.core.page.PageResult;
 import cn.tolim.brainid.core.security.access.SecurityAccess;
+import cn.tolim.brainid.mgt.common.web.LongIdsRequest;
 import cn.tolim.brainid.mgt.user.service.UserAdminService;
 import cn.tolim.brainid.mgt.user.service.UserAdminService.UserListQuery;
 import jakarta.servlet.http.HttpServletResponse;
@@ -40,7 +42,7 @@ public final class UserController {
     }
 
     @GetMapping
-    public UserPageResponse list(
+    public PageResult<UserSummary> list(
             @RequestParam(name = "id", required = false) String id,
             @RequestParam(name = "name", required = false) String name,
             @RequestParam(name = "phone", required = false) String phone,
@@ -58,7 +60,7 @@ public final class UserController {
     }
 
     @GetMapping("/recycle-bin")
-    public UserPageResponse recycleBin(
+    public PageResult<UserSummary> recycleBin(
             @RequestParam(name = "id", required = false) String id,
             @RequestParam(name = "name", required = false) String name,
             @RequestParam(name = "phone", required = false) String phone,
@@ -114,13 +116,13 @@ public final class UserController {
     }
 
     @PostMapping("/batch-delete")
-    public UserDeleteResult batchDelete(@Valid @RequestBody UserIdsRequest request) {
+    public UserDeleteResult batchDelete(@Valid @RequestBody LongIdsRequest request) {
         access.requireLoginId();
         return users.delete(request.ids());
     }
 
     @PostMapping("/logout-sessions")
-    public UserSessionsLogoutResult logoutSessions(@Valid @RequestBody UserIdsRequest request) {
+    public UserSessionsLogoutResult logoutSessions(@Valid @RequestBody LongIdsRequest request) {
         access.requireLoginId();
         return users.logoutSessions(request.ids());
     }
@@ -138,7 +140,7 @@ public final class UserController {
     }
 
     @PostMapping("/batch-restore")
-    public UserDeleteResult batchRestore(@Valid @RequestBody UserIdsRequest request) {
+    public UserDeleteResult batchRestore(@Valid @RequestBody LongIdsRequest request) {
         access.requireLoginId();
         return users.restore(request.ids());
     }
@@ -150,7 +152,7 @@ public final class UserController {
     }
 
     @PostMapping("/batch-purge")
-    public UserDeleteResult batchPurge(@Valid @RequestBody UserIdsRequest request) {
+    public UserDeleteResult batchPurge(@Valid @RequestBody LongIdsRequest request) {
         access.requireLoginId();
         return users.purge(request.ids());
     }
