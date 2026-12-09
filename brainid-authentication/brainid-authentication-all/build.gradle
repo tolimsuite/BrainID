@@ -1,0 +1,11 @@
+plugins {
+    id 'java-library'
+}
+
+dependencies {
+    api project(':brainid-authentication:brainid-authentication-core')
+    api project(':brainid-authentication:brainid-authentication-dingtalk')
+    api project(':brainid-authentication:brainid-authentication-feishu')
+    api project(':brainid-authentication:brainid-authentication-mail')
+    api project(':brainid-authentication:brainid-authentication-sms')
+}

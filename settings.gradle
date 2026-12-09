@@ -1,0 +1,44 @@
+rootProject.name = 'BrainID'
+
+dependencyResolutionManagement {
+    repositoriesMode = org.gradle.api.initialization.resolve.RepositoriesMode.FAIL_ON_PROJECT_REPOS
+    repositories {
+        mavenCentral()
+    }
+}
+
+include 'brainid-application:brainid-application-all'
+include 'brainid-application:brainid-application-core'
+include 'brainid-application:brainid-application-form'
+include 'brainid-application:brainid-application-jwt'
+include 'brainid-application:brainid-application-oidc'
+
+include 'brainid-audit'
+
+include 'brainid-authentication:brainid-authentication-all'
+include 'brainid-authentication:brainid-authentication-core'
+include 'brainid-authentication:brainid-authentication-dingtalk'
+include 'brainid-authentication:brainid-authentication-feishu'
+include 'brainid-authentication:brainid-authentication-mail'
+include 'brainid-authentication:brainid-authentication-sms'
+
+include 'brainid-communal'
+include 'brainid-core'
+
+include 'brainid-identity-source:brainid-identity-source-all'
+include 'brainid-identity-source:brainid-identity-source-core'
+include 'brainid-identity-source:brainid-identity-source-dingtalk'
+include 'brainid-identity-source:brainid-identity-source-feishu'
+
+include 'brainid-mgt'
+include 'brainid-open-api'
+include 'brainid-portal'
+
+include 'brainid-protocol:brainid-protocol-all'
+include 'brainid-protocol:brainid-protocol-core'
+include 'brainid-protocol:brainid-protocol-form'
+include 'brainid-protocol:brainid-protocol-jwt'
+include 'brainid-protocol:brainid-protocol-oidc'
+
+include 'brainid-synchronizer'
+include 'brainid-support'
