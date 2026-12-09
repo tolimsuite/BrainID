@@ -130,7 +130,6 @@ export const mgtNavGroups: MgtNavGroup[] = [
     labelKey: "console.nav.groups.oauth2",
     items: [
       navItem("oauthApps", CodeIcon, "/oauth2/apps"),
-      navItem("oauthPermissions", Key01Icon, "/oauth2/permissions"),
       navItem("oauthAuthorizations", Certificate01Icon, "/oauth2/authorizations"),
       navItem("oauthAudit", Audit01Icon, "/oauth2/audit")
     ]
