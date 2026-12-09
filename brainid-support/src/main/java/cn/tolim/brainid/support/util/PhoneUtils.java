@@ -1,0 +1,27 @@
+package cn.tolim.brainid.support.util;
+
+import cn.tolim.brainid.support.exception.BrainIdException;
+import com.google.i18n.phonenumbers.NumberParseException;
+import com.google.i18n.phonenumbers.PhoneNumberUtil;
+import com.google.i18n.phonenumbers.Phonenumber;
+
+public class PhoneUtils {
+
+  public static String getPhoneAreaCode(String phone) {
+    Phonenumber.PhoneNumber phoneNumber = parsePhone(phone);
+    return String.valueOf(phoneNumber.getCountryCode());
+  }
+
+  public static String getPhoneNumber(String phone) {
+    Phonenumber.PhoneNumber phoneNumber = parsePhone(phone);
+    return String.valueOf(phoneNumber.getNationalNumber());
+  }
+
+  public static Phonenumber.PhoneNumber parsePhone(String phone) {
+    try {
+      return PhoneNumberUtil.getInstance().parse(phone, "CN");
+    } catch (NumberParseException e) {
+      throw new BrainIdException("Failed to parse phone number", e);
+    }
+  }
+}

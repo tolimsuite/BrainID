@@ -1,3 +1,79 @@
 plugins {
     id 'java-library'
 }
+
+java {
+    toolchain {
+        languageVersion = JavaLanguageVersion.of(25)
+    }
+}
+
+dependencies {
+    api platform(libs.spring.boot.dependencies)
+    api platform(libs.spring.cloud.dependencies)
+
+    api libs.spring.boot.starter
+    api libs.spring.boot.starter.webmvc
+    api libs.spring.boot.starter.validation
+    api libs.spring.boot.starter.data.jpa
+    api libs.spring.boot.starter.security
+    api libs.spring.boot.starter.aspectj
+    implementation libs.spring.boot.cache
+    api libs.spring.boot.starter.data.redis
+    api libs.spring.cloud.context
+    api libs.springdoc.openapi.starter.webmvc.ui
+
+    api(libs.querydsl.jpa) {
+        artifact {
+            classifier = 'jakarta'
+        }
+    }
+    annotationProcessor(libs.querydsl.apt) {
+        artifact {
+            classifier = 'jakarta'
+        }
+    }
+    annotationProcessor libs.jakarta.persistence.api
+
+    api libs.jackson.databind
+    api libs.slf4j.api
+    compileOnly platform(libs.spring.boot.dependencies)
+    compileOnly libs.lombok
+    annotationProcessor platform(libs.spring.boot.dependencies)
+    annotationProcessor libs.lombok
+
+    api libs.easyexcel
+    api libs.poi
+    api libs.guava
+    api libs.commons.lang3
+    api libs.commons.collections4
+    api libs.commons.compress
+    api libs.commons.text
+    api libs.commons.codec
+    api libs.commons.io
+    api libs.httpclient
+    api libs.okhttp
+    api libs.zxing.core
+    api libs.zxing.javase
+    api libs.pinyin4j
+    api libs.libphonenumber
+    api libs.browscap.java
+
+    testImplementation libs.spring.boot.starter.test
+    testImplementation libs.junit.jupiter
+    testImplementation libs.assertj.core
+    testImplementation libs.mockito.core
+    testCompileOnly platform(libs.spring.boot.dependencies)
+    testCompileOnly libs.lombok
+    testAnnotationProcessor platform(libs.spring.boot.dependencies)
+    testAnnotationProcessor libs.lombok
+    testRuntimeOnly libs.junit.platform.launcher
+}
+
+tasks.withType(JavaCompile).configureEach {
+    options.encoding = 'UTF-8'
+}
+
+tasks.withType(Test).configureEach {
+    useJUnitPlatform()
+}
