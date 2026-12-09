@@ -13,7 +13,6 @@ import cn.tolim.brainid.openapi.pojo.save.UserCreateParam;
 import cn.tolim.brainid.openapi.pojo.update.UserUpdateParam;
 import cn.tolim.brainid.openapi.service.UserService;
 import cn.tolim.brainid.support.lock.Lock;
-import cn.tolim.brainid.support.preview.Preview;
 import cn.tolim.brainid.support.repository.page.domain.Page;
 import cn.tolim.brainid.support.repository.page.domain.PageModel;
 import io.swagger.v3.oas.annotations.Operation;
@@ -55,7 +54,6 @@ public class UserController {
   }
 
   @Lock
-  @Preview
   @Operation(summary = "Create user")
   @Audit(type = EventType.CREATE_USER)
   @PostMapping(value = "/create")
@@ -65,7 +63,6 @@ public class UserController {
   }
 
   @Lock
-  @Preview
   @Operation(summary = "Update user")
   @Audit(type = EventType.UPDATE_USER)
   @PutMapping(value = "/update")
@@ -75,7 +72,6 @@ public class UserController {
   }
 
   @Lock
-  @Preview
   @Operation(summary = "Delete user")
   @Audit(type = EventType.DELETE_USER)
   @DeleteMapping(value = "/delete/{id}")
@@ -93,7 +89,6 @@ public class UserController {
   }
 
   @Lock
-  @Preview
   @Operation(summary = "Disable user")
   @Audit(type = EventType.DISABLE_USER)
   @PutMapping(value = "/disable/{id}")

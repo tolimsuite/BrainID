@@ -18,7 +18,6 @@ import cn.tolim.brainid.mgt.pojo.save.identitysource.IdentitySourceCreateResult;
 import cn.tolim.brainid.mgt.pojo.update.identity.IdentitySourceUpdateParam;
 import cn.tolim.brainid.mgt.service.identitysource.IdentitySourceService;
 import cn.tolim.brainid.support.lock.Lock;
-import cn.tolim.brainid.support.preview.Preview;
 import cn.tolim.brainid.support.repository.page.domain.Page;
 import cn.tolim.brainid.support.repository.page.domain.PageModel;
 import cn.tolim.brainid.support.result.ApiRestResult;
@@ -51,7 +50,6 @@ public class IdentitySourceController {
   }
 
   @Lock
-  @Preview
   @Operation(summary = "Create identity source")
   @Audit(type = EventType.CREATE_IDENTITY_RESOURCE)
   @PostMapping(value = "/create")
@@ -67,7 +65,6 @@ public class IdentitySourceController {
   }
 
   @Lock
-  @Preview
   @Operation(summary = "Update identity source")
   @Audit(type = EventType.UPDATE_IDENTITY_RESOURCE)
   @PutMapping(value = "/update")
@@ -84,7 +81,6 @@ public class IdentitySourceController {
   }
 
   @Lock
-  @Preview
   @Operation(summary = "Save Identity source configuration")
   @PutMapping(value = "/save/config")
   @PreAuthorize(
@@ -129,7 +125,6 @@ public class IdentitySourceController {
   }
 
   @Lock
-  @Preview
   @Operation(summary = "Enable identity source")
   @Audit(type = EventType.ENABLE_IDENTITY_RESOURCE)
   @PutMapping(value = "/enable/{id}")
@@ -145,7 +140,6 @@ public class IdentitySourceController {
   }
 
   @Lock
-  @Preview
   @Operation(summary = "Disable identity source")
   @Audit(type = EventType.DISABLE_IDENTITY_RESOURCE)
   @PutMapping(value = "/disable/{id}")
@@ -161,7 +155,6 @@ public class IdentitySourceController {
   }
 
   @Lock
-  @Preview
   @Operation(summary = "Delete identity source")
   @Audit(type = EventType.DELETE_IDENTITY_RESOURCE)
   @DeleteMapping(value = "/delete/{id}")

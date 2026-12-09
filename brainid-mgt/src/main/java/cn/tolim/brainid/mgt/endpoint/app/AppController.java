@@ -13,7 +13,6 @@ import cn.tolim.brainid.mgt.pojo.update.app.AppSaveConfigParam;
 import cn.tolim.brainid.mgt.pojo.update.app.AppUpdateParam;
 import cn.tolim.brainid.mgt.service.app.AppService;
 import cn.tolim.brainid.support.lock.Lock;
-import cn.tolim.brainid.support.preview.Preview;
 import cn.tolim.brainid.support.repository.page.domain.Page;
 import cn.tolim.brainid.support.repository.page.domain.PageModel;
 import cn.tolim.brainid.support.result.ApiRestResult;
@@ -45,7 +44,6 @@ public class AppController {
   }
 
   @Lock
-  @Preview
   @Operation(summary = "Create app")
   @Audit(type = EventType.ADD_APP)
   @PostMapping(value = "/create")
@@ -58,7 +56,6 @@ public class AppController {
   }
 
   @Lock
-  @Preview
   @Operation(summary = "Update app")
   @Audit(type = EventType.UPDATE_APP)
   @PutMapping(value = "/update")
@@ -71,7 +68,6 @@ public class AppController {
   }
 
   @Lock
-  @Preview
   @Operation(summary = "Save app configuration")
   @Audit(type = EventType.UPDATE_APP)
   @PutMapping(value = "/save/config")
@@ -95,7 +91,6 @@ public class AppController {
   }
 
   @Lock
-  @Preview
   @Operation(summary = "Delete app")
   @Audit(type = EventType.DELETE_APP)
   @DeleteMapping(value = "/delete/{id}")
@@ -119,7 +114,6 @@ public class AppController {
   }
 
   @Lock
-  @Preview
   @Operation(summary = "Enable app")
   @Audit(type = EventType.ENABLE_APP)
   @PutMapping(value = "/enable/{id}")
@@ -133,7 +127,6 @@ public class AppController {
   }
 
   @Lock
-  @Preview
   @Operation(summary = "Disable app")
   @Audit(type = EventType.DISABLE_APP)
   @PutMapping(value = "/disable/{id}")

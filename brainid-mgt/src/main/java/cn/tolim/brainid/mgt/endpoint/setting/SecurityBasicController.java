@@ -8,7 +8,6 @@ import cn.tolim.brainid.mgt.pojo.result.setting.SecurityBasicConfigResult;
 import cn.tolim.brainid.mgt.pojo.save.setting.SecurityBasicSaveParam;
 import cn.tolim.brainid.mgt.service.setting.SecuritySettingService;
 import cn.tolim.brainid.support.lock.Lock;
-import cn.tolim.brainid.support.preview.Preview;
 import cn.tolim.brainid.support.result.ApiRestResult;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
@@ -37,7 +36,6 @@ public class SecurityBasicController {
   }
 
   @Lock
-  @Preview
   @Operation(summary = "Save basic configuration")
   @Audit(type = EventType.SAVE_LOGIN_SECURITY_BASIC_SETTINGS)
   @PostMapping(value = "/basic/save")

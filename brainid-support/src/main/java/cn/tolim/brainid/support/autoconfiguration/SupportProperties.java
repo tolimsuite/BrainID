@@ -12,8 +12,6 @@ public class SupportProperties {
 
   @NestedConfigurationProperty private Server server = new Server();
 
-  @NestedConfigurationProperty private Demo demo = new Demo();
-
   @NestedConfigurationProperty private Security security = new Security();
 
   @Data
@@ -21,11 +19,6 @@ public class SupportProperties {
     private String mgtPublicBaseUrl;
     private String portalPublicBaseUrl;
     private String openApiPublicBaseUrl;
-  }
-
-  @Data
-  public static class Demo {
-    private Boolean open = Boolean.FALSE;
   }
 
   @Data

@@ -12,7 +12,6 @@ import cn.tolim.brainid.mgt.pojo.result.setting.EmailProviderConfigResult;
 import cn.tolim.brainid.mgt.pojo.save.setting.MailProviderSaveParam;
 import cn.tolim.brainid.mgt.service.setting.MessageSettingService;
 import cn.tolim.brainid.support.lock.Lock;
-import cn.tolim.brainid.support.preview.Preview;
 import cn.tolim.brainid.support.result.ApiRestResult;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
@@ -31,7 +30,6 @@ import org.springframework.web.bind.annotation.*;
 public class MailProviderController {
 
   @Lock
-  @Preview
   @Validated
   @Operation(summary = "Save mail provider configuration")
   @Audit(type = EventType.SAVE_MAIL_SERVICE)
@@ -56,7 +54,6 @@ public class MailProviderController {
   }
 
   @Lock
-  @Preview
   @Validated
   @Operation(summary = "Disable mail provider")
   @Audit(type = EventType.OFF_MAIL_SERVICE)
@@ -71,7 +68,6 @@ public class MailProviderController {
   }
 
   @Lock
-  @Preview
   @Operation(summary = "Send test email")
   @GetMapping(value = "/test")
   @PreAuthorize(

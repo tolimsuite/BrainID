@@ -10,7 +10,6 @@ import cn.tolim.brainid.mgt.pojo.result.setting.EmailTemplateResult;
 import cn.tolim.brainid.mgt.pojo.save.setting.EmailCustomTemplateSaveParam;
 import cn.tolim.brainid.mgt.service.setting.MailTemplateService;
 import cn.tolim.brainid.support.lock.Lock;
-import cn.tolim.brainid.support.preview.Preview;
 import cn.tolim.brainid.support.result.ApiRestResult;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
@@ -57,7 +56,6 @@ public class MailTemplateController {
   }
 
   @Lock
-  @Preview
   @PutMapping(value = "/save_custom/{type}")
   @Audit(type = EventType.SAVE_MAIL_TEMPLATE)
   @Operation(summary = "Save Email template")
@@ -75,7 +73,6 @@ public class MailTemplateController {
   }
 
   @Lock
-  @Preview
   @PutMapping(value = "/disable_custom/{type}")
   @Operation(summary = "Disable custom email template")
   @PreAuthorize(

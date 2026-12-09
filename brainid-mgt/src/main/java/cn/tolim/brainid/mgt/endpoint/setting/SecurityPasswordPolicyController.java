@@ -9,7 +9,6 @@ import cn.tolim.brainid.mgt.pojo.result.setting.WeakPasswordLibListResult;
 import cn.tolim.brainid.mgt.pojo.save.setting.PasswordPolicySaveParam;
 import cn.tolim.brainid.mgt.service.setting.PasswordPolicyService;
 import cn.tolim.brainid.support.lock.Lock;
-import cn.tolim.brainid.support.preview.Preview;
 import cn.tolim.brainid.support.result.ApiRestResult;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
@@ -41,7 +40,6 @@ public class SecurityPasswordPolicyController {
   }
 
   @Lock
-  @Preview
   @PostMapping(value = "/save")
   @Audit(type = EventType.SAVE_PASSWORD_POLICY)
   @Operation(summary = "Save password policy")

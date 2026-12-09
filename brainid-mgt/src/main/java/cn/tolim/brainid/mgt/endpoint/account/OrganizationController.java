@@ -8,7 +8,6 @@ import cn.tolim.brainid.mgt.pojo.save.account.OrganizationCreateParam;
 import cn.tolim.brainid.mgt.pojo.update.account.OrganizationUpdateParam;
 import cn.tolim.brainid.mgt.service.account.OrganizationService;
 import cn.tolim.brainid.support.lock.Lock;
-import cn.tolim.brainid.support.preview.Preview;
 import cn.tolim.brainid.support.result.ApiRestResult;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
@@ -28,7 +27,6 @@ import org.springframework.web.bind.annotation.*;
 public class OrganizationController {
 
   @Lock
-  @Preview
   @PostMapping(value = "/create")
   @Audit(type = EventType.CREATE_ORG)
   @Operation(summary = "Create organization")
@@ -42,7 +40,6 @@ public class OrganizationController {
   }
 
   @Lock
-  @Preview
   @Operation(summary = "Update organization")
   @Audit(type = EventType.UPDATE_ORG)
   @PutMapping(value = "/update")
@@ -56,7 +53,6 @@ public class OrganizationController {
   }
 
   @Lock
-  @Preview
   @Operation(summary = "Delete organization")
   @Audit(type = EventType.DELETE_ORG)
   @DeleteMapping(value = "/delete/{id}")
@@ -69,7 +65,6 @@ public class OrganizationController {
   }
 
   @Lock
-  @Preview
   @Operation(summary = "Enable organization")
   @PutMapping(value = "/enable/{id}")
   @PreAuthorize(
@@ -83,7 +78,6 @@ public class OrganizationController {
   }
 
   @Lock
-  @Preview
   @Operation(summary = "Disable organization")
   @PutMapping(value = "/disable/{id}")
   @PreAuthorize(
@@ -97,7 +91,6 @@ public class OrganizationController {
   }
 
   @Lock
-  @Preview
   @Operation(summary = "Move organization")
   @Audit(type = EventType.MOVE_ORGANIZATION)
   @PutMapping(value = "/move")

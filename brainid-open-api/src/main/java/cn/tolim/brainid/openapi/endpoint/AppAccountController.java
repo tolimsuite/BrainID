@@ -10,7 +10,6 @@ import cn.tolim.brainid.openapi.pojo.result.AppAccountListResult;
 import cn.tolim.brainid.openapi.pojo.save.AppAccountCreateParam;
 import cn.tolim.brainid.openapi.service.AppAccountService;
 import cn.tolim.brainid.support.lock.Lock;
-import cn.tolim.brainid.support.preview.Preview;
 import cn.tolim.brainid.support.repository.page.domain.Page;
 import cn.tolim.brainid.support.repository.page.domain.PageModel;
 import io.swagger.v3.oas.annotations.Operation;
@@ -35,7 +34,6 @@ public class AppAccountController {
   }
 
   @Lock
-  @Preview
   @PostMapping(value = "/create")
   @Audit(type = EventType.ADD_APP_ACCOUNT)
   @Operation(summary = "Create app account")
@@ -46,7 +44,6 @@ public class AppAccountController {
   }
 
   @Lock
-  @Preview
   @Operation(summary = "Delete app account")
   @Audit(type = EventType.DELETE_APP_ACCOUNT)
   @DeleteMapping(value = "/delete/{id}")

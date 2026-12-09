@@ -10,7 +10,6 @@ import cn.tolim.brainid.mgt.pojo.result.identitysource.IdentitySourceSyncHistory
 import cn.tolim.brainid.mgt.pojo.result.identitysource.IdentitySourceSyncRecordListResult;
 import cn.tolim.brainid.mgt.service.identitysource.IdentitySourceSyncService;
 import cn.tolim.brainid.support.lock.Lock;
-import cn.tolim.brainid.support.preview.Preview;
 import cn.tolim.brainid.support.repository.page.domain.Page;
 import cn.tolim.brainid.support.repository.page.domain.PageModel;
 import cn.tolim.brainid.support.result.ApiRestResult;
@@ -30,7 +29,6 @@ import org.springframework.web.bind.annotation.*;
 public class IdentitySourceSyncController {
 
   @Lock
-  @Preview
   @Operation(summary = "Execute Identity source synchronization")
   @Audit(type = EventType.IDENTITY_RESOURCE_SYNC)
   @PostMapping(value = "/execute/{id}")

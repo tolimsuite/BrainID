@@ -12,7 +12,6 @@ import cn.tolim.brainid.mgt.service.setting.GeoLocationSettingService;
 import cn.tolim.brainid.support.context.ApplicationContextHelp;
 import cn.tolim.brainid.support.geo.GeoLocation;
 import cn.tolim.brainid.support.lock.Lock;
-import cn.tolim.brainid.support.preview.Preview;
 import cn.tolim.brainid.support.result.ApiRestResult;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.Parameter;
@@ -43,7 +42,6 @@ public class GeoIpLibraryController {
   }
 
   @Lock
-  @Preview
   @Operation(summary = "Save geolocation configuration")
   @Audit(type = EventType.SAVE_GEO_LOCATION_SERVICE)
   @PostMapping("save")
@@ -59,7 +57,6 @@ public class GeoIpLibraryController {
   }
 
   @Lock
-  @Preview
   @Operation(summary = "Disable geolocation service")
   @Audit(type = EventType.OFF_GEO_LOCATION_SERVICE)
   @PutMapping("/disable")

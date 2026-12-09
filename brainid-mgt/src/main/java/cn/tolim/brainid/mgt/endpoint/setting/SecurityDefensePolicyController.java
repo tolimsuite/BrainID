@@ -8,7 +8,6 @@ import cn.tolim.brainid.mgt.pojo.result.setting.SecurityDefensePolicyConfigResul
 import cn.tolim.brainid.mgt.pojo.save.setting.SecurityDefensePolicyParam;
 import cn.tolim.brainid.mgt.service.setting.SecurityDefensePolicyService;
 import cn.tolim.brainid.support.lock.Lock;
-import cn.tolim.brainid.support.preview.Preview;
 import cn.tolim.brainid.support.result.ApiRestResult;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
@@ -28,7 +27,6 @@ import org.springframework.web.bind.annotation.*;
 public class SecurityDefensePolicyController {
 
   @Lock
-  @Preview
   @Operation(summary = "Save security defense policy")
   @Audit(type = EventType.SAVE_SECURITY_POLICY_SETTINGS)
   @PostMapping(value = "/save")

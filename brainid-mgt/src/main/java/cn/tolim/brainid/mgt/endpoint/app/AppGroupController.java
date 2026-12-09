@@ -13,7 +13,6 @@ import cn.tolim.brainid.mgt.pojo.save.app.AppGroupCreateParam;
 import cn.tolim.brainid.mgt.pojo.update.app.AppGroupUpdateParam;
 import cn.tolim.brainid.mgt.service.app.AppGroupService;
 import cn.tolim.brainid.support.lock.Lock;
-import cn.tolim.brainid.support.preview.Preview;
 import cn.tolim.brainid.support.repository.page.domain.Page;
 import cn.tolim.brainid.support.repository.page.domain.PageModel;
 import cn.tolim.brainid.support.result.ApiRestResult;
@@ -48,7 +47,6 @@ public class AppGroupController {
   }
 
   @Lock
-  @Preview
   @Operation(summary = "Create App group")
   @Audit(type = EventType.ADD_APP_GROUP)
   @PostMapping(value = "/create")
@@ -61,7 +59,6 @@ public class AppGroupController {
   }
 
   @Lock
-  @Preview
   @Operation(summary = "Update App group")
   @Audit(type = EventType.UPDATE_APP_GROUP)
   @PutMapping(value = "/update")
@@ -74,7 +71,6 @@ public class AppGroupController {
   }
 
   @Lock
-  @Preview
   @Operation(summary = "Delete App group")
   @Audit(type = EventType.DELETE_APP_GROUP)
   @DeleteMapping(value = "/delete/{id}")
@@ -98,7 +94,6 @@ public class AppGroupController {
   }
 
   @Lock
-  @Preview
   @Operation(summary = "Remove app group association")
   @Audit(type = EventType.REMOVE_APP_GROUP_ASSOCIATION)
   @DeleteMapping(value = "/remove_association/{id}")

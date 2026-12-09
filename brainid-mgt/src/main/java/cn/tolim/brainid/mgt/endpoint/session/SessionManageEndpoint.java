@@ -13,7 +13,6 @@ import cn.tolim.brainid.core.security.session.Session;
 import cn.tolim.brainid.support.context.ApplicationContextHelp;
 import cn.tolim.brainid.support.geo.GeoLocation;
 import cn.tolim.brainid.support.lock.Lock;
-import cn.tolim.brainid.support.preview.Preview;
 import cn.tolim.brainid.support.result.ApiRestResult;
 import cn.tolim.brainid.support.util.HttpResponseUtils;
 import cn.tolim.brainid.support.web.useragent.UserAgent;
@@ -81,7 +80,6 @@ public class SessionManageEndpoint {
   }
 
   @Lock
-  @Preview
   @Operation(summary = "Terminate sessions")
   @Audit(type = EventType.DOWN_LINE_SESSION)
   @PreAuthorize(

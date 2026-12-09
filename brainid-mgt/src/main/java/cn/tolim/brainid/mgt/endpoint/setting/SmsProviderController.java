@@ -14,7 +14,6 @@ import cn.tolim.brainid.mgt.pojo.result.setting.SmsProviderConfigResult;
 import cn.tolim.brainid.mgt.pojo.save.setting.SmsProviderSaveParam;
 import cn.tolim.brainid.mgt.service.setting.MessageSettingService;
 import cn.tolim.brainid.support.lock.Lock;
-import cn.tolim.brainid.support.preview.Preview;
 import cn.tolim.brainid.support.result.ApiRestResult;
 import cn.tolim.brainid.support.security.password.PasswordGenerator;
 import io.swagger.v3.oas.annotations.Operation;
@@ -33,7 +32,6 @@ import org.springframework.web.bind.annotation.*;
 public class SmsProviderController {
 
   @Lock
-  @Preview
   @Validated
   @Operation(summary = "Disable SMS provider")
   @Audit(type = EventType.OFF_SMS_SERVICE)
@@ -48,7 +46,6 @@ public class SmsProviderController {
   }
 
   @Lock
-  @Preview
   @Validated
   @Operation(summary = "Save SMS provider configuration")
   @Audit(type = EventType.SAVE_SMS_SERVICE)
@@ -74,7 +71,6 @@ public class SmsProviderController {
   }
 
   @Lock
-  @Preview
   @Operation(summary = "Send test SMS")
   @GetMapping(value = "/test")
   @PreAuthorize(
