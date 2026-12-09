@@ -15,4 +15,6 @@ public @interface Lock {
   TimeUnit unit() default TimeUnit.SECONDS;
 
   String spEL() default "";
+
+  boolean throwException() default true;
 }

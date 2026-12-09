@@ -1,0 +1,33 @@
+package cn.tolim.brainid.support.security.password.validator;
+
+import cn.tolim.brainid.support.security.password.PasswordValidator;
+import cn.tolim.brainid.support.security.password.exception.PasswordInvalidException;
+import org.passay.EnglishSequenceData;
+import org.passay.IllegalSequenceRule;
+import org.passay.PasswordData;
+import org.passay.RuleResult;
+
+public final class PasswordIllegalSequenceValidator implements PasswordValidator {
+
+  private final boolean enabled;
+
+  public PasswordIllegalSequenceValidator(Boolean enabled) {
+    this.enabled = Boolean.TRUE.equals(enabled);
+  }
+
+  @Override
+  public void validate(String password) {
+    if (!enabled) {
+      return;
+    }
+    org.passay.PasswordValidator validator =
+        new org.passay.PasswordValidator(
+            new IllegalSequenceRule(EnglishSequenceData.Alphabetical),
+            new IllegalSequenceRule(EnglishSequenceData.Numerical),
+            new IllegalSequenceRule(EnglishSequenceData.USQwerty));
+    RuleResult result = validator.validate(new PasswordData(password));
+    if (!result.isValid()) {
+      throw new PasswordInvalidException("Password contains an illegal character sequence");
+    }
+  }
+}
