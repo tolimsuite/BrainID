@@ -17,6 +17,7 @@ dependencies {
     api libs.spring.boot.starter.validation
     api libs.spring.boot.starter.data.jpa
     api libs.spring.boot.starter.security
+    api libs.spring.security.oauth2.core
     api libs.spring.boot.starter.aspectj
     implementation libs.spring.boot.cache
     api libs.spring.boot.starter.data.redis
