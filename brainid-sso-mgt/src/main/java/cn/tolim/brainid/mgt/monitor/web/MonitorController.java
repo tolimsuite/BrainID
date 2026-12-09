@@ -158,12 +158,14 @@ public final class MonitorController {
             @RequestParam(name = "to", required = false)
             @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate to,
             @RequestParam(name = "status", required = false) Integer status,
+            @RequestParam(name = "statusMin", required = false) Integer statusMin,
+            @RequestParam(name = "statusMax", required = false) Integer statusMax,
             @RequestParam(name = "sort", defaultValue = "default") String sort,
             @RequestParam(name = "page", defaultValue = "1") int page,
             @RequestParam(name = "size", defaultValue = "20") int size) {
         access.requireLoginId();
         PageResult<ApiRequestLogItem> result = apiRequests.search(
-                logQuery(requestId, ip, path, token, userId, adminId, from, to, status),
+                logQuery(requestId, ip, path, token, userId, adminId, from, to, status, statusMin, statusMax),
                 logSort(sort),
                 pageQuery(page, size));
         return new ApiRequestLogPageResponse(result.items(), result.page(), result.size(), result.total());
@@ -180,7 +182,8 @@ public final class MonitorController {
         access.requireLoginId();
         ApiRequestLogQuery filter = logQuery(
                 request.requestId(), request.ip(), request.path(), request.token(),
-                request.userId(), request.adminId(), request.from(), request.to(), request.status());
+                request.userId(), request.adminId(), request.from(), request.to(), request.status(),
+                null, null);
         if (!hasFilter(filter)) {
             throw new ValidationException(WebErrorCodes.INVALID_REQUEST, "at least one filter is required");
         }
@@ -200,9 +203,12 @@ public final class MonitorController {
             @RequestParam(name = "to", required = false)
             @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate to,
             @RequestParam(name = "status", required = false) Integer status,
+            @RequestParam(name = "statusMin", required = false) Integer statusMin,
+            @RequestParam(name = "statusMax", required = false) Integer statusMax,
             HttpServletResponse response) throws IOException {
         access.requireLoginId();
-        ApiRequestLogQuery filter = logQuery(requestId, ip, path, token, userId, adminId, from, to, status);
+        ApiRequestLogQuery filter = logQuery(
+                requestId, ip, path, token, userId, adminId, from, to, status, statusMin, statusMax);
         String filename = "api-requests-" + DateTimeFormatter.ofPattern("yyyyMMddHHmmss")
                 .withZone(ZoneId.systemDefault())
                 .format(Instant.now()) + ".csv";
@@ -216,7 +222,8 @@ public final class MonitorController {
 
     private static ApiRequestLogQuery logQuery(
             String requestId, String ip, String path, String token, String userId,
-            String adminId, LocalDate from, LocalDate to, Integer status) {
+            String adminId, LocalDate from, LocalDate to, Integer status,
+            Integer statusMin, Integer statusMax) {
         Long parsedRequestId = parseRequestId(requestId);
         requireMaxLength("ip", ip, 64);
         requireMaxLength("path", path, 512);
@@ -229,8 +236,17 @@ public final class MonitorController {
         if (status != null && (status < 100 || status > 599)) {
             throw new ValidationException(WebErrorCodes.INVALID_REQUEST, "status must be an HTTP status code");
         }
+        if (statusMin != null && (statusMin < 100 || statusMin > 599)) {
+            throw new ValidationException(WebErrorCodes.INVALID_REQUEST, "statusMin must be an HTTP status code");
+        }
+        if (statusMax != null && (statusMax < 100 || statusMax > 599)) {
+            throw new ValidationException(WebErrorCodes.INVALID_REQUEST, "statusMax must be an HTTP status code");
+        }
+        if (statusMin != null && statusMax != null && statusMin > statusMax) {
+            throw new ValidationException(WebErrorCodes.INVALID_REQUEST, "statusMin must not exceed statusMax");
+        }
         return new ApiRequestLogQuery(parsedRequestId, text(ip), text(path), text(token),
-                text(userId), text(adminId), from, to, status);
+                text(userId), text(adminId), from, to, status, statusMin, statusMax);
     }
 
     private static Long parseRequestId(String value) {

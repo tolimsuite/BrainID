@@ -58,6 +58,11 @@ class AuditRetentionServiceTest {
         }
 
         @Override
+        public long count(AuditQuery query) {
+            throw new UnsupportedOperationException("count");
+        }
+
+        @Override
         public int purgeBefore(Instant cutoff) {
             lastCutoff = cutoff;
             return purged;

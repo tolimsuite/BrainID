@@ -10,6 +10,7 @@ import cn.tolim.brainid.mgt.integration.service.HttpPlatformIntegrationTester;
 import cn.tolim.brainid.mgt.integration.service.PlatformIntegrationService;
 import cn.tolim.brainid.mgt.integration.service.PlatformIntegrationTester;
 import cn.tolim.brainid.mgt.integration.service.PlatformLoginSettingsService;
+import cn.tolim.brainid.mgt.log.service.SyncLogService;
 import org.mybatis.spring.annotation.MapperScan;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
@@ -38,7 +39,8 @@ public class IntegrationConfiguration {
             CryptoFacade crypto,
             PlatformIntegrationTester tester,
             Clock clock,
-            AuditRecorder audit) {
-        return new PlatformIntegrationService(mapper, crypto, tester, clock, audit);
+            AuditRecorder audit,
+            SyncLogService syncLogs) {
+        return new PlatformIntegrationService(mapper, crypto, tester, clock, audit, syncLogs);
     }
 }

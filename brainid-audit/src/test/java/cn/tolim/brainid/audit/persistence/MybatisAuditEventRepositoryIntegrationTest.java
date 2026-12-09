@@ -163,6 +163,39 @@ class MybatisAuditEventRepositoryIntegrationTest {
     }
 
     @Test
+    void searchesAcrossEventCodesAndKeywordAndCountsMatches() {
+        recorder.record(AuditEventCodes.LOGIN_SUCCEEDED, AuditOutcome.SUCCESS,
+                "account", "42", Map.of("method", "password"));
+        recorder.record(AuditEventCodes.LOGIN_FAILED, AuditOutcome.FAILURE,
+                "account", "7", Map.of("reason", "BAD_CREDENTIALS"));
+        recorder.record(AuditEventCodes.PERMISSION_CHANGED, AuditOutcome.SUCCESS,
+                "account", "42", Map.of());
+
+        AuditQuery byCodes = new AuditQuery(null, null, null, null, null, 10, null,
+                List.of(AuditEventCodes.LOGIN_SUCCEEDED, AuditEventCodes.LOGIN_FAILED), null);
+        assertThat(repository.search(byCodes)).extracting(AuditEvent::eventCode)
+                .containsExactly(AuditEventCodes.LOGIN_FAILED, AuditEventCodes.LOGIN_SUCCEEDED);
+        assertThat(repository.count(byCodes)).isEqualTo(2);
+
+        AuditQuery byKeyword = new AuditQuery(null, null, null, null, null, 10, null,
+                null, "bad_credentials");
+        assertThat(repository.search(byKeyword)).extracting(AuditEvent::eventCode)
+                .containsExactly(AuditEventCodes.LOGIN_FAILED);
+        assertThat(repository.count(byKeyword)).isEqualTo(1);
+
+        AuditQuery byEventCodeKeyword = new AuditQuery(null, null, null, null, null, 10, null,
+                null, "PERMISSION");
+        assertThat(repository.search(byEventCodeKeyword)).extracting(AuditEvent::eventCode)
+                .containsExactly(AuditEventCodes.PERMISSION_CHANGED);
+
+        AuditQuery paged = new AuditQuery(null, null, null, null, null, 1, 1,
+                List.of(AuditEventCodes.LOGIN_SUCCEEDED, AuditEventCodes.LOGIN_FAILED), null);
+        assertThat(repository.search(paged)).extracting(AuditEvent::eventCode)
+                .containsExactly(AuditEventCodes.LOGIN_SUCCEEDED);
+        assertThat(repository.count(paged)).isEqualTo(2);
+    }
+
+    @Test
     void rejectsBlankEventCode() {
         assertThatIllegalArgumentException()
                 .isThrownBy(() -> recorder.record(" ", AuditOutcome.SUCCESS, "account", "42", Map.of()))

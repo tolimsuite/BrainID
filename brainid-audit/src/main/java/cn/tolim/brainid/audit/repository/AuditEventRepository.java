@@ -15,5 +15,7 @@ public interface AuditEventRepository {
 
     List<AuditEvent> search(AuditQuery query);
 
+    long count(AuditQuery query);
+
     int purgeBefore(Instant cutoff);
 }

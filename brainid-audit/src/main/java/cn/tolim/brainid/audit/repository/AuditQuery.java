@@ -1,6 +1,7 @@
 package cn.tolim.brainid.audit.repository;
 
 import java.time.Instant;
+import java.util.List;
 
 import cn.tolim.brainid.audit.event.AuditOutcome;
 
@@ -11,7 +12,9 @@ public record AuditQuery(
         Instant from,
         Instant to,
         int limit,
-        Integer offset) {
+        Integer offset,
+        List<String> eventCodes,
+        String keyword) {
 
     public static final int MIN_LIMIT = 1;
     public static final int MAX_LIMIT = 500;
@@ -27,6 +30,8 @@ public record AuditQuery(
         if (from != null && to != null && from.isAfter(to)) {
             throw new IllegalArgumentException("from must not be after to");
         }
+        eventCodes = eventCodes == null ? null : List.copyOf(eventCodes);
+        keyword = keyword == null || keyword.isBlank() ? null : keyword.strip();
     }
 
     public AuditQuery(
@@ -36,6 +41,17 @@ public record AuditQuery(
             Instant from,
             Instant to,
             int limit) {
-        this(actorId, eventCode, outcome, from, to, limit, null);
+        this(actorId, eventCode, outcome, from, to, limit, null, null, null);
+    }
+
+    public AuditQuery(
+            String actorId,
+            String eventCode,
+            AuditOutcome outcome,
+            Instant from,
+            Instant to,
+            int limit,
+            Integer offset) {
+        this(actorId, eventCode, outcome, from, to, limit, offset, null, null);
     }
 }
