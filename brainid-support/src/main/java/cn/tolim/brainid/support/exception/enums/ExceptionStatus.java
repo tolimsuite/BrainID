@@ -15,8 +15,6 @@ public enum ExceptionStatus {
 
   EX900006("EX900006", "Invalid parameter type"),
 
-  EX900007("EX900007", "Operation is not allowed in demo mode"),
-
   EX900008("EX900008", "Authorization failed"),
 
   EX900009("EX900009", "Database error"),

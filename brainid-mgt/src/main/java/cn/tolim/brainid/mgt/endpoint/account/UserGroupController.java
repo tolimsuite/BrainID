@@ -15,7 +15,6 @@ import cn.tolim.brainid.mgt.pojo.save.account.UserGroupCreateParam;
 import cn.tolim.brainid.mgt.pojo.update.account.UserGroupUpdateParam;
 import cn.tolim.brainid.mgt.service.account.UserGroupService;
 import cn.tolim.brainid.support.lock.Lock;
-import cn.tolim.brainid.support.preview.Preview;
 import cn.tolim.brainid.support.repository.page.domain.Page;
 import cn.tolim.brainid.support.repository.page.domain.PageModel;
 import cn.tolim.brainid.support.result.ApiRestResult;
@@ -51,7 +50,6 @@ public class UserGroupController {
   }
 
   @Lock
-  @Preview
   @Operation(summary = "Create user group")
   @Audit(type = EventType.CREATE_USER_GROUP)
   @PostMapping(value = "/create")
@@ -65,7 +63,6 @@ public class UserGroupController {
   }
 
   @Lock
-  @Preview
   @Operation(summary = "Update user group")
   @Audit(type = EventType.UPDATE_USER_GROUP)
   @PutMapping(value = "/update")
@@ -79,7 +76,6 @@ public class UserGroupController {
   }
 
   @Lock
-  @Preview
   @Operation(summary = "Delete user group")
   @Audit(type = EventType.DELETE_USER_GROUP)
   @DeleteMapping(value = "/delete/{id}")
@@ -104,7 +100,6 @@ public class UserGroupController {
   }
 
   @Lock
-  @Preview
   @Validated
   @Operation(summary = "Add user group member")
   @Audit(type = EventType.ADD_USER_GROUP_MEMBER)
@@ -121,7 +116,6 @@ public class UserGroupController {
   }
 
   @Lock
-  @Preview
   @Operation(summary = "Remove user group member")
   @Audit(type = EventType.REMOVE_USER_GROUP_MEMBER)
   @DeleteMapping(value = "/remove_member/{id}")

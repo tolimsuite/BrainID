@@ -8,7 +8,6 @@ import cn.tolim.brainid.mgt.pojo.result.setting.StorageProviderConfigResult;
 import cn.tolim.brainid.mgt.pojo.save.setting.StorageConfigSaveParam;
 import cn.tolim.brainid.mgt.service.setting.StorageSettingService;
 import cn.tolim.brainid.support.lock.Lock;
-import cn.tolim.brainid.support.preview.Preview;
 import cn.tolim.brainid.support.result.ApiRestResult;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
@@ -26,7 +25,6 @@ import org.springframework.web.bind.annotation.*;
 public class StorageController {
 
   @Lock
-  @Preview
   @Validated
   @Operation(summary = "Disable storage service")
   @Audit(type = EventType.OFF_STORAGE_SERVICE)
@@ -41,7 +39,6 @@ public class StorageController {
   }
 
   @Lock
-  @Preview
   @Validated
   @Operation(summary = "Save storage configuration")
   @Audit(type = EventType.SAVE_STORAGE_SERVICE)

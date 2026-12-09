@@ -9,7 +9,6 @@ import cn.tolim.brainid.mgt.pojo.result.app.AppAccountListResult;
 import cn.tolim.brainid.mgt.pojo.save.app.AppAccountCreateParam;
 import cn.tolim.brainid.mgt.service.app.AppAccountService;
 import cn.tolim.brainid.support.lock.Lock;
-import cn.tolim.brainid.support.preview.Preview;
 import cn.tolim.brainid.support.repository.page.domain.Page;
 import cn.tolim.brainid.support.repository.page.domain.PageModel;
 import cn.tolim.brainid.support.result.ApiRestResult;
@@ -42,7 +41,6 @@ public class AppAccountController {
   }
 
   @Lock
-  @Preview
   @Operation(summary = "Create App account")
   @Audit(type = EventType.ADD_APP_ACCOUNT)
   @PostMapping(value = "/create")
@@ -58,7 +56,6 @@ public class AppAccountController {
   }
 
   @Lock
-  @Preview
   @Operation(summary = "Delete App account")
   @Audit(type = EventType.DELETE_APP_ACCOUNT)
   @DeleteMapping(value = "/delete/{id}")
@@ -71,7 +68,6 @@ public class AppAccountController {
   }
 
   @Lock
-  @Preview
   @Operation(summary = "Set app account as default")
   @Audit(type = EventType.UPDATE_DEFAULT_APP_ACCOUNT)
   @PutMapping(value = "/activate_default/{id}")
@@ -86,7 +82,6 @@ public class AppAccountController {
   }
 
   @Lock
-  @Preview
   @Operation(summary = "Clear default app account")
   @Audit(type = EventType.UPDATE_DEFAULT_APP_ACCOUNT)
   @PutMapping(value = "/deactivate_default/{id}")

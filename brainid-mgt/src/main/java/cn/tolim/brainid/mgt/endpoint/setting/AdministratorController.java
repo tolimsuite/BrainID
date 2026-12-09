@@ -13,7 +13,6 @@ import cn.tolim.brainid.mgt.pojo.save.setting.AdministratorCreateParam;
 import cn.tolim.brainid.mgt.pojo.update.setting.AdministratorUpdateParam;
 import cn.tolim.brainid.mgt.service.setting.AdministratorService;
 import cn.tolim.brainid.support.lock.Lock;
-import cn.tolim.brainid.support.preview.Preview;
 import cn.tolim.brainid.support.repository.page.domain.Page;
 import cn.tolim.brainid.support.repository.page.domain.PageModel;
 import cn.tolim.brainid.support.result.ApiRestResult;
@@ -50,7 +49,6 @@ public class AdministratorController {
   }
 
   @Lock
-  @Preview
   @Operation(summary = "Create Administrator")
   @Audit(type = EventType.ADD_ADMINISTRATOR)
   @PostMapping(value = "/create")
@@ -65,7 +63,6 @@ public class AdministratorController {
   }
 
   @Lock
-  @Preview
   @Operation(summary = "Update Administrator")
   @Audit(type = EventType.UPDATE_ADMINISTRATOR)
   @PutMapping(value = "/update")
@@ -80,7 +77,6 @@ public class AdministratorController {
   }
 
   @Lock
-  @Preview
   @Operation(summary = "Delete Administrator")
   @DeleteMapping(value = "/delete/{id}")
   @PreAuthorize(
@@ -94,7 +90,6 @@ public class AdministratorController {
   }
 
   @Lock
-  @Preview
   @Operation(summary = "Enable Administrator")
   @Audit(type = EventType.ENABLE_ADMINISTRATOR)
   @PutMapping(value = "/enable/{id}")
@@ -108,7 +103,6 @@ public class AdministratorController {
   }
 
   @Lock
-  @Preview
   @Operation(summary = "Disable Administrator")
   @Audit(type = EventType.DISABLE_ADMINISTRATOR)
   @PutMapping(value = "/disable/{id}")
@@ -122,7 +116,6 @@ public class AdministratorController {
   }
 
   @Lock
-  @Preview
   @Validated
   @Operation(summary = "Reset administrator password")
   @Audit(type = EventType.RESET_ADMINISTRATOR_PASSWORD)

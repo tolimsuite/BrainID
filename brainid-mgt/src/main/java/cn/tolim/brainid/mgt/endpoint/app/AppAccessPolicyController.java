@@ -9,7 +9,6 @@ import cn.tolim.brainid.mgt.pojo.result.app.AppAccessPolicyResult;
 import cn.tolim.brainid.mgt.pojo.save.app.AppAccessPolicyCreateParam;
 import cn.tolim.brainid.mgt.service.app.AppAccessPolicyService;
 import cn.tolim.brainid.support.lock.Lock;
-import cn.tolim.brainid.support.preview.Preview;
 import cn.tolim.brainid.support.repository.page.domain.Page;
 import cn.tolim.brainid.support.repository.page.domain.PageModel;
 import cn.tolim.brainid.support.result.ApiRestResult;
@@ -42,7 +41,6 @@ public class AppAccessPolicyController {
   }
 
   @Lock
-  @Preview
   @Operation(summary = "Create app access policy")
   @Audit(type = EventType.APP_AUTHORIZATION)
   @PostMapping(value = "/create")
@@ -58,7 +56,6 @@ public class AppAccessPolicyController {
   }
 
   @Lock
-  @Preview
   @Operation(summary = "Cancel app access policy")
   @Audit(type = EventType.APP_CANCEL_ACCESS_POLICY)
   @DeleteMapping(value = "/delete/{id}")
@@ -73,7 +70,6 @@ public class AppAccessPolicyController {
   }
 
   @Lock
-  @Preview
   @Operation(summary = "Enable app access policy")
   @Audit(type = EventType.ENABLE_APP_ACCESS_POLICY)
   @PutMapping(value = "/enable/{id}")
@@ -87,7 +83,6 @@ public class AppAccessPolicyController {
   }
 
   @Lock
-  @Preview
   @Operation(summary = "Disable app access policy")
   @Audit(type = EventType.DISABLE_APP_ACCESS_POLICY)
   @PutMapping(value = "/disable/{id}")

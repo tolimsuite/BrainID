@@ -11,7 +11,6 @@ import cn.tolim.brainid.mgt.pojo.save.authn.IdentityProviderCreateParam;
 import cn.tolim.brainid.mgt.pojo.update.authn.IdpUpdateParam;
 import cn.tolim.brainid.mgt.service.authn.IdentityProviderService;
 import cn.tolim.brainid.support.lock.Lock;
-import cn.tolim.brainid.support.preview.Preview;
 import cn.tolim.brainid.support.repository.page.domain.Page;
 import cn.tolim.brainid.support.repository.page.domain.PageModel;
 import cn.tolim.brainid.support.result.ApiRestResult;
@@ -46,7 +45,6 @@ public class IdentityProviderController {
   }
 
   @Lock
-  @Preview
   @Operation(summary = "Create Provider")
   @Audit(type = EventType.ADD_IDP)
   @PostMapping(value = "/create")
@@ -61,7 +59,6 @@ public class IdentityProviderController {
   }
 
   @Lock
-  @Preview
   @Operation(summary = "Update Provider")
   @Audit(type = EventType.UPDATE_IDP)
   @PutMapping(value = "/update")
@@ -88,7 +85,6 @@ public class IdentityProviderController {
   }
 
   @Lock
-  @Preview
   @Operation(summary = "Enable Provider")
   @Audit(type = EventType.ENABLE_IDP)
   @PutMapping(value = "/enable/{id}")
@@ -102,7 +98,6 @@ public class IdentityProviderController {
   }
 
   @Lock
-  @Preview
   @Operation(summary = "Disable Provider")
   @Audit(type = EventType.DISABLE_IDP)
   @PutMapping(value = "/disable/{id}")
@@ -116,7 +111,6 @@ public class IdentityProviderController {
   }
 
   @Lock
-  @Preview
   @Operation(summary = "Delete Provider")
   @Audit(type = EventType.DELETE_IDP)
   @DeleteMapping(value = "/delete/{id}")

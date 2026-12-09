@@ -18,7 +18,6 @@ import cn.tolim.brainid.mgt.pojo.update.account.UserUpdateParam;
 import cn.tolim.brainid.mgt.service.account.UserService;
 import cn.tolim.brainid.mgt.service.app.UserIdpBindService;
 import cn.tolim.brainid.support.lock.Lock;
-import cn.tolim.brainid.support.preview.Preview;
 import cn.tolim.brainid.support.repository.page.domain.Page;
 import cn.tolim.brainid.support.repository.page.domain.PageModel;
 import cn.tolim.brainid.support.result.ApiRestResult;
@@ -72,7 +71,6 @@ public class UserController {
   }
 
   @Lock
-  @Preview
   @Operation(summary = "Create User")
   @Audit(type = EventType.CREATE_USER)
   @PostMapping(value = "/create")
@@ -85,7 +83,6 @@ public class UserController {
   }
 
   @Lock
-  @Preview
   @Operation(summary = "Update User")
   @Audit(type = EventType.UPDATE_USER)
   @PutMapping(value = "/update")
@@ -98,7 +95,6 @@ public class UserController {
   }
 
   @Lock
-  @Preview
   @Operation(summary = "Delete User")
   @Audit(type = EventType.DELETE_USER)
   @DeleteMapping(value = "/delete/{id}")
@@ -111,7 +107,6 @@ public class UserController {
   }
 
   @Lock
-  @Preview
   @Operation(summary = "Batch delete User")
   @Audit(type = EventType.DELETE_USER)
   @DeleteMapping(value = "/batch_delete")
@@ -160,7 +155,6 @@ public class UserController {
   }
 
   @Lock
-  @Preview
   @Operation(summary = "Disable User")
   @Audit(type = EventType.DISABLE_USER)
   @PutMapping(value = "/disable/{id}")
@@ -174,7 +168,6 @@ public class UserController {
   }
 
   @Lock
-  @Preview
   @Operation(summary = "Reset user password")
   @Audit(type = EventType.MODIFY_USER_PASSWORD)
   @PutMapping(value = "/reset_password")
@@ -188,7 +181,6 @@ public class UserController {
   }
 
   @Lock
-  @Preview
   @Operation(summary = "Unlock user")
   @Audit(type = EventType.UNLOCK_USER)
   @PutMapping(value = "/unlock/{id}")
@@ -253,7 +245,6 @@ public class UserController {
   }
 
   @Lock
-  @Preview
   @Operation(summary = "Delete user identity provider binding")
   @Audit(type = EventType.DELETE_USER_IDP_BIND)
   @DeleteMapping(value = "/unbind_idp")
