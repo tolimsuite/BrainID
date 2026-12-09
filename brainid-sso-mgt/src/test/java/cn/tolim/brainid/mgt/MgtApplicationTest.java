@@ -11,7 +11,14 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Path;
+import java.sql.Connection;
+import java.sql.PreparedStatement;
+import java.time.Instant;
+import java.time.OffsetDateTime;
+import java.time.ZoneOffset;
 import java.util.Map;
+
+import javax.sql.DataSource;
 
 import cn.dev33.satoken.filter.SaTokenContextFilterForJakartaServlet;
 import cn.tolim.brainid.communal.core.contract.ApiVersion;
@@ -20,7 +27,10 @@ import cn.tolim.brainid.communal.test.db.TestPostgres;
 import cn.tolim.brainid.communal.test.redis.TestRedis;
 import cn.tolim.brainid.communal.web.error.WebErrorCodes;
 import cn.tolim.brainid.communal.web.filter.RequestContextFilter;
+import cn.tolim.brainid.audit.event.AuditOutcome;
+import cn.tolim.brainid.audit.service.AuditRecorder;
 import cn.tolim.brainid.communal.web.routing.ApiPrefixFilter;
+import cn.tolim.brainid.mgt.log.service.SyncLogService;
 import cn.tolim.brainid.mgt.monitor.web.ApiRequestLogFilter;
 import cn.tolim.brainid.mgt.organization.persistence.OrganizationMemberEntity;
 import cn.tolim.brainid.mgt.organization.persistence.OrganizationMemberMapper;
@@ -109,6 +119,15 @@ class MgtApplicationTest {
 
     @Autowired
     private UserGroupMemberMapper userGroupMembers;
+
+    @Autowired
+    private SyncLogService syncLogs;
+
+    @Autowired
+    private AuditRecorder auditRecorder;
+
+    @Autowired
+    private DataSource dataSource;
 
 
     private MockMvc mockMvc;
@@ -1041,6 +1060,877 @@ class MgtApplicationTest {
                         .header(tokenName, tokenValue))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.total").value(0));
+    }
+
+    @Test
+    void managesApplicationsWithFiltersStatusAndExport() throws Exception {
+        MvcResult login = this.mockMvc.perform(post(ApiVersion.path("auth/sessions"))
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .characterEncoding(StandardCharsets.UTF_8)
+                        .content(loginBody()))
+                .andExpect(status().isCreated())
+                .andReturn();
+        Map<String, Object> session = session(login);
+        String tokenName = (String) session.get("tokenName");
+        String tokenValue = (String) session.get("tokenValue");
+
+        MvcResult created = this.mockMvc.perform(post(ApiVersion.path("mgt/applications"))
+                        .header(tokenName, tokenValue)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .characterEncoding(StandardCharsets.UTF_8)
+                        .content(this.jsonMapper.writeValueAsString(java.util.Map.ofEntries(
+                                java.util.Map.entry("clientId", "test-app-1"),
+                                java.util.Map.entry("name", "测试应用"),
+                                java.util.Map.entry("intro", "控制台测试应用"),
+                                java.util.Map.entry("secret", "app-secret-123456"),
+                                java.util.Map.entry("homeUrl", "https://example.com"),
+                                java.util.Map.entry("oneKeyLoginUrl", "/sso/auth?autoAuth=true"),
+                                java.util.Map.entry("redirectUris", java.util.List.of(
+                                        "https://example.com/callback", "http://127.0.0.1:*")),
+                                java.util.Map.entry("status", "active"),
+                                java.util.Map.entry("isPublic", true),
+                                java.util.Map.entry("receivePush", true),
+                                java.util.Map.entry("pushUrl", "https://example.com/push"),
+                                java.util.Map.entry("pushLogout", true),
+                                java.util.Map.entry("directTicket", false),
+                                java.util.Map.entry("proxyCaptcha", false)))))
+                .andExpect(status().isCreated())
+                .andExpect(jsonPath("$.clientId").value("test-app-1"))
+                .andExpect(jsonPath("$.status").value("active"))
+                .andExpect(jsonPath("$.isPublic").value(true))
+                .andExpect(jsonPath("$.redirectUris.length()").value(2))
+                .andReturn();
+        long applicationId = this.jsonMapper.readTree(created.getResponse().getContentAsString())
+                .get("id").asLong();
+
+        this.mockMvc.perform(get(ApiVersion.path("mgt/applications"))
+                        .header(tokenName, tokenValue)
+                        .param("clientId", "test-app"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.total").value(1))
+                .andExpect(jsonPath("$.items[0].name").value("测试应用"));
+
+        this.mockMvc.perform(get(ApiVersion.path("mgt/applications"))
+                        .header(tokenName, tokenValue)
+                        .param("visibility", "private"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.total").value(0));
+
+        this.mockMvc.perform(get(ApiVersion.path("mgt/applications/" + applicationId))
+                        .header(tokenName, tokenValue))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.secretConfigured").value(true))
+                .andExpect(jsonPath("$.redirectUris[1]").value("http://127.0.0.1:*"))
+                .andExpect(jsonPath("$.pushUrl").value("https://example.com/push"))
+                .andExpect(jsonPath("$.pushLogout").value(true));
+
+        this.mockMvc.perform(put(ApiVersion.path("mgt/applications/" + applicationId + "/status"))
+                        .header(tokenName, tokenValue)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .characterEncoding(StandardCharsets.UTF_8)
+                        .content(this.jsonMapper.writeValueAsString(Map.of("status", "disabled"))))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.status").value("disabled"));
+
+        this.mockMvc.perform(get(ApiVersion.path("mgt/applications"))
+                        .header(tokenName, tokenValue)
+                        .param("status", "disabled"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.total").value(1));
+
+        this.mockMvc.perform(put(ApiVersion.path("mgt/applications/" + applicationId))
+                        .header(tokenName, tokenValue)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .characterEncoding(StandardCharsets.UTF_8)
+                        .content(this.jsonMapper.writeValueAsString(Map.of(
+                                "name", "测试应用改名",
+                                "intro", "控制台测试应用",
+                                "redirectUris", java.util.List.of("https://example.com/callback"),
+                                "status", "active",
+                                "isPublic", false,
+                                "receivePush", false,
+                                "pushLogout", false,
+                                "directTicket", true,
+                                "proxyCaptcha", true))))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.name").value("测试应用改名"))
+                .andExpect(jsonPath("$.isPublic").value(false));
+
+        MvcResult accessOrganization = this.mockMvc.perform(post(ApiVersion.path("mgt/organizations"))
+                        .header(tokenName, tokenValue)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .characterEncoding(StandardCharsets.UTF_8)
+                        .content(this.jsonMapper.writeValueAsString(Map.of(
+                                "name", "访问控制组织", "code", "ACCESS-ORG", "status", "normal"))))
+                .andExpect(status().isCreated())
+                .andReturn();
+        long accessOrganizationId = this.jsonMapper
+                .readTree(accessOrganization.getResponse().getContentAsString()).get("id").asLong();
+
+        MvcResult accessGroup = this.mockMvc.perform(post(ApiVersion.path("mgt/user-groups"))
+                        .header(tokenName, tokenValue)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .characterEncoding(StandardCharsets.UTF_8)
+                        .content(this.jsonMapper.writeValueAsString(Map.of(
+                                "name", "访问控制组", "code", "ACCESS-GRP", "status", "normal"))))
+                .andExpect(status().isCreated())
+                .andReturn();
+        long accessGroupId = this.jsonMapper.readTree(accessGroup.getResponse().getContentAsString())
+                .get("id").asLong();
+
+        this.mockMvc.perform(put(ApiVersion.path("mgt/applications/" + applicationId + "/access"))
+                        .header(tokenName, tokenValue)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .characterEncoding(StandardCharsets.UTF_8)
+                        .content(this.jsonMapper.writeValueAsString(Map.of(
+                                "organizationIds", java.util.List.of(accessOrganizationId),
+                                "userIds", java.util.List.of(this.accountId),
+                                "groupIds", java.util.List.of(accessGroupId)))))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.organizations[0].name").value("访问控制组织"))
+                .andExpect(jsonPath("$.users[0].secondary").value(LOGIN_NAME))
+                .andExpect(jsonPath("$.groups[0].name").value("访问控制组"));
+
+        this.mockMvc.perform(get(ApiVersion.path("mgt/applications/" + applicationId + "/access"))
+                        .header(tokenName, tokenValue))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.organizations.length()").value(1))
+                .andExpect(jsonPath("$.users.length()").value(1))
+                .andExpect(jsonPath("$.groups.length()").value(1));
+
+        this.mockMvc.perform(put(ApiVersion.path("mgt/applications/" + applicationId + "/access"))
+                        .header(tokenName, tokenValue)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .characterEncoding(StandardCharsets.UTF_8)
+                        .content(this.jsonMapper.writeValueAsString(Map.of(
+                                "organizationIds", java.util.List.of(999_999_999L)))))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.code").value(WebErrorCodes.INVALID_REQUEST));
+
+        MvcResult linked = this.mockMvc.perform(post(ApiVersion.path("mgt/applications"))
+                        .header(tokenName, tokenValue)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .characterEncoding(StandardCharsets.UTF_8)
+                        .content(this.jsonMapper.writeValueAsString(Map.of(
+                                "clientId", "test-app-2",
+                                "name", "关联应用",
+                                "secret", "app-secret-654321",
+                                "redirectUris", java.util.List.of("https://linked.example.com/callback")))))
+                .andExpect(status().isCreated())
+                .andReturn();
+        long linkedApplicationId = this.jsonMapper.readTree(linked.getResponse().getContentAsString())
+                .get("id").asLong();
+
+        this.mockMvc.perform(put(ApiVersion.path("mgt/applications/" + applicationId + "/links"))
+                        .header(tokenName, tokenValue)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .characterEncoding(StandardCharsets.UTF_8)
+                        .content(this.jsonMapper.writeValueAsString(Map.of(
+                                "applicationIds", java.util.List.of(linkedApplicationId)))))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.items.length()").value(1))
+                .andExpect(jsonPath("$.items[0].clientId").value("test-app-2"))
+                .andExpect(jsonPath("$.items[0].name").value("关联应用"));
+
+        this.mockMvc.perform(get(ApiVersion.path("mgt/applications/" + linkedApplicationId + "/links"))
+                        .header(tokenName, tokenValue))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.items.length()").value(1))
+                .andExpect(jsonPath("$.items[0].clientId").value("test-app-1"));
+
+        this.mockMvc.perform(put(ApiVersion.path("mgt/applications/" + applicationId + "/links"))
+                        .header(tokenName, tokenValue)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .characterEncoding(StandardCharsets.UTF_8)
+                        .content(this.jsonMapper.writeValueAsString(Map.of(
+                                "applicationIds", java.util.List.of(applicationId)))))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.code").value(WebErrorCodes.INVALID_REQUEST));
+
+        this.mockMvc.perform(put(ApiVersion.path("mgt/applications/" + applicationId + "/links"))
+                        .header(tokenName, tokenValue)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .characterEncoding(StandardCharsets.UTF_8)
+                        .content(this.jsonMapper.writeValueAsString(Map.of(
+                                "applicationIds", java.util.List.of(999_999_999L)))))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.code").value(WebErrorCodes.INVALID_REQUEST));
+
+        MvcResult exported = this.mockMvc.perform(get(ApiVersion.path("mgt/applications/export"))
+                        .header(tokenName, tokenValue))
+                .andExpect(status().isOk())
+                .andReturn();
+        assertThat(exported.getResponse().getContentAsString(StandardCharsets.UTF_8))
+                .contains("应用ID,应用编号,应用名称", "test-app-1");
+
+        this.mockMvc.perform(post(ApiVersion.path("mgt/applications/clear-cache"))
+                        .header(tokenName, tokenValue))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.cleared").value("0"));
+
+        this.mockMvc.perform(post(ApiVersion.path("mgt/applications"))
+                        .header(tokenName, tokenValue)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .characterEncoding(StandardCharsets.UTF_8)
+                        .content(this.jsonMapper.writeValueAsString(Map.of(
+                                "clientId", "bad-app",
+                                "name", "非法授权地址",
+                                "secret", "app-secret-123456",
+                                "redirectUris", java.util.List.of("https://example.com*")))))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.code").value(WebErrorCodes.INVALID_REQUEST));
+
+        this.mockMvc.perform(post(ApiVersion.path("mgt/applications/batch-delete"))
+                        .header(tokenName, tokenValue)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .characterEncoding(StandardCharsets.UTF_8)
+                        .content(this.jsonMapper.writeValueAsString(Map.of(
+                                "ids", java.util.List.of(applicationId)))))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.deleted").value("1"));
+
+        this.mockMvc.perform(get(ApiVersion.path("mgt/applications/" + linkedApplicationId + "/links"))
+                        .header(tokenName, tokenValue))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.items.length()").value(0));
+
+        this.mockMvc.perform(post(ApiVersion.path("mgt/applications/batch-delete"))
+                        .header(tokenName, tokenValue)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .characterEncoding(StandardCharsets.UTF_8)
+                        .content(this.jsonMapper.writeValueAsString(Map.of(
+                                "ids", java.util.List.of(linkedApplicationId)))))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.deleted").value("1"));
+
+        this.mockMvc.perform(get(ApiVersion.path("mgt/applications"))
+                        .header(tokenName, tokenValue))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.total").value(0));
+
+        this.mockMvc.perform(delete(ApiVersion.path("mgt/organizations/" + accessOrganizationId))
+                        .header(tokenName, tokenValue))
+                .andExpect(status().isNoContent());
+        this.mockMvc.perform(delete(ApiVersion.path("mgt/user-groups/" + accessGroupId))
+                        .header(tokenName, tokenValue))
+                .andExpect(status().isNoContent());
+    }
+
+    @Test
+    void listsAuditLogsByCategoryAndSyncLogsByFilters() throws Exception {
+        MvcResult login = this.mockMvc.perform(post(ApiVersion.path("auth/sessions"))
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .characterEncoding(StandardCharsets.UTF_8)
+                        .content(loginBody()))
+                .andExpect(status().isCreated())
+                .andReturn();
+        Map<String, Object> session = session(login);
+        String tokenName = (String) session.get("tokenName");
+        String tokenValue = (String) session.get("tokenValue");
+
+        this.mockMvc.perform(post(ApiVersion.path("auth/sessions"))
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .characterEncoding(StandardCharsets.UTF_8)
+                        .content(this.jsonMapper.writeValueAsString(Map.of(
+                                "loginName", LOGIN_NAME, "password", "wrong password"))))
+                .andExpect(status().isUnauthorized());
+
+        this.mockMvc.perform(get(ApiVersion.path("mgt/logs/audit"))
+                        .header(tokenName, tokenValue)
+                        .param("category", "login")
+                        .param("outcome", "failure"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.items[0].eventCode").value("LOGIN_FAILED"))
+                .andExpect(jsonPath("$.items[0].outcome").value("FAILURE"))
+                .andExpect(jsonPath("$.items[0].details.reason").exists())
+                .andExpect(jsonPath("$.items[0].details.ip").value("127.0.0.1"));
+
+        this.mockMvc.perform(get(ApiVersion.path("mgt/logs/audit"))
+                        .header(tokenName, tokenValue)
+                        .param("category", "login")
+                        .param("outcome", "success"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.items[0].eventCode").value("LOGIN_SUCCEEDED"))
+                .andExpect(jsonPath("$.items[0].targetId").value(Long.toString(this.accountId)))
+                .andExpect(jsonPath("$.items[0].targetName").value("Manager"))
+                .andExpect(jsonPath("$.items[0].details.method").value("password"))
+                .andExpect(jsonPath("$.items[0].details.ip").value("127.0.0.1"));
+
+        this.mockMvc.perform(get(ApiVersion.path("mgt/logs/audit"))
+                        .header(tokenName, tokenValue)
+                        .param("category", "security")
+                        .param("keyword", "LOGIN_FAILED"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.items[0].eventCode").value("LOGIN_FAILED"));
+
+        this.mockMvc.perform(get(ApiVersion.path("mgt/logs/audit"))
+                        .header(tokenName, tokenValue)
+                        .param("category", "system")
+                        .param("keyword", "LOGIN_SUCCEEDED"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.total").value(0));
+
+        this.mockMvc.perform(get(ApiVersion.path("mgt/logs/audit"))
+                        .header(tokenName, tokenValue)
+                        .param("category", "unknown"))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.code").value(WebErrorCodes.INVALID_REQUEST));
+
+        this.mockMvc.perform(get(ApiVersion.path("mgt/logs/audit"))
+                        .header(tokenName, tokenValue)
+                        .param("category", "login")
+                        .param("outcome", "unknown"))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.code").value(WebErrorCodes.INVALID_REQUEST));
+
+        MvcResult auditExport = this.mockMvc.perform(get(ApiVersion.path("mgt/logs/audit/export"))
+                        .header(tokenName, tokenValue)
+                        .param("category", "login"))
+                .andExpect(status().isOk())
+                .andReturn();
+        assertThat(auditExport.getResponse().getContentAsString(StandardCharsets.UTF_8))
+                .contains("occurred_at,actor_id,actor_name,event_code", "LOGIN_SUCCEEDED", "LOGIN_FAILED");
+
+        this.syncLogs.record("feishu", "manual", true, 321, "directory credentials verified");
+        this.syncLogs.record("dingtalk", "manual", false, 654, "invalid corp secret");
+
+        this.mockMvc.perform(get(ApiVersion.path("mgt/logs/sync"))
+                        .header(tokenName, tokenValue)
+                        .param("provider", "feishu")
+                        .param("status", "success"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.total").value(1))
+                .andExpect(jsonPath("$.items[0].provider").value("feishu"))
+                .andExpect(jsonPath("$.items[0].triggerType").value("manual"))
+                .andExpect(jsonPath("$.items[0].scanned").value(0))
+                .andExpect(jsonPath("$.items[0].durationMs").value(321))
+                .andExpect(jsonPath("$.items[0].message").value("directory credentials verified"));
+
+        this.mockMvc.perform(get(ApiVersion.path("mgt/logs/sync"))
+                        .header(tokenName, tokenValue)
+                        .param("provider", "dingtalk")
+                        .param("status", "failure"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.total").value(1))
+                .andExpect(jsonPath("$.items[0].message").value("invalid corp secret"));
+
+        this.mockMvc.perform(get(ApiVersion.path("mgt/logs/sync"))
+                        .header(tokenName, tokenValue)
+                        .param("status", "unknown"))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.code").value(WebErrorCodes.INVALID_REQUEST));
+
+        this.mockMvc.perform(get(ApiVersion.path("mgt/logs/sync"))
+                        .header(tokenName, tokenValue)
+                        .param("from", "2026-02-02")
+                        .param("to", "2026-02-01"))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.code").value(WebErrorCodes.INVALID_REQUEST));
+
+        MvcResult syncExport = this.mockMvc.perform(get(ApiVersion.path("mgt/logs/sync/export"))
+                        .header(tokenName, tokenValue))
+                .andExpect(status().isOk())
+                .andReturn();
+        assertThat(syncExport.getResponse().getContentAsString(StandardCharsets.UTF_8))
+                .contains("occurred_at,provider,trigger,status", "directory credentials verified");
+    }
+
+    @Test
+    void managesOpenAppSettingsAuthorizationsAndProtocolAudit() throws Exception {
+        MvcResult login = this.mockMvc.perform(post(ApiVersion.path("auth/sessions"))
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .characterEncoding(StandardCharsets.UTF_8)
+                        .content(loginBody()))
+                .andExpect(status().isCreated())
+                .andReturn();
+        Map<String, Object> session = session(login);
+        String tokenName = (String) session.get("tokenName");
+        String tokenValue = (String) session.get("tokenValue");
+
+        this.mockMvc.perform(get(ApiVersion.path("mgt/open-platform/settings"))
+                        .header(tokenName, tokenValue))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.showInPlatformCenter").value(true))
+                .andExpect(jsonPath("$.applicationQuota").value(20))
+                .andExpect(jsonPath("$.reviewPolicy").value("manual"))
+                .andExpect(jsonPath("$.refreshTokenStrategy").value("reuse"))
+                .andExpect(jsonPath("$.accessTokenTtlSeconds").value(7200))
+                .andExpect(jsonPath("$.refreshTokenTtlSeconds").value(2592000));
+
+        this.mockMvc.perform(put(ApiVersion.path("mgt/open-platform/settings"))
+                        .header(tokenName, tokenValue)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .characterEncoding(StandardCharsets.UTF_8)
+                        .content(this.jsonMapper.writeValueAsString(Map.ofEntries(
+                                Map.entry("showInPlatformCenter", false),
+                                Map.entry("applicationQuota", 30),
+                                Map.entry("qualificationRequired", false),
+                                Map.entry("qualificationPrompt", "请描述业务与资质"),
+                                Map.entry("reviewPolicy", "auto_approve"),
+                                Map.entry("rejectionMessage", "材料不完整"),
+                                Map.entry("refreshTokenStrategy", "rotate"),
+                                Map.entry("accessTokenTtlSeconds", 3600),
+                                Map.entry("refreshTokenTtlSeconds", 86400),
+                                Map.entry("clientTokenTtlSeconds", 3600),
+                                Map.entry("lowerClientTokenTtlSeconds", 3600)))))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.showInPlatformCenter").value(false))
+                .andExpect(jsonPath("$.applicationQuota").value(30))
+                .andExpect(jsonPath("$.reviewPolicy").value("auto_approve"))
+                .andExpect(jsonPath("$.refreshTokenStrategy").value("rotate"))
+                .andExpect(jsonPath("$.qualificationPrompt").value("请描述业务与资质"));
+
+        this.mockMvc.perform(get(ApiVersion.path("mgt/open-platform/settings"))
+                        .header(tokenName, tokenValue))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.applicationQuota").value(30))
+                .andExpect(jsonPath("$.refreshTokenTtlSeconds").value(86400));
+
+        this.mockMvc.perform(put(ApiVersion.path("mgt/open-platform/settings"))
+                        .header(tokenName, tokenValue)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .characterEncoding(StandardCharsets.UTF_8)
+                        .content(this.jsonMapper.writeValueAsString(Map.ofEntries(
+                                Map.entry("showInPlatformCenter", true),
+                                Map.entry("applicationQuota", 0),
+                                Map.entry("qualificationRequired", true),
+                                Map.entry("qualificationPrompt", ""),
+                                Map.entry("reviewPolicy", "manual"),
+                                Map.entry("rejectionMessage", ""),
+                                Map.entry("refreshTokenStrategy", "reuse"),
+                                Map.entry("accessTokenTtlSeconds", 7200),
+                                Map.entry("refreshTokenTtlSeconds", 2592000),
+                                Map.entry("clientTokenTtlSeconds", 7200),
+                                Map.entry("lowerClientTokenTtlSeconds", 7200)))))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.code").value(WebErrorCodes.INVALID_REQUEST));
+
+        this.mockMvc.perform(put(ApiVersion.path("mgt/open-platform/settings"))
+                        .header(tokenName, tokenValue)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .characterEncoding(StandardCharsets.UTF_8)
+                        .content(this.jsonMapper.writeValueAsString(Map.ofEntries(
+                                Map.entry("showInPlatformCenter", true),
+                                Map.entry("applicationQuota", 20),
+                                Map.entry("qualificationRequired", true),
+                                Map.entry("qualificationPrompt", ""),
+                                Map.entry("reviewPolicy", "unknown"),
+                                Map.entry("rejectionMessage", ""),
+                                Map.entry("refreshTokenStrategy", "reuse"),
+                                Map.entry("accessTokenTtlSeconds", 7200),
+                                Map.entry("refreshTokenTtlSeconds", 2592000),
+                                Map.entry("clientTokenTtlSeconds", 7200),
+                                Map.entry("lowerClientTokenTtlSeconds", 7200)))))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.code").value(WebErrorCodes.INVALID_REQUEST));
+
+        MvcResult created = this.mockMvc.perform(post(ApiVersion.path("mgt/applications"))
+                        .header(tokenName, tokenValue)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .characterEncoding(StandardCharsets.UTF_8)
+                        .content(this.jsonMapper.writeValueAsString(Map.of(
+                                "clientId", "open-platform-app",
+                                "name", "开放平台应用",
+                                "secret", "app-secret-123456",
+                                "redirectUris", java.util.List.of("https://example.com/callback")))))
+                .andExpect(status().isCreated())
+                .andReturn();
+        long applicationId = this.jsonMapper.readTree(created.getResponse().getContentAsString())
+                .get("id").asLong();
+
+        insertAuthorization("test-auth-1", applicationId);
+
+        this.mockMvc.perform(get(ApiVersion.path("mgt/open-platform/authorizations"))
+                        .header(tokenName, tokenValue)
+                        .param("applicationId", Long.toString(applicationId)))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.total").value(1))
+                .andExpect(jsonPath("$.items[0].id").value("test-auth-1"))
+                .andExpect(jsonPath("$.items[0].applicationName").value("开放平台应用"))
+                .andExpect(jsonPath("$.items[0].clientCode").value("open-platform-app"))
+                .andExpect(jsonPath("$.items[0].principalId").value(Long.toString(this.accountId)))
+                .andExpect(jsonPath("$.items[0].principalName").value("Manager"))
+                .andExpect(jsonPath("$.items[0].grantType").value("authorization_code"))
+                .andExpect(jsonPath("$.items[0].scopes.length()").value(2))
+                .andExpect(jsonPath("$.items[0].status").value("active"));
+
+        this.mockMvc.perform(get(ApiVersion.path("mgt/open-platform/authorizations"))
+                        .header(tokenName, tokenValue)
+                        .param("keyword", "Manager"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.total").value(1));
+
+        this.mockMvc.perform(get(ApiVersion.path("mgt/open-platform/authorizations"))
+                        .header(tokenName, tokenValue)
+                        .param("grantType", "password"))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.code").value(WebErrorCodes.INVALID_REQUEST));
+
+        MvcResult authorizationExport = this.mockMvc.perform(
+                        get(ApiVersion.path("mgt/open-platform/authorizations/export"))
+                                .header(tokenName, tokenValue)
+                                .param("applicationId", Long.toString(applicationId)))
+                .andExpect(status().isOk())
+                .andReturn();
+        assertThat(authorizationExport.getResponse().getContentAsString(StandardCharsets.UTF_8))
+                .contains("application_name", "test-auth-1", "authorization_code");
+
+        this.mockMvc.perform(post(ApiVersion.path("mgt/open-platform/authorizations/revoke"))
+                        .header(tokenName, tokenValue)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .characterEncoding(StandardCharsets.UTF_8)
+                        .content(this.jsonMapper.writeValueAsString(Map.of(
+                                "ids", java.util.List.of("test-auth-1")))))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.revoked").value(1));
+
+        this.mockMvc.perform(get(ApiVersion.path("mgt/open-platform/authorizations"))
+                        .header(tokenName, tokenValue)
+                        .param("applicationId", Long.toString(applicationId)))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.total").value(0));
+
+        this.auditRecorder.record("TOKEN_ISSUED", AuditOutcome.SUCCESS, "application",
+                "open-platform-app", Map.of("detail", "authorization_code"));
+
+        this.mockMvc.perform(get(ApiVersion.path("mgt/logs/audit"))
+                        .header(tokenName, tokenValue)
+                        .param("category", "protocol"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.items[0].eventCode").value("TOKEN_ISSUED"))
+                .andExpect(jsonPath("$.items[0].targetType").value("application"))
+                .andExpect(jsonPath("$.items[0].details.detail").value("authorization_code"));
+
+        this.mockMvc.perform(post(ApiVersion.path("mgt/applications/batch-delete"))
+                        .header(tokenName, tokenValue)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .characterEncoding(StandardCharsets.UTF_8)
+                        .content(this.jsonMapper.writeValueAsString(Map.of(
+                                "ids", java.util.List.of(applicationId)))))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.deleted").value("1"));
+    }
+
+    @Test
+    void listsThirdPartyBindingsAndExternalAuthorizations() throws Exception {
+        MvcResult login = this.mockMvc.perform(post(ApiVersion.path("auth/sessions"))
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .characterEncoding(StandardCharsets.UTF_8)
+                        .content(loginBody()))
+                .andExpect(status().isCreated())
+                .andReturn();
+        Map<String, Object> session = session(login);
+        String tokenName = (String) session.get("tokenName");
+        String tokenValue = (String) session.get("tokenValue");
+
+        insertBinding(8993000000000000001L, "feishu", "fs_union_manager");
+
+        this.mockMvc.perform(get(ApiVersion.path("mgt/integrations/bindings"))
+                        .header(tokenName, tokenValue)
+                        .param("keyword", "manager"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.total").value(1))
+                .andExpect(jsonPath("$.items[0].accountId").value(Long.toString(this.accountId)))
+                .andExpect(jsonPath("$.items[0].loginName").value(LOGIN_NAME))
+                .andExpect(jsonPath("$.items[0].displayName").value("Manager"))
+                .andExpect(jsonPath("$.items[0].provider").value("feishu"))
+                .andExpect(jsonPath("$.items[0].externalId").value("fs_union_manager"));
+
+        this.mockMvc.perform(get(ApiVersion.path("mgt/integrations/bindings"))
+                        .header(tokenName, tokenValue)
+                        .param("provider", "dingtalk"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.total").value(0));
+
+        this.mockMvc.perform(get(ApiVersion.path("mgt/integrations/bindings"))
+                        .header(tokenName, tokenValue)
+                        .param("provider", "FEISHU"))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.code").value(WebErrorCodes.INVALID_REQUEST));
+
+        this.mockMvc.perform(get(ApiVersion.path("mgt/integrations/bindings"))
+                        .header(tokenName, tokenValue)
+                        .param("from", "2026-02-02")
+                        .param("to", "2026-02-01"))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.code").value(WebErrorCodes.INVALID_REQUEST));
+
+        MvcResult bindingExport = this.mockMvc.perform(
+                        get(ApiVersion.path("mgt/integrations/bindings/export"))
+                                .header(tokenName, tokenValue))
+                .andExpect(status().isOk())
+                .andReturn();
+        assertThat(bindingExport.getResponse().getContentAsString(StandardCharsets.UTF_8))
+                .contains("login_name,display_name,provider,external_id", "fs_union_manager");
+
+        this.auditRecorder.record("LOGIN_SUCCEEDED", AuditOutcome.SUCCESS, "account",
+                Long.toString(this.accountId),
+                Map.of("method", "external", "provider", "feishu"));
+        this.auditRecorder.record("LOGIN_FAILED", AuditOutcome.FAILURE, "subject",
+                "unlinked-subject-hash",
+                Map.of("method", "external", "provider", "dingtalk", "reason", "UNLINKED"));
+
+        this.mockMvc.perform(get(ApiVersion.path("mgt/integrations/authorizations"))
+                        .header(tokenName, tokenValue)
+                        .param("provider", "feishu")
+                        .param("outcome", "success"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.total").value(1))
+                .andExpect(jsonPath("$.items[0].accountId").value(Long.toString(this.accountId)))
+                .andExpect(jsonPath("$.items[0].accountName").value("Manager"))
+                .andExpect(jsonPath("$.items[0].provider").value("feishu"))
+                .andExpect(jsonPath("$.items[0].outcome").value("SUCCESS"));
+
+        this.mockMvc.perform(get(ApiVersion.path("mgt/integrations/authorizations"))
+                        .header(tokenName, tokenValue)
+                        .param("provider", "dingtalk")
+                        .param("outcome", "failure"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.total").value(1))
+                .andExpect(jsonPath("$.items[0].accountId").doesNotExist())
+                .andExpect(jsonPath("$.items[0].accountName").doesNotExist())
+                .andExpect(jsonPath("$.items[0].reason").value("UNLINKED"));
+
+        this.mockMvc.perform(get(ApiVersion.path("mgt/integrations/authorizations"))
+                        .header(tokenName, tokenValue)
+                        .param("outcome", "unknown"))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.code").value(WebErrorCodes.INVALID_REQUEST));
+
+        MvcResult authorizationExport = this.mockMvc.perform(
+                        get(ApiVersion.path("mgt/integrations/authorizations/export"))
+                                .header(tokenName, tokenValue)
+                                .param("provider", "feishu"))
+                .andExpect(status().isOk())
+                .andReturn();
+        assertThat(authorizationExport.getResponse().getContentAsString(StandardCharsets.UTF_8))
+                .contains("account_name,provider,outcome,reason,client_ip", "Manager");
+
+        deleteBinding(8993000000000000001L);
+    }
+
+    @Test
+    void managesVerificationSecuritySettings() throws Exception {
+        MvcResult login = this.mockMvc.perform(post(ApiVersion.path("auth/sessions"))
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .characterEncoding(StandardCharsets.UTF_8)
+                        .content(loginBody()))
+                .andExpect(status().isCreated())
+                .andReturn();
+        Map<String, Object> session = session(login);
+        String tokenName = (String) session.get("tokenName");
+        String tokenValue = (String) session.get("tokenValue");
+
+        this.mockMvc.perform(get(ApiVersion.path("mgt/verification/security-settings"))
+                        .header(tokenName, tokenValue))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.ipDailyLimit").value(100))
+                .andExpect(jsonPath("$.smsDailyLimit").value(50))
+                .andExpect(jsonPath("$.emailDailyLimit").value(50))
+                .andExpect(jsonPath("$.sendIntervalSeconds").value(60))
+                .andExpect(jsonPath("$.codeTtlSeconds").value(300))
+                .andExpect(jsonPath("$.maxAttempts").value(5));
+
+        this.mockMvc.perform(put(ApiVersion.path("mgt/verification/security-settings"))
+                        .header(tokenName, tokenValue)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .characterEncoding(StandardCharsets.UTF_8)
+                        .content(this.jsonMapper.writeValueAsString(Map.of(
+                                "ipDailyLimit", 80,
+                                "smsDailyLimit", 40,
+                                "emailDailyLimit", 30,
+                                "sendIntervalSeconds", 30,
+                                "codeTtlSeconds", 600,
+                                "maxAttempts", 3))))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.ipDailyLimit").value(80))
+                .andExpect(jsonPath("$.sendIntervalSeconds").value(30))
+                .andExpect(jsonPath("$.codeTtlSeconds").value(600))
+                .andExpect(jsonPath("$.maxAttempts").value(3));
+
+        this.mockMvc.perform(get(ApiVersion.path("mgt/verification/security-settings"))
+                        .header(tokenName, tokenValue))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.smsDailyLimit").value(40))
+                .andExpect(jsonPath("$.emailDailyLimit").value(30));
+
+        this.mockMvc.perform(put(ApiVersion.path("mgt/verification/security-settings"))
+                        .header(tokenName, tokenValue)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .characterEncoding(StandardCharsets.UTF_8)
+                        .content(this.jsonMapper.writeValueAsString(Map.of(
+                                "ipDailyLimit", 100,
+                                "smsDailyLimit", 50,
+                                "emailDailyLimit", 50,
+                                "sendIntervalSeconds", 60,
+                                "codeTtlSeconds", 300,
+                                "maxAttempts", 0))))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.code").value(WebErrorCodes.INVALID_REQUEST));
+
+        this.mockMvc.perform(put(ApiVersion.path("mgt/verification/security-settings"))
+                        .header(tokenName, tokenValue)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .characterEncoding(StandardCharsets.UTF_8)
+                        .content(this.jsonMapper.writeValueAsString(Map.of(
+                                "ipDailyLimit", 100,
+                                "smsDailyLimit", 50,
+                                "emailDailyLimit", 50,
+                                "sendIntervalSeconds", 60,
+                                "codeTtlSeconds", 10,
+                                "maxAttempts", 5))))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.code").value(WebErrorCodes.INVALID_REQUEST));
+    }
+
+    @Test
+    void managesVerificationChannelSettings() throws Exception {
+        MvcResult login = this.mockMvc.perform(post(ApiVersion.path("auth/sessions"))
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .characterEncoding(StandardCharsets.UTF_8)
+                        .content(loginBody()))
+                .andExpect(status().isCreated())
+                .andReturn();
+        Map<String, Object> session = session(login);
+        String tokenName = (String) session.get("tokenName");
+        String tokenValue = (String) session.get("tokenValue");
+
+        this.mockMvc.perform(get(ApiVersion.path("mgt/verification/channels/sms"))
+                        .header(tokenName, tokenValue))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.channel").value("sms"))
+                .andExpect(jsonPath("$.provider").value("aliyun"))
+                .andExpect(jsonPath("$.providers.length()").value(2))
+                .andExpect(jsonPath("$.providers[0].provider").value("aliyun"))
+                .andExpect(jsonPath("$.providers[0].configured").value(false))
+                .andExpect(jsonPath("$.providers[1].provider").value("tencent"));
+
+        this.mockMvc.perform(put(ApiVersion.path("mgt/verification/channels/sms/selection"))
+                        .header(tokenName, tokenValue)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .characterEncoding(StandardCharsets.UTF_8)
+                        .content(this.jsonMapper.writeValueAsString(Map.of("provider", "aliyun"))))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.provider").value("aliyun"));
+
+        MvcResult savedProvider = this.mockMvc.perform(
+                        put(ApiVersion.path("mgt/verification/channels/sms/providers/aliyun"))
+                                .header(tokenName, tokenValue)
+                                .contentType(MediaType.APPLICATION_JSON)
+                                .characterEncoding(StandardCharsets.UTF_8)
+                                .content(this.jsonMapper.writeValueAsString(Map.of(
+                                        "config", Map.of("signature", "凉云", "templateCode", "SMS_123"),
+                                        "secrets", Map.of("accessKeyId", "ak-value",
+                                                "accessKeySecret", "sk-value")))))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.provider").value("aliyun"))
+                .andExpect(jsonPath("$.configured").value(true))
+                .andExpect(jsonPath("$.hasSecret").value(true))
+                .andExpect(jsonPath("$.config.signature").value("凉云"))
+                .andReturn();
+        assertThat(savedProvider.getResponse().getContentAsString(StandardCharsets.UTF_8))
+                .doesNotContain("ak-value")
+                .doesNotContain("sk-value");
+
+        this.mockMvc.perform(put(ApiVersion.path("mgt/verification/channels/sms/providers/tencent"))
+                        .header(tokenName, tokenValue)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .characterEncoding(StandardCharsets.UTF_8)
+                        .content(this.jsonMapper.writeValueAsString(Map.of(
+                                "config", Map.of("signature", "凉云")))))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.code").value(WebErrorCodes.INVALID_REQUEST));
+
+        this.mockMvc.perform(put(ApiVersion.path("mgt/verification/channels/sms/selection"))
+                        .header(tokenName, tokenValue)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .characterEncoding(StandardCharsets.UTF_8)
+                        .content(this.jsonMapper.writeValueAsString(Map.of("provider", "other"))))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.code").value(WebErrorCodes.INVALID_REQUEST));
+
+        this.mockMvc.perform(post(
+                        ApiVersion.path("mgt/verification/channels/sms/providers/aliyun/test"))
+                        .header(tokenName, tokenValue))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.ok").value(true));
+
+        this.mockMvc.perform(get(ApiVersion.path("mgt/verification/channels/email"))
+                        .header(tokenName, tokenValue))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.providers.length()").value(3))
+                .andExpect(jsonPath("$.providers[0].provider").value("smtp"))
+                .andExpect(jsonPath("$.providers[2].provider").value("ses"));
+
+        this.mockMvc.perform(put(ApiVersion.path("mgt/verification/channels/email/providers/ses"))
+                        .header(tokenName, tokenValue)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .characterEncoding(StandardCharsets.UTF_8)
+                        .content(this.jsonMapper.writeValueAsString(Map.of(
+                                "config", Map.of("region", "ap-guangzhou",
+                                        "fromAddress", "noreply@example.com", "templateId", "42"),
+                                "secrets", Map.of("secretId", "sid-value", "secretKey", "skey-value")))))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.configured").value(true))
+                .andExpect(jsonPath("$.config.fromAddress").value("noreply@example.com"));
+
+        this.mockMvc.perform(post(
+                        ApiVersion.path("mgt/verification/channels/email/providers/ses/test"))
+                        .header(tokenName, tokenValue))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.ok").value(true));
+
+        this.mockMvc.perform(get(ApiVersion.path("mgt/verification/channels/wechat"))
+                        .header(tokenName, tokenValue))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.code").value(WebErrorCodes.INVALID_REQUEST));
+    }
+
+    private void insertBinding(long id, String provider, String externalId) throws Exception {
+        Instant now = Instant.now();
+        try (Connection connection = this.dataSource.getConnection();
+             PreparedStatement statement = connection.prepareStatement(
+                     "INSERT INTO brainid_identity_bindings "
+                             + "(id, account_id, provider, external_id, version, created_at, updated_at) "
+                             + "VALUES (?, ?, ?, ?, 0, ?, ?)")) {
+            statement.setLong(1, id);
+            statement.setLong(2, this.accountId);
+            statement.setString(3, provider);
+            statement.setString(4, externalId);
+            statement.setObject(5, OffsetDateTime.ofInstant(now, ZoneOffset.UTC));
+            statement.setObject(6, OffsetDateTime.ofInstant(now, ZoneOffset.UTC));
+            statement.executeUpdate();
+        }
+    }
+
+    private void deleteBinding(long id) throws Exception {
+        try (Connection connection = this.dataSource.getConnection();
+             PreparedStatement statement = connection.prepareStatement(
+                     "DELETE FROM brainid_identity_bindings WHERE id = ?")) {
+            statement.setLong(1, id);
+            statement.executeUpdate();
+        }
+    }
+
+    private void insertAuthorization(String id, long applicationId) throws Exception {
+        Instant now = Instant.now();
+        try (Connection connection = this.dataSource.getConnection();
+             PreparedStatement statement = connection.prepareStatement(
+                     "INSERT INTO oauth2_authorization (id, registered_client_id, principal_name, "
+                             + "authorization_grant_type, authorized_scopes, access_token_type, "
+                             + "access_token_issued_at, access_token_expires_at, refresh_token_expires_at) "
+                             + "VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)")) {
+            statement.setString(1, id);
+            statement.setString(2, Long.toString(applicationId));
+            statement.setString(3, Long.toString(this.accountId));
+            statement.setString(4, "authorization_code");
+            statement.setString(5, "openid,profile");
+            statement.setString(6, "Bearer");
+            statement.setObject(7, OffsetDateTime.ofInstant(now, ZoneOffset.UTC));
+            statement.setObject(8, OffsetDateTime.ofInstant(now.plusSeconds(3600), ZoneOffset.UTC));
+            statement.setObject(9, OffsetDateTime.ofInstant(now.plusSeconds(86_400), ZoneOffset.UTC));
+            statement.executeUpdate();
+        }
     }
 
     @SuppressWarnings("unchecked")
