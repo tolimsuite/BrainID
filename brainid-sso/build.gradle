@@ -27,6 +27,7 @@ dependencies {
     implementation project(':brainid-notify:brainid-notify-email')
     implementation project(':brainid-notify:brainid-notify-sms')
     implementation project(':brainid-application')
+    implementation project(':brainid-assembly')
     implementation project(':brainid-protocol:brainid-protocol-core')
     implementation project(':brainid-protocol:brainid-protocol-oauth2')
     implementation project(':brainid-protocol:brainid-protocol-oidc')
