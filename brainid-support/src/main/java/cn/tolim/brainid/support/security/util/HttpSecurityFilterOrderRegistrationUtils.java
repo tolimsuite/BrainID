@@ -11,4 +11,9 @@ public final class HttpSecurityFilterOrderRegistrationUtils {
       HttpSecurity http, Filter filter, Class<? extends Filter> beforeFilter) {
     http.addFilterBefore(filter, beforeFilter);
   }
+
+  public static void putFilterAfter(
+      HttpSecurity http, Filter filter, Class<? extends Filter> afterFilter) {
+    http.addFilterAfter(filter, afterFilter);
+  }
 }
