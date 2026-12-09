@@ -28,3 +28,8 @@
     box-shadow: none;
   }
 }
+html,
+body {
+  height: 100%;
+  overflow: hidden;
+}
