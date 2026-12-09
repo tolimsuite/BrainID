@@ -21,8 +21,11 @@ import {
   SAML20Api,
   ScimApi,
   SessionsApi,
+  SyncEndpointsApi,
+  SystemParametersApi,
   UsersApi,
   VerificationChannelsApi,
+  VerificationRecordsApi,
   VerificationSecurityApi,
 } from "../src";
 
@@ -155,8 +158,11 @@ export function createApiClient(axiosInstance: AxiosInstance = defaultAxiosInsta
     sAML20: new SAML20Api(undefined, baseURL, axiosInstance),
     scim: new ScimApi(undefined, baseURL, axiosInstance),
     sessions: new SessionsApi(undefined, baseURL, axiosInstance),
+    syncEndpoints: new SyncEndpointsApi(undefined, baseURL, axiosInstance),
+    systemParameters: new SystemParametersApi(undefined, baseURL, axiosInstance),
     users: new UsersApi(undefined, baseURL, axiosInstance),
     verificationChannels: new VerificationChannelsApi(undefined, baseURL, axiosInstance),
+    verificationRecords: new VerificationRecordsApi(undefined, baseURL, axiosInstance),
     verificationSecurity: new VerificationSecurityApi(undefined, baseURL, axiosInstance),
   };
 }
