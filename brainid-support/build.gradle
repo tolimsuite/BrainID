@@ -37,6 +37,7 @@ dependencies {
 
     api libs.jackson.databind
     api libs.slf4j.api
+    compileOnly libs.jspecify
     compileOnly platform(libs.spring.boot.dependencies)
     compileOnly libs.lombok
     annotationProcessor platform(libs.spring.boot.dependencies)
@@ -63,6 +64,7 @@ dependencies {
     testImplementation libs.junit.jupiter
     testImplementation libs.assertj.core
     testImplementation libs.mockito.core
+    testCompileOnly libs.jspecify
     testCompileOnly platform(libs.spring.boot.dependencies)
     testCompileOnly libs.lombok
     testAnnotationProcessor platform(libs.spring.boot.dependencies)

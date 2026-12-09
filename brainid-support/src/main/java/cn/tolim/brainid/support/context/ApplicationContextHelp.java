@@ -1,9 +1,9 @@
 package cn.tolim.brainid.support.context;
 
 import cn.tolim.brainid.support.configrefresh.ConfigRefreshListenerRunner;
+import org.jspecify.annotations.NonNull;
 import org.springframework.context.ApplicationContext;
 import org.springframework.data.redis.core.StringRedisTemplate;
-import org.springframework.lang.NonNull;
 
 public final class ApplicationContextHelp {
 

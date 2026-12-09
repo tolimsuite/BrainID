@@ -3,8 +3,8 @@ package cn.tolim.brainid.support.cache;
 import cn.tolim.brainid.support.crypto.CryptoFacade;
 import cn.tolim.brainid.support.util.JsonUtils;
 import java.lang.reflect.Method;
+import org.jspecify.annotations.NonNull;
 import org.springframework.cache.interceptor.KeyGenerator;
-import org.springframework.lang.NonNull;
 
 public class BrainIdKeyGenerator implements KeyGenerator {
 

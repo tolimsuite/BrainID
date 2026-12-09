@@ -23,6 +23,17 @@ zxing = "3.5.3"
 pinyin4j = "2.5.1"
 libphonenumber = "8.13.52"
 browscap = "1.4.4"
+aliyun-sdk = "3.1.0"
+aliyun-oss = "3.18.1"
+tencent-cos = "5.6.238.2"
+tencentcloud-sms = "3.1.1135"
+qiniu = "7.17.0"
+minio = "8.5.14"
+aws-sdk = "2.29.34"
+geoip2 = "4.2.1"
+ip2region = "2.7.0"
+failsafe = "3.3.2"
+cron-utils = "9.2.1"
 
 [libraries]
 spring-boot-dependencies = { module = "org.springframework.boot:spring-boot-dependencies", version.ref = "spring-boot" }
@@ -35,6 +46,7 @@ spring-boot-starter-data-redis = { module = "org.springframework.boot:spring-boo
 spring-boot-starter-security = { module = "org.springframework.boot:spring-boot-starter-security", version.ref = "spring-boot" }
 spring-boot-starter-aspectj = { module = "org.springframework.boot:spring-boot-starter-aspectj", version.ref = "spring-boot" }
 spring-boot-cache = { module = "org.springframework.boot:spring-boot-cache", version.ref = "spring-boot" }
+spring-boot-starter-mail = { module = "org.springframework.boot:spring-boot-starter-mail", version.ref = "spring-boot" }
 spring-boot-starter-test = { module = "org.springframework.boot:spring-boot-starter-test", version.ref = "spring-boot" }
 spring-boot-webmvc-test = { module = "org.springframework.boot:spring-boot-webmvc-test", version.ref = "spring-boot" }
 spring-cloud-context = { module = "org.springframework.cloud:spring-cloud-context" }
@@ -61,6 +73,18 @@ zxing-javase = { module = "com.google.zxing:javase", version.ref = "zxing" }
 pinyin4j = { module = "com.belerweb:pinyin4j", version.ref = "pinyin4j" }
 libphonenumber = { module = "com.googlecode.libphonenumber:libphonenumber", version.ref = "libphonenumber" }
 browscap-java = { module = "com.blueconic:browscap-java", version.ref = "browscap" }
+jspecify = { module = "org.jspecify:jspecify" }
+aliyun-sms = { module = "com.aliyun:dysmsapi20170525", version.ref = "aliyun-sdk" }
+aliyun-oss = { module = "com.aliyun.oss:aliyun-sdk-oss", version.ref = "aliyun-oss" }
+tencent-cos = { module = "com.qcloud:cos_api", version.ref = "tencent-cos" }
+tencentcloud-sms = { module = "com.tencentcloudapi:tencentcloud-sdk-java-sms", version.ref = "tencentcloud-sms" }
+qiniu = { module = "com.qiniu:qiniu-java-sdk", version.ref = "qiniu" }
+minio = { module = "io.minio:minio", version.ref = "minio" }
+aws-s3 = { module = "software.amazon.awssdk:s3", version.ref = "aws-sdk" }
+maxmind-geoip2 = { module = "com.maxmind.geoip2:geoip2", version.ref = "geoip2" }
+ip2region = { module = "org.lionsoul:ip2region", version.ref = "ip2region" }
+failsafe = { module = "dev.failsafe:failsafe", version.ref = "failsafe" }
+cron-utils = { module = "com.cronutils:cron-utils", version.ref = "cron-utils" }
 junit-jupiter = { module = "org.junit.jupiter:junit-jupiter", version.ref = "junit" }
 junit-platform-launcher = { module = "org.junit.platform:junit-platform-launcher", version.ref = "junit" }
 assertj-core = { module = "org.assertj:assertj-core", version.ref = "assertj" }

@@ -10,9 +10,11 @@ public final class Version {
 
   private static final String EDITION = "alpha.1";
 
+  public static final String VERSION = MAJOR + "." + MINOR + "." + PATCH + "-" + EDITION;
+
   public static final long SERIAL_VERSION_UID = getVersion().hashCode();
 
   public static String getVersion() {
-    return MAJOR + "." + MINOR + "." + PATCH + "-" + EDITION;
+    return VERSION;
   }
 }
