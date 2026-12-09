@@ -36,7 +36,6 @@ export const zhCN = {
         analytics: "分析",
         oauth2: "OAuth2",
         integrations: "第三方",
-        messages: "消息",
         verification: "验证码",
         sync: "同步",
         system: "系统"
@@ -71,15 +70,13 @@ export const zhCN = {
         integrationPlatforms: "第三方平台配置",
         integrationBindings: "绑定记录",
         integrationAuthorizations: "授权记录",
-        mgtMessages: "MGT 消息",
-        userMessages: "User 消息",
         verificationSecurity: "验证码安全",
         smsVerification: "短信验证码配置",
         emailVerification: "邮箱验证码配置",
         verificationRecords: "验证码发送记录",
+        verificationTemplates: "信息模板配置",
         inboundSync: "接收推送",
         outboundSync: "向外广播",
-        systemInfo: "系统信息",
         systemParameters: "系统参数",
         globalParameters: "全局参数",
         sessionParameters: "会话参数",
@@ -1445,6 +1442,191 @@ export const zhCN = {
         ses: "请在：访问管理控制台 → 用户 → [ 你刚才创建的子用户 ] → 权限 → 添加策略，搜索勾选 QcloudSESFullAccess 权限。"
       }
     },
+    verificationRecords: {
+      title: "验证码发送记录",
+      filters: { id: "数据 ID", requestIp: "请求人ip", recipient: "接收人", code: "验证码", channel: "所属信道", status: "验证状态", business: "所属业务", sort: "综合排序" },
+      channel: { sms: "手机短信", email: "邮箱信息" },
+      status: { sent: "已发送", verified: "验证成功", failed: "验证失败" },
+      sort: { recent: "最近发送", verified: "验证时间", attempts: "验证次数" },
+      businesses: {
+        sms_login: "手机登录验证", sms_bind: "绑定手机验证", sms_change: "换绑手机验证", sms_change_password: "修改密码手机验证", sms_recover: "找回密码手机验证",
+        email_login: "邮箱登录验证", email_bind: "绑定邮箱验证", email_change: "换绑邮箱验证", email_change_password: "修改密码邮件验证", email_recover: "找回密码邮箱验证"
+      },
+      providers: { local: "本地模拟", aliyun: "阿里云", tencent: "腾讯云", smtp: "自定义 SMTP", directmail: "阿里云", ses: "腾讯云" },
+      table: { id: "数据 ID", requestIp: "请求人 IP", channel: "所属信道", sendProvider: "发送通道", business: "所属业务", recipient: "接收人", code: "验证码", message: "消息全文", status: "消息状态", sentAt: "发送时间", verifiedAt: "验证时间", actions: "操作", selectAll: "全选" },
+      actions: { delete: "删除", batchDelete: "批量删除" },
+      messages: { deleted: "删除成功", deleteFailed: "删除失败，请稍后重试。", deleteTitle: "删除验证码记录", deleteMessage: "确认删除 {count} 条记录？" }
+    },
+    verificationTemplates: {
+      title: "信息模板配置",
+      save: "保存",
+      subject: "邮件主题",
+      variables: "可用变量",
+      variableNames: {
+        code: "验证码",
+        expireMinutes: "有效分钟数",
+        appName: "应用名称"
+      },
+      preview: "实时预览",
+        previewTo: "发送给 用户 <user@example.com>",
+      restore: "恢复默认",
+      tabs: { sms: "短信模板", email: "邮件模板" },
+      messages: { saved: "模板已保存", saveFailed: "保存失败，请稍后重试。" }
+    },
+    syncInbound: {
+      title: "接收推送",
+      save: "保存",
+      add: "[ + 添加 ]",
+      delete: "删除",
+      generate: "随机生成",
+      seconds: "秒",
+      enabledOn: "接收从其它系统向本系统推送的用户数据（开启）",
+      enabledOff: "接收从其它系统向本系统推送的用户数据（关闭）",
+      decryptOn: "使用 SM4 算法解密接收的数据（开启）",
+      decryptOff: "使用 SM4 算法解密接收的数据（关闭）",
+      rulesText: "当您的其它系统用户数据发生改变时，实时向本系统推送数据，可推送的动作有：",
+      rulesHint: "详细推送规则请参考接口文档。",
+      ipsHint: "只接收上述列表中的 IP 的推送消息，不在列表中的 IP 通知无效，此配置项填 * 代表允许所有 IP。",
+      sm4Hint: "16 位英文数字。解密打到本系统的推送数据，推送方要配成同一把",
+      signHint: "不定长随机字符串。用于防止参数被篡改，推送方需要用相同算法、相同密钥构建参数签名",
+      skewHint: "签名参数时间戳允许的偏差，用来解决本系统与推送方的时钟差异问题。默认 900 秒（15 分钟）",
+      sections: { basic: "基础配置", security: "数据传输安全" },
+      fields: {
+        enabled: "接收推送", rules: "推送规则", allowedIps: "允许推送的 IP",
+        decrypt: "解密数据", sm4Key: "SM4 密钥", signKey: "签名密钥", timeSkew: "时间偏差"
+      },
+      actions: {
+        create: "用户新增", delete: "用户删除", profile: "用户修改资料",
+        password: "用户修改密码", query: "用户查询（非修改）"
+      },
+      messages: {
+        saved: "同步设置已保存", saveFailed: "保存失败，请稍后重试。",
+        loadFailed: "配置加载失败，请稍后重试。", invalid: "时间偏差需为 1-86400 秒"
+      }
+    },
+    syncOutbound: {
+      title: "向外广播",
+      save: "保存",
+      add: "[ + 添加 ]",
+      delete: "删除",
+      generate: "随机生成",
+      enabledOn: "用户信息发生变更时向外推送用户数据（开启）",
+      enabledOff: "用户信息发生变更时向外推送用户数据（关闭）",
+      encryptOn: "使用 SM4 算法加密广播的数据（开启）",
+      encryptOff: "使用 SM4 算法加密广播的数据（关闭）",
+      rulesText: "当本系统的用户数据发生改变时，实时向其它系统推送数据，可广播的动作有：",
+      rulesHint: "详细广播规则请参考接口文档。",
+      syncUrlHint: "被推送方需要返回特定格式数据，如不返回则视为同步失败，中断本系统的修改用户操作。",
+      asyncUrlsHint: "被推送方无需返回特定格式数据，即使其发生错误，也不会中断本系统的修改用户操作。",
+      sm4Hint: "16 位英文数字。加密要广播的数据，接收方要配成同一把",
+      signHint: "不定长随机字符串。用于防止参数被篡改，推送方需要用相同算法、相同密钥校验参数签名",
+      sections: { basic: "基础配置", security: "数据传输安全" },
+      fields: {
+        enabled: "向外广播", rules: "广播规则", syncUrl: "同步广播地址", asyncUrls: "异步广播地址",
+        encrypt: "加密数据", sm4Key: "SM4 密钥", signKey: "签名密钥"
+      },
+      actions: {
+        create: "用户新增", delete: "用户删除", profile: "用户修改资料", password: "用户修改密码"
+      },
+      messages: {
+        saved: "广播设置已保存", saveFailed: "保存失败，请稍后重试。", loadFailed: "配置加载失败，请稍后重试。"
+      }
+    },
+    systemGlobal: {
+      title: "全局参数",
+      save: "保存",
+      fields: {
+        recoverPasswordEnabled: "开放找回密码",
+        passwordLoginEnabled: "支持密码登录",
+        phoneLoginEnabled: "支持手机登录",
+        emailLoginEnabled: "支持邮箱登录"
+      },
+      hints: {
+        recoverPasswordEnabled: "允许遗忘密码的用户通过手机号重置密码",
+        passwordLoginEnabled: "登录界面将显示密码登录入口，支持账号id / 昵称 / 手机号 / 邮箱 + 密码登录",
+        phoneLoginEnabled: "登录界面将显示手机号登录入口，支持手机号 + 验证码形式登录",
+        emailLoginEnabled: "登录界面将显示邮箱登录入口，支持邮箱 + 验证码形式登录"
+      },
+      messages: { saved: "全局参数已保存", saveFailed: "保存失败，请稍后重试。", loadFailed: "参数加载失败，请稍后重试。" }
+    },
+    systemSession: {
+      title: "会话参数",
+      save: "保存",
+      seconds: "秒",
+      unlimited: "不限制",
+      limited: "限制",
+      sessionValidityPrefix: "每次登录的有效期为",
+      activePrefix: "会话在",
+      activeSuffix: "秒内无活跃访问则自动下线",
+      activeHint: "开启“最低活跃频率”限制需要打开代码配置项 sa-token-admin.dynamic-active-timeout，该配置项当前值为 ",
+      activeHintState: "false（关闭）",
+      maxLoginPrefix: "一个账号最多可在",
+      maxLoginSuffix: "个客户端同时登录，超出后将自动下线最开始的登录会话",
+      lockoutPrefix: "同一账号",
+      lockoutMiddle: "小时内，登录失败",
+      lockoutSuffix: "次后，将进入锁定状态，拦截登录行为",
+      sections: { control: "会话控制", throttle: "登录防刷" },
+      fields: { sessionValidity: "会话有效期", activeTimeout: "最低活跃频率", maxLoginCount: "最大登录数量", lockout: "登录锁定" },
+      presets: { "1h": "1小时", "6h": "6小时", "1d": "1天", "7d": "7天", "30d": "30天", "1y": "1年", custom: "自定义" },
+      messages: { saved: "会话参数已保存", saveFailed: "保存失败，请稍后重试。", loadFailed: "参数加载失败，请稍后重试。", invalid: "请检查输入的数值范围" }
+    },
+    systemPassword: {
+      title: "密码参数",
+      save: "保存",
+      digit: "数字",
+      letter: "字母",
+      special: "特殊字符",
+      store: "存储",
+      skip: "不存储",
+      lengthPrefix: "密码的长度应该在",
+      lengthSuffix: "个字符之间",
+      classPrefix: "密码字符应该包含 [",
+      classMiddle: "] 之中的至少",
+      classSuffix: "种",
+      expiryPrefix: "用户在",
+      expirySuffix: "天内一直未修改密码时，每次登录弹出提示，提醒修改密码",
+      remindPrefix: "在密码到期的",
+      remindSuffix: "天前，开始进行提醒",
+      storagePrefix: "在数据库中",
+      storageSuffix: "密码的明文",
+      storageHint: "数据库必定存储加密后的密文，此配置项只决定是否追加存储密码的明文信息。修改配置项后在下次新用户注册/新修改密码时生效，已有用户数据不受影响。",
+      iterationsSuffix: "次",
+      iterationsHint: "默认 100000。次数越高越难被穷举，登录和修改密码也会稍慢。修改后只影响新账号和新修改的密码，已经保存的密码仍按之前的次数校验。",
+      sections: { strength: "密码强度", expiry: "密码有效期", storage: "密码存储" },
+      fields: { length: "密码长度", strength: "密码强度", expiry: "密码有效期", remind: "提前提醒", storage: "密码存储", iterations: "迭代次数" },
+      messages: { saved: "密码参数已保存", saveFailed: "保存失败，请稍后重试。", loadFailed: "参数加载失败，请稍后重试。" }
+    },
+    systemCaptcha: {
+      title: "滑块验证配置",
+      save: "保存",
+      test: "测试",
+      popup: "弹出滑块",
+      bannerTitle: "滑块验证",
+      bannerDescription: "在登录、发验证码等关键操作前强制完成滑块验证，用来拦住脚本和爬虫批量调用接口。",
+      sections: { admin: "后台管理端", center: "认证中心端" },
+      fields: {
+        adminLogin: "登录页面",
+        passwordLogin: "密码登录",
+        phoneLogin: "手机号登录",
+        emailLogin: "邮箱登录",
+        recoverPassword: "找回密码",
+        bindPhone: "绑定手机号",
+        securityVerify: "密保验证",
+        changePhone: "换绑手机号",
+        changeEmail: "换绑邮箱"
+      },
+      hints: {
+        adminLogin: "后台登录时校验",
+        phoneLogin: "发验证码前",
+        emailLogin: "发验证码前",
+        recoverPassword: "发验证码前",
+        bindPhone: "发验证码前",
+        securityVerify: "换绑手机、换绑邮箱、改密码、绑定或解绑第三方，发验证码前",
+        changePhone: "密保通过后，给新手机号发验证码前",
+        changeEmail: "密保通过后，给新邮箱发验证码前"
+      },
+      messages: { saved: "滑块验证配置已保存", saveFailed: "保存失败，请稍后重试。", loadFailed: "配置加载失败，请稍后重试。", testHint: "请在登录页体验滑块验证效果" }
+    },
     logs: {
       common: {
         keyword: "关键字",
@@ -1555,6 +1737,9 @@ export const zhCN = {
         VERIFICATION_CHANNEL_UPDATED: "切换验证码服务商",
         VERIFICATION_PROVIDER_UPDATED: "更新验证码服务商配置",
         VERIFICATION_PROVIDER_TESTED: "检测验证码服务商配置",
+        SYNC_INBOUND_SETTINGS_UPDATED: "更新接收推送配置",
+        SYNC_OUTBOUND_SETTINGS_UPDATED: "更新向外广播配置",
+        SYSTEM_PARAMETERS_UPDATED: "更新系统参数",
       },
       login: {
         title: "登录日志",
