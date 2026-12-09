@@ -36,7 +36,6 @@ export const enUS = {
         analytics: "Analytics",
         oauth2: "OAuth2",
         integrations: "Integrations",
-        messages: "Messages",
         verification: "Verification",
         sync: "Sync",
         system: "System"
@@ -71,15 +70,13 @@ export const enUS = {
         integrationPlatforms: "Platform settings",
         integrationBindings: "Bindings",
         integrationAuthorizations: "Authorizations",
-        mgtMessages: "MGT messages",
-        userMessages: "User messages",
         verificationSecurity: "Verification security",
         smsVerification: "SMS codes",
         emailVerification: "Email codes",
         verificationRecords: "Send records",
+        verificationTemplates: "Message templates",
         inboundSync: "Inbound sync",
         outboundSync: "Outbound sync",
-        systemInfo: "System info",
         systemParameters: "Parameters",
         globalParameters: "Global parameters",
         sessionParameters: "Session parameters",
@@ -1445,6 +1442,191 @@ export const enUS = {
         ses: "Grant QcloudSESFullAccess to the sub-user in CAM console → Users → [sub-user] → Permissions → Add policy."
       }
     },
+    verificationRecords: {
+      title: "Verification code records",
+      filters: { id: "Data ID", requestIp: "Request IP", recipient: "Recipient", code: "Code", channel: "Channel", status: "Status", business: "Business", sort: "Sort" },
+      channel: { sms: "SMS", email: "Email" },
+      status: { sent: "Sent", verified: "Verified", failed: "Failed" },
+      sort: { recent: "Recent", verified: "Verified time", attempts: "Attempts" },
+      businesses: {
+        sms_login: "SMS sign-in", sms_bind: "Bind phone", sms_change: "Change phone", sms_change_password: "Change password (SMS)", sms_recover: "Recover password (SMS)",
+        email_login: "Email sign-in", email_bind: "Bind email", email_change: "Change email", email_change_password: "Change password (email)", email_recover: "Recover password (email)"
+      },
+      providers: { local: "Local simulation", aliyun: "Alibaba Cloud", tencent: "Tencent Cloud", smtp: "Custom SMTP", directmail: "Alibaba Cloud", ses: "Tencent Cloud" },
+      table: { id: "Data ID", requestIp: "Request IP", channel: "Channel", sendProvider: "Send provider", business: "Business", recipient: "Recipient", code: "Code", message: "Message", status: "Status", sentAt: "Sent at", verifiedAt: "Verified at", actions: "Actions", selectAll: "Select all" },
+      actions: { delete: "Delete", batchDelete: "Batch delete" },
+      messages: { deleted: "Records deleted", deleteFailed: "Failed to delete the records.", deleteTitle: "Delete verification records", deleteMessage: "Delete {count} records?" }
+    },
+    verificationTemplates: {
+      title: "Message templates",
+      save: "Save",
+      subject: "Email subject",
+      variables: "Variables",
+      variableNames: {
+        code: "Verification code",
+        expireMinutes: "Validity minutes",
+        appName: "Application name"
+      },
+      preview: "Live preview",
+        previewTo: "To: user <user@example.com>",
+      restore: "Restore defaults",
+      tabs: { sms: "SMS template", email: "Email template" },
+      messages: { saved: "Template saved", saveFailed: "Failed to save the template." }
+    },
+    syncInbound: {
+      title: "Inbound push",
+      save: "Save",
+      add: "[ + Add ]",
+      delete: "Delete",
+      generate: "Generate",
+      seconds: "seconds",
+      enabledOn: "Receive user data pushed from other systems (enabled)",
+      enabledOff: "Receive user data pushed from other systems (disabled)",
+      decryptOn: "Decrypt received data with SM4 (enabled)",
+      decryptOff: "Decrypt received data with SM4 (disabled)",
+      rulesText: "When user data changes in your other systems, they push it here in real time. Supported actions:",
+      rulesHint: "See the API documentation for detailed push rules.",
+      ipsHint: "Only pushes from these IPs are accepted; others are ignored. Use * to allow every IP.",
+      sm4Hint: "16 letters or digits. The pushing system must use the same key",
+      signHint: "Arbitrary random string used to prevent tampering; the pushing system must sign with the same algorithm and key",
+      skewHint: "Allowed timestamp skew for signatures, covering clock differences. Default 900 seconds (15 minutes)",
+      sections: { basic: "Basic configuration", security: "Transport security" },
+      fields: {
+        enabled: "Inbound push", rules: "Push rules", allowedIps: "Allowed IPs",
+        decrypt: "Decrypt data", sm4Key: "SM4 key", signKey: "Signing key", timeSkew: "Timestamp skew"
+      },
+      actions: {
+        create: "User created", delete: "User deleted", profile: "Profile updated",
+        password: "Password updated", query: "User query (read-only)"
+      },
+      messages: {
+        saved: "Sync settings saved", saveFailed: "Failed to save the settings.",
+        loadFailed: "Failed to load the settings.", invalid: "Timestamp skew must be 1-86400 seconds"
+      }
+    },
+    syncOutbound: {
+      title: "Outbound broadcast",
+      save: "Save",
+      add: "[ + Add ]",
+      delete: "Delete",
+      generate: "Generate",
+      enabledOn: "Push user data to other systems on change (enabled)",
+      enabledOff: "Push user data to other systems on change (disabled)",
+      encryptOn: "Encrypt broadcast data with SM4 (enabled)",
+      encryptOff: "Encrypt broadcast data with SM4 (disabled)",
+      rulesText: "When user data changes in this system, it is pushed to other systems in real time. Supported actions:",
+      rulesHint: "See the API documentation for detailed broadcast rules.",
+      syncUrlHint: "The receiver must return a specific payload; otherwise the sync fails and the local change is aborted.",
+      asyncUrlsHint: "The receiver does not need to return a payload; failures never abort the local change.",
+      sm4Hint: "16 letters or digits. The receiving system must use the same key",
+      signHint: "Arbitrary random string used to prevent tampering; the receiver verifies with the same algorithm and key",
+      sections: { basic: "Basic configuration", security: "Transport security" },
+      fields: {
+        enabled: "Outbound broadcast", rules: "Broadcast rules", syncUrl: "Synchronous URL", asyncUrls: "Asynchronous URLs",
+        encrypt: "Encrypt data", sm4Key: "SM4 key", signKey: "Signing key"
+      },
+      actions: {
+        create: "User created", delete: "User deleted", profile: "Profile updated", password: "Password updated"
+      },
+      messages: {
+        saved: "Broadcast settings saved", saveFailed: "Failed to save the settings.", loadFailed: "Failed to load the settings."
+      }
+    },
+    systemGlobal: {
+      title: "Global parameters",
+      save: "Save",
+      fields: {
+        recoverPasswordEnabled: "Password recovery",
+        passwordLoginEnabled: "Password sign-in",
+        phoneLoginEnabled: "Phone sign-in",
+        emailLoginEnabled: "Email sign-in"
+      },
+      hints: {
+        recoverPasswordEnabled: "Allow users who forgot their password to reset it via phone",
+        passwordLoginEnabled: "Show the password sign-in entry on the login page: account id / nickname / phone / email + password",
+        phoneLoginEnabled: "Show the phone sign-in entry on the login page: phone + verification code",
+        emailLoginEnabled: "Show the email sign-in entry on the login page: email + verification code"
+      },
+      messages: { saved: "Global parameters saved", saveFailed: "Failed to save the parameters.", loadFailed: "Failed to load the parameters." }
+    },
+    systemSession: {
+      title: "Session parameters",
+      save: "Save",
+      seconds: "seconds",
+      unlimited: "Unlimited",
+      limited: "Limited",
+      sessionValidityPrefix: "Each sign-in is valid for",
+      activePrefix: "A session idles for",
+      activeSuffix: "seconds without activity before it is signed out",
+      activeHint: "Enabling the idle limit requires the code option sa-token-admin.dynamic-active-timeout; its current value is ",
+      activeHintState: "false (disabled)",
+      maxLoginPrefix: "One account may sign in on at most",
+      maxLoginSuffix: "clients at once; older sessions are signed out first",
+      lockoutPrefix: "The same account within",
+      lockoutMiddle: "hours, after",
+      lockoutSuffix: "failed sign-ins enters the locked state and sign-in is blocked",
+      sections: { control: "Session control", throttle: "Login throttling" },
+      fields: { sessionValidity: "Session validity", activeTimeout: "Idle timeout", maxLoginCount: "Max concurrent sign-ins", lockout: "Login lockout" },
+      presets: { "1h": "1 hour", "6h": "6 hours", "1d": "1 day", "7d": "7 days", "30d": "30 days", "1y": "1 year", custom: "Custom" },
+      messages: { saved: "Session parameters saved", saveFailed: "Failed to save the parameters.", loadFailed: "Failed to load the parameters.", invalid: "Check the numeric ranges" }
+    },
+    systemPassword: {
+      title: "Password parameters",
+      save: "Save",
+      digit: "Digits",
+      letter: "Letters",
+      special: "Special characters",
+      store: "Store",
+      skip: "Do not store",
+      lengthPrefix: "Password length must be between",
+      lengthSuffix: "characters",
+      classPrefix: "Passwords must contain at least",
+      classMiddle: "of [",
+      classSuffix: "classes",
+      expiryPrefix: "When a user has not changed the password for",
+      expirySuffix: "days, a reminder is shown on every sign-in",
+      remindPrefix: "Start reminding",
+      remindSuffix: "days before the password expires",
+      storagePrefix: "In the database",
+      storageSuffix: "the plaintext password",
+      storageHint: "The encrypted digest is always stored; this option only adds the plaintext copy. It applies to the next registration or password change; existing users are unaffected.",
+      iterationsSuffix: "iterations",
+      iterationsHint: "Default 100000. Higher values are harder to brute-force but slow sign-in and password changes; only new or changed passwords use the new value.",
+      sections: { strength: "Password strength", expiry: "Password expiry", storage: "Password storage" },
+      fields: { length: "Password length", strength: "Password strength", expiry: "Password expiry", remind: "Advance reminder", storage: "Password storage", iterations: "Iterations" },
+      messages: { saved: "Password parameters saved", saveFailed: "Failed to save the parameters.", loadFailed: "Failed to load the parameters." }
+    },
+    systemCaptcha: {
+      title: "Slider captcha",
+      save: "Save",
+      test: "Test",
+      popup: "Show slider",
+      bannerTitle: "Slider captcha",
+      bannerDescription: "Require the slider captcha before sign-in, code sending and other critical actions to block scripted bulk calls.",
+      sections: { admin: "Management console", center: "Authentication center" },
+      fields: {
+        adminLogin: "Login page",
+        passwordLogin: "Password sign-in",
+        phoneLogin: "Phone sign-in",
+        emailLogin: "Email sign-in",
+        recoverPassword: "Password recovery",
+        bindPhone: "Bind phone",
+        securityVerify: "Security verification",
+        changePhone: "Change phone",
+        changeEmail: "Change email"
+      },
+      hints: {
+        adminLogin: "Validated on console sign-in",
+        phoneLogin: "Before sending a code",
+        emailLogin: "Before sending a code",
+        recoverPassword: "Before sending a code",
+        bindPhone: "Before sending a code",
+        securityVerify: "Before sending a code for phone/email change, password change, or third-party binding",
+        changePhone: "After security verification, before texting the new phone",
+        changeEmail: "After security verification, before emailing the new mailbox"
+      },
+      messages: { saved: "Captcha settings saved", saveFailed: "Failed to save the settings.", loadFailed: "Failed to load the settings.", testHint: "Try the slider on the login page" }
+    },
     logs: {
       common: {
         keyword: "Keyword",
@@ -1555,6 +1737,9 @@ export const enUS = {
         VERIFICATION_CHANNEL_UPDATED: "Verification provider selected",
         VERIFICATION_PROVIDER_UPDATED: "Verification provider updated",
         VERIFICATION_PROVIDER_TESTED: "Verification provider tested",
+        SYNC_INBOUND_SETTINGS_UPDATED: "Inbound sync settings updated",
+        SYNC_OUTBOUND_SETTINGS_UPDATED: "Outbound broadcast settings updated",
+        SYSTEM_PARAMETERS_UPDATED: "System parameters updated",
       },
       login: {
         title: "Login logs",

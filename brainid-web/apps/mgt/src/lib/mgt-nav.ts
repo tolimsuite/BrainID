@@ -5,7 +5,6 @@ import {
   AppWindowIcon,
   Audit01Icon,
   Certificate01Icon,
-  ChatUserIcon,
   CodeIcon,
   DashboardSpeed01Icon,
   DashboardSquare01Icon,
@@ -18,14 +17,12 @@ import {
   FileValidationIcon,
   Globe02Icon,
   HierarchyIcon,
-  InformationSquareIcon,
   Key01Icon,
   Link01Icon,
   Link02Icon,
   LockKeyIcon,
   LockPasswordIcon,
   Login01Icon,
-  Mail01Icon,
   MailAccount01Icon,
   MessageDone01Icon,
   MonitorDotIcon,
@@ -143,19 +140,13 @@ export const mgtNavGroups: MgtNavGroup[] = [
     ]
   },
   {
-    labelKey: "console.nav.groups.messages",
-    items: [
-      navItem("mgtMessages", Mail01Icon, "/messages/mgt"),
-      navItem("userMessages", ChatUserIcon, "/messages/user")
-    ]
-  },
-  {
     labelKey: "console.nav.groups.verification",
     items: [
       navItem("verificationSecurity", SecurityPasswordIcon, "/verification/security"),
       navItem("smsVerification", SmartPhone01Icon, "/verification/sms"),
       navItem("emailVerification", MailAccount01Icon, "/verification/email"),
-      navItem("verificationRecords", MessageDone01Icon, "/verification/records")
+      navItem("verificationRecords", MessageDone01Icon, "/verification/records"),
+      navItem("verificationTemplates", FileValidationIcon, "/verification/templates")
     ]
   },
   {
@@ -168,7 +159,6 @@ export const mgtNavGroups: MgtNavGroup[] = [
   {
     labelKey: "console.nav.groups.system",
     items: [
-      navItem("systemInfo", InformationSquareIcon, "/system/info"),
       navItem("systemParameters", SlidersHorizontalIcon, undefined, [
         navChild("globalParameters", "/system/parameters/global"),
         navChild("sessionParameters", "/system/parameters/session"),

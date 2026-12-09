@@ -38,12 +38,20 @@ import { Route as mgtOauth2AppsRouteImport } from './routes/(mgt)/oauth2/apps'
 import { Route as mgtOauth2AuditRouteImport } from './routes/(mgt)/oauth2/audit'
 import { Route as mgtOauth2AuthorizationsRouteImport } from './routes/(mgt)/oauth2/authorizations'
 import { Route as mgtOrganizationsIndexRouteImport } from './routes/(mgt)/organizations/index'
+import { Route as mgtSyncInboundRouteImport } from './routes/(mgt)/sync/inbound'
+import { Route as mgtSyncOutboundRouteImport } from './routes/(mgt)/sync/outbound'
+import { Route as mgtSystemCaptchaRouteImport } from './routes/(mgt)/system/captcha'
 import { Route as mgtUserGroupsIndexRouteImport } from './routes/(mgt)/user-groups/index'
 import { Route as mgtUsersIndexRouteImport } from './routes/(mgt)/users/index'
 import { Route as mgtUsersRecycleBinRouteImport } from './routes/(mgt)/users/recycle-bin'
 import { Route as mgtVerificationEmailRouteImport } from './routes/(mgt)/verification/email'
+import { Route as mgtVerificationRecordsRouteImport } from './routes/(mgt)/verification/records'
 import { Route as mgtVerificationSecurityRouteImport } from './routes/(mgt)/verification/security'
 import { Route as mgtVerificationSmsRouteImport } from './routes/(mgt)/verification/sms'
+import { Route as mgtVerificationTemplatesRouteImport } from './routes/(mgt)/verification/templates'
+import { Route as mgtSystemParametersGlobalRouteImport } from './routes/(mgt)/system/parameters/global'
+import { Route as mgtSystemParametersPasswordRouteImport } from './routes/(mgt)/system/parameters/password'
+import { Route as mgtSystemParametersSessionRouteImport } from './routes/(mgt)/system/parameters/session'
 
 const authRouteRoute = authRouteRouteImport.update({
   id: '/(auth)',
@@ -193,6 +201,21 @@ const mgtOrganizationsIndexRoute = mgtOrganizationsIndexRouteImport.update({
   path: '/organizations/',
   getParentRoute: () => mgtRouteRoute,
 } as any)
+const mgtSyncInboundRoute = mgtSyncInboundRouteImport.update({
+  id: '/sync/inbound',
+  path: '/sync/inbound',
+  getParentRoute: () => mgtRouteRoute,
+} as any)
+const mgtSyncOutboundRoute = mgtSyncOutboundRouteImport.update({
+  id: '/sync/outbound',
+  path: '/sync/outbound',
+  getParentRoute: () => mgtRouteRoute,
+} as any)
+const mgtSystemCaptchaRoute = mgtSystemCaptchaRouteImport.update({
+  id: '/system/captcha',
+  path: '/system/captcha',
+  getParentRoute: () => mgtRouteRoute,
+} as any)
 const mgtUserGroupsIndexRoute = mgtUserGroupsIndexRouteImport.update({
   id: '/user-groups/',
   path: '/user-groups/',
@@ -213,6 +236,11 @@ const mgtVerificationEmailRoute = mgtVerificationEmailRouteImport.update({
   path: '/verification/email',
   getParentRoute: () => mgtRouteRoute,
 } as any)
+const mgtVerificationRecordsRoute = mgtVerificationRecordsRouteImport.update({
+  id: '/verification/records',
+  path: '/verification/records',
+  getParentRoute: () => mgtRouteRoute,
+} as any)
 const mgtVerificationSecurityRoute = mgtVerificationSecurityRouteImport.update({
   id: '/verification/security',
   path: '/verification/security',
@@ -223,6 +251,30 @@ const mgtVerificationSmsRoute = mgtVerificationSmsRouteImport.update({
   path: '/verification/sms',
   getParentRoute: () => mgtRouteRoute,
 } as any)
+const mgtVerificationTemplatesRoute =
+  mgtVerificationTemplatesRouteImport.update({
+    id: '/verification/templates',
+    path: '/verification/templates',
+    getParentRoute: () => mgtRouteRoute,
+  } as any)
+const mgtSystemParametersGlobalRoute =
+  mgtSystemParametersGlobalRouteImport.update({
+    id: '/system/parameters/global',
+    path: '/system/parameters/global',
+    getParentRoute: () => mgtRouteRoute,
+  } as any)
+const mgtSystemParametersPasswordRoute =
+  mgtSystemParametersPasswordRouteImport.update({
+    id: '/system/parameters/password',
+    path: '/system/parameters/password',
+    getParentRoute: () => mgtRouteRoute,
+  } as any)
+const mgtSystemParametersSessionRoute =
+  mgtSystemParametersSessionRouteImport.update({
+    id: '/system/parameters/session',
+    path: '/system/parameters/session',
+    getParentRoute: () => mgtRouteRoute,
+  } as any)
 
 export interface FileRoutesByFullPath {
   '/': typeof mgtIndexRoute
@@ -250,14 +302,22 @@ export interface FileRoutesByFullPath {
   '/oauth2/apps': typeof mgtOauth2AppsRoute
   '/oauth2/audit': typeof mgtOauth2AuditRoute
   '/oauth2/authorizations': typeof mgtOauth2AuthorizationsRoute
+  '/sync/inbound': typeof mgtSyncInboundRoute
+  '/sync/outbound': typeof mgtSyncOutboundRoute
+  '/system/captcha': typeof mgtSystemCaptchaRoute
   '/users/recycle-bin': typeof mgtUsersRecycleBinRoute
   '/verification/email': typeof mgtVerificationEmailRoute
+  '/verification/records': typeof mgtVerificationRecordsRoute
   '/verification/security': typeof mgtVerificationSecurityRoute
   '/verification/sms': typeof mgtVerificationSmsRoute
+  '/verification/templates': typeof mgtVerificationTemplatesRoute
   '/applications/': typeof mgtApplicationsIndexRoute
   '/organizations/': typeof mgtOrganizationsIndexRoute
   '/user-groups/': typeof mgtUserGroupsIndexRoute
   '/users/': typeof mgtUsersIndexRoute
+  '/system/parameters/global': typeof mgtSystemParametersGlobalRoute
+  '/system/parameters/password': typeof mgtSystemParametersPasswordRoute
+  '/system/parameters/session': typeof mgtSystemParametersSessionRoute
 }
 export interface FileRoutesByTo {
   '/': typeof mgtIndexRoute
@@ -285,14 +345,22 @@ export interface FileRoutesByTo {
   '/oauth2/apps': typeof mgtOauth2AppsRoute
   '/oauth2/audit': typeof mgtOauth2AuditRoute
   '/oauth2/authorizations': typeof mgtOauth2AuthorizationsRoute
+  '/sync/inbound': typeof mgtSyncInboundRoute
+  '/sync/outbound': typeof mgtSyncOutboundRoute
+  '/system/captcha': typeof mgtSystemCaptchaRoute
   '/users/recycle-bin': typeof mgtUsersRecycleBinRoute
   '/verification/email': typeof mgtVerificationEmailRoute
+  '/verification/records': typeof mgtVerificationRecordsRoute
   '/verification/security': typeof mgtVerificationSecurityRoute
   '/verification/sms': typeof mgtVerificationSmsRoute
+  '/verification/templates': typeof mgtVerificationTemplatesRoute
   '/applications': typeof mgtApplicationsIndexRoute
   '/organizations': typeof mgtOrganizationsIndexRoute
   '/user-groups': typeof mgtUserGroupsIndexRoute
   '/users': typeof mgtUsersIndexRoute
+  '/system/parameters/global': typeof mgtSystemParametersGlobalRoute
+  '/system/parameters/password': typeof mgtSystemParametersPasswordRoute
+  '/system/parameters/session': typeof mgtSystemParametersSessionRoute
 }
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
@@ -323,14 +391,22 @@ export interface FileRoutesById {
   '/(mgt)/oauth2/apps': typeof mgtOauth2AppsRoute
   '/(mgt)/oauth2/audit': typeof mgtOauth2AuditRoute
   '/(mgt)/oauth2/authorizations': typeof mgtOauth2AuthorizationsRoute
+  '/(mgt)/sync/inbound': typeof mgtSyncInboundRoute
+  '/(mgt)/sync/outbound': typeof mgtSyncOutboundRoute
+  '/(mgt)/system/captcha': typeof mgtSystemCaptchaRoute
   '/(mgt)/users/recycle-bin': typeof mgtUsersRecycleBinRoute
   '/(mgt)/verification/email': typeof mgtVerificationEmailRoute
+  '/(mgt)/verification/records': typeof mgtVerificationRecordsRoute
   '/(mgt)/verification/security': typeof mgtVerificationSecurityRoute
   '/(mgt)/verification/sms': typeof mgtVerificationSmsRoute
+  '/(mgt)/verification/templates': typeof mgtVerificationTemplatesRoute
   '/(mgt)/applications/': typeof mgtApplicationsIndexRoute
   '/(mgt)/organizations/': typeof mgtOrganizationsIndexRoute
   '/(mgt)/user-groups/': typeof mgtUserGroupsIndexRoute
   '/(mgt)/users/': typeof mgtUsersIndexRoute
+  '/(mgt)/system/parameters/global': typeof mgtSystemParametersGlobalRoute
+  '/(mgt)/system/parameters/password': typeof mgtSystemParametersPasswordRoute
+  '/(mgt)/system/parameters/session': typeof mgtSystemParametersSessionRoute
 }
 export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
@@ -360,14 +436,22 @@ export interface FileRouteTypes {
     | '/oauth2/apps'
     | '/oauth2/audit'
     | '/oauth2/authorizations'
+    | '/sync/inbound'
+    | '/sync/outbound'
+    | '/system/captcha'
     | '/users/recycle-bin'
     | '/verification/email'
+    | '/verification/records'
     | '/verification/security'
     | '/verification/sms'
+    | '/verification/templates'
     | '/applications/'
     | '/organizations/'
     | '/user-groups/'
     | '/users/'
+    | '/system/parameters/global'
+    | '/system/parameters/password'
+    | '/system/parameters/session'
   fileRoutesByTo: FileRoutesByTo
   to:
     | '/'
@@ -395,14 +479,22 @@ export interface FileRouteTypes {
     | '/oauth2/apps'
     | '/oauth2/audit'
     | '/oauth2/authorizations'
+    | '/sync/inbound'
+    | '/sync/outbound'
+    | '/system/captcha'
     | '/users/recycle-bin'
     | '/verification/email'
+    | '/verification/records'
     | '/verification/security'
     | '/verification/sms'
+    | '/verification/templates'
     | '/applications'
     | '/organizations'
     | '/user-groups'
     | '/users'
+    | '/system/parameters/global'
+    | '/system/parameters/password'
+    | '/system/parameters/session'
   id:
     | '__root__'
     | '/(auth)'
@@ -432,14 +524,22 @@ export interface FileRouteTypes {
     | '/(mgt)/oauth2/apps'
     | '/(mgt)/oauth2/audit'
     | '/(mgt)/oauth2/authorizations'
+    | '/(mgt)/sync/inbound'
+    | '/(mgt)/sync/outbound'
+    | '/(mgt)/system/captcha'
     | '/(mgt)/users/recycle-bin'
     | '/(mgt)/verification/email'
+    | '/(mgt)/verification/records'
     | '/(mgt)/verification/security'
     | '/(mgt)/verification/sms'
+    | '/(mgt)/verification/templates'
     | '/(mgt)/applications/'
     | '/(mgt)/organizations/'
     | '/(mgt)/user-groups/'
     | '/(mgt)/users/'
+    | '/(mgt)/system/parameters/global'
+    | '/(mgt)/system/parameters/password'
+    | '/(mgt)/system/parameters/session'
   fileRoutesById: FileRoutesById
 }
 export interface RootRouteChildren {
@@ -652,6 +752,27 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof mgtOrganizationsIndexRouteImport
       parentRoute: typeof mgtRouteRoute
     }
+    '/(mgt)/sync/inbound': {
+      id: '/(mgt)/sync/inbound'
+      path: '/sync/inbound'
+      fullPath: '/sync/inbound'
+      preLoaderRoute: typeof mgtSyncInboundRouteImport
+      parentRoute: typeof mgtRouteRoute
+    }
+    '/(mgt)/sync/outbound': {
+      id: '/(mgt)/sync/outbound'
+      path: '/sync/outbound'
+      fullPath: '/sync/outbound'
+      preLoaderRoute: typeof mgtSyncOutboundRouteImport
+      parentRoute: typeof mgtRouteRoute
+    }
+    '/(mgt)/system/captcha': {
+      id: '/(mgt)/system/captcha'
+      path: '/system/captcha'
+      fullPath: '/system/captcha'
+      preLoaderRoute: typeof mgtSystemCaptchaRouteImport
+      parentRoute: typeof mgtRouteRoute
+    }
     '/(mgt)/user-groups/': {
       id: '/(mgt)/user-groups/'
       path: '/user-groups'
@@ -680,6 +801,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof mgtVerificationEmailRouteImport
       parentRoute: typeof mgtRouteRoute
     }
+    '/(mgt)/verification/records': {
+      id: '/(mgt)/verification/records'
+      path: '/verification/records'
+      fullPath: '/verification/records'
+      preLoaderRoute: typeof mgtVerificationRecordsRouteImport
+      parentRoute: typeof mgtRouteRoute
+    }
     '/(mgt)/verification/security': {
       id: '/(mgt)/verification/security'
       path: '/verification/security'
@@ -692,6 +820,34 @@ declare module '@tanstack/react-router' {
       path: '/verification/sms'
       fullPath: '/verification/sms'
       preLoaderRoute: typeof mgtVerificationSmsRouteImport
+      parentRoute: typeof mgtRouteRoute
+    }
+    '/(mgt)/verification/templates': {
+      id: '/(mgt)/verification/templates'
+      path: '/verification/templates'
+      fullPath: '/verification/templates'
+      preLoaderRoute: typeof mgtVerificationTemplatesRouteImport
+      parentRoute: typeof mgtRouteRoute
+    }
+    '/(mgt)/system/parameters/global': {
+      id: '/(mgt)/system/parameters/global'
+      path: '/system/parameters/global'
+      fullPath: '/system/parameters/global'
+      preLoaderRoute: typeof mgtSystemParametersGlobalRouteImport
+      parentRoute: typeof mgtRouteRoute
+    }
+    '/(mgt)/system/parameters/password': {
+      id: '/(mgt)/system/parameters/password'
+      path: '/system/parameters/password'
+      fullPath: '/system/parameters/password'
+      preLoaderRoute: typeof mgtSystemParametersPasswordRouteImport
+      parentRoute: typeof mgtRouteRoute
+    }
+    '/(mgt)/system/parameters/session': {
+      id: '/(mgt)/system/parameters/session'
+      path: '/system/parameters/session'
+      fullPath: '/system/parameters/session'
+      preLoaderRoute: typeof mgtSystemParametersSessionRouteImport
       parentRoute: typeof mgtRouteRoute
     }
   }
@@ -735,14 +891,22 @@ interface mgtRouteRouteChildren {
   mgtOauth2AppsRoute: typeof mgtOauth2AppsRoute
   mgtOauth2AuditRoute: typeof mgtOauth2AuditRoute
   mgtOauth2AuthorizationsRoute: typeof mgtOauth2AuthorizationsRoute
+  mgtSyncInboundRoute: typeof mgtSyncInboundRoute
+  mgtSyncOutboundRoute: typeof mgtSyncOutboundRoute
+  mgtSystemCaptchaRoute: typeof mgtSystemCaptchaRoute
   mgtUsersRecycleBinRoute: typeof mgtUsersRecycleBinRoute
   mgtVerificationEmailRoute: typeof mgtVerificationEmailRoute
+  mgtVerificationRecordsRoute: typeof mgtVerificationRecordsRoute
   mgtVerificationSecurityRoute: typeof mgtVerificationSecurityRoute
   mgtVerificationSmsRoute: typeof mgtVerificationSmsRoute
+  mgtVerificationTemplatesRoute: typeof mgtVerificationTemplatesRoute
   mgtApplicationsIndexRoute: typeof mgtApplicationsIndexRoute
   mgtOrganizationsIndexRoute: typeof mgtOrganizationsIndexRoute
   mgtUserGroupsIndexRoute: typeof mgtUserGroupsIndexRoute
   mgtUsersIndexRoute: typeof mgtUsersIndexRoute
+  mgtSystemParametersGlobalRoute: typeof mgtSystemParametersGlobalRoute
+  mgtSystemParametersPasswordRoute: typeof mgtSystemParametersPasswordRoute
+  mgtSystemParametersSessionRoute: typeof mgtSystemParametersSessionRoute
 }
 
 const mgtRouteRouteChildren: mgtRouteRouteChildren = {
@@ -769,14 +933,22 @@ const mgtRouteRouteChildren: mgtRouteRouteChildren = {
   mgtOauth2AppsRoute: mgtOauth2AppsRoute,
   mgtOauth2AuditRoute: mgtOauth2AuditRoute,
   mgtOauth2AuthorizationsRoute: mgtOauth2AuthorizationsRoute,
+  mgtSyncInboundRoute: mgtSyncInboundRoute,
+  mgtSyncOutboundRoute: mgtSyncOutboundRoute,
+  mgtSystemCaptchaRoute: mgtSystemCaptchaRoute,
   mgtUsersRecycleBinRoute: mgtUsersRecycleBinRoute,
   mgtVerificationEmailRoute: mgtVerificationEmailRoute,
+  mgtVerificationRecordsRoute: mgtVerificationRecordsRoute,
   mgtVerificationSecurityRoute: mgtVerificationSecurityRoute,
   mgtVerificationSmsRoute: mgtVerificationSmsRoute,
+  mgtVerificationTemplatesRoute: mgtVerificationTemplatesRoute,
   mgtApplicationsIndexRoute: mgtApplicationsIndexRoute,
   mgtOrganizationsIndexRoute: mgtOrganizationsIndexRoute,
   mgtUserGroupsIndexRoute: mgtUserGroupsIndexRoute,
   mgtUsersIndexRoute: mgtUsersIndexRoute,
+  mgtSystemParametersGlobalRoute: mgtSystemParametersGlobalRoute,
+  mgtSystemParametersPasswordRoute: mgtSystemParametersPasswordRoute,
+  mgtSystemParametersSessionRoute: mgtSystemParametersSessionRoute,
 }
 
 const mgtRouteRouteWithChildren = mgtRouteRoute._addFileChildren(
