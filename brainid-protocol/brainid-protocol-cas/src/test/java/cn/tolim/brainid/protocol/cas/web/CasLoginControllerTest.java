@@ -53,7 +53,7 @@ class CasLoginControllerTest {
 
     @Test
     void redirectsToServiceWithTicketWhenAuthenticated() throws Exception {
-        subjectResolver.setSubject(new ProtocolSubject(42L, "acme", "alice", "Alice"));
+        subjectResolver.setSubject(new ProtocolSubject(42L, "alice", "Alice"));
 
         mockMvc.perform(get(ApiVersion.path("cas/login")).queryParam("service", CasTestConfiguration.SERVICE_URL))
                 .andExpect(status().isFound())

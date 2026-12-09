@@ -66,7 +66,7 @@ class SamlResponseBuilderTest {
     @Test
     void buildsASignedAssertionAndSignedResponse() {
         SamlClient client = new SamlClient(42L, SP_ENTITY_ID, ACS_URL, null, null, Map.of());
-        ProtocolSubject subject = new ProtocolSubject(7L, "acme", "alice", "Alice Doe");
+        ProtocolSubject subject = new ProtocolSubject(7L, "alice", "Alice Doe");
 
         String xml = builder.build(client, subject, "_request-1");
         Document document = new SamlXmlParser().parse(xml.getBytes(StandardCharsets.UTF_8));
@@ -95,7 +95,7 @@ class SamlResponseBuilderTest {
     @Test
     void rejectsTamperedResponse() {
         SamlClient client = new SamlClient(42L, SP_ENTITY_ID, ACS_URL, null, null, Map.of());
-        String xml = builder.build(client, new ProtocolSubject(7L, "acme", "alice", "Alice Doe"), "_request-2");
+        String xml = builder.build(client, new ProtocolSubject(7L, "alice", "Alice Doe"), "_request-2");
         Document document = new SamlXmlParser().parse(xml.getBytes(StandardCharsets.UTF_8));
         Element response = document.getDocumentElement();
         response.setAttribute("Destination", "https://attacker.example/acs");

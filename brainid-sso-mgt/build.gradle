@@ -15,7 +15,6 @@ dependencies {
     implementation project(':brainid-communal:brainid-communal-captcha')
     implementation project(':brainid-communal:brainid-communal-ratelimit')
     implementation project(':brainid-core:brainid-core-identity')
-    implementation project(':brainid-core:brainid-core-tenant')
     implementation project(':brainid-core:brainid-core-authn')
     implementation project(':brainid-core:brainid-core-session')
     implementation project(':brainid-core:brainid-core-lifecycle')

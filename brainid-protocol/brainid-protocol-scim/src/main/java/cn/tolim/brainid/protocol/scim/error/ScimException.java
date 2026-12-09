@@ -23,10 +23,6 @@ public final class ScimException extends DomainException {
         return new ScimException(ScimErrorType.INVALID_VALUE, ScimErrorCodes.INVALID_VALUE, detail);
     }
 
-    public static ScimException tenantRequired(String detail) {
-        return new ScimException(ScimErrorType.INVALID_VALUE, ScimErrorCodes.TENANT_REQUIRED, detail);
-    }
-
     public static ScimException invalidSyntax(String detail) {
         return new ScimException(ScimErrorType.INVALID_SYNTAX, ScimErrorCodes.INVALID_SYNTAX, detail);
     }

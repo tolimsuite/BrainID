@@ -28,7 +28,6 @@ public final class MybatisAuditEventRepository implements AuditEventRepository {
         entity.setOccurredAt(draft.occurredAt());
         entity.setTraceId(draft.traceId());
         entity.setActorId(draft.actorId());
-        entity.setTenantId(draft.tenantId());
         entity.setEventCode(draft.eventCode());
         entity.setTargetType(draft.targetType());
         entity.setTargetId(draft.targetId());
@@ -48,9 +47,6 @@ public final class MybatisAuditEventRepository implements AuditEventRepository {
         LambdaQueryWrapper<AuditEventEntity> filter = Wrappers.lambdaQuery();
         if (query.actorId() != null) {
             filter.eq(AuditEventEntity::getActorId, query.actorId());
-        }
-        if (query.tenantId() != null) {
-            filter.eq(AuditEventEntity::getTenantId, query.tenantId());
         }
         if (query.eventCode() != null) {
             filter.eq(AuditEventEntity::getEventCode, query.eventCode());
@@ -83,7 +79,6 @@ public final class MybatisAuditEventRepository implements AuditEventRepository {
                 entity.getOccurredAt(),
                 entity.getTraceId(),
                 entity.getActorId(),
-                entity.getTenantId(),
                 entity.getEventCode(),
                 entity.getTargetType(),
                 entity.getTargetId(),

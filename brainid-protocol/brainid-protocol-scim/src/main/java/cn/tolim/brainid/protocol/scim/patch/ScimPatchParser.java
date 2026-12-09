@@ -57,9 +57,6 @@ public final class ScimPatchParser {
             if (value == null || value.isNull()) {
                 return new ScimPatchOperation(op, target, new ScimPatchValue.Absent());
             }
-            if (target == ScimPatchTarget.MEMBERS) {
-                return new ScimPatchOperation(op, target, new ScimPatchValue.MemberValues(memberValues(value)));
-            }
             throw ScimException.invalidValue("remove does not accept a value for " + target.pathName());
         }
         if (value == null || value.isNull()) {
@@ -67,7 +64,6 @@ public final class ScimPatchParser {
         }
         return switch (target) {
             case ACTIVE -> new ScimPatchOperation(op, target, new ScimPatchValue.BooleanValue(booleanValue(value)));
-            case MEMBERS -> new ScimPatchOperation(op, target, new ScimPatchValue.MemberValues(memberValues(value)));
             case USER_NAME, DISPLAY_NAME, EXTERNAL_ID ->
                     new ScimPatchOperation(op, target, new ScimPatchValue.TextValue(textValue(value, target)));
         };
@@ -95,31 +91,6 @@ public final class ScimPatchParser {
         }
         // a blank string clears the optional attributes displayName and externalId
         return value.stringValue();
-    }
-
-    private static List<String> memberValues(JsonNode value) {
-        if (value.isArray()) {
-            List<String> values = new ArrayList<>();
-            for (JsonNode element : value.values()) {
-                values.add(memberValue(element));
-            }
-            return values;
-        }
-        return List.of(memberValue(value));
-    }
-
-    private static String memberValue(JsonNode value) {
-        if (value.isObject()) {
-            JsonNode memberValue = value.get("value");
-            if (memberValue == null || !memberValue.isString() || memberValue.stringValue().isBlank()) {
-                throw ScimException.invalidValue("a group member requires a non-blank value");
-            }
-            return memberValue.stringValue();
-        }
-        if (value.isString() && !value.stringValue().isBlank()) {
-            return value.stringValue();
-        }
-        throw ScimException.invalidValue("a group member requires a non-blank value");
     }
 
     private static String normalizePath(String path) {

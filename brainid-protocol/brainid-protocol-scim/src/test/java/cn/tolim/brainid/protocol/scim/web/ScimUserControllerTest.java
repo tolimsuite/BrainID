@@ -48,7 +48,6 @@ import org.springframework.test.web.servlet.MockMvc;
 class ScimUserControllerTest {
 
     private static final Instant NOW = Instant.parse("2026-01-02T03:04:05Z");
-    private static final ScimCaller CALLER = new ScimCaller(1L, 2L);
     private static final String USERS_PATH = ApiVersion.path("scim/v2/Users");
 
     @Autowired
@@ -65,13 +64,13 @@ class ScimUserControllerTest {
 
     @BeforeEach
     void authenticate() {
-        when(authenticator.authenticate(any(), any())).thenReturn(CALLER);
+        when(authenticator.authenticate(any())).thenReturn(new ScimCaller(1L));
     }
 
     @Test
     void listsUsersWithScimPagingMetadata() throws Exception {
         ScimUser user = new ScimUser(42L, "alice", "Alice", true, "ext-1", 0, NOW, NOW);
-        when(users.list(eq(CALLER), any(), any()))
+        when(users.list(any(), any()))
                 .thenReturn(new ScimPageResult<>(List.of(user), 3));
 
         mockMvc.perform(get(USERS_PATH)
@@ -93,7 +92,7 @@ class ScimUserControllerTest {
 
     @Test
     void createsUserWithLocationHeader() throws Exception {
-        when(users.create(eq(CALLER), any()))
+        when(users.create(any()))
                 .thenReturn(new ScimUser(42L, "alice", "Alice", true, null, 0, NOW, NOW));
 
         mockMvc.perform(post(USERS_PATH)
@@ -117,12 +116,12 @@ class ScimUserControllerTest {
                         .header(HttpHeaders.AUTHORIZATION, "Bearer token"))
                 .andExpect(status().isNoContent());
 
-        verify(users).delete(eq(CALLER), eq(42L), isNull());
+        verify(users).delete(eq(42L), isNull());
     }
 
     @Test
     void returnsTheUserVersionAsEntityTag() throws Exception {
-        when(users.get(CALLER, 42L))
+        when(users.get(42L))
                 .thenReturn(new ScimUser(42L, "alice", "Alice", true, null, 5, NOW, NOW));
 
         mockMvc.perform(get(USERS_PATH + "/42")
@@ -135,7 +134,7 @@ class ScimUserControllerTest {
 
     @Test
     void normalizesOutOfRangePagingParameters() throws Exception {
-        when(users.list(eq(CALLER), any(), any())).thenReturn(ScimPageResult.empty());
+        when(users.list(any(), any())).thenReturn(ScimPageResult.empty());
 
         mockMvc.perform(get(USERS_PATH)
                         .header(HttpHeaders.AUTHORIZATION, "Bearer token")
@@ -149,7 +148,7 @@ class ScimUserControllerTest {
 
         org.mockito.ArgumentCaptor<ScimPage> page =
                 org.mockito.ArgumentCaptor.forClass(ScimPage.class);
-        verify(users).list(eq(CALLER), any(), page.capture());
+        verify(users).list(any(), page.capture());
         assertThat(page.getValue().startIndex()).isEqualTo(1);
         assertThat(page.getValue().count()).isZero();
     }
@@ -167,12 +166,12 @@ class ScimUserControllerTest {
                 .andExpect(jsonPath("$.status").value("415"))
                 .andExpect(jsonPath("$.scimType").doesNotExist());
 
-        verify(users, never()).create(any(), any());
+        verify(users, never()).create(any());
     }
 
     @Test
     void acceptsTheScimJsonContentTypeForWrites() throws Exception {
-        when(users.create(eq(CALLER), any()))
+        when(users.create(any()))
                 .thenReturn(new ScimUser(42L, "alice", "Alice", true, null, 0, NOW, NOW));
 
         mockMvc.perform(post(USERS_PATH)
@@ -185,7 +184,7 @@ class ScimUserControllerTest {
 
     @Test
     void mapsVersionMismatchToPreconditionFailed() throws Exception {
-        when(users.replace(eq(CALLER), eq(42L), any(), eq(2)))
+        when(users.replace(eq(42L), any(), eq(2)))
                 .thenThrow(ScimException.preconditionFailed("version mismatch"));
 
         mockMvc.perform(put(USERS_PATH + "/42")
@@ -210,12 +209,12 @@ class ScimUserControllerTest {
                 .andExpect(jsonPath("$.scimType").value("invalidFilter"))
                 .andExpect(jsonPath("$.status").value("400"));
 
-        verify(users, never()).list(any(), any(), any());
+        verify(users, never()).list(any(), any());
     }
 
     @Test
     void mapsMissingBearerTokenToUnauthorized() throws Exception {
-        when(authenticator.authenticate(any(), any())).thenThrow(
+        when(authenticator.authenticate(any())).thenThrow(
                 new UnauthorizedException(ScimErrorCodes.UNAUTHORIZED, "bearer token required"));
 
         mockMvc.perform(get(USERS_PATH))
@@ -227,23 +226,13 @@ class ScimUserControllerTest {
 
     @Test
     void mapsMissingScimScopeToForbidden() throws Exception {
-        when(authenticator.authenticate(any(), any())).thenThrow(
+        when(authenticator.authenticate(any())).thenThrow(
                 new ForbiddenException(ScimErrorCodes.FORBIDDEN, "scope missing"));
 
         mockMvc.perform(get(USERS_PATH).header(HttpHeaders.AUTHORIZATION, "Bearer token"))
                 .andExpect(status().isForbidden())
                 .andExpect(jsonPath("$.detail").value("scope missing"))
                 .andExpect(jsonPath("$.scimType").doesNotExist());
-    }
-
-    @Test
-    void mapsMissingTenantToInvalidValueError() throws Exception {
-        when(authenticator.authenticate(any(), any())).thenThrow(
-                ScimException.invalidValue("the tenant cannot be resolved"));
-
-        mockMvc.perform(get(USERS_PATH).header(HttpHeaders.AUTHORIZATION, "Bearer token"))
-                .andExpect(status().isBadRequest())
-                .andExpect(jsonPath("$.scimType").value("invalidValue"));
     }
 
     @Test
@@ -256,7 +245,7 @@ class ScimUserControllerTest {
                 .andExpect(jsonPath("$.scimType").value("invalidValue"))
                 .andExpect(jsonPath("$.detail").value(org.hamcrest.Matchers.containsString("userName")));
 
-        verify(users, never()).create(any(), any());
+        verify(users, never()).create(any());
     }
 
     @Test

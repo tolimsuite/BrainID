@@ -17,7 +17,6 @@ import org.springframework.web.context.request.ServletRequestAttributes;
 
 public final class SaTokenSamlSubjectResolver implements SamlSubjectResolver {
 
-    public static final String SESSION_TENANT_ID = "tenantId";
     public static final String SESSION_USERNAME = "username";
     public static final String SESSION_DISPLAY_NAME = "displayName";
 
@@ -95,14 +94,9 @@ public final class SaTokenSamlSubjectResolver implements SamlSubjectResolver {
         if (session == null) {
             return Optional.empty();
         }
-        String tenantId = text(session.get(SESSION_TENANT_ID));
-        // a SAML assertion carries a tenant claim, so a session without one stays anonymous
-        if (tenantId == null) {
-            return Optional.empty();
-        }
         String username = Objects.requireNonNullElse(text(session.get(SESSION_USERNAME)), loginId);
         String displayName = Objects.requireNonNullElse(text(session.get(SESSION_DISPLAY_NAME)), username);
-        return Optional.of(new ProtocolSubject(accountId, tenantId, username, displayName));
+        return Optional.of(new ProtocolSubject(accountId, username, displayName));
     }
 
     private static Optional<String> firstNonBlank(String... values) {

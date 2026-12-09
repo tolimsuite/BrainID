@@ -9,7 +9,7 @@ import org.junit.jupiter.api.Test;
 
 class CasXmlResponsesTest {
 
-    private static final ProtocolSubject ALICE = new ProtocolSubject(42L, "acme", "alice", "Alice");
+    private static final ProtocolSubject ALICE = new ProtocolSubject(42L, "alice", "Alice");
 
     @Test
     void rendersCas20SuccessWithUserOnly() {
@@ -28,7 +28,6 @@ class CasXmlResponsesTest {
 
         assertThat(xml).contains("<cas:attributes>"
                 + "<cas:accountId>42</cas:accountId>"
-                + "<cas:tenantId>acme</cas:tenantId>"
                 + "<cas:username>alice</cas:username>"
                 + "<cas:displayName>Alice</cas:displayName>"
                 + "</cas:attributes>");
@@ -36,13 +35,12 @@ class CasXmlResponsesTest {
 
     @Test
     void escapesUserAndAttributeValues() {
-        ProtocolSubject subject = new ProtocolSubject(7L, "ten&ant", "al<ice>", "Alice \"Admin\" & <Ops>");
+        ProtocolSubject subject = new ProtocolSubject(7L, "al<ice>", "Alice \"Admin\" & <Ops>");
 
         String xml = CasXmlResponses.serviceResponse(new CasValidationResult.Success(subject), true);
 
         assertThat(xml)
                 .contains("<cas:user>al&lt;ice&gt;</cas:user>")
-                .contains("<cas:tenantId>ten&amp;ant</cas:tenantId>")
                 .contains("<cas:displayName>Alice &quot;Admin&quot; &amp; &lt;Ops&gt;</cas:displayName>")
                 .doesNotContain("<cas:user>al<ice></cas:user>");
     }

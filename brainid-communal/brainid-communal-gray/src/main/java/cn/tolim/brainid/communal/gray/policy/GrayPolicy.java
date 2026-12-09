@@ -24,7 +24,7 @@ public final class GrayPolicy {
             throw new IllegalArgumentException("brainid.gray.allowList must not be null");
         }
         for (String entry : allowList) {
-            // allow-list entries can identify tenants, so reject blank entries without echoing them
+            // allow-list entries identify subjects, so reject blank entries without echoing them
             if (entry == null || entry.isBlank()) {
                 throw new IllegalArgumentException("brainid.gray.allowList must not contain blank entries");
             }

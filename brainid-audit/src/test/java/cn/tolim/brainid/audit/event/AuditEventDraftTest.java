@@ -24,7 +24,6 @@ class AuditEventDraftTest {
         assertThat(draft.occurredAt()).isEqualTo(OCCURRED_AT);
         assertThat(draft.traceId()).isEqualTo("trace-1");
         assertThat(draft.actorId()).isEqualTo("actor-1");
-        assertThat(draft.tenantId()).isEqualTo("tenant-1");
         assertThat(draft.eventCode()).isEqualTo(AuditEventCodes.LOGIN_SUCCEEDED);
         assertThat(draft.targetType()).isEqualTo("account");
         assertThat(draft.targetId()).isEqualTo("42");
@@ -43,7 +42,7 @@ class AuditEventDraftTest {
     void rejectsNullOccurredAt() {
         assertThatNullPointerException()
                 .isThrownBy(() -> new AuditEventDraft(
-                        null, "trace-1", "actor-1", "tenant-1",
+                        null, "trace-1", "actor-1",
                         AuditEventCodes.LOGIN_SUCCEEDED, "account", "42", AuditOutcome.SUCCESS, Map.of()))
                 .withMessage("occurredAt must not be null");
     }
@@ -52,7 +51,7 @@ class AuditEventDraftTest {
     void rejectsBlankEventCode() {
         assertThatIllegalArgumentException()
                 .isThrownBy(() -> new AuditEventDraft(
-                        OCCURRED_AT, "trace-1", "actor-1", "tenant-1",
+                        OCCURRED_AT, "trace-1", "actor-1",
                         " ", "account", "42", AuditOutcome.SUCCESS, Map.of()))
                 .withMessage("eventCode must not be blank");
     }
@@ -61,7 +60,7 @@ class AuditEventDraftTest {
     void rejectsNullOutcome() {
         assertThatNullPointerException()
                 .isThrownBy(() -> new AuditEventDraft(
-                        OCCURRED_AT, "trace-1", "actor-1", "tenant-1",
+                        OCCURRED_AT, "trace-1", "actor-1",
                         AuditEventCodes.LOGIN_SUCCEEDED, "account", "42", null, Map.of()))
                 .withMessage("outcome must not be null");
     }
@@ -71,7 +70,6 @@ class AuditEventDraftTest {
                 OCCURRED_AT,
                 "trace-1",
                 "actor-1",
-                "tenant-1",
                 AuditEventCodes.LOGIN_SUCCEEDED,
                 "account",
                 "42",

@@ -232,7 +232,9 @@ class LocalIdentityRepositoryIntegrationTest {
         assertThat(firstPage.accounts()).extracting(Account::loginName).containsExactly("alice", "bob");
         assertThat(secondPage.total()).isEqualTo(3);
         assertThat(secondPage.accounts()).extracting(Account::loginName).containsExactly("carol");
-        assertThat(repository.searchAccounts(AccountSearch.of(List.of(), 0, 10)).total()).isZero();
+        AccountPage unrestricted = repository.searchAccounts(AccountSearch.of(List.of(), 0, 10));
+        assertThat(unrestricted.total()).isEqualTo(3);
+        assertThat(unrestricted.accounts()).extracting(Account::loginName).containsExactly("alice", "bob", "carol");
     }
 
     @Test

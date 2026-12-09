@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <included>
     <property name="BRAINID_LOG_PATTERN"
-              value="%d{yyyy-MM-dd HH:mm:ss.SSS} %-5level [%thread] traceId=%X{traceId:-} clientIp=%X{clientIp:-} subjectId=%X{subjectId:-} tenantId=%X{tenantId:-} %logger{36} - %msg%n"/>
+              value="%d{yyyy-MM-dd HH:mm:ss.SSS} %-5level [%thread] traceId=%X{traceId:-} clientIp=%X{clientIp:-} subjectId=%X{subjectId:-} %logger{36} - %msg%n"/>
     <appender name="BRAINID_CONSOLE" class="ch.qos.logback.core.ConsoleAppender">
         <encoder>
             <pattern>${BRAINID_LOG_PATTERN}</pattern>

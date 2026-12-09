@@ -1,0 +1,14 @@
+databaseChangeLog:
+  - changeSet:
+      id: users-001-account-source
+      author: brainid
+      changes:
+        - addColumn:
+            tableName: brainid_accounts
+            columns:
+              - column:
+                  name: source
+                  type: varchar(16)
+                  defaultValue: backend
+                  constraints:
+                    nullable: false

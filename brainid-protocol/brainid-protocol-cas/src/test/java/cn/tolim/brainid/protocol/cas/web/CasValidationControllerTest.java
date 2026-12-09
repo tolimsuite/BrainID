@@ -28,7 +28,7 @@ import org.springframework.test.web.servlet.request.MockHttpServletRequestBuilde
 @Import({CasWebConfiguration.class, CasTestConfiguration.class})
 class CasValidationControllerTest {
 
-    private static final ProtocolSubject ALICE = new ProtocolSubject(42L, "acme", "alice", "Alice");
+    private static final ProtocolSubject ALICE = new ProtocolSubject(42L, "alice", "Alice");
 
     @Autowired
     private MockMvc mockMvc;
@@ -61,7 +61,6 @@ class CasValidationControllerTest {
                 .andExpect(content().contentTypeCompatibleWith(MediaType.APPLICATION_XML))
                 .andExpect(content().string(containsString("<cas:attributes>"
                         + "<cas:accountId>42</cas:accountId>"
-                        + "<cas:tenantId>acme</cas:tenantId>"
                         + "<cas:username>alice</cas:username>"
                         + "<cas:displayName>Alice</cas:displayName>"
                         + "</cas:attributes>")));
@@ -180,7 +179,7 @@ class CasValidationControllerTest {
 
     @Test
     void escapesUserAndAttributesInXml() throws Exception {
-        ProtocolSubject subject = new ProtocolSubject(7L, "acme", "al<ice>", "Alice & <Ops>");
+        ProtocolSubject subject = new ProtocolSubject(7L, "al<ice>", "Alice & <Ops>");
         String ticket = issue(CasTestConfiguration.SERVICE_URL, subject);
 
         mockMvc.perform(validateRequest("cas/p3/serviceValidate", CasTestConfiguration.SERVICE_URL, ticket))

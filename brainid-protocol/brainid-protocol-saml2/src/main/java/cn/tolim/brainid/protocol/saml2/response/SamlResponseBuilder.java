@@ -44,14 +44,12 @@ public final class SamlResponseBuilder {
     private static final Map<String, Function<ProtocolSubject, String>> SUBJECT_FIELDS = Map.of(
             "accountId", ProtocolSubject::subjectId,
             "username", ProtocolSubject::username,
-            "displayName", ProtocolSubject::displayName,
-            "tenantId", ProtocolSubject::tenantId);
+            "displayName", ProtocolSubject::displayName);
 
     private static final Map<String, String> DEFAULT_ATTRIBUTES = Map.of(
             "accountId", "accountId",
             "username", "username",
-            "displayName", "displayName",
-            "tenantId", "tenantId");
+            "displayName", "displayName");
 
     private final SamlProperties properties;
     private final CryptoFacade crypto;

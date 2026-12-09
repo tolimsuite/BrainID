@@ -34,7 +34,7 @@ class SamlAssertionValidatorTest {
     private static final String ACS_URL = "https://sp.example.com/acs";
     private static final String ASSERTION_NAMESPACE = "urn:oasis:names:tc:SAML:2.0:assertion";
     private static final Instant NOW = Instant.parse("2026-01-01T00:00:00Z");
-    private static final ProtocolSubject ALICE = new ProtocolSubject(7L, "acme", "alice", "Alice Doe");
+    private static final ProtocolSubject ALICE = new ProtocolSubject(7L, "alice", "Alice Doe");
 
     private CryptoFacade crypto;
     private SamlResponseBuilder builder;

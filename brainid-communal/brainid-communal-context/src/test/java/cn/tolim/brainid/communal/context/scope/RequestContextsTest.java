@@ -33,12 +33,11 @@ class RequestContextsTest {
         assertThat(context.traceId()).matches("[0-9a-f]{32}");
         assertThat(context.clientIp()).isEqualTo("203.0.113.7");
         assertThat(context.subjectId()).isNull();
-        assertThat(context.tenantId()).isNull();
     }
 
     @Test
     void bindsWithinScopeAndClearsAfterwards() {
-        RequestContext context = new RequestContext("trace-1", null, null, null);
+        RequestContext context = new RequestContext("trace-1", null, null);
 
         RequestContexts.run(context, () -> assertThat(RequestContexts.require()).isEqualTo(context));
 
@@ -47,7 +46,7 @@ class RequestContextsTest {
 
     @Test
     void callReturnsValue() throws Exception {
-        RequestContext context = new RequestContext("trace-1", null, null, null);
+        RequestContext context = new RequestContext("trace-1", null, null);
 
         String traceId = RequestContexts.call(context, () -> RequestContexts.require().traceId());
 
@@ -56,8 +55,8 @@ class RequestContextsTest {
 
     @Test
     void restoresOuterContextAfterNestedScope() {
-        RequestContext outer = new RequestContext("outer", null, null, null);
-        RequestContext inner = new RequestContext("inner", null, null, null);
+        RequestContext outer = new RequestContext("outer", null, null);
+        RequestContext inner = new RequestContext("inner", null, null);
 
         RequestContexts.run(outer, () -> {
             assertThat(RequestContexts.require().traceId()).isEqualTo("outer");
@@ -70,8 +69,8 @@ class RequestContextsTest {
 
     @Test
     void keepsContextsIsolatedAcrossThreads() throws Exception {
-        RequestContext first = new RequestContext("trace-a", null, null, null);
-        RequestContext second = new RequestContext("trace-b", null, null, null);
+        RequestContext first = new RequestContext("trace-a", null, null);
+        RequestContext second = new RequestContext("trace-b", null, null);
 
         try (var executor = Executors.newVirtualThreadPerTaskExecutor()) {
             Future<String> firstTrace = executor.submit(
@@ -86,7 +85,7 @@ class RequestContextsTest {
 
     @Test
     void wrapPropagatesContextToAnotherThread() throws Exception {
-        RequestContext context = new RequestContext("trace-1", null, null, null);
+        RequestContext context = new RequestContext("trace-1", null, null);
 
         try (var executor = Executors.newVirtualThreadPerTaskExecutor()) {
             Future<String> result = RequestContexts.call(context,
@@ -98,7 +97,7 @@ class RequestContextsTest {
 
     @Test
     void decorateCapturesContextForSubmittedTasks() {
-        RequestContext context = new RequestContext("trace-1", null, null, null);
+        RequestContext context = new RequestContext("trace-1", null, null);
 
         RequestContexts.run(context, () -> {
             Executor executor = RequestContexts.decorate(Runnable::run);
@@ -117,7 +116,7 @@ class RequestContextsTest {
 
     @Test
     void runClearsScopeWhenActionThrows() {
-        RequestContext context = new RequestContext("trace-1", null, null, null);
+        RequestContext context = new RequestContext("trace-1", null, null);
 
         assertThatThrownBy(() -> RequestContexts.run(context, () -> {
             throw new IllegalStateException("boom");
@@ -128,7 +127,7 @@ class RequestContextsTest {
 
     @Test
     void callClearsScopeWhenActionThrows() {
-        RequestContext context = new RequestContext("trace-1", null, null, null);
+        RequestContext context = new RequestContext("trace-1", null, null);
 
         assertThatThrownBy(() -> RequestContexts.call(context, () -> {
             throw new Exception("boom");
@@ -139,8 +138,8 @@ class RequestContextsTest {
 
     @Test
     void restoresOuterScopeWhenNestedScopeThrows() {
-        RequestContext outer = new RequestContext("outer", null, null, null);
-        RequestContext inner = new RequestContext("inner", null, null, null);
+        RequestContext outer = new RequestContext("outer", null, null);
+        RequestContext inner = new RequestContext("inner", null, null);
 
         RequestContexts.run(outer, () -> {
             assertThatThrownBy(() -> RequestContexts.run(inner, () -> {
@@ -171,7 +170,7 @@ class RequestContextsTest {
 
     @Test
     void wrapCallableReturnsValueWithCapturedContext() throws Exception {
-        RequestContext context = new RequestContext("trace-1", null, null, null);
+        RequestContext context = new RequestContext("trace-1", null, null);
 
         try (var executor = Executors.newVirtualThreadPerTaskExecutor()) {
             Future<String> result = RequestContexts.call(context, () -> {

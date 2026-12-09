@@ -10,9 +10,9 @@ public interface ScimUserAttributeRepository {
 
     Map<Long, String> findExternalIds(Collection<Long> accountIds);
 
-    Optional<Long> findAccountIdByExternalId(long tenantId, String externalId);
+    Optional<Long> findAccountIdByExternalId(String externalId);
 
-    void save(long tenantId, long accountId, String externalId);
+    void save(long accountId, String externalId);
 
     void remove(long accountId);
 }

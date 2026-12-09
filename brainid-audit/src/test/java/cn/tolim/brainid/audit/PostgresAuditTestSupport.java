@@ -78,10 +78,9 @@ public abstract class PostgresAuditTestSupport {
             Instant occurredAt,
             String eventCode,
             AuditOutcome outcome,
-            String actorId,
-            String tenantId) {
+            String actorId) {
         return repository.append(new AuditEventDraft(
-                occurredAt, null, actorId, tenantId, eventCode, "account", "42", outcome, Map.of()));
+                occurredAt, null, actorId, eventCode, "account", "42", outcome, Map.of()));
     }
 
     private static SqlSessionFactory buildSqlSessionFactory() throws Exception {

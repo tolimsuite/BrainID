@@ -33,7 +33,7 @@ class ScimMetadataControllerTest {
 
     @BeforeEach
     void authenticate() {
-        when(authenticator.authenticate(any(), any())).thenReturn(new ScimCaller(1L, 2L));
+        when(authenticator.authenticate(any())).thenReturn(new ScimCaller(1L));
     }
 
     @Test
@@ -56,11 +56,9 @@ class ScimMetadataControllerTest {
         mockMvc.perform(get(ApiVersion.path("scim/v2/ResourceTypes"))
                         .header(HttpHeaders.AUTHORIZATION, "Bearer token"))
                 .andExpect(status().isOk())
-                .andExpect(jsonPath("$.totalResults").value(2))
+                .andExpect(jsonPath("$.totalResults").value(1))
                 .andExpect(jsonPath("$.Resources[0].id").value("User"))
-                .andExpect(jsonPath("$.Resources[0].endpoint").value(ApiVersion.path("scim/v2/Users")))
-                .andExpect(jsonPath("$.Resources[1].id").value("Group"))
-                .andExpect(jsonPath("$.Resources[1].endpoint").value(ApiVersion.path("scim/v2/Groups")));
+                .andExpect(jsonPath("$.Resources[0].endpoint").value(ApiVersion.path("scim/v2/Users")));
     }
 
     @Test
@@ -68,17 +66,15 @@ class ScimMetadataControllerTest {
         mockMvc.perform(get(ApiVersion.path("scim/v2/Schemas"))
                         .header(HttpHeaders.AUTHORIZATION, "Bearer token"))
                 .andExpect(status().isOk())
-                .andExpect(jsonPath("$.totalResults").value(2))
+                .andExpect(jsonPath("$.totalResults").value(1))
                 .andExpect(jsonPath("$.Resources[0].id")
                         .value("urn:ietf:params:scim:schemas:core:2.0:User"))
-                .andExpect(jsonPath("$.Resources[0].attributes[0].name").value("userName"))
-                .andExpect(jsonPath("$.Resources[1].attributes[1].name").value("members"))
-                .andExpect(jsonPath("$.Resources[1].attributes[1].multiValued").value(true));
+                .andExpect(jsonPath("$.Resources[0].attributes[0].name").value("userName"));
     }
 
     @Test
     void requiresAuthenticationForMetadata() throws Exception {
-        when(authenticator.authenticate(any(), any())).thenThrow(
+        when(authenticator.authenticate(any())).thenThrow(
                 new UnauthorizedException(ScimErrorCodes.UNAUTHORIZED, "bearer token required"));
 
         mockMvc.perform(get(ApiVersion.path("scim/v2/ServiceProviderConfig")))

@@ -35,11 +35,11 @@ public final class AuditQueryService {
         return loginEvents(actorId, AuditEventCodes.LOGIN_FAILED, limit);
     }
 
-    public List<AuditEvent> adminEvents(String tenantId, int limit) {
-        return repository.search(new AuditQuery(null, tenantId, null, null, null, null, limit));
+    public List<AuditEvent> adminEvents(int limit) {
+        return repository.search(new AuditQuery(null, null, null, null, null, limit));
     }
 
     private List<AuditEvent> loginEvents(String actorId, String eventCode, int limit) {
-        return repository.search(new AuditQuery(actorId, null, eventCode, null, null, null, limit));
+        return repository.search(new AuditQuery(actorId, eventCode, null, null, null, limit));
     }
 }

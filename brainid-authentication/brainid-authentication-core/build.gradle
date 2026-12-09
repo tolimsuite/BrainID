@@ -8,7 +8,6 @@ dependencies {
     api project(':brainid-core:brainid-core-authn')
     api project(':brainid-core:brainid-core-identity')
     api project(':brainid-communal:brainid-communal-captcha')
-    implementation project(':brainid-core:brainid-core-tenant')
     implementation project(':brainid-audit')
     implementation project(':brainid-communal:brainid-communal-logger')
     implementation project(':brainid-communal:brainid-communal-ratelimit')

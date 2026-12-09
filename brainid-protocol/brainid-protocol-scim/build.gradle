@@ -9,7 +9,6 @@ dependencies {
     implementation project(':brainid-communal:brainid-communal-data')
     implementation project(':brainid-core:brainid-core-identity')
     implementation project(':brainid-communal:brainid-communal-logger')
-    implementation project(':brainid-core:brainid-core-tenant')
     implementation project(':brainid-core:brainid-core-token')
     implementation project(':brainid-core:brainid-core-security')
     implementation project(':brainid-communal:brainid-communal-web')

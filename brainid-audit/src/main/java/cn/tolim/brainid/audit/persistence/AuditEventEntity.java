@@ -18,7 +18,6 @@ public class AuditEventEntity {
     private Instant occurredAt;
     private String traceId;
     private String actorId;
-    private String tenantId;
     private String eventCode;
     private String targetType;
     private String targetId;
@@ -57,14 +56,6 @@ public class AuditEventEntity {
 
     public void setActorId(String actorId) {
         this.actorId = actorId;
-    }
-
-    public String getTenantId() {
-        return tenantId;
-    }
-
-    public void setTenantId(String tenantId) {
-        this.tenantId = tenantId;
     }
 
     public String getEventCode() {

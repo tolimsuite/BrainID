@@ -52,10 +52,8 @@ public final class DashboardService {
         Instant from = today.minusDays(days - 1L).atStartOfDay(zone).toInstant();
 
         long accounts = mapper.countActiveAccounts();
-        long tenants = mapper.countActiveTenants();
         long applications = mapper.countActiveClients();
         long newAccounts = mapper.countAccountsCreatedSince(from);
-        long newTenants = mapper.countTenantsCreatedSince(from);
         long newApplications = mapper.countClientsCreatedSince(from);
         long todayLogins = mapper.countEventsSince(AuditEventCodes.LOGIN_SUCCEEDED, todayStart);
         long successes = mapper.countEventsSince(AuditEventCodes.LOGIN_SUCCEEDED, from);
@@ -99,11 +97,9 @@ public final class DashboardService {
 
         return new DashboardOverviewResponse(
                 accounts,
-                tenants,
                 applications,
                 todayLogins,
                 newAccounts,
-                newTenants,
                 newApplications,
                 successRate,
                 successes,

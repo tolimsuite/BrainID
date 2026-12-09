@@ -20,9 +20,14 @@ class TestPostgresTest {
             try (Connection connection = DriverManager.getConnection(
                     postgres.jdbcUrl(), postgres.username(), postgres.password());
                  Statement statement = connection.createStatement()) {
-                try (ResultSet tenants = statement.executeQuery("select count(*) from brainid_tenants")) {
+                try (ResultSet tenants = statement.executeQuery("select to_regclass('brainid_tenants')")) {
                     assertThat(tenants.next()).isTrue();
-                    assertThat(tenants.getLong(1)).isZero();
+                    assertThat(tenants.getString(1)).isNull();
+                }
+                try (ResultSet organizations =
+                             statement.executeQuery("select to_regclass('brainid_organizations')")) {
+                    assertThat(organizations.next()).isTrue();
+                    assertThat(organizations.getString(1)).isEqualTo("brainid_organizations");
                 }
                 try (ResultSet auditEvents = statement.executeQuery("select to_regclass('brainid_audit_events')")) {
                     assertThat(auditEvents.next()).isTrue();

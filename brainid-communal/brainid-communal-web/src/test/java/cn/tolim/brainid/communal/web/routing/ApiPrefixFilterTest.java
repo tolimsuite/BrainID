@@ -53,7 +53,7 @@ class ApiPrefixFilterTest {
 
     @Test
     void attachesBoundTraceIdToRejection() throws Exception {
-        RequestContext context = new RequestContext("4bf92f3577b34da6a3ce929d0e0e4736", null, null, null);
+        RequestContext context = new RequestContext("4bf92f3577b34da6a3ce929d0e0e4736", null, null);
         MockHttpServletResponse response = new MockHttpServletResponse();
 
         RequestContexts.call(context, () -> {

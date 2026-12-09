@@ -46,25 +46,22 @@ public final class MybatisScimUserAttributeRepository implements ScimUserAttribu
     }
 
     @Override
-    public Optional<Long> findAccountIdByExternalId(long tenantId, String externalId) {
+    public Optional<Long> findAccountIdByExternalId(String externalId) {
         return Optional.ofNullable(attributes.selectOne(Wrappers.<ScimUserAttributeEntity>lambdaQuery()
-                .eq(ScimUserAttributeEntity::getTenantId, tenantId)
                 .eq(ScimUserAttributeEntity::getExternalId, externalId)))
                 .map(ScimUserAttributeEntity::getAccountId);
     }
 
     @Override
-    public void save(long tenantId, long accountId, String externalId) {
+    public void save(long accountId, String externalId) {
         ScimUserAttributeEntity existing = attributes.selectById(accountId);
         if (existing == null) {
             ScimUserAttributeEntity entity = new ScimUserAttributeEntity();
             entity.setAccountId(accountId);
-            entity.setTenantId(tenantId);
             entity.setExternalId(externalId);
             insert(entity);
             return;
         }
-        existing.setTenantId(tenantId);
         existing.setExternalId(externalId);
         try {
             attributes.updateById(existing);
@@ -102,16 +99,17 @@ public final class MybatisScimUserAttributeRepository implements ScimUserAttribu
 
     private static ConflictException externalIdTaken(String externalId) {
         return new ConflictException(
-                ScimErrorCodes.UNIQUENESS, "externalId is already used in this tenant: " + externalId);
+                ScimErrorCodes.UNIQUENESS, "externalId is already assigned: " + externalId);
     }
 
-    private static boolean isSqlState(Throwable error, String sqlState) {
-        Throwable current = error;
-        while (current != null) {
-            if (current instanceof SQLException sqlException && sqlState.equals(sqlException.getSQLState())) {
+    private static boolean isSqlState(PersistenceException e, String state) {
+        Throwable cause = e.getCause();
+        while (cause != null) {
+            if (cause instanceof SQLException sqlException
+                    && state.equals(sqlException.getSQLState())) {
                 return true;
             }
-            current = current.getCause();
+            cause = cause.getCause();
         }
         return false;
     }

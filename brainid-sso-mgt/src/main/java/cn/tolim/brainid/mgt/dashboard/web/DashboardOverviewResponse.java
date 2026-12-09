@@ -4,11 +4,9 @@ import java.util.List;
 
 public record DashboardOverviewResponse(
         long accounts,
-        long tenants,
         long applications,
         long todayLogins,
         long newAccounts,
-        long newTenants,
         long newApplications,
         int successRate,
         long successes,

@@ -29,7 +29,7 @@ public final class SessionController {
 
     @PostMapping
     public ResponseEntity<LoginResponse> login(@Valid @RequestBody PasswordLoginRequest request) {
-        return created(sessions.login(request.loginName(), request.password(), request.tenantCode()));
+        return created(sessions.login(request.loginName(), request.password()));
     }
 
     @PostMapping("/sms-code")
@@ -69,7 +69,7 @@ public final class SessionController {
         CurrentSession current = sessions.current();
         return ResponseEntity.ok()
                 .cacheControl(CacheControl.noStore())
-                .body(SessionResponse.from(current.session(), current.account(), current.tenantCode()));
+                .body(SessionResponse.from(current.session(), current.account()));
     }
 
     @DeleteMapping("/current")

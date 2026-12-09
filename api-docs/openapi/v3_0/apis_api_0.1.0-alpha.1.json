@@ -1420,20 +1420,20 @@
         ],
         "summary": "Process a SAML AuthnRequest with the redirect binding",
         "responses": {
-          "302": {
-            "description": "Redirect to the login page or service provider",
-            "headers": {
-              "Location": {
+          "200": {
+            "description": "SAML HTTP-POST form",
+            "content": {
+              "text/html": {
                 "schema": {
                   "type": "string"
                 }
               }
             }
           },
-          "200": {
-            "description": "SAML HTTP-POST form",
-            "content": {
-              "text/html": {
+          "302": {
+            "description": "Redirect to the login page or service provider",
+            "headers": {
+              "Location": {
                 "schema": {
                   "type": "string"
                 }
@@ -1563,20 +1563,20 @@
         ],
         "summary": "Process a SAML logout message with the redirect binding",
         "responses": {
-          "302": {
-            "description": "Logout completed",
-            "headers": {
-              "Location": {
+          "200": {
+            "description": "SAML HTTP-POST form",
+            "content": {
+              "text/html": {
                 "schema": {
                   "type": "string"
                 }
               }
             }
           },
-          "200": {
-            "description": "SAML HTTP-POST form",
-            "content": {
-              "text/html": {
+          "302": {
+            "description": "Logout completed",
+            "headers": {
+              "Location": {
                 "schema": {
                   "type": "string"
                 }
@@ -1644,20 +1644,20 @@
         ],
         "summary": "Process a SAML logout message with the POST binding",
         "responses": {
-          "302": {
-            "description": "Logout completed",
-            "headers": {
-              "Location": {
+          "200": {
+            "description": "SAML HTTP-POST form",
+            "content": {
+              "text/html": {
                 "schema": {
                   "type": "string"
                 }
               }
             }
           },
-          "200": {
-            "description": "SAML HTTP-POST form",
-            "content": {
-              "text/html": {
+          "302": {
+            "description": "Logout completed",
+            "headers": {
+              "Location": {
                 "schema": {
                   "type": "string"
                 }
@@ -2063,7 +2063,7 @@
             }
           },
           "403": {
-            "description": "Token or tenant is not permitted",
+            "description": "Token is not permitted",
             "content": {
               "application/scim+json": {
                 "schema": {
@@ -2097,15 +2097,6 @@
             "schema": {
               "type": "integer"
             }
-          },
-          {
-            "name": "X-Tenant-Id",
-            "in": "header",
-            "required": false,
-            "schema": {
-              "type": "string"
-            },
-            "description": "Tenant code; required when the token account belongs to multiple tenants"
           }
         ],
         "security": [
@@ -2164,7 +2155,7 @@
             }
           },
           "403": {
-            "description": "Token or tenant is not permitted",
+            "description": "Token is not permitted",
             "content": {
               "application/scim+json": {
                 "schema": {
@@ -2174,17 +2165,6 @@
             }
           }
         },
-        "parameters": [
-          {
-            "name": "X-Tenant-Id",
-            "in": "header",
-            "required": false,
-            "schema": {
-              "type": "string"
-            },
-            "description": "Tenant code; required when the token account belongs to multiple tenants"
-          }
-        ],
         "requestBody": {
           "required": true,
           "content": {
@@ -2248,7 +2228,7 @@
             }
           },
           "403": {
-            "description": "Token or tenant is not permitted",
+            "description": "Token is not permitted",
             "content": {
               "application/scim+json": {
                 "schema": {
@@ -2297,15 +2277,6 @@
               "type": "integer",
               "format": "int64"
             }
-          },
-          {
-            "name": "X-Tenant-Id",
-            "in": "header",
-            "required": false,
-            "schema": {
-              "type": "string"
-            },
-            "description": "Tenant code; required when the token account belongs to multiple tenants"
           }
         ],
         "security": [
@@ -2359,7 +2330,7 @@
             }
           },
           "403": {
-            "description": "Token or tenant is not permitted",
+            "description": "Token is not permitted",
             "content": {
               "application/scim+json": {
                 "schema": {
@@ -2408,15 +2379,6 @@
               "type": "integer",
               "format": "int64"
             }
-          },
-          {
-            "name": "X-Tenant-Id",
-            "in": "header",
-            "required": false,
-            "schema": {
-              "type": "string"
-            },
-            "description": "Tenant code; required when the token account belongs to multiple tenants"
           },
           {
             "name": "If-Match",
@@ -2489,7 +2451,7 @@
             }
           },
           "403": {
-            "description": "Token or tenant is not permitted",
+            "description": "Token is not permitted",
             "content": {
               "application/scim+json": {
                 "schema": {
@@ -2538,15 +2500,6 @@
               "type": "integer",
               "format": "int64"
             }
-          },
-          {
-            "name": "X-Tenant-Id",
-            "in": "header",
-            "required": false,
-            "schema": {
-              "type": "string"
-            },
-            "description": "Tenant code; required when the token account belongs to multiple tenants"
           },
           {
             "name": "If-Match",
@@ -2605,7 +2558,7 @@
             }
           },
           "403": {
-            "description": "Token or tenant is not permitted",
+            "description": "Token is not permitted",
             "content": {
               "application/scim+json": {
                 "schema": {
@@ -2654,672 +2607,6 @@
               "type": "integer",
               "format": "int64"
             }
-          },
-          {
-            "name": "X-Tenant-Id",
-            "in": "header",
-            "required": false,
-            "schema": {
-              "type": "string"
-            },
-            "description": "Tenant code; required when the token account belongs to multiple tenants"
-          },
-          {
-            "name": "If-Match",
-            "in": "header",
-            "required": false,
-            "schema": {
-              "type": "string"
-            },
-            "description": "ETag precondition for optimistic concurrency"
-          }
-        ],
-        "security": [
-          {
-            "patAuth": []
-          }
-        ]
-      }
-    },
-    "/apis/brainid.tolim.cn/0.1.0-alpha.1/scim/v2/Groups": {
-      "get": {
-        "operationId": "listScimGroups",
-        "tags": [
-          "SCIM 2.0 目录"
-        ],
-        "summary": "List SCIM groups",
-        "responses": {
-          "200": {
-            "description": "SCIM group list",
-            "content": {
-              "application/scim+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ScimGroupListResponse"
-                }
-              }
-            }
-          },
-          "400": {
-            "description": "Invalid SCIM request",
-            "content": {
-              "application/scim+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ScimError"
-                }
-              }
-            }
-          },
-          "401": {
-            "description": "Invalid personal access token",
-            "content": {
-              "application/scim+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ScimError"
-                }
-              }
-            }
-          },
-          "403": {
-            "description": "Token or tenant is not permitted",
-            "content": {
-              "application/scim+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ScimError"
-                }
-              }
-            }
-          }
-        },
-        "parameters": [
-          {
-            "name": "filter",
-            "in": "query",
-            "required": false,
-            "schema": {
-              "type": "string"
-            }
-          },
-          {
-            "name": "startIndex",
-            "in": "query",
-            "required": false,
-            "schema": {
-              "type": "integer"
-            }
-          },
-          {
-            "name": "count",
-            "in": "query",
-            "required": false,
-            "schema": {
-              "type": "integer"
-            }
-          },
-          {
-            "name": "X-Tenant-Id",
-            "in": "header",
-            "required": false,
-            "schema": {
-              "type": "string"
-            },
-            "description": "Tenant code; required when the token account belongs to multiple tenants"
-          }
-        ],
-        "security": [
-          {
-            "patAuth": []
-          }
-        ]
-      },
-      "post": {
-        "operationId": "createScimGroup",
-        "tags": [
-          "SCIM 2.0 目录"
-        ],
-        "summary": "Create a SCIM group",
-        "responses": {
-          "201": {
-            "description": "SCIM group created",
-            "headers": {
-              "Location": {
-                "schema": {
-                  "type": "string"
-                }
-              },
-              "ETag": {
-                "schema": {
-                  "type": "string"
-                }
-              }
-            },
-            "content": {
-              "application/scim+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ScimGroup"
-                }
-              }
-            }
-          },
-          "400": {
-            "description": "Invalid SCIM request",
-            "content": {
-              "application/scim+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ScimError"
-                }
-              }
-            }
-          },
-          "401": {
-            "description": "Invalid personal access token",
-            "content": {
-              "application/scim+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ScimError"
-                }
-              }
-            }
-          },
-          "403": {
-            "description": "Token or tenant is not permitted",
-            "content": {
-              "application/scim+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ScimError"
-                }
-              }
-            }
-          }
-        },
-        "parameters": [
-          {
-            "name": "X-Tenant-Id",
-            "in": "header",
-            "required": false,
-            "schema": {
-              "type": "string"
-            },
-            "description": "Tenant code; required when the token account belongs to multiple tenants"
-          }
-        ],
-        "requestBody": {
-          "required": true,
-          "content": {
-            "application/scim+json": {
-              "schema": {
-                "$ref": "#/components/schemas/ScimGroupWriteRequest"
-              }
-            }
-          }
-        },
-        "security": [
-          {
-            "patAuth": []
-          }
-        ]
-      }
-    },
-    "/apis/brainid.tolim.cn/0.1.0-alpha.1/scim/v2/Groups/{id}": {
-      "get": {
-        "operationId": "getScimGroup",
-        "tags": [
-          "SCIM 2.0 目录"
-        ],
-        "summary": "Read a SCIM group",
-        "responses": {
-          "200": {
-            "description": "SCIM group",
-            "headers": {
-              "ETag": {
-                "schema": {
-                  "type": "string"
-                }
-              }
-            },
-            "content": {
-              "application/scim+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ScimGroup"
-                }
-              }
-            }
-          },
-          "400": {
-            "description": "Invalid SCIM request",
-            "content": {
-              "application/scim+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ScimError"
-                }
-              }
-            }
-          },
-          "401": {
-            "description": "Invalid personal access token",
-            "content": {
-              "application/scim+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ScimError"
-                }
-              }
-            }
-          },
-          "403": {
-            "description": "Token or tenant is not permitted",
-            "content": {
-              "application/scim+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ScimError"
-                }
-              }
-            }
-          },
-          "404": {
-            "description": "SCIM resource not found",
-            "content": {
-              "application/scim+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ScimError"
-                }
-              }
-            }
-          },
-          "409": {
-            "description": "SCIM resource conflict",
-            "content": {
-              "application/scim+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ScimError"
-                }
-              }
-            }
-          },
-          "412": {
-            "description": "ETag precondition failed",
-            "content": {
-              "application/scim+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ScimError"
-                }
-              }
-            }
-          }
-        },
-        "parameters": [
-          {
-            "name": "id",
-            "in": "path",
-            "required": true,
-            "schema": {
-              "type": "integer",
-              "format": "int64"
-            }
-          },
-          {
-            "name": "X-Tenant-Id",
-            "in": "header",
-            "required": false,
-            "schema": {
-              "type": "string"
-            },
-            "description": "Tenant code; required when the token account belongs to multiple tenants"
-          }
-        ],
-        "security": [
-          {
-            "patAuth": []
-          }
-        ]
-      },
-      "put": {
-        "operationId": "replaceScimGroup",
-        "tags": [
-          "SCIM 2.0 目录"
-        ],
-        "summary": "Replace a SCIM group",
-        "responses": {
-          "200": {
-            "description": "SCIM group",
-            "headers": {
-              "ETag": {
-                "schema": {
-                  "type": "string"
-                }
-              }
-            },
-            "content": {
-              "application/scim+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ScimGroup"
-                }
-              }
-            }
-          },
-          "400": {
-            "description": "Invalid SCIM request",
-            "content": {
-              "application/scim+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ScimError"
-                }
-              }
-            }
-          },
-          "401": {
-            "description": "Invalid personal access token",
-            "content": {
-              "application/scim+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ScimError"
-                }
-              }
-            }
-          },
-          "403": {
-            "description": "Token or tenant is not permitted",
-            "content": {
-              "application/scim+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ScimError"
-                }
-              }
-            }
-          },
-          "404": {
-            "description": "SCIM resource not found",
-            "content": {
-              "application/scim+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ScimError"
-                }
-              }
-            }
-          },
-          "409": {
-            "description": "SCIM resource conflict",
-            "content": {
-              "application/scim+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ScimError"
-                }
-              }
-            }
-          },
-          "412": {
-            "description": "ETag precondition failed",
-            "content": {
-              "application/scim+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ScimError"
-                }
-              }
-            }
-          }
-        },
-        "parameters": [
-          {
-            "name": "id",
-            "in": "path",
-            "required": true,
-            "schema": {
-              "type": "integer",
-              "format": "int64"
-            }
-          },
-          {
-            "name": "X-Tenant-Id",
-            "in": "header",
-            "required": false,
-            "schema": {
-              "type": "string"
-            },
-            "description": "Tenant code; required when the token account belongs to multiple tenants"
-          },
-          {
-            "name": "If-Match",
-            "in": "header",
-            "required": false,
-            "schema": {
-              "type": "string"
-            },
-            "description": "ETag precondition for optimistic concurrency"
-          }
-        ],
-        "requestBody": {
-          "required": true,
-          "content": {
-            "application/scim+json": {
-              "schema": {
-                "$ref": "#/components/schemas/ScimGroupWriteRequest"
-              }
-            }
-          }
-        },
-        "security": [
-          {
-            "patAuth": []
-          }
-        ]
-      },
-      "patch": {
-        "operationId": "patchScimGroup",
-        "tags": [
-          "SCIM 2.0 目录"
-        ],
-        "summary": "Patch a SCIM group",
-        "responses": {
-          "200": {
-            "description": "SCIM group",
-            "headers": {
-              "ETag": {
-                "schema": {
-                  "type": "string"
-                }
-              }
-            },
-            "content": {
-              "application/scim+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ScimGroup"
-                }
-              }
-            }
-          },
-          "400": {
-            "description": "Invalid SCIM request",
-            "content": {
-              "application/scim+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ScimError"
-                }
-              }
-            }
-          },
-          "401": {
-            "description": "Invalid personal access token",
-            "content": {
-              "application/scim+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ScimError"
-                }
-              }
-            }
-          },
-          "403": {
-            "description": "Token or tenant is not permitted",
-            "content": {
-              "application/scim+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ScimError"
-                }
-              }
-            }
-          },
-          "404": {
-            "description": "SCIM resource not found",
-            "content": {
-              "application/scim+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ScimError"
-                }
-              }
-            }
-          },
-          "409": {
-            "description": "SCIM resource conflict",
-            "content": {
-              "application/scim+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ScimError"
-                }
-              }
-            }
-          },
-          "412": {
-            "description": "ETag precondition failed",
-            "content": {
-              "application/scim+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ScimError"
-                }
-              }
-            }
-          }
-        },
-        "parameters": [
-          {
-            "name": "id",
-            "in": "path",
-            "required": true,
-            "schema": {
-              "type": "integer",
-              "format": "int64"
-            }
-          },
-          {
-            "name": "X-Tenant-Id",
-            "in": "header",
-            "required": false,
-            "schema": {
-              "type": "string"
-            },
-            "description": "Tenant code; required when the token account belongs to multiple tenants"
-          },
-          {
-            "name": "If-Match",
-            "in": "header",
-            "required": false,
-            "schema": {
-              "type": "string"
-            },
-            "description": "ETag precondition for optimistic concurrency"
-          }
-        ],
-        "requestBody": {
-          "required": true,
-          "content": {
-            "application/scim+json": {
-              "schema": {
-                "$ref": "#/components/schemas/ScimPatchRequest"
-              }
-            }
-          }
-        },
-        "security": [
-          {
-            "patAuth": []
-          }
-        ]
-      },
-      "delete": {
-        "operationId": "deleteScimGroup",
-        "tags": [
-          "SCIM 2.0 目录"
-        ],
-        "summary": "Delete a SCIM group",
-        "responses": {
-          "204": {
-            "description": "SCIM group deleted"
-          },
-          "400": {
-            "description": "Invalid SCIM request",
-            "content": {
-              "application/scim+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ScimError"
-                }
-              }
-            }
-          },
-          "401": {
-            "description": "Invalid personal access token",
-            "content": {
-              "application/scim+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ScimError"
-                }
-              }
-            }
-          },
-          "403": {
-            "description": "Token or tenant is not permitted",
-            "content": {
-              "application/scim+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ScimError"
-                }
-              }
-            }
-          },
-          "404": {
-            "description": "SCIM resource not found",
-            "content": {
-              "application/scim+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ScimError"
-                }
-              }
-            }
-          },
-          "409": {
-            "description": "SCIM resource conflict",
-            "content": {
-              "application/scim+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ScimError"
-                }
-              }
-            }
-          },
-          "412": {
-            "description": "ETag precondition failed",
-            "content": {
-              "application/scim+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ScimError"
-                }
-              }
-            }
-          }
-        },
-        "parameters": [
-          {
-            "name": "id",
-            "in": "path",
-            "required": true,
-            "schema": {
-              "type": "integer",
-              "format": "int64"
-            }
-          },
-          {
-            "name": "X-Tenant-Id",
-            "in": "header",
-            "required": false,
-            "schema": {
-              "type": "string"
-            },
-            "description": "Tenant code; required when the token account belongs to multiple tenants"
           },
           {
             "name": "If-Match",
@@ -3367,7 +2654,7 @@
             }
           },
           "403": {
-            "description": "Token or tenant is not permitted",
+            "description": "Token is not permitted",
             "content": {
               "application/scim+json": {
                 "schema": {
@@ -3377,17 +2664,6 @@
             }
           }
         },
-        "parameters": [
-          {
-            "name": "X-Tenant-Id",
-            "in": "header",
-            "required": false,
-            "schema": {
-              "type": "string"
-            },
-            "description": "Tenant code; required when the token account belongs to multiple tenants"
-          }
-        ],
         "security": [
           {
             "patAuth": []
@@ -3447,7 +2723,7 @@
             }
           },
           "403": {
-            "description": "Token or tenant is not permitted",
+            "description": "Token is not permitted",
             "content": {
               "application/scim+json": {
                 "schema": {
@@ -3457,17 +2733,6 @@
             }
           }
         },
-        "parameters": [
-          {
-            "name": "X-Tenant-Id",
-            "in": "header",
-            "required": false,
-            "schema": {
-              "type": "string"
-            },
-            "description": "Tenant code; required when the token account belongs to multiple tenants"
-          }
-        ],
         "security": [
           {
             "patAuth": []
@@ -3527,7 +2792,7 @@
             }
           },
           "403": {
-            "description": "Token or tenant is not permitted",
+            "description": "Token is not permitted",
             "content": {
               "application/scim+json": {
                 "schema": {
@@ -3537,17 +2802,6 @@
             }
           }
         },
-        "parameters": [
-          {
-            "name": "X-Tenant-Id",
-            "in": "header",
-            "required": false,
-            "schema": {
-              "type": "string"
-            },
-            "description": "Tenant code; required when the token account belongs to multiple tenants"
-          }
-        ],
         "security": [
           {
             "patAuth": []
@@ -4516,1135 +3770,6 @@
         ]
       }
     },
-    "/apis/brainid.tolim.cn/0.1.0-alpha.1/mgt/tenants": {
-      "get": {
-        "operationId": "getTenants",
-        "tags": [
-          "租户"
-        ],
-        "summary": "List tenants",
-        "parameters": [
-          {
-            "name": "keyword",
-            "in": "query",
-            "required": false,
-            "schema": {
-              "type": "string"
-            }
-          },
-          {
-            "name": "status",
-            "in": "query",
-            "required": false,
-            "schema": {
-              "type": "string",
-              "enum": [
-                "active",
-                "disabled"
-              ]
-            }
-          },
-          {
-            "name": "page",
-            "in": "query",
-            "required": false,
-            "schema": {
-              "type": "integer",
-              "format": "int32",
-              "default": 1,
-              "minimum": 1
-            }
-          },
-          {
-            "name": "size",
-            "in": "query",
-            "required": false,
-            "schema": {
-              "type": "integer",
-              "format": "int32",
-              "default": 20,
-              "minimum": 1,
-              "maximum": 200
-            }
-          }
-        ],
-        "responses": {
-          "200": {
-            "description": "Tenant page",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/TenantPageResponse"
-                }
-              }
-            }
-          },
-          "400": {
-            "description": "Invalid request",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ProblemDetail"
-                }
-              }
-            }
-          },
-          "401": {
-            "description": "Login required",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ProblemDetail"
-                }
-              }
-            }
-          }
-        },
-        "security": [
-          {
-            "sessionToken": []
-          }
-        ]
-      },
-      "post": {
-        "operationId": "createTenant",
-        "tags": [
-          "租户"
-        ],
-        "summary": "Create a tenant",
-        "requestBody": {
-          "required": true,
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/TenantCreateRequest"
-              }
-            }
-          }
-        },
-        "responses": {
-          "200": {
-            "description": "Tenant created",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/TenantProfileResponse"
-                }
-              }
-            }
-          },
-          "400": {
-            "description": "Invalid request",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ProblemDetail"
-                }
-              }
-            }
-          },
-          "401": {
-            "description": "Login required",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ProblemDetail"
-                }
-              }
-            }
-          }
-        },
-        "security": [
-          {
-            "sessionToken": []
-          }
-        ]
-      }
-    },
-    "/apis/brainid.tolim.cn/0.1.0-alpha.1/mgt/tenants/{id}": {
-      "get": {
-        "operationId": "getTenant",
-        "tags": [
-          "租户"
-        ],
-        "summary": "Read a tenant",
-        "parameters": [
-          {
-            "name": "id",
-            "in": "path",
-            "required": true,
-            "schema": {
-              "type": "string"
-            }
-          }
-        ],
-        "responses": {
-          "200": {
-            "description": "Tenant profile",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/TenantProfileResponse"
-                }
-              }
-            }
-          },
-          "400": {
-            "description": "Invalid request",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ProblemDetail"
-                }
-              }
-            }
-          },
-          "401": {
-            "description": "Login required",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ProblemDetail"
-                }
-              }
-            }
-          }
-        },
-        "security": [
-          {
-            "sessionToken": []
-          }
-        ]
-      },
-      "put": {
-        "operationId": "updateTenant",
-        "tags": [
-          "租户"
-        ],
-        "summary": "Update a tenant",
-        "parameters": [
-          {
-            "name": "id",
-            "in": "path",
-            "required": true,
-            "schema": {
-              "type": "string"
-            }
-          }
-        ],
-        "requestBody": {
-          "required": true,
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/TenantUpdateRequest"
-              }
-            }
-          }
-        },
-        "responses": {
-          "200": {
-            "description": "Tenant updated",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/TenantProfileResponse"
-                }
-              }
-            }
-          },
-          "400": {
-            "description": "Invalid request",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ProblemDetail"
-                }
-              }
-            }
-          },
-          "401": {
-            "description": "Login required",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ProblemDetail"
-                }
-              }
-            }
-          }
-        },
-        "security": [
-          {
-            "sessionToken": []
-          }
-        ]
-      }
-    },
-    "/apis/brainid.tolim.cn/0.1.0-alpha.1/mgt/tenants/{id}/profile": {
-      "put": {
-        "operationId": "updateTenantProfile",
-        "tags": [
-          "租户"
-        ],
-        "summary": "Update a tenant profile",
-        "parameters": [
-          {
-            "name": "id",
-            "in": "path",
-            "required": true,
-            "schema": {
-              "type": "string"
-            }
-          }
-        ],
-        "requestBody": {
-          "required": true,
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/TenantProfileUpdateRequest"
-              }
-            }
-          }
-        },
-        "responses": {
-          "200": {
-            "description": "Tenant profile updated",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/TenantProfileResponse"
-                }
-              }
-            }
-          },
-          "400": {
-            "description": "Invalid request",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ProblemDetail"
-                }
-              }
-            }
-          },
-          "401": {
-            "description": "Login required",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ProblemDetail"
-                }
-              }
-            }
-          }
-        },
-        "security": [
-          {
-            "sessionToken": []
-          }
-        ]
-      }
-    },
-    "/apis/brainid.tolim.cn/0.1.0-alpha.1/mgt/tenants/{id}/members": {
-      "get": {
-        "operationId": "getTenantMembers",
-        "tags": [
-          "租户"
-        ],
-        "summary": "List tenant members",
-        "parameters": [
-          {
-            "name": "id",
-            "in": "path",
-            "required": true,
-            "schema": {
-              "type": "string"
-            }
-          }
-        ],
-        "responses": {
-          "200": {
-            "description": "Tenant members",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "type": "array",
-                  "items": {
-                    "$ref": "#/components/schemas/TenantMemberView"
-                  }
-                }
-              }
-            }
-          },
-          "400": {
-            "description": "Invalid request",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ProblemDetail"
-                }
-              }
-            }
-          },
-          "401": {
-            "description": "Login required",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ProblemDetail"
-                }
-              }
-            }
-          }
-        },
-        "security": [
-          {
-            "sessionToken": []
-          }
-        ]
-      },
-      "post": {
-        "operationId": "addTenantMember",
-        "tags": [
-          "租户"
-        ],
-        "summary": "Add a tenant member",
-        "parameters": [
-          {
-            "name": "id",
-            "in": "path",
-            "required": true,
-            "schema": {
-              "type": "string"
-            }
-          }
-        ],
-        "requestBody": {
-          "required": true,
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/TenantMemberAddRequest"
-              }
-            }
-          }
-        },
-        "responses": {
-          "200": {
-            "description": "Tenant member",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/TenantMemberView"
-                }
-              }
-            }
-          },
-          "400": {
-            "description": "Invalid request",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ProblemDetail"
-                }
-              }
-            }
-          },
-          "401": {
-            "description": "Login required",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ProblemDetail"
-                }
-              }
-            }
-          }
-        },
-        "security": [
-          {
-            "sessionToken": []
-          }
-        ]
-      }
-    },
-    "/apis/brainid.tolim.cn/0.1.0-alpha.1/mgt/tenants/{id}/members/{accountId}": {
-      "delete": {
-        "operationId": "removeTenantMember",
-        "tags": [
-          "租户"
-        ],
-        "summary": "Remove a tenant member",
-        "parameters": [
-          {
-            "name": "id",
-            "in": "path",
-            "required": true,
-            "schema": {
-              "type": "string"
-            }
-          },
-          {
-            "name": "accountId",
-            "in": "path",
-            "required": true,
-            "schema": {
-              "type": "string"
-            }
-          }
-        ],
-        "responses": {
-          "204": {
-            "description": "Member removed"
-          },
-          "400": {
-            "description": "Invalid request",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ProblemDetail"
-                }
-              }
-            }
-          },
-          "401": {
-            "description": "Login required",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ProblemDetail"
-                }
-              }
-            }
-          }
-        },
-        "security": [
-          {
-            "sessionToken": []
-          }
-        ]
-      }
-    },
-    "/apis/brainid.tolim.cn/0.1.0-alpha.1/auth/tenants/{code}": {
-      "get": {
-        "operationId": "getTenantDirectoryEntry",
-        "tags": [
-          "认证会话"
-        ],
-        "summary": "Read public tenant login branding",
-        "parameters": [
-          {
-            "name": "code",
-            "in": "path",
-            "required": true,
-            "schema": {
-              "type": "string"
-            }
-          }
-        ],
-        "responses": {
-          "200": {
-            "description": "Tenant directory entry",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/TenantDirectoryResponse"
-                }
-              }
-            }
-          },
-          "404": {
-            "description": "Tenant not found",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ProblemDetail"
-                }
-              }
-            }
-          },
-          "409": {
-            "description": "Tenant disabled",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ProblemDetail"
-                }
-              }
-            }
-          }
-        }
-      }
-    },
-    "/apis/brainid.tolim.cn/0.1.0-alpha.1/mgt/tenants/{id}/integrations": {
-      "get": {
-        "operationId": "getTenantIntegrations",
-        "tags": [
-          "租户"
-        ],
-        "summary": "List tenant integrations",
-        "parameters": [
-          {
-            "name": "id",
-            "in": "path",
-            "required": true,
-            "schema": {
-              "type": "string"
-            }
-          }
-        ],
-        "responses": {
-          "200": {
-            "description": "Tenant integrations",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "type": "array",
-                  "items": {
-                    "$ref": "#/components/schemas/TenantIntegrationView"
-                  }
-                }
-              }
-            }
-          },
-          "400": {
-            "description": "Invalid request",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ProblemDetail"
-                }
-              }
-            }
-          },
-          "401": {
-            "description": "Login required",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ProblemDetail"
-                }
-              }
-            }
-          }
-        },
-        "security": [
-          {
-            "sessionToken": []
-          }
-        ]
-      }
-    },
-    "/apis/brainid.tolim.cn/0.1.0-alpha.1/mgt/tenants/{id}/integrations/{provider}/{purpose}": {
-      "put": {
-        "operationId": "upsertTenantIntegration",
-        "tags": [
-          "租户"
-        ],
-        "summary": "Create or update a tenant integration",
-        "parameters": [
-          {
-            "name": "id",
-            "in": "path",
-            "required": true,
-            "schema": {
-              "type": "string"
-            }
-          },
-          {
-            "name": "provider",
-            "in": "path",
-            "required": true,
-            "schema": {
-              "type": "string"
-            }
-          },
-          {
-            "name": "purpose",
-            "in": "path",
-            "required": true,
-            "schema": {
-              "type": "string"
-            }
-          }
-        ],
-        "requestBody": {
-          "required": true,
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/TenantIntegrationUpsertRequest"
-              }
-            }
-          }
-        },
-        "responses": {
-          "200": {
-            "description": "Tenant integration",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/TenantIntegrationView"
-                }
-              }
-            }
-          },
-          "400": {
-            "description": "Invalid request",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ProblemDetail"
-                }
-              }
-            }
-          },
-          "401": {
-            "description": "Login required",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ProblemDetail"
-                }
-              }
-            }
-          }
-        },
-        "security": [
-          {
-            "sessionToken": []
-          }
-        ]
-      }
-    },
-    "/apis/brainid.tolim.cn/0.1.0-alpha.1/mgt/tenants/{id}/integrations/{provider}/{purpose}/test": {
-      "post": {
-        "operationId": "testTenantIntegration",
-        "tags": [
-          "租户"
-        ],
-        "summary": "Test tenant integration credentials",
-        "parameters": [
-          {
-            "name": "id",
-            "in": "path",
-            "required": true,
-            "schema": {
-              "type": "string"
-            }
-          },
-          {
-            "name": "provider",
-            "in": "path",
-            "required": true,
-            "schema": {
-              "type": "string"
-            }
-          },
-          {
-            "name": "purpose",
-            "in": "path",
-            "required": true,
-            "schema": {
-              "type": "string"
-            }
-          }
-        ],
-        "responses": {
-          "200": {
-            "description": "Integration test result",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/TenantIntegrationTestResult"
-                }
-              }
-            }
-          },
-          "400": {
-            "description": "Invalid request",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ProblemDetail"
-                }
-              }
-            }
-          },
-          "401": {
-            "description": "Login required",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ProblemDetail"
-                }
-              }
-            }
-          }
-        },
-        "security": [
-          {
-            "sessionToken": []
-          }
-        ]
-      }
-    },
-    "/apis/brainid.tolim.cn/0.1.0-alpha.1/mgt/tenants/{id}/data-source": {
-      "get": {
-        "operationId": "getTenantDataSource",
-        "tags": [
-          "租户"
-        ],
-        "summary": "Read the tenant data source",
-        "parameters": [
-          {
-            "name": "id",
-            "in": "path",
-            "required": true,
-            "schema": {
-              "type": "string"
-            }
-          }
-        ],
-        "responses": {
-          "200": {
-            "description": "Tenant data source",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/TenantDataSourceView"
-                }
-              }
-            }
-          },
-          "400": {
-            "description": "Invalid request",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ProblemDetail"
-                }
-              }
-            }
-          },
-          "401": {
-            "description": "Login required",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ProblemDetail"
-                }
-              }
-            }
-          }
-        },
-        "security": [
-          {
-            "sessionToken": []
-          }
-        ]
-      },
-      "put": {
-        "operationId": "upsertTenantDataSource",
-        "tags": [
-          "租户"
-        ],
-        "summary": "Create or update the tenant data source",
-        "parameters": [
-          {
-            "name": "id",
-            "in": "path",
-            "required": true,
-            "schema": {
-              "type": "string"
-            }
-          }
-        ],
-        "requestBody": {
-          "required": true,
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/TenantDataSourceUpsertRequest"
-              }
-            }
-          }
-        },
-        "responses": {
-          "200": {
-            "description": "Tenant data source",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/TenantDataSourceView"
-                }
-              }
-            }
-          },
-          "400": {
-            "description": "Invalid request",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ProblemDetail"
-                }
-              }
-            }
-          },
-          "401": {
-            "description": "Login required",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ProblemDetail"
-                }
-              }
-            }
-          }
-        },
-        "security": [
-          {
-            "sessionToken": []
-          }
-        ]
-      }
-    },
-    "/apis/brainid.tolim.cn/0.1.0-alpha.1/mgt/tenants/{id}/data-source/test": {
-      "post": {
-        "operationId": "testTenantDataSource",
-        "tags": [
-          "租户"
-        ],
-        "summary": "Test the tenant data source connection",
-        "parameters": [
-          {
-            "name": "id",
-            "in": "path",
-            "required": true,
-            "schema": {
-              "type": "string"
-            }
-          }
-        ],
-        "responses": {
-          "200": {
-            "description": "Connection test result",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/TenantDataSourceTestResult"
-                }
-              }
-            }
-          },
-          "400": {
-            "description": "Invalid request",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ProblemDetail"
-                }
-              }
-            }
-          },
-          "401": {
-            "description": "Login required",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ProblemDetail"
-                }
-              }
-            }
-          }
-        },
-        "security": [
-          {
-            "sessionToken": []
-          }
-        ]
-      }
-    },
-    "/apis/brainid.tolim.cn/0.1.0-alpha.1/mgt/tenants/{id}/data-source/migrate": {
-      "post": {
-        "operationId": "migrateTenantDataSource",
-        "tags": [
-          "租户"
-        ],
-        "summary": "Migrate the tenant database schema",
-        "parameters": [
-          {
-            "name": "id",
-            "in": "path",
-            "required": true,
-            "schema": {
-              "type": "string"
-            }
-          }
-        ],
-        "responses": {
-          "200": {
-            "description": "Tenant data source",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/TenantDataSourceView"
-                }
-              }
-            }
-          },
-          "400": {
-            "description": "Invalid request",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ProblemDetail"
-                }
-              }
-            }
-          },
-          "401": {
-            "description": "Login required",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ProblemDetail"
-                }
-              }
-            }
-          }
-        },
-        "security": [
-          {
-            "sessionToken": []
-          }
-        ]
-      }
-    },
-    "/apis/brainid.tolim.cn/0.1.0-alpha.1/mgt/tenants/{id}/data-source/enabled": {
-      "put": {
-        "operationId": "setTenantDataSourceEnabled",
-        "tags": [
-          "租户"
-        ],
-        "summary": "Enable or disable tenant database routing",
-        "parameters": [
-          {
-            "name": "id",
-            "in": "path",
-            "required": true,
-            "schema": {
-              "type": "string"
-            }
-          }
-        ],
-        "requestBody": {
-          "required": true,
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/TenantDataSourceEnabledRequest"
-              }
-            }
-          }
-        },
-        "responses": {
-          "200": {
-            "description": "Tenant data source",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/TenantDataSourceView"
-                }
-              }
-            }
-          },
-          "400": {
-            "description": "Invalid request",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ProblemDetail"
-                }
-              }
-            }
-          },
-          "401": {
-            "description": "Login required",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ProblemDetail"
-                }
-              }
-            }
-          }
-        },
-        "security": [
-          {
-            "sessionToken": []
-          }
-        ]
-      }
-    },
-    "/apis/brainid.tolim.cn/0.1.0-alpha.1/mgt/tenants/{id}/data-source/routing-check": {
-      "get": {
-        "operationId": "checkTenantDataSourceRouting",
-        "tags": [
-          "租户"
-        ],
-        "summary": "Verify tenant database routing",
-        "parameters": [
-          {
-            "name": "id",
-            "in": "path",
-            "required": true,
-            "schema": {
-              "type": "string"
-            }
-          }
-        ],
-        "responses": {
-          "200": {
-            "description": "Routing check",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/TenantDataSourceRoutingResult"
-                }
-              }
-            }
-          },
-          "400": {
-            "description": "Invalid request",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ProblemDetail"
-                }
-              }
-            }
-          },
-          "401": {
-            "description": "Login required",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ProblemDetail"
-                }
-              }
-            }
-          }
-        },
-        "security": [
-          {
-            "sessionToken": []
-          }
-        ]
-      }
-    },
     "/apis/brainid.tolim.cn/0.1.0-alpha.1/mgt/integrations/login-settings": {
       "get": {
         "operationId": "getPlatformLoginSettings",
@@ -5744,6 +3869,1460 @@
           }
         ]
       }
+    },
+    "/apis/brainid.tolim.cn/0.1.0-alpha.1/mgt/integrations/platforms": {
+      "get": {
+        "operationId": "getPlatformIntegrations",
+        "tags": [
+          "集成"
+        ],
+        "summary": "List the platform Feishu and DingTalk integrations",
+        "responses": {
+          "200": {
+            "description": "Platform integrations",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/PlatformIntegrationView"
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Login required",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "sessionToken": []
+          }
+        ]
+      }
+    },
+    "/apis/brainid.tolim.cn/0.1.0-alpha.1/mgt/integrations/platforms/{provider}/{purpose}": {
+      "put": {
+        "operationId": "upsertPlatformIntegration",
+        "tags": [
+          "集成"
+        ],
+        "summary": "Create or replace a platform integration; secrets are sealed at rest",
+        "parameters": [
+          {
+            "name": "provider",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "enum": [
+                "feishu",
+                "dingtalk"
+              ]
+            }
+          },
+          {
+            "name": "purpose",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "enum": [
+                "login",
+                "sync"
+              ]
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PlatformIntegrationUpsertRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Stored platform integration",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PlatformIntegrationView"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid request",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Login required",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "sessionToken": []
+          }
+        ]
+      }
+    },
+    "/apis/brainid.tolim.cn/0.1.0-alpha.1/mgt/integrations/platforms/{provider}/{purpose}/test": {
+      "post": {
+        "operationId": "testPlatformIntegration",
+        "tags": [
+          "集成"
+        ],
+        "summary": "Verify the stored credentials against the provider token endpoint",
+        "parameters": [
+          {
+            "name": "provider",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "enum": [
+                "feishu",
+                "dingtalk"
+              ]
+            }
+          },
+          {
+            "name": "purpose",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "enum": [
+                "login",
+                "sync"
+              ]
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Credential check result",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PlatformIntegrationTestResult"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Login required",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Integration not configured",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "sessionToken": []
+          }
+        ]
+      }
+    },
+    "/apis/brainid.tolim.cn/0.1.0-alpha.1/mgt/organizations": {
+      "get": {
+        "operationId": "getOrganizations",
+        "tags": [
+          "组织"
+        ],
+        "summary": "Read the company organization tree with filters",
+        "parameters": [
+          {
+            "name": "name",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "code",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "status",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "enum": [
+                "all",
+                "normal",
+                "disabled",
+                "inherit"
+              ]
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Organization tree",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OrganizationTreeResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid request",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Login required",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "sessionToken": []
+          }
+        ]
+      },
+      "post": {
+        "operationId": "createOrganization",
+        "tags": [
+          "组织"
+        ],
+        "summary": "Create a organization",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/OrganizationCreateRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Created organization",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OrganizationNode"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid request",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Login required",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Organization code already exists",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "sessionToken": []
+          }
+        ]
+      }
+    },
+    "/apis/brainid.tolim.cn/0.1.0-alpha.1/mgt/organizations/{id}": {
+      "put": {
+        "operationId": "updateOrganization",
+        "tags": [
+          "组织"
+        ],
+        "summary": "Update a organization",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/OrganizationUpdateRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Updated organization",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OrganizationNode"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid request",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Login required",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Organization not found",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Organization code already exists",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "sessionToken": []
+          }
+        ]
+      },
+      "delete": {
+        "operationId": "deleteOrganization",
+        "tags": [
+          "组织"
+        ],
+        "summary": "Delete a organization and its subtree",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Organization removed"
+          },
+          "401": {
+            "description": "Login required",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Organization not found",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "sessionToken": []
+          }
+        ]
+      }
+    },
+    "/apis/brainid.tolim.cn/0.1.0-alpha.1/mgt/organizations/batch-delete": {
+      "post": {
+        "operationId": "batchDeleteOrganizations",
+        "tags": [
+          "组织"
+        ],
+        "summary": "Delete several organizations and their subtrees",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/OrganizationIdsRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Removed organization count",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OrganizationDeleteResult"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid request",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Login required",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "sessionToken": []
+          }
+        ]
+      }
+    },
+    "/apis/brainid.tolim.cn/0.1.0-alpha.1/mgt/organizations/order": {
+      "put": {
+        "operationId": "reorderOrganizations",
+        "tags": [
+          "组织"
+        ],
+        "summary": "Persist the sibling order of a organization level",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/OrganizationReorderRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "204": {
+            "description": "Order persisted"
+          },
+          "400": {
+            "description": "Invalid request",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Login required",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "sessionToken": []
+          }
+        ]
+      }
+    },
+    "/apis/brainid.tolim.cn/0.1.0-alpha.1/mgt/organizations/logout-sessions": {
+      "post": {
+        "operationId": "logoutOrganizationSessions",
+        "tags": [
+          "组织"
+        ],
+        "summary": "Sign out the accounts provisioned into the selected organizations",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/OrganizationIdsRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Signed-out account count",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OrganizationSessionsLogoutResult"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid request",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Login required",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "sessionToken": []
+          }
+        ]
+      }
+    },
+    "/apis/brainid.tolim.cn/0.1.0-alpha.1/mgt/organizations/export": {
+      "get": {
+        "operationId": "exportOrganizations",
+        "tags": [
+          "组织"
+        ],
+        "summary": "Export the filtered organization tree as CSV",
+        "parameters": [
+          {
+            "name": "name",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "code",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "status",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "enum": [
+                "all",
+                "normal",
+                "disabled",
+                "inherit"
+              ]
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "CSV export",
+            "content": {
+              "text/csv": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid request",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Login required",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "sessionToken": []
+          }
+        ]
+      }
+    },
+    "/apis/brainid.tolim.cn/0.1.0-alpha.1/mgt/users": {
+      "get": {
+        "operationId": "getUsers",
+        "tags": [
+          "用户"
+        ],
+        "summary": "Read the account list with filters, organization scope, sorting and pagination",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "name",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "phone",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "email",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "status",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "enum": [
+                "all",
+                "active",
+                "disabled"
+              ]
+            }
+          },
+          {
+            "name": "source",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "enum": [
+                "all",
+                "backend",
+                "sync"
+              ]
+            }
+          },
+          {
+            "name": "organizationId",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "departmentScope",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "enum": [
+                "subtree",
+                "own"
+              ]
+            }
+          },
+          {
+            "name": "sort",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "enum": [
+                "recent_created",
+                "recent_login",
+                "login_count"
+              ]
+            }
+          },
+          {
+            "name": "page",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "format": "int32",
+              "minimum": 1
+            }
+          },
+          {
+            "name": "size",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "format": "int32",
+              "minimum": 1,
+              "maximum": 200
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Account page",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/UserPageResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid request",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Login required",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "sessionToken": []
+          }
+        ]
+      },
+      "post": {
+        "operationId": "createUser",
+        "tags": [
+          "用户"
+        ],
+        "summary": "Create a local account with a password",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/UserCreateRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Created account",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/UserSummary"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid request",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Login required",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Login name already exists",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "sessionToken": []
+          }
+        ]
+      }
+    },
+    "/apis/brainid.tolim.cn/0.1.0-alpha.1/mgt/users/{id}": {
+      "get": {
+        "operationId": "getUser",
+        "tags": [
+          "用户"
+        ],
+        "summary": "Read an account with its organizations, bindings and recent sign-ins",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Account detail",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/UserDetail"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Login required",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Account not found",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "sessionToken": []
+          }
+        ]
+      },
+      "put": {
+        "operationId": "updateUserProfile",
+        "tags": [
+          "用户"
+        ],
+        "summary": "Update the display name of an account",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/UserProfileUpdateRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Updated account",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/UserSummary"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid request",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Login required",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Account not found",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "sessionToken": []
+          }
+        ]
+      },
+      "delete": {
+        "operationId": "deleteUser",
+        "tags": [
+          "用户"
+        ],
+        "summary": "Soft-delete an account and revoke its sessions",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Account removed"
+          },
+          "401": {
+            "description": "Login required",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "sessionToken": []
+          }
+        ]
+      }
+    },
+    "/apis/brainid.tolim.cn/0.1.0-alpha.1/mgt/users/{id}/password": {
+      "put": {
+        "operationId": "resetUserPassword",
+        "tags": [
+          "用户"
+        ],
+        "summary": "Reset the password of an account and revoke its sessions",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/UserPasswordRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "204": {
+            "description": "Password reset"
+          },
+          "400": {
+            "description": "Invalid request",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Login required",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Account not found",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "sessionToken": []
+          }
+        ]
+      }
+    },
+    "/apis/brainid.tolim.cn/0.1.0-alpha.1/mgt/users/batch-delete": {
+      "post": {
+        "operationId": "batchDeleteUsers",
+        "tags": [
+          "用户"
+        ],
+        "summary": "Soft-delete several accounts and revoke their sessions",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/UserIdsRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Removed account count",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/UserDeleteResult"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid request",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Login required",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "sessionToken": []
+          }
+        ]
+      }
+    },
+    "/apis/brainid.tolim.cn/0.1.0-alpha.1/mgt/users/logout-sessions": {
+      "post": {
+        "operationId": "logoutUserSessions",
+        "tags": [
+          "用户"
+        ],
+        "summary": "Sign out the sessions of the selected accounts",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/UserIdsRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Signed-out account count",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/UserSessionsLogoutResult"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid request",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Login required",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "sessionToken": []
+          }
+        ]
+      }
+    },
+    "/apis/brainid.tolim.cn/0.1.0-alpha.1/mgt/users/logout-all": {
+      "post": {
+        "operationId": "logoutAllUserSessions",
+        "tags": [
+          "用户"
+        ],
+        "summary": "Sign out the sessions of every active account",
+        "responses": {
+          "200": {
+            "description": "Signed-out account count",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/UserSessionsLogoutResult"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Login required",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "sessionToken": []
+          }
+        ]
+      }
+    },
+    "/apis/brainid.tolim.cn/0.1.0-alpha.1/mgt/users/export": {
+      "get": {
+        "operationId": "exportUsers",
+        "tags": [
+          "用户"
+        ],
+        "summary": "Export the filtered account list as CSV",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "name",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "phone",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "email",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "status",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "enum": [
+                "all",
+                "active",
+                "disabled"
+              ]
+            }
+          },
+          {
+            "name": "source",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "enum": [
+                "all",
+                "backend",
+                "sync"
+              ]
+            }
+          },
+          {
+            "name": "organizationId",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "departmentScope",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "enum": [
+                "subtree",
+                "own"
+              ]
+            }
+          },
+          {
+            "name": "sort",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "enum": [
+                "recent_created",
+                "recent_login",
+                "login_count"
+              ]
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "CSV export",
+            "content": {
+              "text/csv": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid request",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Login required",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "sessionToken": []
+          }
+        ]
+      }
     }
   },
   "components": {
@@ -5789,11 +5368,6 @@
           "password": {
             "type": "string",
             "format": "password"
-          },
-          "tenantCode": {
-            "type": "string",
-            "nullable": true,
-            "description": "Optional tenant code; platform administrators may omit it."
           }
         }
       },
@@ -5843,11 +5417,6 @@
           "displayName": {
             "type": "string",
             "nullable": true
-          },
-          "tenantCode": {
-            "type": "string",
-            "nullable": true,
-            "description": "Tenant selected at login, if any."
           }
         }
       },
@@ -6257,46 +5826,6 @@
           }
         }
       },
-      "ScimMember": {
-        "type": "object",
-        "properties": {
-          "value": {
-            "type": "string"
-          },
-          "display": {
-            "type": "string"
-          },
-          "type": {
-            "type": "string"
-          }
-        }
-      },
-      "ScimGroup": {
-        "type": "object",
-        "properties": {
-          "schemas": {
-            "type": "array",
-            "items": {
-              "type": "string"
-            }
-          },
-          "id": {
-            "type": "string"
-          },
-          "displayName": {
-            "type": "string"
-          },
-          "members": {
-            "type": "array",
-            "items": {
-              "$ref": "#/components/schemas/ScimMember"
-            }
-          },
-          "meta": {
-            "$ref": "#/components/schemas/ScimMeta"
-          }
-        }
-      },
       "ScimUserListResponse": {
         "type": "object",
         "properties": {
@@ -6319,32 +5848,6 @@
             "type": "array",
             "items": {
               "$ref": "#/components/schemas/ScimUser"
-            }
-          }
-        }
-      },
-      "ScimGroupListResponse": {
-        "type": "object",
-        "properties": {
-          "schemas": {
-            "type": "array",
-            "items": {
-              "type": "string"
-            }
-          },
-          "totalResults": {
-            "type": "integer"
-          },
-          "startIndex": {
-            "type": "integer"
-          },
-          "itemsPerPage": {
-            "type": "integer"
-          },
-          "Resources": {
-            "type": "array",
-            "items": {
-              "$ref": "#/components/schemas/ScimGroup"
             }
           }
         }
@@ -6372,29 +5875,6 @@
           },
           "externalId": {
             "type": "string"
-          }
-        }
-      },
-      "ScimGroupWriteRequest": {
-        "type": "object",
-        "required": [
-          "displayName"
-        ],
-        "properties": {
-          "schemas": {
-            "type": "array",
-            "items": {
-              "type": "string"
-            }
-          },
-          "displayName": {
-            "type": "string"
-          },
-          "members": {
-            "type": "array",
-            "items": {
-              "$ref": "#/components/schemas/ScimMember"
-            }
           }
         }
       },
@@ -6611,11 +6091,9 @@
         "type": "object",
         "required": [
           "accounts",
-          "tenants",
           "applications",
           "todayLogins",
           "newAccounts",
-          "newTenants",
           "newApplications",
           "successRate",
           "successes",
@@ -6631,10 +6109,6 @@
             "type": "string",
             "description": "Count encoded as a string."
           },
-          "tenants": {
-            "type": "string",
-            "description": "Count encoded as a string."
-          },
           "applications": {
             "type": "string",
             "description": "Count encoded as a string."
@@ -6644,10 +6118,6 @@
             "description": "Count encoded as a string."
           },
           "newAccounts": {
-            "type": "string",
-            "description": "Count encoded as a string."
-          },
-          "newTenants": {
             "type": "string",
             "description": "Count encoded as a string."
           },
@@ -7955,246 +7425,56 @@
           }
         }
       },
-      "TenantSummary": {
+      "PlatformLoginSettingsView": {
         "type": "object",
         "required": [
-          "id",
-          "code",
-          "name",
-          "status",
-          "members",
-          "orgUnits",
-          "createdAt"
+          "enabledProviders",
+          "providerOrder"
         ],
         "properties": {
-          "id": {
-            "type": "string",
-            "description": "Count encoded as a string."
-          },
-          "code": {
-            "type": "string"
-          },
-          "name": {
-            "type": "string"
-          },
-          "status": {
-            "type": "string"
-          },
-          "members": {
-            "type": "string",
-            "description": "Count encoded as a string."
-          },
-          "orgUnits": {
-            "type": "string",
-            "description": "Count encoded as a string."
-          },
-          "createdAt": {
-            "type": "string",
-            "format": "date-time"
-          }
-        }
-      },
-      "TenantPageResponse": {
-        "type": "object",
-        "required": [
-          "items",
-          "page",
-          "size",
-          "total"
-        ],
-        "properties": {
-          "items": {
+          "enabledProviders": {
             "type": "array",
             "items": {
-              "$ref": "#/components/schemas/TenantSummary"
+              "type": "string"
             }
           },
-          "page": {
-            "type": "integer",
-            "format": "int32"
-          },
-          "size": {
-            "type": "integer",
-            "format": "int32"
-          },
-          "total": {
-            "type": "string",
-            "description": "Count encoded as a string."
+          "providerOrder": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
           }
         }
       },
-      "TenantCreateRequest": {
+      "PlatformLoginSettingsUpdateRequest": {
         "type": "object",
         "required": [
-          "code",
-          "name"
+          "enabledProviders",
+          "providerOrder"
         ],
         "properties": {
-          "code": {
-            "type": "string"
+          "enabledProviders": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
           },
-          "name": {
-            "type": "string"
+          "providerOrder": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
           }
         }
       },
-      "TenantUpdateRequest": {
-        "type": "object",
-        "required": [
-          "name",
-          "status"
-        ],
-        "properties": {
-          "name": {
-            "type": "string"
-          },
-          "status": {
-            "type": "string",
-            "enum": [
-              "active",
-              "disabled"
-            ]
-          }
-        }
-      },
-      "TenantProfileResponse": {
-        "type": "object",
-        "required": [
-          "id",
-          "code",
-          "name",
-          "status",
-          "branding",
-          "settings",
-          "quota",
-          "version",
-          "createdAt",
-          "updatedAt"
-        ],
-        "properties": {
-          "id": {
-            "type": "string",
-            "description": "Count encoded as a string."
-          },
-          "code": {
-            "type": "string"
-          },
-          "name": {
-            "type": "string"
-          },
-          "status": {
-            "type": "string"
-          },
-          "branding": {
-            "type": "object",
-            "additionalProperties": true
-          },
-          "settings": {
-            "type": "object",
-            "additionalProperties": true
-          },
-          "quota": {
-            "type": "object",
-            "additionalProperties": true
-          },
-          "version": {
-            "type": "integer",
-            "format": "int32"
-          },
-          "createdAt": {
-            "type": "string",
-            "format": "date-time"
-          },
-          "updatedAt": {
-            "type": "string",
-            "format": "date-time"
-          }
-        }
-      },
-      "TenantProfileUpdateRequest": {
-        "type": "object",
-        "properties": {
-          "branding": {
-            "type": "object",
-            "additionalProperties": true
-          },
-          "settings": {
-            "type": "object",
-            "additionalProperties": true
-          },
-          "quota": {
-            "type": "object",
-            "additionalProperties": true
-          }
-        }
-      },
-      "TenantMemberView": {
-        "type": "object",
-        "required": [
-          "accountId",
-          "loginName",
-          "status",
-          "createdAt"
-        ],
-        "properties": {
-          "accountId": {
-            "type": "string",
-            "description": "Count encoded as a string."
-          },
-          "loginName": {
-            "type": "string"
-          },
-          "displayName": {
-            "type": "string",
-            "nullable": true
-          },
-          "status": {
-            "type": "string"
-          },
-          "createdAt": {
-            "type": "string",
-            "format": "date-time"
-          }
-        }
-      },
-      "TenantMemberAddRequest": {
-        "type": "object",
-        "required": [
-          "loginName"
-        ],
-        "properties": {
-          "loginName": {
-            "type": "string"
-          }
-        }
-      },
-      "TenantDirectoryResponse": {
-        "type": "object",
-        "required": [
-          "code",
-          "name",
-          "branding"
-        ],
-        "properties": {
-          "code": {
-            "type": "string"
-          },
-          "name": {
-            "type": "string"
-          },
-          "branding": {
-            "type": "object",
-            "additionalProperties": true
-          }
-        }
-      },
-      "TenantIntegrationView": {
+      "PlatformIntegrationView": {
         "type": "object",
         "required": [
           "provider",
           "purpose",
           "appId",
           "hasSecret",
+          "config",
           "enabled"
         ],
         "properties": {
@@ -8240,7 +7520,7 @@
           }
         }
       },
-      "TenantIntegrationUpsertRequest": {
+      "PlatformIntegrationUpsertRequest": {
         "type": "object",
         "required": [
           "appId",
@@ -8272,7 +7552,7 @@
           }
         }
       },
-      "TenantIntegrationTestResult": {
+      "PlatformIntegrationTestResult": {
         "type": "object",
         "required": [
           "ok",
@@ -8292,231 +7572,512 @@
           }
         }
       },
-      "TenantDataSourceView": {
+      "OrganizationNode": {
         "type": "object",
         "required": [
-          "configured",
-          "hasPassword",
-          "poolMax",
-          "poolMin",
-          "connectTimeoutMs",
+          "id",
+          "name",
+          "code",
           "status",
-          "enabled"
+          "effectiveStatus",
+          "memberCount",
+          "sortOrder",
+          "children"
         ],
         "properties": {
-          "configured": {
-            "type": "boolean"
-          },
-          "host": {
+          "id": {
             "type": "string",
-            "nullable": true
+            "description": "Organization identifier encoded as a string."
           },
-          "port": {
-            "type": "integer",
-            "format": "int32",
-            "nullable": true
-          },
-          "databaseName": {
+          "parentId": {
             "type": "string",
-            "nullable": true
+            "nullable": true,
+            "description": "Parent organization identifier encoded as a string."
           },
-          "schemaName": {
-            "type": "string",
-            "nullable": true
-          },
-          "username": {
-            "type": "string",
-            "nullable": true
-          },
-          "hasPassword": {
-            "type": "boolean"
-          },
-          "sslMode": {
+          "name": {
             "type": "string"
           },
-          "poolMax": {
-            "type": "integer",
-            "format": "int32"
-          },
-          "poolMin": {
-            "type": "integer",
-            "format": "int32"
-          },
-          "connectTimeoutMs": {
-            "type": "integer",
-            "format": "int32"
+          "code": {
+            "type": "string"
           },
           "status": {
-            "type": "string"
-          },
-          "enabled": {
-            "type": "boolean"
-          },
-          "schemaVersion": {
             "type": "string",
-            "nullable": true
+            "enum": [
+              "normal",
+              "disabled",
+              "inherit"
+            ]
           },
-          "lastCheckedAt": {
+          "effectiveStatus": {
             "type": "string",
-            "format": "date-time",
-            "nullable": true
+            "enum": [
+              "normal",
+              "disabled"
+            ]
           },
-          "lastError": {
+          "memberCount": {
             "type": "string",
-            "nullable": true
+            "description": "Distinct account count within the organization subtree, encoded as a string."
+          },
+          "sortOrder": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "createdAt": {
+            "type": "string",
+            "format": "date-time"
           },
           "updatedAt": {
             "type": "string",
-            "format": "date-time",
+            "format": "date-time"
+          },
+          "children": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/OrganizationNode"
+            }
+          }
+        }
+      },
+      "OrganizationTreeResponse": {
+        "type": "object",
+        "required": [
+          "total",
+          "items"
+        ],
+        "properties": {
+          "total": {
+            "type": "string",
+            "description": "Matching organization count encoded as a string."
+          },
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/OrganizationNode"
+            }
+          }
+        }
+      },
+      "OrganizationCreateRequest": {
+        "type": "object",
+        "required": [
+          "name",
+          "code"
+        ],
+        "properties": {
+          "name": {
+            "type": "string",
+            "maxLength": 128
+          },
+          "code": {
+            "type": "string",
+            "pattern": "^[A-Za-z0-9_-]{1,64}$"
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "normal",
+              "disabled",
+              "inherit"
+            ],
+            "nullable": true
+          },
+          "parentId": {
+            "type": "string",
             "nullable": true
           }
         }
       },
-      "TenantDataSourceUpsertRequest": {
+      "OrganizationUpdateRequest": {
         "type": "object",
         "required": [
-          "host",
-          "port",
-          "databaseName",
-          "username",
-          "sslMode",
-          "poolMax",
-          "poolMin",
-          "connectTimeoutMs"
+          "name",
+          "code"
         ],
         "properties": {
-          "host": {
-            "type": "string"
+          "name": {
+            "type": "string",
+            "maxLength": 128
           },
-          "port": {
-            "type": "integer",
-            "format": "int32"
+          "code": {
+            "type": "string",
+            "pattern": "^[A-Za-z0-9_-]{1,64}$"
           },
-          "databaseName": {
-            "type": "string"
-          },
-          "schemaName": {
+          "status": {
+            "type": "string",
+            "enum": [
+              "normal",
+              "disabled",
+              "inherit"
+            ],
+            "nullable": true
+          }
+        }
+      },
+      "OrganizationReorderRequest": {
+        "type": "object",
+        "required": [
+          "orderedIds"
+        ],
+        "properties": {
+          "parentId": {
             "type": "string",
             "nullable": true
           },
-          "username": {
+          "orderedIds": {
+            "type": "array",
+            "maxItems": 1000,
+            "items": {
+              "type": "string"
+            }
+          }
+        }
+      },
+      "OrganizationIdsRequest": {
+        "type": "object",
+        "required": [
+          "ids"
+        ],
+        "properties": {
+          "ids": {
+            "type": "array",
+            "maxItems": 1000,
+            "items": {
+              "type": "string"
+            }
+          }
+        }
+      },
+      "OrganizationDeleteResult": {
+        "type": "object",
+        "required": [
+          "deleted"
+        ],
+        "properties": {
+          "deleted": {
+            "type": "string",
+            "description": "Removed organization count encoded as a string."
+          }
+        }
+      },
+      "OrganizationSessionsLogoutResult": {
+        "type": "object",
+        "required": [
+          "accounts"
+        ],
+        "properties": {
+          "accounts": {
+            "type": "string",
+            "description": "Signed-out account count encoded as a string."
+          }
+        }
+      },
+      "UserSummary": {
+        "type": "object",
+        "required": [
+          "id",
+          "loginName",
+          "displayName",
+          "status",
+          "source",
+          "organizations",
+          "loginCount"
+        ],
+        "properties": {
+          "id": {
+            "type": "string",
+            "description": "Account identifier encoded as a string."
+          },
+          "loginName": {
             "type": "string"
+          },
+          "displayName": {
+            "type": "string",
+            "nullable": true
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "active",
+              "disabled"
+            ]
+          },
+          "source": {
+            "type": "string",
+            "enum": [
+              "backend",
+              "sync"
+            ]
+          },
+          "phone": {
+            "type": "string",
+            "nullable": true
+          },
+          "email": {
+            "type": "string",
+            "nullable": true
+          },
+          "organizations": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "createdAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "lastLoginAt": {
+            "type": "string",
+            "format": "date-time",
+            "nullable": true
+          },
+          "loginCount": {
+            "type": "string",
+            "description": "Successful login count encoded as a string."
+          }
+        }
+      },
+      "UserPageResponse": {
+        "type": "object",
+        "required": [
+          "total",
+          "page",
+          "size",
+          "items"
+        ],
+        "properties": {
+          "total": {
+            "type": "string",
+            "description": "Matching account count encoded as a string."
+          },
+          "page": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "size": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/UserSummary"
+            }
+          }
+        }
+      },
+      "UserBindingView": {
+        "type": "object",
+        "required": [
+          "provider",
+          "externalId"
+        ],
+        "properties": {
+          "provider": {
+            "type": "string"
+          },
+          "externalId": {
+            "type": "string"
+          }
+        }
+      },
+      "UserLoginRecord": {
+        "type": "object",
+        "required": [
+          "occurredAt",
+          "eventCode"
+        ],
+        "properties": {
+          "occurredAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "eventCode": {
+            "type": "string",
+            "enum": [
+              "LOGIN_SUCCEEDED",
+              "LOGIN_FAILED"
+            ]
+          },
+          "method": {
+            "type": "string",
+            "nullable": true
+          },
+          "channel": {
+            "type": "string",
+            "nullable": true
+          },
+          "provider": {
+            "type": "string",
+            "nullable": true
+          }
+        }
+      },
+      "UserDetail": {
+        "type": "object",
+        "required": [
+          "id",
+          "loginName",
+          "displayName",
+          "status",
+          "source",
+          "organizations",
+          "loginCount",
+          "bindings",
+          "recentLogins"
+        ],
+        "properties": {
+          "id": {
+            "type": "string",
+            "description": "Account identifier encoded as a string."
+          },
+          "loginName": {
+            "type": "string"
+          },
+          "displayName": {
+            "type": "string",
+            "nullable": true
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "active",
+              "disabled"
+            ]
+          },
+          "source": {
+            "type": "string",
+            "enum": [
+              "backend",
+              "sync"
+            ]
+          },
+          "phone": {
+            "type": "string",
+            "nullable": true
+          },
+          "email": {
+            "type": "string",
+            "nullable": true
+          },
+          "organizations": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "createdAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "lastLoginAt": {
+            "type": "string",
+            "format": "date-time",
+            "nullable": true
+          },
+          "loginCount": {
+            "type": "string",
+            "description": "Successful login count encoded as a string."
+          },
+          "bindings": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/UserBindingView"
+            }
+          },
+          "recentLogins": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/UserLoginRecord"
+            }
+          }
+        }
+      },
+      "UserCreateRequest": {
+        "type": "object",
+        "required": [
+          "loginName",
+          "displayName",
+          "password"
+        ],
+        "properties": {
+          "loginName": {
+            "type": "string",
+            "maxLength": 64
+          },
+          "displayName": {
+            "type": "string",
+            "maxLength": 128
           },
           "password": {
             "type": "string",
-            "nullable": true,
-            "format": "password"
-          },
-          "sslMode": {
-            "type": "string"
-          },
-          "poolMax": {
-            "type": "integer",
-            "format": "int32"
-          },
-          "poolMin": {
-            "type": "integer",
-            "format": "int32"
-          },
-          "connectTimeoutMs": {
-            "type": "integer",
-            "format": "int32"
+            "format": "password",
+            "maxLength": 128
           }
         }
       },
-      "TenantDataSourceTestResult": {
+      "UserProfileUpdateRequest": {
         "type": "object",
         "required": [
-          "ok",
-          "message",
-          "checkedAt"
+          "displayName"
         ],
         "properties": {
-          "ok": {
-            "type": "boolean"
-          },
-          "message": {
-            "type": "string"
-          },
-          "checkedAt": {
+          "displayName": {
             "type": "string",
-            "format": "date-time"
+            "maxLength": 128
           }
         }
       },
-      "TenantDataSourceEnabledRequest": {
+      "UserPasswordRequest": {
         "type": "object",
         "required": [
-          "enabled"
+          "password"
         ],
         "properties": {
-          "enabled": {
-            "type": "boolean"
-          }
-        }
-      },
-      "TenantDataSourceRoutingResult": {
-        "type": "object",
-        "required": [
-          "enabled",
-          "expectedDatabase",
-          "matched"
-        ],
-        "properties": {
-          "enabled": {
-            "type": "boolean"
-          },
-          "routedDatabase": {
+          "password": {
             "type": "string",
-            "nullable": true
-          },
-          "expectedDatabase": {
-            "type": "string"
-          },
-          "matched": {
-            "type": "boolean"
+            "format": "password",
+            "maxLength": 128
           }
         }
       },
-      "PlatformLoginSettingsView": {
+      "UserIdsRequest": {
         "type": "object",
         "required": [
-          "enabledProviders",
-          "providerOrder"
+          "ids"
         ],
         "properties": {
-          "enabledProviders": {
+          "ids": {
             "type": "array",
-            "items": {
-              "type": "string"
-            }
-          },
-          "providerOrder": {
-            "type": "array",
+            "maxItems": 1000,
             "items": {
               "type": "string"
             }
           }
         }
       },
-      "PlatformLoginSettingsUpdateRequest": {
+      "UserDeleteResult": {
         "type": "object",
         "required": [
-          "enabledProviders",
-          "providerOrder"
+          "deleted"
         ],
         "properties": {
-          "enabledProviders": {
-            "type": "array",
-            "items": {
-              "type": "string"
-            }
-          },
-          "providerOrder": {
-            "type": "array",
-            "items": {
-              "type": "string"
-            }
+          "deleted": {
+            "type": "string",
+            "description": "Removed account count encoded as a string."
+          }
+        }
+      },
+      "UserSessionsLogoutResult": {
+        "type": "object",
+        "required": [
+          "accounts"
+        ],
+        "properties": {
+          "accounts": {
+            "type": "string",
+            "description": "Signed-out account count encoded as a string."
           }
         }
       }

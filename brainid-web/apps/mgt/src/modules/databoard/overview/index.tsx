@@ -47,14 +47,6 @@ export function OverviewPage() {
           />
           <StatTile
             hint={i18n.t("console.overview.stats.newInRange", {
-              count: i18n.formatNumber(Number(data.newTenants)),
-              days
-            })}
-            label={i18n.t("console.overview.stats.tenants")}
-            value={i18n.formatNumber(Number(data.tenants))}
-          />
-          <StatTile
-            hint={i18n.t("console.overview.stats.newInRange", {
               count: i18n.formatNumber(Number(data.newApplications)),
               days
             })}

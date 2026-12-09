@@ -18,7 +18,6 @@ import cn.tolim.brainid.core.authn.config.AuthnConfiguration;
 import cn.tolim.brainid.core.identity.config.IdentityLocalConfiguration;
 import cn.tolim.brainid.core.lifecycle.config.LifecycleConfiguration;
 import cn.tolim.brainid.core.security.config.SecurityConfiguration;
-import cn.tolim.brainid.core.tenant.config.TenantConfiguration;
 import cn.tolim.brainid.notify.email.EmailNotificationConfiguration;
 import cn.tolim.brainid.notify.sms.SmsNotificationConfiguration;
 import cn.tolim.brainid.core.session.config.SessionConfiguration;
@@ -43,7 +42,6 @@ import org.springframework.context.annotation.Import;
         AuthnConfiguration.class,
         SessionConfiguration.class,
         SecurityConfiguration.class,
-        TenantConfiguration.class,
         AuditConfiguration.class,
         AuthenticationConfiguration.class,
         AuthenticationWebConfiguration.class,
