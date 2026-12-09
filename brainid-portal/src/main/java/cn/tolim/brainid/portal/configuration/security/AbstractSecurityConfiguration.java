@@ -18,6 +18,7 @@ import cn.tolim.brainid.portal.authentication.PortalAccessDeniedHandler;
 import cn.tolim.brainid.portal.authentication.PortalAuthenticationEntryPoint;
 import cn.tolim.brainid.portal.authentication.PortalLogoutSuccessHandler;
 import cn.tolim.brainid.portal.authentication.PortalSessionInformationExpiredStrategy;
+import cn.tolim.brainid.support.security.csrf.SpaCsrfTokenRequestHandler;
 import cn.tolim.brainid.support.web.useragent.UserAgentParser;
 import java.util.List;
 import java.util.Map;
