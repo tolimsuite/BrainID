@@ -80,5 +80,5 @@ public interface BrainIdConstants {
 
   String DEFAULT_ADMIN_USERNAME = "parsonbyte";
 
-  String SYSTEM_DEFAULT_USER_NAME = "system";
+  String SYSTEM_DEFAULT_USER_NAME = "SYSTEM";
 }
