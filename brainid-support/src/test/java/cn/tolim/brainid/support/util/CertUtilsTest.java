@@ -32,6 +32,10 @@ class CertUtilsTest {
     X509Certificate certificate = CertUtils.loadCertFromString(pem);
 
     certificate.verify(keyPair.getPublic());
+    assertThat(CertUtils.readPrivateKey(CertUtils.encodePem(keyPair.getPrivate()), ""))
+        .isEqualTo(keyPair.getPrivate());
+    assertThat(CertUtils.readPublicKey(CertUtils.encodePem(keyPair.getPublic()), ""))
+        .isEqualTo(keyPair.getPublic());
     assertThat(certificate.getSubjectX500Principal()).isEqualTo(name);
     assertThat(certificate.getIssuerX500Principal()).isEqualTo(name);
     assertThat(certificate.getSubjectX500Principal().getName()).contains("CN=app_test");
