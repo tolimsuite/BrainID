@@ -7,9 +7,13 @@ public interface BrainIdConstants {
 
   String COLON = ":";
 
+  String PATH_SEPARATOR = "/";
+
   String API_PATH = "/apis/brainid.tolim.cn/" + Version.VERSION;
 
   String ROOT_NODE = "root";
+
+  String ROOT_DEPT_NAME = "BrainID";
 
   String CONTEXT_ENDPOINT = API_PATH + "/brainid_context";
 
@@ -71,4 +75,6 @@ public interface BrainIdConstants {
   String SHA256_FILE_PATH = IPADDRESS_FILE_DIRECTORY + "GeoLite2-City.tar.gz.sha256";
 
   String DEFAULT_ADMIN_USERNAME = "parsonbyte";
+
+  String SYSTEM_DEFAULT_USER_NAME = "system";
 }
