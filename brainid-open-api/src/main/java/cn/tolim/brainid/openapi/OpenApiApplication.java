@@ -1,0 +1,12 @@
+package cn.tolim.brainid.openapi;
+
+import org.springframework.boot.SpringApplication;
+import org.springframework.boot.autoconfigure.SpringBootApplication;
+
+@SpringBootApplication(scanBasePackages = "cn.tolim.brainid")
+public class OpenApiApplication {
+
+  public static void main(String[] args) {
+    SpringApplication.run(OpenApiApplication.class, args);
+  }
+}
