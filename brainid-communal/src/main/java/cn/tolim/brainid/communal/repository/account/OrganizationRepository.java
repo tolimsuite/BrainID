@@ -100,10 +100,10 @@ public interface OrganizationRepository
       value =
           """
               SELECT
-                  user.id
+                  usr.id
               FROM
-                  UserEntity user
-                  INNER JOIN OrganizationMemberEntity om ON user.id = om.userId
+                  UserEntity usr
+                  INNER JOIN OrganizationMemberEntity om ON usr.id = om.userId
                   INNER JOIN OrganizationEntity organization ON organization.id = om.orgId
               WHERE
                   organization.id = :orgId OR LOCATE(:orgId, organization.path) > 0

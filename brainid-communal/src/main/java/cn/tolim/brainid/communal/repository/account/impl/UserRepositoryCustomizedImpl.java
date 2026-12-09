@@ -41,9 +41,9 @@ public class UserRepositoryCustomizedImpl implements UserRepositoryCustomized {
         getUserListHql(
             """
                 NEW cn.tolim.brainid.communal.entity.account.po.UserPO(
-                    user,LISTAGG(organization_.displayPath,','))
+                    usr,LISTAGG(organization_.displayPath,','))
             """);
-    String countSql = getUserListHql(" COUNT(DISTINCT user.id) ");
+    String countSql = getUserListHql(" COUNT(DISTINCT usr.id) ");
     StringBuilder whereSql = new StringBuilder();
     Map<String, Object> args = new HashMap<>();
 
@@ -59,36 +59,36 @@ public class UserRepositoryCustomizedImpl implements UserRepositoryCustomized {
     }
 
     if (StringUtils.isNoneBlank(query.getUsername())) {
-      whereSql.append(" AND user.username LIKE :username");
+      whereSql.append(" AND usr.username LIKE :username");
       args.put("username", "%" + query.getUsername() + "%");
     }
 
     if (StringUtils.isNoneBlank(query.getFullName())) {
-      whereSql.append(" AND user.fullName LIKE :fullName");
+      whereSql.append(" AND usr.fullName LIKE :fullName");
       args.put("fullName", "%" + query.getFullName() + "%");
     }
 
     if (StringUtils.isNoneBlank(query.getPhone())) {
-      whereSql.append(" AND user.phone = :phone");
+      whereSql.append(" AND usr.phone = :phone");
       args.put("phone", query.getPhone());
     }
 
     if (StringUtils.isNoneBlank(query.getEmail())) {
-      whereSql.append(" AND user.email LIKE :email");
+      whereSql.append(" AND usr.email LIKE :email");
       args.put("email", "%" + query.getEmail() + "%");
     }
 
     if (Objects.nonNull(query.getStatus())) {
-      whereSql.append(" AND user.status = :status");
+      whereSql.append(" AND usr.status = :status");
       args.put("status", query.getStatus());
     }
 
     if (Objects.nonNull(query.getDataOrigin())) {
-      whereSql.append(" AND user.dataOrigin = :dataOrigin");
+      whereSql.append(" AND usr.dataOrigin = :dataOrigin");
       args.put("dataOrigin", query.getDataOrigin());
     }
     TypedQuery<UserPO> listQuery =
-        buildUserListQuery(listSql + whereSql + " GROUP BY user.id ", args, pageable);
+        buildUserListQuery(listSql + whereSql + " GROUP BY usr.id ", args, pageable);
     TypedQuery<Long> countQuery = buildCountQuery(countSql + whereSql, args);
     return new PageImpl<>(listQuery.getResultList(), pageable, countQuery.getSingleResult());
   }
@@ -100,9 +100,9 @@ public class UserRepositoryCustomizedImpl implements UserRepositoryCustomized {
         getUserListHql(
             """
                 NEW cn.tolim.brainid.communal.entity.account.po.UserPO(
-                    user,LISTAGG(organization_.displayPath,','))
+                    usr,LISTAGG(organization_.displayPath,','))
             """);
-    String countSql = getUserListHql(" COUNT(DISTINCT user.id) ");
+    String countSql = getUserListHql(" COUNT(DISTINCT usr.id) ");
     Map<String, Object> args = new HashMap<>();
     StringBuilder whereSql =
         new StringBuilder(
@@ -110,20 +110,20 @@ public class UserRepositoryCustomizedImpl implements UserRepositoryCustomized {
             WHERE NOT EXISTS (
                  SELECT 1
                  FROM UserGroupMemberEntity ugm
-                 WHERE ugm.userId = user.id
+                 WHERE ugm.userId = usr.id
                  AND ugm.groupId = :userGroupId
              )
             """);
     args.put("userGroupId", query.getId());
     if (StringUtils.isNoneBlank(query.getKeyword())) {
-      whereSql.append(" AND ( user.username LIKE :keyWord");
-      whereSql.append(" OR  user.fullName LIKE :keyWord");
-      whereSql.append(" OR  user.phone LIKE :keyWord");
-      whereSql.append(" OR  user.email LIKE :keyWord )");
+      whereSql.append(" AND ( usr.username LIKE :keyWord");
+      whereSql.append(" OR  usr.fullName LIKE :keyWord");
+      whereSql.append(" OR  usr.phone LIKE :keyWord");
+      whereSql.append(" OR  usr.email LIKE :keyWord )");
       args.put("keyWord", "%" + query.getKeyword() + "%");
     }
     TypedQuery<UserPO> listQuery =
-        buildUserListQuery(listSql + whereSql + " GROUP BY user.id ", args, pageable);
+        buildUserListQuery(listSql + whereSql + " GROUP BY usr.id ", args, pageable);
     TypedQuery<Long> countQuery = buildCountQuery(countSql + whereSql, args);
     return new PageImpl<>(listQuery.getResultList(), pageable, countQuery.getSingleResult());
   }
@@ -134,8 +134,8 @@ public class UserRepositoryCustomizedImpl implements UserRepositoryCustomized {
     SELECT
         %s
     FROM
-        UserEntity user
-        INNER JOIN OrganizationMemberEntity om ON user.id = om.userId
+        UserEntity usr
+        INNER JOIN OrganizationMemberEntity om ON usr.id = om.userId
         INNER JOIN OrganizationEntity organization_ ON organization_.id = om.orgId
     """
         .formatted(columns);
@@ -162,12 +162,12 @@ public class UserRepositoryCustomizedImpl implements UserRepositoryCustomized {
         .createQuery(
             """
             SELECT
-                user
+                usr
             FROM
-                UserEntity user
-                LEFT JOIN OrganizationMemberEntity organization_member ON user.id = organization_member.userId
+                UserEntity usr
+                LEFT JOIN OrganizationMemberEntity organization_member ON usr.id = organization_member.userId
             WHERE
-                organization_member.userId IS NULL AND user.identitySourceId = :identitySourceId
+                organization_member.userId IS NULL AND usr.identitySourceId = :identitySourceId
             """,
             UserEntity.class)
         .setParameter("identitySourceId", identitySourceId)

@@ -23,10 +23,10 @@ public class UserIdpRepositoryCustomizedImpl implements UserIdpRepositoryCustomi
     String hql =
         """
         SELECT
-            NEW cn.tolim.brainid.communal.entity.account.po.UserIdpBindPO(uib.id,user.id,user.username,user.nickName,user.email,user.phone,user.phoneAreaCode,user.avatar,tpu.openId,tpu.unionId,idp.id,idp.name,idp.type,uib.bindTime)
+            NEW cn.tolim.brainid.communal.entity.account.po.UserIdpBindPO(uib.id,usr.id,usr.username,usr.nickName,usr.email,usr.phone,usr.phoneAreaCode,usr.avatar,tpu.openId,tpu.unionId,idp.id,idp.name,idp.type,uib.bindTime)
         FROM
             UserIdpBindEntity uib
-            LEFT JOIN UserEntity user ON uib.userId = user.id
+            LEFT JOIN UserEntity usr ON uib.userId = usr.id
             LEFT JOIN ThirdPartyUserEntity tpu ON uib.thirdPartyUser.id = tpu.id
             LEFT JOIN IdentityProviderEntity idp ON tpu.idpId = idp.id
         WHERE
@@ -43,10 +43,10 @@ public class UserIdpRepositoryCustomizedImpl implements UserIdpRepositoryCustomi
     String hql =
         """
         SELECT
-            NEW cn.tolim.brainid.communal.entity.account.po.UserIdpBindPO(uib.id,user.id,user.username,user.nickName,user.email,user.phone,user.phoneAreaCode,user.avatar,tpu.openId,tpu.unionId,idp.id,idp.name,idp.type,uib.bindTime)
+            NEW cn.tolim.brainid.communal.entity.account.po.UserIdpBindPO(uib.id,usr.id,usr.username,usr.nickName,usr.email,usr.phone,usr.phoneAreaCode,usr.avatar,tpu.openId,tpu.unionId,idp.id,idp.name,idp.type,uib.bindTime)
         FROM
             UserIdpBindEntity uib
-            LEFT JOIN UserEntity user ON uib.userId = user.id
+            LEFT JOIN UserEntity usr ON uib.userId = usr.id
             LEFT JOIN ThirdPartyUserEntity tpu ON uib.thirdPartyUser.id = tpu.id
             LEFT JOIN IdentityProviderEntity idp ON tpu.idpId = idp.id
         WHERE
@@ -65,10 +65,10 @@ public class UserIdpRepositoryCustomizedImpl implements UserIdpRepositoryCustomi
     String hql =
         """
         SELECT
-            NEW cn.tolim.brainid.communal.entity.account.po.UserIdpBindPO(uib.id,user.id,user.username,user.nickName,user.email,user.phone,user.phoneAreaCode,user.avatar,tpu.openId,tpu.unionId,idp.id,idp.name,idp.type,uib.bindTime)
+            NEW cn.tolim.brainid.communal.entity.account.po.UserIdpBindPO(uib.id,usr.id,usr.username,usr.nickName,usr.email,usr.phone,usr.phoneAreaCode,usr.avatar,tpu.openId,tpu.unionId,idp.id,idp.name,idp.type,uib.bindTime)
         FROM
             UserIdpBindEntity uib
-            LEFT JOIN UserEntity user ON uib.userId = user.id
+            LEFT JOIN UserEntity usr ON uib.userId = usr.id
             LEFT JOIN ThirdPartyUserEntity tpu ON uib.thirdPartyUser.id = tpu.id
             LEFT JOIN IdentityProviderEntity idp ON tpu.idpId = idp.id
         WHERE
@@ -86,10 +86,10 @@ public class UserIdpRepositoryCustomizedImpl implements UserIdpRepositoryCustomi
     String hql =
         """
         SELECT
-            NEW cn.tolim.brainid.communal.entity.account.po.UserIdpBindPO(uib.id,user.id,user.username,user.nickName,user.email,user.phone,user.phoneAreaCode,user.avatar,uib.thirdPartyUser.openId,uib.thirdPartyUser.unionId,idp.id,idp.name,idp.type,uib.bindTime)
+            NEW cn.tolim.brainid.communal.entity.account.po.UserIdpBindPO(uib.id,usr.id,usr.username,usr.nickName,usr.email,usr.phone,usr.phoneAreaCode,usr.avatar,uib.thirdPartyUser.openId,uib.thirdPartyUser.unionId,idp.id,idp.name,idp.type,uib.bindTime)
         FROM
             UserIdpBindEntity uib
-            LEFT JOIN UserEntity user ON uib.userId = user.id
+            LEFT JOIN UserEntity usr ON uib.userId = usr.id
             LEFT JOIN IdentityProviderEntity idp ON uib.thirdPartyUser.idpId = idp.id
         WHERE
             uib.userId =:userId
