@@ -1,0 +1,1152 @@
+<?xml version="1.0" encoding="UTF-8" standalone="no"?>
+<databaseChangeLog
+        xmlns="http://www.liquibase.org/xml/ns/dbchangelog"
+        xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+        xsi:schemaLocation="http://www.liquibase.org/xml/ns/dbchangelog https://www.liquibase.org/xml/ns/dbchangelog/dbchangelog-4.3.xsd
+          http://www.liquibase.org/xml/ns/dbchangelog https://www.liquibase.org/xml/ns/pro/liquibase-pro-4.3.xsd">
+    <property name="brainid_table_prefix" value="brainid_"/>
+    <changeSet author="BrainID" id="1.1.0">
+        <createTable tableName="${brainid_table_prefix}administrator">
+            <column name="id_" type="VARCHAR(64)">
+                <constraints nullable="false" primaryKey="true"/>
+            </column>
+            <column name="username_" type="VARCHAR(64)">
+                <constraints nullable="false"/>
+            </column>
+            <column name="full_name" type="VARCHAR(100)"/>
+            <column name="nick_name" type="VARCHAR(50)"/>
+            <column name="password_" type="VARCHAR(300)">
+                <constraints nullable="false"/>
+            </column>
+            <column name="phone_" type="VARCHAR(64)">
+                <constraints nullable="true"/>
+            </column>
+            <column name="phone_area_code" type="VARCHAR(50)">
+            </column>
+            <column name="email_" type="VARCHAR(64)">
+                <constraints nullable="true"/>
+            </column>
+            <column name="avatar_" type="VARCHAR(255)"/>
+            <column name="status_" type="VARCHAR(32)"/>
+            <column name="email_verified" type="TINYINT(1)"/>
+            <column name="phone_verified" type="TINYINT(1)"/>
+            <column name="auth_total" type="BIGINT" defaultValueNumeric="0"/>
+            <column name="last_auth_ip" type="VARCHAR(50)"/>
+            <column defaultValueComputed="CURRENT_TIMESTAMP" name="last_auth_time"
+                    type="datetime"/>
+            <column name="last_update_password_time" type="datetime"/>
+            <column name="need_change_password" type="BOOLEAN"/>
+            <column name="expand_" type="TEXT">
+                <constraints nullable="true"/>
+            </column>
+            <column name="create_by" type="VARCHAR(64)">
+                <constraints nullable="false"/>
+            </column>
+            <column defaultValueComputed="CURRENT_TIMESTAMP" name="create_time" type="datetime">
+                <constraints nullable="false"/>
+            </column>
+            <column name="update_by" type="VARCHAR(64)">
+                <constraints nullable="false"/>
+            </column>
+            <column defaultValueComputed="CURRENT_TIMESTAMP" name="update_time" type="datetime">
+                <constraints nullable="false"/>
+            </column>
+            <column name="remark_" type="TEXT"/>
+            <column name="is_deleted" type="TINYINT(1)" defaultValueNumeric="0">
+                <constraints nullable="true"/>
+            </column>
+        </createTable>
+        <createTable tableName="${brainid_table_prefix}user">
+            <column name="id_" type="VARCHAR(64)">
+                <constraints nullable="false" primaryKey="true"/>
+            </column>
+            <column name="username_" type="VARCHAR(50)">
+                <constraints nullable="false"/>
+            </column>
+            <column name="password_" type="VARCHAR(300)">
+                <constraints nullable="false"/>
+            </column>
+            <column name="email_" type="VARCHAR(50)">
+            </column>
+            <column name="phone_" type="VARCHAR(50)">
+            </column>
+            <column name="phone_area_code" type="VARCHAR(50)">
+            </column>
+            <column name="full_name" type="VARCHAR(100)"/>
+            <column name="nick_name" type="VARCHAR(50)"/>
+            <column name="avatar_" type="VARCHAR(255)"/>
+            <column name="data_origin" type="VARCHAR(255)">
+                <constraints nullable="false"/>
+            </column>
+            <column name="identity_source_id" type="VARCHAR(64)"/>
+            <column name="email_verified" type="TINYINT(1)"/>
+            <column name="phone_verified" type="TINYINT(1)"/>
+            <column name="external_id" type="VARCHAR(100)"/>
+            <column name="expire_date" type="date"/>
+            <column name="lock_expired_time" type="datetime"/>
+            <column name="need_change_password" type="BOOLEAN"/>
+            <column name="status_" type="VARCHAR(20)"/>
+            <column name="auth_total" type="BIGINT" defaultValueNumeric="0"/>
+            <column name="last_auth_ip" type="VARCHAR(50)"/>
+            <column name="last_auth_time" type="datetime"/>
+            <column name="expand_" type="TEXT">
+                <constraints nullable="true"/>
+            </column>
+            <column name="last_update_password_time" type="datetime"/>
+            <column name="create_by" type="VARCHAR(64)">
+                <constraints nullable="false"/>
+            </column>
+            <column defaultValueComputed="CURRENT_TIMESTAMP" name="create_time" type="datetime">
+                <constraints nullable="false"/>
+            </column>
+            <column name="update_by" type="VARCHAR(64)">
+                <constraints nullable="false"/>
+            </column>
+            <column defaultValueComputed="CURRENT_TIMESTAMP" name="update_time" type="datetime">
+                <constraints nullable="false"/>
+            </column>
+            <column name="remark_" type="TEXT"/>
+            <column name="is_deleted" type="TINYINT(1)" defaultValueNumeric="0">
+                <constraints nullable="true"/>
+            </column>
+        </createTable>
+        <createTable tableName="${brainid_table_prefix}user_detail">
+            <column name="id_" type="VARCHAR(64)">
+                <constraints nullable="false" primaryKey="true"/>
+            </column>
+            <column name="user_id" type="VARCHAR(64)">
+                <constraints nullable="false"/>
+            </column>
+            <column name="id_type" type="VARCHAR(10)"/>
+            <column name="id_card" type="VARCHAR(18)">
+                <constraints nullable="true"/>
+            </column>
+            <column name="website_" type="VARCHAR(100)"/>
+            <column name="address_" type="VARCHAR(200)"/>
+            <column name="create_by" type="VARCHAR(64)">
+                <constraints nullable="false"/>
+            </column>
+            <column defaultValueComputed="CURRENT_TIMESTAMP" name="create_time" type="datetime">
+                <constraints nullable="false"/>
+            </column>
+            <column name="update_by" type="VARCHAR(64)">
+                <constraints nullable="false"/>
+            </column>
+            <column defaultValueComputed="CURRENT_TIMESTAMP" name="update_time" type="datetime">
+                <constraints nullable="false"/>
+            </column>
+            <column name="remark_" type="TEXT"/>
+            <column name="is_deleted" type="TINYINT(1)" defaultValueNumeric="0">
+                <constraints nullable="true"/>
+            </column>
+        </createTable>
+        <createTable tableName="${brainid_table_prefix}user_group">
+            <column name="id_" type="VARCHAR(64)">
+                <constraints nullable="false" primaryKey="true"/>
+            </column>
+            <column name="name_" type="VARCHAR(100)">
+                <constraints nullable="false"/>
+            </column>
+            <column name="code_" type="VARCHAR(64)">
+                <constraints nullable="false"/>
+            </column>
+            <column name="create_by" type="VARCHAR(64)">
+                <constraints nullable="false"/>
+            </column>
+            <column defaultValueComputed="CURRENT_TIMESTAMP" name="create_time" type="datetime">
+                <constraints nullable="false"/>
+            </column>
+            <column name="update_by" type="VARCHAR(64)">
+                <constraints nullable="false"/>
+            </column>
+            <column defaultValueComputed="CURRENT_TIMESTAMP" name="update_time" type="datetime">
+                <constraints nullable="false"/>
+            </column>
+            <column name="remark_" type="TEXT"/>
+            <column name="is_deleted" type="TINYINT(1)" defaultValueNumeric="0">
+                <constraints nullable="true"/>
+            </column>
+        </createTable>
+        <createTable tableName="${brainid_table_prefix}user_group_member">
+            <column name="id_" type="VARCHAR(64)">
+                <constraints nullable="false" primaryKey="true"/>
+            </column>
+            <column name="group_id" type="VARCHAR(64)">
+                <constraints nullable="false"/>
+            </column>
+            <column name="user_id" type="VARCHAR(64)">
+                <constraints nullable="false"/>
+            </column>
+            <column name="create_by" type="VARCHAR(64)">
+                <constraints nullable="false"/>
+            </column>
+            <column defaultValueComputed="CURRENT_TIMESTAMP" name="create_time" type="datetime">
+                <constraints nullable="false"/>
+            </column>
+            <column name="update_by" type="VARCHAR(64)">
+                <constraints nullable="false"/>
+            </column>
+            <column defaultValueComputed="CURRENT_TIMESTAMP" name="update_time" type="datetime">
+                <constraints nullable="false"/>
+            </column>
+            <column name="remark_" type="TEXT"/>
+            <column name="is_deleted" type="TINYINT(1)" defaultValueNumeric="0">
+                <constraints nullable="true"/>
+            </column>
+        </createTable>
+        <createTable tableName="${brainid_table_prefix}user_history_password">
+            <column name="id_" type="VARCHAR(64)">
+                <constraints nullable="false" primaryKey="true"/>
+            </column>
+            <column name="user_id" type="VARCHAR(64)"/>
+            <column name="password_" type="VARCHAR(300)"/>
+            <column name="change_time" type="datetime"/>
+            <column name="create_by" type="VARCHAR(64)">
+                <constraints nullable="false"/>
+            </column>
+            <column defaultValueComputed="CURRENT_TIMESTAMP" name="create_time" type="datetime">
+                <constraints nullable="false"/>
+            </column>
+            <column name="update_by" type="VARCHAR(64)">
+                <constraints nullable="false"/>
+            </column>
+            <column defaultValueComputed="CURRENT_TIMESTAMP" name="update_time" type="datetime">
+                <constraints nullable="false"/>
+            </column>
+            <column name="remark_" type="TEXT"/>
+            <column name="is_deleted" type="TINYINT(1)" defaultValueNumeric="0">
+                <constraints nullable="true"/>
+            </column>
+        </createTable>
+        <createTable tableName="${brainid_table_prefix}user_idp_bind">
+            <column name="id_" type="VARCHAR(64)">
+                <constraints nullable="false" primaryKey="true"/>
+            </column>
+            <column name="user_id" type="VARCHAR(64)"/>
+            <column name="third_party_user_id" type="VARCHAR(64)"/>
+            <column name="bind_time" defaultValueComputed="CURRENT_TIMESTAMP" type="datetime"/>
+            <column name="create_by" type="VARCHAR(64)">
+                <constraints nullable="false"/>
+            </column>
+            <column defaultValueComputed="CURRENT_TIMESTAMP" name="create_time" type="datetime">
+                <constraints nullable="false"/>
+            </column>
+            <column name="update_by" type="VARCHAR(64)">
+                <constraints nullable="false"/>
+            </column>
+            <column defaultValueComputed="CURRENT_TIMESTAMP" name="update_time" type="datetime">
+                <constraints nullable="false"/>
+            </column>
+            <column name="remark_" type="TEXT"/>
+            <column name="is_deleted" type="BOOLEAN" defaultValueBoolean="false">
+                <constraints nullable="true"/>
+            </column>
+        </createTable>
+        <createTable tableName="${brainid_table_prefix}organization">
+            <column name="id_" type="VARCHAR(64)">
+                <constraints nullable="false" primaryKey="true"/>
+            </column>
+            <column name="name_" type="VARCHAR(64)">
+                <constraints nullable="false"/>
+            </column>
+            <column name="code_" type="VARCHAR(64)">
+                <constraints nullable="false"/>
+            </column>
+            <column name="type_" type="VARCHAR(64)">
+                <constraints nullable="false"/>
+            </column>
+            <column name="parent_id" type="VARCHAR(64)">
+                <constraints nullable="true"/>
+            </column>
+            <column name="path_" type="text">
+                <constraints nullable="false"/>
+            </column>
+            <column name="display_path" type="text">
+                <constraints nullable="false"/>
+            </column>
+            <column name="external_id" type="VARCHAR(128)">
+                <constraints nullable="true"/>
+            </column>
+            <column name="data_origin" type="VARCHAR(64)">
+                <constraints nullable="false"/>
+            </column>
+            <column name="identity_source_id" type="VARCHAR(64)">
+                <constraints nullable="true"/>
+            </column>
+            <column name="is_leaf" type="TINYINT(1)"/>
+            <column name="is_enabled" type="TINYINT(1)">
+                <constraints nullable="false"/>
+            </column>
+            <column name="order_" type="BIGINT" defaultValue="9999">
+                <constraints nullable="true"/>
+            </column>
+            <column name="create_by" type="VARCHAR(64)">
+                <constraints nullable="false"/>
+            </column>
+            <column defaultValueComputed="CURRENT_TIMESTAMP" name="create_time" type="datetime">
+                <constraints nullable="false"/>
+            </column>
+            <column name="update_by" type="VARCHAR(64)">
+                <constraints nullable="false"/>
+            </column>
+            <column defaultValueComputed="CURRENT_TIMESTAMP" name="update_time" type="datetime">
+                <constraints nullable="false"/>
+            </column>
+            <column name="remark_" type="TEXT"/>
+            <column name="is_deleted" type="TINYINT(1)" defaultValueNumeric="0">
+                <constraints nullable="true"/>
+            </column>
+        </createTable>
+        <createTable tableName="${brainid_table_prefix}organization_member">
+            <column name="id_" type="VARCHAR(64)">
+                <constraints nullable="false" primaryKey="true"/>
+            </column>
+            <column name="org_id" type="VARCHAR(100)">
+                <constraints nullable="false"/>
+            </column>
+            <column name="user_id" type="VARCHAR(64)">
+                <constraints nullable="false"/>
+            </column>
+            <column name="create_by" type="VARCHAR(64)">
+                <constraints nullable="false"/>
+            </column>
+            <column defaultValueComputed="CURRENT_TIMESTAMP" name="create_time" type="datetime">
+                <constraints nullable="false"/>
+            </column>
+            <column name="update_by" type="VARCHAR(64)">
+                <constraints nullable="false"/>
+            </column>
+            <column defaultValueComputed="CURRENT_TIMESTAMP" name="update_time" type="datetime">
+                <constraints nullable="false"/>
+            </column>
+            <column name="remark_" type="TEXT"/>
+            <column name="is_deleted" type="TINYINT(1)" defaultValueNumeric="0">
+                <constraints nullable="true"/>
+            </column>
+        </createTable>
+        <createTable tableName="${brainid_table_prefix}app">
+            <column name="id_" type="VARCHAR(64)">
+                <constraints nullable="false" primaryKey="true"/>
+            </column>
+            <column name="name_" type="VARCHAR(100)"/>
+            <column name="code_" type="VARCHAR(64)">
+                <constraints nullable="false"/>
+            </column>
+            <column name="client_id" type="VARCHAR(100)">
+                <constraints nullable="false"/>
+            </column>
+            <column name="client_secret" type="VARCHAR(100)">
+                <constraints nullable="false"/>
+            </column>
+            <column name="protocol_" type="VARCHAR(300)"/>
+            <column name="type_" type="VARCHAR(45)"/>
+            <column name="template_" type="VARCHAR(45)"/>
+            <column name="icon_" type="VARCHAR(300)"/>
+            <column name="init_login_type" type="VARCHAR(50)"/>
+            <column name="init_login_url" type="VARCHAR(500)"/>
+            <column name="authorization_type" type="VARCHAR(20)"/>
+            <column name="is_configured" type="BOOLEAN" defaultValueBoolean="false"/>
+            <column name="is_enabled" type="TINYINT(1)">
+                <constraints nullable="false"/>
+            </column>
+            <column name="create_by" type="VARCHAR(64)">
+                <constraints nullable="false"/>
+            </column>
+            <column defaultValueComputed="CURRENT_TIMESTAMP" name="create_time" type="datetime">
+                <constraints nullable="false"/>
+            </column>
+            <column name="update_by" type="VARCHAR(64)">
+                <constraints nullable="false"/>
+            </column>
+            <column defaultValueComputed="CURRENT_TIMESTAMP" name="update_time" type="datetime">
+                <constraints nullable="false"/>
+            </column>
+            <column name="remark_" type="TEXT"/>
+            <column name="is_deleted" type="TINYINT(1)" defaultValueNumeric="0">
+                <constraints nullable="true"/>
+            </column>
+        </createTable>
+        <createTable tableName="${brainid_table_prefix}app_group">
+            <column name="id_" type="VARCHAR(64)">
+                <constraints nullable="false" primaryKey="true"/>
+            </column>
+            <column name="name_" type="VARCHAR(64)">
+                <constraints nullable="false"/>
+            </column>
+            <column name="code_" type="VARCHAR(64)">
+                <constraints nullable="false"/>
+            </column>
+            <column name="type_" type="VARCHAR(20)">
+                <constraints nullable="false"/>
+            </column>
+            <column name="create_by" type="VARCHAR(64)">
+                <constraints nullable="false"/>
+            </column>
+            <column defaultValueComputed="CURRENT_TIMESTAMP" name="create_time" type="datetime">
+                <constraints nullable="false"/>
+            </column>
+            <column name="update_by" type="VARCHAR(64)">
+                <constraints nullable="false"/>
+            </column>
+            <column defaultValueComputed="CURRENT_TIMESTAMP" name="update_time" type="datetime">
+                <constraints nullable="false"/>
+            </column>
+            <column name="is_deleted" type="TINYINT(1)" defaultValueNumeric="0">
+                <constraints nullable="true"/>
+            </column>
+            <column name="remark_" type="TEXT"/>
+        </createTable>
+        <createTable tableName="${brainid_table_prefix}app_group_association">
+            <column name="id_" type="VARCHAR(64)">
+                <constraints nullable="false" primaryKey="true"/>
+            </column>
+            <column name="group_id" type="VARCHAR(64)">
+                <constraints nullable="false"/>
+            </column>
+            <column name="app_id" type="VARCHAR(64)">
+                <constraints nullable="false"/>
+            </column>
+            <column name="create_by" type="VARCHAR(64)">
+                <constraints nullable="false"/>
+            </column>
+            <column defaultValueComputed="CURRENT_TIMESTAMP" name="create_time" type="datetime">
+                <constraints nullable="false"/>
+            </column>
+            <column name="update_by" type="VARCHAR(64)">
+                <constraints nullable="false"/>
+            </column>
+            <column defaultValueComputed="CURRENT_TIMESTAMP" name="update_time" type="datetime">
+                <constraints nullable="false"/>
+            </column>
+            <column name="remark_" type="TEXT"/>
+            <column name="is_deleted" type="TINYINT(1)" defaultValueNumeric="0">
+                <constraints nullable="true"/>
+            </column>
+        </createTable>
+        <createTable tableName="${brainid_table_prefix}app_access_policy">
+            <column name="id_" type="VARCHAR(64)">
+                <constraints nullable="false" primaryKey="true"/>
+            </column>
+            <column name="app_id" type="VARCHAR(64)"/>
+            <column name="subject_id" type="VARCHAR(64)">
+                <constraints nullable="false"/>
+            </column>
+            <column name="subject_type" type="VARCHAR(20)">
+                <constraints nullable="false"/>
+            </column>
+            <column name="is_enabled" type="BOOLEAN" defaultValueBoolean="true">
+                <constraints nullable="false"/>
+            </column>
+            <column name="create_by" type="VARCHAR(64)">
+                <constraints nullable="false"/>
+            </column>
+            <column defaultValueComputed="CURRENT_TIMESTAMP" name="create_time" type="datetime">
+                <constraints nullable="false"/>
+            </column>
+            <column name="update_by" type="VARCHAR(64)">
+                <constraints nullable="false"/>
+            </column>
+            <column defaultValueComputed="CURRENT_TIMESTAMP" name="update_time" type="datetime">
+                <constraints nullable="false"/>
+            </column>
+            <column name="remark_" type="TEXT"/>
+            <column name="is_deleted" type="TINYINT(1)" defaultValueNumeric="0">
+                <constraints nullable="true"/>
+            </column>
+        </createTable>
+        <createTable tableName="${brainid_table_prefix}app_account">
+            <column name="id_" type="VARCHAR(64)">
+                <constraints nullable="false" primaryKey="true"/>
+            </column>
+            <column name="app_id" type="VARCHAR(64)"/>
+            <column name="user_id" type="VARCHAR(64)"/>
+            <column name="account_" type="VARCHAR(64)"/>
+            <column name="password_" type="VARCHAR(200)"/>
+            <column name="default_" type="BOOLEAN"/>
+            <column name="create_by" type="VARCHAR(64)">
+                <constraints nullable="false"/>
+            </column>
+            <column defaultValueComputed="CURRENT_TIMESTAMP" name="create_time" type="datetime">
+                <constraints nullable="false"/>
+            </column>
+            <column name="update_by" type="VARCHAR(64)">
+                <constraints nullable="false"/>
+            </column>
+            <column defaultValueComputed="CURRENT_TIMESTAMP" name="update_time" type="datetime">
+                <constraints nullable="false"/>
+            </column>
+            <column name="remark_" type="TEXT"/>
+            <column name="is_deleted" type="TINYINT(1)" defaultValueNumeric="0">
+                <constraints nullable="true"/>
+            </column>
+        </createTable>
+        <createTable tableName="${brainid_table_prefix}app_cert">
+            <column name="id_" type="VARCHAR(64)">
+                <constraints nullable="false" primaryKey="true"/>
+            </column>
+            <column name="app_id" type="VARCHAR(64)"/>
+            <column name="serial_" type="VARCHAR(128)"/>
+            <column name="subject_" type="VARCHAR(512)"/>
+            <column name="issuer_" type="VARCHAR(512)"/>
+            <column name="begin_date" type="datetime"/>
+            <column name="end_date" type="datetime"/>
+            <column name="validity_" type="INT"/>
+            <column name="sign_algo" type="VARCHAR(32)"/>
+            <column name="key_long" type="INT"/>
+            <column name="private_key" type="TEXT"/>
+            <column name="public_key" type="TEXT"/>
+            <column name="cert_" type="TEXT"/>
+            <column name="using_type" type="VARCHAR(64)"/>
+            <column name="create_by" type="VARCHAR(64)">
+                <constraints nullable="false"/>
+            </column>
+            <column defaultValueComputed="CURRENT_TIMESTAMP" name="create_time" type="datetime">
+                <constraints nullable="false"/>
+            </column>
+            <column name="update_by" type="VARCHAR(64)">
+                <constraints nullable="false"/>
+            </column>
+            <column defaultValueComputed="CURRENT_TIMESTAMP" name="update_time" type="datetime">
+                <constraints nullable="false"/>
+            </column>
+            <column name="remark_" type="TEXT"/>
+            <column name="is_deleted" type="TINYINT(1)" defaultValueNumeric="0">
+                <constraints nullable="true"/>
+            </column>
+        </createTable>
+        <createTable tableName="${brainid_table_prefix}app_form_config">
+            <column name="id_" type="VARCHAR(64)">
+                <constraints nullable="false" primaryKey="true"/>
+            </column>
+            <column name="app_id" type="VARCHAR(64)">
+                <constraints nullable="false"/>
+            </column>
+            <column name="login_url" type="VARCHAR(500)">
+            </column>
+            <column name="username_field" type="VARCHAR(200)">
+            </column>
+            <column name="password_field" type="VARCHAR(500)">
+            </column>
+            <column name="password_encrypt_type" type="VARCHAR(20)">
+            </column>
+            <column name="password_encrypt_key" type="VARCHAR(500)">
+            </column>
+            <column name="username_encrypt_type" type="VARCHAR(20)">
+            </column>
+            <column name="username_encrypt_key" type="VARCHAR(500)">
+            </column>
+            <column name="submit_type" type="VARCHAR(20)">
+            </column>
+            <column name="other_field" type="JSON">
+            </column>
+            <column name="create_by" type="VARCHAR(64)">
+                <constraints nullable="false"/>
+            </column>
+            <column defaultValueComputed="CURRENT_TIMESTAMP" name="create_time" type="datetime">
+                <constraints nullable="false"/>
+            </column>
+            <column name="update_by" type="VARCHAR(64)">
+                <constraints nullable="false"/>
+            </column>
+            <column defaultValueComputed="CURRENT_TIMESTAMP" name="update_time" type="datetime">
+                <constraints nullable="false"/>
+            </column>
+            <column name="remark_" type="TEXT"/>
+            <column name="is_deleted" type="TINYINT(1)" defaultValueNumeric="0">
+                <constraints nullable="true"/>
+            </column>
+        </createTable>
+        <createTable tableName="${brainid_table_prefix}app_oidc_config">
+            <column name="id_" type="VARCHAR(64)">
+                <constraints nullable="false" primaryKey="true"/>
+            </column>
+            <column name="app_id" type="VARCHAR(64)">
+                <constraints nullable="false"/>
+            </column>
+            <column name="client_auth_methods" type="JSON"/>
+            <column name="auth_grant_types" type="JSON"/>
+            <column name="response_types" type="JSON"/>
+            <column name="redirect_uris" type="TEXT"/>
+            <column name="post_logout_redirect_uris" type="TEXT"/>
+            <column name="grant_scopes" type="JSON"/>
+            <column name="require_auth_consent" type="BOOLEAN"/>
+            <column name="require_proof_key" type="BOOLEAN"/>
+            <column name="token_endpoint_auth_signing_algorithm"
+                    type="VARCHAR(100)"/>
+            <column name="refresh_token_time_to_live" type="BIGINT"/>
+            <column name="authorization_code_time_to_live" type="BIGINT"/>
+            <column name="device_code_time_to_live" type="BIGINT"/>
+            <column name="access_token_time_to_live" type="BIGINT"/>
+            <column name="id_token_time_to_live" type="BIGINT"/>
+            <column name="id_token_signature_algorithm" type="VARCHAR(100)"/>
+            <column name="access_token_format" type="VARCHAR(100)"/>
+            <column name="reuse_refresh_token" type="BOOLEAN"/>
+            <column name="create_by" type="VARCHAR(64)">
+                <constraints nullable="false"/>
+            </column>
+            <column defaultValueComputed="CURRENT_TIMESTAMP" name="create_time" type="datetime">
+                <constraints nullable="false"/>
+            </column>
+            <column name="update_by" type="VARCHAR(64)">
+                <constraints nullable="false"/>
+            </column>
+            <column defaultValueComputed="CURRENT_TIMESTAMP" name="update_time" type="datetime">
+                <constraints nullable="false"/>
+            </column>
+            <column name="remark_" type="TEXT"/>
+            <column name="is_deleted" type="BOOLEAN" defaultValueBoolean="false">
+                <constraints nullable="true"/>
+            </column>
+        </createTable>
+        <createTable tableName="${brainid_table_prefix}app_jwt_config">
+            <column name="id_" type="VARCHAR(64)">
+                <constraints nullable="false" primaryKey="true"/>
+            </column>
+            <column name="app_id" type="VARCHAR(64)">
+                <constraints nullable="false"/>
+            </column>
+            <column name="redirect_url" type="VARCHAR(500)">
+            </column>
+            <column name="target_link_url"
+                    type="VARCHAR(200)">
+            </column>
+            <column name="binding_type" type="VARCHAR(20)">
+            </column>
+            <column name="id_token_subject_type" type="VARCHAR(20)">
+            </column>
+            <column name="id_token_time_to_live" type="BIGINT">
+            </column>
+            <column name="create_by" type="VARCHAR(64)">
+                <constraints nullable="false"/>
+            </column>
+            <column defaultValueComputed="CURRENT_TIMESTAMP" name="create_time" type="datetime">
+                <constraints nullable="false"/>
+            </column>
+            <column name="update_by" type="VARCHAR(64)">
+                <constraints nullable="false"/>
+            </column>
+            <column defaultValueComputed="CURRENT_TIMESTAMP" name="update_time" type="datetime">
+                <constraints nullable="false"/>
+            </column>
+            <column name="remark_" type="TEXT"/>
+            <column name="is_deleted" type="TINYINT(1)" defaultValueNumeric="0">
+                <constraints nullable="true"/>
+            </column>
+        </createTable>
+        <createTable tableName="${brainid_table_prefix}audit">
+            <column name="id_" type="VARCHAR(64)">
+                <constraints nullable="false" primaryKey="true"/>
+            </column>
+            <column name="request_id" type="VARCHAR(100)"/>
+            <column name="session_id" type="VARCHAR(100)"/>
+            <column name="event_type" type="VARCHAR(100)"/>
+            <column name="event_param" type="LONGTEXT"/>
+            <column name="event_content" type="LONGTEXT"/>
+            <column name="event_result" type="LONGTEXT"/>
+            <column name="event_time" type="datetime"/>
+            <column name="event_status" type="VARCHAR(10)"/>
+            <column name="actor_id" type="VARCHAR(100)"/>
+            <column name="actor_type" type="VARCHAR(10)"/>
+            <column name="actor_auth_type" type="VARCHAR(20)"/>
+            <column name="target_" type="JSON"/>
+            <column name="user_agent" type="JSON"/>
+            <column name="geo_location" type="JSON"/>
+            <column name="create_by" type="VARCHAR(64)">
+                <constraints nullable="false"/>
+            </column>
+            <column defaultValueComputed="CURRENT_TIMESTAMP" name="create_time" type="datetime">
+                <constraints nullable="false"/>
+            </column>
+            <column name="update_by" type="VARCHAR(64)">
+                <constraints nullable="false"/>
+            </column>
+            <column defaultValueComputed="CURRENT_TIMESTAMP" name="update_time" type="datetime">
+                <constraints nullable="false"/>
+            </column>
+            <column name="remark_" type="TEXT"/>
+            <column name="is_deleted" type="TINYINT(1)" defaultValueNumeric="0">
+                <constraints nullable="true"/>
+            </column>
+        </createTable>
+        <createTable tableName="${brainid_table_prefix}identity_provider">
+            <column name="id_" type="VARCHAR(64)">
+                <constraints nullable="false" primaryKey="true"/>
+            </column>
+            <column name="name_" type="VARCHAR(50)">
+                <constraints nullable="false"/>
+            </column>
+            <column name="code_" type="VARCHAR(64)">
+                <constraints nullable="false"/>
+            </column>
+            <column name="type_" type="VARCHAR(50)">
+                <constraints nullable="false"/>
+            </column>
+            <column name="config_" type="JSON">
+                <constraints nullable="false"/>
+            </column>
+            <column name="category_" type="VARCHAR(10)">
+                <constraints nullable="false"/>
+            </column>
+            <column name="is_enabled" type="TINYINT(1)" defaultValueNumeric="0">
+                <constraints nullable="false"/>
+            </column>
+            <column name="is_displayed" type="TINYINT(1)" defaultValueNumeric="0">
+                <constraints nullable="false"/>
+            </column>
+            <column name="create_by" type="VARCHAR(64)">
+                <constraints nullable="false"/>
+            </column>
+            <column defaultValueComputed="CURRENT_TIMESTAMP" name="create_time" type="datetime">
+                <constraints nullable="false"/>
+            </column>
+            <column name="update_by" type="VARCHAR(64)">
+                <constraints nullable="false"/>
+            </column>
+            <column defaultValueComputed="CURRENT_TIMESTAMP" name="update_time" type="datetime">
+                <constraints nullable="false"/>
+            </column>
+            <column name="remark_" type="TEXT"/>
+            <column name="is_deleted" type="TINYINT(1)" defaultValueNumeric="0">
+                <constraints nullable="true"/>
+            </column>
+        </createTable>
+        <createTable tableName="${brainid_table_prefix}identity_source">
+            <column name="id_" type="VARCHAR(64)">
+                <constraints nullable="false" primaryKey="true"/>
+            </column>
+            <column name="name_" type="VARCHAR(50)">
+                <constraints nullable="false"/>
+            </column>
+            <column name="code_" type="VARCHAR(64)">
+                <constraints nullable="false"/>
+            </column>
+            <column name="provider_" type="VARCHAR(50)">
+                <constraints nullable="false"/>
+            </column>
+            <column name="basic_config" type="JSON"/>
+            <column name="strategy_config" type="JSON"/>
+            <column name="job_config" type="JSON"/>
+            <column name="is_enabled" type="TINYINT(1)"/>
+            <column name="is_configured" type="TINYINT(1)" defaultValue="false"/>
+            <column name="create_by" type="VARCHAR(64)">
+                <constraints nullable="false"/>
+            </column>
+            <column defaultValueComputed="CURRENT_TIMESTAMP" name="create_time" type="datetime">
+                <constraints nullable="false"/>
+            </column>
+            <column name="update_by" type="VARCHAR(64)">
+                <constraints nullable="false"/>
+            </column>
+            <column defaultValueComputed="CURRENT_TIMESTAMP" name="update_time" type="datetime">
+                <constraints nullable="false"/>
+            </column>
+            <column name="remark_" type="TEXT"/>
+            <column name="is_deleted" type="TINYINT(1)" defaultValueNumeric="0">
+                <constraints nullable="true"/>
+            </column>
+        </createTable>
+        <createTable tableName="${brainid_table_prefix}identity_source_event_record">
+            <column name="id_" type="VARCHAR(64)">
+                <constraints nullable="false" primaryKey="true"/>
+            </column>
+            <column name="identity_source_id" type="VARCHAR(64)">
+                <constraints nullable="false"/>
+            </column>
+            <column name="action_type" type="VARCHAR(50)">
+                <constraints nullable="false"/>
+            </column>
+            <column name="object_id" type="VARCHAR(200)">
+                <constraints nullable="false"/>
+            </column>
+            <column name="object_name" type="VARCHAR(200)">
+                <constraints nullable="false"/>
+            </column>
+            <column name="object_type" type="VARCHAR(200)">
+                <constraints nullable="false"/>
+            </column>
+            <column name="event_time" type="datetime">
+                <constraints nullable="false"/>
+            </column>
+            <column name="status_" type="VARCHAR(20)">
+                <constraints nullable="false"/>
+            </column>
+            <column name="desc_" type="TEXT">
+            </column>
+            <column name="create_by" type="VARCHAR(64)">
+                <constraints nullable="false"/>
+            </column>
+            <column defaultValueComputed="CURRENT_TIMESTAMP" name="create_time" type="datetime">
+                <constraints nullable="false"/>
+            </column>
+            <column name="update_by" type="VARCHAR(64)">
+                <constraints nullable="false"/>
+            </column>
+            <column defaultValueComputed="CURRENT_TIMESTAMP" name="update_time" type="datetime">
+                <constraints nullable="false"/>
+            </column>
+            <column name="remark_" type="TEXT"/>
+            <column name="is_deleted" type="TINYINT(1)" defaultValueNumeric="0">
+                <constraints nullable="true"/>
+            </column>
+        </createTable>
+        <createTable tableName="${brainid_table_prefix}identity_source_sync_history">
+            <column name="id_" type="VARCHAR(64)">
+                <constraints nullable="false" primaryKey="true"/>
+            </column>
+            <column name="batch_" type="VARCHAR(64)">
+                <constraints nullable="false"/>
+            </column>
+            <column name="identity_source_id" type="VARCHAR(64)">
+                <constraints nullable="false"/>
+            </column>
+            <column name="created_count" type="BIGINT">
+            </column>
+            <column name="updated_count" type="BIGINT">
+            </column>
+            <column name="deleted_count" type="BIGINT">
+            </column>
+            <column name="skipped_count" type="BIGINT">
+            </column>
+            <column name="start_time" type="datetime">
+                <constraints nullable="false"/>
+            </column>
+            <column name="end_time" type="datetime">
+            </column>
+            <column name="object_type" type="VARCHAR(64)">
+                <constraints nullable="false"/>
+            </column>
+            <column name="trigger_type" type="VARCHAR(64)">
+                <constraints nullable="false"/>
+            </column>
+            <column name="status_" type="VARCHAR(20)">
+                <constraints nullable="false"/>
+            </column>
+            <column name="create_by" type="VARCHAR(64)">
+                <constraints nullable="false"/>
+            </column>
+            <column defaultValueComputed="CURRENT_TIMESTAMP" name="create_time" type="datetime">
+                <constraints nullable="false"/>
+            </column>
+            <column name="update_by" type="VARCHAR(64)">
+                <constraints nullable="false"/>
+            </column>
+            <column defaultValueComputed="CURRENT_TIMESTAMP" name="update_time" type="datetime">
+                <constraints nullable="false"/>
+            </column>
+            <column name="remark_" type="TEXT"/>
+            <column name="is_deleted" type="TINYINT(1)" defaultValueNumeric="0">
+                <constraints nullable="true"/>
+            </column>
+        </createTable>
+        <createTable tableName="${brainid_table_prefix}identity_source_sync_record">
+            <column name="id_" type="VARCHAR(64)">
+                <constraints nullable="false" primaryKey="true"/>
+            </column>
+            <column name="sync_history_id" type="VARCHAR(64)">
+                <constraints nullable="false"/>
+            </column>
+            <column name="action_type" type="VARCHAR(50)">
+                <constraints nullable="false"/>
+            </column>
+            <column name="object_id" type="VARCHAR(200)">
+                <constraints nullable="false"/>
+            </column>
+            <column name="object_name" type="VARCHAR(200)">
+                <constraints nullable="false"/>
+            </column>
+            <column name="object_type" type="VARCHAR(200)">
+                <constraints nullable="false"/>
+            </column>
+            <column name="status_" type="VARCHAR(10)">
+                <constraints nullable="false"/>
+            </column>
+            <column name="desc_" type="TEXT">
+            </column>
+            <column name="create_by" type="VARCHAR(64)">
+                <constraints nullable="false"/>
+            </column>
+            <column defaultValueComputed="CURRENT_TIMESTAMP" name="create_time" type="datetime">
+                <constraints nullable="false"/>
+            </column>
+            <column name="update_by" type="VARCHAR(64)">
+                <constraints nullable="false"/>
+            </column>
+            <column defaultValueComputed="CURRENT_TIMESTAMP" name="update_time" type="datetime">
+                <constraints nullable="false"/>
+            </column>
+            <column name="remark_" type="TEXT"/>
+            <column name="is_deleted" type="TINYINT(1)" defaultValueNumeric="0">
+                <constraints nullable="true"/>
+            </column>
+        </createTable>
+        <createTable tableName="${brainid_table_prefix}mail_send_record">
+            <column name="id_" type="VARCHAR(64)">
+                <constraints nullable="false" primaryKey="true"/>
+            </column>
+            <column name="subject_" type="TEXT"/>
+            <column name="sender_" type="VARCHAR(100)"/>
+            <column name="receiver_" type="VARCHAR(100)"/>
+            <column name="content_" type="TEXT"/>
+            <column name="type_" type="VARCHAR(50)"/>
+            <column name="provider_" type="VARCHAR(50)"/>
+            <column name="is_success" type="TINYINT(1)"/>
+            <column name="send_time" type="datetime"/>
+            <column name="create_by" type="VARCHAR(64)">
+                <constraints nullable="false"/>
+            </column>
+            <column defaultValueComputed="CURRENT_TIMESTAMP" name="create_time" type="datetime">
+                <constraints nullable="false"/>
+            </column>
+            <column name="update_by" type="VARCHAR(64)">
+                <constraints nullable="false"/>
+            </column>
+            <column defaultValueComputed="CURRENT_TIMESTAMP" name="update_time" type="datetime">
+                <constraints nullable="false"/>
+            </column>
+            <column name="remark_" type="TEXT"/>
+            <column name="is_deleted" type="TINYINT(1)" defaultValueNumeric="0">
+                <constraints nullable="true"/>
+            </column>
+        </createTable>
+        <createTable tableName="${brainid_table_prefix}sms_send_record">
+            <column name="id_" type="VARCHAR(64)">
+                <constraints nullable="false" primaryKey="true"/>
+            </column>
+            <column name="phone_" type="VARCHAR(50)"/>
+            <column name="content_" type="TEXT"/>
+            <column name="type_" type="VARCHAR(50)"/>
+            <column name="category_" type="VARCHAR(50)"/>
+            <column name="provider_" type="VARCHAR(50)"/>
+            <column name="is_success" type="TINYINT(1)"/>
+            <column name="result_" type="TEXT"/>
+            <column name="send_time" type="datetime"/>
+            <column name="create_by" type="VARCHAR(64)">
+                <constraints nullable="false"/>
+            </column>
+            <column defaultValueComputed="CURRENT_TIMESTAMP" name="create_time" type="datetime">
+                <constraints nullable="false"/>
+            </column>
+            <column name="update_by" type="VARCHAR(64)">
+                <constraints nullable="false"/>
+            </column>
+            <column defaultValueComputed="CURRENT_TIMESTAMP" name="update_time" type="datetime">
+                <constraints nullable="false"/>
+            </column>
+            <column name="remark_" type="TEXT"/>
+            <column name="is_deleted" type="TINYINT(1)" defaultValueNumeric="0">
+                <constraints nullable="true"/>
+            </column>
+        </createTable>
+        <createTable tableName="${brainid_table_prefix}mail_template">
+            <column name="id_" type="VARCHAR(64)">
+                <constraints nullable="false" primaryKey="true"/>
+            </column>
+            <column name="type_" type="VARCHAR(50)">
+                <constraints nullable="false"/>
+            </column>
+            <column name="sender_" type="VARCHAR(200)">
+                <constraints nullable="true"/>
+            </column>
+            <column name="subject_" type="TEXT">
+                <constraints nullable="false"/>
+            </column>
+            <column name="content_" type="TEXT">
+                <constraints nullable="false"/>
+            </column>
+            <column name="create_by" type="VARCHAR(64)">
+                <constraints nullable="false"/>
+            </column>
+            <column defaultValueComputed="CURRENT_TIMESTAMP" name="create_time" type="datetime">
+                <constraints nullable="false"/>
+            </column>
+            <column name="update_by" type="VARCHAR(64)">
+                <constraints nullable="false"/>
+            </column>
+            <column defaultValueComputed="CURRENT_TIMESTAMP" name="update_time" type="datetime">
+                <constraints nullable="false"/>
+            </column>
+            <column name="remark_" type="TEXT"/>
+            <column name="is_deleted" type="TINYINT(1)" defaultValueNumeric="0">
+                <constraints nullable="true"/>
+            </column>
+        </createTable>
+        <createTable tableName="${brainid_table_prefix}setting">
+            <column name="id_" type="VARCHAR(64)">
+                <constraints nullable="false" primaryKey="true"/>
+            </column>
+            <column name="name_" type="VARCHAR(50)">
+                <constraints nullable="false"/>
+            </column>
+            <column name="value_" type="TEXT"/>
+            <column name="desc_" type="VARCHAR(100)">
+                <constraints nullable="true"/>
+            </column>
+            <column name="create_by" type="VARCHAR(64)">
+                <constraints nullable="false"/>
+            </column>
+            <column defaultValueComputed="CURRENT_TIMESTAMP" name="create_time" type="datetime">
+                <constraints nullable="false"/>
+            </column>
+            <column name="update_by" type="VARCHAR(64)">
+                <constraints nullable="false"/>
+            </column>
+            <column defaultValueComputed="CURRENT_TIMESTAMP" name="update_time" type="datetime">
+                <constraints nullable="false"/>
+            </column>
+            <column name="remark_" type="TEXT"/>
+            <column name="is_deleted" type="TINYINT(1)" defaultValueNumeric="0">
+                <constraints nullable="true"/>
+            </column>
+        </createTable>
+        <createTable tableName="${brainid_table_prefix}third_party_user">
+            <column name="id_" type="VARCHAR(64)">
+                <constraints nullable="false" primaryKey="true"/>
+            </column>
+            <column name="union_id" type="VARCHAR(50)"/>
+            <column name="open_id" type="VARCHAR(50)"/>
+            <column name="idp_id" type="VARCHAR(64)"/>
+            <column name="idp_type" type="VARCHAR(50)"/>
+            <column name="email_" type="VARCHAR(50)"/>
+            <column name="state_code" type="VARCHAR(20)"/>
+            <column name="mobile_" type="VARCHAR(50)"/>
+            <column name="nick_name" type="VARCHAR(50)"/>
+            <column name="avatar_url" type="VARCHAR(255)"/>
+            <column name="addition_info" type="TEXT"/>
+            <column name="create_by" type="VARCHAR(64)">
+                <constraints nullable="false"/>
+            </column>
+            <column defaultValueComputed="CURRENT_TIMESTAMP" name="create_time" type="datetime">
+                <constraints nullable="false"/>
+            </column>
+            <column name="update_by" type="VARCHAR(64)">
+                <constraints nullable="false"/>
+            </column>
+            <column defaultValueComputed="CURRENT_TIMESTAMP" name="update_time" type="datetime">
+                <constraints nullable="false"/>
+            </column>
+            <column name="remark_" type="TEXT"/>
+            <column name="is_deleted" type="BOOLEAN" defaultValueBoolean="false">
+                <constraints nullable="true"/>
+            </column>
+        </createTable>
+        <createIndex tableName="${brainid_table_prefix}administrator" indexName="uk_administrator_username" unique="true">
+            <column name="username_"/>
+            <column name="is_deleted"/>
+        </createIndex>
+        <createIndex tableName="${brainid_table_prefix}administrator" indexName="uk_administrator_phone" unique="true">
+            <column name="phone_"/>
+            <column name="phone_area_code"/>
+            <column name="is_deleted"/>
+        </createIndex>
+        <createIndex tableName="${brainid_table_prefix}administrator" indexName="uk_administrator_email" unique="true">
+            <column name="email_"/>
+            <column name="is_deleted"/>
+        </createIndex>
+        <createIndex tableName="${brainid_table_prefix}user" indexName="uk_user_username" unique="true">
+            <column name="username_"/>
+            <column name="is_deleted"/>
+        </createIndex>
+        <createIndex tableName="${brainid_table_prefix}user" indexName="uk_user_email" unique="true">
+            <column name="email_"/>
+            <column name="is_deleted"/>
+        </createIndex>
+        <createIndex tableName="${brainid_table_prefix}user" indexName="uk_user_phone" unique="true">
+            <column name="phone_"/>
+            <column name="phone_area_code"/>
+            <column name="is_deleted"/>
+        </createIndex>
+        <createIndex tableName="${brainid_table_prefix}user_detail" indexName="uk_user_detail_user" unique="true">
+            <column name="user_id"/>
+            <column name="is_deleted"/>
+        </createIndex>
+        <createIndex tableName="${brainid_table_prefix}user_detail" indexName="uk_user_detail_id_card" unique="true">
+            <column name="id_card"/>
+            <column name="is_deleted"/>
+        </createIndex>
+        <createIndex tableName="${brainid_table_prefix}user_group" indexName="uk_user_group_name" unique="true">
+            <column name="name_"/>
+            <column name="is_deleted"/>
+        </createIndex>
+        <createIndex tableName="${brainid_table_prefix}user_group" indexName="uk_user_group_code" unique="true">
+            <column name="code_"/>
+            <column name="is_deleted"/>
+        </createIndex>
+        <createIndex tableName="${brainid_table_prefix}user_group_member" indexName="uk_user_group_member" unique="true">
+            <column name="group_id"/>
+            <column name="user_id"/>
+            <column name="is_deleted"/>
+        </createIndex>
+        <createIndex tableName="${brainid_table_prefix}user_idp_bind" indexName="uk_user_idp_bind" unique="true">
+            <column name="user_id"/>
+            <column name="third_party_user_id"/>
+            <column name="is_deleted"/>
+        </createIndex>
+        <createIndex tableName="${brainid_table_prefix}organization" indexName="uk_organization_code" unique="true">
+            <column name="code_"/>
+            <column name="is_deleted"/>
+        </createIndex>
+        <createIndex tableName="${brainid_table_prefix}organization_member" indexName="uk_organization_member" unique="true">
+            <column name="org_id"/>
+            <column name="user_id"/>
+            <column name="is_deleted"/>
+        </createIndex>
+        <createIndex tableName="${brainid_table_prefix}app" indexName="uk_app_code" unique="true">
+            <column name="code_"/>
+            <column name="is_deleted"/>
+        </createIndex>
+        <createIndex tableName="${brainid_table_prefix}app" indexName="uk_app_client_id" unique="true">
+            <column name="client_id"/>
+            <column name="is_deleted"/>
+        </createIndex>
+        <createIndex tableName="${brainid_table_prefix}app_group_association" indexName="uk_app_group_association" unique="true">
+            <column name="group_id"/>
+            <column name="app_id"/>
+            <column name="is_deleted"/>
+        </createIndex>
+        <createIndex tableName="${brainid_table_prefix}app_access_policy" indexName="uk_app_access_policy" unique="true">
+            <column name="app_id"/>
+            <column name="subject_id"/>
+            <column name="is_deleted"/>
+        </createIndex>
+        <createIndex tableName="${brainid_table_prefix}app_account" indexName="uk_app_account" unique="true">
+            <column name="app_id"/>
+            <column name="user_id"/>
+            <column name="account_"/>
+            <column name="is_deleted"/>
+        </createIndex>
+        <createIndex tableName="${brainid_table_prefix}app_account" indexName="uk_app_account_default" unique="true">
+            <column name="app_id"/>
+            <column name="user_id"/>
+            <column name="default_"/>
+            <column name="is_deleted"/>
+        </createIndex>
+        <createIndex tableName="${brainid_table_prefix}app_form_config" indexName="uk_form_appid" unique="true">
+            <column name="app_id"/>
+            <column name="is_deleted"/>
+        </createIndex>
+        <createIndex tableName="${brainid_table_prefix}app_oidc_config" indexName="uk_oidc_appid" unique="true">
+            <column name="app_id"/>
+            <column name="is_deleted"/>
+        </createIndex>
+        <createIndex tableName="${brainid_table_prefix}identity_provider" indexName="uk_identity_provider_code" unique="true">
+            <column name="code_"/>
+            <column name="is_deleted"/>
+        </createIndex>
+        <createIndex tableName="${brainid_table_prefix}identity_source" indexName="uk_identity_source_code" unique="true">
+            <column name="code_"/>
+            <column name="is_deleted"/>
+        </createIndex>
+        <createIndex tableName="${brainid_table_prefix}mail_template" indexName="uk_mail_template_type" unique="true">
+            <column name="type_"/>
+            <column name="is_deleted"/>
+        </createIndex>
+        <createIndex tableName="${brainid_table_prefix}setting" indexName="uk_setting_name" unique="true">
+            <column name="name_"/>
+            <column name="is_deleted"/>
+        </createIndex>
+        <createIndex tableName="${brainid_table_prefix}app_jwt_config" indexName="uk_jwt_appid" unique="true">
+            <column name="app_id"/>
+            <column name="is_deleted"/>
+        </createIndex>
+    </changeSet>
+</databaseChangeLog>

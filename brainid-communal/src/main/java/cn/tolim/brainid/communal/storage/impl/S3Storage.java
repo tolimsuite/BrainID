@@ -1,0 +1,156 @@
+package cn.tolim.brainid.communal.storage.impl;
+
+import cn.tolim.brainid.communal.jackjson.encrypt.JsonPropertyEncrypt;
+import cn.tolim.brainid.communal.storage.AbstractStorage;
+import cn.tolim.brainid.communal.storage.StorageConfig;
+import cn.tolim.brainid.communal.storage.StorageProviderException;
+import jakarta.validation.constraints.NotEmpty;
+import java.io.InputStream;
+import java.net.URI;
+import java.net.URLEncoder;
+import java.nio.charset.StandardCharsets;
+import java.time.Duration;
+import lombok.Data;
+import lombok.EqualsAndHashCode;
+import lombok.extern.slf4j.Slf4j;
+import org.apache.commons.lang3.StringUtils;
+import org.hibernate.validator.constraints.URL;
+import org.jspecify.annotations.NonNull;
+import software.amazon.awssdk.auth.credentials.AwsBasicCredentials;
+import software.amazon.awssdk.auth.credentials.StaticCredentialsProvider;
+import software.amazon.awssdk.core.sync.RequestBody;
+import software.amazon.awssdk.regions.Region;
+import software.amazon.awssdk.services.s3.S3Client;
+import software.amazon.awssdk.services.s3.model.*;
+import software.amazon.awssdk.services.s3.presigner.S3Presigner;
+import software.amazon.awssdk.services.s3.presigner.model.GetObjectPresignRequest;
+import software.amazon.awssdk.services.s3.presigner.model.PresignedGetObjectRequest;
+
+@Slf4j
+public class S3Storage extends AbstractStorage {
+
+  private final S3Client s3Client;
+
+  private final S3Presigner s3Presigner;
+
+  private final Config s3Config;
+
+  public S3Storage(StorageConfig config) {
+    super(config);
+
+    this.s3Config = (Config) this.config.getConfig();
+    this.s3Client = getS3Client();
+    this.s3Presigner = getS3Presigner();
+    createBucket();
+  }
+
+  private S3Client getS3Client() {
+    return S3Client.builder()
+        .serviceConfiguration(b -> b.checksumValidationEnabled(false))
+        .credentialsProvider(
+            StaticCredentialsProvider.create(
+                AwsBasicCredentials.create(
+                    s3Config.getAccessKeyId(), s3Config.getSecretAccessKey())))
+        .region(getRegion())
+        .endpointOverride(URI.create(s3Config.getEndpoint()))
+        .build();
+  }
+
+  private S3Presigner getS3Presigner() {
+    return S3Presigner.builder()
+        .region(getRegion())
+        .endpointOverride(URI.create(s3Config.getEndpoint()))
+        .credentialsProvider(
+            StaticCredentialsProvider.create(
+                AwsBasicCredentials.create(
+                    s3Config.getAccessKeyId(), s3Config.getSecretAccessKey())))
+        .build();
+  }
+
+  protected void createBucket() {
+    try {
+
+      HeadBucketRequest bucketRequestWait =
+          HeadBucketRequest.builder().bucket(this.s3Config.getBucket()).build();
+      s3Client.headBucket(bucketRequestWait);
+    } catch (S3Exception se) {
+      if (se.statusCode() == 404) {
+
+        CreateBucketRequest bucketRequest =
+            CreateBucketRequest.builder().bucket(this.s3Config.getBucket()).build();
+        this.s3Client.createBucket(bucketRequest);
+      } else {
+        log.error("Failed to check bucket existence: [{}]", se.getMessage(), se);
+        throw se;
+      }
+    } catch (Exception e) {
+      log.error("create bucket exception: {}", e.getMessage(), e);
+      throw new StorageProviderException("create bucket exception", e);
+    }
+  }
+
+  @Override
+  public String upload(@NonNull String fileName, InputStream inputStream)
+      throws StorageProviderException {
+    try {
+      String key = s3Config.getLocation() + SEPARATOR + getFileName(fileName);
+      PutObjectRequest putOb =
+          PutObjectRequest.builder().bucket(s3Config.getBucket()).key(key).build();
+      this.s3Client.putObject(putOb, RequestBody.fromBytes(inputStream.readAllBytes()));
+      return this.s3Config.getDomain()
+          + SEPARATOR
+          + URLEncoder.encode(key, StandardCharsets.UTF_8).replaceAll("\\+", "%20");
+    } catch (Exception e) {
+      log.error("[{}] upload exception: {}", this.config.getProvider(), e.getMessage(), e);
+      throw new StorageProviderException("upload exception", e);
+    }
+  }
+
+  @Override
+  public String download(String path) throws StorageProviderException {
+    try {
+      GetObjectRequest getObjectRequest =
+          GetObjectRequest.builder().bucket(this.s3Config.getBucket()).key(path).build();
+      GetObjectPresignRequest getObjectPresignRequest =
+          GetObjectPresignRequest.builder()
+              .signatureDuration(Duration.ofSeconds(EXPIRY_SECONDS))
+              .getObjectRequest(getObjectRequest)
+              .build();
+      PresignedGetObjectRequest presignedGetObjectRequest =
+          s3Presigner.presignGetObject(getObjectPresignRequest);
+      String downloadUrl = presignedGetObjectRequest.url().toString();
+      return downloadUrl.replace(this.s3Config.getEndpoint(), this.s3Config.getDomain());
+    } catch (Exception e) {
+      log.error("[{}] download exception: {}", this.config.getProvider(), e.getMessage(), e);
+      throw new StorageProviderException("download exception", e);
+    }
+  }
+
+  private Region getRegion() {
+    if (StringUtils.isNotBlank(s3Config.getRegion())) {
+      return Region.of(s3Config.getRegion());
+    }
+    return Region.AWS_GLOBAL;
+  }
+
+  @EqualsAndHashCode(callSuper = true)
+  @Data
+  public static class Config extends StorageConfig.Config {
+
+    @NotEmpty(message = "AccessKeyId is required")
+    private String accessKeyId;
+
+    @JsonPropertyEncrypt
+    @NotEmpty(message = "SecretAccessKey is required")
+    private String secretAccessKey;
+
+    @URL(message = "Invalid endpoint format", regexp = URL_REGEXP)
+    @NotEmpty(message = "Endpoint is required")
+    private String endpoint;
+
+    @NotEmpty(message = "Bucket is required")
+    private String bucket;
+
+    private String region;
+  }
+}

@@ -1,14 +1,13 @@
 package cn.tolim.brainid.support.constant;
 
-import java.time.format.DateTimeFormatter;
-
 import cn.tolim.brainid.support.Version;
+import java.time.format.DateTimeFormatter;
 
 public interface BrainIdConstants {
 
   String COLON = ":";
 
-  String API_PATH = "/apis/brainid.tolim.cn/" + Version.getVersion();
+  String API_PATH = "/apis/brainid.tolim.cn/" + Version.VERSION;
 
   String ROOT_NODE = "root";
 
