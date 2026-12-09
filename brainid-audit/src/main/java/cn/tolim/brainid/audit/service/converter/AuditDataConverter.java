@@ -25,7 +25,7 @@ import org.springframework.util.StringUtils;
 
 @Component
 public class AuditDataConverter {
-  String SORT_EVENT_TIME = "eventTime";
+  public static final String SORT_EVENT_TIME = "eventTime";
 
   public Page<AuditListResult> entityConvertToAuditListResult(
       org.springframework.data.domain.Page<AuditEntity> auditEntityPage, PageModel page) {

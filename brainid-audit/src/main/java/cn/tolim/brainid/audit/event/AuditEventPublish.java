@@ -70,7 +70,7 @@ public class AuditEventPublish {
     String username = principal.getUsername();
     Map<String, String> content = Maps.newConcurrentMap();
     content.put("auth_type", details.getAuthenticationProvider().getType());
-    content.put("desc", username + "：" + event.getType().getDesc());
+    content.put("desc", username + ": " + event.getType().getDesc());
     event.setContent(JsonUtils.writeValueAsString(content));
 
     GeoLocation geoLocationModal = getGeoLocation(authentication);

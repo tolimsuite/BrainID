@@ -19,9 +19,9 @@ public enum OpenApiStatus implements BaseEnum {
 
   DEPARTMENT_NOT_EXIST("20002", "department is not exist"),
 
-  DEPARTMENT_HAS_SUB_DEPARTMENT("20004", "department has sub department, can’t delete"),
+  DEPARTMENT_HAS_SUB_DEPARTMENT("20004", "department has sub department, cannot delete"),
 
-  DEPARTMENT_HAS_USER("20005", "department has active members, can’t delete"),
+  DEPARTMENT_HAS_USER("20005", "department has active members, cannot delete"),
 
   MOBILE_NOT_VALID("20006", "mobile is not valid"),
 

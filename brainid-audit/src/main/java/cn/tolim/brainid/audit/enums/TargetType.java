@@ -43,7 +43,7 @@ public enum TargetType {
 
   IDENTITY_PROVIDER("identity_provider", "Identity provider"),
 
-  CONSOLE("console", "Console"),
+  MGT("mgt", "MGT"),
 
   PORTAL("portal", "Portal"),
 

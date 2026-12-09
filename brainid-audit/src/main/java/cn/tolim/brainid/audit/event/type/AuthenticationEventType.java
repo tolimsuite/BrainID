@@ -1,8 +1,8 @@
 package cn.tolim.brainid.audit.event.type;
 
-import static cn.tolim.brainid.audit.event.ConsoleResource.IDP_RESOURCE;
+import static cn.tolim.brainid.audit.event.MgtResource.IDP_RESOURCE;
 
-import cn.tolim.brainid.audit.event.ConsoleResource;
+import cn.tolim.brainid.audit.event.MgtResource;
 import cn.tolim.brainid.audit.event.Type;
 import cn.tolim.brainid.support.security.userdetails.UserType;
 import java.util.List;
@@ -41,17 +41,17 @@ public class AuthenticationEventType {
           IDP_RESOURCE,
           List.of(UserType.ADMIN));
 
-  public static Type LOGIN_CONSOLE =
+  public static Type LOGIN_MGT =
       new Type(
-          "brainid:event:login:console",
-          "Sign in to console",
-          ConsoleResource.AUTHENTICATION_RESOURCE,
+          "brainid:event:login:mgt",
+          "Sign in to MGT",
+          MgtResource.AUTHENTICATION_RESOURCE,
           List.of(UserType.ADMIN));
 
-  public static Type LOGOUT_CONSOLE =
+  public static Type LOGOUT_MGT =
       new Type(
-          "brainid:event:logout:console",
-          "Sign out of console",
-          ConsoleResource.AUTHENTICATION_RESOURCE,
+          "brainid:event:logout:mgt",
+          "Sign out of MGT",
+          MgtResource.AUTHENTICATION_RESOURCE,
           List.of(UserType.ADMIN));
 }

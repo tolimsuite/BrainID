@@ -1,3 +1,68 @@
 plugins {
-    id 'java-library'
+    id 'java'
+    alias(libs.plugins.spring.boot)
+}
+
+java {
+    toolchain {
+        languageVersion = JavaLanguageVersion.of(25)
+    }
+}
+
+springBoot {
+    mainClass = 'cn.tolim.brainid.mgt.MgtApplication'
+}
+
+dependencies {
+    implementation project(':brainid-application:brainid-application-all')
+    implementation project(':brainid-audit')
+    implementation project(':brainid-authentication:brainid-authentication-all')
+    implementation project(':brainid-communal')
+    implementation project(':brainid-core')
+    implementation project(':brainid-identity-source:brainid-identity-source-all')
+    implementation project(':brainid-support')
+    implementation platform(libs.spring.boot.dependencies)
+    implementation platform(libs.spring.cloud.dependencies)
+
+    implementation libs.spring.boot.starter.webmvc
+    implementation libs.spring.boot.starter.data.jpa
+    implementation libs.spring.boot.starter.data.redis
+    implementation libs.spring.boot.starter.security
+    implementation libs.spring.boot.starter.validation
+    implementation libs.spring.boot.starter.session.data.redis
+    implementation libs.spring.cloud.context
+    implementation libs.springdoc.openapi.starter.webmvc.ui
+    implementation libs.jackson.databind
+    implementation libs.commons.lang3
+    implementation libs.commons.collections4
+    implementation libs.commons.codec
+    implementation libs.commons.io
+    implementation libs.guava
+    implementation libs.libphonenumber
+    compileOnly libs.jspecify
+    compileOnly libs.lombok
+    annotationProcessor platform(libs.spring.boot.dependencies)
+    annotationProcessor libs.lombok
+
+    testImplementation libs.spring.boot.starter.test
+    testImplementation libs.junit.jupiter
+    testImplementation libs.assertj.core
+    testImplementation libs.mockito.core
+    testCompileOnly libs.jspecify
+    testCompileOnly libs.lombok
+    testAnnotationProcessor platform(libs.spring.boot.dependencies)
+    testAnnotationProcessor libs.lombok
+    testRuntimeOnly libs.junit.platform.launcher
+}
+
+tasks.withType(JavaCompile).configureEach {
+    options.encoding = 'UTF-8'
+}
+
+tasks.withType(Test).configureEach {
+    useJUnitPlatform()
+}
+
+tasks.named('bootJar') {
+    duplicatesStrategy = DuplicatesStrategy.EXCLUDE
 }

@@ -6,6 +6,7 @@ import static cn.tolim.brainid.support.constant.BrainIdConstants.FORGET_PASSWORD
 import static cn.tolim.brainid.support.exception.enums.ExceptionStatus.EX000102;
 import static cn.tolim.brainid.support.repository.base.BaseEntity.LAST_MODIFIED_BY;
 import static cn.tolim.brainid.support.repository.base.BaseEntity.LAST_MODIFIED_TIME;
+import static cn.tolim.brainid.support.util.EmailUtils.isEmailValidate;
 import static cn.tolim.brainid.support.util.PhoneUtils.isPhoneValidate;
 
 import cn.tolim.brainid.audit.context.AuditContext;
@@ -44,7 +45,6 @@ import java.time.LocalDateTime;
 import java.util.*;
 import java.util.concurrent.Executor;
 import java.util.concurrent.TimeUnit;
-import java.util.regex.Pattern;
 import lombok.extern.slf4j.Slf4j;
 import org.apache.commons.lang3.StringUtils;
 import org.slf4j.Logger;
@@ -61,10 +61,6 @@ import org.springframework.transaction.annotation.Transactional;
 @Slf4j
 @Service
 public class AccountServiceImpl implements AccountService {
-
-  private static final Pattern EMAIL_PATTERN =
-      Pattern.compile(
-          "^[A-Za-z0-9.!#$%&'*+/=?^_`{|}~-]+@[A-Za-z0-9](?:[A-Za-z0-9-]{0,61}[A-Za-z0-9])?(?:\\.[A-Za-z0-9](?:[A-Za-z0-9-]{0,61}[A-Za-z0-9])?)+$");
 
   private final Logger logger = LoggerFactory.getLogger(AccountServiceImpl.class);
 
@@ -232,7 +228,7 @@ public class AccountServiceImpl implements AccountService {
 
   @Override
   public Boolean forgetPasswordCode(String recipient) {
-    if (isEmail(recipient)) {
+    if (isEmailValidate(recipient)) {
 
       Optional<UserEntity> byEmail = userRepository.findByEmail(recipient);
       if (byEmail.isPresent()) {
@@ -261,7 +257,7 @@ public class AccountServiceImpl implements AccountService {
 
     Boolean checkOtp = false;
     Optional<UserEntity> optional = Optional.empty();
-    if (isEmail(recipient)) {
+    if (isEmailValidate(recipient)) {
       optional = userRepository.findByEmail(recipient);
       if (optional.isPresent()) {
         checkOtp =
@@ -403,10 +399,6 @@ public class AccountServiceImpl implements AccountService {
   private final IdentityProviderRepository identityProviderRepository;
 
   private final UserIdpRepository userIdpRepository;
-
-  private static boolean isEmail(String value) {
-    return value != null && EMAIL_PATTERN.matcher(value).matches();
-  }
 
   public AccountServiceImpl(
       AsyncConfigurer asyncConfigurer,

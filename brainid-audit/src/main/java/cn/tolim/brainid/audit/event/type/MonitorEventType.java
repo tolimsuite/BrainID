@@ -1,6 +1,6 @@
 package cn.tolim.brainid.audit.event.type;
 
-import static cn.tolim.brainid.audit.event.ConsoleResource.SESSION_RESOURCE;
+import static cn.tolim.brainid.audit.event.MgtResource.SESSION_RESOURCE;
 
 import cn.tolim.brainid.audit.event.Type;
 import cn.tolim.brainid.support.security.userdetails.UserType;

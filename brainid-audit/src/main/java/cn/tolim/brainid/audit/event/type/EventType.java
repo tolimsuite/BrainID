@@ -12,11 +12,11 @@ import lombok.Getter;
 public enum EventType {
   LOGIN_PORTAL(PortalEventType.LOGIN_PORTAL),
 
-  LOGIN_CONSOLE(AuthenticationEventType.LOGIN_CONSOLE),
+  LOGIN_MGT(AuthenticationEventType.LOGIN_MGT),
 
   LOGOUT_PORTAL_PORTAL(PortalEventType.LOGOUT_PORTAL),
 
-  LOGOUT_CONSOLE(AuthenticationEventType.LOGOUT_CONSOLE),
+  LOGOUT_MGT(AuthenticationEventType.LOGOUT_MGT),
 
   CREATE_ORG(AccountEventType.CREATE_ORG),
 
