@@ -4,6 +4,8 @@ export * from "./components/ui/input";
 export * from "./components/ui/label";
 export * from "./components/ui/select";
 export * from "./components/ui/tabs";
+export * from "./components/ui/textarea";
+export * from "./components/ui/switch";
 export * from "./components/ui/avatar";
 export * from "./components/ui/dropdown-menu";
 export * from "./components/ui/toggle";
