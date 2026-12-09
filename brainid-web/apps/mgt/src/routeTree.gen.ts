@@ -15,17 +15,35 @@ import { Route as authForgotPasswordRouteImport } from './routes/(auth)/forgot-p
 import { Route as authLoginRouteImport } from './routes/(auth)/login'
 import { Route as mgtIndexRouteImport } from './routes/(mgt)/index'
 import { Route as mgtSplatRouteImport } from './routes/(mgt)/$'
+import { Route as mgtApplicationsIndexRouteImport } from './routes/(mgt)/applications/index'
+import { Route as mgtApplicationsAccessControlRouteImport } from './routes/(mgt)/applications/access-control'
+import { Route as mgtApplicationsRelationshipsRouteImport } from './routes/(mgt)/applications/relationships'
 import { Route as mgtDashboardsSecurityRouteImport } from './routes/(mgt)/dashboards/security'
+import { Route as mgtIntegrationsAuthorizationsRouteImport } from './routes/(mgt)/integrations/authorizations'
+import { Route as mgtIntegrationsBindingsRouteImport } from './routes/(mgt)/integrations/bindings'
 import { Route as mgtIntegrationsPlatformsRouteImport } from './routes/(mgt)/integrations/platforms'
+import { Route as mgtLogsAccessRouteImport } from './routes/(mgt)/logs/access'
+import { Route as mgtLogsApplicationRouteImport } from './routes/(mgt)/logs/application'
+import { Route as mgtLogsExceptionRouteImport } from './routes/(mgt)/logs/exception'
+import { Route as mgtLogsLoginRouteImport } from './routes/(mgt)/logs/login'
+import { Route as mgtLogsSecurityRouteImport } from './routes/(mgt)/logs/security'
+import { Route as mgtLogsSyncRouteImport } from './routes/(mgt)/logs/sync'
+import { Route as mgtLogsSystemRouteImport } from './routes/(mgt)/logs/system'
 import { Route as mgtMonitorApiRequestMonitorRouteImport } from './routes/(mgt)/monitor/api-request-monitor'
 import { Route as mgtMonitorApiRequestsRouteImport } from './routes/(mgt)/monitor/api-requests'
 import { Route as mgtMonitorHostsRouteImport } from './routes/(mgt)/monitor/hosts'
 import { Route as mgtMonitorRedisRouteImport } from './routes/(mgt)/monitor/redis'
 import { Route as mgtMonitorRedisKeysRouteImport } from './routes/(mgt)/monitor/redis-keys'
+import { Route as mgtOauth2AppsRouteImport } from './routes/(mgt)/oauth2/apps'
+import { Route as mgtOauth2AuditRouteImport } from './routes/(mgt)/oauth2/audit'
+import { Route as mgtOauth2AuthorizationsRouteImport } from './routes/(mgt)/oauth2/authorizations'
 import { Route as mgtOrganizationsIndexRouteImport } from './routes/(mgt)/organizations/index'
 import { Route as mgtUserGroupsIndexRouteImport } from './routes/(mgt)/user-groups/index'
 import { Route as mgtUsersIndexRouteImport } from './routes/(mgt)/users/index'
 import { Route as mgtUsersRecycleBinRouteImport } from './routes/(mgt)/users/recycle-bin'
+import { Route as mgtVerificationEmailRouteImport } from './routes/(mgt)/verification/email'
+import { Route as mgtVerificationSecurityRouteImport } from './routes/(mgt)/verification/security'
+import { Route as mgtVerificationSmsRouteImport } from './routes/(mgt)/verification/sms'
 
 const authRouteRoute = authRouteRouteImport.update({
   id: '/(auth)',
@@ -55,9 +73,37 @@ const mgtSplatRoute = mgtSplatRouteImport.update({
   path: '/$',
   getParentRoute: () => mgtRouteRoute,
 } as any)
+const mgtApplicationsIndexRoute = mgtApplicationsIndexRouteImport.update({
+  id: '/applications/',
+  path: '/applications/',
+  getParentRoute: () => mgtRouteRoute,
+} as any)
+const mgtApplicationsAccessControlRoute =
+  mgtApplicationsAccessControlRouteImport.update({
+    id: '/applications/access-control',
+    path: '/applications/access-control',
+    getParentRoute: () => mgtRouteRoute,
+  } as any)
+const mgtApplicationsRelationshipsRoute =
+  mgtApplicationsRelationshipsRouteImport.update({
+    id: '/applications/relationships',
+    path: '/applications/relationships',
+    getParentRoute: () => mgtRouteRoute,
+  } as any)
 const mgtDashboardsSecurityRoute = mgtDashboardsSecurityRouteImport.update({
   id: '/dashboards/security',
   path: '/dashboards/security',
+  getParentRoute: () => mgtRouteRoute,
+} as any)
+const mgtIntegrationsAuthorizationsRoute =
+  mgtIntegrationsAuthorizationsRouteImport.update({
+    id: '/integrations/authorizations',
+    path: '/integrations/authorizations',
+    getParentRoute: () => mgtRouteRoute,
+  } as any)
+const mgtIntegrationsBindingsRoute = mgtIntegrationsBindingsRouteImport.update({
+  id: '/integrations/bindings',
+  path: '/integrations/bindings',
   getParentRoute: () => mgtRouteRoute,
 } as any)
 const mgtIntegrationsPlatformsRoute =
@@ -66,6 +112,41 @@ const mgtIntegrationsPlatformsRoute =
     path: '/integrations/platforms',
     getParentRoute: () => mgtRouteRoute,
   } as any)
+const mgtLogsAccessRoute = mgtLogsAccessRouteImport.update({
+  id: '/logs/access',
+  path: '/logs/access',
+  getParentRoute: () => mgtRouteRoute,
+} as any)
+const mgtLogsApplicationRoute = mgtLogsApplicationRouteImport.update({
+  id: '/logs/application',
+  path: '/logs/application',
+  getParentRoute: () => mgtRouteRoute,
+} as any)
+const mgtLogsExceptionRoute = mgtLogsExceptionRouteImport.update({
+  id: '/logs/exception',
+  path: '/logs/exception',
+  getParentRoute: () => mgtRouteRoute,
+} as any)
+const mgtLogsLoginRoute = mgtLogsLoginRouteImport.update({
+  id: '/logs/login',
+  path: '/logs/login',
+  getParentRoute: () => mgtRouteRoute,
+} as any)
+const mgtLogsSecurityRoute = mgtLogsSecurityRouteImport.update({
+  id: '/logs/security',
+  path: '/logs/security',
+  getParentRoute: () => mgtRouteRoute,
+} as any)
+const mgtLogsSyncRoute = mgtLogsSyncRouteImport.update({
+  id: '/logs/sync',
+  path: '/logs/sync',
+  getParentRoute: () => mgtRouteRoute,
+} as any)
+const mgtLogsSystemRoute = mgtLogsSystemRouteImport.update({
+  id: '/logs/system',
+  path: '/logs/system',
+  getParentRoute: () => mgtRouteRoute,
+} as any)
 const mgtMonitorApiRequestMonitorRoute =
   mgtMonitorApiRequestMonitorRouteImport.update({
     id: '/monitor/api-request-monitor',
@@ -92,6 +173,21 @@ const mgtMonitorRedisKeysRoute = mgtMonitorRedisKeysRouteImport.update({
   path: '/monitor/redis-keys',
   getParentRoute: () => mgtRouteRoute,
 } as any)
+const mgtOauth2AppsRoute = mgtOauth2AppsRouteImport.update({
+  id: '/oauth2/apps',
+  path: '/oauth2/apps',
+  getParentRoute: () => mgtRouteRoute,
+} as any)
+const mgtOauth2AuditRoute = mgtOauth2AuditRouteImport.update({
+  id: '/oauth2/audit',
+  path: '/oauth2/audit',
+  getParentRoute: () => mgtRouteRoute,
+} as any)
+const mgtOauth2AuthorizationsRoute = mgtOauth2AuthorizationsRouteImport.update({
+  id: '/oauth2/authorizations',
+  path: '/oauth2/authorizations',
+  getParentRoute: () => mgtRouteRoute,
+} as any)
 const mgtOrganizationsIndexRoute = mgtOrganizationsIndexRouteImport.update({
   id: '/organizations/',
   path: '/organizations/',
@@ -112,20 +208,53 @@ const mgtUsersRecycleBinRoute = mgtUsersRecycleBinRouteImport.update({
   path: '/users/recycle-bin',
   getParentRoute: () => mgtRouteRoute,
 } as any)
+const mgtVerificationEmailRoute = mgtVerificationEmailRouteImport.update({
+  id: '/verification/email',
+  path: '/verification/email',
+  getParentRoute: () => mgtRouteRoute,
+} as any)
+const mgtVerificationSecurityRoute = mgtVerificationSecurityRouteImport.update({
+  id: '/verification/security',
+  path: '/verification/security',
+  getParentRoute: () => mgtRouteRoute,
+} as any)
+const mgtVerificationSmsRoute = mgtVerificationSmsRouteImport.update({
+  id: '/verification/sms',
+  path: '/verification/sms',
+  getParentRoute: () => mgtRouteRoute,
+} as any)
 
 export interface FileRoutesByFullPath {
   '/': typeof mgtIndexRoute
   '/forgot-password': typeof authForgotPasswordRoute
   '/login': typeof authLoginRoute
   '/$': typeof mgtSplatRoute
+  '/applications/access-control': typeof mgtApplicationsAccessControlRoute
+  '/applications/relationships': typeof mgtApplicationsRelationshipsRoute
   '/dashboards/security': typeof mgtDashboardsSecurityRoute
+  '/integrations/authorizations': typeof mgtIntegrationsAuthorizationsRoute
+  '/integrations/bindings': typeof mgtIntegrationsBindingsRoute
   '/integrations/platforms': typeof mgtIntegrationsPlatformsRoute
+  '/logs/access': typeof mgtLogsAccessRoute
+  '/logs/application': typeof mgtLogsApplicationRoute
+  '/logs/exception': typeof mgtLogsExceptionRoute
+  '/logs/login': typeof mgtLogsLoginRoute
+  '/logs/security': typeof mgtLogsSecurityRoute
+  '/logs/sync': typeof mgtLogsSyncRoute
+  '/logs/system': typeof mgtLogsSystemRoute
   '/monitor/api-request-monitor': typeof mgtMonitorApiRequestMonitorRoute
   '/monitor/api-requests': typeof mgtMonitorApiRequestsRoute
   '/monitor/hosts': typeof mgtMonitorHostsRoute
   '/monitor/redis': typeof mgtMonitorRedisRoute
   '/monitor/redis-keys': typeof mgtMonitorRedisKeysRoute
+  '/oauth2/apps': typeof mgtOauth2AppsRoute
+  '/oauth2/audit': typeof mgtOauth2AuditRoute
+  '/oauth2/authorizations': typeof mgtOauth2AuthorizationsRoute
   '/users/recycle-bin': typeof mgtUsersRecycleBinRoute
+  '/verification/email': typeof mgtVerificationEmailRoute
+  '/verification/security': typeof mgtVerificationSecurityRoute
+  '/verification/sms': typeof mgtVerificationSmsRoute
+  '/applications/': typeof mgtApplicationsIndexRoute
   '/organizations/': typeof mgtOrganizationsIndexRoute
   '/user-groups/': typeof mgtUserGroupsIndexRoute
   '/users/': typeof mgtUsersIndexRoute
@@ -135,14 +264,32 @@ export interface FileRoutesByTo {
   '/forgot-password': typeof authForgotPasswordRoute
   '/login': typeof authLoginRoute
   '/$': typeof mgtSplatRoute
+  '/applications/access-control': typeof mgtApplicationsAccessControlRoute
+  '/applications/relationships': typeof mgtApplicationsRelationshipsRoute
   '/dashboards/security': typeof mgtDashboardsSecurityRoute
+  '/integrations/authorizations': typeof mgtIntegrationsAuthorizationsRoute
+  '/integrations/bindings': typeof mgtIntegrationsBindingsRoute
   '/integrations/platforms': typeof mgtIntegrationsPlatformsRoute
+  '/logs/access': typeof mgtLogsAccessRoute
+  '/logs/application': typeof mgtLogsApplicationRoute
+  '/logs/exception': typeof mgtLogsExceptionRoute
+  '/logs/login': typeof mgtLogsLoginRoute
+  '/logs/security': typeof mgtLogsSecurityRoute
+  '/logs/sync': typeof mgtLogsSyncRoute
+  '/logs/system': typeof mgtLogsSystemRoute
   '/monitor/api-request-monitor': typeof mgtMonitorApiRequestMonitorRoute
   '/monitor/api-requests': typeof mgtMonitorApiRequestsRoute
   '/monitor/hosts': typeof mgtMonitorHostsRoute
   '/monitor/redis': typeof mgtMonitorRedisRoute
   '/monitor/redis-keys': typeof mgtMonitorRedisKeysRoute
+  '/oauth2/apps': typeof mgtOauth2AppsRoute
+  '/oauth2/audit': typeof mgtOauth2AuditRoute
+  '/oauth2/authorizations': typeof mgtOauth2AuthorizationsRoute
   '/users/recycle-bin': typeof mgtUsersRecycleBinRoute
+  '/verification/email': typeof mgtVerificationEmailRoute
+  '/verification/security': typeof mgtVerificationSecurityRoute
+  '/verification/sms': typeof mgtVerificationSmsRoute
+  '/applications': typeof mgtApplicationsIndexRoute
   '/organizations': typeof mgtOrganizationsIndexRoute
   '/user-groups': typeof mgtUserGroupsIndexRoute
   '/users': typeof mgtUsersIndexRoute
@@ -155,14 +302,32 @@ export interface FileRoutesById {
   '/(auth)/login': typeof authLoginRoute
   '/(mgt)/$': typeof mgtSplatRoute
   '/(mgt)/': typeof mgtIndexRoute
+  '/(mgt)/applications/access-control': typeof mgtApplicationsAccessControlRoute
+  '/(mgt)/applications/relationships': typeof mgtApplicationsRelationshipsRoute
   '/(mgt)/dashboards/security': typeof mgtDashboardsSecurityRoute
+  '/(mgt)/integrations/authorizations': typeof mgtIntegrationsAuthorizationsRoute
+  '/(mgt)/integrations/bindings': typeof mgtIntegrationsBindingsRoute
   '/(mgt)/integrations/platforms': typeof mgtIntegrationsPlatformsRoute
+  '/(mgt)/logs/access': typeof mgtLogsAccessRoute
+  '/(mgt)/logs/application': typeof mgtLogsApplicationRoute
+  '/(mgt)/logs/exception': typeof mgtLogsExceptionRoute
+  '/(mgt)/logs/login': typeof mgtLogsLoginRoute
+  '/(mgt)/logs/security': typeof mgtLogsSecurityRoute
+  '/(mgt)/logs/sync': typeof mgtLogsSyncRoute
+  '/(mgt)/logs/system': typeof mgtLogsSystemRoute
   '/(mgt)/monitor/api-request-monitor': typeof mgtMonitorApiRequestMonitorRoute
   '/(mgt)/monitor/api-requests': typeof mgtMonitorApiRequestsRoute
   '/(mgt)/monitor/hosts': typeof mgtMonitorHostsRoute
   '/(mgt)/monitor/redis': typeof mgtMonitorRedisRoute
   '/(mgt)/monitor/redis-keys': typeof mgtMonitorRedisKeysRoute
+  '/(mgt)/oauth2/apps': typeof mgtOauth2AppsRoute
+  '/(mgt)/oauth2/audit': typeof mgtOauth2AuditRoute
+  '/(mgt)/oauth2/authorizations': typeof mgtOauth2AuthorizationsRoute
   '/(mgt)/users/recycle-bin': typeof mgtUsersRecycleBinRoute
+  '/(mgt)/verification/email': typeof mgtVerificationEmailRoute
+  '/(mgt)/verification/security': typeof mgtVerificationSecurityRoute
+  '/(mgt)/verification/sms': typeof mgtVerificationSmsRoute
+  '/(mgt)/applications/': typeof mgtApplicationsIndexRoute
   '/(mgt)/organizations/': typeof mgtOrganizationsIndexRoute
   '/(mgt)/user-groups/': typeof mgtUserGroupsIndexRoute
   '/(mgt)/users/': typeof mgtUsersIndexRoute
@@ -174,14 +339,32 @@ export interface FileRouteTypes {
     | '/forgot-password'
     | '/login'
     | '/$'
+    | '/applications/access-control'
+    | '/applications/relationships'
     | '/dashboards/security'
+    | '/integrations/authorizations'
+    | '/integrations/bindings'
     | '/integrations/platforms'
+    | '/logs/access'
+    | '/logs/application'
+    | '/logs/exception'
+    | '/logs/login'
+    | '/logs/security'
+    | '/logs/sync'
+    | '/logs/system'
     | '/monitor/api-request-monitor'
     | '/monitor/api-requests'
     | '/monitor/hosts'
     | '/monitor/redis'
     | '/monitor/redis-keys'
+    | '/oauth2/apps'
+    | '/oauth2/audit'
+    | '/oauth2/authorizations'
     | '/users/recycle-bin'
+    | '/verification/email'
+    | '/verification/security'
+    | '/verification/sms'
+    | '/applications/'
     | '/organizations/'
     | '/user-groups/'
     | '/users/'
@@ -191,14 +374,32 @@ export interface FileRouteTypes {
     | '/forgot-password'
     | '/login'
     | '/$'
+    | '/applications/access-control'
+    | '/applications/relationships'
     | '/dashboards/security'
+    | '/integrations/authorizations'
+    | '/integrations/bindings'
     | '/integrations/platforms'
+    | '/logs/access'
+    | '/logs/application'
+    | '/logs/exception'
+    | '/logs/login'
+    | '/logs/security'
+    | '/logs/sync'
+    | '/logs/system'
     | '/monitor/api-request-monitor'
     | '/monitor/api-requests'
     | '/monitor/hosts'
     | '/monitor/redis'
     | '/monitor/redis-keys'
+    | '/oauth2/apps'
+    | '/oauth2/audit'
+    | '/oauth2/authorizations'
     | '/users/recycle-bin'
+    | '/verification/email'
+    | '/verification/security'
+    | '/verification/sms'
+    | '/applications'
     | '/organizations'
     | '/user-groups'
     | '/users'
@@ -210,14 +411,32 @@ export interface FileRouteTypes {
     | '/(auth)/login'
     | '/(mgt)/$'
     | '/(mgt)/'
+    | '/(mgt)/applications/access-control'
+    | '/(mgt)/applications/relationships'
     | '/(mgt)/dashboards/security'
+    | '/(mgt)/integrations/authorizations'
+    | '/(mgt)/integrations/bindings'
     | '/(mgt)/integrations/platforms'
+    | '/(mgt)/logs/access'
+    | '/(mgt)/logs/application'
+    | '/(mgt)/logs/exception'
+    | '/(mgt)/logs/login'
+    | '/(mgt)/logs/security'
+    | '/(mgt)/logs/sync'
+    | '/(mgt)/logs/system'
     | '/(mgt)/monitor/api-request-monitor'
     | '/(mgt)/monitor/api-requests'
     | '/(mgt)/monitor/hosts'
     | '/(mgt)/monitor/redis'
     | '/(mgt)/monitor/redis-keys'
+    | '/(mgt)/oauth2/apps'
+    | '/(mgt)/oauth2/audit'
+    | '/(mgt)/oauth2/authorizations'
     | '/(mgt)/users/recycle-bin'
+    | '/(mgt)/verification/email'
+    | '/(mgt)/verification/security'
+    | '/(mgt)/verification/sms'
+    | '/(mgt)/applications/'
     | '/(mgt)/organizations/'
     | '/(mgt)/user-groups/'
     | '/(mgt)/users/'
@@ -272,6 +491,27 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof mgtSplatRouteImport
       parentRoute: typeof mgtRouteRoute
     }
+    '/(mgt)/applications/': {
+      id: '/(mgt)/applications/'
+      path: '/applications'
+      fullPath: '/applications/'
+      preLoaderRoute: typeof mgtApplicationsIndexRouteImport
+      parentRoute: typeof mgtRouteRoute
+    }
+    '/(mgt)/applications/access-control': {
+      id: '/(mgt)/applications/access-control'
+      path: '/applications/access-control'
+      fullPath: '/applications/access-control'
+      preLoaderRoute: typeof mgtApplicationsAccessControlRouteImport
+      parentRoute: typeof mgtRouteRoute
+    }
+    '/(mgt)/applications/relationships': {
+      id: '/(mgt)/applications/relationships'
+      path: '/applications/relationships'
+      fullPath: '/applications/relationships'
+      preLoaderRoute: typeof mgtApplicationsRelationshipsRouteImport
+      parentRoute: typeof mgtRouteRoute
+    }
     '/(mgt)/dashboards/security': {
       id: '/(mgt)/dashboards/security'
       path: '/dashboards/security'
@@ -279,11 +519,74 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof mgtDashboardsSecurityRouteImport
       parentRoute: typeof mgtRouteRoute
     }
+    '/(mgt)/integrations/authorizations': {
+      id: '/(mgt)/integrations/authorizations'
+      path: '/integrations/authorizations'
+      fullPath: '/integrations/authorizations'
+      preLoaderRoute: typeof mgtIntegrationsAuthorizationsRouteImport
+      parentRoute: typeof mgtRouteRoute
+    }
+    '/(mgt)/integrations/bindings': {
+      id: '/(mgt)/integrations/bindings'
+      path: '/integrations/bindings'
+      fullPath: '/integrations/bindings'
+      preLoaderRoute: typeof mgtIntegrationsBindingsRouteImport
+      parentRoute: typeof mgtRouteRoute
+    }
     '/(mgt)/integrations/platforms': {
       id: '/(mgt)/integrations/platforms'
       path: '/integrations/platforms'
       fullPath: '/integrations/platforms'
       preLoaderRoute: typeof mgtIntegrationsPlatformsRouteImport
+      parentRoute: typeof mgtRouteRoute
+    }
+    '/(mgt)/logs/access': {
+      id: '/(mgt)/logs/access'
+      path: '/logs/access'
+      fullPath: '/logs/access'
+      preLoaderRoute: typeof mgtLogsAccessRouteImport
+      parentRoute: typeof mgtRouteRoute
+    }
+    '/(mgt)/logs/application': {
+      id: '/(mgt)/logs/application'
+      path: '/logs/application'
+      fullPath: '/logs/application'
+      preLoaderRoute: typeof mgtLogsApplicationRouteImport
+      parentRoute: typeof mgtRouteRoute
+    }
+    '/(mgt)/logs/exception': {
+      id: '/(mgt)/logs/exception'
+      path: '/logs/exception'
+      fullPath: '/logs/exception'
+      preLoaderRoute: typeof mgtLogsExceptionRouteImport
+      parentRoute: typeof mgtRouteRoute
+    }
+    '/(mgt)/logs/login': {
+      id: '/(mgt)/logs/login'
+      path: '/logs/login'
+      fullPath: '/logs/login'
+      preLoaderRoute: typeof mgtLogsLoginRouteImport
+      parentRoute: typeof mgtRouteRoute
+    }
+    '/(mgt)/logs/security': {
+      id: '/(mgt)/logs/security'
+      path: '/logs/security'
+      fullPath: '/logs/security'
+      preLoaderRoute: typeof mgtLogsSecurityRouteImport
+      parentRoute: typeof mgtRouteRoute
+    }
+    '/(mgt)/logs/sync': {
+      id: '/(mgt)/logs/sync'
+      path: '/logs/sync'
+      fullPath: '/logs/sync'
+      preLoaderRoute: typeof mgtLogsSyncRouteImport
+      parentRoute: typeof mgtRouteRoute
+    }
+    '/(mgt)/logs/system': {
+      id: '/(mgt)/logs/system'
+      path: '/logs/system'
+      fullPath: '/logs/system'
+      preLoaderRoute: typeof mgtLogsSystemRouteImport
       parentRoute: typeof mgtRouteRoute
     }
     '/(mgt)/monitor/api-request-monitor': {
@@ -321,6 +624,27 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof mgtMonitorRedisKeysRouteImport
       parentRoute: typeof mgtRouteRoute
     }
+    '/(mgt)/oauth2/apps': {
+      id: '/(mgt)/oauth2/apps'
+      path: '/oauth2/apps'
+      fullPath: '/oauth2/apps'
+      preLoaderRoute: typeof mgtOauth2AppsRouteImport
+      parentRoute: typeof mgtRouteRoute
+    }
+    '/(mgt)/oauth2/audit': {
+      id: '/(mgt)/oauth2/audit'
+      path: '/oauth2/audit'
+      fullPath: '/oauth2/audit'
+      preLoaderRoute: typeof mgtOauth2AuditRouteImport
+      parentRoute: typeof mgtRouteRoute
+    }
+    '/(mgt)/oauth2/authorizations': {
+      id: '/(mgt)/oauth2/authorizations'
+      path: '/oauth2/authorizations'
+      fullPath: '/oauth2/authorizations'
+      preLoaderRoute: typeof mgtOauth2AuthorizationsRouteImport
+      parentRoute: typeof mgtRouteRoute
+    }
     '/(mgt)/organizations/': {
       id: '/(mgt)/organizations/'
       path: '/organizations'
@@ -349,6 +673,27 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof mgtUsersRecycleBinRouteImport
       parentRoute: typeof mgtRouteRoute
     }
+    '/(mgt)/verification/email': {
+      id: '/(mgt)/verification/email'
+      path: '/verification/email'
+      fullPath: '/verification/email'
+      preLoaderRoute: typeof mgtVerificationEmailRouteImport
+      parentRoute: typeof mgtRouteRoute
+    }
+    '/(mgt)/verification/security': {
+      id: '/(mgt)/verification/security'
+      path: '/verification/security'
+      fullPath: '/verification/security'
+      preLoaderRoute: typeof mgtVerificationSecurityRouteImport
+      parentRoute: typeof mgtRouteRoute
+    }
+    '/(mgt)/verification/sms': {
+      id: '/(mgt)/verification/sms'
+      path: '/verification/sms'
+      fullPath: '/verification/sms'
+      preLoaderRoute: typeof mgtVerificationSmsRouteImport
+      parentRoute: typeof mgtRouteRoute
+    }
   }
 }
 
@@ -369,14 +714,32 @@ const authRouteRouteWithChildren = authRouteRoute._addFileChildren(
 interface mgtRouteRouteChildren {
   mgtSplatRoute: typeof mgtSplatRoute
   mgtIndexRoute: typeof mgtIndexRoute
+  mgtApplicationsAccessControlRoute: typeof mgtApplicationsAccessControlRoute
+  mgtApplicationsRelationshipsRoute: typeof mgtApplicationsRelationshipsRoute
   mgtDashboardsSecurityRoute: typeof mgtDashboardsSecurityRoute
+  mgtIntegrationsAuthorizationsRoute: typeof mgtIntegrationsAuthorizationsRoute
+  mgtIntegrationsBindingsRoute: typeof mgtIntegrationsBindingsRoute
   mgtIntegrationsPlatformsRoute: typeof mgtIntegrationsPlatformsRoute
+  mgtLogsAccessRoute: typeof mgtLogsAccessRoute
+  mgtLogsApplicationRoute: typeof mgtLogsApplicationRoute
+  mgtLogsExceptionRoute: typeof mgtLogsExceptionRoute
+  mgtLogsLoginRoute: typeof mgtLogsLoginRoute
+  mgtLogsSecurityRoute: typeof mgtLogsSecurityRoute
+  mgtLogsSyncRoute: typeof mgtLogsSyncRoute
+  mgtLogsSystemRoute: typeof mgtLogsSystemRoute
   mgtMonitorApiRequestMonitorRoute: typeof mgtMonitorApiRequestMonitorRoute
   mgtMonitorApiRequestsRoute: typeof mgtMonitorApiRequestsRoute
   mgtMonitorHostsRoute: typeof mgtMonitorHostsRoute
   mgtMonitorRedisRoute: typeof mgtMonitorRedisRoute
   mgtMonitorRedisKeysRoute: typeof mgtMonitorRedisKeysRoute
+  mgtOauth2AppsRoute: typeof mgtOauth2AppsRoute
+  mgtOauth2AuditRoute: typeof mgtOauth2AuditRoute
+  mgtOauth2AuthorizationsRoute: typeof mgtOauth2AuthorizationsRoute
   mgtUsersRecycleBinRoute: typeof mgtUsersRecycleBinRoute
+  mgtVerificationEmailRoute: typeof mgtVerificationEmailRoute
+  mgtVerificationSecurityRoute: typeof mgtVerificationSecurityRoute
+  mgtVerificationSmsRoute: typeof mgtVerificationSmsRoute
+  mgtApplicationsIndexRoute: typeof mgtApplicationsIndexRoute
   mgtOrganizationsIndexRoute: typeof mgtOrganizationsIndexRoute
   mgtUserGroupsIndexRoute: typeof mgtUserGroupsIndexRoute
   mgtUsersIndexRoute: typeof mgtUsersIndexRoute
@@ -385,14 +748,32 @@ interface mgtRouteRouteChildren {
 const mgtRouteRouteChildren: mgtRouteRouteChildren = {
   mgtSplatRoute: mgtSplatRoute,
   mgtIndexRoute: mgtIndexRoute,
+  mgtApplicationsAccessControlRoute: mgtApplicationsAccessControlRoute,
+  mgtApplicationsRelationshipsRoute: mgtApplicationsRelationshipsRoute,
   mgtDashboardsSecurityRoute: mgtDashboardsSecurityRoute,
+  mgtIntegrationsAuthorizationsRoute: mgtIntegrationsAuthorizationsRoute,
+  mgtIntegrationsBindingsRoute: mgtIntegrationsBindingsRoute,
   mgtIntegrationsPlatformsRoute: mgtIntegrationsPlatformsRoute,
+  mgtLogsAccessRoute: mgtLogsAccessRoute,
+  mgtLogsApplicationRoute: mgtLogsApplicationRoute,
+  mgtLogsExceptionRoute: mgtLogsExceptionRoute,
+  mgtLogsLoginRoute: mgtLogsLoginRoute,
+  mgtLogsSecurityRoute: mgtLogsSecurityRoute,
+  mgtLogsSyncRoute: mgtLogsSyncRoute,
+  mgtLogsSystemRoute: mgtLogsSystemRoute,
   mgtMonitorApiRequestMonitorRoute: mgtMonitorApiRequestMonitorRoute,
   mgtMonitorApiRequestsRoute: mgtMonitorApiRequestsRoute,
   mgtMonitorHostsRoute: mgtMonitorHostsRoute,
   mgtMonitorRedisRoute: mgtMonitorRedisRoute,
   mgtMonitorRedisKeysRoute: mgtMonitorRedisKeysRoute,
+  mgtOauth2AppsRoute: mgtOauth2AppsRoute,
+  mgtOauth2AuditRoute: mgtOauth2AuditRoute,
+  mgtOauth2AuthorizationsRoute: mgtOauth2AuthorizationsRoute,
   mgtUsersRecycleBinRoute: mgtUsersRecycleBinRoute,
+  mgtVerificationEmailRoute: mgtVerificationEmailRoute,
+  mgtVerificationSecurityRoute: mgtVerificationSecurityRoute,
+  mgtVerificationSmsRoute: mgtVerificationSmsRoute,
+  mgtApplicationsIndexRoute: mgtApplicationsIndexRoute,
   mgtOrganizationsIndexRoute: mgtOrganizationsIndexRoute,
   mgtUserGroupsIndexRoute: mgtUserGroupsIndexRoute,
   mgtUsersIndexRoute: mgtUsersIndexRoute,

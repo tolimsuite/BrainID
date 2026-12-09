@@ -65,8 +65,7 @@ export const enUS = {
         securityLogs: "Security log",
         systemLogs: "System log",
         syncLogs: "Sync log",
-        oauthApps: "Developer apps",
-        oauthPermissions: "Developer permissions",
+        oauthApps: "Open app settings",
         oauthAuthorizations: "Authorizations",
         oauthAudit: "Call audit",
         integrationPlatforms: "Platform settings",
@@ -955,6 +954,695 @@ export const enUS = {
         logoutFailed: "Sign-out failed. Please try again.",
         selectRequired: "Select users first",
         invalidId: "The user ID must be a number"
+      }
+    },
+    applications: {
+      title: "Applications",
+      filters: {
+        id: "Application ID",
+        idPlaceholder: "Enter an application ID",
+        clientId: "Application code",
+        clientIdPlaceholder: "Enter an application code",
+        name: "Application name",
+        namePlaceholder: "Enter an application name",
+        status: "Status",
+        statusAll: "All",
+        statusActive: "Enabled",
+        statusDisabled: "Disabled",
+        visibility: "Visibility",
+        visibilityAll: "All",
+        visibilityPublic: "Public",
+        visibilityPrivate: "Private",
+        push: "Message delivery",
+        pushAll: "All",
+        pushYes: "Receiving",
+        pushNo: "Not receiving",
+        sort: "Sort",
+        sortDefault: "Default",
+        sortLatest: "Newest first",
+        sortEarliest: "Oldest first",
+        sortStatus: "Status",
+        sortVisibility: "Visibility",
+        search: "Search"
+      },
+      actions: {
+        add: "Add",
+        export: "Export",
+        batchDelete: "Batch delete",
+        clearCache: "Clear application caches",
+        reset: "Reset"
+      },
+      table: {
+        id: "Application ID",
+        clientId: "Application code",
+        name: "Application name",
+        intro: "Introduction",
+        redirects: "Authorized URLs",
+        status: "Status",
+        actions: "Actions",
+        view: "Details",
+        edit: "Edit",
+        delete: "Delete",
+        enabled: "Enabled",
+        disabled: "Disabled",
+        empty: "No applications yet",
+        loading: "Loading applications…",
+        loadFailed: "Failed to load applications. Please try again.",
+        retry: "Retry",
+        selectAll: "Select all applications"
+      },
+      form: {
+        createTitle: "Add an application",
+        editTitle: "Edit application",
+        id: "Application ID",
+        clientId: "Application code",
+        clientIdPlaceholder: "e.g. ssp-client3",
+        name: "Application name",
+        logo: "Application icon",
+        logoUpload: "Upload",
+        logoHint: "PNG/JPG, square recommended, up to 300KB",
+        intro: "Introduction",
+        secret: "Application secret",
+        secretPlaceholder: "Enter the application secret",
+        secretSaved: "Configured; leave blank to keep it",
+        random: "Generate",
+        homeUrl: "Home page URL",
+        oneKeyLoginUrl: "One-key sign-in URL",
+        oneKeyLoginHint: "Used to sign users in automatically when they open the sub-platform from the platform center",
+        redirects: "Authorized URLs",
+        addRedirect: "Add",
+        removeRedirect: "Remove",
+        redirectHint: "A wildcard is allowed only at the end and must follow / or :, e.g. http://127.0.0.1:* or https://a.com/*",
+        status: "Status",
+        statusHint: "Users can sign in only while the application is enabled",
+        visibility: "Visibility",
+        publicApp: "Public",
+        privateApp: "Private",
+        visibilityHint: "Public applications are open to every user; private ones only to authorized users",
+        receivePush: "Message delivery",
+        pushYes: "Receiving",
+        pushNo: "Not receiving",
+        pushHint: "Mode-3 integrations depend on message delivery to complete single logout",
+        pushUrl: "Push URL",
+        pushLogout: "Single logout delivery",
+        pushLogoutLabel: "Receive every message type including single logout",
+        directTicket: "Direct ticket permission",
+        directTicketLabel: "Allow the application to issue ticket codes directly (for apps and mini programs)",
+        proxyCaptcha: "Proxy captcha permission",
+        proxyCaptchaLabel: "Allow the application to sign slider captcha tokens on behalf of the auth center (trusted applications only)",
+        save: "Confirm",
+        saving: "Saving…",
+        cancel: "Cancel",
+        required: "Fill in the required fields",
+        invalidCode: "Use 2-64 lowercase letters, digits or . _ -, starting with a letter",
+        redirectRequired: "Enter at least one authorized URL",
+        secretRequired: "Enter the application secret",
+        pushUrlRequired: "A push URL is required when message delivery is enabled",
+        logoTooLarge: "The icon must not exceed 300KB",
+        logoInvalid: "Select an image file",
+        logoRequired: "Upload an application icon",
+        created: "Application created",
+        updated: "Application updated",
+        failed: "Save failed. Please try again."
+      },
+      detail: {
+        title: "Application details",
+        basic: "Basic information",
+        authorization: "Authorization",
+        id: "Application ID",
+        clientId: "Application code",
+        name: "Application name",
+        intro: "Introduction",
+        status: "Status",
+        visibility: "Visibility",
+        createdAt: "Created",
+        secret: "Application secret",
+        secretConfigured: "Configured (not readable)",
+        homeUrl: "Home page URL",
+        redirects: "Authorized URLs",
+        oneKeyLoginUrl: "One-key sign-in URL",
+        push: "Message delivery",
+        pushUrl: "Push URL",
+        enabled: "Yes",
+        disabled: "No",
+        directTicket: "Direct ticket permission",
+        proxyCaptcha: "Proxy captcha permission",
+        close: "Close",
+        loadFailed: "Failed to load the application. Please try again."
+      },
+      confirm: {
+        deleteTitle: "Delete application",
+        deleteMessage: "Delete \"{name}\"? This cannot be undone.",
+        batchDeleteTitle: "Delete applications",
+        batchDeleteMessage: "Delete the {count} selected applications? This cannot be undone.",
+        confirm: "Delete",
+        cancel: "Cancel"
+      },
+      messages: {
+        deleted: "Application deleted",
+        deleteFailed: "Delete failed. Please try again.",
+        exported: "Export completed",
+        exportFailed: "Export failed. Please try again.",
+        cacheCleared: "Application caches cleared",
+        cacheClearFailed: "Failed to clear the caches. Please try again.",
+        statusUpdated: "Application status updated",
+        statusFailed: "Failed to update the status. Please try again.",
+        invalidId: "The application ID must be a number"
+      }
+    },
+    accessControl: {
+      title: "Access control",
+      application: "Application",
+      applicationPlaceholder: "Select an application",
+      selectApplicationHint: "Select an application before configuring access control.",
+      publicHint: "Public applications are open to every user; the grant list applies to private applications only.",
+      tabs: {
+        organizations: "Organizations",
+        users: "Users",
+        groups: "User groups"
+      },
+      actions: {
+        edit: "Edit grants",
+        remove: "Remove"
+      },
+      table: {
+        name: "Name",
+        secondary: "Identifier",
+        actions: "Actions",
+        empty: "No granted targets"
+      },
+      summary: "{count} granted",
+      picker: {
+        titleOrganizations: "Select organizations",
+        titleUsers: "Select users",
+        titleGroups: "Select user groups",
+        searchPlaceholder: "Search",
+        empty: "No options",
+        confirm: "Confirm",
+        cancel: "Cancel"
+      },
+      messages: {
+        saved: "Grants updated",
+        saveFailed: "Failed to update grants. Please try again.",
+        loadFailed: "Failed to load the access control data. Please try again."
+      }
+    },
+    openPlatform: {
+      settings: {
+        title: "Open app settings",
+        save: "Save",
+        fields: {
+          showInPlatformCenter: "Platform center visibility",
+          show: "Show",
+          hide: "Hide",
+          showHint: "The \"all open applications\" view",
+          applicationQuota: "Third-party application quota",
+          quotaPrefix: "Each account may apply for at most",
+          quotaSuffix: "third-party applications",
+          qualification: "Application qualifications",
+          qualificationRequired: "Required",
+          qualificationOptional: "Optional",
+          qualificationHint: "Qualification details",
+          qualificationPrompt: "Qualification prompt",
+          qualificationPromptPlaceholder: "Describe the business need and upload the business license",
+          qualificationPromptHint: "Shown to third parties when applying, so they know which qualification materials to upload for administrator review",
+          reviewPolicy: "Application review policy",
+          autoApprove: "Auto approve",
+          manualReview: "Manual review",
+          autoReject: "Auto reject",
+          rejectionMessage: "Auto rejection message",
+          rejectionMessagePlaceholder: "The submitted qualifications are incomplete; please complete the company profile",
+          rejectionMessageHint: "The applicant receives this message as an in-app notification when the application is rejected",
+          refreshTokenStrategy: "Refresh-Token strategy",
+          rotate: "Issue a new refresh token each time",
+          reuse: "Reuse the current refresh token",
+          refreshTokenHint: "Users must re-authorize once the refresh token expires",
+          accessTokenTtlSeconds: "Access-Token TTL",
+          refreshTokenTtlSeconds: "Refresh-Token TTL",
+          clientTokenTtlSeconds: "Client-Token TTL",
+          lowerClientTokenTtlSeconds: "Lower-Client-Token TTL",
+          ttlHint: "Default {name} TTL for third-party applications:",
+          seconds: "seconds"
+        },
+        messages: {
+          saved: "Open app settings saved",
+          saveFailed: "Failed to save the settings. Please try again.",
+          loadFailed: "Failed to load the settings. Please try again.",
+          invalidQuota: "The quota must be an integer between 1 and 1000",
+          invalidTtl: "Each TTL must be between 60 and 31536000 seconds"
+        }
+      },
+      authorizations: {
+        title: "Authorization records",
+        count: "{count} authorization records",
+        filters: {
+          application: "Application",
+          applicationAll: "All applications",
+          keyword: "Keyword",
+          keywordPlaceholder: "Search account or application",
+          grantType: "Grant type"
+        },
+        grants: {
+          authorizationCode: "Authorization code",
+          clientCredentials: "Client credentials",
+          refreshToken: "Refresh token",
+          deviceCode: "Device code"
+        },
+        table: {
+          application: "Application",
+          principal: "Authorized user",
+          grantType: "Grant type",
+          scopes: "Scopes",
+          issuedAt: "Issued at",
+          accessExpiresAt: "Access token expiry",
+          actions: "Actions",
+          empty: "No authorization records"
+        },
+        status: {
+          active: "Active",
+          expired: "Expired"
+        },
+        actions: {
+          revoke: "Revoke"
+        },
+        confirm: {
+          title: "Revoke authorization",
+          message: "Revoke the authorization of \"{name}\"? The user will need to authorize again.",
+          confirm: "Revoke",
+          cancel: "Cancel"
+        },
+        messages: {
+          revoked: "Revoked {count} authorization records",
+          revokeFailed: "Failed to revoke the authorization. Please try again.",
+          loadFailed: "Failed to load the authorization records. Please try again."
+        }
+      }
+    },
+    integrationBindings: {
+      title: "Binding records",
+      count: "{count} binding records",
+      filters: {
+        provider: "Provider",
+        keywordPlaceholder: "Search account or external id"
+      },
+      table: {
+        account: "Account",
+        provider: "Provider",
+        externalId: "External id",
+        boundAt: "Bound at",
+        updatedAt: "Updated at",
+        empty: "No binding records"
+      },
+      messages: {
+        loadFailed: "Failed to load the binding records. Please try again."
+      }
+    },
+    integrationAuthorizations: {
+      title: "Authorization records",
+      count: "{count} authorization records",
+      unlinked: "Unlinked identity",
+      filters: {
+        provider: "Provider",
+        outcome: "Result",
+        keywordPlaceholder: "Search account"
+      },
+      table: {
+        account: "Account",
+        provider: "Provider",
+        reason: "Reason",
+        empty: "No authorization records"
+      },
+      messages: {
+        loadFailed: "Failed to load the authorization records. Please try again."
+      }
+    },
+    verificationSecurity: {
+      title: "Verification code security",
+      save: "Save",
+      tabs: {
+        antiAbuse: "Anti-abuse parameters"
+      },
+      fields: {
+        ipDailyLimit: "IP rate limit",
+        ipPrefix: "Each IP may send at most",
+        ipSuffix: "codes in 24 hours",
+        ipHint: "Rolling 24-hour window; SMS and email codes count together",
+        smsDailyLimit: "SMS rate limit",
+        smsPrefix: "Each phone number may send at most",
+        smsSuffix: "codes in 24 hours",
+        smsHint: "Rolling 24-hour window; SMS only",
+        emailDailyLimit: "Email rate limit",
+        emailPrefix: "Each mailbox may send at most",
+        emailSuffix: "codes in 24 hours",
+        emailHint: "Rolling 24-hour window; email only",
+        sendIntervalSeconds: "Send interval",
+        intervalPrefix: "After a client sends a code, it must wait",
+        intervalSuffix: "seconds before sending the next one",
+        codeTtlSeconds: "Code lifetime",
+        ttlPrefix: "A verification code is valid for:",
+        ttlSuffix: "seconds",
+        ttlHint: "In seconds; the code cannot be used after it expires",
+        maxAttempts: "Attempt limit",
+        attemptsPrefix: "A verification code may be tried at most",
+        attemptsSuffix: "times",
+        attemptsHint: "Once the attempts are exhausted, the code is invalid and a new one is required"
+      },
+      messages: {
+        saved: "Verification code security settings saved",
+        saveFailed: "Failed to save the settings. Please try again.",
+        loadFailed: "Failed to load the settings. Please try again.",
+        invalidFields: "Check the inputs; some values are out of range"
+      }
+    },
+    verificationChannels: {
+      save: "Save",
+      secretPlaceholder: "Configured; leave blank to keep",
+      userAuthorization: "User authorization",
+      sections: {
+        ram: "RAM credentials",
+        accessKeys: "Access keys",
+        business: "Business configuration"
+      },
+      test: {
+        label: "Test send",
+        action: "Test send",
+        hint: "Save the configuration before testing"
+      },
+      messages: {
+        saved: "Configuration saved",
+        saveFailed: "Failed to save the configuration. Please try again.",
+        loadFailed: "Failed to load the configuration. Please try again.",
+        invalid: "Fill in the required fields and every secret",
+        testPassed: "Configuration validated",
+        testFailed: "Configuration validation failed; check the settings"
+      }
+    },
+    verificationSms: {
+      title: "SMS verification configuration",
+      tabs: {
+        general: "General",
+        aliyun: "Alibaba Cloud SMS",
+        tencent: "Tencent Cloud SMS"
+      },
+      general: {
+        bannerTitle: "SMS verification configuration",
+        bannerDescription: "SMS codes are used for sign-in, phone binding, password recovery and account rebinding.",
+        provider: "SMS provider"
+      },
+      bannerTitles: {
+        aliyun: "Alibaba Cloud SMS",
+        tencent: "Tencent Cloud SMS"
+      },
+      banners: {
+        aliyun: "Integrate Alibaba Cloud SMS. Create a RAM user first, then create a signature and template in the SMS console.",
+        tencent: "Integrate Tencent Cloud SMS. Create a CAM user first, then create an application, signature and template in the SMS console."
+      },
+      fields: {
+        accessKeyId: "AccessKey ID",
+        accessKeySecret: "AccessKey Secret",
+        secretId: "SecretId",
+        secretKey: "SecretKey",
+        region: "Region",
+        sdkAppId: "SdkAppId",
+        signature: "Signature",
+        templateCode: "Template code",
+        templateId: "Template ID"
+      },
+      hints: {
+        aliyunAccessKeyId: "RAM console → Users → [your user] → Authentication → Create AccessKey → AccessKey ID",
+        aliyunAccessKeySecret: "The AccessKey Secret shown once together with the AccessKey ID.",
+        aliyunSignature: "SMS console → Domestic messages → Signature management. Enter the approved signature without 【】",
+        aliyunTemplateCode: "SMS console → Domestic messages → Template management → Template code",
+        tencentSecretId: "CAM console → Users → [your user] → API keys → Create key → SecretId",
+        tencentSecretKey: "The SecretKey shown once on creation; it cannot be viewed later and must be recreated if lost",
+        tencentRegion: "One of ap-beijing, ap-guangzhou, ap-nanjing. Use the region ID, not the Chinese name.",
+        tencentSdkAppId: "SMS console → Application management → Application list. Enter the SDK AppID",
+        tencentSignature: "SMS console → Signature management → [your signature] → Signature content",
+        tencentTemplateId: "SMS console → Body template management → [your template] → Template ID"
+      },
+      info: {
+        aliyun: "Grant AliyunDysmsFullAccess to the sub-user in RAM console → Identity management → Users → [sub-user] → Permissions → Add permission.",
+        tencent: "Grant QcloudSMSFullAccess to the sub-user in CAM console → Users → [sub-user] → Permissions → Add policy."
+      }
+    },
+    verificationEmail: {
+      title: "Email verification configuration",
+      tabs: {
+        general: "General",
+        smtp: "Custom SMTP",
+        directmail: "Alibaba Cloud DirectMail",
+        ses: "Tencent Cloud SES"
+      },
+      general: {
+        bannerTitle: "Email verification configuration",
+        bannerDescription: "Email codes are used for sign-in and account rebinding.",
+        provider: "Email provider"
+      },
+      bannerTitles: {
+        smtp: "Custom SMTP",
+        directmail: "Alibaba Cloud DirectMail",
+        ses: "Tencent Cloud SES"
+      },
+      banners: {
+        smtp: "Fill in the SMTP details from your email provider. Use email push for high volume. SSL usually uses 465, STARTTLS usually 587",
+        directmail: "Integrate Alibaba Cloud DirectMail. Create a RAM user first, then create a sender address in the DirectMail console.",
+        ses: "Integrate Tencent Cloud SES. Create a CAM user first, then create a sender address in the SES console."
+      },
+      optionalPlaceholder: "Optional",
+      fields: {
+        host: "Host",
+        port: "Port",
+        encryption: "Encryption",
+        account: "Account",
+        password: "Password",
+        fromAddress: "From address",
+        fromName: "Sender name",
+        accessKeyId: "AccessKey ID",
+        accessKeySecret: "AccessKey Secret",
+        secretId: "SecretId",
+        secretKey: "SecretKey",
+        region: "Region",
+        templateId: "Template ID"
+      },
+      hints: {
+        smtpHost: "SMTP server address provided by your email provider",
+        smtpPort: "Numeric. SSL usually 465, STARTTLS usually 587",
+        smtpAccount: "The SMTP login account, usually the full email address",
+        smtpPassword: "The SMTP password or app password from the provider, not the web login password",
+        smtpFromAddress: "The From address recipients see; it must belong to the same mailbox as the account",
+        fromName: "Optional; shown in front of the from address",
+        aliyunAccessKeyId: "RAM console → Users → [your user] → Authentication → Create AccessKey → AccessKey ID",
+        aliyunAccessKeySecret: "The AccessKey Secret shown once together with the AccessKey ID.",
+        directmailFromAddress: "DirectMail console → Email settings → Sender address",
+        tencentSecretId: "CAM console → Users → [your user] → API keys → Create key → SecretId",
+        tencentSecretKey: "The SecretKey shown once on creation; it cannot be viewed later and must be recreated if lost",
+        sesRegion: "Defaults to ap-guangzhou. Use the region ID, not the Chinese name",
+        sesFromAddress: "SES console → Email configuration → Sender address. Use a verified address",
+        sesTemplateId: "SES console → Email configuration → Template → Template ID. Use {{code}} as the variable in new templates"
+      },
+      info: {
+        directmail: "Grant AliyunDirectMailFullAccess to the sub-user in RAM console → Identity management → Users → [sub-user] → Permissions → Add permission.",
+        ses: "Grant QcloudSESFullAccess to the sub-user in CAM console → Users → [sub-user] → Permissions → Add policy."
+      }
+    },
+    logs: {
+      common: {
+        keyword: "Keyword",
+        keywordPlaceholder: "Search account, target or details",
+        outcome: "Result",
+        all: "All",
+        success: "Success",
+        failure: "Failure",
+        from: "From",
+        to: "To",
+        search: "Search",
+        reset: "Reset",
+        export: "Export",
+        exported: "Export completed",
+        exportFailed: "Failed to export logs. Please try again.",
+        loadFailed: "Failed to load logs. Please try again.",
+        retry: "Retry",
+        time: "Time",
+        ip: "IP",
+        details: "Details",
+        empty: "No logs",
+        account: "Account",
+        result: "Result",
+        status: "Status",
+        count: "{count} log entries",
+        invalidRange: "The start date must not be after the end date"
+      },
+      methods: {
+        password: "Password",
+        verification_code: "Verification code",
+        external: "External provider"
+      },
+      channels: {
+        email: "Email",
+        sms: "SMS",
+        feishu: "Feishu",
+        dingtalk: "DingTalk"
+      },
+      reasons: {
+        BAD_CREDENTIALS: "Invalid account or password",
+        ACCOUNT_DISABLED: "Account disabled",
+        LOCKED: "Too many attempts; account locked",
+        CODE_SUBJECT_NOT_BOUND: "The verification subject is not bound to an account",
+        CODE_NOT_FOUND: "The verification code does not exist or has expired",
+        CODE_MISMATCH: "Incorrect verification code",
+        CODE_EXPIRED: "Verification code expired",
+        CODE_ATTEMPTS_EXCEEDED: "Too many verification code attempts",
+        UNKNOWN: "Unknown reason"
+      },
+      targetTypes: {
+        account: "Account",
+        application: "Application",
+        organization: "Organization",
+        user_group: "User group",
+        platform: "Platform"
+      },
+      triggers: {
+        manual: "Manual",
+        scheduled: "Scheduled"
+      },
+      events: {
+        LOGIN_SUCCEEDED: "Sign-in succeeded",
+        LOGIN_FAILED: "Sign-in failed",
+        TOKEN_ISSUED: "Token issued",
+        TOKEN_REVOKED: "Token revoked",
+        ACCOUNT_DISABLED: "Account disabled",
+        PERMISSION_CHANGED: "Permission changed",
+        IDENTITY_LINKED: "Identity linked",
+        PASSWORD_RESET_SUCCEEDED: "Password reset succeeded",
+        PASSWORD_RESET_FAILED: "Password reset failed",
+        ORGANIZATION_CREATED: "Organization created",
+        ORGANIZATION_UPDATED: "Organization updated",
+        ORGANIZATION_DELETED: "Organization deleted",
+        ORGANIZATION_BATCH_DELETED: "Organizations batch deleted",
+        ORGANIZATION_REORDERED: "Organizations reordered",
+        ORGANIZATION_SESSIONS_LOGGED_OUT: "Organization member sessions revoked",
+        USER_GROUP_CREATED: "User group created",
+        USER_GROUP_UPDATED: "User group updated",
+        USER_GROUP_DELETED: "User group deleted",
+        USER_GROUP_REORDERED: "User groups reordered",
+        USER_GROUP_SESSIONS_LOGGED_OUT: "User group sessions revoked",
+        USER_CREATED: "User created",
+        USER_PROFILE_UPDATED: "User profile updated",
+        USER_PASSWORD_RESET: "User password reset",
+        USER_DELETED: "User deleted",
+        USER_RESTORED: "User restored",
+        USER_PURGED: "User purged",
+        USER_SESSIONS_LOGGED_OUT: "User sessions revoked",
+        USER_ALL_SESSIONS_LOGGED_OUT: "All user sessions revoked",
+        APPLICATION_CREATED: "Application created",
+        APPLICATION_UPDATED: "Application updated",
+        APPLICATION_STATUS_UPDATED: "Application status updated",
+        APPLICATION_DELETED: "Application deleted",
+        APPLICATION_CACHE_CLEARED: "Application cache cleared",
+        APPLICATION_ACCESS_UPDATED: "Application access updated",
+        APPLICATION_LINKS_UPDATED: "Application links updated",
+        PLATFORM_INTEGRATION_UPDATED: "Platform integration updated",
+        PLATFORM_INTEGRATION_TESTED: "Platform integration tested",
+        PLATFORM_LOGIN_SETTINGS_UPDATED: "Login settings updated",
+        TOKEN_INTROSPECTED: "Token introspected",
+        TOKEN_REQUEST_REJECTED: "Token request rejected",
+        CLIENT_AUTHENTICATION_REJECTED: "Client authentication rejected",
+        SESSION_LOGGED_OUT: "Session logged out",
+        SESSION_LOGOUT_REJECTED: "Logout rejected",
+        AUTHORIZATION_REVOKED: "Authorization revoked",
+        OPEN_APP_SETTINGS_UPDATED: "Open app settings updated",
+        VERIFICATION_SECURITY_UPDATED: "Verification security settings updated",
+        VERIFICATION_CHANNEL_UPDATED: "Verification provider selected",
+        VERIFICATION_PROVIDER_UPDATED: "Verification provider updated",
+        VERIFICATION_PROVIDER_TESTED: "Verification provider tested",
+      },
+      login: {
+        title: "Login logs",
+        account: "Account",
+        method: "Method",
+        channel: "Channel",
+        reason: "Failure reason"
+      },
+      application: {
+        title: "Application logs",
+        action: "Action",
+        target: "Application"
+      },
+      security: {
+        title: "Security logs",
+        event: "Event",
+        reason: "Reason / details"
+      },
+      system: {
+        title: "System logs",
+        action: "Action",
+        targetType: "Target type",
+        target: "Target"
+      },
+      access: {
+        title: "Access logs",
+        method: "Method",
+        path: "Path",
+        duration: "Duration",
+        region: "Region",
+        user: "User",
+        filters: {
+          path: "Path",
+          pathPlaceholder: "Enter a path keyword",
+          ipPlaceholder: "Enter an IP address"
+        }
+      },
+      exception: {
+        title: "Exception logs",
+        response: "Error response"
+      },
+      protocol: {
+        title: "Call audit",
+        application: "Application",
+        event: "Event"
+      },
+      sync: {
+        title: "Sync logs",
+        provider: "Provider",
+        trigger: "Trigger",
+        scanned: "Scanned",
+        provisioned: "Provisioned",
+        skipped: "Skipped",
+        failed: "Failed",
+        duration: "Duration",
+        message: "Message",
+        filters: {
+          provider: "Provider"
+        }
+      }
+    },
+    applicationRelationships: {
+      title: "Application relationships",
+      application: "Application",
+      applicationPlaceholder: "Select an application",
+      selectApplicationHint: "Select an application before maintaining linked applications.",
+      summary: "{count} linked applications",
+      actions: {
+        edit: "Edit linked applications",
+        remove: "Remove"
+      },
+      table: {
+        name: "Linked application",
+        clientId: "Client ID",
+        actions: "Actions",
+        empty: "This application has no linked applications yet"
+      },
+      picker: {
+        title: "Select linked applications",
+        searchPlaceholder: "Search by name or client ID",
+        empty: "No applications available",
+        confirm: "Save",
+        cancel: "Cancel"
+      },
+      messages: {
+        saved: "Application relationships saved",
+        saveFailed: "Failed to save application relationships. Please try again.",
+        loadFailed: "Failed to load application relationships. Please try again."
       }
     },
     organization: {

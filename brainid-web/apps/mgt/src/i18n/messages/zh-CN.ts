@@ -65,8 +65,7 @@ export const zhCN = {
         securityLogs: "安全日志",
         systemLogs: "系统日志",
         syncLogs: "同步日志",
-        oauthApps: "开发应用",
-        oauthPermissions: "开发权限",
+        oauthApps: "开放应用配置",
         oauthAuthorizations: "授权记录",
         oauthAudit: "调用审计",
         integrationPlatforms: "第三方平台配置",
@@ -955,6 +954,695 @@ export const zhCN = {
         logoutFailed: "注销失败，请稍后重试。",
         selectRequired: "请先选择用户",
         invalidId: "用户 ID 必须为数字"
+      }
+    },
+    applications: {
+      title: "应用列表",
+      filters: {
+        id: "应用 ID",
+        idPlaceholder: "请输入应用 ID",
+        clientId: "应用编号",
+        clientIdPlaceholder: "请输入应用编号",
+        name: "应用名称",
+        namePlaceholder: "请输入应用名称",
+        status: "应用状态",
+        statusAll: "不限",
+        statusActive: "启用",
+        statusDisabled: "禁用",
+        visibility: "是否公开",
+        visibilityAll: "不限",
+        visibilityPublic: "公开",
+        visibilityPrivate: "私有",
+        push: "接收推送",
+        pushAll: "不限",
+        pushYes: "接收消息推送",
+        pushNo: "不接收",
+        sort: "综合排序",
+        sortDefault: "默认",
+        sortLatest: "最新添加",
+        sortEarliest: "最早添加",
+        sortStatus: "应用状态",
+        sortVisibility: "是否公开",
+        search: "查询"
+      },
+      actions: {
+        add: "添加",
+        export: "导出",
+        batchDelete: "批量删除",
+        clearCache: "清除所有应用缓存",
+        reset: "重置"
+      },
+      table: {
+        id: "应用 ID",
+        clientId: "应用编号",
+        name: "应用名称",
+        intro: "应用介绍",
+        redirects: "允许授权的 url",
+        status: "应用状态",
+        actions: "操作",
+        view: "查看",
+        edit: "修改",
+        delete: "删除",
+        enabled: "启用",
+        disabled: "禁用",
+        empty: "暂无应用",
+        loading: "正在加载应用…",
+        loadFailed: "应用列表加载失败，请稍后重试。",
+        retry: "重试",
+        selectAll: "全选应用"
+      },
+      form: {
+        createTitle: "添加一个应用",
+        editTitle: "修改应用",
+        id: "应用 ID",
+        clientId: "应用编号",
+        clientIdPlaceholder: "例如：ssp-client3",
+        name: "应用名称",
+        logo: "应用图标",
+        logoUpload: "上传",
+        logoHint: "支持 PNG/JPG，建议 1:1，大小不超过 300KB",
+        intro: "应用介绍",
+        secret: "应用密钥",
+        secretPlaceholder: "请输入应用密钥",
+        secretSaved: "已配置，留空保持不变",
+        random: "随机生成",
+        homeUrl: "主页地址",
+        oneKeyLoginUrl: "一键登录地址",
+        oneKeyLoginHint: "用于在平台中心点击跳转到子平台时完成自动登录",
+        redirects: "允许授权的 url",
+        addRedirect: "添加",
+        removeRedirect: "删除",
+        redirectHint: "只能在末尾，且前一位必须是 / 或 :，如 http://127.0.0.1:*、https://a.com/*",
+        status: "应用状态",
+        statusHint: "应用启用时允许用户登录，禁用时无法登录",
+        visibility: "是否公开",
+        publicApp: "公开应用",
+        privateApp: "私有应用",
+        visibilityHint: "公开应用默认所有用户可登录，私有应用只有被授权的用户才可以登录",
+        receivePush: "是否接收推送",
+        pushYes: "接收消息推送",
+        pushNo: "不接收",
+        pushHint: "使用模式三对接的应用必须依托“接收消息推送”才可以完成单点注销服务",
+        pushUrl: "消息推送地址",
+        pushLogout: "单点注销推送",
+        pushLogoutLabel: "接收包括[单点注销]在内的所有类型消息推送",
+        directTicket: "直签 Ticket 权限",
+        directTicketLabel: "允许此应用直签 ticket 授权码（常用于 APP、小程序等非浏览器环境）",
+        proxyCaptcha: "代签滑块令牌权限",
+        proxyCaptchaLabel: "允许此应用代替认证中心端签发滑块验证令牌（请只对高信任应用下放此权限）",
+        save: "确定",
+        saving: "保存中…",
+        cancel: "取消",
+        required: "请填写必填项",
+        invalidCode: "应用编号需为 2-64 位小写字母、数字或 . _ -，且以字母开头",
+        redirectRequired: "请至少填写一个允许授权的 url",
+        secretRequired: "请输入应用密钥",
+        pushUrlRequired: "接收消息推送时必须填写推送地址",
+        logoTooLarge: "图标不能超过 300KB",
+        logoInvalid: "请选择图片文件",
+        logoRequired: "请上传应用图标",
+        created: "应用已创建",
+        updated: "应用已更新",
+        failed: "保存失败，请稍后重试。"
+      },
+      detail: {
+        title: "应用详情",
+        basic: "基础信息",
+        authorization: "授权信息",
+        id: "应用 ID",
+        clientId: "应用编号",
+        name: "应用名称",
+        intro: "应用介绍",
+        status: "应用状态",
+        visibility: "是否公开",
+        createdAt: "创建时间",
+        secret: "应用密钥",
+        secretConfigured: "已配置（不可回显）",
+        homeUrl: "主页地址",
+        redirects: "允许授权 URL",
+        oneKeyLoginUrl: "一键登录地址",
+        push: "消息推送",
+        pushUrl: "消息推送地址",
+        enabled: "具有",
+        disabled: "不具有",
+        directTicket: "直签 Ticket 权限",
+        proxyCaptcha: "代签滑块令牌权限",
+        close: "关闭",
+        loadFailed: "应用详情加载失败，请稍后重试。"
+      },
+      confirm: {
+        deleteTitle: "删除应用",
+        deleteMessage: "确定删除应用「{name}」吗？该操作不可恢复。",
+        batchDeleteTitle: "批量删除应用",
+        batchDeleteMessage: "确定删除选中的 {count} 个应用吗？该操作不可恢复。",
+        confirm: "确定删除",
+        cancel: "取消"
+      },
+      messages: {
+        deleted: "应用已删除",
+        deleteFailed: "删除失败，请稍后重试。",
+        exported: "导出成功",
+        exportFailed: "导出失败，请稍后重试。",
+        cacheCleared: "应用缓存已清除",
+        cacheClearFailed: "清除缓存失败，请稍后重试。",
+        statusUpdated: "应用状态已更新",
+        statusFailed: "状态更新失败，请稍后重试。",
+        invalidId: "应用 ID 必须为数字"
+      }
+    },
+    accessControl: {
+      title: "访问控制",
+      application: "选择应用",
+      applicationPlaceholder: "请选择应用",
+      selectApplicationHint: "请先选择一个应用后再配置访问控制。",
+      publicHint: "公开应用默认所有用户可登录；授权名单仅在私有应用登录时生效。",
+      tabs: {
+        organizations: "组织",
+        users: "用户",
+        groups: "用户组"
+      },
+      actions: {
+        edit: "编辑授权对象",
+        remove: "移除"
+      },
+      table: {
+        name: "名称",
+        secondary: "标识",
+        actions: "操作",
+        empty: "暂无授权对象"
+      },
+      summary: "已授权 {count} 个",
+      picker: {
+        titleOrganizations: "选择授权组织",
+        titleUsers: "选择授权用户",
+        titleGroups: "选择授权用户组",
+        searchPlaceholder: "搜索",
+        empty: "没有可选项",
+        confirm: "确定",
+        cancel: "取消"
+      },
+      messages: {
+        saved: "授权已更新",
+        saveFailed: "授权更新失败，请稍后重试。",
+        loadFailed: "访问控制数据加载失败，请稍后重试。"
+      }
+    },
+    openPlatform: {
+      settings: {
+        title: "开放应用配置",
+        save: "保存",
+        fields: {
+          showInPlatformCenter: "平台中心显示视图",
+          show: "显示",
+          hide: "不显示",
+          showHint: "“所有开放应用”的视图",
+          applicationQuota: "第三方应用申请数量",
+          quotaPrefix: "同一账号主体最多可申请",
+          quotaSuffix: "个第三方应用",
+          qualification: "第三方应用申请资质",
+          qualificationRequired: "必填",
+          qualificationOptional: "不必填",
+          qualificationHint: "资质信息",
+          qualificationPrompt: "第三方应用资质信息提示语",
+          qualificationPromptPlaceholder: "请阐述申请开放应用的业务需求，以及上传营业执照信息",
+          qualificationPromptHint: "在第三方申请应用时的提示文字，提示第三方应该上传哪些资质材料，以便管理员后台审核",
+          reviewPolicy: "第三方应用审核策略",
+          autoApprove: "自动审核通过",
+          manualReview: "人工审核",
+          autoReject: "自动审核不通过",
+          rejectionMessage: "自动审核不通过的提示信息",
+          rejectionMessagePlaceholder: "提交材料资质不全，请补全企业资质信息",
+          rejectionMessageHint: "用户将从站内信收到此信息，得知应用审核不通过的消息通知",
+          refreshTokenStrategy: "Refresh-Token 策略",
+          rotate: "每次构建新的刷新令牌",
+          reuse: "每次沿用旧刷新令牌",
+          refreshTokenHint: "单个 Refresh-Token 过期后将需要用户重新授权",
+          accessTokenTtlSeconds: "Access-Token 时效",
+          refreshTokenTtlSeconds: "Refresh-Token 时效",
+          clientTokenTtlSeconds: "Client-Token 时效",
+          lowerClientTokenTtlSeconds: "Lower-Client-Token 时效",
+          ttlHint: "第三方应用，默认 {name} 时效为：",
+          seconds: "秒"
+        },
+        messages: {
+          saved: "开放应用配置已保存",
+          saveFailed: "保存失败，请稍后重试。",
+          loadFailed: "配置加载失败，请稍后重试。",
+          invalidQuota: "申请数量需为 1-1000 的整数",
+          invalidTtl: "时效需为 60-31536000 秒"
+        }
+      },
+      authorizations: {
+        title: "授权记录",
+        count: "共 {count} 条授权记录",
+        filters: {
+          application: "应用",
+          applicationAll: "全部应用",
+          keyword: "关键字",
+          keywordPlaceholder: "搜索账号或应用",
+          grantType: "授权类型"
+        },
+        grants: {
+          authorizationCode: "授权码",
+          clientCredentials: "客户端凭证",
+          refreshToken: "刷新令牌",
+          deviceCode: "设备码"
+        },
+        table: {
+          application: "应用",
+          principal: "授权用户",
+          grantType: "授权类型",
+          scopes: "授权范围",
+          issuedAt: "签发时间",
+          accessExpiresAt: "Access Token 过期",
+          actions: "操作",
+          empty: "暂无授权记录"
+        },
+        status: {
+          active: "生效中",
+          expired: "已过期"
+        },
+        actions: {
+          revoke: "撤销"
+        },
+        confirm: {
+          title: "撤销授权",
+          message: "确定撤销“{name}”的授权吗？撤销后该用户需要重新授权。",
+          confirm: "撤销",
+          cancel: "取消"
+        },
+        messages: {
+          revoked: "已撤销 {count} 条授权",
+          revokeFailed: "撤销授权失败，请稍后重试。",
+          loadFailed: "授权记录加载失败，请稍后重试。"
+        }
+      }
+    },
+    integrationBindings: {
+      title: "绑定记录",
+      count: "共 {count} 条绑定记录",
+      filters: {
+        provider: "平台",
+        keywordPlaceholder: "搜索账号或第三方账号 ID"
+      },
+      table: {
+        account: "账号",
+        provider: "平台",
+        externalId: "第三方账号 ID",
+        boundAt: "绑定时间",
+        updatedAt: "更新时间",
+        empty: "暂无绑定记录"
+      },
+      messages: {
+        loadFailed: "绑定记录加载失败，请稍后重试。"
+      }
+    },
+    integrationAuthorizations: {
+      title: "授权记录",
+      count: "共 {count} 条授权记录",
+      unlinked: "未绑定身份",
+      filters: {
+        provider: "平台",
+        outcome: "结果",
+        keywordPlaceholder: "搜索账号"
+      },
+      table: {
+        account: "账号",
+        provider: "平台",
+        reason: "原因",
+        empty: "暂无授权记录"
+      },
+      messages: {
+        loadFailed: "授权记录加载失败，请稍后重试。"
+      }
+    },
+    verificationSecurity: {
+      title: "验证码安全",
+      save: "保存",
+      tabs: {
+        antiAbuse: "防刷参数"
+      },
+      fields: {
+        ipDailyLimit: "IP 防刷",
+        ipPrefix: "同一 IP 24 小时内最多发送",
+        ipSuffix: "条验证码",
+        ipHint: "按 24 小时滚动计算。短信和邮件一起计数",
+        smsDailyLimit: "短信防刷",
+        smsPrefix: "同一手机号 24 小时内最多发送",
+        smsSuffix: "条验证码",
+        smsHint: "只计短信，按 24 小时滚动",
+        emailDailyLimit: "邮箱防刷",
+        emailPrefix: "同一邮箱 24 小时内最多发送",
+        emailSuffix: "条验证码",
+        emailHint: "只计邮件，按 24 小时滚动",
+        sendIntervalSeconds: "发送间隔",
+        intervalPrefix: "一个客户端发送验证码后，需要等待",
+        intervalSuffix: "秒后才能发送下一个",
+        codeTtlSeconds: "有效时长",
+        ttlPrefix: "一个验证码的有效时长为：",
+        ttlSuffix: "秒",
+        ttlHint: "单位是秒。超过后该验证码不能再使用",
+        maxAttempts: "错误次数",
+        attemptsPrefix: "一个验证码的最多可尝试",
+        attemptsSuffix: "次",
+        attemptsHint: "错误次数用尽后，该验证码失效，需要重新发送"
+      },
+      messages: {
+        saved: "验证码安全配置已保存",
+        saveFailed: "保存失败，请稍后重试。",
+        loadFailed: "配置加载失败，请稍后重试。",
+        invalidFields: "请检查输入参数，超出允许范围"
+      }
+    },
+    verificationChannels: {
+      save: "保存",
+      secretPlaceholder: "已配置，留空保持不变",
+      userAuthorization: "用户授权",
+      sections: {
+        ram: "RAM 凭证配置",
+        accessKeys: "访问密钥配置",
+        business: "业务配置"
+      },
+      test: {
+        label: "测试发送",
+        action: "测试发送",
+        hint: "测试之前需要先保存已填写的配置信息"
+      },
+      messages: {
+        saved: "配置已保存",
+        saveFailed: "保存失败，请稍后重试。",
+        loadFailed: "配置加载失败，请稍后重试。",
+        invalid: "请检查必填项与密钥是否填写完整",
+        testPassed: "配置校验通过",
+        testFailed: "配置校验未通过，请检查配置"
+      }
+    },
+    verificationSms: {
+      title: "短信验证码配置",
+      tabs: {
+        general: "通用配置",
+        aliyun: "阿里云 SMS",
+        tencent: "腾讯云 SMS"
+      },
+      general: {
+        bannerTitle: "短信验证码配置",
+        bannerDescription: "短信验证码被用于登录验证、密保手机验证、找回密码、账号换绑等操作。",
+        provider: "短信服务商选择"
+      },
+      bannerTitles: {
+        aliyun: "阿里云 SMS 短信",
+        tencent: "腾讯云 SMS 短信"
+      },
+      banners: {
+        aliyun: "对接阿里云 SMS 短信服务。请先在 RAM 访问控制 创建子用户，并在 短信服务 创建签名和模板。",
+        tencent: "对接腾讯云 SMS 短信服务。请先在 访问管理 创建子用户，并在 短信控制台 创建应用、签名和模板。"
+      },
+      fields: {
+        accessKeyId: "AccessKey ID",
+        accessKeySecret: "AccessKey Secret",
+        secretId: "SecretId",
+        secretKey: "SecretKey",
+        region: "地域",
+        sdkAppId: "SdkAppId",
+        signature: "签名",
+        templateCode: "模板 Code",
+        templateId: "模板 ID"
+      },
+      hints: {
+        aliyunAccessKeyId: "RAM 控制台 → 用户 → [ 你的用户 ] → 认证管理 → 创建 AccessKey → AccessKey ID",
+        aliyunAccessKeySecret: "与上面同一次创建时显示的 AccessKey Secret。",
+        aliyunSignature: "短信服务 → 国内消息 → 签名管理。填审核通过后的签名名称，不要带【】",
+        aliyunTemplateCode: "短信服务 → 国内消息 → 模板管理 → 模板CODE",
+        tencentSecretId: "访问管理控制台 → 用户 → [ 你的用户 ] → API 密钥 → 新建密钥 → SecretId",
+        tencentSecretKey: "与上面同一次创建时显示的 SecretKey。关闭页面后无法再查看，丢失需要重新创建",
+        tencentRegion: "可选值：ap-beijing、ap-guangzhou、ap-nanjing。填地域 ID，不要填中文。",
+        tencentSdkAppId: "短信控制台 → 应用管理 → 应用列表。填 SDK AppID",
+        tencentSignature: "短信控制台 → 签名管理 → [ 你的签名 ] → 签名内容",
+        tencentTemplateId: "短信控制台 → 正文模板管理 → [ 你的模板 ] → 模板 ID"
+      },
+      info: {
+        aliyun: "请在：RAM 控制台 → 身份管理 → 用户 → [ 你刚才创建的子用户 ] → 权限管理 → 新增授权，搜索勾选 AliyunDysmsFullAccess 权限。",
+        tencent: "请在：访问管理控制台 → 用户 → [ 你刚才创建的子用户 ] → 权限 → 添加策略，搜索勾选 QcloudSMSFullAccess 权限。"
+      }
+    },
+    verificationEmail: {
+      title: "邮箱验证码配置",
+      tabs: {
+        general: "通用配置",
+        smtp: "自定义 SMTP",
+        directmail: "阿里云 DirectMail",
+        ses: "腾讯云 SES"
+      },
+      general: {
+        bannerTitle: "邮件验证码配置",
+        bannerDescription: "邮件验证码被用于登录验证、账号换绑等操作。",
+        provider: "邮件服务商选择"
+      },
+      bannerTitles: {
+        smtp: "自定义 SMTP",
+        directmail: "阿里云 DirectMail 邮件推送",
+        ses: "腾讯云 SES 邮件推送"
+      },
+      banners: {
+        smtp: "按邮箱服务商提供的 SMTP 信息填写。发送量大时改用邮件推送。SSL 一般用 465，STARTTLS 一般用 587",
+        directmail: "对接阿里云 DirectMail 邮件推送。请先在 RAM 访问控制 创建子用户，并在 邮件推送控制台 创建发信地址。",
+        ses: "对接腾讯云 SES 邮件推送。请先在 访问管理 创建子用户，并在 邮件推送控制台 创建发信地址。"
+      },
+      optionalPlaceholder: "可留空",
+      fields: {
+        host: "主机",
+        port: "端口",
+        encryption: "加密",
+        account: "账号",
+        password: "密码",
+        fromAddress: "发信地址",
+        fromName: "发信昵称",
+        accessKeyId: "AccessKey ID",
+        accessKeySecret: "AccessKey Secret",
+        secretId: "SecretId",
+        secretKey: "SecretKey",
+        region: "地域",
+        templateId: "模板 ID"
+      },
+      hints: {
+        smtpHost: "邮箱服务商给出的 SMTP 服务器地址",
+        smtpPort: "数字。SSL 常见 465，STARTTLS 常见 587",
+        smtpAccount: "登录 SMTP 的账号，多数就是完整邮箱地址",
+        smtpPassword: "填邮箱服务商提供的 SMTP 密码或授权码，不是网页登录密码",
+        smtpFromAddress: "收件人看到的 From 地址，要和账号属于同一邮箱",
+        fromName: "可留空。填写后显示在发信地址前面",
+        aliyunAccessKeyId: "RAM 控制台 → 用户 → [ 你的用户 ] → 认证管理 → 创建 AccessKey → AccessKey ID",
+        aliyunAccessKeySecret: "与上面同一次创建时显示的 AccessKey Secret。",
+        directmailFromAddress: "邮件推送控制台 → 邮件设置 → 发信地址",
+        tencentSecretId: "访问管理控制台 → 用户 → [ 你的用户 ] → API 密钥 → 新建密钥 → SecretId",
+        tencentSecretKey: "与上面同一次创建时显示的 SecretKey。关闭页面后无法再查看，丢失需要重新创建",
+        sesRegion: "默认 ap-guangzhou，表示广州。填地域 ID，不要填中文",
+        sesFromAddress: "邮件推送控制台 → 邮件配置 → 发信地址。填已验证的地址",
+        sesTemplateId: "邮件推送控制台 → 邮件配置 → 发信模板 → 模板id。新建模板时变量写成 {{code}}"
+      },
+      info: {
+        directmail: "请在：RAM 控制台 → 身份管理 → 用户 → [ 你刚才创建的子用户 ] → 权限管理 → 新增授权，搜索勾选 AliyunDirectMailFullAccess 权限。",
+        ses: "请在：访问管理控制台 → 用户 → [ 你刚才创建的子用户 ] → 权限 → 添加策略，搜索勾选 QcloudSESFullAccess 权限。"
+      }
+    },
+    logs: {
+      common: {
+        keyword: "关键字",
+        keywordPlaceholder: "搜索账号、对象或详情",
+        outcome: "结果",
+        all: "不限",
+        success: "成功",
+        failure: "失败",
+        from: "开始日期",
+        to: "结束日期",
+        search: "查询",
+        reset: "重置",
+        export: "导出",
+        exported: "导出完成",
+        exportFailed: "导出失败，请稍后重试。",
+        loadFailed: "日志加载失败，请稍后重试。",
+        retry: "重试",
+        time: "时间",
+        ip: "IP",
+        details: "详情",
+        empty: "暂无日志",
+        account: "账号",
+        result: "结果",
+        status: "状态",
+        count: "共 {count} 条日志",
+        invalidRange: "开始日期不能晚于结束日期"
+      },
+      methods: {
+        password: "密码",
+        verification_code: "验证码",
+        external: "第三方"
+      },
+      channels: {
+        email: "邮箱",
+        sms: "短信",
+        feishu: "飞书",
+        dingtalk: "钉钉"
+      },
+      reasons: {
+        BAD_CREDENTIALS: "账号或密码错误",
+        ACCOUNT_DISABLED: "账号已禁用",
+        LOCKED: "尝试次数过多，账号已锁定",
+        CODE_SUBJECT_NOT_BOUND: "验证主体未绑定账号",
+        CODE_NOT_FOUND: "验证码不存在或已过期",
+        CODE_MISMATCH: "验证码错误",
+        CODE_EXPIRED: "验证码已过期",
+        CODE_ATTEMPTS_EXCEEDED: "验证码尝试次数过多",
+        UNKNOWN: "未知原因"
+      },
+      targetTypes: {
+        account: "账号",
+        application: "应用",
+        organization: "组织",
+        user_group: "用户组",
+        platform: "平台"
+      },
+      triggers: {
+        manual: "手动",
+        scheduled: "定时"
+      },
+      events: {
+        LOGIN_SUCCEEDED: "登录成功",
+        LOGIN_FAILED: "登录失败",
+        TOKEN_ISSUED: "令牌签发",
+        TOKEN_REVOKED: "令牌撤销",
+        ACCOUNT_DISABLED: "账号禁用",
+        PERMISSION_CHANGED: "权限变更",
+        IDENTITY_LINKED: "身份绑定",
+        PASSWORD_RESET_SUCCEEDED: "密码重置成功",
+        PASSWORD_RESET_FAILED: "密码重置失败",
+        ORGANIZATION_CREATED: "创建组织",
+        ORGANIZATION_UPDATED: "更新组织",
+        ORGANIZATION_DELETED: "删除组织",
+        ORGANIZATION_BATCH_DELETED: "批量删除组织",
+        ORGANIZATION_REORDERED: "组织拖动排序",
+        ORGANIZATION_SESSIONS_LOGGED_OUT: "注销组织成员会话",
+        USER_GROUP_CREATED: "创建用户组",
+        USER_GROUP_UPDATED: "更新用户组",
+        USER_GROUP_DELETED: "删除用户组",
+        USER_GROUP_REORDERED: "用户组拖动排序",
+        USER_GROUP_SESSIONS_LOGGED_OUT: "注销用户组会话",
+        USER_CREATED: "创建用户",
+        USER_PROFILE_UPDATED: "更新用户资料",
+        USER_PASSWORD_RESET: "重置用户密码",
+        USER_DELETED: "删除用户",
+        USER_RESTORED: "恢复用户",
+        USER_PURGED: "彻底删除用户",
+        USER_SESSIONS_LOGGED_OUT: "注销用户会话",
+        USER_ALL_SESSIONS_LOGGED_OUT: "注销全部用户会话",
+        APPLICATION_CREATED: "创建应用",
+        APPLICATION_UPDATED: "更新应用",
+        APPLICATION_STATUS_UPDATED: "应用启停",
+        APPLICATION_DELETED: "删除应用",
+        APPLICATION_CACHE_CLEARED: "清除应用缓存",
+        APPLICATION_ACCESS_UPDATED: "更新访问控制",
+        APPLICATION_LINKS_UPDATED: "更新应用关系",
+        PLATFORM_INTEGRATION_UPDATED: "更新平台集成",
+        PLATFORM_INTEGRATION_TESTED: "检测平台集成",
+        PLATFORM_LOGIN_SETTINGS_UPDATED: "更新登录设置",
+        TOKEN_INTROSPECTED: "令牌自省",
+        TOKEN_REQUEST_REJECTED: "令牌请求被拒",
+        CLIENT_AUTHENTICATION_REJECTED: "客户端认证失败",
+        SESSION_LOGGED_OUT: "会话登出",
+        SESSION_LOGOUT_REJECTED: "登出请求被拒",
+        AUTHORIZATION_REVOKED: "撤销授权",
+        OPEN_APP_SETTINGS_UPDATED: "更新开放应用配置",
+        VERIFICATION_SECURITY_UPDATED: "更新验证码安全配置",
+        VERIFICATION_CHANNEL_UPDATED: "切换验证码服务商",
+        VERIFICATION_PROVIDER_UPDATED: "更新验证码服务商配置",
+        VERIFICATION_PROVIDER_TESTED: "检测验证码服务商配置",
+      },
+      login: {
+        title: "登录日志",
+        account: "账号",
+        method: "登录方式",
+        channel: "渠道",
+        reason: "失败原因"
+      },
+      application: {
+        title: "应用日志",
+        action: "操作",
+        target: "应用"
+      },
+      security: {
+        title: "安全日志",
+        event: "事件",
+        reason: "原因 / 详情"
+      },
+      system: {
+        title: "系统日志",
+        action: "操作",
+        targetType: "对象类型",
+        target: "对象"
+      },
+      access: {
+        title: "访问日志",
+        method: "方法",
+        path: "路径",
+        duration: "耗时",
+        region: "归属地",
+        user: "用户",
+        filters: {
+          path: "访问路径",
+          pathPlaceholder: "输入路径关键字",
+          ipPlaceholder: "输入 IP 地址"
+        }
+      },
+      exception: {
+        title: "异常日志",
+        response: "错误响应"
+      },
+      protocol: {
+        title: "调用审计",
+        application: "应用",
+        event: "事件"
+      },
+      sync: {
+        title: "同步日志",
+        provider: "平台",
+        trigger: "触发方式",
+        scanned: "扫描",
+        provisioned: "新增",
+        skipped: "跳过",
+        failed: "失败",
+        duration: "耗时",
+        message: "信息",
+        filters: {
+          provider: "平台"
+        }
+      }
+    },
+    applicationRelationships: {
+      title: "应用关系",
+      application: "选择应用",
+      applicationPlaceholder: "请选择应用",
+      selectApplicationHint: "请先选择一个应用后再维护关联应用。",
+      summary: "已关联 {count} 个应用",
+      actions: {
+        edit: "编辑关联应用",
+        remove: "移除"
+      },
+      table: {
+        name: "关联应用名称",
+        clientId: "应用编号",
+        actions: "操作",
+        empty: "该应用暂未关联其他应用"
+      },
+      picker: {
+        title: "选择关联应用",
+        searchPlaceholder: "搜索应用名称或编号",
+        empty: "没有可关联的应用",
+        confirm: "保存",
+        cancel: "取消"
+      },
+      messages: {
+        saved: "应用关系已保存",
+        saveFailed: "应用关系保存失败，请稍后重试。",
+        loadFailed: "应用关系加载失败，请稍后重试。"
       }
     },
     organization: {
