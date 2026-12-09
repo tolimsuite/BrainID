@@ -21,6 +21,7 @@ import cn.tolim.brainid.mgt.integration.persistence.PlatformIntegrationMapper;
 import cn.tolim.brainid.mgt.integration.web.PlatformIntegrationTestResult;
 import cn.tolim.brainid.mgt.integration.web.PlatformIntegrationUpsertRequest;
 import cn.tolim.brainid.mgt.integration.web.PlatformIntegrationView;
+import cn.tolim.brainid.mgt.log.service.SyncLogService;
 import com.baomidou.mybatisplus.core.toolkit.Wrappers;
 
 public final class PlatformIntegrationService {
@@ -37,18 +38,21 @@ public final class PlatformIntegrationService {
     private final PlatformIntegrationTester tester;
     private final Clock clock;
     private final AuditRecorder audit;
+    private final SyncLogService syncLogs;
 
     public PlatformIntegrationService(
             PlatformIntegrationMapper mapper,
             CryptoFacade crypto,
             PlatformIntegrationTester tester,
             Clock clock,
-            AuditRecorder audit) {
+            AuditRecorder audit,
+            SyncLogService syncLogs) {
         this.mapper = mapper;
         this.crypto = crypto;
         this.tester = tester;
         this.clock = clock;
         this.audit = audit;
+        this.syncLogs = syncLogs;
     }
 
     public List<PlatformIntegrationView> list() {
@@ -109,6 +113,7 @@ public final class PlatformIntegrationService {
                     "PLATFORM_INTEGRATION_NOT_FOUND",
                     "integration is not configured: " + normalizedProvider + "/" + normalizedPurpose);
         }
+        long started = System.nanoTime();
         PlatformIntegrationTester.Outcome outcome;
         try {
             String secret = crypto.open(entity.getSecretSealed());
@@ -116,6 +121,10 @@ public final class PlatformIntegrationService {
         } catch (CryptoException e) {
             outcome = new PlatformIntegrationTester.Outcome(
                     false, "the stored secret cannot be decrypted with the current key provider");
+        }
+        long elapsedMillis = Math.max(0, (System.nanoTime() - started) / 1_000_000);
+        if ("sync".equals(normalizedPurpose)) {
+            syncLogs.record(normalizedProvider, "manual", outcome.ok(), elapsedMillis, outcome.message());
         }
         Instant checkedAt = clock.instant();
         entity.setLastCheckedAt(checkedAt);

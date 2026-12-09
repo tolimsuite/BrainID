@@ -149,6 +149,11 @@ class AuditLogAspectTest {
         }
 
         @Override
+        public long count(AuditQuery query) {
+            throw new UnsupportedOperationException("count");
+        }
+
+        @Override
         public int purgeBefore(Instant cutoff) {
             throw new UnsupportedOperationException("purgeBefore");
         }

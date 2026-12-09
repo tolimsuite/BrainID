@@ -44,12 +44,29 @@ public final class MybatisAuditEventRepository implements AuditEventRepository {
 
     @Override
     public List<AuditEvent> search(AuditQuery query) {
+        LambdaQueryWrapper<AuditEventEntity> filter = filter(query);
+        filter.orderByDesc(AuditEventEntity::getOccurredAt).orderByDesc(AuditEventEntity::getId);
+        int offset = query.offset() == null ? 0 : query.offset();
+        return events.selectList(filter, new RowBounds(offset, query.limit())).stream()
+                .map(MybatisAuditEventRepository::toEvent)
+                .toList();
+    }
+
+    @Override
+    public long count(AuditQuery query) {
+        return events.selectCount(filter(query));
+    }
+
+    private static LambdaQueryWrapper<AuditEventEntity> filter(AuditQuery query) {
         LambdaQueryWrapper<AuditEventEntity> filter = Wrappers.lambdaQuery();
         if (query.actorId() != null) {
             filter.eq(AuditEventEntity::getActorId, query.actorId());
         }
         if (query.eventCode() != null) {
             filter.eq(AuditEventEntity::getEventCode, query.eventCode());
+        }
+        if (query.eventCodes() != null && !query.eventCodes().isEmpty()) {
+            filter.in(AuditEventEntity::getEventCode, query.eventCodes());
         }
         if (query.outcome() != null) {
             filter.eq(AuditEventEntity::getOutcome, query.outcome().name());
@@ -60,11 +77,13 @@ public final class MybatisAuditEventRepository implements AuditEventRepository {
         if (query.to() != null) {
             filter.le(AuditEventEntity::getOccurredAt, query.to());
         }
-        filter.orderByDesc(AuditEventEntity::getOccurredAt).orderByDesc(AuditEventEntity::getId);
-        int offset = query.offset() == null ? 0 : query.offset();
-        return events.selectList(filter, new RowBounds(offset, query.limit())).stream()
-                .map(MybatisAuditEventRepository::toEvent)
-                .toList();
+        if (query.keyword() != null) {
+            String pattern = "%" + query.keyword() + "%";
+            filter.apply(
+                    "(event_code ILIKE {0} OR actor_id ILIKE {0} OR target_id ILIKE {0} OR details::text ILIKE {0})",
+                    pattern);
+        }
+        return filter;
     }
 
     @Override

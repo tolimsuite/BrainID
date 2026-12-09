@@ -180,6 +180,12 @@ public final class ApiRequestLogService {
         if (filter.status() != null) {
             wrapper.eq(ApiRequestLogEntity::getStatus, filter.status());
         }
+        if (filter.statusMin() != null) {
+            wrapper.ge(ApiRequestLogEntity::getStatus, filter.statusMin());
+        }
+        if (filter.statusMax() != null) {
+            wrapper.le(ApiRequestLogEntity::getStatus, filter.statusMax());
+        }
         ZoneId zone = ZoneId.systemDefault();
         if (filter.from() != null) {
             wrapper.ge(ApiRequestLogEntity::getOccurredAt, filter.from().atStartOfDay(zone).toInstant());

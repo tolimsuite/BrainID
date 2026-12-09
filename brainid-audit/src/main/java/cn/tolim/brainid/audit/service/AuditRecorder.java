@@ -1,6 +1,7 @@
 package cn.tolim.brainid.audit.service;
 
 import java.time.Instant;
+import java.util.LinkedHashMap;
 import java.util.Map;
 import java.util.Optional;
 
@@ -26,6 +27,12 @@ public final class AuditRecorder {
             String targetId,
             Map<String, Object> details) {
         Optional<RequestContext> context = RequestContexts.current();
+        Map<String, Object> enriched = details;
+        Optional<String> clientIp = context.map(RequestContext::clientIp);
+        if (clientIp.isPresent() && !details.containsKey("ip")) {
+            enriched = new LinkedHashMap<>(details);
+            enriched.put("ip", clientIp.get());
+        }
         AuditEventDraft draft = new AuditEventDraft(
                 Instant.now(),
                 context.map(RequestContext::traceId).orElse(null),
@@ -34,7 +41,7 @@ public final class AuditRecorder {
                 targetType,
                 targetId,
                 outcome,
-                details);
+                enriched);
         return repository.append(draft);
     }
 }
