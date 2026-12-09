@@ -1,0 +1,27 @@
+package cn.tolim.brainid.support.security.password.validator;
+
+import cn.tolim.brainid.support.security.password.PasswordValidator;
+import cn.tolim.brainid.support.security.password.exception.PasswordInvalidException;
+import org.passay.LengthRule;
+import org.passay.PasswordData;
+import org.passay.RuleResult;
+
+public final class PasswordLengthValidator implements PasswordValidator {
+
+  private final int minLength;
+  private final int maxLength;
+
+  public PasswordLengthValidator(Integer minLength, Integer maxLength) {
+    this.minLength = minLength;
+    this.maxLength = maxLength;
+  }
+
+  @Override
+  public void validate(String password) {
+    RuleResult result = new LengthRule(minLength, maxLength).validate(new PasswordData(password));
+    if (!result.isValid()) {
+      throw new PasswordInvalidException(
+          "Password length must be between " + minLength + " and " + maxLength + " characters");
+    }
+  }
+}

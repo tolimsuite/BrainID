@@ -61,6 +61,9 @@ public class LockAspect {
         redisLock.unlock(key, token);
       }
     }
+    if (!lock.throwException()) {
+      return null;
+    }
     throw new BrainIdLockException();
   }
 }

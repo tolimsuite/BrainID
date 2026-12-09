@@ -1,0 +1,67 @@
+package cn.tolim.brainid.core.message.mail;
+
+import static cn.tolim.brainid.core.context.ContextService.getCodeValidTime;
+import static cn.tolim.brainid.core.context.ContextService.getMailProviderConfig;
+import static cn.tolim.brainid.core.message.MsgVariable.CLIENT_DESCRIPTION;
+import static cn.tolim.brainid.core.message.MsgVariable.CLIENT_NAME;
+import static cn.tolim.brainid.core.message.MsgVariable.EXPIRE_TIME_KEY;
+import static cn.tolim.brainid.core.message.MsgVariable.TIME;
+import static cn.tolim.brainid.core.message.MsgVariable.USER_EMAIL;
+import static cn.tolim.brainid.core.message.MsgVariable.VERIFY_CODE;
+import static cn.tolim.brainid.support.constant.BrainIdConstants.DEFAULT_DATE_TIME_FORMATTER;
+
+import cn.tolim.brainid.communal.enums.Language;
+import cn.tolim.brainid.communal.enums.MailType;
+import cn.tolim.brainid.communal.message.mail.MailProviderConfig;
+import cn.tolim.brainid.support.exception.BrainIdException;
+import java.time.LocalDateTime;
+import java.util.HashMap;
+import java.util.Map;
+import java.util.Objects;
+import lombok.RequiredArgsConstructor;
+import lombok.extern.slf4j.Slf4j;
+import org.apache.commons.lang3.StringUtils;
+import org.springframework.context.ApplicationEventPublisher;
+import org.springframework.stereotype.Component;
+
+@Component
+@Slf4j
+@RequiredArgsConstructor
+public class MailMsgEventPublish {
+
+  private final ApplicationEventPublisher applicationEventPublisher;
+
+  public void publishVerifyCode(String receiver, MailType type, String verifyCode) {
+    publishVerifyCode(receiver, type, verifyCode, Language.EN);
+  }
+
+  public void publishVerifyCode(
+      String receiver, MailType type, String verifyCode, Language language) {
+    HashMap<String, Object> parameter = new HashMap<>(16);
+    parameter.put(VERIFY_CODE, verifyCode);
+    parameter.put(EXPIRE_TIME_KEY, getCodeValidTime());
+    publish(type, receiver, parameter, language);
+  }
+
+  public void publish(MailType type, String receiver, Map<String, Object> parameter) {
+    publish(type, receiver, parameter, Language.EN);
+  }
+
+  public void publish(
+      MailType type, String receiver, Map<String, Object> parameter, Language language) {
+    MailProviderConfig config = getMailProviderConfig();
+    if (Objects.isNull(config)) {
+      throw new BrainIdException("Mail service is not configured");
+    }
+    if (StringUtils.isBlank(receiver)) {
+      log.warn("Skipped mail notification: receiver is empty for type {}", type);
+      return;
+    }
+    parameter.put(TIME, LocalDateTime.now().format(DEFAULT_DATE_TIME_FORMATTER));
+    parameter.put(CLIENT_NAME, "BrainID");
+    parameter.put(
+        CLIENT_DESCRIPTION, "BrainID enterprise identity and access management platform.");
+    parameter.put(USER_EMAIL, receiver);
+    applicationEventPublisher.publishEvent(new MailMsgEvent(type, receiver, parameter, language));
+  }
+}

@@ -1,0 +1,27 @@
+package cn.tolim.brainid.support.security.password.validator;
+
+import cn.tolim.brainid.support.security.password.PasswordValidator;
+import cn.tolim.brainid.support.security.password.exception.PasswordInvalidException;
+import org.passay.PasswordData;
+import org.passay.RepeatCharactersRule;
+import org.passay.RuleResult;
+
+public final class PasswordContinuousSameCharValidator implements PasswordValidator {
+
+  private final int repeats;
+
+  public PasswordContinuousSameCharValidator(Integer repeats) {
+    this.repeats = repeats;
+  }
+
+  @Override
+  public void validate(String password) {
+    RuleResult result =
+        new org.passay.PasswordValidator(new RepeatCharactersRule(repeats))
+            .validate(new PasswordData(password));
+    if (!result.isValid()) {
+      throw new PasswordInvalidException(
+          "Password must not contain " + repeats + " consecutive identical characters");
+    }
+  }
+}
