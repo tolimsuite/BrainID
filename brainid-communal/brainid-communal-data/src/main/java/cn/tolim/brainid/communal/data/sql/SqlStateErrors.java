@@ -1,20 +1,20 @@
-package cn.tolim.brainid.core.token.persistence;
+package cn.tolim.brainid.communal.data.sql;
 
 import java.sql.SQLException;
 
-final class SqlStates {
+public final class SqlStateErrors {
 
     private static final String UNIQUE_VIOLATION = "23505";
     private static final String FOREIGN_KEY_VIOLATION = "23503";
 
-    private SqlStates() {
+    private SqlStateErrors() {
     }
 
-    static boolean isUniqueViolation(Throwable error) {
+    public static boolean isUniqueViolation(Throwable error) {
         return matches(error, UNIQUE_VIOLATION);
     }
 
-    static boolean isForeignKeyViolation(Throwable error) {
+    public static boolean isForeignKeyViolation(Throwable error) {
         return matches(error, FOREIGN_KEY_VIOLATION);
     }
 

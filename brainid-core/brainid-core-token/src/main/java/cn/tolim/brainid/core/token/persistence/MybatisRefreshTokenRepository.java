@@ -5,6 +5,7 @@ import java.util.List;
 import java.util.Optional;
 
 import cn.tolim.brainid.communal.core.error.ConflictException;
+import cn.tolim.brainid.communal.data.sql.SqlStateErrors;
 import cn.tolim.brainid.core.token.domain.RefreshToken;
 import cn.tolim.brainid.core.token.error.TokenErrorCodes;
 import cn.tolim.brainid.core.token.repository.NewRefreshToken;
@@ -36,7 +37,7 @@ public final class MybatisRefreshTokenRepository implements RefreshTokenReposito
         try {
             refreshTokens.insert(entity);
         } catch (DataIntegrityViolationException | PersistenceException e) {
-            if (SqlStates.isUniqueViolation(e)) {
+            if (SqlStateErrors.isUniqueViolation(e)) {
                 throw new ConflictException(TokenErrorCodes.TOKEN_DUPLICATE, "refresh token hash is already stored");
             }
             throw e;

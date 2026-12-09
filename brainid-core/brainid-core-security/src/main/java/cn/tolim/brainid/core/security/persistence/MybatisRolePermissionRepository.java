@@ -5,6 +5,7 @@ import java.util.Optional;
 
 import cn.tolim.brainid.communal.core.error.ConflictException;
 import cn.tolim.brainid.communal.core.error.NotFoundException;
+import cn.tolim.brainid.communal.data.sql.SqlStateErrors;
 import cn.tolim.brainid.core.security.error.SecurityErrorCodes;
 import cn.tolim.brainid.core.security.repository.RolePermissionRepository;
 import cn.tolim.brainid.core.security.role.Permission;
@@ -73,7 +74,7 @@ public final class MybatisRolePermissionRepository implements RolePermissionRepo
         } catch (DuplicateKeyException e) {
             throw roleCodeTaken(code);
         } catch (PersistenceException e) {
-            if (SqlStates.isUniqueViolation(e)) {
+            if (SqlStateErrors.isUniqueViolation(e)) {
                 throw roleCodeTaken(code);
             }
             throw e;
@@ -93,7 +94,7 @@ public final class MybatisRolePermissionRepository implements RolePermissionRepo
         } catch (DuplicateKeyException e) {
             throw permissionCodeTaken(code);
         } catch (PersistenceException e) {
-            if (SqlStates.isUniqueViolation(e)) {
+            if (SqlStateErrors.isUniqueViolation(e)) {
                 throw permissionCodeTaken(code);
             }
             throw e;
@@ -112,7 +113,7 @@ public final class MybatisRolePermissionRepository implements RolePermissionRepo
         } catch (DuplicateKeyException e) {
             throw roleAlreadyAssigned(accountId, roleId);
         } catch (PersistenceException e) {
-            if (SqlStates.isUniqueViolation(e)) {
+            if (SqlStateErrors.isUniqueViolation(e)) {
                 throw roleAlreadyAssigned(accountId, roleId);
             }
             throw e;
@@ -131,7 +132,7 @@ public final class MybatisRolePermissionRepository implements RolePermissionRepo
         } catch (DuplicateKeyException e) {
             throw permissionAlreadyGranted(roleId, permissionId);
         } catch (PersistenceException e) {
-            if (SqlStates.isUniqueViolation(e)) {
+            if (SqlStateErrors.isUniqueViolation(e)) {
                 throw permissionAlreadyGranted(roleId, permissionId);
             }
             throw e;
