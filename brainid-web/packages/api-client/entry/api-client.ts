@@ -3,22 +3,27 @@ import axios, { type AxiosInstance } from "axios";
 import QueryString from "qs";
 
 import {
+  AppsApi,
   AuthzCasApi,
   AuthzOauth20Api,
   AuthzOauth20ApprovalApi,
   DashboardApi,
   GroupsApi,
   IntegrationsApi,
+  LogsApi,
   MonitorApi,
   OAuth20TokenApi,
   Oauth20DeviceApi,
   OpenIDConnectApi,
+  OpenPlatformApi,
   OrganizationsApi,
   PasswordResetApi,
   SAML20Api,
   ScimApi,
   SessionsApi,
   UsersApi,
+  VerificationChannelsApi,
+  VerificationSecurityApi,
 } from "../src";
 
 export interface BrainIdAxiosOptions {
@@ -132,22 +137,27 @@ const defaultAxiosInstance = createBrainIdAxiosInstance();
 export function createApiClient(axiosInstance: AxiosInstance = defaultAxiosInstance) {
   const baseURL = axiosInstance.defaults.baseURL ?? "";
   return {
+    apps: new AppsApi(undefined, baseURL, axiosInstance),
     authzCas: new AuthzCasApi(undefined, baseURL, axiosInstance),
     authzOauth20: new AuthzOauth20Api(undefined, baseURL, axiosInstance),
     authzOauth20Approval: new AuthzOauth20ApprovalApi(undefined, baseURL, axiosInstance),
     dashboard: new DashboardApi(undefined, baseURL, axiosInstance),
     groups: new GroupsApi(undefined, baseURL, axiosInstance),
     integrations: new IntegrationsApi(undefined, baseURL, axiosInstance),
+    logs: new LogsApi(undefined, baseURL, axiosInstance),
     monitor: new MonitorApi(undefined, baseURL, axiosInstance),
     oAuth20Token: new OAuth20TokenApi(undefined, baseURL, axiosInstance),
     oauth20Device: new Oauth20DeviceApi(undefined, baseURL, axiosInstance),
     openIDConnect: new OpenIDConnectApi(undefined, baseURL, axiosInstance),
+    openPlatform: new OpenPlatformApi(undefined, baseURL, axiosInstance),
     organizations: new OrganizationsApi(undefined, baseURL, axiosInstance),
     passwordReset: new PasswordResetApi(undefined, baseURL, axiosInstance),
     sAML20: new SAML20Api(undefined, baseURL, axiosInstance),
     scim: new ScimApi(undefined, baseURL, axiosInstance),
     sessions: new SessionsApi(undefined, baseURL, axiosInstance),
     users: new UsersApi(undefined, baseURL, axiosInstance),
+    verificationChannels: new VerificationChannelsApi(undefined, baseURL, axiosInstance),
+    verificationSecurity: new VerificationSecurityApi(undefined, baseURL, axiosInstance),
   };
 }
 
