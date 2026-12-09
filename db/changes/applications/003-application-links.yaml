@@ -1,0 +1,49 @@
+databaseChangeLog:
+  - changeSet:
+      id: applications-003-application-links
+      author: brainid
+      changes:
+        - createTable:
+            tableName: brainid_application_links
+            columns:
+              - column:
+                  name: application_low_id
+                  type: bigint
+                  constraints:
+                    nullable: false
+              - column:
+                  name: application_high_id
+                  type: bigint
+                  constraints:
+                    nullable: false
+              - column:
+                  name: created_at
+                  type: timestamptz
+                  constraints:
+                    nullable: false
+        - addPrimaryKey:
+            tableName: brainid_application_links
+            columnNames: application_low_id, application_high_id
+            constraintName: pk_brainid_application_links
+        - sql:
+            sql: ALTER TABLE brainid_application_links ADD CONSTRAINT ck_brainid_application_links_order CHECK (application_low_id < application_high_id)
+        - createIndex:
+            tableName: brainid_application_links
+            indexName: idx_brainid_application_links_high_id
+            columns:
+              - column:
+                  name: application_high_id
+        - addForeignKeyConstraint:
+            baseTableName: brainid_application_links
+            baseColumnNames: application_low_id
+            referencedTableName: brainid_clients
+            referencedColumnNames: id
+            constraintName: fk_brainid_application_links_low
+            onDelete: CASCADE
+        - addForeignKeyConstraint:
+            baseTableName: brainid_application_links
+            baseColumnNames: application_high_id
+            referencedTableName: brainid_clients
+            referencedColumnNames: id
+            constraintName: fk_brainid_application_links_high
+            onDelete: CASCADE

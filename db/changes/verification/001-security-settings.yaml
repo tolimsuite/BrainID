@@ -1,0 +1,60 @@
+databaseChangeLog:
+  - changeSet:
+      id: verification-001-security-settings
+      author: brainid
+      changes:
+        - createTable:
+            tableName: brainid_verification_security_settings
+            columns:
+              - column:
+                  name: id
+                  type: bigint
+                  constraints:
+                    primaryKey: true
+                    nullable: false
+              - column:
+                  name: ip_daily_limit
+                  type: int
+                  constraints:
+                    nullable: false
+              - column:
+                  name: sms_daily_limit
+                  type: int
+                  constraints:
+                    nullable: false
+              - column:
+                  name: email_daily_limit
+                  type: int
+                  constraints:
+                    nullable: false
+              - column:
+                  name: send_interval_seconds
+                  type: int
+                  constraints:
+                    nullable: false
+              - column:
+                  name: code_ttl_seconds
+                  type: int
+                  constraints:
+                    nullable: false
+              - column:
+                  name: max_attempts
+                  type: int
+                  constraints:
+                    nullable: false
+              - column:
+                  name: version
+                  type: integer
+                  defaultValueNumeric: 0
+                  constraints:
+                    nullable: false
+              - column:
+                  name: created_at
+                  type: timestamptz
+                  constraints:
+                    nullable: false
+              - column:
+                  name: updated_at
+                  type: timestamptz
+                  constraints:
+                    nullable: false

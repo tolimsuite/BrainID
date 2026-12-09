@@ -1,0 +1,79 @@
+databaseChangeLog:
+  - changeSet:
+      id: logs-001-sync-logs
+      author: brainid
+      changes:
+        - createTable:
+            tableName: brainid_sync_logs
+            columns:
+              - column:
+                  name: id
+                  type: bigint
+                  constraints:
+                    primaryKey: true
+                    nullable: false
+              - column:
+                  name: occurred_at
+                  type: timestamptz
+                  constraints:
+                    nullable: false
+              - column:
+                  name: provider
+                  type: varchar(32)
+                  constraints:
+                    nullable: false
+              - column:
+                  name: trigger_type
+                  type: varchar(32)
+                  constraints:
+                    nullable: false
+              - column:
+                  name: status
+                  type: varchar(16)
+                  constraints:
+                    nullable: false
+              - column:
+                  name: scanned
+                  type: int
+                  constraints:
+                    nullable: false
+                    defaultValueNumeric: 0
+              - column:
+                  name: provisioned
+                  type: int
+                  constraints:
+                    nullable: false
+                    defaultValueNumeric: 0
+              - column:
+                  name: skipped
+                  type: int
+                  constraints:
+                    nullable: false
+                    defaultValueNumeric: 0
+              - column:
+                  name: failed
+                  type: int
+                  constraints:
+                    nullable: false
+                    defaultValueNumeric: 0
+              - column:
+                  name: duration_ms
+                  type: bigint
+                  constraints:
+                    nullable: false
+                    defaultValueNumeric: 0
+              - column:
+                  name: message
+                  type: text
+        - createIndex:
+            tableName: brainid_sync_logs
+            indexName: idx_brainid_sync_logs_occurred_at
+            columns:
+              - column:
+                  name: occurred_at
+        - createIndex:
+            tableName: brainid_sync_logs
+            indexName: idx_brainid_sync_logs_provider
+            columns:
+              - column:
+                  name: provider
