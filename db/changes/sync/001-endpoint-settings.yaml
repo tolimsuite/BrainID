@@ -1,0 +1,58 @@
+databaseChangeLog:
+  - changeSet:
+      id: sync-001-endpoint-settings
+      author: brainid
+      changes:
+        - createTable:
+            tableName: brainid_sync_endpoint_settings
+            columns:
+              - column:
+                  name: direction
+                  type: varchar(16)
+                  constraints:
+                    primaryKey: true
+                    nullable: false
+              - column:
+                  name: enabled
+                  type: boolean
+                  constraints:
+                    nullable: false
+              - column:
+                  name: allowed_ips
+                  type: jsonb
+              - column:
+                  name: async_urls
+                  type: jsonb
+              - column:
+                  name: sync_url
+                  type: text
+              - column:
+                  name: payload_crypto_enabled
+                  type: boolean
+                  constraints:
+                    nullable: false
+              - column:
+                  name: sm4_key_sealed
+                  type: text
+              - column:
+                  name: sign_key_sealed
+                  type: text
+              - column:
+                  name: time_skew_seconds
+                  type: int
+              - column:
+                  name: version
+                  type: integer
+                  defaultValueNumeric: 0
+                  constraints:
+                    nullable: false
+              - column:
+                  name: created_at
+                  type: timestamptz
+                  constraints:
+                    nullable: false
+              - column:
+                  name: updated_at
+                  type: timestamptz
+                  constraints:
+                    nullable: false

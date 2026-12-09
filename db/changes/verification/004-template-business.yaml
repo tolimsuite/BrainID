@@ -1,0 +1,40 @@
+databaseChangeLog:
+  - changeSet:
+      id: verification-004-template-business
+      author: brainid
+      changes:
+        - dropTable:
+            tableName: brainid_verification_message_templates
+        - createTable:
+            tableName: brainid_verification_message_templates
+            columns:
+              - column:
+                  name: business
+                  type: varchar(32)
+                  constraints:
+                    primaryKey: true
+                    nullable: false
+              - column:
+                  name: subject
+                  type: text
+              - column:
+                  name: body
+                  type: text
+                  constraints:
+                    nullable: false
+              - column:
+                  name: version
+                  type: integer
+                  defaultValueNumeric: 0
+                  constraints:
+                    nullable: false
+              - column:
+                  name: created_at
+                  type: timestamptz
+                  constraints:
+                    nullable: false
+              - column:
+                  name: updated_at
+                  type: timestamptz
+                  constraints:
+                    nullable: false
