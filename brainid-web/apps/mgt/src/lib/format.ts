@@ -1,4 +1,8 @@
+import { formatBytes } from "@brainid/share-utils";
+
 import { i18n } from "../i18n";
+
+export { formatBytes };
 
 const API_PATH_PREFIX = /^\/apis\/brainid\.tolim\.cn\/[^/]+/;
 
@@ -8,17 +12,6 @@ export function shortPath(path: string): string {
 
 export function toNumber(value?: string | null): number {
   return value ? Number(value) : 0;
-}
-
-export function formatBytes(bytes: number, digits = 1): string {
-  const units = ["B", "KB", "MB", "GB", "TB"];
-  let value = Math.max(bytes, 0);
-  let index = 0;
-  while (value >= 1024 && index < units.length - 1) {
-    value /= 1024;
-    index += 1;
-  }
-  return `${value.toFixed(index === 0 ? 0 : digits)} ${units[index]}`;
 }
 
 export function formatRate(bytesPerSecond: number): string {

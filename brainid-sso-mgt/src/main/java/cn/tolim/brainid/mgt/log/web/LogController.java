@@ -34,7 +34,7 @@ public final class LogController {
     }
 
     @GetMapping("/audit")
-    public AuditLogPageResponse audit(
+    public PageResult<AuditLogItem> audit(
             @RequestParam("category") String category,
             @RequestParam(name = "keyword", required = false) String keyword,
             @RequestParam(name = "outcome", required = false) String outcome,
@@ -45,8 +45,7 @@ public final class LogController {
             @RequestParam(name = "page", defaultValue = "1") int page,
             @RequestParam(name = "size", defaultValue = "20") int size) {
         access.requireLoginId();
-        PageResult<AuditLogItem> result = auditLogs.search(category, keyword, outcome, from, to, page, size);
-        return new AuditLogPageResponse(result.items(), result.page(), result.size(), result.total());
+        return auditLogs.search(category, keyword, outcome, from, to, page, size);
     }
 
     @GetMapping("/audit/export")
@@ -64,7 +63,7 @@ public final class LogController {
     }
 
     @GetMapping("/sync")
-    public SyncLogPageResponse sync(
+    public PageResult<SyncLogItem> sync(
             @RequestParam(name = "provider", required = false) String provider,
             @RequestParam(name = "status", required = false) String status,
             @RequestParam(name = "from", required = false)
@@ -74,8 +73,7 @@ public final class LogController {
             @RequestParam(name = "page", defaultValue = "1") int page,
             @RequestParam(name = "size", defaultValue = "20") int size) {
         access.requireLoginId();
-        PageResult<SyncLogItem> result = syncLogs.search(provider, status, from, to, page, size);
-        return new SyncLogPageResponse(result.items(), result.page(), result.size(), result.total());
+        return syncLogs.search(provider, status, from, to, page, size);
     }
 
     @GetMapping("/sync/export")

@@ -10,6 +10,7 @@ import java.util.List;
 
 import cn.tolim.brainid.communal.core.contract.ApiVersion;
 import cn.tolim.brainid.core.security.access.SecurityAccess;
+import cn.tolim.brainid.mgt.common.web.LongIdsRequest;
 import cn.tolim.brainid.mgt.usergroup.service.UserGroupFilter;
 import cn.tolim.brainid.mgt.usergroup.service.UserGroupService;
 import jakarta.servlet.http.HttpServletResponse;
@@ -78,7 +79,7 @@ public final class UserGroupController {
     }
 
     @PostMapping("/batch-delete")
-    public UserGroupDeleteResult batchDelete(@Valid @RequestBody UserGroupIdsRequest request) {
+    public UserGroupDeleteResult batchDelete(@Valid @RequestBody LongIdsRequest request) {
         access.requireLoginId();
         return groups.delete(request.ids());
     }
@@ -92,7 +93,7 @@ public final class UserGroupController {
 
     @PostMapping("/logout-sessions")
     public UserGroupSessionsLogoutResult logoutSessions(
-            @Valid @RequestBody UserGroupIdsRequest request) {
+            @Valid @RequestBody LongIdsRequest request) {
         access.requireLoginId();
         return groups.logoutSessions(request.ids());
     }

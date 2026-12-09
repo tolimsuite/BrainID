@@ -7,6 +7,7 @@ import java.time.format.DateTimeFormatter;
 
 import cn.tolim.brainid.communal.core.page.PageResult;
 import cn.tolim.brainid.core.security.access.SecurityAccess;
+import cn.tolim.brainid.mgt.common.web.StringIdsRequest;
 import cn.tolim.brainid.mgt.verification.service.VerificationRecordService;
 import cn.tolim.brainid.mgt.verification.service.VerificationTemplateService;
 import jakarta.servlet.http.HttpServletResponse;
@@ -39,7 +40,7 @@ public final class VerificationRecordsController {
     }
 
     @GetMapping("/records")
-    public VerificationRecordPageResponse records(
+    public PageResult<VerificationRecordItem> records(
             @RequestParam(name = "id", required = false) String id,
             @RequestParam(name = "requestIp", required = false) String requestIp,
             @RequestParam(name = "recipient", required = false) String recipient,
@@ -51,15 +52,12 @@ public final class VerificationRecordsController {
             @RequestParam(name = "page", defaultValue = "1") int page,
             @RequestParam(name = "size", defaultValue = "20") int size) {
         access.requireLoginId();
-        PageResult<VerificationRecordItem> result = records.search(
-                id, requestIp, recipient, code, channel, status, business, sort, page, size);
-        return new VerificationRecordPageResponse(
-                result.items(), result.page(), result.size(), result.total());
+        return records.search(id, requestIp, recipient, code, channel, status, business, sort, page, size);
     }
 
     @PostMapping("/records/delete")
     public VerificationRecordDeleteResult deleteRecords(
-            @RequestBody VerificationRecordIdsRequest request) {
+            @RequestBody StringIdsRequest request) {
         access.requireLoginId();
         return new VerificationRecordDeleteResult(records.delete(request.ids()));
     }

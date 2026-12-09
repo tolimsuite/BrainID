@@ -9,9 +9,11 @@ import java.time.format.DateTimeFormatter;
 import java.util.List;
 
 import cn.tolim.brainid.communal.core.contract.ApiVersion;
+import cn.tolim.brainid.communal.core.page.PageResult;
 import cn.tolim.brainid.core.security.access.SecurityAccess;
 import cn.tolim.brainid.mgt.application.service.ApplicationAdminService;
 import cn.tolim.brainid.mgt.application.service.ApplicationAdminService.ApplicationListQuery;
+import cn.tolim.brainid.mgt.common.web.LongIdsRequest;
 import jakarta.servlet.http.HttpServletResponse;
 import jakarta.validation.Valid;
 import org.springframework.http.ContentDisposition;
@@ -40,7 +42,7 @@ public final class ApplicationController {
     }
 
     @GetMapping
-    public ApplicationPageResponse list(
+    public PageResult<ApplicationNode> list(
             @RequestParam(name = "id", required = false) String id,
             @RequestParam(name = "clientId", required = false) String clientId,
             @RequestParam(name = "name", required = false) String name,
@@ -94,7 +96,7 @@ public final class ApplicationController {
     }
 
     @PostMapping("/batch-delete")
-    public ApplicationDeleteResult batchDelete(@Valid @RequestBody ApplicationIdsRequest request) {
+    public ApplicationDeleteResult batchDelete(@Valid @RequestBody LongIdsRequest request) {
         access.requireLoginId();
         return applications.delete(request.ids());
     }

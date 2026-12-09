@@ -17,6 +17,7 @@ import cn.tolim.brainid.communal.core.page.PageResult;
 import cn.tolim.brainid.communal.core.text.Texts;
 import cn.tolim.brainid.communal.web.error.WebErrorCodes;
 import cn.tolim.brainid.core.security.access.SecurityAccess;
+import cn.tolim.brainid.mgt.common.web.StringIdsRequest;
 import cn.tolim.brainid.mgt.monitor.service.ApiRequestLogService;
 import cn.tolim.brainid.mgt.monitor.service.HostMonitorService;
 import cn.tolim.brainid.mgt.monitor.service.RedisMonitorService;
@@ -147,7 +148,7 @@ public final class MonitorController {
     }
 
     @GetMapping("/api-request-logs")
-    public ApiRequestLogPageResponse apiRequestLogs(
+    public PageResult<ApiRequestLogItem> apiRequestLogs(
             @RequestParam(name = "requestId", required = false) String requestId,
             @RequestParam(name = "ip", required = false) String ip,
             @RequestParam(name = "path", required = false) String path,
@@ -165,15 +166,14 @@ public final class MonitorController {
             @RequestParam(name = "page", defaultValue = "1") int page,
             @RequestParam(name = "size", defaultValue = "20") int size) {
         access.requireLoginId();
-        PageResult<ApiRequestLogItem> result = apiRequests.search(
+        return apiRequests.search(
                 logQuery(requestId, ip, path, token, userId, adminId, from, to, status, statusMin, statusMax),
                 logSort(sort),
                 pageQuery(page, size));
-        return new ApiRequestLogPageResponse(result.items(), result.page(), result.size(), result.total());
     }
 
     @PostMapping("/api-request-logs/delete")
-    public ApiRequestDeleteResult deleteApiRequestLogs(@RequestBody ApiRequestLogIdsRequest request) {
+    public ApiRequestDeleteResult deleteApiRequestLogs(@RequestBody StringIdsRequest request) {
         access.requireLoginId();
         return new ApiRequestDeleteResult(apiRequests.deleteByIds(logIds(request.ids())));
     }

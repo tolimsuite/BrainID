@@ -9,6 +9,7 @@ import java.time.format.DateTimeFormatter;
 
 import cn.tolim.brainid.communal.core.contract.ApiVersion;
 import cn.tolim.brainid.core.security.access.SecurityAccess;
+import cn.tolim.brainid.mgt.common.web.LongIdsRequest;
 import cn.tolim.brainid.mgt.organization.service.OrganizationFilter;
 import cn.tolim.brainid.mgt.organization.service.OrganizationService;
 import jakarta.servlet.http.HttpServletResponse;
@@ -72,7 +73,7 @@ public final class OrganizationController {
     }
 
     @PostMapping("/batch-delete")
-    public OrganizationDeleteResult batchDelete(@Valid @RequestBody OrganizationIdsRequest request) {
+    public OrganizationDeleteResult batchDelete(@Valid @RequestBody LongIdsRequest request) {
         access.requireLoginId();
         return organizations.batchDelete(request.ids());
     }
@@ -86,7 +87,7 @@ public final class OrganizationController {
 
     @PostMapping("/logout-sessions")
     public OrganizationSessionsLogoutResult logoutSessions(
-            @Valid @RequestBody OrganizationIdsRequest request) {
+            @Valid @RequestBody LongIdsRequest request) {
         access.requireLoginId();
         return organizations.logoutSessions(request.ids());
     }
