@@ -33,6 +33,7 @@ dependencies {
     compileOnly libs.lombok
     annotationProcessor platform(libs.spring.boot.dependencies)
     annotationProcessor libs.lombok
+    runtimeOnly libs.postgresql
 
     testImplementation libs.spring.boot.starter.test
     testImplementation libs.junit.jupiter
