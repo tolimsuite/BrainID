@@ -6,6 +6,7 @@ import java.util.List;
 
 import org.apache.ibatis.annotations.Arg;
 import org.apache.ibatis.annotations.ConstructorArgs;
+import org.apache.ibatis.annotations.Delete;
 import org.apache.ibatis.annotations.Mapper;
 import org.apache.ibatis.annotations.Param;
 import org.apache.ibatis.annotations.Select;
@@ -41,7 +42,8 @@ public interface UserAdminMapper {
                      WHERE e.event_code = 'LOGIN_SUCCEEDED' AND e.target_type = 'account'
                        AND e.target_id = a.id::text) AS last_login_at
             FROM brainid_accounts a
-            WHERE a.deleted = false
+            WHERE 1 = 1
+            <if test="deleted != null"> AND a.deleted = #{deleted} </if>
             <if test="id != null"> AND a.id = #{id} </if>
             <if test="name != null">
               AND (lower(a.display_name) LIKE lower(concat('%', #{name}, '%'))
@@ -104,6 +106,7 @@ public interface UserAdminMapper {
             @Param("organizationId") Long organizationId,
             @Param("includeDescendants") boolean includeDescendants,
             @Param("unassigned") boolean unassigned,
+            @Param("deleted") Boolean deleted,
             @Param("sort") String sort,
             @Param("limit") int limit,
             @Param("offset") int offset);
@@ -118,7 +121,8 @@ public interface UserAdminMapper {
             )
             SELECT count(*)
             FROM brainid_accounts a
-            WHERE a.deleted = false
+            WHERE 1 = 1
+            <if test="deleted != null"> AND a.deleted = #{deleted} </if>
             <if test="id != null"> AND a.id = #{id} </if>
             <if test="name != null">
               AND (lower(a.display_name) LIKE lower(concat('%', #{name}, '%'))
@@ -161,7 +165,8 @@ public interface UserAdminMapper {
             @Param("source") String source,
             @Param("organizationId") Long organizationId,
             @Param("includeDescendants") boolean includeDescendants,
-            @Param("unassigned") boolean unassigned);
+            @Param("unassigned") boolean unassigned,
+            @Param("deleted") Boolean deleted);
 
     @Select("""
             <script>
@@ -218,6 +223,16 @@ public interface UserAdminMapper {
 
     @Select("SELECT id FROM brainid_accounts WHERE deleted = false")
     List<Long> findActiveAccountIds();
+
+    @Update("""
+            UPDATE brainid_accounts
+            SET deleted = false, status = 'active', updated_at = now()
+            WHERE id = #{id} AND deleted = true
+            """)
+    int restoreDeleted(@Param("id") long id);
+
+    @Delete("DELETE FROM brainid_accounts WHERE id = #{id} AND deleted = true")
+    int purgeDeleted(@Param("id") long id);
 
     record UserAccountRow(
             Long id,

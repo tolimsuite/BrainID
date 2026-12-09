@@ -87,9 +87,17 @@ public final class UserAdminService {
     }
 
     public UserPageResponse list(UserListQuery query) {
+        return page(query, false);
+    }
+
+    public UserPageResponse recycleList(UserListQuery query) {
+        return page(query, true);
+    }
+
+    private UserPageResponse page(UserListQuery query, boolean deleted) {
         ValidatedQuery validated = validate(query);
         int offset = (validated.page() - 1) * validated.size();
-        List<UserAccountRow> rows = search(validated, validated.size(), offset);
+        List<UserAccountRow> rows = search(validated, validated.size(), offset, deleted);
         long total = users.countUsers(
                 validated.id(),
                 validated.name(),
@@ -99,7 +107,8 @@ public final class UserAdminService {
                 validated.source(),
                 validated.organizationId(),
                 validated.includeDescendants(),
-                validated.unassigned());
+                validated.unassigned(),
+                deleted);
         Map<Long, List<String>> organizationNames = organizationNames(rows);
         return new UserPageResponse(
                 total,
@@ -194,8 +203,16 @@ public final class UserAdminService {
     }
 
     public void writeCsv(UserListQuery query, Writer writer) throws IOException {
+        writeCsv(query, false, writer);
+    }
+
+    public void writeRecycleCsv(UserListQuery query, Writer writer) throws IOException {
+        writeCsv(query, true, writer);
+    }
+
+    private void writeCsv(UserListQuery query, boolean deleted, Writer writer) throws IOException {
         ValidatedQuery validated = validate(query);
-        List<UserAccountRow> rows = search(validated, EXPORT_LIMIT, 0);
+        List<UserAccountRow> rows = search(validated, EXPORT_LIMIT, 0, deleted);
         Map<Long, List<String>> organizationNames = organizationNames(rows);
         writer.write("用户ID,登录名,用户名称,账号来源,手机号码,用户邮箱,所属组织,状态,创建时间,最近登录,登录次数\n");
         for (UserAccountRow row : rows) {
@@ -215,6 +232,28 @@ public final class UserAdminService {
         }
     }
 
+    public UserDeleteResult restore(List<Long> ids) {
+        long restored = 0;
+        for (Long id : ids.stream().distinct().toList()) {
+            restored += users.restoreDeleted(id);
+        }
+        audit.record("USER_RESTORED", AuditOutcome.SUCCESS, TARGET_TYPE,
+                ids.stream().map(String::valueOf).collect(Collectors.joining(",")),
+                Map.of("requested", (long) ids.size(), "restored", restored));
+        return new UserDeleteResult(restored);
+    }
+
+    public UserDeleteResult purge(List<Long> ids) {
+        long purged = 0;
+        for (Long id : ids.stream().distinct().toList()) {
+            purged += users.purgeDeleted(id);
+        }
+        audit.record("USER_PURGED", AuditOutcome.SUCCESS, TARGET_TYPE,
+                ids.stream().map(String::valueOf).collect(Collectors.joining(",")),
+                Map.of("requested", (long) ids.size(), "purged", purged));
+        return new UserDeleteResult(purged);
+    }
+
     private UserSummary summaryById(long id) {
         UserAccountRow row = requireRow(id);
         return toSummary(row, organizationNames(List.of(row)));
@@ -222,14 +261,15 @@ public final class UserAdminService {
 
     private UserAccountRow requireRow(long id) {
         List<UserAccountRow> rows = users.searchUsers(
-                id, null, null, null, null, null, null, false, false, "recent_created", 1, 0);
+                id, null, null, null, null, null, null, false, false, null, "recent_created", 1, 0);
         if (rows.isEmpty()) {
             throw new NotFoundException("USER_NOT_FOUND", "user not found: " + id);
         }
         return rows.getFirst();
     }
 
-    private List<UserAccountRow> search(ValidatedQuery query, int limit, int offset) {
+    private List<UserAccountRow> search(
+            ValidatedQuery query, int limit, int offset, boolean deleted) {
         return users.searchUsers(
                 query.id(),
                 query.name(),
@@ -240,6 +280,7 @@ public final class UserAdminService {
                 query.organizationId(),
                 query.includeDescendants(),
                 query.unassigned(),
+                deleted,
                 query.sort(),
                 limit,
                 offset);
@@ -388,6 +429,9 @@ public final class UserAdminService {
 
     private static String cell(String value) {
         String text = value == null ? "" : value;
+        if (!text.isEmpty() && "=+-@\t\r".indexOf(text.charAt(0)) >= 0) {
+            text = "'" + text;
+        }
         if (text.contains(",") || text.contains("\"") || text.contains("\n") || text.contains("\r")) {
             return '"' + text.replace("\"", "\"\"") + '"';
         }

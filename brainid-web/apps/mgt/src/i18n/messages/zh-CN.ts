@@ -705,6 +705,98 @@ export const zhCN = {
         previewOrder: "图标展示顺序调整："
       }
     },
+    userGroups: {
+      title: "用户组（{count}个）",
+      filters: {
+        name: "组名称",
+        namePlaceholder: "请输入组名称",
+        code: "组编码",
+        codePlaceholder: "请输入组编码",
+        status: "组状态",
+        statusAll: "不限",
+        statusNormal: "正常",
+        statusDisabled: "停用",
+        search: "查询"
+      },
+      actions: {
+        add: "添加",
+        export: "导出",
+        batchDelete: "批量删除",
+        batchLogout: "批量注销登录",
+        reset: "重置"
+      },
+      table: {
+        drag: "拖拽排序",
+        name: "组名称",
+        code: "组编码",
+        status: "状态",
+        memberCount: "用户数",
+        actions: "操作",
+        detail: "详细",
+        edit: "修改",
+        delete: "删除",
+        empty: "暂无用户组",
+        loading: "正在加载用户组…",
+        loadFailed: "用户组加载失败，请稍后重试。",
+        retry: "重试",
+        people: "{count} 人",
+        selectAll: "全选用户组"
+      },
+      detail: {
+        title: "用户组详情",
+        name: "组名称",
+        code: "组编码",
+        status: "状态",
+        memberCount: "用户数",
+        createdAt: "创建时间",
+        updatedAt: "更新时间",
+        members: "组成员",
+        loginName: "登录名",
+        displayName: "用户名称",
+        noMembers: "暂无组成员",
+        close: "关闭",
+        loadFailed: "用户组详情加载失败，请稍后重试。"
+      },
+      form: {
+        createTitle: "添加用户组",
+        editTitle: "修改用户组",
+        name: "组名称",
+        namePlaceholder: "请输入组名称",
+        code: "组编码",
+        codePlaceholder: "请输入组编码",
+        status: "组状态",
+        save: "保存",
+        saving: "保存中…",
+        cancel: "取消",
+        created: "用户组已创建",
+        updated: "用户组已更新",
+        failed: "保存失败，请稍后重试。",
+        nameRequired: "请输入组名称",
+        codeRequired: "请输入组编码",
+        invalidCode: "组编码需为 1-64 位字母、数字、_ 或 -"
+      },
+      confirm: {
+        deleteTitle: "删除用户组",
+        deleteMessage: "确定删除「{name}」吗？该操作不可恢复。",
+        batchDeleteTitle: "批量删除用户组",
+        batchDeleteMessage: "确定删除选中的 {count} 个用户组吗？该操作不可恢复。",
+        logoutTitle: "批量注销登录",
+        logoutMessage: "确定注销选中用户组内所有成员的登录状态吗？",
+        confirm: "确定删除",
+        logoutConfirm: "确定注销",
+        cancel: "取消"
+      },
+      messages: {
+        deleted: "用户组已删除",
+        deleteFailed: "删除失败，请稍后重试。",
+        exported: "导出成功",
+        exportFailed: "导出失败，请稍后重试。",
+        reorderFailed: "排序保存失败，请稍后重试。",
+        logoutDone: "已注销 {count} 个账号的登录状态",
+        logoutFailed: "注销登录失败，请稍后重试。",
+        selectRequired: "请先选择用户组"
+      }
+    },
     users: {
       title: "用户列表",
       filters: {
@@ -772,6 +864,35 @@ export const zhCN = {
         unbound: "未绑定",
         noOrganizations: "无",
         selectAll: "全选用户"
+      },
+      recycle: {
+        title: "用户回收站",
+        actions: {
+          batchRestore: "批量恢复",
+          batchPurge: "批量彻底删除"
+        },
+        table: {
+          restore: "恢复",
+          purge: "彻底删除"
+        },
+        confirm: {
+          restoreTitle: "恢复用户",
+          restoreMessage: "确定恢复用户「{name}」吗？恢复后账号状态为正常。",
+          batchRestoreTitle: "批量恢复用户",
+          batchRestoreMessage: "确定恢复选中的 {count} 个用户吗？",
+          purgeTitle: "彻底删除用户",
+          purgeMessage: "确定彻底删除用户「{name}」吗？该操作不可恢复。",
+          batchPurgeTitle: "批量彻底删除用户",
+          batchPurgeMessage: "确定彻底删除选中的 {count} 个用户吗？该操作不可恢复。",
+          confirm: "确定",
+          cancel: "取消"
+        },
+        messages: {
+          restored: "用户已恢复",
+          restoreFailed: "恢复失败，请稍后重试。",
+          purged: "用户已彻底删除",
+          purgeFailed: "彻底删除失败，请稍后重试。"
+        }
       },
       detail: {
         title: "用户详情",

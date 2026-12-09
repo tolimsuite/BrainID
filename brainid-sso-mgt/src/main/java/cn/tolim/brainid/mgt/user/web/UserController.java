@@ -57,6 +57,24 @@ public final class UserController {
                 id, name, phone, email, status, source, organizationId, departmentScope, sort, page, size));
     }
 
+    @GetMapping("/recycle-bin")
+    public UserPageResponse recycleBin(
+            @RequestParam(name = "id", required = false) String id,
+            @RequestParam(name = "name", required = false) String name,
+            @RequestParam(name = "phone", required = false) String phone,
+            @RequestParam(name = "email", required = false) String email,
+            @RequestParam(name = "status", required = false) String status,
+            @RequestParam(name = "source", required = false) String source,
+            @RequestParam(name = "organizationId", required = false) String organizationId,
+            @RequestParam(name = "departmentScope", required = false) String departmentScope,
+            @RequestParam(name = "sort", required = false) String sort,
+            @RequestParam(name = "page", required = false) Integer page,
+            @RequestParam(name = "size", required = false) Integer size) {
+        access.requireLoginId();
+        return users.recycleList(new UserListQuery(
+                id, name, phone, email, status, source, organizationId, departmentScope, sort, page, size));
+    }
+
     @GetMapping("/{id}")
     public UserDetail detail(@PathVariable("id") long id) {
         access.requireLoginId();
@@ -113,6 +131,30 @@ public final class UserController {
         return users.logoutAll();
     }
 
+    @PostMapping("/{id}/restore")
+    public UserDeleteResult restore(@PathVariable("id") long id) {
+        access.requireLoginId();
+        return users.restore(List.of(id));
+    }
+
+    @PostMapping("/batch-restore")
+    public UserDeleteResult batchRestore(@Valid @RequestBody UserIdsRequest request) {
+        access.requireLoginId();
+        return users.restore(request.ids());
+    }
+
+    @PostMapping("/{id}/purge")
+    public UserDeleteResult purge(@PathVariable("id") long id) {
+        access.requireLoginId();
+        return users.purge(List.of(id));
+    }
+
+    @PostMapping("/batch-purge")
+    public UserDeleteResult batchPurge(@Valid @RequestBody UserIdsRequest request) {
+        access.requireLoginId();
+        return users.purge(request.ids());
+    }
+
     @GetMapping("/export")
     public void export(
             @RequestParam(name = "id", required = false) String id,
@@ -135,6 +177,33 @@ public final class UserController {
                 .build()
                 .toString());
         users.writeCsv(
+                new UserListQuery(id, name, phone, email, status, source, organizationId,
+                        departmentScope, sort, null, null),
+                response.getWriter());
+    }
+
+    @GetMapping("/recycle-bin/export")
+    public void exportRecycleBin(
+            @RequestParam(name = "id", required = false) String id,
+            @RequestParam(name = "name", required = false) String name,
+            @RequestParam(name = "phone", required = false) String phone,
+            @RequestParam(name = "email", required = false) String email,
+            @RequestParam(name = "status", required = false) String status,
+            @RequestParam(name = "source", required = false) String source,
+            @RequestParam(name = "organizationId", required = false) String organizationId,
+            @RequestParam(name = "departmentScope", required = false) String departmentScope,
+            @RequestParam(name = "sort", required = false) String sort,
+            HttpServletResponse response) throws IOException {
+        access.requireLoginId();
+        String filename = "recycle-bin-" + DateTimeFormatter.ofPattern("yyyyMMddHHmmss")
+                .withZone(ZoneId.systemDefault())
+                .format(Instant.now()) + ".csv";
+        response.setContentType("text/csv;charset=UTF-8");
+        response.setHeader(HttpHeaders.CONTENT_DISPOSITION, ContentDisposition.attachment()
+                .filename(filename, StandardCharsets.UTF_8)
+                .build()
+                .toString());
+        users.writeRecycleCsv(
                 new UserListQuery(id, name, phone, email, status, source, organizationId,
                         departmentScope, sort, null, null),
                 response.getWriter());

@@ -77,3 +77,6 @@ databaseChangeLog:
   - include:
       file: changes/users/001-account-source.yaml
       relativeToChangelogFile: true
+  - include:
+      file: changes/user-groups/001-groups.yaml
+      relativeToChangelogFile: true

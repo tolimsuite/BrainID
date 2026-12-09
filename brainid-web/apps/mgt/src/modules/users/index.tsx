@@ -1,6 +1,6 @@
 import type { UserSummary } from "@brainid/api-client";
 import { Button, toast } from "@brainid/share-ui";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 
 import { MgtPage } from "../../components/mgt-page";
 import { Pagination } from "../../components/pagination";
@@ -50,6 +50,13 @@ export function UsersPage() {
 
   const { items, loading, error, total, reload } = useUserList(filters, page, size);
   const { tree } = useOrganizationTree();
+
+  useEffect(() => {
+    const pages = Math.max(1, Math.ceil(total / size));
+    if (page > pages) {
+      setPage(pages);
+    }
+  }, [total, size, page]);
 
   const allSelected = items.length > 0 && items.every((user) => selected.has(user.id));
   const someSelected = !allSelected && items.some((user) => selected.has(user.id));
@@ -227,9 +234,10 @@ export function UsersPage() {
               </Button>
             </div>
           ) : (
-            <>
+            <div className="overflow-hidden rounded-xl border border-border bg-card">
               <UserTable
                 allSelected={allSelected}
+                bare
                 items={items}
                 loading={loading}
                 selected={selected}
@@ -254,7 +262,7 @@ export function UsersPage() {
                   setPage(1);
                 }}
               />
-            </>
+            </div>
           )}
         </div>
       </div>

@@ -18,6 +18,7 @@ export * from './api/authz-cas-api';
 export * from './api/authz-oauth20-api';
 export * from './api/authz-oauth20-approval-api';
 export * from './api/dashboard-api';
+export * from './api/groups-api';
 export * from './api/integrations-api';
 export * from './api/monitor-api';
 export * from './api/oauth20-token-api';

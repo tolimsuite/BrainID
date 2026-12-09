@@ -23,7 +23,9 @@ import { Route as mgtMonitorHostsRouteImport } from './routes/(mgt)/monitor/host
 import { Route as mgtMonitorRedisRouteImport } from './routes/(mgt)/monitor/redis'
 import { Route as mgtMonitorRedisKeysRouteImport } from './routes/(mgt)/monitor/redis-keys'
 import { Route as mgtOrganizationsIndexRouteImport } from './routes/(mgt)/organizations/index'
+import { Route as mgtUserGroupsIndexRouteImport } from './routes/(mgt)/user-groups/index'
 import { Route as mgtUsersIndexRouteImport } from './routes/(mgt)/users/index'
+import { Route as mgtUsersRecycleBinRouteImport } from './routes/(mgt)/users/recycle-bin'
 
 const authRouteRoute = authRouteRouteImport.update({
   id: '/(auth)',
@@ -95,9 +97,19 @@ const mgtOrganizationsIndexRoute = mgtOrganizationsIndexRouteImport.update({
   path: '/organizations/',
   getParentRoute: () => mgtRouteRoute,
 } as any)
+const mgtUserGroupsIndexRoute = mgtUserGroupsIndexRouteImport.update({
+  id: '/user-groups/',
+  path: '/user-groups/',
+  getParentRoute: () => mgtRouteRoute,
+} as any)
 const mgtUsersIndexRoute = mgtUsersIndexRouteImport.update({
   id: '/users/',
   path: '/users/',
+  getParentRoute: () => mgtRouteRoute,
+} as any)
+const mgtUsersRecycleBinRoute = mgtUsersRecycleBinRouteImport.update({
+  id: '/users/recycle-bin',
+  path: '/users/recycle-bin',
   getParentRoute: () => mgtRouteRoute,
 } as any)
 
@@ -113,7 +125,9 @@ export interface FileRoutesByFullPath {
   '/monitor/hosts': typeof mgtMonitorHostsRoute
   '/monitor/redis': typeof mgtMonitorRedisRoute
   '/monitor/redis-keys': typeof mgtMonitorRedisKeysRoute
+  '/users/recycle-bin': typeof mgtUsersRecycleBinRoute
   '/organizations/': typeof mgtOrganizationsIndexRoute
+  '/user-groups/': typeof mgtUserGroupsIndexRoute
   '/users/': typeof mgtUsersIndexRoute
 }
 export interface FileRoutesByTo {
@@ -128,7 +142,9 @@ export interface FileRoutesByTo {
   '/monitor/hosts': typeof mgtMonitorHostsRoute
   '/monitor/redis': typeof mgtMonitorRedisRoute
   '/monitor/redis-keys': typeof mgtMonitorRedisKeysRoute
+  '/users/recycle-bin': typeof mgtUsersRecycleBinRoute
   '/organizations': typeof mgtOrganizationsIndexRoute
+  '/user-groups': typeof mgtUserGroupsIndexRoute
   '/users': typeof mgtUsersIndexRoute
 }
 export interface FileRoutesById {
@@ -146,7 +162,9 @@ export interface FileRoutesById {
   '/(mgt)/monitor/hosts': typeof mgtMonitorHostsRoute
   '/(mgt)/monitor/redis': typeof mgtMonitorRedisRoute
   '/(mgt)/monitor/redis-keys': typeof mgtMonitorRedisKeysRoute
+  '/(mgt)/users/recycle-bin': typeof mgtUsersRecycleBinRoute
   '/(mgt)/organizations/': typeof mgtOrganizationsIndexRoute
+  '/(mgt)/user-groups/': typeof mgtUserGroupsIndexRoute
   '/(mgt)/users/': typeof mgtUsersIndexRoute
 }
 export interface FileRouteTypes {
@@ -163,7 +181,9 @@ export interface FileRouteTypes {
     | '/monitor/hosts'
     | '/monitor/redis'
     | '/monitor/redis-keys'
+    | '/users/recycle-bin'
     | '/organizations/'
+    | '/user-groups/'
     | '/users/'
   fileRoutesByTo: FileRoutesByTo
   to:
@@ -178,7 +198,9 @@ export interface FileRouteTypes {
     | '/monitor/hosts'
     | '/monitor/redis'
     | '/monitor/redis-keys'
+    | '/users/recycle-bin'
     | '/organizations'
+    | '/user-groups'
     | '/users'
   id:
     | '__root__'
@@ -195,7 +217,9 @@ export interface FileRouteTypes {
     | '/(mgt)/monitor/hosts'
     | '/(mgt)/monitor/redis'
     | '/(mgt)/monitor/redis-keys'
+    | '/(mgt)/users/recycle-bin'
     | '/(mgt)/organizations/'
+    | '/(mgt)/user-groups/'
     | '/(mgt)/users/'
   fileRoutesById: FileRoutesById
 }
@@ -304,11 +328,25 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof mgtOrganizationsIndexRouteImport
       parentRoute: typeof mgtRouteRoute
     }
+    '/(mgt)/user-groups/': {
+      id: '/(mgt)/user-groups/'
+      path: '/user-groups'
+      fullPath: '/user-groups/'
+      preLoaderRoute: typeof mgtUserGroupsIndexRouteImport
+      parentRoute: typeof mgtRouteRoute
+    }
     '/(mgt)/users/': {
       id: '/(mgt)/users/'
       path: '/users'
       fullPath: '/users/'
       preLoaderRoute: typeof mgtUsersIndexRouteImport
+      parentRoute: typeof mgtRouteRoute
+    }
+    '/(mgt)/users/recycle-bin': {
+      id: '/(mgt)/users/recycle-bin'
+      path: '/users/recycle-bin'
+      fullPath: '/users/recycle-bin'
+      preLoaderRoute: typeof mgtUsersRecycleBinRouteImport
       parentRoute: typeof mgtRouteRoute
     }
   }
@@ -338,7 +376,9 @@ interface mgtRouteRouteChildren {
   mgtMonitorHostsRoute: typeof mgtMonitorHostsRoute
   mgtMonitorRedisRoute: typeof mgtMonitorRedisRoute
   mgtMonitorRedisKeysRoute: typeof mgtMonitorRedisKeysRoute
+  mgtUsersRecycleBinRoute: typeof mgtUsersRecycleBinRoute
   mgtOrganizationsIndexRoute: typeof mgtOrganizationsIndexRoute
+  mgtUserGroupsIndexRoute: typeof mgtUserGroupsIndexRoute
   mgtUsersIndexRoute: typeof mgtUsersIndexRoute
 }
 
@@ -352,7 +392,9 @@ const mgtRouteRouteChildren: mgtRouteRouteChildren = {
   mgtMonitorHostsRoute: mgtMonitorHostsRoute,
   mgtMonitorRedisRoute: mgtMonitorRedisRoute,
   mgtMonitorRedisKeysRoute: mgtMonitorRedisKeysRoute,
+  mgtUsersRecycleBinRoute: mgtUsersRecycleBinRoute,
   mgtOrganizationsIndexRoute: mgtOrganizationsIndexRoute,
+  mgtUserGroupsIndexRoute: mgtUserGroupsIndexRoute,
   mgtUsersIndexRoute: mgtUsersIndexRoute,
 }
 
