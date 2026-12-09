@@ -1,9 +1,7 @@
 import { Link } from "@tanstack/react-router";
-import { Button, Input } from "@brainid/share-ui";
+import { Button, Input, PasswordInput, TextTabButton } from "@brainid/share-ui";
 import { useId } from "react";
 
-import { PasswordInput } from "../../../components/password-input";
-import { TextTabButton } from "../../../components/text-tab-button";
 import { i18n } from "../../../i18n";
 import type { PasswordResetControls } from "../hooks/use-password-reset";
 

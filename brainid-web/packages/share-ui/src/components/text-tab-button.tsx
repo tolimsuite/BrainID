@@ -1,4 +1,4 @@
-import { cn } from "@brainid/share-ui";
+import { cn } from "../lib/utils";
 import type { ReactNode } from "react";
 
 interface TextTabButtonProps {
