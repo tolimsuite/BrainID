@@ -28,13 +28,13 @@
             </column>
             <column name="avatar_" type="VARCHAR(255)"/>
             <column name="status_" type="VARCHAR(32)"/>
-            <column name="email_verified" type="TINYINT(1)"/>
-            <column name="phone_verified" type="TINYINT(1)"/>
+            <column name="email_verified" type="BOOLEAN"/>
+            <column name="phone_verified" type="BOOLEAN"/>
             <column name="auth_total" type="BIGINT" defaultValueNumeric="0"/>
             <column name="last_auth_ip" type="VARCHAR(50)"/>
             <column defaultValueComputed="CURRENT_TIMESTAMP" name="last_auth_time"
-                    type="datetime"/>
-            <column name="last_update_password_time" type="datetime"/>
+                    type="timestamp"/>
+            <column name="last_update_password_time" type="timestamp"/>
             <column name="need_change_password" type="BOOLEAN"/>
             <column name="expand_" type="TEXT">
                 <constraints nullable="true"/>
@@ -42,17 +42,17 @@
             <column name="create_by" type="VARCHAR(64)">
                 <constraints nullable="false"/>
             </column>
-            <column defaultValueComputed="CURRENT_TIMESTAMP" name="create_time" type="datetime">
+            <column defaultValueComputed="CURRENT_TIMESTAMP" name="create_time" type="timestamp">
                 <constraints nullable="false"/>
             </column>
             <column name="update_by" type="VARCHAR(64)">
                 <constraints nullable="false"/>
             </column>
-            <column defaultValueComputed="CURRENT_TIMESTAMP" name="update_time" type="datetime">
+            <column defaultValueComputed="CURRENT_TIMESTAMP" name="update_time" type="timestamp">
                 <constraints nullable="false"/>
             </column>
             <column name="remark_" type="TEXT"/>
-            <column name="is_deleted" type="TINYINT(1)" defaultValueNumeric="0">
+            <column name="is_deleted" type="BOOLEAN" defaultValueBoolean="false">
                 <constraints nullable="true"/>
             </column>
         </createTable>
@@ -79,34 +79,34 @@
                 <constraints nullable="false"/>
             </column>
             <column name="identity_source_id" type="VARCHAR(64)"/>
-            <column name="email_verified" type="TINYINT(1)"/>
-            <column name="phone_verified" type="TINYINT(1)"/>
+            <column name="email_verified" type="BOOLEAN"/>
+            <column name="phone_verified" type="BOOLEAN"/>
             <column name="external_id" type="VARCHAR(100)"/>
             <column name="expire_date" type="date"/>
-            <column name="lock_expired_time" type="datetime"/>
+            <column name="lock_expired_time" type="timestamp"/>
             <column name="need_change_password" type="BOOLEAN"/>
             <column name="status_" type="VARCHAR(20)"/>
             <column name="auth_total" type="BIGINT" defaultValueNumeric="0"/>
             <column name="last_auth_ip" type="VARCHAR(50)"/>
-            <column name="last_auth_time" type="datetime"/>
+            <column name="last_auth_time" type="timestamp"/>
             <column name="expand_" type="TEXT">
                 <constraints nullable="true"/>
             </column>
-            <column name="last_update_password_time" type="datetime"/>
+            <column name="last_update_password_time" type="timestamp"/>
             <column name="create_by" type="VARCHAR(64)">
                 <constraints nullable="false"/>
             </column>
-            <column defaultValueComputed="CURRENT_TIMESTAMP" name="create_time" type="datetime">
+            <column defaultValueComputed="CURRENT_TIMESTAMP" name="create_time" type="timestamp">
                 <constraints nullable="false"/>
             </column>
             <column name="update_by" type="VARCHAR(64)">
                 <constraints nullable="false"/>
             </column>
-            <column defaultValueComputed="CURRENT_TIMESTAMP" name="update_time" type="datetime">
+            <column defaultValueComputed="CURRENT_TIMESTAMP" name="update_time" type="timestamp">
                 <constraints nullable="false"/>
             </column>
             <column name="remark_" type="TEXT"/>
-            <column name="is_deleted" type="TINYINT(1)" defaultValueNumeric="0">
+            <column name="is_deleted" type="BOOLEAN" defaultValueBoolean="false">
                 <constraints nullable="true"/>
             </column>
         </createTable>
@@ -126,17 +126,17 @@
             <column name="create_by" type="VARCHAR(64)">
                 <constraints nullable="false"/>
             </column>
-            <column defaultValueComputed="CURRENT_TIMESTAMP" name="create_time" type="datetime">
+            <column defaultValueComputed="CURRENT_TIMESTAMP" name="create_time" type="timestamp">
                 <constraints nullable="false"/>
             </column>
             <column name="update_by" type="VARCHAR(64)">
                 <constraints nullable="false"/>
             </column>
-            <column defaultValueComputed="CURRENT_TIMESTAMP" name="update_time" type="datetime">
+            <column defaultValueComputed="CURRENT_TIMESTAMP" name="update_time" type="timestamp">
                 <constraints nullable="false"/>
             </column>
             <column name="remark_" type="TEXT"/>
-            <column name="is_deleted" type="TINYINT(1)" defaultValueNumeric="0">
+            <column name="is_deleted" type="BOOLEAN" defaultValueBoolean="false">
                 <constraints nullable="true"/>
             </column>
         </createTable>
@@ -153,17 +153,17 @@
             <column name="create_by" type="VARCHAR(64)">
                 <constraints nullable="false"/>
             </column>
-            <column defaultValueComputed="CURRENT_TIMESTAMP" name="create_time" type="datetime">
+            <column defaultValueComputed="CURRENT_TIMESTAMP" name="create_time" type="timestamp">
                 <constraints nullable="false"/>
             </column>
             <column name="update_by" type="VARCHAR(64)">
                 <constraints nullable="false"/>
             </column>
-            <column defaultValueComputed="CURRENT_TIMESTAMP" name="update_time" type="datetime">
+            <column defaultValueComputed="CURRENT_TIMESTAMP" name="update_time" type="timestamp">
                 <constraints nullable="false"/>
             </column>
             <column name="remark_" type="TEXT"/>
-            <column name="is_deleted" type="TINYINT(1)" defaultValueNumeric="0">
+            <column name="is_deleted" type="BOOLEAN" defaultValueBoolean="false">
                 <constraints nullable="true"/>
             </column>
         </createTable>
@@ -180,17 +180,17 @@
             <column name="create_by" type="VARCHAR(64)">
                 <constraints nullable="false"/>
             </column>
-            <column defaultValueComputed="CURRENT_TIMESTAMP" name="create_time" type="datetime">
+            <column defaultValueComputed="CURRENT_TIMESTAMP" name="create_time" type="timestamp">
                 <constraints nullable="false"/>
             </column>
             <column name="update_by" type="VARCHAR(64)">
                 <constraints nullable="false"/>
             </column>
-            <column defaultValueComputed="CURRENT_TIMESTAMP" name="update_time" type="datetime">
+            <column defaultValueComputed="CURRENT_TIMESTAMP" name="update_time" type="timestamp">
                 <constraints nullable="false"/>
             </column>
             <column name="remark_" type="TEXT"/>
-            <column name="is_deleted" type="TINYINT(1)" defaultValueNumeric="0">
+            <column name="is_deleted" type="BOOLEAN" defaultValueBoolean="false">
                 <constraints nullable="true"/>
             </column>
         </createTable>
@@ -200,21 +200,21 @@
             </column>
             <column name="user_id" type="VARCHAR(64)"/>
             <column name="password_" type="VARCHAR(300)"/>
-            <column name="change_time" type="datetime"/>
+            <column name="change_time" type="timestamp"/>
             <column name="create_by" type="VARCHAR(64)">
                 <constraints nullable="false"/>
             </column>
-            <column defaultValueComputed="CURRENT_TIMESTAMP" name="create_time" type="datetime">
+            <column defaultValueComputed="CURRENT_TIMESTAMP" name="create_time" type="timestamp">
                 <constraints nullable="false"/>
             </column>
             <column name="update_by" type="VARCHAR(64)">
                 <constraints nullable="false"/>
             </column>
-            <column defaultValueComputed="CURRENT_TIMESTAMP" name="update_time" type="datetime">
+            <column defaultValueComputed="CURRENT_TIMESTAMP" name="update_time" type="timestamp">
                 <constraints nullable="false"/>
             </column>
             <column name="remark_" type="TEXT"/>
-            <column name="is_deleted" type="TINYINT(1)" defaultValueNumeric="0">
+            <column name="is_deleted" type="BOOLEAN" defaultValueBoolean="false">
                 <constraints nullable="true"/>
             </column>
         </createTable>
@@ -224,17 +224,17 @@
             </column>
             <column name="user_id" type="VARCHAR(64)"/>
             <column name="third_party_user_id" type="VARCHAR(64)"/>
-            <column name="bind_time" defaultValueComputed="CURRENT_TIMESTAMP" type="datetime"/>
+            <column name="bind_time" defaultValueComputed="CURRENT_TIMESTAMP" type="timestamp"/>
             <column name="create_by" type="VARCHAR(64)">
                 <constraints nullable="false"/>
             </column>
-            <column defaultValueComputed="CURRENT_TIMESTAMP" name="create_time" type="datetime">
+            <column defaultValueComputed="CURRENT_TIMESTAMP" name="create_time" type="timestamp">
                 <constraints nullable="false"/>
             </column>
             <column name="update_by" type="VARCHAR(64)">
                 <constraints nullable="false"/>
             </column>
-            <column defaultValueComputed="CURRENT_TIMESTAMP" name="update_time" type="datetime">
+            <column defaultValueComputed="CURRENT_TIMESTAMP" name="update_time" type="timestamp">
                 <constraints nullable="false"/>
             </column>
             <column name="remark_" type="TEXT"/>
@@ -273,8 +273,8 @@
             <column name="identity_source_id" type="VARCHAR(64)">
                 <constraints nullable="true"/>
             </column>
-            <column name="is_leaf" type="TINYINT(1)"/>
-            <column name="is_enabled" type="TINYINT(1)">
+            <column name="is_leaf" type="BOOLEAN"/>
+            <column name="is_enabled" type="BOOLEAN">
                 <constraints nullable="false"/>
             </column>
             <column name="order_" type="BIGINT" defaultValue="9999">
@@ -283,17 +283,17 @@
             <column name="create_by" type="VARCHAR(64)">
                 <constraints nullable="false"/>
             </column>
-            <column defaultValueComputed="CURRENT_TIMESTAMP" name="create_time" type="datetime">
+            <column defaultValueComputed="CURRENT_TIMESTAMP" name="create_time" type="timestamp">
                 <constraints nullable="false"/>
             </column>
             <column name="update_by" type="VARCHAR(64)">
                 <constraints nullable="false"/>
             </column>
-            <column defaultValueComputed="CURRENT_TIMESTAMP" name="update_time" type="datetime">
+            <column defaultValueComputed="CURRENT_TIMESTAMP" name="update_time" type="timestamp">
                 <constraints nullable="false"/>
             </column>
             <column name="remark_" type="TEXT"/>
-            <column name="is_deleted" type="TINYINT(1)" defaultValueNumeric="0">
+            <column name="is_deleted" type="BOOLEAN" defaultValueBoolean="false">
                 <constraints nullable="true"/>
             </column>
         </createTable>
@@ -310,17 +310,17 @@
             <column name="create_by" type="VARCHAR(64)">
                 <constraints nullable="false"/>
             </column>
-            <column defaultValueComputed="CURRENT_TIMESTAMP" name="create_time" type="datetime">
+            <column defaultValueComputed="CURRENT_TIMESTAMP" name="create_time" type="timestamp">
                 <constraints nullable="false"/>
             </column>
             <column name="update_by" type="VARCHAR(64)">
                 <constraints nullable="false"/>
             </column>
-            <column defaultValueComputed="CURRENT_TIMESTAMP" name="update_time" type="datetime">
+            <column defaultValueComputed="CURRENT_TIMESTAMP" name="update_time" type="timestamp">
                 <constraints nullable="false"/>
             </column>
             <column name="remark_" type="TEXT"/>
-            <column name="is_deleted" type="TINYINT(1)" defaultValueNumeric="0">
+            <column name="is_deleted" type="BOOLEAN" defaultValueBoolean="false">
                 <constraints nullable="true"/>
             </column>
         </createTable>
@@ -346,23 +346,23 @@
             <column name="init_login_url" type="VARCHAR(500)"/>
             <column name="authorization_type" type="VARCHAR(20)"/>
             <column name="is_configured" type="BOOLEAN" defaultValueBoolean="false"/>
-            <column name="is_enabled" type="TINYINT(1)">
+            <column name="is_enabled" type="BOOLEAN">
                 <constraints nullable="false"/>
             </column>
             <column name="create_by" type="VARCHAR(64)">
                 <constraints nullable="false"/>
             </column>
-            <column defaultValueComputed="CURRENT_TIMESTAMP" name="create_time" type="datetime">
+            <column defaultValueComputed="CURRENT_TIMESTAMP" name="create_time" type="timestamp">
                 <constraints nullable="false"/>
             </column>
             <column name="update_by" type="VARCHAR(64)">
                 <constraints nullable="false"/>
             </column>
-            <column defaultValueComputed="CURRENT_TIMESTAMP" name="update_time" type="datetime">
+            <column defaultValueComputed="CURRENT_TIMESTAMP" name="update_time" type="timestamp">
                 <constraints nullable="false"/>
             </column>
             <column name="remark_" type="TEXT"/>
-            <column name="is_deleted" type="TINYINT(1)" defaultValueNumeric="0">
+            <column name="is_deleted" type="BOOLEAN" defaultValueBoolean="false">
                 <constraints nullable="true"/>
             </column>
         </createTable>
@@ -382,16 +382,16 @@
             <column name="create_by" type="VARCHAR(64)">
                 <constraints nullable="false"/>
             </column>
-            <column defaultValueComputed="CURRENT_TIMESTAMP" name="create_time" type="datetime">
+            <column defaultValueComputed="CURRENT_TIMESTAMP" name="create_time" type="timestamp">
                 <constraints nullable="false"/>
             </column>
             <column name="update_by" type="VARCHAR(64)">
                 <constraints nullable="false"/>
             </column>
-            <column defaultValueComputed="CURRENT_TIMESTAMP" name="update_time" type="datetime">
+            <column defaultValueComputed="CURRENT_TIMESTAMP" name="update_time" type="timestamp">
                 <constraints nullable="false"/>
             </column>
-            <column name="is_deleted" type="TINYINT(1)" defaultValueNumeric="0">
+            <column name="is_deleted" type="BOOLEAN" defaultValueBoolean="false">
                 <constraints nullable="true"/>
             </column>
             <column name="remark_" type="TEXT"/>
@@ -409,17 +409,17 @@
             <column name="create_by" type="VARCHAR(64)">
                 <constraints nullable="false"/>
             </column>
-            <column defaultValueComputed="CURRENT_TIMESTAMP" name="create_time" type="datetime">
+            <column defaultValueComputed="CURRENT_TIMESTAMP" name="create_time" type="timestamp">
                 <constraints nullable="false"/>
             </column>
             <column name="update_by" type="VARCHAR(64)">
                 <constraints nullable="false"/>
             </column>
-            <column defaultValueComputed="CURRENT_TIMESTAMP" name="update_time" type="datetime">
+            <column defaultValueComputed="CURRENT_TIMESTAMP" name="update_time" type="timestamp">
                 <constraints nullable="false"/>
             </column>
             <column name="remark_" type="TEXT"/>
-            <column name="is_deleted" type="TINYINT(1)" defaultValueNumeric="0">
+            <column name="is_deleted" type="BOOLEAN" defaultValueBoolean="false">
                 <constraints nullable="true"/>
             </column>
         </createTable>
@@ -440,17 +440,17 @@
             <column name="create_by" type="VARCHAR(64)">
                 <constraints nullable="false"/>
             </column>
-            <column defaultValueComputed="CURRENT_TIMESTAMP" name="create_time" type="datetime">
+            <column defaultValueComputed="CURRENT_TIMESTAMP" name="create_time" type="timestamp">
                 <constraints nullable="false"/>
             </column>
             <column name="update_by" type="VARCHAR(64)">
                 <constraints nullable="false"/>
             </column>
-            <column defaultValueComputed="CURRENT_TIMESTAMP" name="update_time" type="datetime">
+            <column defaultValueComputed="CURRENT_TIMESTAMP" name="update_time" type="timestamp">
                 <constraints nullable="false"/>
             </column>
             <column name="remark_" type="TEXT"/>
-            <column name="is_deleted" type="TINYINT(1)" defaultValueNumeric="0">
+            <column name="is_deleted" type="BOOLEAN" defaultValueBoolean="false">
                 <constraints nullable="true"/>
             </column>
         </createTable>
@@ -466,17 +466,17 @@
             <column name="create_by" type="VARCHAR(64)">
                 <constraints nullable="false"/>
             </column>
-            <column defaultValueComputed="CURRENT_TIMESTAMP" name="create_time" type="datetime">
+            <column defaultValueComputed="CURRENT_TIMESTAMP" name="create_time" type="timestamp">
                 <constraints nullable="false"/>
             </column>
             <column name="update_by" type="VARCHAR(64)">
                 <constraints nullable="false"/>
             </column>
-            <column defaultValueComputed="CURRENT_TIMESTAMP" name="update_time" type="datetime">
+            <column defaultValueComputed="CURRENT_TIMESTAMP" name="update_time" type="timestamp">
                 <constraints nullable="false"/>
             </column>
             <column name="remark_" type="TEXT"/>
-            <column name="is_deleted" type="TINYINT(1)" defaultValueNumeric="0">
+            <column name="is_deleted" type="BOOLEAN" defaultValueBoolean="false">
                 <constraints nullable="true"/>
             </column>
         </createTable>
@@ -488,8 +488,8 @@
             <column name="serial_" type="VARCHAR(128)"/>
             <column name="subject_" type="VARCHAR(512)"/>
             <column name="issuer_" type="VARCHAR(512)"/>
-            <column name="begin_date" type="datetime"/>
-            <column name="end_date" type="datetime"/>
+            <column name="begin_date" type="timestamp"/>
+            <column name="end_date" type="timestamp"/>
             <column name="validity_" type="INT"/>
             <column name="sign_algo" type="VARCHAR(32)"/>
             <column name="key_long" type="INT"/>
@@ -500,17 +500,17 @@
             <column name="create_by" type="VARCHAR(64)">
                 <constraints nullable="false"/>
             </column>
-            <column defaultValueComputed="CURRENT_TIMESTAMP" name="create_time" type="datetime">
+            <column defaultValueComputed="CURRENT_TIMESTAMP" name="create_time" type="timestamp">
                 <constraints nullable="false"/>
             </column>
             <column name="update_by" type="VARCHAR(64)">
                 <constraints nullable="false"/>
             </column>
-            <column defaultValueComputed="CURRENT_TIMESTAMP" name="update_time" type="datetime">
+            <column defaultValueComputed="CURRENT_TIMESTAMP" name="update_time" type="timestamp">
                 <constraints nullable="false"/>
             </column>
             <column name="remark_" type="TEXT"/>
-            <column name="is_deleted" type="TINYINT(1)" defaultValueNumeric="0">
+            <column name="is_deleted" type="BOOLEAN" defaultValueBoolean="false">
                 <constraints nullable="true"/>
             </column>
         </createTable>
@@ -542,17 +542,17 @@
             <column name="create_by" type="VARCHAR(64)">
                 <constraints nullable="false"/>
             </column>
-            <column defaultValueComputed="CURRENT_TIMESTAMP" name="create_time" type="datetime">
+            <column defaultValueComputed="CURRENT_TIMESTAMP" name="create_time" type="timestamp">
                 <constraints nullable="false"/>
             </column>
             <column name="update_by" type="VARCHAR(64)">
                 <constraints nullable="false"/>
             </column>
-            <column defaultValueComputed="CURRENT_TIMESTAMP" name="update_time" type="datetime">
+            <column defaultValueComputed="CURRENT_TIMESTAMP" name="update_time" type="timestamp">
                 <constraints nullable="false"/>
             </column>
             <column name="remark_" type="TEXT"/>
-            <column name="is_deleted" type="TINYINT(1)" defaultValueNumeric="0">
+            <column name="is_deleted" type="BOOLEAN" defaultValueBoolean="false">
                 <constraints nullable="true"/>
             </column>
         </createTable>
@@ -584,13 +584,13 @@
             <column name="create_by" type="VARCHAR(64)">
                 <constraints nullable="false"/>
             </column>
-            <column defaultValueComputed="CURRENT_TIMESTAMP" name="create_time" type="datetime">
+            <column defaultValueComputed="CURRENT_TIMESTAMP" name="create_time" type="timestamp">
                 <constraints nullable="false"/>
             </column>
             <column name="update_by" type="VARCHAR(64)">
                 <constraints nullable="false"/>
             </column>
-            <column defaultValueComputed="CURRENT_TIMESTAMP" name="update_time" type="datetime">
+            <column defaultValueComputed="CURRENT_TIMESTAMP" name="update_time" type="timestamp">
                 <constraints nullable="false"/>
             </column>
             <column name="remark_" type="TEXT"/>
@@ -619,17 +619,17 @@
             <column name="create_by" type="VARCHAR(64)">
                 <constraints nullable="false"/>
             </column>
-            <column defaultValueComputed="CURRENT_TIMESTAMP" name="create_time" type="datetime">
+            <column defaultValueComputed="CURRENT_TIMESTAMP" name="create_time" type="timestamp">
                 <constraints nullable="false"/>
             </column>
             <column name="update_by" type="VARCHAR(64)">
                 <constraints nullable="false"/>
             </column>
-            <column defaultValueComputed="CURRENT_TIMESTAMP" name="update_time" type="datetime">
+            <column defaultValueComputed="CURRENT_TIMESTAMP" name="update_time" type="timestamp">
                 <constraints nullable="false"/>
             </column>
             <column name="remark_" type="TEXT"/>
-            <column name="is_deleted" type="TINYINT(1)" defaultValueNumeric="0">
+            <column name="is_deleted" type="BOOLEAN" defaultValueBoolean="false">
                 <constraints nullable="true"/>
             </column>
         </createTable>
@@ -640,10 +640,10 @@
             <column name="request_id" type="VARCHAR(100)"/>
             <column name="session_id" type="VARCHAR(100)"/>
             <column name="event_type" type="VARCHAR(100)"/>
-            <column name="event_param" type="LONGTEXT"/>
-            <column name="event_content" type="LONGTEXT"/>
-            <column name="event_result" type="LONGTEXT"/>
-            <column name="event_time" type="datetime"/>
+            <column name="event_param" type="TEXT"/>
+            <column name="event_content" type="TEXT"/>
+            <column name="event_result" type="TEXT"/>
+            <column name="event_time" type="timestamp"/>
             <column name="event_status" type="VARCHAR(10)"/>
             <column name="actor_id" type="VARCHAR(100)"/>
             <column name="actor_type" type="VARCHAR(10)"/>
@@ -654,17 +654,17 @@
             <column name="create_by" type="VARCHAR(64)">
                 <constraints nullable="false"/>
             </column>
-            <column defaultValueComputed="CURRENT_TIMESTAMP" name="create_time" type="datetime">
+            <column defaultValueComputed="CURRENT_TIMESTAMP" name="create_time" type="timestamp">
                 <constraints nullable="false"/>
             </column>
             <column name="update_by" type="VARCHAR(64)">
                 <constraints nullable="false"/>
             </column>
-            <column defaultValueComputed="CURRENT_TIMESTAMP" name="update_time" type="datetime">
+            <column defaultValueComputed="CURRENT_TIMESTAMP" name="update_time" type="timestamp">
                 <constraints nullable="false"/>
             </column>
             <column name="remark_" type="TEXT"/>
-            <column name="is_deleted" type="TINYINT(1)" defaultValueNumeric="0">
+            <column name="is_deleted" type="BOOLEAN" defaultValueBoolean="false">
                 <constraints nullable="true"/>
             </column>
         </createTable>
@@ -687,26 +687,26 @@
             <column name="category_" type="VARCHAR(10)">
                 <constraints nullable="false"/>
             </column>
-            <column name="is_enabled" type="TINYINT(1)" defaultValueNumeric="0">
+            <column name="is_enabled" type="BOOLEAN" defaultValueBoolean="false">
                 <constraints nullable="false"/>
             </column>
-            <column name="is_displayed" type="TINYINT(1)" defaultValueNumeric="0">
+            <column name="is_displayed" type="BOOLEAN" defaultValueBoolean="false">
                 <constraints nullable="false"/>
             </column>
             <column name="create_by" type="VARCHAR(64)">
                 <constraints nullable="false"/>
             </column>
-            <column defaultValueComputed="CURRENT_TIMESTAMP" name="create_time" type="datetime">
+            <column defaultValueComputed="CURRENT_TIMESTAMP" name="create_time" type="timestamp">
                 <constraints nullable="false"/>
             </column>
             <column name="update_by" type="VARCHAR(64)">
                 <constraints nullable="false"/>
             </column>
-            <column defaultValueComputed="CURRENT_TIMESTAMP" name="update_time" type="datetime">
+            <column defaultValueComputed="CURRENT_TIMESTAMP" name="update_time" type="timestamp">
                 <constraints nullable="false"/>
             </column>
             <column name="remark_" type="TEXT"/>
-            <column name="is_deleted" type="TINYINT(1)" defaultValueNumeric="0">
+            <column name="is_deleted" type="BOOLEAN" defaultValueBoolean="false">
                 <constraints nullable="true"/>
             </column>
         </createTable>
@@ -726,22 +726,22 @@
             <column name="basic_config" type="JSON"/>
             <column name="strategy_config" type="JSON"/>
             <column name="job_config" type="JSON"/>
-            <column name="is_enabled" type="TINYINT(1)"/>
-            <column name="is_configured" type="TINYINT(1)" defaultValue="false"/>
+            <column name="is_enabled" type="BOOLEAN"/>
+            <column name="is_configured" type="BOOLEAN" defaultValueBoolean="false"/>
             <column name="create_by" type="VARCHAR(64)">
                 <constraints nullable="false"/>
             </column>
-            <column defaultValueComputed="CURRENT_TIMESTAMP" name="create_time" type="datetime">
+            <column defaultValueComputed="CURRENT_TIMESTAMP" name="create_time" type="timestamp">
                 <constraints nullable="false"/>
             </column>
             <column name="update_by" type="VARCHAR(64)">
                 <constraints nullable="false"/>
             </column>
-            <column defaultValueComputed="CURRENT_TIMESTAMP" name="update_time" type="datetime">
+            <column defaultValueComputed="CURRENT_TIMESTAMP" name="update_time" type="timestamp">
                 <constraints nullable="false"/>
             </column>
             <column name="remark_" type="TEXT"/>
-            <column name="is_deleted" type="TINYINT(1)" defaultValueNumeric="0">
+            <column name="is_deleted" type="BOOLEAN" defaultValueBoolean="false">
                 <constraints nullable="true"/>
             </column>
         </createTable>
@@ -764,7 +764,7 @@
             <column name="object_type" type="VARCHAR(200)">
                 <constraints nullable="false"/>
             </column>
-            <column name="event_time" type="datetime">
+            <column name="event_time" type="timestamp">
                 <constraints nullable="false"/>
             </column>
             <column name="status_" type="VARCHAR(20)">
@@ -775,17 +775,17 @@
             <column name="create_by" type="VARCHAR(64)">
                 <constraints nullable="false"/>
             </column>
-            <column defaultValueComputed="CURRENT_TIMESTAMP" name="create_time" type="datetime">
+            <column defaultValueComputed="CURRENT_TIMESTAMP" name="create_time" type="timestamp">
                 <constraints nullable="false"/>
             </column>
             <column name="update_by" type="VARCHAR(64)">
                 <constraints nullable="false"/>
             </column>
-            <column defaultValueComputed="CURRENT_TIMESTAMP" name="update_time" type="datetime">
+            <column defaultValueComputed="CURRENT_TIMESTAMP" name="update_time" type="timestamp">
                 <constraints nullable="false"/>
             </column>
             <column name="remark_" type="TEXT"/>
-            <column name="is_deleted" type="TINYINT(1)" defaultValueNumeric="0">
+            <column name="is_deleted" type="BOOLEAN" defaultValueBoolean="false">
                 <constraints nullable="true"/>
             </column>
         </createTable>
@@ -807,10 +807,10 @@
             </column>
             <column name="skipped_count" type="BIGINT">
             </column>
-            <column name="start_time" type="datetime">
+            <column name="start_time" type="timestamp">
                 <constraints nullable="false"/>
             </column>
-            <column name="end_time" type="datetime">
+            <column name="end_time" type="timestamp">
             </column>
             <column name="object_type" type="VARCHAR(64)">
                 <constraints nullable="false"/>
@@ -824,17 +824,17 @@
             <column name="create_by" type="VARCHAR(64)">
                 <constraints nullable="false"/>
             </column>
-            <column defaultValueComputed="CURRENT_TIMESTAMP" name="create_time" type="datetime">
+            <column defaultValueComputed="CURRENT_TIMESTAMP" name="create_time" type="timestamp">
                 <constraints nullable="false"/>
             </column>
             <column name="update_by" type="VARCHAR(64)">
                 <constraints nullable="false"/>
             </column>
-            <column defaultValueComputed="CURRENT_TIMESTAMP" name="update_time" type="datetime">
+            <column defaultValueComputed="CURRENT_TIMESTAMP" name="update_time" type="timestamp">
                 <constraints nullable="false"/>
             </column>
             <column name="remark_" type="TEXT"/>
-            <column name="is_deleted" type="TINYINT(1)" defaultValueNumeric="0">
+            <column name="is_deleted" type="BOOLEAN" defaultValueBoolean="false">
                 <constraints nullable="true"/>
             </column>
         </createTable>
@@ -865,17 +865,17 @@
             <column name="create_by" type="VARCHAR(64)">
                 <constraints nullable="false"/>
             </column>
-            <column defaultValueComputed="CURRENT_TIMESTAMP" name="create_time" type="datetime">
+            <column defaultValueComputed="CURRENT_TIMESTAMP" name="create_time" type="timestamp">
                 <constraints nullable="false"/>
             </column>
             <column name="update_by" type="VARCHAR(64)">
                 <constraints nullable="false"/>
             </column>
-            <column defaultValueComputed="CURRENT_TIMESTAMP" name="update_time" type="datetime">
+            <column defaultValueComputed="CURRENT_TIMESTAMP" name="update_time" type="timestamp">
                 <constraints nullable="false"/>
             </column>
             <column name="remark_" type="TEXT"/>
-            <column name="is_deleted" type="TINYINT(1)" defaultValueNumeric="0">
+            <column name="is_deleted" type="BOOLEAN" defaultValueBoolean="false">
                 <constraints nullable="true"/>
             </column>
         </createTable>
@@ -889,22 +889,22 @@
             <column name="content_" type="TEXT"/>
             <column name="type_" type="VARCHAR(50)"/>
             <column name="provider_" type="VARCHAR(50)"/>
-            <column name="is_success" type="TINYINT(1)"/>
-            <column name="send_time" type="datetime"/>
+            <column name="is_success" type="BOOLEAN"/>
+            <column name="send_time" type="timestamp"/>
             <column name="create_by" type="VARCHAR(64)">
                 <constraints nullable="false"/>
             </column>
-            <column defaultValueComputed="CURRENT_TIMESTAMP" name="create_time" type="datetime">
+            <column defaultValueComputed="CURRENT_TIMESTAMP" name="create_time" type="timestamp">
                 <constraints nullable="false"/>
             </column>
             <column name="update_by" type="VARCHAR(64)">
                 <constraints nullable="false"/>
             </column>
-            <column defaultValueComputed="CURRENT_TIMESTAMP" name="update_time" type="datetime">
+            <column defaultValueComputed="CURRENT_TIMESTAMP" name="update_time" type="timestamp">
                 <constraints nullable="false"/>
             </column>
             <column name="remark_" type="TEXT"/>
-            <column name="is_deleted" type="TINYINT(1)" defaultValueNumeric="0">
+            <column name="is_deleted" type="BOOLEAN" defaultValueBoolean="false">
                 <constraints nullable="true"/>
             </column>
         </createTable>
@@ -917,23 +917,23 @@
             <column name="type_" type="VARCHAR(50)"/>
             <column name="category_" type="VARCHAR(50)"/>
             <column name="provider_" type="VARCHAR(50)"/>
-            <column name="is_success" type="TINYINT(1)"/>
+            <column name="is_success" type="BOOLEAN"/>
             <column name="result_" type="TEXT"/>
-            <column name="send_time" type="datetime"/>
+            <column name="send_time" type="timestamp"/>
             <column name="create_by" type="VARCHAR(64)">
                 <constraints nullable="false"/>
             </column>
-            <column defaultValueComputed="CURRENT_TIMESTAMP" name="create_time" type="datetime">
+            <column defaultValueComputed="CURRENT_TIMESTAMP" name="create_time" type="timestamp">
                 <constraints nullable="false"/>
             </column>
             <column name="update_by" type="VARCHAR(64)">
                 <constraints nullable="false"/>
             </column>
-            <column defaultValueComputed="CURRENT_TIMESTAMP" name="update_time" type="datetime">
+            <column defaultValueComputed="CURRENT_TIMESTAMP" name="update_time" type="timestamp">
                 <constraints nullable="false"/>
             </column>
             <column name="remark_" type="TEXT"/>
-            <column name="is_deleted" type="TINYINT(1)" defaultValueNumeric="0">
+            <column name="is_deleted" type="BOOLEAN" defaultValueBoolean="false">
                 <constraints nullable="true"/>
             </column>
         </createTable>
@@ -956,17 +956,17 @@
             <column name="create_by" type="VARCHAR(64)">
                 <constraints nullable="false"/>
             </column>
-            <column defaultValueComputed="CURRENT_TIMESTAMP" name="create_time" type="datetime">
+            <column defaultValueComputed="CURRENT_TIMESTAMP" name="create_time" type="timestamp">
                 <constraints nullable="false"/>
             </column>
             <column name="update_by" type="VARCHAR(64)">
                 <constraints nullable="false"/>
             </column>
-            <column defaultValueComputed="CURRENT_TIMESTAMP" name="update_time" type="datetime">
+            <column defaultValueComputed="CURRENT_TIMESTAMP" name="update_time" type="timestamp">
                 <constraints nullable="false"/>
             </column>
             <column name="remark_" type="TEXT"/>
-            <column name="is_deleted" type="TINYINT(1)" defaultValueNumeric="0">
+            <column name="is_deleted" type="BOOLEAN" defaultValueBoolean="false">
                 <constraints nullable="true"/>
             </column>
         </createTable>
@@ -984,17 +984,17 @@
             <column name="create_by" type="VARCHAR(64)">
                 <constraints nullable="false"/>
             </column>
-            <column defaultValueComputed="CURRENT_TIMESTAMP" name="create_time" type="datetime">
+            <column defaultValueComputed="CURRENT_TIMESTAMP" name="create_time" type="timestamp">
                 <constraints nullable="false"/>
             </column>
             <column name="update_by" type="VARCHAR(64)">
                 <constraints nullable="false"/>
             </column>
-            <column defaultValueComputed="CURRENT_TIMESTAMP" name="update_time" type="datetime">
+            <column defaultValueComputed="CURRENT_TIMESTAMP" name="update_time" type="timestamp">
                 <constraints nullable="false"/>
             </column>
             <column name="remark_" type="TEXT"/>
-            <column name="is_deleted" type="TINYINT(1)" defaultValueNumeric="0">
+            <column name="is_deleted" type="BOOLEAN" defaultValueBoolean="false">
                 <constraints nullable="true"/>
             </column>
         </createTable>
@@ -1015,13 +1015,13 @@
             <column name="create_by" type="VARCHAR(64)">
                 <constraints nullable="false"/>
             </column>
-            <column defaultValueComputed="CURRENT_TIMESTAMP" name="create_time" type="datetime">
+            <column defaultValueComputed="CURRENT_TIMESTAMP" name="create_time" type="timestamp">
                 <constraints nullable="false"/>
             </column>
             <column name="update_by" type="VARCHAR(64)">
                 <constraints nullable="false"/>
             </column>
-            <column defaultValueComputed="CURRENT_TIMESTAMP" name="update_time" type="datetime">
+            <column defaultValueComputed="CURRENT_TIMESTAMP" name="update_time" type="timestamp">
                 <constraints nullable="false"/>
             </column>
             <column name="remark_" type="TEXT"/>
