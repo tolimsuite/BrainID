@@ -21,6 +21,7 @@ dependencies {
     implementation project(':brainid-core')
     implementation project(':brainid-identity-source:brainid-identity-source-all')
     implementation project(':brainid-support')
+    implementation project(':brainid-synchronizer')
     implementation platform(libs.spring.boot.dependencies)
     implementation platform(libs.spring.cloud.dependencies)
 
