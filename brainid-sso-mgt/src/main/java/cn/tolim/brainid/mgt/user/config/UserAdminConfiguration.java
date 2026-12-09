@@ -10,6 +10,7 @@ import cn.tolim.brainid.mgt.organization.persistence.OrganizationMapper;
 import cn.tolim.brainid.mgt.user.persistence.UserAdminMapper;
 import cn.tolim.brainid.mgt.user.service.UserAdminService;
 import org.mybatis.spring.annotation.MapperScan;
+import org.springframework.beans.factory.annotation.Qualifier;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.context.annotation.FullyQualifiedAnnotationBeanNameGenerator;
@@ -24,7 +25,7 @@ public class UserAdminConfiguration {
             UserAdminMapper users,
             OrganizationMapper organizations,
             LocalIdentityRepository identities,
-            LocalAccountProvisioning accounts,
+            @Qualifier("localAccountProvisioning") LocalAccountProvisioning accounts,
             PasswordPolicy passwordPolicy,
             CryptoFacade crypto,
             LoginSessions sessions,

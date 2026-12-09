@@ -32,7 +32,8 @@ public class IdentityLocalConfiguration {
 
     @Bean
     @Primary
-    public LocalIdentityRepository localIdentityRepository(MybatisLocalIdentityRepository repository) {
+    public LocalIdentityRepository localIdentityRepository(
+            @Qualifier("mybatisLocalIdentityRepository") MybatisLocalIdentityRepository repository) {
         return repository;
     }
 
