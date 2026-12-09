@@ -6,8 +6,8 @@ import java.time.Duration;
 import java.time.Instant;
 
 import cn.tolim.brainid.communal.crypto.facade.CryptoFacade;
+import cn.tolim.brainid.communal.test.cache.InMemoryCache;
 import cn.tolim.brainid.protocol.cas.FakeCasServiceCatalog;
-import cn.tolim.brainid.protocol.cas.InMemoryCache;
 import cn.tolim.brainid.protocol.cas.MutableClock;
 import cn.tolim.brainid.protocol.cas.domain.CasServiceUrl;
 import cn.tolim.brainid.protocol.cas.domain.CasValidationResult;

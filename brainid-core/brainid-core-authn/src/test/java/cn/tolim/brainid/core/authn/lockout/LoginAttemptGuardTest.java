@@ -6,10 +6,10 @@ import static org.assertj.core.api.Assertions.assertThatIllegalArgumentException
 
 import java.time.Duration;
 
-import cn.tolim.brainid.core.authn.InMemoryCache;
+import cn.tolim.brainid.communal.cache.key.CacheKey;
+import cn.tolim.brainid.communal.test.cache.InMemoryCache;
 import cn.tolim.brainid.core.authn.error.AccountLockedException;
 import cn.tolim.brainid.core.authn.error.AuthnErrorCodes;
-import cn.tolim.brainid.communal.cache.key.CacheKey;
 import org.junit.jupiter.api.Test;
 
 class LoginAttemptGuardTest {

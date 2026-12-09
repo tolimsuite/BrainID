@@ -15,7 +15,6 @@ import java.time.Instant;
 import cn.tolim.brainid.audit.event.AuditEventCodes;
 import cn.tolim.brainid.audit.event.AuditOutcome;
 import cn.tolim.brainid.audit.service.AuditRecorder;
-import cn.tolim.brainid.authentication.core.InMemoryCache;
 import cn.tolim.brainid.authentication.core.MutableClock;
 import cn.tolim.brainid.authentication.core.domain.AuthenticationMethod;
 import cn.tolim.brainid.authentication.core.domain.AuthenticationResult;
@@ -28,6 +27,7 @@ import cn.tolim.brainid.authentication.core.verification.VerificationCodePropert
 import cn.tolim.brainid.authentication.core.verification.VerificationCodeRequestLimiter;
 import cn.tolim.brainid.authentication.core.verification.VerificationCodeService;
 import cn.tolim.brainid.communal.crypto.facade.CryptoFacade;
+import cn.tolim.brainid.communal.test.cache.InMemoryCache;
 import cn.tolim.brainid.communal.test.identity.InMemoryIdentityRepository;
 import cn.tolim.brainid.communal.test.identity.RepositoryAccountDirectory;
 import cn.tolim.brainid.core.authn.error.AccountLockedException;

@@ -1,65 +1,123 @@
 package cn.tolim.brainid.communal.test.cache;
 
+import java.time.Clock;
 import java.time.Duration;
-import java.util.HashMap;
+import java.time.Instant;
 import java.util.Map;
 import java.util.Optional;
+import java.util.Set;
+import java.util.concurrent.ConcurrentHashMap;
+import java.util.stream.Collectors;
 
-import cn.tolim.brainid.communal.cache.store.Cache;
 import cn.tolim.brainid.communal.cache.key.CacheKey;
+import cn.tolim.brainid.communal.cache.store.Cache;
 
 public final class InMemoryCache implements Cache {
 
-    private final Map<CacheKey, Object> values = new HashMap<>();
-    private final Map<CacheKey, Duration> recordedTtls = new HashMap<>();
+    private final Clock clock;
+    private final Map<CacheKey, Entry> entries = new ConcurrentHashMap<>();
+
+    public InMemoryCache() {
+        this(null);
+    }
+
+    public InMemoryCache(Clock clock) {
+        this.clock = clock;
+    }
 
     @Override
     public <T> Optional<T> get(CacheKey key, Class<T> type) {
-        return Optional.ofNullable(type.cast(values.get(key)));
+        return live(key).map(entry -> type.cast(entry.value()));
     }
 
     @Override
     public void put(CacheKey key, Object value, Duration ttl) {
-        values.put(key, value);
-        recordedTtls.put(key, ttl);
+        entries.put(key, new Entry(value, ttl, expiryAfter(ttl)));
     }
 
     @Override
-    public boolean putIfAbsent(CacheKey key, Object value, Duration ttl) {
-        if (values.containsKey(key)) {
+    public synchronized boolean putIfAbsent(CacheKey key, Object value, Duration ttl) {
+        if (live(key).isPresent()) {
             return false;
         }
-        values.put(key, value);
-        recordedTtls.put(key, ttl);
+        entries.put(key, new Entry(value, ttl, expiryAfter(ttl)));
         return true;
     }
 
     @Override
     public synchronized long increment(CacheKey key, long delta, Duration ttl) {
-        long updated = (Long) values.getOrDefault(key, 0L) + delta;
-        values.put(key, updated);
-        recordedTtls.put(key, ttl);
+        Optional<Entry> existing = live(key);
+        long updated = (existing.isPresent() ? (Long) existing.get().value() : 0L) + delta;
+        Instant expiresAt = existing.map(Entry::expiresAt).orElseGet(() -> expiryAfter(ttl));
+        entries.put(key, new Entry(updated, ttl, expiresAt));
         return updated;
     }
 
     @Override
     public <T> Optional<T> getAndDelete(CacheKey key, Class<T> type) {
-        recordedTtls.remove(key);
-        return Optional.ofNullable(type.cast(values.remove(key)));
+        Optional<Entry> entry = live(key);
+        entries.remove(key);
+        return entry.map(value -> type.cast(value.value()));
     }
 
     @Override
     public boolean delete(CacheKey key) {
-        recordedTtls.remove(key);
-        return values.remove(key) != null;
+        return entries.remove(key) != null;
     }
 
     @Override
     public boolean exists(CacheKey key) {
-        return values.containsKey(key);
+        return live(key).isPresent();
     }
 
     public Optional<Duration> recordedTtl(CacheKey key) {
-        return Optional.ofNullable(recordedTtls.get(key));
+        return Optional.ofNullable(entries.get(key)).map(Entry::ttl);
+    }
+
+    public Object value(CacheKey key) {
+        return live(key).map(Entry::value).orElse(null);
+    }
+
+    public Duration ttl(CacheKey key) {
+        return live(key)
+                .map(entry -> clock == null
+                        ? entry.ttl()
+                        : Duration.between(clock.instant(), entry.expiresAt()))
+                .orElse(null);
+    }
+
+    public Set<CacheKey> keys() {
+        purgeExpired();
+        return Set.copyOf(entries.keySet());
+    }
+
+    public Set<String> keyValues() {
+        return keys().stream().map(CacheKey::value).collect(Collectors.toUnmodifiableSet());
+    }
+
+    private Optional<Entry> live(CacheKey key) {
+        Entry entry = entries.get(key);
+        if (entry == null) {
+            return Optional.empty();
+        }
+        if (clock != null && !entry.expiresAt().isAfter(clock.instant())) {
+            entries.remove(key, entry);
+            return Optional.empty();
+        }
+        return Optional.of(entry);
+    }
+
+    private void purgeExpired() {
+        if (clock == null) {
+            return;
+        }
+        entries.keySet().removeIf(key -> live(key).isEmpty());
+    }
+
+    private Instant expiryAfter(Duration ttl) {
+        return clock == null ? null : clock.instant().plus(ttl);
+    }
+
+    private record Entry(Object value, Duration ttl, Instant expiresAt) {
     }
 }

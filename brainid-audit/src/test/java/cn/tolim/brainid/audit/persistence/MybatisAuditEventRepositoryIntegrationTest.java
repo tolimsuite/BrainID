@@ -6,7 +6,6 @@ import static org.assertj.core.api.Assertions.assertThatNullPointerException;
 
 import java.nio.file.Path;
 import java.sql.Connection;
-import java.sql.DriverManager;
 import java.sql.Statement;
 import java.time.Instant;
 import java.time.temporal.ChronoUnit;
@@ -24,16 +23,10 @@ import cn.tolim.brainid.communal.context.request.RequestContext;
 import cn.tolim.brainid.communal.context.scope.RequestContexts;
 import cn.tolim.brainid.communal.core.id.SnowflakeIdGenerator;
 import cn.tolim.brainid.communal.data.config.SnowflakeIdentifierGenerator;
+import cn.tolim.brainid.communal.test.db.TestPostgres;
 import com.baomidou.mybatisplus.core.MybatisConfiguration;
 import com.baomidou.mybatisplus.core.config.GlobalConfig;
 import com.baomidou.mybatisplus.spring.MybatisSqlSessionFactoryBean;
-import liquibase.Contexts;
-import liquibase.LabelExpression;
-import liquibase.Liquibase;
-import liquibase.database.Database;
-import liquibase.database.DatabaseFactory;
-import liquibase.database.jvm.JdbcConnection;
-import liquibase.resource.DirectoryResourceAccessor;
 import org.apache.ibatis.datasource.pooled.PooledDataSource;
 import org.apache.ibatis.session.SqlSession;
 import org.apache.ibatis.session.SqlSessionFactory;
@@ -43,14 +36,11 @@ import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
-import org.testcontainers.postgresql.PostgreSQLContainer;
-import org.testcontainers.utility.DockerImageName;
 
 class MybatisAuditEventRepositoryIntegrationTest {
 
     private static final long NODE_ID = 7;
-    private static final PostgreSQLContainer POSTGRES =
-            new PostgreSQLContainer(DockerImageName.parse("postgres:17-alpine"));
+    private static TestPostgres postgres;
 
     private static PooledDataSource dataSource;
     private static SqlSessionFactory sqlSessionFactory;
@@ -61,19 +51,19 @@ class MybatisAuditEventRepositoryIntegrationTest {
 
     @BeforeAll
     static void startDatabase() throws Exception {
-        POSTGRES.start();
-        migrateSchema();
+        postgres = new TestPostgres();
+        postgres.migrate(Path.of(System.getProperty("brainid.db.dir")));
         dataSource = new PooledDataSource(
                 "org.postgresql.Driver",
-                POSTGRES.getJdbcUrl(),
-                POSTGRES.getUsername(),
-                POSTGRES.getPassword());
+                postgres.jdbcUrl(),
+                postgres.username(),
+                postgres.password());
         sqlSessionFactory = buildSqlSessionFactory();
     }
 
     @AfterAll
     static void stopDatabase() {
-        POSTGRES.stop();
+        postgres.close();
     }
 
     @BeforeEach
@@ -303,18 +293,6 @@ class MybatisAuditEventRepositoryIntegrationTest {
         SqlSessionFactory factory = factoryBean.getObject();
         factory.getConfiguration().addMapper(AuditEventMapper.class);
         return factory;
-    }
-
-    private static void migrateSchema() throws Exception {
-        Path dbDirectory = Path.of(System.getProperty("brainid.db.dir"));
-        Connection connection = DriverManager.getConnection(
-                POSTGRES.getJdbcUrl(), POSTGRES.getUsername(), POSTGRES.getPassword());
-        Database database = DatabaseFactory.getInstance()
-                .findCorrectDatabaseImplementation(new JdbcConnection(connection));
-        try (DirectoryResourceAccessor accessor = new DirectoryResourceAccessor(dbDirectory);
-             Liquibase liquibase = new Liquibase("changelog.yaml", accessor, database)) {
-            liquibase.update(new Contexts(), new LabelExpression());
-        }
     }
 
     private static void clearTable() throws Exception {
