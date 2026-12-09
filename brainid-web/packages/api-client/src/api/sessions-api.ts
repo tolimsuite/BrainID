@@ -37,8 +37,6 @@ import type { SessionResponse } from '../models';
 import type { SmsCodeRequest } from '../models';
 // @ts-ignore
 import type { SmsLoginRequest } from '../models';
-// @ts-ignore
-import type { TenantDirectoryResponse } from '../models';
 /**
  * SessionsApi - axios parameter creator
  */
@@ -217,40 +215,6 @@ export const SessionsApiAxiosParamCreator = function (configuration?: Configurat
         },
         /**
          *
-         * @summary Read public tenant login branding
-         * @param {string} code
-         * @param {*} [options] Override http request option.
-         * @throws {RequiredError}
-         */
-        getTenantDirectoryEntry: async (code: string, options: RawAxiosRequestConfig = {}): Promise<RequestArgs> => {
-            // verify required parameter 'code' is not null or undefined
-            assertParamExists('getTenantDirectoryEntry', 'code', code)
-            const localVarPath = `/apis/brainid.tolim.cn/0.1.0-alpha.1/auth/tenants/{code}`
-                .replace('{code}', encodeURIComponent(String(code)));
-            // use dummy base URL string because the URL constructor only accepts absolute URLs.
-            const localVarUrlObj = new URL(localVarPath, DUMMY_BASE_URL);
-            let baseOptions;
-            if (configuration) {
-                baseOptions = configuration.baseOptions;
-            }
-
-            const localVarRequestOptions = { method: 'GET', ...baseOptions, ...options};
-            const localVarHeaderParameter = {} as any;
-            const localVarQueryParameter = {} as any;
-
-            localVarHeaderParameter['Accept'] = 'application/json,application/problem+json';
-
-            setSearchParams(localVarUrlObj, localVarQueryParameter);
-            let headersFromBaseOptions = baseOptions && baseOptions.headers ? baseOptions.headers : {};
-            localVarRequestOptions.headers = {...localVarHeaderParameter, ...headersFromBaseOptions, ...options.headers};
-
-            return {
-                url: toPathString(localVarUrlObj),
-                options: localVarRequestOptions,
-            };
-        },
-        /**
-         *
          * @summary Send a login verification code email
          * @param {EmailCodeRequest} emailCodeRequest
          * @param {*} [options] Override http request option.
@@ -393,19 +357,6 @@ export const SessionsApiFp = function(configuration?: Configuration) {
         },
         /**
          *
-         * @summary Read public tenant login branding
-         * @param {string} code
-         * @param {*} [options] Override http request option.
-         * @throws {RequiredError}
-         */
-        async getTenantDirectoryEntry(code: string, options?: RawAxiosRequestConfig): Promise<(axios?: AxiosInstance, basePath?: string) => AxiosPromise<TenantDirectoryResponse>> {
-            const localVarAxiosArgs = await localVarAxiosParamCreator.getTenantDirectoryEntry(code, options);
-            const localVarOperationServerIndex = configuration?.serverIndex ?? 0;
-            const localVarOperationServerBasePath = operationServerMap['SessionsApi.getTenantDirectoryEntry']?.[localVarOperationServerIndex]?.url;
-            return (axios, basePath) => createRequestFunction(localVarAxiosArgs, globalAxios, BASE_PATH, configuration)(axios, localVarOperationServerBasePath || basePath);
-        },
-        /**
-         *
          * @summary Send a login verification code email
          * @param {EmailCodeRequest} emailCodeRequest
          * @param {*} [options] Override http request option.
@@ -489,16 +440,6 @@ export const SessionsApiFactory = function (configuration?: Configuration, baseP
         },
         /**
          *
-         * @summary Read public tenant login branding
-         * @param {SessionsApiGetTenantDirectoryEntryRequest} requestParameters Request parameters.
-         * @param {*} [options] Override http request option.
-         * @throws {RequiredError}
-         */
-        getTenantDirectoryEntry(requestParameters: SessionsApiGetTenantDirectoryEntryRequest, options?: RawAxiosRequestConfig): AxiosPromise<TenantDirectoryResponse> {
-            return localVarFp.getTenantDirectoryEntry(requestParameters.code, options).then((request) => request(axios, basePath));
-        },
-        /**
-         *
          * @summary Send a login verification code email
          * @param {SessionsApiRequestEmailCodeRequest} requestParameters Request parameters.
          * @param {*} [options] Override http request option.
@@ -539,13 +480,6 @@ export interface SessionsApiCreateSessionRequest {
  */
 export interface SessionsApiCreateSmsSessionRequest {
     readonly smsLoginRequest: SmsLoginRequest
-}
-
-/**
- * Request parameters for getTenantDirectoryEntry operation in SessionsApi.
- */
-export interface SessionsApiGetTenantDirectoryEntryRequest {
-    readonly code: string
 }
 
 /**
@@ -617,17 +551,6 @@ export class SessionsApi extends BaseAPI {
      */
     public getCurrentSession(options?: RawAxiosRequestConfig) {
         return SessionsApiFp(this.configuration).getCurrentSession(options).then((request) => request(this.axios, this.basePath));
-    }
-
-    /**
-     *
-     * @summary Read public tenant login branding
-     * @param {SessionsApiGetTenantDirectoryEntryRequest} requestParameters Request parameters.
-     * @param {*} [options] Override http request option.
-     * @throws {RequiredError}
-     */
-    public getTenantDirectoryEntry(requestParameters: SessionsApiGetTenantDirectoryEntryRequest, options?: RawAxiosRequestConfig) {
-        return SessionsApiFp(this.configuration).getTenantDirectoryEntry(requestParameters.code, options).then((request) => request(this.axios, this.basePath));
     }
 
     /**

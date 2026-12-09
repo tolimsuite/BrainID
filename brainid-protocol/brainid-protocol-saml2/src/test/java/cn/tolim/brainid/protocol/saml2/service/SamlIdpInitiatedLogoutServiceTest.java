@@ -39,7 +39,7 @@ class SamlIdpInitiatedLogoutServiceTest {
     private static final String CLIENT_WITHOUT_SLO = "https://no-slo.example.com/metadata";
     private static final String IDP_KEY_ID = "saml2-idp-logout-test";
     private static final Instant NOW = Instant.parse("2026-01-01T00:00:00Z");
-    private static final ProtocolSubject ALICE = new ProtocolSubject(7L, "acme", "alice", "Alice Doe");
+    private static final ProtocolSubject ALICE = new ProtocolSubject(7L, "alice", "Alice Doe");
 
     private final MutableClock clock = new MutableClock(NOW);
     private final FakeSamlSubjectResolver subjectResolver = new FakeSamlSubjectResolver();

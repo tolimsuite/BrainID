@@ -30,7 +30,6 @@ public final class AuditRecorder {
                 Instant.now(),
                 context.map(RequestContext::traceId).orElse(null),
                 context.map(RequestContext::subjectId).orElse(null),
-                context.map(RequestContext::tenantId).orElse(null),
                 eventCode,
                 targetType,
                 targetId,

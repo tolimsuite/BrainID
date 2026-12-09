@@ -16,14 +16,12 @@ public final class MdcContexts {
         putOrRemove(MdcKeys.TRACE_ID, context.traceId());
         putOrRemove(MdcKeys.CLIENT_IP, context.clientIp());
         putOrRemove(MdcKeys.SUBJECT_ID, context.subjectId());
-        putOrRemove(MdcKeys.TENANT_ID, context.tenantId());
     }
 
     public static void clear() {
         MDC.remove(MdcKeys.TRACE_ID);
         MDC.remove(MdcKeys.CLIENT_IP);
         MDC.remove(MdcKeys.SUBJECT_ID);
-        MDC.remove(MdcKeys.TENANT_ID);
     }
 
     public static Optional<String> traceId() {
@@ -91,7 +89,6 @@ public final class MdcContexts {
         values.put(MdcKeys.TRACE_ID, MDC.get(MdcKeys.TRACE_ID));
         values.put(MdcKeys.CLIENT_IP, MDC.get(MdcKeys.CLIENT_IP));
         values.put(MdcKeys.SUBJECT_ID, MDC.get(MdcKeys.SUBJECT_ID));
-        values.put(MdcKeys.TENANT_ID, MDC.get(MdcKeys.TENANT_ID));
         return values;
     }
 

@@ -9,7 +9,6 @@ import java.util.Map;
 import cn.tolim.brainid.communal.data.sql.SqlLoggingInterceptor;
 import com.baomidou.mybatisplus.extension.plugins.MybatisPlusInterceptor;
 import com.baomidou.mybatisplus.extension.plugins.inner.InnerInterceptor;
-import com.baomidou.mybatisplus.extension.plugins.inner.TenantLineInnerInterceptor;
 import org.junit.jupiter.api.Test;
 import org.springframework.context.annotation.AnnotationConfigApplicationContext;
 import org.springframework.core.env.MapPropertySource;
@@ -17,12 +16,10 @@ import org.springframework.core.env.MapPropertySource;
 class DataConfigurationTest {
 
     @Test
-    void disablesSqlLoggingAndTenantFilterByDefault() {
+    void disablesSqlLoggingByDefaultAndRegistersTwoInterceptors() {
         try (AnnotationConfigApplicationContext context = context(Map.of())) {
             assertThat(context.getBeansOfType(SqlLoggingInterceptor.class)).isEmpty();
-            assertThat(innerInterceptors(context))
-                    .hasSize(2)
-                    .noneMatch(TenantLineInnerInterceptor.class::isInstance);
+            assertThat(innerInterceptors(context)).hasSize(2);
         }
     }
 
@@ -30,18 +27,6 @@ class DataConfigurationTest {
     void registersSqlLoggingInterceptorWhenEnabled() {
         try (AnnotationConfigApplicationContext context = context(Map.of("brainid.data.sql-logging", "true"))) {
             assertThat(context.getBeansOfType(SqlLoggingInterceptor.class)).hasSize(1);
-        }
-    }
-
-    @Test
-    void registersTenantFilterBeforePaginationWhenEnabled() {
-        try (AnnotationConfigApplicationContext context = context(Map.of(
-                "brainid.data.permission.enabled", "true",
-                "brainid.data.permission.tenant-tables[0]", "brainid_accounts"))) {
-            assertThat(innerInterceptors(context))
-                    .hasSize(3)
-                    .first()
-                    .isInstanceOf(TenantLineInnerInterceptor.class);
         }
     }
 

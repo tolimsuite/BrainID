@@ -1,0 +1,114 @@
+databaseChangeLog:
+  - changeSet:
+      id: organization-001-departments
+      author: brainid
+      changes:
+        - createTable:
+            tableName: brainid_departments
+            columns:
+              - column:
+                  name: id
+                  type: bigint
+                  constraints:
+                    primaryKey: true
+                    nullable: false
+              - column:
+                  name: parent_id
+                  type: bigint
+              - column:
+                  name: name
+                  type: varchar(128)
+                  constraints:
+                    nullable: false
+              - column:
+                  name: code
+                  type: varchar(64)
+                  constraints:
+                    nullable: false
+              - column:
+                  name: status
+                  type: varchar(16)
+                  defaultValue: inherit
+                  constraints:
+                    nullable: false
+              - column:
+                  name: sort_order
+                  type: integer
+                  defaultValueNumeric: 0
+                  constraints:
+                    nullable: false
+              - column:
+                  name: version
+                  type: integer
+                  defaultValueNumeric: 0
+                  constraints:
+                    nullable: false
+              - column:
+                  name: created_at
+                  type: timestamptz
+                  constraints:
+                    nullable: false
+              - column:
+                  name: updated_at
+                  type: timestamptz
+                  constraints:
+                    nullable: false
+        - addUniqueConstraint:
+            tableName: brainid_departments
+            columnNames: code
+            constraintName: uq_brainid_departments_code
+        - createIndex:
+            tableName: brainid_departments
+            indexName: idx_brainid_departments_parent_id
+            columns:
+              - column:
+                  name: parent_id
+        - addForeignKeyConstraint:
+            baseTableName: brainid_departments
+            baseColumnNames: parent_id
+            referencedTableName: brainid_departments
+            referencedColumnNames: id
+            constraintName: fk_brainid_departments_parent
+            onDelete: CASCADE
+        - createTable:
+            tableName: brainid_department_members
+            columns:
+              - column:
+                  name: department_id
+                  type: bigint
+                  constraints:
+                    nullable: false
+              - column:
+                  name: account_id
+                  type: bigint
+                  constraints:
+                    nullable: false
+              - column:
+                  name: created_at
+                  type: timestamptz
+                  constraints:
+                    nullable: false
+        - addPrimaryKey:
+            tableName: brainid_department_members
+            columnNames: department_id, account_id
+            constraintName: pk_brainid_department_members
+        - createIndex:
+            tableName: brainid_department_members
+            indexName: idx_brainid_department_members_account_id
+            columns:
+              - column:
+                  name: account_id
+        - addForeignKeyConstraint:
+            baseTableName: brainid_department_members
+            baseColumnNames: department_id
+            referencedTableName: brainid_departments
+            referencedColumnNames: id
+            constraintName: fk_brainid_department_members_department
+            onDelete: CASCADE
+        - addForeignKeyConstraint:
+            baseTableName: brainid_department_members
+            baseColumnNames: account_id
+            referencedTableName: brainid_accounts
+            referencedColumnNames: id
+            constraintName: fk_brainid_department_members_account
+            onDelete: CASCADE

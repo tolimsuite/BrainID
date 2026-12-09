@@ -20,8 +20,4 @@ export interface PasswordLoginRequest {
      */
     'loginName': string;
     'password': string;
-    /**
-     * Optional tenant code; platform administrators may omit it.
-     */
-    'tenantCode'?: string | null;
 }

@@ -12,7 +12,6 @@ public final class ScimMetadata {
             "urn:ietf:params:scim:schemas:core:2.0:ServiceProviderConfig";
     private static final String RESOURCE_TYPE_SCHEMA = "urn:ietf:params:scim:schemas:core:2.0:ResourceType";
     private static final String USER_RESOURCE_TYPE = "User";
-    private static final String GROUP_RESOURCE_TYPE = "Group";
 
     public static ScimServiceProviderConfig serviceProviderConfig() {
         return new ScimServiceProviderConfig(
@@ -39,24 +38,15 @@ public final class ScimMetadata {
                         USER_RESOURCE_TYPE,
                         USER_RESOURCE_TYPE,
                         ApiVersion.path("scim/v2/Users"),
-                        "Tenant users provisioned by the management platform",
+                        "Users provisioned by the management platform",
                         ScimUserMapping.USER_SCHEMA,
                         List.of(),
-                        metadataMeta("scim/v2/ResourceTypes/" + USER_RESOURCE_TYPE, "ResourceType")),
-                new ScimResourceType(
-                        List.of(RESOURCE_TYPE_SCHEMA),
-                        GROUP_RESOURCE_TYPE,
-                        GROUP_RESOURCE_TYPE,
-                        ApiVersion.path("scim/v2/Groups"),
-                        "Tenant groups backed by organization units",
-                        ScimGroupMapping.GROUP_SCHEMA,
-                        List.of(),
-                        metadataMeta("scim/v2/ResourceTypes/" + GROUP_RESOURCE_TYPE, "ResourceType")));
+                        metadataMeta("scim/v2/ResourceTypes/" + USER_RESOURCE_TYPE, "ResourceType")));
         return ScimListResponse.of(resourceTypes, resourceTypes.size(), ScimPage.DEFAULT_START_INDEX);
     }
 
     public static ScimListResponse<ScimSchema> schemas() {
-        List<ScimSchema> schemas = List.of(userSchema(), groupSchema());
+        List<ScimSchema> schemas = List.of(userSchema());
         return ScimListResponse.of(schemas, schemas.size(), ScimPage.DEFAULT_START_INDEX);
     }
 
@@ -68,7 +58,7 @@ public final class ScimMetadata {
                 "User resources managed by the unified authentication center",
                 List.of(
                         attribute("userName", "string", false,
-                                "The login name of the user, unique within the tenant",
+                                "The login name of the user",
                                 true, false, "readWrite", "default", "server", null),
                         attribute("displayName", "string", false,
                                 "The human-readable name of the user",
@@ -80,32 +70,6 @@ public final class ScimMetadata {
                                 "Whether the user is administratively active",
                                 false, false, "readWrite", "default", "none", null)),
                 schemaMeta(ScimUserMapping.USER_SCHEMA));
-    }
-
-    private static ScimSchema groupSchema() {
-        return new ScimSchema(
-                List.of(SCHEMA_SCHEMA),
-                ScimGroupMapping.GROUP_SCHEMA,
-                GROUP_RESOURCE_TYPE,
-                "Group resources backed by organization units",
-                List.of(
-                        attribute("displayName", "string", false,
-                                "The human-readable name of the group",
-                                true, false, "readWrite", "default", "none", null),
-                        attribute("members", "complex", true,
-                                "The users that belong to the group",
-                                false, false, "readWrite", "default", "none",
-                                List.of(
-                                        attribute("value", "string", false,
-                                                "The id of the user",
-                                                true, true, "immutable", "default", "none", null),
-                                        attribute("display", "string", false,
-                                                "The display name of the user",
-                                                false, false, "readOnly", "default", "none", null),
-                                        attribute("type", "string", false,
-                                                "The type of the member, always User",
-                                                false, true, "readOnly", "default", "none", null)))),
-                schemaMeta(ScimGroupMapping.GROUP_SCHEMA));
     }
 
     private static ScimSchemaAttribute attribute(

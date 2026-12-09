@@ -84,9 +84,6 @@ public final class MybatisLocalIdentityRepository implements LocalIdentityReposi
 
     @Override
     public AccountPage searchAccounts(AccountSearch search) {
-        if (search.accountIds().isEmpty()) {
-            return AccountPage.empty();
-        }
         long total = accounts.selectCount(filterQuery(search));
         if (total == 0) {
             return AccountPage.empty();
@@ -194,7 +191,9 @@ public final class MybatisLocalIdentityRepository implements LocalIdentityReposi
 
     private static LambdaQueryWrapper<AccountEntity> filterQuery(AccountSearch search) {
         LambdaQueryWrapper<AccountEntity> query = Wrappers.lambdaQuery();
-        query.in(AccountEntity::getId, search.accountIds());
+        if (!search.accountIds().isEmpty()) {
+            query.in(AccountEntity::getId, search.accountIds());
+        }
         if (search.loginName() != null) {
             query.eq(AccountEntity::getLoginName, search.loginName());
         }

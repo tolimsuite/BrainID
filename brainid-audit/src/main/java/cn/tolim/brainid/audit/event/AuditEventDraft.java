@@ -8,7 +8,6 @@ public record AuditEventDraft(
         Instant occurredAt,
         String traceId,
         String actorId,
-        String tenantId,
         String eventCode,
         String targetType,
         String targetId,

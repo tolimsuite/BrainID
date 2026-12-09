@@ -29,11 +29,11 @@ class AuditQueryServiceIntegrationTest extends PostgresAuditTestSupport {
 
     @Test
     void loginHistoryMergesBothOutcomesForTheActorNewestFirst() {
-        append(T0, AuditEventCodes.LOGIN_SUCCEEDED, AuditOutcome.SUCCESS, "actor-1", "tenant-1");
-        append(T10, AuditEventCodes.LOGIN_FAILED, AuditOutcome.FAILURE, "actor-1", "tenant-1");
-        append(T20, AuditEventCodes.LOGIN_SUCCEEDED, AuditOutcome.SUCCESS, "actor-1", "tenant-1");
-        append(T30, AuditEventCodes.LOGIN_SUCCEEDED, AuditOutcome.SUCCESS, "actor-2", "tenant-1");
-        append(T30, AuditEventCodes.PERMISSION_CHANGED, AuditOutcome.SUCCESS, "actor-1", "tenant-1");
+        append(T0, AuditEventCodes.LOGIN_SUCCEEDED, AuditOutcome.SUCCESS, "actor-1");
+        append(T10, AuditEventCodes.LOGIN_FAILED, AuditOutcome.FAILURE, "actor-1");
+        append(T20, AuditEventCodes.LOGIN_SUCCEEDED, AuditOutcome.SUCCESS, "actor-1");
+        append(T30, AuditEventCodes.LOGIN_SUCCEEDED, AuditOutcome.SUCCESS, "actor-2");
+        append(T30, AuditEventCodes.PERMISSION_CHANGED, AuditOutcome.SUCCESS, "actor-1");
 
         List<AuditEvent> history = queryService.loginHistory("actor-1", 10);
 
@@ -44,9 +44,9 @@ class AuditQueryServiceIntegrationTest extends PostgresAuditTestSupport {
 
     @Test
     void loginHistoryKeepsOnlyTheNewestEntriesUpToTheLimit() {
-        append(T0, AuditEventCodes.LOGIN_SUCCEEDED, AuditOutcome.SUCCESS, "actor-1", "tenant-1");
-        append(T10, AuditEventCodes.LOGIN_FAILED, AuditOutcome.FAILURE, "actor-1", "tenant-1");
-        append(T20, AuditEventCodes.LOGIN_SUCCEEDED, AuditOutcome.SUCCESS, "actor-1", "tenant-1");
+        append(T0, AuditEventCodes.LOGIN_SUCCEEDED, AuditOutcome.SUCCESS, "actor-1");
+        append(T10, AuditEventCodes.LOGIN_FAILED, AuditOutcome.FAILURE, "actor-1");
+        append(T20, AuditEventCodes.LOGIN_SUCCEEDED, AuditOutcome.SUCCESS, "actor-1");
 
         List<AuditEvent> history = queryService.loginHistory("actor-1", 2);
 
@@ -55,9 +55,9 @@ class AuditQueryServiceIntegrationTest extends PostgresAuditTestSupport {
 
     @Test
     void loginFailuresReturnsOnlyFailedLoginsForTheActor() {
-        append(T0, AuditEventCodes.LOGIN_SUCCEEDED, AuditOutcome.SUCCESS, "actor-1", "tenant-1");
-        append(T10, AuditEventCodes.LOGIN_FAILED, AuditOutcome.FAILURE, "actor-1", "tenant-1");
-        append(T20, AuditEventCodes.LOGIN_FAILED, AuditOutcome.FAILURE, "actor-2", "tenant-1");
+        append(T0, AuditEventCodes.LOGIN_SUCCEEDED, AuditOutcome.SUCCESS, "actor-1");
+        append(T10, AuditEventCodes.LOGIN_FAILED, AuditOutcome.FAILURE, "actor-1");
+        append(T20, AuditEventCodes.LOGIN_FAILED, AuditOutcome.FAILURE, "actor-2");
 
         List<AuditEvent> failures = queryService.loginFailures("actor-1", 10);
 
@@ -66,23 +66,23 @@ class AuditQueryServiceIntegrationTest extends PostgresAuditTestSupport {
     }
 
     @Test
-    void adminEventsReturnsTenantEventsNewestFirst() {
-        append(T0, AuditEventCodes.LOGIN_SUCCEEDED, AuditOutcome.SUCCESS, "actor-1", "tenant-1");
-        append(T10, AuditEventCodes.PERMISSION_CHANGED, AuditOutcome.SUCCESS, "actor-2", "tenant-1");
-        append(T20, AuditEventCodes.LOGIN_SUCCEEDED, AuditOutcome.SUCCESS, "actor-3", "tenant-2");
+    void adminEventsReturnsEventsNewestFirst() {
+        append(T0, AuditEventCodes.LOGIN_SUCCEEDED, AuditOutcome.SUCCESS, "actor-1");
+        append(T10, AuditEventCodes.PERMISSION_CHANGED, AuditOutcome.SUCCESS, "actor-2");
+        append(T20, AuditEventCodes.LOGIN_SUCCEEDED, AuditOutcome.SUCCESS, "actor-3");
 
-        List<AuditEvent> events = queryService.adminEvents("tenant-1", 10);
+        List<AuditEvent> events = queryService.adminEvents(10);
 
-        assertThat(events).extracting(AuditEvent::occurredAt).containsExactly(T10, T0);
+        assertThat(events).extracting(AuditEvent::occurredAt).containsExactly(T20, T10, T0);
     }
 
     @Test
     void searchDelegatesFiltersToTheRepository() {
-        append(T0, AuditEventCodes.LOGIN_SUCCEEDED, AuditOutcome.SUCCESS, "actor-1", "tenant-1");
-        append(T10, AuditEventCodes.LOGIN_FAILED, AuditOutcome.FAILURE, "actor-1", "tenant-1");
+        append(T0, AuditEventCodes.LOGIN_SUCCEEDED, AuditOutcome.SUCCESS, "actor-1");
+        append(T10, AuditEventCodes.LOGIN_FAILED, AuditOutcome.FAILURE, "actor-1");
 
         List<AuditEvent> found = queryService.search(
-                new AuditQuery(null, null, null, AuditOutcome.FAILURE, null, null, 10));
+                new AuditQuery(null, null, AuditOutcome.FAILURE, null, null, 10));
 
         assertThat(found).extracting(AuditEvent::outcome).containsExactly(AuditOutcome.FAILURE);
     }

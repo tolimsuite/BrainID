@@ -65,7 +65,6 @@ class LogbackDefaultsTest {
                     .contains("%X{traceId")
                     .contains("%X{clientIp")
                     .contains("%X{subjectId")
-                    .contains("%X{tenantId")
                     .contains(LogbackDefaults.LOG_DIR_PROPERTY);
         }
     }
@@ -89,8 +88,7 @@ class LogbackDefaultsTest {
             assertThat(pattern)
                     .contains("%X{" + MdcKeys.TRACE_ID + ":-}")
                     .contains("%X{" + MdcKeys.CLIENT_IP + ":-}")
-                    .contains("%X{" + MdcKeys.SUBJECT_ID + ":-}")
-                    .contains("%X{" + MdcKeys.TENANT_ID + ":-}");
+                    .contains("%X{" + MdcKeys.SUBJECT_ID + ":-}");
 
             RollingFileAppender<ILoggingEvent> fileAppender = fileAppenderOf(loggerContext);
             assertThat(fileAppender.getFile()).isEqualTo(logDirectory.resolve("brainid.log").toString());

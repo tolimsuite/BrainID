@@ -9,20 +9,9 @@ import cn.tolim.brainid.core.session.token.SessionInfo;
 
 public final class LoginSessions {
 
-    private static final String TENANT_CODE_KEY = "tenantCode";
-
     public void login(String loginId) {
         requireLoginId(loginId);
         StpUtil.login(loginId);
-    }
-
-    public void setTenantCode(String tenantCode) {
-        StpUtil.getSession().set(TENANT_CODE_KEY, tenantCode);
-    }
-
-    public String tenantCode() {
-        Object value = StpUtil.getSession().get(TENANT_CODE_KEY);
-        return value == null ? null : String.valueOf(value);
     }
 
     public void logout() {

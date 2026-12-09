@@ -19,12 +19,6 @@ public interface DashboardMapper {
     @Select("SELECT count(*) FROM brainid_accounts WHERE created_at >= #{from}")
     long countAccountsCreatedSince(@Param("from") Instant from);
 
-    @Select("SELECT count(*) FROM brainid_tenants WHERE status = 'active'")
-    long countActiveTenants();
-
-    @Select("SELECT count(*) FROM brainid_tenants WHERE created_at >= #{from}")
-    long countTenantsCreatedSince(@Param("from") Instant from);
-
     @Select("SELECT count(*) FROM brainid_clients WHERE status = 'active'")
     long countActiveClients();
 

@@ -4,14 +4,12 @@ import {
   ApiIcon,
   AppWindowIcon,
   Audit01Icon,
-  Building01Icon,
   Certificate01Icon,
   ChatUserIcon,
   CodeIcon,
   DashboardSpeed01Icon,
   DashboardSquare01Icon,
   Database01Icon,
-  Database02Icon,
   DeletePutBackIcon,
   Download01Icon,
   File02Icon,
@@ -28,7 +26,6 @@ import {
   LockPasswordIcon,
   Login01Icon,
   Mail01Icon,
-  Mail02Icon,
   MailAccount01Icon,
   MessageDone01Icon,
   MonitorDotIcon,
@@ -36,7 +33,6 @@ import {
   RefreshCwIcon,
   SecurityPasswordIcon,
   ServerStack01Icon,
-  Settings02Icon,
   Shield01Icon,
   ShieldKeyIcon,
   SlidersHorizontalIcon,
@@ -102,14 +98,6 @@ export const mgtNavGroups: MgtNavGroup[] = [
     ]
   },
   {
-    labelKey: "console.nav.groups.tenants",
-    items: [
-      navItem("tenantList", Building01Icon, "/tenants"),
-      navItem("tenantConfig", Settings02Icon, "/tenants/config"),
-      navItem("dataSourceConfig", Database02Icon, "/tenants/data-sources")
-    ]
-  },
-  {
     labelKey: "console.nav.groups.users",
     items: [
       navItem("organizations", HierarchyIcon, "/organizations"),
@@ -159,7 +147,6 @@ export const mgtNavGroups: MgtNavGroup[] = [
     labelKey: "console.nav.groups.messages",
     items: [
       navItem("mgtMessages", Mail01Icon, "/messages/mgt"),
-      navItem("tenantMessages", Mail02Icon, "/messages/tenant"),
       navItem("userMessages", ChatUserIcon, "/messages/user")
     ]
   },

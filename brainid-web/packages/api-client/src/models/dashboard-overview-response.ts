@@ -37,10 +37,6 @@ export interface DashboardOverviewResponse {
     /**
      * Count encoded as a string.
      */
-    'tenants': string;
-    /**
-     * Count encoded as a string.
-     */
     'applications': string;
     /**
      * Count encoded as a string.
@@ -50,10 +46,6 @@ export interface DashboardOverviewResponse {
      * Count encoded as a string.
      */
     'newAccounts': string;
-    /**
-     * Count encoded as a string.
-     */
-    'newTenants': string;
     /**
      * Count encoded as a string.
      */

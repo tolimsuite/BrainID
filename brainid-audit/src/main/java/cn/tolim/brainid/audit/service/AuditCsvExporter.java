@@ -8,7 +8,7 @@ import tools.jackson.databind.json.JsonMapper;
 public final class AuditCsvExporter {
 
     public static final String HEADER =
-            "occurredAt,traceId,actorId,tenantId,eventCode,targetType,targetId,outcome,details";
+            "occurredAt,traceId,actorId,eventCode,targetType,targetId,outcome,details";
 
     private static final JsonMapper JSON = JsonMapper.builder().build();
 
@@ -18,7 +18,6 @@ public final class AuditCsvExporter {
             csv.append(cell(event.occurredAt().toString()))
                     .append(',').append(cell(event.traceId()))
                     .append(',').append(cell(event.actorId()))
-                    .append(',').append(cell(event.tenantId()))
                     .append(',').append(cell(event.eventCode()))
                     .append(',').append(cell(event.targetType()))
                     .append(',').append(cell(event.targetId()))

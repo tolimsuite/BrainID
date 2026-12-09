@@ -11,7 +11,7 @@ import org.springframework.security.oauth2.core.oidc.StandardClaimNames;
 final class OidcClaimScopes {
 
     private static final Set<String> IDENTIFIER_CLAIMS = Set.of(
-            StandardClaimNames.SUB, "account_id", "tenant_id");
+            StandardClaimNames.SUB, "account_id");
 
     private static final Set<String> PROFILE_CLAIMS = Set.of(
             StandardClaimNames.NAME,

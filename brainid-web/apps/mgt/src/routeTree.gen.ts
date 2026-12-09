@@ -22,9 +22,8 @@ import { Route as mgtMonitorApiRequestsRouteImport } from './routes/(mgt)/monito
 import { Route as mgtMonitorHostsRouteImport } from './routes/(mgt)/monitor/hosts'
 import { Route as mgtMonitorRedisRouteImport } from './routes/(mgt)/monitor/redis'
 import { Route as mgtMonitorRedisKeysRouteImport } from './routes/(mgt)/monitor/redis-keys'
-import { Route as mgtTenantsIndexRouteImport } from './routes/(mgt)/tenants/index'
-import { Route as mgtTenantsConfigRouteImport } from './routes/(mgt)/tenants/config'
-import { Route as mgtTenantsDataSourcesRouteImport } from './routes/(mgt)/tenants/data-sources'
+import { Route as mgtOrganizationsIndexRouteImport } from './routes/(mgt)/organizations/index'
+import { Route as mgtUsersIndexRouteImport } from './routes/(mgt)/users/index'
 
 const authRouteRoute = authRouteRouteImport.update({
   id: '/(auth)',
@@ -91,19 +90,14 @@ const mgtMonitorRedisKeysRoute = mgtMonitorRedisKeysRouteImport.update({
   path: '/monitor/redis-keys',
   getParentRoute: () => mgtRouteRoute,
 } as any)
-const mgtTenantsIndexRoute = mgtTenantsIndexRouteImport.update({
-  id: '/tenants/',
-  path: '/tenants/',
+const mgtOrganizationsIndexRoute = mgtOrganizationsIndexRouteImport.update({
+  id: '/organizations/',
+  path: '/organizations/',
   getParentRoute: () => mgtRouteRoute,
 } as any)
-const mgtTenantsConfigRoute = mgtTenantsConfigRouteImport.update({
-  id: '/tenants/config',
-  path: '/tenants/config',
-  getParentRoute: () => mgtRouteRoute,
-} as any)
-const mgtTenantsDataSourcesRoute = mgtTenantsDataSourcesRouteImport.update({
-  id: '/tenants/data-sources',
-  path: '/tenants/data-sources',
+const mgtUsersIndexRoute = mgtUsersIndexRouteImport.update({
+  id: '/users/',
+  path: '/users/',
   getParentRoute: () => mgtRouteRoute,
 } as any)
 
@@ -119,9 +113,8 @@ export interface FileRoutesByFullPath {
   '/monitor/hosts': typeof mgtMonitorHostsRoute
   '/monitor/redis': typeof mgtMonitorRedisRoute
   '/monitor/redis-keys': typeof mgtMonitorRedisKeysRoute
-  '/tenants/config': typeof mgtTenantsConfigRoute
-  '/tenants/data-sources': typeof mgtTenantsDataSourcesRoute
-  '/tenants/': typeof mgtTenantsIndexRoute
+  '/organizations/': typeof mgtOrganizationsIndexRoute
+  '/users/': typeof mgtUsersIndexRoute
 }
 export interface FileRoutesByTo {
   '/': typeof mgtIndexRoute
@@ -135,9 +128,8 @@ export interface FileRoutesByTo {
   '/monitor/hosts': typeof mgtMonitorHostsRoute
   '/monitor/redis': typeof mgtMonitorRedisRoute
   '/monitor/redis-keys': typeof mgtMonitorRedisKeysRoute
-  '/tenants/config': typeof mgtTenantsConfigRoute
-  '/tenants/data-sources': typeof mgtTenantsDataSourcesRoute
-  '/tenants': typeof mgtTenantsIndexRoute
+  '/organizations': typeof mgtOrganizationsIndexRoute
+  '/users': typeof mgtUsersIndexRoute
 }
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
@@ -154,9 +146,8 @@ export interface FileRoutesById {
   '/(mgt)/monitor/hosts': typeof mgtMonitorHostsRoute
   '/(mgt)/monitor/redis': typeof mgtMonitorRedisRoute
   '/(mgt)/monitor/redis-keys': typeof mgtMonitorRedisKeysRoute
-  '/(mgt)/tenants/config': typeof mgtTenantsConfigRoute
-  '/(mgt)/tenants/data-sources': typeof mgtTenantsDataSourcesRoute
-  '/(mgt)/tenants/': typeof mgtTenantsIndexRoute
+  '/(mgt)/organizations/': typeof mgtOrganizationsIndexRoute
+  '/(mgt)/users/': typeof mgtUsersIndexRoute
 }
 export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
@@ -172,9 +163,8 @@ export interface FileRouteTypes {
     | '/monitor/hosts'
     | '/monitor/redis'
     | '/monitor/redis-keys'
-    | '/tenants/config'
-    | '/tenants/data-sources'
-    | '/tenants/'
+    | '/organizations/'
+    | '/users/'
   fileRoutesByTo: FileRoutesByTo
   to:
     | '/'
@@ -188,9 +178,8 @@ export interface FileRouteTypes {
     | '/monitor/hosts'
     | '/monitor/redis'
     | '/monitor/redis-keys'
-    | '/tenants/config'
-    | '/tenants/data-sources'
-    | '/tenants'
+    | '/organizations'
+    | '/users'
   id:
     | '__root__'
     | '/(auth)'
@@ -206,9 +195,8 @@ export interface FileRouteTypes {
     | '/(mgt)/monitor/hosts'
     | '/(mgt)/monitor/redis'
     | '/(mgt)/monitor/redis-keys'
-    | '/(mgt)/tenants/config'
-    | '/(mgt)/tenants/data-sources'
-    | '/(mgt)/tenants/'
+    | '/(mgt)/organizations/'
+    | '/(mgt)/users/'
   fileRoutesById: FileRoutesById
 }
 export interface RootRouteChildren {
@@ -309,25 +297,18 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof mgtMonitorRedisKeysRouteImport
       parentRoute: typeof mgtRouteRoute
     }
-    '/(mgt)/tenants/': {
-      id: '/(mgt)/tenants/'
-      path: '/tenants'
-      fullPath: '/tenants/'
-      preLoaderRoute: typeof mgtTenantsIndexRouteImport
+    '/(mgt)/organizations/': {
+      id: '/(mgt)/organizations/'
+      path: '/organizations'
+      fullPath: '/organizations/'
+      preLoaderRoute: typeof mgtOrganizationsIndexRouteImport
       parentRoute: typeof mgtRouteRoute
     }
-    '/(mgt)/tenants/config': {
-      id: '/(mgt)/tenants/config'
-      path: '/tenants/config'
-      fullPath: '/tenants/config'
-      preLoaderRoute: typeof mgtTenantsConfigRouteImport
-      parentRoute: typeof mgtRouteRoute
-    }
-    '/(mgt)/tenants/data-sources': {
-      id: '/(mgt)/tenants/data-sources'
-      path: '/tenants/data-sources'
-      fullPath: '/tenants/data-sources'
-      preLoaderRoute: typeof mgtTenantsDataSourcesRouteImport
+    '/(mgt)/users/': {
+      id: '/(mgt)/users/'
+      path: '/users'
+      fullPath: '/users/'
+      preLoaderRoute: typeof mgtUsersIndexRouteImport
       parentRoute: typeof mgtRouteRoute
     }
   }
@@ -357,9 +338,8 @@ interface mgtRouteRouteChildren {
   mgtMonitorHostsRoute: typeof mgtMonitorHostsRoute
   mgtMonitorRedisRoute: typeof mgtMonitorRedisRoute
   mgtMonitorRedisKeysRoute: typeof mgtMonitorRedisKeysRoute
-  mgtTenantsConfigRoute: typeof mgtTenantsConfigRoute
-  mgtTenantsDataSourcesRoute: typeof mgtTenantsDataSourcesRoute
-  mgtTenantsIndexRoute: typeof mgtTenantsIndexRoute
+  mgtOrganizationsIndexRoute: typeof mgtOrganizationsIndexRoute
+  mgtUsersIndexRoute: typeof mgtUsersIndexRoute
 }
 
 const mgtRouteRouteChildren: mgtRouteRouteChildren = {
@@ -372,9 +352,8 @@ const mgtRouteRouteChildren: mgtRouteRouteChildren = {
   mgtMonitorHostsRoute: mgtMonitorHostsRoute,
   mgtMonitorRedisRoute: mgtMonitorRedisRoute,
   mgtMonitorRedisKeysRoute: mgtMonitorRedisKeysRoute,
-  mgtTenantsConfigRoute: mgtTenantsConfigRoute,
-  mgtTenantsDataSourcesRoute: mgtTenantsDataSourcesRoute,
-  mgtTenantsIndexRoute: mgtTenantsIndexRoute,
+  mgtOrganizationsIndexRoute: mgtOrganizationsIndexRoute,
+  mgtUsersIndexRoute: mgtUsersIndexRoute,
 }
 
 const mgtRouteRouteWithChildren = mgtRouteRoute._addFileChildren(

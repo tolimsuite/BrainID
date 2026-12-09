@@ -1,0 +1,61 @@
+databaseChangeLog:
+  - changeSet:
+      id: cleanup-001-scim-tenant-scope
+      author: brainid
+      preConditions:
+        - onFail: MARK_RAN
+        - columnExists:
+            tableName: brainid_scim_user_attributes
+            columnName: tenant_id
+      changes:
+        - dropForeignKeyConstraint:
+            baseTableName: brainid_scim_user_attributes
+            constraintName: fk_brainid_scim_user_attributes_tenant
+        - dropUniqueConstraint:
+            tableName: brainid_scim_user_attributes
+            constraintName: uq_brainid_scim_user_attributes_tenant_external
+        - dropColumn:
+            tableName: brainid_scim_user_attributes
+            columnName: tenant_id
+        - addUniqueConstraint:
+            tableName: brainid_scim_user_attributes
+            columnNames: external_id
+            constraintName: uq_brainid_scim_user_attributes_external_id
+  - changeSet:
+      id: cleanup-002-audit-tenant-scope
+      author: brainid
+      preConditions:
+        - onFail: MARK_RAN
+        - columnExists:
+            tableName: brainid_audit_events
+            columnName: tenant_id
+      changes:
+        - dropColumn:
+            tableName: brainid_audit_events
+            columnName: tenant_id
+  - changeSet:
+      id: cleanup-003-drop-tenant-tables
+      author: brainid
+      preConditions:
+        - onFail: MARK_RAN
+        - tableExists:
+            tableName: brainid_tenants
+      changes:
+        - dropTable:
+            tableName: brainid_tenant_data_sources
+            cascadeConstraints: true
+        - dropTable:
+            tableName: brainid_tenant_integrations
+            cascadeConstraints: true
+        - dropTable:
+            tableName: brainid_org_unit_members
+            cascadeConstraints: true
+        - dropTable:
+            tableName: brainid_org_units
+            cascadeConstraints: true
+        - dropTable:
+            tableName: brainid_tenant_members
+            cascadeConstraints: true
+        - dropTable:
+            tableName: brainid_tenants
+            cascadeConstraints: true

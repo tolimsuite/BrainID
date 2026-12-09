@@ -50,7 +50,6 @@ public final class CasTicketService {
                 .with("event", "cas_service_ticket_issued")
                 .with("target", service.uri().getHost())
                 .with("subjectId", subject.subjectId())
-                .with("tenantId", subject.tenantId())
                 .with("outcome", "granted")
                 .text());
         return rawTicket;
@@ -72,7 +71,6 @@ public final class CasTicketService {
                 .with("event", "cas_service_ticket_accepted")
                 .with("target", service.uri().getHost())
                 .with("subjectId", ticket.subject().subjectId())
-                .with("tenantId", ticket.subject().tenantId())
                 .with("outcome", "granted")
                 .text());
         return new CasValidationResult.Success(ticket.subject());

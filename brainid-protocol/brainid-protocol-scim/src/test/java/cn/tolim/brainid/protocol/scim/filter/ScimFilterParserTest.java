@@ -6,8 +6,6 @@ import static org.assertj.core.api.Assertions.assertThatExceptionOfType;
 import java.util.Optional;
 
 import cn.tolim.brainid.protocol.scim.domain.ScimFilterOperator;
-import cn.tolim.brainid.protocol.scim.domain.ScimGroupAttribute;
-import cn.tolim.brainid.protocol.scim.domain.ScimGroupFilter;
 import cn.tolim.brainid.protocol.scim.domain.ScimUserAttribute;
 import cn.tolim.brainid.protocol.scim.domain.ScimUserFilter;
 import cn.tolim.brainid.protocol.scim.error.ScimErrorCodes;
@@ -20,7 +18,6 @@ class ScimFilterParserTest {
     void returnsEmptyForAbsentFilter() {
         assertThat(ScimFilterParser.parseUser(null)).isEmpty();
         assertThat(ScimFilterParser.parseUser("  ")).isEmpty();
-        assertThat(ScimFilterParser.parseGroup(null)).isEmpty();
     }
 
     @Test
@@ -55,14 +52,6 @@ class ScimFilterParserTest {
     }
 
     @Test
-    void parsesDisplayNameFilterForGroups() {
-        Optional<ScimGroupFilter> filter = ScimFilterParser.parseGroup("displayName eq \"Engineering\"");
-
-        assertThat(filter).hasValue(new ScimGroupFilter(
-                ScimGroupAttribute.DISPLAY_NAME, ScimFilterOperator.EQ, "Engineering"));
-    }
-
-    @Test
     void unescapesQuotedStringValues() {
         assertThat(ScimFilterParser.parseUser("displayName eq \"Alice \\\"Ace\\\" Smith\""))
                 .hasValue(new ScimUserFilter(
@@ -70,21 +59,15 @@ class ScimFilterParserTest {
     }
 
     @Test
-    void parsesIdFiltersForUsersAndGroups() {
+    void parsesIdFiltersForUsers() {
         assertThat(ScimFilterParser.parseUser("id eq \"42\""))
                 .hasValue(new ScimUserFilter(ScimUserAttribute.ID, ScimFilterOperator.EQ, "42"));
-        assertThat(ScimFilterParser.parseGroup("id eq \"7\""))
-                .hasValue(new ScimGroupFilter(ScimGroupAttribute.ID, ScimFilterOperator.EQ, "7"));
     }
 
     @Test
     void rejectsNonEqualityOperatorsForId() {
         assertThatExceptionOfType(ScimException.class)
                 .isThrownBy(() -> ScimFilterParser.parseUser("id co \"4\""))
-                .satisfies(exception ->
-                        assertThat(exception.getCode()).isEqualTo(ScimErrorCodes.INVALID_FILTER));
-        assertThatExceptionOfType(ScimException.class)
-                .isThrownBy(() -> ScimFilterParser.parseGroup("id co \"7\""))
                 .satisfies(exception ->
                         assertThat(exception.getCode()).isEqualTo(ScimErrorCodes.INVALID_FILTER));
     }
@@ -130,14 +113,6 @@ class ScimFilterParserTest {
     @Test
     void rejectsNonBooleanActiveValue() {
         assertInvalidFilter("active eq \"yes\"");
-    }
-
-    @Test
-    void rejectsUserAttributesForGroupFilter() {
-        assertThatExceptionOfType(ScimException.class)
-                .isThrownBy(() -> ScimFilterParser.parseGroup("userName eq \"alice\""))
-                .satisfies(exception ->
-                        assertThat(exception.getCode()).isEqualTo(ScimErrorCodes.INVALID_FILTER));
     }
 
     private static void assertInvalidFilter(String filter) {

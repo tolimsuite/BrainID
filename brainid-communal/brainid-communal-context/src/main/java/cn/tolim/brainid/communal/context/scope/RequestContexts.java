@@ -12,7 +12,7 @@ public final class RequestContexts {
     private static final ScopedValue<RequestContext> CURRENT = ScopedValue.newInstance();
 
     public static RequestContext start(String clientIp) {
-        return new RequestContext(TraceIds.newTraceId(), clientIp, null, null);
+        return new RequestContext(TraceIds.newTraceId(), clientIp, null);
     }
 
     public static Optional<RequestContext> current() {

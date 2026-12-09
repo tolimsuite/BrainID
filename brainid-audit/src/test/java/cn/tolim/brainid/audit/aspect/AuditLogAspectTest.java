@@ -131,7 +131,6 @@ class AuditLogAspectTest {
                     draft.occurredAt(),
                     draft.traceId(),
                     draft.actorId(),
-                    draft.tenantId(),
                     draft.eventCode(),
                     draft.targetType(),
                     draft.targetId(),

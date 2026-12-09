@@ -12,10 +12,9 @@ public record SessionResponse(
         long sessionTimeout,
         long tokenActiveTimeout,
         String loginName,
-        String displayName,
-        String tenantCode) {
+        String displayName) {
 
-    public static SessionResponse from(SessionInfo session, LocalAccountRef account, String tenantCode) {
+    public static SessionResponse from(SessionInfo session, LocalAccountRef account) {
         return new SessionResponse(
                 session.loginId(),
                 session.loginType(),
@@ -25,7 +24,6 @@ public record SessionResponse(
                 session.sessionTimeout(),
                 session.tokenActiveTimeout(),
                 account.loginName(),
-                account.displayName(),
-                tenantCode);
+                account.displayName());
     }
 }

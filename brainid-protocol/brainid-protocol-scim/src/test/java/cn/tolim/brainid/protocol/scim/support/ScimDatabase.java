@@ -11,10 +11,6 @@ import cn.tolim.brainid.core.identity.persistence.AccountMapper;
 import cn.tolim.brainid.core.identity.persistence.IdentityBindingMapper;
 import cn.tolim.brainid.core.identity.persistence.PasswordCredentialMapper;
 import cn.tolim.brainid.protocol.scim.persistence.ScimUserAttributeMapper;
-import cn.tolim.brainid.core.tenant.persistence.OrgUnitMapper;
-import cn.tolim.brainid.core.tenant.persistence.OrgUnitMemberMapper;
-import cn.tolim.brainid.core.tenant.persistence.TenantMapper;
-import cn.tolim.brainid.core.tenant.persistence.TenantMemberMapper;
 import cn.tolim.brainid.communal.test.db.TestPostgres;
 import com.baomidou.mybatisplus.core.MybatisConfiguration;
 import com.baomidou.mybatisplus.core.config.GlobalConfig;
@@ -52,9 +48,7 @@ public final class ScimDatabase implements AutoCloseable {
         try (Connection connection = dataSource.getConnection();
              Statement statement = connection.createStatement()) {
             statement.executeUpdate("truncate table brainid_scim_user_attributes,"
-                    + " brainid_org_unit_members, brainid_org_units, brainid_tenant_members,"
-                    + " brainid_identity_bindings, brainid_account_credentials, brainid_accounts,"
-                    + " brainid_tenants cascade");
+                    + " brainid_identity_bindings, brainid_account_credentials, brainid_accounts cascade");
         }
     }
 
@@ -85,10 +79,6 @@ public final class ScimDatabase implements AutoCloseable {
         factory.getConfiguration().addMapper(AccountMapper.class);
         factory.getConfiguration().addMapper(PasswordCredentialMapper.class);
         factory.getConfiguration().addMapper(IdentityBindingMapper.class);
-        factory.getConfiguration().addMapper(TenantMapper.class);
-        factory.getConfiguration().addMapper(TenantMemberMapper.class);
-        factory.getConfiguration().addMapper(OrgUnitMapper.class);
-        factory.getConfiguration().addMapper(OrgUnitMemberMapper.class);
         factory.getConfiguration().addMapper(ScimUserAttributeMapper.class);
         return factory;
     }

@@ -22,7 +22,7 @@ class CasTicketServiceTest {
 
     private static final Duration TICKET_TTL = Duration.ofMinutes(10);
     private static final Duration SERVICE_TICKET_TTL = Duration.ofMinutes(2);
-    private static final ProtocolSubject ALICE = new ProtocolSubject(42L, "acme", "alice", "Alice");
+    private static final ProtocolSubject ALICE = new ProtocolSubject(42L, "alice", "Alice");
 
     private final InMemoryCache cache = new InMemoryCache();
     private final MutableClock clock = new MutableClock(Instant.parse("2026-01-01T00:00:00Z"));

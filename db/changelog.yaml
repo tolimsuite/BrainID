@@ -62,3 +62,18 @@ databaseChangeLog:
   - include:
       file: changes/platform/001-login-settings.yaml
       relativeToChangelogFile: true
+  - include:
+      file: changes/integration/001-platform-integrations.yaml
+      relativeToChangelogFile: true
+  - include:
+      file: changes/cleanup/001-remove-tenancy.yaml
+      relativeToChangelogFile: true
+  - include:
+      file: changes/organization/001-departments.yaml
+      relativeToChangelogFile: true
+  - include:
+      file: changes/organization/002-rename-to-organizations.yaml
+      relativeToChangelogFile: true
+  - include:
+      file: changes/users/001-account-source.yaml
+      relativeToChangelogFile: true

@@ -31,7 +31,6 @@ public final class CasXmlResponses {
         if (includeAttributes) {
             xml.append("<cas:attributes>");
             appendAttribute(xml, "accountId", Long.toString(subject.accountId()));
-            appendAttribute(xml, "tenantId", subject.tenantId());
             appendAttribute(xml, "username", subject.username());
             appendAttribute(xml, "displayName", subject.displayName());
             xml.append("</cas:attributes>");

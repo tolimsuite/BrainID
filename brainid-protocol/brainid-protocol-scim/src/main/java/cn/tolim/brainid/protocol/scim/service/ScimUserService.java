@@ -12,13 +12,11 @@ import cn.tolim.brainid.core.identity.domain.LoginName;
 import cn.tolim.brainid.core.identity.repository.AccountPage;
 import cn.tolim.brainid.core.identity.repository.AccountSearch;
 import cn.tolim.brainid.core.identity.repository.LocalAccountProvisioning;
-import cn.tolim.brainid.protocol.scim.auth.ScimCaller;
 import cn.tolim.brainid.protocol.scim.domain.ScimFilterOperator;
 import cn.tolim.brainid.protocol.scim.domain.ScimPage;
 import cn.tolim.brainid.protocol.scim.domain.ScimPageResult;
 import cn.tolim.brainid.protocol.scim.domain.ScimPatchOp;
 import cn.tolim.brainid.protocol.scim.domain.ScimPatchOperation;
-import cn.tolim.brainid.protocol.scim.domain.ScimPatchTarget;
 import cn.tolim.brainid.protocol.scim.domain.ScimPatchValue;
 import cn.tolim.brainid.protocol.scim.domain.ScimUser;
 import cn.tolim.brainid.protocol.scim.domain.ScimUserDraft;
@@ -26,30 +24,21 @@ import cn.tolim.brainid.protocol.scim.domain.ScimUserFilter;
 import cn.tolim.brainid.protocol.scim.error.ScimErrorCodes;
 import cn.tolim.brainid.protocol.scim.error.ScimException;
 import cn.tolim.brainid.protocol.scim.repository.ScimUserAttributeRepository;
-import cn.tolim.brainid.core.tenant.domain.TenantMember;
-import cn.tolim.brainid.core.tenant.domain.TenantMemberStatus;
-import cn.tolim.brainid.core.tenant.repository.TenantMemberRepository;
 import org.springframework.transaction.annotation.Transactional;
 
 public final class ScimUserService {
 
     private final LocalAccountProvisioning accounts;
-    private final TenantMemberRepository tenantMembers;
     private final ScimUserAttributeRepository attributes;
 
-    public ScimUserService(
-            LocalAccountProvisioning accounts,
-            TenantMemberRepository tenantMembers,
-            ScimUserAttributeRepository attributes) {
+    public ScimUserService(LocalAccountProvisioning accounts, ScimUserAttributeRepository attributes) {
         this.accounts = accounts;
-        this.tenantMembers = tenantMembers;
         this.attributes = attributes;
     }
 
-    public ScimPageResult<ScimUser> list(ScimCaller caller, Optional<ScimUserFilter> filter, ScimPage page) {
-        List<Long> tenantAccountIds = activeAccountIds(caller.tenantId());
-        Optional<AccountSearch> search = accountSearch(caller, filter, page, tenantAccountIds);
-        if (tenantAccountIds.isEmpty() || search.isEmpty()) {
+    public ScimPageResult<ScimUser> list(Optional<ScimUserFilter> filter, ScimPage page) {
+        Optional<AccountSearch> search = accountSearch(filter, page);
+        if (search.isEmpty()) {
             return ScimPageResult.empty();
         }
         AccountPage found = accounts.searchAccounts(search.get());
@@ -66,29 +55,28 @@ public final class ScimUserService {
                 found.total());
     }
 
-    public ScimUser get(ScimCaller caller, long accountId) {
-        Account account = requireTenantAccount(caller, accountId);
+    public ScimUser get(long accountId) {
+        Account account = requireAccount(accountId);
         return toUser(account, attributes.findExternalId(accountId).orElse(null));
     }
 
     @Transactional
-    public ScimUser create(ScimCaller caller, ScimUserDraft draft) {
+    public ScimUser create(ScimUserDraft draft) {
         LoginName loginName = loginName(draft.userName());
         String externalId = blankToNull(draft.externalId());
         Account account = accounts.createAccount(loginName, draft.displayName());
-        tenantMembers.add(caller.tenantId(), account.id());
         if (Boolean.FALSE.equals(draft.active())) {
             account = accounts.updateStatus(account.id(), AccountStatus.DISABLED);
         }
         if (externalId != null) {
-            attributes.save(caller.tenantId(), account.id(), externalId);
+            attributes.save(account.id(), externalId);
         }
         return toUser(account, externalId);
     }
 
     @Transactional
-    public ScimUser replace(ScimCaller caller, long accountId, ScimUserDraft draft, Integer expectedVersion) {
-        Account account = requireTenantAccount(caller, accountId);
+    public ScimUser replace(long accountId, ScimUserDraft draft, Integer expectedVersion) {
+        Account account = requireAccount(accountId);
         requireVersion(account.version(), expectedVersion);
         requireUserName(account, draft.userName());
         String displayName = blankToNull(draft.displayName());
@@ -101,14 +89,13 @@ public final class ScimUserService {
             updated = accounts.updateStatus(accountId, active ? AccountStatus.ACTIVE : AccountStatus.DISABLED);
         }
         String externalId = blankToNull(draft.externalId());
-        writeExternalId(caller.tenantId(), accountId, externalId);
+        writeExternalId(accountId, externalId);
         return toUser(updated, externalId);
     }
 
     @Transactional
-    public ScimUser patch(
-            ScimCaller caller, long accountId, List<ScimPatchOperation> operations, Integer expectedVersion) {
-        Account account = requireTenantAccount(caller, accountId);
+    public ScimUser patch(long accountId, List<ScimPatchOperation> operations, Integer expectedVersion) {
+        Account account = requireAccount(accountId);
         requireVersion(account.version(), expectedVersion);
         String currentExternalId = attributes.findExternalId(accountId).orElse(null);
         UserChanges changes = new UserChanges(
@@ -125,84 +112,70 @@ public final class ScimUserService {
                     accountId, changes.active ? AccountStatus.ACTIVE : AccountStatus.DISABLED);
         }
         if (!Objects.equals(changes.externalId, currentExternalId)) {
-            writeExternalId(caller.tenantId(), accountId, changes.externalId);
+            writeExternalId(accountId, changes.externalId);
         }
         return toUser(updated, changes.externalId);
     }
 
     @Transactional
-    public void delete(ScimCaller caller, long accountId, Integer expectedVersion) {
-        Account account = requireTenantAccount(caller, accountId);
+    public void delete(long accountId, Integer expectedVersion) {
+        Account account = requireAccount(accountId);
         requireVersion(account.version(), expectedVersion);
         if (account.status() != AccountStatus.DISABLED) {
             accounts.updateStatus(accountId, AccountStatus.DISABLED);
         }
     }
 
-    private Optional<AccountSearch> accountSearch(
-            ScimCaller caller, Optional<ScimUserFilter> filter, ScimPage page, List<Long> tenantAccountIds) {
+    private Optional<AccountSearch> accountSearch(Optional<ScimUserFilter> filter, ScimPage page) {
         int limit = Math.max(page.count(), 1);
         if (filter.isEmpty()) {
-            return Optional.of(AccountSearch.of(tenantAccountIds, page.offset(), limit));
+            return Optional.of(AccountSearch.of(List.of(), page.offset(), limit));
         }
         ScimUserFilter userFilter = filter.get();
         return switch (userFilter.attribute()) {
             case ID -> Optional.of(new AccountSearch(
-                    matchingAccountIds(tenantAccountIds, userFilter.value()),
-                    null, null, null, null, page.offset(), limit));
-            case USER_NAME -> Optional.of(new AccountSearch(
-                    tenantAccountIds, filterLoginName(userFilter.value()), null, null, null,
+                    List.of(matchingAccountId(userFilter.value())), null, null, null, null,
                     page.offset(), limit));
-            case DISPLAY_NAME -> Optional.of(userFilter.operator() == ScimFilterOperator.EQ
-                    ? new AccountSearch(tenantAccountIds, null, userFilter.value(), null, null,
-                            page.offset(), limit)
-                    : new AccountSearch(tenantAccountIds, null, null, userFilter.value(), null,
-                            page.offset(), limit));
+            case USER_NAME -> Optional.of(new AccountSearch(
+                    List.of(), filterLoginName(userFilter.value()), null, null, null,
+                    page.offset(), limit));
+            case DISPLAY_NAME -> Optional.of(new AccountSearch(
+                    List.of(), null,
+                    userFilter.operator() == ScimFilterOperator.EQ
+                            ? userFilter.value()
+                            : null,
+                    userFilter.operator() == ScimFilterOperator.EQ
+                            ? null
+                            : userFilter.value(),
+                    null, page.offset(), limit));
             case ACTIVE -> Optional.of(new AccountSearch(
-                    tenantAccountIds, null, null, null,
+                    List.of(), null, null, null,
                     Boolean.parseBoolean(userFilter.value()) ? AccountStatus.ACTIVE : AccountStatus.DISABLED,
                     page.offset(), limit));
-            case EXTERNAL_ID -> attributes.findAccountIdByExternalId(caller.tenantId(), userFilter.value())
-                    .filter(tenantAccountIds::contains)
+            case EXTERNAL_ID -> attributes.findAccountIdByExternalId(userFilter.value())
                     .map(matched -> new AccountSearch(
                             List.of(matched), null, null, null, null, page.offset(), limit));
         };
     }
 
-    private static List<Long> matchingAccountIds(List<Long> tenantAccountIds, String rawId) {
-        long accountId;
+    private static long matchingAccountId(String rawId) {
         try {
-            accountId = Long.parseLong(rawId.strip());
+            return Long.parseLong(rawId.strip());
         } catch (NumberFormatException e) {
             throw ScimException.invalidFilter("id filter value is not a valid user id: " + rawId);
         }
-        return tenantAccountIds.contains(accountId) ? List.of(accountId) : List.of();
     }
 
-    private List<Long> activeAccountIds(long tenantId) {
-        return tenantMembers.listByTenant(tenantId).stream()
-                .filter(member -> member.status() == TenantMemberStatus.ACTIVE)
-                .map(TenantMember::accountId)
-                .toList();
+    private Account requireAccount(long accountId) {
+        return accounts.findAccount(accountId).orElseThrow(() -> userNotFound(accountId));
     }
 
-    private Account requireTenantAccount(ScimCaller caller, long accountId) {
-        Account account = accounts.findAccount(accountId).orElseThrow(() -> userNotFound(accountId));
-        boolean activeMember = tenantMembers.findByTenantAndAccount(caller.tenantId(), accountId)
-                .filter(member -> member.status() == TenantMemberStatus.ACTIVE)
-                .isPresent();
-        if (!activeMember) {
-            throw userNotFound(accountId);
-        }
-        return account;
-    }
-
-    private void writeExternalId(long tenantId, long accountId, String externalId) {
+    private void writeExternalId(long accountId, String externalId) {
         if (externalId == null) {
             attributes.remove(accountId);
             return;
         }
-        attributes.save(tenantId, accountId, externalId);
+        attributes.save(accountId, externalId);
     }
 
     private static void requireUserName(Account account, String userName) {
@@ -281,7 +254,6 @@ public final class ScimUserService {
                 case EXTERNAL_ID -> externalId = operation.op() == ScimPatchOp.REMOVE
                         ? null
                         : blankToNull(text(operation));
-                case MEMBERS -> throw ScimException.invalidPath("users have no members attribute");
             }
         }
 

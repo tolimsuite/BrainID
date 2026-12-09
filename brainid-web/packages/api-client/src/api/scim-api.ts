@@ -28,12 +28,6 @@ import type { GetScimSchemas200Response } from '../models';
 // @ts-ignore
 import type { ScimError } from '../models';
 // @ts-ignore
-import type { ScimGroup } from '../models';
-// @ts-ignore
-import type { ScimGroupListResponse } from '../models';
-// @ts-ignore
-import type { ScimGroupWriteRequest } from '../models';
-// @ts-ignore
 import type { ScimPatchRequest } from '../models';
 // @ts-ignore
 import type { ScimServiceProviderConfig } from '../models';
@@ -50,56 +44,12 @@ export const ScimApiAxiosParamCreator = function (configuration?: Configuration)
     return {
         /**
          *
-         * @summary Create a SCIM group
-         * @param {ScimGroupWriteRequest} scimGroupWriteRequest
-         * @param {string} [xTenantId] Tenant code; required when the token account belongs to multiple tenants
-         * @param {*} [options] Override http request option.
-         * @throws {RequiredError}
-         */
-        createScimGroup: async (scimGroupWriteRequest: ScimGroupWriteRequest, xTenantId?: string, options: RawAxiosRequestConfig = {}): Promise<RequestArgs> => {
-            // verify required parameter 'scimGroupWriteRequest' is not null or undefined
-            assertParamExists('createScimGroup', 'scimGroupWriteRequest', scimGroupWriteRequest)
-            const localVarPath = `/apis/brainid.tolim.cn/0.1.0-alpha.1/scim/v2/Groups`;
-            // use dummy base URL string because the URL constructor only accepts absolute URLs.
-            const localVarUrlObj = new URL(localVarPath, DUMMY_BASE_URL);
-            let baseOptions;
-            if (configuration) {
-                baseOptions = configuration.baseOptions;
-            }
-
-            const localVarRequestOptions = { method: 'POST', ...baseOptions, ...options};
-            const localVarHeaderParameter = {} as any;
-            const localVarQueryParameter = {} as any;
-
-            // authentication patAuth required
-            // http bearer authentication required
-            await setBearerAuthToObject(localVarHeaderParameter, configuration)
-
-            localVarHeaderParameter['Content-Type'] = 'application/scim+json';
-            localVarHeaderParameter['Accept'] = 'application/scim+json';
-
-            if (xTenantId != null) {
-                localVarHeaderParameter['X-Tenant-Id'] = String(xTenantId);
-            }
-            setSearchParams(localVarUrlObj, localVarQueryParameter);
-            let headersFromBaseOptions = baseOptions && baseOptions.headers ? baseOptions.headers : {};
-            localVarRequestOptions.headers = {...localVarHeaderParameter, ...headersFromBaseOptions, ...options.headers};
-            localVarRequestOptions.data = serializeDataIfNeeded(scimGroupWriteRequest, localVarRequestOptions, configuration)
-
-            return {
-                url: toPathString(localVarUrlObj),
-                options: localVarRequestOptions,
-            };
-        },
-        /**
-         *
          * @summary Create a SCIM user
          * @param {ScimUserWriteRequest} scimUserWriteRequest
-         * @param {string} [xTenantId] Tenant code; required when the token account belongs to multiple tenants
          * @param {*} [options] Override http request option.
          * @throws {RequiredError}
          */
-        createScimUser: async (scimUserWriteRequest: ScimUserWriteRequest, xTenantId?: string, options: RawAxiosRequestConfig = {}): Promise<RequestArgs> => {
+        createScimUser: async (scimUserWriteRequest: ScimUserWriteRequest, options: RawAxiosRequestConfig = {}): Promise<RequestArgs> => {
             // verify required parameter 'scimUserWriteRequest' is not null or undefined
             assertParamExists('createScimUser', 'scimUserWriteRequest', scimUserWriteRequest)
             const localVarPath = `/apis/brainid.tolim.cn/0.1.0-alpha.1/scim/v2/Users`;
@@ -121,9 +71,6 @@ export const ScimApiAxiosParamCreator = function (configuration?: Configuration)
             localVarHeaderParameter['Content-Type'] = 'application/scim+json';
             localVarHeaderParameter['Accept'] = 'application/scim+json';
 
-            if (xTenantId != null) {
-                localVarHeaderParameter['X-Tenant-Id'] = String(xTenantId);
-            }
             setSearchParams(localVarUrlObj, localVarQueryParameter);
             let headersFromBaseOptions = baseOptions && baseOptions.headers ? baseOptions.headers : {};
             localVarRequestOptions.headers = {...localVarHeaderParameter, ...headersFromBaseOptions, ...options.headers};
@@ -136,60 +83,13 @@ export const ScimApiAxiosParamCreator = function (configuration?: Configuration)
         },
         /**
          *
-         * @summary Delete a SCIM group
-         * @param {number} id
-         * @param {string} [xTenantId] Tenant code; required when the token account belongs to multiple tenants
-         * @param {string} [ifMatch] ETag precondition for optimistic concurrency
-         * @param {*} [options] Override http request option.
-         * @throws {RequiredError}
-         */
-        deleteScimGroup: async (id: number, xTenantId?: string, ifMatch?: string, options: RawAxiosRequestConfig = {}): Promise<RequestArgs> => {
-            // verify required parameter 'id' is not null or undefined
-            assertParamExists('deleteScimGroup', 'id', id)
-            const localVarPath = `/apis/brainid.tolim.cn/0.1.0-alpha.1/scim/v2/Groups/{id}`
-                .replace('{id}', encodeURIComponent(String(id)));
-            // use dummy base URL string because the URL constructor only accepts absolute URLs.
-            const localVarUrlObj = new URL(localVarPath, DUMMY_BASE_URL);
-            let baseOptions;
-            if (configuration) {
-                baseOptions = configuration.baseOptions;
-            }
-
-            const localVarRequestOptions = { method: 'DELETE', ...baseOptions, ...options};
-            const localVarHeaderParameter = {} as any;
-            const localVarQueryParameter = {} as any;
-
-            // authentication patAuth required
-            // http bearer authentication required
-            await setBearerAuthToObject(localVarHeaderParameter, configuration)
-
-            localVarHeaderParameter['Accept'] = 'application/scim+json';
-
-            if (xTenantId != null) {
-                localVarHeaderParameter['X-Tenant-Id'] = String(xTenantId);
-            }
-            if (ifMatch != null) {
-                localVarHeaderParameter['If-Match'] = String(ifMatch);
-            }
-            setSearchParams(localVarUrlObj, localVarQueryParameter);
-            let headersFromBaseOptions = baseOptions && baseOptions.headers ? baseOptions.headers : {};
-            localVarRequestOptions.headers = {...localVarHeaderParameter, ...headersFromBaseOptions, ...options.headers};
-
-            return {
-                url: toPathString(localVarUrlObj),
-                options: localVarRequestOptions,
-            };
-        },
-        /**
-         *
          * @summary Delete a SCIM user
          * @param {number} id
-         * @param {string} [xTenantId] Tenant code; required when the token account belongs to multiple tenants
          * @param {string} [ifMatch] ETag precondition for optimistic concurrency
          * @param {*} [options] Override http request option.
          * @throws {RequiredError}
          */
-        deleteScimUser: async (id: number, xTenantId?: string, ifMatch?: string, options: RawAxiosRequestConfig = {}): Promise<RequestArgs> => {
+        deleteScimUser: async (id: number, ifMatch?: string, options: RawAxiosRequestConfig = {}): Promise<RequestArgs> => {
             // verify required parameter 'id' is not null or undefined
             assertParamExists('deleteScimUser', 'id', id)
             const localVarPath = `/apis/brainid.tolim.cn/0.1.0-alpha.1/scim/v2/Users/{id}`
@@ -211,9 +111,6 @@ export const ScimApiAxiosParamCreator = function (configuration?: Configuration)
 
             localVarHeaderParameter['Accept'] = 'application/scim+json';
 
-            if (xTenantId != null) {
-                localVarHeaderParameter['X-Tenant-Id'] = String(xTenantId);
-            }
             if (ifMatch != null) {
                 localVarHeaderParameter['If-Match'] = String(ifMatch);
             }
@@ -228,54 +125,11 @@ export const ScimApiAxiosParamCreator = function (configuration?: Configuration)
         },
         /**
          *
-         * @summary Read a SCIM group
-         * @param {number} id
-         * @param {string} [xTenantId] Tenant code; required when the token account belongs to multiple tenants
-         * @param {*} [options] Override http request option.
-         * @throws {RequiredError}
-         */
-        getScimGroup: async (id: number, xTenantId?: string, options: RawAxiosRequestConfig = {}): Promise<RequestArgs> => {
-            // verify required parameter 'id' is not null or undefined
-            assertParamExists('getScimGroup', 'id', id)
-            const localVarPath = `/apis/brainid.tolim.cn/0.1.0-alpha.1/scim/v2/Groups/{id}`
-                .replace('{id}', encodeURIComponent(String(id)));
-            // use dummy base URL string because the URL constructor only accepts absolute URLs.
-            const localVarUrlObj = new URL(localVarPath, DUMMY_BASE_URL);
-            let baseOptions;
-            if (configuration) {
-                baseOptions = configuration.baseOptions;
-            }
-
-            const localVarRequestOptions = { method: 'GET', ...baseOptions, ...options};
-            const localVarHeaderParameter = {} as any;
-            const localVarQueryParameter = {} as any;
-
-            // authentication patAuth required
-            // http bearer authentication required
-            await setBearerAuthToObject(localVarHeaderParameter, configuration)
-
-            localVarHeaderParameter['Accept'] = 'application/scim+json';
-
-            if (xTenantId != null) {
-                localVarHeaderParameter['X-Tenant-Id'] = String(xTenantId);
-            }
-            setSearchParams(localVarUrlObj, localVarQueryParameter);
-            let headersFromBaseOptions = baseOptions && baseOptions.headers ? baseOptions.headers : {};
-            localVarRequestOptions.headers = {...localVarHeaderParameter, ...headersFromBaseOptions, ...options.headers};
-
-            return {
-                url: toPathString(localVarUrlObj),
-                options: localVarRequestOptions,
-            };
-        },
-        /**
-         *
          * @summary List SCIM resource types
-         * @param {string} [xTenantId] Tenant code; required when the token account belongs to multiple tenants
          * @param {*} [options] Override http request option.
          * @throws {RequiredError}
          */
-        getScimResourceTypes: async (xTenantId?: string, options: RawAxiosRequestConfig = {}): Promise<RequestArgs> => {
+        getScimResourceTypes: async (options: RawAxiosRequestConfig = {}): Promise<RequestArgs> => {
             const localVarPath = `/apis/brainid.tolim.cn/0.1.0-alpha.1/scim/v2/ResourceTypes`;
             // use dummy base URL string because the URL constructor only accepts absolute URLs.
             const localVarUrlObj = new URL(localVarPath, DUMMY_BASE_URL);
@@ -294,9 +148,6 @@ export const ScimApiAxiosParamCreator = function (configuration?: Configuration)
 
             localVarHeaderParameter['Accept'] = 'application/scim+json';
 
-            if (xTenantId != null) {
-                localVarHeaderParameter['X-Tenant-Id'] = String(xTenantId);
-            }
             setSearchParams(localVarUrlObj, localVarQueryParameter);
             let headersFromBaseOptions = baseOptions && baseOptions.headers ? baseOptions.headers : {};
             localVarRequestOptions.headers = {...localVarHeaderParameter, ...headersFromBaseOptions, ...options.headers};
@@ -309,11 +160,10 @@ export const ScimApiAxiosParamCreator = function (configuration?: Configuration)
         /**
          *
          * @summary List SCIM schemas
-         * @param {string} [xTenantId] Tenant code; required when the token account belongs to multiple tenants
          * @param {*} [options] Override http request option.
          * @throws {RequiredError}
          */
-        getScimSchemas: async (xTenantId?: string, options: RawAxiosRequestConfig = {}): Promise<RequestArgs> => {
+        getScimSchemas: async (options: RawAxiosRequestConfig = {}): Promise<RequestArgs> => {
             const localVarPath = `/apis/brainid.tolim.cn/0.1.0-alpha.1/scim/v2/Schemas`;
             // use dummy base URL string because the URL constructor only accepts absolute URLs.
             const localVarUrlObj = new URL(localVarPath, DUMMY_BASE_URL);
@@ -332,9 +182,6 @@ export const ScimApiAxiosParamCreator = function (configuration?: Configuration)
 
             localVarHeaderParameter['Accept'] = 'application/scim+json';
 
-            if (xTenantId != null) {
-                localVarHeaderParameter['X-Tenant-Id'] = String(xTenantId);
-            }
             setSearchParams(localVarUrlObj, localVarQueryParameter);
             let headersFromBaseOptions = baseOptions && baseOptions.headers ? baseOptions.headers : {};
             localVarRequestOptions.headers = {...localVarHeaderParameter, ...headersFromBaseOptions, ...options.headers};
@@ -347,11 +194,10 @@ export const ScimApiAxiosParamCreator = function (configuration?: Configuration)
         /**
          *
          * @summary Read SCIM service provider configuration
-         * @param {string} [xTenantId] Tenant code; required when the token account belongs to multiple tenants
          * @param {*} [options] Override http request option.
          * @throws {RequiredError}
          */
-        getScimServiceProviderConfig: async (xTenantId?: string, options: RawAxiosRequestConfig = {}): Promise<RequestArgs> => {
+        getScimServiceProviderConfig: async (options: RawAxiosRequestConfig = {}): Promise<RequestArgs> => {
             const localVarPath = `/apis/brainid.tolim.cn/0.1.0-alpha.1/scim/v2/ServiceProviderConfig`;
             // use dummy base URL string because the URL constructor only accepts absolute URLs.
             const localVarUrlObj = new URL(localVarPath, DUMMY_BASE_URL);
@@ -370,9 +216,6 @@ export const ScimApiAxiosParamCreator = function (configuration?: Configuration)
 
             localVarHeaderParameter['Accept'] = 'application/scim+json';
 
-            if (xTenantId != null) {
-                localVarHeaderParameter['X-Tenant-Id'] = String(xTenantId);
-            }
             setSearchParams(localVarUrlObj, localVarQueryParameter);
             let headersFromBaseOptions = baseOptions && baseOptions.headers ? baseOptions.headers : {};
             localVarRequestOptions.headers = {...localVarHeaderParameter, ...headersFromBaseOptions, ...options.headers};
@@ -386,11 +229,10 @@ export const ScimApiAxiosParamCreator = function (configuration?: Configuration)
          *
          * @summary Read a SCIM user
          * @param {number} id
-         * @param {string} [xTenantId] Tenant code; required when the token account belongs to multiple tenants
          * @param {*} [options] Override http request option.
          * @throws {RequiredError}
          */
-        getScimUser: async (id: number, xTenantId?: string, options: RawAxiosRequestConfig = {}): Promise<RequestArgs> => {
+        getScimUser: async (id: number, options: RawAxiosRequestConfig = {}): Promise<RequestArgs> => {
             // verify required parameter 'id' is not null or undefined
             assertParamExists('getScimUser', 'id', id)
             const localVarPath = `/apis/brainid.tolim.cn/0.1.0-alpha.1/scim/v2/Users/{id}`
@@ -412,62 +254,6 @@ export const ScimApiAxiosParamCreator = function (configuration?: Configuration)
 
             localVarHeaderParameter['Accept'] = 'application/scim+json';
 
-            if (xTenantId != null) {
-                localVarHeaderParameter['X-Tenant-Id'] = String(xTenantId);
-            }
-            setSearchParams(localVarUrlObj, localVarQueryParameter);
-            let headersFromBaseOptions = baseOptions && baseOptions.headers ? baseOptions.headers : {};
-            localVarRequestOptions.headers = {...localVarHeaderParameter, ...headersFromBaseOptions, ...options.headers};
-
-            return {
-                url: toPathString(localVarUrlObj),
-                options: localVarRequestOptions,
-            };
-        },
-        /**
-         *
-         * @summary List SCIM groups
-         * @param {string} [filter]
-         * @param {number} [startIndex]
-         * @param {number} [count]
-         * @param {string} [xTenantId] Tenant code; required when the token account belongs to multiple tenants
-         * @param {*} [options] Override http request option.
-         * @throws {RequiredError}
-         */
-        listScimGroups: async (filter?: string, startIndex?: number, count?: number, xTenantId?: string, options: RawAxiosRequestConfig = {}): Promise<RequestArgs> => {
-            const localVarPath = `/apis/brainid.tolim.cn/0.1.0-alpha.1/scim/v2/Groups`;
-            // use dummy base URL string because the URL constructor only accepts absolute URLs.
-            const localVarUrlObj = new URL(localVarPath, DUMMY_BASE_URL);
-            let baseOptions;
-            if (configuration) {
-                baseOptions = configuration.baseOptions;
-            }
-
-            const localVarRequestOptions = { method: 'GET', ...baseOptions, ...options};
-            const localVarHeaderParameter = {} as any;
-            const localVarQueryParameter = {} as any;
-
-            // authentication patAuth required
-            // http bearer authentication required
-            await setBearerAuthToObject(localVarHeaderParameter, configuration)
-
-            if (filter !== undefined) {
-                localVarQueryParameter['filter'] = filter;
-            }
-
-            if (startIndex !== undefined) {
-                localVarQueryParameter['startIndex'] = startIndex;
-            }
-
-            if (count !== undefined) {
-                localVarQueryParameter['count'] = count;
-            }
-
-            localVarHeaderParameter['Accept'] = 'application/scim+json';
-
-            if (xTenantId != null) {
-                localVarHeaderParameter['X-Tenant-Id'] = String(xTenantId);
-            }
             setSearchParams(localVarUrlObj, localVarQueryParameter);
             let headersFromBaseOptions = baseOptions && baseOptions.headers ? baseOptions.headers : {};
             localVarRequestOptions.headers = {...localVarHeaderParameter, ...headersFromBaseOptions, ...options.headers};
@@ -483,11 +269,10 @@ export const ScimApiAxiosParamCreator = function (configuration?: Configuration)
          * @param {string} [filter]
          * @param {number} [startIndex]
          * @param {number} [count]
-         * @param {string} [xTenantId] Tenant code; required when the token account belongs to multiple tenants
          * @param {*} [options] Override http request option.
          * @throws {RequiredError}
          */
-        listScimUsers: async (filter?: string, startIndex?: number, count?: number, xTenantId?: string, options: RawAxiosRequestConfig = {}): Promise<RequestArgs> => {
+        listScimUsers: async (filter?: string, startIndex?: number, count?: number, options: RawAxiosRequestConfig = {}): Promise<RequestArgs> => {
             const localVarPath = `/apis/brainid.tolim.cn/0.1.0-alpha.1/scim/v2/Users`;
             // use dummy base URL string because the URL constructor only accepts absolute URLs.
             const localVarUrlObj = new URL(localVarPath, DUMMY_BASE_URL);
@@ -518,63 +303,9 @@ export const ScimApiAxiosParamCreator = function (configuration?: Configuration)
 
             localVarHeaderParameter['Accept'] = 'application/scim+json';
 
-            if (xTenantId != null) {
-                localVarHeaderParameter['X-Tenant-Id'] = String(xTenantId);
-            }
             setSearchParams(localVarUrlObj, localVarQueryParameter);
             let headersFromBaseOptions = baseOptions && baseOptions.headers ? baseOptions.headers : {};
             localVarRequestOptions.headers = {...localVarHeaderParameter, ...headersFromBaseOptions, ...options.headers};
-
-            return {
-                url: toPathString(localVarUrlObj),
-                options: localVarRequestOptions,
-            };
-        },
-        /**
-         *
-         * @summary Patch a SCIM group
-         * @param {number} id
-         * @param {ScimPatchRequest} scimPatchRequest
-         * @param {string} [xTenantId] Tenant code; required when the token account belongs to multiple tenants
-         * @param {string} [ifMatch] ETag precondition for optimistic concurrency
-         * @param {*} [options] Override http request option.
-         * @throws {RequiredError}
-         */
-        patchScimGroup: async (id: number, scimPatchRequest: ScimPatchRequest, xTenantId?: string, ifMatch?: string, options: RawAxiosRequestConfig = {}): Promise<RequestArgs> => {
-            // verify required parameter 'id' is not null or undefined
-            assertParamExists('patchScimGroup', 'id', id)
-            // verify required parameter 'scimPatchRequest' is not null or undefined
-            assertParamExists('patchScimGroup', 'scimPatchRequest', scimPatchRequest)
-            const localVarPath = `/apis/brainid.tolim.cn/0.1.0-alpha.1/scim/v2/Groups/{id}`
-                .replace('{id}', encodeURIComponent(String(id)));
-            // use dummy base URL string because the URL constructor only accepts absolute URLs.
-            const localVarUrlObj = new URL(localVarPath, DUMMY_BASE_URL);
-            let baseOptions;
-            if (configuration) {
-                baseOptions = configuration.baseOptions;
-            }
-
-            const localVarRequestOptions = { method: 'PATCH', ...baseOptions, ...options};
-            const localVarHeaderParameter = {} as any;
-            const localVarQueryParameter = {} as any;
-
-            // authentication patAuth required
-            // http bearer authentication required
-            await setBearerAuthToObject(localVarHeaderParameter, configuration)
-
-            localVarHeaderParameter['Content-Type'] = 'application/scim+json';
-            localVarHeaderParameter['Accept'] = 'application/scim+json';
-
-            if (xTenantId != null) {
-                localVarHeaderParameter['X-Tenant-Id'] = String(xTenantId);
-            }
-            if (ifMatch != null) {
-                localVarHeaderParameter['If-Match'] = String(ifMatch);
-            }
-            setSearchParams(localVarUrlObj, localVarQueryParameter);
-            let headersFromBaseOptions = baseOptions && baseOptions.headers ? baseOptions.headers : {};
-            localVarRequestOptions.headers = {...localVarHeaderParameter, ...headersFromBaseOptions, ...options.headers};
-            localVarRequestOptions.data = serializeDataIfNeeded(scimPatchRequest, localVarRequestOptions, configuration)
 
             return {
                 url: toPathString(localVarUrlObj),
@@ -586,12 +317,11 @@ export const ScimApiAxiosParamCreator = function (configuration?: Configuration)
          * @summary Patch a SCIM user
          * @param {number} id
          * @param {ScimPatchRequest} scimPatchRequest
-         * @param {string} [xTenantId] Tenant code; required when the token account belongs to multiple tenants
          * @param {string} [ifMatch] ETag precondition for optimistic concurrency
          * @param {*} [options] Override http request option.
          * @throws {RequiredError}
          */
-        patchScimUser: async (id: number, scimPatchRequest: ScimPatchRequest, xTenantId?: string, ifMatch?: string, options: RawAxiosRequestConfig = {}): Promise<RequestArgs> => {
+        patchScimUser: async (id: number, scimPatchRequest: ScimPatchRequest, ifMatch?: string, options: RawAxiosRequestConfig = {}): Promise<RequestArgs> => {
             // verify required parameter 'id' is not null or undefined
             assertParamExists('patchScimUser', 'id', id)
             // verify required parameter 'scimPatchRequest' is not null or undefined
@@ -616,9 +346,6 @@ export const ScimApiAxiosParamCreator = function (configuration?: Configuration)
             localVarHeaderParameter['Content-Type'] = 'application/scim+json';
             localVarHeaderParameter['Accept'] = 'application/scim+json';
 
-            if (xTenantId != null) {
-                localVarHeaderParameter['X-Tenant-Id'] = String(xTenantId);
-            }
             if (ifMatch != null) {
                 localVarHeaderParameter['If-Match'] = String(ifMatch);
             }
@@ -634,66 +361,14 @@ export const ScimApiAxiosParamCreator = function (configuration?: Configuration)
         },
         /**
          *
-         * @summary Replace a SCIM group
-         * @param {number} id
-         * @param {ScimGroupWriteRequest} scimGroupWriteRequest
-         * @param {string} [xTenantId] Tenant code; required when the token account belongs to multiple tenants
-         * @param {string} [ifMatch] ETag precondition for optimistic concurrency
-         * @param {*} [options] Override http request option.
-         * @throws {RequiredError}
-         */
-        replaceScimGroup: async (id: number, scimGroupWriteRequest: ScimGroupWriteRequest, xTenantId?: string, ifMatch?: string, options: RawAxiosRequestConfig = {}): Promise<RequestArgs> => {
-            // verify required parameter 'id' is not null or undefined
-            assertParamExists('replaceScimGroup', 'id', id)
-            // verify required parameter 'scimGroupWriteRequest' is not null or undefined
-            assertParamExists('replaceScimGroup', 'scimGroupWriteRequest', scimGroupWriteRequest)
-            const localVarPath = `/apis/brainid.tolim.cn/0.1.0-alpha.1/scim/v2/Groups/{id}`
-                .replace('{id}', encodeURIComponent(String(id)));
-            // use dummy base URL string because the URL constructor only accepts absolute URLs.
-            const localVarUrlObj = new URL(localVarPath, DUMMY_BASE_URL);
-            let baseOptions;
-            if (configuration) {
-                baseOptions = configuration.baseOptions;
-            }
-
-            const localVarRequestOptions = { method: 'PUT', ...baseOptions, ...options};
-            const localVarHeaderParameter = {} as any;
-            const localVarQueryParameter = {} as any;
-
-            // authentication patAuth required
-            // http bearer authentication required
-            await setBearerAuthToObject(localVarHeaderParameter, configuration)
-
-            localVarHeaderParameter['Content-Type'] = 'application/scim+json';
-            localVarHeaderParameter['Accept'] = 'application/scim+json';
-
-            if (xTenantId != null) {
-                localVarHeaderParameter['X-Tenant-Id'] = String(xTenantId);
-            }
-            if (ifMatch != null) {
-                localVarHeaderParameter['If-Match'] = String(ifMatch);
-            }
-            setSearchParams(localVarUrlObj, localVarQueryParameter);
-            let headersFromBaseOptions = baseOptions && baseOptions.headers ? baseOptions.headers : {};
-            localVarRequestOptions.headers = {...localVarHeaderParameter, ...headersFromBaseOptions, ...options.headers};
-            localVarRequestOptions.data = serializeDataIfNeeded(scimGroupWriteRequest, localVarRequestOptions, configuration)
-
-            return {
-                url: toPathString(localVarUrlObj),
-                options: localVarRequestOptions,
-            };
-        },
-        /**
-         *
          * @summary Replace a SCIM user
          * @param {number} id
          * @param {ScimUserWriteRequest} scimUserWriteRequest
-         * @param {string} [xTenantId] Tenant code; required when the token account belongs to multiple tenants
          * @param {string} [ifMatch] ETag precondition for optimistic concurrency
          * @param {*} [options] Override http request option.
          * @throws {RequiredError}
          */
-        replaceScimUser: async (id: number, scimUserWriteRequest: ScimUserWriteRequest, xTenantId?: string, ifMatch?: string, options: RawAxiosRequestConfig = {}): Promise<RequestArgs> => {
+        replaceScimUser: async (id: number, scimUserWriteRequest: ScimUserWriteRequest, ifMatch?: string, options: RawAxiosRequestConfig = {}): Promise<RequestArgs> => {
             // verify required parameter 'id' is not null or undefined
             assertParamExists('replaceScimUser', 'id', id)
             // verify required parameter 'scimUserWriteRequest' is not null or undefined
@@ -718,9 +393,6 @@ export const ScimApiAxiosParamCreator = function (configuration?: Configuration)
             localVarHeaderParameter['Content-Type'] = 'application/scim+json';
             localVarHeaderParameter['Accept'] = 'application/scim+json';
 
-            if (xTenantId != null) {
-                localVarHeaderParameter['X-Tenant-Id'] = String(xTenantId);
-            }
             if (ifMatch != null) {
                 localVarHeaderParameter['If-Match'] = String(ifMatch);
             }
@@ -745,85 +417,39 @@ export const ScimApiFp = function(configuration?: Configuration) {
     return {
         /**
          *
-         * @summary Create a SCIM group
-         * @param {ScimGroupWriteRequest} scimGroupWriteRequest
-         * @param {string} [xTenantId] Tenant code; required when the token account belongs to multiple tenants
-         * @param {*} [options] Override http request option.
-         * @throws {RequiredError}
-         */
-        async createScimGroup(scimGroupWriteRequest: ScimGroupWriteRequest, xTenantId?: string, options?: RawAxiosRequestConfig): Promise<(axios?: AxiosInstance, basePath?: string) => AxiosPromise<ScimGroup>> {
-            const localVarAxiosArgs = await localVarAxiosParamCreator.createScimGroup(scimGroupWriteRequest, xTenantId, options);
-            const localVarOperationServerIndex = configuration?.serverIndex ?? 0;
-            const localVarOperationServerBasePath = operationServerMap['ScimApi.createScimGroup']?.[localVarOperationServerIndex]?.url;
-            return (axios, basePath) => createRequestFunction(localVarAxiosArgs, globalAxios, BASE_PATH, configuration)(axios, localVarOperationServerBasePath || basePath);
-        },
-        /**
-         *
          * @summary Create a SCIM user
          * @param {ScimUserWriteRequest} scimUserWriteRequest
-         * @param {string} [xTenantId] Tenant code; required when the token account belongs to multiple tenants
          * @param {*} [options] Override http request option.
          * @throws {RequiredError}
          */
-        async createScimUser(scimUserWriteRequest: ScimUserWriteRequest, xTenantId?: string, options?: RawAxiosRequestConfig): Promise<(axios?: AxiosInstance, basePath?: string) => AxiosPromise<ScimUser>> {
-            const localVarAxiosArgs = await localVarAxiosParamCreator.createScimUser(scimUserWriteRequest, xTenantId, options);
+        async createScimUser(scimUserWriteRequest: ScimUserWriteRequest, options?: RawAxiosRequestConfig): Promise<(axios?: AxiosInstance, basePath?: string) => AxiosPromise<ScimUser>> {
+            const localVarAxiosArgs = await localVarAxiosParamCreator.createScimUser(scimUserWriteRequest, options);
             const localVarOperationServerIndex = configuration?.serverIndex ?? 0;
             const localVarOperationServerBasePath = operationServerMap['ScimApi.createScimUser']?.[localVarOperationServerIndex]?.url;
             return (axios, basePath) => createRequestFunction(localVarAxiosArgs, globalAxios, BASE_PATH, configuration)(axios, localVarOperationServerBasePath || basePath);
         },
         /**
          *
-         * @summary Delete a SCIM group
-         * @param {number} id
-         * @param {string} [xTenantId] Tenant code; required when the token account belongs to multiple tenants
-         * @param {string} [ifMatch] ETag precondition for optimistic concurrency
-         * @param {*} [options] Override http request option.
-         * @throws {RequiredError}
-         */
-        async deleteScimGroup(id: number, xTenantId?: string, ifMatch?: string, options?: RawAxiosRequestConfig): Promise<(axios?: AxiosInstance, basePath?: string) => AxiosPromise<void>> {
-            const localVarAxiosArgs = await localVarAxiosParamCreator.deleteScimGroup(id, xTenantId, ifMatch, options);
-            const localVarOperationServerIndex = configuration?.serverIndex ?? 0;
-            const localVarOperationServerBasePath = operationServerMap['ScimApi.deleteScimGroup']?.[localVarOperationServerIndex]?.url;
-            return (axios, basePath) => createRequestFunction(localVarAxiosArgs, globalAxios, BASE_PATH, configuration)(axios, localVarOperationServerBasePath || basePath);
-        },
-        /**
-         *
          * @summary Delete a SCIM user
          * @param {number} id
-         * @param {string} [xTenantId] Tenant code; required when the token account belongs to multiple tenants
          * @param {string} [ifMatch] ETag precondition for optimistic concurrency
          * @param {*} [options] Override http request option.
          * @throws {RequiredError}
          */
-        async deleteScimUser(id: number, xTenantId?: string, ifMatch?: string, options?: RawAxiosRequestConfig): Promise<(axios?: AxiosInstance, basePath?: string) => AxiosPromise<void>> {
-            const localVarAxiosArgs = await localVarAxiosParamCreator.deleteScimUser(id, xTenantId, ifMatch, options);
+        async deleteScimUser(id: number, ifMatch?: string, options?: RawAxiosRequestConfig): Promise<(axios?: AxiosInstance, basePath?: string) => AxiosPromise<void>> {
+            const localVarAxiosArgs = await localVarAxiosParamCreator.deleteScimUser(id, ifMatch, options);
             const localVarOperationServerIndex = configuration?.serverIndex ?? 0;
             const localVarOperationServerBasePath = operationServerMap['ScimApi.deleteScimUser']?.[localVarOperationServerIndex]?.url;
             return (axios, basePath) => createRequestFunction(localVarAxiosArgs, globalAxios, BASE_PATH, configuration)(axios, localVarOperationServerBasePath || basePath);
         },
         /**
          *
-         * @summary Read a SCIM group
-         * @param {number} id
-         * @param {string} [xTenantId] Tenant code; required when the token account belongs to multiple tenants
-         * @param {*} [options] Override http request option.
-         * @throws {RequiredError}
-         */
-        async getScimGroup(id: number, xTenantId?: string, options?: RawAxiosRequestConfig): Promise<(axios?: AxiosInstance, basePath?: string) => AxiosPromise<ScimGroup>> {
-            const localVarAxiosArgs = await localVarAxiosParamCreator.getScimGroup(id, xTenantId, options);
-            const localVarOperationServerIndex = configuration?.serverIndex ?? 0;
-            const localVarOperationServerBasePath = operationServerMap['ScimApi.getScimGroup']?.[localVarOperationServerIndex]?.url;
-            return (axios, basePath) => createRequestFunction(localVarAxiosArgs, globalAxios, BASE_PATH, configuration)(axios, localVarOperationServerBasePath || basePath);
-        },
-        /**
-         *
          * @summary List SCIM resource types
-         * @param {string} [xTenantId] Tenant code; required when the token account belongs to multiple tenants
          * @param {*} [options] Override http request option.
          * @throws {RequiredError}
          */
-        async getScimResourceTypes(xTenantId?: string, options?: RawAxiosRequestConfig): Promise<(axios?: AxiosInstance, basePath?: string) => AxiosPromise<GetScimResourceTypes200Response>> {
-            const localVarAxiosArgs = await localVarAxiosParamCreator.getScimResourceTypes(xTenantId, options);
+        async getScimResourceTypes(options?: RawAxiosRequestConfig): Promise<(axios?: AxiosInstance, basePath?: string) => AxiosPromise<GetScimResourceTypes200Response>> {
+            const localVarAxiosArgs = await localVarAxiosParamCreator.getScimResourceTypes(options);
             const localVarOperationServerIndex = configuration?.serverIndex ?? 0;
             const localVarOperationServerBasePath = operationServerMap['ScimApi.getScimResourceTypes']?.[localVarOperationServerIndex]?.url;
             return (axios, basePath) => createRequestFunction(localVarAxiosArgs, globalAxios, BASE_PATH, configuration)(axios, localVarOperationServerBasePath || basePath);
@@ -831,12 +457,11 @@ export const ScimApiFp = function(configuration?: Configuration) {
         /**
          *
          * @summary List SCIM schemas
-         * @param {string} [xTenantId] Tenant code; required when the token account belongs to multiple tenants
          * @param {*} [options] Override http request option.
          * @throws {RequiredError}
          */
-        async getScimSchemas(xTenantId?: string, options?: RawAxiosRequestConfig): Promise<(axios?: AxiosInstance, basePath?: string) => AxiosPromise<GetScimSchemas200Response>> {
-            const localVarAxiosArgs = await localVarAxiosParamCreator.getScimSchemas(xTenantId, options);
+        async getScimSchemas(options?: RawAxiosRequestConfig): Promise<(axios?: AxiosInstance, basePath?: string) => AxiosPromise<GetScimSchemas200Response>> {
+            const localVarAxiosArgs = await localVarAxiosParamCreator.getScimSchemas(options);
             const localVarOperationServerIndex = configuration?.serverIndex ?? 0;
             const localVarOperationServerBasePath = operationServerMap['ScimApi.getScimSchemas']?.[localVarOperationServerIndex]?.url;
             return (axios, basePath) => createRequestFunction(localVarAxiosArgs, globalAxios, BASE_PATH, configuration)(axios, localVarOperationServerBasePath || basePath);
@@ -844,12 +469,11 @@ export const ScimApiFp = function(configuration?: Configuration) {
         /**
          *
          * @summary Read SCIM service provider configuration
-         * @param {string} [xTenantId] Tenant code; required when the token account belongs to multiple tenants
          * @param {*} [options] Override http request option.
          * @throws {RequiredError}
          */
-        async getScimServiceProviderConfig(xTenantId?: string, options?: RawAxiosRequestConfig): Promise<(axios?: AxiosInstance, basePath?: string) => AxiosPromise<ScimServiceProviderConfig>> {
-            const localVarAxiosArgs = await localVarAxiosParamCreator.getScimServiceProviderConfig(xTenantId, options);
+        async getScimServiceProviderConfig(options?: RawAxiosRequestConfig): Promise<(axios?: AxiosInstance, basePath?: string) => AxiosPromise<ScimServiceProviderConfig>> {
+            const localVarAxiosArgs = await localVarAxiosParamCreator.getScimServiceProviderConfig(options);
             const localVarOperationServerIndex = configuration?.serverIndex ?? 0;
             const localVarOperationServerBasePath = operationServerMap['ScimApi.getScimServiceProviderConfig']?.[localVarOperationServerIndex]?.url;
             return (axios, basePath) => createRequestFunction(localVarAxiosArgs, globalAxios, BASE_PATH, configuration)(axios, localVarOperationServerBasePath || basePath);
@@ -858,30 +482,13 @@ export const ScimApiFp = function(configuration?: Configuration) {
          *
          * @summary Read a SCIM user
          * @param {number} id
-         * @param {string} [xTenantId] Tenant code; required when the token account belongs to multiple tenants
          * @param {*} [options] Override http request option.
          * @throws {RequiredError}
          */
-        async getScimUser(id: number, xTenantId?: string, options?: RawAxiosRequestConfig): Promise<(axios?: AxiosInstance, basePath?: string) => AxiosPromise<ScimUser>> {
-            const localVarAxiosArgs = await localVarAxiosParamCreator.getScimUser(id, xTenantId, options);
+        async getScimUser(id: number, options?: RawAxiosRequestConfig): Promise<(axios?: AxiosInstance, basePath?: string) => AxiosPromise<ScimUser>> {
+            const localVarAxiosArgs = await localVarAxiosParamCreator.getScimUser(id, options);
             const localVarOperationServerIndex = configuration?.serverIndex ?? 0;
             const localVarOperationServerBasePath = operationServerMap['ScimApi.getScimUser']?.[localVarOperationServerIndex]?.url;
-            return (axios, basePath) => createRequestFunction(localVarAxiosArgs, globalAxios, BASE_PATH, configuration)(axios, localVarOperationServerBasePath || basePath);
-        },
-        /**
-         *
-         * @summary List SCIM groups
-         * @param {string} [filter]
-         * @param {number} [startIndex]
-         * @param {number} [count]
-         * @param {string} [xTenantId] Tenant code; required when the token account belongs to multiple tenants
-         * @param {*} [options] Override http request option.
-         * @throws {RequiredError}
-         */
-        async listScimGroups(filter?: string, startIndex?: number, count?: number, xTenantId?: string, options?: RawAxiosRequestConfig): Promise<(axios?: AxiosInstance, basePath?: string) => AxiosPromise<ScimGroupListResponse>> {
-            const localVarAxiosArgs = await localVarAxiosParamCreator.listScimGroups(filter, startIndex, count, xTenantId, options);
-            const localVarOperationServerIndex = configuration?.serverIndex ?? 0;
-            const localVarOperationServerBasePath = operationServerMap['ScimApi.listScimGroups']?.[localVarOperationServerIndex]?.url;
             return (axios, basePath) => createRequestFunction(localVarAxiosArgs, globalAxios, BASE_PATH, configuration)(axios, localVarOperationServerBasePath || basePath);
         },
         /**
@@ -890,30 +497,13 @@ export const ScimApiFp = function(configuration?: Configuration) {
          * @param {string} [filter]
          * @param {number} [startIndex]
          * @param {number} [count]
-         * @param {string} [xTenantId] Tenant code; required when the token account belongs to multiple tenants
          * @param {*} [options] Override http request option.
          * @throws {RequiredError}
          */
-        async listScimUsers(filter?: string, startIndex?: number, count?: number, xTenantId?: string, options?: RawAxiosRequestConfig): Promise<(axios?: AxiosInstance, basePath?: string) => AxiosPromise<ScimUserListResponse>> {
-            const localVarAxiosArgs = await localVarAxiosParamCreator.listScimUsers(filter, startIndex, count, xTenantId, options);
+        async listScimUsers(filter?: string, startIndex?: number, count?: number, options?: RawAxiosRequestConfig): Promise<(axios?: AxiosInstance, basePath?: string) => AxiosPromise<ScimUserListResponse>> {
+            const localVarAxiosArgs = await localVarAxiosParamCreator.listScimUsers(filter, startIndex, count, options);
             const localVarOperationServerIndex = configuration?.serverIndex ?? 0;
             const localVarOperationServerBasePath = operationServerMap['ScimApi.listScimUsers']?.[localVarOperationServerIndex]?.url;
-            return (axios, basePath) => createRequestFunction(localVarAxiosArgs, globalAxios, BASE_PATH, configuration)(axios, localVarOperationServerBasePath || basePath);
-        },
-        /**
-         *
-         * @summary Patch a SCIM group
-         * @param {number} id
-         * @param {ScimPatchRequest} scimPatchRequest
-         * @param {string} [xTenantId] Tenant code; required when the token account belongs to multiple tenants
-         * @param {string} [ifMatch] ETag precondition for optimistic concurrency
-         * @param {*} [options] Override http request option.
-         * @throws {RequiredError}
-         */
-        async patchScimGroup(id: number, scimPatchRequest: ScimPatchRequest, xTenantId?: string, ifMatch?: string, options?: RawAxiosRequestConfig): Promise<(axios?: AxiosInstance, basePath?: string) => AxiosPromise<ScimGroup>> {
-            const localVarAxiosArgs = await localVarAxiosParamCreator.patchScimGroup(id, scimPatchRequest, xTenantId, ifMatch, options);
-            const localVarOperationServerIndex = configuration?.serverIndex ?? 0;
-            const localVarOperationServerBasePath = operationServerMap['ScimApi.patchScimGroup']?.[localVarOperationServerIndex]?.url;
             return (axios, basePath) => createRequestFunction(localVarAxiosArgs, globalAxios, BASE_PATH, configuration)(axios, localVarOperationServerBasePath || basePath);
         },
         /**
@@ -921,31 +511,14 @@ export const ScimApiFp = function(configuration?: Configuration) {
          * @summary Patch a SCIM user
          * @param {number} id
          * @param {ScimPatchRequest} scimPatchRequest
-         * @param {string} [xTenantId] Tenant code; required when the token account belongs to multiple tenants
          * @param {string} [ifMatch] ETag precondition for optimistic concurrency
          * @param {*} [options] Override http request option.
          * @throws {RequiredError}
          */
-        async patchScimUser(id: number, scimPatchRequest: ScimPatchRequest, xTenantId?: string, ifMatch?: string, options?: RawAxiosRequestConfig): Promise<(axios?: AxiosInstance, basePath?: string) => AxiosPromise<ScimUser>> {
-            const localVarAxiosArgs = await localVarAxiosParamCreator.patchScimUser(id, scimPatchRequest, xTenantId, ifMatch, options);
+        async patchScimUser(id: number, scimPatchRequest: ScimPatchRequest, ifMatch?: string, options?: RawAxiosRequestConfig): Promise<(axios?: AxiosInstance, basePath?: string) => AxiosPromise<ScimUser>> {
+            const localVarAxiosArgs = await localVarAxiosParamCreator.patchScimUser(id, scimPatchRequest, ifMatch, options);
             const localVarOperationServerIndex = configuration?.serverIndex ?? 0;
             const localVarOperationServerBasePath = operationServerMap['ScimApi.patchScimUser']?.[localVarOperationServerIndex]?.url;
-            return (axios, basePath) => createRequestFunction(localVarAxiosArgs, globalAxios, BASE_PATH, configuration)(axios, localVarOperationServerBasePath || basePath);
-        },
-        /**
-         *
-         * @summary Replace a SCIM group
-         * @param {number} id
-         * @param {ScimGroupWriteRequest} scimGroupWriteRequest
-         * @param {string} [xTenantId] Tenant code; required when the token account belongs to multiple tenants
-         * @param {string} [ifMatch] ETag precondition for optimistic concurrency
-         * @param {*} [options] Override http request option.
-         * @throws {RequiredError}
-         */
-        async replaceScimGroup(id: number, scimGroupWriteRequest: ScimGroupWriteRequest, xTenantId?: string, ifMatch?: string, options?: RawAxiosRequestConfig): Promise<(axios?: AxiosInstance, basePath?: string) => AxiosPromise<ScimGroup>> {
-            const localVarAxiosArgs = await localVarAxiosParamCreator.replaceScimGroup(id, scimGroupWriteRequest, xTenantId, ifMatch, options);
-            const localVarOperationServerIndex = configuration?.serverIndex ?? 0;
-            const localVarOperationServerBasePath = operationServerMap['ScimApi.replaceScimGroup']?.[localVarOperationServerIndex]?.url;
             return (axios, basePath) => createRequestFunction(localVarAxiosArgs, globalAxios, BASE_PATH, configuration)(axios, localVarOperationServerBasePath || basePath);
         },
         /**
@@ -953,13 +526,12 @@ export const ScimApiFp = function(configuration?: Configuration) {
          * @summary Replace a SCIM user
          * @param {number} id
          * @param {ScimUserWriteRequest} scimUserWriteRequest
-         * @param {string} [xTenantId] Tenant code; required when the token account belongs to multiple tenants
          * @param {string} [ifMatch] ETag precondition for optimistic concurrency
          * @param {*} [options] Override http request option.
          * @throws {RequiredError}
          */
-        async replaceScimUser(id: number, scimUserWriteRequest: ScimUserWriteRequest, xTenantId?: string, ifMatch?: string, options?: RawAxiosRequestConfig): Promise<(axios?: AxiosInstance, basePath?: string) => AxiosPromise<ScimUser>> {
-            const localVarAxiosArgs = await localVarAxiosParamCreator.replaceScimUser(id, scimUserWriteRequest, xTenantId, ifMatch, options);
+        async replaceScimUser(id: number, scimUserWriteRequest: ScimUserWriteRequest, ifMatch?: string, options?: RawAxiosRequestConfig): Promise<(axios?: AxiosInstance, basePath?: string) => AxiosPromise<ScimUser>> {
+            const localVarAxiosArgs = await localVarAxiosParamCreator.replaceScimUser(id, scimUserWriteRequest, ifMatch, options);
             const localVarOperationServerIndex = configuration?.serverIndex ?? 0;
             const localVarOperationServerBasePath = operationServerMap['ScimApi.replaceScimUser']?.[localVarOperationServerIndex]?.url;
             return (axios, basePath) => createRequestFunction(localVarAxiosArgs, globalAxios, BASE_PATH, configuration)(axios, localVarOperationServerBasePath || basePath);
@@ -975,33 +547,13 @@ export const ScimApiFactory = function (configuration?: Configuration, basePath?
     return {
         /**
          *
-         * @summary Create a SCIM group
-         * @param {ScimApiCreateScimGroupRequest} requestParameters Request parameters.
-         * @param {*} [options] Override http request option.
-         * @throws {RequiredError}
-         */
-        createScimGroup(requestParameters: ScimApiCreateScimGroupRequest, options?: RawAxiosRequestConfig): AxiosPromise<ScimGroup> {
-            return localVarFp.createScimGroup(requestParameters.scimGroupWriteRequest, requestParameters.xTenantId, options).then((request) => request(axios, basePath));
-        },
-        /**
-         *
          * @summary Create a SCIM user
          * @param {ScimApiCreateScimUserRequest} requestParameters Request parameters.
          * @param {*} [options] Override http request option.
          * @throws {RequiredError}
          */
         createScimUser(requestParameters: ScimApiCreateScimUserRequest, options?: RawAxiosRequestConfig): AxiosPromise<ScimUser> {
-            return localVarFp.createScimUser(requestParameters.scimUserWriteRequest, requestParameters.xTenantId, options).then((request) => request(axios, basePath));
-        },
-        /**
-         *
-         * @summary Delete a SCIM group
-         * @param {ScimApiDeleteScimGroupRequest} requestParameters Request parameters.
-         * @param {*} [options] Override http request option.
-         * @throws {RequiredError}
-         */
-        deleteScimGroup(requestParameters: ScimApiDeleteScimGroupRequest, options?: RawAxiosRequestConfig): AxiosPromise<void> {
-            return localVarFp.deleteScimGroup(requestParameters.id, requestParameters.xTenantId, requestParameters.ifMatch, options).then((request) => request(axios, basePath));
+            return localVarFp.createScimUser(requestParameters.scimUserWriteRequest, options).then((request) => request(axios, basePath));
         },
         /**
          *
@@ -1011,47 +563,34 @@ export const ScimApiFactory = function (configuration?: Configuration, basePath?
          * @throws {RequiredError}
          */
         deleteScimUser(requestParameters: ScimApiDeleteScimUserRequest, options?: RawAxiosRequestConfig): AxiosPromise<void> {
-            return localVarFp.deleteScimUser(requestParameters.id, requestParameters.xTenantId, requestParameters.ifMatch, options).then((request) => request(axios, basePath));
-        },
-        /**
-         *
-         * @summary Read a SCIM group
-         * @param {ScimApiGetScimGroupRequest} requestParameters Request parameters.
-         * @param {*} [options] Override http request option.
-         * @throws {RequiredError}
-         */
-        getScimGroup(requestParameters: ScimApiGetScimGroupRequest, options?: RawAxiosRequestConfig): AxiosPromise<ScimGroup> {
-            return localVarFp.getScimGroup(requestParameters.id, requestParameters.xTenantId, options).then((request) => request(axios, basePath));
+            return localVarFp.deleteScimUser(requestParameters.id, requestParameters.ifMatch, options).then((request) => request(axios, basePath));
         },
         /**
          *
          * @summary List SCIM resource types
-         * @param {ScimApiGetScimResourceTypesRequest} requestParameters Request parameters.
          * @param {*} [options] Override http request option.
          * @throws {RequiredError}
          */
-        getScimResourceTypes(requestParameters: ScimApiGetScimResourceTypesRequest = {}, options?: RawAxiosRequestConfig): AxiosPromise<GetScimResourceTypes200Response> {
-            return localVarFp.getScimResourceTypes(requestParameters.xTenantId, options).then((request) => request(axios, basePath));
+        getScimResourceTypes(options?: RawAxiosRequestConfig): AxiosPromise<GetScimResourceTypes200Response> {
+            return localVarFp.getScimResourceTypes(options).then((request) => request(axios, basePath));
         },
         /**
          *
          * @summary List SCIM schemas
-         * @param {ScimApiGetScimSchemasRequest} requestParameters Request parameters.
          * @param {*} [options] Override http request option.
          * @throws {RequiredError}
          */
-        getScimSchemas(requestParameters: ScimApiGetScimSchemasRequest = {}, options?: RawAxiosRequestConfig): AxiosPromise<GetScimSchemas200Response> {
-            return localVarFp.getScimSchemas(requestParameters.xTenantId, options).then((request) => request(axios, basePath));
+        getScimSchemas(options?: RawAxiosRequestConfig): AxiosPromise<GetScimSchemas200Response> {
+            return localVarFp.getScimSchemas(options).then((request) => request(axios, basePath));
         },
         /**
          *
          * @summary Read SCIM service provider configuration
-         * @param {ScimApiGetScimServiceProviderConfigRequest} requestParameters Request parameters.
          * @param {*} [options] Override http request option.
          * @throws {RequiredError}
          */
-        getScimServiceProviderConfig(requestParameters: ScimApiGetScimServiceProviderConfigRequest = {}, options?: RawAxiosRequestConfig): AxiosPromise<ScimServiceProviderConfig> {
-            return localVarFp.getScimServiceProviderConfig(requestParameters.xTenantId, options).then((request) => request(axios, basePath));
+        getScimServiceProviderConfig(options?: RawAxiosRequestConfig): AxiosPromise<ScimServiceProviderConfig> {
+            return localVarFp.getScimServiceProviderConfig(options).then((request) => request(axios, basePath));
         },
         /**
          *
@@ -1061,17 +600,7 @@ export const ScimApiFactory = function (configuration?: Configuration, basePath?
          * @throws {RequiredError}
          */
         getScimUser(requestParameters: ScimApiGetScimUserRequest, options?: RawAxiosRequestConfig): AxiosPromise<ScimUser> {
-            return localVarFp.getScimUser(requestParameters.id, requestParameters.xTenantId, options).then((request) => request(axios, basePath));
-        },
-        /**
-         *
-         * @summary List SCIM groups
-         * @param {ScimApiListScimGroupsRequest} requestParameters Request parameters.
-         * @param {*} [options] Override http request option.
-         * @throws {RequiredError}
-         */
-        listScimGroups(requestParameters: ScimApiListScimGroupsRequest = {}, options?: RawAxiosRequestConfig): AxiosPromise<ScimGroupListResponse> {
-            return localVarFp.listScimGroups(requestParameters.filter, requestParameters.startIndex, requestParameters.count, requestParameters.xTenantId, options).then((request) => request(axios, basePath));
+            return localVarFp.getScimUser(requestParameters.id, options).then((request) => request(axios, basePath));
         },
         /**
          *
@@ -1081,17 +610,7 @@ export const ScimApiFactory = function (configuration?: Configuration, basePath?
          * @throws {RequiredError}
          */
         listScimUsers(requestParameters: ScimApiListScimUsersRequest = {}, options?: RawAxiosRequestConfig): AxiosPromise<ScimUserListResponse> {
-            return localVarFp.listScimUsers(requestParameters.filter, requestParameters.startIndex, requestParameters.count, requestParameters.xTenantId, options).then((request) => request(axios, basePath));
-        },
-        /**
-         *
-         * @summary Patch a SCIM group
-         * @param {ScimApiPatchScimGroupRequest} requestParameters Request parameters.
-         * @param {*} [options] Override http request option.
-         * @throws {RequiredError}
-         */
-        patchScimGroup(requestParameters: ScimApiPatchScimGroupRequest, options?: RawAxiosRequestConfig): AxiosPromise<ScimGroup> {
-            return localVarFp.patchScimGroup(requestParameters.id, requestParameters.scimPatchRequest, requestParameters.xTenantId, requestParameters.ifMatch, options).then((request) => request(axios, basePath));
+            return localVarFp.listScimUsers(requestParameters.filter, requestParameters.startIndex, requestParameters.count, options).then((request) => request(axios, basePath));
         },
         /**
          *
@@ -1101,17 +620,7 @@ export const ScimApiFactory = function (configuration?: Configuration, basePath?
          * @throws {RequiredError}
          */
         patchScimUser(requestParameters: ScimApiPatchScimUserRequest, options?: RawAxiosRequestConfig): AxiosPromise<ScimUser> {
-            return localVarFp.patchScimUser(requestParameters.id, requestParameters.scimPatchRequest, requestParameters.xTenantId, requestParameters.ifMatch, options).then((request) => request(axios, basePath));
-        },
-        /**
-         *
-         * @summary Replace a SCIM group
-         * @param {ScimApiReplaceScimGroupRequest} requestParameters Request parameters.
-         * @param {*} [options] Override http request option.
-         * @throws {RequiredError}
-         */
-        replaceScimGroup(requestParameters: ScimApiReplaceScimGroupRequest, options?: RawAxiosRequestConfig): AxiosPromise<ScimGroup> {
-            return localVarFp.replaceScimGroup(requestParameters.id, requestParameters.scimGroupWriteRequest, requestParameters.xTenantId, requestParameters.ifMatch, options).then((request) => request(axios, basePath));
+            return localVarFp.patchScimUser(requestParameters.id, requestParameters.scimPatchRequest, requestParameters.ifMatch, options).then((request) => request(axios, basePath));
         },
         /**
          *
@@ -1121,50 +630,16 @@ export const ScimApiFactory = function (configuration?: Configuration, basePath?
          * @throws {RequiredError}
          */
         replaceScimUser(requestParameters: ScimApiReplaceScimUserRequest, options?: RawAxiosRequestConfig): AxiosPromise<ScimUser> {
-            return localVarFp.replaceScimUser(requestParameters.id, requestParameters.scimUserWriteRequest, requestParameters.xTenantId, requestParameters.ifMatch, options).then((request) => request(axios, basePath));
+            return localVarFp.replaceScimUser(requestParameters.id, requestParameters.scimUserWriteRequest, requestParameters.ifMatch, options).then((request) => request(axios, basePath));
         },
     };
 };
-
-/**
- * Request parameters for createScimGroup operation in ScimApi.
- */
-export interface ScimApiCreateScimGroupRequest {
-    readonly scimGroupWriteRequest: ScimGroupWriteRequest
-
-    /**
-     * Tenant code; required when the token account belongs to multiple tenants
-     */
-    readonly xTenantId?: string
-}
 
 /**
  * Request parameters for createScimUser operation in ScimApi.
  */
 export interface ScimApiCreateScimUserRequest {
     readonly scimUserWriteRequest: ScimUserWriteRequest
-
-    /**
-     * Tenant code; required when the token account belongs to multiple tenants
-     */
-    readonly xTenantId?: string
-}
-
-/**
- * Request parameters for deleteScimGroup operation in ScimApi.
- */
-export interface ScimApiDeleteScimGroupRequest {
-    readonly id: number
-
-    /**
-     * Tenant code; required when the token account belongs to multiple tenants
-     */
-    readonly xTenantId?: string
-
-    /**
-     * ETag precondition for optimistic concurrency
-     */
-    readonly ifMatch?: string
 }
 
 /**
@@ -1174,56 +649,9 @@ export interface ScimApiDeleteScimUserRequest {
     readonly id: number
 
     /**
-     * Tenant code; required when the token account belongs to multiple tenants
-     */
-    readonly xTenantId?: string
-
-    /**
      * ETag precondition for optimistic concurrency
      */
     readonly ifMatch?: string
-}
-
-/**
- * Request parameters for getScimGroup operation in ScimApi.
- */
-export interface ScimApiGetScimGroupRequest {
-    readonly id: number
-
-    /**
-     * Tenant code; required when the token account belongs to multiple tenants
-     */
-    readonly xTenantId?: string
-}
-
-/**
- * Request parameters for getScimResourceTypes operation in ScimApi.
- */
-export interface ScimApiGetScimResourceTypesRequest {
-    /**
-     * Tenant code; required when the token account belongs to multiple tenants
-     */
-    readonly xTenantId?: string
-}
-
-/**
- * Request parameters for getScimSchemas operation in ScimApi.
- */
-export interface ScimApiGetScimSchemasRequest {
-    /**
-     * Tenant code; required when the token account belongs to multiple tenants
-     */
-    readonly xTenantId?: string
-}
-
-/**
- * Request parameters for getScimServiceProviderConfig operation in ScimApi.
- */
-export interface ScimApiGetScimServiceProviderConfigRequest {
-    /**
-     * Tenant code; required when the token account belongs to multiple tenants
-     */
-    readonly xTenantId?: string
 }
 
 /**
@@ -1231,27 +659,6 @@ export interface ScimApiGetScimServiceProviderConfigRequest {
  */
 export interface ScimApiGetScimUserRequest {
     readonly id: number
-
-    /**
-     * Tenant code; required when the token account belongs to multiple tenants
-     */
-    readonly xTenantId?: string
-}
-
-/**
- * Request parameters for listScimGroups operation in ScimApi.
- */
-export interface ScimApiListScimGroupsRequest {
-    readonly filter?: string
-
-    readonly startIndex?: number
-
-    readonly count?: number
-
-    /**
-     * Tenant code; required when the token account belongs to multiple tenants
-     */
-    readonly xTenantId?: string
 }
 
 /**
@@ -1263,30 +670,6 @@ export interface ScimApiListScimUsersRequest {
     readonly startIndex?: number
 
     readonly count?: number
-
-    /**
-     * Tenant code; required when the token account belongs to multiple tenants
-     */
-    readonly xTenantId?: string
-}
-
-/**
- * Request parameters for patchScimGroup operation in ScimApi.
- */
-export interface ScimApiPatchScimGroupRequest {
-    readonly id: number
-
-    readonly scimPatchRequest: ScimPatchRequest
-
-    /**
-     * Tenant code; required when the token account belongs to multiple tenants
-     */
-    readonly xTenantId?: string
-
-    /**
-     * ETag precondition for optimistic concurrency
-     */
-    readonly ifMatch?: string
 }
 
 /**
@@ -1296,30 +679,6 @@ export interface ScimApiPatchScimUserRequest {
     readonly id: number
 
     readonly scimPatchRequest: ScimPatchRequest
-
-    /**
-     * Tenant code; required when the token account belongs to multiple tenants
-     */
-    readonly xTenantId?: string
-
-    /**
-     * ETag precondition for optimistic concurrency
-     */
-    readonly ifMatch?: string
-}
-
-/**
- * Request parameters for replaceScimGroup operation in ScimApi.
- */
-export interface ScimApiReplaceScimGroupRequest {
-    readonly id: number
-
-    readonly scimGroupWriteRequest: ScimGroupWriteRequest
-
-    /**
-     * Tenant code; required when the token account belongs to multiple tenants
-     */
-    readonly xTenantId?: string
 
     /**
      * ETag precondition for optimistic concurrency
@@ -1336,11 +695,6 @@ export interface ScimApiReplaceScimUserRequest {
     readonly scimUserWriteRequest: ScimUserWriteRequest
 
     /**
-     * Tenant code; required when the token account belongs to multiple tenants
-     */
-    readonly xTenantId?: string
-
-    /**
      * ETag precondition for optimistic concurrency
      */
     readonly ifMatch?: string
@@ -1352,35 +706,13 @@ export interface ScimApiReplaceScimUserRequest {
 export class ScimApi extends BaseAPI {
     /**
      *
-     * @summary Create a SCIM group
-     * @param {ScimApiCreateScimGroupRequest} requestParameters Request parameters.
-     * @param {*} [options] Override http request option.
-     * @throws {RequiredError}
-     */
-    public createScimGroup(requestParameters: ScimApiCreateScimGroupRequest, options?: RawAxiosRequestConfig) {
-        return ScimApiFp(this.configuration).createScimGroup(requestParameters.scimGroupWriteRequest, requestParameters.xTenantId, options).then((request) => request(this.axios, this.basePath));
-    }
-
-    /**
-     *
      * @summary Create a SCIM user
      * @param {ScimApiCreateScimUserRequest} requestParameters Request parameters.
      * @param {*} [options] Override http request option.
      * @throws {RequiredError}
      */
     public createScimUser(requestParameters: ScimApiCreateScimUserRequest, options?: RawAxiosRequestConfig) {
-        return ScimApiFp(this.configuration).createScimUser(requestParameters.scimUserWriteRequest, requestParameters.xTenantId, options).then((request) => request(this.axios, this.basePath));
-    }
-
-    /**
-     *
-     * @summary Delete a SCIM group
-     * @param {ScimApiDeleteScimGroupRequest} requestParameters Request parameters.
-     * @param {*} [options] Override http request option.
-     * @throws {RequiredError}
-     */
-    public deleteScimGroup(requestParameters: ScimApiDeleteScimGroupRequest, options?: RawAxiosRequestConfig) {
-        return ScimApiFp(this.configuration).deleteScimGroup(requestParameters.id, requestParameters.xTenantId, requestParameters.ifMatch, options).then((request) => request(this.axios, this.basePath));
+        return ScimApiFp(this.configuration).createScimUser(requestParameters.scimUserWriteRequest, options).then((request) => request(this.axios, this.basePath));
     }
 
     /**
@@ -1391,51 +723,37 @@ export class ScimApi extends BaseAPI {
      * @throws {RequiredError}
      */
     public deleteScimUser(requestParameters: ScimApiDeleteScimUserRequest, options?: RawAxiosRequestConfig) {
-        return ScimApiFp(this.configuration).deleteScimUser(requestParameters.id, requestParameters.xTenantId, requestParameters.ifMatch, options).then((request) => request(this.axios, this.basePath));
-    }
-
-    /**
-     *
-     * @summary Read a SCIM group
-     * @param {ScimApiGetScimGroupRequest} requestParameters Request parameters.
-     * @param {*} [options] Override http request option.
-     * @throws {RequiredError}
-     */
-    public getScimGroup(requestParameters: ScimApiGetScimGroupRequest, options?: RawAxiosRequestConfig) {
-        return ScimApiFp(this.configuration).getScimGroup(requestParameters.id, requestParameters.xTenantId, options).then((request) => request(this.axios, this.basePath));
+        return ScimApiFp(this.configuration).deleteScimUser(requestParameters.id, requestParameters.ifMatch, options).then((request) => request(this.axios, this.basePath));
     }
 
     /**
      *
      * @summary List SCIM resource types
-     * @param {ScimApiGetScimResourceTypesRequest} requestParameters Request parameters.
      * @param {*} [options] Override http request option.
      * @throws {RequiredError}
      */
-    public getScimResourceTypes(requestParameters: ScimApiGetScimResourceTypesRequest = {}, options?: RawAxiosRequestConfig) {
-        return ScimApiFp(this.configuration).getScimResourceTypes(requestParameters.xTenantId, options).then((request) => request(this.axios, this.basePath));
+    public getScimResourceTypes(options?: RawAxiosRequestConfig) {
+        return ScimApiFp(this.configuration).getScimResourceTypes(options).then((request) => request(this.axios, this.basePath));
     }
 
     /**
      *
      * @summary List SCIM schemas
-     * @param {ScimApiGetScimSchemasRequest} requestParameters Request parameters.
      * @param {*} [options] Override http request option.
      * @throws {RequiredError}
      */
-    public getScimSchemas(requestParameters: ScimApiGetScimSchemasRequest = {}, options?: RawAxiosRequestConfig) {
-        return ScimApiFp(this.configuration).getScimSchemas(requestParameters.xTenantId, options).then((request) => request(this.axios, this.basePath));
+    public getScimSchemas(options?: RawAxiosRequestConfig) {
+        return ScimApiFp(this.configuration).getScimSchemas(options).then((request) => request(this.axios, this.basePath));
     }
 
     /**
      *
      * @summary Read SCIM service provider configuration
-     * @param {ScimApiGetScimServiceProviderConfigRequest} requestParameters Request parameters.
      * @param {*} [options] Override http request option.
      * @throws {RequiredError}
      */
-    public getScimServiceProviderConfig(requestParameters: ScimApiGetScimServiceProviderConfigRequest = {}, options?: RawAxiosRequestConfig) {
-        return ScimApiFp(this.configuration).getScimServiceProviderConfig(requestParameters.xTenantId, options).then((request) => request(this.axios, this.basePath));
+    public getScimServiceProviderConfig(options?: RawAxiosRequestConfig) {
+        return ScimApiFp(this.configuration).getScimServiceProviderConfig(options).then((request) => request(this.axios, this.basePath));
     }
 
     /**
@@ -1446,18 +764,7 @@ export class ScimApi extends BaseAPI {
      * @throws {RequiredError}
      */
     public getScimUser(requestParameters: ScimApiGetScimUserRequest, options?: RawAxiosRequestConfig) {
-        return ScimApiFp(this.configuration).getScimUser(requestParameters.id, requestParameters.xTenantId, options).then((request) => request(this.axios, this.basePath));
-    }
-
-    /**
-     *
-     * @summary List SCIM groups
-     * @param {ScimApiListScimGroupsRequest} requestParameters Request parameters.
-     * @param {*} [options] Override http request option.
-     * @throws {RequiredError}
-     */
-    public listScimGroups(requestParameters: ScimApiListScimGroupsRequest = {}, options?: RawAxiosRequestConfig) {
-        return ScimApiFp(this.configuration).listScimGroups(requestParameters.filter, requestParameters.startIndex, requestParameters.count, requestParameters.xTenantId, options).then((request) => request(this.axios, this.basePath));
+        return ScimApiFp(this.configuration).getScimUser(requestParameters.id, options).then((request) => request(this.axios, this.basePath));
     }
 
     /**
@@ -1468,18 +775,7 @@ export class ScimApi extends BaseAPI {
      * @throws {RequiredError}
      */
     public listScimUsers(requestParameters: ScimApiListScimUsersRequest = {}, options?: RawAxiosRequestConfig) {
-        return ScimApiFp(this.configuration).listScimUsers(requestParameters.filter, requestParameters.startIndex, requestParameters.count, requestParameters.xTenantId, options).then((request) => request(this.axios, this.basePath));
-    }
-
-    /**
-     *
-     * @summary Patch a SCIM group
-     * @param {ScimApiPatchScimGroupRequest} requestParameters Request parameters.
-     * @param {*} [options] Override http request option.
-     * @throws {RequiredError}
-     */
-    public patchScimGroup(requestParameters: ScimApiPatchScimGroupRequest, options?: RawAxiosRequestConfig) {
-        return ScimApiFp(this.configuration).patchScimGroup(requestParameters.id, requestParameters.scimPatchRequest, requestParameters.xTenantId, requestParameters.ifMatch, options).then((request) => request(this.axios, this.basePath));
+        return ScimApiFp(this.configuration).listScimUsers(requestParameters.filter, requestParameters.startIndex, requestParameters.count, options).then((request) => request(this.axios, this.basePath));
     }
 
     /**
@@ -1490,18 +786,7 @@ export class ScimApi extends BaseAPI {
      * @throws {RequiredError}
      */
     public patchScimUser(requestParameters: ScimApiPatchScimUserRequest, options?: RawAxiosRequestConfig) {
-        return ScimApiFp(this.configuration).patchScimUser(requestParameters.id, requestParameters.scimPatchRequest, requestParameters.xTenantId, requestParameters.ifMatch, options).then((request) => request(this.axios, this.basePath));
-    }
-
-    /**
-     *
-     * @summary Replace a SCIM group
-     * @param {ScimApiReplaceScimGroupRequest} requestParameters Request parameters.
-     * @param {*} [options] Override http request option.
-     * @throws {RequiredError}
-     */
-    public replaceScimGroup(requestParameters: ScimApiReplaceScimGroupRequest, options?: RawAxiosRequestConfig) {
-        return ScimApiFp(this.configuration).replaceScimGroup(requestParameters.id, requestParameters.scimGroupWriteRequest, requestParameters.xTenantId, requestParameters.ifMatch, options).then((request) => request(this.axios, this.basePath));
+        return ScimApiFp(this.configuration).patchScimUser(requestParameters.id, requestParameters.scimPatchRequest, requestParameters.ifMatch, options).then((request) => request(this.axios, this.basePath));
     }
 
     /**
@@ -1512,6 +797,6 @@ export class ScimApi extends BaseAPI {
      * @throws {RequiredError}
      */
     public replaceScimUser(requestParameters: ScimApiReplaceScimUserRequest, options?: RawAxiosRequestConfig) {
-        return ScimApiFp(this.configuration).replaceScimUser(requestParameters.id, requestParameters.scimUserWriteRequest, requestParameters.xTenantId, requestParameters.ifMatch, options).then((request) => request(this.axios, this.basePath));
+        return ScimApiFp(this.configuration).replaceScimUser(requestParameters.id, requestParameters.scimUserWriteRequest, requestParameters.ifMatch, options).then((request) => request(this.axios, this.basePath));
     }
 }

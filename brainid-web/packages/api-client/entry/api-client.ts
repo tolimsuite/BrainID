@@ -12,11 +12,12 @@ import {
   OAuth20TokenApi,
   Oauth20DeviceApi,
   OpenIDConnectApi,
+  OrganizationsApi,
   PasswordResetApi,
   SAML20Api,
   ScimApi,
   SessionsApi,
-  TenantsApi,
+  UsersApi,
 } from "../src";
 
 export interface BrainIdAxiosOptions {
@@ -139,11 +140,12 @@ export function createApiClient(axiosInstance: AxiosInstance = defaultAxiosInsta
     oAuth20Token: new OAuth20TokenApi(undefined, baseURL, axiosInstance),
     oauth20Device: new Oauth20DeviceApi(undefined, baseURL, axiosInstance),
     openIDConnect: new OpenIDConnectApi(undefined, baseURL, axiosInstance),
+    organizations: new OrganizationsApi(undefined, baseURL, axiosInstance),
     passwordReset: new PasswordResetApi(undefined, baseURL, axiosInstance),
     sAML20: new SAML20Api(undefined, baseURL, axiosInstance),
     scim: new ScimApi(undefined, baseURL, axiosInstance),
     sessions: new SessionsApi(undefined, baseURL, axiosInstance),
-    tenants: new TenantsApi(undefined, baseURL, axiosInstance),
+    users: new UsersApi(undefined, baseURL, axiosInstance),
   };
 }
 

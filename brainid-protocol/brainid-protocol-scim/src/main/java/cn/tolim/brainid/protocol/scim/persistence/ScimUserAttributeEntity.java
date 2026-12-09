@@ -11,10 +11,9 @@ import com.baomidou.mybatisplus.annotation.TableName;
 @TableName("brainid_scim_user_attributes")
 public class ScimUserAttributeEntity {
 
-    @TableId(value = "account_id", type = IdType.INPUT)
+    @TableId(type = IdType.INPUT)
     private Long accountId;
 
-    private Long tenantId;
     private String externalId;
 
     @TableField(fill = FieldFill.INSERT)
@@ -29,14 +28,6 @@ public class ScimUserAttributeEntity {
 
     public void setAccountId(Long accountId) {
         this.accountId = accountId;
-    }
-
-    public Long getTenantId() {
-        return tenantId;
-    }
-
-    public void setTenantId(Long tenantId) {
-        this.tenantId = tenantId;
     }
 
     public String getExternalId() {

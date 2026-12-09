@@ -4,8 +4,6 @@ import java.util.Locale;
 import java.util.Optional;
 
 import cn.tolim.brainid.protocol.scim.domain.ScimFilterOperator;
-import cn.tolim.brainid.protocol.scim.domain.ScimGroupAttribute;
-import cn.tolim.brainid.protocol.scim.domain.ScimGroupFilter;
 import cn.tolim.brainid.protocol.scim.domain.ScimUserAttribute;
 import cn.tolim.brainid.protocol.scim.domain.ScimUserFilter;
 import cn.tolim.brainid.protocol.scim.error.ScimException;
@@ -27,20 +25,6 @@ public final class ScimFilterParser {
                 ? term.value().toLowerCase(Locale.ROOT)
                 : term.value();
         return Optional.of(new ScimUserFilter(attribute, operator, value));
-    }
-
-    public static Optional<ScimGroupFilter> parseGroup(String filter) {
-        if (filter == null || filter.isBlank()) {
-            return Optional.empty();
-        }
-        Term term = scan(filter);
-        ScimGroupAttribute attribute = ScimGroupAttribute.fromName(term.attribute())
-                .orElseThrow(() -> ScimException.invalidFilter(
-                        "unsupported filter attribute: " + term.attribute()));
-        ScimFilterOperator operator = ScimFilterOperator.fromName(term.operator())
-                .orElseThrow(() -> ScimException.invalidFilter(
-                        "unsupported filter operator: " + term.operator()));
-        return Optional.of(new ScimGroupFilter(attribute, operator, term.value()));
     }
 
     private static Term scan(String filter) {

@@ -16,7 +16,7 @@ import org.slf4j.MDC;
 
 class MdcContextsTest {
 
-    private final RequestContext context = new RequestContext("trace-1", "203.0.113.7", "user-1", "tenant-1");
+    private final RequestContext context = new RequestContext("trace-1", "203.0.113.7", "user-1");
 
     @AfterEach
     void clearMdc() {
@@ -30,19 +30,17 @@ class MdcContextsTest {
         assertThat(MDC.get(MdcKeys.TRACE_ID)).isEqualTo("trace-1");
         assertThat(MDC.get(MdcKeys.CLIENT_IP)).isEqualTo("203.0.113.7");
         assertThat(MDC.get(MdcKeys.SUBJECT_ID)).isEqualTo("user-1");
-        assertThat(MDC.get(MdcKeys.TENANT_ID)).isEqualTo("tenant-1");
     }
 
     @Test
     void removesAbsentFields() {
         MdcContexts.apply(context);
 
-        MdcContexts.apply(new RequestContext("trace-2", null, null, null));
+        MdcContexts.apply(new RequestContext("trace-2", null, null));
 
         assertThat(MDC.get(MdcKeys.TRACE_ID)).isEqualTo("trace-2");
         assertThat(MDC.get(MdcKeys.CLIENT_IP)).isNull();
         assertThat(MDC.get(MdcKeys.SUBJECT_ID)).isNull();
-        assertThat(MDC.get(MdcKeys.TENANT_ID)).isNull();
     }
 
     @Test
@@ -54,7 +52,6 @@ class MdcContextsTest {
         assertThat(MDC.get(MdcKeys.TRACE_ID)).isNull();
         assertThat(MDC.get(MdcKeys.CLIENT_IP)).isNull();
         assertThat(MDC.get(MdcKeys.SUBJECT_ID)).isNull();
-        assertThat(MDC.get(MdcKeys.TENANT_ID)).isNull();
     }
 
     @Test
@@ -83,7 +80,7 @@ class MdcContextsTest {
         MDC.put(MdcKeys.TRACE_ID, "outermost");
 
         try (MdcScope outer = MdcContexts.open(context)) {
-            try (MdcScope inner = MdcContexts.open(new RequestContext("trace-2", null, null, null))) {
+            try (MdcScope inner = MdcContexts.open(new RequestContext("trace-2", null, null))) {
                 assertThat(MDC.get(MdcKeys.TRACE_ID)).isEqualTo("trace-2");
                 assertThat(MDC.get(MdcKeys.CLIENT_IP)).isNull();
                 assertThat(MDC.get(MdcKeys.SUBJECT_ID)).isNull();
@@ -110,7 +107,7 @@ class MdcContextsTest {
     @Test
     void runRestoresPreviousValuesWhenActionThrows() {
         MDC.put(MdcKeys.TRACE_ID, "previous");
-        MDC.put(MdcKeys.TENANT_ID, "previous-tenant");
+        MDC.put(MdcKeys.SUBJECT_ID, "previous-subject");
         AtomicReference<String> seenTraceId = new AtomicReference<>();
 
         assertThatThrownBy(() -> MdcContexts.run(context, () -> {
@@ -120,7 +117,7 @@ class MdcContextsTest {
 
         assertThat(seenTraceId.get()).isEqualTo("trace-1");
         assertThat(MDC.get(MdcKeys.TRACE_ID)).isEqualTo("previous");
-        assertThat(MDC.get(MdcKeys.TENANT_ID)).isEqualTo("previous-tenant");
+        assertThat(MDC.get(MdcKeys.SUBJECT_ID)).isEqualTo("previous-subject");
     }
 
     @Test
@@ -145,7 +142,7 @@ class MdcContextsTest {
 
     @Test
     void keepsMdcIsolatedAcrossThreads() throws Exception {
-        RequestContext second = new RequestContext("trace-2", null, null, null);
+        RequestContext second = new RequestContext("trace-2", null, null);
 
         try (var executor = Executors.newVirtualThreadPerTaskExecutor()) {
             var firstTrace = executor.submit(() -> MdcContexts.call(context, () -> MDC.get(MdcKeys.TRACE_ID)));
@@ -183,14 +180,14 @@ class MdcContextsTest {
 
     @Test
     void wrapClearsKeysMissingFromCapturedContext() {
-        AtomicReference<String> seenTenantId = new AtomicReference<>();
-        Runnable wrapped = MdcContexts.wrap(() -> seenTenantId.set(MDC.get(MdcKeys.TENANT_ID)));
-        MDC.put(MdcKeys.TENANT_ID, "caller-tenant");
+        AtomicReference<String> seenSubjectId = new AtomicReference<>();
+        Runnable wrapped = MdcContexts.wrap(() -> seenSubjectId.set(MDC.get(MdcKeys.SUBJECT_ID)));
+        MDC.put(MdcKeys.SUBJECT_ID, "caller-subject");
 
         wrapped.run();
 
-        assertThat(seenTenantId.get()).isNull();
-        assertThat(MDC.get(MdcKeys.TENANT_ID)).isEqualTo("caller-tenant");
+        assertThat(seenSubjectId.get()).isNull();
+        assertThat(MDC.get(MdcKeys.SUBJECT_ID)).isEqualTo("caller-subject");
     }
 
     @Test

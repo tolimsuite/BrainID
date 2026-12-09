@@ -25,26 +25,26 @@ class AuditRetentionServiceIntegrationTest extends PostgresAuditTestSupport {
 
     @Test
     void purgesOnlyEventsOlderThanTheCutoffAndReturnsTheCount() {
-        append(T0, AuditEventCodes.LOGIN_SUCCEEDED, AuditOutcome.SUCCESS, "actor-1", "tenant-1");
-        append(T0.plusSeconds(10), AuditEventCodes.LOGIN_FAILED, AuditOutcome.FAILURE, "actor-1", "tenant-1");
-        append(T0.plusSeconds(20), AuditEventCodes.LOGIN_SUCCEEDED, AuditOutcome.SUCCESS, "actor-1", "tenant-1");
+        append(T0, AuditEventCodes.LOGIN_SUCCEEDED, AuditOutcome.SUCCESS, "actor-1");
+        append(T0.plusSeconds(10), AuditEventCodes.LOGIN_FAILED, AuditOutcome.FAILURE, "actor-1");
+        append(T0.plusSeconds(20), AuditEventCodes.LOGIN_SUCCEEDED, AuditOutcome.SUCCESS, "actor-1");
 
         int purged = retentionService.purgeBefore(T0.plusSeconds(15));
 
         assertThat(purged).isEqualTo(2);
-        assertThat(repository.search(new AuditQuery(null, null, null, null, null, null, 10)))
+        assertThat(repository.search(new AuditQuery(null, null, null, null, null, 10)))
                 .extracting(AuditEvent::occurredAt)
                 .containsExactly(T0.plusSeconds(20));
     }
 
     @Test
     void keepsEveryEventWhenTheCutoffPrecedesThem() {
-        append(T0, AuditEventCodes.LOGIN_SUCCEEDED, AuditOutcome.SUCCESS, "actor-1", "tenant-1");
-        append(T0.plusSeconds(10), AuditEventCodes.LOGIN_FAILED, AuditOutcome.FAILURE, "actor-1", "tenant-1");
+        append(T0, AuditEventCodes.LOGIN_SUCCEEDED, AuditOutcome.SUCCESS, "actor-1");
+        append(T0.plusSeconds(10), AuditEventCodes.LOGIN_FAILED, AuditOutcome.FAILURE, "actor-1");
 
         int purged = retentionService.purgeBefore(T0.minusSeconds(1));
 
         assertThat(purged).isZero();
-        assertThat(repository.search(new AuditQuery(null, null, null, null, null, null, 10))).hasSize(2);
+        assertThat(repository.search(new AuditQuery(null, null, null, null, null, 10))).hasSize(2);
     }
 }

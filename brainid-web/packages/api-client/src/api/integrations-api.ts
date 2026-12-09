@@ -22,6 +22,12 @@ import { DUMMY_BASE_URL, assertParamExists, setApiKeyToObject, setBasicAuthToObj
 // @ts-ignore
 import { BASE_PATH, COLLECTION_FORMATS, type RequestArgs, BaseAPI, RequiredError, operationServerMap } from '../base';
 // @ts-ignore
+import type { PlatformIntegrationTestResult } from '../models';
+// @ts-ignore
+import type { PlatformIntegrationUpsertRequest } from '../models';
+// @ts-ignore
+import type { PlatformIntegrationView } from '../models';
+// @ts-ignore
 import type { PlatformLoginSettingsUpdateRequest } from '../models';
 // @ts-ignore
 import type { PlatformLoginSettingsView } from '../models';
@@ -32,6 +38,39 @@ import type { ProblemDetail } from '../models';
  */
 export const IntegrationsApiAxiosParamCreator = function (configuration?: Configuration) {
     return {
+        /**
+         *
+         * @summary List the platform Feishu and DingTalk integrations
+         * @param {*} [options] Override http request option.
+         * @throws {RequiredError}
+         */
+        getPlatformIntegrations: async (options: RawAxiosRequestConfig = {}): Promise<RequestArgs> => {
+            const localVarPath = `/apis/brainid.tolim.cn/0.1.0-alpha.1/mgt/integrations/platforms`;
+            // use dummy base URL string because the URL constructor only accepts absolute URLs.
+            const localVarUrlObj = new URL(localVarPath, DUMMY_BASE_URL);
+            let baseOptions;
+            if (configuration) {
+                baseOptions = configuration.baseOptions;
+            }
+
+            const localVarRequestOptions = { method: 'GET', ...baseOptions, ...options};
+            const localVarHeaderParameter = {} as any;
+            const localVarQueryParameter = {} as any;
+
+            // authentication sessionToken required
+            await setApiKeyToObject(localVarHeaderParameter, "brainid-sso", configuration)
+
+            localVarHeaderParameter['Accept'] = 'application/json,application/problem+json';
+
+            setSearchParams(localVarUrlObj, localVarQueryParameter);
+            let headersFromBaseOptions = baseOptions && baseOptions.headers ? baseOptions.headers : {};
+            localVarRequestOptions.headers = {...localVarHeaderParameter, ...headersFromBaseOptions, ...options.headers};
+
+            return {
+                url: toPathString(localVarUrlObj),
+                options: localVarRequestOptions,
+            };
+        },
         /**
          *
          * @summary Read the global platform login settings
@@ -48,6 +87,47 @@ export const IntegrationsApiAxiosParamCreator = function (configuration?: Config
             }
 
             const localVarRequestOptions = { method: 'GET', ...baseOptions, ...options};
+            const localVarHeaderParameter = {} as any;
+            const localVarQueryParameter = {} as any;
+
+            // authentication sessionToken required
+            await setApiKeyToObject(localVarHeaderParameter, "brainid-sso", configuration)
+
+            localVarHeaderParameter['Accept'] = 'application/json,application/problem+json';
+
+            setSearchParams(localVarUrlObj, localVarQueryParameter);
+            let headersFromBaseOptions = baseOptions && baseOptions.headers ? baseOptions.headers : {};
+            localVarRequestOptions.headers = {...localVarHeaderParameter, ...headersFromBaseOptions, ...options.headers};
+
+            return {
+                url: toPathString(localVarUrlObj),
+                options: localVarRequestOptions,
+            };
+        },
+        /**
+         *
+         * @summary Verify the stored credentials against the provider token endpoint
+         * @param {TestPlatformIntegrationProviderEnum} provider
+         * @param {TestPlatformIntegrationPurposeEnum} purpose
+         * @param {*} [options] Override http request option.
+         * @throws {RequiredError}
+         */
+        testPlatformIntegration: async (provider: TestPlatformIntegrationProviderEnum, purpose: TestPlatformIntegrationPurposeEnum, options: RawAxiosRequestConfig = {}): Promise<RequestArgs> => {
+            // verify required parameter 'provider' is not null or undefined
+            assertParamExists('testPlatformIntegration', 'provider', provider)
+            // verify required parameter 'purpose' is not null or undefined
+            assertParamExists('testPlatformIntegration', 'purpose', purpose)
+            const localVarPath = `/apis/brainid.tolim.cn/0.1.0-alpha.1/mgt/integrations/platforms/{provider}/{purpose}/test`
+                .replace('{provider}', encodeURIComponent(String(provider)))
+                .replace('{purpose}', encodeURIComponent(String(purpose)));
+            // use dummy base URL string because the URL constructor only accepts absolute URLs.
+            const localVarUrlObj = new URL(localVarPath, DUMMY_BASE_URL);
+            let baseOptions;
+            if (configuration) {
+                baseOptions = configuration.baseOptions;
+            }
+
+            const localVarRequestOptions = { method: 'POST', ...baseOptions, ...options};
             const localVarHeaderParameter = {} as any;
             const localVarQueryParameter = {} as any;
 
@@ -103,6 +183,52 @@ export const IntegrationsApiAxiosParamCreator = function (configuration?: Config
                 options: localVarRequestOptions,
             };
         },
+        /**
+         *
+         * @summary Create or replace a platform integration; secrets are sealed at rest
+         * @param {UpsertPlatformIntegrationProviderEnum} provider
+         * @param {UpsertPlatformIntegrationPurposeEnum} purpose
+         * @param {PlatformIntegrationUpsertRequest} platformIntegrationUpsertRequest
+         * @param {*} [options] Override http request option.
+         * @throws {RequiredError}
+         */
+        upsertPlatformIntegration: async (provider: UpsertPlatformIntegrationProviderEnum, purpose: UpsertPlatformIntegrationPurposeEnum, platformIntegrationUpsertRequest: PlatformIntegrationUpsertRequest, options: RawAxiosRequestConfig = {}): Promise<RequestArgs> => {
+            // verify required parameter 'provider' is not null or undefined
+            assertParamExists('upsertPlatformIntegration', 'provider', provider)
+            // verify required parameter 'purpose' is not null or undefined
+            assertParamExists('upsertPlatformIntegration', 'purpose', purpose)
+            // verify required parameter 'platformIntegrationUpsertRequest' is not null or undefined
+            assertParamExists('upsertPlatformIntegration', 'platformIntegrationUpsertRequest', platformIntegrationUpsertRequest)
+            const localVarPath = `/apis/brainid.tolim.cn/0.1.0-alpha.1/mgt/integrations/platforms/{provider}/{purpose}`
+                .replace('{provider}', encodeURIComponent(String(provider)))
+                .replace('{purpose}', encodeURIComponent(String(purpose)));
+            // use dummy base URL string because the URL constructor only accepts absolute URLs.
+            const localVarUrlObj = new URL(localVarPath, DUMMY_BASE_URL);
+            let baseOptions;
+            if (configuration) {
+                baseOptions = configuration.baseOptions;
+            }
+
+            const localVarRequestOptions = { method: 'PUT', ...baseOptions, ...options};
+            const localVarHeaderParameter = {} as any;
+            const localVarQueryParameter = {} as any;
+
+            // authentication sessionToken required
+            await setApiKeyToObject(localVarHeaderParameter, "brainid-sso", configuration)
+
+            localVarHeaderParameter['Content-Type'] = 'application/json';
+            localVarHeaderParameter['Accept'] = 'application/json,application/problem+json';
+
+            setSearchParams(localVarUrlObj, localVarQueryParameter);
+            let headersFromBaseOptions = baseOptions && baseOptions.headers ? baseOptions.headers : {};
+            localVarRequestOptions.headers = {...localVarHeaderParameter, ...headersFromBaseOptions, ...options.headers};
+            localVarRequestOptions.data = serializeDataIfNeeded(platformIntegrationUpsertRequest, localVarRequestOptions, configuration)
+
+            return {
+                url: toPathString(localVarUrlObj),
+                options: localVarRequestOptions,
+            };
+        },
     }
 };
 
@@ -114,6 +240,18 @@ export const IntegrationsApiFp = function(configuration?: Configuration) {
     return {
         /**
          *
+         * @summary List the platform Feishu and DingTalk integrations
+         * @param {*} [options] Override http request option.
+         * @throws {RequiredError}
+         */
+        async getPlatformIntegrations(options?: RawAxiosRequestConfig): Promise<(axios?: AxiosInstance, basePath?: string) => AxiosPromise<Array<PlatformIntegrationView>>> {
+            const localVarAxiosArgs = await localVarAxiosParamCreator.getPlatformIntegrations(options);
+            const localVarOperationServerIndex = configuration?.serverIndex ?? 0;
+            const localVarOperationServerBasePath = operationServerMap['IntegrationsApi.getPlatformIntegrations']?.[localVarOperationServerIndex]?.url;
+            return (axios, basePath) => createRequestFunction(localVarAxiosArgs, globalAxios, BASE_PATH, configuration)(axios, localVarOperationServerBasePath || basePath);
+        },
+        /**
+         *
          * @summary Read the global platform login settings
          * @param {*} [options] Override http request option.
          * @throws {RequiredError}
@@ -122,6 +260,20 @@ export const IntegrationsApiFp = function(configuration?: Configuration) {
             const localVarAxiosArgs = await localVarAxiosParamCreator.getPlatformLoginSettings(options);
             const localVarOperationServerIndex = configuration?.serverIndex ?? 0;
             const localVarOperationServerBasePath = operationServerMap['IntegrationsApi.getPlatformLoginSettings']?.[localVarOperationServerIndex]?.url;
+            return (axios, basePath) => createRequestFunction(localVarAxiosArgs, globalAxios, BASE_PATH, configuration)(axios, localVarOperationServerBasePath || basePath);
+        },
+        /**
+         *
+         * @summary Verify the stored credentials against the provider token endpoint
+         * @param {TestPlatformIntegrationProviderEnum} provider
+         * @param {TestPlatformIntegrationPurposeEnum} purpose
+         * @param {*} [options] Override http request option.
+         * @throws {RequiredError}
+         */
+        async testPlatformIntegration(provider: TestPlatformIntegrationProviderEnum, purpose: TestPlatformIntegrationPurposeEnum, options?: RawAxiosRequestConfig): Promise<(axios?: AxiosInstance, basePath?: string) => AxiosPromise<PlatformIntegrationTestResult>> {
+            const localVarAxiosArgs = await localVarAxiosParamCreator.testPlatformIntegration(provider, purpose, options);
+            const localVarOperationServerIndex = configuration?.serverIndex ?? 0;
+            const localVarOperationServerBasePath = operationServerMap['IntegrationsApi.testPlatformIntegration']?.[localVarOperationServerIndex]?.url;
             return (axios, basePath) => createRequestFunction(localVarAxiosArgs, globalAxios, BASE_PATH, configuration)(axios, localVarOperationServerBasePath || basePath);
         },
         /**
@@ -137,6 +289,21 @@ export const IntegrationsApiFp = function(configuration?: Configuration) {
             const localVarOperationServerBasePath = operationServerMap['IntegrationsApi.updatePlatformLoginSettings']?.[localVarOperationServerIndex]?.url;
             return (axios, basePath) => createRequestFunction(localVarAxiosArgs, globalAxios, BASE_PATH, configuration)(axios, localVarOperationServerBasePath || basePath);
         },
+        /**
+         *
+         * @summary Create or replace a platform integration; secrets are sealed at rest
+         * @param {UpsertPlatformIntegrationProviderEnum} provider
+         * @param {UpsertPlatformIntegrationPurposeEnum} purpose
+         * @param {PlatformIntegrationUpsertRequest} platformIntegrationUpsertRequest
+         * @param {*} [options] Override http request option.
+         * @throws {RequiredError}
+         */
+        async upsertPlatformIntegration(provider: UpsertPlatformIntegrationProviderEnum, purpose: UpsertPlatformIntegrationPurposeEnum, platformIntegrationUpsertRequest: PlatformIntegrationUpsertRequest, options?: RawAxiosRequestConfig): Promise<(axios?: AxiosInstance, basePath?: string) => AxiosPromise<PlatformIntegrationView>> {
+            const localVarAxiosArgs = await localVarAxiosParamCreator.upsertPlatformIntegration(provider, purpose, platformIntegrationUpsertRequest, options);
+            const localVarOperationServerIndex = configuration?.serverIndex ?? 0;
+            const localVarOperationServerBasePath = operationServerMap['IntegrationsApi.upsertPlatformIntegration']?.[localVarOperationServerIndex]?.url;
+            return (axios, basePath) => createRequestFunction(localVarAxiosArgs, globalAxios, BASE_PATH, configuration)(axios, localVarOperationServerBasePath || basePath);
+        },
     }
 };
 
@@ -148,12 +315,31 @@ export const IntegrationsApiFactory = function (configuration?: Configuration, b
     return {
         /**
          *
+         * @summary List the platform Feishu and DingTalk integrations
+         * @param {*} [options] Override http request option.
+         * @throws {RequiredError}
+         */
+        getPlatformIntegrations(options?: RawAxiosRequestConfig): AxiosPromise<Array<PlatformIntegrationView>> {
+            return localVarFp.getPlatformIntegrations(options).then((request) => request(axios, basePath));
+        },
+        /**
+         *
          * @summary Read the global platform login settings
          * @param {*} [options] Override http request option.
          * @throws {RequiredError}
          */
         getPlatformLoginSettings(options?: RawAxiosRequestConfig): AxiosPromise<PlatformLoginSettingsView> {
             return localVarFp.getPlatformLoginSettings(options).then((request) => request(axios, basePath));
+        },
+        /**
+         *
+         * @summary Verify the stored credentials against the provider token endpoint
+         * @param {IntegrationsApiTestPlatformIntegrationRequest} requestParameters Request parameters.
+         * @param {*} [options] Override http request option.
+         * @throws {RequiredError}
+         */
+        testPlatformIntegration(requestParameters: IntegrationsApiTestPlatformIntegrationRequest, options?: RawAxiosRequestConfig): AxiosPromise<PlatformIntegrationTestResult> {
+            return localVarFp.testPlatformIntegration(requestParameters.provider, requestParameters.purpose, options).then((request) => request(axios, basePath));
         },
         /**
          *
@@ -165,8 +351,27 @@ export const IntegrationsApiFactory = function (configuration?: Configuration, b
         updatePlatformLoginSettings(requestParameters: IntegrationsApiUpdatePlatformLoginSettingsRequest, options?: RawAxiosRequestConfig): AxiosPromise<PlatformLoginSettingsView> {
             return localVarFp.updatePlatformLoginSettings(requestParameters.platformLoginSettingsUpdateRequest, options).then((request) => request(axios, basePath));
         },
+        /**
+         *
+         * @summary Create or replace a platform integration; secrets are sealed at rest
+         * @param {IntegrationsApiUpsertPlatformIntegrationRequest} requestParameters Request parameters.
+         * @param {*} [options] Override http request option.
+         * @throws {RequiredError}
+         */
+        upsertPlatformIntegration(requestParameters: IntegrationsApiUpsertPlatformIntegrationRequest, options?: RawAxiosRequestConfig): AxiosPromise<PlatformIntegrationView> {
+            return localVarFp.upsertPlatformIntegration(requestParameters.provider, requestParameters.purpose, requestParameters.platformIntegrationUpsertRequest, options).then((request) => request(axios, basePath));
+        },
     };
 };
+
+/**
+ * Request parameters for testPlatformIntegration operation in IntegrationsApi.
+ */
+export interface IntegrationsApiTestPlatformIntegrationRequest {
+    readonly provider: TestPlatformIntegrationProviderEnum
+
+    readonly purpose: TestPlatformIntegrationPurposeEnum
+}
 
 /**
  * Request parameters for updatePlatformLoginSettings operation in IntegrationsApi.
@@ -176,9 +381,30 @@ export interface IntegrationsApiUpdatePlatformLoginSettingsRequest {
 }
 
 /**
+ * Request parameters for upsertPlatformIntegration operation in IntegrationsApi.
+ */
+export interface IntegrationsApiUpsertPlatformIntegrationRequest {
+    readonly provider: UpsertPlatformIntegrationProviderEnum
+
+    readonly purpose: UpsertPlatformIntegrationPurposeEnum
+
+    readonly platformIntegrationUpsertRequest: PlatformIntegrationUpsertRequest
+}
+
+/**
  * IntegrationsApi - object-oriented interface
  */
 export class IntegrationsApi extends BaseAPI {
+    /**
+     *
+     * @summary List the platform Feishu and DingTalk integrations
+     * @param {*} [options] Override http request option.
+     * @throws {RequiredError}
+     */
+    public getPlatformIntegrations(options?: RawAxiosRequestConfig) {
+        return IntegrationsApiFp(this.configuration).getPlatformIntegrations(options).then((request) => request(this.axios, this.basePath));
+    }
+
     /**
      *
      * @summary Read the global platform login settings
@@ -191,6 +417,17 @@ export class IntegrationsApi extends BaseAPI {
 
     /**
      *
+     * @summary Verify the stored credentials against the provider token endpoint
+     * @param {IntegrationsApiTestPlatformIntegrationRequest} requestParameters Request parameters.
+     * @param {*} [options] Override http request option.
+     * @throws {RequiredError}
+     */
+    public testPlatformIntegration(requestParameters: IntegrationsApiTestPlatformIntegrationRequest, options?: RawAxiosRequestConfig) {
+        return IntegrationsApiFp(this.configuration).testPlatformIntegration(requestParameters.provider, requestParameters.purpose, options).then((request) => request(this.axios, this.basePath));
+    }
+
+    /**
+     *
      * @summary Update the global platform login settings
      * @param {IntegrationsApiUpdatePlatformLoginSettingsRequest} requestParameters Request parameters.
      * @param {*} [options] Override http request option.
@@ -199,4 +436,36 @@ export class IntegrationsApi extends BaseAPI {
     public updatePlatformLoginSettings(requestParameters: IntegrationsApiUpdatePlatformLoginSettingsRequest, options?: RawAxiosRequestConfig) {
         return IntegrationsApiFp(this.configuration).updatePlatformLoginSettings(requestParameters.platformLoginSettingsUpdateRequest, options).then((request) => request(this.axios, this.basePath));
     }
+
+    /**
+     *
+     * @summary Create or replace a platform integration; secrets are sealed at rest
+     * @param {IntegrationsApiUpsertPlatformIntegrationRequest} requestParameters Request parameters.
+     * @param {*} [options] Override http request option.
+     * @throws {RequiredError}
+     */
+    public upsertPlatformIntegration(requestParameters: IntegrationsApiUpsertPlatformIntegrationRequest, options?: RawAxiosRequestConfig) {
+        return IntegrationsApiFp(this.configuration).upsertPlatformIntegration(requestParameters.provider, requestParameters.purpose, requestParameters.platformIntegrationUpsertRequest, options).then((request) => request(this.axios, this.basePath));
+    }
 }
+
+export const TestPlatformIntegrationProviderEnum = {
+    Feishu: 'feishu',
+    Dingtalk: 'dingtalk',
+} as const;
+export type TestPlatformIntegrationProviderEnum = typeof TestPlatformIntegrationProviderEnum[keyof typeof TestPlatformIntegrationProviderEnum];
+export const TestPlatformIntegrationPurposeEnum = {
+    Login: 'login',
+    Sync: 'sync',
+} as const;
+export type TestPlatformIntegrationPurposeEnum = typeof TestPlatformIntegrationPurposeEnum[keyof typeof TestPlatformIntegrationPurposeEnum];
+export const UpsertPlatformIntegrationProviderEnum = {
+    Feishu: 'feishu',
+    Dingtalk: 'dingtalk',
+} as const;
+export type UpsertPlatformIntegrationProviderEnum = typeof UpsertPlatformIntegrationProviderEnum[keyof typeof UpsertPlatformIntegrationProviderEnum];
+export const UpsertPlatformIntegrationPurposeEnum = {
+    Login: 'login',
+    Sync: 'sync',
+} as const;
+export type UpsertPlatformIntegrationPurposeEnum = typeof UpsertPlatformIntegrationPurposeEnum[keyof typeof UpsertPlatformIntegrationPurposeEnum];

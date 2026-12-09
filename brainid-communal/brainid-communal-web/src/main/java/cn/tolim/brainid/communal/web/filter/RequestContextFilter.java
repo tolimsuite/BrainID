@@ -43,7 +43,7 @@ public class RequestContextFilter extends OncePerRequestFilter {
     }
 
     private static RequestContext buildContext(HttpServletRequest request) {
-        return new RequestContext(resolveTraceId(request), resolveClientIp(request), null, null);
+        return new RequestContext(resolveTraceId(request), resolveClientIp(request), null);
     }
 
     private static String resolveTraceId(HttpServletRequest request) {

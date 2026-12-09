@@ -92,7 +92,7 @@ class MybatisAuditEventRepositoryIntegrationTest {
     @Test
     void recordsEventWithRequestContextAndPersistsEveryField() throws Exception {
         AuditEvent recorded = RequestContexts.call(
-                new RequestContext("trace-1", "203.0.113.7", "actor-1", "tenant-1"),
+                new RequestContext("trace-1", "203.0.113.7", "actor-1"),
                 () -> recorder.record(
                         AuditEventCodes.LOGIN_SUCCEEDED,
                         AuditOutcome.SUCCESS,
@@ -104,7 +104,6 @@ class MybatisAuditEventRepositoryIntegrationTest {
         assertThat(recorded.occurredAt()).isNotNull();
         assertThat(recorded.traceId()).isEqualTo("trace-1");
         assertThat(recorded.actorId()).isEqualTo("actor-1");
-        assertThat(recorded.tenantId()).isEqualTo("tenant-1");
         assertThat(recorded.eventCode()).isEqualTo(AuditEventCodes.LOGIN_SUCCEEDED);
         assertThat(recorded.targetType()).isEqualTo("account");
         assertThat(recorded.targetId()).isEqualTo("42");
@@ -115,7 +114,6 @@ class MybatisAuditEventRepositoryIntegrationTest {
         assertThat(loaded.occurredAt()).isEqualTo(recorded.occurredAt().truncatedTo(ChronoUnit.MICROS));
         assertThat(loaded.traceId()).isEqualTo("trace-1");
         assertThat(loaded.actorId()).isEqualTo("actor-1");
-        assertThat(loaded.tenantId()).isEqualTo("tenant-1");
         assertThat(loaded.eventCode()).isEqualTo(AuditEventCodes.LOGIN_SUCCEEDED);
         assertThat(loaded.targetType()).isEqualTo("account");
         assertThat(loaded.targetId()).isEqualTo("42");
@@ -130,12 +128,10 @@ class MybatisAuditEventRepositoryIntegrationTest {
 
         assertThat(recorded.traceId()).isNull();
         assertThat(recorded.actorId()).isNull();
-        assertThat(recorded.tenantId()).isNull();
 
         AuditEvent loaded = repository.find(recorded.id()).orElseThrow();
         assertThat(loaded.traceId()).isNull();
         assertThat(loaded.actorId()).isNull();
-        assertThat(loaded.tenantId()).isNull();
     }
 
     @Test
@@ -184,16 +180,16 @@ class MybatisAuditEventRepositoryIntegrationTest {
     void searchFiltersByEveryCriterion() {
         Instant from = Instant.parse("2026-01-02T00:00:00Z");
         Instant to = from.plusSeconds(10);
-        append(from.minusSeconds(1), AuditEventCodes.LOGIN_SUCCEEDED, AuditOutcome.SUCCESS, "actor-1", "tenant-1");
-        append(from.plusSeconds(10), AuditEventCodes.LOGIN_FAILED, AuditOutcome.FAILURE, "actor-1", "tenant-1");
-        append(from.plusSeconds(20), AuditEventCodes.LOGIN_SUCCEEDED, AuditOutcome.SUCCESS, "actor-2", "tenant-1");
-        append(from.plusSeconds(30), AuditEventCodes.LOGIN_SUCCEEDED, AuditOutcome.SUCCESS, "actor-1", "tenant-2");
-        append(from.plusSeconds(40), AuditEventCodes.LOGIN_SUCCEEDED, AuditOutcome.SUCCESS, "actor-1", "tenant-1");
+        append(from.minusSeconds(1), AuditEventCodes.LOGIN_SUCCEEDED, AuditOutcome.SUCCESS, "actor-1");
+        append(from.plusSeconds(10), AuditEventCodes.LOGIN_FAILED, AuditOutcome.FAILURE, "actor-1");
+        append(from.plusSeconds(20), AuditEventCodes.LOGIN_SUCCEEDED, AuditOutcome.SUCCESS, "actor-2");
+        append(from.plusSeconds(30), AuditEventCodes.LOGIN_SUCCEEDED, AuditOutcome.SUCCESS, "actor-1");
+        append(from.plusSeconds(40), AuditEventCodes.LOGIN_SUCCEEDED, AuditOutcome.SUCCESS, "actor-1");
         AuditEvent matching =
-                append(from.plusSeconds(5), AuditEventCodes.LOGIN_SUCCEEDED, AuditOutcome.SUCCESS, "actor-1", "tenant-1");
+                append(from.plusSeconds(5), AuditEventCodes.LOGIN_SUCCEEDED, AuditOutcome.SUCCESS, "actor-1");
 
         List<AuditEvent> found = repository.search(new AuditQuery(
-                "actor-1", "tenant-1", AuditEventCodes.LOGIN_SUCCEEDED, AuditOutcome.SUCCESS, from, to, 10, null));
+                "actor-1", AuditEventCodes.LOGIN_SUCCEEDED, AuditOutcome.SUCCESS, from, to, 10, null));
 
         assertThat(found).extracting(AuditEvent::id).containsExactly(matching.id());
     }
@@ -201,13 +197,13 @@ class MybatisAuditEventRepositoryIntegrationTest {
     @Test
     void searchReturnsNewestFirst() {
         Instant base = Instant.parse("2026-01-02T00:00:00Z");
-        AuditEvent oldest = append(base, AuditEventCodes.LOGIN_SUCCEEDED, AuditOutcome.SUCCESS, "actor-1", "tenant-1");
+        AuditEvent oldest = append(base, AuditEventCodes.LOGIN_SUCCEEDED, AuditOutcome.SUCCESS, "actor-1");
         AuditEvent middle =
-                append(base.plusSeconds(5), AuditEventCodes.LOGIN_SUCCEEDED, AuditOutcome.SUCCESS, "actor-1", "tenant-1");
+                append(base.plusSeconds(5), AuditEventCodes.LOGIN_SUCCEEDED, AuditOutcome.SUCCESS, "actor-1");
         AuditEvent newest =
-                append(base.plusSeconds(10), AuditEventCodes.LOGIN_SUCCEEDED, AuditOutcome.SUCCESS, "actor-1", "tenant-1");
+                append(base.plusSeconds(10), AuditEventCodes.LOGIN_SUCCEEDED, AuditOutcome.SUCCESS, "actor-1");
 
-        List<AuditEvent> found = repository.search(new AuditQuery(null, null, null, null, null, null, 10, null));
+        List<AuditEvent> found = repository.search(new AuditQuery(null, null, null, null, null, 10, null));
 
         assertThat(found).extracting(AuditEvent::id).containsExactly(newest.id(), middle.id(), oldest.id());
     }
@@ -215,10 +211,10 @@ class MybatisAuditEventRepositoryIntegrationTest {
     @Test
     void searchBreaksTimestampTiesByNewestIdFirst() {
         Instant at = Instant.parse("2026-01-02T00:00:00Z");
-        AuditEvent first = append(at, AuditEventCodes.LOGIN_SUCCEEDED, AuditOutcome.SUCCESS, "actor-1", "tenant-1");
-        AuditEvent second = append(at, AuditEventCodes.LOGIN_FAILED, AuditOutcome.FAILURE, "actor-1", "tenant-1");
+        AuditEvent first = append(at, AuditEventCodes.LOGIN_SUCCEEDED, AuditOutcome.SUCCESS, "actor-1");
+        AuditEvent second = append(at, AuditEventCodes.LOGIN_FAILED, AuditOutcome.FAILURE, "actor-1");
 
-        List<AuditEvent> found = repository.search(new AuditQuery(null, null, null, null, null, null, 10, null));
+        List<AuditEvent> found = repository.search(new AuditQuery(null, null, null, null, null, 10, null));
 
         assertThat(found).extracting(AuditEvent::id).containsExactly(second.id(), first.id());
     }
@@ -227,11 +223,11 @@ class MybatisAuditEventRepositoryIntegrationTest {
     void searchAppliesLimitAndOffset() {
         Instant base = Instant.parse("2026-01-02T00:00:00Z");
         for (int i = 0; i < 5; i++) {
-            append(base.plusSeconds(i), AuditEventCodes.LOGIN_SUCCEEDED, AuditOutcome.SUCCESS, "actor-1", "tenant-1");
+            append(base.plusSeconds(i), AuditEventCodes.LOGIN_SUCCEEDED, AuditOutcome.SUCCESS, "actor-1");
         }
 
-        List<AuditEvent> firstPage = repository.search(new AuditQuery(null, null, null, null, null, null, 2, null));
-        List<AuditEvent> secondPage = repository.search(new AuditQuery(null, null, null, null, null, null, 2, 2));
+        List<AuditEvent> firstPage = repository.search(new AuditQuery(null, null, null, null, null, 2, null));
+        List<AuditEvent> secondPage = repository.search(new AuditQuery(null, null, null, null, null, 2, 2));
 
         assertThat(firstPage).extracting(AuditEvent::occurredAt)
                 .containsExactly(base.plusSeconds(4), base.plusSeconds(3));
@@ -242,10 +238,10 @@ class MybatisAuditEventRepositoryIntegrationTest {
     @Test
     void searchReturnsEmptyListWhenNothingMatches() {
         append(Instant.parse("2026-01-02T00:00:00Z"), AuditEventCodes.LOGIN_SUCCEEDED, AuditOutcome.SUCCESS,
-                "actor-1", "tenant-1");
+                "actor-1");
 
         List<AuditEvent> found =
-                repository.search(new AuditQuery("actor-9", null, null, null, null, null, 10, null));
+                repository.search(new AuditQuery("actor-9", null, null, null, null, 10, null));
 
         assertThat(found).isEmpty();
     }
@@ -254,10 +250,9 @@ class MybatisAuditEventRepositoryIntegrationTest {
             Instant occurredAt,
             String eventCode,
             AuditOutcome outcome,
-            String actorId,
-            String tenantId) {
+            String actorId) {
         return repository.append(new AuditEventDraft(
-                occurredAt, null, actorId, tenantId, eventCode, "account", "42", outcome, Map.of()));
+                occurredAt, null, actorId, eventCode, "account", "42", outcome, Map.of()));
     }
 
     private static SqlSessionFactory buildSqlSessionFactory() throws Exception {

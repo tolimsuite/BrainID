@@ -6,7 +6,6 @@ import cn.tolim.brainid.audit.event.AuditOutcome;
 
 public record AuditQuery(
         String actorId,
-        String tenantId,
         String eventCode,
         AuditOutcome outcome,
         Instant from,
@@ -32,12 +31,11 @@ public record AuditQuery(
 
     public AuditQuery(
             String actorId,
-            String tenantId,
             String eventCode,
             AuditOutcome outcome,
             Instant from,
             Instant to,
             int limit) {
-        this(actorId, tenantId, eventCode, outcome, from, to, limit, null);
+        this(actorId, eventCode, outcome, from, to, limit, null);
     }
 }

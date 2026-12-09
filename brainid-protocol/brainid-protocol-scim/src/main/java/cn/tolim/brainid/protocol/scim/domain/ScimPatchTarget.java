@@ -8,8 +8,7 @@ public enum ScimPatchTarget {
     USER_NAME("username"),
     DISPLAY_NAME("displayname"),
     ACTIVE("active"),
-    EXTERNAL_ID("externalid"),
-    MEMBERS("members");
+    EXTERNAL_ID("externalid");
 
     private final String pathName;
 

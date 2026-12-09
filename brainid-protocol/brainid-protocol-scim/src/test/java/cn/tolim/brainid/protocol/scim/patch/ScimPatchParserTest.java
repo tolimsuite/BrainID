@@ -39,26 +39,6 @@ class ScimPatchParserTest {
     }
 
     @Test
-    void parsesAddAndRemoveOfMembers() {
-        List<ScimPatchOperation> operations = parser.parse(List.of(
-                input("add", "members", "[{\"value\":\"7\"},{\"value\":\"8\"}]"),
-                input("remove", "members", "[{\"value\":\"8\"}]"),
-                input("remove", "members", null)));
-
-        assertThat(operations).containsExactly(
-                new ScimPatchOperation(
-                        ScimPatchOp.ADD,
-                        ScimPatchTarget.MEMBERS,
-                        new ScimPatchValue.MemberValues(List.of("7", "8"))),
-                new ScimPatchOperation(
-                        ScimPatchOp.REMOVE,
-                        ScimPatchTarget.MEMBERS,
-                        new ScimPatchValue.MemberValues(List.of("8"))),
-                new ScimPatchOperation(
-                        ScimPatchOp.REMOVE, ScimPatchTarget.MEMBERS, new ScimPatchValue.Absent()));
-    }
-
-    @Test
     void parsesPathlessOperationIntoAttributeOperations() {
         List<ScimPatchOperation> operations = parser.parse(List.of(
                 input("replace", null, "{\"displayName\":\"Alice\",\"active\":true}")));
@@ -162,11 +142,11 @@ class ScimPatchParserTest {
     }
 
     @Test
-    void rejectsMemberWithoutValue() {
+    void rejectsTheRemovedMembersPath() {
         assertThatExceptionOfType(ScimException.class)
-                .isThrownBy(() -> parser.parse(List.of(input("add", "members", "[{\"display\":\"Alice\"}]"))))
+                .isThrownBy(() -> parser.parse(List.of(input("add", "members", "[{\"value\":\"7\"}]"))))
                 .satisfies(exception ->
-                        assertThat(exception.getCode()).isEqualTo(ScimErrorCodes.INVALID_VALUE));
+                        assertThat(exception.getCode()).isEqualTo(ScimErrorCodes.INVALID_PATH));
     }
 
     @Test
