@@ -41,8 +41,10 @@ These instructions apply to the entire repository.
   `openapi-generator-cli` (typescript-axios generator, version pinned in `openapitools.json`)
   via `npm run openapi:generate`. The generated `src/` tree and `entry/api-client.ts` are
   committed; do not edit them by hand — adjust the scripts in `packages/api-client/scripts/` or
-  the backend contract instead.
-- Frontend apps use React 19, TanStack Router/TanStack Start (SSR), Ant Design 6, and Pro
+  the backend contract instead. The entry exports `apiBasePath`, derived from the contract
+  paths during generation; build URLs for endpoints outside the contract (login, logout, OTP)
+  from it instead of hardcoding the versioned prefix.
+- Frontend apps use React 19 with Umi Max 4 (client-side SPA), Ant Design 6, and Pro
   Components 3.x (3.1.x is the antd 6 line, published under the `beta` tag; the 2.x line only
   supports antd 4/5). Keep every package on one antd major. Shared packages export TypeScript
   source directly; they do not build to `dist/`.
@@ -53,7 +55,7 @@ These instructions apply to the entire repository.
   It exposes the core API, React bindings under `@brainid/site-i18n/react`, and the Ant Design
   locale mapping under `@brainid/site-i18n/antd`. It resolves the locale on the server from
   the `brainid.locale` cookie and the Accept-Language header, and stores preferences in
-  localStorage plus the same cookie so SSR and the client agree.
+  localStorage plus the same cookie so a server render (if added later) and the client agree.
 - Locale resources are flat modules of dot-separated keys default-exported from a TypeScript
   file (Ant Design Pro style), for example `export default { 'component.tagSelect.expand': '展开' }`;
   nested message trees are also accepted. Load them with `createObjectLoader` or the `messages`
@@ -69,8 +71,9 @@ These instructions apply to the entire repository.
   AES-GCM-encrypt the password, POST the form to `/login`), logout, the 401 unauthorized
   handler, and the action filter. React bindings live under `@brainid/site-authentication/react`
   (`AuthProvider`, `useAuth`, `useCurrentUser`, `useIsAuthenticated`). The login and logout
-  routes are Spring Security endpoints outside the OpenAPI contract; keep the default URLs in
-  `packages/site-authentication/src/constants.ts` in step with the contract version.
+  routes are Spring Security endpoints outside the OpenAPI contract; apps must build those
+  URLs from the `apiBasePath` exported by `@brainid/api-client`. The defaults in
+  `packages/site-authentication/src/constants.ts` are only a fallback.
 - `@ahooksjs/use-url-state` only declares React 18 peers; the root `overrides` widens that peer
   edge to React 19. Do not remove the override or bypass installs with legacy peer resolution.
 - Approved web dependencies: `axios` and `qs` for the HTTP runtime; `react`, `react-dom`,

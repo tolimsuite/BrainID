@@ -1,2 +1,2 @@
-export * from '../src';
-export * from './api-client';
+export * from '../src/index.js';
+export * from './api-client.js';

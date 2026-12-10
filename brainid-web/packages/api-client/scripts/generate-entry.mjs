@@ -3,6 +3,24 @@ import { join } from 'node:path';
 
 const apiDirectory = 'src/api';
 const entryFile = 'entry/api-client.ts';
+const normalizedContractFile = './.openapi.normalized.json';
+
+const contract = JSON.parse(readFileSync(normalizedContractFile, 'utf8'));
+const contractPaths = Object.keys(contract.paths ?? {});
+if (contractPaths.length === 0) {
+  throw new Error('The OpenAPI contract has no paths');
+}
+const commonPathPrefix = contractPaths.reduce((prefix, path) => {
+  let index = 0;
+  while (index < prefix.length && index < path.length && prefix[index] === path[index]) {
+    index += 1;
+  }
+  return prefix.slice(0, index);
+});
+const apiBasePath = commonPathPrefix.slice(0, commonPathPrefix.lastIndexOf('/'));
+if (!apiBasePath.startsWith('/')) {
+  throw new Error(`Cannot derive the api base path from: ${commonPathPrefix}`);
+}
 
 const classes = readdirSync(apiDirectory)
   .filter((name) => name.endsWith('.ts'))
@@ -40,7 +58,9 @@ import QueryString from "qs";
 
 import {
 ${imports}
-} from "../src";
+} from "../src/index.js";
+
+export const apiBasePath = "${apiBasePath}";
 
 export interface BrainIdAxiosOptions {
   baseUrl?: string;
