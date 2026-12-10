@@ -1,0 +1,12 @@
+export default {
+  'components.title.back': '返回',
+  'component.phone_area_code.china': '中国',
+  'components.right_content.profile': '个人中心',
+  'components.right_content.logout': '退出登录',
+  'component.right_content.about.title': '关于',
+  'component.right_content.about.project': '项目：{project}',
+  'component.right_content.about.version': '版本：{version}',
+  'component.right_content.about.copyright': '版权所有 © {holder} {startYear}-{year}. 保留一切权利。',
+  'component.right_content.about.description':
+    'BrainID 企业身份与访问管理平台，提供统一认证、单点登录、身份同步与访问控制能力。'
+};

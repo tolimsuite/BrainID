@@ -1,0 +1,126 @@
+import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { afterEach, describe, expect, it, vi } from 'vitest';
+
+import { AuthProvider, useAuth } from '../src/react';
+import type { AuthServiceLike } from '../src/types';
+
+function createService(overrides: Partial<AuthServiceLike> = {}): AuthServiceLike {
+  return {
+    getCurrentUser: vi.fn(async () => undefined),
+    login: vi.fn(async () => ({ success: true })),
+    logout: vi.fn(async () => undefined),
+    ...overrides
+  };
+}
+
+function AuthProbe() {
+  const { currentUser, isAuthenticated, loading, login, logout } = useAuth();
+  return (
+    <div>
+      <span data-testid="user">{currentUser?.username ?? 'anonymous'}</span>
+      <span data-testid="auth">{String(isAuthenticated)}</span>
+      <span data-testid="loading">{String(loading)}</span>
+      <button data-testid="login" type="button" onClick={() => void login({ username: 'admin', password: 'x' })} />
+      <button data-testid="logout" type="button" onClick={() => void logout()} />
+    </div>
+  );
+}
+
+afterEach(cleanup);
+
+describe('useAuth', () => {
+  it('requires a provider', () => {
+    expect(() => render(<AuthProbe />)).toThrow('useAuth requires an AuthProvider');
+  });
+});
+
+describe('AuthProvider', () => {
+  it('uses the initial current user without fetching', () => {
+    const service = createService();
+    render(
+      <AuthProvider service={service} initialCurrentUser={{ username: 'admin' }}>
+        <AuthProbe />
+      </AuthProvider>
+    );
+
+    expect(screen.getByTestId('user').textContent).toBe('admin');
+    expect(screen.getByTestId('auth').textContent).toBe('true');
+    expect(screen.getByTestId('loading').textContent).toBe('false');
+    expect(service.getCurrentUser).not.toHaveBeenCalled();
+  });
+
+  it('fetches the current user on mount when none is provided', async () => {
+    const service = createService({
+      getCurrentUser: vi.fn(async () => ({ username: 'bob' }))
+    });
+    render(
+      <AuthProvider service={service}>
+        <AuthProbe />
+      </AuthProvider>
+    );
+
+    await waitFor(() => {
+      expect(screen.getByTestId('user').textContent).toBe('bob');
+    });
+    expect(screen.getByTestId('auth').textContent).toBe('true');
+  });
+
+  it('refreshes the user and calls onLogin after a successful login', async () => {
+    const service = createService({
+      getCurrentUser: vi.fn(async () => ({ username: 'admin' }))
+    });
+    const onLogin = vi.fn();
+    render(
+      <AuthProvider service={service} initialCurrentUser={{ username: 'admin' }} onLogin={onLogin}>
+        <AuthProbe />
+      </AuthProvider>
+    );
+
+    fireEvent.click(screen.getByTestId('login'));
+
+    await waitFor(() => {
+      expect(onLogin).toHaveBeenCalledTimes(1);
+    });
+    expect(service.login).toHaveBeenCalledWith({ username: 'admin', password: 'x' });
+    expect(service.getCurrentUser).toHaveBeenCalledTimes(1);
+  });
+
+  it('does not refresh or notify when login fails', async () => {
+    const service = createService({
+      login: vi.fn(async () => ({ success: false, message: 'bad credentials' }))
+    });
+    const onLogin = vi.fn();
+    render(
+      <AuthProvider service={service} initialCurrentUser={{ username: 'admin' }} onLogin={onLogin}>
+        <AuthProbe />
+      </AuthProvider>
+    );
+
+    fireEvent.click(screen.getByTestId('login'));
+
+    await waitFor(() => {
+      expect(service.login).toHaveBeenCalledTimes(1);
+    });
+    expect(service.getCurrentUser).not.toHaveBeenCalled();
+    expect(onLogin).not.toHaveBeenCalled();
+  });
+
+  it('clears the user and calls onLogout after logout', async () => {
+    const service = createService();
+    const onLogout = vi.fn();
+    render(
+      <AuthProvider service={service} initialCurrentUser={{ username: 'admin' }} onLogout={onLogout}>
+        <AuthProbe />
+      </AuthProvider>
+    );
+
+    fireEvent.click(screen.getByTestId('logout'));
+
+    await waitFor(() => {
+      expect(screen.getByTestId('user').textContent).toBe('anonymous');
+    });
+    expect(service.logout).toHaveBeenCalledTimes(1);
+    expect(onLogout).toHaveBeenCalledTimes(1);
+    expect(screen.getByTestId('auth').textContent).toBe('false');
+  });
+});

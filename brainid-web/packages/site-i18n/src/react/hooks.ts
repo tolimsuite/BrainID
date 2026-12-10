@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useSyncExternalStore } from 'react';
 
 import { applyDocumentLang, persistLocale, resolveInitialLocale } from '../locale';
-import type { Locale } from '../types';
+import type { Locale, MessageParams } from '../types';
 import { useI18n } from './context';
 
 export function useLocale(): Locale {
@@ -38,6 +38,12 @@ export function useLocaleSwitcher(): (locale: Locale) => Promise<void> {
     },
     [i18n]
   );
+}
+
+export function useTranslation(): (key: string, params?: MessageParams) => string {
+  const i18n = useI18n();
+  useLocale();
+  return useCallback((key: string, params?: MessageParams) => i18n.t(key, params), [i18n]);
 }
 
 export function useDocumentTitle(): void {

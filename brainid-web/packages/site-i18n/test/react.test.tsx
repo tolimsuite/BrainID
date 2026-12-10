@@ -9,7 +9,8 @@ import {
   useClientLocaleSync,
   useDocumentTitle,
   useLocale,
-  useLocaleSwitcher
+  useLocaleSwitcher,
+  useTranslation
 } from '../src/react';
 
 const messages = {
@@ -43,6 +44,11 @@ function TitleProbe() {
 function ClientSyncProbe() {
   useClientLocaleSync();
   return <span data-testid="locale">{useLocale()}</span>;
+}
+
+function TranslationProbe() {
+  const t = useTranslation();
+  return <span data-testid="label">{t('app.title')}</span>;
 }
 
 function clearCookies(): void {
@@ -124,6 +130,25 @@ describe('useDocumentTitle', () => {
     });
 
     expect(document.title).toBe('统一认证');
+  });
+});
+
+describe('useTranslation', () => {
+  it('translates and re-renders after a locale change', async () => {
+    const i18n = createTestI18n();
+    render(
+      <I18nProvider i18n={i18n}>
+        <TranslationProbe />
+      </I18nProvider>
+    );
+
+    expect(screen.getByTestId('label').textContent).toBe('BrainID');
+
+    await act(async () => {
+      await i18n.setLocale('zh-CN');
+    });
+
+    expect(screen.getByTestId('label').textContent).toBe('统一认证');
   });
 });
 
