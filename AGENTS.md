@@ -45,7 +45,9 @@ These instructions apply to the entire repository.
   paths during generation; build URLs for endpoints outside the contract (login, logout, OTP)
   from it instead of hardcoding the versioned prefix.
 - `brainid-web/apps/mgt` is the administration console (Umi Max SPA, port 4300). It signs
-  administrators in against the mgt security chain (`/login`, ADMIN identities only), renders
+  administrators in against the mgt security chain (`/login`, ADMIN identities only); the user
+  table is shared with the portal, so an administrator account can also sign in to the portal.
+  It renders
   a ProLayout side menu derived from the `name`/`icon` metadata in `config/routes.tsx`, and
   reuses the portal auth-state pattern (`AuthProvider`, route guard, 401 handling). Menu routes
   live in `config/routes.tsx`; the menu covers the dashboard, account (users, user groups,
@@ -94,6 +96,21 @@ These instructions apply to the entire repository.
   `@testing-library/react`, and `rimraf` for tooling. Do not add another
   HTTP client, i18n library, UI or charting library, or OpenAPI generator without recording
   the decision here.
+
+## Container Deployment
+
+- The deployment image bundles the portal, management, and Open API bootJars (with the built
+  SPAs) and nginx in one container supervised by supervisord. Build it with
+  `docker build -t brainid:0.1.0-alpha.1 .`.
+- Run the application container with
+  `docker compose -f deploy/docker-compose.yml up -d --build` after copying
+  `deploy/.env.example` to `deploy/.env` and setting the three domains plus the PostgreSQL,
+  Redis, and Elasticsearch connection settings. The compose file runs only the application
+  container; those middleware services are external.
+- TLS certificates for the three domains go in `deploy/certs/` as `fullchain.pem` and
+  `privkey.pem`; set `BRAINID_HTTP_ONLY=true` only when an external proxy terminates TLS.
+- The initial administrator password is written to `/data/.brainid/secrets/initialAdminPassword`
+  in the container; the default account is `parsonbyte`.
 
 ## Rule Loading
 
