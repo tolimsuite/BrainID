@@ -23,6 +23,7 @@ import cn.tolim.brainid.mgt.pojo.update.account.UserUpdateParam;
 import cn.tolim.brainid.support.context.ApplicationContextHelp;
 import cn.tolim.brainid.support.repository.page.domain.Page;
 import cn.tolim.brainid.support.security.userdetails.DataOrigin;
+import cn.tolim.brainid.support.security.userdetails.UserType;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.time.ZoneId;
@@ -69,6 +70,7 @@ public class UserConverter {
       return null;
     }
     UserEntity userEntity = new UserEntity();
+    userEntity.setUserType(UserType.USER);
     userEntity.setRemark(param.getRemark());
     userEntity.setUsername(param.getUsername());
     if (StringUtils.isNotEmpty(param.getEmail())) {
@@ -220,6 +222,7 @@ public class UserConverter {
     result.setEmail(po.getEmail());
     result.setAvatar(po.getAvatar());
     result.setStatus(po.getStatus() == null ? null : po.getStatus().getCode());
+    result.setUserType(po.getUserType() == null ? null : po.getUserType().getType());
     result.setEmailVerified(po.getEmailVerified());
     result.setPhoneVerified(po.getPhoneVerified());
     result.setAuthTotal(po.getAuthTotal() == null ? 0L : po.getAuthTotal());

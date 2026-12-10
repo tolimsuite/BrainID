@@ -24,6 +24,7 @@ public class UserPO extends UserEntity {
     super.setNickName(user.getNickName());
     super.setAvatar(user.getAvatar());
     super.setStatus(user.getStatus());
+    super.setUserType(user.getUserType());
     super.setDataOrigin(user.getDataOrigin());
     super.setEmailVerified(user.getEmailVerified());
     super.setPhoneVerified(user.getPhoneVerified());

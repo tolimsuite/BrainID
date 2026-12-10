@@ -14,6 +14,7 @@ import cn.tolim.brainid.openapi.pojo.update.UserUpdateParam;
 import cn.tolim.brainid.support.context.ApplicationContextHelp;
 import cn.tolim.brainid.support.repository.page.domain.Page;
 import cn.tolim.brainid.support.security.userdetails.DataOrigin;
+import cn.tolim.brainid.support.security.userdetails.UserType;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.util.ArrayList;
@@ -59,6 +60,7 @@ public class UserConverter {
       return null;
     }
     UserEntity userEntity = new UserEntity();
+    userEntity.setUserType(UserType.USER);
     userEntity.setRemark(param.getRemark());
     userEntity.setUsername(param.getUsername());
     if (StringUtils.hasText(param.getEmail())) {
