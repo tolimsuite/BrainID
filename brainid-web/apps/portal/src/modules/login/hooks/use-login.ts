@@ -5,15 +5,16 @@ import { message } from 'antd';
 import { useEffect, useState } from 'react';
 
 import { RESULT_STATE, SESSION_STATUS } from '../../../constant';
-import { useRedirectUri } from '../../../hooks';
-import { emailValidator, openPopup } from '../../../utils';
+import { useLoginRedirect, useRedirectUri } from '../../../hooks';
+import { emailValidator, openPopup, resolveLoginTarget } from '../../../utils';
 import type { LoginFormValues, LoginType } from '../model';
 import {
   authService,
   fetchLoginConfig,
   fetchSessionStatus,
   otpLogin,
-  redirectTo
+  redirectTo,
+  redirectToJump
 } from '../requests';
 
 function readErrorMessage(reason: unknown): string | undefined {
@@ -42,6 +43,8 @@ export interface LoginFlow {
 export function useLogin({ onCodeRejected }: UseLoginOptions): LoginFlow {
   const t = useTranslation();
   const redirectUri = useRedirectUri();
+  const loginRedirect = useLoginRedirect();
+  const loginTarget = resolveLoginTarget(redirectUri, loginRedirect);
   const [ready, setReady] = useState(false);
   const [bindMode, setBindMode] = useState(false);
   const [idps, setIdps] = useState<IdentityProviderResult[]>([]);
@@ -55,7 +58,7 @@ export function useLogin({ onCodeRejected }: UseLoginOptions): LoginFlow {
           return;
         }
         if (status?.authenticated) {
-          redirectTo(redirectUri ?? '/');
+          redirectTo(loginTarget);
           return;
         }
         setReady(true);
@@ -76,7 +79,7 @@ export function useLogin({ onCodeRejected }: UseLoginOptions): LoginFlow {
     return () => {
       active = false;
     };
-  }, [redirectUri]);
+  }, [loginTarget]);
 
   const submit = async (loginType: LoginType, values: LoginFormValues): Promise<void> => {
     setSubmitting(true);
@@ -87,13 +90,15 @@ export function useLogin({ onCodeRejected }: UseLoginOptions): LoginFlow {
         result = await otpLogin(emailValidator(recipient), {
           recipient,
           code: values.code ?? '',
-          rememberMe: values['remember-me']
+          rememberMe: values['remember-me'],
+          redirectUri: loginTarget
         });
       } else {
         const credentials = {
           username: values.username ?? '',
           password: values.password ?? '',
-          rememberMe: values['remember-me']
+          rememberMe: values['remember-me'],
+          redirectUri: loginTarget
         };
         result = await authService.login(credentials);
         if (!result.success && result.status === RESULT_STATE.EX900005) {
@@ -102,7 +107,7 @@ export function useLogin({ onCodeRejected }: UseLoginOptions): LoginFlow {
         }
       }
       if (result.success) {
-        redirectTo(redirectUri ?? '/');
+        redirectToJump();
         return;
       }
       if (result.status === SESSION_STATUS.REQUIRE_USER_BIND) {
@@ -140,7 +145,7 @@ export function useLogin({ onCodeRejected }: UseLoginOptions): LoginFlow {
         return;
       }
       if (payload.success) {
-        redirectTo(redirectUri ?? '/');
+        redirectTo(loginTarget);
         return;
       }
       if (payload.message) {
