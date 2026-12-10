@@ -20,6 +20,7 @@
     "@brainid/site-ui": "0.1.0-alpha.1",
     "@brainid/site-utils": "0.1.0-alpha.1",
     "antd": "^6.7.3",
+    "antd-img-crop": "^4.30.0",
     "antd-style": "^4.1.0",
     "google-libphonenumber": "^3.2.49",
     "react": "^19.3.1",
