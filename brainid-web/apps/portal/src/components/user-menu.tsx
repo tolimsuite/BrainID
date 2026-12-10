@@ -11,9 +11,9 @@ const useStyles = createStyles(({ token, css }) => ({
   user: css({
     display: 'inline-flex',
     alignItems: 'center',
-    gap: 8,
-    maxWidth: 220,
-    padding: '4px 8px',
+    gap: 6,
+    maxWidth: 200,
+    padding: '2px 6px',
     borderRadius: token.borderRadius,
     cursor: 'pointer',
     '&:hover': {
@@ -28,12 +28,14 @@ const useStyles = createStyles(({ token, css }) => ({
   name: css({
     overflow: 'hidden',
     color: token.colorText,
+    fontSize: token.fontSize,
+    lineHeight: '22px',
     whiteSpace: 'nowrap',
     textOverflow: 'ellipsis'
   }),
   arrow: css({
     color: token.colorTextTertiary,
-    fontSize: token.fontSizeSM
+    fontSize: 10
   })
 }));
 
@@ -59,7 +61,7 @@ export const UserMenu = (): ReactElement => {
       onLogout={handleLogout}
     >
       <span className={styles.user}>
-        <Avatar size={28} className={styles.avatar} src={currentUser?.avatar || undefined}>
+        <Avatar size={24} className={styles.avatar} src={currentUser?.avatar || undefined}>
           {name.substring(0, 1)}
         </Avatar>
         <span className={styles.name}>{name}</span>
