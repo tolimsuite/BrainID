@@ -139,7 +139,10 @@ public class UserGroupController {
           "authenticated and"
               + " @sae.hasAuthority(T(cn.tolim.brainid.support.security.userdetails.UserType).ADMIN)")
   public ApiRestResult<Page<UserGroupMemberListResult>> getUserGroupMemberList(
-      PageModel model, UserGroupMemberListQuery query) {
+      @PathVariable(value = "id") String id,
+      PageModel model,
+      UserGroupMemberListQuery query) {
+    query.setId(id);
     return ApiRestResult.<Page<UserGroupMemberListResult>>builder()
         .result(userGroupService.getUserGroupMemberList(model, query))
         .build();
