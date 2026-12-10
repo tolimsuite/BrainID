@@ -46,9 +46,10 @@ These instructions apply to the entire repository.
   from it instead of hardcoding the versioned prefix.
 - `brainid-web/apps/mgt` is the administration console (Umi Max SPA, port 4300). It signs
   administrators in against the mgt security chain (`/login`, ADMIN identities only), renders
-  a ProLayout side menu derived from `src/menu.tsx`, and reuses the portal auth-state pattern
-  (`AuthProvider`, route guard, 401 handling). Menu routes live in `config/routes.ts`; most
-  pages are placeholders until their features land.
+  a ProLayout side menu derived from the `name`/`icon` metadata in `config/routes.ts`, and reuses the portal auth-state pattern
+  (`AuthProvider`, route guard, 401 handling). Menu routes live in `config/routes.ts`; the
+  menu currently contains the dashboard only, and each new module re-adds its menu branch
+  when it lands.
 - Frontend apps use React 19 with Umi Max 4 (client-side SPA), Ant Design 6, and Pro
   Components 3.x (3.1.x is the antd 6 line, published under the `beta` tag; the 2.x line only
   supports antd 4/5). Keep every package on one antd major. Shared packages export TypeScript
@@ -84,8 +85,9 @@ These instructions apply to the entire repository.
 - Approved web dependencies: `axios` and `qs` for the HTTP runtime; `react`, `react-dom`,
   `antd` 6, `@ant-design/pro-components`, `@ant-design/icons`, `@ant-design/charts`,
   `@ant-design/maps`, `echarts`, `ahooks`, `@ahooksjs/use-url-state`, `antd-style`,
-  `antd-img-crop`, `classnames`, and `react-fast-marquee` (announcement banner) for frontend
-  code; plus
+  `antd-img-crop`, `classnames`, `react-fast-marquee` (announcement banner), `dayjs` (the date
+  engine Ant Design pickers use; picker values are dayjs objects), and
+  `google-libphonenumber` (phone number parsing and validation) for frontend code; plus
   `typescript`, `@openapitools/openapi-generator-cli`, `vitest`, `jsdom`,
   `@testing-library/react`, and `rimraf` for tooling. Do not add another
   HTTP client, i18n library, UI or charting library, or OpenAPI generator without recording
