@@ -58,6 +58,12 @@ public class GetUserResponse implements Serializable {
   @JsonProperty("is_tenant_manager")
   private boolean isTenantManager;
 
+  @JsonProperty("employee_no")
+  private String employeeNo;
+
+  @JsonProperty("employee_type")
+  private int employeeType;
+
   @JsonProperty("enterprise_email")
   private String enterpriseEmail;
 
