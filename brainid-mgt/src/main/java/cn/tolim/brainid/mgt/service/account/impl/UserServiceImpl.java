@@ -40,6 +40,7 @@ import cn.tolim.brainid.support.exception.InfoValidityFailException;
 import cn.tolim.brainid.support.repository.page.domain.Page;
 import cn.tolim.brainid.support.repository.page.domain.PageModel;
 import cn.tolim.brainid.support.security.password.PasswordPolicyManager;
+import cn.tolim.brainid.support.security.userdetails.UserType;
 import cn.tolim.brainid.support.util.BeanUtils;
 import cn.tolim.brainid.support.util.PhoneUtils;
 import com.google.i18n.phonenumbers.NumberParseException;
@@ -48,6 +49,7 @@ import com.google.i18n.phonenumbers.Phonenumber;
 import java.nio.charset.StandardCharsets;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
+import java.util.stream.StreamSupport;
 import java.util.*;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
@@ -147,6 +149,12 @@ public class UserServiceImpl implements UserService {
       AuditContext.setContent("Operation failed: user does not exist");
       log.warn(AuditContext.getContent());
       throw new BrainIdException(AuditContext.getContent());
+    }
+    if (isAdministrator(optional.get())) {
+      // Administrator identities stay under the administrator settings, including the default one.
+      AuditContext.setContent("Operation failed: administrator accounts are managed separately");
+      log.warn(AuditContext.getContent());
+      throw new BrainIdException("Operation failed");
     }
     AuditContext.setTarget(
         Target.builder().id(id).name(optional.get().getUsername()).type(TargetType.USER).build());
@@ -294,6 +302,10 @@ public class UserServiceImpl implements UserService {
     return true;
   }
 
+  private boolean isAdministrator(UserEntity user) {
+    return user.getUserType() != null && UserType.ADMIN.equals(user.getUserType());
+  }
+
   @Override
   @Transactional(rollbackFor = Exception.class)
   public boolean deleteUser(String id) {
@@ -303,6 +315,12 @@ public class UserServiceImpl implements UserService {
       AuditContext.setContent("Delete failed: user does not exist");
       log.warn(AuditContext.getContent());
       throw new BrainIdException(AuditContext.getContent());
+    }
+
+    if (isAdministrator(optional.get())) {
+      AuditContext.setContent("Delete failed: administrator accounts are managed separately");
+      log.warn(AuditContext.getContent());
+      throw new BrainIdException("Operation failed");
     }
 
     userRepository.deleteById(id);
@@ -322,6 +340,14 @@ public class UserServiceImpl implements UserService {
   public Boolean batchDeleteUser(String[] ids) {
 
     List<String> idList = Arrays.stream(ids).map(String::trim).toList();
+    boolean containsAdministrator =
+        StreamSupport.stream(userRepository.findAllById(idList).spliterator(), false)
+            .anyMatch(this::isAdministrator);
+    if (containsAdministrator) {
+      AuditContext.setContent("Delete failed: administrator accounts are managed separately");
+      log.warn(AuditContext.getContent());
+      throw new BrainIdException("Operation failed");
+    }
     userRepository.deleteAllById(idList);
 
     userIdpRepository.deleteAllByUserIdIn(idList);
