@@ -59,13 +59,13 @@ These instructions apply to the entire repository.
   nested message trees are also accepted. Load them with `createObjectLoader` or the `messages`
   option. In `@brainid/site-ui` each locale lives at `src/locales/<locale>/<locale>.ts`
   (for example `src/locales/zh-CN/zh-CN.ts`).
-- `@brainid/site-utils` holds the browser utilities extracted from the EIAM console (cookie,
-  Blob download, clipboard, random strings, UUIDs, table sort/filter param converters, tree
-  helpers, shallow object `omit`) plus `aesGcmEncrypt`/`aesGcmDecrypt`, which mirror the backend
-  `CryptoFacade` wire format (base64 of a 12-byte IV followed by the ciphertext). Use WebCrypto;
-  do not add `crypto-js`, `lodash`, or another utility/crypto library.
-- `@brainid/site-authentication` holds the authentication flow extracted from EIAM: the current
-  user (`/session/current_user`), password login (fetch the login secret from `/public_secret`,
+- `@brainid/site-utils` holds the shared browser utilities (cookie, Blob download, clipboard,
+  random strings, UUIDs, table sort/filter param converters, tree helpers, shallow object
+  `omit`) plus `aesGcmEncrypt`/`aesGcmDecrypt`, which mirror the backend `CryptoFacade` wire
+  format (base64 of a 12-byte IV followed by the ciphertext). Use WebCrypto; do not add
+  `crypto-js`, `lodash`, or another utility/crypto library.
+- `@brainid/site-authentication` holds the authentication flow: the current user
+  (`/session/current_user`), password login (fetch the login secret from `/public_secret`,
   AES-GCM-encrypt the password, POST the form to `/login`), logout, the 401 unauthorized
   handler, and the action filter. React bindings live under `@brainid/site-authentication/react`
   (`AuthProvider`, `useAuth`, `useCurrentUser`, `useIsAuthenticated`). The login and logout
