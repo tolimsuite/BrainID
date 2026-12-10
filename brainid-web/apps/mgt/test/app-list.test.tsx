@@ -1,0 +1,140 @@
+import { createI18n } from '@brainid/site-i18n';
+import { I18nProvider } from '@brainid/site-i18n/react';
+import { cleanup, render, screen, waitFor } from '@testing-library/react';
+import { App } from 'antd';
+import type { ReactNode } from 'react';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+
+import AppDetail from '../src/modules/app/app-detail';
+import AppListPage from '../src/modules/app/app-list';
+import enUS from '../src/locales/en-US/en-US';
+import zhCN from '../src/locales/zh-CN/zh-CN';
+
+const mocks = vi.hoisted(() => ({
+  getAppList: vi.fn(),
+  getApp: vi.fn(),
+  getAppConfig: vi.fn(),
+  getAppAccountList: vi.fn(),
+  getAppAccessPolicyList: vi.fn(),
+  getAllAppGroupList: vi.fn()
+}));
+
+vi.mock('../src/modules/app/app-list/service', () => ({
+  getAppList: mocks.getAppList,
+  enableApp: vi.fn(),
+  disableApp: vi.fn(),
+  removeApp: vi.fn()
+}));
+
+vi.mock('../src/modules/app/app-detail/service', () => ({
+  getApp: mocks.getApp,
+  updateApp: vi.fn(),
+  getAppConfig: mocks.getAppConfig,
+  saveAppConfig: vi.fn(),
+  getCertList: vi.fn().mockResolvedValue([]),
+  getAppAccountList: mocks.getAppAccountList,
+  createAccount: vi.fn(),
+  removeAccount: vi.fn(),
+  updateAppAccountActivateDefault: vi.fn(),
+  updateAppAccountDeactivateDefault: vi.fn(),
+  getAppAccessPolicyList: mocks.getAppAccessPolicyList,
+  createAppAccessPolicy: vi.fn(),
+  enableAppAccessPolicy: vi.fn(),
+  disableAppAccessPolicy: vi.fn(),
+  removeAppAccessPolicy: vi.fn(),
+  getAllAppGroupList: mocks.getAllAppGroupList,
+  searchUsers: vi.fn().mockResolvedValue([]),
+  fetchUsersByIds: vi.fn().mockResolvedValue([]),
+  fetchUserGroups: vi.fn().mockResolvedValue({ data: [], total: 0 })
+}));
+
+vi.mock('../src/modules/account/user-list/requests', () => ({
+  getRootOrganization: vi.fn().mockResolvedValue({ id: 'root', name: 'BrainID', isLeaf: false }),
+  getChildOrganization: vi.fn().mockResolvedValue([])
+}));
+
+function createTestI18n() {
+  return createI18n({
+    defaultLocale: 'zh-CN',
+    fallbackLocale: 'en-US',
+    messages: { 'zh-CN': zhCN, 'en-US': enUS }
+  });
+}
+
+function renderWithProviders(node: ReactNode) {
+  return render(
+    <I18nProvider i18n={createTestI18n()}>
+      <App>{node}</App>
+    </I18nProvider>
+  );
+}
+
+beforeEach(() => {
+  mocks.getAppList.mockResolvedValue({
+    list: [
+      {
+        id: 'app-1',
+        name: '统一门户',
+        protocol: 'oidc',
+        enabled: true,
+        remark: '企业统一门户'
+      }
+    ],
+    total: 1
+  });
+  mocks.getApp.mockResolvedValue({
+    id: 'app-2',
+    name: '运营后台',
+    protocol: 'jwt',
+    template: 'jwt',
+    type: 'custom_made',
+    enabled: true,
+    clientId: 'client_ops_002',
+    clientSecret: 'secret_ops_002',
+    code: 'ops_admin'
+  });
+  mocks.getAppConfig.mockResolvedValue({
+    redirectUrl: 'https://ops.example.com/sso',
+    bindingType: 'post',
+    idTokenSubjectType: 'user_id',
+    idTokenTimeToLive: 300,
+    protocolEndpoint: { idpSsoEndpoint: 'https://sso.example.com/jwt/sso' }
+  });
+  mocks.getAppAccountList.mockResolvedValue({ list: [], total: 0 });
+  mocks.getAppAccessPolicyList.mockResolvedValue({ list: [], total: 0 });
+  mocks.getAllAppGroupList.mockResolvedValue([]);
+});
+
+afterEach(() => {
+  cleanup();
+  document.body.innerHTML = '';
+  vi.clearAllMocks();
+  window.history.replaceState({}, '', '/');
+});
+
+describe('AppListPage', () => {
+  it('renders the application list', async () => {
+    renderWithProviders(<AppListPage />);
+
+    expect(await screen.findByText('统一门户')).toBeDefined();
+    expect(await screen.findByText('已启用')).toBeDefined();
+    expect(await screen.findByText('企业统一门户')).toBeDefined();
+    expect(mocks.getAppList).toHaveBeenCalled();
+  });
+});
+
+describe('AppDetailPage', () => {
+  it('renders the JWT protocol configuration for the app', async () => {
+    window.history.replaceState({}, '', '/app/list/detail?id=app-2&type=protocol_config');
+    renderWithProviders(<AppDetail />);
+
+    expect(await screen.findByText('协议配置')).toBeDefined();
+    expect(await screen.findByText('SSO 绑定类型')).toBeDefined();
+    expect(await screen.findByText('id_token 主体类型')).toBeDefined();
+    await waitFor(() => {
+      expect(mocks.getAppConfig).toHaveBeenCalledWith('app-2');
+    });
+    expect(await screen.findByText('应用账户')).toBeDefined();
+    expect(await screen.findByText('访问授权')).toBeDefined();
+  });
+});

@@ -12,6 +12,7 @@
     "typecheck": "tsc --noEmit -p tsconfig.json"
   },
   "dependencies": {
+    "@ant-design/charts": "^2.6.5",
     "@ant-design/icons": "^6.3.4",
     "@ant-design/pro-components": "^3.1.16-1",
     "@brainid/api-client": "0.1.0-alpha.1",
@@ -21,9 +22,11 @@
     "@brainid/site-utils": "0.1.0-alpha.1",
     "antd": "^6.7.3",
     "antd-style": "^4.1.0",
+    "dayjs": "^1.11.23",
+    "echarts": "^6.0.0",
+    "google-libphonenumber": "^3.2.49",
     "react": "^19.3.1",
-    "react-dom": "^19.3.1",
-    "google-libphonenumber": "^3.2.49"
+    "react-dom": "^19.3.1"
   },
   "devDependencies": {
     "@testing-library/react": "^16.3.3",

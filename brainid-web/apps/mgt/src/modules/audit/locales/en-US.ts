@@ -1,0 +1,28 @@
+export default {
+  'pages.audit.desc':
+    'Audit logs record all critical operations of platform users, whether batch operations performed by administrators or multi-factor authentication on the user side. You can find the corresponding records here for full traceability.',
+  'pages.audit.user': 'User Actions',
+  'pages.audit.admin': 'Admin Actions',
+  'pages.audit.columns.event_type': 'Event Type',
+  'pages.audit.columns.event_type.placeholder': 'Please select the event type',
+  'pages.audit.columns.username': 'Operator',
+  'pages.audit.columns.user_id': 'Operator ID',
+  'pages.audit.columns.user_type': 'Operator Type',
+  'pages.audit.columns.user_type.user': 'User',
+  'pages.audit.columns.user_type.admin': 'Administrator',
+  'pages.audit.columns.username.placeholder': 'Please enter the username',
+  'pages.audit.columns.geo_location': 'Client IP',
+  'pages.audit.columns.platform': 'Operating System',
+  'pages.audit.columns.browser': 'Browser',
+  'pages.audit.columns.event_time': 'Event Time',
+  'pages.audit.columns.event_status': 'Event Status',
+  'pages.audit.columns.device_type': 'Device Type',
+  'pages.audit.columns.operate_system': 'Operating System',
+  'pages.audit.columns.client_ip': 'Client IP',
+  'pages.audit.columns.country': 'Country',
+  'pages.audit.columns.province': 'Province',
+  'pages.audit.columns.city': 'City',
+  'pages.audit.columns.event_object': 'Operation Target',
+  'pages.audit.columns.event_object.id': 'Object ID: ',
+  'pages.audit.columns.event_object.type': 'Object Type: '
+};

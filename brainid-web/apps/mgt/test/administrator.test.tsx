@@ -1,0 +1,136 @@
+import { createI18n } from '@brainid/site-i18n';
+import { I18nProvider } from '@brainid/site-i18n/react';
+import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
+import { App } from 'antd';
+import { afterEach, describe, expect, it, vi } from 'vitest';
+
+import AdministratorPage from '../src/modules/security/administrator';
+import enUS from '../src/locales/en-US/en-US';
+import zhCN from '../src/locales/zh-CN/zh-CN';
+
+const mocks = vi.hoisted(() => ({
+  getAdministratorList: vi.fn(),
+  disableAdministrator: vi.fn(),
+  enableAdministrator: vi.fn(),
+  deleteAdministrator: vi.fn(),
+  getAdministrator: vi.fn()
+}));
+
+vi.mock('../src/modules/security/administrator/service', () => ({
+  getAdministratorList: mocks.getAdministratorList,
+  createAdministrator: vi.fn(),
+  updateAdministrator: vi.fn(),
+  deleteAdministrator: mocks.deleteAdministrator,
+  getAdministrator: mocks.getAdministrator,
+  enableAdministrator: mocks.enableAdministrator,
+  disableAdministrator: mocks.disableAdministrator,
+  resetAdministratorPassword: vi.fn(),
+  administratorParamCheck: vi.fn()
+}));
+
+const administratorsPage = {
+  list: [
+    {
+      id: 'admin-1',
+      username: 'admin',
+      phone: '+8613800000000',
+      phoneVerified: true,
+      email: 'admin@brainid.cn',
+      emailVerified: true,
+      status: 'enabled',
+      initialized: true,
+      authTotal: 128,
+      lastAuthIp: '203.0.113.10',
+      lastAuthTime: '2026-12-09 18:22:00',
+      remark: '系统初始化管理员'
+    },
+    {
+      id: 'admin-2',
+      username: 'ops_admin',
+      phone: '+8613700000001',
+      phoneVerified: true,
+      email: 'ops@brainid.cn',
+      emailVerified: false,
+      status: 'enabled',
+      initialized: false,
+      authTotal: 23,
+      lastAuthIp: '',
+      lastAuthTime: '2026-12-08 15:10:00',
+      remark: '运维管理员'
+    }
+  ],
+  total: 2
+};
+
+function createTestI18n() {
+  return createI18n({
+    defaultLocale: 'zh-CN',
+    fallbackLocale: 'en-US',
+    messages: { 'zh-CN': zhCN, 'en-US': enUS }
+  });
+}
+
+function renderPage() {
+  return render(
+    <I18nProvider i18n={createTestI18n()}>
+      <App>
+        <AdministratorPage />
+      </App>
+    </I18nProvider>
+  );
+}
+
+afterEach(() => {
+  cleanup();
+  document.body.innerHTML = '';
+  vi.clearAllMocks();
+});
+
+describe('AdministratorPage', () => {
+  it('renders the administrator table and disables the switch of the initialized admin', async () => {
+    mocks.getAdministratorList.mockResolvedValue(administratorsPage);
+    renderPage();
+
+    expect(await screen.findByText('admin')).toBeDefined();
+    expect(await screen.findByText('ops_admin')).toBeDefined();
+    expect(screen.getByText('系统初始化管理员')).toBeDefined();
+    await waitFor(() => {
+      expect(mocks.getAdministratorList).toHaveBeenCalledWith(
+        expect.objectContaining({ current: 1, pageSize: 10 })
+      );
+    });
+
+    const switches = screen.getAllByRole('switch');
+    expect((switches[0] as HTMLButtonElement).disabled).toBe(true);
+    expect((switches[1] as HTMLButtonElement).disabled).toBe(false);
+  });
+
+  it('disables an administrator after confirmation', async () => {
+    mocks.getAdministratorList.mockResolvedValue(administratorsPage);
+    mocks.disableAdministrator.mockResolvedValue({ success: true });
+    renderPage();
+
+    const switches = await screen.findAllByRole('switch');
+    fireEvent.click(switches[1]);
+
+    expect((await screen.findAllByText('确定禁用该管理员吗？')).length).toBeGreaterThan(0);
+    const confirmButtons = await screen.findAllByRole('button', { name: /确\s?认/ });
+    fireEvent.click(confirmButtons[confirmButtons.length - 1]);
+
+    await waitFor(() => {
+      expect(mocks.disableAdministrator).toHaveBeenCalledWith('admin-2');
+    });
+  });
+
+  it('opens the create administrator modal', async () => {
+    mocks.getAdministratorList.mockResolvedValue(administratorsPage);
+    renderPage();
+
+    fireEvent.click(await screen.findByRole('button', { name: /添加管理员/ }));
+
+    const dialog = await screen.findByRole('dialog');
+    expect(within(dialog).getByText('用户名称')).toBeDefined();
+    expect(within(dialog).getByText('登录密码')).toBeDefined();
+    expect(within(dialog).getAllByText('手机号或邮箱至少填写一个。').length).toBe(2);
+  });
+});

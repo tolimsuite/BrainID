@@ -2,13 +2,14 @@ import { useTranslation } from '@brainid/site-i18n/react';
 import { useAuth } from '@brainid/site-authentication/react';
 import { PageLoading } from '@brainid/site-ui';
 import { ProLayout } from '@ant-design/pro-components';
+import { message } from 'antd';
 import { Outlet, useLocation } from '@@/exports';
 import { history } from '@@/core/history';
 import { useMemo } from 'react';
 import type { ReactElement } from 'react';
 
 import { UserMenu } from '../components/user-menu';
-import { buildMenuData } from '../menu';
+import { buildMenuData } from './menu';
 
 export const BasicLayout = (): ReactElement => {
   const t = useTranslation();
