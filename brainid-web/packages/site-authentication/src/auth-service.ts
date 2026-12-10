@@ -18,6 +18,17 @@ export interface AuthServiceOptions {
   currentUserUrl?: string;
 }
 
+function readErrorEnvelope(reason: unknown): AuthResultEnvelope | undefined {
+  if (typeof reason !== 'object' || reason === null || !('response' in reason)) {
+    return undefined;
+  }
+  const data = (reason as { response?: { data?: unknown } }).response?.data;
+  if (typeof data !== 'object' || data === null) {
+    return undefined;
+  }
+  return data as AuthResultEnvelope;
+}
+
 export class AuthService implements AuthServiceLike {
   private readonly axios: AxiosInstance;
   private readonly loginUrl: string;
@@ -57,10 +68,19 @@ export class AuthService implements AuthServiceLike {
     if (credentials.rememberMe) {
       body.set('remember-me', 'true');
     }
-    const response = await this.axios.post<AuthResultEnvelope>(this.loginUrl, body, {
-      headers: { 'Content-Type': 'application/x-www-form-urlencoded' }
-    });
-    return response.data;
+    try {
+      const response = await this.axios.post<AuthResultEnvelope>(this.loginUrl, body, {
+        headers: { 'Content-Type': 'application/x-www-form-urlencoded' }
+      });
+      return response.data;
+    } catch (reason) {
+      // Login failures answer with a 4xx status and a result envelope; surface it to the caller.
+      const envelope = readErrorEnvelope(reason);
+      if (envelope) {
+        return envelope;
+      }
+      throw reason;
+    }
   }
 
   async logout(): Promise<void> {

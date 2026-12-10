@@ -1,6 +1,6 @@
 // @vitest-environment node
 import { aesGcmDecrypt } from '@brainid/site-utils';
-import axios, { type AxiosAdapter, type InternalAxiosRequestConfig } from 'axios';
+import axios, { AxiosError, type AxiosAdapter, type InternalAxiosRequestConfig } from 'axios';
 import { beforeEach, describe, expect, it } from 'vitest';
 
 import { createAuthService } from '../src/auth-service';
@@ -115,6 +115,43 @@ describe('AuthService.login', () => {
 
     const body = new URLSearchParams(requests[1]!.data as string);
     expect(body.get('password')).toBe('Passw0rd!');
+  });
+});
+
+describe('AuthService.login error envelopes', () => {
+  it('returns the result envelope when the login api answers with a 4xx', async () => {
+    const failingInstance = axios.create({
+      adapter: async (config) => {
+        if (!config.url?.endsWith('/public_secret')) {
+          const response = {
+            data: { success: false, status: 'require_user_bind', message: 'require_user_bind' },
+            status: 400,
+            statusText: 'Bad Request',
+            headers: {},
+            config
+          };
+          throw new AxiosError(
+            'Request failed with status code 400',
+            '400',
+            config,
+            null,
+            response
+          );
+        }
+        return {
+          data: { success: true, result: { secret: SECRET } },
+          status: 200,
+          statusText: 'OK',
+          headers: {},
+          config
+        };
+      }
+    });
+    const service = createAuthService({ axios: failingInstance });
+
+    await expect(service.login({ username: 'admin', password: 'secret' })).resolves.toMatchObject(
+      { success: false, status: 'require_user_bind' }
+    );
   });
 });
 

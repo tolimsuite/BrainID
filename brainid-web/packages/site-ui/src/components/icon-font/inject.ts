@@ -13,7 +13,6 @@ export function injectIconFontSprite(): void {
   container.style.width = '0';
   container.style.height = '0';
   container.style.overflow = 'hidden';
-  const parsed = new DOMParser().parseFromString(iconFontSprite, 'image/svg+xml');
-  container.appendChild(parsed.documentElement);
+  container.appendChild(document.createRange().createContextualFragment(iconFontSprite));
   document.body.appendChild(container);
 }
