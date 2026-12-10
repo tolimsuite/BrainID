@@ -1,0 +1,23 @@
+export default {
+  'pages.other.session.desc':
+    'Session management lists all currently active sessions and allows you to force logout a user. After logout the credentials are invalid immediately and all subsequent operations require re-authentication.',
+  'pages.other.session.column.session_id': 'Session ID',
+  'pages.other.session.column.username': 'User Name',
+  'pages.other.session.column.ip': 'Active IP',
+  'pages.other.session.column.geo_location': 'Location',
+  'pages.other.session.column.device_type': 'Device Type',
+  'pages.other.session.column.platform': 'Operating System',
+  'pages.other.session.column.browser': 'Browser',
+  'pages.other.session.column.login_time': 'Login Time',
+  'pages.other.session.column.last_request': 'Last Active Time',
+  'pages.other.session.column.user_type': 'User Type',
+  'pages.other.session.column.user_type.admin': 'Administrator',
+  'pages.other.session.column.user_type.user': 'User',
+  'pages.other.session.column.unknown': 'Unknown',
+  'pages.other.session.column.option.delete': 'Terminate Session',
+  'pages.other.session.column.option.delete_confirm_title': 'Terminate this session?',
+  'pages.other.session.column.option.delete_confirm_content':
+    'The sign-in session will expire immediately.',
+  'pages.other.session.batch-delete': 'Batch Terminate',
+  'pages.other.session.batch-delete.confirm': 'Terminate the selected sessions?'
+};

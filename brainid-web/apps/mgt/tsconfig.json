@@ -2,11 +2,23 @@
   "extends": "../../tsconfig.base.json",
   "compilerOptions": {
     "jsx": "react-jsx",
-    "types": ["node"],
+    "types": [
+      "node"
+    ],
     "paths": {
-      "@/*": ["./src/*"],
-      "@@/*": ["./src/.umi/*"]
-    }
+      "@/*": [
+        "./src/*"
+      ],
+      "@@/*": [
+        "./src/.umi/*"
+      ]
+    },
+    "resolveJsonModule": true
   },
-  "include": ["src", "test", "config", "vitest.config.ts"]
+  "include": [
+    "src",
+    "test",
+    "config",
+    "vitest.config.ts"
+  ]
 }
