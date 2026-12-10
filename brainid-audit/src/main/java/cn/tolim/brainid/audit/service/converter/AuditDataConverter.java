@@ -13,9 +13,7 @@ import cn.tolim.brainid.audit.enums.EventStatus;
 import cn.tolim.brainid.audit.enums.TargetType;
 import cn.tolim.brainid.audit.event.type.EventType;
 import cn.tolim.brainid.communal.entity.account.UserEntity;
-import cn.tolim.brainid.communal.entity.setting.AdministratorEntity;
 import cn.tolim.brainid.communal.repository.account.UserRepository;
-import cn.tolim.brainid.communal.repository.setting.AdministratorRepository;
 import cn.tolim.brainid.support.context.ApplicationContextHelp;
 import cn.tolim.brainid.support.geo.GeoLocationProvider;
 import cn.tolim.brainid.support.repository.page.domain.Page;
@@ -87,11 +85,8 @@ public class AuditDataConverter {
       return Objects.toString(user.getFullName(), user.getUsername());
     }
     if (UserType.ADMIN.getType().equals(actorType)) {
-      AdministratorRepository repository =
-          ApplicationContextHelp.getBean(AdministratorRepository.class);
-      AdministratorEntity administrator =
-          repository.findById(actorId).orElse(new AdministratorEntity());
-      return administrator.getUsername();
+      UserRepository repository = ApplicationContextHelp.getBean(UserRepository.class);
+      return repository.findById(actorId).map(UserEntity::getUsername).orElse(null);
     }
     return "";
   }

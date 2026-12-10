@@ -8,12 +8,12 @@ import static cn.tolim.brainid.support.repository.base.BaseEntity.LAST_MODIFIED_
 import static cn.tolim.brainid.support.util.EmailUtils.isEmailValidate;
 import static cn.tolim.brainid.support.util.PhoneUtils.isPhoneValidate;
 
-import cn.tolim.brainid.communal.entity.setting.AdministratorEntity;
+import cn.tolim.brainid.communal.entity.account.UserEntity;
 import cn.tolim.brainid.communal.enums.MailType;
 import cn.tolim.brainid.communal.enums.MessageNoticeChannel;
 import cn.tolim.brainid.communal.enums.SmsType;
 import cn.tolim.brainid.communal.exception.UserNotFoundException;
-import cn.tolim.brainid.communal.repository.setting.AdministratorRepository;
+import cn.tolim.brainid.communal.repository.account.UserRepository;
 import cn.tolim.brainid.core.message.sms.SmsMsgEventPublish;
 import cn.tolim.brainid.core.security.otp.OtpContextHelp;
 import cn.tolim.brainid.mgt.converter.user.UserProfileConverter;
@@ -54,9 +54,9 @@ public class UserProfileServiceImpl implements UserProfileService {
   @Transactional(rollbackFor = Exception.class)
   public Boolean changeInfo(UpdateUserInfoRequest param) {
 
-    AdministratorEntity administrator =
-        userProfileConverter.userUpdateParamConvertToAdministratorEntity(param);
-    AdministratorEntity user =
+    UserEntity administrator =
+        userProfileConverter.userUpdateParamConvertToUserEntity(param);
+    UserEntity user =
         administratorRepository.findById(SecurityUtils.getCurrentUser().getId()).orElseThrow();
     BeanUtils.merge(administrator, user, LAST_MODIFIED_BY, LAST_MODIFIED_TIME);
     administratorRepository.save(user);
@@ -67,7 +67,7 @@ public class UserProfileServiceImpl implements UserProfileService {
   @Transactional(rollbackFor = Exception.class)
   public Boolean changePassword(ChangePasswordRequest param) {
 
-    AdministratorEntity administrator = getCurrentUser();
+    UserEntity administrator = getCurrentUser();
 
     if (!passwordEncoder.matches(param.getOldPassword(), administrator.getPassword())) {
       logger.error(
@@ -91,7 +91,7 @@ public class UserProfileServiceImpl implements UserProfileService {
   @Override
   @Transactional(rollbackFor = Exception.class)
   public Boolean prepareChangePhone(PrepareChangePhoneRequest param) {
-    AdministratorEntity user = validatedPassword(param.getPassword());
+    UserEntity user = validatedPassword(param.getPassword());
 
     if (StringUtils.isNotBlank(user.getPhone())) {
       otpContextHelp.sendOtp(
@@ -105,7 +105,7 @@ public class UserProfileServiceImpl implements UserProfileService {
 
   @Override
   public Boolean changePhone(ChangePhoneRequest param) {
-    AdministratorEntity user = getCurrentUser();
+    UserEntity user = getCurrentUser();
     Boolean checkOtp;
     if (StringUtils.isNotBlank(user.getPhone())) {
       checkOtp =
@@ -126,7 +126,7 @@ public class UserProfileServiceImpl implements UserProfileService {
       throw new InfoValidityFailException(EX000102.getMessage());
     }
 
-    Optional<AdministratorEntity> optionalAdministrator =
+    Optional<UserEntity> optionalAdministrator =
         administratorRepository.findByPhone(param.getPhone());
     if (optionalAdministrator.isPresent()
         && !user.getId().equals(optionalAdministrator.get().getId())) {
@@ -144,7 +144,7 @@ public class UserProfileServiceImpl implements UserProfileService {
 
   @Override
   public Boolean prepareChangeEmail(PrepareChangeEmailRequest param) {
-    AdministratorEntity user = validatedPassword(param.getPassword());
+    UserEntity user = validatedPassword(param.getPassword());
 
     if (StringUtils.isNotBlank(user.getEmail())) {
       otpContextHelp.sendOtp(
@@ -159,7 +159,7 @@ public class UserProfileServiceImpl implements UserProfileService {
   @Override
   @Transactional(rollbackFor = Exception.class)
   public Boolean changeEmail(ChangeEmailRequest param) {
-    AdministratorEntity administrator = getCurrentUser();
+    UserEntity administrator = getCurrentUser();
     Boolean checkOtp;
     if (StringUtils.isNotBlank(administrator.getEmail())) {
       checkOtp =
@@ -180,7 +180,7 @@ public class UserProfileServiceImpl implements UserProfileService {
       throw new InfoValidityFailException(EX000102.getMessage());
     }
 
-    Optional<AdministratorEntity> optionalAdministrator =
+    Optional<UserEntity> optionalAdministrator =
         administratorRepository.findByEmail(param.getEmail());
     if (optionalAdministrator.isPresent()
         && !administrator.getId().equals(optionalAdministrator.get().getId())) {
@@ -196,7 +196,7 @@ public class UserProfileServiceImpl implements UserProfileService {
   public Boolean forgetPasswordCode(String recipient) {
     if (isEmailValidate(recipient)) {
 
-      Optional<AdministratorEntity> byEmail = administratorRepository.findByEmail(recipient);
+      Optional<UserEntity> byEmail = administratorRepository.findByEmail(recipient);
       if (byEmail.isPresent()) {
         otpContextHelp.sendOtp(
             recipient, MailType.FORGET_PASSWORD.getCode(), MessageNoticeChannel.MAIL);
@@ -205,7 +205,7 @@ public class UserProfileServiceImpl implements UserProfileService {
       logger.warn("Forgot password requested for an unknown email");
     } else if (isPhoneValidate(recipient)) {
 
-      Optional<AdministratorEntity> byPhone =
+      Optional<UserEntity> byPhone =
           administratorRepository.findByPhone(PhoneUtils.getPhoneNumber(recipient));
       if (byPhone.isPresent()) {
         otpContextHelp.sendOtp(
@@ -222,7 +222,7 @@ public class UserProfileServiceImpl implements UserProfileService {
   public Boolean prepareForgetPassword(String recipient, String code) {
 
     Boolean checkOtp = false;
-    Optional<AdministratorEntity> user = Optional.empty();
+    Optional<UserEntity> user = Optional.empty();
     if (isEmailValidate(recipient)) {
       user = administratorRepository.findByEmail(recipient);
       if (user.isPresent()) {
@@ -265,9 +265,9 @@ public class UserProfileServiceImpl implements UserProfileService {
       return false;
     }
 
-    Optional<AdministratorEntity> user = administratorRepository.findById(userId);
+    Optional<UserEntity> user = administratorRepository.findById(userId);
     if (user.isPresent()) {
-      AdministratorEntity administratorEntity = user.get();
+      UserEntity administratorEntity = user.get();
       administratorRepository.updatePassword(
           administratorEntity.getId(),
           passwordEncoder.encode(forgetPasswordRequest.getNewPassword()),
@@ -289,9 +289,9 @@ public class UserProfileServiceImpl implements UserProfileService {
     SecurityContextHolder.clearContext();
   }
 
-  public AdministratorEntity getCurrentUser() {
+  public UserEntity getCurrentUser() {
     String userId = SecurityUtils.getCurrentUserId();
-    Optional<AdministratorEntity> optional = administratorRepository.findById(userId);
+    Optional<UserEntity> optional = administratorRepository.findById(userId);
     if (optional.isPresent()) {
       return optional.get();
     }
@@ -300,8 +300,8 @@ public class UserProfileServiceImpl implements UserProfileService {
     throw new UserNotFoundException();
   }
 
-  public AdministratorEntity validatedPassword(String password) {
-    AdministratorEntity user = getCurrentUser();
+  public UserEntity validatedPassword(String password) {
+    UserEntity user = getCurrentUser();
     boolean matches = passwordEncoder.matches(password, user.getPassword());
     if (!matches) {
       logger.error("Password mismatch for user ID [{}]", user.getId());
@@ -316,7 +316,7 @@ public class UserProfileServiceImpl implements UserProfileService {
 
   private final PasswordEncoder passwordEncoder;
 
-  private final AdministratorRepository administratorRepository;
+  private final UserRepository administratorRepository;
 
   private final SessionRegistry sessionRegistry;
 
@@ -330,7 +330,7 @@ public class UserProfileServiceImpl implements UserProfileService {
       AsyncConfigurer asyncConfigurer,
       UserProfileConverter userProfileConverter,
       PasswordEncoder passwordEncoder,
-      AdministratorRepository administratorRepository,
+      UserRepository administratorRepository,
       SessionRegistry sessionRegistry,
       OtpContextHelp otpContextHelp,
       SmsMsgEventPublish smsMsgEventPublish,

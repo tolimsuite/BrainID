@@ -6,8 +6,8 @@ import cn.tolim.brainid.audit.entity.Actor;
 import cn.tolim.brainid.audit.enums.EventStatus;
 import cn.tolim.brainid.audit.event.AuditEventPublish;
 import cn.tolim.brainid.audit.event.type.EventType;
-import cn.tolim.brainid.communal.entity.setting.AdministratorEntity;
-import cn.tolim.brainid.communal.repository.setting.AdministratorRepository;
+import cn.tolim.brainid.communal.entity.account.UserEntity;
+import cn.tolim.brainid.communal.repository.account.UserRepository;
 import cn.tolim.brainid.support.context.ApplicationContextHelp;
 import cn.tolim.brainid.support.security.userdetails.UserDetails;
 import cn.tolim.brainid.support.security.userdetails.UserType;
@@ -32,7 +32,7 @@ public class MgtAuthenticationFailureEventListener
     logger.warn("Administrator authentication failed");
     String principal = getPrincipal(event);
     if (StringUtils.isNotBlank(principal)) {
-      Optional<AdministratorEntity> optional =
+      Optional<UserEntity> optional =
           getAdministratorRepository().findByUsername(principal);
       if (optional.isEmpty()) {
 
@@ -46,7 +46,7 @@ public class MgtAuthenticationFailureEventListener
         logger.warn("Authentication failed for an unknown administrator account");
         return;
       }
-      AdministratorEntity administrator = optional.get();
+      UserEntity administrator = optional.get();
       Actor actor = Actor.builder().id(administrator.getId()).type(UserType.ADMIN).build();
       publish.publish(EventType.LOGIN_MGT, content, actor, EventStatus.FAIL);
     }
@@ -67,7 +67,7 @@ public class MgtAuthenticationFailureEventListener
     return null;
   }
 
-  private AdministratorRepository getAdministratorRepository() {
-    return ApplicationContextHelp.getBean(AdministratorRepository.class);
+  private UserRepository getAdministratorRepository() {
+    return ApplicationContextHelp.getBean(UserRepository.class);
   }
 }

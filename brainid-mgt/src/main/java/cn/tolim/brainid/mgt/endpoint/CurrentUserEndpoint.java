@@ -4,9 +4,9 @@ import static cn.tolim.brainid.communal.constant.SessionConstants.CURRENT_USER;
 import static cn.tolim.brainid.support.util.DesensitizationUtil.emailEncrypt;
 import static cn.tolim.brainid.support.util.DesensitizationUtil.phoneEncrypt;
 
-import cn.tolim.brainid.communal.entity.setting.AdministratorEntity;
+import cn.tolim.brainid.communal.entity.account.UserEntity;
 import cn.tolim.brainid.communal.exception.UserNotFoundException;
-import cn.tolim.brainid.communal.repository.setting.AdministratorRepository;
+import cn.tolim.brainid.communal.repository.account.UserRepository;
 import cn.tolim.brainid.support.result.ApiRestResult;
 import cn.tolim.brainid.support.security.userdetails.UserDetails;
 import io.swagger.v3.oas.annotations.media.Schema;
@@ -29,12 +29,12 @@ public class CurrentUserEndpoint {
   public ApiRestResult<CurrentUserResult> getCurrentUser() {
 
     UserDetails userDetails = cn.tolim.brainid.support.security.util.SecurityUtils.getCurrentUser();
-    Optional<AdministratorEntity> optional = administratorRepository.findById(userDetails.getId());
+    Optional<UserEntity> optional = administratorRepository.findById(userDetails.getId());
     if (optional.isEmpty()) {
       SecurityContextHolder.clearContext();
       throw new UserNotFoundException();
     }
-    AdministratorEntity administrator = optional.get();
+    UserEntity administrator = optional.get();
     CurrentUserResult result = new CurrentUserResult();
 
     result.setAccountId(userDetails.getId());
@@ -81,9 +81,9 @@ public class CurrentUserEndpoint {
     private Set<String> access;
   }
 
-  private final AdministratorRepository administratorRepository;
+  private final UserRepository administratorRepository;
 
-  public CurrentUserEndpoint(AdministratorRepository administratorRepository) {
+  public CurrentUserEndpoint(UserRepository administratorRepository) {
     this.administratorRepository = administratorRepository;
   }
 }

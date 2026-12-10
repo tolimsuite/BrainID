@@ -22,7 +22,7 @@ import static org.springframework.web.cors.CorsConfiguration.ALL;
 import cn.tolim.brainid.audit.event.AuditEventPublish;
 import cn.tolim.brainid.authentication.core.jackjson.AuthenticationJacksonModule;
 import cn.tolim.brainid.communal.entity.setting.SettingEntity;
-import cn.tolim.brainid.communal.repository.setting.AdministratorRepository;
+import cn.tolim.brainid.communal.repository.account.UserRepository;
 import cn.tolim.brainid.communal.repository.setting.SettingRepository;
 import cn.tolim.brainid.mgt.authentication.AuthenticationTrustResolverImpl;
 import cn.tolim.brainid.mgt.authentication.MgtAccessDeniedHandler;
@@ -238,7 +238,7 @@ public class MgtSecurityConfiguration implements BeanClassLoaderAware {
   }
 
   private AuthenticationSuccessHandler authenticationSuccessHandler() {
-    return new MgtAuthenticationSuccessHandler(administratorRepository, auditEventPublish);
+    return new MgtAuthenticationSuccessHandler(userRepository, auditEventPublish);
   }
 
   @Bean
@@ -288,7 +288,7 @@ public class MgtSecurityConfiguration implements BeanClassLoaderAware {
     this.loader = classLoader;
   }
 
-  private final AdministratorRepository administratorRepository;
+  private final UserRepository userRepository;
 
   private final SettingRepository settingRepository;
 
@@ -297,11 +297,11 @@ public class MgtSecurityConfiguration implements BeanClassLoaderAware {
   private final UserAgentParser userAgentParser;
 
   public MgtSecurityConfiguration(
-      AdministratorRepository administratorRepository,
+      UserRepository userRepository,
       SettingRepository settingRepository,
       AuditEventPublish auditEventPublish,
       UserAgentParser userAgentParser) {
-    this.administratorRepository = administratorRepository;
+    this.userRepository = userRepository;
     this.settingRepository = settingRepository;
     this.auditEventPublish = auditEventPublish;
     this.userAgentParser = userAgentParser;

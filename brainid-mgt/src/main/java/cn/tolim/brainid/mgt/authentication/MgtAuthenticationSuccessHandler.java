@@ -11,7 +11,7 @@ import cn.tolim.brainid.audit.event.AuditEventPublish;
 import cn.tolim.brainid.authentication.core.IdentityProviderType;
 import cn.tolim.brainid.authentication.core.authentication.IdentityProviderAuthentication;
 import cn.tolim.brainid.authentication.core.authentication.OtpAuthentication;
-import cn.tolim.brainid.communal.repository.setting.AdministratorRepository;
+import cn.tolim.brainid.communal.repository.account.UserRepository;
 import cn.tolim.brainid.support.enums.SecretType;
 import cn.tolim.brainid.support.result.ApiRestResult;
 import cn.tolim.brainid.support.security.authentication.AuthenticationProvider;
@@ -105,11 +105,11 @@ public class MgtAuthenticationSuccessHandler implements AuthenticationSuccessHan
 
   private final SecurityContextRepository securityContextRepository =
       new HttpSessionSecurityContextRepository();
-  private final AdministratorRepository administratorRepository;
+  private final UserRepository administratorRepository;
   private final AuditEventPublish auditEventPublish;
 
   public MgtAuthenticationSuccessHandler(
-      AdministratorRepository administratorRepository, AuditEventPublish auditEventPublish) {
+      UserRepository administratorRepository, AuditEventPublish auditEventPublish) {
     this.administratorRepository = administratorRepository;
     this.auditEventPublish = auditEventPublish;
   }

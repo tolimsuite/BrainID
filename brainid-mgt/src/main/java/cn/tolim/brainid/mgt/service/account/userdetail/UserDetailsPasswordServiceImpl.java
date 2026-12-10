@@ -1,6 +1,6 @@
 package cn.tolim.brainid.mgt.service.account.userdetail;
 
-import cn.tolim.brainid.communal.repository.setting.AdministratorRepository;
+import cn.tolim.brainid.communal.repository.account.UserRepository;
 import java.time.LocalDateTime;
 import org.springframework.security.core.userdetails.UserDetails;
 import org.springframework.security.core.userdetails.UserDetailsPasswordService;
@@ -18,9 +18,9 @@ public class UserDetailsPasswordServiceImpl implements UserDetailsPasswordServic
     return user;
   }
 
-  private final AdministratorRepository administratorRepository;
+  private final UserRepository administratorRepository;
 
-  public UserDetailsPasswordServiceImpl(AdministratorRepository administratorRepository) {
+  public UserDetailsPasswordServiceImpl(UserRepository administratorRepository) {
     this.administratorRepository = administratorRepository;
   }
 }

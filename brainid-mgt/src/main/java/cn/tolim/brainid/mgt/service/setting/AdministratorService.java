@@ -1,6 +1,6 @@
 package cn.tolim.brainid.mgt.service.setting;
 
-import cn.tolim.brainid.communal.entity.setting.AdministratorEntity;
+import cn.tolim.brainid.communal.entity.account.UserEntity;
 import cn.tolim.brainid.communal.enums.CheckValidityType;
 import cn.tolim.brainid.communal.enums.UserStatus;
 import cn.tolim.brainid.mgt.pojo.query.setting.AdministratorListQuery;
@@ -15,7 +15,8 @@ import java.util.Optional;
 
 public interface AdministratorService {
 
-  Page<AdministratorListResult> getAdministratorList(PageModel model, AdministratorListQuery query);
+  Page<AdministratorListResult> getAdministratorList(
+      PageModel model, AdministratorListQuery query);
 
   Boolean createAdministrator(AdministratorCreateParam param);
 
@@ -29,17 +30,11 @@ public interface AdministratorService {
 
   Boolean resetAdministratorPassword(String id, String password);
 
-  void forceResetAdministratorPassword(String username, String password);
-
-  void forceResetAdministratorPassword(AdministratorEntity adminEntity, String password);
-
-  AdministratorEntity getAdministratorByUsername(String username);
-
   Boolean administratorParamCheck(CheckValidityType type, String value, String id);
 
-  Optional<AdministratorEntity> findByUsernameOrPhoneOrEmail(String keyword);
+  Optional<UserEntity> findByUsernameOrPhoneOrEmail(String keyword);
 
   UserDetails getUserDetails(String userId);
 
-  UserDetails getUserDetails(AdministratorEntity user);
+  UserDetails getUserDetails(UserEntity user);
 }

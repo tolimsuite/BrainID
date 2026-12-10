@@ -4,10 +4,12 @@ import static cn.tolim.brainid.support.constant.BrainIdConstants.DEFAULT_ADMIN_U
 import static cn.tolim.brainid.support.constant.BrainIdConstants.ROOT_NODE;
 
 import cn.tolim.brainid.communal.entity.account.OrganizationMemberEntity;
-import cn.tolim.brainid.communal.entity.setting.AdministratorEntity;
+import cn.tolim.brainid.communal.entity.account.UserEntity;
 import cn.tolim.brainid.communal.enums.UserStatus;
 import cn.tolim.brainid.communal.repository.account.OrganizationMemberRepository;
-import cn.tolim.brainid.communal.repository.setting.AdministratorRepository;
+import cn.tolim.brainid.communal.repository.account.UserRepository;
+import cn.tolim.brainid.support.security.userdetails.DataOrigin;
+import cn.tolim.brainid.support.security.userdetails.UserType;
 import java.io.File;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
@@ -35,8 +37,8 @@ public class DefaultAdministratorInitializer extends AbstractSystemInitializer {
   @Override
   public void init() {
     try {
-      Optional<AdministratorEntity> optional =
-          administratorRepository.findByUsername(DEFAULT_ADMIN_USERNAME);
+      Optional<UserEntity> optional =
+          userRepository.findByUsername(DEFAULT_ADMIN_USERNAME);
       if (optional.isPresent()) {
         return;
       }
@@ -58,15 +60,17 @@ public class DefaultAdministratorInitializer extends AbstractSystemInitializer {
           "MGT initialization created the default administrator. The initial password was written"
               + " to {}",
           initialAdminPasswordFilePath);
-      AdministratorEntity administrator = new AdministratorEntity();
+      UserEntity administrator = new UserEntity();
       administrator.setUsername(DEFAULT_ADMIN_USERNAME);
       administrator.setFullName("Administrator");
       administrator.setPassword(passwordEncoder.encode(initPassword));
+      administrator.setUserType(UserType.ADMIN);
+      administrator.setDataOrigin(DataOrigin.INPUT.getType());
       administrator.setStatus(UserStatus.ENABLED);
       administrator.setNeedChangePassword(true);
       administrator.setRemark(
           "This administrator is automatically created during system initialization.");
-      administratorRepository.save(administrator);
+      userRepository.save(administrator);
       OrganizationMemberEntity member = new OrganizationMemberEntity();
       member.setOrgId(ROOT_NODE);
       member.setUserId(administrator.getId());
@@ -101,16 +105,16 @@ public class DefaultAdministratorInitializer extends AbstractSystemInitializer {
 
   private final OrganizationMemberRepository organizationMemberRepository;
 
-  private final AdministratorRepository administratorRepository;
+  private final UserRepository userRepository;
 
   private final PasswordEncoder passwordEncoder;
 
   public DefaultAdministratorInitializer(
       OrganizationMemberRepository organizationMemberRepository,
-      AdministratorRepository administratorRepository,
+      UserRepository userRepository,
       PasswordEncoder passwordEncoder) {
     this.organizationMemberRepository = organizationMemberRepository;
-    this.administratorRepository = administratorRepository;
+    this.userRepository = userRepository;
     this.passwordEncoder = passwordEncoder;
   }
 }
