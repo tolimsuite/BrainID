@@ -22,6 +22,16 @@ public final class IdentityProviderType {
       new IdentityProviderType(
           "mail", "Email code", "Authenticate with an email verification code");
 
+  public static final IdentityProviderType USERNAME_PASSWORD =
+      new IdentityProviderType(
+          "username_password", "Account password", "Authenticate with username and password");
+
+  public static final IdentityProviderType FORM =
+      new IdentityProviderType("form", "Form", "Authenticate with a form submission");
+
+  public static final IdentityProviderType JWT =
+      new IdentityProviderType("jwt", "JWT", "Authenticate with a JWT");
+
   private final String value;
   private final String name;
   private final String desc;
@@ -49,6 +59,15 @@ public final class IdentityProviderType {
     }
     if (SMS.value().equals(type)) {
       return SMS;
+    }
+    if (USERNAME_PASSWORD.value().equals(type)) {
+      return USERNAME_PASSWORD;
+    }
+    if (FORM.value().equals(type)) {
+      return FORM;
+    }
+    if (JWT.value().equals(type)) {
+      return JWT;
     }
     throw new IllegalArgumentException("Unknown identity provider type");
   }

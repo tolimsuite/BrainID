@@ -84,7 +84,14 @@ public class AnalysisServiceImpl implements AnalysisService {
     for (AuditStatisticsResult auditRankResult : auditRankResults) {
 
       if (Objects.nonNull(auditRankResult.getKey())) {
-        String name = IdentityProviderType.getIdentityProviderType(auditRankResult.getKey()).name();
+        String key = auditRankResult.getKey();
+        String name;
+        try {
+          name = IdentityProviderType.getIdentityProviderType(key).name();
+        } catch (IllegalArgumentException exception) {
+          log.debug("Unknown authentication provider type [{}]", key);
+          name = key;
+        }
         authTypeList.add(new AuthnHotProviderResult(name, auditRankResult.getCount()));
       }
     }
