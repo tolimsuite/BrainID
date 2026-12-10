@@ -15,11 +15,13 @@ export interface OrgTreeSelectProps
   extends Omit<TreeSelectProps, 'loadData' | 'treeData' | 'loading'> {
   fetchRoot: () => Promise<OrgTreeNode | undefined>;
   fetchChildren: (id: string) => Promise<OrgTreeNode[]>;
+  checkable?: boolean;
 }
 
 export const OrgTreeSelect = ({
   fetchRoot,
   fetchChildren,
+  checkable = true,
   ...rest
 }: OrgTreeSelectProps): ReactElement => {
   const [loading, setLoading] = useState(false);
@@ -61,9 +63,9 @@ export const OrgTreeSelect = ({
       loadData={loadData}
       loading={loading}
       treeData={treeData}
-      treeCheckable
-      showCheckedStrategy={SHOW_ALL}
-      treeCheckStrictly
+      treeCheckable={checkable}
+      showCheckedStrategy={checkable ? SHOW_ALL : undefined}
+      treeCheckStrictly={checkable}
       {...rest}
     />
   );
