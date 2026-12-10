@@ -13,8 +13,6 @@ export default {
   'app.send_successfully': 'Sent successfully',
   'app.send_failed': 'Failed to send',
   'menu.account': 'My account',
-  'menu.workplace': 'Workplace',
-  'pages.workplace.welcome': 'Welcome to the BrainID unified identity platform',
   'error.title': 'Something went wrong',
   'error.description': 'The page is temporarily unavailable. Please try again later.',
   'error.notFoundTitle': 'Page not found',
