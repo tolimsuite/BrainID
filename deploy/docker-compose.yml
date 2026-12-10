@@ -1,0 +1,43 @@
+name: brainid
+
+services:
+  brainid:
+    image: brainid:${BRAINID_VERSION:-0.1.0-alpha.1}
+    build:
+      context: ..
+      dockerfile: Dockerfile
+    restart: unless-stopped
+    init: true
+    stop_grace_period: 60s
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
+    environment:
+      TZ: ${TZ:-Asia/Shanghai}
+      SPRING_DATASOURCE_URL: jdbc:postgresql://${POSTGRES_HOST:?POSTGRES_HOST is required}:${POSTGRES_PORT:-5432}/${POSTGRES_DB:-brainid}
+      SPRING_DATASOURCE_USERNAME: ${POSTGRES_USER:-brainid}
+      SPRING_DATASOURCE_PASSWORD: ${POSTGRES_PASSWORD:?POSTGRES_PASSWORD is required}
+      SPRING_DATA_REDIS_HOST: ${REDIS_HOST:?REDIS_HOST is required}
+      SPRING_DATA_REDIS_PORT: ${REDIS_PORT:-6379}
+      SPRING_DATA_REDIS_PASSWORD: ${REDIS_PASSWORD:-}
+      BRAINID_ELASTICSEARCH_URIS: ${BRAINID_ELASTICSEARCH_URIS:?BRAINID_ELASTICSEARCH_URIS is required}
+      SPRING_ELASTICSEARCH_USERNAME: ${ELASTICSEARCH_USERNAME:-}
+      SPRING_ELASTICSEARCH_PASSWORD: ${ELASTICSEARCH_PASSWORD:-}
+      SERVER_FORWARD_HEADERS_STRATEGY: framework
+      BRAINID_PORTAL_DOMAIN: ${BRAINID_PORTAL_DOMAIN:?BRAINID_PORTAL_DOMAIN is required}
+      BRAINID_MGT_DOMAIN: ${BRAINID_MGT_DOMAIN:?BRAINID_MGT_DOMAIN is required}
+      BRAINID_OPENAPI_DOMAIN: ${BRAINID_OPENAPI_DOMAIN:?BRAINID_OPENAPI_DOMAIN is required}
+      BRAINID_HTTP_ONLY: ${BRAINID_HTTP_ONLY:-false}
+      MGT_JAVA_OPTS: ${MGT_JAVA_OPTS:-}
+      PORTAL_JAVA_OPTS: ${PORTAL_JAVA_OPTS:-}
+      OPENAPI_JAVA_OPTS: ${OPENAPI_JAVA_OPTS:-}
+    ports:
+      - "80:80"
+      - "443:443"
+    volumes:
+      - ./certs:/etc/nginx/certs:ro
+      - mgt-home:/data
+      - app-logs:/app/logs
+
+volumes:
+  mgt-home:
+  app-logs:

@@ -1,0 +1,12 @@
+.git
+.gitignore
+.agents
+docs
+.DS_Store
+**/build
+**/.gradle
+brainid-web/node_modules
+brainid-web/apps/*/dist
+**/src/main/resources/fe
+deploy/certs
+deploy/.env
