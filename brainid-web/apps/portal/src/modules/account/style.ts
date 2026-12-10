@@ -20,6 +20,7 @@ const genAccountStyle: GenerateStyle<AccountToken> = (token) => {
       ['&-header']: {
         display: 'flex',
         alignItems: 'center',
+        justifyContent: 'space-between',
         height: '56px',
         paddingInline: '24px',
         backgroundColor: token.colorBgBase,

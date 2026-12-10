@@ -1,7 +1,7 @@
 export default {
   'components.title.back': '返回',
   'component.phone_area_code.china': '中国',
-  'components.right_content.profile': '个人中心',
+  'components.right_content.profile': '我的账户',
   'components.right_content.logout': '退出登录',
   'component.right_content.about.title': '关于',
   'component.right_content.about.project': '项目：{project}',

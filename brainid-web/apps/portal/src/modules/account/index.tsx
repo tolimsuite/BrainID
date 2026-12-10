@@ -8,6 +8,7 @@ import { useEffect, useRef, useState } from 'react';
 import type { ReactElement } from 'react';
 
 import { Brand } from '../../components/brand';
+import { UserMenu } from '../../components/user-menu';
 import { getPageQuery } from '../../utils';
 import { BaseView } from './components/base';
 import { BindingView } from './components/bind';
@@ -89,6 +90,7 @@ export const AccountPage = (): ReactElement => {
     <div className={`${prefixCls} ${hashId}`}>
       <div className={`${prefixCls}-header ${hashId}`}>
         <Brand />
+        <UserMenu />
       </div>
       <PageContainer title={t('menu.account')}>
         <GridContent>

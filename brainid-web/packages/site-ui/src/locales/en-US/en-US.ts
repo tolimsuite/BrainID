@@ -1,7 +1,7 @@
 export default {
   'components.title.back': 'Back',
   'component.phone_area_code.china': 'China',
-  'components.right_content.profile': 'Profile',
+  'components.right_content.profile': 'My account',
   'components.right_content.logout': 'Sign out',
   'component.right_content.about.title': 'About',
   'component.right_content.about.project': 'Project: {project}',
