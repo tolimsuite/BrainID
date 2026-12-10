@@ -1,0 +1,73 @@
+import type { CurrentUserResult } from '@brainid/api-client';
+import { aesGcmEncrypt } from '@brainid/site-utils';
+import type { AxiosInstance } from 'axios';
+
+import {
+  DEFAULT_CURRENT_USER_URL,
+  DEFAULT_LOGIN_URL,
+  DEFAULT_LOGOUT_URL,
+  DEFAULT_PUBLIC_SECRET_URL
+} from './constants';
+import type { AuthResultEnvelope, AuthServiceLike, LoginCredentials } from './types';
+
+export interface AuthServiceOptions {
+  axios: AxiosInstance;
+  loginUrl?: string;
+  logoutUrl?: string;
+  publicSecretUrl?: string;
+  currentUserUrl?: string;
+}
+
+export class AuthService implements AuthServiceLike {
+  private readonly axios: AxiosInstance;
+  private readonly loginUrl: string;
+  private readonly logoutUrl: string;
+  private readonly publicSecretUrl: string;
+  private readonly currentUserUrl: string;
+
+  constructor(options: AuthServiceOptions) {
+    this.axios = options.axios;
+    this.loginUrl = options.loginUrl ?? DEFAULT_LOGIN_URL;
+    this.logoutUrl = options.logoutUrl ?? DEFAULT_LOGOUT_URL;
+    this.publicSecretUrl = options.publicSecretUrl ?? DEFAULT_PUBLIC_SECRET_URL;
+    this.currentUserUrl = options.currentUserUrl ?? DEFAULT_CURRENT_USER_URL;
+  }
+
+  async getCurrentUser(): Promise<CurrentUserResult | undefined> {
+    const response = await this.axios.get<AuthResultEnvelope<CurrentUserResult>>(
+      this.currentUserUrl
+    );
+    return response.data.success ? response.data.result : undefined;
+  }
+
+  async getLoginSecret(): Promise<string | undefined> {
+    const response = await this.axios.get<AuthResultEnvelope<{ secret?: string }>>(
+      this.publicSecretUrl,
+      { params: { type: 'login' } }
+    );
+    return response.data.success ? response.data.result?.secret : undefined;
+  }
+
+  async login(credentials: LoginCredentials): Promise<AuthResultEnvelope> {
+    const secret = await this.getLoginSecret();
+    const password = secret ? await aesGcmEncrypt(credentials.password, secret) : credentials.password;
+    const body = new URLSearchParams();
+    body.set('username', credentials.username);
+    body.set('password', password);
+    if (credentials.rememberMe) {
+      body.set('remember-me', 'true');
+    }
+    const response = await this.axios.post<AuthResultEnvelope>(this.loginUrl, body, {
+      headers: { 'Content-Type': 'application/x-www-form-urlencoded' }
+    });
+    return response.data;
+  }
+
+  async logout(): Promise<void> {
+    await this.axios.post(this.logoutUrl);
+  }
+}
+
+export function createAuthService(options: AuthServiceOptions): AuthService {
+  return new AuthService(options);
+}

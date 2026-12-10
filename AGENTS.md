@@ -42,8 +42,13 @@ These instructions apply to the entire repository.
   via `npm run openapi:generate`. The generated `src/` tree and `entry/api-client.ts` are
   committed; do not edit them by hand — adjust the scripts in `packages/api-client/scripts/` or
   the backend contract instead.
-- Frontend apps use React 19, TanStack Router/TanStack Start (SSR), Ant Design, and Pro
-  Components. Shared packages export TypeScript source directly; they do not build to `dist/`.
+- Frontend apps use React 19, TanStack Router/TanStack Start (SSR), Ant Design 6, and Pro
+  Components 3.x (3.1.x is the antd 6 line, published under the `beta` tag; the 2.x line only
+  supports antd 4/5). Keep every package on one antd major. Shared packages export TypeScript
+  source directly; they do not build to `dist/`.
+- `@brainid/site-ui` is the shared design system built on Ant Design and Pro Components; theme
+  tokens, layout shells, and shared components live there, and app code consumes them instead
+  of re-implementing primitives.
 - `@brainid/site-i18n` is the in-house i18n package; do not add a third-party i18n library.
   It exposes the core API, React bindings under `@brainid/site-i18n/react`, and the Ant Design
   locale mapping under `@brainid/site-i18n/antd`. It resolves the locale on the server from
@@ -52,11 +57,31 @@ These instructions apply to the entire repository.
 - Locale resources are flat modules of dot-separated keys default-exported from a TypeScript
   file (Ant Design Pro style), for example `export default { 'component.tagSelect.expand': '展开' }`;
   nested message trees are also accepted. Load them with `createObjectLoader` or the `messages`
-  option.
-- Approved web dependencies: `axios` and `qs` for the HTTP runtime; `react`, `react-dom`, and
-  `antd` for frontend code; plus `typescript`, `@openapitools/openapi-generator-cli`, `vitest`,
-  `jsdom`, `@testing-library/react`, and `rimraf` for tooling. Do not add another HTTP client,
-  i18n library, or OpenAPI generator without recording the decision here.
+  option. In `@brainid/site-ui` each locale lives at `src/locales/<locale>/<locale>.ts`
+  (for example `src/locales/zh-CN/zh-CN.ts`).
+- `@brainid/site-utils` holds the browser utilities extracted from the EIAM console (cookie,
+  Blob download, clipboard, random strings, UUIDs, table sort/filter param converters, tree
+  helpers, shallow object `omit`) plus `aesGcmEncrypt`/`aesGcmDecrypt`, which mirror the backend
+  `CryptoFacade` wire format (base64 of a 12-byte IV followed by the ciphertext). Use WebCrypto;
+  do not add `crypto-js`, `lodash`, or another utility/crypto library.
+- `@brainid/site-authentication` holds the authentication flow extracted from EIAM: the current
+  user (`/session/current_user`), password login (fetch the login secret from `/public_secret`,
+  AES-GCM-encrypt the password, POST the form to `/login`), logout, the 401 unauthorized
+  handler, and the action filter. React bindings live under `@brainid/site-authentication/react`
+  (`AuthProvider`, `useAuth`, `useCurrentUser`, `useIsAuthenticated`). The login and logout
+  routes are Spring Security endpoints outside the OpenAPI contract; keep the default URLs in
+  `packages/site-authentication/src/constants.ts` in step with the contract version.
+- `@ahooksjs/use-url-state` only declares React 18 peers; the root `overrides` widens that peer
+  edge to React 19. Do not remove the override or bypass installs with legacy peer resolution.
+- Approved web dependencies: `axios` and `qs` for the HTTP runtime; `react`, `react-dom`,
+  `antd` 6, `@ant-design/pro-components`, `@ant-design/icons`, `@ant-design/charts`,
+  `@ant-design/maps`, `echarts`, `ahooks`, `@ahooksjs/use-url-state`, `antd-style`,
+  `antd-img-crop`, `classnames`, and `react-fast-marquee` (announcement banner) for frontend
+  code; plus
+  `typescript`, `@openapitools/openapi-generator-cli`, `vitest`, `jsdom`,
+  `@testing-library/react`, and `rimraf` for tooling. Do not add another
+  HTTP client, i18n library, UI or charting library, or OpenAPI generator without recording
+  the decision here.
 
 ## Rule Loading
 
