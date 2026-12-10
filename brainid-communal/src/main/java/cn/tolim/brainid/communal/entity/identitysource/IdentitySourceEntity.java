@@ -42,6 +42,7 @@ public class IdentitySourceEntity extends BaseEntity {
   private IdentitySourceProvider provider;
 
   @Column(name = "basic_config")
+  @JdbcTypeCode(SqlTypes.JSON)
   private String basicConfig;
 
   @Column(name = "strategy_config")

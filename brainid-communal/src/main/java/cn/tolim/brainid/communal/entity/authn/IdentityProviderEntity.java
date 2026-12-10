@@ -12,7 +12,9 @@ import lombok.Getter;
 import lombok.Setter;
 import lombok.ToString;
 import lombok.experimental.Accessors;
+import org.hibernate.annotations.JdbcTypeCode;
 import org.hibernate.annotations.SoftDelete;
+import org.hibernate.type.SqlTypes;
 
 @Getter
 @Setter
@@ -42,6 +44,7 @@ public class IdentityProviderEntity extends BaseEntity {
   private String category;
 
   @Column(name = "config_")
+  @JdbcTypeCode(SqlTypes.JSON)
   private String config;
 
   @Column(name = "is_enabled")

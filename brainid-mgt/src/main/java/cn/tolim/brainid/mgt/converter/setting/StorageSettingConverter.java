@@ -27,7 +27,14 @@ import tools.jackson.databind.ObjectMapper;
 @Component
 public class StorageSettingConverter {
 
+  private static final ObjectMapper SERIALIZE_MAPPER =
+      EncryptionModule.serializerEncryptWithDefaultTyping();
+
+  private static final ObjectMapper PARSE_MAPPER =
+      EncryptionModule.deserializerDecryptWithDefaultTyping();
+
   private static final ObjectMapper OBJECT_MAPPER = EncryptionModule.defaultTypingMapper();
+  private static final ObjectMapper CONFIG_MAPPER = EncryptionModule.plainMapper();
 
   public SettingEntity storageConfigSaveParamToEntity(StorageConfigSaveParam param) {
     SettingEntity entity = new SettingEntity();
@@ -37,7 +44,7 @@ public class StorageSettingConverter {
     try {
       if (provider.equals(StorageProvider.ALIYUN_OSS)) {
         AliYunOssStorage.Config config =
-            OBJECT_MAPPER.convertValue(param.getConfig(), AliYunOssStorage.Config.class);
+            CONFIG_MAPPER.convertValue(param.getConfig(), AliYunOssStorage.Config.class);
         config.setDomain(getUrl(config.getDomain()));
         config.setEndpoint(getUrl(config.getEndpoint()));
         builder.config(config);
@@ -49,7 +56,7 @@ public class StorageSettingConverter {
         checkStorage(AliYunOssStorage::new, unencryptedConfig);
       } else if (provider.equals(StorageProvider.TENCENT_COS)) {
         TencentCosStorage.Config config =
-            OBJECT_MAPPER.convertValue(param.getConfig(), TencentCosStorage.Config.class);
+            CONFIG_MAPPER.convertValue(param.getConfig(), TencentCosStorage.Config.class);
         config.setDomain(getUrl(config.getDomain()));
         builder.config(config);
         validateEntity(ValidationHelp.validateEntity(config));
@@ -59,7 +66,7 @@ public class StorageSettingConverter {
         checkStorage(TencentCosStorage::new, unencryptedConfig);
       } else if (provider.equals(StorageProvider.QINIU_KODO)) {
         QiNiuKodoStorage.Config config =
-            OBJECT_MAPPER.convertValue(param.getConfig(), QiNiuKodoStorage.Config.class);
+            CONFIG_MAPPER.convertValue(param.getConfig(), QiNiuKodoStorage.Config.class);
         config.setDomain(getUrl(config.getDomain()));
         builder.config(config);
         validateEntity(ValidationHelp.validateEntity(config));
@@ -69,7 +76,7 @@ public class StorageSettingConverter {
         checkStorage(QiNiuKodoStorage::new, unencryptedConfig);
       } else if (provider.equals(StorageProvider.MINIO)) {
         MinIoStorage.Config config =
-            OBJECT_MAPPER.convertValue(param.getConfig(), MinIoStorage.Config.class);
+            CONFIG_MAPPER.convertValue(param.getConfig(), MinIoStorage.Config.class);
         config.setEndpoint(getUrl(config.getEndpoint()));
         config.setDomain(getUrl(config.getDomain()));
         builder.config(config);
@@ -80,7 +87,7 @@ public class StorageSettingConverter {
         checkStorage(MinIoStorage::new, unencryptedConfig);
       } else if (provider.equals(StorageProvider.S3)) {
         S3Storage.Config config =
-            OBJECT_MAPPER.convertValue(param.getConfig(), S3Storage.Config.class);
+            CONFIG_MAPPER.convertValue(param.getConfig(), S3Storage.Config.class);
         config.setEndpoint(getUrl(config.getEndpoint()));
         config.setDomain(getUrl(config.getDomain()));
         builder.config(config);
@@ -92,7 +99,7 @@ public class StorageSettingConverter {
         checkStorage(S3Storage::new, unencryptedConfig);
       }
       entity.setName(STORAGE_PROVIDER_KEY);
-      entity.setValue(OBJECT_MAPPER.writeValueAsString(builder.build()));
+      entity.setValue(SERIALIZE_MAPPER.writeValueAsString(builder.build()));
       entity.setDesc(provider.getDesc());
       return entity;
     } catch (JacksonException e) {
@@ -124,7 +131,7 @@ public class StorageSettingConverter {
       return StorageProviderConfigResult.builder().enabled(false).build();
     }
     try {
-      StorageConfig storageConfig = OBJECT_MAPPER.readValue(entity.getValue(), StorageConfig.class);
+      StorageConfig storageConfig = PARSE_MAPPER.readValue(entity.getValue(), StorageConfig.class);
       return StorageProviderConfigResult.builder()
           .provider(storageConfig.getProvider())
           .enabled(true)

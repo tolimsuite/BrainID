@@ -29,7 +29,14 @@ import tools.jackson.databind.ObjectMapper;
 public class GeoLocationSettingConverter {
 
   private static final Logger logger = LoggerFactory.getLogger(GeoLocationSettingConverter.class);
+  private static final ObjectMapper SERIALIZE_MAPPER =
+      EncryptionModule.serializerEncryptWithDefaultTyping();
+
+  private static final ObjectMapper PARSE_MAPPER =
+      EncryptionModule.deserializerDecryptWithDefaultTyping();
+
   private static final ObjectMapper OBJECT_MAPPER = EncryptionModule.defaultTypingMapper();
+  private static final ObjectMapper CONFIG_MAPPER = EncryptionModule.plainMapper();
 
   public SettingEntity geoLocationProviderConfigToEntity(GeoIpProviderSaveParam param) {
     try {
@@ -39,10 +46,10 @@ public class GeoLocationSettingConverter {
       if (MAXMIND.getProvider().equals(param.getProvider())) {
         desc = MAXMIND.getName();
         MaxmindProviderConfig config =
-            OBJECT_MAPPER.convertValue(param.getConfig(), MaxmindProviderConfig.class);
+            CONFIG_MAPPER.convertValue(param.getConfig(), MaxmindProviderConfig.class);
         ValidationHelp.ValidationResult<?> validationResult = ValidationHelp.validateEntity(config);
         entity.setValue(
-            OBJECT_MAPPER.writeValueAsString(new GeoLocationProviderConfig(MAXMIND, config)));
+            SERIALIZE_MAPPER.writeValueAsString(new GeoLocationProviderConfig(MAXMIND, config)));
         if (Objects.requireNonNull(validationResult).isHasErrors()) {
           throw new ValidationException(validationResult.getMessage());
         }
@@ -73,7 +80,7 @@ public class GeoLocationSettingConverter {
     }
     try {
       GeoLocationProviderConfig setting =
-          OBJECT_MAPPER.readValue(entity.getValue(), GeoLocationProviderConfig.class);
+          PARSE_MAPPER.readValue(entity.getValue(), GeoLocationProviderConfig.class);
       if (MAXMIND.equals(setting.getProvider())) {
         MaxmindProviderConfig config = (MaxmindProviderConfig) setting.getConfig();
         return GeoIpProviderResult.builder()
