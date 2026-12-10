@@ -1,3 +1,5 @@
+import { sanitizeRedirectPath } from '@brainid/site-utils';
+
 export const PUBLIC_PATHS = ['/login', '/session-expired'];
 
 export function isPublicPath(pathname: string): boolean {
@@ -15,8 +17,5 @@ export function resolveLoginTarget(redirectUri?: string, redirect?: string): str
   if (redirectUri) {
     return redirectUri;
   }
-  if (redirect && redirect.startsWith('/') && !redirect.startsWith('//')) {
-    return redirect;
-  }
-  return '/';
+  return sanitizeRedirectPath(redirect) ?? '/';
 }

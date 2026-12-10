@@ -244,7 +244,7 @@ export const AppAccount = ({ app }: AppAccountProps): ReactElement => {
               )}
             />
           </ProFormItem>
-          {app.protocol === AppProtocolType.form ? (
+          {app.protocol?.toLowerCase() === AppProtocolType.form ? (
             <>
               <ProFormText
                 label={t(

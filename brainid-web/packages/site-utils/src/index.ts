@@ -7,6 +7,7 @@ export * from './download';
 export * from './object';
 export * from './params';
 export * from './random';
+export * from './redirect';
 export * from './string';
 export * from './tree';
 export * from './uuid';

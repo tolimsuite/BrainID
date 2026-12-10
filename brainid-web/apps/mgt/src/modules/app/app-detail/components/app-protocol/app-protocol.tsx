@@ -14,13 +14,14 @@ export interface AppProtocolProps {
 export const AppProtocol = ({ app }: AppProtocolProps): ReactElement | null => {
   const t = useTranslation();
   void t;
-  if (app.protocol === AppProtocolType.jwt) {
+  const protocol = app.protocol?.toLowerCase();
+  if (protocol === AppProtocolType.jwt) {
     return <JwtProtocolConfig app={app} />;
   }
-  if (app.protocol === AppProtocolType.oidc) {
+  if (protocol === AppProtocolType.oidc) {
     return <OidcProtocolConfig app={app} />;
   }
-  if (app.protocol === AppProtocolType.form) {
+  if (protocol === AppProtocolType.form) {
     return <FormProtocolConfig app={app} />;
   }
   return null;

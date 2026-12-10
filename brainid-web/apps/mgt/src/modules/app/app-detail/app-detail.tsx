@@ -223,7 +223,7 @@ export const AppDetail = (): ReactElement => {
           key: ConfigTabs.protocol_config,
           tab: t('pages.app.config.detail.protocol_config')
         },
-        ...(app && app.protocol && app.protocol !== AppProtocolType.oidc
+        ...(app && app.protocol && app.protocol?.toLowerCase() !== AppProtocolType.oidc
           ? [
               {
                 key: ConfigTabs.app_account,
