@@ -14,6 +14,23 @@ These instructions apply to the entire repository.
 - Keep build, test, and local development commands documented in the repository root so agents
   and contributors can run them without guessing.
 
+## Build and Verification
+
+- Full verification: `./gradlew build` — compiles every module, runs every test, and validates
+  the committed OpenAPI document.
+
+## API Documentation
+
+- Generate an application fragment: `./gradlew :brainid-portal:generateOpenApiDocs`,
+  `./gradlew :brainid-mgt:generateOpenApiDocs`, or
+  `./gradlew :brainid-open-api:generateOpenApiDocs`.
+- Merge the fragments into the committed contract: `./gradlew :api-docs:generateOpenApiDocs`
+  (writes `api-docs/openapi/v3_0/apis_api_<version>.json`).
+- Validate the committed contract: `./gradlew :api-docs:validateOpenApiDocs` — also part of
+  `check` and `assemble`.
+- OpenAPI generation runs the full application context with mocked infrastructure; do not add
+  database, Redis, or Elasticsearch connections to these tests.
+
 ## Rule Loading
 
 Read the rules that apply before changing files:

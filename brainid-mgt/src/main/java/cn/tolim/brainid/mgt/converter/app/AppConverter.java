@@ -127,9 +127,9 @@ public class AppConverter {
   }
 
   public AppGroupAssociationListQueryParam appGroupAssociationListQueryToQueryParam(
-      AppGroupAssociationListQuery query) {
+      String id, AppGroupAssociationListQuery query) {
     AppGroupAssociationListQueryParam param = new AppGroupAssociationListQueryParam();
-    param.setId(query.getId());
+    param.setId(id);
     param.setAppName(query.getAppName());
     return param;
   }

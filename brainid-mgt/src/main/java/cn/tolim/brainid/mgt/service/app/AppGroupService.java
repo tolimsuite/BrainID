@@ -26,5 +26,5 @@ public interface AppGroupService {
   Boolean batchRemoveAssociation(String id, List<String> appIds);
 
   Page<AppListResult> getAppGroupAssociationList(
-      PageModel page, AppGroupAssociationListQuery query);
+      PageModel page, String id, AppGroupAssociationListQuery query);
 }

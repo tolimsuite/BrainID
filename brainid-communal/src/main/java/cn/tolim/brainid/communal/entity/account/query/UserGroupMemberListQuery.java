@@ -15,7 +15,7 @@ public class UserGroupMemberListQuery implements Serializable {
   @Serial private static final long serialVersionUID = -7110595216804896858L;
 
   @NotEmpty(message = "Group ID is required")
-  @Parameter(description = "Group ID")
+  @Parameter(description = "Group ID", hidden = true)
   private String id;
 
   @Parameter(description = "User name")

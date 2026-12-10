@@ -153,10 +153,10 @@ public class AppGroupServiceImpl implements AppGroupService {
 
   @Override
   public Page<AppListResult> getAppGroupAssociationList(
-      PageModel model, AppGroupAssociationListQuery query) {
+      PageModel model, String id, AppGroupAssociationListQuery query) {
 
     AppGroupAssociationListQueryParam param =
-        appConverter.appGroupAssociationListQueryToQueryParam(query);
+        appConverter.appGroupAssociationListQueryToQueryParam(id, query);
 
     org.springframework.data.domain.Page<AppEntity> page =
         appGroupAssociationRepository.getAppGroupAssociationList(

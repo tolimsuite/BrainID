@@ -117,9 +117,11 @@ public class AppGroupController {
           "authenticated and"
               + " @sae.hasAuthority(T(cn.tolim.brainid.support.security.userdetails.UserType).ADMIN)")
   public ApiRestResult<Page<AppListResult>> getAppGroupAssociationList(
-      PageModel model, AppGroupAssociationListQuery query) {
+      @PathVariable(value = "id") String id,
+      PageModel model,
+      AppGroupAssociationListQuery query) {
     return ApiRestResult.<Page<AppListResult>>builder()
-        .result(appGroupService.getAppGroupAssociationList(model, query))
+        .result(appGroupService.getAppGroupAssociationList(model, id, query))
         .build();
   }
 
