@@ -17,4 +17,8 @@ public class UserType implements java.io.Serializable {
 
   private String type;
   private String name;
+
+  public static UserType getUserType(String type) {
+    return ADMIN.getType().equals(type) ? ADMIN : USER;
+  }
 }

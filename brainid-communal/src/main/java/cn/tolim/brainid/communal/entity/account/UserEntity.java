@@ -5,10 +5,12 @@ import static cn.tolim.brainid.support.repository.base.BaseEntity.IS_DELETED_COL
 import cn.tolim.brainid.communal.enums.UserStatus;
 import cn.tolim.brainid.support.repository.SoftDeleteConverter;
 import cn.tolim.brainid.support.repository.base.BaseEntity;
+import cn.tolim.brainid.communal.entity.account.converter.UserTypeConverter;
 import cn.tolim.brainid.support.security.userdetails.UserDetails;
 import cn.tolim.brainid.support.security.userdetails.UserType;
 import com.fasterxml.jackson.annotation.JsonIgnore;
 import jakarta.persistence.Column;
+import jakarta.persistence.Convert;
 import jakarta.persistence.Entity;
 import jakarta.persistence.Table;
 import jakarta.persistence.Transient;
@@ -33,8 +35,20 @@ import org.springframework.security.core.GrantedAuthority;
 @SoftDelete(columnName = IS_DELETED_COLUMN, converter = SoftDeleteConverter.class)
 public class UserEntity extends BaseEntity {
 
+  public static final String USERNAME_FIELD_NAME = "username";
+
+  public static final String PHONE_FIELD_NAME = "phone";
+
+  public static final String EMAIL_FIELD_NAME = "email";
+
+  public static final String USER_TYPE_FIELD_NAME = "userType";
+
   @Column(name = "username_")
   private String username;
+
+  @Convert(converter = UserTypeConverter.class)
+  @Column(name = "user_type")
+  private UserType userType;
 
   @Column(name = "password_")
   private String password;
@@ -118,7 +132,7 @@ public class UserEntity extends BaseEntity {
             String.valueOf(this.getId()),
             this.getUsername(),
             this.getPassword(),
-            UserType.USER,
+            this.getUserType() == null ? UserType.USER : this.getUserType(),
             !isDisabled(),
             true,
             true,
