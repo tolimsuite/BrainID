@@ -12,7 +12,8 @@ vi.mock('../src/modules/login/requests', () => ({
   sendForgetPasswordCode: vi.fn(),
   prepareForgetPassword: vi.fn(),
   resetForgottenPassword: vi.fn(),
-  redirectTo: vi.fn()
+  redirectTo: vi.fn(),
+  redirectToJump: vi.fn()
 }));
 
 import { i18n } from '../src/locales';
@@ -30,6 +31,7 @@ const mocked = requests as unknown as {
   prepareForgetPassword: ReturnType<typeof vi.fn>;
   resetForgottenPassword: ReturnType<typeof vi.fn>;
   redirectTo: ReturnType<typeof vi.fn>;
+  redirectToJump: ReturnType<typeof vi.fn>;
 };
 
 function renderLogin(search = '') {
@@ -62,6 +64,7 @@ beforeEach(() => {
   mocked.prepareForgetPassword.mockReset();
   mocked.resetForgottenPassword.mockReset();
   mocked.redirectTo.mockReset();
+  mocked.redirectToJump.mockReset();
   mocked.fetchSessionStatus.mockResolvedValue({ authenticated: false });
   mocked.fetchLoginConfig.mockResolvedValue([]);
 });
@@ -97,10 +100,12 @@ describe('LoginPage', () => {
       expect(mocked.authService.login).toHaveBeenCalledWith({
         username: 'admin',
         password: 'secret',
-        rememberMe: false
+        rememberMe: false,
+        redirectUri: 'https://example.com/cb'
       });
     });
-    expect(mocked.redirectTo).toHaveBeenCalledWith('https://example.com/cb');
+    expect(mocked.redirectToJump).toHaveBeenCalled();
+    expect(mocked.redirectTo).not.toHaveBeenCalled();
   });
 
   it('defaults the redirect target to the portal root', async () => {
@@ -110,8 +115,11 @@ describe('LoginPage', () => {
     await fillAccountAndSubmit();
 
     await waitFor(() => {
-      expect(mocked.redirectTo).toHaveBeenCalledWith('/');
+      expect(mocked.authService.login).toHaveBeenCalledWith(
+        expect.objectContaining({ redirectUri: '/' })
+      );
     });
+    expect(mocked.redirectToJump).toHaveBeenCalled();
   });
 
   it('retries once when the signature check fails', async () => {
@@ -125,7 +133,7 @@ describe('LoginPage', () => {
     await waitFor(() => {
       expect(mocked.authService.login).toHaveBeenCalledTimes(2);
     });
-    expect(mocked.redirectTo).toHaveBeenCalledWith('/');
+    expect(mocked.redirectToJump).toHaveBeenCalled();
   });
 
   it('shows the server error message on failure', async () => {
@@ -177,10 +185,11 @@ describe('LoginPage', () => {
       expect(mocked.otpLogin).toHaveBeenCalledWith(true, {
         recipient: 'admin@example.com',
         code: '123456',
-        rememberMe: false
+        rememberMe: false,
+        redirectUri: '/'
       });
     });
-    expect(mocked.redirectTo).toHaveBeenCalledWith('/');
+    expect(mocked.redirectToJump).toHaveBeenCalled();
   });
 
   it('sends a one-time code to the recipient', async () => {
@@ -219,9 +228,13 @@ describe('LoginPage', () => {
     fireEvent.click(await screen.findByRole('button', { name: /登\s?录/ }));
 
     await waitFor(() => {
-      expect(mocked.bindIdp).toHaveBeenCalledWith('admin', 'secret');
+      expect(mocked.bindIdp).toHaveBeenCalledWith(
+        'admin',
+        'secret',
+        'https://example.com/cb'
+      );
     });
-    expect(mocked.redirectTo).toHaveBeenCalledWith('https://example.com/cb');
+    expect(mocked.redirectToJump).toHaveBeenCalled();
   });
 
   it('resets the password through the forget-password wizard', async () => {

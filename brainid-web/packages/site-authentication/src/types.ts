@@ -11,6 +11,7 @@ export interface LoginCredentials {
   username: string;
   password: string;
   rememberMe?: boolean;
+  redirectUri?: string;
 }
 
 export interface AuthServiceLike {

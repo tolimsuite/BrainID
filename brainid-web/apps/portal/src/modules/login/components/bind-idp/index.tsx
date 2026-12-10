@@ -5,7 +5,7 @@ import { Button, message, Typography } from 'antd';
 import { useState } from 'react';
 import type { ReactElement } from 'react';
 
-import { bindIdp, redirectTo } from '../../requests';
+import { bindIdp, redirectToJump } from '../../requests';
 import useFieldStyles from '../field-style';
 import { BindIdpForm } from './form';
 
@@ -27,9 +27,9 @@ export const BindIdp = ({ redirectUri, onBack }: BindIdpProps): ReactElement => 
   }): Promise<void> => {
     setSubmitting(true);
     try {
-      const result = await bindIdp(values.username, values.password);
+      const result = await bindIdp(values.username, values.password, redirectUri);
       if (result.success) {
-        redirectTo(redirectUri ?? '/');
+        redirectToJump();
         return;
       }
       message.error(result.message ?? t('pages.login.error-message'));

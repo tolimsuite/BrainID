@@ -68,6 +68,9 @@ export class AuthService implements AuthServiceLike {
     if (credentials.rememberMe) {
       body.set('remember-me', 'true');
     }
+    if (credentials.redirectUri) {
+      body.set('redirect_uri', credentials.redirectUri);
+    }
     try {
       const response = await this.axios.post<AuthResultEnvelope>(this.loginUrl, body, {
         headers: { 'Content-Type': 'application/x-www-form-urlencoded' }

@@ -107,6 +107,28 @@ describe('AuthService.login', () => {
     expect(body.get('remember-me')).toBe('true');
   });
 
+  it('forwards the redirect_uri to the login endpoint', async () => {
+    const service = createAuthService({ axios: axiosInstance });
+
+    await service.login({
+      username: 'admin',
+      password: 'secret',
+      redirectUri: 'https://app.example.com/callback'
+    });
+
+    const body = new URLSearchParams(requests[1]!.data as string);
+    expect(body.get('redirect_uri')).toBe('https://app.example.com/callback');
+  });
+
+  it('omits the redirect_uri when absent', async () => {
+    const service = createAuthService({ axios: axiosInstance });
+
+    await service.login({ username: 'admin', password: 'secret' });
+
+    const body = new URLSearchParams(requests[1]!.data as string);
+    expect(body.get('redirect_uri')).toBeNull();
+  });
+
   it('sends the password unencrypted when no secret is available', async () => {
     secretResponse = { success: false };
     const service = createAuthService({ axios: axiosInstance });

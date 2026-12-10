@@ -1,16 +1,11 @@
 import { apiBasePath, apiClient, axiosInstance } from '@brainid/api-client';
 import type { CurrentStatusResult, IdentityProviderResult } from '@brainid/api-client';
-import { createAuthService } from '@brainid/site-authentication';
 import type { AuthResultEnvelope } from '@brainid/site-authentication';
 import { aesGcmEncrypt } from '@brainid/site-utils';
 
-export const authService = createAuthService({
-  axios: axiosInstance,
-  loginUrl: `${apiBasePath}/login`,
-  logoutUrl: `${apiBasePath}/logout`,
-  publicSecretUrl: `${apiBasePath}/public_secret`,
-  currentUserUrl: `${apiBasePath}/session/current_user`
-});
+import { authService } from '../../services/auth';
+
+export { authService };
 
 function readErrorEnvelope(reason: unknown): AuthResultEnvelope | undefined {
   if (typeof reason !== 'object' || reason === null || !('response' in reason)) {
@@ -56,19 +51,30 @@ export function sendLoginOtp(isMail: boolean, recipient: string): Promise<AuthRe
 
 export function otpLogin(
   isMail: boolean,
-  params: { recipient: string; code: string; rememberMe?: boolean }
+  params: { recipient: string; code: string; rememberMe?: boolean; redirectUri?: string }
 ): Promise<AuthResultEnvelope> {
   const fields: Record<string, string> = { recipient: params.recipient, code: params.code };
   if (params.rememberMe) {
     fields['remember-me'] = 'true';
   }
+  if (params.redirectUri) {
+    fields.redirect_uri = params.redirectUri;
+  }
   return postForm(`${apiBasePath}/login/${isMail ? 'mail' : 'sms'}`, fields);
 }
 
-export async function bindIdp(username: string, password: string): Promise<AuthResultEnvelope> {
+export async function bindIdp(
+  username: string,
+  password: string,
+  redirectUri?: string
+): Promise<AuthResultEnvelope> {
   const secret = await authService.getLoginSecret();
   const encrypted = secret ? await aesGcmEncrypt(password, secret) : password;
-  return postForm(`${apiBasePath}/login/idp_bind_user`, { username, password: encrypted });
+  const fields: Record<string, string> = { username, password: encrypted };
+  if (redirectUri) {
+    fields.redirect_uri = redirectUri;
+  }
+  return postForm(`${apiBasePath}/login/idp_bind_user`, fields);
 }
 
 export async function sendForgetPasswordCode(recipient: string): Promise<AuthResultEnvelope> {
@@ -95,4 +101,8 @@ export async function resetForgottenPassword(newPassword: string): Promise<AuthR
 
 export function redirectTo(url: string): void {
   window.location.replace(url);
+}
+
+export function redirectToJump(): void {
+  redirectTo(`${apiBasePath}/jump`);
 }
