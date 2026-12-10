@@ -46,10 +46,12 @@ These instructions apply to the entire repository.
   from it instead of hardcoding the versioned prefix.
 - `brainid-web/apps/mgt` is the administration console (Umi Max SPA, port 4300). It signs
   administrators in against the mgt security chain (`/login`, ADMIN identities only), renders
-  a ProLayout side menu derived from the `name`/`icon` metadata in `config/routes.ts`, and reuses the portal auth-state pattern
-  (`AuthProvider`, route guard, 401 handling). Menu routes live in `config/routes.ts`; the
-  menu currently contains the dashboard only, and each new module re-adds its menu branch
-  when it lands.
+  a ProLayout side menu derived from the `name`/`icon` metadata in `config/routes.tsx`, and
+  reuses the portal auth-state pattern (`AuthProvider`, route guard, 401 handling). Menu routes
+  live in `config/routes.tsx`; the menu covers the dashboard, account (users, user groups,
+  identity sources), apps (list, groups, create), audit, authentication providers, security
+  (administrators, password policy, settings), session monitoring, and settings (geoip, message,
+  storage). Each new module adds its menu branch to this file when it lands.
 - Frontend apps use React 19 with Umi Max 4 (client-side SPA), Ant Design 6, and Pro
   Components 3.x (3.1.x is the antd 6 line, published under the `beta` tag; the 2.x line only
   supports antd 4/5). Keep every package on one antd major. Shared packages export TypeScript

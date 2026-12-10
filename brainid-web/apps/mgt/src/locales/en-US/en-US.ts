@@ -102,8 +102,6 @@ export default {
   'menu.setting.message': 'Message settings',
   'menu.setting.geoip': 'Geo IP',
   'menu.setting.storage': 'Storage',
-  'menu.monitor': 'Monitoring',
-  'menu.monitor.session': 'Sessions',
   'pages.login.title': 'Sign in to the BrainID console',
   'pages.login.username.placeholder': 'Username / phone with area code / email',
   'pages.login.username.required': 'Username is required',

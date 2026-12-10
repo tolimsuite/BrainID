@@ -44,4 +44,3 @@ include 'brainid-protocol:brainid-protocol-oidc'
 
 include 'brainid-synchronizer'
 include 'brainid-support'
-include 'brainid-web'

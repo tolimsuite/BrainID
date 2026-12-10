@@ -102,8 +102,6 @@ export default {
   'menu.setting.message': '消息设置',
   'menu.setting.geoip': '地理位置',
   'menu.setting.storage': '存储设置',
-  'menu.monitor': '系统监控',
-  'menu.monitor.session': '会话管理',
   'pages.login.title': '登录 BrainID 管理后台',
   'pages.login.username.placeholder': '请输入用户名 / +区号手机号 / 邮箱',
   'pages.login.username.required': '账号未填写',
