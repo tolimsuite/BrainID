@@ -10,7 +10,7 @@ import { RouteGuard } from '@/components/route-guard';
 import { useUnauthorizedRedirect } from '@/hooks';
 import { i18n } from '@/locales';
 import { GeneralErrorPage } from '@/modules/error';
-import { authService } from '@/services/auth';
+import { authService } from '@/requests';
 import '@/styles/global.css';
 
 class ErrorBoundary extends Component<Readonly<{ children: ReactNode }>, { failed: boolean }> {
