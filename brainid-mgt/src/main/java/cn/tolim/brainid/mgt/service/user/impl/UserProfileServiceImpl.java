@@ -24,6 +24,7 @@ import cn.tolim.brainid.support.exception.BadParamsException;
 import cn.tolim.brainid.support.exception.BrainIdException;
 import cn.tolim.brainid.support.exception.InfoValidityFailException;
 import cn.tolim.brainid.support.security.password.exception.PasswordInvalidException;
+import cn.tolim.brainid.support.security.userdetails.UserType;
 import cn.tolim.brainid.support.security.util.SecurityUtils;
 import cn.tolim.brainid.support.util.BeanUtils;
 import cn.tolim.brainid.support.util.PhoneUtils;
@@ -196,7 +197,8 @@ public class UserProfileServiceImpl implements UserProfileService {
   public Boolean forgetPasswordCode(String recipient) {
     if (isEmailValidate(recipient)) {
 
-      Optional<UserEntity> byEmail = administratorRepository.findByEmail(recipient);
+      Optional<UserEntity> byEmail =
+          administratorRepository.findByEmail(recipient).filter(this::isAdministrator);
       if (byEmail.isPresent()) {
         otpContextHelp.sendOtp(
             recipient, MailType.FORGET_PASSWORD.getCode(), MessageNoticeChannel.MAIL);
@@ -206,7 +208,9 @@ public class UserProfileServiceImpl implements UserProfileService {
     } else if (isPhoneValidate(recipient)) {
 
       Optional<UserEntity> byPhone =
-          administratorRepository.findByPhone(PhoneUtils.getPhoneNumber(recipient));
+          administratorRepository
+              .findByPhone(PhoneUtils.getPhoneNumber(recipient))
+              .filter(this::isAdministrator);
       if (byPhone.isPresent()) {
         otpContextHelp.sendOtp(
             recipient, SmsType.FORGET_PASSWORD.getCode(), MessageNoticeChannel.SMS);
@@ -224,14 +228,17 @@ public class UserProfileServiceImpl implements UserProfileService {
     Boolean checkOtp = false;
     Optional<UserEntity> user = Optional.empty();
     if (isEmailValidate(recipient)) {
-      user = administratorRepository.findByEmail(recipient);
+      user = administratorRepository.findByEmail(recipient).filter(this::isAdministrator);
       if (user.isPresent()) {
         checkOtp =
             otpContextHelp.checkOtp(
                 MailType.FORGET_PASSWORD.getCode(), MessageNoticeChannel.MAIL, recipient, code);
       }
     } else if (isPhoneValidate(recipient)) {
-      user = administratorRepository.findByPhone(PhoneUtils.getPhoneNumber(recipient));
+      user =
+          administratorRepository
+              .findByPhone(PhoneUtils.getPhoneNumber(recipient))
+              .filter(this::isAdministrator);
       if (user.isPresent()) {
         checkOtp =
             otpContextHelp.checkOtp(
@@ -315,6 +322,10 @@ public class UserProfileServiceImpl implements UserProfileService {
   private final UserProfileConverter userProfileConverter;
 
   private final PasswordEncoder passwordEncoder;
+
+  private boolean isAdministrator(UserEntity user) {
+    return user.getUserType() != null && UserType.ADMIN.equals(user.getUserType());
+  }
 
   private final UserRepository administratorRepository;
 

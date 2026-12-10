@@ -64,7 +64,18 @@ import org.springframework.security.config.annotation.web.configurers.RememberMe
 import org.springframework.security.config.annotation.web.configurers.SecurityContextConfigurer;
 import org.springframework.security.config.annotation.web.configurers.SessionManagementConfigurer;
 import org.springframework.security.jackson.SecurityJacksonModules;
+import static cn.tolim.brainid.authentication.mail.configurer.MailOtpAuthenticationConfigurer.mailOtp;
+import static cn.tolim.brainid.authentication.sms.configurer.SmsOtpAuthenticationConfigurer.smsOtp;
+import static cn.tolim.brainid.communal.constant.UserConstants.FORGET_PASSWORD;
+import static cn.tolim.brainid.communal.constant.UserConstants.FORGET_PASSWORD_CODE;
+import static cn.tolim.brainid.communal.constant.UserConstants.PREPARE_FORGET_PASSWORD;
+import static cn.tolim.brainid.support.constant.BrainIdConstants.V1_API_PATH;
+import cn.tolim.brainid.authentication.mail.configurer.MailOtpAuthenticationConfigurer;
+import cn.tolim.brainid.authentication.sms.configurer.SmsOtpAuthenticationConfigurer;
+import cn.tolim.brainid.core.security.otp.OtpContextHelp;
+import org.springframework.security.core.userdetails.UserDetailsService;
 import org.springframework.security.web.SecurityFilterChain;
+import org.springframework.security.web.authentication.AuthenticationFailureHandler;
 import org.springframework.security.web.access.ExceptionTranslationFilter;
 import org.springframework.security.web.authentication.AuthenticationSuccessHandler;
 import org.springframework.security.web.csrf.CookieCsrfTokenRepository;
@@ -88,7 +99,9 @@ public class MgtSecurityConfiguration implements BeanClassLoaderAware {
 
   @RefreshScope
   @Bean(name = DEFAULT_SECURITY_FILTER_CHAIN)
-  public SecurityFilterChain securityFilterChain(HttpSecurity httpSecurity) throws Exception {
+  public SecurityFilterChain securityFilterChain(
+      HttpSecurity httpSecurity, UserDetailsService userDetailsService, OtpContextHelp otpContextHelp)
+      throws Exception {
     httpSecurity
         .securityMatcher(API_PATH + "/**")
         .authorizeHttpRequests(authorizeHttpRequests())
@@ -107,6 +120,23 @@ public class MgtSecurityConfiguration implements BeanClassLoaderAware {
             form.loginProcessingUrl(FORM_LOGIN)
                 .successHandler(authenticationSuccessHandler())
                 .failureHandler(new MgtAuthenticationFailureHandler()));
+
+    AuthenticationSuccessHandler successHandler = authenticationSuccessHandler();
+    AuthenticationFailureHandler failureHandler = new MgtAuthenticationFailureHandler();
+    WebAuthenticationDetailsSource detailsSource = authenticationDetailsSource(
+        geoLocationParser, userAgentParser);
+    MailOtpAuthenticationConfigurer mailOtpAuthenticationConfigurer =
+        mailOtp(userRepository, userDetailsService, otpContextHelp)
+            .successHandler(successHandler)
+            .failureHandler(failureHandler)
+            .authenticationDetailsSource(detailsSource);
+    httpSecurity.with(mailOtpAuthenticationConfigurer, configurer -> {});
+    SmsOtpAuthenticationConfigurer smsOtpAuthenticationConfigurer =
+        smsOtp(userRepository, userDetailsService, otpContextHelp)
+            .successHandler(successHandler)
+            .failureHandler(failureHandler)
+            .authenticationDetailsSource(detailsSource);
+    httpSecurity.with(smsOtpAuthenticationConfigurer, configurer -> {});
     return httpSecurity.build();
   }
 
@@ -126,6 +156,22 @@ public class MgtSecurityConfiguration implements BeanClassLoaderAware {
           .permitAll();
       registry
           .requestMatchers(PathPatternRequestMatcher.pathPattern(HttpMethod.POST, FORM_LOGIN))
+          .permitAll();
+      String userProfilePath = V1_API_PATH + "/user/profile";
+      registry
+          .requestMatchers(
+              PathPatternRequestMatcher.pathPattern(
+                  HttpMethod.GET, userProfilePath + FORGET_PASSWORD_CODE))
+          .permitAll();
+      registry
+          .requestMatchers(
+              PathPatternRequestMatcher.pathPattern(
+                  HttpMethod.POST, userProfilePath + PREPARE_FORGET_PASSWORD))
+          .permitAll();
+      registry
+          .requestMatchers(
+              PathPatternRequestMatcher.pathPattern(
+                  HttpMethod.PUT, userProfilePath + FORGET_PASSWORD))
           .permitAll();
       registry.anyRequest().authenticated();
     };
@@ -296,14 +342,18 @@ public class MgtSecurityConfiguration implements BeanClassLoaderAware {
 
   private final UserAgentParser userAgentParser;
 
+  private final GeoLocationParser geoLocationParser;
+
   public MgtSecurityConfiguration(
       UserRepository userRepository,
       SettingRepository settingRepository,
       AuditEventPublish auditEventPublish,
-      UserAgentParser userAgentParser) {
+      UserAgentParser userAgentParser,
+      GeoLocationParser geoLocationParser) {
     this.userRepository = userRepository;
     this.settingRepository = settingRepository;
     this.auditEventPublish = auditEventPublish;
     this.userAgentParser = userAgentParser;
+    this.geoLocationParser = geoLocationParser;
   }
 }
