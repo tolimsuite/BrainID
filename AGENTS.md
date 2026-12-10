@@ -42,9 +42,21 @@ These instructions apply to the entire repository.
   via `npm run openapi:generate`. The generated `src/` tree and `entry/api-client.ts` are
   committed; do not edit them by hand — adjust the scripts in `packages/api-client/scripts/` or
   the backend contract instead.
-- Approved web dependencies: `axios` and `qs` for the HTTP runtime, plus `typescript`,
-  `@openapitools/openapi-generator-cli`, `vitest`, `jsdom`, and `rimraf` for tooling. Do not
-  add another HTTP client or OpenAPI generator without recording the decision here.
+- Frontend apps use React 19, TanStack Router/TanStack Start (SSR), Ant Design, and Pro
+  Components. Shared packages export TypeScript source directly; they do not build to `dist/`.
+- `@brainid/site-i18n` is the in-house i18n package; do not add a third-party i18n library.
+  It exposes the core API, React bindings under `@brainid/site-i18n/react`, and the Ant Design
+  locale mapping under `@brainid/site-i18n/antd`. It resolves the locale on the server from
+  the `brainid.locale` cookie and the Accept-Language header, and stores preferences in
+  localStorage plus the same cookie so SSR and the client agree.
+- Locale resources are flat modules of dot-separated keys default-exported from a TypeScript
+  file (Ant Design Pro style), for example `export default { 'component.tagSelect.expand': '展开' }`;
+  nested message trees are also accepted. Load them with `createObjectLoader` or the `messages`
+  option.
+- Approved web dependencies: `axios` and `qs` for the HTTP runtime; `react`, `react-dom`, and
+  `antd` for frontend code; plus `typescript`, `@openapitools/openapi-generator-cli`, `vitest`,
+  `jsdom`, `@testing-library/react`, and `rimraf` for tooling. Do not add another HTTP client,
+  i18n library, or OpenAPI generator without recording the decision here.
 
 ## Rule Loading
 
