@@ -44,6 +44,11 @@ These instructions apply to the entire repository.
   the backend contract instead. The entry exports `apiBasePath`, derived from the contract
   paths during generation; build URLs for endpoints outside the contract (login, logout, OTP)
   from it instead of hardcoding the versioned prefix.
+- `brainid-web/apps/mgt` is the administration console (Umi Max SPA, port 4300). It signs
+  administrators in against the mgt security chain (`/login`, ADMIN identities only), renders
+  a ProLayout side menu derived from `src/menu.tsx`, and reuses the portal auth-state pattern
+  (`AuthProvider`, route guard, 401 handling). Menu routes live in `config/routes.ts`; most
+  pages are placeholders until their features land.
 - Frontend apps use React 19 with Umi Max 4 (client-side SPA), Ant Design 6, and Pro
   Components 3.x (3.1.x is the antd 6 line, published under the `beta` tag; the 2.x line only
   supports antd 4/5). Keep every package on one antd major. Shared packages export TypeScript
