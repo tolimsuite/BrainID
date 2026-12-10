@@ -16,6 +16,8 @@ class IdentityProviderTypeTest {
         .isEqualTo(IdentityProviderType.DINGTALK_OAUTH);
     assertThat(IdentityProviderType.getIdentityProviderType("mail"))
         .isEqualTo(IdentityProviderType.MAIL);
+    assertThat(IdentityProviderType.getIdentityProviderType("username_password"))
+        .isEqualTo(IdentityProviderType.USERNAME_PASSWORD);
   }
 
   @Test
