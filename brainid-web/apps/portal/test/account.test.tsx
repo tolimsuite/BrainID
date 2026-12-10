@@ -95,25 +95,26 @@ describe('AccountPage', () => {
     mocks.fetchBoundIdpList.mockResolvedValue([
       {
         id: '1',
-        code: 'qywx',
-        name: '企业微信',
-        type: 'qiyeweixin',
+        code: 'feishu',
+        name: '飞书',
+        type: 'feishu',
         bound: true,
         authorizationUri: 'https://idp.example.com/authorize'
       },
       {
         id: '2',
-        code: 'ldap',
-        name: 'LDAP',
+        code: 'dingtalk',
+        name: '钉钉',
+        type: 'dingtalk',
         bound: false,
         authorizationUri: 'https://idp.example.com/authorize'
       }
     ]);
     renderPage('/account?type=bind');
 
-    expect(await screen.findByText('企业微信')).toBeDefined();
-    expect(screen.getByText('已绑定企业微信账号')).toBeDefined();
-    expect(screen.getByText('未绑定LDAP账号')).toBeDefined();
+    expect(await screen.findByText('飞书')).toBeDefined();
+    expect(screen.getByText('已绑定飞书账号')).toBeDefined();
+    expect(screen.getByText('未绑定钉钉账号')).toBeDefined();
     expect(screen.getByRole('button', { name: /解\s?绑/ })).toBeDefined();
     expect(screen.getByRole('button', { name: /绑\s?定/ })).toBeDefined();
   });
