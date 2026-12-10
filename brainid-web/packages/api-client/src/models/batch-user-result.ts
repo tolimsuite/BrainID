@@ -38,5 +38,9 @@ export interface BatchUserResult {
     'remark'?: string;
     'status'?: string;
     'updateTime'?: string;
+    /**
+     * User type
+     */
+    'userType'?: string;
     'username'?: string;
 }

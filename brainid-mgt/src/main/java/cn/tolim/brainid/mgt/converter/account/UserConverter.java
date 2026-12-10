@@ -125,6 +125,8 @@ public class UserConverter {
     UserResult result = new UserResult();
     result.setId(user.getId());
     result.setUsername(user.getUsername());
+    result.setUserType(
+        user.getUserType() == null ? null : user.getUserType().getType());
     result.setEmail(user.getEmail());
     result.setAvatar(user.getAvatar());
     result.setStatus(user.getStatus() == null ? null : user.getStatus().getCode());
@@ -244,6 +246,8 @@ public class UserConverter {
     BatchUserResult result = new BatchUserResult();
     result.setId(user.getId());
     result.setUsername(user.getUsername());
+    result.setUserType(
+        user.getUserType() == null ? null : user.getUserType().getType());
     result.setEmail(user.getEmail());
     result.setAvatar(user.getAvatar());
     result.setStatus(user.getStatus() == null ? null : user.getStatus().getCode());
