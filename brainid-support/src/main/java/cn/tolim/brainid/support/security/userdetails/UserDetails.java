@@ -25,7 +25,6 @@ public class UserDetails extends User {
   private String fullName;
   private String nickName;
   private String avatar;
-  private String employeeNumber;
   private String externalId;
   private Boolean emailVerified;
   private Boolean phoneVerified;
