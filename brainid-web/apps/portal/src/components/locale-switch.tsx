@@ -1,30 +1,15 @@
 import { GlobalOutlined } from '@ant-design/icons';
 import { useLocale, useLocaleSwitcher, useTranslation } from '@brainid/site-i18n/react';
+import { Button } from 'antd';
 import { createStyles } from 'antd-style';
 import type { ReactElement } from 'react';
 
 const useStyles = createStyles(({ token }) => ({
-  button: {
+  switchButton: {
     position: 'fixed',
     right: token.paddingXL,
     bottom: token.paddingXL,
-    zIndex: 10,
-    display: 'inline-flex',
-    alignItems: 'center',
-    justifyContent: 'center',
-    gap: 6,
-    minWidth: 72,
-    whiteSpace: 'nowrap',
-    height: 28,
-    padding: '0 10px',
-    lineHeight: 1,
-    border: `1px solid ${token.colorSplit}`,
-    borderRadius: token.borderRadius,
-    backgroundColor: token.colorBgContainer,
-    color: token.colorText,
-    fontSize: token.fontSize,
-    boxShadow: token.boxShadowTertiary,
-    cursor: 'pointer'
+    zIndex: 10
   }
 }));
 
@@ -38,16 +23,16 @@ export const LocaleSwitch = (): ReactElement => {
   const label = nextLocale === 'zh-CN' ? '中文' : 'EN';
 
   return (
-    <button
-      type="button"
-      className={styles.button}
+    <Button
+      className={styles.switchButton}
+      icon={<GlobalOutlined />}
+      shape="round"
       aria-label={t('app.language.switch')}
       onClick={() => {
         void switchLocale(nextLocale);
       }}
     >
-      <GlobalOutlined />
       {label}
-    </button>
+    </Button>
   );
 };
