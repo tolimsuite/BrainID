@@ -37,7 +37,7 @@ describe('AvatarDropdown', () => {
 
     fireEvent.mouseEnter(screen.getByText('avatar'));
 
-    expect(await screen.findByText('个人中心')).toBeDefined();
+    expect(await screen.findByText('我的账户')).toBeDefined();
     expect(screen.getByText('退出登录')).toBeDefined();
   });
 
@@ -55,7 +55,7 @@ describe('AvatarDropdown', () => {
     expect(onLogout).toHaveBeenCalledTimes(1);
 
     fireEvent.mouseEnter(screen.getByText('avatar'));
-    fireEvent.click(await screen.findByText('个人中心'));
+    fireEvent.click(await screen.findByText('我的账户'));
     expect(onProfile).toHaveBeenCalledTimes(1);
   });
 });
