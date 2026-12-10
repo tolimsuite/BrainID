@@ -16,11 +16,13 @@ import cn.tolim.brainid.communal.repository.account.UserRepository;
 import cn.tolim.brainid.mgt.converter.setting.AdministratorConverter;
 import cn.tolim.brainid.mgt.service.setting.impl.AdministratorServiceImpl;
 import cn.tolim.brainid.support.exception.BrainIdException;
+import cn.tolim.brainid.support.security.userdetails.UserDetails;
 import cn.tolim.brainid.support.security.userdetails.UserType;
 import java.util.List;
 import java.util.Optional;
 import org.springframework.scheduling.annotation.AsyncConfigurer;
 import org.junit.jupiter.api.Test;
+import org.springframework.security.core.GrantedAuthority;
 import org.springframework.security.core.session.SessionRegistry;
 import org.springframework.security.crypto.password.PasswordEncoder;
 
@@ -74,6 +76,19 @@ class AdministratorServiceImplTest {
     assertThatThrownBy(() -> service.deleteAdministrator("account-3"))
         .isInstanceOf(BrainIdException.class);
     assertThat(user.getUserType()).isEqualTo(UserType.USER);
+  }
+
+  @Test
+  void grantsTheAccountTypeAsAuthority() {
+    UserEntity user = administrator("alice");
+    user.setUserType(UserType.USER);
+
+    UserDetails details = service.getUserDetails(user);
+
+    assertThat(details.getUserType()).isEqualTo(UserType.USER);
+    assertThat(details.getAuthorities())
+        .extracting(GrantedAuthority::getAuthority)
+        .containsExactly("user");
   }
 
   private UserEntity administrator(String username) {

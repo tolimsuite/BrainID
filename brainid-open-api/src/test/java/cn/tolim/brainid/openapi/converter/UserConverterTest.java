@@ -11,6 +11,7 @@ import cn.tolim.brainid.openapi.pojo.result.UserListResult;
 import cn.tolim.brainid.openapi.pojo.save.UserCreateParam;
 import cn.tolim.brainid.support.context.ApplicationContextHelp;
 import cn.tolim.brainid.support.security.userdetails.DataOrigin;
+import cn.tolim.brainid.support.security.userdetails.UserType;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.context.ApplicationContext;
@@ -42,6 +43,7 @@ class UserConverterTest {
     UserEntity entity = converter.userCreateParamConvertToUserEntity(param);
 
     assertThat(entity.getUsername()).isEqualTo("alice");
+    assertThat(entity.getUserType()).isEqualTo(UserType.USER);
     assertThat(entity.getPassword()).isEqualTo("encoded-secret");
     assertThat(entity.getEmail()).isEqualTo("alice@example.com");
     assertThat(entity.getPhone()).isEqualTo("13800138000");

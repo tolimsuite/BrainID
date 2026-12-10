@@ -28,6 +28,7 @@ import cn.tolim.brainid.identitysource.core.domain.UserDetail;
 import cn.tolim.brainid.identitysource.core.exception.IdentitySourceNotExistException;
 import cn.tolim.brainid.support.security.password.PasswordGenerator;
 import cn.tolim.brainid.support.security.userdetails.DataOrigin;
+import cn.tolim.brainid.support.security.userdetails.UserType;
 import jakarta.persistence.EntityManager;
 import java.io.InputStream;
 import java.net.URL;
@@ -134,6 +135,7 @@ public class AbstractIdentitySourcePostProcessor {
 
     entity.setStatus(enabled || user.getActive() ? ENABLED : DISABLED);
     entity.setUsername(user.getUserId());
+    entity.setUserType(UserType.USER);
     entity.setDataOrigin(dataOrigin.getType());
     entity.setIdentitySourceId(identitySource.getId());
     entity.setPassword(passwordEncoder.encode(defaultPassword));

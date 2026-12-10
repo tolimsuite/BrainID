@@ -259,10 +259,11 @@ public class AdministratorServiceImpl implements AdministratorService {
 
   @Override
   public UserDetails getUserDetails(UserEntity user) {
+    UserType userType = user.getUserType() == null ? UserType.USER : user.getUserType();
     return user.toUserDetails(
         Lists.newArrayList(
             new org.springframework.security.core.authority.SimpleGrantedAuthority(
-                UserType.ADMIN.getType())));
+                userType.getType())));
   }
 
   private UserEntity getAdministratorEntity(String id, String message) {
