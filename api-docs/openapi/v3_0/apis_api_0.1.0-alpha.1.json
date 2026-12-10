@@ -16,6 +16,9 @@
       "name" : "Access credentials"
     },
     {
+      "name" : "Account"
+    },
+    {
       "name" : "App access policy"
     },
     {
@@ -34,6 +37,12 @@
       "name" : "App template"
     },
     {
+      "name" : "Current session status"
+    },
+    {
+      "name" : "Current user"
+    },
+    {
       "name" : "Email template"
     },
     {
@@ -44,6 +53,9 @@
     },
     {
       "name" : "Identity source event"
+    },
+    {
+      "name" : "Identity source event receive"
     },
     {
       "name" : "Identity source management"
@@ -62,6 +74,9 @@
     },
     {
       "name" : "Password policy configuration"
+    },
+    {
+      "name" : "Public secret"
     },
     {
       "name" : "SMS provider"
@@ -100,22 +115,7 @@
       "name" : "User management"
     },
     {
-      "name" : "account-controller"
-    },
-    {
-      "name" : "current-session-status-endpoint"
-    },
-    {
-      "name" : "current-user-endpoint"
-    },
-    {
-      "name" : "identity-source-event-receive-endpoint"
-    },
-    {
-      "name" : "public-secret-endpoint"
-    },
-    {
-      "name" : "user-profile-controller"
+      "name" : "User profile"
     }
   ],
   "paths" : {
@@ -314,7 +314,7 @@
         },
         "summary" : "List bound identity providers",
         "tags" : [
-          "account-controller"
+          "Account"
         ]
       }
     },
@@ -345,7 +345,7 @@
         },
         "summary" : "Change email",
         "tags" : [
-          "account-controller"
+          "Account"
         ]
       }
     },
@@ -376,7 +376,7 @@
         },
         "summary" : "Update account information",
         "tags" : [
-          "account-controller"
+          "Account"
         ]
       }
     },
@@ -407,7 +407,7 @@
         },
         "summary" : "Change account password",
         "tags" : [
-          "account-controller"
+          "Account"
         ]
       }
     },
@@ -438,7 +438,7 @@
         },
         "summary" : "Change phone",
         "tags" : [
-          "account-controller"
+          "Account"
         ]
       }
     },
@@ -469,7 +469,7 @@
         },
         "summary" : "Forgot password",
         "tags" : [
-          "account-controller"
+          "Account"
         ]
       }
     },
@@ -501,7 +501,7 @@
         },
         "summary" : "Send forgot-password verification code",
         "tags" : [
-          "account-controller"
+          "Account"
         ]
       }
     },
@@ -780,7 +780,7 @@
         },
         "summary" : "Prepare email change",
         "tags" : [
-          "account-controller"
+          "Account"
         ]
       }
     },
@@ -811,7 +811,7 @@
         },
         "summary" : "Prepare password change",
         "tags" : [
-          "account-controller"
+          "Account"
         ]
       }
     },
@@ -842,7 +842,7 @@
         },
         "summary" : "Prepare phone change",
         "tags" : [
-          "account-controller"
+          "Account"
         ]
       }
     },
@@ -873,7 +873,7 @@
         },
         "summary" : "Prepare forgot password",
         "tags" : [
-          "account-controller"
+          "Account"
         ]
       }
     },
@@ -905,7 +905,7 @@
         },
         "summary" : "Unbind identity provider account",
         "tags" : [
-          "account-controller"
+          "Account"
         ]
       }
     },
@@ -4637,7 +4637,7 @@
           }
         },
         "tags" : [
-          "public-secret-endpoint"
+          "Public secret"
         ]
       }
     },
@@ -4657,7 +4657,7 @@
           }
         },
         "tags" : [
-          "current-session-status-endpoint"
+          "Current session status"
         ]
       }
     },
@@ -4677,7 +4677,7 @@
           }
         },
         "tags" : [
-          "current-user-endpoint"
+          "Current user"
         ]
       }
     },
@@ -5971,7 +5971,7 @@
           }
         },
         "tags" : [
-          "identity-source-event-receive-endpoint"
+          "Identity source event receive"
         ]
       },
       "get" : {
@@ -6007,7 +6007,7 @@
           }
         },
         "tags" : [
-          "identity-source-event-receive-endpoint"
+          "Identity source event receive"
         ]
       },
       "head" : {
@@ -6044,7 +6044,7 @@
           }
         },
         "tags" : [
-          "identity-source-event-receive-endpoint"
+          "Identity source event receive"
         ]
       },
       "options" : {
@@ -6081,7 +6081,7 @@
           }
         },
         "tags" : [
-          "identity-source-event-receive-endpoint"
+          "Identity source event receive"
         ]
       },
       "patch" : {
@@ -6118,7 +6118,7 @@
           }
         },
         "tags" : [
-          "identity-source-event-receive-endpoint"
+          "Identity source event receive"
         ]
       },
       "post" : {
@@ -6155,7 +6155,7 @@
           }
         },
         "tags" : [
-          "identity-source-event-receive-endpoint"
+          "Identity source event receive"
         ]
       },
       "put" : {
@@ -6192,7 +6192,7 @@
           }
         },
         "tags" : [
-          "identity-source-event-receive-endpoint"
+          "Identity source event receive"
         ]
       }
     },
@@ -6887,7 +6887,7 @@
         },
         "summary" : "Update Email",
         "tags" : [
-          "user-profile-controller"
+          "User profile"
         ]
       }
     },
@@ -6918,7 +6918,7 @@
         },
         "summary" : "Update account information",
         "tags" : [
-          "user-profile-controller"
+          "User profile"
         ]
       }
     },
@@ -6949,7 +6949,7 @@
         },
         "summary" : "Update Account password",
         "tags" : [
-          "user-profile-controller"
+          "User profile"
         ]
       }
     },
@@ -6980,7 +6980,7 @@
         },
         "summary" : "Change phone",
         "tags" : [
-          "user-profile-controller"
+          "User profile"
         ]
       }
     },
@@ -7011,7 +7011,7 @@
         },
         "summary" : "Forgot password",
         "tags" : [
-          "user-profile-controller"
+          "User profile"
         ]
       }
     },
@@ -7043,7 +7043,7 @@
         },
         "summary" : "Send forgot-password verification code",
         "tags" : [
-          "user-profile-controller"
+          "User profile"
         ]
       }
     },
@@ -7074,7 +7074,7 @@
         },
         "summary" : "Prepare email change",
         "tags" : [
-          "user-profile-controller"
+          "User profile"
         ]
       }
     },
@@ -7105,7 +7105,7 @@
         },
         "summary" : "Prepare phone change",
         "tags" : [
-          "user-profile-controller"
+          "User profile"
         ]
       }
     },
@@ -7136,7 +7136,7 @@
         },
         "summary" : "Prepare forgot password",
         "tags" : [
-          "user-profile-controller"
+          "User profile"
         ]
       }
     },
