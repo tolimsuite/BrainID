@@ -11,6 +11,7 @@
     "openapi:generate": "npm run gen --workspace @brainid/api-client",
     "build:api-client": "npm run build --workspace @brainid/api-client",
     "test:api-client": "npm test --workspace @brainid/api-client",
+    "test:site-i18n": "npm test --workspace @brainid/site-i18n",
     "test": "npm test --workspaces --if-present",
     "typecheck": "npm run typecheck --workspaces --if-present"
   }

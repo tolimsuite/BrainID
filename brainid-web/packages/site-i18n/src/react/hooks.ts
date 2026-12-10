@@ -1,0 +1,50 @@
+import { useCallback, useEffect, useSyncExternalStore } from 'react';
+
+import { applyDocumentLang, persistLocale, resolveInitialLocale } from '../locale';
+import type { Locale } from '../types';
+import { useI18n } from './context';
+
+export function useLocale(): Locale {
+  const i18n = useI18n();
+  return useSyncExternalStore(
+    (listener) => i18n.onLocaleChange(listener),
+    () => i18n.locale,
+    () => i18n.locale
+  );
+}
+
+// Runs after hydration so the server-resolved locale stays stable during SSR and hydration.
+export function useClientLocaleSync(): void {
+  const i18n = useI18n();
+
+  useEffect(() => {
+    const target = resolveInitialLocale(i18n.availableLocales, i18n.locale);
+    if (target === i18n.locale) {
+      return;
+    }
+    applyDocumentLang(target);
+    void i18n.setLocale(target);
+  }, [i18n]);
+}
+
+export function useLocaleSwitcher(): (locale: Locale) => Promise<void> {
+  const i18n = useI18n();
+
+  return useCallback(
+    async (locale: Locale) => {
+      persistLocale(locale);
+      applyDocumentLang(locale);
+      await i18n.setLocale(locale);
+    },
+    [i18n]
+  );
+}
+
+export function useDocumentTitle(): void {
+  const i18n = useI18n();
+  const locale = useLocale();
+
+  useEffect(() => {
+    document.title = i18n.t('app.title');
+  }, [i18n, locale]);
+}
