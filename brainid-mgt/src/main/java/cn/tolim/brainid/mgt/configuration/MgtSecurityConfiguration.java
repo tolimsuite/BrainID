@@ -34,6 +34,7 @@ import cn.tolim.brainid.mgt.authentication.MgtLogoutSuccessEventListener;
 import cn.tolim.brainid.mgt.authentication.MgtLogoutSuccessHandler;
 import cn.tolim.brainid.mgt.authentication.MgtSessionInformationExpiredStrategy;
 import cn.tolim.brainid.support.geo.GeoLocationParser;
+import cn.tolim.brainid.support.security.authentication.LoginPasswordDecryptingFilter;
 import cn.tolim.brainid.support.security.authentication.WebAuthenticationDetailsSource;
 import cn.tolim.brainid.support.web.useragent.UserAgentParser;
 import java.util.List;
@@ -78,6 +79,7 @@ import org.springframework.security.web.SecurityFilterChain;
 import org.springframework.security.web.authentication.AuthenticationFailureHandler;
 import org.springframework.security.web.access.ExceptionTranslationFilter;
 import org.springframework.security.web.authentication.AuthenticationSuccessHandler;
+import org.springframework.security.web.authentication.UsernamePasswordAuthenticationFilter;
 import org.springframework.security.web.csrf.CookieCsrfTokenRepository;
 import org.springframework.security.web.header.writers.ReferrerPolicyHeaderWriter;
 import org.springframework.security.web.servlet.util.matcher.PathPatternRequestMatcher;
@@ -102,6 +104,10 @@ public class MgtSecurityConfiguration implements BeanClassLoaderAware {
   public SecurityFilterChain securityFilterChain(
       HttpSecurity httpSecurity, UserDetailsService userDetailsService, OtpContextHelp otpContextHelp)
       throws Exception {
+    AuthenticationSuccessHandler successHandler = authenticationSuccessHandler();
+    AuthenticationFailureHandler failureHandler = new MgtAuthenticationFailureHandler();
+    WebAuthenticationDetailsSource detailsSource =
+        authenticationDetailsSource(geoLocationParser, userAgentParser);
     httpSecurity
         .securityMatcher(API_PATH + "/**")
         .authorizeHttpRequests(authorizeHttpRequests())
@@ -118,13 +124,12 @@ public class MgtSecurityConfiguration implements BeanClassLoaderAware {
         .sessionManagement(withSessionManagementConfigurerDefaults())
         .formLogin(form ->
             form.loginProcessingUrl(FORM_LOGIN)
-                .successHandler(authenticationSuccessHandler())
-                .failureHandler(new MgtAuthenticationFailureHandler()));
+                .successHandler(successHandler)
+                .failureHandler(failureHandler)
+                .authenticationDetailsSource(detailsSource))
+        .addFilterBefore(
+            new LoginPasswordDecryptingFilter(), UsernamePasswordAuthenticationFilter.class);
 
-    AuthenticationSuccessHandler successHandler = authenticationSuccessHandler();
-    AuthenticationFailureHandler failureHandler = new MgtAuthenticationFailureHandler();
-    WebAuthenticationDetailsSource detailsSource = authenticationDetailsSource(
-        geoLocationParser, userAgentParser);
     MailOtpAuthenticationConfigurer mailOtpAuthenticationConfigurer =
         mailOtp(userRepository, userDetailsService, otpContextHelp)
             .successHandler(successHandler)

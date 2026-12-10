@@ -24,6 +24,22 @@ class ServletContextServiceTest {
   }
 
   @Test
+  void treatsClientPreferringJsonOverWildcardAsNonHtml() {
+    MockHttpServletRequest request = new MockHttpServletRequest();
+    request.addHeader("Accept", "application/json, text/plain, */*");
+
+    assertThat(ServletContextService.isHtmlRequest(request)).isFalse();
+  }
+
+  @Test
+  void treatsWildcardOnlyAsNonHtml() {
+    MockHttpServletRequest request = new MockHttpServletRequest();
+    request.addHeader("Accept", "*/*");
+
+    assertThat(ServletContextService.isHtmlRequest(request)).isFalse();
+  }
+
+  @Test
   void treatsMissingAcceptHeaderAsNonHtml() {
     assertThat(ServletContextService.isHtmlRequest(new MockHttpServletRequest())).isFalse();
   }

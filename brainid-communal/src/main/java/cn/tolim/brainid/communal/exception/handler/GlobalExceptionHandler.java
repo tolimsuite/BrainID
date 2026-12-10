@@ -8,6 +8,7 @@ import org.slf4j.LoggerFactory;
 import org.springframework.boot.autoconfigure.web.WebProperties;
 import org.springframework.boot.webmvc.error.DefaultErrorAttributes;
 import org.springframework.http.HttpStatus;
+import org.springframework.security.access.AccessDeniedException;
 import org.springframework.validation.BindException;
 import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
@@ -28,6 +29,16 @@ public class GlobalExceptionHandler {
         WebRequest.SCOPE_REQUEST);
     setExceptionAttribute(request, e);
     logger.error("Unhandled request exception", e);
+    return new ModelAndView(webProperties.getError().getPath());
+  }
+
+  @ExceptionHandler(value = AccessDeniedException.class)
+  public ModelAndView accessDeniedException(WebRequest request, AccessDeniedException e) {
+    request.setAttribute(
+        WebUtils.ERROR_STATUS_CODE_ATTRIBUTE,
+        HttpStatus.FORBIDDEN.value(),
+        WebRequest.SCOPE_REQUEST);
+    logger.info("Access denied");
     return new ModelAndView(webProperties.getError().getPath());
   }
 

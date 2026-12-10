@@ -64,7 +64,16 @@ public final class ServletContextService {
     }
     try {
       List<MediaType> mediaTypes = MediaType.parseMediaTypes(accept);
-      return mediaTypes.stream().anyMatch(mediaType -> mediaType.includes(MediaType.TEXT_HTML));
+      MediaType selected = null;
+      for (MediaType mediaType : mediaTypes) {
+        if (!mediaType.isConcrete()) {
+          continue;
+        }
+        if (selected == null || mediaType.getQualityValue() > selected.getQualityValue()) {
+          selected = mediaType;
+        }
+      }
+      return selected != null && selected.includes(MediaType.TEXT_HTML);
     } catch (InvalidMediaTypeException exception) {
       return false;
     }
