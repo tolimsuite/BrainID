@@ -31,5 +31,9 @@ export interface UserListResult {
     'phone'?: string;
     'phoneVerified'?: boolean;
     'status'?: string;
+    /**
+     * User type
+     */
+    'userType'?: string;
     'username'?: string;
 }

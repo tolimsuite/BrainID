@@ -22,6 +22,9 @@ public class UserResult implements Serializable {
   @Parameter(description = "Username")
   private String username;
 
+  @Schema(description = "User type")
+  private String userType;
+
   @Parameter(description = "Email")
   private String email;
 

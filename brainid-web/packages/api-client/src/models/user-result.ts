@@ -38,5 +38,9 @@ export interface UserResult {
     'remark'?: string;
     'status'?: string;
     'updateTime'?: string;
+    /**
+     * User type
+     */
+    'userType'?: string;
     'username'?: string;
 }

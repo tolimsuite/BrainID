@@ -122,6 +122,7 @@ export * from './identity-provider-list-result';
 export * from './identity-provider-result';
 export * from './identity-source-config-get-result';
 export * from './identity-source-config-save-param';
+export * from './identity-source-config-validator-param';
 export * from './identity-source-create-param';
 export * from './identity-source-create-result';
 export * from './identity-source-event-record-list-result';

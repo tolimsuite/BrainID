@@ -3454,21 +3454,16 @@
     "/apis/brainid.tolim.cn/0.1.0-alpha.1/identity_source/config_validator" : {
       "post" : {
         "operationId" : "mgtIdentitySourceIdentitySourceConfigValidator",
-        "parameters" : [
-          {
-            "description" : "Identity source provider",
-            "in" : "query",
-            "name" : "provider",
-            "required" : true,
-            "schema" : {
-              "type" : "string",
-              "enum" : [
-                "dingtalk",
-                "feishu"
-              ]
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/IdentitySourceConfigValidatorParam"
+              }
             }
-          }
-        ],
+          },
+          "required" : true
+        },
         "responses" : {
           "200" : {
             "content" : {
@@ -10412,6 +10407,10 @@
             "type" : "string",
             "format" : "date-time"
           },
+          "userType" : {
+            "type" : "string",
+            "description" : "User type"
+          },
           "username" : {
             "type" : "string"
           }
@@ -11067,6 +11066,32 @@
           }
         },
         "description" : "Save Identity source configuration request"
+      },
+      "IdentitySourceConfigValidatorParam" : {
+        "required" : [
+          "config",
+          "provider"
+        ],
+        "type" : "object",
+        "properties" : {
+          "config" : {
+            "type" : "object",
+            "additionalProperties" : {
+              "type" : "object",
+              "description" : "Configuration"
+            },
+            "description" : "Configuration"
+          },
+          "provider" : {
+            "type" : "string",
+            "description" : "Identity source provider",
+            "enum" : [
+              "dingtalk",
+              "feishu"
+            ]
+          }
+        },
+        "description" : "Identity source configuration validator request"
       },
       "IdentitySourceCreateParam" : {
         "required" : [
@@ -13918,6 +13943,10 @@
           "status" : {
             "type" : "string"
           },
+          "userType" : {
+            "type" : "string",
+            "description" : "User type"
+          },
           "username" : {
             "type" : "string"
           }
@@ -14025,6 +14054,10 @@
           "updateTime" : {
             "type" : "string",
             "format" : "date-time"
+          },
+          "userType" : {
+            "type" : "string",
+            "description" : "User type"
           },
           "username" : {
             "type" : "string"
