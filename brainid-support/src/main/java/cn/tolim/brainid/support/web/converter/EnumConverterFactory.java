@@ -19,14 +19,16 @@ public class EnumConverterFactory implements ConverterFactory<String, Enum<?>> {
   private static final ConcurrentMap<Class<? extends Enum<?>>, EnumMvcConverterHolder>
       HOLDER_MAPPER = new ConcurrentHashMap<>(16);
 
-  @SuppressWarnings("unchecked")
+  @SuppressWarnings({"unchecked", "rawtypes"})
   @Override
   @NonNull
   public <T extends Enum<?>> Converter<String, T> getConverter(@NonNull Class<T> targetType) {
     EnumMvcConverterHolder holder =
         HOLDER_MAPPER.computeIfAbsent(targetType, EnumMvcConverterHolder::createHolder);
-    assert holder.converter != null;
-    return (Converter<String, T>) holder.converter;
+    if (holder.converter != null) {
+      return (Converter<String, T>) holder.converter;
+    }
+    return source -> (T) Enum.valueOf((Class) targetType, source);
   }
 
   @AllArgsConstructor

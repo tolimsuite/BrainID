@@ -48,6 +48,7 @@ import cn.tolim.brainid.portal.authentication.PortalAuthenticationFailureHandler
 import cn.tolim.brainid.portal.authentication.PortalAuthenticationSuccessHandler;
 import cn.tolim.brainid.portal.authentication.PortalLogoutSuccessEventListener;
 import cn.tolim.brainid.support.geo.GeoLocationParser;
+import cn.tolim.brainid.support.security.authentication.LoginPasswordDecryptingFilter;
 import cn.tolim.brainid.support.security.authentication.WebAuthenticationDetailsSource;
 import cn.tolim.brainid.support.web.useragent.UserAgentParser;
 import java.util.ArrayList;
@@ -73,6 +74,7 @@ import org.springframework.security.jackson.SecurityJacksonModules;
 import org.springframework.security.web.SecurityFilterChain;
 import org.springframework.security.web.authentication.AuthenticationFailureHandler;
 import org.springframework.security.web.authentication.AuthenticationSuccessHandler;
+import org.springframework.security.web.authentication.UsernamePasswordAuthenticationFilter;
 import org.springframework.security.web.servlet.util.matcher.PathPatternRequestMatcher;
 import org.springframework.security.web.util.matcher.OrRequestMatcher;
 import org.springframework.security.web.util.matcher.RequestMatcher;
@@ -167,8 +169,12 @@ public class PortalSecurityConfiguration extends AbstractSecurityConfiguration
         .logout(withLogoutConfigurerDefaults())
         .sessionManagement(withSessionManagementConfigurerDefaults())
         .formLogin(form ->
-            form.successHandler(successHandler)
-                .failureHandler(new PortalAuthenticationFailureHandler()));
+            form.loginProcessingUrl(FORM_LOGIN)
+                .successHandler(successHandler)
+                .failureHandler(new PortalAuthenticationFailureHandler())
+                .authenticationDetailsSource(authenticationDetailsSource))
+        .addFilterBefore(
+            new LoginPasswordDecryptingFilter(), UsernamePasswordAuthenticationFilter.class);
 
     MailOtpAuthenticationConfigurer mailOtpAuthenticationConfigurer =
         mailOtp(userRepository, userDetailsService, otpContextHelp)
