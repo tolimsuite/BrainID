@@ -3,7 +3,7 @@ import type { CurrentStatusResult, IdentityProviderResult } from '@brainid/api-c
 import type { AuthResultEnvelope } from '@brainid/site-authentication';
 import { aesGcmEncrypt } from '@brainid/site-utils';
 
-import { authService } from '../../services/auth';
+import { authService } from '../../requests';
 
 export { authService };
 
