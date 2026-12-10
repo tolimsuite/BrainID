@@ -1,5 +1,5 @@
 export default [
-  { path: '/login', component: '@/pages/login' },
-  { path: '/', component: '@/pages/index' },
-  { path: '*', component: '@/pages/not-found' }
+  { path: '/login', component: '@/modules/login' },
+  { path: '/', component: '@/modules/home' },
+  { path: '*', component: '@/modules/error/not-found' }
 ];
