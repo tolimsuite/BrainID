@@ -31,6 +31,21 @@ These instructions apply to the entire repository.
 - OpenAPI generation runs the full application context with mocked infrastructure; do not add
   database, Redis, or Elasticsearch connections to these tests.
 
+## Web Workspace
+
+- `brainid-web` is an npm workspaces monorepo; apps live under `brainid-web/apps/` and packages
+  under `brainid-web/packages/`. Run npm commands from `brainid-web/`.
+- Web verification: `npm run typecheck`, `npm test`, and `npm run build:api-client` — none are
+  part of `./gradlew build`.
+- `@brainid/api-client` is generated from the committed OpenAPI contract with
+  `openapi-generator-cli` (typescript-axios generator, version pinned in `openapitools.json`)
+  via `npm run openapi:generate`. The generated `src/` tree and `entry/api-client.ts` are
+  committed; do not edit them by hand — adjust the scripts in `packages/api-client/scripts/` or
+  the backend contract instead.
+- Approved web dependencies: `axios` and `qs` for the HTTP runtime, plus `typescript`,
+  `@openapitools/openapi-generator-cli`, `vitest`, `jsdom`, and `rimraf` for tooling. Do not
+  add another HTTP client or OpenAPI generator without recording the decision here.
+
 ## Rule Loading
 
 Read the rules that apply before changing files:
