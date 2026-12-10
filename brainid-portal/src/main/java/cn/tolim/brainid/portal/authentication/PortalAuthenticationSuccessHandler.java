@@ -3,6 +3,9 @@ package cn.tolim.brainid.portal.authentication;
 import static cn.tolim.brainid.audit.event.type.EventType.LOGIN_PORTAL;
 import static cn.tolim.brainid.authentication.core.constant.AuthenticationConstants.BIND_REDIRECT;
 import static cn.tolim.brainid.core.context.ContextService.getPortalPublicBaseUrl;
+import static cn.tolim.brainid.portal.constant.PortalConstants.JUMP_PATH;
+import static cn.tolim.brainid.portal.constant.PortalConstants.REDIRECT_URI;
+import static cn.tolim.brainid.portal.constant.PortalConstants.SAVED_REDIRECT;
 import static cn.tolim.brainid.support.constant.BrainIdConstants.CAPTCHA_CODE_SESSION;
 import static cn.tolim.brainid.support.context.ServletContextService.isHtmlRequest;
 import static cn.tolim.brainid.support.security.authentication.AuthenticationProvider.USERNAME_PASSWORD;
@@ -29,6 +32,7 @@ import jakarta.servlet.http.HttpServletResponse;
 import jakarta.servlet.http.HttpSession;
 import java.io.IOException;
 import java.util.List;
+import org.apache.commons.lang3.StringUtils;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.http.HttpStatus;
@@ -86,11 +90,21 @@ public class PortalAuthenticationSuccessHandler
         session.removeAttribute(BIND_REDIRECT);
         bindIdentityProviderTemplate.sendAuthorizationResponse(response, ApiRestResult.ok());
       } else {
-        response.sendRedirect(HttpUrlUtils.format(getPortalPublicBaseUrl()));
+        saveRedirectUri(request);
+        response.sendRedirect(HttpUrlUtils.format(getPortalPublicBaseUrl() + JUMP_PATH));
       }
       return;
     }
+    saveRedirectUri(request);
     HttpResponseUtils.flushResponseJson(response, HttpStatus.OK.value(), ApiRestResult.ok());
+  }
+
+  static void saveRedirectUri(HttpServletRequest request) {
+    String redirectUri = request.getParameter(REDIRECT_URI);
+    if (StringUtils.isBlank(redirectUri)) {
+      return;
+    }
+    request.getSession().setAttribute(SAVED_REDIRECT, redirectUri.trim());
   }
 
   private void updateAuthSuccessCount(Authentication authentication) {

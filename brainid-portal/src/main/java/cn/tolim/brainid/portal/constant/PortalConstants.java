@@ -11,4 +11,10 @@ public class PortalConstants {
   public static final String FORGET_PASSWORD = "/forget_password";
 
   public static final String FORGET_PASSWORD_CODE = "/forget_password_code";
+
+  public static final String JUMP_PATH = V1_API_PATH + "/jump";
+
+  public static final String REDIRECT_URI = "redirect_uri";
+
+  public static final String SAVED_REDIRECT = "brainid_saved_redirect";
 }
