@@ -6,6 +6,7 @@ import { Avatar, Flex, message, Space, Spin, Tabs, Tooltip } from 'antd';
 import { useRef, useState } from 'react';
 import type { ReactElement } from 'react';
 
+import { Brand } from '../../components/brand';
 import { BindIdp } from './components/bind-idp';
 import { ForgetPassword } from './components/forget-password';
 import { OtpFields } from './components/otp';
@@ -33,26 +34,25 @@ export const LoginPage = (): ReactElement => {
   });
 
   return (
-    <div className="login-container">
-      <div className="login-brand">
-        <img alt="BrainID" className="login-brand-logo" src="/ui-assets/BrainID.svg" width={32} height={32} />
-        <span className="login-brand-name">{t('pages.login.brand')}</span>
+    <div className={styles.container}>
+      <div className={styles.brand}>
+        <Brand />
       </div>
-      <div className="login-card">
+      <div className={styles.card}>
         {!ready ? (
           <div className={styles.loading}>
             <Spin size="large" />
           </div>
         ) : bindMode ? (
-          <div className="login-main">
+          <div className={styles.main}>
             <BindIdp redirectUri={redirectUri} onBack={cancelBind} />
           </div>
         ) : forgetPassword ? (
-          <div className="login-main">
+          <div className={styles.main}>
             <ForgetPassword onClose={() => setForgetPassword(false)} />
           </div>
         ) : (
-          <div className="login-main">
+          <div className={styles.main}>
             <ProForm<LoginFormValues>
               formRef={formRef}
               initialValues={{ 'remember-me': false }}
