@@ -43,7 +43,12 @@ import tools.jackson.databind.ObjectMapper;
 public class IdentitySourceConverter {
 
   private static final String CALLBACK_URL = "callbackUrl";
-  private static final ObjectMapper OBJECT_MAPPER = EncryptionModule.defaultTypingMapper();
+  private static final ObjectMapper SERIALIZE_MAPPER =
+      EncryptionModule.serializerEncryptWithDefaultTyping();
+
+  private static final ObjectMapper PARSE_MAPPER =
+      EncryptionModule.deserializerDecryptWithDefaultTyping();
+  private static final ObjectMapper CONFIG_MAPPER = EncryptionModule.plainMapper();
 
   public Page<IdentitySourceListResult> entityConverterToIdentitySourceListResult(
       org.springframework.data.domain.Page<IdentitySourceEntity> values) {
@@ -131,9 +136,9 @@ public class IdentitySourceConverter {
     try {
       switch (provider) {
         case DINGTALK ->
-            clientConfig = OBJECT_MAPPER.convertValue(param.getBasicConfig(), DingTalkConfig.class);
+            clientConfig = CONFIG_MAPPER.convertValue(param.getBasicConfig(), DingTalkConfig.class);
         case FEISHU ->
-            clientConfig = OBJECT_MAPPER.convertValue(param.getBasicConfig(), FeiShuConfig.class);
+            clientConfig = CONFIG_MAPPER.convertValue(param.getBasicConfig(), FeiShuConfig.class);
         default -> throw new IdentitySourceProviderNotSupportedException();
       }
       if (Objects.isNull(clientConfig)) {
@@ -144,7 +149,7 @@ public class IdentitySourceConverter {
         throw new ConstraintViolationException(validationResult.getConstraintViolations());
       }
       IdentitySourceEntity source = saveConfigParamConverterToEntity(param);
-      source.setBasicConfig(OBJECT_MAPPER.writeValueAsString(clientConfig));
+      source.setBasicConfig(SERIALIZE_MAPPER.writeValueAsString(clientConfig));
       return source;
     } catch (JacksonException e) {
       throw new BrainIdException("Failed to serialize identity source configuration", e);
@@ -186,9 +191,9 @@ public class IdentitySourceConverter {
         IdentitySourceConfig config;
         switch (entity.getProvider()) {
           case DINGTALK ->
-              config = OBJECT_MAPPER.readValue(entity.getBasicConfig(), DingTalkConfig.class);
+              config = PARSE_MAPPER.readValue(entity.getBasicConfig(), DingTalkConfig.class);
           case FEISHU ->
-              config = OBJECT_MAPPER.readValue(entity.getBasicConfig(), FeiShuConfig.class);
+              config = PARSE_MAPPER.readValue(entity.getBasicConfig(), FeiShuConfig.class);
           default -> throw new IdentitySourceProviderNotSupportedException();
         }
         value.putAll(BeanUtils.beanToMap(config));

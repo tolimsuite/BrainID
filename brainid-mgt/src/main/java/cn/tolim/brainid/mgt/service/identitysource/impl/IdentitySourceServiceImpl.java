@@ -7,8 +7,8 @@ import cn.tolim.brainid.audit.context.AuditContext;
 import cn.tolim.brainid.audit.entity.Target;
 import cn.tolim.brainid.audit.enums.TargetType;
 import cn.tolim.brainid.communal.constant.AccountConstants;
-import cn.tolim.brainid.communal.entity.identitysource.IdentitySourceEntity;
 import cn.tolim.brainid.communal.jackjson.encrypt.EncryptionModule;
+import cn.tolim.brainid.communal.entity.identitysource.IdentitySourceEntity;
 import cn.tolim.brainid.communal.repository.identitysource.IdentitySourceRepository;
 import cn.tolim.brainid.identitysource.dingtalk.DingTalkConfig;
 import cn.tolim.brainid.identitysource.dingtalk.DingTalkConfigValidator;
@@ -35,6 +35,7 @@ import org.springframework.data.jpa.domain.Specification;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import tools.jackson.core.JacksonException;
+import tools.jackson.databind.ObjectMapper;
 
 @Slf4j
 @Service
@@ -183,7 +184,7 @@ public class IdentitySourceServiceImpl implements IdentitySourceService {
 
   @Override
   public Boolean identitySourceConfigValidator(IdentitySourceConfigValidatorParam param) {
-    tools.jackson.databind.ObjectMapper objectMapper = EncryptionModule.defaultTypingMapper();
+    ObjectMapper objectMapper = EncryptionModule.plainMapper();
     try {
       return switch (param.getProvider()) {
         case DINGTALK -> {

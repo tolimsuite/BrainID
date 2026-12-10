@@ -62,6 +62,17 @@ public class EncryptionModule extends SimpleModule {
         .build();
   }
 
+  public static ObjectMapper serializerEncryptWithDefaultTyping() {
+    return mapperBuilder(JsonEncryptType.ENCRYPT, JsonEncryptType.NONE)
+        .activateDefaultTyping(
+            defaultTypeValidator(), DefaultTyping.NON_FINAL, JsonTypeInfo.As.PROPERTY)
+        .build();
+  }
+
+  public static ObjectMapper plainMapper() {
+    return createMapper(JsonEncryptType.NONE, JsonEncryptType.NONE);
+  }
+
   public static ObjectMapper createMapper(
       JsonEncryptType serializer, JsonEncryptType deserializer) {
     return mapperBuilder(serializer, deserializer).build();

@@ -33,6 +33,7 @@ import tools.jackson.databind.ObjectMapper;
 public class MessageSettingConverter {
 
   private static final ObjectMapper OBJECT_MAPPER = EncryptionModule.defaultTypingMapper();
+  private static final ObjectMapper CONFIG_MAPPER = EncryptionModule.plainMapper();
 
   public SettingEntity mailProviderConfigToEntity(MailProviderSaveParam param) {
     SettingEntity entity = new SettingEntity();
@@ -76,22 +77,26 @@ public class MessageSettingConverter {
     SmsProviderConfig providerConfig = new SmsProviderConfig();
     if (SmsProvider.QINIU.equals(param.getProvider())) {
       QiNiuSmsProviderConfig config =
-          OBJECT_MAPPER.convertValue(param.getConfig(), QiNiuSmsProviderConfig.class);
+          CONFIG_MAPPER.convertValue(param.getConfig(), QiNiuSmsProviderConfig.class);
       validationResult = ValidationHelp.validateEntity(config);
       providerConfig = config;
       desc = desc + SmsProvider.QINIU.getDesc();
+      config.setSecretKey(EncryptContextHelp.encrypt(config.getSecretKey()));
     } else if (SmsProvider.ALIYUN.equals(param.getProvider())) {
       AliyunSmsProviderConfig config =
-          OBJECT_MAPPER.convertValue(param.getConfig(), AliyunSmsProviderConfig.class);
+          CONFIG_MAPPER.convertValue(param.getConfig(), AliyunSmsProviderConfig.class);
       validationResult = ValidationHelp.validateEntity(config);
       providerConfig = config;
       desc = desc + SmsProvider.ALIYUN.getDesc();
+      config.setAccessKeySecret(
+          EncryptContextHelp.encrypt(config.getAccessKeySecret()));
     } else if (SmsProvider.TENCENT.equals(param.getProvider())) {
       TencentSmsProviderConfig config =
-          OBJECT_MAPPER.convertValue(param.getConfig(), TencentSmsProviderConfig.class);
+          CONFIG_MAPPER.convertValue(param.getConfig(), TencentSmsProviderConfig.class);
       validationResult = ValidationHelp.validateEntity(config);
       providerConfig = config;
       desc = desc + SmsProvider.TENCENT.getDesc();
+      config.setSecretKey(EncryptContextHelp.encrypt(config.getSecretKey()));
     } else {
       throw new BrainIdException("Unsupported SMS provider");
     }
