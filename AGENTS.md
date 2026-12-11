@@ -36,6 +36,26 @@ These instructions apply to the entire repository.
 - OpenAPI generation runs the full application context with mocked infrastructure; do not add
   database, Redis, or Elasticsearch connections to these tests.
 
+## Internationalization
+
+- Backend exceptions, log messages, and Bean Validation messages are localized. Resolve text
+  through `cn.tolim.brainid.support.i18n.Messages` in `brainid-support`; never pass a hardcoded
+  sentence to `throw` or a logger.
+- Message bundles: `brainid-communal/src/main/resources/i18n/messages.properties` (Chinese
+  default) and `messages_en.properties` (English). Both must contain the same keys; the
+  `MessagesTest` in `brainid-communal` enforces parity.
+- Key namespaces: `error.<module>.…`, `log.<module>.…`, and `validation.<module>.…`, where
+  `<module>` is `support`, `communal`, `core`, `mgt`, `portal`, `open_api`, `audit`,
+  `synchronizer`, `authentication`, `identity_source`, `application`, or `protocol`. Patterns use
+  MessageFormat placeholders (`{0}`, `{1}`), not SLF4J `{}`.
+- Bean Validation annotations use `{validation.<module>.…}` keys resolved through
+  `spring.messages.basename=i18n/messages`, configured in every application's
+  `application.properties`.
+- The locale comes from the `brainid.locale` cookie, then `Accept-Language`, then Simplified
+  Chinese (`BrainIdLocaleResolver` in `brainid-communal`).
+- Frontend user-facing text and error messages use the `@brainid/site-i18n` locale resources in
+  both `zh-CN` and `en-US`; do not hardcode display strings in components.
+
 ## Web Workspace
 
 - `brainid-web` is an npm workspaces monorepo; apps live under `brainid-web/apps/`, packages
