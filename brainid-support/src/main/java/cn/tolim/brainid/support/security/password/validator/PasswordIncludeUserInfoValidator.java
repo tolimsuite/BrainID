@@ -4,10 +4,11 @@ import cn.tolim.brainid.support.security.password.PasswordValidator;
 import cn.tolim.brainid.support.security.password.exception.PasswordInvalidException;
 import cn.tolim.brainid.support.util.Pinyin4jUtils;
 import org.apache.commons.lang3.StringUtils;
-import org.passay.MatchBehavior;
+import org.passay.UnicodeString;
+import org.passay.rule.MatchBehavior;
 import org.passay.PasswordData;
-import org.passay.RuleResult;
-import org.passay.UsernameRule;
+import org.passay.ValidationResult;
+import org.passay.rule.UsernameRule;
 
 public final class PasswordIncludeUserInfoValidator implements PasswordValidator {
 
@@ -44,14 +45,14 @@ public final class PasswordIncludeUserInfoValidator implements PasswordValidator
       return;
     }
     if (StringUtils.isNotBlank(username)) {
-      PasswordData data = new PasswordData(password);
-      data.setUsername(username);
-      RuleResult result = new org.passay.PasswordValidator(new UsernameRule()).validate(data);
+      PasswordData data = new PasswordData(username, password);
+      ValidationResult result =
+          new org.passay.DefaultPasswordValidator(new UsernameRule()).validate(data);
       if (!result.isValid()) {
         throw new PasswordInvalidException("Password must not contain the username");
       }
     }
-    if (StringUtils.isNotBlank(phone) && matchBehavior.match(password, phone)) {
+    if (StringUtils.isNotBlank(phone) && matchBehavior.match(new UnicodeString(password), phone)) {
       throw new PasswordInvalidException("Password must not contain the phone number");
     }
     if (StringUtils.isNotBlank(fullName) && matchesPinyin(password, fullName)) {
@@ -62,16 +63,16 @@ public final class PasswordIncludeUserInfoValidator implements PasswordValidator
     }
     if (StringUtils.isNotBlank(email)) {
       int separator = email.lastIndexOf('@');
-      if (separator > 0 && matchBehavior.match(password, email.substring(0, separator))) {
+      if (separator > 0 && matchBehavior.match(new UnicodeString(password), email.substring(0, separator))) {
         throw new PasswordInvalidException("Password must not contain the email local part");
       }
     }
   }
 
   private boolean matchesPinyin(String password, String value) {
-    return matchBehavior.match(password, value)
-        || matchBehavior.match(password, Pinyin4jUtils.getFirstSpellPinYin(value, true))
-        || matchBehavior.match(password, Pinyin4jUtils.getFirstSpellPinYin(value, false))
-        || matchBehavior.match(password, Pinyin4jUtils.getPinYinHeadChar(value));
+    return matchBehavior.match(new UnicodeString(password), value)
+        || matchBehavior.match(new UnicodeString(password), Pinyin4jUtils.getFirstSpellPinYin(value, true))
+        || matchBehavior.match(new UnicodeString(password), Pinyin4jUtils.getFirstSpellPinYin(value, false))
+        || matchBehavior.match(new UnicodeString(password), Pinyin4jUtils.getPinYinHeadChar(value));
   }
 }
