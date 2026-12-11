@@ -2,6 +2,7 @@ package cn.tolim.brainid.protocol.oidc.authentication;
 
 import static cn.tolim.brainid.protocol.oidc.authentication.OAuth2AuthenticationProviderUtils.getAuthenticatedClientElseThrowInvalidClient;
 
+import cn.tolim.brainid.support.i18n.Messages;
 import java.nio.charset.StandardCharsets;
 import java.security.MessageDigest;
 import java.security.NoSuchAlgorithmException;
@@ -9,7 +10,6 @@ import java.security.Principal;
 import java.util.*;
 import org.apache.commons.logging.Log;
 import org.apache.commons.logging.LogFactory;
-import org.springframework.core.log.LogMessage;
 import org.springframework.security.authentication.AuthenticationProvider;
 import org.springframework.security.core.Authentication;
 import org.springframework.security.core.AuthenticationException;
@@ -69,7 +69,7 @@ public final class OAuth2AuthorizationCodeAuthenticationProvider implements Auth
     RegisteredClient registeredClient = clientPrincipal.getRegisteredClient();
 
     if (this.logger.isTraceEnabled()) {
-      this.logger.trace("Retrieved registered client");
+      this.logger.trace(Messages.get("log.protocol.oidc.retrieved_registered_client"));
     }
 
     OAuth2Authorization authorization =
@@ -80,7 +80,7 @@ public final class OAuth2AuthorizationCodeAuthenticationProvider implements Auth
     }
 
     if (this.logger.isTraceEnabled()) {
-      this.logger.trace("Retrieved authorization with authorization code");
+      this.logger.trace(Messages.get("log.protocol.oidc.retrieved_authorization_with_code"));
     }
 
     OAuth2Authorization.Token<OAuth2AuthorizationCode> authorizationCode =
@@ -98,16 +98,14 @@ public final class OAuth2AuthorizationCodeAuthenticationProvider implements Auth
         this.authorizationService.save(authorization);
         if (this.logger.isWarnEnabled()) {
           this.logger.warn(
-              LogMessage.format(
-                  "Invalidated authorization code used by registered client '%s'",
-                  registeredClient.getId()));
+              Messages.get(
+                  "log.protocol.oidc.invalidated_authorization_code", registeredClient.getId()));
         }
       }
       OAuth2Error error =
           new OAuth2Error(
               OAuth2ErrorCodes.INVALID_GRANT,
-              "The authorization code is invalid or hasInvalidate the authorization code given that"
-                  + " a different client is attempting to use it expired.",
+              Messages.get("error.protocol.oidc.authorization_code_invalid"),
               ERROR_URI);
       throw new OAuth2AuthenticationException(error);
     }
@@ -118,15 +116,13 @@ public final class OAuth2AuthorizationCodeAuthenticationProvider implements Auth
             .equals(authorizationCodeAuthentication.getRedirectUri())) {
       if (this.logger.isWarnEnabled()) {
         this.logger.warn(
-            LogMessage.format(
-                "Invalidated redirect_uri used by registered client '%s'",
-                registeredClient.getId()));
+            Messages.get(
+                "log.protocol.oidc.invalidated_redirect_uri", registeredClient.getId()));
       }
       OAuth2Error error =
           new OAuth2Error(
               OAuth2ErrorCodes.INVALID_GRANT,
-              "The redirect_uri does not match the redirection URI used in the authorization"
-                  + " request.",
+              Messages.get("error.protocol.oidc.redirect_uri_mismatch"),
               ERROR_URI);
       throw new OAuth2AuthenticationException(error);
     }
@@ -144,9 +140,8 @@ public final class OAuth2AuthorizationCodeAuthenticationProvider implements Auth
           this.authorizationService.save(authorization);
           if (this.logger.isWarnEnabled()) {
             this.logger.warn(
-                LogMessage.format(
-                    "Invalidated authorization token(s) previously issued to registered client"
-                        + " '%s'",
+                Messages.get(
+                    "log.protocol.oidc.invalidated_authorization_tokens",
                     registeredClient.getId()));
           }
         }
@@ -154,13 +149,13 @@ public final class OAuth2AuthorizationCodeAuthenticationProvider implements Auth
       OAuth2Error error =
           new OAuth2Error(
               OAuth2ErrorCodes.INVALID_GRANT,
-              "The authorization code is invalid or has expired.",
+              Messages.get("error.protocol.oidc.authorization_code_invalid"),
               ERROR_URI);
       throw new OAuth2AuthenticationException(error);
     }
 
     if (this.logger.isTraceEnabled()) {
-      this.logger.trace("Validated token request parameters");
+      this.logger.trace(Messages.get("log.protocol.oidc.validated_token_request"));
     }
 
     Authentication principal = authorization.getAttribute(Principal.class.getName());
@@ -184,13 +179,13 @@ public final class OAuth2AuthorizationCodeAuthenticationProvider implements Auth
       OAuth2Error error =
           new OAuth2Error(
               OAuth2ErrorCodes.SERVER_ERROR,
-              "The token generator failed to generate the access token.",
+              Messages.get("error.protocol.oidc.access_token_generation_failed"),
               ERROR_URI);
       throw new OAuth2AuthenticationException(error);
     }
 
     if (this.logger.isTraceEnabled()) {
-      this.logger.trace("Generated access token");
+      this.logger.trace(Messages.get("log.protocol.oidc.generated_access_token"));
     }
 
     OAuth2AccessToken accessToken =
@@ -222,13 +217,13 @@ public final class OAuth2AuthorizationCodeAuthenticationProvider implements Auth
           OAuth2Error error =
               new OAuth2Error(
                   OAuth2ErrorCodes.SERVER_ERROR,
-                  "The token generator failed to generate a valid refresh token.",
+                  Messages.get("error.protocol.oidc.refresh_token_generation_failed"),
                   ERROR_URI);
           throw new OAuth2AuthenticationException(error);
         }
 
         if (this.logger.isTraceEnabled()) {
-          this.logger.trace("Generated refresh token");
+          this.logger.trace(Messages.get("log.protocol.oidc.generated_refresh_token"));
         }
 
         refreshToken = (OAuth2RefreshToken) generatedRefreshToken;
@@ -251,7 +246,7 @@ public final class OAuth2AuthorizationCodeAuthenticationProvider implements Auth
           OAuth2Error error =
               new OAuth2Error(
                   OAuth2ErrorCodes.SERVER_ERROR,
-                  "Failed to compute hash for Session ID.",
+                  Messages.get("error.protocol.oidc.session_id_hash_failed"),
                   ERROR_URI);
           throw new OAuth2AuthenticationException(error);
         }
@@ -269,13 +264,13 @@ public final class OAuth2AuthorizationCodeAuthenticationProvider implements Auth
         OAuth2Error error =
             new OAuth2Error(
                 OAuth2ErrorCodes.SERVER_ERROR,
-                "The token generator failed to generate the ID token.",
+                Messages.get("error.protocol.oidc.id_token_generation_failed"),
                 ERROR_URI);
         throw new OAuth2AuthenticationException(error);
       }
 
       if (this.logger.isTraceEnabled()) {
-        this.logger.trace("Generated id token");
+        this.logger.trace(Messages.get("log.protocol.oidc.generated_id_token"));
       }
 
       idToken =
@@ -300,7 +295,7 @@ public final class OAuth2AuthorizationCodeAuthenticationProvider implements Auth
     this.authorizationService.save(authorization);
 
     if (this.logger.isTraceEnabled()) {
-      this.logger.trace("Saved authorization");
+      this.logger.trace(Messages.get("log.protocol.oidc.saved_authorization"));
     }
 
     Map<String, Object> additionalParameters = Collections.emptyMap();
@@ -310,7 +305,7 @@ public final class OAuth2AuthorizationCodeAuthenticationProvider implements Auth
     }
 
     if (this.logger.isTraceEnabled()) {
-      this.logger.trace("Authenticated token request");
+      this.logger.trace(Messages.get("log.protocol.oidc.authenticated_token_request"));
     }
 
     return new OAuth2AccessTokenAuthenticationToken(

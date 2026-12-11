@@ -17,6 +17,7 @@ import cn.tolim.brainid.protocol.oidc.authentication.OAuth2AuthorizationImplicit
 import cn.tolim.brainid.protocol.oidc.authentication.OAuth2AuthorizationImplicitRequestAuthenticationException;
 import cn.tolim.brainid.protocol.oidc.authentication.OAuth2AuthorizationImplicitRequestAuthenticationToken;
 import cn.tolim.brainid.protocol.oidc.endpoint.authentication.OAuth2AuthorizationImplicitRequestAuthenticationConverter;
+import cn.tolim.brainid.support.i18n.Messages;
 import jakarta.servlet.FilterChain;
 import jakarta.servlet.ServletException;
 import jakarta.servlet.http.HttpServletRequest;
@@ -29,7 +30,6 @@ import org.apache.commons.lang3.ObjectUtils;
 import org.apache.commons.lang3.RandomStringUtils;
 import org.apache.commons.lang3.StringUtils;
 import org.jspecify.annotations.NonNull;
-import org.springframework.core.log.LogMessage;
 import org.springframework.http.HttpMethod;
 import org.springframework.http.HttpStatus;
 import org.springframework.security.authentication.AbstractAuthenticationToken;
@@ -109,7 +109,9 @@ public final class OAuth2AuthorizationEndpointFilter extends OncePerRequestFilte
               OAuth2Error error =
                   new OAuth2Error(
                       OAuth2ErrorCodes.INVALID_REQUEST,
-                      "OAuth 2.0 Parameter: " + OAuth2ParameterNames.REDIRECT_URI,
+                      Messages.get(
+                          "error.protocol.oidc.oauth2_parameter",
+                          OAuth2ParameterNames.REDIRECT_URI),
                       null);
               throw new OAuth2AuthorizationCodeRequestAuthenticationException(error, null);
             }
@@ -198,7 +200,8 @@ public final class OAuth2AuthorizationEndpointFilter extends OncePerRequestFilte
           request, response, authenticationResult);
     } catch (OAuth2AuthenticationException ex) {
       if (this.logger.isTraceEnabled()) {
-        this.logger.trace(LogMessage.format("Authorization request failed: %s", ex.getError()), ex);
+        this.logger.trace(
+            Messages.get("log.protocol.authorization_request_failed", ex.getError()), ex);
       }
       this.authenticationFailureHandler.onAuthenticationFailure(request, response, ex);
     }
@@ -325,7 +328,7 @@ public final class OAuth2AuthorizationEndpointFilter extends OncePerRequestFilte
     }
 
     if (this.logger.isTraceEnabled()) {
-      this.logger.trace("Redirecting to client with error");
+      this.logger.trace(Messages.get("log.protocol.oidc.redirecting_to_client"));
     }
 
     UriComponentsBuilder uriBuilder =

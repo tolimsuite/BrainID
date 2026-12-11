@@ -19,6 +19,7 @@ import cn.tolim.brainid.protocol.jwt.token.IdToken;
 import cn.tolim.brainid.protocol.jwt.token.IdTokenContext;
 import cn.tolim.brainid.protocol.jwt.token.IdTokenGenerator;
 import cn.tolim.brainid.protocol.jwt.token.JwtIdTokenGenerator;
+import cn.tolim.brainid.support.i18n.Messages;
 import cn.tolim.brainid.support.security.authentication.WebAuthenticationDetails;
 import cn.tolim.brainid.support.security.userdetails.UserDetails;
 import java.time.Duration;
@@ -41,7 +42,7 @@ public final class JwtLoginAuthenticationTokenProvider implements Authentication
           (JwtLoginAuthenticationToken) authentication;
       Authentication principal = (Authentication) requestAuthenticationToken.getPrincipal();
       if (!isPrincipalAuthenticated(principal)) {
-        this.logger.info("Did not authenticate jwt request since principal not authenticated");
+        this.logger.info(Messages.get("log.protocol.jwt.principal_not_authenticated"));
         return authentication;
       }
       JwtProtocolConfig config = requestAuthenticationToken.getConfig();
@@ -75,7 +76,7 @@ public final class JwtLoginAuthenticationTokenProvider implements Authentication
               .build();
 
       authorizationService.save(jwtAuthentication);
-      this.logger.info("Saved authorization with id token");
+      this.logger.info(Messages.get("log.protocol.jwt.authorization_saved"));
       JwtAuthenticationToken jwtAuthenticationToken =
           new JwtAuthenticationToken(principal, requestAuthenticationToken.getConfig(), idToken);
       jwtAuthenticationToken.setTargetUrl(requestAuthenticationToken.getTargetUrl());
@@ -89,12 +90,17 @@ public final class JwtLoginAuthenticationTokenProvider implements Authentication
       if (e instanceof AppAccountNotExistException) {
         JwtError error =
             new JwtError(
-                JwtErrorCodes.APP_ACCOUNT_NOT_EXIST, "App account not exist", JWT_ERROR_URI);
+                JwtErrorCodes.APP_ACCOUNT_NOT_EXIST,
+                Messages.get("error.protocol.app_account_not_exist"),
+                JWT_ERROR_URI);
         throw new JwtAuthenticationException(error);
       }
 
       throw new JwtAuthenticationException(
-          new JwtError(JwtErrorCodes.SERVER_ERROR, "JWT authentication failed", JWT_ERROR_URI));
+          new JwtError(
+              JwtErrorCodes.SERVER_ERROR,
+              Messages.get("error.protocol.jwt.authentication_failed"),
+              JWT_ERROR_URI));
     }
   }
 

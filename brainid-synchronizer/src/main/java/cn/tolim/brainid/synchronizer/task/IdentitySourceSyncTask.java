@@ -5,6 +5,7 @@ import static cn.tolim.brainid.support.constant.BrainIdConstants.COLON;
 import cn.tolim.brainid.communal.enums.TriggerType;
 import cn.tolim.brainid.identitysource.core.IdentitySource;
 import cn.tolim.brainid.identitysource.core.IdentitySourceConfig;
+import cn.tolim.brainid.support.i18n.Messages;
 import cn.tolim.brainid.support.lock.LockAspect;
 import cn.tolim.brainid.support.lock.RedisLock;
 import cn.tolim.brainid.support.trace.TraceUtils;
@@ -24,7 +25,7 @@ public class IdentitySourceSyncTask implements Runnable {
   public void run() {
     StopWatch stopWatch = new StopWatch();
     stopWatch.start();
-    logger.info("[Task] Starting identity source [{}] synchronization", name);
+    logger.info(Messages.get("log.synchronizer.task.starting", name));
     String traceId = idGenerator.generateId().toString();
     TraceUtils.put(traceId);
     String lockKey = LockAspect.getBrainIdLockKeyPrefix() + COLON + id;
@@ -41,9 +42,8 @@ public class IdentitySourceSyncTask implements Runnable {
       }
       TraceUtils.remove();
       logger.info(
-          "[Task] Finished identity source [{}] synchronization in {} ms",
-          name,
-          stopWatch.getTotalTimeMillis());
+          Messages.get(
+              "log.synchronizer.task.finished", name, stopWatch.getTotalTimeMillis()));
     }
   }
 

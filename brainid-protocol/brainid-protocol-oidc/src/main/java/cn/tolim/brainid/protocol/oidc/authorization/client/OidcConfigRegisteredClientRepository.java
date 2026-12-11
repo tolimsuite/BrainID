@@ -2,6 +2,7 @@ package cn.tolim.brainid.protocol.oidc.authorization.client;
 
 import cn.tolim.brainid.communal.entity.app.po.AppOidcConfigPO;
 import cn.tolim.brainid.communal.repository.app.AppOidcConfigRepository;
+import cn.tolim.brainid.support.i18n.Messages;
 import java.util.Objects;
 import org.springframework.security.oauth2.core.AuthorizationGrantType;
 import org.springframework.security.oauth2.core.ClientAuthenticationMethod;
@@ -23,7 +24,8 @@ public class OidcConfigRegisteredClientRepository implements RegisteredClientRep
 
   @Override
   public void save(RegisteredClient registeredClient) {
-    throw new UnsupportedOperationException("Registered client persistence is not supported");
+    throw new UnsupportedOperationException(
+        Messages.get("error.protocol.oidc.persistence_not_supported"));
   }
 
   @Override

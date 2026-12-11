@@ -6,6 +6,7 @@ import static cn.tolim.brainid.protocol.jwt.exception.JwtErrorCodes.SERVER_ERROR
 import cn.tolim.brainid.application.jwt.model.JwtProtocolConfig;
 import cn.tolim.brainid.protocol.jwt.exception.JwtAuthenticationException;
 import cn.tolim.brainid.protocol.jwt.exception.JwtError;
+import cn.tolim.brainid.support.i18n.Messages;
 import org.apache.commons.lang3.StringUtils;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -25,12 +26,15 @@ public final class JwtLogoutAuthenticationProvider implements AuthenticationProv
     if (!StringUtils.equals(
         logoutAuthenticationToken.getPostLogoutRedirectUri(), config.getPostLogoutRedirectUri())) {
       logger.info(
-          String.format(
-              "Jwt logout: with post_logout_redirect_uri %s does not match supplied"
-                  + " post_logout_redirect_uri %s.",
+          Messages.get(
+              "log.protocol.jwt.logout_redirect_uri_mismatch",
               logoutAuthenticationToken.getPostLogoutRedirectUri(),
               config.getPostLogoutRedirectUri()));
-      JwtError error = new JwtError(SERVER_ERROR, "Invalid JWT logout request", JWT_ERROR_URI);
+      JwtError error =
+          new JwtError(
+              SERVER_ERROR,
+              Messages.get("error.protocol.jwt.invalid_logout_request"),
+              JWT_ERROR_URI);
       throw new JwtAuthenticationException(error);
     }
     return authentication;

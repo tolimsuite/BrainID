@@ -6,6 +6,7 @@ import cn.tolim.brainid.communal.constant.ProtocolConstants;
 import cn.tolim.brainid.protocol.core.EndpointMatcher;
 import cn.tolim.brainid.protocol.core.configurer.AbstractConfigurer;
 import cn.tolim.brainid.protocol.oidc.authorization.client.OidcConfigRegisteredClientRepositoryWrapper;
+import cn.tolim.brainid.support.i18n.Messages;
 import cn.tolim.brainid.support.security.crypto.password.NoOpPasswordEncoder;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
@@ -152,8 +153,7 @@ public final class OAuth2ClientAuthenticationConfigurer extends AbstractConfigur
       error =
           new OAuth2Error(
               error.getErrorCode(),
-              "Client authentication failed. Either the client or the client credentials are"
-                  + " invalid.",
+              Messages.get("error.protocol.oidc.client_authentication_failed"),
               OIDC_ERROR_URI);
     } else {
       httpResponse.setStatusCode(HttpStatus.BAD_REQUEST);

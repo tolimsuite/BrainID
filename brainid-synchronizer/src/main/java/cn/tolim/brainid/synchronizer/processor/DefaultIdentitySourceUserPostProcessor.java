@@ -22,6 +22,7 @@ import cn.tolim.brainid.communal.storage.Storage;
 import cn.tolim.brainid.core.message.mail.MailMsgEventPublish;
 import cn.tolim.brainid.identitysource.core.domain.User;
 import cn.tolim.brainid.identitysource.core.processor.IdentitySourceSyncUserPostProcessor;
+import cn.tolim.brainid.support.i18n.Messages;
 import cn.tolim.brainid.support.repository.base.IdEntity;
 import cn.tolim.brainid.support.security.password.PasswordGenerator;
 import cn.tolim.brainid.support.util.JsonUtils;
@@ -121,7 +122,7 @@ public class DefaultIdentitySourceUserPostProcessor extends AbstractIdentitySour
         publishMessage(new ArrayList<>(processData.getCreateUsers()));
       }
     } catch (Exception e) {
-      log.error("Failed to process user data", e);
+      log.error(Messages.get("log.synchronizer.user.process_failed"), e);
       platformTransactionManager.rollback(transactionStatus);
       updateSyncHistory(processData, history, SyncStatus.FAIL);
     }
@@ -354,18 +355,20 @@ public class DefaultIdentitySourceUserPostProcessor extends AbstractIdentitySour
                 .keySet()
                 .forEach(thirdPartyUser -> {
                   if (currentUser.getExternalId().equals(thirdPartyUser.getUserId())) {
-                    log.info("Processing upstream user [{}]", thirdPartyUser.getUserId());
+                    log.info(
+                        Messages.get(
+                            "log.synchronizer.user.processing", thirdPartyUser.getUserId()));
 
                     if (!equalsUser(thirdPartyUser, currentUser, identitySource.getId())) {
 
                       setUpdateUser(thirdPartyUser, currentUser, identitySource);
                       log.info(
-                          "Upstream user [{}] maps to local user [{}]({}); user information"
-                              + " changed, updating: {}",
-                          thirdPartyUser.getUserId(),
-                          currentUser.getUsername(),
-                          currentUser.getId(),
-                          JsonUtils.writeValueAsString(currentUser));
+                          Messages.get(
+                              "log.synchronizer.user.update_detected",
+                              thirdPartyUser.getUserId(),
+                              currentUser.getUsername(),
+                              currentUser.getId(),
+                              JsonUtils.writeValueAsString(currentUser)));
                       updateUsers.add(currentUser);
                     } else {
                       skipUsers.add(
@@ -373,14 +376,14 @@ public class DefaultIdentitySourceUserPostProcessor extends AbstractIdentitySour
                               .user(currentUser)
                               .actionType(IdentitySourceActionType.UPDATE)
                               .status(SyncStatus.SKIP)
-                              .reason("User information is consistent")
+                              .reason(Messages.get("error.synchronizer.record.user_consistent"))
                               .build());
                       log.info(
-                          "Upstream user [{}] maps to local user [{}]({}); user information is"
-                              + " unchanged",
-                          thirdPartyUser.getUserId(),
-                          currentUser.getUsername(),
-                          currentUser.getId());
+                          Messages.get(
+                              "log.synchronizer.user.unchanged",
+                              thirdPartyUser.getUserId(),
+                              currentUser.getUsername(),
+                              currentUser.getId()));
                     }
 
                     Set<OrganizationEntity> thirdPartyOrganizations =
@@ -394,15 +397,15 @@ public class DefaultIdentitySourceUserPostProcessor extends AbstractIdentitySour
                           createOrganizationMember(
                               createOrganizationMembers, currentUser, organization);
                           log.info(
-                              "Upstream user [{}] maps to existing local user [{}]({}); creating"
-                                  + " organization [{}]({}) membership for member [{}]({})",
-                              thirdPartyUser.getUserId(),
-                              currentUser.getUsername(),
-                              currentUser.getId(),
-                              organization.getName(),
-                              organization.getId(),
-                              currentUser.getUsername(),
-                              currentUser.getId());
+                              Messages.get(
+                                  "log.synchronizer.user.membership_creating",
+                                  thirdPartyUser.getUserId(),
+                                  currentUser.getUsername(),
+                                  currentUser.getId(),
+                                  organization.getName(),
+                                  organization.getId(),
+                                  currentUser.getUsername(),
+                                  currentUser.getId()));
                         });
 
                     currentOrganizations.stream()
@@ -412,15 +415,15 @@ public class DefaultIdentitySourceUserPostProcessor extends AbstractIdentitySour
                         .forEach(organization -> {
                           Set<String> ids = deleteOrganizationMembers.get(currentUser.getId());
                           log.info(
-                              "Upstream user [{}] maps to existing local user [{}]({}); removing"
-                                  + " organization [{}]({}) membership for member [{}]({})",
-                              thirdPartyUser.getUserId(),
-                              currentUser.getUsername(),
-                              currentUser.getId(),
-                              organization.getName(),
-                              organization.getId(),
-                              currentUser.getUsername(),
-                              currentUser.getId());
+                              Messages.get(
+                                  "log.synchronizer.user.membership_removing",
+                                  thirdPartyUser.getUserId(),
+                                  currentUser.getUsername(),
+                                  currentUser.getId(),
+                                  organization.getName(),
+                                  organization.getId(),
+                                  currentUser.getUsername(),
+                                  currentUser.getId()));
                           if (org.apache.commons.collections4.CollectionUtils.isNotEmpty(ids)) {
                             ids.add(organization.getId());
                             deleteOrganizationMembers.put(currentUser.getId(), ids);
@@ -429,7 +432,9 @@ public class DefaultIdentitySourceUserPostProcessor extends AbstractIdentitySour
                           deleteOrganizationMembers.put(
                               currentUser.getId(), new HashSet<>(Set.of(organization.getId())));
                         });
-                    log.info("Finished processing upstream user [{}]", thirdPartyUser.getUserId());
+                    log.info(
+                        Messages.get(
+                            "log.synchronizer.user.finished", thirdPartyUser.getUserId()));
                   }
                 }));
 
@@ -441,13 +446,14 @@ public class DefaultIdentitySourceUserPostProcessor extends AbstractIdentitySour
                 .contains(i.getUserId()))
         .collect(toSet())
         .forEach(thirdPartyUser -> {
-          log.info("Processing upstream user [{}]", thirdPartyUser.getUserId());
+          log.info(Messages.get("log.synchronizer.user.processing", thirdPartyUser.getUserId()));
 
           UserEntity userEntity = thirdPartyUserToUserEntity(thirdPartyUser, identitySource);
           log.info(
-              "Upstream user [{}] does not exist locally; creating user: {}",
-              thirdPartyUser.getUserId(),
-              JsonUtils.writeValueAsString(userEntity));
+              Messages.get(
+                  "log.synchronizer.user.creating",
+                  thirdPartyUser.getUserId(),
+                  JsonUtils.writeValueAsString(userEntity)));
           createUsers.add(userEntity);
 
           thirdPartyUsers
@@ -455,15 +461,15 @@ public class DefaultIdentitySourceUserPostProcessor extends AbstractIdentitySour
               .forEach(organization -> {
                 createOrganizationMember(createOrganizationMembers, userEntity, organization);
                 log.info(
-                    "Upstream user [{}] does not exist locally; creating organization [{}]({})"
-                        + " membership for member [{}]({})",
-                    thirdPartyUser.getUserId(),
-                    organization.getName(),
-                    organization.getId(),
-                    userEntity.getUsername(),
-                    userEntity.getId());
+                    Messages.get(
+                        "log.synchronizer.user.membership_creating_for_new",
+                        thirdPartyUser.getUserId(),
+                        organization.getName(),
+                        organization.getId(),
+                        userEntity.getUsername(),
+                        userEntity.getId()));
               });
-          log.info("Finished processing upstream user [{}]", thirdPartyUser.getUserId());
+          log.info(Messages.get("log.synchronizer.user.finished", thirdPartyUser.getUserId()));
         });
 
     Set<UserEntity> deleteUsers =
@@ -476,9 +482,8 @@ public class DefaultIdentitySourceUserPostProcessor extends AbstractIdentitySour
             .collect(toSet());
     for (UserEntity user : deleteUsers) {
       log.info(
-          "Upstream user is missing but local user [{}]({}) exists",
-          user.getUsername(),
-          user.getId());
+          Messages.get(
+              "log.synchronizer.user.missing_upstream", user.getUsername(), user.getId()));
     }
     return ProcessDataResult.builder()
         .createUsers(createUsers)
@@ -516,15 +521,19 @@ public class DefaultIdentitySourceUserPostProcessor extends AbstractIdentitySour
 
           if (createUser.getUsername().equals(user.getUsername())) {
             log.info(
-                "Skipping upstream user [{}] create: username [{}] already exists",
-                createUser.getExternalId(),
-                user.getUsername());
+                Messages.get(
+                    "log.synchronizer.user.skip_create_username_exists",
+                    createUser.getExternalId(),
+                    user.getUsername()));
             skipUsers.add(
                 SkipUser.builder()
                     .user(createUser)
                     .actionType(IdentitySourceActionType.INSERT)
                     .status(SyncStatus.FAIL)
-                    .reason("Username [" + createUser.getUsername() + "] already exists")
+                    .reason(
+                        Messages.get(
+                            "error.synchronizer.record.username_exists",
+                            createUser.getUsername()))
                     .build());
             userIterator.remove();
 
@@ -541,15 +550,18 @@ public class DefaultIdentitySourceUserPostProcessor extends AbstractIdentitySour
           if (StringUtils.isNotBlank(createUser.getEmail())
               && createUser.getEmail().equals(user.getEmail())) {
             log.info(
-                "Skipping upstream user [{}] create: email [{}] already exists",
-                createUser.getExternalId(),
-                user.getEmail());
+                Messages.get(
+                    "log.synchronizer.user.skip_create_email_exists",
+                    createUser.getExternalId(),
+                    user.getEmail()));
             skipUsers.add(
                 SkipUser.builder()
                     .user(createUser)
                     .actionType(IdentitySourceActionType.INSERT)
                     .status(SyncStatus.FAIL)
-                    .reason("Email [" + createUser.getEmail() + "] already exists")
+                    .reason(
+                        Messages.get(
+                            "error.synchronizer.record.email_exists", createUser.getEmail()))
                     .build());
             userIterator.remove();
 
@@ -566,15 +578,18 @@ public class DefaultIdentitySourceUserPostProcessor extends AbstractIdentitySour
           if (StringUtils.isNotBlank(createUser.getPhone())
               && createUser.getPhone().equals(user.getPhone())) {
             log.info(
-                "Skipping upstream user [{}] create: phone [{}] already exists",
-                createUser.getExternalId(),
-                user.getPhone());
+                Messages.get(
+                    "log.synchronizer.user.skip_create_phone_exists",
+                    createUser.getExternalId(),
+                    user.getPhone()));
             skipUsers.add(
                 SkipUser.builder()
                     .user(createUser)
                     .actionType(IdentitySourceActionType.INSERT)
                     .status(SyncStatus.FAIL)
-                    .reason("Phone [" + createUser.getPhone() + "] already exists")
+                    .reason(
+                        Messages.get(
+                            "error.synchronizer.record.phone_exists", createUser.getPhone()))
                     .build());
             userIterator.remove();
 
@@ -604,15 +619,19 @@ public class DefaultIdentitySourceUserPostProcessor extends AbstractIdentitySour
           if (updateUser.getUsername().equals(user.getUsername())
               && !updateUser.getId().equals(user.getId())) {
             log.info(
-                "Skipping upstream user [{}] update: username [{}] already exists",
-                updateUser.getExternalId(),
-                user.getUsername());
+                Messages.get(
+                    "log.synchronizer.user.skip_update_username_exists",
+                    updateUser.getExternalId(),
+                    user.getUsername()));
             skipUsers.add(
                 SkipUser.builder()
                     .user(updateUser)
                     .actionType(IdentitySourceActionType.UPDATE)
                     .status(SyncStatus.FAIL)
-                    .reason("Username [" + updateUser.getUsername() + "] already exists")
+                    .reason(
+                        Messages.get(
+                            "error.synchronizer.record.username_exists",
+                            updateUser.getUsername()))
                     .build());
             userIterator.remove();
           }
@@ -627,15 +646,18 @@ public class DefaultIdentitySourceUserPostProcessor extends AbstractIdentitySour
               && updateUser.getEmail().equals(user.getEmail())
               && !updateUser.getId().equals(user.getId())) {
             log.info(
-                "Skipping upstream user [{}] update: email [{}] already exists",
-                updateUser.getExternalId(),
-                user.getEmail());
+                Messages.get(
+                    "log.synchronizer.user.skip_update_email_exists",
+                    updateUser.getExternalId(),
+                    user.getEmail()));
             skipUsers.add(
                 SkipUser.builder()
                     .user(updateUser)
                     .actionType(IdentitySourceActionType.UPDATE)
                     .status(SyncStatus.FAIL)
-                    .reason("Email [" + updateUser.getEmail() + "] already exists")
+                    .reason(
+                        Messages.get(
+                            "error.synchronizer.record.email_exists", updateUser.getEmail()))
                     .build());
             userIterator.remove();
           }
@@ -650,15 +672,18 @@ public class DefaultIdentitySourceUserPostProcessor extends AbstractIdentitySour
               && updateUser.getPhone().equals(user.getPhone())
               && !updateUser.getId().equals(user.getId())) {
             log.info(
-                "Skipping upstream user [{}] update: phone [{}] already exists",
-                updateUser.getExternalId(),
-                user.getPhone());
+                Messages.get(
+                    "log.synchronizer.user.skip_update_phone_exists",
+                    updateUser.getExternalId(),
+                    user.getPhone()));
             skipUsers.add(
                 SkipUser.builder()
                     .user(updateUser)
                     .actionType(IdentitySourceActionType.UPDATE)
                     .status(SyncStatus.FAIL)
-                    .reason("Phone [" + updateUser.getPhone() + "] already exists")
+                    .reason(
+                        Messages.get(
+                            "error.synchronizer.record.phone_exists", updateUser.getPhone()))
                     .build());
             userIterator.remove();
           }

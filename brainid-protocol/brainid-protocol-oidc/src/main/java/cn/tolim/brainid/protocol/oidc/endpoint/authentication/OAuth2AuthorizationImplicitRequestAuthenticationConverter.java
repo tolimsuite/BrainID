@@ -9,6 +9,7 @@ import static org.springframework.security.oauth2.core.OAuth2ErrorCodes.UNSUPPOR
 
 import cn.tolim.brainid.protocol.oidc.authentication.OAuth2AuthorizationImplicitRequestAuthenticationException;
 import cn.tolim.brainid.protocol.oidc.authentication.OAuth2AuthorizationImplicitRequestAuthenticationToken;
+import cn.tolim.brainid.support.i18n.Messages;
 import jakarta.servlet.http.HttpServletRequest;
 import java.util.*;
 import org.springframework.security.authentication.AnonymousAuthenticationToken;
@@ -146,7 +147,7 @@ public final class OAuth2AuthorizationImplicitRequestAuthenticationConverter
     OAuth2Error error =
         new OAuth2Error(
             errorCode,
-            "OAuth 2.0 Parameter: " + parameterName,
+            Messages.get("error.protocol.oidc.oauth2_parameter", parameterName),
             OAuth2AuthorizationImplicitRequestAuthenticationConverter.DEFAULT_ERROR_URI);
     throw new OAuth2AuthorizationImplicitRequestAuthenticationException(error, null);
   }

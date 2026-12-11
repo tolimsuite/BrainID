@@ -5,6 +5,7 @@ import static cn.tolim.brainid.protocol.oidc.endpoint.authentication.OAuth2Autho
 import static cn.tolim.brainid.support.security.util.SecurityUtils.isPrincipalAuthenticated;
 import static org.springframework.security.oauth2.core.endpoint.OAuth2ParameterNames.*;
 
+import cn.tolim.brainid.support.i18n.Messages;
 import java.security.Principal;
 import java.util.HashMap;
 import java.util.Map;
@@ -94,14 +95,14 @@ public final class OAuth2AuthorizationImplicitRequestAuthenticationProvider
       OAuth2Error error =
           new OAuth2Error(
               OAuth2ErrorCodes.INVALID_REQUEST,
-              "OAuth 2.0 Parameter: " + OAuth2ParameterNames.CLIENT_ID,
+              Messages.get("error.protocol.oidc.oauth2_parameter", OAuth2ParameterNames.CLIENT_ID),
               OAuth2AuthorizationImplicitRequestAuthenticationProvider.ERROR_URI);
       throwError(error, authorizationImplicitRequestAuthenticationToken);
       return null;
     }
 
     if (this.logger.isTraceEnabled()) {
-      this.logger.trace("Retrieved registered client");
+      this.logger.trace(Messages.get("log.protocol.oidc.retrieved_registered_client"));
     }
 
     OAuth2AuthorizationImplicitRequestAuthenticationContext authenticationContext =
@@ -113,7 +114,7 @@ public final class OAuth2AuthorizationImplicitRequestAuthenticationProvider
     this.authenticationValidator.accept(authenticationContext);
 
     if (this.logger.isTraceEnabled()) {
-      this.logger.trace("Validated token request parameters");
+      this.logger.trace(Messages.get("log.protocol.oidc.validated_token_request"));
     }
 
     Authentication principal =
@@ -121,8 +122,7 @@ public final class OAuth2AuthorizationImplicitRequestAuthenticationProvider
 
     if (!isPrincipalAuthenticated(principal)) {
       if (this.logger.isTraceEnabled()) {
-        this.logger.trace(
-            "Did not authenticate authorization code request since principal not authenticated");
+        this.logger.trace(Messages.get("log.protocol.oidc.principal_not_authenticated"));
       }
 
       return authorizationImplicitRequestAuthenticationToken;
@@ -161,13 +161,13 @@ public final class OAuth2AuthorizationImplicitRequestAuthenticationProvider
         OAuth2Error error =
             new OAuth2Error(
                 OAuth2ErrorCodes.SERVER_ERROR,
-                "The token generator failed to generate the access token.",
+                Messages.get("error.protocol.oidc.access_token_generation_failed"),
                 ERROR_URI);
         throw new OAuth2AuthenticationException(error);
       }
 
       if (this.logger.isTraceEnabled()) {
-        this.logger.trace("Generated access token");
+        this.logger.trace(Messages.get("log.protocol.oidc.generated_access_token"));
       }
 
       accessToken =
@@ -206,13 +206,13 @@ public final class OAuth2AuthorizationImplicitRequestAuthenticationProvider
         OAuth2Error error =
             new OAuth2Error(
                 OAuth2ErrorCodes.SERVER_ERROR,
-                "The token generator failed to generate the ID token.",
+                Messages.get("error.protocol.oidc.id_token_generation_failed"),
                 ERROR_URI);
         throw new OAuth2AuthenticationException(error);
       }
 
       if (this.logger.isTraceEnabled()) {
-        this.logger.trace("Generated id token");
+        this.logger.trace(Messages.get("log.protocol.oidc.generated_id_token"));
       }
 
       idToken =
@@ -234,7 +234,7 @@ public final class OAuth2AuthorizationImplicitRequestAuthenticationProvider
     this.authorizationService.save(authorization);
 
     if (this.logger.isTraceEnabled()) {
-      this.logger.trace("Saved authorization");
+      this.logger.trace(Messages.get("log.protocol.oidc.saved_authorization"));
     }
 
     Map<String, Object> additionalParameters = new HashMap<>();
@@ -252,7 +252,7 @@ public final class OAuth2AuthorizationImplicitRequestAuthenticationProvider
     }
 
     if (this.logger.isTraceEnabled()) {
-      this.logger.trace("Authenticated implicit request");
+      this.logger.trace(Messages.get("log.protocol.oidc.authenticated_implicit_request"));
     }
 
     OAuth2AuthorizationImplicitAccessTokenAuthenticationToken

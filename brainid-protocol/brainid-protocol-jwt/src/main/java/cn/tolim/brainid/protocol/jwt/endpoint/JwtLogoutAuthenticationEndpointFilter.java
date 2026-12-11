@@ -8,6 +8,7 @@ import cn.tolim.brainid.protocol.jwt.endpoint.authentication.JwtLogoutAuthentica
 import cn.tolim.brainid.protocol.jwt.exception.JwtAuthenticationException;
 import cn.tolim.brainid.protocol.jwt.exception.JwtError;
 import cn.tolim.brainid.protocol.jwt.exception.JwtErrorCodes;
+import cn.tolim.brainid.support.i18n.Messages;
 import cn.tolim.brainid.support.security.authentication.AuthenticationProvider;
 import cn.tolim.brainid.support.security.authentication.WebAuthenticationDetails;
 import jakarta.servlet.FilterChain;
@@ -16,7 +17,6 @@ import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
 import java.io.IOException;
 import org.jspecify.annotations.NonNull;
-import org.springframework.core.log.LogMessage;
 import org.springframework.security.authentication.AbstractAuthenticationToken;
 import org.springframework.security.authentication.AuthenticationDetailsSource;
 import org.springframework.security.authentication.AuthenticationManager;
@@ -112,7 +112,8 @@ public final class JwtLogoutAuthenticationEndpointFilter extends OncePerRequestF
       authenticationSuccessHandler.onAuthenticationSuccess(request, response, authenticationResult);
     } catch (JwtAuthenticationException ex) {
       if (this.logger.isTraceEnabled()) {
-        this.logger.trace(LogMessage.format("JWT logout request failed: %s", ex.getError()), ex);
+        this.logger.trace(
+            Messages.get("log.protocol.jwt.logout_request_failed", ex.getError()), ex);
       }
       this.authenticationFailureHandler.onAuthenticationFailure(request, response, ex);
     } catch (Exception ex) {

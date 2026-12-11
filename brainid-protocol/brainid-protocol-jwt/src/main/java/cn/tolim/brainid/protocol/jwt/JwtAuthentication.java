@@ -1,5 +1,6 @@
 package cn.tolim.brainid.protocol.jwt;
 
+import cn.tolim.brainid.support.i18n.Messages;
 import java.io.Serializable;
 import java.time.Instant;
 import java.util.UUID;
@@ -51,7 +52,7 @@ public class JwtAuthentication implements Serializable {
 
   public void setId(final String id) {
     if (id == null) {
-      throw new NullPointerException("id is marked non-null but is null");
+      throw new NullPointerException(Messages.get("error.protocol.jwt.argument_null", "id"));
     } else {
       this.id = id;
     }
@@ -59,7 +60,7 @@ public class JwtAuthentication implements Serializable {
 
   public void setToken(final String token) {
     if (token == null) {
-      throw new NullPointerException("token is marked non-null but is null");
+      throw new NullPointerException(Messages.get("error.protocol.jwt.argument_null", "token"));
     } else {
       this.token = token;
     }
@@ -67,7 +68,7 @@ public class JwtAuthentication implements Serializable {
 
   public void setIssuer(final String issuer) {
     if (issuer == null) {
-      throw new NullPointerException("issuer is marked non-null but is null");
+      throw new NullPointerException(Messages.get("error.protocol.jwt.argument_null", "issuer"));
     } else {
       this.issuer = issuer;
     }
@@ -75,7 +76,7 @@ public class JwtAuthentication implements Serializable {
 
   public void setSubject(final String subject) {
     if (subject == null) {
-      throw new NullPointerException("subject is marked non-null but is null");
+      throw new NullPointerException(Messages.get("error.protocol.jwt.argument_null", "subject"));
     } else {
       this.subject = subject;
     }
@@ -83,7 +84,7 @@ public class JwtAuthentication implements Serializable {
 
   public void setAudience(final String audience) {
     if (audience == null) {
-      throw new NullPointerException("audience is marked non-null but is null");
+      throw new NullPointerException(Messages.get("error.protocol.jwt.argument_null", "audience"));
     } else {
       this.audience = audience;
     }
@@ -91,7 +92,7 @@ public class JwtAuthentication implements Serializable {
 
   public void setClientId(final String clientId) {
     if (clientId == null) {
-      throw new NullPointerException("clientId is marked non-null but is null");
+      throw new NullPointerException(Messages.get("error.protocol.jwt.argument_null", "clientId"));
     } else {
       this.clientId = clientId;
     }
@@ -99,7 +100,7 @@ public class JwtAuthentication implements Serializable {
 
   public void setPrincipal(final Authentication principal) {
     if (principal == null) {
-      throw new NullPointerException("principal is marked non-null but is null");
+      throw new NullPointerException(Messages.get("error.protocol.jwt.argument_null", "principal"));
     } else {
       this.principal = principal;
     }
@@ -107,7 +108,7 @@ public class JwtAuthentication implements Serializable {
 
   public void setIssuedAt(final Instant issuedAt) {
     if (issuedAt == null) {
-      throw new NullPointerException("issuedAt is marked non-null but is null");
+      throw new NullPointerException(Messages.get("error.protocol.jwt.argument_null", "issuedAt"));
     } else {
       this.issuedAt = issuedAt;
     }
@@ -115,7 +116,7 @@ public class JwtAuthentication implements Serializable {
 
   public void setExpiresAt(final Instant expiresAt) {
     if (expiresAt == null) {
-      throw new NullPointerException("expiresAt is marked non-null but is null");
+      throw new NullPointerException(Messages.get("error.protocol.jwt.argument_null", "expiresAt"));
     } else {
       this.expiresAt = expiresAt;
     }
@@ -145,7 +146,8 @@ public class JwtAuthentication implements Serializable {
 
     public JwtAuthenticationBuilder id(final String id) {
       if (id == null) {
-        throw new NullPointerException("id is marked non-null but is null");
+        throw new NullPointerException(
+            Messages.get("error.protocol.jwt.argument_null", "id"));
       } else {
         this.id = id;
         return this;
@@ -154,7 +156,8 @@ public class JwtAuthentication implements Serializable {
 
     public JwtAuthenticationBuilder token(final String token) {
       if (token == null) {
-        throw new NullPointerException("token is marked non-null but is null");
+        throw new NullPointerException(
+            Messages.get("error.protocol.jwt.argument_null", "token"));
       } else {
         this.token = token;
         return this;
@@ -163,7 +166,8 @@ public class JwtAuthentication implements Serializable {
 
     public JwtAuthenticationBuilder issuer(final String issuer) {
       if (issuer == null) {
-        throw new NullPointerException("issuer is marked non-null but is null");
+        throw new NullPointerException(
+            Messages.get("error.protocol.jwt.argument_null", "issuer"));
       } else {
         this.issuer = issuer;
         return this;
@@ -172,7 +176,8 @@ public class JwtAuthentication implements Serializable {
 
     public JwtAuthenticationBuilder subject(final String subject) {
       if (subject == null) {
-        throw new NullPointerException("subject is marked non-null but is null");
+        throw new NullPointerException(
+            Messages.get("error.protocol.jwt.argument_null", "subject"));
       } else {
         this.subject = subject;
         return this;
@@ -181,7 +186,8 @@ public class JwtAuthentication implements Serializable {
 
     public JwtAuthenticationBuilder audience(final String audience) {
       if (audience == null) {
-        throw new NullPointerException("audience is marked non-null but is null");
+        throw new NullPointerException(
+            Messages.get("error.protocol.jwt.argument_null", "audience"));
       } else {
         this.audience = audience;
         return this;
@@ -190,7 +196,8 @@ public class JwtAuthentication implements Serializable {
 
     public JwtAuthenticationBuilder clientId(final String clientId) {
       if (clientId == null) {
-        throw new NullPointerException("clientId is marked non-null but is null");
+        throw new NullPointerException(
+            Messages.get("error.protocol.jwt.argument_null", "clientId"));
       } else {
         this.clientId = clientId;
         return this;
@@ -199,7 +206,8 @@ public class JwtAuthentication implements Serializable {
 
     public JwtAuthenticationBuilder principal(final Authentication principal) {
       if (principal == null) {
-        throw new NullPointerException("principal is marked non-null but is null");
+        throw new NullPointerException(
+            Messages.get("error.protocol.jwt.argument_null", "principal"));
       } else {
         this.principal = principal;
         return this;
@@ -208,7 +216,8 @@ public class JwtAuthentication implements Serializable {
 
     public JwtAuthenticationBuilder issuedAt(final Instant issuedAt) {
       if (issuedAt == null) {
-        throw new NullPointerException("issuedAt is marked non-null but is null");
+        throw new NullPointerException(
+            Messages.get("error.protocol.jwt.argument_null", "issuedAt"));
       } else {
         this.issuedAt = issuedAt;
         return this;
@@ -217,7 +226,8 @@ public class JwtAuthentication implements Serializable {
 
     public JwtAuthenticationBuilder expiresAt(final Instant expiresAt) {
       if (expiresAt == null) {
-        throw new NullPointerException("expiresAt is marked non-null but is null");
+        throw new NullPointerException(
+            Messages.get("error.protocol.jwt.argument_null", "expiresAt"));
       } else {
         this.expiresAt = expiresAt;
         return this;

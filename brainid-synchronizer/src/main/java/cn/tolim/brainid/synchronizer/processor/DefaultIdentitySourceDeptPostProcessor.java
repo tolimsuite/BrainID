@@ -22,6 +22,7 @@ import cn.tolim.brainid.communal.storage.Storage;
 import cn.tolim.brainid.core.message.mail.MailMsgEventPublish;
 import cn.tolim.brainid.identitysource.core.domain.Dept;
 import cn.tolim.brainid.identitysource.core.processor.IdentitySourceSyncDeptPostProcessor;
+import cn.tolim.brainid.support.i18n.Messages;
 import cn.tolim.brainid.support.repository.base.IdEntity;
 import cn.tolim.brainid.support.security.password.PasswordGenerator;
 import cn.tolim.brainid.support.util.JsonUtils;
@@ -73,7 +74,7 @@ public class DefaultIdentitySourceDeptPostProcessor extends AbstractIdentitySour
     try {
       StopWatch stopWatch = new StopWatch();
       stopWatch.start();
-      log.info("Processing organization data");
+      log.info(Messages.get("log.synchronizer.organization.processing"));
       IdentitySourceEntity identitySource = getIdentitySource(identitySourceId);
       StrategyConfig strategyConfig = getStrategyConfig(identitySourceId);
 
@@ -88,7 +89,9 @@ public class DefaultIdentitySourceDeptPostProcessor extends AbstractIdentitySour
 
       childrenOrganizationHandler(identitySource, deptList, strategyConfig, statistics);
       stopWatch.stop();
-      log.info("Finished processing organization data in {} ms", stopWatch.getTotalTimeMillis());
+      log.info(
+          Messages.get(
+              "log.synchronizer.organization.process_finished", stopWatch.getTotalTimeMillis()));
 
       history.setUpdatedCount(statistics.getUpdateOrganizations().size());
       history.setCreatedCount(statistics.getCreateOrganizations().size());
@@ -102,7 +105,7 @@ public class DefaultIdentitySourceDeptPostProcessor extends AbstractIdentitySour
 
       platformTransactionManager.commit(transactionStatus);
     } catch (Exception e) {
-      log.error("Failed to process organization data", e);
+      log.error(Messages.get("log.synchronizer.organization.process_failed"), e);
       platformTransactionManager.rollback(transactionStatus);
 
       history.setEndTime(LocalDateTime.now());
@@ -168,9 +171,8 @@ public class DefaultIdentitySourceDeptPostProcessor extends AbstractIdentitySour
     Optional<OrganizationEntity> optional =
         organizationRepository.findById(strategyConfig.getOrganization().getTargetId());
     if (optional.isEmpty()) {
-      log.error("Failed to process child organizations: parent organization does not exist");
-      throw new RuntimeException(
-          "Failed to process child organizations: parent organization does not exist");
+      log.error(Messages.get("error.synchronizer.organization.parent_missing"));
+      throw new RuntimeException(Messages.get("error.synchronizer.organization.parent_missing"));
     }
 
     Set<Modal> modals = buildModal(deptList, list);
@@ -273,7 +275,7 @@ public class DefaultIdentitySourceDeptPostProcessor extends AbstractIdentitySour
               SkipOrganization.builder()
                   .organization(current)
                   .actionType(IdentitySourceActionType.UPDATE)
-                  .reason("Organization information is consistent")
+                  .reason(Messages.get("error.synchronizer.record.organization_consistent"))
                   .build());
         }
 

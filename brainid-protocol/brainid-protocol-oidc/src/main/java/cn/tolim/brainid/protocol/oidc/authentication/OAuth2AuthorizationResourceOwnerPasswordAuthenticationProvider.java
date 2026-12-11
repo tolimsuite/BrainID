@@ -5,6 +5,7 @@ import static cn.tolim.brainid.protocol.oidc.authentication.OAuth2AuthorizationR
 import static cn.tolim.brainid.support.security.authentication.AuthenticationProvider.USERNAME_PASSWORD;
 import static cn.tolim.brainid.support.security.util.SecurityUtils.isPrincipalAuthenticated;
 
+import cn.tolim.brainid.support.i18n.Messages;
 import cn.tolim.brainid.support.security.authentication.WebAuthenticationDetails;
 import jakarta.servlet.http.HttpServletRequest;
 import java.nio.charset.StandardCharsets;
@@ -99,7 +100,7 @@ public final class OAuth2AuthorizationResourceOwnerPasswordAuthenticationProvide
     RegisteredClient registeredClient = clientPrincipal.getRegisteredClient();
 
     if (this.logger.isTraceEnabled()) {
-      this.logger.trace("Retrieved registered client");
+      this.logger.trace(Messages.get("log.protocol.oidc.retrieved_registered_client"));
     }
 
     OAuth2AuthorizationResourceOwnerPasswordAuthenticationContext authenticationContext =
@@ -111,15 +112,14 @@ public final class OAuth2AuthorizationResourceOwnerPasswordAuthenticationProvide
     this.authenticationValidator.accept(authenticationContext);
 
     if (this.logger.isTraceEnabled()) {
-      this.logger.trace("Validated token request parameters");
+      this.logger.trace(Messages.get("log.protocol.oidc.validated_token_request"));
     }
 
     Authentication principal =
         getUsernamePasswordAuthentication(authorizationPasswordAuthenticationToken);
     if (!isPrincipalAuthenticated(principal)) {
       if (this.logger.isTraceEnabled()) {
-        this.logger.trace(
-            "Did not authenticate authorization code request since principal not authenticated");
+        this.logger.trace(Messages.get("log.protocol.oidc.principal_not_authenticated"));
       }
 
       return authorizationPasswordAuthenticationToken;
@@ -149,13 +149,13 @@ public final class OAuth2AuthorizationResourceOwnerPasswordAuthenticationProvide
       OAuth2Error error =
           new OAuth2Error(
               OAuth2ErrorCodes.SERVER_ERROR,
-              "The token generator failed to generate the access token.",
+              Messages.get("error.protocol.oidc.access_token_generation_failed"),
               ERROR_URI);
       throw new OAuth2AuthenticationException(error);
     }
 
     if (this.logger.isTraceEnabled()) {
-      this.logger.trace("Generated access token");
+      this.logger.trace(Messages.get("log.protocol.oidc.generated_access_token"));
     }
 
     OAuth2AccessToken accessToken =
@@ -189,13 +189,13 @@ public final class OAuth2AuthorizationResourceOwnerPasswordAuthenticationProvide
         OAuth2Error error =
             new OAuth2Error(
                 OAuth2ErrorCodes.SERVER_ERROR,
-                "The token generator failed to generate the refresh token.",
+                Messages.get("error.protocol.oidc.refresh_token_generation_failed"),
                 ERROR_URI);
         throw new OAuth2AuthenticationException(error);
       }
 
       if (this.logger.isTraceEnabled()) {
-        this.logger.trace("Generated refresh token");
+        this.logger.trace(Messages.get("log.protocol.oidc.generated_refresh_token"));
       }
 
       refreshToken = (OAuth2RefreshToken) generatedRefreshToken;
@@ -217,7 +217,7 @@ public final class OAuth2AuthorizationResourceOwnerPasswordAuthenticationProvide
           OAuth2Error error =
               new OAuth2Error(
                   OAuth2ErrorCodes.SERVER_ERROR,
-                  "Failed to compute hash for Session ID.",
+                  Messages.get("error.protocol.oidc.session_id_hash_failed"),
                   ERROR_URI);
           throw new OAuth2AuthenticationException(error);
         }
@@ -233,13 +233,13 @@ public final class OAuth2AuthorizationResourceOwnerPasswordAuthenticationProvide
         OAuth2Error error =
             new OAuth2Error(
                 OAuth2ErrorCodes.SERVER_ERROR,
-                "The token generator failed to generate the ID token.",
+                Messages.get("error.protocol.oidc.id_token_generation_failed"),
                 ERROR_URI);
         throw new OAuth2AuthenticationException(error);
       }
 
       if (this.logger.isTraceEnabled()) {
-        this.logger.trace("Generated id token");
+        this.logger.trace(Messages.get("log.protocol.oidc.generated_id_token"));
       }
 
       idToken =
@@ -259,7 +259,7 @@ public final class OAuth2AuthorizationResourceOwnerPasswordAuthenticationProvide
     this.authorizationService.save(authorization);
 
     if (this.logger.isTraceEnabled()) {
-      this.logger.trace("Saved authorization");
+      this.logger.trace(Messages.get("log.protocol.oidc.saved_authorization"));
     }
 
     Map<String, Object> additionalParameters = new HashMap<>(16);
@@ -268,7 +268,7 @@ public final class OAuth2AuthorizationResourceOwnerPasswordAuthenticationProvide
     }
 
     if (this.logger.isTraceEnabled()) {
-      this.logger.trace("Authenticated token request");
+      this.logger.trace(Messages.get("log.protocol.oidc.authenticated_token_request"));
     }
 
     return new OAuth2AccessTokenAuthenticationToken(
@@ -314,7 +314,10 @@ public final class OAuth2AuthorizationResourceOwnerPasswordAuthenticationProvide
     } catch (UsernameNotFoundException e) {
 
       OAuth2Error error =
-          new OAuth2Error(OAuth2ErrorCodes.INVALID_GRANT, "username not found.", ERROR_URI);
+          new OAuth2Error(
+              OAuth2ErrorCodes.INVALID_GRANT,
+              Messages.get("error.protocol.oidc.username_not_found"),
+              ERROR_URI);
       throw new OAuth2AuthenticationException(error);
     }
   }

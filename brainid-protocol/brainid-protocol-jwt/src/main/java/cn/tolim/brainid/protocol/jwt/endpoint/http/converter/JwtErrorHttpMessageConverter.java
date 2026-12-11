@@ -3,6 +3,7 @@ package cn.tolim.brainid.protocol.jwt.endpoint.http.converter;
 import cn.tolim.brainid.protocol.core.http.converter.HttpMessageConverters;
 import cn.tolim.brainid.protocol.jwt.endpoint.JwtParameterNames;
 import cn.tolim.brainid.protocol.jwt.exception.JwtError;
+import cn.tolim.brainid.support.i18n.Messages;
 import java.nio.charset.Charset;
 import java.nio.charset.StandardCharsets;
 import java.util.HashMap;
@@ -58,7 +59,9 @@ public class JwtErrorHttpMessageConverter extends AbstractHttpMessageConverter<J
                   Collectors.toMap(Map.Entry::getKey, entry -> String.valueOf(entry.getValue()))));
     } catch (Exception ex) {
       throw new HttpMessageNotReadableException(
-          "An error occurred reading the JWT error: " + ex.getMessage(), ex, inputMessage);
+          Messages.get("error.protocol.jwt.error_read_failed", ex.getMessage()),
+          ex,
+          inputMessage);
     }
   }
 
@@ -76,7 +79,7 @@ public class JwtErrorHttpMessageConverter extends AbstractHttpMessageConverter<J
       }
     } catch (Exception ex) {
       throw new HttpMessageNotWritableException(
-          "An error occurred writing the JWT error: " + ex.getMessage(), ex);
+          Messages.get("error.protocol.jwt.error_write_failed", ex.getMessage()), ex);
     }
   }
 

@@ -12,6 +12,7 @@ import cn.tolim.brainid.protocol.jwt.exception.JwtError;
 import cn.tolim.brainid.protocol.jwt.exception.JwtErrorCodes;
 import cn.tolim.brainid.protocol.jwt.token.IdToken;
 import cn.tolim.brainid.support.exception.TemplateNotExistException;
+import cn.tolim.brainid.support.i18n.Messages;
 import cn.tolim.brainid.support.security.authentication.AuthenticationProvider;
 import cn.tolim.brainid.support.security.authentication.WebAuthenticationDetails;
 import freemarker.cache.ClassTemplateLoader;
@@ -30,7 +31,6 @@ import java.util.Map;
 import java.util.Objects;
 import java.util.UUID;
 import org.jspecify.annotations.NonNull;
-import org.springframework.core.log.LogMessage;
 import org.springframework.http.MediaType;
 import org.springframework.security.authentication.AbstractAuthenticationToken;
 import org.springframework.security.authentication.AuthenticationDetailsSource;
@@ -138,7 +138,8 @@ public final class JwtLoginAuthenticationEndpointFilter extends OncePerRequestFi
           request, response, authenticationResult);
     } catch (JwtAuthenticationException ex) {
       if (this.logger.isTraceEnabled()) {
-        this.logger.trace(LogMessage.format("Authorization request failed: %s", ex.getError()), ex);
+        this.logger.trace(
+            Messages.get("log.protocol.authorization_request_failed", ex.getError()), ex);
       }
       this.authenticationFailureHandler.onAuthenticationFailure(request, response, ex);
     } catch (AuthenticationException ex) {
@@ -147,7 +148,9 @@ public final class JwtLoginAuthenticationEndpointFilter extends OncePerRequestFi
           response,
           new JwtAuthenticationException(
               new JwtError(
-                  JwtErrorCodes.SERVER_ERROR, "JWT authentication failed", JWT_ERROR_URI)));
+                  JwtErrorCodes.SERVER_ERROR,
+                  Messages.get("error.protocol.jwt.authentication_failed"),
+                  JWT_ERROR_URI)));
     }
   }
 
@@ -171,10 +174,12 @@ public final class JwtLoginAuthenticationEndpointFilter extends OncePerRequestFi
       data.put(TARGET_URL, targetUri);
       template.process(data, response.getWriter());
     } catch (TemplateException | IOException e) {
-      logger.error("Template processing failed", e);
+      logger.error(Messages.get("log.protocol.template_processing_failed"), e);
       JwtError error =
           new JwtError(
-              JwtErrorCodes.SERVER_ERROR, "JWT authorization response failed", JWT_ERROR_URI);
+              JwtErrorCodes.SERVER_ERROR,
+              Messages.get("error.protocol.jwt.authorization_response_failed"),
+              JWT_ERROR_URI);
       throwError(error);
     }
   }

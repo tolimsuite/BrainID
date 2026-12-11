@@ -14,6 +14,7 @@ import cn.tolim.brainid.protocol.form.FormAuthorizationService;
 import cn.tolim.brainid.protocol.form.client.FormRegisteredClient;
 import cn.tolim.brainid.protocol.form.exception.FormAuthenticationException;
 import cn.tolim.brainid.protocol.form.exception.FormError;
+import cn.tolim.brainid.support.i18n.Messages;
 import cn.tolim.brainid.support.security.userdetails.UserDetails;
 import cn.tolim.brainid.support.util.AesUtils;
 import java.nio.charset.StandardCharsets;
@@ -36,7 +37,7 @@ public final class FormAuthenticationTokenProvider implements AuthenticationProv
       Authentication principal = (Authentication) requestAuthenticationToken.getPrincipal();
       if (!isPrincipalAuthenticated(principal)) {
         if (this.logger.isTraceEnabled()) {
-          this.logger.trace("Did not authenticate form request since principal not authenticated");
+          this.logger.trace(Messages.get("log.protocol.form.principal_not_authenticated"));
         }
         return authentication;
       }
@@ -66,10 +67,17 @@ public final class FormAuthenticationTokenProvider implements AuthenticationProv
       return new FormAuthenticationToken(principal, username, password, config);
     } catch (AppAccountNotExistException exception) {
       FormError error =
-          new FormError(APP_ACCOUNT_NOT_EXIST, "App account not exist", FORM_ERROR_URI);
+          new FormError(
+              APP_ACCOUNT_NOT_EXIST,
+              Messages.get("error.protocol.app_account_not_exist"),
+              FORM_ERROR_URI);
       throw new FormAuthenticationException(error);
     } catch (Exception exception) {
-      FormError error = new FormError(SERVER_ERROR, "Form authentication failed", FORM_ERROR_URI);
+      FormError error =
+          new FormError(
+              SERVER_ERROR,
+              Messages.get("error.protocol.form.authentication_failed"),
+              FORM_ERROR_URI);
       throw new FormAuthenticationException(error);
     }
   }
