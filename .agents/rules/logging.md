@@ -13,13 +13,24 @@ These rules apply whenever code writes a log statement.
 
 ## Format
 
-- Use parameterized messages with `{}` placeholders. Do not concatenate strings or call
-  `toString()` to build a message.
+- Resolve every message through the shared helper `cn.tolim.brainid.support.i18n.Messages`:
+  `logger.info(Messages.get("log.<module>.<event>", args))`. Never pass a hardcoded sentence to
+  a logger.
+- Keep message patterns in the shared bundles with MessageFormat placeholders (`{0}`, `{1}`).
+  Do not concatenate strings or call `toString()` to build a message.
 - Build structured event detail with the project's logging helper; render operation, target, and
   outcome as key=value pairs.
 - Pass the exception as the last argument. Do not embed stack traces in the message.
-- Write one English, declarative line per event. No banners, separators, or multi-line
-  messages.
+- Write one declarative line per event. No banners, separators, or multi-line messages.
+
+## Internationalization
+
+- Both language bundles must carry every log key: the Chinese default
+  `brainid-communal/src/main/resources/i18n/messages.properties` and the English
+  `messages_en.properties` in the same directory. The current request or JVM locale selects the
+  text.
+- Use the `log.<module>` key namespace; keep the English text in the `_en` bundle and a natural
+  Chinese translation in the default bundle.
 
 ## Content
 

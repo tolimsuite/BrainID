@@ -12,6 +12,13 @@ application services, and infrastructure adapters.
   contract; do not rename one without a migration note.
 - Throw the most specific domain error. Do not signal failure with a boolean, a null return, an
   error field in a success body, or a transport-specific exception.
+- Human-readable descriptions are internationalized: resolve them with
+  `Messages.get("error.<module>.<condition>", args)` from
+  `cn.tolim.brainid.support.i18n.Messages`. Never hardcode a description sentence. Both the
+  Chinese default bundle and the English bundle (under
+  `brainid-communal/src/main/resources/i18n/`) must carry every key.
+- Bean Validation annotations use message keys of the form `{validation.<module>.<rule>}`; Spring
+  resolves them from the same bundles.
 
 ## Boundaries
 
@@ -39,7 +46,8 @@ application services, and infrastructure adapters.
 - Log a failure once, in the boundary handler. Do not also log it in the service.
 - Log client errors at `INFO` without a stack trace; log server errors at `ERROR` with the error.
 - Include the method, path, `code`, and `traceId`. Do not log request bodies, headers, tokens, or
-  credentials.
+  credentials. Message text follows `.agents/rules/logging.md` and resolves through the shared
+  message bundles.
 
 ## Validation
 
