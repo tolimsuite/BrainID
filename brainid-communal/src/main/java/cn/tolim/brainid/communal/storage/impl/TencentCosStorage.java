@@ -4,6 +4,7 @@ import cn.tolim.brainid.communal.jackjson.encrypt.JsonPropertyEncrypt;
 import cn.tolim.brainid.communal.storage.AbstractStorage;
 import cn.tolim.brainid.communal.storage.StorageConfig;
 import cn.tolim.brainid.communal.storage.StorageProviderException;
+import cn.tolim.brainid.support.i18n.Messages;
 import com.qcloud.cos.COSClient;
 import com.qcloud.cos.ClientConfig;
 import com.qcloud.cos.auth.BasicCOSCredentials;
@@ -59,16 +60,18 @@ public class TencentCosStorage extends AbstractStorage {
         cosClient.createBucket(createBucketRequest);
       } catch (CosServiceException serverException) {
         log.error(
-            "tencent create bucket server exception: {}",
-            serverException.getErrorMessage(),
+            Messages.get(
+                "log.communal.storage.tencent.create_bucket_server_error",
+                serverException.getErrorMessage()),
             serverException);
-        throw new StorageProviderException("tencent create bucket exception");
+        throw new StorageProviderException(Messages.get("error.communal.storage.tencent.create_bucket_failed"));
       } catch (CosClientException clientException) {
         log.error(
-            "tencent create bucket client exception: {}",
-            clientException.getMessage(),
+            Messages.get(
+                "log.communal.storage.tencent.create_bucket_client_error",
+                clientException.getMessage()),
             clientException);
-        throw new StorageProviderException("tencent create bucket exception");
+        throw new StorageProviderException(Messages.get("error.communal.storage.tencent.create_bucket_failed"));
       }
     }
   }
@@ -90,8 +93,8 @@ public class TencentCosStorage extends AbstractStorage {
           + URLEncoder.encode(putObjectRequest.getKey(), StandardCharsets.UTF_8)
               .replaceAll("\\+", "%20");
     } catch (Exception e) {
-      log.error("tencent upload exception: {}", e.getMessage(), e);
-      throw new StorageProviderException("tencent upload exception", e);
+      log.error(Messages.get("log.communal.storage.tencent.upload_error", e.getMessage()), e);
+      throw new StorageProviderException(Messages.get("error.communal.storage.tencent.upload_failed"), e);
     }
   }
 
@@ -105,8 +108,8 @@ public class TencentCosStorage extends AbstractStorage {
       URL url = cosClient.generatePresignedUrl(req);
       return url.toString();
     } catch (Exception e) {
-      log.error("tencent download exception: {}", e.getMessage(), e);
-      throw new StorageProviderException("tencent download exception", e);
+      log.error(Messages.get("log.communal.storage.tencent.download_error", e.getMessage()), e);
+      throw new StorageProviderException(Messages.get("error.communal.storage.tencent.download_failed"), e);
     }
   }
 
@@ -114,20 +117,20 @@ public class TencentCosStorage extends AbstractStorage {
   @Data
   public static class Config extends StorageConfig.Config {
 
-    @NotEmpty(message = "AppId is required")
+    @NotEmpty(message = "{validation.communal.storage.app_id.required}")
     private String appId;
 
-    @NotEmpty(message = "SecretId is required")
+    @NotEmpty(message = "{validation.communal.storage.secret_id.required}")
     private String secretId;
 
     @JsonPropertyEncrypt
-    @NotEmpty(message = "SecretKey is required")
+    @NotEmpty(message = "{validation.communal.storage.secret_key.required}")
     private String secretKey;
 
-    @NotEmpty(message = "Region is required")
+    @NotEmpty(message = "{validation.communal.storage.region.required}")
     private String region;
 
-    @NotEmpty(message = "Bucket is required")
+    @NotEmpty(message = "{validation.communal.storage.bucket.required}")
     private String bucket;
   }
 }

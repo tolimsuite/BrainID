@@ -1,5 +1,6 @@
 package cn.tolim.brainid.communal.message.enums;
 
+import cn.tolim.brainid.support.i18n.Messages;
 import cn.tolim.brainid.support.web.converter.EnumConvert;
 import com.fasterxml.jackson.annotation.JsonValue;
 import java.io.Serializable;
@@ -26,7 +27,7 @@ public enum MailSafetyType implements Serializable {
         return status;
       }
     }
-    throw new NullPointerException("Type not found");
+    throw new NullPointerException(Messages.get("error.communal.enum.type_not_found"));
   }
 
   public String getCode() {

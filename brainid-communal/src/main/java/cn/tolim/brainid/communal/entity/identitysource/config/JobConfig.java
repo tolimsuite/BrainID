@@ -3,6 +3,7 @@ package cn.tolim.brainid.communal.entity.identitysource.config;
 import static com.cronutils.model.field.expression.FieldExpressionFactory.*;
 
 import cn.tolim.brainid.support.exception.BrainIdException;
+import cn.tolim.brainid.support.i18n.Messages;
 import com.cronutils.builder.CronBuilder;
 import com.cronutils.model.Cron;
 import com.cronutils.model.CronType;
@@ -38,15 +39,15 @@ public class JobConfig implements Serializable {
   @Serial private static final long serialVersionUID = -1L;
 
   @Parameter(description = "Job execution mode")
-  @NotNull(message = "Select a job execution mode")
+  @NotNull(message = "{validation.communal.job_config.execution_mode.required}")
   private Mode mode;
 
-  @NotNull(message = "Select a job execution weekday")
+  @NotNull(message = "{validation.communal.job_config.execution_weekday.required}")
   @Parameter(description = "Job execution weekday")
   private List<DayOfWeek> dayOfWeek;
 
   @Parameter(description = "Job execution value")
-  @NotEmpty(message = "Job execution value is required")
+  @NotEmpty(message = "{validation.communal.job_config.execution_value.required}")
   @JsonAlias({"time", "interval"})
   private String value;
 
@@ -87,7 +88,7 @@ public class JobConfig implements Serializable {
   @JsonIgnore
   public String getCronExpression(CronType cronType) {
     if (!(cronType.equals(CronType.SPRING) || cronType.equals(CronType.QUARTZ))) {
-      throw new BrainIdException("Unsupported type [" + cronType + "]");
+      throw new BrainIdException(Messages.get("error.communal.job_config.unsupported_cron_type", cronType));
     }
 
     FieldExpression hour = always();
@@ -135,7 +136,7 @@ public class JobConfig implements Serializable {
     String cronAsString = cron.asString();
 
     CronExpression parse = CronExpression.parse(cronAsString);
-    log.debug("Spring Cron Expression: {} ", parse);
+    log.debug(Messages.get("log.communal.job_config.cron_expression", parse));
     return parse.toString();
   }
 }

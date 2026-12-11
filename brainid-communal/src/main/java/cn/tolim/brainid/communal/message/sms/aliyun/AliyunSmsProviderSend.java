@@ -4,6 +4,7 @@ import cn.tolim.brainid.communal.message.enums.SmsProvider;
 import cn.tolim.brainid.communal.message.sms.SendSmsRequest;
 import cn.tolim.brainid.communal.message.sms.SmsProviderSend;
 import cn.tolim.brainid.communal.message.sms.SmsResponse;
+import cn.tolim.brainid.support.i18n.Messages;
 import cn.tolim.brainid.support.util.JsonUtils;
 import com.aliyun.dysmsapi20170525.Client;
 import com.aliyun.dysmsapi20170525.models.SendSmsResponse;
@@ -26,7 +27,7 @@ public class AliyunSmsProviderSend implements SmsProviderSend {
     try {
       this.client = new Client(aliConfig);
     } catch (Exception e) {
-      log.error("Aliyun SMS client initialization failed: [{}]", e.getMessage());
+      log.error(Messages.get("log.communal.sms.aliyun.client_init_failed", e.getMessage()));
     }
   }
 
@@ -45,11 +46,11 @@ public class AliyunSmsProviderSend implements SmsProviderSend {
       String message = sendSmsResponse.getBody().getMessage();
       return new SmsResponse(message, "OK".equals(code), SmsProvider.ALIYUN);
     } catch (TeaException error) {
-      log.error("Aliyun SMS send failed: [{}]", error.message);
+      log.error(Messages.get("log.communal.sms.aliyun.send_failed", error.message));
       return new SmsResponse(error.message, Boolean.FALSE, SmsProvider.ALIYUN);
     } catch (Exception exception) {
       TeaException error = new TeaException(exception.getMessage(), exception);
-      log.error("Aliyun SMS send failed: [{}]", error.message);
+      log.error(Messages.get("log.communal.sms.aliyun.send_failed", error.message));
       return new SmsResponse(error.message, Boolean.FALSE, SmsProvider.ALIYUN);
     }
   }

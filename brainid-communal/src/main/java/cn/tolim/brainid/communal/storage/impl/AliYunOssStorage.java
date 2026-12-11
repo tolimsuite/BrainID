@@ -4,6 +4,7 @@ import cn.tolim.brainid.communal.jackjson.encrypt.JsonPropertyEncrypt;
 import cn.tolim.brainid.communal.storage.AbstractStorage;
 import cn.tolim.brainid.communal.storage.StorageConfig;
 import cn.tolim.brainid.communal.storage.StorageProviderException;
+import cn.tolim.brainid.support.i18n.Messages;
 import com.aliyun.oss.HttpMethod;
 import com.aliyun.oss.OSS;
 import com.aliyun.oss.OSSClientBuilder;
@@ -70,8 +71,8 @@ public class AliYunOssStorage extends AbstractStorage {
           + SEPARATOR
           + URLEncoder.encode(key, StandardCharsets.UTF_8).replaceAll("\\+", "%20");
     } catch (Exception e) {
-      log.error("ali yun upload exception: {}", e.getMessage(), e);
-      throw new StorageProviderException("ali yun upload exception", e);
+      log.error(Messages.get("log.communal.storage.aliyun.upload_error", e.getMessage()), e);
+      throw new StorageProviderException(Messages.get("error.communal.storage.aliyun.upload_failed"), e);
     }
   }
 
@@ -89,20 +90,20 @@ public class AliYunOssStorage extends AbstractStorage {
   @Data
   public static class Config extends StorageConfig.Config {
 
-    @NotEmpty(message = "AccessKeyId is required")
+    @NotEmpty(message = "{validation.communal.storage.access_key_id.required}")
     private String accessKeyId;
 
     @JsonPropertyEncrypt
-    @NotEmpty(message = "AccessKeySecret is required")
+    @NotEmpty(message = "{validation.communal.storage.access_key_secret.required}")
     private String accessKeySecret;
 
     @org.hibernate.validator.constraints.URL(
-        message = "Invalid endpoint format",
+        message = "{validation.communal.storage.endpoint.invalid}",
         regexp = URL_REGEXP)
-    @NotEmpty(message = "Endpoint is required")
+    @NotEmpty(message = "{validation.communal.storage.endpoint.required}")
     private String endpoint;
 
-    @NotEmpty(message = "Bucket is required")
+    @NotEmpty(message = "{validation.communal.storage.bucket.required}")
     private String bucket;
   }
 }

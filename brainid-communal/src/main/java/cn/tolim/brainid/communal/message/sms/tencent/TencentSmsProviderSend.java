@@ -4,6 +4,7 @@ import cn.tolim.brainid.communal.message.enums.SmsProvider;
 import cn.tolim.brainid.communal.message.sms.SendSmsRequest;
 import cn.tolim.brainid.communal.message.sms.SmsProviderSend;
 import cn.tolim.brainid.communal.message.sms.SmsResponse;
+import cn.tolim.brainid.support.i18n.Messages;
 import com.tencentcloudapi.common.Credential;
 import com.tencentcloudapi.common.exception.TencentCloudSDKException;
 import com.tencentcloudapi.sms.v20210111.SmsClient;
@@ -65,9 +66,8 @@ public class TencentSmsProviderSend implements SmsProviderSend {
           sendStatus.getMessage(), "Ok".equals(sendStatus.getCode()), SmsProvider.TENCENT);
     } catch (TencentCloudSDKException e) {
       log.error(
-          "Tencent Cloud SMS send failed, code: [{}], message: [{}]",
-          e.getErrorCode(),
-          e.getMessage());
+          Messages.get(
+              "log.communal.sms.tencent.send_failed", e.getErrorCode(), e.getMessage()));
       return new SmsResponse(e.getMessage(), Boolean.FALSE, SmsProvider.TENCENT);
     }
   }

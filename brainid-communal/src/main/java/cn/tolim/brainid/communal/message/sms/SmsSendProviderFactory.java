@@ -7,6 +7,7 @@ import cn.tolim.brainid.communal.message.sms.qiniu.QiNiuSmsProviderConfig;
 import cn.tolim.brainid.communal.message.sms.qiniu.QiNiuSmsProviderSend;
 import cn.tolim.brainid.communal.message.sms.tencent.TencentSmsProviderConfig;
 import cn.tolim.brainid.communal.message.sms.tencent.TencentSmsProviderSend;
+import cn.tolim.brainid.support.i18n.Messages;
 
 public class SmsSendProviderFactory {
 
@@ -26,6 +27,6 @@ public class SmsSendProviderFactory {
     if (SmsProvider.QINIU.equals(provider)) {
       return new QiNiuSmsProviderSend((QiNiuSmsProviderConfig) config);
     }
-    throw new IllegalArgumentException("Unsupported SMS provider type");
+    throw new IllegalArgumentException(Messages.get("error.communal.sms.provider_unsupported"));
   }
 }

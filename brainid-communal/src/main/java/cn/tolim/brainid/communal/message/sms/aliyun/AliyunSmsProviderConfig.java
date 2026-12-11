@@ -2,6 +2,7 @@ package cn.tolim.brainid.communal.message.sms.aliyun;
 
 import cn.tolim.brainid.communal.jackjson.encrypt.JsonPropertyEncrypt;
 import cn.tolim.brainid.communal.message.sms.SmsProviderConfig;
+import cn.tolim.brainid.support.i18n.Messages;
 import jakarta.validation.constraints.NotEmpty;
 import lombok.Data;
 import lombok.EqualsAndHashCode;
@@ -11,13 +12,13 @@ import lombok.EqualsAndHashCode;
 public class AliyunSmsProviderConfig extends SmsProviderConfig {
   public AliyunSmsProviderConfig() {}
 
-  @NotEmpty(message = "accessKeyId is required")
+  @NotEmpty(message = "{validation.communal.aliyun_sms.access_key_id.required}")
   private String accessKeyId;
 
   @JsonPropertyEncrypt
-  @NotEmpty(message = "accessKeySecret is required")
+  @NotEmpty(message = "{validation.communal.aliyun_sms.access_key_secret.required}")
   private String accessKeySecret;
 
-  @NotEmpty(message = "signName is required")
+  @NotEmpty(message = "{validation.communal.aliyun_sms.sign_name.required}")
   private String signName;
 }

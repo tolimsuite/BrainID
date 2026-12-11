@@ -4,6 +4,7 @@ import cn.tolim.brainid.communal.message.enums.SmsProvider;
 import cn.tolim.brainid.communal.message.sms.SendSmsRequest;
 import cn.tolim.brainid.communal.message.sms.SmsProviderSend;
 import cn.tolim.brainid.communal.message.sms.SmsResponse;
+import cn.tolim.brainid.support.i18n.Messages;
 import cn.tolim.brainid.support.util.JsonUtils;
 import com.qiniu.common.QiniuException;
 import com.qiniu.http.Response;
@@ -34,7 +35,7 @@ public class QiNiuSmsProviderSend implements SmsProviderSend {
         return new SmsResponse("success", Boolean.TRUE, SmsProvider.QINIU);
       }
     } catch (QiniuException e) {
-      log.error("Qiniu SMS send failed: [{}]", e.getMessage());
+      log.error(Messages.get("log.communal.sms.qiniu.send_failed", e.getMessage()));
     }
     return new SmsResponse("failure", Boolean.FALSE, SmsProvider.QINIU);
   }

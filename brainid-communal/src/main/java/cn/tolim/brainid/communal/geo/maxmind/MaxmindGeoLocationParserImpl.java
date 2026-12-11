@@ -5,6 +5,7 @@ import cn.tolim.brainid.support.constant.BrainIdConstants;
 import cn.tolim.brainid.support.geo.GeoLocation;
 import cn.tolim.brainid.support.geo.GeoLocationParser;
 import cn.tolim.brainid.support.geo.GeoLocationProvider;
+import cn.tolim.brainid.support.i18n.Messages;
 import cn.tolim.brainid.support.util.IpUtils;
 import com.maxmind.db.CHMCache;
 import com.maxmind.geoip2.DatabaseReader;
@@ -100,14 +101,14 @@ public class MaxmindGeoLocationParserImpl implements GeoLocationParser {
           .provider(MAXMIND)
           .build();
     } catch (Exception e) {
-      log.error("Failed to resolve IP location for {}", remote, e);
+      log.error(Messages.get("log.communal.maxmind.resolve_failed", remote), e);
       return GeoLocation.builder().build();
     }
   }
 
   public void download() {
     if (!checkDbFileIsUpdate()) {
-      log.debug("IP database is up to date");
+      log.debug(Messages.get("log.communal.maxmind.database_up_to_date"));
       return;
     }
     RetryPolicy<Object> retryPolicy =
@@ -115,11 +116,11 @@ public class MaxmindGeoLocationParserImpl implements GeoLocationParser {
             .handle(ResourceAccessException.class)
             .withDelay(Duration.ofSeconds(1))
             .withMaxRetries(MAX_RETRIES)
-            .onFailure(event -> log.error("Network error while downloading the IP database"))
+            .onFailure(event -> log.error(Messages.get("log.communal.maxmind.download.network_error")))
             .onRetry(event ->
                 log.warn(
-                    "Network error while downloading the IP database, retry {}",
-                    event.getExecutionCount()))
+                    Messages.get(
+                        "log.communal.maxmind.download.retry", event.getExecutionCount())))
             .build();
     byte[] bytes =
         Failsafe.with(retryPolicy)
@@ -132,18 +133,18 @@ public class MaxmindGeoLocationParserImpl implements GeoLocationParser {
     File directory = new File(BrainIdConstants.IPADDRESS_FILE_DIRECTORY);
     try {
       if (!directory.exists() && !directory.mkdirs()) {
-        throw new IOException("Failed to create directory");
+        throw new IOException(Messages.get("error.communal.maxmind.create_directory_failed"));
       }
       File archive = new File(BrainIdConstants.IPADDRESS_FILE_TAR);
       if (!archive.exists() && !archive.createNewFile()) {
-        throw new IOException("Failed to create IP database file");
+        throw new IOException(Messages.get("error.communal.maxmind.create_database_file_failed"));
       }
       try (FileOutputStream out = new FileOutputStream(archive)) {
         out.write(Objects.requireNonNull(bytes));
       }
       unTar(archive, BrainIdConstants.IPADDRESS_FILE_DIRECTORY);
     } catch (Exception e) {
-      log.error("Failed to download IP database", e);
+      log.error(Messages.get("log.communal.maxmind.download.failed"), e);
     }
   }
 
@@ -153,11 +154,12 @@ public class MaxmindGeoLocationParserImpl implements GeoLocationParser {
             .handle(ResourceAccessException.class)
             .withDelay(Duration.ofSeconds(1))
             .withMaxRetries(MAX_RETRIES)
-            .onFailure(event -> log.error("Failed to check IP database update"))
+            .onFailure(event -> log.error(Messages.get("log.communal.maxmind.check_update.failed")))
             .onRetry(event ->
                 log.warn(
-                    "Network error while checking IP database update, retry {}",
-                    event.getExecutionCount()))
+                    Messages.get(
+                        "log.communal.maxmind.check_update.network_error",
+                        event.getExecutionCount())))
             .build();
     return Failsafe.with(retryPolicy)
         .get(() -> {
@@ -177,7 +179,7 @@ public class MaxmindGeoLocationParserImpl implements GeoLocationParser {
             String sha256 = FileUtils.readFileToString(sha256File, StandardCharsets.UTF_8);
             return !checkFileSha256(archive, sha256.split(" ")[0]);
           } catch (Exception e) {
-            log.error("Failed to check MaxMind update", e);
+            log.error(Messages.get("log.communal.maxmind.check_update.error"), e);
             return false;
           }
         });
@@ -195,7 +197,7 @@ public class MaxmindGeoLocationParserImpl implements GeoLocationParser {
         File target = new File(extractFolder, FilenameUtils.getName(entry.getName()));
         File parent = target.getParentFile();
         if (!parent.exists() && !parent.mkdirs()) {
-          throw new IOException("Failed to create directory");
+          throw new IOException(Messages.get("error.communal.maxmind.create_directory_failed"));
         }
         try (FileOutputStream output = new FileOutputStream(target)) {
           IOUtils.copy(input, output);
@@ -208,7 +210,7 @@ public class MaxmindGeoLocationParserImpl implements GeoLocationParser {
     try (FileInputStream input = new FileInputStream(file)) {
       return DigestUtils.sha256Hex(input).equals(sha256);
     } catch (IOException e) {
-      log.error("SHA-256 integrity check failed", e);
+      log.error(Messages.get("log.communal.maxmind.integrity_check.failed"), e);
       return false;
     }
   }

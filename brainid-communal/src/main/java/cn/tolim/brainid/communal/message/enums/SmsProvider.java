@@ -1,5 +1,6 @@
 package cn.tolim.brainid.communal.message.enums;
 
+import cn.tolim.brainid.support.i18n.Messages;
 import cn.tolim.brainid.support.web.converter.EnumConvert;
 import com.fasterxml.jackson.annotation.JsonValue;
 import java.io.Serializable;
@@ -36,7 +37,7 @@ public enum SmsProvider implements Serializable {
         return status;
       }
     }
-    throw new NullPointerException("Provider not found");
+    throw new NullPointerException(Messages.get("error.communal.enum.provider_not_found"));
   }
 
   @Override

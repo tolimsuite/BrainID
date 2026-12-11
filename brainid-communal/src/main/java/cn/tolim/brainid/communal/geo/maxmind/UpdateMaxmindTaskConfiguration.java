@@ -1,6 +1,7 @@
 package cn.tolim.brainid.communal.geo.maxmind;
 
 import cn.tolim.brainid.support.geo.GeoLocationParser;
+import cn.tolim.brainid.support.i18n.Messages;
 import lombok.RequiredArgsConstructor;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -16,14 +17,14 @@ public class UpdateMaxmindTaskConfiguration {
   public void update() {
     try {
       if (geoLocationParser instanceof MaxmindGeoLocationParserImpl maxmindGeoLocation) {
-        logger.info("IP database update job started");
+        logger.info(Messages.get("log.communal.maxmind.update_job.started"));
         if (maxmindGeoLocation.checkDbFileIsUpdate()) {
           maxmindGeoLocation.download();
         }
-        logger.info("IP database update job finished");
+        logger.info(Messages.get("log.communal.maxmind.update_job.finished"));
       }
     } catch (Exception e) {
-      logger.error("IP database update job failed", e);
+      logger.error(Messages.get("log.communal.maxmind.update_job.failed"), e);
     }
   }
 
