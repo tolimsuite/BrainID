@@ -95,10 +95,16 @@ export const Session = (): ReactElement => {
       ellipsis: true,
       width: 110,
       search: false,
-      renderText: (_, record) =>
-        record.userAgent?.browser && record.userAgent?.browserMajorVersion
-          ? `${record.userAgent.browser} ${record.userAgent.browserMajorVersion}`
-          : '-'
+      renderText: (_, record) => {
+        const browser = record.userAgent?.browser;
+        if (!browser) {
+          return '-';
+        }
+        const majorVersion = record.userAgent?.browserMajorVersion;
+        return majorVersion && majorVersion !== '0'
+          ? `${browser} ${majorVersion}`
+          : browser;
+      }
     },
     {
       title: t('pages.other.session.column.login_time'),
