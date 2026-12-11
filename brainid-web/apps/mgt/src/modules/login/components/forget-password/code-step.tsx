@@ -14,7 +14,7 @@ const { Paragraph } = Typography;
 const submitter: SubmitterProps = {
   searchConfig: { submitText: '' },
   resetButtonProps: { style: { display: 'none' } },
-  submitButtonProps: { size: 'large', htmlType: 'submit', style: { width: '100%' } }
+  submitButtonProps: { size: 'large', style: { width: '100%' } }
 };
 
 export interface CodeStepProps {

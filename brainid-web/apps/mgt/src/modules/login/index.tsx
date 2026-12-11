@@ -58,7 +58,6 @@ export const LoginPage = (): ReactElement => {
                 submitButtonProps: {
                   loading: submitting,
                   size: 'large',
-                  htmlType: 'submit',
                   style: { width: '100%' }
                 }
               }}
