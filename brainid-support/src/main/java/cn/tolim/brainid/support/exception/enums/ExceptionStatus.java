@@ -1,73 +1,68 @@
 package cn.tolim.brainid.support.exception.enums;
 
+import cn.tolim.brainid.support.i18n.Messages;
+
 public enum ExceptionStatus {
-  EX900000("EX900000", "Unknown error"),
+  EX900000("EX900000", "error.status.ex900000"),
 
-  EX900001("EX900001", "System error; please try again later"),
+  EX900001("EX900001", "error.status.ex900001"),
 
-  EX900002("EX900002", "Failed to load configuration"),
+  EX900002("EX900002", "error.status.ex900002"),
 
-  EX900003("EX900003", "Parameter validation failed"),
+  EX900003("EX900003", "error.status.ex900003"),
 
-  EX900004("EX900004", "Undefined error message"),
+  EX900004("EX900004", "error.status.ex900004"),
 
-  EX900005("EX900005", "Digital signature verification failed"),
+  EX900005("EX900005", "error.status.ex900005"),
 
-  EX900006("EX900006", "Invalid parameter type"),
+  EX900006("EX900006", "error.status.ex900006"),
 
-  EX900008("EX900008", "Authorization failed"),
+  EX900008("EX900008", "error.status.ex900008"),
 
-  EX900009("EX900009", "Database error"),
+  EX900009("EX900009", "error.status.ex900009"),
 
-  EX000100("EX000100", "File upload failed"),
+  EX000100("EX000100", "error.status.ex000100"),
 
-  EX000101("EX000101", "Invalid username or password"),
+  EX000101("EX000101", "error.status.ex000101"),
 
-  EX000102("EX000102", "Invalid verification code"),
+  EX000102("EX000102", "error.status.ex000102"),
 
-  EX000103("EX000103", "Account is locked; contact the administrator"),
+  EX000103("EX000103", "error.status.ex000103"),
 
-  EX000104("EX000104", "Account is disabled; contact the administrator"),
+  EX000104("EX000104", "error.status.ex000104"),
 
-  EX000105("EX000105", "No permission available; contact the administrator"),
+  EX000105("EX000105", "error.status.ex000105"),
 
-  EX000106("EX000106", "Internal authentication service error; contact the administrator"),
+  EX000106("EX000106", "error.status.ex000106"),
 
-  EX000107("EX000107", "User not found"),
+  EX000107("EX000107", "error.status.ex000107"),
 
-  EX000108("EX000108", "User already bound"),
+  EX000108("EX000108", "error.status.ex000108"),
 
-  EX000109("EX000109", "User not bound"),
+  EX000109("EX000109", "error.status.ex000109"),
 
-  EX000201("EX000201", "Invalid parameter"),
+  EX000201("EX000201", "error.status.ex000201"),
 
-  EX000202("EX000202", "System not initialized"),
+  EX000202("EX000202", "error.status.ex000202"),
 
-  EX000203("EX000203", "Session has expired"),
+  EX000203("EX000203", "error.status.ex000203"),
 
-  EX000205("EX000204", "System busy; please try again later");
+  EX000205("EX000204", "error.status.ex000205");
 
-  private String code;
-  private String message;
+  private final String code;
 
-  ExceptionStatus(String code, String message) {
+  private final String messageKey;
+
+  ExceptionStatus(String code, String messageKey) {
     this.code = code;
-    this.message = message;
+    this.messageKey = messageKey;
   }
 
   public String getCode() {
     return code;
   }
 
-  public void setCode(String code) {
-    this.code = code;
-  }
-
   public String getMessage() {
-    return message;
-  }
-
-  public void setMessage(String message) {
-    this.message = message;
+    return Messages.get(messageKey);
   }
 }

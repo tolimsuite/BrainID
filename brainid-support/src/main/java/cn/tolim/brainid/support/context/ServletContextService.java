@@ -1,5 +1,6 @@
 package cn.tolim.brainid.support.context;
 
+import cn.tolim.brainid.support.i18n.Messages;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
 import jakarta.servlet.http.HttpSession;
@@ -19,7 +20,7 @@ public final class ServletContextService {
     ServletRequestAttributes attributes =
         (ServletRequestAttributes) RequestContextHolder.getRequestAttributes();
     if (attributes == null) {
-      throw new IllegalStateException("No servlet request is bound to the current thread");
+      throw new IllegalStateException(Messages.get("error.support.web.no_request"));
     }
     return attributes.getRequest();
   }
@@ -28,7 +29,7 @@ public final class ServletContextService {
     ServletRequestAttributes attributes =
         (ServletRequestAttributes) RequestContextHolder.getRequestAttributes();
     if (attributes == null) {
-      throw new IllegalStateException("No servlet request is bound to the current thread");
+      throw new IllegalStateException(Messages.get("error.support.web.no_request"));
     }
     return attributes.getResponse();
   }

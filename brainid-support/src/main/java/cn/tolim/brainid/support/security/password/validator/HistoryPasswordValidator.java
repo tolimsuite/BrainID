@@ -1,5 +1,6 @@
 package cn.tolim.brainid.support.security.password.validator;
 
+import cn.tolim.brainid.support.i18n.Messages;
 import cn.tolim.brainid.support.security.password.PasswordValidator;
 import cn.tolim.brainid.support.security.password.exception.PasswordInvalidException;
 import java.util.ArrayList;
@@ -32,7 +33,8 @@ public final class HistoryPasswordValidator implements PasswordValidator {
     }
     for (String historyPassword : historyPasswords) {
       if (passwordEncoder.matches(password, historyPassword)) {
-        throw new PasswordInvalidException("Password must not match a previous password");
+        throw new PasswordInvalidException(
+            Messages.get("error.support.password.history_matched"));
       }
     }
   }

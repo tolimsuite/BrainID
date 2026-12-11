@@ -1,13 +1,14 @@
 package cn.tolim.brainid.support.security.password.validator;
 
+import cn.tolim.brainid.support.i18n.Messages;
 import cn.tolim.brainid.support.security.password.PasswordValidator;
 import cn.tolim.brainid.support.security.password.enums.PasswordComplexityRule;
 import cn.tolim.brainid.support.security.password.exception.PasswordInvalidException;
+import org.passay.PasswordData;
+import org.passay.ValidationResult;
 import org.passay.data.EnglishCharacterData;
 import org.passay.rule.CharacterCharacteristicsRule;
 import org.passay.rule.CharacterRule;
-import org.passay.PasswordData;
-import org.passay.ValidationResult;
 
 public final class PasswordComplexityRuleValidator implements PasswordValidator {
 
@@ -47,7 +48,9 @@ public final class PasswordComplexityRuleValidator implements PasswordValidator 
           new org.passay.DefaultPasswordValidator(characteristics(2));
       case CONTAIN_AT_LEAST_THREE_OF_NUMBERS_UPPERCASE_LETTERS_LOWERCASE_LETTERS_AND_SPECIAL_CHARACTERS ->
           new org.passay.DefaultPasswordValidator(characteristics(3));
-      case NONE -> throw new IllegalStateException("NONE is handled before validator creation");
+      case NONE ->
+          throw new IllegalStateException(
+              Messages.get("error.support.password.complexity.none_not_creatable"));
     };
   }
 

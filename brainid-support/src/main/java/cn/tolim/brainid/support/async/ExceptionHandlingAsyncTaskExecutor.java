@@ -1,5 +1,6 @@
 package cn.tolim.brainid.support.async;
 
+import cn.tolim.brainid.support.i18n.Messages;
 import java.util.concurrent.Callable;
 import java.util.concurrent.Future;
 import org.jspecify.annotations.NonNull;
@@ -11,8 +12,6 @@ import org.springframework.core.task.AsyncTaskExecutor;
 
 public class ExceptionHandlingAsyncTaskExecutor
     implements AsyncTaskExecutor, InitializingBean, DisposableBean {
-
-  static final String EXCEPTION_MESSAGE = "Caught async exception";
 
   private final Logger log = LoggerFactory.getLogger(ExceptionHandlingAsyncTaskExecutor.class);
 
@@ -55,7 +54,7 @@ public class ExceptionHandlingAsyncTaskExecutor
   }
 
   protected void handle(Exception e) {
-    log.error(EXCEPTION_MESSAGE, e);
+    log.error(Messages.get("log.support.async.exception_caught"), e);
   }
 
   @Override

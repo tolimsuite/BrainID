@@ -1,5 +1,6 @@
 package cn.tolim.brainid.support.util;
 
+import cn.tolim.brainid.support.i18n.Messages;
 import java.net.URL;
 import java.net.URLConnection;
 import org.slf4j.Logger;
@@ -17,7 +18,7 @@ public class UrlTestUtils {
       co.connect();
       return true;
     } catch (Exception e) {
-      logger.error("URL request timed out", e);
+      logger.error(Messages.get("log.support.http.url_timeout"), e);
       return false;
     }
   }

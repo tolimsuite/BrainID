@@ -1,5 +1,6 @@
 package cn.tolim.brainid.support.util;
 
+import cn.tolim.brainid.support.i18n.Messages;
 import java.lang.reflect.Field;
 import java.lang.reflect.ParameterizedType;
 import java.lang.reflect.Type;
@@ -16,7 +17,9 @@ public class ReflectionUtils {
     Type genType = clazz.getGenericSuperclass();
 
     if (!(genType instanceof ParameterizedType)) {
-      log.warn(clazz.getSimpleName() + "'s superclass not ParameterizedType");
+      log.warn(
+          Messages.get(
+              "log.support.reflection.superclass_not_parameterized", clazz.getSimpleName()));
       return Object.class;
     }
 
@@ -24,17 +27,18 @@ public class ReflectionUtils {
 
     if (index >= params.length || index < 0) {
       log.warn(
-          "Index: "
-              + index
-              + ", Size of "
-              + clazz.getSimpleName()
-              + "'s Parameterized Type: "
-              + params.length);
+          Messages.get(
+              "log.support.reflection.index_out_of_range",
+              index,
+              clazz.getSimpleName(),
+              params.length));
       return Object.class;
     }
 
     if (!(params[index] instanceof Class)) {
-      log.warn(clazz.getSimpleName() + " not set the actual class on superclass generic parameter");
+      log.warn(
+          Messages.get(
+              "log.support.reflection.generic_parameter_not_class", clazz.getSimpleName()));
       return Object.class;
     }
 

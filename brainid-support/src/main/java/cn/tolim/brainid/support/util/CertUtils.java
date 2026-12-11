@@ -2,6 +2,7 @@ package cn.tolim.brainid.support.util;
 
 import cn.tolim.brainid.support.crypto.CryptoFacade;
 import cn.tolim.brainid.support.exception.BrainIdException;
+import cn.tolim.brainid.support.i18n.Messages;
 import java.io.InputStream;
 import java.math.BigInteger;
 import java.security.GeneralSecurityException;
@@ -64,7 +65,7 @@ public class CertUtils {
           CryptoFacade.generateSelfSignedCertificate(
               subject, issuer, serial, notBefore, notAfter, publicKey, privateKey));
     } catch (Exception e) {
-      throw new BrainIdException("Failed to generate certificate", e);
+      throw new BrainIdException(Messages.get("error.support.cert.generate_failed"), e);
     }
   }
 
@@ -72,7 +73,7 @@ public class CertUtils {
     try {
       return CryptoFacade.loadRsaPrivateKey(stripPem(privateKey));
     } catch (GeneralSecurityException e) {
-      throw new BrainIdException("Failed to read the private key", e);
+      throw new BrainIdException(Messages.get("error.support.cert.read_private_key_failed"), e);
     }
   }
 
@@ -80,7 +81,7 @@ public class CertUtils {
     try {
       return CryptoFacade.loadRsaPublicKey(stripPem(publicKey));
     } catch (GeneralSecurityException e) {
-      throw new BrainIdException("Failed to read the public key", e);
+      throw new BrainIdException(Messages.get("error.support.cert.read_public_key_failed"), e);
     }
   }
 
@@ -107,7 +108,7 @@ public class CertUtils {
     try {
       return toPem("CERTIFICATE", certificate.getEncoded());
     } catch (CertificateEncodingException e) {
-      throw new BrainIdException("Failed to encode certificate", e);
+      throw new BrainIdException(Messages.get("error.support.cert.encode_failed"), e);
     }
   }
 
@@ -136,7 +137,7 @@ public class CertUtils {
     try {
       return CryptoFacade.parseX509Pem(pem);
     } catch (CertificateException | IllegalArgumentException e) {
-      logger.error("failed to load certificate", e);
+      logger.error(Messages.get("log.support.cert.load_failed"), e);
       throw new BrainIdException(e.getMessage(), e);
     }
   }
@@ -145,8 +146,8 @@ public class CertUtils {
     try {
       return CryptoFacade.parseX509(inputStream);
     } catch (CertificateException e) {
-      logger.error("certificate is not a valid X.509 certificate", e);
-      throw new BrainIdException("Unrecognized certificate; expected X.509", e);
+      logger.error(Messages.get("log.support.cert.not_x509"), e);
+      throw new BrainIdException(Messages.get("error.support.cert.unrecognized"), e);
     }
   }
 

@@ -1,6 +1,7 @@
 package cn.tolim.brainid.support.util;
 
 import cn.tolim.brainid.support.crypto.CryptoFacade;
+import cn.tolim.brainid.support.i18n.Messages;
 import java.security.KeyPair;
 import java.security.PrivateKey;
 import java.security.PublicKey;
@@ -17,13 +18,13 @@ public class RsaUtils {
 
   public static RsaResult getKeys(int keySize) {
     if (keySize < MIN_KEY_SIZE) {
-      throw new IllegalArgumentException("RSA key size must be at least 2048 bits");
+      throw new IllegalArgumentException(Messages.get("error.support.rsa.key_size_too_small"));
     }
     try {
       KeyPair keyPair = CryptoFacade.generateRsaKeyPair(keySize);
       return new RsaResult(keyPair.getPrivate(), keyPair.getPublic());
     } catch (Exception e) {
-      throw new IllegalStateException("RSA key generation failed", e);
+      throw new IllegalStateException(Messages.get("error.support.rsa.key_generation_failed"), e);
     }
   }
 
@@ -31,7 +32,7 @@ public class RsaUtils {
     try {
       return CryptoFacade.loadRsaPublicKey(publicKeyStr);
     } catch (Exception e) {
-      throw new Exception("Invalid public key", e);
+      throw new Exception(Messages.get("error.support.rsa.public_key_invalid"), e);
     }
   }
 
@@ -39,34 +40,34 @@ public class RsaUtils {
     try {
       return CryptoFacade.loadRsaPrivateKey(privateKeyStr);
     } catch (Exception e) {
-      throw new Exception("Invalid private key", e);
+      throw new Exception(Messages.get("error.support.rsa.private_key_invalid"), e);
     }
   }
 
   public static String encrypt(RSAPublicKey publicKey, byte[] plainTextData) throws Exception {
     if (publicKey == null) {
-      throw new Exception("Encryption public key is required");
+      throw new Exception(Messages.get("error.support.rsa.encryption_public_key_required"));
     }
     return CryptoFacade.rsaEncrypt(publicKey, plainTextData);
   }
 
   public static String encrypt(RSAPrivateKey privateKey, byte[] plainTextData) throws Exception {
     if (privateKey == null) {
-      throw new Exception("Encryption private key is required");
+      throw new Exception(Messages.get("error.support.rsa.encryption_private_key_required"));
     }
     return CryptoFacade.rsaEncrypt(privateKey, plainTextData);
   }
 
   public static String decrypt(RSAPrivateKey privateKey, byte[] cipherData) throws Exception {
     if (privateKey == null) {
-      throw new Exception("Decryption private key is required");
+      throw new Exception(Messages.get("error.support.rsa.decryption_private_key_required"));
     }
     return new String(CryptoFacade.rsaDecrypt(privateKey, cipherData));
   }
 
   public static String decrypt(RSAPublicKey publicKey, byte[] cipherData) throws Exception {
     if (publicKey == null) {
-      throw new Exception("Decryption public key is required");
+      throw new Exception(Messages.get("error.support.rsa.decryption_public_key_required"));
     }
     return new String(CryptoFacade.rsaDecrypt(publicKey, cipherData));
   }

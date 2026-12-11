@@ -1,5 +1,6 @@
 package cn.tolim.brainid.support.util;
 
+import cn.tolim.brainid.support.i18n.Messages;
 import jakarta.servlet.http.HttpServletResponse;
 import java.io.IOException;
 import java.io.PrintWriter;
@@ -48,7 +49,7 @@ public class HttpResponseUtils {
         writer.write("");
       }
     } catch (IOException e) {
-      LOGGER.error("failed to write HTTP response", e);
+      LOGGER.error(Messages.get("log.support.http.write_response_failed"), e);
     }
   }
 

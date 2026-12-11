@@ -1,6 +1,7 @@
 package cn.tolim.brainid.support.configrefresh;
 
 import cn.tolim.brainid.support.context.ApplicationContextHelp;
+import cn.tolim.brainid.support.i18n.Messages;
 import java.nio.charset.StandardCharsets;
 import lombok.RequiredArgsConstructor;
 import org.slf4j.Logger;
@@ -30,7 +31,7 @@ public class ConfigRefreshListenerRunner implements CommandLineRunner, Ordered, 
     container.addMessageListener(
         (message, pattern) -> {
           String msg = new String(message.getBody(), StandardCharsets.UTF_8);
-          logger.info("Refresh BrainID configuration");
+          logger.info(Messages.get("log.support.config.refresh"));
           RefreshScope bean = ApplicationContextHelp.getBean(RefreshScope.class);
           if (REFRESH_ALL.equals(msg)) {
             bean.refreshAll();
