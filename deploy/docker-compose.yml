@@ -31,8 +31,8 @@ services:
       PORTAL_JAVA_OPTS: ${PORTAL_JAVA_OPTS:-}
       OPENAPI_JAVA_OPTS: ${OPENAPI_JAVA_OPTS:-}
     ports:
-      - "80:80"
-      - "443:443"
+      - "80:8080"
+      - "443:8443"
     volumes:
       - ./certs:/etc/nginx/certs:ro
       - mgt-home:/data

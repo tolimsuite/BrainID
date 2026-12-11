@@ -122,6 +122,12 @@ These instructions apply to the entire repository.
 - The deployment image bundles the portal, management, and Open API bootJars (with the built
   SPAs) and nginx in one container supervised by supervisord. Build it with
   `docker build -t brainid:0.1.0-alpha.1 .`.
+- The container runs as the unprivileged user `brainid` (UID/GID 10001) and nginx listens on
+  `8080`/`8443`; the compose file publishes them as host `80`/`443`. Upgrading a deployment
+  created before the unprivileged image requires
+  `docker run --rm -v <stack>_mgt-home:/data -v <stack>_app-logs:/logs alpine:3 chown -R 10001:10001 /data /logs`
+  so the data and log volumes stay writable, and TLS certificates under `deploy/certs/` must be
+  readable by UID 10001 (for example `chown 10001:10001 deploy/certs/privkey.pem`).
 - Run the application container with
   `docker compose -f deploy/docker-compose.yml up -d --build` after copying
   `deploy/.env.example` to `deploy/.env` and setting the three domains plus the PostgreSQL,
