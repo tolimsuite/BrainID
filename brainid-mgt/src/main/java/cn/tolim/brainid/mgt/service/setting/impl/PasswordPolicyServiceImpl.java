@@ -30,8 +30,6 @@ public class PasswordPolicyServiceImpl extends SettingServiceImpl implements Pas
   @Transactional(rollbackFor = Exception.class)
   public Boolean savePasswordPolicyConfig(PasswordPolicySaveParam param) {
 
-    PASSWORD_POLICY_KEYS.forEach(settingRepository::deleteByName);
-
     List<SettingEntity> list =
         passwordPolicyConverter.passwordPolicySaveParamConvertToEntity(param);
     Boolean save = settingRepository.save(list);
