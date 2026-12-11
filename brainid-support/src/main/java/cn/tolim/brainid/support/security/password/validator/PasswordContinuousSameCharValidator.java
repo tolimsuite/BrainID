@@ -4,8 +4,8 @@ import cn.tolim.brainid.support.i18n.Messages;
 import cn.tolim.brainid.support.security.password.PasswordValidator;
 import cn.tolim.brainid.support.security.password.exception.PasswordInvalidException;
 import org.passay.PasswordData;
-import org.passay.RepeatCharactersRule;
-import org.passay.RuleResult;
+import org.passay.ValidationResult;
+import org.passay.rule.RepeatCharactersRule;
 
 public final class PasswordContinuousSameCharValidator implements PasswordValidator {
 
@@ -17,8 +17,8 @@ public final class PasswordContinuousSameCharValidator implements PasswordValida
 
   @Override
   public void validate(String password) {
-    RuleResult result =
-        new org.passay.PasswordValidator(new RepeatCharactersRule(repeats))
+    ValidationResult result =
+        new org.passay.DefaultPasswordValidator(new RepeatCharactersRule(repeats))
             .validate(new PasswordData(password));
     if (!result.isValid()) {
       throw new PasswordInvalidException(

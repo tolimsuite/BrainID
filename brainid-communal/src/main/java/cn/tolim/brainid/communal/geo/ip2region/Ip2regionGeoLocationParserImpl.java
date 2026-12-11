@@ -9,7 +9,9 @@ import java.io.IOException;
 import java.io.InputStream;
 import java.util.Objects;
 import lombok.extern.slf4j.Slf4j;
+import org.lionsoul.ip2region.xdb.LongByteArray;
 import org.lionsoul.ip2region.xdb.Searcher;
+import org.lionsoul.ip2region.xdb.Version;
 import org.springframework.beans.factory.DisposableBean;
 
 @Slf4j
@@ -27,7 +29,9 @@ public class Ip2regionGeoLocationParserImpl implements GeoLocationParser, Dispos
         Objects.requireNonNull(
             getClass().getResourceAsStream(DEFAULT_XDB_PATH), "XDB must not be null")) {
       log.info(Messages.get("log.communal.ip2region.searcher_created"));
-      searcher = Searcher.newWithBuffer(in.readAllBytes());
+      LongByteArray buffer = new LongByteArray();
+      buffer.append(in.readAllBytes());
+      searcher = Searcher.newWithBuffer(Version.IPv4, buffer);
     }
   }
 

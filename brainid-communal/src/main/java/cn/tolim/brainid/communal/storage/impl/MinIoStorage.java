@@ -8,8 +8,8 @@ import cn.tolim.brainid.communal.storage.StorageProviderException;
 import cn.tolim.brainid.communal.storage.UploadException;
 import cn.tolim.brainid.support.i18n.Messages;
 import io.minio.*;
+import io.minio.Http.Method;
 import io.minio.errors.*;
-import io.minio.http.Method;
 import jakarta.validation.constraints.NotEmpty;
 import java.io.IOException;
 import java.io.InputStream;
@@ -50,7 +50,8 @@ public class MinIoStorage extends AbstractStorage {
   }
 
   private void createBucket(MinioClient minioClient, Config minioConfig)
-      throws ServerException,
+      throws MinioException,
+          ServerException,
           InsufficientDataException,
           ErrorResponseException,
           IOException,
@@ -79,7 +80,7 @@ public class MinIoStorage extends AbstractStorage {
               .bucket(this.minioConfig.getBucket())
               .object(key)
               .contentType(ViewContentType.getContentType(key))
-              .stream(inputStream, -1, 5 * 1024 * 1024)
+              .stream(inputStream, -1L, 5L * 1024 * 1024)
               .build());
       return this.minioConfig.getDomain()
           + SEPARATOR
