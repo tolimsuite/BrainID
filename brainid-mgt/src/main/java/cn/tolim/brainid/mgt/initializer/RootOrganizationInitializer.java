@@ -6,6 +6,7 @@ import static cn.tolim.brainid.support.security.userdetails.DataOrigin.INPUT;
 import cn.tolim.brainid.communal.entity.account.OrganizationEntity;
 import cn.tolim.brainid.communal.enums.account.OrganizationType;
 import cn.tolim.brainid.communal.repository.account.OrganizationRepository;
+import cn.tolim.brainid.support.i18n.Messages;
 import com.google.common.collect.Lists;
 import java.time.LocalDateTime;
 import java.util.Optional;
@@ -25,7 +26,7 @@ public class RootOrganizationInitializer extends AbstractSystemInitializer {
 
     Optional<OrganizationEntity> optional = organizationRepository.findById(ROOT_NODE);
     if (optional.isEmpty()) {
-      logger.info("Initialize the root organization");
+      logger.info(Messages.get("log.mgt.initializer.root_organization"));
       OrganizationEntity organization = new OrganizationEntity();
       organization.setId(ROOT_NODE);
       organization.setName(ROOT_DEPT_NAME);

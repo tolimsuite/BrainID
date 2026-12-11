@@ -11,11 +11,11 @@ import lombok.Data;
 @Schema(description = "App save request")
 public class AppCreateParam implements Serializable {
 
-  @NotBlank(message = "App name must not be empty")
+  @NotBlank(message = "{validation.mgt.app_name.required}")
   @Schema(description = "App name")
   private String name;
 
-  @NotNull(message = "App template must not be empty")
+  @NotNull(message = "{validation.mgt.app_template.required}")
   @Schema(description = "App template")
   private String template;
 

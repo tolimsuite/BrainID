@@ -172,7 +172,7 @@ public class OrganizationController {
               + " @sae.hasAuthority(T(cn.tolim.brainid.support.security.userdetails.UserType).ADMIN)")
   public ApiRestResult<List<BatchOrganizationResult>> batchGetOrganization(
       @RequestParam(value = "ids", required = false)
-          @NotNull(message = "Organization ID must not be empty")
+          @NotNull(message = "{validation.mgt.organization_id.required}")
           List<String> ids) {
     List<BatchOrganizationResult> result = organizationService.batchGetOrganization(ids);
     return ApiRestResult.<List<BatchOrganizationResult>>builder().result(result).build();

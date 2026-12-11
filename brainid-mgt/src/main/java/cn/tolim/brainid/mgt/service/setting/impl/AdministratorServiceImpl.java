@@ -19,6 +19,7 @@ import cn.tolim.brainid.mgt.pojo.update.setting.AdministratorUpdateParam;
 import cn.tolim.brainid.mgt.service.setting.AdministratorService;
 import cn.tolim.brainid.support.exception.BrainIdException;
 import cn.tolim.brainid.support.exception.InfoValidityFailException;
+import cn.tolim.brainid.support.i18n.Messages;
 import cn.tolim.brainid.support.repository.page.domain.Page;
 import cn.tolim.brainid.support.repository.page.domain.PageModel;
 import cn.tolim.brainid.support.security.userdetails.UserDetails;
@@ -67,25 +68,28 @@ public class AdministratorServiceImpl implements AdministratorService {
   public Boolean createAdministrator(AdministratorCreateParam param) {
 
     if (StringUtils.isBlank(param.getPhone()) && StringUtils.isBlank(param.getEmail())) {
-      throw new BrainIdException("Enter a phone number or email", org.springframework.http.HttpStatus.BAD_REQUEST);
+      throw new BrainIdException(
+          Messages.get("error.mgt.account.phone_or_email_required"),
+          org.springframework.http.HttpStatus.BAD_REQUEST);
     }
 
     if (StringUtils.isNotEmpty(param.getPhone())) {
       if (!PhoneUtils.isPhoneValidate(param.getPhone())) {
-        throw new InfoValidityFailException("Invalid phone number format");
+        throw new InfoValidityFailException(
+            Messages.get("error.mgt.account.invalid_phone_format"));
       }
       if (!administratorParamCheck(CheckValidityType.PHONE, param.getPhone(), null)) {
-        throw new InfoValidityFailException("Phone number already exists");
+        throw new InfoValidityFailException(Messages.get("error.mgt.account.phone_exists"));
       }
     }
 
     if (StringUtils.isNotEmpty(param.getEmail())
         && !administratorParamCheck(CheckValidityType.EMAIL, param.getEmail(), null)) {
-      throw new InfoValidityFailException("Email already exists");
+      throw new InfoValidityFailException(Messages.get("error.mgt.account.email_exists"));
     }
 
     if (!administratorParamCheck(CheckValidityType.USERNAME, param.getUsername(), null)) {
-      throw new InfoValidityFailException("Username already exists");
+      throw new InfoValidityFailException(Messages.get("error.mgt.account.username_exists"));
     }
 
     UserEntity entity = administratorConverter.administratorCreateParamConvertToEntity(param);
@@ -107,7 +111,8 @@ public class AdministratorServiceImpl implements AdministratorService {
         userRepository
             .findById(param.getId())
             .filter(this::isAdministrator)
-            .orElseThrow(() -> new BrainIdException("Administrator does not exist"));
+            .orElseThrow(
+                () -> new BrainIdException(Messages.get("error.mgt.administrator.not_found")));
     AuditContext.setContent(entity.getUsername());
     userRepository.save(
         administratorConverter.administratorUpdateParamConvertToEntity(param, entity));
@@ -124,11 +129,14 @@ public class AdministratorServiceImpl implements AdministratorService {
   @Override
   @Transactional(rollbackFor = Exception.class)
   public Boolean deleteAdministrator(String id) {
-    UserEntity entity = getAdministratorEntity(id, "Delete failed: administrator does not exist");
+    UserEntity entity =
+        getAdministratorEntity(
+            id, Messages.get("error.mgt.administrator.delete_failed_not_found"));
     if (DEFAULT_ADMIN_USERNAME.equalsIgnoreCase(entity.getUsername())) {
-      AuditContext.setContent("The default super administrator cannot be deleted");
+      AuditContext.setContent(
+          Messages.get("error.mgt.administrator.default_delete_forbidden"));
       logger.warn(AuditContext.getContent());
-      throw new BrainIdException("Operation failed");
+      throw new BrainIdException(Messages.get("error.mgt.common.operation_failed"));
     }
 
     // The account itself stays: deleting an administrator demotes the identity to a user.
@@ -147,7 +155,8 @@ public class AdministratorServiceImpl implements AdministratorService {
 
   @Override
   public AdministratorResult getAdministrator(String id) {
-    UserEntity entity = getAdministratorEntity(id, "Administrator does not exist");
+    UserEntity entity =
+        getAdministratorEntity(id, Messages.get("error.mgt.administrator.not_found"));
     AdministratorResult result =
         administratorConverter.entityConvertToAdministratorDetailsResult(entity);
     if (StringUtils.isNotEmpty(entity.getPhone())) {
@@ -160,10 +169,14 @@ public class AdministratorServiceImpl implements AdministratorService {
 
   @Override
   public Boolean updateAdministratorStatus(String id, UserStatus status) {
-    UserEntity entity = getAdministratorEntity(id, status.getDesc() + "Failed: administrator does not exist");
+    UserEntity entity =
+        getAdministratorEntity(
+            id,
+            Messages.get(
+                "error.mgt.administrator.status_update_failed_not_found", status.getDesc()));
     if (DEFAULT_ADMIN_USERNAME.equalsIgnoreCase(entity.getUsername())) {
-      logger.warn("The default super administrator cannot be disabled");
-      throw new BrainIdException("Operation failed");
+      logger.warn(Messages.get("log.mgt.administrator.default_disable_forbidden"));
+      throw new BrainIdException(Messages.get("error.mgt.common.operation_failed"));
     }
     AuditContext.setContent(entity.getUsername());
     entity.setStatus(status);
@@ -182,7 +195,9 @@ public class AdministratorServiceImpl implements AdministratorService {
 
   @Override
   public Boolean resetAdministratorPassword(String id, String password) {
-    UserEntity entity = getAdministratorEntity(id, "Password reset failed: administrator does not exist");
+    UserEntity entity =
+        getAdministratorEntity(
+            id, Messages.get("error.mgt.administrator.reset_password_failed_not_found"));
     password =
         new String(
             Base64.getUrlDecoder().decode(password.getBytes(StandardCharsets.UTF_8)),
@@ -224,8 +239,9 @@ public class AdministratorServiceImpl implements AdministratorService {
                         .setPhone(String.valueOf(phoneNumber.getNationalNumber()))
                         .setPhoneAreaCode(String.valueOf(phoneNumber.getCountryCode()))));
       } catch (NumberParseException e) {
-        logger.error("Phone number validation failed", e);
-        throw new BrainIdException("Phone number validation failed");
+        logger.error(Messages.get("log.mgt.administrator.phone_validation_failed"), e);
+        throw new BrainIdException(
+            Messages.get("error.mgt.account.phone_validation_failed"));
       }
     } else if (CheckValidityType.USERNAME.equals(type)) {
       if (StringUtils.equals(entity.getUsername(), value)) {
@@ -271,7 +287,7 @@ public class AdministratorServiceImpl implements AdministratorService {
     if (optional.isEmpty()) {
       AuditContext.setContent(message);
       logger.warn(AuditContext.getContent());
-      throw new BrainIdException("Operation failed");
+      throw new BrainIdException(Messages.get("error.mgt.common.operation_failed"));
     }
     return optional.get();
   }

@@ -17,7 +17,7 @@ import org.springdoc.core.annotations.ParameterObject;
 public class IdentitySourceEventRecordListQuery implements Serializable {
   @Serial private static final long serialVersionUID = -7110595216804896858L;
 
-  @NotBlank(message = "Identity source ID must not be empty")
+  @NotBlank(message = "{validation.mgt.identity_source_id.required}")
   @Parameter(description = "Identity source ID")
   private String identitySourceId;
 

@@ -19,6 +19,6 @@ public class IdentityProviderListQuery implements Serializable {
   private String name;
 
   @Parameter(description = "Identity provider category")
-  @NotNull(message = "Identity provider category must not be empty")
+  @NotNull(message = "{validation.mgt.identity_provider_category.required}")
   private String category;
 }

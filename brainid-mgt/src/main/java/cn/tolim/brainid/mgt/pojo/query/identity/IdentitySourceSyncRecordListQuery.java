@@ -17,7 +17,7 @@ import org.springdoc.core.annotations.ParameterObject;
 public class IdentitySourceSyncRecordListQuery implements Serializable {
   @Serial private static final long serialVersionUID = -7110595216804896858L;
 
-  @NotBlank(message = "History record ID must not be empty")
+  @NotBlank(message = "{validation.mgt.history_record_id.required}")
   @Parameter(description = "History record ID")
   private String syncHistoryId;
 

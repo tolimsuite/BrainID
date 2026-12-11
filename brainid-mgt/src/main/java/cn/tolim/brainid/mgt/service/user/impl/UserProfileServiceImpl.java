@@ -23,6 +23,7 @@ import cn.tolim.brainid.support.context.ServletContextService;
 import cn.tolim.brainid.support.exception.BadParamsException;
 import cn.tolim.brainid.support.exception.BrainIdException;
 import cn.tolim.brainid.support.exception.InfoValidityFailException;
+import cn.tolim.brainid.support.i18n.Messages;
 import cn.tolim.brainid.support.security.password.PasswordPolicyManager;
 import cn.tolim.brainid.support.security.password.exception.PasswordInvalidException;
 import cn.tolim.brainid.support.security.userdetails.UserType;
@@ -73,13 +74,14 @@ public class UserProfileServiceImpl implements UserProfileService {
 
     if (!passwordEncoder.matches(param.getOldPassword(), administrator.getPassword())) {
       logger.error(
-          "Password change failed for user ID [{}]: current password is incorrect",
-          administrator.getId());
-      throw new PasswordInvalidException("The current password is incorrect");
+          Messages.get("log.mgt.user.password_change_failed", administrator.getId()));
+      throw new PasswordInvalidException(
+          Messages.get("error.mgt.user.current_password_incorrect"));
     }
 
     if (passwordEncoder.matches(param.getNewPassword(), administrator.getPassword())) {
-      throw new PasswordInvalidException("The new password must differ from the current password");
+      throw new PasswordInvalidException(
+          Messages.get("error.mgt.user.new_password_must_differ"));
     }
 
     passwordPolicyManager.validate(administrator, param.getNewPassword());
@@ -88,7 +90,7 @@ public class UserProfileServiceImpl implements UserProfileService {
     administrator.setLastUpdatePasswordTime(LocalDateTime.now());
     administrator.setNeedChangePassword(false);
     administratorRepository.save(administrator);
-    logger.info("Password changed for user ID [{}]", administrator.getId());
+    logger.info(Messages.get("log.mgt.user.password_changed", administrator.getId()));
 
     removeSession(SecurityUtils.getCurrentUserName());
 
@@ -138,7 +140,7 @@ public class UserProfileServiceImpl implements UserProfileService {
     if (optionalAdministrator.isPresent()
         && !user.getId().equals(optionalAdministrator.get().getId())) {
       throw new BrainIdException(
-          "Already exists: [" + param.getPhone() + "] phone number; unbind it first");
+          Messages.get("error.mgt.user.phone_already_bound", param.getPhone()));
     }
     String id = SecurityUtils.getCurrentUser().getId();
     administratorRepository.updateByIdAndPhone(id, param.getPhone());
@@ -192,7 +194,7 @@ public class UserProfileServiceImpl implements UserProfileService {
     if (optionalAdministrator.isPresent()
         && !administrator.getId().equals(optionalAdministrator.get().getId())) {
       throw new BrainIdException(
-          "Already exists: [" + param.getEmail() + "] email; unbind it first");
+          Messages.get("error.mgt.user.email_already_bound", param.getEmail()));
     }
     administratorRepository.updateByIdAndEmail(
         SecurityUtils.getCurrentUser().getId(), param.getEmail());
@@ -210,7 +212,7 @@ public class UserProfileServiceImpl implements UserProfileService {
             recipient, MailType.FORGET_PASSWORD.getCode(), MessageNoticeChannel.MAIL);
         return true;
       }
-      logger.warn("Forgot password requested for an unknown email");
+      logger.warn(Messages.get("log.mgt.user.forgot_password_unknown_email"));
     } else if (isPhoneValidate(recipient)) {
 
       Optional<UserEntity> byPhone =
@@ -222,10 +224,11 @@ public class UserProfileServiceImpl implements UserProfileService {
             recipient, SmsType.FORGET_PASSWORD.getCode(), MessageNoticeChannel.SMS);
         return true;
       }
-      logger.warn("Forgot password requested for an unknown phone number");
+      logger.warn(Messages.get("log.mgt.user.forgot_password_unknown_phone"));
     }
-    logger.error("Forgot password requested with an invalid recipient");
-    throw new BadParamsException("Enter a valid phone number or email");
+    logger.error(Messages.get("log.mgt.user.forgot_password_invalid_recipient"));
+    throw new BadParamsException(
+        Messages.get("error.mgt.user.valid_phone_or_email_required"));
   }
 
   @Override
@@ -286,7 +289,8 @@ public class UserProfileServiceImpl implements UserProfileService {
           passwordEncoder.encode(forgetPasswordRequest.getNewPassword()),
           LocalDateTime.now());
       logger.info(
-          "Forgot password: password changed for user ID [{}]", administratorEntity.getId());
+          Messages.get(
+              "log.mgt.user.forgot_password_password_changed", administratorEntity.getId()));
       removeSession(administratorEntity.getUsername());
       stringRedisTemplate.delete(redisTokenId);
       return true;
@@ -309,7 +313,7 @@ public class UserProfileServiceImpl implements UserProfileService {
       return optional.get();
     }
     SecurityContextHolder.clearContext();
-    logger.error("No user found for ID [{}]", userId);
+    logger.error(Messages.get("log.mgt.user.not_found", userId));
     throw new UserNotFoundException();
   }
 
@@ -317,8 +321,9 @@ public class UserProfileServiceImpl implements UserProfileService {
     UserEntity user = getCurrentUser();
     boolean matches = passwordEncoder.matches(password, user.getPassword());
     if (!matches) {
-      logger.error("Password mismatch for user ID [{}]", user.getId());
-      throw new PasswordInvalidException("The current password is incorrect");
+      logger.error(Messages.get("log.mgt.user.password_mismatch", user.getId()));
+      throw new PasswordInvalidException(
+          Messages.get("error.mgt.user.current_password_incorrect"));
     }
     return user;
   }

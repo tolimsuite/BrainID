@@ -10,7 +10,7 @@ import lombok.Data;
 public class AdministratorCreateParam implements Serializable {
 
   @Schema(description = "Username")
-  @NotEmpty(message = "Username must not be empty")
+  @NotEmpty(message = "{validation.mgt.username.required}")
   private String username;
 
   @Schema(description = "Email")

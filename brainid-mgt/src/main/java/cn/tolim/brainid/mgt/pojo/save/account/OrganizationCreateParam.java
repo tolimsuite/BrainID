@@ -17,16 +17,16 @@ public class OrganizationCreateParam implements Serializable {
   @Schema(description = "Code")
   private String code;
 
-  @NotEmpty(message = "Select a parent organization")
+  @NotEmpty(message = "{validation.mgt.parent_organization.required}")
   @Schema(description = "Parent organization")
   private String parentId;
 
   @Schema(description = "Organization name")
-  @NotBlank(message = "Name must not be empty")
+  @NotBlank(message = "{validation.mgt.name.required}")
   private String name;
 
   @Schema(description = "Organization type")
-  @NotNull(message = "Type must not be empty")
+  @NotNull(message = "{validation.mgt.type.required}")
   private OrganizationType type;
 
   @Schema(description = "External ID")

@@ -24,6 +24,7 @@ import cn.tolim.brainid.mgt.pojo.save.identitysource.IdentitySourceCreateResult;
 import cn.tolim.brainid.mgt.pojo.update.identity.IdentitySourceUpdateParam;
 import cn.tolim.brainid.mgt.service.identitysource.IdentitySourceService;
 import cn.tolim.brainid.support.exception.BrainIdException;
+import cn.tolim.brainid.support.i18n.Messages;
 import cn.tolim.brainid.support.repository.page.domain.PageModel;
 import cn.tolim.brainid.support.util.BeanUtils;
 import java.util.Optional;
@@ -94,7 +95,8 @@ public class IdentitySourceServiceImpl implements IdentitySourceService {
     Optional<IdentitySourceEntity> optional = identitySourceRepository.findById(id);
 
     if (optional.isEmpty()) {
-      AuditContext.setContent("Operation failed: identity source does not exist");
+      AuditContext.setContent(
+          Messages.get("error.mgt.identity_source.operation_failed_not_found"));
       log.warn(AuditContext.getContent());
       throw new BrainIdException(AuditContext.getContent());
     }
@@ -113,7 +115,8 @@ public class IdentitySourceServiceImpl implements IdentitySourceService {
     Optional<IdentitySourceEntity> optional = identitySourceRepository.findById(id);
 
     if (optional.isEmpty()) {
-      AuditContext.setContent("Operation failed: identity source does not exist");
+      AuditContext.setContent(
+          Messages.get("error.mgt.identity_source.operation_failed_not_found"));
       log.warn(AuditContext.getContent());
       throw new BrainIdException(AuditContext.getContent());
     }
@@ -132,7 +135,8 @@ public class IdentitySourceServiceImpl implements IdentitySourceService {
     Optional<IdentitySourceEntity> optional = identitySourceRepository.findById(id);
 
     if (optional.isEmpty()) {
-      AuditContext.setContent("Operation failed: identity source does not exist");
+      AuditContext.setContent(
+          Messages.get("error.mgt.identity_source.operation_failed_not_found"));
       log.warn(AuditContext.getContent());
       throw new BrainIdException(AuditContext.getContent());
     }
@@ -169,7 +173,8 @@ public class IdentitySourceServiceImpl implements IdentitySourceService {
     Optional<IdentitySourceEntity> optional = identitySourceRepository.findById(id);
 
     if (optional.isEmpty()) {
-      AuditContext.setContent("Operation failed: identity source does not exist");
+      AuditContext.setContent(
+          Messages.get("error.mgt.identity_source.operation_failed_not_found"));
       log.warn(AuditContext.getContent());
       throw new BrainIdException(AuditContext.getContent());
     }
@@ -198,10 +203,11 @@ public class IdentitySourceServiceImpl implements IdentitySourceService {
         }
         default ->
             throw new BrainIdException(
-                "Connectivity validation is not supported for this provider");
+                Messages.get("error.mgt.identity_source.validator_unsupported"));
       };
     } catch (JacksonException e) {
-      throw new BrainIdException("Failed to validate identity source configuration", e);
+      throw new BrainIdException(
+          Messages.get("error.mgt.identity_source.validate_failed"), e);
     }
   }
 

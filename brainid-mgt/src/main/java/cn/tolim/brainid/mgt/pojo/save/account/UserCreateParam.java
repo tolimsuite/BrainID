@@ -16,15 +16,15 @@ public class UserCreateParam implements Serializable {
   @Serial private static final long serialVersionUID = -6044649488381303849L;
 
   @Schema(description = "Organization")
-  @NotBlank(message = "Organization must not be empty")
+  @NotBlank(message = "{validation.mgt.organization.required}")
   private String organizationId;
 
   @Schema(description = "Username")
-  @NotBlank(message = "Username must not be empty")
+  @NotBlank(message = "{validation.mgt.username.required}")
   private String username;
 
   @Schema(description = "Login password")
-  @NotBlank(message = "Login password must not be empty")
+  @NotBlank(message = "{validation.mgt.login_password.required}")
   private String password;
 
   @Email
@@ -34,7 +34,7 @@ public class UserCreateParam implements Serializable {
   @Schema(description = "Phone number")
   private String phone;
 
-  @NotBlank(message = "Full name must not be empty")
+  @NotBlank(message = "{validation.mgt.full_name.required}")
   @Schema(description = "Full name")
   private String fullName;
 

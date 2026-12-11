@@ -14,19 +14,19 @@ public class InitializeAdminSaveParam implements Serializable {
   @Serial private static final long serialVersionUID = -6383799540993308458L;
 
   @Schema(description = "Username")
-  @NotBlank(message = "Username must not be empty")
+  @NotBlank(message = "{validation.mgt.username.required}")
   private String username;
 
   @Schema(description = "Password")
-  @NotBlank(message = "Password must not be empty")
+  @NotBlank(message = "{validation.mgt.password.required}")
   private String password;
 
   @Schema(description = "Confirm password")
-  @NotBlank(message = "Confirm password must not be empty")
+  @NotBlank(message = "{validation.mgt.confirm_password.required}")
   private String confirmPassword;
 
   @Schema(description = "Email")
-  @Email(message = "Invalid email format")
-  @NotBlank(message = "Email must not be empty")
+  @Email(message = "{validation.mgt.email.invalid}")
+  @NotBlank(message = "{validation.mgt.email.required}")
   private String email;
 }

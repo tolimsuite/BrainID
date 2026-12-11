@@ -19,6 +19,7 @@ import cn.tolim.brainid.mgt.pojo.result.identitysource.IdentitySourceSyncRecordL
 import cn.tolim.brainid.mgt.service.identitysource.IdentitySourceService;
 import cn.tolim.brainid.mgt.service.identitysource.IdentitySourceSyncService;
 import cn.tolim.brainid.support.exception.BrainIdException;
+import cn.tolim.brainid.support.i18n.Messages;
 import cn.tolim.brainid.support.repository.page.domain.Page;
 import cn.tolim.brainid.support.repository.page.domain.PageModel;
 import java.util.Objects;
@@ -70,10 +71,11 @@ public class IdentitySourceSyncServiceImpl implements IdentitySourceSyncService 
         Target.builder().id(id).name(entity.getName()).type(IDENTITY_SOURCE).build());
     if (!ObjectUtils.isEmpty(entity)) {
       if (Objects.isNull(entity.getBasicConfig())) {
-        throw new BrainIdException("Complete the identity source configuration");
+        throw new BrainIdException(
+            Messages.get("error.mgt.identity_source.config_incomplete"));
       }
       if (!entity.getEnabled()) {
-        throw new BrainIdException("Identity source is disabled");
+        throw new BrainIdException(Messages.get("error.mgt.identity_source.disabled"));
       }
 
       IdentitySourceEventUtils.sync(id);

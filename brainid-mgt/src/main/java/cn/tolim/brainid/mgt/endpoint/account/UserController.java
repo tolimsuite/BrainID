@@ -136,7 +136,7 @@ public class UserController {
           "authenticated and"
               + " @sae.hasAuthority(T(cn.tolim.brainid.support.security.userdetails.UserType).ADMIN)")
   public ApiRestResult<List<BatchUserResult>> batchGetUser(
-      @RequestParam(value = "ids", required = false) @NotNull(message = "User ID must not be empty")
+      @RequestParam(value = "ids", required = false) @NotNull(message = "{validation.mgt.user_id.required}")
           List<String> ids) {
     List<BatchUserResult> result = userService.batchGetUser(ids.stream().toList());
     return ApiRestResult.<List<BatchUserResult>>builder().result(result).build();
@@ -201,9 +201,9 @@ public class UserController {
               + " @sae.hasAuthority(T(cn.tolim.brainid.support.security.userdetails.UserType).ADMIN)")
   public ApiRestResult<Boolean> userParamCheck(
       @Parameter(description = "Validation type")
-          @NotNull(message = "Validation type must not be empty")
+          @NotNull(message = "{validation.mgt.validation_type.required}")
           CheckValidityType type,
-      @Parameter(description = "Value") @NotEmpty(message = "Verification value must not be empty")
+      @Parameter(description = "Value") @NotEmpty(message = "{validation.mgt.verification_value.required}")
           String value,
       @Parameter(description = "ID") String id) {
     Boolean result = userService.userParamCheck(type, value, id);
@@ -220,7 +220,7 @@ public class UserController {
   public ApiRestResult<Page<UserLoginAuditListResult>> getUserLoginAuditList(
       @Parameter(description = "ID")
           @RequestParam(value = "userId", required = false)
-          @NotNull(message = "User ID must not be empty")
+          @NotNull(message = "{validation.mgt.user_id.required}")
           String id,
       PageModel pageModel) {
     Page<UserLoginAuditListResult> list = userService.findUserLoginAuditList(id, pageModel);
@@ -237,7 +237,7 @@ public class UserController {
       @Validated
           @RequestParam(value = "userId", required = false)
           @Parameter(description = "ID")
-          @NotBlank(message = "User ID must not be empty")
+          @NotBlank(message = "{validation.mgt.user_id.required}")
           String userId) {
     return ApiRestResult.<List<UserIdpBindListResult>>builder()
         .result(userIdpBindService.getUserIdpBindList(userId))
@@ -256,7 +256,7 @@ public class UserController {
       @Validated
           @RequestParam(value = "id", required = false)
           @Parameter(description = "ID")
-          @NotBlank(message = "Binding ID must not be empty")
+          @NotBlank(message = "{validation.mgt.binding_id.required}")
           String id) {
     return ApiRestResult.<Boolean>builder()
         .result(userIdpBindService.unbindUserIdpBind(id))
@@ -278,11 +278,11 @@ public class UserController {
   public static class SendOptRequest implements Serializable {
 
     @Parameter(description = "type")
-    @NotNull(message = "Send scenario must not be empty")
+    @NotNull(message = "{validation.mgt.send_scenario.required}")
     private String type;
 
     @Parameter(description = "channel")
-    @NotNull(message = "Message channel must not be empty")
+    @NotNull(message = "{validation.mgt.message_channel.required}")
     private MessageNoticeChannel channel;
 
     @Parameter(description = "target")

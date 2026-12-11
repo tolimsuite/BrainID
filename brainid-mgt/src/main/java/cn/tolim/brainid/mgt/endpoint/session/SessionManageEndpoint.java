@@ -12,6 +12,7 @@ import cn.tolim.brainid.core.security.session.ClusterSessionRegistryImpl;
 import cn.tolim.brainid.core.security.session.Session;
 import cn.tolim.brainid.support.context.ApplicationContextHelp;
 import cn.tolim.brainid.support.geo.GeoLocation;
+import cn.tolim.brainid.support.i18n.Messages;
 import cn.tolim.brainid.support.lock.Lock;
 import cn.tolim.brainid.support.result.ApiRestResult;
 import cn.tolim.brainid.support.util.HttpResponseUtils;
@@ -90,7 +91,8 @@ public class SessionManageEndpoint {
   public ApiRestResult<Boolean> remove(HttpServletRequest req, HttpServletResponse resp) {
     String sessionIds = req.getParameter("sessionIds");
     if (!StringUtils.isNoneBlank(sessionIds)) {
-      ApiRestResult<Boolean> error = ApiRestResult.err("Session ID is required", "400");
+      ApiRestResult<Boolean> error =
+          ApiRestResult.err(Messages.get("error.mgt.session.id_required"), "400");
       HttpResponseUtils.flushResponseJson(resp, HttpStatus.OK.value(), error);
       return error;
     }

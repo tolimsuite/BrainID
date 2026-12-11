@@ -16,11 +16,11 @@ public class IdentitySourceCreateParam implements Serializable {
   @Serial private static final long serialVersionUID = 4217715726184249167L;
 
   @Parameter(description = "Name")
-  @NotEmpty(message = "Name must not be empty")
+  @NotEmpty(message = "{validation.mgt.name.required}")
   private String name;
 
   @Parameter(description = "Identity source provider")
-  @NotNull(message = "Identity source provider must not be empty")
+  @NotNull(message = "{validation.mgt.identity_source_provider.required}")
   private IdentitySourceProvider provider;
 
   @Parameter(description = "Remark")

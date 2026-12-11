@@ -7,6 +7,7 @@ import cn.tolim.brainid.communal.entity.setting.SettingEntity;
 import cn.tolim.brainid.communal.geo.GeoLocationProviderConfig;
 import cn.tolim.brainid.communal.jackjson.encrypt.EncryptionModule;
 import cn.tolim.brainid.communal.repository.setting.SettingRepository;
+import cn.tolim.brainid.support.i18n.Messages;
 import java.util.Objects;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -27,7 +28,7 @@ public class GeoIpProviderInitializer extends AbstractSystemInitializer {
     try {
       SettingEntity optional = settingRepository.findByName(IPADDRESS_SETTING_NAME);
       if (Objects.isNull(optional)) {
-        logger.info("Initialize the default IP geolocation provider");
+        logger.info(Messages.get("log.mgt.initializer.geo_ip_provider"));
         SettingEntity setting = new SettingEntity();
         setting.setName(IPADDRESS_SETTING_NAME);
         ObjectMapper objectMapper = EncryptionModule.defaultTypingMapper();

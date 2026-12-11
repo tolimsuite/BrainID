@@ -15,12 +15,12 @@ import org.springframework.format.annotation.DateTimeFormat;
 @Schema(description = "Statistics query parameters")
 public class AnalysisQuery implements Serializable {
 
-  @NotNull(message = "Start date must not be empty")
+  @NotNull(message = "{validation.mgt.start_date.required}")
   @Schema(description = "Start date")
   @DateTimeFormat(pattern = DEFAULT_DATE_TIME_FORMATTER_PATTERN)
   private LocalDateTime startTime;
 
-  @NotNull(message = "End date must not be empty")
+  @NotNull(message = "{validation.mgt.end_date.required}")
   @Schema(description = "End date")
   @DateTimeFormat(pattern = DEFAULT_DATE_TIME_FORMATTER_PATTERN)
   private LocalDateTime endTime;

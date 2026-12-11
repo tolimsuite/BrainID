@@ -13,11 +13,11 @@ public class PrepareChangeEmailRequest implements Serializable {
 
   @Serial private static final long serialVersionUID = 5681761697876754485L;
 
-  @NotEmpty(message = "Email must not be empty")
+  @NotEmpty(message = "{validation.mgt.email.required}")
   @Parameter(description = "Email")
   private String email;
 
-  @NotEmpty(message = "Password must not be empty")
+  @NotEmpty(message = "{validation.mgt.password.required}")
   @Parameter(description = "Password")
   private String password;
 }

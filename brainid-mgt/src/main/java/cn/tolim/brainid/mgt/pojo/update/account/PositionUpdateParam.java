@@ -12,11 +12,11 @@ public class PositionUpdateParam implements Serializable {
   @Serial private static final long serialVersionUID = -6616249172773611157L;
 
   @Schema(description = "Position ID")
-  @NotBlank(message = "Position ID must not be empty")
+  @NotBlank(message = "{validation.mgt.position_id.required}")
   private String id;
 
   @Schema(description = "Position name")
-  @NotBlank(message = "Position name must not be empty")
+  @NotBlank(message = "{validation.mgt.position_name.required}")
   private String name;
 
   @Schema(description = "Remark")

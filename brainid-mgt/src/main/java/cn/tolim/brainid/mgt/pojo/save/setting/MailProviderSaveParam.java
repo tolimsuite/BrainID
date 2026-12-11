@@ -14,7 +14,7 @@ public class MailProviderSaveParam implements Serializable {
   @Serial private static final long serialVersionUID = -6723117700517052520L;
 
   @Schema(description = "Provider")
-  @NotNull(message = "Mail provider must not be empty")
+  @NotNull(message = "{validation.mgt.mail_provider.required}")
   private MailProvider provider;
 
   @Schema(description = "SMTP address")

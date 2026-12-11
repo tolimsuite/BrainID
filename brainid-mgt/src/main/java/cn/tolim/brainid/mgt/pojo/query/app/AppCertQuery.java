@@ -13,7 +13,7 @@ import org.springdoc.core.annotations.ParameterObject;
 @ParameterObject
 public class AppCertQuery implements Serializable {
 
-  @NotBlank(message = "App ID must not be empty")
+  @NotBlank(message = "{validation.mgt.app_id.required}")
   @Parameter(description = "App ID")
   private String appId;
 

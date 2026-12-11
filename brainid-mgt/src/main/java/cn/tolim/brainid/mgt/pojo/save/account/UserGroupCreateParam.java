@@ -12,11 +12,11 @@ public class UserGroupCreateParam implements Serializable {
   @Serial private static final long serialVersionUID = -6044649488381303849L;
 
   @Schema(description = "User group name")
-  @NotBlank(message = "User group name must not be empty")
+  @NotBlank(message = "{validation.mgt.user_group_name.required}")
   private String name;
 
   @Schema(description = "User group code")
-  @NotBlank(message = "User group code must not be empty")
+  @NotBlank(message = "{validation.mgt.user_group_code.required}")
   private String code;
 
   @Schema(description = "Remark")

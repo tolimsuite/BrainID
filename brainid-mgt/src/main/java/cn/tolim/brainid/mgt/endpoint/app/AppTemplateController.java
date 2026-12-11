@@ -47,7 +47,7 @@ public class AppTemplateController {
   public ApiRestResult<Object> getAppTemplateFormSchema(
       @Validated
           @Parameter(description = "Template code")
-          @NotEmpty(message = "Template code must not be empty")
+          @NotEmpty(message = "{validation.mgt.template_code.required}")
           @RequestParam(value = "code", required = false)
           String code) {
     return ApiRestResult.ok(templateService.getAppTemplateFormSchema(code));

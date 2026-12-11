@@ -11,10 +11,10 @@ import lombok.Data;
 public class UpdatePasswordPolicySortParam implements Serializable {
 
   @Parameter(description = "ID")
-  @NotNull(message = "ID must not be empty")
+  @NotNull(message = "{validation.mgt.id.required}")
   private String id;
 
   @Parameter(description = "Priority")
-  @NotNull(message = "Priority must not be empty")
+  @NotNull(message = "{validation.mgt.priority.required}")
   private Integer order;
 }

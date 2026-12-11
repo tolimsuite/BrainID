@@ -14,15 +14,15 @@ public class OrganizationUpdateParam implements Serializable {
   @Serial private static final long serialVersionUID = 4570955457331971748L;
 
   @Schema(description = "Organization ID")
-  @NotBlank(message = "ID must not be empty")
+  @NotBlank(message = "{validation.mgt.id.required}")
   private String id;
 
   @Schema(description = "Organization name")
-  @NotBlank(message = "Organization name must not be empty")
+  @NotBlank(message = "{validation.mgt.organization_name.required}")
   private String name;
 
   @Schema(description = "Organization type")
-  @NotNull(message = "Organization type must not be empty")
+  @NotNull(message = "{validation.mgt.organization_type.required}")
   private OrganizationType type;
 
   @Schema(description = "Organization description")

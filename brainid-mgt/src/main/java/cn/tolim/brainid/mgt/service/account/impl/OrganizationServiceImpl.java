@@ -16,6 +16,7 @@ import cn.tolim.brainid.mgt.pojo.save.account.OrganizationCreateParam;
 import cn.tolim.brainid.mgt.pojo.update.account.OrganizationUpdateParam;
 import cn.tolim.brainid.mgt.service.account.OrganizationService;
 import cn.tolim.brainid.support.exception.BrainIdException;
+import cn.tolim.brainid.support.i18n.Messages;
 import cn.tolim.brainid.support.security.util.SecurityUtils;
 import cn.tolim.brainid.support.util.BeanUtils;
 import com.google.common.collect.Lists;
@@ -156,7 +157,8 @@ public class OrganizationServiceImpl implements OrganizationService {
 
         List<String> userIds = organizationRepository.getOrgMemberList(id);
         if (!userIds.isEmpty()) {
-          throw new BrainIdException("Cannot delete the organization because it contains users");
+          throw new BrainIdException(
+              Messages.get("error.mgt.organization.delete_contains_users"));
         }
 
         organizationRepository.deleteById(id);
@@ -177,8 +179,7 @@ public class OrganizationServiceImpl implements OrganizationService {
         }
         return true;
       }
-      throw new BrainIdException(
-          "Cannot delete the organization because it has child organizations");
+      throw new BrainIdException(Messages.get("error.mgt.organization.delete_has_children"));
     }
     return false;
   }
@@ -193,7 +194,7 @@ public class OrganizationServiceImpl implements OrganizationService {
   @Transactional(rollbackFor = Exception.class)
   public Boolean moveOrganization(String id, String parentId) {
     if (id.equals(parentId)) {
-      throw new BrainIdException("The organization cannot be moved under itself");
+      throw new BrainIdException(Messages.get("error.mgt.organization.move_under_itself"));
     }
     Optional<OrganizationEntity> organization = organizationRepository.findById(id);
     if (organization.isPresent()) {

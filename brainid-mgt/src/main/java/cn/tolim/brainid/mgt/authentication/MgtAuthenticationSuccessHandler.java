@@ -13,6 +13,7 @@ import cn.tolim.brainid.authentication.core.authentication.IdentityProviderAuthe
 import cn.tolim.brainid.authentication.core.authentication.OtpAuthentication;
 import cn.tolim.brainid.communal.repository.account.UserRepository;
 import cn.tolim.brainid.support.enums.SecretType;
+import cn.tolim.brainid.support.i18n.Messages;
 import cn.tolim.brainid.support.result.ApiRestResult;
 import cn.tolim.brainid.support.security.authentication.AuthenticationProvider;
 import cn.tolim.brainid.support.security.authentication.WebAuthenticationDetails;
@@ -100,7 +101,7 @@ public class MgtAuthenticationSuccessHandler implements AuthenticationSuccessHan
       String type = ((OtpAuthentication) authentication).getType();
       return new AuthenticationProvider(type, "");
     }
-    throw new IllegalArgumentException("Unsupported authentication type");
+    throw new IllegalArgumentException(Messages.get("error.mgt.auth.unsupported_type"));
   }
 
   private final SecurityContextRepository securityContextRepository =

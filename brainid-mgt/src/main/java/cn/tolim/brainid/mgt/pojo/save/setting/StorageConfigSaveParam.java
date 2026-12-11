@@ -13,11 +13,11 @@ import lombok.Data;
 public class StorageConfigSaveParam implements Serializable {
   @Serial private static final long serialVersionUID = -6723117700517052520L;
 
-  @NotNull(message = "Storage provider must not be empty")
+  @NotNull(message = "{validation.mgt.storage_provider.required}")
   @Schema(description = "Storage provider")
   private StorageProvider provider;
 
-  @NotNull(message = "Storage provider configuration must not be empty")
+  @NotNull(message = "{validation.mgt.storage_config.required}")
   @Schema(description = "Configuration JSON")
   private Map<String, Object> config;
 }

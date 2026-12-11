@@ -14,6 +14,7 @@ import cn.tolim.brainid.mgt.pojo.save.setting.StorageConfigSaveParam;
 import cn.tolim.brainid.mgt.service.setting.StorageSettingService;
 import cn.tolim.brainid.support.context.ApplicationContextHelp;
 import cn.tolim.brainid.support.exception.BrainIdException;
+import cn.tolim.brainid.support.i18n.Messages;
 import java.util.Objects;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -50,8 +51,8 @@ public class StorageSettingServiceImpl extends SettingServiceImpl implements Sto
       }
       return setting;
     } catch (JacksonException e) {
-      logger.error("Failed to save storage configuration", e);
-      throw new BrainIdException("Failed to save storage configuration");
+      logger.error(Messages.get("log.mgt.storage.save_failed"), e);
+      throw new BrainIdException(Messages.get("error.mgt.storage.save_failed"));
     }
   }
 

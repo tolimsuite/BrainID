@@ -12,15 +12,15 @@ public class UserGroupUpdateParam implements Serializable {
   @Serial private static final long serialVersionUID = -6616249172773611157L;
 
   @Schema(description = "User group ID")
-  @NotBlank(message = "User group ID must not be empty")
+  @NotBlank(message = "{validation.mgt.user_group_id.required}")
   private String id;
 
   @Schema(description = "User group name")
-  @NotBlank(message = "User group name must not be empty")
+  @NotBlank(message = "{validation.mgt.user_group_name.required}")
   private String name;
 
   @Schema(description = "User group code")
-  @NotBlank(message = "User group code must not be empty")
+  @NotBlank(message = "{validation.mgt.user_group_code.required}")
   private String code;
 
   @Schema(description = "Remark")

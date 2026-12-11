@@ -12,6 +12,7 @@ import cn.tolim.brainid.mgt.pojo.result.setting.GeoIpProviderResult;
 import cn.tolim.brainid.mgt.pojo.save.setting.GeoIpProviderSaveParam;
 import cn.tolim.brainid.support.context.ApplicationContextHelp;
 import cn.tolim.brainid.support.exception.BrainIdException;
+import cn.tolim.brainid.support.i18n.Messages;
 import cn.tolim.brainid.support.validation.ValidationHelp;
 import jakarta.validation.ValidationException;
 import java.util.Objects;
@@ -59,18 +60,21 @@ public class GeoLocationSettingConverter {
                   .getForEntity(String.format(SHA256_URL, config.getSessionKey()), String.class);
           HttpStatusCode statusCode = checkConnect.getStatusCode();
           if (statusCode.isError()) {
-            logger.error("MaxMind connectivity check failed");
-            throw new BrainIdException("Invalid license key or connection failure");
+            logger.error(Messages.get("log.mgt.geolocation.connectivity_check_failed"));
+            throw new BrainIdException(
+                Messages.get("error.mgt.geolocation.invalid_license"));
           }
         } catch (Exception e) {
-          logger.error("MaxMind connectivity check failed", e);
-          throw new BrainIdException("Invalid license key or connection failure");
+          logger.error(Messages.get("log.mgt.geolocation.connectivity_check_failed"), e);
+          throw new BrainIdException(
+              Messages.get("error.mgt.geolocation.invalid_license"));
         }
       }
       entity.setDesc(desc);
       return entity;
     } catch (JacksonException e) {
-      throw new BrainIdException("Failed to serialize geolocation provider configuration", e);
+      throw new BrainIdException(
+          Messages.get("error.mgt.geolocation.serialize_failed"), e);
     }
   }
 
@@ -91,7 +95,8 @@ public class GeoLocationSettingConverter {
       }
       return null;
     } catch (JacksonException e) {
-      throw new BrainIdException("Failed to parse geolocation provider configuration", e);
+      throw new BrainIdException(
+          Messages.get("error.mgt.geolocation.parse_failed"), e);
     }
   }
 }

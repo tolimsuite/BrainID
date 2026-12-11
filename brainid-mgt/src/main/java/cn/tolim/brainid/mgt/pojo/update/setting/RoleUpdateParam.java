@@ -15,14 +15,14 @@ public class RoleUpdateParam implements Serializable {
   @Serial private static final long serialVersionUID = 6021548372386059064L;
 
   @Schema(accessMode = READ_ONLY)
-  @NotBlank(message = "ID must not be empty")
+  @NotBlank(message = "{validation.mgt.id.required}")
   private String id;
 
   @Schema(description = "Name")
-  @NotEmpty(message = "Name must not be empty")
+  @NotEmpty(message = "{validation.mgt.name.required}")
   private String name;
 
-  @NotEmpty(message = "Code must not be empty")
+  @NotEmpty(message = "{validation.mgt.code.required}")
   @Schema(description = "Code")
   private String code;
 

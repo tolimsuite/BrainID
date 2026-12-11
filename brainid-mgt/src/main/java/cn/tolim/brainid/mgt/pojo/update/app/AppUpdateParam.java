@@ -12,7 +12,7 @@ import lombok.Data;
 public class AppUpdateParam implements Serializable {
 
   @Schema(description = "App ID")
-  @NotNull(message = "ID must not be empty")
+  @NotNull(message = "{validation.mgt.id.required}")
   private String id;
 
   @Schema(description = "App name")

@@ -27,6 +27,7 @@ import cn.tolim.brainid.mgt.pojo.update.app.AppGroupUpdateParam;
 import cn.tolim.brainid.mgt.service.app.AppGroupService;
 import cn.tolim.brainid.support.exception.BrainIdException;
 import cn.tolim.brainid.support.exception.InfoValidityFailException;
+import cn.tolim.brainid.support.i18n.Messages;
 import cn.tolim.brainid.support.repository.page.domain.Page;
 import cn.tolim.brainid.support.repository.page.domain.PageModel;
 import cn.tolim.brainid.support.util.BeanUtils;
@@ -63,7 +64,7 @@ public class AppGroupServiceImpl implements AppGroupService {
     if (StringUtils.isNotBlank(param.getName())) {
       Boolean validityName = appGroupParamCheck(CheckValidityType.NAME, param.getName(), null);
       if (!validityName) {
-        throw new InfoValidityFailException("Group name already exists");
+        throw new InfoValidityFailException(Messages.get("error.mgt.app_group.name_exists"));
       }
     }
     AppGroupEntity entity = appGroupConverter.appGroupCreateParamConvertToEntity(param);
@@ -84,7 +85,7 @@ public class AppGroupServiceImpl implements AppGroupService {
       Boolean validityName =
           appGroupParamCheck(CheckValidityType.NAME, param.getName(), param.getId());
       if (!validityName) {
-        throw new InfoValidityFailException("Group name already exists");
+        throw new InfoValidityFailException(Messages.get("error.mgt.app_group.name_exists"));
       }
     }
     AppGroupEntity appGroup = appGroupRequireNonNull(param.getId());
@@ -124,7 +125,8 @@ public class AppGroupServiceImpl implements AppGroupService {
   private AppGroupEntity appGroupRequireNonNull(String id) {
     Optional<AppGroupEntity> optional = appGroupRepository.findById(id);
     if (optional.isEmpty()) {
-      AuditContext.setContent("Operation failed: app group does not exist");
+      AuditContext.setContent(
+          Messages.get("error.mgt.app_group.operation_failed_not_found"));
       log.warn(AuditContext.getContent());
       throw new BrainIdException(AuditContext.getContent());
     }
@@ -136,7 +138,8 @@ public class AppGroupServiceImpl implements AppGroupService {
     Optional<AppGroupEntity> optional = appGroupRepository.findById(id);
 
     if (optional.isEmpty()) {
-      AuditContext.setContent("Operation failed: app group does not exist");
+      AuditContext.setContent(
+          Messages.get("error.mgt.app_group.operation_failed_not_found"));
       log.warn(AuditContext.getContent());
       throw new BrainIdException(AuditContext.getContent());
     }

@@ -13,11 +13,11 @@ public class IdentitySourceUpdateParam implements Serializable {
   @Serial private static final long serialVersionUID = -1440230086940289961L;
 
   @Parameter(description = "ID")
-  @NotEmpty(message = "ID must not be empty")
+  @NotEmpty(message = "{validation.mgt.id.required}")
   private String id;
 
   @Parameter(description = "Name")
-  @NotEmpty(message = "Name must not be empty")
+  @NotEmpty(message = "{validation.mgt.name.required}")
   private String name;
 
   @Parameter(description = "Remark")

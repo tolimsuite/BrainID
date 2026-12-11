@@ -21,6 +21,7 @@ import cn.tolim.brainid.mgt.pojo.result.app.AppAccountListResult;
 import cn.tolim.brainid.mgt.pojo.save.app.AppAccountCreateParam;
 import cn.tolim.brainid.mgt.service.app.AppAccountService;
 import cn.tolim.brainid.support.exception.BrainIdException;
+import cn.tolim.brainid.support.i18n.Messages;
 import cn.tolim.brainid.support.repository.page.domain.Page;
 import cn.tolim.brainid.support.repository.page.domain.PageModel;
 import java.nio.charset.StandardCharsets;
@@ -104,7 +105,8 @@ public class AppAccountServiceImpl implements AppAccountService {
     Optional<AppAccountEntity> optional = appAccountRepository.findById(id);
 
     if (optional.isEmpty()) {
-      AuditContext.setContent("Delete failed: app account does not exist");
+      AuditContext.setContent(
+          Messages.get("error.mgt.app_account.delete_failed_not_found"));
       log.warn(AuditContext.getContent());
       throw new BrainIdException(AuditContext.getContent());
     }
