@@ -1,5 +1,6 @@
 package cn.tolim.brainid.support.security.password.weak;
 
+import cn.tolim.brainid.support.i18n.Messages;
 import java.io.BufferedReader;
 import java.io.IOException;
 import java.io.InputStream;
@@ -24,7 +25,8 @@ public class DefaultPasswordWeakLibImpl implements PasswordWeakLib {
         reader.lines().filter(line -> !line.isBlank()).forEach(words::add);
       }
     } catch (IOException e) {
-      throw new IllegalStateException("Failed to load weak password dictionary", e);
+      throw new IllegalStateException(
+          Messages.get("error.support.password.weak_dictionary_load_failed"), e);
     }
   }
 

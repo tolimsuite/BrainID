@@ -1,5 +1,6 @@
 package cn.tolim.brainid.support.util;
 
+import cn.tolim.brainid.support.i18n.Messages;
 import com.google.common.collect.Maps;
 import java.beans.PropertyDescriptor;
 import java.lang.reflect.InvocationTargetException;
@@ -68,11 +69,10 @@ public class BeanUtils extends org.springframework.beans.BeanUtils {
     if (Objects.nonNull(editable)) {
       if (!editable.isInstance(target)) {
         throw new IllegalArgumentException(
-            "Target class ["
-                + target.getClass().getName()
-                + "] not assignable to Editable class ["
-                + editable.getName()
-                + "]");
+            Messages.get(
+                "error.support.bean.target_not_editable",
+                target.getClass().getName(),
+                editable.getName()));
       }
       actualEditable = editable;
     }
@@ -106,7 +106,7 @@ public class BeanUtils extends org.springframework.beans.BeanUtils {
               }
             } catch (Throwable ex) {
               throw new FatalBeanException(
-                  "Could not copy property '" + targetPd.getName() + "' from source to target", ex);
+                  Messages.get("error.support.bean.copy_property_failed", targetPd.getName()), ex);
             }
           }
         }

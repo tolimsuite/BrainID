@@ -3,6 +3,7 @@ package cn.tolim.brainid.support.result;
 import static cn.tolim.brainid.support.exception.BrainIdException.DEFAULT_EXCEPTION;
 
 import cn.tolim.brainid.support.exception.enums.ExceptionStatus;
+import cn.tolim.brainid.support.i18n.Messages;
 import cn.tolim.brainid.support.trace.TraceUtils;
 import io.swagger.v3.oas.annotations.media.Schema;
 import java.io.Serial;
@@ -42,11 +43,11 @@ public class ApiRestResult<T> implements Serializable {
   }
 
   public static <T> ApiRestResult<T> ok(T data) {
-    return new ApiRestResult<>(SUCCESS, "Operation succeeded", data);
+    return new ApiRestResult<>(SUCCESS, Messages.get("error.support.result.success"), data);
   }
 
   public static <T> ApiRestResult<T> ok() {
-    return new ApiRestResult<>(SUCCESS, "Operation succeeded", null);
+    return new ApiRestResult<>(SUCCESS, Messages.get("error.support.result.success"), null);
   }
 
   public static <T> ApiRestResult<T> err() {
@@ -102,7 +103,7 @@ public class ApiRestResult<T> implements Serializable {
 
   public String getMessage() {
     if (StringUtils.isBlank(message)) {
-      return "Operation succeeded";
+      return Messages.get("error.support.result.success");
     }
     return message;
   }

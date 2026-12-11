@@ -1,5 +1,6 @@
 package cn.tolim.brainid.support.security.password.validator;
 
+import cn.tolim.brainid.support.i18n.Messages;
 import cn.tolim.brainid.support.security.password.PasswordValidator;
 import cn.tolim.brainid.support.security.password.exception.PasswordInvalidException;
 import cn.tolim.brainid.support.util.Pinyin4jUtils;
@@ -48,22 +49,25 @@ public final class PasswordIncludeUserInfoValidator implements PasswordValidator
       data.setUsername(username);
       RuleResult result = new org.passay.PasswordValidator(new UsernameRule()).validate(data);
       if (!result.isValid()) {
-        throw new PasswordInvalidException("Password must not contain the username");
+        throw new PasswordInvalidException(
+            Messages.get("error.support.password.contains_username"));
       }
     }
     if (StringUtils.isNotBlank(phone) && matchBehavior.match(password, phone)) {
-      throw new PasswordInvalidException("Password must not contain the phone number");
+      throw new PasswordInvalidException(Messages.get("error.support.password.contains_phone"));
     }
     if (StringUtils.isNotBlank(fullName) && matchesPinyin(password, fullName)) {
-      throw new PasswordInvalidException("Password must not contain the full name");
+      throw new PasswordInvalidException(
+          Messages.get("error.support.password.contains_full_name"));
     }
     if (StringUtils.isNotBlank(nickName) && matchesPinyin(password, nickName)) {
-      throw new PasswordInvalidException("Password must not contain the nickname");
+      throw new PasswordInvalidException(Messages.get("error.support.password.contains_nickname"));
     }
     if (StringUtils.isNotBlank(email)) {
       int separator = email.lastIndexOf('@');
       if (separator > 0 && matchBehavior.match(password, email.substring(0, separator))) {
-        throw new PasswordInvalidException("Password must not contain the email local part");
+        throw new PasswordInvalidException(
+            Messages.get("error.support.password.contains_email"));
       }
     }
   }

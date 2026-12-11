@@ -17,7 +17,7 @@ import java.lang.annotation.*;
 @Retention(RetentionPolicy.RUNTIME)
 public @interface Phone {
 
-  String message() default "Invalid phone number format";
+  String message() default "{validation.support.phone.invalid_format}";
 
   Class<?>[] groups() default {};
 

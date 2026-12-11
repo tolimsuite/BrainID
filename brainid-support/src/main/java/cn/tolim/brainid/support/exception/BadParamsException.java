@@ -1,9 +1,11 @@
 package cn.tolim.brainid.support.exception;
 
+import cn.tolim.brainid.support.i18n.Messages;
+
 public class BadParamsException extends BrainIdException {
 
   public BadParamsException() {
-    super("Invalid parameters");
+    super(Messages.get("error.support.params.invalid"));
   }
 
   public BadParamsException(String message) {

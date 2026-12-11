@@ -3,6 +3,7 @@ package cn.tolim.brainid.support.error;
 import static cn.tolim.brainid.support.error.BrainIdErrorAttributes.*;
 
 import cn.tolim.brainid.support.constant.BrainIdConstants;
+import cn.tolim.brainid.support.i18n.Messages;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
 import java.nio.charset.StandardCharsets;
@@ -335,13 +336,11 @@ public class BrainIdErrorStaticView implements View {
 
   private String getMessage(Map<String, ?> model) {
     Object path = model.get(PATH);
-    String message = "Cannot render error page for request [" + path + "]";
     if (model.get(MESSAGE) != null) {
-      message += " and exception [" + model.get("message") + "]";
+      return Messages.get(
+          "log.support.error_page.committed_with_exception", path, model.get(MESSAGE));
     }
-    message += " as the response has already been committed.";
-    message += " As a result, the response may have the wrong status code.";
-    return message;
+    return Messages.get("log.support.error_page.committed", path);
   }
 
   @Override

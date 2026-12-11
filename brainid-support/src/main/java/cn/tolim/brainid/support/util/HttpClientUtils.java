@@ -1,5 +1,6 @@
 package cn.tolim.brainid.support.util;
 
+import cn.tolim.brainid.support.i18n.Messages;
 import jakarta.servlet.http.HttpServletResponse;
 import java.io.*;
 import java.net.URI;
@@ -52,7 +53,7 @@ public class HttpClientUtils {
       }
       return request.retrieve().body(String.class);
     } catch (RestClientException e) {
-      log.error("HTTP request failed", e);
+      log.error(Messages.get("log.support.http.request_failed"), e);
     }
     return "-";
   }
@@ -207,7 +208,7 @@ public class HttpClientUtils {
         resultString = EntityUtils.toString(response.getEntity(), UTF8);
       }
     } catch (Exception e) {
-      log.error("HTTP request failed", e);
+      log.error(Messages.get("log.support.http.request_failed"), e);
     } finally {
       try {
         if (response != null) {
@@ -215,7 +216,7 @@ public class HttpClientUtils {
         }
         httpClient.close();
       } catch (IOException e) {
-        log.error("HTTP request failed", e);
+        log.error(Messages.get("log.support.http.request_failed"), e);
       }
     }
     return resultString;
@@ -247,14 +248,14 @@ public class HttpClientUtils {
       response = httpClient.execute(httpPost);
       resultString = EntityUtils.toString(response.getEntity(), UTF8);
     } catch (Exception e) {
-      log.error("HTTP request failed", e);
+      log.error(Messages.get("log.support.http.request_failed"), e);
       throw new RuntimeException(HttpStatus.INTERNAL_SERVER_ERROR.toString());
     } finally {
       try {
         assert response != null;
         response.close();
       } catch (IOException e) {
-        log.error("HTTP request failed", e);
+        log.error(Messages.get("log.support.http.request_failed"), e);
       }
     }
 
@@ -280,13 +281,13 @@ public class HttpClientUtils {
       response = httpClient.execute(httpPost);
       resultString = EntityUtils.toString(response.getEntity(), UTF8);
     } catch (Exception e) {
-      log.error("HTTP request failed", e);
+      log.error(Messages.get("log.support.http.request_failed"), e);
     } finally {
       try {
         assert response != null;
         response.close();
       } catch (IOException e) {
-        log.error("HTTP request failed", e);
+        log.error(Messages.get("log.support.http.request_failed"), e);
       }
     }
 
@@ -329,14 +330,14 @@ public class HttpClientUtils {
   public static void outPrint(HttpServletResponse response, Object obj) {
     PrintWriter out = null;
     try {
-      log.debug("writing HTTP response");
+      log.debug(Messages.get("log.support.http.writing_response"));
       response.setContentType("text/html;charset=UTF8");
       response.setHeader("progma", "no-cache");
       response.setHeader("Cache-Control", "no-cache");
       out = response.getWriter();
       out.print(obj);
     } catch (IOException e) {
-      log.error("HTTP request failed", e);
+      log.error(Messages.get("log.support.http.request_failed"), e);
     } finally {
       assert out != null;
       out.flush();

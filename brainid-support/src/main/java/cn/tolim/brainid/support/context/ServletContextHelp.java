@@ -3,6 +3,7 @@ package cn.tolim.brainid.support.context;
 import static cn.tolim.brainid.support.constant.BrainIdConstants.COLON;
 import static org.springframework.http.HttpMethod.GET;
 
+import cn.tolim.brainid.support.i18n.Messages;
 import cn.tolim.brainid.support.util.JsonUtils;
 import jakarta.servlet.http.Cookie;
 import jakarta.servlet.http.HttpServletRequest;
@@ -203,7 +204,7 @@ public final class ServletContextHelp {
         }
       }
     } catch (Exception e) {
-      log.error("failed to parse form parameters", e);
+      log.error(Messages.get("log.support.web.parse_form_parameters_failed"), e);
     }
     return map;
   }

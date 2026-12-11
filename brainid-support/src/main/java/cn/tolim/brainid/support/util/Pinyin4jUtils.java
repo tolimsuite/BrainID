@@ -1,5 +1,6 @@
 package cn.tolim.brainid.support.util;
 
+import cn.tolim.brainid.support.i18n.Messages;
 import java.util.Arrays;
 import java.util.HashSet;
 import java.util.Set;
@@ -73,7 +74,7 @@ public class Pinyin4jUtils {
               }
             }
           } catch (BadHanyuPinyinOutputFormatCombination e) {
-            LOGGER.warn("failed to convert pinyin", e);
+            LOGGER.warn(Messages.get("log.support.pinyin.convert_failed"), e);
           }
         } else if (((int) c >= 65 && (int) c <= 90) || ((int) c >= 97 && (int) c <= 122)) {
           temp[i] = new String[] {String.valueOf(srcChar[i])};

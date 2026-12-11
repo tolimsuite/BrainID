@@ -1,5 +1,6 @@
 package cn.tolim.brainid.support.crypto;
 
+import cn.tolim.brainid.support.i18n.Messages;
 import java.io.ByteArrayInputStream;
 import java.io.ByteArrayOutputStream;
 import java.io.InputStream;
@@ -79,7 +80,8 @@ public final class CryptoFacade {
     try {
       return MessageDigest.getInstance(algorithm).digest(value);
     } catch (NoSuchAlgorithmException e) {
-      throw new IllegalStateException(algorithm + " is not available", e);
+      throw new IllegalStateException(
+          Messages.get("error.support.crypto.algorithm_unavailable", algorithm), e);
     }
   }
 
@@ -124,7 +126,7 @@ public final class CryptoFacade {
       throws GeneralSecurityException {
     byte[] decoded = Base64.getDecoder().decode(payload);
     if (decoded.length <= GCM_IV_BYTES) {
-      throw new GeneralSecurityException("ciphertext is too short");
+      throw new GeneralSecurityException(Messages.get("error.support.crypto.ciphertext_too_short"));
     }
     byte[] iv = Arrays.copyOfRange(decoded, 0, GCM_IV_BYTES);
     byte[] ciphertext = Arrays.copyOfRange(decoded, GCM_IV_BYTES, decoded.length);
@@ -162,7 +164,7 @@ public final class CryptoFacade {
       throws GeneralSecurityException {
     byte[] decoded = Base64.getDecoder().decode(payload);
     if (decoded.length < CBC_IV_BYTES) {
-      throw new GeneralSecurityException("ciphertext is too short");
+      throw new GeneralSecurityException(Messages.get("error.support.crypto.ciphertext_too_short"));
     }
     byte[] iv = Arrays.copyOfRange(decoded, 0, CBC_IV_BYTES);
     byte[] ciphertext = Arrays.copyOfRange(decoded, CBC_IV_BYTES, decoded.length);

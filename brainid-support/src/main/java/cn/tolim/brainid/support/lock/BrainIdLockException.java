@@ -1,9 +1,11 @@
 package cn.tolim.brainid.support.lock;
 
+import cn.tolim.brainid.support.i18n.Messages;
+
 public class BrainIdLockException extends RuntimeException {
 
   public BrainIdLockException() {
-    super("The system is processing the request; please try again later.");
+    super(Messages.get("error.support.lock.processing"));
   }
 
   public BrainIdLockException(String message) {

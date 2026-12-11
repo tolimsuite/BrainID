@@ -1,5 +1,6 @@
 package cn.tolim.brainid.support.security.util;
 
+import cn.tolim.brainid.support.i18n.Messages;
 import java.util.Map;
 import org.springframework.beans.factory.BeanFactoryUtils;
 import org.springframework.beans.factory.NoUniqueBeanDefinitionException;
@@ -18,7 +19,8 @@ public final class HttpSecurityConfigUtils {
     if (userDetailsService == null) {
       ApplicationContext applicationContext = http.getSharedObject(ApplicationContext.class);
       if (applicationContext == null) {
-        throw new IllegalStateException("ApplicationContext is not available");
+        throw new IllegalStateException(
+            Messages.get("error.support.security.application_context_unavailable"));
       }
       userDetailsService = applicationContext.getBean(UserDetailsService.class);
       http.setSharedObject(UserDetailsService.class, userDetailsService);
@@ -57,7 +59,8 @@ public final class HttpSecurityConfigUtils {
     if (passwordEncoder == null) {
       passwordEncoder = getOptionalBean(http, PasswordEncoder.class);
       if (passwordEncoder == null) {
-        throw new IllegalStateException("PasswordEncoder is not available");
+        throw new IllegalStateException(
+            Messages.get("error.support.security.password_encoder_unavailable"));
       }
       http.setSharedObject(PasswordEncoder.class, passwordEncoder);
     }

@@ -1,5 +1,6 @@
 package cn.tolim.brainid.support.security.password.validator;
 
+import cn.tolim.brainid.support.i18n.Messages;
 import cn.tolim.brainid.support.security.password.PasswordValidator;
 import cn.tolim.brainid.support.security.password.exception.PasswordInvalidException;
 import java.util.HashSet;
@@ -24,7 +25,7 @@ public final class WeakPasswordValidator implements PasswordValidator {
   @Override
   public void validate(String password) {
     if (enabled && weakPasswords.contains(password)) {
-      throw new PasswordInvalidException("Password is too weak");
+      throw new PasswordInvalidException(Messages.get("error.support.password.too_weak"));
     }
   }
 }

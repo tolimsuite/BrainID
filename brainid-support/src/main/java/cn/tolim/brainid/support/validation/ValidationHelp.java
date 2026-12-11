@@ -1,5 +1,6 @@
 package cn.tolim.brainid.support.validation;
 
+import cn.tolim.brainid.support.i18n.Messages;
 import jakarta.validation.ConstraintViolation;
 import jakarta.validation.Validation;
 import jakarta.validation.Validator;
@@ -47,12 +48,23 @@ public class ValidationHelp implements Serializable {
       Map<String, String> errorMsgMap = new HashMap<>(16);
       for (ConstraintViolation<T> constraintViolation : validateSet) {
         errorMsgMap.put(
-            constraintViolation.getPropertyPath().toString(), constraintViolation.getMessage());
+            constraintViolation.getPropertyPath().toString(),
+            resolveMessage(constraintViolation.getMessage()));
       }
       validationResult.setErrorMsg(errorMsgMap);
     }
     validationResult.setConstraintViolations(validateSet);
     return validationResult;
+  }
+
+  private static String resolveMessage(String message) {
+    if (message != null
+        && message.length() > 2
+        && message.startsWith("{")
+        && message.endsWith("}")) {
+      return Messages.get(message.substring(1, message.length() - 1));
+    }
+    return message;
   }
 
   public static class ValidationResult<T> implements Serializable {

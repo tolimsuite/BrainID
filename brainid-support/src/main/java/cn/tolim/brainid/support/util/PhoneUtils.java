@@ -1,6 +1,7 @@
 package cn.tolim.brainid.support.util;
 
 import cn.tolim.brainid.support.exception.BrainIdException;
+import cn.tolim.brainid.support.i18n.Messages;
 import com.google.i18n.phonenumbers.NumberParseException;
 import com.google.i18n.phonenumbers.PhoneNumberUtil;
 import com.google.i18n.phonenumbers.Phonenumber;
@@ -23,7 +24,7 @@ public class PhoneUtils {
     try {
       return PhoneNumberUtil.getInstance().parse(phone, "CN");
     } catch (NumberParseException e) {
-      throw new BrainIdException("Failed to parse phone number", e);
+      throw new BrainIdException(Messages.get("error.support.phone.parse_failed"), e);
     }
   }
 

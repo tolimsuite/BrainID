@@ -1,6 +1,7 @@
 package cn.tolim.brainid.support.snowflake;
 
 import cn.tolim.brainid.support.crypto.CryptoFacade;
+import cn.tolim.brainid.support.i18n.Messages;
 import java.net.NetworkInterface;
 import java.time.Instant;
 import java.util.Enumeration;
@@ -26,7 +27,7 @@ public class Snowflake {
   public Snowflake(long nodeId, long customEpoch) {
     if (nodeId < 0 || nodeId > MAX_NODE_ID) {
       throw new IllegalArgumentException(
-          String.format("NodeId must be between %d and %d", 0, MAX_NODE_ID));
+          Messages.get("error.support.snowflake.node_id_out_of_range", 0, MAX_NODE_ID));
     }
     this.nodeId = nodeId;
     this.customEpoch = customEpoch;
@@ -45,7 +46,7 @@ public class Snowflake {
     long currentTimestamp = timestamp();
 
     if (currentTimestamp < lastTimestamp) {
-      throw new IllegalStateException("Invalid System Clock!");
+      throw new IllegalStateException(Messages.get("error.support.snowflake.invalid_system_clock"));
     }
 
     if (currentTimestamp == lastTimestamp) {

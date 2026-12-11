@@ -1,5 +1,6 @@
 package cn.tolim.brainid.support.security.password.validator;
 
+import cn.tolim.brainid.support.i18n.Messages;
 import cn.tolim.brainid.support.security.password.PasswordValidator;
 import cn.tolim.brainid.support.security.password.exception.PasswordInvalidException;
 import org.passay.EnglishSequenceData;
@@ -27,7 +28,8 @@ public final class PasswordIllegalSequenceValidator implements PasswordValidator
             new IllegalSequenceRule(EnglishSequenceData.USQwerty));
     RuleResult result = validator.validate(new PasswordData(password));
     if (!result.isValid()) {
-      throw new PasswordInvalidException("Password contains an illegal character sequence");
+      throw new PasswordInvalidException(
+          Messages.get("error.support.password.illegal_sequence"));
     }
   }
 }

@@ -1,5 +1,6 @@
 package cn.tolim.brainid.support.security.password.validator;
 
+import cn.tolim.brainid.support.i18n.Messages;
 import cn.tolim.brainid.support.security.password.PasswordValidator;
 import cn.tolim.brainid.support.security.password.exception.PasswordInvalidException;
 import org.passay.PasswordData;
@@ -21,7 +22,7 @@ public final class PasswordContinuousSameCharValidator implements PasswordValida
             .validate(new PasswordData(password));
     if (!result.isValid()) {
       throw new PasswordInvalidException(
-          "Password must not contain " + repeats + " consecutive identical characters");
+          Messages.get("error.support.password.repeated_characters", repeats));
     }
   }
 }
