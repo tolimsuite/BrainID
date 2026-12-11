@@ -12,6 +12,8 @@ import org.springframework.mock.web.MockHttpServletRequest;
 import org.springframework.mock.web.MockHttpServletResponse;
 import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
 import org.springframework.security.core.context.SecurityContextHolder;
+import org.springframework.security.web.savedrequest.HttpSessionRequestCache;
+import org.springframework.security.web.savedrequest.SavedRequest;
 
 class PasswordResetRequiredFilterTest {
 
@@ -26,6 +28,7 @@ class PasswordResetRequiredFilterTest {
   void redirectsAuthorizeRequestsWhenPasswordResetIsRequired() throws Exception {
     authenticate(true);
     MockHttpServletRequest request = new MockHttpServletRequest("GET", "/oauth2/authorize");
+    request.getSession();
     MockHttpServletResponse response = new MockHttpServletResponse();
     AtomicBoolean chainCalled = new AtomicBoolean(false);
 
@@ -33,6 +36,9 @@ class PasswordResetRequiredFilterTest {
 
     assertThat(response.getRedirectedUrl()).isEqualTo("/reset-password");
     assertThat(chainCalled).isFalse();
+    SavedRequest savedRequest = new HttpSessionRequestCache().getRequest(request, response);
+    assertThat(savedRequest).isNotNull();
+    assertThat(savedRequest.getRedirectUrl()).contains("/oauth2/authorize");
   }
 
   @Test

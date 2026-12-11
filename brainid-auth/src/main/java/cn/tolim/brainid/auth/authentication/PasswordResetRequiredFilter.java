@@ -12,6 +12,8 @@ import jakarta.servlet.http.HttpServletResponse;
 import java.io.IOException;
 import org.springframework.security.core.Authentication;
 import org.springframework.security.core.context.SecurityContextHolder;
+import org.springframework.security.web.savedrequest.HttpSessionRequestCache;
+import org.springframework.security.web.savedrequest.RequestCache;
 import org.springframework.security.web.servlet.util.matcher.PathPatternRequestMatcher;
 import org.springframework.security.web.util.matcher.OrRequestMatcher;
 import org.springframework.security.web.util.matcher.RequestMatcher;
@@ -41,9 +43,12 @@ public class PasswordResetRequiredFilter extends OncePerRequestFilter {
     if (authentication != null
         && authentication.getPrincipal() instanceof UserDetails userDetails
         && Boolean.TRUE.equals(userDetails.getNeedChangePassword())) {
+      requestCache.saveRequest(request, response);
       response.sendRedirect("/reset-password");
       return;
     }
     filterChain.doFilter(request, response);
   }
+
+  private final RequestCache requestCache = new HttpSessionRequestCache();
 }

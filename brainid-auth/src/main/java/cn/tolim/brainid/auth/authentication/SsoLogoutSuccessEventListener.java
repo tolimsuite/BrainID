@@ -17,9 +17,10 @@ public class SsoLogoutSuccessEventListener implements ApplicationListener<Logout
 
   @Override
   public void onApplicationEvent(@NonNull LogoutSuccessEvent event) {
+    if (!(event.getAuthentication().getPrincipal() instanceof UserDetails principal)) {
+      return;
+    }
     AuditEventPublish auditEventPublish = ApplicationContextHelp.getBean(AuditEventPublish.class);
-
-    UserDetails principal = (UserDetails) event.getAuthentication().getPrincipal();
     List<Target> targets =
         List.of(
             Target.builder()

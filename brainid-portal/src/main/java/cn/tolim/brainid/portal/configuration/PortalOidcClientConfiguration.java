@@ -16,6 +16,7 @@ import cn.tolim.brainid.support.util.HttpUrlUtils;
 import java.util.Map;
 import org.apache.commons.lang3.StringUtils;
 import org.springframework.beans.factory.annotation.Value;
+import org.springframework.boot.session.autoconfigure.DefaultCookieSerializerCustomizer;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.security.config.annotation.web.builders.HttpSecurity;
@@ -94,6 +95,12 @@ public class PortalOidcClientConfiguration {
     OidcBackChannelLogoutHandler handler = new OidcBackChannelLogoutHandler(oidcSessionRegistry);
     handler.setSessionCookieName(sessionCookieName);
     return handler;
+  }
+
+  // Back-channel logout replays the raw session id as the cookie, so the cookie must stay unencoded.
+  @Bean
+  public DefaultCookieSerializerCustomizer sessionCookieSerializerCustomizer() {
+    return serializer -> serializer.setUseBase64Encoding(false);
   }
 
   @Bean
