@@ -21,6 +21,7 @@ import cn.tolim.brainid.authentication.core.authentication.OtpAuthentication;
 import cn.tolim.brainid.authentication.core.template.BindIdentityProviderTemplate;
 import cn.tolim.brainid.communal.repository.account.UserRepository;
 import cn.tolim.brainid.support.enums.SecretType;
+import cn.tolim.brainid.support.i18n.Messages;
 import cn.tolim.brainid.support.result.ApiRestResult;
 import cn.tolim.brainid.support.security.authentication.AuthenticationProvider;
 import cn.tolim.brainid.support.security.authentication.WebAuthenticationDetails;
@@ -144,8 +145,9 @@ public class PortalAuthenticationSuccessHandler
       String type = otpAuthentication.getType();
       return new AuthenticationProvider(type, "");
     }
-    logger.warn("Unsupported authentication type for audit provider metadata");
-    throw new IllegalArgumentException("Unsupported authentication type");
+    logger.warn(Messages.get("log.portal.authentication.unsupported_type"));
+    throw new IllegalArgumentException(
+        Messages.get("error.portal.authentication.unsupported_type"));
   }
 
   private final SecurityContextRepository securityContextRepository =

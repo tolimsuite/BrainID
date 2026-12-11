@@ -15,15 +15,15 @@ public class ChangePasswordRequest implements Serializable {
 
   @Serial private static final long serialVersionUID = 5681761697876754485L;
 
-  @NotEmpty(message = "New password must not be empty")
+  @NotEmpty(message = "{validation.portal.new_password.required}")
   @Parameter(description = "New password")
   private String newPassword;
 
-  @NotEmpty(message = "Verification code must not be empty")
+  @NotEmpty(message = "{validation.portal.verification_code.required}")
   @Parameter(description = "Verification code")
   private String verifyCode;
 
-  @NotNull(message = "Message channel must not be empty")
+  @NotNull(message = "{validation.portal.channel.required}")
   @Parameter(description = "Message channel")
   private MessageNoticeChannel channel;
 }

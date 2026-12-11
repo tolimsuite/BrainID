@@ -17,6 +17,7 @@ import cn.tolim.brainid.communal.repository.authentication.IdentityProviderRepos
 import cn.tolim.brainid.portal.converter.AccountConverter;
 import cn.tolim.brainid.support.exception.BrainIdException;
 import cn.tolim.brainid.support.exception.UserNotBoundException;
+import cn.tolim.brainid.support.i18n.Messages;
 import cn.tolim.brainid.support.security.userdetails.UserDetails;
 import java.time.LocalDateTime;
 import java.util.ArrayList;
@@ -42,7 +43,7 @@ public class IdentityProviderAuthenticationServiceImpl
       throw new IdentityProviderNotExistException();
     }
     if (!source.get().getEnabled()) {
-      throw new BrainIdException("Identity provider is disabled");
+      throw new BrainIdException(Messages.get("error.portal.idp.disabled"));
     }
     Optional<UserIdpBindPO> authnBind = userIdpRepository.findByIdpIdAndOpenId(providerId, openId);
     return authnBind.isPresent();
@@ -62,7 +63,7 @@ public class IdentityProviderAuthenticationServiceImpl
       long existence = userIdpRepository.countByThirdPartyUser(thirdPartyUserEntity.get());
       if (existence > 0) {
         throw new UserBindIdentityProviderException(
-            "This third-party account is already bound to another account",
+            Messages.get("error.portal.idp.third_party_account_bound"),
             HttpStatus.INTERNAL_SERVER_ERROR);
       }
       ThirdPartyUserEntity thirdPartyUser = thirdPartyUserEntity.get();
@@ -100,7 +101,7 @@ public class IdentityProviderAuthenticationServiceImpl
       }
       return Boolean.TRUE;
     }
-    log.error("Third-party account not found for identity provider [{}]", providerId);
+    log.error(Messages.get("log.portal.idp.third_party_account_not_found", providerId));
     return Boolean.FALSE;
   }
 
@@ -115,7 +116,7 @@ public class IdentityProviderAuthenticationServiceImpl
   private UserEntity getUser(String openId, String providerId) {
     Optional<UserIdpBindPO> optional = userIdpRepository.findByIdpIdAndOpenId(providerId, openId);
     if (optional.isEmpty()) {
-      throw new UserNotBoundException("User is not bound to the identity provider");
+      throw new UserNotBoundException(Messages.get("error.portal.idp.user_not_bound"));
     }
     UserIdpBindPO userIdpBind = optional.get();
     String userId = userIdpBind.getUserId();

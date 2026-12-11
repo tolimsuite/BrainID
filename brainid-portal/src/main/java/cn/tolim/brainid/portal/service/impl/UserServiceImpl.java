@@ -9,6 +9,7 @@ import cn.tolim.brainid.communal.repository.account.UserGroupMemberRepository;
 import cn.tolim.brainid.communal.repository.account.UserRepository;
 import cn.tolim.brainid.communal.repository.app.AppRepository;
 import cn.tolim.brainid.portal.service.UserService;
+import cn.tolim.brainid.support.i18n.Messages;
 import cn.tolim.brainid.support.security.userdetails.Application;
 import cn.tolim.brainid.support.security.userdetails.UserDetails;
 import java.util.ArrayList;
@@ -87,7 +88,7 @@ public class UserServiceImpl implements UserService {
     } finally {
       stopWatch.stop();
       logger.info(
-          "Account lookup by username, phone or email took {} ms", stopWatch.getTotalTimeMillis());
+          Messages.get("log.portal.user.lookup_time", stopWatch.getTotalTimeMillis()));
     }
   }
 

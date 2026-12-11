@@ -8,6 +8,7 @@ import cn.tolim.brainid.communal.entity.app.AppEntity;
 import cn.tolim.brainid.communal.repository.app.AppRepository;
 import cn.tolim.brainid.openapi.authorization.store.AccessTokenStore;
 import cn.tolim.brainid.openapi.constant.OpenApiStatus;
+import cn.tolim.brainid.support.i18n.Messages;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import java.nio.charset.StandardCharsets;
@@ -42,15 +43,14 @@ public class AuthorizationEndpoint {
     }
     if (StringUtils.isBlank(request.getClientId())) {
       logger.error(
-          "Client [{}] access_token request failed: client ID is blank", request.getClientId());
+          Messages.get("log.open_api.authorization.client_id_blank", request.getClientId()));
       response.setCode(INVALID_CLIENT_ID_OR_SECRET.getCode());
       response.setMsg(INVALID_CLIENT_ID_OR_SECRET.getDesc());
       return response;
     }
     if (StringUtils.isBlank(request.getClientSecret())) {
       logger.error(
-          "Client ID [{}] access_token request failed, client secret is blank",
-          request.getClientId());
+          Messages.get("log.open_api.authorization.client_secret_blank", request.getClientId()));
       response.setCode(INVALID_CLIENT_ID_OR_SECRET.getCode());
       response.setMsg(INVALID_CLIENT_ID_OR_SECRET.getDesc());
       return response;
@@ -58,8 +58,7 @@ public class AuthorizationEndpoint {
     Optional<AppEntity> optionalApp = appRepository.findByClientId(request.getClientId());
     if (optionalApp.isEmpty()) {
       logger.error(
-          "Client ID [{}] access_token request failed, application not found",
-          request.getClientId());
+          Messages.get("log.open_api.authorization.application_not_found", request.getClientId()));
       response.setCode(INVALID_CLIENT_ID_OR_SECRET.getCode());
       response.setMsg(INVALID_CLIENT_ID_OR_SECRET.getDesc());
       return response;
@@ -75,14 +74,12 @@ public class AuthorizationEndpoint {
       response.setCode(INVALID_CLIENT_ID_OR_SECRET.getCode());
       response.setMsg(INVALID_CLIENT_ID_OR_SECRET.getDesc());
       logger.error(
-          "Client ID [{}] access_token request failed, invalid client secret",
-          request.getClientId());
+          Messages.get("log.open_api.authorization.invalid_client_secret", request.getClientId()));
       return response;
     }
     if (!app.getEnabled()) {
       logger.error(
-          "Client ID [{}] access_token request failed, application is disabled",
-          request.getClientId());
+          Messages.get("log.open_api.authorization.application_disabled", request.getClientId()));
       response.setCode(CLIENT_UNAUTHORIZED.getCode());
       response.setMsg(CLIENT_UNAUTHORIZED.getDesc());
       return response;
@@ -104,7 +101,7 @@ public class AuthorizationEndpoint {
               request.getClientId(), response.getAccessToken(), response.getExpiresIn()));
     }
 
-    logger.info("Issued access token for client [{}]", request.getClientId());
+    logger.info(Messages.get("log.open_api.authorization.token_issued", request.getClientId()));
     return response;
   }
 

@@ -14,11 +14,11 @@ public class AccountBindIdpRequest implements Serializable {
 
   @Serial private static final long serialVersionUID = -6222816278396139727L;
 
-  @NotBlank(message = "Username must not be empty")
+  @NotBlank(message = "{validation.portal.username.required}")
   @Schema(description = "Username")
   private String username;
 
-  @NotBlank(message = "Password must not be empty")
+  @NotBlank(message = "{validation.portal.password.required}")
   @Schema(description = "Password")
   private String password;
 }

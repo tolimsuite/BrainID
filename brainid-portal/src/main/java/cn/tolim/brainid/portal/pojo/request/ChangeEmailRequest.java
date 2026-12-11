@@ -13,11 +13,11 @@ public class ChangeEmailRequest implements Serializable {
 
   @Serial private static final long serialVersionUID = 5681761697876754485L;
 
-  @NotEmpty(message = "OTP code must not be empty")
+  @NotEmpty(message = "{validation.portal.otp.required}")
   @Parameter(description = "OTP")
   private String otp;
 
-  @NotEmpty(message = "Email must not be empty")
+  @NotEmpty(message = "{validation.portal.email.required}")
   @Parameter(description = "Email")
   private String email;
 }

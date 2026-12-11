@@ -13,11 +13,11 @@ public class ChangePhoneRequest implements Serializable {
 
   @Serial private static final long serialVersionUID = 5681761697876754485L;
 
-  @NotEmpty(message = "OTP code must not be empty")
+  @NotEmpty(message = "{validation.portal.otp.required}")
   @Parameter(description = "OTP")
   private String otp;
 
-  @NotEmpty(message = "Phone must not be empty")
+  @NotEmpty(message = "{validation.portal.phone.required}")
   @Parameter(description = "Phone")
   private String phone;
 }

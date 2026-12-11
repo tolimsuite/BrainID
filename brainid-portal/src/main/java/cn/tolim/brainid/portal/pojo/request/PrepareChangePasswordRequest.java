@@ -14,7 +14,7 @@ public class PrepareChangePasswordRequest implements Serializable {
 
   @Serial private static final long serialVersionUID = 5681761697876754485L;
 
-  @NotNull(message = "Message channel must not be empty")
+  @NotNull(message = "{validation.portal.channel.required}")
   @Parameter(description = "Message channel")
   private MessageNoticeChannel channel;
 }

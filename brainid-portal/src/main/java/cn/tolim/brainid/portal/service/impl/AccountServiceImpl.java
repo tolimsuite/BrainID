@@ -33,6 +33,7 @@ import cn.tolim.brainid.support.context.ServletContextService;
 import cn.tolim.brainid.support.exception.BadParamsException;
 import cn.tolim.brainid.support.exception.BrainIdException;
 import cn.tolim.brainid.support.exception.InfoValidityFailException;
+import cn.tolim.brainid.support.i18n.Messages;
 import cn.tolim.brainid.support.security.password.PasswordPolicyManager;
 import cn.tolim.brainid.support.security.password.exception.PasswordInvalidException;
 import cn.tolim.brainid.support.security.userdetails.UserDetails;
@@ -108,7 +109,7 @@ public class AccountServiceImpl implements AccountService {
         SecurityUtils.getCurrentUser().getId(),
         passwordEncoder.encode(param.getNewPassword()),
         LocalDateTime.now());
-    logger.info("Password changed for user ID [{}]", user.getId());
+    logger.info(Messages.get("log.portal.account.password_changed", user.getId()));
 
     removeSession(SecurityUtils.getCurrentUserName());
 
@@ -121,13 +122,12 @@ public class AccountServiceImpl implements AccountService {
 
     UserEntity user = getCurrentUser();
     if (!passwordEncoder.matches(param.getOldPassword(), user.getPassword())) {
-      logger.error(
-          "Password reset failed for user ID [{}]: current password is incorrect", user.getId());
-      throw new PasswordInvalidException("The current password is incorrect");
+      logger.error(Messages.get("log.portal.account.password_reset_failed", user.getId()));
+      throw new PasswordInvalidException(Messages.get("error.portal.password.incorrect_current"));
     }
 
     if (passwordEncoder.matches(param.getNewPassword(), user.getPassword())) {
-      throw new PasswordInvalidException("The new password must differ from the current password");
+      throw new PasswordInvalidException(Messages.get("error.portal.password.same_as_current"));
     }
 
     passwordPolicyManager.validate(user, param.getNewPassword());
@@ -136,7 +136,7 @@ public class AccountServiceImpl implements AccountService {
     user.setLastUpdatePasswordTime(LocalDateTime.now());
     user.setNeedChangePassword(false);
     userRepository.save(user);
-    logger.info("Password reset for user ID [{}]", user.getId());
+    logger.info(Messages.get("log.portal.account.password_reset", user.getId()));
 
     removeSession(SecurityUtils.getCurrentUserName());
 
@@ -183,7 +183,8 @@ public class AccountServiceImpl implements AccountService {
 
     Optional<UserEntity> optional = userRepository.findByPhone(param.getPhone());
     if (optional.isPresent() && !user.getId().equals(optional.get().getId())) {
-      throw new BrainIdException("Phone number [" + param.getPhone() + "] is already in use");
+      throw new BrainIdException(
+          Messages.get("error.portal.account.phone_in_use", param.getPhone()));
     }
     String id = SecurityUtils.getCurrentUser().getId();
     userRepository.updateByIdAndPhone(id, param.getPhone());
@@ -234,7 +235,8 @@ public class AccountServiceImpl implements AccountService {
 
     Optional<UserEntity> optional = userRepository.findByEmail(param.getEmail());
     if (optional.isPresent() && !user.getId().equals(optional.get().getId())) {
-      throw new BrainIdException("Email [" + param.getEmail() + "] is already in use");
+      throw new BrainIdException(
+          Messages.get("error.portal.account.email_in_use", param.getEmail()));
     }
     userRepository.updateByIdAndEmail(SecurityUtils.getCurrentUser().getId(), param.getEmail());
     return true;
@@ -264,7 +266,7 @@ public class AccountServiceImpl implements AccountService {
             recipient, MailType.FORGET_PASSWORD.getCode(), MessageNoticeChannel.MAIL);
         return true;
       }
-      log.warn("Forgot password requested for an unknown email");
+      log.warn(Messages.get("log.portal.account.forget_password_unknown_email"));
     } else if (isPhoneValidate(recipient)) {
 
       Optional<UserEntity> optional =
@@ -274,10 +276,10 @@ public class AccountServiceImpl implements AccountService {
             recipient, SmsType.FORGET_PASSWORD.getCode(), MessageNoticeChannel.SMS);
         return true;
       }
-      log.warn("Forgot password requested for an unknown phone number");
+      log.warn(Messages.get("log.portal.account.forget_password_unknown_phone"));
     }
-    log.error("Forgot password requested with an invalid recipient");
-    throw new BadParamsException("Enter a valid phone number or email address");
+    log.error(Messages.get("log.portal.account.forget_password_invalid_recipient"));
+    throw new BadParamsException(Messages.get("error.portal.account.invalid_recipient"));
   }
 
   @Override
@@ -339,9 +341,10 @@ public class AccountServiceImpl implements AccountService {
           passwordEncoder.encode(forgetPasswordRequest.getNewPassword()),
           LocalDateTime.now());
       logger.info(
-          "Forgot password: password changed for user ID [{}]",
-          userEntity.getId(),
-          userEntity.getUsername());
+          Messages.get(
+              "log.portal.account.forget_password_changed",
+              userEntity.getId(),
+              userEntity.getUsername()));
       removeSession(userEntity.getUsername());
       stringRedisTemplate.delete(redisTokenId);
       return true;
@@ -390,7 +393,7 @@ public class AccountServiceImpl implements AccountService {
       return optional.get();
     }
     SecurityContextHolder.clearContext();
-    logger.error("No user found for ID [{}]", userId);
+    logger.error(Messages.get("log.portal.account.user_not_found", userId));
     throw new UserNotFoundException();
   }
 
@@ -398,8 +401,8 @@ public class AccountServiceImpl implements AccountService {
     UserEntity user = getCurrentUser();
     boolean matches = passwordEncoder.matches(password, user.getPassword());
     if (!matches) {
-      logger.error("Password mismatch for user ID [{}]", user.getId());
-      throw new PasswordInvalidException("The current password is incorrect");
+      logger.error(Messages.get("log.portal.account.password_mismatch", user.getId()));
+      throw new PasswordInvalidException(Messages.get("error.portal.password.incorrect_current"));
     }
     return user;
   }

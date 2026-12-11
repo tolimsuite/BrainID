@@ -11,11 +11,11 @@ import lombok.Data;
 public class AppAccountRequest {
 
   @Schema(description = "App ID")
-  @NotNull(message = "App ID must not be empty")
+  @NotNull(message = "{validation.portal.app_id.required}")
   private String appId;
 
   @Schema(description = "Account name")
-  @NotBlank(message = "Account name must not be empty")
+  @NotBlank(message = "{validation.portal.app_account_name.required}")
   private String account;
 
   @Schema(description = "Account password")

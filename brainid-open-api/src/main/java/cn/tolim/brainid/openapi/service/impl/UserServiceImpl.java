@@ -31,6 +31,7 @@ import cn.tolim.brainid.openapi.pojo.result.UserResult;
 import cn.tolim.brainid.openapi.pojo.save.UserCreateParam;
 import cn.tolim.brainid.openapi.pojo.update.UserUpdateParam;
 import cn.tolim.brainid.openapi.service.UserService;
+import cn.tolim.brainid.support.i18n.Messages;
 import cn.tolim.brainid.support.repository.page.domain.Page;
 import cn.tolim.brainid.support.repository.page.domain.PageModel;
 import cn.tolim.brainid.support.security.password.PasswordPolicyManager;
@@ -283,7 +284,7 @@ public class UserServiceImpl implements UserService {
                         .setPhone(String.valueOf(phoneNumber.getNationalNumber()))
                         .setPhoneAreaCode(String.valueOf(phoneNumber.getCountryCode()))));
       } catch (NumberParseException e) {
-        log.error("Failed to validate phone number", e);
+        log.error(Messages.get("log.open_api.user.phone_validation_failed"), e);
         throw new OpenApiException(OpenApiStatus.MOBILE_NOT_VALID);
       }
     }

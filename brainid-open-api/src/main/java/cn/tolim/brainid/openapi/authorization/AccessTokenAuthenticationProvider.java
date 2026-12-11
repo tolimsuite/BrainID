@@ -2,6 +2,7 @@ package cn.tolim.brainid.openapi.authorization;
 
 import cn.tolim.brainid.openapi.authorization.store.AccessTokenStore;
 import cn.tolim.brainid.openapi.constant.OpenApiStatus;
+import cn.tolim.brainid.support.i18n.Messages;
 import java.util.Objects;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -19,11 +20,12 @@ public class AccessTokenAuthenticationProvider implements AuthenticationProvider
     String token = ((AccessTokenAuthenticationToken) authentication).getToken();
     AccessToken accessToken = accessTokenStore.findByToken(token);
     if (!Objects.isNull(accessToken)) {
-      logger.info("Found access token session for client [{}]", accessToken.getClientId());
+      logger.info(
+          Messages.get("log.open_api.authorization.session_found", accessToken.getClientId()));
       return new AccessTokenAuthenticationToken(
           accessToken.getClientId(), accessToken.getValue(), true);
     }
-    logger.info("No access token session found");
+    logger.info(Messages.get("log.open_api.authorization.session_not_found"));
     throw new InvalidBearerTokenException(OpenApiStatus.INVALID_ACCESS_TOKEN.getDesc());
   }
 

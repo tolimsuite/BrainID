@@ -14,6 +14,7 @@ import cn.tolim.brainid.communal.repository.account.UserRepository;
 import cn.tolim.brainid.core.context.ContextService;
 import cn.tolim.brainid.portal.service.UserService;
 import cn.tolim.brainid.support.context.ApplicationContextHelp;
+import cn.tolim.brainid.support.i18n.Messages;
 import cn.tolim.brainid.support.security.userdetails.UserDetails;
 import java.time.Duration;
 import java.time.LocalDateTime;
@@ -37,7 +38,7 @@ public class PortalAuthenticationFailureEventListener
   public void onApplicationEvent(@NonNull AbstractAuthenticationFailureEvent event) {
     AuditEventPublish publish = ApplicationContextHelp.getBean(AuditEventPublish.class);
     String content = getFailureMessage(event);
-    logger.warn("Portal authentication failed");
+    logger.warn(Messages.get("log.portal.authentication.failed"));
     String principal = null;
     Object eventPrincipal = event.getAuthentication().getPrincipal();
     if (eventPrincipal instanceof String value) {
@@ -51,7 +52,7 @@ public class PortalAuthenticationFailureEventListener
     if (StringUtils.isNotBlank(principal)) {
       Optional<UserEntity> optional = getUserService().findByUsernameOrPhoneOrEmail(principal);
       if (optional.isEmpty()) {
-        logger.warn("Authentication failed for an unknown account");
+        logger.warn(Messages.get("log.portal.authentication.unknown_account"));
         return;
       }
       UserEntity user = optional.get();
