@@ -1,4 +1,5 @@
-import { apiBasePath, axiosInstance } from '@brainid/api-client';
+import { apiBasePath, apiClient, axiosInstance } from '@brainid/api-client';
+import type { CurrentStatusResult } from '@brainid/api-client';
 import { createAuthService } from '@brainid/site-authentication';
 
 export const authService = createAuthService({
@@ -8,3 +9,8 @@ export const authService = createAuthService({
   publicSecretUrl: `${apiBasePath}/public_secret`,
   currentUserUrl: `${apiBasePath}/session/current_user`
 });
+
+export async function fetchSessionStatus(): Promise<CurrentStatusResult | undefined> {
+  const { data } = await apiClient.currentSessionStatus.portalCurrentSessionStatusGetCurrentStatus();
+  return data.success ? data.result : undefined;
+}

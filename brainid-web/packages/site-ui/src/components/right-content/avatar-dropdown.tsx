@@ -71,12 +71,16 @@ export const AvatarDropdown = ({
         selectedKeys: [],
         onClick: onMenuClick,
         items: [
-          {
-            key: 'profile',
-            icon: <UserOutlined />,
-            label: t('components.right_content.profile')
-          },
-          { type: 'divider' as const },
+          ...(onProfile
+            ? [
+                {
+                  key: 'profile',
+                  icon: <UserOutlined />,
+                  label: t('components.right_content.profile')
+                },
+                { type: 'divider' as const }
+              ]
+            : []),
           {
             key: 'logout',
             icon: <LogoutOutlined />,

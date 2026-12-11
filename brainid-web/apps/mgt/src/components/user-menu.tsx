@@ -5,8 +5,6 @@ import { Avatar } from 'antd';
 import { createStyles } from 'antd-style';
 import type { ReactElement } from 'react';
 
-import { history } from '@@/core/history';
-
 const useStyles = createStyles(({ token, css }) => ({
   user: css({
     display: 'inline-flex',
@@ -57,7 +55,6 @@ export const UserMenu = (): ReactElement => {
   return (
     <AvatarDropdown
       currentUser={{ username: name, avatar: currentUser?.avatar }}
-      onProfile={() => history.push('/user/profile')}
       onLogout={handleLogout}
     >
       <span className={styles.user}>

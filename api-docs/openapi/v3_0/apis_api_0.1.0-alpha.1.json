@@ -877,6 +877,37 @@
         ]
       }
     },
+    "/apis/brainid.tolim.cn/0.1.0-alpha.1/account/reset_password" : {
+      "put" : {
+        "operationId" : "portalAccountResetPassword",
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/ResetPasswordRequest"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiRestResultBoolean"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "summary" : "Reset account password with the current password",
+        "tags" : [
+          "Account"
+        ]
+      }
+    },
     "/apis/brainid.tolim.cn/0.1.0-alpha.1/account/unbind_idp/{id}" : {
       "delete" : {
         "operationId" : "portalAccountUnbindIdp",
@@ -10543,7 +10574,8 @@
             "type" : "string",
             "description" : "Session status",
             "enum" : [
-              "require_bind_idp"
+              "require_bind_idp",
+              "require_reset_password"
             ]
           }
         },
@@ -13118,6 +13150,24 @@
           }
         },
         "description" : "Password reset request"
+      },
+      "ResetPasswordRequest" : {
+        "required" : [
+          "newPassword",
+          "oldPassword"
+        ],
+        "type" : "object",
+        "properties" : {
+          "newPassword" : {
+            "minLength" : 1,
+            "type" : "string"
+          },
+          "oldPassword" : {
+            "minLength" : 1,
+            "type" : "string"
+          }
+        },
+        "description" : "Reset password with the current password"
       },
       "SearchOrganizationResult" : {
         "type" : "object",

@@ -55,6 +55,6 @@ describe('UserSelect', () => {
     await waitFor(() => {
       expect(fetchUsersByIds).toHaveBeenCalledWith(['u1']);
     });
-    expect(await screen.findByText('系统管理员')).toBeDefined();
+    expect(await screen.findByTitle('系统管理员')).toBeDefined();
   });
 });

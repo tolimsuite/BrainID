@@ -2,9 +2,12 @@ import { I18nProvider } from '@brainid/site-i18n/react';
 import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
+vi.mock('../src/requests', () => ({
+  fetchSessionStatus: vi.fn()
+}));
+
 vi.mock('../src/modules/login/requests', () => ({
   authService: { login: vi.fn() },
-  fetchSessionStatus: vi.fn(),
   fetchLoginConfig: vi.fn(),
   sendLoginOtp: vi.fn(),
   otpLogin: vi.fn(),
@@ -19,10 +22,14 @@ vi.mock('../src/modules/login/requests', () => ({
 import { i18n } from '../src/locales';
 import { LoginPage } from '../src/modules/login';
 import * as requests from '../src/modules/login/requests';
+import * as sharedRequests from '../src/requests';
+
+const mockedShared = sharedRequests as unknown as {
+  fetchSessionStatus: ReturnType<typeof vi.fn>;
+};
 
 const mocked = requests as unknown as {
   authService: { login: ReturnType<typeof vi.fn> };
-  fetchSessionStatus: ReturnType<typeof vi.fn>;
   fetchLoginConfig: ReturnType<typeof vi.fn>;
   sendLoginOtp: ReturnType<typeof vi.fn>;
   otpLogin: ReturnType<typeof vi.fn>;
@@ -55,7 +62,7 @@ async function fillAccountAndSubmit(username = 'admin', password = 'secret') {
 
 beforeEach(() => {
   mocked.authService.login.mockReset();
-  mocked.fetchSessionStatus.mockReset();
+  mockedShared.fetchSessionStatus.mockReset();
   mocked.fetchLoginConfig.mockReset();
   mocked.sendLoginOtp.mockReset();
   mocked.otpLogin.mockReset();
@@ -65,7 +72,7 @@ beforeEach(() => {
   mocked.resetForgottenPassword.mockReset();
   mocked.redirectTo.mockReset();
   mocked.redirectToJump.mockReset();
-  mocked.fetchSessionStatus.mockResolvedValue({ authenticated: false });
+  mockedShared.fetchSessionStatus.mockResolvedValue({ authenticated: false });
   mocked.fetchLoginConfig.mockResolvedValue([]);
 });
 
@@ -82,7 +89,7 @@ describe('LoginPage', () => {
   });
 
   it('redirects authenticated visitors to the redirect target', async () => {
-    mocked.fetchSessionStatus.mockResolvedValue({ authenticated: true });
+    mockedShared.fetchSessionStatus.mockResolvedValue({ authenticated: true });
     renderLogin('?redirect_uri=https%3A%2F%2Fexample.com%2Fcb');
 
     await waitFor(() => {
@@ -106,6 +113,21 @@ describe('LoginPage', () => {
     });
     expect(mocked.redirectToJump).toHaveBeenCalled();
     expect(mocked.redirectTo).not.toHaveBeenCalled();
+  });
+
+  it('redirects to the reset-password page when the initial password must be changed', async () => {
+    mocked.authService.login.mockResolvedValue({ success: true });
+    mockedShared.fetchSessionStatus
+      .mockResolvedValueOnce({ authenticated: false })
+      .mockResolvedValueOnce({ authenticated: true, status: 'require_reset_password' });
+    renderLogin();
+
+    await fillAccountAndSubmit();
+
+    await waitFor(() => {
+      expect(mocked.redirectTo).toHaveBeenCalledWith('/reset-password');
+    });
+    expect(mocked.redirectToJump).not.toHaveBeenCalled();
   });
 
   it('defaults the redirect target to the portal root', async () => {

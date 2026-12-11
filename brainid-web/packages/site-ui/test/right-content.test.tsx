@@ -30,7 +30,7 @@ describe('AvatarDropdown', () => {
 
   it('renders the trigger and menu for a signed-in user', async () => {
     renderWithI18n(
-      <AvatarDropdown currentUser={{ username: 'admin' }}>
+      <AvatarDropdown currentUser={{ username: 'admin' }} onProfile={vi.fn()}>
         <span>avatar</span>
       </AvatarDropdown>
     );

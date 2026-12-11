@@ -10,6 +10,8 @@ public interface AccountService {
 
   Boolean changePassword(ChangePasswordRequest param);
 
+  Boolean resetPassword(ResetPasswordRequest param);
+
   Boolean prepareChangePhone(PrepareChangePhoneRequest param);
 
   Boolean changePhone(ChangePhoneRequest param);

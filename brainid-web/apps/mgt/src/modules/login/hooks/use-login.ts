@@ -1,4 +1,3 @@
-import type { IdentityProviderResult } from '@brainid/api-client';
 import { useTranslation } from '@brainid/site-i18n/react';
 import type { AuthResultEnvelope } from '@brainid/site-authentication';
 import { message } from 'antd';
@@ -6,15 +5,11 @@ import { useEffect, useState } from 'react';
 
 import { RESULT_STATE, SESSION_STATUS } from '../../../constant';
 import { useLoginRedirect, useRedirectUri } from '../../../hooks';
-import { emailValidator, openPopup, resolveLoginTarget } from '../../../utils';
+import { fetchSessionStatus } from '../../../requests';
+import { emailValidator, resolveLoginTarget } from '../../../utils';
+import { RESET_PASSWORD_PATH } from '../../../utils/redirect';
 import type { LoginFormValues, LoginType } from '../model';
-import {
-  authService,
-  fetchLoginConfig,
-  fetchSessionStatus,
-  otpLogin,
-  redirectTo
-} from '../requests';
+import { authService, otpLogin, redirectTo } from '../requests';
 
 function readErrorMessage(reason: unknown): string | undefined {
   if (typeof reason !== 'object' || reason === null || !('response' in reason)) {
@@ -30,11 +25,8 @@ export interface UseLoginOptions {
 
 export interface LoginFlow {
   ready: boolean;
-  redirectUri: string | undefined;
-  idps: IdentityProviderResult[];
   submitting: boolean;
   submit: (loginType: LoginType, values: LoginFormValues) => Promise<void>;
-  openIdp: (idp: IdentityProviderResult) => void;
 }
 
 export function useLogin({ onCodeRejected }: UseLoginOptions): LoginFlow {
@@ -43,7 +35,6 @@ export function useLogin({ onCodeRejected }: UseLoginOptions): LoginFlow {
   const loginRedirect = useLoginRedirect();
   const loginTarget = resolveLoginTarget(redirectUri, loginRedirect);
   const [ready, setReady] = useState(false);
-  const [idps, setIdps] = useState<IdentityProviderResult[]>([]);
   const [submitting, setSubmitting] = useState(false);
 
   useEffect(() => {
@@ -64,14 +55,6 @@ export function useLogin({ onCodeRejected }: UseLoginOptions): LoginFlow {
           setReady(true);
         }
       });
-    void fetchLoginConfig()
-      .then((list) => {
-        if (active) {
-          setIdps(list);
-        }
-      })
-      // The config only adds IdP shortcuts; password login must work without it.
-      .catch(() => undefined);
     return () => {
       active = false;
     };
@@ -103,6 +86,10 @@ export function useLogin({ onCodeRejected }: UseLoginOptions): LoginFlow {
         }
       }
       if (result.success) {
+        if (result.status === SESSION_STATUS.REQUIRE_RESET_PASSWORD) {
+          redirectTo(RESET_PASSWORD_PATH);
+          return;
+        }
         redirectTo(loginTarget);
         return;
       }
@@ -123,39 +110,9 @@ export function useLogin({ onCodeRejected }: UseLoginOptions): LoginFlow {
     }
   };
 
-  const openIdp = (idp: IdentityProviderResult): void => {
-    if (!idp.authorizationUri) {
-      return;
-    }
-    const path = redirectUri
-      ? `${idp.authorizationUri}?redirect_uri=${encodeURIComponent(redirectUri)}`
-      : idp.authorizationUri;
-    openPopup(path, (event, popup) => {
-      if (event.source !== popup || typeof event.data !== 'string') {
-        return;
-      }
-      let payload: { success?: boolean; message?: string };
-      try {
-        payload = JSON.parse(event.data) as { success?: boolean; message?: string };
-      } catch {
-        return;
-      }
-      if (payload.success) {
-        redirectTo(loginTarget);
-        return;
-      }
-      if (payload.message) {
-        message.error(payload.message);
-      }
-    });
-  };
-
   return {
     ready,
-    redirectUri,
-    idps,
     submitting,
-    submit,
-    openIdp
+    submit
   };
 }

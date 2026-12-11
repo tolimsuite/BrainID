@@ -44,6 +44,14 @@ public class AccountController {
     return ApiRestResult.ok(accountService.changePassword(param));
   }
 
+  @Audit(type = EventType.MODIFY_USER_PASSWORD_PORTAL)
+  @Operation(summary = "Reset account password with the current password")
+  @PutMapping("/reset_password")
+  public ApiRestResult<Boolean> resetPassword(
+      @RequestBody @Validated ResetPasswordRequest param) {
+    return ApiRestResult.ok(accountService.resetPassword(param));
+  }
+
   @Audit(type = EventType.PREPARE_MODIFY_PHONE)
   @Operation(summary = "Prepare phone change")
   @PostMapping("/prepare_change_phone")

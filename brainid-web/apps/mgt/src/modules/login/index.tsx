@@ -1,8 +1,7 @@
 import { useTranslation } from '@brainid/site-i18n/react';
-import { ICON_LIST } from '@brainid/site-ui';
 import { ProForm, ProFormCheckbox } from '@ant-design/pro-components';
 import type { ProFormInstance } from '@ant-design/pro-components';
-import { Avatar, Flex, message, Space, Spin, Tabs, Tooltip } from 'antd';
+import { Flex, message, Spin, Tabs } from 'antd';
 import { useRef, useState } from 'react';
 import type { ReactElement } from 'react';
 
@@ -20,7 +19,7 @@ export const LoginPage = (): ReactElement => {
   const formRef = useRef<ProFormInstance>(undefined);
   const [loginType, setLoginType] = useState<LoginType>('account');
   const [forgetPassword, setForgetPassword] = useState(false);
-  const { ready, redirectUri, idps, submitting, submit, openIdp } = useLogin({
+  const { ready, submitting, submit } = useLogin({
     onCodeRejected: () => {
       if (loginType === 'otp') {
         formRef.current?.setFields([
@@ -93,24 +92,6 @@ export const LoginPage = (): ReactElement => {
                 </a>
               </Flex>
             </ProForm>
-            {idps.length > 0 && (
-              <>
-                <div className={styles.other}>{t('pages.login.login-with')}</div>
-                <Space className={styles.otherContent} align="center">
-                  {idps.map((idp) => (
-                    <Tooltip key={idp.code} title={idp.name} placement="top">
-                      <a style={{ display: 'block' }} onClick={() => openIdp(idp)}>
-                        <Avatar
-                          className={styles.otherAvatar}
-                          size={50}
-                          src={idp.type ? ICON_LIST[idp.type] : undefined}
-                        />
-                      </a>
-                    </Tooltip>
-                  ))}
-                </Space>
-              </>
-            )}
           </div>
         )}
       </div>

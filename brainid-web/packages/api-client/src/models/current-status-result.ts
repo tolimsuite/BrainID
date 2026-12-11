@@ -30,6 +30,7 @@ export interface CurrentStatusResult {
 
 export const CurrentStatusResultStatusEnum = {
     RequireBindIdp: 'require_bind_idp',
+    RequireResetPassword: 'require_reset_password',
 } as const;
 
 export type CurrentStatusResultStatusEnum = typeof CurrentStatusResultStatusEnum[keyof typeof CurrentStatusResultStatusEnum];
