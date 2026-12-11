@@ -4,6 +4,7 @@ import cn.tolim.brainid.communal.jackjson.encrypt.JsonPropertyEncrypt;
 import cn.tolim.brainid.communal.storage.AbstractStorage;
 import cn.tolim.brainid.communal.storage.StorageConfig;
 import cn.tolim.brainid.communal.storage.StorageProviderException;
+import cn.tolim.brainid.support.i18n.Messages;
 import jakarta.validation.constraints.NotEmpty;
 import java.io.InputStream;
 import java.net.URI;
@@ -80,12 +81,12 @@ public class S3Storage extends AbstractStorage {
             CreateBucketRequest.builder().bucket(this.s3Config.getBucket()).build();
         this.s3Client.createBucket(bucketRequest);
       } else {
-        log.error("Failed to check bucket existence: [{}]", se.getMessage(), se);
+        log.error(Messages.get("log.communal.storage.s3.bucket_check_failed", se.getMessage()), se);
         throw se;
       }
     } catch (Exception e) {
-      log.error("create bucket exception: {}", e.getMessage(), e);
-      throw new StorageProviderException("create bucket exception", e);
+      log.error(Messages.get("log.communal.storage.s3.create_bucket_failed", e.getMessage()), e);
+      throw new StorageProviderException(Messages.get("error.communal.storage.create_bucket_failed"), e);
     }
   }
 
@@ -101,8 +102,13 @@ public class S3Storage extends AbstractStorage {
           + SEPARATOR
           + URLEncoder.encode(key, StandardCharsets.UTF_8).replaceAll("\\+", "%20");
     } catch (Exception e) {
-      log.error("[{}] upload exception: {}", this.config.getProvider(), e.getMessage(), e);
-      throw new StorageProviderException("upload exception", e);
+      log.error(
+          Messages.get(
+              "log.communal.storage.s3.upload_failed",
+              this.config.getProvider(),
+              e.getMessage()),
+          e);
+      throw new StorageProviderException(Messages.get("error.communal.storage.upload_failed"), e);
     }
   }
 
@@ -121,8 +127,13 @@ public class S3Storage extends AbstractStorage {
       String downloadUrl = presignedGetObjectRequest.url().toString();
       return downloadUrl.replace(this.s3Config.getEndpoint(), this.s3Config.getDomain());
     } catch (Exception e) {
-      log.error("[{}] download exception: {}", this.config.getProvider(), e.getMessage(), e);
-      throw new StorageProviderException("download exception", e);
+      log.error(
+          Messages.get(
+              "log.communal.storage.s3.download_failed",
+              this.config.getProvider(),
+              e.getMessage()),
+          e);
+      throw new StorageProviderException(Messages.get("error.communal.storage.download_failed"), e);
     }
   }
 
@@ -137,18 +148,18 @@ public class S3Storage extends AbstractStorage {
   @Data
   public static class Config extends StorageConfig.Config {
 
-    @NotEmpty(message = "AccessKeyId is required")
+    @NotEmpty(message = "{validation.communal.storage.access_key_id.required}")
     private String accessKeyId;
 
     @JsonPropertyEncrypt
-    @NotEmpty(message = "SecretAccessKey is required")
+    @NotEmpty(message = "{validation.communal.storage.secret_access_key.required}")
     private String secretAccessKey;
 
-    @URL(message = "Invalid endpoint format", regexp = URL_REGEXP)
-    @NotEmpty(message = "Endpoint is required")
+    @URL(message = "{validation.communal.storage.endpoint.invalid}", regexp = URL_REGEXP)
+    @NotEmpty(message = "{validation.communal.storage.endpoint.required}")
     private String endpoint;
 
-    @NotEmpty(message = "Bucket is required")
+    @NotEmpty(message = "{validation.communal.storage.bucket.required}")
     private String bucket;
 
     private String region;

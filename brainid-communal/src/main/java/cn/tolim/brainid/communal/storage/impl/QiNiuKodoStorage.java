@@ -4,6 +4,7 @@ import cn.tolim.brainid.communal.jackjson.encrypt.JsonPropertyEncrypt;
 import cn.tolim.brainid.communal.storage.AbstractStorage;
 import cn.tolim.brainid.communal.storage.StorageConfig;
 import cn.tolim.brainid.communal.storage.StorageProviderException;
+import cn.tolim.brainid.support.i18n.Messages;
 import cn.tolim.brainid.support.util.JsonUtils;
 import com.qiniu.common.QiniuException;
 import com.qiniu.http.Response;
@@ -51,15 +52,15 @@ public class QiNiuKodoStorage extends AbstractStorage {
               null);
 
       DefaultPutRet putRet = JsonUtils.readValue(response.bodyString(), DefaultPutRet.class);
-      log.info("Qiniu Kodo upload response: {}", putRet);
+      log.info(Messages.get("log.communal.storage.qiniu.upload_response", putRet));
       return qiNiuConfig.getDomain()
           + SEPARATOR
           + URLEncoder.encode(putRet.key, StandardCharsets.UTF_8).replaceAll("\\+", "%20");
     } catch (QiniuException ex) {
-      log.error("Qiniu Kodo upload failed: {}", ex.getMessage());
-      throw new StorageProviderException("qiniu kodo upload exception", ex);
+      log.error(Messages.get("log.communal.storage.qiniu.upload_failed", ex.getMessage()));
+      throw new StorageProviderException(Messages.get("error.communal.storage.qiniu.upload_failed"), ex);
     } catch (Exception e) {
-      throw new StorageProviderException("qiniu kodo upload exception", e);
+      throw new StorageProviderException(Messages.get("error.communal.storage.qiniu.upload_failed"), e);
     }
   }
 
@@ -74,15 +75,15 @@ public class QiNiuKodoStorage extends AbstractStorage {
       return url.buildURL(auth, EXPIRY_SECONDS);
     } catch (QiniuException ex) {
       Response r = ex.response;
-      log.error("qi niu download fail response: {}", r.toString());
+      log.error(Messages.get("log.communal.storage.qiniu.download_failed_response", r.toString()));
       try {
-        log.error("qi niu download fail response body:  {}", r.bodyString());
+        log.error(Messages.get("log.communal.storage.qiniu.download_failed_body", r.bodyString()));
       } catch (QiniuException ex2) {
 
       }
-      throw new StorageProviderException("qiu niu download exception", ex);
+      throw new StorageProviderException(Messages.get("error.communal.storage.qiniu.download_failed"), ex);
     } catch (Exception e) {
-      throw new StorageProviderException("qiu niu download exception", e);
+      throw new StorageProviderException(Messages.get("error.communal.storage.qiniu.download_failed"), e);
     }
   }
 
@@ -90,14 +91,14 @@ public class QiNiuKodoStorage extends AbstractStorage {
   @Data
   public static class Config extends StorageConfig.Config {
 
-    @NotEmpty(message = "AccessKey is required")
+    @NotEmpty(message = "{validation.communal.storage.access_key.required}")
     private String accessKey;
 
     @JsonPropertyEncrypt
-    @NotEmpty(message = "SecretKey is required")
+    @NotEmpty(message = "{validation.communal.storage.secret_key.required}")
     private String secretKey;
 
-    @NotEmpty(message = "Bucket is required")
+    @NotEmpty(message = "{validation.communal.storage.bucket.required}")
     private String bucket;
   }
 }

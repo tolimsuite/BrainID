@@ -1,6 +1,7 @@
 package cn.tolim.brainid.communal.exception.handler;
 
 import cn.tolim.brainid.support.exception.BrainIdException;
+import cn.tolim.brainid.support.i18n.Messages;
 import jakarta.validation.ConstraintViolationException;
 import lombok.AllArgsConstructor;
 import org.slf4j.Logger;
@@ -28,7 +29,7 @@ public class GlobalExceptionHandler {
         HttpStatus.INTERNAL_SERVER_ERROR.value(),
         WebRequest.SCOPE_REQUEST);
     setExceptionAttribute(request, e);
-    logger.error("Unhandled request exception", e);
+    logger.error(Messages.get("log.communal.handler.unhandled_exception"), e);
     return new ModelAndView(webProperties.getError().getPath());
   }
 
@@ -38,7 +39,7 @@ public class GlobalExceptionHandler {
         WebUtils.ERROR_STATUS_CODE_ATTRIBUTE,
         HttpStatus.FORBIDDEN.value(),
         WebRequest.SCOPE_REQUEST);
-    logger.info("Access denied");
+    logger.info(Messages.get("log.communal.handler.access_denied"));
     return new ModelAndView(webProperties.getError().getPath());
   }
 
@@ -47,9 +48,10 @@ public class GlobalExceptionHandler {
     request.setAttribute(
         WebUtils.ERROR_STATUS_CODE_ATTRIBUTE, e.getHttpStatus().value(), WebRequest.SCOPE_REQUEST);
     if (e.getHttpStatus().is4xxClientError()) {
-      logger.info("Request rejected with status {}", e.getHttpStatus().value());
+      logger.info(
+          Messages.get("log.communal.handler.request_rejected", e.getHttpStatus().value()));
     } else {
-      logger.error("Request failed", e);
+      logger.error(Messages.get("log.communal.handler.request_failed"), e);
     }
     return new ModelAndView(webProperties.getError().getPath());
   }
@@ -60,7 +62,7 @@ public class GlobalExceptionHandler {
         WebUtils.ERROR_STATUS_CODE_ATTRIBUTE,
         HttpStatus.BAD_REQUEST.value(),
         WebRequest.SCOPE_REQUEST);
-    logger.info("Request validation failed");
+    logger.info(Messages.get("log.communal.handler.validation_failed"));
     return new ModelAndView(webProperties.getError().getPath());
   }
 
@@ -71,7 +73,7 @@ public class GlobalExceptionHandler {
         WebUtils.ERROR_STATUS_CODE_ATTRIBUTE,
         HttpStatus.BAD_REQUEST.value(),
         WebRequest.SCOPE_REQUEST);
-    logger.info("Request constraint violation");
+    logger.info(Messages.get("log.communal.handler.constraint_violation"));
     return new ModelAndView(webProperties.getError().getPath());
   }
 

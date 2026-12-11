@@ -4,6 +4,7 @@ import cn.tolim.brainid.communal.entity.app.po.AppAccessPolicyPO;
 import cn.tolim.brainid.communal.entity.app.query.AppAccessPolicyQueryParam;
 import cn.tolim.brainid.communal.repository.app.AppAccessPolicyRepositoryCustomized;
 import cn.tolim.brainid.support.exception.BrainIdException;
+import cn.tolim.brainid.support.i18n.Messages;
 import jakarta.persistence.EntityManager;
 import jakarta.persistence.TypedQuery;
 import java.util.HashMap;
@@ -79,7 +80,7 @@ public class AppAccessPolicyRepositoryCustomizedImpl
       args.put("subjectId", query.getSubjectId());
     } else {
       if (StringUtils.isEmpty(query.getAppId())) {
-        throw new BrainIdException("Subject ID is required");
+        throw new BrainIdException(Messages.get("error.communal.app_access_policy.subject_required"));
       }
     }
 

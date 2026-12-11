@@ -1,5 +1,6 @@
 package cn.tolim.brainid.communal.entity.identitysource.config;
 
+import cn.tolim.brainid.support.i18n.Messages;
 import io.swagger.v3.oas.annotations.Parameter;
 import io.swagger.v3.oas.annotations.media.Schema;
 import jakarta.validation.Valid;
@@ -20,12 +21,12 @@ public class StrategyConfig implements Serializable {
   @Serial private static final long serialVersionUID = -1L;
 
   @Valid
-  @NotNull(message = "Organization strategy is required")
+  @NotNull(message = "{validation.communal.strategy.organization.required}")
   @Parameter(description = "Organization strategy")
   private Organization organization;
 
   @Valid
-  @NotNull(message = "User strategy is required")
+  @NotNull(message = "{validation.communal.strategy.user.required}")
   @Parameter(description = "User strategy")
   private User user;
 
@@ -34,7 +35,7 @@ public class StrategyConfig implements Serializable {
 
     @Serial private static final long serialVersionUID = -1L;
 
-    @NotEmpty(message = "Target ID is required")
+    @NotEmpty(message = "{validation.communal.strategy.target_id.required}")
     @Parameter(description = "Target ID")
     private String targetId;
   }

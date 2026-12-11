@@ -4,6 +4,7 @@ import static cn.tolim.brainid.communal.enums.ViewContentType.SVG;
 
 import cn.tolim.brainid.communal.storage.Storage;
 import cn.tolim.brainid.support.constant.BrainIdConstants;
+import cn.tolim.brainid.support.i18n.Messages;
 import cn.tolim.brainid.support.result.ApiRestResult;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.media.Schema;
@@ -42,7 +43,7 @@ public class StorageFileEndpoint {
     try {
       if (storage == null) {
         return ApiRestResult.err()
-            .message("Storage service is disabled. Contact the administrator.");
+            .message(Messages.get("error.communal.storage.disabled"));
       }
       String fileName =
           new String(
@@ -57,11 +58,12 @@ public class StorageFileEndpoint {
               SVG.getType(),
               "image/vnd.microsoft.icon");
       if (Objects.isNull(fileType) || !allowedTypes.contains(fileType)) {
-        return ApiRestResult.err().message("Unsupported file type. Upload an image.");
+        return ApiRestResult.err()
+            .message(Messages.get("error.communal.storage.file.unsupported_type"));
       }
       return ApiRestResult.ok(storage.upload(fileName, file.getInputStream()));
     } catch (Exception e) {
-      log.error("Failed to upload storage file: {}", e.getMessage(), e);
+      log.error(Messages.get("log.communal.storage.file.upload_failed", e.getMessage()), e);
       return ApiRestResult.err().message(e.getMessage());
     }
   }
@@ -74,11 +76,11 @@ public class StorageFileEndpoint {
     try {
       if (storage == null) {
         return ApiRestResult.err()
-            .message("Storage service is disabled. Contact the administrator.");
+            .message(Messages.get("error.communal.storage.disabled"));
       }
       return ApiRestResult.ok(storage.download(path));
     } catch (Exception e) {
-      log.error("Failed to get storage file: {}", e.getMessage(), e);
+      log.error(Messages.get("log.communal.storage.file.get_failed", e.getMessage()), e);
       return ApiRestResult.err().message(e.getMessage());
     }
   }
@@ -87,9 +89,9 @@ public class StorageFileEndpoint {
   public ApiRestResult<Object> maxUploadSizeExceededException() {
     return ApiRestResult.err()
         .message(
-            "File size must not exceed:"
-                + multipartConfigElement.getMaxFileSize() / 1024 / 1024
-                + "M");
+            Messages.get(
+                "error.communal.storage.file.size_exceeded",
+                multipartConfigElement.getMaxFileSize() / 1024 / 1024));
   }
 
   private final Storage storage;

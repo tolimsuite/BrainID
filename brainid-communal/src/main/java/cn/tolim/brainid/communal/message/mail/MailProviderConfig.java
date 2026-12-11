@@ -3,6 +3,7 @@ package cn.tolim.brainid.communal.message.mail;
 import cn.tolim.brainid.communal.jackjson.encrypt.JsonPropertyEncrypt;
 import cn.tolim.brainid.communal.message.enums.MailProvider;
 import cn.tolim.brainid.communal.message.enums.MailSafetyType;
+import cn.tolim.brainid.support.i18n.Messages;
 import jakarta.validation.constraints.NotEmpty;
 import jakarta.validation.constraints.NotNull;
 import lombok.Data;
@@ -26,22 +27,22 @@ public class MailProviderConfig {
     this.secret = secret;
   }
 
-  @NotNull(message = "Platform is required")
+  @NotNull(message = "{validation.communal.mail_provider.platform.required}")
   private MailProvider provider;
 
-  @NotEmpty(message = "SMTP host is required")
+  @NotEmpty(message = "{validation.communal.mail_provider.smtp_host.required}")
   private String smtpUrl;
 
-  @NotNull(message = "Port is required")
+  @NotNull(message = "{validation.communal.mail_provider.port.required}")
   private Integer port;
 
-  @NotNull(message = "Security mode is required")
+  @NotNull(message = "{validation.communal.mail_provider.security_mode.required}")
   private MailSafetyType safetyType;
 
-  @NotEmpty(message = "Username is required")
+  @NotEmpty(message = "{validation.communal.mail_provider.username.required}")
   private String username;
 
-  @NotEmpty(message = "Password is required")
+  @NotEmpty(message = "{validation.communal.mail_provider.password.required}")
   @JsonPropertyEncrypt
   private String secret;
 }

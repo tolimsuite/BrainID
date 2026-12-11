@@ -2,6 +2,7 @@ package cn.tolim.brainid.communal.enums;
 
 import cn.tolim.brainid.communal.message.mail.MailTemplateResources;
 import cn.tolim.brainid.support.enums.BaseEnum;
+import cn.tolim.brainid.support.i18n.Messages;
 import cn.tolim.brainid.support.web.converter.EnumConvert;
 import com.fasterxml.jackson.annotation.JsonValue;
 
@@ -112,7 +113,7 @@ public enum MailType implements BaseEnum {
         return status;
       }
     }
-    throw new NullPointerException("Type not found");
+    throw new NullPointerException(Messages.get("error.communal.enum.type_not_found"));
   }
 
   @Override

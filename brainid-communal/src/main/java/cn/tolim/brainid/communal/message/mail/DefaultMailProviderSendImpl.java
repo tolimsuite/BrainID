@@ -6,6 +6,7 @@ import static org.apache.commons.lang3.BooleanUtils.TRUE;
 import cn.tolim.brainid.communal.exception.MailMessageSendException;
 import cn.tolim.brainid.communal.message.enums.MailProvider;
 import cn.tolim.brainid.communal.message.enums.MailSafetyType;
+import cn.tolim.brainid.support.i18n.Messages;
 import jakarta.mail.internet.MimeMessage;
 import java.util.Date;
 import java.util.Properties;
@@ -59,7 +60,7 @@ public class DefaultMailProviderSendImpl implements MailProviderSend {
   }
 
   private void send(SendMailRequest sendMail, boolean isHtml) {
-    log.info("Sending email from [{}] to [{}]", sendMail.getSender(), sendMail.getReceiver());
+    log.info(Messages.get("log.communal.mail.sending", sendMail.getSender(), sendMail.getReceiver()));
     try {
       MimeMessage mimeMessage = javaMailSender.createMimeMessage();
       MimeMessageHelper messageHelper = new MimeMessageHelper(mimeMessage, false, UTF_8);
@@ -73,7 +74,7 @@ public class DefaultMailProviderSendImpl implements MailProviderSend {
       messageHelper.setSentDate(new Date());
       taskExecutor.execute(() -> javaMailSender.send(mimeMessage));
     } catch (Exception e) {
-      log.info("Failed to send email: {}", e.getMessage());
+      log.info(Messages.get("log.communal.mail.send_failed", e.getMessage()));
       throw new MailMessageSendException(e.getMessage(), e);
     }
   }

@@ -1,6 +1,7 @@
 package cn.tolim.brainid.communal.geo;
 
 import cn.tolim.brainid.support.geo.GeoLocationProvider;
+import cn.tolim.brainid.support.i18n.Messages;
 import jakarta.validation.constraints.NotNull;
 import java.io.Serial;
 import java.io.Serializable;
@@ -16,7 +17,7 @@ public class GeoLocationProviderConfig {
     this.config = config;
   }
 
-  @NotNull(message = "Platform is required")
+  @NotNull(message = "{validation.communal.geo_location.platform.required}")
   private GeoLocationProvider provider;
 
   private GeoLocationConfig config;

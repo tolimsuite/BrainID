@@ -6,6 +6,7 @@ import cn.tolim.brainid.communal.storage.AbstractStorage;
 import cn.tolim.brainid.communal.storage.StorageConfig;
 import cn.tolim.brainid.communal.storage.StorageProviderException;
 import cn.tolim.brainid.communal.storage.UploadException;
+import cn.tolim.brainid.support.i18n.Messages;
 import io.minio.*;
 import io.minio.errors.*;
 import io.minio.Http.Method;
@@ -43,8 +44,8 @@ public class MinIoStorage extends AbstractStorage {
               .build();
       createBucket(this.minioClient, minioConfig);
     } catch (Exception e) {
-      log.error("Create bucket exception: {}", e.getMessage(), e);
-      throw new StorageProviderException("Create bucket exception", e);
+      log.error(Messages.get("log.communal.storage.minio.create_bucket_failed", e.getMessage()), e);
+      throw new StorageProviderException(Messages.get("error.communal.storage.create_bucket_failed"), e);
     }
   }
 
@@ -63,7 +64,7 @@ public class MinIoStorage extends AbstractStorage {
         minioClient.bucketExists(
             BucketExistsArgs.builder().bucket(minioConfig.getBucket()).build());
     if (!found) {
-      log.warn("{} does not exist", minioConfig.getBucket());
+      log.warn(Messages.get("log.communal.storage.minio.bucket_missing", minioConfig.getBucket()));
       minioClient.makeBucket(MakeBucketArgs.builder().bucket(minioConfig.getBucket()).build());
     }
   }
@@ -87,7 +88,7 @@ public class MinIoStorage extends AbstractStorage {
           + SEPARATOR
           + URLEncoder.encode(key, StandardCharsets.UTF_8).replaceAll("\\+", "%20");
     } catch (Exception e) {
-      log.error("Minio upload exception: {}", e.getMessage(), e);
+      log.error(Messages.get("log.communal.storage.minio.upload_failed", e.getMessage()), e);
       throw new UploadException(e);
     }
   }
@@ -109,8 +110,8 @@ public class MinIoStorage extends AbstractStorage {
                   .build());
       return downloadUrl.replace(minioConfig.getEndpoint(), minioConfig.getDomain());
     } catch (Exception e) {
-      log.error("minio download exception: {}", e.getMessage(), e);
-      throw new StorageProviderException("minio download exception", e);
+      log.error(Messages.get("log.communal.storage.minio.download_failed", e.getMessage()), e);
+      throw new StorageProviderException(Messages.get("error.communal.storage.minio.download_failed"), e);
     }
   }
 
@@ -118,18 +119,18 @@ public class MinIoStorage extends AbstractStorage {
   @Data
   public static class Config extends StorageConfig.Config {
 
-    @NotEmpty(message = "AccessKey is required")
+    @NotEmpty(message = "{validation.communal.storage.access_key.required}")
     private String accessKey;
 
     @JsonPropertyEncrypt
-    @NotEmpty(message = "SecretKey is required")
+    @NotEmpty(message = "{validation.communal.storage.secret_key.required}")
     private String secretKey;
 
-    @URL(message = "Invalid endpoint format", regexp = URL_REGEXP)
-    @NotEmpty(message = "Endpoint is required")
+    @URL(message = "{validation.communal.storage.endpoint.invalid}", regexp = URL_REGEXP)
+    @NotEmpty(message = "{validation.communal.storage.endpoint.required}")
     private String endpoint;
 
-    @NotEmpty(message = "Bucket is required")
+    @NotEmpty(message = "{validation.communal.storage.bucket.required}")
     private String bucket;
   }
 }

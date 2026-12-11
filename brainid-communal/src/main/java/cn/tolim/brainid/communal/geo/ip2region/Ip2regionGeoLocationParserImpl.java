@@ -4,6 +4,7 @@ import cn.tolim.brainid.communal.geo.District;
 import cn.tolim.brainid.support.geo.GeoLocation;
 import cn.tolim.brainid.support.geo.GeoLocationParser;
 import cn.tolim.brainid.support.geo.GeoLocationProvider;
+import cn.tolim.brainid.support.i18n.Messages;
 import java.io.IOException;
 import java.io.InputStream;
 import java.util.Objects;
@@ -27,7 +28,7 @@ public class Ip2regionGeoLocationParserImpl implements GeoLocationParser, Dispos
     try (InputStream in =
         Objects.requireNonNull(
             getClass().getResourceAsStream(DEFAULT_XDB_PATH), "XDB must not be null")) {
-      log.info("Creating content cached searcher");
+      log.info(Messages.get("log.communal.ip2region.searcher_created"));
       LongByteArray buffer = new LongByteArray();
       buffer.append(in.readAllBytes());
       searcher = Searcher.newWithBuffer(Version.IPv4, buffer);
@@ -39,7 +40,7 @@ public class Ip2regionGeoLocationParserImpl implements GeoLocationParser, Dispos
     try {
       return buildGeoLocation(remote, searcher.search(remote));
     } catch (Exception e) {
-      log.error("Failed to search IP {}", remote, e);
+      log.error(Messages.get("log.communal.ip2region.search_failed", remote), e);
       return GeoLocation.builder().provider(IP2REGION).ip(remote).build();
     }
   }
