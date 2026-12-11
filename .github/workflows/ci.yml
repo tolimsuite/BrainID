@@ -1,0 +1,168 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  schedule:
+    - cron: '0 18 * * *'
+
+permissions:
+  contents: read
+
+jobs:
+  java:
+    name: Java build and tests
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out the repository
+        uses: actions/checkout@v4
+      - name: Install Java 25
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '25'
+      - name: Set up Gradle caching
+        uses: gradle/actions/setup-gradle@v4
+      - name: Build all modules, run all tests, validate the OpenAPI contract
+        run: ./gradlew build
+
+  web:
+    name: Web typecheck and unit tests
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: brainid-web
+    steps:
+      - name: Check out the repository
+        uses: actions/checkout@v4
+      - name: Install Node.js 24
+        uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+          cache: npm
+          cache-dependency-path: brainid-web/package-lock.json
+      - name: Install dependencies
+        run: npm ci
+      - name: Typecheck every workspace
+        run: npm run typecheck
+      - name: Run unit tests
+        run: npm test
+
+  security:
+    name: Security scans
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out the repository
+        uses: actions/checkout@v4
+      - name: Scan the code with Semgrep
+        run: |
+          docker compose -f .github/security/docker-compose.yml run --rm semgrep \
+            semgrep scan --config p/default --metrics=off --severity ERROR --error
+      - name: Scan dependencies and configuration with Trivy
+        run: |
+          docker compose -f .github/security/docker-compose.yml run --rm trivy \
+            fs --scanners vuln,misconfig --severity HIGH,CRITICAL --ignore-unfixed \
+            --exit-code 1 /src
+      - name: Scan for hardcoded secrets with gitleaks
+        run: |
+          docker compose -f .github/security/docker-compose.yml run --rm gitleaks \
+            detect --source=/src --config=/src/.gitleaks.toml --no-git --redact --verbose --no-banner
+
+  e2e:
+    name: End-to-end smoke tests
+    runs-on: ubuntu-latest
+    env:
+      SPRING_DATASOURCE_URL: jdbc:postgresql://localhost:5432/brainid
+      SPRING_DATASOURCE_USERNAME: brainid
+      SPRING_DATASOURCE_PASSWORD: brainid-e2e
+      SPRING_DATA_REDIS_HOST: localhost
+      SPRING_DATA_REDIS_PORT: '6379'
+      BRAINID_ELASTICSEARCH_URIS: http://localhost:9200
+      BRAINID_SERVER_PORTALPUBLICBASEURL: http://localhost:1989
+      BRAINID_SERVER_MGTPUBLICBASEURL: http://localhost:1898
+      BRAINID_E2E_ADMIN_PASSWORD: brainid.cn
+      BRAINID_E2E_TARGET_PASSWORD: Brainid@2026
+    services:
+      postgres:
+        image: postgres:17-alpine
+        env:
+          POSTGRES_DB: brainid
+          POSTGRES_USER: brainid
+          POSTGRES_PASSWORD: brainid-e2e
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U brainid -d brainid"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 20
+      redis:
+        image: redis:7-alpine
+        ports:
+          - 6379:6379
+        options: >-
+          --health-cmd "redis-cli ping"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 20
+      elasticsearch:
+        image: docker.elastic.co/elasticsearch/elasticsearch:9.5.6
+        env:
+          discovery.type: single-node
+          xpack.security.enabled: 'false'
+          ES_JAVA_OPTS: -Xms512m -Xmx512m
+        ports:
+          - 9200:9200
+    steps:
+      - name: Check out the repository
+        uses: actions/checkout@v4
+      - name: Install Java 25
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '25'
+      - name: Install Node.js 24
+        uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+          cache: npm
+          cache-dependency-path: brainid-web/package-lock.json
+      - name: Build web apps
+        working-directory: brainid-web
+        run: |
+          npm ci
+          npm run build -w @brainid/portal
+          npm run build -w @brainid/mgt
+      - name: Package the web apps into the server jars
+        run: |
+          mkdir -p brainid-portal/src/main/resources/fe brainid-mgt/src/main/resources/fe
+          cp -R brainid-web/apps/portal/dist/. brainid-portal/src/main/resources/fe/
+          cp -R brainid-web/apps/mgt/dist/. brainid-mgt/src/main/resources/fe/
+          ./gradlew --no-daemon :brainid-portal:bootJar :brainid-mgt:bootJar
+      - name: Start the portal and console
+        run: |
+          nohup java -jar brainid-portal/build/libs/brainid-portal-0.1.0-alpha.1.jar > portal.log 2>&1 &
+          nohup java -jar brainid-mgt/build/libs/brainid-mgt-0.1.0-alpha.1.jar > mgt.log 2>&1 &
+      - name: Wait until the stack is ready
+        run: |
+          timeout 180 bash -c 'until curl -fsS http://localhost:9200/_cluster/health | grep -q "\"status\":\"\(yellow\|green\)\""; do sleep 2; done'
+          for port in 1989 1898; do
+            timeout 240 bash -c "until curl -fsS http://localhost:${port}/apis/brainid.tolim.cn/0.1.0-alpha.1/session/current_status >/dev/null; do sleep 2; done"
+          done
+      - name: Run the Playwright smoke suite
+        working-directory: brainid-web
+        run: |
+          npx playwright install --with-deps chromium
+          npm run test:e2e
+      - name: Upload reports when a step fails
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: e2e-reports
+          path: |
+            brainid-web/e2e/playwright-report
+            brainid-web/e2e/test-results
+            portal.log
+            mgt.log
+          retention-days: 7

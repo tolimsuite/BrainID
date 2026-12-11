@@ -43,4 +43,8 @@ deploy/certs/
 tmp/
 temp/
 *.pid
+**/src/main/resources/fe/
+brainid-web/e2e/.auth/
+brainid-web/e2e/test-results/
+brainid-web/e2e/playwright-report/
 docs/

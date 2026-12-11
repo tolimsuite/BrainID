@@ -1,0 +1,8 @@
+title = "BrainID gitleaks configuration"
+
+[[allowlists]]
+description = "PEM header constants and public GeoJSON metadata"
+paths = [
+  '''brainid-support/src/main/java/cn/tolim/brainid/support/util/CertUtils\.java''',
+  '''brainid-web/apps/mgt/src/modules/dashboard/components/authn-zone/china\.json'''
+]

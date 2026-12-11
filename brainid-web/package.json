@@ -5,7 +5,8 @@
   "type": "module",
   "workspaces": [
     "apps/*",
-    "packages/*"
+    "packages/*",
+    "e2e"
   ],
   "scripts": {
     "openapi:generate": "npm run gen --workspace @brainid/api-client",
@@ -15,6 +16,7 @@
     "test:site-utils": "npm test --workspace @brainid/site-utils",
     "test:site-authentication": "npm test --workspace @brainid/site-authentication",
     "test": "npm test --workspaces --if-present",
+    "test:e2e": "npm run test:e2e --workspace @brainid/e2e",
     "typecheck": "npm run typecheck --workspaces --if-present"
   },
   "overrides": {
