@@ -8,4 +8,4 @@ for port in 1898 1989 1988; do
   fi
 done
 
-curl -fsS -o /dev/null http://127.0.0.1/healthz
+curl -fsS -o /dev/null http://127.0.0.1:8080/healthz

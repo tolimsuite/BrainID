@@ -1,5 +1,5 @@
 server {
-    listen 80 default_server;
+    listen 8080 default_server;
     server_name ${BRAINID_PORTAL_DOMAIN};
 
     location = /healthz {
@@ -24,7 +24,7 @@ server {
 }
 
 server {
-    listen 80;
+    listen 8080;
     server_name ${BRAINID_MGT_DOMAIN};
     client_max_body_size 64m;
 
@@ -45,7 +45,7 @@ server {
 }
 
 server {
-    listen 80;
+    listen 8080;
     server_name ${BRAINID_OPENAPI_DOMAIN};
 
     location / {

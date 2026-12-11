@@ -28,14 +28,19 @@ ENV TZ=Asia/Shanghai
 RUN apt-get update \
  && apt-get install -y --no-install-recommends nginx gettext-base curl supervisor \
  && rm -rf /var/lib/apt/lists/* /etc/nginx/sites-enabled/default /etc/supervisor/conf.d/* \
- && mkdir -p /app/apps /app/logs/mgt /app/logs/portal /app/logs/open-api /etc/nginx/templates
+ && mkdir -p /app/apps /app/logs/mgt /app/logs/portal /app/logs/open-api /app/run/nginx /data /etc/nginx/templates \
+ && sed -i '/^user www-data;/d; s|pid /run/nginx.pid;|pid /app/run/nginx.pid;|' /etc/nginx/nginx.conf \
+ && groupadd --gid 10001 brainid \
+ && useradd --uid 10001 --gid brainid --home-dir /data --no-create-home --shell /usr/sbin/nologin brainid \
+ && chown -R brainid:brainid /app /data /var/lib/nginx /var/log/nginx /etc/nginx/conf.d
 WORKDIR /app
 COPY --from=backend /out/ /app/apps/
 COPY deploy/supervisord.conf /etc/supervisor/supervisord.conf
 COPY deploy/scripts/ /usr/local/bin/
 COPY deploy/nginx/ /etc/nginx/templates/
-RUN chmod +x /usr/local/bin/*.sh
-EXPOSE 80 443
+RUN chmod +x /usr/local/bin/*.sh && chown -R brainid:brainid /app
+EXPOSE 8080 8443
 HEALTHCHECK --interval=15s --timeout=5s --start-period=180s --retries=5 \
   CMD ["/usr/local/bin/healthcheck.sh"]
+USER brainid
 CMD ["/usr/bin/supervisord", "-c", "/etc/supervisor/supervisord.conf", "-n"]
