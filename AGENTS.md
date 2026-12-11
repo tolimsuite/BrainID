@@ -202,4 +202,6 @@ that directory.
   complete.
 - Use the `review` skill for code reviews and pre-commit quality gates.
 - Use the `commit` skill only when the user explicitly asks to commit.
+- Merge pull requests with rebase (or squash) so main stays linear; never create merge commits.
+  Follow `.agents/rules/pull-request.md` for the full merge policy.
 - Commit on a dedicated branch; create one from the current `HEAD` when on the main branch.
