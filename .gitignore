@@ -48,3 +48,5 @@ brainid-web/e2e/.auth/
 brainid-web/e2e/test-results/
 brainid-web/e2e/playwright-report/
 docs/
+**/src/.umi/
+**/src/.umi-production/

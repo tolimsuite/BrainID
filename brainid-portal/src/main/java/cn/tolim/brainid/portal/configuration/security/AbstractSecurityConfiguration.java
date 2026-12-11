@@ -6,7 +6,6 @@ import static cn.tolim.brainid.core.setting.SecuritySettingConstants.SECURITY_DE
 import static cn.tolim.brainid.core.setting.SecuritySettingConstants.SECURITY_SESSION_MAXIMUM;
 import static cn.tolim.brainid.support.constant.BrainIdConstants.DEFAULT_CSRF_COOKIE_NAME;
 import static cn.tolim.brainid.support.constant.BrainIdConstants.DEFAULT_CSRF_HEADER_NAME;
-import static cn.tolim.brainid.support.security.constant.SecurityConstants.LOGOUT_PATH;
 import static org.springframework.security.web.header.writers.XXssProtectionHeaderWriter.HeaderValue.ENABLED_MODE_BLOCK;
 import static org.springframework.web.cors.CorsConfiguration.ALL;
 
@@ -16,7 +15,6 @@ import cn.tolim.brainid.core.setting.SecuritySettingConstants;
 import cn.tolim.brainid.portal.authentication.AuthenticationTrustResolverImpl;
 import cn.tolim.brainid.portal.authentication.PortalAccessDeniedHandler;
 import cn.tolim.brainid.portal.authentication.PortalAuthenticationEntryPoint;
-import cn.tolim.brainid.portal.authentication.PortalLogoutSuccessHandler;
 import cn.tolim.brainid.portal.authentication.PortalSessionInformationExpiredStrategy;
 import cn.tolim.brainid.support.security.csrf.SpaCsrfTokenRequestHandler;
 import cn.tolim.brainid.support.web.useragent.UserAgentParser;
@@ -36,7 +34,6 @@ import org.springframework.security.config.annotation.web.configurers.CorsConfig
 import org.springframework.security.config.annotation.web.configurers.CsrfConfigurer;
 import org.springframework.security.config.annotation.web.configurers.ExceptionHandlingConfigurer;
 import org.springframework.security.config.annotation.web.configurers.HeadersConfigurer;
-import org.springframework.security.config.annotation.web.configurers.LogoutConfigurer;
 import org.springframework.security.config.annotation.web.configurers.RememberMeConfigurer;
 import org.springframework.security.config.annotation.web.configurers.SecurityContextConfigurer;
 import org.springframework.security.config.annotation.web.configurers.SessionManagementConfigurer;
@@ -63,27 +60,24 @@ public class AbstractSecurityConfiguration {
 
   public Customizer<SessionManagementConfigurer<HttpSecurity>>
       withSessionManagementConfigurerDefaults() {
-    SettingEntity setting = settingRepository.findByName(SECURITY_SESSION_MAXIMUM);
+    int maximumSessions = resolveSessionMaximum(settingRepository);
     return configurer -> {
       configurer.sessionFixation().changeSessionId();
-      String defaultSessionMaximum =
-          SecuritySettingConstants.SECURITY_BASIC_DEFAULT_SETTINGS.get(SECURITY_SESSION_MAXIMUM);
-      String sessionMaximum =
-          Objects.isNull(setting)
-              ? defaultSessionMaximum
-              : "0".equals(setting.getValue()) ? defaultSessionMaximum : setting.getValue();
       configurer
-          .maximumSessions(Integer.parseInt(sessionMaximum))
+          .maximumSessions(maximumSessions)
           .expiredSessionStrategy(new PortalSessionInformationExpiredStrategy());
     };
   }
 
-  public Customizer<LogoutConfigurer<HttpSecurity>> withLogoutConfigurerDefaults() {
-    return configurer -> {
-      configurer.logoutUrl(LOGOUT_PATH);
-      configurer.logoutSuccessHandler(new PortalLogoutSuccessHandler());
-      configurer.permitAll();
-    };
+  public static int resolveSessionMaximum(SettingRepository settingRepository) {
+    SettingEntity setting = settingRepository.findByName(SECURITY_SESSION_MAXIMUM);
+    String defaultSessionMaximum =
+        SecuritySettingConstants.SECURITY_BASIC_DEFAULT_SETTINGS.get(SECURITY_SESSION_MAXIMUM);
+    String sessionMaximum =
+        Objects.isNull(setting)
+            ? defaultSessionMaximum
+            : "0".equals(setting.getValue()) ? defaultSessionMaximum : setting.getValue();
+    return Integer.parseInt(sessionMaximum);
   }
 
   public Customizer<HeadersConfigurer<HttpSecurity>> withHeadersConfigurerDefaults() {
@@ -143,7 +137,7 @@ public class AbstractSecurityConfiguration {
     return configurer -> configurer.rememberMeServices(rememberMeServices);
   }
 
-  public Customizer<CsrfConfigurer<HttpSecurity>> withCsrfConfigurerDefaults(
+  public static Customizer<CsrfConfigurer<HttpSecurity>> withCsrfConfigurerDefaults(
       RequestMatcher... requestMatcher) {
     return csrf -> {
       CookieCsrfTokenRepository repository = CookieCsrfTokenRepository.withHttpOnlyFalse();

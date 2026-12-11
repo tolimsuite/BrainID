@@ -17,5 +17,5 @@ export interface LoginCredentials {
 export interface AuthServiceLike {
   getCurrentUser(): Promise<CurrentUserResult | undefined>;
   login(credentials: LoginCredentials): Promise<AuthResultEnvelope>;
-  logout(): Promise<void>;
+  logout(): Promise<string | undefined>;
 }

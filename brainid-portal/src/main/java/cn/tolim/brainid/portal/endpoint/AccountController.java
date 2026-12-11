@@ -82,29 +82,6 @@ public class AccountController {
     return ApiRestResult.ok(accountService.changeEmail(param));
   }
 
-  @Operation(summary = "Send forgot-password verification code")
-  @GetMapping(FORGET_PASSWORD_CODE)
-  public ApiRestResult<Boolean> forgetPasswordCode(
-      @Parameter(description = "Verification code recipient (email or phone)") @RequestParam
-          String recipient) {
-    return ApiRestResult.ok(accountService.forgetPasswordCode(recipient));
-  }
-
-  @Operation(summary = "Prepare forgot password")
-  @PostMapping(PREPARE_FORGET_PASSWORD)
-  public ApiRestResult<Boolean> prepareForgetPassword(
-      @RequestBody @Validated PrepareForgetPasswordRequest param) {
-    return ApiRestResult.ok(
-        accountService.prepareForgetPassword(param.getRecipient(), param.getCode()));
-  }
-
-  @Operation(summary = "Forgot password")
-  @PutMapping(FORGET_PASSWORD)
-  public ApiRestResult<Boolean> forgetPassword(
-      @RequestBody @Validated ForgetPasswordRequest forgetPasswordRequest) {
-    return ApiRestResult.ok(accountService.forgetPassword(forgetPasswordRequest));
-  }
-
   @Operation(summary = "List bound identity providers")
   @GetMapping("/bound_idp")
   public ApiRestResult<List<BoundIdpListResult>> getBoundIdpList() {

@@ -13,7 +13,6 @@ import static cn.tolim.brainid.core.setting.SecuritySettingConstants.SECURITY_SE
 import static cn.tolim.brainid.support.constant.BrainIdConstants.API_PATH;
 import static cn.tolim.brainid.support.constant.BrainIdConstants.DEFAULT_CSRF_COOKIE_NAME;
 import static cn.tolim.brainid.support.constant.BrainIdConstants.DEFAULT_CSRF_HEADER_NAME;
-import static cn.tolim.brainid.support.security.constant.SecurityConstants.FORM_LOGIN;
 import static cn.tolim.brainid.support.security.constant.SecurityConstants.LOGOUT_PATH;
 import static org.springframework.security.config.Customizer.withDefaults;
 import static org.springframework.security.web.header.writers.XXssProtectionHeaderWriter.HeaderValue.ENABLED_MODE_BLOCK;
@@ -28,14 +27,12 @@ import cn.tolim.brainid.mgt.authentication.AuthenticationTrustResolverImpl;
 import cn.tolim.brainid.mgt.authentication.MgtAccessDeniedHandler;
 import cn.tolim.brainid.mgt.authentication.MgtAuthenticationEntryPoint;
 import cn.tolim.brainid.mgt.authentication.MgtAuthenticationFailureEventListener;
-import cn.tolim.brainid.mgt.authentication.MgtAuthenticationFailureHandler;
-import cn.tolim.brainid.mgt.authentication.MgtAuthenticationSuccessHandler;
 import cn.tolim.brainid.mgt.authentication.MgtLogoutSuccessEventListener;
-import cn.tolim.brainid.mgt.authentication.MgtLogoutSuccessHandler;
 import cn.tolim.brainid.mgt.authentication.MgtSessionInformationExpiredStrategy;
 import cn.tolim.brainid.support.geo.GeoLocationParser;
-import cn.tolim.brainid.support.security.authentication.LoginPasswordDecryptingFilter;
 import cn.tolim.brainid.support.security.authentication.WebAuthenticationDetailsSource;
+import cn.tolim.brainid.support.security.oidc.OidcLogoutContextHandler;
+import cn.tolim.brainid.support.security.oidc.OidcLogoutSuccessHandler;
 import cn.tolim.brainid.support.web.useragent.UserAgentParser;
 import java.util.List;
 import java.util.Map;
@@ -65,21 +62,8 @@ import org.springframework.security.config.annotation.web.configurers.RememberMe
 import org.springframework.security.config.annotation.web.configurers.SecurityContextConfigurer;
 import org.springframework.security.config.annotation.web.configurers.SessionManagementConfigurer;
 import org.springframework.security.jackson.SecurityJacksonModules;
-import static cn.tolim.brainid.authentication.mail.configurer.MailOtpAuthenticationConfigurer.mailOtp;
-import static cn.tolim.brainid.authentication.sms.configurer.SmsOtpAuthenticationConfigurer.smsOtp;
-import static cn.tolim.brainid.communal.constant.UserConstants.FORGET_PASSWORD;
-import static cn.tolim.brainid.communal.constant.UserConstants.FORGET_PASSWORD_CODE;
-import static cn.tolim.brainid.communal.constant.UserConstants.PREPARE_FORGET_PASSWORD;
-import static cn.tolim.brainid.support.constant.BrainIdConstants.V1_API_PATH;
-import cn.tolim.brainid.authentication.mail.configurer.MailOtpAuthenticationConfigurer;
-import cn.tolim.brainid.authentication.sms.configurer.SmsOtpAuthenticationConfigurer;
-import cn.tolim.brainid.core.security.otp.OtpContextHelp;
-import org.springframework.security.core.userdetails.UserDetailsService;
 import org.springframework.security.web.SecurityFilterChain;
-import org.springframework.security.web.authentication.AuthenticationFailureHandler;
 import org.springframework.security.web.access.ExceptionTranslationFilter;
-import org.springframework.security.web.authentication.AuthenticationSuccessHandler;
-import org.springframework.security.web.authentication.UsernamePasswordAuthenticationFilter;
 import org.springframework.security.web.csrf.CookieCsrfTokenRepository;
 import org.springframework.security.web.header.writers.ReferrerPolicyHeaderWriter;
 import org.springframework.security.web.servlet.util.matcher.PathPatternRequestMatcher;
@@ -101,13 +85,7 @@ public class MgtSecurityConfiguration implements BeanClassLoaderAware {
 
   @RefreshScope
   @Bean(name = DEFAULT_SECURITY_FILTER_CHAIN)
-  public SecurityFilterChain securityFilterChain(
-      HttpSecurity httpSecurity, UserDetailsService userDetailsService, OtpContextHelp otpContextHelp)
-      throws Exception {
-    AuthenticationSuccessHandler successHandler = authenticationSuccessHandler();
-    AuthenticationFailureHandler failureHandler = new MgtAuthenticationFailureHandler();
-    WebAuthenticationDetailsSource detailsSource =
-        authenticationDetailsSource(geoLocationParser, userAgentParser);
+  public SecurityFilterChain securityFilterChain(HttpSecurity httpSecurity) throws Exception {
     httpSecurity
         .securityMatcher(API_PATH + "/**")
         .authorizeHttpRequests(authorizeHttpRequests())
@@ -121,27 +99,7 @@ public class MgtSecurityConfiguration implements BeanClassLoaderAware {
         .headers(withHeadersConfigurerDefaults())
         .cors(withCorsConfigurerDefaults())
         .logout(withLogoutConfigurerDefaults())
-        .sessionManagement(withSessionManagementConfigurerDefaults())
-        .formLogin(form ->
-            form.loginProcessingUrl(FORM_LOGIN)
-                .successHandler(successHandler)
-                .failureHandler(failureHandler)
-                .authenticationDetailsSource(detailsSource))
-        .addFilterBefore(
-            new LoginPasswordDecryptingFilter(), UsernamePasswordAuthenticationFilter.class);
-
-    MailOtpAuthenticationConfigurer mailOtpAuthenticationConfigurer =
-        mailOtp(userRepository, userDetailsService, otpContextHelp)
-            .successHandler(successHandler)
-            .failureHandler(failureHandler)
-            .authenticationDetailsSource(detailsSource);
-    httpSecurity.with(mailOtpAuthenticationConfigurer, configurer -> {});
-    SmsOtpAuthenticationConfigurer smsOtpAuthenticationConfigurer =
-        smsOtp(userRepository, userDetailsService, otpContextHelp)
-            .successHandler(successHandler)
-            .failureHandler(failureHandler)
-            .authenticationDetailsSource(detailsSource);
-    httpSecurity.with(smsOtpAuthenticationConfigurer, configurer -> {});
+        .sessionManagement(withSessionManagementConfigurerDefaults());
     return httpSecurity.build();
   }
 
@@ -159,25 +117,6 @@ public class MgtSecurityConfiguration implements BeanClassLoaderAware {
           .requestMatchers(
               PathPatternRequestMatcher.pathPattern(HttpMethod.GET, PUBLIC_SECRET_PATH))
           .permitAll();
-      registry
-          .requestMatchers(PathPatternRequestMatcher.pathPattern(HttpMethod.POST, FORM_LOGIN))
-          .permitAll();
-      String userProfilePath = V1_API_PATH + "/user/profile";
-      registry
-          .requestMatchers(
-              PathPatternRequestMatcher.pathPattern(
-                  HttpMethod.GET, userProfilePath + FORGET_PASSWORD_CODE))
-          .permitAll();
-      registry
-          .requestMatchers(
-              PathPatternRequestMatcher.pathPattern(
-                  HttpMethod.POST, userProfilePath + PREPARE_FORGET_PASSWORD))
-          .permitAll();
-      registry
-          .requestMatchers(
-              PathPatternRequestMatcher.pathPattern(
-                  HttpMethod.PUT, userProfilePath + FORGET_PASSWORD))
-          .permitAll();
       registry.anyRequest().authenticated();
     };
   }
@@ -186,27 +125,38 @@ public class MgtSecurityConfiguration implements BeanClassLoaderAware {
     return configurer -> {};
   }
 
-  public Customizer<SessionManagementConfigurer<HttpSecurity>>
-      withSessionManagementConfigurerDefaults() {
+  public static Customizer<SessionManagementConfigurer<HttpSecurity>>
+      withSessionManagementConfigurerDefaults(SettingRepository settingRepository) {
+    int maximumSessions = resolveSessionMaximum(settingRepository);
+    return configurer -> {
+      configurer.sessionFixation().changeSessionId();
+      configurer
+          .maximumSessions(maximumSessions)
+          .expiredSessionStrategy(new MgtSessionInformationExpiredStrategy());
+    };
+  }
+
+  public static int resolveSessionMaximum(SettingRepository settingRepository) {
     SettingEntity setting = settingRepository.findByName(SECURITY_SESSION_MAXIMUM);
     String defaultSessionMaximum = SECURITY_BASIC_DEFAULT_SETTINGS.get(SECURITY_SESSION_MAXIMUM);
     String sessionMaximum =
         Objects.isNull(setting)
             ? defaultSessionMaximum
             : "0".equals(setting.getValue()) ? defaultSessionMaximum : setting.getValue();
-    return configurer -> {
-      configurer.sessionFixation().changeSessionId();
-      configurer
-          .maximumSessions(Integer.parseInt(sessionMaximum))
-          .expiredSessionStrategy(new MgtSessionInformationExpiredStrategy());
-    };
+    return Integer.parseInt(sessionMaximum);
+  }
+
+  public Customizer<SessionManagementConfigurer<HttpSecurity>>
+      withSessionManagementConfigurerDefaults() {
+    return withSessionManagementConfigurerDefaults(settingRepository);
   }
 
   public Customizer<LogoutConfigurer<HttpSecurity>> withLogoutConfigurerDefaults() {
     return configurer ->
         configurer
             .logoutUrl(LOGOUT_PATH)
-            .logoutSuccessHandler(new MgtLogoutSuccessHandler())
+            .addLogoutHandler(new OidcLogoutContextHandler())
+            .logoutSuccessHandler(oidcLogoutSuccessHandler)
             .permitAll();
   }
 
@@ -276,7 +226,7 @@ public class MgtSecurityConfiguration implements BeanClassLoaderAware {
     return configurer -> configurer.rememberMeServices(rememberMeServices);
   }
 
-  public Customizer<CsrfConfigurer<HttpSecurity>> withCsrfConfigurerDefaults(
+  public static Customizer<CsrfConfigurer<HttpSecurity>> withCsrfConfigurerDefaults(
       RequestMatcher... ignoringRequestMatchers) {
     return csrf -> {
       CookieCsrfTokenRepository repository = CookieCsrfTokenRepository.withHttpOnlyFalse();
@@ -286,10 +236,6 @@ public class MgtSecurityConfiguration implements BeanClassLoaderAware {
           new cn.tolim.brainid.support.security.csrf.SpaCsrfTokenRequestHandler());
       csrf.ignoringRequestMatchers(ignoringRequestMatchers).csrfTokenRepository(repository);
     };
-  }
-
-  private AuthenticationSuccessHandler authenticationSuccessHandler() {
-    return new MgtAuthenticationSuccessHandler(userRepository, auditEventPublish);
   }
 
   @Bean
@@ -349,16 +295,20 @@ public class MgtSecurityConfiguration implements BeanClassLoaderAware {
 
   private final GeoLocationParser geoLocationParser;
 
+  private final OidcLogoutSuccessHandler oidcLogoutSuccessHandler;
+
   public MgtSecurityConfiguration(
       UserRepository userRepository,
       SettingRepository settingRepository,
       AuditEventPublish auditEventPublish,
       UserAgentParser userAgentParser,
-      GeoLocationParser geoLocationParser) {
+      GeoLocationParser geoLocationParser,
+      OidcLogoutSuccessHandler oidcLogoutSuccessHandler) {
     this.userRepository = userRepository;
     this.settingRepository = settingRepository;
     this.auditEventPublish = auditEventPublish;
     this.userAgentParser = userAgentParser;
     this.geoLocationParser = geoLocationParser;
+    this.oidcLogoutSuccessHandler = oidcLogoutSuccessHandler;
   }
 }

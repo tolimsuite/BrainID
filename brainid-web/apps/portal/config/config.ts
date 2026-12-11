@@ -16,6 +16,18 @@ export default defineConfig({
     '/apis': {
       target: API_PROXY_TARGET,
       changeOrigin: true
+    },
+    '/oauth2': {
+      target: API_PROXY_TARGET,
+      changeOrigin: true
+    },
+    '/login/oauth2': {
+      target: API_PROXY_TARGET,
+      changeOrigin: true
+    },
+    '/logout': {
+      target: API_PROXY_TARGET,
+      changeOrigin: true
     }
   },
   npmClient: 'npm'

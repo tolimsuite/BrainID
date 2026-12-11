@@ -15,27 +15,14 @@
 
 
 /**
- * Third-party identity provider
+ * Get social identity providers
  */
 export interface IdentityProviderResult {
-    /**
-     * Authorization URI
-     */
-    'authorizationUri'?: string;
-    /**
-     * Provider category
-     */
-    'category'?: string;
-    /**
-     * CODE
-     */
-    'code'?: string;
-    /**
-     * Name
-     */
+    'config'?: object;
+    'displayed'?: boolean;
+    'id'?: string;
     'name'?: string;
-    /**
-     * Provider
-     */
+    'redirectUri'?: string;
+    'remark'?: string;
     'type'?: string;
 }

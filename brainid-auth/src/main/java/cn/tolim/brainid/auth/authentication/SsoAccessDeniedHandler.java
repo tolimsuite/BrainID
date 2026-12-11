@@ -1,0 +1,26 @@
+package cn.tolim.brainid.auth.authentication;
+
+import cn.tolim.brainid.support.i18n.Messages;
+import jakarta.servlet.http.HttpServletRequest;
+import jakarta.servlet.http.HttpServletResponse;
+import java.io.IOException;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
+import org.springframework.http.HttpStatus;
+import org.springframework.security.access.AccessDeniedException;
+import org.springframework.security.web.access.AccessDeniedHandler;
+
+public class SsoAccessDeniedHandler implements AccessDeniedHandler {
+
+  private static final Logger logger = LoggerFactory.getLogger(SsoAccessDeniedHandler.class);
+
+  @Override
+  public void handle(
+      HttpServletRequest request,
+      HttpServletResponse response,
+      AccessDeniedException accessDeniedException)
+      throws IOException {
+    logger.debug(Messages.get("log.portal.handler.access_denied"));
+    response.sendError(HttpStatus.FORBIDDEN.value(), Messages.get("error.portal.access_denied"));
+  }
+}

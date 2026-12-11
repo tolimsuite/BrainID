@@ -1,0 +1,189 @@
+package cn.tolim.brainid.auth.service;
+
+import static cn.tolim.brainid.support.constant.BrainIdConstants.FORGET_PASSWORD_TOKEN_ID;
+import static cn.tolim.brainid.support.exception.enums.ExceptionStatus.EX000102;
+import static cn.tolim.brainid.support.util.EmailUtils.isEmailValidate;
+import static cn.tolim.brainid.support.util.PhoneUtils.isPhoneValidate;
+
+import cn.tolim.brainid.communal.entity.account.UserEntity;
+import cn.tolim.brainid.communal.enums.MailType;
+import cn.tolim.brainid.communal.enums.MessageNoticeChannel;
+import cn.tolim.brainid.communal.enums.SmsType;
+import cn.tolim.brainid.communal.exception.UserNotFoundException;
+import cn.tolim.brainid.communal.repository.account.UserRepository;
+import cn.tolim.brainid.core.security.otp.OtpContextHelp;
+import cn.tolim.brainid.support.context.ServletContextService;
+import cn.tolim.brainid.support.exception.BadParamsException;
+import cn.tolim.brainid.support.exception.InfoValidityFailException;
+import cn.tolim.brainid.support.i18n.Messages;
+import cn.tolim.brainid.support.security.password.PasswordPolicyManager;
+import cn.tolim.brainid.support.security.password.exception.PasswordInvalidException;
+import cn.tolim.brainid.support.security.util.SecurityUtils;
+import cn.tolim.brainid.support.util.PhoneUtils;
+import jakarta.servlet.http.HttpSession;
+import java.time.LocalDateTime;
+import java.util.Objects;
+import java.util.Optional;
+import java.util.UUID;
+import java.util.concurrent.TimeUnit;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
+import org.springframework.data.redis.core.StringRedisTemplate;
+import org.springframework.security.core.context.SecurityContextHolder;
+import org.springframework.security.core.session.SessionInformation;
+import org.springframework.security.core.session.SessionRegistry;
+import org.springframework.security.crypto.password.PasswordEncoder;
+import org.springframework.stereotype.Service;
+
+@Service
+public class PasswordResetService {
+
+  private static final Logger logger = LoggerFactory.getLogger(PasswordResetService.class);
+
+  public Boolean forgetPasswordCode(String recipient) {
+    if (isEmailValidate(recipient)) {
+      Optional<UserEntity> byEmail = userRepository.findByEmail(recipient);
+      if (byEmail.isPresent()) {
+        otpContextHelp.sendOtp(
+            recipient, MailType.FORGET_PASSWORD.getCode(), MessageNoticeChannel.MAIL);
+        return true;
+      }
+      logger.warn(Messages.get("log.portal.account.forget_password_unknown_email"));
+    } else if (isPhoneValidate(recipient)) {
+      Optional<UserEntity> byPhone =
+          userRepository.findByPhone(PhoneUtils.getPhoneNumber(recipient));
+      if (byPhone.isPresent()) {
+        otpContextHelp.sendOtp(
+            recipient, SmsType.FORGET_PASSWORD.getCode(), MessageNoticeChannel.SMS);
+        return true;
+      }
+      logger.warn(Messages.get("log.portal.account.forget_password_unknown_phone"));
+    }
+    logger.error(Messages.get("log.portal.account.forget_password_invalid_recipient"));
+    throw new BadParamsException(Messages.get("error.portal.account.invalid_recipient"));
+  }
+
+  public Boolean prepareForgetPassword(String recipient, String code) {
+    boolean checkOtp = false;
+    Optional<UserEntity> optional = Optional.empty();
+    if (isEmailValidate(recipient)) {
+      optional = userRepository.findByEmail(recipient);
+      if (optional.isPresent()) {
+        checkOtp =
+            otpContextHelp.checkOtp(
+                MailType.FORGET_PASSWORD.getCode(), MessageNoticeChannel.MAIL, recipient, code);
+      }
+    } else if (isPhoneValidate(recipient)) {
+      optional = userRepository.findByPhone(PhoneUtils.getPhoneNumber(recipient));
+      if (optional.isPresent()) {
+        checkOtp =
+            otpContextHelp.checkOtp(
+                SmsType.FORGET_PASSWORD.getCode(), MessageNoticeChannel.SMS, recipient, code);
+      }
+    }
+    if (!checkOtp) {
+      throw new InfoValidityFailException(EX000102.getMessage());
+    }
+
+    String tokenId = UUID.randomUUID().toString();
+    HttpSession session = ServletContextService.getSession();
+    stringRedisTemplate
+        .opsForValue()
+        .set(
+            session.getId() + tokenId,
+            String.valueOf(optional.get().getId()),
+            10,
+            TimeUnit.MINUTES);
+    session.setAttribute(FORGET_PASSWORD_TOKEN_ID, tokenId);
+    return true;
+  }
+
+  public Boolean forgetPassword(String newPassword) {
+    HttpSession session = ServletContextService.getSession();
+    String redisTokenId = session.getId() + session.getAttribute(FORGET_PASSWORD_TOKEN_ID);
+    String userId = stringRedisTemplate.opsForValue().get(redisTokenId);
+    if (Objects.isNull(userId)) {
+      session.removeAttribute(FORGET_PASSWORD_TOKEN_ID);
+      return false;
+    }
+
+    Optional<UserEntity> user = userRepository.findById(userId);
+    if (user.isEmpty()) {
+      return false;
+    }
+    UserEntity entity = user.get();
+    userRepository.updatePassword(
+        entity.getId(), passwordEncoder.encode(newPassword), LocalDateTime.now());
+    logger.info(
+        Messages.get(
+            "log.portal.account.forget_password_changed", entity.getId(), entity.getUsername()));
+    removeSession(entity.getUsername());
+    stringRedisTemplate.delete(redisTokenId);
+    return true;
+  }
+
+  public Boolean resetPassword(String oldPassword, String newPassword) {
+    UserEntity user = getCurrentUser();
+    if (!passwordEncoder.matches(oldPassword, user.getPassword())) {
+      logger.error(Messages.get("log.portal.account.password_reset_failed", user.getId()));
+      throw new PasswordInvalidException(Messages.get("error.portal.password.incorrect_current"));
+    }
+    if (passwordEncoder.matches(newPassword, user.getPassword())) {
+      throw new PasswordInvalidException(Messages.get("error.portal.password.same_as_current"));
+    }
+    passwordPolicyManager.validate(user, newPassword);
+
+    user.setPassword(passwordEncoder.encode(newPassword));
+    user.setLastUpdatePasswordTime(LocalDateTime.now());
+    user.setNeedChangePassword(false);
+    userRepository.save(user);
+    logger.info(Messages.get("log.portal.account.password_reset", user.getId()));
+    removeSession(user.getUsername());
+    return true;
+  }
+
+  private UserEntity getCurrentUser() {
+    String userId = SecurityUtils.getCurrentUserId();
+    Optional<UserEntity> optional = userRepository.findById(userId);
+    if (optional.isPresent()) {
+      return optional.get();
+    }
+    SecurityContextHolder.clearContext();
+    logger.error(Messages.get("log.portal.account.user_not_found", userId));
+    throw new UserNotFoundException();
+  }
+
+  private void removeSession(String username) {
+    sessionRegistry
+        .getAllSessions(username, false)
+        .forEach(SessionInformation::expireNow);
+    SecurityContextHolder.clearContext();
+  }
+
+  private final UserRepository userRepository;
+
+  private final OtpContextHelp otpContextHelp;
+
+  private final StringRedisTemplate stringRedisTemplate;
+
+  private final PasswordEncoder passwordEncoder;
+
+  private final PasswordPolicyManager passwordPolicyManager;
+
+  private final SessionRegistry sessionRegistry;
+
+  public PasswordResetService(
+      UserRepository userRepository,
+      OtpContextHelp otpContextHelp,
+      StringRedisTemplate stringRedisTemplate,
+      PasswordEncoder passwordEncoder,
+      PasswordPolicyManager passwordPolicyManager,
+      SessionRegistry sessionRegistry) {
+    this.userRepository = userRepository;
+    this.otpContextHelp = otpContextHelp;
+    this.stringRedisTemplate = stringRedisTemplate;
+    this.passwordEncoder = passwordEncoder;
+    this.passwordPolicyManager = passwordPolicyManager;
+    this.sessionRegistry = sessionRegistry;
+  }
+}

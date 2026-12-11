@@ -14,6 +14,22 @@ These instructions apply to the entire repository.
 - Keep build, test, and local development commands documented in the repository root so agents
   and contributors can run them without guessing.
 
+## Authentication Service
+
+- `brainid-auth` is the single sign-on service and OpenID Connect provider. It owns the login
+  chain (password, email/SMS OTP, DingTalk/Feishu, identity binding), the login SPA
+  (`brainid-web/apps/auth`), and the Authorization Server endpoints.
+- `brainid-portal` and `brainid-mgt` are OIDC clients of the auth service and keep local
+  sessions; they never authenticate passwords directly. The portal reads its client secret from
+  `BRAINID_AUTH_PORTAL_CLIENT_SECRET` and the console from `BRAINID_AUTH_MGT_CLIENT_SECRET`;
+  each must match the auth service's `BRAINID_AUTH_CLIENTS_PORTAL_SECRET` /
+  `BRAINID_AUTH_CLIENTS_MGT_SECRET`.
+- The auth service public URL comes from `brainid.server.auth-public-base-url`
+  (`BRAINID_SERVER_AUTHPUBLICBASEURL` in deployments). OIDC issuer, discovery, and callback URLs
+  resolve through `ContextService.getOidcPublicBaseUrl()`.
+- Sessions are not shared between applications. SSO is the auth-service session plus OIDC
+  redirects; logout propagates through RP-initiated and OIDC back-channel logout.
+
 ## Build and Verification
 
 - Full verification: `./gradlew build` — compiles every module, runs every test, and validates
@@ -27,8 +43,8 @@ These instructions apply to the entire repository.
 ## API Documentation
 
 - Generate an application fragment: `./gradlew :brainid-portal:generateOpenApiDocs`,
-  `./gradlew :brainid-mgt:generateOpenApiDocs`, or
-  `./gradlew :brainid-open-api:generateOpenApiDocs`.
+  `./gradlew :brainid-mgt:generateOpenApiDocs`, `./gradlew :brainid-open-api:generateOpenApiDocs`,
+  or `./gradlew :brainid-auth:generateOpenApiDocs`.
 - Merge the fragments into the committed contract: `./gradlew :api-docs:generateOpenApiDocs`
   (writes `api-docs/openapi/v3_0/apis_api_<version>.json`).
 - Validate the committed contract: `./gradlew :api-docs:validateOpenApiDocs` — also part of
@@ -46,8 +62,8 @@ These instructions apply to the entire repository.
   `MessagesTest` in `brainid-communal` enforces parity.
 - Key namespaces: `error.<module>.…`, `log.<module>.…`, and `validation.<module>.…`, where
   `<module>` is `support`, `communal`, `core`, `mgt`, `portal`, `open_api`, `audit`,
-  `synchronizer`, `authentication`, `identity_source`, `application`, or `protocol`. Patterns use
-  MessageFormat placeholders (`{0}`, `{1}`), not SLF4J `{}`.
+  `synchronizer`, `authentication`, `auth`, `identity_source`, `application`, or `protocol`.
+  Patterns use MessageFormat placeholders (`{0}`, `{1}`), not SLF4J `{}`.
 - Bean Validation annotations use `{validation.<module>.…}` keys resolved through
   `spring.messages.basename=i18n/messages`, configured in every application's
   `application.properties`.
@@ -63,10 +79,11 @@ These instructions apply to the entire repository.
   commands from `brainid-web/`.
 - Web verification: `npm run typecheck`, `npm test`, and `npm run build:api-client` — none are
   part of `./gradlew build`.
-- E2E smoke: `npm run test:e2e` (workspace `@brainid/e2e`). It expects the portal on
-  `http://localhost:1989` and the console on `http://localhost:1898`; override with
-  `BRAINID_E2E_MGT_URL` and `BRAINID_E2E_PORTAL_URL`, and install the browser once with
-  `npx playwright install chromium`. The suite signs the administrator in, completes the forced
+- E2E smoke: `npm run test:e2e` (workspace `@brainid/e2e`). It expects the auth service on
+  `http://localhost:1990`, the portal on `http://localhost:1989`, and the console on
+  `http://localhost:1898`; sign-in runs through the auth service's login page. Override with
+  `BRAINID_E2E_AUTH_URL`, `BRAINID_E2E_MGT_URL`, and `BRAINID_E2E_PORTAL_URL`, and install the
+  browser once with `npx playwright install chromium`. The suite signs the administrator in, completes the forced
   password reset when the account is flagged, and then walks every page. Set
   `BRAINID_E2E_ADMIN_PASSWORD` to the administrator's current password and
   `BRAINID_E2E_TARGET_PASSWORD` to the password used after a forced reset. The suite drives the
@@ -79,8 +96,9 @@ These instructions apply to the entire repository.
   paths during generation; build URLs for endpoints outside the contract (login, logout, OTP)
   from it instead of hardcoding the versioned prefix.
 - `brainid-web/apps/mgt` is the administration console (Umi Max SPA, port 4300). It signs
-  administrators in against the mgt security chain (`/login`, ADMIN identities only); the user
-  table is shared with the portal, so an administrator account can also sign in to the portal.
+  administrators in through the auth service's OIDC provider (registration `mgt`); the mgt
+  chain maps the ID token subject to an ADMIN identity. The user table is shared with the
+  portal, so an administrator account can also sign in to the portal.
   It renders
   a ProLayout side menu derived from the `name`/`icon` metadata in `config/routes.tsx`, and
   reuses the portal auth-state pattern (`AuthProvider`, route guard, 401 handling). Menu routes
@@ -139,8 +157,8 @@ These instructions apply to the entire repository.
 
 ## Container Deployment
 
-- The deployment image bundles the portal, management, and Open API bootJars (with the built
-  SPAs) and nginx in one container supervised by supervisord. Build it with
+- The deployment image bundles the auth, portal, management, and Open API bootJars (with the
+  built SPAs) and nginx in one container supervised by supervisord. Build it with
   `docker build -t brainid:0.1.0-alpha.1 .`.
 - The container runs as the unprivileged user `brainid` (UID/GID 10001) and nginx listens on
   `8080`/`8443`; the compose file publishes them as host `80`/`443`. Upgrading a deployment
@@ -150,14 +168,16 @@ These instructions apply to the entire repository.
   readable by UID 10001 (for example `chown 10001:10001 deploy/certs/privkey.pem`).
 - Run the application container with
   `docker compose -f deploy/docker-compose.yml up -d --build` after copying
-  `deploy/.env.example` to `deploy/.env` and setting the three domains plus the PostgreSQL,
-  Redis, and Elasticsearch connection settings. The compose file runs only the application
+  `deploy/.env.example` to `deploy/.env` and setting the four domains (`BRAINID_AUTH_DOMAIN`
+  included), the OIDC client secrets (`BRAINID_AUTH_CLIENTS_PORTAL_SECRET` /
+  `BRAINID_AUTH_CLIENTS_MGT_SECRET`), and the PostgreSQL, Redis, and Elasticsearch connection
+  settings. The compose file runs only the application
   container; those middleware services are external.
-- TLS certificates for the three domains go in `deploy/certs/` as `fullchain.pem` and
+- TLS certificates for the four domains go in `deploy/certs/` as `fullchain.pem` and
   `privkey.pem`; set `BRAINID_HTTP_ONLY=true` only when an external proxy terminates TLS.
 - Each process derives its public base URL (`brainid.server.*-public-base-url`, used by OIDC
   issuers, SSO callbacks, and email links) from its domain and the TLS mode in
-  `deploy/scripts/run-java.sh`; override `BRAINID_SERVER_[MGT|PORTAL|OPENAPI]PUBLICBASEURL`
+  `deploy/scripts/run-java.sh`; override `BRAINID_SERVER_[AUTH|MGT|PORTAL|OPENAPI]PUBLICBASEURL`
   in the environment when the external URL differs.
 - The initial administrator password is written to `/data/.brainid/secrets/initialAdminPassword`
   in the container; the default account is `parsonbyte`.

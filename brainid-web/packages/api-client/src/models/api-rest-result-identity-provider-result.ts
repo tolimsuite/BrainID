@@ -15,7 +15,7 @@
 
 // May contain unused imports in some cases
 // @ts-ignore
-import type { MgtIdentityProviderResult } from './mgt-identity-provider-result';
+import type { IdentityProviderResult } from './identity-provider-result';
 
 /**
  * API REST
@@ -29,7 +29,7 @@ export interface ApiRestResultIdentityProviderResult {
      * Request ID
      */
     'requestId'?: string;
-    'result'?: MgtIdentityProviderResult;
+    'result'?: IdentityProviderResult;
     /**
      * Status
      */

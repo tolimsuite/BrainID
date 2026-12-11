@@ -2,7 +2,6 @@ import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/re
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import { useAsyncData } from '../src/hooks/use-async-data';
-import { usePageQuery, useRedirectUri } from '../src/hooks/use-page-query';
 
 afterEach(cleanup);
 
@@ -58,30 +57,5 @@ describe('useAsyncData', () => {
       expect(screen.getByTestId('data').textContent).toBe('second');
     });
     expect(loader).toHaveBeenCalledTimes(2);
-  });
-});
-
-function QueryProbe() {
-  const query = usePageQuery();
-  const redirectUri = useRedirectUri();
-  return (
-    <div>
-      <span data-testid="state">{String(query.state ?? '')}</span>
-      <span data-testid="redirect">{redirectUri ?? ''}</span>
-    </div>
-  );
-}
-
-describe('usePageQuery / useRedirectUri', () => {
-  it('reads the search params from the current url', () => {
-    window.history.replaceState(
-      {},
-      '',
-      '/login?state=abc&redirect_uri=https%3A%2F%2Fexample.com'
-    );
-    render(<QueryProbe />);
-
-    expect(screen.getByTestId('state').textContent).toBe('abc');
-    expect(screen.getByTestId('redirect').textContent).toBe('https://example.com');
   });
 });

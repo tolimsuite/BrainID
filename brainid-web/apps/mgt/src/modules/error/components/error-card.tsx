@@ -30,7 +30,7 @@ export const ErrorCard = ({ status, title, description, code }: ErrorCardProps):
           title={title}
           subTitle={description}
           extra={
-            <a href="/login">
+            <a href="/oauth2/authorization/mgt">
               <Button type="primary" size="large">
                 {t('error.backToLogin')}
               </Button>

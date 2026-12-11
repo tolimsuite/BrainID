@@ -22,12 +22,6 @@ public interface AccountService {
 
   Boolean prepareChangePassword(PrepareChangePasswordRequest param);
 
-  Boolean forgetPasswordCode(String recipient);
-
-  Boolean prepareForgetPassword(String recipient, String code);
-
-  Boolean forgetPassword(ForgetPasswordRequest forgetPasswordRequest);
-
   List<BoundIdpListResult> getBoundIdpList();
 
   Boolean unbindIdp(String id);

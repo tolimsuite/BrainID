@@ -15,11 +15,11 @@
 
 // May contain unused imports in some cases
 // @ts-ignore
-import type { IdentityProviderResult } from './identity-provider-result';
+import type { AuthIdentityProviderResult } from './auth-identity-provider-result';
 
 /**
  * Response body
  */
 export interface LoginConfigResult {
-    'idps'?: Array<IdentityProviderResult>;
+    'idps'?: Array<AuthIdentityProviderResult>;
 }

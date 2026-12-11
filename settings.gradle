@@ -17,6 +17,8 @@ include 'brainid-application:brainid-application-oidc'
 
 include 'brainid-audit'
 
+include 'brainid-auth'
+
 include 'brainid-authentication:brainid-authentication-all'
 include 'brainid-authentication:brainid-authentication-core'
 include 'brainid-authentication:brainid-authentication-dingtalk'

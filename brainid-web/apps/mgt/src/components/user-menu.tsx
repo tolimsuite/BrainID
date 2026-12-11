@@ -44,12 +44,13 @@ export const UserMenu = (): ReactElement => {
   const name = currentUser?.fullName || currentUser?.username || '';
 
   const handleLogout = async (): Promise<void> => {
+    let logoutUrl: string | undefined;
     try {
-      await logout();
+      logoutUrl = await logout();
     } catch {
-      // A failed server logout falls through to the sign-in page anyway.
+      // A failed server logout still leaves the local session; fall back to the SSO entry point.
     }
-    window.location.replace('/login');
+    window.location.replace(logoutUrl ?? '/oauth2/authorization/mgt');
   };
 
   return (

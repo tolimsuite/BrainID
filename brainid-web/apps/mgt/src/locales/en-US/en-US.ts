@@ -171,9 +171,6 @@ export default {
   'menu.account': 'Accounts',
   'menu.account.user': 'Organizations & users',
   'menu.account.user.detail': 'User Detail',
-  'pages.session-expired.title': 'Session expired',
-  'pages.session-expired.content': 'Your session has expired. Please sign in again.',
-  'pages.session-expired.okText': 'Confirm',
   'pages.welcome.description':
     'Start from the side menu to manage organizations, users, applications and security policies.',
   'error.title': 'Something went wrong',
