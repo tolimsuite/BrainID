@@ -20,15 +20,15 @@ public class AppFormSaveConfigParam implements Serializable {
   @Schema(description = "Initiate login URL")
   private String initLoginUrl;
 
-  @NotBlank(message = "Login URL is required")
+  @NotBlank(message = "{validation.application.form.login_url.required}")
   @Schema(description = "Login URL")
   private String loginUrl;
 
-  @NotBlank(message = "Username field is required")
+  @NotBlank(message = "{validation.application.form.username_field.required}")
   @Schema(description = "Username field")
   private String usernameField;
 
-  @NotBlank(message = "Password field is required")
+  @NotBlank(message = "{validation.application.form.password_field.required}")
   @Schema(description = "Password field")
   private String passwordField;
 
@@ -44,7 +44,7 @@ public class AppFormSaveConfigParam implements Serializable {
   @Schema(name = "Username encryption key")
   private String usernameEncryptKey;
 
-  @NotNull(message = "Submit type is required")
+  @NotNull(message = "{validation.application.form.submit_type.required}")
   @Schema(description = "Submit type")
   private FormSubmitType submitType;
 

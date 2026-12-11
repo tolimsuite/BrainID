@@ -8,6 +8,7 @@ import cn.tolim.brainid.communal.storage.StorageConfig;
 import cn.tolim.brainid.communal.storage.StorageFactory;
 import cn.tolim.brainid.communal.storage.impl.NoneStorage;
 import cn.tolim.brainid.core.setting.StorageProviderSettingConstants;
+import cn.tolim.brainid.support.i18n.Messages;
 import java.util.Objects;
 import lombok.extern.slf4j.Slf4j;
 import org.apache.commons.lang3.StringUtils;
@@ -32,7 +33,7 @@ public class StorageConfiguration {
             objectMapper.readValue(setting.getValue(), StorageConfig.class));
       }
     } catch (Exception e) {
-      log.error("Create storage Exception: {}", e.getMessage(), e);
+      log.error(Messages.get("log.core.storage.create_failed", e.getMessage()), e);
     }
     return new NoneStorage();
   }

@@ -25,7 +25,8 @@ public class PublicSecretEndpoint {
 
   @GetMapping(PUBLIC_SECRET_PATH)
   public ApiRestResult<PublicSecretResult> getPublicSecret(
-      @RequestParam(value = "type", required = false) @NotNull(message = "Secret type is required")
+      @RequestParam(value = "type", required = false)
+          @NotNull(message = "{validation.core.secret.type_required}")
           SecretType type) {
 
     String key = AesUtils.generateKey();

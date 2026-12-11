@@ -42,7 +42,8 @@ public class AuditEndpoint {
   @Operation(description = "Get audit types")
   @GetMapping(value = "/types/{user_type}")
   public ApiRestResult<List<DictResult>> getAuditDict(
-      @PathVariable(name = "user_type") @NotNull(message = "User type is required!")
+      @PathVariable(name = "user_type")
+          @NotNull(message = "{validation.audit.user_type.required}")
           String userType) {
     List<DictResult> dict = auditService.getAuditDict(userType);
     return ApiRestResult.ok(dict);

@@ -2,6 +2,7 @@ package cn.tolim.brainid.audit.search;
 
 import cn.tolim.brainid.audit.constant.AuditIndex;
 import cn.tolim.brainid.audit.document.AuditDocument;
+import cn.tolim.brainid.support.i18n.Messages;
 import java.time.LocalDate;
 import java.util.concurrent.atomic.AtomicBoolean;
 import lombok.RequiredArgsConstructor;
@@ -39,7 +40,7 @@ public class AuditIndexManager {
               .build();
       if (!indexOperations.putIndexTemplate(request)) {
         throw new IllegalStateException(
-            "Failed to create audit index template [" + AuditIndex.TEMPLATE_NAME + "]");
+            Messages.get("error.audit.index_template_create_failed", AuditIndex.TEMPLATE_NAME));
       }
       templateReady.set(true);
     }

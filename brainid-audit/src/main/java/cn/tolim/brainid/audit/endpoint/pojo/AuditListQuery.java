@@ -25,7 +25,7 @@ public class AuditListQuery implements Serializable {
   @Parameter(description = "Audit type")
   private List<EventType> eventType;
 
-  @NotNull(message = "User type is required")
+  @NotNull(message = "{validation.audit.user_type.required}")
   @Parameter(description = "UserType")
   private String userType;
 

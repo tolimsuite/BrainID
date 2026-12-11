@@ -14,6 +14,7 @@ import cn.tolim.brainid.communal.jackjson.encrypt.EncryptionModule;
 import cn.tolim.brainid.communal.repository.setting.SettingRepository;
 import cn.tolim.brainid.core.setting.GeoIpProviderConstants;
 import cn.tolim.brainid.support.geo.GeoLocationParser;
+import cn.tolim.brainid.support.i18n.Messages;
 import java.io.IOException;
 import java.util.Objects;
 import org.apache.commons.lang3.StringUtils;
@@ -54,7 +55,7 @@ public class GeoLocationConfiguration {
 
       return new Ip2regionGeoLocationParserImpl();
     } catch (IOException e) {
-      logger.error("Create geo location Exception: {}", e.getMessage(), e);
+      logger.error(Messages.get("log.core.geo.create_failed", e.getMessage()), e);
     }
     return new NoneGeoLocationParserImpl();
   }

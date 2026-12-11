@@ -14,6 +14,7 @@ import cn.tolim.brainid.communal.message.mail.SendMailRequest;
 import cn.tolim.brainid.communal.repository.message.MailSendRecordRepository;
 import cn.tolim.brainid.core.message.MsgVariable;
 import cn.tolim.brainid.core.setting.MessageSettingConstants;
+import cn.tolim.brainid.support.i18n.Messages;
 import freemarker.cache.StringTemplateLoader;
 import freemarker.cache.TemplateLoader;
 import freemarker.template.Configuration;
@@ -107,8 +108,8 @@ public class MailMsgEventListener implements ApplicationListener<MailMsgEvent> {
           .setSuccess(true);
       mailSendRecordRepository.save(record);
     } catch (Exception e) {
-      logger.error("Failed to send {} email", type, e);
-      throw new MailMessageSendException("Failed to send email", e);
+      logger.error(Messages.get("log.core.mail.send_failed", type), e);
+      throw new MailMessageSendException(Messages.get("error.core.mail.send_failed"), e);
     }
   }
 

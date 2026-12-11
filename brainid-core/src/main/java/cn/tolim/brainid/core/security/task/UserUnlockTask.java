@@ -5,6 +5,7 @@ import static cn.tolim.brainid.core.context.ContextService.getAutoUnlockTime;
 import cn.tolim.brainid.communal.entity.account.UserEntity;
 import cn.tolim.brainid.communal.enums.UserStatus;
 import cn.tolim.brainid.communal.repository.account.UserRepository;
+import cn.tolim.brainid.support.i18n.Messages;
 import cn.tolim.brainid.support.lock.Lock;
 import cn.tolim.brainid.support.trace.Trace;
 import java.time.LocalDateTime;
@@ -23,20 +24,20 @@ public class UserUnlockTask {
   @Lock(throwException = false)
   @Scheduled(cron = "0 */1 * * * ?")
   public void execute() {
-    logger.info("User auto-unlock task started");
+    logger.info(Messages.get("log.core.task.user_unlock.started"));
     List<UserEntity> list = userRepository.findAllByStatus(UserStatus.LOCKED);
-    logger.info("Users pending unlock: [{}]", list.size());
+    logger.info(Messages.get("log.core.task.user_unlock.pending", list.size()));
     for (UserEntity entity : list) {
-      logger.info("Unlocking user {}", entity.getUsername());
+      logger.info(Messages.get("log.core.task.user_unlock.unlocking", entity.getUsername()));
       LocalDateTime updateTime = entity.getUpdateTime();
       Integer unlockTime = getAutoUnlockTime();
       if (updateTime.plusMinutes(unlockTime).isBefore(LocalDateTime.now())) {
         entity.setStatus(UserStatus.ENABLED);
         userRepository.save(entity);
-        logger.info("Unlocked user {}", entity.getUsername());
+        logger.info(Messages.get("log.core.task.user_unlock.unlocked", entity.getUsername()));
       }
     }
-    logger.info("User auto-unlock task finished");
+    logger.info(Messages.get("log.core.task.user_unlock.finished"));
   }
 
   private final UserRepository userRepository;

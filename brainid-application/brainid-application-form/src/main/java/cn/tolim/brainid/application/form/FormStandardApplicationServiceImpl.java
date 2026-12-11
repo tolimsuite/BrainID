@@ -18,6 +18,7 @@ import cn.tolim.brainid.communal.repository.app.AppFormConfigRepository;
 import cn.tolim.brainid.communal.repository.app.AppGroupAssociationRepository;
 import cn.tolim.brainid.communal.repository.app.AppRepository;
 import cn.tolim.brainid.support.exception.BrainIdException;
+import cn.tolim.brainid.support.i18n.Messages;
 import cn.tolim.brainid.support.validation.ValidationHelp;
 import jakarta.validation.ConstraintViolationException;
 import java.util.List;
@@ -51,8 +52,7 @@ public class FormStandardApplicationServiceImpl extends AbstractFormApplicationS
 
     Optional<AppEntity> optional = appRepository.findById(appId);
     if (optional.isEmpty()) {
-      AuditContext.setContent(
-          "Failed to save configuration: application [" + appId + "] does not exist");
+      AuditContext.setContent(Messages.get("log.application.config.save_failed", appId));
       log.error(AuditContext.getContent());
       throw new AppNotExistException();
     }
@@ -63,8 +63,7 @@ public class FormStandardApplicationServiceImpl extends AbstractFormApplicationS
 
     Optional<AppFormConfigEntity> form = appFormConfigRepository.findByAppId(appId);
     if (form.isEmpty()) {
-      AuditContext.setContent(
-          "Failed to save configuration: application [" + appId + "] does not exist");
+      AuditContext.setContent(Messages.get("log.application.config.save_failed", appId));
       log.error(AuditContext.getContent());
       throw new AppNotExistException();
     }

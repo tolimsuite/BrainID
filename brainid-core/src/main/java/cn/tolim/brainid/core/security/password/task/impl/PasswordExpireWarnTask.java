@@ -13,6 +13,7 @@ import cn.tolim.brainid.communal.repository.setting.SettingRepository;
 import cn.tolim.brainid.core.message.mail.MailMsgEventPublish;
 import cn.tolim.brainid.core.message.sms.SmsMsgEventPublish;
 import cn.tolim.brainid.core.security.password.task.PasswordExpireTask;
+import cn.tolim.brainid.support.i18n.Messages;
 import cn.tolim.brainid.support.trace.Trace;
 import com.google.common.collect.Maps;
 import java.time.*;
@@ -35,7 +36,7 @@ public class PasswordExpireWarnTask implements PasswordExpireTask {
   @Scheduled(cron = "0 0 0 * * ?")
   @Override
   public void execute() {
-    logger.info("Password expiration reminder task started");
+    logger.info(Messages.get("log.core.task.password_expire_warn.started"));
     int expireDays = getExpireDays();
     int expireWarnDays = getWarnExpireDays();
 
@@ -53,7 +54,8 @@ public class PasswordExpireWarnTask implements PasswordExpireTask {
       if (user.getLastUpdatePasswordTime().plusDays(expireWarnDays).isBefore(LocalDateTime.now())) {
 
         if (StringUtils.isNotBlank(user.getEmail())) {
-          logger.info("Sending password expiration email to user {}", user.getUsername());
+          logger.info(
+              Messages.get("log.core.task.password_expire_warn.email", user.getUsername()));
           HashMap<String, Object> map = Maps.newHashMap();
 
           map.put(EXPIRE_DAYS, Duration.between(LocalDate.now(), expiredDate).toDays());
@@ -61,7 +63,8 @@ public class PasswordExpireWarnTask implements PasswordExpireTask {
         }
 
         if (StringUtils.isNotBlank(user.getPhone())) {
-          logger.info("Sending password expiration SMS to user {}", user.getUsername());
+          logger.info(
+              Messages.get("log.core.task.password_expire_warn.sms", user.getUsername()));
           LinkedHashMap<String, String> map = Maps.newLinkedHashMap();
 
           map.put(
@@ -70,7 +73,7 @@ public class PasswordExpireWarnTask implements PasswordExpireTask {
         }
       }
     }
-    logger.info("Password expiration reminder task finished");
+    logger.info(Messages.get("log.core.task.password_expire_warn.finished"));
   }
 
   private Integer getWarnExpireDays() {

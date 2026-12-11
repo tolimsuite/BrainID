@@ -20,6 +20,7 @@ import cn.tolim.brainid.core.setting.SecuritySettingConstants;
 import cn.tolim.brainid.support.autoconfiguration.SupportProperties;
 import cn.tolim.brainid.support.context.ApplicationContextHelp;
 import cn.tolim.brainid.support.exception.BrainIdException;
+import cn.tolim.brainid.support.i18n.Messages;
 import cn.tolim.brainid.support.security.util.ContentSecurityPolicyUtils;
 import com.shapesecurity.salvation2.Directives.SourceExpressionDirective;
 import com.shapesecurity.salvation2.FetchDirectiveKind;
@@ -57,7 +58,7 @@ public final class ContextService {
           smsConfig.setSecretKey(EncryptContextHelp.decrypt(smsConfig.getSecretKey()));
           return config;
         }
-        throw new BrainIdException("Unsupported SMS provider [" + provider + "] configuration");
+        throw new BrainIdException(Messages.get("error.core.sms.provider_unsupported", provider));
       } catch (JacksonException e) {
         throw new RuntimeException(e);
       }
@@ -141,7 +142,7 @@ public final class ContextService {
     directive.addHost(
         host,
         (severity, message) -> {
-          logger.error("Failed to add img-src host to the content security policy: {}", message);
+          logger.error(Messages.get("log.core.csp.add_img_src_host_failed", message));
           throw new BrainIdException(message);
         });
     settingEntity.setValue(parse.toString());

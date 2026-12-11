@@ -11,6 +11,7 @@ import cn.tolim.brainid.communal.exception.OtpSendException;
 import cn.tolim.brainid.core.message.mail.MailMsgEventPublish;
 import cn.tolim.brainid.core.message.sms.SmsMsgEventPublish;
 import cn.tolim.brainid.support.exception.BrainIdException;
+import cn.tolim.brainid.support.i18n.Messages;
 import java.time.Duration;
 import java.time.Instant;
 import java.time.temporal.ChronoUnit;
@@ -31,9 +32,6 @@ public class OtpContextHelp {
   public static final String OTP_CODE_INTERVAL_PREFIX = "interval";
 
   public static final String OTP_CODE_CHECK_COUNT_PREFIX = "check";
-
-  private static final String SEND_FREQUENTLY =
-      "Verification code sent too frequently; try again later";
 
   private static final long FREQUENCY_THRESHOLD = 3;
 
@@ -58,7 +56,7 @@ public class OtpContextHelp {
     Boolean acquired =
         redisTemplate.opsForValue().setIfAbsent(intervalKey, "1", Duration.ofMinutes(TIME_TO_LIVE));
     if (!Boolean.TRUE.equals(acquired)) {
-      throw new BrainIdException(SEND_FREQUENTLY);
+      throw new BrainIdException(Messages.get("error.core.otp.send_too_frequently"));
     }
 
     String code = RandomStringUtils.randomNumeric(6);
@@ -86,7 +84,7 @@ public class OtpContextHelp {
     String codeKey = getRedisKey(OTP_CODE_VALUE_PREFIX, recipient, type, channel);
     String checkKey = getRedisKey(OTP_CODE_CHECK_COUNT_PREFIX, recipient, type, channel);
     if (!Boolean.TRUE.equals(redisTemplate.hasKey(codeKey))) {
-      log.info("No OTP found for type [{}] and recipient [{}]", type, recipient);
+      log.info(Messages.get("log.core.otp.code_not_found", type, recipient));
       return false;
     }
     if (!Boolean.TRUE.equals(redisTemplate.hasKey(checkKey))) {
@@ -95,12 +93,12 @@ public class OtpContextHelp {
     Long frequency = redisTemplate.opsForValue().increment(checkKey);
     if (frequency != null && frequency > FREQUENCY_THRESHOLD) {
       removeVerifyCode(codeKey, checkKey);
-      log.info("OTP verification limit reached for type [{}] and recipient [{}]", type, recipient);
+      log.info(Messages.get("log.core.otp.verify_limit_reached", type, recipient));
       return false;
     }
     removeExpireOtpCode(codeKey);
     if (redisTemplate.opsForZSet().score(codeKey, verifyCode) == null) {
-      log.info("OTP mismatch or expired for type [{}] and recipient [{}]", type, recipient);
+      log.info(Messages.get("log.core.otp.mismatch_or_expired", type, recipient));
       return false;
     }
     removeVerifyCode(codeKey, checkKey);
@@ -112,7 +110,7 @@ public class OtpContextHelp {
         redisTemplate
             .opsForZSet()
             .removeRangeByScore(codeKey, getCurrentTime(), Double.POSITIVE_INFINITY);
-    log.debug("Removed {} expired OTP entries", removed);
+    log.debug(Messages.get("log.core.otp.expired_removed", removed));
   }
 
   private void removeVerifyCode(String codeKey, String checkKey) {

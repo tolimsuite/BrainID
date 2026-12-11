@@ -9,6 +9,7 @@ import cn.tolim.brainid.audit.event.type.EventType;
 import cn.tolim.brainid.audit.search.AuditSearchService;
 import cn.tolim.brainid.audit.service.AuditService;
 import cn.tolim.brainid.support.exception.BadParamsException;
+import cn.tolim.brainid.support.i18n.Messages;
 import cn.tolim.brainid.support.repository.page.domain.Page;
 import cn.tolim.brainid.support.repository.page.domain.PageModel;
 import cn.tolim.brainid.support.security.userdetails.UserType;
@@ -30,7 +31,7 @@ public class AuditServiceImpl implements AuditService {
   public Page<AuditListResult> getAuditList(AuditListQuery query, PageModel page) {
     if (USER.equals(SecurityUtils.getCurrentUser().getUserType())
         && !USER.getType().equals(query.getUserType())) {
-      throw new BadParamsException("Invalid user type");
+      throw new BadParamsException(Messages.get("error.audit.user_type.invalid"));
     }
     return auditSearchService.getAuditList(query, page);
   }

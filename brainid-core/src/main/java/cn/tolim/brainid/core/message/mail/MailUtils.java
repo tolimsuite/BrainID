@@ -1,6 +1,7 @@
 package cn.tolim.brainid.core.message.mail;
 
 import cn.tolim.brainid.communal.exception.MailTemplateException;
+import cn.tolim.brainid.support.i18n.Messages;
 import java.io.IOException;
 import java.io.InputStream;
 import java.nio.charset.StandardCharsets;
@@ -19,7 +20,7 @@ public class MailUtils {
       content = StringUtils.remove(StringUtils.remove(content, "<!--"), "-->");
       return HtmlUtils.htmlEscape(content);
     } catch (IOException e) {
-      throw new MailTemplateException("Failed to load the mail template", e);
+      throw new MailTemplateException(Messages.get("error.core.mail.template_load_failed"), e);
     }
   }
 }

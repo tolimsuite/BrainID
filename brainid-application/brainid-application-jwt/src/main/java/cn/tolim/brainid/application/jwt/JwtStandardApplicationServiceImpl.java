@@ -14,6 +14,7 @@ import cn.tolim.brainid.communal.entity.app.po.AppJwtConfigPO;
 import cn.tolim.brainid.communal.enums.app.*;
 import cn.tolim.brainid.communal.repository.app.*;
 import cn.tolim.brainid.support.exception.BrainIdException;
+import cn.tolim.brainid.support.i18n.Messages;
 import cn.tolim.brainid.support.util.BeanUtils;
 import cn.tolim.brainid.support.validation.ValidationHelp;
 import jakarta.validation.ConstraintViolationException;
@@ -49,8 +50,7 @@ public class JwtStandardApplicationServiceImpl extends AbstractJwtApplicationSer
 
     Optional<AppEntity> optional = appRepository.findById(appId);
     if (optional.isEmpty()) {
-      AuditContext.setContent(
-          "Failed to save configuration: application [" + appId + "] does not exist");
+      AuditContext.setContent(Messages.get("log.application.config.save_failed", appId));
       log.error(AuditContext.getContent());
       throw new AppNotExistException();
     }
@@ -61,8 +61,7 @@ public class JwtStandardApplicationServiceImpl extends AbstractJwtApplicationSer
 
     Optional<AppJwtConfigEntity> jwt = appJwtConfigRepository.findByAppId(appId);
     if (jwt.isEmpty()) {
-      AuditContext.setContent(
-          "Failed to save configuration: application [" + appId + "] does not exist");
+      AuditContext.setContent(Messages.get("log.application.config.save_failed", appId));
       log.error(AuditContext.getContent());
       throw new AppNotExistException();
     }

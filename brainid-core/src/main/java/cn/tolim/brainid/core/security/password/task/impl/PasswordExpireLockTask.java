@@ -9,6 +9,7 @@ import cn.tolim.brainid.communal.enums.UserStatus;
 import cn.tolim.brainid.communal.repository.account.UserRepository;
 import cn.tolim.brainid.communal.repository.setting.SettingRepository;
 import cn.tolim.brainid.core.security.password.task.PasswordExpireTask;
+import cn.tolim.brainid.support.i18n.Messages;
 import cn.tolim.brainid.support.trace.Trace;
 import com.google.common.collect.Lists;
 import java.time.LocalDateTime;
@@ -29,7 +30,7 @@ public class PasswordExpireLockTask implements PasswordExpireTask {
   @Scheduled(cron = "0 0 0 * * ?")
   @Override
   public void execute() {
-    logger.info("Password expiration lock task started");
+    logger.info(Messages.get("log.core.task.password_expire_lock.started"));
 
     List<UserEntity> list =
         userRepository.findAllByStatusIn(
@@ -42,12 +43,13 @@ public class PasswordExpireLockTask implements PasswordExpireTask {
       if (user.getLastUpdatePasswordTime().plusDays(expireDays).isBefore(LocalDateTime.now())) {
         user.setStatus(UserStatus.PASSWORD_EXPIRED_LOCKED);
         userRepository.save(user);
-        logger.info("Locked user with expired password {}", user.getUsername());
+        logger.info(
+            Messages.get("log.core.task.password_expire_lock.locked", user.getUsername()));
         iterator.remove();
       }
       iterator = list.iterator();
     }
-    logger.info("Password expiration lock task finished");
+    logger.info(Messages.get("log.core.task.password_expire_lock.finished"));
   }
 
   private Integer getExpireDays() {

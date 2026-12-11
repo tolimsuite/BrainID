@@ -11,6 +11,7 @@ import cn.tolim.brainid.audit.repository.result.AuthnQuantityResult;
 import cn.tolim.brainid.audit.service.converter.AuditDataConverter;
 import cn.tolim.brainid.communal.entity.account.UserEntity;
 import cn.tolim.brainid.communal.repository.account.UserRepository;
+import cn.tolim.brainid.support.i18n.Messages;
 import cn.tolim.brainid.support.repository.page.domain.Page;
 import cn.tolim.brainid.support.repository.page.domain.PageModel;
 import cn.tolim.brainid.support.security.userdetails.UserDetails;
@@ -152,7 +153,7 @@ public class ElasticsearchAuditSearchService implements AuditSearchService {
 
   private static Map<String, Aggregate> aggregations(SearchHits<AuditDocument> hits) {
     if (!(hits.getAggregations() instanceof ElasticsearchAggregations aggregations)) {
-      throw new IllegalStateException("Audit aggregation results are missing");
+      throw new IllegalStateException(Messages.get("error.audit.aggregation_results_missing"));
     }
     return aggregations.aggregationsAsMap().entrySet().stream()
         .collect(
@@ -163,7 +164,7 @@ public class ElasticsearchAuditSearchService implements AuditSearchService {
   private static Aggregate requiredAggregation(Map<String, Aggregate> aggregations, String name) {
     Aggregate aggregate = aggregations.get(name);
     if (aggregate == null) {
-      throw new IllegalStateException("Audit aggregation [" + name + "] is missing");
+      throw new IllegalStateException(Messages.get("error.audit.aggregation_missing", name));
     }
     return aggregate;
   }

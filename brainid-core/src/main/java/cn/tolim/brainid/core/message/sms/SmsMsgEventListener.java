@@ -7,6 +7,7 @@ import cn.tolim.brainid.communal.message.sms.SendSmsRequest;
 import cn.tolim.brainid.communal.message.sms.SmsProviderSend;
 import cn.tolim.brainid.communal.message.sms.SmsResponse;
 import cn.tolim.brainid.communal.repository.message.SmsSendRecordRepository;
+import cn.tolim.brainid.support.i18n.Messages;
 import cn.tolim.brainid.support.util.JsonUtils;
 import java.time.LocalDateTime;
 import java.util.Objects;
@@ -46,7 +47,7 @@ public class SmsMsgEventListener implements ApplicationListener<SmsMsgEvent> {
 
       SmsResponse response = smsProviderSend.send(smsParam);
       if (Objects.isNull(response)) {
-        logger.error("SMS provider returned no response for type {}", event.getType());
+        logger.error(Messages.get("log.core.sms.no_response", event.getType()));
         return;
       }
       SmsSendRecordEntity record =
@@ -61,11 +62,12 @@ public class SmsMsgEventListener implements ApplicationListener<SmsMsgEvent> {
               .setPhone(smsParam.getPhone());
       record.setRemark(JsonUtils.writeValueAsString(response));
       if (!response.getSuccess()) {
-        logger.error("SMS send failed for type {} via {}", event.getType(), response.getProvider());
+        logger.error(
+            Messages.get("log.core.sms.send_failed", event.getType(), response.getProvider()));
       }
       smsSendRecordRepository.save(record);
     } catch (Exception e) {
-      logger.error("Failed to send SMS for type {}", event.getType(), e);
+      logger.error(Messages.get("log.core.sms.send_exception", event.getType()), e);
       throw new SmsMessageSendException(e);
     }
   }

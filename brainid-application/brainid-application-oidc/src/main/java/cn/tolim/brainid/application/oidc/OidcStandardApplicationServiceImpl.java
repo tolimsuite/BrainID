@@ -18,6 +18,7 @@ import cn.tolim.brainid.communal.enums.app.AppType;
 import cn.tolim.brainid.communal.enums.app.AuthorizationType;
 import cn.tolim.brainid.communal.repository.app.*;
 import cn.tolim.brainid.support.exception.BrainIdException;
+import cn.tolim.brainid.support.i18n.Messages;
 import cn.tolim.brainid.support.util.BeanUtils;
 import cn.tolim.brainid.support.validation.ValidationHelp;
 import com.google.common.collect.Sets;
@@ -115,8 +116,7 @@ public class OidcStandardApplicationServiceImpl extends AbstractOidcApplicationS
 
     Optional<AppEntity> optional = appRepository.findById(appId);
     if (optional.isEmpty()) {
-      AuditContext.setContent(
-          "Failed to save configuration: application [" + appId + "] does not exist");
+      AuditContext.setContent(Messages.get("log.application.config.save_failed", appId));
       logger.error(AuditContext.getContent());
       throw new AppNotExistException();
     }
@@ -127,8 +127,7 @@ public class OidcStandardApplicationServiceImpl extends AbstractOidcApplicationS
 
     Optional<AppOidcConfigEntity> oidc = appOidcConfigRepository.findByAppId(appId);
     if (oidc.isEmpty()) {
-      AuditContext.setContent(
-          "Failed to save configuration: application [" + appId + "] does not exist");
+      AuditContext.setContent(Messages.get("log.application.config.save_failed", appId));
       logger.error(AuditContext.getContent());
       throw new AppNotExistException();
     }
