@@ -14,7 +14,7 @@ public class UserUpdateParam implements Serializable {
   @Serial private static final long serialVersionUID = -6616249172773611157L;
 
   @Schema(description = "User ID")
-  @NotBlank(message = "User ID must not be null")
+  @NotBlank(message = "{validation.open_api.user_id.required}")
   private String id;
 
   @Schema(description = "Email")
@@ -27,7 +27,7 @@ public class UserUpdateParam implements Serializable {
   private String avatar;
 
   @Schema(description = "Full name")
-  @NotBlank(message = "Full name must not be blank")
+  @NotBlank(message = "{validation.open_api.full_name.required}")
   private String fullName;
 
   @Schema(description = "Nickname")

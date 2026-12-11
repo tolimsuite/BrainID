@@ -11,6 +11,7 @@ import cn.tolim.brainid.audit.event.type.EventType;
 import cn.tolim.brainid.core.security.session.ClusterSessionRegistryImpl;
 import cn.tolim.brainid.core.security.session.Session;
 import cn.tolim.brainid.support.geo.GeoLocation;
+import cn.tolim.brainid.support.i18n.Messages;
 import cn.tolim.brainid.support.result.ApiRestResult;
 import cn.tolim.brainid.support.security.util.SecurityUtils;
 import cn.tolim.brainid.support.util.HttpResponseUtils;
@@ -76,7 +77,9 @@ public class SessionManageEndpoint {
     String sessionIds = req.getParameter("sessionIds");
     if (!StringUtils.isNoneBlank(sessionIds)) {
       HttpResponseUtils.flushResponseJson(
-          resp, HttpStatus.OK.value(), ApiRestResult.err("Session ID is required"));
+          resp,
+          HttpStatus.OK.value(),
+          ApiRestResult.err(Messages.get("error.portal.session.id_required")));
     }
     String[] ids = sessionIds.split(",");
     Arrays.stream(ids)

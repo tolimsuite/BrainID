@@ -6,6 +6,7 @@ import cn.tolim.brainid.authentication.core.client.RegisteredIdentityProviderCli
 import cn.tolim.brainid.communal.entity.authn.IdentityProviderEntity;
 import cn.tolim.brainid.communal.repository.authentication.IdentityProviderRepository;
 import cn.tolim.brainid.support.exception.BrainIdException;
+import cn.tolim.brainid.support.i18n.Messages;
 import com.fasterxml.jackson.annotation.JsonTypeInfo;
 import java.util.Optional;
 import org.springframework.stereotype.Component;
@@ -49,7 +50,7 @@ public class RegisteredIdentityProviderClientRepositoryImpl
               .build();
       return Optional.of(client);
     } catch (JacksonException e) {
-      throw new BrainIdException("Failed to parse identity provider configuration", e);
+      throw new BrainIdException(Messages.get("error.portal.idp.config_parse_failed"), e);
     }
   }
 

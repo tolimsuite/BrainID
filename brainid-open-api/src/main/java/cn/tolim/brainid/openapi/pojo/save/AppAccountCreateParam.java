@@ -10,15 +10,15 @@ import lombok.Data;
 public class AppAccountCreateParam {
 
   @Schema(description = "Application ID")
-  @NotNull(message = "Application ID must not be null")
+  @NotNull(message = "{validation.open_api.application_id.required}")
   private String appId;
 
   @Schema(description = "User ID")
-  @NotNull(message = "User ID must not be null")
+  @NotNull(message = "{validation.open_api.user_id.required}")
   private String userId;
 
   @Schema(description = "Account name")
-  @NotBlank(message = "Account name must not be blank")
+  @NotBlank(message = "{validation.open_api.account.required}")
   private String account;
 
   @Schema(description = "Default")

@@ -1,45 +1,47 @@
 package cn.tolim.brainid.openapi.constant;
 
 import cn.tolim.brainid.support.enums.BaseEnum;
+import cn.tolim.brainid.support.i18n.Messages;
 
 public enum OpenApiStatus implements BaseEnum {
-  SUCCESS("0", "success"),
+  SUCCESS("0", "error.open_api.success"),
 
-  INVALID_PARAMETER("10001", "invalid parameter"),
+  INVALID_PARAMETER("10001", "error.open_api.invalid_parameter"),
 
-  INTERNAL_SERVER_ERROR("10002", "internal server error"),
+  INTERNAL_SERVER_ERROR("10002", "error.open_api.internal_server_error"),
 
-  INVALID_CLIENT_ID_OR_SECRET("10003", "invalid client_id or client_secret"),
+  INVALID_CLIENT_ID_OR_SECRET("10003", "error.open_api.invalid_client_id_or_secret"),
 
-  CLIENT_UNAUTHORIZED("10004", "client unauthorized"),
+  CLIENT_UNAUTHORIZED("10004", "error.open_api.client_unauthorized"),
 
-  INVALID_ACCESS_TOKEN("10005", "invalid access_token"),
+  INVALID_ACCESS_TOKEN("10005", "error.open_api.invalid_access_token"),
 
-  USER_NOT_EXIST("20001", "user is not exist"),
+  USER_NOT_EXIST("20001", "error.open_api.user_not_exist"),
 
-  DEPARTMENT_NOT_EXIST("20002", "department is not exist"),
+  DEPARTMENT_NOT_EXIST("20002", "error.open_api.department_not_exist"),
 
-  DEPARTMENT_HAS_SUB_DEPARTMENT("20004", "department has sub department, cannot delete"),
+  DEPARTMENT_HAS_SUB_DEPARTMENT("20004", "error.open_api.department_has_sub_department"),
 
-  DEPARTMENT_HAS_USER("20005", "department has active members, cannot delete"),
+  DEPARTMENT_HAS_USER("20005", "error.open_api.department_has_user"),
 
-  MOBILE_NOT_VALID("20006", "mobile is not valid"),
+  MOBILE_NOT_VALID("20006", "error.open_api.mobile_not_valid"),
 
-  NO_MOBILE_OR_EMAIL("20007", "fill in at least one mobile or email"),
+  NO_MOBILE_OR_EMAIL("20007", "error.open_api.no_mobile_or_email"),
 
-  MOBILE_ALREADY_EXIST("20008", "mobile is already exist"),
+  MOBILE_ALREADY_EXIST("20008", "error.open_api.mobile_already_exist"),
 
-  EMAIL_ALREADY_EXIST("20009", "email is already exist"),
+  EMAIL_ALREADY_EXIST("20009", "error.open_api.email_already_exist"),
 
-  USERNAME_ALREADY_EXIST("20010", "username is already exist"),
+  USERNAME_ALREADY_EXIST("20010", "error.open_api.username_already_exist"),
   ;
 
   private final String code;
-  private final String msg;
 
-  OpenApiStatus(String code, String msg) {
+  private final String messageKey;
+
+  OpenApiStatus(String code, String messageKey) {
     this.code = code;
-    this.msg = msg;
+    this.messageKey = messageKey;
   }
 
   @Override
@@ -49,6 +51,6 @@ public enum OpenApiStatus implements BaseEnum {
 
   @Override
   public String getDesc() {
-    return msg;
+    return Messages.get(messageKey);
   }
 }

@@ -7,6 +7,7 @@ import cn.tolim.brainid.communal.entity.account.UserEntity;
 import cn.tolim.brainid.communal.repository.account.UserRepository;
 import cn.tolim.brainid.portal.service.UserService;
 import cn.tolim.brainid.support.exception.BrainIdException;
+import cn.tolim.brainid.support.i18n.Messages;
 import cn.tolim.brainid.support.security.password.exception.PasswordInvalidException;
 import cn.tolim.brainid.support.security.userdetails.UserDetails;
 import java.time.LocalDateTime;
@@ -28,22 +29,23 @@ public class UserDetailsServiceImpl implements UserDetailsService {
         userService
             .findByUsernameOrPhoneOrEmail(username)
             .orElseThrow(() -> {
-              logger.info("No account found for the supplied login identifier");
-              return new UsernameNotFoundException("Invalid username or password");
+              logger.info(Messages.get("log.portal.userdetail.account_not_found"));
+              return new UsernameNotFoundException(
+                  Messages.get("error.portal.userdetail.invalid_credentials"));
             });
     if (user.isLocked()) {
-      logger.info("User ID [{}] is locked", user.getId());
+      logger.info(Messages.get("log.portal.userdetail.user_locked", user.getId()));
     }
     if (user.isDisabled()) {
-      logger.info("User ID [{}] is disabled", user.getId());
+      logger.info(Messages.get("log.portal.userdetail.user_disabled", user.getId()));
     }
     return userService.getUserDetails(user);
   }
 
   public void forceResetUserPassword(UserEntity user, String password) {
     if (passwordEncoder.matches(password, user.getPassword())) {
-      logger.error("User ID [{}] attempted to reuse the current password", user.getId());
-      throw new PasswordInvalidException("The new password must differ from the current password");
+      logger.error(Messages.get("log.portal.userdetail.password_reuse", user.getId()));
+      throw new PasswordInvalidException(Messages.get("error.portal.password.same_as_current"));
     }
     user.setPassword(passwordEncoder.encode(password));
     user.setLastUpdatePasswordTime(LocalDateTime.now());
@@ -60,8 +62,8 @@ public class UserDetailsServiceImpl implements UserDetailsService {
   public void changePassword(String username, String oldPassword, String newPassword) {
     UserEntity user = findByUsername(username);
     if (!passwordEncoder.matches(oldPassword, user.getPassword())) {
-      logger.error("User ID [{}] supplied an invalid current password", user.getId());
-      throw new PasswordInvalidException("The current password is incorrect");
+      logger.error(Messages.get("log.portal.userdetail.invalid_current_password", user.getId()));
+      throw new PasswordInvalidException(Messages.get("error.portal.password.incorrect_current"));
     }
     forceResetUserPassword(user, newPassword);
   }
@@ -72,7 +74,7 @@ public class UserDetailsServiceImpl implements UserDetailsService {
         .orElseThrow(() -> {
           AuditContext.setContent("Password reset failed because the user does not exist");
           logger.warn(AuditContext.getContent());
-          return new BrainIdException("Operation failed");
+          return new BrainIdException(Messages.get("error.portal.userdetail.operation_failed"));
         });
   }
 
