@@ -109,6 +109,10 @@ These instructions apply to the entire repository.
   container; those middleware services are external.
 - TLS certificates for the three domains go in `deploy/certs/` as `fullchain.pem` and
   `privkey.pem`; set `BRAINID_HTTP_ONLY=true` only when an external proxy terminates TLS.
+- Each process derives its public base URL (`brainid.server.*-public-base-url`, used by OIDC
+  issuers, SSO callbacks, and email links) from its domain and the TLS mode in
+  `deploy/scripts/run-java.sh`; override `BRAINID_SERVER_[MGT|PORTAL|OPENAPI]PUBLICBASEURL`
+  in the environment when the external URL differs.
 - The initial administrator password is written to `/data/.brainid/secrets/initialAdminPassword`
   in the container; the default account is `parsonbyte`.
 
