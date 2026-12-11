@@ -86,6 +86,12 @@ These instructions apply to the entire repository.
   `packages/site-authentication/src/constants.ts` are only a fallback.
 - `@ahooksjs/use-url-state` only declares React 18 peers; the root `overrides` widens that peer
   edge to React 19. Do not remove the override or bypass installs with legacy peer resolution.
+- The root `overrides` also pin patched versions for transitive advisories reported by
+  Dependabot (for example the axios 0.27.x copy inside the Umi plugin chain, immer 8,
+  maplibre-gl 3, react-router 6.3, and tooling such as glob, minimatch, path-to-regexp,
+  esbuild, and terser). Keep them until the upstream packages raise their own floors.
+  `elliptic` has no patched release, and react-router advisories above 6.30.x require v7,
+  which the Umi webpack build cannot resolve; both are accepted upstream risks.
 - Approved web dependencies: `axios` and `qs` for the HTTP runtime; `react`, `react-dom`,
   `antd` 6, `@ant-design/pro-components`, `@ant-design/icons`, `@ant-design/charts`,
   `@ant-design/maps`, `echarts`, `ahooks`, `@ahooksjs/use-url-state`, `antd-style`,
