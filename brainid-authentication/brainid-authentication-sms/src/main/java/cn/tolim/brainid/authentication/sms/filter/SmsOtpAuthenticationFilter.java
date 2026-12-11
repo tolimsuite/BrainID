@@ -12,6 +12,7 @@ import cn.tolim.brainid.communal.enums.MessageNoticeChannel;
 import cn.tolim.brainid.communal.enums.SmsType;
 import cn.tolim.brainid.core.security.otp.OtpContextHelp;
 import cn.tolim.brainid.support.exception.InfoValidityFailException;
+import cn.tolim.brainid.support.i18n.Messages;
 import cn.tolim.brainid.support.result.ApiRestResult;
 import cn.tolim.brainid.support.util.HttpResponseUtils;
 import jakarta.servlet.http.HttpServletRequest;
@@ -56,7 +57,7 @@ public class SmsOtpAuthenticationFilter extends AbstractAuthenticationProcessing
     try {
       if (postOnly && !METHOD.equalsIgnoreCase(request.getMethod())) {
         throw new AuthenticationServiceException(
-            "Authentication method not supported: " + request.getMethod());
+            Messages.get("error.authentication.filter.method_not_supported", request.getMethod()));
       }
 
       String recipient = Objects.toString(obtainUsername(request), "").trim();
@@ -90,7 +91,7 @@ public class SmsOtpAuthenticationFilter extends AbstractAuthenticationProcessing
     Boolean checkOtp =
         otpContextHelp.checkOtp(SmsType.LOGIN.getCode(), MessageNoticeChannel.SMS, recipient, code);
     if (!checkOtp) {
-      logger.warn("SMS OTP authentication failed");
+      logger.warn(Messages.get("log.authentication.sms.otp_failed"));
       throw new InfoValidityFailException(EX000102.getMessage());
     }
     return IdentityProviderType.SMS;

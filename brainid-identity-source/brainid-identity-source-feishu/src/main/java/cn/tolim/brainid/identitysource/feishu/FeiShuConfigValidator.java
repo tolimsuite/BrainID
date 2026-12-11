@@ -7,6 +7,7 @@ import cn.tolim.brainid.identitysource.core.exception.ApiCallException;
 import cn.tolim.brainid.identitysource.core.exception.InvalidClientConfigException;
 import cn.tolim.brainid.identitysource.feishu.domain.request.GetAccessTokenRequest;
 import cn.tolim.brainid.identitysource.feishu.domain.response.GetAccessTokenResponse;
+import cn.tolim.brainid.support.i18n.Messages;
 import cn.tolim.brainid.support.validation.ValidationHelp;
 import jakarta.validation.ConstraintViolationException;
 import lombok.extern.slf4j.Slf4j;
@@ -24,7 +25,9 @@ public class FeiShuConfigValidator implements IdentitySourceConfigValidator<FeiS
       ValidationHelp.ValidationResult<FeiShuConfig> validationResult =
           ValidationHelp.validateEntity(config);
       if (validationResult.isHasErrors()) {
-        log.error("Feishu configuration validation failed: {}", validationResult.getMessage());
+        log.error(
+            Messages.get(
+                "log.identity_source.feishu.validation_failed", validationResult.getMessage()));
         throw new ConstraintViolationException(validationResult.getConstraintViolations());
       }
 
@@ -36,7 +39,7 @@ public class FeiShuConfigValidator implements IdentitySourceConfigValidator<FeiS
       }
       return true;
     } catch (Exception exception) {
-      log.error("Feishu identity source configuration validation failed", exception);
+      log.error(Messages.get("log.identity_source.feishu.validation_error"), exception);
       throw new ApiCallException(exception.getMessage());
     }
   }

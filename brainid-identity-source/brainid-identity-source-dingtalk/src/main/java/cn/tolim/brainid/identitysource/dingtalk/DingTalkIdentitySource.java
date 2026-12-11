@@ -10,6 +10,7 @@ import cn.tolim.brainid.identitysource.core.processor.IdentitySourceSyncUserPost
 import cn.tolim.brainid.identitysource.core.processor.modal.IdentitySourceEventProcessData;
 import cn.tolim.brainid.identitysource.dingtalk.enums.DingTalkEventType;
 import cn.tolim.brainid.identitysource.dingtalk.util.DingTalkEventCryptoUtils;
+import cn.tolim.brainid.support.i18n.Messages;
 import cn.tolim.brainid.support.util.JsonUtils;
 import com.fasterxml.jackson.annotation.JsonAlias;
 import jakarta.servlet.http.HttpServletRequest;
@@ -48,9 +49,9 @@ public class DingTalkIdentitySource extends AbstractDefaultIdentitySource<DingTa
         return null;
       }
       String encrypt = encryptNode.asString();
-      log.info("DingTalk identity source [{}] event callback received", getId());
+      log.info(Messages.get("log.identity_source.dingtalk.event_received", getId()));
       Object result = eventCallBack(eventTime, params, encrypt);
-      log.debug("DingTalk identity source [{}] event callback completed", getId());
+      log.debug(Messages.get("log.identity_source.dingtalk.event_completed", getId()));
       return result;
     }
     return null;
@@ -71,9 +72,10 @@ public class DingTalkIdentitySource extends AbstractDefaultIdentitySource<DingTa
       DingTalkEventRequest callbackRequest =
           mapper.readValue(decrypted, DingTalkEventRequest.class);
       log.info(
-          "Processing DingTalk identity source [{}] event [{}]",
-          getId(),
-          callbackRequest.getEventType().getName());
+          Messages.get(
+              "log.identity_source.dingtalk.processing_event",
+              getId(),
+              callbackRequest.getEventType().getName()));
 
       IdentitySourceEventReceiveType eventType = null;
       List<?> param = new ArrayList<>();
@@ -108,7 +110,9 @@ public class DingTalkIdentitySource extends AbstractDefaultIdentitySource<DingTa
         }
         default ->
             throw new IllegalArgumentException(
-                "Unsupported DingTalk event: " + callbackRequest.getEventType());
+                Messages.get(
+                    "error.identity_source.dingtalk.unsupported_event",
+                    callbackRequest.getEventType()));
       }
       if (eventType != null) {
         IdentitySourceEventProcessData<?> data =
@@ -118,7 +122,7 @@ public class DingTalkIdentitySource extends AbstractDefaultIdentitySource<DingTa
       }
       return cryptoUtils.getEncryptedMap(SUCCESS);
     } catch (Exception e) {
-      log.error("DingTalk identity source [{}] event callback failed", getId(), e);
+      log.error(Messages.get("log.identity_source.dingtalk.event_failed", getId()), e);
     }
     return Collections.emptyMap();
   }

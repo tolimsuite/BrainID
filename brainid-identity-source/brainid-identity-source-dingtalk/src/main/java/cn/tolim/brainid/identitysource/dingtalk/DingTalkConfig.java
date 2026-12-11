@@ -15,11 +15,11 @@ public class DingTalkConfig extends IdentitySourceConfig {
 
   private String corpId;
 
-  @NotEmpty(message = "AppKey is required")
+  @NotEmpty(message = "{validation.identity_source.dingtalk_config.app_key.required}")
   private String appKey;
 
   @JsonPropertyEncrypt
-  @NotEmpty(message = "AppSecret is required")
+  @NotEmpty(message = "{validation.identity_source.config.app_secret.required}")
   private String appSecret;
 
   @JsonPropertyEncrypt private String aesKey;

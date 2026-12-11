@@ -9,6 +9,7 @@ import cn.tolim.brainid.identitysource.core.domain.UserDetail;
 import cn.tolim.brainid.identitysource.core.exception.ApiCallException;
 import cn.tolim.brainid.identitysource.dingtalk.DingTalkConfig;
 import cn.tolim.brainid.identitysource.dingtalk.DingTalkConstants;
+import cn.tolim.brainid.support.i18n.Messages;
 import com.dingtalk.api.DefaultDingTalkClient;
 import com.dingtalk.api.request.OapiV2DepartmentGetRequest;
 import com.dingtalk.api.request.OapiV2DepartmentListsubRequest;
@@ -38,7 +39,7 @@ public class DingTalkClient extends AbstractDingTalkClient implements IdentitySo
       OapiV2DepartmentGetRequest req = new OapiV2DepartmentGetRequest();
       req.setDeptId(Long.valueOf(id));
       req.setLanguage(DingTalkConstants.ZH_CN);
-      log.debug("Fetching DingTalk department {}", id);
+      log.debug(Messages.get("log.identity_source.dingtalk.fetch_dept", id));
       OapiV2DepartmentGetResponse execute = client.execute(req, getAccessToken());
 
       if (execute.isSuccess()) {
@@ -50,10 +51,12 @@ public class DingTalkClient extends AbstractDingTalkClient implements IdentitySo
         dept.setOrder(result.getOrder());
         return dept;
       }
-      log.error("Failed to fetch DingTalk department {}: {}", id, execute.getErrmsg());
+      log.error(
+          Messages.get(
+              "log.identity_source.dingtalk.fetch_dept_failed", id, execute.getErrmsg()));
       throw new ApiCallException(execute.getErrmsg());
     } catch (ApiException e) {
-      log.error("Failed to fetch DingTalk department {}", id, e);
+      log.error(Messages.get("log.identity_source.dingtalk.fetch_dept_error", id), e);
       throw new ApiCallException(e.getErrMsg());
     }
   }
@@ -80,7 +83,7 @@ public class DingTalkClient extends AbstractDingTalkClient implements IdentitySo
       OapiV2DepartmentListsubRequest req = new OapiV2DepartmentListsubRequest();
       req.setDeptId(Long.valueOf(deptId));
       req.setLanguage(DingTalkConstants.ZH_CN);
-      log.debug("Fetching DingTalk sub-departments for {}", deptId);
+      log.debug(Messages.get("log.identity_source.dingtalk.fetch_sub_depts", deptId));
       OapiV2DepartmentListsubResponse execute = client.execute(req, getAccessToken());
 
       if (execute.isSuccess()) {
@@ -93,10 +96,12 @@ public class DingTalkClient extends AbstractDingTalkClient implements IdentitySo
         }
         return list;
       }
-      log.error("Failed to fetch DingTalk sub-departments for {}: {}", deptId, execute.getErrmsg());
+      log.error(
+          Messages.get(
+              "log.identity_source.dingtalk.fetch_sub_depts_failed", deptId, execute.getErrmsg()));
       throw new ApiCallException(execute.getErrmsg());
     } catch (ApiException e) {
-      log.error("Failed to fetch DingTalk departments for {}", deptId, e);
+      log.error(Messages.get("log.identity_source.dingtalk.fetch_depts_error", deptId), e);
       throw new ApiCallException(e.getErrMsg());
     }
   }
@@ -106,7 +111,7 @@ public class DingTalkClient extends AbstractDingTalkClient implements IdentitySo
     try {
       OapiV2UserGetRequest req = new OapiV2UserGetRequest();
       req.setUserid(id);
-      log.debug("Fetching DingTalk user {}", id);
+      log.debug(Messages.get("log.identity_source.dingtalk.fetch_user", id));
       com.dingtalk.api.DingTalkClient client =
           new DefaultDingTalkClient(DingTalkConstants.GET_USER);
       OapiV2UserGetResponse execute = client.execute(req, getAccessToken());
@@ -124,10 +129,12 @@ public class DingTalkClient extends AbstractDingTalkClient implements IdentitySo
             result.getMobile(),
             result.getStateCode());
       }
-      log.error("Failed to fetch DingTalk user {}: {}", id, execute.getErrmsg());
+      log.error(
+          Messages.get(
+              "log.identity_source.dingtalk.fetch_user_failed", id, execute.getErrmsg()));
       throw new ApiCallException(execute.getErrmsg());
     } catch (ApiException e) {
-      log.error("Failed to fetch DingTalk user {}", id, e);
+      log.error(Messages.get("log.identity_source.dingtalk.fetch_user_error", id), e);
       throw new ApiCallException(e.getErrMsg());
     }
   }
@@ -158,7 +165,9 @@ public class DingTalkClient extends AbstractDingTalkClient implements IdentitySo
   private List<User> getUserList(OapiV2UserListRequest request) {
     List<User> list = new ArrayList<>();
     try {
-      log.debug("Fetching DingTalk users for department {}", request.getDeptId());
+      log.debug(
+          Messages.get(
+              "log.identity_source.dingtalk.fetch_users", request.getDeptId()));
       com.dingtalk.api.DingTalkClient client =
           new DefaultDingTalkClient(DingTalkConstants.USER_LIST);
       OapiV2UserListResponse execute = client.execute(request, getAccessToken());
@@ -188,12 +197,14 @@ public class DingTalkClient extends AbstractDingTalkClient implements IdentitySo
         return list;
       }
       log.error(
-          "Failed to fetch DingTalk users for department {}: {}",
-          request.getDeptId(),
-          execute.getErrmsg());
+          Messages.get(
+              "log.identity_source.dingtalk.fetch_users_failed",
+              request.getDeptId(),
+              execute.getErrmsg()));
       throw new ApiCallException(execute.getErrmsg());
     } catch (ApiException e) {
-      log.error("Failed to fetch DingTalk users for department {}", request.getDeptId(), e);
+      log.error(
+          Messages.get("log.identity_source.dingtalk.fetch_users_error", request.getDeptId()), e);
       throw new ApiCallException(e.getErrMsg());
     }
   }

@@ -13,6 +13,7 @@ import cn.tolim.brainid.authentication.core.client.RegisteredIdentityProviderCli
 import cn.tolim.brainid.authentication.core.filter.AbstractIdentityProviderAuthenticationProcessingFilter;
 import cn.tolim.brainid.authentication.dingtalk.DingTalkIdentityProviderOAuth2Config;
 import cn.tolim.brainid.core.context.ContextService;
+import cn.tolim.brainid.support.i18n.Messages;
 import cn.tolim.brainid.support.util.HttpUrlUtils;
 import com.aliyun.dingtalkcontact_1_0.models.GetUserHeaders;
 import com.aliyun.dingtalkcontact_1_0.models.GetUserResponse;
@@ -74,16 +75,16 @@ public class DingtalkOAuth2AuthenticationFilter
     String providerCode = variables.get(PROVIDER_CODE);
     String code = request.getParameter(AUTH_CODE);
     if (StringUtils.isEmpty(code)) {
-      logger.error("DingTalk login failed because the authCode parameter is missing");
+      logger.error(Messages.get("log.authentication.dingtalk.login_missing_code"));
       throw oauth2Error(INVALID_CODE_PARAMETER_ERROR_CODE);
     }
     String state = request.getParameter(OAuth2ParameterNames.STATE);
     if (StringUtils.isEmpty(state)) {
-      logger.error("DingTalk login failed because the state parameter is missing");
+      logger.error(Messages.get("log.authentication.dingtalk.login_missing_state"));
       throw oauth2Error(INVALID_STATE_PARAMETER_ERROR_CODE);
     }
     if (!authorizationRequest.getState().equals(state)) {
-      logger.error("DingTalk login failed because the state parameter does not match");
+      logger.error(Messages.get("log.authentication.dingtalk.login_state_mismatch"));
       throw oauth2Error(INVALID_STATE_PARAMETER_ERROR_CODE);
     }
     RegisteredIdentityProviderClient<DingTalkIdentityProviderOAuth2Config> provider =
@@ -91,13 +92,13 @@ public class DingtalkOAuth2AuthenticationFilter
     String providerId = String.valueOf(provider.getId());
     DingTalkIdentityProviderOAuth2Config config = provider.getConfig();
     if (Objects.isNull(config)) {
-      logger.error("DingTalk login failed because the identity provider configuration is missing");
+      logger.error(Messages.get("log.authentication.dingtalk.login_missing_config"));
       throw oauth2Error(INVALID_IDP_CONFIG);
     }
     String accessToken = getToken(code, config);
     GetUserResponseBody body = getUserInfo(accessToken);
     if (StringUtils.isBlank(body.getOpenId())) {
-      logger.error("DingTalk login failed because the user information has no openId");
+      logger.error(Messages.get("log.authentication.dingtalk.login_missing_open_id"));
       throw oauth2Error(GET_USERINFO_ERROR_CODE);
     }
     IdentityProviderUserDetails identityProviderUserDetails =
@@ -130,7 +131,7 @@ public class DingtalkOAuth2AuthenticationFilter
       GetUserTokenResponseBody body = response == null ? null : response.getBody();
       String accessToken = body == null ? null : body.getAccessToken();
       if (StringUtils.isBlank(accessToken)) {
-        logger.error("DingTalk login failed because no access token was returned");
+        logger.error(Messages.get("log.authentication.dingtalk.login_missing_access_token"));
         throw oauth2Error(GET_USERINFO_ERROR_CODE);
       }
       return accessToken;
@@ -138,7 +139,9 @@ public class DingtalkOAuth2AuthenticationFilter
       throw exception;
     } catch (Exception exception) {
       logger.error(
-          "Failed to obtain the DingTalk user token: {}", exception.getClass().getSimpleName());
+          Messages.get(
+              "log.authentication.dingtalk.user_token_failed",
+              exception.getClass().getSimpleName()));
       throw oauth2Error(GET_USERINFO_ERROR_CODE);
     }
   }
@@ -153,7 +156,7 @@ public class DingtalkOAuth2AuthenticationFilter
       GetUserResponse response = client.getUserWithOptions("me", headers, new RuntimeOptions());
       GetUserResponseBody body = response == null ? null : response.getBody();
       if (body == null) {
-        logger.error("DingTalk login failed because the user information response is empty");
+        logger.error(Messages.get("log.authentication.dingtalk.login_empty_user_info"));
         throw oauth2Error(GET_USERINFO_ERROR_CODE);
       }
       return body;
@@ -161,7 +164,9 @@ public class DingtalkOAuth2AuthenticationFilter
       throw exception;
     } catch (Exception exception) {
       logger.error(
-          "Failed to obtain DingTalk user information: {}", exception.getClass().getSimpleName());
+          Messages.get(
+              "log.authentication.dingtalk.user_info_failed",
+              exception.getClass().getSimpleName()));
       throw oauth2Error(GET_USERINFO_ERROR_CODE);
     }
   }

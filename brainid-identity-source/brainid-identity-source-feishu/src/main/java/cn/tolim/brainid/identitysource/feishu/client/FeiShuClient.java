@@ -19,6 +19,7 @@ import cn.tolim.brainid.identitysource.feishu.domain.response.GetDepartmentRespo
 import cn.tolim.brainid.identitysource.feishu.domain.response.GetDetailsResponse;
 import cn.tolim.brainid.identitysource.feishu.domain.response.GetListResponse;
 import cn.tolim.brainid.identitysource.feishu.domain.response.GetUserResponse;
+import cn.tolim.brainid.support.i18n.Messages;
 import cn.tolim.brainid.support.util.JsonUtils;
 import com.google.i18n.phonenumbers.NumberParseException;
 import com.google.i18n.phonenumbers.PhoneNumberUtil;
@@ -66,7 +67,8 @@ public class FeiShuClient extends AbstractFeiShuClient implements IdentitySource
       user.setPhone(String.valueOf(phoneNumber.getNationalNumber()));
       user.setPhoneAreaCode(String.valueOf(phoneNumber.getCountryCode()));
     } catch (NumberParseException e) {
-      throw new IllegalStateException("Failed to parse the Feishu phone number", e);
+      throw new IllegalStateException(
+          Messages.get("error.identity_source.feishu.parse_phone_failed"), e);
     }
     UserDetail userDetail = new UserDetail();
     userDetail.setName(name);
@@ -106,8 +108,11 @@ public class FeiShuClient extends AbstractFeiShuClient implements IdentitySource
       }
       return departmentList;
     }
-    log.error("Failed to obtain the Feishu department list: {}", response.getMsg());
-    throw new ApiCallException("Failed to obtain the Feishu department list: " + response.getMsg());
+    log.error(
+        Messages.get(
+            "log.identity_source.feishu.obtain_dept_list_failed", response.getMsg()));
+    throw new ApiCallException(
+        Messages.get("error.identity_source.feishu.obtain_dept_list_failed", response.getMsg()));
   }
 
   @Override
@@ -126,8 +131,9 @@ public class FeiShuClient extends AbstractFeiShuClient implements IdentitySource
       dept.setName(department.getName());
       return dept;
     }
-    log.error("Failed to obtain the Feishu department: {}", response.getMsg());
-    throw new ApiCallException("Failed to obtain the Feishu department: " + response.getMsg());
+    log.error(Messages.get("log.identity_source.feishu.obtain_dept_failed", response.getMsg()));
+    throw new ApiCallException(
+        Messages.get("error.identity_source.feishu.obtain_dept_failed", response.getMsg()));
   }
 
   @Override
@@ -163,8 +169,11 @@ public class FeiShuClient extends AbstractFeiShuClient implements IdentitySource
       }
       return userList;
     }
-    log.error("Failed to obtain the Feishu user list: {}", response.getMsg());
-    throw new ApiCallException("Failed to obtain the Feishu user list: " + response.getMsg());
+    log.error(
+        Messages.get(
+            "log.identity_source.feishu.obtain_user_list_failed", response.getMsg()));
+    throw new ApiCallException(
+        Messages.get("error.identity_source.feishu.obtain_user_list_failed", response.getMsg()));
   }
 
   @Override
@@ -189,8 +198,9 @@ public class FeiShuClient extends AbstractFeiShuClient implements IdentitySource
           user.getCountry(),
           user.getNickname());
     }
-    log.error("Failed to obtain the Feishu user: {}", response.getMsg());
-    throw new ApiCallException("Failed to obtain the Feishu user: " + response.getMsg());
+    log.error(Messages.get("log.identity_source.feishu.obtain_user_failed", response.getMsg()));
+    throw new ApiCallException(
+        Messages.get("error.identity_source.feishu.obtain_user_failed", response.getMsg()));
   }
 
   @Override

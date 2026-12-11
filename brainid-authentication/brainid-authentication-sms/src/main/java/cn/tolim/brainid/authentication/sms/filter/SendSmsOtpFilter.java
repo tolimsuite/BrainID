@@ -9,6 +9,7 @@ import cn.tolim.brainid.communal.entity.account.UserEntity;
 import cn.tolim.brainid.communal.enums.SmsType;
 import cn.tolim.brainid.communal.repository.account.UserRepository;
 import cn.tolim.brainid.core.security.otp.OtpContextHelp;
+import cn.tolim.brainid.support.i18n.Messages;
 import cn.tolim.brainid.support.result.ApiRestResult;
 import cn.tolim.brainid.support.util.HttpResponseUtils;
 import cn.tolim.brainid.support.util.PhoneUtils;
@@ -58,7 +59,10 @@ public class SendSmsOtpFilter extends OncePerRequestFilter {
   public void sendOtp(HttpServletResponse response, String recipient) {
     if (!isPhoneValidate(recipient)) {
       HttpResponseUtils.flushResponseJson(
-          response, HttpStatus.OK.value(), ApiRestResult.err().message("Invalid phone number"));
+          response,
+          HttpStatus.OK.value(),
+          ApiRestResult.err()
+              .message(Messages.get("error.authentication.sms.invalid_phone_number")));
       return;
     }
     Optional<UserEntity> user = userRepository.findByPhone(PhoneUtils.getPhoneNumber(recipient));

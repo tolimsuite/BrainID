@@ -1,6 +1,7 @@
 package cn.tolim.brainid.authentication.core;
 
 import cn.tolim.brainid.support.enums.BaseEnum;
+import cn.tolim.brainid.support.i18n.Messages;
 import cn.tolim.brainid.support.web.converter.EnumConvert;
 import java.util.List;
 
@@ -46,6 +47,6 @@ public enum IdentityProviderCategory implements BaseEnum {
         return status;
       }
     }
-    throw new NullPointerException("No matching identity provider category");
+    throw new NullPointerException(Messages.get("error.authentication.idp.category_not_found"));
   }
 }

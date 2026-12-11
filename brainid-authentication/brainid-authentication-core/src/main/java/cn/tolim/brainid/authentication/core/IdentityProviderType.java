@@ -3,6 +3,7 @@ package cn.tolim.brainid.authentication.core;
 import static cn.tolim.brainid.communal.constant.AuthnConstants.AUTHN_PATH;
 import static cn.tolim.brainid.support.security.constant.SecurityConstants.LOGIN_PATH;
 
+import cn.tolim.brainid.support.i18n.Messages;
 import com.fasterxml.jackson.annotation.JsonIgnore;
 import org.springframework.util.Assert;
 
@@ -69,7 +70,7 @@ public final class IdentityProviderType {
     if (JWT.value().equals(type)) {
       return JWT;
     }
-    throw new IllegalArgumentException("Unknown identity provider type");
+    throw new IllegalArgumentException(Messages.get("error.authentication.idp.unknown_type"));
   }
 
   @Override

@@ -3,6 +3,7 @@ package cn.tolim.brainid.authentication.core;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
+import cn.tolim.brainid.support.i18n.Messages;
 import cn.tolim.brainid.support.security.constant.SecurityConstants;
 import org.junit.jupiter.api.Test;
 
@@ -30,6 +31,6 @@ class IdentityProviderTypeTest {
   void rejectsUnknownType() {
     assertThatThrownBy(() -> IdentityProviderType.getIdentityProviderType("unknown"))
         .isInstanceOf(IllegalArgumentException.class)
-        .hasMessage("Unknown identity provider type");
+        .hasMessage(Messages.get("error.authentication.idp.unknown_type"));
   }
 }

@@ -12,6 +12,7 @@ import cn.tolim.brainid.communal.enums.MessageNoticeChannel;
 import cn.tolim.brainid.communal.enums.SmsType;
 import cn.tolim.brainid.communal.repository.account.UserRepository;
 import cn.tolim.brainid.core.security.otp.OtpContextHelp;
+import cn.tolim.brainid.support.i18n.Messages;
 import cn.tolim.brainid.support.util.PhoneUtils;
 import java.util.Optional;
 import org.junit.jupiter.api.Test;
@@ -56,7 +57,8 @@ class SendSmsOtpFilterTest {
 
     filter.sendOtp(response, "12345");
 
-    assertThat(response.getContentAsString()).contains("Invalid phone number");
+    assertThat(response.getContentAsString())
+        .contains(Messages.get("error.authentication.sms.invalid_phone_number"));
     verifyNoInteractions(userRepository, otpContextHelp);
   }
 

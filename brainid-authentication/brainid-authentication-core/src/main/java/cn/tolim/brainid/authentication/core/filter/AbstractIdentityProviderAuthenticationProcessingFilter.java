@@ -14,6 +14,7 @@ import cn.tolim.brainid.authentication.core.exception.UserBindIdentityProviderEx
 import cn.tolim.brainid.communal.entity.account.UserEntity;
 import cn.tolim.brainid.communal.repository.account.UserRepository;
 import cn.tolim.brainid.support.context.ApplicationContextHelp;
+import cn.tolim.brainid.support.i18n.Messages;
 import cn.tolim.brainid.support.security.userdetails.UserDetails;
 import cn.tolim.brainid.support.security.util.SecurityUtils;
 import jakarta.servlet.http.HttpServletRequest;
@@ -49,11 +50,10 @@ public abstract class AbstractIdentityProviderAuthenticationProcessingFilter
     if (SecurityUtils.isAuthenticated()) {
       UserDetails currentUser = SecurityUtils.getCurrentUser();
       logger.debug(
-          "User ["
-              + currentUser.getUsername()
-              + "] is binding ["
-              + identityProviderUserDetails.getOpenId()
-              + "]");
+          Messages.get(
+              "log.authentication.idp_bind.user_binding",
+              currentUser.getUsername(),
+              identityProviderUserDetails.getOpenId()));
 
       identityProviderAuthenticationService.bindUserIdp(
           currentUser.getId(), identityProviderUserDetails);
@@ -65,11 +65,10 @@ public abstract class AbstractIdentityProviderAuthenticationProcessingFilter
     if (!identityProviderAuthenticationService.checkIdpUserIsExistBind(
         identityProviderUserDetails.getOpenId(), providerId)) {
       logger.debug(
-          "Identity provider ["
-              + providerId
-              + "] user ["
-              + identityProviderUserDetails.getOpenId()
-              + "] is not bound");
+          Messages.get(
+              "log.authentication.idp_bind.user_not_bound",
+              providerId,
+              identityProviderUserDetails.getOpenId()));
 
       UserRepository userRepository = ApplicationContextHelp.getBean(UserRepository.class);
       Optional<UserEntity> userOptional =
@@ -80,11 +79,10 @@ public abstract class AbstractIdentityProviderAuthenticationProcessingFilter
               String.valueOf(userOptional.get().getId()), identityProviderUserDetails);
         } catch (UserBindIdentityProviderException e) {
           logger.error(
-              "Failed to auto-bind identity provider ["
-                  + providerId
-                  + "] user ["
-                  + identityProviderUserDetails.getOpenId()
-                  + "]",
+              Messages.get(
+                  "log.authentication.idp_bind.auto_bind_failed",
+                  providerId,
+                  identityProviderUserDetails.getOpenId()),
               e);
           return getIdpNotBindAuthentication(request, identityProviderUserDetails);
         }
@@ -94,20 +92,18 @@ public abstract class AbstractIdentityProviderAuthenticationProcessingFilter
     }
 
     logger.debug(
-        "Identity provider ["
-            + providerId
-            + "] user ["
-            + identityProviderUserDetails.getOpenId()
-            + "] is bound");
+        Messages.get(
+            "log.authentication.idp_bind.user_bound",
+            providerId,
+            identityProviderUserDetails.getOpenId()));
 
     if (!identityProviderAuthenticationService.updateThirdPartyUser(
         identityProviderUserDetails, providerId)) {
       logger.error(
-          "Failed to update identity provider ["
-              + providerId
-              + "] user ["
-              + identityProviderUserDetails.getOpenId()
-              + "]");
+          Messages.get(
+              "log.authentication.idp_bind.update_user_failed",
+              providerId,
+              identityProviderUserDetails.getOpenId()));
     }
     session.setAttribute(BIND_REDIRECT, Boolean.TRUE);
     return authenticate(

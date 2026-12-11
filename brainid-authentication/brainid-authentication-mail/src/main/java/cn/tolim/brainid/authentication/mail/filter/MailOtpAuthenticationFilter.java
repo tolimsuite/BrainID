@@ -12,6 +12,7 @@ import cn.tolim.brainid.communal.enums.MailType;
 import cn.tolim.brainid.communal.enums.MessageNoticeChannel;
 import cn.tolim.brainid.core.security.otp.OtpContextHelp;
 import cn.tolim.brainid.support.exception.InfoValidityFailException;
+import cn.tolim.brainid.support.i18n.Messages;
 import cn.tolim.brainid.support.result.ApiRestResult;
 import cn.tolim.brainid.support.util.HttpResponseUtils;
 import jakarta.servlet.http.HttpServletRequest;
@@ -54,7 +55,7 @@ public class MailOtpAuthenticationFilter extends AbstractAuthenticationProcessin
     try {
       if (postOnly && !METHOD.equalsIgnoreCase(request.getMethod())) {
         throw new AuthenticationServiceException(
-            "Authentication method not supported: " + request.getMethod());
+            Messages.get("error.authentication.filter.method_not_supported", request.getMethod()));
       }
 
       String recipient = Objects.toString(obtainUsername(request), "").trim();
@@ -89,7 +90,7 @@ public class MailOtpAuthenticationFilter extends AbstractAuthenticationProcessin
         otpContextHelp.checkOtp(
             MailType.LOGIN.getCode(), MessageNoticeChannel.MAIL, recipient, code);
     if (!checkOtp) {
-      logger.warn("Email OTP authentication failed");
+      logger.warn(Messages.get("log.authentication.mail.otp_failed"));
       throw new InfoValidityFailException(EX000102.getMessage());
     }
     return IdentityProviderType.MAIL;

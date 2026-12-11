@@ -3,6 +3,7 @@ package cn.tolim.brainid.identitysource.dingtalk;
 import cn.tolim.brainid.identitysource.core.IdentitySourceConfigValidator;
 import cn.tolim.brainid.identitysource.core.exception.ApiCallException;
 import cn.tolim.brainid.identitysource.dingtalk.client.AbstractDingTalkClient;
+import cn.tolim.brainid.support.i18n.Messages;
 import cn.tolim.brainid.support.validation.ValidationHelp;
 import com.aliyun.dingtalkcontact_1_0.models.GetOrgAuthInfoHeaders;
 import com.aliyun.dingtalkcontact_1_0.models.GetOrgAuthInfoRequest;
@@ -27,7 +28,9 @@ public class DingTalkConfigValidator implements IdentitySourceConfigValidator<Di
       ValidationHelp.ValidationResult<DingTalkConfig> validationResult =
           ValidationHelp.validateEntity(config);
       if (validationResult.isHasErrors()) {
-        log.error("DingTalk configuration validation failed: {}", validationResult.getMessage());
+        log.error(
+            Messages.get(
+                "log.identity_source.dingtalk.validation_failed", validationResult.getMessage()));
         throw new ConstraintViolationException(validationResult.getConstraintViolations());
       }
 
@@ -53,9 +56,8 @@ public class DingTalkConfigValidator implements IdentitySourceConfigValidator<Di
           && !com.aliyun.teautil.Common.empty(err.message)) {
 
         log.error(
-            "DingTalk identity source configuration validation failed [code: {}, message: {}]",
-            err.getCode(),
-            err.getMessage());
+            Messages.get(
+                "log.identity_source.dingtalk.validation_error", err.getCode(), err.getMessage()));
         throw new ApiCallException(err.getMessage());
       }
     } catch (Exception exception) {
@@ -64,9 +66,8 @@ public class DingTalkConfigValidator implements IdentitySourceConfigValidator<Di
           && !com.aliyun.teautil.Common.empty(err.message)) {
 
         log.error(
-            "DingTalk identity source configuration validation failed [code: {}, message: {}]",
-            err.getCode(),
-            err.getMessage());
+            Messages.get(
+                "log.identity_source.dingtalk.validation_error", err.getCode(), err.getMessage()));
         throw new ApiCallException(err.getMessage());
       }
     }

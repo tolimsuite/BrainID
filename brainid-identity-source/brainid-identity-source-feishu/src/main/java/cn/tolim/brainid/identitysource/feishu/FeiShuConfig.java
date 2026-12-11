@@ -13,11 +13,11 @@ public class FeiShuConfig extends IdentitySourceConfig {
 
   @Serial private static final long serialVersionUID = -834514351515253275L;
 
-  @NotEmpty(message = "AppId is required")
+  @NotEmpty(message = "{validation.identity_source.feishu_config.app_id.required}")
   private String appId;
 
   @JsonPropertyEncrypt
-  @NotEmpty(message = "AppSecret is required")
+  @NotEmpty(message = "{validation.identity_source.config.app_secret.required}")
   private String appSecret;
 
   @JsonPropertyEncrypt private String encryptKey;
