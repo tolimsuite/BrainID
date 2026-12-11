@@ -20,8 +20,17 @@ class MessagesTest {
 
   @Test
   void bundlesShareTheSameKeys() {
-    ResourceBundle zh = ResourceBundle.getBundle(Messages.BASE_NAME, Locale.SIMPLIFIED_CHINESE);
-    ResourceBundle en = ResourceBundle.getBundle(Messages.BASE_NAME, Locale.ENGLISH);
+    ResourceBundle.Control control =
+        ResourceBundle.Control.getNoFallbackControl(ResourceBundle.Control.FORMAT_PROPERTIES);
+    ResourceBundle zh =
+        ResourceBundle.getBundle(
+            Messages.BASE_NAME,
+            Locale.SIMPLIFIED_CHINESE,
+            Messages.class.getClassLoader(),
+            control);
+    ResourceBundle en =
+        ResourceBundle.getBundle(
+            Messages.BASE_NAME, Locale.ENGLISH, Messages.class.getClassLoader(), control);
 
     assertThat(en.keySet()).containsExactlyInAnyOrderElementsOf(zh.keySet());
   }
