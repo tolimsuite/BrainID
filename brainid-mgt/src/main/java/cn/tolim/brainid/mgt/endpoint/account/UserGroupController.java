@@ -110,7 +110,7 @@ public class UserGroupController {
               + " @sae.hasAuthority(T(cn.tolim.brainid.support.security.userdetails.UserType).ADMIN)")
   public ApiRestResult<Boolean> addMember(
       @PathVariable(value = "id") String id,
-      @NotNull(message = "Member ID must not be empty") @Parameter(description = "Member ID")
+      @NotNull(message = "{validation.mgt.member_id.required}") @Parameter(description = "Member ID")
           String[] userIds) {
     return ApiRestResult.<Boolean>builder().result(userGroupService.addMember(id, userIds)).build();
   }
@@ -125,7 +125,7 @@ public class UserGroupController {
               + " @sae.hasAuthority(T(cn.tolim.brainid.support.security.userdetails.UserType).ADMIN)")
   public ApiRestResult<Boolean> removeMember(
       @PathVariable(value = "id") String id,
-      @NotEmpty(message = "User ID must not be empty") @Parameter(description = "User ID list")
+      @NotEmpty(message = "{validation.mgt.user_id.required}") @Parameter(description = "User ID list")
           String[] userIds) {
     return ApiRestResult.<Boolean>builder()
         .result(userGroupService.batchRemoveMember(id, Lists.newArrayList(userIds)))

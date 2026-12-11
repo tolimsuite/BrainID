@@ -22,6 +22,7 @@ import cn.tolim.brainid.mgt.pojo.update.app.AppSaveConfigParam;
 import cn.tolim.brainid.mgt.pojo.update.app.AppUpdateParam;
 import cn.tolim.brainid.mgt.service.app.AppService;
 import cn.tolim.brainid.support.exception.BrainIdException;
+import cn.tolim.brainid.support.i18n.Messages;
 import cn.tolim.brainid.support.repository.page.domain.Page;
 import cn.tolim.brainid.support.repository.page.domain.PageModel;
 import cn.tolim.brainid.support.util.BeanUtils;
@@ -179,7 +180,8 @@ public class AppServiceImpl implements AppService {
   private AppEntity appRequireNonNull(String id) {
     Optional<AppEntity> optional = appRepository.findById(id);
     if (optional.isEmpty()) {
-      AuditContext.setContent("Operation failed: application does not exist");
+      AuditContext.setContent(
+          Messages.get("error.mgt.app.operation_failed_not_found"));
       log.warn(AuditContext.getContent());
       throw new BrainIdException(AuditContext.getContent());
     }

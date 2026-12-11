@@ -13,7 +13,7 @@ public class ForgetPasswordRequest implements Serializable {
 
   @Serial private static final long serialVersionUID = 5681761697876754485L;
 
-  @NotEmpty(message = "New password must not be empty")
+  @NotEmpty(message = "{validation.mgt.new_password.required}")
   @Parameter(description = "New password")
   private String newPassword;
 }

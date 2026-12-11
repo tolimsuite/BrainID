@@ -11,6 +11,7 @@ import cn.tolim.brainid.mgt.pojo.save.setting.SecurityDefensePolicyParam;
 import cn.tolim.brainid.mgt.service.setting.SecurityDefensePolicyService;
 import cn.tolim.brainid.support.context.ApplicationContextHelp;
 import cn.tolim.brainid.support.exception.BrainIdException;
+import cn.tolim.brainid.support.i18n.Messages;
 import cn.tolim.brainid.support.security.util.ContentSecurityPolicyUtils;
 import java.util.List;
 import lombok.extern.slf4j.Slf4j;
@@ -29,8 +30,9 @@ public class SecurityDefensePolicyServiceImpl extends SettingServiceImpl
     try {
       ContentSecurityPolicyUtils.parse(contentSecurityPolicy);
     } catch (IllegalArgumentException e) {
-      log.error("Failed to parse the content security policy", e);
-      throw new BrainIdException("Invalid content security policy");
+      log.error(Messages.get("log.mgt.security.defense_policy_parse_failed"), e);
+      throw new BrainIdException(
+          Messages.get("error.mgt.security.invalid_content_security_policy"));
     }
 
     List<SettingEntity> list =

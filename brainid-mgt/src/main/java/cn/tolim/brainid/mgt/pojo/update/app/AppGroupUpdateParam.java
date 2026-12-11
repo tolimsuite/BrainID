@@ -10,7 +10,7 @@ import lombok.Data;
 public class AppGroupUpdateParam implements Serializable {
 
   @Schema(description = "Group ID")
-  @NotNull(message = "ID must not be empty")
+  @NotNull(message = "{validation.mgt.id.required}")
   private String id;
 
   @Schema(description = "Group name")

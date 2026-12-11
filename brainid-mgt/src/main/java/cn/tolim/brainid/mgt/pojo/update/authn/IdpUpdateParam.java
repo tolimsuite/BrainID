@@ -13,19 +13,19 @@ import lombok.Data;
 public class IdpUpdateParam implements Serializable {
   @Serial private static final long serialVersionUID = -1440230086940289961L;
 
-  @NotBlank(message = "ID must not be empty")
+  @NotBlank(message = "{validation.mgt.id.required}")
   @Schema(description = "ID")
   private String id;
 
-  @NotBlank(message = "Name must not be empty")
+  @NotBlank(message = "{validation.mgt.name.required}")
   @Schema(description = "Name")
   private String name;
 
-  @NotNull(message = "Platform must not be empty")
+  @NotNull(message = "{validation.mgt.platform.required}")
   @Schema(description = "Platform")
   private String type;
 
-  @NotNull(message = "Configuration JSON must not be empty")
+  @NotNull(message = "{validation.mgt.configuration_json.required}")
   @Schema(description = "Configuration JSON")
   private Map<String, Object> config;
 

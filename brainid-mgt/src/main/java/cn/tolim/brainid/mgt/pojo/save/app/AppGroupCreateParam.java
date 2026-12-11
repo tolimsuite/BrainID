@@ -9,11 +9,11 @@ import lombok.Data;
 @Schema(description = "App group save request")
 public class AppGroupCreateParam implements Serializable {
 
-  @NotBlank(message = "Group name must not be empty")
+  @NotBlank(message = "{validation.mgt.group_name.required}")
   @Schema(description = "Group name")
   private String name;
 
-  @NotBlank(message = "Group code must not be empty")
+  @NotBlank(message = "{validation.mgt.group_code.required}")
   @Schema(description = "Group code")
   private String code;
 

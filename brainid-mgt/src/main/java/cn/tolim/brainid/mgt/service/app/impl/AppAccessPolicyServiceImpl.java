@@ -21,6 +21,7 @@ import cn.tolim.brainid.mgt.pojo.result.app.AppAccessPolicyResult;
 import cn.tolim.brainid.mgt.pojo.save.app.AppAccessPolicyCreateParam;
 import cn.tolim.brainid.mgt.service.app.AppAccessPolicyService;
 import cn.tolim.brainid.support.exception.BrainIdException;
+import cn.tolim.brainid.support.i18n.Messages;
 import cn.tolim.brainid.support.repository.page.domain.Page;
 import cn.tolim.brainid.support.repository.page.domain.PageModel;
 import cn.tolim.brainid.support.util.BeanUtils;
@@ -80,7 +81,8 @@ public class AppAccessPolicyServiceImpl implements AppAccessPolicyService {
     Optional<AppAccessPolicyEntity> optional = appAccessPolicyRepository.findById(id);
 
     if (optional.isEmpty()) {
-      AuditContext.setContent("Delete failed: app access policy does not exist");
+      AuditContext.setContent(
+          Messages.get("error.mgt.app_access_policy.delete_failed_not_found"));
       log.warn(AuditContext.getContent());
       throw new BrainIdException(AuditContext.getContent());
     }
@@ -95,7 +97,8 @@ public class AppAccessPolicyServiceImpl implements AppAccessPolicyService {
     Optional<AppAccessPolicyEntity> optional = appAccessPolicyRepository.findById(id);
 
     if (optional.isEmpty()) {
-      AuditContext.setContent("Enable failed: app access policy does not exist");
+      AuditContext.setContent(
+          Messages.get("error.mgt.app_access_policy.enable_failed_not_found"));
       log.warn(AuditContext.getContent());
       throw new BrainIdException(AuditContext.getContent());
     }
@@ -110,7 +113,8 @@ public class AppAccessPolicyServiceImpl implements AppAccessPolicyService {
     Optional<AppAccessPolicyEntity> optional = appAccessPolicyRepository.findById(id);
 
     if (optional.isEmpty()) {
-      AuditContext.setContent("Disable failed: app access policy does not exist");
+      AuditContext.setContent(
+          Messages.get("error.mgt.app_access_policy.disable_failed_not_found"));
       log.warn(AuditContext.getContent());
       throw new BrainIdException(AuditContext.getContent());
     }

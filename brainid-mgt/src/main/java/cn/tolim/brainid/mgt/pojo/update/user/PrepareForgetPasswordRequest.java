@@ -13,11 +13,11 @@ public class PrepareForgetPasswordRequest implements Serializable {
 
   @Serial private static final long serialVersionUID = 5681761697876754482L;
 
-  @NotEmpty(message = "Email or phone must not be empty")
+  @NotEmpty(message = "{validation.mgt.email_or_phone.required}")
   @Parameter(description = "Verification code recipient (email or phone)")
   private String recipient;
 
-  @NotEmpty(message = "Verification code must not be empty")
+  @NotEmpty(message = "{validation.mgt.verification_code.required}")
   @Parameter(description = "Verification code")
   private String code;
 }

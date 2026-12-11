@@ -33,7 +33,7 @@ public class SmsTemplateController {
           "authenticated and"
               + " @sae.hasAuthority(T(cn.tolim.brainid.support.security.userdetails.UserType).ADMIN)")
   public ApiRestResult<List<SmsTemplateListResult>> getSmsTemplateList(
-      @NotNull(message = "Language must not be empty") @Parameter(description = "Language")
+      @NotNull(message = "{validation.mgt.language.required}") @Parameter(description = "Language")
           Language language) {
     List<SmsTemplateListResult> list = smsTemplateService.getSmsTemplateList(language);
     return ApiRestResult.<List<SmsTemplateListResult>>builder().result(list).build();

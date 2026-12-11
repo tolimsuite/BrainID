@@ -9,6 +9,7 @@ import cn.tolim.brainid.audit.event.type.EventType;
 import cn.tolim.brainid.communal.entity.account.UserEntity;
 import cn.tolim.brainid.communal.repository.account.UserRepository;
 import cn.tolim.brainid.support.context.ApplicationContextHelp;
+import cn.tolim.brainid.support.i18n.Messages;
 import cn.tolim.brainid.support.security.userdetails.UserDetails;
 import cn.tolim.brainid.support.security.userdetails.UserType;
 import java.util.Optional;
@@ -29,7 +30,7 @@ public class MgtAuthenticationFailureEventListener
 
     AuditEventPublish publish = ApplicationContextHelp.getBean(AuditEventPublish.class);
     String content = getFailureMessage(event);
-    logger.warn("Administrator authentication failed");
+    logger.warn(Messages.get("log.mgt.auth.failed"));
     String principal = getPrincipal(event);
     if (StringUtils.isNotBlank(principal)) {
       Optional<UserEntity> optional =
@@ -43,7 +44,7 @@ public class MgtAuthenticationFailureEventListener
         }
       }
       if (optional.isEmpty()) {
-        logger.warn("Authentication failed for an unknown administrator account");
+        logger.warn(Messages.get("log.mgt.auth.unknown_administrator"));
         return;
       }
       UserEntity administrator = optional.get();

@@ -9,6 +9,7 @@ import cn.tolim.brainid.mgt.converter.app.UserIdpBindConverter;
 import cn.tolim.brainid.mgt.pojo.result.app.UserIdpBindListResult;
 import cn.tolim.brainid.mgt.service.app.UserIdpBindService;
 import cn.tolim.brainid.support.exception.BrainIdException;
+import cn.tolim.brainid.support.i18n.Messages;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;
@@ -27,7 +28,8 @@ public class UserIdpBindServiceImpl implements UserIdpBindService {
     Optional<UserIdpBindPO> optional = userIdpRepository.selectById(id);
 
     if (optional.isEmpty()) {
-      AuditContext.setContent("Unbind failed: identity provider binding does not exist");
+      AuditContext.setContent(
+          Messages.get("error.mgt.user_idp_bind.unbind_failed_not_found"));
       log.warn(AuditContext.getContent());
       throw new BrainIdException(AuditContext.getContent());
     }

@@ -16,6 +16,7 @@ import cn.tolim.brainid.mgt.pojo.result.analysis.AppVisitRankResult;
 import cn.tolim.brainid.mgt.pojo.result.analysis.AuthnHotProviderResult;
 import cn.tolim.brainid.mgt.pojo.result.analysis.OverviewResult;
 import cn.tolim.brainid.mgt.service.analysis.AnalysisService;
+import cn.tolim.brainid.support.i18n.Messages;
 import com.google.common.collect.Lists;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
@@ -89,7 +90,7 @@ public class AnalysisServiceImpl implements AnalysisService {
         try {
           name = IdentityProviderType.getIdentityProviderType(key).name();
         } catch (IllegalArgumentException exception) {
-          log.debug("Unknown authentication provider type [{}]", key);
+          log.debug(Messages.get("log.mgt.analysis.unknown_provider_type", key));
           name = key;
         }
         authTypeList.add(new AuthnHotProviderResult(name, auditRankResult.getCount()));

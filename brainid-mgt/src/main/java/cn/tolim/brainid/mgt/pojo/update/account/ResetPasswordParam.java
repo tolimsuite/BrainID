@@ -14,11 +14,11 @@ public class ResetPasswordParam implements Serializable {
   @Serial private static final long serialVersionUID = -6616249172773611157L;
 
   @Schema(description = "User ID")
-  @NotBlank(message = "User ID must not be empty")
+  @NotBlank(message = "{validation.mgt.user_id.required}")
   private String id;
 
   @Schema(description = "Password")
-  @NotBlank(message = "Password must not be empty")
+  @NotBlank(message = "{validation.mgt.password.required}")
   private String password;
 
   @Schema(description = "Password reset configuration")

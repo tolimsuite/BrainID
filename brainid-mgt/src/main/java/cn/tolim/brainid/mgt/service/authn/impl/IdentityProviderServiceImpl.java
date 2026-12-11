@@ -18,6 +18,7 @@ import cn.tolim.brainid.mgt.pojo.update.authn.IdpUpdateParam;
 import cn.tolim.brainid.mgt.service.authn.IdentityProviderService;
 import cn.tolim.brainid.support.context.ApplicationContextHelp;
 import cn.tolim.brainid.support.exception.BrainIdException;
+import cn.tolim.brainid.support.i18n.Messages;
 import cn.tolim.brainid.support.repository.page.domain.Page;
 import cn.tolim.brainid.support.repository.page.domain.PageModel;
 import cn.tolim.brainid.support.util.BeanUtils;
@@ -115,7 +116,8 @@ public class IdentityProviderServiceImpl implements IdentityProviderService {
     Optional<IdentityProviderEntity> optional = identityProviderRepository.findById(id);
 
     if (optional.isEmpty()) {
-      AuditContext.setContent("Delete failed: identity provider does not exist");
+      AuditContext.setContent(
+          Messages.get("error.mgt.identity_provider.delete_failed_not_found"));
       log.warn(AuditContext.getContent());
       throw new BrainIdException(AuditContext.getContent());
     }
@@ -135,7 +137,8 @@ public class IdentityProviderServiceImpl implements IdentityProviderService {
     Optional<IdentityProviderEntity> optional = identityProviderRepository.findById(id);
 
     if (optional.isEmpty()) {
-      AuditContext.setContent("Delete failed: identity provider does not exist");
+      AuditContext.setContent(
+          Messages.get("error.mgt.identity_provider.delete_failed_not_found"));
       log.warn(AuditContext.getContent());
       throw new BrainIdException(AuditContext.getContent());
     }

@@ -22,6 +22,7 @@ import cn.tolim.brainid.mgt.pojo.result.setting.SmsProviderConfigResult;
 import cn.tolim.brainid.mgt.pojo.save.setting.MailProviderSaveParam;
 import cn.tolim.brainid.mgt.pojo.save.setting.SmsProviderSaveParam;
 import cn.tolim.brainid.support.exception.BrainIdException;
+import cn.tolim.brainid.support.i18n.Messages;
 import cn.tolim.brainid.support.validation.ValidationHelp;
 import jakarta.validation.ValidationException;
 import java.util.Objects;
@@ -48,7 +49,7 @@ public class MessageSettingConverter {
     try {
       entity.setValue(OBJECT_MAPPER.writeValueAsString(mailProviderConfig));
     } catch (JacksonException e) {
-      throw new BrainIdException("Failed to serialize mail provider configuration", e);
+      throw new BrainIdException(Messages.get("error.mgt.mail.serialize_failed"), e);
     }
     entity.setDesc(desc);
     return entity;
@@ -98,7 +99,7 @@ public class MessageSettingConverter {
       desc = desc + SmsProvider.TENCENT.getDesc();
       config.setSecretKey(EncryptContextHelp.encrypt(config.getSecretKey()));
     } else {
-      throw new BrainIdException("Unsupported SMS provider");
+      throw new BrainIdException(Messages.get("error.mgt.sms.unsupported_provider"));
     }
     if (Objects.requireNonNull(validationResult).isHasErrors()) {
       throw new ValidationException(validationResult.getMessage());
@@ -113,7 +114,7 @@ public class MessageSettingConverter {
     try {
       entity.setValue(OBJECT_MAPPER.writeValueAsString(smsConfig));
     } catch (JacksonException e) {
-      throw new BrainIdException("Failed to serialize SMS provider configuration", e);
+      throw new BrainIdException(Messages.get("error.mgt.sms.serialize_failed"), e);
     }
     entity.setDesc(desc);
     return entity;
@@ -136,7 +137,7 @@ public class MessageSettingConverter {
           .enabled(true)
           .build();
     } catch (JacksonException e) {
-      throw new BrainIdException("Failed to parse mail provider configuration", e);
+      throw new BrainIdException(Messages.get("error.mgt.mail.parse_failed"), e);
     }
   }
 

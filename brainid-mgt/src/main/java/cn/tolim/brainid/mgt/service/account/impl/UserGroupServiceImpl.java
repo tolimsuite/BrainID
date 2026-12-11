@@ -24,6 +24,7 @@ import cn.tolim.brainid.mgt.pojo.save.account.UserGroupCreateParam;
 import cn.tolim.brainid.mgt.pojo.update.account.UserGroupUpdateParam;
 import cn.tolim.brainid.mgt.service.account.UserGroupService;
 import cn.tolim.brainid.support.exception.BrainIdException;
+import cn.tolim.brainid.support.i18n.Messages;
 import cn.tolim.brainid.support.repository.page.domain.Page;
 import cn.tolim.brainid.support.repository.page.domain.PageModel;
 import cn.tolim.brainid.support.util.BeanUtils;
@@ -91,14 +92,16 @@ public class UserGroupServiceImpl implements UserGroupService {
     Optional<UserGroupEntity> optional = userGroupRepository.findById(id);
 
     if (optional.isEmpty()) {
-      AuditContext.setContent("Cannot delete the user group because it does not exist");
+      AuditContext.setContent(
+          Messages.get("error.mgt.user_group.delete_failed_not_found"));
       log.warn(AuditContext.getContent());
       throw new UserGroupNotExistException(AuditContext.getContent());
     }
 
     Long count = getUserGroupMemberCount(id);
     if (count > 0) {
-      AuditContext.setContent("Cannot delete the user group because it contains users");
+      AuditContext.setContent(
+          Messages.get("error.mgt.user_group.delete_contains_users"));
       log.warn(AuditContext.getContent());
       throw new UserGroupExistUserException(AuditContext.getContent());
     }
@@ -132,7 +135,8 @@ public class UserGroupServiceImpl implements UserGroupService {
     Optional<UserGroupEntity> optional = userGroupRepository.findById(groupId);
 
     if (optional.isEmpty()) {
-      AuditContext.setContent("Operation failed: user group does not exist");
+      AuditContext.setContent(
+          Messages.get("error.mgt.user_group.operation_failed_not_found"));
       log.warn(AuditContext.getContent());
       throw new BrainIdException(AuditContext.getContent());
     }
@@ -190,7 +194,8 @@ public class UserGroupServiceImpl implements UserGroupService {
     Optional<UserGroupEntity> optional = userGroupRepository.findById(id);
 
     if (optional.isEmpty()) {
-      AuditContext.setContent("Operation failed: user group does not exist");
+      AuditContext.setContent(
+          Messages.get("error.mgt.user_group.operation_failed_not_found"));
       log.warn(AuditContext.getContent());
       throw new BrainIdException(AuditContext.getContent());
     }

@@ -13,19 +13,19 @@ import lombok.Data;
 public class IdentityProviderCreateParam implements Serializable {
   @Serial private static final long serialVersionUID = -1440230086940289961L;
 
-  @NotBlank(message = "Identity provider name must not be empty")
+  @NotBlank(message = "{validation.mgt.identity_provider_name.required}")
   @Schema(description = "Identity provider name")
   private String name;
 
-  @NotNull(message = "Provider must not be empty")
+  @NotNull(message = "{validation.mgt.provider.required}")
   @Schema(description = "Provider")
   private String type;
 
-  @NotNull(message = "Identity source type must not be empty")
+  @NotNull(message = "{validation.mgt.identity_source_type.required}")
   @Schema(description = "Identity source type")
   private String category;
 
-  @NotNull(message = "Configuration must not be empty")
+  @NotNull(message = "{validation.mgt.configuration.required}")
   @Schema(description = "Configuration JSON")
   private Map<String, Object> config;
 

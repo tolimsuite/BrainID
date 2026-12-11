@@ -125,8 +125,8 @@ public class AdministratorController {
           "authenticated and"
               + " @sae.hasAuthority(T(cn.tolim.brainid.support.security.userdetails.UserType).ADMIN)")
   public ApiRestResult<Boolean> resetAdministratorPassword(
-      @NotEmpty(message = "ID must not be empty") @Parameter(description = "ID") String id,
-      @NotEmpty(message = "Password must not be empty") @Parameter(description = "Password")
+      @NotEmpty(message = "{validation.mgt.id.required}") @Parameter(description = "ID") String id,
+      @NotEmpty(message = "{validation.mgt.password.required}") @Parameter(description = "Password")
           String password) {
     Boolean result = administratorService.resetAdministratorPassword(id, password);
     return ApiRestResult.<Boolean>builder().result(result).build();
@@ -153,9 +153,9 @@ public class AdministratorController {
               + " @sae.hasAuthority(T(cn.tolim.brainid.support.security.userdetails.UserType).ADMIN)")
   public ApiRestResult<Boolean> administratorParamCheck(
       @Parameter(description = "Validation type")
-          @NotNull(message = "Validation type must not be empty")
+          @NotNull(message = "{validation.mgt.validation_type.required}")
           CheckValidityType type,
-      @Parameter(description = "Value") @NotEmpty(message = "Verification value must not be empty")
+      @Parameter(description = "Value") @NotEmpty(message = "{validation.mgt.verification_value.required}")
           String value,
       @Parameter(description = "ID") String id) {
     Boolean result = administratorService.administratorParamCheck(type, value, id);

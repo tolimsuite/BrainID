@@ -17,18 +17,18 @@ public class SmsProviderSaveParam implements Serializable {
   @Serial private static final long serialVersionUID = 4125843198392920166L;
 
   @Schema(description = "Provider")
-  @NotNull(message = "SMS provider must not be empty")
+  @NotNull(message = "{validation.mgt.sms_provider.required}")
   private SmsProvider provider;
 
   @Schema(description = "Configuration JSON")
-  @NotNull(message = "Configuration must not be empty")
+  @NotNull(message = "{validation.mgt.configuration.required}")
   private Map<String, Object> config;
 
   @Schema(description = "Language")
-  @NotNull(message = "Language must not be empty")
+  @NotNull(message = "{validation.mgt.language.required}")
   private Language language;
 
   @Schema(description = "SMS template configuration")
-  @NotNull(message = "SMS template configuration must not be empty")
+  @NotNull(message = "{validation.mgt.sms_template_config.required}")
   private List<SmsConfig.TemplateConfig> templates;
 }

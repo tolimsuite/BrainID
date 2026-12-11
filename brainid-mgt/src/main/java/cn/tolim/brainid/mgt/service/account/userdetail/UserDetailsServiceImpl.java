@@ -2,6 +2,7 @@ package cn.tolim.brainid.mgt.service.account.userdetail;
 
 import cn.tolim.brainid.communal.entity.account.UserEntity;
 import cn.tolim.brainid.mgt.service.setting.AdministratorService;
+import cn.tolim.brainid.support.i18n.Messages;
 import cn.tolim.brainid.support.security.userdetails.UserDetails;
 import cn.tolim.brainid.support.security.userdetails.UserType;
 import java.util.Optional;
@@ -24,17 +25,18 @@ public class UserDetailsServiceImpl implements UserDetailsService {
         || optional.get().getUserType() == null
         || !UserType.ADMIN.equals(optional.get().getUserType())) {
       // The console admits administrator identities only; keep the failure indistinguishable.
-      logger.info("No administrator found for the supplied login identifier");
-      throw new UsernameNotFoundException("Invalid username or password");
+      logger.info(Messages.get("log.mgt.userdetails.administrator_not_found"));
+      throw new UsernameNotFoundException(
+          Messages.get("error.mgt.userdetails.invalid_username_or_password"));
     }
     UserEntity administrator = optional.get();
 
     if (administrator.isLocked()) {
-      logger.info("Administrator ID [{}] is locked", administrator.getId());
+      logger.info(Messages.get("log.mgt.userdetails.locked", administrator.getId()));
     }
 
     if (administrator.isDisabled()) {
-      logger.info("Administrator ID [{}] is disabled", administrator.getId());
+      logger.info(Messages.get("log.mgt.userdetails.disabled", administrator.getId()));
     }
     return administratorService.getUserDetails(administrator);
   }

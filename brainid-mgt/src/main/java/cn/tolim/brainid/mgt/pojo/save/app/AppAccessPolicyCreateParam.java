@@ -11,14 +11,14 @@ import lombok.Data;
 public class AppAccessPolicyCreateParam {
 
   @Schema(description = "App ID")
-  @NotNull(message = "App ID must not be empty")
+  @NotNull(message = "{validation.mgt.app_id.required}")
   private String appId;
 
   @Schema(description = "Subject")
-  @NotNull(message = "Subject must not be empty")
+  @NotNull(message = "{validation.mgt.subject.required}")
   private List<String> subjectIds;
 
   @Schema(description = "Subject type")
-  @NotNull(message = "Subject type must not be empty")
+  @NotNull(message = "{validation.mgt.subject_type.required}")
   private AppPolicySubjectType subjectType;
 }

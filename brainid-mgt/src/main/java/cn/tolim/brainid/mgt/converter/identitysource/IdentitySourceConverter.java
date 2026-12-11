@@ -21,6 +21,7 @@ import cn.tolim.brainid.mgt.pojo.save.identitysource.IdentitySourceConfigSavePar
 import cn.tolim.brainid.mgt.pojo.save.identitysource.IdentitySourceCreateParam;
 import cn.tolim.brainid.mgt.pojo.update.identity.IdentitySourceUpdateParam;
 import cn.tolim.brainid.support.exception.BrainIdException;
+import cn.tolim.brainid.support.i18n.Messages;
 import cn.tolim.brainid.support.repository.page.domain.Page;
 import cn.tolim.brainid.support.util.BeanUtils;
 import cn.tolim.brainid.support.validation.ValidationHelp;
@@ -142,7 +143,8 @@ public class IdentitySourceConverter {
         default -> throw new IdentitySourceProviderNotSupportedException();
       }
       if (Objects.isNull(clientConfig)) {
-        throw new BrainIdException("Identity source configuration must not be null");
+        throw new BrainIdException(
+            Messages.get("error.mgt.identity_source.config_required"));
       }
       validationResult = ValidationHelp.validateEntity(clientConfig);
       if (validationResult.isHasErrors()) {
@@ -152,7 +154,8 @@ public class IdentitySourceConverter {
       source.setBasicConfig(SERIALIZE_MAPPER.writeValueAsString(clientConfig));
       return source;
     } catch (JacksonException e) {
-      throw new BrainIdException("Failed to serialize identity source configuration", e);
+      throw new BrainIdException(
+          Messages.get("error.mgt.identity_source.serialize_failed"), e);
     }
   }
 
@@ -200,7 +203,8 @@ public class IdentitySourceConverter {
       }
       result.setBasicConfig(value);
     } catch (JacksonException e) {
-      throw new BrainIdException("Failed to parse identity source configuration", e);
+      throw new BrainIdException(
+          Messages.get("error.mgt.identity_source.parse_failed"), e);
     }
     return result;
   }

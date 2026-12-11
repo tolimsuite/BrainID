@@ -12,14 +12,14 @@ public class EmailCustomTemplateSaveParam implements Serializable {
   @Serial private static final long serialVersionUID = -4437284094645205715L;
 
   @Schema(description = "Sender")
-  @NotBlank(message = "Sender must not be empty")
+  @NotBlank(message = "{validation.mgt.sender.required}")
   private String sender;
 
   @Schema(description = "Subject")
-  @NotBlank(message = "Email subject must not be empty")
+  @NotBlank(message = "{validation.mgt.email_subject.required}")
   private String subject;
 
   @Schema(description = "Content")
-  @NotBlank(message = "Email content must not be empty")
+  @NotBlank(message = "{validation.mgt.email_content.required}")
   private String content;
 }

@@ -14,6 +14,7 @@ import cn.tolim.brainid.communal.storage.impl.S3Storage;
 import cn.tolim.brainid.communal.storage.impl.TencentCosStorage;
 import cn.tolim.brainid.mgt.pojo.result.setting.StorageProviderConfigResult;
 import cn.tolim.brainid.mgt.pojo.save.setting.StorageConfigSaveParam;
+import cn.tolim.brainid.support.i18n.Messages;
 import cn.tolim.brainid.support.validation.ValidationHelp;
 import jakarta.validation.ValidationException;
 import java.util.Objects;
@@ -103,7 +104,7 @@ public class StorageSettingConverter {
       entity.setDesc(provider.getDesc());
       return entity;
     } catch (JacksonException e) {
-      throw new StorageProviderException("Invalid storage configuration");
+      throw new StorageProviderException(Messages.get("error.mgt.storage.invalid_config"));
     }
   }
 
@@ -111,7 +112,7 @@ public class StorageSettingConverter {
     try {
       consumer.accept(StorageConfig.builder().config(config).build());
     } catch (Exception e) {
-      throw new StorageProviderException("Invalid storage configuration");
+      throw new StorageProviderException(Messages.get("error.mgt.storage.invalid_config"));
     }
   }
 
@@ -138,7 +139,7 @@ public class StorageSettingConverter {
           .config(storageConfig.getConfig())
           .build();
     } catch (JacksonException e) {
-      throw new StorageProviderException("Failed to parse storage configuration");
+      throw new StorageProviderException(Messages.get("error.mgt.storage.parse_failed"));
     }
   }
 }

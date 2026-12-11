@@ -20,6 +20,7 @@ import cn.tolim.brainid.mgt.pojo.result.authn.IdentityProviderResult;
 import cn.tolim.brainid.mgt.pojo.save.authn.IdentityProviderCreateParam;
 import cn.tolim.brainid.mgt.pojo.update.authn.IdpUpdateParam;
 import cn.tolim.brainid.support.exception.BrainIdException;
+import cn.tolim.brainid.support.i18n.Messages;
 import cn.tolim.brainid.support.repository.page.domain.Page;
 import cn.tolim.brainid.support.validation.ValidationHelp;
 import jakarta.persistence.criteria.Predicate;
@@ -83,7 +84,8 @@ public class IdentityProviderConverter {
     if (category.getProviders().stream()
         .map(IdentityProviderType::value)
         .noneMatch(value -> value.equals(param.getType()))) {
-      throw new BrainIdException("The identity provider type does not match its category");
+      throw new BrainIdException(
+          Messages.get("error.mgt.identity_provider.type_category_mismatch"));
     }
     try {
       IdentityProviderConfig config = getIdentityProviderConfig(param.getType(), param.getConfig());
@@ -98,7 +100,8 @@ public class IdentityProviderConverter {
       entity.setConfig(OBJECT_MAPPER.writeValueAsString(config));
       return entity;
     } catch (JacksonException e) {
-      throw new BrainIdException("Failed to serialize identity provider configuration", e);
+      throw new BrainIdException(
+          Messages.get("error.mgt.identity_provider.serialize_failed"), e);
     }
   }
 
@@ -123,7 +126,8 @@ public class IdentityProviderConverter {
     try {
       result.setConfig(OBJECT_MAPPER.readValue(entity.getConfig(), IdentityProviderConfig.class));
     } catch (JacksonException e) {
-      throw new BrainIdException("Failed to parse identity provider configuration", e);
+      throw new BrainIdException(
+          Messages.get("error.mgt.identity_provider.parse_failed"), e);
     }
     return result;
   }
@@ -158,7 +162,8 @@ public class IdentityProviderConverter {
       entity.setConfig(OBJECT_MAPPER.writeValueAsString(config));
       return entity;
     } catch (JacksonException e) {
-      throw new BrainIdException("Failed to serialize identity provider configuration", e);
+      throw new BrainIdException(
+          Messages.get("error.mgt.identity_provider.serialize_failed"), e);
     }
   }
 
@@ -171,7 +176,7 @@ public class IdentityProviderConverter {
       identityProviderConfig =
           PLAIN_MAPPER.convertValue(config, FeiShuIdentityProviderOAuth2Config.class);
     } else {
-      throw new BrainIdException("Unsupported identity provider");
+      throw new BrainIdException(Messages.get("error.mgt.identity_provider.unsupported"));
     }
     ValidationHelp.ValidationResult<?> validationResult =
         ValidationHelp.validateEntity(identityProviderConfig);

@@ -37,6 +37,7 @@ import cn.tolim.brainid.mgt.service.account.UserService;
 import cn.tolim.brainid.support.exception.BadParamsException;
 import cn.tolim.brainid.support.exception.BrainIdException;
 import cn.tolim.brainid.support.exception.InfoValidityFailException;
+import cn.tolim.brainid.support.i18n.Messages;
 import cn.tolim.brainid.support.repository.page.domain.Page;
 import cn.tolim.brainid.support.repository.page.domain.PageModel;
 import cn.tolim.brainid.support.security.password.PasswordPolicyManager;
@@ -90,7 +91,7 @@ public class UserServiceImpl implements UserService {
     Optional<UserEntity> optional = userRepository.findById(param.getId());
 
     if (optional.isEmpty()) {
-      AuditContext.setContent("Operation failed: user does not exist");
+      AuditContext.setContent(Messages.get("error.mgt.user.operation_failed_not_found"));
       log.warn(AuditContext.getContent());
       throw new BrainIdException(AuditContext.getContent());
     }
@@ -146,15 +147,16 @@ public class UserServiceImpl implements UserService {
     Optional<UserEntity> optional = userRepository.findById(id);
 
     if (optional.isEmpty()) {
-      AuditContext.setContent("Operation failed: user does not exist");
+      AuditContext.setContent(Messages.get("error.mgt.user.operation_failed_not_found"));
       log.warn(AuditContext.getContent());
       throw new BrainIdException(AuditContext.getContent());
     }
     if (isAdministrator(optional.get())) {
       // Administrator identities stay under the administrator settings, including the default one.
-      AuditContext.setContent("Operation failed: administrator accounts are managed separately");
+      AuditContext.setContent(
+          Messages.get("error.mgt.user.operation_failed_administrator"));
       log.warn(AuditContext.getContent());
-      throw new BrainIdException("Operation failed");
+      throw new BrainIdException(Messages.get("error.mgt.common.operation_failed"));
     }
     AuditContext.setTarget(
         Target.builder().id(id).name(optional.get().getUsername()).type(TargetType.USER).build());
@@ -165,29 +167,32 @@ public class UserServiceImpl implements UserService {
   @Transactional(rollbackFor = Exception.class)
   public Boolean createUser(UserCreateParam param) {
     if (StringUtils.isBlank(param.getPhone()) && StringUtils.isBlank(param.getEmail())) {
-      throw new BrainIdException("Enter a phone number or email", HttpStatus.BAD_REQUEST);
+      throw new BrainIdException(
+          Messages.get("error.mgt.account.phone_or_email_required"), HttpStatus.BAD_REQUEST);
     }
 
     if (StringUtils.isNotEmpty(param.getPhone())) {
       if (!isPhoneValidate(param.getPhone())) {
-        throw new InfoValidityFailException("Invalid phone number format");
+        throw new InfoValidityFailException(
+            Messages.get("error.mgt.account.invalid_phone_format"));
       }
       Boolean validityPhone = userParamCheck(CheckValidityType.PHONE, param.getPhone(), null);
       if (!validityPhone) {
-        throw new InfoValidityFailException("Phone number already exists");
+        throw new InfoValidityFailException(Messages.get("error.mgt.account.phone_exists"));
       }
     }
 
     if (StringUtils.isNotEmpty(param.getEmail())) {
       Boolean validityEmail = userParamCheck(CheckValidityType.EMAIL, param.getEmail(), null);
       if (!validityEmail) {
-        throw new InfoValidityFailException("Email already exists");
+        throw new InfoValidityFailException(
+            Messages.get("error.mgt.account.email_exists"));
       }
     }
     Boolean validityUsername =
         userParamCheck(CheckValidityType.USERNAME, param.getUsername(), null);
     if (!validityUsername) {
-      throw new InfoValidityFailException("Username already exists");
+      throw new InfoValidityFailException(Messages.get("error.mgt.account.username_exists"));
     }
 
     UserEntity user = userConverter.userCreateParamConvertToUserEntity(param);
@@ -260,19 +265,21 @@ public class UserServiceImpl implements UserService {
     if (StringUtils.isNotBlank(param.getPhone())) {
       String phoneNumber = getPhoneNumber(param.getPhone());
       if (!isPhoneValidate(param.getPhone())) {
-        throw new InfoValidityFailException("Invalid phone number format");
+        throw new InfoValidityFailException(
+            Messages.get("error.mgt.account.invalid_phone_format"));
       }
       Boolean validityPhone =
           userParamCheck(CheckValidityType.PHONE, param.getPhone(), param.getId());
       if (!validityPhone) {
-        throw new InfoValidityFailException("Phone number already exists");
+        throw new InfoValidityFailException(Messages.get("error.mgt.account.phone_exists"));
       }
     }
     if (StringUtils.isNotBlank(param.getEmail())) {
       Boolean validityEmail =
           userParamCheck(CheckValidityType.EMAIL, param.getEmail(), param.getId());
       if (!validityEmail) {
-        throw new InfoValidityFailException("Email already exists");
+        throw new InfoValidityFailException(
+            Messages.get("error.mgt.account.email_exists"));
       }
     }
 
@@ -312,15 +319,16 @@ public class UserServiceImpl implements UserService {
     Optional<UserEntity> optional = userRepository.findById(id);
 
     if (optional.isEmpty()) {
-      AuditContext.setContent("Delete failed: user does not exist");
+      AuditContext.setContent(Messages.get("error.mgt.user.delete_failed_not_found"));
       log.warn(AuditContext.getContent());
       throw new BrainIdException(AuditContext.getContent());
     }
 
     if (isAdministrator(optional.get())) {
-      AuditContext.setContent("Delete failed: administrator accounts are managed separately");
+      AuditContext.setContent(
+          Messages.get("error.mgt.user.delete_failed_administrator"));
       log.warn(AuditContext.getContent());
-      throw new BrainIdException("Operation failed");
+      throw new BrainIdException(Messages.get("error.mgt.common.operation_failed"));
     }
 
     userRepository.deleteById(id);
@@ -344,9 +352,10 @@ public class UserServiceImpl implements UserService {
         StreamSupport.stream(userRepository.findAllById(idList).spliterator(), false)
             .anyMatch(this::isAdministrator);
     if (containsAdministrator) {
-      AuditContext.setContent("Delete failed: administrator accounts are managed separately");
+      AuditContext.setContent(
+          Messages.get("error.mgt.user.delete_failed_administrator"));
       log.warn(AuditContext.getContent());
-      throw new BrainIdException("Operation failed");
+      throw new BrainIdException(Messages.get("error.mgt.common.operation_failed"));
     }
     userRepository.deleteAllById(idList);
 
@@ -388,8 +397,9 @@ public class UserServiceImpl implements UserService {
                         .setPhone(String.valueOf(phoneNumber.getNationalNumber()))
                         .setPhoneAreaCode(String.valueOf(phoneNumber.getCountryCode()))));
       } catch (NumberParseException e) {
-        log.error("Phone number validation failed", e);
-        throw new BrainIdException("Phone number validation failed");
+        log.error(Messages.get("log.mgt.user.phone_validation_failed"), e);
+        throw new BrainIdException(
+            Messages.get("error.mgt.account.phone_validation_failed"));
       }
     }
 
@@ -424,7 +434,7 @@ public class UserServiceImpl implements UserService {
   private UserEntity getUserEntity(String id) {
     return userRepository
         .findById(id)
-        .orElseThrow(() -> new BadParamsException("User does not exist"));
+        .orElseThrow(() -> new BadParamsException(Messages.get("error.mgt.user.not_found")));
   }
 
   private final UserConverter userConverter;

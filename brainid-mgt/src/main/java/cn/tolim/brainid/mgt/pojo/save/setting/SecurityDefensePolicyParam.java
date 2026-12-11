@@ -20,6 +20,6 @@ public class SecurityDefensePolicyParam implements Serializable {
   private Integer autoUnlockTime;
 
   @Parameter(description = "Content security policy")
-  @NotBlank(message = "Content security policy must not be empty")
+  @NotBlank(message = "{validation.mgt.content_security_policy.required}")
   private String contentSecurityPolicy;
 }

@@ -8,6 +8,7 @@ import cn.tolim.brainid.communal.entity.account.UserEntity;
 import cn.tolim.brainid.communal.enums.UserStatus;
 import cn.tolim.brainid.communal.repository.account.OrganizationMemberRepository;
 import cn.tolim.brainid.communal.repository.account.UserRepository;
+import cn.tolim.brainid.support.i18n.Messages;
 import cn.tolim.brainid.support.security.userdetails.DataOrigin;
 import cn.tolim.brainid.support.security.userdetails.UserType;
 import java.io.File;
@@ -57,9 +58,8 @@ public class DefaultAdministratorInitializer extends AbstractSystemInitializer {
       Files.createDirectories(passwordFile.getParent());
       Files.writeString(passwordFile, initPassword, StandardCharsets.UTF_8);
       logger.info(
-          "MGT initialization created the default administrator. The initial password was written"
-              + " to {}",
-          initialAdminPasswordFilePath);
+          Messages.get(
+              "log.mgt.initializer.default_administrator_created", initialAdminPasswordFilePath));
       UserEntity administrator = new UserEntity();
       administrator.setUsername(DEFAULT_ADMIN_USERNAME);
       administrator.setFullName("Administrator");

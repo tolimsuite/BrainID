@@ -1,6 +1,7 @@
 package cn.tolim.brainid.mgt.initializer;
 
 import cn.tolim.brainid.support.exception.BrainIdException;
+import cn.tolim.brainid.support.i18n.Messages;
 
 public class InitializationException extends BrainIdException {
 
@@ -9,6 +10,6 @@ public class InitializationException extends BrainIdException {
   }
 
   public InitializationException(Throwable cause) {
-    super("System initialization failed", cause);
+    super(Messages.get("error.mgt.initialization.failed"), cause);
   }
 }

@@ -14,11 +14,11 @@ public class IdentitySourceConfigValidatorParam implements Serializable {
 
   @Serial private static final long serialVersionUID = -360733000329499789L;
 
-  @NotNull(message = "Identity source provider must not be empty")
+  @NotNull(message = "{validation.mgt.identity_source_provider.required}")
   @Schema(description = "Identity source provider")
   private IdentitySourceProvider provider;
 
-  @NotNull(message = "Validation configuration must not be empty")
+  @NotNull(message = "{validation.mgt.validation_config.required}")
   @Schema(description = "Configuration")
   private Map<String, Object> config;
 }

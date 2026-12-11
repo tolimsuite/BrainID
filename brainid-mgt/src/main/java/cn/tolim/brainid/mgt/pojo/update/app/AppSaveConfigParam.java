@@ -11,14 +11,14 @@ import lombok.Data;
 public class AppSaveConfigParam implements Serializable {
 
   @Schema(description = "App ID")
-  @NotNull(message = "ID must not be empty")
+  @NotNull(message = "{validation.mgt.id.required}")
   private String id;
 
   @Schema(description = "Template")
-  @NotNull(message = "Template must not be empty")
+  @NotNull(message = "{validation.mgt.template.required}")
   private String template;
 
   @Schema(description = "Configuration")
-  @NotNull(message = "Configuration must not be empty")
+  @NotNull(message = "{validation.mgt.configuration.required}")
   private Map<String, Object> config;
 }

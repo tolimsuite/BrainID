@@ -10,10 +10,10 @@ import lombok.Data;
 public class RoleCreateParam implements Serializable {
 
   @Schema(description = "Name")
-  @NotEmpty(message = "Name must not be empty")
+  @NotEmpty(message = "{validation.mgt.name.required}")
   private String name;
 
-  @NotEmpty(message = "Code must not be empty")
+  @NotEmpty(message = "{validation.mgt.code.required}")
   @Schema(description = "Code")
   private String code;
 

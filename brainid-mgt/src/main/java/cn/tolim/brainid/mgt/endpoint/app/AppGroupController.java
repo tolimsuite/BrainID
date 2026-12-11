@@ -103,7 +103,7 @@ public class AppGroupController {
               + " @sae.hasAuthority(T(cn.tolim.brainid.support.security.userdetails.UserType).ADMIN)")
   public ApiRestResult<Boolean> removeAssociation(
       @PathVariable(value = "id") String id,
-      @NotEmpty(message = "App ID must not be empty") @Parameter(description = "App ID list")
+      @NotEmpty(message = "{validation.mgt.app_id.required}") @Parameter(description = "App ID list")
           String[] appIds) {
     return ApiRestResult.<Boolean>builder()
         .result(appGroupService.batchRemoveAssociation(id, Lists.newArrayList(appIds)))
