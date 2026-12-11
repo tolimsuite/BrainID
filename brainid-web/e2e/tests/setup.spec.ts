@@ -37,18 +37,16 @@ test('normalizes the administrator password and captures sessions', async ({ pag
   const errors = watchConsole(page);
 
   await page.goto('/');
-  const consolePassword = await signIn(page, 'console');
+  await signIn(page, 'console');
   await expect(page).toHaveURL(/\/dashboard$/);
   await page.context().storageState({ path: STORAGE_STATE.mgt });
 
   await page.goto(`${portalUrl}/`);
-  await page.waitForURL((url) => url.pathname === '/account' || url.pathname === '/login', {
-    timeout: 30_000
-  });
-  if (new URL(page.url()).pathname === '/login') {
-    await signIn(page, 'portal', consolePassword);
-  }
   await expect(page).toHaveURL(/\/account/, { timeout: 30_000 });
+  await expect(page.locator('input[id="username"], input[id$="_username"]')).toHaveValue(
+    ADMIN_USERNAME,
+    { timeout: 30_000 }
+  );
   await page.context().storageState({ path: STORAGE_STATE.portal });
 
   expectNoConsoleErrors(errors);

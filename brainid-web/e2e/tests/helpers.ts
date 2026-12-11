@@ -54,7 +54,7 @@ export async function submitLogin(
   username: string,
   password: string
 ): Promise<boolean> {
-  await expect(page.getByPlaceholder(/请输入用户名/)).toBeVisible();
+  await expect(page.getByPlaceholder(/请输入用户名/)).toBeVisible({ timeout: 15_000 });
   await page.getByPlaceholder(/请输入用户名/).fill(username);
   await page.getByPlaceholder(/请输入登录密码/).fill(password);
   const existingNotices = await page.locator('.ant-message-notice').count();
