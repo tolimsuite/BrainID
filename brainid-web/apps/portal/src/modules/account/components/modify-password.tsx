@@ -155,7 +155,7 @@ export const ModifyPassword = ({
           } catch {
             message.error(t('app.send_failed'));
           }
-          throw new Error('failed to send the verification code');
+          throw new Error(t('app.send_failed'));
         }}
       />
     </ModalForm>

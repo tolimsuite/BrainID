@@ -95,6 +95,8 @@ export default {
   'pages.account.user_list.user.form.reset_password_model.password.addon_after.button':
     'Auto Generate',
   'pages.account.user_list.user.form.reset_password_model.copy_outlined': 'Copy account password',
+  'pages.account.user_list.user.form.reset_password_model.copy_content':
+    'The BrainID account password was changed\nNew password: {password}',
   'pages.account.user_list.user.common.form.enable_notice': 'Password Notice',
   'pages.account.user_list.user.common.form.enable_notice.extra':
     'When checked, the new password will be sent to the user',

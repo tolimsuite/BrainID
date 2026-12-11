@@ -102,7 +102,7 @@ export const ModifyEmail = ({ visible, setVisible, onSaved }: ModifyEmailProps):
           try {
             await formRef.current?.validateFields(['password']);
           } catch {
-            throw new Error('password is required');
+            throw new Error(t('page.account.common.form.password.rule.0'));
           }
           try {
             const result = await prepareChangeEmail({
@@ -119,7 +119,7 @@ export const ModifyEmail = ({ visible, setVisible, onSaved }: ModifyEmailProps):
             message.error(t('app.send_failed'));
           }
           captchaRef.current?.endTiming();
-          throw new Error('failed to send the verification code');
+          throw new Error(t('app.send_failed'));
         }}
       />
       <ProFormText

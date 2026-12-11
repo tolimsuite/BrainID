@@ -17,7 +17,7 @@ export const CaptchaField = (): ReactElement => {
     const result = await sendLoginOtp(emailValidator(recipient), recipient);
     if (!result.success) {
       message.error(result.message ?? t('pages.login.captcha.mistake'));
-      throw new Error(result.message ?? 'failed to send the verification code');
+      throw new Error(result.message ?? t('app.send_failed'));
     }
     message.success(t('pages.login.phone.get-opt-code.success'));
   };

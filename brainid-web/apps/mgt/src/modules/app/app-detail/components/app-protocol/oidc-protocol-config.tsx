@@ -111,7 +111,11 @@ export const OidcProtocolConfig = ({ app }: OidcProtocolConfigProps): ReactEleme
           render: (_, dom) => <FooterToolbar>{dom.map((item) => item)}</FooterToolbar>
         }}
       >
-        <ProCard title="基础配置" collapsible headerBordered>
+        <ProCard
+          title={t('pages.app.config.detail.protocol_config.oidc.basic_config')}
+          collapsible
+          headerBordered
+        >
           <ProFormText name="appId" hidden />
           <ProFormCheckbox.Group
             label={t('pages.app.config.detail.protocol_config.oidc.auth_grant_types')}
@@ -158,7 +162,7 @@ export const OidcProtocolConfig = ({ app }: OidcProtocolConfigProps): ReactEleme
                 <ProFormItem {...formItemLayoutWithOutLabel}>
                   <div style={{ padding: 15, backgroundColor: token.colorFillAlter }}>
                     <p style={{ fontWeight: token.fontWeightStrong, marginBottom: 10 }}>
-                      授权码模式参数
+                      {t('pages.app.config.detail.protocol_config.oidc.authorization_code_params')}
                     </p>
                     <ProFormSwitch
                       label={t(
@@ -180,7 +184,7 @@ export const OidcProtocolConfig = ({ app }: OidcProtocolConfigProps): ReactEleme
               authGrantTypes?.includes('implicit') && (
                 <ProFormItem {...formItemLayoutWithOutLabel}>
                   <Alert
-                    message="由于隐式授权模式存在安全隐患，在OAuth 最新规范（V2.1）中将不再推荐。建议使用授权码模式 + PKCE 替代。"
+                    message={t('pages.app.config.detail.protocol_config.oidc.implicit_warning')}
                     type="warning"
                     banner
                     showIcon
@@ -194,7 +198,7 @@ export const OidcProtocolConfig = ({ app }: OidcProtocolConfigProps): ReactEleme
               authGrantTypes?.includes('password') && (
                 <ProFormItem {...formItemLayoutWithOutLabel}>
                   <Alert
-                    message="由于密码模式存在安全隐患，在OAuth 最新规范（V2.1）中将不再推荐。建议使用授权码模式 + PKCE 替代。"
+                    message={t('pages.app.config.detail.protocol_config.oidc.password_warning')}
                     type="warning"
                     banner
                     showIcon
