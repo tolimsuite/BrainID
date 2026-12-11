@@ -14,6 +14,7 @@ import cn.tolim.brainid.communal.enums.Language;
 import cn.tolim.brainid.communal.enums.MailType;
 import cn.tolim.brainid.communal.message.mail.MailProviderConfig;
 import cn.tolim.brainid.support.exception.BrainIdException;
+import cn.tolim.brainid.support.i18n.Messages;
 import java.time.LocalDateTime;
 import java.util.HashMap;
 import java.util.Map;
@@ -51,10 +52,10 @@ public class MailMsgEventPublish {
       MailType type, String receiver, Map<String, Object> parameter, Language language) {
     MailProviderConfig config = getMailProviderConfig();
     if (Objects.isNull(config)) {
-      throw new BrainIdException("Mail service is not configured");
+      throw new BrainIdException(Messages.get("error.core.mail.not_configured"));
     }
     if (StringUtils.isBlank(receiver)) {
-      log.warn("Skipped mail notification: receiver is empty for type {}", type);
+      log.warn(Messages.get("log.core.mail.skipped_empty_receiver", type));
       return;
     }
     parameter.put(TIME, LocalDateTime.now().format(DEFAULT_DATE_TIME_FORMATTER));

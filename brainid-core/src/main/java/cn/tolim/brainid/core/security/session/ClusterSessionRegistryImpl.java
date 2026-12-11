@@ -2,6 +2,7 @@ package cn.tolim.brainid.core.security.session;
 
 import static cn.tolim.brainid.support.constant.BrainIdConstants.COLON;
 
+import cn.tolim.brainid.support.i18n.Messages;
 import cn.tolim.brainid.support.security.authentication.WebAuthenticationDetails;
 import cn.tolim.brainid.support.security.userdetails.UserDetails;
 import java.time.Duration;
@@ -106,7 +107,7 @@ public class ClusterSessionRegistryImpl<T extends org.springframework.session.Se
   }
 
   public List<Object> getSessionList(String username) {
-    Assert.notNull(username, "Username is required");
+    Assert.notNull(username, Messages.get("error.core.session.username_required"));
 
     Boolean hasKey = sessionRedisOperations().hasKey(getPrincipalKey(username));
     if (Boolean.FALSE.equals(hasKey)) {

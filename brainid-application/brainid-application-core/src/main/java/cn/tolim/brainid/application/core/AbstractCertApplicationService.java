@@ -8,6 +8,7 @@ import cn.tolim.brainid.communal.entity.app.AppCertEntity;
 import cn.tolim.brainid.communal.enums.app.AppCertUsingType;
 import cn.tolim.brainid.communal.exception.app.AppCreateCertException;
 import cn.tolim.brainid.communal.repository.app.*;
+import cn.tolim.brainid.support.i18n.Messages;
 import cn.tolim.brainid.support.util.CertUtils;
 import cn.tolim.brainid.support.util.RsaUtils;
 import java.math.BigInteger;
@@ -74,7 +75,7 @@ public abstract class AbstractCertApplicationService extends AbstractApplication
       config.setUsingType(usingType);
       appCertRepository.save(config);
     } catch (Exception e) {
-      logger.error("Failed to create application certificate", e);
+      logger.error(Messages.get("log.application.cert.create_failed"), e);
       throw new AppCreateCertException();
     }
   }

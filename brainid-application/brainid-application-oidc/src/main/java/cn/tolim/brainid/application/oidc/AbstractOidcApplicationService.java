@@ -11,6 +11,7 @@ import cn.tolim.brainid.application.oidc.model.OidcProtocolConfig;
 import cn.tolim.brainid.communal.entity.app.AppCertEntity;
 import cn.tolim.brainid.communal.entity.app.po.AppOidcConfigPO;
 import cn.tolim.brainid.communal.repository.app.*;
+import cn.tolim.brainid.support.i18n.Messages;
 import com.nimbusds.jose.jwk.RSAKey;
 import java.security.PrivateKey;
 import java.security.interfaces.RSAPublicKey;
@@ -85,7 +86,8 @@ public abstract class AbstractOidcApplicationService extends AbstractCertApplica
           .build();
 
     } catch (Exception ex) {
-      throw new IllegalStateException("Failed to select the JWK(s) -> " + ex.getMessage(), ex);
+      throw new IllegalStateException(
+          Messages.get("error.application.oidc.jwk_select_failed", ex.getMessage()), ex);
     }
   }
 

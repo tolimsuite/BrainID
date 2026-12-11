@@ -15,27 +15,28 @@ public class AppOidcStandardSaveConfigParam implements Serializable {
 
   @Serial private static final long serialVersionUID = 7257798528680745281L;
 
-  @NotNull(message = "Grant type is required")
+  @NotNull(message = "{validation.application.oidc.grant_type.required}")
   @Schema(description = "Grant type")
-  private List<@NotBlank(message = "Grant type is required") String> authGrantTypes;
+  private List<@NotBlank(message = "{validation.application.oidc.grant_type.required}") String>
+      authGrantTypes;
 
-  @NotNull(message = "Login redirect URI is required")
+  @NotNull(message = "{validation.application.oidc.login_redirect_uri.required}")
   @Schema(description = "Login redirect URI")
   private List<
-          @NotBlank(message = "Login redirect URI is required")
-          @URL(message = "Invalid login redirect URI") String>
+          @NotBlank(message = "{validation.application.oidc.login_redirect_uri.required}")
+          @URL(message = "{validation.application.oidc.login_redirect_uri.invalid}") String>
       redirectUris;
 
   @Schema(description = "Post-logout redirect URI")
   private List<
-          @NotBlank(message = "Post-logout redirect URI is required")
-          @URL(message = "Invalid post-logout redirect URI") String>
+          @NotBlank(message = "{validation.application.oidc.post_logout_redirect_uri.required}")
+          @URL(message = "{validation.application.oidc.post_logout_redirect_uri.invalid}") String>
       postLogoutRedirectUris;
 
   @Schema(description = "Initiate login URL")
   private String initLoginUrl;
 
-  @NotNull(message = "Scope is required")
+  @NotNull(message = "{validation.application.oidc.scope.required}")
   @Schema(description = "Scope")
   private List<String> grantScopes;
 
@@ -45,29 +46,29 @@ public class AppOidcStandardSaveConfigParam implements Serializable {
   @Schema(description = "Require PKCE")
   private Boolean requireProofKey = false;
 
-  @NotNull(message = "Access token TTL is required")
+  @NotNull(message = "{validation.application.oidc.access_token_ttl.required}")
   @Schema(description = "Access token TTL")
   private Long accessTokenTimeToLive;
 
   @Schema(description = "Access token format")
   private String accessTokenFormat;
 
-  @NotNull(message = "Refresh token TTL is required")
+  @NotNull(message = "{validation.application.oidc.refresh_token_ttl.required}")
   @Schema(description = "Refresh token TTL")
   private Long refreshTokenTimeToLive;
 
-  @NotNull(message = "Authorization code TTL is required")
+  @NotNull(message = "{validation.application.oidc.authorization_code_ttl.required}")
   @Schema(description = "Authorization code TTL")
   private Long authorizationCodeTimeToLive;
 
   @Schema(description = "Device code TTL")
   private Long deviceCodeTimeToLive;
 
-  @NotNull(message = "ID token TTL is required")
+  @NotNull(message = "{validation.application.id_token_ttl.required}")
   @Schema(description = "ID token TTL")
   private Long idTokenTimeToLive;
 
-  @NotBlank(message = "ID token signing algorithm is required")
+  @NotBlank(message = "{validation.application.oidc.id_token_signing_algorithm.required}")
   @Schema(description = "ID token signing algorithm")
   private String idTokenSignatureAlgorithm;
 

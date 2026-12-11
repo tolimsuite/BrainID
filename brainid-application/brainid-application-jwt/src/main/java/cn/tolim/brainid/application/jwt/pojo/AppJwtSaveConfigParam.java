@@ -20,22 +20,22 @@ public class AppJwtSaveConfigParam implements Serializable {
   @Schema(description = "Initiate login URL")
   private String initLoginUrl;
 
-  @NotBlank(message = "Redirect URI is required")
+  @NotBlank(message = "{validation.application.jwt.redirect_uri.required}")
   @Schema(description = "Redirect Url")
   private String redirectUrl;
 
   @Schema(description = "target link url")
   private String targetLinkUrl;
 
-  @NotNull(message = "ID token subject type is required")
+  @NotNull(message = "{validation.application.jwt.id_token_subject_type.required}")
   private JwtIdTokenSubjectType idTokenSubjectType;
 
-  @NotNull(message = "ID token TTL is required")
+  @NotNull(message = "{validation.application.id_token_ttl.required}")
   @Max(value = 84600)
   @Min(value = 1)
   @Schema(description = "ID token TTL")
   private Integer idTokenTimeToLive;
 
-  @NotNull(message = "SSO binding type")
+  @NotNull(message = "{validation.application.jwt.binding_type.required}")
   private JwtBindingType bindingType;
 }

@@ -9,6 +9,7 @@ import cn.tolim.brainid.audit.entity.Target;
 import cn.tolim.brainid.audit.entity.UserAgent;
 import cn.tolim.brainid.audit.repository.AuditRepository;
 import cn.tolim.brainid.audit.search.AuditIndexManager;
+import cn.tolim.brainid.support.i18n.Messages;
 import java.time.LocalDate;
 import java.util.List;
 import org.jspecify.annotations.NonNull;
@@ -55,7 +56,7 @@ public class AuditEventListener implements ApplicationListener<AuditEvent> {
       auditIndexManager.save(
           AuditDocumentConverter.toDocument(auditEvent, saved.getId()), LocalDate.now());
     } catch (Exception e) {
-      logger.error("Failed to save audit record for event {}", event.getType(), e);
+      logger.error(Messages.get("log.audit.save_failed", event.getType()), e);
     }
   }
 

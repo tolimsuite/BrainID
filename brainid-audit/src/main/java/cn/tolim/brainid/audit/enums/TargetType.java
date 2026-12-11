@@ -1,6 +1,7 @@
 package cn.tolim.brainid.audit.enums;
 
 import cn.tolim.brainid.support.exception.BadParamsException;
+import cn.tolim.brainid.support.i18n.Messages;
 import cn.tolim.brainid.support.web.converter.EnumConvert;
 import com.fasterxml.jackson.annotation.JsonValue;
 import lombok.Getter;
@@ -65,6 +66,6 @@ public enum TargetType {
         return status;
       }
     }
-    throw new BadParamsException("Invalid target type");
+    throw new BadParamsException(Messages.get("error.audit.target_type.invalid"));
   }
 }

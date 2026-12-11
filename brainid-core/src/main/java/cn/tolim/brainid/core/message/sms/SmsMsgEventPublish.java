@@ -8,6 +8,7 @@ import static cn.tolim.brainid.core.message.MsgVariable.VERIFY_CODE;
 import cn.tolim.brainid.communal.entity.setting.config.SmsConfig;
 import cn.tolim.brainid.communal.enums.SmsType;
 import cn.tolim.brainid.support.exception.BrainIdException;
+import cn.tolim.brainid.support.i18n.Messages;
 import cn.tolim.brainid.support.util.JsonUtils;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -43,20 +44,23 @@ public class SmsMsgEventPublish {
 
   public void publish(SmsType type, String phone, LinkedHashMap<String, String> parameter) {
     if (StringUtils.isBlank(phone)) {
-      log.warn("Skipped SMS notification: phone is empty for type {}", type);
+      log.warn(Messages.get("log.core.sms.skipped_empty_phone", type));
       return;
     }
     parameter.put(PHONE, phone);
     SmsConfig smsConfig = getSmsProviderConfig();
     List<SmsConfig.TemplateConfig> templates = smsConfig.getTemplates();
     if (CollectionUtils.isEmpty(templates)) {
-      throw new BrainIdException("SMS template is not configured for " + type.getDesc());
+      throw new BrainIdException(
+          Messages.get("error.core.sms.template_not_configured", type.getDesc()));
     }
     Optional<SmsConfig.TemplateConfig> template =
         templates.stream().filter(item -> type == item.getType()).findFirst();
     SmsConfig.TemplateConfig templateConfig =
         template.orElseThrow(
-            () -> new BrainIdException("SMS template is not configured for " + type.getDesc()));
+            () ->
+                new BrainIdException(
+                    Messages.get("error.core.sms.template_not_configured", type.getDesc())));
     parameter.put(TEMPLATE_CODE, templateConfig.getCode());
     parameter.put(CONTENT, JsonUtils.writeValueAsString(parameter));
     applicationEventPublisher.publishEvent(new SmsMsgEvent(type, parameter));

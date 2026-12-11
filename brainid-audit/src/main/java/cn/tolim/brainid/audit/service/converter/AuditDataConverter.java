@@ -16,6 +16,7 @@ import cn.tolim.brainid.communal.entity.account.UserEntity;
 import cn.tolim.brainid.communal.repository.account.UserRepository;
 import cn.tolim.brainid.support.context.ApplicationContextHelp;
 import cn.tolim.brainid.support.geo.GeoLocationProvider;
+import cn.tolim.brainid.support.i18n.Messages;
 import cn.tolim.brainid.support.repository.page.domain.Page;
 import cn.tolim.brainid.support.repository.page.domain.PageModel;
 import cn.tolim.brainid.support.security.userdetails.UserType;
@@ -56,10 +57,12 @@ public class AuditDataConverter {
   private AuditListResult toAuditListResult(AuditDocument document) {
     EventType eventType =
         Objects.requireNonNull(
-            EventType.getType(document.getEvent().getType()), "Unknown audit event type");
+            EventType.getType(document.getEvent().getType()),
+            Messages.get("error.audit.event_type.unknown"));
     EventStatus eventStatus =
         Objects.requireNonNull(
-            EventStatus.getType(document.getEvent().getStatus()), "Unknown audit event status");
+            EventStatus.getType(document.getEvent().getStatus()),
+            Messages.get("error.audit.event_status.unknown"));
 
     AuditListResult result = new AuditListResult();
     result.setId(document.getId());

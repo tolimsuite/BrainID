@@ -6,6 +6,7 @@ import cn.tolim.brainid.communal.exception.UserNotFoundException;
 import cn.tolim.brainid.communal.repository.account.UserDetailRepository;
 import cn.tolim.brainid.communal.repository.account.UserRepository;
 import cn.tolim.brainid.support.context.ApplicationContextHelp;
+import cn.tolim.brainid.support.i18n.Messages;
 import java.util.Optional;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -25,7 +26,7 @@ public final class UserUtils {
       return optional.get();
     }
     SecurityContextHolder.clearContext();
-    logger.error("User not found for ID [{}]", userId);
+    logger.error(Messages.get("log.core.user.not_found", userId));
     throw new UserNotFoundException();
   }
 
@@ -40,7 +41,7 @@ public final class UserUtils {
       return optional.get();
     }
     SecurityContextHolder.clearContext();
-    logger.error("User not found for ID [{}]", userId);
+    logger.error(Messages.get("log.core.user.not_found", userId));
     throw new UserNotFoundException();
   }
 }
