@@ -10,6 +10,9 @@ public final class Messages {
 
   public static final String BASE_NAME = "i18n.messages";
 
+  private static final ResourceBundle.Control CONTROL =
+      ResourceBundle.Control.getNoFallbackControl(ResourceBundle.Control.FORMAT_PROPERTIES);
+
   private Messages() {}
 
   public static String get(String key, Object... arguments) {
@@ -29,7 +32,8 @@ public final class Messages {
 
   private static String find(Locale locale, String key) {
     try {
-      ResourceBundle bundle = ResourceBundle.getBundle(BASE_NAME, locale);
+      ResourceBundle bundle =
+          ResourceBundle.getBundle(BASE_NAME, locale, Messages.class.getClassLoader(), CONTROL);
       return bundle.containsKey(key) ? bundle.getString(key) : null;
     } catch (MissingResourceException ignored) {
       return null;
