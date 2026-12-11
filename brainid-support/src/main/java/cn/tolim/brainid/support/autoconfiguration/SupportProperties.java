@@ -16,6 +16,7 @@ public class SupportProperties {
 
   @Data
   public static class Server {
+    private String authPublicBaseUrl = "";
     private String mgtPublicBaseUrl = "";
     private String portalPublicBaseUrl = "";
     private String openApiPublicBaseUrl = "";

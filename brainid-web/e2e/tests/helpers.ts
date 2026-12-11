@@ -54,22 +54,28 @@ export async function submitLogin(
   username: string,
   password: string
 ): Promise<boolean> {
-  await expect(page.getByPlaceholder(/请输入用户名/)).toBeVisible();
+  await expect(page.getByPlaceholder(/请输入用户名/)).toBeVisible({ timeout: 15_000 });
   await page.getByPlaceholder(/请输入用户名/).fill(username);
   await page.getByPlaceholder(/请输入登录密码/).fill(password);
   const existingNotices = await page.locator('.ant-message-notice').count();
   await page.getByRole('button', { name: /登\s?录/ }).click();
+  const notice = page.locator('.ant-message-notice').nth(existingNotices);
   try {
     await Promise.race([
-      page.waitForURL((url) => !url.pathname.startsWith('/login'), { timeout: 15_000 }),
       page
-        .locator('.ant-message-notice')
-        .nth(existingNotices)
-        .waitFor({ state: 'visible', timeout: 15_000 })
+        .getByPlaceholder(/请输入用户名/)
+        .waitFor({ state: 'detached', timeout: 15_000 }),
+      notice.waitFor({ state: 'visible', timeout: 15_000 })
     ]);
   } catch {
     return false;
   }
+  if (await notice.isVisible().catch(() => false)) {
+    return false;
+  }
+  await page
+    .waitForURL((url) => url.pathname !== '/login', { timeout: 15_000 })
+    .catch(() => undefined);
   return !new URL(page.url()).pathname.startsWith('/login');
 }
 
@@ -83,5 +89,7 @@ export async function completePasswordReset(
   await passwordField(page, 'newPassword').fill(newPassword);
   await passwordField(page, 'confirmPassword').fill(newPassword);
   await page.getByRole('button', { name: '确认修改' }).click();
-  await page.waitForURL(/\/login$/, { timeout: 15_000 });
+  await page.waitForURL((url) => !url.pathname.startsWith('/reset-password'), {
+    timeout: 30_000
+  });
 }

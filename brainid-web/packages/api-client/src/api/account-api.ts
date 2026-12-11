@@ -32,15 +32,11 @@ import type { ChangePasswordRequest } from '../models';
 // @ts-ignore
 import type { ChangePhoneRequest } from '../models';
 // @ts-ignore
-import type { ForgetPasswordRequest } from '../models';
-// @ts-ignore
 import type { PrepareChangeEmailRequest } from '../models';
 // @ts-ignore
 import type { PrepareChangePasswordRequest } from '../models';
 // @ts-ignore
 import type { PrepareChangePhoneRequest } from '../models';
-// @ts-ignore
-import type { PrepareForgetPasswordRequest } from '../models';
 // @ts-ignore
 import type { ResetPasswordRequest } from '../models';
 // @ts-ignore
@@ -192,78 +188,6 @@ export const AccountApiAxiosParamCreator = function (configuration?: Configurati
         },
         /**
          *
-         * @summary Forgot password
-         * @param {ForgetPasswordRequest} forgetPasswordRequest
-         * @param {*} [options] Override http request option.
-         * @throws {RequiredError}
-         */
-        portalAccountForgetPassword: async (forgetPasswordRequest: ForgetPasswordRequest, options: RawAxiosRequestConfig = {}): Promise<RequestArgs> => {
-            // verify required parameter 'forgetPasswordRequest' is not null or undefined
-            assertParamExists('portalAccountForgetPassword', 'forgetPasswordRequest', forgetPasswordRequest)
-            const localVarPath = `/apis/brainid.tolim.cn/0.1.0-alpha.1/account/forget_password`;
-            // use dummy base URL string because the URL constructor only accepts absolute URLs.
-            const localVarUrlObj = new URL(localVarPath, DUMMY_BASE_URL);
-            let baseOptions;
-            if (configuration) {
-                baseOptions = configuration.baseOptions;
-            }
-
-            const localVarRequestOptions = { method: 'PUT', ...baseOptions, ...options};
-            const localVarHeaderParameter = {} as any;
-            const localVarQueryParameter = {} as any;
-
-            localVarHeaderParameter['Content-Type'] = 'application/json';
-            localVarHeaderParameter['Accept'] = '*/*';
-
-            setSearchParams(localVarUrlObj, localVarQueryParameter);
-            let headersFromBaseOptions = baseOptions && baseOptions.headers ? baseOptions.headers : {};
-            localVarRequestOptions.headers = {...localVarHeaderParameter, ...headersFromBaseOptions, ...options.headers};
-            localVarRequestOptions.data = serializeDataIfNeeded(forgetPasswordRequest, localVarRequestOptions, configuration)
-
-            return {
-                url: toPathString(localVarUrlObj),
-                options: localVarRequestOptions,
-            };
-        },
-        /**
-         *
-         * @summary Send forgot-password verification code
-         * @param {string} recipient Verification code recipient (email or phone)
-         * @param {*} [options] Override http request option.
-         * @throws {RequiredError}
-         */
-        portalAccountForgetPasswordCode: async (recipient: string, options: RawAxiosRequestConfig = {}): Promise<RequestArgs> => {
-            // verify required parameter 'recipient' is not null or undefined
-            assertParamExists('portalAccountForgetPasswordCode', 'recipient', recipient)
-            const localVarPath = `/apis/brainid.tolim.cn/0.1.0-alpha.1/account/forget_password_code`;
-            // use dummy base URL string because the URL constructor only accepts absolute URLs.
-            const localVarUrlObj = new URL(localVarPath, DUMMY_BASE_URL);
-            let baseOptions;
-            if (configuration) {
-                baseOptions = configuration.baseOptions;
-            }
-
-            const localVarRequestOptions = { method: 'GET', ...baseOptions, ...options};
-            const localVarHeaderParameter = {} as any;
-            const localVarQueryParameter = {} as any;
-
-            if (recipient !== undefined) {
-                localVarQueryParameter['recipient'] = recipient;
-            }
-
-            localVarHeaderParameter['Accept'] = '*/*';
-
-            setSearchParams(localVarUrlObj, localVarQueryParameter);
-            let headersFromBaseOptions = baseOptions && baseOptions.headers ? baseOptions.headers : {};
-            localVarRequestOptions.headers = {...localVarHeaderParameter, ...headersFromBaseOptions, ...options.headers};
-
-            return {
-                url: toPathString(localVarUrlObj),
-                options: localVarRequestOptions,
-            };
-        },
-        /**
-         *
          * @summary List bound identity providers
          * @param {*} [options] Override http request option.
          * @throws {RequiredError}
@@ -391,41 +315,6 @@ export const AccountApiAxiosParamCreator = function (configuration?: Configurati
             let headersFromBaseOptions = baseOptions && baseOptions.headers ? baseOptions.headers : {};
             localVarRequestOptions.headers = {...localVarHeaderParameter, ...headersFromBaseOptions, ...options.headers};
             localVarRequestOptions.data = serializeDataIfNeeded(prepareChangePhoneRequest, localVarRequestOptions, configuration)
-
-            return {
-                url: toPathString(localVarUrlObj),
-                options: localVarRequestOptions,
-            };
-        },
-        /**
-         *
-         * @summary Prepare forgot password
-         * @param {PrepareForgetPasswordRequest} prepareForgetPasswordRequest
-         * @param {*} [options] Override http request option.
-         * @throws {RequiredError}
-         */
-        portalAccountPrepareForgetPassword: async (prepareForgetPasswordRequest: PrepareForgetPasswordRequest, options: RawAxiosRequestConfig = {}): Promise<RequestArgs> => {
-            // verify required parameter 'prepareForgetPasswordRequest' is not null or undefined
-            assertParamExists('portalAccountPrepareForgetPassword', 'prepareForgetPasswordRequest', prepareForgetPasswordRequest)
-            const localVarPath = `/apis/brainid.tolim.cn/0.1.0-alpha.1/account/prepare_forget_password`;
-            // use dummy base URL string because the URL constructor only accepts absolute URLs.
-            const localVarUrlObj = new URL(localVarPath, DUMMY_BASE_URL);
-            let baseOptions;
-            if (configuration) {
-                baseOptions = configuration.baseOptions;
-            }
-
-            const localVarRequestOptions = { method: 'POST', ...baseOptions, ...options};
-            const localVarHeaderParameter = {} as any;
-            const localVarQueryParameter = {} as any;
-
-            localVarHeaderParameter['Content-Type'] = 'application/json';
-            localVarHeaderParameter['Accept'] = '*/*';
-
-            setSearchParams(localVarUrlObj, localVarQueryParameter);
-            let headersFromBaseOptions = baseOptions && baseOptions.headers ? baseOptions.headers : {};
-            localVarRequestOptions.headers = {...localVarHeaderParameter, ...headersFromBaseOptions, ...options.headers};
-            localVarRequestOptions.data = serializeDataIfNeeded(prepareForgetPasswordRequest, localVarRequestOptions, configuration)
 
             return {
                 url: toPathString(localVarUrlObj),
@@ -564,32 +453,6 @@ export const AccountApiFp = function(configuration?: Configuration) {
         },
         /**
          *
-         * @summary Forgot password
-         * @param {ForgetPasswordRequest} forgetPasswordRequest
-         * @param {*} [options] Override http request option.
-         * @throws {RequiredError}
-         */
-        async portalAccountForgetPassword(forgetPasswordRequest: ForgetPasswordRequest, options?: RawAxiosRequestConfig): Promise<(axios?: AxiosInstance, basePath?: string) => AxiosPromise<ApiRestResultBoolean>> {
-            const localVarAxiosArgs = await localVarAxiosParamCreator.portalAccountForgetPassword(forgetPasswordRequest, options);
-            const localVarOperationServerIndex = configuration?.serverIndex ?? 0;
-            const localVarOperationServerBasePath = operationServerMap['AccountApi.portalAccountForgetPassword']?.[localVarOperationServerIndex]?.url;
-            return (axios, basePath) => createRequestFunction(localVarAxiosArgs, globalAxios, BASE_PATH, configuration)(axios, localVarOperationServerBasePath || basePath);
-        },
-        /**
-         *
-         * @summary Send forgot-password verification code
-         * @param {string} recipient Verification code recipient (email or phone)
-         * @param {*} [options] Override http request option.
-         * @throws {RequiredError}
-         */
-        async portalAccountForgetPasswordCode(recipient: string, options?: RawAxiosRequestConfig): Promise<(axios?: AxiosInstance, basePath?: string) => AxiosPromise<ApiRestResultBoolean>> {
-            const localVarAxiosArgs = await localVarAxiosParamCreator.portalAccountForgetPasswordCode(recipient, options);
-            const localVarOperationServerIndex = configuration?.serverIndex ?? 0;
-            const localVarOperationServerBasePath = operationServerMap['AccountApi.portalAccountForgetPasswordCode']?.[localVarOperationServerIndex]?.url;
-            return (axios, basePath) => createRequestFunction(localVarAxiosArgs, globalAxios, BASE_PATH, configuration)(axios, localVarOperationServerBasePath || basePath);
-        },
-        /**
-         *
          * @summary List bound identity providers
          * @param {*} [options] Override http request option.
          * @throws {RequiredError}
@@ -637,19 +500,6 @@ export const AccountApiFp = function(configuration?: Configuration) {
             const localVarAxiosArgs = await localVarAxiosParamCreator.portalAccountPrepareChangePhone(prepareChangePhoneRequest, options);
             const localVarOperationServerIndex = configuration?.serverIndex ?? 0;
             const localVarOperationServerBasePath = operationServerMap['AccountApi.portalAccountPrepareChangePhone']?.[localVarOperationServerIndex]?.url;
-            return (axios, basePath) => createRequestFunction(localVarAxiosArgs, globalAxios, BASE_PATH, configuration)(axios, localVarOperationServerBasePath || basePath);
-        },
-        /**
-         *
-         * @summary Prepare forgot password
-         * @param {PrepareForgetPasswordRequest} prepareForgetPasswordRequest
-         * @param {*} [options] Override http request option.
-         * @throws {RequiredError}
-         */
-        async portalAccountPrepareForgetPassword(prepareForgetPasswordRequest: PrepareForgetPasswordRequest, options?: RawAxiosRequestConfig): Promise<(axios?: AxiosInstance, basePath?: string) => AxiosPromise<ApiRestResultBoolean>> {
-            const localVarAxiosArgs = await localVarAxiosParamCreator.portalAccountPrepareForgetPassword(prepareForgetPasswordRequest, options);
-            const localVarOperationServerIndex = configuration?.serverIndex ?? 0;
-            const localVarOperationServerBasePath = operationServerMap['AccountApi.portalAccountPrepareForgetPassword']?.[localVarOperationServerIndex]?.url;
             return (axios, basePath) => createRequestFunction(localVarAxiosArgs, globalAxios, BASE_PATH, configuration)(axios, localVarOperationServerBasePath || basePath);
         },
         /**
@@ -729,26 +579,6 @@ export const AccountApiFactory = function (configuration?: Configuration, basePa
         },
         /**
          *
-         * @summary Forgot password
-         * @param {AccountApiPortalAccountForgetPasswordRequest} requestParameters Request parameters.
-         * @param {*} [options] Override http request option.
-         * @throws {RequiredError}
-         */
-        portalAccountForgetPassword(requestParameters: AccountApiPortalAccountForgetPasswordRequest, options?: RawAxiosRequestConfig): AxiosPromise<ApiRestResultBoolean> {
-            return localVarFp.portalAccountForgetPassword(requestParameters.forgetPasswordRequest, options).then((request) => request(axios, basePath));
-        },
-        /**
-         *
-         * @summary Send forgot-password verification code
-         * @param {AccountApiPortalAccountForgetPasswordCodeRequest} requestParameters Request parameters.
-         * @param {*} [options] Override http request option.
-         * @throws {RequiredError}
-         */
-        portalAccountForgetPasswordCode(requestParameters: AccountApiPortalAccountForgetPasswordCodeRequest, options?: RawAxiosRequestConfig): AxiosPromise<ApiRestResultBoolean> {
-            return localVarFp.portalAccountForgetPasswordCode(requestParameters.recipient, options).then((request) => request(axios, basePath));
-        },
-        /**
-         *
          * @summary List bound identity providers
          * @param {*} [options] Override http request option.
          * @throws {RequiredError}
@@ -785,16 +615,6 @@ export const AccountApiFactory = function (configuration?: Configuration, basePa
          */
         portalAccountPrepareChangePhone(requestParameters: AccountApiPortalAccountPrepareChangePhoneRequest, options?: RawAxiosRequestConfig): AxiosPromise<ApiRestResultBoolean> {
             return localVarFp.portalAccountPrepareChangePhone(requestParameters.prepareChangePhoneRequest, options).then((request) => request(axios, basePath));
-        },
-        /**
-         *
-         * @summary Prepare forgot password
-         * @param {AccountApiPortalAccountPrepareForgetPasswordRequest} requestParameters Request parameters.
-         * @param {*} [options] Override http request option.
-         * @throws {RequiredError}
-         */
-        portalAccountPrepareForgetPassword(requestParameters: AccountApiPortalAccountPrepareForgetPasswordRequest, options?: RawAxiosRequestConfig): AxiosPromise<ApiRestResultBoolean> {
-            return localVarFp.portalAccountPrepareForgetPassword(requestParameters.prepareForgetPasswordRequest, options).then((request) => request(axios, basePath));
         },
         /**
          *
@@ -848,23 +668,6 @@ export interface AccountApiPortalAccountChangePhoneRequest {
 }
 
 /**
- * Request parameters for portalAccountForgetPassword operation in AccountApi.
- */
-export interface AccountApiPortalAccountForgetPasswordRequest {
-    readonly forgetPasswordRequest: ForgetPasswordRequest
-}
-
-/**
- * Request parameters for portalAccountForgetPasswordCode operation in AccountApi.
- */
-export interface AccountApiPortalAccountForgetPasswordCodeRequest {
-    /**
-     * Verification code recipient (email or phone)
-     */
-    readonly recipient: string
-}
-
-/**
  * Request parameters for portalAccountPrepareChangeEmail operation in AccountApi.
  */
 export interface AccountApiPortalAccountPrepareChangeEmailRequest {
@@ -883,13 +686,6 @@ export interface AccountApiPortalAccountPrepareChangePasswordRequest {
  */
 export interface AccountApiPortalAccountPrepareChangePhoneRequest {
     readonly prepareChangePhoneRequest: PrepareChangePhoneRequest
-}
-
-/**
- * Request parameters for portalAccountPrepareForgetPassword operation in AccountApi.
- */
-export interface AccountApiPortalAccountPrepareForgetPasswordRequest {
-    readonly prepareForgetPasswordRequest: PrepareForgetPasswordRequest
 }
 
 /**
@@ -959,28 +755,6 @@ export class AccountApi extends BaseAPI {
 
     /**
      *
-     * @summary Forgot password
-     * @param {AccountApiPortalAccountForgetPasswordRequest} requestParameters Request parameters.
-     * @param {*} [options] Override http request option.
-     * @throws {RequiredError}
-     */
-    public portalAccountForgetPassword(requestParameters: AccountApiPortalAccountForgetPasswordRequest, options?: RawAxiosRequestConfig) {
-        return AccountApiFp(this.configuration).portalAccountForgetPassword(requestParameters.forgetPasswordRequest, options).then((request) => request(this.axios, this.basePath));
-    }
-
-    /**
-     *
-     * @summary Send forgot-password verification code
-     * @param {AccountApiPortalAccountForgetPasswordCodeRequest} requestParameters Request parameters.
-     * @param {*} [options] Override http request option.
-     * @throws {RequiredError}
-     */
-    public portalAccountForgetPasswordCode(requestParameters: AccountApiPortalAccountForgetPasswordCodeRequest, options?: RawAxiosRequestConfig) {
-        return AccountApiFp(this.configuration).portalAccountForgetPasswordCode(requestParameters.recipient, options).then((request) => request(this.axios, this.basePath));
-    }
-
-    /**
-     *
      * @summary List bound identity providers
      * @param {*} [options] Override http request option.
      * @throws {RequiredError}
@@ -1020,17 +794,6 @@ export class AccountApi extends BaseAPI {
      */
     public portalAccountPrepareChangePhone(requestParameters: AccountApiPortalAccountPrepareChangePhoneRequest, options?: RawAxiosRequestConfig) {
         return AccountApiFp(this.configuration).portalAccountPrepareChangePhone(requestParameters.prepareChangePhoneRequest, options).then((request) => request(this.axios, this.basePath));
-    }
-
-    /**
-     *
-     * @summary Prepare forgot password
-     * @param {AccountApiPortalAccountPrepareForgetPasswordRequest} requestParameters Request parameters.
-     * @param {*} [options] Override http request option.
-     * @throws {RequiredError}
-     */
-    public portalAccountPrepareForgetPassword(requestParameters: AccountApiPortalAccountPrepareForgetPasswordRequest, options?: RawAxiosRequestConfig) {
-        return AccountApiFp(this.configuration).portalAccountPrepareForgetPassword(requestParameters.prepareForgetPasswordRequest, options).then((request) => request(this.axios, this.basePath));
     }
 
     /**

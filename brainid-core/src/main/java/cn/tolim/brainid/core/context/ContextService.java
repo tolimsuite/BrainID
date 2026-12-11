@@ -154,6 +154,18 @@ public final class ContextService {
     return getSupportProperties().getServer().getMgtPublicBaseUrl();
   }
 
+  public static String getAuthPublicBaseUrl() {
+    return getSupportProperties().getServer().getAuthPublicBaseUrl();
+  }
+
+  public static String getOidcPublicBaseUrl() {
+    return getSupportProperties().getServer().getAuthPublicBaseUrl();
+  }
+
+  public static String getAuthLoginUrl() {
+    return getSupportProperties().getServer().getAuthPublicBaseUrl() + FE_LOGIN;
+  }
+
   public static String getPortalPublicBaseUrl() {
     return getSupportProperties().getServer().getPortalPublicBaseUrl();
   }

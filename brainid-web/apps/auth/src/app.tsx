@@ -1,0 +1,54 @@
+import { getAntdLocale } from '@brainid/site-i18n/antd';
+import { I18nProvider, useClientLocaleSync, useLocale, useTranslation } from '@brainid/site-i18n/react';
+import { ConfigProvider, Result } from 'antd';
+import { Component } from 'react';
+import type { ReactNode } from 'react';
+
+import { LocaleSwitch } from '@/components/locale-switch';
+import { i18n } from '@/locales';
+import '@/styles/global.css';
+
+function GeneralErrorPage(): ReactNode {
+  const t = useTranslation();
+  return (
+    <Result
+      status="error"
+      title={t('error.generalTitle')}
+      subTitle={t('error.generalDescription')}
+    />
+  );
+}
+
+class ErrorBoundary extends Component<Readonly<{ children: ReactNode }>, { failed: boolean }> {
+  state = { failed: false };
+
+  static getDerivedStateFromError(): { failed: boolean } {
+    return { failed: true };
+  }
+
+  render(): ReactNode {
+    return this.state.failed ? <GeneralErrorPage /> : this.props.children;
+  }
+}
+
+function AppShell({ children }: Readonly<{ children: ReactNode }>) {
+  useClientLocaleSync();
+  const locale = useLocale();
+
+  return (
+    <ConfigProvider locale={getAntdLocale(locale)}>
+      {children}
+      <LocaleSwitch />
+    </ConfigProvider>
+  );
+}
+
+export function rootContainer(container: ReactNode) {
+  return (
+    <I18nProvider i18n={i18n}>
+      <ErrorBoundary>
+        <AppShell>{container}</AppShell>
+      </ErrorBoundary>
+    </I18nProvider>
+  );
+}

@@ -4,10 +4,12 @@ set -euo pipefail
 /usr/local/bin/wait-for-port.sh 1898 180
 /usr/local/bin/wait-for-port.sh 1989 180
 /usr/local/bin/wait-for-port.sh 1988 180
+/usr/local/bin/wait-for-port.sh 1990 180
 
 : "${BRAINID_PORTAL_DOMAIN:?BRAINID_PORTAL_DOMAIN is required}"
 : "${BRAINID_MGT_DOMAIN:?BRAINID_MGT_DOMAIN is required}"
 : "${BRAINID_OPENAPI_DOMAIN:?BRAINID_OPENAPI_DOMAIN is required}"
+: "${BRAINID_AUTH_DOMAIN:?BRAINID_AUTH_DOMAIN is required}"
 
 if [[ "${BRAINID_HTTP_ONLY:-false}" == "true" ]]; then
   template=/etc/nginx/templates/http.conf.template
@@ -18,7 +20,7 @@ else
   exit 1
 fi
 
-envsubst '${BRAINID_PORTAL_DOMAIN} ${BRAINID_MGT_DOMAIN} ${BRAINID_OPENAPI_DOMAIN}' \
+envsubst '${BRAINID_PORTAL_DOMAIN} ${BRAINID_MGT_DOMAIN} ${BRAINID_OPENAPI_DOMAIN} ${BRAINID_AUTH_DOMAIN}' \
   < "${template}" > /etc/nginx/conf.d/default.conf
 nginx -t
 exec nginx -g 'daemon off;'

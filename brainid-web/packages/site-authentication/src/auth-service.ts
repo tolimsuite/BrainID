@@ -86,8 +86,11 @@ export class AuthService implements AuthServiceLike {
     }
   }
 
-  async logout(): Promise<void> {
-    await this.axios.post(this.logoutUrl);
+  async logout(): Promise<string | undefined> {
+    const response = await this.axios.post<AuthResultEnvelope<{ logoutUrl?: string }>>(
+      this.logoutUrl
+    );
+    return response.data?.result?.logoutUrl;
   }
 }
 

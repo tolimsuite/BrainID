@@ -100,7 +100,7 @@ public final class OidcAuthorizationServerContextFilter extends OncePerRequestFi
               .issuer(
                   sub.replace(
                       HttpUrlUtils.format(
-                          ContextService.getPortalPublicBaseUrl() + OIDC_AUTHORIZE_PATH)))
+                          ContextService.getOidcPublicBaseUrl() + OIDC_AUTHORIZE_PATH)))
               .authorizationEndpoint(sub.replace(AUTHORIZATION_ENDPOINT))
               .tokenEndpoint(sub.replace(TOKEN_ENDPOINT))
               .jwkSetEndpoint(sub.replace(JWK_SET_ENDPOINT))

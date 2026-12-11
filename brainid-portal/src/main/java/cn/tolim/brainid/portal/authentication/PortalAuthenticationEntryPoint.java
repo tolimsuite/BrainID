@@ -3,7 +3,6 @@ package cn.tolim.brainid.portal.authentication;
 import static cn.tolim.brainid.support.context.ServletContextService.isHtmlRequest;
 import static org.springframework.http.HttpStatus.UNAUTHORIZED;
 
-import cn.tolim.brainid.core.context.ContextService;
 import cn.tolim.brainid.support.result.ApiRestResult;
 import cn.tolim.brainid.support.security.web.AbstractAuthenticationEntryPoint;
 import cn.tolim.brainid.support.util.HttpResponseUtils;
@@ -35,8 +34,7 @@ public class PortalAuthenticationEntryPoint extends AbstractAuthenticationEntryP
               .build();
       HttpResponseUtils.flushResponseJson(response, UNAUTHORIZED.value(), result);
     } else {
-
-      response.sendRedirect(ContextService.getPortalLoginUrl());
+      response.sendRedirect("/oauth2/authorization/portal");
     }
   }
 

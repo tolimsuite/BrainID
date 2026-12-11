@@ -35,6 +35,7 @@ export * from './api/login-configuration-api';
 export * from './api/mail-provider-api';
 export * from './api/organization-api';
 export * from './api/password-policy-configuration-api';
+export * from './api/password-reset-api';
 export * from './api/public-secret-api';
 export * from './api/security-basic-settings-api';
 export * from './api/security-defense-policy-api';

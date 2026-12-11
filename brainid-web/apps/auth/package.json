@@ -1,0 +1,39 @@
+{
+  "name": "@brainid/auth",
+  "version": "0.1.0-alpha.1",
+  "private": true,
+  "scripts": {
+    "predev": "npm --prefix ../.. run build:api-client",
+    "dev": "PORT=4400 max dev",
+    "prebuild": "npm --prefix ../.. run build:api-client",
+    "build": "max build",
+    "postinstall": "max setup",
+    "test": "vitest run --passWithNoTests",
+    "typecheck": "tsc --noEmit -p tsconfig.json"
+  },
+  "dependencies": {
+    "@ant-design/icons": "^6.3.4",
+    "@ant-design/pro-components": "^3.1.16-1",
+    "@brainid/api-client": "0.1.0-alpha.1",
+    "@brainid/site-authentication": "0.1.0-alpha.1",
+    "@brainid/site-i18n": "0.1.0-alpha.1",
+    "@brainid/site-ui": "0.1.0-alpha.1",
+    "@brainid/site-utils": "0.1.0-alpha.1",
+    "antd": "^6.7.3",
+    "antd-style": "^4.1.0",
+    "google-libphonenumber": "^3.2.49",
+    "react": "^19.3.1",
+    "react-dom": "^19.3.1"
+  },
+  "devDependencies": {
+    "@testing-library/react": "^16.3.3",
+    "@types/google-libphonenumber": "^7.4.31",
+    "@types/node": "^26.6.11",
+    "@types/react": "^19.3.3",
+    "@types/react-dom": "^19.3.0",
+    "@umijs/max": "^4.7.45",
+    "jsdom": "^31.0.1",
+    "typescript": "~7.0.2",
+    "vitest": "^5.1.2"
+  }
+}

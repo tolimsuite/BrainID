@@ -18,6 +18,15 @@ public class OidcProtocolConstants {
 
     private ConfigurationSettingNames() {}
 
+    public static final class Oidc {
+      private static final String OIDC_SETTINGS_NAMESPACE = SETTINGS_NAMESPACE.concat("oidc.");
+
+      public static final String BACK_CHANNEL_LOGOUT_URI =
+          OIDC_SETTINGS_NAMESPACE.concat("back-channel-logout-uri");
+
+      private Oidc() {}
+    }
+
     public static final class Token {
       private static final String TOKEN_SETTINGS_NAMESPACE = SETTINGS_NAMESPACE.concat("token.");
 

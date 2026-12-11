@@ -38,7 +38,7 @@ export const ResetPasswordPage = (): ReactElement => {
           return;
         }
         if (!status?.authenticated) {
-          window.location.replace('/login');
+          window.location.replace('/oauth2/authorization/portal');
           return;
         }
         if (status.status !== SESSION_STATUS.REQUIRE_RESET_PASSWORD) {
@@ -49,7 +49,7 @@ export const ResetPasswordPage = (): ReactElement => {
       })
       .catch(() => {
         if (active) {
-          window.location.replace('/login');
+          window.location.replace('/oauth2/authorization/portal');
         }
       });
     return () => {
@@ -63,7 +63,7 @@ export const ResetPasswordPage = (): ReactElement => {
       const result = await resetPassword(values.oldPassword, values.newPassword);
       if (result.success) {
         message.success(t('pages.reset_password.success'));
-        window.location.replace('/login');
+        window.location.replace('/oauth2/authorization/portal');
         return true;
       }
       message.error(result.message ?? t('pages.reset_password.error'));

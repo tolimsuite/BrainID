@@ -76,6 +76,9 @@
       "name" : "Password policy configuration"
     },
     {
+      "name" : "Password reset"
+    },
+    {
       "name" : "Public secret"
     },
     {
@@ -192,8 +195,8 @@
             "required" : false,
             "schema" : {
               "type" : "integer",
-              "description" : "Current page, defaults to the first page",
-              "format" : "int32"
+              "format" : "int32",
+              "description" : "Current page, defaults to the first page"
             }
           },
           {
@@ -203,8 +206,8 @@
             "required" : false,
             "schema" : {
               "type" : "integer",
-              "description" : "Page size, defaults to ten",
-              "format" : "int32"
+              "format" : "int32",
+              "description" : "Page size, defaults to ten"
             }
           },
           {
@@ -444,7 +447,7 @@
     },
     "/apis/brainid.tolim.cn/0.1.0-alpha.1/account/forget_password" : {
       "put" : {
-        "operationId" : "portalAccountForgetPassword",
+        "operationId" : "authPasswordResetForgetPassword",
         "requestBody" : {
           "content" : {
             "application/json" : {
@@ -469,13 +472,13 @@
         },
         "summary" : "Forgot password",
         "tags" : [
-          "Account"
+          "Password reset"
         ]
       }
     },
     "/apis/brainid.tolim.cn/0.1.0-alpha.1/account/forget_password_code" : {
       "get" : {
-        "operationId" : "portalAccountForgetPasswordCode",
+        "operationId" : "authPasswordResetForgetPasswordCode",
         "parameters" : [
           {
             "description" : "Verification code recipient (email or phone)",
@@ -501,7 +504,7 @@
         },
         "summary" : "Send forgot-password verification code",
         "tags" : [
-          "Account"
+          "Password reset"
         ]
       }
     },
@@ -848,7 +851,7 @@
     },
     "/apis/brainid.tolim.cn/0.1.0-alpha.1/account/prepare_forget_password" : {
       "post" : {
-        "operationId" : "portalAccountPrepareForgetPassword",
+        "operationId" : "authPasswordResetPrepareForgetPassword",
         "requestBody" : {
           "content" : {
             "application/json" : {
@@ -873,7 +876,7 @@
         },
         "summary" : "Prepare forgot password",
         "tags" : [
-          "Account"
+          "Password reset"
         ]
       }
     },
@@ -1075,8 +1078,8 @@
             "required" : false,
             "schema" : {
               "type" : "integer",
-              "description" : "Current page, defaults to the first page",
-              "format" : "int32"
+              "format" : "int32",
+              "description" : "Current page, defaults to the first page"
             }
           },
           {
@@ -1086,8 +1089,8 @@
             "required" : false,
             "schema" : {
               "type" : "integer",
-              "description" : "Page size, defaults to ten",
-              "format" : "int32"
+              "format" : "int32",
+              "description" : "Page size, defaults to ten"
             }
           },
           {
@@ -1612,8 +1615,8 @@
             "required" : false,
             "schema" : {
               "type" : "integer",
-              "description" : "Current page, defaults to the first page",
-              "format" : "int32"
+              "format" : "int32",
+              "description" : "Current page, defaults to the first page"
             }
           },
           {
@@ -1623,8 +1626,8 @@
             "required" : false,
             "schema" : {
               "type" : "integer",
-              "description" : "Page size, defaults to ten",
-              "format" : "int32"
+              "format" : "int32",
+              "description" : "Page size, defaults to ten"
             }
           },
           {
@@ -1859,8 +1862,8 @@
             "required" : false,
             "schema" : {
               "type" : "integer",
-              "description" : "Current page, defaults to the first page",
-              "format" : "int32"
+              "format" : "int32",
+              "description" : "Current page, defaults to the first page"
             }
           },
           {
@@ -1870,8 +1873,8 @@
             "required" : false,
             "schema" : {
               "type" : "integer",
-              "description" : "Page size, defaults to ten",
-              "format" : "int32"
+              "format" : "int32",
+              "description" : "Page size, defaults to ten"
             }
           },
           {
@@ -2005,8 +2008,8 @@
             "name" : "appId",
             "required" : true,
             "schema" : {
-              "minLength" : 1,
-              "type" : "string"
+              "type" : "string",
+              "minLength" : 1
             }
           },
           {
@@ -2362,8 +2365,8 @@
             "required" : false,
             "schema" : {
               "type" : "integer",
-              "description" : "Current page, defaults to the first page",
-              "format" : "int32"
+              "format" : "int32",
+              "description" : "Current page, defaults to the first page"
             }
           },
           {
@@ -2373,8 +2376,8 @@
             "required" : false,
             "schema" : {
               "type" : "integer",
-              "description" : "Page size, defaults to ten",
-              "format" : "int32"
+              "format" : "int32",
+              "description" : "Page size, defaults to ten"
             }
           },
           {
@@ -2555,8 +2558,8 @@
             "required" : false,
             "schema" : {
               "type" : "integer",
-              "description" : "Current page, defaults to the first page",
-              "format" : "int32"
+              "format" : "int32",
+              "description" : "Current page, defaults to the first page"
             }
           },
           {
@@ -2566,8 +2569,8 @@
             "required" : false,
             "schema" : {
               "type" : "integer",
-              "description" : "Page size, defaults to ten",
-              "format" : "int32"
+              "format" : "int32",
+              "description" : "Page size, defaults to ten"
             }
           },
           {
@@ -2716,8 +2719,8 @@
             "required" : false,
             "schema" : {
               "type" : "integer",
-              "description" : "Current page, defaults to the first page",
-              "format" : "int32"
+              "format" : "int32",
+              "description" : "Current page, defaults to the first page"
             }
           },
           {
@@ -2727,8 +2730,8 @@
             "required" : false,
             "schema" : {
               "type" : "integer",
-              "description" : "Page size, defaults to ten",
-              "format" : "int32"
+              "format" : "int32",
+              "description" : "Page size, defaults to ten"
             }
           },
           {
@@ -2817,8 +2820,8 @@
             "name" : "code",
             "required" : true,
             "schema" : {
-              "minLength" : 1,
-              "type" : "string"
+              "type" : "string",
+              "minLength" : 1
             }
           }
         ],
@@ -3087,8 +3090,8 @@
             "required" : false,
             "schema" : {
               "type" : "integer",
-              "description" : "Current page, defaults to the first page",
-              "format" : "int32"
+              "format" : "int32",
+              "description" : "Current page, defaults to the first page"
             }
           },
           {
@@ -3098,8 +3101,8 @@
             "required" : false,
             "schema" : {
               "type" : "integer",
-              "description" : "Page size, defaults to ten",
-              "format" : "int32"
+              "format" : "int32",
+              "description" : "Page size, defaults to ten"
             }
           },
           {
@@ -3373,8 +3376,8 @@
             "required" : false,
             "schema" : {
               "type" : "integer",
-              "description" : "Current page, defaults to the first page",
-              "format" : "int32"
+              "format" : "int32",
+              "description" : "Current page, defaults to the first page"
             }
           },
           {
@@ -3384,8 +3387,8 @@
             "required" : false,
             "schema" : {
               "type" : "integer",
-              "description" : "Page size, defaults to ten",
-              "format" : "int32"
+              "format" : "int32",
+              "description" : "Page size, defaults to ten"
             }
           },
           {
@@ -3648,8 +3651,8 @@
             "required" : false,
             "schema" : {
               "type" : "integer",
-              "description" : "Current page, defaults to the first page",
-              "format" : "int32"
+              "format" : "int32",
+              "description" : "Current page, defaults to the first page"
             }
           },
           {
@@ -3659,8 +3662,8 @@
             "required" : false,
             "schema" : {
               "type" : "integer",
-              "description" : "Page size, defaults to ten",
-              "format" : "int32"
+              "format" : "int32",
+              "description" : "Page size, defaults to ten"
             }
           },
           {
@@ -3695,8 +3698,8 @@
             "name" : "identitySourceId",
             "required" : true,
             "schema" : {
-              "minLength" : 1,
-              "type" : "string"
+              "type" : "string",
+              "minLength" : 1
             }
           },
           {
@@ -3833,8 +3836,8 @@
             "required" : false,
             "schema" : {
               "type" : "integer",
-              "description" : "Current page, defaults to the first page",
-              "format" : "int32"
+              "format" : "int32",
+              "description" : "Current page, defaults to the first page"
             }
           },
           {
@@ -3844,8 +3847,8 @@
             "required" : false,
             "schema" : {
               "type" : "integer",
-              "description" : "Page size, defaults to ten",
-              "format" : "int32"
+              "format" : "int32",
+              "description" : "Page size, defaults to ten"
             }
           },
           {
@@ -3975,8 +3978,8 @@
             "required" : false,
             "schema" : {
               "type" : "integer",
-              "description" : "Current page, defaults to the first page",
-              "format" : "int32"
+              "format" : "int32",
+              "description" : "Current page, defaults to the first page"
             }
           },
           {
@@ -3986,8 +3989,8 @@
             "required" : false,
             "schema" : {
               "type" : "integer",
-              "description" : "Page size, defaults to ten",
-              "format" : "int32"
+              "format" : "int32",
+              "description" : "Page size, defaults to ten"
             }
           },
           {
@@ -4022,8 +4025,8 @@
             "name" : "identitySourceId",
             "required" : true,
             "schema" : {
-              "minLength" : 1,
-              "type" : "string"
+              "type" : "string",
+              "minLength" : 1
             }
           },
           {
@@ -4097,8 +4100,8 @@
             "required" : false,
             "schema" : {
               "type" : "integer",
-              "description" : "Current page, defaults to the first page",
-              "format" : "int32"
+              "format" : "int32",
+              "description" : "Current page, defaults to the first page"
             }
           },
           {
@@ -4108,8 +4111,8 @@
             "required" : false,
             "schema" : {
               "type" : "integer",
-              "description" : "Page size, defaults to ten",
-              "format" : "int32"
+              "format" : "int32",
+              "description" : "Page size, defaults to ten"
             }
           },
           {
@@ -4144,8 +4147,8 @@
             "name" : "syncHistoryId",
             "required" : true,
             "schema" : {
-              "minLength" : 1,
-              "type" : "string"
+              "type" : "string",
+              "minLength" : 1
             }
           },
           {
@@ -4242,7 +4245,7 @@
     },
     "/apis/brainid.tolim.cn/0.1.0-alpha.1/login/config" : {
       "get" : {
-        "operationId" : "portalLoginConfigGetLoginConfig",
+        "operationId" : "authLoginConfigGetLoginConfig",
         "responses" : {
           "200" : {
             "content" : {
@@ -4915,8 +4918,8 @@
             "required" : false,
             "schema" : {
               "type" : "integer",
-              "description" : "Current page, defaults to the first page",
-              "format" : "int32"
+              "format" : "int32",
+              "description" : "Current page, defaults to the first page"
             }
           },
           {
@@ -4926,8 +4929,8 @@
             "required" : false,
             "schema" : {
               "type" : "integer",
-              "description" : "Page size, defaults to ten",
-              "format" : "int32"
+              "format" : "int32",
+              "description" : "Page size, defaults to ten"
             }
           },
           {
@@ -5028,8 +5031,8 @@
             "name" : "value",
             "required" : true,
             "schema" : {
-              "minLength" : 1,
-              "type" : "string"
+              "type" : "string",
+              "minLength" : 1
             }
           },
           {
@@ -5070,8 +5073,8 @@
             "name" : "id",
             "required" : true,
             "schema" : {
-              "minLength" : 1,
-              "type" : "string"
+              "type" : "string",
+              "minLength" : 1
             }
           },
           {
@@ -5080,8 +5083,8 @@
             "name" : "password",
             "required" : true,
             "schema" : {
-              "minLength" : 1,
-              "type" : "string"
+              "type" : "string",
+              "minLength" : 1
             }
           }
         ],
@@ -6455,8 +6458,8 @@
             "name" : "userId",
             "required" : true,
             "schema" : {
-              "minLength" : 1,
-              "type" : "string"
+              "type" : "string",
+              "minLength" : 1
             }
           }
         ],
@@ -6489,8 +6492,8 @@
             "required" : false,
             "schema" : {
               "type" : "integer",
-              "description" : "Current page, defaults to the first page",
-              "format" : "int32"
+              "format" : "int32",
+              "description" : "Current page, defaults to the first page"
             }
           },
           {
@@ -6500,8 +6503,8 @@
             "required" : false,
             "schema" : {
               "type" : "integer",
-              "description" : "Page size, defaults to ten",
-              "format" : "int32"
+              "format" : "int32",
+              "description" : "Page size, defaults to ten"
             }
           },
           {
@@ -6649,8 +6652,8 @@
             "required" : false,
             "schema" : {
               "type" : "integer",
-              "description" : "Current page, defaults to the first page",
-              "format" : "int32"
+              "format" : "int32",
+              "description" : "Current page, defaults to the first page"
             }
           },
           {
@@ -6660,8 +6663,8 @@
             "required" : false,
             "schema" : {
               "type" : "integer",
-              "description" : "Page size, defaults to ten",
-              "format" : "int32"
+              "format" : "int32",
+              "description" : "Page size, defaults to ten"
             }
           },
           {
@@ -6719,8 +6722,8 @@
             "required" : false,
             "schema" : {
               "type" : "integer",
-              "description" : "Current page, defaults to the first page",
-              "format" : "int32"
+              "format" : "int32",
+              "description" : "Current page, defaults to the first page"
             }
           },
           {
@@ -6730,8 +6733,8 @@
             "required" : false,
             "schema" : {
               "type" : "integer",
-              "description" : "Page size, defaults to ten",
-              "format" : "int32"
+              "format" : "int32",
+              "description" : "Page size, defaults to ten"
             }
           },
           {
@@ -6766,8 +6769,8 @@
             "name" : "id",
             "required" : true,
             "schema" : {
-              "minLength" : 1,
-              "type" : "string"
+              "type" : "string",
+              "minLength" : 1
             }
           },
           {
@@ -6854,8 +6857,8 @@
             "name" : "value",
             "required" : true,
             "schema" : {
-              "minLength" : 1,
-              "type" : "string"
+              "type" : "string",
+              "minLength" : 1
             }
           },
           {
@@ -7207,8 +7210,8 @@
             "name" : "id",
             "required" : true,
             "schema" : {
-              "minLength" : 1,
-              "type" : "string"
+              "type" : "string",
+              "minLength" : 1
             }
           }
         ],
@@ -7439,8 +7442,8 @@
             "required" : false,
             "schema" : {
               "type" : "integer",
-              "description" : "Current page, defaults to the first page",
-              "format" : "int32"
+              "format" : "int32",
+              "description" : "Current page, defaults to the first page"
             }
           },
           {
@@ -7450,8 +7453,8 @@
             "required" : false,
             "schema" : {
               "type" : "integer",
-              "description" : "Page size, defaults to ten",
-              "format" : "int32"
+              "format" : "int32",
+              "description" : "Page size, defaults to ten"
             }
           },
           {
@@ -7610,8 +7613,8 @@
             "required" : false,
             "schema" : {
               "type" : "integer",
-              "description" : "Current page, defaults to the first page",
-              "format" : "int32"
+              "format" : "int32",
+              "description" : "Current page, defaults to the first page"
             }
           },
           {
@@ -7621,8 +7624,8 @@
             "required" : false,
             "schema" : {
               "type" : "integer",
-              "description" : "Page size, defaults to ten",
-              "format" : "int32"
+              "format" : "int32",
+              "description" : "Page size, defaults to ten"
             }
           },
           {
@@ -7683,10 +7686,8 @@
   "components" : {
     "schemas" : {
       "AdministratorCreateParam" : {
-        "required" : [
-          "username"
-        ],
         "type" : "object",
+        "description" : "Create Administrator request",
         "properties" : {
           "email" : {
             "type" : "string",
@@ -7705,15 +7706,18 @@
             "description" : "Remark"
           },
           "username" : {
-            "minLength" : 1,
             "type" : "string",
-            "description" : "Username"
+            "description" : "Username",
+            "minLength" : 1
           }
         },
-        "description" : "Create Administrator request"
+        "required" : [
+          "username"
+        ]
       },
       "AdministratorListResult" : {
         "type" : "object",
+        "description" : "Administrator list response",
         "properties" : {
           "authTotal" : {
             "type" : "integer",
@@ -7760,11 +7764,11 @@
           "username" : {
             "type" : "string"
           }
-        },
-        "description" : "Administrator list response"
+        }
       },
       "AdministratorResult" : {
         "type" : "object",
+        "description" : "Get administrator by ID",
         "properties" : {
           "authTotal" : {
             "type" : "integer",
@@ -7807,14 +7811,11 @@
           "username" : {
             "type" : "string"
           }
-        },
-        "description" : "Get administrator by ID"
+        }
       },
       "AdministratorUpdateParam" : {
-        "required" : [
-          "id"
-        ],
         "type" : "object",
+        "description" : "Update Administrator request",
         "properties" : {
           "avatar" : {
             "type" : "string",
@@ -7825,8 +7826,8 @@
             "description" : "Email"
           },
           "id" : {
-            "minLength" : 1,
             "type" : "string",
+            "minLength" : 1,
             "readOnly" : true
           },
           "phone" : {
@@ -7838,24 +7839,23 @@
             "description" : "Remark"
           }
         },
-        "description" : "Update Administrator request"
+        "required" : [
+          "id"
+        ]
       },
       "AnalysisQuery" : {
-        "required" : [
-          "endTime",
-          "startTime"
-        ],
         "type" : "object",
+        "description" : "Statistics query parameters",
         "properties" : {
           "endTime" : {
             "type" : "string",
-            "description" : "End date",
-            "format" : "date-time"
+            "format" : "date-time",
+            "description" : "End date"
           },
           "startTime" : {
             "type" : "string",
-            "description" : "Start date",
-            "format" : "date-time"
+            "format" : "date-time",
+            "description" : "Start date"
           },
           "timeInterval" : {
             "type" : "string",
@@ -7866,10 +7866,14 @@
             ]
           }
         },
-        "description" : "Statistics query parameters"
+        "required" : [
+          "endTime",
+          "startTime"
+        ]
       },
       "ApiRestResultAdministratorResult" : {
         "type" : "object",
+        "description" : "API REST",
         "properties" : {
           "message" : {
             "type" : "string",
@@ -7890,11 +7894,11 @@
             "type" : "boolean",
             "description" : "Whether successful"
           }
-        },
-        "description" : "API REST"
+        }
       },
       "ApiRestResultAppCreateResult" : {
         "type" : "object",
+        "description" : "API REST",
         "properties" : {
           "message" : {
             "type" : "string",
@@ -7915,11 +7919,11 @@
             "type" : "boolean",
             "description" : "Whether successful"
           }
-        },
-        "description" : "API REST"
+        }
       },
       "ApiRestResultAppGetResult" : {
         "type" : "object",
+        "description" : "API REST",
         "properties" : {
           "message" : {
             "type" : "string",
@@ -7940,11 +7944,11 @@
             "type" : "boolean",
             "description" : "Whether successful"
           }
-        },
-        "description" : "API REST"
+        }
       },
       "ApiRestResultAppGroupGetResult" : {
         "type" : "object",
+        "description" : "API REST",
         "properties" : {
           "message" : {
             "type" : "string",
@@ -7965,11 +7969,11 @@
             "type" : "boolean",
             "description" : "Whether successful"
           }
-        },
-        "description" : "API REST"
+        }
       },
       "ApiRestResultBoolean" : {
         "type" : "object",
+        "description" : "API REST",
         "properties" : {
           "message" : {
             "type" : "string",
@@ -7991,11 +7995,11 @@
             "type" : "boolean",
             "description" : "Whether successful"
           }
-        },
-        "description" : "API REST"
+        }
       },
       "ApiRestResultCurrentStatusResult" : {
         "type" : "object",
+        "description" : "API REST",
         "properties" : {
           "message" : {
             "type" : "string",
@@ -8016,11 +8020,11 @@
             "type" : "boolean",
             "description" : "Whether successful"
           }
-        },
-        "description" : "API REST"
+        }
       },
       "ApiRestResultCurrentUserResult" : {
         "type" : "object",
+        "description" : "API REST",
         "properties" : {
           "message" : {
             "type" : "string",
@@ -8041,11 +8045,11 @@
             "type" : "boolean",
             "description" : "Whether successful"
           }
-        },
-        "description" : "API REST"
+        }
       },
       "ApiRestResultEmailProviderConfigResult" : {
         "type" : "object",
+        "description" : "API REST",
         "properties" : {
           "message" : {
             "type" : "string",
@@ -8066,11 +8070,11 @@
             "type" : "boolean",
             "description" : "Whether successful"
           }
-        },
-        "description" : "API REST"
+        }
       },
       "ApiRestResultEmailTemplateResult" : {
         "type" : "object",
+        "description" : "API REST",
         "properties" : {
           "message" : {
             "type" : "string",
@@ -8091,11 +8095,11 @@
             "type" : "boolean",
             "description" : "Whether successful"
           }
-        },
-        "description" : "API REST"
+        }
       },
       "ApiRestResultGeoIpProviderResult" : {
         "type" : "object",
+        "description" : "API REST",
         "properties" : {
           "message" : {
             "type" : "string",
@@ -8116,11 +8120,11 @@
             "type" : "boolean",
             "description" : "Whether successful"
           }
-        },
-        "description" : "API REST"
+        }
       },
       "ApiRestResultGeoLocation" : {
         "type" : "object",
+        "description" : "API REST",
         "properties" : {
           "message" : {
             "type" : "string",
@@ -8141,11 +8145,11 @@
             "type" : "boolean",
             "description" : "Whether successful"
           }
-        },
-        "description" : "API REST"
+        }
       },
       "ApiRestResultIdentityProviderCreateResult" : {
         "type" : "object",
+        "description" : "API REST",
         "properties" : {
           "message" : {
             "type" : "string",
@@ -8166,11 +8170,11 @@
             "type" : "boolean",
             "description" : "Whether successful"
           }
-        },
-        "description" : "API REST"
+        }
       },
       "ApiRestResultIdentityProviderResult" : {
         "type" : "object",
+        "description" : "API REST",
         "properties" : {
           "message" : {
             "type" : "string",
@@ -8181,7 +8185,7 @@
             "description" : "Request ID"
           },
           "result" : {
-            "$ref" : "#/components/schemas/MgtIdentityProviderResult"
+            "$ref" : "#/components/schemas/IdentityProviderResult"
           },
           "status" : {
             "type" : "string",
@@ -8191,11 +8195,11 @@
             "type" : "boolean",
             "description" : "Whether successful"
           }
-        },
-        "description" : "API REST"
+        }
       },
       "ApiRestResultIdentitySourceConfigGetResult" : {
         "type" : "object",
+        "description" : "API REST",
         "properties" : {
           "message" : {
             "type" : "string",
@@ -8216,11 +8220,11 @@
             "type" : "boolean",
             "description" : "Whether successful"
           }
-        },
-        "description" : "API REST"
+        }
       },
       "ApiRestResultIdentitySourceCreateResult" : {
         "type" : "object",
+        "description" : "API REST",
         "properties" : {
           "message" : {
             "type" : "string",
@@ -8241,11 +8245,11 @@
             "type" : "boolean",
             "description" : "Whether successful"
           }
-        },
-        "description" : "API REST"
+        }
       },
       "ApiRestResultIdentitySourceGetResult" : {
         "type" : "object",
+        "description" : "API REST",
         "properties" : {
           "message" : {
             "type" : "string",
@@ -8266,11 +8270,11 @@
             "type" : "boolean",
             "description" : "Whether successful"
           }
-        },
-        "description" : "API REST"
+        }
       },
       "ApiRestResultListAppAccount" : {
         "type" : "object",
+        "description" : "API REST",
         "properties" : {
           "message" : {
             "type" : "string",
@@ -8295,11 +8299,11 @@
             "type" : "boolean",
             "description" : "Whether successful"
           }
-        },
-        "description" : "API REST"
+        }
       },
       "ApiRestResultListAppCertListResult" : {
         "type" : "object",
+        "description" : "API REST",
         "properties" : {
           "message" : {
             "type" : "string",
@@ -8324,11 +8328,11 @@
             "type" : "boolean",
             "description" : "Whether successful"
           }
-        },
-        "description" : "API REST"
+        }
       },
       "ApiRestResultListAppGroupListResult" : {
         "type" : "object",
+        "description" : "API REST",
         "properties" : {
           "message" : {
             "type" : "string",
@@ -8353,11 +8357,11 @@
             "type" : "boolean",
             "description" : "Whether successful"
           }
-        },
-        "description" : "API REST"
+        }
       },
       "ApiRestResultListAppTemplateResult" : {
         "type" : "object",
+        "description" : "API REST",
         "properties" : {
           "message" : {
             "type" : "string",
@@ -8382,11 +8386,11 @@
             "type" : "boolean",
             "description" : "Whether successful"
           }
-        },
-        "description" : "API REST"
+        }
       },
       "ApiRestResultListAppVisitRankResult" : {
         "type" : "object",
+        "description" : "API REST",
         "properties" : {
           "message" : {
             "type" : "string",
@@ -8411,11 +8415,11 @@
             "type" : "boolean",
             "description" : "Whether successful"
           }
-        },
-        "description" : "API REST"
+        }
       },
       "ApiRestResultListAuthnHotProviderResult" : {
         "type" : "object",
+        "description" : "API REST",
         "properties" : {
           "message" : {
             "type" : "string",
@@ -8440,11 +8444,11 @@
             "type" : "boolean",
             "description" : "Whether successful"
           }
-        },
-        "description" : "API REST"
+        }
       },
       "ApiRestResultListAuthnQuantityResult" : {
         "type" : "object",
+        "description" : "API REST",
         "properties" : {
           "message" : {
             "type" : "string",
@@ -8469,11 +8473,11 @@
             "type" : "boolean",
             "description" : "Whether successful"
           }
-        },
-        "description" : "API REST"
+        }
       },
       "ApiRestResultListAuthnZoneResult" : {
         "type" : "object",
+        "description" : "API REST",
         "properties" : {
           "message" : {
             "type" : "string",
@@ -8498,11 +8502,11 @@
             "type" : "boolean",
             "description" : "Whether successful"
           }
-        },
-        "description" : "API REST"
+        }
       },
       "ApiRestResultListBatchOrganizationResult" : {
         "type" : "object",
+        "description" : "API REST",
         "properties" : {
           "message" : {
             "type" : "string",
@@ -8527,11 +8531,11 @@
             "type" : "boolean",
             "description" : "Whether successful"
           }
-        },
-        "description" : "API REST"
+        }
       },
       "ApiRestResultListBatchUserResult" : {
         "type" : "object",
+        "description" : "API REST",
         "properties" : {
           "message" : {
             "type" : "string",
@@ -8556,11 +8560,11 @@
             "type" : "boolean",
             "description" : "Whether successful"
           }
-        },
-        "description" : "API REST"
+        }
       },
       "ApiRestResultListBoundIdpListResult" : {
         "type" : "object",
+        "description" : "API REST",
         "properties" : {
           "message" : {
             "type" : "string",
@@ -8585,11 +8589,11 @@
             "type" : "boolean",
             "description" : "Whether successful"
           }
-        },
-        "description" : "API REST"
+        }
       },
       "ApiRestResultListDictResult" : {
         "type" : "object",
+        "description" : "API REST",
         "properties" : {
           "message" : {
             "type" : "string",
@@ -8614,11 +8618,11 @@
             "type" : "boolean",
             "description" : "Whether successful"
           }
-        },
-        "description" : "API REST"
+        }
       },
       "ApiRestResultListEmailTemplateListResult" : {
         "type" : "object",
+        "description" : "API REST",
         "properties" : {
           "message" : {
             "type" : "string",
@@ -8643,11 +8647,11 @@
             "type" : "boolean",
             "description" : "Whether successful"
           }
-        },
-        "description" : "API REST"
+        }
       },
       "ApiRestResultListOnlineSession" : {
         "type" : "object",
+        "description" : "API REST",
         "properties" : {
           "message" : {
             "type" : "string",
@@ -8672,11 +8676,11 @@
             "type" : "boolean",
             "description" : "Whether successful"
           }
-        },
-        "description" : "API REST"
+        }
       },
       "ApiRestResultListOrganizationChildResult" : {
         "type" : "object",
+        "description" : "API REST",
         "properties" : {
           "message" : {
             "type" : "string",
@@ -8701,11 +8705,11 @@
             "type" : "boolean",
             "description" : "Whether successful"
           }
-        },
-        "description" : "API REST"
+        }
       },
       "ApiRestResultListSearchOrganizationResult" : {
         "type" : "object",
+        "description" : "API REST",
         "properties" : {
           "message" : {
             "type" : "string",
@@ -8730,11 +8734,11 @@
             "type" : "boolean",
             "description" : "Whether successful"
           }
-        },
-        "description" : "API REST"
+        }
       },
       "ApiRestResultListSearchOrganizationTreeResult" : {
         "type" : "object",
+        "description" : "API REST",
         "properties" : {
           "message" : {
             "type" : "string",
@@ -8759,11 +8763,11 @@
             "type" : "boolean",
             "description" : "Whether successful"
           }
-        },
-        "description" : "API REST"
+        }
       },
       "ApiRestResultListSmsTemplateListResult" : {
         "type" : "object",
+        "description" : "API REST",
         "properties" : {
           "message" : {
             "type" : "string",
@@ -8788,11 +8792,11 @@
             "type" : "boolean",
             "description" : "Whether successful"
           }
-        },
-        "description" : "API REST"
+        }
       },
       "ApiRestResultListUserIdpBindListResult" : {
         "type" : "object",
+        "description" : "API REST",
         "properties" : {
           "message" : {
             "type" : "string",
@@ -8817,11 +8821,11 @@
             "type" : "boolean",
             "description" : "Whether successful"
           }
-        },
-        "description" : "API REST"
+        }
       },
       "ApiRestResultListWeakPasswordLibListResult" : {
         "type" : "object",
+        "description" : "API REST",
         "properties" : {
           "message" : {
             "type" : "string",
@@ -8846,11 +8850,11 @@
             "type" : "boolean",
             "description" : "Whether successful"
           }
-        },
-        "description" : "API REST"
+        }
       },
       "ApiRestResultLoginConfigResult" : {
         "type" : "object",
+        "description" : "API REST",
         "properties" : {
           "message" : {
             "type" : "string",
@@ -8871,11 +8875,11 @@
             "type" : "boolean",
             "description" : "Whether successful"
           }
-        },
-        "description" : "API REST"
+        }
       },
       "ApiRestResultObject" : {
         "type" : "object",
+        "description" : "API REST",
         "properties" : {
           "message" : {
             "type" : "string",
@@ -8897,11 +8901,11 @@
             "type" : "boolean",
             "description" : "Whether successful"
           }
-        },
-        "description" : "API REST"
+        }
       },
       "ApiRestResultOrganizationResult" : {
         "type" : "object",
+        "description" : "API REST",
         "properties" : {
           "message" : {
             "type" : "string",
@@ -8922,11 +8926,11 @@
             "type" : "boolean",
             "description" : "Whether successful"
           }
-        },
-        "description" : "API REST"
+        }
       },
       "ApiRestResultOrganizationRootResult" : {
         "type" : "object",
+        "description" : "API REST",
         "properties" : {
           "message" : {
             "type" : "string",
@@ -8947,11 +8951,11 @@
             "type" : "boolean",
             "description" : "Whether successful"
           }
-        },
-        "description" : "API REST"
+        }
       },
       "ApiRestResultOverviewResult" : {
         "type" : "object",
+        "description" : "API REST",
         "properties" : {
           "message" : {
             "type" : "string",
@@ -8972,11 +8976,11 @@
             "type" : "boolean",
             "description" : "Whether successful"
           }
-        },
-        "description" : "API REST"
+        }
       },
       "ApiRestResultPageAdministratorListResult" : {
         "type" : "object",
+        "description" : "API REST",
         "properties" : {
           "message" : {
             "type" : "string",
@@ -8997,11 +9001,11 @@
             "type" : "boolean",
             "description" : "Whether successful"
           }
-        },
-        "description" : "API REST"
+        }
       },
       "ApiRestResultPageAppAccessPolicyResult" : {
         "type" : "object",
+        "description" : "API REST",
         "properties" : {
           "message" : {
             "type" : "string",
@@ -9022,11 +9026,11 @@
             "type" : "boolean",
             "description" : "Whether successful"
           }
-        },
-        "description" : "API REST"
+        }
       },
       "ApiRestResultPageAppAccountListResult" : {
         "type" : "object",
+        "description" : "API REST",
         "properties" : {
           "message" : {
             "type" : "string",
@@ -9047,11 +9051,11 @@
             "type" : "boolean",
             "description" : "Whether successful"
           }
-        },
-        "description" : "API REST"
+        }
       },
       "ApiRestResultPageAppGroupListResult" : {
         "type" : "object",
+        "description" : "API REST",
         "properties" : {
           "message" : {
             "type" : "string",
@@ -9072,11 +9076,11 @@
             "type" : "boolean",
             "description" : "Whether successful"
           }
-        },
-        "description" : "API REST"
+        }
       },
       "ApiRestResultPageAppListResult" : {
         "type" : "object",
+        "description" : "API REST",
         "properties" : {
           "message" : {
             "type" : "string",
@@ -9097,11 +9101,11 @@
             "type" : "boolean",
             "description" : "Whether successful"
           }
-        },
-        "description" : "API REST"
+        }
       },
       "ApiRestResultPageAuditListResult" : {
         "type" : "object",
+        "description" : "API REST",
         "properties" : {
           "message" : {
             "type" : "string",
@@ -9122,11 +9126,11 @@
             "type" : "boolean",
             "description" : "Whether successful"
           }
-        },
-        "description" : "API REST"
+        }
       },
       "ApiRestResultPageGetAppListResult" : {
         "type" : "object",
+        "description" : "API REST",
         "properties" : {
           "message" : {
             "type" : "string",
@@ -9147,11 +9151,11 @@
             "type" : "boolean",
             "description" : "Whether successful"
           }
-        },
-        "description" : "API REST"
+        }
       },
       "ApiRestResultPageIdentityProviderListResult" : {
         "type" : "object",
+        "description" : "API REST",
         "properties" : {
           "message" : {
             "type" : "string",
@@ -9172,11 +9176,11 @@
             "type" : "boolean",
             "description" : "Whether successful"
           }
-        },
-        "description" : "API REST"
+        }
       },
       "ApiRestResultPageIdentitySourceEventRecordListResult" : {
         "type" : "object",
+        "description" : "API REST",
         "properties" : {
           "message" : {
             "type" : "string",
@@ -9197,11 +9201,11 @@
             "type" : "boolean",
             "description" : "Whether successful"
           }
-        },
-        "description" : "API REST"
+        }
       },
       "ApiRestResultPageIdentitySourceListResult" : {
         "type" : "object",
+        "description" : "API REST",
         "properties" : {
           "message" : {
             "type" : "string",
@@ -9222,11 +9226,11 @@
             "type" : "boolean",
             "description" : "Whether successful"
           }
-        },
-        "description" : "API REST"
+        }
       },
       "ApiRestResultPageIdentitySourceSyncHistoryListResult" : {
         "type" : "object",
+        "description" : "API REST",
         "properties" : {
           "message" : {
             "type" : "string",
@@ -9247,11 +9251,11 @@
             "type" : "boolean",
             "description" : "Whether successful"
           }
-        },
-        "description" : "API REST"
+        }
       },
       "ApiRestResultPageIdentitySourceSyncRecordListResult" : {
         "type" : "object",
+        "description" : "API REST",
         "properties" : {
           "message" : {
             "type" : "string",
@@ -9272,11 +9276,11 @@
             "type" : "boolean",
             "description" : "Whether successful"
           }
-        },
-        "description" : "API REST"
+        }
       },
       "ApiRestResultPageUserGroupListResult" : {
         "type" : "object",
+        "description" : "API REST",
         "properties" : {
           "message" : {
             "type" : "string",
@@ -9297,11 +9301,11 @@
             "type" : "boolean",
             "description" : "Whether successful"
           }
-        },
-        "description" : "API REST"
+        }
       },
       "ApiRestResultPageUserGroupMemberListResult" : {
         "type" : "object",
+        "description" : "API REST",
         "properties" : {
           "message" : {
             "type" : "string",
@@ -9322,11 +9326,11 @@
             "type" : "boolean",
             "description" : "Whether successful"
           }
-        },
-        "description" : "API REST"
+        }
       },
       "ApiRestResultPageUserListResult" : {
         "type" : "object",
+        "description" : "API REST",
         "properties" : {
           "message" : {
             "type" : "string",
@@ -9347,11 +9351,11 @@
             "type" : "boolean",
             "description" : "Whether successful"
           }
-        },
-        "description" : "API REST"
+        }
       },
       "ApiRestResultPageUserLoginAuditListResult" : {
         "type" : "object",
+        "description" : "API REST",
         "properties" : {
           "message" : {
             "type" : "string",
@@ -9372,11 +9376,11 @@
             "type" : "boolean",
             "description" : "Whether successful"
           }
-        },
-        "description" : "API REST"
+        }
       },
       "ApiRestResultPasswordPolicyConfigResult" : {
         "type" : "object",
+        "description" : "API REST",
         "properties" : {
           "message" : {
             "type" : "string",
@@ -9397,11 +9401,11 @@
             "type" : "boolean",
             "description" : "Whether successful"
           }
-        },
-        "description" : "API REST"
+        }
       },
       "ApiRestResultPublicSecretResult" : {
         "type" : "object",
+        "description" : "API REST",
         "properties" : {
           "message" : {
             "type" : "string",
@@ -9422,11 +9426,11 @@
             "type" : "boolean",
             "description" : "Whether successful"
           }
-        },
-        "description" : "API REST"
+        }
       },
       "ApiRestResultSecurityBasicConfigResult" : {
         "type" : "object",
+        "description" : "API REST",
         "properties" : {
           "message" : {
             "type" : "string",
@@ -9447,11 +9451,11 @@
             "type" : "boolean",
             "description" : "Whether successful"
           }
-        },
-        "description" : "API REST"
+        }
       },
       "ApiRestResultSecurityDefensePolicyConfigResult" : {
         "type" : "object",
+        "description" : "API REST",
         "properties" : {
           "message" : {
             "type" : "string",
@@ -9472,11 +9476,11 @@
             "type" : "boolean",
             "description" : "Whether successful"
           }
-        },
-        "description" : "API REST"
+        }
       },
       "ApiRestResultSmsProviderConfigResult" : {
         "type" : "object",
+        "description" : "API REST",
         "properties" : {
           "message" : {
             "type" : "string",
@@ -9497,11 +9501,11 @@
             "type" : "boolean",
             "description" : "Whether successful"
           }
-        },
-        "description" : "API REST"
+        }
       },
       "ApiRestResultStorageProviderConfigResult" : {
         "type" : "object",
+        "description" : "API REST",
         "properties" : {
           "message" : {
             "type" : "string",
@@ -9522,11 +9526,11 @@
             "type" : "boolean",
             "description" : "Whether successful"
           }
-        },
-        "description" : "API REST"
+        }
       },
       "ApiRestResultString" : {
         "type" : "object",
+        "description" : "API REST",
         "properties" : {
           "message" : {
             "type" : "string",
@@ -9548,11 +9552,11 @@
             "type" : "boolean",
             "description" : "Whether successful"
           }
-        },
-        "description" : "API REST"
+        }
       },
       "ApiRestResultUserGroupResult" : {
         "type" : "object",
+        "description" : "API REST",
         "properties" : {
           "message" : {
             "type" : "string",
@@ -9573,11 +9577,11 @@
             "type" : "boolean",
             "description" : "Whether successful"
           }
-        },
-        "description" : "API REST"
+        }
       },
       "ApiRestResultUserResult" : {
         "type" : "object",
+        "description" : "API REST",
         "properties" : {
           "message" : {
             "type" : "string",
@@ -9598,11 +9602,11 @@
             "type" : "boolean",
             "description" : "Whether successful"
           }
-        },
-        "description" : "API REST"
+        }
       },
       "ApiRestResultVoid" : {
         "type" : "object",
+        "description" : "API REST",
         "properties" : {
           "message" : {
             "type" : "string",
@@ -9624,16 +9628,11 @@
             "type" : "boolean",
             "description" : "Whether successful"
           }
-        },
-        "description" : "API REST"
+        }
       },
       "AppAccessPolicyCreateParam" : {
-        "required" : [
-          "appId",
-          "subjectIds",
-          "subjectType"
-        ],
         "type" : "object",
+        "description" : "App access policy create parameters",
         "properties" : {
           "appId" : {
             "type" : "string",
@@ -9659,10 +9658,15 @@
             ]
           }
         },
-        "description" : "App access policy create parameters"
+        "required" : [
+          "appId",
+          "subjectIds",
+          "subjectType"
+        ]
       },
       "AppAccessPolicyResult" : {
         "type" : "object",
+        "description" : "App access policy response",
         "properties" : {
           "appIcon" : {
             "type" : "string",
@@ -9690,8 +9694,8 @@
           },
           "createTime" : {
             "type" : "string",
-            "description" : "Added time",
-            "format" : "date-time"
+            "format" : "date-time",
+            "description" : "Added time"
           },
           "enabled" : {
             "type" : "boolean",
@@ -9720,11 +9724,11 @@
               "CLIENT"
             ]
           }
-        },
-        "description" : "App access policy response"
+        }
       },
       "AppAccount" : {
         "type" : "object",
+        "description" : "Response body",
         "properties" : {
           "account" : {
             "type" : "string"
@@ -9741,11 +9745,11 @@
           "userId" : {
             "type" : "string"
           }
-        },
-        "description" : "Response body"
+        }
       },
       "AppAccountListResult" : {
         "type" : "object",
+        "description" : "App account list response",
         "properties" : {
           "account" : {
             "type" : "string",
@@ -9773,8 +9777,8 @@
           },
           "createTime" : {
             "type" : "string",
-            "description" : "Added time",
-            "format" : "date-time"
+            "format" : "date-time",
+            "description" : "Added time"
           },
           "defaulted" : {
             "type" : "boolean",
@@ -9792,20 +9796,16 @@
             "type" : "string",
             "description" : "User name"
           }
-        },
-        "description" : "App account list response"
+        }
       },
       "AppAccountRequest" : {
-        "required" : [
-          "account",
-          "appId"
-        ],
         "type" : "object",
+        "description" : "Create app account request",
         "properties" : {
           "account" : {
-            "minLength" : 1,
             "type" : "string",
-            "description" : "Account name"
+            "description" : "Account name",
+            "minLength" : 1
           },
           "appId" : {
             "type" : "string",
@@ -9819,10 +9819,14 @@
             "description" : "Account password"
           }
         },
-        "description" : "Create app account request"
+        "required" : [
+          "account",
+          "appId"
+        ]
       },
       "AppCertListResult" : {
         "type" : "object",
+        "description" : "App certificate list response",
         "properties" : {
           "appId" : {
             "type" : "string"
@@ -9847,15 +9851,11 @@
               "jwt_encrypt"
             ]
           }
-        },
-        "description" : "App certificate list response"
+        }
       },
       "AppCreateParam" : {
-        "required" : [
-          "name",
-          "template"
-        ],
         "type" : "object",
+        "description" : "App save request",
         "properties" : {
           "groupIds" : {
             "type" : "array",
@@ -9870,9 +9870,9 @@
             "description" : "App icon"
           },
           "name" : {
-            "minLength" : 1,
             "type" : "string",
-            "description" : "App name"
+            "description" : "App name",
+            "minLength" : 1
           },
           "remark" : {
             "type" : "string",
@@ -9883,19 +9883,23 @@
             "description" : "App template"
           }
         },
-        "description" : "App save request"
+        "required" : [
+          "name",
+          "template"
+        ]
       },
       "AppCreateResult" : {
         "type" : "object",
+        "description" : "App creation response",
         "properties" : {
           "id" : {
             "type" : "string"
           }
-        },
-        "description" : "App creation response"
+        }
       },
       "AppGetResult" : {
         "type" : "object",
+        "description" : "App response",
         "properties" : {
           "authorizationType" : {
             "type" : "string",
@@ -9919,8 +9923,8 @@
           },
           "createTime" : {
             "type" : "string",
-            "description" : "Created time",
-            "format" : "date-time"
+            "format" : "date-time",
+            "description" : "Created time"
           },
           "enabled" : {
             "type" : "boolean",
@@ -9972,35 +9976,35 @@
               "standard"
             ]
           }
-        },
-        "description" : "App response"
+        }
       },
       "AppGroupCreateParam" : {
-        "required" : [
-          "code",
-          "name"
-        ],
         "type" : "object",
+        "description" : "App group save request",
         "properties" : {
           "code" : {
-            "minLength" : 1,
             "type" : "string",
-            "description" : "Group code"
+            "description" : "Group code",
+            "minLength" : 1
           },
           "name" : {
-            "minLength" : 1,
             "type" : "string",
-            "description" : "Group name"
+            "description" : "Group name",
+            "minLength" : 1
           },
           "remark" : {
             "type" : "string",
             "description" : "Remark"
           }
         },
-        "description" : "App group save request"
+        "required" : [
+          "code",
+          "name"
+        ]
       },
       "AppGroupGetResult" : {
         "type" : "object",
+        "description" : "Group response",
         "properties" : {
           "code" : {
             "type" : "string"
@@ -10018,16 +10022,16 @@
           "remark" : {
             "type" : "string"
           }
-        },
-        "description" : "Group response"
+        }
       },
       "AppGroupListResult" : {
         "type" : "object",
+        "description" : "Get grouped app list",
         "properties" : {
           "appCount" : {
             "type" : "integer",
-            "description" : "App count",
-            "format" : "int32"
+            "format" : "int32",
+            "description" : "App count"
           },
           "id" : {
             "type" : "string",
@@ -10037,14 +10041,11 @@
             "type" : "string",
             "description" : "App group name"
           }
-        },
-        "description" : "Get grouped app list"
+        }
       },
       "AppGroupUpdateParam" : {
-        "required" : [
-          "id"
-        ],
         "type" : "object",
+        "description" : "Group update request",
         "properties" : {
           "code" : {
             "type" : "string",
@@ -10063,10 +10064,13 @@
             "description" : "Remark"
           }
         },
-        "description" : "Group update request"
+        "required" : [
+          "id"
+        ]
       },
       "AppListResult" : {
         "type" : "object",
+        "description" : "App list response",
         "properties" : {
           "enabled" : {
             "type" : "boolean"
@@ -10100,16 +10104,11 @@
               "standard"
             ]
           }
-        },
-        "description" : "App list response"
+        }
       },
       "AppSaveConfigParam" : {
-        "required" : [
-          "config",
-          "id",
-          "template"
-        ],
         "type" : "object",
+        "description" : "App configuration update request",
         "properties" : {
           "config" : {
             "type" : "object",
@@ -10128,10 +10127,15 @@
             "description" : "Template"
           }
         },
-        "description" : "App configuration update request"
+        "required" : [
+          "config",
+          "id",
+          "template"
+        ]
       },
       "AppTemplateResult" : {
         "type" : "object",
+        "description" : "App template",
         "properties" : {
           "code" : {
             "type" : "string"
@@ -10159,14 +10163,11 @@
               "standard"
             ]
           }
-        },
-        "description" : "App template"
+        }
       },
       "AppUpdateParam" : {
-        "required" : [
-          "id"
-        ],
         "type" : "object",
+        "description" : "App update request",
         "properties" : {
           "authorizationType" : {
             "type" : "string",
@@ -10201,25 +10202,28 @@
             "description" : "Remark"
           }
         },
-        "description" : "App update request"
+        "required" : [
+          "id"
+        ]
       },
       "AppVisitRankResult" : {
         "type" : "object",
+        "description" : "App access frequency",
         "properties" : {
           "count" : {
             "type" : "integer",
-            "description" : "Access count",
-            "format" : "int64"
+            "format" : "int64",
+            "description" : "Access count"
           },
           "name" : {
             "type" : "string",
             "description" : "App name"
           }
-        },
-        "description" : "App access frequency"
+        }
       },
       "AuditListResult" : {
         "type" : "object",
+        "description" : "Audit log list response",
         "properties" : {
           "eventStatus" : {
             "type" : "string",
@@ -10231,8 +10235,8 @@
           },
           "eventTime" : {
             "type" : "string",
-            "description" : "Event time",
-            "format" : "date-time"
+            "format" : "date-time",
+            "description" : "Event time"
           },
           "eventType" : {
             "type" : "string",
@@ -10267,11 +10271,11 @@
             "type" : "string",
             "description" : "Username"
           }
-        },
-        "description" : "Audit log list response"
+        }
       },
       "AuditType" : {
         "type" : "object",
+        "description" : "Audit type",
         "properties" : {
           "code" : {
             "type" : "string"
@@ -10279,31 +10283,57 @@
           "name" : {
             "type" : "string"
           }
-        },
-        "description" : "Audit type"
+        }
+      },
+      "AuthIdentityProviderResult" : {
+        "type" : "object",
+        "description" : "Third-party identity provider",
+        "properties" : {
+          "authorizationUri" : {
+            "type" : "string",
+            "description" : "Authorization URI"
+          },
+          "category" : {
+            "type" : "string",
+            "description" : "Provider category"
+          },
+          "code" : {
+            "type" : "string",
+            "description" : "CODE"
+          },
+          "name" : {
+            "type" : "string",
+            "description" : "Name"
+          },
+          "type" : {
+            "type" : "string",
+            "description" : "Provider"
+          }
+        }
       },
       "AuthnHotProviderResult" : {
         "type" : "object",
+        "description" : "Top authentication methods response",
         "properties" : {
           "count" : {
             "type" : "integer",
-            "description" : "Usage count",
-            "format" : "int64"
+            "format" : "int64",
+            "description" : "Usage count"
           },
           "name" : {
             "type" : "string",
             "description" : "Authentication method"
           }
-        },
-        "description" : "Top authentication methods response"
+        }
       },
       "AuthnQuantityResult" : {
         "type" : "object",
+        "description" : "Authentication quantity response",
         "properties" : {
           "count" : {
             "type" : "integer",
-            "description" : "Count",
-            "format" : "int64"
+            "format" : "int64",
+            "description" : "Count"
           },
           "name" : {
             "type" : "string",
@@ -10313,26 +10343,26 @@
             "type" : "string",
             "description" : "Status"
           }
-        },
-        "description" : "Authentication quantity response"
+        }
       },
       "AuthnZoneResult" : {
         "type" : "object",
+        "description" : "Login region response",
         "properties" : {
           "count" : {
             "type" : "integer",
-            "description" : "Login count",
-            "format" : "int64"
+            "format" : "int64",
+            "description" : "Login count"
           },
           "name" : {
             "type" : "string",
             "description" : "Province code"
           }
-        },
-        "description" : "Login region response"
+        }
       },
       "BatchOrganizationResult" : {
         "type" : "object",
+        "description" : "Batch get organization response",
         "properties" : {
           "code" : {
             "type" : "string",
@@ -10368,11 +10398,11 @@
               "unit"
             ]
           }
-        },
-        "description" : "Batch get organization response"
+        }
       },
       "BatchUserResult" : {
         "type" : "object",
+        "description" : "Batch user query response",
         "properties" : {
           "address" : {
             "type" : "string"
@@ -10445,11 +10475,11 @@
           "username" : {
             "type" : "string"
           }
-        },
-        "description" : "Batch user query response"
+        }
       },
       "BoundIdpListResult" : {
         "type" : "object",
+        "description" : "Account binding",
         "properties" : {
           "authorizationUri" : {
             "type" : "string",
@@ -10483,34 +10513,29 @@
             "type" : "string",
             "description" : "Provider"
           }
-        },
-        "description" : "Account binding"
+        }
       },
       "ChangeEmailRequest" : {
+        "type" : "object",
+        "description" : "Change email request",
+        "properties" : {
+          "email" : {
+            "type" : "string",
+            "minLength" : 1
+          },
+          "otp" : {
+            "type" : "string",
+            "minLength" : 1
+          }
+        },
         "required" : [
           "email",
           "otp"
-        ],
-        "type" : "object",
-        "properties" : {
-          "email" : {
-            "minLength" : 1,
-            "type" : "string"
-          },
-          "otp" : {
-            "minLength" : 1,
-            "type" : "string"
-          }
-        },
-        "description" : "Change email request"
+        ]
       },
       "ChangePasswordRequest" : {
-        "required" : [
-          "channel",
-          "newPassword",
-          "verifyCode"
-        ],
         "type" : "object",
+        "description" : "Change password request",
         "properties" : {
           "channel" : {
             "type" : "string",
@@ -10520,51 +10545,56 @@
             ]
           },
           "newPassword" : {
-            "minLength" : 1,
-            "type" : "string"
+            "type" : "string",
+            "minLength" : 1
           },
           "verifyCode" : {
-            "minLength" : 1,
-            "type" : "string"
+            "type" : "string",
+            "minLength" : 1
           }
         },
-        "description" : "Change password request"
+        "required" : [
+          "channel",
+          "newPassword",
+          "verifyCode"
+        ]
       },
       "ChangePhoneRequest" : {
+        "type" : "object",
+        "description" : "Change phone request",
+        "properties" : {
+          "otp" : {
+            "type" : "string",
+            "minLength" : 1
+          },
+          "phone" : {
+            "type" : "string",
+            "minLength" : 1
+          }
+        },
         "required" : [
           "otp",
           "phone"
-        ],
-        "type" : "object",
-        "properties" : {
-          "otp" : {
-            "minLength" : 1,
-            "type" : "string"
-          },
-          "phone" : {
-            "minLength" : 1,
-            "type" : "string"
-          }
-        },
-        "description" : "Change phone request"
+        ]
       },
       "Config" : {
-        "required" : [
-          "domain"
-        ],
         "type" : "object",
         "properties" : {
           "domain" : {
-            "minLength" : 1,
-            "type" : "string"
+            "type" : "string",
+            "minLength" : 1
           },
           "location" : {
             "type" : "string"
           }
-        }
+        },
+        "required" : [
+          "domain"
+        ]
       },
       "CurrentStatusResult" : {
         "type" : "object",
+        "description" : "Current session status response",
         "properties" : {
           "authenticated" : {
             "type" : "boolean",
@@ -10578,11 +10608,11 @@
               "require_reset_password"
             ]
           }
-        },
-        "description" : "Current session status response"
+        }
       },
       "CurrentUserResult" : {
         "type" : "object",
+        "description" : "Current user response",
         "properties" : {
           "accountId" : {
             "type" : "string",
@@ -10612,11 +10642,11 @@
             "type" : "string",
             "description" : "Username"
           }
-        },
-        "description" : "Current user response"
+        }
       },
       "DictResult" : {
         "type" : "object",
+        "description" : "Dictionary response",
         "properties" : {
           "code" : {
             "type" : "string"
@@ -10625,43 +10655,43 @@
             "type" : "string"
           },
           "types" : {
-            "uniqueItems" : true,
             "type" : "array",
             "items" : {
               "$ref" : "#/components/schemas/AuditType"
-            }
+            },
+            "uniqueItems" : true
           }
-        },
-        "description" : "Dictionary response"
+        }
       },
       "EmailCustomTemplateSaveParam" : {
+        "type" : "object",
+        "description" : "Email template save request",
+        "properties" : {
+          "content" : {
+            "type" : "string",
+            "description" : "Content",
+            "minLength" : 1
+          },
+          "sender" : {
+            "type" : "string",
+            "description" : "Sender",
+            "minLength" : 1
+          },
+          "subject" : {
+            "type" : "string",
+            "description" : "Subject",
+            "minLength" : 1
+          }
+        },
         "required" : [
           "content",
           "sender",
           "subject"
-        ],
-        "type" : "object",
-        "properties" : {
-          "content" : {
-            "minLength" : 1,
-            "type" : "string",
-            "description" : "Content"
-          },
-          "sender" : {
-            "minLength" : 1,
-            "type" : "string",
-            "description" : "Sender"
-          },
-          "subject" : {
-            "minLength" : 1,
-            "type" : "string",
-            "description" : "Subject"
-          }
-        },
-        "description" : "Email template save request"
+        ]
       },
       "EmailProviderConfigResult" : {
         "type" : "object",
+        "description" : "Mail provider configuration response",
         "properties" : {
           "config" : {
             "type" : "string"
@@ -10701,11 +10731,11 @@
           "username" : {
             "type" : "string"
           }
-        },
-        "description" : "Mail provider configuration response"
+        }
       },
       "EmailTemplateListResult" : {
         "type" : "object",
+        "description" : "Email template list response",
         "properties" : {
           "code" : {
             "type" : "string"
@@ -10722,11 +10752,11 @@
           "name" : {
             "type" : "string"
           }
-        },
-        "description" : "Email template list response"
+        }
       },
       "EmailTemplateResult" : {
         "type" : "object",
+        "description" : "Get email template",
         "properties" : {
           "content" : {
             "type" : "string"
@@ -10746,36 +10776,33 @@
           "subject" : {
             "type" : "string"
           }
-        },
-        "description" : "Get email template"
+        }
       },
       "Filter" : {
         "type" : "object",
+        "description" : "Filter parameters",
         "properties" : {
           "sorter" : {
             "type" : "string"
           }
-        },
-        "description" : "Filter parameters"
+        }
       },
       "ForgetPasswordRequest" : {
-        "required" : [
-          "newPassword"
-        ],
         "type" : "object",
+        "description" : "Forgot password request",
         "properties" : {
           "newPassword" : {
-            "minLength" : 1,
-            "type" : "string"
+            "type" : "string",
+            "minLength" : 1
           }
         },
-        "description" : "Forgot password request"
+        "required" : [
+          "newPassword"
+        ]
       },
       "GeoIpProviderResult" : {
-        "required" : [
-          "provider"
-        ],
         "type" : "object",
+        "description" : "Get geolocation provider configuration",
         "properties" : {
           "config" : {
             "$ref" : "#/components/schemas/GeoLocationConfig"
@@ -10789,13 +10816,13 @@
             "description" : "Geolocation provider"
           }
         },
-        "description" : "Get geolocation provider configuration"
-      },
-      "GeoIpProviderSaveParam" : {
         "required" : [
           "provider"
-        ],
+        ]
+      },
+      "GeoIpProviderSaveParam" : {
         "type" : "object",
+        "description" : "Geolocation provider save request",
         "properties" : {
           "config" : {
             "type" : "object",
@@ -10810,7 +10837,9 @@
             "description" : "Geolocation provider"
           }
         },
-        "description" : "Geolocation provider save request"
+        "required" : [
+          "provider"
+        ]
       },
       "GeoLocation" : {
         "type" : "object",
@@ -10872,6 +10901,7 @@
       },
       "GetAccessTokenRequest" : {
         "type" : "object",
+        "description" : "Access token authorization",
         "properties" : {
           "client_id" : {
             "type" : "string",
@@ -10881,11 +10911,11 @@
             "type" : "string",
             "description" : "Client secret"
           }
-        },
-        "description" : "Access token authorization"
+        }
       },
       "GetAccessTokenResponse" : {
         "type" : "object",
+        "description" : "Access token response",
         "properties" : {
           "access_token" : {
             "type" : "string"
@@ -10900,11 +10930,11 @@
           "msg" : {
             "type" : "string"
           }
-        },
-        "description" : "Access token response"
+        }
       },
       "GetAppListResult" : {
         "type" : "object",
+        "description" : "Get app list",
         "properties" : {
           "code" : {
             "type" : "string"
@@ -10941,20 +10971,14 @@
               "standard"
             ]
           }
-        },
-        "description" : "Get app list"
+        }
       },
       "IdentityProviderConfig" : {
         "type" : "object"
       },
       "IdentityProviderCreateParam" : {
-        "required" : [
-          "category",
-          "config",
-          "name",
-          "type"
-        ],
         "type" : "object",
+        "description" : "Identity provider save request",
         "properties" : {
           "category" : {
             "type" : "string",
@@ -10973,9 +10997,9 @@
             "description" : "Displayed"
           },
           "name" : {
-            "minLength" : 1,
             "type" : "string",
-            "description" : "Identity provider name"
+            "description" : "Identity provider name",
+            "minLength" : 1
           },
           "remark" : {
             "type" : "string",
@@ -10986,10 +11010,16 @@
             "description" : "Provider"
           }
         },
-        "description" : "Identity provider save request"
+        "required" : [
+          "category",
+          "config",
+          "name",
+          "type"
+        ]
       },
       "IdentityProviderCreateResult" : {
         "type" : "object",
+        "description" : "Identity source creation response",
         "properties" : {
           "id" : {
             "type" : "string"
@@ -10997,11 +11027,11 @@
           "type" : {
             "type" : "string"
           }
-        },
-        "description" : "Identity source creation response"
+        }
       },
       "IdentityProviderListResult" : {
         "type" : "object",
+        "description" : "Social identity provider list",
         "properties" : {
           "desc" : {
             "type" : "string"
@@ -11021,37 +11051,38 @@
           "type" : {
             "type" : "string"
           }
-        },
-        "description" : "Social identity provider list"
+        }
       },
       "IdentityProviderResult" : {
         "type" : "object",
+        "description" : "Get social identity providers",
         "properties" : {
-          "authorizationUri" : {
-            "type" : "string",
-            "description" : "Authorization URI"
+          "config" : {
+            "$ref" : "#/components/schemas/IdentityProviderConfig"
           },
-          "category" : {
-            "type" : "string",
-            "description" : "Provider category"
+          "displayed" : {
+            "type" : "boolean"
           },
-          "code" : {
-            "type" : "string",
-            "description" : "CODE"
+          "id" : {
+            "type" : "string"
           },
           "name" : {
-            "type" : "string",
-            "description" : "Name"
+            "type" : "string"
+          },
+          "redirectUri" : {
+            "type" : "string"
+          },
+          "remark" : {
+            "type" : "string"
           },
           "type" : {
-            "type" : "string",
-            "description" : "Provider"
+            "type" : "string"
           }
-        },
-        "description" : "Third-party identity provider"
+        }
       },
       "IdentitySourceConfigGetResult" : {
         "type" : "object",
+        "description" : "Get identity source configuration",
         "properties" : {
           "basicConfig" : {
             "type" : "object"
@@ -11068,17 +11099,11 @@
           "strategyConfig" : {
             "$ref" : "#/components/schemas/StrategyConfig"
           }
-        },
-        "description" : "Get identity source configuration"
+        }
       },
       "IdentitySourceConfigSaveParam" : {
-        "required" : [
-          "basicConfig",
-          "id",
-          "jobConfig",
-          "strategyConfig"
-        ],
         "type" : "object",
+        "description" : "Save Identity source configuration request",
         "properties" : {
           "basicConfig" : {
             "type" : "object",
@@ -11087,8 +11112,8 @@
             }
           },
           "id" : {
-            "minLength" : 1,
-            "type" : "string"
+            "type" : "string",
+            "minLength" : 1
           },
           "jobConfig" : {
             "$ref" : "#/components/schemas/JobConfig"
@@ -11097,14 +11122,16 @@
             "$ref" : "#/components/schemas/StrategyConfig"
           }
         },
-        "description" : "Save Identity source configuration request"
+        "required" : [
+          "basicConfig",
+          "id",
+          "jobConfig",
+          "strategyConfig"
+        ]
       },
       "IdentitySourceConfigValidatorParam" : {
-        "required" : [
-          "config",
-          "provider"
-        ],
         "type" : "object",
+        "description" : "Identity source configuration validator request",
         "properties" : {
           "config" : {
             "type" : "object",
@@ -11123,18 +11150,18 @@
             ]
           }
         },
-        "description" : "Identity source configuration validator request"
+        "required" : [
+          "config",
+          "provider"
+        ]
       },
       "IdentitySourceCreateParam" : {
-        "required" : [
-          "name",
-          "provider"
-        ],
         "type" : "object",
+        "description" : "Identity source save request",
         "properties" : {
           "name" : {
-            "minLength" : 1,
-            "type" : "string"
+            "type" : "string",
+            "minLength" : 1
           },
           "provider" : {
             "type" : "string",
@@ -11147,19 +11174,23 @@
             "type" : "string"
           }
         },
-        "description" : "Identity source save request"
+        "required" : [
+          "name",
+          "provider"
+        ]
       },
       "IdentitySourceCreateResult" : {
         "type" : "object",
+        "description" : "Identity source creation response",
         "properties" : {
           "id" : {
             "type" : "string"
           }
-        },
-        "description" : "Identity source creation response"
+        }
       },
       "IdentitySourceEventRecordListResult" : {
         "type" : "object",
+        "description" : "Identity source event record list",
         "properties" : {
           "actionType" : {
             "type" : "string",
@@ -11198,11 +11229,11 @@
               "pending"
             ]
           }
-        },
-        "description" : "Identity source event record list"
+        }
       },
       "IdentitySourceGetResult" : {
         "type" : "object",
+        "description" : "Identity source details",
         "properties" : {
           "code" : {
             "type" : "string"
@@ -11233,11 +11264,11 @@
           "remark" : {
             "type" : "string"
           }
-        },
-        "description" : "Identity source details"
+        }
       },
       "IdentitySourceListResult" : {
         "type" : "object",
+        "description" : "Identity source list",
         "properties" : {
           "desc" : {
             "type" : "string"
@@ -11260,11 +11291,11 @@
           "remark" : {
             "type" : "string"
           }
-        },
-        "description" : "Identity source list"
+        }
       },
       "IdentitySourceSyncHistoryListResult" : {
         "type" : "object",
+        "description" : "Identity source sync history list",
         "properties" : {
           "batch" : {
             "type" : "string"
@@ -11315,11 +11346,11 @@
           "updatedCount" : {
             "type" : "string"
           }
-        },
-        "description" : "Identity source sync history list"
+        }
       },
       "IdentitySourceSyncRecordListResult" : {
         "type" : "object",
+        "description" : "Identity source sync record list",
         "properties" : {
           "actionType" : {
             "type" : "string",
@@ -11351,38 +11382,32 @@
           "status" : {
             "type" : "string"
           }
-        },
-        "description" : "Identity source sync record list"
+        }
       },
       "IdentitySourceUpdateParam" : {
-        "required" : [
-          "id",
-          "name"
-        ],
         "type" : "object",
+        "description" : "Identity source update request",
         "properties" : {
           "id" : {
-            "minLength" : 1,
-            "type" : "string"
+            "type" : "string",
+            "minLength" : 1
           },
           "name" : {
-            "minLength" : 1,
-            "type" : "string"
+            "type" : "string",
+            "minLength" : 1
           },
           "remark" : {
             "type" : "string"
           }
         },
-        "description" : "Identity source update request"
+        "required" : [
+          "id",
+          "name"
+        ]
       },
       "IdpUpdateParam" : {
-        "required" : [
-          "config",
-          "id",
-          "name",
-          "type"
-        ],
         "type" : "object",
+        "description" : "Identity provider update request",
         "properties" : {
           "config" : {
             "type" : "object",
@@ -11397,14 +11422,14 @@
             "description" : "Displayed"
           },
           "id" : {
-            "minLength" : 1,
             "type" : "string",
-            "description" : "ID"
+            "description" : "ID",
+            "minLength" : 1
           },
           "name" : {
-            "minLength" : 1,
             "type" : "string",
-            "description" : "Name"
+            "description" : "Name",
+            "minLength" : 1
           },
           "remark" : {
             "type" : "string",
@@ -11415,15 +11440,16 @@
             "description" : "Platform"
           }
         },
-        "description" : "Identity provider update request"
+        "required" : [
+          "config",
+          "id",
+          "name",
+          "type"
+        ]
       },
       "JobConfig" : {
-        "required" : [
-          "dayOfWeek",
-          "mode",
-          "value"
-        ],
         "type" : "object",
+        "description" : "Job configuration",
         "properties" : {
           "dayOfWeek" : {
             "type" : "array",
@@ -11449,34 +11475,36 @@
             ]
           },
           "value" : {
-            "minLength" : 1,
-            "type" : "string"
+            "type" : "string",
+            "minLength" : 1
           }
         },
-        "description" : "Job configuration"
+        "required" : [
+          "dayOfWeek",
+          "mode",
+          "value"
+        ]
       },
       "LoginConfigResult" : {
         "type" : "object",
+        "description" : "Response body",
         "properties" : {
           "idps" : {
             "type" : "array",
             "items" : {
-              "$ref" : "#/components/schemas/IdentityProviderResult"
+              "$ref" : "#/components/schemas/AuthIdentityProviderResult"
             }
           }
-        },
-        "description" : "Response body"
+        }
       },
       "MailProviderSaveParam" : {
-        "required" : [
-          "provider"
-        ],
         "type" : "object",
+        "description" : "Mail provider save request",
         "properties" : {
           "port" : {
             "type" : "integer",
-            "description" : "Port",
-            "format" : "int32"
+            "format" : "int32",
+            "description" : "Port"
           },
           "provider" : {
             "type" : "string",
@@ -11509,10 +11537,13 @@
             "description" : "Username"
           }
         },
-        "description" : "Mail provider save request"
+        "required" : [
+          "provider"
+        ]
       },
       "MgtAppGroupListResult" : {
         "type" : "object",
+        "description" : "Group list response",
         "properties" : {
           "appCount" : {
             "type" : "integer",
@@ -11541,29 +11572,29 @@
               "custom"
             ]
           }
-        },
-        "description" : "Group list response"
+        }
       },
       "MgtChangePasswordRequest" : {
+        "type" : "object",
+        "description" : "Change password request",
+        "properties" : {
+          "newPassword" : {
+            "type" : "string",
+            "minLength" : 1
+          },
+          "oldPassword" : {
+            "type" : "string",
+            "minLength" : 1
+          }
+        },
         "required" : [
           "newPassword",
           "oldPassword"
-        ],
-        "type" : "object",
-        "properties" : {
-          "newPassword" : {
-            "minLength" : 1,
-            "type" : "string"
-          },
-          "oldPassword" : {
-            "minLength" : 1,
-            "type" : "string"
-          }
-        },
-        "description" : "Change password request"
+        ]
       },
       "MgtGeoLocation" : {
         "type" : "object",
+        "description" : "Response body",
         "properties" : {
           "cityCode" : {
             "type" : "string"
@@ -11603,38 +11634,11 @@
           "provinceName" : {
             "type" : "string"
           }
-        },
-        "description" : "Response body"
-      },
-      "MgtIdentityProviderResult" : {
-        "type" : "object",
-        "properties" : {
-          "config" : {
-            "$ref" : "#/components/schemas/IdentityProviderConfig"
-          },
-          "displayed" : {
-            "type" : "boolean"
-          },
-          "id" : {
-            "type" : "string"
-          },
-          "name" : {
-            "type" : "string"
-          },
-          "redirectUri" : {
-            "type" : "string"
-          },
-          "remark" : {
-            "type" : "string"
-          },
-          "type" : {
-            "type" : "string"
-          }
-        },
-        "description" : "Get social identity providers"
+        }
       },
       "MgtUpdateUserInfoRequest" : {
         "type" : "object",
+        "description" : "Update User request",
         "properties" : {
           "avatar" : {
             "type" : "string",
@@ -11648,11 +11652,11 @@
             "type" : "string",
             "description" : "Nickname"
           }
-        },
-        "description" : "Update User request"
+        }
       },
       "OnlineSession" : {
         "type" : "object",
+        "description" : "Response body",
         "properties" : {
           "authType" : {
             "type" : "string"
@@ -11680,8 +11684,7 @@
           "username" : {
             "type" : "string"
           }
-        },
-        "description" : "Response body"
+        }
       },
       "OpenApiResponseListOrganizationChildResult" : {
         "type" : "object",
@@ -11830,17 +11833,13 @@
         }
       },
       "OpenapiAppAccountCreateParam" : {
-        "required" : [
-          "account",
-          "appId",
-          "userId"
-        ],
         "type" : "object",
+        "description" : "Create app account request",
         "properties" : {
           "account" : {
-            "minLength" : 1,
             "type" : "string",
-            "description" : "Account name"
+            "description" : "Account name",
+            "minLength" : 1
           },
           "appId" : {
             "type" : "string",
@@ -11855,10 +11854,15 @@
             "description" : "User ID"
           }
         },
-        "description" : "Create app account request"
+        "required" : [
+          "account",
+          "appId",
+          "userId"
+        ]
       },
       "OpenapiAppAccountListResult" : {
         "type" : "object",
+        "description" : "App account list result",
         "properties" : {
           "account" : {
             "type" : "string",
@@ -11886,8 +11890,8 @@
           },
           "createTime" : {
             "type" : "string",
-            "description" : "Created at",
-            "format" : "date-time"
+            "format" : "date-time",
+            "description" : "Created at"
           },
           "id" : {
             "type" : "string",
@@ -11901,16 +11905,11 @@
             "type" : "string",
             "description" : "Username"
           }
-        },
-        "description" : "App account list result"
+        }
       },
       "OpenapiOrganizationCreateParam" : {
-        "required" : [
-          "name",
-          "parentId",
-          "type"
-        ],
         "type" : "object",
+        "description" : "Create organization request",
         "properties" : {
           "area" : {
             "type" : "string",
@@ -11933,18 +11932,18 @@
             "description" : "External ID"
           },
           "name" : {
-            "minLength" : 1,
             "type" : "string",
-            "description" : "Organization name"
+            "description" : "Organization name",
+            "minLength" : 1
           },
           "order" : {
             "type" : "string",
             "description" : "Organization order"
           },
           "parentId" : {
-            "minLength" : 1,
             "type" : "string",
-            "description" : "Parent organization"
+            "description" : "Parent organization",
+            "minLength" : 1
           },
           "type" : {
             "type" : "string",
@@ -11957,15 +11956,15 @@
             ]
           }
         },
-        "description" : "Create organization request"
+        "required" : [
+          "name",
+          "parentId",
+          "type"
+        ]
       },
       "OpenapiOrganizationUpdateParam" : {
-        "required" : [
-          "id",
-          "name",
-          "type"
-        ],
         "type" : "object",
+        "description" : "Update organization request",
         "properties" : {
           "desc" : {
             "type" : "string",
@@ -11976,14 +11975,14 @@
             "description" : "Enabled"
           },
           "id" : {
-            "minLength" : 1,
             "type" : "string",
-            "description" : "Organization ID"
+            "description" : "Organization ID",
+            "minLength" : 1
           },
           "name" : {
-            "minLength" : 1,
             "type" : "string",
-            "description" : "Organization name"
+            "description" : "Organization name",
+            "minLength" : 1
           },
           "order" : {
             "type" : "string",
@@ -12000,10 +11999,15 @@
             ]
           }
         },
-        "description" : "Update organization request"
+        "required" : [
+          "id",
+          "name",
+          "type"
+        ]
       },
       "OpenapiPageAppAccountListResult" : {
         "type" : "object",
+        "description" : "Response result",
         "properties" : {
           "list" : {
             "type" : "array",
@@ -12015,11 +12019,11 @@
           "pagination" : {
             "$ref" : "#/components/schemas/Pagination"
           }
-        },
-        "description" : "Response result"
+        }
       },
       "OpenapiPageUserListResult" : {
         "type" : "object",
+        "description" : "Response result",
         "properties" : {
           "list" : {
             "type" : "array",
@@ -12031,17 +12035,11 @@
           "pagination" : {
             "$ref" : "#/components/schemas/Pagination"
           }
-        },
-        "description" : "Response result"
+        }
       },
       "OpenapiUserCreateParam" : {
-        "required" : [
-          "fullName",
-          "organizationId",
-          "password",
-          "username"
-        ],
         "type" : "object",
+        "description" : "Create user request",
         "properties" : {
           "email" : {
             "type" : "string",
@@ -12050,27 +12048,27 @@
           },
           "expireDate" : {
             "type" : "string",
-            "description" : "Expiration date",
-            "format" : "date"
+            "format" : "date",
+            "description" : "Expiration date"
           },
           "fullName" : {
-            "minLength" : 1,
             "type" : "string",
-            "description" : "Full name"
+            "description" : "Full name",
+            "minLength" : 1
           },
           "nickName" : {
             "type" : "string",
             "description" : "Nickname"
           },
           "organizationId" : {
-            "minLength" : 1,
             "type" : "string",
-            "description" : "Organization"
+            "description" : "Organization",
+            "minLength" : 1
           },
           "password" : {
-            "minLength" : 1,
             "type" : "string",
-            "description" : "Password"
+            "description" : "Password",
+            "minLength" : 1
           },
           "passwordInitializeConfig" : {
             "$ref" : "#/components/schemas/PasswordInitializeConfig"
@@ -12084,20 +12082,26 @@
             "description" : "Remark"
           },
           "username" : {
-            "minLength" : 1,
             "type" : "string",
-            "description" : "Username"
+            "description" : "Username",
+            "minLength" : 1
           }
         },
-        "description" : "Create user request"
+        "required" : [
+          "fullName",
+          "organizationId",
+          "password",
+          "username"
+        ]
       },
       "OpenapiUserListResult" : {
         "type" : "object",
+        "description" : "Paginated user response",
         "properties" : {
           "authTotal" : {
             "type" : "integer",
-            "description" : "Authentication count",
-            "format" : "int64"
+            "format" : "int64",
+            "description" : "Authentication count"
           },
           "avatar" : {
             "type" : "string",
@@ -12125,13 +12129,13 @@
           },
           "lastAuthTime" : {
             "type" : "string",
-            "description" : "Last authentication time",
-            "format" : "date-time"
+            "format" : "date-time",
+            "description" : "Last authentication time"
           },
           "lastUpdatePasswordTime" : {
             "type" : "string",
-            "description" : "Last password change time",
-            "format" : "date-time"
+            "format" : "date-time",
+            "description" : "Last password change time"
           },
           "orgDisplayPath" : {
             "type" : "string",
@@ -12153,11 +12157,11 @@
             "type" : "string",
             "description" : "Username"
           }
-        },
-        "description" : "Paginated user response"
+        }
       },
       "OpenapiUserResult" : {
         "type" : "object",
+        "description" : "User detail response",
         "properties" : {
           "address" : {
             "type" : "string",
@@ -12173,8 +12177,8 @@
           },
           "createTime" : {
             "type" : "string",
-            "description" : "Created at",
-            "format" : "date-time"
+            "format" : "date-time",
+            "description" : "Created at"
           },
           "dataOrigin" : {
             "type" : "string",
@@ -12190,8 +12194,8 @@
           },
           "expireDate" : {
             "type" : "string",
-            "description" : "Expiration time",
-            "format" : "date"
+            "format" : "date",
+            "description" : "Expiration time"
           },
           "externalId" : {
             "type" : "string",
@@ -12215,8 +12219,8 @@
           },
           "lastAuthTime" : {
             "type" : "string",
-            "description" : "Last authentication time",
-            "format" : "date-time"
+            "format" : "date-time",
+            "description" : "Last authentication time"
           },
           "nickName" : {
             "type" : "string",
@@ -12240,22 +12244,18 @@
           },
           "updateTime" : {
             "type" : "string",
-            "description" : "Updated at",
-            "format" : "date-time"
+            "format" : "date-time",
+            "description" : "Updated at"
           },
           "username" : {
             "type" : "string",
             "description" : "Username"
           }
-        },
-        "description" : "User detail response"
+        }
       },
       "OpenapiUserUpdateParam" : {
-        "required" : [
-          "fullName",
-          "id"
-        ],
         "type" : "object",
+        "description" : "Update user request",
         "properties" : {
           "address" : {
             "type" : "string",
@@ -12271,18 +12271,18 @@
           },
           "expireDate" : {
             "type" : "string",
-            "description" : "Expiration date",
-            "format" : "date"
+            "format" : "date",
+            "description" : "Expiration date"
           },
           "fullName" : {
-            "minLength" : 1,
             "type" : "string",
-            "description" : "Full name"
+            "description" : "Full name",
+            "minLength" : 1
           },
           "id" : {
-            "minLength" : 1,
             "type" : "string",
-            "description" : "User ID"
+            "description" : "User ID",
+            "minLength" : 1
           },
           "idCard" : {
             "type" : "string",
@@ -12312,22 +12312,26 @@
             ]
           }
         },
-        "description" : "Update user request"
+        "required" : [
+          "fullName",
+          "id"
+        ]
       },
       "Organization" : {
-        "required" : [
-          "targetId"
-        ],
         "type" : "object",
         "properties" : {
           "targetId" : {
-            "minLength" : 1,
-            "type" : "string"
+            "type" : "string",
+            "minLength" : 1
           }
-        }
+        },
+        "required" : [
+          "targetId"
+        ]
       },
       "OrganizationChildResult" : {
         "type" : "object",
+        "description" : "Get child organizations",
         "properties" : {
           "code" : {
             "type" : "string",
@@ -12363,8 +12367,8 @@
           },
           "order" : {
             "type" : "integer",
-            "description" : "Order",
-            "format" : "int32"
+            "format" : "int32",
+            "description" : "Order"
           },
           "parentId" : {
             "type" : "string",
@@ -12374,16 +12378,11 @@
             "type" : "string",
             "description" : "Type"
           }
-        },
-        "description" : "Get child organizations"
+        }
       },
       "OrganizationCreateParam" : {
-        "required" : [
-          "name",
-          "parentId",
-          "type"
-        ],
         "type" : "object",
+        "description" : "Create Organization request",
         "properties" : {
           "area" : {
             "type" : "string",
@@ -12406,18 +12405,18 @@
             "description" : "External ID"
           },
           "name" : {
-            "minLength" : 1,
             "type" : "string",
-            "description" : "Organization name"
+            "description" : "Organization name",
+            "minLength" : 1
           },
           "order" : {
             "type" : "string",
             "description" : "Organization order"
           },
           "parentId" : {
-            "minLength" : 1,
             "type" : "string",
-            "description" : "Parent organization"
+            "description" : "Parent organization",
+            "minLength" : 1
           },
           "type" : {
             "type" : "string",
@@ -12430,10 +12429,15 @@
             ]
           }
         },
-        "description" : "Create Organization request"
+        "required" : [
+          "name",
+          "parentId",
+          "type"
+        ]
       },
       "OrganizationResult" : {
         "type" : "object",
+        "description" : "Get organization",
         "properties" : {
           "code" : {
             "type" : "string",
@@ -12469,11 +12473,11 @@
               "unit"
             ]
           }
-        },
-        "description" : "Get organization"
+        }
       },
       "OrganizationRootResult" : {
         "type" : "object",
+        "description" : "Get root organization",
         "properties" : {
           "code" : {
             "type" : "string",
@@ -12519,16 +12523,11 @@
             "type" : "string",
             "description" : "Type"
           }
-        },
-        "description" : "Get root organization"
+        }
       },
       "OrganizationUpdateParam" : {
-        "required" : [
-          "id",
-          "name",
-          "type"
-        ],
         "type" : "object",
+        "description" : "Update Organization request",
         "properties" : {
           "desc" : {
             "type" : "string",
@@ -12539,14 +12538,14 @@
             "description" : "Enabled"
           },
           "id" : {
-            "minLength" : 1,
             "type" : "string",
-            "description" : "Organization ID"
+            "description" : "Organization ID",
+            "minLength" : 1
           },
           "name" : {
-            "minLength" : 1,
             "type" : "string",
-            "description" : "Organization name"
+            "description" : "Organization name",
+            "minLength" : 1
           },
           "order" : {
             "type" : "string",
@@ -12563,10 +12562,15 @@
             ]
           }
         },
-        "description" : "Update Organization request"
+        "required" : [
+          "id",
+          "name",
+          "type"
+        ]
       },
       "OverviewResult" : {
         "type" : "object",
+        "description" : "Overview summary response",
         "properties" : {
           "appCount" : {
             "type" : "string",
@@ -12584,11 +12588,11 @@
             "type" : "string",
             "description" : "User count"
           }
-        },
-        "description" : "Overview summary response"
+        }
       },
       "PageAdministratorListResult" : {
         "type" : "object",
+        "description" : "Response body",
         "properties" : {
           "list" : {
             "type" : "array",
@@ -12600,11 +12604,11 @@
           "pagination" : {
             "$ref" : "#/components/schemas/Pagination"
           }
-        },
-        "description" : "Response body"
+        }
       },
       "PageAppAccessPolicyResult" : {
         "type" : "object",
+        "description" : "Response body",
         "properties" : {
           "list" : {
             "type" : "array",
@@ -12616,11 +12620,11 @@
           "pagination" : {
             "$ref" : "#/components/schemas/Pagination"
           }
-        },
-        "description" : "Response body"
+        }
       },
       "PageAppAccountListResult" : {
         "type" : "object",
+        "description" : "Response body",
         "properties" : {
           "list" : {
             "type" : "array",
@@ -12632,11 +12636,11 @@
           "pagination" : {
             "$ref" : "#/components/schemas/Pagination"
           }
-        },
-        "description" : "Response body"
+        }
       },
       "PageAppGroupListResult" : {
         "type" : "object",
+        "description" : "Response body",
         "properties" : {
           "list" : {
             "type" : "array",
@@ -12648,11 +12652,11 @@
           "pagination" : {
             "$ref" : "#/components/schemas/Pagination"
           }
-        },
-        "description" : "Response body"
+        }
       },
       "PageAppListResult" : {
         "type" : "object",
+        "description" : "Response body",
         "properties" : {
           "list" : {
             "type" : "array",
@@ -12664,11 +12668,11 @@
           "pagination" : {
             "$ref" : "#/components/schemas/Pagination"
           }
-        },
-        "description" : "Response body"
+        }
       },
       "PageAuditListResult" : {
         "type" : "object",
+        "description" : "Response body",
         "properties" : {
           "list" : {
             "type" : "array",
@@ -12680,11 +12684,11 @@
           "pagination" : {
             "$ref" : "#/components/schemas/Pagination"
           }
-        },
-        "description" : "Response body"
+        }
       },
       "PageGetAppListResult" : {
         "type" : "object",
+        "description" : "Response body",
         "properties" : {
           "list" : {
             "type" : "array",
@@ -12696,11 +12700,11 @@
           "pagination" : {
             "$ref" : "#/components/schemas/Pagination"
           }
-        },
-        "description" : "Response body"
+        }
       },
       "PageIdentityProviderListResult" : {
         "type" : "object",
+        "description" : "Response body",
         "properties" : {
           "list" : {
             "type" : "array",
@@ -12712,11 +12716,11 @@
           "pagination" : {
             "$ref" : "#/components/schemas/Pagination"
           }
-        },
-        "description" : "Response body"
+        }
       },
       "PageIdentitySourceEventRecordListResult" : {
         "type" : "object",
+        "description" : "Response body",
         "properties" : {
           "list" : {
             "type" : "array",
@@ -12728,11 +12732,11 @@
           "pagination" : {
             "$ref" : "#/components/schemas/Pagination"
           }
-        },
-        "description" : "Response body"
+        }
       },
       "PageIdentitySourceListResult" : {
         "type" : "object",
+        "description" : "Response body",
         "properties" : {
           "list" : {
             "type" : "array",
@@ -12744,11 +12748,11 @@
           "pagination" : {
             "$ref" : "#/components/schemas/Pagination"
           }
-        },
-        "description" : "Response body"
+        }
       },
       "PageIdentitySourceSyncHistoryListResult" : {
         "type" : "object",
+        "description" : "Response body",
         "properties" : {
           "list" : {
             "type" : "array",
@@ -12760,11 +12764,11 @@
           "pagination" : {
             "$ref" : "#/components/schemas/Pagination"
           }
-        },
-        "description" : "Response body"
+        }
       },
       "PageIdentitySourceSyncRecordListResult" : {
         "type" : "object",
+        "description" : "Response body",
         "properties" : {
           "list" : {
             "type" : "array",
@@ -12776,11 +12780,11 @@
           "pagination" : {
             "$ref" : "#/components/schemas/Pagination"
           }
-        },
-        "description" : "Response body"
+        }
       },
       "PageUserGroupListResult" : {
         "type" : "object",
+        "description" : "Response body",
         "properties" : {
           "list" : {
             "type" : "array",
@@ -12792,11 +12796,11 @@
           "pagination" : {
             "$ref" : "#/components/schemas/Pagination"
           }
-        },
-        "description" : "Response body"
+        }
       },
       "PageUserGroupMemberListResult" : {
         "type" : "object",
+        "description" : "Response body",
         "properties" : {
           "list" : {
             "type" : "array",
@@ -12808,11 +12812,11 @@
           "pagination" : {
             "$ref" : "#/components/schemas/Pagination"
           }
-        },
-        "description" : "Response body"
+        }
       },
       "PageUserListResult" : {
         "type" : "object",
+        "description" : "Response body",
         "properties" : {
           "list" : {
             "type" : "array",
@@ -12824,11 +12828,11 @@
           "pagination" : {
             "$ref" : "#/components/schemas/Pagination"
           }
-        },
-        "description" : "Response body"
+        }
       },
       "PageUserLoginAuditListResult" : {
         "type" : "object",
+        "description" : "Response body",
         "properties" : {
           "list" : {
             "type" : "array",
@@ -12840,32 +12844,32 @@
           "pagination" : {
             "$ref" : "#/components/schemas/Pagination"
           }
-        },
-        "description" : "Response body"
+        }
       },
       "Pagination" : {
         "type" : "object",
+        "description" : "Page data",
         "properties" : {
           "current" : {
             "type" : "integer",
-            "description" : "Current page",
-            "format" : "int32"
+            "format" : "int32",
+            "description" : "Current page"
           },
           "total" : {
             "type" : "integer",
-            "description" : "Total count",
-            "format" : "int64"
+            "format" : "int64",
+            "description" : "Total count"
           },
           "totalPages" : {
             "type" : "integer",
-            "description" : "Total pages",
-            "format" : "int32"
+            "format" : "int32",
+            "description" : "Total pages"
           }
-        },
-        "description" : "Page data"
+        }
       },
       "PasswordInitializeConfig" : {
         "type" : "object",
+        "description" : "Password initialization configuration",
         "properties" : {
           "enableNotice" : {
             "type" : "boolean",
@@ -12883,11 +12887,11 @@
               ]
             }
           }
-        },
-        "description" : "Password initialization configuration"
+        }
       },
       "PasswordPolicyConfigResult" : {
         "type" : "object",
+        "description" : "Response body",
         "properties" : {
           "customWeakPassword" : {
             "type" : "string",
@@ -12899,8 +12903,8 @@
           },
           "historyPasswordCheckCount" : {
             "type" : "integer",
-            "description" : "Password history check count",
-            "format" : "int32"
+            "format" : "int32",
+            "description" : "Password history check count"
           },
           "illegalSequenceCheck" : {
             "type" : "boolean",
@@ -12912,13 +12916,13 @@
           },
           "notSameChars" : {
             "type" : "integer",
-            "description" : "Repeated character limit",
-            "format" : "int32"
+            "format" : "int32",
+            "description" : "Repeated character limit"
           },
           "passwordBiggestLength" : {
             "type" : "integer",
-            "description" : "Maximum password length",
-            "format" : "int32"
+            "format" : "int32",
+            "description" : "Maximum password length"
           },
           "passwordComplexity" : {
             "type" : "string",
@@ -12934,28 +12938,28 @@
           },
           "passwordLeastLength" : {
             "type" : "integer",
-            "description" : "Minimum password length",
-            "format" : "int32"
+            "format" : "int32",
+            "description" : "Minimum password length"
           },
           "passwordValidDays" : {
             "type" : "integer",
-            "description" : "Password validity days",
-            "format" : "int32"
+            "format" : "int32",
+            "description" : "Password validity days"
           },
           "passwordValidWarnBeforeDays" : {
             "type" : "integer",
-            "description" : "Password expiration warning days",
-            "format" : "int32"
+            "format" : "int32",
+            "description" : "Password expiration warning days"
           },
           "weakPasswordCheck" : {
             "type" : "boolean",
             "description" : "Weak password check"
           }
-        },
-        "description" : "Response body"
+        }
       },
       "PasswordPolicySaveParam" : {
         "type" : "object",
+        "description" : "Password policy save parameters",
         "properties" : {
           "customWeakPassword" : {
             "type" : "string",
@@ -12967,8 +12971,8 @@
           },
           "historyPasswordCheckCount" : {
             "type" : "integer",
-            "description" : "Password history check count",
-            "format" : "int32"
+            "format" : "int32",
+            "description" : "Password history check count"
           },
           "illegalSequenceCheck" : {
             "type" : "boolean",
@@ -12980,13 +12984,13 @@
           },
           "notSameChars" : {
             "type" : "integer",
-            "description" : "Repeated character limit",
-            "format" : "int32"
+            "format" : "int32",
+            "description" : "Repeated character limit"
           },
           "passwordBiggestLength" : {
             "type" : "integer",
-            "description" : "Maximum password length",
-            "format" : "int32"
+            "format" : "int32",
+            "description" : "Maximum password length"
           },
           "passwordComplexity" : {
             "type" : "string",
@@ -13002,28 +13006,28 @@
           },
           "passwordLeastLength" : {
             "type" : "integer",
-            "description" : "Minimum password length",
-            "format" : "int32"
+            "format" : "int32",
+            "description" : "Minimum password length"
           },
           "passwordValidDays" : {
             "type" : "integer",
-            "description" : "Password validity days",
-            "format" : "int32"
+            "format" : "int32",
+            "description" : "Password validity days"
           },
           "passwordValidWarnBeforeDays" : {
             "type" : "integer",
-            "description" : "Password expiration warning days",
-            "format" : "int32"
+            "format" : "int32",
+            "description" : "Password expiration warning days"
           },
           "weakPasswordCheck" : {
             "type" : "boolean",
             "description" : "Weak password check"
           }
-        },
-        "description" : "Password policy save parameters"
+        }
       },
       "PasswordResetConfig" : {
         "type" : "object",
+        "description" : "Password reset configuration",
         "properties" : {
           "enableNotice" : {
             "type" : "boolean",
@@ -13041,32 +13045,29 @@
               ]
             }
           }
-        },
-        "description" : "Password reset configuration"
+        }
       },
       "PrepareChangeEmailRequest" : {
+        "type" : "object",
+        "description" : "Prepare email change request",
+        "properties" : {
+          "email" : {
+            "type" : "string",
+            "minLength" : 1
+          },
+          "password" : {
+            "type" : "string",
+            "minLength" : 1
+          }
+        },
         "required" : [
           "email",
           "password"
-        ],
-        "type" : "object",
-        "properties" : {
-          "email" : {
-            "minLength" : 1,
-            "type" : "string"
-          },
-          "password" : {
-            "minLength" : 1,
-            "type" : "string"
-          }
-        },
-        "description" : "Prepare email change request"
+        ]
       },
       "PrepareChangePasswordRequest" : {
-        "required" : [
-          "channel"
-        ],
         "type" : "object",
+        "description" : "Prepare password change request",
         "properties" : {
           "channel" : {
             "type" : "string",
@@ -13076,101 +13077,104 @@
             ]
           }
         },
-        "description" : "Prepare password change request"
+        "required" : [
+          "channel"
+        ]
       },
       "PrepareChangePhoneRequest" : {
+        "type" : "object",
+        "description" : "Prepare phone change request",
+        "properties" : {
+          "password" : {
+            "type" : "string",
+            "minLength" : 1
+          },
+          "phone" : {
+            "type" : "string",
+            "minLength" : 1
+          },
+          "phoneRegion" : {
+            "type" : "string",
+            "minLength" : 1
+          }
+        },
         "required" : [
           "password",
           "phone",
           "phoneRegion"
-        ],
-        "type" : "object",
-        "properties" : {
-          "password" : {
-            "minLength" : 1,
-            "type" : "string"
-          },
-          "phone" : {
-            "minLength" : 1,
-            "type" : "string"
-          },
-          "phoneRegion" : {
-            "minLength" : 1,
-            "type" : "string"
-          }
-        },
-        "description" : "Prepare phone change request"
+        ]
       },
       "PrepareForgetPasswordRequest" : {
+        "type" : "object",
+        "description" : "Prepare forgot password",
+        "properties" : {
+          "code" : {
+            "type" : "string",
+            "minLength" : 1
+          },
+          "recipient" : {
+            "type" : "string",
+            "minLength" : 1
+          }
+        },
         "required" : [
           "code",
           "recipient"
-        ],
-        "type" : "object",
-        "properties" : {
-          "code" : {
-            "minLength" : 1,
-            "type" : "string"
-          },
-          "recipient" : {
-            "minLength" : 1,
-            "type" : "string"
-          }
-        },
-        "description" : "Prepare forgot password"
+        ]
       },
       "PublicSecretResult" : {
         "type" : "object",
+        "description" : "Response body",
         "properties" : {
           "secret" : {
             "type" : "string"
           }
-        },
-        "description" : "Response body"
+        }
       },
       "ResetPasswordParam" : {
-        "required" : [
-          "id",
-          "password"
-        ],
         "type" : "object",
+        "description" : "Password reset request",
         "properties" : {
           "id" : {
-            "minLength" : 1,
             "type" : "string",
-            "description" : "User ID"
+            "description" : "User ID",
+            "minLength" : 1
           },
           "password" : {
-            "minLength" : 1,
             "type" : "string",
-            "description" : "Password"
+            "description" : "Password",
+            "minLength" : 1
           },
           "passwordResetConfig" : {
             "$ref" : "#/components/schemas/PasswordResetConfig"
           }
         },
-        "description" : "Password reset request"
+        "required" : [
+          "id",
+          "password"
+        ]
       },
       "ResetPasswordRequest" : {
+        "type" : "object",
+        "description" : "Reset password with the current password",
+        "properties" : {
+          "newPassword" : {
+            "type" : "string",
+            "minLength" : 1
+          },
+          "oldPassword" : {
+            "type" : "string",
+            "minLength" : 1
+          }
+        },
         "required" : [
           "newPassword",
           "oldPassword"
-        ],
-        "type" : "object",
-        "properties" : {
-          "newPassword" : {
-            "minLength" : 1,
-            "type" : "string"
-          },
-          "oldPassword" : {
-            "minLength" : 1,
-            "type" : "string"
-          }
-        },
-        "description" : "Reset password with the current password"
+        ]
       },
       "SearchOrganizationResult" : {
         "type" : "object",
+        "description" : "Organization query result",
         "properties" : {
           "code" : {
             "type" : "string",
@@ -13206,8 +13210,8 @@
           },
           "order" : {
             "type" : "integer",
-            "description" : "Order",
-            "format" : "int32"
+            "format" : "int32",
+            "description" : "Order"
           },
           "parentId" : {
             "type" : "string",
@@ -13217,11 +13221,11 @@
             "type" : "string",
             "description" : "Type"
           }
-        },
-        "description" : "Organization query result"
+        }
       },
       "SearchOrganizationTreeResult" : {
         "type" : "object",
+        "description" : "Organization tree response",
         "properties" : {
           "children" : {
             "type" : "array",
@@ -13264,8 +13268,8 @@
           },
           "order" : {
             "type" : "integer",
-            "description" : "Order",
-            "format" : "int32"
+            "format" : "int32",
+            "description" : "Order"
           },
           "parentId" : {
             "type" : "string",
@@ -13275,16 +13279,16 @@
             "type" : "string",
             "description" : "Type"
           }
-        },
-        "description" : "Organization tree response"
+        }
       },
       "SecurityBasicConfigResult" : {
         "type" : "object",
+        "description" : "Security basic settings response",
         "properties" : {
           "rememberMeValidTime" : {
             "type" : "integer",
-            "description" : "Remember-me validity seconds",
-            "format" : "int32"
+            "format" : "int32",
+            "description" : "Remember-me validity seconds"
           },
           "sessionMaximum" : {
             "type" : "integer",
@@ -13298,16 +13302,16 @@
             "type" : "integer",
             "format" : "int32"
           }
-        },
-        "description" : "Security basic settings response"
+        }
       },
       "SecurityBasicSaveParam" : {
         "type" : "object",
+        "description" : "Security basic settings save request",
         "properties" : {
           "rememberMeValidTime" : {
             "type" : "integer",
-            "description" : "Remember-me validity seconds",
-            "format" : "int32"
+            "format" : "int32",
+            "description" : "Remember-me validity seconds"
           },
           "sessionMaximum" : {
             "type" : "integer",
@@ -13321,11 +13325,11 @@
             "type" : "integer",
             "format" : "int32"
           }
-        },
-        "description" : "Security basic settings save request"
+        }
       },
       "SecurityDefensePolicyConfigResult" : {
         "type" : "object",
+        "description" : "Get security policy",
         "properties" : {
           "autoUnlockTime" : {
             "type" : "integer",
@@ -13342,22 +13346,19 @@
             "type" : "integer",
             "format" : "int32"
           }
-        },
-        "description" : "Get security policy"
+        }
       },
       "SecurityDefensePolicyParam" : {
-        "required" : [
-          "contentSecurityPolicy"
-        ],
         "type" : "object",
+        "description" : "Security policy create request",
         "properties" : {
           "autoUnlockTime" : {
             "type" : "integer",
             "format" : "int32"
           },
           "contentSecurityPolicy" : {
-            "minLength" : 1,
-            "type" : "string"
+            "type" : "string",
+            "minLength" : 1
           },
           "loginFailureCount" : {
             "type" : "integer",
@@ -13368,13 +13369,11 @@
             "format" : "int32"
           }
         },
-        "description" : "Security policy create request"
+        "required" : [
+          "contentSecurityPolicy"
+        ]
       },
       "SendOptRequest" : {
-        "required" : [
-          "channel",
-          "type"
-        ],
         "type" : "object",
         "properties" : {
           "channel" : {
@@ -13390,12 +13389,13 @@
           "type" : {
             "type" : "string"
           }
-        }
+        },
+        "required" : [
+          "channel",
+          "type"
+        ]
       },
       "SmsProviderConfig" : {
-        "required" : [
-          "provider"
-        ],
         "type" : "object",
         "properties" : {
           "provider" : {
@@ -13406,10 +13406,14 @@
               "qiniu"
             ]
           }
-        }
+        },
+        "required" : [
+          "provider"
+        ]
       },
       "SmsProviderConfigResult" : {
         "type" : "object",
+        "description" : "SMS provider configuration response",
         "properties" : {
           "config" : {
             "$ref" : "#/components/schemas/SmsProviderConfig"
@@ -13437,17 +13441,11 @@
               "$ref" : "#/components/schemas/TemplateConfig"
             }
           }
-        },
-        "description" : "SMS provider configuration response"
+        }
       },
       "SmsProviderSaveParam" : {
-        "required" : [
-          "config",
-          "language",
-          "provider",
-          "templates"
-        ],
         "type" : "object",
+        "description" : "SMS verification service save request",
         "properties" : {
           "config" : {
             "type" : "object",
@@ -13482,10 +13480,16 @@
             }
           }
         },
-        "description" : "SMS verification service save request"
+        "required" : [
+          "config",
+          "language",
+          "provider",
+          "templates"
+        ]
       },
       "SmsTemplateListResult" : {
         "type" : "object",
+        "description" : "Get SMS template list",
         "properties" : {
           "category" : {
             "type" : "string",
@@ -13527,11 +13531,11 @@
               "password_soon_expired_remind"
             ]
           }
-        },
-        "description" : "Get SMS template list"
+        }
       },
       "Sort" : {
         "type" : "object",
+        "description" : "Sort parameters",
         "properties" : {
           "asc" : {
             "type" : "boolean"
@@ -13539,15 +13543,11 @@
           "sorter" : {
             "type" : "string"
           }
-        },
-        "description" : "Sort parameters"
+        }
       },
       "StorageConfigSaveParam" : {
-        "required" : [
-          "config",
-          "provider"
-        ],
         "type" : "object",
+        "description" : "Storage configuration save request",
         "properties" : {
           "config" : {
             "type" : "object",
@@ -13569,10 +13569,14 @@
             ]
           }
         },
-        "description" : "Storage configuration save request"
+        "required" : [
+          "config",
+          "provider"
+        ]
       },
       "StorageProviderConfigResult" : {
         "type" : "object",
+        "description" : "Storage configuration response",
         "properties" : {
           "config" : {
             "$ref" : "#/components/schemas/Config"
@@ -13590,15 +13594,11 @@
               "s3"
             ]
           }
-        },
-        "description" : "Storage configuration response"
+        }
       },
       "StrategyConfig" : {
-        "required" : [
-          "organization",
-          "user"
-        ],
         "type" : "object",
+        "description" : "Strategy configuration",
         "properties" : {
           "organization" : {
             "$ref" : "#/components/schemas/Organization"
@@ -13607,10 +13607,14 @@
             "$ref" : "#/components/schemas/User"
           }
         },
-        "description" : "Strategy configuration"
+        "required" : [
+          "organization",
+          "user"
+        ]
       },
       "Target" : {
         "type" : "object",
+        "description" : "Target",
         "properties" : {
           "id" : {
             "type" : "string"
@@ -13647,11 +13651,11 @@
           "typeName" : {
             "type" : "string"
           }
-        },
-        "description" : "Target"
+        }
       },
       "TemplateConfig" : {
         "type" : "object",
+        "description" : "SMS template configuration",
         "properties" : {
           "code" : {
             "type" : "string"
@@ -13671,11 +13675,11 @@
               "password_soon_expired_remind"
             ]
           }
-        },
-        "description" : "SMS template configuration"
+        }
       },
       "UpdateUserInfoRequest" : {
         "type" : "object",
+        "description" : "Update user request",
         "properties" : {
           "avatar" : {
             "type" : "string",
@@ -13689,8 +13693,7 @@
             "type" : "string",
             "description" : "Nickname"
           }
-        },
-        "description" : "Update user request"
+        }
       },
       "User" : {
         "type" : "object",
@@ -13733,13 +13736,8 @@
         }
       },
       "UserCreateParam" : {
-        "required" : [
-          "fullName",
-          "organizationId",
-          "password",
-          "username"
-        ],
         "type" : "object",
+        "description" : "Create User request",
         "properties" : {
           "email" : {
             "type" : "string",
@@ -13748,27 +13746,27 @@
           },
           "expireDate" : {
             "type" : "string",
-            "description" : "Expiration date",
-            "format" : "date"
+            "format" : "date",
+            "description" : "Expiration date"
           },
           "fullName" : {
-            "minLength" : 1,
             "type" : "string",
-            "description" : "Full name"
+            "description" : "Full name",
+            "minLength" : 1
           },
           "nickName" : {
             "type" : "string",
             "description" : "Nickname"
           },
           "organizationId" : {
-            "minLength" : 1,
             "type" : "string",
-            "description" : "Organization"
+            "description" : "Organization",
+            "minLength" : 1
           },
           "password" : {
-            "minLength" : 1,
             "type" : "string",
-            "description" : "Login password"
+            "description" : "Login password",
+            "minLength" : 1
           },
           "passwordInitializeConfig" : {
             "$ref" : "#/components/schemas/PasswordInitializeConfig"
@@ -13782,39 +13780,45 @@
             "description" : "Remark"
           },
           "username" : {
-            "minLength" : 1,
             "type" : "string",
-            "description" : "Username"
+            "description" : "Username",
+            "minLength" : 1
           }
         },
-        "description" : "Create User request"
+        "required" : [
+          "fullName",
+          "organizationId",
+          "password",
+          "username"
+        ]
       },
       "UserGroupCreateParam" : {
-        "required" : [
-          "code",
-          "name"
-        ],
         "type" : "object",
+        "description" : "Create User group request",
         "properties" : {
           "code" : {
-            "minLength" : 1,
             "type" : "string",
-            "description" : "User group code"
+            "description" : "User group code",
+            "minLength" : 1
           },
           "name" : {
-            "minLength" : 1,
             "type" : "string",
-            "description" : "User group name"
+            "description" : "User group name",
+            "minLength" : 1
           },
           "remark" : {
             "type" : "string",
             "description" : "Remark"
           }
         },
-        "description" : "Create User group request"
+        "required" : [
+          "code",
+          "name"
+        ]
       },
       "UserGroupListResult" : {
         "type" : "object",
+        "description" : "Query user group list",
         "properties" : {
           "code" : {
             "type" : "string"
@@ -13832,11 +13836,11 @@
           "remark" : {
             "type" : "string"
           }
-        },
-        "description" : "Query user group list"
+        }
       },
       "UserGroupMemberListResult" : {
         "type" : "object",
+        "description" : "User details response",
         "properties" : {
           "avatar" : {
             "type" : "string",
@@ -13866,11 +13870,11 @@
             "type" : "string",
             "description" : "Username"
           }
-        },
-        "description" : "User details response"
+        }
       },
       "UserGroupResult" : {
         "type" : "object",
+        "description" : "User group response by ID",
         "properties" : {
           "code" : {
             "type" : "string"
@@ -13888,46 +13892,46 @@
           "remark" : {
             "type" : "string"
           }
-        },
-        "description" : "User group response by ID"
+        }
       },
       "UserGroupUpdateParam" : {
-        "required" : [
-          "code",
-          "id",
-          "name"
-        ],
         "type" : "object",
+        "description" : "Update User group request",
         "properties" : {
           "code" : {
-            "minLength" : 1,
             "type" : "string",
-            "description" : "User group code"
+            "description" : "User group code",
+            "minLength" : 1
           },
           "id" : {
-            "minLength" : 1,
             "type" : "string",
-            "description" : "User group ID"
+            "description" : "User group ID",
+            "minLength" : 1
           },
           "name" : {
-            "minLength" : 1,
             "type" : "string",
-            "description" : "User group name"
+            "description" : "User group name",
+            "minLength" : 1
           },
           "remark" : {
             "type" : "string",
             "description" : "Remark"
           }
         },
-        "description" : "Update User group request"
+        "required" : [
+          "code",
+          "id",
+          "name"
+        ]
       },
       "UserIdpBindListResult" : {
         "type" : "object",
+        "description" : "User identity provider binding list response",
         "properties" : {
           "bindTime" : {
             "type" : "string",
-            "description" : "Bind time",
-            "format" : "date-time"
+            "format" : "date-time",
+            "description" : "Bind time"
           },
           "id" : {
             "type" : "string",
@@ -13945,11 +13949,11 @@
             "type" : "string",
             "description" : "open id"
           }
-        },
-        "description" : "User identity provider binding list response"
+        }
       },
       "UserListResult" : {
         "type" : "object",
+        "description" : "User page response",
         "properties" : {
           "authTotal" : {
             "type" : "integer",
@@ -14000,11 +14004,11 @@
           "username" : {
             "type" : "string"
           }
-        },
-        "description" : "User page response"
+        }
       },
       "UserLoginAuditListResult" : {
         "type" : "object",
+        "description" : "User login audit response",
         "properties" : {
           "appName" : {
             "type" : "string"
@@ -14035,11 +14039,11 @@
           "platform" : {
             "type" : "string"
           }
-        },
-        "description" : "User login audit response"
+        }
       },
       "UserResult" : {
         "type" : "object",
+        "description" : "User response by ID",
         "properties" : {
           "address" : {
             "type" : "string"
@@ -14112,15 +14116,11 @@
           "username" : {
             "type" : "string"
           }
-        },
-        "description" : "User response by ID"
+        }
       },
       "UserUpdateParam" : {
-        "required" : [
-          "fullName",
-          "id"
-        ],
         "type" : "object",
+        "description" : "Update User request",
         "properties" : {
           "address" : {
             "type" : "string",
@@ -14136,18 +14136,18 @@
           },
           "expireDate" : {
             "type" : "string",
-            "description" : "Expiration date",
-            "format" : "date"
+            "format" : "date",
+            "description" : "Expiration date"
           },
           "fullName" : {
-            "minLength" : 1,
             "type" : "string",
-            "description" : "Full name"
+            "description" : "Full name",
+            "minLength" : 1
           },
           "id" : {
-            "minLength" : 1,
             "type" : "string",
-            "description" : "User ID"
+            "description" : "User ID",
+            "minLength" : 1
           },
           "idCard" : {
             "type" : "string",
@@ -14177,16 +14177,19 @@
             ]
           }
         },
-        "description" : "Update User request"
+        "required" : [
+          "fullName",
+          "id"
+        ]
       },
       "WeakPasswordLibListResult" : {
         "type" : "object",
+        "description" : "Weak password list response",
         "properties" : {
           "value" : {
             "type" : "string"
           }
-        },
-        "description" : "Weak password list response"
+        }
       }
     }
   }

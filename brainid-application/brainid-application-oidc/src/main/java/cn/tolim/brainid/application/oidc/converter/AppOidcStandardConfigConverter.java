@@ -122,41 +122,41 @@ public class AppOidcStandardConfigConverter {
     variables.put(APP_CODE, appCode);
     StringSubstitutor sub = new StringSubstitutor(variables, "{", "}");
 
-    domain.setIssuer(sub.replace(ContextService.getPortalPublicBaseUrl() + OIDC_AUTHORIZE_PATH));
+    domain.setIssuer(sub.replace(ContextService.getOidcPublicBaseUrl() + OIDC_AUTHORIZE_PATH));
 
     domain.setDiscoveryEndpoint(
         HttpUrlUtils.format(
-            ContextService.getPortalPublicBaseUrl()
+            ContextService.getOidcPublicBaseUrl()
                 + sub.replace(WELL_KNOWN_OPENID_CONFIGURATION)));
 
     domain.setAuthorizationEndpoint(
         HttpUrlUtils.format(
-            ContextService.getPortalPublicBaseUrl()
+            ContextService.getOidcPublicBaseUrl()
                 + sub.replace(ProtocolConstants.OidcEndpointConstants.AUTHORIZATION_ENDPOINT)));
 
     domain.setTokenEndpoint(
         HttpUrlUtils.format(
-            ContextService.getPortalPublicBaseUrl()
+            ContextService.getOidcPublicBaseUrl()
                 + sub.replace(ProtocolConstants.OidcEndpointConstants.TOKEN_ENDPOINT)));
 
     domain.setJwksEndpoint(
         HttpUrlUtils.format(
-            ContextService.getPortalPublicBaseUrl()
+            ContextService.getOidcPublicBaseUrl()
                 + sub.replace(ProtocolConstants.OidcEndpointConstants.JWK_SET_ENDPOINT)));
 
     domain.setRevokeEndpoint(
         HttpUrlUtils.format(
-            ContextService.getPortalPublicBaseUrl()
+            ContextService.getOidcPublicBaseUrl()
                 + sub.replace(ProtocolConstants.OidcEndpointConstants.TOKEN_REVOCATION_ENDPOINT)));
 
     domain.setUserinfoEndpoint(
         HttpUrlUtils.format(
-            ContextService.getPortalPublicBaseUrl()
+            ContextService.getOidcPublicBaseUrl()
                 + sub.replace(ProtocolConstants.OidcEndpointConstants.OIDC_USER_INFO_ENDPOINT)));
 
     domain.setEndSessionEndpoint(
         HttpUrlUtils.format(
-            ContextService.getPortalPublicBaseUrl()
+            ContextService.getOidcPublicBaseUrl()
                 + sub.replace(ProtocolConstants.OidcEndpointConstants.OIDC_LOGOUT_ENDPOINT)));
     return domain;
   }

@@ -5,24 +5,16 @@ import type { ReactElement, ReactNode } from 'react';
 
 import { SESSION_STATUS } from '../constant';
 import { fetchSessionStatus } from '../requests';
-import { buildLoginPath, RESET_PASSWORD_PATH } from '../utils/redirect';
+import { RESET_PASSWORD_PATH } from '../utils/redirect';
 
 export const RouteGuard = ({ children }: Readonly<{ children: ReactNode }>): ReactElement => {
   const { currentUser, loading } = useAuth();
 
   useEffect(() => {
-    const check = (): void => {
-      if (loading || currentUser !== undefined) {
-        return;
-      }
-      const { pathname, search } = history.location;
-      const loginPath = buildLoginPath(pathname, search);
-      if (loginPath) {
-        history.replace(loginPath);
-      }
-    };
-    check();
-    return history.listen(() => check());
+    if (loading || currentUser !== undefined) {
+      return;
+    }
+    window.location.assign('/oauth2/authorization/mgt');
   }, [currentUser, loading]);
 
   useEffect(() => {

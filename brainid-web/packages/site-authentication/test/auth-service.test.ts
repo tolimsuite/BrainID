@@ -25,6 +25,7 @@ const requests: InternalAxiosRequestConfig[] = [];
 let secretResponse: unknown;
 let currentUserResponse: unknown;
 let loginResponse: unknown;
+let logoutResponse: unknown;
 
 const adapter: AxiosAdapter = async (config) => {
   requests.push(config);
@@ -44,6 +45,9 @@ const adapter: AxiosAdapter = async (config) => {
   if (config.url?.endsWith('/login')) {
     return respond(loginResponse);
   }
+  if (config.url?.endsWith('/logout')) {
+    return respond(logoutResponse);
+  }
   return respond({ success: true });
 };
 
@@ -54,6 +58,7 @@ beforeEach(() => {
   secretResponse = { success: true, result: { secret: SECRET } };
   currentUserResponse = { success: true, result: { accountId: 'a1', username: 'admin' } };
   loginResponse = { success: true, message: 'ok' };
+  logoutResponse = { success: true };
 });
 
 describe('AuthService.getCurrentUser', () => {
@@ -181,9 +186,19 @@ describe('AuthService.logout', () => {
   it('posts to the logout url', async () => {
     const service = createAuthService({ axios: axiosInstance });
 
-    await service.logout();
+    const logoutUrl = await service.logout();
 
     expect(requests[0]?.url).toBe(DEFAULT_LOGOUT_URL);
     expect(requests[0]?.method).toBe('post');
+    expect(logoutUrl).toBeUndefined();
+  });
+
+  it('returns the SSO logout url from the response envelope', async () => {
+    logoutResponse = { success: true, result: { logoutUrl: 'https://sso.example.com/logout' } };
+    const service = createAuthService({ axios: axiosInstance });
+
+    const logoutUrl = await service.logout();
+
+    expect(logoutUrl).toBe('https://sso.example.com/logout');
   });
 });

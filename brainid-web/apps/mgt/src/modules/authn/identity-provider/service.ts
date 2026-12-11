@@ -3,7 +3,7 @@ import type {
   ApiRestResultBoolean,
   IdentityProviderCreateParam,
   IdpUpdateParam,
-  MgtIdentityProviderResult
+  IdentityProviderResult
 } from '@brainid/api-client';
 
 import type { ListIdentityProvider } from './data';
@@ -32,7 +32,7 @@ export async function getIdpList(
 
 export async function getIdentityProvider(
   id: string
-): Promise<{ success?: boolean; result?: MgtIdentityProviderResult }> {
+): Promise<{ success?: boolean; result?: IdentityProviderResult }> {
   const { data } = await apiClient.identityProvider.mgtIdentityProviderGetIdentityProvider({ id });
   return data;
 }

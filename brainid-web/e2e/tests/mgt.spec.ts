@@ -35,14 +35,6 @@ test.describe('console pages', () => {
     });
   }
 
-  test('renders the session-expired page', async ({ page }) => {
-    const errors = watchConsole(page);
-
-    await page.goto('/session-expired');
-    await expect(page.locator('.ant-modal-confirm-title')).toContainText('会话过期');
-
-    expectNoConsoleErrors(errors);
-  });
 
   test('renders the not-found page', async ({ page }) => {
     const errors = watchConsole(page);

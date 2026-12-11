@@ -18,7 +18,9 @@ describe('error pages', () => {
 
     expect(screen.getByText('页面不存在')).toBeDefined();
     expect(screen.getByText('你访问的页面不存在或已被移除。')).toBeDefined();
-    expect(screen.getByRole('link', { name: '重新登录' }).getAttribute('href')).toBe('/login');
+    expect(screen.getByRole('link', { name: '重新登录' }).getAttribute('href')).toBe(
+      '/oauth2/authorization/portal'
+    );
   });
 
   it('renders the general error page', () => {

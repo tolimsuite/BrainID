@@ -60,22 +60,9 @@ public class RedisOAuth2AuthorizationService implements OAuth2AuthorizationServi
     this.redisOperations = redisOperations;
     this.clientRepository = clientRepository;
 
-    ClassLoader classLoader = RedisOAuth2AuthorizationService.class.getClassLoader();
     objectMapper =
-        JsonMapper.builder()
-            .addModules(
-                SecurityJacksonModules.getModules(
-                    classLoader,
-                    BasicPolymorphicTypeValidator.builder()
-                        .allowIfSubType(OAuth2Authorization.class)
-                        .allowIfSubType(org.springframework.security.oauth2.core.OAuth2Token.class)
-                        .allowIfSubType(
-                            org.springframework.security.oauth2.core.AuthorizationGrantType.class)
-                        .allowIfSubType(
-                            org.springframework.security.oauth2.core.OAuth2AccessToken.TokenType
-                                .class)))
-            .addModules(OidcProtocolJacksonModule.getModules())
-            .build();
+        OidcProtocolJacksonModule.authorizationMapper(
+            RedisOAuth2AuthorizationService.class.getClassLoader());
   }
 
   @Override

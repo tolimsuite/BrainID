@@ -15,6 +15,7 @@ def apiPrefix = "/apis/brainid.tolim.cn/${project.version}"
 def portalFragment = project(':brainid-portal').layout.buildDirectory.file('api-docs/portal.json')
 def mgtFragment = project(':brainid-mgt').layout.buildDirectory.file('api-docs/mgt.json')
 def openApiFragment = project(':brainid-open-api').layout.buildDirectory.file('api-docs/open-api.json')
+def authFragment = project(':brainid-auth').layout.buildDirectory.file('api-docs/auth.json')
 
 dependencies {
     implementation libs.jackson.databind
@@ -27,10 +28,10 @@ dependencies {
 tasks.register('generateOpenApiDocs', JavaExec) {
     group = 'documentation'
     description = 'Generate the merged OpenAPI document from the portal, management and Open API applications.'
-    dependsOn ':brainid-portal:generateOpenApiDocs', ':brainid-mgt:generateOpenApiDocs', ':brainid-open-api:generateOpenApiDocs'
+    dependsOn ':brainid-portal:generateOpenApiDocs', ':brainid-mgt:generateOpenApiDocs', ':brainid-open-api:generateOpenApiDocs', ':brainid-auth:generateOpenApiDocs'
     classpath = sourceSets.main.runtimeClasspath
     mainClass = 'cn.tolim.brainid.apidocs.OpenApiDocumentMerger'
-    inputs.files(portalFragment, mgtFragment, openApiFragment)
+    inputs.files(portalFragment, mgtFragment, openApiFragment, authFragment)
     outputs.file(document)
     doFirst {
         args document.asFile.absolutePath,
@@ -38,7 +39,8 @@ tasks.register('generateOpenApiDocs', JavaExec) {
                 project.version.toString(),
                 portalFragment.get().asFile.absolutePath,
                 mgtFragment.get().asFile.absolutePath,
-                openApiFragment.get().asFile.absolutePath
+                openApiFragment.get().asFile.absolutePath,
+                authFragment.get().asFile.absolutePath
     }
 }
 

@@ -83,6 +83,11 @@ jobs:
       BRAINID_ELASTICSEARCH_URIS: http://localhost:9200
       BRAINID_SERVER_PORTALPUBLICBASEURL: http://localhost:1989
       BRAINID_SERVER_MGTPUBLICBASEURL: http://localhost:1898
+      BRAINID_SERVER_AUTHPUBLICBASEURL: http://localhost:1990
+      BRAINID_AUTH_CLIENTS_PORTAL_SECRET: e2e-portal-secret
+      BRAINID_AUTH_CLIENTS_MGT_SECRET: e2e-mgt-secret
+      BRAINID_AUTH_PORTAL_CLIENT_SECRET: e2e-portal-secret
+      BRAINID_AUTH_MGT_CLIENT_SECRET: e2e-mgt-secret
       BRAINID_E2E_ADMIN_PASSWORD: brainid.cn
       BRAINID_E2E_TARGET_PASSWORD: Brainid@2026
     services:
@@ -137,12 +142,21 @@ jobs:
           npm ci
           npm run build -w @brainid/portal
           npm run build -w @brainid/mgt
+          npm run build -w @brainid/auth
       - name: Package the web apps into the server jars
         run: |
-          mkdir -p brainid-portal/src/main/resources/fe brainid-mgt/src/main/resources/fe
+          mkdir -p brainid-portal/src/main/resources/fe brainid-mgt/src/main/resources/fe brainid-auth/src/main/resources/fe
           cp -R brainid-web/apps/portal/dist/. brainid-portal/src/main/resources/fe/
           cp -R brainid-web/apps/mgt/dist/. brainid-mgt/src/main/resources/fe/
-          ./gradlew --no-daemon :brainid-portal:bootJar :brainid-mgt:bootJar
+          cp -R brainid-web/apps/auth/dist/. brainid-auth/src/main/resources/fe/
+          ./gradlew --no-daemon :brainid-portal:bootJar :brainid-mgt:bootJar :brainid-auth:bootJar
+      - name: Start the auth service
+        run: |
+          nohup java -jar brainid-auth/build/libs/brainid-auth-0.1.0-alpha.1.jar > auth.log 2>&1 &
+      - name: Wait for the auth service
+        run: |
+          timeout 240 bash -c 'until curl -fsS http://localhost:1990/apis/brainid.tolim.cn/0.1.0-alpha.1/session/current_status >/dev/null; do sleep 2; done' \
+            || { tail -n 80 auth.log; exit 1; }
       - name: Start the console
         run: |
           nohup java -jar brainid-mgt/build/libs/brainid-mgt-0.1.0-alpha.1.jar > mgt.log 2>&1 &
@@ -170,6 +184,7 @@ jobs:
           path: |
             brainid-web/e2e/playwright-report
             brainid-web/e2e/test-results
+            auth.log
             portal.log
             mgt.log
           retention-days: 7

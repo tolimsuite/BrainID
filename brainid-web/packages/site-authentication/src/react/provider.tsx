@@ -9,7 +9,7 @@ export interface AuthContextValue {
   isAuthenticated: boolean;
   loading: boolean;
   login: (credentials: LoginCredentials) => Promise<AuthResultEnvelope>;
-  logout: () => Promise<void>;
+  logout: () => Promise<string | undefined>;
   refresh: () => Promise<CurrentUserResult | undefined>;
 }
 
@@ -65,9 +65,10 @@ export function AuthProvider({
   );
 
   const logout = useCallback(async () => {
-    await service.logout();
+    const logoutUrl = await service.logout();
     setCurrentUser(undefined);
     await onLogout?.();
+    return logoutUrl;
   }, [onLogout, service]);
 
   const value = useMemo<AuthContextValue>(

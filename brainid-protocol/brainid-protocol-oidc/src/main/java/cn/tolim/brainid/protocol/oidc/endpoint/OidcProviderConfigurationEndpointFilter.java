@@ -77,35 +77,35 @@ public final class OidcProviderConfigurationEndpointFilter extends OncePerReques
             .issuer(issuer)
             .authorizationEndpoint(
                 asUrl(
-                    ContextService.getPortalPublicBaseUrl(),
+                    ContextService.getOidcPublicBaseUrl(),
                     authorizationServerSettings.getAuthorizationEndpoint()))
             .tokenEndpoint(
                 asUrl(
-                    ContextService.getPortalPublicBaseUrl(),
+                    ContextService.getOidcPublicBaseUrl(),
                     authorizationServerSettings.getTokenEndpoint()))
             .tokenEndpointAuthenticationMethods(clientAuthenticationMethods())
             .jwkSetUrl(
                 asUrl(
-                    ContextService.getPortalPublicBaseUrl(),
+                    ContextService.getOidcPublicBaseUrl(),
                     authorizationServerSettings.getJwkSetEndpoint()))
             .userInfoEndpoint(
                 asUrl(
-                    ContextService.getPortalPublicBaseUrl(),
+                    ContextService.getOidcPublicBaseUrl(),
                     authorizationServerSettings.getOidcUserInfoEndpoint()))
             .endSessionEndpoint(
                 asUrl(
-                    ContextService.getPortalPublicBaseUrl(),
+                    ContextService.getOidcPublicBaseUrl(),
                     authorizationServerSettings.getOidcLogoutEndpoint()))
             .responseTypes(responseTypes())
             .grantTypes(grantTypes())
             .tokenRevocationEndpoint(
                 asUrl(
-                    ContextService.getPortalPublicBaseUrl(),
+                    ContextService.getOidcPublicBaseUrl(),
                     authorizationServerSettings.getTokenRevocationEndpoint()))
             .tokenRevocationEndpointAuthenticationMethods(clientAuthenticationMethods())
             .tokenIntrospectionEndpoint(
                 asUrl(
-                    ContextService.getPortalPublicBaseUrl(),
+                    ContextService.getOidcPublicBaseUrl(),
                     authorizationServerSettings.getTokenIntrospectionEndpoint()))
             .tokenIntrospectionEndpointAuthenticationMethods(clientAuthenticationMethods())
             .subjectType("public")

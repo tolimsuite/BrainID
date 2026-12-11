@@ -33,7 +33,7 @@ export const LoginConfigurationApiAxiosParamCreator = function (configuration?: 
          * @param {*} [options] Override http request option.
          * @throws {RequiredError}
          */
-        portalLoginConfigGetLoginConfig: async (options: RawAxiosRequestConfig = {}): Promise<RequestArgs> => {
+        authLoginConfigGetLoginConfig: async (options: RawAxiosRequestConfig = {}): Promise<RequestArgs> => {
             const localVarPath = `/apis/brainid.tolim.cn/0.1.0-alpha.1/login/config`;
             // use dummy base URL string because the URL constructor only accepts absolute URLs.
             const localVarUrlObj = new URL(localVarPath, DUMMY_BASE_URL);
@@ -71,10 +71,10 @@ export const LoginConfigurationApiFp = function(configuration?: Configuration) {
          * @param {*} [options] Override http request option.
          * @throws {RequiredError}
          */
-        async portalLoginConfigGetLoginConfig(options?: RawAxiosRequestConfig): Promise<(axios?: AxiosInstance, basePath?: string) => AxiosPromise<ApiRestResultLoginConfigResult>> {
-            const localVarAxiosArgs = await localVarAxiosParamCreator.portalLoginConfigGetLoginConfig(options);
+        async authLoginConfigGetLoginConfig(options?: RawAxiosRequestConfig): Promise<(axios?: AxiosInstance, basePath?: string) => AxiosPromise<ApiRestResultLoginConfigResult>> {
+            const localVarAxiosArgs = await localVarAxiosParamCreator.authLoginConfigGetLoginConfig(options);
             const localVarOperationServerIndex = configuration?.serverIndex ?? 0;
-            const localVarOperationServerBasePath = operationServerMap['LoginConfigurationApi.portalLoginConfigGetLoginConfig']?.[localVarOperationServerIndex]?.url;
+            const localVarOperationServerBasePath = operationServerMap['LoginConfigurationApi.authLoginConfigGetLoginConfig']?.[localVarOperationServerIndex]?.url;
             return (axios, basePath) => createRequestFunction(localVarAxiosArgs, globalAxios, BASE_PATH, configuration)(axios, localVarOperationServerBasePath || basePath);
         },
     }
@@ -91,8 +91,8 @@ export const LoginConfigurationApiFactory = function (configuration?: Configurat
          * @param {*} [options] Override http request option.
          * @throws {RequiredError}
          */
-        portalLoginConfigGetLoginConfig(options?: RawAxiosRequestConfig): AxiosPromise<ApiRestResultLoginConfigResult> {
-            return localVarFp.portalLoginConfigGetLoginConfig(options).then((request) => request(axios, basePath));
+        authLoginConfigGetLoginConfig(options?: RawAxiosRequestConfig): AxiosPromise<ApiRestResultLoginConfigResult> {
+            return localVarFp.authLoginConfigGetLoginConfig(options).then((request) => request(axios, basePath));
         },
     };
 };
@@ -106,7 +106,7 @@ export class LoginConfigurationApi extends BaseAPI {
      * @param {*} [options] Override http request option.
      * @throws {RequiredError}
      */
-    public portalLoginConfigGetLoginConfig(options?: RawAxiosRequestConfig) {
-        return LoginConfigurationApiFp(this.configuration).portalLoginConfigGetLoginConfig(options).then((request) => request(this.axios, this.basePath));
+    public authLoginConfigGetLoginConfig(options?: RawAxiosRequestConfig) {
+        return LoginConfigurationApiFp(this.configuration).authLoginConfigGetLoginConfig(options).then((request) => request(this.axios, this.basePath));
     }
 }
