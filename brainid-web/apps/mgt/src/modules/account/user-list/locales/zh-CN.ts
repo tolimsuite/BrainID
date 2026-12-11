@@ -85,6 +85,8 @@ export default {
   'pages.account.user_list.user.form.reset_password_model.password.rules.0': '密码不能为空',
   'pages.account.user_list.user.form.reset_password_model.password.addon_after.button': '自动生成',
   'pages.account.user_list.user.form.reset_password_model.copy_outlined': '复制账户密码',
+  'pages.account.user_list.user.form.reset_password_model.copy_content':
+    'BrainID 账户进行了密码修改\n新密码：{password}',
   'pages.account.user_list.user.common.form.enable_notice': '密码通知',
   'pages.account.user_list.user.common.form.enable_notice.extra': '勾选后，新密码将发送给用户',
   'pages.account.user_list.user.common.form.notice_channels': '密码通知方式',

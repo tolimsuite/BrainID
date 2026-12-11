@@ -142,6 +142,12 @@ export default {
   'pages.app.config.detail.protocol_config.oidc.auth_grant_types.option.device.label.0': '设备模式',
   'pages.app.config.detail.protocol_config.oidc.auth_grant_types.option.device.label.1':
     'device 模式，兼容设备发起的登录流程。',
+  'pages.app.config.detail.protocol_config.oidc.basic_config': '基础配置',
+  'pages.app.config.detail.protocol_config.oidc.authorization_code_params': '授权码模式参数',
+  'pages.app.config.detail.protocol_config.oidc.implicit_warning':
+    '由于隐式授权模式存在安全隐患，在 OAuth 最新规范（V2.1）中将不再推荐。建议使用授权码模式 + PKCE 替代。',
+  'pages.app.config.detail.protocol_config.oidc.password_warning':
+    '由于密码模式存在安全隐患，在 OAuth 最新规范（V2.1）中将不再推荐。建议使用授权码模式 + PKCE 替代。',
   'pages.app.config.detail.protocol_config.oidc.require_proof_key': 'PKCE',
   'pages.app.config.detail.protocol_config.oidc.require_proof_key.extra':
     'PKCE （Proof Key for Code Exchange）是 OAuth 2.0 的安全性扩展模式，用于防护 CSRF、中间人进攻等恶意攻击。',

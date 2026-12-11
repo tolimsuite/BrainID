@@ -71,6 +71,7 @@ export default {
   'app.manage': '管理',
   'app.normal': '正常',
   'app.minute': '分钟',
+  'app.second': '秒',
   'app.minute.not_update': '分钟（暂不支持修改）',
   'app.issue': '不知道怎么配置？请参考 BrainID ',
   'app.disposition': '配置',

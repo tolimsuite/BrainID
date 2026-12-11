@@ -186,7 +186,7 @@ export const JwtProtocolConfig = ({ app }: JwtProtocolConfigProps): ReactElement
             label={t(
               'pages.app.config.detail.protocol_config.jwt.idtoken_time_to_live'
             )}
-            addonAfter="秒"
+            addonAfter={t('app.second')}
             max={84600}
             min={1}
             extra={t(

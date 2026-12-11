@@ -209,7 +209,9 @@ export const ResetPasswordModel = ({
           onClick={async () => {
             const password = form.getFieldValue('password');
             const success = await copyText(
-              `BrainID 账户进行了密码修改\n新密码：${password || ''}`
+              t('pages.account.user_list.user.form.reset_password_model.copy_content', {
+                password: password || ''
+              })
             );
             if (success) {
               message.success(t('app.operation_success'));

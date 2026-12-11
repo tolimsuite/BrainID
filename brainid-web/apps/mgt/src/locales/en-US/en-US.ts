@@ -71,6 +71,7 @@ export default {
   'app.manage': 'Manage',
   'app.normal': 'Normal',
   'app.minute': 'minutes',
+  'app.second': 'seconds',
   'app.minute.not_update': 'minutes (read-only)',
   'app.issue': "Don't know how to configure? See BrainID ",
   'app.disposition': 'configuration',

@@ -129,7 +129,7 @@ export const ModifyPhone = ({ visible, setVisible, onSaved }: ModifyPhoneProps):
           try {
             await formRef.current?.validateFields(['password']);
           } catch {
-            throw new Error('password is required');
+            throw new Error(t('page.account.common.form.password.rule.0'));
           }
           try {
             const result = await prepareChangePhone({
@@ -147,7 +147,7 @@ export const ModifyPhone = ({ visible, setVisible, onSaved }: ModifyPhoneProps):
             message.error(t('app.send_failed'));
           }
           captchaRef.current?.endTiming();
-          throw new Error('failed to send the verification code');
+          throw new Error(t('app.send_failed'));
         }}
       />
       <ProFormText

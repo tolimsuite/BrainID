@@ -160,6 +160,13 @@ export default {
   'pages.app.config.detail.protocol_config.oidc.auth_grant_types.option.password.label.0':
     'Password',
   'pages.app.config.detail.protocol_config.oidc.auth_grant_types.option.device.label.0': 'Device',
+  'pages.app.config.detail.protocol_config.oidc.basic_config': 'Basic Configuration',
+  'pages.app.config.detail.protocol_config.oidc.authorization_code_params':
+    'Authorization Code Mode Parameters',
+  'pages.app.config.detail.protocol_config.oidc.implicit_warning':
+    'The implicit grant type has security risks and is no longer recommended by the latest OAuth specification (V2.1). Use the authorization code mode with PKCE instead.',
+  'pages.app.config.detail.protocol_config.oidc.password_warning':
+    'The password grant type has security risks and is no longer recommended by the latest OAuth specification (V2.1). Use the authorization code mode with PKCE instead.',
   'pages.app.config.detail.protocol_config.oidc.require_proof_key': 'PKCE',
   'pages.app.config.detail.protocol_config.oidc.require_proof_key.extra':
     'PKCE (Proof Key for Code Exchange) is an OAuth 2.0 security extension that protects against CSRF, man-in-the-middle and other attacks.',
