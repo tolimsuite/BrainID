@@ -2,7 +2,7 @@ package cn.tolim.brainid.support.security.password.validator;
 
 import cn.tolim.brainid.support.security.password.PasswordValidator;
 import cn.tolim.brainid.support.security.password.exception.PasswordInvalidException;
-import org.passay.LengthRule;
+import org.passay.rule.LengthRule;
 import org.passay.PasswordData;
 import org.passay.RuleResult;
 
