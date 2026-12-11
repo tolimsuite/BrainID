@@ -3,6 +3,7 @@ package cn.tolim.brainid.auth.oidc;
 import cn.tolim.brainid.protocol.oidc.constant.OidcProtocolConstants;
 import cn.tolim.brainid.support.crypto.CryptoFacade;
 import cn.tolim.brainid.support.i18n.Messages;
+import cn.tolim.brainid.support.security.userdetails.UserDetails;
 import com.nimbusds.jose.JOSEException;
 import com.nimbusds.jose.JOSEObjectType;
 import com.nimbusds.jose.JWSAlgorithm;
@@ -25,6 +26,7 @@ import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.http.MediaType;
 import org.springframework.http.client.SimpleClientHttpRequestFactory;
+import org.springframework.security.core.Authentication;
 import org.springframework.security.oauth2.server.authorization.OAuth2Authorization;
 import org.springframework.security.oauth2.server.authorization.client.RegisteredClient;
 import org.springframework.util.LinkedMultiValueMap;
@@ -66,7 +68,11 @@ public class BackChannelLogoutSender {
             .jwtID(UUID.randomUUID().toString())
             .claim("sid", sessionId)
             .claim("events", Map.of(BACK_CHANNEL_EVENT, Map.of()));
-    if (StringUtils.hasText(authorization.getPrincipalName())) {
+    Object principal = authorization.getAttribute(java.security.Principal.class.getName());
+    if (principal instanceof Authentication authentication
+        && authentication.getPrincipal() instanceof UserDetails userDetails) {
+      claims.subject(userDetails.getId());
+    } else if (StringUtils.hasText(authorization.getPrincipalName())) {
       claims.subject(authorization.getPrincipalName());
     }
     JWSHeader header =

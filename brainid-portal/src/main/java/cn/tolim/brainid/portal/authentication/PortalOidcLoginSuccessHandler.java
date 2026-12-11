@@ -7,6 +7,7 @@ import cn.tolim.brainid.audit.enums.EventStatus;
 import cn.tolim.brainid.audit.enums.TargetType;
 import cn.tolim.brainid.audit.event.AuditEventPublish;
 import cn.tolim.brainid.communal.repository.account.UserRepository;
+import cn.tolim.brainid.portal.service.UserService;
 import cn.tolim.brainid.support.i18n.Messages;
 import cn.tolim.brainid.support.security.authentication.AuthenticationProvider;
 import cn.tolim.brainid.support.security.authentication.WebAuthenticationDetails;
@@ -23,8 +24,6 @@ import org.springframework.security.authentication.UsernamePasswordAuthenticatio
 import org.springframework.security.core.Authentication;
 import org.springframework.security.core.context.SecurityContext;
 import org.springframework.security.core.context.SecurityContextHolder;
-import org.springframework.security.core.userdetails.UserDetailsService;
-import org.springframework.security.core.userdetails.UsernameNotFoundException;
 import org.springframework.security.oauth2.core.oidc.OidcIdToken;
 import org.springframework.security.oauth2.core.oidc.user.OidcUser;
 import org.springframework.security.web.WebAttributes;
@@ -39,10 +38,8 @@ public class PortalOidcLoginSuccessHandler implements AuthenticationSuccessHandl
       HttpServletRequest request, HttpServletResponse response, Authentication authentication)
       throws IOException {
     OidcUser oidcUser = (OidcUser) authentication.getPrincipal();
-    UserDetails principal;
-    try {
-      principal = (UserDetails) userDetailsService.loadUserByUsername(oidcUser.getSubject());
-    } catch (UsernameNotFoundException e) {
+    UserDetails principal = userService.getUserDetails(oidcUser.getSubject());
+    if (principal == null) {
       response.sendError(
           HttpStatus.FORBIDDEN.value(),
           Messages.get("error.portal.userdetail.invalid_credentials"));
@@ -106,7 +103,7 @@ public class PortalOidcLoginSuccessHandler implements AuthenticationSuccessHandl
   private final SecurityContextRepository securityContextRepository =
       new HttpSessionSecurityContextRepository();
 
-  private final UserDetailsService userDetailsService;
+  private final UserService userService;
 
   private final UserRepository userRepository;
 
@@ -115,11 +112,11 @@ public class PortalOidcLoginSuccessHandler implements AuthenticationSuccessHandl
   private final WebAuthenticationDetailsSource authenticationDetailsSource;
 
   public PortalOidcLoginSuccessHandler(
-      UserDetailsService userDetailsService,
+      UserService userService,
       UserRepository userRepository,
       AuditEventPublish auditEventPublish,
       WebAuthenticationDetailsSource authenticationDetailsSource) {
-    this.userDetailsService = userDetailsService;
+    this.userService = userService;
     this.userRepository = userRepository;
     this.auditEventPublish = auditEventPublish;
     this.authenticationDetailsSource = authenticationDetailsSource;

@@ -18,8 +18,11 @@ import cn.tolim.brainid.support.exception.InfoValidityFailException;
 import cn.tolim.brainid.support.i18n.Messages;
 import cn.tolim.brainid.support.security.password.PasswordPolicyManager;
 import cn.tolim.brainid.support.security.password.exception.PasswordInvalidException;
+import cn.tolim.brainid.support.security.userdetails.UserDetails;
 import cn.tolim.brainid.support.security.util.SecurityUtils;
 import cn.tolim.brainid.support.util.PhoneUtils;
+import jakarta.servlet.http.HttpServletRequest;
+import jakarta.servlet.http.HttpServletResponse;
 import jakarta.servlet.http.HttpSession;
 import java.time.LocalDateTime;
 import java.util.Objects;
@@ -29,10 +32,14 @@ import java.util.concurrent.TimeUnit;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.data.redis.core.StringRedisTemplate;
+import org.springframework.security.core.Authentication;
+import org.springframework.security.core.context.SecurityContext;
 import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.security.core.session.SessionInformation;
 import org.springframework.security.core.session.SessionRegistry;
 import org.springframework.security.crypto.password.PasswordEncoder;
+import org.springframework.security.web.context.HttpSessionSecurityContextRepository;
+import org.springframework.security.web.context.SecurityContextRepository;
 import org.springframework.stereotype.Service;
 
 @Service
@@ -122,7 +129,11 @@ public class PasswordResetService {
     return true;
   }
 
-  public Boolean resetPassword(String oldPassword, String newPassword) {
+  public Boolean resetPassword(
+      String oldPassword,
+      String newPassword,
+      HttpServletRequest request,
+      HttpServletResponse response) {
     UserEntity user = getCurrentUser();
     if (!passwordEncoder.matches(oldPassword, user.getPassword())) {
       logger.error(Messages.get("log.portal.account.password_reset_failed", user.getId()));
@@ -138,8 +149,34 @@ public class PasswordResetService {
     user.setNeedChangePassword(false);
     userRepository.save(user);
     logger.info(Messages.get("log.portal.account.password_reset", user.getId()));
-    removeSession(user.getUsername());
+    refreshCurrentAuthentication(request, response);
+    expireOtherSessions(user.getUsername(), request);
     return true;
+  }
+
+  private void refreshCurrentAuthentication(
+      HttpServletRequest request, HttpServletResponse response) {
+    Authentication authentication = SecurityContextHolder.getContext().getAuthentication();
+    if (authentication == null
+        || !(authentication.getPrincipal() instanceof UserDetails principal)) {
+      return;
+    }
+    principal.setNeedChangePassword(false);
+    SecurityContext context = SecurityContextHolder.createEmptyContext();
+    context.setAuthentication(authentication);
+    SecurityContextHolder.setContext(context);
+    securityContextRepository.saveContext(context, request, response);
+  }
+
+  private void expireOtherSessions(String username, HttpServletRequest request) {
+    HttpSession session = request.getSession(false);
+    if (session == null) {
+      return;
+    }
+    String currentSessionId = session.getId();
+    sessionRegistry.getAllSessions(username, false).stream()
+        .filter(sessionInformation -> !sessionInformation.getSessionId().equals(currentSessionId))
+        .forEach(SessionInformation::expireNow);
   }
 
   private UserEntity getCurrentUser() {
@@ -159,6 +196,9 @@ public class PasswordResetService {
         .forEach(SessionInformation::expireNow);
     SecurityContextHolder.clearContext();
   }
+
+  private final SecurityContextRepository securityContextRepository =
+      new HttpSessionSecurityContextRepository();
 
   private final UserRepository userRepository;
 

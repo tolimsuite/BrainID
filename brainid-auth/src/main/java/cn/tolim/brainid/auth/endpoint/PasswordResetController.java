@@ -11,6 +11,8 @@ import cn.tolim.brainid.auth.pojo.request.PrepareForgetPasswordRequest;
 import cn.tolim.brainid.auth.pojo.request.ResetPasswordRequest;
 import cn.tolim.brainid.auth.service.PasswordResetService;
 import cn.tolim.brainid.support.result.ApiRestResult;
+import jakarta.servlet.http.HttpServletRequest;
+import jakarta.servlet.http.HttpServletResponse;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.Parameter;
 import io.swagger.v3.oas.annotations.tags.Tag;
@@ -54,9 +56,12 @@ public class PasswordResetController {
   @Operation(summary = "Reset password with the current password")
   @PutMapping(RESET_PASSWORD)
   public ApiRestResult<Boolean> resetPassword(
-      @RequestBody @Validated ResetPasswordRequest param) {
+      @RequestBody @Validated ResetPasswordRequest param,
+      HttpServletRequest request,
+      HttpServletResponse response) {
     return ApiRestResult.ok(
-        passwordResetService.resetPassword(param.getOldPassword(), param.getNewPassword()));
+        passwordResetService.resetPassword(
+            param.getOldPassword(), param.getNewPassword(), request, response));
   }
 
   private final PasswordResetService passwordResetService;

@@ -5,8 +5,6 @@ export default {
   'app.send_failed': 'Failed to send',
   'error.generalTitle': 'Page error',
   'error.generalDescription': 'The page failed to render. Refresh or sign in again.',
-  'pages.auth.signed_in': 'Signed in',
-  'pages.auth.signed_in.desc': 'Sign-in is complete. You can close this page or return to your application.',
   'pages.login.account-login.tab': 'Password sign-in',
   'pages.login.phone-login.tab': 'Code sign-in',
   'pages.login.username.placeholder': 'Username / phone with area code / email',

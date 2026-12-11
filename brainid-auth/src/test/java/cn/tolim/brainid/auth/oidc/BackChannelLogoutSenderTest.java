@@ -4,6 +4,8 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.Mockito.mock;
 
 import cn.tolim.brainid.support.crypto.CryptoFacade;
+import cn.tolim.brainid.support.security.userdetails.UserDetails;
+import cn.tolim.brainid.support.security.userdetails.UserType;
 import com.nimbusds.jose.crypto.RSASSAVerifier;
 import com.nimbusds.jose.jwk.RSAKey;
 import com.nimbusds.jwt.JWTClaimsSet;
@@ -11,11 +13,13 @@ import com.nimbusds.jwt.SignedJWT;
 import java.security.KeyPair;
 import java.security.interfaces.RSAPrivateKey;
 import java.security.interfaces.RSAPublicKey;
+import java.util.List;
 import java.util.Map;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.data.redis.core.RedisOperations;
+import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
 import org.springframework.security.oauth2.core.AuthorizationGrantType;
 import org.springframework.security.oauth2.core.ClientAuthenticationMethod;
 import org.springframework.security.oauth2.server.authorization.OAuth2Authorization;
@@ -83,6 +87,28 @@ class BackChannelLogoutSenderTest {
     assertThat(claims.getJWTID()).isNotBlank();
     assertThat(claims.getClaim("events")).isInstanceOf(Map.class);
     assertThat(((Map<?, ?>) claims.getClaim("events")).containsKey(BACK_CHANNEL_EVENT)).isTrue();
+  }
+
+  @Test
+  void usesTheUserIdentifierAsSubjectWhenThePrincipalIsStored() throws Exception {
+    RegisteredClient client = client();
+    UserDetails userDetails =
+        new UserDetails(
+            "account-1", "alice", null, UserType.USER, true, true, true, true, List.of());
+    OAuth2Authorization authorization =
+        OAuth2Authorization.withRegisteredClient(client)
+            .id("authorization-1")
+            .principalName("alice")
+            .authorizationGrantType(AuthorizationGrantType.AUTHORIZATION_CODE)
+            .attribute(
+                java.security.Principal.class.getName(),
+                UsernamePasswordAuthenticationToken.authenticated(
+                    userDetails, null, userDetails.getAuthorities()))
+            .build();
+
+    String token = sender.createLogoutToken(authorization, client, "sid-hash");
+
+    assertThat(SignedJWT.parse(token).getJWTClaimsSet().getSubject()).isEqualTo("account-1");
   }
 
   @Test

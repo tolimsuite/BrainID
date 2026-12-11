@@ -29,6 +29,9 @@ import org.springframework.data.redis.connection.RedisConnectionFactory;
 import org.springframework.data.redis.core.RedisTemplate;
 import org.springframework.security.config.annotation.web.builders.HttpSecurity;
 import org.springframework.security.config.annotation.web.configurers.oauth2.server.authorization.OAuth2AuthorizationServerConfigurer;
+import org.springframework.security.oauth2.jwt.JwtDecoder;
+import org.springframework.security.oauth2.jwt.JwtValidators;
+import org.springframework.security.oauth2.jwt.NimbusJwtDecoder;
 import org.springframework.security.oauth2.server.authorization.OAuth2AuthorizationService;
 import org.springframework.security.oauth2.server.authorization.client.RegisteredClientRepository;
 import org.springframework.security.oauth2.server.authorization.settings.AuthorizationServerSettings;
@@ -86,6 +89,10 @@ public class SsoInternalOidcSecurityConfiguration extends AbstractSecurityConfig
     httpSecurity.setSharedObject(OAuth2AuthorizationService.class, provider.authorizationService());
     httpSecurity.setSharedObject(JWKSource.class, provider.jwkSource());
     httpSecurity.setSharedObject(AuthorizationServerSettings.class, provider.settings());
+    NimbusJwtDecoder jwtDecoder =
+        NimbusJwtDecoder.withJwkSource(provider.jwkSource()).build();
+    jwtDecoder.setJwtValidator(
+        JwtValidators.createDefaultWithIssuer(provider.settings().getIssuer()));
 
     OAuth2AuthorizationServerConfigurer serverConfigurer =
         new OAuth2AuthorizationServerConfigurer();
@@ -100,7 +107,8 @@ public class SsoInternalOidcSecurityConfiguration extends AbstractSecurityConfig
         .headers(withHeadersConfigurerDefaults())
         .cors(withCorsConfigurerDefaults())
         .sessionManagement(configurer -> configurer.sessionCreationPolicy(NEVER))
-        .with(serverConfigurer, configurer -> {});
+        .oauth2ResourceServer(oauth2 -> oauth2.jwt(jwt -> jwt.decoder(jwtDecoder)))
+        .with(serverConfigurer, configurer -> configurer.oidc(oidc -> {}));
     return httpSecurity.build();
   }
 

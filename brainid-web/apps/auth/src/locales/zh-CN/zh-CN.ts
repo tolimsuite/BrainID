@@ -5,8 +5,6 @@ export default {
   'app.send_failed': '发送失败',
   'error.generalTitle': '页面出错了',
   'error.generalDescription': '页面渲染出现异常，请刷新或重新登录后再试。',
-  'pages.auth.signed_in': '已登录',
-  'pages.auth.signed_in.desc': '登录已完成，可以关闭此页面或返回业务系统。',
   'pages.login.account-login.tab': '账号密码登录',
   'pages.login.phone-login.tab': '验证码登录',
   'pages.login.username.placeholder': '请输入用户名 / +区号手机号 / 邮箱',

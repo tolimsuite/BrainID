@@ -6,7 +6,7 @@ import type { ReactElement } from 'react';
 
 import { Brand } from '../../components/brand';
 import { SESSION_STATUS } from '../../constant';
-import { fetchSessionStatus } from '../../requests';
+import { continueLogin, fetchSessionStatus } from '../../requests';
 import { resetPassword } from './service';
 import useStyles from './style';
 
@@ -63,7 +63,7 @@ export const ResetPasswordPage = (): ReactElement => {
       const result = await resetPassword(values.oldPassword, values.newPassword);
       if (result.success) {
         message.success(t('pages.reset_password.success'));
-        window.location.replace('/login');
+        continueLogin();
         return true;
       }
       message.error(result.message ?? t('pages.reset_password.error'));

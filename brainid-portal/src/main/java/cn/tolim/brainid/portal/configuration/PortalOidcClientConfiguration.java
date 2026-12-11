@@ -7,6 +7,7 @@ import cn.tolim.brainid.portal.authentication.PortalOidcLoginFailureHandler;
 import cn.tolim.brainid.portal.authentication.PortalOidcLoginSuccessHandler;
 import cn.tolim.brainid.portal.authentication.PortalSessionInformationExpiredStrategy;
 import cn.tolim.brainid.portal.configuration.security.AbstractSecurityConfiguration;
+import cn.tolim.brainid.portal.service.UserService;
 import cn.tolim.brainid.support.autoconfiguration.SupportProperties;
 import cn.tolim.brainid.support.i18n.Messages;
 import cn.tolim.brainid.support.security.authentication.WebAuthenticationDetailsSource;
@@ -20,7 +21,6 @@ import org.springframework.context.annotation.Configuration;
 import org.springframework.security.config.annotation.web.builders.HttpSecurity;
 import org.springframework.security.config.annotation.web.configurers.oauth2.client.OidcBackChannelLogoutHandler;
 import org.springframework.security.core.session.SessionRegistry;
-import org.springframework.security.core.userdetails.UserDetailsService;
 import org.springframework.security.oauth2.client.oidc.session.InMemoryOidcSessionRegistry;
 import org.springframework.security.oauth2.client.oidc.session.OidcSessionRegistry;
 import org.springframework.security.oauth2.client.registration.ClientRegistration;
@@ -98,12 +98,12 @@ public class PortalOidcClientConfiguration {
 
   @Bean
   public PortalOidcLoginSuccessHandler oidcLoginSuccessHandler(
-      UserDetailsService userDetailsService,
+      UserService userService,
       UserRepository userRepository,
       AuditEventPublish auditEventPublish,
       WebAuthenticationDetailsSource authenticationDetailsSource) {
     return new PortalOidcLoginSuccessHandler(
-        userDetailsService, userRepository, auditEventPublish, authenticationDetailsSource);
+        userService, userRepository, auditEventPublish, authenticationDetailsSource);
   }
 
   @Bean

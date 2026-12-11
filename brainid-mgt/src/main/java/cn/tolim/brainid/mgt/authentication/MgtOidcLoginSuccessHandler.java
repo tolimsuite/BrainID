@@ -7,12 +7,14 @@ import cn.tolim.brainid.audit.enums.EventStatus;
 import cn.tolim.brainid.audit.enums.TargetType;
 import cn.tolim.brainid.audit.event.AuditEventPublish;
 import cn.tolim.brainid.communal.repository.account.UserRepository;
+import cn.tolim.brainid.mgt.service.setting.AdministratorService;
 import cn.tolim.brainid.support.i18n.Messages;
 import cn.tolim.brainid.support.security.authentication.AuthenticationProvider;
 import cn.tolim.brainid.support.security.authentication.WebAuthenticationDetails;
 import cn.tolim.brainid.support.security.authentication.WebAuthenticationDetailsSource;
 import cn.tolim.brainid.support.security.oidc.OidcLogoutAttributes;
 import cn.tolim.brainid.support.security.userdetails.UserDetails;
+import cn.tolim.brainid.support.security.userdetails.UserType;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
 import jakarta.servlet.http.HttpSession;
@@ -23,8 +25,6 @@ import org.springframework.security.authentication.UsernamePasswordAuthenticatio
 import org.springframework.security.core.Authentication;
 import org.springframework.security.core.context.SecurityContext;
 import org.springframework.security.core.context.SecurityContextHolder;
-import org.springframework.security.core.userdetails.UserDetailsService;
-import org.springframework.security.core.userdetails.UsernameNotFoundException;
 import org.springframework.security.oauth2.core.oidc.OidcIdToken;
 import org.springframework.security.oauth2.core.oidc.user.OidcUser;
 import org.springframework.security.web.WebAttributes;
@@ -39,10 +39,8 @@ public class MgtOidcLoginSuccessHandler implements AuthenticationSuccessHandler 
       HttpServletRequest request, HttpServletResponse response, Authentication authentication)
       throws IOException {
     OidcUser oidcUser = (OidcUser) authentication.getPrincipal();
-    UserDetails principal;
-    try {
-      principal = (UserDetails) userDetailsService.loadUserByUsername(oidcUser.getSubject());
-    } catch (UsernameNotFoundException e) {
+    UserDetails principal = administratorService.getUserDetails(oidcUser.getSubject());
+    if (principal == null || !UserType.ADMIN.equals(principal.getUserType())) {
       response.sendError(
           HttpStatus.FORBIDDEN.value(),
           Messages.get("error.mgt.userdetails.invalid_username_or_password"));
@@ -106,7 +104,7 @@ public class MgtOidcLoginSuccessHandler implements AuthenticationSuccessHandler 
   private final SecurityContextRepository securityContextRepository =
       new HttpSessionSecurityContextRepository();
 
-  private final UserDetailsService userDetailsService;
+  private final AdministratorService administratorService;
 
   private final UserRepository userRepository;
 
@@ -115,11 +113,11 @@ public class MgtOidcLoginSuccessHandler implements AuthenticationSuccessHandler 
   private final WebAuthenticationDetailsSource authenticationDetailsSource;
 
   public MgtOidcLoginSuccessHandler(
-      UserDetailsService userDetailsService,
+      AdministratorService administratorService,
       UserRepository userRepository,
       AuditEventPublish auditEventPublish,
       WebAuthenticationDetailsSource authenticationDetailsSource) {
-    this.userDetailsService = userDetailsService;
+    this.administratorService = administratorService;
     this.userRepository = userRepository;
     this.auditEventPublish = auditEventPublish;
     this.authenticationDetailsSource = authenticationDetailsSource;
