@@ -30,7 +30,6 @@ export const PasswordStep = ({
           submitButtonProps: {
             loading: submitting,
             size: 'large',
-            htmlType: 'submit',
             style: { width: '100%' }
           }
         }}

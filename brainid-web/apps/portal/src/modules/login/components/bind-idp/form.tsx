@@ -21,7 +21,6 @@ export const BindIdpForm = ({ submitting, onSubmit }: BindIdpFormProps): ReactEl
         submitButtonProps: {
           loading: submitting,
           size: 'large',
-          htmlType: 'submit',
           style: { width: '100%' }
         }
       }}
