@@ -34,8 +34,6 @@ public class SecuritySettingServiceImpl extends SettingServiceImpl
   @Transactional(rollbackFor = Exception.class)
   public Boolean saveBasicConfig(SecurityBasicSaveParam param) {
 
-    SECURITY_BASIC_KEY.forEach(settingRepository::deleteByName);
-
     List<SettingEntity> list =
         securitySettingConverter.securityBasicSaveParamConvertToEntity(param);
     Boolean save = settingRepository.save(list);

@@ -33,8 +33,6 @@ public class SecurityDefensePolicyServiceImpl extends SettingServiceImpl
       throw new BrainIdException("Invalid content security policy");
     }
 
-    SECURITY_DEFENSE_POLICY_KEY.forEach(settingRepository::deleteByName);
-
     List<SettingEntity> list =
         securityDefensePolicyConverter.securityDefensePolicyParamToEntity(param);
     Boolean save = settingRepository.save(list);
