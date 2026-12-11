@@ -4,8 +4,8 @@ import cn.tolim.brainid.support.i18n.Messages;
 import cn.tolim.brainid.support.security.password.PasswordValidator;
 import cn.tolim.brainid.support.security.password.exception.PasswordInvalidException;
 import org.passay.PasswordData;
-import org.passay.rule.RepeatCharactersRule;
 import org.passay.ValidationResult;
+import org.passay.rule.RepeatCharactersRule;
 
 public final class PasswordContinuousSameCharValidator implements PasswordValidator {
 
