@@ -37,7 +37,7 @@ cron-utils = "9.2.1"
 dingtalk = "2.2.65"
 dingtalk-service = "2.0.0"
 salvation2 = "3.0.1"
-passay = "1.6.6"
+passay = "2.0.0"
 transmittable-thread-local = "2.14.5"
 
 [libraries]
