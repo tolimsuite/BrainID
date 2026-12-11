@@ -7,6 +7,9 @@ docs
 **/.gradle
 brainid-web/node_modules
 brainid-web/apps/*/dist
+brainid-web/e2e/tests/.auth
+brainid-web/e2e/test-results
+brainid-web/e2e/playwright-report
 **/src/main/resources/fe
 deploy/certs
 deploy/.env

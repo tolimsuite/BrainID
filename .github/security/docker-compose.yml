@@ -1,0 +1,18 @@
+services:
+  semgrep:
+    image: semgrep/semgrep:1.189.0
+    working_dir: /src
+    volumes:
+      - "${PWD}:/src"
+
+  trivy:
+    image: ghcr.io/aquasecurity/trivy:0.77.0
+    working_dir: /src
+    volumes:
+      - "${PWD}:/src"
+
+  gitleaks:
+    image: ghcr.io/gitleaks/gitleaks:v8.30.1
+    working_dir: /src
+    volumes:
+      - "${PWD}:/src"

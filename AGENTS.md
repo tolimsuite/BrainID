@@ -18,6 +18,11 @@ These instructions apply to the entire repository.
 
 - Full verification: `./gradlew build` — compiles every module, runs every test, and validates
   the committed OpenAPI document.
+- Integration verification: `.github/workflows/ci.yml` runs the backend build, the web typecheck
+  and unit tests, the Playwright E2E smoke pass, and free OSS security scans (Semgrep, Trivy,
+  gitleaks) against the whole repository. Scanner images are pinned in
+  `.github/security/docker-compose.yml` and updated by Dependabot. Accepted scanner findings live
+  in `.gitleaks.toml`; add an entry there only with a concrete reason.
 
 ## API Documentation
 
@@ -33,10 +38,19 @@ These instructions apply to the entire repository.
 
 ## Web Workspace
 
-- `brainid-web` is an npm workspaces monorepo; apps live under `brainid-web/apps/` and packages
-  under `brainid-web/packages/`. Run npm commands from `brainid-web/`.
+- `brainid-web` is an npm workspaces monorepo; apps live under `brainid-web/apps/`, packages
+  under `brainid-web/packages/`, and the Playwright E2E suite under `brainid-web/e2e/`. Run npm
+  commands from `brainid-web/`.
 - Web verification: `npm run typecheck`, `npm test`, and `npm run build:api-client` — none are
   part of `./gradlew build`.
+- E2E smoke: `npm run test:e2e` (workspace `@brainid/e2e`). It expects the portal on
+  `http://localhost:1989` and the console on `http://localhost:1898`; override with
+  `BRAINID_E2E_MGT_URL` and `BRAINID_E2E_PORTAL_URL`, and install the browser once with
+  `npx playwright install chromium`. The suite signs the administrator in, completes the forced
+  password reset when the account is flagged, and then walks every page. Set
+  `BRAINID_E2E_ADMIN_PASSWORD` to the administrator's current password and
+  `BRAINID_E2E_TARGET_PASSWORD` to the password used after a forced reset. The suite drives the
+  UI only; it does not need a pre-populated database.
 - `@brainid/api-client` is generated from the committed OpenAPI contract with
   `openapi-generator-cli` (typescript-axios generator, version pinned in `openapitools.json`)
   via `npm run openapi:generate`. The generated `src/` tree and `entry/api-client.ts` are
@@ -99,9 +113,9 @@ These instructions apply to the entire repository.
   engine Ant Design pickers use; picker values are dayjs objects), and
   `google-libphonenumber` (phone number parsing and validation) for frontend code; plus
   `typescript`, `@openapitools/openapi-generator-cli`, `vitest`, `jsdom`,
-  `@testing-library/react`, and `rimraf` for tooling. Do not add another
-  HTTP client, i18n library, UI or charting library, or OpenAPI generator without recording
-  the decision here.
+  `@testing-library/react`, `@playwright/test` (E2E smoke), and `rimraf` for tooling. Do not
+  add another HTTP client, i18n library, UI or charting library, or OpenAPI generator without
+  recording the decision here.
 
 ## Container Deployment
 

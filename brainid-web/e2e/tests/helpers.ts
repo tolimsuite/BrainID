@@ -1,0 +1,87 @@
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
+
+import { expect } from '@playwright/test';
+import type { Page } from '@playwright/test';
+
+export const ADMIN_USERNAME = process.env.BRAINID_E2E_ADMIN_USERNAME ?? 'parsonbyte';
+export const ADMIN_PASSWORD = process.env.BRAINID_E2E_ADMIN_PASSWORD ?? 'brainid.cn';
+export const TARGET_PASSWORD = process.env.BRAINID_E2E_TARGET_PASSWORD ?? 'Brainid@2026';
+
+const testsDir = path.dirname(fileURLToPath(import.meta.url));
+
+export const STORAGE_STATE = {
+  mgt: path.join(testsDir, '.auth/mgt.json'),
+  portal: path.join(testsDir, '.auth/portal.json')
+};
+
+const IGNORED_CONSOLE_ERRORS = [
+  /Failed to load resource: the server responded with a status of 401/,
+  /^Warning:/
+];
+
+export function watchConsole(page: Page): string[] {
+  const errors: string[] = [];
+  page.on('console', (message) => {
+    if (message.type() !== 'error') {
+      return;
+    }
+    const text = message.text();
+    if (IGNORED_CONSOLE_ERRORS.some((pattern) => pattern.test(text))) {
+      return;
+    }
+    errors.push(text);
+  });
+  page.on('pageerror', (error) => {
+    errors.push(error.message);
+  });
+  return errors;
+}
+
+export function expectNoConsoleErrors(errors: string[]): void {
+  expect(errors).toEqual([]);
+}
+
+export function passwordField(
+  page: Page,
+  name: 'oldPassword' | 'newPassword' | 'confirmPassword'
+): ReturnType<Page['locator']> {
+  return page.locator(`input[id="${name}"], input[id$="_${name}"]`);
+}
+
+export async function submitLogin(
+  page: Page,
+  username: string,
+  password: string
+): Promise<boolean> {
+  await expect(page.getByPlaceholder(/请输入用户名/)).toBeVisible();
+  await page.getByPlaceholder(/请输入用户名/).fill(username);
+  await page.getByPlaceholder(/请输入登录密码/).fill(password);
+  const existingNotices = await page.locator('.ant-message-notice').count();
+  await page.getByRole('button', { name: /登\s?录/ }).click();
+  try {
+    await Promise.race([
+      page.waitForURL((url) => !url.pathname.startsWith('/login'), { timeout: 15_000 }),
+      page
+        .locator('.ant-message-notice')
+        .nth(existingNotices)
+        .waitFor({ state: 'visible', timeout: 15_000 })
+    ]);
+  } catch {
+    return false;
+  }
+  return !new URL(page.url()).pathname.startsWith('/login');
+}
+
+export async function completePasswordReset(
+  page: Page,
+  currentPassword: string,
+  newPassword: string
+): Promise<void> {
+  await expect(page).toHaveURL(/\/reset-password/);
+  await passwordField(page, 'oldPassword').fill(currentPassword);
+  await passwordField(page, 'newPassword').fill(newPassword);
+  await passwordField(page, 'confirmPassword').fill(newPassword);
+  await page.getByRole('button', { name: '确认修改' }).click();
+  await page.waitForURL(/\/login$/, { timeout: 15_000 });
+}
