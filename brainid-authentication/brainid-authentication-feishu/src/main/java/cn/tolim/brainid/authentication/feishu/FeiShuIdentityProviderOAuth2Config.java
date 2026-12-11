@@ -11,9 +11,9 @@ import lombok.EqualsAndHashCode;
 public class FeiShuIdentityProviderOAuth2Config extends IdentityProviderConfig {
   @Serial private static final long serialVersionUID = -6850223527422243076L;
 
-  @NotBlank(message = "App ID must not be blank")
+  @NotBlank(message = "{validation.authentication.feishu_config.app_id.required}")
   private String appId;
 
-  @NotBlank(message = "App secret must not be blank")
+  @NotBlank(message = "{validation.authentication.oauth2_config.app_secret.required}")
   private String appSecret;
 }

@@ -8,6 +8,7 @@ import cn.tolim.brainid.identitysource.core.exception.ApiCallException;
 import cn.tolim.brainid.identitysource.feishu.FeiShuConfig;
 import cn.tolim.brainid.identitysource.feishu.domain.request.GetAccessTokenRequest;
 import cn.tolim.brainid.identitysource.feishu.domain.response.GetAccessTokenResponse;
+import cn.tolim.brainid.support.i18n.Messages;
 import com.google.common.cache.Cache;
 import com.google.common.cache.CacheBuilder;
 import java.util.concurrent.TimeUnit;
@@ -39,7 +40,8 @@ public abstract class AbstractFeiShuClient extends AbstractIdentitySourceClient<
     }
     GetAccessTokenRequest request =
         new GetAccessTokenRequest(getConfig().getAppId(), getConfig().getAppSecret());
-    log.debug("Requesting Feishu access token for app {}", getConfig().getAppId());
+    log.debug(
+        Messages.get("log.identity_source.feishu.request_access_token", getConfig().getAppId()));
     GetAccessTokenResponse response = postToken(request);
     Assert.notNull(response, "Feishu access token response is empty");
     if (response.isSuccess()) {
@@ -51,8 +53,8 @@ public abstract class AbstractFeiShuClient extends AbstractIdentitySourceClient<
       cache.put(ACCESS_KEY, response.getTenantAccessToken());
       return cache.getIfPresent(ACCESS_KEY);
     }
-    log.error("Failed to obtain Feishu access token");
-    throw new ApiCallException("Failed to obtain Feishu access token");
+    log.error(Messages.get("log.identity_source.feishu.obtain_access_token_failed"));
+    throw new ApiCallException(Messages.get("error.identity_source.feishu.access_token_failed"));
   }
 
   private GetAccessTokenResponse postToken(Object request) {

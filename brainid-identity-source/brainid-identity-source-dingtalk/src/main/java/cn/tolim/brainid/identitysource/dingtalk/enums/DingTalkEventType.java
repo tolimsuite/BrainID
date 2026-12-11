@@ -1,6 +1,7 @@
 package cn.tolim.brainid.identitysource.dingtalk.enums;
 
 import cn.tolim.brainid.support.enums.BaseEnum;
+import cn.tolim.brainid.support.i18n.Messages;
 import com.fasterxml.jackson.annotation.JsonValue;
 
 public enum DingTalkEventType implements BaseEnum {
@@ -50,7 +51,7 @@ public enum DingTalkEventType implements BaseEnum {
         return status;
       }
     }
-    throw new IllegalArgumentException("Type not found");
+    throw new IllegalArgumentException(Messages.get("error.identity_source.event_type.not_found"));
   }
 
   @Override

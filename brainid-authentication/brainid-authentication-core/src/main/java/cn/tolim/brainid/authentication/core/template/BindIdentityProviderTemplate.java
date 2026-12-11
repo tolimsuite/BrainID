@@ -1,6 +1,7 @@
 package cn.tolim.brainid.authentication.core.template;
 
 import cn.tolim.brainid.support.exception.TemplateNotExistException;
+import cn.tolim.brainid.support.i18n.Messages;
 import cn.tolim.brainid.support.result.ApiRestResult;
 import freemarker.cache.ClassTemplateLoader;
 import freemarker.template.Configuration;
@@ -36,7 +37,7 @@ public class BindIdentityProviderTemplate {
       data.put("result", objectMapper.writeValueAsString(result));
       template.process(data, response.getWriter());
     } catch (Exception e) {
-      log.error("Failed to render the identity provider binding template", e);
+      log.error(Messages.get("log.authentication.bind_template.render_failed"), e);
 
       response.sendError(HttpStatus.BAD_REQUEST.value(), e.getMessage());
     }

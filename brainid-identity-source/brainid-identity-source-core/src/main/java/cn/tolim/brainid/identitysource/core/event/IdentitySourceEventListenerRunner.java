@@ -1,5 +1,6 @@
 package cn.tolim.brainid.identitysource.core.event;
 
+import cn.tolim.brainid.support.i18n.Messages;
 import cn.tolim.brainid.support.util.JsonUtils;
 import java.nio.charset.StandardCharsets;
 import lombok.RequiredArgsConstructor;
@@ -46,7 +47,7 @@ public class IdentitySourceEventListenerRunner
         case SYNC -> identitySourceEventListener.sync(event.getId());
       }
     } catch (Exception e) {
-      log.error("Failed to process identity source event", e);
+      log.error(Messages.get("log.identity_source.event.process_failed"), e);
     }
   }
 

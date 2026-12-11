@@ -1,6 +1,7 @@
 package cn.tolim.brainid.authentication.core.authentication;
 
 import cn.tolim.brainid.authentication.core.IdentityProviderType;
+import cn.tolim.brainid.support.i18n.Messages;
 import java.util.Map;
 import lombok.Getter;
 import tools.jackson.databind.annotation.JsonPOJOBuilder;
@@ -47,9 +48,11 @@ public class IdentityProviderUserDetails {
       final IdentityProviderType providerType,
       final Map<String, Object> additionalInfo) {
     if (providerId == null) {
-      throw new NullPointerException("providerId is marked non-null but is null");
+      throw new NullPointerException(
+          Messages.get("error.authentication.idp_user_details.provider_id_required"));
     } else if (providerType == null) {
-      throw new NullPointerException("providerType is marked non-null but is null");
+      throw new NullPointerException(
+          Messages.get("error.authentication.idp_user_details.provider_type_required"));
     } else {
       this.email = email;
       this.mobile = mobile;
@@ -129,7 +132,8 @@ public class IdentityProviderUserDetails {
 
     public IdpUserDetailsBuilder providerId(final String providerId) {
       if (providerId == null) {
-        throw new NullPointerException("providerId is marked non-null but is null");
+        throw new NullPointerException(
+            Messages.get("error.authentication.idp_user_details.provider_id_required"));
       } else {
         this.providerId = providerId;
         return this;
@@ -138,7 +142,8 @@ public class IdentityProviderUserDetails {
 
     public IdpUserDetailsBuilder providerCode(final String providerCode) {
       if (providerCode == null) {
-        throw new NullPointerException("providerCode is marked non-null but is null");
+        throw new NullPointerException(
+            Messages.get("error.authentication.idp_user_details.provider_code_required"));
       } else {
         this.providerCode = providerCode;
         return this;
@@ -147,7 +152,8 @@ public class IdentityProviderUserDetails {
 
     public IdpUserDetailsBuilder providerType(final IdentityProviderType providerType) {
       if (providerType == null) {
-        throw new NullPointerException("providerType is marked non-null but is null");
+        throw new NullPointerException(
+            Messages.get("error.authentication.idp_user_details.provider_type_required"));
       } else {
         this.providerType = providerType;
         return this;

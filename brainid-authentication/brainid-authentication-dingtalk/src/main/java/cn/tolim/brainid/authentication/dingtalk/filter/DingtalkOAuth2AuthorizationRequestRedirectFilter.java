@@ -10,6 +10,7 @@ import cn.tolim.brainid.authentication.core.client.RegisteredIdentityProviderCli
 import cn.tolim.brainid.authentication.core.client.RegisteredIdentityProviderClientRepository;
 import cn.tolim.brainid.authentication.core.filter.AbstractIdentityProviderAuthenticationProcessingFilter;
 import cn.tolim.brainid.authentication.dingtalk.DingTalkIdentityProviderOAuth2Config;
+import cn.tolim.brainid.support.i18n.Messages;
 import jakarta.servlet.FilterChain;
 import jakarta.servlet.ServletException;
 import jakarta.servlet.http.HttpServletRequest;
@@ -76,7 +77,7 @@ public class DingtalkOAuth2AuthorizationRequestRedirectFilter extends OncePerReq
     if (optional.isEmpty()) {
       throw new OAuth2AuthenticationException(
           new OAuth2Error(AbstractIdentityProviderAuthenticationProcessingFilter.INVALID_IDP),
-          "Identity provider does not exist");
+          Messages.get("error.authentication.idp.not_exist"));
     }
     RegisteredIdentityProviderClient<DingTalkIdentityProviderOAuth2Config> entity = optional.get();
     DingTalkIdentityProviderOAuth2Config config = entity.getConfig();
@@ -84,7 +85,7 @@ public class DingtalkOAuth2AuthorizationRequestRedirectFilter extends OncePerReq
       throw new OAuth2AuthenticationException(
           new OAuth2Error(
               AbstractIdentityProviderAuthenticationProcessingFilter.INVALID_IDP_CONFIG),
-          "DingTalk OAuth configuration must not be null");
+          Messages.get("error.authentication.dingtalk.config_required"));
     }
     OAuth2AuthorizationRequest.Builder builder =
         OAuth2AuthorizationRequest.authorizationCode()

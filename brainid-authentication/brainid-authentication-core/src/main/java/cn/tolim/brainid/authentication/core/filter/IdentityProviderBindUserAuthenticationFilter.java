@@ -6,6 +6,7 @@ import static cn.tolim.brainid.support.security.constant.SecurityConstants.LOGIN
 import cn.tolim.brainid.authentication.core.authentication.IdentityProviderBindAuthentication;
 import cn.tolim.brainid.authentication.core.authentication.IdentityProviderNotBindAuthentication;
 import cn.tolim.brainid.support.exception.BrainIdException;
+import cn.tolim.brainid.support.i18n.Messages;
 import cn.tolim.brainid.support.result.ApiRestResult;
 import cn.tolim.brainid.support.security.util.SecurityUtils;
 import cn.tolim.brainid.support.util.HttpResponseUtils;
@@ -49,7 +50,7 @@ public class IdentityProviderBindUserAuthenticationFilter
       HttpServletRequest request, HttpServletResponse response) throws AuthenticationException {
     if (this.postOnly && !"POST".equals(request.getMethod())) {
       throw new AuthenticationServiceException(
-          "Authentication method not supported: " + request.getMethod());
+          Messages.get("error.authentication.filter.method_not_supported", request.getMethod()));
     }
     SecurityContext securityContext = SecurityUtils.getSecurityContext();
     Authentication authentication = securityContext.getAuthentication();

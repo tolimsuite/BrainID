@@ -10,6 +10,7 @@ import cn.tolim.brainid.identitysource.core.processor.IdentitySourceSyncUserPost
 import cn.tolim.brainid.identitysource.core.processor.modal.IdentitySourceEventProcessData;
 import cn.tolim.brainid.identitysource.feishu.enums.FeiShuEventType;
 import cn.tolim.brainid.identitysource.feishu.util.FeiShuEventDecryptUtils;
+import cn.tolim.brainid.support.i18n.Messages;
 import cn.tolim.brainid.support.util.JsonUtils;
 import jakarta.servlet.http.HttpServletRequest;
 import java.time.LocalDateTime;
@@ -35,9 +36,9 @@ public class FieShuIdentitySource extends AbstractDefaultIdentitySource<FeiShuCo
   @Override
   public Object event(HttpServletRequest request, String body) {
     LocalDateTime eventTime = LocalDateTime.now();
-    log.debug("Feishu identity source [{}] event callback received", getId());
+    log.debug(Messages.get("log.identity_source.feishu.event_received", getId()));
     Object result = eventCallBack(eventTime, JsonUtils.readTree(body));
-    log.debug("Feishu identity source [{}] event callback completed", getId());
+    log.debug(Messages.get("log.identity_source.feishu.event_completed", getId()));
     return result;
   }
 
@@ -85,7 +86,8 @@ public class FieShuIdentitySource extends AbstractDefaultIdentitySource<FeiShuCo
         receiveType = IdentitySourceEventReceiveType.DEPT_REMOVE;
         param = getIdList(getId(params, DEPARTMENT_ID));
       } else {
-        throw new IllegalArgumentException("Unsupported Feishu event: " + type);
+        throw new IllegalArgumentException(
+            Messages.get("error.identity_source.feishu.unsupported_event", type));
       }
 
       IdentitySourceEventProcessData<?> data =
@@ -94,7 +96,7 @@ public class FieShuIdentitySource extends AbstractDefaultIdentitySource<FeiShuCo
       identitySourceEventPostProcessor.process(data);
       return Map.of(CHALLENGE, params.path(CHALLENGE).asString());
     } catch (Exception e) {
-      log.error("Feishu identity source [{}] event callback failed", getId(), e);
+      log.error(Messages.get("log.identity_source.feishu.event_failed", getId()), e);
       return Map.of();
     }
   }

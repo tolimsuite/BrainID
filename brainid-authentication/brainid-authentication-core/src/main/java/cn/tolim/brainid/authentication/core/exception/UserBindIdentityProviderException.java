@@ -1,6 +1,7 @@
 package cn.tolim.brainid.authentication.core.exception;
 
 import cn.tolim.brainid.support.exception.BrainIdException;
+import cn.tolim.brainid.support.i18n.Messages;
 import org.springframework.http.HttpStatus;
 
 public class UserBindIdentityProviderException extends BrainIdException {
@@ -9,7 +10,7 @@ public class UserBindIdentityProviderException extends BrainIdException {
   public UserBindIdentityProviderException() {
     super(
         USER_BIND_IDP_ERROR,
-        "Failed to bind the user to the identity provider",
+        Messages.get("error.authentication.idp_user.bind_failed"),
         HttpStatus.FORBIDDEN);
   }
 

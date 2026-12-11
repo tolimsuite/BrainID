@@ -11,10 +11,10 @@ import lombok.EqualsAndHashCode;
 public class DingTalkIdentityProviderOAuth2Config extends IdentityProviderConfig {
   @Serial private static final long serialVersionUID = -6850223527422243076L;
 
-  @NotBlank(message = "App key must not be blank")
+  @NotBlank(message = "{validation.authentication.dingtalk_config.app_key.required}")
   private String appKey;
 
-  @NotBlank(message = "App secret must not be blank")
+  @NotBlank(message = "{validation.authentication.oauth2_config.app_secret.required}")
   private String appSecret;
 
   private String corpId;

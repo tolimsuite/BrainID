@@ -5,6 +5,7 @@ import cn.tolim.brainid.authentication.core.exception.IdentityProviderUserExistB
 import cn.tolim.brainid.authentication.core.exception.UserBindIdentityProviderException;
 import cn.tolim.brainid.support.context.ServletContextService;
 import cn.tolim.brainid.support.enums.SecretType;
+import cn.tolim.brainid.support.i18n.Messages;
 import cn.tolim.brainid.support.security.userdetails.UserDetails;
 import cn.tolim.brainid.support.security.util.SecurityUtils;
 import cn.tolim.brainid.support.util.AesUtils;
@@ -70,9 +71,7 @@ public class IdentityProviderAuthenticationProvider implements AuthenticationPro
       password = AesUtils.decrypt(password, secret);
     } catch (Exception exception) {
       String content =
-          "Failed to decrypt the password while binding user ["
-              + username
-              + "] to the identity provider";
+          Messages.get("log.authentication.idp_bind.decrypt_password_failed", username);
       logger.error(content, exception);
       throw new UserBindIdentityProviderException();
     }
@@ -85,7 +84,7 @@ public class IdentityProviderAuthenticationProvider implements AuthenticationPro
     try {
       UserDetails userDetails = retrieveUser(username);
       if (!this.passwordEncoder.matches(password, userDetails.getPassword())) {
-        logger.debug("Failed to authenticate since password does not match stored value");
+        logger.debug(Messages.get("log.authentication.idp_bind.password_mismatch"));
         throw new BadCredentialsException(
             this.messages.getMessage(
                 "AbstractUserDetailsAuthenticationProvider.badCredentials", "Bad credentials"));
@@ -96,9 +95,10 @@ public class IdentityProviderAuthenticationProvider implements AuthenticationPro
               identityProviderUserDetails.getOpenId(), identityProviderUserDetails.getProviderId());
       if (isExistBind) {
         logger.error(
-            "Identity provider [{}] user [{}] is already bound to a system user",
-            identityProviderUserDetails.getProviderId(),
-            identityProviderUserDetails.getOpenId());
+            Messages.get(
+                "log.authentication.idp_bind.user_already_bound",
+                identityProviderUserDetails.getProviderId(),
+                identityProviderUserDetails.getOpenId()));
         throw new IdentityProviderUserExistBindException();
       }
       if (identityProviderAuthenticationService.bindUserIdp(
@@ -112,7 +112,7 @@ public class IdentityProviderAuthenticationProvider implements AuthenticationPro
       }
       throw new UserBindIdentityProviderException();
     } catch (UsernameNotFoundException ex) {
-      logger.debug("Failed to find user '{}'", username);
+      logger.debug(Messages.get("log.authentication.idp_bind.user_not_found", username));
       throw new BadCredentialsException(
           this.messages.getMessage(
               "AbstractUserDetailsAuthenticationProvider.badCredentials", "Bad credentials"));
@@ -129,7 +129,7 @@ public class IdentityProviderAuthenticationProvider implements AuthenticationPro
       UserDetails loadedUser = (UserDetails) this.userDetailsService.loadUserByUsername(username);
       if (loadedUser == null) {
         throw new InternalAuthenticationServiceException(
-            "UserDetailsService returned null, which is an interface contract violation");
+            Messages.get("error.authentication.idp_bind.user_details_null"));
       }
       return loadedUser;
     } catch (UsernameNotFoundException | InternalAuthenticationServiceException ex) {
@@ -144,10 +144,10 @@ public class IdentityProviderAuthenticationProvider implements AuthenticationPro
 
     @Serial private static final long serialVersionUID = -6222816278396139727L;
 
-    @NotBlank(message = "Username must not be blank")
+    @NotBlank(message = "{validation.authentication.idp_bind.username.required}")
     private final String username;
 
-    @NotBlank(message = "Password must not be blank")
+    @NotBlank(message = "{validation.authentication.idp_bind.password.required}")
     private final String password;
 
     public UsernamePasswordBindIdpRequest(String username, String password) {

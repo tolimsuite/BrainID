@@ -5,6 +5,7 @@ import static cn.tolim.brainid.identitysource.dingtalk.DingTalkConstants.LOGGER_
 import cn.tolim.brainid.identitysource.core.client.AbstractIdentitySourceClient;
 import cn.tolim.brainid.identitysource.core.exception.ApiCallException;
 import cn.tolim.brainid.identitysource.dingtalk.DingTalkConfig;
+import cn.tolim.brainid.support.i18n.Messages;
 import com.aliyun.dingtalkoauth2_1_0.Client;
 import com.aliyun.dingtalkoauth2_1_0.models.GetAccessTokenRequest;
 import com.aliyun.dingtalkoauth2_1_0.models.GetAccessTokenResponse;
@@ -39,7 +40,8 @@ public abstract class AbstractDingTalkClient extends AbstractIdentitySourceClien
           new GetAccessTokenRequest()
               .setAppKey(config.getAppKey())
               .setAppSecret(config.getAppSecret());
-      log.debug("Requesting DingTalk access token for app {}", config.getAppKey());
+      log.debug(
+          Messages.get("log.identity_source.dingtalk.request_access_token", config.getAppKey()));
       GetAccessTokenResponse accessToken = client.getAccessToken(request);
       GetAccessTokenResponseBody body = accessToken.getBody();
       cache =
@@ -50,8 +52,9 @@ public abstract class AbstractDingTalkClient extends AbstractIdentitySourceClien
       cache.put(ACCESS_KEY, body.getAccessToken());
       return cache.getIfPresent(ACCESS_KEY);
     } catch (Exception e) {
-      log.error("Failed to obtain DingTalk access token", e);
-      throw new ApiCallException("Failed to obtain DingTalk access token");
+      log.error(Messages.get("log.identity_source.dingtalk.obtain_access_token_failed"), e);
+      throw new ApiCallException(
+          Messages.get("error.identity_source.dingtalk.access_token_failed"));
     }
   }
 
@@ -62,7 +65,7 @@ public abstract class AbstractDingTalkClient extends AbstractIdentitySourceClien
     try {
       return new Client(config);
     } catch (Exception e) {
-      log.error("Failed to create the DingTalk client", e);
+      log.error(Messages.get("log.identity_source.dingtalk.create_client_failed"), e);
       throw new ApiCallException(e.getMessage());
     }
   }

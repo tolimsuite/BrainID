@@ -17,6 +17,7 @@ import cn.tolim.brainid.authentication.core.client.RegisteredIdentityProviderCli
 import cn.tolim.brainid.authentication.core.filter.AbstractIdentityProviderAuthenticationProcessingFilter;
 import cn.tolim.brainid.authentication.feishu.FeiShuIdentityProviderOAuth2Config;
 import cn.tolim.brainid.core.context.ContextService;
+import cn.tolim.brainid.support.i18n.Messages;
 import cn.tolim.brainid.support.util.HttpUrlUtils;
 import cn.tolim.brainid.support.util.JsonUtils;
 import jakarta.servlet.http.HttpServletRequest;
@@ -84,16 +85,16 @@ public class FeiShuLoginAuthenticationFilter
     String providerCode = variables.get(PROVIDER_CODE);
     String code = request.getParameter(OAuth2ParameterNames.CODE);
     if (StringUtils.isEmpty(code)) {
-      logger.error("Feishu login failed because the code parameter is missing");
+      logger.error(Messages.get("log.authentication.feishu.login_missing_code"));
       throw oauth2Error(INVALID_CODE_PARAMETER_ERROR_CODE);
     }
     String state = request.getParameter(OAuth2ParameterNames.STATE);
     if (StringUtils.isEmpty(state)) {
-      logger.error("Feishu login failed because the state parameter is missing");
+      logger.error(Messages.get("log.authentication.feishu.login_missing_state"));
       throw oauth2Error(INVALID_STATE_PARAMETER_ERROR_CODE);
     }
     if (!authorizationRequest.getState().equals(state)) {
-      logger.error("Feishu login failed because the state parameter does not match");
+      logger.error(Messages.get("log.authentication.feishu.login_state_mismatch"));
       throw oauth2Error(INVALID_STATE_PARAMETER_ERROR_CODE);
     }
     RegisteredIdentityProviderClient<FeiShuIdentityProviderOAuth2Config> provider =
@@ -101,7 +102,7 @@ public class FeiShuLoginAuthenticationFilter
     String providerId = String.valueOf(provider.getId());
     FeiShuIdentityProviderOAuth2Config config = provider.getConfig();
     if (Objects.isNull(config)) {
-      logger.error("Feishu login failed because the identity provider configuration is missing");
+      logger.error(Messages.get("log.authentication.feishu.login_missing_config"));
       throw oauth2Error(INVALID_IDP_CONFIG);
     }
 
@@ -109,7 +110,7 @@ public class FeiShuLoginAuthenticationFilter
     JsonNode userInfo = getUserInfo(accessToken);
     String openId = JsonUtils.getNodeAsString(userInfo, OPEN_ID, null);
     if (StringUtils.isBlank(openId)) {
-      logger.error("Feishu login failed because the user information has no open_id");
+      logger.error(Messages.get("log.authentication.feishu.login_missing_open_id"));
       throw oauth2Error(GET_USERINFO_ERROR_CODE);
     }
     IdentityProviderUserDetails identityProviderUserDetails =
@@ -147,7 +148,7 @@ public class FeiShuLoginAuthenticationFilter
     String accessToken =
         token == null ? null : JsonUtils.getNodeAsString(token, "access_token", null);
     if (StringUtils.isBlank(accessToken)) {
-      logger.error("Feishu login failed because no access token was returned");
+      logger.error(Messages.get("log.authentication.feishu.login_missing_access_token"));
       throw oauth2Error(GET_USERINFO_ERROR_CODE);
     }
     return accessToken;
@@ -163,7 +164,7 @@ public class FeiShuLoginAuthenticationFilter
             .body(String.class);
     JsonNode userInfo = JsonUtils.readTree(userResponse);
     if (userInfo == null) {
-      logger.error("Feishu login failed because the user information response is empty");
+      logger.error(Messages.get("log.authentication.feishu.login_empty_user_info"));
       throw oauth2Error(GET_USERINFO_ERROR_CODE);
     }
     return userInfo;
