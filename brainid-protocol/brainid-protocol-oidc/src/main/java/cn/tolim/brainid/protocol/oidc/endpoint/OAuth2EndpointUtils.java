@@ -1,5 +1,6 @@
 package cn.tolim.brainid.protocol.oidc.endpoint;
 
+import cn.tolim.brainid.support.i18n.Messages;
 import java.net.URI;
 import java.util.Map;
 import org.springframework.security.oauth2.core.OAuth2AuthenticationException;
@@ -18,7 +19,10 @@ public class OAuth2EndpointUtils {
 
   public static void throwError(String errorCode, String parameterName, String errorUri) {
     OAuth2Error error =
-        new OAuth2Error(errorCode, "OAuth 2.0 Parameter: " + parameterName, errorUri);
+        new OAuth2Error(
+            errorCode,
+            Messages.get("error.protocol.oidc.oauth2_parameter", parameterName),
+            errorUri);
     throw new OAuth2AuthenticationException(error);
   }
 

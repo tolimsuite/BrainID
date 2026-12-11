@@ -3,6 +3,7 @@ package cn.tolim.brainid.protocol.form.endpoint.response.http.converter;
 import cn.tolim.brainid.protocol.core.http.converter.HttpMessageConverters;
 import cn.tolim.brainid.protocol.form.endpoint.FormParameterNames;
 import cn.tolim.brainid.protocol.form.exception.FormError;
+import cn.tolim.brainid.support.i18n.Messages;
 import java.nio.charset.Charset;
 import java.nio.charset.StandardCharsets;
 import java.util.HashMap;
@@ -58,7 +59,9 @@ public class FormErrorHttpMessageConverter extends AbstractHttpMessageConverter<
                   Collectors.toMap(Map.Entry::getKey, entry -> String.valueOf(entry.getValue()))));
     } catch (Exception ex) {
       throw new HttpMessageNotReadableException(
-          "An error occurred reading the form error: " + ex.getMessage(), ex, inputMessage);
+          Messages.get("error.protocol.form.error_read_failed", ex.getMessage()),
+          ex,
+          inputMessage);
     }
   }
 
@@ -77,7 +80,7 @@ public class FormErrorHttpMessageConverter extends AbstractHttpMessageConverter<
       }
     } catch (Exception ex) {
       throw new HttpMessageNotWritableException(
-          "An error occurred writing the form error: " + ex.getMessage(), ex);
+          Messages.get("error.protocol.form.error_write_failed", ex.getMessage()), ex);
     }
   }
 

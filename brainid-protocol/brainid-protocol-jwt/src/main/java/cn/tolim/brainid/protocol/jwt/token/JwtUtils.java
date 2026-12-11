@@ -1,5 +1,6 @@
 package cn.tolim.brainid.protocol.jwt.token;
 
+import cn.tolim.brainid.support.i18n.Messages;
 import cn.tolim.brainid.support.util.CertUtils;
 import com.nimbusds.jose.JWSVerifier;
 import com.nimbusds.jose.crypto.RSASSAVerifier;
@@ -22,22 +23,23 @@ public class JwtUtils {
     try {
       PublicKey readPublicKey = CertUtils.readPublicKey(publicKey, "");
       if (!(readPublicKey instanceof RSAPublicKey rsaPublicKey)) {
-        throw new IllegalArgumentException("JWT public key must be an RSA key");
+        throw new IllegalArgumentException(Messages.get("error.protocol.jwt.public_key_not_rsa"));
       }
       SignedJWT signedJwt = SignedJWT.parse(token);
       JWSVerifier verifier = new RSASSAVerifier(rsaPublicKey);
       if (!signedJwt.verify(verifier)) {
-        throw new IllegalArgumentException("Invalid JWT signature");
+        throw new IllegalArgumentException(Messages.get("error.protocol.jwt.invalid_signature"));
       }
       JWTClaimsSet claims = signedJwt.getJWTClaimsSet();
       Date expirationTime = claims.getExpirationTime();
       if (expirationTime != null && expirationTime.before(new Date())) {
-        throw new IllegalArgumentException("JWT token has expired");
+        throw new IllegalArgumentException(Messages.get("error.protocol.jwt.token_expired"));
       }
       return claims;
     } catch (Exception exception) {
-      logger.info("JWT token validation failed");
-      throw new IllegalArgumentException("Invalid JWT token", exception);
+      logger.info(Messages.get("log.protocol.jwt.validation_failed"));
+      throw new IllegalArgumentException(
+          Messages.get("error.protocol.jwt.invalid_token"), exception);
     }
   }
 }

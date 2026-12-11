@@ -26,6 +26,7 @@ import cn.tolim.brainid.core.message.mail.MailMsgEventPublish;
 import cn.tolim.brainid.identitysource.core.domain.User;
 import cn.tolim.brainid.identitysource.core.domain.UserDetail;
 import cn.tolim.brainid.identitysource.core.exception.IdentitySourceNotExistException;
+import cn.tolim.brainid.support.i18n.Messages;
 import cn.tolim.brainid.support.security.password.PasswordGenerator;
 import cn.tolim.brainid.support.security.userdetails.DataOrigin;
 import cn.tolim.brainid.support.security.userdetails.UserType;
@@ -77,9 +78,10 @@ public class AbstractIdentitySourcePostProcessor {
         convertAvatar(user.getAvatar(), entity);
       } catch (Exception e) {
         log.error(
-            "Failed to sync avatar while updating user [{}]: [{}]",
-            user.getUserId(),
-            e.getMessage());
+            Messages.get(
+                "log.synchronizer.user.avatar_sync_failed_on_update",
+                user.getUserId(),
+                e.getMessage()));
       }
     }
 
@@ -121,9 +123,10 @@ public class AbstractIdentitySourcePostProcessor {
         convertAvatar(user.getAvatar(), entity);
       } catch (Exception e) {
         log.error(
-            "Failed to sync avatar while creating user [{}]: [{}]",
-            user.getUserId(),
-            e.getMessage());
+            Messages.get(
+                "log.synchronizer.user.avatar_sync_failed_on_create",
+                user.getUserId(),
+                e.getMessage()));
       }
     }
     entity.setEmail(StringUtils.isEmpty(user.getEmail()) ? null : user.getEmail());
@@ -212,10 +215,11 @@ public class AbstractIdentitySourcePostProcessor {
     try {
       users.forEach(thirdPartyUser -> {
         log.info(
-            "Sending welcome email for user [{}], email: {}, phone: {}",
-            thirdPartyUser.getUsername(),
-            thirdPartyUser.getEmail(),
-            thirdPartyUser.getPhone());
+            Messages.get(
+                "log.synchronizer.user.welcome_email_sending",
+                thirdPartyUser.getUsername(),
+                thirdPartyUser.getEmail(),
+                thirdPartyUser.getPhone()));
         if (StringUtils.isNotEmpty(thirdPartyUser.getEmail())) {
           Map<String, Object> parameter = new HashMap<>(16);
           parameter.put(MsgVariable.PASSWORD, thirdPartyUser.getPasswordPlainText());
@@ -224,7 +228,8 @@ public class AbstractIdentitySourcePostProcessor {
         }
       });
     } catch (Exception e) {
-      log.error("Failed to send identity source user email: [{}]", e.getMessage(), e);
+      log.error(
+          Messages.get("log.synchronizer.user.welcome_email_failed", e.getMessage()), e);
     }
   }
 

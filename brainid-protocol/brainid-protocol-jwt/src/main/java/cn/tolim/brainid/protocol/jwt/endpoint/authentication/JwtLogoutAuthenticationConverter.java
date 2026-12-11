@@ -8,6 +8,7 @@ import cn.tolim.brainid.application.core.context.ApplicationContextHolder;
 import cn.tolim.brainid.application.jwt.model.JwtProtocolConfig;
 import cn.tolim.brainid.protocol.jwt.authentication.JwtLogoutAuthenticationToken;
 import cn.tolim.brainid.protocol.jwt.exception.JwtError;
+import cn.tolim.brainid.support.i18n.Messages;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpSession;
 import org.springframework.security.authentication.AnonymousAuthenticationToken;
@@ -30,13 +31,15 @@ public final class JwtLogoutAuthenticationConverter implements AuthenticationCon
       throwError(
           new JwtError(
               OAuth2ErrorCodes.INVALID_REQUEST,
-              "JWT Logout Request Parameter: " + POST_LOGOUT_REDIRECT_URI));
+              Messages.get(
+                  "error.protocol.jwt.logout_parameter_invalid", POST_LOGOUT_REDIRECT_URI)));
     }
     ApplicationContext context = ApplicationContextHolder.getApplicationContext();
     if (context == null || context.getConfig() == null) {
       throwError(
           new JwtError(
-              OAuth2ErrorCodes.INVALID_REQUEST, "JWT authorization context is not available"));
+              OAuth2ErrorCodes.INVALID_REQUEST,
+              Messages.get("error.protocol.jwt.context_unavailable")));
     }
     JwtProtocolConfig config =
         (JwtProtocolConfig) context.getConfig().get(JwtProtocolConfig.class.getName());
@@ -44,7 +47,7 @@ public final class JwtLogoutAuthenticationConverter implements AuthenticationCon
       throwError(
           new JwtError(
               OAuth2ErrorCodes.INVALID_REQUEST,
-              "JWT authorization configuration is not available"));
+              Messages.get("error.protocol.jwt.config_unavailable")));
     }
     String postLogoutRedirectUri = request.getParameter(POST_LOGOUT_REDIRECT_URI);
     String sessionId = null;

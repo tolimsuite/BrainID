@@ -2,6 +2,7 @@ package cn.tolim.brainid.protocol.oidc.token;
 
 import static org.springframework.security.oauth2.server.authorization.OAuth2TokenType.ACCESS_TOKEN;
 
+import cn.tolim.brainid.support.i18n.Messages;
 import java.time.Instant;
 import java.util.*;
 import org.slf4j.Logger;
@@ -33,13 +34,13 @@ public class OpaqueTokenIntrospector
   public OAuth2AuthenticatedPrincipal introspect(String token) {
     OAuth2Authorization authorization = authorizationService.findByToken(token, ACCESS_TOKEN);
     if (authorization == null) {
-      this.logger.trace("Did not validate token since it is inactive");
-      throw new BadOpaqueTokenException("Provided token isn't active");
+      this.logger.trace(Messages.get("log.protocol.oidc.token_inactive"));
+      throw new BadOpaqueTokenException(Messages.get("error.protocol.oidc.token_inactive"));
     }
     OAuth2Authorization.Token<OAuth2Token> authorizedToken = authorization.getToken(token);
     if (!Objects.isNull(authorizedToken) && !authorizedToken.isActive()) {
-      this.logger.trace("Did not validate token since it is inactive");
-      throw new BadOpaqueTokenException("Provided token isn't active");
+      this.logger.trace(Messages.get("log.protocol.oidc.token_inactive"));
+      throw new BadOpaqueTokenException(Messages.get("error.protocol.oidc.token_inactive"));
     }
     if (!Objects.isNull(authorizedToken) && !CollectionUtils.isEmpty(authorizedToken.getClaims())) {
       Map<String, Object> readValue = new HashMap<>(authorizedToken.getClaims());

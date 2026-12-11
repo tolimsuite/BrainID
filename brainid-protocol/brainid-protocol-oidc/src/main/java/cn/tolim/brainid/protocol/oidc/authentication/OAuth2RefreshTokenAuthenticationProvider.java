@@ -2,6 +2,7 @@ package cn.tolim.brainid.protocol.oidc.authentication;
 
 import static cn.tolim.brainid.protocol.oidc.authentication.OAuth2AuthenticationProviderUtils.getAuthenticatedClientElseThrowInvalidClient;
 
+import cn.tolim.brainid.support.i18n.Messages;
 import java.security.Principal;
 import java.util.Collections;
 import java.util.HashMap;
@@ -9,7 +10,6 @@ import java.util.Map;
 import java.util.Set;
 import org.apache.commons.logging.Log;
 import org.apache.commons.logging.LogFactory;
-import org.springframework.core.log.LogMessage;
 import org.springframework.security.authentication.AuthenticationProvider;
 import org.springframework.security.core.Authentication;
 import org.springframework.security.core.AuthenticationException;
@@ -66,7 +66,7 @@ public final class OAuth2RefreshTokenAuthenticationProvider implements Authentic
     RegisteredClient registeredClient = clientPrincipal.getRegisteredClient();
 
     if (this.logger.isTraceEnabled()) {
-      this.logger.trace("Retrieved registered client");
+      this.logger.trace(Messages.get("log.protocol.oidc.retrieved_registered_client"));
     }
 
     OAuth2Authorization authorization =
@@ -74,18 +74,19 @@ public final class OAuth2RefreshTokenAuthenticationProvider implements Authentic
             refreshTokenAuthentication.getRefreshToken(), OAuth2TokenType.REFRESH_TOKEN);
     if (authorization == null) {
       if (this.logger.isTraceEnabled()) {
-        this.logger.trace("The refresh token is invalid.");
+        this.logger.trace(Messages.get("log.protocol.oidc.refresh_token_invalid"));
       }
       OAuth2Error error =
           new OAuth2Error(
               OAuth2ErrorCodes.INVALID_GRANT,
-              "The refresh token is invalid or expired.",
+              Messages.get("error.protocol.oidc.refresh_token_invalid_or_expired"),
               ERROR_URI);
       throw new OAuth2AuthenticationException(error);
     }
 
     if (this.logger.isTraceEnabled()) {
-      this.logger.trace("Retrieved authorization with refresh token");
+      this.logger.trace(
+          Messages.get("log.protocol.oidc.retrieved_authorization_with_refresh_token"));
     }
 
     if (!registeredClient.getId().equals(authorization.getRegisteredClientId())) {
@@ -97,9 +98,8 @@ public final class OAuth2RefreshTokenAuthenticationProvider implements Authentic
         .contains(AuthorizationGrantType.REFRESH_TOKEN)) {
       if (this.logger.isTraceEnabled()) {
         this.logger.warn(
-            LogMessage.format(
-                "Invalid request: requested grant_type is not allowed for registered client '%s'",
-                registeredClient.getId()));
+            Messages.get(
+                "log.protocol.oidc.invalid_grant_type", registeredClient.getId()));
       }
       throw new OAuth2AuthenticationException(OAuth2ErrorCodes.UNAUTHORIZED_CLIENT);
     }
@@ -108,12 +108,12 @@ public final class OAuth2RefreshTokenAuthenticationProvider implements Authentic
     if (!refreshToken.isActive()) {
 
       if (this.logger.isTraceEnabled()) {
-        this.logger.trace("The refresh token is expired.");
+        this.logger.trace(Messages.get("log.protocol.oidc.refresh_token_expired"));
       }
       OAuth2Error error =
           new OAuth2Error(
               OAuth2ErrorCodes.INVALID_GRANT,
-              "The refresh token is invalid or expired.",
+              Messages.get("error.protocol.oidc.refresh_token_invalid_or_expired"),
               ERROR_URI);
       throw new OAuth2AuthenticationException(error);
     }
@@ -125,7 +125,7 @@ public final class OAuth2RefreshTokenAuthenticationProvider implements Authentic
     }
 
     if (this.logger.isTraceEnabled()) {
-      this.logger.trace("Validated token request parameters");
+      this.logger.trace(Messages.get("log.protocol.oidc.validated_token_request"));
     }
 
     if (scopes.isEmpty()) {
@@ -151,13 +151,13 @@ public final class OAuth2RefreshTokenAuthenticationProvider implements Authentic
       OAuth2Error error =
           new OAuth2Error(
               OAuth2ErrorCodes.SERVER_ERROR,
-              "The token generator failed to generate the access token.",
+              Messages.get("error.protocol.oidc.access_token_generation_failed"),
               ERROR_URI);
       throw new OAuth2AuthenticationException(error);
     }
 
     if (this.logger.isTraceEnabled()) {
-      this.logger.trace("Generated access token");
+      this.logger.trace(Messages.get("log.protocol.oidc.generated_access_token"));
     }
 
     OAuth2AccessToken accessToken =
@@ -188,13 +188,13 @@ public final class OAuth2RefreshTokenAuthenticationProvider implements Authentic
         OAuth2Error error =
             new OAuth2Error(
                 OAuth2ErrorCodes.SERVER_ERROR,
-                "The token generator failed to generate the refresh token.",
+                Messages.get("error.protocol.oidc.refresh_token_generation_failed"),
                 ERROR_URI);
         throw new OAuth2AuthenticationException(error);
       }
 
       if (this.logger.isTraceEnabled()) {
-        this.logger.trace("Generated refresh token");
+        this.logger.trace(Messages.get("log.protocol.oidc.generated_refresh_token"));
       }
 
       currentRefreshToken = (OAuth2RefreshToken) generatedRefreshToken;
@@ -215,13 +215,13 @@ public final class OAuth2RefreshTokenAuthenticationProvider implements Authentic
         OAuth2Error error =
             new OAuth2Error(
                 OAuth2ErrorCodes.SERVER_ERROR,
-                "The token generator failed to generate the ID token.",
+                Messages.get("error.protocol.oidc.id_token_generation_failed"),
                 ERROR_URI);
         throw new OAuth2AuthenticationException(error);
       }
 
       if (this.logger.isTraceEnabled()) {
-        this.logger.trace("Generated id token");
+        this.logger.trace(Messages.get("log.protocol.oidc.generated_id_token"));
       }
 
       idToken =
@@ -243,7 +243,7 @@ public final class OAuth2RefreshTokenAuthenticationProvider implements Authentic
     this.authorizationService.save(authorization);
 
     if (this.logger.isTraceEnabled()) {
-      this.logger.trace("Saved authorization");
+      this.logger.trace(Messages.get("log.protocol.oidc.saved_authorization"));
     }
 
     Map<String, Object> additionalParameters = Collections.emptyMap();
@@ -253,7 +253,7 @@ public final class OAuth2RefreshTokenAuthenticationProvider implements Authentic
     }
 
     if (this.logger.isTraceEnabled()) {
-      this.logger.trace("Authenticated token request");
+      this.logger.trace(Messages.get("log.protocol.oidc.authenticated_token_request"));
     }
 
     return new OAuth2AccessTokenAuthenticationToken(

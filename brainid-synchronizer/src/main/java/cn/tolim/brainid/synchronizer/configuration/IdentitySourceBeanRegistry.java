@@ -21,6 +21,7 @@ import cn.tolim.brainid.identitysource.dingtalk.client.DingTalkClient;
 import cn.tolim.brainid.identitysource.feishu.FeiShuConfig;
 import cn.tolim.brainid.identitysource.feishu.FieShuIdentitySource;
 import cn.tolim.brainid.identitysource.feishu.client.FeiShuClient;
+import cn.tolim.brainid.support.i18n.Messages;
 import cn.tolim.brainid.support.lock.LockAspect;
 import cn.tolim.brainid.support.lock.RedisLock;
 import cn.tolim.brainid.support.task.TaskSchedulerRegistrarHelp;
@@ -139,12 +140,14 @@ public class IdentitySourceBeanRegistry implements IdentitySourceEventListener {
               config);
         }
         default -> {
-          log.info("Identity source provider [{}] is not implemented", entity.getProvider());
+          log.info(
+              Messages.get(
+                  "log.synchronizer.registry.provider_not_implemented", entity.getProvider()));
           throw new IdentitySourceProviderNotSupportedException();
         }
       }
     } catch (Exception e) {
-      log.error("Get the identity source bean definition exception", e);
+      log.error(Messages.get("log.synchronizer.registry.bean_definition_failed"), e);
       throw new RuntimeException(e.getMessage());
     }
   }
@@ -220,9 +223,9 @@ public class IdentitySourceBeanRegistry implements IdentitySourceEventListener {
         return;
       }
 
-      log.info("Registering identity source [{}]", id);
+      log.info(Messages.get("log.synchronizer.registry.registering", id));
       registerIdentitySourceBean(identity, applicationContext);
-      log.info("Registering identity source [{}] sync task", id);
+      log.info(Messages.get("log.synchronizer.registry.registering_task", id));
       registerIdentitySourceSyncTask(identity, applicationContext);
     }
   }
@@ -230,9 +233,9 @@ public class IdentitySourceBeanRegistry implements IdentitySourceEventListener {
   @Override
   public void destroy(String id) {
 
-    log.info("Destroying identity source [{}]", id);
+    log.info(Messages.get("log.synchronizer.registry.destroying", id));
     destroyIdentitySourceBean(id, applicationContext);
-    log.info("Destroying identity source [{}] sync task", id);
+    log.info(Messages.get("log.synchronizer.registry.destroying_task", id));
     destroyIdentitySourceSyncTask(id, applicationContext);
   }
 
@@ -244,8 +247,7 @@ public class IdentitySourceBeanRegistry implements IdentitySourceEventListener {
     RedisLock redisLock = applicationContext.getBean(RedisLock.class);
     StopWatch stopWatch = new StopWatch();
     stopWatch.start();
-    log.info(
-        "[Manual task] Starting identity source [{}] synchronization", identitySource.getName());
+    log.info(Messages.get("log.synchronizer.task.manual_starting", identitySource.getName()));
     TraceUtils.put(new JdkIdGenerator().generateId().toString());
     String lockKey = LockAspect.getBrainIdLockKeyPrefix() + COLON + id;
     String lockToken = null;
@@ -261,9 +263,10 @@ public class IdentitySourceBeanRegistry implements IdentitySourceEventListener {
       }
       TraceUtils.remove();
       log.info(
-          "[Manual task] Finished identity source [{}] synchronization in {} ms",
-          identitySource.getName(),
-          stopWatch.getTotalTimeMillis());
+          Messages.get(
+              "log.synchronizer.task.manual_finished",
+              identitySource.getName(),
+              stopWatch.getTotalTimeMillis()));
     }
   }
 }

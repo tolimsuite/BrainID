@@ -4,12 +4,12 @@ import static cn.tolim.brainid.protocol.oidc.authentication.OAuth2AuthorizationI
 import static cn.tolim.brainid.protocol.oidc.endpoint.OAuth2ParameterNames.*;
 import static org.springframework.security.oauth2.core.OAuth2ErrorCodes.INVALID_REQUEST;
 
+import cn.tolim.brainid.support.i18n.Messages;
 import java.util.Set;
 import java.util.function.Consumer;
 import org.apache.commons.logging.Log;
 import org.apache.commons.logging.LogFactory;
 import org.jspecify.annotations.NonNull;
-import org.springframework.core.log.LogMessage;
 import org.springframework.security.core.Authentication;
 import org.springframework.security.oauth2.core.OAuth2Error;
 import org.springframework.security.oauth2.core.OAuth2ErrorCodes;
@@ -67,10 +67,7 @@ public final class OAuth2AuthorizationImplicitRequestAuthenticationValidator
 
     if (!requestedScopes.isEmpty() && !allowedScopes.containsAll(requestedScopes)) {
       if (LOGGER.isDebugEnabled()) {
-        LOGGER.debug(
-            LogMessage.format(
-                "Invalid request: requested scope is not allowed" + " for registered client '%s'",
-                registeredClient.getId()));
+        LOGGER.debug(Messages.get("log.protocol.oidc.invalid_scope", registeredClient.getId()));
       }
       throwError(
           OAuth2ErrorCodes.INVALID_SCOPE,
@@ -88,10 +85,7 @@ public final class OAuth2AuthorizationImplicitRequestAuthenticationValidator
 
     if (!registeredClient.getAuthorizationGrantTypes().contains(IMPLICIT)) {
       if (LOGGER.isTraceEnabled()) {
-        LOGGER.warn(
-            LogMessage.format(
-                "Invalid request: requested grant_type is not allowed for registered client '%s'",
-                registeredClient.getId()));
+        LOGGER.warn(Messages.get("log.protocol.oidc.invalid_grant_type", registeredClient.getId()));
       }
       throwError(
           OAuth2ErrorCodes.UNAUTHORIZED_CLIENT,
@@ -119,10 +113,7 @@ public final class OAuth2AuthorizationImplicitRequestAuthenticationValidator
       if (requestedRedirect == null || requestedRedirect.getFragment() != null) {
         if (LOGGER.isDebugEnabled()) {
           LOGGER.debug(
-              LogMessage.format(
-                  "Invalid request: redirect_uri is missing or contains a fragment"
-                      + " for registered client '%s'",
-                  registeredClient.getId()));
+              Messages.get("log.protocol.oidc.redirect_uri_missing", registeredClient.getId()));
         }
         throwError(
             OAuth2ErrorCodes.INVALID_REQUEST,
@@ -155,9 +146,8 @@ public final class OAuth2AuthorizationImplicitRequestAuthenticationValidator
         if (!validRedirectUri) {
           if (LOGGER.isDebugEnabled()) {
             LOGGER.debug(
-                LogMessage.format(
-                    "Invalid request: redirect_uri does not match" + " for registered client '%s'",
-                    registeredClient.getId()));
+                Messages.get(
+                    "log.protocol.oidc.redirect_uri_not_matched", registeredClient.getId()));
           }
           throwError(
               OAuth2ErrorCodes.INVALID_REQUEST,
@@ -223,9 +213,7 @@ public final class OAuth2AuthorizationImplicitRequestAuthenticationValidator
         || !QUERY.equals(implicitRequestAuthenticationToken.getResponseMode())) {
       if (LOGGER.isTraceEnabled()) {
         LOGGER.warn(
-            LogMessage.format(
-                "Invalidated response_type used by registered client '%s'",
-                registeredClient.getId()));
+            Messages.get("log.protocol.oidc.invalid_response_type", registeredClient.getId()));
       }
       throwError(
           INVALID_REQUEST, RESPONSE_MODE, implicitRequestAuthenticationToken, registeredClient);
@@ -238,7 +226,10 @@ public final class OAuth2AuthorizationImplicitRequestAuthenticationValidator
       OAuth2AuthorizationImplicitRequestAuthenticationToken authorizationCodeRequestAuthentication,
       RegisteredClient registeredClient) {
     OAuth2Error error =
-        new OAuth2Error(errorCode, "OAuth 2.0 Parameter: " + parameterName, ERROR_URI);
+        new OAuth2Error(
+            errorCode,
+            Messages.get("error.protocol.oidc.oauth2_parameter", parameterName),
+            ERROR_URI);
     throwError(error, parameterName, authorizationCodeRequestAuthentication, registeredClient);
   }
 

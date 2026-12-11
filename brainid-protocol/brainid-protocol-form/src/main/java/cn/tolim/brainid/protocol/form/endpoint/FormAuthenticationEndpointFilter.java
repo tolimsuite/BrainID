@@ -12,6 +12,7 @@ import cn.tolim.brainid.protocol.form.endpoint.response.http.converter.FormError
 import cn.tolim.brainid.protocol.form.exception.FormAuthenticationException;
 import cn.tolim.brainid.protocol.form.exception.FormError;
 import cn.tolim.brainid.support.exception.TemplateNotExistException;
+import cn.tolim.brainid.support.i18n.Messages;
 import cn.tolim.brainid.support.security.authentication.AuthenticationProvider;
 import cn.tolim.brainid.support.security.authentication.WebAuthenticationDetails;
 import freemarker.cache.ClassTemplateLoader;
@@ -30,7 +31,6 @@ import java.util.Locale;
 import java.util.Map;
 import java.util.UUID;
 import org.jspecify.annotations.NonNull;
-import org.springframework.core.log.LogMessage;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
 import org.springframework.http.converter.HttpMessageConverter;
@@ -144,7 +144,8 @@ public final class FormAuthenticationEndpointFilter extends OncePerRequestFilter
           request, response, authenticationResult);
     } catch (FormAuthenticationException ex) {
       if (this.logger.isTraceEnabled()) {
-        this.logger.trace(LogMessage.format("Authorization request failed: %s", ex.getError()), ex);
+        this.logger.trace(
+            Messages.get("log.protocol.authorization_request_failed", ex.getError()), ex);
       }
       this.authenticationFailureHandler.onAuthenticationFailure(request, response, ex);
     } catch (AuthenticationException ex) {
@@ -152,7 +153,10 @@ public final class FormAuthenticationEndpointFilter extends OncePerRequestFilter
           request,
           response,
           new FormAuthenticationException(
-              new FormError(SERVER_ERROR, "Form authentication failed", FORM_ERROR_URI)));
+              new FormError(
+                  SERVER_ERROR,
+                  Messages.get("error.protocol.form.authentication_failed"),
+                  FORM_ERROR_URI)));
     }
   }
 
@@ -176,9 +180,12 @@ public final class FormAuthenticationEndpointFilter extends OncePerRequestFilter
       data.put(OTHER_FIELDS, otherField);
       template.process(data, response.getWriter());
     } catch (TemplateException | IOException e) {
-      logger.error("Template processing failed", e);
+      logger.error(Messages.get("log.protocol.template_processing_failed"), e);
       FormError error =
-          new FormError(SERVER_ERROR, "Form authorization response failed", FORM_ERROR_URI);
+          new FormError(
+              SERVER_ERROR,
+              Messages.get("error.protocol.form.authorization_response_failed"),
+              FORM_ERROR_URI);
       throw new FormAuthenticationException(error);
     }
   }
