@@ -117,6 +117,34 @@ public class AccountServiceImpl implements AccountService {
 
   @Override
   @Transactional(rollbackFor = Exception.class)
+  public Boolean resetPassword(ResetPasswordRequest param) {
+
+    UserEntity user = getCurrentUser();
+    if (!passwordEncoder.matches(param.getOldPassword(), user.getPassword())) {
+      logger.error(
+          "Password reset failed for user ID [{}]: current password is incorrect", user.getId());
+      throw new PasswordInvalidException("The current password is incorrect");
+    }
+
+    if (passwordEncoder.matches(param.getNewPassword(), user.getPassword())) {
+      throw new PasswordInvalidException("The new password must differ from the current password");
+    }
+
+    passwordPolicyManager.validate(user, param.getNewPassword());
+
+    user.setPassword(passwordEncoder.encode(param.getNewPassword()));
+    user.setLastUpdatePasswordTime(LocalDateTime.now());
+    user.setNeedChangePassword(false);
+    userRepository.save(user);
+    logger.info("Password reset for user ID [{}]", user.getId());
+
+    removeSession(SecurityUtils.getCurrentUserName());
+
+    return true;
+  }
+
+  @Override
+  @Transactional(rollbackFor = Exception.class)
   public Boolean prepareChangePhone(PrepareChangePhoneRequest param) {
     UserEntity user = validatedPassword(param.getPassword());
 

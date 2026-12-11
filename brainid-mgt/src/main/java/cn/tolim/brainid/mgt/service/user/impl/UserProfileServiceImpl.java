@@ -23,6 +23,7 @@ import cn.tolim.brainid.support.context.ServletContextService;
 import cn.tolim.brainid.support.exception.BadParamsException;
 import cn.tolim.brainid.support.exception.BrainIdException;
 import cn.tolim.brainid.support.exception.InfoValidityFailException;
+import cn.tolim.brainid.support.security.password.PasswordPolicyManager;
 import cn.tolim.brainid.support.security.password.exception.PasswordInvalidException;
 import cn.tolim.brainid.support.security.userdetails.UserType;
 import cn.tolim.brainid.support.security.util.SecurityUtils;
@@ -73,15 +74,20 @@ public class UserProfileServiceImpl implements UserProfileService {
     if (!passwordEncoder.matches(param.getOldPassword(), administrator.getPassword())) {
       logger.error(
           "Password change failed for user ID [{}]: current password is incorrect",
-          administrator.getId(),
-          administrator.getUsername());
+          administrator.getId());
       throw new PasswordInvalidException("The current password is incorrect");
     }
 
-    administratorRepository.updatePassword(
-        SecurityUtils.getCurrentUser().getId(),
-        passwordEncoder.encode(param.getNewPassword()),
-        LocalDateTime.now());
+    if (passwordEncoder.matches(param.getNewPassword(), administrator.getPassword())) {
+      throw new PasswordInvalidException("The new password must differ from the current password");
+    }
+
+    passwordPolicyManager.validate(administrator, param.getNewPassword());
+
+    administrator.setPassword(passwordEncoder.encode(param.getNewPassword()));
+    administrator.setLastUpdatePasswordTime(LocalDateTime.now());
+    administrator.setNeedChangePassword(false);
+    administratorRepository.save(administrator);
     logger.info("Password changed for user ID [{}]", administrator.getId());
 
     removeSession(SecurityUtils.getCurrentUserName());
@@ -323,6 +329,8 @@ public class UserProfileServiceImpl implements UserProfileService {
 
   private final PasswordEncoder passwordEncoder;
 
+  private final PasswordPolicyManager passwordPolicyManager;
+
   private boolean isAdministrator(UserEntity user) {
     return user.getUserType() != null && UserType.ADMIN.equals(user.getUserType());
   }
@@ -341,6 +349,7 @@ public class UserProfileServiceImpl implements UserProfileService {
       AsyncConfigurer asyncConfigurer,
       UserProfileConverter userProfileConverter,
       PasswordEncoder passwordEncoder,
+      PasswordPolicyManager passwordPolicyManager,
       UserRepository administratorRepository,
       SessionRegistry sessionRegistry,
       OtpContextHelp otpContextHelp,
@@ -349,6 +358,7 @@ public class UserProfileServiceImpl implements UserProfileService {
     this.executor = asyncConfigurer.getAsyncExecutor();
     this.userProfileConverter = userProfileConverter;
     this.passwordEncoder = passwordEncoder;
+    this.passwordPolicyManager = passwordPolicyManager;
     this.administratorRepository = administratorRepository;
     this.sessionRegistry = sessionRegistry;
     this.otpContextHelp = otpContextHelp;

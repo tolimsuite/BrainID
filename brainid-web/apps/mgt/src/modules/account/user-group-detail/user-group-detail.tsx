@@ -101,6 +101,7 @@ export const UserGroupDetail = (): ReactElement => {
       key: 'createTime',
       title: t('pages.account.user_group_detail.descriptions.create_time'),
       dataIndex: 'createTime',
+      valueType: 'dateTime',
       editable: false
     }
   ];

@@ -5,6 +5,7 @@ import static cn.tolim.brainid.communal.constant.SessionConstants.CURRENT_STATUS
 import cn.tolim.brainid.authentication.core.authentication.IdentityProviderNotBindAuthentication;
 import cn.tolim.brainid.portal.authentication.AuthenticationTrustResolverImpl;
 import cn.tolim.brainid.support.result.ApiRestResult;
+import cn.tolim.brainid.support.security.userdetails.UserDetails;
 import io.swagger.v3.oas.annotations.media.Schema;
 import java.io.Serializable;
 import lombok.Builder;
@@ -36,6 +37,10 @@ public class CurrentSessionStatusEndpoint {
     if (authentication instanceof IdentityProviderNotBindAuthentication) {
       builder.status(Status.require_bind_idp);
     }
+    if (authentication.getPrincipal() instanceof UserDetails details
+        && Boolean.TRUE.equals(details.getNeedChangePassword())) {
+      builder.status(Status.require_reset_password);
+    }
     return ApiRestResult.ok(builder.build());
   }
 
@@ -52,6 +57,7 @@ public class CurrentSessionStatusEndpoint {
   }
 
   public enum Status {
-    require_bind_idp
+    require_bind_idp,
+    require_reset_password
   }
 }

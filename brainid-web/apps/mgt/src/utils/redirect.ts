@@ -1,6 +1,8 @@
 import { sanitizeRedirectPath } from '@brainid/site-utils';
 
-export const PUBLIC_PATHS = ['/login', '/session-expired'];
+export const RESET_PASSWORD_PATH = '/reset-password';
+
+export const PUBLIC_PATHS = ['/login', '/session-expired', RESET_PASSWORD_PATH];
 
 export function isPublicPath(pathname: string): boolean {
   return PUBLIC_PATHS.includes(pathname);

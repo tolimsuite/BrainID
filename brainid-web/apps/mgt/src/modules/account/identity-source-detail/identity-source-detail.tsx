@@ -210,6 +210,7 @@ export const IdentitySourceDetail = (): ReactElement => {
       key: 'createTime',
       title: t('pages.account.identity_source_detail.create_time'),
       dataIndex: 'createTime',
+      valueType: 'dateTime',
       editable: false
     }
   ];

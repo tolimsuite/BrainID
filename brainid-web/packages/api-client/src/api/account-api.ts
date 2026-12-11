@@ -42,6 +42,8 @@ import type { PrepareChangePhoneRequest } from '../models';
 // @ts-ignore
 import type { PrepareForgetPasswordRequest } from '../models';
 // @ts-ignore
+import type { ResetPasswordRequest } from '../models';
+// @ts-ignore
 import type { UpdateUserInfoRequest } from '../models';
 /**
  * AccountApi - axios parameter creator
@@ -432,6 +434,41 @@ export const AccountApiAxiosParamCreator = function (configuration?: Configurati
         },
         /**
          *
+         * @summary Reset account password with the current password
+         * @param {ResetPasswordRequest} resetPasswordRequest
+         * @param {*} [options] Override http request option.
+         * @throws {RequiredError}
+         */
+        portalAccountResetPassword: async (resetPasswordRequest: ResetPasswordRequest, options: RawAxiosRequestConfig = {}): Promise<RequestArgs> => {
+            // verify required parameter 'resetPasswordRequest' is not null or undefined
+            assertParamExists('portalAccountResetPassword', 'resetPasswordRequest', resetPasswordRequest)
+            const localVarPath = `/apis/brainid.tolim.cn/0.1.0-alpha.1/account/reset_password`;
+            // use dummy base URL string because the URL constructor only accepts absolute URLs.
+            const localVarUrlObj = new URL(localVarPath, DUMMY_BASE_URL);
+            let baseOptions;
+            if (configuration) {
+                baseOptions = configuration.baseOptions;
+            }
+
+            const localVarRequestOptions = { method: 'PUT', ...baseOptions, ...options};
+            const localVarHeaderParameter = {} as any;
+            const localVarQueryParameter = {} as any;
+
+            localVarHeaderParameter['Content-Type'] = 'application/json';
+            localVarHeaderParameter['Accept'] = '*/*';
+
+            setSearchParams(localVarUrlObj, localVarQueryParameter);
+            let headersFromBaseOptions = baseOptions && baseOptions.headers ? baseOptions.headers : {};
+            localVarRequestOptions.headers = {...localVarHeaderParameter, ...headersFromBaseOptions, ...options.headers};
+            localVarRequestOptions.data = serializeDataIfNeeded(resetPasswordRequest, localVarRequestOptions, configuration)
+
+            return {
+                url: toPathString(localVarUrlObj),
+                options: localVarRequestOptions,
+            };
+        },
+        /**
+         *
          * @summary Unbind identity provider account
          * @param {string} id IDP ID
          * @param {*} [options] Override http request option.
@@ -617,6 +654,19 @@ export const AccountApiFp = function(configuration?: Configuration) {
         },
         /**
          *
+         * @summary Reset account password with the current password
+         * @param {ResetPasswordRequest} resetPasswordRequest
+         * @param {*} [options] Override http request option.
+         * @throws {RequiredError}
+         */
+        async portalAccountResetPassword(resetPasswordRequest: ResetPasswordRequest, options?: RawAxiosRequestConfig): Promise<(axios?: AxiosInstance, basePath?: string) => AxiosPromise<ApiRestResultBoolean>> {
+            const localVarAxiosArgs = await localVarAxiosParamCreator.portalAccountResetPassword(resetPasswordRequest, options);
+            const localVarOperationServerIndex = configuration?.serverIndex ?? 0;
+            const localVarOperationServerBasePath = operationServerMap['AccountApi.portalAccountResetPassword']?.[localVarOperationServerIndex]?.url;
+            return (axios, basePath) => createRequestFunction(localVarAxiosArgs, globalAxios, BASE_PATH, configuration)(axios, localVarOperationServerBasePath || basePath);
+        },
+        /**
+         *
          * @summary Unbind identity provider account
          * @param {string} id IDP ID
          * @param {*} [options] Override http request option.
@@ -748,6 +798,16 @@ export const AccountApiFactory = function (configuration?: Configuration, basePa
         },
         /**
          *
+         * @summary Reset account password with the current password
+         * @param {AccountApiPortalAccountResetPasswordRequest} requestParameters Request parameters.
+         * @param {*} [options] Override http request option.
+         * @throws {RequiredError}
+         */
+        portalAccountResetPassword(requestParameters: AccountApiPortalAccountResetPasswordRequest, options?: RawAxiosRequestConfig): AxiosPromise<ApiRestResultBoolean> {
+            return localVarFp.portalAccountResetPassword(requestParameters.resetPasswordRequest, options).then((request) => request(axios, basePath));
+        },
+        /**
+         *
          * @summary Unbind identity provider account
          * @param {AccountApiPortalAccountUnbindIdpRequest} requestParameters Request parameters.
          * @param {*} [options] Override http request option.
@@ -830,6 +890,13 @@ export interface AccountApiPortalAccountPrepareChangePhoneRequest {
  */
 export interface AccountApiPortalAccountPrepareForgetPasswordRequest {
     readonly prepareForgetPasswordRequest: PrepareForgetPasswordRequest
+}
+
+/**
+ * Request parameters for portalAccountResetPassword operation in AccountApi.
+ */
+export interface AccountApiPortalAccountResetPasswordRequest {
+    readonly resetPasswordRequest: ResetPasswordRequest
 }
 
 /**
@@ -964,6 +1031,17 @@ export class AccountApi extends BaseAPI {
      */
     public portalAccountPrepareForgetPassword(requestParameters: AccountApiPortalAccountPrepareForgetPasswordRequest, options?: RawAxiosRequestConfig) {
         return AccountApiFp(this.configuration).portalAccountPrepareForgetPassword(requestParameters.prepareForgetPasswordRequest, options).then((request) => request(this.axios, this.basePath));
+    }
+
+    /**
+     *
+     * @summary Reset account password with the current password
+     * @param {AccountApiPortalAccountResetPasswordRequest} requestParameters Request parameters.
+     * @param {*} [options] Override http request option.
+     * @throws {RequiredError}
+     */
+    public portalAccountResetPassword(requestParameters: AccountApiPortalAccountResetPasswordRequest, options?: RawAxiosRequestConfig) {
+        return AccountApiFp(this.configuration).portalAccountResetPassword(requestParameters.resetPasswordRequest, options).then((request) => request(this.axios, this.basePath));
     }
 
     /**

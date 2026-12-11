@@ -16,13 +16,13 @@ import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
+@Validated
 @RestController
 @RequestMapping
 public class PublicSecretEndpoint {
 
   public static final String PUBLIC_SECRET_PATH = BrainIdConstants.API_PATH + "/public_secret";
 
-  @Validated
   @GetMapping(PUBLIC_SECRET_PATH)
   public ApiRestResult<PublicSecretResult> getPublicSecret(
       @RequestParam(value = "type", required = false) @NotNull(message = "Secret type is required")

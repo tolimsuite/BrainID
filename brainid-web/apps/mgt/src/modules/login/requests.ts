@@ -1,5 +1,4 @@
 import { apiBasePath, apiClient, axiosInstance } from '@brainid/api-client';
-import type { CurrentStatusResult, IdentityProviderResult } from '@brainid/api-client';
 import type { AuthResultEnvelope } from '@brainid/site-authentication';
 
 import { authService } from '../../requests';
@@ -31,24 +30,6 @@ async function postForm(url: string, fields: Record<string, string>): Promise<Au
       return envelope;
     }
     throw reason;
-  }
-}
-
-export async function fetchSessionStatus(): Promise<CurrentStatusResult | undefined> {
-  const { data } = await apiClient.currentSessionStatus.portalCurrentSessionStatusGetCurrentStatus();
-  return data.success ? data.result : undefined;
-}
-
-export async function fetchLoginConfig(): Promise<IdentityProviderResult[]> {
-  try {
-    const { data } = await axiosInstance.get<{
-      success?: boolean;
-      result?: { idps?: IdentityProviderResult[] };
-    }>(`${apiBasePath}/login/config`);
-    return data.success ? (data.result?.idps ?? []) : [];
-  } catch {
-    // The console has no identity-provider shortcuts until the backend exposes them.
-    return [];
   }
 }
 

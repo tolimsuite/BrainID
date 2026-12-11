@@ -17,6 +17,7 @@ import messageSettingLocales from '../../modules/setting/message/locales/en-US';
 import geoIpLocales from '../../modules/setting/geoip/locales/en-US';
 import storageSettingLocales from '../../modules/setting/storage/locales/en-US';
 import userListLocales from '../../modules/account/user-list/locales/en-US';
+import resetPasswordLocales from '../../modules/reset-password/locales/en-US';
 
 export default {
   ...userListLocales,
@@ -38,6 +39,7 @@ export default {
   ...messageSettingLocales,
   ...geoIpLocales,
   ...storageSettingLocales,
+  ...resetPasswordLocales,
   'app.brand': 'BrainID Unified Identity',
   'app.return': 'Back',
   'app.language.switch': 'Switch language',
@@ -123,7 +125,6 @@ export default {
   'pages.login.phone.get-opt-code.success': 'Verification code sent',
   'pages.login.phone.captcha-second-text': 's to resend',
   'pages.login.forgot-password': 'Forgot password',
-  'pages.login.login-with': 'Sign in with',
   'pages.login.forget-password': 'Reset password',
   'pages.login.forget-password.desc':
     'Enter the phone number or email you registered to receive a verification code, and we will reset your password.',

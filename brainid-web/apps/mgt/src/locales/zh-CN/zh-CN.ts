@@ -17,6 +17,7 @@ import messageSettingLocales from '../../modules/setting/message/locales/zh-CN';
 import geoIpLocales from '../../modules/setting/geoip/locales/zh-CN';
 import storageSettingLocales from '../../modules/setting/storage/locales/zh-CN';
 import userListLocales from '../../modules/account/user-list/locales/zh-CN';
+import resetPasswordLocales from '../../modules/reset-password/locales/zh-CN';
 
 export default {
   ...userListLocales,
@@ -38,6 +39,7 @@ export default {
   ...messageSettingLocales,
   ...geoIpLocales,
   ...storageSettingLocales,
+  ...resetPasswordLocales,
   'app.brand': 'BrainID 统一身份',
   'app.return': '返回',
   'app.language.switch': '切换语言',
@@ -123,7 +125,6 @@ export default {
   'pages.login.phone.get-opt-code.success': '获取验证码成功',
   'pages.login.phone.captcha-second-text': '秒后重新获取',
   'pages.login.forgot-password': '忘记密码',
-  'pages.login.login-with': '其他登录方式',
   'pages.login.forget-password': '重置密码',
   'pages.login.forget-password.desc':
     '请输入你注册的手机号/邮箱用于接收验证码，我们将为你重置密码。',

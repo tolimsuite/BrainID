@@ -106,6 +106,7 @@ export const UserSelect = ({
       allowClear
       notFoundContent={fetching ? <Spin size="small" /> : null}
       options={options}
+      value={value}
       onFocus={() => searchUserList()}
       onBlur={() => setData([])}
       {...rest}

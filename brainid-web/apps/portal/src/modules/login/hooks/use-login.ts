@@ -6,12 +6,13 @@ import { useEffect, useState } from 'react';
 
 import { RESULT_STATE, SESSION_STATUS } from '../../../constant';
 import { useLoginRedirect, useRedirectUri } from '../../../hooks';
+import { fetchSessionStatus } from '../../../requests';
 import { emailValidator, openPopup, resolveLoginTarget } from '../../../utils';
+import { RESET_PASSWORD_PATH } from '../../../utils/redirect';
 import type { LoginFormValues, LoginType } from '../model';
 import {
   authService,
   fetchLoginConfig,
-  fetchSessionStatus,
   otpLogin,
   redirectTo,
   redirectToJump
@@ -107,6 +108,11 @@ export function useLogin({ onCodeRejected }: UseLoginOptions): LoginFlow {
         }
       }
       if (result.success) {
+        const status = await fetchSessionStatus().catch(() => undefined);
+        if (status?.status === SESSION_STATUS.REQUIRE_RESET_PASSWORD) {
+          redirectTo(RESET_PASSWORD_PATH);
+          return;
+        }
         redirectToJump();
         return;
       }

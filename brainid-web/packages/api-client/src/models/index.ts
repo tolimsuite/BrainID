@@ -192,6 +192,7 @@ export * from './prepare-change-phone-request';
 export * from './prepare-forget-password-request';
 export * from './public-secret-result';
 export * from './reset-password-param';
+export * from './reset-password-request';
 export * from './search-organization-result';
 export * from './search-organization-tree-result';
 export * from './security-basic-config-result';
