@@ -1,29 +1,20 @@
 import { useTranslation } from '@brainid/site-i18n/react';
-import { FormPhoneAreaCodeSelect } from '@brainid/site-ui';
-import {
-  ModalForm,
-  ProFormDependency,
-  ProFormText,
-  ProFormTextArea
-} from '@ant-design/pro-components';
-import { Form, Spin } from 'antd';
-import { useState } from 'react';
+import { ModalForm, ProFormSelect } from '@ant-design/pro-components';
+import { Form } from 'antd';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import type { ReactElement } from 'react';
 
-import { ParamCheckType } from '@/constant';
-import { phoneIsValidNumber } from '@/utils/validators';
-
 import type { AdministratorCreateValues } from '../../data';
-import { administratorParamCheck } from '../../service';
+import { searchCandidateUsers } from '../../service';
 import { useStyles } from '../../style';
 
 interface CreateAdministratorFormValues {
-  username?: string;
-  password?: string;
-  phoneAreaCode?: string;
-  phone?: string;
-  email?: string;
-  remark?: string;
+  userId?: string;
+}
+
+interface UserOption {
+  label: string;
+  value: string;
 }
 
 export interface CreateAdministratorProps {
@@ -39,23 +30,44 @@ export const CreateAdministrator = ({
 }: CreateAdministratorProps): ReactElement => {
   const t = useTranslation();
   const [form] = Form.useForm<CreateAdministratorFormValues>();
-  const [submitLoading, setSubmitLoading] = useState(false);
+  const [options, setOptions] = useState<UserOption[]>([]);
+  const [fetching, setFetching] = useState(false);
+  const debounceRef = useRef<ReturnType<typeof setTimeout>>(undefined);
   const { styles } = useStyles();
 
-  const validatePhoneOrEmail = (): Promise<void> => {
-    if (form.getFieldValue('phone') || form.getFieldValue('email')) {
-      return Promise.resolve();
+  const loadUsers = useCallback(async (keyword?: string): Promise<void> => {
+    setFetching(true);
+    try {
+      setOptions(await searchCandidateUsers(keyword));
+    } finally {
+      setFetching(false);
     }
-    return Promise.reject(
-      new Error(t('pages.setting.administrator.modal.from.phone_email.required.message'))
-    );
+  }, []);
+
+  useEffect(() => {
+    if (open) {
+      setOptions([]);
+      void loadUsers();
+    }
+    return () => {
+      if (debounceRef.current) {
+        clearTimeout(debounceRef.current);
+      }
+    };
+  }, [open, loadUsers]);
+
+  const handleSearch = (value: string): void => {
+    if (debounceRef.current) {
+      clearTimeout(debounceRef.current);
+    }
+    debounceRef.current = setTimeout(() => void loadUsers(value), 300);
   };
 
   return (
     <ModalForm<CreateAdministratorFormValues>
       open={open}
       title={t('pages.setting.administrator.add_administrator')}
-      width="500px"
+      width="520px"
       layout="horizontal"
       labelAlign="right"
       labelCol={{ span: 4 }}
@@ -66,193 +78,35 @@ export const CreateAdministrator = ({
       modalProps={{
         maskClosable: true,
         destroyOnHidden: true,
-        onCancel: () => {
-          setSubmitLoading(false);
-          onCancel();
-        }
+        onCancel
       }}
       onFinish={async (values) => {
-        setSubmitLoading(true);
-        try {
-          const params: AdministratorCreateValues = {
-            username: values.username as string,
-            password: values.password as string,
-            phone: values.phone ? `${values.phoneAreaCode ?? '+86'}${values.phone}` : undefined,
-            email: values.email,
-            remark: values.remark
-          };
-          const result = await onFinish(params);
-          return Boolean(result);
-        } finally {
-          setSubmitLoading(false);
+        if (!values.userId) {
+          return false;
         }
+        const result = await onFinish({ userId: values.userId });
+        return Boolean(result);
       }}
     >
-      <Spin spinning={submitLoading}>
-        <ProFormText
-          name="username"
-          label={t('pages.setting.administrator.modal.from.username')}
-          placeholder={t('pages.setting.administrator.modal.from.username.placeholder')}
-          rules={[
-            {
-              required: true,
-              message: t('pages.setting.administrator.modal.from.username.rule.0.message')
-            },
-            {
-              pattern: /^[a-zA-Z0-9\-_]{4,}$/,
-              message: t('pages.setting.administrator.modal.from.username.rule.1.message')
-            },
-            {
-              validator: async (_rule, value: string) => {
-                if (!value) {
-                  return;
-                }
-                setSubmitLoading(true);
-                const { success, result } = await administratorParamCheck(
-                  ParamCheckType.USERNAME,
-                  value
-                ).finally(() => {
-                  setSubmitLoading(false);
-                });
-                if (!success) {
-                  throw new Error();
-                }
-                if (!result) {
-                  throw new Error(
-                    t('pages.setting.administrator.modal.from.username.rule.2.message')
-                  );
-                }
-              },
-              validateTrigger: ['onBlur']
-            }
-          ]}
-          extra={t('pages.setting.administrator.modal.from.username.extra')}
-        />
-        <ProFormText.Password
-          name="password"
-          label={t('pages.setting.administrator.modal.from.password')}
-          placeholder={t('pages.setting.administrator.modal.from.password.placeholder')}
-          fieldProps={{ autoComplete: 'new-password' }}
-          rules={[
-            {
-              required: true,
-              message: t('pages.setting.administrator.modal.from.password.rule.0.message')
-            }
-          ]}
-        />
-        <ProFormDependency name={['phoneAreaCode']}>
-          {({ phoneAreaCode }) => (
-            <ProFormText
-              name="phone"
-              label={t('pages.setting.administrator.modal.from.phone')}
-              placeholder={t('pages.setting.administrator.modal.from.phone.placeholder')}
-              validateFirst
-              rules={[
-                {
-                  pattern: /^[0-9]*$/,
-                  message: t('pages.setting.administrator.modal.from.phone.rule.0.message')
-                },
-                {
-                  validator: validatePhoneOrEmail,
-                  validateTrigger: ['onBlur']
-                },
-                {
-                  validator: async (_rule, value: string) => {
-                    if (!value) {
-                      return;
-                    }
-                    setSubmitLoading(true);
-                    const isValidNumber = phoneIsValidNumber(
-                      value,
-                      (phoneAreaCode as string | undefined) ?? '+86'
-                    );
-                    if (!isValidNumber) {
-                      setSubmitLoading(false);
-                      throw new Error(
-                        t('pages.setting.administrator.modal.from.phone.rule.0.message')
-                      );
-                    }
-                    const { success, result } = await administratorParamCheck(
-                      ParamCheckType.PHONE,
-                      `${phoneAreaCode}${value}`
-                    ).finally(() => {
-                      setSubmitLoading(false);
-                    });
-                    if (!success) {
-                      throw new Error();
-                    }
-                    if (!result) {
-                      throw new Error(
-                        t('pages.setting.administrator.modal.from.phone.rule.1.message')
-                      );
-                    }
-                  },
-                  validateTrigger: ['onBlur']
-                }
-              ]}
-              addonWarpStyle={{ flexWrap: 'nowrap' }}
-              addonBefore={
-                <FormPhoneAreaCodeSelect
-                  name="phoneAreaCode"
-                  showSearch
-                  noStyle
-                  allowClear={false}
-                  style={{ maxWidth: '200px' }}
-                  fieldProps={{ placement: 'bottomLeft' }}
-                />
-              }
-              fieldProps={{ autoComplete: 'off' }}
-              extra={t('pages.setting.administrator.modal.from.phone.extra')}
-            />
-          )}
-        </ProFormDependency>
-        <ProFormText
-          name="email"
-          label={t('pages.setting.administrator.modal.from.email')}
-          placeholder={t('pages.setting.administrator.modal.from.email.placeholder')}
-          validateFirst
-          rules={[
-            {
-              validator: validatePhoneOrEmail,
-              validateTrigger: ['onBlur']
-            },
-            {
-              type: 'email',
-              message: t('pages.setting.administrator.modal.from.email.rule.0.message')
-            },
-            {
-              validator: async (_rule, value: string) => {
-                if (!value) {
-                  return;
-                }
-                setSubmitLoading(true);
-                const { success, result } = await administratorParamCheck(
-                  ParamCheckType.EMAIL,
-                  value
-                ).finally(() => {
-                  setSubmitLoading(false);
-                });
-                if (!success) {
-                  throw new Error();
-                }
-                if (!result) {
-                  throw new Error(
-                    t('pages.setting.administrator.modal.from.email.rule.1.message')
-                  );
-                }
-              },
-              validateTrigger: ['onBlur']
-            }
-          ]}
-          extra={t('pages.setting.administrator.modal.from.email.extra')}
-        />
-        <ProFormTextArea
-          name="remark"
-          fieldProps={{ rows: 2 }}
-          placeholder={t('pages.setting.administrator.modal.from.remark.placeholder')}
-          label={t('pages.setting.administrator.modal.from.remark')}
-        />
-      </Spin>
+      <ProFormSelect
+        name="userId"
+        label={t('pages.setting.administrator.modal.from.user')}
+        placeholder={t('pages.setting.administrator.modal.from.user.placeholder')}
+        options={options}
+        rules={[
+          {
+            required: true,
+            message: t('pages.setting.administrator.modal.from.user.rule.0.message')
+          }
+        ]}
+        fieldProps={{
+          showSearch: true,
+          filterOption: false,
+          allowClear: true,
+          loading: fetching,
+          onSearch: handleSearch
+        }}
+      />
     </ModalForm>
   );
 };

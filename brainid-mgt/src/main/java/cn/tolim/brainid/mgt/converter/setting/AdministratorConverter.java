@@ -105,32 +105,6 @@ public class AdministratorConverter {
     return result;
   }
 
-  public UserEntity administratorCreateParamConvertToEntity(AdministratorCreateParam param) {
-    if (param == null) {
-      return null;
-    }
-    UserEntity entity = new UserEntity();
-    entity.setRemark(param.getRemark());
-    entity.setUsername(param.getUsername());
-    entity.setUserType(UserType.ADMIN);
-    entity.setDataOrigin(DataOrigin.INPUT.getType());
-    if (StringUtils.isNotEmpty(param.getEmail())) {
-      entity.setEmail(param.getEmail());
-      entity.setEmailVerified(Boolean.TRUE);
-    }
-    if (StringUtils.isNotEmpty(param.getPhone())) {
-      entity.setPhone(getPhoneNumber(param.getPhone()));
-      entity.setPhoneVerified(Boolean.TRUE);
-      entity.setPhoneAreaCode(getPhoneAreaCode(param.getPhone()));
-    }
-    entity.setStatus(UserStatus.ENABLED);
-    entity.setAuthTotal(0L);
-    entity.setLastUpdatePasswordTime(LocalDateTime.now());
-    entity.setPassword(
-        ApplicationContextHelp.getBean(PasswordEncoder.class).encode(param.getPassword()));
-    return entity;
-  }
-
   public UserEntity administratorUpdateParamConvertToEntity(
       AdministratorUpdateParam param, UserEntity target) {
     if (param == null) {

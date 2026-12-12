@@ -13,6 +13,7 @@ import java.sql.Date;
 import java.sql.PreparedStatement;
 import java.sql.SQLException;
 import java.sql.Timestamp;
+import cn.tolim.brainid.support.security.userdetails.UserType;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
@@ -87,6 +88,10 @@ public class UserRepositoryCustomizedImpl implements UserRepositoryCustomized {
       whereSql.append(" AND usr.dataOrigin = :dataOrigin");
       args.put("dataOrigin", query.getDataOrigin());
     }
+
+    whereSql.append(" AND usr.userType <> :excludedUserType");
+    args.put("excludedUserType", UserType.ADMIN);
+
     TypedQuery<UserPO> listQuery =
         buildUserListQuery(listSql + whereSql + " GROUP BY usr.id ", args, pageable);
     TypedQuery<Long> countQuery = buildCountQuery(countSql + whereSql, args);

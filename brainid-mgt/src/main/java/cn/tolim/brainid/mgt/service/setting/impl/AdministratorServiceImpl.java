@@ -66,33 +66,19 @@ public class AdministratorServiceImpl implements AdministratorService {
   @Override
   @Transactional(rollbackFor = Exception.class)
   public Boolean createAdministrator(AdministratorCreateParam param) {
+    UserEntity entity =
+        userRepository
+            .findById(param.getUserId())
+            .filter(
+                user ->
+                    Objects.isNull(user.getUserType())
+                        || UserType.USER.equals(user.getUserType()))
+            .orElseThrow(
+                () ->
+                    new BrainIdException(
+                        Messages.get("error.mgt.administrator.user_not_found")));
 
-    if (StringUtils.isBlank(param.getPhone()) && StringUtils.isBlank(param.getEmail())) {
-      throw new BrainIdException(
-          Messages.get("error.mgt.account.phone_or_email_required"),
-          org.springframework.http.HttpStatus.BAD_REQUEST);
-    }
-
-    if (StringUtils.isNotEmpty(param.getPhone())) {
-      if (!PhoneUtils.isPhoneValidate(param.getPhone())) {
-        throw new InfoValidityFailException(
-            Messages.get("error.mgt.account.invalid_phone_format"));
-      }
-      if (!administratorParamCheck(CheckValidityType.PHONE, param.getPhone(), null)) {
-        throw new InfoValidityFailException(Messages.get("error.mgt.account.phone_exists"));
-      }
-    }
-
-    if (StringUtils.isNotEmpty(param.getEmail())
-        && !administratorParamCheck(CheckValidityType.EMAIL, param.getEmail(), null)) {
-      throw new InfoValidityFailException(Messages.get("error.mgt.account.email_exists"));
-    }
-
-    if (!administratorParamCheck(CheckValidityType.USERNAME, param.getUsername(), null)) {
-      throw new InfoValidityFailException(Messages.get("error.mgt.account.username_exists"));
-    }
-
-    UserEntity entity = administratorConverter.administratorCreateParamConvertToEntity(param);
+    entity.setUserType(UserType.ADMIN);
     userRepository.save(entity);
     AuditContext.setTarget(
         Target.builder()
@@ -101,6 +87,7 @@ public class AdministratorServiceImpl implements AdministratorService {
             .type(TargetType.ADMINISTRATOR)
             .typeName(TargetType.ADMINISTRATOR.getDesc())
             .build());
+    removeSession(entity.getUsername());
     return true;
   }
 

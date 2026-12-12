@@ -11,11 +11,7 @@ export interface AdministratorListQuery {
 }
 
 export interface AdministratorCreateValues {
-  username: string;
-  password: string;
-  phone?: string;
-  email?: string;
-  remark?: string;
+  userId: string;
 }
 
 export interface AdministratorUpdateValues {

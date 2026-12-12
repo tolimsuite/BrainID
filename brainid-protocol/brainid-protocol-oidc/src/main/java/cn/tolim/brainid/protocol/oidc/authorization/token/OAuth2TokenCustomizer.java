@@ -6,6 +6,7 @@ import static org.springframework.security.oauth2.core.oidc.OidcScopes.*;
 import cn.tolim.brainid.communal.entity.account.UserEntity;
 import cn.tolim.brainid.communal.repository.account.UserRepository;
 import cn.tolim.brainid.support.security.userdetails.UserDetails;
+import cn.tolim.brainid.support.security.userdetails.UserType;
 import cn.tolim.brainid.support.util.BeanUtils;
 import java.security.Principal;
 import java.util.*;
@@ -22,15 +23,23 @@ public class OAuth2TokenCustomizer
     implements org.springframework.security.oauth2.server.authorization.token.OAuth2TokenCustomizer<
         JwtEncodingContext> {
 
+  private static final String USER_TYPE_CLAIM = "user_type";
+
   @Override
   public void customize(JwtEncodingContext context) {
+    Authentication authentication = resolveAuthentication(context);
+    if (!Objects.isNull(authentication)
+        && authentication.getPrincipal() instanceof UserDetails principal) {
+      String userType =
+          Objects.isNull(principal.getUserType())
+              ? UserType.USER.getType()
+              : principal.getUserType().getType();
+      context.getClaims().claims(claims -> claims.put(USER_TYPE_CLAIM, userType));
+    }
 
     Set<String> authorizedScopes = context.getAuthorizedScopes();
     if (context.getTokenType().getValue().equals(OidcParameterNames.ID_TOKEN)) {
-      OAuth2Authorization authorization = context.getAuthorization();
-      if (!Objects.isNull(authorization)) {
-        Authentication authentication = authorization.getAttribute(Principal.class.getName());
-        if (!Objects.isNull(authentication)) {
+      if (!Objects.isNull(authentication)) {
 
           if (!Objects.isNull(userRepository)) {
             UserDetails principal = (UserDetails) authentication.getPrincipal();
@@ -69,9 +78,19 @@ public class OAuth2TokenCustomizer
                 .getClaims()
                 .claims(claims -> claims.putAll(userInfoBuilder.build().getClaims()));
           }
-        }
       }
     }
+  }
+
+  private static Authentication resolveAuthentication(JwtEncodingContext context) {
+    OAuth2Authorization authorization = context.getAuthorization();
+    if (!Objects.isNull(authorization)) {
+      Authentication authentication = authorization.getAttribute(Principal.class.getName());
+      if (!Objects.isNull(authentication)) {
+        return authentication;
+      }
+    }
+    return context.getPrincipal();
   }
 
   private UserRepository userRepository;
