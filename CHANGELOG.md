@@ -6,6 +6,14 @@ All notable changes to BrainID are documented here.
 
 No changes yet.
 
+## [0.1.0-alpha.3] - 2026-12-12
+
+### Fixed
+
+- The bundled nginx no longer forwards `X-Forwarded-Port`; behind an external TLS proxy that
+  port was the container-local `8080`, so applications built `redirect_uri` values like
+  `https://portal.example:8080/...` that fail the auth service's OIDC redirect validation.
+
 ## [0.1.0-alpha.2] - 2026-12-12
 
 ### Fixed

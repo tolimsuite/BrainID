@@ -3,7 +3,7 @@
   "info" : {
     "title" : "BrainID",
     "description" : "BrainID identity and authorization API",
-    "version" : "0.1.0-alpha.2"
+    "version" : "0.1.0-alpha.3"
   },
   "servers" : [
     {
@@ -122,7 +122,7 @@
     }
   ],
   "paths" : {
-    "/apis/brainid.tolim.cn/0.1.0-alpha.2/account/app/account/create" : {
+    "/apis/brainid.tolim.cn/0.1.0-alpha.3/account/app/account/create" : {
       "post" : {
         "operationId" : "openapiAppAccountCreateAppAccount",
         "requestBody" : {
@@ -158,7 +158,7 @@
         ]
       }
     },
-    "/apis/brainid.tolim.cn/0.1.0-alpha.2/account/app/account/delete/{id}" : {
+    "/apis/brainid.tolim.cn/0.1.0-alpha.3/account/app/account/delete/{id}" : {
       "delete" : {
         "operationId" : "openapiAppAccountDeleteAppAccount",
         "parameters" : [
@@ -194,7 +194,7 @@
         ]
       }
     },
-    "/apis/brainid.tolim.cn/0.1.0-alpha.2/account/app/account/list" : {
+    "/apis/brainid.tolim.cn/0.1.0-alpha.3/account/app/account/list" : {
       "get" : {
         "operationId" : "openapiAppAccountGetAppAccountList",
         "parameters" : [
@@ -315,7 +315,7 @@
         ]
       }
     },
-    "/apis/brainid.tolim.cn/0.1.0-alpha.2/account/bound_idp" : {
+    "/apis/brainid.tolim.cn/0.1.0-alpha.3/account/bound_idp" : {
       "get" : {
         "operationId" : "portalAccountGetBoundIdpList",
         "responses" : {
@@ -336,7 +336,7 @@
         ]
       }
     },
-    "/apis/brainid.tolim.cn/0.1.0-alpha.2/account/change_email" : {
+    "/apis/brainid.tolim.cn/0.1.0-alpha.3/account/change_email" : {
       "put" : {
         "operationId" : "portalAccountChangeEmail",
         "requestBody" : {
@@ -367,7 +367,7 @@
         ]
       }
     },
-    "/apis/brainid.tolim.cn/0.1.0-alpha.2/account/change_info" : {
+    "/apis/brainid.tolim.cn/0.1.0-alpha.3/account/change_info" : {
       "put" : {
         "operationId" : "portalAccountChangeInfo",
         "requestBody" : {
@@ -398,7 +398,7 @@
         ]
       }
     },
-    "/apis/brainid.tolim.cn/0.1.0-alpha.2/account/change_password" : {
+    "/apis/brainid.tolim.cn/0.1.0-alpha.3/account/change_password" : {
       "put" : {
         "operationId" : "portalAccountChangePassword",
         "requestBody" : {
@@ -429,7 +429,7 @@
         ]
       }
     },
-    "/apis/brainid.tolim.cn/0.1.0-alpha.2/account/change_phone" : {
+    "/apis/brainid.tolim.cn/0.1.0-alpha.3/account/change_phone" : {
       "put" : {
         "operationId" : "portalAccountChangePhone",
         "requestBody" : {
@@ -460,7 +460,7 @@
         ]
       }
     },
-    "/apis/brainid.tolim.cn/0.1.0-alpha.2/account/forget_password" : {
+    "/apis/brainid.tolim.cn/0.1.0-alpha.3/account/forget_password" : {
       "put" : {
         "operationId" : "authPasswordResetForgetPassword",
         "requestBody" : {
@@ -491,7 +491,7 @@
         ]
       }
     },
-    "/apis/brainid.tolim.cn/0.1.0-alpha.2/account/forget_password_code" : {
+    "/apis/brainid.tolim.cn/0.1.0-alpha.3/account/forget_password_code" : {
       "get" : {
         "operationId" : "authPasswordResetForgetPasswordCode",
         "parameters" : [
@@ -523,7 +523,7 @@
         ]
       }
     },
-    "/apis/brainid.tolim.cn/0.1.0-alpha.2/account/organization/create" : {
+    "/apis/brainid.tolim.cn/0.1.0-alpha.3/account/organization/create" : {
       "post" : {
         "operationId" : "openapiOrganizationCreateOrganization",
         "requestBody" : {
@@ -559,7 +559,7 @@
         ]
       }
     },
-    "/apis/brainid.tolim.cn/0.1.0-alpha.2/account/organization/delete/{id}" : {
+    "/apis/brainid.tolim.cn/0.1.0-alpha.3/account/organization/delete/{id}" : {
       "delete" : {
         "operationId" : "openapiOrganizationDeleteOrganization",
         "parameters" : [
@@ -595,7 +595,7 @@
         ]
       }
     },
-    "/apis/brainid.tolim.cn/0.1.0-alpha.2/account/organization/disable/{id}" : {
+    "/apis/brainid.tolim.cn/0.1.0-alpha.3/account/organization/disable/{id}" : {
       "put" : {
         "operationId" : "openapiOrganizationDisableOrganization",
         "parameters" : [
@@ -631,7 +631,7 @@
         ]
       }
     },
-    "/apis/brainid.tolim.cn/0.1.0-alpha.2/account/organization/enable/{id}" : {
+    "/apis/brainid.tolim.cn/0.1.0-alpha.3/account/organization/enable/{id}" : {
       "put" : {
         "operationId" : "openapiOrganizationEnableOrganization",
         "parameters" : [
@@ -667,7 +667,7 @@
         ]
       }
     },
-    "/apis/brainid.tolim.cn/0.1.0-alpha.2/account/organization/update" : {
+    "/apis/brainid.tolim.cn/0.1.0-alpha.3/account/organization/update" : {
       "put" : {
         "operationId" : "openapiOrganizationUpdateOrganization",
         "requestBody" : {
@@ -703,7 +703,7 @@
         ]
       }
     },
-    "/apis/brainid.tolim.cn/0.1.0-alpha.2/account/organization/{externalId}/id" : {
+    "/apis/brainid.tolim.cn/0.1.0-alpha.3/account/organization/{externalId}/id" : {
       "get" : {
         "operationId" : "openapiOrganizationGetOrganizationIdByExternalId",
         "parameters" : [
@@ -739,7 +739,7 @@
         ]
       }
     },
-    "/apis/brainid.tolim.cn/0.1.0-alpha.2/account/organization/{id}" : {
+    "/apis/brainid.tolim.cn/0.1.0-alpha.3/account/organization/{id}" : {
       "get" : {
         "operationId" : "openapiOrganizationGetOrganization",
         "parameters" : [
@@ -775,7 +775,7 @@
         ]
       }
     },
-    "/apis/brainid.tolim.cn/0.1.0-alpha.2/account/organization/{parentId}/lst" : {
+    "/apis/brainid.tolim.cn/0.1.0-alpha.3/account/organization/{parentId}/lst" : {
       "get" : {
         "operationId" : "openapiOrganizationGetChildOrganization",
         "parameters" : [
@@ -811,7 +811,7 @@
         ]
       }
     },
-    "/apis/brainid.tolim.cn/0.1.0-alpha.2/account/prepare_change_email" : {
+    "/apis/brainid.tolim.cn/0.1.0-alpha.3/account/prepare_change_email" : {
       "post" : {
         "operationId" : "portalAccountPrepareChangeEmail",
         "requestBody" : {
@@ -842,7 +842,7 @@
         ]
       }
     },
-    "/apis/brainid.tolim.cn/0.1.0-alpha.2/account/prepare_change_password" : {
+    "/apis/brainid.tolim.cn/0.1.0-alpha.3/account/prepare_change_password" : {
       "post" : {
         "operationId" : "portalAccountPrepareChangePassword",
         "requestBody" : {
@@ -873,7 +873,7 @@
         ]
       }
     },
-    "/apis/brainid.tolim.cn/0.1.0-alpha.2/account/prepare_change_phone" : {
+    "/apis/brainid.tolim.cn/0.1.0-alpha.3/account/prepare_change_phone" : {
       "post" : {
         "operationId" : "portalAccountPrepareChangePhone",
         "requestBody" : {
@@ -904,7 +904,7 @@
         ]
       }
     },
-    "/apis/brainid.tolim.cn/0.1.0-alpha.2/account/prepare_forget_password" : {
+    "/apis/brainid.tolim.cn/0.1.0-alpha.3/account/prepare_forget_password" : {
       "post" : {
         "operationId" : "authPasswordResetPrepareForgetPassword",
         "requestBody" : {
@@ -935,7 +935,7 @@
         ]
       }
     },
-    "/apis/brainid.tolim.cn/0.1.0-alpha.2/account/reset_password" : {
+    "/apis/brainid.tolim.cn/0.1.0-alpha.3/account/reset_password" : {
       "put" : {
         "operationId" : "portalAccountResetPassword",
         "requestBody" : {
@@ -966,7 +966,7 @@
         ]
       }
     },
-    "/apis/brainid.tolim.cn/0.1.0-alpha.2/account/unbind_idp/{id}" : {
+    "/apis/brainid.tolim.cn/0.1.0-alpha.3/account/unbind_idp/{id}" : {
       "delete" : {
         "operationId" : "portalAccountUnbindIdp",
         "parameters" : [
@@ -998,7 +998,7 @@
         ]
       }
     },
-    "/apis/brainid.tolim.cn/0.1.0-alpha.2/account/user/create" : {
+    "/apis/brainid.tolim.cn/0.1.0-alpha.3/account/user/create" : {
       "post" : {
         "operationId" : "openapiUserCreateUser",
         "requestBody" : {
@@ -1034,7 +1034,7 @@
         ]
       }
     },
-    "/apis/brainid.tolim.cn/0.1.0-alpha.2/account/user/delete/{id}" : {
+    "/apis/brainid.tolim.cn/0.1.0-alpha.3/account/user/delete/{id}" : {
       "delete" : {
         "operationId" : "openapiUserDeleteUser",
         "parameters" : [
@@ -1070,7 +1070,7 @@
         ]
       }
     },
-    "/apis/brainid.tolim.cn/0.1.0-alpha.2/account/user/disable/{id}" : {
+    "/apis/brainid.tolim.cn/0.1.0-alpha.3/account/user/disable/{id}" : {
       "put" : {
         "operationId" : "openapiUserDisableUser",
         "parameters" : [
@@ -1106,7 +1106,7 @@
         ]
       }
     },
-    "/apis/brainid.tolim.cn/0.1.0-alpha.2/account/user/enable/{id}" : {
+    "/apis/brainid.tolim.cn/0.1.0-alpha.3/account/user/enable/{id}" : {
       "put" : {
         "operationId" : "openapiUserEnableUser",
         "parameters" : [
@@ -1142,7 +1142,7 @@
         ]
       }
     },
-    "/apis/brainid.tolim.cn/0.1.0-alpha.2/account/user/list" : {
+    "/apis/brainid.tolim.cn/0.1.0-alpha.3/account/user/list" : {
       "get" : {
         "operationId" : "openapiUserGetUserList",
         "parameters" : [
@@ -1297,7 +1297,7 @@
         ]
       }
     },
-    "/apis/brainid.tolim.cn/0.1.0-alpha.2/account/user/update" : {
+    "/apis/brainid.tolim.cn/0.1.0-alpha.3/account/user/update" : {
       "put" : {
         "operationId" : "openapiUserUpdateUser",
         "requestBody" : {
@@ -1333,7 +1333,7 @@
         ]
       }
     },
-    "/apis/brainid.tolim.cn/0.1.0-alpha.2/account/user/user_id" : {
+    "/apis/brainid.tolim.cn/0.1.0-alpha.3/account/user/user_id" : {
       "get" : {
         "description" : "Exactly one parameter is required",
         "operationId" : "openapiUserGetUserIdByParams",
@@ -1394,7 +1394,7 @@
         ]
       }
     },
-    "/apis/brainid.tolim.cn/0.1.0-alpha.2/account/user/{id}" : {
+    "/apis/brainid.tolim.cn/0.1.0-alpha.3/account/user/{id}" : {
       "get" : {
         "operationId" : "openapiUserGetUser",
         "parameters" : [
@@ -1430,7 +1430,7 @@
         ]
       }
     },
-    "/apis/brainid.tolim.cn/0.1.0-alpha.2/analysis/app/visit_rank" : {
+    "/apis/brainid.tolim.cn/0.1.0-alpha.3/analysis/app/visit_rank" : {
       "get" : {
         "operationId" : "mgtAnalysisAppVisitRank",
         "parameters" : [
@@ -1461,7 +1461,7 @@
         ]
       }
     },
-    "/apis/brainid.tolim.cn/0.1.0-alpha.2/analysis/authn/hot_provider" : {
+    "/apis/brainid.tolim.cn/0.1.0-alpha.3/analysis/authn/hot_provider" : {
       "get" : {
         "operationId" : "mgtAnalysisAuthnHotProvider",
         "parameters" : [
@@ -1492,7 +1492,7 @@
         ]
       }
     },
-    "/apis/brainid.tolim.cn/0.1.0-alpha.2/analysis/authn/quantity" : {
+    "/apis/brainid.tolim.cn/0.1.0-alpha.3/analysis/authn/quantity" : {
       "get" : {
         "operationId" : "mgtAnalysisAuthnQuantity",
         "parameters" : [
@@ -1523,7 +1523,7 @@
         ]
       }
     },
-    "/apis/brainid.tolim.cn/0.1.0-alpha.2/analysis/authn/zone" : {
+    "/apis/brainid.tolim.cn/0.1.0-alpha.3/analysis/authn/zone" : {
       "get" : {
         "operationId" : "mgtAnalysisAuthnZone",
         "parameters" : [
@@ -1554,7 +1554,7 @@
         ]
       }
     },
-    "/apis/brainid.tolim.cn/0.1.0-alpha.2/analysis/overview" : {
+    "/apis/brainid.tolim.cn/0.1.0-alpha.3/analysis/overview" : {
       "get" : {
         "operationId" : "mgtAnalysisOverview",
         "responses" : {
@@ -1575,7 +1575,7 @@
         ]
       }
     },
-    "/apis/brainid.tolim.cn/0.1.0-alpha.2/app/access_policy/create" : {
+    "/apis/brainid.tolim.cn/0.1.0-alpha.3/app/access_policy/create" : {
       "post" : {
         "operationId" : "mgtAppAccessPolicyCreateAppAccessPolicy",
         "requestBody" : {
@@ -1606,7 +1606,7 @@
         ]
       }
     },
-    "/apis/brainid.tolim.cn/0.1.0-alpha.2/app/access_policy/delete/{id}" : {
+    "/apis/brainid.tolim.cn/0.1.0-alpha.3/app/access_policy/delete/{id}" : {
       "delete" : {
         "operationId" : "mgtAppAccessPolicyDeleteAppAccessPolicy",
         "parameters" : [
@@ -1637,7 +1637,7 @@
         ]
       }
     },
-    "/apis/brainid.tolim.cn/0.1.0-alpha.2/app/access_policy/disable/{id}" : {
+    "/apis/brainid.tolim.cn/0.1.0-alpha.3/app/access_policy/disable/{id}" : {
       "put" : {
         "operationId" : "mgtAppAccessPolicyDisableAppAccessPolicy",
         "parameters" : [
@@ -1668,7 +1668,7 @@
         ]
       }
     },
-    "/apis/brainid.tolim.cn/0.1.0-alpha.2/app/access_policy/enable/{id}" : {
+    "/apis/brainid.tolim.cn/0.1.0-alpha.3/app/access_policy/enable/{id}" : {
       "put" : {
         "operationId" : "mgtAppAccessPolicyEnableAppAccessPolicy",
         "parameters" : [
@@ -1699,7 +1699,7 @@
         ]
       }
     },
-    "/apis/brainid.tolim.cn/0.1.0-alpha.2/app/access_policy/list" : {
+    "/apis/brainid.tolim.cn/0.1.0-alpha.3/app/access_policy/list" : {
       "get" : {
         "operationId" : "mgtAppAccessPolicyGetAppAccessPolicyList",
         "parameters" : [
@@ -1822,7 +1822,7 @@
         ]
       }
     },
-    "/apis/brainid.tolim.cn/0.1.0-alpha.2/app/account/activate_default/{id}" : {
+    "/apis/brainid.tolim.cn/0.1.0-alpha.3/app/account/activate_default/{id}" : {
       "put" : {
         "operationId" : "portalAppAccountUpdateAppAccountSetDefault",
         "parameters" : [
@@ -1853,7 +1853,7 @@
         ]
       }
     },
-    "/apis/brainid.tolim.cn/0.1.0-alpha.2/app/account/create" : {
+    "/apis/brainid.tolim.cn/0.1.0-alpha.3/app/account/create" : {
       "post" : {
         "operationId" : "portalAppAccountCreateAppAccount",
         "requestBody" : {
@@ -1884,7 +1884,7 @@
         ]
       }
     },
-    "/apis/brainid.tolim.cn/0.1.0-alpha.2/app/account/deactivate_default/{id}" : {
+    "/apis/brainid.tolim.cn/0.1.0-alpha.3/app/account/deactivate_default/{id}" : {
       "put" : {
         "operationId" : "portalAppAccountUpdateAppAccountUnsetDefault",
         "parameters" : [
@@ -1915,7 +1915,7 @@
         ]
       }
     },
-    "/apis/brainid.tolim.cn/0.1.0-alpha.2/app/account/delete/{id}" : {
+    "/apis/brainid.tolim.cn/0.1.0-alpha.3/app/account/delete/{id}" : {
       "delete" : {
         "operationId" : "portalAppAccountDeleteAppAccount",
         "parameters" : [
@@ -1946,7 +1946,7 @@
         ]
       }
     },
-    "/apis/brainid.tolim.cn/0.1.0-alpha.2/app/account/list" : {
+    "/apis/brainid.tolim.cn/0.1.0-alpha.3/app/account/list" : {
       "get" : {
         "operationId" : "mgtAppAccountGetAppAccountList",
         "parameters" : [
@@ -2062,7 +2062,7 @@
         ]
       }
     },
-    "/apis/brainid.tolim.cn/0.1.0-alpha.2/app/account/{appId}" : {
+    "/apis/brainid.tolim.cn/0.1.0-alpha.3/app/account/{appId}" : {
       "get" : {
         "operationId" : "portalAppAccountGetAppAccountList",
         "parameters" : [
@@ -2093,7 +2093,7 @@
         ]
       }
     },
-    "/apis/brainid.tolim.cn/0.1.0-alpha.2/app/cert/list" : {
+    "/apis/brainid.tolim.cn/0.1.0-alpha.3/app/cert/list" : {
       "get" : {
         "operationId" : "mgtAppCertGetAppCertListResult",
         "parameters" : [
@@ -2139,7 +2139,7 @@
         ]
       }
     },
-    "/apis/brainid.tolim.cn/0.1.0-alpha.2/app/count" : {
+    "/apis/brainid.tolim.cn/0.1.0-alpha.3/app/count" : {
       "get" : {
         "operationId" : "portalAppGetAppCount",
         "parameters" : [
@@ -2170,7 +2170,7 @@
         ]
       }
     },
-    "/apis/brainid.tolim.cn/0.1.0-alpha.2/app/create" : {
+    "/apis/brainid.tolim.cn/0.1.0-alpha.3/app/create" : {
       "post" : {
         "operationId" : "mgtAppCreateApp",
         "requestBody" : {
@@ -2201,7 +2201,7 @@
         ]
       }
     },
-    "/apis/brainid.tolim.cn/0.1.0-alpha.2/app/delete/{id}" : {
+    "/apis/brainid.tolim.cn/0.1.0-alpha.3/app/delete/{id}" : {
       "delete" : {
         "operationId" : "mgtAppDeleteApp",
         "parameters" : [
@@ -2232,7 +2232,7 @@
         ]
       }
     },
-    "/apis/brainid.tolim.cn/0.1.0-alpha.2/app/disable/{id}" : {
+    "/apis/brainid.tolim.cn/0.1.0-alpha.3/app/disable/{id}" : {
       "put" : {
         "operationId" : "mgtAppDisableIdentitySource",
         "parameters" : [
@@ -2263,7 +2263,7 @@
         ]
       }
     },
-    "/apis/brainid.tolim.cn/0.1.0-alpha.2/app/enable/{id}" : {
+    "/apis/brainid.tolim.cn/0.1.0-alpha.3/app/enable/{id}" : {
       "put" : {
         "operationId" : "mgtAppEnableIdentitySource",
         "parameters" : [
@@ -2294,7 +2294,7 @@
         ]
       }
     },
-    "/apis/brainid.tolim.cn/0.1.0-alpha.2/app/get/config/{appId}" : {
+    "/apis/brainid.tolim.cn/0.1.0-alpha.3/app/get/config/{appId}" : {
       "get" : {
         "operationId" : "mgtAppGetAppConfig",
         "parameters" : [
@@ -2325,7 +2325,7 @@
         ]
       }
     },
-    "/apis/brainid.tolim.cn/0.1.0-alpha.2/app/get/{id}" : {
+    "/apis/brainid.tolim.cn/0.1.0-alpha.3/app/get/{id}" : {
       "get" : {
         "operationId" : "mgtAppGetApp",
         "parameters" : [
@@ -2356,7 +2356,7 @@
         ]
       }
     },
-    "/apis/brainid.tolim.cn/0.1.0-alpha.2/app/group/create" : {
+    "/apis/brainid.tolim.cn/0.1.0-alpha.3/app/group/create" : {
       "post" : {
         "operationId" : "mgtAppGroupCreateAppGroup",
         "requestBody" : {
@@ -2387,7 +2387,7 @@
         ]
       }
     },
-    "/apis/brainid.tolim.cn/0.1.0-alpha.2/app/group/delete/{id}" : {
+    "/apis/brainid.tolim.cn/0.1.0-alpha.3/app/group/delete/{id}" : {
       "delete" : {
         "operationId" : "mgtAppGroupDeleteAppGroup",
         "parameters" : [
@@ -2418,7 +2418,7 @@
         ]
       }
     },
-    "/apis/brainid.tolim.cn/0.1.0-alpha.2/app/group/get/{id}" : {
+    "/apis/brainid.tolim.cn/0.1.0-alpha.3/app/group/get/{id}" : {
       "get" : {
         "operationId" : "mgtAppGroupGetAppGroup",
         "parameters" : [
@@ -2449,7 +2449,7 @@
         ]
       }
     },
-    "/apis/brainid.tolim.cn/0.1.0-alpha.2/app/group/list" : {
+    "/apis/brainid.tolim.cn/0.1.0-alpha.3/app/group/list" : {
       "get" : {
         "operationId" : "mgtAppGroupGetAppGroupList",
         "parameters" : [
@@ -2560,7 +2560,7 @@
         ]
       }
     },
-    "/apis/brainid.tolim.cn/0.1.0-alpha.2/app/group/remove_association/{id}" : {
+    "/apis/brainid.tolim.cn/0.1.0-alpha.3/app/group/remove_association/{id}" : {
       "delete" : {
         "operationId" : "mgtAppGroupRemoveAssociation",
         "parameters" : [
@@ -2603,7 +2603,7 @@
         ]
       }
     },
-    "/apis/brainid.tolim.cn/0.1.0-alpha.2/app/group/update" : {
+    "/apis/brainid.tolim.cn/0.1.0-alpha.3/app/group/update" : {
       "put" : {
         "operationId" : "mgtAppGroupUpdateAppGroup",
         "requestBody" : {
@@ -2634,7 +2634,7 @@
         ]
       }
     },
-    "/apis/brainid.tolim.cn/0.1.0-alpha.2/app/group/{id}/app_list" : {
+    "/apis/brainid.tolim.cn/0.1.0-alpha.3/app/group/{id}/app_list" : {
       "get" : {
         "operationId" : "mgtAppGroupGetAppGroupAssociationList",
         "parameters" : [
@@ -2722,7 +2722,7 @@
         ]
       }
     },
-    "/apis/brainid.tolim.cn/0.1.0-alpha.2/app/group_list" : {
+    "/apis/brainid.tolim.cn/0.1.0-alpha.3/app/group_list" : {
       "get" : {
         "operationId" : "portalAppGetAppGroupList",
         "parameters" : [
@@ -2785,7 +2785,7 @@
         ]
       }
     },
-    "/apis/brainid.tolim.cn/0.1.0-alpha.2/app/list" : {
+    "/apis/brainid.tolim.cn/0.1.0-alpha.3/app/list" : {
       "get" : {
         "operationId" : "portalAppGetAppList",
         "parameters" : [
@@ -2874,7 +2874,7 @@
         ]
       }
     },
-    "/apis/brainid.tolim.cn/0.1.0-alpha.2/app/save/config" : {
+    "/apis/brainid.tolim.cn/0.1.0-alpha.3/app/save/config" : {
       "put" : {
         "operationId" : "mgtAppSaveAppConfig",
         "requestBody" : {
@@ -2905,7 +2905,7 @@
         ]
       }
     },
-    "/apis/brainid.tolim.cn/0.1.0-alpha.2/app/template/form_schema" : {
+    "/apis/brainid.tolim.cn/0.1.0-alpha.3/app/template/form_schema" : {
       "get" : {
         "operationId" : "mgtAppTemplateGetAppTemplateFormSchema",
         "parameters" : [
@@ -2938,7 +2938,7 @@
         ]
       }
     },
-    "/apis/brainid.tolim.cn/0.1.0-alpha.2/app/template/list" : {
+    "/apis/brainid.tolim.cn/0.1.0-alpha.3/app/template/list" : {
       "get" : {
         "operationId" : "mgtAppTemplateGetAppTemplateList",
         "parameters" : [
@@ -2969,7 +2969,7 @@
         ]
       }
     },
-    "/apis/brainid.tolim.cn/0.1.0-alpha.2/app/update" : {
+    "/apis/brainid.tolim.cn/0.1.0-alpha.3/app/update" : {
       "put" : {
         "operationId" : "mgtAppUpdateApp",
         "requestBody" : {
@@ -3000,7 +3000,7 @@
         ]
       }
     },
-    "/apis/brainid.tolim.cn/0.1.0-alpha.2/audit/list" : {
+    "/apis/brainid.tolim.cn/0.1.0-alpha.3/audit/list" : {
       "get" : {
         "description" : "Query audit list",
         "operationId" : "auditAuditGetAuditList",
@@ -3244,7 +3244,7 @@
         ]
       }
     },
-    "/apis/brainid.tolim.cn/0.1.0-alpha.2/audit/types/{user_type}" : {
+    "/apis/brainid.tolim.cn/0.1.0-alpha.3/audit/types/{user_type}" : {
       "get" : {
         "description" : "Get audit types",
         "operationId" : "auditAuditGetAuditDict",
@@ -3275,7 +3275,7 @@
         ]
       }
     },
-    "/apis/brainid.tolim.cn/0.1.0-alpha.2/auth/access_token" : {
+    "/apis/brainid.tolim.cn/0.1.0-alpha.3/auth/access_token" : {
       "post" : {
         "operationId" : "openapiAuthorizationGetAccessToken",
         "requestBody" : {
@@ -3305,7 +3305,7 @@
         ]
       }
     },
-    "/apis/brainid.tolim.cn/0.1.0-alpha.2/authn/idp/create" : {
+    "/apis/brainid.tolim.cn/0.1.0-alpha.3/authn/idp/create" : {
       "post" : {
         "operationId" : "mgtIdentityProviderCreateIdentityProvider",
         "requestBody" : {
@@ -3336,7 +3336,7 @@
         ]
       }
     },
-    "/apis/brainid.tolim.cn/0.1.0-alpha.2/authn/idp/delete/{id}" : {
+    "/apis/brainid.tolim.cn/0.1.0-alpha.3/authn/idp/delete/{id}" : {
       "delete" : {
         "operationId" : "mgtIdentityProviderDeleteIdentityProvider",
         "parameters" : [
@@ -3367,7 +3367,7 @@
         ]
       }
     },
-    "/apis/brainid.tolim.cn/0.1.0-alpha.2/authn/idp/disable/{id}" : {
+    "/apis/brainid.tolim.cn/0.1.0-alpha.3/authn/idp/disable/{id}" : {
       "put" : {
         "operationId" : "mgtIdentityProviderDisableIdentityProvider",
         "parameters" : [
@@ -3398,7 +3398,7 @@
         ]
       }
     },
-    "/apis/brainid.tolim.cn/0.1.0-alpha.2/authn/idp/enable/{id}" : {
+    "/apis/brainid.tolim.cn/0.1.0-alpha.3/authn/idp/enable/{id}" : {
       "put" : {
         "operationId" : "mgtIdentityProviderEnableIdentityProvider",
         "parameters" : [
@@ -3429,7 +3429,7 @@
         ]
       }
     },
-    "/apis/brainid.tolim.cn/0.1.0-alpha.2/authn/idp/get/{id}" : {
+    "/apis/brainid.tolim.cn/0.1.0-alpha.3/authn/idp/get/{id}" : {
       "get" : {
         "operationId" : "mgtIdentityProviderGetIdentityProvider",
         "parameters" : [
@@ -3460,7 +3460,7 @@
         ]
       }
     },
-    "/apis/brainid.tolim.cn/0.1.0-alpha.2/authn/idp/list" : {
+    "/apis/brainid.tolim.cn/0.1.0-alpha.3/authn/idp/list" : {
       "get" : {
         "operationId" : "mgtIdentityProviderGetIdentityProviderList",
         "parameters" : [
@@ -3549,7 +3549,7 @@
         ]
       }
     },
-    "/apis/brainid.tolim.cn/0.1.0-alpha.2/authn/idp/update" : {
+    "/apis/brainid.tolim.cn/0.1.0-alpha.3/authn/idp/update" : {
       "put" : {
         "operationId" : "mgtIdentityProviderUpdateIdentityProvider",
         "requestBody" : {
@@ -3580,7 +3580,7 @@
         ]
       }
     },
-    "/apis/brainid.tolim.cn/0.1.0-alpha.2/identity_source/config_validator" : {
+    "/apis/brainid.tolim.cn/0.1.0-alpha.3/identity_source/config_validator" : {
       "post" : {
         "operationId" : "mgtIdentitySourceIdentitySourceConfigValidator",
         "requestBody" : {
@@ -3611,7 +3611,7 @@
         ]
       }
     },
-    "/apis/brainid.tolim.cn/0.1.0-alpha.2/identity_source/create" : {
+    "/apis/brainid.tolim.cn/0.1.0-alpha.3/identity_source/create" : {
       "post" : {
         "operationId" : "mgtIdentitySourceCreateIdentitySource",
         "requestBody" : {
@@ -3642,7 +3642,7 @@
         ]
       }
     },
-    "/apis/brainid.tolim.cn/0.1.0-alpha.2/identity_source/delete/{id}" : {
+    "/apis/brainid.tolim.cn/0.1.0-alpha.3/identity_source/delete/{id}" : {
       "delete" : {
         "operationId" : "mgtIdentitySourceDeleteIdentitySource",
         "parameters" : [
@@ -3673,7 +3673,7 @@
         ]
       }
     },
-    "/apis/brainid.tolim.cn/0.1.0-alpha.2/identity_source/disable/{id}" : {
+    "/apis/brainid.tolim.cn/0.1.0-alpha.3/identity_source/disable/{id}" : {
       "put" : {
         "operationId" : "mgtIdentitySourceDisableIdentitySource",
         "parameters" : [
@@ -3704,7 +3704,7 @@
         ]
       }
     },
-    "/apis/brainid.tolim.cn/0.1.0-alpha.2/identity_source/enable/{id}" : {
+    "/apis/brainid.tolim.cn/0.1.0-alpha.3/identity_source/enable/{id}" : {
       "put" : {
         "operationId" : "mgtIdentitySourceEnableIdentitySource",
         "parameters" : [
@@ -3735,7 +3735,7 @@
         ]
       }
     },
-    "/apis/brainid.tolim.cn/0.1.0-alpha.2/identity_source/event/record_list" : {
+    "/apis/brainid.tolim.cn/0.1.0-alpha.3/identity_source/event/record_list" : {
       "get" : {
         "operationId" : "mgtIdentitySourceEventGetIdentitySourceSynchronizeRecordList",
         "parameters" : [
@@ -3858,7 +3858,7 @@
         ]
       }
     },
-    "/apis/brainid.tolim.cn/0.1.0-alpha.2/identity_source/get/config/{id}" : {
+    "/apis/brainid.tolim.cn/0.1.0-alpha.3/identity_source/get/config/{id}" : {
       "get" : {
         "operationId" : "mgtIdentitySourceGetIdentitySourceConfig",
         "parameters" : [
@@ -3889,7 +3889,7 @@
         ]
       }
     },
-    "/apis/brainid.tolim.cn/0.1.0-alpha.2/identity_source/get/{id}" : {
+    "/apis/brainid.tolim.cn/0.1.0-alpha.3/identity_source/get/{id}" : {
       "get" : {
         "operationId" : "mgtIdentitySourceGetIdentitySource",
         "parameters" : [
@@ -3920,7 +3920,7 @@
         ]
       }
     },
-    "/apis/brainid.tolim.cn/0.1.0-alpha.2/identity_source/list" : {
+    "/apis/brainid.tolim.cn/0.1.0-alpha.3/identity_source/list" : {
       "get" : {
         "operationId" : "mgtIdentitySourceGetIdentitySourceList",
         "parameters" : [
@@ -4000,7 +4000,7 @@
         ]
       }
     },
-    "/apis/brainid.tolim.cn/0.1.0-alpha.2/identity_source/save/config" : {
+    "/apis/brainid.tolim.cn/0.1.0-alpha.3/identity_source/save/config" : {
       "put" : {
         "operationId" : "mgtIdentitySourceSaveIdentitySourceConfig",
         "requestBody" : {
@@ -4031,7 +4031,7 @@
         ]
       }
     },
-    "/apis/brainid.tolim.cn/0.1.0-alpha.2/identity_source/sync/execute/{id}" : {
+    "/apis/brainid.tolim.cn/0.1.0-alpha.3/identity_source/sync/execute/{id}" : {
       "post" : {
         "operationId" : "mgtIdentitySourceSyncExecuteIdentitySourceSync",
         "parameters" : [
@@ -4062,7 +4062,7 @@
         ]
       }
     },
-    "/apis/brainid.tolim.cn/0.1.0-alpha.2/identity_source/sync/history_list" : {
+    "/apis/brainid.tolim.cn/0.1.0-alpha.3/identity_source/sync/history_list" : {
       "get" : {
         "operationId" : "mgtIdentitySourceSyncGetIdentitySourceSyncHistoryList",
         "parameters" : [
@@ -4184,7 +4184,7 @@
         ]
       }
     },
-    "/apis/brainid.tolim.cn/0.1.0-alpha.2/identity_source/sync/record_list" : {
+    "/apis/brainid.tolim.cn/0.1.0-alpha.3/identity_source/sync/record_list" : {
       "get" : {
         "operationId" : "mgtIdentitySourceSyncGetIdentitySourceSyncRecordList",
         "parameters" : [
@@ -4307,7 +4307,7 @@
         ]
       }
     },
-    "/apis/brainid.tolim.cn/0.1.0-alpha.2/identity_source/update" : {
+    "/apis/brainid.tolim.cn/0.1.0-alpha.3/identity_source/update" : {
       "put" : {
         "operationId" : "mgtIdentitySourceUpdateIdentitySource",
         "requestBody" : {
@@ -4338,7 +4338,7 @@
         ]
       }
     },
-    "/apis/brainid.tolim.cn/0.1.0-alpha.2/login/config" : {
+    "/apis/brainid.tolim.cn/0.1.0-alpha.3/login/config" : {
       "get" : {
         "operationId" : "authLoginConfigGetLoginConfig",
         "responses" : {
@@ -4358,7 +4358,7 @@
         ]
       }
     },
-    "/apis/brainid.tolim.cn/0.1.0-alpha.2/organization/batch_get" : {
+    "/apis/brainid.tolim.cn/0.1.0-alpha.3/organization/batch_get" : {
       "get" : {
         "operationId" : "mgtOrganizationBatchGetOrganization",
         "parameters" : [
@@ -4392,7 +4392,7 @@
         ]
       }
     },
-    "/apis/brainid.tolim.cn/0.1.0-alpha.2/organization/create" : {
+    "/apis/brainid.tolim.cn/0.1.0-alpha.3/organization/create" : {
       "post" : {
         "operationId" : "mgtOrganizationCreateOrganization",
         "requestBody" : {
@@ -4423,7 +4423,7 @@
         ]
       }
     },
-    "/apis/brainid.tolim.cn/0.1.0-alpha.2/organization/delete/{id}" : {
+    "/apis/brainid.tolim.cn/0.1.0-alpha.3/organization/delete/{id}" : {
       "delete" : {
         "operationId" : "mgtOrganizationDeleteOrganization",
         "parameters" : [
@@ -4454,7 +4454,7 @@
         ]
       }
     },
-    "/apis/brainid.tolim.cn/0.1.0-alpha.2/organization/disable/{id}" : {
+    "/apis/brainid.tolim.cn/0.1.0-alpha.3/organization/disable/{id}" : {
       "put" : {
         "operationId" : "mgtOrganizationDisableOrganization",
         "parameters" : [
@@ -4485,7 +4485,7 @@
         ]
       }
     },
-    "/apis/brainid.tolim.cn/0.1.0-alpha.2/organization/enable/{id}" : {
+    "/apis/brainid.tolim.cn/0.1.0-alpha.3/organization/enable/{id}" : {
       "put" : {
         "operationId" : "mgtOrganizationEnableOrganization",
         "parameters" : [
@@ -4516,7 +4516,7 @@
         ]
       }
     },
-    "/apis/brainid.tolim.cn/0.1.0-alpha.2/organization/get/{id}" : {
+    "/apis/brainid.tolim.cn/0.1.0-alpha.3/organization/get/{id}" : {
       "get" : {
         "operationId" : "mgtOrganizationGetOrganization",
         "parameters" : [
@@ -4547,7 +4547,7 @@
         ]
       }
     },
-    "/apis/brainid.tolim.cn/0.1.0-alpha.2/organization/get_child" : {
+    "/apis/brainid.tolim.cn/0.1.0-alpha.3/organization/get_child" : {
       "get" : {
         "operationId" : "mgtOrganizationGetChildOrganization",
         "parameters" : [
@@ -4578,7 +4578,7 @@
         ]
       }
     },
-    "/apis/brainid.tolim.cn/0.1.0-alpha.2/organization/get_root" : {
+    "/apis/brainid.tolim.cn/0.1.0-alpha.3/organization/get_root" : {
       "get" : {
         "operationId" : "mgtOrganizationGetRootOrganization",
         "responses" : {
@@ -4599,7 +4599,7 @@
         ]
       }
     },
-    "/apis/brainid.tolim.cn/0.1.0-alpha.2/organization/move" : {
+    "/apis/brainid.tolim.cn/0.1.0-alpha.3/organization/move" : {
       "put" : {
         "operationId" : "mgtOrganizationMoveOrganization",
         "parameters" : [
@@ -4638,7 +4638,7 @@
         ]
       }
     },
-    "/apis/brainid.tolim.cn/0.1.0-alpha.2/organization/search" : {
+    "/apis/brainid.tolim.cn/0.1.0-alpha.3/organization/search" : {
       "get" : {
         "operationId" : "mgtOrganizationSearchOrganization",
         "parameters" : [
@@ -4669,7 +4669,7 @@
         ]
       }
     },
-    "/apis/brainid.tolim.cn/0.1.0-alpha.2/organization/search/tree" : {
+    "/apis/brainid.tolim.cn/0.1.0-alpha.3/organization/search/tree" : {
       "get" : {
         "operationId" : "mgtOrganizationFilterOrganizationTree",
         "parameters" : [
@@ -4700,7 +4700,7 @@
         ]
       }
     },
-    "/apis/brainid.tolim.cn/0.1.0-alpha.2/organization/update" : {
+    "/apis/brainid.tolim.cn/0.1.0-alpha.3/organization/update" : {
       "put" : {
         "operationId" : "mgtOrganizationUpdateOrganization",
         "requestBody" : {
@@ -4731,7 +4731,7 @@
         ]
       }
     },
-    "/apis/brainid.tolim.cn/0.1.0-alpha.2/public_secret" : {
+    "/apis/brainid.tolim.cn/0.1.0-alpha.3/public_secret" : {
       "get" : {
         "operationId" : "corePublicSecretGetPublicSecret",
         "parameters" : [
@@ -4765,7 +4765,7 @@
         ]
       }
     },
-    "/apis/brainid.tolim.cn/0.1.0-alpha.2/session/current_status" : {
+    "/apis/brainid.tolim.cn/0.1.0-alpha.3/session/current_status" : {
       "get" : {
         "operationId" : "portalCurrentSessionStatusGetCurrentStatus",
         "responses" : {
@@ -4785,7 +4785,7 @@
         ]
       }
     },
-    "/apis/brainid.tolim.cn/0.1.0-alpha.2/session/current_user" : {
+    "/apis/brainid.tolim.cn/0.1.0-alpha.3/session/current_user" : {
       "get" : {
         "operationId" : "portalCurrentUserGetCurrentUser",
         "responses" : {
@@ -4805,7 +4805,7 @@
         ]
       }
     },
-    "/apis/brainid.tolim.cn/0.1.0-alpha.2/session/list" : {
+    "/apis/brainid.tolim.cn/0.1.0-alpha.3/session/list" : {
       "get" : {
         "operationId" : "portalSessionManageList",
         "responses" : {
@@ -4826,7 +4826,7 @@
         ]
       }
     },
-    "/apis/brainid.tolim.cn/0.1.0-alpha.2/session/remove" : {
+    "/apis/brainid.tolim.cn/0.1.0-alpha.3/session/remove" : {
       "delete" : {
         "operationId" : "portalSessionManageRemove",
         "responses" : {
@@ -4847,7 +4847,7 @@
         ]
       }
     },
-    "/apis/brainid.tolim.cn/0.1.0-alpha.2/setting/administrator/create" : {
+    "/apis/brainid.tolim.cn/0.1.0-alpha.3/setting/administrator/create" : {
       "post" : {
         "operationId" : "mgtAdministratorCreateAdministrator",
         "requestBody" : {
@@ -4878,7 +4878,7 @@
         ]
       }
     },
-    "/apis/brainid.tolim.cn/0.1.0-alpha.2/setting/administrator/delete/{id}" : {
+    "/apis/brainid.tolim.cn/0.1.0-alpha.3/setting/administrator/delete/{id}" : {
       "delete" : {
         "operationId" : "mgtAdministratorDeleteAdministrator",
         "parameters" : [
@@ -4909,7 +4909,7 @@
         ]
       }
     },
-    "/apis/brainid.tolim.cn/0.1.0-alpha.2/setting/administrator/disable/{id}" : {
+    "/apis/brainid.tolim.cn/0.1.0-alpha.3/setting/administrator/disable/{id}" : {
       "put" : {
         "operationId" : "mgtAdministratorDisableAdministrator",
         "parameters" : [
@@ -4940,7 +4940,7 @@
         ]
       }
     },
-    "/apis/brainid.tolim.cn/0.1.0-alpha.2/setting/administrator/enable/{id}" : {
+    "/apis/brainid.tolim.cn/0.1.0-alpha.3/setting/administrator/enable/{id}" : {
       "put" : {
         "operationId" : "mgtAdministratorEnableAdministrator",
         "parameters" : [
@@ -4971,7 +4971,7 @@
         ]
       }
     },
-    "/apis/brainid.tolim.cn/0.1.0-alpha.2/setting/administrator/get/{id}" : {
+    "/apis/brainid.tolim.cn/0.1.0-alpha.3/setting/administrator/get/{id}" : {
       "get" : {
         "operationId" : "mgtAdministratorGetAdministrator",
         "parameters" : [
@@ -5002,7 +5002,7 @@
         ]
       }
     },
-    "/apis/brainid.tolim.cn/0.1.0-alpha.2/setting/administrator/list" : {
+    "/apis/brainid.tolim.cn/0.1.0-alpha.3/setting/administrator/list" : {
       "get" : {
         "operationId" : "mgtAdministratorGetAdministratorList",
         "parameters" : [
@@ -5100,7 +5100,7 @@
         ]
       }
     },
-    "/apis/brainid.tolim.cn/0.1.0-alpha.2/setting/administrator/param_check" : {
+    "/apis/brainid.tolim.cn/0.1.0-alpha.3/setting/administrator/param_check" : {
       "get" : {
         "operationId" : "mgtAdministratorAdministratorParamCheck",
         "parameters" : [
@@ -5158,7 +5158,7 @@
         ]
       }
     },
-    "/apis/brainid.tolim.cn/0.1.0-alpha.2/setting/administrator/reset_password" : {
+    "/apis/brainid.tolim.cn/0.1.0-alpha.3/setting/administrator/reset_password" : {
       "put" : {
         "operationId" : "mgtAdministratorResetAdministratorPassword",
         "parameters" : [
@@ -5201,7 +5201,7 @@
         ]
       }
     },
-    "/apis/brainid.tolim.cn/0.1.0-alpha.2/setting/administrator/update" : {
+    "/apis/brainid.tolim.cn/0.1.0-alpha.3/setting/administrator/update" : {
       "put" : {
         "operationId" : "mgtAdministratorUpdateAdministrator",
         "requestBody" : {
@@ -5232,7 +5232,7 @@
         ]
       }
     },
-    "/apis/brainid.tolim.cn/0.1.0-alpha.2/setting/geo_ip/config" : {
+    "/apis/brainid.tolim.cn/0.1.0-alpha.3/setting/geo_ip/config" : {
       "get" : {
         "operationId" : "mgtGeoIpLibraryGetGeoIpLibrary",
         "responses" : {
@@ -5253,7 +5253,7 @@
         ]
       }
     },
-    "/apis/brainid.tolim.cn/0.1.0-alpha.2/setting/geo_ip/disable" : {
+    "/apis/brainid.tolim.cn/0.1.0-alpha.3/setting/geo_ip/disable" : {
       "put" : {
         "operationId" : "mgtGeoIpLibraryDisableGeoIpLibrary",
         "responses" : {
@@ -5274,7 +5274,7 @@
         ]
       }
     },
-    "/apis/brainid.tolim.cn/0.1.0-alpha.2/setting/geo_ip/get_location" : {
+    "/apis/brainid.tolim.cn/0.1.0-alpha.3/setting/geo_ip/get_location" : {
       "get" : {
         "operationId" : "mgtGeoIpLibraryGetGeoLocation",
         "parameters" : [
@@ -5306,7 +5306,7 @@
         ]
       }
     },
-    "/apis/brainid.tolim.cn/0.1.0-alpha.2/setting/geo_ip/save" : {
+    "/apis/brainid.tolim.cn/0.1.0-alpha.3/setting/geo_ip/save" : {
       "post" : {
         "operationId" : "mgtGeoIpLibrarySaveGeoIpLibrary",
         "requestBody" : {
@@ -5337,7 +5337,7 @@
         ]
       }
     },
-    "/apis/brainid.tolim.cn/0.1.0-alpha.2/setting/mail_template/disable_custom/{type}" : {
+    "/apis/brainid.tolim.cn/0.1.0-alpha.3/setting/mail_template/disable_custom/{type}" : {
       "put" : {
         "operationId" : "mgtMailTemplateDisableCustomEmailTemplate",
         "parameters" : [
@@ -5368,7 +5368,7 @@
         ]
       }
     },
-    "/apis/brainid.tolim.cn/0.1.0-alpha.2/setting/mail_template/list" : {
+    "/apis/brainid.tolim.cn/0.1.0-alpha.3/setting/mail_template/list" : {
       "get" : {
         "operationId" : "mgtMailTemplateGetEmailTemplateList",
         "responses" : {
@@ -5389,7 +5389,7 @@
         ]
       }
     },
-    "/apis/brainid.tolim.cn/0.1.0-alpha.2/setting/mail_template/save_custom/{type}" : {
+    "/apis/brainid.tolim.cn/0.1.0-alpha.3/setting/mail_template/save_custom/{type}" : {
       "put" : {
         "operationId" : "mgtMailTemplateSaveCustomEmailTemplate",
         "parameters" : [
@@ -5430,7 +5430,7 @@
         ]
       }
     },
-    "/apis/brainid.tolim.cn/0.1.0-alpha.2/setting/mail_template/{type}" : {
+    "/apis/brainid.tolim.cn/0.1.0-alpha.3/setting/mail_template/{type}" : {
       "get" : {
         "operationId" : "mgtMailTemplateGetEmailTemplate",
         "parameters" : [
@@ -5461,7 +5461,7 @@
         ]
       }
     },
-    "/apis/brainid.tolim.cn/0.1.0-alpha.2/setting/message/mail_provider/config" : {
+    "/apis/brainid.tolim.cn/0.1.0-alpha.3/setting/message/mail_provider/config" : {
       "get" : {
         "operationId" : "mgtMailProviderGetEmailProviderConfig",
         "responses" : {
@@ -5482,7 +5482,7 @@
         ]
       }
     },
-    "/apis/brainid.tolim.cn/0.1.0-alpha.2/setting/message/mail_provider/disable" : {
+    "/apis/brainid.tolim.cn/0.1.0-alpha.3/setting/message/mail_provider/disable" : {
       "put" : {
         "operationId" : "mgtMailProviderDisableMailProvider",
         "responses" : {
@@ -5503,7 +5503,7 @@
         ]
       }
     },
-    "/apis/brainid.tolim.cn/0.1.0-alpha.2/setting/message/mail_provider/save" : {
+    "/apis/brainid.tolim.cn/0.1.0-alpha.3/setting/message/mail_provider/save" : {
       "post" : {
         "operationId" : "mgtMailProviderSaveEmailProviderConfig",
         "requestBody" : {
@@ -5534,7 +5534,7 @@
         ]
       }
     },
-    "/apis/brainid.tolim.cn/0.1.0-alpha.2/setting/message/mail_provider/test" : {
+    "/apis/brainid.tolim.cn/0.1.0-alpha.3/setting/message/mail_provider/test" : {
       "get" : {
         "operationId" : "mgtMailProviderSendMail",
         "parameters" : [
@@ -5584,7 +5584,7 @@
         ]
       }
     },
-    "/apis/brainid.tolim.cn/0.1.0-alpha.2/setting/message/sms_provider/config" : {
+    "/apis/brainid.tolim.cn/0.1.0-alpha.3/setting/message/sms_provider/config" : {
       "get" : {
         "operationId" : "mgtSmsProviderGetSmsProviderConfig",
         "responses" : {
@@ -5605,7 +5605,7 @@
         ]
       }
     },
-    "/apis/brainid.tolim.cn/0.1.0-alpha.2/setting/message/sms_provider/disable" : {
+    "/apis/brainid.tolim.cn/0.1.0-alpha.3/setting/message/sms_provider/disable" : {
       "put" : {
         "operationId" : "mgtSmsProviderDisableSmsProvider",
         "responses" : {
@@ -5626,7 +5626,7 @@
         ]
       }
     },
-    "/apis/brainid.tolim.cn/0.1.0-alpha.2/setting/message/sms_provider/save" : {
+    "/apis/brainid.tolim.cn/0.1.0-alpha.3/setting/message/sms_provider/save" : {
       "post" : {
         "operationId" : "mgtSmsProviderSaveSmsProviderConfig",
         "requestBody" : {
@@ -5657,7 +5657,7 @@
         ]
       }
     },
-    "/apis/brainid.tolim.cn/0.1.0-alpha.2/setting/message/sms_provider/test" : {
+    "/apis/brainid.tolim.cn/0.1.0-alpha.3/setting/message/sms_provider/test" : {
       "get" : {
         "operationId" : "mgtSmsProviderSendSms",
         "parameters" : [
@@ -5708,7 +5708,7 @@
         ]
       }
     },
-    "/apis/brainid.tolim.cn/0.1.0-alpha.2/setting/security/basic/config" : {
+    "/apis/brainid.tolim.cn/0.1.0-alpha.3/setting/security/basic/config" : {
       "get" : {
         "operationId" : "mgtSecurityBasicGetBasicConfig",
         "responses" : {
@@ -5729,7 +5729,7 @@
         ]
       }
     },
-    "/apis/brainid.tolim.cn/0.1.0-alpha.2/setting/security/basic/save" : {
+    "/apis/brainid.tolim.cn/0.1.0-alpha.3/setting/security/basic/save" : {
       "post" : {
         "operationId" : "mgtSecurityBasicSave",
         "requestBody" : {
@@ -5760,7 +5760,7 @@
         ]
       }
     },
-    "/apis/brainid.tolim.cn/0.1.0-alpha.2/setting/security/defense_policy/config" : {
+    "/apis/brainid.tolim.cn/0.1.0-alpha.3/setting/security/defense_policy/config" : {
       "get" : {
         "operationId" : "mgtSecurityDefensePolicyGetSecurityPolicyConfig",
         "responses" : {
@@ -5781,7 +5781,7 @@
         ]
       }
     },
-    "/apis/brainid.tolim.cn/0.1.0-alpha.2/setting/security/defense_policy/save" : {
+    "/apis/brainid.tolim.cn/0.1.0-alpha.3/setting/security/defense_policy/save" : {
       "post" : {
         "operationId" : "mgtSecurityDefensePolicySaveSecurityDefenseStrategyConfig",
         "requestBody" : {
@@ -5812,7 +5812,7 @@
         ]
       }
     },
-    "/apis/brainid.tolim.cn/0.1.0-alpha.2/setting/security/password_policy/config" : {
+    "/apis/brainid.tolim.cn/0.1.0-alpha.3/setting/security/password_policy/config" : {
       "get" : {
         "operationId" : "mgtSecurityPasswordPolicyConfig",
         "responses" : {
@@ -5833,7 +5833,7 @@
         ]
       }
     },
-    "/apis/brainid.tolim.cn/0.1.0-alpha.2/setting/security/password_policy/save" : {
+    "/apis/brainid.tolim.cn/0.1.0-alpha.3/setting/security/password_policy/save" : {
       "post" : {
         "operationId" : "mgtSecurityPasswordPolicySave",
         "requestBody" : {
@@ -5864,7 +5864,7 @@
         ]
       }
     },
-    "/apis/brainid.tolim.cn/0.1.0-alpha.2/setting/security/password_policy/weak_password_lib" : {
+    "/apis/brainid.tolim.cn/0.1.0-alpha.3/setting/security/password_policy/weak_password_lib" : {
       "get" : {
         "operationId" : "mgtSecurityPasswordPolicyGetWeakPasswordLibList",
         "responses" : {
@@ -5885,7 +5885,7 @@
         ]
       }
     },
-    "/apis/brainid.tolim.cn/0.1.0-alpha.2/setting/sms_template/list" : {
+    "/apis/brainid.tolim.cn/0.1.0-alpha.3/setting/sms_template/list" : {
       "get" : {
         "operationId" : "mgtSmsTemplateGetSmsTemplateList",
         "parameters" : [
@@ -5921,7 +5921,7 @@
         ]
       }
     },
-    "/apis/brainid.tolim.cn/0.1.0-alpha.2/setting/storage/config" : {
+    "/apis/brainid.tolim.cn/0.1.0-alpha.3/setting/storage/config" : {
       "get" : {
         "operationId" : "mgtStorageGetStorageConfig",
         "responses" : {
@@ -5942,7 +5942,7 @@
         ]
       }
     },
-    "/apis/brainid.tolim.cn/0.1.0-alpha.2/setting/storage/disable" : {
+    "/apis/brainid.tolim.cn/0.1.0-alpha.3/setting/storage/disable" : {
       "put" : {
         "operationId" : "mgtStorageDisableStorage",
         "responses" : {
@@ -5963,7 +5963,7 @@
         ]
       }
     },
-    "/apis/brainid.tolim.cn/0.1.0-alpha.2/setting/storage/save" : {
+    "/apis/brainid.tolim.cn/0.1.0-alpha.3/setting/storage/save" : {
       "post" : {
         "operationId" : "mgtStorageSaveStorageConfig",
         "requestBody" : {
@@ -5994,7 +5994,7 @@
         ]
       }
     },
-    "/apis/brainid.tolim.cn/0.1.0-alpha.2/storage/get" : {
+    "/apis/brainid.tolim.cn/0.1.0-alpha.3/storage/get" : {
       "get" : {
         "operationId" : "communalStorageFileGetUrl",
         "parameters" : [
@@ -6027,7 +6027,7 @@
         ]
       }
     },
-    "/apis/brainid.tolim.cn/0.1.0-alpha.2/storage/upload" : {
+    "/apis/brainid.tolim.cn/0.1.0-alpha.3/storage/upload" : {
       "post" : {
         "operationId" : "communalStorageFileUploadFile",
         "parameters" : [
@@ -6060,7 +6060,7 @@
         ]
       }
     },
-    "/apis/brainid.tolim.cn/0.1.0-alpha.2/synchronizer/event_receive/{code}" : {
+    "/apis/brainid.tolim.cn/0.1.0-alpha.3/synchronizer/event_receive/{code}" : {
       "delete" : {
         "operationId" : "deleteSynchronizerEventReceiveByCode",
         "parameters" : [
@@ -6320,7 +6320,7 @@
         ]
       }
     },
-    "/apis/brainid.tolim.cn/0.1.0-alpha.2/user/batch_delete" : {
+    "/apis/brainid.tolim.cn/0.1.0-alpha.3/user/batch_delete" : {
       "delete" : {
         "operationId" : "mgtUserBatchDeleteUser",
         "parameters" : [
@@ -6354,7 +6354,7 @@
         ]
       }
     },
-    "/apis/brainid.tolim.cn/0.1.0-alpha.2/user/batch_get" : {
+    "/apis/brainid.tolim.cn/0.1.0-alpha.3/user/batch_get" : {
       "get" : {
         "operationId" : "mgtUserBatchGetUser",
         "parameters" : [
@@ -6388,7 +6388,7 @@
         ]
       }
     },
-    "/apis/brainid.tolim.cn/0.1.0-alpha.2/user/create" : {
+    "/apis/brainid.tolim.cn/0.1.0-alpha.3/user/create" : {
       "post" : {
         "operationId" : "mgtUserCreateUser",
         "requestBody" : {
@@ -6419,7 +6419,7 @@
         ]
       }
     },
-    "/apis/brainid.tolim.cn/0.1.0-alpha.2/user/delete/{id}" : {
+    "/apis/brainid.tolim.cn/0.1.0-alpha.3/user/delete/{id}" : {
       "delete" : {
         "operationId" : "mgtUserDeleteUser",
         "parameters" : [
@@ -6450,7 +6450,7 @@
         ]
       }
     },
-    "/apis/brainid.tolim.cn/0.1.0-alpha.2/user/disable/{id}" : {
+    "/apis/brainid.tolim.cn/0.1.0-alpha.3/user/disable/{id}" : {
       "put" : {
         "operationId" : "mgtUserDisableUser",
         "parameters" : [
@@ -6481,7 +6481,7 @@
         ]
       }
     },
-    "/apis/brainid.tolim.cn/0.1.0-alpha.2/user/enable/{id}" : {
+    "/apis/brainid.tolim.cn/0.1.0-alpha.3/user/enable/{id}" : {
       "put" : {
         "operationId" : "mgtUserEnableUser",
         "parameters" : [
@@ -6512,7 +6512,7 @@
         ]
       }
     },
-    "/apis/brainid.tolim.cn/0.1.0-alpha.2/user/get/{id}" : {
+    "/apis/brainid.tolim.cn/0.1.0-alpha.3/user/get/{id}" : {
       "get" : {
         "operationId" : "mgtUserGetUser",
         "parameters" : [
@@ -6543,7 +6543,7 @@
         ]
       }
     },
-    "/apis/brainid.tolim.cn/0.1.0-alpha.2/user/idp_bind" : {
+    "/apis/brainid.tolim.cn/0.1.0-alpha.3/user/idp_bind" : {
       "get" : {
         "operationId" : "mgtUserGetUserIdpBindList",
         "parameters" : [
@@ -6576,7 +6576,7 @@
         ]
       }
     },
-    "/apis/brainid.tolim.cn/0.1.0-alpha.2/user/list" : {
+    "/apis/brainid.tolim.cn/0.1.0-alpha.3/user/list" : {
       "get" : {
         "operationId" : "mgtUserGetUserList",
         "parameters" : [
@@ -6726,7 +6726,7 @@
         ]
       }
     },
-    "/apis/brainid.tolim.cn/0.1.0-alpha.2/user/login_audit/list" : {
+    "/apis/brainid.tolim.cn/0.1.0-alpha.3/user/login_audit/list" : {
       "get" : {
         "description" : "Query user login audit list",
         "operationId" : "mgtUserGetUserLoginAuditList",
@@ -6806,7 +6806,7 @@
         ]
       }
     },
-    "/apis/brainid.tolim.cn/0.1.0-alpha.2/user/notin_group_list" : {
+    "/apis/brainid.tolim.cn/0.1.0-alpha.3/user/notin_group_list" : {
       "get" : {
         "operationId" : "mgtUserGetUserListNotInGroup",
         "parameters" : [
@@ -6896,7 +6896,7 @@
         ]
       }
     },
-    "/apis/brainid.tolim.cn/0.1.0-alpha.2/user/otp" : {
+    "/apis/brainid.tolim.cn/0.1.0-alpha.3/user/otp" : {
       "post" : {
         "operationId" : "mgtUserSend",
         "parameters" : [
@@ -6926,7 +6926,7 @@
         ]
       }
     },
-    "/apis/brainid.tolim.cn/0.1.0-alpha.2/user/param_check" : {
+    "/apis/brainid.tolim.cn/0.1.0-alpha.3/user/param_check" : {
       "get" : {
         "operationId" : "mgtUserUserParamCheck",
         "parameters" : [
@@ -6984,7 +6984,7 @@
         ]
       }
     },
-    "/apis/brainid.tolim.cn/0.1.0-alpha.2/user/profile/change_email" : {
+    "/apis/brainid.tolim.cn/0.1.0-alpha.3/user/profile/change_email" : {
       "put" : {
         "operationId" : "mgtUserProfileChangeEmail",
         "requestBody" : {
@@ -7015,7 +7015,7 @@
         ]
       }
     },
-    "/apis/brainid.tolim.cn/0.1.0-alpha.2/user/profile/change_info" : {
+    "/apis/brainid.tolim.cn/0.1.0-alpha.3/user/profile/change_info" : {
       "put" : {
         "operationId" : "mgtUserProfileChangeInfo",
         "requestBody" : {
@@ -7046,7 +7046,7 @@
         ]
       }
     },
-    "/apis/brainid.tolim.cn/0.1.0-alpha.2/user/profile/change_password" : {
+    "/apis/brainid.tolim.cn/0.1.0-alpha.3/user/profile/change_password" : {
       "put" : {
         "operationId" : "mgtUserProfileChangePassword",
         "requestBody" : {
@@ -7077,7 +7077,7 @@
         ]
       }
     },
-    "/apis/brainid.tolim.cn/0.1.0-alpha.2/user/profile/change_phone" : {
+    "/apis/brainid.tolim.cn/0.1.0-alpha.3/user/profile/change_phone" : {
       "put" : {
         "operationId" : "mgtUserProfileChangePhone",
         "requestBody" : {
@@ -7108,7 +7108,7 @@
         ]
       }
     },
-    "/apis/brainid.tolim.cn/0.1.0-alpha.2/user/profile/forget_password" : {
+    "/apis/brainid.tolim.cn/0.1.0-alpha.3/user/profile/forget_password" : {
       "put" : {
         "operationId" : "mgtUserProfileForgetPassword",
         "requestBody" : {
@@ -7139,7 +7139,7 @@
         ]
       }
     },
-    "/apis/brainid.tolim.cn/0.1.0-alpha.2/user/profile/forget_password_code" : {
+    "/apis/brainid.tolim.cn/0.1.0-alpha.3/user/profile/forget_password_code" : {
       "get" : {
         "operationId" : "mgtUserProfileForgetPasswordCode",
         "parameters" : [
@@ -7171,7 +7171,7 @@
         ]
       }
     },
-    "/apis/brainid.tolim.cn/0.1.0-alpha.2/user/profile/prepare_change_email" : {
+    "/apis/brainid.tolim.cn/0.1.0-alpha.3/user/profile/prepare_change_email" : {
       "post" : {
         "operationId" : "mgtUserProfilePrepareChangeEmail",
         "requestBody" : {
@@ -7202,7 +7202,7 @@
         ]
       }
     },
-    "/apis/brainid.tolim.cn/0.1.0-alpha.2/user/profile/prepare_change_phone" : {
+    "/apis/brainid.tolim.cn/0.1.0-alpha.3/user/profile/prepare_change_phone" : {
       "post" : {
         "operationId" : "mgtUserProfilePrepareChangePhone",
         "requestBody" : {
@@ -7233,7 +7233,7 @@
         ]
       }
     },
-    "/apis/brainid.tolim.cn/0.1.0-alpha.2/user/profile/prepare_forget_password" : {
+    "/apis/brainid.tolim.cn/0.1.0-alpha.3/user/profile/prepare_forget_password" : {
       "post" : {
         "operationId" : "mgtUserProfilePrepareForgetPassword",
         "requestBody" : {
@@ -7264,7 +7264,7 @@
         ]
       }
     },
-    "/apis/brainid.tolim.cn/0.1.0-alpha.2/user/reset_password" : {
+    "/apis/brainid.tolim.cn/0.1.0-alpha.3/user/reset_password" : {
       "put" : {
         "operationId" : "mgtUserResetUserPassword",
         "requestBody" : {
@@ -7295,7 +7295,7 @@
         ]
       }
     },
-    "/apis/brainid.tolim.cn/0.1.0-alpha.2/user/unbind_idp" : {
+    "/apis/brainid.tolim.cn/0.1.0-alpha.3/user/unbind_idp" : {
       "delete" : {
         "operationId" : "mgtUserUnbindUserIdp",
         "parameters" : [
@@ -7328,7 +7328,7 @@
         ]
       }
     },
-    "/apis/brainid.tolim.cn/0.1.0-alpha.2/user/unlock/{id}" : {
+    "/apis/brainid.tolim.cn/0.1.0-alpha.3/user/unlock/{id}" : {
       "put" : {
         "operationId" : "mgtUserUnlockUser",
         "parameters" : [
@@ -7359,7 +7359,7 @@
         ]
       }
     },
-    "/apis/brainid.tolim.cn/0.1.0-alpha.2/user/update" : {
+    "/apis/brainid.tolim.cn/0.1.0-alpha.3/user/update" : {
       "put" : {
         "operationId" : "mgtUserUpdateUser",
         "requestBody" : {
@@ -7390,7 +7390,7 @@
         ]
       }
     },
-    "/apis/brainid.tolim.cn/0.1.0-alpha.2/user_group/add_member/{id}" : {
+    "/apis/brainid.tolim.cn/0.1.0-alpha.3/user_group/add_member/{id}" : {
       "post" : {
         "operationId" : "mgtUserGroupAddMember",
         "parameters" : [
@@ -7433,7 +7433,7 @@
         ]
       }
     },
-    "/apis/brainid.tolim.cn/0.1.0-alpha.2/user_group/create" : {
+    "/apis/brainid.tolim.cn/0.1.0-alpha.3/user_group/create" : {
       "post" : {
         "operationId" : "mgtUserGroupCreateUserGroup",
         "requestBody" : {
@@ -7464,7 +7464,7 @@
         ]
       }
     },
-    "/apis/brainid.tolim.cn/0.1.0-alpha.2/user_group/delete/{id}" : {
+    "/apis/brainid.tolim.cn/0.1.0-alpha.3/user_group/delete/{id}" : {
       "delete" : {
         "operationId" : "mgtUserGroupDeleteUserGroup",
         "parameters" : [
@@ -7495,7 +7495,7 @@
         ]
       }
     },
-    "/apis/brainid.tolim.cn/0.1.0-alpha.2/user_group/get/{id}" : {
+    "/apis/brainid.tolim.cn/0.1.0-alpha.3/user_group/get/{id}" : {
       "get" : {
         "operationId" : "mgtUserGroupGetUserGroup",
         "parameters" : [
@@ -7526,7 +7526,7 @@
         ]
       }
     },
-    "/apis/brainid.tolim.cn/0.1.0-alpha.2/user_group/list" : {
+    "/apis/brainid.tolim.cn/0.1.0-alpha.3/user_group/list" : {
       "get" : {
         "operationId" : "mgtUserGroupGetUserGroupList",
         "parameters" : [
@@ -7615,7 +7615,7 @@
         ]
       }
     },
-    "/apis/brainid.tolim.cn/0.1.0-alpha.2/user_group/remove_member/{id}" : {
+    "/apis/brainid.tolim.cn/0.1.0-alpha.3/user_group/remove_member/{id}" : {
       "delete" : {
         "operationId" : "mgtUserGroupRemoveMember",
         "parameters" : [
@@ -7658,7 +7658,7 @@
         ]
       }
     },
-    "/apis/brainid.tolim.cn/0.1.0-alpha.2/user_group/update" : {
+    "/apis/brainid.tolim.cn/0.1.0-alpha.3/user_group/update" : {
       "put" : {
         "operationId" : "mgtUserGroupUpdateUserGroup",
         "requestBody" : {
@@ -7689,7 +7689,7 @@
         ]
       }
     },
-    "/apis/brainid.tolim.cn/0.1.0-alpha.2/user_group/{id}/member_list" : {
+    "/apis/brainid.tolim.cn/0.1.0-alpha.3/user_group/{id}/member_list" : {
       "get" : {
         "operationId" : "mgtUserGroupGetUserGroupMemberList",
         "parameters" : [
@@ -14289,7 +14289,7 @@
     },
     "securitySchemes" : {
       "accessToken" : {
-        "description" : "Access token issued by /apis/brainid.tolim.cn/0.1.0-alpha.2/auth/access_token",
+        "description" : "Access token issued by /apis/brainid.tolim.cn/0.1.0-alpha.3/auth/access_token",
         "in" : "header",
         "name" : "x-brainid-access-token",
         "type" : "apiKey"
