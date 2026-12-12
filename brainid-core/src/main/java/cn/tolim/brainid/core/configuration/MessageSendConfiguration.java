@@ -8,6 +8,7 @@ import static org.springframework.boot.autoconfigure.task.TaskExecutionAutoConfi
 
 import cn.tolim.brainid.communal.entity.setting.config.SmsConfig;
 import cn.tolim.brainid.communal.message.mail.DefaultMailProviderSendImpl;
+import cn.tolim.brainid.communal.message.mail.MailNoneProviderSend;
 import cn.tolim.brainid.communal.message.mail.MailProviderConfig;
 import cn.tolim.brainid.communal.message.mail.MailProviderSend;
 import cn.tolim.brainid.communal.message.sms.SmsNoneProviderSend;
@@ -41,7 +42,7 @@ public class MessageSendConfiguration {
 
     MailProviderConfig config = getMailProviderConfig();
     if (Objects.isNull(config)) {
-      return null;
+      return new MailNoneProviderSend();
     }
     return new DefaultMailProviderSendImpl(config, taskExecutor);
   }
