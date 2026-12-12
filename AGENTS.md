@@ -194,7 +194,8 @@ These instructions apply to the entire repository.
 - Each process derives its public base URL (`brainid.server.*-public-base-url`, used by OIDC
   issuers, SSO callbacks, and email links) from its domain and the TLS mode in
   `deploy/scripts/run-java.sh`; override `BRAINID_SERVER_[AUTH|MGT|PORTAL|OPENAPI]PUBLICBASEURL`
-  in the environment when the external URL differs.
+  in the environment when the external URL differs. When a proxy terminates TLS, always set the
+  four URLs to the https addresses: the derived `http://` URLs break OIDC redirect validation.
 - The initial administrator password is generated randomly and written to
   `/data/.brainid/secrets/initialAdminPassword` in the container; the default account is
   `parsonbyte`. Pass `-Dinitial.password.type=value -Dinitial.password.value=<password>` to use a

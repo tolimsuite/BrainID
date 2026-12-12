@@ -123,7 +123,9 @@ external. The application container joins the external `1panel-network` Docker n
 middleware containers share, so the middleware hosts resolve by container name. Put
 `fullchain.pem` and `privkey.pem` in `deploy/certs/` for TLS, or set `BRAINID_HTTP_ONLY=true`
 when an external proxy terminates TLS; in that mode publish the container on host `18080`
-(`ports: "18080:8080"`) and proxy the four domains to it.
+(`ports: "18080:8080"`), proxy the four domains to it, and set the four
+`BRAINID_SERVER_*PUBLICBASEURL` variables to the https URLs (the defaults derive `http://`,
+which breaks OIDC redirect validation).
 
 | Service | Address |
 | --- | --- |

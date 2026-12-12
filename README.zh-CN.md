@@ -113,7 +113,8 @@ docker compose -f deploy/docker-compose.yml up -d
 外部 Docker 网络 `1panel-network`，从而可用容器名解析中间件。把 `fullchain.pem` 与
 `privkey.pem` 放入 `deploy/certs/` 以启用 TLS；若由外部代理终止 TLS，请设置
 `BRAINID_HTTP_ONLY=true`，此时容器发布在宿主机 `18080`（`ports: "18080:8080"`），
-四个域名反代到该端口。
+四个域名反代到该端口，并把四个 `BRAINID_SERVER_*PUBLICBASEURL` 变量显式设为 https 地址
+（默认会推导成 http://，导致 OIDC redirect 校验失败）。
 
 | 服务 | 地址 |
 | --- | --- |
