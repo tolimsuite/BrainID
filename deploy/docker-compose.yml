@@ -59,4 +59,4 @@ volumes:
 networks:
   middleware:
     external: true
-    name: ${BRAINID_MIDDLEWARE_NETWORK:?BRAINID_MIDDLEWARE_NETWORK is required}
+    name: 1panel-network
