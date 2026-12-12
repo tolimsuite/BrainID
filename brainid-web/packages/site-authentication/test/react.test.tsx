@@ -123,4 +123,57 @@ describe('AuthProvider', () => {
     expect(onLogout).toHaveBeenCalledTimes(1);
     expect(screen.getByTestId('auth').textContent).toBe('false');
   });
+
+  it('reports an expired session when the periodic check fails', async () => {
+    vi.useFakeTimers();
+    try {
+      const service = createService({
+        getCurrentUser: vi.fn().mockRejectedValue(new Error('expired'))
+      });
+      const onSessionExpired = vi.fn();
+      render(
+        <AuthProvider
+          service={service}
+          initialCurrentUser={{ username: 'admin' }}
+          sessionCheckInterval={1000}
+          onSessionExpired={onSessionExpired}
+        >
+          <AuthProbe />
+        </AuthProvider>
+      );
+
+      await vi.advanceTimersByTimeAsync(1000);
+
+      expect(service.getCurrentUser).toHaveBeenCalledTimes(1);
+      expect(onSessionExpired).toHaveBeenCalledTimes(1);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it('keeps the session while the periodic check succeeds', async () => {
+    vi.useFakeTimers();
+    try {
+      const service = createService({
+        getCurrentUser: vi.fn(async () => ({ username: 'admin' }))
+      });
+      const onSessionExpired = vi.fn();
+      render(
+        <AuthProvider
+          service={service}
+          initialCurrentUser={{ username: 'admin' }}
+          sessionCheckInterval={1000}
+          onSessionExpired={onSessionExpired}
+        >
+          <AuthProbe />
+        </AuthProvider>
+      );
+
+      await vi.advanceTimersByTimeAsync(3000);
+
+      expect(onSessionExpired).not.toHaveBeenCalled();
+    } finally {
+      vi.useRealTimers();
+    }
+  });
 });

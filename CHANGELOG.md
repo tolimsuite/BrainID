@@ -8,6 +8,12 @@ No changes yet.
 
 ## [0.1.0-alpha.3] - 2026-12-12
 
+### Added
+
+- The portal and console check the session status every 25 seconds; when the user signs out in
+  another window, the affected application redirects to sign-in within about half a minute
+  instead of waiting for the next user action.
+
 ### Fixed
 
 - The bundled nginx no longer forwards `X-Forwarded-Port`; behind an external TLS proxy that
