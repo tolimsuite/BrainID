@@ -16,7 +16,7 @@ COPY --from=web /src/brainid-web/apps/portal/dist/ brainid-portal/src/main/resou
 COPY --from=web /src/brainid-web/apps/mgt/dist/ brainid-mgt/src/main/resources/fe/
 COPY --from=web /src/brainid-web/apps/auth/dist/ brainid-auth/src/main/resources/fe/
 RUN set -eux; \
-    version="${BRAINID_VERSION:-$(sed -n "s/^[[:space:]]*version = '\(.*\)'$/\1/p" build.gradle)}"; \
+    version="${BRAINID_VERSION:-$(tr -d '[:space:]' < VERSIONS)}"; \
     test -n "$version"; \
     ./gradlew --no-daemon \
       :brainid-portal:bootJar \

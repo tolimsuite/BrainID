@@ -5,13 +5,16 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.util.Objects;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 import tools.jackson.databind.json.JsonMapper;
 
 class OpenApiDocumentValidatorTest {
 
-  private static final String VERSION = System.getProperty("brainid.app.version", "0.1.0-alpha.1");
+  private static final String VERSION =
+      Objects.requireNonNull(
+          System.getProperty("brainid.app.version"), "brainid.app.version is not set");
   private static final String PREFIX = "/apis/brainid.tolim.cn/" + VERSION;
 
   private final OpenApiDocumentValidator validator =
