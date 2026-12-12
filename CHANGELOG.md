@@ -1,0 +1,41 @@
+# Changelog
+
+All notable changes to BrainID are documented here.
+
+## [Unreleased]
+
+No changes yet.
+
+## [0.1.0-alpha.1] - 2026-12-12
+
+Initial public release.
+
+### Added
+
+- `brainid-auth` single sign-on service and OpenID Connect provider: password, email/SMS OTP,
+  DingTalk and Feishu sign-in, identity binding, and the login SPA.
+- `brainid-portal` and `brainid-mgt` as OIDC clients with local sessions, RP-initiated and
+  OIDC back-channel logout, and a shared user table across the two applications.
+- `brainid-mgt` administration console covering accounts, user groups, identity sources,
+  applications, audit, authentication providers, security, session monitoring, and settings.
+- `brainid-open-api` with OpenAPI access tokens and a committed OpenAPI contract validated by
+  the build.
+- Identity source synchronization and audit modules.
+- Localized backend exceptions, logs, and Bean Validation messages
+  (`messages.properties` / `messages_en.properties`) and the shared `@brainid/site-i18n`
+  frontend locale package.
+- Web workspace (`brainid-web`) with `@brainid/site-ui`, `@brainid/site-utils`,
+  `@brainid/site-authentication`, and the generated `@brainid/api-client`.
+- Single container deployment bundling the four boot jars, the built SPAs, and nginx under
+  supervisord, running as an unprivileged user, with TLS templates, readiness probes, and an
+  initial administrator password generated at first start.
+- GitHub Actions CI: backend build and tests, OpenAPI contract drift check, web typecheck and
+  unit tests, Playwright E2E smoke pass, and Semgrep/Trivy/gitleaks scans.
+- Release pipeline that publishes the container image to Alibaba Cloud Container Registry.
+
+### Security
+
+- Passwords are submitted AES-GCM-encrypted with a per-session secret; sessions are not shared
+  between applications and SSO flows through OIDC redirects only.
+- The container image runs as an unprivileged user and the project ships under the GPL-3.0
+  license.

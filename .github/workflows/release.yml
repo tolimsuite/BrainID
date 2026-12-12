@@ -1,0 +1,120 @@
+name: Release
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - build.gradle
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: release
+  cancel-in-progress: false
+
+env:
+  ACR_REGISTRY: crpi-phd3cqbfis9wt0gb.cn-hongkong.personal.cr.aliyuncs.com
+  IMAGE: crpi-phd3cqbfis9wt0gb.cn-hongkong.personal.cr.aliyuncs.com/tolim/brainid
+
+jobs:
+  release:
+    name: Build, test and publish the container image
+    if: github.repository == 'tolimsuite/BrainID'
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+    steps:
+      - name: Check out the repository
+        uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+      - name: Detect the release version
+        id: version
+        shell: bash
+        run: |
+          set -euo pipefail
+          git fetch --tags --force
+
+          version="$(sed -n "s/^[[:space:]]*version = '\(.*\)'$/\1/p" build.gradle | head -n 1)"
+          if [ -z "$version" ]; then
+            echo "::error::No version found in build.gradle"
+            exit 1
+          fi
+
+          previous=""
+          if git rev-parse -q --verify HEAD^ >/dev/null 2>&1; then
+            previous="$(git show HEAD^:build.gradle 2>/dev/null \
+              | sed -n "s/^[[:space:]]*version = '\(.*\)'$/\1/p" \
+              | head -n 1 || true)"
+          fi
+
+          release=true
+          if [ "${{ github.event_name }}" != "workflow_dispatch" ] && [ "$previous" = "$version" ]; then
+            release=false
+          fi
+          if git rev-parse -q --verify "refs/tags/v$version" >/dev/null 2>&1; then
+            echo "Tag v$version already exists; nothing to release."
+            release=false
+          fi
+
+          echo "version=$version" >> "$GITHUB_OUTPUT"
+          echo "release=$release" >> "$GITHUB_OUTPUT"
+          echo "version=$version previous=${previous:-none} release=$release"
+      - name: Install Java 25
+        if: steps.version.outputs.release == 'true'
+        uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          java-version: '25'
+      - name: Set up Gradle caching
+        if: steps.version.outputs.release == 'true'
+        uses: gradle/actions/setup-gradle@v6
+      - name: Build and test, validate the OpenAPI contract
+        if: steps.version.outputs.release == 'true'
+        run: ./gradlew --no-daemon build
+      - name: Log in to Alibaba Cloud Container Registry
+        if: steps.version.outputs.release == 'true'
+        env:
+          ACR_USERNAME: ${{ secrets.ACR_USERNAME }}
+          ACR_PASSWORD: ${{ secrets.ACR_PASSWORD }}
+        run: |
+          echo "$ACR_PASSWORD" | docker login --username "$ACR_USERNAME" --password-stdin "$ACR_REGISTRY"
+      - name: Set up Docker Buildx
+        if: steps.version.outputs.release == 'true'
+        uses: docker/setup-buildx-action@v3
+      - name: Build and push the image
+        if: steps.version.outputs.release == 'true'
+        uses: docker/build-push-action@v6
+        with:
+          context: .
+          push: true
+          build-args: |
+            BRAINID_VERSION=${{ steps.version.outputs.version }}
+          tags: |
+            ${{ env.IMAGE }}:${{ steps.version.outputs.version }}
+            ${{ env.IMAGE }}:latest
+          cache-from: type=gha
+          cache-to: type=gha,mode=max
+      - name: Create the GitHub release
+        if: steps.version.outputs.release == 'true'
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          version="${{ steps.version.outputs.version }}"
+          gh release create "v$version" \
+            --title "v$version" \
+            --notes-file CHANGELOG.md
+      - name: Summarize the released image
+        if: steps.version.outputs.release == 'true'
+        run: |
+          {
+            echo "### Released image"
+            echo
+            echo '```'
+            echo "${{ env.IMAGE }}:${{ steps.version.outputs.version }}"
+            echo "${{ env.IMAGE }}:latest"
+            echo '```'
+          } >> "$GITHUB_STEP_SUMMARY"
