@@ -34,11 +34,12 @@ These instructions apply to the entire repository.
 
 - Full verification: `./gradlew build` — compiles every module, runs every test, and validates
   the committed OpenAPI document.
-- Integration verification: `.github/workflows/ci.yml` runs the backend build, the web typecheck
-  and unit tests, the Playwright E2E smoke pass, and free OSS security scans (Semgrep, Trivy,
-  gitleaks) against the whole repository. Scanner images are pinned in
-  `.github/security/docker-compose.yml` and updated by Dependabot. Accepted scanner findings live
-  in `.gitleaks.toml`; add an entry there only with a concrete reason.
+- Integration verification: `.github/workflows/ci.yml` runs the backend build, regenerates the
+  OpenAPI contract and fails on drift, runs the web typecheck and unit tests, the Playwright E2E
+  smoke pass, and free OSS security scans (Semgrep, Trivy, gitleaks) against the whole repository.
+  Scanner images are pinned in `.github/security/docker-compose.yml` and updated by Dependabot.
+  Accepted scanner findings live in `.gitleaks.toml`; add an entry there only with a concrete
+  reason.
 
 ## API Documentation
 
@@ -179,8 +180,13 @@ These instructions apply to the entire repository.
   issuers, SSO callbacks, and email links) from its domain and the TLS mode in
   `deploy/scripts/run-java.sh`; override `BRAINID_SERVER_[AUTH|MGT|PORTAL|OPENAPI]PUBLICBASEURL`
   in the environment when the external URL differs.
-- The initial administrator password is written to `/data/.brainid/secrets/initialAdminPassword`
-  in the container; the default account is `parsonbyte`.
+- The initial administrator password is generated randomly and written to
+  `/data/.brainid/secrets/initialAdminPassword` in the container; the default account is
+  `parsonbyte`. Pass `-Dinitial.password.type=value -Dinitial.password.value=<password>` to use a
+  fixed value (the E2E job does this).
+- Each application exposes `/actuator/health`, `/actuator/health/readiness` (readiness state,
+  PostgreSQL, Redis, Elasticsearch) and `/actuator/metrics` on its own port; the container health
+  check probes readiness, and the nginx templates return 404 for `/actuator/`.
 
 ## Rule Loading
 
