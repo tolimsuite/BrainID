@@ -6,6 +6,15 @@ All notable changes to BrainID are documented here.
 
 No changes yet.
 
+## [0.1.0-alpha.2] - 2026-12-12
+
+### Fixed
+
+- The bundled nginx now forwards the caller's `X-Forwarded-Proto` header instead of overwriting
+  it with the container-local scheme, so applications behind an external TLS proxy derive https
+  public URLs; this fixes the OIDC `redirect_uri` mismatch that the authorization endpoint
+  answered with 400.
+
 ## [0.1.0-alpha.1] - 2026-12-12
 
 Initial public release.
