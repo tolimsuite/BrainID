@@ -13,7 +13,7 @@ services:
       - "host.docker.internal:host-gateway"
     environment:
       TZ: ${TZ:-Asia/Shanghai}
-      SPRING_DATASOURCE_URL: jdbc:postgresql://${POSTGRES_HOST:?POSTGRES_HOST is required}:${POSTGRES_PORT:-5432}/${POSTGRES_DB:-brainid}
+      SPRING_DATASOURCE_URL: jdbc:postgresql://${POSTGRES_HOST:?POSTGRES_HOST is required}:${POSTGRES_PORT:-5432}/${POSTGRES_DB:-brainid}${POSTGRES_PARAMS:-}
       SPRING_DATASOURCE_USERNAME: ${POSTGRES_USER:-brainid}
       SPRING_DATASOURCE_PASSWORD: ${POSTGRES_PASSWORD:?POSTGRES_PASSWORD is required}
       SPRING_DATA_REDIS_HOST: ${REDIS_HOST:?REDIS_HOST is required}
@@ -39,6 +39,15 @@ services:
     ports:
       - "80:8080"
       - "443:8443"
+    logging:
+      driver: json-file
+      options:
+        max-size: "50m"
+        max-file: "5"
+    deploy:
+      resources:
+        limits:
+          memory: 4g
     volumes:
       - ./certs:/etc/nginx/certs:ro
       - mgt-home:/data
