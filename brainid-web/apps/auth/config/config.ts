@@ -5,6 +5,7 @@ import routes from './routes';
 const API_PROXY_TARGET = process.env.BRAINID_AUTH_PROXY_TARGET ?? 'http://localhost:1990';
 
 export default defineConfig({
+  favicons: ['/ui-assets/BrainID.svg'],
   title: 'BrainID Auth',
   hash: true,
   esbuildMinifyIIFE: true,

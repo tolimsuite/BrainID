@@ -5,6 +5,7 @@ import routes from './routes';
 const API_PROXY_TARGET = process.env.BRAINID_API_PROXY_TARGET ?? 'http://localhost:9000';
 
 export default defineConfig({
+  favicons: ['/ui-assets/BrainID.svg'],
   title: 'BrainID Portal',
   hash: true,
   esbuildMinifyIIFE: true,
