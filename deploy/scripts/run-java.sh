@@ -24,21 +24,21 @@ export BRAINID_SERVER_AUTHPUBLICBASEURL
 case "${component}" in
   auth)
     read -r -a opts <<< "${AUTH_JAVA_OPTS:--Xms256m -Xmx512m}"
-    exec java "${opts[@]}" -jar /app/apps/auth.jar
+    exec java "${opts[@]}" -cp "/app/apps/auth.jar:/app/libs/*" cn.tolim.brainid.auth.AuthApplication
     ;;
   mgt)
     read -r -a opts <<< "-Duser.home=/data ${MGT_JAVA_OPTS:--Xms256m -Xmx512m}"
-    exec java "${opts[@]}" -jar /app/apps/mgt.jar
+    exec java "${opts[@]}" -cp "/app/apps/mgt.jar:/app/libs/*" cn.tolim.brainid.mgt.MgtApplication
     ;;
   portal)
     /usr/local/bin/wait-for-port.sh 1898 "${MGT_WAIT_SECONDS:-180}"
     read -r -a opts <<< "${PORTAL_JAVA_OPTS:--Xms256m -Xmx512m}"
-    exec java "${opts[@]}" -jar /app/apps/portal.jar
+    exec java "${opts[@]}" -cp "/app/apps/portal.jar:/app/libs/*" cn.tolim.brainid.portal.PortalApplication
     ;;
   open-api)
     /usr/local/bin/wait-for-port.sh 1898 "${MGT_WAIT_SECONDS:-180}"
     read -r -a opts <<< "${OPENAPI_JAVA_OPTS:--Xms128m -Xmx384m}"
-    exec java "${opts[@]}" -jar /app/apps/open-api.jar
+    exec java "${opts[@]}" -cp "/app/apps/open-api.jar:/app/libs/*" cn.tolim.brainid.openapi.OpenApiApplication
     ;;
   *)
     echo "unknown component: ${component}" >&2

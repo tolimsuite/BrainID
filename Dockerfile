@@ -23,24 +23,29 @@ RUN set -eux; \
       :brainid-mgt:bootJar \
       :brainid-open-api:bootJar \
       :brainid-auth:bootJar \
- && mkdir -p /out \
- && cp "brainid-portal/build/libs/brainid-portal-${version}.jar" /out/portal.jar \
- && cp "brainid-mgt/build/libs/brainid-mgt-${version}.jar" /out/mgt.jar \
- && cp "brainid-open-api/build/libs/brainid-open-api-${version}.jar" /out/open-api.jar \
- && cp "brainid-auth/build/libs/brainid-auth-${version}.jar" /out/auth.jar
+ && mkdir -p /out/apps /out/libs \
+ && for app in portal mgt open-api auth; do \
+      cp "brainid-${app}/build/libs/brainid-${app}-${version}.jar" "/out/${app}-boot.jar"; \
+      java -Djarmode=tools -jar "/out/${app}-boot.jar" extract --layers --destination "/out/extract/${app}"; \
+      cp "/out/extract/${app}/application/"*.jar "/out/apps/${app}.jar"; \
+      cp -n "/out/extract/${app}/dependencies/lib/"*.jar /out/libs/; \
+      cp -n "/out/extract/${app}/application/lib/"*.jar /out/libs/; \
+    done \
+ && rm -rf /out/extract /out/*-boot.jar
 
 FROM eclipse-temurin:25-jre-noble
 ENV TZ=Asia/Shanghai
 RUN apt-get update \
  && apt-get install -y --no-install-recommends nginx gettext-base curl supervisor \
  && rm -rf /var/lib/apt/lists/* /etc/nginx/sites-enabled/default /etc/supervisor/conf.d/* \
- && mkdir -p /app/apps /app/logs/mgt /app/logs/portal /app/logs/open-api /app/logs/auth /app/run/nginx /data /etc/nginx/templates \
+ && mkdir -p /app/apps /app/libs /app/logs/mgt /app/logs/portal /app/logs/open-api /app/logs/auth /app/run/nginx /data /etc/nginx/templates \
  && sed -i '/^user www-data;/d; s|pid /run/nginx.pid;|pid /app/run/nginx.pid;|' /etc/nginx/nginx.conf \
  && groupadd --gid 10001 brainid \
  && useradd --uid 10001 --gid brainid --home-dir /data --no-create-home --shell /usr/sbin/nologin brainid \
  && chown -R brainid:brainid /app /data /var/lib/nginx /var/log/nginx /etc/nginx/conf.d
 WORKDIR /app
-COPY --from=backend /out/ /app/apps/
+COPY --from=backend /out/apps/ /app/apps/
+COPY --from=backend /out/libs/ /app/libs/
 COPY deploy/supervisord.conf /etc/supervisor/supervisord.conf
 COPY --chmod=755 deploy/scripts/ /usr/local/bin/
 COPY deploy/nginx/ /etc/nginx/templates/
