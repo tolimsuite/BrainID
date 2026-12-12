@@ -174,26 +174,27 @@ These instructions apply to the entire repository.
   `crpi-phd3cqbfis9wt0gb.cn-hongkong.personal.cr.aliyuncs.com/tolim/brainid:<version>`; build a
   local image with `docker build -t brainid:0.1.0-alpha.1 .` when needed.
 - The container runs as the unprivileged user `brainid` (UID/GID 10001) and nginx listens on
-  `8080`/`8443`; the compose file publishes them as host `80`/`443`. Upgrading a deployment
+  `8080`/`8443`; the compose file publishes `8080` as host `18080` behind the TLS-terminating
+  reverse proxy. Upgrading a deployment
   created before the unprivileged image requires
   `docker run --rm -v <stack>_mgt-home:/data -v <stack>_app-logs:/logs alpine:3 chown -R 10001:10001 /data /logs`
   so the data and log volumes stay writable, and TLS certificates under `deploy/certs/` must be
   readable by UID 10001 (for example `chown 10001:10001 deploy/certs/privkey.pem`).
 - Run the application container with
   `docker compose -f deploy/docker-compose.yml up -d` after logging in to the registry with
-  `docker login crpi-phd3cqbfis9wt0gb.cn-hongkong.personal.cr.aliyuncs.com`, copying
-  `deploy/.env.example` to `deploy/.env`, and setting the four domains (`BRAINID_AUTH_DOMAIN`
-  included), the OIDC client secrets (`BRAINID_AUTH_CLIENTS_PORTAL_SECRET` /
-  `BRAINID_AUTH_CLIENTS_MGT_SECRET`), and the PostgreSQL, Redis, and Elasticsearch connection
-  settings. The compose file pulls the published image tagged by `BRAINID_VERSION` and runs only
-  the application container; those middleware services are external. The container joins the
-  external `1panel-network` Docker network so the middleware containers resolve by name.
+  `docker login crpi-phd3cqbfis9wt0gb.cn-hongkong.personal.cr.aliyuncs.com`. The compose file
+  carries the complete deployment configuration inline (domains, OIDC client secrets, the
+  PostgreSQL, Redis, and Elasticsearch connection settings, the https public base URLs, the
+  `1panel-network` attachment, and the host `18080` publication); it pulls the `latest` release
+  image and runs only the application container, while the middleware services are external and
+  resolve by container name on `1panel-network`.
 - TLS certificates for the four domains go in `deploy/certs/` as `fullchain.pem` and
   `privkey.pem`; set `BRAINID_HTTP_ONLY=true` only when an external proxy terminates TLS.
 - Each process derives its public base URL (`brainid.server.*-public-base-url`, used by OIDC
   issuers, SSO callbacks, and email links) from its domain and the TLS mode in
   `deploy/scripts/run-java.sh`; override `BRAINID_SERVER_[AUTH|MGT|PORTAL|OPENAPI]PUBLICBASEURL`
-  in the environment when the external URL differs.
+  in the environment when the external URL differs. When a proxy terminates TLS, always set the
+  four URLs to the https addresses: the derived `http://` URLs break OIDC redirect validation.
 - The initial administrator password is generated randomly and written to
   `/data/.brainid/secrets/initialAdminPassword` in the container; the default account is
   `parsonbyte`. Pass `-Dinitial.password.type=value -Dinitial.password.value=<password>` to use a

@@ -101,22 +101,22 @@ Elasticsearch 索引审计事件。部署镜像由 supervisord 托管四个 boot
 
 ```bash
 docker login crpi-phd3cqbfis9wt0gb.cn-hongkong.personal.cr.aliyuncs.com
-cp deploy/.env.example deploy/.env
-# 填写四个域名、两个 OIDC 客户端密钥以及中间件连接信息
 docker compose -f deploy/docker-compose.yml up -d
 ```
 
-在 `deploy/.env` 中把 `BRAINID_VERSION` 设为任意已发布的 tag。若要在本地构建镜像，先执行
+`deploy/docker-compose.yml` 内联了完整的部署配置——域名、凭据、`1panel-network` 网络接入与
+宿主机 `18080` 端口发布，换环境时直接改这个文件即可。若要在本地构建其他 tag 的镜像，先执行
 `docker build -t crpi-phd3cqbfis9wt0gb.cn-hongkong.personal.cr.aliyuncs.com/tolim/brainid:<version> .`。
 
 `deploy/docker-compose.yml` 只运行应用容器，中间件由外部提供。应用容器会加入中间件容器所在的
 外部 Docker 网络 `1panel-network`，从而可用容器名解析中间件。把 `fullchain.pem` 与
 `privkey.pem` 放入 `deploy/certs/` 以启用 TLS；若由外部代理终止 TLS，请设置
-`BRAINID_HTTP_ONLY=true`。
+`BRAINID_HTTP_ONLY=true`，此时容器发布在宿主机 `18080`，四个域名反代到该端口
+（编排中已把公开地址设为 https）。
 
 | 服务 | 地址 |
 | --- | --- |
-| 用户门户 | `https://<BRAINID_PORTAL_DOMAIN>`（发布在 `443`） |
+| 用户门户 | `https://<BRAINID_PORTAL_DOMAIN>`（反代到宿主机 `18080`） |
 | 管理控制台 | `https://<BRAINID_MGT_DOMAIN>` |
 | 认证服务 | `https://<BRAINID_AUTH_DOMAIN>` |
 | Open API | `https://<BRAINID_OPENAPI_DOMAIN>` |
