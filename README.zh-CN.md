@@ -109,10 +109,10 @@ docker compose -f deploy/docker-compose.yml up -d
 在 `deploy/.env` 中把 `BRAINID_VERSION` 设为任意已发布的 tag。若要在本地构建镜像，先执行
 `docker build -t crpi-phd3cqbfis9wt0gb.cn-hongkong.personal.cr.aliyuncs.com/tolim/brainid:<version> .`。
 
-`deploy/docker-compose.yml` 只运行应用容器，中间件由外部提供。把 `BRAINID_MIDDLEWARE_NETWORK`
-设为与中间件容器共享的外部 Docker 网络名（例如 `1panel-network`），应用容器会加入该网络，
-从而可用容器名解析中间件。把 `fullchain.pem` 与 `privkey.pem` 放入 `deploy/certs/` 以启用
-TLS；若由外部代理终止 TLS，请设置 `BRAINID_HTTP_ONLY=true`。
+`deploy/docker-compose.yml` 只运行应用容器，中间件由外部提供。应用容器会加入中间件容器所在的
+外部 Docker 网络 `1panel-network`，从而可用容器名解析中间件。把 `fullchain.pem` 与
+`privkey.pem` 放入 `deploy/certs/` 以启用 TLS；若由外部代理终止 TLS，请设置
+`BRAINID_HTTP_ONLY=true`。
 
 | 服务 | 地址 |
 | --- | --- |
