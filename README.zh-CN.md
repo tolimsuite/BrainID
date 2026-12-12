@@ -97,11 +97,17 @@ Elasticsearch 索引审计事件。部署镜像由 supervisord 托管四个 boot
 
 环境要求：Docker 与 Compose，以及可访问的 PostgreSQL、Redis、Elasticsearch。
 
+镜像发布在阿里云容器镜像服务上，拉取前先登录一次。
+
 ```bash
+docker login crpi-phd3cqbfis9wt0gb.cn-hongkong.personal.cr.aliyuncs.com
 cp deploy/.env.example deploy/.env
 # 填写四个域名、两个 OIDC 客户端密钥以及中间件连接信息
-docker compose -f deploy/docker-compose.yml up -d --build
+docker compose -f deploy/docker-compose.yml up -d
 ```
+
+在 `deploy/.env` 中把 `BRAINID_VERSION` 设为任意已发布的 tag。若要在本地构建镜像，先执行
+`docker build -t crpi-phd3cqbfis9wt0gb.cn-hongkong.personal.cr.aliyuncs.com/tolim/brainid:<version> .`。
 
 `deploy/docker-compose.yml` 只运行应用容器，中间件由外部提供。把 `fullchain.pem` 与
 `privkey.pem` 放入 `deploy/certs/` 以启用 TLS；若由外部代理终止 TLS，请设置

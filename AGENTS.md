@@ -167,8 +167,9 @@ These instructions apply to the entire repository.
 ## Container Deployment
 
 - The deployment image bundles the auth, portal, management, and Open API bootJars (with the
-  built SPAs) and nginx in one container supervised by supervisord. Build it with
-  `docker build -t brainid:0.1.0-alpha.1 .`.
+  built SPAs) and nginx in one container supervised by supervisord. Releases publish it as
+  `crpi-phd3cqbfis9wt0gb.cn-hongkong.personal.cr.aliyuncs.com/tolim/brainid:<version>`; build a
+  local image with `docker build -t brainid:0.1.0-alpha.1 .` when needed.
 - The container runs as the unprivileged user `brainid` (UID/GID 10001) and nginx listens on
   `8080`/`8443`; the compose file publishes them as host `80`/`443`. Upgrading a deployment
   created before the unprivileged image requires
@@ -176,12 +177,13 @@ These instructions apply to the entire repository.
   so the data and log volumes stay writable, and TLS certificates under `deploy/certs/` must be
   readable by UID 10001 (for example `chown 10001:10001 deploy/certs/privkey.pem`).
 - Run the application container with
-  `docker compose -f deploy/docker-compose.yml up -d --build` after copying
-  `deploy/.env.example` to `deploy/.env` and setting the four domains (`BRAINID_AUTH_DOMAIN`
+  `docker compose -f deploy/docker-compose.yml up -d` after logging in to the registry with
+  `docker login crpi-phd3cqbfis9wt0gb.cn-hongkong.personal.cr.aliyuncs.com`, copying
+  `deploy/.env.example` to `deploy/.env`, and setting the four domains (`BRAINID_AUTH_DOMAIN`
   included), the OIDC client secrets (`BRAINID_AUTH_CLIENTS_PORTAL_SECRET` /
   `BRAINID_AUTH_CLIENTS_MGT_SECRET`), and the PostgreSQL, Redis, and Elasticsearch connection
-  settings. The compose file runs only the application
-  container; those middleware services are external.
+  settings. The compose file pulls the published image tagged by `BRAINID_VERSION` and runs only
+  the application container; those middleware services are external.
 - TLS certificates for the four domains go in `deploy/certs/` as `fullchain.pem` and
   `privkey.pem`; set `BRAINID_HTTP_ONLY=true` only when an external proxy terminates TLS.
 - Each process derives its public base URL (`brainid.server.*-public-base-url`, used by OIDC
