@@ -144,9 +144,32 @@ jobs:
         run: |
           set -euo pipefail
           version="${{ steps.version.outputs.version }}"
-          message="$(printf 'BrainID v%s 已发布\n镜像: %s:%s\nRelease: https://github.com/%s/releases/tag/v%s' \
-            "$version" "$IMAGE" "$version" "$GITHUB_REPOSITORY" "$version")"
-          payload="$(jq -n --arg text "$message" '{msg_type: "text", content: {text: $text}}')"
+          notes="$(awk -v ver="$version" '
+            $0 ~ "^## \\[" ver "\\]" {found=1; next}
+            found && /^## \[/ {exit}
+            found {print}
+          ' CHANGELOG.zh.md | sed -E 's/^### (.*)$/**\1**/' | sed -e '/./,$!d')"
+          if [ -z "$notes" ]; then
+            notes="本次发布暂无变更记录。"
+          fi
+          image="$IMAGE:$version"
+          url="https://github.com/$GITHUB_REPOSITORY/releases/tag/v$version"
+          payload="$(jq -n \
+            --arg title "BrainID v$version 已发布" \
+            --arg meta "**镜像**：$image\n**Release**：$url" \
+            --arg notes "$notes" \
+            '{
+              msg_type: "interactive",
+              card: {
+                config: {wide_screen_mode: true},
+                header: {title: {tag: "plain_text", content: $title}, template: "green"},
+                elements: [
+                  {tag: "div", text: {tag: "lark_md", content: $meta}},
+                  {tag: "hr"},
+                  {tag: "div", text: {tag: "lark_md", content: $notes}}
+                ]
+              }
+            }')"
           curl -sS --fail-with-body --retry 3 --retry-delay 2 \
             -H 'Content-Type: application/json' \
             -d "$payload" \
