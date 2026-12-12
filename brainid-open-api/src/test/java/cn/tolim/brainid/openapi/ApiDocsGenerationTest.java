@@ -85,7 +85,29 @@ class ApiDocsGenerationTest {
     assertThat(document.path("openapi").asText()).startsWith("3.0");
     assertThat(document.path("paths").size()).isPositive();
 
+    JsonNode accessTokenScheme =
+        document.path("components").path("securitySchemes").path("accessToken");
+    assertThat(accessTokenScheme.path("type").asText()).isEqualTo("apiKey");
+    assertThat(accessTokenScheme.path("in").asText()).isEqualTo("header");
+    assertThat(accessTokenScheme.path("name").asText()).isEqualTo("x-brainid-access-token");
+    assertThat(
+            operation(document, "/account/user/list", "get")
+                .path("security")
+                .get(0)
+                .has("accessToken"))
+        .isTrue();
+    assertThat(operation(document, "/auth/access_token", "post").has("security")).isFalse();
+
     writeFragment(body);
+  }
+
+  private JsonNode operation(JsonNode document, String pathSuffix, String method) {
+    return document.path("paths").properties().stream()
+        .filter(entry -> entry.getKey().endsWith(pathSuffix))
+        .findFirst()
+        .orElseThrow()
+        .getValue()
+        .path(method);
   }
 
   private void writeFragment(String body) throws IOException {

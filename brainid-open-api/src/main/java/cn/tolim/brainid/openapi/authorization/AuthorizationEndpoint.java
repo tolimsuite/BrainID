@@ -2,7 +2,7 @@ package cn.tolim.brainid.openapi.authorization;
 
 import static cn.tolim.brainid.openapi.constant.OpenApiStatus.*;
 import static cn.tolim.brainid.openapi.constant.OpenApiV1Constants.ACCESS_TOKEN_EXPIRES_IN;
-import static cn.tolim.brainid.openapi.constant.OpenApiV1Constants.AUTH_PATH;
+import static cn.tolim.brainid.openapi.constant.OpenApiV1Constants.ACCESS_TOKEN_PATH;
 
 import cn.tolim.brainid.communal.entity.app.AppEntity;
 import cn.tolim.brainid.communal.repository.app.AppRepository;
@@ -27,14 +27,12 @@ import org.springframework.web.bind.annotation.*;
 
 @Tag(name = "Access credentials")
 @RestController
-@RequestMapping(value = AUTH_PATH)
+@RequestMapping(value = ACCESS_TOKEN_PATH)
 public class AuthorizationEndpoint {
   private final Logger logger = LoggerFactory.getLogger(AuthorizationEndpoint.class);
 
   @Operation(summary = "Get access token")
-  @PostMapping(
-      value = "/access_token",
-      consumes = {MediaType.APPLICATION_JSON_VALUE})
+  @PostMapping(consumes = {MediaType.APPLICATION_JSON_VALUE})
   public GetAccessTokenResponse getAccessToken(
       @RequestBody(required = false) GetAccessTokenRequest request) {
     GetAccessTokenResponse response = new GetAccessTokenResponse();

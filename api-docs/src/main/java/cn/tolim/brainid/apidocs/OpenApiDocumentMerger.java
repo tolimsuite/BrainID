@@ -74,8 +74,8 @@ public final class OpenApiDocumentMerger {
 
     ArrayNode servers = document.putArray("servers");
     ObjectNode server = servers.addObject();
-    server.put("url", "http://localhost:9000");
-    server.put("description", "BrainID gateway");
+    server.put("url", "/");
+    server.put("description", "BrainID API origin; use the public domain of the application being called");
 
     ArrayNode tagArray = document.putArray("tags");
     tags.values().forEach(tagArray::add);

@@ -7,8 +7,8 @@
   },
   "servers" : [
     {
-      "url" : "http://localhost:9000",
-      "description" : "BrainID gateway"
+      "url" : "/",
+      "description" : "BrainID API origin; use the public domain of the application being called"
     }
   ],
   "tags" : [
@@ -147,6 +147,11 @@
             "description" : "OK"
           }
         },
+        "security" : [
+          {
+            "accessToken" : [ ]
+          }
+        ],
         "summary" : "Create app account",
         "tags" : [
           "App account"
@@ -178,6 +183,11 @@
             "description" : "OK"
           }
         },
+        "security" : [
+          {
+            "accessToken" : [ ]
+          }
+        ],
         "summary" : "Delete app account",
         "tags" : [
           "App account"
@@ -294,6 +304,11 @@
             "description" : "OK"
           }
         },
+        "security" : [
+          {
+            "accessToken" : [ ]
+          }
+        ],
         "summary" : "Get app account list",
         "tags" : [
           "App account"
@@ -533,6 +548,11 @@
             "description" : "OK"
           }
         },
+        "security" : [
+          {
+            "accessToken" : [ ]
+          }
+        ],
         "summary" : "Create organization",
         "tags" : [
           "Organization"
@@ -564,6 +584,11 @@
             "description" : "OK"
           }
         },
+        "security" : [
+          {
+            "accessToken" : [ ]
+          }
+        ],
         "summary" : "Delete organization",
         "tags" : [
           "Organization"
@@ -595,6 +620,11 @@
             "description" : "OK"
           }
         },
+        "security" : [
+          {
+            "accessToken" : [ ]
+          }
+        ],
         "summary" : "Disable organization",
         "tags" : [
           "Organization"
@@ -626,6 +656,11 @@
             "description" : "OK"
           }
         },
+        "security" : [
+          {
+            "accessToken" : [ ]
+          }
+        ],
         "summary" : "Enable organization",
         "tags" : [
           "Organization"
@@ -657,6 +692,11 @@
             "description" : "OK"
           }
         },
+        "security" : [
+          {
+            "accessToken" : [ ]
+          }
+        ],
         "summary" : "Update organization",
         "tags" : [
           "Organization"
@@ -688,6 +728,11 @@
             "description" : "OK"
           }
         },
+        "security" : [
+          {
+            "accessToken" : [ ]
+          }
+        ],
         "summary" : "Get organization ID by external ID",
         "tags" : [
           "Organization"
@@ -719,6 +764,11 @@
             "description" : "OK"
           }
         },
+        "security" : [
+          {
+            "accessToken" : [ ]
+          }
+        ],
         "summary" : "Get organization by ID",
         "tags" : [
           "Organization"
@@ -750,6 +800,11 @@
             "description" : "OK"
           }
         },
+        "security" : [
+          {
+            "accessToken" : [ ]
+          }
+        ],
         "summary" : "Get child organizations by parent ID",
         "tags" : [
           "Organization"
@@ -968,6 +1023,11 @@
             "description" : "OK"
           }
         },
+        "security" : [
+          {
+            "accessToken" : [ ]
+          }
+        ],
         "summary" : "Create user",
         "tags" : [
           "User management"
@@ -999,6 +1059,11 @@
             "description" : "OK"
           }
         },
+        "security" : [
+          {
+            "accessToken" : [ ]
+          }
+        ],
         "summary" : "Delete user",
         "tags" : [
           "User management"
@@ -1030,6 +1095,11 @@
             "description" : "OK"
           }
         },
+        "security" : [
+          {
+            "accessToken" : [ ]
+          }
+        ],
         "summary" : "Disable user",
         "tags" : [
           "User management"
@@ -1061,6 +1131,11 @@
             "description" : "OK"
           }
         },
+        "security" : [
+          {
+            "accessToken" : [ ]
+          }
+        ],
         "summary" : "Enable user",
         "tags" : [
           "User management"
@@ -1211,6 +1286,11 @@
             "description" : "OK"
           }
         },
+        "security" : [
+          {
+            "accessToken" : [ ]
+          }
+        ],
         "summary" : "Get user list",
         "tags" : [
           "User management"
@@ -1242,6 +1322,11 @@
             "description" : "OK"
           }
         },
+        "security" : [
+          {
+            "accessToken" : [ ]
+          }
+        ],
         "summary" : "Update user",
         "tags" : [
           "User management"
@@ -1298,6 +1383,11 @@
             "description" : "OK"
           }
         },
+        "security" : [
+          {
+            "accessToken" : [ ]
+          }
+        ],
         "summary" : "Get user ID",
         "tags" : [
           "User management"
@@ -1329,6 +1419,11 @@
             "description" : "OK"
           }
         },
+        "security" : [
+          {
+            "accessToken" : [ ]
+          }
+        ],
         "summary" : "Get user",
         "tags" : [
           "User management"
@@ -14190,6 +14285,14 @@
             "type" : "string"
           }
         }
+      }
+    },
+    "securitySchemes" : {
+      "accessToken" : {
+        "description" : "Access token issued by /apis/brainid.tolim.cn/0.1.0-alpha.1/auth/access_token",
+        "in" : "header",
+        "name" : "x-brainid-access-token",
+        "type" : "apiKey"
       }
     }
   }
