@@ -1,41 +1,51 @@
 name: brainid
 
+networks:
+  1panel-network:
+    external: true
+
 services:
   brainid:
-    image: crpi-phd3cqbfis9wt0gb.cn-hongkong.personal.cr.aliyuncs.com/tolim/brainid:${BRAINID_VERSION:?BRAINID_VERSION is required}
+    container_name: brainid
+    image: crpi-phd3cqbfis9wt0gb.cn-hongkong.personal.cr.aliyuncs.com/tolim/brainid:latest
     restart: unless-stopped
     init: true
     stop_grace_period: 60s
     extra_hosts:
       - "host.docker.internal:host-gateway"
+    networks:
+      - 1panel-network
     environment:
-      TZ: ${TZ:-Asia/Shanghai}
-      SPRING_DATASOURCE_URL: jdbc:postgresql://${POSTGRES_HOST:?POSTGRES_HOST is required}:${POSTGRES_PORT:-5432}/${POSTGRES_DB:-brainid}${POSTGRES_PARAMS:-}
-      SPRING_DATASOURCE_USERNAME: ${POSTGRES_USER:-brainid}
-      SPRING_DATASOURCE_PASSWORD: ${POSTGRES_PASSWORD:?POSTGRES_PASSWORD is required}
-      SPRING_DATA_REDIS_HOST: ${REDIS_HOST:?REDIS_HOST is required}
-      SPRING_DATA_REDIS_PORT: ${REDIS_PORT:-6379}
-      SPRING_DATA_REDIS_PASSWORD: ${REDIS_PASSWORD:-}
-      BRAINID_ELASTICSEARCH_URIS: ${BRAINID_ELASTICSEARCH_URIS:?BRAINID_ELASTICSEARCH_URIS is required}
-      SPRING_ELASTICSEARCH_USERNAME: ${ELASTICSEARCH_USERNAME:-}
-      SPRING_ELASTICSEARCH_PASSWORD: ${ELASTICSEARCH_PASSWORD:-}
-      SERVER_FORWARD_HEADERS_STRATEGY: framework
-      BRAINID_PORTAL_DOMAIN: ${BRAINID_PORTAL_DOMAIN:?BRAINID_PORTAL_DOMAIN is required}
-      BRAINID_MGT_DOMAIN: ${BRAINID_MGT_DOMAIN:?BRAINID_MGT_DOMAIN is required}
-      BRAINID_OPENAPI_DOMAIN: ${BRAINID_OPENAPI_DOMAIN:?BRAINID_OPENAPI_DOMAIN is required}
-      BRAINID_AUTH_DOMAIN: ${BRAINID_AUTH_DOMAIN:?BRAINID_AUTH_DOMAIN is required}
-      BRAINID_AUTH_CLIENTS_PORTAL_SECRET: ${BRAINID_AUTH_CLIENTS_PORTAL_SECRET:?BRAINID_AUTH_CLIENTS_PORTAL_SECRET is required}
-      BRAINID_AUTH_CLIENTS_MGT_SECRET: ${BRAINID_AUTH_CLIENTS_MGT_SECRET:?BRAINID_AUTH_CLIENTS_MGT_SECRET is required}
-      BRAINID_AUTH_PORTAL_CLIENT_SECRET: ${BRAINID_AUTH_CLIENTS_PORTAL_SECRET:?BRAINID_AUTH_CLIENTS_PORTAL_SECRET is required}
-      BRAINID_AUTH_MGT_CLIENT_SECRET: ${BRAINID_AUTH_CLIENTS_MGT_SECRET:?BRAINID_AUTH_CLIENTS_MGT_SECRET is required}
-      BRAINID_HTTP_ONLY: ${BRAINID_HTTP_ONLY:-false}
-      AUTH_JAVA_OPTS: ${AUTH_JAVA_OPTS:-}
-      MGT_JAVA_OPTS: ${MGT_JAVA_OPTS:-}
-      PORTAL_JAVA_OPTS: ${PORTAL_JAVA_OPTS:-}
-      OPENAPI_JAVA_OPTS: ${OPENAPI_JAVA_OPTS:-}
+      - TZ=Asia/Shanghai
+      - SPRING_DATASOURCE_URL=jdbc:postgresql://1Panel-postgresql-k9kz:5432/brainid
+      - SPRING_DATASOURCE_USERNAME=brainid
+      - SPRING_DATASOURCE_PASSWORD=brainid1
+      - SPRING_DATA_REDIS_HOST=redis-brainid
+      - SPRING_DATA_REDIS_PORT=6379
+      - SPRING_DATA_REDIS_PASSWORD=redis-brainid
+      - BRAINID_ELASTICSEARCH_URIS=https://es.slainc.cn
+      - SPRING_ELASTICSEARCH_USERNAME=elastic
+      - SPRING_ELASTICSEARCH_PASSWORD=brainidtest
+      - SERVER_FORWARD_HEADERS_STRATEGY=framework
+      - BRAINID_PORTAL_DOMAIN=portal.slainc.cn
+      - BRAINID_MGT_DOMAIN=mgt.slainc.cn
+      - BRAINID_OPENAPI_DOMAIN=openapi.slainc.cn
+      - BRAINID_AUTH_DOMAIN=sso.slainc.cn
+      - BRAINID_SERVER_PORTALPUBLICBASEURL=https://portal.slainc.cn
+      - BRAINID_SERVER_MGTPUBLICBASEURL=https://mgt.slainc.cn
+      - BRAINID_SERVER_OPENAPIPUBLICBASEURL=https://openapi.slainc.cn
+      - BRAINID_SERVER_AUTHPUBLICBASEURL=https://sso.slainc.cn
+      - BRAINID_AUTH_CLIENTS_PORTAL_SECRET=6f1c9a0e2b7d4f83a5c6e1d2b3a4c5d6
+      - BRAINID_AUTH_CLIENTS_MGT_SECRET=9e8d7c6b5a4938271605f4e3d2c1b0a9
+      - BRAINID_AUTH_PORTAL_CLIENT_SECRET=6f1c9a0e2b7d4f83a5c6e1d2b3a4c5d6
+      - BRAINID_AUTH_MGT_CLIENT_SECRET=9e8d7c6b5a4938271605f4e3d2c1b0a9
+      - BRAINID_HTTP_ONLY=true
+      - AUTH_JAVA_OPTS=-Xms512m -Xmx1g
+      - MGT_JAVA_OPTS=-Xms512m -Xmx1g
+      - PORTAL_JAVA_OPTS=-Xms512m -Xmx1g
+      - OPENAPI_JAVA_OPTS=-Xms256m -Xmx512m
     ports:
-      - "80:8080"
-      - "443:8443"
+      - "18080:8080"
     logging:
       driver: json-file
       options:
@@ -49,14 +59,7 @@ services:
       - ./certs:/etc/nginx/certs:ro
       - mgt-home:/data
       - app-logs:/app/logs
-    networks:
-      - middleware
 
 volumes:
   mgt-home:
   app-logs:
-
-networks:
-  middleware:
-    external: true
-    name: 1panel-network

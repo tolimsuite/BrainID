@@ -108,13 +108,12 @@ The image is published to Alibaba Cloud Container Registry; log in once before p
 
 ```bash
 docker login crpi-phd3cqbfis9wt0gb.cn-hongkong.personal.cr.aliyuncs.com
-cp deploy/.env.example deploy/.env
-# fill in the four domains, the two OIDC client secrets, and the middleware settings
 docker compose -f deploy/docker-compose.yml up -d
 ```
 
-Set `BRAINID_VERSION` in `deploy/.env` to a published tag (see `deploy/.env.example`). To
-build the image locally instead, run
+`deploy/docker-compose.yml` carries the complete deployment configuration inline — domains,
+credentials, the `1panel-network` attachment, and the host `18080` publication. Edit it in place
+for another environment. To build the image locally with another tag instead, run
 `docker build -t crpi-phd3cqbfis9wt0gb.cn-hongkong.personal.cr.aliyuncs.com/tolim/brainid:<version> .`
 first.
 
@@ -122,11 +121,13 @@ first.
 external. The application container joins the external `1panel-network` Docker network that the
 middleware containers share, so the middleware hosts resolve by container name. Put
 `fullchain.pem` and `privkey.pem` in `deploy/certs/` for TLS, or set `BRAINID_HTTP_ONLY=true`
-when an external proxy terminates TLS.
+when an external proxy terminates TLS; in that mode the container is published on host `18080`
+and the four domains are reverse proxied to it (the compose file already sets the public base
+URLs to the https addresses).
 
 | Service | Address |
 | --- | --- |
-| Portal | `https://<BRAINID_PORTAL_DOMAIN>` (published on `443`) |
+| Portal | `https://<BRAINID_PORTAL_DOMAIN>` (reverse proxy to host `18080`) |
 | Console | `https://<BRAINID_MGT_DOMAIN>` |
 | Auth | `https://<BRAINID_AUTH_DOMAIN>` |
 | Open API | `https://<BRAINID_OPENAPI_DOMAIN>` |

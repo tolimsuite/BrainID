@@ -6,3 +6,9 @@ paths = [
   '''brainid-support/src/main/java/cn/tolim/brainid/support/util/CertUtils\.java''',
   '''brainid-web/apps/mgt/src/modules/dashboard/components/authn-zone/china\.json'''
 ]
+
+[[allowlists]]
+description = "The deployment compose carries the private deployment's credentials inline by operator request"
+paths = [
+  '''deploy/docker-compose\.yml'''
+]
