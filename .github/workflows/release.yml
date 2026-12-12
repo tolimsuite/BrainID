@@ -148,15 +148,30 @@ jobs:
             $0 ~ "^## \\[" ver "\\]" {found=1; next}
             found && /^## \[/ {exit}
             found {print}
-          ' CHANGELOG.zh.md | sed -E 's/^### (.*)$/**\1**/' | sed -e '/./,$!d')"
+          ' CHANGELOG.zh.md \
+          | sed -e 's/`//g' -e 's/^### \(.*\)$/**\1**/' \
+          | awk '
+            BEGIN { n = 0 }
+            /^[[:space:]]*$/ { if (buf != "") { out[++n] = buf; buf = "" } out[++n] = ""; next }
+            /^- / || /^\*\*/ { if (buf != "") out[++n] = buf; buf = $0; next }
+            { line = $0; sub(/^[[:space:]]+/, "", line); if (buf != "") buf = buf " " line; else buf = line }
+            END {
+              if (buf != "") out[++n] = buf
+              start = 1
+              while (start <= n && out[start] == "") start++
+              while (n >= start && out[n] == "") n--
+              for (i = start; i <= n; i++) print out[i]
+            }
+          ')"
           if [ -z "$notes" ]; then
             notes="本次发布暂无变更记录。"
           fi
           image="$IMAGE:$version"
           url="https://github.com/$GITHUB_REPOSITORY/releases/tag/v$version"
+          meta="$(printf '**镜像**：%s\n**Release**：%s' "$image" "$url")"
           payload="$(jq -n \
             --arg title "BrainID v$version 已发布" \
-            --arg meta "**镜像**：$image\n**Release**：$url" \
+            --arg meta "$meta" \
             --arg notes "$notes" \
             '{
               msg_type: "interactive",
