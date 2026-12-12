@@ -46,6 +46,8 @@ These instructions apply to the entire repository.
   `crpi-phd3cqbfis9wt0gb.cn-hongkong.personal.cr.aliyuncs.com/tolim/brainid` using the
   `ACR_USERNAME`/`ACR_PASSWORD` repository secrets, and creates the `v<version>` GitHub release
   from `CHANGELOG.md`. Keep `CHANGELOG.md` and `CHANGELOG.zh.md` in sync when releasing.
+  GitHub Actions is the only image publishing path: never push `release-v*` tags, which match the
+  ACR built-in build rule and would trigger a redundant ACR-side build.
 
 ## API Documentation
 
