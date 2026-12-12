@@ -48,26 +48,29 @@ public class PasswordResetService {
   private static final Logger logger = LoggerFactory.getLogger(PasswordResetService.class);
 
   public Boolean forgetPasswordCode(String recipient) {
+    if (!isEmailValidate(recipient) && !isPhoneValidate(recipient)) {
+      logger.info(Messages.get("log.portal.account.forget_password_invalid_recipient"));
+      throw new BadParamsException(Messages.get("error.portal.account.invalid_recipient"));
+    }
     if (isEmailValidate(recipient)) {
       Optional<UserEntity> byEmail = userRepository.findByEmail(recipient);
       if (byEmail.isPresent()) {
         otpContextHelp.sendOtp(
             recipient, MailType.FORGET_PASSWORD.getCode(), MessageNoticeChannel.MAIL);
-        return true;
+      } else {
+        logger.info(Messages.get("log.portal.account.forget_password_unknown_email"));
       }
-      logger.warn(Messages.get("log.portal.account.forget_password_unknown_email"));
-    } else if (isPhoneValidate(recipient)) {
-      Optional<UserEntity> byPhone =
-          userRepository.findByPhone(PhoneUtils.getPhoneNumber(recipient));
-      if (byPhone.isPresent()) {
-        otpContextHelp.sendOtp(
-            recipient, SmsType.FORGET_PASSWORD.getCode(), MessageNoticeChannel.SMS);
-        return true;
-      }
-      logger.warn(Messages.get("log.portal.account.forget_password_unknown_phone"));
+      return true;
     }
-    logger.error(Messages.get("log.portal.account.forget_password_invalid_recipient"));
-    throw new BadParamsException(Messages.get("error.portal.account.invalid_recipient"));
+    Optional<UserEntity> byPhone =
+        userRepository.findByPhone(PhoneUtils.getPhoneNumber(recipient));
+    if (byPhone.isPresent()) {
+      otpContextHelp.sendOtp(
+          recipient, SmsType.FORGET_PASSWORD.getCode(), MessageNoticeChannel.SMS);
+    } else {
+      logger.info(Messages.get("log.portal.account.forget_password_unknown_phone"));
+    }
+    return true;
   }
 
   public Boolean prepareForgetPassword(String recipient, String code) {
