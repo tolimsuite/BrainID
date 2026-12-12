@@ -13,6 +13,6 @@
     "typescript": "~7.0.2"
   },
   "dependencies": {
-    "@brainid/api-client": "0.1.0-alpha.2"
+    "@brainid/api-client": "0.1.0-alpha.1"
   }
 }
