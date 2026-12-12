@@ -49,7 +49,14 @@ services:
       - ./certs:/etc/nginx/certs:ro
       - mgt-home:/data
       - app-logs:/app/logs
+    networks:
+      - middleware
 
 volumes:
   mgt-home:
   app-logs:
+
+networks:
+  middleware:
+    external: true
+    name: ${BRAINID_MIDDLEWARE_NETWORK:?BRAINID_MIDDLEWARE_NETWORK is required}

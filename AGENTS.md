@@ -186,7 +186,9 @@ These instructions apply to the entire repository.
   included), the OIDC client secrets (`BRAINID_AUTH_CLIENTS_PORTAL_SECRET` /
   `BRAINID_AUTH_CLIENTS_MGT_SECRET`), and the PostgreSQL, Redis, and Elasticsearch connection
   settings. The compose file pulls the published image tagged by `BRAINID_VERSION` and runs only
-  the application container; those middleware services are external.
+  the application container; those middleware services are external. The container joins the
+  external Docker network named by `BRAINID_MIDDLEWARE_NETWORK` (for example `1panel-network`)
+  so the middleware containers resolve by name.
 - TLS certificates for the four domains go in `deploy/certs/` as `fullchain.pem` and
   `privkey.pem`; set `BRAINID_HTTP_ONLY=true` only when an external proxy terminates TLS.
 - Each process derives its public base URL (`brainid.server.*-public-base-url`, used by OIDC
