@@ -1,7 +1,7 @@
 # syntax=docker/dockerfile:1.7
 ARG BRAINID_VERSION=0.1.0-alpha.1
 
-FROM node:25-alpine AS web
+FROM node:24-alpine AS web
 WORKDIR /src/brainid-web
 COPY brainid-web ./
 RUN npm ci \
