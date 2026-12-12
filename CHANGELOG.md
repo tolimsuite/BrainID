@@ -22,6 +22,8 @@ No changes yet.
 - The portal account-binding entries now return absolute authorization URLs pointing at the auth
   service; the binding popup previously opened the relative `/apis/.../authn/...` path on the
   portal origin and rendered the portal 404 page.
+- Unauthenticated visitors no longer see the console or portal layout while the session state
+  resolves; the route guard shows a full-page loading indicator and then redirects to sign-in.
 
 ## [0.1.0-alpha.2] - 2026-12-12
 

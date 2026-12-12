@@ -1,4 +1,5 @@
 import { useAuth } from '@brainid/site-authentication/react';
+import { PageLoading } from '@brainid/site-ui';
 import { history } from '@@/core/history';
 import { useEffect } from 'react';
 import type { ReactElement, ReactNode } from 'react';
@@ -38,6 +39,10 @@ export const RouteGuard = ({ children }: Readonly<{ children: ReactNode }>): Rea
       active = false;
     };
   }, [currentUser, loading]);
+
+  if (loading || currentUser === undefined) {
+    return <PageLoading />;
+  }
 
   return <>{children}</>;
 };
