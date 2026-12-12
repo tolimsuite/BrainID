@@ -308,6 +308,23 @@ class OpenApiDocumentMergerTest {
     assertThat(Files.readString(first)).endsWith("\n");
   }
 
+  @Test
+  void declaresADeploymentRelativeServer() throws IOException {
+    Path fragment =
+        write(
+            "fragment.json",
+            """
+            {"openapi": "3.0.1", "paths": {}}
+            """);
+
+    Path output = temporaryDirectory.resolve("openapi.json");
+    merger.merge(output, List.of(fragment), PREFIX, VERSION);
+
+    JsonNode document = mapper.readTree(Files.readString(output));
+    assertThat(document.path("servers").size()).isEqualTo(1);
+    assertThat(document.path("servers").get(0).path("url").asText()).isEqualTo("/");
+  }
+
   private Path write(String name, String content) throws IOException {
     Path file = temporaryDirectory.resolve(name);
     Files.writeString(file, content);

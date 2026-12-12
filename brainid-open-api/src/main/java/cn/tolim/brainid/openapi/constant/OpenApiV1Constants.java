@@ -12,6 +12,8 @@ public class OpenApiV1Constants {
 
   public static final String AUTH_PATH = OPEN_API_V1_PATH + "/auth";
 
+  public static final String ACCESS_TOKEN_PATH = AUTH_PATH + "/access_token";
+
   public static final String ACCOUNT_PATH = OPEN_API_V1_PATH + "/account";
 
   public static final String USER_PATH = ACCOUNT_PATH + "/user";
