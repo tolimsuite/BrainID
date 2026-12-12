@@ -16,13 +16,13 @@ import static cn.tolim.brainid.support.constant.BrainIdConstants.DEFAULT_CSRF_HE
 import static cn.tolim.brainid.support.security.constant.SecurityConstants.LOGOUT_PATH;
 import static org.springframework.security.config.Customizer.withDefaults;
 import static org.springframework.security.web.header.writers.XXssProtectionHeaderWriter.HeaderValue.ENABLED_MODE_BLOCK;
-import static org.springframework.web.cors.CorsConfiguration.ALL;
 
 import cn.tolim.brainid.audit.event.AuditEventPublish;
 import cn.tolim.brainid.authentication.core.jackjson.AuthenticationJacksonModule;
 import cn.tolim.brainid.communal.entity.setting.SettingEntity;
 import cn.tolim.brainid.communal.repository.account.UserRepository;
 import cn.tolim.brainid.communal.repository.setting.SettingRepository;
+import cn.tolim.brainid.core.context.ContextService;
 import cn.tolim.brainid.mgt.authentication.AuthenticationTrustResolverImpl;
 import cn.tolim.brainid.mgt.authentication.MgtAccessDeniedHandler;
 import cn.tolim.brainid.mgt.authentication.MgtAuthenticationEntryPoint;
@@ -38,6 +38,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Objects;
 import java.util.stream.Collectors;
+import java.util.stream.Stream;
 import org.jspecify.annotations.NonNull;
 import org.springframework.beans.factory.BeanClassLoaderAware;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnMissingBean;
@@ -69,6 +70,7 @@ import org.springframework.security.web.header.writers.ReferrerPolicyHeaderWrite
 import org.springframework.security.web.servlet.util.matcher.PathPatternRequestMatcher;
 import org.springframework.security.web.util.matcher.RequestMatcher;
 import org.springframework.session.security.web.authentication.SpringSessionRememberMeServices;
+import org.springframework.util.StringUtils;
 import org.springframework.web.cors.CorsConfiguration;
 import org.springframework.web.cors.UrlBasedCorsConfigurationSource;
 import tools.jackson.databind.json.JsonMapper;
@@ -191,12 +193,24 @@ public class MgtSecurityConfiguration implements BeanClassLoaderAware {
 
   public Customizer<CorsConfigurer<HttpSecurity>> withCorsConfigurerDefaults() {
     CorsConfiguration configuration = new CorsConfiguration();
-    configuration.setAllowedOriginPatterns(List.of(ALL));
     configuration.applyPermitDefaultValues();
+    configuration.setAllowedOrigins(firstPartyOrigins());
     configuration.setAllowCredentials(true);
     UrlBasedCorsConfigurationSource source = new UrlBasedCorsConfigurationSource();
     source.registerCorsConfiguration("/**", configuration);
     return configurer -> configurer.configurationSource(source);
+  }
+
+  private List<String> firstPartyOrigins() {
+    return Stream.of(
+            ContextService.getAuthPublicBaseUrl(),
+            ContextService.getPortalPublicBaseUrl(),
+            ContextService.getMgtPublicBaseUrl(),
+            ContextService.getOpenApiPublicBaseUrl())
+        .filter(StringUtils::hasText)
+        .map(url -> StringUtils.trimTrailingCharacter(url, '/'))
+        .distinct()
+        .toList();
   }
 
   public Customizer<ExceptionHandlingConfigurer<HttpSecurity>> withExceptionConfigurerDefaults() {

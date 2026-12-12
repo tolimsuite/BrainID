@@ -7,10 +7,10 @@ import static cn.tolim.brainid.core.setting.SecuritySettingConstants.SECURITY_SE
 import static cn.tolim.brainid.support.constant.BrainIdConstants.DEFAULT_CSRF_COOKIE_NAME;
 import static cn.tolim.brainid.support.constant.BrainIdConstants.DEFAULT_CSRF_HEADER_NAME;
 import static org.springframework.security.web.header.writers.XXssProtectionHeaderWriter.HeaderValue.ENABLED_MODE_BLOCK;
-import static org.springframework.web.cors.CorsConfiguration.ALL;
 
 import cn.tolim.brainid.communal.entity.setting.SettingEntity;
 import cn.tolim.brainid.communal.repository.setting.SettingRepository;
+import cn.tolim.brainid.core.context.ContextService;
 import cn.tolim.brainid.core.setting.SecuritySettingConstants;
 import cn.tolim.brainid.portal.authentication.AuthenticationTrustResolverImpl;
 import cn.tolim.brainid.portal.authentication.PortalAccessDeniedHandler;
@@ -22,6 +22,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Objects;
 import java.util.stream.Collectors;
+import java.util.stream.Stream;
 import org.jspecify.annotations.Nullable;
 import org.springframework.boot.cache.autoconfigure.CacheProperties;
 import org.springframework.data.redis.connection.RedisConnectionFactory;
@@ -43,6 +44,7 @@ import org.springframework.security.web.header.writers.ReferrerPolicyHeaderWrite
 import org.springframework.security.web.util.matcher.RequestMatcher;
 import org.springframework.session.security.web.authentication.SpringSessionRememberMeServices;
 import org.springframework.util.Assert;
+import org.springframework.util.StringUtils;
 import org.springframework.web.cors.CorsConfiguration;
 import org.springframework.web.cors.UrlBasedCorsConfigurationSource;
 
@@ -50,12 +52,24 @@ public class AbstractSecurityConfiguration {
 
   public Customizer<CorsConfigurer<HttpSecurity>> withCorsConfigurerDefaults() {
     CorsConfiguration configuration = new CorsConfiguration();
-    configuration.setAllowedOriginPatterns(List.of(ALL));
     configuration.applyPermitDefaultValues();
+    configuration.setAllowedOrigins(firstPartyOrigins());
     configuration.setAllowCredentials(true);
     UrlBasedCorsConfigurationSource source = new UrlBasedCorsConfigurationSource();
     source.registerCorsConfiguration("/**", configuration);
     return configurer -> configurer.configurationSource(source);
+  }
+
+  private List<String> firstPartyOrigins() {
+    return Stream.of(
+            ContextService.getAuthPublicBaseUrl(),
+            ContextService.getPortalPublicBaseUrl(),
+            ContextService.getMgtPublicBaseUrl(),
+            ContextService.getOpenApiPublicBaseUrl())
+        .filter(StringUtils::hasText)
+        .map(url -> StringUtils.trimTrailingCharacter(url, '/'))
+        .distinct()
+        .toList();
   }
 
   public Customizer<SessionManagementConfigurer<HttpSecurity>>
