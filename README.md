@@ -104,11 +104,19 @@ supervisord.
 
 Requirements: Docker and Compose, plus reachable PostgreSQL, Redis, and Elasticsearch instances.
 
+The image is published to Alibaba Cloud Container Registry; log in once before pulling it.
+
 ```bash
+docker login crpi-phd3cqbfis9wt0gb.cn-hongkong.personal.cr.aliyuncs.com
 cp deploy/.env.example deploy/.env
 # fill in the four domains, the two OIDC client secrets, and the middleware settings
-docker compose -f deploy/docker-compose.yml up -d --build
+docker compose -f deploy/docker-compose.yml up -d
 ```
+
+Set `BRAINID_VERSION` in `deploy/.env` to any published tag (`0.1.0-alpha.1` by default). To
+build the image locally instead, run
+`docker build -t crpi-phd3cqbfis9wt0gb.cn-hongkong.personal.cr.aliyuncs.com/tolim/brainid:<version> .`
+first.
 
 `deploy/docker-compose.yml` runs only the application container; the middleware services are
 external. Put `fullchain.pem` and `privkey.pem` in `deploy/certs/` for TLS, or set
