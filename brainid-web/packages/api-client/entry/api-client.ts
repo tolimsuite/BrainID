@@ -41,7 +41,7 @@ import {
   UserProfileApi,
 } from "../src/index.js";
 
-export const apiBasePath = "/apis/brainid.tolim.cn/0.1.0-alpha.1";
+export const apiBasePath = "/apis/brainid.tolim.cn/0.1.0-alpha.2";
 
 export interface BrainIdAxiosOptions {
   baseUrl?: string;
