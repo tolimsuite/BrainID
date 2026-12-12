@@ -26,6 +26,10 @@ jobs:
         uses: gradle/actions/setup-gradle@v6
       - name: Build all modules, run all tests, validate the OpenAPI contract
         run: ./gradlew build
+      - name: Verify the committed OpenAPI contract matches the code
+        run: |
+          ./gradlew :api-docs:generateOpenApiDocs
+          git diff --exit-code -- api-docs
 
   web:
     name: Web typecheck and unit tests
@@ -159,7 +163,8 @@ jobs:
             || { tail -n 80 auth.log; exit 1; }
       - name: Start the console
         run: |
-          nohup java -jar brainid-mgt/build/libs/brainid-mgt-0.1.0-alpha.1.jar > mgt.log 2>&1 &
+          nohup java -Dinitial.password.type=value -Dinitial.password.value=brainid.cn \
+            -jar brainid-mgt/build/libs/brainid-mgt-0.1.0-alpha.1.jar > mgt.log 2>&1 &
       - name: Wait for the console
         run: |
           timeout 240 bash -c 'until curl -fsS http://localhost:1898/apis/brainid.tolim.cn/0.1.0-alpha.1/session/current_status >/dev/null; do sleep 2; done' \
