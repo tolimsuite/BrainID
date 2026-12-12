@@ -119,8 +119,10 @@ build the image locally instead, run
 first.
 
 `deploy/docker-compose.yml` runs only the application container; the middleware services are
-external. Put `fullchain.pem` and `privkey.pem` in `deploy/certs/` for TLS, or set
-`BRAINID_HTTP_ONLY=true` when an external proxy terminates TLS.
+external. Set `BRAINID_MIDDLEWARE_NETWORK` to the external Docker network the middleware
+containers share (for example `1panel-network`); the application container joins it so the
+middleware hosts resolve by container name. Put `fullchain.pem` and `privkey.pem` in
+`deploy/certs/` for TLS, or set `BRAINID_HTTP_ONLY=true` when an external proxy terminates TLS.
 
 | Service | Address |
 | --- | --- |
