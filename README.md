@@ -122,11 +122,12 @@ first.
 external. The application container joins the external `1panel-network` Docker network that the
 middleware containers share, so the middleware hosts resolve by container name. Put
 `fullchain.pem` and `privkey.pem` in `deploy/certs/` for TLS, or set `BRAINID_HTTP_ONLY=true`
-when an external proxy terminates TLS.
+when an external proxy terminates TLS; in that mode publish the container on host `18080`
+(`ports: "18080:8080"`) and proxy the four domains to it.
 
 | Service | Address |
 | --- | --- |
-| Portal | `https://<BRAINID_PORTAL_DOMAIN>` (published on `443`) |
+| Portal | `https://<BRAINID_PORTAL_DOMAIN>` (reverse proxy to host `18080`) |
 | Console | `https://<BRAINID_MGT_DOMAIN>` |
 | Auth | `https://<BRAINID_AUTH_DOMAIN>` |
 | Open API | `https://<BRAINID_OPENAPI_DOMAIN>` |

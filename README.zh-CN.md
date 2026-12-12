@@ -112,11 +112,12 @@ docker compose -f deploy/docker-compose.yml up -d
 `deploy/docker-compose.yml` 只运行应用容器，中间件由外部提供。应用容器会加入中间件容器所在的
 外部 Docker 网络 `1panel-network`，从而可用容器名解析中间件。把 `fullchain.pem` 与
 `privkey.pem` 放入 `deploy/certs/` 以启用 TLS；若由外部代理终止 TLS，请设置
-`BRAINID_HTTP_ONLY=true`。
+`BRAINID_HTTP_ONLY=true`，此时容器发布在宿主机 `18080`（`ports: "18080:8080"`），
+四个域名反代到该端口。
 
 | 服务 | 地址 |
 | --- | --- |
-| 用户门户 | `https://<BRAINID_PORTAL_DOMAIN>`（发布在 `443`） |
+| 用户门户 | `https://<BRAINID_PORTAL_DOMAIN>`（反代到宿主机 `18080`） |
 | 管理控制台 | `https://<BRAINID_MGT_DOMAIN>` |
 | 认证服务 | `https://<BRAINID_AUTH_DOMAIN>` |
 | Open API | `https://<BRAINID_OPENAPI_DOMAIN>` |

@@ -174,7 +174,8 @@ These instructions apply to the entire repository.
   `crpi-phd3cqbfis9wt0gb.cn-hongkong.personal.cr.aliyuncs.com/tolim/brainid:<version>`; build a
   local image with `docker build -t brainid:0.1.0-alpha.1 .` when needed.
 - The container runs as the unprivileged user `brainid` (UID/GID 10001) and nginx listens on
-  `8080`/`8443`; the compose file publishes them as host `80`/`443`. Upgrading a deployment
+  `8080`/`8443`; the compose file publishes `8080` as host `18080` for an external reverse proxy
+  that terminates TLS and preserves the Host header. Upgrading a deployment
   created before the unprivileged image requires
   `docker run --rm -v <stack>_mgt-home:/data -v <stack>_app-logs:/logs alpine:3 chown -R 10001:10001 /data /logs`
   so the data and log volumes stay writable, and TLS certificates under `deploy/certs/` must be
