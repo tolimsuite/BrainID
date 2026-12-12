@@ -136,3 +136,18 @@ jobs:
             echo "${{ env.IMAGE }}:latest"
             echo '```'
           } >> "$GITHUB_STEP_SUMMARY"
+      - name: Notify Feishu
+        if: steps.version.outputs.release == 'true'
+        shell: bash
+        env:
+          FEISHU_WEBHOOK_URL: ${{ secrets.FEISHU_WEBHOOK_URL }}
+        run: |
+          set -euo pipefail
+          version="${{ steps.version.outputs.version }}"
+          message="$(printf 'BrainID v%s 已发布\n镜像: %s:%s\nRelease: https://github.com/%s/releases/tag/v%s' \
+            "$version" "$IMAGE" "$version" "$GITHUB_REPOSITORY" "$version")"
+          payload="$(jq -n --arg text "$message" '{msg_type: "text", content: {text: $text}}')"
+          curl -sS --fail-with-body --retry 3 --retry-delay 2 \
+            -H 'Content-Type: application/json' \
+            -d "$payload" \
+            "$FEISHU_WEBHOOK_URL"
