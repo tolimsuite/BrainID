@@ -149,11 +149,10 @@ jobs:
             found && /^## \[/ {exit}
             found {print}
           ' CHANGELOG.zh.md \
-          | sed -e 's/`//g' -e 's/^### \(.*\)$/**\1**/' \
           | awk '
             BEGIN { n = 0 }
             /^[[:space:]]*$/ { if (buf != "") { out[++n] = buf; buf = "" } out[++n] = ""; next }
-            /^- / || /^\*\*/ { if (buf != "") out[++n] = buf; buf = $0; next }
+            /^- / || /^#/ || /^\*\*/ { if (buf != "") out[++n] = buf; buf = $0; next }
             { line = $0; sub(/^[[:space:]]+/, "", line); if (buf != "") buf = buf " " line; else buf = line }
             END {
               if (buf != "") out[++n] = buf
@@ -168,7 +167,7 @@ jobs:
           fi
           image="$IMAGE:$version"
           url="https://github.com/$GITHUB_REPOSITORY/releases/tag/v$version"
-          meta="$(printf '**镜像**：%s\n**Release**：%s' "$image" "$url")"
+          meta="$(printf '**镜像**：%s\n\n**Release**：[%s](%s)' "$image" "$url" "$url")"
           payload="$(jq -n \
             --arg title "BrainID v$version 已发布" \
             --arg meta "$meta" \
@@ -176,13 +175,16 @@ jobs:
             '{
               msg_type: "interactive",
               card: {
-                config: {wide_screen_mode: true},
+                schema: "2.0",
+                config: {update_multi: true},
                 header: {title: {tag: "plain_text", content: $title}, template: "green"},
-                elements: [
-                  {tag: "div", text: {tag: "lark_md", content: $meta}},
-                  {tag: "hr"},
-                  {tag: "div", text: {tag: "lark_md", content: $notes}}
-                ]
+                body: {
+                  elements: [
+                    {tag: "markdown", content: $meta},
+                    {tag: "hr"},
+                    {tag: "markdown", content: $notes}
+                  ]
+                }
               }
             }')"
           curl -sS --fail-with-body --retry 3 --retry-delay 2 \
