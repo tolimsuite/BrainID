@@ -170,7 +170,9 @@ These instructions apply to the entire repository.
 ## Container Deployment
 
 - The deployment image bundles the auth, portal, management, and Open API bootJars (with the
-  built SPAs) and nginx in one container supervised by supervisord. Releases publish it as
+  built SPAs) and nginx in one container supervised by supervisord. The bootJars are extracted with the Spring Boot
+  `tools` jarmode and the four applications share a single dependency library directory, so the
+  image carries one copy of the third-party jars instead of four. Releases publish it as
   `crpi-phd3cqbfis9wt0gb.cn-hongkong.personal.cr.aliyuncs.com/tolim/brainid:<version>`; build a
   local image with `docker build -t brainid:0.1.0-alpha.1 .` when needed.
 - The container runs as the unprivileged user `brainid` (UID/GID 10001) and nginx listens on
