@@ -13,6 +13,9 @@ No changes yet.
 - The bundled nginx no longer forwards `X-Forwarded-Port`; behind an external TLS proxy that
   port was the container-local `8080`, so applications built `redirect_uri` values like
   `https://portal.example:8080/...` that fail the auth service's OIDC redirect validation.
+- The portal account-binding entries now return absolute authorization URLs pointing at the auth
+  service; the binding popup previously opened the relative `/apis/.../authn/...` path on the
+  portal origin and rendered the portal 404 page.
 
 ## [0.1.0-alpha.2] - 2026-12-12
 
