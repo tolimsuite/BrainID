@@ -1,0 +1,35 @@
+# 变更日志
+
+BrainID 的重要变更记录在此。
+
+## [Unreleased]
+
+暂无变更。
+
+## [0.1.0-alpha.1] - 2026-12-12
+
+首次公开发布。
+
+### 新增
+
+- `brainid-auth` 单点登录服务与 OpenID Connect 提供方：密码、邮箱/短信验证码、钉钉与飞书
+  登录、身份绑定，以及登录 SPA。
+- `brainid-portal` 与 `brainid-mgt` 作为 OIDC 客户端，各自维护本地会话，支持 RP 发起退出与
+  OIDC 后端通道退出，两个应用共享用户表。
+- `brainid-mgt` 管理控制台：账号、用户组、身份源、应用、审计、认证方式、安全、会话监控与设置。
+- `brainid-open-api`：OpenAPI 访问令牌，以及在构建中校验的仓库内 OpenAPI 契约。
+- 身份源同步与审计模块。
+- 后端异常、日志与 Bean Validation 消息本地化（`messages.properties` /
+  `messages_en.properties`），以及共享的前端 `@brainid/site-i18n` 语言包。
+- Web 工作区（`brainid-web`）：`@brainid/site-ui`、`@brainid/site-utils`、
+  `@brainid/site-authentication` 与生成的 `@brainid/api-client`。
+- 单容器部署：四个 boot jar、构建后的 SPA 与 nginx 由 supervisord 统一托管，以非特权用户
+  运行，支持 TLS 模板、就绪探针，并在首次启动时生成随机初始管理员密码。
+- GitHub Actions CI：后端构建与测试、OpenAPI 契约漂移检查、Web 类型检查与单元测试、
+  Playwright E2E 冒烟测试，以及 Semgrep/Trivy/gitleaks 扫描。
+- 发版流水线：将容器镜像发布到阿里云容器镜像服务。
+
+### 安全
+
+- 密码使用会话密钥经 AES-GCM 加密后提交；应用之间不共享会话，SSO 仅通过 OIDC 重定向完成。
+- 容器以非特权用户运行，项目基于 GPL-3.0 许可发布。
