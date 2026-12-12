@@ -170,6 +170,10 @@ public final class ContextService {
     return getSupportProperties().getServer().getPortalPublicBaseUrl();
   }
 
+  public static String getOpenApiPublicBaseUrl() {
+    return getSupportProperties().getServer().getOpenApiPublicBaseUrl();
+  }
+
   public static String getPortalLoginUrl() {
     return getSupportProperties().getServer().getPortalPublicBaseUrl() + FE_LOGIN;
   }
