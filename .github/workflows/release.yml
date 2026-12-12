@@ -62,7 +62,12 @@ jobs:
 
           if [ "$release" = "true" ] && [ "$event" != "workflow_dispatch" ] && [ "$ref_type" != "tag" ]; then
             previous=""
-            if git rev-parse -q --verify HEAD^ >/dev/null 2>&1; then
+            base_sha="${{ github.event.before }}"
+            if [ -n "$base_sha" ] && [ "$base_sha" != "0000000000000000000000000000000000000000" ]; then
+              previous="$(git show "${base_sha}:VERSIONS" 2>/dev/null \
+                | sed -e 's/^[[:space:]]*//' -e 's/[[:space:]]*$//' \
+                | head -n 1 || true)"
+            elif git rev-parse -q --verify HEAD^ >/dev/null 2>&1; then
               previous="$(git show HEAD^:VERSIONS 2>/dev/null \
                 | sed -e 's/^[[:space:]]*//' -e 's/[[:space:]]*$//' \
                 | head -n 1 || true)"
