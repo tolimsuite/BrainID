@@ -32,6 +32,9 @@ These instructions apply to the entire repository.
 
 ## Build and Verification
 
+- The application version is defined once in the root `VERSIONS` file. `build.gradle` reads it,
+  the `Version` class in `brainid-support` is generated from it, and the Dockerfile, the CI
+  workflows, and the OpenAPI document name derive from it. Do not hardcode the version elsewhere.
 - Full verification: `./gradlew build` — compiles every module, runs every test, and validates
   the committed OpenAPI document.
 - Integration verification: `.github/workflows/ci.yml` runs the backend build, regenerates the
@@ -40,7 +43,7 @@ These instructions apply to the entire repository.
   Scanner images are pinned in `.github/security/docker-compose.yml` and updated by Dependabot.
   Accepted scanner findings live in `.gitleaks.toml`; add an entry there only with a concrete
   reason.
-- Release: changing the `version` in `build.gradle` on `main`, pushing a matching `v<version>`
+- Release: changing the version in `VERSIONS` on `main`, pushing a matching `v<version>`
   tag, or running `.github/workflows/release.yml` manually triggers the release workflow, which
   builds and tests the backend, builds the container image, pushes `<version>` and `latest` to
   `crpi-phd3cqbfis9wt0gb.cn-hongkong.personal.cr.aliyuncs.com/tolim/brainid` using the

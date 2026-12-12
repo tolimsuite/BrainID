@@ -3,7 +3,7 @@ plugins {
 }
 
 allprojects {
-    version = '0.1.0-alpha.1'
+    version = rootProject.file('VERSIONS').text.trim()
 }
 
 subprojects {

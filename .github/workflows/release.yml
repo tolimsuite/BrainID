@@ -4,7 +4,7 @@ on:
   push:
     branches: [main]
     paths:
-      - build.gradle
+      - VERSIONS
     tags:
       - 'v*'
   workflow_dispatch:
@@ -40,9 +40,9 @@ jobs:
           set -euo pipefail
           git fetch --tags --force
 
-          version="$(sed -n "s/^[[:space:]]*version = '\(.*\)'$/\1/p" build.gradle | head -n 1)"
+          version="$(sed -e 's/^[[:space:]]*//' -e 's/[[:space:]]*$//' VERSIONS | head -n 1)"
           if [ -z "$version" ]; then
-            echo "::error::No version found in build.gradle"
+            echo "::error::No version found in VERSIONS"
             exit 1
           fi
 
@@ -63,8 +63,8 @@ jobs:
           if [ "$release" = "true" ] && [ "$event" != "workflow_dispatch" ] && [ "$ref_type" != "tag" ]; then
             previous=""
             if git rev-parse -q --verify HEAD^ >/dev/null 2>&1; then
-              previous="$(git show HEAD^:build.gradle 2>/dev/null \
-                | sed -n "s/^[[:space:]]*version = '\(.*\)'$/\1/p" \
+              previous="$(git show HEAD^:VERSIONS 2>/dev/null \
+                | sed -e 's/^[[:space:]]*//' -e 's/[[:space:]]*$//' \
                 | head -n 1 || true)"
             fi
             if [ "$previous" = "$version" ]; then

@@ -6,6 +6,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 
 import cn.tolim.brainid.communal.repository.setting.SettingRepository;
 import cn.tolim.brainid.support.configrefresh.ConfigRefreshListenerRunner;
+import cn.tolim.brainid.support.constant.BrainIdConstants;
 import java.nio.charset.StandardCharsets;
 import java.security.MessageDigest;
 import java.util.Base64;
@@ -107,7 +108,7 @@ class LoginContinueFlowTest {
     MvcResult continued =
         mockMvc
             .perform(
-                get("/apis/brainid.tolim.cn/0.1.0-alpha.1/login/continue")
+                get(BrainIdConstants.API_PATH + "/login/continue")
                     .session(session)
                     .accept(MediaType.TEXT_HTML))
             .andExpect(status().is3xxRedirection())

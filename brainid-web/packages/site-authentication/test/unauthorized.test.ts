@@ -1,6 +1,7 @@
 import axios, { AxiosError, type AxiosAdapter } from 'axios';
 import { describe, expect, it, vi } from 'vitest';
 
+import { apiBasePath } from '@brainid/api-client';
 import { installUnauthorizedHandler } from '../src/unauthorized';
 
 function adapterWithStatus(status: number): AxiosAdapter {
@@ -26,7 +27,7 @@ describe('installUnauthorizedHandler', () => {
     installUnauthorizedHandler(axiosInstance, { onUnauthorized });
 
     await expect(
-      axiosInstance.get('/apis/brainid.tolim.cn/0.1.0-alpha.1/session/current_user')
+      axiosInstance.get(`${apiBasePath}/session/current_user`)
     ).rejects.toThrow();
 
     expect(onUnauthorized).toHaveBeenCalledTimes(1);
@@ -39,10 +40,10 @@ describe('installUnauthorizedHandler', () => {
     installUnauthorizedHandler(axiosInstance, { onUnauthorized });
 
     await expect(
-      axiosInstance.post('/apis/brainid.tolim.cn/0.1.0-alpha.1/login')
+      axiosInstance.post(`${apiBasePath}/login`)
     ).rejects.toThrow();
     await expect(
-      axiosInstance.get('/apis/brainid.tolim.cn/0.1.0-alpha.1/public_secret')
+      axiosInstance.get(`${apiBasePath}/public_secret`)
     ).rejects.toThrow();
 
     expect(onUnauthorized).not.toHaveBeenCalled();
@@ -54,7 +55,7 @@ describe('installUnauthorizedHandler', () => {
     installUnauthorizedHandler(axiosInstance, { onUnauthorized });
 
     await expect(
-      axiosInstance.get('/apis/brainid.tolim.cn/0.1.0-alpha.1/user/list')
+      axiosInstance.get(`${apiBasePath}/user/list`)
     ).rejects.toThrow();
 
     expect(onUnauthorized).not.toHaveBeenCalled();
@@ -69,7 +70,7 @@ describe('installUnauthorizedHandler', () => {
     });
 
     await expect(
-      axiosInstance.get('/apis/brainid.tolim.cn/0.1.0-alpha.1/session/current_user')
+      axiosInstance.get(`${apiBasePath}/session/current_user`)
     ).rejects.toThrow();
     expect(onUnauthorized).not.toHaveBeenCalled();
   });
@@ -81,7 +82,7 @@ describe('installUnauthorizedHandler', () => {
 
     dispose();
     await expect(
-      axiosInstance.get('/apis/brainid.tolim.cn/0.1.0-alpha.1/user/list')
+      axiosInstance.get(`${apiBasePath}/user/list`)
     ).rejects.toThrow();
 
     expect(onUnauthorized).not.toHaveBeenCalled();

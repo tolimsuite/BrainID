@@ -3,6 +3,7 @@ package cn.tolim.brainid.auth.endpoint;
 import static org.assertj.core.api.Assertions.assertThat;
 
 import cn.tolim.brainid.support.autoconfiguration.SupportProperties;
+import cn.tolim.brainid.support.constant.BrainIdConstants;
 import org.junit.jupiter.api.Test;
 import org.springframework.mock.web.MockHttpServletRequest;
 import org.springframework.mock.web.MockHttpServletResponse;
@@ -14,7 +15,7 @@ class LoginContinueControllerTest {
     LoginContinueController controller =
         new LoginContinueController(supportProperties("https://id.example.com"));
     MockHttpServletRequest request =
-        new MockHttpServletRequest("GET", "/apis/brainid.tolim.cn/0.1.0-alpha.1/login/continue");
+        new MockHttpServletRequest("GET", BrainIdConstants.API_PATH + "/login/continue");
     MockHttpServletResponse response = new MockHttpServletResponse();
 
     controller.continueLogin(request, response);
@@ -26,7 +27,7 @@ class LoginContinueControllerTest {
   void rejectsTheRequestWhenNoFallbackIsConfigured() throws Exception {
     LoginContinueController controller = new LoginContinueController(supportProperties(""));
     MockHttpServletRequest request =
-        new MockHttpServletRequest("GET", "/apis/brainid.tolim.cn/0.1.0-alpha.1/login/continue");
+        new MockHttpServletRequest("GET", BrainIdConstants.API_PATH + "/login/continue");
     MockHttpServletResponse response = new MockHttpServletResponse();
 
     controller.continueLogin(request, response);

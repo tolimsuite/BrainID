@@ -1,7 +1,9 @@
 import axios, { type AxiosAdapter, type InternalAxiosRequestConfig } from 'axios';
 import { beforeEach, describe, expect, it } from 'vitest';
 
-const API_PATH = '/apis/brainid.tolim.cn/0.1.0-alpha.1/account/user/password';
+import { apiBasePath } from '../entry/api-client';
+
+const API_PATH = `${apiBasePath}/account/user/password`;
 const COOKIE = 'brainid-csrf-cookie';
 const HEADER = 'brainid-csrf';
 

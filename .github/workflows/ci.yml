@@ -140,6 +140,8 @@ jobs:
           node-version: '24'
           cache: npm
           cache-dependency-path: brainid-web/package-lock.json
+      - name: Resolve the project version
+        run: echo "VERSION=$(sed -e 's/^[[:space:]]*//' -e 's/[[:space:]]*$//' VERSIONS | head -n 1)" >> "$GITHUB_ENV"
       - name: Build web apps
         working-directory: brainid-web
         run: |
@@ -156,25 +158,25 @@ jobs:
           ./gradlew --no-daemon :brainid-portal:bootJar :brainid-mgt:bootJar :brainid-auth:bootJar
       - name: Start the auth service
         run: |
-          nohup java -jar brainid-auth/build/libs/brainid-auth-0.1.0-alpha.1.jar > auth.log 2>&1 &
+          nohup java -jar "brainid-auth/build/libs/brainid-auth-${VERSION}.jar" > auth.log 2>&1 &
       - name: Wait for the auth service
         run: |
-          timeout 240 bash -c 'until curl -fsS http://localhost:1990/apis/brainid.tolim.cn/0.1.0-alpha.1/session/current_status >/dev/null; do sleep 2; done' \
+          timeout 240 bash -c 'until curl -fsS "http://localhost:1990/apis/brainid.tolim.cn/${VERSION}/session/current_status" >/dev/null; do sleep 2; done' \
             || { tail -n 80 auth.log; exit 1; }
       - name: Start the console
         run: |
           nohup java -Dinitial.password.type=value -Dinitial.password.value=brainid.cn \
-            -jar brainid-mgt/build/libs/brainid-mgt-0.1.0-alpha.1.jar > mgt.log 2>&1 &
+            -jar "brainid-mgt/build/libs/brainid-mgt-${VERSION}.jar" > mgt.log 2>&1 &
       - name: Wait for the console
         run: |
-          timeout 240 bash -c 'until curl -fsS http://localhost:1898/apis/brainid.tolim.cn/0.1.0-alpha.1/session/current_status >/dev/null; do sleep 2; done' \
+          timeout 240 bash -c 'until curl -fsS "http://localhost:1898/apis/brainid.tolim.cn/${VERSION}/session/current_status" >/dev/null; do sleep 2; done' \
             || { tail -n 80 mgt.log; exit 1; }
       - name: Start the portal
         run: |
-          nohup java -jar brainid-portal/build/libs/brainid-portal-0.1.0-alpha.1.jar > portal.log 2>&1 &
+          nohup java -jar "brainid-portal/build/libs/brainid-portal-${VERSION}.jar" > portal.log 2>&1 &
       - name: Wait for the portal
         run: |
-          timeout 240 bash -c 'until curl -fsS http://localhost:1989/apis/brainid.tolim.cn/0.1.0-alpha.1/session/current_status >/dev/null; do sleep 2; done' \
+          timeout 240 bash -c 'until curl -fsS "http://localhost:1989/apis/brainid.tolim.cn/${VERSION}/session/current_status" >/dev/null; do sleep 2; done' \
             || { tail -n 80 portal.log; exit 1; }
       - name: Run the Playwright smoke suite
         working-directory: brainid-web

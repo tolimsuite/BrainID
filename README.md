@@ -113,7 +113,7 @@ cp deploy/.env.example deploy/.env
 docker compose -f deploy/docker-compose.yml up -d
 ```
 
-Set `BRAINID_VERSION` in `deploy/.env` to any published tag (`0.1.0-alpha.1` by default). To
+Set `BRAINID_VERSION` in `deploy/.env` to a published tag (see `deploy/.env.example`). To
 build the image locally instead, run
 `docker build -t crpi-phd3cqbfis9wt0gb.cn-hongkong.personal.cr.aliyuncs.com/tolim/brainid:<version> .`
 first.

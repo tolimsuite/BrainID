@@ -2,6 +2,7 @@ package cn.tolim.brainid.auth.authentication;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
+import cn.tolim.brainid.support.constant.BrainIdConstants;
 import cn.tolim.brainid.support.security.userdetails.UserDetails;
 import cn.tolim.brainid.support.security.userdetails.UserType;
 import java.util.List;
@@ -58,7 +59,7 @@ class PasswordResetRequiredFilterTest {
     authenticate(true);
     MockHttpServletRequest request =
         new MockHttpServletRequest(
-            "GET", "/apis/brainid.tolim.cn/0.1.0-alpha.1/session/current_status");
+            "GET", BrainIdConstants.API_PATH + "/session/current_status");
     MockHttpServletResponse response = new MockHttpServletResponse();
     AtomicBoolean chainCalled = new AtomicBoolean(false);
 

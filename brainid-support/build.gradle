@@ -8,6 +8,38 @@ java {
     }
 }
 
+def versionSourceDir = layout.buildDirectory.dir('generated/sources/version/java')
+
+def generateVersionSource = tasks.register('generateVersionSource') {
+    def version = project.version.toString()
+    inputs.property('version', version)
+    outputs.dir(versionSourceDir)
+    doLast {
+        def target =
+            versionSourceDir
+                .get()
+                .file('cn/tolim/brainid/support/Version.java')
+                .asFile
+        target.parentFile.mkdirs()
+        target.text =
+            """package cn.tolim.brainid.support;
+
+public final class Version {
+
+  public static final String VERSION = "${version}";
+
+  public static final long SERIAL_VERSION_UID = getVersion().hashCode();
+
+  public static String getVersion() {
+    return VERSION;
+  }
+}
+"""
+    }
+}
+
+sourceSets.main.java.srcDir(generateVersionSource)
+
 dependencies {
     api platform(libs.spring.boot.dependencies)
     api platform(libs.spring.cloud.dependencies)
