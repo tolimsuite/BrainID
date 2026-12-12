@@ -1,6 +1,8 @@
 import { expect, test } from '@playwright/test';
 
-const api = '/apis/brainid.tolim.cn/0.1.0-alpha.1';
+import { apiBasePath } from '@brainid/api-client';
+
+const api = apiBasePath;
 
 test('rejects a public-secret request without a type', async ({ request }) => {
   const response = await request.get(`${api}/public_secret`);

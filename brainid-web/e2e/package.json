@@ -11,5 +11,8 @@
     "@playwright/test": "^1.66.0",
     "@types/node": "^26.6.11",
     "typescript": "~7.0.2"
+  },
+  "dependencies": {
+    "@brainid/api-client": "0.1.0-alpha.2"
   }
 }
