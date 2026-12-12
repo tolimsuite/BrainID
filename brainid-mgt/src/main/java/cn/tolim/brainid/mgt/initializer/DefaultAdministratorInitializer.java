@@ -33,7 +33,7 @@ public class DefaultAdministratorInitializer extends AbstractSystemInitializer {
   private static final String USER_HOME = "user.home";
   private static final String INITIAL_PASSWORD_VALUE_NAME = "initial.password.value";
   private static final String INITIAL_PASSWORD_TYPE_NAME = "initial.password.type";
-  private static final String INITIAL_PASSWORD_DEFAULT = "brainid.cn";
+  private static final String INITIAL_PASSWORD_TYPE_VALUE = "value";
 
   @Override
   public void init() {
@@ -45,13 +45,16 @@ public class DefaultAdministratorInitializer extends AbstractSystemInitializer {
       }
       String initPassword;
       String passwordType = System.getProperty(INITIAL_PASSWORD_TYPE_NAME);
-      if (StringUtils.hasText(passwordType) && "generate".equals(passwordType)) {
+      if (INITIAL_PASSWORD_TYPE_VALUE.equals(passwordType)) {
+        String passwordInitial = System.getProperty(INITIAL_PASSWORD_VALUE_NAME);
+        if (!StringUtils.hasText(passwordInitial)) {
+          throw new IllegalStateException(
+              Messages.get("error.mgt.initializer.initial_password_missing"));
+        }
+        initPassword = passwordInitial;
+      } else {
         initPassword =
             idGenerator.generateId().toString().replace("-", "").toLowerCase(Locale.ENGLISH);
-      } else {
-        String passwordInitial = System.getProperty(INITIAL_PASSWORD_VALUE_NAME);
-        initPassword =
-            StringUtils.hasText(passwordInitial) ? passwordInitial : INITIAL_PASSWORD_DEFAULT;
       }
       String initialAdminPasswordFilePath = getInitialAdminPasswordFilePath();
       Path passwordFile = Path.of(initialAdminPasswordFilePath);
