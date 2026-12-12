@@ -5,6 +5,8 @@ on:
     branches: [main]
     paths:
       - build.gradle
+    tags:
+      - 'v*'
   workflow_dispatch:
 
 permissions:
@@ -32,6 +34,8 @@ jobs:
       - name: Detect the release version
         id: version
         shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
         run: |
           set -euo pipefail
           git fetch --tags --force
@@ -42,25 +46,37 @@ jobs:
             exit 1
           fi
 
-          previous=""
-          if git rev-parse -q --verify HEAD^ >/dev/null 2>&1; then
-            previous="$(git show HEAD^:build.gradle 2>/dev/null \
-              | sed -n "s/^[[:space:]]*version = '\(.*\)'$/\1/p" \
-              | head -n 1 || true)"
+          ref_type="${{ github.ref_type }}"
+          event="${{ github.event_name }}"
+
+          if [ "$ref_type" = "tag" ] && [ "${GITHUB_REF_NAME#v}" != "$version" ]; then
+            echo "::error::Tag ${GITHUB_REF_NAME} does not match the project version ${version}."
+            exit 1
           fi
 
           release=true
-          if [ "${{ github.event_name }}" != "workflow_dispatch" ] && [ "$previous" = "$version" ]; then
+          if gh release view "v$version" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
+            echo "Release v$version already exists; nothing to release."
             release=false
           fi
-          if git rev-parse -q --verify "refs/tags/v$version" >/dev/null 2>&1; then
-            echo "Tag v$version already exists; nothing to release."
-            release=false
+
+          if [ "$release" = "true" ] && [ "$event" != "workflow_dispatch" ] && [ "$ref_type" != "tag" ]; then
+            previous=""
+            if git rev-parse -q --verify HEAD^ >/dev/null 2>&1; then
+              previous="$(git show HEAD^:build.gradle 2>/dev/null \
+                | sed -n "s/^[[:space:]]*version = '\(.*\)'$/\1/p" \
+                | head -n 1 || true)"
+            fi
+            if [ "$previous" = "$version" ]; then
+              release=false
+            fi
+            echo "version=$version previous=${previous:-none} release=$release"
+          else
+            echo "version=$version ref=$ref_type release=$release"
           fi
 
           echo "version=$version" >> "$GITHUB_OUTPUT"
           echo "release=$release" >> "$GITHUB_OUTPUT"
-          echo "version=$version previous=${previous:-none} release=$release"
       - name: Install Java 25
         if: steps.version.outputs.release == 'true'
         uses: actions/setup-java@v6
