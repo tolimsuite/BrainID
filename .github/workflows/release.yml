@@ -122,9 +122,27 @@ jobs:
         run: |
           set -euo pipefail
           version="${{ steps.version.outputs.version }}"
+          notes="$(awk -v ver="$version" '
+            $0 ~ "^## \\[" ver "\\]" {found=1; next}
+            found && /^## \[/ {exit}
+            found {print}
+          ' CHANGELOG.md | awk '
+            BEGIN { n = 0 }
+            /^[[:space:]]*$/ { out[++n] = ""; next }
+            { out[++n] = $0 }
+            END {
+              start = 1
+              while (start <= n && out[start] == "") start++
+              while (n >= start && out[n] == "") n--
+              for (i = start; i <= n; i++) print out[i]
+            }
+          ')"
+          if [ -z "$notes" ]; then
+            notes="No changelog entry for v$version."
+          fi
           gh release create "v$version" \
             --title "v$version" \
-            --notes-file CHANGELOG.md
+            --notes "$notes"
       - name: Summarize the released image
         if: steps.version.outputs.release == 'true'
         run: |
