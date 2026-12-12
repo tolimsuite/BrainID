@@ -13,6 +13,8 @@ BrainID 的重要变更记录在此。
 - 内置 nginx 不再转发 `X-Forwarded-Port`；此前在外部 TLS 代理后面该头是容器内部的 `8080`，
   导致应用生成的 `redirect_uri` 形如 `https://portal.example:8080/...`，无法通过 auth 服务的
   OIDC redirect 校验。
+- 门户的账号绑定链接改为指向 auth 服务的绝对地址；此前绑定弹窗在门户域名下打开相对路径
+  `/apis/.../authn/...`，显示门户的 404 页面。
 
 ## [0.1.0-alpha.2] - 2026-12-12
 

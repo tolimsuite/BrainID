@@ -7,12 +7,21 @@ import cn.tolim.brainid.communal.entity.account.po.UserIdpBindPO;
 import cn.tolim.brainid.communal.entity.authn.IdentityProviderEntity;
 import cn.tolim.brainid.portal.pojo.request.UpdateUserInfoRequest;
 import cn.tolim.brainid.portal.pojo.result.BoundIdpListResult;
+import cn.tolim.brainid.support.autoconfiguration.SupportProperties;
+import cn.tolim.brainid.support.util.HttpUrlUtils;
 import java.util.ArrayList;
 import java.util.List;
+import org.apache.commons.lang3.StringUtils;
 import org.springframework.stereotype.Component;
 
 @Component
 public class AccountConverter {
+
+  private final SupportProperties supportProperties;
+
+  public AccountConverter(SupportProperties supportProperties) {
+    this.supportProperties = supportProperties;
+  }
 
   public UserEntity toUserEntity(UpdateUserInfoRequest param) {
     UserEntity entity = new UserEntity();
@@ -26,6 +35,11 @@ public class AccountConverter {
     return new UserDetailEntity();
   }
 
+  private String authPublicBaseUrl() {
+    return StringUtils.removeEnd(
+        HttpUrlUtils.format(supportProperties.getServer().getAuthPublicBaseUrl()), "/");
+  }
+
   public List<BoundIdpListResult> toBoundIdpList(
       List<IdentityProviderEntity> identityProviderList, Iterable<UserIdpBindPO> userIdpBindList) {
     List<BoundIdpListResult> results = new ArrayList<>();
@@ -36,8 +50,10 @@ public class AccountConverter {
       result.setName(provider.getName());
       result.setType(provider.getType());
       result.setCategory(provider.getCategory());
+      String authBaseUrl = authPublicBaseUrl();
       result.setAuthorizationUri(
-          IdentityProviderType.getIdentityProviderType(provider.getType())
+          authBaseUrl
+              + IdentityProviderType.getIdentityProviderType(provider.getType())
                   .getAuthorizationPathPrefix()
               + "/"
               + provider.getCode());

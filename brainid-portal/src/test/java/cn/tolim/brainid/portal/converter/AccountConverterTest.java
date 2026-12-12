@@ -8,12 +8,14 @@ import cn.tolim.brainid.communal.entity.account.po.UserIdpBindPO;
 import cn.tolim.brainid.communal.entity.authn.IdentityProviderEntity;
 import cn.tolim.brainid.portal.pojo.request.UpdateUserInfoRequest;
 import cn.tolim.brainid.portal.pojo.result.BoundIdpListResult;
+import cn.tolim.brainid.support.autoconfiguration.SupportProperties;
 import java.util.List;
 import org.junit.jupiter.api.Test;
 
 class AccountConverterTest {
 
-  private final AccountConverter converter = new AccountConverter();
+  private final AccountConverter converter =
+      new AccountConverter(supportProperties("https://sso.example.com"));
 
   @Test
   void mapsEditableUserFields() {
@@ -63,6 +65,15 @@ class AccountConverterTest {
     assertThat(result.getBound()).isTrue();
     assertThat(result.getId()).isEqualTo("bind-1");
     assertThat(result.getAuthorizationUri())
-        .isEqualTo(IdentityProviderType.FEISHU_OAUTH.getAuthorizationPathPrefix() + "/feishu");
+        .isEqualTo(
+            "https://sso.example.com"
+                + IdentityProviderType.FEISHU_OAUTH.getAuthorizationPathPrefix()
+                + "/feishu");
+  }
+
+  private static SupportProperties supportProperties(String authPublicBaseUrl) {
+    SupportProperties supportProperties = new SupportProperties();
+    supportProperties.getServer().setAuthPublicBaseUrl(authPublicBaseUrl);
+    return supportProperties;
   }
 }
