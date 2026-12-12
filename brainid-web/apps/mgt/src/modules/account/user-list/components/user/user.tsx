@@ -132,20 +132,6 @@ export const User = ({ organization }: UserListProps): ReactElement => {
       }
     },
     {
-      title: t('pages.account.user_list.user.columns.user_type'),
-      dataIndex: 'userType',
-      search: false,
-      ellipsis: true,
-      valueEnum: {
-        user: {
-          text: t('pages.account.user_list.user.columns.user_type.value_enum.user')
-        },
-        admin: {
-          text: t('pages.account.user_list.user.columns.user_type.value_enum.admin')
-        }
-      }
-    },
-    {
       title: t('pages.account.user_list.user.columns.org_display_path'),
       dataIndex: 'orgDisplayPath',
       width: 300,

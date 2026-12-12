@@ -6,6 +6,20 @@ All notable changes to BrainID are documented here.
 
 No changes yet.
 
+## [0.1.0-alpha.4] - 2026-12-12
+
+### Added
+
+- Self-contained access tokens and ID tokens now carry a `user_type` claim (`user` or `admin`),
+  and the userinfo endpoint exposes it, so relying parties can branch on the account type.
+
+### Changed
+
+- Creating a system administrator now promotes a selected existing user instead of creating a new
+  account; removing the administrator demotes the account back to a user.
+- The organization user list no longer includes administrators; they only appear on the system
+  administrator page.
+
 ## [0.1.0-alpha.3] - 2026-12-12
 
 ### Added

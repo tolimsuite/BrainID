@@ -25,7 +25,8 @@ vi.mock('../src/modules/security/administrator/service', () => ({
   enableAdministrator: mocks.enableAdministrator,
   disableAdministrator: mocks.disableAdministrator,
   resetAdministratorPassword: vi.fn(),
-  administratorParamCheck: vi.fn()
+  administratorParamCheck: vi.fn(),
+  searchCandidateUsers: vi.fn(async () => [])
 }));
 
 const administratorsPage = {
@@ -129,8 +130,7 @@ describe('AdministratorPage', () => {
     fireEvent.click(await screen.findByRole('button', { name: /添加管理员/ }));
 
     const dialog = await screen.findByRole('dialog');
-    expect(within(dialog).getByText('用户名称')).toBeDefined();
-    expect(within(dialog).getByText('登录密码')).toBeDefined();
-    expect(within(dialog).getAllByText('手机号或邮箱至少填写一个。').length).toBe(2);
+    expect(await within(dialog).findByText('选择用户')).toBeDefined();
+    expect(await within(dialog).findByRole('combobox')).toBeDefined();
   });
 });

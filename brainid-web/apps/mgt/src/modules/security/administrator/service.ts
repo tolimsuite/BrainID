@@ -36,6 +36,29 @@ export async function getAdministratorList(
     : { list: [], total: 0 };
 }
 
+export interface CandidateUserOption {
+  label: string;
+  value: string;
+}
+
+export async function searchCandidateUsers(keyword?: string): Promise<CandidateUserOption[]> {
+  const { data } = await apiClient.userManagement.mgtUserGetUserList({
+    current: 1,
+    pageSize: 20,
+    username: keyword
+  });
+  const list = data.success && data.result?.list ? data.result.list : [];
+  return list
+    .map((user) => ({
+      value: user.id ?? '',
+      label:
+        user.fullName && user.username
+          ? `${user.username} (${user.fullName})`
+          : (user.username ?? '')
+    }))
+    .filter((option) => option.value !== '');
+}
+
 export async function createAdministrator(
   params: AdministratorCreateParam
 ): Promise<ApiRestResultBoolean> {
