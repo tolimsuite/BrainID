@@ -63,7 +63,7 @@ public class OtpContextHelp {
     String codeKey = getRedisKey(OTP_CODE_VALUE_PREFIX, recipient, type, channel);
     String checkKey = getRedisKey(OTP_CODE_CHECK_COUNT_PREFIX, recipient, type, channel);
     try {
-      removeExpireOtpCode(codeKey);
+      redisTemplate.delete(codeKey);
       Instant expireTime = Instant.now().plus(getCodeValidTime(), ChronoUnit.MINUTES);
       redisTemplate.opsForZSet().add(codeKey, code, expireTime.getEpochSecond());
       redisTemplate.expire(codeKey, Duration.between(Instant.now(), expireTime));
@@ -96,7 +96,7 @@ public class OtpContextHelp {
       log.info(Messages.get("log.core.otp.verify_limit_reached", type, recipient));
       return false;
     }
-    removeExpireOtpCode(codeKey);
+    removeExpiredOtpCodes(codeKey);
     if (redisTemplate.opsForZSet().score(codeKey, verifyCode) == null) {
       log.info(Messages.get("log.core.otp.mismatch_or_expired", type, recipient));
       return false;
@@ -105,11 +105,11 @@ public class OtpContextHelp {
     return true;
   }
 
-  private void removeExpireOtpCode(String codeKey) {
+  private void removeExpiredOtpCodes(String codeKey) {
     Long removed =
         redisTemplate
             .opsForZSet()
-            .removeRangeByScore(codeKey, getCurrentTime(), Double.POSITIVE_INFINITY);
+            .removeRangeByScore(codeKey, Double.NEGATIVE_INFINITY, getCurrentTime());
     log.debug(Messages.get("log.core.otp.expired_removed", removed));
   }
 
