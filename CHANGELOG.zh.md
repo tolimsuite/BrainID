@@ -6,6 +6,14 @@ BrainID 的重要变更记录在此。
 
 暂无变更。
 
+## [0.1.0-alpha.3] - 2026-12-12
+
+### 修复
+
+- 内置 nginx 不再转发 `X-Forwarded-Port`；此前在外部 TLS 代理后面该头是容器内部的 `8080`，
+  导致应用生成的 `redirect_uri` 形如 `https://portal.example:8080/...`，无法通过 auth 服务的
+  OIDC redirect 校验。
+
 ## [0.1.0-alpha.2] - 2026-12-12
 
 ### 修复
