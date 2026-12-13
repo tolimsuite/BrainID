@@ -4,7 +4,37 @@ All notable changes to BrainID are documented here.
 
 ## [Unreleased]
 
-No changes yet.
+### Added
+
+- Login and OTP endpoints are rate-limited per client IP with Redis counters, in addition to the
+  account lockout and per-recipient OTP throttling. The per-minute limits can be tuned with
+  `brainid.security.rate-limit-login`, `brainid.security.rate-limit-otp-send`, and
+  `brainid.security.rate-limit-otp-verify`.
+- Passwords are hashed with Argon2 (`{argon2}`); existing bcrypt and pbkdf2 hashes remain
+  verifiable.
+- Automated tests cover the Redis-backed OIDC authorization service, the storage endpoints, the
+  pagination validation, password encoding, lock key stability, and the mail template preview.
+
+### Changed
+
+- Pagination requests are validated at the boundary: the page size is limited to 1-200, sort and
+  filter lists are capped, and sort field names must be identifier-shaped.
+- The console mail-template preview renders inside a sandboxed iframe instead of injecting raw
+  HTML into the page.
+- Scheduled maintenance tasks guard cross-instance execution with a Redis lock whose key no
+  longer depends on the in-memory bean identity; the user-unlock scan only loads users past
+  their automatic unlock time.
+- Security configurer defaults and the prefixed Redis serializer are shared from the core and
+  support modules instead of being duplicated per application.
+
+### Fixed
+
+- Storage file endpoints report failures through the shared error boundary instead of returning
+  infrastructure error messages to clients.
+- Open entity manager in view is disabled in every application, so requests no longer hold
+  transactions for their whole lifetime.
+- Deprecated `RandomStringUtils` static calls are replaced with the explicit secure instances
+  API.
 
 ## [0.1.0-alpha.4] - 2026-12-12
 

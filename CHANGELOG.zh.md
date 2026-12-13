@@ -4,7 +4,30 @@ BrainID 的重要变更记录在此。
 
 ## [Unreleased]
 
-暂无变更。
+### 新增
+
+- 登录与 OTP 端点按客户端 IP 使用 Redis 计数限流，叠加于账号锁定与按收件人的 OTP 节流之上；
+  每分钟阈值可通过 `brainid.security.rate-limit-login`、`brainid.security.rate-limit-otp-send`
+  与 `brainid.security.rate-limit-otp-verify` 调整。
+- 密码改用 Argon2 哈希（`{argon2}`）；既有 bcrypt 与 pbkdf2 哈希仍可校验。
+- 补充了 Redis 版 OIDC 授权服务、存储端点、分页校验、密码编码、锁键稳定性与邮件模板预览的
+  自动化测试。
+
+### 变更
+
+- 分页请求在边界校验：每页数量限制为 1-200，排序与筛选列表有数量上限，排序字段名必须为标识符
+  格式。
+- 管理端邮件模板预览改为在沙箱 iframe 中渲染，不再向页面注入原始 HTML。
+- 定时维护任务通过 Redis 锁保证跨实例互斥，且锁键不再依赖内存中的 Bean 标识；用户自动解锁任务
+  只加载已到解锁时间的用户。
+- 安全配置默认项与带前缀的 Redis 序列化器下沉到 core 与 support 模块共享，不再在每个应用中
+  重复实现。
+
+### 修复
+
+- 存储文件端点经由统一错误边界报告失败，不再把基础设施错误信息返回给客户端。
+- 所有应用关闭 open-in-view，请求不再全程持有事务。
+- 废弃的 `RandomStringUtils` 静态方法替换为显式的 secure 实例 API。
 
 ## [0.1.0-alpha.4] - 2026-12-12
 
