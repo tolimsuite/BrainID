@@ -28,6 +28,7 @@ import org.springframework.http.MediaType;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.validation.annotation.Validated;
 import org.springframework.web.bind.annotation.*;
+import jakarta.validation.Valid;
 
 @Validated
 @Tag(name = "Identity source management")
@@ -43,7 +44,7 @@ public class IdentitySourceController {
           "authenticated and"
               + " @sae.hasAuthority(T(cn.tolim.brainid.support.security.userdetails.UserType).ADMIN)")
   public ApiRestResult<Page<IdentitySourceListResult>> getIdentitySourceList(
-      PageModel pageModel, IdentitySourceListQuery query) {
+      @Valid PageModel pageModel, IdentitySourceListQuery query) {
     Page<IdentitySourceListResult> results =
         identitySourceService.getIdentitySourceList(query, pageModel);
     return ApiRestResult.<Page<IdentitySourceListResult>>builder().result(results).build();

@@ -17,6 +17,7 @@ import org.springframework.validation.annotation.Validated;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
+import jakarta.validation.Valid;
 
 @Validated
 @Tag(name = "Identity source event")
@@ -35,7 +36,7 @@ public class IdentitySourceEventController {
               + " @sae.hasAuthority(T(cn.tolim.brainid.support.security.userdetails.UserType).ADMIN)")
   public ApiRestResult<Page<IdentitySourceEventRecordListResult>>
       getIdentitySourceSynchronizeRecordList(
-          PageModel pageModel, IdentitySourceEventRecordListQuery query) {
+          @Valid PageModel pageModel, IdentitySourceEventRecordListQuery query) {
     Page<IdentitySourceEventRecordListResult> results =
         identitySourceEventRecordService.getIdentitySourceEventRecordList(query, pageModel);
     return ApiRestResult.<Page<IdentitySourceEventRecordListResult>>builder()

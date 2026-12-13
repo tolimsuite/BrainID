@@ -38,7 +38,7 @@ public class AppController {
       value =
           "authenticated and"
               + " @sae.hasAuthority(T(cn.tolim.brainid.support.security.userdetails.UserType).ADMIN)")
-  public ApiRestResult<Page<AppListResult>> getAppList(PageModel page, AppQuery query) {
+  public ApiRestResult<Page<AppListResult>> getAppList(@Valid PageModel page, AppQuery query) {
     Page<AppListResult> list = appService.getAppList(page, query);
     return ApiRestResult.<Page<AppListResult>>builder().result(list).build();
   }

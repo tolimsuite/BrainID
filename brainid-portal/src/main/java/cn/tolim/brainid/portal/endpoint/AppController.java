@@ -18,6 +18,7 @@ import org.apache.commons.lang3.StringUtils;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
+import jakarta.validation.Valid;
 
 @Tag(name = "App management")
 @RestController
@@ -40,7 +41,7 @@ public class AppController {
   @Operation(summary = "Get app list")
   @GetMapping(value = "/list")
   public ApiRestResult<Page<GetAppListResult>> getAppList(
-      GetAppListQuery query, PageModel pageModel) {
+      GetAppListQuery query, @Valid PageModel pageModel) {
     Page<GetAppListResult> list = appService.getAppList(query, pageModel);
     return ApiRestResult.ok(list);
   }

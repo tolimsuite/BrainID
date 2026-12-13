@@ -20,6 +20,7 @@ import com.google.common.collect.Lists;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.Parameter;
 import io.swagger.v3.oas.annotations.tags.Tag;
+import jakarta.validation.Valid;
 import jakarta.validation.constraints.NotEmpty;
 import lombok.AllArgsConstructor;
 import org.springframework.http.MediaType;
@@ -41,7 +42,7 @@ public class AppGroupController {
           "authenticated and"
               + " @sae.hasAuthority(T(cn.tolim.brainid.support.security.userdetails.UserType).ADMIN)")
   public ApiRestResult<Page<AppGroupListResult>> getAppGroupList(
-      PageModel page, AppGroupListQuery query) {
+      @Valid PageModel page, AppGroupListQuery query) {
     Page<AppGroupListResult> list = appGroupService.getAppGroupList(page, query);
     return ApiRestResult.<Page<AppGroupListResult>>builder().result(list).build();
   }
@@ -118,7 +119,7 @@ public class AppGroupController {
               + " @sae.hasAuthority(T(cn.tolim.brainid.support.security.userdetails.UserType).ADMIN)")
   public ApiRestResult<Page<AppListResult>> getAppGroupAssociationList(
       @PathVariable(value = "id") String id,
-      PageModel model,
+      @Valid PageModel model,
       AppGroupAssociationListQuery query) {
     return ApiRestResult.<Page<AppListResult>>builder()
         .result(appGroupService.getAppGroupAssociationList(model, id, query))
