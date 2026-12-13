@@ -236,7 +236,7 @@ public class DefaultIdentitySourceDeptPostProcessor extends AbstractIdentitySour
         OrganizationEntity entity = new OrganizationEntity();
         entity.setId(String.valueOf(UUID.randomUUID().toString()));
         entity.setName(thirdParty.getName());
-        entity.setCode(RandomStringUtils.randomAlphanumeric(7));
+        entity.setCode(RandomStringUtils.secure().nextAlphanumeric(7));
         entity.setType(OrganizationType.DEPARTMENT);
         entity.setParentId(parent.getId());
         entity.setPath(parent.getPath() + PATH_SEPARATOR + entity.getId());
@@ -336,7 +336,7 @@ public class DefaultIdentitySourceDeptPostProcessor extends AbstractIdentitySour
                 + " identity_source_id,create_by,update_by,is_deleted) VALUES"
                 + " (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)")
         .setParameter(1, id)
-        .setParameter(2, RandomStringUtils.randomAlphanumeric(7))
+        .setParameter(2, RandomStringUtils.secure().nextAlphanumeric(7))
         .setParameter(3, identitySource.getName())
         .setParameter(4, ROOT_DEPT_ID)
         .setParameter(5, isLeaf)

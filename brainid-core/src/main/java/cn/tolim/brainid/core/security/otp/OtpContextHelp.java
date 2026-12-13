@@ -59,7 +59,7 @@ public class OtpContextHelp {
       throw new BrainIdException(Messages.get("error.core.otp.send_too_frequently"));
     }
 
-    String code = RandomStringUtils.randomNumeric(6);
+    String code = RandomStringUtils.secure().nextNumeric(6);
     String codeKey = getRedisKey(OTP_CODE_VALUE_PREFIX, recipient, type, channel);
     String checkKey = getRedisKey(OTP_CODE_CHECK_COUNT_PREFIX, recipient, type, channel);
     try {

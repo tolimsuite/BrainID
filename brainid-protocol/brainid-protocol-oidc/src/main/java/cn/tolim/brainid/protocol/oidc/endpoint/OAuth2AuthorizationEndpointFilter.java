@@ -120,7 +120,7 @@ public final class OAuth2AuthorizationEndpointFilter extends OncePerRequestFilte
                 clientId,
                 principal,
                 new ArrayList<>(config.getRedirectUris()).get(0),
-                RandomStringUtils.randomAlphanumeric(32).toLowerCase(),
+                RandomStringUtils.secure().nextAlphanumeric(32).toLowerCase(),
                 config.getGrantScopes(),
                 null);
           }

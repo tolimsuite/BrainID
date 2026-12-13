@@ -79,7 +79,7 @@ public class MailProviderController {
     if (mailType == MailType.UPDATE_PASSWORD
         || mailType == MailType.UPDATE_BIND_MAIL
         || mailType == MailType.RESET_PASSWORD) {
-      map.put(MsgVariable.VERIFY_CODE, RandomStringUtils.randomAlphanumeric(6));
+      map.put(MsgVariable.VERIFY_CODE, RandomStringUtils.secure().nextAlphanumeric(6));
     }
     map.put(MsgVariable.TEST, "(TEST)");
     map.put(MsgVariable.EXPIRE_DAYS, "3");

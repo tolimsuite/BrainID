@@ -89,7 +89,7 @@ public class IdentitySourceConverter {
     IdentitySourceEntity entity = new IdentitySourceEntity();
     entity.setName(param.getName());
     entity.setProvider(param.getProvider());
-    entity.setCode(RandomStringUtils.randomAlphanumeric(32).toLowerCase());
+    entity.setCode(RandomStringUtils.secure().nextAlphanumeric(32).toLowerCase());
     entity.setConfigured(Boolean.FALSE);
     entity.setEnabled(Boolean.TRUE);
     return entity;

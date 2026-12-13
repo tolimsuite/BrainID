@@ -36,7 +36,7 @@ public abstract class AbstractDefaultIdentitySource<T extends IdentitySourceConf
 
   @Override
   public void sync(TriggerType triggerType) {
-    String batch = RandomStringUtils.randomAlphanumeric(7);
+    String batch = RandomStringUtils.secure().nextAlphanumeric(7);
     LocalDateTime deptListStartTime = LocalDateTime.now();
 
     List<Dept> deptList = identitySourceClient.getDeptList();
