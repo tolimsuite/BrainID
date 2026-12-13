@@ -8,6 +8,7 @@ import cn.tolim.brainid.support.crypto.CryptoFacade;
 import cn.tolim.brainid.support.util.SpelUtils;
 import java.time.Duration;
 import java.util.Arrays;
+import tools.jackson.databind.json.JsonMapper;
 import org.apache.commons.lang3.StringUtils;
 import org.aspectj.lang.ProceedingJoinPoint;
 import org.aspectj.lang.annotation.Around;
@@ -21,6 +22,8 @@ import org.springframework.stereotype.Component;
 public class LockAspect {
 
   private static final Duration DEFAULT_LEASE = Duration.ofSeconds(30);
+
+  private static final JsonMapper MAPPER = JsonMapper.builder().build();
 
   private final RedisLock redisLock;
 
@@ -37,8 +40,14 @@ public class LockAspect {
   }
 
   static String defaultSuffix(MethodSignature signature, Object[] args) {
+    String arguments;
+    try {
+      arguments = MAPPER.writeValueAsString(args);
+    } catch (Exception e) {
+      arguments = Arrays.toString(args);
+    }
     return CryptoFacade.sha256Hex(
-        signature.getDeclaringTypeName() + "#" + signature.getName() + Arrays.toString(args));
+        signature.getDeclaringTypeName() + "#" + signature.getName() + arguments);
   }
 
   @Around(value = "@annotation(lock)", argNames = "pjp,lock")

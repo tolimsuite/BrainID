@@ -33,11 +33,32 @@ class LockAspectTest {
   }
 
   @Test
+  void defaultSuffixUsesArgumentValuesNotIdentity() {
+    MethodSignature signature = signature("cn.tolim.brainid.Controller", "lock");
+    String first = LockAspect.defaultSuffix(signature, new Object[] {new Argument("id-1")});
+    String second = LockAspect.defaultSuffix(signature, new Object[] {new Argument("id-1")});
+
+    assertThat(first).isEqualTo(second);
+  }
+
+  @Test
   void defaultSuffixDiffersForDifferentArguments() {
     MethodSignature signature = signature("cn.tolim.brainid.Controller", "lock");
     String first = LockAspect.defaultSuffix(signature, new Object[] {"id-1"});
     String second = LockAspect.defaultSuffix(signature, new Object[] {"id-2"});
 
     assertThat(first).isNotEqualTo(second);
+  }
+
+  private static final class Argument {
+    private final String id;
+
+    Argument(String id) {
+      this.id = id;
+    }
+
+    public String getId() {
+      return id;
+    }
   }
 }
