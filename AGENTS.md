@@ -29,6 +29,12 @@ These instructions apply to the entire repository.
   resolve through `ContextService.getOidcPublicBaseUrl()`.
 - Sessions are not shared between applications. SSO is the auth-service session plus OIDC
   redirects; logout propagates through RP-initiated and OIDC back-channel logout.
+- Passwords are hashed with Argon2 (Spring Security `Argon2PasswordEncoder` backed by Bouncy
+  Castle, the default in the delegating encoder); legacy bcrypt/pbkdf2 hashes still verify.
+- The auth service rate-limits login and OTP endpoints per client IP with Redis counters
+  (`AuthenticationRateLimitFilter`), on top of per-account lockout and per-recipient OTP
+  throttling. Scheduled maintenance tasks guard cross-instance execution with the Redis
+  `@Lock` aspect.
 
 ## Build and Verification
 
