@@ -1,51 +1,43 @@
 name: brainid
 
-networks:
-  1panel-network:
-    external: true
-
 services:
   brainid:
-    container_name: brainid
-    image: crpi-phd3cqbfis9wt0gb.cn-hongkong.personal.cr.aliyuncs.com/tolim/brainid:latest
+    image: crpi-phd3cqbfis9wt0gb.cn-hongkong.personal.cr.aliyuncs.com/tolim/brainid:${BRAINID_VERSION:-latest}
     restart: unless-stopped
     init: true
     stop_grace_period: 60s
     extra_hosts:
       - "host.docker.internal:host-gateway"
-    networks:
-      - 1panel-network
     environment:
-      - TZ=Asia/Shanghai
-      - SPRING_DATASOURCE_URL=jdbc:postgresql://1Panel-postgresql-k9kz:5432/brainid
-      - SPRING_DATASOURCE_USERNAME=brainid
-      - SPRING_DATASOURCE_PASSWORD=brainid1
-      - SPRING_DATA_REDIS_HOST=redis-brainid
-      - SPRING_DATA_REDIS_PORT=6379
-      - SPRING_DATA_REDIS_PASSWORD=redis-brainid
-      - BRAINID_ELASTICSEARCH_URIS=https://es.slainc.cn
-      - SPRING_ELASTICSEARCH_USERNAME=elastic
-      - SPRING_ELASTICSEARCH_PASSWORD=brainidtest
+      - TZ=${TZ:-Asia/Shanghai}
+      - SPRING_DATASOURCE_URL=${SPRING_DATASOURCE_URL:-jdbc:postgresql://host.docker.internal:5432/brainid}
+      - SPRING_DATASOURCE_USERNAME=${SPRING_DATASOURCE_USERNAME:-brainid}
+      - SPRING_DATASOURCE_PASSWORD=${SPRING_DATASOURCE_PASSWORD:-brainid}
+      - SPRING_DATA_REDIS_HOST=${SPRING_DATA_REDIS_HOST:-host.docker.internal}
+      - SPRING_DATA_REDIS_PORT=${SPRING_DATA_REDIS_PORT:-6379}
+      - SPRING_DATA_REDIS_PASSWORD=${SPRING_DATA_REDIS_PASSWORD:-}
+      - BRAINID_ELASTICSEARCH_URIS=${BRAINID_ELASTICSEARCH_URIS:-http://host.docker.internal:9200}
+      - SPRING_ELASTICSEARCH_USERNAME=${SPRING_ELASTICSEARCH_USERNAME:-}
+      - SPRING_ELASTICSEARCH_PASSWORD=${SPRING_ELASTICSEARCH_PASSWORD:-}
       - SERVER_FORWARD_HEADERS_STRATEGY=framework
-      - BRAINID_PORTAL_DOMAIN=portal.slainc.cn
-      - BRAINID_MGT_DOMAIN=mgt.slainc.cn
-      - BRAINID_OPENAPI_DOMAIN=openapi.slainc.cn
-      - BRAINID_AUTH_DOMAIN=sso.slainc.cn
-      - BRAINID_SERVER_PORTALPUBLICBASEURL=https://portal.slainc.cn
-      - BRAINID_SERVER_MGTPUBLICBASEURL=https://mgt.slainc.cn
-      - BRAINID_SERVER_OPENAPIPUBLICBASEURL=https://openapi.slainc.cn
-      - BRAINID_SERVER_AUTHPUBLICBASEURL=https://sso.slainc.cn
-      - BRAINID_AUTH_CLIENTS_PORTAL_SECRET=6f1c9a0e2b7d4f83a5c6e1d2b3a4c5d6
-      - BRAINID_AUTH_CLIENTS_MGT_SECRET=9e8d7c6b5a4938271605f4e3d2c1b0a9
-      - BRAINID_AUTH_PORTAL_CLIENT_SECRET=6f1c9a0e2b7d4f83a5c6e1d2b3a4c5d6
-      - BRAINID_AUTH_MGT_CLIENT_SECRET=9e8d7c6b5a4938271605f4e3d2c1b0a9
-      - BRAINID_HTTP_ONLY=true
-      - AUTH_JAVA_OPTS=-Xms192m -Xmx384m -XX:MaxMetaspaceSize=224m -XX:MaxDirectMemorySize=64m -Xss512k -XX:TieredStopAtLevel=1
-      - MGT_JAVA_OPTS=-Xms192m -Xmx384m -XX:MaxMetaspaceSize=224m -XX:MaxDirectMemorySize=64m -Xss512k -XX:TieredStopAtLevel=1
-      - PORTAL_JAVA_OPTS=-Xms192m -Xmx384m -XX:MaxMetaspaceSize=224m -XX:MaxDirectMemorySize=64m -Xss512k -XX:TieredStopAtLevel=1
-      - OPENAPI_JAVA_OPTS=-Xms128m -Xmx256m -XX:MaxMetaspaceSize=224m -XX:MaxDirectMemorySize=48m -Xss512k -XX:TieredStopAtLevel=1
+      - BRAINID_PORTAL_DOMAIN=${BRAINID_PORTAL_DOMAIN:-portal.localhost}
+      - BRAINID_MGT_DOMAIN=${BRAINID_MGT_DOMAIN:-mgt.localhost}
+      - BRAINID_OPENAPI_DOMAIN=${BRAINID_OPENAPI_DOMAIN:-openapi.localhost}
+      - BRAINID_AUTH_DOMAIN=${BRAINID_AUTH_DOMAIN:-sso.localhost}
+      - BRAINID_SERVER_PORTALPUBLICBASEURL=${BRAINID_SERVER_PORTALPUBLICBASEURL:-http://portal.localhost:8080}
+      - BRAINID_SERVER_MGTPUBLICBASEURL=${BRAINID_SERVER_MGTPUBLICBASEURL:-http://mgt.localhost:8080}
+      - BRAINID_SERVER_OPENAPIPUBLICBASEURL=${BRAINID_SERVER_OPENAPIPUBLICBASEURL:-http://openapi.localhost:8080}
+      - BRAINID_SERVER_AUTHPUBLICBASEURL=${BRAINID_SERVER_AUTHPUBLICBASEURL:-http://sso.localhost:8080}
+      - BRAINID_AUTH_CLIENTS_PORTAL_SECRET=${BRAINID_AUTH_CLIENTS_PORTAL_SECRET:-changemechangeme}
+      - BRAINID_AUTH_CLIENTS_MGT_SECRET=${BRAINID_AUTH_CLIENTS_MGT_SECRET:-changemechangeme}
+      - BRAINID_AUTH_PORTAL_CLIENT_SECRET=${BRAINID_AUTH_PORTAL_CLIENT_SECRET:-changemechangeme}
+      - BRAINID_AUTH_MGT_CLIENT_SECRET=${BRAINID_AUTH_MGT_CLIENT_SECRET:-changemechangeme}
+      - BRAINID_HTTP_ONLY=${BRAINID_HTTP_ONLY:-true}
+      - SERVER_SERVLET_SESSION_COOKIE_SECURE=${SERVER_SERVLET_SESSION_COOKIE_SECURE:-false}
+      - SERVER_SERVLET_SESSION_COOKIE_SAME_SITE=${SERVER_SERVLET_SESSION_COOKIE_SAME_SITE:-lax}
     ports:
-      - "18080:8080"
+      - "${BRAINID_HTTP_PORT:-8080}:8080"
+      - "${BRAINID_HTTPS_PORT:-8443}:8443"
     logging:
       driver: json-file
       options:
@@ -57,9 +49,9 @@ services:
           memory: 3g
     volumes:
       - ./certs:/etc/nginx/certs:ro
-      - mgt-home:/data
-      - app-logs:/app/logs
+      - brainid-data:/data
+      - brainid-logs:/app/logs
 
 volumes:
-  mgt-home:
-  app-logs:
+  brainid-data:
+  brainid-logs:

@@ -1,0 +1,65 @@
+name: brainid
+
+networks:
+  1panel-network:
+    external: true
+
+services:
+  brainid:
+    container_name: brainid
+    image: crpi-phd3cqbfis9wt0gb.cn-hongkong.personal.cr.aliyuncs.com/tolim/brainid:latest
+    restart: unless-stopped
+    init: true
+    stop_grace_period: 60s
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
+    networks:
+      - 1panel-network
+    environment:
+      - TZ=Asia/Shanghai
+      - SPRING_DATASOURCE_URL=jdbc:postgresql://1Panel-postgresql-k9kz:5432/brainid
+      - SPRING_DATASOURCE_USERNAME=brainid
+      - SPRING_DATASOURCE_PASSWORD=brainid1
+      - SPRING_DATA_REDIS_HOST=redis-brainid
+      - SPRING_DATA_REDIS_PORT=6379
+      - SPRING_DATA_REDIS_PASSWORD=redis-brainid
+      - BRAINID_ELASTICSEARCH_URIS=https://es.slainc.cn
+      - SPRING_ELASTICSEARCH_USERNAME=elastic
+      - SPRING_ELASTICSEARCH_PASSWORD=brainidtest
+      - SERVER_FORWARD_HEADERS_STRATEGY=framework
+      - BRAINID_PORTAL_DOMAIN=portal.slainc.cn
+      - BRAINID_MGT_DOMAIN=mgt.slainc.cn
+      - BRAINID_OPENAPI_DOMAIN=openapi.slainc.cn
+      - BRAINID_AUTH_DOMAIN=sso.slainc.cn
+      - BRAINID_SERVER_PORTALPUBLICBASEURL=https://portal.slainc.cn
+      - BRAINID_SERVER_MGTPUBLICBASEURL=https://mgt.slainc.cn
+      - BRAINID_SERVER_OPENAPIPUBLICBASEURL=https://openapi.slainc.cn
+      - BRAINID_SERVER_AUTHPUBLICBASEURL=https://sso.slainc.cn
+      - BRAINID_AUTH_CLIENTS_PORTAL_SECRET=6f1c9a0e2b7d4f83a5c6e1d2b3a4c5d6
+      - BRAINID_AUTH_CLIENTS_MGT_SECRET=9e8d7c6b5a4938271605f4e3d2c1b0a9
+      - BRAINID_AUTH_PORTAL_CLIENT_SECRET=6f1c9a0e2b7d4f83a5c6e1d2b3a4c5d6
+      - BRAINID_AUTH_MGT_CLIENT_SECRET=9e8d7c6b5a4938271605f4e3d2c1b0a9
+      - BRAINID_HTTP_ONLY=true
+      - AUTH_JAVA_OPTS=-Xms192m -Xmx384m -XX:MaxMetaspaceSize=224m -XX:MaxDirectMemorySize=64m -Xss512k -XX:TieredStopAtLevel=1
+      - MGT_JAVA_OPTS=-Xms192m -Xmx384m -XX:MaxMetaspaceSize=224m -XX:MaxDirectMemorySize=64m -Xss512k -XX:TieredStopAtLevel=1
+      - PORTAL_JAVA_OPTS=-Xms192m -Xmx384m -XX:MaxMetaspaceSize=224m -XX:MaxDirectMemorySize=64m -Xss512k -XX:TieredStopAtLevel=1
+      - OPENAPI_JAVA_OPTS=-Xms128m -Xmx256m -XX:MaxMetaspaceSize=224m -XX:MaxDirectMemorySize=48m -Xss512k -XX:TieredStopAtLevel=1
+    ports:
+      - "18080:8080"
+    logging:
+      driver: json-file
+      options:
+        max-size: "50m"
+        max-file: "5"
+    deploy:
+      resources:
+        limits:
+          memory: 3g
+    volumes:
+      - ./certs:/etc/nginx/certs:ro
+      - mgt-home:/data
+      - app-logs:/app/logs
+
+volumes:
+  mgt-home:
+  app-logs:

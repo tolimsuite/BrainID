@@ -95,7 +95,7 @@ supervisord.
 | `brainid-core/`, `brainid-communal/`, `brainid-support/`, `brainid-audit/` | Shared platform libraries |
 | `brainid-authentication/`, `brainid-application/`, `brainid-protocol/`, `brainid-identity-source/`, `brainid-synchronizer/` | Login, application, protocol, and directory modules |
 | `brainid-web/` | npm workspaces: `apps/auth`, `apps/portal`, `apps/mgt`, shared packages |
-| `deploy/` | Compose file, nginx templates, supervisord, runtime scripts |
+| `deploy/` | Compose files, nginx templates, supervisord, runtime scripts |
 | `api-docs/` | OpenAPI aggregation and validation |
 
 ## Quick start
@@ -111,26 +111,39 @@ docker login crpi-phd3cqbfis9wt0gb.cn-hongkong.personal.cr.aliyuncs.com
 docker compose -f deploy/docker-compose.yml up -d
 ```
 
-`deploy/docker-compose.yml` carries the complete deployment configuration inline — domains,
-credentials, the `1panel-network` attachment, and the host `18080` publication. Edit it in place
-for another environment. To build the image locally with another tag instead, run
-`docker build -t crpi-phd3cqbfis9wt0gb.cn-hongkong.personal.cr.aliyuncs.com/tolim/brainid:<version> .`
-first.
+`deploy/docker-compose.yml` is the general-purpose stack: it runs only the application
+container and expects the middleware services to be external. The defaults resolve PostgreSQL
+(`jdbc:postgresql://host.docker.internal:5432/brainid`), Redis (`host.docker.internal:6379`),
+and Elasticsearch (`http://host.docker.internal:9200`) on the Docker host; point
+`SPRING_DATASOURCE_*`, `SPRING_DATA_REDIS_*`, `BRAINID_ELASTICSEARCH_URIS`, and
+`SPRING_ELASTICSEARCH_*` at your own instances when they live elsewhere. The application is
+published on host `8080` (HTTP) and `8443` (TLS) and starts in plain-HTTP mode on the
+`*.localhost` domains, so `http://portal.localhost:8080` works once the middleware is reachable
+(browsers resolve `*.localhost` to the local machine; add hosts entries if yours does not).
+Every setting is an environment variable with a default — put overrides in `deploy/.env` next
+to the compose file: middleware connection settings, domains (`BRAINID_*_DOMAIN`), OIDC client
+secrets (`BRAINID_AUTH_*_SECRET`, `BRAINID_AUTH_CLIENTS_*_SECRET`), ports
+(`BRAINID_HTTP_PORT`, `BRAINID_HTTPS_PORT`), and the public base URLs
+(`BRAINID_SERVER_*PUBLICBASEURL`).
 
-`deploy/docker-compose.yml` runs only the application container; the middleware services are
-external. The application container joins the external `1panel-network` Docker network that the
-middleware containers share, so the middleware hosts resolve by container name. Put
-`fullchain.pem` and `privkey.pem` in `deploy/certs/` for TLS, or set `BRAINID_HTTP_ONLY=true`
-when an external proxy terminates TLS; in that mode the container is published on host `18080`
-and the four domains are reverse proxied to it (the compose file already sets the public base
-URLs to the https addresses).
+For TLS, put `fullchain.pem` and `privkey.pem` in `deploy/certs/`, point the four domains at
+the host, set `BRAINID_HTTP_ONLY=false`, switch the public base URLs to the `https://`
+addresses, and restore `SERVER_SERVLET_SESSION_COOKIE_SECURE=true` and
+`SERVER_SERVLET_SESSION_COOKIE_SAME_SITE=none`. To build the image locally with another tag
+instead, run
+`docker build -t crpi-phd3cqbfis9wt0gb.cn-hongkong.personal.cr.aliyuncs.com/tolim/brainid:<version> .`
+first and set `BRAINID_VERSION` to that tag.
+
+`deploy/docker-compose-1panel.yml` is the private 1Panel deployment: it runs only the
+application container, attaches to the external `1panel-network` so the middleware resolves by
+container name, publishes host `18080`, and carries its configuration inline.
 
 | Service | Address |
 | --- | --- |
-| Portal | `https://<BRAINID_PORTAL_DOMAIN>` (reverse proxy to host `18080`) |
-| Console | `https://<BRAINID_MGT_DOMAIN>` |
-| Auth | `https://<BRAINID_AUTH_DOMAIN>` |
-| Open API | `https://<BRAINID_OPENAPI_DOMAIN>` |
+| Portal | `http://portal.localhost:8080` |
+| Console | `http://mgt.localhost:8080` |
+| Auth | `http://sso.localhost:8080` |
+| Open API | `http://openapi.localhost:8080` |
 | Health check | `GET /healthz` on each domain |
 
 The first start creates the administrator `parsonbyte` with a random password written to

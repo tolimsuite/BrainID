@@ -176,22 +176,34 @@ These instructions apply to the entire repository.
   `crpi-phd3cqbfis9wt0gb.cn-hongkong.personal.cr.aliyuncs.com/tolim/brainid:<version>`; build a
   local image with `docker build -t brainid:0.1.0-alpha.1 .` when needed.
 - The container runs as the unprivileged user `brainid` (UID/GID 10001) and nginx listens on
-  `8080`/`8443`; the compose file publishes `8080` as host `18080` behind the TLS-terminating
-  reverse proxy. Upgrading a deployment
+  `8080`/`8443`; the 1Panel compose file publishes `8080` as host `18080` behind the
+  TLS-terminating reverse proxy. Upgrading a deployment
   created before the unprivileged image requires
   `docker run --rm -v <stack>_mgt-home:/data -v <stack>_app-logs:/logs alpine:3 chown -R 10001:10001 /data /logs`
   so the data and log volumes stay writable, and TLS certificates under `deploy/certs/` must be
   readable by UID 10001 (for example `chown 10001:10001 deploy/certs/privkey.pem`).
-- Run the application container with
-  `docker compose -f deploy/docker-compose.yml up -d` after logging in to the registry with
-  `docker login crpi-phd3cqbfis9wt0gb.cn-hongkong.personal.cr.aliyuncs.com`. The compose file
-  carries the complete deployment configuration inline (domains, OIDC client secrets, the
-  PostgreSQL, Redis, and Elasticsearch connection settings, the https public base URLs, the
-  `1panel-network` attachment, and the host `18080` publication); it pulls the `latest` release
-  image and runs only the application container, while the middleware services are external and
-  resolve by container name on `1panel-network`.
+- Run the application with `docker compose -f deploy/docker-compose.yml up -d` after logging in
+  to the registry with
+  `docker login crpi-phd3cqbfis9wt0gb.cn-hongkong.personal.cr.aliyuncs.com`. That generic compose
+  file runs only the application container and expects external middleware: PostgreSQL
+  (`jdbc:postgresql://host.docker.internal:5432/brainid`), Redis, and Elasticsearch defaults
+  resolve to `host.docker.internal`, so the shipped defaults work when the middleware runs on
+  the Docker host. Every setting — middleware connection settings, domains, OIDC client
+  secrets, public base URLs, ports — is an environment variable with a default, overridable
+  through `deploy/.env` next to the file. It publishes host `8080`/`8443` and runs in
+  plain-HTTP mode on the `*.localhost` domains.
+- `deploy/docker-compose-1panel.yml` is the private 1Panel deployment: it carries the complete
+  deployment configuration inline (domains, OIDC client secrets, the PostgreSQL, Redis, and
+  Elasticsearch connection settings, the https public base URLs, the `1panel-network`
+  attachment, and the host `18080` publication); it pulls the `latest` release image and runs
+  only the application container, while the middleware services are external and resolve by
+  container name on `1panel-network`.
 - TLS certificates for the four domains go in `deploy/certs/` as `fullchain.pem` and
-  `privkey.pem`; set `BRAINID_HTTP_ONLY=true` only when an external proxy terminates TLS.
+  `privkey.pem`. The image serves TLS from them by default; `BRAINID_HTTP_ONLY=true` serves
+  plain HTTP on `8080` and is the generic stack's local default and the 1Panel mode behind the
+  external TLS-terminating proxy. When the generic stack terminates TLS itself, also set
+  `SERVER_SERVLET_SESSION_COOKIE_SECURE=true` and `SERVER_SERVLET_SESSION_COOKIE_SAME_SITE=none`
+  (the generic stack defaults them to `false`/`lax` for plain HTTP).
 - Each process derives its public base URL (`brainid.server.*-public-base-url`, used by OIDC
   issuers, SSO callbacks, and email links) from its domain and the TLS mode in
   `deploy/scripts/run-java.sh`; override `BRAINID_SERVER_[AUTH|MGT|PORTAL|OPENAPI]PUBLICBASEURL`

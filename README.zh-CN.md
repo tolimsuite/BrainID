@@ -104,22 +104,34 @@ docker login crpi-phd3cqbfis9wt0gb.cn-hongkong.personal.cr.aliyuncs.com
 docker compose -f deploy/docker-compose.yml up -d
 ```
 
-`deploy/docker-compose.yml` 内联了完整的部署配置——域名、凭据、`1panel-network` 网络接入与
-宿主机 `18080` 端口发布，换环境时直接改这个文件即可。若要在本地构建其他 tag 的镜像，先执行
-`docker build -t crpi-phd3cqbfis9wt0gb.cn-hongkong.personal.cr.aliyuncs.com/tolim/brainid:<version> .`。
+`deploy/docker-compose.yml` 是通用部署栈：只运行应用容器，中间件由外部提供。默认把
+PostgreSQL（`jdbc:postgresql://host.docker.internal:5432/brainid`）、Redis
+（`host.docker.internal:6379`）与 Elasticsearch（`http://host.docker.internal:9200`）
+解析到宿主机；中间件在别处时，用 `SPRING_DATASOURCE_*`、`SPRING_DATA_REDIS_*`、
+`BRAINID_ELASTICSEARCH_URIS` 与 `SPRING_ELASTICSEARCH_*` 指向实际地址。应用发布在宿主机
+`8080`（HTTP）与 `8443`（TLS），默认以纯 HTTP 模式运行在 `*.localhost` 域名上，中间件就绪后
+直接访问 `http://portal.localhost:8080` 即可（浏览器会把 `*.localhost` 解析到本机；若你的
+环境不支持，请自行添加 hosts 记录）。所有配置都是带默认值的环境变量，覆盖项放在 compose
+文件旁的 `deploy/.env` 即可——中间件连接配置、域名（`BRAINID_*_DOMAIN`）、OIDC 客户端密钥
+（`BRAINID_AUTH_*_SECRET`、`BRAINID_AUTH_CLIENTS_*_SECRET`）、端口（`BRAINID_HTTP_PORT`、
+`BRAINID_HTTPS_PORT`）与公开地址（`BRAINID_SERVER_*PUBLICBASEURL`）。
 
-`deploy/docker-compose.yml` 只运行应用容器，中间件由外部提供。应用容器会加入中间件容器所在的
-外部 Docker 网络 `1panel-network`，从而可用容器名解析中间件。把 `fullchain.pem` 与
-`privkey.pem` 放入 `deploy/certs/` 以启用 TLS；若由外部代理终止 TLS，请设置
-`BRAINID_HTTP_ONLY=true`，此时容器发布在宿主机 `18080`，四个域名反代到该端口
-（编排中已把公开地址设为 https）。
+启用 TLS 时，把 `fullchain.pem` 与 `privkey.pem` 放入 `deploy/certs/`，将四个域名解析到
+宿主机，设置 `BRAINID_HTTP_ONLY=false`，把公开地址改为对应的 `https://` 地址，并恢复
+`SERVER_SERVLET_SESSION_COOKIE_SECURE=true` 与 `SERVER_SERVLET_SESSION_COOKIE_SAME_SITE=none`。
+若要在本地构建其他 tag 的镜像，先执行
+`docker build -t crpi-phd3cqbfis9wt0gb.cn-hongkong.personal.cr.aliyuncs.com/tolim/brainid:<version> .`，
+并把 `BRAINID_VERSION` 设为该 tag。
+
+`deploy/docker-compose-1panel.yml` 是私有 1Panel 部署：同样只运行应用容器，加入外部
+`1panel-network` 网络以容器名解析中间件，发布宿主机 `18080` 端口，配置内联在文件中。
 
 | 服务 | 地址 |
 | --- | --- |
-| 用户门户 | `https://<BRAINID_PORTAL_DOMAIN>`（反代到宿主机 `18080`） |
-| 管理控制台 | `https://<BRAINID_MGT_DOMAIN>` |
-| 认证服务 | `https://<BRAINID_AUTH_DOMAIN>` |
-| Open API | `https://<BRAINID_OPENAPI_DOMAIN>` |
+| 用户门户 | `http://portal.localhost:8080` |
+| 管理控制台 | `http://mgt.localhost:8080` |
+| 认证服务 | `http://sso.localhost:8080` |
+| Open API | `http://openapi.localhost:8080` |
 | 健康检查 | 各域名下的 `GET /healthz` |
 
 首次启动会创建管理员 `parsonbyte`，随机初始密码写入容器内
