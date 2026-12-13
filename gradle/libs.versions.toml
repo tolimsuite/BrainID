@@ -38,6 +38,7 @@ dingtalk = "2.2.65"
 dingtalk-service = "2.0.0"
 salvation2 = "3.0.1"
 passay = "2.0.0"
+bouncycastle = "1.87"
 transmittable-thread-local = "2.14.5"
 
 [libraries]
@@ -107,6 +108,7 @@ aliyun-dingtalk = { module = "com.aliyun:dingtalk", version.ref = "dingtalk" }
 aliyun-dingtalk-service = { module = "com.aliyun:alibaba-dingtalk-service-sdk", version.ref = "dingtalk-service" }
 salvation2 = { module = "com.shapesecurity:salvation2", version.ref = "salvation2" }
 passay = { module = "org.passay:passay", version.ref = "passay" }
+bouncycastle-bcprov = { module = "org.bouncycastle:bcprov-jdk18on", version.ref = "bouncycastle" }
 transmittable-thread-local = { module = "com.alibaba:transmittable-thread-local", version.ref = "transmittable-thread-local" }
 junit-jupiter = { module = "org.junit.jupiter:junit-jupiter", version.ref = "junit" }
 junit-platform-launcher = { module = "org.junit.platform:junit-platform-launcher", version.ref = "junit" }
