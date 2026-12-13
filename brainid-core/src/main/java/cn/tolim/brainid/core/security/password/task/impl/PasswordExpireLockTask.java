@@ -10,6 +10,7 @@ import cn.tolim.brainid.communal.repository.account.UserRepository;
 import cn.tolim.brainid.communal.repository.setting.SettingRepository;
 import cn.tolim.brainid.core.security.password.task.PasswordExpireTask;
 import cn.tolim.brainid.support.i18n.Messages;
+import cn.tolim.brainid.support.lock.Lock;
 import cn.tolim.brainid.support.trace.Trace;
 import com.google.common.collect.Lists;
 import java.time.LocalDateTime;
@@ -27,6 +28,7 @@ public class PasswordExpireLockTask implements PasswordExpireTask {
   private final Logger logger = LoggerFactory.getLogger(PasswordExpireLockTask.class);
 
   @Trace
+  @Lock(throwException = false)
   @Scheduled(cron = "0 0 0 * * ?")
   @Override
   public void execute() {

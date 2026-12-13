@@ -36,17 +36,20 @@ public class LockAspect {
         + "keys";
   }
 
+  static String defaultSuffix(MethodSignature signature, Object[] args) {
+    return CryptoFacade.sha256Hex(
+        signature.getDeclaringTypeName() + "#" + signature.getName() + Arrays.toString(args));
+  }
+
   @Around(value = "@annotation(lock)", argNames = "pjp,lock")
   public Object around(ProceedingJoinPoint pjp, Lock lock) throws Throwable {
     Object[] args = pjp.getArgs();
+    MethodSignature signature = (MethodSignature) pjp.getSignature();
     String suffix;
     if (!StringUtils.isBlank(lock.spEL())) {
-      MethodSignature signature = (MethodSignature) pjp.getSignature();
       suffix = SpelUtils.parser(pjp.getTarget(), lock.spEL(), signature.getMethod(), args);
     } else {
-      suffix =
-          CryptoFacade.sha256Hex(
-              String.join(String.valueOf(pjp.getTarget()), Arrays.toString(args)));
+      suffix = defaultSuffix(signature, args);
     }
     String namespaces =
         StringUtils.isNotBlank(lock.namespaces()) ? lock.namespaces() + BrainIdConstants.COLON : "";

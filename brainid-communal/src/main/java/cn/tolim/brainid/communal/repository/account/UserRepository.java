@@ -98,6 +98,8 @@ public interface UserRepository
 
   List<UserEntity> findAllByStatus(UserStatus status);
 
+  List<UserEntity> findAllByStatusAndUpdateTimeBefore(UserStatus status, LocalDateTime updateTime);
+
   List<UserEntity> findAllByIdNotInAndDataOrigin(Collection<String> ids, String dataOrigin);
 
   List<UserEntity> findAllByIdentitySourceId(String identitySourceId);

@@ -14,6 +14,7 @@ import cn.tolim.brainid.core.message.mail.MailMsgEventPublish;
 import cn.tolim.brainid.core.message.sms.SmsMsgEventPublish;
 import cn.tolim.brainid.core.security.password.task.PasswordExpireTask;
 import cn.tolim.brainid.support.i18n.Messages;
+import cn.tolim.brainid.support.lock.Lock;
 import cn.tolim.brainid.support.trace.Trace;
 import com.google.common.collect.Maps;
 import java.time.*;
@@ -33,6 +34,7 @@ public class PasswordExpireWarnTask implements PasswordExpireTask {
   private final Logger logger = LoggerFactory.getLogger(PasswordExpireWarnTask.class);
 
   @Trace
+  @Lock(throwException = false)
   @Scheduled(cron = "0 0 0 * * ?")
   @Override
   public void execute() {

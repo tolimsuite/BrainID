@@ -2,6 +2,7 @@ package cn.tolim.brainid.communal.geo.maxmind;
 
 import cn.tolim.brainid.support.geo.GeoLocationParser;
 import cn.tolim.brainid.support.i18n.Messages;
+import cn.tolim.brainid.support.lock.Lock;
 import lombok.RequiredArgsConstructor;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -13,6 +14,7 @@ import org.springframework.stereotype.Component;
 public class UpdateMaxmindTaskConfiguration {
   private final Logger logger = LoggerFactory.getLogger(UpdateMaxmindTaskConfiguration.class);
 
+  @Lock(throwException = false)
   @Scheduled(cron = "0 0 1 * * ?")
   public void update() {
     try {
