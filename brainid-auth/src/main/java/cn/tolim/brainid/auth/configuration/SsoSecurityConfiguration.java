@@ -47,6 +47,7 @@ import cn.tolim.brainid.core.security.password.task.impl.PasswordExpireLockTask;
 import cn.tolim.brainid.core.security.password.task.impl.PasswordExpireWarnTask;
 import cn.tolim.brainid.core.security.task.UserExpireLockTask;
 import cn.tolim.brainid.core.security.task.UserUnlockTask;
+import cn.tolim.brainid.support.autoconfiguration.SupportProperties;
 import cn.tolim.brainid.support.geo.GeoLocationParser;
 import cn.tolim.brainid.support.security.authentication.LoginPasswordDecryptingFilter;
 import cn.tolim.brainid.support.security.authentication.WebAuthenticationDetailsSource;
@@ -127,7 +128,7 @@ public class SsoSecurityConfiguration extends AbstractSecurityConfiguration
         .addFilterBefore(
             new LoginPasswordDecryptingFilter(), UsernamePasswordAuthenticationFilter.class)
         .addFilterBefore(
-            new AuthenticationRateLimitFilter(redisTemplate, cacheProperties),
+            new AuthenticationRateLimitFilter(redisTemplate, cacheProperties, supportProperties),
             LoginPasswordDecryptingFilter.class);
 
     DingTalkAuthenticationConfigurer dingtalkOauth2 =
@@ -307,6 +308,8 @@ public class SsoSecurityConfiguration extends AbstractSecurityConfiguration
 
   private final CacheProperties cacheProperties;
 
+  private final SupportProperties supportProperties;
+
   public SsoSecurityConfiguration(
       UserAgentParser userAgentParser,
       UserRepository userRepository,
@@ -318,7 +321,8 @@ public class SsoSecurityConfiguration extends AbstractSecurityConfiguration
       RegisteredIdentityProviderClientRepository registeredIdentityProviderClientRepository,
       IdentityProviderAuthenticationService identityProviderAuthenticationService,
       StringRedisTemplate redisTemplate,
-      CacheProperties cacheProperties) {
+      CacheProperties cacheProperties,
+      SupportProperties supportProperties) {
     super(userAgentParser, settingRepository);
     this.userRepository = userRepository;
     this.userDetailsService = userDetailsService;
@@ -329,5 +333,6 @@ public class SsoSecurityConfiguration extends AbstractSecurityConfiguration
     this.identityProviderAuthenticationService = identityProviderAuthenticationService;
     this.redisTemplate = redisTemplate;
     this.cacheProperties = cacheProperties;
+    this.supportProperties = supportProperties;
   }
 }

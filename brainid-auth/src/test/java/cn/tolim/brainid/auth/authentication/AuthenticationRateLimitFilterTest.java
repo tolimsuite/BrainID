@@ -17,6 +17,7 @@ import jakarta.servlet.FilterChain;
 import java.util.List;
 import org.junit.jupiter.api.Test;
 import org.mockito.ArgumentCaptor;
+import cn.tolim.brainid.support.autoconfiguration.SupportProperties;
 import org.springframework.boot.cache.autoconfigure.CacheProperties;
 import org.springframework.data.redis.core.StringRedisTemplate;
 import org.springframework.data.redis.core.script.RedisScript;
@@ -30,8 +31,9 @@ class AuthenticationRateLimitFilterTest {
 
   private final StringRedisTemplate redisTemplate = mock(StringRedisTemplate.class);
   private final CacheProperties cacheProperties = cacheProperties();
+  private final SupportProperties supportProperties = new SupportProperties();
   private final AuthenticationRateLimitFilter filter =
-      new AuthenticationRateLimitFilter(redisTemplate, cacheProperties);
+      new AuthenticationRateLimitFilter(redisTemplate, cacheProperties, supportProperties);
   private final FilterChain chain = mock(FilterChain.class);
 
   @SuppressWarnings("unchecked")
@@ -82,6 +84,20 @@ class AuthenticationRateLimitFilterTest {
 
     verify(chain).doFilter(any(), any());
     verifyNoInteractions(redisTemplate);
+  }
+
+  @Test
+  void honorsConfiguredLimits() throws Exception {
+    supportProperties.getSecurity().setRateLimitLogin(1);
+    stubCount(2);
+    MockHttpServletResponse response = new MockHttpServletResponse();
+    AuthenticationRateLimitFilter configured =
+        new AuthenticationRateLimitFilter(redisTemplate, cacheProperties, supportProperties);
+
+    configured.doFilter(loginRequest(), response, chain);
+
+    assertThat(response.getStatus()).isEqualTo(HttpStatus.TOO_MANY_REQUESTS.value());
+    verifyNoInteractions(chain);
   }
 
   @Test
