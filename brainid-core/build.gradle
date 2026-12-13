@@ -24,6 +24,7 @@ dependencies {
     api libs.spring.cloud.context
     api libs.springdoc.openapi.starter.webmvc.ui
     api libs.liquibase.core
+    implementation libs.bouncycastle.bcprov
     api libs.salvation2
 
     api libs.jackson.databind
