@@ -22,6 +22,7 @@ import com.google.common.collect.Lists;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.Parameter;
 import io.swagger.v3.oas.annotations.tags.Tag;
+import jakarta.validation.Valid;
 import jakarta.validation.constraints.NotEmpty;
 import jakarta.validation.constraints.NotNull;
 import lombok.AllArgsConstructor;
@@ -44,7 +45,7 @@ public class UserGroupController {
           "authenticated and"
               + " @sae.hasAuthority(T(cn.tolim.brainid.support.security.userdetails.UserType).ADMIN)")
   public ApiRestResult<Page<UserGroupListResult>> getUserGroupList(
-      PageModel page, UserGroupListQuery query) {
+      @Valid PageModel page, UserGroupListQuery query) {
     Page<UserGroupListResult> list = userGroupService.getUserGroupList(page, query);
     return ApiRestResult.<Page<UserGroupListResult>>builder().result(list).build();
   }
@@ -140,7 +141,7 @@ public class UserGroupController {
               + " @sae.hasAuthority(T(cn.tolim.brainid.support.security.userdetails.UserType).ADMIN)")
   public ApiRestResult<Page<UserGroupMemberListResult>> getUserGroupMemberList(
       @PathVariable(value = "id") String id,
-      PageModel model,
+      @Valid PageModel model,
       UserGroupMemberListQuery query) {
     query.setId(id);
     return ApiRestResult.<Page<UserGroupMemberListResult>>builder()

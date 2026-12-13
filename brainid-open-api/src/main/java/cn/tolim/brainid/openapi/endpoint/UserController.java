@@ -21,6 +21,7 @@ import lombok.AllArgsConstructor;
 import org.springframework.http.MediaType;
 import org.springframework.validation.annotation.Validated;
 import org.springframework.web.bind.annotation.*;
+import jakarta.validation.Valid;
 
 @Validated
 @Tag(name = "User management")
@@ -32,7 +33,7 @@ public class UserController {
   @Operation(summary = "Get user list")
   @GetMapping(value = "/list")
   public OpenApiResponse<Page<UserListResult>> getUserList(
-      PageModel page, @Validated UserListQuery query) {
+      @Valid PageModel page, @Validated UserListQuery query) {
     return OpenApiResponse.success((userService.getUserList(page, query)));
   }
 

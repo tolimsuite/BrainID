@@ -20,6 +20,7 @@ import org.springframework.http.MediaType;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.validation.annotation.Validated;
 import org.springframework.web.bind.annotation.*;
+import jakarta.validation.Valid;
 
 @Validated
 @Tag(name = "Identity source synchronization")
@@ -48,7 +49,7 @@ public class IdentitySourceSyncController {
           "authenticated and"
               + " @sae.hasAuthority(T(cn.tolim.brainid.support.security.userdetails.UserType).ADMIN)")
   public ApiRestResult<Page<IdentitySourceSyncHistoryListResult>> getIdentitySourceSyncHistoryList(
-      PageModel pageModel, IdentitySourceSyncHistoryListQuery query) {
+      @Valid PageModel pageModel, IdentitySourceSyncHistoryListQuery query) {
     Page<IdentitySourceSyncHistoryListResult> results =
         identitySourceSyncService.getIdentitySourceSyncHistoryList(query, pageModel);
     return ApiRestResult.<Page<IdentitySourceSyncHistoryListResult>>builder()
@@ -63,7 +64,7 @@ public class IdentitySourceSyncController {
           "authenticated and"
               + " @sae.hasAuthority(T(cn.tolim.brainid.support.security.userdetails.UserType).ADMIN)")
   public ApiRestResult<Page<IdentitySourceSyncRecordListResult>> getIdentitySourceSyncRecordList(
-      PageModel pageModel, @Validated IdentitySourceSyncRecordListQuery query) {
+      @Valid PageModel pageModel, @Validated IdentitySourceSyncRecordListQuery query) {
     Page<IdentitySourceSyncRecordListResult> results =
         identitySourceSyncService.getIdentitySourceSyncRecordList(query, pageModel);
     return ApiRestResult.<Page<IdentitySourceSyncRecordListResult>>builder()

@@ -18,6 +18,7 @@ import lombok.RequiredArgsConstructor;
 import org.springframework.http.MediaType;
 import org.springframework.validation.annotation.Validated;
 import org.springframework.web.bind.annotation.*;
+import jakarta.validation.Valid;
 
 @Validated
 @Tag(name = "App account")
@@ -29,7 +30,7 @@ public class AppAccountController {
   @Operation(summary = "Get app account list")
   @GetMapping(value = "/list")
   public OpenApiResponse<Page<AppAccountListResult>> getAppAccountList(
-      PageModel page, @Validated OapiV1AppAccountQuery query) {
+      @Valid PageModel page, @Validated OapiV1AppAccountQuery query) {
     return OpenApiResponse.success((appAccountService.getAppAccountList(page, query)));
   }
 

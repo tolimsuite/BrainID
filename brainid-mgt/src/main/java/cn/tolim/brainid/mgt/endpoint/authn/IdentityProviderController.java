@@ -21,6 +21,7 @@ import org.springframework.http.MediaType;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.validation.annotation.Validated;
 import org.springframework.web.bind.annotation.*;
+import jakarta.validation.Valid;
 
 @Tag(name = "Identity provider")
 @Validated
@@ -38,7 +39,7 @@ public class IdentityProviderController {
           "authenticated and"
               + " @sae.hasAuthority(T(cn.tolim.brainid.support.security.userdetails.UserType).ADMIN)")
   public ApiRestResult<Page<IdentityProviderListResult>> getIdentityProviderList(
-      PageModel pageModel, IdentityProviderListQuery query) {
+      @Valid PageModel pageModel, IdentityProviderListQuery query) {
     Page<IdentityProviderListResult> results =
         identityProviderService.getIdentityProviderList(pageModel, query);
     return ApiRestResult.<Page<IdentityProviderListResult>>builder().result(results).build();

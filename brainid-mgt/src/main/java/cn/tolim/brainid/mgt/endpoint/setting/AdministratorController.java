@@ -19,6 +19,7 @@ import cn.tolim.brainid.support.result.ApiRestResult;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.Parameter;
 import io.swagger.v3.oas.annotations.tags.Tag;
+import jakarta.validation.Valid;
 import jakarta.validation.constraints.NotEmpty;
 import jakarta.validation.constraints.NotNull;
 import lombok.AllArgsConstructor;
@@ -43,7 +44,7 @@ public class AdministratorController {
           "authenticated and"
               + " @sae.hasAuthority(T(cn.tolim.brainid.support.security.userdetails.UserType).ADMIN)")
   public ApiRestResult<Page<AdministratorListResult>> getAdministratorList(
-      PageModel model, AdministratorListQuery query) {
+      @Valid PageModel model, AdministratorListQuery query) {
     Page<AdministratorListResult> result = administratorService.getAdministratorList(model, query);
     return ApiRestResult.<Page<AdministratorListResult>>builder().result(result).build();
   }

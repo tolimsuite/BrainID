@@ -24,6 +24,7 @@ import cn.tolim.brainid.support.result.ApiRestResult;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.Parameter;
 import io.swagger.v3.oas.annotations.tags.Tag;
+import jakarta.validation.Valid;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotEmpty;
 import jakarta.validation.constraints.NotNull;
@@ -51,7 +52,7 @@ public class UserController {
           "authenticated and"
               + " @sae.hasAuthority(T(cn.tolim.brainid.support.security.userdetails.UserType).ADMIN)")
   public ApiRestResult<Page<UserListResult>> getUserList(
-      PageModel page, @Validated UserListQuery query) {
+      @Valid PageModel page, @Validated UserListQuery query) {
     return ApiRestResult.<Page<UserListResult>>builder()
         .result(userService.getUserList(page, query))
         .build();
@@ -64,7 +65,7 @@ public class UserController {
           "authenticated and"
               + " @sae.hasAuthority(T(cn.tolim.brainid.support.security.userdetails.UserType).ADMIN)")
   public ApiRestResult<Page<UserListResult>> getUserListNotInGroup(
-      PageModel model, @Validated UserListNotInGroupQuery query) {
+      @Valid PageModel model, @Validated UserListNotInGroupQuery query) {
     return ApiRestResult.<Page<UserListResult>>builder()
         .result(userService.getUserListNotInGroup(model, query))
         .build();
@@ -222,7 +223,7 @@ public class UserController {
           @RequestParam(value = "userId", required = false)
           @NotNull(message = "{validation.mgt.user_id.required}")
           String id,
-      PageModel pageModel) {
+      @Valid PageModel pageModel) {
     Page<UserLoginAuditListResult> list = userService.findUserLoginAuditList(id, pageModel);
     return ApiRestResult.ok(list);
   }
