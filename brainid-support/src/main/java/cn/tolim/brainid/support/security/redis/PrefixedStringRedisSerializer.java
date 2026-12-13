@@ -1,4 +1,4 @@
-package cn.tolim.brainid.auth.configuration.security;
+package cn.tolim.brainid.support.security.redis;
 
 import org.jspecify.annotations.Nullable;
 import org.springframework.data.redis.serializer.RedisSerializer;
