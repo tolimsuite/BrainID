@@ -3,6 +3,7 @@ package cn.tolim.brainid.portal.configuration;
 import cn.tolim.brainid.audit.event.AuditEventPublish;
 import cn.tolim.brainid.communal.repository.account.UserRepository;
 import cn.tolim.brainid.communal.repository.setting.SettingRepository;
+import cn.tolim.brainid.core.security.configurer.DefaultSecurityConfigurers;
 import cn.tolim.brainid.portal.authentication.PortalOidcLoginFailureHandler;
 import cn.tolim.brainid.portal.authentication.PortalOidcLoginSuccessHandler;
 import cn.tolim.brainid.portal.authentication.PortalSessionInformationExpiredStrategy;
@@ -124,7 +125,7 @@ public class PortalOidcClientConfiguration {
     DefaultOAuth2AuthorizationRequestResolver resolver =
         new DefaultOAuth2AuthorizationRequestResolver(clientRegistrationRepository);
     resolver.setAuthorizationRequestCustomizer(OAuth2AuthorizationRequestCustomizers.withPkce());
-    int maximumSessions = AbstractSecurityConfiguration.resolveSessionMaximum(settingRepository);
+    int maximumSessions = DefaultSecurityConfigurers.resolveSessionMaximum(settingRepository);
     httpSecurity
         .securityMatcher("/oauth2/**", "/login/oauth2/**", "/logout/connect/back-channel/**")
         .authorizeHttpRequests(authorize -> authorize.anyRequest().permitAll())
