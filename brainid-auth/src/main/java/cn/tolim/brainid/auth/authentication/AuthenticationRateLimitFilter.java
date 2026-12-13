@@ -90,7 +90,8 @@ public class AuthenticationRateLimitFilter extends OncePerRequestFilter {
     String ip = request.getRemoteAddr();
     String key =
         keyPrefix + COLON + "rate_limit" + COLON + bucket.name().toLowerCase() + COLON + ip;
-    Long count = redisTemplate.execute(INCREMENT, List.of(key), WINDOW.getSeconds());
+    Long count =
+        redisTemplate.execute(INCREMENT, List.of(key), String.valueOf(WINDOW.getSeconds()));
     if (count != null && count > bucket.limit()) {
       logger.info(Messages.get("log.auth.rate_limit.exceeded", bucket.name(), ip));
       HttpResponseUtils.flushResponseJson(
