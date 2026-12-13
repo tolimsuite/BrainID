@@ -11,6 +11,7 @@ import static cn.tolim.brainid.support.security.constant.SecurityConstants.LOGIN
 import static org.springframework.http.HttpMethod.POST;
 import static org.springframework.http.HttpMethod.PUT;
 
+import cn.tolim.brainid.support.autoconfiguration.SupportProperties;
 import cn.tolim.brainid.support.i18n.Messages;
 import cn.tolim.brainid.support.result.ApiRestResult;
 import cn.tolim.brainid.support.util.HttpResponseUtils;
@@ -39,12 +40,6 @@ public class AuthenticationRateLimitFilter extends OncePerRequestFilter {
 
   private static final Duration WINDOW = Duration.ofMinutes(1);
 
-  private static final int LOGIN_LIMIT = 20;
-
-  private static final int OTP_SEND_LIMIT = 5;
-
-  private static final int OTP_VERIFY_LIMIT = 30;
-
   private static final DefaultRedisScript<Long> INCREMENT =
       new DefaultRedisScript<>(
           "local count = redis.call('INCR', KEYS[1]) "
@@ -70,10 +65,21 @@ public class AuthenticationRateLimitFilter extends OncePerRequestFilter {
 
   private final String keyPrefix;
 
+  private final int loginLimit;
+
+  private final int otpSendLimit;
+
+  private final int otpVerifyLimit;
+
   public AuthenticationRateLimitFilter(
-      StringRedisTemplate redisTemplate, CacheProperties cacheProperties) {
+      StringRedisTemplate redisTemplate,
+      CacheProperties cacheProperties,
+      SupportProperties supportProperties) {
     this.redisTemplate = redisTemplate;
     this.keyPrefix = cacheProperties.getRedis().getKeyPrefix();
+    this.loginLimit = supportProperties.getSecurity().getRateLimitLogin();
+    this.otpSendLimit = supportProperties.getSecurity().getRateLimitOtpSend();
+    this.otpVerifyLimit = supportProperties.getSecurity().getRateLimitOtpVerify();
   }
 
   @Override
@@ -92,7 +98,7 @@ public class AuthenticationRateLimitFilter extends OncePerRequestFilter {
         keyPrefix + COLON + "rate_limit" + COLON + bucket.name().toLowerCase() + COLON + ip;
     Long count =
         redisTemplate.execute(INCREMENT, List.of(key), String.valueOf(WINDOW.getSeconds()));
-    if (count != null && count > bucket.limit()) {
+    if (count != null && count > limit(bucket)) {
       logger.info(Messages.get("log.auth.rate_limit.exceeded", bucket.name(), ip));
       HttpResponseUtils.flushResponseJson(
           response,
@@ -101,6 +107,14 @@ public class AuthenticationRateLimitFilter extends OncePerRequestFilter {
       return;
     }
     filterChain.doFilter(request, response);
+  }
+
+  private int limit(Bucket bucket) {
+    return switch (bucket) {
+      case LOGIN -> loginLimit;
+      case OTP_SEND -> otpSendLimit;
+      case OTP_VERIFY -> otpVerifyLimit;
+    };
   }
 
   private Bucket resolveBucket(HttpServletRequest request) {
@@ -117,18 +131,8 @@ public class AuthenticationRateLimitFilter extends OncePerRequestFilter {
   }
 
   private enum Bucket {
-    LOGIN(LOGIN_LIMIT),
-    OTP_SEND(OTP_SEND_LIMIT),
-    OTP_VERIFY(OTP_VERIFY_LIMIT);
-
-    private final int limit;
-
-    Bucket(int limit) {
-      this.limit = limit;
-    }
-
-    int limit() {
-      return limit;
-    }
+    LOGIN,
+    OTP_SEND,
+    OTP_VERIFY
   }
 }

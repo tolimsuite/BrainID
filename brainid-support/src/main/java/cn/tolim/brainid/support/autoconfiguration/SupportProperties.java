@@ -26,6 +26,10 @@ public class SupportProperties {
   public static class Security {
     @NestedConfigurationProperty private Jump jump = new Jump();
 
+    private int rateLimitLogin = 20;
+    private int rateLimitOtpSend = 5;
+    private int rateLimitOtpVerify = 30;
+
     @Data
     public static class Jump {
       private String defaultRedirectUrl;
