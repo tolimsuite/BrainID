@@ -7,7 +7,7 @@ import cn.tolim.brainid.audit.event.AuditEventPublish;
 import cn.tolim.brainid.auth.authentication.PasswordResetRequiredFilter;
 import cn.tolim.brainid.auth.configuration.security.AbstractSecurityConfiguration;
 import cn.tolim.brainid.auth.configuration.security.BuiltInRegisteredClientRepository;
-import cn.tolim.brainid.auth.configuration.security.PrefixedStringRedisSerializer;
+import cn.tolim.brainid.support.security.redis.PrefixedStringRedisSerializer;
 import cn.tolim.brainid.communal.repository.app.AppOidcConfigRepository;
 import cn.tolim.brainid.communal.repository.setting.SettingRepository;
 import cn.tolim.brainid.protocol.oidc.OidcOpenApiCustomizer;

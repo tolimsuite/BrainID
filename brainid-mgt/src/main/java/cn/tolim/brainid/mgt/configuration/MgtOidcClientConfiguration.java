@@ -3,6 +3,7 @@ package cn.tolim.brainid.mgt.configuration;
 import cn.tolim.brainid.audit.event.AuditEventPublish;
 import cn.tolim.brainid.communal.repository.account.UserRepository;
 import cn.tolim.brainid.communal.repository.setting.SettingRepository;
+import cn.tolim.brainid.core.security.configurer.DefaultSecurityConfigurers;
 import cn.tolim.brainid.mgt.authentication.MgtOidcLoginFailureHandler;
 import cn.tolim.brainid.mgt.authentication.MgtOidcLoginSuccessHandler;
 import cn.tolim.brainid.mgt.authentication.MgtSessionInformationExpiredStrategy;
@@ -120,7 +121,7 @@ public class MgtOidcClientConfiguration {
     DefaultOAuth2AuthorizationRequestResolver resolver =
         new DefaultOAuth2AuthorizationRequestResolver(clientRegistrationRepository);
     resolver.setAuthorizationRequestCustomizer(OAuth2AuthorizationRequestCustomizers.withPkce());
-    int maximumSessions = MgtSecurityConfiguration.resolveSessionMaximum(settingRepository);
+    int maximumSessions = DefaultSecurityConfigurers.resolveSessionMaximum(settingRepository);
     httpSecurity
         .securityMatcher("/oauth2/**", "/login/oauth2/**", "/logout/connect/back-channel/**")
         .authorizeHttpRequests(authorize -> authorize.anyRequest().permitAll())
