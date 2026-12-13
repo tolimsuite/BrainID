@@ -1,3 +1,4 @@
+import { useTranslation } from '@brainid/site-i18n/react';
 import { Modal } from 'antd';
 import type { ReactElement, ReactNode } from 'react';
 
@@ -14,6 +15,7 @@ export const MailTemplateBrowse = ({
   content,
   onCancel
 }: MailTemplateBrowseProps): ReactElement => {
+  const t = useTranslation();
   return (
     <Modal
       title={title}
@@ -24,7 +26,12 @@ export const MailTemplateBrowse = ({
       onCancel={onCancel}
       onOk={onCancel}
     >
-      <div dangerouslySetInnerHTML={{ __html: content }} />
+      <iframe
+        title={t('app.preview')}
+        sandbox=""
+        srcDoc={content}
+        style={{ width: '100%', height: '60vh', border: 0 }}
+      />
     </Modal>
   );
 };
