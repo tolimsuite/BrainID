@@ -8,7 +8,7 @@ paths = [
 ]
 
 [[allowlists]]
-description = "The deployment compose carries the private deployment's credentials inline by operator request"
+description = "The 1Panel deployment compose carries the private deployment's credentials inline by operator request"
 paths = [
-  '''deploy/docker-compose\.yml'''
+  '''deploy/docker-compose-1panel\.yml'''
 ]
