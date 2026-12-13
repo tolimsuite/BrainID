@@ -229,8 +229,11 @@ export const BaseView = ({ user }: BaseViewProps): ReactElement => {
                 } else {
                   message.error(t('app.update_failed'));
                 }
-              } catch {
-                message.error(t('app.update_failed'));
+              } catch (error) {
+                const apiMessage = (
+                  error as { response?: { data?: { message?: string } } }
+                )?.response?.data?.message;
+                message.error(apiMessage ?? t('app.update_failed'));
               } finally {
                 setUploading(false);
               }
