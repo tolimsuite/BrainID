@@ -526,7 +526,7 @@ public class DefaultIdentitySourceEventPostProcessor extends AbstractIdentitySou
       OrganizationEntity entity = new OrganizationEntity();
       entity.setId(UUID.randomUUID().toString());
       entity.setName(thirdPartyOrganization.getName());
-      entity.setCode(RandomStringUtils.randomAlphanumeric(7));
+      entity.setCode(RandomStringUtils.secure().nextAlphanumeric(7));
       entity.setType(OrganizationType.DEPARTMENT);
       entity.setParentId(parentOrganization.getId());
       entity.setPath(parentOrganization.getPath() + PATH_SEPARATOR + entity.getId());

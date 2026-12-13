@@ -91,7 +91,7 @@ public class IdentityProviderConverter {
       IdentityProviderConfig config = getIdentityProviderConfig(param.getType(), param.getConfig());
       IdentityProviderEntity entity = new IdentityProviderEntity();
       entity.setName(param.getName());
-      entity.setCode(RandomStringUtils.randomAlphanumeric(32).toLowerCase());
+      entity.setCode(RandomStringUtils.secure().nextAlphanumeric(32).toLowerCase());
       entity.setType(param.getType());
       entity.setCategory(param.getCategory());
       entity.setDisplayed(param.getDisplayed());

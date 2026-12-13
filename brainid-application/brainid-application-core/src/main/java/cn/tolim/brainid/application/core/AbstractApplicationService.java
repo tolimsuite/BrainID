@@ -41,7 +41,7 @@ public abstract class AbstractApplicationService implements ApplicationService {
     AppEntity appEntity = new AppEntity();
     appEntity.setName(name);
     appEntity.setIcon(icon);
-    appEntity.setCode(RandomStringUtils.randomAlphanumeric(32).toLowerCase());
+    appEntity.setCode(RandomStringUtils.secure().nextAlphanumeric(32).toLowerCase());
     appEntity.setTemplate(getCode());
     appEntity.setType(getType());
     appEntity.setEnabled(true);
