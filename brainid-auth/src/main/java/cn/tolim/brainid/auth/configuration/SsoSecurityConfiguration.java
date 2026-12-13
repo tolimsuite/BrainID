@@ -22,6 +22,7 @@ import static org.springframework.http.HttpMethod.POST;
 import static org.springframework.http.HttpMethod.PUT;
 
 import cn.tolim.brainid.audit.event.AuditEventPublish;
+import cn.tolim.brainid.auth.authentication.AuthenticationRateLimitFilter;
 import cn.tolim.brainid.auth.authentication.SsoAuthenticationFailureEventListener;
 import cn.tolim.brainid.auth.authentication.SsoAuthenticationFailureHandler;
 import cn.tolim.brainid.auth.authentication.SsoAuthenticationSuccessHandler;
@@ -51,6 +52,8 @@ import cn.tolim.brainid.support.security.authentication.LoginPasswordDecryptingF
 import cn.tolim.brainid.support.security.authentication.WebAuthenticationDetailsSource;
 import cn.tolim.brainid.support.web.useragent.UserAgentParser;
 import org.jspecify.annotations.NonNull;
+import org.springframework.boot.cache.autoconfigure.CacheProperties;
+import org.springframework.data.redis.core.StringRedisTemplate;
 import org.springframework.beans.factory.BeanClassLoaderAware;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnMissingBean;
 import org.springframework.cloud.context.config.annotation.RefreshScope;
@@ -122,7 +125,10 @@ public class SsoSecurityConfiguration extends AbstractSecurityConfiguration
                     .failureHandler(failureHandler)
                     .authenticationDetailsSource(authenticationDetailsSource))
         .addFilterBefore(
-            new LoginPasswordDecryptingFilter(), UsernamePasswordAuthenticationFilter.class);
+            new LoginPasswordDecryptingFilter(), UsernamePasswordAuthenticationFilter.class)
+        .addFilterBefore(
+            new AuthenticationRateLimitFilter(redisTemplate, cacheProperties),
+            LoginPasswordDecryptingFilter.class);
 
     DingTalkAuthenticationConfigurer dingtalkOauth2 =
         dingTalkOAuth2(
@@ -297,6 +303,10 @@ public class SsoSecurityConfiguration extends AbstractSecurityConfiguration
 
   private final IdentityProviderAuthenticationService identityProviderAuthenticationService;
 
+  private final StringRedisTemplate redisTemplate;
+
+  private final CacheProperties cacheProperties;
+
   public SsoSecurityConfiguration(
       UserAgentParser userAgentParser,
       UserRepository userRepository,
@@ -306,7 +316,9 @@ public class SsoSecurityConfiguration extends AbstractSecurityConfiguration
       AuditEventPublish auditEventPublish,
       SettingRepository settingRepository,
       RegisteredIdentityProviderClientRepository registeredIdentityProviderClientRepository,
-      IdentityProviderAuthenticationService identityProviderAuthenticationService) {
+      IdentityProviderAuthenticationService identityProviderAuthenticationService,
+      StringRedisTemplate redisTemplate,
+      CacheProperties cacheProperties) {
     super(userAgentParser, settingRepository);
     this.userRepository = userRepository;
     this.userDetailsService = userDetailsService;
@@ -315,5 +327,7 @@ public class SsoSecurityConfiguration extends AbstractSecurityConfiguration
     this.auditEventPublish = auditEventPublish;
     this.registeredIdentityProviderClientRepository = registeredIdentityProviderClientRepository;
     this.identityProviderAuthenticationService = identityProviderAuthenticationService;
+    this.redisTemplate = redisTemplate;
+    this.cacheProperties = cacheProperties;
   }
 }
