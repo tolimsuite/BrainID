@@ -33,8 +33,12 @@ These instructions apply to the entire repository.
   Castle, the default in the delegating encoder); legacy bcrypt/pbkdf2 hashes still verify.
 - The auth service rate-limits login and OTP endpoints per client IP with Redis counters
   (`AuthenticationRateLimitFilter`), on top of per-account lockout and per-recipient OTP
-  throttling. Scheduled maintenance tasks guard cross-instance execution with the Redis
-  `@Lock` aspect.
+  throttling. The defaults are 20 login attempts, 5 OTP sends, and 30 OTP verifications per
+  minute; tune them with `brainid.security.rate-limit-login`, `rate-limit-otp-send`, and
+  `rate-limit-otp-verify` (environment variables `BRAINID_SECURITY_RATELIMITLOGIN`,
+  `BRAINID_SECURITY_RATELIMITOTPSEND`, `BRAINID_SECURITY_RATELIMITOTPVERIFY`). Scheduled
+  maintenance tasks guard cross-instance execution with the Redis `@Lock` aspect, whose key is
+  derived from the method signature and the argument values.
 
 ## Build and Verification
 
