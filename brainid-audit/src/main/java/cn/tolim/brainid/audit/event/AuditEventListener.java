@@ -34,14 +34,18 @@ public class AuditEventListener implements ApplicationListener<AuditEvent> {
     UserAgent userAgent = auditEvent.getUserAgent();
 
     AuditEntity entity = new AuditEntity();
+    AuditEntity saved;
     try {
       entity.setRequestId(auditEvent.getRequestId());
       entity.setSessionId(auditEvent.getSessionId());
 
       entity.setEventType(event.getType());
+      event.setContent(AuditDataSanitizer.sanitizeText(event.getContent()));
+      event.setParam(AuditDataSanitizer.sanitizeText(event.getParam()));
+      entity.setEventStatus(event.getStatus());
+      event.setResult(AuditDataSanitizer.sanitizeText(event.getResult()));
       entity.setEventContent(event.getContent());
       entity.setEventParam(event.getParam());
-      entity.setEventStatus(event.getStatus());
       entity.setEventResult(event.getResult());
       entity.setEventTime(event.getTime());
 
@@ -52,11 +56,17 @@ public class AuditEventListener implements ApplicationListener<AuditEvent> {
       entity.setActorType(actor.getType());
       entity.setActorAuthType(actor.getAuthType());
 
-      AuditEntity saved = auditRepository.save(entity);
+      saved = auditRepository.save(entity);
+    } catch (Exception e) {
+      logger.error(Messages.get("log.audit.save_failed", event.getType()), e);
+      return;
+    }
+
+    try {
       auditIndexManager.save(
           AuditDocumentConverter.toDocument(auditEvent, saved.getId()), LocalDate.now());
     } catch (Exception e) {
-      logger.error(Messages.get("log.audit.save_failed", event.getType()), e);
+      logger.error(Messages.get("log.audit.index_failed", event.getType()), e);
     }
   }
 

@@ -47,7 +47,15 @@ public class AuditAspect {
   @SuppressWarnings("AlibabaMethodTooLong")
   @Around(value = "@annotation(audit)", argNames = "pjp,audit")
   public Object around(ProceedingJoinPoint pjp, Audit audit) throws Throwable {
+    try {
+      return audit(pjp, audit);
+    } finally {
+      AuditContext.removeAuditContext();
+    }
+  }
 
+  @SuppressWarnings("AlibabaMethodTooLong")
+  private Object audit(ProceedingJoinPoint pjp, Audit audit) throws Throwable {
     boolean success = true;
     Object[] parameter;
     String result = "";
@@ -145,7 +153,6 @@ public class AuditAspect {
           actor);
     }
 
-    AuditContext.removeAuditContext();
     return proceed;
   }
 
