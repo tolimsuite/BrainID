@@ -96,6 +96,7 @@ public class OrganizationServiceImpl implements OrganizationService {
               .name(entity.getName())
               .type(TargetType.ORGANIZATION)
               .build());
+      return;
     }
     throw new OpenApiException(OpenApiStatus.DEPARTMENT_NOT_EXIST);
   }
@@ -171,6 +172,7 @@ public class OrganizationServiceImpl implements OrganizationService {
             && !StringUtils.equals(ROOT_NODE, optional.get().getParentId())) {
           organizationRepository.updateIsLeaf(optional.get().getParentId(), true);
         }
+        return;
       }
       throw new OpenApiException(OpenApiStatus.DEPARTMENT_HAS_SUB_DEPARTMENT);
     }

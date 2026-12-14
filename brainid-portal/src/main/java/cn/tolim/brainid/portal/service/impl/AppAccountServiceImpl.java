@@ -13,34 +13,38 @@ import cn.tolim.brainid.communal.repository.app.AppAccountRepository;
 import cn.tolim.brainid.portal.converter.AppAccountConverter;
 import cn.tolim.brainid.portal.pojo.request.AppAccountRequest;
 import cn.tolim.brainid.portal.service.AppAccountService;
-import cn.tolim.brainid.support.exception.BrainIdException;
 import cn.tolim.brainid.support.security.util.SecurityUtils;
 import java.nio.charset.StandardCharsets;
 import java.util.List;
-import java.util.Objects;
 import java.util.Optional;
 import lombok.AllArgsConstructor;
-import lombok.extern.slf4j.Slf4j;
 import org.apache.commons.codec.binary.Base64;
 import org.apache.commons.lang3.StringUtils;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 @Service
-@Slf4j
 @AllArgsConstructor
 public class AppAccountServiceImpl implements AppAccountService {
 
   @Override
   @Transactional(rollbackFor = Exception.class)
   public Boolean createAppAccount(AppAccountRequest param) {
+    String userId = SecurityUtils.getCurrentUserId();
     Optional<AppAccountEntity> appAccount =
         appAccountRepository.findByAppIdAndUserIdAndAccount(
-            param.getAppId(), SecurityUtils.getCurrentUserId(), param.getAccount());
-    if (Objects.nonNull(appAccount)) {
+            param.getAppId(), userId, param.getAccount());
+    if (appAccount.isPresent()) {
       throw new AppAccountExistException();
     }
+    if (Boolean.TRUE.equals(param.getDefaulted())
+        && appAccountRepository
+            .findByAppIdAndUserIdAndDefaultedIsTrue(param.getAppId(), userId)
+            .isPresent()) {
+      throw new AppDefaultAccountExistException();
+    }
     AppAccountEntity entity = appAccountConverter.toEntity(param);
+    entity.setUserId(userId);
 
     if (!StringUtils.isBlank(param.getPassword())) {
       Base64 base64 = new Base64();
@@ -62,18 +66,15 @@ public class AppAccountServiceImpl implements AppAccountService {
   @Override
   @Transactional(rollbackFor = Exception.class)
   public Boolean deleteAppAccount(String id) {
-    Optional<AppAccountEntity> optional = appAccountRepository.findById(id);
-
-    if (optional.isEmpty()) {
-      AuditContext.setContent("Delete failed: app account not found");
-      log.warn(AuditContext.getContent());
-      throw new BrainIdException(AuditContext.getContent());
-    }
-    appAccountRepository.deleteById(id);
+    AppAccountEntity appAccount =
+        appAccountRepository
+            .findByIdAndUserId(id, SecurityUtils.getCurrentUserId())
+            .orElseThrow(AppAccountNotExistException::new);
+    appAccountRepository.delete(appAccount);
     AuditContext.setTarget(
-        Target.builder().id(optional.get().getId()).name("").type(TargetType.USER).build(),
+        Target.builder().id(appAccount.getId()).name("").type(TargetType.USER).build(),
         Target.builder()
-            .id(optional.get().getAppId())
+            .id(appAccount.getAppId())
             .name("")
             .type(TargetType.APPLICATION)
             .build());
@@ -100,7 +101,9 @@ public class AppAccountServiceImpl implements AppAccountService {
   @Transactional(rollbackFor = Exception.class)
   public Boolean updateAppAccountDefault(String id, Boolean defaulted) {
     AppAccountEntity appAccount =
-        appAccountRepository.findById(id).orElseThrow(AppAccountNotExistException::new);
+        appAccountRepository
+            .findByIdAndUserId(id, SecurityUtils.getCurrentUserId())
+            .orElseThrow(AppAccountNotExistException::new);
     if (defaulted.equals(appAccount.getDefaulted())
         || (!defaulted && appAccount.getDefaulted() == null)) {
       return Boolean.TRUE;

@@ -2,6 +2,7 @@ package cn.tolim.brainid.communal.exception.app;
 
 import cn.tolim.brainid.support.exception.BrainIdException;
 import cn.tolim.brainid.support.i18n.Messages;
+import org.springframework.http.HttpStatus;
 
 public class AppAccountNotExistException extends BrainIdException {
 
@@ -9,6 +10,6 @@ public class AppAccountNotExistException extends BrainIdException {
     super(
         "app_account_not_exist",
         Messages.get("error.communal.app.account_not_exist"),
-        DEFAULT_STATUS);
+        HttpStatus.NOT_FOUND);
   }
 }

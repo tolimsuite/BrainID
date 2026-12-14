@@ -77,6 +77,9 @@ public interface OrganizationRepository
   OrganizationEntity findByExternalIdAndIdentitySourceId(
       String externalId, String identitySourceId);
 
+  Optional<OrganizationEntity> findByIdentitySourceIdAndExternalId(
+      String identitySourceId, String externalId);
+
   List<OrganizationEntity> findByExternalIdInAndIdentitySourceId(
       List<String> externalId, String identitySourceId);
 
