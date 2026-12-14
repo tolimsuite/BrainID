@@ -5,11 +5,14 @@ import static cn.tolim.brainid.support.exception.enums.ExceptionStatus.EX000102;
 import static cn.tolim.brainid.support.util.EmailUtils.isEmailValidate;
 import static cn.tolim.brainid.support.util.PhoneUtils.isPhoneValidate;
 
+import cn.tolim.brainid.auth.oidc.BackChannelLogoutSender;
 import cn.tolim.brainid.communal.entity.account.UserEntity;
+import cn.tolim.brainid.communal.entity.account.UserHistoryPasswordEntity;
 import cn.tolim.brainid.communal.enums.MailType;
 import cn.tolim.brainid.communal.enums.MessageNoticeChannel;
 import cn.tolim.brainid.communal.enums.SmsType;
 import cn.tolim.brainid.communal.exception.UserNotFoundException;
+import cn.tolim.brainid.communal.repository.account.UserHistoryPasswordRepository;
 import cn.tolim.brainid.communal.repository.account.UserRepository;
 import cn.tolim.brainid.core.security.otp.OtpContextHelp;
 import cn.tolim.brainid.support.context.ServletContextService;
@@ -25,6 +28,7 @@ import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
 import jakarta.servlet.http.HttpSession;
 import java.time.LocalDateTime;
+import java.util.List;
 import java.util.Objects;
 import java.util.Optional;
 import java.util.UUID;
@@ -41,6 +45,7 @@ import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.security.web.context.HttpSessionSecurityContextRepository;
 import org.springframework.security.web.context.SecurityContextRepository;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
 
 @Service
 public class PasswordResetService {
@@ -108,6 +113,7 @@ public class PasswordResetService {
     return true;
   }
 
+  @Transactional(rollbackFor = Exception.class)
   public Boolean forgetPassword(String newPassword) {
     HttpSession session = ServletContextService.getSession();
     String redisTokenId = session.getId() + session.getAttribute(FORGET_PASSWORD_TOKEN_ID);
@@ -122,8 +128,18 @@ public class PasswordResetService {
       return false;
     }
     UserEntity entity = user.get();
-    userRepository.updatePassword(
-        entity.getId(), passwordEncoder.encode(newPassword), LocalDateTime.now());
+    if (passwordEncoder.matches(newPassword, entity.getPassword())) {
+      throw new PasswordInvalidException(Messages.get("error.portal.password.same_as_current"));
+    }
+    passwordPolicyManager.validate(entity, newPassword);
+
+    LocalDateTime changeTime = LocalDateTime.now();
+    String encodedPassword = passwordEncoder.encode(newPassword);
+    entity.setPassword(encodedPassword);
+    entity.setLastUpdatePasswordTime(changeTime);
+    entity.setNeedChangePassword(false);
+    userRepository.save(entity);
+    savePasswordHistory(entity.getId(), encodedPassword, changeTime);
     logger.info(
         Messages.get(
             "log.portal.account.forget_password_changed", entity.getId(), entity.getUsername()));
@@ -132,6 +148,7 @@ public class PasswordResetService {
     return true;
   }
 
+  @Transactional(rollbackFor = Exception.class)
   public Boolean resetPassword(
       String oldPassword,
       String newPassword,
@@ -147,10 +164,13 @@ public class PasswordResetService {
     }
     passwordPolicyManager.validate(user, newPassword);
 
-    user.setPassword(passwordEncoder.encode(newPassword));
-    user.setLastUpdatePasswordTime(LocalDateTime.now());
+    LocalDateTime changeTime = LocalDateTime.now();
+    String encodedPassword = passwordEncoder.encode(newPassword);
+    user.setPassword(encodedPassword);
+    user.setLastUpdatePasswordTime(changeTime);
     user.setNeedChangePassword(false);
     userRepository.save(user);
+    savePasswordHistory(user.getId(), encodedPassword, changeTime);
     logger.info(Messages.get("log.portal.account.password_reset", user.getId()));
     refreshCurrentAuthentication(request, response);
     expireOtherSessions(user.getUsername(), request);
@@ -173,13 +193,8 @@ public class PasswordResetService {
 
   private void expireOtherSessions(String username, HttpServletRequest request) {
     HttpSession session = request.getSession(false);
-    if (session == null) {
-      return;
-    }
-    String currentSessionId = session.getId();
-    sessionRegistry.getAllSessions(username, false).stream()
-        .filter(sessionInformation -> !sessionInformation.getSessionId().equals(currentSessionId))
-        .forEach(SessionInformation::expireNow);
+    String currentSessionId = session == null ? null : session.getId();
+    revokeAndExpireSessions(username, currentSessionId);
   }
 
   private UserEntity getCurrentUser() {
@@ -194,10 +209,26 @@ public class PasswordResetService {
   }
 
   private void removeSession(String username) {
-    sessionRegistry
-        .getAllSessions(username, false)
-        .forEach(SessionInformation::expireNow);
+    revokeAndExpireSessions(username, null);
     SecurityContextHolder.clearContext();
+  }
+
+  private void revokeAndExpireSessions(String username, String retainedSessionId) {
+    List<SessionInformation> sessions = sessionRegistry.getAllSessions(username, false);
+    for (SessionInformation session : sessions) {
+      backChannelLogoutSender.sendLogoutTokens(session.getSessionId());
+      if (!session.getSessionId().equals(retainedSessionId)) {
+        session.expireNow();
+      }
+    }
+  }
+
+  private void savePasswordHistory(String userId, String password, LocalDateTime changeTime) {
+    UserHistoryPasswordEntity history = new UserHistoryPasswordEntity();
+    history.setUserId(userId);
+    history.setPassword(password);
+    history.setChangeTime(changeTime);
+    userHistoryPasswordRepository.save(history);
   }
 
   private final SecurityContextRepository securityContextRepository =
@@ -215,18 +246,26 @@ public class PasswordResetService {
 
   private final SessionRegistry sessionRegistry;
 
+  private final UserHistoryPasswordRepository userHistoryPasswordRepository;
+
+  private final BackChannelLogoutSender backChannelLogoutSender;
+
   public PasswordResetService(
       UserRepository userRepository,
       OtpContextHelp otpContextHelp,
       StringRedisTemplate stringRedisTemplate,
       PasswordEncoder passwordEncoder,
       PasswordPolicyManager passwordPolicyManager,
-      SessionRegistry sessionRegistry) {
+      SessionRegistry sessionRegistry,
+      UserHistoryPasswordRepository userHistoryPasswordRepository,
+      BackChannelLogoutSender backChannelLogoutSender) {
     this.userRepository = userRepository;
     this.otpContextHelp = otpContextHelp;
     this.stringRedisTemplate = stringRedisTemplate;
     this.passwordEncoder = passwordEncoder;
     this.passwordPolicyManager = passwordPolicyManager;
     this.sessionRegistry = sessionRegistry;
+    this.userHistoryPasswordRepository = userHistoryPasswordRepository;
+    this.backChannelLogoutSender = backChannelLogoutSender;
   }
 }

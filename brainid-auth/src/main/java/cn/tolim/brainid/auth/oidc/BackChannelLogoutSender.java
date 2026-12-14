@@ -94,16 +94,17 @@ public class BackChannelLogoutSender {
     return Base64.getUrlEncoder().withoutPadding().encodeToString(digest);
   }
 
-  private void dispatch(String sessionId) {
+  void dispatch(String sessionId) {
+    String sid = hashSessionId(sessionId);
     try {
-      String sid = hashSessionId(sessionId);
       Set<String> authorizationIds = provider.sessionIndex().authorizationIds(sid);
       for (String authorizationId : authorizationIds) {
         sendToClient(sid, authorizationId);
       }
-      provider.sessionIndex().clear(sid);
     } catch (RuntimeException e) {
       logger.error(Messages.get("log.auth.oidc.back_channel_dispatch_failed"), e);
+    } finally {
+      provider.sessionIndex().clear(sid);
     }
   }
 
@@ -112,20 +113,25 @@ public class BackChannelLogoutSender {
     if (authorization == null) {
       return;
     }
-    RegisteredClient client =
-        provider.clientRepository().findById(authorization.getRegisteredClientId());
-    if (client == null) {
-      return;
+    try {
+      RegisteredClient client =
+          provider.clientRepository().findById(authorization.getRegisteredClientId());
+      if (client == null) {
+        return;
+      }
+      String logoutUri =
+          client
+              .getClientSettings()
+              .getSetting(
+                  OidcProtocolConstants.ConfigurationSettingNames.Oidc.BACK_CHANNEL_LOGOUT_URI);
+      if (!StringUtils.hasText(logoutUri)) {
+        return;
+      }
+      String logoutToken = createLogoutToken(authorization, client, sid);
+      post(logoutUri, logoutToken, client.getClientId());
+    } finally {
+      provider.authorizationService().remove(authorization);
     }
-    String logoutUri =
-        client
-            .getClientSettings()
-            .getSetting(OidcProtocolConstants.ConfigurationSettingNames.Oidc.BACK_CHANNEL_LOGOUT_URI);
-    if (!StringUtils.hasText(logoutUri)) {
-      return;
-    }
-    String logoutToken = createLogoutToken(authorization, client, sid);
-    post(logoutUri, logoutToken, client.getClientId());
   }
 
   private void post(String logoutUri, String logoutToken, String clientId) {

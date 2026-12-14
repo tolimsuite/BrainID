@@ -12,6 +12,7 @@ import cn.tolim.brainid.protocol.oidc.authentication.OAuth2AuthorizationCodeAuth
 import cn.tolim.brainid.protocol.oidc.authentication.OAuth2AuthorizationResourceOwnerPasswordAuthenticationProvider;
 import cn.tolim.brainid.protocol.oidc.authentication.OAuth2RefreshTokenAuthenticationProvider;
 import cn.tolim.brainid.protocol.oidc.endpoint.authentication.OAuth2AuthorizationResourceOwnerPasswordAuthenticationConverter;
+import cn.tolim.brainid.support.lock.RedisLock;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
 import java.io.IOException;
@@ -128,8 +129,10 @@ public final class OAuth2TokenEndpointConfigurer extends AbstractConfigurer {
     }
     authenticationProviders.add(auth2AuthorizationPasswordAuthenticationProvider);
 
+    RedisLock redisLock = OAuth2ConfigurerUtils.getBean(httpSecurity, RedisLock.class);
     OAuth2AuthorizationCodeAuthenticationProvider authorizationCodeAuthenticationProvider =
-        new OAuth2AuthorizationCodeAuthenticationProvider(authorizationService, tokenGenerator);
+        new OAuth2AuthorizationCodeAuthenticationProvider(
+            authorizationService, tokenGenerator, redisLock);
     if (sessionRegistry != null) {
       authorizationCodeAuthenticationProvider.setSessionRegistry(sessionRegistry);
     }
