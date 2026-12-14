@@ -4,6 +4,10 @@ All notable changes to BrainID are documented here.
 
 ## [Unreleased]
 
+No changes yet.
+
+## [0.1.0-beta.2] - 2026-12-14
+
 ### Added
 
 - CI now installs Java 25 and rejects drift in both the generated API client and version-bearing
@@ -40,6 +44,8 @@ All notable changes to BrainID are documented here.
   transient Redis failures; very short TTLs now produce a positive renewal interval.
 - Audit index failures no longer discard the PostgreSQL audit record, and audit context is
   cleared even when the audited method throws.
+- Version updates now invalidate all Java compilation tasks so versioned API routes, OpenAPI
+  paths, and generated clients stay aligned after an incremental build.
 - Portal and MGT distinguish 401 responses from transient failures: only 401 redirects to OIDC,
   while 5xx responses and timeouts show a retryable unavailable page. Session bootstrap no longer
   starts duplicate OIDC redirects, and the console reads app groups from its paginated management

@@ -1,6 +1,6 @@
 {
   "name": "@brainid/auth",
-  "version": "0.1.0-beta.1",
+  "version": "0.1.0-beta.2",
   "private": true,
   "scripts": {
     "predev": "npm --prefix ../.. run build:api-client",
@@ -14,11 +14,11 @@
   "dependencies": {
     "@ant-design/icons": "^6.3.4",
     "@ant-design/pro-components": "^3.1.16-1",
-    "@brainid/api-client": "0.1.0-beta.1",
-    "@brainid/site-authentication": "0.1.0-beta.1",
-    "@brainid/site-i18n": "0.1.0-beta.1",
-    "@brainid/site-ui": "0.1.0-beta.1",
-    "@brainid/site-utils": "0.1.0-beta.1",
+    "@brainid/api-client": "0.1.0-beta.2",
+    "@brainid/site-authentication": "0.1.0-beta.2",
+    "@brainid/site-i18n": "0.1.0-beta.2",
+    "@brainid/site-ui": "0.1.0-beta.2",
+    "@brainid/site-utils": "0.1.0-beta.2",
     "antd": "^6.7.3",
     "antd-style": "^4.1.0",
     "google-libphonenumber": "^3.2.49",
