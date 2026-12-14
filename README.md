@@ -117,26 +117,40 @@ container and expects the middleware services to be external. The defaults resol
 and Elasticsearch (`http://host.docker.internal:9200`) on the Docker host; point
 `SPRING_DATASOURCE_*`, `SPRING_DATA_REDIS_*`, `BRAINID_ELASTICSEARCH_URIS`, and
 `SPRING_ELASTICSEARCH_*` at your own instances when they live elsewhere. The application is
-published on host `8080` (HTTP) and `8443` (TLS) and starts in plain-HTTP mode on the
-`*.localhost` domains, so `http://portal.localhost:8080` works once the middleware is reachable
-(browsers resolve `*.localhost` to the local machine; add hosts entries if yours does not).
+published on host `8080` (HTTP) and on the port configured by `BRAINID_HTTPS_PUBLIC_PORT`
+(TLS, default `8443`, container port `8443`) and starts in plain-HTTP mode on the
+`*.localhost` domains, so
+`http://portal.localhost:8080` works once the middleware is reachable (browsers resolve
+`*.localhost` to the local machine; add hosts entries if yours does not).
 Every setting is an environment variable with a default — put overrides in `deploy/.env` next
-to the compose file: middleware connection settings, domains (`BRAINID_*_DOMAIN`), OIDC client
+to the compose file and pass it with `--env-file deploy/.env` (or run Compose from `deploy/`).
+Overrides cover middleware connection settings, domains (`BRAINID_*_DOMAIN`), OIDC client
 secrets (`BRAINID_AUTH_*_SECRET`, `BRAINID_AUTH_CLIENTS_*_SECRET`), ports
-(`BRAINID_HTTP_PORT`, `BRAINID_HTTPS_PORT`), and the public base URLs
+(`BRAINID_HTTP_PORT`, `BRAINID_HTTPS_PUBLIC_PORT`), and the public base URLs
 (`BRAINID_SERVER_*PUBLICBASEURL`).
 
 For TLS, put `fullchain.pem` and `privkey.pem` in `deploy/certs/`, point the four domains at
-the host, set `BRAINID_HTTP_ONLY=false`, switch the public base URLs to the `https://`
-addresses, and restore `SERVER_SERVLET_SESSION_COOKIE_SECURE=true` and
+the host, set `BRAINID_HTTP_ONLY=false`, set `BRAINID_HTTPS_PUBLIC_PORT` to the externally
+reachable TLS port (default `8443`), switch the public base URLs to the `https://` addresses
+including that port when it is not `443`, and restore
+`SERVER_SERVLET_SESSION_COOKIE_SECURE=true` and
 `SERVER_SERVLET_SESSION_COOKIE_SAME_SITE=none`. To build the image locally with another tag
 instead, run
 `docker build -t crpi-phd3cqbfis9wt0gb.cn-hongkong.personal.cr.aliyuncs.com/tolim/brainid:<version> .`
-first and set `BRAINID_VERSION` to that tag.
+first and set `BRAINID_VERSION` to that tag. The HTTP listener redirects to HTTPS on
+`BRAINID_HTTPS_PUBLIC_PORT`; set it to `443` when an upstream proxy publishes HTTPS on the
+default port so redirects omit the port.
 
 `deploy/docker-compose-1panel.yml` is the private 1Panel deployment: it runs only the
 application container, attaches to the external `1panel-network` so the middleware resolves by
-container name, publishes host `18080`, and carries its configuration inline.
+container name, and publishes host `18080`. It does not carry credentials inline. Copy
+`deploy/.env.example` to `deploy/.env`, replace every placeholder, and start it with
+`docker compose --env-file deploy/.env -f deploy/docker-compose-1panel.yml up -d`. The env file
+must define `SPRING_DATASOURCE_PASSWORD`, `SPRING_DATA_REDIS_PASSWORD`,
+`SPRING_ELASTICSEARCH_PASSWORD`, `BRAINID_AUTH_CLIENTS_PORTAL_SECRET`,
+`BRAINID_AUTH_CLIENTS_MGT_SECRET`, `BRAINID_AUTH_PORTAL_CLIENT_SECRET`, and
+`BRAINID_AUTH_MGT_CLIENT_SECRET`. All seven credentials appeared in earlier repository
+revisions; rotate every one of them before deploying from this revision.
 
 | Service | Address |
 | --- | --- |
@@ -226,7 +240,8 @@ variables:
 | `BRAINID_PORTAL_DOMAIN` / `BRAINID_MGT_DOMAIN` / `BRAINID_AUTH_DOMAIN` / `BRAINID_OPENAPI_DOMAIN` | required | Public domains |
 | `BRAINID_AUTH_CLIENTS_PORTAL_SECRET` / `BRAINID_AUTH_CLIENTS_MGT_SECRET` | required | Shared secrets registered in the auth service |
 | `BRAINID_AUTH_PORTAL_CLIENT_SECRET` / `BRAINID_AUTH_MGT_CLIENT_SECRET` | required | The same secrets on the clients |
-| `BRAINID_HTTP_ONLY` | `false` | Serve HTTP only; use behind an external TLS terminator |
+| `BRAINID_HTTP_ONLY` | `true` | Serve HTTP only; use behind an external TLS terminator |
+| `BRAINID_HTTPS_PUBLIC_PORT` | `8443` | Host TLS port and the port used in derived HTTPS URLs and redirects |
 | `AUTH_JAVA_OPTS` / `MGT_JAVA_OPTS` / `PORTAL_JAVA_OPTS` / `OPENAPI_JAVA_OPTS` | empty | JVM options per process |
 | `TZ` | `Asia/Shanghai` | Container time zone |
 
@@ -250,7 +265,12 @@ npm ci
 npm run typecheck
 npm test
 npm run build:api-client
+npm run version:check
 ```
+
+`VERSIONS` is the single source of truth for the application version. After changing it, run
+`npm run version:sync` from `brainid-web/` to update every workspace and the generated version
+module; CI runs `npm run version:check` to reject drift.
 
 The Playwright smoke suite needs the full stack:
 
