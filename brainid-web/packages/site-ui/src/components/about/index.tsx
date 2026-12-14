@@ -5,6 +5,8 @@ import { createStyles } from 'antd-style';
 import { useState } from 'react';
 import type { ReactElement } from 'react';
 
+import { APP_VERSION } from '../../version';
+
 const { Text, Link } = Typography;
 
 const useStyles = createStyles({
@@ -24,7 +26,7 @@ export interface AboutProps {
 
 export const About = ({
   projectName = 'BrainID',
-  version = '0.1.0-alpha.1',
+  version = APP_VERSION,
   copyrightHolder = 'BrainID',
   copyrightSince = 2022,
   homeUrl,
