@@ -24,6 +24,7 @@ import org.springframework.boot.cache.autoconfigure.CacheProperties;
 import org.springframework.data.redis.connection.RedisConnectionFactory;
 import org.springframework.data.redis.core.RedisTemplate;
 import org.springframework.data.redis.serializer.StringRedisSerializer;
+import org.springframework.http.HttpMethod;
 import org.springframework.security.authentication.AuthenticationTrustResolver;
 import org.springframework.security.config.Customizer;
 import org.springframework.security.config.ObjectPostProcessor;
@@ -56,13 +57,27 @@ public class DefaultSecurityConfigurers {
   }
 
   public Customizer<CorsConfigurer<HttpSecurity>> withCorsConfigurerDefaults() {
-    CorsConfiguration configuration = new CorsConfiguration();
-    configuration.applyPermitDefaultValues();
-    configuration.setAllowedOrigins(firstPartyOrigins());
-    configuration.setAllowCredentials(true);
+    CorsConfiguration configuration = corsConfiguration(firstPartyOrigins());
     UrlBasedCorsConfigurationSource source = new UrlBasedCorsConfigurationSource();
     source.registerCorsConfiguration("/**", configuration);
     return configurer -> configurer.configurationSource(source);
+  }
+
+  static CorsConfiguration corsConfiguration(List<String> allowedOrigins) {
+    CorsConfiguration configuration = new CorsConfiguration();
+    configuration.applyPermitDefaultValues();
+    configuration.setAllowedOrigins(allowedOrigins);
+    configuration.setAllowedMethods(
+        List.of(
+            HttpMethod.GET.name(),
+            HttpMethod.HEAD.name(),
+            HttpMethod.POST.name(),
+            HttpMethod.PUT.name(),
+            HttpMethod.PATCH.name(),
+            HttpMethod.DELETE.name(),
+            HttpMethod.OPTIONS.name()));
+    configuration.setAllowCredentials(true);
+    return configuration;
   }
 
   private List<String> firstPartyOrigins() {
