@@ -184,7 +184,7 @@ These instructions apply to the entire repository.
   `tools` jarmode and the four applications share a single dependency library directory, so the
   image carries one copy of the third-party jars instead of four. Releases publish it as
   `crpi-phd3cqbfis9wt0gb.cn-hongkong.personal.cr.aliyuncs.com/tolim/brainid:<version>`; build a
-  local image with `docker build -t brainid:0.1.0-alpha.1 .` when needed.
+  local image with `docker build -t "brainid:$(cat VERSIONS)" .` when needed.
 - The container runs as the unprivileged user `brainid` (UID/GID 10001) and nginx listens on
   `8080`/`8443`; the 1Panel compose file publishes `8080` as host `18080` behind the
   TLS-terminating reverse proxy. Upgrading a deployment
