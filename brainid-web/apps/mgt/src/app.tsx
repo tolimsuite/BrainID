@@ -33,10 +33,7 @@ function AppShell({ children }: Readonly<{ children: ReactNode }>) {
   return (
     <ConfigProvider locale={getAntdLocale(locale)}>
       <App>
-        <AuthProvider
-          service={authService}
-          onSessionExpired={() => window.location.assign('/oauth2/authorization/mgt')}
-        >
+        <AuthProvider service={authService}>
           <RouteGuard>{children}</RouteGuard>
           <LocaleSwitch />
         </AuthProvider>

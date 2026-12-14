@@ -1,7 +1,8 @@
 import { useAuth } from '@brainid/site-authentication/react';
-import { PageLoading } from '@brainid/site-ui';
+import { useTranslation } from '@brainid/site-i18n/react';
+import { PageLoading, SessionUnavailable } from '@brainid/site-ui';
 import { history } from '@@/core/history';
-import { useEffect } from 'react';
+import { useEffect, useState } from 'react';
 import type { ReactElement, ReactNode } from 'react';
 
 import { SESSION_STATUS } from '../constant';
@@ -9,14 +10,16 @@ import { fetchSessionStatus } from '../requests';
 import { RESET_PASSWORD_PATH } from '../utils/redirect';
 
 export const RouteGuard = ({ children }: Readonly<{ children: ReactNode }>): ReactElement => {
-  const { currentUser, loading } = useAuth();
+  const { currentUser, loading, refresh, sessionError } = useAuth();
+  const t = useTranslation();
+  const [retrying, setRetrying] = useState(false);
 
   useEffect(() => {
-    if (loading || currentUser !== undefined) {
+    if (loading || currentUser !== undefined || sessionError !== undefined) {
       return;
     }
     window.location.assign('/oauth2/authorization/mgt');
-  }, [currentUser, loading]);
+  }, [currentUser, loading, sessionError]);
 
   useEffect(() => {
     if (loading || currentUser === undefined) {
@@ -40,7 +43,28 @@ export const RouteGuard = ({ children }: Readonly<{ children: ReactNode }>): Rea
     };
   }, [currentUser, loading]);
 
-  if (loading || currentUser === undefined) {
+  if (loading) {
+    return <PageLoading />;
+  }
+
+  if (currentUser === undefined && sessionError !== undefined) {
+    return (
+      <SessionUnavailable
+        title={t('error.title')}
+        description={t('error.description')}
+        retryLabel={t('error.retry')}
+        retrying={retrying}
+        onRetry={() => {
+          setRetrying(true);
+          void refresh()
+            .catch(() => undefined)
+            .finally(() => setRetrying(false));
+        }}
+      />
+    );
+  }
+
+  if (currentUser === undefined) {
     return <PageLoading />;
   }
 

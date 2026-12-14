@@ -1,4 +1,4 @@
-import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import { AuthProvider, useAuth } from '../src/react';
@@ -14,14 +14,16 @@ function createService(overrides: Partial<AuthServiceLike> = {}): AuthServiceLik
 }
 
 function AuthProbe() {
-  const { currentUser, isAuthenticated, loading, login, logout } = useAuth();
+  const { currentUser, isAuthenticated, loading, login, logout, refresh, sessionError } = useAuth();
   return (
     <div>
       <span data-testid="user">{currentUser?.username ?? 'anonymous'}</span>
       <span data-testid="auth">{String(isAuthenticated)}</span>
       <span data-testid="loading">{String(loading)}</span>
+      <span data-testid="session-error">{sessionError?.message ?? 'none'}</span>
       <button data-testid="login" type="button" onClick={() => void login({ username: 'admin', password: 'x' })} />
       <button data-testid="logout" type="button" onClick={() => void logout()} />
+      <button data-testid="retry" type="button" onClick={() => void refresh()} />
     </div>
   );
 }
@@ -124,11 +126,11 @@ describe('AuthProvider', () => {
     expect(screen.getByTestId('auth').textContent).toBe('false');
   });
 
-  it('reports an expired session when the periodic check fails', async () => {
+  it('reports an expired session when the periodic check is rejected as unauthorized', async () => {
     vi.useFakeTimers();
     try {
       const service = createService({
-        getCurrentUser: vi.fn().mockRejectedValue(new Error('expired'))
+        getCurrentUser: vi.fn().mockRejectedValue({ response: { status: 401 } })
       });
       const onSessionExpired = vi.fn();
       render(
@@ -142,13 +144,174 @@ describe('AuthProvider', () => {
         </AuthProvider>
       );
 
-      await vi.advanceTimersByTimeAsync(1000);
+      await act(async () => {
+        await vi.advanceTimersByTimeAsync(1000);
+      });
 
       expect(service.getCurrentUser).toHaveBeenCalledTimes(1);
       expect(onSessionExpired).toHaveBeenCalledTimes(1);
+      expect(screen.getByTestId('user').textContent).toBe('anonymous');
+      expect(screen.getByTestId('session-error').textContent).toBe('none');
     } finally {
       vi.useRealTimers();
     }
+  });
+
+  it('keeps the current user when the periodic check fails with a server error', async () => {
+    vi.useFakeTimers();
+    try {
+      const service = createService({
+        getCurrentUser: vi.fn().mockRejectedValue({ response: { status: 500 } })
+      });
+      const onSessionExpired = vi.fn();
+      render(
+        <AuthProvider
+          service={service}
+          initialCurrentUser={{ username: 'admin' }}
+          sessionCheckInterval={1000}
+          onSessionExpired={onSessionExpired}
+        >
+          <AuthProbe />
+        </AuthProvider>
+      );
+
+      await act(async () => {
+        await vi.advanceTimersByTimeAsync(1000);
+      });
+
+      expect(onSessionExpired).not.toHaveBeenCalled();
+      expect(screen.getByTestId('user').textContent).toBe('admin');
+      expect(screen.getByTestId('session-error').textContent).toBe(
+        'Unable to load the current session'
+      );
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it('keeps the current user when the periodic check times out', async () => {
+    vi.useFakeTimers();
+    try {
+      const service = createService({
+        getCurrentUser: vi.fn().mockRejectedValue(new Error('timeout'))
+      });
+      const onSessionExpired = vi.fn();
+      render(
+        <AuthProvider
+          service={service}
+          initialCurrentUser={{ username: 'admin' }}
+          sessionCheckInterval={1000}
+          onSessionExpired={onSessionExpired}
+        >
+          <AuthProbe />
+        </AuthProvider>
+      );
+
+      await act(async () => {
+        await vi.advanceTimersByTimeAsync(1000);
+      });
+
+      expect(onSessionExpired).not.toHaveBeenCalled();
+      expect(screen.getByTestId('user').textContent).toBe('admin');
+      expect(screen.getByTestId('session-error').textContent).toBe('timeout');
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it('clears the current user when the periodic check reports an anonymous session', async () => {
+    vi.useFakeTimers();
+    try {
+      const service = createService({
+        getCurrentUser: vi.fn(async () => undefined)
+      });
+      const onSessionExpired = vi.fn();
+      render(
+        <AuthProvider
+          service={service}
+          initialCurrentUser={{ username: 'admin' }}
+          sessionCheckInterval={1000}
+          onSessionExpired={onSessionExpired}
+        >
+          <AuthProbe />
+        </AuthProvider>
+      );
+
+      await act(async () => {
+        await vi.advanceTimersByTimeAsync(1000);
+      });
+
+      expect(onSessionExpired).not.toHaveBeenCalled();
+      expect(screen.getByTestId('user').textContent).toBe('anonymous');
+      expect(screen.getByTestId('session-error').textContent).toBe('none');
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it('exposes an unavailable session after a failed bootstrap', async () => {
+    const service = createService({
+      getCurrentUser: vi.fn().mockRejectedValue({ response: { status: 503 } })
+    });
+    const onSessionExpired = vi.fn();
+    render(
+      <AuthProvider service={service} onSessionExpired={onSessionExpired}>
+        <AuthProbe />
+      </AuthProvider>
+    );
+
+    await waitFor(() => {
+      expect(screen.getByTestId('loading').textContent).toBe('false');
+    });
+    expect(onSessionExpired).not.toHaveBeenCalled();
+    expect(screen.getByTestId('user').textContent).toBe('anonymous');
+    expect(screen.getByTestId('session-error').textContent).toBe(
+      'Unable to load the current session'
+    );
+  });
+
+  it('keeps bootstrap redirects with the caller when the request is unauthorized', async () => {
+    const service = createService({
+      getCurrentUser: vi.fn().mockRejectedValue({ response: { status: 401 } })
+    });
+    const onSessionExpired = vi.fn();
+    render(
+      <AuthProvider service={service} onSessionExpired={onSessionExpired}>
+        <AuthProbe />
+      </AuthProvider>
+    );
+
+    await waitFor(() => {
+      expect(screen.getByTestId('loading').textContent).toBe('false');
+    });
+    expect(onSessionExpired).not.toHaveBeenCalled();
+    expect(screen.getByTestId('session-error').textContent).toBe('none');
+  });
+
+  it('recovers from an unavailable session when a retry succeeds', async () => {
+    const service = createService({
+      getCurrentUser: vi
+        .fn()
+        .mockRejectedValueOnce({ response: { status: 500 } })
+        .mockResolvedValueOnce({ username: 'alice' })
+    });
+    render(
+      <AuthProvider service={service}>
+        <AuthProbe />
+      </AuthProvider>
+    );
+
+    await waitFor(() => {
+      expect(screen.getByTestId('session-error').textContent).toBe(
+        'Unable to load the current session'
+      );
+    });
+    fireEvent.click(screen.getByTestId('retry'));
+
+    await waitFor(() => {
+      expect(screen.getByTestId('user').textContent).toBe('alice');
+    });
+    expect(screen.getByTestId('session-error').textContent).toBe('none');
   });
 
   it('keeps the session while the periodic check succeeds', async () => {

@@ -15,6 +15,7 @@ export default {
   'menu.account': '我的账户',
   'error.title': '出错了',
   'error.description': '页面暂时无法访问，请稍后重试。',
+  'error.retry': '重试',
   'error.notFoundTitle': '页面不存在',
   'error.notFoundDescription': '你访问的页面不存在或已被移除。',
   'error.generalTitle': '页面出错了',

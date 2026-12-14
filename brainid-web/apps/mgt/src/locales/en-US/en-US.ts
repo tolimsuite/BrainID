@@ -175,6 +175,7 @@ export default {
     'Start from the side menu to manage organizations, users, applications and security policies.',
   'error.title': 'Something went wrong',
   'error.description': 'The page is temporarily unavailable. Please try again later.',
+  'error.retry': 'Retry',
   'error.notFoundTitle': 'Page not found',
   'error.notFoundDescription': 'The page you visited does not exist or has been removed.',
   'error.generalTitle': 'Page error',
