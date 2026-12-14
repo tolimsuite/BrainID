@@ -1,6 +1,6 @@
 {
   "name": "brainid-web",
-  "version": "0.1.0-alpha.1",
+  "version": "0.1.0-beta.1",
   "private": true,
   "type": "module",
   "workspaces": [
@@ -17,7 +17,9 @@
     "test:site-authentication": "npm test --workspace @brainid/site-authentication",
     "test": "npm test --workspaces --if-present",
     "test:e2e": "npm run test:e2e --workspace @brainid/e2e",
-    "typecheck": "npm run typecheck --workspaces --if-present"
+    "typecheck": "npm run typecheck --workspaces --if-present",
+    "version:sync": "node ./scripts/sync-version.mjs",
+    "version:check": "node ./scripts/sync-version.mjs --check"
   },
   "overrides": {
     "@ahooksjs/use-url-state": {
