@@ -30,7 +30,7 @@ server {
     }
 
     location / {
-        return 301 https://$host$request_uri;
+        return 301 https://$host${BRAINID_HTTPS_REDIRECT_PORT}$request_uri;
     }
 }
 
@@ -60,7 +60,7 @@ server {
         proxy_http_version 1.1;
         proxy_set_header Host              $http_host;
         proxy_set_header X-Real-IP         $remote_addr;
-        proxy_set_header X-Forwarded-For   $proxy_add_x_forwarded_for;
+        proxy_set_header X-Forwarded-For   $remote_addr;
         proxy_set_header X-Forwarded-Proto $brainid_forwarded_proto;
         proxy_set_header X-Forwarded-Host  $http_host;
     }
@@ -92,7 +92,7 @@ server {
         proxy_http_version 1.1;
         proxy_set_header Host              $http_host;
         proxy_set_header X-Real-IP         $remote_addr;
-        proxy_set_header X-Forwarded-For   $proxy_add_x_forwarded_for;
+        proxy_set_header X-Forwarded-For   $remote_addr;
         proxy_set_header X-Forwarded-Proto $brainid_forwarded_proto;
         proxy_set_header X-Forwarded-Host  $http_host;
     }
@@ -124,7 +124,7 @@ server {
         proxy_http_version 1.1;
         proxy_set_header Host              $http_host;
         proxy_set_header X-Real-IP         $remote_addr;
-        proxy_set_header X-Forwarded-For   $proxy_add_x_forwarded_for;
+        proxy_set_header X-Forwarded-For   $remote_addr;
         proxy_set_header X-Forwarded-Proto $brainid_forwarded_proto;
         proxy_set_header X-Forwarded-Host  $http_host;
     }
@@ -157,7 +157,7 @@ server {
         proxy_http_version 1.1;
         proxy_set_header Host              $http_host;
         proxy_set_header X-Real-IP         $remote_addr;
-        proxy_set_header X-Forwarded-For   $proxy_add_x_forwarded_for;
+        proxy_set_header X-Forwarded-For   $remote_addr;
         proxy_set_header X-Forwarded-Proto $brainid_forwarded_proto;
         proxy_set_header X-Forwarded-Host  $http_host;
     }
