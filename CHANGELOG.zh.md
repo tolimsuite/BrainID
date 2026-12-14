@@ -4,6 +4,10 @@ BrainID 的重要变更记录在此。
 
 ## [Unreleased]
 
+暂无变更。
+
+## [0.1.0-beta.1] - 2026-12-14
+
 ### 新增
 
 - 登录与 OTP 端点按客户端 IP 使用 Redis 计数限流，叠加于账号锁定与按收件人的 OTP 节流之上；
@@ -25,6 +29,11 @@ BrainID 的重要变更记录在此。
 
 ### 修复
 
+- 门户与管理后台改为根据各自配置的公开基础地址生成 OIDC 回调地址，代理与令牌交换时不再丢失
+  非默认端口。
+- 第一方 CORS 允许 `PUT`、`PATCH` 与 `DELETE`，强制改密流程可以正常完成。
+- 内置 nginx 在 HTTP 与 TLS 配置中都保留调用方 `Host` 与 `X-Forwarded-Host` 中的端口。
+- 通用 compose 栈在应用容器内解析本地 `*.localhost` 域名。
 - 存储文件端点经由统一错误边界报告失败，不再把基础设施错误信息返回给客户端。
 - 所有应用关闭 open-in-view，请求不再全程持有事务。
 - 废弃的 `RandomStringUtils` 静态方法替换为显式的 secure 实例 API。
