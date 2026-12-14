@@ -20,6 +20,7 @@ import org.springframework.util.StopWatch;
 public class IdentitySourceSyncTask implements Runnable {
   private final AlternativeJdkIdGenerator idGenerator = new AlternativeJdkIdGenerator();
   private static final Logger logger = LoggerFactory.getLogger(IdentitySourceSyncTask.class);
+  private static final Duration LOCK_LEASE = Duration.ofSeconds(30);
 
   @Override
   public void run() {
@@ -29,17 +30,15 @@ public class IdentitySourceSyncTask implements Runnable {
     String traceId = idGenerator.generateId().toString();
     TraceUtils.put(traceId);
     String lockKey = LockAspect.getBrainIdLockKeyPrefix() + COLON + id;
-    String lockToken = null;
     try {
-      lockToken = redisLock.tryLock(lockKey, Duration.ofSeconds(1));
-      if (lockToken != null) {
+      try (RedisLock.Lease lockLease = redisLock.tryLockWithRenewal(lockKey, LOCK_LEASE)) {
+        if (lockLease == null) {
+          return;
+        }
         identitySource.sync(TriggerType.JOB);
       }
     } finally {
       stopWatch.stop();
-      if (lockToken != null) {
-        redisLock.unlock(lockKey, lockToken);
-      }
       TraceUtils.remove();
       logger.info(
           Messages.get(

@@ -51,6 +51,8 @@ import tools.jackson.databind.ObjectMapper;
 @Slf4j
 @Configuration
 public class IdentitySourceBeanRegistry implements IdentitySourceEventListener {
+  private static final Duration LOCK_LEASE = Duration.ofSeconds(30);
+
   private final ApplicationContext applicationContext;
 
   public IdentitySourceBeanRegistry(ApplicationContext applicationContext) {
@@ -250,17 +252,15 @@ public class IdentitySourceBeanRegistry implements IdentitySourceEventListener {
     log.info(Messages.get("log.synchronizer.task.manual_starting", identitySource.getName()));
     TraceUtils.put(new JdkIdGenerator().generateId().toString());
     String lockKey = LockAspect.getBrainIdLockKeyPrefix() + COLON + id;
-    String lockToken = null;
     try {
-      lockToken = redisLock.tryLock(lockKey, Duration.ofSeconds(1));
-      if (lockToken != null) {
+      try (RedisLock.Lease lockLease = redisLock.tryLockWithRenewal(lockKey, LOCK_LEASE)) {
+        if (lockLease == null) {
+          return;
+        }
         identitySource.sync(TriggerType.MANUAL);
       }
     } finally {
       stopWatch.stop();
-      if (lockToken != null) {
-        redisLock.unlock(lockKey, lockToken);
-      }
       TraceUtils.remove();
       log.info(
           Messages.get(

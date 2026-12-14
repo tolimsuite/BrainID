@@ -269,7 +269,10 @@ public class DefaultIdentitySourceUserPostProcessor extends AbstractIdentitySour
         organizationRepository.findByIdentitySourceId(identitySource.getId());
     Optional<OrganizationEntity> identitySourceRootOrg = organizationRepository.findById(targetId);
 
-    identitySourceRootOrg.ifPresent(identitySourceOrgList::add);
+    if (identitySourceRootOrg.isPresent()
+        && identitySourceOrgList.stream().noneMatch(org -> org.getId().equals(targetId))) {
+      identitySourceOrgList.add(identitySourceRootOrg.get());
+    }
 
     for (User thirdPartyUser : thirdPartyUserList) {
       List<String> deptIdList = thirdPartyUser.getDeptIdList();
@@ -297,13 +300,12 @@ public class DefaultIdentitySourceUserPostProcessor extends AbstractIdentitySour
           organizationMembers.stream().map(OrganizationMemberEntity::getOrgId).toList();
       orgIdList.forEach(orgId -> {
         OrganizationEntity organization = identitySourceOrgMap.get(orgId);
-        if (CollectionUtils.isEmpty(currentUserOrganizations.get(user))) {
-          currentUserOrganizations.put(user, new HashSet<>(Set.of(organization)));
-        } else {
-          Set<OrganizationEntity> set = currentUserOrganizations.get(user);
-          set.add(organization);
-          currentUserOrganizations.put(user, set);
+        if (organization == null) {
+          return;
         }
+        currentUserOrganizations
+            .computeIfAbsent(user, ignored -> new HashSet<>())
+            .add(organization);
       });
     });
 
