@@ -12,6 +12,7 @@ export * from './components/org-tree-select';
 export * from './components/page-container';
 export * from './components/page-loading';
 export * from './components/right-content';
+export * from './components/session-unavailable';
 export * from './components/title';
 export * from './components/user-avatar';
 export * from './components/user-group-select';

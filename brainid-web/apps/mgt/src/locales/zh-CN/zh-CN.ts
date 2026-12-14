@@ -173,6 +173,7 @@ export default {
   'pages.welcome.description': '从左侧菜单开始配置组织、用户、应用与安全策略。',
   'error.title': '出错了',
   'error.description': '页面暂时无法访问，请稍后重试。',
+  'error.retry': '重试',
   'error.notFoundTitle': '页面不存在',
   'error.notFoundDescription': '你访问的页面不存在或已被移除。',
   'error.generalTitle': '页面出错了',

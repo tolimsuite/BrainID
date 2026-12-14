@@ -1,13 +1,23 @@
 import type { CurrentUserResult } from '@brainid/api-client';
-import { createContext, useCallback, useContext, useEffect, useMemo, useState } from 'react';
+import {
+  createContext,
+  useCallback,
+  useContext,
+  useEffect,
+  useMemo,
+  useRef,
+  useState
+} from 'react';
 import type { ReactNode } from 'react';
 
+import { isAuthenticationFailure, toSessionError } from '../session';
 import type { AuthResultEnvelope, AuthServiceLike, LoginCredentials } from '../types';
 
 export interface AuthContextValue {
   currentUser: CurrentUserResult | undefined;
   isAuthenticated: boolean;
   loading: boolean;
+  sessionError: Error | undefined;
   login: (credentials: LoginCredentials) => Promise<AuthResultEnvelope>;
   logout: () => Promise<string | undefined>;
   refresh: () => Promise<CurrentUserResult | undefined>;
@@ -38,23 +48,49 @@ export function AuthProvider({
 }: AuthProviderProps) {
   const [currentUser, setCurrentUser] = useState<CurrentUserResult | undefined>(initialCurrentUser);
   const [loading, setLoading] = useState(initialCurrentUser === undefined);
+  const [sessionError, setSessionError] = useState<Error | undefined>();
+  const onSessionExpiredRef = useRef(onSessionExpired);
+
+  useEffect(() => {
+    onSessionExpiredRef.current = onSessionExpired;
+  }, [onSessionExpired]);
+
+  const loadSession = useCallback(async (syncUser = true, notifyExpiry = false) => {
+    try {
+      const user = await service.getCurrentUser();
+      if (syncUser || user === undefined) {
+        setCurrentUser(user);
+      }
+      setSessionError(undefined);
+      return user;
+    } catch (reason) {
+      if (isAuthenticationFailure(reason)) {
+        setCurrentUser(undefined);
+        setSessionError(undefined);
+        if (notifyExpiry) {
+          onSessionExpiredRef.current?.();
+        }
+        return undefined;
+      }
+      setSessionError(toSessionError(reason));
+      throw reason;
+    }
+  }, [service]);
 
   const refresh = useCallback(async () => {
     setLoading(true);
     try {
-      const user = await service.getCurrentUser();
-      setCurrentUser(user);
-      return user;
+      return await loadSession();
     } finally {
       setLoading(false);
     }
-  }, [service]);
+  }, [loadSession]);
 
   useEffect(() => {
     if (initialCurrentUser !== undefined) {
       return;
     }
-    // A failed bootstrap request means an anonymous visitor; pages decide whether to redirect.
+    // Route guards redirect anonymous visitors and render a retry state for transport failures.
     void refresh().catch(() => undefined);
   }, [initialCurrentUser, refresh]);
 
@@ -62,26 +98,20 @@ export function AuthProvider({
     if (currentUser === undefined || sessionCheckInterval <= 0) {
       return;
     }
-    let disposed = false;
     const check = async (): Promise<void> => {
       if (typeof document !== 'undefined' && document.hidden) {
         return;
       }
       try {
-        await service.getCurrentUser();
+        await loadSession(false, true);
       } catch {
-        // A session terminated elsewhere (back-channel logout) surfaces as a failed poll.
-        if (!disposed) {
-          onSessionExpired?.();
-        }
+        // loadSession records transport failures without discarding the current user.
+        return;
       }
     };
     const timer = setInterval(() => void check(), sessionCheckInterval);
-    return () => {
-      disposed = true;
-      clearInterval(timer);
-    };
-  }, [currentUser, onSessionExpired, service, sessionCheckInterval]);
+    return () => clearInterval(timer);
+  }, [currentUser, loadSession, sessionCheckInterval]);
 
   const login = useCallback(
     async (credentials: LoginCredentials) => {
@@ -98,6 +128,7 @@ export function AuthProvider({
   const logout = useCallback(async () => {
     const logoutUrl = await service.logout();
     setCurrentUser(undefined);
+    setSessionError(undefined);
     await onLogout?.();
     return logoutUrl;
   }, [onLogout, service]);
@@ -107,11 +138,12 @@ export function AuthProvider({
       currentUser,
       isAuthenticated: currentUser !== undefined,
       loading,
+      sessionError,
       login,
       logout,
       refresh
     }),
-    [currentUser, loading, login, logout, refresh]
+    [currentUser, loading, login, logout, refresh, sessionError]
   );
 
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;
