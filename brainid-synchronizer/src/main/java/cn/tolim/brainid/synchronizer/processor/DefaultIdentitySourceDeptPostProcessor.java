@@ -12,9 +12,12 @@ import cn.tolim.brainid.communal.entity.identitysource.config.StrategyConfig;
 import cn.tolim.brainid.communal.enums.SyncStatus;
 import cn.tolim.brainid.communal.enums.TriggerType;
 import cn.tolim.brainid.communal.enums.account.OrganizationType;
+import cn.tolim.brainid.communal.enums.app.AppPolicySubjectType;
 import cn.tolim.brainid.communal.enums.identitysource.IdentitySourceActionType;
 import cn.tolim.brainid.communal.enums.identitysource.IdentitySourceObjectType;
+import cn.tolim.brainid.communal.repository.account.OrganizationMemberRepository;
 import cn.tolim.brainid.communal.repository.account.OrganizationRepository;
+import cn.tolim.brainid.communal.repository.app.AppAccessPolicyRepository;
 import cn.tolim.brainid.communal.repository.identitysource.IdentitySourceRepository;
 import cn.tolim.brainid.communal.repository.identitysource.IdentitySourceSyncHistoryRepository;
 import cn.tolim.brainid.communal.repository.identitysource.IdentitySourceSyncRecordRepository;
@@ -201,8 +204,12 @@ public class DefaultIdentitySourceDeptPostProcessor extends AbstractIdentitySour
             .filter(i -> !i.getExternalId().equals(getRootExternalId(identitySource.getProvider())))
             .collect(Collectors.toSet());
     if (!CollectionUtils.isEmpty(deleteOrganizations)) {
-      organizationRepository.deleteAllById(
-          deleteOrganizations.stream().map(IdEntity::getId).collect(toList()));
+      List<String> deleteOrganizationIds =
+          deleteOrganizations.stream().map(IdEntity::getId).collect(toList());
+      organizationMemberRepository.deleteAllByOrgIdIn(deleteOrganizationIds);
+      appAccessPolicyRepository.deleteAllBySubjectIdInAndSubjectType(
+          deleteOrganizationIds, AppPolicySubjectType.ORGANIZATION);
+      organizationRepository.deleteAllById(deleteOrganizationIds);
       statistics.getDeleteOrganizations().addAll(deleteOrganizations);
     }
 
@@ -511,6 +518,10 @@ public class DefaultIdentitySourceDeptPostProcessor extends AbstractIdentitySour
 
   private final OrganizationRepository organizationRepository;
 
+  private final OrganizationMemberRepository organizationMemberRepository;
+
+  private final AppAccessPolicyRepository appAccessPolicyRepository;
+
   public DefaultIdentitySourceDeptPostProcessor(
       MailMsgEventPublish mailMsgEventPublish,
       PasswordEncoder passwordEncoder,
@@ -520,6 +531,8 @@ public class DefaultIdentitySourceDeptPostProcessor extends AbstractIdentitySour
       EntityManager entityManager,
       IdentitySourceRepository identitySourceRepository,
       OrganizationRepository organizationRepository,
+      OrganizationMemberRepository organizationMemberRepository,
+      AppAccessPolicyRepository appAccessPolicyRepository,
       IdentitySourceSyncHistoryRepository identitySourceSyncHistoryRepository,
       IdentitySourceSyncRecordRepository identitySourceSyncRecordRepository,
       Storage storage) {
@@ -537,5 +550,7 @@ public class DefaultIdentitySourceDeptPostProcessor extends AbstractIdentitySour
     this.entityManager = entityManager;
     this.identitySourceRepository = identitySourceRepository;
     this.organizationRepository = organizationRepository;
+    this.organizationMemberRepository = organizationMemberRepository;
+    this.appAccessPolicyRepository = appAccessPolicyRepository;
   }
 }

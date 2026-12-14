@@ -11,9 +11,11 @@ import cn.tolim.brainid.communal.entity.identitysource.IdentitySourceEntity;
 import cn.tolim.brainid.communal.entity.identitysource.IdentitySourceEventRecordEntity;
 import cn.tolim.brainid.communal.enums.SyncStatus;
 import cn.tolim.brainid.communal.enums.account.OrganizationType;
+import cn.tolim.brainid.communal.enums.app.AppPolicySubjectType;
 import cn.tolim.brainid.communal.enums.identitysource.IdentitySourceActionType;
 import cn.tolim.brainid.communal.enums.identitysource.IdentitySourceObjectType;
 import cn.tolim.brainid.communal.repository.account.*;
+import cn.tolim.brainid.communal.repository.app.AppAccessPolicyRepository;
 import cn.tolim.brainid.communal.repository.identitysource.IdentitySourceEventRecordRepository;
 import cn.tolim.brainid.communal.repository.identitysource.IdentitySourceRepository;
 import cn.tolim.brainid.communal.repository.identitysource.IdentitySourceSyncHistoryRepository;
@@ -242,7 +244,9 @@ public class DefaultIdentitySourceEventPostProcessor extends AbstractIdentitySou
         getPhones(thirdPartyUserList.stream().map(User::getPhone).toList());
 
     thirdPartyUserList.forEach(thirdPartyUser -> {
-      Optional<UserEntity> optional = userRepository.findByExternalId(thirdPartyUser.getUserId());
+      Optional<UserEntity> optional =
+          userRepository.findByIdentitySourceIdAndExternalId(
+              identitySource.getId(), thirdPartyUser.getUserId());
       if (optional.isPresent()) {
         UserEntity user = optional.get();
 
@@ -459,7 +463,8 @@ public class DefaultIdentitySourceEventPostProcessor extends AbstractIdentitySou
   void leaveUsers(
       List<String> userIds, LocalDateTime eventTime, IdentitySourceEntity identitySource) {
     List<IdentitySourceEventRecordEntity> records = new ArrayList<>();
-    List<UserEntity> list = userRepository.findByExternalIdIn(userIds);
+    List<UserEntity> list =
+        userRepository.findByIdentitySourceIdAndExternalIdIn(identitySource.getId(), userIds);
     List<UserEntity> removeUserList = new ArrayList<>();
     list.forEach(user -> {
       log.info(Messages.get("log.synchronizer.event.user_leave_processing", user));
@@ -509,7 +514,8 @@ public class DefaultIdentitySourceEventPostProcessor extends AbstractIdentitySou
           .getParentId()
           .equals(getRootExternalId(identitySource.getProvider()))) {
         parentOptional =
-            organizationRepository.findByExternalId(thirdPartyOrganization.getParentId());
+            organizationRepository.findByIdentitySourceIdAndExternalId(
+                identitySource.getId(), thirdPartyOrganization.getParentId());
       } else {
         String targetId = identitySource.getStrategyConfig().getOrganization().getTargetId();
         parentOptional = organizationRepository.findById(targetId);
@@ -580,7 +586,9 @@ public class DefaultIdentitySourceEventPostProcessor extends AbstractIdentitySou
 
             Optional<OrganizationEntity> parentOptional;
             if (!threeParty.getParentId().equals(getRootExternalId(identitySource.getProvider()))) {
-              parentOptional = organizationRepository.findByExternalId(threeParty.getParentId());
+              parentOptional =
+                  organizationRepository.findByIdentitySourceIdAndExternalId(
+                      identitySource.getId(), threeParty.getParentId());
             } else {
               String targetId = identitySource.getStrategyConfig().getOrganization().getTargetId();
               parentOptional = organizationRepository.findById(targetId);
@@ -672,8 +680,10 @@ public class DefaultIdentitySourceEventPostProcessor extends AbstractIdentitySou
       log.info(Messages.get("log.synchronizer.event.dept_delete_finished", organization.getId()));
     });
 
-    organizationRepository.deleteAllById(
-        list.stream().map(OrganizationEntity::getId).collect(Collectors.toSet()));
+    Set<String> organizationEntityIds =
+        list.stream().map(OrganizationEntity::getId).collect(Collectors.toSet());
+    deleteOrganizationReferences(organizationEntityIds);
+    organizationRepository.deleteAllById(organizationEntityIds);
 
     identitySourceEventRecordRepository.batchSave(records);
   }
@@ -691,6 +701,15 @@ public class DefaultIdentitySourceEventPostProcessor extends AbstractIdentitySou
       list.addAll(processSubOrganizations(sub));
     });
     return list;
+  }
+
+  private void deleteOrganizationReferences(Collection<String> organizationEntityIds) {
+    if (organizationEntityIds.isEmpty()) {
+      return;
+    }
+    organizationMemberRepository.deleteAllByOrgIdIn(organizationEntityIds);
+    appAccessPolicyRepository.deleteAllBySubjectIdInAndSubjectType(
+        organizationEntityIds, AppPolicySubjectType.ORGANIZATION);
   }
 
   private static void addRecord(
@@ -740,6 +759,8 @@ public class DefaultIdentitySourceEventPostProcessor extends AbstractIdentitySou
 
   private final OrganizationMemberRepository organizationMemberRepository;
 
+  private final AppAccessPolicyRepository appAccessPolicyRepository;
+
   private final IdentitySourceEventRecordRepository identitySourceEventRecordRepository;
 
   private final UserDetailRepository userDetailRepository;
@@ -759,6 +780,7 @@ public class DefaultIdentitySourceEventPostProcessor extends AbstractIdentitySou
       UserRepository userRepository,
       OrganizationRepository organizationRepository,
       OrganizationMemberRepository organizationMemberRepository,
+      AppAccessPolicyRepository appAccessPolicyRepository,
       IdentitySourceEventRecordRepository identitySourceEventRecordRepository,
       Storage storage,
       UserDetailRepository userDetailRepository,
@@ -777,6 +799,7 @@ public class DefaultIdentitySourceEventPostProcessor extends AbstractIdentitySou
     this.userRepository = userRepository;
     this.organizationRepository = organizationRepository;
     this.organizationMemberRepository = organizationMemberRepository;
+    this.appAccessPolicyRepository = appAccessPolicyRepository;
     this.identitySourceEventRecordRepository = identitySourceEventRecordRepository;
     this.userDetailRepository = userDetailRepository;
     this.userGroupMemberRepository = userGroupMemberRepository;

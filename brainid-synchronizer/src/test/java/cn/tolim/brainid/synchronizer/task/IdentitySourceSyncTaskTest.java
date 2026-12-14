@@ -2,7 +2,6 @@ package cn.tolim.brainid.synchronizer.task;
 
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyString;
-import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
@@ -36,19 +35,20 @@ class IdentitySourceSyncTaskTest {
 
   @Test
   void synchronizesSourceWhenLockIsAcquired() {
-    when(redisLock.tryLock(anyString(), any(Duration.class))).thenReturn("lock-token");
+    RedisLock.Lease lease = mock(RedisLock.Lease.class);
+    when(redisLock.tryLockWithRenewal(anyString(), any(Duration.class))).thenReturn(lease);
     IdentitySourceSyncTask task =
         new IdentitySourceSyncTask("source-id", "source-name", redisLock, identitySource);
 
     task.run();
 
     verify(identitySource).sync(TriggerType.JOB);
-    verify(redisLock).unlock(anyString(), eq("lock-token"));
+    verify(lease).close();
   }
 
   @Test
   void skipsSynchronizationWhenLockIsHeld() {
-    when(redisLock.tryLock(anyString(), any(Duration.class))).thenReturn(null);
+    when(redisLock.tryLockWithRenewal(anyString(), any(Duration.class))).thenReturn(null);
     IdentitySourceSyncTask task =
         new IdentitySourceSyncTask("source-id", "source-name", redisLock, identitySource);
 
