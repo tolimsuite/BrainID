@@ -65,12 +65,10 @@ public class LockAspect {
     String key = getBrainIdLockKeyPrefix() + namespaces + suffix;
     Duration lease =
         lock.time() > 0 ? Duration.of(lock.time(), lock.unit().toChronoUnit()) : DEFAULT_LEASE;
-    String token = redisLock.tryLock(key, lease);
-    if (token != null) {
-      try {
+    RedisLock.Lease lockLease = redisLock.tryLockWithRenewal(key, lease);
+    if (lockLease != null) {
+      try (lockLease) {
         return pjp.proceed();
-      } finally {
-        redisLock.unlock(key, token);
       }
     }
     if (!lock.throwException()) {

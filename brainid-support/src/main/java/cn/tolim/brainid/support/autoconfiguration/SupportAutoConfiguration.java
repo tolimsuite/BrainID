@@ -1,6 +1,8 @@
 package cn.tolim.brainid.support.autoconfiguration;
 
 import cn.tolim.brainid.support.context.ApplicationContextHelp;
+import cn.tolim.brainid.support.lock.ExecutorLockRenewalScheduler;
+import cn.tolim.brainid.support.lock.LockRenewalScheduler;
 import cn.tolim.brainid.support.task.TaskSchedulerRegistrarHelp;
 import cn.tolim.brainid.support.web.useragent.DefaultUserAgentParser;
 import cn.tolim.brainid.support.web.useragent.UserAgentParser;
@@ -33,5 +35,11 @@ public class SupportAutoConfiguration implements ApplicationContextAware {
   @ConditionalOnMissingBean
   public TaskSchedulerRegistrarHelp taskSchedulerRegistrarHelp(TaskScheduler taskScheduler) {
     return new TaskSchedulerRegistrarHelp(taskScheduler);
+  }
+
+  @Bean
+  @ConditionalOnMissingBean
+  public LockRenewalScheduler lockRenewalScheduler() {
+    return new ExecutorLockRenewalScheduler();
   }
 }
