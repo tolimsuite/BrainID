@@ -35,7 +35,7 @@ public class AuditEventPublish {
         Event.builder()
             .type(eventType)
             .time(LocalDateTime.now())
-            .content(content)
+            .content(AuditDataSanitizer.sanitizeText(content))
             .status(eventStatus)
             .build();
 
@@ -71,7 +71,7 @@ public class AuditEventPublish {
     Map<String, String> content = Maps.newConcurrentMap();
     content.put("auth_type", details.getAuthenticationProvider().getType());
     content.put("desc", username + ": " + event.getType().getDesc());
-    event.setContent(JsonUtils.writeValueAsString(content));
+    event.setContent(AuditDataSanitizer.sanitizeText(JsonUtils.writeValueAsString(content)));
 
     GeoLocation geoLocationModal = getGeoLocation(authentication);
 
@@ -96,7 +96,7 @@ public class AuditEventPublish {
         Event.builder()
             .type(eventType)
             .time(LocalDateTime.now())
-            .content(content)
+            .content(AuditDataSanitizer.sanitizeText(content))
             .status(eventStatus)
             .build();
 
@@ -127,19 +127,20 @@ public class AuditEventPublish {
     Event event =
         Event.builder().type(eventType).time(LocalDateTime.now()).status(eventStatus).build();
     if (!Objects.isNull(parameters)) {
+      Map<String, Object> sanitizedParameters = AuditDataSanitizer.sanitizeParameters(parameters);
       try {
-        event.setParam(replaceBlank(JsonUtils.writeValueAsString(parameters)));
+        event.setParam(replaceBlank(JsonUtils.writeValueAsString(sanitizedParameters)));
       } catch (Exception e) {
-        event.setParam(parameters.toString());
+        event.setParam(sanitizedParameters.toString());
       }
     }
 
     if (StringUtils.isNotBlank(content)) {
-      event.setContent(content);
+      event.setContent(AuditDataSanitizer.sanitizeText(content));
     }
 
     if (StringUtils.isNotBlank(result)) {
-      event.setResult(result);
+      event.setResult(AuditDataSanitizer.sanitizeText(result));
     }
 
     GeoLocation geoLocationModal = getGeoLocation();
@@ -167,7 +168,7 @@ public class AuditEventPublish {
     Event event =
         Event.builder().type(eventType).time(LocalDateTime.now()).status(eventStatus).build();
 
-    event.setResult(result);
+    event.setResult(AuditDataSanitizer.sanitizeText(result));
 
     GeoLocation geoLocationModal = getGeoLocation();
 
