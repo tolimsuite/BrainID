@@ -33,8 +33,6 @@ import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
 import java.util.Optional;
-import java.util.concurrent.CompletableFuture;
-import java.util.concurrent.ExecutionException;
 import lombok.AllArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.data.domain.Example;
@@ -149,31 +147,8 @@ public class UserGroupServiceImpl implements UserGroupService {
           list.add(member);
         });
 
+    List<Target> targets = userTargets(Arrays.asList(userIds));
     userGroupMemberRepository.saveAll(list);
-    List<Target> targets;
-    CompletableFuture<List<Target>> future =
-        CompletableFuture.supplyAsync(() ->
-            new ArrayList<>(
-                Arrays.stream(userIds)
-                    .map(i -> {
-                      Optional<UserEntity> userEntityOptional = userRepository.findById(i);
-                      return userEntityOptional
-                          .map(userEntity ->
-                              Target.builder()
-                                  .id(i)
-                                  .name(userEntity.getFullName())
-                                  .type(TargetType.USER)
-                                  .build())
-                          .orElse(null);
-                    })
-                    .toList()));
-    try {
-
-      targets = future.get();
-    } catch (InterruptedException | ExecutionException e) {
-
-      return false;
-    }
     targets.add(
         Target.builder()
             .id(groupId)
@@ -199,35 +174,29 @@ public class UserGroupServiceImpl implements UserGroupService {
       log.warn(AuditContext.getContent());
       throw new BrainIdException(AuditContext.getContent());
     }
+    List<Target> targets = userTargets(userIds);
     userIds.forEach(userId -> userGroupMemberRepository.deleteByGroupIdAndUserId(id, userId));
-    List<Target> targets;
-    CompletableFuture<List<Target>> future =
-        CompletableFuture.supplyAsync(() ->
-            new ArrayList<>(
-                userIds.stream()
-                    .map(i -> {
-                      Optional<UserEntity> userEntityOptional = userRepository.findById(i);
-                      return userEntityOptional
-                          .map(userEntity ->
-                              Target.builder()
-                                  .id(i)
-                                  .name(userEntity.getFullName())
-                                  .type(TargetType.USER)
-                                  .build())
-                          .orElse(null);
-                    })
-                    .toList()));
-    try {
-
-      targets = future.get();
-    } catch (InterruptedException | ExecutionException e) {
-
-      return false;
-    }
     targets.add(
         Target.builder().id(id).name(optional.get().getName()).type(TargetType.USER_GROUP).build());
     AuditContext.setTarget(targets);
     return true;
+  }
+
+  private List<Target> userTargets(List<String> userIds) {
+    List<Target> targets = new ArrayList<>(userIds.size());
+    userIds.forEach(
+        userId ->
+            userRepository
+                .findById(userId)
+                .ifPresent(
+                    user ->
+                        targets.add(
+                            Target.builder()
+                                .id(userId)
+                                .name(user.getFullName())
+                                .type(TargetType.USER)
+                                .build())));
+    return targets;
   }
 
   @Override

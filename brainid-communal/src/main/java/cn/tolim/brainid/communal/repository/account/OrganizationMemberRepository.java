@@ -30,6 +30,10 @@ public interface OrganizationMemberRepository
 
   @Modifying
   @Transactional(rollbackFor = Exception.class)
+  void deleteAllByOrgIdIn(Collection<String> orgIds);
+
+  @Modifying
+  @Transactional(rollbackFor = Exception.class)
   void deleteByUserId(@Param("id") String id);
 
   @Query(

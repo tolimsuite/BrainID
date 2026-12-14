@@ -7,8 +7,10 @@ import cn.tolim.brainid.audit.context.AuditContext;
 import cn.tolim.brainid.audit.entity.Target;
 import cn.tolim.brainid.audit.enums.TargetType;
 import cn.tolim.brainid.communal.entity.account.UserEntity;
+import cn.tolim.brainid.communal.entity.account.UserHistoryPasswordEntity;
 import cn.tolim.brainid.communal.enums.CheckValidityType;
 import cn.tolim.brainid.communal.enums.UserStatus;
+import cn.tolim.brainid.communal.repository.account.UserHistoryPasswordRepository;
 import cn.tolim.brainid.communal.repository.account.UserRepository;
 import cn.tolim.brainid.mgt.converter.setting.AdministratorConverter;
 import cn.tolim.brainid.mgt.pojo.query.setting.AdministratorListQuery;
@@ -22,6 +24,8 @@ import cn.tolim.brainid.support.exception.InfoValidityFailException;
 import cn.tolim.brainid.support.i18n.Messages;
 import cn.tolim.brainid.support.repository.page.domain.Page;
 import cn.tolim.brainid.support.repository.page.domain.PageModel;
+import cn.tolim.brainid.support.security.password.PasswordPolicyManager;
+import cn.tolim.brainid.support.security.password.exception.PasswordInvalidException;
 import cn.tolim.brainid.support.security.userdetails.UserDetails;
 import cn.tolim.brainid.support.security.userdetails.UserType;
 import cn.tolim.brainid.support.util.PhoneUtils;
@@ -181,16 +185,28 @@ public class AdministratorServiceImpl implements AdministratorService {
   }
 
   @Override
+  @Transactional(rollbackFor = Exception.class)
   public Boolean resetAdministratorPassword(String id, String password) {
     UserEntity entity =
         getAdministratorEntity(
             id, Messages.get("error.mgt.administrator.reset_password_failed_not_found"));
-    password =
+    String plainPassword =
         new String(
             Base64.getUrlDecoder().decode(password.getBytes(StandardCharsets.UTF_8)),
             StandardCharsets.UTF_8);
-    password = passwordEncoder.encode(password);
-    userRepository.updatePassword(id, password, LocalDateTime.now());
+    if (passwordEncoder.matches(plainPassword, entity.getPassword())) {
+      throw new PasswordInvalidException(
+          Messages.get("error.mgt.user.new_password_must_differ"));
+    }
+    passwordPolicyManager.validate(entity, plainPassword);
+
+    LocalDateTime changeTime = LocalDateTime.now();
+    String encodedPassword = passwordEncoder.encode(plainPassword);
+    entity.setPassword(encodedPassword);
+    entity.setLastUpdatePasswordTime(changeTime);
+    entity.setNeedChangePassword(false);
+    userRepository.save(entity);
+    savePasswordHistory(entity.getId(), encodedPassword, changeTime);
     AuditContext.setTarget(
         Target.builder().id(id).name(entity.getUsername()).type(TargetType.ADMINISTRATOR).build());
 
@@ -291,6 +307,14 @@ public class AdministratorServiceImpl implements AdministratorService {
         });
   }
 
+  private void savePasswordHistory(String userId, String password, LocalDateTime changeTime) {
+    UserHistoryPasswordEntity history = new UserHistoryPasswordEntity();
+    history.setUserId(userId);
+    history.setPassword(password);
+    history.setChangeTime(changeTime);
+    userHistoryPasswordRepository.save(history);
+  }
+
   private final UserRepository userRepository;
 
   private final AdministratorConverter administratorConverter;
@@ -301,16 +325,24 @@ public class AdministratorServiceImpl implements AdministratorService {
 
   private final Executor executor;
 
+  private final UserHistoryPasswordRepository userHistoryPasswordRepository;
+
+  private final PasswordPolicyManager passwordPolicyManager;
+
   public AdministratorServiceImpl(
       UserRepository userRepository,
       AdministratorConverter administratorConverter,
       PasswordEncoder passwordEncoder,
       SessionRegistry sessionRegistry,
-      AsyncConfigurer asyncConfigurer) {
+      AsyncConfigurer asyncConfigurer,
+      UserHistoryPasswordRepository userHistoryPasswordRepository,
+      PasswordPolicyManager passwordPolicyManager) {
     this.userRepository = userRepository;
     this.administratorConverter = administratorConverter;
     this.passwordEncoder = passwordEncoder;
     this.sessionRegistry = sessionRegistry;
     this.executor = asyncConfigurer.getAsyncExecutor();
+    this.userHistoryPasswordRepository = userHistoryPasswordRepository;
+    this.passwordPolicyManager = passwordPolicyManager;
   }
 }

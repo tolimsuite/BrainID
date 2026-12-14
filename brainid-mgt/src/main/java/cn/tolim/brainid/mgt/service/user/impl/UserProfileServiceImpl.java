@@ -9,10 +9,12 @@ import static cn.tolim.brainid.support.util.EmailUtils.isEmailValidate;
 import static cn.tolim.brainid.support.util.PhoneUtils.isPhoneValidate;
 
 import cn.tolim.brainid.communal.entity.account.UserEntity;
+import cn.tolim.brainid.communal.entity.account.UserHistoryPasswordEntity;
 import cn.tolim.brainid.communal.enums.MailType;
 import cn.tolim.brainid.communal.enums.MessageNoticeChannel;
 import cn.tolim.brainid.communal.enums.SmsType;
 import cn.tolim.brainid.communal.exception.UserNotFoundException;
+import cn.tolim.brainid.communal.repository.account.UserHistoryPasswordRepository;
 import cn.tolim.brainid.communal.repository.account.UserRepository;
 import cn.tolim.brainid.core.message.sms.SmsMsgEventPublish;
 import cn.tolim.brainid.core.security.otp.OtpContextHelp;
@@ -86,10 +88,13 @@ public class UserProfileServiceImpl implements UserProfileService {
 
     passwordPolicyManager.validate(administrator, param.getNewPassword());
 
-    administrator.setPassword(passwordEncoder.encode(param.getNewPassword()));
-    administrator.setLastUpdatePasswordTime(LocalDateTime.now());
+    LocalDateTime changeTime = LocalDateTime.now();
+    String encodedPassword = passwordEncoder.encode(param.getNewPassword());
+    administrator.setPassword(encodedPassword);
+    administrator.setLastUpdatePasswordTime(changeTime);
     administrator.setNeedChangePassword(false);
     administratorRepository.save(administrator);
+    savePasswordHistory(administrator.getId(), encodedPassword, changeTime);
     logger.info(Messages.get("log.mgt.user.password_changed", administrator.getId()));
 
     removeSession(SecurityUtils.getCurrentUserName());
@@ -270,6 +275,7 @@ public class UserProfileServiceImpl implements UserProfileService {
   }
 
   @Override
+  @Transactional(rollbackFor = Exception.class)
   public Boolean forgetPassword(ForgetPasswordRequest forgetPasswordRequest) {
 
     HttpSession session = ServletContextService.getSession();
@@ -284,10 +290,21 @@ public class UserProfileServiceImpl implements UserProfileService {
     Optional<UserEntity> user = administratorRepository.findById(userId);
     if (user.isPresent()) {
       UserEntity administratorEntity = user.get();
-      administratorRepository.updatePassword(
-          administratorEntity.getId(),
-          passwordEncoder.encode(forgetPasswordRequest.getNewPassword()),
-          LocalDateTime.now());
+      if (passwordEncoder.matches(
+          forgetPasswordRequest.getNewPassword(), administratorEntity.getPassword())) {
+        throw new PasswordInvalidException(
+            Messages.get("error.mgt.user.new_password_must_differ"));
+      }
+      passwordPolicyManager.validate(
+          administratorEntity, forgetPasswordRequest.getNewPassword());
+
+      LocalDateTime changeTime = LocalDateTime.now();
+      String encodedPassword = passwordEncoder.encode(forgetPasswordRequest.getNewPassword());
+      administratorEntity.setPassword(encodedPassword);
+      administratorEntity.setLastUpdatePasswordTime(changeTime);
+      administratorEntity.setNeedChangePassword(false);
+      administratorRepository.save(administratorEntity);
+      savePasswordHistory(administratorEntity.getId(), encodedPassword, changeTime);
       logger.info(
           Messages.get(
               "log.mgt.user.forgot_password_password_changed", administratorEntity.getId()));
@@ -296,6 +313,14 @@ public class UserProfileServiceImpl implements UserProfileService {
       return true;
     }
     return false;
+  }
+
+  private void savePasswordHistory(String userId, String password, LocalDateTime changeTime) {
+    UserHistoryPasswordEntity history = new UserHistoryPasswordEntity();
+    history.setUserId(userId);
+    history.setPassword(password);
+    history.setChangeTime(changeTime);
+    userHistoryPasswordRepository.save(history);
   }
 
   private void removeSession(String username) {
@@ -350,6 +375,8 @@ public class UserProfileServiceImpl implements UserProfileService {
 
   private final StringRedisTemplate stringRedisTemplate;
 
+  private final UserHistoryPasswordRepository userHistoryPasswordRepository;
+
   public UserProfileServiceImpl(
       AsyncConfigurer asyncConfigurer,
       UserProfileConverter userProfileConverter,
@@ -359,7 +386,8 @@ public class UserProfileServiceImpl implements UserProfileService {
       SessionRegistry sessionRegistry,
       OtpContextHelp otpContextHelp,
       SmsMsgEventPublish smsMsgEventPublish,
-      StringRedisTemplate stringRedisTemplate) {
+      StringRedisTemplate stringRedisTemplate,
+      UserHistoryPasswordRepository userHistoryPasswordRepository) {
     this.executor = asyncConfigurer.getAsyncExecutor();
     this.userProfileConverter = userProfileConverter;
     this.passwordEncoder = passwordEncoder;
@@ -369,5 +397,6 @@ public class UserProfileServiceImpl implements UserProfileService {
     this.otpContextHelp = otpContextHelp;
     this.smsMsgEventPublish = smsMsgEventPublish;
     this.stringRedisTemplate = stringRedisTemplate;
+    this.userHistoryPasswordRepository = userHistoryPasswordRepository;
   }
 }

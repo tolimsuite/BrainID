@@ -11,23 +11,25 @@ import cn.tolim.brainid.audit.event.type.EventType;
 import cn.tolim.brainid.core.security.session.ClusterSessionRegistryImpl;
 import cn.tolim.brainid.core.security.session.Session;
 import cn.tolim.brainid.support.geo.GeoLocation;
+import cn.tolim.brainid.support.exception.BrainIdException;
 import cn.tolim.brainid.support.i18n.Messages;
 import cn.tolim.brainid.support.result.ApiRestResult;
 import cn.tolim.brainid.support.security.util.SecurityUtils;
-import cn.tolim.brainid.support.util.HttpResponseUtils;
 import cn.tolim.brainid.support.web.useragent.UserAgent;
 import com.fasterxml.jackson.annotation.JsonFormat;
 import com.fasterxml.jackson.annotation.JsonTypeInfo;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.servlet.http.HttpServletRequest;
-import jakarta.servlet.http.HttpServletResponse;
+import jakarta.servlet.http.HttpSession;
 import java.io.Serial;
 import java.io.Serializable;
 import java.time.LocalDateTime;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
+import java.util.Set;
+import java.util.stream.Collectors;
 import lombok.Data;
 import lombok.experimental.Accessors;
 import org.apache.commons.lang3.StringUtils;
@@ -73,21 +75,31 @@ public class SessionManageEndpoint {
   @Operation(summary = "Terminate sessions")
   @Audit(type = EventType.DOWN_LINE_SESSION)
   @DeleteMapping("/remove")
-  public ApiRestResult<Boolean> remove(HttpServletRequest req, HttpServletResponse resp) {
+  public ApiRestResult<Boolean> remove(HttpServletRequest req) {
     String sessionIds = req.getParameter("sessionIds");
-    if (!StringUtils.isNoneBlank(sessionIds)) {
-      HttpResponseUtils.flushResponseJson(
-          resp,
-          HttpStatus.OK.value(),
-          ApiRestResult.err(Messages.get("error.portal.session.id_required")));
+    if (StringUtils.isBlank(sessionIds)) {
+      throw new BrainIdException(
+          Messages.get("error.portal.session.id_required"), HttpStatus.BAD_REQUEST);
     }
+    Set<String> ownedSessionIds =
+        sessionRegistry.getAllSessions(SecurityUtils.getCurrentUser(), false).stream()
+            .map(SessionInformation::getSessionId)
+            .collect(Collectors.toSet());
+    HttpSession currentSession = req.getSession(false);
+    String currentSessionId = currentSession == null ? null : currentSession.getId();
     String[] ids = sessionIds.split(",");
     Arrays.stream(ids)
+        .map(String::trim)
+        .filter(StringUtils::isNotBlank)
         .forEach(id -> {
-          if (!req.getSession(false).getId().equals(id)) {
+          if (!id.equals(currentSessionId) && ownedSessionIds.contains(id)) {
+            SessionInformation session = sessionRegistry.getSessionInformation(id);
+            if (session == null) {
+              return;
+            }
             AuditContext.setTarget(
                 Target.builder().id(id).name("").type(TargetType.SESSION).build());
-            sessionRegistry.getSessionInformation(id).expireNow();
+            session.expireNow();
           }
         });
     return ApiRestResult.ok();

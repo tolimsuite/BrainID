@@ -54,6 +54,12 @@ public interface UserRepository
 
   List<UserEntity> findByExternalIdIn(Collection<String> ids);
 
+  Optional<UserEntity> findByIdentitySourceIdAndExternalId(
+      String identitySourceId, String externalId);
+
+  List<UserEntity> findByIdentitySourceIdAndExternalIdIn(
+      String identitySourceId, Collection<String> externalIds);
+
   @Transactional(rollbackFor = Exception.class)
   @Modifying
   @CacheEvict(allEntries = true)

@@ -29,8 +29,16 @@ public interface AppAccountRepository
   @Override
   void deleteById(@NonNull String id);
 
+  @CacheEvict(allEntries = true)
+  @Override
+  void delete(@NonNull AppAccountEntity entity);
+
   @Cacheable(key = "#p0+':'+#p1", unless = "#result == null || #result.isEmpty()")
   List<AppAccountEntity> findByAppIdAndUserId(String appId, String userId);
+
+  Optional<AppAccountEntity> findByIdAndUserId(String id, String userId);
+
+  Optional<AppAccountEntity> findByIdAndAppId(String id, String appId);
 
   @Cacheable(key = "'default:'+#p0+':'+#p1", unless = "#result==null")
   Optional<AppAccountEntity> findByAppIdAndUserIdAndDefaultedIsTrue(String appId, String userId);

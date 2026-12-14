@@ -2,6 +2,7 @@ package cn.tolim.brainid.communal.repository.app;
 
 import cn.tolim.brainid.communal.entity.app.AppAccessPolicyEntity;
 import cn.tolim.brainid.communal.enums.app.AppPolicySubjectType;
+import java.util.Collection;
 import java.util.List;
 import java.util.Optional;
 import org.springframework.data.jpa.repository.JpaRepository;
@@ -22,6 +23,12 @@ public interface AppAccessPolicyRepository
   @Modifying
   @Transactional(rollbackFor = Exception.class)
   void deleteAllBySubjectId(@Param("subjectId") String subjectId);
+
+  @Modifying
+  @Transactional(rollbackFor = Exception.class)
+  void deleteAllBySubjectIdInAndSubjectType(
+      @Param("subjectIds") Collection<String> subjectIds,
+      @Param("subjectType") AppPolicySubjectType subjectType);
 
   @Modifying
   @Transactional(rollbackFor = Exception.class)

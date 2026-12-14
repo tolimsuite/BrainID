@@ -10,6 +10,8 @@ import cn.tolim.brainid.audit.context.AuditContext;
 import cn.tolim.brainid.audit.entity.Target;
 import cn.tolim.brainid.communal.entity.account.UserDetailEntity;
 import cn.tolim.brainid.communal.entity.account.UserEntity;
+import cn.tolim.brainid.communal.entity.account.UserHistoryPasswordEntity;
+import cn.tolim.brainid.communal.entity.account.UserIdpBindEntity;
 import cn.tolim.brainid.communal.entity.account.po.UserIdpBindPO;
 import cn.tolim.brainid.communal.entity.authn.IdentityProviderEntity;
 import cn.tolim.brainid.communal.enums.MailType;
@@ -17,6 +19,7 @@ import cn.tolim.brainid.communal.enums.MessageNoticeChannel;
 import cn.tolim.brainid.communal.enums.SmsType;
 import cn.tolim.brainid.communal.exception.UserNotFoundException;
 import cn.tolim.brainid.communal.repository.account.UserDetailRepository;
+import cn.tolim.brainid.communal.repository.account.UserHistoryPasswordRepository;
 import cn.tolim.brainid.communal.repository.account.UserIdpRepository;
 import cn.tolim.brainid.communal.repository.account.UserRepository;
 import cn.tolim.brainid.communal.repository.authentication.IdentityProviderRepository;
@@ -42,6 +45,7 @@ import lombok.extern.slf4j.Slf4j;
 import org.apache.commons.lang3.StringUtils;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import org.springframework.http.HttpStatus;
 import org.springframework.scheduling.annotation.AsyncConfigurer;
 import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.security.core.session.SessionInformation;
@@ -94,12 +98,20 @@ public class AccountServiceImpl implements AccountService {
       throw new InfoValidityFailException(EX000102.getMessage());
     }
 
+    if (passwordEncoder.matches(param.getNewPassword(), user.getPassword())) {
+      throw new PasswordInvalidException(Messages.get("error.portal.password.same_as_current"));
+    }
+
     passwordPolicyManager.validate(user, param.getNewPassword());
 
-    userRepository.updatePassword(
-        SecurityUtils.getCurrentUser().getId(),
-        passwordEncoder.encode(param.getNewPassword()),
-        LocalDateTime.now());
+    String userId = SecurityUtils.getCurrentUser().getId();
+    LocalDateTime changeTime = LocalDateTime.now();
+    String encodedPassword = passwordEncoder.encode(param.getNewPassword());
+    user.setPassword(encodedPassword);
+    user.setLastUpdatePasswordTime(changeTime);
+    user.setNeedChangePassword(false);
+    userRepository.save(user);
+    savePasswordHistory(userId, encodedPassword, changeTime);
     logger.info(Messages.get("log.portal.account.password_changed", user.getId()));
 
     removeSession(SecurityUtils.getCurrentUserName());
@@ -123,10 +135,13 @@ public class AccountServiceImpl implements AccountService {
 
     passwordPolicyManager.validate(user, param.getNewPassword());
 
-    user.setPassword(passwordEncoder.encode(param.getNewPassword()));
-    user.setLastUpdatePasswordTime(LocalDateTime.now());
+    LocalDateTime changeTime = LocalDateTime.now();
+    String encodedPassword = passwordEncoder.encode(param.getNewPassword());
+    user.setPassword(encodedPassword);
+    user.setLastUpdatePasswordTime(changeTime);
     user.setNeedChangePassword(false);
     userRepository.save(user);
+    savePasswordHistory(user.getId(), encodedPassword, changeTime);
     logger.info(Messages.get("log.portal.account.password_reset", user.getId()));
 
     removeSession(SecurityUtils.getCurrentUserName());
@@ -260,9 +275,17 @@ public class AccountServiceImpl implements AccountService {
   }
 
   @Override
+  @Transactional(rollbackFor = Exception.class)
   public Boolean unbindIdp(String id) {
-    userIdpRepository.deleteById(id);
     UserDetails currentUser = SecurityUtils.getCurrentUser();
+    UserIdpBindEntity binding =
+        userIdpRepository
+            .findByIdAndUserId(id, currentUser.getId())
+            .orElseThrow(
+                () ->
+                    new BrainIdException(
+                        Messages.get("error.portal.idp.user_not_bound"), HttpStatus.NOT_FOUND));
+    userIdpRepository.delete(binding);
     AuditContext.setTarget(
         Target.builder().type(USER).id(currentUser.getId()).name(currentUser.getUsername()).build(),
         Target.builder()
@@ -272,6 +295,14 @@ public class AccountServiceImpl implements AccountService {
             .build(),
         Target.builder().type(USER_IDP).id(id).name("").build());
     return true;
+  }
+
+  private void savePasswordHistory(String userId, String password, LocalDateTime changeTime) {
+    UserHistoryPasswordEntity entity = new UserHistoryPasswordEntity();
+    entity.setUserId(userId);
+    entity.setPassword(password);
+    entity.setChangeTime(changeTime);
+    userHistoryPasswordRepository.save(entity);
   }
 
   private void removeSession(String username) {
@@ -313,6 +344,8 @@ public class AccountServiceImpl implements AccountService {
 
   private final UserDetailRepository userDetailsRepository;
 
+  private final UserHistoryPasswordRepository userHistoryPasswordRepository;
+
   private final SessionRegistry sessionRegistry;
 
   private final OtpContextHelp otpContextHelp;
@@ -331,6 +364,7 @@ public class AccountServiceImpl implements AccountService {
       PasswordEncoder passwordEncoder,
       UserRepository userRepository,
       UserDetailRepository userDetailsRepository,
+      UserHistoryPasswordRepository userHistoryPasswordRepository,
       SessionRegistry sessionRegistry,
       OtpContextHelp otpContextHelp,
       SmsMsgEventPublish smsMsgEventPublish,
@@ -342,6 +376,7 @@ public class AccountServiceImpl implements AccountService {
     this.passwordEncoder = passwordEncoder;
     this.userRepository = userRepository;
     this.userDetailsRepository = userDetailsRepository;
+    this.userHistoryPasswordRepository = userHistoryPasswordRepository;
     this.sessionRegistry = sessionRegistry;
     this.otpContextHelp = otpContextHelp;
     this.smsMsgEventPublish = smsMsgEventPublish;

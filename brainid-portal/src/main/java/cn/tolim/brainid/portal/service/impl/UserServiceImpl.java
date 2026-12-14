@@ -17,8 +17,6 @@ import java.util.HashSet;
 import java.util.List;
 import java.util.Optional;
 import java.util.Set;
-import java.util.concurrent.CompletableFuture;
-import java.util.concurrent.ExecutionException;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.stereotype.Service;
@@ -58,33 +56,15 @@ public class UserServiceImpl implements UserService {
   public Optional<UserEntity> findByUsernameOrPhoneOrEmail(String keyword) {
     StopWatch stopWatch = new StopWatch();
     stopWatch.start();
-    CompletableFuture<Optional<UserEntity>> findByUsernameFuture =
-        CompletableFuture.supplyAsync(() -> userRepository.findByUsername(keyword));
-    CompletableFuture<Optional<UserEntity>> findByPhoneFuture =
-        CompletableFuture.supplyAsync(() -> userRepository.findByPhone(keyword));
-    CompletableFuture<Optional<UserEntity>> findByEmailFuture =
-        CompletableFuture.supplyAsync(() -> userRepository.findByEmail(keyword));
-    CompletableFuture<Optional<UserEntity>> combinedFuture =
-        CompletableFuture.allOf(findByUsernameFuture, findByPhoneFuture, findByEmailFuture)
-            .thenApply(ignored -> {
-              try {
-                if (findByUsernameFuture.get().isPresent()) {
-                  return findByUsernameFuture.get();
-                }
-                if (findByPhoneFuture.get().isPresent()) {
-                  return findByPhoneFuture.get();
-                }
-                return findByEmailFuture.get();
-              } catch (InterruptedException | ExecutionException e) {
-                Thread.currentThread().interrupt();
-                return Optional.empty();
-              }
-            });
     try {
-      return combinedFuture.get();
-    } catch (InterruptedException | ExecutionException e) {
-      Thread.currentThread().interrupt();
-      return Optional.empty();
+      Optional<UserEntity> user = userRepository.findByUsername(keyword);
+      if (user.isEmpty()) {
+        user = userRepository.findByPhone(keyword);
+      }
+      if (user.isEmpty()) {
+        user = userRepository.findByEmail(keyword);
+      }
+      return user;
     } finally {
       stopWatch.stop();
       logger.info(
