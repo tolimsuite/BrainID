@@ -4,7 +4,49 @@ All notable changes to BrainID are documented here.
 
 ## [Unreleased]
 
-No changes yet.
+### Added
+
+- CI now installs Java 25 and rejects drift in both the generated API client and version-bearing
+  workspace files. `npm run version:sync` and `npm run version:check` manage those version
+  metadata files against `VERSIONS`.
+- Regression tests cover OIDC authorization-code exchange and refresh-token rotation, password
+  resets, account ownership boundaries, identity-provider callbacks, Redis lock renewal, audit
+  redaction, and web session recovery.
+
+### Security
+
+- OIDC authorization-code redemption is serialized across instances, refresh-token values are
+  compared in constant time, rotated tokens remove stale correlation keys, and logout and
+  password-change flows invalidate stored OIDC authorizations.
+- Account, organization, administrator, application-account, identity-binding, and session
+  operations now enforce ownership and application scope for reads, defaults, updates, and
+  deletions.
+- Audit payloads redact passwords, OTPs, tokens, secrets, cookies, and session identifiers before
+  persistence and indexing.
+- The 1Panel compose stack no longer embeds production credentials and requires all seven secret
+  environment variables at startup. Credentials that appeared in earlier revisions must be
+  rotated before deployment.
+
+### Fixed
+
+- Password reset flows now enforce password policy and password history transactionally and
+  consistently clear forced-change state; OTP password resets reject reuse of the current
+  password, and account-password changes revoke sessions and their OIDC authorizations.
+- External user and organization IDs are scoped by identity source, and organization deletion
+  removes member and access-policy records. DingTalk and Feishu callbacks return accurate HTTP
+  errors and propagate processing failures for provider retries, while Feishu URL verification
+  returns only the challenge and business events return an empty acknowledgement.
+- Long-running `@Lock` operations atomically renew their Redis lease and keep retrying after
+  transient Redis failures; very short TTLs now produce a positive renewal interval.
+- Audit index failures no longer discard the PostgreSQL audit record, and audit context is
+  cleared even when the audited method throws.
+- Portal and MGT distinguish 401 responses from transient failures: only 401 redirects to OIDC,
+  while 5xx responses and timeouts show a retryable unavailable page. Session bootstrap no longer
+  starts duplicate OIDC redirects, and the console reads app groups from its paginated management
+  endpoint.
+- The bundled nginx normalizes forwarding headers and honors `BRAINID_HTTPS_PUBLIC_PORT` in
+  redirects; deployment scripts derive public URLs with the same port, and the generic compose
+  stack publishes the configured HTTPS port.
 
 ## [0.1.0-beta.1] - 2026-12-14
 
