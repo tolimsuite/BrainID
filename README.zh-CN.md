@@ -109,22 +109,33 @@ PostgreSQL（`jdbc:postgresql://host.docker.internal:5432/brainid`）、Redis
 （`host.docker.internal:6379`）与 Elasticsearch（`http://host.docker.internal:9200`）
 解析到宿主机；中间件在别处时，用 `SPRING_DATASOURCE_*`、`SPRING_DATA_REDIS_*`、
 `BRAINID_ELASTICSEARCH_URIS` 与 `SPRING_ELASTICSEARCH_*` 指向实际地址。应用发布在宿主机
-`8080`（HTTP）与 `8443`（TLS），默认以纯 HTTP 模式运行在 `*.localhost` 域名上，中间件就绪后
-直接访问 `http://portal.localhost:8080` 即可（浏览器会把 `*.localhost` 解析到本机；若你的
-环境不支持，请自行添加 hosts 记录）。所有配置都是带默认值的环境变量，覆盖项放在 compose
-文件旁的 `deploy/.env` 即可——中间件连接配置、域名（`BRAINID_*_DOMAIN`）、OIDC 客户端密钥
+`8080`（HTTP）与 `BRAINID_HTTPS_PUBLIC_PORT`（TLS，默认 `8443`，映射容器 `8443`），默认以
+纯 HTTP 模式运行在 `*.localhost` 域名上，中间件就绪后直接访问
+`http://portal.localhost:8080` 即可（浏览器会把 `*.localhost` 解析到本机；若你的环境不支持，
+请自行添加 hosts 记录）。所有配置都是带默认值的环境变量，覆盖项放在 compose 文件旁的
+`deploy/.env`，并通过 `--env-file deploy/.env` 传入（或在 `deploy/` 下运行 Compose）——
+中间件连接配置、域名（`BRAINID_*_DOMAIN`）、OIDC 客户端密钥
 （`BRAINID_AUTH_*_SECRET`、`BRAINID_AUTH_CLIENTS_*_SECRET`）、端口（`BRAINID_HTTP_PORT`、
-`BRAINID_HTTPS_PORT`）与公开地址（`BRAINID_SERVER_*PUBLICBASEURL`）。
+`BRAINID_HTTPS_PUBLIC_PORT`）与公开地址（`BRAINID_SERVER_*PUBLICBASEURL`）。
 
 启用 TLS 时，把 `fullchain.pem` 与 `privkey.pem` 放入 `deploy/certs/`，将四个域名解析到
-宿主机，设置 `BRAINID_HTTP_ONLY=false`，把公开地址改为对应的 `https://` 地址，并恢复
+宿主机，设置 `BRAINID_HTTP_ONLY=false`，把 `BRAINID_HTTPS_PUBLIC_PORT` 设为外部可访问的 TLS
+端口（默认 `8443`），把公开地址改为对应的 `https://` 地址（非 `443` 时包含该端口），并恢复
 `SERVER_SERVLET_SESSION_COOKIE_SECURE=true` 与 `SERVER_SERVLET_SESSION_COOKIE_SAME_SITE=none`。
 若要在本地构建其他 tag 的镜像，先执行
 `docker build -t crpi-phd3cqbfis9wt0gb.cn-hongkong.personal.cr.aliyuncs.com/tolim/brainid:<version> .`，
-并把 `BRAINID_VERSION` 设为该 tag。
+并把 `BRAINID_VERSION` 设为该 tag。HTTP 监听会按 `BRAINID_HTTPS_PUBLIC_PORT` 重定向到
+HTTPS；上游代理使用默认 `443` 端口发布 HTTPS 时，把它设为 `443` 即可让重定向省略端口。
 
 `deploy/docker-compose-1panel.yml` 是私有 1Panel 部署：同样只运行应用容器，加入外部
-`1panel-network` 网络以容器名解析中间件，发布宿主机 `18080` 端口，配置内联在文件中。
+`1panel-network` 网络以容器名解析中间件，发布宿主机 `18080` 端口，不在文件中内联凭据。
+先把 `deploy/.env.example` 复制为 `deploy/.env` 并替换所有占位值，再执行
+`docker compose --env-file deploy/.env -f deploy/docker-compose-1panel.yml up -d`。该 env
+文件必须定义 `SPRING_DATASOURCE_PASSWORD`、`SPRING_DATA_REDIS_PASSWORD`、
+`SPRING_ELASTICSEARCH_PASSWORD`、`BRAINID_AUTH_CLIENTS_PORTAL_SECRET`、
+`BRAINID_AUTH_CLIENTS_MGT_SECRET`、`BRAINID_AUTH_PORTAL_CLIENT_SECRET` 与
+`BRAINID_AUTH_MGT_CLIENT_SECRET`。这七个凭据都曾出现在仓库历史中；从本版本部署前必须全部
+轮换。
 
 | 服务 | 地址 |
 | --- | --- |
@@ -210,7 +221,8 @@ npm run dev -w @brainid/mgt      # http://localhost:4300
 | `BRAINID_PORTAL_DOMAIN` / `BRAINID_MGT_DOMAIN` / `BRAINID_AUTH_DOMAIN` / `BRAINID_OPENAPI_DOMAIN` | 必填 | 对外域名 |
 | `BRAINID_AUTH_CLIENTS_PORTAL_SECRET` / `BRAINID_AUTH_CLIENTS_MGT_SECRET` | 必填 | 在认证服务注册的客户端密钥 |
 | `BRAINID_AUTH_PORTAL_CLIENT_SECRET` / `BRAINID_AUTH_MGT_CLIENT_SECRET` | 必填 | 客户端使用的同一密钥 |
-| `BRAINID_HTTP_ONLY` | `false` | 仅提供 HTTP；用于外部 TLS 终止场景 |
+| `BRAINID_HTTP_ONLY` | `true` | 仅提供 HTTP；用于外部 TLS 终止场景 |
+| `BRAINID_HTTPS_PUBLIC_PORT` | `8443` | 宿主机 TLS 端口，以及推导 HTTPS 地址与重定向时使用的端口 |
 | `AUTH_JAVA_OPTS` / `MGT_JAVA_OPTS` / `PORTAL_JAVA_OPTS` / `OPENAPI_JAVA_OPTS` | 空 | 各进程的 JVM 参数 |
 | `TZ` | `Asia/Shanghai` | 容器时区 |
 
@@ -233,7 +245,12 @@ npm ci
 npm run typecheck
 npm test
 npm run build:api-client
+npm run version:check
 ```
+
+应用版本以根目录 `VERSIONS` 为唯一来源。修改后，在 `brainid-web/` 下执行
+`npm run version:sync` 更新全部 workspace 与生成的版本模块；CI 会通过
+`npm run version:check` 拒绝版本漂移。
 
 Playwright 冒烟套件需要完整栈：
 
