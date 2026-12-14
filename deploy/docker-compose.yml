@@ -8,6 +8,10 @@ services:
     stop_grace_period: 60s
     extra_hosts:
       - "host.docker.internal:host-gateway"
+      - "sso.localhost:127.0.0.1"
+      - "mgt.localhost:127.0.0.1"
+      - "portal.localhost:127.0.0.1"
+      - "openapi.localhost:127.0.0.1"
     environment:
       - TZ=${TZ:-Asia/Shanghai}
       - SPRING_DATASOURCE_URL=${SPRING_DATASOURCE_URL:-jdbc:postgresql://host.docker.internal:5432/brainid}

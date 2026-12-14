@@ -55,6 +55,7 @@ public class PortalOidcClientConfiguration {
       SupportProperties supportProperties,
       @Value("${brainid.auth.client-secret:}") String clientSecret) {
     String authBaseUrl = resolveAuthBaseUrl(supportProperties);
+    String portalBaseUrl = resolveClientBaseUrl(supportProperties);
     if (StringUtils.isBlank(clientSecret)) {
       throw new IllegalStateException(Messages.get("error.auth.client.secret_missing", "portal"));
     }
@@ -68,7 +69,7 @@ public class PortalOidcClientConfiguration {
             .clientSecret(clientSecret)
             .clientAuthenticationMethod(ClientAuthenticationMethod.CLIENT_SECRET_BASIC)
             .authorizationGrantType(AuthorizationGrantType.AUTHORIZATION_CODE)
-            .redirectUri("{baseUrl}/login/oauth2/code/portal")
+            .redirectUri(portalBaseUrl + "/login/oauth2/code/portal")
             .scope(
                 OidcScopes.OPENID, OidcScopes.PROFILE, OidcScopes.EMAIL, OidcScopes.PHONE)
             .authorizationUri(authBaseUrl + "/oauth2/authorize")
@@ -152,5 +153,15 @@ public class PortalOidcClientConfiguration {
   private static String resolveAuthBaseUrl(SupportProperties supportProperties) {
     return StringUtils.removeEnd(
         HttpUrlUtils.format(supportProperties.getServer().getAuthPublicBaseUrl()), "/");
+  }
+
+  private static String resolveClientBaseUrl(SupportProperties supportProperties) {
+    String baseUrl =
+        StringUtils.removeEnd(supportProperties.getServer().getPortalPublicBaseUrl(), "/");
+    if (StringUtils.isBlank(baseUrl)) {
+      throw new IllegalStateException(
+          Messages.get("error.auth.client.base_url_missing", "portal"));
+    }
+    return baseUrl;
   }
 }

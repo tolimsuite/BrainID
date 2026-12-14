@@ -52,6 +52,7 @@ public class MgtOidcClientConfiguration {
       SupportProperties supportProperties,
       @Value("${brainid.auth.client-secret:}") String clientSecret) {
     String authBaseUrl = resolveAuthBaseUrl(supportProperties);
+    String mgtBaseUrl = resolveClientBaseUrl(supportProperties);
     if (StringUtils.isBlank(clientSecret)) {
       throw new IllegalStateException(Messages.get("error.auth.client.secret_missing", "mgt"));
     }
@@ -65,7 +66,7 @@ public class MgtOidcClientConfiguration {
             .clientSecret(clientSecret)
             .clientAuthenticationMethod(ClientAuthenticationMethod.CLIENT_SECRET_BASIC)
             .authorizationGrantType(AuthorizationGrantType.AUTHORIZATION_CODE)
-            .redirectUri("{baseUrl}/login/oauth2/code/mgt")
+            .redirectUri(mgtBaseUrl + "/login/oauth2/code/mgt")
             .scope(
                 OidcScopes.OPENID, OidcScopes.PROFILE, OidcScopes.EMAIL, OidcScopes.PHONE)
             .authorizationUri(authBaseUrl + "/oauth2/authorize")
@@ -148,5 +149,13 @@ public class MgtOidcClientConfiguration {
   private static String resolveAuthBaseUrl(SupportProperties supportProperties) {
     return StringUtils.removeEnd(
         HttpUrlUtils.format(supportProperties.getServer().getAuthPublicBaseUrl()), "/");
+  }
+
+  private static String resolveClientBaseUrl(SupportProperties supportProperties) {
+    String baseUrl = StringUtils.removeEnd(supportProperties.getServer().getMgtPublicBaseUrl(), "/");
+    if (StringUtils.isBlank(baseUrl)) {
+      throw new IllegalStateException(Messages.get("error.auth.client.base_url_missing", "mgt"));
+    }
+    return baseUrl;
   }
 }
