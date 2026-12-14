@@ -1,12 +1,15 @@
 package cn.tolim.brainid.protocol.oidc.authentication;
 
 import static cn.tolim.brainid.protocol.oidc.authentication.OAuth2AuthenticationProviderUtils.getAuthenticatedClientElseThrowInvalidClient;
+import static cn.tolim.brainid.protocol.oidc.constant.OidcProtocolConstants.OIDC_PROTOCOL_CACHE_PREFIX;
 
 import cn.tolim.brainid.support.i18n.Messages;
+import cn.tolim.brainid.support.lock.RedisLock;
 import java.nio.charset.StandardCharsets;
 import java.security.MessageDigest;
 import java.security.NoSuchAlgorithmException;
 import java.security.Principal;
+import java.time.Duration;
 import java.util.*;
 import org.apache.commons.logging.Log;
 import org.apache.commons.logging.LogFactory;
@@ -45,18 +48,25 @@ public final class OAuth2AuthorizationCodeAuthenticationProvider implements Auth
       new OAuth2TokenType(OAuth2ParameterNames.CODE);
   private static final OAuth2TokenType ID_TOKEN_TOKEN_TYPE =
       new OAuth2TokenType(OidcParameterNames.ID_TOKEN);
+  private static final Duration AUTHORIZATION_CODE_EXCHANGE_LEASE = Duration.ofSeconds(30);
+  private static final String AUTHORIZATION_CODE_EXCHANGE_LOCK_PREFIX =
+      OIDC_PROTOCOL_CACHE_PREFIX + "authorization_code_exchange_lock:";
   private final Log logger = LogFactory.getLog(getClass());
   private final OAuth2AuthorizationService authorizationService;
   private final OAuth2TokenGenerator<? extends OAuth2Token> tokenGenerator;
+  private final RedisLock redisLock;
   private SessionRegistry sessionRegistry;
 
   public OAuth2AuthorizationCodeAuthenticationProvider(
       OAuth2AuthorizationService authorizationService,
-      OAuth2TokenGenerator<? extends OAuth2Token> tokenGenerator) {
+      OAuth2TokenGenerator<? extends OAuth2Token> tokenGenerator,
+      RedisLock redisLock) {
     Assert.notNull(authorizationService, "authorizationService cannot be null");
     Assert.notNull(tokenGenerator, "tokenGenerator cannot be null");
+    Assert.notNull(redisLock, "redisLock cannot be null");
     this.authorizationService = authorizationService;
     this.tokenGenerator = tokenGenerator;
+    this.redisLock = redisLock;
   }
 
   @Override
@@ -72,6 +82,25 @@ public final class OAuth2AuthorizationCodeAuthenticationProvider implements Auth
       this.logger.trace(Messages.get("log.protocol.oidc.retrieved_registered_client"));
     }
 
+    String lockKey =
+        AUTHORIZATION_CODE_EXCHANGE_LOCK_PREFIX
+            + RedisOAuth2AuthorizationService.generateKey(
+                authorizationCodeAuthentication.getCode());
+    String lockToken = redisLock.tryLock(lockKey, AUTHORIZATION_CODE_EXCHANGE_LEASE);
+    if (lockToken == null) {
+      throw invalidAuthorizationCode();
+    }
+    try {
+      return exchange(authorizationCodeAuthentication, clientPrincipal, registeredClient);
+    } finally {
+      redisLock.unlock(lockKey, lockToken);
+    }
+  }
+
+  private Authentication exchange(
+      OAuth2AuthorizationCodeAuthenticationToken authorizationCodeAuthentication,
+      OAuth2ClientAuthenticationToken clientPrincipal,
+      RegisteredClient registeredClient) {
     OAuth2Authorization authorization =
         this.authorizationService.findByToken(
             authorizationCodeAuthentication.getCode(), AUTHORIZATION_CODE_TOKEN_TYPE);
@@ -344,5 +373,14 @@ public final class OAuth2AuthorizationCodeAuthenticationProvider implements Auth
     MessageDigest md = MessageDigest.getInstance("SHA-256");
     byte[] digest = md.digest(value.getBytes(StandardCharsets.US_ASCII));
     return Base64.getUrlEncoder().withoutPadding().encodeToString(digest);
+  }
+
+  private static OAuth2AuthenticationException invalidAuthorizationCode() {
+    OAuth2Error error =
+        new OAuth2Error(
+            OAuth2ErrorCodes.INVALID_GRANT,
+            Messages.get("error.protocol.oidc.authorization_code_invalid"),
+            ERROR_URI);
+    return new OAuth2AuthenticationException(error);
   }
 }

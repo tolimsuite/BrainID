@@ -84,6 +84,10 @@ public class RedisOAuth2AuthorizationService implements OAuth2AuthorizationServi
     final String authorizationId = authorization.getId();
     final String idToAuthorizationKey = getIdToAuthorizationKey(authorizationId);
     final String cidToAuthorizationsKey = getCidToAuthorizations(clientId);
+    final String idToCorrelationsKey = getIdToCorrelations(authorizationId);
+    final Set<String> previousCorrelations =
+        Optional.ofNullable(redisOperations.opsForSet().members(idToCorrelationsKey))
+            .orElseGet(Set::of);
 
     redisOperations
         .opsForValue()
@@ -159,8 +163,20 @@ public class RedisOAuth2AuthorizationService implements OAuth2AuthorizationServi
     if (!CollectionUtils.isEmpty(correlationValues)) {
       redisOperations
           .opsForSet()
-          .add(getIdToCorrelations(authorizationId), correlationValues.toArray(String[]::new));
-      redisOperations.expire(getIdToCorrelations(authorizationId), max);
+          .add(idToCorrelationsKey, correlationValues.toArray(String[]::new));
+      redisOperations.expire(idToCorrelationsKey, max);
+    }
+
+    Set<String> staleCorrelations = new HashSet<>(previousCorrelations);
+    staleCorrelations.removeAll(correlationValues);
+    if (!staleCorrelations.isEmpty()) {
+      redisOperations
+          .opsForSet()
+          .remove(idToCorrelationsKey, staleCorrelations.toArray());
+      redisOperations.delete(staleCorrelations);
+    }
+    if (correlationValues.isEmpty()) {
+      redisOperations.delete(idToCorrelationsKey);
     }
   }
 

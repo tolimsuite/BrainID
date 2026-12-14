@@ -3,6 +3,8 @@ package cn.tolim.brainid.protocol.oidc.authentication;
 import static cn.tolim.brainid.protocol.oidc.authentication.OAuth2AuthenticationProviderUtils.getAuthenticatedClientElseThrowInvalidClient;
 
 import cn.tolim.brainid.support.i18n.Messages;
+import java.nio.charset.StandardCharsets;
+import java.security.MessageDigest;
 import java.security.Principal;
 import java.util.Collections;
 import java.util.HashMap;
@@ -84,6 +86,22 @@ public final class OAuth2RefreshTokenAuthenticationProvider implements Authentic
       throw new OAuth2AuthenticationException(error);
     }
 
+    OAuth2Authorization.Token<OAuth2RefreshToken> refreshToken = authorization.getRefreshToken();
+    if (refreshToken == null
+        || !matches(
+            refreshTokenAuthentication.getRefreshToken(),
+            refreshToken.getToken().getTokenValue())) {
+      if (this.logger.isTraceEnabled()) {
+        this.logger.trace(Messages.get("log.protocol.oidc.refresh_token_invalid"));
+      }
+      OAuth2Error error =
+          new OAuth2Error(
+              OAuth2ErrorCodes.INVALID_GRANT,
+              Messages.get("error.protocol.oidc.refresh_token_invalid_or_expired"),
+              ERROR_URI);
+      throw new OAuth2AuthenticationException(error);
+    }
+
     if (this.logger.isTraceEnabled()) {
       this.logger.trace(
           Messages.get("log.protocol.oidc.retrieved_authorization_with_refresh_token"));
@@ -104,7 +122,6 @@ public final class OAuth2RefreshTokenAuthenticationProvider implements Authentic
       throw new OAuth2AuthenticationException(OAuth2ErrorCodes.UNAUTHORIZED_CLIENT);
     }
 
-    OAuth2Authorization.Token<OAuth2RefreshToken> refreshToken = authorization.getRefreshToken();
     if (!refreshToken.isActive()) {
 
       if (this.logger.isTraceEnabled()) {
@@ -263,5 +280,11 @@ public final class OAuth2RefreshTokenAuthenticationProvider implements Authentic
   @Override
   public boolean supports(Class<?> authentication) {
     return OAuth2RefreshTokenAuthenticationToken.class.isAssignableFrom(authentication);
+  }
+
+  private static boolean matches(String presentedToken, String storedToken) {
+    return MessageDigest.isEqual(
+        presentedToken.getBytes(StandardCharsets.UTF_8),
+        storedToken.getBytes(StandardCharsets.UTF_8));
   }
 }

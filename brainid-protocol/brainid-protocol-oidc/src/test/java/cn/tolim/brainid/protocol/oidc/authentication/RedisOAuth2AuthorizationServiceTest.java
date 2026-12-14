@@ -11,6 +11,7 @@ import static org.mockito.Mockito.when;
 
 import cn.tolim.brainid.support.crypto.CryptoFacade;
 import java.time.Instant;
+import java.util.Collection;
 import java.util.List;
 import java.util.Set;
 import java.util.concurrent.TimeUnit;
@@ -23,6 +24,7 @@ import org.springframework.data.redis.core.ValueOperations;
 import org.springframework.security.oauth2.core.AuthorizationGrantType;
 import org.springframework.security.oauth2.core.ClientAuthenticationMethod;
 import org.springframework.security.oauth2.core.OAuth2AccessToken;
+import org.springframework.security.oauth2.core.OAuth2RefreshToken;
 import org.springframework.security.oauth2.core.endpoint.OAuth2ParameterNames;
 import org.springframework.security.oauth2.server.authorization.OAuth2Authorization;
 import org.springframework.security.oauth2.server.authorization.OAuth2AuthorizationCode;
@@ -43,6 +45,10 @@ class RedisOAuth2AuthorizationServiceTest {
   private static final String CODE = "code-value";
 
   private static final String ACCESS_TOKEN = "access-token";
+
+  private static final String OLD_REFRESH_TOKEN = "old-refresh-token";
+
+  private static final String NEW_REFRESH_TOKEN = "new-refresh-token";
 
   private static final String ID_TO_AUTHORIZATION =
       OIDC_PROTOCOL_CACHE_PREFIX + "id_to_authorization:" + AUTHORIZATION_ID;
@@ -166,6 +172,30 @@ class RedisOAuth2AuthorizationServiceTest {
             eq(AUTHORIZATION_ID));
   }
 
+  @Test
+  void saveRemovesRefreshTokenCorrelationFromPreviousRotation() {
+    String correlationsKey =
+        OIDC_PROTOCOL_CACHE_PREFIX + "id_to_correlations:" + AUTHORIZATION_ID;
+    String oldRefreshTokenKey =
+        OIDC_PROTOCOL_CACHE_PREFIX + "refresh_to_authorization:" + sha(OLD_REFRESH_TOKEN);
+    String newRefreshTokenKey =
+        OIDC_PROTOCOL_CACHE_PREFIX + "refresh_to_authorization:" + sha(NEW_REFRESH_TOKEN);
+    when(setOperations.members(correlationsKey))
+        .thenReturn(Set.of(stateKey(), codeKey(), oldRefreshTokenKey));
+
+    service.save(createAuthorization(NEW_REFRESH_TOKEN));
+
+    ArgumentCaptor<Object[]> removedCorrelations = ArgumentCaptor.forClass(Object[].class);
+    verify(setOperations).remove(eq(correlationsKey), removedCorrelations.capture());
+    assertThat(removedCorrelations.getValue()).containsExactly(oldRefreshTokenKey);
+
+    ArgumentCaptor<Collection<String>> deletedKeys = ArgumentCaptor.forClass(Collection.class);
+    verify(redisOperations).delete(deletedKeys.capture());
+    assertThat(deletedKeys.getValue()).containsExactly(oldRefreshTokenKey);
+    verify(valueOperations)
+        .set(eq(newRefreshTokenKey), eq(AUTHORIZATION_ID), anyLong(), eq(TimeUnit.SECONDS));
+  }
+
   private String saveAndCapturePayload() {
     service.save(authorization);
     ArgumentCaptor<String> payload = ArgumentCaptor.forClass(String.class);
@@ -198,8 +228,13 @@ class RedisOAuth2AuthorizationServiceTest {
   }
 
   private static OAuth2Authorization createAuthorization() {
+    return createAuthorization(null);
+  }
+
+  private static OAuth2Authorization createAuthorization(String refreshToken) {
     Instant issuedAt = Instant.parse("2026-01-01T00:00:00Z");
-    return OAuth2Authorization.withRegisteredClient(registeredClient())
+    OAuth2Authorization.Builder authorization =
+        OAuth2Authorization.withRegisteredClient(registeredClient())
         .id(AUTHORIZATION_ID)
         .principalName("alice")
         .authorizationGrantType(AuthorizationGrantType.AUTHORIZATION_CODE)
@@ -212,7 +247,11 @@ class RedisOAuth2AuthorizationServiceTest {
                 issuedAt,
                 issuedAt.plusSeconds(300),
                 Set.of("openid")))
-        .attribute(OAuth2ParameterNames.STATE, STATE)
-        .build();
+        .attribute(OAuth2ParameterNames.STATE, STATE);
+    if (refreshToken != null) {
+      authorization.refreshToken(
+          new OAuth2RefreshToken(refreshToken, issuedAt, issuedAt.plusSeconds(3600)));
+    }
+    return authorization.build();
   }
 }
