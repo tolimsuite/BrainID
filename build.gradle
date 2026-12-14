@@ -8,6 +8,8 @@ allprojects {
 
 subprojects {
     tasks.withType(JavaCompile).configureEach {
+        inputs.property('brainidVersion', rootProject.version)
+        options.incremental = false
         options.compilerArgs.add('-parameters')
     }
 }
