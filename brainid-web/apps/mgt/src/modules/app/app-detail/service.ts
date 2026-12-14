@@ -6,6 +6,7 @@ import type {
   AppAccountListResult,
   AppAccountRequest,
   AppCertListResult,
+  MgtAppGroupListResult,
   AppSaveConfigParam,
   AppUpdateParam
 } from '@brainid/api-client';
@@ -141,8 +142,12 @@ export interface AppGroupOption {
 }
 
 export async function getAllAppGroupList(): Promise<AppGroupOption[]> {
-  const { data } = await apiClient.appManagement.portalAppGetAppGroupList({});
-  const list = (data.result ?? []) as Array<{ id?: string; name?: string }>;
+  const { data } = await apiClient.appGroupManagement.mgtAppGroupGetAppGroupList({
+    current: 1,
+    pageSize: 200
+  });
+  const list: MgtAppGroupListResult[] =
+    data.success && data.result ? (data.result.list ?? []) : [];
   return list
     .filter((item) => item.id)
     .map((item) => ({ label: item.name ?? '', value: item.id as string }));
