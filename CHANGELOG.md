@@ -4,6 +4,10 @@ All notable changes to BrainID are documented here.
 
 ## [Unreleased]
 
+No changes yet.
+
+## [0.1.0-beta.1] - 2026-12-14
+
 ### Added
 
 - Login and OTP endpoints are rate-limited per client IP with Redis counters, in addition to the
@@ -29,6 +33,14 @@ All notable changes to BrainID are documented here.
 
 ### Fixed
 
+- The portal and console build OIDC redirect URIs from their configured public base URLs, so
+  non-default ports survive proxying and token exchange.
+- First-party CORS permits `PUT`, `PATCH`, and `DELETE`, allowing the forced password reset to
+  complete.
+- The bundled nginx preserves the caller's port in `Host` and `X-Forwarded-Host` in both HTTP and
+  TLS configurations.
+- The generic compose stack resolves the local `*.localhost` domains inside the application
+  container.
 - Storage file endpoints report failures through the shared error boundary instead of returning
   infrastructure error messages to clients.
 - Open entity manager in view is disabled in every application, so requests no longer hold
