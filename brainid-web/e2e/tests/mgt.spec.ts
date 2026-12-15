@@ -16,7 +16,7 @@ const pages: ReadonlyArray<{ path: string; anchor: string }> = [
   { path: '/security/setting', anchor: '用户并发数' },
   { path: '/security/password-policy', anchor: '密码长度限制' },
   { path: '/security/administrator', anchor: '系统管理员负责' },
-  { path: '/setting/message', anchor: '邮件模版' },
+  { path: '/setting/message', anchor: '邮件模板' },
   { path: '/setting/geoip', anchor: 'IP地理库' },
   { path: '/setting/storage', anchor: '存储提供商' }
 ];
