@@ -127,24 +127,12 @@ jobs:
         run: |
           set -euo pipefail
           version="${{ steps.version.outputs.version }}"
-          notes="$(awk -v ver="$version" '
-            $0 ~ "^## \\[" ver "\\]" {found=1; next}
-            found && /^## \[/ {exit}
-            found {print}
-          ' CHANGELOG.md | awk '
-            BEGIN { n = 0 }
-            /^[[:space:]]*$/ { out[++n] = ""; next }
-            { out[++n] = $0 }
-            END {
-              start = 1
-              while (start <= n && out[start] == "") start++
-              while (n >= start && out[n] == "") n--
-              for (i = start; i <= n; i++) print out[i]
-            }
+          previous_tag="$(git tag --list 'v*' --sort=creatordate | awk -v current="v$version" '
+            $0 == current { print previous; found=1; exit }
+            { previous = $0 }
+            END { if (!found) print previous }
           ')"
-          if [ -z "$notes" ]; then
-            notes="No changelog entry for v$version."
-          fi
+          notes="$(python3 .github/scripts/render_release_notes.py "$version" "$previous_tag")"
           gh release create "v$version" \
             --title "v$version" \
             --notes "$notes"
@@ -167,49 +155,7 @@ jobs:
         run: |
           set -euo pipefail
           version="${{ steps.version.outputs.version }}"
-          notes="$(awk -v ver="$version" '
-            $0 ~ "^## \\[" ver "\\]" {found=1; next}
-            found && /^## \[/ {exit}
-            found {print}
-          ' CHANGELOG.zh.md \
-          | awk '
-            BEGIN { n = 0 }
-            /^[[:space:]]*$/ { if (buf != "") { out[++n] = buf; buf = "" } out[++n] = ""; next }
-            /^- / || /^#/ || /^\*\*/ { if (buf != "") out[++n] = buf; buf = $0; next }
-            { line = $0; sub(/^[[:space:]]+/, "", line); if (buf != "") buf = buf " " line; else buf = line }
-            END {
-              if (buf != "") out[++n] = buf
-              start = 1
-              while (start <= n && out[start] == "") start++
-              while (n >= start && out[n] == "") n--
-              for (i = start; i <= n; i++) print out[i]
-            }
-          ')"
-          if [ -z "$notes" ]; then
-            notes="本次发布暂无变更记录。"
-          fi
-          image="$IMAGE:$version"
-          url="https://github.com/$GITHUB_REPOSITORY/releases/tag/v$version"
-          meta="$(printf '**镜像**：%s\n\n**Release**：[%s](%s)' "$image" "$url" "$url")"
-          payload="$(jq -n \
-            --arg title "BrainID v$version 已发布" \
-            --arg meta "$meta" \
-            --arg notes "$notes" \
-            '{
-              msg_type: "interactive",
-              card: {
-                schema: "2.0",
-                config: {update_multi: true},
-                header: {title: {tag: "plain_text", content: $title}, template: "green"},
-                body: {
-                  elements: [
-                    {tag: "markdown", content: $meta},
-                    {tag: "hr"},
-                    {tag: "markdown", content: $notes}
-                  ]
-                }
-              }
-            }')"
+          payload="$(python3 .github/scripts/render_release_card.py "$version")"
           curl -sS --fail-with-body --retry 3 --retry-delay 2 \
             -H 'Content-Type: application/json' \
             -d "$payload" \
