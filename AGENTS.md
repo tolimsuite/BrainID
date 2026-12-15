@@ -62,7 +62,9 @@ These instructions apply to the entire repository.
   builds and tests the backend, builds the container image, pushes `<version>` and `latest` to
   `crpi-phd3cqbfis9wt0gb.cn-hongkong.personal.cr.aliyuncs.com/tolim/brainid` using the
   `ACR_USERNAME`/`ACR_PASSWORD` repository secrets, and creates the `v<version>` GitHub release
-  from `CHANGELOG.md`. Keep `CHANGELOG.md` and `CHANGELOG.zh.md` in sync when releasing.
+  with bilingual notes generated from `CHANGELOG.zh.md` and `CHANGELOG.md`. Keep both files in
+  sync when releasing and group entries under `新增功能` / `New Features`, `体验优化` /
+  `Improvements`, `问题修复` / `Bug Fixes`, and `其他变更` / `Chores`.
   GitHub Actions is the only image publishing path: never push `release-v*` tags, which match the
   ACR built-in build rule and would trigger a redundant ACR-side build.
 
@@ -255,6 +257,7 @@ Read the rules that apply before changing files:
 - `.agents/rules/testing.md` before adding or changing tests.
 - `.agents/rules/comment.md` before adding, changing, or reviewing comments.
 - `.agents/rules/logging.md` before adding or changing log statements.
+- `.agents/rules/changelog.md` before changing changelog files or published release notes.
 - `.agents/rules/commit.md` before staging or committing.
 - `.agents/rules/pull-request.md` before drafting or creating a pull request.
 
