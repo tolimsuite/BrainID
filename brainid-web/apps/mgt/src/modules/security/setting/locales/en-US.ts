@@ -6,7 +6,9 @@ export default {
   'pages.setting.security.basic.session_maximum.extra':
     'Maximum simultaneous sessions per user; -1 means unlimited.',
   'pages.setting.security.basic.session_valid_time': 'Session Validity',
-  'pages.setting.security.basic.session_valid_time.addon_after': 'seconds (not supported yet)',
+  'pages.setting.security.basic.session_valid_time.addon_after': 'seconds',
+  'pages.setting.security.basic.session_valid_time.extra':
+    'The session expires after this period of inactivity. Range: 300-604800 seconds.',
   'pages.setting.security.basic.remember_me_validtime': 'Remember Me Validity',
   'pages.setting.security.basic.remember_me_validtime.addon_after': 'seconds',
   'pages.setting.security.basic.verify_code_valid_time': 'Verification Code Validity',
