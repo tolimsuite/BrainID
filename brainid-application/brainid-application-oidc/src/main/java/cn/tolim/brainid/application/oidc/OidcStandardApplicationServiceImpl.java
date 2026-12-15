@@ -162,9 +162,7 @@ public class OidcStandardApplicationServiceImpl extends AbstractOidcApplicationS
 
   @Override
   public String getDescription() {
-    return "OIDC (OpenID Connect) adds an identity layer on top of OAuth 2.0. It is an open"
-        + " authentication standard built on OAuth 2.0 and provides a family of"
-        + " specifications, including the core protocol and optional extensions.";
+    return Messages.get("application.oidc.description");
   }
 
   @Override

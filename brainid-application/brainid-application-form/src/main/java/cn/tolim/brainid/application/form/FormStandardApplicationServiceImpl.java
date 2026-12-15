@@ -95,11 +95,7 @@ public class FormStandardApplicationServiceImpl extends AbstractFormApplicationS
 
   @Override
   public String getDescription() {
-    return "Form fill simulates a user entering a username and password on a login page and"
-        + " submitting the form. Application credentials are encrypted locally with AES-256."
-        + " It is suitable for legacy systems that do not support standard authentication"
-        + " protocols. It is not suitable for login pages with image captchas, CSRF tokens,"
-        + " or dynamic parameters.";
+    return Messages.get("application.form.description");
   }
 
   @Override
