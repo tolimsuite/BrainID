@@ -65,4 +65,17 @@ public class AppSamlSaveConfigParam implements Serializable {
     return !Boolean.TRUE.equals(requireSignedRequests)
         || (spSigningCertificate != null && !spSigningCertificate.isBlank());
   }
+
+  @NotNull(message = "{validation.application.saml.encrypt_assertion.required}")
+  @Schema(description = "Encrypt assertions")
+  private Boolean encryptAssertion;
+
+  @Schema(description = "Service provider encryption certificate in PEM format")
+  private String spEncryptionCertificate;
+
+  @AssertTrue(message = "{validation.application.saml.encryption_certificate.required}")
+  public boolean isEncryptionConfigValid() {
+    return !Boolean.TRUE.equals(encryptAssertion)
+        || (spEncryptionCertificate != null && !spEncryptionCertificate.isBlank());
+  }
 }

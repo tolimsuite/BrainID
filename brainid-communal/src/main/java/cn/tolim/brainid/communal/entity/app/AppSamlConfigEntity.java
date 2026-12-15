@@ -54,4 +54,10 @@ public class AppSamlConfigEntity extends BaseEntity {
 
   @Column(name = "require_signed_requests")
   private Boolean requireSignedRequests;
+
+  @Column(name = "encrypt_assertion")
+  private Boolean encryptAssertion;
+
+  @Column(name = "sp_encryption_certificate")
+  private String spEncryptionCertificate;
 }

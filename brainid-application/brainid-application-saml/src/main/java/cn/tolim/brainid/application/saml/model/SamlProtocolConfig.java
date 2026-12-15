@@ -34,6 +34,10 @@ public class SamlProtocolConfig extends AbstractProtocolConfig {
 
   private Boolean requireSignedRequests;
 
+  private Boolean encryptAssertion;
+
+  private String spEncryptionCertificate;
+
   private String signingPrivateKey;
 
   private String signingCertificate;

@@ -36,6 +36,8 @@ public class AppSamlConfigConverter {
     entity.setSloUrl(config.getSloUrl());
     entity.setSpSigningCertificate(config.getSpSigningCertificate());
     entity.setRequireSignedRequests(config.getRequireSignedRequests());
+    entity.setEncryptAssertion(config.getEncryptAssertion());
+    entity.setSpEncryptionCertificate(config.getSpEncryptionCertificate());
     return entity;
   }
 
@@ -57,6 +59,8 @@ public class AppSamlConfigConverter {
     result.setSloUrl(po.getSloUrl());
     result.setSpSigningCertificate(po.getSpSigningCertificate());
     result.setRequireSignedRequests(po.getRequireSignedRequests());
+    result.setEncryptAssertion(po.getEncryptAssertion());
+    result.setSpEncryptionCertificate(po.getSpEncryptionCertificate());
     result.setProtocolEndpoint(getProtocolEndpointDomain(po.getAppCode()));
     return result;
   }

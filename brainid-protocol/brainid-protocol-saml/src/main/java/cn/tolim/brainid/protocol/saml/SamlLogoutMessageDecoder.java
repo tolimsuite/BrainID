@@ -33,7 +33,13 @@ public final class SamlLogoutMessageDecoder {
       throw new SamlAuthenticationException(
           "INVALID_REQUEST", Messages.get("error.protocol.saml.invalid_request"));
     }
-    validateRequestBasics(logoutRequest.getID(), issuer(logoutRequest.getIssuer()), logoutRequest.getIssueInstant(), logoutRequest.getDestination(), config);
+    validateRequestBasics(
+        logoutRequest.getID(),
+        issuer(logoutRequest.getIssuer()),
+        logoutRequest.getIssueInstant(),
+        logoutRequest.getDestination(),
+        SamlEndpointUrls.sloUrl(config.getAppCode()),
+        config);
     this.signatureValidator.validate(request, logoutRequest, config, true);
     if (!this.replayCache.markProcessed(config.getAppId(), "logout:" + logoutRequest.getID())) {
       throw new SamlAuthenticationException(
@@ -55,7 +61,13 @@ public final class SamlLogoutMessageDecoder {
       throw new SamlAuthenticationException(
           "INVALID_REQUEST", Messages.get("error.protocol.saml.invalid_request"));
     }
-    validateRequestBasics(logoutResponse.getID(), issuer(logoutResponse.getIssuer()), logoutResponse.getIssueInstant(), logoutResponse.getDestination(), config);
+    validateRequestBasics(
+        logoutResponse.getID(),
+        issuer(logoutResponse.getIssuer()),
+        logoutResponse.getIssueInstant(),
+        logoutResponse.getDestination(),
+        config.getSloUrl(),
+        config);
     this.signatureValidator.validate(request, logoutResponse, config, false);
     return new SamlLogoutResponse(
         logoutResponse.getID(),
@@ -65,7 +77,12 @@ public final class SamlLogoutMessageDecoder {
   }
 
   private void validateRequestBasics(
-      String id, String issuer, Instant issueInstant, String destination, SamlProtocolConfig config) {
+      String id,
+      String issuer,
+      Instant issueInstant,
+      String destination,
+      String expectedDestination,
+      SamlProtocolConfig config) {
     if (!StringUtils.hasText(id)
         || !StringUtils.hasText(issuer)
         || issueInstant == null
@@ -78,8 +95,9 @@ public final class SamlLogoutMessageDecoder {
       throw new SamlAuthenticationException(
           "REQUEST_EXPIRED", Messages.get("error.protocol.saml.request_expired"));
     }
-    String expectedDestination = SamlEndpointUrls.sloUrl(config.getAppCode());
-    if (StringUtils.hasText(destination) && !expectedDestination.equals(destination)) {
+    if (StringUtils.hasText(destination)
+        && StringUtils.hasText(expectedDestination)
+        && !expectedDestination.equals(destination)) {
       throw new SamlAuthenticationException(
           "INVALID_DESTINATION", Messages.get("error.protocol.saml.invalid_destination"));
     }

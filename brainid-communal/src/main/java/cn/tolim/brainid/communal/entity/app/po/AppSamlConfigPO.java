@@ -58,6 +58,8 @@ public class AppSamlConfigPO extends AppSamlConfigEntity {
     super.setSloUrl(config.getSloUrl());
     super.setSpSigningCertificate(config.getSpSigningCertificate());
     super.setRequireSignedRequests(config.getRequireSignedRequests());
+    super.setEncryptAssertion(config.getEncryptAssertion());
+    super.setSpEncryptionCertificate(config.getSpEncryptionCertificate());
 
     super.setCreateBy(config.getCreateBy());
     super.setCreateTime(config.getCreateTime());

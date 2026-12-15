@@ -62,6 +62,9 @@ public class SamlStandardApplicationServiceImpl extends AbstractSamlApplicationS
     if (StringUtils.isNotBlank(model.getSpSigningCertificate())) {
       CertUtils.loadCertFromString(model.getSpSigningCertificate());
     }
+    if (StringUtils.isNotBlank(model.getSpEncryptionCertificate())) {
+      CertUtils.loadCertFromString(model.getSpEncryptionCertificate());
+    }
 
     Optional<AppEntity> optional = appRepository.findById(appId);
     if (optional.isEmpty()) {
@@ -132,6 +135,7 @@ public class SamlStandardApplicationServiceImpl extends AbstractSamlApplicationS
     configEntity.setAssertionTimeToLive(Duration.ofSeconds(300));
     configEntity.setSignAssertion(true);
     configEntity.setRequireSignedRequests(false);
+    configEntity.setEncryptAssertion(false);
     appSamlConfigRepository.save(configEntity);
     createCertificate(appEntity.getId(), appEntity.getCode(), AppCertUsingType.SAML_SIGNING);
     return String.valueOf(appEntity.getId());
