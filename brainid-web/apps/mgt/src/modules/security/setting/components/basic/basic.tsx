@@ -77,11 +77,13 @@ export const Basic = (): ReactElement => {
             label={t('pages.setting.security.basic.session_maximum')}
           />
           <ProFormDigit
-            min={18000}
-            readonly
+
+            min={300}
+            max={604800}
             width={100}
             label={t('pages.setting.security.basic.session_valid_time')}
             name="sessionValidTime"
+            extra={t('pages.setting.security.basic.session_valid_time.extra')}
             addonWarpStyle={{ flexWrap: 'nowrap' }}
             addonAfter={t('pages.setting.security.basic.session_valid_time.addon_after')}
           />

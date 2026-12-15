@@ -5,7 +5,9 @@ export default {
   'pages.setting.security.basic.session_maximum': '用户并发数',
   'pages.setting.security.basic.session_maximum.extra': '同一用户同时在线数量，-1为不限制。',
   'pages.setting.security.basic.session_valid_time': '会话有效时间',
-  'pages.setting.security.basic.session_valid_time.addon_after': '秒（暂未支持）',
+  'pages.setting.security.basic.session_valid_time.addon_after': '秒',
+  'pages.setting.security.basic.session_valid_time.extra':
+    '用户无操作超过该时间后会话失效，范围 300-604800 秒。',
   'pages.setting.security.basic.remember_me_validtime': '记住我有效时间',
   'pages.setting.security.basic.remember_me_validtime.addon_after': '秒',
   'pages.setting.security.basic.verify_code_valid_time': '验证码有效时间',

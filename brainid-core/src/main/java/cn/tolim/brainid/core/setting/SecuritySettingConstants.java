@@ -14,6 +14,10 @@ public final class SecuritySettingConstants {
   public static final String SECURITY_BASIC_SESSION_VALID_TIME =
       SECURITY_BASIC_PREFIX + "session_valid_time";
 
+  public static final int SECURITY_BASIC_SESSION_VALID_TIME_MIN = 300;
+
+  public static final int SECURITY_BASIC_SESSION_VALID_TIME_MAX = 604800;
+
   public static final String SECURITY_SESSION_MAXIMUM = SECURITY_BASIC_PREFIX + "session_maximum";
 
   public static final String VERIFY_CODE_VALID_TIME =

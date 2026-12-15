@@ -4,6 +4,10 @@ import static cn.tolim.brainid.core.setting.SecuritySettingConstants.SECURITY_BA
 import static cn.tolim.brainid.core.setting.SecuritySettingConstants.SECURITY_DEFENSE_POLICY_CONTENT_SECURITY_POLICY;
 import static cn.tolim.brainid.core.setting.SecuritySettingConstants.SECURITY_DEFENSE_POLICY_KEY;
 import static cn.tolim.brainid.core.setting.SecuritySettingConstants.SECURITY_SESSION_MAXIMUM;
+import static cn.tolim.brainid.core.setting.SecuritySettingConstants.SECURITY_BASIC_SESSION_VALID_TIME;
+import static cn.tolim.brainid.core.setting.SecuritySettingConstants.SECURITY_BASIC_SESSION_VALID_TIME_MAX;
+import static cn.tolim.brainid.core.setting.SecuritySettingConstants.SECURITY_BASIC_SESSION_VALID_TIME_MIN;
+import static cn.tolim.brainid.core.setting.SecuritySettingConstants.SECURITY_BASIC_DEFAULT_SETTINGS;
 import static cn.tolim.brainid.support.constant.BrainIdConstants.DEFAULT_CSRF_COOKIE_NAME;
 import static cn.tolim.brainid.support.constant.BrainIdConstants.DEFAULT_CSRF_HEADER_NAME;
 import static org.springframework.security.web.header.writers.XXssProtectionHeaderWriter.HeaderValue.ENABLED_MODE_BLOCK;
@@ -155,6 +159,23 @@ public class DefaultSecurityConfigurers {
             ? defaultSessionMaximum
             : "0".equals(setting.getValue()) ? defaultSessionMaximum : setting.getValue();
     return Integer.parseInt(sessionMaximum);
+  }
+
+  public static int resolveSessionValidTime(SettingRepository settingRepository) {
+    String defaultSessionValidTime =
+        SECURITY_BASIC_DEFAULT_SETTINGS.get(SECURITY_BASIC_SESSION_VALID_TIME);
+    SettingEntity setting = settingRepository.findByName(SECURITY_BASIC_SESSION_VALID_TIME);
+    String value = Objects.isNull(setting) ? defaultSessionValidTime : setting.getValue();
+    try {
+      int seconds = Integer.parseInt(value);
+      if (seconds < SECURITY_BASIC_SESSION_VALID_TIME_MIN
+          || seconds > SECURITY_BASIC_SESSION_VALID_TIME_MAX) {
+        return Integer.parseInt(defaultSessionValidTime);
+      }
+      return seconds;
+    } catch (NumberFormatException e) {
+      return Integer.parseInt(defaultSessionValidTime);
+    }
   }
 
   public Customizer<ExceptionHandlingConfigurer<HttpSecurity>> withExceptionConfigurerDefaults(
