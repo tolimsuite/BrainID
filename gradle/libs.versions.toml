@@ -40,6 +40,8 @@ salvation2 = "3.0.1"
 passay = "2.0.0"
 bouncycastle = "1.87"
 transmittable-thread-local = "2.14.5"
+opensaml = "5.3.0"
+swedenconnect-opensaml = "2.2.4"
 
 [libraries]
 spring-boot-dependencies = { module = "org.springframework.boot:spring-boot-dependencies", version.ref = "spring-boot" }
@@ -110,6 +112,8 @@ salvation2 = { module = "com.shapesecurity:salvation2", version.ref = "salvation
 passay = { module = "org.passay:passay", version.ref = "passay" }
 bouncycastle-bcprov = { module = "org.bouncycastle:bcprov-jdk18on", version.ref = "bouncycastle" }
 transmittable-thread-local = { module = "com.alibaba:transmittable-thread-local", version.ref = "transmittable-thread-local" }
+opensaml-bom = { module = "org.opensaml:opensaml-bom", version.ref = "opensaml" }
+opensaml-addons = { module = "se.swedenconnect.opensaml:opensaml-addons", version.ref = "swedenconnect-opensaml" }
 junit-jupiter = { module = "org.junit.jupiter:junit-jupiter", version.ref = "junit" }
 junit-platform-launcher = { module = "org.junit.platform:junit-platform-launcher", version.ref = "junit" }
 assertj-core = { module = "org.assertj:assertj-core", version.ref = "assertj" }

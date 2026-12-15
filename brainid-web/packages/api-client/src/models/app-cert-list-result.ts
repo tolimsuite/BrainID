@@ -29,6 +29,7 @@ export interface AppCertListResult {
 export const AppCertListResultUsingTypeEnum = {
     OidcJwk: 'oidc_jwk',
     JwtEncrypt: 'jwt_encrypt',
+    SamlSigning: 'saml_signing',
 } as const;
 
 export type AppCertListResultUsingTypeEnum = typeof AppCertListResultUsingTypeEnum[keyof typeof AppCertListResultUsingTypeEnum];

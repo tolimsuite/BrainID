@@ -73,4 +73,46 @@ public final class ProtocolConstants {
 
     public static final String IDP_JWT_SSO_INITIATOR = JWT_AUTHORIZE_BASE_PATH + "/initiator";
   }
+
+  @Data
+  public static class CasEndpointConstants {
+
+    public static final String CAS_AUTHORIZE_BASE_PATH =
+        AUTHORIZE_PATH + "/cas/" + APP_CODE_VARIABLE;
+
+    public static final String CAS_LOGIN_PATH = CAS_AUTHORIZE_BASE_PATH + "/login";
+
+    public static final String CAS_LOGOUT_PATH = CAS_AUTHORIZE_BASE_PATH + "/logout";
+
+    public static final String CAS_SERVICE_VALIDATE_PATH =
+        CAS_AUTHORIZE_BASE_PATH + "/serviceValidate";
+
+    public static final String CAS_P3_SERVICE_VALIDATE_PATH =
+        CAS_AUTHORIZE_BASE_PATH + "/p3/serviceValidate";
+
+    public static final String CAS_VALIDATE_PATH = CAS_AUTHORIZE_BASE_PATH + "/validate";
+
+    public static final String CAS_PROXY_PATH = CAS_AUTHORIZE_BASE_PATH + "/proxy";
+
+    public static final String CAS_PROXY_VALIDATE_PATH =
+        CAS_AUTHORIZE_BASE_PATH + "/proxyValidate";
+
+    public static final String CAS_P3_PROXY_VALIDATE_PATH =
+        CAS_AUTHORIZE_BASE_PATH + "/p3/proxyValidate";
+  }
+
+  @Data
+  public static class SamlEndpointConstants {
+
+    public static final String SAML_AUTHORIZE_BASE_PATH =
+        AUTHORIZE_PATH + "/saml/" + APP_CODE_VARIABLE;
+
+    public static final String SAML_METADATA_PATH = SAML_AUTHORIZE_BASE_PATH + "/metadata";
+
+    public static final String SAML_SSO_PATH = SAML_AUTHORIZE_BASE_PATH + "/sso";
+
+    public static final String SAML_SLO_PATH = SAML_AUTHORIZE_BASE_PATH + "/slo";
+
+    public static final String SAML_SLO_INIT_PATH = SAML_AUTHORIZE_BASE_PATH + "/slo/init";
+  }
 }

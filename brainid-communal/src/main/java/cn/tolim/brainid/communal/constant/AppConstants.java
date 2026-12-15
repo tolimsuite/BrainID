@@ -22,4 +22,8 @@ public final class AppConstants {
   public static final String FORM_CONFIG_CACHE_NAME = APP_CACHE_NAME_PREFIX + "form";
 
   public static final String JWT_CONFIG_CACHE_NAME = APP_CACHE_NAME_PREFIX + "jwt";
+
+  public static final String CAS_CONFIG_CACHE_NAME = APP_CACHE_NAME_PREFIX + "cas";
+
+  public static final String SAML_CONFIG_CACHE_NAME = APP_CACHE_NAME_PREFIX + "saml";
 }

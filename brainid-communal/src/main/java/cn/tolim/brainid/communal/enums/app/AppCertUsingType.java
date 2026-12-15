@@ -7,7 +7,9 @@ import com.fasterxml.jackson.annotation.JsonValue;
 public enum AppCertUsingType implements BaseEnum {
   OIDC_JWK("oidc_jwk", "OIDC JWK"),
 
-  JWT_ENCRYPT("jwt_encrypt", "JWT encryption");
+  JWT_ENCRYPT("jwt_encrypt", "JWT encryption"),
+
+  SAML_SIGNING("saml_signing", "SAML signing");
 
   @JsonValue private final String code;
 

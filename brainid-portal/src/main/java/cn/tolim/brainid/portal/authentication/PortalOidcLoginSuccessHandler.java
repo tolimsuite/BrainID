@@ -13,12 +13,16 @@ import cn.tolim.brainid.support.security.authentication.AuthenticationProvider;
 import cn.tolim.brainid.support.security.authentication.WebAuthenticationDetails;
 import cn.tolim.brainid.support.security.authentication.WebAuthenticationDetailsSource;
 import cn.tolim.brainid.support.security.oidc.OidcLogoutAttributes;
+import cn.tolim.brainid.support.security.savedredirect.HttpSessionRedirectCache;
+import cn.tolim.brainid.support.security.savedredirect.RedirectCache;
+import cn.tolim.brainid.support.security.savedredirect.SavedRedirect;
 import cn.tolim.brainid.support.security.userdetails.UserDetails;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
 import jakarta.servlet.http.HttpSession;
 import java.io.IOException;
 import java.util.List;
+import java.util.Objects;
 import org.springframework.http.HttpStatus;
 import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
 import org.springframework.security.core.Authentication;
@@ -30,6 +34,9 @@ import org.springframework.security.web.WebAttributes;
 import org.springframework.security.web.authentication.AuthenticationSuccessHandler;
 import org.springframework.security.web.context.HttpSessionSecurityContextRepository;
 import org.springframework.security.web.context.SecurityContextRepository;
+import org.springframework.util.StringUtils;
+import org.springframework.web.util.UriComponentsBuilder;
+import org.springframework.web.util.HtmlUtils;
 
 public class PortalOidcLoginSuccessHandler implements AuthenticationSuccessHandler {
 
@@ -81,7 +88,58 @@ public class PortalOidcLoginSuccessHandler implements AuthenticationSuccessHandl
                 .id(principal.getId())
                 .name(principal.getUsername())
                 .build()));
-    response.sendRedirect("/");
+    resumeAfterLogin(request, response);
+  }
+
+  private void resumeAfterLogin(HttpServletRequest request, HttpServletResponse response)
+      throws IOException {
+    RedirectCache redirectCache = new HttpSessionRedirectCache();
+    SavedRedirect savedRedirect = redirectCache.getRedirect(request, response);
+    redirectCache.removeRedirect(request, response);
+    if (savedRedirect == null
+        || !StringUtils.hasText(savedRedirect.getAction())
+        || !savedRedirect.getAction().startsWith("/")
+        || savedRedirect.getAction().startsWith("//")) {
+      response.sendRedirect("/");
+      return;
+    }
+    if ("POST".equalsIgnoreCase(savedRedirect.getMethod())) {
+      sendPostResume(response, savedRedirect);
+      return;
+    }
+    if (!"GET".equalsIgnoreCase(savedRedirect.getMethod())) {
+      response.sendRedirect("/");
+      return;
+    }
+    UriComponentsBuilder builder = UriComponentsBuilder.fromUriString(savedRedirect.getAction());
+    savedRedirect.getParameters().stream()
+        .filter(parameter -> Objects.nonNull(parameter.getKey()))
+        .forEach(parameter -> builder.queryParam(parameter.getKey(), parameter.getValue()));
+    response.sendRedirect(builder.build().encode().toUriString());
+  }
+
+  private void sendPostResume(HttpServletResponse response, SavedRedirect savedRedirect)
+      throws IOException {
+    StringBuilder html = new StringBuilder();
+    html.append("<!DOCTYPE html><html><head><meta charset=\"UTF-8\"><title>Continue</title></head><body>");
+    html.append("<form id=\"resumeForm\" method=\"post\" action=\"")
+        .append(HtmlUtils.htmlEscape(savedRedirect.getAction()))
+        .append("\">");
+    savedRedirect.getParameters().stream()
+        .filter(parameter -> Objects.nonNull(parameter.getKey()))
+        .forEach(
+            parameter ->
+                html.append("<input type=\"hidden\" name=\"")
+                    .append(HtmlUtils.htmlEscape(parameter.getKey()))
+                    .append("\" value=\"")
+                    .append(
+                        HtmlUtils.htmlEscape(
+                            Objects.toString(parameter.getValue(), ""), "UTF-8"))
+                    .append("\"/>"));
+    html.append("</form><script>document.getElementById('resumeForm').submit();</script></body></html>");
+    response.setCharacterEncoding("UTF-8");
+    response.setContentType("text/html;charset=UTF-8");
+    response.getWriter().write(html.toString());
   }
 
   private void clearAuthenticationException(HttpServletRequest request) {

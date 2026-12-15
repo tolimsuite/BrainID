@@ -149,5 +149,6 @@ export class AppCertificateApi extends BaseAPI {
 export const MgtAppCertGetAppCertListResultUsingTypeEnum = {
     OidcJwk: 'oidc_jwk',
     JwtEncrypt: 'jwt_encrypt',
+    SamlSigning: 'saml_signing',
 } as const;
 export type MgtAppCertGetAppCertListResultUsingTypeEnum = typeof MgtAppCertGetAppCertListResultUsingTypeEnum[keyof typeof MgtAppCertGetAppCertListResultUsingTypeEnum];

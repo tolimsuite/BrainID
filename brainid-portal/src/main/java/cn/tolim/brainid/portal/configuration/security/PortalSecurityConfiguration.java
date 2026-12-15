@@ -1,8 +1,10 @@
 package cn.tolim.brainid.portal.configuration.security;
 
 import static cn.tolim.brainid.communal.constant.ConfigBeanNameConstants.DEFAULT_SECURITY_FILTER_CHAIN;
+import static cn.tolim.brainid.communal.constant.ConfigBeanNameConstants.CAS_PROTOCOL_SECURITY_FILTER_CHAIN;
 import static cn.tolim.brainid.communal.constant.ConfigBeanNameConstants.FORM_PROTOCOL_SECURITY_FILTER_CHAIN;
 import static cn.tolim.brainid.communal.constant.ConfigBeanNameConstants.JWT_PROTOCOL_SECURITY_FILTER_CHAIN;
+import static cn.tolim.brainid.communal.constant.ConfigBeanNameConstants.SAML_PROTOCOL_SECURITY_FILTER_CHAIN;
 import static cn.tolim.brainid.communal.constant.SessionConstants.CURRENT_STATUS;
 import static cn.tolim.brainid.core.security.PublicSecretEndpoint.PUBLIC_SECRET_PATH;
 import static cn.tolim.brainid.support.constant.BrainIdConstants.API_PATH;
@@ -59,7 +61,7 @@ public class PortalSecurityConfiguration extends AbstractSecurityConfiguration
 
   @RefreshScope
   @Bean(name = DEFAULT_SECURITY_FILTER_CHAIN)
-  @DependsOn({FORM_PROTOCOL_SECURITY_FILTER_CHAIN, JWT_PROTOCOL_SECURITY_FILTER_CHAIN})
+  @DependsOn({FORM_PROTOCOL_SECURITY_FILTER_CHAIN, JWT_PROTOCOL_SECURITY_FILTER_CHAIN, CAS_PROTOCOL_SECURITY_FILTER_CHAIN, SAML_PROTOCOL_SECURITY_FILTER_CHAIN})
   public SecurityFilterChain securityFilterChain(HttpSecurity httpSecurity) throws Exception {
     httpSecurity
         .securityMatcher(API_PATH + "/**")

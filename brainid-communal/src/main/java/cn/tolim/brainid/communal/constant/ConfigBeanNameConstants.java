@@ -11,6 +11,8 @@ public final class ConfigBeanNameConstants {
   public static final String FORM_PROTOCOL_SECURITY_FILTER_CHAIN =
       "formProtocolSecurityFilterChain";
   public static final String JWT_PROTOCOL_SECURITY_FILTER_CHAIN = "jwtProtocolSecurityFilterChain";
+  public static final String CAS_PROTOCOL_SECURITY_FILTER_CHAIN = "casProtocolSecurityFilterChain";
+  public static final String SAML_PROTOCOL_SECURITY_FILTER_CHAIN = "samlProtocolSecurityFilterChain";
 
   public static final String DEFAULT_PASSWORD_POLICY_MANAGER = "defaultPasswordPolicyManager";
 
