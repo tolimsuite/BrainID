@@ -89,10 +89,7 @@ public class JwtStandardApplicationServiceImpl extends AbstractJwtApplicationSer
 
   @Override
   public String getDescription() {
-    return "JWT (JSON Web Token) is an open JSON-based standard for securely transmitting claims"
-        + " between applications. BrainID uses asymmetric cryptography: user state is signed"
-        + " with a private key and verified by the application with the public key. It is"
-        + " simple to integrate and suits distributed single sign-on scenarios.";
+    return Messages.get("application.jwt.description");
   }
 
   @Override
