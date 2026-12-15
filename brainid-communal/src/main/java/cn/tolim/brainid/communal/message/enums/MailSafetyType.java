@@ -6,17 +6,14 @@ import com.fasterxml.jackson.annotation.JsonValue;
 import java.io.Serializable;
 
 public enum MailSafetyType implements Serializable {
-  None("none", "None"),
+  None("none"),
 
-  SSL("ssl", "SSL");
+  SSL("ssl");
 
   @JsonValue private final String code;
 
-  private final String desc;
-
-  MailSafetyType(String code, String desc) {
+  MailSafetyType(String code) {
     this.code = code;
-    this.desc = desc;
   }
 
   @EnumConvert
@@ -35,7 +32,7 @@ public enum MailSafetyType implements Serializable {
   }
 
   public String getDesc() {
-    return desc;
+    return Messages.get("display.mail_safety_type." + code);
   }
 
   @Override

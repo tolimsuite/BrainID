@@ -1,29 +1,19 @@
 package cn.tolim.brainid.communal.enums.identitysource;
 
 import cn.tolim.brainid.support.enums.BaseEnum;
+import cn.tolim.brainid.support.i18n.Messages;
 import cn.tolim.brainid.support.web.converter.EnumConvert;
 import com.fasterxml.jackson.annotation.JsonValue;
 
 public enum IdentitySourceProvider implements BaseEnum {
-  DINGTALK(
-      "dingtalk",
-      "DingTalk",
-      "DingTalk is an enterprise collaboration platform built by Alibaba Group."),
+  DINGTALK("dingtalk"),
 
-  FEISHU(
-      "feishu",
-      "Feishu",
-      "Feishu is a collaboration platform developed by ByteDance that integrates messaging,"
-          + " calendars, documents, cloud storage, and workflows.");
+  FEISHU("feishu");
 
   @JsonValue private final String code;
-  private final String name;
-  private final String desc;
 
-  IdentitySourceProvider(String code, String name, String desc) {
+  IdentitySourceProvider(String code) {
     this.code = code;
-    this.name = name;
-    this.desc = desc;
   }
 
   @EnumConvert
@@ -43,11 +33,11 @@ public enum IdentitySourceProvider implements BaseEnum {
   }
 
   public String getName() {
-    return name;
+    return Messages.get("display.identity_source_provider." + code + ".name");
   }
 
   @Override
   public String getDesc() {
-    return desc;
+    return Messages.get("display.identity_source_provider." + code + ".desc");
   }
 }

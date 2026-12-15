@@ -3,7 +3,7 @@ export default {
     '消息服务设置包括邮件服务配置和短信服务配置。邮件服务配置是指将消息发送到指定的电子邮件地址，需要配置SMTP服务器地址、端口号、用户名、密码等信息。短信服务配置是指将消息以短信的形式发送到指定的手机号码，需要配置短信服务提供商的API接口地址、账号、密码等信息。',
   'pages.setting.message.mail': '邮件服务',
   'pages.setting.message.sms': '短信服务',
-  'pages.setting.message.sms_template': '邮件模版',
+  'pages.setting.message.sms_template': '邮件模板',
   'pages.setting.message.mail_provider': '邮件提供商',
   'pages.setting.message.mail_provider.form.content':
     '关闭此功能将无法使用邮件服务，请确认是否关闭。',
@@ -23,6 +23,8 @@ export default {
   'pages.setting.message.mail_provider.provider.customize.port': '端口号',
   'pages.setting.message.mail_provider.provider.customize.port_rule_0.placeholder': '请输入端口号',
   'pages.setting.message.mail_provider.provider.customize.safety_type': '安全验证',
+  'pages.setting.message.mail_provider.provider.customize.safety_type.none': '无',
+  'pages.setting.message.mail_provider.provider.customize.safety_type.ssl': 'SSL',
   'pages.setting.message.mail_provider.provider.aliyun': '阿里云企业邮',
   'pages.setting.message.mail_provider.provider.tencent': '腾讯云企业邮',
   'pages.setting.message.mail_provider.provider.net_ease': '网易企业邮',

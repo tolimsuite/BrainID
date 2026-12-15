@@ -1,27 +1,26 @@
 package cn.tolim.brainid.communal.enums.app;
 
 import cn.tolim.brainid.support.enums.BaseEnum;
+import cn.tolim.brainid.support.i18n.Messages;
 import cn.tolim.brainid.support.web.converter.EnumConvert;
 import com.fasterxml.jackson.annotation.JsonValue;
+import java.util.Locale;
 
 public enum AppProtocol implements BaseEnum {
-  OIDC("OIDC", "OIDC"),
+  OIDC("OIDC"),
 
-  JWT("JWT", "JWT"),
+  JWT("JWT"),
 
-  FORM("FORM", "Form fill"),
+  FORM("FORM"),
 
-  CAS("CAS", "CAS"),
+  CAS("CAS"),
 
-  SAML("SAML", "SAML");
+  SAML("SAML");
 
   @JsonValue private final String code;
 
-  private final String desc;
-
-  AppProtocol(String code, String desc) {
+  AppProtocol(String code) {
     this.code = code;
-    this.desc = desc;
   }
 
   @Override
@@ -31,7 +30,7 @@ public enum AppProtocol implements BaseEnum {
 
   @Override
   public String getDesc() {
-    return desc;
+    return Messages.get("display.app_protocol." + name().toLowerCase(Locale.ROOT));
   }
 
   @EnumConvert

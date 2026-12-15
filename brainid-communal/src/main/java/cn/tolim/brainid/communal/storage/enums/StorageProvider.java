@@ -8,25 +8,22 @@ import com.fasterxml.jackson.annotation.JsonValue;
 import java.io.Serializable;
 
 public enum StorageProvider implements Serializable {
-  ALIYUN_OSS("aliyun_oss", "Alibaba Cloud OSS", AliYunOssStorage.class),
+  ALIYUN_OSS("aliyun_oss", AliYunOssStorage.class),
 
-  TENCENT_COS("tencent_cos", "Tencent Cloud COS", TencentCosStorage.class),
+  TENCENT_COS("tencent_cos", TencentCosStorage.class),
 
-  QINIU_KODO("qiniu_kodo", "Qiniu Kodo", QiNiuKodoStorage.class),
+  QINIU_KODO("qiniu_kodo", QiNiuKodoStorage.class),
 
-  MINIO("minio", "minio", MinIoStorage.class),
+  MINIO("minio", MinIoStorage.class),
 
-  S3("s3", "s3", S3Storage.class);
+  S3("s3", S3Storage.class);
 
   @JsonValue private final String code;
 
-  private final String desc;
-
   private final Class<? extends Storage> storage;
 
-  StorageProvider(String code, String desc, Class<? extends Storage> storage) {
+  StorageProvider(String code, Class<? extends Storage> storage) {
     this.code = code;
-    this.desc = desc;
     this.storage = storage;
   }
 
@@ -35,7 +32,7 @@ public enum StorageProvider implements Serializable {
   }
 
   public String getDesc() {
-    return desc;
+    return Messages.get("display.storage_provider." + code);
   }
 
   public Class<? extends Storage> getStorage() {

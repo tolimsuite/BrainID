@@ -1,21 +1,19 @@
 package cn.tolim.brainid.communal.enums;
 
 import cn.tolim.brainid.support.enums.BaseEnum;
+import cn.tolim.brainid.support.i18n.Messages;
 import cn.tolim.brainid.support.web.converter.EnumConvert;
 import com.fasterxml.jackson.annotation.JsonValue;
 
 public enum MessageCategory implements BaseEnum {
-  CODE("code", "Verification code"),
+  CODE("code"),
 
-  NOTICE("notice", "Notification");
+  NOTICE("notice");
 
   @JsonValue private final String code;
 
-  private final String desc;
-
-  MessageCategory(String code, String desc) {
+  MessageCategory(String code) {
     this.code = code;
-    this.desc = desc;
   }
 
   @Override
@@ -25,7 +23,7 @@ public enum MessageCategory implements BaseEnum {
 
   @Override
   public String getDesc() {
-    return desc;
+    return Messages.get("display.message_category." + code);
   }
 
   @EnumConvert

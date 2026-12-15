@@ -2,9 +2,6 @@ package cn.tolim.brainid.audit.enums;
 
 import cn.tolim.brainid.support.web.converter.EnumConvert;
 import com.fasterxml.jackson.annotation.JsonValue;
-import lombok.Getter;
-
-@Getter
 public enum EventStatus {
   SUCCESS("success", "Success"),
 
@@ -27,5 +24,13 @@ public enum EventStatus {
       }
     }
     return null;
+  }
+
+  public String getCode() {
+    return code;
+  }
+
+  public String getDesc() {
+    return cn.tolim.brainid.support.i18n.Messages.get("display.audit.event_status." + code);
   }
 }

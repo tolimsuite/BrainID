@@ -26,6 +26,8 @@ export default {
   'pages.setting.message.mail_provider.provider.customize.port_rule_0.placeholder':
     'Enter the port',
   'pages.setting.message.mail_provider.provider.customize.safety_type': 'Security',
+  'pages.setting.message.mail_provider.provider.customize.safety_type.none': 'None',
+  'pages.setting.message.mail_provider.provider.customize.safety_type.ssl': 'SSL',
   'pages.setting.message.mail_provider.provider.aliyun': 'Alibaba Cloud Mail',
   'pages.setting.message.mail_provider.provider.tencent': 'Tencent Cloud Mail',
   'pages.setting.message.mail_provider.provider.net_ease': 'NetEase Mail',

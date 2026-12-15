@@ -5,6 +5,7 @@ import static cn.tolim.brainid.support.security.userdetails.UserType.USER;
 import cn.tolim.brainid.audit.endpoint.pojo.AuditListQuery;
 import cn.tolim.brainid.audit.endpoint.pojo.AuditListResult;
 import cn.tolim.brainid.audit.endpoint.pojo.DictResult;
+import cn.tolim.brainid.audit.event.AuditLocalization;
 import cn.tolim.brainid.audit.event.type.EventType;
 import cn.tolim.brainid.audit.search.AuditSearchService;
 import cn.tolim.brainid.audit.service.AuditService;
@@ -44,7 +45,7 @@ public class AuditServiceImpl implements AuditService {
         types.stream().map(EventType::getResource).toList().stream().distinct().toList().stream()
             .map(resource -> {
               DictResult group = new DictResult();
-              group.setName(resource.getName());
+              group.setName(AuditLocalization.resourceName(resource));
               group.setCode(resource.getCode());
               return group;
             })
@@ -60,7 +61,7 @@ public class AuditServiceImpl implements AuditService {
                 .toList()
                 .contains(userType)) {
               DictResult.AuditType type = new DictResult.AuditType();
-              type.setName(auditType.getDesc());
+              type.setName(AuditLocalization.eventTypeName(auditType.getCode()));
               type.setCode(auditType.getCode());
               auditTypes.add(type);
             }

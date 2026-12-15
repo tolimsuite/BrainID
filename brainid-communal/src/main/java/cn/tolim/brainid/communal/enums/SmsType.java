@@ -1,41 +1,38 @@
 package cn.tolim.brainid.communal.enums;
 
 import cn.tolim.brainid.support.enums.BaseEnum;
+import cn.tolim.brainid.support.i18n.Messages;
 import cn.tolim.brainid.support.web.converter.EnumConvert;
 import com.fasterxml.jackson.annotation.JsonValue;
 import lombok.Getter;
 
 public enum SmsType implements BaseEnum {
-  BIND_PHONE("bind_phone", "Bind phone", MessageCategory.CODE),
+  BIND_PHONE("bind_phone", MessageCategory.CODE),
 
-  BIND_PHONE_SUCCESS("bind_phone_success", "Phone bound", MessageCategory.CODE),
+  BIND_PHONE_SUCCESS("bind_phone_success", MessageCategory.CODE),
 
-  UPDATE_PHONE("update_phone", "Update phone", MessageCategory.CODE),
+  UPDATE_PHONE("update_phone", MessageCategory.CODE),
 
-  FORGET_PASSWORD("forget_password", "Forgot password", MessageCategory.CODE),
+  FORGET_PASSWORD("forget_password", MessageCategory.CODE),
 
-  UPDATE_PASSWORD("update_password", "Change password", MessageCategory.CODE),
+  UPDATE_PASSWORD("update_password", MessageCategory.CODE),
 
-  RESET_PASSWORD("reset_password", "Reset password", MessageCategory.NOTICE),
+  RESET_PASSWORD("reset_password", MessageCategory.NOTICE),
 
-  RESET_PASSWORD_SUCCESS("reset_password_success", "Password reset", MessageCategory.NOTICE),
+  RESET_PASSWORD_SUCCESS("reset_password_success", MessageCategory.NOTICE),
 
-  LOGIN("login", "Login verification", MessageCategory.CODE),
+  LOGIN("login", MessageCategory.CODE),
 
-  WELCOME_SMS("welcome_sms", "Welcome SMS", MessageCategory.NOTICE),
+  WELCOME_SMS("welcome_sms", MessageCategory.NOTICE),
 
-  PASSWORD_SOON_EXPIRED_REMIND(
-      "password_soon_expired_remind", "Password expiration reminder", MessageCategory.NOTICE);
+  PASSWORD_SOON_EXPIRED_REMIND("password_soon_expired_remind", MessageCategory.NOTICE);
 
   @JsonValue private final String code;
 
-  private final String desc;
-
   @Getter private final MessageCategory category;
 
-  SmsType(String code, String desc, MessageCategory category) {
+  SmsType(String code, MessageCategory category) {
     this.code = code;
-    this.desc = desc;
     this.category = category;
   }
 
@@ -46,7 +43,7 @@ public enum SmsType implements BaseEnum {
 
   @Override
   public String getDesc() {
-    return desc;
+    return Messages.get("display.sms_type." + code);
   }
 
   @EnumConvert
