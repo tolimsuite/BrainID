@@ -1,27 +1,25 @@
 package cn.tolim.brainid.communal.enums;
 
 import cn.tolim.brainid.support.enums.BaseEnum;
+import cn.tolim.brainid.support.i18n.Messages;
 import cn.tolim.brainid.support.web.converter.EnumConvert;
 import com.fasterxml.jackson.annotation.JsonValue;
 
 public enum UserStatus implements BaseEnum {
-  ENABLED("enabled", "Enabled"),
+  ENABLED("enabled"),
 
-  DISABLED("disabled", "Disabled"),
+  DISABLED("disabled"),
 
-  LOCKED("locked", "Locked"),
+  LOCKED("locked"),
 
-  EXPIRED_LOCKED("expired_locked", "Expired and locked"),
+  EXPIRED_LOCKED("expired_locked"),
 
-  PASSWORD_EXPIRED_LOCKED("password_expired_locked", "Password expired and locked");
+  PASSWORD_EXPIRED_LOCKED("password_expired_locked");
 
   @JsonValue private final String code;
 
-  private final String desc;
-
-  UserStatus(String code, String desc) {
+  UserStatus(String code) {
     this.code = code;
-    this.desc = desc;
   }
 
   @Override
@@ -31,7 +29,7 @@ public enum UserStatus implements BaseEnum {
 
   @Override
   public String getDesc() {
-    return desc;
+    return Messages.get("display.user_status." + code);
   }
 
   @EnumConvert

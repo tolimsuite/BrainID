@@ -12,6 +12,7 @@ import cn.tolim.brainid.mgt.pojo.result.setting.EmailTemplateResult;
 import cn.tolim.brainid.mgt.pojo.save.setting.EmailCustomTemplateSaveParam;
 import java.util.ArrayList;
 import java.util.List;
+import org.springframework.context.i18n.LocaleContextHolder;
 import org.springframework.stereotype.Component;
 
 @Component
@@ -46,7 +47,7 @@ public class MailTemplateConverter {
       cipher.setCode(value.getCode());
       cipher.setName(value.getName());
       cipher.setDescription(value.getDesc());
-      cipher.setContent(htmlUnescape(readEmailContent(value.getContent(Language.EN))));
+      cipher.setContent(htmlUnescape(readEmailContent(value.getContent(currentLanguage()))));
       results.add(cipher);
     }
     for (EmailTemplateListResult result : results) {
@@ -63,11 +64,18 @@ public class MailTemplateConverter {
   public EmailTemplateResult mailTemplateTypeConvertToEmailTemplateDetailResult(
       MailType templateType) {
     EmailTemplateResult result = new EmailTemplateResult();
-    result.setContent(htmlUnescape(readEmailContent(templateType.getContent(Language.EN))));
+    Language language = currentLanguage();
+    result.setContent(htmlUnescape(readEmailContent(templateType.getContent(language))));
     result.setDesc(templateType.getDesc());
-    result.setSender(templateType.getSender(Language.EN));
-    result.setSubject(templateType.getSubject(Language.EN));
+    result.setSender(templateType.getSender(language));
+    result.setSubject(templateType.getSubject(language));
     result.setCustom(false);
     return result;
+  }
+
+  private Language currentLanguage() {
+    return "zh".equalsIgnoreCase(LocaleContextHolder.getLocale().getLanguage())
+        ? Language.ZH
+        : Language.EN;
   }
 }

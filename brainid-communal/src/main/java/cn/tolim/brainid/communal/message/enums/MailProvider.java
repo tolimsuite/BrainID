@@ -6,17 +6,15 @@ import cn.tolim.brainid.support.web.converter.EnumConvert;
 import com.fasterxml.jackson.annotation.JsonValue;
 
 public enum MailProvider implements BaseEnum {
-  CUSTOMIZE("customize", "Custom", null, null, null),
+  CUSTOMIZE("customize", null, null, null),
 
-  TENCENT("tencent", "Tencent Exmail", "smtp.exmail.qq.com", 25, 465),
+  TENCENT("tencent", "smtp.exmail.qq.com", 25, 465),
 
-  ALIYUN("aliyun", "Alibaba Mail", "smtp.mxhichina.com", 25, 465),
+  ALIYUN("aliyun", "smtp.mxhichina.com", 25, 465),
 
-  NETEASE("netease", "NetEase Mail", "smtp.163.com", 25, 465);
+  NETEASE("netease", "smtp.163.com", 25, 465);
 
   @JsonValue private final String code;
-
-  private final String name;
 
   private final String smtpUrl;
 
@@ -24,9 +22,8 @@ public enum MailProvider implements BaseEnum {
 
   private final Integer sslPort;
 
-  MailProvider(String code, String name, String smtpUrl, Integer port, Integer sslPort) {
+  MailProvider(String code, String smtpUrl, Integer port, Integer sslPort) {
     this.code = code;
-    this.name = name;
     this.smtpUrl = smtpUrl;
     this.port = port;
     this.sslPort = sslPort;
@@ -43,7 +40,7 @@ public enum MailProvider implements BaseEnum {
   }
 
   public String getName() {
-    return name;
+    return Messages.get("display.mail_provider." + code);
   }
 
   @EnumConvert

@@ -11,6 +11,7 @@ import cn.tolim.brainid.audit.entity.Target;
 import cn.tolim.brainid.audit.entity.UserAgent;
 import cn.tolim.brainid.audit.enums.EventStatus;
 import cn.tolim.brainid.audit.enums.TargetType;
+import cn.tolim.brainid.audit.event.AuditLocalization;
 import cn.tolim.brainid.audit.event.type.EventType;
 import cn.tolim.brainid.communal.entity.account.UserEntity;
 import cn.tolim.brainid.communal.repository.account.UserRepository;
@@ -67,7 +68,7 @@ public class AuditDataConverter {
     AuditListResult result = new AuditListResult();
     result.setId(document.getId());
     result.setEventStatus(eventStatus);
-    result.setEventType(eventType.getDesc());
+    result.setEventType(AuditLocalization.eventTypeName(eventType.getCode()));
     result.setEventTime(toLocalDateTime(document.getEvent().getTime()));
     result.setUserAgent(toUserAgent(document.getUserAgent()));
     result.setGeoLocation(toGeoLocation(document.getGeoLocation()));

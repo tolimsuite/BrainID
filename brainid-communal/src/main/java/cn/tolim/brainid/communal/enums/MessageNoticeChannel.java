@@ -1,21 +1,19 @@
 package cn.tolim.brainid.communal.enums;
 
 import cn.tolim.brainid.support.enums.BaseEnum;
+import cn.tolim.brainid.support.i18n.Messages;
 import cn.tolim.brainid.support.web.converter.EnumConvert;
 import com.fasterxml.jackson.annotation.JsonValue;
 
 public enum MessageNoticeChannel implements BaseEnum {
-  MAIL("mail", "Email"),
+  MAIL("mail"),
 
-  SMS("sms", "SMS");
+  SMS("sms");
 
   @JsonValue private final String code;
 
-  private final String desc;
-
-  MessageNoticeChannel(String code, String desc) {
+  MessageNoticeChannel(String code) {
     this.code = code;
-    this.desc = desc;
   }
 
   @Override
@@ -25,7 +23,7 @@ public enum MessageNoticeChannel implements BaseEnum {
 
   @Override
   public String getDesc() {
-    return desc;
+    return Messages.get("display.message_channel." + code);
   }
 
   @EnumConvert

@@ -6,19 +6,16 @@ import com.fasterxml.jackson.annotation.JsonValue;
 import java.io.Serializable;
 
 public enum SmsProvider implements Serializable {
-  ALIYUN("aliyun", "Alibaba Cloud"),
+  ALIYUN("aliyun"),
 
-  TENCENT("tencent", "Tencent Cloud"),
+  TENCENT("tencent"),
 
-  QINIU("qiniu", "Qiniu");
+  QINIU("qiniu");
 
   @JsonValue private final String code;
 
-  private final String desc;
-
-  SmsProvider(String code, String desc) {
+  SmsProvider(String code) {
     this.code = code;
-    this.desc = desc;
   }
 
   public String getCode() {
@@ -26,7 +23,7 @@ public enum SmsProvider implements Serializable {
   }
 
   public String getDesc() {
-    return desc;
+    return Messages.get("display.sms_provider." + code);
   }
 
   @EnumConvert

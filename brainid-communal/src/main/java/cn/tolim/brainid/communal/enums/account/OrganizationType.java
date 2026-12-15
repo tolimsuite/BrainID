@@ -1,25 +1,23 @@
 package cn.tolim.brainid.communal.enums.account;
 
 import cn.tolim.brainid.support.enums.BaseEnum;
+import cn.tolim.brainid.support.i18n.Messages;
 import cn.tolim.brainid.support.web.converter.EnumConvert;
 import com.fasterxml.jackson.annotation.JsonValue;
 
 public enum OrganizationType implements BaseEnum {
-  GROUP("group", "Group"),
+  GROUP("group"),
 
-  COMPANY("company", "Company"),
+  COMPANY("company"),
 
-  DEPARTMENT("department", "Department"),
+  DEPARTMENT("department"),
 
-  UNIT("unit", "Unit");
+  UNIT("unit");
 
   @JsonValue private final String code;
 
-  private final String desc;
-
-  OrganizationType(String code, String desc) {
+  OrganizationType(String code) {
     this.code = code;
-    this.desc = desc;
   }
 
   @Override
@@ -29,7 +27,7 @@ public enum OrganizationType implements BaseEnum {
 
   @Override
   public String getDesc() {
-    return desc;
+    return Messages.get("display.organization_type." + code);
   }
 
   @EnumConvert

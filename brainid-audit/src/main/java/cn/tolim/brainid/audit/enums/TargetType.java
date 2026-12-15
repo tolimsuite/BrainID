@@ -4,9 +4,6 @@ import cn.tolim.brainid.support.exception.BadParamsException;
 import cn.tolim.brainid.support.i18n.Messages;
 import cn.tolim.brainid.support.web.converter.EnumConvert;
 import com.fasterxml.jackson.annotation.JsonValue;
-import lombok.Getter;
-
-@Getter
 public enum TargetType {
   USER("user", "User"),
 
@@ -67,5 +64,13 @@ public enum TargetType {
       }
     }
     throw new BadParamsException(Messages.get("error.audit.target_type.invalid"));
+  }
+
+  public String getCode() {
+    return code;
+  }
+
+  public String getDesc() {
+    return Messages.get("display.audit.target_type." + code);
   }
 }

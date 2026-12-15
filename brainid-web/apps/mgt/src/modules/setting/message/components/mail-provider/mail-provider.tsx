@@ -270,8 +270,18 @@ export const MailProvider = ({ visible }: MailProviderProps): ReactElement => {
                         )}
                         rules={[{ required: true }]}
                         options={[
-                          { label: 'None', value: 'none' },
-                          { label: 'SSL', value: 'ssl' }
+                          {
+                            label: t(
+                              'pages.setting.message.mail_provider.provider.customize.safety_type.none'
+                            ),
+                            value: 'none'
+                          },
+                          {
+                            label: t(
+                              'pages.setting.message.mail_provider.provider.customize.safety_type.ssl'
+                            ),
+                            value: 'ssl'
+                          }
                         ]}
                       />
                     </>
