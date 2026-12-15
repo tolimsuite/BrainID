@@ -8,6 +8,7 @@ import static org.mockito.Mockito.when;
 import cn.tolim.brainid.audit.event.AuditEventPublish;
 import cn.tolim.brainid.communal.repository.account.UserRepository;
 import cn.tolim.brainid.portal.service.UserService;
+import cn.tolim.brainid.support.Version;
 import cn.tolim.brainid.support.geo.GeoLocation;
 import cn.tolim.brainid.support.security.authentication.AuthenticationProvider;
 import cn.tolim.brainid.support.security.authentication.WebAuthenticationDetails;
@@ -29,6 +30,8 @@ import org.springframework.security.web.context.HttpSessionSecurityContextReposi
 
 class PortalOidcLoginSuccessHandlerTest {
 
+  private static final String API = "/apis/brainid.tolim.cn/" + Version.getVersion();
+
   @AfterEach
   void cleanup() {
     SecurityContextHolder.clearContext();
@@ -38,7 +41,7 @@ class PortalOidcLoginSuccessHandlerTest {
   void resumesSavedGetRequestAfterLogin() throws Exception {
     PortalOidcLoginSuccessHandler handler = handler();
     MockHttpServletRequest request =
-        new MockHttpServletRequest("GET", "/apis/brainid.tolim.cn/0.1.0-beta.2/authorize/cas/app-code/login");
+        new MockHttpServletRequest("GET", API + "/authorize/cas/app-code/login");
     request.setParameter("service", "https://app.example.com/cas");
     new HttpSessionRedirectCache()
         .saveRedirect(request, new MockHttpServletResponse(), RedirectCache.RedirectType.REQUEST);
@@ -47,7 +50,7 @@ class PortalOidcLoginSuccessHandlerTest {
     handler.onAuthenticationSuccess(request, response, authentication("user-id"));
 
     assertThat(response.getRedirectedUrl())
-        .startsWith("/apis/brainid.tolim.cn/0.1.0-beta.2/authorize/cas/app-code/login")
+        .startsWith(API + "/authorize/cas/app-code/login")
         .contains("service=https://app.example.com/cas");
   }
 
@@ -55,7 +58,7 @@ class PortalOidcLoginSuccessHandlerTest {
   void replaysSavedPostRequestAsAutoSubmitForm() throws Exception {
     PortalOidcLoginSuccessHandler handler = handler();
     MockHttpServletRequest request =
-        new MockHttpServletRequest("POST", "/apis/brainid.tolim.cn/0.1.0-beta.2/authorize/saml/app-code/sso");
+        new MockHttpServletRequest("POST", API + "/authorize/saml/app-code/sso");
     request.setParameter("SAMLRequest", "abc+def");
     request.setParameter("RelayState", "relay-1");
     new HttpSessionRedirectCache()
@@ -66,7 +69,7 @@ class PortalOidcLoginSuccessHandlerTest {
 
     assertThat(response.getContentAsString())
         .contains("method=\"post\"")
-        .contains("action=\"/apis/brainid.tolim.cn/0.1.0-beta.2/authorize/saml/app-code/sso\"")
+        .contains("action=\"" + API + "/authorize/saml/app-code/sso\"")
         .contains("name=\"SAMLRequest\"")
         .contains("value=\"abc+def\"")
         .contains("name=\"RelayState\"")

@@ -4,6 +4,10 @@ All notable changes to BrainID are documented here.
 
 ## [Unreleased]
 
+No changes yet.
+
+## [0.1.0-beta.3] - 2026-12-15
+
 ### New Features
 
 - CAS 2.0/3.0 and SAML 2.0 protocol support for business applications, including CAS login/logout,

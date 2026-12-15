@@ -7,6 +7,7 @@ import cn.tolim.brainid.application.core.context.ApplicationContext;
 import cn.tolim.brainid.application.core.context.ApplicationContextHolder;
 import cn.tolim.brainid.protocol.cas.CasProxyCallback;
 import cn.tolim.brainid.protocol.cas.InMemoryCasTicketService;
+import cn.tolim.brainid.support.Version;
 import static org.mockito.Mockito.mock;
 import cn.tolim.brainid.support.security.userdetails.UserDetails;
 import java.time.Duration;
@@ -22,6 +23,9 @@ import org.springframework.http.HttpMethod;
 
 class CasServiceValidationEndpointFilterTest {
 
+  private static final String API =
+      "/apis/brainid.tolim.cn/" + Version.getVersion() + "/authorize/cas/app-code";
+
   private final InMemoryCasTicketService ticketService = new InMemoryCasTicketService();
   private final CasProtocolConfig config = config();
 
@@ -36,7 +40,7 @@ class CasServiceValidationEndpointFilterTest {
     String ticket = ticketService.issue(config, user(), "https://app.example.com/cas");
     CasServiceValidationEndpointFilter filter = filter();
     MockHttpServletRequest request =
-        new MockHttpServletRequest("GET", "/apis/brainid.tolim.cn/0.1.0-beta.2/authorize/cas/app-code/p3/serviceValidate");
+        new MockHttpServletRequest("GET", API + "/p3/serviceValidate");
     request.setParameter("service", "https://app.example.com/cas");
     request.setParameter("ticket", ticket);
     MockHttpServletResponse response = new MockHttpServletResponse();
@@ -55,7 +59,7 @@ class CasServiceValidationEndpointFilterTest {
     ApplicationContextHolder.setContext(context(config));
     CasServiceValidationEndpointFilter filter = filter();
     MockHttpServletRequest request =
-        new MockHttpServletRequest("GET", "/apis/brainid.tolim.cn/0.1.0-beta.2/authorize/cas/app-code/serviceValidate");
+        new MockHttpServletRequest("GET", API + "/serviceValidate");
     request.setParameter("service", "https://evil.example.com/cas");
     request.setParameter("ticket", "ST-invalid");
     MockHttpServletResponse response = new MockHttpServletResponse();
@@ -71,7 +75,7 @@ class CasServiceValidationEndpointFilterTest {
     ApplicationContextHolder.setContext(context(config));
     CasServiceValidationEndpointFilter filter = filter();
     MockHttpServletRequest request =
-        new MockHttpServletRequest("GET", "/apis/brainid.tolim.cn/0.1.0-beta.2/authorize/cas/app-code/validate");
+        new MockHttpServletRequest("GET", API + "/validate");
     request.setParameter("service", "https://app.example.com/cas");
     request.setParameter("ticket", "ST-invalid");
     MockHttpServletResponse response = new MockHttpServletResponse();
@@ -84,7 +88,7 @@ class CasServiceValidationEndpointFilterTest {
   private CasServiceValidationEndpointFilter filter() {
     return new CasServiceValidationEndpointFilter(
         PathPatternRequestMatcher.pathPattern(
-            HttpMethod.GET, "/apis/brainid.tolim.cn/0.1.0-beta.2/authorize/cas/{appCode}/**"),
+            HttpMethod.GET, API.replace("/app-code", "/{appCode}") + "/**"),
         ticketService,
         mock(CasProxyCallback.class));
   }

@@ -6,6 +6,7 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import cn.tolim.brainid.application.saml.model.SamlProtocolConfig;
 import cn.tolim.brainid.protocol.saml.exception.SamlAuthenticationException;
 import cn.tolim.brainid.support.autoconfiguration.SupportProperties;
+import cn.tolim.brainid.support.Version;
 import cn.tolim.brainid.support.context.ApplicationContextHelp;
 import cn.tolim.brainid.support.security.userdetails.UserDetails;
 import cn.tolim.brainid.support.util.CertUtils;
@@ -30,6 +31,13 @@ import org.springframework.mock.web.MockHttpServletResponse;
 import org.mockito.Mockito;
 
 class SamlSloFlowTest {
+
+  private static final String PORTAL_API =
+      "https://portal.example.com/apis/brainid.tolim.cn/"
+          + Version.getVersion()
+          + "/authorize/saml/app-code";
+  private static final String API_PATH =
+      "/apis/brainid.tolim.cn/" + Version.getVersion() + "/authorize/saml/app-code";
 
   private static RsaUtils.RsaResult spKeys;
   private static String spCertPem;
@@ -72,7 +80,9 @@ class SamlSloFlowTest {
             + " xmlns:saml2=\"urn:oasis:names:tc:SAML:2.0:assertion\" ID=\"_logout1\""
             + " Version=\"2.0\" IssueInstant=\""
             + DateTimeFormatter.ISO_INSTANT.format(Instant.now())
-            + "\" Destination=\"https://portal.example.com/apis/brainid.tolim.cn/0.1.0-beta.2/authorize/saml/app-code/slo\">"
+            + "\" Destination=\""
+            + PORTAL_API
+            + "/slo\">"
             + "<saml2:Issuer>https://sp.example.com</saml2:Issuer>"
             + "<saml2:NameID>alice</saml2:NameID></saml2p:LogoutRequest>";
     String redirect =
@@ -110,7 +120,7 @@ class SamlSloFlowTest {
 
   private MockHttpServletRequest redirectRequest(String redirectUrl) {
     MockHttpServletRequest request =
-        new MockHttpServletRequest("GET", "/apis/brainid.tolim.cn/0.1.0-beta.2/authorize/saml/app-code/slo");
+        new MockHttpServletRequest("GET", API_PATH + "/slo");
     String query = java.net.URI.create(redirectUrl).getRawQuery();
     request.setQueryString(query);
     Map<String, String> params = new HashMap<>();
