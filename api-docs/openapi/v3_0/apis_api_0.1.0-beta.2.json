@@ -2144,7 +2144,8 @@
               "type" : "string",
               "enum" : [
                 "oidc_jwk",
-                "jwt_encrypt"
+                "jwt_encrypt",
+                "saml_signing"
               ]
             }
           }
@@ -10060,7 +10061,8 @@
             "type" : "string",
             "enum" : [
               "oidc_jwk",
-              "jwt_encrypt"
+              "jwt_encrypt",
+              "saml_signing"
             ]
           }
         }
@@ -10166,7 +10168,9 @@
             "enum" : [
               "OIDC",
               "JWT",
-              "FORM"
+              "FORM",
+              "CAS",
+              "SAML"
             ]
           },
           "protocolName" : {
@@ -10301,7 +10305,9 @@
             "enum" : [
               "OIDC",
               "JWT",
-              "FORM"
+              "FORM",
+              "CAS",
+              "SAML"
             ]
           },
           "remark" : {
@@ -10366,7 +10372,9 @@
             "enum" : [
               "OIDC",
               "JWT",
-              "FORM"
+              "FORM",
+              "CAS",
+              "SAML"
             ]
           },
           "type" : {
@@ -11172,7 +11180,9 @@
             "enum" : [
               "OIDC",
               "JWT",
-              "FORM"
+              "FORM",
+              "CAS",
+              "SAML"
             ]
           },
           "template" : {

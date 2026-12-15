@@ -9,7 +9,11 @@ public enum AppProtocol implements BaseEnum {
 
   JWT("JWT", "JWT"),
 
-  FORM("FORM", "Form fill");
+  FORM("FORM", "Form fill"),
+
+  CAS("CAS", "CAS"),
+
+  SAML("SAML", "SAML");
 
   @JsonValue private final String code;
 

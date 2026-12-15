@@ -29,6 +29,10 @@ These instructions apply to the entire repository.
   resolve through `ContextService.getOidcPublicBaseUrl()`.
 - Sessions are not shared between applications. SSO is the auth-service session plus OIDC
   redirects; logout propagates through RP-initiated and OIDC back-channel logout.
+- Business application protocols live in `brainid-protocol`: OIDC is hosted by `brainid-auth`,
+  while Form, JWT, CAS and SAML endpoints are hosted by `brainid-portal` and share its local
+  session. SAML uses OpenSAML 5 with Sweden Connect `opensaml-addons`; OpenSAML 5 resolves
+  from the Shibboleth Maven repository configured in `settings.gradle`.
 - Passwords are hashed with Argon2 (Spring Security `Argon2PasswordEncoder` backed by Bouncy
   Castle, the default in the delegating encoder); legacy bcrypt/pbkdf2 hashes still verify.
 - The auth service rate-limits login and OTP endpoints per client IP with Redis counters

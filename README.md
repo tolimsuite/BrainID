@@ -39,8 +39,8 @@
 BrainID is an enterprise identity and access management platform.
 
 It combines an OpenID Connect provider and login service, an end-user portal, an administration
-console, and a machine-facing Open API. Business applications integrate through OIDC, JWT, or
-form-based protocols, while administrators manage users, organizations, user groups,
+console, and a machine-facing Open API. Business applications integrate through OIDC, JWT,
+CAS, SAML, and form-based protocols, while administrators manage users, organizations, user groups,
 applications, identity sources, sessions, and audit records in one console.
 
 ## Capabilities

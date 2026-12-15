@@ -33,6 +33,8 @@ export const GetAppListResultProtocolEnum = {
     Oidc: 'OIDC',
     Jwt: 'JWT',
     Form: 'FORM',
+    Cas: 'CAS',
+    Saml: 'SAML',
 } as const;
 
 export type GetAppListResultProtocolEnum = typeof GetAppListResultProtocolEnum[keyof typeof GetAppListResultProtocolEnum];

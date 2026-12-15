@@ -6,14 +6,17 @@ dependencyResolutionManagement {
     repositoriesMode = org.gradle.api.initialization.resolve.RepositoriesMode.FAIL_ON_PROJECT_REPOS
     repositories {
         mavenCentral()
+        maven { url = uri("https://build.shibboleth.net/nexus/content/repositories/releases") }
     }
 }
 
 include 'brainid-application:brainid-application-all'
 include 'brainid-application:brainid-application-core'
+include 'brainid-application:brainid-application-cas'
 include 'brainid-application:brainid-application-form'
 include 'brainid-application:brainid-application-jwt'
 include 'brainid-application:brainid-application-oidc'
+include 'brainid-application:brainid-application-saml'
 
 include 'brainid-audit'
 
@@ -40,9 +43,11 @@ include 'brainid-portal'
 
 include 'brainid-protocol:brainid-protocol-all'
 include 'brainid-protocol:brainid-protocol-core'
+include 'brainid-protocol:brainid-protocol-cas'
 include 'brainid-protocol:brainid-protocol-form'
 include 'brainid-protocol:brainid-protocol-jwt'
 include 'brainid-protocol:brainid-protocol-oidc'
+include 'brainid-protocol:brainid-protocol-saml'
 
 include 'brainid-synchronizer'
 include 'brainid-support'
