@@ -6,6 +6,7 @@ import static cn.tolim.brainid.protocol.cas.constant.CasProtocolConstants.TARGET
 import cn.tolim.brainid.application.cas.model.CasProtocolConfig;
 import cn.tolim.brainid.protocol.cas.CasTicket;
 import cn.tolim.brainid.protocol.cas.CasTicketService;
+import cn.tolim.brainid.protocol.cas.CasServiceRegistry;
 import cn.tolim.brainid.support.i18n.Messages;
 import jakarta.servlet.FilterChain;
 import jakarta.servlet.ServletException;
@@ -25,12 +26,18 @@ public final class CasProxyEndpointFilter extends OncePerRequestFilter {
 
   private final RequestMatcher requestMatcher;
   private final CasTicketService ticketService;
+  private final CasServiceRegistry serviceRegistry;
 
-  public CasProxyEndpointFilter(RequestMatcher requestMatcher, CasTicketService ticketService) {
+  public CasProxyEndpointFilter(
+      RequestMatcher requestMatcher,
+      CasTicketService ticketService,
+      CasServiceRegistry serviceRegistry) {
     Assert.notNull(requestMatcher, "requestMatcher must not be null");
     Assert.notNull(ticketService, "ticketService must not be null");
+    Assert.notNull(serviceRegistry, "serviceRegistry must not be null");
     this.requestMatcher = requestMatcher;
     this.ticketService = ticketService;
+    this.serviceRegistry = serviceRegistry;
   }
 
   @Override
@@ -50,7 +57,8 @@ public final class CasProxyEndpointFilter extends OncePerRequestFilter {
       writeFailure(response, "INVALID_REQUEST", Messages.get("error.protocol.cas.invalid_request"));
       return;
     }
-    if (!CasEndpointSupport.isValidTargetService(targetService)) {
+    if (!CasEndpointSupport.isValidTargetService(targetService)
+        || !this.serviceRegistry.isRegisteredService(targetService)) {
       writeFailure(
           response, "INVALID_SERVICE", Messages.get("error.protocol.cas.invalid_service"));
       return;
