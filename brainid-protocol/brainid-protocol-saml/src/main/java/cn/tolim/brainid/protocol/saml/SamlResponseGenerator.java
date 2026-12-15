@@ -34,6 +34,7 @@ import org.opensaml.saml.saml2.core.AuthnContext;
 import org.opensaml.saml.saml2.core.AuthnContextClassRef;
 import org.opensaml.saml.saml2.core.AuthnStatement;
 import org.opensaml.saml.saml2.core.Conditions;
+import org.opensaml.saml.saml2.core.EncryptedAssertion;
 import org.opensaml.saml.saml2.core.Issuer;
 import org.opensaml.saml.saml2.core.NameID;
 import org.opensaml.saml.saml2.core.Response;
@@ -42,14 +43,18 @@ import org.opensaml.saml.saml2.core.StatusCode;
 import org.opensaml.saml.saml2.core.Subject;
 import org.opensaml.saml.saml2.core.SubjectConfirmation;
 import org.opensaml.saml.saml2.core.SubjectConfirmationData;
+import org.opensaml.saml.saml2.encryption.Encrypter;
 import org.opensaml.security.x509.BasicX509Credential;
-import org.opensaml.xmlsec.SignatureSigningConfiguration;
-import org.opensaml.xmlsec.impl.BasicSignatureSigningConfiguration;
+import org.opensaml.xmlsec.SignatureSigningParameters;
+import org.opensaml.xmlsec.encryption.support.DataEncryptionParameters;
+import org.opensaml.xmlsec.encryption.support.EncryptionConstants;
+import org.opensaml.xmlsec.encryption.support.KeyEncryptionParameters;
+import org.opensaml.xmlsec.keyinfo.impl.X509KeyInfoGeneratorFactory;
 import org.opensaml.xmlsec.signature.support.SignatureConstants;
+import org.opensaml.xmlsec.signature.support.SignatureSupport;
 import org.springframework.util.Assert;
 import org.springframework.util.StringUtils;
 import se.swedenconnect.opensaml.saml2.attribute.AttributeBuilder;
-import se.swedenconnect.opensaml.xmlsec.signature.support.SAMLObjectSigner;
 
 public final class SamlResponseGenerator {
 
@@ -155,14 +160,20 @@ public final class SamlResponseGenerator {
       attributeStatement.getAttributes().add(attribute);
     }
     assertion.getAttributeStatements().add(attributeStatement);
-    response.getAssertions().add(assertion);
 
     try {
-      SignatureSigningConfiguration signingConfig = signingConfiguration(credential);
-      if (Boolean.TRUE.equals(config.getSignAssertion())) {
-        SAMLObjectSigner.sign(assertion, credential, signingConfig);
+      SignatureSigningParameters signingParameters = signingParameters(credential);
+      boolean signAssertion = Boolean.TRUE.equals(config.getSignAssertion());
+      if (signAssertion) {
+        SignatureSupport.signObject(assertion, signingParameters);
+      }
+      if (Boolean.TRUE.equals(config.getEncryptAssertion())) {
+        response.getEncryptedAssertions().add(encryptAssertion(assertion, config));
       } else {
-        SAMLObjectSigner.sign(response, credential, signingConfig);
+        response.getAssertions().add(assertion);
+      }
+      if (!signAssertion) {
+        SignatureSupport.signObject(response, signingParameters);
       }
       String xml = SerializeSupport.nodeToString(XMLObjectSupport.marshall(response));
       String encoded = Base64.getEncoder().encodeToString(xml.getBytes(StandardCharsets.UTF_8));
@@ -175,14 +186,40 @@ public final class SamlResponseGenerator {
     }
   }
 
-  private SignatureSigningConfiguration signingConfiguration(BasicX509Credential credential) {
-    BasicSignatureSigningConfiguration configuration = new BasicSignatureSigningConfiguration();
-    configuration.setSignatureAlgorithms(List.of(SignatureConstants.ALGO_ID_SIGNATURE_RSA_SHA256));
-    configuration.setSignatureReferenceDigestMethods(List.of(SignatureConstants.ALGO_ID_DIGEST_SHA256));
-    configuration.setSignatureCanonicalizationAlgorithm(
+  private SignatureSigningParameters signingParameters(BasicX509Credential credential) {
+    SignatureSigningParameters parameters = new SignatureSigningParameters();
+    parameters.setSigningCredential(credential);
+    parameters.setSignatureAlgorithm(SignatureConstants.ALGO_ID_SIGNATURE_RSA_SHA256);
+    parameters.setSignatureReferenceDigestMethod(SignatureConstants.ALGO_ID_DIGEST_SHA256);
+    parameters.setSignatureCanonicalizationAlgorithm(
         SignatureConstants.ALGO_ID_C14N_EXCL_OMIT_COMMENTS);
-    configuration.setSigningCredentials(List.of(credential));
-    return configuration;
+    parameters.setSignatureReferenceCanonicalizationAlgorithm(
+        SignatureConstants.ALGO_ID_C14N_EXCL_OMIT_COMMENTS);
+    X509KeyInfoGeneratorFactory keyInfoFactory = new X509KeyInfoGeneratorFactory();
+    keyInfoFactory.setEmitEntityCertificate(true);
+    parameters.setKeyInfoGenerator(keyInfoFactory.newInstance());
+    return parameters;
+  }
+
+  private EncryptedAssertion encryptAssertion(Assertion assertion, SamlProtocolConfig config)
+      throws Exception {
+    if (!StringUtils.hasText(config.getSpEncryptionCertificate())) {
+      throw new SamlAuthenticationException(
+          "INVALID_CONFIG", Messages.get("error.protocol.saml.invalid_config"));
+    }
+    X509Certificate spCertificate =
+        CertUtils.loadCertFromString(config.getSpEncryptionCertificate());
+    BasicX509Credential spCredential = new BasicX509Credential(spCertificate);
+    DataEncryptionParameters dataParameters = new DataEncryptionParameters();
+    dataParameters.setAlgorithm(EncryptionConstants.ALGO_ID_BLOCKCIPHER_AES256);
+    KeyEncryptionParameters keyParameters = new KeyEncryptionParameters();
+    keyParameters.setEncryptionCredential(spCredential);
+    keyParameters.setAlgorithm(EncryptionConstants.ALGO_ID_KEYTRANSPORT_RSAOAEP);
+    X509KeyInfoGeneratorFactory keyInfoFactory = new X509KeyInfoGeneratorFactory();
+    keyInfoFactory.setEmitEntityCertificate(true);
+    keyParameters.setKeyInfoGenerator(keyInfoFactory.newInstance());
+    Encrypter encrypter = new Encrypter(dataParameters, keyParameters);
+    return encrypter.encrypt(assertion);
   }
 
   private Issuer issuer(String entityId) {

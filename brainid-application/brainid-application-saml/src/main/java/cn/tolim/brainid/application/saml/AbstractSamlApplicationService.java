@@ -58,6 +58,8 @@ public abstract class AbstractSamlApplicationService extends AbstractCertApplica
         .sloUrl(configPo.getSloUrl())
         .spSigningCertificate(configPo.getSpSigningCertificate())
         .requireSignedRequests(configPo.getRequireSignedRequests())
+        .encryptAssertion(configPo.getEncryptAssertion())
+        .spEncryptionCertificate(configPo.getSpEncryptionCertificate())
         .signingPrivateKey(signingCert.getPrivateKey())
         .signingCertificate(signingCert.getCert())
         .configured(configPo.getConfigured())

@@ -239,6 +239,19 @@ export const SamlProtocolConfig = ({ app }: SamlProtocolConfigProps): ReactEleme
               'pages.app.config.detail.protocol_config.saml.sp_signing_certificate.extra'
             )}
           />
+          <ProFormSwitch
+            label={t('pages.app.config.detail.protocol_config.saml.encrypt_assertion')}
+            name="encryptAssertion"
+            extra={t('pages.app.config.detail.protocol_config.saml.encrypt_assertion.extra')}
+          />
+          <ProFormTextArea
+            label={t('pages.app.config.detail.protocol_config.saml.sp_encryption_certificate')}
+            name="spEncryptionCertificate"
+            fieldProps={{ rows: 4, autoComplete: 'off' }}
+            extra={t(
+              'pages.app.config.detail.protocol_config.saml.sp_encryption_certificate.extra'
+            )}
+          />
           <ProFormText
             label={t('pages.app.config.detail.protocol_config.saml.init_login_url')}
             name="initLoginUrl"

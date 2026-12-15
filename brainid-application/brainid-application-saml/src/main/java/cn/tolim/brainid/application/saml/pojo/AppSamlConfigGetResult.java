@@ -43,6 +43,12 @@ public class AppSamlConfigGetResult implements Serializable {
   @Schema(description = "Require signed SAML requests")
   private Boolean requireSignedRequests;
 
+  @Schema(description = "Encrypt assertions")
+  private Boolean encryptAssertion;
+
+  @Schema(description = "Service provider encryption certificate in PEM format")
+  private String spEncryptionCertificate;
+
   @Schema(description = "Protocol endpoints")
   private AppSamlProtocolEndpoint protocolEndpoint;
 }

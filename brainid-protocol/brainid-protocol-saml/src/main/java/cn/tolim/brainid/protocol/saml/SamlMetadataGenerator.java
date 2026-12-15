@@ -52,6 +52,7 @@ public final class SamlMetadataGenerator {
         Arrays.stream(SamlNameIdFormat.values()).map(SamlNameIdFormat::getUri).toArray(String[]::new);
     IDPSSODescriptor descriptor =
         IDPSSODescriptorBuilder.builder()
+            .wantAuthnRequestsSigned(Boolean.TRUE.equals(config.getRequireSignedRequests()))
             .keyDescriptors(keyDescriptor)
             .nameIDFormats(nameIdFormats)
             .singleSignOnServices(redirect, post)

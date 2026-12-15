@@ -20,6 +20,16 @@ import java.util.Base64;
 import java.util.Date;
 import javax.security.auth.x500.X500Principal;
 import javax.xml.parsers.DocumentBuilderFactory;
+import org.opensaml.core.xml.XMLObject;
+import org.opensaml.core.xml.config.XMLObjectProviderRegistrySupport;
+import org.opensaml.core.xml.util.XMLObjectSupport;
+import org.opensaml.saml.saml2.core.Assertion;
+import org.opensaml.saml.saml2.core.EncryptedAssertion;
+import org.opensaml.saml.saml2.core.Response;
+import org.opensaml.saml.saml2.encryption.Decrypter;
+import org.opensaml.saml.saml2.encryption.EncryptedElementTypeEncryptedKeyResolver;
+import org.opensaml.security.x509.BasicX509Credential;
+import org.opensaml.xmlsec.keyinfo.impl.StaticKeyInfoCredentialResolver;
 import org.junit.jupiter.api.Test;
 import org.springframework.context.ApplicationContext;
 import org.mockito.Mockito;
@@ -52,6 +62,11 @@ class SamlResponseGeneratorTest {
     assertThat(
             document
                 .getElementsByTagNameNS("http://www.w3.org/2000/09/xmldsig#", "Signature")
+                .getLength())
+        .isEqualTo(1);
+    assertThat(
+            document
+                .getElementsByTagNameNS("http://www.w3.org/2000/09/xmldsig#", "X509Certificate")
                 .getLength())
         .isEqualTo(1);
     assertThat(document.getElementsByTagNameNS(samlAssertion, "NameID").item(0).getTextContent())
@@ -143,5 +158,53 @@ class SamlResponseGeneratorTest {
     assertThat(document.getElementsByTagNameNS("urn:oasis:names:tc:SAML:2.0:assertion", "NameID").getLength())
         .isEqualTo(1);
     assertThat(response.relayState()).isEqualTo("relay-2");
+ }
+
+  @Test
+  void generatesEncryptedAssertionDecryptableBySp() throws Exception {
+    SupportProperties properties = new SupportProperties();
+    properties.getServer().setPortalPublicBaseUrl("https://portal.example.com");
+    ApplicationContext applicationContext = Mockito.mock(ApplicationContext.class);
+    Mockito.when(applicationContext.getBean(SupportProperties.class)).thenReturn(properties);
+    ApplicationContextHelp.setApplicationContext(applicationContext);
+    RsaUtils.RsaResult spKeys = RsaUtils.getKeys(2048);
+    X500Principal spPrincipal =
+        CertUtils.buildX500Principal("sp", "SP", "Jinan", "Shandong", "CN", "Identity");
+    Date now = new Date();
+    String spCert =
+        CertUtils.getCertificate(
+            spPrincipal,
+            spPrincipal,
+            BigInteger.valueOf(System.currentTimeMillis()),
+            now,
+            new Date(now.getTime() + 86_400_000L),
+            spKeys.getPublicKey(),
+            spKeys.getPrivateKey());
+    SamlProtocolConfig encryptedConfig = config();
+    encryptedConfig.setEncryptAssertion(true);
+    encryptedConfig.setSpEncryptionCertificate(spCert);
+
+    SamlResponse response =
+        new SamlResponseGenerator()
+            .generate(encryptedConfig, user(), request(), "session-id");
+
+    byte[] xml = Base64.getDecoder().decode(response.samlResponseBase64());
+    XMLObject parsed =
+        XMLObjectSupport.unmarshallFromInputStream(
+            XMLObjectProviderRegistrySupport.getParserPool(), new ByteArrayInputStream(xml));
+    Response samlResponse = (Response) parsed;
+    assertThat(samlResponse.getAssertions()).isEmpty();
+    assertThat(samlResponse.getEncryptedAssertions()).hasSize(1);
+    EncryptedAssertion encryptedAssertion = samlResponse.getEncryptedAssertions().get(0);
+    BasicX509Credential spCredential =
+        new BasicX509Credential(CertUtils.loadCertFromString(spCert), spKeys.getPrivateKey());
+    Decrypter decrypter =
+        new Decrypter(
+            null,
+            new StaticKeyInfoCredentialResolver(spCredential),
+            new EncryptedElementTypeEncryptedKeyResolver());
+    Assertion assertion = decrypter.decrypt(encryptedAssertion);
+    assertThat(assertion.getSubject().getNameID().getValue()).isEqualTo("alice");
+    assertThat(assertion.getSignature()).isNotNull();
   }
 }
