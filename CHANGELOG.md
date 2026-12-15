@@ -4,20 +4,59 @@ All notable changes to BrainID are documented here.
 
 ## [Unreleased]
 
-No changes yet.
+### New Features
+
+- CAS 2.0/3.0 and SAML 2.0 protocol support for business applications, including CAS login/logout,
+  service validation, proxy-ticket issuance and validation, SAML metadata, SP-initiated and
+  IdP-initiated SSO, and single logout.
+- CAS proxy ticket support with PGT callbacks, PGT/PT storage in Redis, PGT and ticket TTL
+  configuration, and registration checks for proxy target services.
+- SAML request signing validation, signed assertion and response generation with embedded
+  `KeyInfo`, assertion encryption using RSA-OAEP and AES-256, replay protection, and SP signing
+  and encryption certificate configuration.
+- Management console configuration for CAS and SAML applications, including protocol endpoints,
+  service allowlists, ticket lifetimes, NameID settings, and SP certificates.
+- The session validity period in security basic settings is now editable and enforced for auth,
+  portal, and console sessions; accepted values range from 300 to 604800 seconds.
+
+### Improvements
+
+- Application protocol templates now have localized Chinese and English descriptions, and
+  application descriptions in the admin console follow the current UI language.
+
+### Bug Fixes
+
+- SAML LogoutResponse destination validation now compares against the configured SP SLO URL
+  instead of the IdP SLO endpoint.
+- Portal login now resumes the original GET or POST protocol request after OIDC authentication,
+  including replaying saved POST parameters as an auto-submit form.
+- Audit event groups, event type names, audit target types, mail and SMS template names and
+  descriptions, default mail template content, mail security options, and other backend enum
+  display labels such as application protocols, organization types, and identity sources now
+  follow the current UI language instead of displaying hardcoded English.
+
+### Chores
+
+- Automated interoperability tests use the Apereo CAS client 4.1.1 and OpenSAML-based SP-side
+  flows covering service tickets, proxy tickets, signed AuthnRequests, encrypted assertions, and
+  SLO.
+- Database migrations 1.4.0 through 1.4.2 add CAS/SAML configuration storage and SAML encryption
+  fields.
+- CAS tickets are stored in Redis under hashed keys, consumed once, and protected by ticket TTLs;
+  PGT callbacks are restricted to the allowed service origin, and proxy target services must be
+  registered CAS service URLs.
+- SAML requests are validated with signature algorithm allowlists, XSW-safe signature profile
+  validation, replay caches, and signed LogoutRequest enforcement; assertions and responses can be
+  signed and encrypted with configured SP certificates.
+- SAML metadata advertises `WantAuthnRequestsSigned` when signed requests are required.
+- Changelog entries are grouped into New Features, Improvements, Bug Fixes, and Chores, and
+  GitHub releases render bilingual notes with category anchors and a Full Changelog link.
+ - Feishu release notifications now use a structured card with collapsible panels for each
+   changelog category; the first panel is expanded by default and each panel toggles on click.
 
 ## [0.1.0-beta.2] - 2026-12-14
 
-### Added
-
-- CI now installs Java 25 and rejects drift in both the generated API client and version-bearing
-  workspace files. `npm run version:sync` and `npm run version:check` manage those version
-  metadata files against `VERSIONS`.
-- Regression tests cover OIDC authorization-code exchange and refresh-token rotation, password
-  resets, account ownership boundaries, identity-provider callbacks, Redis lock renewal, audit
-  redaction, and web session recovery.
-
-### Security
+### Bug Fixes
 
 - OIDC authorization-code redemption is serialized across instances, refresh-token values are
   compared in constant time, rotated tokens remove stale correlation keys, and logout and
@@ -30,9 +69,6 @@ No changes yet.
 - The 1Panel compose stack no longer embeds production credentials and requires all seven secret
   environment variables at startup. Credentials that appeared in earlier revisions must be
   rotated before deployment.
-
-### Fixed
-
 - Password reset flows now enforce password policy and password history transactionally and
   consistently clear forced-change state; OTP password resets reject reuse of the current
   password, and account-password changes revoke sessions and their OIDC authorizations.
@@ -54,9 +90,18 @@ No changes yet.
   redirects; deployment scripts derive public URLs with the same port, and the generic compose
   stack publishes the configured HTTPS port.
 
+### Chores
+
+- CI now installs Java 25 and rejects drift in both the generated API client and version-bearing
+  workspace files. `npm run version:sync` and `npm run version:check` manage those version
+  metadata files against `VERSIONS`.
+- Regression tests cover OIDC authorization-code exchange and refresh-token rotation, password
+  resets, account ownership boundaries, identity-provider callbacks, Redis lock renewal, audit
+  redaction, and web session recovery.
+
 ## [0.1.0-beta.1] - 2026-12-14
 
-### Added
+### New Features
 
 - Login and OTP endpoints are rate-limited per client IP with Redis counters, in addition to the
   account lockout and per-recipient OTP throttling. The per-minute limits can be tuned with
@@ -64,10 +109,8 @@ No changes yet.
   `brainid.security.rate-limit-otp-verify`.
 - Passwords are hashed with Argon2 (`{argon2}`); existing bcrypt and pbkdf2 hashes remain
   verifiable.
-- Automated tests cover the Redis-backed OIDC authorization service, the storage endpoints, the
-  pagination validation, password encoding, lock key stability, and the mail template preview.
 
-### Changed
+### Bug Fixes
 
 - Pagination requests are validated at the boundary: the page size is limited to 1-200, sort and
   filter lists are capped, and sort field names must be identifier-shaped.
@@ -76,11 +119,6 @@ No changes yet.
 - Scheduled maintenance tasks guard cross-instance execution with a Redis lock whose key no
   longer depends on the in-memory bean identity; the user-unlock scan only loads users past
   their automatic unlock time.
-- Security configurer defaults and the prefixed Redis serializer are shared from the core and
-  support modules instead of being duplicated per application.
-
-### Fixed
-
 - The portal and console build OIDC redirect URIs from their configured public base URLs, so
   non-default ports survive proxying and token exchange.
 - First-party CORS permits `PUT`, `PATCH`, and `DELETE`, allowing the forced password reset to
@@ -96,14 +134,21 @@ No changes yet.
 - Deprecated `RandomStringUtils` static calls are replaced with the explicit secure instances
   API.
 
+### Chores
+
+- Automated tests cover the Redis-backed OIDC authorization service, the storage endpoints, the
+  pagination validation, password encoding, lock key stability, and the mail template preview.
+- Security configurer defaults and the prefixed Redis serializer are shared from the core and
+  support modules instead of being duplicated per application.
+
 ## [0.1.0-alpha.4] - 2026-12-12
 
-### Added
+### New Features
 
 - Self-contained access tokens and ID tokens now carry a `user_type` claim (`user` or `admin`),
   and the userinfo endpoint exposes it, so relying parties can branch on the account type.
 
-### Changed
+### Improvements
 
 - Creating a system administrator now promotes a selected existing user instead of creating a new
   account; removing the administrator demotes the account back to a user.
@@ -112,13 +157,13 @@ No changes yet.
 
 ## [0.1.0-alpha.3] - 2026-12-12
 
-### Added
+### New Features
 
 - The portal and console check the session status every 25 seconds; when the user signs out in
   another window, the affected application redirects to sign-in within about half a minute
   instead of waiting for the next user action.
 
-### Fixed
+### Bug Fixes
 
 - The bundled nginx no longer forwards `X-Forwarded-Port`; behind an external TLS proxy that
   port was the container-local `8080`, so applications built `redirect_uri` values like
@@ -131,7 +176,7 @@ No changes yet.
 
 ## [0.1.0-alpha.2] - 2026-12-12
 
-### Fixed
+### Bug Fixes
 
 - The bundled nginx now forwards the caller's `X-Forwarded-Proto` header instead of overwriting
   it with the container-local scheme, so applications behind an external TLS proxy derive https
@@ -142,7 +187,7 @@ No changes yet.
 
 Initial public release.
 
-### Added
+### New Features
 
 - `brainid-auth` single sign-on service and OpenID Connect provider: password, email/SMS OTP,
   DingTalk and Feishu sign-in, identity binding, and the login SPA.
@@ -165,7 +210,7 @@ Initial public release.
   unit tests, Playwright E2E smoke pass, and Semgrep/Trivy/gitleaks scans.
 - Release pipeline that publishes the container image to Alibaba Cloud Container Registry.
 
-### Security
+### Chores
 
 - Passwords are submitted AES-GCM-encrypted with a per-session secret; sessions are not shared
   between applications and SSO flows through OIDC redirects only.
