@@ -137,4 +137,58 @@ describe('AppDetailPage', () => {
     expect(await screen.findByText('应用账户')).toBeDefined();
     expect(await screen.findByText('访问授权')).toBeDefined();
   });
+
+  it('renders the CAS protocol configuration for the app', async () => {
+    mocks.getApp.mockResolvedValue({
+      id: 'app-3',
+      name: '旧版系统',
+      protocol: 'cas',
+      template: 'CAS',
+      type: 'standard',
+      enabled: true
+    });
+    mocks.getAppConfig.mockResolvedValue({
+      serviceUrls: ['https://legacy.example.com/cas'],
+      ticketTimeToLive: '60',
+      protocolEndpoint: {
+        idpLoginEndpoint: 'https://portal.example.com/cas/login'
+      }
+    });
+    window.history.replaceState({}, '', '/app/list/detail?id=app-3&type=protocol_config');
+    renderWithProviders(<AppDetail />);
+
+    expect(await screen.findByText('允许的服务地址')).toBeDefined();
+    expect(await screen.findByText('服务票据有效期')).toBeDefined();
+    expect(await screen.findByText('CAS 登录地址')).toBeDefined();
+    expect(screen.queryByText('应用账户')).toBeNull();
+  });
+
+  it('renders the SAML protocol configuration for the app', async () => {
+    mocks.getApp.mockResolvedValue({
+      id: 'app-4',
+      name: 'SaaS 应用',
+      protocol: 'saml',
+      template: 'SAML',
+      type: 'standard',
+      enabled: true
+    });
+    mocks.getAppConfig.mockResolvedValue({
+      spEntityId: 'https://sp.example.com',
+      acsUrl: 'https://sp.example.com/acs',
+      nameIdFormat: 'email',
+      nameIdValueType: 'email',
+      assertionTimeToLive: '300',
+      signAssertion: true,
+      protocolEndpoint: {
+        idpMetadataEndpoint: 'https://portal.example.com/saml/metadata'
+      }
+    });
+    window.history.replaceState({}, '', '/app/list/detail?id=app-4&type=protocol_config');
+    renderWithProviders(<AppDetail />);
+
+    expect(await screen.findByText('SP 实体 ID')).toBeDefined();
+    expect(await screen.findByText('断言消费服务地址')).toBeDefined();
+    expect(await screen.findByText('IdP 元数据地址')).toBeDefined();
+    expect(screen.queryByText('应用账户')).toBeNull();
+  });
 });
