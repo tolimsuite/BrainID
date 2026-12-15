@@ -52,10 +52,7 @@ class SamlResponseGeneratorTest {
     assertThat(response.acsUrl()).isEqualTo("https://sp.example.com/acs");
     assertThat(response.relayState()).isEqualTo("relay-1");
     byte[] xml = Base64.getDecoder().decode(response.samlResponseBase64());
-    DocumentBuilderFactory factory = DocumentBuilderFactory.newInstance();
-    factory.setNamespaceAware(true);
-    Document document =
-        factory.newDocumentBuilder().parse(new ByteArrayInputStream(xml));
+    Document document = parseXml(xml);
     String samlAssertion = "urn:oasis:names:tc:SAML:2.0:assertion";
     assertThat(document.getElementsByTagNameNS(samlAssertion, "Assertion").getLength())
         .isEqualTo(1);
@@ -76,6 +73,13 @@ class SamlResponseGeneratorTest {
     assertThat(document.getElementsByTagNameNS(samlAssertion, "Attribute").getLength())
         .isGreaterThanOrEqualTo(2);
     assertThat(new String(xml, StandardCharsets.UTF_8)).contains("alice@example.com");
+  }
+
+  private Document parseXml(byte[] xml) throws Exception {
+    DocumentBuilderFactory factory = DocumentBuilderFactory.newInstance();
+    factory.setFeature("http://apache.org/xml/features/disallow-doctype-decl", true);
+    factory.setNamespaceAware(true);
+    return factory.newDocumentBuilder().parse(new ByteArrayInputStream(xml));
   }
 
   private SamlProtocolConfig config() throws Exception {
@@ -150,10 +154,7 @@ class SamlResponseGeneratorTest {
         new SamlResponseGenerator().generate(config(), user(), unsolicited, "session-id");
 
     byte[] xml = Base64.getDecoder().decode(response.samlResponseBase64());
-    DocumentBuilderFactory factory = DocumentBuilderFactory.newInstance();
-    factory.setNamespaceAware(true);
-    Document document =
-        factory.newDocumentBuilder().parse(new ByteArrayInputStream(xml));
+    Document document = parseXml(xml);
     assertThat(document.getDocumentElement().getAttribute("InResponseTo")).isEmpty();
     assertThat(document.getElementsByTagNameNS("urn:oasis:names:tc:SAML:2.0:assertion", "NameID").getLength())
         .isEqualTo(1);
