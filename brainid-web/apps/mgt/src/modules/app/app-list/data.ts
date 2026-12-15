@@ -12,5 +12,7 @@ export interface AppList {
 export enum AppProtocolType {
   oidc = 'oidc',
   jwt = 'jwt',
-  form = 'form'
+  form = 'form',
+  cas = 'cas',
+  saml = 'saml'
 }

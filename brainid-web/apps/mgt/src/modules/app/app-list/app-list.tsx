@@ -74,6 +74,14 @@ export const AppListPage = (): ReactElement => {
                 {
                   label: t('pages.app.list.metas.protocol.form'),
                   value: AppProtocolType.form
+                },
+                {
+                  label: t('pages.app.list.metas.protocol.cas'),
+                  value: AppProtocolType.cas
+                },
+                {
+                  label: t('pages.app.list.metas.protocol.saml'),
+                  value: AppProtocolType.saml
                 }
               ]}
             />

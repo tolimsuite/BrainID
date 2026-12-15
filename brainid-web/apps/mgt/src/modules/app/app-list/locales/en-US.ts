@@ -9,6 +9,8 @@ export default {
   'pages.app.list.metas.protocol.oidc': 'OIDC',
   'pages.app.list.metas.protocol.jwt': 'JWT',
   'pages.app.list.metas.protocol.form': 'Form Fill',
+  'pages.app.list.metas.protocol.cas': 'CAS',
+  'pages.app.list.metas.protocol.saml': 'SAML',
   'pages.app.list.actions.disable_app': 'Disable this application?',
   'pages.app.list.actions.disable_app.confirm_content':
     'The application will be unavailable after disabling.',
