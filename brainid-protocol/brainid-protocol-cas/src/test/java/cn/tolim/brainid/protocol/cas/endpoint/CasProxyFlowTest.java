@@ -65,7 +65,9 @@ class CasProxyFlowTest {
     String targetService = "https://target.example.com/app";
     CasProxyEndpointFilter proxyFilter =
         new CasProxyEndpointFilter(
-            PathPatternRequestMatcher.pathPattern(HttpMethod.GET, API + "/proxy"), ticketService);
+            PathPatternRequestMatcher.pathPattern(HttpMethod.GET, API + "/proxy"),
+            ticketService,
+            targetService::equals);
     MockHttpServletRequest proxyRequest =
         new MockHttpServletRequest("GET", API + "/proxy");
     proxyRequest.setParameter("pgt", pgtRef.get());
@@ -124,7 +126,7 @@ class CasProxyFlowTest {
         .clientSecret("client-secret")
         .appCode("app-code")
         .appTemplate("CAS")
-        .serviceUrls(Set.of("https://app.example.com/cas"))
+        .serviceUrls(Set.of("https://app.example.com/cas", "https://target.example.com/app"))
         .ticketTimeToLive(Duration.ofSeconds(60))
         .pgtTimeToLive(Duration.ofSeconds(28800))
         .configured(true)

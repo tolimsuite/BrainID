@@ -29,6 +29,7 @@ dependencies {
     testImplementation libs.junit.jupiter
     testImplementation libs.assertj.core
     testImplementation libs.mockito.core
+    testImplementation libs.cas.client.core
     testCompileOnly libs.jspecify
     testCompileOnly platform(libs.spring.boot.dependencies)
     testCompileOnly libs.lombok

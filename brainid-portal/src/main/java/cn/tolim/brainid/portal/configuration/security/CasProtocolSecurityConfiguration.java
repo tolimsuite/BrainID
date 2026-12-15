@@ -2,6 +2,7 @@ package cn.tolim.brainid.portal.configuration.security;
 
 import static cn.tolim.brainid.communal.constant.ConfigBeanNameConstants.CAS_PROTOCOL_SECURITY_FILTER_CHAIN;
 import static cn.tolim.brainid.communal.constant.ProtocolConstants.CasEndpointConstants.CAS_P3_SERVICE_VALIDATE_PATH;
+import static cn.tolim.brainid.communal.constant.ProtocolConstants.CasEndpointConstants.CAS_LOGOUT_PATH;
 import static cn.tolim.brainid.communal.constant.ProtocolConstants.CasEndpointConstants.CAS_P3_PROXY_VALIDATE_PATH;
 import static cn.tolim.brainid.communal.constant.ProtocolConstants.CasEndpointConstants.CAS_PROXY_PATH;
 import static cn.tolim.brainid.communal.constant.ProtocolConstants.CasEndpointConstants.CAS_PROXY_VALIDATE_PATH;
@@ -10,7 +11,9 @@ import static cn.tolim.brainid.communal.constant.ProtocolConstants.CasEndpointCo
 import static org.springframework.security.config.http.SessionCreationPolicy.NEVER;
 
 import cn.tolim.brainid.communal.repository.setting.SettingRepository;
+import cn.tolim.brainid.communal.repository.app.AppCasConfigRepository;
 import cn.tolim.brainid.protocol.cas.CasOpenApiCustomizer;
+import cn.tolim.brainid.protocol.cas.CasServiceRegistry;
 import cn.tolim.brainid.protocol.cas.CasProxyCallback;
 import cn.tolim.brainid.protocol.cas.CasTicketService;
 import cn.tolim.brainid.protocol.cas.RedisCasTicketService;
@@ -75,7 +78,11 @@ public class CasProtocolSecurityConfiguration extends AbstractSecurityConfigurat
                             CAS_P3_PROXY_VALIDATE_PATH),
                         PathPatternRequestMatcher.pathPattern(
                             org.springframework.http.HttpMethod.POST,
-                            CAS_P3_PROXY_VALIDATE_PATH))
+                            CAS_P3_PROXY_VALIDATE_PATH),
+                        PathPatternRequestMatcher.pathPattern(
+                            org.springframework.http.HttpMethod.GET, CAS_LOGOUT_PATH),
+                        PathPatternRequestMatcher.pathPattern(
+                            org.springframework.http.HttpMethod.POST, CAS_LOGOUT_PATH))
                     .permitAll()
                     .anyRequest()
                     .authenticated())
@@ -99,6 +106,16 @@ public class CasProtocolSecurityConfiguration extends AbstractSecurityConfigurat
   @Bean
   public CasProxyCallback casProxyCallback() {
     return new RestClientCasProxyCallback();
+  }
+
+  @Bean
+  public CasServiceRegistry casServiceRegistry(AppCasConfigRepository appCasConfigRepository) {
+    return serviceUrl ->
+        serviceUrl != null
+            && appCasConfigRepository.findAll().stream()
+                .filter(config -> config.getServiceUrls() != null)
+                .flatMap(config -> config.getServiceUrls().stream())
+                .anyMatch(serviceUrl::equals);
   }
 
   @Bean
