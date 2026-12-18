@@ -38,7 +38,9 @@ import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.json.JsonMapper;
 
 @Tag("api-docs")
-@SpringBootTest(classes = MgtApplication.class)
+@SpringBootTest(
+    classes = MgtApplication.class,
+    properties = "spring.rabbitmq.listener.simple.auto-startup=false")
 @AutoConfigureMockMvc(addFilters = false)
 @Import(ApiDocsGenerationTest.OfflineRepositoryConfiguration.class)
 class ApiDocsGenerationTest {

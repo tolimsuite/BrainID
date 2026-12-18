@@ -13,6 +13,8 @@ import static cn.tolim.brainid.support.constant.BrainIdConstants.DEFAULT_DATE_TI
 import cn.tolim.brainid.communal.enums.Language;
 import cn.tolim.brainid.communal.enums.MailType;
 import cn.tolim.brainid.communal.message.mail.MailProviderConfig;
+import cn.tolim.brainid.rabbitmq.constant.RabbitMqConstants;
+import cn.tolim.brainid.rabbitmq.publisher.BrainIdRabbitMqPublisher;
 import cn.tolim.brainid.support.exception.BrainIdException;
 import cn.tolim.brainid.support.i18n.Messages;
 import java.time.LocalDateTime;
@@ -22,7 +24,6 @@ import java.util.Objects;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.apache.commons.lang3.StringUtils;
-import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.stereotype.Component;
 
 @Component
@@ -30,7 +31,7 @@ import org.springframework.stereotype.Component;
 @RequiredArgsConstructor
 public class MailMsgEventPublish {
 
-  private final ApplicationEventPublisher applicationEventPublisher;
+  private final BrainIdRabbitMqPublisher publisher;
 
   public void publishVerifyCode(String receiver, MailType type, String verifyCode) {
     publishVerifyCode(receiver, type, verifyCode, null);
@@ -64,7 +65,8 @@ public class MailMsgEventPublish {
     parameter.put(
         CLIENT_DESCRIPTION, "BrainID enterprise identity and access management platform.");
     parameter.put(USER_EMAIL, receiver);
-    applicationEventPublisher.publishEvent(
+    publisher.publish(
+        RabbitMqConstants.MAIL_SEND_ROUTING_KEY,
         new MailMsgEvent(type, receiver, parameter, resolvedLanguage));
   }
 

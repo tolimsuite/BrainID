@@ -1,6 +1,5 @@
 package cn.tolim.brainid.core.message.mail;
 
-import static cn.tolim.brainid.communal.constant.ConfigBeanNameConstants.MAIL_TASK_EXECUTOR;
 import static cn.tolim.brainid.support.constant.BrainIdConstants.COLON;
 import static org.apache.commons.codec.CharEncoding.UTF_8;
 import static org.springframework.web.util.HtmlUtils.htmlUnescape;
@@ -14,7 +13,9 @@ import cn.tolim.brainid.communal.message.mail.SendMailRequest;
 import cn.tolim.brainid.communal.repository.message.MailSendRecordRepository;
 import cn.tolim.brainid.core.message.MsgVariable;
 import cn.tolim.brainid.core.setting.MessageSettingConstants;
+import cn.tolim.brainid.rabbitmq.constant.RabbitMqConstants;
 import cn.tolim.brainid.support.i18n.Messages;
+import cn.tolim.brainid.support.util.JsonUtils;
 import freemarker.cache.StringTemplateLoader;
 import freemarker.cache.TemplateLoader;
 import freemarker.template.Configuration;
@@ -24,17 +25,14 @@ import java.io.StringWriter;
 import java.time.LocalDateTime;
 import java.util.Map;
 import java.util.Objects;
-import org.jspecify.annotations.NonNull;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
-import org.springframework.context.ApplicationListener;
+import org.springframework.amqp.rabbit.annotation.RabbitListener;
 import org.springframework.data.redis.core.RedisTemplate;
-import org.springframework.scheduling.annotation.Async;
 import org.springframework.stereotype.Component;
 
-@Async(MAIL_TASK_EXECUTOR)
 @Component
-public class MailMsgEventListener implements ApplicationListener<MailMsgEvent> {
+public class MailMsgEventListener {
 
   private final Logger logger = LoggerFactory.getLogger(MailMsgEventListener.class);
 
@@ -57,8 +55,9 @@ public class MailMsgEventListener implements ApplicationListener<MailMsgEvent> {
     this.freeMarkerConfiguration.setClassForTemplateLoading(getClass(), "/mail/content");
   }
 
-  @Override
-  public void onApplicationEvent(@NonNull MailMsgEvent event) {
+  @RabbitListener(queues = RabbitMqConstants.MAIL_SEND_QUEUE)
+  public void onMessage(String payload) {
+    MailMsgEvent event = JsonUtils.readValue(payload, MailMsgEvent.class);
     try {
       deliver(event);
     } finally {
@@ -67,15 +66,15 @@ public class MailMsgEventListener implements ApplicationListener<MailMsgEvent> {
   }
 
   private void deliver(MailMsgEvent event) {
-    MailType type = event.getType();
-    Language language = event.getLanguage() == null ? Language.ZH : event.getLanguage();
+    MailType type = event.type();
+    Language language = event.language() == null ? Language.ZH : event.language();
     String content = null;
     String subject = type.getSubject(language);
     String sender = type.getSender(language);
     boolean success = false;
     try {
       content = htmlUnescape(MailUtils.readEmailContent(type.getContent(language)));
-      Map<String, Object> parameter = event.getParameter();
+      Map<String, Object> parameter = event.parameter();
       MailTemplateEntity templateEntity =
           (MailTemplateEntity)
               redisTemplate
@@ -104,13 +103,13 @@ public class MailMsgEventListener implements ApplicationListener<MailMsgEvent> {
       SendMailRequest request =
           new SendMailRequest()
               .setSender(sender)
-              .setReceiver(event.getReceiver())
+              .setReceiver(event.receiver())
               .setSubject(subjectWriter.toString())
               .setBody(contentWriter.toString());
       mailProviderSend.sendMailHtml(request);
       success = true;
     } catch (Exception e) {
-      logger.error(Messages.get("log.core.mail.send_failed", type, event.getReceiver()), e);
+      logger.error(Messages.get("log.core.mail.send_failed", type, event.receiver()), e);
     } finally {
       MailSendRecordEntity record = new MailSendRecordEntity();
       record
@@ -119,7 +118,7 @@ public class MailMsgEventListener implements ApplicationListener<MailMsgEvent> {
           .setContent(content)
           .setProvider(mailProviderSend.getProvider())
           .setType(type)
-          .setReceiver(event.getReceiver())
+          .setReceiver(event.receiver())
           .setSendTime(LocalDateTime.now())
           .setSuccess(success);
       mailSendRecordRepository.save(record);

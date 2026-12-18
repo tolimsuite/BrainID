@@ -7,6 +7,8 @@ import static cn.tolim.brainid.core.message.MsgVariable.VERIFY_CODE;
 
 import cn.tolim.brainid.communal.entity.setting.config.SmsConfig;
 import cn.tolim.brainid.communal.enums.SmsType;
+import cn.tolim.brainid.rabbitmq.constant.RabbitMqConstants;
+import cn.tolim.brainid.rabbitmq.publisher.BrainIdRabbitMqPublisher;
 import cn.tolim.brainid.support.exception.BrainIdException;
 import cn.tolim.brainid.support.i18n.Messages;
 import cn.tolim.brainid.support.util.JsonUtils;
@@ -16,7 +18,6 @@ import java.util.Optional;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.apache.commons.lang3.StringUtils;
-import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.stereotype.Component;
 import org.springframework.util.CollectionUtils;
 
@@ -33,7 +34,7 @@ public class SmsMsgEventPublish {
 
   public static final String USERNAME = "username";
 
-  private final ApplicationEventPublisher applicationEventPublisher;
+  private final BrainIdRabbitMqPublisher publisher;
 
   public void publishVerifyCode(String phone, SmsType type, String code) {
     LinkedHashMap<String, String> parameter = new LinkedHashMap<>(16);
@@ -66,6 +67,6 @@ public class SmsMsgEventPublish {
                     Messages.get("error.core.sms.template_not_configured", type.getDesc())));
     parameter.put(TEMPLATE_CODE, templateConfig.getCode());
     parameter.put(CONTENT, JsonUtils.writeValueAsString(parameter));
-    applicationEventPublisher.publishEvent(new SmsMsgEvent(type, parameter));
+    publisher.publish(RabbitMqConstants.SMS_SEND_ROUTING_KEY, new SmsMsgEvent(type, parameter));
   }
 }

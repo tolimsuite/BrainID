@@ -21,6 +21,4 @@ public final class ConfigBeanNameConstants {
   public static final String SMS_PROVIDER_SEND = "smsProviderSend";
 
   public static final String MAIL_PROVIDER_SEND = "mailProviderSend";
-
-  public static final String MAIL_TASK_EXECUTOR = "mailTaskExecutor";
 }
