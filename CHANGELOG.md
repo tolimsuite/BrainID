@@ -6,6 +6,25 @@ All notable changes to BrainID are documented here.
 
 No changes yet.
 
+## [0.1.1-ga] - 2026-12-18
+
+### Bug Fixes
+
+- Register the authentication Jackson module for OIDC authorization records, fixing
+  deserialization of authorizations containing identity-provider authentication information,
+  the resulting token-endpoint 500 errors, and the portal login callback 401.
+- Fix back-channel logout behind a 1Panel HTTP-only reverse proxy where the internal logout
+  request was downgraded to HTTP; the HTTP nginx template now preserves the externally
+  terminated HTTPS protocol, and Portal and MGT use their configured public base URLs for
+  the logout loopback, so single logout no longer requires a second attempt.
+- Feishu identity-source synchronization now prefers the enterprise email
+  (`enterprise_email`) and falls back to `email` when no enterprise email is available.
+
+### Chores
+
+- Added regression tests for OIDC authorization principal serialization and Feishu email
+  preference.
+
 ## [0.1.0-ga] - 2026-12-18
 
 ### New Features
