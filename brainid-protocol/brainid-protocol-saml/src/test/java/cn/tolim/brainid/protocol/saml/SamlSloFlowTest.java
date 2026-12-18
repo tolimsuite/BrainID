@@ -6,7 +6,7 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import cn.tolim.brainid.application.saml.model.SamlProtocolConfig;
 import cn.tolim.brainid.protocol.saml.exception.SamlAuthenticationException;
 import cn.tolim.brainid.support.autoconfiguration.SupportProperties;
-import cn.tolim.brainid.support.Version;
+import cn.tolim.brainid.support.constant.BrainIdConstants;
 import cn.tolim.brainid.support.context.ApplicationContextHelp;
 import cn.tolim.brainid.support.security.userdetails.UserDetails;
 import cn.tolim.brainid.support.util.CertUtils;
@@ -33,11 +33,9 @@ import org.mockito.Mockito;
 class SamlSloFlowTest {
 
   private static final String PORTAL_API =
-      "https://portal.example.com/apis/brainid.tolim.cn/"
-          + Version.getVersion()
-          + "/authorize/saml/app-code";
+      "https://portal.example.com" + BrainIdConstants.API_PATH + "/authorize/saml/app-code";
   private static final String API_PATH =
-      "/apis/brainid.tolim.cn/" + Version.getVersion() + "/authorize/saml/app-code";
+      BrainIdConstants.API_PATH + "/authorize/saml/app-code";
 
   private static RsaUtils.RsaResult spKeys;
   private static String spCertPem;

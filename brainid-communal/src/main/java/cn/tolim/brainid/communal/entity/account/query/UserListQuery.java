@@ -20,6 +20,9 @@ public class UserListQuery implements Serializable {
   @Parameter(description = "Full name")
   private String fullName;
 
+  @Parameter(description = "Username, full name, email or phone keyword")
+  private String keyword;
+
   @Parameter(description = "Email")
   private String email;
 
@@ -37,4 +40,7 @@ public class UserListQuery implements Serializable {
 
   @Parameter(description = "Data origin")
   private String dataOrigin;
+
+  @Parameter(description = "Include administrator accounts")
+  private Boolean includeAdministrator;
 }

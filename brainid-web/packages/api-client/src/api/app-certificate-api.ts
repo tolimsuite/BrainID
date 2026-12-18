@@ -39,7 +39,7 @@ export const AppCertificateApiAxiosParamCreator = function (configuration?: Conf
         mgtAppCertGetAppCertListResult: async (appId: string, usingType?: MgtAppCertGetAppCertListResultUsingTypeEnum, options: RawAxiosRequestConfig = {}): Promise<RequestArgs> => {
             // verify required parameter 'appId' is not null or undefined
             assertParamExists('mgtAppCertGetAppCertListResult', 'appId', appId)
-            const localVarPath = `/apis/brainid.tolim.cn/0.1.0-beta.3/app/cert/list`;
+            const localVarPath = `/apis/brainid.tolim.cn/v1/app/cert/list`;
             // use dummy base URL string because the URL constructor only accepts absolute URLs.
             const localVarUrlObj = new URL(localVarPath, DUMMY_BASE_URL);
             let baseOptions;

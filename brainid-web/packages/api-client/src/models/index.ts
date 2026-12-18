@@ -222,6 +222,7 @@ export * from './user-group-update-param';
 export * from './user-idp-bind-list-result';
 export * from './user-list-result';
 export * from './user-login-audit-list-result';
+export * from './user-merge-param';
 export * from './user-result';
 export * from './user-update-param';
 export * from './weak-password-lib-list-result';

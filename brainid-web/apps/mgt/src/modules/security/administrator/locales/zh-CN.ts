@@ -21,7 +21,7 @@ export default {
   'pages.setting.administrator.table.columns.option.reset_password': '重置密码',
   'pages.setting.administrator.add_administrator': '添加管理员',
   'pages.setting.administrator.modal.from.user': '选择用户',
-  'pages.setting.administrator.modal.from.user.placeholder': '搜索用户名并选择用户',
+  'pages.setting.administrator.modal.from.user.placeholder': '搜索用户名、姓名、手机号或邮箱',
   'pages.setting.administrator.modal.from.user.rule.0.message': '请选择用户',
   'pages.setting.administrator.edit_administrator': '修改管理员',
   'pages.setting.administrator.modal.base_info_form': '基本信息',

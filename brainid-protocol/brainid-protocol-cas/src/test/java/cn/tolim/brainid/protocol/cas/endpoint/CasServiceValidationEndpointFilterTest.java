@@ -7,7 +7,7 @@ import cn.tolim.brainid.application.core.context.ApplicationContext;
 import cn.tolim.brainid.application.core.context.ApplicationContextHolder;
 import cn.tolim.brainid.protocol.cas.CasProxyCallback;
 import cn.tolim.brainid.protocol.cas.InMemoryCasTicketService;
-import cn.tolim.brainid.support.Version;
+import cn.tolim.brainid.support.constant.BrainIdConstants;
 import static org.mockito.Mockito.mock;
 import cn.tolim.brainid.support.security.userdetails.UserDetails;
 import java.time.Duration;
@@ -24,7 +24,7 @@ import org.springframework.http.HttpMethod;
 class CasServiceValidationEndpointFilterTest {
 
   private static final String API =
-      "/apis/brainid.tolim.cn/" + Version.getVersion() + "/authorize/cas/app-code";
+      BrainIdConstants.API_PATH + "/authorize/cas/app-code";
 
   private final InMemoryCasTicketService ticketService = new InMemoryCasTicketService();
   private final CasProtocolConfig config = config();

@@ -185,7 +185,7 @@ public class DingtalkOAuth2AuthenticationFilter
 
   public static String getLoginUrl(String providerId) {
     String url =
-        ContextService.getPortalPublicBaseUrl()
+        ContextService.getAuthPublicBaseUrl()
             + DINGTALK_OAUTH.getLoginPathPrefix()
             + "/"
             + providerId;

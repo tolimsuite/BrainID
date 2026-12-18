@@ -80,7 +80,8 @@ class FeiShuLoginAuthenticationFilterTest {
         OAuth2AuthorizationRequest.authorizationCode()
             .clientId("app-id")
             .authorizationUri("https://passport.feishu.cn/suite/passport/oauth/authorize")
-            .redirectUri("https://portal.example.com/login")
+            .redirectUri(
+                "https://sso.example.com" + FEISHU_OAUTH.getLoginPathPrefix() + "/feishu")
             .state("saved-state")
             .build();
     new HttpSessionOAuth2AuthorizationRequestRepository()

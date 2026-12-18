@@ -79,7 +79,8 @@ class DingtalkOAuth2AuthenticationFilterTest {
         OAuth2AuthorizationRequest.authorizationCode()
             .clientId("app-key")
             .authorizationUri("https://login.dingtalk.com/oauth2/auth")
-            .redirectUri("https://portal.example.com/login")
+            .redirectUri(
+                "https://sso.example.com" + DINGTALK_OAUTH.getLoginPathPrefix() + "/dingtalk")
             .state("saved-state")
             .build();
     new HttpSessionOAuth2AuthorizationRequestRepository()

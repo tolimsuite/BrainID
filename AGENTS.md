@@ -70,6 +70,8 @@ These instructions apply to the entire repository.
 
 ## API Documentation
 
+- The public API prefix is fixed at `/apis/brainid.tolim.cn/v1`; it is independent of `VERSIONS`.
+  The OpenAPI document filename still derives from the application version.
 - Generate an application fragment: `./gradlew :brainid-portal:generateOpenApiDocs`,
   `./gradlew :brainid-mgt:generateOpenApiDocs`, `./gradlew :brainid-open-api:generateOpenApiDocs`,
   or `./gradlew :brainid-auth:generateOpenApiDocs`.

@@ -38,6 +38,16 @@ export default {
   'pages.account.user_list.user.columns.option.delete_content': '删除后将无法恢复，请谨慎操作！',
   'pages.account.user_list.user.columns.option.move_user_organization': '移动组织',
   'pages.account.user_list.user.columns.option.reset_password': '重置密码',
+  'pages.account.user_list.user.columns.option.merge': '合并账号',
+  'pages.account.user_list.user.merge.title': '合并账号',
+  'pages.account.user_list.user.merge.source': '来源账号（合并后删除）',
+  'pages.account.user_list.user.merge.target': '合并到',
+  'pages.account.user_list.user.merge.target.placeholder':
+    '搜索用户名、姓名、手机号或邮箱',
+  'pages.account.user_list.user.merge.target.required': '请选择目标账号',
+  'pages.account.user_list.user.merge.warning': '合并后来源账号将被删除，且不可恢复',
+  'pages.account.user_list.user.merge.warning_detail':
+    '来源账号的身份绑定、组织、用户组、应用权限及账号、密码历史将迁移到目标账号；目标账号已有资料优先，来源账号仅在目标缺失时补全。',
   'pages.account.user_list.user.batch_delete_title': '确定要批量删除选中用户吗？',
   'pages.account.user_list.user.batch_delete_content': '删除后将无法恢复，请谨慎操作！',
   'pages.account.user_list.user.toolbar.tooltip.title':

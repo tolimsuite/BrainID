@@ -52,7 +52,7 @@ export const IdentityProviderApiAxiosParamCreator = function (configuration?: Co
         mgtIdentityProviderCreateIdentityProvider: async (identityProviderCreateParam: IdentityProviderCreateParam, options: RawAxiosRequestConfig = {}): Promise<RequestArgs> => {
             // verify required parameter 'identityProviderCreateParam' is not null or undefined
             assertParamExists('mgtIdentityProviderCreateIdentityProvider', 'identityProviderCreateParam', identityProviderCreateParam)
-            const localVarPath = `/apis/brainid.tolim.cn/0.1.0-beta.3/authn/idp/create`;
+            const localVarPath = `/apis/brainid.tolim.cn/v1/authn/idp/create`;
             // use dummy base URL string because the URL constructor only accepts absolute URLs.
             const localVarUrlObj = new URL(localVarPath, DUMMY_BASE_URL);
             let baseOptions;
@@ -87,7 +87,7 @@ export const IdentityProviderApiAxiosParamCreator = function (configuration?: Co
         mgtIdentityProviderDeleteIdentityProvider: async (id: string, options: RawAxiosRequestConfig = {}): Promise<RequestArgs> => {
             // verify required parameter 'id' is not null or undefined
             assertParamExists('mgtIdentityProviderDeleteIdentityProvider', 'id', id)
-            const localVarPath = `/apis/brainid.tolim.cn/0.1.0-beta.3/authn/idp/delete/{id}`
+            const localVarPath = `/apis/brainid.tolim.cn/v1/authn/idp/delete/{id}`
                 .replace('{id}', encodeURIComponent(String(id)));
             // use dummy base URL string because the URL constructor only accepts absolute URLs.
             const localVarUrlObj = new URL(localVarPath, DUMMY_BASE_URL);
@@ -121,7 +121,7 @@ export const IdentityProviderApiAxiosParamCreator = function (configuration?: Co
         mgtIdentityProviderDisableIdentityProvider: async (id: string, options: RawAxiosRequestConfig = {}): Promise<RequestArgs> => {
             // verify required parameter 'id' is not null or undefined
             assertParamExists('mgtIdentityProviderDisableIdentityProvider', 'id', id)
-            const localVarPath = `/apis/brainid.tolim.cn/0.1.0-beta.3/authn/idp/disable/{id}`
+            const localVarPath = `/apis/brainid.tolim.cn/v1/authn/idp/disable/{id}`
                 .replace('{id}', encodeURIComponent(String(id)));
             // use dummy base URL string because the URL constructor only accepts absolute URLs.
             const localVarUrlObj = new URL(localVarPath, DUMMY_BASE_URL);
@@ -155,7 +155,7 @@ export const IdentityProviderApiAxiosParamCreator = function (configuration?: Co
         mgtIdentityProviderEnableIdentityProvider: async (id: string, options: RawAxiosRequestConfig = {}): Promise<RequestArgs> => {
             // verify required parameter 'id' is not null or undefined
             assertParamExists('mgtIdentityProviderEnableIdentityProvider', 'id', id)
-            const localVarPath = `/apis/brainid.tolim.cn/0.1.0-beta.3/authn/idp/enable/{id}`
+            const localVarPath = `/apis/brainid.tolim.cn/v1/authn/idp/enable/{id}`
                 .replace('{id}', encodeURIComponent(String(id)));
             // use dummy base URL string because the URL constructor only accepts absolute URLs.
             const localVarUrlObj = new URL(localVarPath, DUMMY_BASE_URL);
@@ -189,7 +189,7 @@ export const IdentityProviderApiAxiosParamCreator = function (configuration?: Co
         mgtIdentityProviderGetIdentityProvider: async (id: string, options: RawAxiosRequestConfig = {}): Promise<RequestArgs> => {
             // verify required parameter 'id' is not null or undefined
             assertParamExists('mgtIdentityProviderGetIdentityProvider', 'id', id)
-            const localVarPath = `/apis/brainid.tolim.cn/0.1.0-beta.3/authn/idp/get/{id}`
+            const localVarPath = `/apis/brainid.tolim.cn/v1/authn/idp/get/{id}`
                 .replace('{id}', encodeURIComponent(String(id)));
             // use dummy base URL string because the URL constructor only accepts absolute URLs.
             const localVarUrlObj = new URL(localVarPath, DUMMY_BASE_URL);
@@ -228,7 +228,7 @@ export const IdentityProviderApiAxiosParamCreator = function (configuration?: Co
         mgtIdentityProviderGetIdentityProviderList: async (category: string, current?: number, pageSize?: number, sorts?: Array<Sort>, filters?: Array<Filter>, name?: string, options: RawAxiosRequestConfig = {}): Promise<RequestArgs> => {
             // verify required parameter 'category' is not null or undefined
             assertParamExists('mgtIdentityProviderGetIdentityProviderList', 'category', category)
-            const localVarPath = `/apis/brainid.tolim.cn/0.1.0-beta.3/authn/idp/list`;
+            const localVarPath = `/apis/brainid.tolim.cn/v1/authn/idp/list`;
             // use dummy base URL string because the URL constructor only accepts absolute URLs.
             const localVarUrlObj = new URL(localVarPath, DUMMY_BASE_URL);
             let baseOptions;
@@ -285,7 +285,7 @@ export const IdentityProviderApiAxiosParamCreator = function (configuration?: Co
         mgtIdentityProviderUpdateIdentityProvider: async (idpUpdateParam: IdpUpdateParam, options: RawAxiosRequestConfig = {}): Promise<RequestArgs> => {
             // verify required parameter 'idpUpdateParam' is not null or undefined
             assertParamExists('mgtIdentityProviderUpdateIdentityProvider', 'idpUpdateParam', idpUpdateParam)
-            const localVarPath = `/apis/brainid.tolim.cn/0.1.0-beta.3/authn/idp/update`;
+            const localVarPath = `/apis/brainid.tolim.cn/v1/authn/idp/update`;
             // use dummy base URL string because the URL constructor only accepts absolute URLs.
             const localVarUrlObj = new URL(localVarPath, DUMMY_BASE_URL);
             let baseOptions;

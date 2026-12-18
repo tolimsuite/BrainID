@@ -34,6 +34,8 @@ public enum EventType {
 
   DELETE_USER(AccountEventType.DELETE_USER),
 
+  MERGE_USER(AccountEventType.MERGE_USER),
+
   ENABLE_USER(AccountEventType.ENABLE_USER),
 
   DISABLE_USER(AccountEventType.DISABLE_USER),

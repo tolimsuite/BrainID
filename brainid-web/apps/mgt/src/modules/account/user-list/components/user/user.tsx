@@ -22,11 +22,13 @@ import { useRef, useState } from 'react';
 import type { ReactElement } from 'react';
 
 import CreateUser from '../create-user';
+import MergeUser from '../merge-user';
 import UpdateUser from '../update-user';
 import {
   disableUser,
   enableUser,
   getUserList,
+  mergeUser,
   removeBatchUser,
   removeUser,
   unlockUser
@@ -53,6 +55,8 @@ export const User = ({ organization }: UserListProps): ReactElement => {
   const [createUserVisible, setCreateUserVisible] = useState(false);
   const [updateUserVisible, setUpdateUserVisible] = useState(false);
   const [resetPasswordVisible, setResetPasswordVisible] = useState(false);
+  const [mergeVisible, setMergeVisible] = useState(false);
+  const [mergeSource, setMergeSource] = useState<UserListResult>();
 
   const onDetailClick = (userId: string): void => {
     history.push(`/account/user/detail?id=${userId}&type=user_info`);
@@ -265,6 +269,10 @@ export const User = ({ organization }: UserListProps): ReactElement => {
                 setId(row.id);
                 setResetPasswordVisible(true);
               }
+              if (key === 'merge') {
+                setMergeSource(row);
+                setMergeVisible(true);
+              }
             }}
             menus={[
               {
@@ -299,6 +307,10 @@ export const User = ({ organization }: UserListProps): ReactElement => {
               {
                 key: 'reset-password',
                 name: t('pages.account.user_list.user.columns.option.reset_password')
+              },
+              {
+                key: 'merge',
+                name: t('pages.account.user_list.user.columns.option.merge')
               }
             ]}
           />
@@ -478,6 +490,22 @@ export const User = ({ organization }: UserListProps): ReactElement => {
           }}
         />
       )}
+      <MergeUser
+        open={mergeVisible}
+        user={mergeSource}
+        onCancel={() => {
+          setMergeVisible(false);
+        }}
+        onFinish={async (targetUserId) => {
+          const { success } = await mergeUser(mergeSource?.id ?? '', targetUserId);
+          if (success) {
+            message.success(t('app.operation_success'));
+            setMergeVisible(false);
+            actionRef.current?.reload();
+          }
+          return success;
+        }}
+      />
     </>
   );
 };

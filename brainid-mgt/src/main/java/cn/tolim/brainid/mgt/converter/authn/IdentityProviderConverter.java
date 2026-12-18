@@ -119,7 +119,7 @@ public class IdentityProviderConverter {
     result.setName(entity.getName());
     result.setRemark(entity.getRemark());
     result.setRedirectUri(
-        ContextService.getPortalPublicBaseUrl()
+        ContextService.getAuthPublicBaseUrl()
             + IdentityProviderType.getIdentityProviderType(entity.getType()).getLoginPathPrefix()
             + "/"
             + entity.getCode());

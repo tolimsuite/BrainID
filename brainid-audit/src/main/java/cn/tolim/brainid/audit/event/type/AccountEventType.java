@@ -20,6 +20,10 @@ public class AccountEventType {
       new Type(
           "brainid:event:account:delete_user", "Delete user", ORG_ACCOUNT_RESOURCE, List.of(ADMIN));
 
+  public static Type MERGE_USER =
+      new Type(
+          "brainid:event:account:merge_user", "Merge user", ORG_ACCOUNT_RESOURCE, List.of(ADMIN));
+
   public static Type DISABLE_USER =
       new Type(
           "brainid:event:account:disabled_user",

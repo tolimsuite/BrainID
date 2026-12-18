@@ -45,7 +45,7 @@ public class UserRepositoryCustomizedImpl implements UserRepositoryCustomized {
                     usr,LISTAGG(organization_.displayPath,','))
             """);
     String countSql = getUserListHql(" COUNT(DISTINCT usr.id) ");
-    StringBuilder whereSql = new StringBuilder();
+    StringBuilder whereSql = new StringBuilder(" WHERE 1 = 1");
     Map<String, Object> args = new HashMap<>();
 
     if (StringUtils.isNotBlank(query.getOrganizationId())) {
@@ -69,6 +69,13 @@ public class UserRepositoryCustomizedImpl implements UserRepositoryCustomized {
       args.put("fullName", "%" + query.getFullName() + "%");
     }
 
+    if (StringUtils.isNoneBlank(query.getKeyword())) {
+      whereSql.append(
+          " AND (usr.username LIKE :keyword OR usr.fullName LIKE :keyword"
+              + " OR usr.phone LIKE :keyword OR usr.email LIKE :keyword)");
+      args.put("keyword", "%" + query.getKeyword() + "%");
+    }
+
     if (StringUtils.isNoneBlank(query.getPhone())) {
       whereSql.append(" AND usr.phone = :phone");
       args.put("phone", query.getPhone());
@@ -89,8 +96,10 @@ public class UserRepositoryCustomizedImpl implements UserRepositoryCustomized {
       args.put("dataOrigin", query.getDataOrigin());
     }
 
-    whereSql.append(" AND usr.userType <> :excludedUserType");
-    args.put("excludedUserType", UserType.ADMIN);
+    if (!Boolean.TRUE.equals(query.getIncludeAdministrator())) {
+      whereSql.append(" AND usr.userType <> :excludedUserType");
+      args.put("excludedUserType", UserType.ADMIN);
+    }
 
     TypedQuery<UserPO> listQuery =
         buildUserListQuery(listSql + whereSql + " GROUP BY usr.id ", args, pageable);
@@ -140,8 +149,8 @@ public class UserRepositoryCustomizedImpl implements UserRepositoryCustomized {
         %s
     FROM
         UserEntity usr
-        INNER JOIN OrganizationMemberEntity om ON usr.id = om.userId
-        INNER JOIN OrganizationEntity organization_ ON organization_.id = om.orgId
+        LEFT JOIN OrganizationMemberEntity om ON usr.id = om.userId
+        LEFT JOIN OrganizationEntity organization_ ON organization_.id = om.orgId
     """
         .formatted(columns);
   }

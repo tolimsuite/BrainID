@@ -9,6 +9,7 @@ import type {
 } from '@brainid/api-client';
 
 import type { ParamCheckType } from '@/constant';
+import { searchUsers } from '@/utils/user-search';
 
 import type { AdministratorListQuery } from './data';
 
@@ -42,12 +43,7 @@ export interface CandidateUserOption {
 }
 
 export async function searchCandidateUsers(keyword?: string): Promise<CandidateUserOption[]> {
-  const { data } = await apiClient.userManagement.mgtUserGetUserList({
-    current: 1,
-    pageSize: 20,
-    username: keyword
-  });
-  const list = data.success && data.result?.list ? data.result.list : [];
+  const list = await searchUsers({ keyword });
   return list
     .map((user) => ({
       value: user.id ?? '',

@@ -4,6 +4,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 
 import cn.tolim.brainid.application.saml.model.SamlProtocolConfig;
 import cn.tolim.brainid.support.autoconfiguration.SupportProperties;
+import cn.tolim.brainid.support.constant.BrainIdConstants;
 import cn.tolim.brainid.support.context.ApplicationContextHelp;
 import cn.tolim.brainid.support.util.CertUtils;
 import cn.tolim.brainid.support.util.RsaUtils;
@@ -35,9 +36,9 @@ class SamlMetadataGeneratorTest {
             .parse(new ByteArrayInputStream(metadata.getBytes(StandardCharsets.UTF_8)));
 
     assertThat(document.getDocumentElement().getAttribute("entityID"))
-        .isEqualTo("https://portal.example.com/apis/brainid.tolim.cn/" + cn.tolim.brainid.support.Version.VERSION + "/authorize/saml/app-code");
+        .isEqualTo("https://portal.example.com" + BrainIdConstants.API_PATH + "/authorize/saml/app-code");
     assertThat(metadata)
-        .contains("https://portal.example.com/apis/brainid.tolim.cn/" + cn.tolim.brainid.support.Version.VERSION + "/authorize/saml/app-code/sso")
+        .contains("https://portal.example.com" + BrainIdConstants.API_PATH + "/authorize/saml/app-code/sso")
         .contains("<ds:X509Certificate>")
         .contains("urn:oasis:names:tc:SAML:2.0:bindings:HTTP-Redirect")
         .contains("urn:oasis:names:tc:SAML:2.0:bindings:HTTP-POST")

@@ -38,6 +38,9 @@ public interface AppAccessPolicyRepository
   Optional<AppAccessPolicyEntity> findByAppIdAndSubjectIdAndSubjectType(
       String appId, String subjectId, AppPolicySubjectType subjectType);
 
+  List<AppAccessPolicyEntity> findAllBySubjectIdAndSubjectType(
+      String subjectId, AppPolicySubjectType subjectType);
+
   @Transactional(rollbackFor = Exception.class)
   @Modifying
   @Query(value = "UPDATE AppAccessPolicyEntity SET enabled = :enabled WHERE id = :id")

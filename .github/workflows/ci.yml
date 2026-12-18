@@ -173,7 +173,7 @@ jobs:
           nohup java -jar "brainid-auth/build/libs/brainid-auth-${VERSION}.jar" > auth.log 2>&1 &
       - name: Wait for the auth service
         run: |
-          timeout 240 bash -c 'until curl -fsS "http://localhost:1990/apis/brainid.tolim.cn/${VERSION}/session/current_status" >/dev/null; do sleep 2; done' \
+          timeout 240 bash -c 'until curl -fsS "http://localhost:1990/apis/brainid.tolim.cn/v1/session/current_status" >/dev/null; do sleep 2; done' \
             || { tail -n 80 auth.log; exit 1; }
       - name: Start the console
         run: |
@@ -181,14 +181,14 @@ jobs:
             -jar "brainid-mgt/build/libs/brainid-mgt-${VERSION}.jar" > mgt.log 2>&1 &
       - name: Wait for the console
         run: |
-          timeout 240 bash -c 'until curl -fsS "http://localhost:1898/apis/brainid.tolim.cn/${VERSION}/session/current_status" >/dev/null; do sleep 2; done' \
+          timeout 240 bash -c 'until curl -fsS "http://localhost:1898/apis/brainid.tolim.cn/v1/session/current_status" >/dev/null; do sleep 2; done' \
             || { tail -n 80 mgt.log; exit 1; }
       - name: Start the portal
         run: |
           nohup java -jar "brainid-portal/build/libs/brainid-portal-${VERSION}.jar" > portal.log 2>&1 &
       - name: Wait for the portal
         run: |
-          timeout 240 bash -c 'until curl -fsS "http://localhost:1989/apis/brainid.tolim.cn/${VERSION}/session/current_status" >/dev/null; do sleep 2; done' \
+          timeout 240 bash -c 'until curl -fsS "http://localhost:1989/apis/brainid.tolim.cn/v1/session/current_status" >/dev/null; do sleep 2; done' \
             || { tail -n 80 portal.log; exit 1; }
       - name: Run the Playwright smoke suite
         working-directory: brainid-web

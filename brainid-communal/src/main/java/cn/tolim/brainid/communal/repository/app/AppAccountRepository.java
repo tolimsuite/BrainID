@@ -36,6 +36,8 @@ public interface AppAccountRepository
   @Cacheable(key = "#p0+':'+#p1", unless = "#result == null || #result.isEmpty()")
   List<AppAccountEntity> findByAppIdAndUserId(String appId, String userId);
 
+  List<AppAccountEntity> findAllByUserId(String userId);
+
   Optional<AppAccountEntity> findByIdAndUserId(String id, String userId);
 
   Optional<AppAccountEntity> findByIdAndAppId(String id, String appId);

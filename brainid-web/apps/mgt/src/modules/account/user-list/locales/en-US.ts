@@ -43,6 +43,17 @@ export default {
     'Deletion cannot be undone. Please proceed with caution!',
   'pages.account.user_list.user.columns.option.move_user_organization': 'Move Organization',
   'pages.account.user_list.user.columns.option.reset_password': 'Reset Password',
+  'pages.account.user_list.user.columns.option.merge': 'Merge Account',
+  'pages.account.user_list.user.merge.title': 'Merge Account',
+  'pages.account.user_list.user.merge.source': 'Source account (deleted after merge)',
+  'pages.account.user_list.user.merge.target': 'Merge into',
+  'pages.account.user_list.user.merge.target.placeholder':
+    'Search by username, name, phone or email',
+  'pages.account.user_list.user.merge.target.required': 'Please select a target account',
+  'pages.account.user_list.user.merge.warning':
+    'The source account will be deleted after merging and cannot be restored',
+  'pages.account.user_list.user.merge.warning_detail':
+    'The source account’s identity bindings, organizations, user groups, app permissions, app accounts and password history will move to the target account. Existing target data takes precedence; source details fill gaps only.',
   'pages.account.user_list.user.batch_delete_title': 'Delete the selected users?',
   'pages.account.user_list.user.batch_delete_content':
     'Deletion cannot be undone. Please proceed with caution!',

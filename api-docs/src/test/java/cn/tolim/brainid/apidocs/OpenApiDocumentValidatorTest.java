@@ -15,7 +15,7 @@ class OpenApiDocumentValidatorTest {
   private static final String VERSION =
       Objects.requireNonNull(
           System.getProperty("brainid.app.version"), "brainid.app.version is not set");
-  private static final String PREFIX = "/apis/brainid.tolim.cn/" + VERSION;
+  private static final String PREFIX = "/apis/brainid.tolim.cn/v1";
 
   private final OpenApiDocumentValidator validator =
       new OpenApiDocumentValidator(JsonMapper.builder().build());

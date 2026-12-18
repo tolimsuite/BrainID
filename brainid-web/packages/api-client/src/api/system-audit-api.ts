@@ -43,7 +43,7 @@ export const SystemAuditApiAxiosParamCreator = function (configuration?: Configu
         auditAuditGetAuditDict: async (userType: string, options: RawAxiosRequestConfig = {}): Promise<RequestArgs> => {
             // verify required parameter 'userType' is not null or undefined
             assertParamExists('auditAuditGetAuditDict', 'userType', userType)
-            const localVarPath = `/apis/brainid.tolim.cn/0.1.0-beta.3/audit/types/{user_type}`
+            const localVarPath = `/apis/brainid.tolim.cn/v1/audit/types/{user_type}`
                 .replace('{user_type}', encodeURIComponent(String(userType)));
             // use dummy base URL string because the URL constructor only accepts absolute URLs.
             const localVarUrlObj = new URL(localVarPath, DUMMY_BASE_URL);
@@ -85,7 +85,7 @@ export const SystemAuditApiAxiosParamCreator = function (configuration?: Configu
         auditAuditGetAuditList: async (userType: string, username?: string, eventType?: Array<AuditAuditGetAuditListEventTypeEnum>, eventStatus?: AuditAuditGetAuditListEventStatusEnum, startEventTime?: string, endEventTime?: string, current?: number, pageSize?: number, sorts?: Array<Sort>, filters?: Array<Filter>, options: RawAxiosRequestConfig = {}): Promise<RequestArgs> => {
             // verify required parameter 'userType' is not null or undefined
             assertParamExists('auditAuditGetAuditList', 'userType', userType)
-            const localVarPath = `/apis/brainid.tolim.cn/0.1.0-beta.3/audit/list`;
+            const localVarPath = `/apis/brainid.tolim.cn/v1/audit/list`;
             // use dummy base URL string because the URL constructor only accepts absolute URLs.
             const localVarUrlObj = new URL(localVarPath, DUMMY_BASE_URL);
             let baseOptions;
@@ -324,6 +324,7 @@ export const AuditAuditGetAuditListEventTypeEnum = {
     BrainidEventAccountCreateUser: 'brainid:event:account:create_user',
     BrainidEventAccountUpdateUser: 'brainid:event:account:update_user',
     BrainidEventAccountDeleteUser: 'brainid:event:account:delete_user',
+    BrainidEventAccountMergeUser: 'brainid:event:account:merge_user',
     BrainidEventAccountEnabledUser: 'brainid:event:account:enabled_user',
     BrainidEventAccountDisabledUser: 'brainid:event:account:disabled_user',
     BrainidEventAccountUserResign: 'brainid:event:account:user_resign',
