@@ -18,6 +18,7 @@ dependencies {
     api libs.spring.boot.starter.security
     api libs.springdoc.openapi.starter.webmvc.ui
     implementation libs.spring.boot.starter.mail
+    compileOnly libs.angus.mail
 
     api libs.jackson.databind
     api libs.slf4j.api
@@ -50,6 +51,7 @@ dependencies {
     testImplementation libs.junit.jupiter
     testImplementation libs.assertj.core
     testImplementation libs.mockito.core
+    testCompileOnly libs.angus.mail
     testCompileOnly libs.jspecify
     testCompileOnly platform(libs.spring.boot.dependencies)
     testCompileOnly libs.lombok
