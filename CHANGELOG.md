@@ -4,7 +4,34 @@ All notable changes to BrainID are documented here.
 
 ## [Unreleased]
 
-No changes yet.
+### New Features
+
+- Mail and SMS service settings now let administrators choose the language (Chinese or
+  English) used for outgoing messages; legacy mail configuration defaults to Chinese.
+
+### Bug Fixes
+
+- Retry transient SMTP failures and move mail delivery to a dedicated single-worker executor
+  with pacing so batches no longer fail with an SMTP 451 response.
+- Persist Portal and MGT OIDC session mappings in Redis and keep ID token logout hints for the
+  maximum configurable browser-session lifetime, so RP-initiated and back-channel logout still
+  terminate app sessions after service restarts.
+- Terminate the auth SSO session when an administrator forces a user offline or when a Portal
+  user changes their password, and clear the Portal/MGT local sessions as part of logout.
+- Restore the real client IP through nginx forwarded headers and use it consistently for audit
+  logs, login geolocation, session records, and authentication rate limiting instead of the
+  Docker gateway address.
+- Remove the static nginx CSP override and apply the storage-configured CSP to HTML pages as
+  well as API responses, so configured object-storage avatars are allowed.
+- Add the missing verification-code translations to the Portal password-change dialog.
+- Clarify the missing SMS template error with the administration path and reject template
+  entries without a code.
+
+### Chores
+
+- Regenerate the OpenAPI contract and TypeScript client for the mail language fields, and add
+  regression coverage for mail retries, OIDC logout session persistence, forwarded client IP
+  handling, CSP headers, message language settings, and Portal OTP translations.
 
 ## [0.1.2-ga] - 2026-12-18
 
