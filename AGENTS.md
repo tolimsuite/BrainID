@@ -60,13 +60,13 @@ These instructions apply to the entire repository.
 - Release: changing the version in `VERSIONS` on `main`, pushing a matching `v<version>`
   tag, or running `.github/workflows/release.yml` manually triggers the release workflow, which
   builds and tests the backend, builds the container image, pushes `<version>` and `latest` to
-  `crpi-phd3cqbfis9wt0gb.cn-hongkong.personal.cr.aliyuncs.com/tolim/brainid` using the
-  `ACR_USERNAME`/`ACR_PASSWORD` repository secrets, and creates the `v<version>` GitHub release
+  `ccr.ccs.tencentyun.com/tolim/brainid` using the
+  `CCR_USERNAME`/`CCR_PASSWORD` repository secrets, and creates the `v<version>` GitHub release
   with bilingual notes generated from `CHANGELOG.zh.md` and `CHANGELOG.md`. Keep both files in
   sync when releasing and group entries under `新增功能` / `New Features`, `体验优化` /
   `Improvements`, `问题修复` / `Bug Fixes`, and `其他变更` / `Chores`.
-  GitHub Actions is the only image publishing path: never push `release-v*` tags, which match the
-  ACR built-in build rule and would trigger a redundant ACR-side build.
+  GitHub Actions is the only image publishing path: never push `release-v*` tags, which could
+  trigger a redundant registry-side build.
 
 ## API Documentation
 
@@ -188,8 +188,9 @@ These instructions apply to the entire repository.
 - The deployment image bundles the auth, portal, management, and Open API bootJars (with the
   built SPAs) and nginx in one container supervised by supervisord. The bootJars are extracted with the Spring Boot
   `tools` jarmode and the four applications share a single dependency library directory, so the
-  image carries one copy of the third-party jars instead of four. Releases publish it as
-  `crpi-phd3cqbfis9wt0gb.cn-hongkong.personal.cr.aliyuncs.com/tolim/brainid:<version>`; build a
+  image carries one copy of the third-party jars instead of four. Releases publish multi-arch
+  images (`linux/amd64` and `linux/arm64`) as
+  `ccr.ccs.tencentyun.com/tolim/brainid:<version>`; build a
   local image with `docker build -t "brainid:$(cat VERSIONS)" .` when needed.
 - The container runs as the unprivileged user `brainid` (UID/GID 10001) and nginx listens on
   `8080`/`8443`; the 1Panel compose file publishes `8080` as host `18080` behind the
@@ -200,7 +201,7 @@ These instructions apply to the entire repository.
   readable by UID 10001 (for example `chown 10001:10001 deploy/certs/privkey.pem`).
 - Run the application with `docker compose -f deploy/docker-compose.yml up -d` after logging in
   to the registry with
-  `docker login crpi-phd3cqbfis9wt0gb.cn-hongkong.personal.cr.aliyuncs.com`. That generic compose
+  `docker login ccr.ccs.tencentyun.com`. That generic compose
   file runs only the application container and expects external middleware: PostgreSQL
   (`jdbc:postgresql://host.docker.internal:5432/brainid`), Redis, and Elasticsearch defaults
   resolve to `host.docker.internal`, so the shipped defaults work when the middleware runs on

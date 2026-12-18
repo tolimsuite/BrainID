@@ -97,10 +97,10 @@ Elasticsearch 索引审计事件。部署镜像由 supervisord 托管四个 boot
 
 环境要求：Docker 与 Compose，以及可访问的 PostgreSQL、Redis、Elasticsearch。
 
-镜像发布在阿里云容器镜像服务上，拉取前先登录一次。
+镜像发布在腾讯云容器镜像服务上，支持 `linux/amd64` 与 `linux/arm64`，拉取前先登录一次。
 
 ```bash
-docker login crpi-phd3cqbfis9wt0gb.cn-hongkong.personal.cr.aliyuncs.com
+docker login ccr.ccs.tencentyun.com
 docker compose -f deploy/docker-compose.yml up -d
 ```
 
@@ -123,7 +123,7 @@ PostgreSQL（`jdbc:postgresql://host.docker.internal:5432/brainid`）、Redis
 端口（默认 `8443`），把公开地址改为对应的 `https://` 地址（非 `443` 时包含该端口），并恢复
 `SERVER_SERVLET_SESSION_COOKIE_SECURE=true` 与 `SERVER_SERVLET_SESSION_COOKIE_SAME_SITE=none`。
 若要在本地构建其他 tag 的镜像，先执行
-`docker build -t crpi-phd3cqbfis9wt0gb.cn-hongkong.personal.cr.aliyuncs.com/tolim/brainid:<version> .`，
+`docker build -t ccr.ccs.tencentyun.com/tolim/brainid:<version> .`，
 并把 `BRAINID_VERSION` 设为该 tag。HTTP 监听会按 `BRAINID_HTTPS_PUBLIC_PORT` 重定向到
 HTTPS；上游代理使用默认 `443` 端口发布 HTTPS 时，把它设为 `443` 即可让重定向省略端口。
 

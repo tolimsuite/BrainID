@@ -104,10 +104,10 @@ supervisord.
 
 Requirements: Docker and Compose, plus reachable PostgreSQL, Redis, and Elasticsearch instances.
 
-The image is published to Alibaba Cloud Container Registry; log in once before pulling it.
+The image is published to Tencent Cloud Container Registry for `linux/amd64` and `linux/arm64`; log in once before pulling it.
 
 ```bash
-docker login crpi-phd3cqbfis9wt0gb.cn-hongkong.personal.cr.aliyuncs.com
+docker login ccr.ccs.tencentyun.com
 docker compose -f deploy/docker-compose.yml up -d
 ```
 
@@ -136,7 +136,7 @@ including that port when it is not `443`, and restore
 `SERVER_SERVLET_SESSION_COOKIE_SECURE=true` and
 `SERVER_SERVLET_SESSION_COOKIE_SAME_SITE=none`. To build the image locally with another tag
 instead, run
-`docker build -t crpi-phd3cqbfis9wt0gb.cn-hongkong.personal.cr.aliyuncs.com/tolim/brainid:<version> .`
+`docker build -t ccr.ccs.tencentyun.com/tolim/brainid:<version> .`
 first and set `BRAINID_VERSION` to that tag. The HTTP listener redirects to HTTPS on
 `BRAINID_HTTPS_PUBLIC_PORT`; set it to `443` when an upstream proxy publishes HTTPS on the
 default port so redirects omit the port.

@@ -1,6 +1,6 @@
 # syntax=docker/dockerfile:1.7
 
-FROM node:24-alpine AS web
+FROM --platform=$BUILDPLATFORM node:24-alpine AS web
 WORKDIR /src/brainid-web
 COPY brainid-web ./
 RUN npm ci \
@@ -8,7 +8,7 @@ RUN npm ci \
  && npm run build -w @brainid/mgt \
  && npm run build -w @brainid/auth
 
-FROM eclipse-temurin:25-jdk-noble AS backend
+FROM --platform=$BUILDPLATFORM eclipse-temurin:25-jdk-noble AS backend
 WORKDIR /src
 ARG BRAINID_VERSION
 COPY . .
