@@ -6,13 +6,18 @@ All notable changes to BrainID are documented here.
 
 ### New Features
 
+- Add the `brainid-rabbitmq` module and RabbitMQ topology for cross-service messaging:
+  configuration refresh is broadcast to every instance, auth-session destruction publishes a
+  session revocation event that clears Portal/MGT OIDC sessions, and mail and SMS delivery
+  uses durable queues with single-active-consumer, TTL, and dead-letter handling. OIDC
+  back-channel logout remains in use for OIDC clients.
 - Mail and SMS service settings now let administrators choose the language (Chinese or
   English) used for outgoing messages; legacy mail configuration defaults to Chinese.
 
 ### Bug Fixes
 
-- Retry transient SMTP failures and move mail delivery to a dedicated single-worker executor
-  with pacing so batches no longer fail with an SMTP 451 response.
+- Retry transient SMTP failures and serialize mail delivery through a single-active-consumer
+  RabbitMQ queue with pacing so batches no longer fail with an SMTP 451 response.
 - Persist Portal and MGT OIDC session mappings in Redis and keep ID token logout hints for the
   maximum configurable browser-session lifetime, so RP-initiated and back-channel logout still
   terminate app sessions after service restarts.
@@ -32,6 +37,9 @@ All notable changes to BrainID are documented here.
 - Regenerate the OpenAPI contract and TypeScript client for the mail language fields, and add
   regression coverage for mail retries, OIDC logout session persistence, forwarded client IP
   handling, CSP headers, message language settings, and Portal OTP translations.
+- Document the required RabbitMQ broker and its connection variables in both Compose stacks,
+  include RabbitMQ in each application's readiness probe, and add tests for the RabbitMQ
+  topology, config-refresh broadcasts, session revocation consumption, and mail/SMS payloads.
 
 ## [0.1.2-ga] - 2026-12-18
 

@@ -29,6 +29,10 @@ These instructions apply to the entire repository.
   resolve through `ContextService.getOidcPublicBaseUrl()`.
 - Sessions are not shared between applications. SSO is the auth-service session plus OIDC
   redirects; logout propagates through RP-initiated and OIDC back-channel logout.
+  Cross-service asynchronous messaging uses RabbitMQ through `brainid-rabbitmq` (Spring Boot's
+  RabbitMQ starter, `RabbitTemplate`, and `@RabbitListener`). Configuration refresh, session
+  revocation notifications, and mail/SMS delivery use RabbitMQ; local audit events remain
+  in-process. RabbitMQ connection settings use the standard `SPRING_RABBITMQ_*` variables.
 - Business application protocols live in `brainid-protocol`: OIDC is hosted by `brainid-auth`,
   while Form, JWT, CAS and SAML endpoints are hosted by `brainid-portal` and share its local
   session. SAML uses OpenSAML 5 with Sweden Connect `opensaml-addons`; OpenSAML 5 resolves
@@ -205,15 +209,15 @@ These instructions apply to the entire repository.
   to the registry with
   `docker login ccr.ccs.tencentyun.com`. That generic compose
   file runs only the application container and expects external middleware: PostgreSQL
-  (`jdbc:postgresql://host.docker.internal:5432/brainid`), Redis, and Elasticsearch defaults
+  (`jdbc:postgresql://host.docker.internal:5432/brainid`), Redis, RabbitMQ, and Elasticsearch defaults
   resolve to `host.docker.internal`, so the shipped defaults work when the middleware runs on
   the Docker host. Every setting — middleware connection settings, domains, OIDC client
   secrets, public base URLs, ports — is an environment variable with a default, overridable
   through `deploy/.env` next to the file. It publishes host `8080`/`8443` and runs in
   plain-HTTP mode on the `*.localhost` domains.
 - `deploy/docker-compose-1panel.yml` is the private 1Panel deployment: it carries the complete
-  deployment configuration inline (domains, OIDC client secrets, the PostgreSQL, Redis, and
-  Elasticsearch connection settings, the https public base URLs, the `1panel-network`
+  deployment configuration inline (domains, OIDC client secrets, PostgreSQL, Redis, RabbitMQ,
+  and Elasticsearch connection settings, the https public base URLs, the `1panel-network`
   attachment, and the host `18080` publication); it pulls the `latest` release image and runs
   only the application container, while the middleware services are external and resolve by
   container name on `1panel-network`.
@@ -233,7 +237,7 @@ These instructions apply to the entire repository.
   `parsonbyte`. Pass `-Dinitial.password.type=value -Dinitial.password.value=<password>` to use a
   fixed value (the E2E job does this).
 - Each application exposes `/actuator/health`, `/actuator/health/readiness` (readiness state,
-  PostgreSQL, Redis, Elasticsearch) and `/actuator/metrics` on its own port; the container health
+  PostgreSQL, Redis, RabbitMQ, Elasticsearch) and `/actuator/metrics` on its own port; the container health
   check probes readiness, and the nginx templates return 404 for `/actuator/`.
 
 ## Rule Loading
