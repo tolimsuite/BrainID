@@ -1,6 +1,6 @@
 {
   "name": "@brainid/portal",
-  "version": "0.1.0-beta.3",
+  "version": "0.1.0-ga",
   "private": true,
   "scripts": {
     "predev": "npm --prefix ../.. run build:api-client",
@@ -14,11 +14,11 @@
   "dependencies": {
     "@ant-design/icons": "^6.3.4",
     "@ant-design/pro-components": "^3.1.16-2",
-    "@brainid/api-client": "0.1.0-beta.3",
-    "@brainid/site-authentication": "0.1.0-beta.3",
-    "@brainid/site-i18n": "0.1.0-beta.3",
-    "@brainid/site-ui": "0.1.0-beta.3",
-    "@brainid/site-utils": "0.1.0-beta.3",
+    "@brainid/api-client": "0.1.0-ga",
+    "@brainid/site-authentication": "0.1.0-ga",
+    "@brainid/site-i18n": "0.1.0-ga",
+    "@brainid/site-ui": "0.1.0-ga",
+    "@brainid/site-utils": "0.1.0-ga",
     "antd": "^6.7.4",
     "antd-img-crop": "^4.30.0",
     "antd-style": "^4.1.0",

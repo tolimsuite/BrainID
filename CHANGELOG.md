@@ -6,6 +6,45 @@ All notable changes to BrainID are documented here.
 
 No changes yet.
 
+## [0.1.0-ga] - 2026-12-18
+
+### New Features
+
+- Manual account merging is now available in the management console. Identity-source links,
+  third-party login bindings, organizations, user groups, app permissions and accounts,
+  password history, and missing profile fields can move to the target account before the
+  source account is soft-deleted.
+
+### Improvements
+
+- The public API prefix is now fixed at `/apis/brainid.tolim.cn/v1` and no longer follows the
+  application version, so external integrations do not need to update their URL for each release.
+- User selection for adding administrators and merging accounts now supports search by username,
+  full name, phone, or email across all pages; user lists also include accounts not assigned
+  to an organization.
+
+### Bug Fixes
+
+- Feishu and DingTalk login callbacks now use the auth service public URL, fixing 404 pages
+  caused by redirecting to the portal versioned path.
+- Updating an email or phone through verification now marks it as verified, so the administrator
+  list no longer shows a stale verification indicator.
+- Emails and phone numbers imported from Feishu and DingTalk identity sources are marked as
+  verified, and later synchronizations refresh the verification status of previously imported
+  accounts.
+- Localized display labels for management-console and backend enums, mail/SMS templates, and
+  audit events have been polished.
+
+### Chores
+
+- Build and verification now use Java 25, Node.js 25, updated GitHub Actions, the Gradle
+  toolchain, and updated frontend/backend dependencies.
+- Container publishing builds multi-architecture images for linux/amd64 and linux/arm64 and
+  pushes them to Tencent Cloud Container Registry.
+- Regenerated the OpenAPI contract and TypeScript client for the fixed v1 API prefix and bumped
+  the application version to 0.1.0-ga.
+- Added regression tests for account merging, user search, and identity-source verification status.
+
 ## [0.1.0-beta.3] - 2026-12-15
 
 ### New Features

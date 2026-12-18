@@ -3,7 +3,7 @@
   "info" : {
     "title" : "BrainID",
     "description" : "BrainID identity and authorization API",
-    "version" : "0.1.0-beta.3"
+    "version" : "0.1.0-ga"
   },
   "servers" : [
     {

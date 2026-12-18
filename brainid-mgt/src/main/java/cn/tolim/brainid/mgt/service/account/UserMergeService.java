@@ -6,4 +6,3 @@ public interface UserMergeService {
 
   Boolean mergeUser(UserMergeParam param);
 }
-
