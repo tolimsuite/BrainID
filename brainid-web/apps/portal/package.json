@@ -19,7 +19,7 @@
     "@brainid/site-i18n": "0.1.0-beta.3",
     "@brainid/site-ui": "0.1.0-beta.3",
     "@brainid/site-utils": "0.1.0-beta.3",
-    "antd": "^6.7.3",
+    "antd": "^6.7.4",
     "antd-img-crop": "^4.30.0",
     "antd-style": "^4.1.0",
     "google-libphonenumber": "^3.2.49",
@@ -30,10 +30,10 @@
     "@testing-library/react": "^16.3.3",
     "@types/google-libphonenumber": "^7.4.31",
     "@types/node": "^26.6.11",
-    "@types/react": "^19.3.3",
+    "@types/react": "^19.3.4",
     "@types/react-dom": "^19.3.0",
-    "@umijs/max": "^4.7.45",
-    "jsdom": "^31.0.1",
+    "@umijs/max": "^4.7.46",
+    "jsdom": "^31.3.0",
     "typescript": "~7.0.2",
     "vitest": "^5.1.2"
   }
