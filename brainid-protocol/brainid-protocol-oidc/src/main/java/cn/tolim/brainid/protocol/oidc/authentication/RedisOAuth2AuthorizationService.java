@@ -5,12 +5,20 @@ import static cn.tolim.brainid.protocol.oidc.constant.OidcProtocolConstants.OIDC
 
 import cn.tolim.brainid.protocol.oidc.jackson.OidcProtocolJacksonModule;
 import cn.tolim.brainid.support.crypto.CryptoFacade;
+import cn.tolim.brainid.support.security.authentication.WebAuthenticationDetails;
+import java.security.Principal;
 import java.time.Duration;
+import java.time.Instant;
+import java.time.ZoneId;
 import java.time.temporal.ChronoUnit;
 import java.util.*;
 import java.util.concurrent.TimeUnit;
 import lombok.Setter;
 import org.springframework.data.redis.core.RedisOperations;
+import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
+import org.springframework.security.core.Authentication;
+import org.springframework.security.core.GrantedAuthority;
+import org.springframework.security.core.authority.FactorGrantedAuthority;
 import org.springframework.security.jackson.SecurityJacksonModules;
 import org.springframework.security.oauth2.core.endpoint.OAuth2ParameterNames;
 import org.springframework.security.oauth2.server.authorization.OAuth2Authorization;
@@ -67,6 +75,7 @@ public class RedisOAuth2AuthorizationService implements OAuth2AuthorizationServi
 
   @Override
   public void save(OAuth2Authorization authorization) {
+    authorization = withAuthenticationFactor(authorization);
     final String clientId = authorization.getRegisteredClientId();
     RegisteredClient registeredClient = clientRepository.findById(clientId);
     Assert.notNull(registeredClient, "Registered client must not be null");
@@ -198,6 +207,7 @@ public class RedisOAuth2AuthorizationService implements OAuth2AuthorizationServi
   public OAuth2Authorization findById(String id) {
     return Optional.ofNullable(redisOperations.opsForValue().get(getIdToAuthorizationKey(id)))
         .map(this::parse)
+        .map(RedisOAuth2AuthorizationService::withAuthenticationFactor)
         .orElse(null);
   }
 
@@ -293,5 +303,35 @@ public class RedisOAuth2AuthorizationService implements OAuth2AuthorizationServi
     } catch (Exception ex) {
       throw new IllegalArgumentException(ex.getMessage(), ex);
     }
+  }
+
+  private static OAuth2Authorization withAuthenticationFactor(OAuth2Authorization authorization) {
+    Authentication authentication = authorization.getAttribute(Principal.class.getName());
+    if (!(authentication instanceof UsernamePasswordAuthenticationToken token)
+        || !token.isAuthenticated()
+        || token.getAuthorities().stream().anyMatch(FactorGrantedAuthority.class::isInstance)) {
+      return authorization;
+    }
+    List<GrantedAuthority> authorities = new ArrayList<>(token.getAuthorities());
+    authorities.add(factorGrantedAuthority(token.getDetails()));
+    UsernamePasswordAuthenticationToken enriched =
+        UsernamePasswordAuthenticationToken.authenticated(
+            token.getPrincipal(), token.getCredentials(), authorities);
+    enriched.setDetails(token.getDetails());
+    return OAuth2Authorization.from(authorization)
+        .attribute(Principal.class.getName(), enriched)
+        .build();
+  }
+
+  private static FactorGrantedAuthority factorGrantedAuthority(Object details) {
+    if (details instanceof WebAuthenticationDetails webDetails
+        && webDetails.getAuthenticationTime() != null) {
+      Instant issuedAt =
+          webDetails.getAuthenticationTime().atZone(ZoneId.systemDefault()).toInstant();
+      return FactorGrantedAuthority.withAuthority(FactorGrantedAuthority.PASSWORD_AUTHORITY)
+          .issuedAt(issuedAt)
+          .build();
+    }
+    return FactorGrantedAuthority.fromAuthority(FactorGrantedAuthority.PASSWORD_AUTHORITY);
   }
 }

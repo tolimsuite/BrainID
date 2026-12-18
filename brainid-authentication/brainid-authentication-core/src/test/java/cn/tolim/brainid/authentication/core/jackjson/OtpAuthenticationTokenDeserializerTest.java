@@ -6,7 +6,9 @@ import cn.tolim.brainid.authentication.core.authentication.OtpAuthentication;
 import com.fasterxml.jackson.annotation.JsonTypeInfo;
 import java.util.List;
 import org.junit.jupiter.api.Test;
+import org.springframework.security.core.GrantedAuthority;
 import org.springframework.security.core.authority.SimpleGrantedAuthority;
+import org.springframework.security.jackson.CoreJacksonModule;
 import tools.jackson.databind.DefaultTyping;
 import tools.jackson.databind.json.JsonMapper;
 import tools.jackson.databind.jsontype.BasicPolymorphicTypeValidator;
@@ -20,6 +22,7 @@ class OtpAuthenticationTokenDeserializerTest {
               DefaultTyping.NON_FINAL,
               JsonTypeInfo.As.PROPERTY)
           .addModule(new AuthenticationJacksonModule())
+          .addModule(new CoreJacksonModule())
           .build();
 
   @Test
@@ -35,6 +38,8 @@ class OtpAuthenticationTokenDeserializerTest {
     assertThat(restored.getRecipient()).isEqualTo("alice@example.com");
     assertThat(restored.getType()).isEqualTo("mail");
     assertThat(restored.isAuthenticated()).isTrue();
-    assertThat(restored.getAuthorities()).extracting("authority").containsExactly("ROLE_USER");
+    assertThat(restored.getAuthorities())
+        .extracting(GrantedAuthority::getAuthority)
+        .containsExactlyInAnyOrder("ROLE_USER", "FACTOR_MAIL");
   }
 }

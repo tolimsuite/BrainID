@@ -20,6 +20,8 @@ import org.junit.jupiter.api.Test;
 import org.springframework.mock.web.MockHttpServletRequest;
 import org.springframework.mock.web.MockHttpServletResponse;
 import org.springframework.security.core.Authentication;
+import org.springframework.security.core.GrantedAuthority;
+import org.springframework.security.core.authority.FactorGrantedAuthority;
 import org.springframework.security.core.userdetails.UserDetails;
 import org.springframework.security.core.userdetails.UserDetailsService;
 
@@ -48,6 +50,11 @@ class SmsOtpAuthenticationFilterTest {
     assertThat(((OtpAuthentication) authentication).getType())
         .isEqualTo(IdentityProviderType.SMS.value());
     assertThat(authentication.isAuthenticated()).isTrue();
+    assertThat(authentication.getAuthorities())
+        .anyMatch(FactorGrantedAuthority.class::isInstance);
+    assertThat(authentication.getAuthorities())
+        .extracting(GrantedAuthority::getAuthority)
+        .contains("FACTOR_SMS");
   }
 
   @Test

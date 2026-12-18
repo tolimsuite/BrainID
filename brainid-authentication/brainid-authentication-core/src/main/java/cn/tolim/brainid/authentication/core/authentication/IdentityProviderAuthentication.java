@@ -23,7 +23,7 @@ public class IdentityProviderAuthentication extends AbstractAuthenticationToken
       IdentityProviderType providerType,
       String providerId,
       Collection<? extends GrantedAuthority> authorities) {
-    super(authorities);
+    super(AuthenticationFactorAuthorities.withFactor(authorities, providerType.value()));
     this.principal = principal;
     this.providerId = providerId;
     this.providerType = providerType;

@@ -214,7 +214,11 @@ public class UserRepositoryCustomizedImpl implements UserRepositoryCustomized {
             ps.setString(8, entity.getNickName());
             ps.setString(9, entity.getAvatar());
             ps.setString(10, entity.getExternalId());
-            ps.setDate(11, Date.valueOf(entity.getExpireDate()));
+            ps.setDate(
+                11,
+                Objects.isNull(entity.getExpireDate())
+                    ? null
+                    : Date.valueOf(entity.getExpireDate()));
             ps.setString(12, entity.getStatus().getCode());
             ps.setBoolean(
                 13, !Objects.isNull(entity.getEmailVerified()) && entity.getEmailVerified());
@@ -274,7 +278,11 @@ public class UserRepositoryCustomizedImpl implements UserRepositoryCustomized {
             ps.setString(7, entity.getNickName());
             ps.setString(8, entity.getAvatar());
             ps.setString(9, entity.getExternalId());
-            ps.setDate(10, Date.valueOf(entity.getExpireDate()));
+            ps.setDate(
+                10,
+                Objects.isNull(entity.getExpireDate())
+                    ? null
+                    : Date.valueOf(entity.getExpireDate()));
             ps.setString(11, entity.getStatus().getCode());
             ps.setBoolean(
                 12, !Objects.isNull(entity.getEmailVerified()) && entity.getEmailVerified());
