@@ -156,6 +156,21 @@ class RedisOidcSessionRegistryTest {
     assertThat(values).containsKey("test:oidc:entry:client-1");
   }
 
+  @Test
+  void removesAllClientSessionsForTheProviderSessionId() {
+    registry.saveSessionInformation(session("client-1", "provider-1", "alice"));
+    registry.saveSessionInformation(session("client-2", "provider-1", "alice"));
+    registry.saveSessionInformation(session("client-3", "provider-2", "bob"));
+
+    List<OidcSessionInformation> removed =
+        registry.removeByProviderSessionId("provider-1");
+
+    assertThat(removed)
+        .extracting(OidcSessionInformation::getSessionId)
+        .containsExactlyInAnyOrder("client-1", "client-2");
+    assertThat(values).containsOnlyKeys("test:oidc:entry:client-3");
+  }
+
   private static OidcLogoutToken logoutToken(String sessionId, String subject) {
     var builder =
         OidcLogoutToken.withTokenValue("logout-token")
