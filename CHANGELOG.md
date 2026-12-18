@@ -4,6 +4,10 @@ All notable changes to BrainID are documented here.
 
 ## [Unreleased]
 
+No changes yet.
+
+## [0.1.3-ga] - 2026-12-18
+
 ### New Features
 
 - Add the `brainid-rabbitmq` module and RabbitMQ topology for cross-service messaging:

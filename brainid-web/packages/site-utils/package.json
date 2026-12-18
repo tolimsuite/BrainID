@@ -1,6 +1,6 @@
 {
   "name": "@brainid/site-utils",
-  "version": "0.1.2-ga",
+  "version": "0.1.3-ga",
   "private": true,
   "type": "module",
   "sideEffects": false,
