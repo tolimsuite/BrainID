@@ -91,5 +91,10 @@ export default {
   'pages.reset_password.confirm_password.mismatch': 'The two passwords do not match',
   'pages.reset_password.submit': 'Update password',
   'pages.reset_password.success': 'Password updated. Sign in with the new password.',
-  'pages.reset_password.error': 'Failed to update the password. Try again later.'
+  'pages.reset_password.error': 'Failed to update the password. Try again later.',
+  'pages.login.captcha.placeholder': 'Enter the verification code',
+  'pages.login.captcha.required': 'Verification code is required',
+  'pages.login.phone.get-opt-code': 'Get code',
+  'pages.login.phone.get-opt-code.success': 'Verification code sent',
+  'pages.login.phone.captcha-second-text': 's to resend'
 };

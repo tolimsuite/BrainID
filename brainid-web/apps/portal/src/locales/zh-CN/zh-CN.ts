@@ -88,5 +88,10 @@ export default {
   'pages.reset_password.confirm_password.mismatch': '两次输入的密码不一致',
   'pages.reset_password.submit': '确认修改',
   'pages.reset_password.success': '密码已更新，请使用新密码重新登录',
-  'pages.reset_password.error': '密码修改失败，请稍后重试'
+  'pages.reset_password.error': '密码修改失败，请稍后重试',
+  'pages.login.captcha.placeholder': '请输入验证码',
+  'pages.login.captcha.required': '验证码未填写',
+  'pages.login.phone.get-opt-code': '获取验证码',
+  'pages.login.phone.get-opt-code.success': '获取验证码成功',
+  'pages.login.phone.captcha-second-text': '秒后重新获取'
 };
