@@ -11,6 +11,7 @@ java {
 dependencies {
     api project(':brainid-protocol:brainid-protocol-core')
     api project(':brainid-audit')
+    implementation project(':brainid-authentication:brainid-authentication-core')
     api platform(libs.spring.boot.dependencies)
 
     api libs.spring.boot.starter.webmvc

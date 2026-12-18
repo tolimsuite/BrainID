@@ -50,7 +50,7 @@ public class FeiShuClient extends AbstractFeiShuClient implements IdentitySource
       List<String> deptIdList,
       String avatar,
       String email,
-      String orgEmail,
+      String enterpriseEmail,
       String mobile,
       String country,
       String nickName) {
@@ -59,8 +59,8 @@ public class FeiShuClient extends AbstractFeiShuClient implements IdentitySource
     user.setActive(active);
     user.setDeptIdList(deptIdList);
     user.setAvatar(avatar);
-    user.setEmail(email);
-    user.setOrgEmail(orgEmail);
+    user.setEmail(selectPreferredEmail(email, enterpriseEmail));
+    user.setOrgEmail(enterpriseEmail);
     user.setPhone(mobile);
     try {
       Phonenumber.PhoneNumber phoneNumber = PhoneNumberUtil.getInstance().parse(mobile, "CN");
@@ -75,6 +75,13 @@ public class FeiShuClient extends AbstractFeiShuClient implements IdentitySource
     userDetail.setNickName(nickName);
     user.setUserDetail(userDetail);
     return user;
+  }
+
+  static String selectPreferredEmail(String email, String enterpriseEmail) {
+    if (StringUtils.isNotBlank(enterpriseEmail)) {
+      return enterpriseEmail;
+    }
+    return StringUtils.isNotBlank(email) ? email : null;
   }
 
   private List<Dept> getDepartmentList(String deptId, List<Dept> departmentList, String pageToken) {
