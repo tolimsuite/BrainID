@@ -13,6 +13,7 @@ import cn.tolim.brainid.auth.oidc.SessionIndexedAuthorizationService;
 import cn.tolim.brainid.auth.oidc.SessionLogoutListener;
 import cn.tolim.brainid.communal.repository.setting.SettingRepository;
 import cn.tolim.brainid.protocol.oidc.constant.OidcProtocolConstants;
+import cn.tolim.brainid.rabbitmq.publisher.BrainIdRabbitMqPublisher;
 import cn.tolim.brainid.support.autoconfiguration.SupportProperties;
 import cn.tolim.brainid.support.i18n.Messages;
 import cn.tolim.brainid.support.util.HttpUrlUtils;
@@ -77,8 +78,9 @@ public class SsoInternalOidcSecurityConfiguration extends AbstractSecurityConfig
   }
 
   @Bean
-  public SessionLogoutListener sessionLogoutListener(BackChannelLogoutSender sender) {
-    return new SessionLogoutListener(sender);
+  public SessionLogoutListener sessionLogoutListener(
+      BackChannelLogoutSender sender, BrainIdRabbitMqPublisher publisher) {
+    return new SessionLogoutListener(sender, publisher);
   }
 
   @Bean(name = "internalOidcSecurityFilterChain")
