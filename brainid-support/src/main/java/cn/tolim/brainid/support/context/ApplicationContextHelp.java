@@ -1,9 +1,8 @@
 package cn.tolim.brainid.support.context;
 
-import cn.tolim.brainid.support.configrefresh.ConfigRefreshListenerRunner;
+import cn.tolim.brainid.support.configrefresh.ConfigRefreshRequest;
 import org.jspecify.annotations.NonNull;
 import org.springframework.context.ApplicationContext;
-import org.springframework.data.redis.core.StringRedisTemplate;
 
 public final class ApplicationContextHelp {
 
@@ -29,15 +28,7 @@ public final class ApplicationContextHelp {
     return getApplicationContext().getBean(name, clazz);
   }
 
-  @Deprecated
-  private static void refresh() {
-    ApplicationContextHelp.getBean(StringRedisTemplate.class)
-        .convertAndSend(
-            ConfigRefreshListenerRunner.CONFIG_REFRESH, ConfigRefreshListenerRunner.REFRESH_ALL);
-  }
-
   public static void refresh(String beanName) {
-    ApplicationContextHelp.getBean(StringRedisTemplate.class)
-        .convertAndSend(ConfigRefreshListenerRunner.CONFIG_REFRESH, beanName);
+    getApplicationContext().publishEvent(new ConfigRefreshRequest(beanName));
   }
 }

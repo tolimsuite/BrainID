@@ -101,6 +101,26 @@ public class RedisOidcSessionRegistry implements OidcSessionRegistry {
     return removed;
   }
 
+  public List<OidcSessionInformation> removeByProviderSessionId(String providerSessionId) {
+    if (!StringUtils.hasText(providerSessionId)) {
+      return List.of();
+    }
+    Set<String> candidateIds = redisTemplate.opsForSet().members(sidIndexKey(providerSessionId));
+    if (candidateIds == null || candidateIds.isEmpty()) {
+      return List.of();
+    }
+    List<OidcSessionInformation> removed = new ArrayList<>();
+    for (String candidateId : candidateIds) {
+      StoredSession stored = readStored(candidateId);
+      if (stored == null || !providerSessionId.equals(stored.providerSessionId())) {
+        continue;
+      }
+      removeStored(stored);
+      removed.add(stored.toSessionInformation());
+    }
+    return removed;
+  }
+
   private Set<String> candidateIds(OidcLogoutToken logoutToken) {
     String providerSessionId = logoutToken.getSessionId();
     String key;

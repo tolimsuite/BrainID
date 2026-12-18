@@ -59,6 +59,7 @@ spring-boot-starter-session-data-redis = { module = "org.springframework.boot:sp
 spring-boot-starter-aspectj = { module = "org.springframework.boot:spring-boot-starter-aspectj", version.ref = "spring-boot" }
 spring-boot-cache = { module = "org.springframework.boot:spring-boot-cache", version.ref = "spring-boot" }
 spring-boot-starter-mail = { module = "org.springframework.boot:spring-boot-starter-mail", version.ref = "spring-boot" }
+spring-boot-starter-rabbitmq = { module = "org.springframework.boot:spring-boot-starter-rabbitmq", version.ref = "spring-boot" }
 angus-mail = { module = "org.eclipse.angus:angus-mail" }
 spring-boot-starter-freemarker = { module = "org.springframework.boot:spring-boot-starter-freemarker", version.ref = "spring-boot" }
 spring-boot-starter-test = { module = "org.springframework.boot:spring-boot-starter-test", version.ref = "spring-boot" }

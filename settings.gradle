@@ -40,6 +40,7 @@ include 'brainid-identity-source:brainid-identity-source-feishu'
 include 'brainid-mgt'
 include 'brainid-open-api'
 include 'brainid-portal'
+include 'brainid-rabbitmq'
 
 include 'brainid-protocol:brainid-protocol-all'
 include 'brainid-protocol:brainid-protocol-core'
