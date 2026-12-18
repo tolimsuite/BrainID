@@ -55,7 +55,10 @@ public class SmsMsgEventPublish {
           Messages.get("error.core.sms.template_not_configured", type.getDesc()));
     }
     Optional<SmsConfig.TemplateConfig> template =
-        templates.stream().filter(item -> type == item.getType()).findFirst();
+        templates.stream()
+            .filter(item -> type == item.getType())
+            .filter(item -> StringUtils.isNotBlank(item.getCode()))
+            .findFirst();
     SmsConfig.TemplateConfig templateConfig =
         template.orElseThrow(
             () ->
