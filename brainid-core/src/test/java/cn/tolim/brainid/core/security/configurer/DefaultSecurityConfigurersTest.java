@@ -5,8 +5,11 @@ import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.when;
 
 import cn.tolim.brainid.communal.entity.setting.SettingEntity;
+import cn.tolim.brainid.communal.jackjson.encrypt.EncryptionModule;
 import cn.tolim.brainid.communal.repository.setting.SettingRepository;
+import cn.tolim.brainid.communal.storage.StorageConfig;
 import cn.tolim.brainid.core.setting.SecuritySettingConstants;
+import cn.tolim.brainid.core.setting.StorageProviderSettingConstants;
 import java.util.List;
 import org.junit.jupiter.api.Test;
 import org.springframework.http.HttpMethod;
@@ -55,5 +58,30 @@ class DefaultSecurityConfigurersTest {
                 .setValue("100"));
     assertThat(DefaultSecurityConfigurers.resolveSessionValidTime(repository))
         .isEqualTo(18000);
+  }
+
+  @Test
+  void addsConfiguredStorageDomainToImageSources() throws Exception {
+    StorageConfig.Config storage = new StorageConfig.Config();
+    storage.setDomain("https://brainid-cos-1470912044.cos.ap-shanghai.myqcloud.com");
+    SettingEntity setting =
+        new SettingEntity()
+            .setName(StorageProviderSettingConstants.STORAGE_PROVIDER_KEY)
+            .setValue(
+                EncryptionModule.defaultTypingMapper()
+                    .writeValueAsString(StorageConfig.builder().config(storage).build()));
+    SettingRepository repository = mock(SettingRepository.class);
+    when(repository.findByName(StorageProviderSettingConstants.STORAGE_PROVIDER_KEY))
+        .thenReturn(setting);
+    DefaultSecurityConfigurers configurers = new DefaultSecurityConfigurers(repository);
+
+    String policy =
+        configurers.withStorageImageHost(
+            SecuritySettingConstants.SECURITY_DEFENSE_POLICY_DEFAULT_SETTINGS.get(
+                SecuritySettingConstants.SECURITY_DEFENSE_POLICY_CONTENT_SECURITY_POLICY));
+
+    assertThat(policy)
+        .contains("https://brainid-cos-1470912044.cos.ap-shanghai.myqcloud.com");
+    assertThat(policy).contains("https://img.alicdn.com");
   }
 }

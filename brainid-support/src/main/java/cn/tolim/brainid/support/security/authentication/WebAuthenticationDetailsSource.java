@@ -2,6 +2,7 @@ package cn.tolim.brainid.support.security.authentication;
 
 import cn.tolim.brainid.support.geo.GeoLocation;
 import cn.tolim.brainid.support.geo.GeoLocationParser;
+import cn.tolim.brainid.support.util.IpUtils;
 import cn.tolim.brainid.support.web.useragent.UserAgent;
 import cn.tolim.brainid.support.web.useragent.UserAgentParser;
 import jakarta.servlet.http.HttpServletRequest;
@@ -25,7 +26,7 @@ public class WebAuthenticationDetailsSource
   @Override
   public WebAuthenticationDetails buildDetails(HttpServletRequest context) {
     UserAgent userAgent = userAgentParser.getUserAgent(context);
-    GeoLocation geoLocation = geoLocationParser.getGeoLocation(context.getRemoteAddr());
+    GeoLocation geoLocation = geoLocationParser.getGeoLocation(IpUtils.getIpAddr(context));
     return new WebAuthenticationDetails(context, userAgent, geoLocation);
   }
 }

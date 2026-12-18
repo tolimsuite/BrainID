@@ -42,6 +42,7 @@ import cn.tolim.brainid.communal.repository.setting.SettingRepository;
 import cn.tolim.brainid.core.message.mail.MailMsgEventPublish;
 import cn.tolim.brainid.core.message.sms.SmsMsgEventPublish;
 import cn.tolim.brainid.core.security.otp.OtpContextHelp;
+import cn.tolim.brainid.core.security.filter.ContentSecurityPolicyFilter;
 import cn.tolim.brainid.core.security.password.task.PasswordExpireTask;
 import cn.tolim.brainid.core.security.password.task.impl.PasswordExpireLockTask;
 import cn.tolim.brainid.core.security.password.task.impl.PasswordExpireWarnTask;
@@ -97,6 +98,11 @@ public class SsoSecurityConfiguration extends AbstractSecurityConfiguration
                 PathPatternRequestMatcher.pathPattern(GET, "/webjars/**"),
                 PathPatternRequestMatcher.pathPattern(GET, "/images/**"),
                 PathPatternRequestMatcher.pathPattern(GET, "/favicon.ico"));
+  }
+
+  @Bean
+  public ContentSecurityPolicyFilter contentSecurityPolicyFilter(SettingRepository settingRepository) {
+    return new ContentSecurityPolicyFilter(settingRepository);
   }
 
   @RefreshScope

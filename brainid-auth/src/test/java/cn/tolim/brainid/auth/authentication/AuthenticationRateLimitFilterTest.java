@@ -112,6 +112,21 @@ class AuthenticationRateLimitFilterTest {
     assertThat(keys.getValue()).containsExactly("brainid:rate_limit:login:" + IP);
   }
 
+  @Test
+  void buildsTheCounterKeyFromTheForwardedClientIp() throws Exception {
+    stubCount(1);
+    MockHttpServletRequest request = loginRequest();
+    request.setRemoteAddr("172.18.0.1");
+    request.addHeader("X-Forwarded-For", "203.0.113.10, 172.18.0.1");
+    MockHttpServletResponse response = new MockHttpServletResponse();
+
+    filter.doFilter(request, response, chain);
+
+    ArgumentCaptor<List<String>> keys = ArgumentCaptor.forClass(List.class);
+    verify(redisTemplate).execute(any(RedisScript.class), keys.capture(), any());
+    assertThat(keys.getValue()).containsExactly("brainid:rate_limit:login:203.0.113.10");
+  }
+
   private MockHttpServletRequest loginRequest() {
     MockHttpServletRequest request = new MockHttpServletRequest("POST", FORM_LOGIN);
     request.setRemoteAddr(IP);

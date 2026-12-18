@@ -10,6 +10,9 @@ public class IpUtils {
   private static final String UNKNOWN = "Unknown";
 
   public static boolean isInternalIp(String ip) {
+    if (!InetAddresses.isInetAddress(ip)) {
+      return false;
+    }
     InetAddress address = InetAddresses.forString(ip);
     return isInternalIp(address.getAddress()) || ip.startsWith("127");
   }
@@ -47,6 +50,9 @@ public class IpUtils {
       }
       String ip = request.getHeader("x-original-forwarded-for");
       if (ip == null || ip.length() == 0 || UNKNOWN.equalsIgnoreCase(ip)) {
+        ip = request.getHeader("X-Real-IP");
+      }
+      if (ip == null || ip.length() == 0 || UNKNOWN.equalsIgnoreCase(ip)) {
         ip = request.getHeader("x-forwarded-for");
       }
       if (ip == null || ip.length() == 0 || UNKNOWN.equalsIgnoreCase(ip)) {
@@ -59,9 +65,6 @@ public class IpUtils {
         ip = request.getHeader("WL-Proxy-Client-IP");
       }
       if (ip == null || ip.length() == 0 || UNKNOWN.equalsIgnoreCase(ip)) {
-        ip = request.getHeader("X-Real-IP");
-      }
-      if (ip == null || ip.length() == 0 || UNKNOWN.equalsIgnoreCase(ip)) {
         ip = request.getRemoteAddr();
         String local = "127.0.0.1";
         String noAddressSpecified = "0:0:0:0:0:0:0:1";
@@ -72,7 +75,7 @@ public class IpUtils {
         }
       }
 
-      return org.apache.commons.lang3.StringUtils.substringBefore(ip, ",");
+      return org.apache.commons.lang3.StringUtils.substringBefore(ip, ",").trim();
     } catch (UnknownHostException e) {
       throw new RuntimeException(e);
     }
