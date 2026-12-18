@@ -94,6 +94,29 @@ jobs:
       - name: Build and test, validate the OpenAPI contract
         if: steps.version.outputs.release == 'true'
         run: ./gradlew --no-daemon build
+      - name: Configure Docker upload concurrency
+        if: steps.version.outputs.release == 'true'
+        shell: bash
+        run: |
+          set -euo pipefail
+          sudo python3 - <<'PY'
+          import json
+          from pathlib import Path
+
+          config_path = Path("/etc/docker/daemon.json")
+          config = json.loads(config_path.read_text()) if config_path.exists() and config_path.read_text().strip() else {}
+          config["max-concurrent-uploads"] = 2
+          config_path.write_text(json.dumps(config, indent=2) + "\n")
+          PY
+          sudo systemctl restart docker
+          for attempt in $(seq 1 15); do
+            if docker info >/dev/null 2>&1; then
+              exit 0
+            fi
+            sleep 2
+          done
+          echo "::error::Docker daemon did not become ready after restart."
+          exit 1
       - name: Log in to Tencent Cloud Container Registry
         if: steps.version.outputs.release == 'true'
         env:
@@ -104,57 +127,74 @@ jobs:
       - name: Set up Docker Buildx
         if: steps.version.outputs.release == 'true'
         uses: docker/setup-buildx-action@v4
-      # A single multi-platform push triggers concurrent uploads to the personal
-      # CCR instance. Build and push each platform sequentially, then merge the
-      # pushed digests into the release and latest tags.
-      - name: Build and push amd64 image by digest
-        id: build_amd64
+      # The personal CCR instance limits upload concurrency and speed. Build one
+      # platform at a time, push with Docker's chunked uploader, then merge the
+      # platform digests into the release and latest tags.
+      - name: Build amd64 image
         if: steps.version.outputs.release == 'true'
         timeout-minutes: 30
         uses: docker/build-push-action@v7
         with:
           context: .
           platforms: linux/amd64
-          outputs: type=image,name=${{ env.IMAGE }},push-by-digest=true,name-canonical=true,push=true
+          load: true
+          tags: ${{ env.IMAGE }}:${{ steps.version.outputs.version }}
           provenance: false
           sbom: false
           build-args: |
             BRAINID_VERSION=${{ steps.version.outputs.version }}
           cache-from: type=gha
-          cache-to: type=gha,mode=max
-      - name: Build and push arm64 image by digest
-        id: build_arm64
+      - name: Push amd64 image
+        if: steps.version.outputs.release == 'true'
+        timeout-minutes: 30
+        shell: bash
+        run: |
+          set -euo pipefail
+          docker push "${IMAGE}:${{ steps.version.outputs.version }}" 2>&1 | tee /tmp/amd64-push.log
+          digest="$(awk '/digest: sha256:/ {print $2}' /tmp/amd64-push.log | tail -1)"
+          test -n "$digest"
+          echo "$digest" > /tmp/amd64.digest
+      - name: Build arm64 image
         if: steps.version.outputs.release == 'true'
         timeout-minutes: 30
         uses: docker/build-push-action@v7
         with:
           context: .
           platforms: linux/arm64
-          outputs: type=image,name=${{ env.IMAGE }},push-by-digest=true,name-canonical=true,push=true
+          load: true
+          tags: ${{ env.IMAGE }}:${{ steps.version.outputs.version }}
           provenance: false
           sbom: false
           build-args: |
             BRAINID_VERSION=${{ steps.version.outputs.version }}
           cache-from: type=gha
-          cache-to: type=gha,mode=max
+      - name: Push arm64 image
+        if: steps.version.outputs.release == 'true'
+        timeout-minutes: 30
+        shell: bash
+        run: |
+          set -euo pipefail
+          docker push "${IMAGE}:${{ steps.version.outputs.version }}" 2>&1 | tee /tmp/arm64-push.log
+          digest="$(awk '/digest: sha256:/ {print $2}' /tmp/arm64-push.log | tail -1)"
+          test -n "$digest"
+          echo "$digest" > /tmp/arm64.digest
       - name: Publish multi-platform image
         if: steps.version.outputs.release == 'true'
+        timeout-minutes: 10
         shell: bash
         env:
           VERSION: ${{ steps.version.outputs.version }}
-          AMD64_DIGEST: ${{ steps.build_amd64.outputs.digest }}
-          ARM64_DIGEST: ${{ steps.build_arm64.outputs.digest }}
         run: |
           set -euo pipefail
-          if [ -z "$AMD64_DIGEST" ] || [ -z "$ARM64_DIGEST" ]; then
-            echo "::error::Missing image digest for a release platform."
-            exit 1
-          fi
+          amd64_digest="$(cat /tmp/amd64.digest)"
+          arm64_digest="$(cat /tmp/arm64.digest)"
+          test -n "$amd64_digest"
+          test -n "$arm64_digest"
           docker buildx imagetools create \
             --tag "${IMAGE}:${VERSION}" \
             --tag "${IMAGE}:latest" \
-            "${IMAGE}@${AMD64_DIGEST}" \
-            "${IMAGE}@${ARM64_DIGEST}"
+            "${IMAGE}@${amd64_digest}" \
+            "${IMAGE}@${arm64_digest}"
       - name: Create the GitHub release
         if: steps.version.outputs.release == 'true'
         shell: bash
