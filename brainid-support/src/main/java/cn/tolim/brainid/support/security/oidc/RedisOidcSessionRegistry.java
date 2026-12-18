@@ -121,6 +121,21 @@ public class RedisOidcSessionRegistry implements OidcSessionRegistry {
     return removed;
   }
 
+  public boolean rekeySession(String previousSessionId, String currentSessionId) {
+    if (!StringUtils.hasText(previousSessionId)
+        || !StringUtils.hasText(currentSessionId)
+        || previousSessionId.equals(currentSessionId)) {
+      return false;
+    }
+    StoredSession stored = readStored(previousSessionId);
+    if (stored == null) {
+      return false;
+    }
+    removeStored(stored);
+    saveSessionInformation(stored.toSessionInformation().withSessionId(currentSessionId));
+    return true;
+  }
+
   private Set<String> candidateIds(OidcLogoutToken logoutToken) {
     String providerSessionId = logoutToken.getSessionId();
     String key;

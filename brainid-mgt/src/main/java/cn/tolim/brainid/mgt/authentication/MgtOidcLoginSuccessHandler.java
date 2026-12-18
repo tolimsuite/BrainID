@@ -13,6 +13,7 @@ import cn.tolim.brainid.support.security.authentication.AuthenticationProvider;
 import cn.tolim.brainid.support.security.authentication.WebAuthenticationDetails;
 import cn.tolim.brainid.support.security.authentication.WebAuthenticationDetailsSource;
 import cn.tolim.brainid.support.security.oidc.OidcLogoutAttributes;
+import cn.tolim.brainid.support.security.oidc.RedisOidcSessionRegistry;
 import cn.tolim.brainid.support.security.userdetails.UserDetails;
 import cn.tolim.brainid.support.security.userdetails.UserType;
 import jakarta.servlet.http.HttpServletRequest;
@@ -25,12 +26,14 @@ import org.springframework.security.authentication.UsernamePasswordAuthenticatio
 import org.springframework.security.core.Authentication;
 import org.springframework.security.core.context.SecurityContext;
 import org.springframework.security.core.context.SecurityContextHolder;
+import org.springframework.security.oauth2.client.oidc.session.OidcSessionRegistry;
 import org.springframework.security.oauth2.core.oidc.OidcIdToken;
 import org.springframework.security.oauth2.core.oidc.user.OidcUser;
 import org.springframework.security.web.WebAttributes;
 import org.springframework.security.web.authentication.AuthenticationSuccessHandler;
 import org.springframework.security.web.context.HttpSessionSecurityContextRepository;
 import org.springframework.security.web.context.SecurityContextRepository;
+import org.springframework.util.StringUtils;
 
 public class MgtOidcLoginSuccessHandler implements AuthenticationSuccessHandler {
 
@@ -56,6 +59,7 @@ public class MgtOidcLoginSuccessHandler implements AuthenticationSuccessHandler 
       return;
     }
     clearAuthenticationException(request);
+    rekeyOidcSession(request);
 
     WebAuthenticationDetails details = authenticationDetailsSource.buildDetails(request);
     details.setAuthenticationProvider(new AuthenticationProvider("oidc", "OIDC"));
@@ -101,6 +105,17 @@ public class MgtOidcLoginSuccessHandler implements AuthenticationSuccessHandler 
     }
   }
 
+  private void rekeyOidcSession(HttpServletRequest request) {
+    String previousSessionId = request.getRequestedSessionId();
+    String currentSessionId = request.getSession().getId();
+    if (!StringUtils.hasText(previousSessionId)
+        || previousSessionId.equals(currentSessionId)
+        || !(oidcSessionRegistry instanceof RedisOidcSessionRegistry redisSessionRegistry)) {
+      return;
+    }
+    redisSessionRegistry.rekeySession(previousSessionId, currentSessionId);
+  }
+
   private final SecurityContextRepository securityContextRepository =
       new HttpSessionSecurityContextRepository();
 
@@ -112,14 +127,18 @@ public class MgtOidcLoginSuccessHandler implements AuthenticationSuccessHandler 
 
   private final WebAuthenticationDetailsSource authenticationDetailsSource;
 
+  private final OidcSessionRegistry oidcSessionRegistry;
+
   public MgtOidcLoginSuccessHandler(
       AdministratorService administratorService,
       UserRepository userRepository,
       AuditEventPublish auditEventPublish,
-      WebAuthenticationDetailsSource authenticationDetailsSource) {
+      WebAuthenticationDetailsSource authenticationDetailsSource,
+      OidcSessionRegistry oidcSessionRegistry) {
     this.administratorService = administratorService;
     this.userRepository = userRepository;
     this.auditEventPublish = auditEventPublish;
     this.authenticationDetailsSource = authenticationDetailsSource;
+    this.oidcSessionRegistry = oidcSessionRegistry;
   }
 }

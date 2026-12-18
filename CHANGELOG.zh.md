@@ -4,7 +4,10 @@ BrainID 的重要变更记录在此。
 
 ## [Unreleased]
 
-暂无变更。
+### 问题修复
+
+- 修复 OIDC 客户端在会话固定（session fixation）更换本地 session ID 后仍使用旧映射的问题，
+  确保 back-channel logout、管理员强制下线及 RabbitMQ 会话撤销能立即终止 Portal/MGT 的现有浏览器会话。
 
 ## [0.1.3-ga] - 2026-12-18
 
