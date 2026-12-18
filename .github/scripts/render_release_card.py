@@ -10,6 +10,7 @@ sys.dont_write_bytecode = True
 from render_release_notes import extract_body
 
 CATEGORY_ORDER = ["新增功能", "体验优化", "问题修复", "其他变更"]
+PROJECT_NAME_ZH = "大脑 ID"
 CATEGORY_STYLES = {
     "新增功能": ("feature-bg", "blue", "add_outlined", "blue"),
     "体验优化": ("feature-bg", "blue", "adjustment_outlined", "blue"),
@@ -192,7 +193,7 @@ def build_card(version: str) -> dict:
         raise SystemExit(f"CHANGELOG.zh.md: no release items found for v{version}")
     repository = os.environ.get("GITHUB_REPOSITORY", "tolimsuite/BrainID")
     return build_card_content(
-        title=f"🚀 BrainID v{version} 更新说明",
+        title=f"🚀 {PROJECT_NAME_ZH} v{version} 更新说明",
         tag_text="正式发布",
         summary_title="本次更新已发布",
         categories=categories,
@@ -211,7 +212,7 @@ def build_test_card() -> dict:
         "其他变更": ["测试其他变更条目：不包含当前版本的实际更新内容。"],
     }
     return build_card_content(
-        title="🚀 BrainID 发布卡片测试",
+        title=f"🚀 {PROJECT_NAME_ZH} 发布卡片测试",
         tag_text="测试",
         summary_title="本次测试卡片已发送",
         categories=categories,
