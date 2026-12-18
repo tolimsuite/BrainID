@@ -16,7 +16,7 @@ import type { ReactElement } from 'react';
 
 import type { EmailProviderConfigResult, MailProviderSaveParam } from '@brainid/api-client';
 
-import { MailProvider as MailProviderEnum } from '../../constant';
+import { Language, MailProvider as MailProviderEnum } from '../../constant';
 import { disableMailProvider, getMailProviderConfig, saveMailProvider } from '../../service';
 
 const layout = {
@@ -47,6 +47,7 @@ interface MailProviderFormValues {
   safetyType?: string;
   username?: string;
   secret?: string;
+  language?: string;
 }
 
 function toFormValues(result: EmailProviderConfigResult): MailProviderFormValues {
@@ -56,7 +57,8 @@ function toFormValues(result: EmailProviderConfigResult): MailProviderFormValues
     port: result.port,
     safetyType: result.safetyType,
     username: result.username,
-    secret: result.secret
+    secret: result.secret,
+    language: result.language ?? Language.ZH
   };
 }
 
@@ -153,7 +155,11 @@ export const MailProvider = ({ visible }: MailProviderProps): ReactElement => {
           <ProForm<MailProviderFormValues>
             form={form}
             scrollToFirstError
-            initialValues={{ safetyType: 'ssl', provider: MailProviderEnum.CUSTOMIZE }}
+            initialValues={{
+              safetyType: 'ssl',
+              provider: MailProviderEnum.CUSTOMIZE,
+              language: Language.ZH
+            }}
             onReset={() => {
               form.resetFields();
             }}
@@ -187,7 +193,8 @@ export const MailProvider = ({ visible }: MailProviderProps): ReactElement => {
                   port: values.port,
                   safetyType: values.safetyType as MailProviderSaveParam['safetyType'],
                   username: values.username,
-                  secret: values.secret
+                  secret: values.secret,
+                  language: values.language as MailProviderSaveParam['language']
                 });
                 if (success) {
                   message.success(t('app.save_success'));
@@ -220,6 +227,17 @@ export const MailProvider = ({ visible }: MailProviderProps): ReactElement => {
                   label: t('pages.setting.message.mail_provider.provider.net_ease')
                 }
               ]}
+            />
+            <ProFormSegmented
+              name="language"
+              label={t('pages.setting.message.send_language')}
+              rules={[{ required: true }]}
+              fieldProps={{
+                options: [
+                  { value: Language.ZH, label: t('pages.setting.message.language.zh') },
+                  { value: Language.EN, label: t('pages.setting.message.language.en') }
+                ]
+              }}
             />
             <ProFormDependency name={['provider']}>
               {({ provider }) => (

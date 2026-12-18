@@ -33,7 +33,7 @@ public class MailMsgEventPublish {
   private final ApplicationEventPublisher applicationEventPublisher;
 
   public void publishVerifyCode(String receiver, MailType type, String verifyCode) {
-    publishVerifyCode(receiver, type, verifyCode, Language.EN);
+    publishVerifyCode(receiver, type, verifyCode, null);
   }
 
   public void publishVerifyCode(
@@ -45,7 +45,7 @@ public class MailMsgEventPublish {
   }
 
   public void publish(MailType type, String receiver, Map<String, Object> parameter) {
-    publish(type, receiver, parameter, Language.EN);
+    publish(type, receiver, parameter, null);
   }
 
   public void publish(
@@ -58,11 +58,20 @@ public class MailMsgEventPublish {
       log.warn(Messages.get("log.core.mail.skipped_empty_receiver", type));
       return;
     }
+    Language resolvedLanguage = resolveLanguage(language, config);
     parameter.put(TIME, LocalDateTime.now().format(DEFAULT_DATE_TIME_FORMATTER));
     parameter.put(CLIENT_NAME, "BrainID");
     parameter.put(
         CLIENT_DESCRIPTION, "BrainID enterprise identity and access management platform.");
     parameter.put(USER_EMAIL, receiver);
-    applicationEventPublisher.publishEvent(new MailMsgEvent(type, receiver, parameter, language));
+    applicationEventPublisher.publishEvent(
+        new MailMsgEvent(type, receiver, parameter, resolvedLanguage));
+  }
+
+  static Language resolveLanguage(Language requested, MailProviderConfig config) {
+    if (requested != null) {
+      return requested;
+    }
+    return config == null || config.getLanguage() == null ? Language.ZH : config.getLanguage();
   }
 }

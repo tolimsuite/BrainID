@@ -19,6 +19,10 @@
  */
 export interface MailProviderSaveParam {
     /**
+     * Send language
+     */
+    'language': MailProviderSaveParamLanguageEnum;
+    /**
      * Port
      */
     'port'?: number;
@@ -44,6 +48,12 @@ export interface MailProviderSaveParam {
     'username'?: string;
 }
 
+export const MailProviderSaveParamLanguageEnum = {
+    En: 'en',
+    Zh: 'zh',
+} as const;
+
+export type MailProviderSaveParamLanguageEnum = typeof MailProviderSaveParamLanguageEnum[keyof typeof MailProviderSaveParamLanguageEnum];
 export const MailProviderSaveParamProviderEnum = {
     Customize: 'customize',
     Tencent: 'tencent',

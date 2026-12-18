@@ -5,6 +5,9 @@ export default {
   'pages.setting.message.sms': 'SMS service',
   'pages.setting.message.sms_template': 'Mail templates',
   'pages.setting.message.mail_provider': 'Mail provider',
+  'pages.setting.message.send_language': 'Send language',
+  'pages.setting.message.language.zh': 'Chinese',
+  'pages.setting.message.language.en': 'English',
   'pages.setting.message.mail_provider.form.content':
     'The mail service will be unavailable after this feature is turned off. Are you sure?',
   'pages.setting.message.mail_provider.form.label': 'Enable mail service',

@@ -1,6 +1,7 @@
 package cn.tolim.brainid.communal.message.mail;
 
 import cn.tolim.brainid.communal.jackjson.encrypt.JsonPropertyEncrypt;
+import cn.tolim.brainid.communal.enums.Language;
 import cn.tolim.brainid.communal.message.enums.MailProvider;
 import cn.tolim.brainid.communal.message.enums.MailSafetyType;
 import cn.tolim.brainid.support.i18n.Messages;
@@ -45,4 +46,6 @@ public class MailProviderConfig {
   @NotEmpty(message = "{validation.communal.mail_provider.password.required}")
   @JsonPropertyEncrypt
   private String secret;
+
+  private Language language;
 }

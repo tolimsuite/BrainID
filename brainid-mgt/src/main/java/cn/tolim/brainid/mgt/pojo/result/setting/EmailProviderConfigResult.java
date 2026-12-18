@@ -2,6 +2,7 @@ package cn.tolim.brainid.mgt.pojo.result.setting;
 
 import cn.tolim.brainid.communal.message.enums.MailProvider;
 import cn.tolim.brainid.communal.message.enums.MailSafetyType;
+import cn.tolim.brainid.communal.enums.Language;
 import io.swagger.v3.oas.annotations.Parameter;
 import io.swagger.v3.oas.annotations.media.Schema;
 import java.io.Serial;
@@ -41,4 +42,7 @@ public class EmailProviderConfigResult implements Serializable {
 
   @Parameter(description = "Enabled")
   private Boolean enabled;
+
+  @Parameter(description = "Send language")
+  private Language language;
 }

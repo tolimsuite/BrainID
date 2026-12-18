@@ -24,7 +24,7 @@ public class SmsProviderSaveParam implements Serializable {
   @NotNull(message = "{validation.mgt.configuration.required}")
   private Map<String, Object> config;
 
-  @Schema(description = "Language")
+  @Schema(description = "Send language")
   @NotNull(message = "{validation.mgt.language.required}")
   private Language language;
 

@@ -15,7 +15,7 @@ public class MailMsgEvent extends ApplicationEvent {
   private final Language language;
 
   public MailMsgEvent(MailType type, String receiver, Map<String, Object> parameter) {
-    this(type, receiver, parameter, Language.EN);
+    this(type, receiver, parameter, Language.ZH);
   }
 
   public MailMsgEvent(

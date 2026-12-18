@@ -33,6 +33,6 @@ public class SmsProviderConfigResult implements Serializable {
   @Parameter(description = "Enabled")
   private Boolean enabled;
 
-  @Parameter(description = "Language")
+  @Parameter(description = "Send language")
   private String language;
 }
