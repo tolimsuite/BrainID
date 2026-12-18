@@ -1,5 +1,6 @@
 package cn.tolim.brainid.core.message.mail;
 
+import static cn.tolim.brainid.communal.constant.ConfigBeanNameConstants.MAIL_TASK_EXECUTOR;
 import static cn.tolim.brainid.support.constant.BrainIdConstants.COLON;
 import static org.apache.commons.codec.CharEncoding.UTF_8;
 import static org.springframework.web.util.HtmlUtils.htmlUnescape;
@@ -8,7 +9,6 @@ import cn.tolim.brainid.communal.entity.message.MailSendRecordEntity;
 import cn.tolim.brainid.communal.entity.setting.MailTemplateEntity;
 import cn.tolim.brainid.communal.enums.Language;
 import cn.tolim.brainid.communal.enums.MailType;
-import cn.tolim.brainid.communal.exception.MailMessageSendException;
 import cn.tolim.brainid.communal.message.mail.MailProviderSend;
 import cn.tolim.brainid.communal.message.mail.SendMailRequest;
 import cn.tolim.brainid.communal.repository.message.MailSendRecordRepository;
@@ -32,7 +32,7 @@ import org.springframework.data.redis.core.RedisTemplate;
 import org.springframework.scheduling.annotation.Async;
 import org.springframework.stereotype.Component;
 
-@Async
+@Async(MAIL_TASK_EXECUTOR)
 @Component
 public class MailMsgEventListener implements ApplicationListener<MailMsgEvent> {
 
@@ -42,26 +42,39 @@ public class MailMsgEventListener implements ApplicationListener<MailMsgEvent> {
   private final MailSendRecordRepository mailSendRecordRepository;
   private final RedisTemplate<Object, Object> redisTemplate;
   private final Configuration freeMarkerConfiguration;
+  private final MailSendProperties mailSendProperties;
 
   public MailMsgEventListener(
       MailProviderSend mailProviderSend,
       MailSendRecordRepository mailSendRecordRepository,
-      RedisTemplate<Object, Object> redisTemplate) {
+      RedisTemplate<Object, Object> redisTemplate,
+      MailSendProperties mailSendProperties) {
     this.mailProviderSend = mailProviderSend;
     this.mailSendRecordRepository = mailSendRecordRepository;
     this.redisTemplate = redisTemplate;
+    this.mailSendProperties = mailSendProperties;
     this.freeMarkerConfiguration = new Configuration(Configuration.VERSION_2_3_31);
     this.freeMarkerConfiguration.setClassForTemplateLoading(getClass(), "/mail/content");
   }
 
   @Override
   public void onApplicationEvent(@NonNull MailMsgEvent event) {
+    try {
+      deliver(event);
+    } finally {
+      pauseBetweenSends();
+    }
+  }
+
+  private void deliver(MailMsgEvent event) {
     MailType type = event.getType();
-    Language language = event.getLanguage() == null ? Language.EN : event.getLanguage();
-    String content = htmlUnescape(MailUtils.readEmailContent(type.getContent(language)));
+    Language language = event.getLanguage() == null ? Language.ZH : event.getLanguage();
+    String content = null;
     String subject = type.getSubject(language);
     String sender = type.getSender(language);
+    boolean success = false;
     try {
+      content = htmlUnescape(MailUtils.readEmailContent(type.getContent(language)));
       Map<String, Object> parameter = event.getParameter();
       MailTemplateEntity templateEntity =
           (MailTemplateEntity)
@@ -95,21 +108,33 @@ public class MailMsgEventListener implements ApplicationListener<MailMsgEvent> {
               .setSubject(subjectWriter.toString())
               .setBody(contentWriter.toString());
       mailProviderSend.sendMailHtml(request);
-
+      success = true;
+    } catch (Exception e) {
+      logger.error(Messages.get("log.core.mail.send_failed", type, event.getReceiver()), e);
+    } finally {
       MailSendRecordEntity record = new MailSendRecordEntity();
       record
           .setSender(sender)
-          .setSubject(request.getSubject())
-          .setContent(request.getBody())
+          .setSubject(subject)
+          .setContent(content)
           .setProvider(mailProviderSend.getProvider())
-          .setType(event.getType())
+          .setType(type)
           .setReceiver(event.getReceiver())
           .setSendTime(LocalDateTime.now())
-          .setSuccess(true);
+          .setSuccess(success);
       mailSendRecordRepository.save(record);
-    } catch (Exception e) {
-      logger.error(Messages.get("log.core.mail.send_failed", type), e);
-      throw new MailMessageSendException(Messages.get("error.core.mail.send_failed"), e);
+    }
+  }
+
+  private void pauseBetweenSends() {
+    long intervalMillis = mailSendProperties.getSendIntervalMillis();
+    if (intervalMillis <= 0) {
+      return;
+    }
+    try {
+      Thread.sleep(intervalMillis);
+    } catch (InterruptedException exception) {
+      Thread.currentThread().interrupt();
     }
   }
 
