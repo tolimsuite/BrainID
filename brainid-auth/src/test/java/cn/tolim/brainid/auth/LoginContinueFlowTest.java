@@ -30,7 +30,9 @@ import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.MvcResult;
 
-@SpringBootTest(classes = AuthApplication.class)
+@SpringBootTest(
+    classes = AuthApplication.class,
+    properties = "spring.rabbitmq.listener.simple.auto-startup=false")
 @AutoConfigureMockMvc
 @Import(LoginContinueFlowTest.OfflineRepositoryConfiguration.class)
 class LoginContinueFlowTest {

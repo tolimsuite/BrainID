@@ -17,6 +17,7 @@ import cn.tolim.brainid.communal.message.enums.MailProvider;
 import cn.tolim.brainid.communal.message.mail.MailProviderSend;
 import cn.tolim.brainid.communal.message.mail.SendMailRequest;
 import cn.tolim.brainid.communal.repository.message.MailSendRecordRepository;
+import cn.tolim.brainid.support.util.JsonUtils;
 import java.util.HashMap;
 import java.util.Map;
 import org.junit.jupiter.api.BeforeEach;
@@ -46,7 +47,7 @@ class MailMsgEventListenerTest {
   void savesSuccessfulRecordWhenMailWasDelivered() {
     MailMsgEventListener listener = listener();
 
-    listener.onApplicationEvent(event());
+    listener.onMessage(JsonUtils.writeValueAsString(event()));
 
     ArgumentCaptor<MailSendRecordEntity> recordCaptor =
         ArgumentCaptor.forClass(MailSendRecordEntity.class);
@@ -62,7 +63,8 @@ class MailMsgEventListenerTest {
         .sendMailHtml(any(SendMailRequest.class));
     MailMsgEventListener listener = listener();
 
-    assertThatCode(() -> listener.onApplicationEvent(event())).doesNotThrowAnyException();
+    assertThatCode(() -> listener.onMessage(JsonUtils.writeValueAsString(event())))
+        .doesNotThrowAnyException();
 
     ArgumentCaptor<MailSendRecordEntity> recordCaptor =
         ArgumentCaptor.forClass(MailSendRecordEntity.class);
