@@ -13,6 +13,7 @@ import cn.tolim.brainid.authentication.core.jackjson.AuthenticationJacksonModule
 import cn.tolim.brainid.communal.repository.account.UserRepository;
 import cn.tolim.brainid.communal.repository.setting.SettingRepository;
 import cn.tolim.brainid.core.security.configurer.DefaultSecurityConfigurers;
+import cn.tolim.brainid.core.security.filter.ContentSecurityPolicyFilter;
 import cn.tolim.brainid.mgt.authentication.AuthenticationTrustResolverImpl;
 import cn.tolim.brainid.mgt.authentication.MgtAccessDeniedHandler;
 import cn.tolim.brainid.mgt.authentication.MgtAuthenticationEntryPoint;
@@ -55,6 +56,11 @@ public class MgtSecurityConfiguration extends DefaultSecurityConfigurers
   @Bean
   public WebSecurityCustomizer webSecurityCustomizer() {
     return web -> {};
+  }
+
+  @Bean
+  public ContentSecurityPolicyFilter contentSecurityPolicyFilter(SettingRepository settingRepository) {
+    return new ContentSecurityPolicyFilter(settingRepository);
   }
 
   @RefreshScope

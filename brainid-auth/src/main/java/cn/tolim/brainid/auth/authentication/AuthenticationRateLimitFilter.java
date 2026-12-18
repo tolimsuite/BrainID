@@ -14,6 +14,7 @@ import static org.springframework.http.HttpMethod.PUT;
 import cn.tolim.brainid.support.autoconfiguration.SupportProperties;
 import cn.tolim.brainid.support.i18n.Messages;
 import cn.tolim.brainid.support.result.ApiRestResult;
+import cn.tolim.brainid.support.util.IpUtils;
 import cn.tolim.brainid.support.util.HttpResponseUtils;
 import jakarta.servlet.FilterChain;
 import jakarta.servlet.ServletException;
@@ -93,7 +94,7 @@ public class AuthenticationRateLimitFilter extends OncePerRequestFilter {
       filterChain.doFilter(request, response);
       return;
     }
-    String ip = request.getRemoteAddr();
+    String ip = IpUtils.getIpAddr(request);
     String key =
         keyPrefix + COLON + "rate_limit" + COLON + bucket.name().toLowerCase() + COLON + ip;
     Long count =

@@ -33,4 +33,21 @@ class WebAuthenticationDetailsSourceTest {
     assertThat(details.getGeoLocation()).isSameAs(geoLocation);
     assertThat(details.getAuthenticationTime()).isNotNull();
   }
+
+  @Test
+  void resolvesGeoLocationFromTheForwardedClientIp() {
+    UserAgent userAgent = new UserAgent();
+    GeoLocation geoLocation = GeoLocation.builder().ip("203.0.113.10").build();
+    UserAgentParser userAgentParser = mock(UserAgentParser.class);
+    GeoLocationParser geoLocationParser = mock(GeoLocationParser.class);
+    when(geoLocationParser.getGeoLocation("203.0.113.10")).thenReturn(geoLocation);
+    MockHttpServletRequest request = new MockHttpServletRequest();
+    request.setRemoteAddr("172.18.0.1");
+    request.addHeader("X-Forwarded-For", "203.0.113.10, 172.18.0.1");
+
+    WebAuthenticationDetails details =
+        new WebAuthenticationDetailsSource(geoLocationParser, userAgentParser).buildDetails(request);
+
+    assertThat(details.getGeoLocation()).isSameAs(geoLocation);
+  }
 }

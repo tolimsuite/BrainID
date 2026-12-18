@@ -8,22 +8,33 @@ import static cn.tolim.brainid.core.setting.SecuritySettingConstants.SECURITY_BA
 import static cn.tolim.brainid.core.setting.SecuritySettingConstants.SECURITY_BASIC_SESSION_VALID_TIME_MAX;
 import static cn.tolim.brainid.core.setting.SecuritySettingConstants.SECURITY_BASIC_SESSION_VALID_TIME_MIN;
 import static cn.tolim.brainid.core.setting.SecuritySettingConstants.SECURITY_BASIC_DEFAULT_SETTINGS;
+import static cn.tolim.brainid.core.setting.StorageProviderSettingConstants.STORAGE_PROVIDER_KEY;
 import static cn.tolim.brainid.support.constant.BrainIdConstants.DEFAULT_CSRF_COOKIE_NAME;
 import static cn.tolim.brainid.support.constant.BrainIdConstants.DEFAULT_CSRF_HEADER_NAME;
 import static org.springframework.security.web.header.writers.XXssProtectionHeaderWriter.HeaderValue.ENABLED_MODE_BLOCK;
 
 import cn.tolim.brainid.communal.entity.setting.SettingEntity;
+import cn.tolim.brainid.communal.jackjson.encrypt.EncryptionModule;
 import cn.tolim.brainid.communal.repository.setting.SettingRepository;
+import cn.tolim.brainid.communal.storage.StorageConfig;
 import cn.tolim.brainid.core.context.ContextService;
 import cn.tolim.brainid.core.setting.SecuritySettingConstants;
+import cn.tolim.brainid.support.i18n.Messages;
 import cn.tolim.brainid.support.security.csrf.SpaCsrfTokenRequestHandler;
 import cn.tolim.brainid.support.security.redis.PrefixedStringRedisSerializer;
+import cn.tolim.brainid.support.security.util.ContentSecurityPolicyUtils;
+import com.shapesecurity.salvation2.Directives.SourceExpressionDirective;
+import com.shapesecurity.salvation2.FetchDirectiveKind;
+import com.shapesecurity.salvation2.Policy;
+import com.shapesecurity.salvation2.Values.Host;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
 import java.util.stream.Collectors;
 import java.util.stream.Stream;
 import org.jspecify.annotations.Nullable;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import org.springframework.boot.cache.autoconfigure.CacheProperties;
 import org.springframework.data.redis.connection.RedisConnectionFactory;
 import org.springframework.data.redis.core.RedisTemplate;
@@ -54,6 +65,8 @@ import org.springframework.web.cors.CorsConfiguration;
 import org.springframework.web.cors.UrlBasedCorsConfigurationSource;
 
 public class DefaultSecurityConfigurers {
+
+  private static final Logger logger = LoggerFactory.getLogger(DefaultSecurityConfigurers.class);
 
   public DefaultSecurityConfigurers(SettingRepository settingRepository) {
     Assert.notNull(settingRepository, "The settingRepository cannot be null");
@@ -97,6 +110,23 @@ public class DefaultSecurityConfigurers {
   }
 
   public Customizer<HeadersConfigurer<HttpSecurity>> withHeadersConfigurerDefaults() {
+    String effectiveContentSecurityPolicy = resolveContentSecurityPolicy();
+    return configurer ->
+        configurer
+            .xssProtection(xssProtection -> xssProtection.headerValue(ENABLED_MODE_BLOCK))
+            .contentSecurityPolicy(config -> config.policyDirectives(effectiveContentSecurityPolicy))
+            .referrerPolicy(referrerPolicyConfig ->
+                referrerPolicyConfig.policy(
+                    ReferrerPolicyHeaderWriter.ReferrerPolicy.STRICT_ORIGIN_WHEN_CROSS_ORIGIN))
+            .frameOptions(HeadersConfigurer.FrameOptionsConfig::deny)
+            .contentTypeOptions(contentTypeOptionsConfig -> {})
+            .permissionsPolicyHeader(permissionsPolicyConfig ->
+                permissionsPolicyConfig.policy(
+                    "camera=(), fullscreen=(self), geolocation=(), gyroscope=(), magnetometer=(),"
+                        + " microphone=(), midi=(), payment=(), sync-xhr=()"));
+  }
+
+  public String resolveContentSecurityPolicy() {
     List<SettingEntity> list = settingRepository.findByNameIn(SECURITY_DEFENSE_POLICY_KEY);
     Map<String, String> map =
         list.stream()
@@ -110,19 +140,42 @@ public class DefaultSecurityConfigurers {
                 .replace("\r\n", "")
             : SecuritySettingConstants.SECURITY_DEFENSE_POLICY_DEFAULT_SETTINGS.get(
                 SECURITY_DEFENSE_POLICY_CONTENT_SECURITY_POLICY);
-    return configurer ->
-        configurer
-            .xssProtection(xssProtection -> xssProtection.headerValue(ENABLED_MODE_BLOCK))
-            .contentSecurityPolicy(config -> config.policyDirectives(contentSecurityPolicy))
-            .referrerPolicy(referrerPolicyConfig ->
-                referrerPolicyConfig.policy(
-                    ReferrerPolicyHeaderWriter.ReferrerPolicy.STRICT_ORIGIN_WHEN_CROSS_ORIGIN))
-            .frameOptions(HeadersConfigurer.FrameOptionsConfig::deny)
-            .contentTypeOptions(contentTypeOptionsConfig -> {})
-            .permissionsPolicyHeader(permissionsPolicyConfig ->
-                permissionsPolicyConfig.policy(
-                    "camera=(), fullscreen=(self), geolocation=(), gyroscope=(), magnetometer=(),"
-                        + " microphone=(), midi=(), payment=(), sync-xhr=()"));
+    return withStorageImageHost(contentSecurityPolicy);
+  }
+
+  String withStorageImageHost(String contentSecurityPolicy) {
+    SettingEntity setting = settingRepository.findByName(STORAGE_PROVIDER_KEY);
+    if (Objects.isNull(setting) || !StringUtils.hasText(setting.getValue())) {
+      return contentSecurityPolicy;
+    }
+    try {
+      StorageConfig config =
+          EncryptionModule.deserializerDecryptWithDefaultTyping()
+              .readValue(setting.getValue(), StorageConfig.class);
+      if (Objects.isNull(config)
+          || Objects.isNull(config.getConfig())
+          || !StringUtils.hasText(config.getConfig().getDomain())) {
+        return contentSecurityPolicy;
+      }
+      Policy policy = ContentSecurityPolicyUtils.parse(contentSecurityPolicy);
+      SourceExpressionDirective imgSrc =
+          policy.getFetchDirective(FetchDirectiveKind.ImgSrc).orElse(null);
+      Host host = Host.parseHost(config.getConfig().getDomain().trim()).orElse(null);
+      if (Objects.isNull(imgSrc) || Objects.isNull(host)) {
+        return contentSecurityPolicy;
+      }
+      imgSrc.removeHost(host);
+      imgSrc.addHost(
+          host,
+          (severity, message) -> {
+            throw new IllegalArgumentException(message);
+          });
+      return policy.toString();
+    } catch (RuntimeException exception) {
+      logger.warn(
+          Messages.get("log.core.csp.add_img_src_host_failed", exception.getMessage()), exception);
+      return contentSecurityPolicy;
+    }
   }
 
   public Customizer<RememberMeConfigurer<HttpSecurity>> withRememberMeConfigurerDefaults() {

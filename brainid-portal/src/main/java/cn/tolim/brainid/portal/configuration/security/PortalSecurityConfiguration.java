@@ -14,6 +14,7 @@ import static org.springframework.security.config.Customizer.withDefaults;
 
 import cn.tolim.brainid.authentication.core.jackjson.AuthenticationJacksonModule;
 import cn.tolim.brainid.communal.repository.setting.SettingRepository;
+import cn.tolim.brainid.core.security.filter.ContentSecurityPolicyFilter;
 import cn.tolim.brainid.portal.authentication.PortalLogoutSuccessEventListener;
 import cn.tolim.brainid.support.geo.GeoLocationParser;
 import cn.tolim.brainid.support.security.authentication.WebAuthenticationDetailsSource;
@@ -57,6 +58,11 @@ public class PortalSecurityConfiguration extends AbstractSecurityConfiguration
                 PathPatternRequestMatcher.pathPattern(GET, "/webjars/**"),
                 PathPatternRequestMatcher.pathPattern(GET, "/images/**"),
                 PathPatternRequestMatcher.pathPattern(GET, "/favicon.ico"));
+  }
+
+  @Bean
+  public ContentSecurityPolicyFilter contentSecurityPolicyFilter(SettingRepository settingRepository) {
+    return new ContentSecurityPolicyFilter(settingRepository);
   }
 
   @RefreshScope
