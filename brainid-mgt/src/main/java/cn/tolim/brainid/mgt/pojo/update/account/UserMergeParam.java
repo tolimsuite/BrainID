@@ -19,4 +19,3 @@ public class UserMergeParam implements Serializable {
   @NotBlank(message = "{validation.mgt.user_id.required}")
   private String targetUserId;
 }
-
