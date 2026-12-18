@@ -102,7 +102,7 @@ supervisord.
 
 ### Run the full service with Docker Compose
 
-Requirements: Docker and Compose, plus reachable PostgreSQL, Redis, and Elasticsearch instances.
+Requirements: Docker and Compose, plus reachable PostgreSQL, Redis, RabbitMQ, and Elasticsearch instances.
 
 The image is published to Tencent Cloud Container Registry for `linux/amd64` and `linux/arm64`; log in once before pulling it.
 
@@ -114,8 +114,8 @@ docker compose -f deploy/docker-compose.yml up -d
 `deploy/docker-compose.yml` is the general-purpose stack: it runs only the application
 container and expects the middleware services to be external. The defaults resolve PostgreSQL
 (`jdbc:postgresql://host.docker.internal:5432/brainid`), Redis (`host.docker.internal:6379`),
-and Elasticsearch (`http://host.docker.internal:9200`) on the Docker host; point
-`SPRING_DATASOURCE_*`, `SPRING_DATA_REDIS_*`, `BRAINID_ELASTICSEARCH_URIS`, and
+RabbitMQ (`host.docker.internal:5672`), and Elasticsearch (`http://host.docker.internal:9200`) on
+the Docker host; point `SPRING_DATASOURCE_*`, `SPRING_DATA_REDIS_*`, `SPRING_RABBITMQ_*`, `BRAINID_ELASTICSEARCH_URIS`, and
 `SPRING_ELASTICSEARCH_*` at your own instances when they live elsewhere. The application is
 published on host `8080` (HTTP) and on the port configured by `BRAINID_HTTPS_PUBLIC_PORT`
 (TLS, default `8443`, container port `8443`) and starts in plain-HTTP mode on the
@@ -147,10 +147,22 @@ container name, and publishes host `18080`. It does not carry credentials inline
 `deploy/.env.example` to `deploy/.env`, replace every placeholder, and start it with
 `docker compose --env-file deploy/.env -f deploy/docker-compose-1panel.yml up -d`. The env file
 must define `SPRING_DATASOURCE_PASSWORD`, `SPRING_DATA_REDIS_PASSWORD`,
-`SPRING_ELASTICSEARCH_PASSWORD`, `BRAINID_AUTH_CLIENTS_PORTAL_SECRET`,
+`SPRING_RABBITMQ_PASSWORD`, `SPRING_ELASTICSEARCH_PASSWORD`, `BRAINID_AUTH_CLIENTS_PORTAL_SECRET`,
 `BRAINID_AUTH_CLIENTS_MGT_SECRET`, `BRAINID_AUTH_PORTAL_CLIENT_SECRET`, and
-`BRAINID_AUTH_MGT_CLIENT_SECRET`. All seven credentials appeared in earlier repository
-revisions; rotate every one of them before deploying from this revision.
+`BRAINID_AUTH_MGT_CLIENT_SECRET`. The original seven credentials appeared in earlier repository
+revisions; rotate every one of them before deploying from this revision, and replace the new
+RabbitMQ credentials as well. The private
+deployment expects the RabbitMQ service on `1panel-network` at `rabbitmq-brainid` by default;
+override `SPRING_RABBITMQ_HOST` when it has another container name.
+
+### RabbitMQ messaging
+
+All four processes use RabbitMQ through the `brainid-rabbitmq` module. Configuration refresh
+requests are broadcast to every instance, auth-session destruction publishes a session
+revocation event so client applications can discard their local sessions, and mail and SMS
+deliveries are consumed from durable work queues with a 10-minute message TTL and dead-letter
+queues. OIDC back-channel logout is still used for OIDC clients. The broker is required at
+runtime and is checked by each application's readiness probe.
 
 | Service | Address |
 | --- | --- |
@@ -235,6 +247,8 @@ variables:
 | `POSTGRES_USER` / `POSTGRES_PASSWORD` | `brainid` / required | PostgreSQL credentials |
 | `POSTGRES_PARAMS` | empty | Extra JDBC URL parameters, for example `?sslmode=require` |
 | `REDIS_HOST` / `REDIS_PORT` / `REDIS_PASSWORD` | required / `6379` / empty | Redis connection |
+| `SPRING_RABBITMQ_HOST` / `SPRING_RABBITMQ_PORT` | `host.docker.internal` / `5672` | RabbitMQ broker |
+| `SPRING_RABBITMQ_USERNAME` / `SPRING_RABBITMQ_PASSWORD` | `brainid` / `brainid` | RabbitMQ credentials |
 | `BRAINID_ELASTICSEARCH_URIS` | required | Elasticsearch endpoints |
 | `ELASTICSEARCH_USERNAME` / `ELASTICSEARCH_PASSWORD` | empty | Elasticsearch credentials |
 | `BRAINID_PORTAL_DOMAIN` / `BRAINID_MGT_DOMAIN` / `BRAINID_AUTH_DOMAIN` / `BRAINID_OPENAPI_DOMAIN` | required | Public domains |

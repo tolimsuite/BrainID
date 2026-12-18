@@ -6,12 +6,15 @@ BrainID 的重要变更记录在此。
 
 ### 新增功能
 
+- 新增 `brainid-rabbitmq` 模块与 RabbitMQ 拓扑，提供跨服务消息传递：配置刷新广播到所有
+  实例，auth 会话销毁时发布会话下线事件以清理 Portal/MGT 的 OIDC 会话，邮件和短信通过
+  单活跃消费者、带 TTL 与死信队列的持久化队列发送；OIDC 客户端继续使用 back-channel logout。
 - 邮箱服务和短信服务设置支持选择发送语言（中文 / English）；旧邮件配置默认使用中文。
 
 ### 问题修复
 
-- 暂时性 SMTP 失败会自动重试，邮件发送改为专用单线程执行器并加入发送间隔，修复批量发送时
-  返回 SMTP 451 的问题。
+- 暂时性 SMTP 失败会自动重试，邮件通过单活跃消费者的 RabbitMQ 队列串行发送并保留发送间隔，
+  修复批量发送时返回 SMTP 451 的问题。
 - Portal 与 MGT 的 OIDC 会话映射改为 Redis 持久化，并将 ID Token 退出提示保留至浏览器会话
   最大有效期，应用重启后 RP 发起退出与 back-channel logout 仍可清理各端会话。
 - 管理员强制下线用户或用户在 Portal 修改密码时，同时终止 auth 的 SSO 会话并清理 Portal/MGT
@@ -28,6 +31,8 @@ BrainID 的重要变更记录在此。
 - 重新生成新增邮件语言字段对应的 OpenAPI 契约与 TypeScript 客户端，并为 SMTP 重试、OIDC
   会话持久化、真实客户端 IP 转发、CSP 响应头、邮件/短信发送语言与 Portal 验证码文案补充
   回归测试。
+- 在两份 Compose 配置和文档中补充必需的 RabbitMQ 中间件及连接变量，将 RabbitMQ 纳入各应用
+  的就绪检查，并补充队列拓扑、配置刷新广播、会话下线消费及邮件/短信消息载荷测试。
 
 ## [0.1.2-ga] - 2026-12-18
 
