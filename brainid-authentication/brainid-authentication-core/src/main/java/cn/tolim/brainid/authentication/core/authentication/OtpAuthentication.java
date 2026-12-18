@@ -37,7 +37,7 @@ public class OtpAuthentication extends AbstractAuthenticationToken implements ja
       String recipient,
       String type,
       Collection<? extends GrantedAuthority> authorities) {
-    super(authorities);
+    super(AuthenticationFactorAuthorities.withFactor(authorities, type));
     this.recipient = recipient;
     this.principal = principal;
     this.type = type;

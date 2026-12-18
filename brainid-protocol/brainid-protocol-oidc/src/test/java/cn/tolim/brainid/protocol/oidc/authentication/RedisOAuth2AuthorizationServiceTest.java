@@ -10,7 +10,15 @@ import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
 import cn.tolim.brainid.support.crypto.CryptoFacade;
+import cn.tolim.brainid.protocol.oidc.jackson.OidcProtocolJacksonModule;
+import cn.tolim.brainid.support.security.authentication.AuthenticationProvider;
+import cn.tolim.brainid.support.security.authentication.WebAuthenticationDetails;
+import cn.tolim.brainid.support.security.userdetails.UserDetails;
+import cn.tolim.brainid.support.security.userdetails.UserType;
+import java.security.Principal;
 import java.time.Instant;
+import java.time.LocalDateTime;
+import java.time.ZoneId;
 import java.util.Collection;
 import java.util.List;
 import java.util.Set;
@@ -21,6 +29,9 @@ import org.mockito.ArgumentCaptor;
 import org.springframework.data.redis.core.RedisOperations;
 import org.springframework.data.redis.core.SetOperations;
 import org.springframework.data.redis.core.ValueOperations;
+import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
+import org.springframework.security.core.Authentication;
+import org.springframework.security.core.authority.FactorGrantedAuthority;
 import org.springframework.security.oauth2.core.AuthorizationGrantType;
 import org.springframework.security.oauth2.core.ClientAuthenticationMethod;
 import org.springframework.security.oauth2.core.OAuth2AccessToken;
@@ -88,6 +99,69 @@ class RedisOAuth2AuthorizationServiceTest {
     assertThat(restored.getToken(OAuth2AuthorizationCode.class).getToken().getTokenValue())
         .isEqualTo(CODE);
     assertThat(restored.getAccessToken().getToken().getTokenValue()).isEqualTo(ACCESS_TOKEN);
+  }
+
+  @Test
+  void saveBackfillsPasswordFactorForLegacyAuthorization() {
+    LocalDateTime authenticationTime = LocalDateTime.of(2026, 1, 1, 8, 0);
+    OAuth2Authorization legacyAuthorization = legacyAuthorization(authenticationTime);
+
+    service.save(legacyAuthorization);
+
+    ArgumentCaptor<String> payload = ArgumentCaptor.forClass(String.class);
+    verify(valueOperations)
+        .set(eq(ID_TO_AUTHORIZATION), payload.capture(), anyLong(), eq(TimeUnit.SECONDS));
+    when(valueOperations.get(ID_TO_AUTHORIZATION)).thenReturn(payload.getValue());
+    OAuth2Authorization restored = service.findById(AUTHORIZATION_ID);
+    assertPasswordFactorBackfilled(restored, authenticationTime);
+  }
+
+  @Test
+  void findByIdBackfillsPasswordFactorForStoredLegacyAuthorization() throws Exception {
+    LocalDateTime authenticationTime = LocalDateTime.of(2026, 1, 1, 8, 0);
+    OAuth2Authorization legacyAuthorization = legacyAuthorization(authenticationTime);
+    String payload =
+        OidcProtocolJacksonModule.authorizationMapper(getClass().getClassLoader())
+            .writeValueAsString(legacyAuthorization);
+    when(valueOperations.get(ID_TO_AUTHORIZATION)).thenReturn(payload);
+
+    OAuth2Authorization restored = service.findById(AUTHORIZATION_ID);
+
+    assertPasswordFactorBackfilled(restored, authenticationTime);
+  }
+
+  private OAuth2Authorization legacyAuthorization(LocalDateTime authenticationTime) {
+    UserDetails principal =
+        new UserDetails("user-1", "alice", "", UserType.USER, true, true, true, true, List.of());
+    UsernamePasswordAuthenticationToken authentication =
+        UsernamePasswordAuthenticationToken.authenticated(principal, null, List.of());
+    authentication.setDetails(
+        new WebAuthenticationDetails(
+            "127.0.0.1",
+            "session-id",
+            null,
+            null,
+            AuthenticationProvider.USERNAME_PASSWORD,
+            authenticationTime));
+    return OAuth2Authorization.from(authorization)
+        .attribute(Principal.class.getName(), authentication)
+        .build();
+  }
+
+  private static void assertPasswordFactorBackfilled(
+      OAuth2Authorization restored, LocalDateTime authenticationTime) {
+    Authentication restoredAuthentication = restored.getAttribute(Principal.class.getName());
+    assertThat(restoredAuthentication.getAuthorities())
+        .filteredOn(FactorGrantedAuthority.class::isInstance)
+        .singleElement()
+        .satisfies(
+            authority -> {
+              FactorGrantedAuthority factorAuthority = (FactorGrantedAuthority) authority;
+              assertThat(factorAuthority.getAuthority())
+                  .isEqualTo(FactorGrantedAuthority.PASSWORD_AUTHORITY);
+              assertThat(factorAuthority.getIssuedAt())
+                  .isEqualTo(authenticationTime.atZone(ZoneId.systemDefault()).toInstant());
+            });
   }
 
   @Test

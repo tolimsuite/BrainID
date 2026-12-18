@@ -17,6 +17,7 @@ import java.util.Set;
 import org.junit.jupiter.api.Test;
 import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
 import org.springframework.security.core.Authentication;
+import org.springframework.security.core.authority.FactorGrantedAuthority;
 import org.springframework.security.oauth2.core.AuthorizationGrantType;
 import org.springframework.security.oauth2.core.ClientAuthenticationMethod;
 import org.springframework.security.oauth2.core.OAuth2AccessToken;
@@ -159,5 +160,11 @@ class OAuth2AuthorizationDeserializerTest {
         .isEqualTo(IdentityProviderType.FEISHU_OAUTH);
     assertThat(restoredIdentityProvider.getProviderId()).isEqualTo("feishu");
     assertThat(restoredIdentityProvider.getPrincipal()).isInstanceOf(UserDetails.class);
+    assertThat(restoredAuthentication.getAuthorities())
+        .filteredOn(FactorGrantedAuthority.class::isInstance)
+        .singleElement()
+        .satisfies(
+            authority ->
+                assertThat(authority.getAuthority()).isEqualTo("FACTOR_FEISHU_OAUTH"));
   }
 }
