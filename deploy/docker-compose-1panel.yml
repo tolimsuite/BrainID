@@ -7,7 +7,7 @@ networks:
 services:
   brainid:
     container_name: brainid
-    image: crpi-phd3cqbfis9wt0gb.cn-hongkong.personal.cr.aliyuncs.com/tolim/brainid:latest
+    image: ccr.ccs.tencentyun.com/tolim/brainid:latest
     restart: unless-stopped
     init: true
     stop_grace_period: 60s
