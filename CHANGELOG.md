@@ -6,6 +6,24 @@ All notable changes to BrainID are documented here.
 
 No changes yet.
 
+## [0.1.2-ga] - 2026-12-18
+
+### Bug Fixes
+
+- Fix Feishu, DingTalk, email/SMS code and identity-binding logins missing
+  `FactorGrantedAuthority`, which made OIDC `/oauth2/token` fail with
+  `authenticationTime cannot be null` while generating ID tokens (HTTP 500) and caused
+  portal login callback 401 errors; legacy authorizations and password sessions missing
+  the factor authority are backfilled automatically.
+- Fix Feishu identity-source synchronization rolling back the whole batch when updating an
+  account without an expiry date, such as the initial administrator, because `expireDate`
+  was passed to `Date.valueOf` while null.
+
+### Chores
+
+- Added regression tests for authentication factor authorities, legacy authorization
+  backfill, ID token `auth_time`, and null expiry dates during user synchronization.
+
 ## [0.1.1-ga] - 2026-12-18
 
 ### Bug Fixes
