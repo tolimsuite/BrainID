@@ -49,7 +49,7 @@ export const IdentitySourceEventApiAxiosParamCreator = function (configuration?:
         mgtIdentitySourceEventGetIdentitySourceSynchronizeRecordList: async (identitySourceId: string, current?: number, pageSize?: number, sorts?: Array<Sort>, filters?: Array<Filter>, actionType?: MgtIdentitySourceEventGetIdentitySourceSynchronizeRecordListActionTypeEnum, objectType?: MgtIdentitySourceEventGetIdentitySourceSynchronizeRecordListObjectTypeEnum, status?: MgtIdentitySourceEventGetIdentitySourceSynchronizeRecordListStatusEnum, options: RawAxiosRequestConfig = {}): Promise<RequestArgs> => {
             // verify required parameter 'identitySourceId' is not null or undefined
             assertParamExists('mgtIdentitySourceEventGetIdentitySourceSynchronizeRecordList', 'identitySourceId', identitySourceId)
-            const localVarPath = `/apis/brainid.tolim.cn/0.1.0-beta.3/identity_source/event/record_list`;
+            const localVarPath = `/apis/brainid.tolim.cn/v1/identity_source/event/record_list`;
             // use dummy base URL string because the URL constructor only accepts absolute URLs.
             const localVarUrlObj = new URL(localVarPath, DUMMY_BASE_URL);
             let baseOptions;

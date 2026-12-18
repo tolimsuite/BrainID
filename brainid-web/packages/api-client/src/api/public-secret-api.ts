@@ -37,7 +37,7 @@ export const PublicSecretApiAxiosParamCreator = function (configuration?: Config
         corePublicSecretGetPublicSecret: async (type: CorePublicSecretGetPublicSecretTypeEnum, options: RawAxiosRequestConfig = {}): Promise<RequestArgs> => {
             // verify required parameter 'type' is not null or undefined
             assertParamExists('corePublicSecretGetPublicSecret', 'type', type)
-            const localVarPath = `/apis/brainid.tolim.cn/0.1.0-beta.3/public_secret`;
+            const localVarPath = `/apis/brainid.tolim.cn/v1/public_secret`;
             // use dummy base URL string because the URL constructor only accepts absolute URLs.
             const localVarUrlObj = new URL(localVarPath, DUMMY_BASE_URL);
             let baseOptions;

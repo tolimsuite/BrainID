@@ -34,7 +34,7 @@ export const LoginConfigurationApiAxiosParamCreator = function (configuration?: 
          * @throws {RequiredError}
          */
         authLoginConfigGetLoginConfig: async (options: RawAxiosRequestConfig = {}): Promise<RequestArgs> => {
-            const localVarPath = `/apis/brainid.tolim.cn/0.1.0-beta.3/login/config`;
+            const localVarPath = `/apis/brainid.tolim.cn/v1/login/config`;
             // use dummy base URL string because the URL constructor only accepts absolute URLs.
             const localVarUrlObj = new URL(localVarPath, DUMMY_BASE_URL);
             let baseOptions;

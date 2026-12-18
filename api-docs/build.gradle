@@ -11,7 +11,7 @@ java {
 description = 'OpenAPI documentation generation and validation. No business code.'
 
 def document = layout.projectDirectory.file("openapi/v3_0/apis_api_${project.version}.json")
-def apiPrefix = "/apis/brainid.tolim.cn/${project.version}"
+def apiPrefix = "/apis/brainid.tolim.cn/v1"
 def portalFragment = project(':brainid-portal').layout.buildDirectory.file('api-docs/portal.json')
 def mgtFragment = project(':brainid-mgt').layout.buildDirectory.file('api-docs/mgt.json')
 def openApiFragment = project(':brainid-open-api').layout.buildDirectory.file('api-docs/open-api.json')
@@ -46,7 +46,7 @@ tasks.register('generateOpenApiDocs', JavaExec) {
 
 tasks.register('validateOpenApiDocs', JavaExec) {
     group = 'verification'
-    description = 'Validate the committed OpenAPI document against the versioned API prefix.'
+    description = 'Validate the committed OpenAPI document against the fixed API prefix.'
     classpath = sourceSets.main.runtimeClasspath
     mainClass = 'cn.tolim.brainid.apidocs.OpenApiDocumentValidator'
     args document.asFile.absolutePath, apiPrefix, project.version.toString()

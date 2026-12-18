@@ -1,6 +1,5 @@
 package cn.tolim.brainid.support.constant;
 
-import cn.tolim.brainid.support.Version;
 import java.time.format.DateTimeFormatter;
 
 public interface BrainIdConstants {
@@ -9,7 +8,7 @@ public interface BrainIdConstants {
 
   String PATH_SEPARATOR = "/";
 
-  String API_PATH = "/apis/brainid.tolim.cn/" + Version.VERSION;
+  String API_PATH = "/apis/brainid.tolim.cn/v1";
 
   String V1_API_PATH = API_PATH;
 

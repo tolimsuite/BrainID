@@ -56,7 +56,7 @@ export const AccountApiAxiosParamCreator = function (configuration?: Configurati
         portalAccountChangeEmail: async (changeEmailRequest: ChangeEmailRequest, options: RawAxiosRequestConfig = {}): Promise<RequestArgs> => {
             // verify required parameter 'changeEmailRequest' is not null or undefined
             assertParamExists('portalAccountChangeEmail', 'changeEmailRequest', changeEmailRequest)
-            const localVarPath = `/apis/brainid.tolim.cn/0.1.0-beta.3/account/change_email`;
+            const localVarPath = `/apis/brainid.tolim.cn/v1/account/change_email`;
             // use dummy base URL string because the URL constructor only accepts absolute URLs.
             const localVarUrlObj = new URL(localVarPath, DUMMY_BASE_URL);
             let baseOptions;
@@ -91,7 +91,7 @@ export const AccountApiAxiosParamCreator = function (configuration?: Configurati
         portalAccountChangeInfo: async (updateUserInfoRequest: UpdateUserInfoRequest, options: RawAxiosRequestConfig = {}): Promise<RequestArgs> => {
             // verify required parameter 'updateUserInfoRequest' is not null or undefined
             assertParamExists('portalAccountChangeInfo', 'updateUserInfoRequest', updateUserInfoRequest)
-            const localVarPath = `/apis/brainid.tolim.cn/0.1.0-beta.3/account/change_info`;
+            const localVarPath = `/apis/brainid.tolim.cn/v1/account/change_info`;
             // use dummy base URL string because the URL constructor only accepts absolute URLs.
             const localVarUrlObj = new URL(localVarPath, DUMMY_BASE_URL);
             let baseOptions;
@@ -126,7 +126,7 @@ export const AccountApiAxiosParamCreator = function (configuration?: Configurati
         portalAccountChangePassword: async (changePasswordRequest: ChangePasswordRequest, options: RawAxiosRequestConfig = {}): Promise<RequestArgs> => {
             // verify required parameter 'changePasswordRequest' is not null or undefined
             assertParamExists('portalAccountChangePassword', 'changePasswordRequest', changePasswordRequest)
-            const localVarPath = `/apis/brainid.tolim.cn/0.1.0-beta.3/account/change_password`;
+            const localVarPath = `/apis/brainid.tolim.cn/v1/account/change_password`;
             // use dummy base URL string because the URL constructor only accepts absolute URLs.
             const localVarUrlObj = new URL(localVarPath, DUMMY_BASE_URL);
             let baseOptions;
@@ -161,7 +161,7 @@ export const AccountApiAxiosParamCreator = function (configuration?: Configurati
         portalAccountChangePhone: async (changePhoneRequest: ChangePhoneRequest, options: RawAxiosRequestConfig = {}): Promise<RequestArgs> => {
             // verify required parameter 'changePhoneRequest' is not null or undefined
             assertParamExists('portalAccountChangePhone', 'changePhoneRequest', changePhoneRequest)
-            const localVarPath = `/apis/brainid.tolim.cn/0.1.0-beta.3/account/change_phone`;
+            const localVarPath = `/apis/brainid.tolim.cn/v1/account/change_phone`;
             // use dummy base URL string because the URL constructor only accepts absolute URLs.
             const localVarUrlObj = new URL(localVarPath, DUMMY_BASE_URL);
             let baseOptions;
@@ -193,7 +193,7 @@ export const AccountApiAxiosParamCreator = function (configuration?: Configurati
          * @throws {RequiredError}
          */
         portalAccountGetBoundIdpList: async (options: RawAxiosRequestConfig = {}): Promise<RequestArgs> => {
-            const localVarPath = `/apis/brainid.tolim.cn/0.1.0-beta.3/account/bound_idp`;
+            const localVarPath = `/apis/brainid.tolim.cn/v1/account/bound_idp`;
             // use dummy base URL string because the URL constructor only accepts absolute URLs.
             const localVarUrlObj = new URL(localVarPath, DUMMY_BASE_URL);
             let baseOptions;
@@ -226,7 +226,7 @@ export const AccountApiAxiosParamCreator = function (configuration?: Configurati
         portalAccountPrepareChangeEmail: async (prepareChangeEmailRequest: PrepareChangeEmailRequest, options: RawAxiosRequestConfig = {}): Promise<RequestArgs> => {
             // verify required parameter 'prepareChangeEmailRequest' is not null or undefined
             assertParamExists('portalAccountPrepareChangeEmail', 'prepareChangeEmailRequest', prepareChangeEmailRequest)
-            const localVarPath = `/apis/brainid.tolim.cn/0.1.0-beta.3/account/prepare_change_email`;
+            const localVarPath = `/apis/brainid.tolim.cn/v1/account/prepare_change_email`;
             // use dummy base URL string because the URL constructor only accepts absolute URLs.
             const localVarUrlObj = new URL(localVarPath, DUMMY_BASE_URL);
             let baseOptions;
@@ -261,7 +261,7 @@ export const AccountApiAxiosParamCreator = function (configuration?: Configurati
         portalAccountPrepareChangePassword: async (prepareChangePasswordRequest: PrepareChangePasswordRequest, options: RawAxiosRequestConfig = {}): Promise<RequestArgs> => {
             // verify required parameter 'prepareChangePasswordRequest' is not null or undefined
             assertParamExists('portalAccountPrepareChangePassword', 'prepareChangePasswordRequest', prepareChangePasswordRequest)
-            const localVarPath = `/apis/brainid.tolim.cn/0.1.0-beta.3/account/prepare_change_password`;
+            const localVarPath = `/apis/brainid.tolim.cn/v1/account/prepare_change_password`;
             // use dummy base URL string because the URL constructor only accepts absolute URLs.
             const localVarUrlObj = new URL(localVarPath, DUMMY_BASE_URL);
             let baseOptions;
@@ -296,7 +296,7 @@ export const AccountApiAxiosParamCreator = function (configuration?: Configurati
         portalAccountPrepareChangePhone: async (prepareChangePhoneRequest: PrepareChangePhoneRequest, options: RawAxiosRequestConfig = {}): Promise<RequestArgs> => {
             // verify required parameter 'prepareChangePhoneRequest' is not null or undefined
             assertParamExists('portalAccountPrepareChangePhone', 'prepareChangePhoneRequest', prepareChangePhoneRequest)
-            const localVarPath = `/apis/brainid.tolim.cn/0.1.0-beta.3/account/prepare_change_phone`;
+            const localVarPath = `/apis/brainid.tolim.cn/v1/account/prepare_change_phone`;
             // use dummy base URL string because the URL constructor only accepts absolute URLs.
             const localVarUrlObj = new URL(localVarPath, DUMMY_BASE_URL);
             let baseOptions;
@@ -331,7 +331,7 @@ export const AccountApiAxiosParamCreator = function (configuration?: Configurati
         portalAccountResetPassword: async (resetPasswordRequest: ResetPasswordRequest, options: RawAxiosRequestConfig = {}): Promise<RequestArgs> => {
             // verify required parameter 'resetPasswordRequest' is not null or undefined
             assertParamExists('portalAccountResetPassword', 'resetPasswordRequest', resetPasswordRequest)
-            const localVarPath = `/apis/brainid.tolim.cn/0.1.0-beta.3/account/reset_password`;
+            const localVarPath = `/apis/brainid.tolim.cn/v1/account/reset_password`;
             // use dummy base URL string because the URL constructor only accepts absolute URLs.
             const localVarUrlObj = new URL(localVarPath, DUMMY_BASE_URL);
             let baseOptions;
@@ -366,7 +366,7 @@ export const AccountApiAxiosParamCreator = function (configuration?: Configurati
         portalAccountUnbindIdp: async (id: string, options: RawAxiosRequestConfig = {}): Promise<RequestArgs> => {
             // verify required parameter 'id' is not null or undefined
             assertParamExists('portalAccountUnbindIdp', 'id', id)
-            const localVarPath = `/apis/brainid.tolim.cn/0.1.0-beta.3/account/unbind_idp/{id}`
+            const localVarPath = `/apis/brainid.tolim.cn/v1/account/unbind_idp/{id}`
                 .replace('{id}', encodeURIComponent(String(id)));
             // use dummy base URL string because the URL constructor only accepts absolute URLs.
             const localVarUrlObj = new URL(localVarPath, DUMMY_BASE_URL);

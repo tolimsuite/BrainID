@@ -14,8 +14,10 @@ import cn.tolim.brainid.mgt.pojo.result.account.*;
 import cn.tolim.brainid.mgt.pojo.result.app.UserIdpBindListResult;
 import cn.tolim.brainid.mgt.pojo.save.account.UserCreateParam;
 import cn.tolim.brainid.mgt.pojo.update.account.ResetPasswordParam;
+import cn.tolim.brainid.mgt.pojo.update.account.UserMergeParam;
 import cn.tolim.brainid.mgt.pojo.update.account.UserUpdateParam;
 import cn.tolim.brainid.mgt.service.account.UserService;
+import cn.tolim.brainid.mgt.service.account.UserMergeService;
 import cn.tolim.brainid.mgt.service.app.UserIdpBindService;
 import cn.tolim.brainid.support.lock.Lock;
 import cn.tolim.brainid.support.repository.page.domain.Page;
@@ -117,6 +119,18 @@ public class UserController {
               + " @sae.hasAuthority(T(cn.tolim.brainid.support.security.userdetails.UserType).ADMIN)")
   public ApiRestResult<Boolean> batchDeleteUser(String[] ids) {
     return ApiRestResult.<Boolean>builder().result(userService.batchDeleteUser(ids)).build();
+  }
+
+  @Lock
+  @Operation(summary = "Merge User")
+  @Audit(type = EventType.MERGE_USER)
+  @PostMapping(value = "/merge")
+  @PreAuthorize(
+      value =
+          "authenticated and"
+              + " @sae.hasAuthority(T(cn.tolim.brainid.support.security.userdetails.UserType).ADMIN)")
+  public ApiRestResult<Boolean> mergeUser(@RequestBody @Validated UserMergeParam param) {
+    return ApiRestResult.<Boolean>builder().result(userMergeService.mergeUser(param)).build();
   }
 
   @Operation(summary = "Get user details")
@@ -291,6 +305,8 @@ public class UserController {
   }
 
   private final UserService userService;
+
+  private final UserMergeService userMergeService;
 
   private final OtpContextHelp otpContextHelp;
 

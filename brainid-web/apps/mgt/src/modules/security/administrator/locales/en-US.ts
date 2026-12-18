@@ -27,7 +27,8 @@ export default {
   'pages.setting.administrator.table.columns.option.reset_password': 'Reset password',
   'pages.setting.administrator.add_administrator': 'Add administrator',
   'pages.setting.administrator.modal.from.user': 'User',
-  'pages.setting.administrator.modal.from.user.placeholder': 'Search and select a user',
+  'pages.setting.administrator.modal.from.user.placeholder':
+    'Search by username, name, phone or email',
   'pages.setting.administrator.modal.from.user.rule.0.message': 'Please select a user',
   'pages.setting.administrator.edit_administrator': 'Edit administrator',
   'pages.setting.administrator.modal.base_info_form': 'Basic information',

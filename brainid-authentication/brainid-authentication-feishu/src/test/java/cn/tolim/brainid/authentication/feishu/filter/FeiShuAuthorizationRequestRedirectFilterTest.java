@@ -28,6 +28,7 @@ class FeiShuAuthorizationRequestRedirectFilterTest {
   void redirectsToFeishuAuthorizationEndpoint() throws Exception {
     SupportProperties supportProperties = new SupportProperties();
     supportProperties.getServer().setPortalPublicBaseUrl("https://portal.example.com");
+    supportProperties.getServer().setAuthPublicBaseUrl("https://sso.example.com");
     ApplicationContext applicationContext = mock(ApplicationContext.class);
     when(applicationContext.getBean(SupportProperties.class)).thenReturn(supportProperties);
     ApplicationContextHelp.setApplicationContext(applicationContext);
@@ -59,6 +60,15 @@ class FeiShuAuthorizationRequestRedirectFilterTest {
         .startsWith("https://passport.feishu.cn/suite/passport/oauth/authorize")
         .contains("client_id=app-id")
         .contains("response_type=code");
+    String redirectUri =
+        URLDecoder.decode(
+            UriComponentsBuilder.fromUriString(response.getRedirectedUrl())
+                .build()
+                .getQueryParams()
+                .getFirst("redirect_uri"),
+            StandardCharsets.UTF_8);
+    assertThat(redirectUri)
+        .isEqualTo("https://sso.example.com" + FEISHU_OAUTH.getLoginPathPrefix() + "/feishu");
     String state =
         UriComponentsBuilder.fromUriString(response.getRedirectedUrl())
             .build()

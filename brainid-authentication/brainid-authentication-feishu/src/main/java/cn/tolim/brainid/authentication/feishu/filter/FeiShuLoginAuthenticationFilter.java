@@ -177,7 +177,7 @@ public class FeiShuLoginAuthenticationFilter
 
   public static String getLoginUrl(String providerId) {
     String url =
-        ContextService.getPortalPublicBaseUrl()
+        ContextService.getAuthPublicBaseUrl()
             + FEISHU_OAUTH.getLoginPathPrefix()
             + "/"
             + providerId;

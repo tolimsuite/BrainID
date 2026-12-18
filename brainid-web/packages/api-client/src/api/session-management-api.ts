@@ -37,7 +37,7 @@ export const SessionManagementApiAxiosParamCreator = function (configuration?: C
          * @throws {RequiredError}
          */
         portalSessionManageList: async (options: RawAxiosRequestConfig = {}): Promise<RequestArgs> => {
-            const localVarPath = `/apis/brainid.tolim.cn/0.1.0-beta.3/session/list`;
+            const localVarPath = `/apis/brainid.tolim.cn/v1/session/list`;
             // use dummy base URL string because the URL constructor only accepts absolute URLs.
             const localVarUrlObj = new URL(localVarPath, DUMMY_BASE_URL);
             let baseOptions;
@@ -67,7 +67,7 @@ export const SessionManagementApiAxiosParamCreator = function (configuration?: C
          * @throws {RequiredError}
          */
         portalSessionManageRemove: async (options: RawAxiosRequestConfig = {}): Promise<RequestArgs> => {
-            const localVarPath = `/apis/brainid.tolim.cn/0.1.0-beta.3/session/remove`;
+            const localVarPath = `/apis/brainid.tolim.cn/v1/session/remove`;
             // use dummy base URL string because the URL constructor only accepts absolute URLs.
             const localVarUrlObj = new URL(localVarPath, DUMMY_BASE_URL);
             let baseOptions;

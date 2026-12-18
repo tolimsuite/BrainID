@@ -56,6 +56,8 @@ import type { Sort } from '../models';
 // @ts-ignore
 import type { UserCreateParam } from '../models';
 // @ts-ignore
+import type { UserMergeParam } from '../models';
+// @ts-ignore
 import type { UserUpdateParam } from '../models';
 /**
  * UserManagementApi - axios parameter creator
@@ -72,7 +74,7 @@ export const UserManagementApiAxiosParamCreator = function (configuration?: Conf
         mgtUserBatchDeleteUser: async (ids: Array<string>, options: RawAxiosRequestConfig = {}): Promise<RequestArgs> => {
             // verify required parameter 'ids' is not null or undefined
             assertParamExists('mgtUserBatchDeleteUser', 'ids', ids)
-            const localVarPath = `/apis/brainid.tolim.cn/0.1.0-beta.3/user/batch_delete`;
+            const localVarPath = `/apis/brainid.tolim.cn/v1/user/batch_delete`;
             // use dummy base URL string because the URL constructor only accepts absolute URLs.
             const localVarUrlObj = new URL(localVarPath, DUMMY_BASE_URL);
             let baseOptions;
@@ -109,7 +111,7 @@ export const UserManagementApiAxiosParamCreator = function (configuration?: Conf
         mgtUserBatchGetUser: async (ids: Array<string>, options: RawAxiosRequestConfig = {}): Promise<RequestArgs> => {
             // verify required parameter 'ids' is not null or undefined
             assertParamExists('mgtUserBatchGetUser', 'ids', ids)
-            const localVarPath = `/apis/brainid.tolim.cn/0.1.0-beta.3/user/batch_get`;
+            const localVarPath = `/apis/brainid.tolim.cn/v1/user/batch_get`;
             // use dummy base URL string because the URL constructor only accepts absolute URLs.
             const localVarUrlObj = new URL(localVarPath, DUMMY_BASE_URL);
             let baseOptions;
@@ -146,7 +148,7 @@ export const UserManagementApiAxiosParamCreator = function (configuration?: Conf
         mgtUserCreateUser: async (userCreateParam: UserCreateParam, options: RawAxiosRequestConfig = {}): Promise<RequestArgs> => {
             // verify required parameter 'userCreateParam' is not null or undefined
             assertParamExists('mgtUserCreateUser', 'userCreateParam', userCreateParam)
-            const localVarPath = `/apis/brainid.tolim.cn/0.1.0-beta.3/user/create`;
+            const localVarPath = `/apis/brainid.tolim.cn/v1/user/create`;
             // use dummy base URL string because the URL constructor only accepts absolute URLs.
             const localVarUrlObj = new URL(localVarPath, DUMMY_BASE_URL);
             let baseOptions;
@@ -181,7 +183,7 @@ export const UserManagementApiAxiosParamCreator = function (configuration?: Conf
         mgtUserDeleteUser: async (id: string, options: RawAxiosRequestConfig = {}): Promise<RequestArgs> => {
             // verify required parameter 'id' is not null or undefined
             assertParamExists('mgtUserDeleteUser', 'id', id)
-            const localVarPath = `/apis/brainid.tolim.cn/0.1.0-beta.3/user/delete/{id}`
+            const localVarPath = `/apis/brainid.tolim.cn/v1/user/delete/{id}`
                 .replace('{id}', encodeURIComponent(String(id)));
             // use dummy base URL string because the URL constructor only accepts absolute URLs.
             const localVarUrlObj = new URL(localVarPath, DUMMY_BASE_URL);
@@ -215,7 +217,7 @@ export const UserManagementApiAxiosParamCreator = function (configuration?: Conf
         mgtUserDisableUser: async (id: string, options: RawAxiosRequestConfig = {}): Promise<RequestArgs> => {
             // verify required parameter 'id' is not null or undefined
             assertParamExists('mgtUserDisableUser', 'id', id)
-            const localVarPath = `/apis/brainid.tolim.cn/0.1.0-beta.3/user/disable/{id}`
+            const localVarPath = `/apis/brainid.tolim.cn/v1/user/disable/{id}`
                 .replace('{id}', encodeURIComponent(String(id)));
             // use dummy base URL string because the URL constructor only accepts absolute URLs.
             const localVarUrlObj = new URL(localVarPath, DUMMY_BASE_URL);
@@ -249,7 +251,7 @@ export const UserManagementApiAxiosParamCreator = function (configuration?: Conf
         mgtUserEnableUser: async (id: string, options: RawAxiosRequestConfig = {}): Promise<RequestArgs> => {
             // verify required parameter 'id' is not null or undefined
             assertParamExists('mgtUserEnableUser', 'id', id)
-            const localVarPath = `/apis/brainid.tolim.cn/0.1.0-beta.3/user/enable/{id}`
+            const localVarPath = `/apis/brainid.tolim.cn/v1/user/enable/{id}`
                 .replace('{id}', encodeURIComponent(String(id)));
             // use dummy base URL string because the URL constructor only accepts absolute URLs.
             const localVarUrlObj = new URL(localVarPath, DUMMY_BASE_URL);
@@ -283,7 +285,7 @@ export const UserManagementApiAxiosParamCreator = function (configuration?: Conf
         mgtUserGetUser: async (id: string, options: RawAxiosRequestConfig = {}): Promise<RequestArgs> => {
             // verify required parameter 'id' is not null or undefined
             assertParamExists('mgtUserGetUser', 'id', id)
-            const localVarPath = `/apis/brainid.tolim.cn/0.1.0-beta.3/user/get/{id}`
+            const localVarPath = `/apis/brainid.tolim.cn/v1/user/get/{id}`
                 .replace('{id}', encodeURIComponent(String(id)));
             // use dummy base URL string because the URL constructor only accepts absolute URLs.
             const localVarUrlObj = new URL(localVarPath, DUMMY_BASE_URL);
@@ -317,7 +319,7 @@ export const UserManagementApiAxiosParamCreator = function (configuration?: Conf
         mgtUserGetUserIdpBindList: async (userId: string, options: RawAxiosRequestConfig = {}): Promise<RequestArgs> => {
             // verify required parameter 'userId' is not null or undefined
             assertParamExists('mgtUserGetUserIdpBindList', 'userId', userId)
-            const localVarPath = `/apis/brainid.tolim.cn/0.1.0-beta.3/user/idp_bind`;
+            const localVarPath = `/apis/brainid.tolim.cn/v1/user/idp_bind`;
             // use dummy base URL string because the URL constructor only accepts absolute URLs.
             const localVarUrlObj = new URL(localVarPath, DUMMY_BASE_URL);
             let baseOptions;
@@ -353,17 +355,19 @@ export const UserManagementApiAxiosParamCreator = function (configuration?: Conf
          * @param {Array<Filter>} [filters] Filter
          * @param {string} [username] Username
          * @param {string} [fullName] Full name
+         * @param {string} [keyword] Username, full name, email or phone keyword
          * @param {string} [email] Email
          * @param {string} [phone] Phone number
          * @param {string} [organizationId] Organization ID
          * @param {boolean} [inclSubOrganization] Include child organizations
          * @param {MgtUserGetUserListStatusEnum} [status] Status
          * @param {string} [dataOrigin] Data origin
+         * @param {boolean} [includeAdministrator] Include administrator accounts
          * @param {*} [options] Override http request option.
          * @throws {RequiredError}
          */
-        mgtUserGetUserList: async (current?: number, pageSize?: number, sorts?: Array<Sort>, filters?: Array<Filter>, username?: string, fullName?: string, email?: string, phone?: string, organizationId?: string, inclSubOrganization?: boolean, status?: MgtUserGetUserListStatusEnum, dataOrigin?: string, options: RawAxiosRequestConfig = {}): Promise<RequestArgs> => {
-            const localVarPath = `/apis/brainid.tolim.cn/0.1.0-beta.3/user/list`;
+        mgtUserGetUserList: async (current?: number, pageSize?: number, sorts?: Array<Sort>, filters?: Array<Filter>, username?: string, fullName?: string, keyword?: string, email?: string, phone?: string, organizationId?: string, inclSubOrganization?: boolean, status?: MgtUserGetUserListStatusEnum, dataOrigin?: string, includeAdministrator?: boolean, options: RawAxiosRequestConfig = {}): Promise<RequestArgs> => {
+            const localVarPath = `/apis/brainid.tolim.cn/v1/user/list`;
             // use dummy base URL string because the URL constructor only accepts absolute URLs.
             const localVarUrlObj = new URL(localVarPath, DUMMY_BASE_URL);
             let baseOptions;
@@ -399,6 +403,10 @@ export const UserManagementApiAxiosParamCreator = function (configuration?: Conf
                 localVarQueryParameter['fullName'] = fullName;
             }
 
+            if (keyword !== undefined) {
+                localVarQueryParameter['keyword'] = keyword;
+            }
+
             if (email !== undefined) {
                 localVarQueryParameter['email'] = email;
             }
@@ -421,6 +429,10 @@ export const UserManagementApiAxiosParamCreator = function (configuration?: Conf
 
             if (dataOrigin !== undefined) {
                 localVarQueryParameter['dataOrigin'] = dataOrigin;
+            }
+
+            if (includeAdministrator !== undefined) {
+                localVarQueryParameter['includeAdministrator'] = includeAdministrator;
             }
 
             localVarHeaderParameter['Accept'] = 'application/json';
@@ -449,7 +461,7 @@ export const UserManagementApiAxiosParamCreator = function (configuration?: Conf
         mgtUserGetUserListNotInGroup: async (id: string, current?: number, pageSize?: number, sorts?: Array<Sort>, filters?: Array<Filter>, keyword?: string, options: RawAxiosRequestConfig = {}): Promise<RequestArgs> => {
             // verify required parameter 'id' is not null or undefined
             assertParamExists('mgtUserGetUserListNotInGroup', 'id', id)
-            const localVarPath = `/apis/brainid.tolim.cn/0.1.0-beta.3/user/notin_group_list`;
+            const localVarPath = `/apis/brainid.tolim.cn/v1/user/notin_group_list`;
             // use dummy base URL string because the URL constructor only accepts absolute URLs.
             const localVarUrlObj = new URL(localVarPath, DUMMY_BASE_URL);
             let baseOptions;
@@ -509,7 +521,7 @@ export const UserManagementApiAxiosParamCreator = function (configuration?: Conf
         mgtUserGetUserLoginAuditList: async (userId: string, current?: number, pageSize?: number, sorts?: Array<Sort>, filters?: Array<Filter>, options: RawAxiosRequestConfig = {}): Promise<RequestArgs> => {
             // verify required parameter 'userId' is not null or undefined
             assertParamExists('mgtUserGetUserLoginAuditList', 'userId', userId)
-            const localVarPath = `/apis/brainid.tolim.cn/0.1.0-beta.3/user/login_audit/list`;
+            const localVarPath = `/apis/brainid.tolim.cn/v1/user/login_audit/list`;
             // use dummy base URL string because the URL constructor only accepts absolute URLs.
             const localVarUrlObj = new URL(localVarPath, DUMMY_BASE_URL);
             let baseOptions;
@@ -554,6 +566,41 @@ export const UserManagementApiAxiosParamCreator = function (configuration?: Conf
         },
         /**
          *
+         * @summary Merge User
+         * @param {UserMergeParam} userMergeParam
+         * @param {*} [options] Override http request option.
+         * @throws {RequiredError}
+         */
+        mgtUserMergeUser: async (userMergeParam: UserMergeParam, options: RawAxiosRequestConfig = {}): Promise<RequestArgs> => {
+            // verify required parameter 'userMergeParam' is not null or undefined
+            assertParamExists('mgtUserMergeUser', 'userMergeParam', userMergeParam)
+            const localVarPath = `/apis/brainid.tolim.cn/v1/user/merge`;
+            // use dummy base URL string because the URL constructor only accepts absolute URLs.
+            const localVarUrlObj = new URL(localVarPath, DUMMY_BASE_URL);
+            let baseOptions;
+            if (configuration) {
+                baseOptions = configuration.baseOptions;
+            }
+
+            const localVarRequestOptions = { method: 'POST', ...baseOptions, ...options};
+            const localVarHeaderParameter = {} as any;
+            const localVarQueryParameter = {} as any;
+
+            localVarHeaderParameter['Content-Type'] = 'application/json';
+            localVarHeaderParameter['Accept'] = 'application/json';
+
+            setSearchParams(localVarUrlObj, localVarQueryParameter);
+            let headersFromBaseOptions = baseOptions && baseOptions.headers ? baseOptions.headers : {};
+            localVarRequestOptions.headers = {...localVarHeaderParameter, ...headersFromBaseOptions, ...options.headers};
+            localVarRequestOptions.data = serializeDataIfNeeded(userMergeParam, localVarRequestOptions, configuration)
+
+            return {
+                url: toPathString(localVarUrlObj),
+                options: localVarRequestOptions,
+            };
+        },
+        /**
+         *
          * @summary Reset user password
          * @param {ResetPasswordParam} resetPasswordParam
          * @param {*} [options] Override http request option.
@@ -562,7 +609,7 @@ export const UserManagementApiAxiosParamCreator = function (configuration?: Conf
         mgtUserResetUserPassword: async (resetPasswordParam: ResetPasswordParam, options: RawAxiosRequestConfig = {}): Promise<RequestArgs> => {
             // verify required parameter 'resetPasswordParam' is not null or undefined
             assertParamExists('mgtUserResetUserPassword', 'resetPasswordParam', resetPasswordParam)
-            const localVarPath = `/apis/brainid.tolim.cn/0.1.0-beta.3/user/reset_password`;
+            const localVarPath = `/apis/brainid.tolim.cn/v1/user/reset_password`;
             // use dummy base URL string because the URL constructor only accepts absolute URLs.
             const localVarUrlObj = new URL(localVarPath, DUMMY_BASE_URL);
             let baseOptions;
@@ -596,7 +643,7 @@ export const UserManagementApiAxiosParamCreator = function (configuration?: Conf
         mgtUserSend: async (request: SendOptRequest, options: RawAxiosRequestConfig = {}): Promise<RequestArgs> => {
             // verify required parameter 'request' is not null or undefined
             assertParamExists('mgtUserSend', 'request', request)
-            const localVarPath = `/apis/brainid.tolim.cn/0.1.0-beta.3/user/otp`;
+            const localVarPath = `/apis/brainid.tolim.cn/v1/user/otp`;
             // use dummy base URL string because the URL constructor only accepts absolute URLs.
             const localVarUrlObj = new URL(localVarPath, DUMMY_BASE_URL);
             let baseOptions;
@@ -639,7 +686,7 @@ export const UserManagementApiAxiosParamCreator = function (configuration?: Conf
         mgtUserUnbindUserIdp: async (id: string, options: RawAxiosRequestConfig = {}): Promise<RequestArgs> => {
             // verify required parameter 'id' is not null or undefined
             assertParamExists('mgtUserUnbindUserIdp', 'id', id)
-            const localVarPath = `/apis/brainid.tolim.cn/0.1.0-beta.3/user/unbind_idp`;
+            const localVarPath = `/apis/brainid.tolim.cn/v1/user/unbind_idp`;
             // use dummy base URL string because the URL constructor only accepts absolute URLs.
             const localVarUrlObj = new URL(localVarPath, DUMMY_BASE_URL);
             let baseOptions;
@@ -676,7 +723,7 @@ export const UserManagementApiAxiosParamCreator = function (configuration?: Conf
         mgtUserUnlockUser: async (id: string, options: RawAxiosRequestConfig = {}): Promise<RequestArgs> => {
             // verify required parameter 'id' is not null or undefined
             assertParamExists('mgtUserUnlockUser', 'id', id)
-            const localVarPath = `/apis/brainid.tolim.cn/0.1.0-beta.3/user/unlock/{id}`
+            const localVarPath = `/apis/brainid.tolim.cn/v1/user/unlock/{id}`
                 .replace('{id}', encodeURIComponent(String(id)));
             // use dummy base URL string because the URL constructor only accepts absolute URLs.
             const localVarUrlObj = new URL(localVarPath, DUMMY_BASE_URL);
@@ -710,7 +757,7 @@ export const UserManagementApiAxiosParamCreator = function (configuration?: Conf
         mgtUserUpdateUser: async (userUpdateParam: UserUpdateParam, options: RawAxiosRequestConfig = {}): Promise<RequestArgs> => {
             // verify required parameter 'userUpdateParam' is not null or undefined
             assertParamExists('mgtUserUpdateUser', 'userUpdateParam', userUpdateParam)
-            const localVarPath = `/apis/brainid.tolim.cn/0.1.0-beta.3/user/update`;
+            const localVarPath = `/apis/brainid.tolim.cn/v1/user/update`;
             // use dummy base URL string because the URL constructor only accepts absolute URLs.
             const localVarUrlObj = new URL(localVarPath, DUMMY_BASE_URL);
             let baseOptions;
@@ -751,7 +798,7 @@ export const UserManagementApiAxiosParamCreator = function (configuration?: Conf
             assertParamExists('mgtUserUserParamCheck', 'value', value)
             // verify required parameter 'id' is not null or undefined
             assertParamExists('mgtUserUserParamCheck', 'id', id)
-            const localVarPath = `/apis/brainid.tolim.cn/0.1.0-beta.3/user/param_check`;
+            const localVarPath = `/apis/brainid.tolim.cn/v1/user/param_check`;
             // use dummy base URL string because the URL constructor only accepts absolute URLs.
             const localVarUrlObj = new URL(localVarPath, DUMMY_BASE_URL);
             let baseOptions;
@@ -796,7 +843,7 @@ export const UserManagementApiAxiosParamCreator = function (configuration?: Conf
         openapiUserCreateUser: async (openapiUserCreateParam: OpenapiUserCreateParam, options: RawAxiosRequestConfig = {}): Promise<RequestArgs> => {
             // verify required parameter 'openapiUserCreateParam' is not null or undefined
             assertParamExists('openapiUserCreateUser', 'openapiUserCreateParam', openapiUserCreateParam)
-            const localVarPath = `/apis/brainid.tolim.cn/0.1.0-beta.3/account/user/create`;
+            const localVarPath = `/apis/brainid.tolim.cn/v1/account/user/create`;
             // use dummy base URL string because the URL constructor only accepts absolute URLs.
             const localVarUrlObj = new URL(localVarPath, DUMMY_BASE_URL);
             let baseOptions;
@@ -834,7 +881,7 @@ export const UserManagementApiAxiosParamCreator = function (configuration?: Conf
         openapiUserDeleteUser: async (id: string, options: RawAxiosRequestConfig = {}): Promise<RequestArgs> => {
             // verify required parameter 'id' is not null or undefined
             assertParamExists('openapiUserDeleteUser', 'id', id)
-            const localVarPath = `/apis/brainid.tolim.cn/0.1.0-beta.3/account/user/delete/{id}`
+            const localVarPath = `/apis/brainid.tolim.cn/v1/account/user/delete/{id}`
                 .replace('{id}', encodeURIComponent(String(id)));
             // use dummy base URL string because the URL constructor only accepts absolute URLs.
             const localVarUrlObj = new URL(localVarPath, DUMMY_BASE_URL);
@@ -871,7 +918,7 @@ export const UserManagementApiAxiosParamCreator = function (configuration?: Conf
         openapiUserDisableUser: async (id: string, options: RawAxiosRequestConfig = {}): Promise<RequestArgs> => {
             // verify required parameter 'id' is not null or undefined
             assertParamExists('openapiUserDisableUser', 'id', id)
-            const localVarPath = `/apis/brainid.tolim.cn/0.1.0-beta.3/account/user/disable/{id}`
+            const localVarPath = `/apis/brainid.tolim.cn/v1/account/user/disable/{id}`
                 .replace('{id}', encodeURIComponent(String(id)));
             // use dummy base URL string because the URL constructor only accepts absolute URLs.
             const localVarUrlObj = new URL(localVarPath, DUMMY_BASE_URL);
@@ -908,7 +955,7 @@ export const UserManagementApiAxiosParamCreator = function (configuration?: Conf
         openapiUserEnableUser: async (id: string, options: RawAxiosRequestConfig = {}): Promise<RequestArgs> => {
             // verify required parameter 'id' is not null or undefined
             assertParamExists('openapiUserEnableUser', 'id', id)
-            const localVarPath = `/apis/brainid.tolim.cn/0.1.0-beta.3/account/user/enable/{id}`
+            const localVarPath = `/apis/brainid.tolim.cn/v1/account/user/enable/{id}`
                 .replace('{id}', encodeURIComponent(String(id)));
             // use dummy base URL string because the URL constructor only accepts absolute URLs.
             const localVarUrlObj = new URL(localVarPath, DUMMY_BASE_URL);
@@ -945,7 +992,7 @@ export const UserManagementApiAxiosParamCreator = function (configuration?: Conf
         openapiUserGetUser: async (id: string, options: RawAxiosRequestConfig = {}): Promise<RequestArgs> => {
             // verify required parameter 'id' is not null or undefined
             assertParamExists('openapiUserGetUser', 'id', id)
-            const localVarPath = `/apis/brainid.tolim.cn/0.1.0-beta.3/account/user/{id}`
+            const localVarPath = `/apis/brainid.tolim.cn/v1/account/user/{id}`
                 .replace('{id}', encodeURIComponent(String(id)));
             // use dummy base URL string because the URL constructor only accepts absolute URLs.
             const localVarUrlObj = new URL(localVarPath, DUMMY_BASE_URL);
@@ -983,7 +1030,7 @@ export const UserManagementApiAxiosParamCreator = function (configuration?: Conf
          * @throws {RequiredError}
          */
         openapiUserGetUserIdByParams: async (externalId?: string, phoneNumber?: string, email?: string, username?: string, options: RawAxiosRequestConfig = {}): Promise<RequestArgs> => {
-            const localVarPath = `/apis/brainid.tolim.cn/0.1.0-beta.3/account/user/user_id`;
+            const localVarPath = `/apis/brainid.tolim.cn/v1/account/user/user_id`;
             // use dummy base URL string because the URL constructor only accepts absolute URLs.
             const localVarUrlObj = new URL(localVarPath, DUMMY_BASE_URL);
             let baseOptions;
@@ -1034,17 +1081,19 @@ export const UserManagementApiAxiosParamCreator = function (configuration?: Conf
          * @param {Array<Filter>} [filters] Filter
          * @param {string} [username] Username
          * @param {string} [fullName] Full name
+         * @param {string} [keyword] Username, full name, email or phone keyword
          * @param {string} [email] Email
          * @param {string} [phone] Phone number
          * @param {string} [organizationId] Organization ID
          * @param {boolean} [inclSubOrganization] Include child organizations
          * @param {OpenapiUserGetUserListStatusEnum} [status] Status
          * @param {string} [dataOrigin] Data origin
+         * @param {boolean} [includeAdministrator] Include administrator accounts
          * @param {*} [options] Override http request option.
          * @throws {RequiredError}
          */
-        openapiUserGetUserList: async (current?: number, pageSize?: number, sorts?: Array<Sort>, filters?: Array<Filter>, username?: string, fullName?: string, email?: string, phone?: string, organizationId?: string, inclSubOrganization?: boolean, status?: OpenapiUserGetUserListStatusEnum, dataOrigin?: string, options: RawAxiosRequestConfig = {}): Promise<RequestArgs> => {
-            const localVarPath = `/apis/brainid.tolim.cn/0.1.0-beta.3/account/user/list`;
+        openapiUserGetUserList: async (current?: number, pageSize?: number, sorts?: Array<Sort>, filters?: Array<Filter>, username?: string, fullName?: string, keyword?: string, email?: string, phone?: string, organizationId?: string, inclSubOrganization?: boolean, status?: OpenapiUserGetUserListStatusEnum, dataOrigin?: string, includeAdministrator?: boolean, options: RawAxiosRequestConfig = {}): Promise<RequestArgs> => {
+            const localVarPath = `/apis/brainid.tolim.cn/v1/account/user/list`;
             // use dummy base URL string because the URL constructor only accepts absolute URLs.
             const localVarUrlObj = new URL(localVarPath, DUMMY_BASE_URL);
             let baseOptions;
@@ -1083,6 +1132,10 @@ export const UserManagementApiAxiosParamCreator = function (configuration?: Conf
                 localVarQueryParameter['fullName'] = fullName;
             }
 
+            if (keyword !== undefined) {
+                localVarQueryParameter['keyword'] = keyword;
+            }
+
             if (email !== undefined) {
                 localVarQueryParameter['email'] = email;
             }
@@ -1107,6 +1160,10 @@ export const UserManagementApiAxiosParamCreator = function (configuration?: Conf
                 localVarQueryParameter['dataOrigin'] = dataOrigin;
             }
 
+            if (includeAdministrator !== undefined) {
+                localVarQueryParameter['includeAdministrator'] = includeAdministrator;
+            }
+
             localVarHeaderParameter['Accept'] = 'application/json';
 
             setSearchParams(localVarUrlObj, localVarQueryParameter);
@@ -1128,7 +1185,7 @@ export const UserManagementApiAxiosParamCreator = function (configuration?: Conf
         openapiUserUpdateUser: async (openapiUserUpdateParam: OpenapiUserUpdateParam, options: RawAxiosRequestConfig = {}): Promise<RequestArgs> => {
             // verify required parameter 'openapiUserUpdateParam' is not null or undefined
             assertParamExists('openapiUserUpdateUser', 'openapiUserUpdateParam', openapiUserUpdateParam)
-            const localVarPath = `/apis/brainid.tolim.cn/0.1.0-beta.3/account/user/update`;
+            const localVarPath = `/apis/brainid.tolim.cn/v1/account/user/update`;
             // use dummy base URL string because the URL constructor only accepts absolute URLs.
             const localVarUrlObj = new URL(localVarPath, DUMMY_BASE_URL);
             let baseOptions;
@@ -1278,17 +1335,19 @@ export const UserManagementApiFp = function(configuration?: Configuration) {
          * @param {Array<Filter>} [filters] Filter
          * @param {string} [username] Username
          * @param {string} [fullName] Full name
+         * @param {string} [keyword] Username, full name, email or phone keyword
          * @param {string} [email] Email
          * @param {string} [phone] Phone number
          * @param {string} [organizationId] Organization ID
          * @param {boolean} [inclSubOrganization] Include child organizations
          * @param {MgtUserGetUserListStatusEnum} [status] Status
          * @param {string} [dataOrigin] Data origin
+         * @param {boolean} [includeAdministrator] Include administrator accounts
          * @param {*} [options] Override http request option.
          * @throws {RequiredError}
          */
-        async mgtUserGetUserList(current?: number, pageSize?: number, sorts?: Array<Sort>, filters?: Array<Filter>, username?: string, fullName?: string, email?: string, phone?: string, organizationId?: string, inclSubOrganization?: boolean, status?: MgtUserGetUserListStatusEnum, dataOrigin?: string, options?: RawAxiosRequestConfig): Promise<(axios?: AxiosInstance, basePath?: string) => AxiosPromise<ApiRestResultPageUserListResult>> {
-            const localVarAxiosArgs = await localVarAxiosParamCreator.mgtUserGetUserList(current, pageSize, sorts, filters, username, fullName, email, phone, organizationId, inclSubOrganization, status, dataOrigin, options);
+        async mgtUserGetUserList(current?: number, pageSize?: number, sorts?: Array<Sort>, filters?: Array<Filter>, username?: string, fullName?: string, keyword?: string, email?: string, phone?: string, organizationId?: string, inclSubOrganization?: boolean, status?: MgtUserGetUserListStatusEnum, dataOrigin?: string, includeAdministrator?: boolean, options?: RawAxiosRequestConfig): Promise<(axios?: AxiosInstance, basePath?: string) => AxiosPromise<ApiRestResultPageUserListResult>> {
+            const localVarAxiosArgs = await localVarAxiosParamCreator.mgtUserGetUserList(current, pageSize, sorts, filters, username, fullName, keyword, email, phone, organizationId, inclSubOrganization, status, dataOrigin, includeAdministrator, options);
             const localVarOperationServerIndex = configuration?.serverIndex ?? 0;
             const localVarOperationServerBasePath = operationServerMap['UserManagementApi.mgtUserGetUserList']?.[localVarOperationServerIndex]?.url;
             return (axios, basePath) => createRequestFunction(localVarAxiosArgs, globalAxios, BASE_PATH, configuration)(axios, localVarOperationServerBasePath || basePath);
@@ -1325,6 +1384,19 @@ export const UserManagementApiFp = function(configuration?: Configuration) {
             const localVarAxiosArgs = await localVarAxiosParamCreator.mgtUserGetUserLoginAuditList(userId, current, pageSize, sorts, filters, options);
             const localVarOperationServerIndex = configuration?.serverIndex ?? 0;
             const localVarOperationServerBasePath = operationServerMap['UserManagementApi.mgtUserGetUserLoginAuditList']?.[localVarOperationServerIndex]?.url;
+            return (axios, basePath) => createRequestFunction(localVarAxiosArgs, globalAxios, BASE_PATH, configuration)(axios, localVarOperationServerBasePath || basePath);
+        },
+        /**
+         *
+         * @summary Merge User
+         * @param {UserMergeParam} userMergeParam
+         * @param {*} [options] Override http request option.
+         * @throws {RequiredError}
+         */
+        async mgtUserMergeUser(userMergeParam: UserMergeParam, options?: RawAxiosRequestConfig): Promise<(axios?: AxiosInstance, basePath?: string) => AxiosPromise<ApiRestResultBoolean>> {
+            const localVarAxiosArgs = await localVarAxiosParamCreator.mgtUserMergeUser(userMergeParam, options);
+            const localVarOperationServerIndex = configuration?.serverIndex ?? 0;
+            const localVarOperationServerBasePath = operationServerMap['UserManagementApi.mgtUserMergeUser']?.[localVarOperationServerIndex]?.url;
             return (axios, basePath) => createRequestFunction(localVarAxiosArgs, globalAxios, BASE_PATH, configuration)(axios, localVarOperationServerBasePath || basePath);
         },
         /**
@@ -1496,17 +1568,19 @@ export const UserManagementApiFp = function(configuration?: Configuration) {
          * @param {Array<Filter>} [filters] Filter
          * @param {string} [username] Username
          * @param {string} [fullName] Full name
+         * @param {string} [keyword] Username, full name, email or phone keyword
          * @param {string} [email] Email
          * @param {string} [phone] Phone number
          * @param {string} [organizationId] Organization ID
          * @param {boolean} [inclSubOrganization] Include child organizations
          * @param {OpenapiUserGetUserListStatusEnum} [status] Status
          * @param {string} [dataOrigin] Data origin
+         * @param {boolean} [includeAdministrator] Include administrator accounts
          * @param {*} [options] Override http request option.
          * @throws {RequiredError}
          */
-        async openapiUserGetUserList(current?: number, pageSize?: number, sorts?: Array<Sort>, filters?: Array<Filter>, username?: string, fullName?: string, email?: string, phone?: string, organizationId?: string, inclSubOrganization?: boolean, status?: OpenapiUserGetUserListStatusEnum, dataOrigin?: string, options?: RawAxiosRequestConfig): Promise<(axios?: AxiosInstance, basePath?: string) => AxiosPromise<OpenApiResponsePageUserListResult>> {
-            const localVarAxiosArgs = await localVarAxiosParamCreator.openapiUserGetUserList(current, pageSize, sorts, filters, username, fullName, email, phone, organizationId, inclSubOrganization, status, dataOrigin, options);
+        async openapiUserGetUserList(current?: number, pageSize?: number, sorts?: Array<Sort>, filters?: Array<Filter>, username?: string, fullName?: string, keyword?: string, email?: string, phone?: string, organizationId?: string, inclSubOrganization?: boolean, status?: OpenapiUserGetUserListStatusEnum, dataOrigin?: string, includeAdministrator?: boolean, options?: RawAxiosRequestConfig): Promise<(axios?: AxiosInstance, basePath?: string) => AxiosPromise<OpenApiResponsePageUserListResult>> {
+            const localVarAxiosArgs = await localVarAxiosParamCreator.openapiUserGetUserList(current, pageSize, sorts, filters, username, fullName, keyword, email, phone, organizationId, inclSubOrganization, status, dataOrigin, includeAdministrator, options);
             const localVarOperationServerIndex = configuration?.serverIndex ?? 0;
             const localVarOperationServerBasePath = operationServerMap['UserManagementApi.openapiUserGetUserList']?.[localVarOperationServerIndex]?.url;
             return (axios, basePath) => createRequestFunction(localVarAxiosArgs, globalAxios, BASE_PATH, configuration)(axios, localVarOperationServerBasePath || basePath);
@@ -1621,7 +1695,7 @@ export const UserManagementApiFactory = function (configuration?: Configuration,
          * @throws {RequiredError}
          */
         mgtUserGetUserList(requestParameters: UserManagementApiMgtUserGetUserListRequest = {}, options?: RawAxiosRequestConfig): AxiosPromise<ApiRestResultPageUserListResult> {
-            return localVarFp.mgtUserGetUserList(requestParameters.current, requestParameters.pageSize, requestParameters.sorts, requestParameters.filters, requestParameters.username, requestParameters.fullName, requestParameters.email, requestParameters.phone, requestParameters.organizationId, requestParameters.inclSubOrganization, requestParameters.status, requestParameters.dataOrigin, options).then((request) => request(axios, basePath));
+            return localVarFp.mgtUserGetUserList(requestParameters.current, requestParameters.pageSize, requestParameters.sorts, requestParameters.filters, requestParameters.username, requestParameters.fullName, requestParameters.keyword, requestParameters.email, requestParameters.phone, requestParameters.organizationId, requestParameters.inclSubOrganization, requestParameters.status, requestParameters.dataOrigin, requestParameters.includeAdministrator, options).then((request) => request(axios, basePath));
         },
         /**
          *
@@ -1641,6 +1715,16 @@ export const UserManagementApiFactory = function (configuration?: Configuration,
          */
         mgtUserGetUserLoginAuditList(requestParameters: UserManagementApiMgtUserGetUserLoginAuditListRequest, options?: RawAxiosRequestConfig): AxiosPromise<ApiRestResultPageUserLoginAuditListResult> {
             return localVarFp.mgtUserGetUserLoginAuditList(requestParameters.userId, requestParameters.current, requestParameters.pageSize, requestParameters.sorts, requestParameters.filters, options).then((request) => request(axios, basePath));
+        },
+        /**
+         *
+         * @summary Merge User
+         * @param {UserManagementApiMgtUserMergeUserRequest} requestParameters Request parameters.
+         * @param {*} [options] Override http request option.
+         * @throws {RequiredError}
+         */
+        mgtUserMergeUser(requestParameters: UserManagementApiMgtUserMergeUserRequest, options?: RawAxiosRequestConfig): AxiosPromise<ApiRestResultBoolean> {
+            return localVarFp.mgtUserMergeUser(requestParameters.userMergeParam, options).then((request) => request(axios, basePath));
         },
         /**
          *
@@ -1769,7 +1853,7 @@ export const UserManagementApiFactory = function (configuration?: Configuration,
          * @throws {RequiredError}
          */
         openapiUserGetUserList(requestParameters: UserManagementApiOpenapiUserGetUserListRequest = {}, options?: RawAxiosRequestConfig): AxiosPromise<OpenApiResponsePageUserListResult> {
-            return localVarFp.openapiUserGetUserList(requestParameters.current, requestParameters.pageSize, requestParameters.sorts, requestParameters.filters, requestParameters.username, requestParameters.fullName, requestParameters.email, requestParameters.phone, requestParameters.organizationId, requestParameters.inclSubOrganization, requestParameters.status, requestParameters.dataOrigin, options).then((request) => request(axios, basePath));
+            return localVarFp.openapiUserGetUserList(requestParameters.current, requestParameters.pageSize, requestParameters.sorts, requestParameters.filters, requestParameters.username, requestParameters.fullName, requestParameters.keyword, requestParameters.email, requestParameters.phone, requestParameters.organizationId, requestParameters.inclSubOrganization, requestParameters.status, requestParameters.dataOrigin, requestParameters.includeAdministrator, options).then((request) => request(axios, basePath));
         },
         /**
          *
@@ -1878,6 +1962,11 @@ export interface UserManagementApiMgtUserGetUserListRequest {
     readonly fullName?: string
 
     /**
+     * Username, full name, email or phone keyword
+     */
+    readonly keyword?: string
+
+    /**
      * Email
      */
     readonly email?: string
@@ -1906,6 +1995,11 @@ export interface UserManagementApiMgtUserGetUserListRequest {
      * Data origin
      */
     readonly dataOrigin?: string
+
+    /**
+     * Include administrator accounts
+     */
+    readonly includeAdministrator?: boolean
 }
 
 /**
@@ -1971,6 +2065,13 @@ export interface UserManagementApiMgtUserGetUserLoginAuditListRequest {
      * Filter
      */
     readonly filters?: Array<Filter>
+}
+
+/**
+ * Request parameters for mgtUserMergeUser operation in UserManagementApi.
+ */
+export interface UserManagementApiMgtUserMergeUserRequest {
+    readonly userMergeParam: UserMergeParam
 }
 
 /**
@@ -2114,6 +2215,11 @@ export interface UserManagementApiOpenapiUserGetUserListRequest {
     readonly fullName?: string
 
     /**
+     * Username, full name, email or phone keyword
+     */
+    readonly keyword?: string
+
+    /**
      * Email
      */
     readonly email?: string
@@ -2142,6 +2248,11 @@ export interface UserManagementApiOpenapiUserGetUserListRequest {
      * Data origin
      */
     readonly dataOrigin?: string
+
+    /**
+     * Include administrator accounts
+     */
+    readonly includeAdministrator?: boolean
 }
 
 /**
@@ -2251,7 +2362,7 @@ export class UserManagementApi extends BaseAPI {
      * @throws {RequiredError}
      */
     public mgtUserGetUserList(requestParameters: UserManagementApiMgtUserGetUserListRequest = {}, options?: RawAxiosRequestConfig) {
-        return UserManagementApiFp(this.configuration).mgtUserGetUserList(requestParameters.current, requestParameters.pageSize, requestParameters.sorts, requestParameters.filters, requestParameters.username, requestParameters.fullName, requestParameters.email, requestParameters.phone, requestParameters.organizationId, requestParameters.inclSubOrganization, requestParameters.status, requestParameters.dataOrigin, options).then((request) => request(this.axios, this.basePath));
+        return UserManagementApiFp(this.configuration).mgtUserGetUserList(requestParameters.current, requestParameters.pageSize, requestParameters.sorts, requestParameters.filters, requestParameters.username, requestParameters.fullName, requestParameters.keyword, requestParameters.email, requestParameters.phone, requestParameters.organizationId, requestParameters.inclSubOrganization, requestParameters.status, requestParameters.dataOrigin, requestParameters.includeAdministrator, options).then((request) => request(this.axios, this.basePath));
     }
 
     /**
@@ -2273,6 +2384,17 @@ export class UserManagementApi extends BaseAPI {
      */
     public mgtUserGetUserLoginAuditList(requestParameters: UserManagementApiMgtUserGetUserLoginAuditListRequest, options?: RawAxiosRequestConfig) {
         return UserManagementApiFp(this.configuration).mgtUserGetUserLoginAuditList(requestParameters.userId, requestParameters.current, requestParameters.pageSize, requestParameters.sorts, requestParameters.filters, options).then((request) => request(this.axios, this.basePath));
+    }
+
+    /**
+     *
+     * @summary Merge User
+     * @param {UserManagementApiMgtUserMergeUserRequest} requestParameters Request parameters.
+     * @param {*} [options] Override http request option.
+     * @throws {RequiredError}
+     */
+    public mgtUserMergeUser(requestParameters: UserManagementApiMgtUserMergeUserRequest, options?: RawAxiosRequestConfig) {
+        return UserManagementApiFp(this.configuration).mgtUserMergeUser(requestParameters.userMergeParam, options).then((request) => request(this.axios, this.basePath));
     }
 
     /**
@@ -2414,7 +2536,7 @@ export class UserManagementApi extends BaseAPI {
      * @throws {RequiredError}
      */
     public openapiUserGetUserList(requestParameters: UserManagementApiOpenapiUserGetUserListRequest = {}, options?: RawAxiosRequestConfig) {
-        return UserManagementApiFp(this.configuration).openapiUserGetUserList(requestParameters.current, requestParameters.pageSize, requestParameters.sorts, requestParameters.filters, requestParameters.username, requestParameters.fullName, requestParameters.email, requestParameters.phone, requestParameters.organizationId, requestParameters.inclSubOrganization, requestParameters.status, requestParameters.dataOrigin, options).then((request) => request(this.axios, this.basePath));
+        return UserManagementApiFp(this.configuration).openapiUserGetUserList(requestParameters.current, requestParameters.pageSize, requestParameters.sorts, requestParameters.filters, requestParameters.username, requestParameters.fullName, requestParameters.keyword, requestParameters.email, requestParameters.phone, requestParameters.organizationId, requestParameters.inclSubOrganization, requestParameters.status, requestParameters.dataOrigin, requestParameters.includeAdministrator, options).then((request) => request(this.axios, this.basePath));
     }
 
     /**

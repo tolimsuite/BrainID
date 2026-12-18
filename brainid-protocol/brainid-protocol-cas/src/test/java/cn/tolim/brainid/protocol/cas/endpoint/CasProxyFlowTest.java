@@ -9,7 +9,7 @@ import cn.tolim.brainid.application.core.context.ApplicationContextHolder;
 import cn.tolim.brainid.protocol.cas.CasProxyCallback;
 import cn.tolim.brainid.protocol.cas.CasTicketService;
 import cn.tolim.brainid.protocol.cas.InMemoryCasTicketService;
-import cn.tolim.brainid.support.Version;
+import cn.tolim.brainid.support.constant.BrainIdConstants;
 import cn.tolim.brainid.support.security.userdetails.UserDetails;
 import java.time.Duration;
 import java.util.Map;
@@ -28,7 +28,7 @@ import org.springframework.security.web.servlet.util.matcher.PathPatternRequestM
 class CasProxyFlowTest {
 
   private static final String API =
-      "/apis/brainid.tolim.cn/" + Version.getVersion() + "/authorize/cas/app-code";
+      BrainIdConstants.API_PATH + "/authorize/cas/app-code";
   private final InMemoryCasTicketService ticketService = new InMemoryCasTicketService();
   private final CasProtocolConfig config = config();
 

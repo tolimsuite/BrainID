@@ -39,7 +39,7 @@ export const StorageConfigurationApiAxiosParamCreator = function (configuration?
          * @throws {RequiredError}
          */
         mgtStorageDisableStorage: async (options: RawAxiosRequestConfig = {}): Promise<RequestArgs> => {
-            const localVarPath = `/apis/brainid.tolim.cn/0.1.0-beta.3/setting/storage/disable`;
+            const localVarPath = `/apis/brainid.tolim.cn/v1/setting/storage/disable`;
             // use dummy base URL string because the URL constructor only accepts absolute URLs.
             const localVarUrlObj = new URL(localVarPath, DUMMY_BASE_URL);
             let baseOptions;
@@ -69,7 +69,7 @@ export const StorageConfigurationApiAxiosParamCreator = function (configuration?
          * @throws {RequiredError}
          */
         mgtStorageGetStorageConfig: async (options: RawAxiosRequestConfig = {}): Promise<RequestArgs> => {
-            const localVarPath = `/apis/brainid.tolim.cn/0.1.0-beta.3/setting/storage/config`;
+            const localVarPath = `/apis/brainid.tolim.cn/v1/setting/storage/config`;
             // use dummy base URL string because the URL constructor only accepts absolute URLs.
             const localVarUrlObj = new URL(localVarPath, DUMMY_BASE_URL);
             let baseOptions;
@@ -102,7 +102,7 @@ export const StorageConfigurationApiAxiosParamCreator = function (configuration?
         mgtStorageSaveStorageConfig: async (storageConfigSaveParam: StorageConfigSaveParam, options: RawAxiosRequestConfig = {}): Promise<RequestArgs> => {
             // verify required parameter 'storageConfigSaveParam' is not null or undefined
             assertParamExists('mgtStorageSaveStorageConfig', 'storageConfigSaveParam', storageConfigSaveParam)
-            const localVarPath = `/apis/brainid.tolim.cn/0.1.0-beta.3/setting/storage/save`;
+            const localVarPath = `/apis/brainid.tolim.cn/v1/setting/storage/save`;
             // use dummy base URL string because the URL constructor only accepts absolute URLs.
             const localVarUrlObj = new URL(localVarPath, DUMMY_BASE_URL);
             let baseOptions;

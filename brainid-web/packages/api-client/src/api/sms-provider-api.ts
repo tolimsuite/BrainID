@@ -39,7 +39,7 @@ export const SmsProviderApiAxiosParamCreator = function (configuration?: Configu
          * @throws {RequiredError}
          */
         mgtSmsProviderDisableSmsProvider: async (options: RawAxiosRequestConfig = {}): Promise<RequestArgs> => {
-            const localVarPath = `/apis/brainid.tolim.cn/0.1.0-beta.3/setting/message/sms_provider/disable`;
+            const localVarPath = `/apis/brainid.tolim.cn/v1/setting/message/sms_provider/disable`;
             // use dummy base URL string because the URL constructor only accepts absolute URLs.
             const localVarUrlObj = new URL(localVarPath, DUMMY_BASE_URL);
             let baseOptions;
@@ -69,7 +69,7 @@ export const SmsProviderApiAxiosParamCreator = function (configuration?: Configu
          * @throws {RequiredError}
          */
         mgtSmsProviderGetSmsProviderConfig: async (options: RawAxiosRequestConfig = {}): Promise<RequestArgs> => {
-            const localVarPath = `/apis/brainid.tolim.cn/0.1.0-beta.3/setting/message/sms_provider/config`;
+            const localVarPath = `/apis/brainid.tolim.cn/v1/setting/message/sms_provider/config`;
             // use dummy base URL string because the URL constructor only accepts absolute URLs.
             const localVarUrlObj = new URL(localVarPath, DUMMY_BASE_URL);
             let baseOptions;
@@ -102,7 +102,7 @@ export const SmsProviderApiAxiosParamCreator = function (configuration?: Configu
         mgtSmsProviderSaveSmsProviderConfig: async (smsProviderSaveParam: SmsProviderSaveParam, options: RawAxiosRequestConfig = {}): Promise<RequestArgs> => {
             // verify required parameter 'smsProviderSaveParam' is not null or undefined
             assertParamExists('mgtSmsProviderSaveSmsProviderConfig', 'smsProviderSaveParam', smsProviderSaveParam)
-            const localVarPath = `/apis/brainid.tolim.cn/0.1.0-beta.3/setting/message/sms_provider/save`;
+            const localVarPath = `/apis/brainid.tolim.cn/v1/setting/message/sms_provider/save`;
             // use dummy base URL string because the URL constructor only accepts absolute URLs.
             const localVarUrlObj = new URL(localVarPath, DUMMY_BASE_URL);
             let baseOptions;
@@ -140,7 +140,7 @@ export const SmsProviderApiAxiosParamCreator = function (configuration?: Configu
             assertParamExists('mgtSmsProviderSendSms', 'smsType', smsType)
             // verify required parameter 'receiver' is not null or undefined
             assertParamExists('mgtSmsProviderSendSms', 'receiver', receiver)
-            const localVarPath = `/apis/brainid.tolim.cn/0.1.0-beta.3/setting/message/sms_provider/test`;
+            const localVarPath = `/apis/brainid.tolim.cn/v1/setting/message/sms_provider/test`;
             // use dummy base URL string because the URL constructor only accepts absolute URLs.
             const localVarUrlObj = new URL(localVarPath, DUMMY_BASE_URL);
             let baseOptions;

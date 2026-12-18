@@ -18,6 +18,7 @@ import type {
   UserUpdateParam
 } from '@brainid/api-client';
 import { randomString } from '@brainid/site-utils';
+import { searchUsers } from '@/utils/user-search';
 
 export type ParamCheckType = 'EMAIL' | 'PHONE' | 'NAME' | 'CODE' | 'USERNAME';
 
@@ -31,6 +32,8 @@ export interface UserListQuery {
   status?: string;
   organizationId?: string;
   inclSubOrganization?: boolean;
+  keyword?: string;
+  includeAdministrator?: boolean;
 }
 
 export interface PasswordResetConfig {
@@ -119,7 +122,9 @@ export async function getUserList(query: UserListQuery): Promise<PageUserListRes
     phone: query.phone,
     organizationId: query.organizationId,
     inclSubOrganization: query.inclSubOrganization,
-    status: query.status
+    status: query.status,
+    keyword: query.keyword,
+    includeAdministrator: query.includeAdministrator
   } as ListRequest);
   return data.success && data.result ? data.result : { list: [] };
 }
@@ -137,6 +142,37 @@ export async function createUser(params: UserCreateParam): Promise<ApiRestResult
 export async function updateUser(params: UserUpdateParam): Promise<ApiRestResultBoolean> {
   const { data } = await apiClient.userManagement.mgtUserUpdateUser({ userUpdateParam: params });
   return data;
+}
+
+export async function mergeUser(
+  sourceUserId: string,
+  targetUserId: string
+): Promise<ApiRestResultBoolean> {
+  const { data } = await apiClient.userManagement.mgtUserMergeUser({
+    userMergeParam: { sourceUserId, targetUserId }
+  });
+  return data;
+}
+
+export interface MergeTargetOption {
+  label: string;
+  value: string;
+}
+
+export async function searchMergeTargets(
+  keyword: string | undefined,
+  excludeId: string
+): Promise<MergeTargetOption[]> {
+  const users = await searchUsers({ keyword, includeAdministrator: true });
+  return users
+    .filter((user) => user.id && user.id !== excludeId)
+    .map((user) => ({
+      value: user.id ?? '',
+      label:
+        user.fullName && user.username
+          ? `${user.username} (${user.fullName})`
+          : (user.username ?? '')
+    }));
 }
 
 export async function removeUser(id: string): Promise<ApiRestResultBoolean> {

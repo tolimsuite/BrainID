@@ -69,7 +69,11 @@ public class AbstractIdentitySourcePostProcessor {
             StringUtils.isBlank(user.getPhone()) ? null : user.getPhone())
         && Objects.equals(UserStatus.ENABLED.equals(entity.getStatus()), user.getActive())
         && StringUtils.equals(entity.getFullName(), userDetail.getName())
-        && StringUtils.equals(entity.getNickName(), userDetail.getNickName());
+        && StringUtils.equals(entity.getNickName(), userDetail.getNickName())
+        && Objects.equals(
+            Boolean.TRUE.equals(entity.getEmailVerified()), StringUtils.isNotBlank(user.getEmail()))
+        && Objects.equals(
+            Boolean.TRUE.equals(entity.getPhoneVerified()), StringUtils.isNotBlank(user.getPhone()));
   }
 
   protected void setUpdateUser(User user, UserEntity entity, IdentitySourceEntity identitySource) {
@@ -92,9 +96,13 @@ public class AbstractIdentitySourcePostProcessor {
       enabled = Boolean.TRUE.equals(strategyConfig.getEnabled());
     }
     entity.setStatus(enabled || user.getActive() ? ENABLED : DISABLED);
-    entity.setPhone(StringUtils.isEmpty(user.getPhone()) ? null : user.getPhone());
+    String phone = StringUtils.isEmpty(user.getPhone()) ? null : user.getPhone();
+    String email = StringUtils.isEmpty(user.getEmail()) ? null : user.getEmail();
+    entity.setPhone(phone);
     entity.setPhoneAreaCode(user.getPhoneAreaCode());
-    entity.setEmail(StringUtils.isEmpty(user.getEmail()) ? null : user.getEmail());
+    entity.setEmail(email);
+    entity.setPhoneVerified(phone != null);
+    entity.setEmailVerified(email != null);
     entity.setNickName(user.getUserDetail().getNickName());
     entity.setFullName(user.getUserDetail().getName());
     entity.setIdentitySourceId(identitySource.getId());
@@ -129,8 +137,12 @@ public class AbstractIdentitySourcePostProcessor {
                 e.getMessage()));
       }
     }
-    entity.setEmail(StringUtils.isEmpty(user.getEmail()) ? null : user.getEmail());
-    entity.setPhone(StringUtils.isEmpty(user.getPhone()) ? null : user.getPhone());
+    String email = StringUtils.isEmpty(user.getEmail()) ? null : user.getEmail();
+    String phone = StringUtils.isEmpty(user.getPhone()) ? null : user.getPhone();
+    entity.setEmail(email);
+    entity.setPhone(phone);
+    entity.setEmailVerified(email != null);
+    entity.setPhoneVerified(phone != null);
     entity.setFullName(user.getUserDetail().getName());
     entity.setNickName(user.getUserDetail().getNickName());
     entity.setExpireDate(LocalDate.of(2116, 12, 31));

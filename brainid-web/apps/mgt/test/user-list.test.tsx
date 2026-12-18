@@ -12,7 +12,9 @@ const mocks = vi.hoisted(() => ({
   getRootOrganization: vi.fn(),
   getChildOrganization: vi.fn(),
   getUserList: vi.fn(),
-  disableUser: vi.fn()
+  disableUser: vi.fn(),
+  mergeUser: vi.fn(),
+  searchMergeTargets: vi.fn()
 }));
 
 vi.mock('../src/modules/account/user-list/requests', () => ({
@@ -28,6 +30,8 @@ vi.mock('../src/modules/account/user-list/requests', () => ({
   getUser: vi.fn(),
   createUser: vi.fn(),
   updateUser: vi.fn(),
+  mergeUser: mocks.mergeUser,
+  searchMergeTargets: mocks.searchMergeTargets,
   removeUser: vi.fn(),
   removeBatchUser: vi.fn(),
   userParamCheck: vi.fn(),

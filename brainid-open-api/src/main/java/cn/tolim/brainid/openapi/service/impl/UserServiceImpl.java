@@ -55,6 +55,7 @@ public class UserServiceImpl implements UserService {
 
   @Override
   public Page<UserListResult> getUserList(PageModel pageModel, UserListQuery query) {
+    query.setIncludeAdministrator(false);
     org.springframework.data.domain.Page<UserPO> list =
         userRepository.getUserList(
             query, PageRequest.of(pageModel.getCurrent(), pageModel.getPageSize()));

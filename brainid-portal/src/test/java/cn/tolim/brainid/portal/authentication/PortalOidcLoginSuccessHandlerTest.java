@@ -8,7 +8,7 @@ import static org.mockito.Mockito.when;
 import cn.tolim.brainid.audit.event.AuditEventPublish;
 import cn.tolim.brainid.communal.repository.account.UserRepository;
 import cn.tolim.brainid.portal.service.UserService;
-import cn.tolim.brainid.support.Version;
+import cn.tolim.brainid.support.constant.BrainIdConstants;
 import cn.tolim.brainid.support.geo.GeoLocation;
 import cn.tolim.brainid.support.security.authentication.AuthenticationProvider;
 import cn.tolim.brainid.support.security.authentication.WebAuthenticationDetails;
@@ -30,7 +30,7 @@ import org.springframework.security.web.context.HttpSessionSecurityContextReposi
 
 class PortalOidcLoginSuccessHandlerTest {
 
-  private static final String API = "/apis/brainid.tolim.cn/" + Version.getVersion();
+  private static final String API = BrainIdConstants.API_PATH;
 
   @AfterEach
   void cleanup() {

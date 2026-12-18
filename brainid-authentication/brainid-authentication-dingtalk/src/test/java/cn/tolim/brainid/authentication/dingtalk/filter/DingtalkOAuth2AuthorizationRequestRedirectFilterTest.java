@@ -28,6 +28,7 @@ class DingtalkOAuth2AuthorizationRequestRedirectFilterTest {
   void redirectsToDingTalkAuthorizationEndpoint() throws Exception {
     SupportProperties supportProperties = new SupportProperties();
     supportProperties.getServer().setPortalPublicBaseUrl("https://portal.example.com");
+    supportProperties.getServer().setAuthPublicBaseUrl("https://sso.example.com");
     ApplicationContext applicationContext = mock(ApplicationContext.class);
     when(applicationContext.getBean(SupportProperties.class)).thenReturn(supportProperties);
     ApplicationContextHelp.setApplicationContext(applicationContext);
@@ -63,6 +64,16 @@ class DingtalkOAuth2AuthorizationRequestRedirectFilterTest {
         .contains("corpid")
         .contains("corpId=corp-id")
         .contains("prompt=consent");
+    String redirectUri =
+        URLDecoder.decode(
+            UriComponentsBuilder.fromUriString(response.getRedirectedUrl())
+                .build()
+                .getQueryParams()
+                .getFirst("redirect_uri"),
+            StandardCharsets.UTF_8);
+    assertThat(redirectUri)
+        .isEqualTo(
+            "https://sso.example.com" + DINGTALK_OAUTH.getLoginPathPrefix() + "/dingtalk");
     String state =
         UriComponentsBuilder.fromUriString(response.getRedirectedUrl())
             .build()
