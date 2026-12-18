@@ -1,6 +1,6 @@
 {
   "name": "brainid-web",
-  "version": "0.1.0-ga",
+  "version": "0.1.1-ga",
   "private": true,
   "type": "module",
   "workspaces": [
