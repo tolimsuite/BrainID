@@ -104,22 +104,57 @@ jobs:
       - name: Set up Docker Buildx
         if: steps.version.outputs.release == 'true'
         uses: docker/setup-buildx-action@v4
-      - name: Build and push the image
+      # A single multi-platform push triggers concurrent uploads to the personal
+      # CCR instance. Build and push each platform sequentially, then merge the
+      # pushed digests into the release and latest tags.
+      - name: Build and push amd64 image by digest
+        id: build_amd64
         if: steps.version.outputs.release == 'true'
+        timeout-minutes: 30
         uses: docker/build-push-action@v7
         with:
           context: .
-          push: true
-          platforms: linux/amd64,linux/arm64
+          platforms: linux/amd64
+          outputs: type=image,name=${{ env.IMAGE }},push-by-digest=true,name-canonical=true,push=true
           provenance: false
           sbom: false
           build-args: |
             BRAINID_VERSION=${{ steps.version.outputs.version }}
-          tags: |
-            ${{ env.IMAGE }}:${{ steps.version.outputs.version }}
-            ${{ env.IMAGE }}:latest
           cache-from: type=gha
           cache-to: type=gha,mode=max
+      - name: Build and push arm64 image by digest
+        id: build_arm64
+        if: steps.version.outputs.release == 'true'
+        timeout-minutes: 30
+        uses: docker/build-push-action@v7
+        with:
+          context: .
+          platforms: linux/arm64
+          outputs: type=image,name=${{ env.IMAGE }},push-by-digest=true,name-canonical=true,push=true
+          provenance: false
+          sbom: false
+          build-args: |
+            BRAINID_VERSION=${{ steps.version.outputs.version }}
+          cache-from: type=gha
+          cache-to: type=gha,mode=max
+      - name: Publish multi-platform image
+        if: steps.version.outputs.release == 'true'
+        shell: bash
+        env:
+          VERSION: ${{ steps.version.outputs.version }}
+          AMD64_DIGEST: ${{ steps.build_amd64.outputs.digest }}
+          ARM64_DIGEST: ${{ steps.build_arm64.outputs.digest }}
+        run: |
+          set -euo pipefail
+          if [ -z "$AMD64_DIGEST" ] || [ -z "$ARM64_DIGEST" ]; then
+            echo "::error::Missing image digest for a release platform."
+            exit 1
+          fi
+          docker buildx imagetools create \
+            --tag "${IMAGE}:${VERSION}" \
+            --tag "${IMAGE}:latest" \
+            "${IMAGE}@${AMD64_DIGEST}" \
+            "${IMAGE}@${ARM64_DIGEST}"
       - name: Create the GitHub release
         if: steps.version.outputs.release == 'true'
         shell: bash
