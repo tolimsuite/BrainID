@@ -3,6 +3,7 @@ package cn.tolim.brainid.portal.authentication;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
 import cn.tolim.brainid.audit.event.AuditEventPublish;
@@ -13,6 +14,7 @@ import cn.tolim.brainid.support.geo.GeoLocation;
 import cn.tolim.brainid.support.security.authentication.AuthenticationProvider;
 import cn.tolim.brainid.support.security.authentication.WebAuthenticationDetails;
 import cn.tolim.brainid.support.security.authentication.WebAuthenticationDetailsSource;
+import cn.tolim.brainid.support.security.oidc.RedisOidcSessionRegistry;
 import cn.tolim.brainid.support.security.savedredirect.HttpSessionRedirectCache;
 import cn.tolim.brainid.support.security.savedredirect.RedirectCache;
 import cn.tolim.brainid.support.security.userdetails.UserDetails;
@@ -22,6 +24,7 @@ import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.mock.web.MockHttpServletRequest;
 import org.springframework.mock.web.MockHttpServletResponse;
+import org.springframework.mock.web.MockHttpSession;
 import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
 import org.springframework.security.core.authority.AuthorityUtils;
 import org.springframework.security.core.context.SecurityContextHolder;
@@ -76,7 +79,30 @@ class PortalOidcLoginSuccessHandlerTest {
         .contains("document.getElementById('resumeForm').submit()");
   }
 
+  @Test
+  void rekeysTheOidcSessionMappingAfterSessionIdChanges() throws Exception {
+    RedisOidcSessionRegistry oidcSessionRegistry = mock(RedisOidcSessionRegistry.class);
+    PortalOidcLoginSuccessHandler handler = handler(oidcSessionRegistry);
+    MockHttpServletRequest request = new MockHttpServletRequest();
+    MockHttpSession session = (MockHttpSession) request.getSession();
+    String previousSessionId = session.getId();
+    request.setRequestedSessionId(previousSessionId);
+    session.changeSessionId();
+    String currentSessionId = session.getId();
+    assertThat(currentSessionId).isNotEqualTo(previousSessionId);
+
+    handler.onAuthenticationSuccess(
+        request, new MockHttpServletResponse(), authentication("user-id"));
+
+    verify(oidcSessionRegistry).rekeySession(previousSessionId, currentSessionId);
+  }
+
   private PortalOidcLoginSuccessHandler handler() {
+    return handler(mock(RedisOidcSessionRegistry.class));
+  }
+
+  private PortalOidcLoginSuccessHandler handler(
+      RedisOidcSessionRegistry oidcSessionRegistry) {
     UserService userService = mock(UserService.class);
     UserDetails user =
         new UserDetails(
@@ -103,7 +129,11 @@ class PortalOidcLoginSuccessHandlerTest {
                 new AuthenticationProvider("oidc", "OIDC"),
                 LocalDateTime.now()));
     return new PortalOidcLoginSuccessHandler(
-        userService, mock(UserRepository.class), mock(AuditEventPublish.class), detailsSource);
+        userService,
+        mock(UserRepository.class),
+        mock(AuditEventPublish.class),
+        detailsSource,
+        oidcSessionRegistry);
   }
 
   private UsernamePasswordAuthenticationToken authentication(String subject) {

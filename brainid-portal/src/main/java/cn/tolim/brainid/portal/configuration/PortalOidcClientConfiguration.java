@@ -119,9 +119,14 @@ public class PortalOidcClientConfiguration {
       UserService userService,
       UserRepository userRepository,
       AuditEventPublish auditEventPublish,
-      WebAuthenticationDetailsSource authenticationDetailsSource) {
+      WebAuthenticationDetailsSource authenticationDetailsSource,
+      OidcSessionRegistry oidcSessionRegistry) {
     return new PortalOidcLoginSuccessHandler(
-        userService, userRepository, auditEventPublish, authenticationDetailsSource);
+        userService,
+        userRepository,
+        auditEventPublish,
+        authenticationDetailsSource,
+        oidcSessionRegistry);
   }
 
   @Bean

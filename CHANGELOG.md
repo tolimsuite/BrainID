@@ -4,7 +4,11 @@ All notable changes to BrainID are documented here.
 
 ## [Unreleased]
 
-No changes yet.
+### Bug Fixes
+
+- Rekey persisted OIDC client-session mappings after session fixation changes the local
+  session ID, so back-channel logout, admin force logout and RabbitMQ revocation can terminate
+  existing Portal/MGT browser sessions immediately.
 
 ## [0.1.3-ga] - 2026-12-18
 

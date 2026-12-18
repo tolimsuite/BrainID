@@ -129,6 +129,27 @@ class RedisOidcSessionRegistryTest {
   }
 
   @Test
+  void rekeysTheMappingAfterSessionIdChanges() {
+    registry.saveSessionInformation(session("client-old", "provider-1", "alice"));
+
+    assertThat(registry.rekeySession("client-old", "client-new")).isTrue();
+
+    assertThat(values)
+        .doesNotContainKey("test:oidc:entry:client-old")
+        .containsKey("test:oidc:entry:client-new");
+    assertThat(sets.get("test:oidc:sid:provider-1")).containsExactly("client-new");
+    OidcSessionInformation restored = registry.removeSessionInformation("client-new");
+    assertThat(restored).isNotNull();
+    assertThat(restored.getSessionId()).isEqualTo("client-new");
+    assertThat(restored.getAuthorities()).containsEntry("X-CSRF-TOKEN", "csrf-token");
+  }
+
+  @Test
+  void doesNotRekeyWhenThePreviousSessionMappingIsMissing() {
+    assertThat(registry.rekeySession("missing", "client-new")).isFalse();
+  }
+
+  @Test
   void matchesTheSubjectWhenTheLogoutTokenHasNoSessionId() {
     registry.saveSessionInformation(session("client-1", "provider-1", "alice"));
     registry.saveSessionInformation(session("client-2", "provider-2", "bob"));

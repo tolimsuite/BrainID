@@ -115,9 +115,14 @@ public class MgtOidcClientConfiguration {
       AdministratorService administratorService,
       UserRepository userRepository,
       AuditEventPublish auditEventPublish,
-      WebAuthenticationDetailsSource authenticationDetailsSource) {
+      WebAuthenticationDetailsSource authenticationDetailsSource,
+      OidcSessionRegistry oidcSessionRegistry) {
     return new MgtOidcLoginSuccessHandler(
-        administratorService, userRepository, auditEventPublish, authenticationDetailsSource);
+        administratorService,
+        userRepository,
+        auditEventPublish,
+        authenticationDetailsSource,
+        oidcSessionRegistry);
   }
 
   @Bean
