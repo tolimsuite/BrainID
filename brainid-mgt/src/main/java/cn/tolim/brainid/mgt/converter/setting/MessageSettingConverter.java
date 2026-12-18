@@ -7,6 +7,7 @@ import static cn.tolim.brainid.core.setting.MessageSettingConstants.MESSAGE_SMS_
 import cn.tolim.brainid.communal.entity.setting.SettingEntity;
 import cn.tolim.brainid.communal.entity.setting.config.SmsConfig;
 import cn.tolim.brainid.communal.enums.MessageNoticeChannel;
+import cn.tolim.brainid.communal.enums.Language;
 import cn.tolim.brainid.communal.jackjson.encrypt.EncryptContextHelp;
 import cn.tolim.brainid.communal.jackjson.encrypt.EncryptionModule;
 import cn.tolim.brainid.communal.message.enums.MailProvider;
@@ -60,6 +61,7 @@ public class MessageSettingConverter {
     config.setUsername(param.getUsername());
     config.setSecret(EncryptContextHelp.encrypt(param.getSecret()));
     config.setProvider(param.getProvider());
+    config.setLanguage(param.getLanguage());
     if (MailProvider.CUSTOMIZE == param.getProvider()) {
       config.setSmtpUrl(param.getSmtpUrl());
       config.setPort(param.getPort());
@@ -134,6 +136,7 @@ public class MessageSettingConverter {
           .username(setting.getUsername())
           .secret(setting.getSecret())
           .smtpUrl(setting.getSmtpUrl())
+          .language(setting.getLanguage() == null ? Language.ZH : setting.getLanguage())
           .enabled(true)
           .build();
     } catch (JacksonException e) {
@@ -146,9 +149,10 @@ public class MessageSettingConverter {
       return SmsProviderConfigResult.builder().enabled(false).build();
     }
     SmsConfig config = getSmsProviderConfig();
+    Language language = config.getLanguage() == null ? Language.ZH : config.getLanguage();
     return SmsProviderConfigResult.builder()
         .enabled(true)
-        .language(config.getLanguage().getLocale())
+        .language(language.getLocale())
         .templates(config.getTemplates())
         .provider(config.getProvider())
         .config(config.getConfig())

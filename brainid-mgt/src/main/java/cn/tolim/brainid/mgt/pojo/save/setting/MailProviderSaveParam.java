@@ -2,6 +2,7 @@ package cn.tolim.brainid.mgt.pojo.save.setting;
 
 import cn.tolim.brainid.communal.message.enums.MailProvider;
 import cn.tolim.brainid.communal.message.enums.MailSafetyType;
+import cn.tolim.brainid.communal.enums.Language;
 import io.swagger.v3.oas.annotations.media.Schema;
 import jakarta.validation.constraints.NotNull;
 import java.io.Serial;
@@ -31,4 +32,8 @@ public class MailProviderSaveParam implements Serializable {
 
   @Schema(description = "Password")
   private String secret;
+
+  @Schema(description = "Send language")
+  @NotNull(message = "{validation.mgt.language.required}")
+  private Language language;
 }

@@ -21,6 +21,7 @@ export interface EmailProviderConfigResult {
     'config'?: string;
     'desc'?: string;
     'enabled'?: boolean;
+    'language'?: EmailProviderConfigResultLanguageEnum;
     'port'?: number;
     'provider'?: EmailProviderConfigResultProviderEnum;
     'safetyType'?: EmailProviderConfigResultSafetyTypeEnum;
@@ -29,6 +30,12 @@ export interface EmailProviderConfigResult {
     'username'?: string;
 }
 
+export const EmailProviderConfigResultLanguageEnum = {
+    En: 'en',
+    Zh: 'zh',
+} as const;
+
+export type EmailProviderConfigResultLanguageEnum = typeof EmailProviderConfigResultLanguageEnum[keyof typeof EmailProviderConfigResultLanguageEnum];
 export const EmailProviderConfigResultProviderEnum = {
     Customize: 'customize',
     Tencent: 'tencent',

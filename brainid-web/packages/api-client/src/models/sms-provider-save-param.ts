@@ -26,7 +26,7 @@ export interface SmsProviderSaveParam {
      */
     'config': { [key: string]: object; };
     /**
-     * Language
+     * Send language
      */
     'language': SmsProviderSaveParamLanguageEnum;
     /**

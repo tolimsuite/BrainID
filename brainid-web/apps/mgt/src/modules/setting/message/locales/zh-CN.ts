@@ -5,6 +5,9 @@ export default {
   'pages.setting.message.sms': '短信服务',
   'pages.setting.message.sms_template': '邮件模板',
   'pages.setting.message.mail_provider': '邮件提供商',
+  'pages.setting.message.send_language': '发送语言',
+  'pages.setting.message.language.zh': '中文',
+  'pages.setting.message.language.en': 'English',
   'pages.setting.message.mail_provider.form.content':
     '关闭此功能将无法使用邮件服务，请确认是否关闭。',
   'pages.setting.message.mail_provider.form.label': '开启邮件服务',

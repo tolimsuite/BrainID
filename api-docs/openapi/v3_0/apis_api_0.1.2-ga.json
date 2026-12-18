@@ -10990,6 +10990,13 @@
           "enabled" : {
             "type" : "boolean"
           },
+          "language" : {
+            "type" : "string",
+            "enum" : [
+              "en",
+              "zh"
+            ]
+          },
           "port" : {
             "type" : "integer",
             "format" : "int32"
@@ -11792,6 +11799,14 @@
         "type" : "object",
         "description" : "Mail provider save request",
         "properties" : {
+          "language" : {
+            "type" : "string",
+            "description" : "Send language",
+            "enum" : [
+              "en",
+              "zh"
+            ]
+          },
           "port" : {
             "type" : "integer",
             "format" : "int32",
@@ -11829,6 +11844,7 @@
           }
         },
         "required" : [
+          "language",
           "provider"
         ]
       },
@@ -13750,7 +13766,7 @@
           },
           "language" : {
             "type" : "string",
-            "description" : "Language",
+            "description" : "Send language",
             "enum" : [
               "en",
               "zh"

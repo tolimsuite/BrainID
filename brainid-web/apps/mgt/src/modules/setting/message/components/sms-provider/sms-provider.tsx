@@ -11,7 +11,7 @@ import {
   ProFormText
 } from '@ant-design/pro-components';
 import type { ActionType, EditableFormInstance, ProColumns } from '@ant-design/pro-components';
-import { App, Form, Segmented, Spin } from 'antd';
+import { App, Form, Segmented, Space, Spin } from 'antd';
 import { useEffect, useRef, useState } from 'react';
 import type { ReactElement } from 'react';
 
@@ -401,29 +401,32 @@ export const SmsProvider = ({ visible }: SmsProviderProps): ReactElement => {
           <ProCard
             title={t('pages.setting.message.sms_provider.send_scene')}
             extra={
-              <Segmented
-                key="radio"
-                value={language}
-                onChange={(value) => {
-                  setLanguage(value as string);
-                  setLoading(true);
-                  editorFormRef.current?.resetFields();
-                  void fetchSmsTemplateList(value as string, provider).then(() => {
-                    void getSmsProviderConfig().then((result) => {
-                      if (result?.enabled && result.provider === provider) {
-                        if (result.language === value) {
-                          fillCodes(result.templates);
+              <Space>
+                <span>{t('pages.setting.message.send_language')}</span>
+                <Segmented
+                  key="radio"
+                  value={language}
+                  onChange={(value) => {
+                    setLanguage(value as string);
+                    setLoading(true);
+                    editorFormRef.current?.resetFields();
+                    void fetchSmsTemplateList(value as string, provider).then(() => {
+                      void getSmsProviderConfig().then((result) => {
+                        if (result?.enabled && result.provider === provider) {
+                          if (result.language === value) {
+                            fillCodes(result.templates);
+                          }
                         }
-                      }
-                      setLoading(false);
+                        setLoading(false);
+                      });
                     });
-                  });
-                }}
-                options={[
-                  { value: Language.ZH, label: '中文' },
-                  { value: Language.EN, label: 'English' }
-                ]}
-              />
+                  }}
+                  options={[
+                    { value: Language.ZH, label: t('pages.setting.message.language.zh') },
+                    { value: Language.EN, label: t('pages.setting.message.language.en') }
+                  ]}
+                />
+              </Space>
             }
           >
             <EditableProTable<SmsTemplateRow>
