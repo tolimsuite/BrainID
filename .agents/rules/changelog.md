@@ -27,11 +27,12 @@ has no entries:
   notes. The release workflow uses this script for new releases.
 - When an existing published release must be corrected, update the changelog files first and then
   run `gh release edit <tag> --notes-file <generated-file>` for every affected tag.
- - Feishu release notification cards are generated from `CHANGELOG.zh.md` by
-   `.github/scripts/render_release_card.py`. Use a schema 2.0 card with the release title,
+- Feishu release notification cards are generated from `CHANGELOG.zh.md` by
+  `.github/scripts/render_release_card.py`. Use a schema 2.0 card with the release title,
    subtitle, `正式发布` tag, summary counts, and one `collapsible_panel` for each non-empty
-   category. The first non-empty category (`新增功能` when present) starts expanded, all other
-   panels start collapsed, and clicking a panel header toggles it open and closed. Use readable
-   light custom backgrounds with dark-theme variants, native `standard_icon` category icons,
-   and no right-side chevron or unicode placeholder symbols.
+  category. The first non-empty category (`新增功能` when present) starts expanded, all other
+  panels start collapsed, and clicking a panel header toggles it open and closed. Use readable
+  light custom backgrounds with dark-theme variants, native `standard_icon` category icons,
+   and no right-side chevron or unicode placeholder symbols. The Chinese release title uses the
+   Chinese project name `大脑 ID` (`🚀 大脑 ID v<version> 更新说明`).
  - Never send Feishu test notifications from local development unless the user explicitly asks.

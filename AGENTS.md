@@ -6,6 +6,9 @@ These instructions apply to the entire repository.
 
 ## Project
 
+- The project's display names are `大脑 ID` (Chinese) and `BrainID` (English). Use `大脑 ID`
+  for the Chinese Feishu release card title and `BrainID` for the repository, package
+  identifiers, and English copy.
 - This repository is being rebuilt from scratch on this branch. The previous implementation is
   history, not a reference: do not assume its modules, package names, or code layout.
 - Choose the implementation language, frameworks, and module layout as the project takes shape.

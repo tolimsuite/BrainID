@@ -40,6 +40,8 @@ All notable changes to BrainID are documented here.
 - Document the required RabbitMQ broker and its connection variables in both Compose stacks,
   include RabbitMQ in each application's readiness probe, and add tests for the RabbitMQ
   topology, config-refresh broadcasts, session revocation consumption, and mail/SMS payloads.
+- Use the Chinese project name `大脑 ID` in the Feishu release card title and replace the
+  application icon assets in all three web apps with the new BrainID SVG.
 
 ## [0.1.2-ga] - 2026-12-18
 
