@@ -13,17 +13,19 @@ import cn.tolim.brainid.support.autoconfiguration.SupportProperties;
 import cn.tolim.brainid.support.i18n.Messages;
 import cn.tolim.brainid.support.security.authentication.WebAuthenticationDetailsSource;
 import cn.tolim.brainid.support.security.oidc.OidcLogoutSuccessHandler;
+import cn.tolim.brainid.support.security.oidc.RedisOidcSessionRegistry;
 import cn.tolim.brainid.support.util.HttpUrlUtils;
+import java.time.Duration;
 import java.util.Map;
 import org.apache.commons.lang3.StringUtils;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.boot.session.autoconfigure.DefaultCookieSerializerCustomizer;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
+import org.springframework.data.redis.core.StringRedisTemplate;
 import org.springframework.security.config.annotation.web.builders.HttpSecurity;
 import org.springframework.security.config.annotation.web.configurers.oauth2.client.OidcBackChannelLogoutHandler;
 import org.springframework.security.core.session.SessionRegistry;
-import org.springframework.security.oauth2.client.oidc.session.InMemoryOidcSessionRegistry;
 import org.springframework.security.oauth2.client.oidc.session.OidcSessionRegistry;
 import org.springframework.security.oauth2.client.registration.ClientRegistration;
 import org.springframework.security.oauth2.client.registration.ClientRegistrationRepository;
@@ -85,8 +87,11 @@ public class PortalOidcClientConfiguration {
   }
 
   @Bean
-  public OidcSessionRegistry oidcSessionRegistry() {
-    return new InMemoryOidcSessionRegistry();
+  public OidcSessionRegistry oidcSessionRegistry(
+      StringRedisTemplate redisTemplate,
+      @Value("${spring.cache.redis.key-prefix:brainid}") String keyPrefix) {
+    return new RedisOidcSessionRegistry(
+        redisTemplate, keyPrefix + ":oidc:client-session:portal", Duration.ofDays(7));
   }
 
   @Bean

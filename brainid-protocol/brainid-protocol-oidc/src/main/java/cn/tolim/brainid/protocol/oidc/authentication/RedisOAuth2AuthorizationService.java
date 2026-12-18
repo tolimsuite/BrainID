@@ -10,7 +10,6 @@ import java.security.Principal;
 import java.time.Duration;
 import java.time.Instant;
 import java.time.ZoneId;
-import java.time.temporal.ChronoUnit;
 import java.util.*;
 import java.util.concurrent.TimeUnit;
 import lombok.Setter;
@@ -36,6 +35,9 @@ import tools.jackson.databind.jsontype.BasicPolymorphicTypeValidator;
 
 @SuppressWarnings({"AlibabaServiceOrDaoClassShouldEndWithImpl", "AlibabaClassNamingShouldBeCamel"})
 public class RedisOAuth2AuthorizationService implements OAuth2AuthorizationService {
+
+  /** RP-initiated logout may use an expired ID Token hint for the browser session's lifetime. */
+  private static final Duration ID_TOKEN_HINT_TTL = Duration.ofDays(7);
 
   private static final String ID_TO_AUTHORIZATION = "id_to_authorization:";
 
@@ -84,11 +86,11 @@ public class RedisOAuth2AuthorizationService implements OAuth2AuthorizationServi
     Duration accessTokenTtl = registeredClient.getTokenSettings().getAccessTokenTimeToLive();
     Duration refreshTokenTtl = registeredClient.getTokenSettings().getRefreshTokenTimeToLive();
 
-    Duration idTokenTtl = Duration.of(30, ChronoUnit.MINUTES);
+    Duration idTokenTtl = ID_TOKEN_HINT_TTL;
     Duration max =
         authorization.getRefreshToken() == null
-            ? accessTokenTtl
-            : Collections.max(Arrays.asList(accessTokenTtl, refreshTokenTtl));
+            ? Collections.max(Arrays.asList(accessTokenTtl, idTokenTtl))
+            : Collections.max(Arrays.asList(accessTokenTtl, refreshTokenTtl, idTokenTtl));
 
     final String authorizationId = authorization.getId();
     final String idToAuthorizationKey = getIdToAuthorizationKey(authorizationId);

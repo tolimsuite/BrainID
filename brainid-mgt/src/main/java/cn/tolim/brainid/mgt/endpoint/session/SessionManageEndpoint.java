@@ -10,6 +10,7 @@ import cn.tolim.brainid.audit.enums.TargetType;
 import cn.tolim.brainid.audit.event.type.EventType;
 import cn.tolim.brainid.core.security.session.ClusterSessionRegistryImpl;
 import cn.tolim.brainid.core.security.session.Session;
+import cn.tolim.brainid.core.security.session.SsoSessionManager;
 import cn.tolim.brainid.support.context.ApplicationContextHelp;
 import cn.tolim.brainid.support.geo.GeoLocation;
 import cn.tolim.brainid.support.i18n.Messages;
@@ -28,13 +29,17 @@ import java.io.Serializable;
 import java.time.LocalDateTime;
 import java.util.ArrayList;
 import java.util.Arrays;
+import java.util.HashSet;
 import java.util.List;
+import java.util.Objects;
+import java.util.Set;
 import lombok.Data;
 import lombok.experimental.Accessors;
 import org.apache.commons.lang3.StringUtils;
 import org.springframework.http.HttpStatus;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.security.core.session.SessionRegistry;
+import org.springframework.security.core.session.SessionInformation;
 import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.RequestMapping;
@@ -46,6 +51,12 @@ import org.springframework.web.bind.annotation.RestController;
 public class SessionManageEndpoint {
 
   private static final String USERNAME_PARAMETER = "username";
+
+  private final SsoSessionManager ssoSessionManager;
+
+  public SessionManageEndpoint(SsoSessionManager ssoSessionManager) {
+    this.ssoSessionManager = ssoSessionManager;
+  }
 
   @Operation(summary = "List online sessions")
   @GetMapping("/list")
@@ -98,13 +109,33 @@ public class SessionManageEndpoint {
     }
     SessionRegistry registry = ApplicationContextHelp.getBean(SessionRegistry.class);
     String[] ids = sessionIds.split(",");
+    String currentSessionId = req.getSession(false).getId();
+    Set<String> usernames = new HashSet<>();
     Arrays.stream(ids)
-        .forEach(id -> {
-          if (!req.getSession(false).getId().equals(id)) {
-            AuditContext.setTarget(
-                Target.builder().id(id).name("").type(TargetType.SESSION).build());
-            registry.removeSessionInformation(id);
-          }
+        .map(String::trim)
+        .filter(StringUtils::isNotBlank)
+        .filter(id -> !currentSessionId.equals(id))
+        .forEach(
+            id -> {
+              SessionInformation session = registry.getSessionInformation(id);
+              if (Objects.isNull(session)) {
+                return;
+              }
+              Object principal = session.getPrincipal();
+              if (principal instanceof String username && StringUtils.isNotBlank(username)) {
+                usernames.add(username);
+              }
+              AuditContext.setTarget(
+                  Target.builder().id(id).name("").type(TargetType.SESSION).build());
+              registry.removeSessionInformation(id);
+            });
+    usernames.forEach(
+        username -> {
+          ssoSessionManager.terminateUserSessions(username);
+          registry.getAllSessions(username, false).stream()
+              .map(SessionInformation::getSessionId)
+              .filter(id -> !currentSessionId.equals(id))
+              .forEach(registry::removeSessionInformation);
         });
     return ApiRestResult.ok();
   }

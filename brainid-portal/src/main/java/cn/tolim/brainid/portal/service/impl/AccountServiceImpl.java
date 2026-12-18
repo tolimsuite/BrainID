@@ -25,6 +25,7 @@ import cn.tolim.brainid.communal.repository.account.UserRepository;
 import cn.tolim.brainid.communal.repository.authentication.IdentityProviderRepository;
 import cn.tolim.brainid.core.message.sms.SmsMsgEventPublish;
 import cn.tolim.brainid.core.security.otp.OtpContextHelp;
+import cn.tolim.brainid.core.security.session.SsoSessionManager;
 import cn.tolim.brainid.portal.converter.AccountConverter;
 import cn.tolim.brainid.portal.pojo.request.*;
 import cn.tolim.brainid.portal.pojo.result.BoundIdpListResult;
@@ -307,6 +308,7 @@ public class AccountServiceImpl implements AccountService {
 
   private void removeSession(String username) {
     executor.execute(() -> {
+      ssoSessionManager.terminateUserSessions(username);
       List<SessionInformation> sessions = sessionRegistry.getAllSessions(username, false);
       sessions.forEach(SessionInformation::expireNow);
     });
@@ -348,6 +350,8 @@ public class AccountServiceImpl implements AccountService {
 
   private final SessionRegistry sessionRegistry;
 
+  private final SsoSessionManager ssoSessionManager;
+
   private final OtpContextHelp otpContextHelp;
 
   private final SmsMsgEventPublish smsMsgEventPublish;
@@ -366,6 +370,7 @@ public class AccountServiceImpl implements AccountService {
       UserDetailRepository userDetailsRepository,
       UserHistoryPasswordRepository userHistoryPasswordRepository,
       SessionRegistry sessionRegistry,
+      SsoSessionManager ssoSessionManager,
       OtpContextHelp otpContextHelp,
       SmsMsgEventPublish smsMsgEventPublish,
       PasswordPolicyManager passwordPolicyManager,
@@ -378,6 +383,7 @@ public class AccountServiceImpl implements AccountService {
     this.userDetailsRepository = userDetailsRepository;
     this.userHistoryPasswordRepository = userHistoryPasswordRepository;
     this.sessionRegistry = sessionRegistry;
+    this.ssoSessionManager = ssoSessionManager;
     this.otpContextHelp = otpContextHelp;
     this.smsMsgEventPublish = smsMsgEventPublish;
     this.passwordPolicyManager = passwordPolicyManager;
