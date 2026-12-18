@@ -1,5 +1,6 @@
 package cn.tolim.brainid.protocol.oidc.jackson;
 
+import cn.tolim.brainid.authentication.core.jackjson.AuthenticationJacksonModule;
 import cn.tolim.brainid.support.security.authentication.SecurityPrincipalJacksonModule;
 import java.util.List;
 import org.springframework.security.jackson.SecurityJacksonModules;
@@ -16,6 +17,7 @@ public class OidcProtocolJacksonModule {
 
   public static List<JacksonModule> getModules() {
     return List.of(
+        new AuthenticationJacksonModule(),
         new OAuth2AuthorizationModule(),
         new OAuth2AuthorizationServerJacksonModule(),
         new SecurityPrincipalJacksonModule());
