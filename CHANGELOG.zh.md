@@ -4,6 +4,10 @@ BrainID 的重要变更记录在此。
 
 ## [Unreleased]
 
+暂无变更。
+
+## [0.1.3-ga] - 2026-12-18
+
 ### 新增功能
 
 - 新增 `brainid-rabbitmq` 模块与 RabbitMQ 拓扑，提供跨服务消息传递：配置刷新广播到所有
