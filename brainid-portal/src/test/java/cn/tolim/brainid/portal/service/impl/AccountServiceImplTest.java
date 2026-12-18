@@ -20,6 +20,7 @@ import cn.tolim.brainid.communal.repository.account.UserRepository;
 import cn.tolim.brainid.communal.repository.authentication.IdentityProviderRepository;
 import cn.tolim.brainid.core.message.sms.SmsMsgEventPublish;
 import cn.tolim.brainid.core.security.otp.OtpContextHelp;
+import cn.tolim.brainid.core.security.session.SsoSessionManager;
 import cn.tolim.brainid.portal.converter.AccountConverter;
 import cn.tolim.brainid.portal.pojo.request.ChangePasswordRequest;
 import cn.tolim.brainid.portal.pojo.request.ResetPasswordRequest;
@@ -49,6 +50,7 @@ class AccountServiceImplTest {
   private final UserHistoryPasswordRepository userHistoryPasswordRepository =
       mock(UserHistoryPasswordRepository.class);
   private final SessionRegistry sessionRegistry = mock(SessionRegistry.class);
+  private final SsoSessionManager ssoSessionManager = mock(SsoSessionManager.class);
   private final OtpContextHelp otpContextHelp = mock(OtpContextHelp.class);
   private final SmsMsgEventPublish smsMsgEventPublish = mock(SmsMsgEventPublish.class);
   private final PasswordPolicyManager passwordPolicyManager = mock(PasswordPolicyManager.class);
@@ -113,6 +115,7 @@ class AccountServiceImplTest {
     assertThat(captor.getValue().getPassword()).isEqualTo("encoded-password");
     assertThat(captor.getValue().getChangeTime()).isNotNull();
     assertThat(user.getNeedChangePassword()).isFalse();
+    verify(ssoSessionManager).terminateUserSessions("alice");
   }
 
   @Test
@@ -162,6 +165,7 @@ class AccountServiceImplTest {
         userDetailRepository,
         userHistoryPasswordRepository,
         sessionRegistry,
+        ssoSessionManager,
         otpContextHelp,
         smsMsgEventPublish,
         passwordPolicyManager,

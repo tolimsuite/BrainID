@@ -16,11 +16,13 @@ import cn.tolim.brainid.support.security.authentication.WebAuthenticationDetails
 import cn.tolim.brainid.support.security.userdetails.UserDetails;
 import cn.tolim.brainid.support.security.userdetails.UserType;
 import java.security.Principal;
+import java.time.Duration;
 import java.time.Instant;
 import java.time.LocalDateTime;
 import java.time.ZoneId;
 import java.util.Collection;
 import java.util.List;
+import java.util.Map;
 import java.util.Set;
 import java.util.concurrent.TimeUnit;
 import org.junit.jupiter.api.BeforeEach;
@@ -36,6 +38,7 @@ import org.springframework.security.oauth2.core.AuthorizationGrantType;
 import org.springframework.security.oauth2.core.ClientAuthenticationMethod;
 import org.springframework.security.oauth2.core.OAuth2AccessToken;
 import org.springframework.security.oauth2.core.OAuth2RefreshToken;
+import org.springframework.security.oauth2.core.oidc.OidcIdToken;
 import org.springframework.security.oauth2.core.endpoint.OAuth2ParameterNames;
 import org.springframework.security.oauth2.server.authorization.OAuth2Authorization;
 import org.springframework.security.oauth2.server.authorization.OAuth2AuthorizationCode;
@@ -182,6 +185,36 @@ class RedisOAuth2AuthorizationServiceTest {
         .add(
             eq(OIDC_PROTOCOL_CACHE_PREFIX + "id_to_correlations:" + AUTHORIZATION_ID),
             any(String[].class));
+  }
+
+  @Test
+  void retainsIdTokenLogoutHintForTheBrowserSessionLifetime() {
+    Instant issuedAt = Instant.parse("2026-01-01T00:00:00Z");
+    OidcIdToken idToken =
+        new OidcIdToken(
+            "id-token", issuedAt, issuedAt.plusSeconds(300), Map.of("sub", "alice"));
+    OAuth2Authorization withIdToken =
+        OAuth2Authorization.from(authorization).token(idToken).build();
+
+    service.save(withIdToken);
+
+    ArgumentCaptor<Long> idTokenTtl = ArgumentCaptor.forClass(Long.class);
+    verify(valueOperations)
+        .set(
+            eq(OIDC_PROTOCOL_CACHE_PREFIX + "uid_to_authorizations:" + sha("id-token")),
+            eq(AUTHORIZATION_ID),
+            idTokenTtl.capture(),
+            eq(TimeUnit.SECONDS));
+    assertThat(idTokenTtl.getValue()).isEqualTo(Duration.ofDays(7).toSeconds());
+
+    ArgumentCaptor<Long> authorizationTtl = ArgumentCaptor.forClass(Long.class);
+    verify(valueOperations)
+        .set(
+            eq(ID_TO_AUTHORIZATION),
+            any(String.class),
+            authorizationTtl.capture(),
+            eq(TimeUnit.SECONDS));
+    assertThat(authorizationTtl.getValue()).isEqualTo(Duration.ofDays(7).toSeconds());
   }
 
   @Test
