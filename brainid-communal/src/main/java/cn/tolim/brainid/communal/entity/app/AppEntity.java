@@ -10,11 +10,14 @@ import cn.tolim.brainid.support.repository.SoftDeleteConverter;
 import cn.tolim.brainid.support.repository.base.BaseEntity;
 import jakarta.persistence.*;
 import java.util.List;
+import java.util.Set;
 import lombok.Getter;
 import lombok.Setter;
 import lombok.ToString;
 import lombok.experimental.Accessors;
+import org.hibernate.annotations.JdbcTypeCode;
 import org.hibernate.annotations.SoftDelete;
+import org.hibernate.type.SqlTypes;
 
 @Getter
 @Setter
@@ -60,6 +63,14 @@ public class AppEntity extends BaseEntity {
 
   @Column(name = "is_configured")
   private Boolean configured;
+
+  @Column(name = "open_api_scopes")
+  @JdbcTypeCode(SqlTypes.JSON)
+  private Set<String> openApiScopes;
+
+  @Column(name = "open_api_organization_ids")
+  @JdbcTypeCode(SqlTypes.JSON)
+  private Set<String> openApiOrganizationIds;
 
   @ToString.Exclude
   @OneToMany(mappedBy = "app", fetch = LAZY)

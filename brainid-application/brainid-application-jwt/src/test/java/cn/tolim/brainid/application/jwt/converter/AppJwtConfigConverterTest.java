@@ -19,6 +19,7 @@ class AppJwtConfigConverterTest {
     param.setBindingType(JwtBindingType.POST);
     param.setIdTokenSubjectType(JwtIdTokenSubjectType.USER_ID);
     param.setIdTokenTimeToLive(600);
+    param.setPostLogoutRedirectUri("https://app.example.com/logout");
 
     AppJwtConfigEntity entity = new AppJwtConfigConverter().appJwtSaveConfigParamToEntity(param);
 
@@ -27,5 +28,6 @@ class AppJwtConfigConverterTest {
     assertThat(entity.getBindingType()).isEqualTo(JwtBindingType.POST);
     assertThat(entity.getIdTokenSubjectType()).isEqualTo(JwtIdTokenSubjectType.USER_ID);
     assertThat(entity.getIdTokenTimeToLive()).isEqualTo(Duration.ofSeconds(600));
+    assertThat(entity.getPostLogoutRedirectUri()).isEqualTo("https://app.example.com/logout");
   }
 }

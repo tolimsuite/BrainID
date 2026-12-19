@@ -38,4 +38,7 @@ public class AppJwtSaveConfigParam implements Serializable {
 
   @NotNull(message = "{validation.application.jwt.binding_type.required}")
   private JwtBindingType bindingType;
+
+  @Schema(description = "Post logout redirect URI")
+  private String postLogoutRedirectUri;
 }

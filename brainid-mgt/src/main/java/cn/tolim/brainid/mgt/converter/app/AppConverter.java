@@ -113,6 +113,8 @@ public class AppConverter {
     result.setEnabled(entity.getEnabled());
     result.setCreateTime(entity.getCreateTime());
     result.setRemark(entity.getRemark());
+    result.setOpenApiScopes(entity.getOpenApiScopes());
+    result.setOpenApiOrganizationIds(entity.getOpenApiOrganizationIds());
     return result;
   }
 
@@ -123,6 +125,8 @@ public class AppConverter {
     entity.setIcon(param.getIcon());
     entity.setAuthorizationType(param.getAuthorizationType());
     entity.setRemark(param.getRemark());
+    entity.setOpenApiScopes(param.getOpenApiScopes());
+    entity.setOpenApiOrganizationIds(param.getOpenApiOrganizationIds());
     return entity;
   }
 

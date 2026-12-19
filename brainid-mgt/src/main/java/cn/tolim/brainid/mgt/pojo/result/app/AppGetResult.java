@@ -8,6 +8,7 @@ import io.swagger.v3.oas.annotations.media.Schema;
 import java.io.Serializable;
 import java.time.LocalDateTime;
 import java.util.List;
+import java.util.Set;
 import lombok.Data;
 
 @Data
@@ -58,4 +59,10 @@ public class AppGetResult implements Serializable {
 
   @Parameter(description = "App group ID list")
   private List<String> groupIds;
+
+  @Schema(description = "Open API scopes")
+  private Set<String> openApiScopes;
+
+  @Schema(description = "Open API allowed organization IDs")
+  private Set<String> openApiOrganizationIds;
 }

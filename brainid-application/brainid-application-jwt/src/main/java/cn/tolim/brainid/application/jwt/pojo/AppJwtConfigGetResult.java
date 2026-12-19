@@ -30,6 +30,9 @@ public class AppJwtConfigGetResult implements Serializable {
   @Schema(description = "Token TTL (seconds)")
   private String idTokenTimeToLive;
 
+  @Schema(description = "Post logout redirect URI")
+  private String postLogoutRedirectUri;
+
   @Schema(description = "Protocol endpoints")
   private AppJwtProtocolEndpoint protocolEndpoint;
 }

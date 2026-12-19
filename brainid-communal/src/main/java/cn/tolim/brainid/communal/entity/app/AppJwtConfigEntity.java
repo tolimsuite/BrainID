@@ -42,4 +42,7 @@ public class AppJwtConfigEntity extends BaseEntity {
 
   @Column(name = "id_token_time_to_live")
   private Duration idTokenTimeToLive;
+
+  @Column(name = "post_logout_redirect_uri")
+  private String postLogoutRedirectUri;
 }

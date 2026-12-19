@@ -27,6 +27,8 @@ public abstract class AbstractJwtApplicationService extends AbstractCertApplicat
 
     appAccountRepository.deleteAllByAppId(appId);
 
+    appAccessPolicyRepository.deleteAllByAppId(appId);
+
     appJwtConfigRepository.deleteByAppId(appId);
 
     appCertRepository.deleteByAppId(appId);
@@ -60,6 +62,9 @@ public abstract class AbstractJwtApplicationService extends AbstractCertApplicat
         .bindingType(configPo.getBindingType())
         .idTokenTimeToLive(Objects.toString(configPo.getIdTokenTimeToLive().toSeconds(), ""))
         .idTokenSubjectType(configPo.getIdTokenSubjectType())
+        .postLogoutRedirectUri(
+            org.apache.commons.lang3.StringUtils.defaultIfBlank(
+                configPo.getPostLogoutRedirectUri(), configPo.getTargetLinkUrl()))
         .configured(configPo.getConfigured());
 
     entity.ifPresent(appCert -> {
