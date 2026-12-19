@@ -22,6 +22,7 @@ import cn.tolim.brainid.communal.repository.identitysource.IdentitySourceSyncHis
 import cn.tolim.brainid.communal.repository.identitysource.IdentitySourceSyncRecordRepository;
 import cn.tolim.brainid.communal.storage.Storage;
 import cn.tolim.brainid.core.message.mail.MailMsgEventPublish;
+import cn.tolim.brainid.core.security.session.SsoSessionManager;
 import cn.tolim.brainid.support.security.password.PasswordGenerator;
 import jakarta.persistence.EntityManager;
 import java.time.LocalDateTime;
@@ -29,6 +30,7 @@ import java.util.List;
 import java.util.Optional;
 import org.junit.jupiter.api.Test;
 import org.springframework.security.crypto.password.PasswordEncoder;
+import org.springframework.security.core.session.SessionRegistry;
 import org.springframework.transaction.PlatformTransactionManager;
 import org.springframework.transaction.TransactionDefinition;
 import org.springframework.transaction.TransactionStatus;
@@ -44,6 +46,8 @@ class DefaultIdentitySourceUserPostProcessorTest {
   private final PlatformTransactionManager transactionManager =
       mock(PlatformTransactionManager.class);
   private final TransactionStatus transactionStatus = mock(TransactionStatus.class);
+  private final SessionRegistry sessionRegistry = mock(SessionRegistry.class);
+  private final SsoSessionManager ssoSessionManager = mock(SsoSessionManager.class);
 
   @Test
   void existingTargetOrganizationIsNotAddedTwice() {
@@ -67,6 +71,36 @@ class DefaultIdentitySourceUserPostProcessorTest {
             TriggerType.MANUAL);
 
     verify(transactionManager).commit(transactionStatus);
+  }
+
+  @Test
+  void deletingAUserMissingUpstreamTerminatesTheirSessions() {
+    IdentitySourceEntity source = source();
+    OrganizationEntity root = organization("target-id", "1");
+    UserEntity user = new UserEntity();
+    user.setId("user-id");
+    user.setUsername("alice");
+    user.setExternalId("external-user");
+    when(identitySourceRepository.findById("source-id")).thenReturn(Optional.of(source));
+    when(organizationRepository.findById("target-id")).thenReturn(Optional.of(root));
+    when(organizationRepository.findByIdentitySourceId("source-id")).thenReturn(List.of(root));
+    when(userRepository.findAllByIdentitySourceId("source-id")).thenReturn(List.of(user));
+    when(userRepository.findAllByOrgIdNotExistAndIdentitySourceId("source-id"))
+        .thenReturn(List.of(user));
+    when(transactionManager.getTransaction(any(TransactionDefinition.class)))
+        .thenReturn(transactionStatus);
+
+    processor()
+        .process(
+            "batch-id",
+            "source-id",
+            List.of(),
+            LocalDateTime.now(),
+            TriggerType.MANUAL);
+
+    verify(userRepository).deleteAllById(List.of("user-id"));
+    verify(ssoSessionManager).terminateUserSessions("alice");
+    verify(sessionRegistry).getAllSessions("alice", false);
   }
 
   @Test
@@ -118,7 +152,9 @@ class DefaultIdentitySourceUserPostProcessorTest {
         organizationMemberRepository,
         mock(UserGroupMemberRepository.class),
         organizationRepository,
-        mock(Storage.class));
+        mock(Storage.class),
+        sessionRegistry,
+        ssoSessionManager);
   }
 
   private IdentitySourceEntity source() {

@@ -3,6 +3,8 @@ package cn.tolim.brainid.mgt.service.user.impl;
 import static cn.tolim.brainid.support.constant.BrainIdConstants.FORGET_PASSWORD_TOKEN_ID;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.Mockito.doThrow;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.never;
@@ -18,8 +20,10 @@ import cn.tolim.brainid.communal.repository.account.UserRepository;
 import cn.tolim.brainid.core.message.sms.SmsMsgEventPublish;
 import cn.tolim.brainid.core.security.otp.OtpContextHelp;
 import cn.tolim.brainid.mgt.converter.user.UserProfileConverter;
+import cn.tolim.brainid.mgt.pojo.update.user.ChangePhoneRequest;
 import cn.tolim.brainid.mgt.pojo.update.user.ChangePasswordRequest;
 import cn.tolim.brainid.mgt.pojo.update.user.ForgetPasswordRequest;
+import cn.tolim.brainid.support.exception.BrainIdException;
 import cn.tolim.brainid.support.security.password.PasswordPolicyManager;
 import cn.tolim.brainid.support.security.password.exception.PasswordInvalidException;
 import cn.tolim.brainid.support.security.userdetails.UserDetails;
@@ -57,6 +61,8 @@ class UserProfileServiceImplTest {
   private PasswordPolicyManager passwordPolicyManager;
   private SessionRegistry sessionRegistry;
   private UserHistoryPasswordRepository userHistoryPasswordRepository;
+  private OtpContextHelp otpContextHelp;
+  private SmsMsgEventPublish smsMsgEventPublish;
   private UserProfileServiceImpl service;
 
   @BeforeEach
@@ -68,6 +74,8 @@ class UserProfileServiceImplTest {
     passwordPolicyManager = mock(PasswordPolicyManager.class);
     sessionRegistry = mock(SessionRegistry.class);
     userHistoryPasswordRepository = mock(UserHistoryPasswordRepository.class);
+    otpContextHelp = mock(OtpContextHelp.class);
+    smsMsgEventPublish = mock(SmsMsgEventPublish.class);
     when(stringRedisTemplate.opsForValue()).thenReturn(valueOperations);
 
     AsyncConfigurer asyncConfigurer = mock(AsyncConfigurer.class);
@@ -80,8 +88,8 @@ class UserProfileServiceImplTest {
             passwordPolicyManager,
             userRepository,
             sessionRegistry,
-            mock(OtpContextHelp.class),
-            mock(SmsMsgEventPublish.class),
+            otpContextHelp,
+            smsMsgEventPublish,
             stringRedisTemplate,
             userHistoryPasswordRepository);
   }
@@ -170,6 +178,42 @@ class UserProfileServiceImplTest {
     assertHistorySaved();
   }
 
+  @Test
+  void changePhoneNormalizesTheStoredNumberAndAreaCode() {
+    UserEntity user = user();
+    authenticate();
+    when(userRepository.findById("user-1")).thenReturn(Optional.of(user));
+    when(otpContextHelp.checkOtp(any(), any(), anyString(), anyString())).thenReturn(true);
+    when(userRepository.findByPhone("13900000000")).thenReturn(Optional.empty());
+    ChangePhoneRequest request = new ChangePhoneRequest();
+    request.setPhone("+8613900000000");
+    request.setOtp("123456");
+
+    assertThat(service.changePhone(request)).isTrue();
+
+    verify(otpContextHelp).checkOtp(any(), any(), anyString(), anyString());
+    verify(userRepository).findByPhone("13900000000");
+    verify(userRepository).updateByIdAndPhone("user-1", "13900000000", "86");
+  }
+
+  @Test
+  void changePhoneRejectsANormalizedNumberBoundToAnotherUser() {
+    UserEntity user = user();
+    authenticate();
+    UserEntity other = new UserEntity();
+    other.setId("other-user");
+    when(userRepository.findById("user-1")).thenReturn(Optional.of(user));
+    when(otpContextHelp.checkOtp(any(), any(), anyString(), anyString())).thenReturn(true);
+    when(userRepository.findByPhone("13900000000")).thenReturn(Optional.of(other));
+    ChangePhoneRequest request = new ChangePhoneRequest();
+    request.setPhone("+8613900000000");
+    request.setOtp("123456");
+
+    assertThatThrownBy(() -> service.changePhone(request)).isInstanceOf(BrainIdException.class);
+
+    verify(userRepository, never()).updateByIdAndPhone(anyString(), anyString(), anyString());
+  }
+
   private UserEntity forgetPasswordUser() {
     HttpSession session = mock(HttpSession.class);
     when(session.getId()).thenReturn("session-1");
@@ -209,5 +253,22 @@ class UserProfileServiceImplTest {
     user.setStatus(UserStatus.ENABLED);
     user.setNeedChangePassword(true);
     return user;
+  }
+
+  private static void authenticate() {
+    UserDetails principal =
+        new UserDetails(
+            "user-1",
+            "alice",
+            OLD_HASH,
+            UserType.ADMIN,
+            true,
+            true,
+            true,
+            true,
+            List.of());
+    SecurityContextHolder.getContext()
+        .setAuthentication(
+            UsernamePasswordAuthenticationToken.authenticated(principal, null, List.of()));
   }
 }

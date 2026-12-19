@@ -19,12 +19,14 @@ import cn.tolim.brainid.communal.repository.account.UserIdpRepository;
 import cn.tolim.brainid.communal.repository.account.UserRepository;
 import cn.tolim.brainid.communal.repository.app.AppAccessPolicyRepository;
 import cn.tolim.brainid.communal.repository.app.AppAccountRepository;
+import cn.tolim.brainid.core.security.session.SsoSessionManager;
 import cn.tolim.brainid.mgt.pojo.update.account.UserMergeParam;
 import cn.tolim.brainid.support.exception.BrainIdException;
 import cn.tolim.brainid.support.security.userdetails.UserType;
 import java.util.List;
 import java.util.Optional;
 import org.junit.jupiter.api.Test;
+import org.springframework.security.core.session.SessionRegistry;
 
 class UserMergeServiceImplTest {
 
@@ -40,6 +42,8 @@ class UserMergeServiceImplTest {
   private final AppAccountRepository appAccountRepository = mock(AppAccountRepository.class);
   private final UserHistoryPasswordRepository userHistoryPasswordRepository =
       mock(UserHistoryPasswordRepository.class);
+  private final SessionRegistry sessionRegistry = mock(SessionRegistry.class);
+  private final SsoSessionManager ssoSessionManager = mock(SsoSessionManager.class);
 
   private final UserMergeServiceImpl service =
       new UserMergeServiceImpl(
@@ -50,7 +54,9 @@ class UserMergeServiceImplTest {
           userIdpRepository,
           appAccessPolicyRepository,
           appAccountRepository,
-          userHistoryPasswordRepository);
+          userHistoryPasswordRepository,
+          sessionRegistry,
+          ssoSessionManager);
 
   @Test
   void mergesSourceIntoAdministratorAndTransfersIdentityAndMemberships() {
@@ -107,6 +113,8 @@ class UserMergeServiceImplTest {
     verify(organizationMemberRepository).save(additional);
     verify(userRepository).deleteById("source");
     verify(userRepository).save(target);
+    verify(ssoSessionManager).terminateUserSessions("feishu-user");
+    verify(sessionRegistry).getAllSessions("feishu-user", false);
   }
 
   @Test

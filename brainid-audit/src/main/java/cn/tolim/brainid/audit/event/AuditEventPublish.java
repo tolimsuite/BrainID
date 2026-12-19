@@ -8,6 +8,7 @@ import cn.tolim.brainid.audit.event.type.EventType;
 import cn.tolim.brainid.support.context.ServletContextService;
 import cn.tolim.brainid.support.geo.GeoLocationParser;
 import cn.tolim.brainid.support.security.authentication.WebAuthenticationDetails;
+import cn.tolim.brainid.support.security.web.ClientIpResolver;
 import cn.tolim.brainid.support.security.userdetails.UserDetails;
 import cn.tolim.brainid.support.trace.TraceUtils;
 import cn.tolim.brainid.support.util.IpUtils;
@@ -190,20 +191,20 @@ public class AuditEventPublish {
   public static Actor getActor() {
 
     SecurityContext securityContext = SecurityContextHolder.getContext();
-    Authentication authentication = securityContext.getAuthentication();
-    WebAuthenticationDetails details = (WebAuthenticationDetails) authentication.getDetails();
-    Actor actor =
-        Actor.builder().id(getActorId(authentication)).type(getActorType(authentication)).build();
-    actor.setAuthType(details.getAuthenticationProvider().getType());
-    return actor;
+    return buildActor(securityContext.getAuthentication());
   }
 
   private Actor getActor(Authentication authentication) {
+    return buildActor(authentication);
+  }
 
+  private static Actor buildActor(Authentication authentication) {
     Actor actor =
         Actor.builder().id(getActorId(authentication)).type(getActorType(authentication)).build();
-    WebAuthenticationDetails details = (WebAuthenticationDetails) authentication.getDetails();
-    actor.setAuthType(details.getAuthenticationProvider().getType());
+    if (authentication.getDetails() instanceof WebAuthenticationDetails details
+        && details.getAuthenticationProvider() != null) {
+      actor.setAuthType(details.getAuthenticationProvider().getType());
+    }
     return actor;
   }
 
@@ -226,7 +227,7 @@ public class AuditEventPublish {
     if (principal instanceof UserDetails) {
       return ((UserDetails) principal).getUserType();
     }
-    return null;
+    return cn.tolim.brainid.support.security.userdetails.UserType.USER;
   }
 
   private UserAgent getUserAgent() {
@@ -246,7 +247,7 @@ public class AuditEventPublish {
   private GeoLocation getGeoLocation() {
 
     HttpServletRequest request = ServletContextService.getRequest();
-    String ip = IpUtils.getIpAddr(request);
+    String ip = clientIpResolver.resolve(request);
     cn.tolim.brainid.support.geo.GeoLocation geoLocation = geoLocationParser.getGeoLocation(ip);
     if (Objects.isNull(geoLocation)) {
       return null;
@@ -325,12 +326,16 @@ public class AuditEventPublish {
 
   private final UserAgentParser userAgentParser;
 
+  private final ClientIpResolver clientIpResolver;
+
   public AuditEventPublish(
       ApplicationEventPublisher applicationEventPublisher,
       GeoLocationParser geoLocationParser,
-      UserAgentParser userAgentParser) {
+      UserAgentParser userAgentParser,
+      ClientIpResolver clientIpResolver) {
     this.applicationEventPublisher = applicationEventPublisher;
     this.geoLocationParser = geoLocationParser;
     this.userAgentParser = userAgentParser;
+    this.clientIpResolver = clientIpResolver;
   }
 }

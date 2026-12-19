@@ -22,6 +22,7 @@ import cn.tolim.brainid.communal.repository.identitysource.IdentitySourceSyncHis
 import cn.tolim.brainid.communal.repository.identitysource.IdentitySourceSyncRecordRepository;
 import cn.tolim.brainid.communal.storage.Storage;
 import cn.tolim.brainid.core.message.mail.MailMsgEventPublish;
+import cn.tolim.brainid.core.security.session.SsoSessionManager;
 import cn.tolim.brainid.identitysource.core.domain.Dept;
 import cn.tolim.brainid.identitysource.core.domain.User;
 import cn.tolim.brainid.identitysource.core.enums.IdentitySourceEventReceiveType;
@@ -40,6 +41,8 @@ import lombok.extern.slf4j.Slf4j;
 import org.apache.commons.lang3.RandomStringUtils;
 import org.apache.commons.lang3.StringUtils;
 import org.springframework.security.crypto.password.PasswordEncoder;
+import org.springframework.security.core.session.SessionInformation;
+import org.springframework.security.core.session.SessionRegistry;
 import org.springframework.stereotype.Component;
 import org.springframework.transaction.PlatformTransactionManager;
 import org.springframework.transaction.TransactionDefinition;
@@ -286,14 +289,19 @@ public class DefaultIdentitySourceEventPostProcessor extends AbstractIdentitySou
                             "log.synchronizer.event.user_update_processing",
                             thirdPartyUser.getUserId()));
 
-                    setUpdateUser(thirdPartyUser, currentUser, identitySource);
-                    log.info(
-                        Messages.get(
-                            "log.synchronizer.event.user_updating",
-                            thirdPartyUser.getUserId(),
-                            currentUser.getUsername(),
-                            currentUser.getId(),
-                            JsonUtils.writeValueAsString(currentUser)));
+                    String candidateEmail =
+                        StringUtils.isEmpty(thirdPartyUser.getEmail())
+                            ? null
+                            : thirdPartyUser.getEmail();
+                    String candidatePhone =
+                        StringUtils.isEmpty(thirdPartyUser.getPhone())
+                            ? null
+                            : thirdPartyUser.getPhone();
+                    String candidateFullName =
+                        thirdPartyUser.getUserDetail() == null
+                            ? currentUser.getFullName()
+                            : thirdPartyUser.getUserDetail().getName();
+
                     if (existUsernames.stream()
                         .anyMatch(user ->
                             !currentUser.getExternalId().equals(user.getExternalId())
@@ -307,7 +315,7 @@ public class DefaultIdentitySourceEventPostProcessor extends AbstractIdentitySou
                           eventTime,
                           identitySource,
                           currentUser.getId(),
-                          currentUser.getFullName(),
+                          candidateFullName,
                           records,
                           SyncStatus.FAIL,
                           IdentitySourceObjectType.USER,
@@ -317,53 +325,63 @@ public class DefaultIdentitySourceEventPostProcessor extends AbstractIdentitySou
                               currentUser.getUsername()));
                       return;
                     }
-                    if (StringUtils.isNotBlank(currentUser.getEmail())
+                    if (StringUtils.isNotBlank(candidateEmail)
                         && existEmails.stream()
                             .anyMatch(user ->
                                 !currentUser.getExternalId().equals(user.getExternalId())
-                                    && currentUser.getEmail().equals(user.getEmail()))) {
+                                    && candidateEmail.equals(user.getEmail()))) {
                       log.info(
                           Messages.get(
                               "log.synchronizer.user.skip_create_email_exists",
                               currentUser.getExternalId(),
-                              currentUser.getEmail()));
+                              candidateEmail));
                       addRecord(
                           eventTime,
                           identitySource,
                           currentUser.getId(),
-                          currentUser.getFullName(),
+                          candidateFullName,
                           records,
                           SyncStatus.FAIL,
                           IdentitySourceObjectType.USER,
                           IdentitySourceActionType.UPDATE,
                           Messages.get(
-                              "error.synchronizer.record.email_exists", currentUser.getEmail()));
+                              "error.synchronizer.record.email_exists", candidateEmail));
                       return;
                     }
-                    if (StringUtils.isNotBlank(currentUser.getPhone())
+                    if (StringUtils.isNotBlank(candidatePhone)
                         && existPhones.stream()
                             .anyMatch(user ->
                                 !currentUser.getExternalId().equals(user.getExternalId())
-                                    && currentUser.getPhone().equals(user.getPhone()))) {
+                                    && candidatePhone.equals(user.getPhone()))) {
                       log.info(
                           Messages.get(
                               "log.synchronizer.user.skip_create_phone_exists",
                               currentUser.getExternalId(),
-                              currentUser.getPhone()));
+                              candidatePhone));
                       addRecord(
                           eventTime,
                           identitySource,
                           currentUser.getId(),
-                          currentUser.getFullName(),
+                          candidateFullName,
                           records,
                           SyncStatus.FAIL,
                           IdentitySourceObjectType.USER,
                           IdentitySourceActionType.UPDATE,
                           Messages.get(
-                              "error.synchronizer.record.phone_exists", currentUser.getPhone()));
+                              "error.synchronizer.record.phone_exists", candidatePhone));
                       return;
                     }
+
+                    setUpdateUser(thirdPartyUser, currentUser, identitySource);
+                    log.info(
+                        Messages.get(
+                            "log.synchronizer.event.user_updating",
+                            thirdPartyUser.getUserId(),
+                            currentUser.getUsername(),
+                            currentUser.getId(),
+                            JsonUtils.writeValueAsString(currentUser)));
                     updateUsers.add(currentUser);
+
 
                     Set<OrganizationEntity> thirdPartyOrganizations =
                         thirdPartyUsers.get(thirdPartyUser);
@@ -497,6 +515,15 @@ public class DefaultIdentitySourceEventPostProcessor extends AbstractIdentitySou
 
       userGroupMemberRepository.deleteAllByUserIdIn(deleteUserIds);
     }
+    removeUserList.forEach(user -> terminateSessions(user.getUsername()));
+  }
+
+  private void terminateSessions(String username) {
+    if (StringUtils.isBlank(username)) {
+      return;
+    }
+    ssoSessionManager.terminateUserSessions(username);
+    sessionRegistry.getAllSessions(username, false).forEach(SessionInformation::expireNow);
   }
 
   void createOrganizations(
@@ -767,6 +794,10 @@ public class DefaultIdentitySourceEventPostProcessor extends AbstractIdentitySou
 
   private final UserGroupMemberRepository userGroupMemberRepository;
 
+  private final SessionRegistry sessionRegistry;
+
+  private final SsoSessionManager ssoSessionManager;
+
   public DefaultIdentitySourceEventPostProcessor(
       MailMsgEventPublish mailMsgEventPublish,
       PasswordEncoder passwordEncoder,
@@ -784,7 +815,9 @@ public class DefaultIdentitySourceEventPostProcessor extends AbstractIdentitySou
       IdentitySourceEventRecordRepository identitySourceEventRecordRepository,
       Storage storage,
       UserDetailRepository userDetailRepository,
-      UserGroupMemberRepository userGroupMemberRepository) {
+      UserGroupMemberRepository userGroupMemberRepository,
+      SessionRegistry sessionRegistry,
+      SsoSessionManager ssoSessionManager) {
     super(
         mailMsgEventPublish,
         passwordEncoder,
@@ -803,5 +836,7 @@ public class DefaultIdentitySourceEventPostProcessor extends AbstractIdentitySou
     this.identitySourceEventRecordRepository = identitySourceEventRecordRepository;
     this.userDetailRepository = userDetailRepository;
     this.userGroupMemberRepository = userGroupMemberRepository;
+    this.sessionRegistry = sessionRegistry;
+    this.ssoSessionManager = ssoSessionManager;
   }
 }

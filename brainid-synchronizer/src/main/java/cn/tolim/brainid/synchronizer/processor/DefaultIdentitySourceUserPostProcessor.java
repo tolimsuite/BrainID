@@ -20,6 +20,7 @@ import cn.tolim.brainid.communal.repository.identitysource.IdentitySourceSyncHis
 import cn.tolim.brainid.communal.repository.identitysource.IdentitySourceSyncRecordRepository;
 import cn.tolim.brainid.communal.storage.Storage;
 import cn.tolim.brainid.core.message.mail.MailMsgEventPublish;
+import cn.tolim.brainid.core.security.session.SsoSessionManager;
 import cn.tolim.brainid.identitysource.core.domain.User;
 import cn.tolim.brainid.identitysource.core.processor.IdentitySourceSyncUserPostProcessor;
 import cn.tolim.brainid.support.i18n.Messages;
@@ -39,6 +40,8 @@ import lombok.extern.slf4j.Slf4j;
 import org.apache.commons.lang3.StringUtils;
 import org.jspecify.annotations.NonNull;
 import org.springframework.security.crypto.password.PasswordEncoder;
+import org.springframework.security.core.session.SessionInformation;
+import org.springframework.security.core.session.SessionRegistry;
 import org.springframework.stereotype.Component;
 import org.springframework.transaction.PlatformTransactionManager;
 import org.springframework.transaction.TransactionDefinition;
@@ -116,6 +119,9 @@ public class DefaultIdentitySourceUserPostProcessor extends AbstractIdentitySour
       saveSyncHistoryRecord(history.getId(), processData);
 
       platformTransactionManager.commit(transactionStatus);
+      if (!CollectionUtils.isEmpty(processData.getDeleteUsers())) {
+        processData.getDeleteUsers().forEach(user -> terminateSessions(user.getUsername()));
+      }
       if (!CollectionUtils.isEmpty(processData.getCreateUsers())
           && Boolean.TRUE.equals(identitySource.getStrategyConfig().getUser().getEmailNotify())) {
 
@@ -137,6 +143,14 @@ public class DefaultIdentitySourceUserPostProcessor extends AbstractIdentitySour
     saveDeleteUsersRecord(historyId, processData.getDeleteUsers());
 
     saveSkipUsersRecord(historyId, processData.getSkipUsers());
+  }
+
+  private void terminateSessions(String username) {
+    if (StringUtils.isBlank(username)) {
+      return;
+    }
+    ssoSessionManager.terminateUserSessions(username);
+    sessionRegistry.getAllSessions(username, false).forEach(SessionInformation::expireNow);
   }
 
   private void saveCreateUsersRecord(String historyId, Set<UserEntity> createUsers) {
@@ -738,6 +752,10 @@ public class DefaultIdentitySourceUserPostProcessor extends AbstractIdentitySour
 
   private final UserGroupMemberRepository userGroupMemberRepository;
 
+  private final SessionRegistry sessionRegistry;
+
+  private final SsoSessionManager ssoSessionManager;
+
   public DefaultIdentitySourceUserPostProcessor(
       MailMsgEventPublish mailMsgEventPublish,
       TransactionDefinition transactionDefinition,
@@ -753,7 +771,9 @@ public class DefaultIdentitySourceUserPostProcessor extends AbstractIdentitySour
       OrganizationMemberRepository organizationMemberRepository,
       UserGroupMemberRepository userGroupMemberRepository,
       OrganizationRepository organizationRepository,
-      Storage storage) {
+      Storage storage,
+      SessionRegistry sessionRegistry,
+      SsoSessionManager ssoSessionManager) {
     super(
         mailMsgEventPublish,
         passwordEncoder,
@@ -770,5 +790,7 @@ public class DefaultIdentitySourceUserPostProcessor extends AbstractIdentitySour
     this.organizationMemberRepository = organizationMemberRepository;
     this.userGroupMemberRepository = userGroupMemberRepository;
     this.organizationRepository = organizationRepository;
+    this.sessionRegistry = sessionRegistry;
+    this.ssoSessionManager = ssoSessionManager;
   }
 }

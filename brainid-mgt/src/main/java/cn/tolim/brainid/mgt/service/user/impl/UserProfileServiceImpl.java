@@ -118,6 +118,7 @@ public class UserProfileServiceImpl implements UserProfileService {
   }
 
   @Override
+  @Transactional(rollbackFor = Exception.class)
   public Boolean changePhone(ChangePhoneRequest param) {
     UserEntity user = getCurrentUser();
     Boolean checkOtp;
@@ -140,15 +141,16 @@ public class UserProfileServiceImpl implements UserProfileService {
       throw new InfoValidityFailException(EX000102.getMessage());
     }
 
-    Optional<UserEntity> optionalAdministrator =
-        administratorRepository.findByPhone(param.getPhone());
+    String phoneNumber = PhoneUtils.getPhoneNumber(param.getPhone());
+    String phoneAreaCode = PhoneUtils.getPhoneAreaCode(param.getPhone());
+    Optional<UserEntity> optionalAdministrator = administratorRepository.findByPhone(phoneNumber);
     if (optionalAdministrator.isPresent()
         && !user.getId().equals(optionalAdministrator.get().getId())) {
       throw new BrainIdException(
           Messages.get("error.mgt.user.phone_already_bound", param.getPhone()));
     }
     String id = SecurityUtils.getCurrentUser().getId();
-    administratorRepository.updateByIdAndPhone(id, param.getPhone());
+    administratorRepository.updateByIdAndPhone(id, phoneNumber, phoneAreaCode);
 
     LinkedHashMap<String, String> parameter = Maps.newLinkedHashMap();
     parameter.put(USERNAME, user.getUsername());

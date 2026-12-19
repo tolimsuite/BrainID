@@ -12,6 +12,7 @@ import cn.tolim.brainid.communal.entity.identitysource.IdentitySourceEntity;
 import cn.tolim.brainid.communal.repository.identitysource.IdentitySourceRepository;
 import cn.tolim.brainid.identitysource.dingtalk.DingTalkConfig;
 import cn.tolim.brainid.identitysource.dingtalk.DingTalkConfigValidator;
+import cn.tolim.brainid.identitysource.core.exception.IdentitySourceNotExistException;
 import cn.tolim.brainid.identitysource.feishu.FeiShuConfig;
 import cn.tolim.brainid.identitysource.feishu.FeiShuConfigValidator;
 import cn.tolim.brainid.mgt.converter.identitysource.IdentitySourceConverter;
@@ -27,6 +28,7 @@ import cn.tolim.brainid.support.exception.BrainIdException;
 import cn.tolim.brainid.support.i18n.Messages;
 import cn.tolim.brainid.support.repository.page.domain.PageModel;
 import cn.tolim.brainid.support.util.BeanUtils;
+import java.util.Objects;
 import java.util.Optional;
 import lombok.AllArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
@@ -79,6 +81,9 @@ public class IdentitySourceServiceImpl implements IdentitySourceService {
   public Boolean updateIdentitySource(IdentitySourceUpdateParam param) {
     IdentitySourceEntity source = identitySourceConverter.updateParamConverterToEntity(param);
     IdentitySourceEntity entity = getIdentitySource(param.getId());
+    if (Objects.isNull(entity)) {
+      throw new IdentitySourceNotExistException();
+    }
     BeanUtils.merge(source, entity, LAST_MODIFIED_TIME, LAST_MODIFIED_BY);
     identitySourceRepository.save(entity);
     AuditContext.setTarget(
@@ -153,6 +158,9 @@ public class IdentitySourceServiceImpl implements IdentitySourceService {
   @Override
   public Boolean saveIdentitySourceConfig(IdentitySourceConfigSaveParam param) {
     IdentitySourceEntity entity = getIdentitySource(param.getId());
+    if (Objects.isNull(entity)) {
+      throw new IdentitySourceNotExistException();
+    }
 
     IdentitySourceEntity source =
         identitySourceConverter.saveConfigParamConverterToEntity(param, entity.getProvider());

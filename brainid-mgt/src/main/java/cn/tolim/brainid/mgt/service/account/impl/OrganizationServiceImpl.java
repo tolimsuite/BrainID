@@ -203,6 +203,9 @@ public class OrganizationServiceImpl implements OrganizationService {
       Optional<OrganizationEntity> newParentOptional = organizationRepository.findById(parentId);
       if (newParentOptional.isPresent()) {
         OrganizationEntity newParent = newParentOptional.get();
+        if (isSelfOrDescendant(newParent, id)) {
+          throw new BrainIdException(Messages.get("error.mgt.organization.move_under_itself"));
+        }
         if (newParent.getLeaf()) {
           newParent.setLeaf(false);
           organizationRepository.save(newParent);
@@ -238,6 +241,22 @@ public class OrganizationServiceImpl implements OrganizationService {
 
       recursiveUpdateChildNodePathAndDisplayPath(entity.getId());
       return true;
+    }
+    return false;
+  }
+
+  private boolean isSelfOrDescendant(OrganizationEntity organization, String ancestorId) {
+    String currentId = organization.getId();
+    Set<String> visited = new HashSet<>();
+    while (StringUtils.isNotBlank(currentId) && visited.add(currentId)) {
+      if (ancestorId.equals(currentId)) {
+        return true;
+      }
+      Optional<OrganizationEntity> current = organizationRepository.findById(currentId);
+      if (current.isEmpty()) {
+        return false;
+      }
+      currentId = current.get().getParentId();
     }
     return false;
   }

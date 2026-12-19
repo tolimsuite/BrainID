@@ -15,6 +15,7 @@ import cn.tolim.brainid.communal.enums.app.AppProtocol;
 import cn.tolim.brainid.communal.enums.app.AppType;
 import cn.tolim.brainid.communal.enums.app.AuthorizationType;
 import cn.tolim.brainid.communal.repository.app.AppAccountRepository;
+import cn.tolim.brainid.communal.repository.app.AppAccessPolicyRepository;
 import cn.tolim.brainid.communal.repository.app.AppCasConfigRepository;
 import cn.tolim.brainid.communal.repository.app.AppGroupAssociationRepository;
 import cn.tolim.brainid.communal.repository.app.AppRepository;
@@ -132,8 +133,14 @@ public class CasStandardApplicationServiceImpl extends AbstractCasApplicationSer
       AppAccountRepository appAccountRepository,
       AppGroupAssociationRepository appGroupAssociationRepository,
       AppRepository appRepository,
-      AppCasConfigConverter appCasConfigConverter) {
-    super(appCasConfigRepository, appAccountRepository, appGroupAssociationRepository, appRepository);
+      AppCasConfigConverter appCasConfigConverter,
+      AppAccessPolicyRepository appAccessPolicyRepository) {
+    super(
+        appCasConfigRepository,
+        appAccountRepository,
+        appGroupAssociationRepository,
+        appRepository,
+        appAccessPolicyRepository);
     this.appCasConfigConverter = appCasConfigConverter;
   }
 }

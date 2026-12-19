@@ -25,7 +25,6 @@ import cn.tolim.brainid.support.repository.page.domain.PageModel;
 import java.util.Objects;
 import lombok.AllArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
-import org.apache.commons.lang3.ObjectUtils;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.data.jpa.domain.Specification;
 import org.springframework.stereotype.Service;
@@ -67,21 +66,20 @@ public class IdentitySourceSyncServiceImpl implements IdentitySourceSyncService 
   @Override
   public void executeIdentitySourceSync(String id) {
     IdentitySourceEntity entity = identitySourceService.getIdentitySource(id);
+    if (Objects.isNull(entity)) {
+      throw new IdentitySourceNotExistException();
+    }
     AuditContext.setTarget(
         Target.builder().id(id).name(entity.getName()).type(IDENTITY_SOURCE).build());
-    if (!ObjectUtils.isEmpty(entity)) {
-      if (Objects.isNull(entity.getBasicConfig())) {
-        throw new BrainIdException(
-            Messages.get("error.mgt.identity_source.config_incomplete"));
-      }
-      if (!entity.getEnabled()) {
-        throw new BrainIdException(Messages.get("error.mgt.identity_source.disabled"));
-      }
-
-      IdentitySourceEventUtils.sync(id);
-      return;
+    if (Objects.isNull(entity.getBasicConfig())) {
+      throw new BrainIdException(
+          Messages.get("error.mgt.identity_source.config_incomplete"));
     }
-    throw new IdentitySourceNotExistException();
+    if (!entity.getEnabled()) {
+      throw new BrainIdException(Messages.get("error.mgt.identity_source.disabled"));
+    }
+
+    IdentitySourceEventUtils.sync(id);
   }
 
   private final IdentitySourceService identitySourceService;

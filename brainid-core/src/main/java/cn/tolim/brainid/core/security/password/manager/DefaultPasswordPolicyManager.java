@@ -48,27 +48,21 @@ public class DefaultPasswordPolicyManager implements PasswordPolicyManager {
 
   @Override
   public void validate(@NonNull Object principal, String password) {
-    if (principal instanceof UserEntity) {
-      String userId = ((UserEntity) principal).getId();
+    if (principal instanceof UserEntity user) {
+      String userId = user.getId();
       List<PasswordValidator> validators = new ArrayList<>(providers);
 
-      validators.add(getPasswordIncludeUserInfoValidator(userId));
-      validators.add(getHistoryPasswordValidator(userId));
+      validators.add(getPasswordIncludeUserInfoValidator(user));
+      if (userId != null && !userId.isBlank()) {
+        validators.add(getHistoryPasswordValidator(userId));
+      }
 
       validators.forEach(passwordValidator -> passwordValidator.validate(password));
     }
   }
 
   private PasswordIncludeUserInfoValidator getPasswordIncludeUserInfoValidator(String userId) {
-    SettingEntity setting =
-        settingRepository.findByName(PasswordPolicySettingConstants.PASSWORD_POLICY_ACCOUNT_CHECK);
-    boolean enabled =
-        Objects.isNull(setting)
-            ? Boolean.parseBoolean(
-                PasswordPolicySettingConstants.PASSWORD_POLICY_DEFAULT_SETTINGS.get(
-                    PasswordPolicySettingConstants.PASSWORD_POLICY_ACCOUNT_CHECK))
-            : Boolean.parseBoolean(setting.getValue());
-    if (enabled) {
+    if (isAccountInfoCheckEnabled()) {
       Optional<UserEntity> optionalUser = userRepository.findById(userId);
       if (optionalUser.isPresent()) {
 
@@ -82,6 +76,28 @@ public class DefaultPasswordPolicyManager implements PasswordPolicyManager {
       }
     }
     return new PasswordIncludeUserInfoValidator(false);
+  }
+
+  private PasswordIncludeUserInfoValidator getPasswordIncludeUserInfoValidator(UserEntity user) {
+    if (isAccountInfoCheckEnabled()) {
+      return new PasswordIncludeUserInfoValidator(
+          user.getFullName(),
+          user.getNickName(),
+          user.getUsername(),
+          user.getPhone(),
+          user.getEmail());
+    }
+    return new PasswordIncludeUserInfoValidator(false);
+  }
+
+  private boolean isAccountInfoCheckEnabled() {
+    SettingEntity setting =
+        settingRepository.findByName(PasswordPolicySettingConstants.PASSWORD_POLICY_ACCOUNT_CHECK);
+    return Objects.isNull(setting)
+        ? Boolean.parseBoolean(
+            PasswordPolicySettingConstants.PASSWORD_POLICY_DEFAULT_SETTINGS.get(
+                PasswordPolicySettingConstants.PASSWORD_POLICY_ACCOUNT_CHECK))
+        : Boolean.parseBoolean(setting.getValue());
   }
 
   private HistoryPasswordValidator getHistoryPasswordValidator(String userId) {
@@ -163,7 +179,7 @@ public class DefaultPasswordPolicyManager implements PasswordPolicyManager {
       SettingEntity customWeakCipher =
           settingRepository.findByName(PASSWORD_POLICY_CUSTOM_WEAK_PASSWORD);
       if (!Objects.isNull(customWeakCipher)) {
-        list.addAll(Arrays.asList(customWeakCipher.getValue().split("\n")));
+        list.addAll(Arrays.asList(customWeakCipher.getValue().split(",")));
       }
 
       list.addAll(passwordWeakLib.getWordList());
