@@ -47,7 +47,7 @@ public class SmsMsgEventListener {
       SmsResponse response = smsProviderSend.send(smsParam);
       if (Objects.isNull(response)) {
         logger.error(Messages.get("log.core.sms.no_response", event.type()));
-        return;
+        throw new SmsMessageSendException();
       }
       SmsSendRecordEntity record =
           new SmsSendRecordEntity()
@@ -60,11 +60,14 @@ public class SmsMsgEventListener {
               .setType(event.type())
               .setPhone(smsParam.getPhone());
       record.setRemark(JsonUtils.writeValueAsString(response));
+      smsSendRecordRepository.save(record);
       if (!response.getSuccess()) {
         logger.error(
             Messages.get("log.core.sms.send_failed", event.type(), response.getProvider()));
+        throw new SmsMessageSendException();
       }
-      smsSendRecordRepository.save(record);
+    } catch (SmsMessageSendException e) {
+      throw e;
     } catch (Exception e) {
       logger.error(Messages.get("log.core.sms.send_exception", event.type()), e);
       throw new SmsMessageSendException(e);

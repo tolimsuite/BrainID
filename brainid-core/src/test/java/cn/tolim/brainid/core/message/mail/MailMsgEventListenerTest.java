@@ -1,7 +1,7 @@
 package cn.tolim.brainid.core.message.mail;
 
 import static org.assertj.core.api.Assertions.assertThat;
-import static org.assertj.core.api.Assertions.assertThatCode;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.Mockito.doThrow;
@@ -57,14 +57,15 @@ class MailMsgEventListenerTest {
   }
 
   @Test
-  void savesFailedRecordWithoutPropagatingWhenDeliveryFails() {
+  void savesFailedRecordAndPropagatesWhenDeliveryFails() {
     doThrow(new MailMessageSendException("451 Internal server error"))
         .when(mailProviderSend)
         .sendMailHtml(any(SendMailRequest.class));
     MailMsgEventListener listener = listener();
 
-    assertThatCode(() -> listener.onMessage(JsonUtils.writeValueAsString(event())))
-        .doesNotThrowAnyException();
+    assertThatThrownBy(() -> listener.onMessage(JsonUtils.writeValueAsString(event())))
+        .isInstanceOf(MailMessageSendException.class)
+        .hasMessage("451 Internal server error");
 
     ArgumentCaptor<MailSendRecordEntity> recordCaptor =
         ArgumentCaptor.forClass(MailSendRecordEntity.class);

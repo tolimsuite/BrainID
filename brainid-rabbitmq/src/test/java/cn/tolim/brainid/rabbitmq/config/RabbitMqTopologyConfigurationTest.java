@@ -29,6 +29,53 @@ class RabbitMqTopologyConfigurationTest {
   }
 
   @Test
+  void outboundRetryQueuesAreDurableAndDeadLetterBackToMainQueues() {
+    Queue mailRetry = configuration.mailSendRetryQueue();
+    Queue smsRetry = configuration.smsSendRetryQueue();
+
+    assertThat(mailRetry.getName()).isEqualTo(RabbitMqConstants.MAIL_SEND_RETRY_QUEUE);
+    assertThat(mailRetry.isDurable()).isTrue();
+    assertThat(mailRetry.getArguments())
+        .containsEntry("x-message-ttl", RabbitMqConstants.RETRY_DELAY_MILLIS)
+        .containsEntry("x-dead-letter-exchange", "")
+        .containsEntry("x-dead-letter-routing-key", RabbitMqConstants.MAIL_SEND_QUEUE);
+    assertThat(smsRetry.getName()).isEqualTo(RabbitMqConstants.SMS_SEND_RETRY_QUEUE);
+    assertThat(smsRetry.isDurable()).isTrue();
+    assertThat(smsRetry.getArguments())
+        .containsEntry("x-message-ttl", RabbitMqConstants.RETRY_DELAY_MILLIS)
+        .containsEntry("x-dead-letter-exchange", "")
+        .containsEntry("x-dead-letter-routing-key", RabbitMqConstants.SMS_SEND_QUEUE);
+  }
+
+  @Test
+  void sessionRevocationQueueDeadLettersToBoundDlqAndRetryBroadcastsAfterDelay() {
+    Queue source = configuration.sessionRevokedQueue();
+    Queue deadLetter = configuration.sessionRevokedDeadLetterQueue();
+    Queue retry = configuration.sessionRevokedRetryQueue();
+
+    assertThat(source.getArguments())
+        .containsEntry("x-dead-letter-exchange", RabbitMqConstants.DEAD_LETTER_EXCHANGE)
+        .containsEntry(
+            "x-dead-letter-routing-key",
+            RabbitMqConstants.SESSION_REVOKED_DEAD_LETTER_ROUTING_KEY);
+    assertThat(deadLetter.getName()).isEqualTo(RabbitMqConstants.SESSION_REVOKED_DEAD_LETTER_QUEUE);
+    assertThat(deadLetter.isDurable()).isTrue();
+    assertThat(
+            configuration
+                .sessionRevokedDeadLetterBinding(
+                    deadLetter, configuration.brainidDeadLetterExchange())
+                .getRoutingKey())
+        .isEqualTo(RabbitMqConstants.SESSION_REVOKED_DEAD_LETTER_ROUTING_KEY);
+    assertThat(retry.getName()).isEqualTo(RabbitMqConstants.SESSION_REVOKED_RETRY_QUEUE);
+    assertThat(retry.isDurable()).isTrue();
+    assertThat(retry.getArguments())
+        .containsEntry("x-message-ttl", RabbitMqConstants.RETRY_DELAY_MILLIS)
+        .containsEntry("x-dead-letter-exchange", RabbitMqConstants.EVENTS_EXCHANGE)
+        .containsEntry(
+            "x-dead-letter-routing-key", RabbitMqConstants.SESSION_REVOKED_ROUTING_KEY);
+  }
+
+  @Test
   void outboundQueuesUseTheirRoutingKeys() {
     Binding mail =
         configuration.mailSendBinding(configuration.mailSendQueue(), exchange);

@@ -46,6 +46,7 @@ public class SessionRevokedMessageListener {
       }
     } catch (RuntimeException exception) {
       logger.error(Messages.get("log.rabbitmq.session_revoke_failed"), exception);
+      throw exception;
     }
   }
 }
