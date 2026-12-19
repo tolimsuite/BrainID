@@ -84,6 +84,10 @@ public final class SamlSsoEndpointFilter extends OncePerRequestFilter {
     }
     SamlProtocolConfig config = SamlEndpointSupport.currentConfig();
     Authentication authentication = SecurityContextHolder.getContext().getAuthentication();
+    if (authentication == null || !(authentication.getPrincipal() instanceof UserDetails user)) {
+      filterChain.doFilter(request, response);
+      return;
+    }
     try {
       boolean idpInitiated =
           "GET".equals(request.getMethod()) && !StringUtils.hasText(request.getParameter("SAMLRequest"));
@@ -94,11 +98,6 @@ public final class SamlSsoEndpointFilter extends OncePerRequestFilter {
       } else {
         authnRequest = this.decoder.decode(request, config);
         this.validator.validate(authnRequest, config);
-      }
-      if (authentication == null || !(authentication.getPrincipal() instanceof UserDetails user)) {
-        response.sendError(
-            HttpServletResponse.SC_UNAUTHORIZED, Messages.get("error.protocol.saml.unauthorized"));
-        return;
       }
       SamlResponse samlResponse =
           this.responseGenerator.generate(
@@ -165,5 +164,5 @@ public final class SamlSsoEndpointFilter extends OncePerRequestFilter {
   }
 
   private final Configuration freemarkerTemplateConfiguration =
-      new Configuration(Configuration.DEFAULT_INCOMPATIBLE_IMPROVEMENTS);
+      new Configuration(Configuration.VERSION_2_3_32);
 }

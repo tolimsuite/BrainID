@@ -11,6 +11,18 @@ class HttpSessionRedirectCacheTest {
   private final HttpSessionRedirectCache redirectCache = new HttpSessionRedirectCache();
 
   @Test
+  void savesRawQueryForRequestRedirect() {
+    MockHttpServletRequest request = new MockHttpServletRequest("GET", "/apps");
+    request.setQueryString("state=a%2Fb&next=c+d");
+    MockHttpServletResponse response = new MockHttpServletResponse();
+
+    redirectCache.saveRedirect(request, response, RedirectCache.RedirectType.REQUEST);
+
+    assertThat(redirectCache.getRedirect(request, response).getRawQuery())
+        .isEqualTo("state=a%2Fb&next=c+d");
+  }
+
+  @Test
   void savesAndRemovesRequestRedirect() {
     MockHttpServletRequest request = new MockHttpServletRequest("POST", "/apps");
     request.setScheme("https");

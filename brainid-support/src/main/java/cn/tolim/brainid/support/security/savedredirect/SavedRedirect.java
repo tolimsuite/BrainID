@@ -15,6 +15,8 @@ public class SavedRedirect implements Serializable {
 
   private String action;
 
+  private String rawQuery;
+
   private String method = HttpMethod.GET.toString();
 
   private List<Parameter> parameters = new ArrayList<>();

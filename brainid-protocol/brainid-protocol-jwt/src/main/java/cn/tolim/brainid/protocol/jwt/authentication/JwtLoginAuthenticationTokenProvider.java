@@ -107,7 +107,7 @@ public final class JwtLoginAuthenticationTokenProvider implements Authentication
   private String getSubject(JwtProtocolConfig config, UserDetails user) {
     switch (config.getIdTokenSubjectType()) {
       case USER_ID -> {
-        return user.getUsername();
+        return user.getId();
       }
       case APP_USER -> {
         JwtRegisteredClient registeredClient =

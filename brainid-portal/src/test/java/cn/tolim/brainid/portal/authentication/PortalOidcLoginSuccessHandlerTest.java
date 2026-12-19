@@ -8,6 +8,8 @@ import static org.mockito.Mockito.when;
 
 import cn.tolim.brainid.audit.event.AuditEventPublish;
 import cn.tolim.brainid.communal.repository.account.UserRepository;
+import cn.tolim.brainid.protocol.saml.OpenSamlRuntime;
+import cn.tolim.brainid.protocol.saml.SamlRedirectBinding;
 import cn.tolim.brainid.portal.service.UserService;
 import cn.tolim.brainid.support.constant.BrainIdConstants;
 import cn.tolim.brainid.support.geo.GeoLocation;
@@ -18,10 +20,22 @@ import cn.tolim.brainid.support.security.oidc.RedisOidcSessionRegistry;
 import cn.tolim.brainid.support.security.savedredirect.HttpSessionRedirectCache;
 import cn.tolim.brainid.support.security.savedredirect.RedirectCache;
 import cn.tolim.brainid.support.security.userdetails.UserDetails;
+import cn.tolim.brainid.support.util.CertUtils;
+import cn.tolim.brainid.support.util.RsaUtils;
+import java.math.BigInteger;
+import java.net.URI;
+import java.net.URLDecoder;
+import java.nio.charset.StandardCharsets;
 import java.time.LocalDateTime;
+import java.util.Base64;
+import java.util.Date;
 import java.util.List;
+import java.util.Map;
+import javax.security.auth.x500.X500Principal;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Test;
+import org.opensaml.security.x509.BasicX509Credential;
+import org.opensaml.xmlsec.crypto.XMLSigningUtil;
 import org.springframework.mock.web.MockHttpServletRequest;
 import org.springframework.mock.web.MockHttpServletResponse;
 import org.springframework.mock.web.MockHttpSession;
@@ -55,6 +69,69 @@ class PortalOidcLoginSuccessHandlerTest {
     assertThat(response.getRedirectedUrl())
         .startsWith(API + "/authorize/cas/app-code/login")
         .contains("service=https://app.example.com/cas");
+  }
+
+  @Test
+  void replaysSavedSamlQueryVerbatimSoSignatureStillVerifies() throws Exception {
+    OpenSamlRuntime.ensureInitialized();
+    RsaUtils.RsaResult keys = RsaUtils.getKeys(2048);
+    X500Principal principal =
+        CertUtils.buildX500Principal("sp", "SP", "Jinan", "Shandong", "CN", "Identity");
+    Date now = new Date();
+    String certPem =
+        CertUtils.getCertificate(
+            principal,
+            principal,
+            BigInteger.valueOf(System.currentTimeMillis()),
+            now,
+            new Date(now.getTime() + 86_400_000L),
+            keys.getPublicKey(),
+            keys.getPrivateKey());
+    BasicX509Credential credential =
+        new BasicX509Credential(CertUtils.loadCertFromString(certPem), keys.getPrivateKey());
+    String xml =
+        "<saml2p:AuthnRequest xmlns:saml2p=\"urn:oasis:names:tc:SAML:2.0:protocol\""
+            + " xmlns:saml2=\"urn:oasis:names:tc:SAML:2.0:assertion\" ID=\"_req-replay\""
+            + " Version=\"2.0\" IssueInstant=\"2026-12-19T00:00:00Z\">"
+            + "<saml2:Issuer>https://sp.example.com</saml2:Issuer></saml2p:AuthnRequest>";
+    String ssoUrl = "https://portal.example.com" + API + "/authorize/saml/app-code/sso";
+    String signedUrl =
+        SamlRedirectBinding.encodeSignedRedirect(
+            ssoUrl, "SAMLRequest", xml, "relay /+", credential);
+    String rawQuery = URI.create(signedUrl).getRawQuery();
+    MockHttpServletRequest request =
+        new MockHttpServletRequest("GET", API + "/authorize/saml/app-code/sso");
+    request.setQueryString(rawQuery);
+    for (String part : rawQuery.split("&")) {
+      int index = part.indexOf('=');
+      request.setParameter(
+          URLDecoder.decode(part.substring(0, index), StandardCharsets.UTF_8),
+          URLDecoder.decode(part.substring(index + 1), StandardCharsets.UTF_8));
+    }
+    new HttpSessionRedirectCache()
+        .saveRedirect(request, new MockHttpServletResponse(), RedirectCache.RedirectType.REQUEST);
+    MockHttpServletResponse response = new MockHttpServletResponse();
+
+    handler().onAuthenticationSuccess(request, response, authentication("user-id"));
+
+    String redirect = response.getRedirectedUrl();
+    assertThat(redirect).endsWith("?" + rawQuery);
+    String replayQuery = redirect.substring(redirect.indexOf('?') + 1);
+    Map<String, String> params = new java.util.HashMap<>();
+    for (String part : replayQuery.split("&")) {
+      int index = part.indexOf('=');
+      params.put(
+          URLDecoder.decode(part.substring(0, index), StandardCharsets.UTF_8),
+          URLDecoder.decode(part.substring(index + 1), StandardCharsets.UTF_8));
+    }
+    String signedContent = replayQuery.substring(0, replayQuery.indexOf("&Signature="));
+    assertThat(
+            XMLSigningUtil.verifyWithURI(
+                credential,
+                params.get("SigAlg"),
+                Base64.getDecoder().decode(params.get("Signature")),
+                signedContent.getBytes(StandardCharsets.UTF_8)))
+        .isTrue();
   }
 
   @Test

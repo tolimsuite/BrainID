@@ -222,5 +222,5 @@ public final class FormAuthenticationEndpointFilter extends OncePerRequestFilter
   }
 
   private final Configuration freemarkerTemplateConfiguration =
-      new Configuration(Configuration.DEFAULT_INCOMPATIBLE_IMPROVEMENTS);
+      new Configuration(Configuration.VERSION_2_3_32);
 }

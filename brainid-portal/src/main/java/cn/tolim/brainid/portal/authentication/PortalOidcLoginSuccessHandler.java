@@ -114,6 +114,10 @@ public class PortalOidcLoginSuccessHandler implements AuthenticationSuccessHandl
       response.sendRedirect("/");
       return;
     }
+    if (StringUtils.hasText(savedRedirect.getRawQuery())) {
+      response.sendRedirect(savedRedirect.getAction() + "?" + savedRedirect.getRawQuery());
+      return;
+    }
     UriComponentsBuilder builder = UriComponentsBuilder.fromUriString(savedRedirect.getAction());
     savedRedirect.getParameters().stream()
         .filter(parameter -> Objects.nonNull(parameter.getKey()))
