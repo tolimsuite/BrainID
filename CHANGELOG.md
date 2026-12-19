@@ -4,11 +4,68 @@ All notable changes to BrainID are documented here.
 
 ## [Unreleased]
 
+### New Features
+
+- Open API access tokens now use per-application scopes (read/write for users, organizations and
+  app accounts) and organization-subtree data isolation. The application configuration page can
+  grant scopes and select the manageable organization subtree; access is denied until configured.
+
 ### Bug Fixes
 
-- Rekey persisted OIDC client-session mappings after session fixation changes the local
-  session ID, so back-channel logout, admin force logout and RabbitMQ revocation can terminate
-  existing Portal/MGT browser sessions immediately.
+- Fix reflected XSS in the SAML RelayState and JWT target_url redirect pages; preserve the
+  original SAML Redirect query string when replaying a saved request after login so signature
+  validation still succeeds.
+- Reject disabled or locked accounts on OTP, identity-provider login and identity binding.
+- Fix a null pointer in audit actor lookup that broke every Open API write endpoint annotated
+  with @Audit; prevent Open API from reading or modifying administrator accounts; access-token
+  authentication now verifies that the application exists and is enabled and reports the real
+  remaining expiry.
+- Fix the infinite loop and null-time failures in the password expiry lock task and time
+  handling in the password expiry warning task.
+- Resolve the client IP from the right side of X-Forwarded-For through trusted proxies only,
+  add the trusted-proxy-cidrs setting, and cover login, OTP, password reset, identity binding
+  and password-grant rate limits; fix account enumeration through OTP send frequency.
+- Stop acknowledging final mail/SMS delivery failures or swallowing session-revocation
+  failures, and keep OIDC back-channel session mappings when delivery fails.
+- Normalize phone number and country code when the portal or management console changes a
+  phone number.
+- Prevent moving an organization below its own descendants, expire sessions after disabling,
+  deleting or merging users and identity-source removals, and fix password-policy
+  validation/display/reset and app-account duplicate checks.
+- Fix JWT USER_ID subjects, JWT single logout callback configuration and the application
+  protocol filter.
+- Fix OIDC session-fixation rekeying overwriting fresh mappings, the implicit response_mode
+  check, dropped per-app authorization-code/device-code TTL settings, ignored
+  idTokenTimeToLive and the session authorization index TTL.
+- Fix SAML/CAS unauthenticated 401 short-circuiting, SAML replay consumption before login and
+  the missing SAML logout NameID check.
+- Fix the frontend forced-password-reset guard, use of Math.random for generated passwords,
+  phone validation, QueryFilter reset, audit time range and sorting, and missing
+  forgot-password error handling.
+- Fix SPA entry caching and index.html fallback for missing assets, the nginx actuator path
+  bypass, the shared portal/MGT session namespace, and initial administrator password file
+  permissions.
+- Add bounded delayed retries and automatic DLQ replay for failed mail/SMS delivery and session
+  revocation (up to 3 attempts, 30 seconds apart) so transient failures do not drop messages.
+- Add nonce, auth_time and sid claims to implicit-flow ID tokens; concurrent refresh-token
+  rotation with reuseRefreshTokens=false now lets only one request succeed.
+- Make all remaining links without href keyboard accessible across the console, portal and auth
+  pages.
+
+### Chores
+
+- Add a Liquibase migration for JWT post_logout_redirect_uri and expose the JWT logout redirect
+  in the management console.
+- Add the brainid.server.trusted-proxy-cidrs (BRAINID_SERVER_TRUSTEDPROXYCIDRS) setting;
+  remove the connection-shared nginx login limiter in favour of the application Redis limiter.
+- Add RabbitMQ to E2E CI with readiness probes and extend regression test coverage.
+- Paginate the Open API organization-children response and regenerate the OpenAPI contract and
+  TypeScript client.
+- Require `BRAINID_SERVER_TRUSTEDPROXYCIDRS` in the 1Panel compose file (refusing to start when
+  empty) and document that it must contain the proxy ranges that connect to the container (for
+  example `172.18.0.0/16`).
+- Add a Liquibase migration for the Open API scope and organization-scope columns on
+  `brainid_app`; existing applications must be granted permissions in the console after upgrade.
 
 ## [0.1.3-ga] - 2026-12-18
 

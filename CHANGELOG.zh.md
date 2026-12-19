@@ -4,10 +4,53 @@ BrainID 的重要变更记录在此。
 
 ## [Unreleased]
 
+### 新增功能
+
+- Open API 访问令牌新增按应用配置的细粒度 Scope（用户/组织/应用账号的读写）与组织范围隔离；
+  管理控制台应用配置可设置允许的 Scope 及可管理的组织子树，未配置时默认拒绝访问。
+
 ### 问题修复
 
-- 修复 OIDC 客户端在会话固定（session fixation）更换本地 session ID 后仍使用旧映射的问题，
-  确保 back-channel logout、管理员强制下线及 RabbitMQ 会话撤销能立即终止 Portal/MGT 的现有浏览器会话。
+- 修复 SAML RelayState 与 JWT target_url 在跳转页未转义导致的反射型 XSS；登录后回放保存的请求时
+  原样保留 SAML Redirect 查询串，避免重新编码导致签名校验失败。
+- 修复禁用或锁定账号仍可通过 OTP、第三方登录或身份绑定完成登录的问题。
+- 修复 Open API 带 @Audit 注解的写接口在审计取 actor 时抛空指针，以及 Open API 可查询/修改管理
+  员账号的问题；访问令牌认证现在校验应用仍然存在且启用，并返回真实剩余有效期。
+- 修复密码到期锁定任务的死循环与空时间空指针，以及密码到期提醒任务在时间计算与空时间上的失败。
+- 修复客户端 IP 可被请求头伪造的问题：应用按可信代理链从右向左解析 X-Forwarded-For，新增
+  trusted-proxy-cidrs 配置；补齐登录、OTP、重置密码、身份绑定与 password grant 的限流覆盖，
+  并修复 OTP 发送频率可枚举账号的问题。
+- 修复邮件/短信最终投递失败被确认丢弃、会话撤销消费异常被吞，以及 OIDC back-channel 发送失败
+  仍清除索引的问题；失败消息现在进入死信流程，会话映射在发送成功后才清理。
+- 修复门户和管理端修改手机号未拆分国家码导致手机号登录/找回密码失效的问题。
+- 修复组织可移动到自身子孙形成环、停用/删除/合并用户及身份源删除后会话不失效、密码策略多项
+  配置校验/回显/重置问题、应用账号查重错查当前管理员等问题。
+- 修复 JWT USER_ID 主体返回用户名、JWT 单点登出缺少回调地址配置、应用协议筛选不生效。
+- 修复 OIDC 会话固定重键覆盖重登新映射、implicit response_mode 校验恒失败、应用授权码/设备码
+  TTL 配置丢失、idTokenTimeToLive 未生效、会话授权索引 TTL 短于最大会话有效期等问题。
+- 修复 SAML/CAS 未登录被 401 短路、SAML 登录前消费 replay、SAML 单点登出未校验 NameID 的问题。
+- 修复前端强制改密守卫失败放行、管理员生成密码使用 Math.random、用户详情手机号校验、
+  QueryFilter 重置、审计时间范围与排序、忘记密码错误提示等交互问题。
+- 修复 SPA 入口缓存与缺失资源错误回退 index.html、nginx actuator 路径绕过、门户与 MGT
+  共用 session 命名空间、初始管理员密码文件权限等问题。
+- 邮件/短信投递失败与会话撤销失败增加有上限的延迟重试与 DLQ 自动重放（最多 3 次、30 秒间隔），
+  避免暂时性失败直接丢失消息。
+- 补齐 implicit flow ID Token 的 nonce、auth_time 与 sid 声明；reuseRefreshTokens=false 时
+  refresh token 并发轮换改为只允许一个请求成功。
+- 全量修复管理端、门户与认证页面的无 href 链接键盘可达性问题。
+
+### 其他变更
+
+- 新增 Liquibase 迁移，为 JWT 应用配置增加 post_logout_redirect_uri；管理控制台可配置
+  JWT 登出回调地址。
+- 新增 `brainid.server.trusted-proxy-cidrs`（`BRAINID_SERVER_TRUSTEDPROXYCIDRS`）配置；
+  nginx 不再叠加按连接共享的登录限流，统一使用应用层 Redis 限流。
+- E2E CI 增加 RabbitMQ 服务并使用 readiness 探针等待；补充回归测试。
+- Open API 组织子节点列表接口改为分页返回，并同步 OpenAPI 契约与 TypeScript 客户端。
+- 1Panel compose 将 `BRAINID_SERVER_TRUSTEDPROXYCIDRS` 改为必填，缺失时拒绝启动；文档补充必须
+  填写实际连接容器的代理网段（如 `172.18.0.0/16`）。
+- 新增 Liquibase 迁移为 `brainid_app` 增加 Open API Scope 与组织范围列；现有应用升级后需在
+  管理端重新配置权限。
 
 ## [0.1.3-ga] - 2026-12-18
 
