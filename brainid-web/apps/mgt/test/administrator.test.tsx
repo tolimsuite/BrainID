@@ -13,7 +13,8 @@ const mocks = vi.hoisted(() => ({
   disableAdministrator: vi.fn(),
   enableAdministrator: vi.fn(),
   deleteAdministrator: vi.fn(),
-  getAdministrator: vi.fn()
+  getAdministrator: vi.fn(),
+  resetAdministratorPassword: vi.fn()
 }));
 
 vi.mock('../src/modules/security/administrator/service', () => ({
@@ -24,7 +25,7 @@ vi.mock('../src/modules/security/administrator/service', () => ({
   getAdministrator: mocks.getAdministrator,
   enableAdministrator: mocks.enableAdministrator,
   disableAdministrator: mocks.disableAdministrator,
-  resetAdministratorPassword: vi.fn(),
+  resetAdministratorPassword: mocks.resetAdministratorPassword,
   administratorParamCheck: vi.fn(),
   searchCandidateUsers: vi.fn(async () => [])
 }));
@@ -132,5 +133,32 @@ describe('AdministratorPage', () => {
     const dialog = await screen.findByRole('dialog');
     expect(await within(dialog).findByText('选择用户')).toBeDefined();
     expect(await within(dialog).findByRole('combobox')).toBeDefined();
+  });
+
+  it('keeps the reset password dialog open when the reset fails', async () => {
+    mocks.getAdministratorList.mockResolvedValue(administratorsPage);
+    mocks.resetAdministratorPassword.mockResolvedValue({ success: false });
+    renderPage();
+
+    await screen.findByText('admin');
+    fireEvent.click(screen.getAllByText('重置密码')[0]!);
+    const dialog = await screen.findByRole('dialog');
+    fireEvent.change(await within(dialog).findByPlaceholderText('请输入新密码'), {
+      target: { value: 'NewPassword1!' }
+    });
+    fireEvent.change(await within(dialog).findByPlaceholderText('请输入确认密码'), {
+      target: { value: 'NewPassword1!' }
+    });
+    const submitButton = within(dialog)
+      .getAllByRole('button')
+      .find((button) => button.textContent?.includes('确'));
+    expect(submitButton).toBeDefined();
+    fireEvent.click(submitButton!);
+
+    await waitFor(() => {
+      expect(mocks.resetAdministratorPassword).toHaveBeenCalled();
+    });
+    await screen.findByText('修改失败');
+    expect(screen.getByRole('dialog')).toBeDefined();
   });
 });

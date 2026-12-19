@@ -91,7 +91,13 @@ export const LoginPage = (): ReactElement => {
                 <ProFormCheckbox noStyle name="remember-me">
                   {t('pages.login.remember-me')}
                 </ProFormCheckbox>
-                <a onClick={() => setForgetPassword(true)}>
+                <a
+                  href="#forgot-password"
+                  onClick={(event) => {
+                    event.preventDefault();
+                    setForgetPassword(true);
+                  }}
+                >
                   {t('pages.login.forgot-password')}
                 </a>
               </Flex>
@@ -102,7 +108,15 @@ export const LoginPage = (): ReactElement => {
                 <Space className={styles.otherContent} align="center">
                   {idps.map((idp) => (
                     <Tooltip key={idp.code} title={idp.name} placement="top">
-                      <a style={{ display: 'block' }} onClick={() => openIdp(idp)}>
+                      <a
+                        href="#identity-provider"
+                        aria-label={idp.name}
+                        style={{ display: 'block' }}
+                        onClick={(event) => {
+                          event.preventDefault();
+                          openIdp(idp);
+                        }}
+                      >
                         <Avatar
                           className={styles.otherAvatar}
                           size={50}

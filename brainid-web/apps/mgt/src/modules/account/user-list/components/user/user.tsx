@@ -75,7 +75,7 @@ export const User = ({ organization }: UserListProps): ReactElement => {
             onClick={() => {
               onDetailClick(row.id ?? '');
             }}
-          >
+           href="#" onClickCapture={(event) => event.preventDefault()}>
             {row.username}
           </a>
         </Space>
@@ -197,7 +197,7 @@ export const User = ({ organization }: UserListProps): ReactElement => {
                   }
                 });
               }}
-            >
+             href="#" onClickCapture={(event) => event.preventDefault()}>
               {t('pages.account.user_list.user.columns.option.unlock')}
             </a>
           )}
@@ -223,7 +223,7 @@ export const User = ({ organization }: UserListProps): ReactElement => {
                   }
                 });
               }}
-            >
+             href="#" onClickCapture={(event) => event.preventDefault()}>
               {t('pages.account.user_list.user.columns.option.disable')}
             </a>
           )}
@@ -249,7 +249,7 @@ export const User = ({ organization }: UserListProps): ReactElement => {
                   }
                 });
               }}
-            >
+             href="#" onClickCapture={(event) => event.preventDefault()}>
               {t('pages.account.user_list.user.columns.option.enable')}
             </a>
           )}
@@ -259,7 +259,7 @@ export const User = ({ organization }: UserListProps): ReactElement => {
               setId(row.id);
               setUpdateUserVisible(true);
             }}
-          >
+           href="#" onClickCapture={(event) => event.preventDefault()}>
             {t('app.update')}
           </a>
           <TableDropdown
@@ -340,7 +340,7 @@ export const User = ({ organization }: UserListProps): ReactElement => {
             <Space size={24}>
               <span>
                 {t('app.selected')} {selectedRowKeys.length} {t('app.item')}
-                <a style={{ marginLeft: 8 }} onClick={onCleanSelected}>
+                <a style={{ marginLeft: 8 }} onClick={onCleanSelected} href="#" onClickCapture={(event) => event.preventDefault()}>
                   {t('app.deselect')}
                 </a>
               </span>
@@ -373,7 +373,7 @@ export const User = ({ organization }: UserListProps): ReactElement => {
                         }
                       });
                     }}
-                  >
+                   href="#" onClickCapture={(event) => event.preventDefault()}>
                     {t('app.batch_delete')}
                   </a>
                 </Space>

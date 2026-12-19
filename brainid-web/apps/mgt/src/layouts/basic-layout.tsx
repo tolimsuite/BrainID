@@ -41,6 +41,7 @@ export const BasicLayout = (): ReactElement => {
       route={{ routes: menuData }}
       menuItemRender={(item, dom) => (
         <a
+          href={item.path}
           onClick={(event) => {
             event.preventDefault();
             if (item.path) {

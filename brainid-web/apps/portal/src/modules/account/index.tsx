@@ -76,7 +76,7 @@ export const AccountPage = (): ReactElement => {
     }
     switch (selectKey) {
       case AccountSettingsStateKey.base:
-        return <BaseView user={currentUser} />;
+        return <BaseView user={currentUser} onRefresh={refresh} />;
       case AccountSettingsStateKey.security:
         return <SecurityView user={currentUser} onRefresh={refresh} />;
       case AccountSettingsStateKey.bind:

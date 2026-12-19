@@ -177,7 +177,7 @@ export const SyncHistory = ({ identitySourceId }: SyncHistoryProps): ReactElemen
             setRecordOpen(true);
             setObjectType(row.objectType);
           }}
-        >
+         href="#" onClickCapture={(event) => event.preventDefault()}>
           {t('app.detail')}
         </a>
       ]
@@ -200,6 +200,13 @@ export const SyncHistory = ({ identitySourceId }: SyncHistoryProps): ReactElemen
             triggerType: params.triggerType,
             status: params.status
           });
+          if (
+            reloadTimerRef.current &&
+            !list.some((item) => item.status === 'pending')
+          ) {
+            window.clearInterval(reloadTimerRef.current);
+            reloadTimerRef.current = undefined;
+          }
           return { data: list, success: true, total };
         }}
         rowKey="id"

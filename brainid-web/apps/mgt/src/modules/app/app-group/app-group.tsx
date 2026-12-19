@@ -50,7 +50,7 @@ export const AppGroup = (): ReactElement => {
               setId(record.id);
               setUpdateModalOpen(true);
             }}
-          >
+           href="#" onClickCapture={(event) => event.preventDefault()}>
             {t('app.update')}
           </a>
           <a
@@ -76,7 +76,7 @@ export const AppGroup = (): ReactElement => {
                 }
               });
             }}
-          >
+           href="#" onClickCapture={(event) => event.preventDefault()}>
             {t('app.delete')}
           </a>
         </Space>

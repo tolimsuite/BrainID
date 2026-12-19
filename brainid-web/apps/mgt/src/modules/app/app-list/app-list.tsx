@@ -57,6 +57,10 @@ export const AppListPage = (): ReactElement => {
               actionRef.current?.reset?.();
               return Promise.resolve();
             }}
+            onReset={() => {
+              setSearchParams({});
+              actionRef.current?.reset?.();
+            }}
           >
             <ProFormText name="name" label={t('pages.app.list.metas.title')} />
             <ProFormSelect
@@ -100,7 +104,8 @@ export const AppListPage = (): ReactElement => {
             const { list, total } = await getAppList({
               current: params.current,
               pageSize: params.pageSize,
-              name: params.name as string | undefined
+              name: params.name as string | undefined,
+              protocol: params.protocol as string | undefined
             });
             return { data: list, success: true, total };
           }}
@@ -174,7 +179,7 @@ export const AppListPage = (): ReactElement => {
                         }
                       });
                     }}
-                  >
+                   href="#" onClickCapture={(event) => event.preventDefault()}>
                     {t('app.disable')}
                   </a>
                 ) : (
@@ -199,7 +204,7 @@ export const AppListPage = (): ReactElement => {
                         }
                       });
                     }}
-                  >
+                   href="#" onClickCapture={(event) => event.preventDefault()}>
                     {t('app.enable')}
                   </a>
                 ),
@@ -210,7 +215,7 @@ export const AppListPage = (): ReactElement => {
                       `/app/list/detail?id=${row.id}&protocol=${row.protocol}&name=${row.name}`
                     );
                   }}
-                >
+                 href="#" onClickCapture={(event) => event.preventDefault()}>
                   {t('app.manage')}
                 </a>,
                 <a
@@ -236,7 +241,7 @@ export const AppListPage = (): ReactElement => {
                       }
                     });
                   }}
-                >
+                 href="#" onClickCapture={(event) => event.preventDefault()}>
                   {t('app.delete')}
                 </a>
               ]

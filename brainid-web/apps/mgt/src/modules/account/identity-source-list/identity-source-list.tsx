@@ -148,7 +148,7 @@ export const IdentitySourceList = (): ReactElement => {
                           }
                         });
                       }}
-                    >
+                     href="#" onClickCapture={(event) => event.preventDefault()}>
                       {t('app.disable')}
                     </a>
                   ) : (
@@ -177,7 +177,7 @@ export const IdentitySourceList = (): ReactElement => {
                           }
                         });
                       }}
-                    >
+                     href="#" onClickCapture={(event) => event.preventDefault()}>
                       {t('app.enable')}
                     </a>
                   )}
@@ -187,7 +187,7 @@ export const IdentitySourceList = (): ReactElement => {
                   onClick={() => {
                     onDetailClick(row.id ?? '', row.provider ?? '');
                   }}
-                >
+                 href="#" onClickCapture={(event) => event.preventDefault()}>
                   {t('app.detail')}
                 </a>,
                 <a
@@ -214,7 +214,7 @@ export const IdentitySourceList = (): ReactElement => {
                       }
                     });
                   }}
-                >
+                 href="#" onClickCapture={(event) => event.preventDefault()}>
                   {t('app.delete')}
                 </a>
               ]

@@ -90,7 +90,7 @@ export const AccessStrategy = ({ userId }: AccessStrategyProps): ReactElement =>
                       }
                     });
                   }}
-                >
+                 href="#" onClickCapture={(event) => event.preventDefault()}>
                   {t('pages.account.user_detail.access_strategy.remove')}
                 </a>
               </div>

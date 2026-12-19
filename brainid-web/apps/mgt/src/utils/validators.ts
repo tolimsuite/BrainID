@@ -24,3 +24,11 @@ export function phoneIsValidNumber(phone: string, phoneAreaCode: string): boolea
 export function phoneParseNumber(phone: string): PhoneNumberLib.PhoneNumber {
   return phoneNumberUtil.parse(phone);
 }
+
+export function phoneIsValidFullNumber(phone: string): boolean {
+  try {
+    return phoneNumberUtil.isValidNumber(phoneNumberUtil.parse(phone));
+  } catch {
+    return false;
+  }
+}

@@ -101,7 +101,9 @@ export const AppAccount = ({ app }: AppAccountProps): ReactElement => {
         <Space>
           <a
             key="remove"
+            href="#"
             style={{ color: 'red' }}
+            onClickCapture={(event) => event.preventDefault()}
             onClick={() => {
               modal.error({
                 title: t(

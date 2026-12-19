@@ -181,7 +181,7 @@ export const SmsProvider = ({ visible }: SmsProviderProps): ReactElement => {
               content: row.content ?? ''
             });
           }}
-        >
+         href="#" onClickCapture={(event) => event.preventDefault()}>
           {t('app.test')}
         </a>
       ]

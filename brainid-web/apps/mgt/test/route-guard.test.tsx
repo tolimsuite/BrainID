@@ -1,10 +1,13 @@
 import { I18nProvider } from '@brainid/site-i18n/react';
-import { cleanup, fireEvent, render, screen } from '@testing-library/react';
+import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 const mocks = vi.hoisted(() => ({
   fetchSessionStatus: vi.fn(),
-  useAuth: vi.fn()
+  useAuth: vi.fn(),
+  pathname: '/',
+  replace: vi.fn(),
+  listeners: [] as Array<() => void>
 }));
 
 vi.mock('@brainid/site-authentication/react', () => ({
@@ -18,16 +21,50 @@ vi.mock('../src/requests', () => ({
 
 vi.mock('@@/core/history', () => ({
   history: {
-    location: { pathname: '/' },
-    replace: vi.fn()
+    location: {
+      get pathname() {
+        return mocks.pathname;
+      }
+    },
+    replace: mocks.replace,
+    listen: (listener: () => void) => {
+      mocks.listeners.push(listener);
+      return () => undefined;
+    }
   }
 }));
 
 import { RouteGuard } from '../src/components/route-guard';
 import { i18n } from '../src/locales';
 
+function authenticatedAuth() {
+  return {
+    currentUser: { username: 'alice' },
+    isAuthenticated: true,
+    loading: false,
+    login: vi.fn(),
+    logout: vi.fn(),
+    refresh: vi.fn(),
+    sessionError: undefined
+  };
+}
+
+function guardElement() {
+  return (
+    <I18nProvider i18n={i18n}>
+      <RouteGuard>
+        <span>protected page</span>
+      </RouteGuard>
+    </I18nProvider>
+  );
+}
+
 beforeEach(() => {
+  mocks.pathname = '/';
+  mocks.listeners.length = 0;
+  mocks.fetchSessionStatus.mockReset();
   mocks.fetchSessionStatus.mockResolvedValue({ status: 'normal' });
+  mocks.useAuth.mockReturnValue(authenticatedAuth());
 });
 
 afterEach(() => {
@@ -48,13 +85,7 @@ describe('RouteGuard', () => {
       sessionError: new Error('unavailable')
     });
 
-    render(
-      <I18nProvider i18n={i18n}>
-        <RouteGuard>
-          <span>protected page</span>
-        </RouteGuard>
-      </I18nProvider>
-    );
+    render(guardElement());
 
     expect(screen.getByText('出错了')).toBeDefined();
     expect(screen.getByText('页面暂时无法访问，请稍后重试。')).toBeDefined();
@@ -62,5 +93,94 @@ describe('RouteGuard', () => {
 
     fireEvent.click(screen.getByRole('button', { name: /重\s*试/ }));
     expect(refresh).toHaveBeenCalledTimes(1);
+  });
+
+  it('waits for the session status check before rendering the protected page', async () => {
+    let resolveStatus: (value: { status: string }) => void = () => undefined;
+    mocks.fetchSessionStatus.mockReturnValue(
+      new Promise<{ status: string }>((resolve) => {
+        resolveStatus = resolve;
+      })
+    );
+
+    render(guardElement());
+
+    expect(screen.queryByText('protected page')).toBeNull();
+    expect(mocks.fetchSessionStatus).toHaveBeenCalledTimes(1);
+
+    await act(async () => {
+      resolveStatus({ status: 'normal' });
+    });
+
+    expect(await screen.findByText('protected page')).toBeDefined();
+  });
+
+  it('redirects to the reset password page when the session requires a password reset', async () => {
+    mocks.fetchSessionStatus.mockResolvedValue({ status: 'require_reset_password' });
+
+    render(guardElement());
+
+    await waitFor(() => {
+      expect(mocks.replace).toHaveBeenCalledWith('/reset-password');
+    });
+    expect(screen.queryByText('protected page')).toBeNull();
+  });
+
+  it('allows the reset password page to render', async () => {
+    mocks.pathname = '/reset-password';
+    mocks.fetchSessionStatus.mockResolvedValue({ status: 'require_reset_password' });
+
+    render(guardElement());
+
+    expect(await screen.findByText('protected page')).toBeDefined();
+    expect(mocks.replace).not.toHaveBeenCalled();
+  });
+
+  it('rechecks the session status when the route changes', async () => {
+    mocks.pathname = '/account';
+    mocks.fetchSessionStatus
+      .mockResolvedValueOnce({ status: 'normal' })
+      .mockResolvedValueOnce({ status: 'require_reset_password' });
+
+    render(guardElement());
+    expect(await screen.findByText('protected page')).toBeDefined();
+
+    mocks.pathname = '/account/user';
+    await act(async () => {
+      for (const listener of mocks.listeners) {
+        listener();
+      }
+    });
+
+    await waitFor(() => {
+      expect(mocks.replace).toHaveBeenCalledWith('/reset-password');
+    });
+    expect(mocks.fetchSessionStatus).toHaveBeenCalledTimes(2);
+    expect(screen.queryByText('protected page')).toBeNull();
+  });
+
+  it('shows a retry state after a failed status check and retries when asked', async () => {
+    mocks.fetchSessionStatus
+      .mockRejectedValueOnce(new Error('status unavailable'))
+      .mockResolvedValueOnce({ status: 'normal' });
+
+    render(guardElement());
+
+    expect(await screen.findByText('出错了')).toBeDefined();
+    expect(screen.queryByText('protected page')).toBeNull();
+
+    fireEvent.click(screen.getByRole('button', { name: /重\s*试/ }));
+
+    expect(await screen.findByText('protected page')).toBeDefined();
+    expect(mocks.fetchSessionStatus).toHaveBeenCalledTimes(2);
+  });
+
+  it('treats a missing status result as a failed status check', async () => {
+    mocks.fetchSessionStatus.mockResolvedValue(undefined);
+
+    render(guardElement());
+
+    expect(await screen.findByText('出错了')).toBeDefined();
+    expect(screen.queryByText('protected page')).toBeNull();
   });
 });

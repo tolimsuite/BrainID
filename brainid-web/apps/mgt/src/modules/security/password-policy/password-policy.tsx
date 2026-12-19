@@ -265,7 +265,7 @@ export const PasswordPolicy = (): ReactElement => {
                           onClick={() => {
                             setInternalWeakPasswordLibVisible(true);
                           }}
-                        >
+                         href="#" onClickCapture={(event) => event.preventDefault()}>
                           &nbsp;
                           {t(
                             'pages.setting.security.password_policy.weak_password_checking.password_library'
