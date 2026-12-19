@@ -12,9 +12,12 @@ import cn.tolim.brainid.support.i18n.Messages;
 import cn.tolim.brainid.support.security.userdetails.DataOrigin;
 import cn.tolim.brainid.support.security.userdetails.UserType;
 import java.io.File;
+import java.io.IOException;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.nio.file.attribute.PosixFileAttributeView;
+import java.nio.file.attribute.PosixFilePermissions;
 import java.util.Locale;
 import java.util.Optional;
 import org.slf4j.Logger;
@@ -58,8 +61,7 @@ public class DefaultAdministratorInitializer extends AbstractSystemInitializer {
       }
       String initialAdminPasswordFilePath = getInitialAdminPasswordFilePath();
       Path passwordFile = Path.of(initialAdminPasswordFilePath);
-      Files.createDirectories(passwordFile.getParent());
-      Files.writeString(passwordFile, initPassword, StandardCharsets.UTF_8);
+      writeInitialAdminPassword(passwordFile, initPassword);
       logger.info(
           Messages.get(
               "log.mgt.initializer.default_administrator_created", initialAdminPasswordFilePath));
@@ -97,6 +99,23 @@ public class DefaultAdministratorInitializer extends AbstractSystemInitializer {
         + "secrets"
         + File.separator
         + "initialAdminPassword";
+  }
+
+  static void writeInitialAdminPassword(Path passwordFile, String initialPassword)
+      throws IOException {
+    Path secretsDirectory = passwordFile.getParent();
+    Files.createDirectories(secretsDirectory);
+    restrictPermissions(secretsDirectory, "rwx------");
+    Files.writeString(passwordFile, initialPassword, StandardCharsets.UTF_8);
+    restrictPermissions(passwordFile, "rw-------");
+  }
+
+  private static void restrictPermissions(Path path, String permissions) throws IOException {
+    PosixFileAttributeView attributeView =
+        Files.getFileAttributeView(path, PosixFileAttributeView.class);
+    if (attributeView != null) {
+      attributeView.setPermissions(PosixFilePermissions.fromString(permissions));
+    }
   }
 
   @Override
