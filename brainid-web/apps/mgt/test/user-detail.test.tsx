@@ -127,9 +127,20 @@ describe('UserDetailPage', () => {
     await waitFor(() => {
       expect(mocks.getLoginAuditList).toHaveBeenCalledWith(
         'user-1',
-        expect.anything(),
-        expect.anything()
+        1,
+        10,
+        undefined
       );
+    });
+
+    const eventTimeHeader = screen
+      .getAllByText('登录时间')
+      .find((element) => element.closest('th') !== null);
+    fireEvent.click(eventTimeHeader!);
+    await waitFor(() => {
+      expect(mocks.getLoginAuditList).toHaveBeenLastCalledWith('user-1', 1, 10, [
+        { sorter: 'eventTime', asc: true }
+      ]);
     });
     expect(window.location.search).toContain('type=login_audit');
   });

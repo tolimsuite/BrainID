@@ -13,6 +13,14 @@ import { SuccessStep } from './success-step';
 
 type Step = 1 | 2 | 3;
 
+function readErrorMessage(reason: unknown): string | undefined {
+  if (typeof reason !== 'object' || reason === null || !('response' in reason)) {
+    return undefined;
+  }
+  const data = (reason as { response?: { data?: { message?: unknown } } }).response?.data;
+  return typeof data?.message === 'string' && data.message ? data.message : undefined;
+}
+
 export interface ForgetPasswordProps {
   onClose: () => void;
 }
@@ -47,6 +55,8 @@ export const ForgetPassword = ({ onClose }: ForgetPasswordProps): ReactElement =
       }
       setRecipient(values.recipient);
       setStep(2);
+    } catch (reason) {
+      message.error(readErrorMessage(reason) ?? t('pages.login.network-error'));
     } finally {
       setSubmitting(false);
     }
@@ -61,6 +71,8 @@ export const ForgetPassword = ({ onClose }: ForgetPasswordProps): ReactElement =
         return;
       }
       setStep(3);
+    } catch (reason) {
+      message.error(readErrorMessage(reason) ?? t('pages.login.network-error'));
     } finally {
       setSubmitting(false);
     }

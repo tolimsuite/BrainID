@@ -17,7 +17,8 @@ import type {
   UserResult,
   UserUpdateParam
 } from '@brainid/api-client';
-import { randomString } from '@brainid/site-utils';
+import { randomPassword } from '@brainid/site-utils';
+import type { Sort } from '@brainid/api-client';
 import { searchUsers } from '@/utils/user-search';
 
 export type ParamCheckType = 'EMAIL' | 'PHONE' | 'NAME' | 'CODE' | 'USERNAME';
@@ -227,18 +228,20 @@ export async function userResetPassword(
 }
 
 export async function passwordGenerate(): Promise<{ success: boolean; result: string }> {
-  return { success: true, result: randomString(12) };
+  return { success: true, result: randomPassword(12) };
 }
 
 export async function getLoginAuditList(
   userId: string,
   current?: number,
-  pageSize?: number
+  pageSize?: number,
+  sorts?: Sort[]
 ): Promise<{ list?: import('@brainid/api-client').UserLoginAuditListResult[]; total?: number }> {
   const { data } = await apiClient.userManagement.mgtUserGetUserLoginAuditList({
     userId,
     current,
-    pageSize
+    pageSize,
+    sorts
   });
   return data.success && data.result
     ? { list: data.result.list, total: data.result.pagination?.total ?? 0 }

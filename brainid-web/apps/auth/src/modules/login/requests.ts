@@ -60,7 +60,10 @@ export async function bindIdp(
   password: string
 ): Promise<AuthResultEnvelope> {
   const secret = await authService.getLoginSecret();
-  const encrypted = secret ? await aesGcmEncrypt(password, secret) : password;
+  if (!secret) {
+    throw new Error('Unable to obtain the login secret');
+  }
+  const encrypted = await aesGcmEncrypt(password, secret);
   return postForm(`${apiBasePath}/login/idp_bind_user`, { username, password: encrypted });
 }
 

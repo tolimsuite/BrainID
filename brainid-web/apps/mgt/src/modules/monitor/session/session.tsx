@@ -154,7 +154,7 @@ export const Session = (): ReactElement => {
                 }
               });
             }}
-          >
+           href="#" onClickCapture={(event) => event.preventDefault()}>
             {t('pages.other.session.column.option.delete')}
           </a>
         </Space>
@@ -176,7 +176,7 @@ export const Session = (): ReactElement => {
           <Space size={24}>
             <span>
               {t('app.selected')} {selectedRowKeys.length} {t('app.item')}
-              <a style={{ marginLeft: 8 }} onClick={onCleanSelected}>
+              <a style={{ marginLeft: 8 }} onClick={onCleanSelected} href="#" onClickCapture={(event) => event.preventDefault()}>
                 {t('app.deselect')}
               </a>
             </span>
@@ -200,7 +200,7 @@ export const Session = (): ReactElement => {
               cancelText={t('app.no')}
               key="offline"
             >
-              <a key="remove" style={{ color: 'red' }}>
+              <a key="remove" style={{ color: 'red' }} href="#" onClickCapture={(event) => event.preventDefault()}>
                 {t('pages.other.session.batch-delete')}
               </a>
             </Popconfirm>

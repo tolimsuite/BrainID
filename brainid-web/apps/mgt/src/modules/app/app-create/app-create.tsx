@@ -168,6 +168,10 @@ export const AppCreate = (): ReactElement => {
               actionRef.current?.reset?.();
               return Promise.resolve();
             }}
+            onReset={() => {
+              setSearchParams({});
+              actionRef.current?.reset?.();
+            }}
           >
             <ProFormText name="name" label={t('pages.app.create.form_text.name')} />
           </QueryFilter>

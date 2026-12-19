@@ -189,7 +189,7 @@ export const AdministratorPage = (): ReactElement => {
               setId(row.id);
               setEditAdministratorVisible(true);
             }}
-          >
+           href="#" onClickCapture={(event) => event.preventDefault()}>
             {t('app.update')}
           </a>
           <a
@@ -198,7 +198,7 @@ export const AdministratorPage = (): ReactElement => {
               setId(row.id);
               setResetPasswordVisible(true);
             }}
-          >
+           href="#" onClickCapture={(event) => event.preventDefault()}>
             {t('pages.setting.administrator.table.columns.option.reset_password')}
           </a>
           <TableDropdown
@@ -208,6 +208,9 @@ export const AdministratorPage = (): ReactElement => {
                 key: 'delete',
                 name: (
                   <a
+                    href={row.initialized ? undefined : '#'}
+                    aria-disabled={row.initialized}
+                    onClickCapture={(event) => event.preventDefault()}
                     style={{
                       color: 'red',
                       pointerEvents: row.initialized ? 'none' : 'auto',
@@ -344,14 +347,14 @@ export const AdministratorPage = (): ReactElement => {
                 if (success) {
                   message.success(t('app.update_success'));
                   actionRef.current?.reload();
+                  setResetPasswordVisible(false);
                   return true;
                 }
                 message.error(t('app.update_fail'));
                 return false;
               } catch {
+                message.error(t('app.update_fail'));
                 return false;
-              } finally {
-                setResetPasswordVisible(false);
               }
             }}
           />

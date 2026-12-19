@@ -6,6 +6,7 @@ import { Badge, Space, Tag } from 'antd';
 import type { ReactElement } from 'react';
 
 import { getLoginAuditList } from '../../../user-list/requests';
+import { toApiSorts } from '@/utils';
 
 const EventStatus = {
   success: 'success',
@@ -88,8 +89,13 @@ export const LoginAudit = ({ userId }: LoginAuditProps): ReactElement => {
         search={false}
         rowKey="id"
         scroll={{ x: 900 }}
-        request={async (params) => {
-          const result = await getLoginAuditList(userId, params.current, params.pageSize);
+        request={async (params, sort) => {
+          const result = await getLoginAuditList(
+            userId,
+            params.current,
+            params.pageSize,
+            toApiSorts(sort)
+          );
           return {
             data: result.list ?? [],
             success: true,

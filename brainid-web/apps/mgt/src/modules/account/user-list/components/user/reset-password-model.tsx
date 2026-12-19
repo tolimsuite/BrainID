@@ -217,7 +217,7 @@ export const ResetPasswordModel = ({
               message.success(t('app.operation_success'));
             }
           }}
-        >
+         href="#" onClickCapture={(event) => event.preventDefault()}>
           <CopyOutlined />
           {t('pages.account.user_list.user.form.reset_password_model.copy_outlined')}
         </a>

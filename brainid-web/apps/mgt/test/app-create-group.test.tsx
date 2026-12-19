@@ -1,6 +1,6 @@
 import { createI18n } from '@brainid/site-i18n';
 import { I18nProvider } from '@brainid/site-i18n/react';
-import { cleanup, fireEvent, render, screen } from '@testing-library/react';
+import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { App } from 'antd';
 import type { ReactNode } from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -86,6 +86,26 @@ describe('AppCreatePage', () => {
     expect(await screen.findByText('添加应用')).toBeDefined();
     expect(await screen.findByPlaceholderText('请输入应用名称')).toBeDefined();
     expect(mocks.getAppTemplateList).toHaveBeenCalled();
+  });
+
+  it('clears the applied template search when the query filter is reset', async () => {
+    renderWithProviders(<AppCreate />);
+    await screen.findByText('OIDC 单点登录');
+
+    fireEvent.change(screen.getByLabelText('模版名称'), { target: { value: 'OIDC' } });
+    fireEvent.click(screen.getByRole('button', { name: /查\s?询/ }));
+    await waitFor(() => {
+      expect(mocks.getAppTemplateList).toHaveBeenLastCalledWith(
+        expect.objectContaining({ name: 'OIDC' })
+      );
+    });
+
+    fireEvent.click(screen.getByRole('button', { name: /重\s?置/ }));
+    await waitFor(() => {
+      expect(mocks.getAppTemplateList).toHaveBeenLastCalledWith(
+        expect.objectContaining({ name: undefined })
+      );
+    });
   });
 });
 

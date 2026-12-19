@@ -2,7 +2,7 @@ import { createI18n } from '@brainid/site-i18n';
 import { I18nProvider } from '@brainid/site-i18n/react';
 import type { AuthServiceLike } from '@brainid/site-authentication';
 import { AuthProvider } from '@brainid/site-authentication/react';
-import { cleanup, fireEvent, render, screen } from '@testing-library/react';
+import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import { AccountPage } from '../src/modules/account';
@@ -11,13 +11,14 @@ import zhCN from '../src/locales/zh-CN/zh-CN';
 
 const mocks = vi.hoisted(() => ({
   getCurrentUser: vi.fn(),
-  fetchBoundIdpList: vi.fn()
+  fetchBoundIdpList: vi.fn(),
+  changeBaseInfo: vi.fn()
 }));
 
 vi.mock('../src/modules/account/requests', () => ({
   fetchBoundIdpList: mocks.fetchBoundIdpList,
   unbindIdp: vi.fn(),
-  changeBaseInfo: vi.fn(),
+  changeBaseInfo: mocks.changeBaseInfo,
   prepareChangePassword: vi.fn(),
   changePassword: vi.fn(),
   prepareChangePhone: vi.fn(),
@@ -132,5 +133,28 @@ describe('AccountPage', () => {
     ).toBeDefined();
     expect(window.location.search).toBe('?type=bind');
     expect(mocks.fetchBoundIdpList).toHaveBeenCalled();
+  });
+
+  it('refreshes the current user after saving the basic settings', async () => {
+    mocks.getCurrentUser.mockResolvedValueOnce(user).mockResolvedValueOnce({
+      ...user,
+      fullName: 'Alice Chen 2'
+    });
+    mocks.changeBaseInfo.mockResolvedValue({ success: true });
+    renderPage('/account');
+
+    const fullName = await screen.findByDisplayValue('Alice Chen');
+    fireEvent.change(fullName, { target: { value: 'Alice Chen 2' } });
+    fireEvent.click(screen.getByRole('button', { name: /保\s?存/ }));
+
+    await waitFor(() => {
+      expect(mocks.changeBaseInfo).toHaveBeenCalledWith(
+        expect.objectContaining({ fullName: 'Alice Chen 2' })
+      );
+    });
+    await waitFor(() => {
+      expect(mocks.getCurrentUser).toHaveBeenCalledTimes(2);
+    });
+    expect(await screen.findByDisplayValue('Alice Chen 2')).toBeDefined();
   });
 });

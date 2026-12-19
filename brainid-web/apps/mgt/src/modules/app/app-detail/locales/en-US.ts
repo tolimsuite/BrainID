@@ -25,6 +25,20 @@ export default {
   'pages.app.config.detail.config.client_secret': 'Client Secret',
   'pages.app.config.detail.config.create_time': 'Create Time',
   'pages.app.config.detail.config.remark': 'Remark',
+  'pages.app.config.detail.config.open_api_scopes': 'Open API Permissions',
+  'pages.app.config.detail.config.open_api_scopes.extra':
+    'Open API capabilities available to this application access token. All Open API access is denied when no permission is selected.',
+  'pages.app.config.detail.config.open_api_scopes.user_read': 'User read',
+  'pages.app.config.detail.config.open_api_scopes.user_write': 'User write',
+  'pages.app.config.detail.config.open_api_scopes.organization_read': 'Organization read',
+  'pages.app.config.detail.config.open_api_scopes.organization_write': 'Organization write',
+  'pages.app.config.detail.config.open_api_scopes.app_account_read': 'App account read',
+  'pages.app.config.detail.config.open_api_scopes.app_account_write': 'App account write',
+  'pages.app.config.detail.config.open_api_organization_ids': 'Open API Organization Scope',
+  'pages.app.config.detail.config.open_api_organization_ids.extra':
+    'Only users and organizations in the selected organizations and their descendants can be read or changed by this application. Access is denied when none is selected.',
+  'pages.app.config.detail.config.open_api_organization_ids.placeholder':
+    'Select organizations',
   'pages.app.config.detail.protocol_config': 'Protocol Configuration',
   'pages.app.config.detail.protocol_config.common.authorization_type': 'Authorization Scope',
   'pages.app.config.detail.protocol_config.common.authorization_type.extra':
@@ -110,6 +124,11 @@ export default {
   'pages.app.config.detail.protocol_config.jwt.target_link_url.extra':
     'The URL to redirect to after JWT SSO succeeds in the business system, usually a secondary page. When set, it is passed as target_link_url during SSO; otherwise a target_link_url request parameter is used if present. Optional.',
   'pages.app.config.detail.protocol_config.jwt.target_link_url.rule.0.message':
+    'Invalid address format',
+  'pages.app.config.detail.protocol_config.jwt.post_logout_redirect_uri': 'Post Logout Redirect URI',
+  'pages.app.config.detail.protocol_config.jwt.post_logout_redirect_uri.extra':
+    'The URL allowed for redirect after JWT single logout. It must match the post_logout_redirect_uri request parameter; when empty the target link url is used. Optional.',
+  'pages.app.config.detail.protocol_config.jwt.post_logout_redirect_uri.rule.0.message':
     'Invalid address format',
   'pages.app.config.detail.protocol_config.jwt.binding_type': 'SSO Binding Type',
   'pages.app.config.detail.protocol_config.jwt.binding_type.extra':

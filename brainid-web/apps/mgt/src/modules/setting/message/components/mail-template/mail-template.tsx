@@ -100,7 +100,7 @@ export const MailTemplate = ({ visible }: MailTemplateProps): ReactElement => {
                     onClick={() => {
                       configOnClick(row.name ?? '', row.code ?? '');
                     }}
-                  >
+                   href="#" onClickCapture={(event) => event.preventDefault()}>
                     {t('pages.setting.message.mail_template_config')}
                   </a>,
                   <a
@@ -108,7 +108,7 @@ export const MailTemplate = ({ visible }: MailTemplateProps): ReactElement => {
                     onClick={() => {
                       browseOnClick(row.name ?? '', row.content ?? '');
                     }}
-                  >
+                   href="#" onClickCapture={(event) => event.preventDefault()}>
                     {t('pages.setting.message.mail_template.actions.browse')}
                   </a>
                 ]

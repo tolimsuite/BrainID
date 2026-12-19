@@ -1,6 +1,6 @@
 import { createI18n } from '@brainid/site-i18n';
 import { I18nProvider } from '@brainid/site-i18n/react';
-import { cleanup, render, screen, waitFor } from '@testing-library/react';
+import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { App } from 'antd';
 import type { ReactNode } from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -120,6 +120,27 @@ describe('AppListPage', () => {
     expect(await screen.findByText('已启用')).toBeDefined();
     expect(await screen.findByText('企业统一门户')).toBeDefined();
     expect(mocks.getAppList).toHaveBeenCalled();
+    expect(screen.getByRole('link', { name: '管理' }).getAttribute('href')).toBe('#');
+  });
+
+  it('clears the applied search when the query filter is reset', async () => {
+    renderWithProviders(<AppListPage />);
+    await screen.findByText('统一门户');
+
+    fireEvent.change(screen.getByLabelText('应用名称'), { target: { value: '统一' } });
+    fireEvent.click(screen.getByRole('button', { name: /查\s?询/ }));
+    await waitFor(() => {
+      expect(mocks.getAppList).toHaveBeenLastCalledWith(
+        expect.objectContaining({ name: '统一' })
+      );
+    });
+
+    fireEvent.click(screen.getByRole('button', { name: /重\s?置/ }));
+    await waitFor(() => {
+      expect(mocks.getAppList).toHaveBeenLastCalledWith(
+        expect.objectContaining({ name: undefined })
+      );
+    });
   });
 });
 

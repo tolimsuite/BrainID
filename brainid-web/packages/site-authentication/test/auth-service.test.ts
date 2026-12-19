@@ -134,14 +134,14 @@ describe('AuthService.login', () => {
     expect(body.get('redirect_uri')).toBeNull();
   });
 
-  it('sends the password unencrypted when no secret is available', async () => {
+  it('does not post a password when no login secret is available', async () => {
     secretResponse = { success: false };
     const service = createAuthService({ axios: axiosInstance });
 
-    await service.login({ username: 'admin', password: 'Passw0rd!' });
-
-    const body = new URLSearchParams(requests[1]!.data as string);
-    expect(body.get('password')).toBe('Passw0rd!');
+    await expect(
+      service.login({ username: 'admin', password: 'Passw0rd!' })
+    ).rejects.toThrow('Unable to obtain the login secret');
+    expect(requests.map((request) => request.url)).toEqual([DEFAULT_PUBLIC_SECRET_URL]);
   });
 });
 

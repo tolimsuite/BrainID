@@ -24,6 +24,19 @@ export default {
   'pages.app.config.detail.config.client_secret': '客户端秘钥',
   'pages.app.config.detail.config.create_time': '创建时间',
   'pages.app.config.detail.config.remark': '备注',
+  'pages.app.config.detail.config.open_api_scopes': 'Open API 权限',
+  'pages.app.config.detail.config.open_api_scopes.extra':
+    '该应用访问令牌可调用的 Open API 能力范围；未选择任何权限时拒绝所有 Open API 访问。',
+  'pages.app.config.detail.config.open_api_scopes.user_read': '用户读取',
+  'pages.app.config.detail.config.open_api_scopes.user_write': '用户写入',
+  'pages.app.config.detail.config.open_api_scopes.organization_read': '组织读取',
+  'pages.app.config.detail.config.open_api_scopes.organization_write': '组织写入',
+  'pages.app.config.detail.config.open_api_scopes.app_account_read': '应用账号读取',
+  'pages.app.config.detail.config.open_api_scopes.app_account_write': '应用账号写入',
+  'pages.app.config.detail.config.open_api_organization_ids': 'Open API 组织范围',
+  'pages.app.config.detail.config.open_api_organization_ids.extra':
+    '仅允许该应用读写所选组织及其子组织内的用户与组织数据；未选择时拒绝访问。',
+  'pages.app.config.detail.config.open_api_organization_ids.placeholder': '请选择组织',
   'pages.app.config.detail.protocol_config': '协议配置',
   'pages.app.config.detail.protocol_config.common.authorization_type': '授权范围',
   'pages.app.config.detail.protocol_config.common.authorization_type.extra':
@@ -90,6 +103,11 @@ export default {
   'pages.app.config.detail.protocol_config.jwt.target_link_url.extra':
     '业务系统中在JWT SSO成功后重定向的URL，一般用于跳转到二级菜单等，若设置了该URL，在JWT SSO时会以参数target_link_url优先传递该值，若未设置该值，此时若SSO中有请求参数target_link_url，则会按照请求参数传递该值。此项可选。',
   'pages.app.config.detail.protocol_config.jwt.target_link_url.rule.0.message': '地址格式不正确',
+  'pages.app.config.detail.protocol_config.jwt.post_logout_redirect_uri': '登出回调地址',
+  'pages.app.config.detail.protocol_config.jwt.post_logout_redirect_uri.extra':
+    'JWT 单点登出时允许跳转的地址，需与请求中的 post_logout_redirect_uri 参数一致；留空时使用 target link url。此项可选。',
+  'pages.app.config.detail.protocol_config.jwt.post_logout_redirect_uri.rule.0.message':
+    '地址格式不正确',
   'pages.app.config.detail.protocol_config.jwt.binding_type': 'SSO 绑定类型',
   'pages.app.config.detail.protocol_config.jwt.binding_type.extra':
     '指定向JWT应用发送 id_token 的请求方式。',

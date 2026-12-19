@@ -11,6 +11,8 @@ import { useEffect, useRef, useState } from 'react';
 import type { ReactElement } from 'react';
 import type { Dayjs } from 'dayjs';
 
+import { phoneIsValidFullNumber } from '@/utils/validators';
+
 import { getUser, getUserIdpBind, unbindIdp, updateUser, userParamCheck } from '../../../user-list/requests';
 import AccessStrategy from '../access-strategy';
 import useStyle from './style';
@@ -100,7 +102,7 @@ export const UserInfo = ({ userId }: UserInfoProps): ReactElement => {
                 }
               });
             }}
-          >
+           href="#" onClickCapture={(event) => event.preventDefault()}>
             {t('pages.account.user_detail.user_info.columns.option.unbind')}
           </a>
         </Space>
@@ -265,13 +267,14 @@ export const UserInfo = ({ userId }: UserInfoProps): ReactElement => {
       formItemProps: {
         rules: [
           {
-            pattern: /^1[3-9]\d{9}$/,
-            message: t('pages.account.user_detail.user_info.phone.rule.0.message')
-          },
-          {
             validator: async (_rule: unknown, value: string) => {
               if (!value) {
                 return Promise.resolve();
+              }
+              if (!phoneIsValidFullNumber(value)) {
+                return Promise.reject(
+                  new Error(t('pages.account.user_detail.user_info.phone.rule.0.message'))
+                );
               }
               const { success, result } = await userParamCheck('PHONE', value, userId);
               if (!success) {

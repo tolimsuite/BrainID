@@ -117,13 +117,13 @@ export const JwtConfigAbout = ({
             </div>
             <div style={{ display: 'flex', justifyContent: 'space-between' }}>
               <Typography.Paragraph style={{ display: 'inline-block' }}>
-                <a onClick={() => void copyCert()}>
+                <a href="#" onClickCapture={(event) => event.preventDefault()} onClick={() => void copyCert()}>
                   {t(
                     'pages.app.config.detail.protocol_config.jwt.config_about.idp_encrypt_cert.extra.1'
                   )}
                 </a>
               </Typography.Paragraph>
-              <a onClick={downloadCert}>
+              <a href="#" onClickCapture={(event) => event.preventDefault()} onClick={downloadCert}>
                 {t(
                   'pages.app.config.detail.protocol_config.jwt.config_about.idp_encrypt_cert.extra.2'
                 )}

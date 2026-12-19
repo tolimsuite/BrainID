@@ -9,14 +9,22 @@ import {
   ProFormText,
   ProFormTextArea
 } from '@ant-design/pro-components';
-import { App, Col, Row, Space, Spin, Upload } from 'antd';
+import { App, Col, Row, Space, Spin, TreeSelect, Upload } from 'antd';
 import type { UploadProps } from 'antd';
 import { useEffect, useState } from 'react';
 import type { ReactElement } from 'react';
 
+import { getChildOrganization, getRootOrganization } from '@/modules/account/user-list/requests';
+
 import { SsoScope } from '../../constant';
 import type { GetApp } from '../../data';
 import { getAllAppGroupList, updateApp } from '../../service';
+
+interface OrganizationTreeOption {
+  value: string;
+  title: string;
+  children?: OrganizationTreeOption[];
+}
 
 const formItemLayout = {
   labelCol: { span: 6 },
@@ -39,6 +47,7 @@ export const AppConfig = ({ app, onUpdate }: AppConfigProps): ReactElement => {
   const [appGroupOptions, setAppGroupOptions] = useState<
     Array<{ label: string; value: string }>
   >([]);
+  const [orgTreeData, setOrgTreeData] = useState<OrganizationTreeOption[]>([]);
 
   useEffect(() => {
     let active = true;
@@ -55,6 +64,38 @@ export const AppConfig = ({ app, onUpdate }: AppConfigProps): ReactElement => {
       active = false;
     };
   }, [app, form]);
+
+  useEffect(() => {
+    let active = true;
+    const buildNode = async (id: string, name: string): Promise<OrganizationTreeOption> => {
+      const children = await getChildOrganization(id);
+      const childNodes: OrganizationTreeOption[] = [];
+      for (const child of children) {
+        if (child.id) {
+          childNodes.push(await buildNode(child.id, child.name ?? child.id));
+        }
+      }
+      return { value: id, title: name, children: childNodes.length > 0 ? childNodes : undefined };
+    };
+    void getRootOrganization()
+      .then(async (root) => {
+        if (!root?.id) {
+          return;
+        }
+        const tree = [await buildNode(root.id, root.name ?? root.id)];
+        if (active) {
+          setOrgTreeData(tree);
+        }
+      })
+      .catch(() => {
+        if (active) {
+          message.error(t('app.operation_failed'));
+        }
+      });
+    return () => {
+      active = false;
+    };
+  }, []);
 
   const readIcon: UploadProps['customRequest'] = ({ file, onSuccess, onError }) => {
     setIconUploadLoading(true);
@@ -103,6 +144,9 @@ export const AppConfig = ({ app, onUpdate }: AppConfigProps): ReactElement => {
                 name: params.name as string,
                 groupIds: params.groupIds as string[] | undefined,
                 authorizationType: params.authorizationType as never,
+                openApiScopes: (params.openApiScopes as string[] | undefined) ?? [],
+                openApiOrganizationIds:
+                  (params.openApiOrganizationIds as string[] | undefined) ?? [],
                 remark: params.remark as string | undefined,
                 ...(iconModified ? { icon } : {})
               });
@@ -184,6 +228,60 @@ export const AppConfig = ({ app, onUpdate }: AppConfigProps): ReactElement => {
                 }
               ]}
             />
+            <ProFormSelect
+              name="openApiScopes"
+              mode="multiple"
+              label={t('pages.app.config.detail.config.open_api_scopes')}
+              extra={t('pages.app.config.detail.config.open_api_scopes.extra')}
+              fieldProps={{ allowClear: true }}
+              options={[
+                {
+                  value: 'user:read',
+                  label: t('pages.app.config.detail.config.open_api_scopes.user_read')
+                },
+                {
+                  value: 'user:write',
+                  label: t('pages.app.config.detail.config.open_api_scopes.user_write')
+                },
+                {
+                  value: 'organization:read',
+                  label: t(
+                    'pages.app.config.detail.config.open_api_scopes.organization_read'
+                  )
+                },
+                {
+                  value: 'organization:write',
+                  label: t(
+                    'pages.app.config.detail.config.open_api_scopes.organization_write'
+                  )
+                },
+                {
+                  value: 'app_account:read',
+                  label: t('pages.app.config.detail.config.open_api_scopes.app_account_read')
+                },
+                {
+                  value: 'app_account:write',
+                  label: t('pages.app.config.detail.config.open_api_scopes.app_account_write')
+                }
+              ]}
+            />
+            <ProFormItem
+              name="openApiOrganizationIds"
+              label={t('pages.app.config.detail.config.open_api_organization_ids')}
+              extra={t('pages.app.config.detail.config.open_api_organization_ids.extra')}
+            >
+              <TreeSelect
+                treeData={orgTreeData}
+                treeCheckable
+                showCheckedStrategy={TreeSelect.SHOW_PARENT}
+                treeDefaultExpandAll
+                allowClear
+                placeholder={t(
+                  'pages.app.config.detail.config.open_api_organization_ids.placeholder'
+                )}
+                style={{ width: '100%' }}
+              />
+            </ProFormItem>
             <ProFormTextArea
               label={t('pages.app.config.detail.config.remark')}
               name="remark"

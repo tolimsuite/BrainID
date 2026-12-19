@@ -61,7 +61,10 @@ export class AuthService implements AuthServiceLike {
 
   async login(credentials: LoginCredentials): Promise<AuthResultEnvelope> {
     const secret = await this.getLoginSecret();
-    const password = secret ? await aesGcmEncrypt(credentials.password, secret) : credentials.password;
+    if (!secret) {
+      throw new Error('Unable to obtain the login secret');
+    }
+    const password = await aesGcmEncrypt(credentials.password, secret);
     const body = new URLSearchParams();
     body.set('username', credentials.username);
     body.set('password', password);

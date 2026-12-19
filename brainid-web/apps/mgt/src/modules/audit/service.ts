@@ -1,4 +1,5 @@
 import { apiClient } from '@brainid/api-client';
+import type { Sort } from '@brainid/api-client';
 
 import type { AuditList, AuditTypeGroup } from './data';
 
@@ -10,6 +11,7 @@ export interface AuditListQuery {
   eventTime?: [string, string];
   current?: number;
   pageSize?: number;
+  sorts?: Sort[];
 }
 
 export async function getAuditList(
@@ -23,7 +25,8 @@ export async function getAuditList(
     startEventTime: query.eventTime?.[0],
     endEventTime: query.eventTime?.[1],
     current: query.current,
-    pageSize: query.pageSize
+    pageSize: query.pageSize,
+    sorts: query.sorts
   });
   return {
     list: (data.success && data.result ? (data.result.list ?? []) : []) as AuditList[],

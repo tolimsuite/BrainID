@@ -12,6 +12,7 @@ import type { AuditList, AuditTypeGroup } from './data';
 import { EventStatus, UserType } from './data';
 import { getAuditList, getAuditTypes } from './service';
 import useStyles from './style';
+import { toApiSorts } from '@/utils';
 
 export interface AuditTableProps {
   userType: UserType;
@@ -111,7 +112,7 @@ export const AuditTable = ({
       fieldProps: {
         showTime: {
           hideDisabledOptions: true,
-          defaultValue: [dayjs('00:00:00', 'HH:mm:ss'), dayjs('11:59:59', 'HH:mm:ss')]
+          defaultValue: [dayjs('00:00:00', 'HH:mm:ss'), dayjs('23:59:59', 'HH:mm:ss')]
         },
         placeholder: [t('app.start_time'), t('app.end_time')],
         format: 'YYYY-MM-DD HH:mm:ss'
@@ -165,7 +166,7 @@ export const AuditTable = ({
       }}
       actionRef={actionRef}
       params={{ userType }}
-      request={async (params) => {
+      request={async (params, sort) => {
         const eventTime = params.eventTime;
         const { list, total } = await getAuditList({
           userType,
@@ -184,7 +185,8 @@ export const AuditTable = ({
                 ]
               : undefined,
           current: params.current,
-          pageSize: params.pageSize
+          pageSize: params.pageSize,
+          sorts: toApiSorts(sort)
         });
         return { data: list, success: true, total };
       }}

@@ -64,7 +64,7 @@ export const UserGroupList = (): ReactElement => {
             onClick={() => {
               onDetailClick(record.id ?? '');
             }}
-          >
+           href="#" onClickCapture={(event) => event.preventDefault()}>
             {t('app.detail')}
           </a>
           <a
@@ -95,7 +95,7 @@ export const UserGroupList = (): ReactElement => {
                 }
               });
             }}
-          >
+           href="#" onClickCapture={(event) => event.preventDefault()}>
             {t('app.delete')}
           </a>
         </Space>

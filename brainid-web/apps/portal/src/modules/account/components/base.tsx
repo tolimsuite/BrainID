@@ -12,6 +12,7 @@ import { changeBaseInfo, uploadAvatar } from '../requests';
 
 export interface BaseViewProps {
   user?: CurrentUserResult;
+  onRefresh?: () => Promise<unknown>;
 }
 
 const FORM_ITEM_LAYOUT = {
@@ -89,7 +90,7 @@ const useStyles = createStyles(({ token, css }) => ({
   })
 }));
 
-export const BaseView = ({ user }: BaseViewProps): ReactElement => {
+export const BaseView = ({ user, onRefresh }: BaseViewProps): ReactElement => {
   const t = useTranslation();
   const { styles } = useStyles();
   const [form] = Form.useForm();
@@ -125,6 +126,7 @@ export const BaseView = ({ user }: BaseViewProps): ReactElement => {
       });
       if (result.success) {
         message.success(t('app.update_success'));
+        void onRefresh?.().catch(() => undefined);
       } else {
         message.error(result.message ?? t('app.update_failed'));
       }

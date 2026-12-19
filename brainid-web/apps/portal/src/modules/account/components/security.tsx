@@ -53,7 +53,14 @@ export const SecurityView = ({ user, onRefresh }: SecurityViewProps): ReactEleme
         renderItem={(item) => (
           <List.Item
             actions={[
-              <a key="modify" onClick={item.action}>
+              <a
+                key="modify"
+                href="#"
+                onClick={(event) => {
+                  event.preventDefault();
+                  item.action();
+                }}
+              >
                 {t('page.account.common.modify')}
               </a>
             ]}

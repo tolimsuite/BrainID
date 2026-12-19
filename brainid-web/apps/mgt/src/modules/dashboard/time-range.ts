@@ -20,10 +20,11 @@ export function getTimeDistance(type: RangeType): [string, string] {
     return [formatDateTime(start), formatDateTime(new Date(start.getTime() + oneDay - 1000))];
   }
   if (type === 'week') {
-    let day = start.getDay();
-    day = day === 0 ? 6 : day - 1;
-    const begin = new Date(start.getTime() - day * oneDay);
-    return [formatDateTime(begin), formatDateTime(new Date(begin.getTime() + 7 * oneDay - 1000))];
+    const begin = new Date(start);
+    begin.setDate(begin.getDate() - 6);
+    const end = new Date(start);
+    end.setDate(end.getDate() + 1);
+    return [formatDateTime(begin), formatDateTime(new Date(end.getTime() - 1000))];
   }
   if (type === 'month') {
     const begin = new Date(now.getFullYear(), now.getMonth(), 1);

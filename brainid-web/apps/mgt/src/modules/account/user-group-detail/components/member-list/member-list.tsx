@@ -93,7 +93,7 @@ export const MemberList = ({ id }: MemberListProps): ReactElement => {
               }
             });
           }}
-        >
+         href="#" onClickCapture={(event) => event.preventDefault()}>
           {t('pages.account.user_group_detail.member_list.columns.option.remove')}
         </a>
       ]
@@ -157,7 +157,7 @@ export const MemberList = ({ id }: MemberListProps): ReactElement => {
                   }
                 });
               }}
-            >
+             href="#" onClickCapture={(event) => event.preventDefault()}>
               {t(
                 'pages.account.user_group_detail.member_list.table_alert_option_render.remove'
               )}

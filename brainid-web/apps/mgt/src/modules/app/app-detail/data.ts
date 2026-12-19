@@ -14,6 +14,8 @@ export interface GetApp {
   enabled?: boolean;
   remark?: string;
   groupIds?: string[];
+  openApiScopes?: string[];
+  openApiOrganizationIds?: string[];
   code?: string;
   createTime?: string;
 }

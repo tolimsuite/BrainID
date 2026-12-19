@@ -84,6 +84,7 @@ describe('LoginPage', () => {
 
     expect(await screen.findByPlaceholderText('请输入用户名 / +区号手机号 / 邮箱')).toBeDefined();
     expect(await screen.findByPlaceholderText('请输入登录密码')).toBeDefined();
+    expect(await screen.findByRole('link', { name: '忘记密码' })).toHaveProperty('href');
   });
 
   it('continues the saved authorization request for authenticated visitors', async () => {
@@ -270,5 +271,50 @@ describe('LoginPage', () => {
       expect(mocked.resetForgottenPassword).toHaveBeenCalledWith('newpass');
     });
     expect(await screen.findByText('重置成功')).toBeDefined();
+  });
+
+  it('shows a network error and stays on the first step when the forget-password code request fails', async () => {
+    mocked.prepareForgetPassword.mockRejectedValue(new Error('Request failed with status code 502'));
+    renderLogin();
+
+    fireEvent.click(await screen.findByText('忘记密码'));
+    fireEvent.change(await screen.findByPlaceholderText('请输入「+区号 手机号」 / 邮箱'), {
+      target: { value: 'admin@example.com' }
+    });
+    fireEvent.change(await screen.findByPlaceholderText('请输入验证码'), {
+      target: { value: '123456' }
+    });
+    fireEvent.click(await screen.findByRole('button', { name: '下一步' }));
+
+    expect((await screen.findAllByText('服务暂时不可用，请稍后重试')).length).toBeGreaterThan(0);
+    expect(screen.getByPlaceholderText('请输入「+区号 手机号」 / 邮箱')).toBeDefined();
+  });
+
+  it('shows a network error and stays on the password step when resetting the password fails', async () => {
+    mocked.prepareForgetPassword.mockResolvedValue({ success: true });
+    mocked.resetForgottenPassword.mockRejectedValue(
+      new Error('Request failed with status code 502')
+    );
+    renderLogin();
+
+    fireEvent.click(await screen.findByText('忘记密码'));
+    fireEvent.change(await screen.findByPlaceholderText('请输入「+区号 手机号」 / 邮箱'), {
+      target: { value: 'admin@example.com' }
+    });
+    fireEvent.change(await screen.findByPlaceholderText('请输入验证码'), {
+      target: { value: '123456' }
+    });
+    fireEvent.click(await screen.findByRole('button', { name: '下一步' }));
+
+    fireEvent.change(await screen.findByPlaceholderText('请输入新密码'), {
+      target: { value: 'newpass' }
+    });
+    fireEvent.change(await screen.findByPlaceholderText('请确认新密码'), {
+      target: { value: 'newpass' }
+    });
+    fireEvent.click(await screen.findByRole('button', { name: '下一步' }));
+
+    expect((await screen.findAllByText('服务暂时不可用，请稍后重试')).length).toBeGreaterThan(0);
+    expect(screen.getByPlaceholderText('请输入新密码')).toBeDefined();
   });
 });

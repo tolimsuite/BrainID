@@ -75,7 +75,10 @@ describe('AuditPage', () => {
     await waitFor(() => {
       expect(mocks.getAuditTypes).toHaveBeenCalledWith('user');
       expect(mocks.getAuditList).toHaveBeenCalledWith(
-        expect.objectContaining({ userType: 'user' })
+        expect.objectContaining({
+          userType: 'user',
+          sorts: [{ sorter: 'eventTime', asc: false }]
+        })
       );
     });
 

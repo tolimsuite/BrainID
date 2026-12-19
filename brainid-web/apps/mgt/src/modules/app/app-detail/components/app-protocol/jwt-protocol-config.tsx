@@ -116,6 +116,24 @@ export const JwtProtocolConfig = ({ app }: JwtProtocolConfigProps): ReactElement
             ]}
           />
           <ProFormText
+            label={t(
+              'pages.app.config.detail.protocol_config.jwt.post_logout_redirect_uri'
+            )}
+            name="postLogoutRedirectUri"
+            fieldProps={{ allowClear: true }}
+            extra={t(
+              'pages.app.config.detail.protocol_config.jwt.post_logout_redirect_uri.extra'
+            )}
+            rules={[
+              {
+                type: 'url',
+                message: t(
+                  'pages.app.config.detail.protocol_config.jwt.post_logout_redirect_uri.rule.0.message'
+                )
+              }
+            ]}
+          />
+          <ProFormText
             label="target link url"
             name="targetLinkUrl"
             fieldProps={{ allowClear: false }}

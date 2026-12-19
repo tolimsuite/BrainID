@@ -62,13 +62,7 @@ const IdentityProviderList = ({ category }: IdentityProviderListProps): ReactEle
                 <>
                   {t('pages.authn.identity_provider.add_success_content')}
                   <Paragraph copyable={{ text: sourceResult.result.redirectUri }}>
-                    <a
-                      onClick={(event) => {
-                        event.preventDefault();
-                      }}
-                    >
-                      {sourceResult.result.redirectUri}
-                    </a>
+                    <span>{sourceResult.result.redirectUri}</span>
                   </Paragraph>
                 </>
               ),
@@ -191,7 +185,7 @@ const IdentityProviderList = ({ category }: IdentityProviderListProps): ReactEle
                         }
                       });
                     }}
-                  >
+                   href="#" onClickCapture={(event) => event.preventDefault()}>
                     {t('app.disable')}
                   </a>
                 ) : (
@@ -216,7 +210,7 @@ const IdentityProviderList = ({ category }: IdentityProviderListProps): ReactEle
                         }
                       });
                     }}
-                  >
+                   href="#" onClickCapture={(event) => event.preventDefault()}>
                     {t('app.enable')}
                   </a>
                 )}
@@ -227,7 +221,7 @@ const IdentityProviderList = ({ category }: IdentityProviderListProps): ReactEle
                   setId(row.id);
                   setUpdateVisible(true);
                 }}
-              >
+               href="#" onClickCapture={(event) => event.preventDefault()}>
                 {t('pages.authn.identity_provider.metas_config')}
               </a>,
               <a
@@ -252,7 +246,7 @@ const IdentityProviderList = ({ category }: IdentityProviderListProps): ReactEle
                     }
                   });
                 }}
-              >
+               href="#" onClickCapture={(event) => event.preventDefault()}>
                 {t('app.delete')}
               </a>
             ]
