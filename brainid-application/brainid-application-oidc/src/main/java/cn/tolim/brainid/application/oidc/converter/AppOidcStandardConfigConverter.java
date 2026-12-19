@@ -40,7 +40,13 @@ public class AppOidcStandardConfigConverter {
 
     result.setGrantScopes(config.getGrantScopes());
 
+    result.setClientAuthMethods(config.getClientAuthMethods());
+
     result.setRequireProofKey(config.getRequireProofKey());
+
+    result.setRequireAuthConsent(config.getRequireAuthConsent());
+
+    result.setTokenEndpointAuthSigningAlgorithm(config.getTokenEndpointAuthSigningAlgorithm());
 
     result.setAccessTokenTimeToLive(String.valueOf(config.getAccessTokenTimeToLive().toMinutes()));
 

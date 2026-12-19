@@ -123,6 +123,10 @@ public final class OAuth2AuthorizationEndpointConfigurer extends AbstractConfigu
                 OAuth2ConfigurerUtils.getAuthorizationService(httpSecurity),
                 OAuth2ConfigurerUtils.getAuthorizationConsentService(httpSecurity),
                 tokenGenerator);
+    SessionRegistry sessionRegistry = httpSecurity.getSharedObject(SessionRegistry.class);
+    if (sessionRegistry != null) {
+      authenticationImplicitRequestAuthenticationProvider.setSessionRegistry(sessionRegistry);
+    }
     authenticationProviders.add(authenticationImplicitRequestAuthenticationProvider);
 
     return authenticationProviders;

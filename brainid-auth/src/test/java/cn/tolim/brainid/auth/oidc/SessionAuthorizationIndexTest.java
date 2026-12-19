@@ -31,7 +31,7 @@ class SessionAuthorizationIndexTest {
     index.add("sid-1", "authorization-1");
 
     verify(setOperations).add(KEY, "authorization-1");
-    verify(redisOperations).expire(KEY, Duration.ofHours(8));
+    verify(redisOperations).expire(KEY, Duration.ofDays(8));
   }
 
   @Test

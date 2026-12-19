@@ -150,6 +150,22 @@ class RedisOidcSessionRegistryTest {
   }
 
   @Test
+  void keepsTheCurrentMappingWhenTheCurrentSessionIsAlreadyRegistered() {
+    registry.saveSessionInformation(session("client-old", "provider-old", "alice"));
+    registry.saveSessionInformation(session("client-new", "provider-new", "alice"));
+
+    assertThat(registry.rekeySession("client-old", "client-new")).isFalse();
+
+    assertThat(values).doesNotContainKey("test:oidc:entry:client-old");
+    assertThat(values).containsKey("test:oidc:entry:client-new");
+    assertThat(sets.get("test:oidc:sid:provider-new")).containsExactly("client-new");
+    assertThat(sets.get("test:oidc:sid:provider-old")).doesNotContain("client-old");
+    OidcSessionInformation restored = registry.removeSessionInformation("client-new");
+    assertThat(restored).isNotNull();
+    assertThat(restored.getPrincipal().getClaimAsString("sid")).isEqualTo("provider-new");
+  }
+
+  @Test
   void matchesTheSubjectWhenTheLogoutTokenHasNoSessionId() {
     registry.saveSessionInformation(session("client-1", "provider-1", "alice"));
     registry.saveSessionInformation(session("client-2", "provider-2", "bob"));

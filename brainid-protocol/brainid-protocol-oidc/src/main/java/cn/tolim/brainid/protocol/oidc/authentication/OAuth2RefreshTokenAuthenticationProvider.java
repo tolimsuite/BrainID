@@ -1,11 +1,14 @@
 package cn.tolim.brainid.protocol.oidc.authentication;
 
 import static cn.tolim.brainid.protocol.oidc.authentication.OAuth2AuthenticationProviderUtils.getAuthenticatedClientElseThrowInvalidClient;
+import static cn.tolim.brainid.protocol.oidc.constant.OidcProtocolConstants.OIDC_PROTOCOL_CACHE_PREFIX;
 
 import cn.tolim.brainid.support.i18n.Messages;
+import cn.tolim.brainid.support.lock.RedisLock;
 import java.nio.charset.StandardCharsets;
 import java.security.MessageDigest;
 import java.security.Principal;
+import java.time.Duration;
 import java.util.Collections;
 import java.util.HashMap;
 import java.util.Map;
@@ -45,17 +48,24 @@ public final class OAuth2RefreshTokenAuthenticationProvider implements Authentic
       "https://datatracker.ietf.org/doc/html/rfc6749#section-5.2";
   private static final OAuth2TokenType ID_TOKEN_TOKEN_TYPE =
       new OAuth2TokenType(OidcParameterNames.ID_TOKEN);
+  private static final Duration REFRESH_TOKEN_EXCHANGE_LEASE = Duration.ofSeconds(30);
+  private static final String REFRESH_TOKEN_EXCHANGE_LOCK_PREFIX =
+      OIDC_PROTOCOL_CACHE_PREFIX + "refresh_token_exchange_lock:";
   private final Log logger = LogFactory.getLog(getClass());
   private final OAuth2AuthorizationService authorizationService;
   private final OAuth2TokenGenerator<? extends OAuth2Token> tokenGenerator;
+  private final RedisLock redisLock;
 
   public OAuth2RefreshTokenAuthenticationProvider(
       OAuth2AuthorizationService authorizationService,
-      OAuth2TokenGenerator<? extends OAuth2Token> tokenGenerator) {
+      OAuth2TokenGenerator<? extends OAuth2Token> tokenGenerator,
+      RedisLock redisLock) {
     Assert.notNull(authorizationService, "authorizationService cannot be null");
     Assert.notNull(tokenGenerator, "tokenGenerator cannot be null");
+    Assert.notNull(redisLock, "redisLock cannot be null");
     this.authorizationService = authorizationService;
     this.tokenGenerator = tokenGenerator;
+    this.redisLock = redisLock;
   }
 
   @Override
@@ -71,6 +81,29 @@ public final class OAuth2RefreshTokenAuthenticationProvider implements Authentic
       this.logger.trace(Messages.get("log.protocol.oidc.retrieved_registered_client"));
     }
 
+    String lockKey =
+        REFRESH_TOKEN_EXCHANGE_LOCK_PREFIX
+            + RedisOAuth2AuthorizationService.generateKey(
+                refreshTokenAuthentication.getRefreshToken());
+    String lockToken = this.redisLock.tryLock(lockKey, REFRESH_TOKEN_EXCHANGE_LEASE);
+    if (lockToken == null) {
+      throw new OAuth2AuthenticationException(
+          new OAuth2Error(
+              OAuth2ErrorCodes.INVALID_GRANT,
+              Messages.get("error.protocol.oidc.refresh_token_invalid_or_expired"),
+              ERROR_URI));
+    }
+    try {
+      return exchange(refreshTokenAuthentication, clientPrincipal, registeredClient);
+    } finally {
+      this.redisLock.unlock(lockKey, lockToken);
+    }
+  }
+
+  private Authentication exchange(
+      OAuth2RefreshTokenAuthenticationToken refreshTokenAuthentication,
+      OAuth2ClientAuthenticationToken clientPrincipal,
+      RegisteredClient registeredClient) {
     OAuth2Authorization authorization =
         this.authorizationService.findByToken(
             refreshTokenAuthentication.getRefreshToken(), OAuth2TokenType.REFRESH_TOKEN);

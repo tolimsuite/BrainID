@@ -1,10 +1,14 @@
 package cn.tolim.brainid.auth.oidc;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
+import cn.tolim.brainid.protocol.oidc.constant.OidcProtocolConstants;
 import cn.tolim.brainid.support.crypto.CryptoFacade;
 import cn.tolim.brainid.support.security.userdetails.UserDetails;
 import cn.tolim.brainid.support.security.userdetails.UserType;
@@ -22,6 +26,7 @@ import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.data.redis.core.RedisOperations;
+import org.springframework.http.MediaType;
 import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
 import org.springframework.security.oauth2.core.AuthorizationGrantType;
 import org.springframework.security.oauth2.core.ClientAuthenticationMethod;
@@ -30,6 +35,9 @@ import org.springframework.security.oauth2.server.authorization.OAuth2Authorizat
 import org.springframework.security.oauth2.server.authorization.client.RegisteredClient;
 import org.springframework.security.oauth2.server.authorization.client.RegisteredClientRepository;
 import org.springframework.security.oauth2.server.authorization.settings.AuthorizationServerSettings;
+import org.springframework.security.oauth2.server.authorization.settings.ClientSettings;
+import org.springframework.web.client.ResourceAccessException;
+import org.springframework.web.client.RestClient;
 
 class BackChannelLogoutSenderTest {
 
@@ -42,6 +50,7 @@ class BackChannelLogoutSenderTest {
   private RegisteredClientRepository clientRepository;
   private OAuth2AuthorizationService authorizationService;
   private SessionAuthorizationIndex sessionIndex;
+  private InternalOidcProvider provider;
 
   @BeforeEach
   void setUp() throws Exception {
@@ -61,7 +70,7 @@ class BackChannelLogoutSenderTest {
     clientRepository = mock(RegisteredClientRepository.class);
     authorizationService = mock(OAuth2AuthorizationService.class);
     sessionIndex = mock(SessionAuthorizationIndex.class);
-    InternalOidcProvider provider =
+    provider =
         new InternalOidcProvider(
             AuthorizationServerSettings.builder().issuer(ISSUER).build(),
             clientRepository,
@@ -156,6 +165,62 @@ class BackChannelLogoutSenderTest {
     verify(sessionIndex).clear(sid);
   }
 
+  @Test
+  void keepsAuthorizationAndIndexWhenBackChannelDeliveryFails() {
+    RestClient restClient = mock(RestClient.class);
+    RestClient.RequestBodyUriSpec requestSpec = mock(RestClient.RequestBodyUriSpec.class);
+    RestClient.RequestBodySpec bodySpec = mock(RestClient.RequestBodySpec.class);
+    RestClient.ResponseSpec responseSpec = mock(RestClient.ResponseSpec.class);
+    when(restClient.post()).thenReturn(requestSpec);
+    when(requestSpec.uri(anyString())).thenReturn(bodySpec);
+    when(bodySpec.contentType(any(MediaType.class))).thenReturn(bodySpec);
+    when(bodySpec.body(any())).thenReturn(bodySpec);
+    when(bodySpec.retrieve()).thenReturn(responseSpec);
+    when(responseSpec.toBodilessEntity())
+        .thenThrow(new ResourceAccessException("connection refused"));
+    BackChannelLogoutSender failingSender = new BackChannelLogoutSender(provider, restClient);
+    try {
+      RegisteredClient client = clientWithBackChannelLogoutUri();
+      OAuth2Authorization authorization = authorization(client);
+      String sessionId = "session-id";
+      String sid = BackChannelLogoutSender.hashSessionId(sessionId);
+      when(clientRepository.findById("internal-portal")).thenReturn(client);
+      when(authorizationService.findById("authorization-1")).thenReturn(authorization);
+      when(sessionIndex.authorizationIds(sid)).thenReturn(Set.of("authorization-1"));
+
+      failingSender.dispatch(sessionId);
+
+      verify(authorizationService, never()).remove(authorization);
+      verify(sessionIndex, never()).remove(sid, "authorization-1");
+      verify(sessionIndex, never()).clear(sid);
+    } finally {
+      failingSender.destroy();
+    }
+  }
+
+  @Test
+  void removesAuthorizationAfterSuccessfulBackChannelDelivery() {
+    RestClient restClient = mock(RestClient.class, org.mockito.Mockito.RETURNS_DEEP_STUBS);
+    BackChannelLogoutSender successfulSender = new BackChannelLogoutSender(provider, restClient);
+    try {
+      RegisteredClient client = clientWithBackChannelLogoutUri();
+      OAuth2Authorization authorization = authorization(client);
+      String sessionId = "session-id";
+      String sid = BackChannelLogoutSender.hashSessionId(sessionId);
+      when(clientRepository.findById("internal-portal")).thenReturn(client);
+      when(authorizationService.findById("authorization-1")).thenReturn(authorization);
+      when(sessionIndex.authorizationIds(sid)).thenReturn(Set.of("authorization-1"));
+
+      successfulSender.dispatch(sessionId);
+
+      verify(authorizationService).remove(authorization);
+      verify(sessionIndex).remove(sid, "authorization-1");
+      verify(sessionIndex).clear(sid);
+    } finally {
+      successfulSender.destroy();
+    }
+  }
+
   private static RegisteredClient client() {
     return RegisteredClient.withId("internal-portal")
         .clientId("portal")
@@ -163,6 +228,22 @@ class BackChannelLogoutSenderTest {
         .clientAuthenticationMethod(ClientAuthenticationMethod.CLIENT_SECRET_BASIC)
         .authorizationGrantType(AuthorizationGrantType.AUTHORIZATION_CODE)
         .redirectUri("https://id.example.com/login/oauth2/code/portal")
+        .build();
+  }
+
+  private static RegisteredClient clientWithBackChannelLogoutUri() {
+    return RegisteredClient.withId("internal-portal")
+        .clientId("portal")
+        .clientSecret("{noop}secret")
+        .clientAuthenticationMethod(ClientAuthenticationMethod.CLIENT_SECRET_BASIC)
+        .authorizationGrantType(AuthorizationGrantType.AUTHORIZATION_CODE)
+        .redirectUri("https://id.example.com/login/oauth2/code/portal")
+        .clientSettings(
+            ClientSettings.builder()
+                .setting(
+                    OidcProtocolConstants.ConfigurationSettingNames.Oidc.BACK_CHANNEL_LOGOUT_URI,
+                    "https://id.example.com/logout/connect/back-channel/portal")
+                .build())
         .build();
   }
 

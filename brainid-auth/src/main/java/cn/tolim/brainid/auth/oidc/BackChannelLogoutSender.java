@@ -44,7 +44,12 @@ public class BackChannelLogoutSender {
   private static final Duration TOKEN_TIME_TO_LIVE = Duration.ofMinutes(2);
 
   public BackChannelLogoutSender(InternalOidcProvider provider) {
+    this(provider, createRestClient());
+  }
+
+  BackChannelLogoutSender(InternalOidcProvider provider, RestClient restClient) {
     this.provider = provider;
+    this.restClient = restClient;
   }
 
   public void sendLogoutTokens(String sessionId) {
@@ -98,43 +103,51 @@ public class BackChannelLogoutSender {
     String sid = hashSessionId(sessionId);
     try {
       Set<String> authorizationIds = provider.sessionIndex().authorizationIds(sid);
+      boolean deliveredToAll = true;
       for (String authorizationId : authorizationIds) {
-        sendToClient(sid, authorizationId);
+        if (sendToClient(sid, authorizationId)) {
+          provider.sessionIndex().remove(sid, authorizationId);
+        } else {
+          deliveredToAll = false;
+        }
+      }
+      if (deliveredToAll) {
+        provider.sessionIndex().clear(sid);
       }
     } catch (RuntimeException e) {
       logger.error(Messages.get("log.auth.oidc.back_channel_dispatch_failed"), e);
-    } finally {
-      provider.sessionIndex().clear(sid);
     }
   }
 
-  private void sendToClient(String sid, String authorizationId) {
+  private boolean sendToClient(String sid, String authorizationId) {
     OAuth2Authorization authorization = provider.authorizationService().findById(authorizationId);
     if (authorization == null) {
-      return;
+      return true;
     }
-    try {
-      RegisteredClient client =
-          provider.clientRepository().findById(authorization.getRegisteredClientId());
-      if (client == null) {
-        return;
-      }
-      String logoutUri =
-          client
-              .getClientSettings()
-              .getSetting(
-                  OidcProtocolConstants.ConfigurationSettingNames.Oidc.BACK_CHANNEL_LOGOUT_URI);
-      if (!StringUtils.hasText(logoutUri)) {
-        return;
-      }
-      String logoutToken = createLogoutToken(authorization, client, sid);
-      post(logoutUri, logoutToken, client.getClientId());
-    } finally {
+    RegisteredClient client =
+        provider.clientRepository().findById(authorization.getRegisteredClientId());
+    if (client == null) {
       provider.authorizationService().remove(authorization);
+      return true;
     }
+    String logoutUri =
+        client
+            .getClientSettings()
+            .getSetting(
+                OidcProtocolConstants.ConfigurationSettingNames.Oidc.BACK_CHANNEL_LOGOUT_URI);
+    if (!StringUtils.hasText(logoutUri)) {
+      provider.authorizationService().remove(authorization);
+      return true;
+    }
+    String logoutToken = createLogoutToken(authorization, client, sid);
+    if (!post(logoutUri, logoutToken, client.getClientId())) {
+      return false;
+    }
+    provider.authorizationService().remove(authorization);
+    return true;
   }
 
-  private void post(String logoutUri, String logoutToken, String clientId) {
+  private boolean post(String logoutUri, String logoutToken, String clientId) {
     MultiValueMap<String, String> body = new LinkedMultiValueMap<>();
     body.add("logout_token", logoutToken);
     try {
@@ -146,8 +159,10 @@ public class BackChannelLogoutSender {
           .retrieve()
           .toBodilessEntity();
       logger.info(Messages.get("log.auth.oidc.back_channel_sent", clientId));
+      return true;
     } catch (RestClientException e) {
       logger.warn(Messages.get("log.auth.oidc.back_channel_failed", clientId), e);
+      return false;
     }
   }
 
@@ -159,7 +174,7 @@ public class BackChannelLogoutSender {
             return thread;
           });
 
-  private final RestClient restClient = createRestClient();
+  private final RestClient restClient;
 
   private final InternalOidcProvider provider;
 

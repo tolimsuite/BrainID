@@ -131,6 +131,11 @@ public class RedisOidcSessionRegistry implements OidcSessionRegistry {
     if (stored == null) {
       return false;
     }
+    if (readStored(currentSessionId) != null) {
+      // Spring Security registers after fixation, so the current mapping is authoritative.
+      removeStored(stored);
+      return false;
+    }
     removeStored(stored);
     saveSessionInformation(stored.toSessionInformation().withSessionId(currentSessionId));
     return true;

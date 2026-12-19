@@ -210,7 +210,7 @@ public final class OAuth2AuthorizationImplicitRequestAuthenticationValidator
       return;
     }
     if (!FRAGMENT.equals(implicitRequestAuthenticationToken.getResponseMode())
-        || !QUERY.equals(implicitRequestAuthenticationToken.getResponseMode())) {
+        && !QUERY.equals(implicitRequestAuthenticationToken.getResponseMode())) {
       if (LOGGER.isTraceEnabled()) {
         LOGGER.warn(
             Messages.get("log.protocol.oidc.invalid_response_type", registeredClient.getId()));

@@ -95,6 +95,8 @@ public class OidcConfigRegisteredClientRepositoryWrapper implements RegisteredCl
                 .build())
         .tokenSettings(
             TokenSettings.builder()
+                .authorizationCodeTimeToLive(config.getAuthorizationCodeTimeToLive())
+                .deviceCodeTimeToLive(config.getDeviceCodeTimeToLive())
                 .refreshTokenTimeToLive(config.getRefreshTokenTimeToLive())
                 .accessTokenTimeToLive(config.getAccessTokenTimeToLive())
                 .idTokenSignatureAlgorithm(
