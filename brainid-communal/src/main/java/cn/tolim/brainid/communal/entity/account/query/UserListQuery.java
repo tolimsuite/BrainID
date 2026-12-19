@@ -5,6 +5,7 @@ import io.swagger.v3.oas.annotations.Parameter;
 import io.swagger.v3.oas.annotations.media.Schema;
 import java.io.Serial;
 import java.io.Serializable;
+import java.util.Set;
 import lombok.Data;
 import org.springdoc.core.annotations.ParameterObject;
 
@@ -43,4 +44,8 @@ public class UserListQuery implements Serializable {
 
   @Parameter(description = "Include administrator accounts")
   private Boolean includeAdministrator;
+
+  @Schema(hidden = true)
+  @Parameter(hidden = true)
+  private Set<String> allowedOrganizationIds;
 }

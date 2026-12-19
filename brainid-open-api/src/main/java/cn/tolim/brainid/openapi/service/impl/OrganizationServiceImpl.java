@@ -8,7 +8,9 @@ import cn.tolim.brainid.audit.context.AuditContext;
 import cn.tolim.brainid.audit.entity.Target;
 import cn.tolim.brainid.audit.enums.TargetType;
 import cn.tolim.brainid.communal.entity.account.OrganizationEntity;
+import cn.tolim.brainid.communal.enums.app.OpenApiScope;
 import cn.tolim.brainid.communal.repository.account.OrganizationRepository;
+import cn.tolim.brainid.openapi.authorization.OpenApiAccessContext;
 import cn.tolim.brainid.openapi.constant.OpenApiStatus;
 import cn.tolim.brainid.openapi.converter.OrganizationConverter;
 import cn.tolim.brainid.openapi.exception.OpenApiException;
@@ -17,6 +19,8 @@ import cn.tolim.brainid.openapi.pojo.result.OrganizationResult;
 import cn.tolim.brainid.openapi.pojo.save.OrganizationCreateParam;
 import cn.tolim.brainid.openapi.pojo.update.OrganizationUpdateParam;
 import cn.tolim.brainid.openapi.service.OrganizationService;
+import cn.tolim.brainid.support.repository.page.domain.Page;
+import cn.tolim.brainid.support.repository.page.domain.PageModel;
 import cn.tolim.brainid.support.repository.base.BaseEntity;
 import cn.tolim.brainid.support.util.BeanUtils;
 import java.util.LinkedHashMap;
@@ -26,6 +30,7 @@ import java.util.Optional;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.apache.commons.lang3.StringUtils;
+import org.springframework.data.domain.PageRequest;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.util.CollectionUtils;
@@ -39,27 +44,30 @@ public class OrganizationServiceImpl implements OrganizationService {
   @Override
   @Transactional(rollbackFor = Exception.class)
   public void createOrg(OrganizationCreateParam param) {
+    openApiAccessContext.requireScope(OpenApiScope.ORGANIZATION_WRITE);
 
     OrganizationEntity entity = organizationConverter.orgCreateParamConvertToEntity(param);
 
-    Optional<OrganizationEntity> parent = organizationRepository.findById(param.getParentId());
+    OrganizationEntity parent =
+        organizationRepository
+            .findById(param.getParentId())
+            .orElseThrow(() -> new OpenApiException(OpenApiStatus.DEPARTMENT_NOT_EXIST));
+    openApiAccessContext.requireOrganizationAllowed(parent.getId());
 
     organizationRepository.save(entity);
 
-    parent.ifPresent(org ->
-        entity.setDisplayPath(
-            StringUtils.isEmpty(org.getPath())
-                ? SEPARATE + entity.getName()
-                : org.getDisplayPath() + SEPARATE + entity.getName()));
+    entity.setDisplayPath(
+        StringUtils.isEmpty(parent.getPath())
+            ? SEPARATE + entity.getName()
+            : parent.getDisplayPath() + SEPARATE + entity.getName());
 
-    parent.ifPresent(org ->
-        entity.setPath(
-            StringUtils.isEmpty(org.getPath())
-                ? SEPARATE + entity.getId()
-                : org.getPath() + SEPARATE + entity.getId()));
+    entity.setPath(
+        StringUtils.isEmpty(parent.getPath())
+            ? SEPARATE + entity.getId()
+            : parent.getPath() + SEPARATE + entity.getId());
 
-    if (parent.isPresent() && parent.get().getLeaf()) {
-      organizationRepository.updateIsLeaf(parent.get().getId(), false);
+    if (parent.getLeaf()) {
+      organizationRepository.updateIsLeaf(parent.getId(), false);
     }
     AuditContext.setTarget(
         Target.builder()
@@ -72,10 +80,12 @@ public class OrganizationServiceImpl implements OrganizationService {
   @Override
   @Transactional(rollbackFor = Exception.class)
   public void updateOrg(OrganizationUpdateParam param) {
+    openApiAccessContext.requireScope(OpenApiScope.ORGANIZATION_WRITE);
     OrganizationEntity organization = organizationConverter.orgUpdateParamConvertToEntity(param);
     Optional<OrganizationEntity> optional = this.organizationRepository.findById(param.getId());
     if (optional.isPresent()) {
       OrganizationEntity entity = optional.get();
+      openApiAccessContext.requireOrganizationAllowed(entity.getId());
 
       if (!optional.get().getName().equals(param.getName())) {
 
@@ -138,17 +148,21 @@ public class OrganizationServiceImpl implements OrganizationService {
 
   @Override
   public void updateStatus(String id, boolean enabled) {
+    openApiAccessContext.requireScope(OpenApiScope.ORGANIZATION_WRITE);
     organizationRepository
         .findById(id)
         .orElseThrow(() -> new OpenApiException(OpenApiStatus.DEPARTMENT_NOT_EXIST));
+    openApiAccessContext.requireOrganizationAllowed(id);
     organizationRepository.updateStatus(id, enabled);
   }
 
   @Override
   @Transactional(rollbackFor = Exception.class)
   public void deleteOrg(String id) {
+    openApiAccessContext.requireScope(OpenApiScope.ORGANIZATION_WRITE);
     Optional<OrganizationEntity> optional = organizationRepository.findById(id);
     if (optional.isPresent()) {
+      openApiAccessContext.requireOrganizationAllowed(id);
 
       List<OrganizationEntity> list = organizationRepository.findByParentId(id);
       if (CollectionUtils.isEmpty(list)) {
@@ -181,21 +195,35 @@ public class OrganizationServiceImpl implements OrganizationService {
 
   @Override
   public OrganizationResult getOrganizationById(String id) {
+    openApiAccessContext.requireScope(OpenApiScope.ORGANIZATION_READ);
     OrganizationEntity entity =
         organizationRepository
             .findById(id)
             .orElseThrow(() -> new OpenApiException(OpenApiStatus.DEPARTMENT_NOT_EXIST));
+    openApiAccessContext.requireOrganizationAllowed(id);
     return organizationConverter.entityConvertToOrgDetailResult(entity);
   }
 
   @Override
-  public List<OrganizationChildResult> getChildOrganization(String parentId) {
+  public Page<OrganizationChildResult> getChildOrganization(
+      String parentId, PageModel pageModel) {
+    openApiAccessContext.requireScope(OpenApiScope.ORGANIZATION_READ);
     organizationRepository
         .findById(parentId)
         .orElseThrow(() -> new OpenApiException(OpenApiStatus.DEPARTMENT_NOT_EXIST));
-    List<OrganizationEntity> entityList =
-        organizationRepository.findByParentIdOrderByOrderAsc(parentId);
-    return organizationConverter.entityConvertToChildOrgListResult(entityList);
+    openApiAccessContext.requireOrganizationAllowed(parentId);
+    org.springframework.data.domain.Page<OrganizationEntity> entityPage =
+        organizationRepository.findByParentIdOrderByOrderAsc(
+            parentId, PageRequest.of(pageModel.getCurrent(), pageModel.getPageSize()));
+    Page<OrganizationChildResult> page = new Page<>();
+    page.setList(organizationConverter.entityConvertToChildOrgListResult(entityPage.getContent()));
+    page.setPagination(
+        Page.Pagination.builder()
+            .total(entityPage.getTotalElements())
+            .totalPages(entityPage.getTotalPages())
+            .current(entityPage.getNumber() + 1)
+            .build());
+    return page;
   }
 
   public Integer getOrgMemberCount(String orgId) {
@@ -204,13 +232,18 @@ public class OrganizationServiceImpl implements OrganizationService {
 
   @Override
   public String getOrganizationIdByExternalId(String externalId) {
-    Optional<OrganizationEntity> organization = organizationRepository.findByExternalId(externalId);
-    return organization
-        .map(BaseEntity::getId)
-        .orElseThrow(() -> new OpenApiException(OpenApiStatus.DEPARTMENT_NOT_EXIST));
+    openApiAccessContext.requireScope(OpenApiScope.ORGANIZATION_READ);
+    OrganizationEntity organization =
+        organizationRepository
+            .findByExternalId(externalId)
+            .orElseThrow(() -> new OpenApiException(OpenApiStatus.DEPARTMENT_NOT_EXIST));
+    openApiAccessContext.requireOrganizationAllowed(organization.getId());
+    return organization.getId();
   }
 
   private final OrganizationConverter organizationConverter;
 
   private final OrganizationRepository organizationRepository;
+
+  private final OpenApiAccessContext openApiAccessContext;
 }

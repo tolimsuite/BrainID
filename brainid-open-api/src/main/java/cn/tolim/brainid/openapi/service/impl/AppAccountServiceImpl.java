@@ -10,9 +10,9 @@ import cn.tolim.brainid.communal.entity.app.query.AppAccountQueryParam;
 import cn.tolim.brainid.communal.exception.app.AppAccountExistException;
 import cn.tolim.brainid.communal.exception.app.AppAccountNotExistException;
 import cn.tolim.brainid.communal.exception.app.AppDefaultAccountExistException;
+import cn.tolim.brainid.communal.enums.app.OpenApiScope;
 import cn.tolim.brainid.communal.repository.app.AppAccountRepository;
-import cn.tolim.brainid.communal.repository.app.AppRepository;
-import cn.tolim.brainid.openapi.authorization.AccessTokenAuthenticationToken;
+import cn.tolim.brainid.openapi.authorization.OpenApiAccessContext;
 import cn.tolim.brainid.openapi.converter.AppAccountConverter;
 import cn.tolim.brainid.openapi.constant.OpenApiStatus;
 import cn.tolim.brainid.openapi.exception.OpenApiException;
@@ -26,8 +26,6 @@ import java.util.List;
 import lombok.AllArgsConstructor;
 import org.apache.commons.lang3.StringUtils;
 import org.springframework.data.domain.PageRequest;
-import org.springframework.security.core.Authentication;
-import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.util.CollectionUtils;
@@ -39,6 +37,7 @@ public class AppAccountServiceImpl implements AppAccountService {
   @Override
   public Page<AppAccountListResult> getAppAccountList(
       PageModel pageModel, OapiV1AppAccountQuery query) {
+    openApiAccessContext.requireScope(OpenApiScope.APP_ACCOUNT_READ);
     AppEntity app = authenticatedApp();
     if (StringUtils.isNotBlank(query.getAppId()) && !app.getId().equals(query.getAppId())) {
       throw new OpenApiException(OpenApiStatus.CLIENT_UNAUTHORIZED);
@@ -57,6 +56,7 @@ public class AppAccountServiceImpl implements AppAccountService {
   @Override
   @Transactional(rollbackFor = Exception.class)
   public Boolean createAppAccount(AppAccountCreateParam param) {
+    openApiAccessContext.requireScope(OpenApiScope.APP_ACCOUNT_WRITE);
     AppEntity app = authenticatedApp();
     if (!app.getId().equals(param.getAppId())) {
       throw new OpenApiException(OpenApiStatus.CLIENT_UNAUTHORIZED);
@@ -83,6 +83,7 @@ public class AppAccountServiceImpl implements AppAccountService {
   @Override
   @Transactional(rollbackFor = Exception.class)
   public Boolean deleteAppAccount(String id) {
+    openApiAccessContext.requireScope(OpenApiScope.APP_ACCOUNT_WRITE);
     AppEntity app = authenticatedApp();
     AppAccountEntity appAccount =
         appAccountRepository
@@ -99,19 +100,12 @@ public class AppAccountServiceImpl implements AppAccountService {
   }
 
   private AppEntity authenticatedApp() {
-    Authentication authentication = SecurityContextHolder.getContext().getAuthentication();
-    if (!(authentication instanceof AccessTokenAuthenticationToken token)
-        || !token.isAuthenticated()) {
-      throw new OpenApiException(OpenApiStatus.CLIENT_UNAUTHORIZED);
-    }
-    return appRepository
-        .findByClientId(token.getClientId())
-        .orElseThrow(() -> new OpenApiException(OpenApiStatus.CLIENT_UNAUTHORIZED));
+    return openApiAccessContext.currentApp();
   }
 
   private final AppAccountConverter appAccountConverter;
 
   private final AppAccountRepository appAccountRepository;
 
-  private final AppRepository appRepository;
+  private final OpenApiAccessContext openApiAccessContext;
 }

@@ -4,6 +4,7 @@ import static cn.tolim.brainid.communal.constant.ConfigBeanNameConstants.DEFAULT
 import static cn.tolim.brainid.openapi.constant.OpenApiV1Constants.AUTH_PATH;
 import static cn.tolim.brainid.openapi.constant.OpenApiV1Constants.OPEN_API_V1_PATH;
 
+import cn.tolim.brainid.communal.repository.app.AppRepository;
 import cn.tolim.brainid.openapi.authorization.AccessTokenAuthenticationEntryPoint;
 import cn.tolim.brainid.openapi.authorization.AccessTokenAuthenticationFilter;
 import cn.tolim.brainid.openapi.authorization.AccessTokenAuthenticationProvider;
@@ -28,9 +29,11 @@ public class OpenApiSecurityConfiguration {
 
   @Bean(name = DEFAULT_SECURITY_FILTER_CHAIN)
   public SecurityFilterChain securityFilterChain(
-      HttpSecurity http, AccessTokenStore accessTokenStore) throws Exception {
+      HttpSecurity http, AccessTokenStore accessTokenStore, AppRepository appRepository)
+      throws Exception {
     ProviderManager providerManager =
-        new ProviderManager(new AccessTokenAuthenticationProvider(accessTokenStore));
+        new ProviderManager(
+            new AccessTokenAuthenticationProvider(accessTokenStore, appRepository));
     http.securityMatcher(OPEN_API_V1_PATH + "/**");
     http.authorizeHttpRequests(registry -> {
       registry
