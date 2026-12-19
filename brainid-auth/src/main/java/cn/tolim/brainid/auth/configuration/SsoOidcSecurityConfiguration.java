@@ -4,6 +4,7 @@ import static cn.tolim.brainid.communal.constant.ConfigBeanNameConstants.OIDC_PR
 import static org.springframework.security.config.http.SessionCreationPolicy.NEVER;
 
 import cn.tolim.brainid.audit.event.AuditEventPublish;
+import cn.tolim.brainid.auth.authentication.AuthenticationRateLimitFilter;
 import cn.tolim.brainid.auth.authentication.PasswordResetRequiredFilter;
 import cn.tolim.brainid.auth.configuration.security.AbstractSecurityConfiguration;
 import cn.tolim.brainid.auth.configuration.security.BuiltInRegisteredClientRepository;
@@ -22,6 +23,8 @@ import cn.tolim.brainid.protocol.oidc.configurers.ClientJwkSource;
 import cn.tolim.brainid.protocol.oidc.configurers.OAuth2AuthorizationServerConfigurer;
 import cn.tolim.brainid.protocol.oidc.jackson.OidcProtocolJacksonModule;
 import cn.tolim.brainid.protocol.oidc.token.OpaqueTokenIntrospector;
+import cn.tolim.brainid.support.autoconfiguration.SupportProperties;
+import cn.tolim.brainid.support.security.web.ClientIpResolver;
 import cn.tolim.brainid.support.web.useragent.UserAgentParser;
 import com.nimbusds.jose.jwk.source.JWKSource;
 import com.nimbusds.jose.proc.SecurityContext;
@@ -35,6 +38,7 @@ import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.data.redis.connection.RedisConnectionFactory;
 import org.springframework.data.redis.core.RedisTemplate;
+import org.springframework.data.redis.core.StringRedisTemplate;
 import org.springframework.data.redis.serializer.GenericJacksonJsonRedisSerializer;
 import org.springframework.data.redis.serializer.RedisSerializer;
 import org.springframework.security.authentication.event.AbstractAuthenticationFailureEvent;
@@ -66,7 +70,11 @@ public class SsoOidcSecurityConfiguration extends AbstractSecurityConfiguration 
   @RefreshScope
   public SecurityFilterChain oidcProtocolSecurityFilterChain(
       HttpSecurity httpSecurity,
-      AccessTokenAuthenticationManagerResolver authenticationManagerResolver)
+      AccessTokenAuthenticationManagerResolver authenticationManagerResolver,
+      StringRedisTemplate redisTemplate,
+      CacheProperties cacheProperties,
+      SupportProperties supportProperties,
+      ClientIpResolver clientIpResolver)
       throws Exception {
     httpSecurity
         .getSharedObject(AuthenticationManagerBuilder.class)
@@ -80,6 +88,10 @@ public class SsoOidcSecurityConfiguration extends AbstractSecurityConfiguration 
         .authorizeHttpRequests(authorize -> authorize.anyRequest().authenticated())
         .securityContext(securityContext())
         .addFilterAfter(new PasswordResetRequiredFilter(), SecurityContextHolderFilter.class)
+        .addFilterAfter(
+            new AuthenticationRateLimitFilter(
+                redisTemplate, cacheProperties, supportProperties, clientIpResolver),
+            PasswordResetRequiredFilter.class)
         .csrf(withCsrfConfigurerDefaults(requestMatcher))
         .headers(withHeadersConfigurerDefaults())
         .cors(withCorsConfigurerDefaults())

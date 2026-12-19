@@ -1,6 +1,7 @@
 package cn.tolim.brainid.authentication.core.filter;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.when;
 
@@ -15,6 +16,8 @@ import org.junit.jupiter.api.Test;
 import org.springframework.mock.web.MockHttpServletRequest;
 import org.springframework.security.core.Authentication;
 import org.springframework.security.core.authority.FactorGrantedAuthority;
+import org.springframework.security.authentication.DisabledException;
+import org.springframework.security.authentication.LockedException;
 
 class AbstractIdentityProviderAuthenticationProcessingFilterTest {
 
@@ -47,5 +50,39 @@ class AbstractIdentityProviderAuthenticationProcessingFilterTest {
         .satisfies(
             authority ->
                 assertThat(authority.getAuthority()).isEqualTo("FACTOR_FEISHU_OAUTH"));
+  }
+
+  @Test
+  void rejectsDisabledIdentityProviderLogin() {
+    UserDetails userDetails =
+        new UserDetails("user-1", "alice", "", UserType.USER, false, true, true, true, List.of());
+    when(authenticationService.getUserDetails("open-id", "provider-id"))
+        .thenReturn(userDetails);
+
+    assertThatThrownBy(
+            () ->
+                filter.authenticate(
+                    "open-id",
+                    "provider-id",
+                    IdentityProviderType.FEISHU_OAUTH,
+                    new MockHttpServletRequest()))
+        .isInstanceOf(DisabledException.class);
+  }
+
+  @Test
+  void rejectsLockedIdentityProviderLogin() {
+    UserDetails userDetails =
+        new UserDetails("user-1", "alice", "", UserType.USER, true, true, true, false, List.of());
+    when(authenticationService.getUserDetails("open-id", "provider-id"))
+        .thenReturn(userDetails);
+
+    assertThatThrownBy(
+            () ->
+                filter.authenticate(
+                    "open-id",
+                    "provider-id",
+                    IdentityProviderType.FEISHU_OAUTH,
+                    new MockHttpServletRequest()))
+        .isInstanceOf(LockedException.class);
   }
 }

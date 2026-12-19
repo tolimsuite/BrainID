@@ -1,7 +1,6 @@
 package cn.tolim.brainid.support.util;
 
 import com.google.common.net.InetAddresses;
-import jakarta.servlet.http.HttpServletRequest;
 import java.net.InetAddress;
 import java.net.UnknownHostException;
 
@@ -40,44 +39,6 @@ public class IpUtils {
         return b1 == section6;
       default:
         return false;
-    }
-  }
-
-  public static String getIpAddr(HttpServletRequest request) {
-    try {
-      if (request == null) {
-        return UNKNOWN;
-      }
-      String ip = request.getHeader("x-original-forwarded-for");
-      if (ip == null || ip.length() == 0 || UNKNOWN.equalsIgnoreCase(ip)) {
-        ip = request.getHeader("X-Real-IP");
-      }
-      if (ip == null || ip.length() == 0 || UNKNOWN.equalsIgnoreCase(ip)) {
-        ip = request.getHeader("x-forwarded-for");
-      }
-      if (ip == null || ip.length() == 0 || UNKNOWN.equalsIgnoreCase(ip)) {
-        ip = request.getHeader("Proxy-Client-IP");
-      }
-      if (ip == null || ip.length() == 0 || UNKNOWN.equalsIgnoreCase(ip)) {
-        ip = request.getHeader("X-Forwarded-For");
-      }
-      if (ip == null || ip.length() == 0 || UNKNOWN.equalsIgnoreCase(ip)) {
-        ip = request.getHeader("WL-Proxy-Client-IP");
-      }
-      if (ip == null || ip.length() == 0 || UNKNOWN.equalsIgnoreCase(ip)) {
-        ip = request.getRemoteAddr();
-        String local = "127.0.0.1";
-        String noAddressSpecified = "0:0:0:0:0:0:0:1";
-        if (org.apache.commons.lang3.StringUtils.equalsAny(ip, local, noAddressSpecified)) {
-
-          ip = InetAddress.getLocalHost().getHostAddress();
-          ip = org.apache.commons.lang3.StringUtils.defaultString(ip, local);
-        }
-      }
-
-      return org.apache.commons.lang3.StringUtils.substringBefore(ip, ",").trim();
-    } catch (UnknownHostException e) {
-      throw new RuntimeException(e);
     }
   }
 

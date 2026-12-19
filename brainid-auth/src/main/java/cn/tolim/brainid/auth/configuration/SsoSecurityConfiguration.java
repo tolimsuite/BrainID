@@ -52,6 +52,7 @@ import cn.tolim.brainid.support.autoconfiguration.SupportProperties;
 import cn.tolim.brainid.support.geo.GeoLocationParser;
 import cn.tolim.brainid.support.security.authentication.LoginPasswordDecryptingFilter;
 import cn.tolim.brainid.support.security.authentication.WebAuthenticationDetailsSource;
+import cn.tolim.brainid.support.security.web.ClientIpResolver;
 import cn.tolim.brainid.support.web.useragent.UserAgentParser;
 import org.jspecify.annotations.NonNull;
 import org.springframework.boot.cache.autoconfigure.CacheProperties;
@@ -134,7 +135,8 @@ public class SsoSecurityConfiguration extends AbstractSecurityConfiguration
         .addFilterBefore(
             new LoginPasswordDecryptingFilter(), UsernamePasswordAuthenticationFilter.class)
         .addFilterBefore(
-            new AuthenticationRateLimitFilter(redisTemplate, cacheProperties, supportProperties),
+            new AuthenticationRateLimitFilter(
+                redisTemplate, cacheProperties, supportProperties, clientIpResolver),
             LoginPasswordDecryptingFilter.class);
 
     DingTalkAuthenticationConfigurer dingtalkOauth2 =
@@ -284,8 +286,10 @@ public class SsoSecurityConfiguration extends AbstractSecurityConfiguration
 
   @Bean
   public WebAuthenticationDetailsSource authenticationDetailsSource(
-      GeoLocationParser geoLocationParser, UserAgentParser userAgentParser) {
-    return new WebAuthenticationDetailsSource(geoLocationParser, userAgentParser);
+      GeoLocationParser geoLocationParser,
+      UserAgentParser userAgentParser,
+      cn.tolim.brainid.support.security.web.ClientIpResolver clientIpResolver) {
+    return new WebAuthenticationDetailsSource(geoLocationParser, userAgentParser, clientIpResolver);
   }
 
   private ClassLoader loader;
@@ -316,6 +320,8 @@ public class SsoSecurityConfiguration extends AbstractSecurityConfiguration
 
   private final SupportProperties supportProperties;
 
+  private final ClientIpResolver clientIpResolver;
+
   public SsoSecurityConfiguration(
       UserAgentParser userAgentParser,
       UserRepository userRepository,
@@ -328,7 +334,8 @@ public class SsoSecurityConfiguration extends AbstractSecurityConfiguration
       IdentityProviderAuthenticationService identityProviderAuthenticationService,
       StringRedisTemplate redisTemplate,
       CacheProperties cacheProperties,
-      SupportProperties supportProperties) {
+      SupportProperties supportProperties,
+      ClientIpResolver clientIpResolver) {
     super(userAgentParser, settingRepository);
     this.userRepository = userRepository;
     this.userDetailsService = userDetailsService;
@@ -340,5 +347,6 @@ public class SsoSecurityConfiguration extends AbstractSecurityConfiguration
     this.redisTemplate = redisTemplate;
     this.cacheProperties = cacheProperties;
     this.supportProperties = supportProperties;
+    this.clientIpResolver = clientIpResolver;
   }
 }

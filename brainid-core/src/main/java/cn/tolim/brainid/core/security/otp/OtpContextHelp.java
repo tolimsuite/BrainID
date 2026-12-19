@@ -8,9 +8,9 @@ import cn.tolim.brainid.communal.enums.MailType;
 import cn.tolim.brainid.communal.enums.MessageNoticeChannel;
 import cn.tolim.brainid.communal.enums.SmsType;
 import cn.tolim.brainid.communal.exception.OtpSendException;
+import cn.tolim.brainid.communal.exception.OtpSendTooFrequentlyException;
 import cn.tolim.brainid.core.message.mail.MailMsgEventPublish;
 import cn.tolim.brainid.core.message.sms.SmsMsgEventPublish;
-import cn.tolim.brainid.support.exception.BrainIdException;
 import cn.tolim.brainid.support.i18n.Messages;
 import java.time.Duration;
 import java.time.Instant;
@@ -56,7 +56,8 @@ public class OtpContextHelp {
     Boolean acquired =
         redisTemplate.opsForValue().setIfAbsent(intervalKey, "1", Duration.ofMinutes(TIME_TO_LIVE));
     if (!Boolean.TRUE.equals(acquired)) {
-      throw new BrainIdException(Messages.get("error.core.otp.send_too_frequently"));
+      throw new OtpSendTooFrequentlyException(
+          Messages.get("error.core.otp.send_too_frequently"));
     }
 
     String code = RandomStringUtils.secure().nextNumeric(6);

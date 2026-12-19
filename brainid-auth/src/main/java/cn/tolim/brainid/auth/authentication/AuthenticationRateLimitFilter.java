@@ -2,19 +2,24 @@ package cn.tolim.brainid.auth.authentication;
 
 import static cn.tolim.brainid.auth.constant.AuthConstants.ACCOUNT_PATH;
 import static cn.tolim.brainid.auth.constant.AuthConstants.FORGET_PASSWORD;
+import static cn.tolim.brainid.auth.constant.AuthConstants.FORGET_PASSWORD_CODE;
 import static cn.tolim.brainid.auth.constant.AuthConstants.PREPARE_FORGET_PASSWORD;
+import static cn.tolim.brainid.auth.constant.AuthConstants.RESET_PASSWORD;
+import static cn.tolim.brainid.authentication.core.filter.IdentityProviderBindUserAuthenticationFilter.DEFAULT_FILTER_PROCESSES_URI;
 import static cn.tolim.brainid.authentication.mail.filter.SendMailOtpFilter.LOGIN_MAIL_SEND;
 import static cn.tolim.brainid.authentication.sms.filter.SendSmsOtpFilter.LOGIN_SMS_SEND;
+import static cn.tolim.brainid.communal.constant.ProtocolConstants.OidcEndpointConstants.TOKEN_ENDPOINT;
 import static cn.tolim.brainid.support.constant.BrainIdConstants.COLON;
 import static cn.tolim.brainid.support.security.constant.SecurityConstants.FORM_LOGIN;
 import static cn.tolim.brainid.support.security.constant.SecurityConstants.LOGIN_PATH;
+import static org.springframework.http.HttpMethod.GET;
 import static org.springframework.http.HttpMethod.POST;
 import static org.springframework.http.HttpMethod.PUT;
 
 import cn.tolim.brainid.support.autoconfiguration.SupportProperties;
 import cn.tolim.brainid.support.i18n.Messages;
 import cn.tolim.brainid.support.result.ApiRestResult;
-import cn.tolim.brainid.support.util.IpUtils;
+import cn.tolim.brainid.support.security.web.ClientIpResolver;
 import cn.tolim.brainid.support.util.HttpResponseUtils;
 import jakarta.servlet.FilterChain;
 import jakarta.servlet.ServletException;
@@ -31,6 +36,7 @@ import org.springframework.data.redis.core.StringRedisTemplate;
 import org.springframework.data.redis.core.script.DefaultRedisScript;
 import org.springframework.http.HttpStatus;
 import org.springframework.security.web.servlet.util.matcher.PathPatternRequestMatcher;
+import org.springframework.security.web.util.matcher.AndRequestMatcher;
 import org.springframework.security.web.util.matcher.RequestMatcher;
 import org.springframework.web.filter.OncePerRequestFilter;
 
@@ -48,18 +54,28 @@ public class AuthenticationRateLimitFilter extends OncePerRequestFilter {
               + "return count",
           Long.class);
 
-  private static final RequestMatcher LOGIN =
-      PathPatternRequestMatcher.pathPattern(POST, FORM_LOGIN);
+  private static final RequestMatcher PASSWORD_GRANT_TOKEN =
+      new AndRequestMatcher(
+          PathPatternRequestMatcher.pathPattern(POST, TOKEN_ENDPOINT),
+          request -> "password".equals(request.getParameter("grant_type")));
+
+  private static final List<RequestMatcher> LOGIN =
+      List.of(
+          PathPatternRequestMatcher.pathPattern(POST, FORM_LOGIN),
+          PathPatternRequestMatcher.pathPattern(PUT, ACCOUNT_PATH + RESET_PASSWORD),
+          PathPatternRequestMatcher.pathPattern(POST, DEFAULT_FILTER_PROCESSES_URI),
+          PASSWORD_GRANT_TOKEN);
 
   private static final List<RequestMatcher> OTP_SEND =
       List.of(
           PathPatternRequestMatcher.pathPattern(POST, LOGIN_SMS_SEND),
           PathPatternRequestMatcher.pathPattern(POST, LOGIN_MAIL_SEND),
-          PathPatternRequestMatcher.pathPattern(POST, ACCOUNT_PATH + PREPARE_FORGET_PASSWORD));
+          PathPatternRequestMatcher.pathPattern(GET, ACCOUNT_PATH + FORGET_PASSWORD_CODE));
 
   private static final List<RequestMatcher> OTP_VERIFY =
       List.of(
           PathPatternRequestMatcher.pathPattern(POST, LOGIN_PATH + "/otp/**"),
+          PathPatternRequestMatcher.pathPattern(POST, ACCOUNT_PATH + PREPARE_FORGET_PASSWORD),
           PathPatternRequestMatcher.pathPattern(PUT, ACCOUNT_PATH + FORGET_PASSWORD));
 
   private final StringRedisTemplate redisTemplate;
@@ -72,15 +88,19 @@ public class AuthenticationRateLimitFilter extends OncePerRequestFilter {
 
   private final int otpVerifyLimit;
 
+  private final ClientIpResolver clientIpResolver;
+
   public AuthenticationRateLimitFilter(
       StringRedisTemplate redisTemplate,
       CacheProperties cacheProperties,
-      SupportProperties supportProperties) {
+      SupportProperties supportProperties,
+      ClientIpResolver clientIpResolver) {
     this.redisTemplate = redisTemplate;
     this.keyPrefix = cacheProperties.getRedis().getKeyPrefix();
     this.loginLimit = supportProperties.getSecurity().getRateLimitLogin();
     this.otpSendLimit = supportProperties.getSecurity().getRateLimitOtpSend();
     this.otpVerifyLimit = supportProperties.getSecurity().getRateLimitOtpVerify();
+    this.clientIpResolver = clientIpResolver;
   }
 
   @Override
@@ -94,7 +114,7 @@ public class AuthenticationRateLimitFilter extends OncePerRequestFilter {
       filterChain.doFilter(request, response);
       return;
     }
-    String ip = IpUtils.getIpAddr(request);
+    String ip = clientIpResolver.resolve(request);
     String key =
         keyPrefix + COLON + "rate_limit" + COLON + bucket.name().toLowerCase() + COLON + ip;
     Long count =
@@ -119,7 +139,7 @@ public class AuthenticationRateLimitFilter extends OncePerRequestFilter {
   }
 
   private Bucket resolveBucket(HttpServletRequest request) {
-    if (LOGIN.matches(request)) {
+    if (LOGIN.stream().anyMatch(matcher -> matcher.matches(request))) {
       return Bucket.LOGIN;
     }
     if (OTP_SEND.stream().anyMatch(matcher -> matcher.matches(request))) {

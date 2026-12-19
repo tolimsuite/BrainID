@@ -7,6 +7,7 @@ import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
 
 import cn.tolim.brainid.authentication.core.IdentityProviderType;
@@ -22,6 +23,7 @@ import org.springframework.mock.web.MockHttpServletResponse;
 import org.springframework.security.core.Authentication;
 import org.springframework.security.core.GrantedAuthority;
 import org.springframework.security.core.authority.FactorGrantedAuthority;
+import org.springframework.security.core.userdetails.User;
 import org.springframework.security.core.userdetails.UserDetails;
 import org.springframework.security.core.userdetails.UserDetailsService;
 
@@ -36,6 +38,10 @@ class SmsOtpAuthenticationFilterTest {
   void authenticatesWithValidSmsCode() throws Exception {
     UserDetails userDetails = mock(UserDetails.class);
     when(userDetails.getAuthorities()).thenReturn(List.of());
+    when(userDetails.isEnabled()).thenReturn(true);
+    when(userDetails.isAccountNonLocked()).thenReturn(true);
+    when(userDetails.isAccountNonExpired()).thenReturn(true);
+    when(userDetails.isCredentialsNonExpired()).thenReturn(true);
     when(userDetailsService.loadUserByUsername("13800138000")).thenReturn(userDetails);
     when(otpContextHelp.checkOtp(
             SmsType.LOGIN.getCode(), MessageNoticeChannel.SMS, "13800138000", "123456"))
@@ -79,6 +85,36 @@ class SmsOtpAuthenticationFilterTest {
     assertThat(response.getStatus()).isEqualTo(400);
     assertThat(response.getContentAsString()).contains(EX000102.getCode());
     verify(userDetailsService, never()).loadUserByUsername(anyString());
+  }
+
+  @Test
+  void rejectsDisabledSmsOtpLogin() throws Exception {
+    UserDetails disabled =
+        User.withUsername("13800138000").password("secret").disabled(true).build();
+    when(userDetailsService.loadUserByUsername("13800138000")).thenReturn(disabled);
+    MockHttpServletRequest request = postRequest("13800138000", "123456");
+    MockHttpServletResponse response = new MockHttpServletResponse();
+
+    Authentication authentication = filter.attemptAuthentication(request, response);
+
+    assertThat(authentication).isNull();
+    assertThat(response.getStatus()).isEqualTo(400);
+    verifyNoInteractions(otpContextHelp);
+  }
+
+  @Test
+  void rejectsLockedSmsOtpLogin() throws Exception {
+    UserDetails locked =
+        User.withUsername("13800138000").password("secret").accountLocked(true).build();
+    when(userDetailsService.loadUserByUsername("13800138000")).thenReturn(locked);
+    MockHttpServletRequest request = postRequest("13800138000", "123456");
+    MockHttpServletResponse response = new MockHttpServletResponse();
+
+    Authentication authentication = filter.attemptAuthentication(request, response);
+
+    assertThat(authentication).isNull();
+    assertThat(response.getStatus()).isEqualTo(400);
+    verifyNoInteractions(otpContextHelp);
   }
 
   private MockHttpServletRequest postRequest(String recipient, String code) {

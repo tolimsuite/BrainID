@@ -4,6 +4,7 @@ import static cn.tolim.brainid.authentication.core.constant.AuthenticationConsta
 
 import cn.tolim.brainid.authentication.core.IdentityProviderAuthenticationService;
 import cn.tolim.brainid.authentication.core.IdentityProviderType;
+import cn.tolim.brainid.authentication.core.authentication.AccountStatusChecker;
 import cn.tolim.brainid.authentication.core.authentication.IdentityProviderAuthentication;
 import cn.tolim.brainid.authentication.core.authentication.IdentityProviderNotBindAuthentication;
 import cn.tolim.brainid.authentication.core.authentication.IdentityProviderUserDetails;
@@ -130,6 +131,7 @@ public abstract class AbstractIdentityProviderAuthenticationProcessingFilter
 
     UserDetails userDetails =
         identityProviderAuthenticationService.getUserDetails(openId, providerId);
+    AccountStatusChecker.check(userDetails);
     IdentityProviderAuthentication token =
         new IdentityProviderAuthentication(
             userDetails, providerType, providerId, userDetails.getAuthorities());
