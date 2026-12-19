@@ -96,6 +96,10 @@ jobs:
       SPRING_DATASOURCE_PASSWORD: brainid-e2e
       SPRING_DATA_REDIS_HOST: localhost
       SPRING_DATA_REDIS_PORT: '6379'
+      SPRING_RABBITMQ_HOST: localhost
+      SPRING_RABBITMQ_PORT: '5672'
+      SPRING_RABBITMQ_USERNAME: brainid
+      SPRING_RABBITMQ_PASSWORD: brainid-e2e
       BRAINID_ELASTICSEARCH_URIS: http://localhost:9200
       BRAINID_SERVER_PORTALPUBLICBASEURL: http://localhost:1989
       BRAINID_SERVER_MGTPUBLICBASEURL: http://localhost:1898
@@ -126,6 +130,18 @@ jobs:
           - 6379:6379
         options: >-
           --health-cmd "redis-cli ping"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 20
+      rabbitmq:
+        image: rabbitmq:3.13-alpine
+        env:
+          RABBITMQ_DEFAULT_USER: brainid
+          RABBITMQ_DEFAULT_PASS: brainid-e2e
+        ports:
+          - 5672:5672
+        options: >-
+          --health-cmd "rabbitmq-diagnostics -q ping"
           --health-interval 5s
           --health-timeout 5s
           --health-retries 20
@@ -173,7 +189,7 @@ jobs:
           nohup java -jar "brainid-auth/build/libs/brainid-auth-${VERSION}.jar" > auth.log 2>&1 &
       - name: Wait for the auth service
         run: |
-          timeout 240 bash -c 'until curl -fsS "http://localhost:1990/apis/brainid.tolim.cn/v1/session/current_status" >/dev/null; do sleep 2; done' \
+          timeout 240 bash -c 'until curl -fsS "http://localhost:1990/actuator/health/readiness" >/dev/null; do sleep 2; done' \
             || { tail -n 80 auth.log; exit 1; }
       - name: Start the console
         run: |
@@ -181,14 +197,14 @@ jobs:
             -jar "brainid-mgt/build/libs/brainid-mgt-${VERSION}.jar" > mgt.log 2>&1 &
       - name: Wait for the console
         run: |
-          timeout 240 bash -c 'until curl -fsS "http://localhost:1898/apis/brainid.tolim.cn/v1/session/current_status" >/dev/null; do sleep 2; done' \
+          timeout 240 bash -c 'until curl -fsS "http://localhost:1898/actuator/health/readiness" >/dev/null; do sleep 2; done' \
             || { tail -n 80 mgt.log; exit 1; }
       - name: Start the portal
         run: |
           nohup java -jar "brainid-portal/build/libs/brainid-portal-${VERSION}.jar" > portal.log 2>&1 &
       - name: Wait for the portal
         run: |
-          timeout 240 bash -c 'until curl -fsS "http://localhost:1989/apis/brainid.tolim.cn/v1/session/current_status" >/dev/null; do sleep 2; done' \
+          timeout 240 bash -c 'until curl -fsS "http://localhost:1989/actuator/health/readiness" >/dev/null; do sleep 2; done' \
             || { tail -n 80 portal.log; exit 1; }
       - name: Run the Playwright smoke suite
         working-directory: brainid-web

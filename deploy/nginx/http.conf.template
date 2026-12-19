@@ -2,14 +2,6 @@ gzip_vary on;
 gzip_min_length 1024;
 gzip_types text/plain text/css application/javascript application/json application/xml image/svg+xml;
 
-map $request_uri $auth_sensitive_key {
-    default "";
-    ~^/apis/[^/]+/[^/]+/login(/.*)?$ $binary_remote_addr;
-    ~^/apis/[^/]+/[^/]+/account/forget_password(/.*)?$ $binary_remote_addr;
-}
-
-limit_req_zone $auth_sensitive_key zone=auth_sensitive:10m rate=30r/m;
-
 map $http_x_forwarded_proto $brainid_forwarded_proto {
     default $http_x_forwarded_proto;
     ""      $scheme;
@@ -31,6 +23,10 @@ server {
         return 404;
     }
 
+    location ~ ^/actuator {
+        return 404;
+    }
+
     location / {
         add_header X-Content-Type-Options nosniff always;
         add_header X-Frame-Options SAMEORIGIN always;
@@ -42,7 +38,7 @@ server {
         proxy_pass http://127.0.0.1:1989;
         proxy_http_version 1.1;
         proxy_set_header Host              $http_host;
-        proxy_set_header X-Real-IP         $http_x_real_ip;
+        proxy_set_header X-Real-IP         $remote_addr;
         proxy_set_header X-Forwarded-For   $proxy_add_x_forwarded_for;
         proxy_set_header X-Forwarded-Proto $brainid_forwarded_proto;
         proxy_set_header X-Forwarded-Host  $http_host;
@@ -58,6 +54,10 @@ server {
         return 404;
     }
 
+    location ~ ^/actuator {
+        return 404;
+    }
+
     location / {
         add_header X-Content-Type-Options nosniff always;
         add_header X-Frame-Options SAMEORIGIN always;
@@ -69,7 +69,7 @@ server {
         proxy_pass http://127.0.0.1:1898;
         proxy_http_version 1.1;
         proxy_set_header Host              $http_host;
-        proxy_set_header X-Real-IP         $http_x_real_ip;
+        proxy_set_header X-Real-IP         $remote_addr;
         proxy_set_header X-Forwarded-For   $proxy_add_x_forwarded_for;
         proxy_set_header X-Forwarded-Proto $brainid_forwarded_proto;
         proxy_set_header X-Forwarded-Host  $http_host;
@@ -85,6 +85,10 @@ server {
         return 404;
     }
 
+    location ~ ^/actuator {
+        return 404;
+    }
+
     location / {
         add_header X-Content-Type-Options nosniff always;
         add_header X-Frame-Options SAMEORIGIN always;
@@ -96,7 +100,7 @@ server {
         proxy_pass http://127.0.0.1:1988;
         proxy_http_version 1.1;
         proxy_set_header Host              $http_host;
-        proxy_set_header X-Real-IP         $http_x_real_ip;
+        proxy_set_header X-Real-IP         $remote_addr;
         proxy_set_header X-Forwarded-For   $proxy_add_x_forwarded_for;
         proxy_set_header X-Forwarded-Proto $brainid_forwarded_proto;
         proxy_set_header X-Forwarded-Host  $http_host;
@@ -112,8 +116,11 @@ server {
         return 404;
     }
 
+    location ~ ^/actuator {
+        return 404;
+    }
+
     location / {
-        limit_req zone=auth_sensitive burst=10 nodelay;
         add_header X-Content-Type-Options nosniff always;
         add_header X-Frame-Options SAMEORIGIN always;
         add_header Referrer-Policy strict-origin-when-cross-origin always;
@@ -124,7 +131,7 @@ server {
         proxy_pass http://127.0.0.1:1990;
         proxy_http_version 1.1;
         proxy_set_header Host              $http_host;
-        proxy_set_header X-Real-IP         $http_x_real_ip;
+        proxy_set_header X-Real-IP         $remote_addr;
         proxy_set_header X-Forwarded-For   $proxy_add_x_forwarded_for;
         proxy_set_header X-Forwarded-Proto $brainid_forwarded_proto;
         proxy_set_header X-Forwarded-Host  $http_host;

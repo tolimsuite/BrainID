@@ -1,12 +1,11 @@
 package cn.tolim.brainid.auth.configuration;
 
-import java.io.IOException;
-import org.jspecify.annotations.NonNull;
+import cn.tolim.brainid.core.web.frontend.FrontendCacheFilter;
+import cn.tolim.brainid.core.web.frontend.FrontendResourceResolver;
+import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
-import org.springframework.core.io.Resource;
 import org.springframework.web.servlet.config.annotation.ResourceHandlerRegistry;
 import org.springframework.web.servlet.config.annotation.WebMvcConfigurer;
-import org.springframework.web.servlet.resource.PathResourceResolver;
 
 @Configuration
 public class AuthFrontendConfiguration implements WebMvcConfigurer {
@@ -18,18 +17,11 @@ public class AuthFrontendConfiguration implements WebMvcConfigurer {
         .addResourceHandler("/**")
         .addResourceLocations("classpath:/fe/")
         .resourceChain(true)
-        .addResolver(
-            new PathResourceResolver() {
+        .addResolver(new FrontendResourceResolver());
+  }
 
-              @Override
-              protected Resource getResource(
-                  @NonNull String resourcePath, @NonNull Resource location) throws IOException {
-                Resource resource = super.getResource(resourcePath, location);
-                if (resource == null) {
-                  resource = super.getResource("index.html", location);
-                }
-                return resource;
-              }
-            });
+  @Bean
+  public FrontendCacheFilter frontendCacheFilter() {
+    return new FrontendCacheFilter();
   }
 }
