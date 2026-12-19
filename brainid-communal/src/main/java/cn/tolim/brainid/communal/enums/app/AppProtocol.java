@@ -37,7 +37,7 @@ public enum AppProtocol implements BaseEnum {
   public static AppProtocol getType(String code) {
     AppProtocol[] values = values();
     for (AppProtocol source : values) {
-      if (String.valueOf(source.getCode()).equals(code)) {
+      if (String.valueOf(source.getCode()).equalsIgnoreCase(code)) {
         return source;
       }
     }

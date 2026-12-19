@@ -13,6 +13,7 @@ import cn.tolim.brainid.communal.entity.account.UserEntity;
 import cn.tolim.brainid.communal.entity.account.UserHistoryPasswordEntity;
 import cn.tolim.brainid.communal.entity.account.UserIdpBindEntity;
 import cn.tolim.brainid.communal.enums.MessageNoticeChannel;
+import cn.tolim.brainid.communal.enums.SmsType;
 import cn.tolim.brainid.communal.repository.account.UserDetailRepository;
 import cn.tolim.brainid.communal.repository.account.UserHistoryPasswordRepository;
 import cn.tolim.brainid.communal.repository.account.UserIdpRepository;
@@ -22,6 +23,7 @@ import cn.tolim.brainid.core.message.sms.SmsMsgEventPublish;
 import cn.tolim.brainid.core.security.otp.OtpContextHelp;
 import cn.tolim.brainid.core.security.session.SsoSessionManager;
 import cn.tolim.brainid.portal.converter.AccountConverter;
+import cn.tolim.brainid.portal.pojo.request.ChangePhoneRequest;
 import cn.tolim.brainid.portal.pojo.request.ChangePasswordRequest;
 import cn.tolim.brainid.portal.pojo.request.ResetPasswordRequest;
 import cn.tolim.brainid.support.exception.BrainIdException;
@@ -152,6 +154,43 @@ class AccountServiceImplTest {
     verify(userHistoryPasswordRepository).save(captor.capture());
     assertThat(captor.getValue().getUserId()).isEqualTo("user-1");
     assertThat(captor.getValue().getPassword()).isEqualTo("encoded-password");
+  }
+
+  @Test
+  void phoneChangeStoresNormalizedPhoneAndAreaCode() {
+    UserEntity user = user();
+    when(userRepository.findById("user-1")).thenReturn(Optional.of(user));
+    when(otpContextHelp.checkOtp(anyString(), any(), anyString(), anyString())).thenReturn(true);
+    when(userRepository.findByPhone("13900000000")).thenReturn(Optional.empty());
+    ChangePhoneRequest request = new ChangePhoneRequest();
+    request.setPhone("+8613900000000");
+    request.setOtp("123456");
+
+    assertThat(service.changePhone(request)).isTrue();
+
+    verify(otpContextHelp)
+        .checkOtp(
+            SmsType.UPDATE_PHONE.getCode(),
+            MessageNoticeChannel.SMS,
+            "+8613900000000",
+            "123456");
+    verify(userRepository).updateByIdAndPhone("user-1", "13900000000", "86");
+  }
+
+  @Test
+  void phoneChangeRejectsNormalizedPhoneOwnedByAnotherUser() {
+    when(userRepository.findById("user-1")).thenReturn(Optional.of(user()));
+    when(otpContextHelp.checkOtp(anyString(), any(), anyString(), anyString())).thenReturn(true);
+    UserEntity other = user();
+    other.setId("user-2");
+    when(userRepository.findByPhone("13900000000")).thenReturn(Optional.of(other));
+    ChangePhoneRequest request = new ChangePhoneRequest();
+    request.setPhone("+8613900000000");
+    request.setOtp("123456");
+
+    assertThatThrownBy(() -> service.changePhone(request))
+        .hasMessage(Messages.get("error.portal.account.phone_in_use", "+8613900000000"));
+    verify(userRepository, never()).updateByIdAndPhone(anyString(), anyString(), anyString());
   }
 
   private AccountServiceImpl createService() {

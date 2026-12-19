@@ -38,6 +38,7 @@ import cn.tolim.brainid.support.security.password.exception.PasswordInvalidExcep
 import cn.tolim.brainid.support.security.userdetails.UserDetails;
 import cn.tolim.brainid.support.security.util.SecurityUtils;
 import cn.tolim.brainid.support.util.BeanUtils;
+import cn.tolim.brainid.support.util.PhoneUtils;
 import com.google.common.collect.Maps;
 import java.time.LocalDateTime;
 import java.util.*;
@@ -166,6 +167,7 @@ public class AccountServiceImpl implements AccountService {
   }
 
   @Override
+  @Transactional(rollbackFor = Exception.class)
   public Boolean changePhone(ChangePhoneRequest param) {
     UserEntity user = getCurrentUser();
     Boolean checkOtp;
@@ -188,13 +190,15 @@ public class AccountServiceImpl implements AccountService {
       throw new InfoValidityFailException(EX000102.getMessage());
     }
 
-    Optional<UserEntity> optional = userRepository.findByPhone(param.getPhone());
+    String phoneNumber = PhoneUtils.getPhoneNumber(param.getPhone());
+    String phoneAreaCode = PhoneUtils.getPhoneAreaCode(param.getPhone());
+    Optional<UserEntity> optional = userRepository.findByPhone(phoneNumber);
     if (optional.isPresent() && !user.getId().equals(optional.get().getId())) {
       throw new BrainIdException(
           Messages.get("error.portal.account.phone_in_use", param.getPhone()));
     }
     String id = SecurityUtils.getCurrentUser().getId();
-    userRepository.updateByIdAndPhone(id, param.getPhone());
+    userRepository.updateByIdAndPhone(id, phoneNumber, phoneAreaCode);
 
     LinkedHashMap<String, String> parameter = Maps.newLinkedHashMap();
     parameter.put(USERNAME, user.getUsername());

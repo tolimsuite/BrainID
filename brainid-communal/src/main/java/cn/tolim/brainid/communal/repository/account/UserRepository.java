@@ -81,8 +81,14 @@ public interface UserRepository
   @Transactional(rollbackFor = Exception.class)
   @Modifying
   @CacheEvict(allEntries = true)
-  @Query(value = "UPDATE UserEntity SET phone=:phone, phoneVerified=true WHERE id=:id")
-  Integer updateByIdAndPhone(@Param(value = "id") String id, @Param(value = "phone") String phone);
+  @Query(
+      value =
+          "UPDATE UserEntity SET phone=:phone, phoneAreaCode=:phoneAreaCode,"
+              + " phoneVerified=true WHERE id=:id")
+  Integer updateByIdAndPhone(
+      @Param(value = "id") String id,
+      @Param(value = "phone") String phone,
+      @Param(value = "phoneAreaCode") String phoneAreaCode);
 
   @Transactional(rollbackFor = Exception.class)
   @Modifying

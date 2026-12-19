@@ -15,9 +15,10 @@ class UserRepositoryTest {
   }
 
   @Test
-  void updatingPhoneMarksItVerified() throws NoSuchMethodException {
-    assertThat(updateQuery("updateByIdAndPhone", String.class, String.class))
-        .contains("phoneVerified=true");
+  void updatingPhoneMarksItVerifiedAndStoresAreaCode() throws NoSuchMethodException {
+    assertThat(updateQuery("updateByIdAndPhone", String.class, String.class, String.class))
+        .contains("phoneVerified=true")
+        .contains("phoneAreaCode=:phoneAreaCode");
   }
 
   private static String updateQuery(String methodName, Class<?>... parameterTypes)
