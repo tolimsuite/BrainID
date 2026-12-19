@@ -793,6 +793,61 @@
             "schema" : {
               "type" : "string"
             }
+          },
+          {
+            "description" : "Current page, defaults to the first page",
+            "in" : "query",
+            "name" : "current",
+            "required" : false,
+            "schema" : {
+              "type" : "integer",
+              "format" : "int32",
+              "description" : "Current page, defaults to the first page",
+              "minimum" : 1
+            }
+          },
+          {
+            "description" : "Page size, defaults to ten",
+            "in" : "query",
+            "name" : "pageSize",
+            "required" : false,
+            "schema" : {
+              "type" : "integer",
+              "format" : "int32",
+              "description" : "Page size, defaults to ten",
+              "maximum" : 200,
+              "minimum" : 1
+            }
+          },
+          {
+            "description" : "Sort",
+            "in" : "query",
+            "name" : "sorts",
+            "required" : false,
+            "schema" : {
+              "type" : "array",
+              "description" : "Sort",
+              "items" : {
+                "$ref" : "#/components/schemas/Sort"
+              },
+              "maxItems" : 10,
+              "minItems" : 0
+            }
+          },
+          {
+            "description" : "Filter",
+            "in" : "query",
+            "name" : "filters",
+            "required" : false,
+            "schema" : {
+              "type" : "array",
+              "description" : "Filter",
+              "items" : {
+                "$ref" : "#/components/schemas/Filter"
+              },
+              "maxItems" : 10,
+              "minItems" : 0
+            }
           }
         ],
         "responses" : {
@@ -800,7 +855,7 @@
             "content" : {
               "application/json" : {
                 "schema" : {
-                  "$ref" : "#/components/schemas/OpenApiResponseListOrganizationChildResult"
+                  "$ref" : "#/components/schemas/OpenApiResponsePageOrganizationChildResult"
                 }
               }
             },
@@ -2866,6 +2921,22 @@
             "required" : false,
             "schema" : {
               "type" : "string"
+            }
+          },
+          {
+            "description" : "App protocol",
+            "in" : "query",
+            "name" : "protocol",
+            "required" : false,
+            "schema" : {
+              "type" : "string",
+              "enum" : [
+                "OIDC",
+                "JWT",
+                "FORM",
+                "CAS",
+                "SAML"
+              ]
             }
           },
           {
@@ -10230,6 +10301,24 @@
             "type" : "string",
             "description" : "App name"
           },
+          "openApiOrganizationIds" : {
+            "type" : "array",
+            "description" : "Open API allowed organization IDs",
+            "items" : {
+              "type" : "string",
+              "description" : "Open API allowed organization IDs"
+            },
+            "uniqueItems" : true
+          },
+          "openApiScopes" : {
+            "type" : "array",
+            "description" : "Open API scopes",
+            "items" : {
+              "type" : "string",
+              "description" : "Open API scopes"
+            },
+            "uniqueItems" : true
+          },
           "protocol" : {
             "type" : "string",
             "description" : "Protocol",
@@ -10484,6 +10573,24 @@
           "name" : {
             "type" : "string",
             "description" : "App name"
+          },
+          "openApiOrganizationIds" : {
+            "type" : "array",
+            "description" : "Open API allowed organization IDs",
+            "items" : {
+              "type" : "string",
+              "description" : "Open API allowed organization IDs"
+            },
+            "uniqueItems" : true
+          },
+          "openApiScopes" : {
+            "type" : "array",
+            "description" : "Open API scopes",
+            "items" : {
+              "type" : "string",
+              "description" : "Open API scopes"
+            },
+            "uniqueItems" : true
           },
           "remark" : {
             "type" : "string",
@@ -11993,30 +12100,6 @@
           }
         }
       },
-      "OpenApiResponseListOrganizationChildResult" : {
-        "type" : "object",
-        "properties" : {
-          "code" : {
-            "type" : "string",
-            "description" : "Code"
-          },
-          "msg" : {
-            "type" : "string",
-            "description" : "Code description"
-          },
-          "requestId" : {
-            "type" : "string",
-            "description" : "Request ID"
-          },
-          "result" : {
-            "type" : "array",
-            "description" : "Response result",
-            "items" : {
-              "$ref" : "#/components/schemas/OrganizationChildResult"
-            }
-          }
-        }
-      },
       "OpenApiResponseOrganizationResult" : {
         "type" : "object",
         "properties" : {
@@ -12054,6 +12137,26 @@
           },
           "result" : {
             "$ref" : "#/components/schemas/OpenapiPageAppAccountListResult"
+          }
+        }
+      },
+      "OpenApiResponsePageOrganizationChildResult" : {
+        "type" : "object",
+        "properties" : {
+          "code" : {
+            "type" : "string",
+            "description" : "Code"
+          },
+          "msg" : {
+            "type" : "string",
+            "description" : "Code description"
+          },
+          "requestId" : {
+            "type" : "string",
+            "description" : "Request ID"
+          },
+          "result" : {
+            "$ref" : "#/components/schemas/PageOrganizationChildResult"
           }
         }
       },
@@ -13082,6 +13185,22 @@
             "description" : "Data items",
             "items" : {
               "$ref" : "#/components/schemas/IdentitySourceSyncRecordListResult"
+            }
+          },
+          "pagination" : {
+            "$ref" : "#/components/schemas/Pagination"
+          }
+        }
+      },
+      "PageOrganizationChildResult" : {
+        "type" : "object",
+        "description" : "Response result",
+        "properties" : {
+          "list" : {
+            "type" : "array",
+            "description" : "Data items",
+            "items" : {
+              "$ref" : "#/components/schemas/OrganizationChildResult"
             }
           },
           "pagination" : {

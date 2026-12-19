@@ -417,6 +417,7 @@ export const AppManagementApiAxiosParamCreator = function (configuration?: Confi
          * @summary Get app list
          * @param {string} [name] App name
          * @param {string} [groupId] App group ID
+         * @param {PortalAppGetAppListProtocolEnum} [protocol] App protocol
          * @param {number} [current] Current page, defaults to the first page
          * @param {number} [pageSize] Page size, defaults to ten
          * @param {Array<Sort>} [sorts] Sort
@@ -424,7 +425,7 @@ export const AppManagementApiAxiosParamCreator = function (configuration?: Confi
          * @param {*} [options] Override http request option.
          * @throws {RequiredError}
          */
-        portalAppGetAppList: async (name?: string, groupId?: string, current?: number, pageSize?: number, sorts?: Array<Sort>, filters?: Array<Filter>, options: RawAxiosRequestConfig = {}): Promise<RequestArgs> => {
+        portalAppGetAppList: async (name?: string, groupId?: string, protocol?: PortalAppGetAppListProtocolEnum, current?: number, pageSize?: number, sorts?: Array<Sort>, filters?: Array<Filter>, options: RawAxiosRequestConfig = {}): Promise<RequestArgs> => {
             const localVarPath = `/apis/brainid.tolim.cn/v1/app/list`;
             // use dummy base URL string because the URL constructor only accepts absolute URLs.
             const localVarUrlObj = new URL(localVarPath, DUMMY_BASE_URL);
@@ -443,6 +444,10 @@ export const AppManagementApiAxiosParamCreator = function (configuration?: Confi
 
             if (groupId !== undefined) {
                 localVarQueryParameter['groupId'] = groupId;
+            }
+
+            if (protocol !== undefined) {
+                localVarQueryParameter['protocol'] = protocol;
             }
 
             if (current !== undefined) {
@@ -619,6 +624,7 @@ export const AppManagementApiFp = function(configuration?: Configuration) {
          * @summary Get app list
          * @param {string} [name] App name
          * @param {string} [groupId] App group ID
+         * @param {PortalAppGetAppListProtocolEnum} [protocol] App protocol
          * @param {number} [current] Current page, defaults to the first page
          * @param {number} [pageSize] Page size, defaults to ten
          * @param {Array<Sort>} [sorts] Sort
@@ -626,8 +632,8 @@ export const AppManagementApiFp = function(configuration?: Configuration) {
          * @param {*} [options] Override http request option.
          * @throws {RequiredError}
          */
-        async portalAppGetAppList(name?: string, groupId?: string, current?: number, pageSize?: number, sorts?: Array<Sort>, filters?: Array<Filter>, options?: RawAxiosRequestConfig): Promise<(axios?: AxiosInstance, basePath?: string) => AxiosPromise<ApiRestResultPageGetAppListResult>> {
-            const localVarAxiosArgs = await localVarAxiosParamCreator.portalAppGetAppList(name, groupId, current, pageSize, sorts, filters, options);
+        async portalAppGetAppList(name?: string, groupId?: string, protocol?: PortalAppGetAppListProtocolEnum, current?: number, pageSize?: number, sorts?: Array<Sort>, filters?: Array<Filter>, options?: RawAxiosRequestConfig): Promise<(axios?: AxiosInstance, basePath?: string) => AxiosPromise<ApiRestResultPageGetAppListResult>> {
+            const localVarAxiosArgs = await localVarAxiosParamCreator.portalAppGetAppList(name, groupId, protocol, current, pageSize, sorts, filters, options);
             const localVarOperationServerIndex = configuration?.serverIndex ?? 0;
             const localVarOperationServerBasePath = operationServerMap['AppManagementApi.portalAppGetAppList']?.[localVarOperationServerIndex]?.url;
             return (axios, basePath) => createRequestFunction(localVarAxiosArgs, globalAxios, BASE_PATH, configuration)(axios, localVarOperationServerBasePath || basePath);
@@ -749,7 +755,7 @@ export const AppManagementApiFactory = function (configuration?: Configuration, 
          * @throws {RequiredError}
          */
         portalAppGetAppList(requestParameters: AppManagementApiPortalAppGetAppListRequest = {}, options?: RawAxiosRequestConfig): AxiosPromise<ApiRestResultPageGetAppListResult> {
-            return localVarFp.portalAppGetAppList(requestParameters.name, requestParameters.groupId, requestParameters.current, requestParameters.pageSize, requestParameters.sorts, requestParameters.filters, options).then((request) => request(axios, basePath));
+            return localVarFp.portalAppGetAppList(requestParameters.name, requestParameters.groupId, requestParameters.protocol, requestParameters.current, requestParameters.pageSize, requestParameters.sorts, requestParameters.filters, options).then((request) => request(axios, basePath));
         },
     };
 };
@@ -855,6 +861,11 @@ export interface AppManagementApiPortalAppGetAppListRequest {
      * App group ID
      */
     readonly groupId?: string
+
+    /**
+     * App protocol
+     */
+    readonly protocol?: PortalAppGetAppListProtocolEnum
 
     /**
      * Current page, defaults to the first page
@@ -999,7 +1010,7 @@ export class AppManagementApi extends BaseAPI {
      * @throws {RequiredError}
      */
     public portalAppGetAppList(requestParameters: AppManagementApiPortalAppGetAppListRequest = {}, options?: RawAxiosRequestConfig) {
-        return AppManagementApiFp(this.configuration).portalAppGetAppList(requestParameters.name, requestParameters.groupId, requestParameters.current, requestParameters.pageSize, requestParameters.sorts, requestParameters.filters, options).then((request) => request(this.axios, this.basePath));
+        return AppManagementApiFp(this.configuration).portalAppGetAppList(requestParameters.name, requestParameters.groupId, requestParameters.protocol, requestParameters.current, requestParameters.pageSize, requestParameters.sorts, requestParameters.filters, options).then((request) => request(this.axios, this.basePath));
     }
 }
 
@@ -1008,3 +1019,11 @@ export const PortalAppGetAppGroupListTypeEnum = {
     Custom: 'custom',
 } as const;
 export type PortalAppGetAppGroupListTypeEnum = typeof PortalAppGetAppGroupListTypeEnum[keyof typeof PortalAppGetAppGroupListTypeEnum];
+export const PortalAppGetAppListProtocolEnum = {
+    Oidc: 'OIDC',
+    Jwt: 'JWT',
+    Form: 'FORM',
+    Cas: 'CAS',
+    Saml: 'SAML',
+} as const;
+export type PortalAppGetAppListProtocolEnum = typeof PortalAppGetAppListProtocolEnum[keyof typeof PortalAppGetAppListProtocolEnum];

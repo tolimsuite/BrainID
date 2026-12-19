@@ -36,9 +36,11 @@ import type { ApiRestResultOrganizationResult } from '../models';
 // @ts-ignore
 import type { ApiRestResultOrganizationRootResult } from '../models';
 // @ts-ignore
-import type { OpenApiResponseListOrganizationChildResult } from '../models';
+import type { Filter } from '../models';
 // @ts-ignore
 import type { OpenApiResponseOrganizationResult } from '../models';
+// @ts-ignore
+import type { OpenApiResponsePageOrganizationChildResult } from '../models';
 // @ts-ignore
 import type { OpenApiResponseString } from '../models';
 // @ts-ignore
@@ -51,6 +53,8 @@ import type { OpenapiOrganizationUpdateParam } from '../models';
 import type { OrganizationCreateParam } from '../models';
 // @ts-ignore
 import type { OrganizationUpdateParam } from '../models';
+// @ts-ignore
+import type { Sort } from '../models';
 /**
  * OrganizationApi - axios parameter creator
  */
@@ -637,10 +641,14 @@ export const OrganizationApiAxiosParamCreator = function (configuration?: Config
          *
          * @summary Get child organizations by parent ID
          * @param {string} parentId
+         * @param {number} [current] Current page, defaults to the first page
+         * @param {number} [pageSize] Page size, defaults to ten
+         * @param {Array<Sort>} [sorts] Sort
+         * @param {Array<Filter>} [filters] Filter
          * @param {*} [options] Override http request option.
          * @throws {RequiredError}
          */
-        openapiOrganizationGetChildOrganization: async (parentId: string, options: RawAxiosRequestConfig = {}): Promise<RequestArgs> => {
+        openapiOrganizationGetChildOrganization: async (parentId: string, current?: number, pageSize?: number, sorts?: Array<Sort>, filters?: Array<Filter>, options: RawAxiosRequestConfig = {}): Promise<RequestArgs> => {
             // verify required parameter 'parentId' is not null or undefined
             assertParamExists('openapiOrganizationGetChildOrganization', 'parentId', parentId)
             const localVarPath = `/apis/brainid.tolim.cn/v1/account/organization/{parentId}/lst`
@@ -658,6 +666,22 @@ export const OrganizationApiAxiosParamCreator = function (configuration?: Config
 
             // authentication accessToken required
             await setApiKeyToObject(localVarHeaderParameter, "x-brainid-access-token", configuration)
+
+            if (current !== undefined) {
+                localVarQueryParameter['current'] = current;
+            }
+
+            if (pageSize !== undefined) {
+                localVarQueryParameter['pageSize'] = pageSize;
+            }
+
+            if (sorts) {
+                localVarQueryParameter['sorts'] = sorts;
+            }
+
+            if (filters) {
+                localVarQueryParameter['filters'] = filters;
+            }
 
             localVarHeaderParameter['Accept'] = 'application/json';
 
@@ -1003,11 +1027,15 @@ export const OrganizationApiFp = function(configuration?: Configuration) {
          *
          * @summary Get child organizations by parent ID
          * @param {string} parentId
+         * @param {number} [current] Current page, defaults to the first page
+         * @param {number} [pageSize] Page size, defaults to ten
+         * @param {Array<Sort>} [sorts] Sort
+         * @param {Array<Filter>} [filters] Filter
          * @param {*} [options] Override http request option.
          * @throws {RequiredError}
          */
-        async openapiOrganizationGetChildOrganization(parentId: string, options?: RawAxiosRequestConfig): Promise<(axios?: AxiosInstance, basePath?: string) => AxiosPromise<OpenApiResponseListOrganizationChildResult>> {
-            const localVarAxiosArgs = await localVarAxiosParamCreator.openapiOrganizationGetChildOrganization(parentId, options);
+        async openapiOrganizationGetChildOrganization(parentId: string, current?: number, pageSize?: number, sorts?: Array<Sort>, filters?: Array<Filter>, options?: RawAxiosRequestConfig): Promise<(axios?: AxiosInstance, basePath?: string) => AxiosPromise<OpenApiResponsePageOrganizationChildResult>> {
+            const localVarAxiosArgs = await localVarAxiosParamCreator.openapiOrganizationGetChildOrganization(parentId, current, pageSize, sorts, filters, options);
             const localVarOperationServerIndex = configuration?.serverIndex ?? 0;
             const localVarOperationServerBasePath = operationServerMap['OrganizationApi.openapiOrganizationGetChildOrganization']?.[localVarOperationServerIndex]?.url;
             return (axios, basePath) => createRequestFunction(localVarAxiosArgs, globalAxios, BASE_PATH, configuration)(axios, localVarOperationServerBasePath || basePath);
@@ -1226,8 +1254,8 @@ export const OrganizationApiFactory = function (configuration?: Configuration, b
          * @param {*} [options] Override http request option.
          * @throws {RequiredError}
          */
-        openapiOrganizationGetChildOrganization(requestParameters: OrganizationApiOpenapiOrganizationGetChildOrganizationRequest, options?: RawAxiosRequestConfig): AxiosPromise<OpenApiResponseListOrganizationChildResult> {
-            return localVarFp.openapiOrganizationGetChildOrganization(requestParameters.parentId, options).then((request) => request(axios, basePath));
+        openapiOrganizationGetChildOrganization(requestParameters: OrganizationApiOpenapiOrganizationGetChildOrganizationRequest, options?: RawAxiosRequestConfig): AxiosPromise<OpenApiResponsePageOrganizationChildResult> {
+            return localVarFp.openapiOrganizationGetChildOrganization(requestParameters.parentId, requestParameters.current, requestParameters.pageSize, requestParameters.sorts, requestParameters.filters, options).then((request) => request(axios, basePath));
         },
         /**
          *
@@ -1374,6 +1402,26 @@ export interface OrganizationApiOpenapiOrganizationEnableOrganizationRequest {
  */
 export interface OrganizationApiOpenapiOrganizationGetChildOrganizationRequest {
     readonly parentId: string
+
+    /**
+     * Current page, defaults to the first page
+     */
+    readonly current?: number
+
+    /**
+     * Page size, defaults to ten
+     */
+    readonly pageSize?: number
+
+    /**
+     * Sort
+     */
+    readonly sorts?: Array<Sort>
+
+    /**
+     * Filter
+     */
+    readonly filters?: Array<Filter>
 }
 
 /**
@@ -1584,7 +1632,7 @@ export class OrganizationApi extends BaseAPI {
      * @throws {RequiredError}
      */
     public openapiOrganizationGetChildOrganization(requestParameters: OrganizationApiOpenapiOrganizationGetChildOrganizationRequest, options?: RawAxiosRequestConfig) {
-        return OrganizationApiFp(this.configuration).openapiOrganizationGetChildOrganization(requestParameters.parentId, options).then((request) => request(this.axios, this.basePath));
+        return OrganizationApiFp(this.configuration).openapiOrganizationGetChildOrganization(requestParameters.parentId, requestParameters.current, requestParameters.pageSize, requestParameters.sorts, requestParameters.filters, options).then((request) => request(this.axios, this.basePath));
     }
 
     /**
