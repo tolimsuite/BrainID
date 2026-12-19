@@ -4,6 +4,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.Mockito.mock;
 
 import cn.tolim.brainid.application.cas.converter.AppCasConfigConverter;
+import cn.tolim.brainid.communal.repository.app.AppAccessPolicyRepository;
 import cn.tolim.brainid.communal.repository.app.AppAccountRepository;
 import cn.tolim.brainid.communal.repository.app.AppCasConfigRepository;
 import cn.tolim.brainid.communal.repository.app.AppGroupAssociationRepository;
@@ -23,7 +24,8 @@ class CasDescriptionLocalizationTest {
             mock(AppAccountRepository.class),
             mock(AppGroupAssociationRepository.class),
             mock(AppRepository.class),
-            mock(AppCasConfigConverter.class));
+            mock(AppCasConfigConverter.class),
+            mock(AppAccessPolicyRepository.class));
     LocaleContextHolder.setLocale(Locale.ENGLISH);
     assertThat(service.getDescription()).contains("CAS (Central Authentication Service)");
     LocaleContextHolder.setLocale(Locale.SIMPLIFIED_CHINESE);

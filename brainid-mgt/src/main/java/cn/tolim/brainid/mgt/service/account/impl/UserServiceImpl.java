@@ -25,6 +25,7 @@ import cn.tolim.brainid.communal.repository.app.AppAccessPolicyRepository;
 import cn.tolim.brainid.core.message.MsgVariable;
 import cn.tolim.brainid.core.message.mail.MailMsgEventPublish;
 import cn.tolim.brainid.core.message.sms.SmsMsgEventPublish;
+import cn.tolim.brainid.core.security.session.SsoSessionManager;
 import cn.tolim.brainid.mgt.converter.account.UserConverter;
 import cn.tolim.brainid.mgt.pojo.result.account.BatchUserResult;
 import cn.tolim.brainid.mgt.pojo.result.account.UserListResult;
@@ -58,6 +59,9 @@ import org.apache.commons.lang3.StringUtils;
 import org.springframework.data.domain.Example;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.http.HttpStatus;
+import org.springframework.scheduling.annotation.AsyncConfigurer;
+import org.springframework.security.core.session.SessionInformation;
+import org.springframework.security.core.session.SessionRegistry;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -139,6 +143,7 @@ public class UserServiceImpl implements UserService {
       }
     }
 
+    terminateSessions(userEntity.getUsername());
     return true;
   }
 
@@ -160,7 +165,11 @@ public class UserServiceImpl implements UserService {
     }
     AuditContext.setTarget(
         Target.builder().id(id).name(optional.get().getUsername()).type(TargetType.USER).build());
-    return userRepository.updateUserStatus(id, status) > 0;
+    boolean updated = userRepository.updateUserStatus(id, status) > 0;
+    if (updated && UserStatus.DISABLED.equals(status)) {
+      terminateSessions(optional.get().getUsername());
+    }
+    return updated;
   }
 
   @Override
@@ -288,7 +297,7 @@ public class UserServiceImpl implements UserService {
     BeanUtils.merge(toUserEntity, user, LAST_MODIFIED_BY, LAST_MODIFIED_TIME);
 
     if (user.getStatus().equals(UserStatus.EXPIRED_LOCKED)) {
-      if (toUserEntity.getExpireDate().isAfter(LocalDate.now())) {
+      if (user.getExpireDate() != null && user.getExpireDate().isAfter(LocalDate.now())) {
         user.setStatus(UserStatus.ENABLED);
       }
     }
@@ -340,6 +349,7 @@ public class UserServiceImpl implements UserService {
     organizationMemberRepository.deleteByUserId(id);
 
     userGroupMemberRepository.deleteByUserId(id);
+    terminateSessions(optional.get().getUsername());
     return true;
   }
 
@@ -348,9 +358,9 @@ public class UserServiceImpl implements UserService {
   public Boolean batchDeleteUser(String[] ids) {
 
     List<String> idList = Arrays.stream(ids).map(String::trim).toList();
+    List<UserEntity> users = userRepository.findAllById(idList);
     boolean containsAdministrator =
-        StreamSupport.stream(userRepository.findAllById(idList).spliterator(), false)
-            .anyMatch(this::isAdministrator);
+        StreamSupport.stream(users.spliterator(), false).anyMatch(this::isAdministrator);
     if (containsAdministrator) {
       AuditContext.setContent(
           Messages.get("error.mgt.user.delete_failed_administrator"));
@@ -366,6 +376,7 @@ public class UserServiceImpl implements UserService {
     organizationMemberRepository.deleteAllByUserIdIn(idList);
 
     userGroupMemberRepository.deleteAllByUserIdIn(idList);
+    users.forEach(user -> terminateSessions(user.getUsername()));
     return true;
   }
 
@@ -437,6 +448,18 @@ public class UserServiceImpl implements UserService {
         .orElseThrow(() -> new BadParamsException(Messages.get("error.mgt.user.not_found")));
   }
 
+  private void terminateSessions(String username) {
+    asyncConfigurer
+        .getAsyncExecutor()
+        .execute(
+            () -> {
+              ssoSessionManager.terminateUserSessions(username);
+              sessionRegistry
+                  .getAllSessions(username, false)
+                  .forEach(SessionInformation::expireNow);
+            });
+  }
+
   private final UserConverter userConverter;
 
   private final UserRepository userRepository;
@@ -464,4 +487,10 @@ public class UserServiceImpl implements UserService {
   private final PasswordPolicyManager passwordPolicyManager;
 
   private final AuditSearchService auditSearchService;
+
+  private final SessionRegistry sessionRegistry;
+
+  private final SsoSessionManager ssoSessionManager;
+
+  private final AsyncConfigurer asyncConfigurer;
 }

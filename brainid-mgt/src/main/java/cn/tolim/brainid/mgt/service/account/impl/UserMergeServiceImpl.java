@@ -22,6 +22,7 @@ import cn.tolim.brainid.communal.repository.account.UserIdpRepository;
 import cn.tolim.brainid.communal.repository.account.UserRepository;
 import cn.tolim.brainid.communal.repository.app.AppAccessPolicyRepository;
 import cn.tolim.brainid.communal.repository.app.AppAccountRepository;
+import cn.tolim.brainid.core.security.session.SsoSessionManager;
 import cn.tolim.brainid.mgt.pojo.update.account.UserMergeParam;
 import cn.tolim.brainid.mgt.service.account.UserMergeService;
 import cn.tolim.brainid.support.exception.BrainIdException;
@@ -35,6 +36,8 @@ import java.util.Set;
 import java.util.stream.Collectors;
 import lombok.RequiredArgsConstructor;
 import org.apache.commons.lang3.StringUtils;
+import org.springframework.security.core.session.SessionInformation;
+import org.springframework.security.core.session.SessionRegistry;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -139,6 +142,10 @@ public class UserMergeServiceImpl implements UserMergeService {
       }
     }
     userRepository.save(target);
+    ssoSessionManager.terminateUserSessions(source.getUsername());
+    sessionRegistry
+        .getAllSessions(source.getUsername(), false)
+        .forEach(SessionInformation::expireNow);
     return Boolean.TRUE;
   }
 
@@ -294,4 +301,6 @@ public class UserMergeServiceImpl implements UserMergeService {
   private final AppAccessPolicyRepository appAccessPolicyRepository;
   private final AppAccountRepository appAccountRepository;
   private final UserHistoryPasswordRepository userHistoryPasswordRepository;
+  private final SessionRegistry sessionRegistry;
+  private final SsoSessionManager ssoSessionManager;
 }

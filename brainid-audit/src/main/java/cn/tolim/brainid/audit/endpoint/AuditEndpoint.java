@@ -15,6 +15,7 @@ import jakarta.validation.constraints.NotNull;
 import java.util.List;
 import lombok.AllArgsConstructor;
 import org.springframework.http.MediaType;
+import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.validation.annotation.Validated;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
@@ -32,6 +33,10 @@ public class AuditEndpoint {
 
   @Operation(description = "Query audit list")
   @GetMapping(value = "/list")
+  @PreAuthorize(
+      value =
+          "authenticated and"
+              + " @sae.hasAuthority(T(cn.tolim.brainid.support.security.userdetails.UserType).ADMIN)")
   public ApiRestResult<Page<AuditListResult>> getAuditList(
       @Validated AuditListQuery query, PageModel pageModel) {
     Page<AuditListResult> list = auditService.getAuditList(query, pageModel);
@@ -41,6 +46,10 @@ public class AuditEndpoint {
   @Validated
   @Operation(description = "Get audit types")
   @GetMapping(value = "/types/{user_type}")
+  @PreAuthorize(
+      value =
+          "authenticated and"
+              + " @sae.hasAuthority(T(cn.tolim.brainid.support.security.userdetails.UserType).ADMIN)")
   public ApiRestResult<List<DictResult>> getAuditDict(
       @PathVariable(name = "user_type")
           @NotNull(message = "{validation.audit.user_type.required}")

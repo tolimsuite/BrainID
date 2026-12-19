@@ -158,6 +158,8 @@ public class UserConverter {
     }
     UserDetailEntity entity = new UserDetailEntity();
     entity.setUserId(param.getId());
+    entity.setIdCard(param.getIdCard());
+    entity.setAddress(param.getAddress());
     return entity;
   }
 

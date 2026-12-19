@@ -18,119 +18,90 @@ public class PasswordPolicyConverter {
   public List<SettingEntity> passwordPolicySaveParamConvertToEntity(PasswordPolicySaveParam param) {
     List<SettingEntity> list = new ArrayList<>();
 
-    if (ObjectUtils.isNotEmpty(param.getPasswordBiggestLength())
-        && !StringUtils.equals(
-            PASSWORD_POLICY_DEFAULT_SETTINGS.get(PASSWORD_POLICY_BIGGEST_LENGTH),
-            Integer.toString(param.getPasswordBiggestLength()))) {
+    if (ObjectUtils.isNotEmpty(param.getPasswordBiggestLength())) {
       list.add(
           new SettingEntity()
               .setName(PASSWORD_POLICY_BIGGEST_LENGTH)
               .setValue(Integer.toString(param.getPasswordBiggestLength())));
     }
 
-    if (ObjectUtils.isNotEmpty(param.getPasswordLeastLength())
-        && !StringUtils.equals(
-            PASSWORD_POLICY_DEFAULT_SETTINGS.get(PASSWORD_POLICY_LEAST_LENGTH),
-            Integer.toString(param.getPasswordLeastLength()))) {
+    if (ObjectUtils.isNotEmpty(param.getPasswordLeastLength())) {
       list.add(
           new SettingEntity()
               .setName(PASSWORD_POLICY_LEAST_LENGTH)
               .setValue(String.valueOf(param.getPasswordLeastLength())));
     }
 
-    if (ObjectUtils.isNotEmpty(param.getPasswordComplexity())
-        && !StringUtils.equals(
-            PASSWORD_POLICY_DEFAULT_SETTINGS.get(PASSWORD_POLICY_COMPLEXITY),
-            param.getPasswordComplexity().getCode())) {
+    if (ObjectUtils.isNotEmpty(param.getPasswordComplexity())) {
       list.add(
           new SettingEntity()
               .setName(PASSWORD_POLICY_COMPLEXITY)
               .setValue(param.getPasswordComplexity().getCode()));
     }
 
-    if (ObjectUtils.isNotEmpty(param.getWeakPasswordCheck())
-        && !StringUtils.equals(
-            PASSWORD_POLICY_DEFAULT_SETTINGS.get(PASSWORD_POLICY_WEAK_PASSWORD_CHECK),
-            param.getWeakPasswordCheck().toString().toLowerCase())) {
+    if (ObjectUtils.isNotEmpty(param.getWeakPasswordCheck())) {
       list.add(
           new SettingEntity()
               .setName(PASSWORD_POLICY_WEAK_PASSWORD_CHECK)
               .setValue(String.valueOf(param.getWeakPasswordCheck())));
     }
 
-    if (ObjectUtils.isNotEmpty(param.getIncludeAccountCheck())
-        && !StringUtils.equals(
-            PASSWORD_POLICY_DEFAULT_SETTINGS.get(PASSWORD_POLICY_ACCOUNT_CHECK),
-            param.getIncludeAccountCheck().toString().toLowerCase())) {
+    if (ObjectUtils.isNotEmpty(param.getIncludeAccountCheck())) {
       list.add(
           new SettingEntity()
               .setName(PASSWORD_POLICY_ACCOUNT_CHECK)
               .setValue(String.valueOf(param.getIncludeAccountCheck())));
     }
 
-    if (ObjectUtils.isNotEmpty(param.getNotSameChars())
-        && !StringUtils.equals(
-            PASSWORD_POLICY_DEFAULT_SETTINGS.get(PASSWORD_POLICY_NOT_SAME_CHARS),
-            param.getNotSameChars().toString())) {
+    if (ObjectUtils.isNotEmpty(param.getNotSameChars())) {
       list.add(
           new SettingEntity()
               .setName(PASSWORD_POLICY_NOT_SAME_CHARS)
               .setValue(String.valueOf(param.getNotSameChars())));
     }
 
-    if (ObjectUtils.isNotEmpty(param.getHistoryPasswordCheck())
-        && !StringUtils.equals(
-            PASSWORD_POLICY_DEFAULT_SETTINGS.get(PASSWORD_POLICY_HISTORY_PASSWORD_CHECK),
-            param.getHistoryPasswordCheck().toString())) {
+    if (ObjectUtils.isNotEmpty(param.getHistoryPasswordCheck())) {
       list.add(
           new SettingEntity()
               .setName(PASSWORD_POLICY_HISTORY_PASSWORD_CHECK)
               .setValue(String.valueOf(param.getHistoryPasswordCheck())));
     }
 
-    if (ObjectUtils.isNotEmpty(param.getHistoryPasswordCheckCount())
-        && !StringUtils.equals(
-            PASSWORD_POLICY_DEFAULT_SETTINGS.get(PASSWORD_POLICY_HISTORY_PASSWORD_CHECK_COUNT),
-            param.getHistoryPasswordCheckCount().toString())) {
+    if (ObjectUtils.isNotEmpty(param.getHistoryPasswordCheckCount())) {
       list.add(
           new SettingEntity()
               .setName(PASSWORD_POLICY_HISTORY_PASSWORD_CHECK_COUNT)
               .setValue(String.valueOf(param.getHistoryPasswordCheckCount())));
     }
 
-    if (ObjectUtils.isNotEmpty(param.getIllegalSequenceCheck())
-        && !StringUtils.equals(
-            PASSWORD_POLICY_DEFAULT_SETTINGS.get(PASSWORD_POLICY_ILLEGAL_SEQUENCE_CHECK),
-            param.getIllegalSequenceCheck().toString())) {
+    if (ObjectUtils.isNotEmpty(param.getIllegalSequenceCheck())) {
       list.add(
           new SettingEntity()
               .setName(PASSWORD_POLICY_ILLEGAL_SEQUENCE_CHECK)
               .setValue(String.valueOf(param.getIllegalSequenceCheck())));
     }
 
-    if (ObjectUtils.isNotEmpty(param.getPasswordValidDays())
-        && !StringUtils.equals(
-            PASSWORD_POLICY_DEFAULT_SETTINGS.get(PASSWORD_POLICY_VALID_DAYS),
-            param.getPasswordValidDays().toString())) {
+    if (ObjectUtils.isNotEmpty(param.getPasswordValidDays())) {
       list.add(
           new SettingEntity()
               .setName(PASSWORD_POLICY_VALID_DAYS)
               .setValue(String.valueOf(param.getPasswordValidDays())));
     }
 
-    if (ObjectUtils.isNotEmpty(param.getPasswordValidWarnBeforeDays())
-        && !StringUtils.equals(
-            PASSWORD_POLICY_DEFAULT_SETTINGS.get(PASSWORD_POLICY_VALID_WARN_BEFORE_DAYS),
-            param.getPasswordValidWarnBeforeDays().toString())) {
+    if (ObjectUtils.isNotEmpty(param.getPasswordValidWarnBeforeDays())) {
       list.add(
           new SettingEntity()
               .setName(PASSWORD_POLICY_VALID_WARN_BEFORE_DAYS)
               .setValue(String.valueOf(param.getPasswordValidWarnBeforeDays())));
     }
 
-    if (StringUtils.isNotBlank(param.getCustomWeakPassword())) {
+    if (param.getCustomWeakPassword() != null) {
       Set<String> customWeakPasswords =
-          new HashSet<>(Arrays.stream(param.getCustomWeakPassword().split("\n")).toList());
+          new LinkedHashSet<>(
+              Arrays.stream(param.getCustomWeakPassword().split("\n"))
+                  .map(String::trim)
+                  .filter(StringUtils::isNotBlank)
+                  .toList());
       list.add(
           new SettingEntity()
               .setName(PASSWORD_POLICY_CUSTOM_WEAK_PASSWORD)

@@ -5,10 +5,12 @@ import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.when;
 
 import cn.tolim.brainid.communal.entity.account.UserEntity;
+import cn.tolim.brainid.communal.entity.account.UserDetailEntity;
 import cn.tolim.brainid.communal.entity.account.po.UserPO;
 import cn.tolim.brainid.communal.enums.UserStatus;
 import cn.tolim.brainid.mgt.pojo.result.account.UserListResult;
 import cn.tolim.brainid.mgt.pojo.save.account.UserCreateParam;
+import cn.tolim.brainid.mgt.pojo.update.account.UserUpdateParam;
 import cn.tolim.brainid.support.context.ApplicationContextHelp;
 import cn.tolim.brainid.support.security.userdetails.UserType;
 import org.junit.jupiter.api.BeforeEach;
@@ -58,5 +60,19 @@ class UserConverterTest {
     UserListResult result = converter.userPoConvertToUserListResult(po);
 
     assertThat(result.getUserType()).isEqualTo(UserType.ADMIN.getType());
+  }
+
+  @Test
+  void mapsIdCardAndAddressOnUserUpdate() {
+    UserUpdateParam param = new UserUpdateParam();
+    param.setId("user-1");
+    param.setIdCard("370000199001011234");
+    param.setAddress("Jinan");
+
+    UserDetailEntity detail = converter.userUpdateParamConvertToUserDetailsEntity(param);
+
+    assertThat(detail.getUserId()).isEqualTo("user-1");
+    assertThat(detail.getIdCard()).isEqualTo("370000199001011234");
+    assertThat(detail.getAddress()).isEqualTo("Jinan");
   }
 }

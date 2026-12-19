@@ -4,6 +4,7 @@ import cn.tolim.brainid.application.core.AbstractApplicationService;
 import cn.tolim.brainid.application.form.model.FormProtocolConfig;
 import cn.tolim.brainid.communal.entity.app.AppFormConfigEntity;
 import cn.tolim.brainid.communal.entity.app.po.AppFormConfigPO;
+import cn.tolim.brainid.communal.repository.app.AppAccessPolicyRepository;
 import cn.tolim.brainid.communal.repository.app.AppAccountRepository;
 import cn.tolim.brainid.communal.repository.app.AppFormConfigRepository;
 import cn.tolim.brainid.communal.repository.app.AppGroupAssociationRepository;
@@ -20,6 +21,8 @@ public abstract class AbstractFormApplicationService extends AbstractApplication
     appRepository.deleteById(appId);
 
     appAccountRepository.deleteAllByAppId(appId);
+
+    appAccessPolicyRepository.deleteAllByAppId(appId);
 
     appFormConfigRepository.deleteByAppId(appId);
   }
@@ -56,12 +59,16 @@ public abstract class AbstractFormApplicationService extends AbstractApplication
 
   protected final AppFormConfigRepository appFormConfigRepository;
 
+  protected final AppAccessPolicyRepository appAccessPolicyRepository;
+
   protected AbstractFormApplicationService(
       AppRepository appRepository,
       AppGroupAssociationRepository appGroupAssociationRepository,
       AppAccountRepository appAccountRepository,
-      AppFormConfigRepository appFormConfigRepository) {
+      AppFormConfigRepository appFormConfigRepository,
+      AppAccessPolicyRepository appAccessPolicyRepository) {
     super(appAccountRepository, appGroupAssociationRepository, appRepository);
     this.appFormConfigRepository = appFormConfigRepository;
+    this.appAccessPolicyRepository = appAccessPolicyRepository;
   }
 }

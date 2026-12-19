@@ -18,6 +18,7 @@ import cn.tolim.brainid.support.lock.Lock;
 import cn.tolim.brainid.support.trace.Trace;
 import com.google.common.collect.Maps;
 import java.time.*;
+import java.time.temporal.ChronoUnit;
 import java.util.HashMap;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -46,6 +47,9 @@ public class PasswordExpireWarnTask implements PasswordExpireTask {
         userRepository.findAll(Example.of(new UserEntity().setStatus(UserStatus.ENABLED)));
 
     for (UserEntity user : list) {
+      if (user.getLastUpdatePasswordTime() == null) {
+        continue;
+      }
 
       LocalDate expiredDate =
           user.getLastUpdatePasswordTime()
@@ -60,7 +64,7 @@ public class PasswordExpireWarnTask implements PasswordExpireTask {
               Messages.get("log.core.task.password_expire_warn.email", user.getUsername()));
           HashMap<String, Object> map = Maps.newHashMap();
 
-          map.put(EXPIRE_DAYS, Duration.between(LocalDate.now(), expiredDate).toDays());
+          map.put(EXPIRE_DAYS, ChronoUnit.DAYS.between(LocalDate.now(), expiredDate));
           mailMsgEventPublish.publish(MailType.PASSWORD_SOON_EXPIRED_REMIND, user.getEmail(), map);
         }
 
@@ -70,7 +74,8 @@ public class PasswordExpireWarnTask implements PasswordExpireTask {
           LinkedHashMap<String, String> map = Maps.newLinkedHashMap();
 
           map.put(
-              EXPIRE_DAYS, String.valueOf(Duration.between(LocalDate.now(), expiredDate).toDays()));
+              EXPIRE_DAYS,
+              String.valueOf(ChronoUnit.DAYS.between(LocalDate.now(), expiredDate)));
           smsMsgEventPublish.publish(SmsType.PASSWORD_SOON_EXPIRED_REMIND, user.getPhone(), map);
         }
       }

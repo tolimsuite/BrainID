@@ -57,8 +57,7 @@ public class AppAccountServiceImpl implements AppAccountService {
   public Boolean createAppAccount(AppAccountCreateParam param) {
     List<AppAccountEntity> appAccounts =
         appAccountRepository.findByAppIdAndUserId(
-            param.getAppId(),
-            cn.tolim.brainid.support.security.util.SecurityUtils.getCurrentUserId());
+            param.getAppId(), param.getUserId());
     if (!CollectionUtils.isEmpty(appAccounts)) {
       if (appAccounts.stream()
           .anyMatch(appAccount -> appAccount.getAccount().equals(param.getAccount()))) {

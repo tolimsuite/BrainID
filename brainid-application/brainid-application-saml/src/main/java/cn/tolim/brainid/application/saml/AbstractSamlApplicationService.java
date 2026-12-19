@@ -25,6 +25,7 @@ public abstract class AbstractSamlApplicationService extends AbstractCertApplica
   public void delete(String appId) {
     appRepository.deleteById(appId);
     appAccountRepository.deleteAllByAppId(appId);
+    appAccessPolicyRepository.deleteAllByAppId(appId);
     appSamlConfigRepository.deleteByAppId(appId);
     appCertRepository.deleteByAppId(appId);
   }

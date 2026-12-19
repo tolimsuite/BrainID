@@ -14,7 +14,6 @@ import cn.tolim.brainid.support.lock.Lock;
 import cn.tolim.brainid.support.trace.Trace;
 import com.google.common.collect.Lists;
 import java.time.LocalDateTime;
-import java.util.Iterator;
 import java.util.List;
 import java.util.Objects;
 import lombok.RequiredArgsConstructor;
@@ -37,19 +36,17 @@ public class PasswordExpireLockTask implements PasswordExpireTask {
     List<UserEntity> list =
         userRepository.findAllByStatusIn(
             Lists.newArrayList(UserStatus.PASSWORD_EXPIRED_LOCKED, UserStatus.EXPIRED_LOCKED));
-    Iterator<UserEntity> iterator = list.iterator();
-    while (!list.isEmpty()) {
-      UserEntity user = iterator.next();
-
-      int expireDays = getExpireDays();
-      if (user.getLastUpdatePasswordTime().plusDays(expireDays).isBefore(LocalDateTime.now())) {
-        user.setStatus(UserStatus.PASSWORD_EXPIRED_LOCKED);
-        userRepository.save(user);
-        logger.info(
-            Messages.get("log.core.task.password_expire_lock.locked", user.getUsername()));
-        iterator.remove();
+    int expireDays = getExpireDays();
+    for (UserEntity user : list) {
+      if (user.getLastUpdatePasswordTime() == null
+          || !user.getLastUpdatePasswordTime().plusDays(expireDays).isBefore(LocalDateTime.now())
+          || UserStatus.PASSWORD_EXPIRED_LOCKED.equals(user.getStatus())) {
+        continue;
       }
-      iterator = list.iterator();
+      user.setStatus(UserStatus.PASSWORD_EXPIRED_LOCKED);
+      userRepository.save(user);
+      logger.info(
+          Messages.get("log.core.task.password_expire_lock.locked", user.getUsername()));
     }
     logger.info(Messages.get("log.core.task.password_expire_lock.finished"));
   }

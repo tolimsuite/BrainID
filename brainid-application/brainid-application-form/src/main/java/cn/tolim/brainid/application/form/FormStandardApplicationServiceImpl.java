@@ -14,6 +14,7 @@ import cn.tolim.brainid.communal.enums.app.AppType;
 import cn.tolim.brainid.communal.enums.app.AuthorizationType;
 import cn.tolim.brainid.communal.enums.app.FormSubmitType;
 import cn.tolim.brainid.communal.repository.app.AppAccountRepository;
+import cn.tolim.brainid.communal.repository.app.AppAccessPolicyRepository;
 import cn.tolim.brainid.communal.repository.app.AppFormConfigRepository;
 import cn.tolim.brainid.communal.repository.app.AppGroupAssociationRepository;
 import cn.tolim.brainid.communal.repository.app.AppRepository;
@@ -132,12 +133,14 @@ public class FormStandardApplicationServiceImpl extends AbstractFormApplicationS
       AppGroupAssociationRepository appGroupAssociationRepository,
       AppFormConfigRepository appFormConfigRepository,
       AppRepository appRepository,
-      AppFormConfigConverter appFormConfigConverter) {
+      AppFormConfigConverter appFormConfigConverter,
+      AppAccessPolicyRepository appAccessPolicyRepository) {
     super(
         appRepository,
         appGroupAssociationRepository,
         appAccountRepository,
-        appFormConfigRepository);
+        appFormConfigRepository,
+        appAccessPolicyRepository);
     this.appFormConfigConverter = appFormConfigConverter;
   }
 }

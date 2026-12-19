@@ -4,6 +4,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.Mockito.mock;
 
 import cn.tolim.brainid.application.form.converter.AppFormConfigConverter;
+import cn.tolim.brainid.communal.repository.app.AppAccessPolicyRepository;
 import cn.tolim.brainid.communal.repository.app.AppAccountRepository;
 import cn.tolim.brainid.communal.repository.app.AppFormConfigRepository;
 import cn.tolim.brainid.communal.repository.app.AppGroupAssociationRepository;
@@ -23,7 +24,8 @@ class FormDescriptionLocalizationTest {
             mock(AppGroupAssociationRepository.class),
             mock(AppFormConfigRepository.class),
             mock(AppRepository.class),
-            mock(AppFormConfigConverter.class));
+            mock(AppFormConfigConverter.class),
+            mock(AppAccessPolicyRepository.class));
     LocaleContextHolder.setLocale(Locale.ENGLISH);
     assertThat(service.getDescription()).contains("Form fill");
     LocaleContextHolder.setLocale(Locale.SIMPLIFIED_CHINESE);

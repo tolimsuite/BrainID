@@ -4,6 +4,7 @@ import cn.tolim.brainid.application.cas.model.CasProtocolConfig;
 import cn.tolim.brainid.application.core.AbstractApplicationService;
 import cn.tolim.brainid.application.core.exception.AppNotExistException;
 import cn.tolim.brainid.communal.entity.app.po.AppCasConfigPO;
+import cn.tolim.brainid.communal.repository.app.AppAccessPolicyRepository;
 import cn.tolim.brainid.communal.repository.app.AppAccountRepository;
 import cn.tolim.brainid.communal.repository.app.AppCasConfigRepository;
 import cn.tolim.brainid.communal.repository.app.AppGroupAssociationRepository;
@@ -15,10 +16,13 @@ public abstract class AbstractCasApplicationService extends AbstractApplicationS
 
   protected final AppCasConfigRepository appCasConfigRepository;
 
+  protected final AppAccessPolicyRepository appAccessPolicyRepository;
+
   @Override
   public void delete(String appId) {
     appRepository.deleteById(appId);
     appAccountRepository.deleteAllByAppId(appId);
+    appAccessPolicyRepository.deleteAllByAppId(appId);
     appCasConfigRepository.deleteByAppId(appId);
   }
 
@@ -46,8 +50,10 @@ public abstract class AbstractCasApplicationService extends AbstractApplicationS
       AppCasConfigRepository appCasConfigRepository,
       AppAccountRepository appAccountRepository,
       AppGroupAssociationRepository appGroupAssociationRepository,
-      AppRepository appRepository) {
+      AppRepository appRepository,
+      AppAccessPolicyRepository appAccessPolicyRepository) {
     super(appAccountRepository, appGroupAssociationRepository, appRepository);
     this.appCasConfigRepository = appCasConfigRepository;
+    this.appAccessPolicyRepository = appAccessPolicyRepository;
   }
 }
