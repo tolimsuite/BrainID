@@ -47,9 +47,13 @@ These instructions apply to the entire repository.
   throttling. The defaults are 20 login attempts, 5 OTP sends, and 30 OTP verifications per
   minute; tune them with `brainid.security.rate-limit-login`, `rate-limit-otp-send`, and
   `rate-limit-otp-verify` (environment variables `BRAINID_SECURITY_RATELIMITLOGIN`,
-  `BRAINID_SECURITY_RATELIMITOTPSEND`, `BRAINID_SECURITY_RATELIMITOTPVERIFY`). Scheduled
-  maintenance tasks guard cross-instance execution with the Redis `@Lock` aspect, whose key is
-  derived from the method signature and the argument values.
+  `BRAINID_SECURITY_RATELIMITOTPSEND`, `BRAINID_SECURITY_RATELIMITOTPVERIFY`). The client IP
+  comes from `X-Forwarded-For` parsed right to left through trusted proxies
+  (`brainid.server.trusted-proxy-cidrs`, environment
+  `BRAINID_SERVER_TRUSTEDPROXYCIDRS`); loopback is trusted by default and deployments behind
+  an external TLS proxy must list the proxy address ranges. Scheduled maintenance tasks guard
+  cross-instance execution with the Redis `@Lock` aspect, whose key is derived from the
+  method signature and the argument values.
 
 ## Build and Verification
 

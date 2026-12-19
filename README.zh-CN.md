@@ -135,7 +135,9 @@ HTTPS；上游代理使用默认 `443` 端口发布 HTTPS 时，把它设为 `44
 `SPRING_ELASTICSEARCH_PASSWORD`、`BRAINID_AUTH_CLIENTS_PORTAL_SECRET`、
 `BRAINID_AUTH_CLIENTS_MGT_SECRET`、`BRAINID_AUTH_PORTAL_CLIENT_SECRET` 与
 `BRAINID_AUTH_MGT_CLIENT_SECRET`。这七个凭据都曾出现在仓库历史中；从本版本部署前必须全部
-轮换。
+轮换。此外，1Panel 位于外部 TLS 反向代理之后，必须把实际连接容器的代理网段（如
+`172.18.0.0/16`）填入 `BRAINID_SERVER_TRUSTEDPROXYCIDRS`；compose 会在该变量为空时拒绝启动，
+否则应用只能解析到代理 IP，按 IP 的登录/OTP 限流会被共享。
 
 | 服务 | 地址 |
 | --- | --- |
@@ -223,14 +225,22 @@ npm run dev -w @brainid/mgt      # http://localhost:4300
 | `BRAINID_AUTH_PORTAL_CLIENT_SECRET` / `BRAINID_AUTH_MGT_CLIENT_SECRET` | 必填 | 客户端使用的同一密钥 |
 | `BRAINID_HTTP_ONLY` | `true` | 仅提供 HTTP；用于外部 TLS 终止场景 |
 | `BRAINID_HTTPS_PUBLIC_PORT` | `8443` | 宿主机 TLS 端口，以及推导 HTTPS 地址与重定向时使用的端口 |
+| `BRAINID_SERVER_TRUSTEDPROXYCIDRS` | 空 | 额外可信反向代理 CIDR（逗号分隔）；仅当请求来源属于本机回环或该列表时才按 `X-Forwarded-For` 从右向左解析客户端 IP。1Panel 等外层 TLS 代理部署需填写代理网段 |
 | `AUTH_JAVA_OPTS` / `MGT_JAVA_OPTS` / `PORTAL_JAVA_OPTS` / `OPENAPI_JAVA_OPTS` | 空 | 各进程的 JVM 参数 |
 | `TZ` | `Asia/Shanghai` | 容器时区 |
 
 </details>
 
 各进程会由域名与 TLS 模式推导自己的公网地址；对外地址与域名不一致时，通过
-`BRAINID_SERVER_[AUTH|MGT|PORTAL|OPENAPI]PUBLICBASEURL` 覆盖。敏感信息只放在环境变量或密钥
-管理服务中，禁止提交到仓库。
+`BRAINID_SERVER_[AUTH|MGT|PORTAL|OPENAPI]PUBLICBASEURL` 覆盖。部署在外部 TLS 反向代理（如
+1Panel）之后时，把实际连接容器的代理地址网段填入 `BRAINID_SERVER_TRUSTEDPROXYCIDRS`；应用会从
+`X-Forwarded-For` 右侧跳过可信代理并取真实客户端 IP，用于登录限流、审计归属地与安全日志。
+敏感信息只放在环境变量或密钥管理服务中，禁止提交到仓库。
+
+Open API 访问令牌按应用授权：管理员在「应用 → 应用配置」中为应用选择允许的 Scope（用户、组织、
+应用账号的读写）以及可管理的组织范围（含其子组织）；未配置权限的应用调用 Open API 会被拒绝，
+已有应用升级后需要在控制台重新配置。邮件和短信投递失败会进入 30 秒延迟重试队列，最多重试 3 次，
+仍失败则保留在死信队列并记录错误日志；会话撤销消息使用同样的重试上限。
 
 ## 构建与测试
 

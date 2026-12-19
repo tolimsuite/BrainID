@@ -151,7 +151,11 @@ must define `SPRING_DATASOURCE_PASSWORD`, `SPRING_DATA_REDIS_PASSWORD`,
 `BRAINID_AUTH_CLIENTS_MGT_SECRET`, `BRAINID_AUTH_PORTAL_CLIENT_SECRET`, and
 `BRAINID_AUTH_MGT_CLIENT_SECRET`. The original seven credentials appeared in earlier repository
 revisions; rotate every one of them before deploying from this revision, and replace the new
-RabbitMQ credentials as well. The private
+RabbitMQ credentials as well. The 1Panel deployment sits behind an external TLS reverse proxy,
+so `BRAINID_SERVER_TRUSTEDPROXYCIDRS` is required and must contain the proxy address ranges
+that actually connect to the container (for example `172.18.0.0/16`); compose refuses to
+start when it is empty. Without it the application resolves the proxy IP for every client
+and shares the per-IP login/OTP rate limits. The private
 deployment expects the RabbitMQ service on `1panel-network` at `rabbitmq-brainid` by default;
 override `SPRING_RABBITMQ_HOST` when it has another container name.
 
@@ -160,9 +164,10 @@ override `SPRING_RABBITMQ_HOST` when it has another container name.
 All four processes use RabbitMQ through the `brainid-rabbitmq` module. Configuration refresh
 requests are broadcast to every instance, auth-session destruction publishes a session
 revocation event so client applications can discard their local sessions, and mail and SMS
-deliveries are consumed from durable work queues with a 10-minute message TTL and dead-letter
-queues. OIDC back-channel logout is still used for OIDC clients. The broker is required at
-runtime and is checked by each application's readiness probe.
+deliveries are consumed from durable work queues with a 10-minute message TTL, retry queues and
+dead-letter queues; failed deliveries and session revocations are retried up to three times
+30 seconds apart. OIDC back-channel logout is still used for OIDC clients. The broker is
+required at runtime and is checked by each application's readiness probe.
 
 | Service | Address |
 | --- | --- |
@@ -256,6 +261,7 @@ variables:
 | `BRAINID_AUTH_PORTAL_CLIENT_SECRET` / `BRAINID_AUTH_MGT_CLIENT_SECRET` | required | The same secrets on the clients |
 | `BRAINID_HTTP_ONLY` | `true` | Serve HTTP only; use behind an external TLS terminator |
 | `BRAINID_HTTPS_PUBLIC_PORT` | `8443` | Host TLS port and the port used in derived HTTPS URLs and redirects |
+| `BRAINID_SERVER_TRUSTEDPROXYCIDRS` | empty | Extra trusted reverse-proxy CIDRs (comma separated). The rightmost `X-Forwarded-For` entry outside loopback and these ranges is the client IP; set the proxy ranges when running behind an external TLS proxy such as 1Panel |
 | `AUTH_JAVA_OPTS` / `MGT_JAVA_OPTS` / `PORTAL_JAVA_OPTS` / `OPENAPI_JAVA_OPTS` | empty | JVM options per process |
 | `TZ` | `Asia/Shanghai` | Container time zone |
 
@@ -263,8 +269,20 @@ variables:
 
 Each process derives its public base URL from its domain and TLS mode; override
 `BRAINID_SERVER_[AUTH|MGT|PORTAL|OPENAPI]PUBLICBASEURL` when the external URL differs from the
-domain. Sensitive values belong in environment variables or a secret manager, never in the
+domain. Behind an external TLS reverse proxy (such as 1Panel), set
+`BRAINID_SERVER_TRUSTEDPROXYCIDRS` to the proxy address ranges that connect to the container;
+the applications walk `X-Forwarded-For` from the right, skip trusted proxies, and use the
+resolved client IP for authentication rate limits, audit geolocation and security logs.
+Sensitive values belong in environment variables or a secret manager, never in the
 repository.
+
+Open API access tokens are authorized per application: administrators select the allowed scopes
+(read/write for users, organizations and app accounts) and the manageable organization subtree
+(including its descendants) in Application → Application Configuration. Applications without
+configured permissions are denied Open API access, and existing applications must be
+reconfigured after upgrading. Failed mail and SMS deliveries enter a 30-second retry queue and
+are retried up to three times before remaining in the dead-letter queue with an error log;
+session revocation messages use the same retry limit.
 
 ## Build and test
 
