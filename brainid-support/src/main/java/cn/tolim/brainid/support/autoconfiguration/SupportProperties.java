@@ -1,5 +1,7 @@
 package cn.tolim.brainid.support.autoconfiguration;
 
+import java.util.ArrayList;
+import java.util.List;
 import lombok.Data;
 import org.springframework.boot.context.properties.ConfigurationProperties;
 import org.springframework.boot.context.properties.NestedConfigurationProperty;
@@ -20,6 +22,7 @@ public class SupportProperties {
     private String mgtPublicBaseUrl = "";
     private String portalPublicBaseUrl = "";
     private String openApiPublicBaseUrl = "";
+    private List<String> trustedProxyCidrs = new ArrayList<>();
   }
 
   @Data

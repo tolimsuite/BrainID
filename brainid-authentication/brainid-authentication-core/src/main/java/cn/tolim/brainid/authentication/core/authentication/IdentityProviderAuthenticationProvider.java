@@ -90,6 +90,8 @@ public class IdentityProviderAuthenticationProvider implements AuthenticationPro
                 "AbstractUserDetailsAuthenticationProvider.badCredentials", "Bad credentials"));
       }
 
+      AccountStatusChecker.check(userDetails);
+
       Boolean isExistBind =
           identityProviderAuthenticationService.checkIdpUserIsExistBind(
               identityProviderUserDetails.getOpenId(), identityProviderUserDetails.getProviderId());

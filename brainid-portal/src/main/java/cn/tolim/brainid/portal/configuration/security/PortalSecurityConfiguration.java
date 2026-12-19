@@ -142,8 +142,10 @@ public class PortalSecurityConfiguration extends AbstractSecurityConfiguration
 
   @Bean
   public WebAuthenticationDetailsSource authenticationDetailsSource(
-      GeoLocationParser geoLocationParser, UserAgentParser userAgentParser) {
-    return new WebAuthenticationDetailsSource(geoLocationParser, userAgentParser);
+      GeoLocationParser geoLocationParser,
+      UserAgentParser userAgentParser,
+      cn.tolim.brainid.support.security.web.ClientIpResolver clientIpResolver) {
+    return new WebAuthenticationDetailsSource(geoLocationParser, userAgentParser, clientIpResolver);
   }
 
   private ClassLoader loader;

@@ -7,6 +7,7 @@ import static cn.tolim.brainid.support.util.PhoneUtils.isPhoneValidate;
 import cn.tolim.brainid.authentication.sms.constant.SmsOtpAuthenticationConstants;
 import cn.tolim.brainid.communal.entity.account.UserEntity;
 import cn.tolim.brainid.communal.enums.SmsType;
+import cn.tolim.brainid.communal.exception.OtpSendTooFrequentlyException;
 import cn.tolim.brainid.communal.repository.account.UserRepository;
 import cn.tolim.brainid.core.security.otp.OtpContextHelp;
 import cn.tolim.brainid.support.i18n.Messages;
@@ -21,6 +22,8 @@ import java.io.IOException;
 import java.util.Optional;
 import org.apache.commons.lang3.StringUtils;
 import org.jspecify.annotations.NonNull;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import org.springframework.http.HttpMethod;
 import org.springframework.http.HttpStatus;
 import org.springframework.security.web.servlet.util.matcher.PathPatternRequestMatcher;
@@ -28,6 +31,8 @@ import org.springframework.security.web.util.matcher.RequestMatcher;
 import org.springframework.web.filter.OncePerRequestFilter;
 
 public class SendSmsOtpFilter extends OncePerRequestFilter {
+
+  private static final Logger logger = LoggerFactory.getLogger(SendSmsOtpFilter.class);
 
   public static final String LOGIN_SMS_SEND = LOGIN_PATH + "/sms/send";
 
@@ -67,7 +72,11 @@ public class SendSmsOtpFilter extends OncePerRequestFilter {
     }
     Optional<UserEntity> user = userRepository.findByPhone(PhoneUtils.getPhoneNumber(recipient));
     if (user.isPresent()) {
-      otpContextHelp.sendOtp(recipient, SmsType.LOGIN.getCode(), SMS);
+      try {
+        otpContextHelp.sendOtp(recipient, SmsType.LOGIN.getCode(), SMS);
+      } catch (OtpSendTooFrequentlyException e) {
+        logger.debug(Messages.get("error.core.otp.send_too_frequently"));
+      }
     }
     HttpResponseUtils.flushResponseJson(response, HttpStatus.OK.value(), ApiRestResult.ok());
   }

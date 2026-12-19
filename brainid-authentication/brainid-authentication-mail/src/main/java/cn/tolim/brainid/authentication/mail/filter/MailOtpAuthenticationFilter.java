@@ -4,6 +4,7 @@ import static cn.tolim.brainid.authentication.mail.constant.MailOtpAuthenticatio
 import static cn.tolim.brainid.support.exception.enums.ExceptionStatus.EX000102;
 
 import cn.tolim.brainid.authentication.core.IdentityProviderType;
+import cn.tolim.brainid.authentication.core.authentication.AccountStatusChecker;
 import cn.tolim.brainid.authentication.core.authentication.OtpAuthentication;
 import cn.tolim.brainid.authentication.mail.constant.MailOtpAuthenticationConstants;
 import cn.tolim.brainid.authentication.mail.exception.CaptchaNotExistException;
@@ -67,6 +68,7 @@ public class MailOtpAuthenticationFilter extends AbstractAuthenticationProcessin
         throw new CaptchaNotExistException();
       }
       UserDetails userDetails = userDetailsService.loadUserByUsername(recipient);
+      AccountStatusChecker.check(userDetails);
       IdentityProviderType type = checkOtp(recipient, code);
       OtpAuthentication authentication =
           new OtpAuthentication(userDetails, recipient, type.value(), userDetails.getAuthorities());

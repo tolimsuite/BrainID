@@ -17,10 +17,10 @@ import cn.tolim.brainid.communal.enums.MailType;
 import cn.tolim.brainid.communal.enums.MessageNoticeChannel;
 import cn.tolim.brainid.communal.enums.SmsType;
 import cn.tolim.brainid.communal.exception.OtpSendException;
+import cn.tolim.brainid.communal.exception.OtpSendTooFrequentlyException;
 import cn.tolim.brainid.core.context.ContextService;
 import cn.tolim.brainid.core.message.mail.MailMsgEventPublish;
 import cn.tolim.brainid.core.message.sms.SmsMsgEventPublish;
-import cn.tolim.brainid.support.exception.BrainIdException;
 import java.time.Duration;
 import java.time.Instant;
 import org.junit.jupiter.api.BeforeEach;
@@ -157,7 +157,7 @@ class OtpContextHelpTest {
             () ->
                 otpContextHelp.sendOtp(
                     "user@example.com", MailType.LOGIN.getCode(), MessageNoticeChannel.MAIL))
-        .isInstanceOf(BrainIdException.class);
+        .isInstanceOf(OtpSendTooFrequentlyException.class);
 
     verify(mailMsgEventPublish, never())
         .publishVerifyCode(anyString(), any(MailType.class), anyString());

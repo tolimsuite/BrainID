@@ -6,8 +6,10 @@ import static cn.tolim.brainid.support.security.constant.SecurityConstants.LOGIN
 import cn.tolim.brainid.authentication.mail.constant.MailOtpAuthenticationConstants;
 import cn.tolim.brainid.communal.entity.account.UserEntity;
 import cn.tolim.brainid.communal.enums.MailType;
+import cn.tolim.brainid.communal.exception.OtpSendTooFrequentlyException;
 import cn.tolim.brainid.communal.repository.account.UserRepository;
 import cn.tolim.brainid.core.security.otp.OtpContextHelp;
+import cn.tolim.brainid.support.i18n.Messages;
 import cn.tolim.brainid.support.result.ApiRestResult;
 import cn.tolim.brainid.support.util.HttpResponseUtils;
 import jakarta.servlet.FilterChain;
@@ -18,6 +20,8 @@ import java.io.IOException;
 import java.util.Optional;
 import org.apache.commons.lang3.StringUtils;
 import org.jspecify.annotations.NonNull;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import org.springframework.http.HttpMethod;
 import org.springframework.http.HttpStatus;
 import org.springframework.security.web.servlet.util.matcher.PathPatternRequestMatcher;
@@ -25,6 +29,8 @@ import org.springframework.security.web.util.matcher.RequestMatcher;
 import org.springframework.web.filter.OncePerRequestFilter;
 
 public class SendMailOtpFilter extends OncePerRequestFilter {
+
+  private static final Logger logger = LoggerFactory.getLogger(SendMailOtpFilter.class);
 
   public static final String LOGIN_MAIL_SEND = LOGIN_PATH + "/mail/send";
 
@@ -55,7 +61,11 @@ public class SendMailOtpFilter extends OncePerRequestFilter {
   public boolean sendOtp(String recipient) {
     Optional<UserEntity> user = userRepository.findByEmail(recipient);
     if (user.isPresent()) {
-      otpContextHelp.sendOtp(recipient, MailType.LOGIN.getCode(), MAIL);
+      try {
+        otpContextHelp.sendOtp(recipient, MailType.LOGIN.getCode(), MAIL);
+      } catch (OtpSendTooFrequentlyException e) {
+        logger.debug(Messages.get("error.core.otp.send_too_frequently"));
+      }
       return true;
     }
     return false;

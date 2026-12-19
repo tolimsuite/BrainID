@@ -11,6 +11,7 @@ import cn.tolim.brainid.communal.entity.account.UserHistoryPasswordEntity;
 import cn.tolim.brainid.communal.enums.MailType;
 import cn.tolim.brainid.communal.enums.MessageNoticeChannel;
 import cn.tolim.brainid.communal.enums.SmsType;
+import cn.tolim.brainid.communal.exception.OtpSendTooFrequentlyException;
 import cn.tolim.brainid.communal.exception.UserNotFoundException;
 import cn.tolim.brainid.communal.repository.account.UserHistoryPasswordRepository;
 import cn.tolim.brainid.communal.repository.account.UserRepository;
@@ -60,7 +61,7 @@ public class PasswordResetService {
     if (isEmailValidate(recipient)) {
       Optional<UserEntity> byEmail = userRepository.findByEmail(recipient);
       if (byEmail.isPresent()) {
-        otpContextHelp.sendOtp(
+        sendOtpIgnoringThrottle(
             recipient, MailType.FORGET_PASSWORD.getCode(), MessageNoticeChannel.MAIL);
       } else {
         logger.info(Messages.get("log.portal.account.forget_password_unknown_email"));
@@ -70,12 +71,21 @@ public class PasswordResetService {
     Optional<UserEntity> byPhone =
         userRepository.findByPhone(PhoneUtils.getPhoneNumber(recipient));
     if (byPhone.isPresent()) {
-      otpContextHelp.sendOtp(
+      sendOtpIgnoringThrottle(
           recipient, SmsType.FORGET_PASSWORD.getCode(), MessageNoticeChannel.SMS);
     } else {
       logger.info(Messages.get("log.portal.account.forget_password_unknown_phone"));
     }
     return true;
+  }
+
+  private void sendOtpIgnoringThrottle(
+      String recipient, String type, MessageNoticeChannel channel) {
+    try {
+      otpContextHelp.sendOtp(recipient, type, channel);
+    } catch (OtpSendTooFrequentlyException e) {
+      logger.debug(Messages.get("error.core.otp.send_too_frequently"));
+    }
   }
 
   public Boolean prepareForgetPassword(String recipient, String code) {

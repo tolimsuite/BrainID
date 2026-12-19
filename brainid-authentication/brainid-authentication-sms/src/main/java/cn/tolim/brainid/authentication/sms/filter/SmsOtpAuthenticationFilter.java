@@ -4,6 +4,7 @@ import static cn.tolim.brainid.authentication.sms.constant.SmsOtpAuthenticationC
 import static cn.tolim.brainid.support.exception.enums.ExceptionStatus.EX000102;
 
 import cn.tolim.brainid.authentication.core.IdentityProviderType;
+import cn.tolim.brainid.authentication.core.authentication.AccountStatusChecker;
 import cn.tolim.brainid.authentication.core.authentication.OtpAuthentication;
 import cn.tolim.brainid.authentication.sms.constant.SmsOtpAuthenticationConstants;
 import cn.tolim.brainid.authentication.sms.exception.CaptchaNotExistException;
@@ -69,6 +70,7 @@ public class SmsOtpAuthenticationFilter extends AbstractAuthenticationProcessing
         throw new CaptchaNotExistException();
       }
       UserDetails userDetails = userDetailsService.loadUserByUsername(recipient);
+      AccountStatusChecker.check(userDetails);
       IdentityProviderType type = checkOtp(recipient, code);
       OtpAuthentication authentication =
           new OtpAuthentication(userDetails, recipient, type.value(), userDetails.getAuthorities());

@@ -19,6 +19,8 @@ import cn.tolim.brainid.communal.entity.account.UserHistoryPasswordEntity;
 import cn.tolim.brainid.communal.enums.MailType;
 import cn.tolim.brainid.communal.enums.MessageNoticeChannel;
 import cn.tolim.brainid.communal.enums.SmsType;
+import cn.tolim.brainid.communal.exception.OtpSendException;
+import cn.tolim.brainid.communal.exception.OtpSendTooFrequentlyException;
 import cn.tolim.brainid.communal.repository.account.UserHistoryPasswordRepository;
 import cn.tolim.brainid.communal.repository.account.UserRepository;
 import cn.tolim.brainid.core.security.otp.OtpContextHelp;
@@ -105,6 +107,48 @@ class PasswordResetServiceTest {
 
     assertThat(result).isTrue();
     verify(otpContextHelp, never()).sendOtp(anyString(), anyString(), any());
+  }
+
+  @Test
+  void returnsTheSameSuccessWhenEmailOtpSendIsThrottled() {
+    when(userRepository.findByEmail("user@example.com")).thenReturn(Optional.of(new UserEntity()));
+    when(userRepository.findByEmail("unknown@example.com")).thenReturn(Optional.empty());
+    doThrow(new OtpSendTooFrequentlyException("too frequent"))
+        .when(otpContextHelp)
+        .sendOtp(eq("user@example.com"), eq(MailType.FORGET_PASSWORD.getCode()), eq(MessageNoticeChannel.MAIL));
+
+    assertThat(passwordResetService.forgetPasswordCode("user@example.com")).isTrue();
+    assertThat(passwordResetService.forgetPasswordCode("user@example.com")).isTrue();
+    assertThat(passwordResetService.forgetPasswordCode("unknown@example.com")).isTrue();
+    assertThat(passwordResetService.forgetPasswordCode("unknown@example.com")).isTrue();
+  }
+
+  @Test
+  void returnsTheSameSuccessWhenPhoneOtpSendIsThrottled() {
+    when(userRepository.findByPhone("13800138000")).thenReturn(Optional.of(new UserEntity()));
+    when(userRepository.findByEmail("13800138000")).thenReturn(Optional.empty());
+    doThrow(new OtpSendTooFrequentlyException("too frequent"))
+        .when(otpContextHelp)
+        .sendOtp(
+            eq("13800138000"), eq(SmsType.FORGET_PASSWORD.getCode()), eq(MessageNoticeChannel.SMS));
+
+    assertThat(passwordResetService.forgetPasswordCode("13800138000")).isTrue();
+    assertThat(passwordResetService.forgetPasswordCode("13800138000")).isTrue();
+    assertThat(passwordResetService.forgetPasswordCode("13800139000")).isTrue();
+  }
+
+  @Test
+  void propagatesResetOtpSendFailuresOtherThanThrottling() {
+    when(userRepository.findByEmail("user@example.com")).thenReturn(Optional.of(new UserEntity()));
+    doThrow(new OtpSendException("smtp down"))
+        .when(otpContextHelp)
+        .sendOtp(
+            eq("user@example.com"),
+            eq(MailType.FORGET_PASSWORD.getCode()),
+            eq(MessageNoticeChannel.MAIL));
+
+    assertThatThrownBy(() -> passwordResetService.forgetPasswordCode("user@example.com"))
+        .isInstanceOf(OtpSendException.class);
   }
 
   @Test
