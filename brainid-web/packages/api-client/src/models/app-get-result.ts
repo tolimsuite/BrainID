@@ -56,6 +56,14 @@ export interface AppGetResult {
      */
     'name'?: string;
     /**
+     * Open API allowed organization IDs
+     */
+    'openApiOrganizationIds'?: Array<string>;
+    /**
+     * Open API scopes
+     */
+    'openApiScopes'?: Array<string>;
+    /**
      * Protocol
      */
     'protocol'?: AppGetResultProtocolEnum;

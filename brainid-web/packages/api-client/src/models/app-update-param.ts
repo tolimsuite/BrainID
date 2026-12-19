@@ -39,6 +39,14 @@ export interface AppUpdateParam {
      */
     'name'?: string;
     /**
+     * Open API allowed organization IDs
+     */
+    'openApiOrganizationIds'?: Array<string>;
+    /**
+     * Open API scopes
+     */
+    'openApiScopes'?: Array<string>;
+    /**
      * Remark
      */
     'remark'?: string;

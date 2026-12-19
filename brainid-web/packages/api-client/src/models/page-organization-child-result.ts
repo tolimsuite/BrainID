@@ -16,22 +16,17 @@
 // May contain unused imports in some cases
 // @ts-ignore
 import type { OrganizationChildResult } from './organization-child-result';
+// May contain unused imports in some cases
+// @ts-ignore
+import type { Pagination } from './pagination';
 
-export interface OpenApiResponseListOrganizationChildResult {
+/**
+ * Response result
+ */
+export interface PageOrganizationChildResult {
     /**
-     * Code
+     * Data items
      */
-    'code'?: string;
-    /**
-     * Code description
-     */
-    'msg'?: string;
-    /**
-     * Request ID
-     */
-    'requestId'?: string;
-    /**
-     * Response result
-     */
-    'result'?: Array<OrganizationChildResult>;
+    'list'?: Array<OrganizationChildResult>;
+    'pagination'?: Pagination;
 }
