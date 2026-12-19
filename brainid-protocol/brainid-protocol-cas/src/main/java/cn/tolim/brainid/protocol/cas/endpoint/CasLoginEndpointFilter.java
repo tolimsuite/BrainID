@@ -64,8 +64,7 @@ public final class CasLoginEndpointFilter extends OncePerRequestFilter {
     }
     Authentication authentication = SecurityContextHolder.getContext().getAuthentication();
     if (authentication == null || !(authentication.getPrincipal() instanceof UserDetails user)) {
-      response.sendError(
-          HttpStatus.UNAUTHORIZED.value(), Messages.get("error.protocol.cas.unauthorized"));
+      filterChain.doFilter(request, response);
       return;
     }
     String ticket = this.ticketService.issue(config, user, service);

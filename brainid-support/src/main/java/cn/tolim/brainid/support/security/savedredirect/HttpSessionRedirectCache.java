@@ -38,6 +38,7 @@ public class HttpSessionRedirectCache implements RedirectCache {
     redirect.setParameters(toArrayParameters(request.getParameterMap()));
     redirect.setMethod(request.getMethod());
     redirect.setAction(request.getRequestURI());
+    redirect.setRawQuery(request.getQueryString());
     request.getSession().setAttribute(BRAINID_SECURITY_SAVED_REDIRECT, redirect);
   }
 

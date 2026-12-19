@@ -27,6 +27,7 @@ import java.time.format.DateTimeFormatter;
 import java.util.Base64;
 import java.util.Date;
 import java.util.Map;
+import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 import java.util.zip.Inflater;
@@ -206,6 +207,118 @@ class SamlSpEndToEndTest {
     LogoutResponse logoutResponse = parseLogoutResponse(params.get("SAMLResponse"));
     assertThat(logoutResponse.getInResponseTo()).isEqualTo(logoutId);
     assertThat(SecurityContextHolder.getContext().getAuthentication()).isNull();
+  }
+
+  @Test
+  void identityProviderInitiatedRelayStateIsHtmlEscaped() throws Exception {
+    ApplicationContextHolder.setContext(context());
+    SamlSsoEndpointFilter filter =
+        new SamlSsoEndpointFilter(
+            request -> true,
+            new SamlAuthnRequestDecoder(),
+            new SamlRequestValidator(new InMemorySamlReplayCache()),
+            new SamlResponseGenerator(),
+            mock(AuditEventPublish.class));
+    MockHttpServletRequest request = new MockHttpServletRequest("GET", "/sso");
+    request.setParameter("RelayState", "\"><script>alert(document.domain)</script>");
+    SecurityContextHolder.getContext()
+        .setAuthentication(
+            UsernamePasswordAuthenticationToken.authenticated(
+                user(), null, AuthorityUtils.NO_AUTHORITIES));
+    MockHttpServletResponse response = new MockHttpServletResponse();
+
+    filter.doFilter(request, response, (req, res) -> {});
+
+    assertThat(response.getStatus()).isEqualTo(200);
+    String html = response.getContentAsString();
+    assertThat(html).doesNotContain("<script>alert(document.domain)</script>");
+    assertThat(html).contains("&lt;script&gt;alert(document.domain)&lt;/script&gt;");
+  }
+
+  @Test
+  void unauthenticatedRequestLeavesReplayCacheUntouchedAndRetryAfterLoginSucceeds()
+      throws Exception {
+    ApplicationContextHolder.setContext(context());
+    String requestId = "_req-login-retry";
+    String ssoUrl = SamlEndpointUrls.ssoUrl("app-code");
+    String xml =
+        "<saml2p:AuthnRequest xmlns:saml2p=\"urn:oasis:names:tc:SAML:2.0:protocol\""
+            + " xmlns:saml2=\"urn:oasis:names:tc:SAML:2.0:assertion\" ID=\""
+            + requestId
+            + "\" Version=\"2.0\" IssueInstant=\""
+            + DateTimeFormatter.ISO_INSTANT.format(Instant.now())
+            + "\" Destination=\""
+            + ssoUrl
+            + "\" AssertionConsumerServiceURL=\"https://sp.example.com/acs\">"
+            + "<saml2:Issuer>https://sp.example.com</saml2:Issuer></saml2p:AuthnRequest>";
+    String signedUrl =
+        SamlRedirectBinding.encodeSignedRedirect(
+            ssoUrl, "SAMLRequest", xml, "relay-login-retry", spSigningCredential());
+    SamlSsoEndpointFilter filter =
+        new SamlSsoEndpointFilter(
+            request -> true,
+            new SamlAuthnRequestDecoder(),
+            new SamlRequestValidator(new InMemorySamlReplayCache()),
+            new SamlResponseGenerator(),
+            mock(AuditEventPublish.class));
+
+    AtomicBoolean unauthenticatedChainInvoked = new AtomicBoolean();
+    MockHttpServletResponse unauthenticatedResponse = new MockHttpServletResponse();
+    filter.doFilter(
+        signedRequest(signedUrl, "/sso"),
+        unauthenticatedResponse,
+        (req, res) -> unauthenticatedChainInvoked.set(true));
+
+    assertThat(unauthenticatedChainInvoked).isTrue();
+    assertThat(unauthenticatedResponse.getStatus()).isEqualTo(200);
+    assertThat(unauthenticatedResponse.getContentAsString()).isEmpty();
+
+    SecurityContextHolder.getContext()
+        .setAuthentication(
+            UsernamePasswordAuthenticationToken.authenticated(
+                user(), null, AuthorityUtils.NO_AUTHORITIES));
+    MockHttpServletResponse authenticatedResponse = new MockHttpServletResponse();
+    filter.doFilter(signedRequest(signedUrl, "/sso"), authenticatedResponse, (req, res) -> {});
+
+    assertThat(authenticatedResponse.getStatus()).isEqualTo(200);
+    assertThat(hiddenInput(authenticatedResponse.getContentAsString(), "SAMLResponse"))
+        .isNotBlank();
+  }
+
+  @Test
+  void logoutRequestForAnotherUserDoesNotLogOutCurrentSession() throws Exception {
+    ApplicationContextHolder.setContext(context());
+    String sloUrl = SamlEndpointUrls.sloUrl("app-code");
+    String xml =
+        "<saml2p:LogoutRequest xmlns:saml2p=\"urn:oasis:names:tc:SAML:2.0:protocol\""
+            + " xmlns:saml2=\"urn:oasis:names:tc:SAML:2.0:assertion\" ID=\"_logout-other\""
+            + " Version=\"2.0\" IssueInstant=\""
+            + DateTimeFormatter.ISO_INSTANT.format(Instant.now())
+            + "\" Destination=\""
+            + sloUrl
+            + "\"><saml2:Issuer>https://sp.example.com</saml2:Issuer>"
+            + "<saml2:NameID>bob</saml2:NameID></saml2p:LogoutRequest>";
+    String signedUrl =
+        SamlRedirectBinding.encodeSignedRedirect(
+            sloUrl, "SAMLRequest", xml, null, spSigningCredential());
+    SamlSloEndpointFilter filter =
+        new SamlSloEndpointFilter(
+            request -> true,
+            new SamlLogoutMessageDecoder(new InMemorySamlReplayCache()),
+            new SamlLogoutMessageGenerator(),
+            mock(AuditEventPublish.class));
+    MockHttpServletRequest request = signedRequest(signedUrl, "/slo");
+    request.setSession(new MockHttpSession());
+    SecurityContextHolder.getContext()
+        .setAuthentication(
+            UsernamePasswordAuthenticationToken.authenticated(
+                user(), null, AuthorityUtils.NO_AUTHORITIES));
+    MockHttpServletResponse response = new MockHttpServletResponse();
+
+    filter.doFilter(request, response, (req, res) -> {});
+
+    assertThat(response.getStatus()).isEqualTo(400);
+    assertThat(SecurityContextHolder.getContext().getAuthentication()).isNotNull();
   }
 
   private static void verifySignedQuery(

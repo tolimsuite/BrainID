@@ -7,6 +7,7 @@ import cn.tolim.brainid.audit.entity.Target;
 import cn.tolim.brainid.audit.enums.EventStatus;
 import cn.tolim.brainid.audit.enums.TargetType;
 import cn.tolim.brainid.audit.event.AuditEventPublish;
+import cn.tolim.brainid.communal.enums.app.SamlNameIdValueType;
 import cn.tolim.brainid.core.context.ContextService;
 import cn.tolim.brainid.protocol.saml.SamlLogoutMessageDecoder;
 import cn.tolim.brainid.protocol.saml.SamlLogoutMessageGenerator;
@@ -97,7 +98,11 @@ public final class SamlSloEndpointFilter extends OncePerRequestFilter {
               SamlSigningCredentials.create(config));
       if (authentication != null
           && authentication.isAuthenticated()
-          && authentication.getPrincipal() instanceof UserDetails) {
+          && authentication.getPrincipal() instanceof UserDetails user) {
+        if (!matchesCurrentUser(config, user, logoutRequest.nameId())) {
+          throw new SamlAuthenticationException(
+              "INVALID_NAME_ID", Messages.get("error.protocol.saml.invalid_request"));
+        }
         this.auditEventPublish.publish(
             APP_SLO,
             authentication,
@@ -116,5 +121,20 @@ public final class SamlSloEndpointFilter extends OncePerRequestFilter {
           Messages.get("log.protocol.saml.logout_request_failed", ex.getCode(), ex.getMessage()));
       response.sendError(HttpServletResponse.SC_BAD_REQUEST, ex.getMessage());
     }
+  }
+
+  private boolean matchesCurrentUser(
+      SamlProtocolConfig config, UserDetails user, String nameId) {
+    SamlNameIdValueType valueType =
+        config.getNameIdValueType() == null
+            ? SamlNameIdValueType.USERNAME
+            : config.getNameIdValueType();
+    String expected =
+        switch (valueType) {
+          case USERNAME -> user.getUsername();
+          case EMAIL -> user.getEmail();
+          case USER_ID -> user.getId();
+        };
+    return StringUtils.hasText(expected) && expected.equals(nameId);
   }
 }

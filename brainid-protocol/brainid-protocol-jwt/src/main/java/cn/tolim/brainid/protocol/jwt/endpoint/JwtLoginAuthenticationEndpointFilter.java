@@ -199,5 +199,5 @@ public final class JwtLoginAuthenticationEndpointFilter extends OncePerRequestFi
   }
 
   private final Configuration freemarkerTemplateConfiguration =
-      new Configuration(Configuration.DEFAULT_INCOMPATIBLE_IMPROVEMENTS);
+      new Configuration(Configuration.VERSION_2_3_32);
 }
