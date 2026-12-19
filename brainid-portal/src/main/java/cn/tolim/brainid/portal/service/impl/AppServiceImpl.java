@@ -53,6 +53,12 @@ public class AppServiceImpl implements AppService {
     List<Application> applications = stream.toList();
     List<AppEntity> appList =
         appRepository.findByIdIn(applications.stream().map(Application::getId).toList());
+    if (Objects.nonNull(appQuery.getProtocol())) {
+      appList =
+          appList.stream()
+              .filter(app -> appQuery.getProtocol().equals(app.getProtocol()))
+              .toList();
+    }
 
     return appConverter.toAppListPage(appList, pageModel);
   }

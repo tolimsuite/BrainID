@@ -14,7 +14,6 @@ import io.swagger.v3.oas.annotations.tags.Tag;
 import java.util.List;
 import lombok.AllArgsConstructor;
 import org.springframework.http.MediaType;
-import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.validation.annotation.Validated;
 import org.springframework.web.bind.annotation.*;
 
@@ -46,10 +45,6 @@ public class AppAccountController {
   @Operation(summary = "Set app account as default")
   @Audit(type = EventType.UPDATE_DEFAULT_APP_ACCOUNT)
   @PutMapping(value = "/activate_default/{id}")
-  @PreAuthorize(
-      value =
-          "authenticated and"
-              + " @sae.hasAuthority(T(cn.tolim.brainid.support.security.userdetails.UserType).ADMIN)")
   public ApiRestResult<Boolean> updateAppAccountSetDefault(@PathVariable(value = "id") String id) {
     return ApiRestResult.<Boolean>builder()
         .result(appAccountService.updateAppAccountDefault(id, true))
@@ -60,10 +55,6 @@ public class AppAccountController {
   @Operation(summary = "Clear default app account")
   @Audit(type = EventType.UPDATE_DEFAULT_APP_ACCOUNT)
   @PutMapping(value = "/deactivate_default/{id}")
-  @PreAuthorize(
-      value =
-          "authenticated and"
-              + " @sae.hasAuthority(T(cn.tolim.brainid.support.security.userdetails.UserType).ADMIN)")
   public ApiRestResult<Boolean> updateAppAccountUnsetDefault(
       @PathVariable(value = "id") String id) {
     return ApiRestResult.<Boolean>builder()

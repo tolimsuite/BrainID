@@ -30,12 +30,12 @@ public class AppConverter {
     int startIndex = pageModel.getCurrent() * pageModel.getPageSize();
     int endIndex = Math.min(startIndex + pageModel.getPageSize(), list.size());
     Page<GetAppListResult> page = new Page<>();
-    page.setList(list.subList(startIndex, endIndex));
+    page.setList(startIndex >= list.size() ? List.of() : list.subList(startIndex, endIndex));
     page.setPagination(
         Page.Pagination.builder()
             .total((long) list.size())
             .totalPages((int) Math.ceil((double) list.size() / pageModel.getPageSize()))
-            .current(pageModel.getCurrent())
+            .current(pageModel.getCurrent() + 1)
             .build());
     return page;
   }

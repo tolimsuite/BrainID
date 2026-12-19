@@ -1,5 +1,6 @@
 package cn.tolim.brainid.portal.pojo.query;
 
+import cn.tolim.brainid.communal.enums.app.AppProtocol;
 import io.swagger.v3.oas.annotations.Parameter;
 import io.swagger.v3.oas.annotations.media.Schema;
 import java.io.Serial;
@@ -19,4 +20,7 @@ public class GetAppListQuery implements Serializable {
 
   @Parameter(description = "App group ID")
   private String groupId;
+
+  @Parameter(description = "App protocol")
+  private AppProtocol protocol;
 }
