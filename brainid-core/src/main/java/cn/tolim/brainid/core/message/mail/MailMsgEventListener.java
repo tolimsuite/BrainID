@@ -8,6 +8,7 @@ import cn.tolim.brainid.communal.entity.message.MailSendRecordEntity;
 import cn.tolim.brainid.communal.entity.setting.MailTemplateEntity;
 import cn.tolim.brainid.communal.enums.Language;
 import cn.tolim.brainid.communal.enums.MailType;
+import cn.tolim.brainid.communal.exception.MailMessageSendException;
 import cn.tolim.brainid.communal.message.mail.MailProviderSend;
 import cn.tolim.brainid.communal.message.mail.SendMailRequest;
 import cn.tolim.brainid.communal.repository.message.MailSendRecordRepository;
@@ -110,6 +111,10 @@ public class MailMsgEventListener {
       success = true;
     } catch (Exception e) {
       logger.error(Messages.get("log.core.mail.send_failed", type, event.receiver()), e);
+      if (e instanceof RuntimeException runtimeException) {
+        throw runtimeException;
+      }
+      throw new MailMessageSendException(e);
     } finally {
       MailSendRecordEntity record = new MailSendRecordEntity();
       record

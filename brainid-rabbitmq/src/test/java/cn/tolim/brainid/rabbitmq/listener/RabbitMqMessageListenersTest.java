@@ -1,5 +1,6 @@
 package cn.tolim.brainid.rabbitmq.listener;
 
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
@@ -77,5 +78,25 @@ class RabbitMqMessageListenersTest {
         .onMessage("{\"sid\":\"sid-hash\"}");
 
     verify(sessionProvider).getIfAvailable();
+  }
+
+  @Test
+  void propagatesSessionRevocationFailureForRedelivery() {
+    @SuppressWarnings("unchecked")
+    ObjectProvider<OidcSessionRegistry> oidcProvider = mock(ObjectProvider.class);
+    @SuppressWarnings("unchecked")
+    ObjectProvider<SessionRegistry> sessionProvider = mock(ObjectProvider.class);
+    RedisOidcSessionRegistry oidcRegistry = mock(RedisOidcSessionRegistry.class);
+    when(oidcProvider.getIfAvailable()).thenReturn(oidcRegistry);
+    when(sessionProvider.getIfAvailable()).thenReturn(mock(SessionRegistry.class));
+    when(oidcRegistry.removeByProviderSessionId("sid-hash"))
+        .thenThrow(new IllegalStateException("redis unavailable"));
+
+    assertThatThrownBy(
+            () ->
+                new SessionRevokedMessageListener(oidcProvider, sessionProvider)
+                    .onMessage("{\"sid\":\"sid-hash\"}"))
+        .isInstanceOf(IllegalStateException.class)
+        .hasMessage("redis unavailable");
   }
 }

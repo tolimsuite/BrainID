@@ -7,13 +7,19 @@ import static cn.tolim.brainid.rabbitmq.constant.RabbitMqConstants.EVENTS_EXCHAN
 import static cn.tolim.brainid.rabbitmq.constant.RabbitMqConstants.MAIL_DEAD_LETTER_QUEUE;
 import static cn.tolim.brainid.rabbitmq.constant.RabbitMqConstants.MAIL_DEAD_LETTER_ROUTING_KEY;
 import static cn.tolim.brainid.rabbitmq.constant.RabbitMqConstants.MAIL_SEND_QUEUE;
+import static cn.tolim.brainid.rabbitmq.constant.RabbitMqConstants.MAIL_SEND_RETRY_QUEUE;
 import static cn.tolim.brainid.rabbitmq.constant.RabbitMqConstants.MAIL_SEND_ROUTING_KEY;
 import static cn.tolim.brainid.rabbitmq.constant.RabbitMqConstants.OUTBOUND_MESSAGE_TTL_MILLIS;
+import static cn.tolim.brainid.rabbitmq.constant.RabbitMqConstants.RETRY_DELAY_MILLIS;
+import static cn.tolim.brainid.rabbitmq.constant.RabbitMqConstants.SESSION_REVOKED_DEAD_LETTER_QUEUE;
+import static cn.tolim.brainid.rabbitmq.constant.RabbitMqConstants.SESSION_REVOKED_DEAD_LETTER_ROUTING_KEY;
 import static cn.tolim.brainid.rabbitmq.constant.RabbitMqConstants.SESSION_REVOKED_QUEUE_BEAN;
+import static cn.tolim.brainid.rabbitmq.constant.RabbitMqConstants.SESSION_REVOKED_RETRY_QUEUE;
 import static cn.tolim.brainid.rabbitmq.constant.RabbitMqConstants.SESSION_REVOKED_ROUTING_KEY;
 import static cn.tolim.brainid.rabbitmq.constant.RabbitMqConstants.SMS_DEAD_LETTER_QUEUE;
 import static cn.tolim.brainid.rabbitmq.constant.RabbitMqConstants.SMS_DEAD_LETTER_ROUTING_KEY;
 import static cn.tolim.brainid.rabbitmq.constant.RabbitMqConstants.SMS_SEND_QUEUE;
+import static cn.tolim.brainid.rabbitmq.constant.RabbitMqConstants.SMS_SEND_RETRY_QUEUE;
 import static cn.tolim.brainid.rabbitmq.constant.RabbitMqConstants.SMS_SEND_ROUTING_KEY;
 
 import java.util.HashMap;
@@ -61,6 +67,16 @@ public class RabbitMqTopologyConfiguration {
   }
 
   @Bean
+  public Queue mailSendRetryQueue() {
+    return retryQueue(MAIL_SEND_RETRY_QUEUE, MAIL_SEND_QUEUE);
+  }
+
+  @Bean
+  public Queue smsSendRetryQueue() {
+    return retryQueue(SMS_SEND_RETRY_QUEUE, SMS_SEND_QUEUE);
+  }
+
+  @Bean
   public Binding mailSendBinding(Queue mailSendQueue, TopicExchange brainidEventsExchange) {
     return BindingBuilder.bind(mailSendQueue).to(brainidEventsExchange).with(MAIL_SEND_ROUTING_KEY);
   }
@@ -101,7 +117,10 @@ public class RabbitMqTopologyConfiguration {
 
   @Bean(name = SESSION_REVOKED_QUEUE_BEAN)
   public AnonymousQueue sessionRevokedQueue() {
-    return new AnonymousQueue();
+    Map<String, Object> arguments = new HashMap<>();
+    arguments.put("x-dead-letter-exchange", DEAD_LETTER_EXCHANGE);
+    arguments.put("x-dead-letter-routing-key", SESSION_REVOKED_DEAD_LETTER_ROUTING_KEY);
+    return new AnonymousQueue(arguments);
   }
 
   @Bean
@@ -112,12 +131,42 @@ public class RabbitMqTopologyConfiguration {
         .with(SESSION_REVOKED_ROUTING_KEY);
   }
 
+  @Bean
+  public Queue sessionRevokedDeadLetterQueue() {
+    return new Queue(SESSION_REVOKED_DEAD_LETTER_QUEUE, true);
+  }
+
+  @Bean
+  public Binding sessionRevokedDeadLetterBinding(
+      Queue sessionRevokedDeadLetterQueue, DirectExchange brainidDeadLetterExchange) {
+    return BindingBuilder.bind(sessionRevokedDeadLetterQueue)
+        .to(brainidDeadLetterExchange)
+        .with(SESSION_REVOKED_DEAD_LETTER_ROUTING_KEY);
+  }
+
+  @Bean
+  public Queue sessionRevokedRetryQueue() {
+    Map<String, Object> arguments = new HashMap<>();
+    arguments.put("x-message-ttl", RETRY_DELAY_MILLIS);
+    arguments.put("x-dead-letter-exchange", EVENTS_EXCHANGE);
+    arguments.put("x-dead-letter-routing-key", SESSION_REVOKED_ROUTING_KEY);
+    return new Queue(SESSION_REVOKED_RETRY_QUEUE, true, false, false, arguments);
+  }
+
   private Queue outboundQueue(String queueName, String deadLetterRoutingKey) {
     Map<String, Object> arguments = new HashMap<>();
     arguments.put("x-single-active-consumer", true);
     arguments.put("x-message-ttl", OUTBOUND_MESSAGE_TTL_MILLIS);
     arguments.put("x-dead-letter-exchange", DEAD_LETTER_EXCHANGE);
     arguments.put("x-dead-letter-routing-key", deadLetterRoutingKey);
+    return new Queue(queueName, true, false, false, arguments);
+  }
+
+  private Queue retryQueue(String queueName, String mainQueueName) {
+    Map<String, Object> arguments = new HashMap<>();
+    arguments.put("x-message-ttl", RETRY_DELAY_MILLIS);
+    arguments.put("x-dead-letter-exchange", "");
+    arguments.put("x-dead-letter-routing-key", mainQueueName);
     return new Queue(queueName, true, false, false, arguments);
   }
 }
