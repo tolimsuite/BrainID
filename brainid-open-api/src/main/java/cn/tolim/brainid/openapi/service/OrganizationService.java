@@ -4,7 +4,8 @@ import cn.tolim.brainid.openapi.pojo.result.OrganizationChildResult;
 import cn.tolim.brainid.openapi.pojo.result.OrganizationResult;
 import cn.tolim.brainid.openapi.pojo.save.OrganizationCreateParam;
 import cn.tolim.brainid.openapi.pojo.update.OrganizationUpdateParam;
-import java.util.List;
+import cn.tolim.brainid.support.repository.page.domain.Page;
+import cn.tolim.brainid.support.repository.page.domain.PageModel;
 
 public interface OrganizationService {
 
@@ -18,7 +19,7 @@ public interface OrganizationService {
 
   OrganizationResult getOrganizationById(String id);
 
-  List<OrganizationChildResult> getChildOrganization(String parentId);
+  Page<OrganizationChildResult> getChildOrganization(String parentId, PageModel pageModel);
 
   String getOrganizationIdByExternalId(String externalId);
 }

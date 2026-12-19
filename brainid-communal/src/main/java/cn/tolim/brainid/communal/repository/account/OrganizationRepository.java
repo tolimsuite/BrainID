@@ -10,6 +10,8 @@ import org.jspecify.annotations.NonNull;
 import org.springframework.cache.annotation.CacheConfig;
 import org.springframework.cache.annotation.CacheEvict;
 import org.springframework.cache.annotation.Cacheable;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.Pageable;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.JpaSpecificationExecutor;
 import org.springframework.data.jpa.repository.Modifying;
@@ -34,6 +36,8 @@ public interface OrganizationRepository
 
   @Cacheable(key = "'child_asc:'+#p0", unless = "#result==null || #result.isEmpty()")
   List<OrganizationEntity> findByParentIdOrderByOrderAsc(String parentId);
+
+  Page<OrganizationEntity> findByParentIdOrderByOrderAsc(String parentId, Pageable pageable);
 
   @NonNull
   @Override

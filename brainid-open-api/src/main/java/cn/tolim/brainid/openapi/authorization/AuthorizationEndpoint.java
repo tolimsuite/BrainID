@@ -86,9 +86,13 @@ public class AuthorizationEndpoint {
     response.setCode(OpenApiStatus.SUCCESS.getCode());
     response.setMsg(OpenApiStatus.SUCCESS.getDesc());
 
-    if (!Objects.isNull(accessToken)) {
+    Long remainingExpiresIn =
+        Objects.isNull(accessToken)
+            ? null
+            : accessTokenStore.findRemainingExpiresIn(accessToken.getValue());
+    if (remainingExpiresIn != null && remainingExpiresIn > 0) {
       response.setAccessToken(accessToken.getValue());
-      response.setExpiresIn(ACCESS_TOKEN_EXPIRES_IN);
+      response.setExpiresIn(remainingExpiresIn.intValue());
     } else {
       String key = accessTokenGenerator.generateKey();
       response.setAccessToken(key);
@@ -96,7 +100,7 @@ public class AuthorizationEndpoint {
 
       accessTokenStore.save(
           new AccessToken(
-              request.getClientId(), response.getAccessToken(), response.getExpiresIn()));
+              request.getClientId(), response.getAccessToken(), ACCESS_TOKEN_EXPIRES_IN));
     }
 
     logger.info(Messages.get("log.open_api.authorization.token_issued", request.getClientId()));

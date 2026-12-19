@@ -59,6 +59,15 @@ public class UserRepositoryCustomizedImpl implements UserRepositoryCustomized {
       }
     }
 
+    if (Objects.nonNull(query.getAllowedOrganizationIds())) {
+      if (query.getAllowedOrganizationIds().isEmpty()) {
+        whereSql.append(" AND 1 = 0");
+      } else {
+        whereSql.append(" AND organization_.id IN :allowedOrganizationIds");
+        args.put("allowedOrganizationIds", query.getAllowedOrganizationIds());
+      }
+    }
+
     if (StringUtils.isNoneBlank(query.getUsername())) {
       whereSql.append(" AND usr.username LIKE :username");
       args.put("username", "%" + query.getUsername() + "%");

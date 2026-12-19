@@ -16,13 +16,16 @@ import cn.tolim.brainid.communal.entity.account.UserEntity;
 import cn.tolim.brainid.communal.entity.account.po.UserPO;
 import cn.tolim.brainid.communal.entity.account.query.UserListQuery;
 import cn.tolim.brainid.communal.enums.*;
+import cn.tolim.brainid.communal.enums.app.OpenApiScope;
 import cn.tolim.brainid.communal.repository.account.OrganizationMemberRepository;
+import cn.tolim.brainid.communal.repository.account.OrganizationRepository;
 import cn.tolim.brainid.communal.repository.account.UserDetailRepository;
 import cn.tolim.brainid.communal.repository.account.UserGroupMemberRepository;
 import cn.tolim.brainid.communal.repository.account.UserRepository;
 import cn.tolim.brainid.core.message.MsgVariable;
 import cn.tolim.brainid.core.message.mail.MailMsgEventPublish;
 import cn.tolim.brainid.core.message.sms.SmsMsgEventPublish;
+import cn.tolim.brainid.openapi.authorization.OpenApiAccessContext;
 import cn.tolim.brainid.openapi.constant.OpenApiStatus;
 import cn.tolim.brainid.openapi.converter.UserConverter;
 import cn.tolim.brainid.openapi.exception.OpenApiException;
@@ -35,6 +38,7 @@ import cn.tolim.brainid.support.i18n.Messages;
 import cn.tolim.brainid.support.repository.page.domain.Page;
 import cn.tolim.brainid.support.repository.page.domain.PageModel;
 import cn.tolim.brainid.support.security.password.PasswordPolicyManager;
+import cn.tolim.brainid.support.security.userdetails.UserType;
 import cn.tolim.brainid.support.util.BeanUtils;
 import cn.tolim.brainid.support.util.PhoneUtils;
 import com.google.i18n.phonenumbers.NumberParseException;
@@ -55,7 +59,9 @@ public class UserServiceImpl implements UserService {
 
   @Override
   public Page<UserListResult> getUserList(PageModel pageModel, UserListQuery query) {
+    openApiAccessContext.requireScope(OpenApiScope.USER_READ);
     query.setIncludeAdministrator(false);
+    query.setAllowedOrganizationIds(openApiAccessContext.allowedOrganizationIds());
     org.springframework.data.domain.Page<UserPO> list =
         userRepository.getUserList(
             query, PageRequest.of(pageModel.getCurrent(), pageModel.getPageSize()));
@@ -64,6 +70,7 @@ public class UserServiceImpl implements UserService {
 
   @Override
   public void changeUserStatus(String id, UserStatus status) {
+    openApiAccessContext.requireScope(OpenApiScope.USER_WRITE);
     Optional<UserEntity> optional = userRepository.findById(id);
 
     if (optional.isEmpty()) {
@@ -71,6 +78,8 @@ public class UserServiceImpl implements UserService {
       log.warn(AuditContext.getContent());
       throw new OpenApiException(OpenApiStatus.USER_NOT_EXIST);
     }
+    ensureUserIsNotAdministrator(optional.get());
+    ensureUserIsAllowed(optional.get());
     AuditContext.setTarget(
         Target.builder().id(id).name(optional.get().getUsername()).type(TargetType.USER).build());
     userRepository.updateUserStatus(id, status);
@@ -79,9 +88,14 @@ public class UserServiceImpl implements UserService {
   @Override
   @Transactional(rollbackFor = Exception.class)
   public void createUser(UserCreateParam param) {
+    openApiAccessContext.requireScope(OpenApiScope.USER_WRITE);
     if (StringUtils.isBlank(param.getPhone()) && StringUtils.isBlank(param.getEmail())) {
       throw new OpenApiException(OpenApiStatus.NO_MOBILE_OR_EMAIL);
     }
+    if (!organizationRepository.existsById(param.getOrganizationId())) {
+      throw new OpenApiException(OpenApiStatus.DEPARTMENT_NOT_EXIST);
+    }
+    openApiAccessContext.requireOrganizationAllowed(param.getOrganizationId());
 
     if (StringUtils.isNotEmpty(param.getPhone())) {
       if (!cn.tolim.brainid.support.util.PhoneUtils.isPhoneValidate(param.getPhone())) {
@@ -147,16 +161,22 @@ public class UserServiceImpl implements UserService {
 
   @Override
   public UserResult getUser(String id) {
+    openApiAccessContext.requireScope(OpenApiScope.USER_READ);
 
     Optional<UserEntity> user = userRepository.findById(id);
     Optional<UserDetailEntity> detail = userDetailsRepository.findByUserId(id);
 
     UserEntity userEntity = user.orElse(null);
+    if (Objects.nonNull(userEntity)) {
+      ensureUserIsNotAdministrator(userEntity);
+      ensureUserIsAllowed(userEntity);
+    }
     UserResult userResult =
         userConverter.entityConvertToUserResult(userEntity, detail.orElse(null));
     if (Objects.nonNull(userEntity) && StringUtils.isNotEmpty(userEntity.getPhone())) {
+      String areaCode = StringUtils.defaultString(userEntity.getPhoneAreaCode());
       StringBuilder phoneAreaCode =
-          new StringBuilder(userEntity.getPhoneAreaCode().replace(PhoneUtils.PLUS_SIGN, ""));
+          new StringBuilder(areaCode.replace(PhoneUtils.PLUS_SIGN, ""));
       phoneAreaCode.insert(0, PhoneUtils.PLUS_SIGN);
       userResult.setPhone(phoneAreaCode + userEntity.getPhone());
     }
@@ -166,6 +186,10 @@ public class UserServiceImpl implements UserService {
   @Override
   @Transactional(rollbackFor = Exception.class)
   public void updateUser(UserUpdateParam param) {
+    openApiAccessContext.requireScope(OpenApiScope.USER_WRITE);
+    UserEntity user = getUserEntity(param.getId());
+    ensureUserIsNotAdministrator(user);
+    ensureUserIsAllowed(user);
     if (StringUtils.isNotBlank(param.getPhone())) {
       String phoneNumber = getPhoneNumber(param.getPhone());
       if (!PhoneUtils.isPhoneValidate(param.getPhone())) {
@@ -186,11 +210,10 @@ public class UserServiceImpl implements UserService {
     }
 
     UserEntity toUserEntity = userConverter.userUpdateParamConvertToUserEntity(param);
-    UserEntity user = getUserEntity(param.getId());
     BeanUtils.merge(toUserEntity, user, LAST_MODIFIED_BY, LAST_MODIFIED_TIME);
 
     if (user.getStatus().equals(UserStatus.EXPIRED_LOCKED)) {
-      if (toUserEntity.getExpireDate().isAfter(LocalDate.now())) {
+      if (user.getExpireDate() != null && user.getExpireDate().isAfter(LocalDate.now())) {
         user.setStatus(UserStatus.ENABLED);
       }
     }
@@ -213,6 +236,7 @@ public class UserServiceImpl implements UserService {
   @Override
   @Transactional(rollbackFor = Exception.class)
   public void deleteUser(String id) {
+    openApiAccessContext.requireScope(OpenApiScope.USER_WRITE);
     Optional<UserEntity> optional = userRepository.findById(id);
 
     if (optional.isEmpty()) {
@@ -220,6 +244,8 @@ public class UserServiceImpl implements UserService {
       log.warn(AuditContext.getContent());
       throw new OpenApiException(OpenApiStatus.USER_NOT_EXIST);
     }
+    ensureUserIsNotAdministrator(optional.get());
+    ensureUserIsAllowed(optional.get());
 
     userRepository.deleteById(id);
 
@@ -233,6 +259,7 @@ public class UserServiceImpl implements UserService {
   @Override
   public String getUserIdByParams(
       String externalId, String phoneNumber, String email, String username) {
+    openApiAccessContext.requireScope(OpenApiScope.USER_READ);
     Optional<UserEntity> optional;
     if (Objects.nonNull(externalId)) {
       optional = userRepository.findByExternalId(externalId);
@@ -246,6 +273,8 @@ public class UserServiceImpl implements UserService {
       throw new OpenApiException(OpenApiStatus.INVALID_PARAMETER);
     }
     if (optional.isPresent()) {
+      ensureUserIsNotAdministrator(optional.get());
+      ensureUserIsAllowed(optional.get());
       return String.valueOf(optional.get().getId());
     }
     throw new OpenApiException(OpenApiStatus.USER_NOT_EXIST);
@@ -255,6 +284,18 @@ public class UserServiceImpl implements UserService {
     return userRepository
         .findById(id)
         .orElseThrow(() -> new OpenApiException(OpenApiStatus.USER_NOT_EXIST));
+  }
+
+  private void ensureUserIsNotAdministrator(UserEntity user) {
+    if (UserType.ADMIN.equals(user.getUserType())) {
+      throw new OpenApiException(OpenApiStatus.USER_NOT_EXIST);
+    }
+  }
+
+  private void ensureUserIsAllowed(UserEntity user) {
+    if (!openApiAccessContext.isUserAllowed(user.getId())) {
+      throw new OpenApiException(OpenApiStatus.USER_NOT_ALLOWED);
+    }
   }
 
   public Boolean userParamCheck(CheckValidityType type, String value, String id) {
@@ -312,6 +353,8 @@ public class UserServiceImpl implements UserService {
 
   private final OrganizationMemberRepository organizationMemberRepository;
 
+  private final OrganizationRepository organizationRepository;
+
   private final UserGroupMemberRepository userGroupMemberRepository;
 
   private final UserDetailRepository userDetailsRepository;
@@ -322,22 +365,28 @@ public class UserServiceImpl implements UserService {
 
   private final PasswordPolicyManager passwordPolicyManager;
 
+  private final OpenApiAccessContext openApiAccessContext;
+
   public UserServiceImpl(
       UserConverter userConverter,
       UserRepository userRepository,
       OrganizationMemberRepository organizationMemberRepository,
+      OrganizationRepository organizationRepository,
       UserGroupMemberRepository userGroupMemberRepository,
       UserDetailRepository userDetailsRepository,
       MailMsgEventPublish mailMsgEventPublish,
       SmsMsgEventPublish smsMsgEventPublish,
-      PasswordPolicyManager passwordPolicyManager) {
+      PasswordPolicyManager passwordPolicyManager,
+      OpenApiAccessContext openApiAccessContext) {
     this.userConverter = userConverter;
     this.userRepository = userRepository;
     this.organizationMemberRepository = organizationMemberRepository;
+    this.organizationRepository = organizationRepository;
     this.userGroupMemberRepository = userGroupMemberRepository;
     this.userDetailsRepository = userDetailsRepository;
     this.mailMsgEventPublish = mailMsgEventPublish;
     this.smsMsgEventPublish = smsMsgEventPublish;
     this.passwordPolicyManager = passwordPolicyManager;
+    this.openApiAccessContext = openApiAccessContext;
   }
 }

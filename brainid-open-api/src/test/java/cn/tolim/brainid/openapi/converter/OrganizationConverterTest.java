@@ -34,6 +34,18 @@ class OrganizationConverterTest {
   }
 
   @Test
+  void mapsCreateEnabledFlag() {
+    OrganizationCreateParam param = new OrganizationCreateParam();
+    param.setName("Disabled");
+    param.setType(OrganizationType.DEPARTMENT);
+    param.setEnabled(false);
+
+    OrganizationEntity entity = converter.orgCreateParamConvertToEntity(param);
+
+    assertThat(entity.getEnabled()).isFalse();
+  }
+
+  @Test
   void mapsUpdateParam() {
     OrganizationUpdateParam param = new OrganizationUpdateParam();
     param.setId("organization-id");

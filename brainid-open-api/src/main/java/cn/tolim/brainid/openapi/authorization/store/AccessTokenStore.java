@@ -12,4 +12,6 @@ public interface AccessTokenStore extends Serializable {
   AccessToken findByToken(String token);
 
   AccessToken findByClientId(String clientId);
+
+  Long findRemainingExpiresIn(String token);
 }

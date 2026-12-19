@@ -56,6 +56,11 @@ public class RedisAccessTokenStore implements AccessTokenStore {
     return null;
   }
 
+  @Override
+  public Long findRemainingExpiresIn(String token) {
+    return redisTemplate.getExpire(getAccessTokenKey(token), TimeUnit.SECONDS);
+  }
+
   private final RedisTemplate<Object, Object> redisTemplate;
 
   public static final String OPENAPI_TOKEN_KEY_PREFIX =

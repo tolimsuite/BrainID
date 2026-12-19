@@ -65,7 +65,7 @@ public class OrganizationConverter {
             : UUID.randomUUID().toString());
     entity.setDataOrigin(DataOrigin.INPUT.getType());
     entity.setLeaf(Boolean.TRUE);
-    entity.setEnabled(Boolean.TRUE);
+    entity.setEnabled(param.getEnabled() == null ? Boolean.TRUE : param.getEnabled());
     entity.setOrder(parseOrder(param.getOrder()));
     entity.setRemark(param.getDesc());
     return entity;

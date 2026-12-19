@@ -16,6 +16,12 @@ public enum OpenApiStatus implements BaseEnum {
 
   INVALID_ACCESS_TOKEN("10005", "error.open_api.invalid_access_token"),
 
+  INSUFFICIENT_SCOPE("10006", "error.open_api.insufficient_scope"),
+
+  ORGANIZATION_NOT_ALLOWED("10007", "error.open_api.organization_not_allowed"),
+
+  USER_NOT_ALLOWED("10008", "error.open_api.user_not_allowed"),
+
   USER_NOT_EXIST("20001", "error.open_api.user_not_exist"),
 
   DEPARTMENT_NOT_EXIST("20002", "error.open_api.department_not_exist"),

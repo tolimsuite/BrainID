@@ -11,9 +11,11 @@ import cn.tolim.brainid.openapi.pojo.save.OrganizationCreateParam;
 import cn.tolim.brainid.openapi.pojo.update.OrganizationUpdateParam;
 import cn.tolim.brainid.openapi.service.OrganizationService;
 import cn.tolim.brainid.support.lock.Lock;
+import cn.tolim.brainid.support.repository.page.domain.Page;
+import cn.tolim.brainid.support.repository.page.domain.PageModel;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
-import java.util.List;
+import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.MediaType;
 import org.springframework.validation.annotation.Validated;
@@ -73,10 +75,9 @@ public class OrganizationController {
 
   @GetMapping(value = "/{parentId}/lst")
   @Operation(summary = "Get child organizations by parent ID")
-  public OpenApiResponse<List<OrganizationChildResult>> getChildOrganization(
-      @PathVariable(value = "parentId") String parentId) {
-    List<OrganizationChildResult> list = organizationService.getChildOrganization(parentId);
-    return OpenApiResponse.success(list);
+  public OpenApiResponse<Page<OrganizationChildResult>> getChildOrganization(
+      @PathVariable(value = "parentId") String parentId, @Valid PageModel page) {
+    return OpenApiResponse.success(organizationService.getChildOrganization(parentId, page));
   }
 
   @Operation(summary = "Get organization by ID")
