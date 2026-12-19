@@ -7,7 +7,7 @@ import org.springframework.data.redis.core.RedisOperations;
 public class SessionAuthorizationIndex {
 
   private static final String SID_KEY_PREFIX = "brainid:oidc:internal:sid:";
-  private static final Duration TTL = Duration.ofHours(8);
+  private static final Duration TTL = Duration.ofDays(8);
 
   private final RedisOperations<String, String> redisOperations;
 

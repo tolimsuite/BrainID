@@ -6,8 +6,15 @@ import static cn.tolim.brainid.support.security.util.SecurityUtils.isPrincipalAu
 import static org.springframework.security.oauth2.core.endpoint.OAuth2ParameterNames.*;
 
 import cn.tolim.brainid.support.i18n.Messages;
+import java.nio.charset.StandardCharsets;
+import java.security.MessageDigest;
+import java.security.NoSuchAlgorithmException;
 import java.security.Principal;
+import java.util.ArrayList;
+import java.util.Base64;
+import java.util.Comparator;
 import java.util.HashMap;
+import java.util.List;
 import java.util.Map;
 import java.util.Set;
 import java.util.function.Consumer;
@@ -16,6 +23,8 @@ import org.apache.commons.logging.LogFactory;
 import org.springframework.security.authentication.AuthenticationProvider;
 import org.springframework.security.core.Authentication;
 import org.springframework.security.core.AuthenticationException;
+import org.springframework.security.core.session.SessionInformation;
+import org.springframework.security.core.session.SessionRegistry;
 import org.springframework.security.oauth2.core.*;
 import org.springframework.security.oauth2.core.endpoint.OAuth2ParameterNames;
 import org.springframework.security.oauth2.core.oidc.OidcIdToken;
@@ -34,6 +43,7 @@ import org.springframework.security.oauth2.server.authorization.token.DefaultOAu
 import org.springframework.security.oauth2.server.authorization.token.OAuth2TokenContext;
 import org.springframework.security.oauth2.server.authorization.token.OAuth2TokenGenerator;
 import org.springframework.util.Assert;
+import org.springframework.util.CollectionUtils;
 import org.springframework.util.StringUtils;
 
 @SuppressWarnings("AlibabaClassNamingShouldBeCamel")
@@ -54,6 +64,7 @@ public final class OAuth2AuthorizationImplicitRequestAuthenticationProvider
   private final OAuth2AuthorizationService authorizationService;
   private final OAuth2AuthorizationConsentService authorizationConsentService;
   private final OAuth2TokenGenerator<? extends OAuth2Token> tokenGenerator;
+  private SessionRegistry sessionRegistry;
 
   private Consumer<OAuth2AuthorizationImplicitRequestAuthenticationContext>
       authenticationValidator = new OAuth2AuthorizationImplicitRequestAuthenticationValidator();
@@ -71,6 +82,11 @@ public final class OAuth2AuthorizationImplicitRequestAuthenticationProvider
     this.registeredClientRepository = registeredClientRepository;
     this.authorizationService = authorizationService;
     this.authorizationConsentService = authorizationConsentService;
+  }
+
+  public void setSessionRegistry(SessionRegistry sessionRegistry) {
+    Assert.notNull(sessionRegistry, "sessionRegistry cannot be null");
+    this.sessionRegistry = sessionRegistry;
   }
 
   public void setAuthenticationValidator(
@@ -196,6 +212,24 @@ public final class OAuth2AuthorizationImplicitRequestAuthenticationProvider
         && authorizationImplicitRequestAuthenticationToken
             .getResponseTypes()
             .contains(ID_TOKEN.getValue())) {
+      SessionInformation sessionInformation = getSessionInformation(principal);
+      if (sessionInformation != null) {
+        try {
+          sessionInformation =
+              new SessionInformation(
+                  sessionInformation.getPrincipal(),
+                  createHash(sessionInformation.getSessionId()),
+                  sessionInformation.getLastRequest());
+        } catch (NoSuchAlgorithmException ex) {
+          OAuth2Error error =
+              new OAuth2Error(
+                  OAuth2ErrorCodes.SERVER_ERROR,
+                  Messages.get("error.protocol.oidc.session_id_hash_failed"),
+                  ERROR_URI);
+          throw new OAuth2AuthenticationException(error);
+        }
+        tokenContextBuilder.put(SessionInformation.class, sessionInformation);
+      }
       tokenContext =
           tokenContextBuilder
               .tokenType(ID_TOKEN_TOKEN_TYPE)
@@ -267,6 +301,29 @@ public final class OAuth2AuthorizationImplicitRequestAuthenticationProvider
   public boolean supports(Class<?> authentication) {
     return OAuth2AuthorizationImplicitRequestAuthenticationToken.class.isAssignableFrom(
         authentication);
+  }
+
+  private SessionInformation getSessionInformation(Authentication principal) {
+    SessionInformation sessionInformation = null;
+    if (this.sessionRegistry != null) {
+      List<SessionInformation> sessions =
+          this.sessionRegistry.getAllSessions(principal.getPrincipal(), false);
+      if (!CollectionUtils.isEmpty(sessions)) {
+        sessionInformation = sessions.get(0);
+        if (sessions.size() > 1) {
+          sessions = new ArrayList<>(sessions);
+          sessions.sort(Comparator.comparing(SessionInformation::getLastRequest));
+          sessionInformation = sessions.get(sessions.size() - 1);
+        }
+      }
+    }
+    return sessionInformation;
+  }
+
+  private static String createHash(String value) throws NoSuchAlgorithmException {
+    MessageDigest md = MessageDigest.getInstance("SHA-256");
+    byte[] digest = md.digest(value.getBytes(StandardCharsets.US_ASCII));
+    return Base64.getUrlEncoder().withoutPadding().encodeToString(digest);
   }
 
   private static void throwError(

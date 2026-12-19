@@ -139,7 +139,8 @@ public final class OAuth2TokenEndpointConfigurer extends AbstractConfigurer {
     authenticationProviders.add(authorizationCodeAuthenticationProvider);
 
     OAuth2RefreshTokenAuthenticationProvider refreshTokenAuthenticationProvider =
-        new OAuth2RefreshTokenAuthenticationProvider(authorizationService, tokenGenerator);
+        new OAuth2RefreshTokenAuthenticationProvider(
+            authorizationService, tokenGenerator, redisLock);
     authenticationProviders.add(refreshTokenAuthenticationProvider);
 
     OAuth2DeviceCodeAuthenticationProvider deviceCodeAuthenticationProvider =

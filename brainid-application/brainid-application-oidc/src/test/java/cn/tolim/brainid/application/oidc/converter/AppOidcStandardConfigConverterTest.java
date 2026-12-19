@@ -1,12 +1,18 @@
 package cn.tolim.brainid.application.oidc.converter;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.mockito.Mockito.mockStatic;
 
 import cn.tolim.brainid.application.oidc.pojo.AppOidcStandardSaveConfigParam;
 import cn.tolim.brainid.communal.entity.app.AppOidcConfigEntity;
+import cn.tolim.brainid.communal.entity.app.po.AppOidcConfigPO;
+import cn.tolim.brainid.communal.enums.app.AuthorizationType;
+import cn.tolim.brainid.core.context.ContextService;
 import java.time.Duration;
 import java.util.List;
+import java.util.Set;
 import org.junit.jupiter.api.Test;
+import org.mockito.MockedStatic;
 
 class AppOidcStandardConfigConverterTest {
 
@@ -50,5 +56,48 @@ class AppOidcStandardConfigConverterTest {
     assertThat(entity.getIdTokenSignatureAlgorithm()).isEqualTo("RS256");
     assertThat(entity.getAccessTokenFormat()).isEqualTo("reference");
     assertThat(entity.getReuseRefreshToken()).isFalse();
+  }
+
+  @Test
+  void returnsClientAuthConsentAndSigningAlgorithmFromTheStoredConfig() {
+    AppOidcConfigEntity entity = new AppOidcConfigEntity();
+    entity.setAppId("app-id");
+    entity.setClientAuthMethods(Set.of("client_secret_basic"));
+    entity.setRequireAuthConsent(true);
+    entity.setRequireProofKey(true);
+    entity.setTokenEndpointAuthSigningAlgorithm("RS256");
+    entity.setRefreshTokenTimeToLive(Duration.ofMinutes(30));
+    entity.setAuthorizationCodeTimeToLive(Duration.ofMinutes(5));
+    entity.setDeviceCodeTimeToLive(Duration.ofMinutes(5));
+    entity.setIdTokenTimeToLive(Duration.ofMinutes(30));
+    entity.setAccessTokenTimeToLive(Duration.ofMinutes(20));
+    entity.setIdTokenSignatureAlgorithm("RS256");
+    entity.setAccessTokenFormat("reference");
+    entity.setReuseRefreshToken(false);
+    AppOidcConfigPO config =
+        new AppOidcConfigPO(
+            entity,
+            "app-code",
+            "app-name",
+            "oidc",
+            "client-id",
+            "client-secret",
+            "https://app.example.com/login",
+            AuthorizationType.AUTHORIZATION,
+            true,
+            true);
+
+    try (MockedStatic<ContextService> contextService = mockStatic(ContextService.class)) {
+      contextService
+          .when(ContextService::getOidcPublicBaseUrl)
+          .thenReturn("https://auth.example.com");
+
+      var result =
+          new AppOidcStandardConfigConverter().entityConverterToOidcConfigResult(config);
+
+      assertThat(result.getClientAuthMethods()).containsExactly("client_secret_basic");
+      assertThat(result.getTokenEndpointAuthSigningAlgorithm()).isEqualTo("RS256");
+      assertThat(result.getRequireAuthConsent()).isTrue();
+    }
   }
 }
