@@ -11,6 +11,7 @@ import cn.tolim.brainid.audit.entity.Target;
 import cn.tolim.brainid.audit.enums.TargetType;
 import cn.tolim.brainid.communal.entity.app.AppEntity;
 import cn.tolim.brainid.communal.entity.app.AppGroupAssociationEntity;
+import cn.tolim.brainid.communal.enums.app.OpenApiScope;
 import cn.tolim.brainid.communal.repository.app.AppGroupAssociationRepository;
 import cn.tolim.brainid.communal.repository.app.AppRepository;
 import cn.tolim.brainid.mgt.converter.app.AppConverter;
@@ -27,7 +28,9 @@ import cn.tolim.brainid.support.repository.page.domain.Page;
 import cn.tolim.brainid.support.repository.page.domain.PageModel;
 import cn.tolim.brainid.support.util.BeanUtils;
 import java.util.List;
+import java.util.Objects;
 import java.util.Optional;
+import java.util.Set;
 import lombok.AllArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.data.domain.PageRequest;
@@ -82,31 +85,36 @@ public class AppServiceImpl implements AppService {
   @Transactional(rollbackFor = Exception.class)
   public boolean updateApp(AppUpdateParam param) {
     AppEntity app = appRequireNonNull(param.getId());
+    validateOpenApiScopes(param.getOpenApiScopes());
     AppEntity entity = appConverter.appUpdateParamConverterToEntity(param);
     BeanUtils.merge(entity, app, LAST_MODIFIED_TIME, LAST_MODIFIED_BY);
     appRepository.save(app);
 
     List<AppGroupAssociationEntity> list = appGroupAssociationRepository.findByApp(app);
 
-    List<String> addGroupIds =
-        param.getGroupIds().stream()
-            .distinct()
-            .filter(id -> list.stream().noneMatch(i -> id.equals(i.getGroupId())))
-            .toList();
-    addGroupIds.forEach(groupId -> {
-      AppGroupAssociationEntity association = new AppGroupAssociationEntity();
-      association.setApp(app);
-      association.setGroupId(String.valueOf(groupId));
-      appGroupAssociationRepository.save(association);
-    });
+    List<String> groupIds = param.getGroupIds();
+    if (groupIds != null) {
+      List<String> addGroupIds =
+          groupIds.stream()
+              .distinct()
+              .filter(id -> list.stream().noneMatch(i -> id.equals(i.getGroupId())))
+              .toList();
+      addGroupIds.forEach(groupId -> {
+        AppGroupAssociationEntity association = new AppGroupAssociationEntity();
+        association.setApp(app);
+        association.setGroupId(String.valueOf(groupId));
+        appGroupAssociationRepository.save(association);
+      });
 
-    List<String> deleteGroupIds =
-        list.stream().map(AppGroupAssociationEntity::getGroupId).toList().stream()
-            .distinct()
-            .filter(id -> param.getGroupIds().stream().noneMatch(id::equals))
-            .toList();
-    deleteGroupIds.forEach(
-        groupId -> appGroupAssociationRepository.deleteByGroupIdAndAppId(groupId, entity.getId()));
+      List<String> deleteGroupIds =
+          list.stream().map(AppGroupAssociationEntity::getGroupId).toList().stream()
+              .distinct()
+              .filter(id -> groupIds.stream().noneMatch(id::equals))
+              .toList();
+      deleteGroupIds.forEach(
+          groupId ->
+              appGroupAssociationRepository.deleteByGroupIdAndAppId(groupId, entity.getId()));
+    }
     AuditContext.setTarget(
         Target.builder()
             .id(param.getId())
@@ -186,6 +194,18 @@ public class AppServiceImpl implements AppService {
       throw new BrainIdException(AuditContext.getContent());
     }
     return optional.get();
+  }
+
+  private void validateOpenApiScopes(Set<String> openApiScopes) {
+    if (Objects.isNull(openApiScopes)) {
+      return;
+    }
+    for (String scope : openApiScopes) {
+      if (!OpenApiScope.isValidCode(scope)) {
+        throw new BrainIdException(
+            Messages.get("error.mgt.app.invalid_open_api_scope", scope));
+      }
+    }
   }
 
   private final ApplicationServiceLoader applicationServiceLoader;

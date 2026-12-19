@@ -30,6 +30,7 @@ public class AppJwtConfigConverter {
     entity.setBindingType(config.getBindingType());
     entity.setIdTokenSubjectType(config.getIdTokenSubjectType());
     entity.setIdTokenTimeToLive(Duration.ofSeconds(config.getIdTokenTimeToLive()));
+    entity.setPostLogoutRedirectUri(config.getPostLogoutRedirectUri());
     return entity;
   }
 
@@ -47,6 +48,7 @@ public class AppJwtConfigConverter {
     result.setBindingType(po.getBindingType());
     result.setIdTokenSubjectType(po.getIdTokenSubjectType());
     result.setIdTokenTimeToLive(Objects.toString(po.getIdTokenTimeToLive().toSeconds(), ""));
+    result.setPostLogoutRedirectUri(po.getPostLogoutRedirectUri());
     result.setProtocolEndpoint(getProtocolEndpointDomain(po.getAppCode()));
     return result;
   }

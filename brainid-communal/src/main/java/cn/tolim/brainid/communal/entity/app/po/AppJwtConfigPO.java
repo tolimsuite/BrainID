@@ -55,6 +55,7 @@ public class AppJwtConfigPO extends AppJwtConfigEntity {
     super.setBindingType(config.getBindingType());
     super.setIdTokenSubjectType(config.getIdTokenSubjectType());
     super.setIdTokenTimeToLive(config.getIdTokenTimeToLive());
+    super.setPostLogoutRedirectUri(config.getPostLogoutRedirectUri());
 
     super.setCreateBy(config.getCreateBy());
     super.setCreateTime(config.getCreateTime());
