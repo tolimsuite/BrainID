@@ -1,6 +1,6 @@
 {
   "name": "@brainid/e2e",
-  "version": "0.1.5-ga",
+  "version": "0.1.6-ga",
   "private": true,
   "type": "module",
   "scripts": {
@@ -13,6 +13,6 @@
     "typescript": "~7.0.2"
   },
   "dependencies": {
-    "@brainid/api-client": "0.1.5-ga"
+    "@brainid/api-client": "0.1.6-ga"
   }
 }
