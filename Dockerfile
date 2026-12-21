@@ -23,13 +23,21 @@ RUN set -eux; \
       :brainid-mgt:bootJar \
       :brainid-open-api:bootJar \
       :brainid-auth:bootJar \
- && mkdir -p /out/apps /out/libs \
+ && mkdir -p /out/apps /out/libs /out/lib-store \
  && for app in portal mgt open-api auth; do \
       cp "brainid-${app}/build/libs/brainid-${app}-${version}.jar" "/out/${app}-boot.jar"; \
       java -Djarmode=tools -jar "/out/${app}-boot.jar" extract --layers --destination "/out/extract/${app}"; \
       cp "/out/extract/${app}/application/"*.jar "/out/apps/${app}.jar"; \
-      cp -n "/out/extract/${app}/dependencies/lib/"*.jar /out/libs/; \
-      cp -n "/out/extract/${app}/application/lib/"*.jar /out/libs/; \
+      mkdir -p "/out/libs/${app}"; \
+      for jar in "/out/extract/${app}/dependencies/lib/"*.jar "/out/extract/${app}/application/lib/"*.jar; do \
+        [ -e "$jar" ] || continue; \
+        name="$(basename "$jar")"; \
+        if [ -e "/out/lib-store/${name}" ] && ! cmp -s "$jar" "/out/lib-store/${name}"; then \
+          echo "dependency conflict: ${name} differs for ${app}" >&2; exit 1; \
+        fi; \
+        cp -n "$jar" "/out/lib-store/${name}"; \
+        ln -sfn "../../lib-store/${name}" "/out/libs/${app}/${name}"; \
+      done; \
     done \
  && rm -rf /out/extract /out/*-boot.jar
 
@@ -45,6 +53,7 @@ RUN apt-get update \
  && chown -R brainid:brainid /app /data /var/lib/nginx /var/log/nginx /etc/nginx/conf.d
 WORKDIR /app
 COPY --from=backend /out/apps/ /app/apps/
+COPY --from=backend /out/lib-store/ /app/lib-store/
 COPY --from=backend /out/libs/ /app/libs/
 COPY deploy/supervisord.conf /etc/supervisor/supervisord.conf
 COPY --chmod=755 deploy/scripts/ /usr/local/bin/
