@@ -107,7 +107,7 @@ describe('AuthProvider', () => {
     expect(onLogin).not.toHaveBeenCalled();
   });
 
-  it('clears the user and calls onLogout after logout', async () => {
+  it('keeps the user state for the logout navigation and calls onLogout', async () => {
     const service = createService();
     const onLogout = vi.fn();
     render(
@@ -119,11 +119,13 @@ describe('AuthProvider', () => {
     fireEvent.click(screen.getByTestId('logout'));
 
     await waitFor(() => {
-      expect(screen.getByTestId('user').textContent).toBe('anonymous');
+      expect(onLogout).toHaveBeenCalledTimes(1);
     });
     expect(service.logout).toHaveBeenCalledTimes(1);
-    expect(onLogout).toHaveBeenCalledTimes(1);
-    expect(screen.getByTestId('auth').textContent).toBe('false');
+    // Route guards watch this state: clearing it before window.location.replace lets them
+    // start a new OIDC authorization request instead of following the logout URL.
+    expect(screen.getByTestId('user').textContent).toBe('admin');
+    expect(screen.getByTestId('auth').textContent).toBe('true');
   });
 
   it('reports an expired session when the periodic check is rejected as unauthorized', async () => {
