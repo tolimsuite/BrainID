@@ -22,7 +22,9 @@ import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.time.LocalTime;
 import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.Objects;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
@@ -66,10 +68,20 @@ public class AnalysisServiceImpl implements AnalysisService {
     List<AuditStatisticsResult> auditRankResults =
         auditSearchService.appVisitRank(
             EventType.APP_SSO, params.getStartTime(), params.getEndTime());
+    List<String> appIds =
+        auditRankResults.stream()
+            .map(AuditStatisticsResult::getKey)
+            .filter(StringUtils::hasText)
+            .distinct()
+            .toList();
+    Map<String, String> appNames = new HashMap<>();
+    for (AppEntity app : appRepository.findAllById(appIds)) {
+      appNames.put(app.getId(), app.getName());
+    }
     for (AuditStatisticsResult auditRankResult : auditRankResults) {
-
-      String name = getAppName(auditRankResult.getKey());
-      applicationVisitList.add(new AppVisitRankResult(name, auditRankResult.getCount()));
+      applicationVisitList.add(
+          new AppVisitRankResult(
+              appNames.get(auditRankResult.getKey()), auditRankResult.getCount()));
     }
     return applicationVisitList;
   }
@@ -111,14 +123,6 @@ public class AnalysisServiceImpl implements AnalysisService {
             auditStatisticsResult ->
                 new AuthnZoneResult(auditStatisticsResult.getKey(), auditStatisticsResult.getCount()))
         .toList();
-  }
-
-  private String getAppName(String targetId) {
-    if (!StringUtils.hasText(targetId)) {
-      return null;
-    }
-    AppEntity app = appRepository.findById(targetId).orElse(new AppEntity());
-    return app.getName();
   }
 
   private final AuditSearchService auditSearchService;
