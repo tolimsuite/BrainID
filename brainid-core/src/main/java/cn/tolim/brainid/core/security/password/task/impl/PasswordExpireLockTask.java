@@ -3,7 +3,6 @@ package cn.tolim.brainid.core.security.password.task.impl;
 import static cn.tolim.brainid.core.setting.PasswordPolicySettingConstants.PASSWORD_POLICY_DEFAULT_SETTINGS;
 import static cn.tolim.brainid.core.setting.PasswordPolicySettingConstants.PASSWORD_POLICY_VALID_DAYS;
 
-import cn.tolim.brainid.communal.entity.account.UserEntity;
 import cn.tolim.brainid.communal.entity.setting.SettingEntity;
 import cn.tolim.brainid.communal.enums.UserStatus;
 import cn.tolim.brainid.communal.repository.account.UserRepository;
@@ -12,9 +11,7 @@ import cn.tolim.brainid.core.security.password.task.PasswordExpireTask;
 import cn.tolim.brainid.support.i18n.Messages;
 import cn.tolim.brainid.support.lock.Lock;
 import cn.tolim.brainid.support.trace.Trace;
-import com.google.common.collect.Lists;
 import java.time.LocalDateTime;
-import java.util.List;
 import java.util.Objects;
 import lombok.RequiredArgsConstructor;
 import org.slf4j.Logger;
@@ -33,21 +30,11 @@ public class PasswordExpireLockTask implements PasswordExpireTask {
   public void execute() {
     logger.info(Messages.get("log.core.task.password_expire_lock.started"));
 
-    List<UserEntity> list =
-        userRepository.findAllByStatusIn(
-            Lists.newArrayList(UserStatus.PASSWORD_EXPIRED_LOCKED, UserStatus.EXPIRED_LOCKED));
     int expireDays = getExpireDays();
-    for (UserEntity user : list) {
-      if (user.getLastUpdatePasswordTime() == null
-          || !user.getLastUpdatePasswordTime().plusDays(expireDays).isBefore(LocalDateTime.now())
-          || UserStatus.PASSWORD_EXPIRED_LOCKED.equals(user.getStatus())) {
-        continue;
-      }
-      user.setStatus(UserStatus.PASSWORD_EXPIRED_LOCKED);
-      userRepository.save(user);
-      logger.info(
-          Messages.get("log.core.task.password_expire_lock.locked", user.getUsername()));
-    }
+    userRepository.lockPasswordExpiredUsers(
+        UserStatus.EXPIRED_LOCKED,
+        UserStatus.PASSWORD_EXPIRED_LOCKED,
+        LocalDateTime.now().minusDays(expireDays));
     logger.info(Messages.get("log.core.task.password_expire_lock.finished"));
   }
 

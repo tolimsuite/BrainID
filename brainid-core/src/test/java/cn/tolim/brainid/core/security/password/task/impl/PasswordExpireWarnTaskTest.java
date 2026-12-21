@@ -18,7 +18,6 @@ import cn.tolim.brainid.core.message.sms.SmsMsgEventPublish;
 import java.time.LocalDateTime;
 import java.util.List;
 import org.junit.jupiter.api.Test;
-import org.springframework.data.domain.Example;
 
 class PasswordExpireWarnTaskTest {
 
@@ -31,19 +30,16 @@ class PasswordExpireWarnTaskTest {
           settingRepository, userRepository, mailMsgEventPublish, smsMsgEventPublish);
 
   @Test
-  void skipsEnabledUsersWithoutPasswordChangeTimeAndKeepsRemindingOthers() {
-    UserEntity withoutTime =
-        new UserEntity()
-            .setUsername("without-time")
-            .setStatus(UserStatus.ENABLED)
-            .setEmail("without-time@example.com");
+  void remindsEnabledUsersWhosePasswordExpiresInsideWarningWindow() {
     UserEntity expiring =
         new UserEntity()
             .setUsername("expiring")
             .setStatus(UserStatus.ENABLED)
             .setLastUpdatePasswordTime(LocalDateTime.now().minusDays(119))
             .setEmail("expiring@example.com");
-    when(userRepository.findAll(any(Example.class))).thenReturn(List.of(withoutTime, expiring));
+    when(userRepository.findAllByStatusAndLastUpdatePasswordTimeBefore(
+            eq(UserStatus.ENABLED), any(LocalDateTime.class)))
+        .thenReturn(List.of(expiring));
 
     task.execute();
 
