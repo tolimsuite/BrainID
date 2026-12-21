@@ -44,7 +44,17 @@ public interface BrainIdConstants {
 
   String HTTP_HEADER = "HttpHeader";
 
-  String DEFAULT_CSRF_COOKIE_NAME = "brainid-csrf-cookie";
+  String DEFAULT_CSRF_COOKIE_NAME = "__Host-Csrf-Cookie-9gw1t3s3";
+
+  String SESSION_COOKIE_NAME = "__Secure-Session-Cookie-44wiygwj";
+
+  String REMEMBER_ME_COOKIE_NAME = "__Secure-Remember-Me-3y3nu4gd";
+
+  String LOCALE_COOKIE_NAME = "Locale-x122avmn";
+
+  String LAST_LOGIN_IDENTITY_COOKIE_NAME = "Last-Login-Identity-f2zsb3nr";
+
+  String VISIT_ID_COOKIE_NAME = "Visit-Id-o8x5anc1";
 
   String DEFAULT_CSRF_HEADER_NAME = "brainid-csrf";
 
