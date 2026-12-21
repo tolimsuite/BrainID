@@ -127,8 +127,8 @@ export function AuthProvider({
 
   const logout = useCallback(async () => {
     const logoutUrl = await service.logout();
-    setCurrentUser(undefined);
-    setSessionError(undefined);
+    // Callers immediately navigate to the SSO logout URL. Do not clear the user state here:
+    // a lower loading state would make the route guard start a fresh login before that navigation.
     await onLogout?.();
     return logoutUrl;
   }, [onLogout, service]);
