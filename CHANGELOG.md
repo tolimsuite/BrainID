@@ -25,7 +25,7 @@ No changes yet.
   validation still succeeds.
 - Reject disabled or locked accounts on OTP, identity-provider login and identity binding.
 - Fix a null pointer in audit actor lookup that broke every Open API write endpoint annotated
-  with @Audit; prevent Open API from reading or modifying administrator accounts; access-token
+  with `@Audit`; prevent Open API from reading or modifying administrator accounts; access-token
   authentication now verifies that the application exists and is enabled and reports the real
   remaining expiry.
 - Fix the infinite loop and null-time failures in the password expiry lock task and time
