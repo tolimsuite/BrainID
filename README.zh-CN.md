@@ -73,8 +73,9 @@ BrainID 是一个企业身份与访问管理平台。
                PostgreSQL        Redis      Elasticsearch
 ```
 
-四个应用是独立的 Spring Boot 部署单元，彼此不共享 HTTP 会话；SSO 由 auth 会话加 OIDC 重定向
-完成。PostgreSQL 通过 Liquibase 迁移保存账号与应用数据，Redis 承载会话、缓存与协议状态，
+四个应用是独立的 Spring Boot 部署单元；它们在共享的父域 Cookie `__Secure-Session-Cookie-44wiygwj`
+中各自保存会话 ID 槽位（默认 host-only，设置 `BRAINID_SESSION_COOKIE_DOMAIN` 后为 `.slainc.cn`），
+SSO 由 auth 会话加 OIDC 重定向完成。PostgreSQL 通过 Liquibase 迁移保存账号与应用数据，Redis 承载会话、缓存与协议状态，
 Elasticsearch 索引审计事件。部署镜像由 supervisord 托管四个 boot jar 与 nginx。
 
 ## 仓库结构
@@ -120,8 +121,9 @@ PostgreSQL（`jdbc:postgresql://host.docker.internal:5432/brainid`）、Redis
 
 启用 TLS 时，把 `fullchain.pem` 与 `privkey.pem` 放入 `deploy/certs/`，将四个域名解析到
 宿主机，设置 `BRAINID_HTTP_ONLY=false`，把 `BRAINID_HTTPS_PUBLIC_PORT` 设为外部可访问的 TLS
-端口（默认 `8443`），把公开地址改为对应的 `https://` 地址（非 `443` 时包含该端口），并恢复
-`SERVER_SERVLET_SESSION_COOKIE_SECURE=true` 与 `SERVER_SERVLET_SESSION_COOKIE_SAME_SITE=none`。
+端口（默认 `8443`），把公开地址改为对应的 `https://` 地址（非 `443` 时包含该端口），把
+`BRAINID_SESSION_COOKIE_DOMAIN` 设为四端共享的父域（如 `.example.com`）。若需要跨站 POST 携带会话
+Cookie，再设置 `SERVER_SERVLET_SESSION_COOKIE_SAME_SITE=none`。
 若要在本地构建其他 tag 的镜像，先执行
 `docker build -t ccr.ccs.tencentyun.com/tolim/brainid:<version> .`，
 并把 `BRAINID_VERSION` 设为该 tag。HTTP 监听会按 `BRAINID_HTTPS_PUBLIC_PORT` 重定向到

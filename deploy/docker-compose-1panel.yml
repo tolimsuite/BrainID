@@ -36,6 +36,8 @@ services:
       - BRAINID_MGT_DOMAIN=mgt.slainc.cn
       - BRAINID_OPENAPI_DOMAIN=openapi.slainc.cn
       - BRAINID_AUTH_DOMAIN=sso.slainc.cn
+      - BRAINID_SESSION_COOKIE_DOMAIN=.slainc.cn
+      - BRAINID_AUTH_REMEMBER_ME_KEY=${BRAINID_AUTH_REMEMBER_ME_KEY:-}
       - BRAINID_SERVER_PORTALPUBLICBASEURL=https://portal.slainc.cn
       - BRAINID_SERVER_MGTPUBLICBASEURL=https://mgt.slainc.cn
       - BRAINID_SERVER_OPENAPIPUBLICBASEURL=https://openapi.slainc.cn

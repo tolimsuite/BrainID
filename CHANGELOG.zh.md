@@ -6,6 +6,11 @@ BrainID 的重要变更记录在此。
 
 ### 新增功能
 
+- 四个应用改用单一的父域会话 Cookie `__Secure-Session-Cookie-44wiygwj`（每个应用一个会话槽位），
+  并新增 `__Secure-Remember-Me-3y3nu4gd`、`Last-Login-Identity-f2zsb3nr`、`Visit-Id-o8x5anc1`；
+  `brainid-csrf-cookie` 更名为 `__Host-Csrf-Cookie-9gw1t3s3` 并显式设置 Secure 与 SameSite=Lax，
+  `brainid.locale` 更名为 `Locale-x122avmn`。设置 `BRAINID_SESSION_COOKIE_DOMAIN` 后四端共享父域
+  Cookie，未设置时仍为 host-only；旧会话需要重新登录。
 - Open API 访问令牌新增按应用配置的细粒度 Scope（用户/组织/应用账号的读写）与组织范围隔离；
   管理控制台应用配置可设置允许的 Scope 及可管理的组织子树，未配置时默认拒绝访问。
 
@@ -41,6 +46,8 @@ BrainID 的重要变更记录在此。
 
 ### 其他变更
 
+- 1Panel 部署设置 `BRAINID_SESSION_COOKIE_DOMAIN=.slainc.cn`；通用 compose 的会话 Cookie 默认
+  改为 `Secure=true`，`BRAINID_AUTH_REMEMBER_ME_KEY` 可固定 remember-me 令牌签名密钥。
 - 新增 Liquibase 迁移，为 JWT 应用配置增加 post_logout_redirect_uri；管理控制台可配置
   JWT 登出回调地址。
 - 新增 `brainid.server.trusted-proxy-cidrs`（`BRAINID_SERVER_TRUSTEDPROXYCIDRS`）配置；

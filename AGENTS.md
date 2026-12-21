@@ -30,8 +30,13 @@ These instructions apply to the entire repository.
 - The auth service public URL comes from `brainid.server.auth-public-base-url`
   (`BRAINID_SERVER_AUTHPUBLICBASEURL` in deployments). OIDC issuer, discovery, and callback URLs
   resolve through `ContextService.getOidcPublicBaseUrl()`.
-- Sessions are not shared between applications. SSO is the auth-service session plus OIDC
-  redirects; logout propagates through RP-initiated and OIDC back-channel logout.
+- Applications keep their own Spring Session namespaces, but all four share one parent-domain
+  envelope cookie (`__Secure-Session-Cookie-44wiygwj`, one slot per application). Set
+  `BRAINID_SESSION_COOKIE_DOMAIN` to the common parent (for example `.slainc.cn`) in deployment;
+  the cookie stays host-only when the setting is empty. SSO is the auth-service session plus OIDC
+  redirects; logout propagates through RP-initiated and OIDC back-channel logout. Other cookies
+  are `__Host-Csrf-Cookie-9gw1t3s3` (per origin), `__Secure-Remember-Me-3y3nu4gd`, `Locale-x122avmn`,
+  `Last-Login-Identity-f2zsb3nr`, and `Visit-Id-o8x5anc1`.
   Cross-service asynchronous messaging uses RabbitMQ through `brainid-rabbitmq` (Spring Boot's
   RabbitMQ starter, `RabbitTemplate`, and `@RabbitListener`). Configuration refresh, session
   revocation notifications, and mail/SMS delivery use RabbitMQ; local audit events remain
@@ -108,7 +113,7 @@ These instructions apply to the entire repository.
 - Bean Validation annotations use `{validation.<module>.…}` keys resolved through
   `spring.messages.basename=i18n/messages`, configured in every application's
   `application.properties`.
-- The locale comes from the `brainid.locale` cookie, then `Accept-Language`, then Simplified
+- The locale comes from the `Locale-x122avmn` cookie, then `Accept-Language`, then Simplified
   Chinese (`BrainIdLocaleResolver` in `brainid-communal`).
 - Frontend user-facing text and error messages use the `@brainid/site-i18n` locale resources in
   both `zh-CN` and `en-US`; do not hardcode display strings in components.
@@ -157,7 +162,7 @@ These instructions apply to the entire repository.
 - `@brainid/site-i18n` is the in-house i18n package; do not add a third-party i18n library.
   It exposes the core API, React bindings under `@brainid/site-i18n/react`, and the Ant Design
   locale mapping under `@brainid/site-i18n/antd`. It resolves the locale on the server from
-  the `brainid.locale` cookie and the Accept-Language header, and stores preferences in
+  the `Locale-x122avmn` cookie and the Accept-Language header, and stores preferences in
   localStorage plus the same cookie so a server render (if added later) and the client agree.
 - Locale resources are flat modules of dot-separated keys default-exported from a TypeScript
   file (Ant Design Pro style), for example `export default { 'component.tagSelect.expand': '展开' }`;
@@ -231,9 +236,10 @@ These instructions apply to the entire repository.
 - TLS certificates for the four domains go in `deploy/certs/` as `fullchain.pem` and
   `privkey.pem`. The image serves TLS from them by default; `BRAINID_HTTP_ONLY=true` serves
   plain HTTP on `8080` and is the generic stack's local default and the 1Panel mode behind the
-  external TLS-terminating proxy. When the generic stack terminates TLS itself, also set
-  `SERVER_SERVLET_SESSION_COOKIE_SECURE=true` and `SERVER_SERVLET_SESSION_COOKIE_SAME_SITE=none`
-  (the generic stack defaults them to `false`/`lax` for plain HTTP).
+  external TLS-terminating proxy. The generic stack defaults session cookies to `Secure=true`
+  and `SameSite=lax`; when it terminates TLS itself set `SERVER_SERVLET_SESSION_COOKIE_SAME_SITE=none`
+  only if a cross-site POST must carry the session cookie, and set
+  `BRAINID_SESSION_COOKIE_DOMAIN` to the shared parent domain of the four hosts.
 - Each process derives its public base URL (`brainid.server.*-public-base-url`, used by OIDC
   issuers, SSO callbacks, and email links) from its domain and the TLS mode in
   `deploy/scripts/run-java.sh`; override `BRAINID_SERVER_[AUTH|MGT|PORTAL|OPENAPI]PUBLICBASEURL`
