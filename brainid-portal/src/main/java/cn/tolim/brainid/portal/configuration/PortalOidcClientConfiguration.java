@@ -98,7 +98,7 @@ public class PortalOidcClientConfiguration {
   public OidcBackChannelLogoutHandler oidcBackChannelLogoutHandler(
       OidcSessionRegistry oidcSessionRegistry,
       SupportProperties supportProperties,
-      @Value("${server.servlet.session.cookie.name:brainid-portal-cookie}")
+      @Value("${server.servlet.session.cookie.name:__Secure-Session-Cookie-44wiygwj}")
           String sessionCookieName) {
     OidcBackChannelLogoutHandler handler = new OidcBackChannelLogoutHandler(oidcSessionRegistry);
     handler.setSessionCookieName(sessionCookieName);

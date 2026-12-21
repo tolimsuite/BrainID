@@ -95,7 +95,7 @@ public class MgtOidcClientConfiguration {
   public OidcBackChannelLogoutHandler oidcBackChannelLogoutHandler(
       OidcSessionRegistry oidcSessionRegistry,
       SupportProperties supportProperties,
-      @Value("${server.servlet.session.cookie.name:brainid-mgt-cookie}") String sessionCookieName) {
+      @Value("${server.servlet.session.cookie.name:__Secure-Session-Cookie-44wiygwj}") String sessionCookieName) {
     OidcBackChannelLogoutHandler handler = new OidcBackChannelLogoutHandler(oidcSessionRegistry);
     handler.setSessionCookieName(sessionCookieName);
     handler.setLogoutUri(
