@@ -1,6 +1,6 @@
 {
   "name": "@brainid/site-i18n",
-  "version": "0.1.6-ga",
+  "version": "0.1.7-ga",
   "private": true,
   "type": "module",
   "sideEffects": false,
