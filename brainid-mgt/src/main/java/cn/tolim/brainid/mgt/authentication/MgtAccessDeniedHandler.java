@@ -1,5 +1,6 @@
 package cn.tolim.brainid.mgt.authentication;
 
+import cn.tolim.brainid.support.context.ServletContextService;
 import cn.tolim.brainid.support.i18n.Messages;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
@@ -21,6 +22,10 @@ public class MgtAccessDeniedHandler implements AccessDeniedHandler {
       AccessDeniedException accessDeniedException)
       throws IOException {
     logger.debug(Messages.get("log.mgt.access_denied.current_user"));
+    if (ServletContextService.isHtmlRequest(request)) {
+      response.sendRedirect("/403");
+      return;
+    }
     response.sendError(
         HttpStatus.FORBIDDEN.value(), Messages.get("error.mgt.auth.access_denied"));
   }

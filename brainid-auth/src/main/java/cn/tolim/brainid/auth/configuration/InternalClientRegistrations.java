@@ -63,6 +63,7 @@ public class InternalClientRegistrations {
         .authorizationGrantType(AuthorizationGrantType.REFRESH_TOKEN)
         .redirectUri(normalizedBaseUrl + "/login/oauth2/code/" + clientId)
         .postLogoutRedirectUri(normalizedBaseUrl + "/")
+        .postLogoutRedirectUri(normalizedBaseUrl + "/403")
         .scope(OidcScopes.OPENID)
         .scope(OidcScopes.PROFILE)
         .scope(OidcScopes.EMAIL)

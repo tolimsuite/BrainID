@@ -24,16 +24,17 @@ export const RouteGuard = ({ children }: Readonly<{ children: ReactNode }>): Rea
     (onStoreChange) => history.listen(onStoreChange),
     () => history.location.pathname
   );
+  const isForbiddenPage = pathname === '/403';
   const [retrying, setRetrying] = useState(false);
   const [statusCheck, setStatusCheck] = useState<SessionStatusCheck>();
   const [statusCheckAttempt, setStatusCheckAttempt] = useState(0);
 
   useEffect(() => {
-    if (loading || currentUser !== undefined || sessionError !== undefined) {
+    if (isForbiddenPage || loading || currentUser !== undefined || sessionError !== undefined) {
       return;
     }
     window.location.assign('/oauth2/authorization/mgt');
-  }, [currentUser, loading, sessionError]);
+  }, [currentUser, isForbiddenPage, loading, sessionError]);
 
   useEffect(() => {
     if (loading || currentUser === undefined) {
@@ -67,6 +68,10 @@ export const RouteGuard = ({ children }: Readonly<{ children: ReactNode }>): Rea
       active = false;
     };
   }, [currentUser, loading, pathname, statusCheckAttempt]);
+
+  if (isForbiddenPage) {
+    return <>{children}</>;
+  }
 
   if (loading) {
     return <PageLoading />;

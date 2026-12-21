@@ -13,12 +13,14 @@ function renderPage(page: ReactElement) {
 afterEach(cleanup);
 
 describe('error pages', () => {
-  it('renders the forbidden page with a link back home', () => {
+  it('renders the forbidden page with a link back to login', () => {
     renderPage(<ForbiddenPage />);
 
     expect(screen.getByText('无权限访问')).toBeDefined();
     expect(screen.getByText('你没有访问该页面或执行此操作的权限。')).toBeDefined();
-    expect(screen.getByRole('link', { name: '返回首页' }).getAttribute('href')).toBe('/');
+    expect(screen.getByRole('link', { name: '重新登录' }).getAttribute('href')).toBe(
+      '/oauth2/authorization/mgt'
+    );
   });
 
   it('renders the not-found page', () => {

@@ -26,6 +26,7 @@ import org.springframework.mock.web.MockHttpSession;
 import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
 import org.springframework.security.core.authority.AuthorityUtils;
 import org.springframework.security.core.context.SecurityContextHolder;
+import org.springframework.security.oauth2.core.oidc.OidcIdToken;
 import org.springframework.security.oauth2.core.oidc.user.OidcUser;
 
 class MgtOidcLoginSuccessHandlerTest {
@@ -33,6 +34,42 @@ class MgtOidcLoginSuccessHandlerTest {
   @AfterEach
   void cleanup() {
     SecurityContextHolder.clearContext();
+  }
+
+  @Test
+  void redirectsDeniedLoginThroughLogoutToForbiddenPage() throws Exception {
+    AdministratorService administratorService = mock(AdministratorService.class);
+    when(administratorService.getUserDetails("user-id")).thenReturn(null);
+    MgtOidcLoginSuccessHandler handler =
+        new MgtOidcLoginSuccessHandler(
+            administratorService,
+            mock(UserRepository.class),
+            mock(AuditEventPublish.class),
+            mock(WebAuthenticationDetailsSource.class),
+            mock(RedisOidcSessionRegistry.class),
+            "https://sso.example.com",
+            "https://mgt.example.com/403");
+    OidcUser oidcUser = mock(OidcUser.class);
+    when(oidcUser.getSubject()).thenReturn("user-id");
+    OidcIdToken idToken = mock(OidcIdToken.class);
+    when(idToken.getTokenValue()).thenReturn("id-token");
+    when(oidcUser.getIdToken()).thenReturn(idToken);
+    UsernamePasswordAuthenticationToken authentication =
+        UsernamePasswordAuthenticationToken.authenticated(oidcUser, null, List.of());
+    MockHttpServletRequest request = new MockHttpServletRequest();
+    MockHttpSession session = (MockHttpSession) request.getSession();
+    MockHttpServletResponse response = new MockHttpServletResponse();
+
+    handler.onAuthenticationSuccess(request, response, authentication);
+
+    assertThat(response.getStatus()).isEqualTo(302);
+    assertThat(response.getRedirectedUrl())
+        .startsWith("https://sso.example.com/connect/logout?")
+        .contains("id_token_hint=id-token")
+        .contains("client_id=mgt")
+        .contains("post_logout_redirect_uri=https://mgt.example.com/403");
+    assertThat(session.isInvalid()).isTrue();
+    assertThat(SecurityContextHolder.getContext().getAuthentication()).isNull();
   }
 
   @Test
@@ -69,7 +106,9 @@ class MgtOidcLoginSuccessHandlerTest {
             mock(UserRepository.class),
             mock(AuditEventPublish.class),
             detailsSource,
-            oidcSessionRegistry);
+            oidcSessionRegistry,
+            "https://sso.example.com",
+            "https://mgt.example.com/403");
     OidcUser oidcUser = mock(OidcUser.class);
     when(oidcUser.getSubject()).thenReturn("user-id");
     UsernamePasswordAuthenticationToken authentication =

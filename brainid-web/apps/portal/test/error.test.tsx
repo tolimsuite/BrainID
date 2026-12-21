@@ -18,7 +18,7 @@ describe('error pages', () => {
 
     expect(screen.getByText('无权限访问')).toBeDefined();
     expect(screen.getByText('你没有访问该页面或执行此操作的权限。')).toBeDefined();
-    expect(screen.getByRole('link', { name: '返回首页' }).getAttribute('href')).toBe('/');
+    expect(screen.getByRole('link', { name: '返回首页' }).getAttribute('href')).toBe('/account');
   });
 
   it('renders the not-found page with a link back to sign-in', () => {
