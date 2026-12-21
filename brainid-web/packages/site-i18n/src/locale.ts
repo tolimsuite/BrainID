@@ -1,4 +1,4 @@
-export const LOCALE_COOKIE_NAME = 'brainid.locale';
+export const LOCALE_COOKIE_NAME = 'Locale-x122avmn';
 
 const LOCALE_STORAGE_KEY = LOCALE_COOKIE_NAME;
 const ONE_YEAR_SECONDS = 31_536_000;
@@ -33,7 +33,11 @@ export function readStoredLocale(): string | null {
     return null;
   }
   try {
-    return window.localStorage.getItem(LOCALE_STORAGE_KEY);
+    return (
+      window.localStorage.getItem(LOCALE_STORAGE_KEY) ??
+      window.localStorage.getItem('BRAINID-locale') ??
+      window.localStorage.getItem('brainid.locale')
+    );
   } catch {
     return null;
   }
@@ -45,11 +49,14 @@ export function persistLocale(locale: string): void {
   }
   try {
     window.localStorage.setItem(LOCALE_STORAGE_KEY, locale);
+    window.localStorage.removeItem('BRAINID-locale');
+    window.localStorage.removeItem('brainid.locale');
   } catch {
     // Private or embedded contexts may deny storage; the cookie still reaches the server.
   }
   if (typeof document !== 'undefined') {
-    document.cookie = `${LOCALE_COOKIE_NAME}=${encodeURIComponent(locale)}; path=/; max-age=${ONE_YEAR_SECONDS}; samesite=lax`;
+    const secure = window.location.protocol === 'https:' ? '; secure' : '';
+    document.cookie = `${LOCALE_COOKIE_NAME}=${encodeURIComponent(locale)}; path=/; max-age=${ONE_YEAR_SECONDS}; samesite=lax${secure}`;
   }
 }
 

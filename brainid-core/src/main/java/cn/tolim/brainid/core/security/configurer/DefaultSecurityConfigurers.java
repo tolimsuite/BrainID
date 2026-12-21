@@ -255,6 +255,8 @@ public class DefaultSecurityConfigurers {
       CookieCsrfTokenRepository repository = CookieCsrfTokenRepository.withHttpOnlyFalse();
       repository.setCookieName(DEFAULT_CSRF_COOKIE_NAME);
       repository.setHeaderName(DEFAULT_CSRF_HEADER_NAME);
+      repository.setCookiePath("/");
+      repository.setCookieCustomizer(cookie -> cookie.secure(true).sameSite("Lax"));
       csrf.csrfTokenRequestHandler(new SpaCsrfTokenRequestHandler());
       csrf.csrfTokenRepository(repository);
       csrf.ignoringRequestMatchers(requestMatcher);

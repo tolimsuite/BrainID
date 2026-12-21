@@ -44,7 +44,7 @@ describe('LocaleSwitch', () => {
     await waitFor(() => {
       expect(i18n.locale).toBe('en-US');
     });
-    expect(window.localStorage.getItem('brainid.locale')).toBe('en-US');
+    expect(window.localStorage.getItem('Locale-x122avmn')).toBe('en-US');
     expect(screen.getByRole('button', { name: 'Switch language' }).textContent).toContain('中文');
 
     fireEvent.click(screen.getByRole('button', { name: 'Switch language' }));
