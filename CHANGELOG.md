@@ -6,6 +6,14 @@ All notable changes to BrainID are documented here.
 
 No changes yet.
 
+## [0.1.5-ga] - 2026-12-21
+
+### Bug Fixes
+
+- Fix the 0.1.4-ga startup failure of auth and open-api: the identity-source user post-processor no
+  longer requires session beans that only some applications provide, and auth now exposes
+  `SsoSessionManager`.
+
 ## [0.1.4-ga] - 2026-12-21
 
 ### New Features
