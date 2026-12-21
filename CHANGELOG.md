@@ -6,6 +6,13 @@ All notable changes to BrainID are documented here.
 
 No changes yet.
 
+## [0.1.6-ga] - 2026-12-21
+
+### Bug Fixes
+
+- Fix the 0.1.5-ga open-api startup failure when an identity source is enabled: the identity-source
+  event post-processor no longer requires session beans that only some applications expose.
+
 ## [0.1.5-ga] - 2026-12-21
 
 ### Bug Fixes
