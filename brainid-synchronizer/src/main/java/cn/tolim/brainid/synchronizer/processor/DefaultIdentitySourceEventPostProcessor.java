@@ -40,6 +40,7 @@ import java.util.stream.Collectors;
 import lombok.extern.slf4j.Slf4j;
 import org.apache.commons.lang3.RandomStringUtils;
 import org.apache.commons.lang3.StringUtils;
+import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.security.core.session.SessionInformation;
 import org.springframework.security.core.session.SessionRegistry;
@@ -522,8 +523,14 @@ public class DefaultIdentitySourceEventPostProcessor extends AbstractIdentitySou
     if (StringUtils.isBlank(username)) {
       return;
     }
-    ssoSessionManager.terminateUserSessions(username);
-    sessionRegistry.getAllSessions(username, false).forEach(SessionInformation::expireNow);
+    SsoSessionManager ssoSessionManager = this.ssoSessionManagerProvider.getIfAvailable();
+    if (ssoSessionManager != null) {
+      ssoSessionManager.terminateUserSessions(username);
+    }
+    SessionRegistry sessionRegistry = this.sessionRegistryProvider.getIfAvailable();
+    if (sessionRegistry != null) {
+      sessionRegistry.getAllSessions(username, false).forEach(SessionInformation::expireNow);
+    }
   }
 
   void createOrganizations(
@@ -794,9 +801,9 @@ public class DefaultIdentitySourceEventPostProcessor extends AbstractIdentitySou
 
   private final UserGroupMemberRepository userGroupMemberRepository;
 
-  private final SessionRegistry sessionRegistry;
+  private final ObjectProvider<SessionRegistry> sessionRegistryProvider;
 
-  private final SsoSessionManager ssoSessionManager;
+  private final ObjectProvider<SsoSessionManager> ssoSessionManagerProvider;
 
   public DefaultIdentitySourceEventPostProcessor(
       MailMsgEventPublish mailMsgEventPublish,
@@ -816,8 +823,8 @@ public class DefaultIdentitySourceEventPostProcessor extends AbstractIdentitySou
       Storage storage,
       UserDetailRepository userDetailRepository,
       UserGroupMemberRepository userGroupMemberRepository,
-      SessionRegistry sessionRegistry,
-      SsoSessionManager ssoSessionManager) {
+      ObjectProvider<SessionRegistry> sessionRegistryProvider,
+      ObjectProvider<SsoSessionManager> ssoSessionManagerProvider) {
     super(
         mailMsgEventPublish,
         passwordEncoder,
@@ -836,7 +843,7 @@ public class DefaultIdentitySourceEventPostProcessor extends AbstractIdentitySou
     this.identitySourceEventRecordRepository = identitySourceEventRecordRepository;
     this.userDetailRepository = userDetailRepository;
     this.userGroupMemberRepository = userGroupMemberRepository;
-    this.sessionRegistry = sessionRegistry;
-    this.ssoSessionManager = ssoSessionManager;
+    this.sessionRegistryProvider = sessionRegistryProvider;
+    this.ssoSessionManagerProvider = ssoSessionManagerProvider;
   }
 }

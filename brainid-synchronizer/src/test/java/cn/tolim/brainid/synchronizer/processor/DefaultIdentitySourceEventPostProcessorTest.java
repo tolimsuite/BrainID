@@ -38,6 +38,7 @@ import java.util.Set;
 import org.junit.jupiter.api.Test;
 import org.mockito.ArgumentCaptor;
 import org.springframework.security.crypto.password.PasswordEncoder;
+import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.security.core.session.SessionRegistry;
 import org.springframework.transaction.PlatformTransactionManager;
 import org.springframework.transaction.TransactionDefinition;
@@ -77,8 +78,15 @@ class DefaultIdentitySourceEventPostProcessorTest {
           mock(Storage.class),
           userDetailRepository,
           userGroupMemberRepository,
-          sessionRegistry,
-          ssoSessionManager);
+          provider(sessionRegistry),
+          provider(ssoSessionManager));
+
+  @SuppressWarnings("unchecked")
+  private static <T> ObjectProvider<T> provider(T value) {
+    ObjectProvider<T> provider = mock(ObjectProvider.class);
+    when(provider.getIfAvailable()).thenReturn(value);
+    return provider;
+  }
 
   @Test
   void leaveOnlyDeletesUsersFromTheEventIdentitySource() {
