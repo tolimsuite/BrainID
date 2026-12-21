@@ -6,7 +6,7 @@ const API_PROXY_TARGET = process.env.BRAINID_API_PROXY_TARGET ?? 'http://localho
 
 export default defineConfig({
   favicons: ['/ui-assets/BrainID.svg'],
-  title: 'BrainID Portal',
+  title: 'BrainID UC',
   hash: true,
   esbuildMinifyIIFE: true,
   // Workspace packages are consumed as source; MFSU's dependency cache goes stale on their edits.
