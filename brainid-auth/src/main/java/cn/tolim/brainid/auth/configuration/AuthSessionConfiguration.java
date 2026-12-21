@@ -1,6 +1,7 @@
 package cn.tolim.brainid.auth.configuration;
 
 import cn.tolim.brainid.core.security.session.ClusterSessionRegistryImpl;
+import cn.tolim.brainid.core.security.session.SsoSessionManager;
 import org.springframework.boot.session.data.redis.autoconfigure.SessionDataRedisProperties;
 import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.context.annotation.Bean;
@@ -30,5 +31,10 @@ public class AuthSessionConfiguration {
       SessionDataRedisProperties sessionDataRedisProperties) {
     return new ClusterSessionRegistryImpl<>(
         sessionRepository, sessionDataRedisProperties.getNamespace());
+  }
+
+  @Bean
+  public SsoSessionManager ssoSessionManager(SessionRegistry sessionRegistry) {
+    return new SsoSessionManager(sessionRegistry);
   }
 }
