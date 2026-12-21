@@ -1,0 +1,29 @@
+import { I18nProvider } from '@brainid/site-i18n/react';
+import { cleanup, render, screen } from '@testing-library/react';
+import type { ReactElement } from 'react';
+import { afterEach, describe, expect, it } from 'vitest';
+
+import { i18n } from '../src/locales';
+import { ForbiddenPage, NotFoundPage } from '../src/modules/error';
+
+function renderPage(page: ReactElement) {
+  return render(<I18nProvider i18n={i18n}>{page}</I18nProvider>);
+}
+
+afterEach(cleanup);
+
+describe('error pages', () => {
+  it('renders the forbidden page with a link back home', () => {
+    renderPage(<ForbiddenPage />);
+
+    expect(screen.getByText('无权限访问')).toBeDefined();
+    expect(screen.getByText('你没有访问该页面或执行此操作的权限。')).toBeDefined();
+    expect(screen.getByRole('link', { name: '返回首页' }).getAttribute('href')).toBe('/');
+  });
+
+  it('renders the not-found page', () => {
+    renderPage(<NotFoundPage />);
+
+    expect(screen.getByText('页面不存在')).toBeDefined();
+  });
+});

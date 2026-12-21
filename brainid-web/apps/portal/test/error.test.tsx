@@ -4,7 +4,7 @@ import type { ReactElement } from 'react';
 import { afterEach, describe, expect, it } from 'vitest';
 
 import { i18n } from '../src/locales';
-import { ErrorPage, GeneralErrorPage, NotFoundPage } from '../src/modules/error';
+import { ErrorPage, ForbiddenPage, GeneralErrorPage, NotFoundPage } from '../src/modules/error';
 
 function renderPage(page: ReactElement) {
   return render(<I18nProvider i18n={i18n}>{page}</I18nProvider>);
@@ -13,6 +13,14 @@ function renderPage(page: ReactElement) {
 afterEach(cleanup);
 
 describe('error pages', () => {
+  it('renders the forbidden page with a link back home', () => {
+    renderPage(<ForbiddenPage />);
+
+    expect(screen.getByText('无权限访问')).toBeDefined();
+    expect(screen.getByText('你没有访问该页面或执行此操作的权限。')).toBeDefined();
+    expect(screen.getByRole('link', { name: '返回首页' }).getAttribute('href')).toBe('/');
+  });
+
   it('renders the not-found page with a link back to sign-in', () => {
     renderPage(<NotFoundPage />);
 

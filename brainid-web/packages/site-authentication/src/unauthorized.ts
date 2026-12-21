@@ -2,6 +2,7 @@ import type { AxiosError, AxiosInstance } from 'axios';
 
 export interface UnauthorizedHandlerOptions {
   onUnauthorized: (error: AxiosError) => void;
+  onForbidden?: (error: AxiosError) => void;
   isIgnoredUrl?: (url: string | undefined) => boolean;
 }
 
@@ -18,8 +19,13 @@ export function installUnauthorizedHandler(
 ): () => void {
   const isIgnoredUrl = options.isIgnoredUrl ?? defaultIsIgnoredUrl;
   const interceptorId = axios.interceptors.response.use(undefined, (error: AxiosError) => {
-    if (error.response?.status === 401 && !isIgnoredUrl(error.config?.url)) {
+    if (isIgnoredUrl(error.config?.url)) {
+      return Promise.reject(error);
+    }
+    if (error.response?.status === 401) {
       options.onUnauthorized(error);
+    } else if (error.response?.status === 403) {
+      options.onForbidden?.(error);
     }
     return Promise.reject(error);
   });

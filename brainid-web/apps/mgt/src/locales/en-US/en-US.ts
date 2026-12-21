@@ -178,7 +178,10 @@ export default {
   'error.retry': 'Retry',
   'error.notFoundTitle': 'Page not found',
   'error.notFoundDescription': 'The page you visited does not exist or has been removed.',
+  'error.forbiddenTitle': 'Access denied',
+  'error.forbiddenDescription': 'You do not have permission to access this page or perform this action.',
   'error.generalTitle': 'Page error',
   'error.generalDescription': 'The page failed to render. Refresh or sign in again.',
-  'error.backToLogin': 'Sign in again'
+  'error.backToLogin': 'Sign in again',
+  'error.backToHome': 'Back to home'
 };
