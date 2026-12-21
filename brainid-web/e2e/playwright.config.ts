@@ -4,7 +4,7 @@ import { fileURLToPath } from 'node:url';
 import { defineConfig, devices } from '@playwright/test';
 
 const mgtUrl = process.env.BRAINID_E2E_MGT_URL ?? 'http://localhost:1898';
-const portalUrl = process.env.BRAINID_E2E_PORTAL_URL ?? 'http://localhost:1989';
+const ucUrl = process.env.BRAINID_E2E_UC_URL ?? 'http://localhost:1989';
 const configDir = path.dirname(fileURLToPath(import.meta.url));
 const storageState = (name: string): string => path.join(configDir, 'tests/.auth', name);
 
@@ -38,19 +38,19 @@ export default defineConfig({
       }
     },
     {
-      name: 'portal',
-      testMatch: /portal\.spec\.ts/,
+      name: 'uc',
+      testMatch: /uc\.spec\.ts/,
       dependencies: ['setup'],
       use: {
         ...devices['Desktop Chrome'],
-        baseURL: portalUrl,
-        storageState: storageState('portal.json')
+        baseURL: ucUrl,
+        storageState: storageState('uc.json')
       }
     },
     {
       name: 'api',
       testMatch: /api\.spec\.ts/,
-      use: { baseURL: portalUrl }
+      use: { baseURL: ucUrl }
     }
   ]
 });

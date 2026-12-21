@@ -41,7 +41,7 @@ class SamlResponseGeneratorTest {
   @Test
   void generatesSignedResponseWithNameIdAndAttributes() throws Exception {
     SupportProperties properties = new SupportProperties();
-    properties.getServer().setPortalPublicBaseUrl("https://portal.example.com");
+    properties.getServer().setUcPublicBaseUrl("https://uc.example.com");
     ApplicationContext applicationContext = Mockito.mock(ApplicationContext.class);
     Mockito.when(applicationContext.getBean(SupportProperties.class)).thenReturn(properties);
     ApplicationContextHelp.setApplicationContext(applicationContext);
@@ -144,7 +144,7 @@ class SamlResponseGeneratorTest {
   @Test
   void generatesUnsolicitedResponseForIdpInitiatedSso() throws Exception {
     SupportProperties properties = new SupportProperties();
-    properties.getServer().setPortalPublicBaseUrl("https://portal.example.com");
+    properties.getServer().setUcPublicBaseUrl("https://uc.example.com");
     ApplicationContext applicationContext = Mockito.mock(ApplicationContext.class);
     Mockito.when(applicationContext.getBean(SupportProperties.class)).thenReturn(properties);
     ApplicationContextHelp.setApplicationContext(applicationContext);
@@ -164,7 +164,7 @@ class SamlResponseGeneratorTest {
   @Test
   void generatesEncryptedAssertionDecryptableBySp() throws Exception {
     SupportProperties properties = new SupportProperties();
-    properties.getServer().setPortalPublicBaseUrl("https://portal.example.com");
+    properties.getServer().setUcPublicBaseUrl("https://uc.example.com");
     ApplicationContext applicationContext = Mockito.mock(ApplicationContext.class);
     Mockito.when(applicationContext.getBean(SupportProperties.class)).thenReturn(properties);
     ApplicationContextHelp.setApplicationContext(applicationContext);

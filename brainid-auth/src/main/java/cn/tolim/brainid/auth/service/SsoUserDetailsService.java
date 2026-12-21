@@ -24,15 +24,15 @@ public class SsoUserDetailsService implements UserDetailsService {
         findByUsernameOrPhoneOrEmail(username)
             .orElseThrow(
                 () -> {
-                  logger.info(Messages.get("log.portal.userdetail.account_not_found"));
+                  logger.info(Messages.get("log.uc.userdetail.account_not_found"));
                   return new UsernameNotFoundException(
-                      Messages.get("error.portal.userdetail.invalid_credentials"));
+                      Messages.get("error.uc.userdetail.invalid_credentials"));
                 });
     if (user.isLocked()) {
-      logger.info(Messages.get("log.portal.userdetail.user_locked", user.getId()));
+      logger.info(Messages.get("log.uc.userdetail.user_locked", user.getId()));
     }
     if (user.isDisabled()) {
-      logger.info(Messages.get("log.portal.userdetail.user_disabled", user.getId()));
+      logger.info(Messages.get("log.uc.userdetail.user_disabled", user.getId()));
     }
     return user.toUserDetails(Set.of());
   }

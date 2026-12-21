@@ -11,7 +11,7 @@ import {
   watchConsole
 } from './helpers';
 
-const portalUrl = process.env.BRAINID_E2E_PORTAL_URL ?? 'http://localhost:1989';
+const ucUrl = process.env.BRAINID_E2E_UC_URL ?? 'http://localhost:1989';
 
 async function signIn(
   page: Parameters<typeof submitLogin>[0],
@@ -41,13 +41,13 @@ test('normalizes the administrator password and captures sessions', async ({ pag
   await expect(page).toHaveURL(/\/dashboard$/);
   await page.context().storageState({ path: STORAGE_STATE.mgt });
 
-  await page.goto(`${portalUrl}/`);
+  await page.goto(`${ucUrl}/`);
   await expect(page).toHaveURL(/\/account/, { timeout: 30_000 });
   await expect(page.locator('input[id="username"], input[id$="_username"]')).toHaveValue(
     ADMIN_USERNAME,
     { timeout: 30_000 }
   );
-  await page.context().storageState({ path: STORAGE_STATE.portal });
+  await page.context().storageState({ path: STORAGE_STATE.uc });
 
   expectNoConsoleErrors(errors);
 });

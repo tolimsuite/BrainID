@@ -27,17 +27,17 @@ class ContextServiceTest {
   }
 
   @Test
-  void buildsRelativeLoginUrlWhenPortalBaseUrlIsUnset() {
-    assertThat(ContextService.getPortalLoginUrl()).isEqualTo("/login");
+  void buildsRelativeLoginUrlWhenUcBaseUrlIsUnset() {
+    assertThat(ContextService.getUcLoginUrl()).isEqualTo("/login");
   }
 
   @Test
-  void buildsAbsoluteLoginUrlWhenPortalBaseUrlIsConfigured() {
+  void buildsAbsoluteLoginUrlWhenUcBaseUrlIsConfigured() {
     SupportProperties properties = new SupportProperties();
-    properties.getServer().setPortalPublicBaseUrl("https://id.example.com");
+    properties.getServer().setUcPublicBaseUrl("https://id.example.com");
     bindSupportProperties(properties);
 
-    assertThat(ContextService.getPortalLoginUrl()).isEqualTo("https://id.example.com/login");
+    assertThat(ContextService.getUcLoginUrl()).isEqualTo("https://id.example.com/login");
   }
 
   private void bindSupportProperties(SupportProperties properties) {

@@ -98,7 +98,7 @@ class BackChannelLogoutSenderTest {
     assertThat(jwt.getHeader().getKeyID()).isEqualTo("test-key");
     JWTClaimsSet claims = jwt.getJWTClaimsSet();
     assertThat(claims.getIssuer()).isEqualTo(ISSUER);
-    assertThat(claims.getAudience()).containsExactly("portal");
+    assertThat(claims.getAudience()).containsExactly("uc");
     assertThat(claims.getSubject()).isEqualTo("alice");
     assertThat(claims.getStringClaim("sid")).isEqualTo("sid-hash");
     assertThat(claims.getStringClaim("nonce")).isNull();
@@ -141,7 +141,7 @@ class BackChannelLogoutSenderTest {
     OAuth2Authorization authorization = authorization(client);
     String sessionId = "session-id";
     String sid = BackChannelLogoutSender.hashSessionId(sessionId);
-    when(clientRepository.findById("internal-portal")).thenReturn(client);
+    when(clientRepository.findById("internal-uc")).thenReturn(client);
     when(authorizationService.findById("authorization-1")).thenReturn(authorization);
     when(sessionIndex.authorizationIds(sid)).thenReturn(Set.of("authorization-1"));
 
@@ -184,7 +184,7 @@ class BackChannelLogoutSenderTest {
       OAuth2Authorization authorization = authorization(client);
       String sessionId = "session-id";
       String sid = BackChannelLogoutSender.hashSessionId(sessionId);
-      when(clientRepository.findById("internal-portal")).thenReturn(client);
+      when(clientRepository.findById("internal-uc")).thenReturn(client);
       when(authorizationService.findById("authorization-1")).thenReturn(authorization);
       when(sessionIndex.authorizationIds(sid)).thenReturn(Set.of("authorization-1"));
 
@@ -207,7 +207,7 @@ class BackChannelLogoutSenderTest {
       OAuth2Authorization authorization = authorization(client);
       String sessionId = "session-id";
       String sid = BackChannelLogoutSender.hashSessionId(sessionId);
-      when(clientRepository.findById("internal-portal")).thenReturn(client);
+      when(clientRepository.findById("internal-uc")).thenReturn(client);
       when(authorizationService.findById("authorization-1")).thenReturn(authorization);
       when(sessionIndex.authorizationIds(sid)).thenReturn(Set.of("authorization-1"));
 
@@ -222,27 +222,27 @@ class BackChannelLogoutSenderTest {
   }
 
   private static RegisteredClient client() {
-    return RegisteredClient.withId("internal-portal")
-        .clientId("portal")
+    return RegisteredClient.withId("internal-uc")
+        .clientId("uc")
         .clientSecret("{noop}secret")
         .clientAuthenticationMethod(ClientAuthenticationMethod.CLIENT_SECRET_BASIC)
         .authorizationGrantType(AuthorizationGrantType.AUTHORIZATION_CODE)
-        .redirectUri("https://id.example.com/login/oauth2/code/portal")
+        .redirectUri("https://id.example.com/login/oauth2/code/uc")
         .build();
   }
 
   private static RegisteredClient clientWithBackChannelLogoutUri() {
-    return RegisteredClient.withId("internal-portal")
-        .clientId("portal")
+    return RegisteredClient.withId("internal-uc")
+        .clientId("uc")
         .clientSecret("{noop}secret")
         .clientAuthenticationMethod(ClientAuthenticationMethod.CLIENT_SECRET_BASIC)
         .authorizationGrantType(AuthorizationGrantType.AUTHORIZATION_CODE)
-        .redirectUri("https://id.example.com/login/oauth2/code/portal")
+        .redirectUri("https://id.example.com/login/oauth2/code/uc")
         .clientSettings(
             ClientSettings.builder()
                 .setting(
                     OidcProtocolConstants.ConfigurationSettingNames.Oidc.BACK_CHANNEL_LOGOUT_URI,
-                    "https://id.example.com/logout/connect/back-channel/portal")
+                    "https://id.example.com/logout/connect/back-channel/uc")
                 .build())
         .build();
   }

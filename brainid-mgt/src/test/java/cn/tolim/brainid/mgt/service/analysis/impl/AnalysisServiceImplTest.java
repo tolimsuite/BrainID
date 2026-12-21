@@ -43,7 +43,7 @@ class AnalysisServiceImplTest {
                 new AuditStatisticsResult(null, 1L)));
     AppEntity first = new AppEntity();
     first.setId("app-1");
-    first.setName("Portal");
+    first.setName("UC");
     AppEntity second = new AppEntity();
     second.setId("app-2");
     second.setName("Console");
@@ -53,7 +53,7 @@ class AnalysisServiceImplTest {
 
     assertThat(results)
         .extracting("name", "count")
-        .containsExactly(tuple("Portal", 3L), tuple("Console", 1L), tuple(null, 1L));
+        .containsExactly(tuple("UC", 3L), tuple("Console", 1L), tuple(null, 1L));
     verify(appRepository, times(1)).findAllById(anyIterable());
     verify(appRepository, never()).findById(any());
   }

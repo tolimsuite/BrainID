@@ -17,17 +17,17 @@ class BuiltInRegisteredClientRepositoryTest {
   private static final String APP_CLIENT_ID = "app-client";
   private static final String APP_CLIENT_REGISTRATION_ID = "app-registration";
 
-  private final RegisteredClient portalClient = client("internal-portal", "portal");
+  private final RegisteredClient ucClient = client("internal-uc", "uc");
   private final RegisteredClient appClient = client(APP_CLIENT_REGISTRATION_ID, APP_CLIENT_ID);
   private final RegisteredClientRepository delegate = mock(RegisteredClientRepository.class);
   private final BuiltInRegisteredClientRepository repository =
-      new BuiltInRegisteredClientRepository(List.of(portalClient), delegate);
+      new BuiltInRegisteredClientRepository(List.of(ucClient), delegate);
 
   @Test
   void findByClientIdReturnsBuiltInClientWithoutConsultingTheDelegate() {
-    RegisteredClient result = repository.findByClientId("portal");
+    RegisteredClient result = repository.findByClientId("uc");
 
-    assertThat(result).isSameAs(portalClient);
+    assertThat(result).isSameAs(ucClient);
     verifyNoInteractions(delegate);
   }
 
@@ -42,9 +42,9 @@ class BuiltInRegisteredClientRepositoryTest {
 
   @Test
   void findByIdReturnsBuiltInClientWithoutConsultingTheDelegate() {
-    RegisteredClient result = repository.findById("internal-portal");
+    RegisteredClient result = repository.findById("internal-uc");
 
-    assertThat(result).isSameAs(portalClient);
+    assertThat(result).isSameAs(ucClient);
     verifyNoInteractions(delegate);
   }
 

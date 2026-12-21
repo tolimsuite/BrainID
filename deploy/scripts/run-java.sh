@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
-component="${1:?usage: run-java.sh <mgt|portal|open-api|auth>}"
+component="${1:?usage: run-java.sh <mgt|uc|open-api|auth>}"
 
 public_scheme() {
   case "${BRAINID_HTTP_ONLY:-false}" in
@@ -25,8 +25,8 @@ if [[ "${scheme}" == "https" ]]; then
   fi
 fi
 
-: "${BRAINID_SERVER_PORTALPUBLICBASEURL:=${scheme}://${BRAINID_PORTAL_DOMAIN:?BRAINID_PORTAL_DOMAIN is required}${public_suffix}}"
-export BRAINID_SERVER_PORTALPUBLICBASEURL
+: "${BRAINID_SERVER_UCPUBLICBASEURL:=${scheme}://${BRAINID_UC_DOMAIN:?BRAINID_UC_DOMAIN is required}${public_suffix}}"
+export BRAINID_SERVER_UCPUBLICBASEURL
 : "${BRAINID_SERVER_MGTPUBLICBASEURL:=${scheme}://${BRAINID_MGT_DOMAIN:?BRAINID_MGT_DOMAIN is required}${public_suffix}}"
 export BRAINID_SERVER_MGTPUBLICBASEURL
 : "${BRAINID_SERVER_OPENAPIPUBLICBASEURL:=${scheme}://${BRAINID_OPENAPI_DOMAIN:?BRAINID_OPENAPI_DOMAIN is required}${public_suffix}}"
@@ -43,9 +43,9 @@ case "${component}" in
     read -r -a opts <<< "-Duser.home=/data ${MGT_JAVA_OPTS:--Xms192m -Xmx384m -XX:MaxMetaspaceSize=224m -XX:MaxDirectMemorySize=64m -Xss512k -XX:TieredStopAtLevel=1}"
     exec java -Dliquibase.changeLogLockPollRate=1 "${opts[@]}" -cp "/app/apps/mgt.jar:/app/libs/mgt/*" cn.tolim.brainid.mgt.MgtApplication
     ;;
-  portal)
-    read -r -a opts <<< "${PORTAL_JAVA_OPTS:--Xms192m -Xmx384m -XX:MaxMetaspaceSize=224m -XX:MaxDirectMemorySize=64m -Xss512k -XX:TieredStopAtLevel=1}"
-    exec java -Dliquibase.changeLogLockPollRate=1 "${opts[@]}" -cp "/app/apps/portal.jar:/app/libs/portal/*" cn.tolim.brainid.portal.PortalApplication
+  uc)
+    read -r -a opts <<< "${UC_JAVA_OPTS:--Xms192m -Xmx384m -XX:MaxMetaspaceSize=224m -XX:MaxDirectMemorySize=64m -Xss512k -XX:TieredStopAtLevel=1}"
+    exec java -Dliquibase.changeLogLockPollRate=1 "${opts[@]}" -cp "/app/apps/uc.jar:/app/libs/uc/*" cn.tolim.brainid.uc.UcApplication
     ;;
   open-api)
     read -r -a opts <<< "${OPENAPI_JAVA_OPTS:--Xms128m -Xmx256m -XX:MaxMetaspaceSize=224m -XX:MaxDirectMemorySize=48m -Xss512k -XX:TieredStopAtLevel=1}"

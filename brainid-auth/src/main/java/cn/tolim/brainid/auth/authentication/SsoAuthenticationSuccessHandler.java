@@ -1,6 +1,6 @@
 package cn.tolim.brainid.auth.authentication;
 
-import static cn.tolim.brainid.audit.event.type.EventType.LOGIN_PORTAL;
+import static cn.tolim.brainid.audit.event.type.EventType.LOGIN_UC;
 import static cn.tolim.brainid.authentication.core.constant.AuthenticationConstants.BIND_REDIRECT;
 import static cn.tolim.brainid.support.constant.BrainIdConstants.CAPTCHA_CODE_SESSION;
 import static cn.tolim.brainid.support.context.ServletContextService.isHtmlRequest;
@@ -82,11 +82,11 @@ public class SsoAuthenticationSuccessHandler extends SavedRequestAwareAuthentica
     List<Target> targets =
         List.of(
             Target.builder()
-                .type(TargetType.PORTAL)
+                .type(TargetType.UC)
                 .id(principal.getId())
                 .name(principal.getUsername())
                 .build());
-    auditEventPublish.publish(LOGIN_PORTAL, authentication, EventStatus.SUCCESS, targets);
+    auditEventPublish.publish(LOGIN_UC, authentication, EventStatus.SUCCESS, targets);
     if (isHtmlRequest) {
       if (session != null && Boolean.TRUE.equals(session.getAttribute(BIND_REDIRECT))) {
         session.removeAttribute(BIND_REDIRECT);
@@ -143,9 +143,9 @@ public class SsoAuthenticationSuccessHandler extends SavedRequestAwareAuthentica
       String type = otpAuthentication.getType();
       return new AuthenticationProvider(type, "");
     }
-    logger.warn(Messages.get("log.portal.authentication.unsupported_type"));
+    logger.warn(Messages.get("log.uc.authentication.unsupported_type"));
     throw new IllegalArgumentException(
-        Messages.get("error.portal.authentication.unsupported_type"));
+        Messages.get("error.uc.authentication.unsupported_type"));
   }
 
   private final SecurityContextRepository securityContextRepository =

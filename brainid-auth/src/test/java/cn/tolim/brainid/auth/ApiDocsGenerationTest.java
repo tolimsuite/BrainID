@@ -80,10 +80,10 @@ class ApiDocsGenerationTest {
     registry.add("spring.datasource.password", () -> "brainid");
     registry.add("spring.jpa.database-platform", () -> "org.hibernate.dialect.PostgreSQLDialect");
     registry.add("spring.jpa.properties.hibernate.boot.allow_jdbc_metadata_access", () -> false);
-    registry.add("brainid.auth.clients.portal-secret", () -> "test-portal-secret");
+    registry.add("brainid.auth.clients.uc-secret", () -> "test-uc-secret");
     registry.add("brainid.auth.clients.mgt-secret", () -> "test-mgt-secret");
     registry.add("brainid.server.auth-public-base-url", () -> "https://sso.example.com");
-    registry.add("brainid.server.portal-public-base-url", () -> "https://id.example.com");
+    registry.add("brainid.server.uc-public-base-url", () -> "https://id.example.com");
     registry.add("brainid.server.mgt-public-base-url", () -> "https://console.example.com");
   }
 

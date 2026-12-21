@@ -60,7 +60,7 @@ public class AppJwtConfigConverter {
     variables.put(APP_CODE, appCode);
     StringSubstitutor sub = new StringSubstitutor(variables, "{", "}");
 
-    domain.setIdpSsoEndpoint(sub.replace(ContextService.getPortalPublicBaseUrl() + JWT_SSO_PATH));
+    domain.setIdpSsoEndpoint(sub.replace(ContextService.getUcPublicBaseUrl() + JWT_SSO_PATH));
     return domain;
   }
 }

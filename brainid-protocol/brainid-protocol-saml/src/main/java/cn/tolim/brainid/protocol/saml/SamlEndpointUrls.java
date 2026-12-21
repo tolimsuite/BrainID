@@ -40,6 +40,6 @@ public final class SamlEndpointUrls {
     Map<String, String> variables = new HashMap<>(4);
     variables.put(APP_CODE, appCode);
     return new StringSubstitutor(variables, "{", "}")
-        .replace(ContextService.getPortalPublicBaseUrl() + path);
+        .replace(ContextService.getUcPublicBaseUrl() + path);
   }
 }

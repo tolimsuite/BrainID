@@ -37,7 +37,7 @@ class JwtLoginAuthenticationTokenProviderTest {
   @Test
   void usesTheUserIdAsSubjectWhenUserIdSubjectTypeIsConfigured() throws Exception {
     SupportProperties properties = new SupportProperties();
-    properties.getServer().setPortalPublicBaseUrl("https://portal.example.com");
+    properties.getServer().setUcPublicBaseUrl("https://uc.example.com");
     org.springframework.context.ApplicationContext applicationContext =
         mock(org.springframework.context.ApplicationContext.class);
     org.mockito.Mockito.when(applicationContext.getBean(SupportProperties.class))

@@ -14,7 +14,7 @@ public class AuthProperties {
 
   @Data
   public static class Clients {
-    private String portalSecret;
+    private String ucSecret;
     private String mgtSecret;
   }
 }

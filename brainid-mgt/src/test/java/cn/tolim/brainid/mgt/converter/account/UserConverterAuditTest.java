@@ -18,13 +18,13 @@ import org.junit.jupiter.api.Test;
 class UserConverterAuditTest {
 
   @Test
-  void convertsPortalLoginDocument() {
+  void convertsUcLoginDocument() {
     AuditDocument document =
         AuditDocument.builder()
             .id("audit-1")
             .event(
                 AuditEventDocument.builder()
-                    .type(EventType.LOGIN_PORTAL.getCode())
+                    .type(EventType.LOGIN_UC.getCode())
                     .time(Instant.parse("2026-12-09T06:30:15Z"))
                     .status(EventStatus.SUCCESS.getCode())
                     .build())
@@ -45,7 +45,7 @@ class UserConverterAuditTest {
         new UserConverter().documentConvertToAuditListResult(page).getList().getFirst();
 
     assertThat(result.getId()).isEqualTo("audit-1");
-    assertThat(result.getAppName()).isEqualTo(TargetType.PORTAL.getDesc());
+    assertThat(result.getAppName()).isEqualTo(TargetType.UC.getDesc());
     assertThat(result.getClientIp()).isEqualTo("10.0.0.1");
     assertThat(result.getLocation()).isEqualTo("Beijing");
     assertThat(result.getBrowser()).isEqualTo("Chrome");

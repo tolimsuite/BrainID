@@ -184,8 +184,8 @@ public class UserConverter {
               if (EventType.APP_SSO.equals(eventType)) {
                 result.setAppName(getAppName(document.getTargets().get(0).getId()));
               }
-              if (EventType.LOGIN_PORTAL.equals(eventType)) {
-                result.setAppName(TargetType.PORTAL.getDesc());
+              if (EventType.LOGIN_UC.equals(eventType)) {
+                result.setAppName(TargetType.UC.getDesc());
               }
               if (EventType.LOGIN_MGT.equals(eventType)) {
                 result.setAppName(TargetType.MGT.getDesc());

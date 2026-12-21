@@ -191,9 +191,9 @@ export default {
   'pages.app.config.detail.protocol_config.oidc.init_login_type.rule.0.message':
     '请配置 SSO 发起方',
   'pages.app.config.detail.protocol_config.oidc.init_login_type.option.0': '只允许应用发起',
-  'pages.app.config.detail.protocol_config.oidc.init_login_type.option.1': '支持门户和应用发起',
+  'pages.app.config.detail.protocol_config.oidc.init_login_type.option.1': '支持用户中心和应用发起',
   'pages.app.config.detail.protocol_config.oidc.init_login_type.extra.0':
-    '门户发起：由 IAM 门户页点击进行 SSO 。',
+    '用户中心发起：由 IAM 用户中心页点击进行 SSO 。',
   'pages.app.config.detail.protocol_config.oidc.init_login_type.extra.1':
     '应用发起：由应用登录主动发起。',
   'pages.app.config.detail.protocol_config.oidc.init_login_url': '登录发起地址',
@@ -201,7 +201,7 @@ export default {
     '登录发起地址不能为空',
   'pages.app.config.detail.protocol_config.oidc.init_login_url.field_props': '请输入登录链接',
   'pages.app.config.detail.protocol_config.oidc.init_login_url.extra':
-    '在门户端点击应用图标时，会跳转到此 URL，默认为 BrainID 登录页。 ',
+    '在用户中心端点击应用图标时，会跳转到此 URL，默认为 BrainID 登录页。 ',
   'pages.app.config.detail.protocol_config.oidc.advanced': '高级配置',
   'pages.app.config.detail.protocol_config.oidc.grant_scopes': '用户信息范围',
   'pages.app.config.detail.protocol_config.oidc.grant_scopes.rule.0.message': '请勾选用户信息范围',
@@ -352,7 +352,7 @@ export default {
   'pages.app.config.detail.protocol_config.cas.pgt_ttl.rule.0.message': '请配置代理授权票据有效期',
   'pages.app.config.detail.protocol_config.cas.init_login_url': '登录发起地址',
   'pages.app.config.detail.protocol_config.cas.init_login_url.field_props': '请输入登录链接',
-  'pages.app.config.detail.protocol_config.cas.init_login_url.extra': '从门户启动应用时跳转的地址，可选。',
+  'pages.app.config.detail.protocol_config.cas.init_login_url.extra': '从用户中心启动应用时跳转的地址，可选。',
   'pages.app.config.detail.protocol_config.cas.config_about': '配置信息',
   'pages.app.config.detail.protocol_config.cas.login_endpoint': 'CAS 登录地址',
   'pages.app.config.detail.protocol_config.cas.logout_endpoint': 'CAS 登出地址',
@@ -396,7 +396,7 @@ export default {
   'pages.app.config.detail.protocol_config.saml.sp_encryption_certificate.extra': 'PEM 格式的服务提供方证书，用于加密 SAML 断言。',
   'pages.app.config.detail.protocol_config.saml.init_login_url': '登录发起地址',
   'pages.app.config.detail.protocol_config.saml.init_login_url.field_props': '请输入登录链接',
-  'pages.app.config.detail.protocol_config.saml.init_login_url.extra': '从门户启动应用时跳转的地址，可选。',
+  'pages.app.config.detail.protocol_config.saml.init_login_url.extra': '从用户中心启动应用时跳转的地址，可选。',
   'pages.app.config.detail.protocol_config.saml.config_about': '配置信息',
   'pages.app.config.detail.protocol_config.saml.entity_id': 'IdP 实体 ID',
   'pages.app.config.detail.protocol_config.saml.metadata_endpoint': 'IdP 元数据地址',

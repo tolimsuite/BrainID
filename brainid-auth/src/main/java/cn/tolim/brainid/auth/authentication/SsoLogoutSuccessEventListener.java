@@ -1,6 +1,6 @@
 package cn.tolim.brainid.auth.authentication;
 
-import static cn.tolim.brainid.audit.event.type.EventType.LOGOUT_PORTAL_PORTAL;
+import static cn.tolim.brainid.audit.event.type.EventType.LOGOUT_UC_UC;
 
 import cn.tolim.brainid.audit.entity.Target;
 import cn.tolim.brainid.audit.enums.EventStatus;
@@ -24,11 +24,11 @@ public class SsoLogoutSuccessEventListener implements ApplicationListener<Logout
     List<Target> targets =
         List.of(
             Target.builder()
-                .type(TargetType.PORTAL)
+                .type(TargetType.UC)
                 .id(principal.getId())
                 .name(principal.getUsername())
                 .build());
     auditEventPublish.publish(
-        LOGOUT_PORTAL_PORTAL, event.getAuthentication(), EventStatus.SUCCESS, targets);
+        LOGOUT_UC_UC, event.getAuthentication(), EventStatus.SUCCESS, targets);
   }
 }

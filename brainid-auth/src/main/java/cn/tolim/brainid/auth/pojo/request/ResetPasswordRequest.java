@@ -13,11 +13,11 @@ public class ResetPasswordRequest implements Serializable {
 
   @Serial private static final long serialVersionUID = -3123559704637747181L;
 
-  @NotEmpty(message = "{validation.portal.new_password.required}")
+  @NotEmpty(message = "{validation.uc.new_password.required}")
   @Parameter(description = "New password")
   private String newPassword;
 
-  @NotEmpty(message = "{validation.portal.old_password.required}")
+  @NotEmpty(message = "{validation.uc.old_password.required}")
   @Parameter(description = "Current password")
   private String oldPassword;
 }

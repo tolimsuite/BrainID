@@ -53,9 +53,9 @@ export const AccountApiAxiosParamCreator = function (configuration?: Configurati
          * @param {*} [options] Override http request option.
          * @throws {RequiredError}
          */
-        portalAccountChangeEmail: async (changeEmailRequest: ChangeEmailRequest, options: RawAxiosRequestConfig = {}): Promise<RequestArgs> => {
+        ucAccountChangeEmail: async (changeEmailRequest: ChangeEmailRequest, options: RawAxiosRequestConfig = {}): Promise<RequestArgs> => {
             // verify required parameter 'changeEmailRequest' is not null or undefined
-            assertParamExists('portalAccountChangeEmail', 'changeEmailRequest', changeEmailRequest)
+            assertParamExists('ucAccountChangeEmail', 'changeEmailRequest', changeEmailRequest)
             const localVarPath = `/apis/brainid.tolim.cn/v1/account/change_email`;
             // use dummy base URL string because the URL constructor only accepts absolute URLs.
             const localVarUrlObj = new URL(localVarPath, DUMMY_BASE_URL);
@@ -88,9 +88,9 @@ export const AccountApiAxiosParamCreator = function (configuration?: Configurati
          * @param {*} [options] Override http request option.
          * @throws {RequiredError}
          */
-        portalAccountChangeInfo: async (updateUserInfoRequest: UpdateUserInfoRequest, options: RawAxiosRequestConfig = {}): Promise<RequestArgs> => {
+        ucAccountChangeInfo: async (updateUserInfoRequest: UpdateUserInfoRequest, options: RawAxiosRequestConfig = {}): Promise<RequestArgs> => {
             // verify required parameter 'updateUserInfoRequest' is not null or undefined
-            assertParamExists('portalAccountChangeInfo', 'updateUserInfoRequest', updateUserInfoRequest)
+            assertParamExists('ucAccountChangeInfo', 'updateUserInfoRequest', updateUserInfoRequest)
             const localVarPath = `/apis/brainid.tolim.cn/v1/account/change_info`;
             // use dummy base URL string because the URL constructor only accepts absolute URLs.
             const localVarUrlObj = new URL(localVarPath, DUMMY_BASE_URL);
@@ -123,9 +123,9 @@ export const AccountApiAxiosParamCreator = function (configuration?: Configurati
          * @param {*} [options] Override http request option.
          * @throws {RequiredError}
          */
-        portalAccountChangePassword: async (changePasswordRequest: ChangePasswordRequest, options: RawAxiosRequestConfig = {}): Promise<RequestArgs> => {
+        ucAccountChangePassword: async (changePasswordRequest: ChangePasswordRequest, options: RawAxiosRequestConfig = {}): Promise<RequestArgs> => {
             // verify required parameter 'changePasswordRequest' is not null or undefined
-            assertParamExists('portalAccountChangePassword', 'changePasswordRequest', changePasswordRequest)
+            assertParamExists('ucAccountChangePassword', 'changePasswordRequest', changePasswordRequest)
             const localVarPath = `/apis/brainid.tolim.cn/v1/account/change_password`;
             // use dummy base URL string because the URL constructor only accepts absolute URLs.
             const localVarUrlObj = new URL(localVarPath, DUMMY_BASE_URL);
@@ -158,9 +158,9 @@ export const AccountApiAxiosParamCreator = function (configuration?: Configurati
          * @param {*} [options] Override http request option.
          * @throws {RequiredError}
          */
-        portalAccountChangePhone: async (changePhoneRequest: ChangePhoneRequest, options: RawAxiosRequestConfig = {}): Promise<RequestArgs> => {
+        ucAccountChangePhone: async (changePhoneRequest: ChangePhoneRequest, options: RawAxiosRequestConfig = {}): Promise<RequestArgs> => {
             // verify required parameter 'changePhoneRequest' is not null or undefined
-            assertParamExists('portalAccountChangePhone', 'changePhoneRequest', changePhoneRequest)
+            assertParamExists('ucAccountChangePhone', 'changePhoneRequest', changePhoneRequest)
             const localVarPath = `/apis/brainid.tolim.cn/v1/account/change_phone`;
             // use dummy base URL string because the URL constructor only accepts absolute URLs.
             const localVarUrlObj = new URL(localVarPath, DUMMY_BASE_URL);
@@ -192,7 +192,7 @@ export const AccountApiAxiosParamCreator = function (configuration?: Configurati
          * @param {*} [options] Override http request option.
          * @throws {RequiredError}
          */
-        portalAccountGetBoundIdpList: async (options: RawAxiosRequestConfig = {}): Promise<RequestArgs> => {
+        ucAccountGetBoundIdpList: async (options: RawAxiosRequestConfig = {}): Promise<RequestArgs> => {
             const localVarPath = `/apis/brainid.tolim.cn/v1/account/bound_idp`;
             // use dummy base URL string because the URL constructor only accepts absolute URLs.
             const localVarUrlObj = new URL(localVarPath, DUMMY_BASE_URL);
@@ -223,9 +223,9 @@ export const AccountApiAxiosParamCreator = function (configuration?: Configurati
          * @param {*} [options] Override http request option.
          * @throws {RequiredError}
          */
-        portalAccountPrepareChangeEmail: async (prepareChangeEmailRequest: PrepareChangeEmailRequest, options: RawAxiosRequestConfig = {}): Promise<RequestArgs> => {
+        ucAccountPrepareChangeEmail: async (prepareChangeEmailRequest: PrepareChangeEmailRequest, options: RawAxiosRequestConfig = {}): Promise<RequestArgs> => {
             // verify required parameter 'prepareChangeEmailRequest' is not null or undefined
-            assertParamExists('portalAccountPrepareChangeEmail', 'prepareChangeEmailRequest', prepareChangeEmailRequest)
+            assertParamExists('ucAccountPrepareChangeEmail', 'prepareChangeEmailRequest', prepareChangeEmailRequest)
             const localVarPath = `/apis/brainid.tolim.cn/v1/account/prepare_change_email`;
             // use dummy base URL string because the URL constructor only accepts absolute URLs.
             const localVarUrlObj = new URL(localVarPath, DUMMY_BASE_URL);
@@ -258,9 +258,9 @@ export const AccountApiAxiosParamCreator = function (configuration?: Configurati
          * @param {*} [options] Override http request option.
          * @throws {RequiredError}
          */
-        portalAccountPrepareChangePassword: async (prepareChangePasswordRequest: PrepareChangePasswordRequest, options: RawAxiosRequestConfig = {}): Promise<RequestArgs> => {
+        ucAccountPrepareChangePassword: async (prepareChangePasswordRequest: PrepareChangePasswordRequest, options: RawAxiosRequestConfig = {}): Promise<RequestArgs> => {
             // verify required parameter 'prepareChangePasswordRequest' is not null or undefined
-            assertParamExists('portalAccountPrepareChangePassword', 'prepareChangePasswordRequest', prepareChangePasswordRequest)
+            assertParamExists('ucAccountPrepareChangePassword', 'prepareChangePasswordRequest', prepareChangePasswordRequest)
             const localVarPath = `/apis/brainid.tolim.cn/v1/account/prepare_change_password`;
             // use dummy base URL string because the URL constructor only accepts absolute URLs.
             const localVarUrlObj = new URL(localVarPath, DUMMY_BASE_URL);
@@ -293,9 +293,9 @@ export const AccountApiAxiosParamCreator = function (configuration?: Configurati
          * @param {*} [options] Override http request option.
          * @throws {RequiredError}
          */
-        portalAccountPrepareChangePhone: async (prepareChangePhoneRequest: PrepareChangePhoneRequest, options: RawAxiosRequestConfig = {}): Promise<RequestArgs> => {
+        ucAccountPrepareChangePhone: async (prepareChangePhoneRequest: PrepareChangePhoneRequest, options: RawAxiosRequestConfig = {}): Promise<RequestArgs> => {
             // verify required parameter 'prepareChangePhoneRequest' is not null or undefined
-            assertParamExists('portalAccountPrepareChangePhone', 'prepareChangePhoneRequest', prepareChangePhoneRequest)
+            assertParamExists('ucAccountPrepareChangePhone', 'prepareChangePhoneRequest', prepareChangePhoneRequest)
             const localVarPath = `/apis/brainid.tolim.cn/v1/account/prepare_change_phone`;
             // use dummy base URL string because the URL constructor only accepts absolute URLs.
             const localVarUrlObj = new URL(localVarPath, DUMMY_BASE_URL);
@@ -328,9 +328,9 @@ export const AccountApiAxiosParamCreator = function (configuration?: Configurati
          * @param {*} [options] Override http request option.
          * @throws {RequiredError}
          */
-        portalAccountResetPassword: async (resetPasswordRequest: ResetPasswordRequest, options: RawAxiosRequestConfig = {}): Promise<RequestArgs> => {
+        ucAccountResetPassword: async (resetPasswordRequest: ResetPasswordRequest, options: RawAxiosRequestConfig = {}): Promise<RequestArgs> => {
             // verify required parameter 'resetPasswordRequest' is not null or undefined
-            assertParamExists('portalAccountResetPassword', 'resetPasswordRequest', resetPasswordRequest)
+            assertParamExists('ucAccountResetPassword', 'resetPasswordRequest', resetPasswordRequest)
             const localVarPath = `/apis/brainid.tolim.cn/v1/account/reset_password`;
             // use dummy base URL string because the URL constructor only accepts absolute URLs.
             const localVarUrlObj = new URL(localVarPath, DUMMY_BASE_URL);
@@ -363,9 +363,9 @@ export const AccountApiAxiosParamCreator = function (configuration?: Configurati
          * @param {*} [options] Override http request option.
          * @throws {RequiredError}
          */
-        portalAccountUnbindIdp: async (id: string, options: RawAxiosRequestConfig = {}): Promise<RequestArgs> => {
+        ucAccountUnbindIdp: async (id: string, options: RawAxiosRequestConfig = {}): Promise<RequestArgs> => {
             // verify required parameter 'id' is not null or undefined
-            assertParamExists('portalAccountUnbindIdp', 'id', id)
+            assertParamExists('ucAccountUnbindIdp', 'id', id)
             const localVarPath = `/apis/brainid.tolim.cn/v1/account/unbind_idp/{id}`
                 .replace('{id}', encodeURIComponent(String(id)));
             // use dummy base URL string because the URL constructor only accepts absolute URLs.
@@ -406,10 +406,10 @@ export const AccountApiFp = function(configuration?: Configuration) {
          * @param {*} [options] Override http request option.
          * @throws {RequiredError}
          */
-        async portalAccountChangeEmail(changeEmailRequest: ChangeEmailRequest, options?: RawAxiosRequestConfig): Promise<(axios?: AxiosInstance, basePath?: string) => AxiosPromise<ApiRestResultBoolean>> {
-            const localVarAxiosArgs = await localVarAxiosParamCreator.portalAccountChangeEmail(changeEmailRequest, options);
+        async ucAccountChangeEmail(changeEmailRequest: ChangeEmailRequest, options?: RawAxiosRequestConfig): Promise<(axios?: AxiosInstance, basePath?: string) => AxiosPromise<ApiRestResultBoolean>> {
+            const localVarAxiosArgs = await localVarAxiosParamCreator.ucAccountChangeEmail(changeEmailRequest, options);
             const localVarOperationServerIndex = configuration?.serverIndex ?? 0;
-            const localVarOperationServerBasePath = operationServerMap['AccountApi.portalAccountChangeEmail']?.[localVarOperationServerIndex]?.url;
+            const localVarOperationServerBasePath = operationServerMap['AccountApi.ucAccountChangeEmail']?.[localVarOperationServerIndex]?.url;
             return (axios, basePath) => createRequestFunction(localVarAxiosArgs, globalAxios, BASE_PATH, configuration)(axios, localVarOperationServerBasePath || basePath);
         },
         /**
@@ -419,10 +419,10 @@ export const AccountApiFp = function(configuration?: Configuration) {
          * @param {*} [options] Override http request option.
          * @throws {RequiredError}
          */
-        async portalAccountChangeInfo(updateUserInfoRequest: UpdateUserInfoRequest, options?: RawAxiosRequestConfig): Promise<(axios?: AxiosInstance, basePath?: string) => AxiosPromise<ApiRestResultBoolean>> {
-            const localVarAxiosArgs = await localVarAxiosParamCreator.portalAccountChangeInfo(updateUserInfoRequest, options);
+        async ucAccountChangeInfo(updateUserInfoRequest: UpdateUserInfoRequest, options?: RawAxiosRequestConfig): Promise<(axios?: AxiosInstance, basePath?: string) => AxiosPromise<ApiRestResultBoolean>> {
+            const localVarAxiosArgs = await localVarAxiosParamCreator.ucAccountChangeInfo(updateUserInfoRequest, options);
             const localVarOperationServerIndex = configuration?.serverIndex ?? 0;
-            const localVarOperationServerBasePath = operationServerMap['AccountApi.portalAccountChangeInfo']?.[localVarOperationServerIndex]?.url;
+            const localVarOperationServerBasePath = operationServerMap['AccountApi.ucAccountChangeInfo']?.[localVarOperationServerIndex]?.url;
             return (axios, basePath) => createRequestFunction(localVarAxiosArgs, globalAxios, BASE_PATH, configuration)(axios, localVarOperationServerBasePath || basePath);
         },
         /**
@@ -432,10 +432,10 @@ export const AccountApiFp = function(configuration?: Configuration) {
          * @param {*} [options] Override http request option.
          * @throws {RequiredError}
          */
-        async portalAccountChangePassword(changePasswordRequest: ChangePasswordRequest, options?: RawAxiosRequestConfig): Promise<(axios?: AxiosInstance, basePath?: string) => AxiosPromise<ApiRestResultBoolean>> {
-            const localVarAxiosArgs = await localVarAxiosParamCreator.portalAccountChangePassword(changePasswordRequest, options);
+        async ucAccountChangePassword(changePasswordRequest: ChangePasswordRequest, options?: RawAxiosRequestConfig): Promise<(axios?: AxiosInstance, basePath?: string) => AxiosPromise<ApiRestResultBoolean>> {
+            const localVarAxiosArgs = await localVarAxiosParamCreator.ucAccountChangePassword(changePasswordRequest, options);
             const localVarOperationServerIndex = configuration?.serverIndex ?? 0;
-            const localVarOperationServerBasePath = operationServerMap['AccountApi.portalAccountChangePassword']?.[localVarOperationServerIndex]?.url;
+            const localVarOperationServerBasePath = operationServerMap['AccountApi.ucAccountChangePassword']?.[localVarOperationServerIndex]?.url;
             return (axios, basePath) => createRequestFunction(localVarAxiosArgs, globalAxios, BASE_PATH, configuration)(axios, localVarOperationServerBasePath || basePath);
         },
         /**
@@ -445,10 +445,10 @@ export const AccountApiFp = function(configuration?: Configuration) {
          * @param {*} [options] Override http request option.
          * @throws {RequiredError}
          */
-        async portalAccountChangePhone(changePhoneRequest: ChangePhoneRequest, options?: RawAxiosRequestConfig): Promise<(axios?: AxiosInstance, basePath?: string) => AxiosPromise<ApiRestResultBoolean>> {
-            const localVarAxiosArgs = await localVarAxiosParamCreator.portalAccountChangePhone(changePhoneRequest, options);
+        async ucAccountChangePhone(changePhoneRequest: ChangePhoneRequest, options?: RawAxiosRequestConfig): Promise<(axios?: AxiosInstance, basePath?: string) => AxiosPromise<ApiRestResultBoolean>> {
+            const localVarAxiosArgs = await localVarAxiosParamCreator.ucAccountChangePhone(changePhoneRequest, options);
             const localVarOperationServerIndex = configuration?.serverIndex ?? 0;
-            const localVarOperationServerBasePath = operationServerMap['AccountApi.portalAccountChangePhone']?.[localVarOperationServerIndex]?.url;
+            const localVarOperationServerBasePath = operationServerMap['AccountApi.ucAccountChangePhone']?.[localVarOperationServerIndex]?.url;
             return (axios, basePath) => createRequestFunction(localVarAxiosArgs, globalAxios, BASE_PATH, configuration)(axios, localVarOperationServerBasePath || basePath);
         },
         /**
@@ -457,10 +457,10 @@ export const AccountApiFp = function(configuration?: Configuration) {
          * @param {*} [options] Override http request option.
          * @throws {RequiredError}
          */
-        async portalAccountGetBoundIdpList(options?: RawAxiosRequestConfig): Promise<(axios?: AxiosInstance, basePath?: string) => AxiosPromise<ApiRestResultListBoundIdpListResult>> {
-            const localVarAxiosArgs = await localVarAxiosParamCreator.portalAccountGetBoundIdpList(options);
+        async ucAccountGetBoundIdpList(options?: RawAxiosRequestConfig): Promise<(axios?: AxiosInstance, basePath?: string) => AxiosPromise<ApiRestResultListBoundIdpListResult>> {
+            const localVarAxiosArgs = await localVarAxiosParamCreator.ucAccountGetBoundIdpList(options);
             const localVarOperationServerIndex = configuration?.serverIndex ?? 0;
-            const localVarOperationServerBasePath = operationServerMap['AccountApi.portalAccountGetBoundIdpList']?.[localVarOperationServerIndex]?.url;
+            const localVarOperationServerBasePath = operationServerMap['AccountApi.ucAccountGetBoundIdpList']?.[localVarOperationServerIndex]?.url;
             return (axios, basePath) => createRequestFunction(localVarAxiosArgs, globalAxios, BASE_PATH, configuration)(axios, localVarOperationServerBasePath || basePath);
         },
         /**
@@ -470,10 +470,10 @@ export const AccountApiFp = function(configuration?: Configuration) {
          * @param {*} [options] Override http request option.
          * @throws {RequiredError}
          */
-        async portalAccountPrepareChangeEmail(prepareChangeEmailRequest: PrepareChangeEmailRequest, options?: RawAxiosRequestConfig): Promise<(axios?: AxiosInstance, basePath?: string) => AxiosPromise<ApiRestResultBoolean>> {
-            const localVarAxiosArgs = await localVarAxiosParamCreator.portalAccountPrepareChangeEmail(prepareChangeEmailRequest, options);
+        async ucAccountPrepareChangeEmail(prepareChangeEmailRequest: PrepareChangeEmailRequest, options?: RawAxiosRequestConfig): Promise<(axios?: AxiosInstance, basePath?: string) => AxiosPromise<ApiRestResultBoolean>> {
+            const localVarAxiosArgs = await localVarAxiosParamCreator.ucAccountPrepareChangeEmail(prepareChangeEmailRequest, options);
             const localVarOperationServerIndex = configuration?.serverIndex ?? 0;
-            const localVarOperationServerBasePath = operationServerMap['AccountApi.portalAccountPrepareChangeEmail']?.[localVarOperationServerIndex]?.url;
+            const localVarOperationServerBasePath = operationServerMap['AccountApi.ucAccountPrepareChangeEmail']?.[localVarOperationServerIndex]?.url;
             return (axios, basePath) => createRequestFunction(localVarAxiosArgs, globalAxios, BASE_PATH, configuration)(axios, localVarOperationServerBasePath || basePath);
         },
         /**
@@ -483,10 +483,10 @@ export const AccountApiFp = function(configuration?: Configuration) {
          * @param {*} [options] Override http request option.
          * @throws {RequiredError}
          */
-        async portalAccountPrepareChangePassword(prepareChangePasswordRequest: PrepareChangePasswordRequest, options?: RawAxiosRequestConfig): Promise<(axios?: AxiosInstance, basePath?: string) => AxiosPromise<ApiRestResultBoolean>> {
-            const localVarAxiosArgs = await localVarAxiosParamCreator.portalAccountPrepareChangePassword(prepareChangePasswordRequest, options);
+        async ucAccountPrepareChangePassword(prepareChangePasswordRequest: PrepareChangePasswordRequest, options?: RawAxiosRequestConfig): Promise<(axios?: AxiosInstance, basePath?: string) => AxiosPromise<ApiRestResultBoolean>> {
+            const localVarAxiosArgs = await localVarAxiosParamCreator.ucAccountPrepareChangePassword(prepareChangePasswordRequest, options);
             const localVarOperationServerIndex = configuration?.serverIndex ?? 0;
-            const localVarOperationServerBasePath = operationServerMap['AccountApi.portalAccountPrepareChangePassword']?.[localVarOperationServerIndex]?.url;
+            const localVarOperationServerBasePath = operationServerMap['AccountApi.ucAccountPrepareChangePassword']?.[localVarOperationServerIndex]?.url;
             return (axios, basePath) => createRequestFunction(localVarAxiosArgs, globalAxios, BASE_PATH, configuration)(axios, localVarOperationServerBasePath || basePath);
         },
         /**
@@ -496,10 +496,10 @@ export const AccountApiFp = function(configuration?: Configuration) {
          * @param {*} [options] Override http request option.
          * @throws {RequiredError}
          */
-        async portalAccountPrepareChangePhone(prepareChangePhoneRequest: PrepareChangePhoneRequest, options?: RawAxiosRequestConfig): Promise<(axios?: AxiosInstance, basePath?: string) => AxiosPromise<ApiRestResultBoolean>> {
-            const localVarAxiosArgs = await localVarAxiosParamCreator.portalAccountPrepareChangePhone(prepareChangePhoneRequest, options);
+        async ucAccountPrepareChangePhone(prepareChangePhoneRequest: PrepareChangePhoneRequest, options?: RawAxiosRequestConfig): Promise<(axios?: AxiosInstance, basePath?: string) => AxiosPromise<ApiRestResultBoolean>> {
+            const localVarAxiosArgs = await localVarAxiosParamCreator.ucAccountPrepareChangePhone(prepareChangePhoneRequest, options);
             const localVarOperationServerIndex = configuration?.serverIndex ?? 0;
-            const localVarOperationServerBasePath = operationServerMap['AccountApi.portalAccountPrepareChangePhone']?.[localVarOperationServerIndex]?.url;
+            const localVarOperationServerBasePath = operationServerMap['AccountApi.ucAccountPrepareChangePhone']?.[localVarOperationServerIndex]?.url;
             return (axios, basePath) => createRequestFunction(localVarAxiosArgs, globalAxios, BASE_PATH, configuration)(axios, localVarOperationServerBasePath || basePath);
         },
         /**
@@ -509,10 +509,10 @@ export const AccountApiFp = function(configuration?: Configuration) {
          * @param {*} [options] Override http request option.
          * @throws {RequiredError}
          */
-        async portalAccountResetPassword(resetPasswordRequest: ResetPasswordRequest, options?: RawAxiosRequestConfig): Promise<(axios?: AxiosInstance, basePath?: string) => AxiosPromise<ApiRestResultBoolean>> {
-            const localVarAxiosArgs = await localVarAxiosParamCreator.portalAccountResetPassword(resetPasswordRequest, options);
+        async ucAccountResetPassword(resetPasswordRequest: ResetPasswordRequest, options?: RawAxiosRequestConfig): Promise<(axios?: AxiosInstance, basePath?: string) => AxiosPromise<ApiRestResultBoolean>> {
+            const localVarAxiosArgs = await localVarAxiosParamCreator.ucAccountResetPassword(resetPasswordRequest, options);
             const localVarOperationServerIndex = configuration?.serverIndex ?? 0;
-            const localVarOperationServerBasePath = operationServerMap['AccountApi.portalAccountResetPassword']?.[localVarOperationServerIndex]?.url;
+            const localVarOperationServerBasePath = operationServerMap['AccountApi.ucAccountResetPassword']?.[localVarOperationServerIndex]?.url;
             return (axios, basePath) => createRequestFunction(localVarAxiosArgs, globalAxios, BASE_PATH, configuration)(axios, localVarOperationServerBasePath || basePath);
         },
         /**
@@ -522,10 +522,10 @@ export const AccountApiFp = function(configuration?: Configuration) {
          * @param {*} [options] Override http request option.
          * @throws {RequiredError}
          */
-        async portalAccountUnbindIdp(id: string, options?: RawAxiosRequestConfig): Promise<(axios?: AxiosInstance, basePath?: string) => AxiosPromise<ApiRestResultBoolean>> {
-            const localVarAxiosArgs = await localVarAxiosParamCreator.portalAccountUnbindIdp(id, options);
+        async ucAccountUnbindIdp(id: string, options?: RawAxiosRequestConfig): Promise<(axios?: AxiosInstance, basePath?: string) => AxiosPromise<ApiRestResultBoolean>> {
+            const localVarAxiosArgs = await localVarAxiosParamCreator.ucAccountUnbindIdp(id, options);
             const localVarOperationServerIndex = configuration?.serverIndex ?? 0;
-            const localVarOperationServerBasePath = operationServerMap['AccountApi.portalAccountUnbindIdp']?.[localVarOperationServerIndex]?.url;
+            const localVarOperationServerBasePath = operationServerMap['AccountApi.ucAccountUnbindIdp']?.[localVarOperationServerIndex]?.url;
             return (axios, basePath) => createRequestFunction(localVarAxiosArgs, globalAxios, BASE_PATH, configuration)(axios, localVarOperationServerBasePath || basePath);
         },
     }
@@ -540,42 +540,42 @@ export const AccountApiFactory = function (configuration?: Configuration, basePa
         /**
          *
          * @summary Change email
-         * @param {AccountApiPortalAccountChangeEmailRequest} requestParameters Request parameters.
+         * @param {AccountApiUcAccountChangeEmailRequest} requestParameters Request parameters.
          * @param {*} [options] Override http request option.
          * @throws {RequiredError}
          */
-        portalAccountChangeEmail(requestParameters: AccountApiPortalAccountChangeEmailRequest, options?: RawAxiosRequestConfig): AxiosPromise<ApiRestResultBoolean> {
-            return localVarFp.portalAccountChangeEmail(requestParameters.changeEmailRequest, options).then((request) => request(axios, basePath));
+        ucAccountChangeEmail(requestParameters: AccountApiUcAccountChangeEmailRequest, options?: RawAxiosRequestConfig): AxiosPromise<ApiRestResultBoolean> {
+            return localVarFp.ucAccountChangeEmail(requestParameters.changeEmailRequest, options).then((request) => request(axios, basePath));
         },
         /**
          *
          * @summary Update account information
-         * @param {AccountApiPortalAccountChangeInfoRequest} requestParameters Request parameters.
+         * @param {AccountApiUcAccountChangeInfoRequest} requestParameters Request parameters.
          * @param {*} [options] Override http request option.
          * @throws {RequiredError}
          */
-        portalAccountChangeInfo(requestParameters: AccountApiPortalAccountChangeInfoRequest, options?: RawAxiosRequestConfig): AxiosPromise<ApiRestResultBoolean> {
-            return localVarFp.portalAccountChangeInfo(requestParameters.updateUserInfoRequest, options).then((request) => request(axios, basePath));
+        ucAccountChangeInfo(requestParameters: AccountApiUcAccountChangeInfoRequest, options?: RawAxiosRequestConfig): AxiosPromise<ApiRestResultBoolean> {
+            return localVarFp.ucAccountChangeInfo(requestParameters.updateUserInfoRequest, options).then((request) => request(axios, basePath));
         },
         /**
          *
          * @summary Change account password
-         * @param {AccountApiPortalAccountChangePasswordRequest} requestParameters Request parameters.
+         * @param {AccountApiUcAccountChangePasswordRequest} requestParameters Request parameters.
          * @param {*} [options] Override http request option.
          * @throws {RequiredError}
          */
-        portalAccountChangePassword(requestParameters: AccountApiPortalAccountChangePasswordRequest, options?: RawAxiosRequestConfig): AxiosPromise<ApiRestResultBoolean> {
-            return localVarFp.portalAccountChangePassword(requestParameters.changePasswordRequest, options).then((request) => request(axios, basePath));
+        ucAccountChangePassword(requestParameters: AccountApiUcAccountChangePasswordRequest, options?: RawAxiosRequestConfig): AxiosPromise<ApiRestResultBoolean> {
+            return localVarFp.ucAccountChangePassword(requestParameters.changePasswordRequest, options).then((request) => request(axios, basePath));
         },
         /**
          *
          * @summary Change phone
-         * @param {AccountApiPortalAccountChangePhoneRequest} requestParameters Request parameters.
+         * @param {AccountApiUcAccountChangePhoneRequest} requestParameters Request parameters.
          * @param {*} [options] Override http request option.
          * @throws {RequiredError}
          */
-        portalAccountChangePhone(requestParameters: AccountApiPortalAccountChangePhoneRequest, options?: RawAxiosRequestConfig): AxiosPromise<ApiRestResultBoolean> {
-            return localVarFp.portalAccountChangePhone(requestParameters.changePhoneRequest, options).then((request) => request(axios, basePath));
+        ucAccountChangePhone(requestParameters: AccountApiUcAccountChangePhoneRequest, options?: RawAxiosRequestConfig): AxiosPromise<ApiRestResultBoolean> {
+            return localVarFp.ucAccountChangePhone(requestParameters.changePhoneRequest, options).then((request) => request(axios, basePath));
         },
         /**
          *
@@ -583,122 +583,122 @@ export const AccountApiFactory = function (configuration?: Configuration, basePa
          * @param {*} [options] Override http request option.
          * @throws {RequiredError}
          */
-        portalAccountGetBoundIdpList(options?: RawAxiosRequestConfig): AxiosPromise<ApiRestResultListBoundIdpListResult> {
-            return localVarFp.portalAccountGetBoundIdpList(options).then((request) => request(axios, basePath));
+        ucAccountGetBoundIdpList(options?: RawAxiosRequestConfig): AxiosPromise<ApiRestResultListBoundIdpListResult> {
+            return localVarFp.ucAccountGetBoundIdpList(options).then((request) => request(axios, basePath));
         },
         /**
          *
          * @summary Prepare email change
-         * @param {AccountApiPortalAccountPrepareChangeEmailRequest} requestParameters Request parameters.
+         * @param {AccountApiUcAccountPrepareChangeEmailRequest} requestParameters Request parameters.
          * @param {*} [options] Override http request option.
          * @throws {RequiredError}
          */
-        portalAccountPrepareChangeEmail(requestParameters: AccountApiPortalAccountPrepareChangeEmailRequest, options?: RawAxiosRequestConfig): AxiosPromise<ApiRestResultBoolean> {
-            return localVarFp.portalAccountPrepareChangeEmail(requestParameters.prepareChangeEmailRequest, options).then((request) => request(axios, basePath));
+        ucAccountPrepareChangeEmail(requestParameters: AccountApiUcAccountPrepareChangeEmailRequest, options?: RawAxiosRequestConfig): AxiosPromise<ApiRestResultBoolean> {
+            return localVarFp.ucAccountPrepareChangeEmail(requestParameters.prepareChangeEmailRequest, options).then((request) => request(axios, basePath));
         },
         /**
          *
          * @summary Prepare password change
-         * @param {AccountApiPortalAccountPrepareChangePasswordRequest} requestParameters Request parameters.
+         * @param {AccountApiUcAccountPrepareChangePasswordRequest} requestParameters Request parameters.
          * @param {*} [options] Override http request option.
          * @throws {RequiredError}
          */
-        portalAccountPrepareChangePassword(requestParameters: AccountApiPortalAccountPrepareChangePasswordRequest, options?: RawAxiosRequestConfig): AxiosPromise<ApiRestResultBoolean> {
-            return localVarFp.portalAccountPrepareChangePassword(requestParameters.prepareChangePasswordRequest, options).then((request) => request(axios, basePath));
+        ucAccountPrepareChangePassword(requestParameters: AccountApiUcAccountPrepareChangePasswordRequest, options?: RawAxiosRequestConfig): AxiosPromise<ApiRestResultBoolean> {
+            return localVarFp.ucAccountPrepareChangePassword(requestParameters.prepareChangePasswordRequest, options).then((request) => request(axios, basePath));
         },
         /**
          *
          * @summary Prepare phone change
-         * @param {AccountApiPortalAccountPrepareChangePhoneRequest} requestParameters Request parameters.
+         * @param {AccountApiUcAccountPrepareChangePhoneRequest} requestParameters Request parameters.
          * @param {*} [options] Override http request option.
          * @throws {RequiredError}
          */
-        portalAccountPrepareChangePhone(requestParameters: AccountApiPortalAccountPrepareChangePhoneRequest, options?: RawAxiosRequestConfig): AxiosPromise<ApiRestResultBoolean> {
-            return localVarFp.portalAccountPrepareChangePhone(requestParameters.prepareChangePhoneRequest, options).then((request) => request(axios, basePath));
+        ucAccountPrepareChangePhone(requestParameters: AccountApiUcAccountPrepareChangePhoneRequest, options?: RawAxiosRequestConfig): AxiosPromise<ApiRestResultBoolean> {
+            return localVarFp.ucAccountPrepareChangePhone(requestParameters.prepareChangePhoneRequest, options).then((request) => request(axios, basePath));
         },
         /**
          *
          * @summary Reset account password with the current password
-         * @param {AccountApiPortalAccountResetPasswordRequest} requestParameters Request parameters.
+         * @param {AccountApiUcAccountResetPasswordRequest} requestParameters Request parameters.
          * @param {*} [options] Override http request option.
          * @throws {RequiredError}
          */
-        portalAccountResetPassword(requestParameters: AccountApiPortalAccountResetPasswordRequest, options?: RawAxiosRequestConfig): AxiosPromise<ApiRestResultBoolean> {
-            return localVarFp.portalAccountResetPassword(requestParameters.resetPasswordRequest, options).then((request) => request(axios, basePath));
+        ucAccountResetPassword(requestParameters: AccountApiUcAccountResetPasswordRequest, options?: RawAxiosRequestConfig): AxiosPromise<ApiRestResultBoolean> {
+            return localVarFp.ucAccountResetPassword(requestParameters.resetPasswordRequest, options).then((request) => request(axios, basePath));
         },
         /**
          *
          * @summary Unbind identity provider account
-         * @param {AccountApiPortalAccountUnbindIdpRequest} requestParameters Request parameters.
+         * @param {AccountApiUcAccountUnbindIdpRequest} requestParameters Request parameters.
          * @param {*} [options] Override http request option.
          * @throws {RequiredError}
          */
-        portalAccountUnbindIdp(requestParameters: AccountApiPortalAccountUnbindIdpRequest, options?: RawAxiosRequestConfig): AxiosPromise<ApiRestResultBoolean> {
-            return localVarFp.portalAccountUnbindIdp(requestParameters.id, options).then((request) => request(axios, basePath));
+        ucAccountUnbindIdp(requestParameters: AccountApiUcAccountUnbindIdpRequest, options?: RawAxiosRequestConfig): AxiosPromise<ApiRestResultBoolean> {
+            return localVarFp.ucAccountUnbindIdp(requestParameters.id, options).then((request) => request(axios, basePath));
         },
     };
 };
 
 /**
- * Request parameters for portalAccountChangeEmail operation in AccountApi.
+ * Request parameters for ucAccountChangeEmail operation in AccountApi.
  */
-export interface AccountApiPortalAccountChangeEmailRequest {
+export interface AccountApiUcAccountChangeEmailRequest {
     readonly changeEmailRequest: ChangeEmailRequest
 }
 
 /**
- * Request parameters for portalAccountChangeInfo operation in AccountApi.
+ * Request parameters for ucAccountChangeInfo operation in AccountApi.
  */
-export interface AccountApiPortalAccountChangeInfoRequest {
+export interface AccountApiUcAccountChangeInfoRequest {
     readonly updateUserInfoRequest: UpdateUserInfoRequest
 }
 
 /**
- * Request parameters for portalAccountChangePassword operation in AccountApi.
+ * Request parameters for ucAccountChangePassword operation in AccountApi.
  */
-export interface AccountApiPortalAccountChangePasswordRequest {
+export interface AccountApiUcAccountChangePasswordRequest {
     readonly changePasswordRequest: ChangePasswordRequest
 }
 
 /**
- * Request parameters for portalAccountChangePhone operation in AccountApi.
+ * Request parameters for ucAccountChangePhone operation in AccountApi.
  */
-export interface AccountApiPortalAccountChangePhoneRequest {
+export interface AccountApiUcAccountChangePhoneRequest {
     readonly changePhoneRequest: ChangePhoneRequest
 }
 
 /**
- * Request parameters for portalAccountPrepareChangeEmail operation in AccountApi.
+ * Request parameters for ucAccountPrepareChangeEmail operation in AccountApi.
  */
-export interface AccountApiPortalAccountPrepareChangeEmailRequest {
+export interface AccountApiUcAccountPrepareChangeEmailRequest {
     readonly prepareChangeEmailRequest: PrepareChangeEmailRequest
 }
 
 /**
- * Request parameters for portalAccountPrepareChangePassword operation in AccountApi.
+ * Request parameters for ucAccountPrepareChangePassword operation in AccountApi.
  */
-export interface AccountApiPortalAccountPrepareChangePasswordRequest {
+export interface AccountApiUcAccountPrepareChangePasswordRequest {
     readonly prepareChangePasswordRequest: PrepareChangePasswordRequest
 }
 
 /**
- * Request parameters for portalAccountPrepareChangePhone operation in AccountApi.
+ * Request parameters for ucAccountPrepareChangePhone operation in AccountApi.
  */
-export interface AccountApiPortalAccountPrepareChangePhoneRequest {
+export interface AccountApiUcAccountPrepareChangePhoneRequest {
     readonly prepareChangePhoneRequest: PrepareChangePhoneRequest
 }
 
 /**
- * Request parameters for portalAccountResetPassword operation in AccountApi.
+ * Request parameters for ucAccountResetPassword operation in AccountApi.
  */
-export interface AccountApiPortalAccountResetPasswordRequest {
+export interface AccountApiUcAccountResetPasswordRequest {
     readonly resetPasswordRequest: ResetPasswordRequest
 }
 
 /**
- * Request parameters for portalAccountUnbindIdp operation in AccountApi.
+ * Request parameters for ucAccountUnbindIdp operation in AccountApi.
  */
-export interface AccountApiPortalAccountUnbindIdpRequest {
+export interface AccountApiUcAccountUnbindIdpRequest {
     /**
      * IDP ID
      */
@@ -712,45 +712,45 @@ export class AccountApi extends BaseAPI {
     /**
      *
      * @summary Change email
-     * @param {AccountApiPortalAccountChangeEmailRequest} requestParameters Request parameters.
+     * @param {AccountApiUcAccountChangeEmailRequest} requestParameters Request parameters.
      * @param {*} [options] Override http request option.
      * @throws {RequiredError}
      */
-    public portalAccountChangeEmail(requestParameters: AccountApiPortalAccountChangeEmailRequest, options?: RawAxiosRequestConfig) {
-        return AccountApiFp(this.configuration).portalAccountChangeEmail(requestParameters.changeEmailRequest, options).then((request) => request(this.axios, this.basePath));
+    public ucAccountChangeEmail(requestParameters: AccountApiUcAccountChangeEmailRequest, options?: RawAxiosRequestConfig) {
+        return AccountApiFp(this.configuration).ucAccountChangeEmail(requestParameters.changeEmailRequest, options).then((request) => request(this.axios, this.basePath));
     }
 
     /**
      *
      * @summary Update account information
-     * @param {AccountApiPortalAccountChangeInfoRequest} requestParameters Request parameters.
+     * @param {AccountApiUcAccountChangeInfoRequest} requestParameters Request parameters.
      * @param {*} [options] Override http request option.
      * @throws {RequiredError}
      */
-    public portalAccountChangeInfo(requestParameters: AccountApiPortalAccountChangeInfoRequest, options?: RawAxiosRequestConfig) {
-        return AccountApiFp(this.configuration).portalAccountChangeInfo(requestParameters.updateUserInfoRequest, options).then((request) => request(this.axios, this.basePath));
+    public ucAccountChangeInfo(requestParameters: AccountApiUcAccountChangeInfoRequest, options?: RawAxiosRequestConfig) {
+        return AccountApiFp(this.configuration).ucAccountChangeInfo(requestParameters.updateUserInfoRequest, options).then((request) => request(this.axios, this.basePath));
     }
 
     /**
      *
      * @summary Change account password
-     * @param {AccountApiPortalAccountChangePasswordRequest} requestParameters Request parameters.
+     * @param {AccountApiUcAccountChangePasswordRequest} requestParameters Request parameters.
      * @param {*} [options] Override http request option.
      * @throws {RequiredError}
      */
-    public portalAccountChangePassword(requestParameters: AccountApiPortalAccountChangePasswordRequest, options?: RawAxiosRequestConfig) {
-        return AccountApiFp(this.configuration).portalAccountChangePassword(requestParameters.changePasswordRequest, options).then((request) => request(this.axios, this.basePath));
+    public ucAccountChangePassword(requestParameters: AccountApiUcAccountChangePasswordRequest, options?: RawAxiosRequestConfig) {
+        return AccountApiFp(this.configuration).ucAccountChangePassword(requestParameters.changePasswordRequest, options).then((request) => request(this.axios, this.basePath));
     }
 
     /**
      *
      * @summary Change phone
-     * @param {AccountApiPortalAccountChangePhoneRequest} requestParameters Request parameters.
+     * @param {AccountApiUcAccountChangePhoneRequest} requestParameters Request parameters.
      * @param {*} [options] Override http request option.
      * @throws {RequiredError}
      */
-    public portalAccountChangePhone(requestParameters: AccountApiPortalAccountChangePhoneRequest, options?: RawAxiosRequestConfig) {
-        return AccountApiFp(this.configuration).portalAccountChangePhone(requestParameters.changePhoneRequest, options).then((request) => request(this.axios, this.basePath));
+    public ucAccountChangePhone(requestParameters: AccountApiUcAccountChangePhoneRequest, options?: RawAxiosRequestConfig) {
+        return AccountApiFp(this.configuration).ucAccountChangePhone(requestParameters.changePhoneRequest, options).then((request) => request(this.axios, this.basePath));
     }
 
     /**
@@ -759,62 +759,62 @@ export class AccountApi extends BaseAPI {
      * @param {*} [options] Override http request option.
      * @throws {RequiredError}
      */
-    public portalAccountGetBoundIdpList(options?: RawAxiosRequestConfig) {
-        return AccountApiFp(this.configuration).portalAccountGetBoundIdpList(options).then((request) => request(this.axios, this.basePath));
+    public ucAccountGetBoundIdpList(options?: RawAxiosRequestConfig) {
+        return AccountApiFp(this.configuration).ucAccountGetBoundIdpList(options).then((request) => request(this.axios, this.basePath));
     }
 
     /**
      *
      * @summary Prepare email change
-     * @param {AccountApiPortalAccountPrepareChangeEmailRequest} requestParameters Request parameters.
+     * @param {AccountApiUcAccountPrepareChangeEmailRequest} requestParameters Request parameters.
      * @param {*} [options] Override http request option.
      * @throws {RequiredError}
      */
-    public portalAccountPrepareChangeEmail(requestParameters: AccountApiPortalAccountPrepareChangeEmailRequest, options?: RawAxiosRequestConfig) {
-        return AccountApiFp(this.configuration).portalAccountPrepareChangeEmail(requestParameters.prepareChangeEmailRequest, options).then((request) => request(this.axios, this.basePath));
+    public ucAccountPrepareChangeEmail(requestParameters: AccountApiUcAccountPrepareChangeEmailRequest, options?: RawAxiosRequestConfig) {
+        return AccountApiFp(this.configuration).ucAccountPrepareChangeEmail(requestParameters.prepareChangeEmailRequest, options).then((request) => request(this.axios, this.basePath));
     }
 
     /**
      *
      * @summary Prepare password change
-     * @param {AccountApiPortalAccountPrepareChangePasswordRequest} requestParameters Request parameters.
+     * @param {AccountApiUcAccountPrepareChangePasswordRequest} requestParameters Request parameters.
      * @param {*} [options] Override http request option.
      * @throws {RequiredError}
      */
-    public portalAccountPrepareChangePassword(requestParameters: AccountApiPortalAccountPrepareChangePasswordRequest, options?: RawAxiosRequestConfig) {
-        return AccountApiFp(this.configuration).portalAccountPrepareChangePassword(requestParameters.prepareChangePasswordRequest, options).then((request) => request(this.axios, this.basePath));
+    public ucAccountPrepareChangePassword(requestParameters: AccountApiUcAccountPrepareChangePasswordRequest, options?: RawAxiosRequestConfig) {
+        return AccountApiFp(this.configuration).ucAccountPrepareChangePassword(requestParameters.prepareChangePasswordRequest, options).then((request) => request(this.axios, this.basePath));
     }
 
     /**
      *
      * @summary Prepare phone change
-     * @param {AccountApiPortalAccountPrepareChangePhoneRequest} requestParameters Request parameters.
+     * @param {AccountApiUcAccountPrepareChangePhoneRequest} requestParameters Request parameters.
      * @param {*} [options] Override http request option.
      * @throws {RequiredError}
      */
-    public portalAccountPrepareChangePhone(requestParameters: AccountApiPortalAccountPrepareChangePhoneRequest, options?: RawAxiosRequestConfig) {
-        return AccountApiFp(this.configuration).portalAccountPrepareChangePhone(requestParameters.prepareChangePhoneRequest, options).then((request) => request(this.axios, this.basePath));
+    public ucAccountPrepareChangePhone(requestParameters: AccountApiUcAccountPrepareChangePhoneRequest, options?: RawAxiosRequestConfig) {
+        return AccountApiFp(this.configuration).ucAccountPrepareChangePhone(requestParameters.prepareChangePhoneRequest, options).then((request) => request(this.axios, this.basePath));
     }
 
     /**
      *
      * @summary Reset account password with the current password
-     * @param {AccountApiPortalAccountResetPasswordRequest} requestParameters Request parameters.
+     * @param {AccountApiUcAccountResetPasswordRequest} requestParameters Request parameters.
      * @param {*} [options] Override http request option.
      * @throws {RequiredError}
      */
-    public portalAccountResetPassword(requestParameters: AccountApiPortalAccountResetPasswordRequest, options?: RawAxiosRequestConfig) {
-        return AccountApiFp(this.configuration).portalAccountResetPassword(requestParameters.resetPasswordRequest, options).then((request) => request(this.axios, this.basePath));
+    public ucAccountResetPassword(requestParameters: AccountApiUcAccountResetPasswordRequest, options?: RawAxiosRequestConfig) {
+        return AccountApiFp(this.configuration).ucAccountResetPassword(requestParameters.resetPasswordRequest, options).then((request) => request(this.axios, this.basePath));
     }
 
     /**
      *
      * @summary Unbind identity provider account
-     * @param {AccountApiPortalAccountUnbindIdpRequest} requestParameters Request parameters.
+     * @param {AccountApiUcAccountUnbindIdpRequest} requestParameters Request parameters.
      * @param {*} [options] Override http request option.
      * @throws {RequiredError}
      */
-    public portalAccountUnbindIdp(requestParameters: AccountApiPortalAccountUnbindIdpRequest, options?: RawAxiosRequestConfig) {
-        return AccountApiFp(this.configuration).portalAccountUnbindIdp(requestParameters.id, options).then((request) => request(this.axios, this.basePath));
+    public ucAccountUnbindIdp(requestParameters: AccountApiUcAccountUnbindIdpRequest, options?: RawAxiosRequestConfig) {
+        return AccountApiFp(this.configuration).ucAccountUnbindIdp(requestParameters.id, options).then((request) => request(this.axios, this.basePath));
     }
 }

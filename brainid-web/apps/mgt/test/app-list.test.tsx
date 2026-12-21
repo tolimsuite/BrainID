@@ -74,10 +74,10 @@ beforeEach(() => {
     list: [
       {
         id: 'app-1',
-        name: '统一门户',
+        name: '统一用户中心',
         protocol: 'oidc',
         enabled: true,
-        remark: '企业统一门户'
+        remark: '企业统一用户中心'
       }
     ],
     total: 1
@@ -116,16 +116,16 @@ describe('AppListPage', () => {
   it('renders the application list', async () => {
     renderWithProviders(<AppListPage />);
 
-    expect(await screen.findByText('统一门户')).toBeDefined();
+    expect(await screen.findByText('统一用户中心')).toBeDefined();
     expect(await screen.findByText('已启用')).toBeDefined();
-    expect(await screen.findByText('企业统一门户')).toBeDefined();
+    expect(await screen.findByText('企业统一用户中心')).toBeDefined();
     expect(mocks.getAppList).toHaveBeenCalled();
     expect(screen.getByRole('link', { name: '管理' }).getAttribute('href')).toBe('#');
   });
 
   it('clears the applied search when the query filter is reset', async () => {
     renderWithProviders(<AppListPage />);
-    await screen.findByText('统一门户');
+    await screen.findByText('统一用户中心');
 
     fireEvent.change(screen.getByLabelText('应用名称'), { target: { value: '统一' } });
     fireEvent.click(screen.getByRole('button', { name: /查\s?询/ }));
@@ -172,7 +172,7 @@ describe('AppDetailPage', () => {
       serviceUrls: ['https://legacy.example.com/cas'],
       ticketTimeToLive: '60',
       protocolEndpoint: {
-        idpLoginEndpoint: 'https://portal.example.com/cas/login'
+        idpLoginEndpoint: 'https://uc.example.com/cas/login'
       }
     });
     window.history.replaceState({}, '', '/app/list/detail?id=app-3&type=protocol_config');
@@ -201,7 +201,7 @@ describe('AppDetailPage', () => {
       assertionTimeToLive: '300',
       signAssertion: true,
       protocolEndpoint: {
-        idpMetadataEndpoint: 'https://portal.example.com/saml/metadata'
+        idpMetadataEndpoint: 'https://uc.example.com/saml/metadata'
       }
     });
     window.history.replaceState({}, '', '/app/list/detail?id=app-4&type=protocol_config');

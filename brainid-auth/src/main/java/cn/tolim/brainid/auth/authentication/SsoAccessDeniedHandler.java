@@ -20,7 +20,7 @@ public class SsoAccessDeniedHandler implements AccessDeniedHandler {
       HttpServletResponse response,
       AccessDeniedException accessDeniedException)
       throws IOException {
-    logger.debug(Messages.get("log.portal.handler.access_denied"));
-    response.sendError(HttpStatus.FORBIDDEN.value(), Messages.get("error.portal.access_denied"));
+    logger.debug(Messages.get("log.uc.handler.access_denied"));
+    response.sendError(HttpStatus.FORBIDDEN.value(), Messages.get("error.uc.access_denied"));
   }
 }

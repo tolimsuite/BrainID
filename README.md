@@ -75,12 +75,12 @@ supervisord.
 | Path | Purpose |
 | --- | --- |
 | `brainid-auth/` | Login service and OIDC provider, including the login SPA |
-| `brainid-portal/` | User Center (UC); OIDC client; Form and JWT protocol endpoints |
+| `brainid-uc/` | User Center (UC); OIDC client; Form and JWT protocol endpoints |
 | `brainid-mgt/` | Administration console; OIDC client |
 | `brainid-open-api/` | Open API for business systems |
 | `brainid-core/`, `brainid-communal/`, `brainid-support/`, `brainid-audit/` | Shared platform libraries |
 | `brainid-authentication/`, `brainid-application/`, `brainid-protocol/`, `brainid-identity-source/`, `brainid-synchronizer/` | Login, application, protocol, and directory modules |
-| `brainid-web/` | npm workspaces: `apps/auth`, `apps/portal`, `apps/mgt`, shared packages |
+| `brainid-web/` | npm workspaces: `apps/auth`, `apps/uc`, `apps/mgt`, shared packages |
 | `deploy/` | Compose files, nginx templates, supervisord, runtime scripts |
 | `api-docs/` | OpenAPI aggregation and validation |
 
@@ -106,7 +106,7 @@ the Docker host; point `SPRING_DATASOURCE_*`, `SPRING_DATA_REDIS_*`, `SPRING_RAB
 published on host `8080` (HTTP) and on the port configured by `BRAINID_HTTPS_PUBLIC_PORT`
 (TLS, default `8443`, container port `8443`) and starts in plain-HTTP mode on the
 `*.localhost` domains, so
-`http://portal.localhost:8080` works once the middleware is reachable (browsers resolve
+`http://uc.localhost:8080` works once the middleware is reachable (browsers resolve
 `*.localhost` to the local machine; add hosts entries if yours does not).
 Every setting is an environment variable with a default — put overrides in `deploy/.env` next
 to the compose file and pass it with `--env-file deploy/.env` (or run Compose from `deploy/`).
@@ -133,8 +133,8 @@ container name, and publishes host `18080`. It does not carry credentials inline
 `deploy/.env.example` to `deploy/.env`, replace every placeholder, and start it with
 `docker compose --env-file deploy/.env -f deploy/docker-compose-1panel.yml up -d`. The env file
 must define `SPRING_DATASOURCE_PASSWORD`, `SPRING_DATA_REDIS_PASSWORD`,
-`SPRING_RABBITMQ_PASSWORD`, `SPRING_ELASTICSEARCH_PASSWORD`, `BRAINID_AUTH_CLIENTS_PORTAL_SECRET`,
-`BRAINID_AUTH_CLIENTS_MGT_SECRET`, `BRAINID_AUTH_PORTAL_CLIENT_SECRET`, and
+`SPRING_RABBITMQ_PASSWORD`, `SPRING_ELASTICSEARCH_PASSWORD`, `BRAINID_AUTH_CLIENTS_UC_SECRET`,
+`BRAINID_AUTH_CLIENTS_MGT_SECRET`, `BRAINID_AUTH_UC_CLIENT_SECRET`, and
 `BRAINID_AUTH_MGT_CLIENT_SECRET`. The original seven credentials appeared in earlier repository
 revisions; rotate every one of them before deploying from this revision, and replace the new
 RabbitMQ credentials as well. The 1Panel deployment sits behind an external TLS reverse proxy,
@@ -157,7 +157,7 @@ required at runtime and is checked by each application's readiness probe.
 
 | Service | Address |
 | --- | --- |
-| UC | `http://portal.localhost:8080` |
+| UC | `http://uc.localhost:8080` |
 | Console | `http://mgt.localhost:8080` |
 | Auth | `http://sso.localhost:8080` |
 | Open API | `http://openapi.localhost:8080` |
@@ -191,12 +191,12 @@ docker run -d --name brainid-es \
 export SPRING_DATASOURCE_URL=jdbc:postgresql://localhost:5432/brainid
 export SPRING_DATASOURCE_USERNAME=brainid
 export SPRING_DATASOURCE_PASSWORD=brainid
-export BRAINID_AUTH_CLIENTS_PORTAL_SECRET=local-portal-secret
+export BRAINID_AUTH_CLIENTS_UC_SECRET=local-uc-secret
 export BRAINID_AUTH_CLIENTS_MGT_SECRET=local-mgt-secret
-export BRAINID_AUTH_PORTAL_CLIENT_SECRET=local-portal-secret
+export BRAINID_AUTH_UC_CLIENT_SECRET=local-uc-secret
 export BRAINID_AUTH_MGT_CLIENT_SECRET=local-mgt-secret
 export BRAINID_SERVER_AUTHPUBLICBASEURL=http://localhost:1990
-export BRAINID_SERVER_PORTALPUBLICBASEURL=http://localhost:1989
+export BRAINID_SERVER_UCPUBLICBASEURL=http://localhost:1989
 export BRAINID_SERVER_MGTPUBLICBASEURL=http://localhost:1898
 export BRAINID_SERVER_OPENAPIPUBLICBASEURL=http://localhost:1988
 ```
@@ -206,7 +206,7 @@ Run one application per terminal:
 ```bash
 ./gradlew :brainid-auth:bootRun
 ./gradlew :brainid-mgt:bootRun
-./gradlew :brainid-portal:bootRun
+./gradlew :brainid-uc:bootRun
 ./gradlew :brainid-open-api:bootRun
 ```
 
@@ -215,7 +215,7 @@ Start the SPAs from `brainid-web/`:
 ```bash
 npm ci
 npm run dev -w @brainid/auth     # http://localhost:4400
-npm run dev -w @brainid/portal   # http://localhost:4200
+npm run dev -w @brainid/uc   # http://localhost:4200
 npm run dev -w @brainid/mgt      # http://localhost:4300
 ```
 
@@ -242,19 +242,19 @@ variables:
 | `SPRING_RABBITMQ_USERNAME` / `SPRING_RABBITMQ_PASSWORD` | `brainid` / `brainid` | RabbitMQ credentials |
 | `BRAINID_ELASTICSEARCH_URIS` | required | Elasticsearch endpoints |
 | `ELASTICSEARCH_USERNAME` / `ELASTICSEARCH_PASSWORD` | empty | Elasticsearch credentials |
-| `BRAINID_PORTAL_DOMAIN` / `BRAINID_MGT_DOMAIN` / `BRAINID_AUTH_DOMAIN` / `BRAINID_OPENAPI_DOMAIN` | required | Public domains |
-| `BRAINID_AUTH_CLIENTS_PORTAL_SECRET` / `BRAINID_AUTH_CLIENTS_MGT_SECRET` | required | Shared secrets registered in the auth service |
-| `BRAINID_AUTH_PORTAL_CLIENT_SECRET` / `BRAINID_AUTH_MGT_CLIENT_SECRET` | required | The same secrets on the clients |
+| `BRAINID_UC_DOMAIN` / `BRAINID_MGT_DOMAIN` / `BRAINID_AUTH_DOMAIN` / `BRAINID_OPENAPI_DOMAIN` | required | Public domains |
+| `BRAINID_AUTH_CLIENTS_UC_SECRET` / `BRAINID_AUTH_CLIENTS_MGT_SECRET` | required | Shared secrets registered in the auth service |
+| `BRAINID_AUTH_UC_CLIENT_SECRET` / `BRAINID_AUTH_MGT_CLIENT_SECRET` | required | The same secrets on the clients |
 | `BRAINID_HTTP_ONLY` | `true` | Serve HTTP only; use behind an external TLS terminator |
 | `BRAINID_HTTPS_PUBLIC_PORT` | `8443` | Host TLS port and the port used in derived HTTPS URLs and redirects |
 | `BRAINID_SERVER_TRUSTEDPROXYCIDRS` | empty | Extra trusted reverse-proxy CIDRs (comma separated). The rightmost `X-Forwarded-For` entry outside loopback and these ranges is the client IP; set the proxy ranges when running behind an external TLS proxy such as 1Panel |
-| `AUTH_JAVA_OPTS` / `MGT_JAVA_OPTS` / `PORTAL_JAVA_OPTS` / `OPENAPI_JAVA_OPTS` | empty | JVM options per process |
+| `AUTH_JAVA_OPTS` / `MGT_JAVA_OPTS` / `UC_JAVA_OPTS` / `OPENAPI_JAVA_OPTS` | empty | JVM options per process |
 | `TZ` | `Asia/Shanghai` | Container time zone |
 
 </details>
 
 Each process derives its public base URL from its domain and TLS mode; override
-`BRAINID_SERVER_[AUTH|MGT|PORTAL|OPENAPI]PUBLICBASEURL` when the external URL differs from the
+`BRAINID_SERVER_[AUTH|MGT|UC|OPENAPI]PUBLICBASEURL` when the external URL differs from the
 domain. Behind an external TLS reverse proxy (such as 1Panel), set
 `BRAINID_SERVER_TRUSTEDPROXYCIDRS` to the proxy address ranges that connect to the container;
 the applications walk `X-Forwarded-For` from the right, skip trusted proxies, and use the
@@ -299,7 +299,7 @@ npm run test:e2e
 
 It expects the auth service on `http://localhost:1990`, the UC on `http://localhost:1989`,
 and the console on `http://localhost:1898`. Override with `BRAINID_E2E_AUTH_URL`,
-`BRAINID_E2E_PORTAL_URL`, and `BRAINID_E2E_MGT_URL`, and set
+`BRAINID_E2E_UC_URL`, and `BRAINID_E2E_MGT_URL`, and set
 `BRAINID_E2E_ADMIN_PASSWORD` and `BRAINID_E2E_TARGET_PASSWORD` for the forced password reset.
 
 Each application exposes `/actuator/health`, `/actuator/health/readiness` (readiness state,

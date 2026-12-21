@@ -28,7 +28,7 @@ class AuditDocumentConverterTest {
         Actor.builder().id("user-1").type(UserType.USER).authType("password").build();
     Event event =
         Event.builder()
-            .type(EventType.LOGIN_PORTAL)
+            .type(EventType.LOGIN_UC)
             .param("param")
             .content("content")
             .result("result")
@@ -66,7 +66,7 @@ class AuditDocumentConverterTest {
     assertThat(document.getActor().getId()).isEqualTo("user-1");
     assertThat(document.getActor().getType()).isEqualTo(UserType.USER.getType());
     assertThat(document.getActor().getAuthType()).isEqualTo("password");
-    assertThat(document.getEvent().getType()).isEqualTo(EventType.LOGIN_PORTAL.getCode());
+    assertThat(document.getEvent().getType()).isEqualTo(EventType.LOGIN_UC.getCode());
     assertThat(document.getEvent().getStatus()).isEqualTo(EventStatus.SUCCESS.getCode());
     assertThat(document.getEvent().getTime())
         .isEqualTo(eventTime.atZone(ZoneId.systemDefault()).toInstant());

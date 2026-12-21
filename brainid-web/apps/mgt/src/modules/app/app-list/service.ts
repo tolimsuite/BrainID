@@ -1,7 +1,7 @@
 import { apiClient } from '@brainid/api-client';
 import type {
   ApiRestResultBoolean,
-  PortalAppGetAppListProtocolEnum
+  UcAppGetAppListProtocolEnum
 } from '@brainid/api-client';
 
 import type { AppList } from './data';
@@ -16,12 +16,12 @@ export interface AppListQuery {
 export async function getAppList(
   query: AppListQuery = {}
 ): Promise<{ list: AppList[]; total: number }> {
-  const { data } = await apiClient.appManagement.portalAppGetAppList({
+  const { data } = await apiClient.appManagement.ucAppGetAppList({
     current: query.current,
     pageSize: query.pageSize,
     name: query.name,
     protocol: query.protocol
-      ? (query.protocol.toUpperCase() as PortalAppGetAppListProtocolEnum)
+      ? (query.protocol.toUpperCase() as UcAppGetAppListProtocolEnum)
       : undefined
   });
   return {

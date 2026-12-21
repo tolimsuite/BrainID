@@ -11,7 +11,7 @@ map $http_x_forwarded_proto $brainid_forwarded_proto {
 
 server {
     listen 8080 default_server;
-    server_name ${BRAINID_PORTAL_DOMAIN};
+    server_name ${BRAINID_UC_DOMAIN};
     client_max_body_size 64m;
 
     location = /healthz {

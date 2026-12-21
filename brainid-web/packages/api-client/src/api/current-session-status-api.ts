@@ -33,7 +33,7 @@ export const CurrentSessionStatusApiAxiosParamCreator = function (configuration?
          * @param {*} [options] Override http request option.
          * @throws {RequiredError}
          */
-        portalCurrentSessionStatusGetCurrentStatus: async (options: RawAxiosRequestConfig = {}): Promise<RequestArgs> => {
+        ucCurrentSessionStatusGetCurrentStatus: async (options: RawAxiosRequestConfig = {}): Promise<RequestArgs> => {
             const localVarPath = `/apis/brainid.tolim.cn/v1/session/current_status`;
             // use dummy base URL string because the URL constructor only accepts absolute URLs.
             const localVarUrlObj = new URL(localVarPath, DUMMY_BASE_URL);
@@ -71,10 +71,10 @@ export const CurrentSessionStatusApiFp = function(configuration?: Configuration)
          * @param {*} [options] Override http request option.
          * @throws {RequiredError}
          */
-        async portalCurrentSessionStatusGetCurrentStatus(options?: RawAxiosRequestConfig): Promise<(axios?: AxiosInstance, basePath?: string) => AxiosPromise<ApiRestResultCurrentStatusResult>> {
-            const localVarAxiosArgs = await localVarAxiosParamCreator.portalCurrentSessionStatusGetCurrentStatus(options);
+        async ucCurrentSessionStatusGetCurrentStatus(options?: RawAxiosRequestConfig): Promise<(axios?: AxiosInstance, basePath?: string) => AxiosPromise<ApiRestResultCurrentStatusResult>> {
+            const localVarAxiosArgs = await localVarAxiosParamCreator.ucCurrentSessionStatusGetCurrentStatus(options);
             const localVarOperationServerIndex = configuration?.serverIndex ?? 0;
-            const localVarOperationServerBasePath = operationServerMap['CurrentSessionStatusApi.portalCurrentSessionStatusGetCurrentStatus']?.[localVarOperationServerIndex]?.url;
+            const localVarOperationServerBasePath = operationServerMap['CurrentSessionStatusApi.ucCurrentSessionStatusGetCurrentStatus']?.[localVarOperationServerIndex]?.url;
             return (axios, basePath) => createRequestFunction(localVarAxiosArgs, globalAxios, BASE_PATH, configuration)(axios, localVarOperationServerBasePath || basePath);
         },
     }
@@ -91,8 +91,8 @@ export const CurrentSessionStatusApiFactory = function (configuration?: Configur
          * @param {*} [options] Override http request option.
          * @throws {RequiredError}
          */
-        portalCurrentSessionStatusGetCurrentStatus(options?: RawAxiosRequestConfig): AxiosPromise<ApiRestResultCurrentStatusResult> {
-            return localVarFp.portalCurrentSessionStatusGetCurrentStatus(options).then((request) => request(axios, basePath));
+        ucCurrentSessionStatusGetCurrentStatus(options?: RawAxiosRequestConfig): AxiosPromise<ApiRestResultCurrentStatusResult> {
+            return localVarFp.ucCurrentSessionStatusGetCurrentStatus(options).then((request) => request(axios, basePath));
         },
     };
 };
@@ -106,7 +106,7 @@ export class CurrentSessionStatusApi extends BaseAPI {
      * @param {*} [options] Override http request option.
      * @throws {RequiredError}
      */
-    public portalCurrentSessionStatusGetCurrentStatus(options?: RawAxiosRequestConfig) {
-        return CurrentSessionStatusApiFp(this.configuration).portalCurrentSessionStatusGetCurrentStatus(options).then((request) => request(this.axios, this.basePath));
+    public ucCurrentSessionStatusGetCurrentStatus(options?: RawAxiosRequestConfig) {
+        return CurrentSessionStatusApiFp(this.configuration).ucCurrentSessionStatusGetCurrentStatus(options).then((request) => request(this.axios, this.basePath));
     }
 }

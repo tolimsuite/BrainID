@@ -1,7 +1,7 @@
 export default {
   'pages.authn.identity_provider.header_title': 'Providers',
   'pages.authn.identity_provider.desc':
-    'Configure multiple identity providers so enterprise users can sign in to the portal in different ways. The default authenticators are password and SMS; you can also add DingTalk and Feishu as authenticators.',
+    'Configure multiple identity providers so enterprise users can sign in to the uc in different ways. The default authenticators are password and SMS; you can also add DingTalk and Feishu as authenticators.',
   'pages.authn.identity_provider.social': 'Social Providers',
   'pages.authn.identity_provider.enterprise': 'Enterprise Providers',
   'pages.authn.identity_provider.delete_confirm_title': 'Delete this provider?',
@@ -20,7 +20,7 @@ export default {
   'pages.authn.identity_provider.add_success_content':
     'Please configure the callback URL in the provider developer console:',
   'pages.authn.identity_provider.add-success-content':
-    'Please copy the following link to visit the portal',
+    'Please copy the following link to visit the uc',
   'pages.authn.identity_provider.metas_title': 'Provider Name',
   'pages.authn.identity_provider.metas_config': 'Edit',
   'pages.authn.identity_provider.create_modal_title': 'Create Provider',

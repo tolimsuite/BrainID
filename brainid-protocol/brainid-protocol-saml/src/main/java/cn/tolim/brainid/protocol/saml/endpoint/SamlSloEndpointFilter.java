@@ -79,7 +79,7 @@ public final class SamlSloEndpointFilter extends OncePerRequestFilter {
             this.decoder.decodeLogoutResponse(request, config);
         logger.info(
             Messages.get("log.protocol.saml.logout_response_received", logoutResponse.issuer()));
-        response.sendRedirect(ContextService.getPortalLoginUrl());
+        response.sendRedirect(ContextService.getUcLoginUrl());
         return;
       }
       if (!StringUtils.hasText(request.getParameter("SAMLRequest"))) {

@@ -214,9 +214,9 @@ export default {
   'pages.app.config.detail.protocol_config.oidc.init_login_type.option.0':
     'Application only',
   'pages.app.config.detail.protocol_config.oidc.init_login_type.option.1':
-    'Portal and application',
+    'UC and application',
   'pages.app.config.detail.protocol_config.oidc.init_login_type.extra.0':
-    'Portal: SSO is initiated by clicking in the IAM portal.',
+    'UC: SSO is initiated by clicking in the IAM uc.',
   'pages.app.config.detail.protocol_config.oidc.init_login_type.extra.1':
     'Application: SSO is initiated by the application login.',
   'pages.app.config.detail.protocol_config.oidc.init_login_url': 'Login Initiation URL',
@@ -225,7 +225,7 @@ export default {
   'pages.app.config.detail.protocol_config.oidc.init_login_url.field_props':
     'Please enter the login link',
   'pages.app.config.detail.protocol_config.oidc.init_login_url.extra':
-    'Clicking the application icon in the portal navigates to this URL. Defaults to the BrainID sign-in page.',
+    'Clicking the application icon in the uc navigates to this URL. Defaults to the BrainID sign-in page.',
   'pages.app.config.detail.protocol_config.oidc.advanced': 'Advanced Configuration',
   'pages.app.config.detail.protocol_config.oidc.grant_scopes': 'User Info Scopes',
   'pages.app.config.detail.protocol_config.oidc.grant_scopes.rule.0.message':
@@ -393,7 +393,7 @@ export default {
   'pages.app.config.detail.protocol_config.cas.pgt_ttl.rule.0.message': 'Please configure the PGT TTL',
   'pages.app.config.detail.protocol_config.cas.init_login_url': 'Login Initiation URL',
   'pages.app.config.detail.protocol_config.cas.init_login_url.field_props': 'Please enter the login link',
-  'pages.app.config.detail.protocol_config.cas.init_login_url.extra': 'URL opened when launching the application from the portal. Optional.',
+  'pages.app.config.detail.protocol_config.cas.init_login_url.extra': 'URL opened when launching the application from the uc. Optional.',
   'pages.app.config.detail.protocol_config.cas.config_about': 'Configuration Info',
   'pages.app.config.detail.protocol_config.cas.login_endpoint': 'CAS Login Endpoint',
   'pages.app.config.detail.protocol_config.cas.logout_endpoint': 'CAS Logout Endpoint',
@@ -437,7 +437,7 @@ export default {
   'pages.app.config.detail.protocol_config.saml.sp_encryption_certificate.extra': 'PEM encoded certificate used to encrypt SAML assertions for the SP.',
   'pages.app.config.detail.protocol_config.saml.init_login_url': 'Login Initiation URL',
   'pages.app.config.detail.protocol_config.saml.init_login_url.field_props': 'Please enter the login link',
-  'pages.app.config.detail.protocol_config.saml.init_login_url.extra': 'URL opened when launching the application from the portal. Optional.',
+  'pages.app.config.detail.protocol_config.saml.init_login_url.extra': 'URL opened when launching the application from the uc. Optional.',
   'pages.app.config.detail.protocol_config.saml.config_about': 'Configuration Info',
   'pages.app.config.detail.protocol_config.saml.entity_id': 'IdP Entity ID',
   'pages.app.config.detail.protocol_config.saml.metadata_endpoint': 'IdP Metadata Endpoint',

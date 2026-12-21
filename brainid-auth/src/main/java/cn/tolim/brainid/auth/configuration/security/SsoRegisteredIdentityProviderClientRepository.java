@@ -50,7 +50,7 @@ public class SsoRegisteredIdentityProviderClientRepository
               .build();
       return Optional.of(client);
     } catch (JacksonException e) {
-      throw new BrainIdException(Messages.get("error.portal.idp.config_parse_failed"), e);
+      throw new BrainIdException(Messages.get("error.uc.idp.config_parse_failed"), e);
     }
   }
 

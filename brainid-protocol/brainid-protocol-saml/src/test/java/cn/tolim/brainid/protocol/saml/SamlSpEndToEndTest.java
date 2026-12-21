@@ -81,7 +81,7 @@ class SamlSpEndToEndTest {
     spEncryptionCert = certificate(spEncryptionKeys, "sp-enc");
     spEncryptionPrivateKey = CertUtils.encodePem(spEncryptionKeys.getPrivateKey());
     SupportProperties properties = new SupportProperties();
-    properties.getServer().setPortalPublicBaseUrl("https://portal.example.com");
+    properties.getServer().setUcPublicBaseUrl("https://uc.example.com");
     org.springframework.context.ApplicationContext applicationContext =
         Mockito.mock(org.springframework.context.ApplicationContext.class);
     Mockito.when(applicationContext.getBean(SupportProperties.class)).thenReturn(properties);

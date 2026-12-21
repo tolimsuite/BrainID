@@ -70,7 +70,7 @@ public class AppSamlConfigConverter {
     Map<String, String> variables = new HashMap<>(16);
     variables.put(APP_CODE, appCode);
     StringSubstitutor sub = new StringSubstitutor(variables, "{", "}");
-    String baseUrl = ContextService.getPortalPublicBaseUrl();
+    String baseUrl = ContextService.getUcPublicBaseUrl();
     domain.setIdpEntityId(sub.replace(baseUrl + SAML_AUTHORIZE_BASE_PATH));
     domain.setIdpMetadataEndpoint(sub.replace(baseUrl + SAML_METADATA_PATH));
     domain.setIdpSsoEndpoint(sub.replace(baseUrl + SAML_SSO_PATH));

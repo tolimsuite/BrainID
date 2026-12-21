@@ -25,9 +25,9 @@ public class InternalClientRegistrations {
     this.clients =
         List.of(
             internalClient(
-                "portal",
-                supportProperties.getServer().getPortalPublicBaseUrl(),
-                authProperties.getClients().getPortalSecret(),
+                "uc",
+                supportProperties.getServer().getUcPublicBaseUrl(),
+                authProperties.getClients().getUcSecret(),
                 passwordEncoder),
             internalClient(
                 "mgt",

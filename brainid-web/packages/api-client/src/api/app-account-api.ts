@@ -279,9 +279,9 @@ export const AppAccountApiAxiosParamCreator = function (configuration?: Configur
          * @param {*} [options] Override http request option.
          * @throws {RequiredError}
          */
-        portalAppAccountCreateAppAccount: async (appAccountRequest: AppAccountRequest, options: RawAxiosRequestConfig = {}): Promise<RequestArgs> => {
+        ucAppAccountCreateAppAccount: async (appAccountRequest: AppAccountRequest, options: RawAxiosRequestConfig = {}): Promise<RequestArgs> => {
             // verify required parameter 'appAccountRequest' is not null or undefined
-            assertParamExists('portalAppAccountCreateAppAccount', 'appAccountRequest', appAccountRequest)
+            assertParamExists('ucAppAccountCreateAppAccount', 'appAccountRequest', appAccountRequest)
             const localVarPath = `/apis/brainid.tolim.cn/v1/app/account/create`;
             // use dummy base URL string because the URL constructor only accepts absolute URLs.
             const localVarUrlObj = new URL(localVarPath, DUMMY_BASE_URL);
@@ -314,9 +314,9 @@ export const AppAccountApiAxiosParamCreator = function (configuration?: Configur
          * @param {*} [options] Override http request option.
          * @throws {RequiredError}
          */
-        portalAppAccountDeleteAppAccount: async (id: string, options: RawAxiosRequestConfig = {}): Promise<RequestArgs> => {
+        ucAppAccountDeleteAppAccount: async (id: string, options: RawAxiosRequestConfig = {}): Promise<RequestArgs> => {
             // verify required parameter 'id' is not null or undefined
-            assertParamExists('portalAppAccountDeleteAppAccount', 'id', id)
+            assertParamExists('ucAppAccountDeleteAppAccount', 'id', id)
             const localVarPath = `/apis/brainid.tolim.cn/v1/app/account/delete/{id}`
                 .replace('{id}', encodeURIComponent(String(id)));
             // use dummy base URL string because the URL constructor only accepts absolute URLs.
@@ -348,9 +348,9 @@ export const AppAccountApiAxiosParamCreator = function (configuration?: Configur
          * @param {*} [options] Override http request option.
          * @throws {RequiredError}
          */
-        portalAppAccountGetAppAccountList: async (appId: string, options: RawAxiosRequestConfig = {}): Promise<RequestArgs> => {
+        ucAppAccountGetAppAccountList: async (appId: string, options: RawAxiosRequestConfig = {}): Promise<RequestArgs> => {
             // verify required parameter 'appId' is not null or undefined
-            assertParamExists('portalAppAccountGetAppAccountList', 'appId', appId)
+            assertParamExists('ucAppAccountGetAppAccountList', 'appId', appId)
             const localVarPath = `/apis/brainid.tolim.cn/v1/app/account/{appId}`
                 .replace('{appId}', encodeURIComponent(String(appId)));
             // use dummy base URL string because the URL constructor only accepts absolute URLs.
@@ -382,9 +382,9 @@ export const AppAccountApiAxiosParamCreator = function (configuration?: Configur
          * @param {*} [options] Override http request option.
          * @throws {RequiredError}
          */
-        portalAppAccountUpdateAppAccountSetDefault: async (id: string, options: RawAxiosRequestConfig = {}): Promise<RequestArgs> => {
+        ucAppAccountUpdateAppAccountSetDefault: async (id: string, options: RawAxiosRequestConfig = {}): Promise<RequestArgs> => {
             // verify required parameter 'id' is not null or undefined
-            assertParamExists('portalAppAccountUpdateAppAccountSetDefault', 'id', id)
+            assertParamExists('ucAppAccountUpdateAppAccountSetDefault', 'id', id)
             const localVarPath = `/apis/brainid.tolim.cn/v1/app/account/activate_default/{id}`
                 .replace('{id}', encodeURIComponent(String(id)));
             // use dummy base URL string because the URL constructor only accepts absolute URLs.
@@ -416,9 +416,9 @@ export const AppAccountApiAxiosParamCreator = function (configuration?: Configur
          * @param {*} [options] Override http request option.
          * @throws {RequiredError}
          */
-        portalAppAccountUpdateAppAccountUnsetDefault: async (id: string, options: RawAxiosRequestConfig = {}): Promise<RequestArgs> => {
+        ucAppAccountUpdateAppAccountUnsetDefault: async (id: string, options: RawAxiosRequestConfig = {}): Promise<RequestArgs> => {
             // verify required parameter 'id' is not null or undefined
-            assertParamExists('portalAppAccountUpdateAppAccountUnsetDefault', 'id', id)
+            assertParamExists('ucAppAccountUpdateAppAccountUnsetDefault', 'id', id)
             const localVarPath = `/apis/brainid.tolim.cn/v1/app/account/deactivate_default/{id}`
                 .replace('{id}', encodeURIComponent(String(id)));
             // use dummy base URL string because the URL constructor only accepts absolute URLs.
@@ -527,10 +527,10 @@ export const AppAccountApiFp = function(configuration?: Configuration) {
          * @param {*} [options] Override http request option.
          * @throws {RequiredError}
          */
-        async portalAppAccountCreateAppAccount(appAccountRequest: AppAccountRequest, options?: RawAxiosRequestConfig): Promise<(axios?: AxiosInstance, basePath?: string) => AxiosPromise<ApiRestResultBoolean>> {
-            const localVarAxiosArgs = await localVarAxiosParamCreator.portalAppAccountCreateAppAccount(appAccountRequest, options);
+        async ucAppAccountCreateAppAccount(appAccountRequest: AppAccountRequest, options?: RawAxiosRequestConfig): Promise<(axios?: AxiosInstance, basePath?: string) => AxiosPromise<ApiRestResultBoolean>> {
+            const localVarAxiosArgs = await localVarAxiosParamCreator.ucAppAccountCreateAppAccount(appAccountRequest, options);
             const localVarOperationServerIndex = configuration?.serverIndex ?? 0;
-            const localVarOperationServerBasePath = operationServerMap['AppAccountApi.portalAppAccountCreateAppAccount']?.[localVarOperationServerIndex]?.url;
+            const localVarOperationServerBasePath = operationServerMap['AppAccountApi.ucAppAccountCreateAppAccount']?.[localVarOperationServerIndex]?.url;
             return (axios, basePath) => createRequestFunction(localVarAxiosArgs, globalAxios, BASE_PATH, configuration)(axios, localVarOperationServerBasePath || basePath);
         },
         /**
@@ -540,10 +540,10 @@ export const AppAccountApiFp = function(configuration?: Configuration) {
          * @param {*} [options] Override http request option.
          * @throws {RequiredError}
          */
-        async portalAppAccountDeleteAppAccount(id: string, options?: RawAxiosRequestConfig): Promise<(axios?: AxiosInstance, basePath?: string) => AxiosPromise<ApiRestResultBoolean>> {
-            const localVarAxiosArgs = await localVarAxiosParamCreator.portalAppAccountDeleteAppAccount(id, options);
+        async ucAppAccountDeleteAppAccount(id: string, options?: RawAxiosRequestConfig): Promise<(axios?: AxiosInstance, basePath?: string) => AxiosPromise<ApiRestResultBoolean>> {
+            const localVarAxiosArgs = await localVarAxiosParamCreator.ucAppAccountDeleteAppAccount(id, options);
             const localVarOperationServerIndex = configuration?.serverIndex ?? 0;
-            const localVarOperationServerBasePath = operationServerMap['AppAccountApi.portalAppAccountDeleteAppAccount']?.[localVarOperationServerIndex]?.url;
+            const localVarOperationServerBasePath = operationServerMap['AppAccountApi.ucAppAccountDeleteAppAccount']?.[localVarOperationServerIndex]?.url;
             return (axios, basePath) => createRequestFunction(localVarAxiosArgs, globalAxios, BASE_PATH, configuration)(axios, localVarOperationServerBasePath || basePath);
         },
         /**
@@ -553,10 +553,10 @@ export const AppAccountApiFp = function(configuration?: Configuration) {
          * @param {*} [options] Override http request option.
          * @throws {RequiredError}
          */
-        async portalAppAccountGetAppAccountList(appId: string, options?: RawAxiosRequestConfig): Promise<(axios?: AxiosInstance, basePath?: string) => AxiosPromise<ApiRestResultListAppAccount>> {
-            const localVarAxiosArgs = await localVarAxiosParamCreator.portalAppAccountGetAppAccountList(appId, options);
+        async ucAppAccountGetAppAccountList(appId: string, options?: RawAxiosRequestConfig): Promise<(axios?: AxiosInstance, basePath?: string) => AxiosPromise<ApiRestResultListAppAccount>> {
+            const localVarAxiosArgs = await localVarAxiosParamCreator.ucAppAccountGetAppAccountList(appId, options);
             const localVarOperationServerIndex = configuration?.serverIndex ?? 0;
-            const localVarOperationServerBasePath = operationServerMap['AppAccountApi.portalAppAccountGetAppAccountList']?.[localVarOperationServerIndex]?.url;
+            const localVarOperationServerBasePath = operationServerMap['AppAccountApi.ucAppAccountGetAppAccountList']?.[localVarOperationServerIndex]?.url;
             return (axios, basePath) => createRequestFunction(localVarAxiosArgs, globalAxios, BASE_PATH, configuration)(axios, localVarOperationServerBasePath || basePath);
         },
         /**
@@ -566,10 +566,10 @@ export const AppAccountApiFp = function(configuration?: Configuration) {
          * @param {*} [options] Override http request option.
          * @throws {RequiredError}
          */
-        async portalAppAccountUpdateAppAccountSetDefault(id: string, options?: RawAxiosRequestConfig): Promise<(axios?: AxiosInstance, basePath?: string) => AxiosPromise<ApiRestResultBoolean>> {
-            const localVarAxiosArgs = await localVarAxiosParamCreator.portalAppAccountUpdateAppAccountSetDefault(id, options);
+        async ucAppAccountUpdateAppAccountSetDefault(id: string, options?: RawAxiosRequestConfig): Promise<(axios?: AxiosInstance, basePath?: string) => AxiosPromise<ApiRestResultBoolean>> {
+            const localVarAxiosArgs = await localVarAxiosParamCreator.ucAppAccountUpdateAppAccountSetDefault(id, options);
             const localVarOperationServerIndex = configuration?.serverIndex ?? 0;
-            const localVarOperationServerBasePath = operationServerMap['AppAccountApi.portalAppAccountUpdateAppAccountSetDefault']?.[localVarOperationServerIndex]?.url;
+            const localVarOperationServerBasePath = operationServerMap['AppAccountApi.ucAppAccountUpdateAppAccountSetDefault']?.[localVarOperationServerIndex]?.url;
             return (axios, basePath) => createRequestFunction(localVarAxiosArgs, globalAxios, BASE_PATH, configuration)(axios, localVarOperationServerBasePath || basePath);
         },
         /**
@@ -579,10 +579,10 @@ export const AppAccountApiFp = function(configuration?: Configuration) {
          * @param {*} [options] Override http request option.
          * @throws {RequiredError}
          */
-        async portalAppAccountUpdateAppAccountUnsetDefault(id: string, options?: RawAxiosRequestConfig): Promise<(axios?: AxiosInstance, basePath?: string) => AxiosPromise<ApiRestResultBoolean>> {
-            const localVarAxiosArgs = await localVarAxiosParamCreator.portalAppAccountUpdateAppAccountUnsetDefault(id, options);
+        async ucAppAccountUpdateAppAccountUnsetDefault(id: string, options?: RawAxiosRequestConfig): Promise<(axios?: AxiosInstance, basePath?: string) => AxiosPromise<ApiRestResultBoolean>> {
+            const localVarAxiosArgs = await localVarAxiosParamCreator.ucAppAccountUpdateAppAccountUnsetDefault(id, options);
             const localVarOperationServerIndex = configuration?.serverIndex ?? 0;
-            const localVarOperationServerBasePath = operationServerMap['AppAccountApi.portalAppAccountUpdateAppAccountUnsetDefault']?.[localVarOperationServerIndex]?.url;
+            const localVarOperationServerBasePath = operationServerMap['AppAccountApi.ucAppAccountUpdateAppAccountUnsetDefault']?.[localVarOperationServerIndex]?.url;
             return (axios, basePath) => createRequestFunction(localVarAxiosArgs, globalAxios, BASE_PATH, configuration)(axios, localVarOperationServerBasePath || basePath);
         },
     }
@@ -637,52 +637,52 @@ export const AppAccountApiFactory = function (configuration?: Configuration, bas
         /**
          *
          * @summary Create app account
-         * @param {AppAccountApiPortalAppAccountCreateAppAccountRequest} requestParameters Request parameters.
+         * @param {AppAccountApiUcAppAccountCreateAppAccountRequest} requestParameters Request parameters.
          * @param {*} [options] Override http request option.
          * @throws {RequiredError}
          */
-        portalAppAccountCreateAppAccount(requestParameters: AppAccountApiPortalAppAccountCreateAppAccountRequest, options?: RawAxiosRequestConfig): AxiosPromise<ApiRestResultBoolean> {
-            return localVarFp.portalAppAccountCreateAppAccount(requestParameters.appAccountRequest, options).then((request) => request(axios, basePath));
+        ucAppAccountCreateAppAccount(requestParameters: AppAccountApiUcAppAccountCreateAppAccountRequest, options?: RawAxiosRequestConfig): AxiosPromise<ApiRestResultBoolean> {
+            return localVarFp.ucAppAccountCreateAppAccount(requestParameters.appAccountRequest, options).then((request) => request(axios, basePath));
         },
         /**
          *
          * @summary Delete app account
-         * @param {AppAccountApiPortalAppAccountDeleteAppAccountRequest} requestParameters Request parameters.
+         * @param {AppAccountApiUcAppAccountDeleteAppAccountRequest} requestParameters Request parameters.
          * @param {*} [options] Override http request option.
          * @throws {RequiredError}
          */
-        portalAppAccountDeleteAppAccount(requestParameters: AppAccountApiPortalAppAccountDeleteAppAccountRequest, options?: RawAxiosRequestConfig): AxiosPromise<ApiRestResultBoolean> {
-            return localVarFp.portalAppAccountDeleteAppAccount(requestParameters.id, options).then((request) => request(axios, basePath));
+        ucAppAccountDeleteAppAccount(requestParameters: AppAccountApiUcAppAccountDeleteAppAccountRequest, options?: RawAxiosRequestConfig): AxiosPromise<ApiRestResultBoolean> {
+            return localVarFp.ucAppAccountDeleteAppAccount(requestParameters.id, options).then((request) => request(axios, basePath));
         },
         /**
          *
          * @summary Get current user app accounts
-         * @param {AppAccountApiPortalAppAccountGetAppAccountListRequest} requestParameters Request parameters.
+         * @param {AppAccountApiUcAppAccountGetAppAccountListRequest} requestParameters Request parameters.
          * @param {*} [options] Override http request option.
          * @throws {RequiredError}
          */
-        portalAppAccountGetAppAccountList(requestParameters: AppAccountApiPortalAppAccountGetAppAccountListRequest, options?: RawAxiosRequestConfig): AxiosPromise<ApiRestResultListAppAccount> {
-            return localVarFp.portalAppAccountGetAppAccountList(requestParameters.appId, options).then((request) => request(axios, basePath));
+        ucAppAccountGetAppAccountList(requestParameters: AppAccountApiUcAppAccountGetAppAccountListRequest, options?: RawAxiosRequestConfig): AxiosPromise<ApiRestResultListAppAccount> {
+            return localVarFp.ucAppAccountGetAppAccountList(requestParameters.appId, options).then((request) => request(axios, basePath));
         },
         /**
          *
          * @summary Set app account as default
-         * @param {AppAccountApiPortalAppAccountUpdateAppAccountSetDefaultRequest} requestParameters Request parameters.
+         * @param {AppAccountApiUcAppAccountUpdateAppAccountSetDefaultRequest} requestParameters Request parameters.
          * @param {*} [options] Override http request option.
          * @throws {RequiredError}
          */
-        portalAppAccountUpdateAppAccountSetDefault(requestParameters: AppAccountApiPortalAppAccountUpdateAppAccountSetDefaultRequest, options?: RawAxiosRequestConfig): AxiosPromise<ApiRestResultBoolean> {
-            return localVarFp.portalAppAccountUpdateAppAccountSetDefault(requestParameters.id, options).then((request) => request(axios, basePath));
+        ucAppAccountUpdateAppAccountSetDefault(requestParameters: AppAccountApiUcAppAccountUpdateAppAccountSetDefaultRequest, options?: RawAxiosRequestConfig): AxiosPromise<ApiRestResultBoolean> {
+            return localVarFp.ucAppAccountUpdateAppAccountSetDefault(requestParameters.id, options).then((request) => request(axios, basePath));
         },
         /**
          *
          * @summary Clear default app account
-         * @param {AppAccountApiPortalAppAccountUpdateAppAccountUnsetDefaultRequest} requestParameters Request parameters.
+         * @param {AppAccountApiUcAppAccountUpdateAppAccountUnsetDefaultRequest} requestParameters Request parameters.
          * @param {*} [options] Override http request option.
          * @throws {RequiredError}
          */
-        portalAppAccountUpdateAppAccountUnsetDefault(requestParameters: AppAccountApiPortalAppAccountUpdateAppAccountUnsetDefaultRequest, options?: RawAxiosRequestConfig): AxiosPromise<ApiRestResultBoolean> {
-            return localVarFp.portalAppAccountUpdateAppAccountUnsetDefault(requestParameters.id, options).then((request) => request(axios, basePath));
+        ucAppAccountUpdateAppAccountUnsetDefault(requestParameters: AppAccountApiUcAppAccountUpdateAppAccountUnsetDefaultRequest, options?: RawAxiosRequestConfig): AxiosPromise<ApiRestResultBoolean> {
+            return localVarFp.ucAppAccountUpdateAppAccountUnsetDefault(requestParameters.id, options).then((request) => request(axios, basePath));
         },
     };
 };
@@ -802,37 +802,37 @@ export interface AppAccountApiOpenapiAppAccountGetAppAccountListRequest {
 }
 
 /**
- * Request parameters for portalAppAccountCreateAppAccount operation in AppAccountApi.
+ * Request parameters for ucAppAccountCreateAppAccount operation in AppAccountApi.
  */
-export interface AppAccountApiPortalAppAccountCreateAppAccountRequest {
+export interface AppAccountApiUcAppAccountCreateAppAccountRequest {
     readonly appAccountRequest: AppAccountRequest
 }
 
 /**
- * Request parameters for portalAppAccountDeleteAppAccount operation in AppAccountApi.
+ * Request parameters for ucAppAccountDeleteAppAccount operation in AppAccountApi.
  */
-export interface AppAccountApiPortalAppAccountDeleteAppAccountRequest {
+export interface AppAccountApiUcAppAccountDeleteAppAccountRequest {
     readonly id: string
 }
 
 /**
- * Request parameters for portalAppAccountGetAppAccountList operation in AppAccountApi.
+ * Request parameters for ucAppAccountGetAppAccountList operation in AppAccountApi.
  */
-export interface AppAccountApiPortalAppAccountGetAppAccountListRequest {
+export interface AppAccountApiUcAppAccountGetAppAccountListRequest {
     readonly appId: string
 }
 
 /**
- * Request parameters for portalAppAccountUpdateAppAccountSetDefault operation in AppAccountApi.
+ * Request parameters for ucAppAccountUpdateAppAccountSetDefault operation in AppAccountApi.
  */
-export interface AppAccountApiPortalAppAccountUpdateAppAccountSetDefaultRequest {
+export interface AppAccountApiUcAppAccountUpdateAppAccountSetDefaultRequest {
     readonly id: string
 }
 
 /**
- * Request parameters for portalAppAccountUpdateAppAccountUnsetDefault operation in AppAccountApi.
+ * Request parameters for ucAppAccountUpdateAppAccountUnsetDefault operation in AppAccountApi.
  */
-export interface AppAccountApiPortalAppAccountUpdateAppAccountUnsetDefaultRequest {
+export interface AppAccountApiUcAppAccountUpdateAppAccountUnsetDefaultRequest {
     readonly id: string
 }
 
@@ -887,55 +887,55 @@ export class AppAccountApi extends BaseAPI {
     /**
      *
      * @summary Create app account
-     * @param {AppAccountApiPortalAppAccountCreateAppAccountRequest} requestParameters Request parameters.
+     * @param {AppAccountApiUcAppAccountCreateAppAccountRequest} requestParameters Request parameters.
      * @param {*} [options] Override http request option.
      * @throws {RequiredError}
      */
-    public portalAppAccountCreateAppAccount(requestParameters: AppAccountApiPortalAppAccountCreateAppAccountRequest, options?: RawAxiosRequestConfig) {
-        return AppAccountApiFp(this.configuration).portalAppAccountCreateAppAccount(requestParameters.appAccountRequest, options).then((request) => request(this.axios, this.basePath));
+    public ucAppAccountCreateAppAccount(requestParameters: AppAccountApiUcAppAccountCreateAppAccountRequest, options?: RawAxiosRequestConfig) {
+        return AppAccountApiFp(this.configuration).ucAppAccountCreateAppAccount(requestParameters.appAccountRequest, options).then((request) => request(this.axios, this.basePath));
     }
 
     /**
      *
      * @summary Delete app account
-     * @param {AppAccountApiPortalAppAccountDeleteAppAccountRequest} requestParameters Request parameters.
+     * @param {AppAccountApiUcAppAccountDeleteAppAccountRequest} requestParameters Request parameters.
      * @param {*} [options] Override http request option.
      * @throws {RequiredError}
      */
-    public portalAppAccountDeleteAppAccount(requestParameters: AppAccountApiPortalAppAccountDeleteAppAccountRequest, options?: RawAxiosRequestConfig) {
-        return AppAccountApiFp(this.configuration).portalAppAccountDeleteAppAccount(requestParameters.id, options).then((request) => request(this.axios, this.basePath));
+    public ucAppAccountDeleteAppAccount(requestParameters: AppAccountApiUcAppAccountDeleteAppAccountRequest, options?: RawAxiosRequestConfig) {
+        return AppAccountApiFp(this.configuration).ucAppAccountDeleteAppAccount(requestParameters.id, options).then((request) => request(this.axios, this.basePath));
     }
 
     /**
      *
      * @summary Get current user app accounts
-     * @param {AppAccountApiPortalAppAccountGetAppAccountListRequest} requestParameters Request parameters.
+     * @param {AppAccountApiUcAppAccountGetAppAccountListRequest} requestParameters Request parameters.
      * @param {*} [options] Override http request option.
      * @throws {RequiredError}
      */
-    public portalAppAccountGetAppAccountList(requestParameters: AppAccountApiPortalAppAccountGetAppAccountListRequest, options?: RawAxiosRequestConfig) {
-        return AppAccountApiFp(this.configuration).portalAppAccountGetAppAccountList(requestParameters.appId, options).then((request) => request(this.axios, this.basePath));
+    public ucAppAccountGetAppAccountList(requestParameters: AppAccountApiUcAppAccountGetAppAccountListRequest, options?: RawAxiosRequestConfig) {
+        return AppAccountApiFp(this.configuration).ucAppAccountGetAppAccountList(requestParameters.appId, options).then((request) => request(this.axios, this.basePath));
     }
 
     /**
      *
      * @summary Set app account as default
-     * @param {AppAccountApiPortalAppAccountUpdateAppAccountSetDefaultRequest} requestParameters Request parameters.
+     * @param {AppAccountApiUcAppAccountUpdateAppAccountSetDefaultRequest} requestParameters Request parameters.
      * @param {*} [options] Override http request option.
      * @throws {RequiredError}
      */
-    public portalAppAccountUpdateAppAccountSetDefault(requestParameters: AppAccountApiPortalAppAccountUpdateAppAccountSetDefaultRequest, options?: RawAxiosRequestConfig) {
-        return AppAccountApiFp(this.configuration).portalAppAccountUpdateAppAccountSetDefault(requestParameters.id, options).then((request) => request(this.axios, this.basePath));
+    public ucAppAccountUpdateAppAccountSetDefault(requestParameters: AppAccountApiUcAppAccountUpdateAppAccountSetDefaultRequest, options?: RawAxiosRequestConfig) {
+        return AppAccountApiFp(this.configuration).ucAppAccountUpdateAppAccountSetDefault(requestParameters.id, options).then((request) => request(this.axios, this.basePath));
     }
 
     /**
      *
      * @summary Clear default app account
-     * @param {AppAccountApiPortalAppAccountUpdateAppAccountUnsetDefaultRequest} requestParameters Request parameters.
+     * @param {AppAccountApiUcAppAccountUpdateAppAccountUnsetDefaultRequest} requestParameters Request parameters.
      * @param {*} [options] Override http request option.
      * @throws {RequiredError}
      */
-    public portalAppAccountUpdateAppAccountUnsetDefault(requestParameters: AppAccountApiPortalAppAccountUpdateAppAccountUnsetDefaultRequest, options?: RawAxiosRequestConfig) {
-        return AppAccountApiFp(this.configuration).portalAppAccountUpdateAppAccountUnsetDefault(requestParameters.id, options).then((request) => request(this.axios, this.basePath));
+    public ucAppAccountUpdateAppAccountUnsetDefault(requestParameters: AppAccountApiUcAppAccountUpdateAppAccountUnsetDefaultRequest, options?: RawAxiosRequestConfig) {
+        return AppAccountApiFp(this.configuration).ucAppAccountUpdateAppAccountUnsetDefault(requestParameters.id, options).then((request) => request(this.axios, this.basePath));
     }
 }

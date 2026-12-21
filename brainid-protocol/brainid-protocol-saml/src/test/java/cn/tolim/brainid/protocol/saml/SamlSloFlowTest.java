@@ -32,8 +32,8 @@ import org.mockito.Mockito;
 
 class SamlSloFlowTest {
 
-  private static final String PORTAL_API =
-      "https://portal.example.com" + BrainIdConstants.API_PATH + "/authorize/saml/app-code";
+  private static final String UC_API =
+      "https://uc.example.com" + BrainIdConstants.API_PATH + "/authorize/saml/app-code";
   private static final String API_PATH =
       BrainIdConstants.API_PATH + "/authorize/saml/app-code";
 
@@ -50,7 +50,7 @@ class SamlSloFlowTest {
     idpCertPem = certificate(idpKeys, "idp");
     spCertPem = certificate(spKeys, "sp");
     SupportProperties properties = new SupportProperties();
-    properties.getServer().setPortalPublicBaseUrl("https://portal.example.com");
+    properties.getServer().setUcPublicBaseUrl("https://uc.example.com");
     ApplicationContext applicationContext = Mockito.mock(ApplicationContext.class);
     Mockito.when(applicationContext.getBean(SupportProperties.class)).thenReturn(properties);
     ApplicationContextHelp.setApplicationContext(applicationContext);
@@ -79,13 +79,13 @@ class SamlSloFlowTest {
             + " Version=\"2.0\" IssueInstant=\""
             + DateTimeFormatter.ISO_INSTANT.format(Instant.now())
             + "\" Destination=\""
-            + PORTAL_API
+            + UC_API
             + "/slo\">"
             + "<saml2:Issuer>https://sp.example.com</saml2:Issuer>"
             + "<saml2:NameID>alice</saml2:NameID></saml2p:LogoutRequest>";
     String redirect =
         SamlRedirectBinding.encodeSignedRedirect(
-            "https://portal.example.com/slo",
+            "https://uc.example.com/slo",
             "SAMLRequest",
             xml,
             "relay-1",

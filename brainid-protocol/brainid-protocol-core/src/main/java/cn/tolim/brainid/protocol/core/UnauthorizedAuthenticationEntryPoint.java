@@ -33,7 +33,7 @@ public class UnauthorizedAuthenticationEntryPoint extends AbstractAuthentication
     redirectCache.saveRedirect(request, response, RedirectCache.RedirectType.REQUEST);
     boolean isHtmlRequest = isHtmlRequest(request);
     if (isHtmlRequest) {
-      response.sendRedirect(ContextService.getPortalLoginUrl());
+      response.sendRedirect(ContextService.getUcLoginUrl());
       return;
     }
 

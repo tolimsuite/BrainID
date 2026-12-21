@@ -245,7 +245,7 @@ final class AuditQueryFactory {
 
   private static List<String> loginEventTypes() {
     return List.of(
-        EventType.LOGIN_PORTAL.getCode(),
+        EventType.LOGIN_UC.getCode(),
         EventType.APP_SSO.getCode(),
         EventType.LOGIN_MGT.getCode());
   }
