@@ -44,17 +44,17 @@ class IdTokenAuthenticationTimeTest {
   void generatesIdTokenAuthTimeFromIdentityProviderFactorAuthority() {
     RegisteredClient registeredClient =
         RegisteredClient.withId("registered-client")
-            .clientId("portal")
+            .clientId("uc")
             .clientAuthenticationMethod(ClientAuthenticationMethod.NONE)
             .authorizationGrantType(AuthorizationGrantType.AUTHORIZATION_CODE)
-            .redirectUri("https://portal.example.com/login/oauth2/code/portal")
+            .redirectUri("https://uc.example.com/login/oauth2/code/uc")
             .scope(OidcScopes.OPENID)
             .build();
     OAuth2AuthorizationRequest authorizationRequest =
         OAuth2AuthorizationRequest.authorizationCode()
-            .clientId("portal")
+            .clientId("uc")
             .authorizationUri("https://sso.example.com/oauth2/authorize")
-            .redirectUri("https://portal.example.com/login/oauth2/code/portal")
+            .redirectUri("https://uc.example.com/login/oauth2/code/uc")
             .state("state")
             .build();
     UserDetails principal =

@@ -44,7 +44,7 @@ export const TargetTypeEnum = {
     MailTemplate: 'mail_template',
     IdentityProvider: 'identity_provider',
     Mgt: 'mgt',
-    Portal: 'portal',
+    Uc: 'uc',
     UserIdp: 'user_idp',
 } as const;
 

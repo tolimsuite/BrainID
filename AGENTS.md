@@ -22,10 +22,10 @@ These instructions apply to the entire repository.
 - `brainid-auth` is the single sign-on service and OpenID Connect provider. It owns the login
   chain (password, email/SMS OTP, DingTalk/Feishu, identity binding), the login SPA
   (`brainid-web/apps/auth`), and the Authorization Server endpoints.
-- `brainid-portal` and `brainid-mgt` are OIDC clients of the auth service and keep local
-  sessions; they never authenticate passwords directly. The portal reads its client secret from
-  `BRAINID_AUTH_PORTAL_CLIENT_SECRET` and the console from `BRAINID_AUTH_MGT_CLIENT_SECRET`;
-  each must match the auth service's `BRAINID_AUTH_CLIENTS_PORTAL_SECRET` /
+- `brainid-uc` and `brainid-mgt` are OIDC clients of the auth service and keep local
+  sessions; they never authenticate passwords directly. The UC reads its client secret from
+  `BRAINID_AUTH_UC_CLIENT_SECRET` and the console from `BRAINID_AUTH_MGT_CLIENT_SECRET`;
+  each must match the auth service's `BRAINID_AUTH_CLIENTS_UC_SECRET` /
   `BRAINID_AUTH_CLIENTS_MGT_SECRET`.
 - The auth service public URL comes from `brainid.server.auth-public-base-url`
   (`BRAINID_SERVER_AUTHPUBLICBASEURL` in deployments). OIDC issuer, discovery, and callback URLs
@@ -42,7 +42,7 @@ These instructions apply to the entire repository.
   revocation notifications, and mail/SMS delivery use RabbitMQ; local audit events remain
   in-process. RabbitMQ connection settings use the standard `SPRING_RABBITMQ_*` variables.
 - Business application protocols live in `brainid-protocol`: OIDC is hosted by `brainid-auth`,
-  while Form, JWT, CAS and SAML endpoints are hosted by `brainid-portal` and share its local
+  while Form, JWT, CAS and SAML endpoints are hosted by `brainid-uc` and share its local
   session. SAML uses OpenSAML 5 with Sweden Connect `opensaml-addons`; OpenSAML 5 resolves
   from the Shibboleth Maven repository configured in `settings.gradle`.
 - Passwords are hashed with Argon2 (Spring Security `Argon2PasswordEncoder` backed by Bouncy
@@ -88,7 +88,7 @@ These instructions apply to the entire repository.
 
 - The public API prefix is fixed at `/apis/brainid.tolim.cn/v1`; it is independent of `VERSIONS`.
   The OpenAPI document filename still derives from the application version.
-- Generate an application fragment: `./gradlew :brainid-portal:generateOpenApiDocs`,
+- Generate an application fragment: `./gradlew :brainid-uc:generateOpenApiDocs`,
   `./gradlew :brainid-mgt:generateOpenApiDocs`, `./gradlew :brainid-open-api:generateOpenApiDocs`,
   or `./gradlew :brainid-auth:generateOpenApiDocs`.
 - Merge the fragments into the committed contract: `./gradlew :api-docs:generateOpenApiDocs`
@@ -107,7 +107,7 @@ These instructions apply to the entire repository.
   default) and `messages_en.properties` (English). Both must contain the same keys; the
   `MessagesTest` in `brainid-communal` enforces parity.
 - Key namespaces: `error.<module>.…`, `log.<module>.…`, and `validation.<module>.…`, where
-  `<module>` is `support`, `communal`, `core`, `mgt`, `portal`, `open_api`, `audit`,
+  `<module>` is `support`, `communal`, `core`, `mgt`, `uc`, `open_api`, `audit`,
   `synchronizer`, `authentication`, `auth`, `identity_source`, `application`, or `protocol`.
   Patterns use MessageFormat placeholders (`{0}`, `{1}`), not SLF4J `{}`.
 - Bean Validation annotations use `{validation.<module>.…}` keys resolved through
@@ -126,9 +126,9 @@ These instructions apply to the entire repository.
 - Web verification: `npm run typecheck`, `npm test`, and `npm run build:api-client` — none are
   part of `./gradlew build`.
 - E2E smoke: `npm run test:e2e` (workspace `@brainid/e2e`). It expects the auth service on
-  `http://localhost:1990`, the portal on `http://localhost:1989`, and the console on
+  `http://localhost:1990`, the UC on `http://localhost:1989`, and the console on
   `http://localhost:1898`; sign-in runs through the auth service's login page. Override with
-  `BRAINID_E2E_AUTH_URL`, `BRAINID_E2E_MGT_URL`, and `BRAINID_E2E_PORTAL_URL`, and install the
+  `BRAINID_E2E_AUTH_URL`, `BRAINID_E2E_MGT_URL`, and `BRAINID_E2E_UC_URL`, and install the
   browser once with `npx playwright install chromium`. The suite signs the administrator in, completes the forced
   password reset when the account is flagged, and then walks every page. Set
   `BRAINID_E2E_ADMIN_PASSWORD` to the administrator's current password and
@@ -144,10 +144,10 @@ These instructions apply to the entire repository.
 - `brainid-web/apps/mgt` is the administration console (Umi Max SPA, port 4300). It signs
   administrators in through the auth service's OIDC provider (registration `mgt`); the mgt
   chain maps the ID token subject to an ADMIN identity. The user table is shared with the
-  portal, so an administrator account can also sign in to the portal.
+  UC, so an administrator account can also sign in to the UC.
   It renders
   a ProLayout side menu derived from the `name`/`icon` metadata in `config/routes.tsx`, and
-  reuses the portal auth-state pattern (`AuthProvider`, route guard, 401 handling). Menu routes
+  reuses the UC auth-state pattern (`AuthProvider`, route guard, 401 handling). Menu routes
   live in `config/routes.tsx`; the menu covers the dashboard, account (users, user groups,
   identity sources), apps (list, groups, create), audit, authentication providers, security
   (administrators, password policy, settings), session monitoring, and settings (geoip, message,
@@ -203,7 +203,7 @@ These instructions apply to the entire repository.
 
 ## Container Deployment
 
-- The deployment image bundles the auth, portal, management, and Open API bootJars (with the
+- The deployment image bundles the auth, UC, management, and Open API bootJars (with the
   built SPAs) and nginx in one container supervised by supervisord. The bootJars are extracted with the Spring Boot
   `tools` jarmode and the four applications share a single dependency library directory, so the
   image carries one copy of the third-party jars instead of four. Releases publish multi-arch
@@ -242,7 +242,7 @@ These instructions apply to the entire repository.
   `BRAINID_SESSION_COOKIE_DOMAIN` to the shared parent domain of the four hosts.
 - Each process derives its public base URL (`brainid.server.*-public-base-url`, used by OIDC
   issuers, SSO callbacks, and email links) from its domain and the TLS mode in
-  `deploy/scripts/run-java.sh`; override `BRAINID_SERVER_[AUTH|MGT|PORTAL|OPENAPI]PUBLICBASEURL`
+  `deploy/scripts/run-java.sh`; override `BRAINID_SERVER_[AUTH|MGT|UC|OPENAPI]PUBLICBASEURL`
   in the environment when the external URL differs. When a proxy terminates TLS, always set the
   four URLs to the https addresses: the derived `http://` URLs break OIDC redirect validation.
 - The initial administrator password is generated randomly and written to

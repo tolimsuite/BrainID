@@ -312,9 +312,9 @@ export class SystemAuditApi extends BaseAPI {
 }
 
 export const AuditAuditGetAuditListEventTypeEnum = {
-    BrainidEventLoginPortal: 'brainid:event:login:portal',
+    BrainidEventLoginUc: 'brainid:event:login:uc',
     BrainidEventLoginMgt: 'brainid:event:login:mgt',
-    BrainidEventLogoutPortal: 'brainid:event:logout:portal',
+    BrainidEventLogoutUc: 'brainid:event:logout:uc',
     BrainidEventLogoutMgt: 'brainid:event:logout:mgt',
     BrainidEventAccountCreateOrganization: 'brainid:event:account:create_organization',
     BrainidEventAccountUpdateOrganization: 'brainid:event:account:update_organization',

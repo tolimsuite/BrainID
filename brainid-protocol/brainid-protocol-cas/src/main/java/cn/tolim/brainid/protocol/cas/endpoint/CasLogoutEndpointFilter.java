@@ -75,6 +75,6 @@ public final class CasLogoutEndpointFilter extends OncePerRequestFilter {
     }
     this.logoutHandler.logout(request, response, authentication);
     response.sendRedirect(
-        service != null && !service.isBlank() ? service : ContextService.getPortalLoginUrl());
+        service != null && !service.isBlank() ? service : ContextService.getUcLoginUrl());
   }
 }

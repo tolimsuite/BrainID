@@ -38,19 +38,19 @@ public class SsoAuthenticationFailureEventListener
   public void onApplicationEvent(@NonNull AbstractAuthenticationFailureEvent event) {
     AuditEventPublish publish = ApplicationContextHelp.getBean(AuditEventPublish.class);
     String content = getFailureMessage(event);
-    logger.warn(Messages.get("log.portal.authentication.failed"));
+    logger.warn(Messages.get("log.uc.authentication.failed"));
     String principal = readPrincipal(event);
     if (StringUtils.isBlank(principal)) {
       return;
     }
     Optional<UserEntity> optional = findByUsernameOrPhoneOrEmail(principal);
     if (optional.isEmpty()) {
-      logger.warn(Messages.get("log.portal.authentication.unknown_account"));
+      logger.warn(Messages.get("log.uc.authentication.unknown_account"));
       return;
     }
     UserEntity user = optional.get();
     Actor actor = Actor.builder().id(user.getId()).type(USER).build();
-    publish.publish(EventType.LOGIN_PORTAL, content + ": " + user.getUsername(), actor, EventStatus.FAIL);
+    publish.publish(EventType.LOGIN_UC, content + ": " + user.getUsername(), actor, EventStatus.FAIL);
     updateLoginFailCount(user);
   }
 

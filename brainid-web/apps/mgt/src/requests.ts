@@ -11,6 +11,6 @@ export const authService = createAuthService({
 });
 
 export async function fetchSessionStatus(): Promise<CurrentStatusResult | undefined> {
-  const { data } = await apiClient.currentSessionStatus.portalCurrentSessionStatusGetCurrentStatus();
+  const { data } = await apiClient.currentSessionStatus.ucCurrentSessionStatusGetCurrentStatus();
   return data.success ? data.result : undefined;
 }

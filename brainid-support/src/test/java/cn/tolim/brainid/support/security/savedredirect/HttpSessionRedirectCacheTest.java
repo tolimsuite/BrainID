@@ -26,7 +26,7 @@ class HttpSessionRedirectCacheTest {
   void savesAndRemovesRequestRedirect() {
     MockHttpServletRequest request = new MockHttpServletRequest("POST", "/apps");
     request.setScheme("https");
-    request.setServerName("portal.example.com");
+    request.setServerName("uc.example.com");
     request.setServerPort(443);
     request.addParameter("page", "2");
     MockHttpServletResponse response = new MockHttpServletResponse();

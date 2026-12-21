@@ -34,8 +34,8 @@ class AuditLocalizationTest {
       assertThat(eventStatus.getDesc()).doesNotStartWith("display.");
     }
 
-    assertThat(AuditLocalization.eventTypeName(EventType.LOGIN_PORTAL.getCode()))
-        .isEqualTo("登录门户");
+    assertThat(AuditLocalization.eventTypeName(EventType.LOGIN_UC.getCode()))
+        .isEqualTo("登录用户中心");
     assertThat(AuditLocalization.resourceName(MgtResource.AUTHENTICATION_RESOURCE))
         .isEqualTo("认证管理");
     assertThat(TargetType.MAIL_TEMPLATE.getDesc()).isEqualTo("邮件模板");
@@ -46,8 +46,8 @@ class AuditLocalizationTest {
   void keepsEnglishLabelsForEnglishLocale() {
     LocaleContextHolder.setLocale(Locale.ENGLISH);
 
-    assertThat(AuditLocalization.eventTypeName(EventType.LOGIN_PORTAL.getCode()))
-        .isEqualTo("Sign in to portal");
+    assertThat(AuditLocalization.eventTypeName(EventType.LOGIN_UC.getCode()))
+        .isEqualTo("Sign in to uc");
     assertThat(AuditLocalization.resourceName(MgtResource.AUTHENTICATION_RESOURCE))
         .isEqualTo("Authentication management");
     assertThat(TargetType.MAIL_TEMPLATE.getDesc()).isEqualTo("Mail template");

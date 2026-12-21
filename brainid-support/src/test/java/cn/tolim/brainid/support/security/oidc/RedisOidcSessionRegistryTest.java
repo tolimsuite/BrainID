@@ -29,7 +29,7 @@ class RedisOidcSessionRegistryTest {
 
   private static final String ISSUER = "https://sso.example.com";
 
-  private static final String PORTAL = "portal";
+  private static final String UC = "uc";
 
   private final Map<String, String> values = new HashMap<>();
 
@@ -112,7 +112,7 @@ class RedisOidcSessionRegistryTest {
     assertThat(restored.getAuthorities()).containsEntry("X-CSRF-TOKEN", "csrf-token");
     assertThat(restored.getPrincipal().getClaimAsString("sid")).isEqualTo("provider-1");
     assertThat(restored.getPrincipal().getSubject()).isEqualTo("alice");
-    assertThat(restored.getPrincipal().getAudience()).containsExactly(PORTAL);
+    assertThat(restored.getPrincipal().getAudience()).containsExactly(UC);
     assertThat(values).isEmpty();
   }
 
@@ -213,7 +213,7 @@ class RedisOidcSessionRegistryTest {
         OidcLogoutToken.withTokenValue("logout-token")
             .issuer(ISSUER)
             .jti("logout-id")
-            .audience(List.of(PORTAL))
+            .audience(List.of(UC))
             .subject(subject);
     if (sessionId != null) {
       builder.sessionId(sessionId);
@@ -225,7 +225,7 @@ class RedisOidcSessionRegistryTest {
       String clientSessionId, String providerSessionId, String subject) {
     Map<String, Object> claims = new HashMap<>();
     claims.put("iss", ISSUER);
-    claims.put("aud", List.of(PORTAL));
+    claims.put("aud", List.of(UC));
     claims.put("sub", subject);
     claims.put("sid", providerSessionId);
     Instant issuedAt = Instant.now();

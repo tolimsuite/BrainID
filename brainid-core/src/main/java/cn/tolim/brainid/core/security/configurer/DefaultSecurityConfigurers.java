@@ -100,7 +100,7 @@ public class DefaultSecurityConfigurers {
   private List<String> firstPartyOrigins() {
     return Stream.of(
             ContextService.getAuthPublicBaseUrl(),
-            ContextService.getPortalPublicBaseUrl(),
+            ContextService.getUcPublicBaseUrl(),
             ContextService.getMgtPublicBaseUrl(),
             ContextService.getOpenApiPublicBaseUrl())
         .filter(StringUtils::hasText)

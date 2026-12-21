@@ -84,7 +84,7 @@ beforeEach(() => {
     list: [
       {
         id: 'pol-1',
-        appName: '统一门户',
+        appName: '统一用户中心',
         appIcon: '',
         subjectId: 'group-1',
         subjectType: 'USER_GROUP'
@@ -129,7 +129,7 @@ describe('UserGroupDetailPage', () => {
 
     fireEvent.click(screen.getByRole('tab', { name: '应用权限' }));
 
-    expect(await screen.findByText('统一门户')).toBeDefined();
+    expect(await screen.findByText('统一用户中心')).toBeDefined();
     await waitFor(() => {
       expect(mocks.getAppAccessPolicyList).toHaveBeenCalledWith(
         expect.objectContaining({ subjectId: 'group-1', subjectType: 'USER_GROUP' })

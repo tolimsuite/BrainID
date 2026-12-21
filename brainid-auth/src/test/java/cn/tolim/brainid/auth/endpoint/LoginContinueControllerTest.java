@@ -11,7 +11,7 @@ import org.springframework.mock.web.MockHttpServletResponse;
 class LoginContinueControllerTest {
 
   @Test
-  void redirectsToThePortalWhenNoAuthorizationRequestIsPending() throws Exception {
+  void redirectsToTheUcWhenNoAuthorizationRequestIsPending() throws Exception {
     LoginContinueController controller =
         new LoginContinueController(supportProperties("https://id.example.com"));
     MockHttpServletRequest request =
@@ -35,9 +35,9 @@ class LoginContinueControllerTest {
     assertThat(response.getStatus()).isEqualTo(400);
   }
 
-  private static SupportProperties supportProperties(String portalPublicBaseUrl) {
+  private static SupportProperties supportProperties(String ucPublicBaseUrl) {
     SupportProperties supportProperties = new SupportProperties();
-    supportProperties.getServer().setPortalPublicBaseUrl(portalPublicBaseUrl);
+    supportProperties.getServer().setUcPublicBaseUrl(ucPublicBaseUrl);
     return supportProperties;
   }
 }

@@ -12,7 +12,7 @@ description = 'OpenAPI documentation generation and validation. No business code
 
 def document = layout.projectDirectory.file("openapi/v3_0/apis_api_${project.version}.json")
 def apiPrefix = "/apis/brainid.tolim.cn/v1"
-def portalFragment = project(':brainid-portal').layout.buildDirectory.file('api-docs/portal.json')
+def ucFragment = project(':brainid-uc').layout.buildDirectory.file('api-docs/uc.json')
 def mgtFragment = project(':brainid-mgt').layout.buildDirectory.file('api-docs/mgt.json')
 def openApiFragment = project(':brainid-open-api').layout.buildDirectory.file('api-docs/open-api.json')
 def authFragment = project(':brainid-auth').layout.buildDirectory.file('api-docs/auth.json')
@@ -27,17 +27,17 @@ dependencies {
 
 tasks.register('generateOpenApiDocs', JavaExec) {
     group = 'documentation'
-    description = 'Generate the merged OpenAPI document from the portal, management and Open API applications.'
-    dependsOn ':brainid-portal:generateOpenApiDocs', ':brainid-mgt:generateOpenApiDocs', ':brainid-open-api:generateOpenApiDocs', ':brainid-auth:generateOpenApiDocs'
+    description = 'Generate the merged OpenAPI document from the uc, management and Open API applications.'
+    dependsOn ':brainid-uc:generateOpenApiDocs', ':brainid-mgt:generateOpenApiDocs', ':brainid-open-api:generateOpenApiDocs', ':brainid-auth:generateOpenApiDocs'
     classpath = sourceSets.main.runtimeClasspath
     mainClass = 'cn.tolim.brainid.apidocs.OpenApiDocumentMerger'
-    inputs.files(portalFragment, mgtFragment, openApiFragment, authFragment)
+    inputs.files(ucFragment, mgtFragment, openApiFragment, authFragment)
     outputs.file(document)
     doFirst {
         args document.asFile.absolutePath,
                 apiPrefix,
                 project.version.toString(),
-                portalFragment.get().asFile.absolutePath,
+                ucFragment.get().asFile.absolutePath,
                 mgtFragment.get().asFile.absolutePath,
                 openApiFragment.get().asFile.absolutePath,
                 authFragment.get().asFile.absolutePath

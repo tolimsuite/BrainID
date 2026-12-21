@@ -67,28 +67,28 @@ export async function getAppAccountList(
 }
 
 export async function createAccount(params: AppAccountRequest): Promise<ApiRestResultBoolean> {
-  // The mgt and portal app-account endpoints share the same path; the merged
-  // contract only exposes the portal body, while the mgt backend expects userId.
-  const { data } = await apiClient.appAccount.portalAppAccountCreateAppAccount({
+  // The mgt and uc app-account endpoints share the same path; the merged
+  // contract only exposes the uc body, while the mgt backend expects userId.
+  const { data } = await apiClient.appAccount.ucAppAccountCreateAppAccount({
     appAccountRequest: params as never
   });
   return data;
 }
 
 export async function removeAccount(id: string): Promise<ApiRestResultBoolean> {
-  const { data } = await apiClient.appAccount.portalAppAccountDeleteAppAccount({ id });
+  const { data } = await apiClient.appAccount.ucAppAccountDeleteAppAccount({ id });
   return data;
 }
 
 export async function updateAppAccountActivateDefault(id: string): Promise<ApiRestResultBoolean> {
-  const { data } = await apiClient.appAccount.portalAppAccountUpdateAppAccountSetDefault({ id });
+  const { data } = await apiClient.appAccount.ucAppAccountUpdateAppAccountSetDefault({ id });
   return data;
 }
 
 export async function updateAppAccountDeactivateDefault(
   id: string
 ): Promise<ApiRestResultBoolean> {
-  const { data } = await apiClient.appAccount.portalAppAccountUpdateAppAccountUnsetDefault({ id });
+  const { data } = await apiClient.appAccount.ucAppAccountUpdateAppAccountUnsetDefault({ id });
   return data;
 }
 

@@ -60,7 +60,7 @@ public class AppCasConfigConverter {
     Map<String, String> variables = new HashMap<>(16);
     variables.put(APP_CODE, appCode);
     StringSubstitutor sub = new StringSubstitutor(variables, "{", "}");
-    String baseUrl = ContextService.getPortalPublicBaseUrl();
+    String baseUrl = ContextService.getUcPublicBaseUrl();
     domain.setIdpLoginEndpoint(sub.replace(baseUrl + CAS_LOGIN_PATH));
     domain.setIdpLogoutEndpoint(sub.replace(baseUrl + CAS_LOGOUT_PATH));
     domain.setIdpServiceValidateEndpoint(sub.replace(baseUrl + CAS_SERVICE_VALIDATE_PATH));

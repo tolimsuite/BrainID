@@ -12,7 +12,7 @@ const testsDir = path.dirname(fileURLToPath(import.meta.url));
 
 export const STORAGE_STATE = {
   mgt: path.join(testsDir, '.auth/mgt.json'),
-  portal: path.join(testsDir, '.auth/portal.json')
+  uc: path.join(testsDir, '.auth/uc.json')
 };
 
 const IGNORED_CONSOLE_ERRORS = [

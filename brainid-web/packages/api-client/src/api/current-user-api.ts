@@ -33,7 +33,7 @@ export const CurrentUserApiAxiosParamCreator = function (configuration?: Configu
          * @param {*} [options] Override http request option.
          * @throws {RequiredError}
          */
-        portalCurrentUserGetCurrentUser: async (options: RawAxiosRequestConfig = {}): Promise<RequestArgs> => {
+        ucCurrentUserGetCurrentUser: async (options: RawAxiosRequestConfig = {}): Promise<RequestArgs> => {
             const localVarPath = `/apis/brainid.tolim.cn/v1/session/current_user`;
             // use dummy base URL string because the URL constructor only accepts absolute URLs.
             const localVarUrlObj = new URL(localVarPath, DUMMY_BASE_URL);
@@ -71,10 +71,10 @@ export const CurrentUserApiFp = function(configuration?: Configuration) {
          * @param {*} [options] Override http request option.
          * @throws {RequiredError}
          */
-        async portalCurrentUserGetCurrentUser(options?: RawAxiosRequestConfig): Promise<(axios?: AxiosInstance, basePath?: string) => AxiosPromise<ApiRestResultCurrentUserResult>> {
-            const localVarAxiosArgs = await localVarAxiosParamCreator.portalCurrentUserGetCurrentUser(options);
+        async ucCurrentUserGetCurrentUser(options?: RawAxiosRequestConfig): Promise<(axios?: AxiosInstance, basePath?: string) => AxiosPromise<ApiRestResultCurrentUserResult>> {
+            const localVarAxiosArgs = await localVarAxiosParamCreator.ucCurrentUserGetCurrentUser(options);
             const localVarOperationServerIndex = configuration?.serverIndex ?? 0;
-            const localVarOperationServerBasePath = operationServerMap['CurrentUserApi.portalCurrentUserGetCurrentUser']?.[localVarOperationServerIndex]?.url;
+            const localVarOperationServerBasePath = operationServerMap['CurrentUserApi.ucCurrentUserGetCurrentUser']?.[localVarOperationServerIndex]?.url;
             return (axios, basePath) => createRequestFunction(localVarAxiosArgs, globalAxios, BASE_PATH, configuration)(axios, localVarOperationServerBasePath || basePath);
         },
     }
@@ -91,8 +91,8 @@ export const CurrentUserApiFactory = function (configuration?: Configuration, ba
          * @param {*} [options] Override http request option.
          * @throws {RequiredError}
          */
-        portalCurrentUserGetCurrentUser(options?: RawAxiosRequestConfig): AxiosPromise<ApiRestResultCurrentUserResult> {
-            return localVarFp.portalCurrentUserGetCurrentUser(options).then((request) => request(axios, basePath));
+        ucCurrentUserGetCurrentUser(options?: RawAxiosRequestConfig): AxiosPromise<ApiRestResultCurrentUserResult> {
+            return localVarFp.ucCurrentUserGetCurrentUser(options).then((request) => request(axios, basePath));
         },
     };
 };
@@ -106,7 +106,7 @@ export class CurrentUserApi extends BaseAPI {
      * @param {*} [options] Override http request option.
      * @throws {RequiredError}
      */
-    public portalCurrentUserGetCurrentUser(options?: RawAxiosRequestConfig) {
-        return CurrentUserApiFp(this.configuration).portalCurrentUserGetCurrentUser(options).then((request) => request(this.axios, this.basePath));
+    public ucCurrentUserGetCurrentUser(options?: RawAxiosRequestConfig) {
+        return CurrentUserApiFp(this.configuration).ucCurrentUserGetCurrentUser(options).then((request) => request(this.axios, this.basePath));
     }
 }

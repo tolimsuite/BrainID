@@ -11,7 +11,7 @@ map $http_x_forwarded_proto $brainid_forwarded_proto {
 
 server {
     listen 8080 default_server;
-    server_name ${BRAINID_PORTAL_DOMAIN} ${BRAINID_MGT_DOMAIN} ${BRAINID_OPENAPI_DOMAIN} ${BRAINID_AUTH_DOMAIN};
+    server_name ${BRAINID_UC_DOMAIN} ${BRAINID_MGT_DOMAIN} ${BRAINID_OPENAPI_DOMAIN} ${BRAINID_AUTH_DOMAIN};
     client_max_body_size 64m;
 
     location = /healthz {
@@ -34,7 +34,7 @@ server {
 
 server {
     listen 8443 ssl;
-    server_name ${BRAINID_PORTAL_DOMAIN};
+    server_name ${BRAINID_UC_DOMAIN};
 
     ssl_certificate     /etc/nginx/certs/fullchain.pem;
     ssl_certificate_key /etc/nginx/certs/privkey.pem;

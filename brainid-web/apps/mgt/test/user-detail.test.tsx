@@ -73,7 +73,7 @@ beforeEach(() => {
     list: [
       {
         id: 'audit-1',
-        appName: '门户',
+        appName: '用户中心',
         clientIp: '10.0.0.1',
         platform: 'macOS',
         browser: 'Chrome',
@@ -123,7 +123,7 @@ describe('UserDetailPage', () => {
     await screen.findByText('Brenda');
     fireEvent.click(screen.getByRole('tab', { name: '登录日志' }));
 
-    expect(await screen.findByText('门户')).toBeDefined();
+    expect(await screen.findByText('用户中心')).toBeDefined();
     await waitFor(() => {
       expect(mocks.getLoginAuditList).toHaveBeenCalledWith(
         'user-1',

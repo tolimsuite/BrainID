@@ -47,7 +47,7 @@ public final class JwtLoginAuthenticationTokenProvider implements Authentication
       }
       JwtProtocolConfig config = requestAuthenticationToken.getConfig();
       String issuer =
-          ContextService.getPortalPublicBaseUrl()
+          ContextService.getUcPublicBaseUrl()
               + JWT_SSO_PATH.replace(APP_CODE_VARIABLE, config.getAppCode());
       String subject = getSubject(config, (UserDetails) principal.getPrincipal());
       WebAuthenticationDetails details =

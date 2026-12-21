@@ -28,7 +28,7 @@ class AuditQueryFactoryTest {
         AuditQueryFactory.auditListQuery(
             List.of("user-1"),
             "user",
-            List.of(EventType.LOGIN_PORTAL),
+            List.of(EventType.LOGIN_UC),
             EventStatus.SUCCESS,
             start,
             end,
@@ -36,7 +36,7 @@ class AuditQueryFactoryTest {
 
     String json = JsonpUtils.toString(query.getQuery());
     assertThat(json).contains("actor.id", "user-1", "actor.type", "event.type");
-    assertThat(json).contains(EventType.LOGIN_PORTAL.getCode());
+    assertThat(json).contains(EventType.LOGIN_UC.getCode());
     assertThat(json).contains("event.status", EventStatus.SUCCESS.getCode());
     assertThat(json).contains("range", "event.time");
     assertThat(query.getPageable().getPageNumber()).isZero();
@@ -61,7 +61,7 @@ class AuditQueryFactoryTest {
         assertThat(sortOption.field().order()).isEqualTo(SortOrder.Asc));
     assertThat(JsonpUtils.toString(query.getQuery()))
         .contains(
-            EventType.LOGIN_PORTAL.getCode(),
+            EventType.LOGIN_UC.getCode(),
             EventType.APP_SSO.getCode(),
             EventType.LOGIN_MGT.getCode());
   }
@@ -70,7 +70,7 @@ class AuditQueryFactoryTest {
   void buildsStatusTermsWithDateHistogramSubAggregation() {
     NativeQuery query =
         AuditQueryFactory.authnQuantityQuery(
-            List.of(EventType.LOGIN_PORTAL, EventType.APP_SSO),
+            List.of(EventType.LOGIN_UC, EventType.APP_SSO),
             LocalDateTime.of(2026, 12, 9, 0, 0),
             LocalDateTime.of(2026, 12, 9, 23, 59),
             AuditTimeInterval.HOUR);

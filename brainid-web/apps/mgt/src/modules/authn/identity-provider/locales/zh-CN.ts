@@ -1,7 +1,7 @@
 export default {
   'pages.authn.identity_provider.header_title': '提供商列表',
   'pages.authn.identity_provider.desc':
-    '支持设置多种身份提供商，企业用户即可通过不同方式登录门户。系统默认的认证源为用户密码和短信快捷认证，您还可添加钉钉、飞书作为认证源。',
+    '支持设置多种身份提供商，企业用户即可通过不同方式登录用户中心。系统默认的认证源为用户密码和短信快捷认证，您还可添加钉钉、飞书作为认证源。',
   'pages.authn.identity_provider.social': '社交认证源',
   'pages.authn.identity_provider.enterprise': '企业认证源',
   'pages.authn.identity_provider.delete_confirm_title': '确定要删除认证源吗？',
@@ -15,7 +15,7 @@ export default {
   'pages.authn.identity_provider.enabled': '已启用',
   'pages.authn.identity_provider.not_enabled': '未启用',
   'pages.authn.identity_provider.add_success_content': '请前往提供商开发后台配置回调地址：',
-  'pages.authn.identity_provider.add-success-content': '请复制以下链接访问门户端',
+  'pages.authn.identity_provider.add-success-content': '请复制以下链接访问用户中心端',
   'pages.authn.identity_provider.metas_title': '认证源名称',
   'pages.authn.identity_provider.metas_config': '修改',
   'pages.authn.identity_provider.create_modal_title': '创建认证源',

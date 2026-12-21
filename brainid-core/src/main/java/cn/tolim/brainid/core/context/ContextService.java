@@ -166,16 +166,16 @@ public final class ContextService {
     return getSupportProperties().getServer().getAuthPublicBaseUrl() + FE_LOGIN;
   }
 
-  public static String getPortalPublicBaseUrl() {
-    return getSupportProperties().getServer().getPortalPublicBaseUrl();
+  public static String getUcPublicBaseUrl() {
+    return getSupportProperties().getServer().getUcPublicBaseUrl();
   }
 
   public static String getOpenApiPublicBaseUrl() {
     return getSupportProperties().getServer().getOpenApiPublicBaseUrl();
   }
 
-  public static String getPortalLoginUrl() {
-    return getSupportProperties().getServer().getPortalPublicBaseUrl() + FE_LOGIN;
+  public static String getUcLoginUrl() {
+    return getSupportProperties().getServer().getUcPublicBaseUrl() + FE_LOGIN;
   }
 
   public static SettingRepository getSettingRepository() {

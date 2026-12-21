@@ -17,7 +17,7 @@ import org.springframework.web.bind.annotation.*;
 @RequestMapping(value = V1_API_PATH + "/user/profile")
 public class UserProfileController {
 
-  @Audit(type = EventType.MODIFY_ACCOUNT_INFO_PORTAL)
+  @Audit(type = EventType.MODIFY_ACCOUNT_INFO_UC)
   @Operation(summary = "Update account information")
   @PutMapping("/change_info")
   public ApiRestResult<Boolean> changeInfo(@RequestBody @Validated UpdateUserInfoRequest param) {
@@ -25,7 +25,7 @@ public class UserProfileController {
     return ApiRestResult.ok(result);
   }
 
-  @Audit(type = EventType.MODIFY_USER_PASSWORD_PORTAL)
+  @Audit(type = EventType.MODIFY_USER_PASSWORD_UC)
   @Operation(summary = "Update Account password")
   @PutMapping("/change_password")
   public ApiRestResult<Boolean> changePassword(
@@ -41,7 +41,7 @@ public class UserProfileController {
     return ApiRestResult.ok(userProfileService.prepareChangePhone(param));
   }
 
-  @Audit(type = EventType.MODIFY_USER_PHONE_PORTAL)
+  @Audit(type = EventType.MODIFY_USER_PHONE_UC)
   @Operation(summary = "Change phone")
   @PutMapping("/change_phone")
   public ApiRestResult<Boolean> changePhone(@RequestBody @Validated ChangePhoneRequest param) {
@@ -56,7 +56,7 @@ public class UserProfileController {
     return ApiRestResult.ok(userProfileService.prepareChangeEmail(param));
   }
 
-  @Audit(type = EventType.MODIFY_USER_EMAIL_PORTAL)
+  @Audit(type = EventType.MODIFY_USER_EMAIL_UC)
   @Operation(summary = "Update Email")
   @PutMapping("/change_email")
   public ApiRestResult<Boolean> changeEmail(@RequestBody @Validated ChangeEmailRequest param) {

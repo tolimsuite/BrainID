@@ -23,7 +23,7 @@ class SamlMetadataGeneratorTest {
   @Test
   void publishesEntityIdEndpointsAndSigningCertificate() throws Exception {
     SupportProperties properties = new SupportProperties();
-    properties.getServer().setPortalPublicBaseUrl("https://portal.example.com");
+    properties.getServer().setUcPublicBaseUrl("https://uc.example.com");
     ApplicationContext applicationContext = org.mockito.Mockito.mock(ApplicationContext.class);
     org.mockito.Mockito.when(applicationContext.getBean(SupportProperties.class))
         .thenReturn(properties);
@@ -36,9 +36,9 @@ class SamlMetadataGeneratorTest {
             .parse(new ByteArrayInputStream(metadata.getBytes(StandardCharsets.UTF_8)));
 
     assertThat(document.getDocumentElement().getAttribute("entityID"))
-        .isEqualTo("https://portal.example.com" + BrainIdConstants.API_PATH + "/authorize/saml/app-code");
+        .isEqualTo("https://uc.example.com" + BrainIdConstants.API_PATH + "/authorize/saml/app-code");
     assertThat(metadata)
-        .contains("https://portal.example.com" + BrainIdConstants.API_PATH + "/authorize/saml/app-code/sso")
+        .contains("https://uc.example.com" + BrainIdConstants.API_PATH + "/authorize/saml/app-code/sso")
         .contains("<ds:X509Certificate>")
         .contains("urn:oasis:names:tc:SAML:2.0:bindings:HTTP-Redirect")
         .contains("urn:oasis:names:tc:SAML:2.0:bindings:HTTP-POST")

@@ -83,7 +83,7 @@ public class MailProviderController {
     }
     map.put(MsgVariable.TEST, "(TEST)");
     map.put(MsgVariable.EXPIRE_DAYS, "3");
-    map.put("verify_link", ContextService.getPortalPublicBaseUrl());
+    map.put("verify_link", ContextService.getUcPublicBaseUrl());
     mailMsgEventPublish.publish(mailType, receiver, map);
     return ApiRestResult.ok();
   }

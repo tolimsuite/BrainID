@@ -25,7 +25,7 @@ describe('getAllAppGroupList', () => {
         success: true,
         result: {
           list: [
-            { id: 'group-1', name: '门户应用' },
+            { id: 'group-1', name: '用户中心应用' },
             { id: 'group-2', name: '管理应用' }
           ],
           pagination: { total: 2 }
@@ -34,7 +34,7 @@ describe('getAllAppGroupList', () => {
     });
 
     await expect(getAllAppGroupList()).resolves.toEqual([
-      { label: '门户应用', value: 'group-1' },
+      { label: '用户中心应用', value: 'group-1' },
       { label: '管理应用', value: 'group-2' }
     ]);
     expect(mocks.mgtAppGroupGetAppGroupList).toHaveBeenCalledWith({

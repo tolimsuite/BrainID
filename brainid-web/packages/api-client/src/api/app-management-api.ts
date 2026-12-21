@@ -332,9 +332,9 @@ export const AppManagementApiAxiosParamCreator = function (configuration?: Confi
          * @param {*} [options] Override http request option.
          * @throws {RequiredError}
          */
-        portalAppGetAppCount: async (groupId: string, options: RawAxiosRequestConfig = {}): Promise<RequestArgs> => {
+        ucAppGetAppCount: async (groupId: string, options: RawAxiosRequestConfig = {}): Promise<RequestArgs> => {
             // verify required parameter 'groupId' is not null or undefined
-            assertParamExists('portalAppGetAppCount', 'groupId', groupId)
+            assertParamExists('ucAppGetAppCount', 'groupId', groupId)
             const localVarPath = `/apis/brainid.tolim.cn/v1/app/count`;
             // use dummy base URL string because the URL constructor only accepts absolute URLs.
             const localVarUrlObj = new URL(localVarPath, DUMMY_BASE_URL);
@@ -368,11 +368,11 @@ export const AppManagementApiAxiosParamCreator = function (configuration?: Confi
          * @param {string} [name] Group name
          * @param {string} [appName] App name
          * @param {string} [code] Group code
-         * @param {PortalAppGetAppGroupListTypeEnum} [type] Group type
+         * @param {UcAppGetAppGroupListTypeEnum} [type] Group type
          * @param {*} [options] Override http request option.
          * @throws {RequiredError}
          */
-        portalAppGetAppGroupList: async (name?: string, appName?: string, code?: string, type?: PortalAppGetAppGroupListTypeEnum, options: RawAxiosRequestConfig = {}): Promise<RequestArgs> => {
+        ucAppGetAppGroupList: async (name?: string, appName?: string, code?: string, type?: UcAppGetAppGroupListTypeEnum, options: RawAxiosRequestConfig = {}): Promise<RequestArgs> => {
             const localVarPath = `/apis/brainid.tolim.cn/v1/app/group_list`;
             // use dummy base URL string because the URL constructor only accepts absolute URLs.
             const localVarUrlObj = new URL(localVarPath, DUMMY_BASE_URL);
@@ -417,7 +417,7 @@ export const AppManagementApiAxiosParamCreator = function (configuration?: Confi
          * @summary Get app list
          * @param {string} [name] App name
          * @param {string} [groupId] App group ID
-         * @param {PortalAppGetAppListProtocolEnum} [protocol] App protocol
+         * @param {UcAppGetAppListProtocolEnum} [protocol] App protocol
          * @param {number} [current] Current page, defaults to the first page
          * @param {number} [pageSize] Page size, defaults to ten
          * @param {Array<Sort>} [sorts] Sort
@@ -425,7 +425,7 @@ export const AppManagementApiAxiosParamCreator = function (configuration?: Confi
          * @param {*} [options] Override http request option.
          * @throws {RequiredError}
          */
-        portalAppGetAppList: async (name?: string, groupId?: string, protocol?: PortalAppGetAppListProtocolEnum, current?: number, pageSize?: number, sorts?: Array<Sort>, filters?: Array<Filter>, options: RawAxiosRequestConfig = {}): Promise<RequestArgs> => {
+        ucAppGetAppList: async (name?: string, groupId?: string, protocol?: UcAppGetAppListProtocolEnum, current?: number, pageSize?: number, sorts?: Array<Sort>, filters?: Array<Filter>, options: RawAxiosRequestConfig = {}): Promise<RequestArgs> => {
             const localVarPath = `/apis/brainid.tolim.cn/v1/app/list`;
             // use dummy base URL string because the URL constructor only accepts absolute URLs.
             const localVarUrlObj = new URL(localVarPath, DUMMY_BASE_URL);
@@ -597,10 +597,10 @@ export const AppManagementApiFp = function(configuration?: Configuration) {
          * @param {*} [options] Override http request option.
          * @throws {RequiredError}
          */
-        async portalAppGetAppCount(groupId: string, options?: RawAxiosRequestConfig): Promise<(axios?: AxiosInstance, basePath?: string) => AxiosPromise<ApiRestResultString>> {
-            const localVarAxiosArgs = await localVarAxiosParamCreator.portalAppGetAppCount(groupId, options);
+        async ucAppGetAppCount(groupId: string, options?: RawAxiosRequestConfig): Promise<(axios?: AxiosInstance, basePath?: string) => AxiosPromise<ApiRestResultString>> {
+            const localVarAxiosArgs = await localVarAxiosParamCreator.ucAppGetAppCount(groupId, options);
             const localVarOperationServerIndex = configuration?.serverIndex ?? 0;
-            const localVarOperationServerBasePath = operationServerMap['AppManagementApi.portalAppGetAppCount']?.[localVarOperationServerIndex]?.url;
+            const localVarOperationServerBasePath = operationServerMap['AppManagementApi.ucAppGetAppCount']?.[localVarOperationServerIndex]?.url;
             return (axios, basePath) => createRequestFunction(localVarAxiosArgs, globalAxios, BASE_PATH, configuration)(axios, localVarOperationServerBasePath || basePath);
         },
         /**
@@ -609,14 +609,14 @@ export const AppManagementApiFp = function(configuration?: Configuration) {
          * @param {string} [name] Group name
          * @param {string} [appName] App name
          * @param {string} [code] Group code
-         * @param {PortalAppGetAppGroupListTypeEnum} [type] Group type
+         * @param {UcAppGetAppGroupListTypeEnum} [type] Group type
          * @param {*} [options] Override http request option.
          * @throws {RequiredError}
          */
-        async portalAppGetAppGroupList(name?: string, appName?: string, code?: string, type?: PortalAppGetAppGroupListTypeEnum, options?: RawAxiosRequestConfig): Promise<(axios?: AxiosInstance, basePath?: string) => AxiosPromise<ApiRestResultListAppGroupListResult>> {
-            const localVarAxiosArgs = await localVarAxiosParamCreator.portalAppGetAppGroupList(name, appName, code, type, options);
+        async ucAppGetAppGroupList(name?: string, appName?: string, code?: string, type?: UcAppGetAppGroupListTypeEnum, options?: RawAxiosRequestConfig): Promise<(axios?: AxiosInstance, basePath?: string) => AxiosPromise<ApiRestResultListAppGroupListResult>> {
+            const localVarAxiosArgs = await localVarAxiosParamCreator.ucAppGetAppGroupList(name, appName, code, type, options);
             const localVarOperationServerIndex = configuration?.serverIndex ?? 0;
-            const localVarOperationServerBasePath = operationServerMap['AppManagementApi.portalAppGetAppGroupList']?.[localVarOperationServerIndex]?.url;
+            const localVarOperationServerBasePath = operationServerMap['AppManagementApi.ucAppGetAppGroupList']?.[localVarOperationServerIndex]?.url;
             return (axios, basePath) => createRequestFunction(localVarAxiosArgs, globalAxios, BASE_PATH, configuration)(axios, localVarOperationServerBasePath || basePath);
         },
         /**
@@ -624,7 +624,7 @@ export const AppManagementApiFp = function(configuration?: Configuration) {
          * @summary Get app list
          * @param {string} [name] App name
          * @param {string} [groupId] App group ID
-         * @param {PortalAppGetAppListProtocolEnum} [protocol] App protocol
+         * @param {UcAppGetAppListProtocolEnum} [protocol] App protocol
          * @param {number} [current] Current page, defaults to the first page
          * @param {number} [pageSize] Page size, defaults to ten
          * @param {Array<Sort>} [sorts] Sort
@@ -632,10 +632,10 @@ export const AppManagementApiFp = function(configuration?: Configuration) {
          * @param {*} [options] Override http request option.
          * @throws {RequiredError}
          */
-        async portalAppGetAppList(name?: string, groupId?: string, protocol?: PortalAppGetAppListProtocolEnum, current?: number, pageSize?: number, sorts?: Array<Sort>, filters?: Array<Filter>, options?: RawAxiosRequestConfig): Promise<(axios?: AxiosInstance, basePath?: string) => AxiosPromise<ApiRestResultPageGetAppListResult>> {
-            const localVarAxiosArgs = await localVarAxiosParamCreator.portalAppGetAppList(name, groupId, protocol, current, pageSize, sorts, filters, options);
+        async ucAppGetAppList(name?: string, groupId?: string, protocol?: UcAppGetAppListProtocolEnum, current?: number, pageSize?: number, sorts?: Array<Sort>, filters?: Array<Filter>, options?: RawAxiosRequestConfig): Promise<(axios?: AxiosInstance, basePath?: string) => AxiosPromise<ApiRestResultPageGetAppListResult>> {
+            const localVarAxiosArgs = await localVarAxiosParamCreator.ucAppGetAppList(name, groupId, protocol, current, pageSize, sorts, filters, options);
             const localVarOperationServerIndex = configuration?.serverIndex ?? 0;
-            const localVarOperationServerBasePath = operationServerMap['AppManagementApi.portalAppGetAppList']?.[localVarOperationServerIndex]?.url;
+            const localVarOperationServerBasePath = operationServerMap['AppManagementApi.ucAppGetAppList']?.[localVarOperationServerIndex]?.url;
             return (axios, basePath) => createRequestFunction(localVarAxiosArgs, globalAxios, BASE_PATH, configuration)(axios, localVarOperationServerBasePath || basePath);
         },
     }
@@ -730,32 +730,32 @@ export const AppManagementApiFactory = function (configuration?: Configuration, 
         /**
          *
          * @summary Get app count
-         * @param {AppManagementApiPortalAppGetAppCountRequest} requestParameters Request parameters.
+         * @param {AppManagementApiUcAppGetAppCountRequest} requestParameters Request parameters.
          * @param {*} [options] Override http request option.
          * @throws {RequiredError}
          */
-        portalAppGetAppCount(requestParameters: AppManagementApiPortalAppGetAppCountRequest, options?: RawAxiosRequestConfig): AxiosPromise<ApiRestResultString> {
-            return localVarFp.portalAppGetAppCount(requestParameters.groupId, options).then((request) => request(axios, basePath));
+        ucAppGetAppCount(requestParameters: AppManagementApiUcAppGetAppCountRequest, options?: RawAxiosRequestConfig): AxiosPromise<ApiRestResultString> {
+            return localVarFp.ucAppGetAppCount(requestParameters.groupId, options).then((request) => request(axios, basePath));
         },
         /**
          *
          * @summary Get grouped app list
-         * @param {AppManagementApiPortalAppGetAppGroupListRequest} requestParameters Request parameters.
+         * @param {AppManagementApiUcAppGetAppGroupListRequest} requestParameters Request parameters.
          * @param {*} [options] Override http request option.
          * @throws {RequiredError}
          */
-        portalAppGetAppGroupList(requestParameters: AppManagementApiPortalAppGetAppGroupListRequest = {}, options?: RawAxiosRequestConfig): AxiosPromise<ApiRestResultListAppGroupListResult> {
-            return localVarFp.portalAppGetAppGroupList(requestParameters.name, requestParameters.appName, requestParameters.code, requestParameters.type, options).then((request) => request(axios, basePath));
+        ucAppGetAppGroupList(requestParameters: AppManagementApiUcAppGetAppGroupListRequest = {}, options?: RawAxiosRequestConfig): AxiosPromise<ApiRestResultListAppGroupListResult> {
+            return localVarFp.ucAppGetAppGroupList(requestParameters.name, requestParameters.appName, requestParameters.code, requestParameters.type, options).then((request) => request(axios, basePath));
         },
         /**
          *
          * @summary Get app list
-         * @param {AppManagementApiPortalAppGetAppListRequest} requestParameters Request parameters.
+         * @param {AppManagementApiUcAppGetAppListRequest} requestParameters Request parameters.
          * @param {*} [options] Override http request option.
          * @throws {RequiredError}
          */
-        portalAppGetAppList(requestParameters: AppManagementApiPortalAppGetAppListRequest = {}, options?: RawAxiosRequestConfig): AxiosPromise<ApiRestResultPageGetAppListResult> {
-            return localVarFp.portalAppGetAppList(requestParameters.name, requestParameters.groupId, requestParameters.protocol, requestParameters.current, requestParameters.pageSize, requestParameters.sorts, requestParameters.filters, options).then((request) => request(axios, basePath));
+        ucAppGetAppList(requestParameters: AppManagementApiUcAppGetAppListRequest = {}, options?: RawAxiosRequestConfig): AxiosPromise<ApiRestResultPageGetAppListResult> {
+            return localVarFp.ucAppGetAppList(requestParameters.name, requestParameters.groupId, requestParameters.protocol, requestParameters.current, requestParameters.pageSize, requestParameters.sorts, requestParameters.filters, options).then((request) => request(axios, basePath));
         },
     };
 };
@@ -817,16 +817,16 @@ export interface AppManagementApiMgtAppUpdateAppRequest {
 }
 
 /**
- * Request parameters for portalAppGetAppCount operation in AppManagementApi.
+ * Request parameters for ucAppGetAppCount operation in AppManagementApi.
  */
-export interface AppManagementApiPortalAppGetAppCountRequest {
+export interface AppManagementApiUcAppGetAppCountRequest {
     readonly groupId: string
 }
 
 /**
- * Request parameters for portalAppGetAppGroupList operation in AppManagementApi.
+ * Request parameters for ucAppGetAppGroupList operation in AppManagementApi.
  */
-export interface AppManagementApiPortalAppGetAppGroupListRequest {
+export interface AppManagementApiUcAppGetAppGroupListRequest {
     /**
      * Group name
      */
@@ -845,13 +845,13 @@ export interface AppManagementApiPortalAppGetAppGroupListRequest {
     /**
      * Group type
      */
-    readonly type?: PortalAppGetAppGroupListTypeEnum
+    readonly type?: UcAppGetAppGroupListTypeEnum
 }
 
 /**
- * Request parameters for portalAppGetAppList operation in AppManagementApi.
+ * Request parameters for ucAppGetAppList operation in AppManagementApi.
  */
-export interface AppManagementApiPortalAppGetAppListRequest {
+export interface AppManagementApiUcAppGetAppListRequest {
     /**
      * App name
      */
@@ -865,7 +865,7 @@ export interface AppManagementApiPortalAppGetAppListRequest {
     /**
      * App protocol
      */
-    readonly protocol?: PortalAppGetAppListProtocolEnum
+    readonly protocol?: UcAppGetAppListProtocolEnum
 
     /**
      * Current page, defaults to the first page
@@ -983,47 +983,47 @@ export class AppManagementApi extends BaseAPI {
     /**
      *
      * @summary Get app count
-     * @param {AppManagementApiPortalAppGetAppCountRequest} requestParameters Request parameters.
+     * @param {AppManagementApiUcAppGetAppCountRequest} requestParameters Request parameters.
      * @param {*} [options] Override http request option.
      * @throws {RequiredError}
      */
-    public portalAppGetAppCount(requestParameters: AppManagementApiPortalAppGetAppCountRequest, options?: RawAxiosRequestConfig) {
-        return AppManagementApiFp(this.configuration).portalAppGetAppCount(requestParameters.groupId, options).then((request) => request(this.axios, this.basePath));
+    public ucAppGetAppCount(requestParameters: AppManagementApiUcAppGetAppCountRequest, options?: RawAxiosRequestConfig) {
+        return AppManagementApiFp(this.configuration).ucAppGetAppCount(requestParameters.groupId, options).then((request) => request(this.axios, this.basePath));
     }
 
     /**
      *
      * @summary Get grouped app list
-     * @param {AppManagementApiPortalAppGetAppGroupListRequest} requestParameters Request parameters.
+     * @param {AppManagementApiUcAppGetAppGroupListRequest} requestParameters Request parameters.
      * @param {*} [options] Override http request option.
      * @throws {RequiredError}
      */
-    public portalAppGetAppGroupList(requestParameters: AppManagementApiPortalAppGetAppGroupListRequest = {}, options?: RawAxiosRequestConfig) {
-        return AppManagementApiFp(this.configuration).portalAppGetAppGroupList(requestParameters.name, requestParameters.appName, requestParameters.code, requestParameters.type, options).then((request) => request(this.axios, this.basePath));
+    public ucAppGetAppGroupList(requestParameters: AppManagementApiUcAppGetAppGroupListRequest = {}, options?: RawAxiosRequestConfig) {
+        return AppManagementApiFp(this.configuration).ucAppGetAppGroupList(requestParameters.name, requestParameters.appName, requestParameters.code, requestParameters.type, options).then((request) => request(this.axios, this.basePath));
     }
 
     /**
      *
      * @summary Get app list
-     * @param {AppManagementApiPortalAppGetAppListRequest} requestParameters Request parameters.
+     * @param {AppManagementApiUcAppGetAppListRequest} requestParameters Request parameters.
      * @param {*} [options] Override http request option.
      * @throws {RequiredError}
      */
-    public portalAppGetAppList(requestParameters: AppManagementApiPortalAppGetAppListRequest = {}, options?: RawAxiosRequestConfig) {
-        return AppManagementApiFp(this.configuration).portalAppGetAppList(requestParameters.name, requestParameters.groupId, requestParameters.protocol, requestParameters.current, requestParameters.pageSize, requestParameters.sorts, requestParameters.filters, options).then((request) => request(this.axios, this.basePath));
+    public ucAppGetAppList(requestParameters: AppManagementApiUcAppGetAppListRequest = {}, options?: RawAxiosRequestConfig) {
+        return AppManagementApiFp(this.configuration).ucAppGetAppList(requestParameters.name, requestParameters.groupId, requestParameters.protocol, requestParameters.current, requestParameters.pageSize, requestParameters.sorts, requestParameters.filters, options).then((request) => request(this.axios, this.basePath));
     }
 }
 
-export const PortalAppGetAppGroupListTypeEnum = {
+export const UcAppGetAppGroupListTypeEnum = {
     Default: 'default',
     Custom: 'custom',
 } as const;
-export type PortalAppGetAppGroupListTypeEnum = typeof PortalAppGetAppGroupListTypeEnum[keyof typeof PortalAppGetAppGroupListTypeEnum];
-export const PortalAppGetAppListProtocolEnum = {
+export type UcAppGetAppGroupListTypeEnum = typeof UcAppGetAppGroupListTypeEnum[keyof typeof UcAppGetAppGroupListTypeEnum];
+export const UcAppGetAppListProtocolEnum = {
     Oidc: 'OIDC',
     Jwt: 'JWT',
     Form: 'FORM',
     Cas: 'CAS',
     Saml: 'SAML',
 } as const;
-export type PortalAppGetAppListProtocolEnum = typeof PortalAppGetAppListProtocolEnum[keyof typeof PortalAppGetAppListProtocolEnum];
+export type UcAppGetAppListProtocolEnum = typeof UcAppGetAppListProtocolEnum[keyof typeof UcAppGetAppListProtocolEnum];

@@ -45,7 +45,7 @@ export default {
     'You are signing in with a third-party identity for the first time. Bind your BrainID account to continue.',
   'pages.reset_password.title': 'Reset password',
   'pages.reset_password.description':
-    'The initial password must be changed before the portal can be used.',
+    'The initial password must be changed before the uc can be used.',
   'pages.reset_password.old_password': 'Current password',
   'pages.reset_password.old_password.required': 'Enter the current password',
   'pages.reset_password.new_password': 'New password',

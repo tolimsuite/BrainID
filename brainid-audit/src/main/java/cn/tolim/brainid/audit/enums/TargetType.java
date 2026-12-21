@@ -43,7 +43,7 @@ public enum TargetType {
 
   MGT("mgt", "MGT"),
 
-  PORTAL("portal", "Portal"),
+  UC("uc", "UC"),
 
   USER_IDP("user_idp", "User third-party binding");
 

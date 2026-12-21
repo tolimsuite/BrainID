@@ -61,7 +61,7 @@ class IdentityProviderConverterTest {
   void returnsAuthCallbackUrlForIdentityProvider() {
     SupportProperties supportProperties = new SupportProperties();
     supportProperties.getServer().setAuthPublicBaseUrl("https://sso.example.com");
-    supportProperties.getServer().setPortalPublicBaseUrl("https://portal.example.com");
+    supportProperties.getServer().setUcPublicBaseUrl("https://uc.example.com");
     ApplicationContext applicationContext = mock(ApplicationContext.class);
     when(applicationContext.getBean(SupportProperties.class)).thenReturn(supportProperties);
     ApplicationContextHelp.setApplicationContext(applicationContext);

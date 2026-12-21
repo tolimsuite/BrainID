@@ -13,7 +13,7 @@ export interface SessionListQuery {
 export async function getSessionList(
   query: SessionListQuery = {}
 ): Promise<{ list: SessionList[]; total: number }> {
-  const { data } = await apiClient.sessionManagement.portalSessionManageList({
+  const { data } = await apiClient.sessionManagement.ucSessionManageList({
     params: {
       username: query.username || undefined,
       userType: query.userType || undefined
@@ -27,7 +27,7 @@ export async function getSessionList(
 }
 
 export async function removeSessions(sessionIds: string): Promise<ApiRestResultBoolean> {
-  const { data } = await apiClient.sessionManagement.portalSessionManageRemove({
+  const { data } = await apiClient.sessionManagement.ucSessionManageRemove({
     params: { sessionIds }
   });
   return data;

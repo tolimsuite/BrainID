@@ -324,7 +324,7 @@
     },
     "/apis/brainid.tolim.cn/v1/account/bound_idp" : {
       "get" : {
-        "operationId" : "portalAccountGetBoundIdpList",
+        "operationId" : "ucAccountGetBoundIdpList",
         "responses" : {
           "200" : {
             "content" : {
@@ -345,7 +345,7 @@
     },
     "/apis/brainid.tolim.cn/v1/account/change_email" : {
       "put" : {
-        "operationId" : "portalAccountChangeEmail",
+        "operationId" : "ucAccountChangeEmail",
         "requestBody" : {
           "content" : {
             "application/json" : {
@@ -376,7 +376,7 @@
     },
     "/apis/brainid.tolim.cn/v1/account/change_info" : {
       "put" : {
-        "operationId" : "portalAccountChangeInfo",
+        "operationId" : "ucAccountChangeInfo",
         "requestBody" : {
           "content" : {
             "application/json" : {
@@ -407,7 +407,7 @@
     },
     "/apis/brainid.tolim.cn/v1/account/change_password" : {
       "put" : {
-        "operationId" : "portalAccountChangePassword",
+        "operationId" : "ucAccountChangePassword",
         "requestBody" : {
           "content" : {
             "application/json" : {
@@ -438,7 +438,7 @@
     },
     "/apis/brainid.tolim.cn/v1/account/change_phone" : {
       "put" : {
-        "operationId" : "portalAccountChangePhone",
+        "operationId" : "ucAccountChangePhone",
         "requestBody" : {
           "content" : {
             "application/json" : {
@@ -875,7 +875,7 @@
     },
     "/apis/brainid.tolim.cn/v1/account/prepare_change_email" : {
       "post" : {
-        "operationId" : "portalAccountPrepareChangeEmail",
+        "operationId" : "ucAccountPrepareChangeEmail",
         "requestBody" : {
           "content" : {
             "application/json" : {
@@ -906,7 +906,7 @@
     },
     "/apis/brainid.tolim.cn/v1/account/prepare_change_password" : {
       "post" : {
-        "operationId" : "portalAccountPrepareChangePassword",
+        "operationId" : "ucAccountPrepareChangePassword",
         "requestBody" : {
           "content" : {
             "application/json" : {
@@ -937,7 +937,7 @@
     },
     "/apis/brainid.tolim.cn/v1/account/prepare_change_phone" : {
       "post" : {
-        "operationId" : "portalAccountPrepareChangePhone",
+        "operationId" : "ucAccountPrepareChangePhone",
         "requestBody" : {
           "content" : {
             "application/json" : {
@@ -999,7 +999,7 @@
     },
     "/apis/brainid.tolim.cn/v1/account/reset_password" : {
       "put" : {
-        "operationId" : "portalAccountResetPassword",
+        "operationId" : "ucAccountResetPassword",
         "requestBody" : {
           "content" : {
             "application/json" : {
@@ -1030,7 +1030,7 @@
     },
     "/apis/brainid.tolim.cn/v1/account/unbind_idp/{id}" : {
       "delete" : {
-        "operationId" : "portalAccountUnbindIdp",
+        "operationId" : "ucAccountUnbindIdp",
         "parameters" : [
           {
             "description" : "IDP ID",
@@ -1918,7 +1918,7 @@
     },
     "/apis/brainid.tolim.cn/v1/app/account/activate_default/{id}" : {
       "put" : {
-        "operationId" : "portalAppAccountUpdateAppAccountSetDefault",
+        "operationId" : "ucAppAccountUpdateAppAccountSetDefault",
         "parameters" : [
           {
             "in" : "path",
@@ -1949,7 +1949,7 @@
     },
     "/apis/brainid.tolim.cn/v1/app/account/create" : {
       "post" : {
-        "operationId" : "portalAppAccountCreateAppAccount",
+        "operationId" : "ucAppAccountCreateAppAccount",
         "requestBody" : {
           "content" : {
             "application/json" : {
@@ -1980,7 +1980,7 @@
     },
     "/apis/brainid.tolim.cn/v1/app/account/deactivate_default/{id}" : {
       "put" : {
-        "operationId" : "portalAppAccountUpdateAppAccountUnsetDefault",
+        "operationId" : "ucAppAccountUpdateAppAccountUnsetDefault",
         "parameters" : [
           {
             "in" : "path",
@@ -2011,7 +2011,7 @@
     },
     "/apis/brainid.tolim.cn/v1/app/account/delete/{id}" : {
       "delete" : {
-        "operationId" : "portalAppAccountDeleteAppAccount",
+        "operationId" : "ucAppAccountDeleteAppAccount",
         "parameters" : [
           {
             "in" : "path",
@@ -2165,7 +2165,7 @@
     },
     "/apis/brainid.tolim.cn/v1/app/account/{appId}" : {
       "get" : {
-        "operationId" : "portalAppAccountGetAppAccountList",
+        "operationId" : "ucAppAccountGetAppAccountList",
         "parameters" : [
           {
             "in" : "path",
@@ -2243,7 +2243,7 @@
     },
     "/apis/brainid.tolim.cn/v1/app/count" : {
       "get" : {
-        "operationId" : "portalAppGetAppCount",
+        "operationId" : "ucAppGetAppCount",
         "parameters" : [
           {
             "in" : "query",
@@ -2840,7 +2840,7 @@
     },
     "/apis/brainid.tolim.cn/v1/app/group_list" : {
       "get" : {
-        "operationId" : "portalAppGetAppGroupList",
+        "operationId" : "ucAppGetAppGroupList",
         "parameters" : [
           {
             "description" : "Group name",
@@ -2903,7 +2903,7 @@
     },
     "/apis/brainid.tolim.cn/v1/app/list" : {
       "get" : {
-        "operationId" : "portalAppGetAppList",
+        "operationId" : "ucAppGetAppList",
         "parameters" : [
           {
             "description" : "App name",
@@ -3163,9 +3163,9 @@
               "items" : {
                 "type" : "string",
                 "enum" : [
-                  "brainid:event:login:portal",
+                  "brainid:event:login:uc",
                   "brainid:event:login:mgt",
-                  "brainid:event:logout:portal",
+                  "brainid:event:logout:uc",
                   "brainid:event:logout:mgt",
                   "brainid:event:account:create_organization",
                   "brainid:event:account:update_organization",
@@ -4949,7 +4949,7 @@
     },
     "/apis/brainid.tolim.cn/v1/session/current_status" : {
       "get" : {
-        "operationId" : "portalCurrentSessionStatusGetCurrentStatus",
+        "operationId" : "ucCurrentSessionStatusGetCurrentStatus",
         "responses" : {
           "200" : {
             "content" : {
@@ -4969,7 +4969,7 @@
     },
     "/apis/brainid.tolim.cn/v1/session/current_user" : {
       "get" : {
-        "operationId" : "portalCurrentUserGetCurrentUser",
+        "operationId" : "ucCurrentUserGetCurrentUser",
         "responses" : {
           "200" : {
             "content" : {
@@ -4989,7 +4989,7 @@
     },
     "/apis/brainid.tolim.cn/v1/session/list" : {
       "get" : {
-        "operationId" : "portalSessionManageList",
+        "operationId" : "ucSessionManageList",
         "responses" : {
           "200" : {
             "content" : {
@@ -5010,7 +5010,7 @@
     },
     "/apis/brainid.tolim.cn/v1/session/remove" : {
       "delete" : {
-        "operationId" : "portalSessionManageRemove",
+        "operationId" : "ucSessionManageRemove",
         "responses" : {
           "200" : {
             "content" : {
@@ -14073,7 +14073,7 @@
               "mail_template",
               "identity_provider",
               "mgt",
-              "portal",
+              "uc",
               "user_idp"
             ]
           },

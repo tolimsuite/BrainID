@@ -33,14 +33,14 @@ public class LoginContinueController {
       response.sendRedirect(savedRequest.getRedirectUrl());
       return;
     }
-    String portalBaseUrl = supportProperties.getServer().getPortalPublicBaseUrl();
-    if (StringUtils.isBlank(portalBaseUrl)) {
+    String ucBaseUrl = supportProperties.getServer().getUcPublicBaseUrl();
+    if (StringUtils.isBlank(ucBaseUrl)) {
       response.sendError(
           HttpStatus.BAD_REQUEST.value(),
           Messages.get("error.auth.login.no_pending_authorization"));
       return;
     }
-    response.sendRedirect(HttpUrlUtils.format(portalBaseUrl));
+    response.sendRedirect(HttpUrlUtils.format(ucBaseUrl));
   }
 
   private final SupportProperties supportProperties;

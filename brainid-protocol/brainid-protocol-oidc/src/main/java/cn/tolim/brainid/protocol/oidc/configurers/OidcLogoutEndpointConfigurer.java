@@ -165,7 +165,7 @@ public final class OidcLogoutEndpointConfigurer extends AbstractConfigurer {
       HttpServletRequest request, HttpServletResponse response, Authentication authentication)
       throws ServletException, IOException {
     SimpleUrlLogoutSuccessHandler urlLogoutSuccessHandler = new SimpleUrlLogoutSuccessHandler();
-    urlLogoutSuccessHandler.setDefaultTargetUrl(ContextService.getPortalLoginUrl());
+    urlLogoutSuccessHandler.setDefaultTargetUrl(ContextService.getUcLoginUrl());
     urlLogoutSuccessHandler.onLogoutSuccess(request, response, authentication);
   }
 }

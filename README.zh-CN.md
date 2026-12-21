@@ -68,12 +68,12 @@ Elasticsearch 索引审计事件。部署镜像由 supervisord 托管四个 boot
 | 路径 | 用途 |
 | --- | --- |
 | `brainid-auth/` | 登录服务与 OIDC Provider，包含登录 SPA |
-| `brainid-portal/` | 用户中心（UC）；OIDC Client；Form 与 JWT 协议端点 |
+| `brainid-uc/` | 用户中心（UC）；OIDC Client；Form 与 JWT 协议端点 |
 | `brainid-mgt/` | 管理控制台；OIDC Client |
 | `brainid-open-api/` | 面向业务系统的 Open API |
 | `brainid-core/`、`brainid-communal/`、`brainid-support/`、`brainid-audit/` | 平台共享库 |
 | `brainid-authentication/`、`brainid-application/`、`brainid-protocol/`、`brainid-identity-source/`、`brainid-synchronizer/` | 登录、应用、协议与通讯录模块 |
-| `brainid-web/` | npm workspaces：`apps/auth`、`apps/portal`、`apps/mgt` 与共享包 |
+| `brainid-web/` | npm workspaces：`apps/auth`、`apps/uc`、`apps/mgt` 与共享包 |
 | `deploy/` | Compose 文件、nginx 模板、supervisord 与运行脚本 |
 | `api-docs/` | OpenAPI 聚合与校验 |
 
@@ -97,7 +97,7 @@ PostgreSQL（`jdbc:postgresql://host.docker.internal:5432/brainid`）、Redis
 `BRAINID_ELASTICSEARCH_URIS` 与 `SPRING_ELASTICSEARCH_*` 指向实际地址。应用发布在宿主机
 `8080`（HTTP）与 `BRAINID_HTTPS_PUBLIC_PORT`（TLS，默认 `8443`，映射容器 `8443`），默认以
 纯 HTTP 模式运行在 `*.localhost` 域名上，中间件就绪后直接访问
-`http://portal.localhost:8080` 即可（浏览器会把 `*.localhost` 解析到本机；若你的环境不支持，
+`http://uc.localhost:8080` 即可（浏览器会把 `*.localhost` 解析到本机；若你的环境不支持，
 请自行添加 hosts 记录）。所有配置都是带默认值的环境变量，覆盖项放在 compose 文件旁的
 `deploy/.env`，并通过 `--env-file deploy/.env` 传入（或在 `deploy/` 下运行 Compose）——
 中间件连接配置、域名（`BRAINID_*_DOMAIN`）、OIDC 客户端密钥
@@ -119,8 +119,8 @@ HTTPS；上游代理使用默认 `443` 端口发布 HTTPS 时，把它设为 `44
 先把 `deploy/.env.example` 复制为 `deploy/.env` 并替换所有占位值，再执行
 `docker compose --env-file deploy/.env -f deploy/docker-compose-1panel.yml up -d`。该 env
 文件必须定义 `SPRING_DATASOURCE_PASSWORD`、`SPRING_DATA_REDIS_PASSWORD`、
-`SPRING_ELASTICSEARCH_PASSWORD`、`BRAINID_AUTH_CLIENTS_PORTAL_SECRET`、
-`BRAINID_AUTH_CLIENTS_MGT_SECRET`、`BRAINID_AUTH_PORTAL_CLIENT_SECRET` 与
+`SPRING_ELASTICSEARCH_PASSWORD`、`BRAINID_AUTH_CLIENTS_UC_SECRET`、
+`BRAINID_AUTH_CLIENTS_MGT_SECRET`、`BRAINID_AUTH_UC_CLIENT_SECRET` 与
 `BRAINID_AUTH_MGT_CLIENT_SECRET`。这七个凭据都曾出现在仓库历史中；从本版本部署前必须全部
 轮换。此外，1Panel 位于外部 TLS 反向代理之后，必须把实际连接容器的代理网段（如
 `172.18.0.0/16`）填入 `BRAINID_SERVER_TRUSTEDPROXYCIDRS`；compose 会在该变量为空时拒绝启动，
@@ -128,7 +128,7 @@ HTTPS；上游代理使用默认 `443` 端口发布 HTTPS 时，把它设为 `44
 
 | 服务 | 地址 |
 | --- | --- |
-| 用户中心（UC） | `http://portal.localhost:8080` |
+| 用户中心（UC） | `http://uc.localhost:8080` |
 | 管理控制台 | `http://mgt.localhost:8080` |
 | 认证服务 | `http://sso.localhost:8080` |
 | Open API | `http://openapi.localhost:8080` |
@@ -161,12 +161,12 @@ docker run -d --name brainid-es \
 export SPRING_DATASOURCE_URL=jdbc:postgresql://localhost:5432/brainid
 export SPRING_DATASOURCE_USERNAME=brainid
 export SPRING_DATASOURCE_PASSWORD=brainid
-export BRAINID_AUTH_CLIENTS_PORTAL_SECRET=local-portal-secret
+export BRAINID_AUTH_CLIENTS_UC_SECRET=local-uc-secret
 export BRAINID_AUTH_CLIENTS_MGT_SECRET=local-mgt-secret
-export BRAINID_AUTH_PORTAL_CLIENT_SECRET=local-portal-secret
+export BRAINID_AUTH_UC_CLIENT_SECRET=local-uc-secret
 export BRAINID_AUTH_MGT_CLIENT_SECRET=local-mgt-secret
 export BRAINID_SERVER_AUTHPUBLICBASEURL=http://localhost:1990
-export BRAINID_SERVER_PORTALPUBLICBASEURL=http://localhost:1989
+export BRAINID_SERVER_UCPUBLICBASEURL=http://localhost:1989
 export BRAINID_SERVER_MGTPUBLICBASEURL=http://localhost:1898
 export BRAINID_SERVER_OPENAPIPUBLICBASEURL=http://localhost:1988
 ```
@@ -176,7 +176,7 @@ export BRAINID_SERVER_OPENAPIPUBLICBASEURL=http://localhost:1988
 ```bash
 ./gradlew :brainid-auth:bootRun
 ./gradlew :brainid-mgt:bootRun
-./gradlew :brainid-portal:bootRun
+./gradlew :brainid-uc:bootRun
 ./gradlew :brainid-open-api:bootRun
 ```
 
@@ -185,7 +185,7 @@ export BRAINID_SERVER_OPENAPIPUBLICBASEURL=http://localhost:1988
 ```bash
 npm ci
 npm run dev -w @brainid/auth     # http://localhost:4400
-npm run dev -w @brainid/portal   # http://localhost:4200
+npm run dev -w @brainid/uc   # http://localhost:4200
 npm run dev -w @brainid/mgt      # http://localhost:4300
 ```
 
@@ -207,19 +207,19 @@ npm run dev -w @brainid/mgt      # http://localhost:4300
 | `REDIS_HOST` / `REDIS_PORT` / `REDIS_PASSWORD` | 必填 / `6379` / 空 | Redis 连接 |
 | `BRAINID_ELASTICSEARCH_URIS` | 必填 | Elasticsearch 地址 |
 | `ELASTICSEARCH_USERNAME` / `ELASTICSEARCH_PASSWORD` | 空 | Elasticsearch 账号 |
-| `BRAINID_PORTAL_DOMAIN` / `BRAINID_MGT_DOMAIN` / `BRAINID_AUTH_DOMAIN` / `BRAINID_OPENAPI_DOMAIN` | 必填 | 对外域名 |
-| `BRAINID_AUTH_CLIENTS_PORTAL_SECRET` / `BRAINID_AUTH_CLIENTS_MGT_SECRET` | 必填 | 在认证服务注册的客户端密钥 |
-| `BRAINID_AUTH_PORTAL_CLIENT_SECRET` / `BRAINID_AUTH_MGT_CLIENT_SECRET` | 必填 | 客户端使用的同一密钥 |
+| `BRAINID_UC_DOMAIN` / `BRAINID_MGT_DOMAIN` / `BRAINID_AUTH_DOMAIN` / `BRAINID_OPENAPI_DOMAIN` | 必填 | 对外域名 |
+| `BRAINID_AUTH_CLIENTS_UC_SECRET` / `BRAINID_AUTH_CLIENTS_MGT_SECRET` | 必填 | 在认证服务注册的客户端密钥 |
+| `BRAINID_AUTH_UC_CLIENT_SECRET` / `BRAINID_AUTH_MGT_CLIENT_SECRET` | 必填 | 客户端使用的同一密钥 |
 | `BRAINID_HTTP_ONLY` | `true` | 仅提供 HTTP；用于外部 TLS 终止场景 |
 | `BRAINID_HTTPS_PUBLIC_PORT` | `8443` | 宿主机 TLS 端口，以及推导 HTTPS 地址与重定向时使用的端口 |
 | `BRAINID_SERVER_TRUSTEDPROXYCIDRS` | 空 | 额外可信反向代理 CIDR（逗号分隔）；仅当请求来源属于本机回环或该列表时才按 `X-Forwarded-For` 从右向左解析客户端 IP。1Panel 等外层 TLS 代理部署需填写代理网段 |
-| `AUTH_JAVA_OPTS` / `MGT_JAVA_OPTS` / `PORTAL_JAVA_OPTS` / `OPENAPI_JAVA_OPTS` | 空 | 各进程的 JVM 参数 |
+| `AUTH_JAVA_OPTS` / `MGT_JAVA_OPTS` / `UC_JAVA_OPTS` / `OPENAPI_JAVA_OPTS` | 空 | 各进程的 JVM 参数 |
 | `TZ` | `Asia/Shanghai` | 容器时区 |
 
 </details>
 
 各进程会由域名与 TLS 模式推导自己的公网地址；对外地址与域名不一致时，通过
-`BRAINID_SERVER_[AUTH|MGT|PORTAL|OPENAPI]PUBLICBASEURL` 覆盖。部署在外部 TLS 反向代理（如
+`BRAINID_SERVER_[AUTH|MGT|UC|OPENAPI]PUBLICBASEURL` 覆盖。部署在外部 TLS 反向代理（如
 1Panel）之后时，把实际连接容器的代理地址网段填入 `BRAINID_SERVER_TRUSTEDPROXYCIDRS`；应用会从
 `X-Forwarded-For` 右侧跳过可信代理并取真实客户端 IP，用于登录限流、审计归属地与安全日志。
 敏感信息只放在环境变量或密钥管理服务中，禁止提交到仓库。
@@ -257,7 +257,7 @@ npm run test:e2e
 ```
 
 它默认连接 `http://localhost:1990` 的认证服务、`http://localhost:1989` 的用户中心与
-`http://localhost:1898` 的管理端；可用 `BRAINID_E2E_AUTH_URL`、`BRAINID_E2E_PORTAL_URL`、
+`http://localhost:1898` 的管理端；可用 `BRAINID_E2E_AUTH_URL`、`BRAINID_E2E_UC_URL`、
 `BRAINID_E2E_MGT_URL` 覆盖，并通过 `BRAINID_E2E_ADMIN_PASSWORD` 与
 `BRAINID_E2E_TARGET_PASSWORD` 指定强制改密前后的管理员密码。
 

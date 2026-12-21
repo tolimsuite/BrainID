@@ -64,7 +64,7 @@ public class AppFormConfigConverter {
     variables.put(APP_CODE, appCode);
     StringSubstitutor sub = new StringSubstitutor(variables, "{", "}");
 
-    domain.setIdpSsoEndpoint(sub.replace(ContextService.getPortalPublicBaseUrl() + FORM_SSO_PATH));
+    domain.setIdpSsoEndpoint(sub.replace(ContextService.getUcPublicBaseUrl() + FORM_SSO_PATH));
     return domain;
   }
 }

@@ -58,7 +58,7 @@ No changes yet.
   and password-grant rate limits; fix account enumeration through OTP send frequency.
 - Stop acknowledging final mail/SMS delivery failures or swallowing session-revocation
   failures, and keep OIDC back-channel session mappings when delivery fails.
-- Normalize phone number and country code when the portal or management console changes a
+- Normalize phone number and country code when the UC or management console changes a
   phone number.
 - Prevent moving an organization below its own descendants, expire sessions after disabling,
   deleting or merging users and identity-source removals, and fix password-policy
@@ -74,13 +74,13 @@ No changes yet.
   phone validation, QueryFilter reset, audit time range and sorting, and missing
   forgot-password error handling.
 - Fix SPA entry caching and index.html fallback for missing assets, the nginx actuator path
-  bypass, the shared portal/MGT session namespace, and initial administrator password file
+  bypass, the shared UC/MGT session namespace, and initial administrator password file
   permissions.
 - Add bounded delayed retries and automatic DLQ replay for failed mail/SMS delivery and session
   revocation (up to 3 attempts, 30 seconds apart) so transient failures do not drop messages.
 - Add nonce, auth_time and sid claims to implicit-flow ID tokens; concurrent refresh-token
   rotation with reuseRefreshTokens=false now lets only one request succeed.
-- Make all remaining links without href keyboard accessible across the console, portal and auth
+- Make all remaining links without href keyboard accessible across the console, UC and auth
   pages.
 
 ### Chores
@@ -107,7 +107,7 @@ No changes yet.
 
 - Add the `brainid-rabbitmq` module and RabbitMQ topology for cross-service messaging:
   configuration refresh is broadcast to every instance, auth-session destruction publishes a
-  session revocation event that clears Portal/MGT OIDC sessions, and mail and SMS delivery
+  session revocation event that clears UC/MGT OIDC sessions, and mail and SMS delivery
   uses durable queues with single-active-consumer, TTL, and dead-letter handling. OIDC
   back-channel logout remains in use for OIDC clients.
 - Mail and SMS service settings now let administrators choose the language (Chinese or
@@ -117,17 +117,17 @@ No changes yet.
 
 - Retry transient SMTP failures and serialize mail delivery through a single-active-consumer
   RabbitMQ queue with pacing so batches no longer fail with an SMTP 451 response.
-- Persist Portal and MGT OIDC session mappings in Redis and keep ID token logout hints for the
+- Persist UC and MGT OIDC session mappings in Redis and keep ID token logout hints for the
   maximum configurable browser-session lifetime, so RP-initiated and back-channel logout still
   terminate app sessions after service restarts.
-- Terminate the auth SSO session when an administrator forces a user offline or when a Portal
-  user changes their password, and clear the Portal/MGT local sessions as part of logout.
+- Terminate the auth SSO session when an administrator forces a user offline or when a UC
+  user changes their password, and clear the UC/MGT local sessions as part of logout.
 - Restore the real client IP through nginx forwarded headers and use it consistently for audit
   logs, login geolocation, session records, and authentication rate limiting instead of the
   Docker gateway address.
 - Remove the static nginx CSP override and apply the storage-configured CSP to HTML pages as
   well as API responses, so configured object-storage avatars are allowed.
-- Add the missing verification-code translations to the Portal password-change dialog.
+- Add the missing verification-code translations to the UC password-change dialog.
 - Clarify the missing SMS template error with the administration path and reject template
   entries without a code.
 
@@ -135,7 +135,7 @@ No changes yet.
 
 - Regenerate the OpenAPI contract and TypeScript client for the mail language fields, and add
   regression coverage for mail retries, OIDC logout session persistence, forwarded client IP
-  handling, CSP headers, message language settings, and Portal OTP translations.
+  handling, CSP headers, message language settings, and UC OTP translations.
 - Document the required RabbitMQ broker and its connection variables in both Compose stacks,
   include RabbitMQ in each application's readiness probe, and add tests for the RabbitMQ
   topology, config-refresh broadcasts, session revocation consumption, and mail/SMS payloads.
@@ -149,7 +149,7 @@ No changes yet.
 - Fix Feishu, DingTalk, email/SMS code and identity-binding logins missing
   `FactorGrantedAuthority`, which made OIDC `/oauth2/token` fail with
   `authenticationTime cannot be null` while generating ID tokens (HTTP 500) and caused
-  portal login callback 401 errors; legacy authorizations and password sessions missing
+  UC login callback 401 errors; legacy authorizations and password sessions missing
   the factor authority are backfilled automatically.
 - Fix Feishu identity-source synchronization rolling back the whole batch when updating an
   account without an expiry date, such as the initial administrator, because `expireDate`
@@ -166,10 +166,10 @@ No changes yet.
 
 - Register the authentication Jackson module for OIDC authorization records, fixing
   deserialization of authorizations containing identity-provider authentication information,
-  the resulting token-endpoint 500 errors, and the portal login callback 401.
+  the resulting token-endpoint 500 errors, and the UC login callback 401.
 - Fix back-channel logout behind a 1Panel HTTP-only reverse proxy where the internal logout
   request was downgraded to HTTP; the HTTP nginx template now preserves the externally
-  terminated HTTPS protocol, and Portal and MGT use their configured public base URLs for
+  terminated HTTPS protocol, and UC and MGT use their configured public base URLs for
   the logout loopback, so single logout no longer requires a second attempt.
 - Feishu identity-source synchronization now prefers the enterprise email
   (`enterprise_email`) and falls back to `email` when no enterprise email is available.
@@ -199,7 +199,7 @@ No changes yet.
 ### Bug Fixes
 
 - Feishu and DingTalk login callbacks now use the auth service public URL, fixing 404 pages
-  caused by redirecting to the portal versioned path.
+  caused by redirecting to the UC versioned path.
 - Updating an email or phone through verification now marks it as verified, so the administrator
   list no longer shows a stale verification indicator.
 - Emails and phone numbers imported from Feishu and DingTalk identity sources are marked as
@@ -233,7 +233,7 @@ No changes yet.
 - Management console configuration for CAS and SAML applications, including protocol endpoints,
   service allowlists, ticket lifetimes, NameID settings, and SP certificates.
 - The session validity period in security basic settings is now editable and enforced for auth,
-  portal, and console sessions; accepted values range from 300 to 604800 seconds.
+  UC, and console sessions; accepted values range from 300 to 604800 seconds.
 
 ### Improvements
 
@@ -244,7 +244,7 @@ No changes yet.
 
 - SAML LogoutResponse destination validation now compares against the configured SP SLO URL
   instead of the IdP SLO endpoint.
-- Portal login now resumes the original GET or POST protocol request after OIDC authentication,
+- UC login now resumes the original GET or POST protocol request after OIDC authentication,
   including replaying saved POST parameters as an auto-submit form.
 - Audit event groups, event type names, audit target types, mail and SMS template names and
   descriptions, default mail template content, mail security options, and other backend enum
@@ -298,7 +298,7 @@ No changes yet.
   cleared even when the audited method throws.
 - Version updates now invalidate all Java compilation tasks so versioned API routes, OpenAPI
   paths, and generated clients stay aligned after an incremental build.
-- Portal and MGT distinguish 401 responses from transient failures: only 401 redirects to OIDC,
+- UC and MGT distinguish 401 responses from transient failures: only 401 redirects to OIDC,
   while 5xx responses and timeouts show a retryable unavailable page. Session bootstrap no longer
   starts duplicate OIDC redirects, and the console reads app groups from its paginated management
   endpoint.
@@ -335,7 +335,7 @@ No changes yet.
 - Scheduled maintenance tasks guard cross-instance execution with a Redis lock whose key no
   longer depends on the in-memory bean identity; the user-unlock scan only loads users past
   their automatic unlock time.
-- The portal and console build OIDC redirect URIs from their configured public base URLs, so
+- The UC and console build OIDC redirect URIs from their configured public base URLs, so
   non-default ports survive proxying and token exchange.
 - First-party CORS permits `PUT`, `PATCH`, and `DELETE`, allowing the forced password reset to
   complete.
@@ -375,7 +375,7 @@ No changes yet.
 
 ### New Features
 
-- The portal and console check the session status every 25 seconds; when the user signs out in
+- The UC and console check the session status every 25 seconds; when the user signs out in
   another window, the affected application redirects to sign-in within about half a minute
   instead of waiting for the next user action.
 
@@ -383,11 +383,11 @@ No changes yet.
 
 - The bundled nginx no longer forwards `X-Forwarded-Port`; behind an external TLS proxy that
   port was the container-local `8080`, so applications built `redirect_uri` values like
-  `https://portal.example:8080/...` that fail the auth service's OIDC redirect validation.
-- The portal account-binding entries now return absolute authorization URLs pointing at the auth
+  `https://uc.example:8080/...` that fail the auth service's OIDC redirect validation.
+- The UC account-binding entries now return absolute authorization URLs pointing at the auth
   service; the binding popup previously opened the relative `/apis/.../authn/...` path on the
-  portal origin and rendered the portal 404 page.
-- Unauthenticated visitors no longer see the console or portal layout while the session state
+  UC origin and rendered the UC 404 page.
+- Unauthenticated visitors no longer see the console or UC layout while the session state
   resolves; the route guard shows a full-page loading indicator and then redirects to sign-in.
 
 ## [0.1.0-alpha.2] - 2026-12-12
@@ -407,7 +407,7 @@ Initial public release.
 
 - `brainid-auth` single sign-on service and OpenID Connect provider: password, email/SMS OTP,
   DingTalk and Feishu sign-in, identity binding, and the login SPA.
-- `brainid-portal` and `brainid-mgt` as OIDC clients with local sessions, RP-initiated and
+- `brainid-uc` and `brainid-mgt` as OIDC clients with local sessions, RP-initiated and
   OIDC back-channel logout, and a shared user table across the two applications.
 - `brainid-mgt` administration console covering accounts, user groups, identity sources,
   applications, audit, authentication providers, security, session monitoring, and settings.

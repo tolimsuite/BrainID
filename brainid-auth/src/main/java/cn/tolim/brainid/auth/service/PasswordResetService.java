@@ -55,8 +55,8 @@ public class PasswordResetService {
 
   public Boolean forgetPasswordCode(String recipient) {
     if (!isEmailValidate(recipient) && !isPhoneValidate(recipient)) {
-      logger.info(Messages.get("log.portal.account.forget_password_invalid_recipient"));
-      throw new BadParamsException(Messages.get("error.portal.account.invalid_recipient"));
+      logger.info(Messages.get("log.uc.account.forget_password_invalid_recipient"));
+      throw new BadParamsException(Messages.get("error.uc.account.invalid_recipient"));
     }
     if (isEmailValidate(recipient)) {
       Optional<UserEntity> byEmail = userRepository.findByEmail(recipient);
@@ -64,7 +64,7 @@ public class PasswordResetService {
         sendOtpIgnoringThrottle(
             recipient, MailType.FORGET_PASSWORD.getCode(), MessageNoticeChannel.MAIL);
       } else {
-        logger.info(Messages.get("log.portal.account.forget_password_unknown_email"));
+        logger.info(Messages.get("log.uc.account.forget_password_unknown_email"));
       }
       return true;
     }
@@ -74,7 +74,7 @@ public class PasswordResetService {
       sendOtpIgnoringThrottle(
           recipient, SmsType.FORGET_PASSWORD.getCode(), MessageNoticeChannel.SMS);
     } else {
-      logger.info(Messages.get("log.portal.account.forget_password_unknown_phone"));
+      logger.info(Messages.get("log.uc.account.forget_password_unknown_phone"));
     }
     return true;
   }
@@ -139,7 +139,7 @@ public class PasswordResetService {
     }
     UserEntity entity = user.get();
     if (passwordEncoder.matches(newPassword, entity.getPassword())) {
-      throw new PasswordInvalidException(Messages.get("error.portal.password.same_as_current"));
+      throw new PasswordInvalidException(Messages.get("error.uc.password.same_as_current"));
     }
     passwordPolicyManager.validate(entity, newPassword);
 
@@ -152,7 +152,7 @@ public class PasswordResetService {
     savePasswordHistory(entity.getId(), encodedPassword, changeTime);
     logger.info(
         Messages.get(
-            "log.portal.account.forget_password_changed", entity.getId(), entity.getUsername()));
+            "log.uc.account.forget_password_changed", entity.getId(), entity.getUsername()));
     removeSession(entity.getUsername());
     stringRedisTemplate.delete(redisTokenId);
     return true;
@@ -166,11 +166,11 @@ public class PasswordResetService {
       HttpServletResponse response) {
     UserEntity user = getCurrentUser();
     if (!passwordEncoder.matches(oldPassword, user.getPassword())) {
-      logger.error(Messages.get("log.portal.account.password_reset_failed", user.getId()));
-      throw new PasswordInvalidException(Messages.get("error.portal.password.incorrect_current"));
+      logger.error(Messages.get("log.uc.account.password_reset_failed", user.getId()));
+      throw new PasswordInvalidException(Messages.get("error.uc.password.incorrect_current"));
     }
     if (passwordEncoder.matches(newPassword, user.getPassword())) {
-      throw new PasswordInvalidException(Messages.get("error.portal.password.same_as_current"));
+      throw new PasswordInvalidException(Messages.get("error.uc.password.same_as_current"));
     }
     passwordPolicyManager.validate(user, newPassword);
 
@@ -181,7 +181,7 @@ public class PasswordResetService {
     user.setNeedChangePassword(false);
     userRepository.save(user);
     savePasswordHistory(user.getId(), encodedPassword, changeTime);
-    logger.info(Messages.get("log.portal.account.password_reset", user.getId()));
+    logger.info(Messages.get("log.uc.account.password_reset", user.getId()));
     refreshCurrentAuthentication(request, response);
     expireOtherSessions(user.getUsername(), request);
     return true;
@@ -214,7 +214,7 @@ public class PasswordResetService {
       return optional.get();
     }
     SecurityContextHolder.clearContext();
-    logger.error(Messages.get("log.portal.account.user_not_found", userId));
+    logger.error(Messages.get("log.uc.account.user_not_found", userId));
     throw new UserNotFoundException();
   }
 

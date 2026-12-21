@@ -43,7 +43,7 @@ public class IdentityProviderAuthenticationServiceImpl
       throw new IdentityProviderNotExistException();
     }
     if (!source.get().getEnabled()) {
-      throw new BrainIdException(Messages.get("error.portal.idp.disabled"));
+      throw new BrainIdException(Messages.get("error.uc.idp.disabled"));
     }
     Optional<UserIdpBindPO> authnBind = userIdpRepository.findByIdpIdAndOpenId(providerId, openId);
     return authnBind.isPresent();
@@ -63,7 +63,7 @@ public class IdentityProviderAuthenticationServiceImpl
       long existence = userIdpRepository.countByThirdPartyUser(thirdPartyUserEntity.get());
       if (existence > 0) {
         throw new UserBindIdentityProviderException(
-            Messages.get("error.portal.idp.third_party_account_bound"),
+            Messages.get("error.uc.idp.third_party_account_bound"),
             HttpStatus.INTERNAL_SERVER_ERROR);
       }
       ThirdPartyUserEntity thirdPartyUser = thirdPartyUserEntity.get();
@@ -101,7 +101,7 @@ public class IdentityProviderAuthenticationServiceImpl
       }
       return Boolean.TRUE;
     }
-    log.error(Messages.get("log.portal.idp.third_party_account_not_found", providerId));
+    log.error(Messages.get("log.uc.idp.third_party_account_not_found", providerId));
     return Boolean.FALSE;
   }
 
@@ -116,7 +116,7 @@ public class IdentityProviderAuthenticationServiceImpl
   private UserEntity getUser(String openId, String providerId) {
     Optional<UserIdpBindPO> optional = userIdpRepository.findByIdpIdAndOpenId(providerId, openId);
     if (optional.isEmpty()) {
-      throw new UserNotBoundException(Messages.get("error.portal.idp.user_not_bound"));
+      throw new UserNotBoundException(Messages.get("error.uc.idp.user_not_bound"));
     }
     UserIdpBindPO userIdpBind = optional.get();
     String userId = userIdpBind.getUserId();

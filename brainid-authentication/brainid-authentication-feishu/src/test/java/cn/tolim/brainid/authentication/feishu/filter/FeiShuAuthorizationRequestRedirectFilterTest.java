@@ -27,7 +27,7 @@ class FeiShuAuthorizationRequestRedirectFilterTest {
   @Test
   void redirectsToFeishuAuthorizationEndpoint() throws Exception {
     SupportProperties supportProperties = new SupportProperties();
-    supportProperties.getServer().setPortalPublicBaseUrl("https://portal.example.com");
+    supportProperties.getServer().setUcPublicBaseUrl("https://uc.example.com");
     supportProperties.getServer().setAuthPublicBaseUrl("https://sso.example.com");
     ApplicationContext applicationContext = mock(ApplicationContext.class);
     when(applicationContext.getBean(SupportProperties.class)).thenReturn(supportProperties);

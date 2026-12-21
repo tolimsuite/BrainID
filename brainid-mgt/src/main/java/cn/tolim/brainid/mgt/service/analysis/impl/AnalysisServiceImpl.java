@@ -47,7 +47,7 @@ public class AnalysisServiceImpl implements AnalysisService {
     result.setTodayAuthnCount(
         String.valueOf(
             auditSearchService.countByTypeAndTime(
-                EventType.LOGIN_PORTAL, today.atStartOfDay(), today.atTime(LocalTime.MAX))));
+                EventType.LOGIN_UC, today.atStartOfDay(), today.atTime(LocalTime.MAX))));
     return result;
   }
 
@@ -56,7 +56,7 @@ public class AnalysisServiceImpl implements AnalysisService {
     LocalDateTime min = params.getStartTime();
     LocalDateTime max = params.getEndTime();
     return auditSearchService.authnQuantity(
-        Lists.newArrayList(EventType.LOGIN_PORTAL, EventType.APP_SSO),
+        Lists.newArrayList(EventType.LOGIN_UC, EventType.APP_SSO),
         min,
         max,
         AuditTimeInterval.valueOf(params.getTimeInterval().name()));
@@ -91,7 +91,7 @@ public class AnalysisServiceImpl implements AnalysisService {
     List<AuthnHotProviderResult> authTypeList = new ArrayList<>();
     List<AuditStatisticsResult> auditRankResults =
         auditSearchService.authnHotProvider(
-            Lists.newArrayList(EventType.LOGIN_PORTAL, EventType.APP_SSO),
+            Lists.newArrayList(EventType.LOGIN_UC, EventType.APP_SSO),
             params.getStartTime(),
             params.getEndTime());
     for (AuditStatisticsResult auditRankResult : auditRankResults) {
@@ -115,7 +115,7 @@ public class AnalysisServiceImpl implements AnalysisService {
   public List<AuthnZoneResult> authnZone(AnalysisQuery params) {
     List<AuditStatisticsResult> auditStatisticsResults =
         auditSearchService.authnZone(
-            Lists.newArrayList(EventType.LOGIN_PORTAL, EventType.APP_SSO),
+            Lists.newArrayList(EventType.LOGIN_UC, EventType.APP_SSO),
             params.getStartTime(),
             params.getEndTime());
     return auditStatisticsResults.stream()

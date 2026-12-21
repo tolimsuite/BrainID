@@ -63,7 +63,7 @@ beforeEach(() => {
     total: 1
   });
   mocks.getAppGroupList.mockResolvedValue({
-    list: [{ id: 'agroup-1', name: '门户应用', code: 'portal_apps', appCount: 1 }],
+    list: [{ id: 'agroup-1', name: '用户中心应用', code: 'uc_apps', appCount: 1 }],
     total: 1
   });
 });
@@ -113,8 +113,8 @@ describe('AppGroupPage', () => {
   it('renders the app group table and opens the create dialog', async () => {
     renderWithProviders(<AppGroup />);
 
-    expect(await screen.findByText('门户应用')).toBeDefined();
-    expect(await screen.findByText('portal_apps')).toBeDefined();
+    expect(await screen.findByText('用户中心应用')).toBeDefined();
+    expect(await screen.findByText('uc_apps')).toBeDefined();
 
     fireEvent.click(await screen.findByRole('button', { name: /创建分组/ }));
     expect(await screen.findByText('添加分组')).toBeDefined();

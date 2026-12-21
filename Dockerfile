@@ -4,7 +4,7 @@ FROM --platform=$BUILDPLATFORM node:25-alpine AS web
 WORKDIR /src/brainid-web
 COPY brainid-web ./
 RUN npm ci \
- && npm run build -w @brainid/portal \
+ && npm run build -w @brainid/uc \
  && npm run build -w @brainid/mgt \
  && npm run build -w @brainid/auth
 
@@ -12,19 +12,19 @@ FROM --platform=$BUILDPLATFORM eclipse-temurin:25-jdk-noble AS backend
 WORKDIR /src
 ARG BRAINID_VERSION
 COPY . .
-COPY --from=web /src/brainid-web/apps/portal/dist/ brainid-portal/src/main/resources/fe/
+COPY --from=web /src/brainid-web/apps/uc/dist/ brainid-uc/src/main/resources/fe/
 COPY --from=web /src/brainid-web/apps/mgt/dist/ brainid-mgt/src/main/resources/fe/
 COPY --from=web /src/brainid-web/apps/auth/dist/ brainid-auth/src/main/resources/fe/
 RUN set -eux; \
     version="${BRAINID_VERSION:-$(tr -d '[:space:]' < VERSIONS)}"; \
     test -n "$version"; \
     ./gradlew --no-daemon \
-      :brainid-portal:bootJar \
+      :brainid-uc:bootJar \
       :brainid-mgt:bootJar \
       :brainid-open-api:bootJar \
       :brainid-auth:bootJar \
  && mkdir -p /out/apps /out/libs /out/lib-store \
- && for app in portal mgt open-api auth; do \
+ && for app in uc mgt open-api auth; do \
       cp "brainid-${app}/build/libs/brainid-${app}-${version}.jar" "/out/${app}-boot.jar"; \
       java -Djarmode=tools -jar "/out/${app}-boot.jar" extract --layers --destination "/out/extract/${app}"; \
       cp "/out/extract/${app}/application/"*.jar "/out/apps/${app}.jar"; \
@@ -46,7 +46,7 @@ ENV TZ=Asia/Shanghai
 RUN apt-get update \
  && apt-get install -y --no-install-recommends nginx gettext-base curl supervisor \
  && rm -rf /var/lib/apt/lists/* /etc/nginx/sites-enabled/default /etc/supervisor/conf.d/* \
- && mkdir -p /app/apps /app/libs /app/logs/mgt /app/logs/portal /app/logs/open-api /app/logs/auth /app/run/nginx /data /etc/nginx/templates \
+ && mkdir -p /app/apps /app/libs /app/logs/mgt /app/logs/uc /app/logs/open-api /app/logs/auth /app/run/nginx /data /etc/nginx/templates \
  && sed -i '/^user www-data;/d; s|pid /run/nginx.pid;|pid /app/run/nginx.pid;|' /etc/nginx/nginx.conf \
  && groupadd --gid 10001 brainid \
  && useradd --uid 10001 --gid brainid --home-dir /data --no-create-home --shell /usr/sbin/nologin brainid \

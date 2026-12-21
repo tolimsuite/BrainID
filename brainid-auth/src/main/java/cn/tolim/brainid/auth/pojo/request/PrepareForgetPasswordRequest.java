@@ -13,11 +13,11 @@ public class PrepareForgetPasswordRequest implements Serializable {
 
   @Serial private static final long serialVersionUID = 5681761697876754482L;
 
-  @NotEmpty(message = "{validation.portal.recipient.required}")
+  @NotEmpty(message = "{validation.uc.recipient.required}")
   @Parameter(description = "Verification code recipient (email or phone)")
   private String recipient;
 
-  @NotEmpty(message = "{validation.portal.verification_code.required}")
+  @NotEmpty(message = "{validation.uc.verification_code.required}")
   @Parameter(description = "Verification code")
   private String code;
 }

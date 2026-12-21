@@ -36,7 +36,7 @@ export const SessionManagementApiAxiosParamCreator = function (configuration?: C
          * @param {*} [options] Override http request option.
          * @throws {RequiredError}
          */
-        portalSessionManageList: async (options: RawAxiosRequestConfig = {}): Promise<RequestArgs> => {
+        ucSessionManageList: async (options: RawAxiosRequestConfig = {}): Promise<RequestArgs> => {
             const localVarPath = `/apis/brainid.tolim.cn/v1/session/list`;
             // use dummy base URL string because the URL constructor only accepts absolute URLs.
             const localVarUrlObj = new URL(localVarPath, DUMMY_BASE_URL);
@@ -66,7 +66,7 @@ export const SessionManagementApiAxiosParamCreator = function (configuration?: C
          * @param {*} [options] Override http request option.
          * @throws {RequiredError}
          */
-        portalSessionManageRemove: async (options: RawAxiosRequestConfig = {}): Promise<RequestArgs> => {
+        ucSessionManageRemove: async (options: RawAxiosRequestConfig = {}): Promise<RequestArgs> => {
             const localVarPath = `/apis/brainid.tolim.cn/v1/session/remove`;
             // use dummy base URL string because the URL constructor only accepts absolute URLs.
             const localVarUrlObj = new URL(localVarPath, DUMMY_BASE_URL);
@@ -105,10 +105,10 @@ export const SessionManagementApiFp = function(configuration?: Configuration) {
          * @param {*} [options] Override http request option.
          * @throws {RequiredError}
          */
-        async portalSessionManageList(options?: RawAxiosRequestConfig): Promise<(axios?: AxiosInstance, basePath?: string) => AxiosPromise<ApiRestResultListOnlineSession>> {
-            const localVarAxiosArgs = await localVarAxiosParamCreator.portalSessionManageList(options);
+        async ucSessionManageList(options?: RawAxiosRequestConfig): Promise<(axios?: AxiosInstance, basePath?: string) => AxiosPromise<ApiRestResultListOnlineSession>> {
+            const localVarAxiosArgs = await localVarAxiosParamCreator.ucSessionManageList(options);
             const localVarOperationServerIndex = configuration?.serverIndex ?? 0;
-            const localVarOperationServerBasePath = operationServerMap['SessionManagementApi.portalSessionManageList']?.[localVarOperationServerIndex]?.url;
+            const localVarOperationServerBasePath = operationServerMap['SessionManagementApi.ucSessionManageList']?.[localVarOperationServerIndex]?.url;
             return (axios, basePath) => createRequestFunction(localVarAxiosArgs, globalAxios, BASE_PATH, configuration)(axios, localVarOperationServerBasePath || basePath);
         },
         /**
@@ -117,10 +117,10 @@ export const SessionManagementApiFp = function(configuration?: Configuration) {
          * @param {*} [options] Override http request option.
          * @throws {RequiredError}
          */
-        async portalSessionManageRemove(options?: RawAxiosRequestConfig): Promise<(axios?: AxiosInstance, basePath?: string) => AxiosPromise<ApiRestResultBoolean>> {
-            const localVarAxiosArgs = await localVarAxiosParamCreator.portalSessionManageRemove(options);
+        async ucSessionManageRemove(options?: RawAxiosRequestConfig): Promise<(axios?: AxiosInstance, basePath?: string) => AxiosPromise<ApiRestResultBoolean>> {
+            const localVarAxiosArgs = await localVarAxiosParamCreator.ucSessionManageRemove(options);
             const localVarOperationServerIndex = configuration?.serverIndex ?? 0;
-            const localVarOperationServerBasePath = operationServerMap['SessionManagementApi.portalSessionManageRemove']?.[localVarOperationServerIndex]?.url;
+            const localVarOperationServerBasePath = operationServerMap['SessionManagementApi.ucSessionManageRemove']?.[localVarOperationServerIndex]?.url;
             return (axios, basePath) => createRequestFunction(localVarAxiosArgs, globalAxios, BASE_PATH, configuration)(axios, localVarOperationServerBasePath || basePath);
         },
     }
@@ -138,8 +138,8 @@ export const SessionManagementApiFactory = function (configuration?: Configurati
          * @param {*} [options] Override http request option.
          * @throws {RequiredError}
          */
-        portalSessionManageList(options?: RawAxiosRequestConfig): AxiosPromise<ApiRestResultListOnlineSession> {
-            return localVarFp.portalSessionManageList(options).then((request) => request(axios, basePath));
+        ucSessionManageList(options?: RawAxiosRequestConfig): AxiosPromise<ApiRestResultListOnlineSession> {
+            return localVarFp.ucSessionManageList(options).then((request) => request(axios, basePath));
         },
         /**
          *
@@ -147,8 +147,8 @@ export const SessionManagementApiFactory = function (configuration?: Configurati
          * @param {*} [options] Override http request option.
          * @throws {RequiredError}
          */
-        portalSessionManageRemove(options?: RawAxiosRequestConfig): AxiosPromise<ApiRestResultBoolean> {
-            return localVarFp.portalSessionManageRemove(options).then((request) => request(axios, basePath));
+        ucSessionManageRemove(options?: RawAxiosRequestConfig): AxiosPromise<ApiRestResultBoolean> {
+            return localVarFp.ucSessionManageRemove(options).then((request) => request(axios, basePath));
         },
     };
 };
@@ -163,8 +163,8 @@ export class SessionManagementApi extends BaseAPI {
      * @param {*} [options] Override http request option.
      * @throws {RequiredError}
      */
-    public portalSessionManageList(options?: RawAxiosRequestConfig) {
-        return SessionManagementApiFp(this.configuration).portalSessionManageList(options).then((request) => request(this.axios, this.basePath));
+    public ucSessionManageList(options?: RawAxiosRequestConfig) {
+        return SessionManagementApiFp(this.configuration).ucSessionManageList(options).then((request) => request(this.axios, this.basePath));
     }
 
     /**
@@ -173,7 +173,7 @@ export class SessionManagementApi extends BaseAPI {
      * @param {*} [options] Override http request option.
      * @throws {RequiredError}
      */
-    public portalSessionManageRemove(options?: RawAxiosRequestConfig) {
-        return SessionManagementApiFp(this.configuration).portalSessionManageRemove(options).then((request) => request(this.axios, this.basePath));
+    public ucSessionManageRemove(options?: RawAxiosRequestConfig) {
+        return SessionManagementApiFp(this.configuration).ucSessionManageRemove(options).then((request) => request(this.axios, this.basePath));
     }
 }

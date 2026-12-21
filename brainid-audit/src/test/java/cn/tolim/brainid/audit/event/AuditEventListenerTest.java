@@ -83,7 +83,7 @@ class AuditEventListenerTest {
   private static AuditEvent auditEvent() {
     Event event =
         Event.builder()
-            .type(EventType.MODIFY_USER_PASSWORD_PORTAL)
+            .type(EventType.MODIFY_USER_PASSWORD_UC)
             .time(LocalDateTime.now())
             .status(EventStatus.SUCCESS)
             .param(

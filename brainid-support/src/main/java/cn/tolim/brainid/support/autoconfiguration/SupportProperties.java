@@ -20,7 +20,7 @@ public class SupportProperties {
   public static class Server {
     private String authPublicBaseUrl = "";
     private String mgtPublicBaseUrl = "";
-    private String portalPublicBaseUrl = "";
+    private String ucPublicBaseUrl = "";
     private String openApiPublicBaseUrl = "";
     private List<String> trustedProxyCidrs = new ArrayList<>();
   }
