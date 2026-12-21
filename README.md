@@ -59,24 +59,9 @@ applications, identity sources, sessions, and audit records in one console.
 
 ## Architecture
 
-```text
-browser
-   │
-   ▼
-┌───────────────┐  ┌───────────────┐  ┌───────────────┐
-│ auth SPA 1990 │  │portal SPA 1989│  │ mgt SPA  1898 │
-└───────┬───────┘  └───────┬───────┘  └───────┬───────┘
-        ▼                  ▼                  ▼
-┌───────────────┐  ┌───────────────┐  ┌───────────────┐  ┌────────────────┐
-│ brainid-auth  │  │brainid-portal │  │  brainid-mgt  │  │ brainid-open-api│
-│ OIDC Provider │  │  OIDC Client  │  │  OIDC Client  │  │  access tokens  │
-└───────┬───────┘  └───────┬───────┘  └───────┬───────┘  └───────┬────────┘
-        └──────────────────┴──────────────────┴──────────────────┘
-                                   │
-                     ┌─────────────┼─────────────┐
-                     ▼             ▼             ▼
-               PostgreSQL        Redis      Elasticsearch
-```
+<p align="center">
+  <img src="assets/brainid-architecture.en.svg" alt="BrainID system architecture" width="100%">
+</p>
 
 The four applications are separate Spring Boot deployments. They keep one session-id slot each
 inside the shared parent-domain `__Secure-Session-Cookie-44wiygwj` (host-only by default; set
