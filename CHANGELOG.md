@@ -4,6 +4,10 @@ All notable changes to BrainID are documented here.
 
 ## [Unreleased]
 
+No changes yet.
+
+## [0.1.4-ga] - 2026-12-21
+
 ### New Features
 
 - Add a unified parent-domain session cookie (one cookie with a session slot per application)
