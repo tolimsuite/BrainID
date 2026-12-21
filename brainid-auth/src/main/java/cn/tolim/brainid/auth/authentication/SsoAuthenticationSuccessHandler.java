@@ -10,6 +10,8 @@ import cn.tolim.brainid.audit.entity.Target;
 import cn.tolim.brainid.audit.enums.EventStatus;
 import cn.tolim.brainid.audit.enums.TargetType;
 import cn.tolim.brainid.audit.event.AuditEventPublish;
+import cn.tolim.brainid.core.security.cookie.BrainIdCookieWriter;
+import cn.tolim.brainid.support.constant.BrainIdConstants;
 import cn.tolim.brainid.authentication.core.IdentityProviderType;
 import cn.tolim.brainid.authentication.core.authentication.IdentityProviderAuthentication;
 import cn.tolim.brainid.authentication.core.authentication.IdentityProviderNotBindAuthentication;
@@ -28,6 +30,7 @@ import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
 import jakarta.servlet.http.HttpSession;
 import java.io.IOException;
+import java.time.Duration;
 import java.util.List;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -73,6 +76,7 @@ public class SsoAuthenticationSuccessHandler extends SavedRequestAwareAuthentica
       return;
     }
     fillPrincipal(authentication, request, response);
+    writeLastLoginIdentityCookie(authentication, response);
     updateAuthSuccessCount(authentication);
     UserDetails principal = (UserDetails) authentication.getPrincipal();
     List<Target> targets =
@@ -93,6 +97,22 @@ public class SsoAuthenticationSuccessHandler extends SavedRequestAwareAuthentica
       return;
     }
     HttpResponseUtils.flushResponseJson(response, HttpStatus.OK.value(), ApiRestResult.ok());
+  }
+
+  private void writeLastLoginIdentityCookie(
+      Authentication authentication, HttpServletResponse response) {
+    String masked = BrainIdCookieWriter.maskLoginIdentity(authentication.getName());
+    if (masked.isEmpty()) {
+      return;
+    }
+    BrainIdCookieWriter.write(
+        response,
+        BrainIdConstants.LAST_LOGIN_IDENTITY_COOKIE_NAME,
+        BrainIdCookieWriter.encodeCookieValue(masked),
+        this.cookieDomain,
+        Duration.ofDays(180),
+        false,
+        "Lax");
   }
 
   private void updateAuthSuccessCount(Authentication authentication) {
@@ -135,13 +155,16 @@ public class SsoAuthenticationSuccessHandler extends SavedRequestAwareAuthentica
 
   private final AuditEventPublish auditEventPublish;
 
+  private final String cookieDomain;
+
   private final BindIdentityProviderTemplate bindIdentityProviderTemplate =
       new BindIdentityProviderTemplate();
 
   public SsoAuthenticationSuccessHandler(
-      UserRepository userRepository, AuditEventPublish auditEventPublish) {
+      UserRepository userRepository, AuditEventPublish auditEventPublish, String cookieDomain) {
     this.userRepository = userRepository;
     this.auditEventPublish = auditEventPublish;
+    this.cookieDomain = cookieDomain;
     setDefaultTargetUrl("/");
   }
 }
