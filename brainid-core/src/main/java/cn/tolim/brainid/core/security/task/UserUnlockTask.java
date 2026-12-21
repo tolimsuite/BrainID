@@ -2,14 +2,12 @@ package cn.tolim.brainid.core.security.task;
 
 import static cn.tolim.brainid.core.context.ContextService.getAutoUnlockTime;
 
-import cn.tolim.brainid.communal.entity.account.UserEntity;
 import cn.tolim.brainid.communal.enums.UserStatus;
 import cn.tolim.brainid.communal.repository.account.UserRepository;
 import cn.tolim.brainid.support.i18n.Messages;
 import cn.tolim.brainid.support.lock.Lock;
 import cn.tolim.brainid.support.trace.Trace;
 import java.time.LocalDateTime;
-import java.util.List;
 import java.util.concurrent.TimeUnit;
 import lombok.RequiredArgsConstructor;
 import org.slf4j.Logger;
@@ -27,14 +25,9 @@ public class UserUnlockTask {
   public void execute() {
     logger.info(Messages.get("log.core.task.user_unlock.started"));
     LocalDateTime lockedBefore = LocalDateTime.now().minusMinutes(getAutoUnlockTime());
-    List<UserEntity> list =
-        userRepository.findAllByStatusAndUpdateTimeBefore(UserStatus.LOCKED, lockedBefore);
-    logger.info(Messages.get("log.core.task.user_unlock.pending", list.size()));
-    for (UserEntity entity : list) {
-      entity.setStatus(UserStatus.ENABLED);
-      userRepository.save(entity);
-      logger.info(Messages.get("log.core.task.user_unlock.unlocked", entity.getUsername()));
-    }
+    int unlocked =
+        userRepository.unlockLockedUsers(UserStatus.ENABLED, UserStatus.LOCKED, lockedBefore);
+    logger.info(Messages.get("log.core.task.user_unlock.pending", unlocked));
     logger.info(Messages.get("log.core.task.user_unlock.finished"));
   }
 

@@ -112,6 +112,47 @@ public interface UserRepository
 
   List<UserEntity> findAllByStatusAndUpdateTimeBefore(UserStatus status, LocalDateTime updateTime);
 
+  List<UserEntity> findAllByStatusAndLastUpdatePasswordTimeBefore(
+      UserStatus status, LocalDateTime lastUpdatePasswordTime);
+
+  @Transactional(rollbackFor = Exception.class)
+  @Modifying
+  @CacheEvict(allEntries = true)
+  @Query(
+      """
+          update UserEntity set status = :enabled
+          where status = :locked and updateTime < :lockedBefore
+          """)
+  int unlockLockedUsers(
+      @Param("enabled") UserStatus enabled,
+      @Param("locked") UserStatus locked,
+      @Param("lockedBefore") LocalDateTime lockedBefore);
+
+  @Transactional(rollbackFor = Exception.class)
+  @Modifying
+  @CacheEvict(allEntries = true)
+  @Query(
+      """
+          update UserEntity set status = :expiredLocked
+          where expireDate <= CURRENT_DATE and status <> :expiredLocked
+          """)
+  int lockExpiredUsers(@Param("expiredLocked") UserStatus expiredLocked);
+
+  @Transactional(rollbackFor = Exception.class)
+  @Modifying
+  @CacheEvict(allEntries = true)
+  @Query(
+      """
+          update UserEntity set status = :passwordExpiredLocked
+          where status = :expiredLocked
+            and lastUpdatePasswordTime is not null
+            and lastUpdatePasswordTime < :cutoff
+          """)
+  int lockPasswordExpiredUsers(
+      @Param("expiredLocked") UserStatus expiredLocked,
+      @Param("passwordExpiredLocked") UserStatus passwordExpiredLocked,
+      @Param("cutoff") LocalDateTime cutoff);
+
   List<UserEntity> findAllByIdNotInAndDataOrigin(Collection<String> ids, String dataOrigin);
 
   List<UserEntity> findAllByIdentitySourceId(String identitySourceId);

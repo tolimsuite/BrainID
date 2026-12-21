@@ -27,7 +27,6 @@ import lombok.RequiredArgsConstructor;
 import org.apache.commons.lang3.StringUtils;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
-import org.springframework.data.domain.Example;
 import org.springframework.scheduling.annotation.Scheduled;
 
 @RequiredArgsConstructor
@@ -43,41 +42,36 @@ public class PasswordExpireWarnTask implements PasswordExpireTask {
     int expireDays = getExpireDays();
     int expireWarnDays = getWarnExpireDays();
 
+    LocalDateTime now = LocalDateTime.now();
     List<UserEntity> list =
-        userRepository.findAll(Example.of(new UserEntity().setStatus(UserStatus.ENABLED)));
+        userRepository.findAllByStatusAndLastUpdatePasswordTimeBefore(
+            UserStatus.ENABLED, now.minusDays(expireWarnDays));
 
     for (UserEntity user : list) {
-      if (user.getLastUpdatePasswordTime() == null) {
-        continue;
-      }
-
       LocalDate expiredDate =
           user.getLastUpdatePasswordTime()
               .atOffset(ZoneOffset.MAX)
               .plusDays(expireDays)
               .toLocalDate();
 
-      if (user.getLastUpdatePasswordTime().plusDays(expireWarnDays).isBefore(LocalDateTime.now())) {
+      if (StringUtils.isNotBlank(user.getEmail())) {
+        logger.info(
+            Messages.get("log.core.task.password_expire_warn.email", user.getUsername()));
+        HashMap<String, Object> map = Maps.newHashMap();
 
-        if (StringUtils.isNotBlank(user.getEmail())) {
-          logger.info(
-              Messages.get("log.core.task.password_expire_warn.email", user.getUsername()));
-          HashMap<String, Object> map = Maps.newHashMap();
+        map.put(EXPIRE_DAYS, ChronoUnit.DAYS.between(LocalDate.now(), expiredDate));
+        mailMsgEventPublish.publish(MailType.PASSWORD_SOON_EXPIRED_REMIND, user.getEmail(), map);
+      }
 
-          map.put(EXPIRE_DAYS, ChronoUnit.DAYS.between(LocalDate.now(), expiredDate));
-          mailMsgEventPublish.publish(MailType.PASSWORD_SOON_EXPIRED_REMIND, user.getEmail(), map);
-        }
+      if (StringUtils.isNotBlank(user.getPhone())) {
+        logger.info(
+            Messages.get("log.core.task.password_expire_warn.sms", user.getUsername()));
+        LinkedHashMap<String, String> map = Maps.newLinkedHashMap();
 
-        if (StringUtils.isNotBlank(user.getPhone())) {
-          logger.info(
-              Messages.get("log.core.task.password_expire_warn.sms", user.getUsername()));
-          LinkedHashMap<String, String> map = Maps.newLinkedHashMap();
-
-          map.put(
-              EXPIRE_DAYS,
-              String.valueOf(ChronoUnit.DAYS.between(LocalDate.now(), expiredDate)));
-          smsMsgEventPublish.publish(SmsType.PASSWORD_SOON_EXPIRED_REMIND, user.getPhone(), map);
-        }
+        map.put(
+            EXPIRE_DAYS,
+            String.valueOf(ChronoUnit.DAYS.between(LocalDate.now(), expiredDate)));
+        smsMsgEventPublish.publish(SmsType.PASSWORD_SOON_EXPIRED_REMIND, user.getPhone(), map);
       }
     }
     logger.info(Messages.get("log.core.task.password_expire_warn.finished"));
