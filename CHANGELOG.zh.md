@@ -6,11 +6,9 @@ BrainID 的重要变更记录在此。
 
 ### 新增功能
 
-- 四个应用改用单一的父域会话 Cookie `__Secure-Session-Cookie-44wiygwj`（每个应用一个会话槽位），
-  并新增 `__Secure-Remember-Me-3y3nu4gd`、`Last-Login-Identity-f2zsb3nr`、`Visit-Id-o8x5anc1`；
-  `brainid-csrf-cookie` 更名为 `__Host-Csrf-Cookie-9gw1t3s3` 并显式设置 Secure 与 SameSite=Lax，
-  `brainid.locale` 更名为 `Locale-x122avmn`。设置 `BRAINID_SESSION_COOKIE_DOMAIN` 后四端共享父域
-  Cookie，未设置时仍为 host-only；旧会话需要重新登录。
+- 新增统一的父域会话 Cookie（四端共用一个 Cookie、各自保留会话槽位），并配套记住登录、最近登录身份
+  与访问 ID Cookie；Cookie 名带随机后缀，可用 `BRAINID_SESSION_COOKIE_DOMAIN` 配置共享父域。
+  升级后需重新登录。
 - Open API 访问令牌新增按应用配置的细粒度 Scope（用户/组织/应用账号的读写）与组织范围隔离；
   管理控制台应用配置可设置允许的 Scope 及可管理的组织子树，未配置时默认拒绝访问。
 
