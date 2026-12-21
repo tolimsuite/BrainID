@@ -11,7 +11,7 @@ import org.springframework.web.servlet.LocaleResolver;
 
 public class BrainIdLocaleResolver implements LocaleResolver {
 
-  public static final String LOCALE_COOKIE_NAME = "brainid.locale";
+  public static final String LOCALE_COOKIE_NAME = "Locale-x122avmn";
 
   private static final Locale DEFAULT_LOCALE = Locale.SIMPLIFIED_CHINESE;
 
@@ -41,7 +41,9 @@ public class BrainIdLocaleResolver implements LocaleResolver {
       return null;
     }
     for (Cookie cookie : cookies) {
-      if (LOCALE_COOKIE_NAME.equals(cookie.getName())) {
+      if (LOCALE_COOKIE_NAME.equals(cookie.getName())
+          || "BRAINID-locale".equals(cookie.getName())
+          || "brainid.locale".equals(cookie.getName())) {
         return matchSupported(cookie.getValue());
       }
     }

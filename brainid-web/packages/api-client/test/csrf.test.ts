@@ -4,7 +4,7 @@ import { beforeEach, describe, expect, it } from 'vitest';
 import { apiBasePath } from '../entry/api-client';
 
 const API_PATH = `${apiBasePath}/account/user/password`;
-const COOKIE = 'brainid-csrf-cookie';
+const COOKIE = '__Host-Csrf-Cookie-9gw1t3s3';
 const HEADER = 'brainid-csrf';
 
 const requests: InternalAxiosRequestConfig[] = [];
@@ -38,7 +38,7 @@ beforeEach(() => {
 
 describe('CSRF request interceptor', () => {
   it('attaches the cookie token to mutations under /apis', async () => {
-    document.cookie = COOKIE + '=cookie-token; path=/';
+    document.cookie = COOKIE + '=cookie-token; path=/; secure';
     const instance = createBrainIdAxiosInstance();
     await instance.post(API_PATH);
     expect(requests).toHaveLength(1);
@@ -46,7 +46,7 @@ describe('CSRF request interceptor', () => {
   });
 
   it('attaches the token to every mutation when the cookie is present', async () => {
-    document.cookie = COOKIE + '=cookie-token; path=/';
+    document.cookie = COOKIE + '=cookie-token; path=/; secure';
     const instance = createBrainIdAxiosInstance();
     await Promise.all([instance.post(API_PATH), instance.delete(API_PATH)]);
     expect(requests).toHaveLength(2);
@@ -54,7 +54,7 @@ describe('CSRF request interceptor', () => {
   });
 
   it('leaves safe methods and non-api urls untouched', async () => {
-    document.cookie = COOKIE + '=cookie-token; path=/';
+    document.cookie = COOKIE + '=cookie-token; path=/; secure';
     const instance = createBrainIdAxiosInstance();
     await instance.get(API_PATH);
     await instance.post('/other/endpoint');
@@ -62,7 +62,7 @@ describe('CSRF request interceptor', () => {
   });
 
   it('never attaches the token to another origin', async () => {
-    document.cookie = COOKIE + '=cookie-token; path=/';
+    document.cookie = COOKIE + '=cookie-token; path=/; secure';
     const instance = createBrainIdAxiosInstance({ baseUrl: 'https://other.example.com' });
     await instance.post(API_PATH);
     expect(requests).toHaveLength(1);
@@ -70,7 +70,7 @@ describe('CSRF request interceptor', () => {
   });
 
   it('attaches the token when the base url resolves to the page origin', async () => {
-    document.cookie = COOKIE + '=cookie-token; path=/';
+    document.cookie = COOKIE + '=cookie-token; path=/; secure';
     const instance = createBrainIdAxiosInstance({ baseUrl: document.location.origin });
     await instance.post(API_PATH);
     expect(csrfHeader(requests[0]!)).toBe('cookie-token');

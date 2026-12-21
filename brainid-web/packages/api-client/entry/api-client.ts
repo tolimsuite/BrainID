@@ -50,7 +50,7 @@ export interface BrainIdAxiosOptions {
   withCredentials?: boolean;
 }
 
-const CSRF_COOKIE_NAME = "brainid-csrf-cookie";
+const CSRF_COOKIE_NAME = "__Host-Csrf-Cookie-9gw1t3s3";
 const CSRF_HEADER_NAME = "brainid-csrf";
 const CSRF_METHODS = new Set(["post", "put", "patch", "delete"]);
 
