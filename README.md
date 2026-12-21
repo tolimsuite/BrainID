@@ -78,8 +78,9 @@ browser
                PostgreSQL        Redis      Elasticsearch
 ```
 
-The four applications are separate Spring Boot deployments. They share no HTTP session; SSO is
-the auth-service session plus OIDC redirects. PostgreSQL stores the account and application data
+The four applications are separate Spring Boot deployments. They keep one session-id slot each
+inside the shared parent-domain `__Secure-Session-Cookie-44wiygwj` (host-only by default; set
+`BRAINID_SESSION_COOKIE_DOMAIN` to `.slainc.cn`); SSO is the auth-service session plus OIDC redirects. PostgreSQL stores the account and application data
 through Liquibase migrations, Redis holds sessions, caches, and protocol state, and
 Elasticsearch indexes audit events. The deployment image runs the four boot jars and nginx under
 supervisord.
@@ -132,10 +133,10 @@ secrets (`BRAINID_AUTH_*_SECRET`, `BRAINID_AUTH_CLIENTS_*_SECRET`), ports
 For TLS, put `fullchain.pem` and `privkey.pem` in `deploy/certs/`, point the four domains at
 the host, set `BRAINID_HTTP_ONLY=false`, set `BRAINID_HTTPS_PUBLIC_PORT` to the externally
 reachable TLS port (default `8443`), switch the public base URLs to the `https://` addresses
-including that port when it is not `443`, and restore
-`SERVER_SERVLET_SESSION_COOKIE_SECURE=true` and
-`SERVER_SERVLET_SESSION_COOKIE_SAME_SITE=none`. To build the image locally with another tag
-instead, run
+including that port when it is not `443`, and set `BRAINID_SESSION_COOKIE_DOMAIN` to the shared
+parent domain of the four hosts (for example `.example.com`). Set
+`SERVER_SERVLET_SESSION_COOKIE_SAME_SITE=none` only when a cross-site POST must carry the session
+cookie. To build the image locally with another tag instead, run
 `docker build -t ccr.ccs.tencentyun.com/tolim/brainid:<version> .`
 first and set `BRAINID_VERSION` to that tag. The HTTP listener redirects to HTTPS on
 `BRAINID_HTTPS_PUBLIC_PORT`; set it to `443` when an upstream proxy publishes HTTPS on the

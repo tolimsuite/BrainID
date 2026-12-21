@@ -6,6 +6,12 @@ All notable changes to BrainID are documented here.
 
 ### New Features
 
+- The four applications now use one parent-domain session cookie,
+  `__Secure-Session-Cookie-44wiygwj`, with one session slot per application. Add
+  `__Secure-Remember-Me-3y3nu4gd`, `Last-Login-Identity-f2zsb3nr`, and `Visit-Id-o8x5anc1`; rename
+  `brainid-csrf-cookie` to `__Host-Csrf-Cookie-9gw1t3s3` with explicit Secure and SameSite=Lax,
+  and `brainid.locale` to `Locale-x122avmn`. Set `BRAINID_SESSION_COOKIE_DOMAIN` to share the
+  cookie across the four subdomains (host-only when unset); existing sessions need a fresh login.
 - Open API access tokens now use per-application scopes (read/write for users, organizations and
   app accounts) and organization-subtree data isolation. The application configuration page can
   grant scopes and select the manageable organization subtree; access is denied until configured.
@@ -54,6 +60,9 @@ All notable changes to BrainID are documented here.
 
 ### Chores
 
+- Set `BRAINID_SESSION_COOKIE_DOMAIN=.slainc.cn` for the 1Panel deployment; the generic compose
+  session cookie now defaults to `Secure=true`; `BRAINID_AUTH_REMEMBER_ME_KEY` can pin the
+  remember-me token signing key.
 - Add a Liquibase migration for JWT post_logout_redirect_uri and expose the JWT logout redirect
   in the management console.
 - Add the brainid.server.trusted-proxy-cidrs (BRAINID_SERVER_TRUSTEDPROXYCIDRS) setting;
