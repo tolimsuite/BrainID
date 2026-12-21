@@ -1,15 +1,12 @@
 package cn.tolim.brainid.openapi.authorization;
 
-import cn.tolim.brainid.communal.entity.account.OrganizationEntity;
 import cn.tolim.brainid.communal.entity.account.OrganizationMemberEntity;
 import cn.tolim.brainid.communal.entity.app.AppEntity;
 import cn.tolim.brainid.communal.enums.app.OpenApiScope;
 import cn.tolim.brainid.communal.repository.account.OrganizationMemberRepository;
-import cn.tolim.brainid.communal.repository.account.OrganizationRepository;
 import cn.tolim.brainid.communal.repository.app.AppRepository;
 import cn.tolim.brainid.openapi.constant.OpenApiStatus;
 import cn.tolim.brainid.openapi.exception.OpenApiException;
-import java.util.HashSet;
 import java.util.Objects;
 import java.util.Set;
 import org.springframework.security.core.Authentication;
@@ -38,17 +35,12 @@ public class OpenApiAccessContext {
   }
 
   public Set<String> allowedOrganizationIds() {
-    Set<String> selected = currentApp().getOpenApiOrganizationIds();
+    AppEntity app = currentApp();
+    Set<String> selected = app.getOpenApiOrganizationIds();
     if (Objects.isNull(selected) || selected.isEmpty()) {
       throw new OpenApiException(OpenApiStatus.ORGANIZATION_NOT_ALLOWED);
     }
-    Set<String> allowed = new HashSet<>(selected);
-    for (OrganizationEntity organization : organizationRepository.findAll()) {
-      if (isInSelectedSubtree(organization, selected)) {
-        allowed.add(organization.getId());
-      }
-    }
-    return allowed;
+    return organizationAccess.allowedOrganizationIds(app.getClientId(), selected);
   }
 
   public void requireOrganizationAllowed(String organizationId) {
@@ -64,31 +56,18 @@ public class OpenApiAccessContext {
         .anyMatch(allowed::contains);
   }
 
-  private boolean isInSelectedSubtree(OrganizationEntity organization, Set<String> selected) {
-    String path = organization.getPath();
-    if (Objects.isNull(path)) {
-      return false;
-    }
-    for (String selectedId : selected) {
-      if (selectedId.equals(organization.getId()) || path.contains("/" + selectedId + "/")) {
-        return true;
-      }
-    }
-    return false;
-  }
-
   private final AppRepository appRepository;
-
-  private final OrganizationRepository organizationRepository;
 
   private final OrganizationMemberRepository organizationMemberRepository;
 
+  private final OpenApiOrganizationAccess organizationAccess;
+
   public OpenApiAccessContext(
       AppRepository appRepository,
-      OrganizationRepository organizationRepository,
-      OrganizationMemberRepository organizationMemberRepository) {
+      OrganizationMemberRepository organizationMemberRepository,
+      OpenApiOrganizationAccess organizationAccess) {
     this.appRepository = appRepository;
-    this.organizationRepository = organizationRepository;
     this.organizationMemberRepository = organizationMemberRepository;
+    this.organizationAccess = organizationAccess;
   }
 }

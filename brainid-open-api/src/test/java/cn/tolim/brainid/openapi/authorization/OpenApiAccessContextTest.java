@@ -4,14 +4,13 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatCode;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
-import cn.tolim.brainid.communal.entity.account.OrganizationEntity;
 import cn.tolim.brainid.communal.entity.account.OrganizationMemberEntity;
 import cn.tolim.brainid.communal.entity.app.AppEntity;
 import cn.tolim.brainid.communal.enums.app.OpenApiScope;
 import cn.tolim.brainid.communal.repository.account.OrganizationMemberRepository;
-import cn.tolim.brainid.communal.repository.account.OrganizationRepository;
 import cn.tolim.brainid.communal.repository.app.AppRepository;
 import cn.tolim.brainid.openapi.constant.OpenApiStatus;
 import cn.tolim.brainid.openapi.exception.OpenApiException;
@@ -26,13 +25,12 @@ import org.springframework.security.core.context.SecurityContextHolder;
 class OpenApiAccessContextTest {
 
   private final AppRepository appRepository = mock(AppRepository.class);
-  private final OrganizationRepository organizationRepository =
-      mock(OrganizationRepository.class);
   private final OrganizationMemberRepository organizationMemberRepository =
       mock(OrganizationMemberRepository.class);
+  private final OpenApiOrganizationAccess organizationAccess =
+      mock(OpenApiOrganizationAccess.class);
   private final OpenApiAccessContext context =
-      new OpenApiAccessContext(
-          appRepository, organizationRepository, organizationMemberRepository);
+      new OpenApiAccessContext(appRepository, organizationMemberRepository, organizationAccess);
 
   @BeforeEach
   void authenticate() {
@@ -80,30 +78,24 @@ class OpenApiAccessContextTest {
   }
 
   @Test
-  void expandsAllowedOrganizationSubtreeByPath() {
+  void delegatesAllowedOrganizationsToTheCachedResolver() {
+    Set<String> selected = Set.of("org-1");
     when(appRepository.findByClientId("client-1"))
-        .thenReturn(Optional.of(app(Set.of("user:read"), Set.of("org-1"))));
-    when(organizationRepository.findAll())
-        .thenReturn(
-            List.of(
-                organization("org-1", "/root/org-1"),
-                organization("org-2", "/root/org-1/org-2"),
-                organization("org-3", "/root/org-1/org-2/org-3"),
-                organization("other", "/root/other")));
+        .thenReturn(Optional.of(app(Set.of("user:read"), selected)));
+    when(organizationAccess.allowedOrganizationIds("client-1", selected))
+        .thenReturn(Set.of("org-1", "org-2", "org-3"));
 
     assertThat(context.allowedOrganizationIds())
         .containsExactlyInAnyOrder("org-1", "org-2", "org-3");
+    verify(organizationAccess).allowedOrganizationIds("client-1", selected);
   }
 
   @Test
   void rejectsOrganizationOutsideAllowedSubtree() {
     when(appRepository.findByClientId("client-1"))
         .thenReturn(Optional.of(app(Set.of("organization:read"), Set.of("org-1"))));
-    when(organizationRepository.findAll())
-        .thenReturn(
-            List.of(
-                organization("org-1", "/root/org-1"),
-                organization("other", "/root/other")));
+    when(organizationAccess.allowedOrganizationIds("client-1", Set.of("org-1")))
+        .thenReturn(Set.of("org-1"));
 
     assertThatThrownBy(() -> context.requireOrganizationAllowed("other"))
         .isInstanceOfSatisfying(
@@ -132,8 +124,8 @@ class OpenApiAccessContextTest {
   void allowsUserBelongingToAllowedOrganization() {
     when(appRepository.findByClientId("client-1"))
         .thenReturn(Optional.of(app(Set.of("user:read"), Set.of("org-1"))));
-    when(organizationRepository.findAll())
-        .thenReturn(List.of(organization("org-1", "/root/org-1")));
+    when(organizationAccess.allowedOrganizationIds("client-1", Set.of("org-1")))
+        .thenReturn(Set.of("org-1"));
     OrganizationMemberEntity member = new OrganizationMemberEntity();
     member.setOrgId("org-1");
     when(organizationMemberRepository.findAllByUserId("user-1")).thenReturn(List.of(member));
@@ -145,8 +137,8 @@ class OpenApiAccessContextTest {
   void rejectsUserOutsideAllowedOrganizations() {
     when(appRepository.findByClientId("client-1"))
         .thenReturn(Optional.of(app(Set.of("user:read"), Set.of("org-1"))));
-    when(organizationRepository.findAll())
-        .thenReturn(List.of(organization("org-1", "/root/org-1")));
+    when(organizationAccess.allowedOrganizationIds("client-1", Set.of("org-1")))
+        .thenReturn(Set.of("org-1"));
     OrganizationMemberEntity member = new OrganizationMemberEntity();
     member.setOrgId("other");
     when(organizationMemberRepository.findAllByUserId("user-1")).thenReturn(List.of(member));
@@ -161,12 +153,5 @@ class OpenApiAccessContextTest {
     app.setOpenApiScopes(scopes);
     app.setOpenApiOrganizationIds(organizationIds);
     return app;
-  }
-
-  private static OrganizationEntity organization(String id, String path) {
-    OrganizationEntity organization = new OrganizationEntity();
-    organization.setId(id);
-    organization.setPath(path);
-    return organization;
   }
 }
