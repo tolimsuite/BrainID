@@ -34,6 +34,21 @@ describe('installUnauthorizedHandler', () => {
     expect(onUnauthorized.mock.calls[0]?.[0].response.status).toBe(401);
   });
 
+  it('notifies on 403 responses without calling the unauthorized handler', async () => {
+    const axiosInstance = axios.create({ adapter: adapterWithStatus(403) });
+    const onUnauthorized = vi.fn();
+    const onForbidden = vi.fn();
+    installUnauthorizedHandler(axiosInstance, { onUnauthorized, onForbidden });
+
+    await expect(
+      axiosInstance.get(`${apiBasePath}/user/list`)
+    ).rejects.toThrow();
+
+    expect(onUnauthorized).not.toHaveBeenCalled();
+    expect(onForbidden).toHaveBeenCalledTimes(1);
+    expect(onForbidden.mock.calls[0]?.[0].response.status).toBe(403);
+  });
+
   it('ignores 401 responses from the login and secret endpoints by default', async () => {
     const axiosInstance = axios.create({ adapter: adapterWithStatus(401) });
     const onUnauthorized = vi.fn();

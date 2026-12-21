@@ -23,6 +23,7 @@ export interface AppRoute {
 
 const routes: AppRoute[] = [
   { path: '/reset-password', component: '@/modules/reset-password' },
+  { path: '/403', component: '@/modules/error/forbidden' },
   {
     path: '/',
     component: '@/layouts/basic-layout',

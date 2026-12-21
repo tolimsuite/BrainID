@@ -6,7 +6,7 @@ import type { ReactElement } from 'react';
 import useStyles from '../style';
 
 export interface ErrorCardProps {
-  status: '404' | 'error';
+  status: '403' | '404' | 'error';
   title: string;
   description: string;
   code?: string;
@@ -23,6 +23,8 @@ export const ErrorCard = ({ status, title, description, code }: ErrorCardProps):
           icon={
             status === '404' ? (
               <span className={styles.code404}>404</span>
+            ) : status === '403' ? (
+              <span className={styles.code403}>403</span>
             ) : (
               <CloseCircleFilled className={styles.errorIcon} />
             )
@@ -30,11 +32,19 @@ export const ErrorCard = ({ status, title, description, code }: ErrorCardProps):
           title={title}
           subTitle={description}
           extra={
-            <a href="/oauth2/authorization/portal">
-              <Button type="primary" size="large">
-                {t('error.backToLogin')}
-              </Button>
-            </a>
+            status === '403' ? (
+              <a href="/">
+                <Button type="primary" size="large">
+                  {t('error.backToHome')}
+                </Button>
+              </a>
+            ) : (
+              <a href="/oauth2/authorization/portal">
+                <Button type="primary" size="large">
+                  {t('error.backToLogin')}
+                </Button>
+              </a>
+            )
           }
         />
         {code ? (

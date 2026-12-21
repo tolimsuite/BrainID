@@ -23,6 +23,13 @@ export default createStyles(({ token, css }) => ({
     fontWeight: 600,
     lineHeight: 1
   }),
+  code403: css({
+    display: 'inline-block',
+    color: token.colorWarning,
+    fontSize: 64,
+    fontWeight: 600,
+    lineHeight: 1
+  }),
   errorIcon: css({
     color: token.colorError,
     fontSize: token.fontSizeHeading1

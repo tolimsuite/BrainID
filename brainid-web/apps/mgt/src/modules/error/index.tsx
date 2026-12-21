@@ -33,6 +33,18 @@ export const NotFoundPage = (): ReactElement => {
   );
 };
 
+export const ForbiddenPage = (): ReactElement => {
+  const t = useTranslation();
+
+  return (
+    <ErrorCard
+      status="403"
+      title={t('error.forbiddenTitle')}
+      description={t('error.forbiddenDescription')}
+    />
+  );
+};
+
 export const GeneralErrorPage = (): ReactElement => {
   const t = useTranslation();
 
