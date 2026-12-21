@@ -11,7 +11,6 @@ import static cn.tolim.brainid.communal.constant.ProtocolConstants.CasEndpointCo
 import static org.springframework.security.config.http.SessionCreationPolicy.NEVER;
 
 import cn.tolim.brainid.communal.repository.setting.SettingRepository;
-import cn.tolim.brainid.communal.repository.app.AppCasConfigRepository;
 import cn.tolim.brainid.protocol.cas.CasOpenApiCustomizer;
 import cn.tolim.brainid.protocol.cas.CasServiceRegistry;
 import cn.tolim.brainid.protocol.cas.CasProxyCallback;
@@ -109,13 +108,9 @@ public class CasProtocolSecurityConfiguration extends AbstractSecurityConfigurat
   }
 
   @Bean
-  public CasServiceRegistry casServiceRegistry(AppCasConfigRepository appCasConfigRepository) {
+  public CasServiceRegistry casServiceRegistry(CasServiceUrlCache casServiceUrlCache) {
     return serviceUrl ->
-        serviceUrl != null
-            && appCasConfigRepository.findAll().stream()
-                .filter(config -> config.getServiceUrls() != null)
-                .flatMap(config -> config.getServiceUrls().stream())
-                .anyMatch(serviceUrl::equals);
+        serviceUrl != null && casServiceUrlCache.allowedServiceUrls().contains(serviceUrl);
   }
 
   @Bean
