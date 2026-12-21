@@ -38,14 +38,14 @@
 
 BrainID is an enterprise identity and access management platform.
 
-It combines an OpenID Connect provider and login service, an end-user portal, an administration
+It combines an OpenID Connect provider and login service, a user center (UC), an administration
 console, and a machine-facing Open API. Business applications integrate through OIDC, JWT,
 CAS, SAML, and form-based protocols, while administrators manage users, organizations, user groups,
 applications, identity sources, sessions, and audit records in one console.
 
 ## Capabilities
 
-- **Single sign-on.** One auth-service session plus OIDC redirects gives portal, console, and
+- **Single sign-on.** One auth-service session plus OIDC redirects gives the UC, console, and
   business applications a shared login. Logout propagates through RP-initiated and back-channel
   logout.
 - **Every login channel.** Password, email/SMS OTP, DingTalk, Feishu, and identity binding are
@@ -75,7 +75,7 @@ supervisord.
 | Path | Purpose |
 | --- | --- |
 | `brainid-auth/` | Login service and OIDC provider, including the login SPA |
-| `brainid-portal/` | End-user portal; OIDC client; Form and JWT protocol endpoints |
+| `brainid-portal/` | User Center (UC); OIDC client; Form and JWT protocol endpoints |
 | `brainid-mgt/` | Administration console; OIDC client |
 | `brainid-open-api/` | Open API for business systems |
 | `brainid-core/`, `brainid-communal/`, `brainid-support/`, `brainid-audit/` | Shared platform libraries |
@@ -157,7 +157,7 @@ required at runtime and is checked by each application's readiness probe.
 
 | Service | Address |
 | --- | --- |
-| Portal | `http://portal.localhost:8080` |
+| UC | `http://portal.localhost:8080` |
 | Console | `http://mgt.localhost:8080` |
 | Auth | `http://sso.localhost:8080` |
 | Open API | `http://openapi.localhost:8080` |
@@ -297,7 +297,7 @@ npx playwright install chromium
 npm run test:e2e
 ```
 
-It expects the auth service on `http://localhost:1990`, the portal on `http://localhost:1989`,
+It expects the auth service on `http://localhost:1990`, the UC on `http://localhost:1989`,
 and the console on `http://localhost:1898`. Override with `BRAINID_E2E_AUTH_URL`,
 `BRAINID_E2E_PORTAL_URL`, and `BRAINID_E2E_MGT_URL`, and set
 `BRAINID_E2E_ADMIN_PASSWORD` and `BRAINID_E2E_TARGET_PASSWORD` for the forced password reset.

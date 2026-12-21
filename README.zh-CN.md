@@ -38,13 +38,13 @@
 
 BrainID 是一个企业身份与访问管理平台。
 
-它将 OpenID Connect 提供方与登录服务、用户门户、管理控制台、面向业务系统的 Open API
+它将 OpenID Connect 提供方与登录服务、用户中心（UC）、管理控制台、面向业务系统的 Open API
 组合在一起。业务应用通过 OIDC、JWT、表单、CAS 或 SAML 协议接入；管理员在同一个控制台里管理用户、组织、
 用户组、应用、身份源、会话与审计记录。
 
 ## 核心能力
 
-- **单点登录。** auth 服务的统一会话加 OIDC 重定向，让门户、管理端与业务应用共享登录态；
+- **单点登录。** auth 服务的统一会话加 OIDC 重定向，让用户中心、管理端与业务应用共享登录态；
   登出通过 RP-initiated 与 back-channel logout 传播。
 - **完整的登录链路。** 密码、邮箱 / 短信 OTP、钉钉、飞书与身份绑定使用同一条登录链和同一套
   风控策略。
@@ -68,7 +68,7 @@ Elasticsearch 索引审计事件。部署镜像由 supervisord 托管四个 boot
 | 路径 | 用途 |
 | --- | --- |
 | `brainid-auth/` | 登录服务与 OIDC Provider，包含登录 SPA |
-| `brainid-portal/` | 用户门户；OIDC Client；Form 与 JWT 协议端点 |
+| `brainid-portal/` | 用户中心（UC）；OIDC Client；Form 与 JWT 协议端点 |
 | `brainid-mgt/` | 管理控制台；OIDC Client |
 | `brainid-open-api/` | 面向业务系统的 Open API |
 | `brainid-core/`、`brainid-communal/`、`brainid-support/`、`brainid-audit/` | 平台共享库 |
@@ -128,7 +128,7 @@ HTTPS；上游代理使用默认 `443` 端口发布 HTTPS 时，把它设为 `44
 
 | 服务 | 地址 |
 | --- | --- |
-| 用户门户 | `http://portal.localhost:8080` |
+| 用户中心（UC） | `http://portal.localhost:8080` |
 | 管理控制台 | `http://mgt.localhost:8080` |
 | 认证服务 | `http://sso.localhost:8080` |
 | Open API | `http://openapi.localhost:8080` |
@@ -256,7 +256,7 @@ npx playwright install chromium
 npm run test:e2e
 ```
 
-它默认连接 `http://localhost:1990` 的认证服务、`http://localhost:1989` 的门户与
+它默认连接 `http://localhost:1990` 的认证服务、`http://localhost:1989` 的用户中心与
 `http://localhost:1898` 的管理端；可用 `BRAINID_E2E_AUTH_URL`、`BRAINID_E2E_PORTAL_URL`、
 `BRAINID_E2E_MGT_URL` 覆盖，并通过 `BRAINID_E2E_ADMIN_PASSWORD` 与
 `BRAINID_E2E_TARGET_PASSWORD` 指定强制改密前后的管理员密码。
