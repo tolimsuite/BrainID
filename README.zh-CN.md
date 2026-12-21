@@ -54,24 +54,9 @@ BrainID 是一个企业身份与访问管理平台。
 
 ## 架构
 
-```text
-浏览器
-   │
-   ▼
-┌───────────────┐  ┌───────────────┐  ┌───────────────┐
-│ auth SPA 1990 │  │portal SPA 1989│  │ mgt SPA  1898 │
-└───────┬───────┘  └───────┬───────┘  └───────┬───────┘
-        ▼                  ▼                  ▼
-┌───────────────┐  ┌───────────────┐  ┌───────────────┐  ┌────────────────┐
-│ brainid-auth  │  │brainid-portal │  │  brainid-mgt  │  │ brainid-open-api│
-│ OIDC Provider │  │  OIDC Client  │  │  OIDC Client  │  │ access tokens   │
-└───────┬───────┘  └───────┬───────┘  └───────┬───────┘  └───────┬────────┘
-        └──────────────────┴──────────────────┴──────────────────┘
-                                   │
-                     ┌─────────────┼─────────────┐
-                     ▼             ▼             ▼
-               PostgreSQL        Redis      Elasticsearch
-```
+<p align="center">
+  <img src="assets/brainid-architecture.zh-CN.svg" alt="BrainID 系统架构" width="100%">
+</p>
 
 四个应用是独立的 Spring Boot 部署单元；它们在共享的父域 Cookie `__Secure-Session-Cookie-44wiygwj`
 中各自保存会话 ID 槽位（默认 host-only，设置 `BRAINID_SESSION_COOKIE_DOMAIN` 后为 `.slainc.cn`），
