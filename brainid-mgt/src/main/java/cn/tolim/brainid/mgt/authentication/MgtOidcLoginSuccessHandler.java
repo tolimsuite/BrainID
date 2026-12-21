@@ -34,6 +34,7 @@ import org.springframework.security.web.authentication.AuthenticationSuccessHand
 import org.springframework.security.web.context.HttpSessionSecurityContextRepository;
 import org.springframework.security.web.context.SecurityContextRepository;
 import org.springframework.util.StringUtils;
+import org.springframework.web.util.UriComponentsBuilder;
 
 public class MgtOidcLoginSuccessHandler implements AuthenticationSuccessHandler {
 
@@ -44,18 +45,14 @@ public class MgtOidcLoginSuccessHandler implements AuthenticationSuccessHandler 
     OidcUser oidcUser = (OidcUser) authentication.getPrincipal();
     UserDetails principal = administratorService.getUserDetails(oidcUser.getSubject());
     if (principal == null || !UserType.ADMIN.equals(principal.getUserType())) {
-      response.sendError(
-          HttpStatus.FORBIDDEN.value(),
-          Messages.get("error.mgt.userdetails.invalid_username_or_password"));
+      redirectToForbidden(request, response, oidcUser);
       return;
     }
     if (!principal.isEnabled()
         || !principal.isAccountNonLocked()
         || !principal.isAccountNonExpired()
         || !principal.isCredentialsNonExpired()) {
-      response.sendError(
-          HttpStatus.FORBIDDEN.value(),
-          Messages.get("error.mgt.userdetails.invalid_username_or_password"));
+      redirectToForbidden(request, response, oidcUser);
       return;
     }
     clearAuthenticationException(request);
@@ -87,6 +84,34 @@ public class MgtOidcLoginSuccessHandler implements AuthenticationSuccessHandler 
                 .name(principal.getUsername())
                 .build()));
     response.sendRedirect("/");
+  }
+
+  private void redirectToForbidden(
+      HttpServletRequest request, HttpServletResponse response, OidcUser oidcUser)
+      throws IOException {
+    OidcIdToken idToken = oidcUser.getIdToken();
+    HttpSession session = request.getSession(false);
+    if (session != null) {
+      session.invalidate();
+    }
+    SecurityContextHolder.clearContext();
+    if (idToken == null
+        || !StringUtils.hasText(authBaseUrl)
+        || !StringUtils.hasText(forbiddenRedirectUri)) {
+      response.sendError(
+          HttpStatus.FORBIDDEN.value(),
+          Messages.get("error.mgt.userdetails.invalid_username_or_password"));
+      return;
+    }
+    response.sendRedirect(
+        UriComponentsBuilder.fromUriString(
+                org.apache.commons.lang3.StringUtils.removeEnd(authBaseUrl, "/") + "/connect/logout")
+            .queryParam("id_token_hint", idToken.getTokenValue())
+            .queryParam("client_id", "mgt")
+            .queryParam("post_logout_redirect_uri", forbiddenRedirectUri)
+            .build()
+            .encode()
+            .toUriString());
   }
 
   private void clearAuthenticationException(HttpServletRequest request) {
@@ -129,16 +154,24 @@ public class MgtOidcLoginSuccessHandler implements AuthenticationSuccessHandler 
 
   private final OidcSessionRegistry oidcSessionRegistry;
 
+  private final String authBaseUrl;
+
+  private final String forbiddenRedirectUri;
+
   public MgtOidcLoginSuccessHandler(
       AdministratorService administratorService,
       UserRepository userRepository,
       AuditEventPublish auditEventPublish,
       WebAuthenticationDetailsSource authenticationDetailsSource,
-      OidcSessionRegistry oidcSessionRegistry) {
+      OidcSessionRegistry oidcSessionRegistry,
+      String authBaseUrl,
+      String forbiddenRedirectUri) {
     this.administratorService = administratorService;
     this.userRepository = userRepository;
     this.auditEventPublish = auditEventPublish;
     this.authenticationDetailsSource = authenticationDetailsSource;
     this.oidcSessionRegistry = oidcSessionRegistry;
+    this.authBaseUrl = authBaseUrl;
+    this.forbiddenRedirectUri = forbiddenRedirectUri;
   }
 }

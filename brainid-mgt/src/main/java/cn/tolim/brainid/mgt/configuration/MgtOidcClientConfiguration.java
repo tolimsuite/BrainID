@@ -116,13 +116,16 @@ public class MgtOidcClientConfiguration {
       UserRepository userRepository,
       AuditEventPublish auditEventPublish,
       WebAuthenticationDetailsSource authenticationDetailsSource,
-      OidcSessionRegistry oidcSessionRegistry) {
+      OidcSessionRegistry oidcSessionRegistry,
+      SupportProperties supportProperties) {
     return new MgtOidcLoginSuccessHandler(
         administratorService,
         userRepository,
         auditEventPublish,
         authenticationDetailsSource,
-        oidcSessionRegistry);
+        oidcSessionRegistry,
+        resolveAuthBaseUrl(supportProperties),
+        StringUtils.removeEnd(resolveClientBaseUrl(supportProperties), "/") + "/403");
   }
 
   @Bean

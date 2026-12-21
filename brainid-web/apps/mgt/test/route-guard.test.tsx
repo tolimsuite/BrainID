@@ -126,6 +126,24 @@ describe('RouteGuard', () => {
     expect(screen.queryByText('protected page')).toBeNull();
   });
 
+  it('allows the forbidden page to render without a session', () => {
+    mocks.pathname = '/403';
+    mocks.useAuth.mockReturnValue({
+      currentUser: undefined,
+      isAuthenticated: false,
+      loading: false,
+      login: vi.fn(),
+      logout: vi.fn(),
+      refresh: vi.fn(),
+      sessionError: undefined
+    });
+
+    render(guardElement());
+
+    expect(screen.getByText('protected page')).toBeDefined();
+    expect(mocks.fetchSessionStatus).not.toHaveBeenCalled();
+  });
+
   it('allows the reset password page to render', async () => {
     mocks.pathname = '/reset-password';
     mocks.fetchSessionStatus.mockResolvedValue({ status: 'require_reset_password' });

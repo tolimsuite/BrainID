@@ -42,6 +42,7 @@ import org.springframework.mock.web.MockHttpSession;
 import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
 import org.springframework.security.core.authority.AuthorityUtils;
 import org.springframework.security.core.context.SecurityContextHolder;
+import org.springframework.security.oauth2.core.oidc.OidcIdToken;
 import org.springframework.security.oauth2.core.oidc.user.OidcUser;
 import org.springframework.security.web.context.HttpSessionSecurityContextRepository;
 
@@ -157,6 +158,43 @@ class PortalOidcLoginSuccessHandlerTest {
   }
 
   @Test
+  void redirectsDeniedLoginThroughLogoutToForbiddenPage() throws Exception {
+    UserService userService = mock(UserService.class);
+    when(userService.getUserDetails("user-id")).thenReturn(null);
+    PortalOidcLoginSuccessHandler handler =
+        new PortalOidcLoginSuccessHandler(
+            userService,
+            mock(UserRepository.class),
+            mock(AuditEventPublish.class),
+            mock(WebAuthenticationDetailsSource.class),
+            mock(RedisOidcSessionRegistry.class),
+            "https://sso.example.com",
+            "https://portal.example.com/403");
+    OidcUser oidcUser = mock(OidcUser.class);
+    when(oidcUser.getSubject()).thenReturn("user-id");
+    OidcIdToken idToken = mock(OidcIdToken.class);
+    when(idToken.getTokenValue()).thenReturn("id-token");
+    when(oidcUser.getIdToken()).thenReturn(idToken);
+    MockHttpServletRequest request = new MockHttpServletRequest();
+    MockHttpSession session = (MockHttpSession) request.getSession();
+    MockHttpServletResponse response = new MockHttpServletResponse();
+
+    handler.onAuthenticationSuccess(
+        request,
+        response,
+        UsernamePasswordAuthenticationToken.authenticated(oidcUser, null, List.of()));
+
+    assertThat(response.getStatus()).isEqualTo(302);
+    assertThat(response.getRedirectedUrl())
+        .startsWith("https://sso.example.com/connect/logout?")
+        .contains("id_token_hint=id-token")
+        .contains("client_id=portal")
+        .contains("post_logout_redirect_uri=https://portal.example.com/403");
+    assertThat(session.isInvalid()).isTrue();
+    assertThat(SecurityContextHolder.getContext().getAuthentication()).isNull();
+  }
+
+  @Test
   void rekeysTheOidcSessionMappingAfterSessionIdChanges() throws Exception {
     RedisOidcSessionRegistry oidcSessionRegistry = mock(RedisOidcSessionRegistry.class);
     PortalOidcLoginSuccessHandler handler = handler(oidcSessionRegistry);
@@ -210,7 +248,9 @@ class PortalOidcLoginSuccessHandlerTest {
         mock(UserRepository.class),
         mock(AuditEventPublish.class),
         detailsSource,
-        oidcSessionRegistry);
+        oidcSessionRegistry,
+        "https://sso.example.com",
+        "https://portal.example.com/403");
   }
 
   private UsernamePasswordAuthenticationToken authentication(String subject) {

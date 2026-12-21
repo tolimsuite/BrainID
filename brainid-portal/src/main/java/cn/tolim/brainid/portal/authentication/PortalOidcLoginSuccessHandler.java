@@ -49,18 +49,14 @@ public class PortalOidcLoginSuccessHandler implements AuthenticationSuccessHandl
     OidcUser oidcUser = (OidcUser) authentication.getPrincipal();
     UserDetails principal = userService.getUserDetails(oidcUser.getSubject());
     if (principal == null) {
-      response.sendError(
-          HttpStatus.FORBIDDEN.value(),
-          Messages.get("error.portal.userdetail.invalid_credentials"));
+      redirectToForbidden(request, response, oidcUser);
       return;
     }
     if (!principal.isEnabled()
         || !principal.isAccountNonLocked()
         || !principal.isAccountNonExpired()
         || !principal.isCredentialsNonExpired()) {
-      response.sendError(
-          HttpStatus.FORBIDDEN.value(),
-          Messages.get("error.portal.userdetail.invalid_credentials"));
+      redirectToForbidden(request, response, oidcUser);
       return;
     }
     clearAuthenticationException(request);
@@ -149,6 +145,34 @@ public class PortalOidcLoginSuccessHandler implements AuthenticationSuccessHandl
     response.getWriter().write(html.toString());
   }
 
+  private void redirectToForbidden(
+      HttpServletRequest request, HttpServletResponse response, OidcUser oidcUser)
+      throws IOException {
+    OidcIdToken idToken = oidcUser.getIdToken();
+    HttpSession session = request.getSession(false);
+    if (session != null) {
+      session.invalidate();
+    }
+    SecurityContextHolder.clearContext();
+    if (idToken == null
+        || !StringUtils.hasText(authBaseUrl)
+        || !StringUtils.hasText(forbiddenRedirectUri)) {
+      response.sendError(
+          HttpStatus.FORBIDDEN.value(),
+          Messages.get("error.portal.userdetail.invalid_credentials"));
+      return;
+    }
+    response.sendRedirect(
+        UriComponentsBuilder.fromUriString(
+                org.apache.commons.lang3.StringUtils.removeEnd(authBaseUrl, "/") + "/connect/logout")
+            .queryParam("id_token_hint", idToken.getTokenValue())
+            .queryParam("client_id", "portal")
+            .queryParam("post_logout_redirect_uri", forbiddenRedirectUri)
+            .build()
+            .encode()
+            .toUriString());
+  }
+
   private void clearAuthenticationException(HttpServletRequest request) {
     HttpSession session = request.getSession(false);
     if (session != null) {
@@ -189,16 +213,24 @@ public class PortalOidcLoginSuccessHandler implements AuthenticationSuccessHandl
 
   private final OidcSessionRegistry oidcSessionRegistry;
 
+  private final String authBaseUrl;
+
+  private final String forbiddenRedirectUri;
+
   public PortalOidcLoginSuccessHandler(
       UserService userService,
       UserRepository userRepository,
       AuditEventPublish auditEventPublish,
       WebAuthenticationDetailsSource authenticationDetailsSource,
-      OidcSessionRegistry oidcSessionRegistry) {
+      OidcSessionRegistry oidcSessionRegistry,
+      String authBaseUrl,
+      String forbiddenRedirectUri) {
     this.userService = userService;
     this.userRepository = userRepository;
     this.auditEventPublish = auditEventPublish;
     this.authenticationDetailsSource = authenticationDetailsSource;
     this.oidcSessionRegistry = oidcSessionRegistry;
+    this.authBaseUrl = authBaseUrl;
+    this.forbiddenRedirectUri = forbiddenRedirectUri;
   }
 }
