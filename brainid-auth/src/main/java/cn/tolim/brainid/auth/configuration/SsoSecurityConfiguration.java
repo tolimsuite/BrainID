@@ -55,6 +55,7 @@ import cn.tolim.brainid.support.security.authentication.WebAuthenticationDetails
 import cn.tolim.brainid.support.security.web.ClientIpResolver;
 import cn.tolim.brainid.support.web.useragent.UserAgentParser;
 import org.jspecify.annotations.NonNull;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.boot.cache.autoconfigure.CacheProperties;
 import org.springframework.data.redis.core.StringRedisTemplate;
 import org.springframework.beans.factory.BeanClassLoaderAware;
@@ -75,6 +76,7 @@ import org.springframework.security.core.userdetails.UserDetailsService;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.security.jackson.SecurityJacksonModules;
 import org.springframework.security.web.SecurityFilterChain;
+import org.springframework.security.web.authentication.RememberMeServices;
 import org.springframework.security.web.authentication.AuthenticationFailureHandler;
 import org.springframework.security.web.authentication.UsernamePasswordAuthenticationFilter;
 import org.springframework.security.web.servlet.util.matcher.PathPatternRequestMatcher;
@@ -85,6 +87,9 @@ import tools.jackson.databind.jsontype.BasicPolymorphicTypeValidator;
 @Configuration(proxyBeanMethods = false)
 public class SsoSecurityConfiguration extends AbstractSecurityConfiguration
     implements BeanClassLoaderAware {
+
+  @Value("${server.servlet.session.cookie.domain:}")
+  private String sessionCookieDomain;
 
   private final AuthenticationFailureHandler failureHandler =
       new SsoAuthenticationFailureHandler();
@@ -113,14 +118,15 @@ public class SsoSecurityConfiguration extends AbstractSecurityConfiguration
     WebAuthenticationDetailsSource authenticationDetailsSource =
         getAuthenticationDetailsSource(httpSecurity);
     SsoAuthenticationSuccessHandler successHandler =
-        new SsoAuthenticationSuccessHandler(userRepository, auditEventPublish);
+        new SsoAuthenticationSuccessHandler(
+            userRepository, auditEventPublish, this.sessionCookieDomain);
     httpSecurity
         .securityMatcher(API_PATH + "/**")
         .authorizeHttpRequests(withHttpAuthorizeRequests())
         .securityContext(securityContext())
         .requestCache(withRequestCacheConfigurer())
         .exceptionHandling(withExceptionConfigurerDefaults())
-        .rememberMe(withRememberMeConfigurerDefaults())
+        .rememberMe(configurer -> configurer.rememberMeServices(rememberMeServices))
         .csrf(withCsrfConfigurerDefaults())
         .headers(withHeadersConfigurerDefaults())
         .cors(withCorsConfigurerDefaults())
@@ -322,6 +328,8 @@ public class SsoSecurityConfiguration extends AbstractSecurityConfiguration
 
   private final ClientIpResolver clientIpResolver;
 
+  private final RememberMeServices rememberMeServices;
+
   public SsoSecurityConfiguration(
       UserAgentParser userAgentParser,
       UserRepository userRepository,
@@ -335,7 +343,8 @@ public class SsoSecurityConfiguration extends AbstractSecurityConfiguration
       StringRedisTemplate redisTemplate,
       CacheProperties cacheProperties,
       SupportProperties supportProperties,
-      ClientIpResolver clientIpResolver) {
+      ClientIpResolver clientIpResolver,
+      RememberMeServices rememberMeServices) {
     super(userAgentParser, settingRepository);
     this.userRepository = userRepository;
     this.userDetailsService = userDetailsService;
@@ -348,5 +357,6 @@ public class SsoSecurityConfiguration extends AbstractSecurityConfiguration
     this.cacheProperties = cacheProperties;
     this.supportProperties = supportProperties;
     this.clientIpResolver = clientIpResolver;
+    this.rememberMeServices = rememberMeServices;
   }
 }
