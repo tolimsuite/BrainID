@@ -6,6 +6,14 @@ All notable changes to BrainID are documented here.
 
 No changes yet.
 
+## [0.1.7-ga] - 2026-12-21
+
+### Bug Fixes
+
+- Fix an intermittent logout race: `AuthProvider` no longer clears the current user before the browser
+  navigates to the SSO logout URL, so route guards cannot start a new OIDC authorization request and
+  sign the user back in.
+
 ## [0.1.6-ga] - 2026-12-21
 
 ### Bug Fixes
