@@ -23,9 +23,11 @@ import static org.springframework.http.HttpMethod.PUT;
 
 import cn.tolim.brainid.audit.event.AuditEventPublish;
 import cn.tolim.brainid.auth.authentication.AuthenticationRateLimitFilter;
+import cn.tolim.brainid.auth.authentication.AuthenticationPolicyEvaluator;
 import cn.tolim.brainid.auth.authentication.SsoAuthenticationFailureEventListener;
-import cn.tolim.brainid.auth.authentication.SsoAuthenticationFailureHandler;
 import cn.tolim.brainid.auth.authentication.SsoAuthenticationSuccessHandler;
+import cn.tolim.brainid.auth.mfa.MfaChallengeService;
+import cn.tolim.brainid.auth.authentication.SsoAuthenticationFailureHandler;
 import cn.tolim.brainid.auth.authentication.SsoLogoutSuccessEventListener;
 import cn.tolim.brainid.auth.configuration.security.AbstractSecurityConfiguration;
 import cn.tolim.brainid.auth.configuration.security.SsoSessionJacksonModule;
@@ -95,6 +97,20 @@ public class SsoSecurityConfiguration extends AbstractSecurityConfiguration
       new SsoAuthenticationFailureHandler();
 
   @Bean
+  public SsoAuthenticationSuccessHandler authenticationSuccessHandler(
+      AuthenticationPolicyEvaluator authenticationPolicyEvaluator,
+      MfaChallengeService mfaChallengeService,
+      RememberMeServices rememberMeServices) {
+    return new SsoAuthenticationSuccessHandler(
+        userRepository,
+        auditEventPublish,
+        this.sessionCookieDomain,
+        authenticationPolicyEvaluator,
+        mfaChallengeService,
+        rememberMeServices);
+  }
+
+  @Bean
   public WebSecurityCustomizer webSecurityCustomizer() {
     return web ->
         web.ignoring()
@@ -114,12 +130,10 @@ public class SsoSecurityConfiguration extends AbstractSecurityConfiguration
   @RefreshScope
   @Bean(name = DEFAULT_SECURITY_FILTER_CHAIN)
   @DependsOn({OIDC_PROTOCOL_SECURITY_FILTER_CHAIN})
-  public SecurityFilterChain securityFilterChain(HttpSecurity httpSecurity) throws Exception {
+  public SecurityFilterChain securityFilterChain(
+      HttpSecurity httpSecurity, SsoAuthenticationSuccessHandler successHandler) throws Exception {
     WebAuthenticationDetailsSource authenticationDetailsSource =
         getAuthenticationDetailsSource(httpSecurity);
-    SsoAuthenticationSuccessHandler successHandler =
-        new SsoAuthenticationSuccessHandler(
-            userRepository, auditEventPublish, this.sessionCookieDomain);
     httpSecurity
         .securityMatcher(API_PATH + "/**")
         .authorizeHttpRequests(withHttpAuthorizeRequests())
