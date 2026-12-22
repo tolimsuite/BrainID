@@ -23,6 +23,8 @@ public enum SmsType implements BaseEnum {
 
   LOGIN("login", MessageCategory.CODE),
 
+  MFA("mfa", MessageCategory.CODE),
+
   WELCOME_SMS("welcome_sms", MessageCategory.NOTICE),
 
   PASSWORD_SOON_EXPIRED_REMIND("password_soon_expired_remind", MessageCategory.NOTICE);

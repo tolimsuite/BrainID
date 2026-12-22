@@ -21,6 +21,8 @@ public enum MailType implements BaseEnum {
 
   LOGIN("login", "login-content"),
 
+  MFA("mfa", "mfa-content"),
+
   PASSWORD_SOON_EXPIRED_REMIND(
       "password_soon_expired_remind", "password-soon-expired-content"),
 
