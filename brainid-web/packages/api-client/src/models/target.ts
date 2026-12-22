@@ -41,6 +41,7 @@ export const TargetTypeEnum = {
     Role: 'role',
     Administrator: 'administrator',
     PasswordPolicy: 'password_policy',
+    AuthenticationPolicy: 'authentication_policy',
     MailTemplate: 'mail_template',
     IdentityProvider: 'identity_provider',
     Mgt: 'mgt',
