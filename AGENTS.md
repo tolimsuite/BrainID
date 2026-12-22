@@ -22,6 +22,14 @@ These instructions apply to the entire repository.
 - `brainid-auth` is the single sign-on service and OpenID Connect provider. It owns the login
   chain (password, email/SMS OTP, DingTalk/Feishu, identity binding), the login SPA
   (`brainid-web/apps/auth`), and the Authorization Server endpoints.
+
+- Interactive sign-in passes through mgt-managed authentication policies after primary
+  authentication. Enabled policies are evaluated by ascending priority and the first match decides
+  allow/deny; an allow policy can also require an MFA challenge. Policies support user, user group
+  and organization scopes with exclusions, a UTC time range, and province-level sign-in regions.
+  Unmatched sign-in is allowed. MFA methods are configured in mgt: SMS code, email code and OTP
+  codes (SHA-256 TOTP) are integrated; face and fingerprint settings are shown as not integrated.
+  Policies apply to new interactive logins, not retroactively to existing sessions or other grants.
 - `brainid-uc` and `brainid-mgt` are OIDC clients of the auth service and keep local
   sessions; they never authenticate passwords directly. The UC reads its client secret from
   `BRAINID_AUTH_UC_CLIENT_SECRET` and the console from `BRAINID_AUTH_MGT_CLIENT_SECRET`;
@@ -152,7 +160,8 @@ These instructions apply to the entire repository.
   a ProLayout side menu derived from the `name`/`icon` metadata in `config/routes.tsx`, and
   reuses the UC auth-state pattern (`AuthProvider`, route guard, 401 handling). Menu routes
   live in `config/routes.tsx`; the menu covers the dashboard, account (users, user groups,
-  identity sources), apps (list, groups, create), audit, authentication providers, security
+  identity sources), apps (list, groups, create), audit, authentication providers, MFA,
+  authentication policies, security
   (administrators, password policy, settings), session monitoring, and settings (geoip, message,
   storage). Each new module adds its menu branch to this file when it lands.
 - Frontend apps use React 19 with Umi Max 4 (client-side SPA), Ant Design 6, and Pro

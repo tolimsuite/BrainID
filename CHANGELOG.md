@@ -4,8 +4,27 @@ All notable changes to BrainID are documented here.
 
 ## [Unreleased]
 
+### New Features
+
+- Add multi-factor authentication (MFA): under Authentication → MFA, administrators can enable
+  SMS code, email code and OTP (SHA-256 TOTP, with first-use enrollment). When an authentication
+  policy requires a second factor, the sign-in flow opens an MFA challenge where users choose an
+  available method. Face recognition and fingerprint are shown as not integrated. Challenges
+  expire after five minutes and become invalid after too many failed attempts, requiring a fresh
+  sign-in.
+- Add sign-in authentication policies under Security → General Security → Authentication Policy.
+  Policies can target users, user groups or organizations (including sub-organizations), exclude
+  users, and filter by time range and province-level sign-in region; the effect is allow or deny,
+  optionally requiring MFA. Enabled policies are evaluated by priority and the first match wins;
+  unmatched sign-ins are allowed by default, and policies apply only to new interactive sign-ins.
+
 ### Chores
 
+- Add the `1.5.0` Liquibase changelog for authentication policies, their subjects and regions,
+  and user MFA credentials.
+- Add the MFA challenge and management APIs and authentication-policy APIs, sync the OpenAPI
+  contract and TypeScript client, add MFA mail/SMS templates and localized messages, and add
+  regression tests.
 - Migrate the `brainid-web` frontend workspaces, lockfile, version sync, CI, and container build
   to Bun; Umi, Vitest, and Playwright still run on Node.js.
 
