@@ -49,23 +49,32 @@ jobs:
         uses: actions/setup-node@v7
         with:
           node-version: '24'
-          cache: npm
-          cache-dependency-path: brainid-web/package-lock.json
+      - name: Install Bun 1.5.0
+        uses: oven-sh/setup-bun@v2
+        with:
+          bun-version: '1.5.0'
+      - name: Cache Bun downloads
+        uses: actions/cache@v5
+        with:
+          path: ~/.bun/install/cache
+          key: bun-${{ runner.os }}-${{ hashFiles('brainid-web/bun.lock') }}
+          restore-keys: |
+            bun-${{ runner.os }}-
       - name: Install dependencies
-        run: npm ci
+        run: bun install --frozen-lockfile
       - name: Verify the generated API client matches the OpenAPI contract
         run: |
-          npm run openapi:generate
+          bun run openapi:generate
           git diff --exit-code -- packages/api-client
           test -z "$(git status --porcelain -- packages/api-client)"
       - name: Verify the project version is synchronized
-        run: npm run version:check
+        run: bun run version:check
       - name: Build the API client
-        run: npm run build:api-client
+        run: bun run build:api-client
       - name: Typecheck every workspace
-        run: npm run typecheck
+        run: bun run typecheck
       - name: Run unit tests
-        run: npm test
+        run: bun run test
 
   security:
     name: Security scans
@@ -166,17 +175,26 @@ jobs:
         uses: actions/setup-node@v7
         with:
           node-version: '24'
-          cache: npm
-          cache-dependency-path: brainid-web/package-lock.json
+      - name: Install Bun 1.5.0
+        uses: oven-sh/setup-bun@v2
+        with:
+          bun-version: '1.5.0'
+      - name: Cache Bun downloads
+        uses: actions/cache@v5
+        with:
+          path: ~/.bun/install/cache
+          key: bun-${{ runner.os }}-${{ hashFiles('brainid-web/bun.lock') }}
+          restore-keys: |
+            bun-${{ runner.os }}-
       - name: Resolve the project version
         run: echo "VERSION=$(sed -e 's/^[[:space:]]*//' -e 's/[[:space:]]*$//' VERSIONS | head -n 1)" >> "$GITHUB_ENV"
       - name: Build web apps
         working-directory: brainid-web
         run: |
-          npm ci
-          npm run build -w @brainid/uc
-          npm run build -w @brainid/mgt
-          npm run build -w @brainid/auth
+          bun install --frozen-lockfile
+          bun run --filter @brainid/uc build
+          bun run --filter @brainid/mgt build
+          bun run --filter @brainid/auth build
       - name: Package the web apps into the server jars
         run: |
           mkdir -p brainid-uc/src/main/resources/fe brainid-mgt/src/main/resources/fe brainid-auth/src/main/resources/fe
@@ -209,8 +227,8 @@ jobs:
       - name: Run the Playwright smoke suite
         working-directory: brainid-web
         run: |
-          npx playwright install --with-deps chromium
-          npm run test:e2e
+          bunx playwright install --with-deps chromium
+          bun run test:e2e
       - name: Upload reports when a step fails
         if: failure()
         uses: actions/upload-artifact@v7

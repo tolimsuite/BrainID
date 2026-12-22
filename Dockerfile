@@ -1,12 +1,15 @@
 # syntax=docker/dockerfile:1.7
 
+FROM --platform=$BUILDPLATFORM oven/bun:1.5.0-alpine AS bun
+
 FROM --platform=$BUILDPLATFORM node:25-alpine AS web
+COPY --from=bun /usr/local/bin/bun /usr/local/bin/bun
 WORKDIR /src/brainid-web
 COPY brainid-web ./
-RUN npm ci \
- && npm run build -w @brainid/uc \
- && npm run build -w @brainid/mgt \
- && npm run build -w @brainid/auth
+RUN bun install --frozen-lockfile \
+ && bun run --filter @brainid/uc build \
+ && bun run --filter @brainid/mgt build \
+ && bun run --filter @brainid/auth build
 
 FROM --platform=$BUILDPLATFORM eclipse-temurin:25-jdk-noble AS backend
 WORKDIR /src

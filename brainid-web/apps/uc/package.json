@@ -3,9 +3,9 @@
   "version": "0.1.7-ga",
   "private": true,
   "scripts": {
-    "predev": "npm --prefix ../.. run build:api-client",
+    "predev": "bun run --cwd ../.. build:api-client",
     "dev": "PORT=4200 max dev",
-    "prebuild": "npm --prefix ../.. run build:api-client",
+    "prebuild": "bun run --cwd ../.. build:api-client",
     "build": "max build",
     "postinstall": "max setup",
     "test": "vitest run --passWithNoTests",

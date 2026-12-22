@@ -4,7 +4,10 @@ All notable changes to BrainID are documented here.
 
 ## [Unreleased]
 
-No changes yet.
+### Chores
+
+- Migrate the `brainid-web` frontend workspaces, lockfile, version sync, CI, and container build
+  to Bun; Umi, Vitest, and Playwright still run on Node.js.
 
 ## [0.1.7-ga] - 2026-12-21
 

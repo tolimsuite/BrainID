@@ -120,23 +120,26 @@ These instructions apply to the entire repository.
 
 ## Web Workspace
 
-- `brainid-web` is an npm workspaces monorepo; apps live under `brainid-web/apps/`, packages
-  under `brainid-web/packages/`, and the Playwright E2E suite under `brainid-web/e2e/`. Run npm
-  commands from `brainid-web/`.
-- Web verification: `npm run typecheck`, `npm test`, and `npm run build:api-client` — none are
-  part of `./gradlew build`.
-- E2E smoke: `npm run test:e2e` (workspace `@brainid/e2e`). It expects the auth service on
+- `brainid-web` is a Bun workspaces monorepo; apps live under `brainid-web/apps/`, packages
+  under `brainid-web/packages/`, and the Playwright E2E suite under `brainid-web/e2e/`. Run Bun
+  commands from `brainid-web/` and commit `bun.lock`, not `package-lock.json`.
+- Bun manages dependencies and scripts; Node.js 24 remains required to run Umi, Vitest, and
+  Playwright. Keep the hoisted `node_modules` layout configured by `bunfig.toml`; Umi's
+  `npmClient` option does not accept `bun`, so leave `npmClient: 'npm'` in its config.
+- Web verification: run `bun install --frozen-lockfile`, `bun run typecheck`, `bun run test`,
+  and `bun run build:api-client` — none are part of `./gradlew build`.
+- E2E smoke: `bun run test:e2e` (workspace `@brainid/e2e`). It expects the auth service on
   `http://localhost:1990`, the UC on `http://localhost:1989`, and the console on
   `http://localhost:1898`; sign-in runs through the auth service's login page. Override with
   `BRAINID_E2E_AUTH_URL`, `BRAINID_E2E_MGT_URL`, and `BRAINID_E2E_UC_URL`, and install the
-  browser once with `npx playwright install chromium`. The suite signs the administrator in, completes the forced
-  password reset when the account is flagged, and then walks every page. Set
+  browser once with `bunx playwright install chromium`. The suite signs the administrator in,
+  completes the forced password reset when the account is flagged, and then walks every page. Set
   `BRAINID_E2E_ADMIN_PASSWORD` to the administrator's current password and
   `BRAINID_E2E_TARGET_PASSWORD` to the password used after a forced reset. The suite drives the
   UI only; it does not need a pre-populated database.
 - `@brainid/api-client` is generated from the committed OpenAPI contract with
   `openapi-generator-cli` (typescript-axios generator, version pinned in `openapitools.json`)
-  via `npm run openapi:generate`. The generated `src/` tree and `entry/api-client.ts` are
+  via `bun run openapi:generate`. The generated `src/` tree and `entry/api-client.ts` are
   committed; do not edit them by hand — adjust the scripts in `packages/api-client/scripts/` or
   the backend contract instead. The entry exports `apiBasePath`, derived from the contract
   paths during generation; build URLs for endpoints outside the contract (login, logout, OTP)

@@ -81,20 +81,22 @@ rootPackage.version = version;
 updateInternalDependencies(rootPackage);
 writeJson(rootPackageFile, rootPackage);
 
-const lockFile = join(webRoot, 'package-lock.json');
-const lock = readJson(lockFile);
-lock.version = version;
-if (lock.packages?.['']) {
-  lock.packages[''].version = version;
-}
+const lockFile = join(webRoot, 'bun.lock');
+const lock = Bun.JSONC.parse(readFileSync(lockFile, 'utf8'));
+const before = JSON.stringify(lock);
 for (const directory of workspaceDirectories) {
-  const entry = lock.packages?.[directory.replaceAll('\\', '/')];
+  const entry = lock.workspaces?.[directory];
   if (entry) {
     entry.version = version;
     updateInternalDependencies(entry);
   }
 }
-writeJson(lockFile, lock);
+if (JSON.stringify(lock) !== before) {
+  drift.push(relative(repositoryRoot, lockFile));
+  if (!checkOnly) {
+    writeFileSync(lockFile, `${JSON.stringify(lock, null, 2)}\n`);
+  }
+}
 
 const generatedVersionFile = join(webRoot, 'packages/site-ui/src/version.ts');
 const generatedVersion = `export const APP_VERSION = '${version}';\n`;
@@ -114,7 +116,7 @@ if (drift.length > 0) {
     for (const file of drift) {
       console.error(`- ${file}`);
     }
-    console.error('Run npm run version:sync to update the version-bearing files.');
+    console.error('Run bun run version:sync to update the version-bearing files.');
     process.exitCode = 1;
   } else {
     console.log(`Synchronized version ${version} in ${drift.length} files.`);
