@@ -9,7 +9,7 @@ import org.junit.jupiter.api.Test;
 
 class TotpServiceTest {
 
-  private static final String RFC_SECRET = "12345678901234567890123456789012";
+  private static final String RFC_SECRET = "1234567890".repeat(3) + "12";
   private static final String BASE32_SECRET =
       new Base32().encodeAsString(RFC_SECRET.getBytes(StandardCharsets.US_ASCII)).replace("=", "");
 
