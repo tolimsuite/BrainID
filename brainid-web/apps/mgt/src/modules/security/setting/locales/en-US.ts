@@ -26,6 +26,7 @@ export default {
     'After a user is locked due to consecutive login failures, the account unlocks automatically when this time elapses.',
   'pages.setting.security.basic.auto_unlock_time.addon_after': 'minutes',
   'pages.setting.security.defense_policy': 'Defense Policy',
+  'pages.setting.security.authentication_policy': 'Authentication Policy',
   'pages.setting.security.defense_policy.content_security_policy':
     'Content Security Policy',
   'pages.setting.security.defense_policy.brute_force_detection':

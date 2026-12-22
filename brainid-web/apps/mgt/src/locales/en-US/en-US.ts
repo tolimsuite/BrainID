@@ -4,6 +4,8 @@ import userGroupListLocales from '../../modules/account/user-group-list/locales/
 import identitySourceDetailLocales from '../../modules/account/identity-source-detail/locales/en-US';
 import identitySourceListLocales from '../../modules/account/identity-source-list/locales/en-US';
 import identityProviderLocales from '../../modules/authn/identity-provider/locales/en-US';
+import mfaLocales from '../../modules/authn/mfa/locales/en-US';
+import authenticationPolicyLocales from '../../modules/authn/authentication-policy/locales/en-US';
 import appListLocales from '../../modules/app/app-list/locales/en-US';
 import appDetailLocales from '../../modules/app/app-detail/locales/en-US';
 import appCreateLocales from '../../modules/app/app-create/locales/en-US';
@@ -27,6 +29,8 @@ export default {
   ...identitySourceListLocales,
   ...identitySourceDetailLocales,
   ...identityProviderLocales,
+  ...mfaLocales,
+  ...authenticationPolicyLocales,
   ...appListLocales,
   ...appDetailLocales,
   ...appCreateLocales,
@@ -90,6 +94,9 @@ export default {
   'menu.account.identity-source': 'Identity sources',
   'menu.authn': 'Authentication',
   'menu.authn.identity-provider': 'Identity providers',
+  'menu.authn.mfa': 'Multi-factor authentication',
+  'menu.authn.authentication-policy': 'Authentication policies',
+  'menu.authn.authentication-policy.config': 'Policy configuration',
   'menu.app.list.detail': 'App detail',
   'menu.app.create': 'Create application',
   'menu.app': 'Applications',

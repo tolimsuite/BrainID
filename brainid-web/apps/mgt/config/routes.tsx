@@ -4,6 +4,7 @@ import {
   HomeOutlined,
   MonitorOutlined,
   SafetyCertificateOutlined,
+  SafetyOutlined,
   SettingOutlined,
   TeamOutlined,
   VerifiedOutlined
@@ -86,6 +87,17 @@ const routes: AppRoute[] = [
             path: '/authn/identity-provider',
             name: 'menu.authn.identity-provider',
             component: '@/modules/authn/identity-provider'
+          },
+          {
+            path: '/authn/mfa',
+            name: 'menu.authn.mfa',
+            icon: <SafetyOutlined />,
+            component: '@/modules/authn/mfa'
+          },
+          {
+            path: '/authn/authentication-policy',
+            hideInMenu: true,
+            redirect: '/security/setting?tab=authentication_policy'
           }
         ]
       },

@@ -24,6 +24,7 @@ export default {
     '管理员设置自动解锁时间，用户连续登录失败被锁定后，达到对应时间，将自动解锁。',
   'pages.setting.security.basic.auto_unlock_time.addon_after': '分钟',
   'pages.setting.security.defense_policy': '防御策略',
+  'pages.setting.security.authentication_policy': '认证策略',
   'pages.setting.security.defense_policy.content_security_policy': '内容安全策略',
   'pages.setting.security.defense_policy.brute_force_detection': '暴力检测',
   'pages.setting.security.defense_policy.form.content_security_policy': '内容安全策略',

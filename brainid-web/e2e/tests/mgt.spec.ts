@@ -8,6 +8,8 @@ const pages: ReadonlyArray<{ path: string; anchor: string }> = [
   { path: '/account/user-group', anchor: '新增用户组' },
   { path: '/account/identity-source', anchor: '身份源列表' },
   { path: '/authn/identity-provider', anchor: '提供商列表' },
+  { path: '/authn/mfa', anchor: '多因素验证' },
+  { path: '/security/setting?tab=authentication_policy', anchor: '用户范围' },
   { path: '/app/list', anchor: '添加应用' },
   { path: '/app/create', anchor: '标准协议' },
   { path: '/app/group', anchor: '创建分组' },
