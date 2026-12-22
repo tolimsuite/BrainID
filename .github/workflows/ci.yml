@@ -54,7 +54,7 @@ jobs:
         with:
           bun-version: '1.5.0'
       - name: Cache Bun downloads
-        uses: actions/cache@v5
+        uses: actions/cache@v6
         with:
           path: ~/.bun/install/cache
           key: bun-${{ runner.os }}-${{ hashFiles('brainid-web/bun.lock') }}
@@ -180,7 +180,7 @@ jobs:
         with:
           bun-version: '1.5.0'
       - name: Cache Bun downloads
-        uses: actions/cache@v5
+        uses: actions/cache@v6
         with:
           path: ~/.bun/install/cache
           key: bun-${{ runner.os }}-${{ hashFiles('brainid-web/bun.lock') }}
