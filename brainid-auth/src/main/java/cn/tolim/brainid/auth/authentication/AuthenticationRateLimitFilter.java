@@ -70,11 +70,13 @@ public class AuthenticationRateLimitFilter extends OncePerRequestFilter {
       List.of(
           PathPatternRequestMatcher.pathPattern(POST, LOGIN_SMS_SEND),
           PathPatternRequestMatcher.pathPattern(POST, LOGIN_MAIL_SEND),
+          PathPatternRequestMatcher.pathPattern(POST, LOGIN_PATH + "/mfa/send"),
           PathPatternRequestMatcher.pathPattern(GET, ACCOUNT_PATH + FORGET_PASSWORD_CODE));
 
   private static final List<RequestMatcher> OTP_VERIFY =
       List.of(
           PathPatternRequestMatcher.pathPattern(POST, LOGIN_PATH + "/otp/**"),
+          PathPatternRequestMatcher.pathPattern(POST, LOGIN_PATH + "/mfa/verify"),
           PathPatternRequestMatcher.pathPattern(POST, ACCOUNT_PATH + PREPARE_FORGET_PASSWORD),
           PathPatternRequestMatcher.pathPattern(PUT, ACCOUNT_PATH + FORGET_PASSWORD));
 
