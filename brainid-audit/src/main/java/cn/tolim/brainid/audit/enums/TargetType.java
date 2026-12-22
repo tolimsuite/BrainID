@@ -37,6 +37,8 @@ public enum TargetType {
 
   PASSWORD_POLICY("password_policy", "Password policy"),
 
+  AUTHENTICATION_POLICY("authentication_policy", "Authentication policy"),
+
   MAIL_TEMPLATE("mail_template", "Mail template"),
 
   IDENTITY_PROVIDER("identity_provider", "Identity provider"),

@@ -54,4 +54,46 @@ public class AuthenticationEventType {
           "Sign out of MGT",
           MgtResource.AUTHENTICATION_RESOURCE,
           List.of(UserType.ADMIN));
+
+  public static Type SAVE_MFA_CONFIGURATION =
+      new Type(
+          "brainid:event:save_mfa_configuration",
+          "Save MFA configuration",
+          MgtResource.AUTHENTICATION_RESOURCE,
+          List.of(UserType.ADMIN));
+
+  public static Type CREATE_AUTHENTICATION_POLICY =
+      new Type(
+          "brainid:event:create_authentication_policy",
+          "Create authentication policy",
+          MgtResource.AUTHENTICATION_RESOURCE,
+          List.of(UserType.ADMIN));
+
+  public static Type UPDATE_AUTHENTICATION_POLICY =
+      new Type(
+          "brainid:event:update_authentication_policy",
+          "Update authentication policy",
+          MgtResource.AUTHENTICATION_RESOURCE,
+          List.of(UserType.ADMIN));
+
+  public static Type DELETE_AUTHENTICATION_POLICY =
+      new Type(
+          "brainid:event:delete_authentication_policy",
+          "Delete authentication policy",
+          MgtResource.AUTHENTICATION_RESOURCE,
+          List.of(UserType.ADMIN));
+
+  public static Type ENABLE_AUTHENTICATION_POLICY =
+      new Type(
+          "brainid:event:enable_authentication_policy",
+          "Enable authentication policy",
+          MgtResource.AUTHENTICATION_RESOURCE,
+          List.of(UserType.ADMIN));
+
+  public static Type DISABLE_AUTHENTICATION_POLICY =
+      new Type(
+          "brainid:event:disable_authentication_policy",
+          "Disable authentication policy",
+          MgtResource.AUTHENTICATION_RESOURCE,
+          List.of(UserType.ADMIN));
 }
