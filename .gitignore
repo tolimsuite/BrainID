@@ -42,6 +42,7 @@ deploy/certs/
 .cache/
 tmp/
 temp/
+.cw_skill/
 *.pid
 **/src/main/resources/fe/
 brainid-web/e2e/tests/.auth/
