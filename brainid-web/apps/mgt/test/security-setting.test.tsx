@@ -11,7 +11,9 @@ import zhCN from '../src/locales/zh-CN/zh-CN';
 
 const mocks = vi.hoisted(() => ({
   getBasicSettingConfig: vi.fn(),
-  getSecurityDefensePolicyConfig: vi.fn()
+  getSecurityDefensePolicyConfig: vi.fn(),
+  getPolicyList: vi.fn(),
+  getRegionOptions: vi.fn()
 }));
 
 vi.mock('../src/modules/security/setting/service', () => ({
@@ -19,6 +21,22 @@ vi.mock('../src/modules/security/setting/service', () => ({
   saveBasicSettingConfig: vi.fn(),
   getSecurityDefensePolicyConfig: mocks.getSecurityDefensePolicyConfig,
   saveSecurityDefensePolicyConfig: vi.fn()
+}));
+
+vi.mock('../src/modules/authn/authentication-policy/service', () => ({
+  getPolicyList: mocks.getPolicyList,
+  getPolicy: vi.fn(),
+  createPolicy: vi.fn(),
+  updatePolicy: vi.fn(),
+  deletePolicy: vi.fn(),
+  enablePolicy: vi.fn(),
+  disablePolicy: vi.fn(),
+  getRegionOptions: mocks.getRegionOptions,
+  searchPolicyUsers: vi.fn().mockResolvedValue([]),
+  fetchPolicyUsersByIds: vi.fn().mockResolvedValue([]),
+  fetchPolicyUserGroups: vi.fn().mockResolvedValue({ data: [], total: 0 }),
+  fetchPolicyOrgRoot: vi.fn(),
+  fetchPolicyOrgChildren: vi.fn()
 }));
 
 function createTestI18n() {
@@ -50,12 +68,15 @@ beforeEach(() => {
     autoUnlockTime: 30,
     contentSecurityPolicy: "default-src 'self'"
   });
+  mocks.getPolicyList.mockResolvedValue({ list: [], total: 0 });
+  mocks.getRegionOptions.mockResolvedValue([]);
 });
 
 afterEach(() => {
   cleanup();
   document.body.innerHTML = '';
   vi.clearAllMocks();
+  window.history.replaceState(null, '', '/');
 });
 
 describe('SecuritySettingPage', () => {
@@ -76,5 +97,29 @@ describe('SecuritySettingPage', () => {
     await waitFor(() => {
       expect(mocks.getSecurityDefensePolicyConfig).toHaveBeenCalled();
     });
+  });
+
+  it('opens the authentication policy tab directly from the tab query parameter', async () => {
+    window.history.replaceState(null, '', '/security/setting?tab=authentication_policy');
+    renderWithProviders(<Setting />);
+
+    expect(await screen.findByText('用户范围')).toBeDefined();
+    expect(screen.getByRole('tab', { name: '认证策略' }).getAttribute('aria-selected')).toBe(
+      'true'
+    );
+    expect(screen.queryByText('用户并发数')).toBeNull();
+    await waitFor(() => {
+      expect(mocks.getPolicyList).toHaveBeenCalledWith({ current: 1, pageSize: 100 });
+    });
+  });
+
+  it('shows the authentication policy tab when selected from the tab bar', async () => {
+    renderWithProviders(<Setting />);
+
+    fireEvent.click(await screen.findByRole('tab', { name: '认证策略' }));
+
+    expect(await screen.findByText('用户范围')).toBeDefined();
+    expect(window.location.search).toBe('?tab=authentication_policy');
+    expect(screen.queryByText('用户并发数')).toBeNull();
   });
 });

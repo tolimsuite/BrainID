@@ -4,6 +4,8 @@ import userGroupListLocales from '../../modules/account/user-group-list/locales/
 import identitySourceDetailLocales from '../../modules/account/identity-source-detail/locales/zh-CN';
 import identitySourceListLocales from '../../modules/account/identity-source-list/locales/zh-CN';
 import identityProviderLocales from '../../modules/authn/identity-provider/locales/zh-CN';
+import mfaLocales from '../../modules/authn/mfa/locales/zh-CN';
+import authenticationPolicyLocales from '../../modules/authn/authentication-policy/locales/zh-CN';
 import appListLocales from '../../modules/app/app-list/locales/zh-CN';
 import appDetailLocales from '../../modules/app/app-detail/locales/zh-CN';
 import appCreateLocales from '../../modules/app/app-create/locales/zh-CN';
@@ -27,6 +29,8 @@ export default {
   ...identitySourceListLocales,
   ...identitySourceDetailLocales,
   ...identityProviderLocales,
+  ...mfaLocales,
+  ...authenticationPolicyLocales,
   ...appListLocales,
   ...appDetailLocales,
   ...appCreateLocales,
@@ -90,6 +94,9 @@ export default {
   'menu.account.identity-source': '身份源管理',
   'menu.authn': '认证管理',
   'menu.authn.identity-provider': '认证提供商',
+  'menu.authn.mfa': '多因素验证',
+  'menu.authn.authentication-policy': '认证策略',
+  'menu.authn.authentication-policy.config': '策略配置',
   'menu.app.list.detail': '应用详情',
   'menu.app.create': '应用创建',
   'menu.app': '应用管理',

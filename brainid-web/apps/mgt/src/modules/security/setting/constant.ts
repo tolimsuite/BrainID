@@ -1,6 +1,7 @@
 export enum TabType {
   basic = 'basic',
-  defense_policy = 'defense_policy'
+  defense_policy = 'defense_policy',
+  authentication_policy = 'authentication_policy'
 }
 
 export const FORM_LAYOUT = {

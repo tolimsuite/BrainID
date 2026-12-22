@@ -1,0 +1,65 @@
+import { OrgTreeSelect, UserGroupSelect, UserSelect } from '@brainid/site-ui';
+import type { SelectProps } from 'antd';
+import { useTranslation } from '@brainid/site-i18n/react';
+import type { ReactElement } from 'react';
+
+import type { PolicySubjectType } from '../data';
+import {
+  fetchPolicyOrgChildren,
+  fetchPolicyOrgRoot,
+  fetchPolicyUserGroups,
+  fetchPolicyUsersByIds,
+  searchPolicyUsers
+} from '../service';
+
+interface SubjectIdsSelectProps
+  extends Omit<SelectProps, 'onSearch' | 'options' | 'popupClassName'> {
+  subjectType?: PolicySubjectType;
+}
+
+export const SubjectIdsSelect = ({
+  subjectType,
+  ...rest
+}: SubjectIdsSelectProps): ReactElement => {
+  const t = useTranslation();
+  if (subjectType === 'USER_GROUP') {
+    return (
+      <UserGroupSelect
+        {...rest}
+        fetchPage={fetchPolicyUserGroups}
+        mode="multiple"
+        placeholder={t('pages.authn.authentication_policy.form.subject_ids.user_group.placeholder')}
+      />
+    );
+  }
+  if (subjectType === 'ORGANIZATION') {
+    const value = rest.value as string[] | undefined;
+    const onChange = rest.onChange as
+      | ((nextValue: string[] | undefined) => void)
+      | undefined;
+    return (
+      <OrgTreeSelect
+        value={value}
+        onChange={(nextValue) => onChange?.(nextValue as unknown as string[])}
+        fetchRoot={fetchPolicyOrgRoot}
+        fetchChildren={fetchPolicyOrgChildren}
+        checkable
+        treeCheckStrictly={false}
+        placeholder={t(
+          'pages.authn.authentication_policy.form.subject_ids.organization.placeholder'
+        )}
+      />
+    );
+  }
+  return (
+    <UserSelect
+      {...rest}
+      searchUsers={searchPolicyUsers}
+      fetchUsersByIds={fetchPolicyUsersByIds}
+      mode="multiple"
+      placeholder={t('pages.authn.authentication_policy.form.subject_ids.placeholder')}
+    />
+  );
+};
+
+export default SubjectIdsSelect;
