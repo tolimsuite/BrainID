@@ -98,7 +98,9 @@ function inferLayout(overrideSkillsDir = null) {
   return { scriptDir, skillRoot, skillsDir, targetDir };
 }
 
+// Commands are fixed tool names or a validated absolute CLI path, and args run without a shell.
 function run(command, args, { inherit = true } = {}) {
+  // nosemgrep: javascript.lang.security.detect-child-process.detect-child-process
   return spawnSync(command, args, {
     encoding: "utf8",
     shell: false,
