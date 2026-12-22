@@ -26,6 +26,8 @@ public final class SecuritySettingConstants {
   public static final String SECURITY_BASIC_REMEMBER_ME_VALID_TIME =
       SECURITY_BASIC_PREFIX + "remember_me_valid_time";
 
+  public static final String SECURITY_MFA_CONFIG = SECURITY_PREFIX + "mfa";
+
   public static final String SECURITY_DEFENSE_POLICY_PREFIX = SECURITY_PREFIX + "defense_strategy.";
 
   public static final String SECURITY_DEFENSE_POLICY_CONTENT_SECURITY_POLICY =

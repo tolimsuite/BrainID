@@ -32,6 +32,7 @@ import java.util.Base64;
 import java.util.Date;
 import javax.crypto.Cipher;
 import javax.crypto.KeyGenerator;
+import javax.crypto.Mac;
 import javax.crypto.spec.GCMParameterSpec;
 import javax.crypto.spec.IvParameterSpec;
 import javax.crypto.spec.SecretKeySpec;
@@ -83,6 +84,21 @@ public final class CryptoFacade {
       throw new IllegalStateException(
           Messages.get("error.support.crypto.algorithm_unavailable", algorithm), e);
     }
+  }
+
+  public static byte[] hmacSha256(byte[] key, byte[] value) {
+    try {
+      Mac mac = Mac.getInstance("HmacSHA256");
+      mac.init(new SecretKeySpec(key, "HmacSHA256"));
+      return mac.doFinal(value);
+    } catch (GeneralSecurityException e) {
+      throw new IllegalStateException(
+          Messages.get("error.support.crypto.algorithm_unavailable", "HmacSHA256"), e);
+    }
+  }
+
+  public static boolean constantTimeEquals(byte[] left, byte[] right) {
+    return MessageDigest.isEqual(left, right);
   }
 
   public static String hex(byte[] value) {
