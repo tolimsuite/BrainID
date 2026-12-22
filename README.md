@@ -80,7 +80,7 @@ supervisord.
 | `brainid-open-api/` | Open API for business systems |
 | `brainid-core/`, `brainid-communal/`, `brainid-support/`, `brainid-audit/` | Shared platform libraries |
 | `brainid-authentication/`, `brainid-application/`, `brainid-protocol/`, `brainid-identity-source/`, `brainid-synchronizer/` | Login, application, protocol, and directory modules |
-| `brainid-web/` | npm workspaces: `apps/auth`, `apps/uc`, `apps/mgt`, shared packages |
+| `brainid-web/` | Bun workspaces: `apps/auth`, `apps/uc`, `apps/mgt`, shared packages |
 | `deploy/` | Compose files, nginx templates, supervisord, runtime scripts |
 | `api-docs/` | OpenAPI aggregation and validation |
 
@@ -169,7 +169,7 @@ on first sign-in.
 
 ### Run from source
 
-Requirements: JDK 25, Node.js 24, and reachable PostgreSQL, Redis, and Elasticsearch.
+Requirements: JDK 25, Node.js 24, Bun 1.5.0, and reachable PostgreSQL, Redis, and Elasticsearch.
 
 ```bash
 docker run -d --name brainid-pgsql \
@@ -210,13 +210,14 @@ Run one application per terminal:
 ./gradlew :brainid-open-api:bootRun
 ```
 
-Start the SPAs from `brainid-web/`:
+Install dependencies and start the SPAs from `brainid-web/` (Bun manages dependencies and scripts;
+Umi still runs on Node.js):
 
 ```bash
-npm ci
-npm run dev -w @brainid/auth     # http://localhost:4400
-npm run dev -w @brainid/uc   # http://localhost:4200
-npm run dev -w @brainid/mgt      # http://localhost:4300
+bun install --frozen-lockfile
+bun run --filter @brainid/auth dev     # http://localhost:4400
+bun run --filter @brainid/uc dev   # http://localhost:4200
+bun run --filter @brainid/mgt dev      # http://localhost:4300
 ```
 
 For source runs the initial administrator password is written to
@@ -276,25 +277,25 @@ session revocation messages use the same retry limit.
 ./gradlew build                    # compile, test, validate the committed OpenAPI document
 ```
 
-Web checks run from `brainid-web/`:
+Web checks run from `brainid-web/` (Umi, Vitest, and Playwright still run on Node.js):
 
 ```bash
-npm ci
-npm run typecheck
-npm test
-npm run build:api-client
-npm run version:check
+bun install --frozen-lockfile
+bun run typecheck
+bun run test
+bun run build:api-client
+bun run version:check
 ```
 
 `VERSIONS` is the single source of truth for the application version. After changing it, run
-`npm run version:sync` from `brainid-web/` to update every workspace and the generated version
-module; CI runs `npm run version:check` to reject drift.
+`bun run version:sync` from `brainid-web/` to update every workspace and the generated version
+module; CI runs `bun run version:check` to reject drift.
 
 The Playwright smoke suite needs the full stack:
 
 ```bash
-npx playwright install chromium
-npm run test:e2e
+bunx playwright install chromium
+bun run test:e2e
 ```
 
 It expects the auth service on `http://localhost:1990`, the UC on `http://localhost:1989`,

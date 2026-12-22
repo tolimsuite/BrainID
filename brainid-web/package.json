@@ -9,17 +9,17 @@
     "e2e"
   ],
   "scripts": {
-    "openapi:generate": "npm run gen --workspace @brainid/api-client",
-    "build:api-client": "npm run build --workspace @brainid/api-client",
-    "test:api-client": "npm test --workspace @brainid/api-client",
-    "test:site-i18n": "npm test --workspace @brainid/site-i18n",
-    "test:site-utils": "npm test --workspace @brainid/site-utils",
-    "test:site-authentication": "npm test --workspace @brainid/site-authentication",
-    "test": "npm test --workspaces --if-present",
-    "test:e2e": "npm run test:e2e --workspace @brainid/e2e",
-    "typecheck": "npm run typecheck --workspaces --if-present",
-    "version:sync": "node ./scripts/sync-version.mjs",
-    "version:check": "node ./scripts/sync-version.mjs --check"
+    "openapi:generate": "bun run --filter @brainid/api-client gen",
+    "build:api-client": "bun run --filter @brainid/api-client build",
+    "test:api-client": "bun run --filter @brainid/api-client test",
+    "test:site-i18n": "bun run --filter @brainid/site-i18n test",
+    "test:site-utils": "bun run --filter @brainid/site-utils test",
+    "test:site-authentication": "bun run --filter @brainid/site-authentication test",
+    "test": "bun run --workspaces --if-present test",
+    "test:e2e": "bun run --filter @brainid/e2e test:e2e",
+    "typecheck": "bun run --workspaces --if-present typecheck",
+    "version:sync": "bun ./scripts/sync-version.mjs",
+    "version:check": "bun ./scripts/sync-version.mjs --check"
   },
   "overrides": {
     "@ahooksjs/use-url-state": {

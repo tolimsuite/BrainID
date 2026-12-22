@@ -4,7 +4,10 @@ BrainID 的重要变更记录在此。
 
 ## [Unreleased]
 
-暂无变更。
+### 其他变更
+
+- 将 `brainid-web` 前端的工作区脚本、依赖锁文件、版本同步、CI 与容器构建迁移到 Bun；
+  Umi、Vitest 和 Playwright 仍由 Node.js 执行。
 
 ## [0.1.7-ga] - 2026-12-21
 

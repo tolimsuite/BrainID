@@ -73,7 +73,7 @@ Elasticsearch 索引审计事件。部署镜像由 supervisord 托管四个 boot
 | `brainid-open-api/` | 面向业务系统的 Open API |
 | `brainid-core/`、`brainid-communal/`、`brainid-support/`、`brainid-audit/` | 平台共享库 |
 | `brainid-authentication/`、`brainid-application/`、`brainid-protocol/`、`brainid-identity-source/`、`brainid-synchronizer/` | 登录、应用、协议与通讯录模块 |
-| `brainid-web/` | npm workspaces：`apps/auth`、`apps/uc`、`apps/mgt` 与共享包 |
+| `brainid-web/` | Bun workspaces：`apps/auth`、`apps/uc`、`apps/mgt` 与共享包 |
 | `deploy/` | Compose 文件、nginx 模板、supervisord 与运行脚本 |
 | `api-docs/` | OpenAPI 聚合与校验 |
 
@@ -139,7 +139,7 @@ HTTPS；上游代理使用默认 `443` 端口发布 HTTPS 时，把它设为 `44
 
 ### 从源码运行
 
-环境要求：JDK 25、Node.js 24，以及可访问的 PostgreSQL、Redis、Elasticsearch。
+环境要求：JDK 25、Node.js 24、Bun 1.5.0，以及可访问的 PostgreSQL、Redis、Elasticsearch。
 
 ```bash
 docker run -d --name brainid-pgsql \
@@ -180,13 +180,13 @@ export BRAINID_SERVER_OPENAPIPUBLICBASEURL=http://localhost:1988
 ./gradlew :brainid-open-api:bootRun
 ```
 
-在 `brainid-web/` 下启动前端：
+在 `brainid-web/` 下安装依赖并启动前端（Bun 管理依赖与脚本，Umi 仍运行在 Node.js 上）：
 
 ```bash
-npm ci
-npm run dev -w @brainid/auth     # http://localhost:4400
-npm run dev -w @brainid/uc   # http://localhost:4200
-npm run dev -w @brainid/mgt      # http://localhost:4300
+bun install --frozen-lockfile
+bun run --filter @brainid/auth dev     # http://localhost:4400
+bun run --filter @brainid/uc dev   # http://localhost:4200
+bun run --filter @brainid/mgt dev      # http://localhost:4300
 ```
 
 源码运行时，初始管理员密码写入 `~/.brainid/secrets/initialAdminPassword`。也可以给管理端传
@@ -235,25 +235,25 @@ Open API 访问令牌按应用授权：管理员在「应用 → 应用配置」
 ./gradlew build                    # 编译、运行全部测试并校验已提交的 OpenAPI 契约
 ```
 
-前端检查在 `brainid-web/` 下运行：
+前端检查在 `brainid-web/` 下运行（Umi、Vitest 和 Playwright 仍由 Node.js 执行）：
 
 ```bash
-npm ci
-npm run typecheck
-npm test
-npm run build:api-client
-npm run version:check
+bun install --frozen-lockfile
+bun run typecheck
+bun run test
+bun run build:api-client
+bun run version:check
 ```
 
 应用版本以根目录 `VERSIONS` 为唯一来源。修改后，在 `brainid-web/` 下执行
-`npm run version:sync` 更新全部 workspace 与生成的版本模块；CI 会通过
-`npm run version:check` 拒绝版本漂移。
+`bun run version:sync` 更新全部 workspace 与生成的版本模块；CI 会通过
+`bun run version:check` 拒绝版本漂移。
 
 Playwright 冒烟套件需要完整栈：
 
 ```bash
-npx playwright install chromium
-npm run test:e2e
+bunx playwright install chromium
+bun run test:e2e
 ```
 
 它默认连接 `http://localhost:1990` 的认证服务、`http://localhost:1989` 的用户中心与
