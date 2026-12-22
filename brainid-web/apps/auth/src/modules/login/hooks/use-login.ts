@@ -8,9 +8,11 @@ import { RESET_PASSWORD_PATH, RESULT_STATE, SESSION_STATUS } from '../../../cons
 import { fetchSessionStatus } from '../../../requests';
 import { emailValidator, openPopup } from '../../../utils';
 import type { LoginFormValues, LoginType } from '../model';
+import type { MfaChallenge } from '../requests';
 import {
   authService,
   fetchLoginConfig,
+  fetchMfaChallenge,
   otpLogin,
   redirectTo,
   redirectToContinue
@@ -33,8 +35,11 @@ export interface LoginFlow {
   idps: AuthIdentityProviderResult[];
   submitting: boolean;
   bindMode: boolean;
+  mfaChallenge: MfaChallenge | null;
   cancelBind: () => void;
   submit: (loginType: LoginType, values: LoginFormValues) => Promise<void>;
+  completeMfa: () => Promise<void>;
+  refreshMfaChallenge: () => Promise<boolean>;
   openIdp: (idp: AuthIdentityProviderResult) => void;
 }
 
@@ -42,13 +47,14 @@ export function useLogin({ onCodeRejected }: UseLoginOptions): LoginFlow {
   const t = useTranslation();
   const [ready, setReady] = useState(false);
   const [bindMode, setBindMode] = useState(false);
+  const [mfaChallenge, setMfaChallenge] = useState<MfaChallenge | null>(null);
   const [idps, setIdps] = useState<AuthIdentityProviderResult[]>([]);
   const [submitting, setSubmitting] = useState(false);
 
   useEffect(() => {
     let active = true;
     void fetchSessionStatus()
-      .then((status) => {
+      .then(async (status) => {
         if (!active) {
           return;
         }
@@ -56,6 +62,11 @@ export function useLogin({ onCodeRejected }: UseLoginOptions): LoginFlow {
           redirectToContinue();
           return;
         }
+        const challenge = await fetchMfaChallenge().catch(() => undefined);
+        if (!active) {
+          return;
+        }
+        setMfaChallenge(challenge ?? null);
         setReady(true);
       })
       .catch(() => {
@@ -75,6 +86,29 @@ export function useLogin({ onCodeRejected }: UseLoginOptions): LoginFlow {
       active = false;
     };
   }, []);
+
+  const refreshMfaChallenge = async (): Promise<boolean> => {
+    const challenge = await fetchMfaChallenge().catch(() => undefined);
+    if (!challenge) {
+      return false;
+    }
+    setMfaChallenge(challenge);
+    return true;
+  };
+
+  const completeMfa = async (): Promise<void> => {
+    if (mfaChallenge?.bindRedirect && window.opener) {
+      window.opener.postMessage(JSON.stringify({ success: true }), '*');
+      window.close();
+      return;
+    }
+    const status = await fetchSessionStatus().catch(() => undefined);
+    if (status?.status === SESSION_STATUS.REQUIRE_RESET_PASSWORD) {
+      redirectTo(RESET_PASSWORD_PATH);
+      return;
+    }
+    redirectToContinue();
+  };
 
   const submit = async (loginType: LoginType, values: LoginFormValues): Promise<void> => {
     setSubmitting(true);
@@ -106,6 +140,12 @@ export function useLogin({ onCodeRejected }: UseLoginOptions): LoginFlow {
           return;
         }
         redirectToContinue();
+        return;
+      }
+      if (result.status === SESSION_STATUS.REQUIRE_MFA) {
+        if (!(await refreshMfaChallenge())) {
+          message.error(t('pages.login.mfa.load_failed'));
+        }
         return;
       }
       if (result.status === SESSION_STATUS.REQUIRE_USER_BIND) {
@@ -154,8 +194,11 @@ export function useLogin({ onCodeRejected }: UseLoginOptions): LoginFlow {
     idps,
     submitting,
     bindMode,
+    mfaChallenge,
     cancelBind: () => setBindMode(false),
     submit,
+    completeMfa,
+    refreshMfaChallenge,
     openIdp
   };
 }

@@ -7,7 +7,7 @@ import { authService } from '../../requests';
 
 export { authService };
 
-function readErrorEnvelope(reason: unknown): AuthResultEnvelope | undefined {
+function readErrorEnvelope<T = unknown>(reason: unknown): AuthResultEnvelope<T> | undefined {
   if (typeof reason !== 'object' || reason === null || !('response' in reason)) {
     return undefined;
   }
@@ -15,24 +15,61 @@ function readErrorEnvelope(reason: unknown): AuthResultEnvelope | undefined {
   if (typeof data !== 'object' || data === null) {
     return undefined;
   }
-  return data as AuthResultEnvelope;
+  return data as AuthResultEnvelope<T>;
 }
 
-async function postForm(url: string, fields: Record<string, string>): Promise<AuthResultEnvelope> {
+async function postForm<T = unknown>(
+  url: string,
+  fields: Record<string, string>
+): Promise<AuthResultEnvelope<T>> {
   const body = new URLSearchParams(fields);
   try {
-    const { data } = await axiosInstance.post<AuthResultEnvelope>(url, body, {
+    const { data } = await axiosInstance.post<AuthResultEnvelope<T>>(url, body, {
       headers: { 'Content-Type': 'application/x-www-form-urlencoded' }
     });
     return data;
   } catch (reason) {
     // Form login failures answer with a 4xx status and a result envelope.
-    const envelope = readErrorEnvelope(reason);
+    const envelope = readErrorEnvelope<T>(reason);
     if (envelope) {
       return envelope;
     }
     throw reason;
   }
+}
+
+export type MfaMethod = 'SMS' | 'EMAIL' | 'OTP';
+
+export interface MfaChallenge {
+  methods?: MfaMethod[];
+  totpBound?: boolean;
+  bindRedirect?: boolean;
+  expiresAt?: string;
+}
+
+export interface MfaTotpSetupResult {
+  bound?: boolean;
+  secret?: string;
+  otpauthUri?: string;
+}
+
+export async function fetchMfaChallenge(): Promise<MfaChallenge | undefined> {
+  const { data } = await axiosInstance.get<AuthResultEnvelope<MfaChallenge>>(
+    `${apiBasePath}/login/mfa/challenge`
+  );
+  return data.success ? data.result : undefined;
+}
+
+export function sendMfaCode(method: MfaMethod): Promise<AuthResultEnvelope> {
+  return postForm(`${apiBasePath}/login/mfa/send`, { method });
+}
+
+export function setupMfaTotp(): Promise<AuthResultEnvelope<MfaTotpSetupResult>> {
+  return postForm<MfaTotpSetupResult>(`${apiBasePath}/login/mfa/otp/setup`, {});
+}
+
+export function verifyMfaCode(method: MfaMethod, code: string): Promise<AuthResultEnvelope> {
+  return postForm(`${apiBasePath}/login/mfa/verify`, { method, code });
 }
 
 export async function fetchLoginConfig(): Promise<AuthIdentityProviderResult[]> {

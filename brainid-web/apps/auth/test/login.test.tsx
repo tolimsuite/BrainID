@@ -16,7 +16,11 @@ vi.mock('../src/modules/login/requests', () => ({
   prepareForgetPassword: vi.fn(),
   resetForgottenPassword: vi.fn(),
   redirectTo: vi.fn(),
-  redirectToContinue: vi.fn()
+  redirectToContinue: vi.fn(),
+  fetchMfaChallenge: vi.fn(),
+  sendMfaCode: vi.fn(),
+  setupMfaTotp: vi.fn(),
+  verifyMfaCode: vi.fn()
 }));
 
 import { i18n } from '../src/locales';
@@ -39,6 +43,10 @@ const mocked = requests as unknown as {
   resetForgottenPassword: ReturnType<typeof vi.fn>;
   redirectTo: ReturnType<typeof vi.fn>;
   redirectToContinue: ReturnType<typeof vi.fn>;
+  fetchMfaChallenge: ReturnType<typeof vi.fn>;
+  sendMfaCode: ReturnType<typeof vi.fn>;
+  setupMfaTotp: ReturnType<typeof vi.fn>;
+  verifyMfaCode: ReturnType<typeof vi.fn>;
 };
 
 function renderLogin() {
@@ -72,7 +80,12 @@ beforeEach(() => {
   mocked.resetForgottenPassword.mockReset();
   mocked.redirectTo.mockReset();
   mocked.redirectToContinue.mockReset();
+  mocked.fetchMfaChallenge.mockReset();
+  mocked.sendMfaCode.mockReset();
+  mocked.setupMfaTotp.mockReset();
+  mocked.verifyMfaCode.mockReset();
   mockedShared.fetchSessionStatus.mockResolvedValue({ authenticated: false });
+  mocked.fetchMfaChallenge.mockResolvedValue(undefined);
   mocked.fetchLoginConfig.mockResolvedValue([]);
 });
 
@@ -153,6 +166,65 @@ describe('LoginPage', () => {
 
     expect(await screen.findByText('用户名或密码错误')).toBeDefined();
     expect(mocked.redirectToContinue).not.toHaveBeenCalled();
+  });
+
+  it('continues to MFA and completes a verification code challenge', async () => {
+    mocked.authService.login.mockResolvedValue({
+      success: false,
+      status: 'require_mfa',
+      message: 'require_mfa'
+    });
+    mocked.fetchMfaChallenge
+      .mockResolvedValueOnce(undefined)
+      .mockResolvedValue({
+        methods: ['SMS', 'EMAIL'],
+        totpBound: false
+      });
+    mocked.sendMfaCode.mockResolvedValue({ success: true });
+    mocked.verifyMfaCode.mockResolvedValue({ success: true });
+    renderLogin();
+
+    await fillAccountAndSubmit('admin', 'secret');
+    expect(await screen.findByText('二次验证')).toBeDefined();
+
+    fireEvent.click(await screen.findByRole('button', { name: '发送验证码' }));
+    await waitFor(() => {
+      expect(mocked.sendMfaCode).toHaveBeenCalledWith('SMS');
+    });
+
+    fireEvent.change(await screen.findByPlaceholderText('请输入 6 位验证码'), {
+      target: { value: '123456' }
+    });
+    fireEvent.click(await screen.findByRole('button', { name: /^验\s?证$/ }));
+
+    await waitFor(() => {
+      expect(mocked.verifyMfaCode).toHaveBeenCalledWith('SMS', '123456');
+      expect(mocked.redirectToContinue).toHaveBeenCalled();
+    });
+  });
+
+  it('restores an unfinished MFA challenge when the login page reloads', async () => {
+    mocked.fetchMfaChallenge.mockResolvedValue({
+      methods: ['EMAIL'],
+      totpBound: true
+    });
+    renderLogin();
+
+    expect(await screen.findByText('二次验证')).toBeDefined();
+    expect(await screen.findByText('邮箱验证码')).toBeDefined();
+    expect(screen.queryByPlaceholderText('请输入登录密码')).toBeNull();
+  });
+
+  it('shows a warning when the pending challenge has no available method', async () => {
+    mocked.fetchMfaChallenge.mockResolvedValue({
+      methods: [],
+      totpBound: false
+    });
+    renderLogin();
+
+    expect(
+      await screen.findByText('当前账户没有可用的二次验证方式，请联系管理员。')
+    ).toBeDefined();
   });
 
   it('shows a friendly message for transport failures', async () => {
@@ -316,5 +388,75 @@ describe('LoginPage', () => {
 
     expect((await screen.findAllByText('服务暂时不可用，请稍后重试')).length).toBeGreaterThan(0);
     expect(screen.getByPlaceholderText('请输入新密码')).toBeDefined();
+  });
+  it('continues binding an IdP account with an MFA challenge when required', async () => {
+    mocked.authService.login.mockResolvedValue({
+      success: false,
+      status: 'require_user_bind',
+      message: 'require_user_bind'
+    });
+    mocked.bindIdp.mockResolvedValue({
+      success: false,
+      status: 'require_mfa',
+      message: 'require_mfa'
+    });
+    mocked.fetchMfaChallenge
+      .mockResolvedValueOnce(undefined)
+      .mockResolvedValue({ methods: ['SMS'], totpBound: false });
+    renderLogin();
+
+    await fillAccountAndSubmit('admin', 'secret');
+    expect(await screen.findByText('身份绑定')).toBeDefined();
+
+    fireEvent.change(await screen.findByPlaceholderText('请输入用户名 / +区号手机号 / 邮箱'), {
+      target: { value: 'admin' }
+    });
+    fireEvent.change(await screen.findByPlaceholderText('请输入登录密码'), {
+      target: { value: 'secret' }
+    });
+    fireEvent.click(await screen.findByRole('button', { name: /登\s?录/ }));
+
+    await waitFor(() => {
+      expect(mocked.bindIdp).toHaveBeenCalledWith('admin', 'secret');
+    });
+    expect(await screen.findByText('二次验证')).toBeDefined();
+    expect(await screen.findByText('短信验证码')).toBeDefined();
+  });
+
+  it('notifies the IdP popup opener after MFA verification completes', async () => {
+    const postMessage = vi.fn();
+    const originalOpener = window.opener;
+    Object.defineProperty(window, 'opener', {
+      configurable: true,
+      value: { postMessage }
+    });
+    const closeSpy = vi.spyOn(window, 'close').mockImplementation(() => undefined);
+    mocked.fetchMfaChallenge.mockResolvedValue({
+      methods: ['SMS'],
+      totpBound: false,
+      bindRedirect: true
+    });
+    mocked.verifyMfaCode.mockResolvedValue({ success: true });
+    renderLogin();
+
+    try {
+      expect(await screen.findByText('二次验证')).toBeDefined();
+      fireEvent.change(await screen.findByPlaceholderText('请输入 6 位验证码'), {
+        target: { value: '123456' }
+      });
+      fireEvent.click(await screen.findByRole('button', { name: /^验\s?证$/ }));
+
+      await waitFor(() => {
+        expect(postMessage).toHaveBeenCalledWith(JSON.stringify({ success: true }), '*');
+        expect(closeSpy).toHaveBeenCalled();
+      });
+      expect(mocked.redirectToContinue).not.toHaveBeenCalled();
+    } finally {
+      closeSpy.mockRestore();
+      Object.defineProperty(window, 'opener', {
+        configurable: true,
+        value: originalOpener
+      });
+    }
   });
 });

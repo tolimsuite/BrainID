@@ -5,6 +5,7 @@ import { Button, message, Typography } from 'antd';
 import { useState } from 'react';
 import type { ReactElement } from 'react';
 
+import { SESSION_STATUS } from '../../../../constant';
 import { bindIdp, redirectToContinue } from '../../requests';
 import useFieldStyles from '../field-style';
 import { BindIdpForm } from './form';
@@ -13,9 +14,10 @@ const { Paragraph } = Typography;
 
 export interface BindIdpProps {
   onBack: () => void;
+  onRequireMfa: () => Promise<boolean>;
 }
 
-export const BindIdp = ({ onBack }: BindIdpProps): ReactElement => {
+export const BindIdp = ({ onBack, onRequireMfa }: BindIdpProps): ReactElement => {
   const t = useTranslation();
   const { styles } = useFieldStyles();
   const [submitting, setSubmitting] = useState(false);
@@ -29,6 +31,12 @@ export const BindIdp = ({ onBack }: BindIdpProps): ReactElement => {
       const result = await bindIdp(values.username, values.password);
       if (result.success) {
         redirectToContinue();
+        return;
+      }
+      if (result.status === SESSION_STATUS.REQUIRE_MFA) {
+        if (!(await onRequireMfa())) {
+          message.error(t('pages.login.mfa.load_failed'));
+        }
         return;
       }
       message.error(result.message ?? t('pages.login.error-message'));
