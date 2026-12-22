@@ -9,6 +9,7 @@ import type { ReactElement } from 'react';
 import { Brand } from '../../components/brand';
 import { BindIdp } from './components/bind-idp';
 import { ForgetPassword } from './components/forget-password';
+import { MfaChallengePanel } from './components/mfa-challenge';
 import { OtpFields } from './components/otp';
 import { UsernamePassword } from './components/username-password';
 import { useLogin } from './hooks/use-login';
@@ -21,7 +22,18 @@ export const LoginPage = (): ReactElement => {
   const formRef = useRef<ProFormInstance>(undefined);
   const [loginType, setLoginType] = useState<LoginType>('account');
   const [forgetPassword, setForgetPassword] = useState(false);
-  const { ready, idps, submitting, bindMode, cancelBind, submit, openIdp } = useLogin({
+  const {
+    ready,
+    idps,
+    submitting,
+    bindMode,
+    mfaChallenge,
+    cancelBind,
+    submit,
+    completeMfa,
+    refreshMfaChallenge,
+    openIdp
+  } = useLogin({
     onCodeRejected: () => {
       if (loginType === 'otp') {
         formRef.current?.setFields([
@@ -43,9 +55,13 @@ export const LoginPage = (): ReactElement => {
           <div className={styles.loading}>
             <Spin size="large" />
           </div>
+        ) : mfaChallenge ? (
+          <div className={styles.main}>
+            <MfaChallengePanel challenge={mfaChallenge} onVerified={completeMfa} />
+          </div>
         ) : bindMode ? (
           <div className={styles.main}>
-            <BindIdp onBack={cancelBind} />
+            <BindIdp onBack={cancelBind} onRequireMfa={refreshMfaChallenge} />
           </div>
         ) : forgetPassword ? (
           <div className={styles.main}>
