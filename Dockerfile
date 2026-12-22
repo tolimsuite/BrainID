@@ -2,7 +2,7 @@
 
 FROM --platform=$BUILDPLATFORM oven/bun:1.5.0-alpine AS bun
 
-FROM --platform=$BUILDPLATFORM node:25-alpine AS web
+FROM --platform=$BUILDPLATFORM node:26-alpine AS web
 COPY --from=bun /usr/local/bin/bun /usr/local/bin/bun
 WORKDIR /src/brainid-web
 COPY brainid-web ./
