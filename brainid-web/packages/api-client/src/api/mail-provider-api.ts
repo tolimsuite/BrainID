@@ -352,6 +352,7 @@ export const MgtMailProviderSendMailMailTypeEnum = {
     ResetPassword: 'reset_password',
     ResetPasswordConfirm: 'reset_password_confirm',
     Login: 'login',
+    Mfa: 'mfa',
     PasswordSoonExpiredRemind: 'password_soon_expired_remind',
     WelcomeMail: 'welcome_mail',
 } as const;

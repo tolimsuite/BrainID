@@ -61,6 +61,7 @@ export const SmsTemplateListResultTypeEnum = {
     ResetPassword: 'reset_password',
     ResetPasswordSuccess: 'reset_password_success',
     Login: 'login',
+    Mfa: 'mfa',
     WelcomeSms: 'welcome_sms',
     PasswordSoonExpiredRemind: 'password_soon_expired_remind',
 } as const;

@@ -37,6 +37,9 @@
       "name" : "App template"
     },
     {
+      "name" : "Authentication policy"
+    },
+    {
       "name" : "Current session status"
     },
     {
@@ -65,6 +68,9 @@
     },
     {
       "name" : "Login configuration"
+    },
+    {
+      "name" : "MFA configuration"
     },
     {
       "name" : "Mail provider"
@@ -3167,6 +3173,12 @@
                   "brainid:event:login:mgt",
                   "brainid:event:logout:uc",
                   "brainid:event:logout:mgt",
+                  "brainid:event:save_mfa_configuration",
+                  "brainid:event:create_authentication_policy",
+                  "brainid:event:update_authentication_policy",
+                  "brainid:event:delete_authentication_policy",
+                  "brainid:event:enable_authentication_policy",
+                  "brainid:event:disable_authentication_policy",
                   "brainid:event:account:create_organization",
                   "brainid:event:account:update_organization",
                   "brainid:event:account:delete_organization",
@@ -3452,6 +3464,321 @@
         ]
       }
     },
+    "/apis/brainid.tolim.cn/v1/authn/authentication_policy/create" : {
+      "post" : {
+        "operationId" : "mgtAuthenticationPolicyCreatePolicy",
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/AuthenticationPolicySaveParam"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiRestResultString"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "summary" : "Create authentication policy",
+        "tags" : [
+          "Authentication policy"
+        ]
+      }
+    },
+    "/apis/brainid.tolim.cn/v1/authn/authentication_policy/delete/{id}" : {
+      "delete" : {
+        "operationId" : "mgtAuthenticationPolicyDeletePolicy",
+        "parameters" : [
+          {
+            "in" : "path",
+            "name" : "id",
+            "required" : true,
+            "schema" : {
+              "type" : "string"
+            }
+          }
+        ],
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiRestResultBoolean"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "summary" : "Delete authentication policy",
+        "tags" : [
+          "Authentication policy"
+        ]
+      }
+    },
+    "/apis/brainid.tolim.cn/v1/authn/authentication_policy/disable/{id}" : {
+      "put" : {
+        "operationId" : "mgtAuthenticationPolicyDisablePolicy",
+        "parameters" : [
+          {
+            "in" : "path",
+            "name" : "id",
+            "required" : true,
+            "schema" : {
+              "type" : "string"
+            }
+          }
+        ],
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiRestResultBoolean"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "summary" : "Disable authentication policy",
+        "tags" : [
+          "Authentication policy"
+        ]
+      }
+    },
+    "/apis/brainid.tolim.cn/v1/authn/authentication_policy/enable/{id}" : {
+      "put" : {
+        "operationId" : "mgtAuthenticationPolicyEnablePolicy",
+        "parameters" : [
+          {
+            "in" : "path",
+            "name" : "id",
+            "required" : true,
+            "schema" : {
+              "type" : "string"
+            }
+          }
+        ],
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiRestResultBoolean"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "summary" : "Enable authentication policy",
+        "tags" : [
+          "Authentication policy"
+        ]
+      }
+    },
+    "/apis/brainid.tolim.cn/v1/authn/authentication_policy/get/{id}" : {
+      "get" : {
+        "operationId" : "mgtAuthenticationPolicyGetPolicy",
+        "parameters" : [
+          {
+            "in" : "path",
+            "name" : "id",
+            "required" : true,
+            "schema" : {
+              "type" : "string"
+            }
+          }
+        ],
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiRestResultAuthenticationPolicyResult"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "summary" : "Get authentication policy",
+        "tags" : [
+          "Authentication policy"
+        ]
+      }
+    },
+    "/apis/brainid.tolim.cn/v1/authn/authentication_policy/list" : {
+      "get" : {
+        "operationId" : "mgtAuthenticationPolicyGetPolicyList",
+        "parameters" : [
+          {
+            "description" : "Current page, defaults to the first page",
+            "in" : "query",
+            "name" : "current",
+            "required" : false,
+            "schema" : {
+              "type" : "integer",
+              "format" : "int32",
+              "description" : "Current page, defaults to the first page",
+              "minimum" : 1
+            }
+          },
+          {
+            "description" : "Page size, defaults to ten",
+            "in" : "query",
+            "name" : "pageSize",
+            "required" : false,
+            "schema" : {
+              "type" : "integer",
+              "format" : "int32",
+              "description" : "Page size, defaults to ten",
+              "maximum" : 200,
+              "minimum" : 1
+            }
+          },
+          {
+            "description" : "Sort",
+            "in" : "query",
+            "name" : "sorts",
+            "required" : false,
+            "schema" : {
+              "type" : "array",
+              "description" : "Sort",
+              "items" : {
+                "$ref" : "#/components/schemas/Sort"
+              },
+              "maxItems" : 10,
+              "minItems" : 0
+            }
+          },
+          {
+            "description" : "Filter",
+            "in" : "query",
+            "name" : "filters",
+            "required" : false,
+            "schema" : {
+              "type" : "array",
+              "description" : "Filter",
+              "items" : {
+                "$ref" : "#/components/schemas/Filter"
+              },
+              "maxItems" : 10,
+              "minItems" : 0
+            }
+          },
+          {
+            "description" : "Policy name",
+            "in" : "query",
+            "name" : "name",
+            "required" : false,
+            "schema" : {
+              "type" : "string",
+              "description" : "Policy name"
+            }
+          },
+          {
+            "description" : "Enabled state",
+            "in" : "query",
+            "name" : "enabled",
+            "required" : false,
+            "schema" : {
+              "type" : "boolean",
+              "description" : "Enabled state"
+            }
+          }
+        ],
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiRestResultPageAuthenticationPolicyResult"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "summary" : "Authentication policy list",
+        "tags" : [
+          "Authentication policy"
+        ]
+      }
+    },
+    "/apis/brainid.tolim.cn/v1/authn/authentication_policy/regions" : {
+      "get" : {
+        "operationId" : "mgtAuthenticationPolicyGetRegions",
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiRestResultListRegionOptionResult"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "summary" : "List selectable regions",
+        "tags" : [
+          "Authentication policy"
+        ]
+      }
+    },
+    "/apis/brainid.tolim.cn/v1/authn/authentication_policy/update/{id}" : {
+      "put" : {
+        "operationId" : "mgtAuthenticationPolicyUpdatePolicy",
+        "parameters" : [
+          {
+            "in" : "path",
+            "name" : "id",
+            "required" : true,
+            "schema" : {
+              "type" : "string"
+            }
+          }
+        ],
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/AuthenticationPolicySaveParam"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiRestResultBoolean"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "summary" : "Update authentication policy",
+        "tags" : [
+          "Authentication policy"
+        ]
+      }
+    },
     "/apis/brainid.tolim.cn/v1/authn/idp/create" : {
       "post" : {
         "operationId" : "mgtIdentityProviderCreateIdentityProvider",
@@ -3731,6 +4058,56 @@
         "summary" : "Update Provider",
         "tags" : [
           "Identity provider"
+        ]
+      }
+    },
+    "/apis/brainid.tolim.cn/v1/authn/mfa/config" : {
+      "get" : {
+        "operationId" : "mgtMfaConfigurationGetMfaConfiguration",
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiRestResultMfaConfigurationResult"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "summary" : "Get MFA configuration",
+        "tags" : [
+          "MFA configuration"
+        ]
+      },
+      "put" : {
+        "operationId" : "mgtMfaConfigurationSaveMfaConfiguration",
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/MfaConfigurationSaveParam"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiRestResultBoolean"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "summary" : "Save MFA configuration",
+        "tags" : [
+          "MFA configuration"
         ]
       }
     },
@@ -5741,6 +6118,7 @@
                 "reset_password",
                 "reset_password_confirm",
                 "login",
+                "mfa",
                 "password_soon_expired_remind",
                 "welcome_mail"
               ]
@@ -5865,6 +6243,7 @@
                 "reset_password",
                 "reset_password_success",
                 "login",
+                "mfa",
                 "welcome_sms",
                 "password_soon_expired_remind"
               ]
@@ -8323,6 +8702,31 @@
           }
         }
       },
+      "ApiRestResultAuthenticationPolicyResult" : {
+        "type" : "object",
+        "description" : "API REST",
+        "properties" : {
+          "message" : {
+            "type" : "string",
+            "description" : "Message"
+          },
+          "requestId" : {
+            "type" : "string",
+            "description" : "Request ID"
+          },
+          "result" : {
+            "$ref" : "#/components/schemas/AuthenticationPolicyResult"
+          },
+          "status" : {
+            "type" : "string",
+            "description" : "Status"
+          },
+          "success" : {
+            "type" : "boolean",
+            "description" : "Whether successful"
+          }
+        }
+      },
       "ApiRestResultBoolean" : {
         "type" : "object",
         "description" : "API REST",
@@ -9059,6 +9463,35 @@
           }
         }
       },
+      "ApiRestResultListRegionOptionResult" : {
+        "type" : "object",
+        "description" : "API REST",
+        "properties" : {
+          "message" : {
+            "type" : "string",
+            "description" : "Message"
+          },
+          "requestId" : {
+            "type" : "string",
+            "description" : "Request ID"
+          },
+          "result" : {
+            "type" : "array",
+            "description" : "Response body",
+            "items" : {
+              "$ref" : "#/components/schemas/RegionOptionResult"
+            }
+          },
+          "status" : {
+            "type" : "string",
+            "description" : "Status"
+          },
+          "success" : {
+            "type" : "boolean",
+            "description" : "Whether successful"
+          }
+        }
+      },
       "ApiRestResultListSearchOrganizationResult" : {
         "type" : "object",
         "description" : "API REST",
@@ -9218,6 +9651,31 @@
           },
           "result" : {
             "$ref" : "#/components/schemas/LoginConfigResult"
+          },
+          "status" : {
+            "type" : "string",
+            "description" : "Status"
+          },
+          "success" : {
+            "type" : "boolean",
+            "description" : "Whether successful"
+          }
+        }
+      },
+      "ApiRestResultMfaConfigurationResult" : {
+        "type" : "object",
+        "description" : "API REST",
+        "properties" : {
+          "message" : {
+            "type" : "string",
+            "description" : "Message"
+          },
+          "requestId" : {
+            "type" : "string",
+            "description" : "Request ID"
+          },
+          "result" : {
+            "$ref" : "#/components/schemas/MfaConfigurationResult"
           },
           "status" : {
             "type" : "string",
@@ -9469,6 +9927,31 @@
           },
           "result" : {
             "$ref" : "#/components/schemas/PageAuditListResult"
+          },
+          "status" : {
+            "type" : "string",
+            "description" : "Status"
+          },
+          "success" : {
+            "type" : "boolean",
+            "description" : "Whether successful"
+          }
+        }
+      },
+      "ApiRestResultPageAuthenticationPolicyResult" : {
+        "type" : "object",
+        "description" : "API REST",
+        "properties" : {
+          "message" : {
+            "type" : "string",
+            "description" : "Message"
+          },
+          "requestId" : {
+            "type" : "string",
+            "description" : "Request ID"
+          },
+          "result" : {
+            "$ref" : "#/components/schemas/PageAuthenticationPolicyResult"
           },
           "status" : {
             "type" : "string",
@@ -10703,6 +11186,269 @@
           "type" : {
             "type" : "string",
             "description" : "Provider"
+          }
+        }
+      },
+      "AuthenticationPolicyResult" : {
+        "type" : "object",
+        "description" : "Authentication policy",
+        "properties" : {
+          "createTime" : {
+            "type" : "string",
+            "format" : "date-time",
+            "description" : "Created time"
+          },
+          "description" : {
+            "type" : "string",
+            "description" : "Policy description"
+          },
+          "effect" : {
+            "type" : "string",
+            "description" : "Policy effect",
+            "enum" : [
+              "ALLOW",
+              "DENY"
+            ]
+          },
+          "enabled" : {
+            "type" : "boolean",
+            "description" : "Enabled"
+          },
+          "endTime" : {
+            "type" : "string",
+            "format" : "date-time",
+            "description" : "End of the valid time range"
+          },
+          "excludedUserIds" : {
+            "type" : "array",
+            "description" : "Excluded user IDs",
+            "items" : {
+              "type" : "string",
+              "description" : "Excluded user IDs"
+            }
+          },
+          "id" : {
+            "type" : "string",
+            "description" : "Policy ID"
+          },
+          "name" : {
+            "type" : "string",
+            "description" : "Policy name"
+          },
+          "priority" : {
+            "type" : "integer",
+            "format" : "int32",
+            "description" : "Evaluation priority, lower values are evaluated first"
+          },
+          "regionCodes" : {
+            "type" : "array",
+            "description" : "Region codes",
+            "items" : {
+              "type" : "string",
+              "description" : "Region codes"
+            }
+          },
+          "regionScope" : {
+            "type" : "string",
+            "description" : "Region scope",
+            "enum" : [
+              "UNLIMITED",
+              "INSIDE",
+              "OUTSIDE"
+            ]
+          },
+          "requireMfa" : {
+            "type" : "boolean",
+            "description" : "Whether MFA is required"
+          },
+          "startTime" : {
+            "type" : "string",
+            "format" : "date-time",
+            "description" : "Start of the valid time range"
+          },
+          "subjects" : {
+            "type" : "array",
+            "description" : "Included user, user group or organization conditions",
+            "items" : {
+              "$ref" : "#/components/schemas/AuthenticationPolicySubjectResult"
+            }
+          },
+          "timeScope" : {
+            "type" : "string",
+            "description" : "Time scope",
+            "enum" : [
+              "UNLIMITED",
+              "CUSTOM"
+            ]
+          },
+          "updateTime" : {
+            "type" : "string",
+            "format" : "date-time",
+            "description" : "Updated time"
+          },
+          "userScope" : {
+            "type" : "string",
+            "description" : "User scope",
+            "enum" : [
+              "ALL_USERS",
+              "CUSTOM"
+            ]
+          }
+        }
+      },
+      "AuthenticationPolicySaveParam" : {
+        "type" : "object",
+        "description" : "Authentication policy save parameters",
+        "properties" : {
+          "description" : {
+            "type" : "string",
+            "description" : "Policy description",
+            "maxLength" : 512,
+            "minLength" : 0
+          },
+          "effect" : {
+            "type" : "string",
+            "description" : "Policy effect",
+            "enum" : [
+              "ALLOW",
+              "DENY"
+            ]
+          },
+          "endTime" : {
+            "type" : "string",
+            "format" : "date-time",
+            "description" : "End of the valid time range"
+          },
+          "excludedUserIds" : {
+            "type" : "array",
+            "description" : "Excluded user IDs",
+            "items" : {
+              "type" : "string",
+              "description" : "Excluded user IDs",
+              "minLength" : 1
+            },
+            "maxItems" : 200,
+            "minItems" : 0
+          },
+          "name" : {
+            "type" : "string",
+            "description" : "Policy name",
+            "maxLength" : 128,
+            "minLength" : 0
+          },
+          "priority" : {
+            "type" : "integer",
+            "format" : "int32",
+            "description" : "Evaluation priority, lower values are evaluated first",
+            "maximum" : 10000,
+            "minimum" : 0
+          },
+          "regionCodes" : {
+            "type" : "array",
+            "description" : "Region codes",
+            "items" : {
+              "type" : "string",
+              "description" : "Region codes",
+              "minLength" : 1
+            },
+            "maxItems" : 20,
+            "minItems" : 0
+          },
+          "regionScope" : {
+            "type" : "string",
+            "description" : "Region scope",
+            "enum" : [
+              "UNLIMITED",
+              "INSIDE",
+              "OUTSIDE"
+            ]
+          },
+          "requireMfa" : {
+            "type" : "boolean",
+            "description" : "Whether MFA is required"
+          },
+          "startTime" : {
+            "type" : "string",
+            "format" : "date-time",
+            "description" : "Start of the valid time range"
+          },
+          "subjects" : {
+            "type" : "array",
+            "description" : "Included users, user groups or organizations",
+            "items" : {
+              "$ref" : "#/components/schemas/AuthenticationPolicySubjectParam"
+            },
+            "maxItems" : 200,
+            "minItems" : 0
+          },
+          "timeScope" : {
+            "type" : "string",
+            "description" : "Time scope",
+            "enum" : [
+              "UNLIMITED",
+              "CUSTOM"
+            ]
+          },
+          "userScope" : {
+            "type" : "string",
+            "description" : "User scope",
+            "enum" : [
+              "ALL_USERS",
+              "CUSTOM"
+            ]
+          }
+        },
+        "required" : [
+          "effect",
+          "name",
+          "priority",
+          "regionScope",
+          "requireMfa",
+          "timeScope",
+          "userScope"
+        ]
+      },
+      "AuthenticationPolicySubjectParam" : {
+        "type" : "object",
+        "description" : "Authentication policy subject condition",
+        "properties" : {
+          "subjectId" : {
+            "type" : "string",
+            "description" : "Subject ID",
+            "maxLength" : 64,
+            "minLength" : 0
+          },
+          "subjectType" : {
+            "type" : "string",
+            "description" : "Subject type",
+            "enum" : [
+              "USER",
+              "USER_GROUP",
+              "ORGANIZATION"
+            ]
+          }
+        },
+        "required" : [
+          "subjectId",
+          "subjectType"
+        ]
+      },
+      "AuthenticationPolicySubjectResult" : {
+        "type" : "object",
+        "description" : "Authentication policy subject condition",
+        "properties" : {
+          "subjectId" : {
+            "type" : "string",
+            "description" : "Subject ID"
+          },
+          "subjectType" : {
+            "type" : "string",
+            "description" : "Subject type",
+            "enum" : [
+              "USER",
+              "USER_GROUP",
+              "ORGANIZATION"
+            ]
           }
         }
       },
@@ -11955,6 +12701,66 @@
           "provider"
         ]
       },
+      "MfaConfigurationResult" : {
+        "type" : "object",
+        "description" : "MFA configuration",
+        "properties" : {
+          "enabledMethods" : {
+            "type" : "array",
+            "description" : "Enabled MFA methods",
+            "items" : {
+              "type" : "string",
+              "description" : "Enabled MFA methods",
+              "enum" : [
+                "SMS",
+                "EMAIL",
+                "OTP",
+                "FACE",
+                "FINGERPRINT"
+              ]
+            }
+          },
+          "supportedMethods" : {
+            "type" : "array",
+            "description" : "Supported MFA methods",
+            "items" : {
+              "type" : "string",
+              "description" : "Supported MFA methods",
+              "enum" : [
+                "SMS",
+                "EMAIL",
+                "OTP",
+                "FACE",
+                "FINGERPRINT"
+              ]
+            }
+          }
+        }
+      },
+      "MfaConfigurationSaveParam" : {
+        "type" : "object",
+        "description" : "MFA configuration save parameters",
+        "properties" : {
+          "enabledMethods" : {
+            "type" : "array",
+            "description" : "Enabled MFA methods",
+            "items" : {
+              "type" : "string",
+              "description" : "Enabled MFA methods",
+              "enum" : [
+                "SMS",
+                "EMAIL",
+                "OTP",
+                "FACE",
+                "FINGERPRINT"
+              ]
+            }
+          }
+        },
+        "required" : [
+          "enabledMethods"
+        ]
+      },
       "MgtAppGroupListResult" : {
         "type" : "object",
         "description" : "Group list response",
@@ -13096,6 +13902,22 @@
           }
         }
       },
+      "PageAuthenticationPolicyResult" : {
+        "type" : "object",
+        "description" : "Response body",
+        "properties" : {
+          "list" : {
+            "type" : "array",
+            "description" : "Data items",
+            "items" : {
+              "$ref" : "#/components/schemas/AuthenticationPolicyResult"
+            }
+          },
+          "pagination" : {
+            "$ref" : "#/components/schemas/Pagination"
+          }
+        }
+      },
       "PageGetAppListResult" : {
         "type" : "object",
         "description" : "Response body",
@@ -13557,6 +14379,20 @@
           }
         }
       },
+      "RegionOptionResult" : {
+        "type" : "object",
+        "description" : "Selectable region",
+        "properties" : {
+          "code" : {
+            "type" : "string",
+            "description" : "Region code"
+          },
+          "name" : {
+            "type" : "string",
+            "description" : "Region name"
+          }
+        }
+      },
       "ResetPasswordParam" : {
         "type" : "object",
         "description" : "Password reset request",
@@ -13955,6 +14791,7 @@
               "reset_password",
               "reset_password_success",
               "login",
+              "mfa",
               "welcome_sms",
               "password_soon_expired_remind"
             ]
@@ -14070,6 +14907,7 @@
               "role",
               "administrator",
               "password_policy",
+              "authentication_policy",
               "mail_template",
               "identity_provider",
               "mgt",
@@ -14100,6 +14938,7 @@
               "reset_password",
               "reset_password_success",
               "login",
+              "mfa",
               "welcome_sms",
               "password_soon_expired_remind"
             ]
