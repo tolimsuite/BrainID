@@ -16,6 +16,7 @@ import cn.tolim.brainid.core.context.ContextService;
 import cn.tolim.brainid.support.i18n.Messages;
 import cn.tolim.brainid.support.util.HttpUrlUtils;
 import com.aliyun.dingtalkcontact_1_0.models.GetUserHeaders;
+import com.aliyun.dingtalkcontact_1_0.models.GetUserRequest;
 import com.aliyun.dingtalkcontact_1_0.models.GetUserResponse;
 import com.aliyun.dingtalkcontact_1_0.models.GetUserResponseBody;
 import com.aliyun.dingtalkoauth2_1_0.Client;
@@ -153,7 +154,9 @@ public class DingtalkOAuth2AuthenticationFilter
       headers.setXAcsDingtalkAccessToken(accessToken);
       com.aliyun.dingtalkcontact_1_0.Client client =
           new com.aliyun.dingtalkcontact_1_0.Client(clientConfig);
-      GetUserResponse response = client.getUserWithOptions("me", headers, new RuntimeOptions());
+      GetUserResponse response =
+          client.getUserWithOptions(
+              "me", new GetUserRequest(), headers, new RuntimeOptions());
       GetUserResponseBody body = response == null ? null : response.getBody();
       if (body == null) {
         logger.error(Messages.get("log.authentication.dingtalk.login_empty_user_info"));
