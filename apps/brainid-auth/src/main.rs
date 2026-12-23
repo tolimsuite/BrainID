@@ -1815,6 +1815,10 @@ async fn build_state() -> AppState {
             .username(&ds.username)
             .password(&ds.password),
     );
+    if let Err(error) = brainid_core::migrations::migrate(&pool).await {
+        tracing::error!(error = %error, "database migration failed");
+        std::process::exit(1);
+    }
     let redis_url = config::redis_url();
     let client = redis::Client::open(redis_url.clone()).expect("valid redis url");
     let redis = redis::aio::ConnectionManager::new(client)
