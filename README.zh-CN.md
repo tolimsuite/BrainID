@@ -87,7 +87,6 @@ PostgreSQL 使用 `migrations/` 中由 Liquibase 管理的表结构保存账号�
 | `migrations/` | PostgreSQL 的 Liquibase changelog |
 | `scripts/` | 数据库迁移、验证、E2E 与维护脚本 |
 | `deploy/` | Compose 文件、nginx 模板、supervisord、运行脚本与 `.env.example` |
-| `docs/` | 架构决策、数据库与部署指南、验证记录 |
 | `api-docs/` | 已提交的 OpenAPI 契约，位于 `openapi/v3_0/` |
 
 ## 快速开始
@@ -113,8 +112,7 @@ bash scripts/bootstrap-db.sh
 首次启动时，`brainid-mgt` 会自动初始化基线数据：根组织、三个默认应用分组、默认 GeoIP
 设置、`security.aes_secret` 与 `parsonbyte` 管理员。初始密码随机生成并写入容器内的
 `/data/.brainid/secrets/initialAdminPassword`；如需使用固定初始密码，请在启动前设置
-`BRAINID_INITIAL_PASSWORD_TYPE=value` 与 `BRAINID_INITIAL_PASSWORD_VALUE`。完整说明见
-[docs/DB_BOOTSTRAP.md](docs/DB_BOOTSTRAP.md)。
+`BRAINID_INITIAL_PASSWORD_TYPE=value` 与 `BRAINID_INITIAL_PASSWORD_VALUE`。
 
 ### 2. 启动 Docker 服务
 
@@ -142,7 +140,7 @@ PostgreSQL、Redis、RabbitMQ 与 Elasticsearch 指向 `host.docker.internal`。
 1Panel compose 文件是位于外部 TLS 反向代理之后的私有部署：复制 `deploy/.env.example` 为
 `deploy/.env`、填入所有占位值、设置 `BRAINID_SERVER_TRUSTEDPROXYCIDRS`，然后运行
 `docker compose --env-file deploy/.env -f deploy/docker-compose-1panel.yml up -d`。任何曾出现在
-旧公开版本中的凭证都应轮换。完整部署说明见 [docs/DEPLOYMENT.md](docs/DEPLOYMENT.md)。
+旧公开版本中的凭证都应轮换。
 
 ### 从源码运行
 
@@ -156,8 +154,7 @@ docker compose -f deploy/docker-compose.local.yml up -d
 ```
 
 其凭证与下方环境变量一致。停止：`docker compose -f deploy/docker-compose.local.yml down`
-（加 `-v` 同时删除数据卷）。生产部署请使用外部 PostgreSQL、Redis、RabbitMQ 与 Elasticsearch，
-详见 [docs/DEPLOYMENT.md](docs/DEPLOYMENT.md)。
+（加 `-v` 同时删除数据卷）。生产部署请使用外部 PostgreSQL、Redis、RabbitMQ 与 Elasticsearch。
 
 ```bash
 export BRAINID_DATASOURCE_URL=jdbc:postgresql://localhost:5432/brainid
@@ -206,8 +203,7 @@ bun run --filter @brainid/mgt dev      # http://localhost:4300
 ## 配置
 
 所有 BrainID 专属设置都是带 `BRAINID_` 前缀的环境变量，标准运行时变量 `RUST_LOG` 与 `TZ`
-同样生效。Compose 文件会传递下表设置；`deploy/.env.example` 列出完整配置，
-[docs/DEPLOYMENT.md](docs/DEPLOYMENT.md) 是部署参考。
+同样生效。Compose 文件会传递下表设置；`deploy/.env.example` 列出完整配置。
 
 | 变量 | 默认值 | 用途 |
 | --- | --- | --- |
@@ -286,12 +282,6 @@ CI 通过 `bun run version:check` 拒绝版本漂移。
 每个应用都在自己的端口暴露 `/actuator/health`、`/actuator/health/readiness` 与
 `/actuator/health/liveness`。容器健康检查探测 readiness，nginx 对 `/actuator/` 返回 404，
 使这些端点保持内部使用。未实现 Actuator metrics。
-
-## 文档
-
-从 [docs/README.md](docs/README.md) 查看 workspace 命令参考。`docs/` 下还有
-[部署指南](docs/DEPLOYMENT.md)、[数据库引导](docs/DB_BOOTSTRAP.md)、
-[架构决策](docs/DECISIONS.md) 以及协议和 E2E 说明。
 
 ## 参与贡献
 

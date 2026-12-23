@@ -94,7 +94,6 @@ SPA (`@brainid/auth`), the user center (`@brainid/uc`), and the administration c
 | `migrations/` | Liquibase changelogs for the PostgreSQL schema |
 | `scripts/` | Database migration, verification, E2E, and maintenance scripts |
 | `deploy/` | Compose files, nginx templates, supervisord, runtime scripts, and `.env.example` |
-| `docs/` | Architecture decisions, database and deployment guides, and verification notes |
 | `api-docs/` | Committed OpenAPI contract under `openapi/v3_0/` |
 
 ## Quick start
@@ -123,7 +122,7 @@ default app groups, the default GeoIP setting, `security.aes_secret`, and the `p
 administrator. The initial password is random and written to
 `/data/.brainid/secrets/initialAdminPassword` in the container; set
 `BRAINID_INITIAL_PASSWORD_TYPE=value` and `BRAINID_INITIAL_PASSWORD_VALUE` before startup to use
-a fixed initial password instead. See [docs/DB_BOOTSTRAP.md](docs/DB_BOOTSTRAP.md) for details.
+a fixed initial password instead.
 
 ### 2. Start the Docker stack
 
@@ -152,8 +151,7 @@ generic compose file serves plain HTTP on port `8080` by default. For TLS, put `
 reverse proxy: copy `deploy/.env.example` to `deploy/.env`, fill in every placeholder, set
 `BRAINID_SERVER_TRUSTEDPROXYCIDRS`, and start it with
 `docker compose --env-file deploy/.env -f deploy/docker-compose-1panel.yml up -d`. Rotate any
-credential that ever appeared in an earlier public revision. See
-[docs/DEPLOYMENT.md](docs/DEPLOYMENT.md) for the full deployment guide.
+credential that ever appeared in an earlier public revision.
 
 ### Run from source
 
@@ -169,7 +167,7 @@ docker compose -f deploy/docker-compose.local.yml up -d
 It binds the middleware to `127.0.0.1` and uses the credentials expected by the exports below.
 Stop it with `docker compose -f deploy/docker-compose.local.yml down` (add `-v` to also remove
 its data volumes). Production deployments use an external PostgreSQL, Redis, RabbitMQ, and
-Elasticsearch instead; see [docs/DEPLOYMENT.md](docs/DEPLOYMENT.md).
+Elasticsearch instead.
 
 ```bash
 export BRAINID_DATASOURCE_URL=jdbc:postgresql://localhost:5432/brainid
@@ -220,8 +218,7 @@ bun run --filter @brainid/mgt dev      # http://localhost:4300
 
 All BrainID-specific settings use environment variables with the `BRAINID_` prefix; the standard
 runtime variables `RUST_LOG` and `TZ` apply as well. The Compose files pass the following settings
-through; `deploy/.env.example` lists the complete set, and
-[docs/DEPLOYMENT.md](docs/DEPLOYMENT.md) is the deployment reference.
+through; `deploy/.env.example` lists the complete set.
 
 | Variable | Default | Purpose |
 | --- | --- | --- |
@@ -303,12 +300,6 @@ Each application exposes `/actuator/health`, `/actuator/health/readiness`, and
 `/actuator/health/liveness` on its own port. The container health check probes readiness and
 nginx returns 404 for `/actuator/` so these endpoints stay internal. Actuator metrics are not
 implemented.
-
-## Documentation
-
-Start with [docs/README.md](docs/README.md) for the workspace command reference. Other guides live
-in `docs/`: [deployment](docs/DEPLOYMENT.md), [database bootstrap](docs/DB_BOOTSTRAP.md),
-[architecture decisions](docs/DECISIONS.md), and the protocol and E2E notes.
 
 ## Contributing
 
