@@ -179,7 +179,7 @@ is kept as historical parity evidence.
    legacy builds its templates with `PrefixedStringRedisSerializer(cacheProperties.getRedis().getKeyPrefix())`
    and `legacy.cache.redis.key-prefix=brainid`; Rust wrote unprefixed `protocol:jwt:*` and
    `protocol:saml:replay:*` keys. The keys now start with `brainid:`; tests updated
-   (`builds_java_compatible_redis_keys`, `replay_cache_key_matches_java_layout`). The live TTL
+   (`builds_legacy_compatible_redis_keys`, `replay_cache_key_matches_legacy_layout`). The live TTL
    steps and the legacy-key-absent checks prove the layout.
 4. **JWT header had an extra `typ: JWT`** (`crates/brainid-protocol/brainid-protocol-jwt/src/token.rs`):
    legacy's Nimbus `new JWSHeader(JWSAlgorithm.RS256)` serializes only `{"alg":"RS256"}`. Rust

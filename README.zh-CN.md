@@ -75,7 +75,7 @@ PostgreSQL 使用 `migrations/` 中由 Liquibase 管理的表结构保存账号�
 
 `web/` 中的前端是 React 19 与 Ant Design 的 Bun workspace：登录 SPA（`@brainid/auth`）、
 用户中心（`@brainid/uc`）、管理控制台（`@brainid/mgt`），以及共享 UI、国际化、认证与
-自动生成的 API 客户端包。
+已提交的 API 客户端包。
 
 ## 仓库结构
 
@@ -262,8 +262,9 @@ bun run typecheck
 bun run test
 ```
 
-`@brainid/api-client` 由已提交的 OpenAPI 契约通过 `bun run openapi:generate` 生成。生成器
-`openapi-generator-cli` 需要 generator runtime；CI 会拒绝生成客户端与契约不一致的提交。
+`@brainid/api-client` 为已提交的 axios 客户端，需与已提交的 OpenAPI 契约同步维护。
+在 `web/` 运行 `bun run openapi:check`，会调用 Rust 工具 `brainid-openapi-client-check` 校验
+每个契约操作都有对应客户端方法，且 `apiBasePath` 一致；不一致时 CI 会失败。
 
 Playwright 冒烟测试需要已启动的完整服务：
 

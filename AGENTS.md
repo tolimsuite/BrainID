@@ -87,15 +87,15 @@ These instructions apply to the entire repository.
   every crate and application.
 - Web verification: from `web/`, run `bun install --frozen-lockfile`, `bun run typecheck`,
   `bun run test`, and `bun run build:api-client` — none are part of `bash scripts/verify-all.sh`.
-  `bun run version:check` rejects version drift, and `bun run openapi:generate` must leave the
-  generated `@brainid/api-client` unchanged.
+  `bun run version:check` rejects version drift. `cargo run --locked -p brainid-openapi-client-check`
+  verifies the checked-in `@brainid/api-client` covers every OpenAPI operation and base path.
 - Integration verification: `.github/workflows/ci.yml` has `rust`, `web`, `security`, and `e2e` jobs.
   `rust` runs `cargo fmt --all --check`, `cargo clippy --workspace --all-targets -- -D warnings`,
-  `cargo test --workspace`, then `bash scripts/bootstrap-db.sh` against PostgreSQL, then
+  `cargo test --workspace`, `cargo run --locked -p brainid-openapi-client-check`, then
+  `bash scripts/bootstrap-db.sh` against PostgreSQL, then
   `BRAINID_HTTP_SMOKE=1 cargo test -p brainid-auth --test http_contract`.
-  `web` runs the `bun run openapi:generate` drift
-  check (the generator runtime is installed only for the openapi-generator-cli tool), `bun run version:check`,
-  `bun run build:api-client`, `bun run typecheck`, and `bun run test`. `e2e` bootstraps the
+  `web` runs `bun run version:check`, `bun run build:api-client`, `bun run typecheck`, and
+  `bun run test`. `e2e` bootstraps the
   database, builds the Rust image, starts the compose stack, and runs the Playwright smoke suite.
   `security` runs free OSS scans (Semgrep, Trivy, gitleaks) against the whole repository. Scanner
   images are pinned in `.github/security/docker-compose.yml` and updated by Dependabot. Accepted
@@ -117,11 +117,12 @@ These instructions apply to the entire repository.
   The OpenAPI document filename still derives from the application version.
 - The committed contract lives at `api-docs/openapi/v3_0/apis_api_<version>.json` and is the
   external HTTP contract the Rust applications serve.
-- Regenerate the typed web client from `web/` with `bun run openapi:generate`; the
-  generated `src/` tree and entry file are committed and CI rejects drift.
+- The typed web client is checked in under `web/packages/api-client`; update its `src/` and
+  `entry/api-client.ts` alongside the contract. Verify it with
+  `cargo run --locked -p brainid-openapi-client-check` (or `bun run openapi:check` from `web/`).
 - Check static route coverage in the Rust applications with
   `python3 scripts/route-coverage.py` (it reads the committed OpenAPI document).
-- There is no backend code-generation or contract-validation build step in the Rust workspace.
+- The Rust workspace verifies the checked-in client against every OpenAPI operation and the base path.
 
 ## Internationalization
 
@@ -163,14 +164,11 @@ These instructions apply to the entire repository.
   `BRAINID_E2E_ADMIN_PASSWORD` to the administrator's current password and
   `BRAINID_E2E_TARGET_PASSWORD` to the password used after a forced reset. The suite drives the
   UI only; apart from the bootstrapped baseline administrator it needs no pre-populated data.
-- `@brainid/api-client` is generated from the committed OpenAPI contract with
-  `openapi-generator-cli` (typescript-axios generator, version pinned in `openapitools.json`;
-  the generator CLI requires its runtime dependency)
-  via `bun run openapi:generate`. The generated `src/` tree and `entry/api-client.ts` are
-  committed; do not edit them by hand — adjust the scripts in `packages/api-client/scripts/` or
-  the backend contract instead. The entry exports `apiBasePath`, derived from the contract
-  paths during generation; build URLs for endpoints outside the contract (login, logout, OTP)
-  from it instead of hardcoding the versioned prefix.
+- `@brainid/api-client` is the checked-in axios client under `web/packages/api-client`
+  (`src/` and `entry/api-client.ts`). Keep it in sync with the committed OpenAPI contract and
+  verify it with `bun run openapi:check` from `web/` (which runs the Rust
+  `brainid-openapi-client-check` tool). The entry exports `apiBasePath`; build URLs for endpoints
+  outside the contract (login, logout, OTP) from it instead of hardcoding the versioned prefix.
 - `web/apps/mgt` is the administration console (Umi Max SPA, port 4300). It signs
   administrators in through the auth service's OIDC provider (registration `mgt`); the mgt
   chain maps the ID token subject to an ADMIN identity. The user table is shared with the
@@ -227,10 +225,10 @@ These instructions apply to the entire repository.
   `antd-img-crop`, `classnames`, `react-fast-marquee` (announcement banner), `dayjs` (the date
   engine Ant Design pickers use; picker values are dayjs objects), and
   `google-libphonenumber` (phone number parsing and validation) for frontend code; plus
-  `typescript`, `@openapitools/openapi-generator-cli`, `vitest`, `jsdom`,
-  `@testing-library/react`, `@playwright/test` (E2E smoke), and `rimraf` for tooling. Do not
-  add another HTTP client, i18n library, UI or charting library, or OpenAPI generator without
-  recording the decision here.
+  `typescript`, `vitest`, `jsdom`, `@testing-library/react`, `@playwright/test` (E2E smoke),
+  and `rimraf` for tooling. Do not add another HTTP client, i18n library, UI or charting library
+  without recording the decision here. The API client is validated by the Rust
+  `brainid-openapi-client-check` tool; do not add an external OpenAPI generator.
 
 ## Container Deployment
 

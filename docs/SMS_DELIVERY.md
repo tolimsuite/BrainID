@@ -26,7 +26,7 @@
     parameter order), `ExtendCode`, `SessionContext`, `SenderId`; headers
     `Content-Type: application/json; charset=utf-8`, `Authorization: TC3-HMAC-SHA256 ...`
     (`content-type;host` signed headers), `X-TC-Action: SendSms`, `X-TC-Timestamp`,
-    `X-TC-Version: 2021-01-11`, `X-TC-Region` and `X-TC-RequestClient: SDK_JAVA_3.2.72`.
+    `X-TC-Version: 2021-01-11`, `X-TC-Region` and `X-TC-RequestClient: brainid-rust`.
     `SendStatusSet[0].Code == "Ok"` is success; a `Response.Error` maps to a failure response.
   - **Qiniu** (`QiNiuSmsProviderSend`): HTTP POST to `https://sms.qiniuapi.com/v1/message/single`
     with JSON `{template_id, mobile, parameters}`, `Content-Type: application/json`,
@@ -101,9 +101,9 @@
   return no `SmsResponse` (the legacy provider's unchecked AIOOBE/NPE escapes, no send
   record is saved); Qiniu non-2xx responses are failures even when the body has a
   `message_id` (QiniuException caught → `"failure"`); Qiniu sends the
-  `QiniuJava/7.19.0` user agent with 10 s connect / 30 s read timeouts and Tencent uses the
+  `Qiniulegacy/7.19.0` user agent with 10 s connect / 30 s read timeouts and Tencent uses the
   SDK's 60 s connect timeout. Still approximated: no SDK retry logic, no `okhttp/4.x`
-  user-agent string on Tencent, no generator runtime-specific TLS/connection-pool tuning, and protocol
+  user-agent string on Tencent, no SDK-specific TLS/connection-pool tuning, and protocol
   parse failures map to failure responses rather than unchecked parse exceptions;
   `SmsConfig.language` is parsed but the legacy SMS path does not use it for template
   selection. No external provider was called; there is no recorded legacy-vs-Rust HTTP replay

@@ -277,9 +277,9 @@ bun run typecheck
 bun run test
 ```
 
-`@brainid/api-client` is generated from the committed OpenAPI contract with
-`bun run openapi:generate`. The generator (`openapi-generator-cli`) needs generator runtime; CI rejects drift
-between the generated client and the contract.
+`@brainid/api-client` is checked in and maintained alongside the committed OpenAPI contract.
+Run `bun run openapi:check` to validate it with the Rust `brainid-openapi-client-check` tool;
+CI rejects a client missing any contract operation or using a stale `apiBasePath`.
 
 The Playwright smoke suite needs a running stack:
 

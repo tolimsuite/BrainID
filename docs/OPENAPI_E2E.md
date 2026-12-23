@@ -28,9 +28,8 @@ The seed script uses `docker exec` for `psql` (PostgreSQL) and `redis-cli` (Redi
 
 `node scripts/e2e-openapi-seed.mjs` hard-deletes the fixture rows (including rows created
 through the API, matched by the `rt_openapi_e2e_` prefix), re-inserts them and deletes the fixture's
-Redis keys. Redis token keys are generator runtime-serialized (binary), so the cleanup runs a Lua
-`EVAL` over `KEYS *` and removes keys or `brainid:openapi:access_token:` values containing
-the fixture marker; a `SCAN pattern` would miss the binary keys. This also removes the
+Redis keys. OpenAPI token keys are plain text and values are JSON; the cleanup removes fixture
+keys and `brainid:openapi:access_token:` values containing the fixture marker. This also removes the
 `brainidapp:basic::<clientId>` cache entry for the fixture app, so each run starts with the
 same app lookup state. `--cleanup` removes the fixture without re-inserting it.
 
@@ -109,26 +108,15 @@ checks (`2026-01-01T00:00:00`, `2026-01-02T00:00:00`).
 
 ## Redis access-token storage
 
-The token store uses the `JdkSerializationRedisSerializer` encoding: keys and values are legacy
-ObjectStream bytes, not UTF-8 strings/JSON. `access_token.rs` uses the same encoding:
+The token store uses plain UTF-8 Redis keys and JSON values:
 
-- keys: `AC ED 00 05 74 <len> "brainid:openapi:[index:|access_token:]<value>"`;
-- index value: a serialized String with the token value;
-- token value: a serialized `brainid.brainid.openapi.authorization.AccessToken` object with
-  fields `clientId`, `expiresIn` (boxed `legacy.lang.Integer`) and `value`, including the legacy
-  computed serialVersionUID and the ObjectStream handle reference for the repeated `Ljava/lang/String;`
-  descriptor. The codec handles modified UTF-8 (legacy's `writeUTF` format) for keys/values.
-- TTLs remain 7200s (`EX 7200` on both keys, `TTL` for the remaining lifetime).
+- keys: `brainid:openapi:index:<clientId>` and `brainid:openapi:access_token:<token>`;
+- index value: the token string;
+- token value: JSON with `client_id`, `value` and `expires_in`;
+- TTLs are 7200s (`EX 7200` on both keys, `TTL` for the remaining lifetime).
 
-Unit tests in `apps/brainid-open-api/src/access_token.rs` compare the encoder byte-for-byte with
-golden bytes captured from a historical legacy-issued Redis entry, decode those golden bytes,
-round-trip non-ASCII modified UTF-8, and reject malformed/truncated streams.
-
-Historical note: the removed legacy-vs-Rust script had an `interop` block (4 checks) that let each
-implementation issue a token and validated it with the other through the shared Redis store.
-That cross-implementation mode was removed with legacy; the Rust-only script no longer has an
-`interop` block. Before the historical codec fix Rust wrote plain UTF-8 keys/JSON values, so a
-client token became invalid when traffic moved between implementations.
+Unit tests in `apps/brainid-open-api/src/access_token.rs` cover the plain key names, JSON payload,
+round-trip and invalid-payload handling.
 
 ## Behavior probes (former legacy-defect paths)
 
@@ -176,7 +164,7 @@ below is kept as historical parity evidence.
 - `match: true`, `diffs: []`, **116 compared normalized steps**, legacy **113/113**
   checks, Rust **113/113** checks;
 - `interop.passed: true`, 4/4 cross-implementation token checks;
-- `javaDefects.reproduced: true`, `javaDefects.rustHealthy: true`;
+- `legacyDefects.reproduced: true`, `legacyDefects.rustHealthy: true`;
 - observations: token length 128, token reused on the second call, created user found in list,
   for both servers.
 

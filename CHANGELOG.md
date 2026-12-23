@@ -23,15 +23,18 @@ All notable changes to BrainID are documented here.
 - Rewrite the backend in Rust on axum and Tokio. The workspace now contains four services
   (`brainid-auth`, `brainid-uc`, `brainid-mgt`, `brainid-open-api`) and shared crates for core
   services, protocol hosting, identity sources, audit, messaging, and synchronization. The
-  previous backend and legacy build build were removed.
+  previous backend and legacy build were removed.
 - Restore the Liquibase changelogs for PostgreSQL schema migrations and the former system
   initializers in Rust. On first start, `brainid-mgt` creates the root organization, default
   app groups, default settings, and the `parsonbyte` administrator; its initial password is
   random and written to `/data/.brainid/secrets/initialAdminPassword` (or `~/.brainid/...` from
   source), unless a fixed value is configured.
-- Standardize runtime configuration on `BRAINID_*` environment variables and `brainid.*` session
-  and serialized class names. Existing Redis sessions and OAuth authorization state need a fresh
-  sign-in after upgrading.
+- Standardize runtime configuration on `BRAINID_*` environment variables and store sessions,
+  tokens and protocol records as Rust-native JSON. Existing Redis sessions and OAuth
+  authorization state from the former implementation need a fresh sign-in after upgrading.
+- Remove the remaining external generator tooling: drop the OpenAPI generator dependency and runtime setup,
+  verify the checked-in API client with the Rust `brainid-openapi-client-check` tool, and remove
+  Elasticsearch heap environment overrides.
 - Rename legacy module and type names to Rust-native names, dissolve the top-level `rust/`
   directory into `docs/` and `scripts/`, and rename the frontend workspace from `brainid-web` to
   `web`.
