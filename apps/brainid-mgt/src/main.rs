@@ -1,0 +1,198 @@
+use std::net::SocketAddr;
+use std::sync::Arc;
+
+use axum::Router;
+use axum::middleware;
+use axum::routing::{get, post};
+use brainid_core::config::{self, DataSourceConfig};
+use brainid_core::web;
+use brainid_mgt::admin_guard::require_admin;
+use brainid_mgt::handlers::router as api_router;
+use brainid_mgt::state::AppState;
+use sqlx::postgres::PgPoolOptions;
+
+fn actuator_json(body: serde_json::Value) -> axum::response::Response {
+    let bytes = serde_json::to_vec(&body).unwrap_or_default();
+    let mut response = axum::response::Response::new(axum::body::Body::from(bytes));
+    response.headers_mut().insert(
+        axum::http::header::CONTENT_TYPE,
+        axum::http::HeaderValue::from_static("application/vnd.spring-boot.actuator.v3+json"),
+    );
+    response
+}
+
+async fn api_fallback(request: axum::extract::Request) -> axum::response::Response {
+    if request.uri().path().starts_with("/apis/") {
+        return web::unauthorized_response();
+    }
+    let mut response = web::json_response(&serde_json::json!({ "status": 404 }));
+    *response.status_mut() = axum::http::StatusCode::NOT_FOUND;
+    response
+}
+
+async fn health() -> axum::response::Response {
+    actuator_json(serde_json::json!({ "groups": ["liveness", "readiness"], "status": "UP" }))
+}
+
+async fn readiness() -> axum::response::Response {
+    actuator_json(serde_json::json!({ "status": "UP" }))
+}
+
+async fn build_state() -> AppState {
+    let ds = DataSourceConfig::from_env();
+    let pool = PgPoolOptions::new().max_connections(5).connect_lazy_with(
+        ds.url
+            .parse::<sqlx::postgres::PgConnectOptions>()
+            .expect("valid datasource url")
+            .username(&ds.username)
+            .password(&ds.password)
+            // Java writes createTime with JPA auditing's LocalDateTime.now() in the host zone.
+            .options([("timezone", "Asia/Shanghai")]),
+    );
+    let client = redis::Client::open(config::redis_url()).expect("valid redis url");
+    let redis = redis::aio::ConnectionManager::new(client)
+        .await
+        .expect("redis connection manager");
+    let rabbitmq =
+        brainid_core::message::rabbitmq::RabbitMqPublisherFactory::from_env_if_configured()
+            .expect("valid rabbitmq configuration");
+    let audit = brainid_audit::runtime::AuditRuntime::from_env(pool.clone());
+    let oidc_client =
+        brainid_mgt::oidc_client::OidcClientState::production(pool.clone(), redis.clone());
+    AppState {
+        pool,
+        redis,
+        rabbitmq,
+        audit,
+        identity_sources: std::sync::Arc::new(std::sync::OnceLock::new()),
+        oidc_client,
+    }
+}
+
+async fn csrf_middleware(
+    request: axum::extract::Request,
+    next: axum::middleware::Next,
+) -> axum::response::Response {
+    brainid_core::csrf::enforce(
+        request,
+        next,
+        brainid_mgt::csrf_policy::ignored,
+        brainid_core::csrf::CsrfFailureMode::RedirectHtml,
+    )
+    .await
+}
+
+#[tokio::main]
+async fn main() {
+    tracing_subscriber::fmt()
+        .with_env_filter(
+            tracing_subscriber::EnvFilter::try_from_default_env().unwrap_or_else(|_| "info".into()),
+        )
+        .init();
+    brainid_core::web::init(web::WebOptions::for_app("mgt"));
+    let settings = brainid_mgt::oidc_client::OidcClientSettings::from_env();
+    if let Err(message) = brainid_mgt::oidc_client::validate_settings(&settings) {
+        panic!("{message}");
+    }
+    let state = build_state().await;
+    if let Some(factory) = state.rabbitmq.as_ref() {
+        let redis_url = config::redis_url();
+        let registry = Arc::new(brainid_core::message::rabbitmq::ConfigRefreshRegistry::new());
+        let oidc_registry = Arc::new(
+            brainid_core::security::session_revocation::RedisOidcClientSessionRegistry::new(
+                redis_url.clone(),
+                "brainid:oidc:client-session:mgt",
+            ),
+        );
+        let session_registry = Arc::new(
+            brainid_core::security::session_revocation::RedisLocalSessionRegistry::new(
+                redis_url,
+                "brainid:mgt:session",
+            ),
+        );
+        let handler = Arc::new(
+            brainid_core::message::rabbitmq::RabbitMqConsumerHandler::new()
+                .with_config_refresh(registry)
+                .with_session_revocation(oidc_registry, session_registry)
+                .with_mail_delivery(Arc::new(
+                    brainid_core::message::mail::DatabaseMailDelivery::new(state.pool.clone()),
+                ))
+                .with_sms_delivery(Arc::new(
+                    brainid_core::message::sms::DatabaseSmsDelivery::new(state.pool.clone()),
+                )),
+        );
+        factory
+            .spawn_consumers(handler)
+            .expect("rabbitmq consumers");
+    }
+    let _identity_source_sync =
+        match brainid_mgt::services::identity_source_sync::IdentitySourceSyncRuntime::start(&state)
+            .await
+        {
+            Ok(runtime) => {
+                let _ = state.identity_sources.set(runtime.registry.clone());
+                runtime.spawn();
+                Some(runtime)
+            }
+            Err(error) => {
+                tracing::error!(error = %error, "{}", error.description());
+                None
+            }
+        };
+    let protected = api_router()
+        .layer(middleware::from_fn_with_state(
+            state.clone(),
+            brainid_mgt::audit::audit_middleware,
+        ))
+        .layer(middleware::from_fn_with_state(
+            state.clone(),
+            brainid_mgt::lock_middleware::lock_middleware,
+        ))
+        .layer(middleware::from_fn_with_state(state.clone(), require_admin));
+    let app = Router::new()
+        .route("/actuator/health", get(health))
+        .route("/actuator/health/readiness", get(readiness))
+        .route("/actuator/health/liveness", get(readiness))
+        .route(
+            "/apis/brainid.tolim.cn/v1/session/current_status",
+            get(brainid_mgt::handlers::session::current_status),
+        )
+        .route(
+            "/oauth2/authorization/mgt",
+            get(brainid_mgt::oidc_client::authorize),
+        )
+        .route(
+            "/login/oauth2/code/mgt",
+            get(brainid_mgt::oidc_client::callback),
+        )
+        .route(
+            "/apis/brainid.tolim.cn/v1/logout",
+            post(brainid_mgt::oidc_client::logout),
+        )
+        .route(
+            "/logout/connect/back-channel/mgt",
+            post(brainid_mgt::oidc_client::back_channel_logout),
+        )
+        .route(
+            "/apis/brainid.tolim.cn/v1/public_secret",
+            get(brainid_mgt::public_secret::public_secret),
+        )
+        .merge(protected)
+        .merge(brainid_mgt::handlers::identity_source::public_router())
+        .fallback(api_fallback)
+        .layer(middleware::from_fn(csrf_middleware))
+        .layer(middleware::from_fn(web::context_middleware))
+        .with_state(state);
+    let port = config::listen_port(1898);
+    let address = SocketAddr::from(([0, 0, 0, 0], port));
+    let listener = tokio::net::TcpListener::bind(address)
+        .await
+        .expect("bind listener");
+    tracing::info!(port, "brainid-mgt listening");
+    axum::serve(
+        listener,
+        app.into_make_service_with_connect_info::<SocketAddr>(),
+    )
+    .await
+    .expect("serve brainid-mgt");
+}

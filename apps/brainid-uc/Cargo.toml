@@ -1,0 +1,51 @@
+[package]
+name = "brainid-uc"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[lints]
+workspace = true
+
+[dependencies]
+brainid-application-cas = { workspace = true }
+brainid-application-core = { workspace = true }
+brainid-application-form = { workspace = true }
+brainid-application-jwt = { workspace = true }
+brainid-application-saml = { workspace = true }
+brainid-audit = { workspace = true }
+brainid-communal = { workspace = true }
+brainid-core = { workspace = true }
+brainid-protocol-cas = { workspace = true }
+brainid-protocol-core = { workspace = true }
+brainid-protocol-form = { workspace = true }
+brainid-protocol-jwt = { workspace = true }
+brainid-protocol-oidc = { workspace = true }
+brainid-protocol-saml = { workspace = true }
+brainid-support = { workspace = true }
+argon2 = { workspace = true }
+async-trait = { workspace = true }
+axum = { workspace = true, features = ["multipart", "original-uri"] }
+base64 = { workspace = true }
+chrono = { workspace = true }
+hex = { workspace = true }
+hmac = { workspace = true }
+http = { workspace = true }
+rand = { workspace = true }
+redis = { workspace = true }
+reqwest = { workspace = true }
+rsa = { workspace = true, features = ["sha2"] }
+serde = { workspace = true }
+serde_json = { workspace = true }
+serde_urlencoded = { workspace = true }
+sha2 = { workspace = true }
+sqlx = { workspace = true }
+tokio = { workspace = true }
+tracing = { workspace = true }
+tracing-subscriber = { workspace = true }
+url = { workspace = true }
+uuid = { workspace = true }
+
+[dev-dependencies]
+tower = { workspace = true, features = ["util"] }
