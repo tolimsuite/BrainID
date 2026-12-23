@@ -282,6 +282,15 @@ bun run test:e2e
 文档名也由它推导。修改版本后，同步 `Cargo.toml`，并在 `web/` 下执行 `bun run version:sync`；
 CI 通过 `bun run version:check` 拒绝版本漂移。
 
+容器镜像由本地手动构建并推送，CI 只负责创建 GitHub release/tag 与发送飞书通知。发布版本
+合入 `main` 且 CI 通过后：
+
+```bash
+docker login ccr.ccs.tencentyun.com
+VERSION="$(cat VERSIONS)"
+docker buildx build --platform linux/amd64,linux/arm64 --push   --tag "ccr.ccs.tencentyun.com/tolim/brainid:${VERSION}"   --tag ccr.ccs.tencentyun.com/tolim/brainid:latest   --build-arg "BRAINID_VERSION=${VERSION}"   --provenance=false --sbom=false .
+```
+
 每个应用都在自己的端口暴露 `/actuator/health`、`/actuator/health/readiness` 与
 `/actuator/health/liveness`。容器健康检查探测 readiness，nginx 对 `/actuator/` 返回 404，
 使这些端点保持内部使用。未实现 Actuator metrics。

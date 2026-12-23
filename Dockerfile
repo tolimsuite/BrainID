@@ -27,11 +27,15 @@ RUN set -eux; \
     esac; \
     echo "${target}" > /tmp/rust-target; \
     if [ "${target}" != "${host}" ]; then \
-      if [ "${host}" != "x86_64-unknown-linux-gnu" ] || [ "${target}" != "aarch64-unknown-linux-gnu" ]; then \
+      if [ "${host}" = "x86_64-unknown-linux-gnu" ] && [ "${target}" = "aarch64-unknown-linux-gnu" ]; then \
+        cross_packages="gcc-aarch64-linux-gnu libc6-dev-arm64-cross"; \
+      elif [ "${host}" = "aarch64-unknown-linux-gnu" ] && [ "${target}" = "x86_64-unknown-linux-gnu" ]; then \
+        cross_packages="gcc-x86-64-linux-gnu libc6-dev-amd64-cross"; \
+      else \
         echo "unsupported cross build: ${host} -> ${target}" >&2; exit 1; \
       fi; \
       apt-get update; \
-      apt-get install -y --no-install-recommends gcc-aarch64-linux-gnu libc6-dev-arm64-cross; \
+      apt-get install -y --no-install-recommends ${cross_packages}; \
       rm -rf /var/lib/apt/lists/*; \
       rustup target add "${target}"; \
     fi
@@ -43,10 +47,15 @@ RUN --mount=type=cache,target=/usr/local/cargo/registry \
     set -eux; \
     target="$(cat /tmp/rust-target)"; \
     host="$(rustc -vV | sed -n 's/^host: //p')"; \
-    if [ "${target}" != "${host}" ]; then \
+    if [ "${host}" = "x86_64-unknown-linux-gnu" ] && [ "${target}" = "aarch64-unknown-linux-gnu" ]; then \
       export CARGO_TARGET_AARCH64_UNKNOWN_LINUX_GNU_LINKER=aarch64-linux-gnu-gcc; \
       export CC_aarch64_unknown_linux_gnu=aarch64-linux-gnu-gcc; \
       export AR_aarch64_unknown_linux_gnu=aarch64-linux-gnu-ar; \
+    fi; \
+    if [ "${host}" = "aarch64-unknown-linux-gnu" ] && [ "${target}" = "x86_64-unknown-linux-gnu" ]; then \
+      export CARGO_TARGET_X86_64_UNKNOWN_LINUX_GNU_LINKER=x86_64-linux-gnu-gcc; \
+      export CC_x86_64_unknown_linux_gnu=x86_64-linux-gnu-gcc; \
+      export AR_x86_64_unknown_linux_gnu=x86_64-linux-gnu-ar; \
     fi; \
     cargo build --locked --release --target "${target}" \
       -p brainid-auth -p brainid-uc -p brainid-mgt -p brainid-open-api; \
