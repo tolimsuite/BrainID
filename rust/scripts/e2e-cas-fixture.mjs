@@ -1,5 +1,5 @@
 // Shared fixture definition for rust/scripts/e2e-cas-seed.mjs and e2e-cas-flow.mjs.
-// The app row and CAS config are temporary: seed before the Java-vs-Rust run and remove
+// The app row and CAS config are temporary: seed before the e2e run and remove
 // them with the seed script's --cleanup flag afterwards. CAS uses no certificate.
 const callbackPort = Number(process.env.BRAINID_E2E_CAS_CALLBACK_PORT || 18099);
 const callbackOrigin = 'http://127.0.0.1:' + callbackPort;

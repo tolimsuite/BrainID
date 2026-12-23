@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// Scripted Java-vs-Rust end-to-end proof for the hosted UC CAS endpoints.
+// Scripted Rust end-to-end proof for the hosted UC CAS endpoints.
 // It logs in through the real UC OIDC client chain, issues CAS tickets, validates them
 // through the 2.0, p3, legacy v1 and proxy endpoints, checks single use and logs out.
 import crypto from 'node:crypto';
@@ -20,7 +20,6 @@ const APP_ORIGIN = new URL(FIXTURE.serviceUrl).origin;
 function usage() {
   return [
     'Usage: node rust/scripts/e2e-cas-flow.mjs <auth-url> <uc-url>',
-    '       node rust/scripts/e2e-cas-flow.mjs <java-auth-url> <java-uc-url> <rust-auth-url> <rust-uc-url>',
     '',
     'Seed the fixture first with node rust/scripts/e2e-cas-seed.mjs and remove it with --cleanup.',
   ].join('\n');
@@ -483,22 +482,10 @@ async function runFlow(pair, credentials, callbackServer) {
     check('p3/serviceValidate returns the user and CAS attributes', p3.parsed.kind === 'authenticationSuccess' && p3.parsed.user === credentials.username && p3.parsed.attributes.username === credentials.username && typeof p3.parsed.attributes.userId === 'string' && p3.parsed.attributes.userId.length > 0, 'kind=' + p3.parsed.kind + ' attributes=' + Object.keys(p3.parsed.attributes || {}).join(','));
   }
 
-  if (pair.peerUcBase) {
-    const stCross = await casLogin('casLoginCrossServer');
-    if (stCross) {
-      const peerResponse = await request(pair.peerUcBase, new CookieJar(), 'GET', withQuery(CAS_BASE + '/serviceValidate', { service: FIXTURE.serviceUrl, ticket: stCross }));
-      const parsedPeer = parseCasResponse(peerResponse.text);
-      record('crossServiceValidate', { httpStatus: peerResponse.httpStatus, contentType: peerResponse.contentType, cas: normalizeCasResponse(parsedPeer, flowBases) });
-      check('the other implementation validates the shared-Redis service ticket', peerResponse.httpStatus === 200 && parsedPeer.kind === 'authenticationSuccess' && parsedPeer.user === credentials.username, 'status=' + peerResponse.httpStatus + ' kind=' + parsedPeer.kind);
-      const localAfterPeer = await casValidation('serviceValidateAfterCrossServer', '/serviceValidate', { service: FIXTURE.serviceUrl, ticket: stCross });
-      check('the local implementation sees the ticket consumed by its peer', localAfterPeer.parsed.kind === 'authenticationFailure' && localAfterPeer.parsed.code === 'INVALID_TICKET', 'kind=' + localAfterPeer.parsed.kind + ' code=' + localAfterPeer.parsed.code);
-    }
-  }
-
   const st3 = await casLogin('casLoginValidate');
   if (st3) {
     const v1 = await casValidateV1('validateV1', st3);
-    check('legacy /validate returns no for a valid ticket (Java short-circuit parity)', v1.httpStatus === 200 && v1.text === 'no\n\n', 'status=' + v1.httpStatus + ' text=' + JSON.stringify(v1.text));
+    check('legacy /validate returns no for a valid ticket', v1.httpStatus === 200 && v1.text === 'no\n\n', 'status=' + v1.httpStatus + ' text=' + JSON.stringify(v1.text));
     const v1Replay = await casValidateV1('validateV1Replay', st3);
     check('legacy /validate returns no after ticket reuse', v1Replay.httpStatus === 200 && v1Replay.text === 'no\n\n', 'status=' + v1Replay.httpStatus);
     const afterV1 = await casValidation('serviceValidateAfterLegacyValidate', '/serviceValidate', { service: FIXTURE.serviceUrl, ticket: st3 });
@@ -849,102 +836,41 @@ async function withRedisGuard(run) {
   }
 }
 
-function canonical(value) {
-  if (Array.isArray(value)) {
-    return value.map(canonical);
-  }
-  if (value && typeof value === 'object') {
-    const result = {};
-    for (const key of Object.keys(value).sort()) {
-      result[key] = canonical(value[key]);
-    }
-    return result;
-  }
-  return value;
-}
-
-function sameJson(left, right) {
-  return JSON.stringify(canonical(left)) === JSON.stringify(canonical(right));
-}
-
 async function main() {
   const args = process.argv.slice(2).filter((argument) => argument !== '--no-redis-guard');
   if (args.length === 0 || args.includes('--help') || args.includes('-h')) {
     console.log(usage());
     process.exit(args.length === 0 ? 2 : 0);
   }
-  if (args.length !== 2 && args.length !== 4) {
+  if (args.length !== 2) {
     console.error(usage());
     process.exit(2);
   }
-  const pairs = [];
-  if (args.length === 2) {
-    pairs.push({ role: null, authBase: args[0], ucBase: args[1] });
-  } else {
-    pairs.push({ role: 'java', authBase: args[0], ucBase: args[1] });
-    pairs.push({ role: 'rust', authBase: args[2], ucBase: args[3] });
-  }
-  for (const pair of pairs) {
-    for (const value of [pair.authBase, pair.ucBase]) {
-      const parsed = new URL(value);
-      if (parsed.protocol !== 'http:' && parsed.protocol !== 'https:') {
-        throw new Error('base URL must be http(s): ' + value);
-      }
-    }
-    pair.authBase = pair.authBase.replace(/\/+$/, '');
-    pair.ucBase = pair.ucBase.replace(/\/+$/, '');
-    if (new URL(pair.authBase).hostname !== new URL(pair.ucBase).hostname) {
-      throw new Error('auth and uc URLs must share a hostname for the shared browser cookie jar');
+  const pair = { authBase: args[0], ucBase: args[1] };
+  for (const value of [pair.authBase, pair.ucBase]) {
+    const parsed = new URL(value);
+    if (parsed.protocol !== 'http:' && parsed.protocol !== 'https:') {
+      throw new Error('base URL must be http(s): ' + value);
     }
   }
-  if (pairs.length === 2) {
-    pairs[0].peerUcBase = pairs[1].ucBase;
-    pairs[1].peerUcBase = pairs[0].ucBase;
+  pair.authBase = pair.authBase.replace(/\/+$/, '');
+  pair.ucBase = pair.ucBase.replace(/\/+$/, '');
+  if (new URL(pair.authBase).hostname !== new URL(pair.ucBase).hostname) {
+    throw new Error('auth and uc URLs must share a hostname for the shared browser cookie jar');
   }
   const credentials = {
     username: process.env.BRAINID_E2E_ADMIN_USERNAME || DEFAULT_USERNAME,
     password: process.env.BRAINID_E2E_ADMIN_PASSWORD || DEFAULT_PASSWORD,
   };
   const callbackServer = await startPgtCallbackServer(FIXTURE.callbackPort);
-  let outcomes;
+  let outcome;
   try {
-    outcomes = await withRedisGuard(async () => {
-      const results = [];
-      for (const pair of pairs) {
-        results.push(await runFlow(pair, credentials, callbackServer));
-      }
-      return results;
-    });
+    outcome = await withRedisGuard(() => runFlow(pair, credentials, callbackServer));
   } finally {
     await callbackServer.close();
   }
-  if (outcomes.length === 1) {
-    const outcome = outcomes[0];
-    console.log(JSON.stringify(outcome, null, 2));
-    process.exitCode = outcome.passed ? 0 : 1;
-    return;
-  }
-  const [java, rust] = outcomes;
-  const diffs = [];
-  for (const step of new Set([...Object.keys(java.steps), ...Object.keys(rust.steps)])) {
-    if (!sameJson(java.steps[step], rust.steps[step])) {
-      diffs.push({ step, java: java.steps[step] ?? null, rust: rust.steps[step] ?? null });
-    }
-  }
-  const match = diffs.length === 0 && java.passed && rust.passed;
-  const summary = {
-    match,
-    comparedSteps: Object.keys(java.steps).filter((step) => step in rust.steps),
-    baseUrls: {
-      java: { auth: java.baseUrls.auth, uc: java.baseUrls.uc },
-      rust: { auth: rust.baseUrls.auth, uc: rust.baseUrls.uc },
-    },
-    observations: { java: java.observations, rust: rust.observations },
-    checks: { java: java.checks, rust: rust.checks },
-    diffs,
-  };
-  console.log(JSON.stringify(summary, null, 2));
-  process.exitCode = match ? 0 : 1;
+  console.log(JSON.stringify(outcome, null, 2));
+  process.exitCode = outcome.passed ? 0 : 1;
 }
 
 main().catch((error) => {

@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// Scripted Java-vs-Rust end-to-end proof for the hosted UC JWT and SAML endpoints.
+// Scripted Rust end-to-end proof for the hosted UC JWT and SAML endpoints.
 // It logs in through the real UC OIDC client chain, issues a JWT SSO token and checks its
 // signature/claims/Redis layout, tests JWT SLO, then drives SAML metadata, AuthnRequest SSO,
 // response signature/claims, replay protection, SLO init, SLO request/response and logout.
@@ -36,7 +36,6 @@ const RSA_SHA256_URI = 'http://www.w3.org/2001/04/xmldsig-more#rsa-sha256';
 function usage() {
   return [
     'Usage: node rust/scripts/e2e-jwt-flow.mjs <auth-url> <uc-url>',
-    '       node rust/scripts/e2e-jwt-flow.mjs <java-auth-url> <java-uc-url> <rust-auth-url> <rust-uc-url>',
     '',
     'Seed the fixtures first with node rust/scripts/e2e-jwt-seed.mjs and remove them with --cleanup.',
   ].join('\n');
@@ -1506,68 +1505,30 @@ async function main() {
     console.log(usage());
     process.exit(args.length === 0 ? 2 : 0);
   }
-  if (args.length !== 2 && args.length !== 4) {
+  if (args.length !== 2) {
     console.error(usage());
     process.exit(2);
   }
-  const pairs = [];
-  if (args.length === 2) {
-    pairs.push({ role: null, authBase: args[0], ucBase: args[1] });
-  } else {
-    pairs.push({ role: 'java', authBase: args[0], ucBase: args[1] });
-    pairs.push({ role: 'rust', authBase: args[2], ucBase: args[3] });
+  const pair = { authBase: args[0], ucBase: args[1] };
+  for (const value of [pair.authBase, pair.ucBase]) {
+    const parsed = new URL(value);
+    if (parsed.protocol !== 'http:' && parsed.protocol !== 'https:') {
+      throw new Error('base URL must be http(s): ' + value);
+    }
   }
-  for (const pair of pairs) {
-    for (const value of [pair.authBase, pair.ucBase]) {
-      const parsed = new URL(value);
-      if (parsed.protocol !== 'http:' && parsed.protocol !== 'https:') {
-        throw new Error('base URL must be http(s): ' + value);
-      }
-    }
-    pair.authBase = pair.authBase.replace(/\/+$/, '');
-    pair.ucBase = pair.ucBase.replace(/\/+$/, '');
-    if (new URL(pair.authBase).hostname !== new URL(pair.ucBase).hostname) {
-      throw new Error('auth and uc URLs must share a hostname for the shared browser cookie jar');
-    }
+  pair.authBase = pair.authBase.replace(/\/+$/, '');
+  pair.ucBase = pair.ucBase.replace(/\/+$/, '');
+  if (new URL(pair.authBase).hostname !== new URL(pair.ucBase).hostname) {
+    throw new Error('auth and uc URLs must share a hostname for the shared browser cookie jar');
   }
   const credentials = {
     username: process.env.BRAINID_E2E_ADMIN_USERNAME || DEFAULT_USERNAME,
     password: process.env.BRAINID_E2E_ADMIN_PASSWORD || DEFAULT_PASSWORD,
   };
   const material = loadFixtureMaterial();
-  const outcomes = await withRedisGuard(async () => {
-    const results = [];
-    for (const pair of pairs) {
-      results.push(await runFlow(pair, credentials, material));
-    }
-    return results;
-  });
-  if (outcomes.length === 1) {
-    const outcome = outcomes[0];
-    console.log(JSON.stringify(outcome, null, 2));
-    process.exitCode = outcome.passed ? 0 : 1;
-    return;
-  }
-  const [java, rust] = outcomes;
-  const diffs = [];
-  for (const step of new Set([...Object.keys(java.steps), ...Object.keys(rust.steps)])) {
-    if (!sameJson(java.steps[step], rust.steps[step])) {
-      diffs.push({ step, java: java.steps[step] ?? null, rust: rust.steps[step] ?? null });
-    }
-  }
-  const match = diffs.length === 0 && java.passed && rust.passed;
-  console.log(JSON.stringify({
-    match,
-    comparedSteps: Object.keys(java.steps).filter((step) => step in rust.steps),
-    baseUrls: {
-      java: { auth: java.baseUrls.auth, uc: java.baseUrls.uc },
-      rust: { auth: rust.baseUrls.auth, uc: rust.baseUrls.uc },
-    },
-    observations: { java: java.observations, rust: rust.observations },
-    checks: { java: java.checks, rust: rust.checks },
-    diffs,
-  }, null, 2));
-  process.exitCode = match ? 0 : 1;
+  const outcome = await withRedisGuard(() => runFlow(pair, credentials, material));
+  console.log(JSON.stringify(outcome, null, 2));
+  process.exitCode = outcome.passed ? 0 : 1;
 }
 
 main().catch((error) => {

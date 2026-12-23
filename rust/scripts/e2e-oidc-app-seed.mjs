@@ -6,7 +6,7 @@
 //   node rust/scripts/e2e-oidc-app-seed.mjs --cleanup  # delete the fixture rows
 //
 // The RSA signing key is generated at seed time (never committed) and stored in
-// brainid_app_cert as PKCS8 private / SPKI public PEM, exactly like a Java-created cert.
+// brainid_app_cert as PKCS8 private / SPKI public PEM.
 // Requires Docker access to the local PostgreSQL container and, for the consent cleanup,
 // the local Redis container. Override names with BRAINID_E2E_PG_CONTAINER,
 // BRAINID_E2E_PG_USER, BRAINID_E2E_PG_DB, BRAINID_E2E_REDIS_CONTAINER, BRAINID_E2E_REDIS_DB.

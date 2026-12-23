@@ -1,6 +1,6 @@
 // Shared fixture definition for rust/scripts/e2e-jwt-seed.mjs and e2e-jwt-flow.mjs.
 // The two apps, their protocol configs and the generated certificates are temporary:
-// seed them before the Java-vs-Rust run and remove them with the seed script's --cleanup flag.
+// seed them before the e2e run and remove them with the seed script's --cleanup flag.
 export const FIXTURE = Object.freeze({
   jwt: Object.freeze({
     appId: 'fd0f10a0-0000-4000-8000-0000000000d1',

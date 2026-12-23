@@ -12,11 +12,10 @@ const TIMESTAMP_PATTERN = /^\d{4}-\d{2}-\d{2}[T ]\d{2}:\d{2}:\d{2}(\.\d+)?$/;
 function usage() {
   return [
     'Usage: node rust/scripts/e2e-openapi-flow.mjs <base-url>',
-    '       node rust/scripts/e2e-openapi-flow.mjs <java-base-url> <rust-base-url>',
     '',
     'Prerequisites: local PostgreSQL/Redis containers,',
-    '  node rust/scripts/e2e-openapi-seed.mjs            (run by this script before every server run)',
-    '  node rust/scripts/e2e-openapi-seed.mjs --cleanup  (run after the comparison)',
+    '  node rust/scripts/e2e-openapi-seed.mjs            (run by this script before the run)',
+    '  node rust/scripts/e2e-openapi-seed.mjs --cleanup  (run after the run)',
   ].join('\n');
 }
 
@@ -652,7 +651,7 @@ async function runFlow(baseUrl) {
   );
   recordResponse('app-account-list-after-orphan', await get('/account/app/account/list?current=1&pageSize=10'));
 
-  // Organization lifecycle on seeded rows (Java create/enable/disable are broken; see javaDefects).
+  // Organization lifecycle on seeded rows; the behavior probes below cover the success paths.
   expectCode('organization update renames the seeded child', recordResponse('organization-update-child', await send('PUT', '/account/organization/update', { id: F.childOrgId, name: 'RT OpenAPI E2E Child Renamed', type: 'group', order: '30', enabled: false, desc: 'updated child' })), '0');
   const orgChildAfterUpdate = recordResponse('organization-get-child-after-update', await get('/account/organization/' + F.childOrgId));
   const orgChildAfterUpdateResult = orgChildAfterUpdate.body?.result || {};
@@ -744,81 +743,7 @@ async function runDefectProbes(baseUrl) {
   return probes;
 }
 
-async function runInterop(javaBase, rustBase) {
-  const checks = [];
-  const check = (name, ok, detail) => {
-    checks.push(ok ? { name, ok: true } : { name, ok: false, detail: detail === undefined ? undefined : String(detail) });
-  };
-  resetFixture();
-  const javaTokenResponse = await request(javaBase, 'POST', API + '/auth/access_token', {
-    body: { client_id: F.clientId, client_secret: F.clientSecret },
-  });
-  const javaToken = typeof javaTokenResponse.body?.access_token === 'string' ? javaTokenResponse.body.access_token : null;
-  const rustAccepted = await request(rustBase, 'GET', API + '/account/user/list?current=1&pageSize=10', { token: javaToken });
-  check(
-    'Rust accepts an access token issued by Java from the shared Redis store',
-    rustAccepted.httpStatus === 200 && rustAccepted.body?.code === '0' && sameJson(listedIds(rustAccepted), [F.user1Id, F.user2Id].sort()),
-    'status=' + rustAccepted.httpStatus + ' body=' + JSON.stringify(rustAccepted.body),
-  );
-  const rustReuse = await request(rustBase, 'POST', API + '/auth/access_token', {
-    body: { client_id: F.clientId, client_secret: F.clientSecret },
-  });
-  check(
-    'Rust reads the Java-serialized index and returns the same access token',
-    rustReuse.httpStatus === 200 && rustReuse.body?.access_token === javaToken && Number.isInteger(rustReuse.body?.expires_in) && rustReuse.body.expires_in > 0,
-    'status=' + rustReuse.httpStatus,
-  );
-
-  resetFixture();
-  const rustTokenResponse = await request(rustBase, 'POST', API + '/auth/access_token', {
-    body: { client_id: F.clientId, client_secret: F.clientSecret },
-  });
-  const rustToken = typeof rustTokenResponse.body?.access_token === 'string' ? rustTokenResponse.body.access_token : null;
-  const javaAccepted = await request(javaBase, 'GET', API + '/account/user/list?current=1&pageSize=10', { token: rustToken });
-  check(
-    'Java accepts an access token issued by Rust from the shared Redis store',
-    javaAccepted.httpStatus === 200 && javaAccepted.body?.code === '0' && sameJson(listedIds(javaAccepted), [F.user1Id, F.user2Id].sort()),
-    'status=' + javaAccepted.httpStatus + ' body=' + JSON.stringify(javaAccepted.body),
-  );
-  const javaReuse = await request(javaBase, 'POST', API + '/auth/access_token', {
-    body: { client_id: F.clientId, client_secret: F.clientSecret },
-  });
-  check(
-    'Java reads the Rust-written index and returns the same access token',
-    javaReuse.httpStatus === 200 && javaReuse.body?.access_token === rustToken && Number.isInteger(javaReuse.body?.expires_in) && javaReuse.body.expires_in > 0,
-    'status=' + javaReuse.httpStatus,
-  );
-
-  const failures = checks.filter((entry) => !entry.ok);
-  return { passed: failures.length === 0, checks: { total: checks.length, passed: checks.length - failures.length, failures } };
-}
-
-function javaDefectProbesReproduced(probes) {
-  const errorCodes = [
-    'userUpdateSuccessPath',
-    'organizationCreateSuccessPath',
-    'organizationDisableSuccessPath',
-    'organizationEnableSuccessPath',
-    'validationUserCreateEmpty',
-    'validationOrganizationCreateEmpty',
-    'validationAppAccountCreateEmpty',
-    'validationUserCreateBadEmail',
-    'validationUserListBadPage',
-    'validationOrganizationChildrenBadPage',
-    'validationMalformedJson',
-    'tokenPlainTextContentType',
-  ];
-  return (
-    errorCodes.every((name) => probes[name]?.body?.code === '10002') &&
-    probes.userGetAfterUpdate?.body?.result?.fullName === 'RT OpenAPI E2E User One' &&
-    probes.organizationIdByExternalAfterCreate?.body?.code === '20002' &&
-    probes.organizationChildrenAfterDisable?.body?.result?.list?.some(
-      (entry) => entry.id === F.deletableOrgId && entry.enabled === true,
-    )
-  );
-}
-
-function rustDefectProbesHealthy(probes) {
+function behaviorProbesHealthy(probes) {
   const validationCodes = [
     'validationUserCreateEmpty',
     'validationOrganizationCreateEmpty',
@@ -850,64 +775,21 @@ async function main() {
     console.log(usage());
     process.exit(args.length === 0 ? 2 : 0);
   }
-  if (args.length > 2) {
+  if (args.length !== 1) {
     console.error(usage());
     process.exit(2);
   }
-  const bases = args.map((argument) => argument.replace(/\/+$/, ''));
-  for (const base of bases) {
-    const parsed = new URL(base);
-    if (parsed.protocol !== 'http:' && parsed.protocol !== 'https:') {
-      throw new Error('base URL must be http(s): ' + base);
-    }
+  const base = args[0].replace(/\/+$/, '');
+  const parsed = new URL(base);
+  if (parsed.protocol !== 'http:' && parsed.protocol !== 'https:') {
+    throw new Error('base URL must be http(s): ' + base);
   }
 
-  const outcomes = [];
-  for (const base of bases) {
-    outcomes.push(await runFlow(base));
-  }
-
-  if (outcomes.length === 1) {
-    const outcome = outcomes[0];
-    const defects = await runDefectProbes(outcomes[0].baseUrl);
-    console.log(JSON.stringify({ ...outcome, javaDefects: defects }, null, 2));
-    process.exitCode = outcome.passed ? 0 : 1;
-    return;
-  }
-
-  const [java, rust] = outcomes;
-  const diffs = [];
-  for (const step of new Set([...Object.keys(java.steps), ...Object.keys(rust.steps)])) {
-    if (!sameJson(java.steps[step], rust.steps[step])) {
-      diffs.push({ step, java: java.steps[step] ?? null, rust: rust.steps[step] ?? null });
-    }
-  }
-  const javaDefects = await runDefectProbes(java.baseUrl);
-  const rustDefects = await runDefectProbes(rust.baseUrl);
-  const interop = await runInterop(java.baseUrl, rust.baseUrl);
-  const match = diffs.length === 0 && java.passed && rust.passed && interop.passed;
-  const summary = {
-    match,
-    javaBaseUrl: java.baseUrl,
-    rustBaseUrl: rust.baseUrl,
-    comparedSteps: Object.keys(java.steps).filter((step) => step in rust.steps),
-    observations: { java: java.observations, rust: rust.observations },
-    checks: {
-      java: { total: java.checks.total, passed: java.checks.passed, failures: java.checks.failures },
-      rust: { total: rust.checks.total, passed: rust.checks.passed, failures: rust.checks.failures },
-    },
-    diffs,
-    interop,
-    javaDefects: {
-      reproduced: javaDefectProbesReproduced(javaDefects),
-      rustHealthy: rustDefectProbesHealthy(rustDefects),
-      steps: { java: javaDefects, rust: rustDefects },
-      note:
-        'Reported separately and excluded from match: Java answers 10002 on routes that fail before their handler completes (user update NPE in the audit Target builder, organization create inserting a null path_, organization enable/disable updating outside a transaction), and maps request-validation failures (MethodArgumentNotValidException, malformed JSON, wrong content type) through the generic Exception handler to 10002 instead of 10001. Rust completes the mutations and answers 10001 with localized validation messages.',
-    },
-  };
-  console.log(JSON.stringify(summary, null, 2));
-  process.exitCode = match ? 0 : 1;
+  const outcome = await runFlow(base);
+  const probes = await runDefectProbes(base);
+  const probesHealthy = behaviorProbesHealthy(probes);
+  console.log(JSON.stringify({ ...outcome, behaviorProbes: { passed: probesHealthy, steps: probes } }, null, 2));
+  process.exitCode = outcome.passed && probesHealthy ? 0 : 1;
 }
 
 main().catch((error) => {
