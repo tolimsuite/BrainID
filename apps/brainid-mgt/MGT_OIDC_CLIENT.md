@@ -19,9 +19,8 @@ rotation, registry and saved-redirect helpers, adapted to the MGT admin session 
 - Client secret: `BRAINID_AUTH_MGT_CLIENT_SECRET` (property `brainid.auth.client-secret` also
   read). Startup (in `main`, via `validate_settings`) rejects a blank secret with
   `error.auth.client.secret_missing` and a blank public URL with the Java message key;
-  `rust/scripts/verify-replays.sh` exports the same `changemechangeme` default as
-  `run-java-app.sh`, and `e2e-idp-sync.mjs` passes the same default when it starts the Rust
-  mgt binary.
+  `rust/scripts/verify-replays.sh` exports the same `changemechangeme` default, and
+  `e2e-idp-sync.mjs` passes the same default when it starts the Rust mgt binary.
 - Client id `mgt`; scopes `openid profile email phone`; endpoints `/oauth2/authorize`,
   `/oauth2/token`, `/oauth2/jwks`, `/connect/logout`; client authentication is
   `client_secret_basic` with RFC 6749 form-encoded credentials and PKCE S256.

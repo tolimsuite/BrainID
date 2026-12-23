@@ -1,16 +1,15 @@
-# MGT OIDC client login end-to-end verification (Java vs Rust)
+# MGT OIDC client login end-to-end verification (Rust)
 
 `rust/scripts/e2e-mgt-oidc-client.mjs` drives a browser-like session through the complete MGT
-OIDC client login and logout chain on both the Java original and the Rust port. It uses Node
+OIDC client login and logout chain against the Rust auth and MGT servers. It uses Node
 built-ins only, never reads recorded cases, never prints secrets/tokens/authorization codes/session
-ids, and compares normalized outcomes. The auth login steps reuse the same contract as
+ids, and prints the normalized outcome. The auth login steps reuse the same contract as
 `e2e-auth-login.mjs` (login secret fetch, AES-256-GCM password encryption, `/login`, cookie and
 CSRF rotation, `/login/continue` saved-request resume).
 
 ## What it verifies
 
-For each auth/MGT server pair the script runs 20 checks and records 17 normalized steps. The
-four-URL form compares both sides step by step:
+The script runs 20 checks against the auth/MGT server pair and records 17 normalized steps:
 
 1. **MGT login entry** — `GET /oauth2/authorization/mgt` (browser `Accept: text/html`) returns
    302 to `{auth}/oauth2/authorize` with `response_type=code`, `client_id=mgt`, the four scopes
@@ -38,8 +37,8 @@ four-URL form compares both sides step by step:
    401 by `current_user`.
 8. **MGT logout (SPA JSON contract)** — `POST /apis/brainid.tolim.cn/v1/logout` with the CSRF
    header returns 200 `result.logoutUrl` pointing at `{auth}/connect/logout` with
-   `id_token_hint`, `client_id=mgt` and `post_logout_redirect_uri={mgt}/`. The MGT session is
-   invalidated; like Java the endpoint leaves a fresh anonymous MGT session slot beside the auth
+    `id_token_hint`, `client_id=mgt` and `post_logout_redirect_uri={mgt}/`. The MGT session is
+    invalidated; the endpoint leaves a fresh anonymous MGT session slot beside the auth
    slot and clears the CSRF cookie.
 9. **Auth RP-initiated logout** — following `logoutUrl` (browser GET) validates the ID-token hint
    (including its `sid` against the current auth session), removes the auth session, answers 302
@@ -50,7 +49,7 @@ four-URL form compares both sides step by step:
 
 Normalization maps both origins to `<auth>`/`<mgt>`, replaces
 `state`/`nonce`/`code_challenge`/`code`/`id_token_hint` with placeholders, ignores
-`requestId` and the login secret, and compares cookies by name plus `set`/`cleared` only. Each
+`requestId` and the login secret, and records cookies by name plus `set`/`cleared` only. Each
 step also records `sessionSlots` (slot names decoded from the shared `v1` envelope, never the
 values) and `sessionCookieChanged`.
 
@@ -73,8 +72,8 @@ Optional script environment: `BRAINID_E2E_ADMIN_USERNAME` (default `parsonbyte`)
 (prints step names and normalized status only), and the Redis counter guard variables
 `BRAINID_E2E_REDIS_HOST/PORT/DB/PASSWORD` (default `localhost/6379/9`). The guard snapshots and
 restores `brainid:auth:login_failure:*` and `brainid:rate_limit:login:*` around the run; disable
-it with `--no-redis-guard` or `BRAINID_E2E_REDIS_GUARD=off`. The auth and MGT URLs of one pair
-must share a hostname because the shared envelope cookie is a browser cookie.
+it with `--no-redis-guard` or `BRAINID_E2E_REDIS_GUARD=off`. The auth and MGT URLs must share a
+hostname because the shared envelope cookie is a browser cookie.
 
 The local admin `parsonbyte` must have its known local password. After the run, restore the
 recorded baseline admin fields (`auth_total`/`last_auth_ip`/`last_auth_time` were updated by the
@@ -83,29 +82,12 @@ login) with `MGT_DB_RESET_CLEAN_ONLY=1 sh rust/record/mgt-repo/db-reset-flow.sh`
 
 ## How to run
 
-Prerequisites: local PostgreSQL, Redis (DB 9), RabbitMQ and Elasticsearch; the Java auth and MGT
-bootJars; freshly built Rust binaries (`cargo build -p brainid-auth -p brainid-mgt`). Java and
-Rust must not use the same ports simultaneously. The Rust pair needs its own MGT public URL because
-each auth instance registers the `mgt` redirect URI from its own
-`BRAINID_SERVER_MGTPUBLICBASEURL` (1898 for the Java pair, 1897 for the Rust pair below).
+Prerequisites: local PostgreSQL, Redis (DB 9), RabbitMQ and Elasticsearch; freshly built Rust
+binaries (`cargo build -p brainid-auth -p brainid-mgt`). The auth server registers the `mgt`
+redirect URI from its own `BRAINID_SERVER_MGTPUBLICBASEURL` (1897 in the example below).
 
 ```sh
-# 1. Java auth on 1990 and Java mgt on 1898 (two shells)
-SERVER_SERVLET_SESSION_COOKIE_SECURE=false SERVER_SERVLET_SESSION_COOKIE_SAME_SITE=lax \
-BRAINID_SERVER_AUTHPUBLICBASEURL=http://localhost:1990 \
-BRAINID_SERVER_MGTPUBLICBASEURL=http://localhost:1898 \
-BRAINID_SERVER_UCPUBLICBASEURL=http://localhost:1989 \
-BRAINID_AUTH_CLIENTS_MGT_SECRET=changemechangeme BRAINID_AUTH_MGT_CLIENT_SECRET=changemechangeme \
-  bash rust/scripts/run-java-app.sh auth 1990
-
-SERVER_SERVLET_SESSION_COOKIE_SECURE=false SERVER_SERVLET_SESSION_COOKIE_SAME_SITE=lax \
-BRAINID_SERVER_AUTHPUBLICBASEURL=http://localhost:1990 \
-BRAINID_SERVER_MGTPUBLICBASEURL=http://localhost:1898 \
-BRAINID_SERVER_UCPUBLICBASEURL=http://localhost:1989 \
-BRAINID_AUTH_CLIENTS_MGT_SECRET=changemechangeme BRAINID_AUTH_MGT_CLIENT_SECRET=changemechangeme \
-  bash rust/scripts/run-java-app.sh mgt 1898
-
-# 2. Rust auth on 1991 and Rust mgt on 1897 (two shells)
+# 1. Rust auth on 1991 and Rust mgt on 1897 (two shells)
 export PATH="$HOME/.cargo/bin:$PATH"
 cargo build -p brainid-auth -p brainid-mgt
 PORT=1991 SERVER_SERVLET_SESSION_COOKIE_SECURE=false SERVER_SERVLET_SESSION_COOKIE_SAME_SITE=lax \
@@ -122,15 +104,15 @@ BRAINID_SERVER_MGTPUBLICBASEURL=http://localhost:1897 \
 BRAINID_AUTH_MGT_CLIENT_SECRET=changemechangeme \
   target/debug/brainid-mgt
 
-# 3. Single pair: prints the normalized outcome (exit 1 on any failed check)
+# 2. Run the checks: prints the normalized outcome (exit 1 on any failed check)
 node rust/scripts/e2e-mgt-oidc-client.mjs http://localhost:1991 http://localhost:1897
-
-# 4. Java vs Rust comparison (exit 0 only when every check passes and all steps match)
-node rust/scripts/e2e-mgt-oidc-client.mjs \
-  http://localhost:1990 http://localhost:1898 http://localhost:1991 http://localhost:1897
 ```
 
-## Captured result (2026-12-23)
+## Historical Java-vs-Rust comparison (2026-12-23, before Java removal)
+
+The Java-vs-Rust comparison mode was removed together with the Java implementation. The
+single-server Rust check above still runs the same scenarios and assertions; the capture below
+is kept as historical parity evidence.
 
 `node rust/scripts/e2e-mgt-oidc-client.mjs http://localhost:1990 http://localhost:1898 http://localhost:1991 http://localhost:1897`:
 
@@ -155,10 +137,10 @@ session left in the cookie was rotated again by the Rust `require_admin` 401 on
 from an existing anonymous/non-admin session and omits the `SessionCookie` extension in the
 latter case; recorded no-session 401 cases still issue an anonymous cookie.
 
-## Audit evidence
+## Historical audit evidence (from the pre-removal comparison)
 
-The login/logout handlers publish through `auth_audit`: after the e2e both Java and Rust rows
-appeared in `brainid_audit` as `brainid:event:login:mgt` / `brainid:event:logout:mgt`
+The login/logout handlers publish through `auth_audit`: in the 2026-12-23 Java-vs-Rust run both
+sides' rows appeared in `brainid_audit` as `brainid:event:login:mgt` / `brainid:event:logout:mgt`
 `success` with the admin actor (`actor_type=admin`, `actor_auth_type=oidc`), the MGT target
 (`parsonbyte`), `auth_type=oidc` content, and geo/user-agent details. A failed OIDC callback
 (invalid/missing authorization request) returned 401 on both sides and produced **no**
@@ -173,7 +155,7 @@ appeared in `brainid_audit` as `brainid:event:login:mgt` / `brainid:event:logout
   session is already gone after the MGT logout step).
 - Failure paths (invalid state, token endpoint error, bad nonce, inactive/non-admin admin,
   JWKS/token transport failure) remain covered by Rust unit tests; the script asserts the positive
-  login/logout chain on both implementations.
+  login/logout chain on the Rust implementation.
 - The Java admin `authenticationTime` is a JVM-local naive date time; the Rust port uses
   `Local::now().naive_local()`, matching the local Java stack.
 - The parent-domain envelope cookie (`BRAINID_SESSION_COOKIE_DOMAIN`) across subdomains is not

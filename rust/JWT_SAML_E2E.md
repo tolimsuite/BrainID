@@ -1,12 +1,12 @@
-# UC JWT and SAML hosting end-to-end verification (Java vs Rust)
+# UC JWT and SAML hosting end-to-end verification (Rust)
 
 `rust/scripts/e2e-jwt-flow.mjs` drives the real UC local session through the hosted JWT and SAML
-endpoints on both the Java original and the Rust port. It uses Node built-ins only, never reads
-recorded cases, never prints tokens, secrets, session ids or authorization ids, and compares
+endpoints against the Rust auth and UC servers. It uses Node built-ins only, never reads
+recorded cases, never prints tokens, secrets, session ids or authorization ids, and prints
 normalized outcomes. It complements the unit tests for `brainid-protocol-jwt`,
 `brainid-protocol-saml`, `apps/brainid-uc/src/jwt_hosting.rs` and
-`apps/brainid-uc/src/saml_hosting.rs` with a live proof against PostgreSQL, Redis DB 9,
-Java `brainid-auth` + `brainid-uc` and the Rust `brainid-auth` + `brainid-uc` binaries.
+`apps/brainid-uc/src/saml_hosting.rs` with a live proof against PostgreSQL, Redis DB 9 and the
+Rust `brainid-auth` + `brainid-uc` binaries.
 
 ## Fixture
 
@@ -28,7 +28,7 @@ temporary apps and removes them again with `--cleanup`:
 - `brainid_app_saml_config`: id `rt_saml_e2e_config`, SP entity id
   `https://sp.example.test/saml/metadata`, ACS URL `https://sp.example.test/saml/acs`, SLO URL
   `https://sp.example.test/saml/slo`, `assertion_time_to_live=300000000000` (Hibernate ns),
-  `sign_assertion=true`, `name_id_format`/`name_id_value_type` NULL (Java/Rust defaults
+  `sign_assertion=true`, `name_id_format`/`name_id_value_type` NULL (defaults
   UNSPECIFIED/USERNAME), `require_signed_requests=false`, `encrypt_assertion=false`, and an
   openssl self-signed RSA-2048 `sp_signing_certificate` used to validate SP-signed LogoutRequests.
 - `brainid_app_cert` (`rt_saml_e2e_cert`, `using_type='saml_signing'`): openssl self-signed
@@ -39,8 +39,7 @@ temporary apps and removes them again with `--cleanup`:
 - `--cleanup` also deletes `brainid:protocol:jwt:*`, legacy `protocol:jwt:*`,
   `brainid:protocol:saml:*`, legacy `protocol:saml:*`, and the Spring app cache keys for the two
   fixture apps (`brainidapp:basic::<code>`, `brainidapp:cert::*<appId>*`, jwt/saml config cache).
-  Clearing `brainidapp:basic::rt_saml_e2e_app` is required if the seed is re-run while the Java
-  server is running, because `AppRepository.findByCode` is `@Cacheable`.
+  Re-running the seed clears these cache keys so stale app entries do not survive.
 
 Overrides: `BRAINID_E2E_PG_CONTAINER`, `BRAINID_E2E_PG_USER`/`BRAINID_E2E_PG_DB` (defaults
 `brainid-local-middleware-postgres-1`, `brainid`, `brainid`), `BRAINID_E2E_REDIS_CONTAINER`,
@@ -57,21 +56,15 @@ node rust/scripts/e2e-jwt-seed.mjs --cleanup
 
 ## How to run
 
-Prerequisites: the local PostgreSQL, Redis (DB 9), RabbitMQ and Elasticsearch stack; the Java
-auth/UC bootJars; freshly built Rust binaries (`cargo build -p brainid-auth -p brainid-uc`), and
-the fixture seeded before the servers start (always use the same seed for both server pairs;
-they share PostgreSQL/Redis and the fixture certificate). Use the same server settings as
+Prerequisites: the local PostgreSQL, Redis (DB 9), RabbitMQ and Elasticsearch stack; freshly
+built Rust binaries (`cargo build -p brainid-auth -p brainid-uc`), and the fixture seeded before
+the servers start. Use the same server settings as
 `rust/UC_OIDC_E2E.md` (`SERVER_SERVLET_SESSION_COOKIE_SECURE=false`,
 `SERVER_SERVLET_SESSION_COOKIE_SAME_SITE=lax`, matching `BRAINID_AUTH_CLIENTS_UC_SECRET` /
-`BRAINID_AUTH_UC_CLIENT_SECRET`, and UC public URLs 1989 for the Java pair and 1988 for the Rust
-pair):
+`BRAINID_AUTH_UC_CLIENT_SECRET`, and UC public URL 1988):
 
 ```sh
-# Java pair on 1990 (auth) and 1989 (uc), then Rust pair on 1991 (auth) and 1988 (uc)
-node rust/scripts/e2e-jwt-flow.mjs http://localhost:1990 http://localhost:1989 \
-  http://localhost:1991 http://localhost:1988
-
-# single pair (no cross-implementation steps), exits 1 on any failed check
+# Rust auth on 1991 and uc on 1988 (see rust/UC_OIDC_E2E.md), exits 1 on any failed check
 node rust/scripts/e2e-jwt-flow.mjs http://localhost:1991 http://localhost:1988
 
 node rust/scripts/e2e-jwt-seed.mjs --cleanup
@@ -83,10 +76,9 @@ app-list responses do not include the two extra apps). Optional env:
 `Brainid@2026`), `BRAINID_E2E_JWT_DEBUG=1` (step names/statuses only) and the Redis guard
 variables `BRAINID_E2E_REDIS_HOST/PORT/DB/PASSWORD`.
 
-## What is compared
+## What is checked
 
-For each server pair the script performs **32 assertions** and records **27 normalized steps**
-(the four-URL form compares every step by value). Key steps:
+The script performs **32 assertions** and records **27 normalized steps**. Key steps:
 
 1. **Anonymous JWT entry points** - HTML `GET .../authorize/jwt/{app}/sso` is 302 to `<uc>/login`;
    the JSON request is 401 with Java's protocol-entry-point message.
@@ -104,24 +96,22 @@ For each server pair the script performs **32 assertions** and records **27 norm
 5. **JWT authorization Redis layout** - `uid_to_authorizations:<sha256(authorizationId)>` holds the
    token with PTTL ~300 s; `cid_to_authorizations:<clientId>` contains the authorization id;
    `id_to_authorization:<id>` and `id_to_correlations:<id>` exist with the same TTL and the
-   correlation set has exactly the four Java-shaped members. All keys use Java's `brainid:` cache
-   prefix and the legacy unprefixed key is absent. (The uid key is hashed from the authorization
-   id exactly like Java's `RedisJwtAuthorizationService.save`; Java's own `findByToken` looks up
-   sha256(token), an original quirk not fixed in Java.) The stored `id_to_authorization` value is
-   compared as Java's Jackson `JwtAuthentication` JSON: `@class`, numeric `issuedAt`/`expiresAt`,
-   and a `principal` `UsernamePasswordAuthenticationToken` with typed authorities, credentials,
-   `WebAuthenticationDetails` and the `UserDetails` object (same top-level/nested field sets as
-   Java's record).
+   correlation set has exactly the four expected members. All keys use the `brainid:` cache
+   prefix and the legacy unprefixed key is absent. The uid key is hashed from the authorization
+   id (the historical `RedisJwtAuthorizationService.save` layout). The stored
+   `id_to_authorization` value is checked as the `JwtAuthentication` JSON contract: `@class`,
+   numeric `issuedAt`/`expiresAt`, and a `principal` `UsernamePasswordAuthenticationToken` with
+   typed authorities, credentials, `WebAuthenticationDetails` and the `UserDetails` object.
 6. **JWT SLO** - a mismatched `post_logout_redirect_uri` yields 500 JSON `server_error` with
    `error_uri=https://brainid.tolim.cn` and the localized description; the configured URI gives
    302 to the app logout URL, removes the `uc` slot from the shared cookie envelope (leaving
    `auth`) and invalidates the UC session (`current_status` anonymous, `current_user` 401).
    Anonymous SLO with the configured URI still redirects.
-7. **SAML metadata** - 200 `application/samlmetadata+xml;charset=UTF-8`; semantic comparison of
+7. **SAML metadata** - 200 `application/samlmetadata+xml;charset=UTF-8`; semantic checks of
    entityID, `WantAuthnRequestsSigned=false`, protocol support enum, signing KeyDescriptor and
    X509 certificate bytes, the three NameID formats and both SSO and SLO bindings/locations.
-   (Java OpenSAML serialization and the Rust hand-built XML differ in prefix/whitespace/namespace
-   details; the script compares the parsed fields, not bytes.)
+   (the historical Java OpenSAML serialization and the Rust hand-built XML differ in
+   prefix/whitespace/namespace details; the script checks the parsed fields, not bytes.)
 8. **SAML AuthnRequest SSO** - anonymous HTML is 302 to `<uc>/login`, JSON is 401; after a fresh
    OIDC login, a deflated Base64 GET AuthnRequest (fresh `_e2e_authn_<uuid>` id, SP issuer,
    Destination=`<uc>/.../sso`, ACS URL) answers 200 HTML with a POST form to the ACS URL, the
@@ -147,10 +137,14 @@ For each server pair the script performs **32 assertions** and records **27 norm
 
 Normalization replaces the server origins with `<auth>`, `<uc>` and `<sp>`, converts dynamic
 tokens, ids, signatures and timestamps to booleans/placeholders/deltas, masks `requestId`, and
-compares normalized JSON. Cookie observations are reduced to name + set/cleared and the
+prints normalized JSON. Cookie observations are reduced to name + set/cleared and the
 `v1` envelope slot names; no cookie, token, authorization id or session id is printed.
 
-## Captured result (2026-12-23, round 14)
+## Historical Java-vs-Rust comparison (2026-12-23, round 14, before Java removal)
+
+The Java-vs-Rust comparison mode was removed together with the Java implementation. The
+single-server Rust check above still runs the same scenarios and assertions; the capture below
+is kept as historical parity evidence.
 
 `node rust/scripts/e2e-jwt-flow.mjs http://localhost:1990 http://localhost:1989 http://localhost:1991 http://localhost:1988`:
 
@@ -171,9 +165,10 @@ compares normalized JSON. Cookie observations are reduced to name + set/cleared 
 - `cargo test --workspace`: **1474 passed, 0 failed** in the shared round-14 tree (includes the
   concurrent round-14 mail-delivery tests; UC is 136, protocol-jwt 13).
 - `bash rust/scripts/verify-replays.sh`: **314/314** (auth 12, uc 25, mgt 272, openapi 5).
-- `e2e-jwt-flow.mjs` four-URL run: `match: true`, 27 compared steps, 31/31 checks per side.
+- Historical (before Java removal) `e2e-jwt-flow.mjs` four-URL run: `match: true`, 27 compared
+  steps, 31/31 checks per side.
 
-## Rust-vs-Java mismatches found and fixed
+## Historical Rust-vs-Java mismatches found and fixed
 
 1. **JWT config TTL read as seconds instead of Hibernate nanoseconds** (`apps/brainid-uc/src/jwt_hosting.rs`):
    `id_token_time_to_live` is a `Duration` stored as a bigint nanosecond count (300000000000 for
@@ -215,20 +210,21 @@ compares normalized JSON. Cookie observations are reduced to name + set/cleared 
   compares success paths and the JSON JWT error bodies (`jwtSloInvalidRedirect`), and only the
   status for the SAML replay/bad-NameID 400 steps.
 - Fresh-jar protocol responses: gap-closure round 2 made `brainid_core::web` skip Visit-Id for
-  `/apis/.../authorize/` protocol paths, matching Java's security-filter-chain short-circuit;
-  `rust/scripts/e2e-saved-redirect.mjs` compares fresh-jar cookie changes and passes. Older steps
+  `/apis/.../authorize/` protocol paths, matching the historical security-filter-chain
+  short-circuit; `rust/scripts/e2e-saved-redirect.mjs` checks fresh-jar cookie changes and
+  passes. Older steps
   in this script still omit `cookieChanges` on some fresh-jar protocol steps, which is now only a
   recording granularity choice.
 - Not exercised: JWT `binding_type=redirect` (GET) and `id_token_subject_type=app_user`;
   signed AuthnRequests / `require_signed_requests=true`; encrypted assertions;
-  `name_id_value_type=email|user_id` (fixture leaves the SAML enum columns NULL so both sides use
-  the documented defaults). The seeded JWT binding is `post` and subject is `user_id`.
-- SAML SLO request requires a signature in both implementations (`requireSignature=true` in
+  `name_id_value_type=email|user_id` (fixture leaves the SAML enum columns NULL so the documented
+  defaults apply). The seeded JWT binding is `post` and subject is `user_id`.
+- SAML SLO request requires a signature (`requireSignature=true` in
   `SamlLogoutMessageDecoder`, independently of `require_signed_requests`); the fixture supplies an
-  SP signing cert and the script signs its LogoutRequests. `decodeLogoutResponse` in both
-  implementations validates Issuer against `sp_entity_id` and Destination against the configured
-  `slo_url`; the SP-shaped LogoutResponse the script sends follows that validator.
-- The fixture reuses Java's `brainid_app_cert` and hosts a self-signed cert; HTTPS and cross-host
+  SP signing cert and the script signs its LogoutRequests. `decodeLogoutResponse` validates
+  Issuer against `sp_entity_id` and Destination against the configured `slo_url`; the SP-shaped
+  LogoutResponse the script sends follows that validator.
+- The fixture uses `brainid_app_cert` and hosts a self-signed cert; HTTPS and cross-host
   ACS/SLO URLs are not exercised (all app URLs are example.test placeholders and only locations/
   forms are decoded).
 - No rust-anything recordings were added for JWT/SAML (random tokens, ids and signatures keep

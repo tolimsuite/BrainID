@@ -1,9 +1,9 @@
-# App-scoped OIDC, device flow, password grant and implicit E2E (Java vs Rust)
+# App-scoped OIDC, device flow, password grant and implicit E2E (Rust)
 
-`rust/scripts/e2e-oidc-app.mjs` extends the Java-vs-Rust OIDC coverage of
-`e2e-oidc-flow.mjs` (internal `uc` authorization-code flow) to the app-scoped OIDC
+`rust/scripts/e2e-oidc-app.mjs` extends the OIDC coverage of `e2e-oidc-flow.mjs`
+(internal `uc` authorization-code flow) to the app-scoped OIDC
 endpoints, the resource-owner password grant and the implicit response types. It uses Node
-built-ins only, never reads recorded cases, compares normalized outcomes, and never prints
+built-ins only, never reads recorded cases, prints the normalized outcome, and never prints
 secrets, cookie values, tokens, authorization codes or device codes.
 
 ## Fixture app (temporary database rows)
@@ -31,22 +31,13 @@ redis-cli, because the same local middleware containers are used by the other E2
 
 ## How to run
 
-Prerequisites: the local PostgreSQL, Redis (DB 9) and RabbitMQ/Elasticsearch stack; the Java
-auth bootJar and a built Rust auth binary; the fixture seeded *before* the servers start.
-Start both auth servers with the same public base URLs and internal client secrets as in
+Prerequisites: the local PostgreSQL, Redis (DB 9) and RabbitMQ/Elasticsearch stack; a built Rust
+auth binary; the fixture seeded *before* the server starts. Start the Rust auth server with
+the public base URLs and internal client secrets as in
 `rust/OIDC_E2E.md` (the Rust binary must be rebuilt after code changes):
 
 ```sh
-# Java original on 1990
-SERVER_SERVLET_SESSION_COOKIE_SECURE=false SERVER_SERVLET_SESSION_COOKIE_SAME_SITE=lax \
-BRAINID_SERVER_AUTHPUBLICBASEURL=http://localhost:1990 \
-BRAINID_SERVER_UCPUBLICBASEURL=http://localhost:1989 \
-BRAINID_SERVER_MGTPUBLICBASEURL=http://localhost:1898 \
-BRAINID_AUTH_CLIENTS_UC_SECRET="${BRAINID_AUTH_CLIENTS_UC_SECRET:-changemechangeme}" \
-BRAINID_AUTH_CLIENTS_MGT_SECRET="${BRAINID_AUTH_CLIENTS_MGT_SECRET:-changemechangeme}" \
-  bash rust/scripts/run-java-app.sh auth 1990
-
-# Rust binary on 1991 (another shell)
+# Rust binary on 1991
 PORT=1991 SERVER_SERVLET_SESSION_COOKIE_SECURE=false SERVER_SERVLET_SESSION_COOKIE_SAME_SITE=lax \
 BRAINID_SERVER_AUTHPUBLICBASEURL=http://localhost:1991 \
 BRAINID_SERVER_UCPUBLICBASEURL=http://localhost:1989 \
@@ -55,10 +46,7 @@ BRAINID_AUTH_CLIENTS_UC_SECRET="${BRAINID_AUTH_CLIENTS_UC_SECRET:-changemechange
 BRAINID_AUTH_CLIENTS_MGT_SECRET="${BRAINID_AUTH_CLIENTS_MGT_SECRET:-changemechangeme}" \
   target/debug/brainid-auth
 
-# Java vs Rust comparison (exit 0 only when the comparable steps and checks match)
-node rust/scripts/e2e-oidc-app.mjs http://localhost:1990 http://localhost:1991
-
-# Rust-only run: also completes and checks the RFC 8628 device flow
+# Run the checks (exit 0 only when all main and device checks pass)
 node rust/scripts/e2e-oidc-app.mjs http://localhost:1991
 
 # afterwards
@@ -71,39 +59,34 @@ The script requires a reachable Redis (default `localhost:6379` DB 9; override w
 - snapshots/restores the login rate-limit counters (`brainid:auth:login_failure:*`,
   `brainid:rate_limit:login:*`) around the run;
 - clears the fixture client's consent key
-  (`brainid:token:consent:fd0f10a0-0000-4000-8000-0000000000a1:*`) before each server
-  run so both runs render the device consent page;
+  (`brainid:token:consent:fd0f10a0-0000-4000-8000-0000000000a1:*`) before the run so it
+  renders the device consent page;
 - grants the fixture application on the login session's Spring Session hash (see below).
 
 Other env: `BRAINID_E2E_ADMIN_USERNAME` / `BRAINID_E2E_ADMIN_PASSWORD` (defaults
 `parsonbyte` / `Brainid@2026`), `BRAINID_E2E_OIDC_DEBUG=1` (step names/statuses only).
 
-## Java's app-application access check and the session fixture
+## App-application access check and the session fixture
 
-Java's app-scoped authorization endpoint runs `OidcAuthorizationServerContextFilter`,
-which rejects an authenticated session whose `UserDetails.applications` does not include
-the requested app code with 403 (`AppAccessDeniedException`). The auth service's normal
-password-login `UserDetails` has an empty applications list (only the UC's
-`UserServiceImpl.getUserDetails` assembles app access from app access policies), so after
-the script's ordinary password login:
+The app-scoped authorization endpoint rejects an authenticated session whose
+`UserDetails.applications` does not include the requested app code with 403
+(`AppAccessDeniedException`). The auth service's normal password-login `UserDetails` has an
+empty applications list (only the UC's `UserServiceImpl.getUserDetails` assembles app access
+from app access policies), so the unpatched session gets 403 on the app-scoped authorize
+endpoint.
 
-- Java returns 403 for the app-scoped authorize endpoint with the unpatched session;
-- Rust now enforces the same check (session `applications` list, own JSON attribute or Spring
-  `SPRING_SECURITY_CONTEXT`) and also returns 403 for the unpatched session.
+To exercise the positive app-scoped authorization-code and implicit flows the script reads the
+session id from the auth session cookie envelope and, for a Spring Session hash, rewrites
+`sessionAttr:SPRING_SECURITY_CONTEXT` so `authentication.principal.applications` contains the
+fixture `Application` (`id`/`code`/`name`). Rust's login session is its own JSON document whose
+`brainid.auth.authentication` attribute carries an `applications` array; the script adds the
+fixture app code there as well. `observations.sessionPatch` records `patched` on both session
+shapes.
 
-To exercise the positive app-scoped authorization-code and implicit flows in Java without
-changing Java, the script reads the session id from the auth session cookie envelope and,
-for a Spring Session hash, rewrites `sessionAttr:SPRING_SECURITY_CONTEXT` so
-`authentication.principal.applications` contains the fixture `Application`
-(`id`/`code`/`name`). Rust's login session is its own JSON document whose
-`brainid.auth.authentication` attribute carries an `applications` array; the script adds
-the fixture app code there as well. `observations.sessionPatch` records `patched` on both
-servers.
+## What the checks cover
 
-## What the Java-vs-Rust comparison covers
-
-For each server the script runs the same cookie jars and checks 21 assertions over **14
-normalized steps** (the device flow is reported separately, see below):
+The script uses fresh cookie jars per run and checks 21 assertions over **14 normalized steps**
+plus the 6 device-flow assertions described below:
 
 1. **App-scoped discovery** (`GET /apis/brainid.tolim.cn/v1/authorize/{appCode}/oidc/.well-known/openid-configuration`) —
    200 with issuer `<base>/apis/.../authorize/rt_oidc_e2e_app/oidc` and every per-app
@@ -122,50 +105,40 @@ normalized steps** (the device flow is reported separately, see below):
    from USERINFO.
 7. **Password grant** — `grant_type=password` at the app-scoped token endpoint returns
    access/ID/refresh tokens (1200s/900s), no code nonce, verified signatures, and a wrong
-   password answers 400 `invalid_grant` (only the error code is compared).
+   password answers 400 `invalid_grant` (only the error code is asserted).
 8. **Implicit** — authenticated `response_type=token` and `response_type=id_token`
    redirect to the callback fragment with state, token_type, expires_in and the token;
    lifetimes 1200s/900s, nonce, sid, auth_time and JWKS signatures are checked.
 
-Normalization replaces the server origin with `<base>`, sorts scope sets/query
-parameters, turns dynamic times into lifetimes, substitutes random codes/tokens into
-placeholders, and rounds the top-level `expires_in` to minutes (Java computes it from
-`Instant.now()` to the issued-at second boundary, so a 1200s lifetime can be reported as
-1199). Dynamic claim values (`iat`, `jti`, `sid`, `auth_time`, `updated_at`, nonce,
-tokens) are replaced; all static claims and header fields are compared.
+Normalization replaces the server origin with `<base>`, sorts scope sets/query parameters,
+turns dynamic times into lifetimes, substitutes random codes/tokens into placeholders, and
+rounds the top-level `expires_in` to minutes (a 1200s lifetime can be reported as 1199
+depending on sub-second timing). Dynamic claim values (`iat`, `jti`, `sid`, `auth_time`,
+`updated_at`, nonce, tokens) are replaced; all static claims and header fields are checked.
 
-## RFC 8628 device flow (reported separately as a Java gap)
+## RFC 8628 device flow
 
 The script also runs the device sequence: app-scoped `device_authorization` (scope
 `profile email`, client_secret_basic), token poll before consent, GET
 `device_verification?user_code=...` consent page, POST consent with the page's
 `client_id`/`state`/`user_code` and `scope=profile&scope=email`, then token polling.
-The outcome is reported under `deviceFlow` in the JSON summary, separately from the
-comparable `match`:
+All device checks count toward the script's `passed` result; the outcome is printed under
+`devicePassed`, `deviceSteps` and `deviceChecks`. The flow completes: authorization 200
+(verification URI with the concrete app code, expires_in 300), pending poll 400
+`authorization_pending`, consent page with hidden client_id/state/user_code and profile/email
+checkboxes, POST -> 302 `/?success`, token poll 200 with access + refresh token, scope
+`profile email`, no ID token, 1200s lifetime, JWKS signature verified.
 
-- **Java cannot complete the flow.** Its app-scoped `device_authorization` returns 200
-  with codes, but `verification_uri` and `verification_uri_complete` contain the raw
-  `{appCode}` template (the custom configurer calls `setVerificationUri` with the raw
-  endpoint constant), and the custom `RedisOAuth2AuthorizationService` never indexes
-  `OAuth2DeviceCode`/`OAuth2UserCode` or handles the `device_code`/`user_code` token
-  types in `findByToken`. Consequently its first token poll returns 400
-  `invalid_grant` instead of `authorization_pending`, and
-  `device_verification` with the real app path also returns 400. In the current run:
-  Java device checks 0/3 pass, Rust 6/6 pass; device diffs are
-  `appDeviceAuthorization`, `appDevicePending`, `appDeviceConsentPage`,
-  `appDeviceConsentPost`, `appDeviceToken`.
-- **Rust's RFC 8628 flow completes** (single-server run: 21/21 main + 6/6 device checks,
-  `passed: true`): authorization 200 (verification URI with the concrete app code,
-  expires_in 300), pending poll 400 `authorization_pending`, consent page with hidden
-  client_id/state/user_code and profile/email checkboxes, POST -> 302 `/?success`, token
-  poll 200 with access + refresh token, scope `profile email`, no ID token, 1200s
-  lifetime, JWKS signature verified.
+Historical note: the Java original could not complete this flow (its app-scoped
+`device_authorization` returned the raw `{appCode}` template and its custom
+`RedisOAuth2AuthorizationService` did not index device codes), so the earlier Java-vs-Rust
+comparison reported the device block separately. The Java comparison mode was removed with
+the Java implementation; the device checks now run against Rust as part of the pass/fail
+result.
 
-The device block is therefore intentionally **not** part of `match`: `match: true`
-means the 14 comparable steps and 21 checks on each server matched; `deviceFlow.match`
-stays `false` until Java's own device flow works.
+## Historical differences found while probing (before Java removal)
 
-## Known non-compared differences found while probing
+These were observed against the Java original; they are not asserted by the Rust-only check.
 
 - Unauthenticated app-scoped authorize with a valid code request: Java's custom
   `OAuth2AuthorizationEndpointFilter` reaches the provider with an anonymous principal
@@ -174,7 +147,7 @@ stays `false` until Java's own device flow works.
   to the login page and saves the request. Unauthenticated implicit authorize: Java
   redirects to `${UCPUBLICBASE}/login` (via `UnauthorizedAuthenticationEntryPoint` +
   `ContextService.getUcLoginUrl()`); Rust redirects to the auth-service `/login`. These
-  login-entry paths are not compared; the script's positive authorize/implicit steps go
+   login-entry paths are not asserted; the script's positive authorize/implicit steps go
   through an authenticated, app-granted session as described above.
 - App-scoped device verification/token error responses in Java use `sendError` HTML or
   its generic error handling; Rust returns OAuth2 JSON errors. (Not reachable past the
@@ -216,7 +189,11 @@ stays `false` until Java's own device flow works.
   `brainid_user` columns; tests cover the column list and that
   `PasswordGrantAuthenticator` preserves the profile fields on the principal.
 
-## Captured result (2026-12-22)
+## Historical Java-vs-Rust comparison (2026-12-22, before Java removal)
+
+The Java-vs-Rust comparison mode was removed together with the Java implementation. The
+single-server Rust check above still runs the same scenarios and assertions; the capture below
+is kept as historical parity evidence.
 
 `node rust/scripts/e2e-oidc-app.mjs http://localhost:1990 http://localhost:1991`
 -> exit 0:

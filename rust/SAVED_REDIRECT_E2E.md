@@ -1,9 +1,9 @@
-# UC saved-redirect round trip end-to-end (Java vs Rust)
+# UC saved-redirect round trip end-to-end (Rust)
 
 `rust/scripts/e2e-saved-redirect.mjs` proves the protocol saved-redirect round trip against the
-real Java and Rust auth + UC servers. It exercises both the GET redirect resume and the POST
+Rust auth + UC servers. It exercises both the GET redirect resume and the POST
 auto-submit form resume that `UcOidcLoginSuccessHandler.resumeAfterLogin` implements, and
-compounds every observation into normalized steps compared between Java and Rust.
+records every observation as normalized steps.
 
 ## Prerequisites
 
@@ -11,37 +11,33 @@ compounds every observation into normalized steps compared between Java and Rust
   override `BRAINID_E2E_REDIS_HOST`/`PORT`/`DB`/`PASSWORD`).
 - Seed the temporary JWT fixture: `node rust/scripts/e2e-jwt-seed.mjs` (creates
   `rt_jwt_e2e_app` and its JWT cert; remove with `--cleanup`).
-- Java pair and Rust pair on the same hostname (cookie envelope sharing). Use dedicated ports,
-  e.g. Java auth 12990 / Java UC 12989 and Rust auth 12991 / Rust UC 12992, with matching
-  `BRAINID_SERVER_AUTHPUBLICBASEURL` / `BRAINID_SERVER_UCPUBLICBASEURL` (and
-  `BRAINID_AUTH_UC_CLIENT_SECRET` for Rust).
+- Auth and UC on the same hostname (cookie envelope sharing), e.g. auth 12991 / UC 12992, with
+  matching `BRAINID_SERVER_AUTHPUBLICBASEURL` / `BRAINID_SERVER_UCPUBLICBASEURL` and
+  `BRAINID_AUTH_UC_CLIENT_SECRET`.
 
 ## Run
 
 ```sh
 node rust/scripts/e2e-jwt-seed.mjs
-node rust/scripts/e2e-saved-redirect.mjs http://localhost:12990 http://localhost:12989 \
-  http://localhost:12991 http://localhost:12992
+node rust/scripts/e2e-saved-redirect.mjs http://localhost:12991 http://localhost:12992
 node rust/scripts/e2e-jwt-seed.mjs --cleanup
 ```
 
-Two URLs run a single pair and print a `passed` report; four URLs compare every normalized step
-(`match: true` only when all checks pass on both sides and no step differs). The script saves and
+The script runs the checks against the auth/UC pair and prints a `passed` report. It saves and
 restores auth login-failure and rate-limit counters through the Redis guard, like
 `e2e-uc-oidc-client.mjs`; `--no-redis-guard` disables it.
 
-## What is compared
+## What is checked
 
-Per server pair the script makes **13 assertions** and records **13 normalized steps**.
+The script makes **13 assertions** and records **13 normalized steps**.
 
 1. **Anonymous GET protocol request** `GET /apis/.../authorize/jwt/rt_jwt_e2e_app/sso?target_url=...&extra=one`
    with an HTML Accept header: 302 to `<uc>/login`, a new anonymous UC session cookie, no
-   Visit-Id cookie (Java's protocol chain short-circuits before `BrainIdVisitIdFilter`).
+   Visit-Id cookie (the protocol chain short-circuits before `BrainIdVisitIdFilter`).
 2. **SavedRedirect JSON** read from the UC session hash
    (`sessionAttr:BRAINID_SECURITY_SAVED_REDIRECT`): `@class`,
    `action` = request path, `method = GET`, exact `rawQuery`, `java.util.ArrayList` parameters
-   with `SavedRedirect$Parameter` objects (sorted by key for comparison because Java keeps the
-   servlet parameter-map order while Rust uses a sorted map).
+   with `SavedRedirect$Parameter` objects (sorted by key; Rust uses a sorted map).
 3. **OIDC login round trip** on the same jar: `/oauth2/authorization/uc` -> auth authorize ->
    `public_secret` -> AES-GCM password login -> `/login/continue` -> authorize grant -> UC
    callback; statuses and the login success flag are recorded.
@@ -59,10 +55,14 @@ Per server pair the script makes **13 assertions** and records **13 normalized s
    saved redirect is removed from the rotated session; replaying the form POST with the new
    session returns the JWT SSO redirect HTML 200 and echoes `target_url`.
 7. **Cookie slots** after callback are `auth` + `uc`; the new session no longer has the saved
-   redirect attribute (Java stores an empty `sessionAttr` tombstone, Rust omits the field; both
+   redirect attribute (it may store an empty `sessionAttr` tombstone or omit the field; both
    read as cleared).
 
-## Captured result (2026-12-23)
+## Historical Java-vs-Rust comparison (2026-12-23, before Java removal)
+
+The Java-vs-Rust comparison mode was removed together with the Java implementation. The
+single-server Rust check above still runs the same scenarios and assertions; the capture below
+is kept as historical parity evidence.
 
 `node rust/scripts/e2e-saved-redirect.mjs http://localhost:12990 http://localhost:12989 http://localhost:12991 http://localhost:12992`
 (Java 12990/12989, Rust 12991/12992):
@@ -79,11 +79,11 @@ Per server pair the script makes **13 assertions** and records **13 normalized s
 
 ## Notes / remaining limits
 
-- The saved-redirect JSON parameter order differs internally (Java iterates the servlet
-  parameter map, Rust iterates its sorted `BTreeMap`); values and presence are equivalent and the
-  E2E normalizes parameter order. The POST resume hidden-input order follows the same map order
-  on each side, so the script normalizes inputs by name.
-- Like Java, the anonymous protocol 302 does not issue a Visit-Id cookie after gap-closure round 2
+- The saved-redirect JSON parameter order is map-iteration order (the historical Java servlet
+  parameter map differs from Rust's sorted `BTreeMap`); values and presence are equivalent and
+  the E2E normalizes parameter order. The POST resume hidden-input order follows the same map
+  order, so the script normalizes inputs by name.
+- The anonymous protocol 302 does not issue a Visit-Id cookie after gap-closure round 2
   (`brainid_core::web` skips `/apis/.../authorize/...` protocol paths; previously Rust added one).
 - The script navigates directly to `/oauth2/authorization/uc` after checking the `<uc>/login`
   Location (the UC login page itself is a web SPA route, not required for the redirect round trip).

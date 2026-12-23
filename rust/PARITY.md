@@ -1,6 +1,8 @@
 # BrainID Rust port parity status
 
-This file tracks what is actually proven against the Java original, not what is designed. As of 2026-12-22:
+This file tracks what is actually proven against the Java original, not what is designed. As of 2026-12-22.
+The scripted E2E comparison entries below are historical (captured before the Java implementation
+was removed); the E2E scripts now run the same checks against the Rust servers only:
 
 ## Proven by rust-anything app replay (314/314 cases)
 
@@ -84,7 +86,7 @@ Everything else in the 199-operation OpenAPI contract and the 30 shared crates: 
 ## Round 7 additions
 
 - mgt 139 → 183: app/update, identity_source update + config save/get, user_group update, app-group flows, settings save/get flows, 9 more authenticated GETs.
-- New Java-vs-Rust auth login E2E script (`rust/scripts/e2e-auth-login.mjs`, `rust/AUTH_E2E.md`): 10 compared steps, Java 20/20 and Rust 20/20 checks, `match: true`.
+- Auth login E2E script (`rust/scripts/e2e-auth-login.mjs`, `rust/AUTH_E2E.md`): historical Java-vs-Rust comparison 10 compared steps, Java 20/20 and Rust 20/20 checks, `match: true`; the script now runs the same checks Rust-only.
 ## Round 8 additions
 
 - CSRF enforcement parity implemented (cookie + brainid-csrf header, Spring XOR fallback, 403 bodies, ignore matchers) with 16 new negative cases: auth-csrf-01..04, uc-csrf-01..06, mgt-csrf-01..06.
@@ -92,12 +94,12 @@ Everything else in the 199-operation OpenAPI contract and the 30 shared crates: 
 ## Round 9 additions
 
 - No new recorded cases (231/231 maintained); uc-auth-06 app-group ordering body refreshed from the Java original after PG plan drift.
-- Scripted OIDC authorization-code E2E: 20 compared steps, Java/Rust 22/22 checks, match true.
+- Scripted OIDC authorization-code E2E: historical comparison 20 compared steps, Java/Rust 22/22 checks, match true; the script now runs Rust-only.
 - Session termination after password changes wired (core/auth/uc/mgt), +10 tests.
 ## Round 10 additions
 
 - No new recorded rust-anything cases (231/231 maintained).
-- Scripted app-scoped OIDC/device/password/implicit E2E (14 compared steps, Java/Rust 21/21); legacy bcrypt/pbkdf2 verification; session-index JSON decode; basic/save all-session sweep.
+- Scripted app-scoped OIDC/device/password/implicit E2E (historical comparison 14 compared steps, Java/Rust 21/21; now Rust-only with the device checks counted); legacy bcrypt/pbkdf2 verification; session-index JSON decode; basic/save all-session sweep.
 
 ## Round 11 additions
 
@@ -108,16 +110,16 @@ Everything else in the 199-operation OpenAPI contract and the 30 shared crates: 
 - No new recorded cases (314/314 maintained). RabbitMQ transport + mail/SMS publisher wiring added in core/rabbitmq/auth/mgt (16 new tests, total 1420).
 ## Round 13 additions
 
-- No new recorded cases (314/314 maintained). RabbitMQ consumers/session-revoked fan-out wired; UC CAS hosting scripted E2E match true (30 steps).
+- No new recorded cases (314/314 maintained). RabbitMQ consumers/session-revoked fan-out wired; UC CAS hosting scripted E2E historical match true (30 steps; the Rust-only script now makes 27 assertions).
 ## Round 14 additions
 
-- No new recorded cases (314/314 maintained). JWT/SAML hosting scripted E2E match true (27 steps); mail SMTP delivery implemented (lettre, in-process SMTP sink tests).
+- No new recorded cases (314/314 maintained). JWT/SAML hosting scripted E2E historical match true (27 steps); mail SMTP delivery implemented (lettre, in-process SMTP sink tests).
 ## Round 15 additions
 
-- No new recorded cases (314/314 maintained). SMS providers delivery wired; Open API scripted E2E match true (116 steps, 113/113 checks).
+- No new recorded cases (314/314 maintained). SMS providers delivery wired; Open API scripted E2E historical match true (116 steps, 113/113 checks), now Rust-only with behavior probes.
 ## Gap closure (2026-12-23)
 
-- No new recorded cases (314/314 maintained). Audit ES queries + publication, identity-source sync, OIDC client_secret_jwt, UC protocol gaps etc. implemented with Docker E2E: e2e-audit.mjs, e2e-idp-sync.mjs; cargo test 1564 passed.
+- No new recorded cases (314/314 maintained). Audit ES queries + publication, identity-source sync, OIDC client_secret_jwt, UC protocol gaps etc. implemented with Docker E2E: e2e-audit.mjs (now Rust-only), e2e-idp-sync.mjs; cargo test 1564 passed.
 ## Residual gap closure — round 2 (2026-12-23)
 
 - No new recorded cases (314/314 maintained). Auth/login audit, concurrent session max, audit UA/result parity, UC JWT record shape/saved-redirect E2E, @Lock, cron, etc. closed. cargo test 1628 passed.

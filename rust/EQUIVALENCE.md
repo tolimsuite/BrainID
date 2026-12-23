@@ -10,7 +10,7 @@ This document lists what is *proven* and by what command. It is updated each goa
   `crates/brainid-{support,communal,core,audit,rabbitmq,synchronizer}`,
   `crates/brainid-application/*` (7), `crates/brainid-authentication/*` (6),
   `crates/brainid-identity-source/*` (3), `crates/brainid-protocol/*` (6), and the 4 apps.
-- Java sources are untouched (`./gradlew build` passes, 149 tasks).
+- The Java backend modules and Gradle build were removed; the Rust workspace is the sole backend implementation.
 
 ## 2. Unit and integration tests
 
@@ -102,98 +102,104 @@ cd /Users/byte/Global/Project/BrainID
 bash rust/scripts/verify-all.sh
 ```
 
-Requires the local Java middleware from round 1 (PostgreSQL 5432, Redis DB 9, ES 9200, RabbitMQ) and
-the Java bootJar runner `rust/scripts/run-java-app.sh` (only for re-recording).
+Requires the local Docker middleware from round 1 (PostgreSQL 5432, Redis DB 9, ES 9200, RabbitMQ)
+and a built Rust workspace. The Java bootJar runner and Java comparison modes were removed with
+the Java implementation.
 
 To re-record mgt cases: `python3 rust/record/mgt-repo/seed-admin-session.py` then the `rust-anything app record`
 command documented in `rust/PORT_STATUS.md` / `rust/PARITY.md` with `--db-reset db-reset-flow.sh`.
 
-## 7. Auth login end-to-end (scripted, Java vs Rust)
+## 7. Auth login end-to-end (scripted, Rust)
 
-`node rust/scripts/e2e-auth-login.mjs http://localhost:1990 http://localhost:1991` runs the real password login chain
-(public_secret → AES-256-GCM encrypted password → POST /login → current_status → logout → wrong password) against both
-servers and compares normalized outcomes. Last result: `match: true`, 10 compared steps, Java 20/20 and Rust 20/20 checks.
-See `rust/AUTH_E2E.md`. This is evidence outside rust-anything's recorded cases because the login encryption is randomized.
+`node rust/scripts/e2e-auth-login.mjs <rust-auth-url>` runs the real password login chain
+(public_secret → AES-256-GCM encrypted password → POST /login → current_status → logout → wrong password) against the
+Rust auth server. The pre-removal Java-vs-Rust comparison ended with `match: true`, 10 compared steps, Java 20/20 and
+Rust 20/20 checks; the script now reports the Rust-only outcome and exits non-zero on any failed assertion. See
+`rust/AUTH_E2E.md`. This is evidence outside rust-anything's recorded cases because the login encryption is randomized.
 
-## 8. OIDC authorization-code end-to-end (scripted, Java vs Rust)
+## 8. OIDC authorization-code end-to-end (scripted, Rust)
 
-`node rust/scripts/e2e-oidc-flow.mjs http://localhost:1990 http://localhost:1991` drives the internal `uc`
+`node rust/scripts/e2e-oidc-flow.mjs <rust-auth-url>` drives the internal `uc`
 client through OIDC discovery, PKCE S256 authorize + saved-request password login, code exchange,
-USERINFO, introspection, refresh-token rotation, revocation, code replay and bad client secret. Last result:
-`match: true`, 20 compared normalized steps, Java 22/22 and Rust 22/22 checks. See `rust/OIDC_E2E.md`.
+USERINFO, introspection, refresh-token rotation, revocation, code replay and bad client secret. The
+pre-removal comparison last reported `match: true`, 20 compared normalized steps, Java 22/22 and Rust 22/22 checks.
+See `rust/OIDC_E2E.md`.
 The run also uncovered and closed Rust parity gaps: `public_secret` wiped the existing session/saved
 request, JWT `aud` was an array instead of Java's scalar string, USERINFO omitted `picture:null`, and
 some OAuth error bodies/saved-request redirects differed.
 
-## 9. App-scoped OIDC, device flow, password grant and implicit end-to-end (scripted, Java vs Rust)
+## 9. App-scoped OIDC, device flow, password grant and implicit end-to-end (scripted, Rust)
 
-`node rust/scripts/e2e-oidc-app.mjs http://localhost:1990 http://localhost:1991` (after seeding the temporary
+`node rust/scripts/e2e-oidc-app.mjs <rust-auth-url>` (after seeding the temporary
 fixture with `node rust/scripts/e2e-oidc-app-seed.mjs`) covers per-app discovery/JWKS/issuer, app-scoped
 authorization-code + token + USERINFO + introspection/revocation, the resource-owner password grant and both
-implicit fragment redirects. Last result: `match: true`, 14 compared normalized steps, Java 21/21 and Rust 21/21
-checks; `deviceFlow.match: false` because Java's custom Redis authorization service never indexes device/user
-codes (and its app-scoped `verification_uri` leaks the `{appCode}` template), while Rust's RFC 8628 flow
-passes 6/6 device checks in a Rust-only run. The run found and closed Rust gaps: app-scoped client secrets used
+implicit fragment redirects. The pre-removal comparison reported `match: true`, 14 compared normalized steps,
+Java 21/21 and Rust 21/21 checks; Java's device flow could not complete (its custom Redis authorization service
+never indexed device/user codes and its app-scoped `verification_uri` leaked the `{appCode}` template), while
+Rust's RFC 8628 flow passes 6/6 device checks and now counts toward the script's `passed` result. The run found and closed Rust gaps: app-scoped client secrets used
 Argon2 instead of Java's NoOp plaintext comparison, Hibernate nanosecond TTLs were read as seconds, the
 app-scoped ID-token TTL was ignored (always 1800s), app-scoped USERINFO errors lacked Java's `error_uri`, and
 password grants returned 500 because the auth user query omitted `update_time`/profile columns. Prerequisites,
 fixture details, results and remaining gaps are in `rust/OIDC_APP_E2E.md`.
 
-## 10. UC OIDC client login end-to-end (scripted, Java vs Rust)
+## 10. UC OIDC client login end-to-end (scripted, Rust)
 
-`node rust/scripts/e2e-uc-oidc-client.mjs <java-auth> <java-uc> <rust-auth> <rust-uc>` drives the
+`node rust/scripts/e2e-uc-oidc-client.mjs <rust-auth-url> <rust-uc-url>` drives the
 browser flow from UC `/oauth2/authorization/uc` through auth authorize (PKCE/state/nonce), saved-request
 login (public_secret + AES-GCM), code exchange + ID-token verification, the UC local session cookie,
-UC `current_user` and the logout chain (`uc logout` → auth `/connect/logout` → `<uc>/`). Last result:
-`match: true`, 17 compared normalized steps, Java 20/20 and Rust 20/20 checks. See `rust/UC_OIDC_E2E.md`.
+UC `current_user` and the logout chain (`uc logout` → auth `/connect/logout` → `<uc>/`). The pre-removal
+comparison last reported `match: true`, 17 compared normalized steps, Java 20/20 and Rust 20/20 checks.
+See `rust/UC_OIDC_E2E.md`.
 The run closed shared cookie-envelope parity gaps (per-app slot merging, auth logout slot removal, UC
 logout anonymous-session hand-off, callback CSRF rotation, anonymous 401 session reuse) and a
 Java-session timestamp timezone bug that picked a stale session for the ID-token `sid`.
 
-## 11. UC CAS hosting end-to-end (scripted, Java vs Rust)
+## 11. UC CAS hosting end-to-end (scripted, Rust)
 
-`node rust/scripts/e2e-cas-flow.mjs <java-auth> <java-uc> <rust-auth> <rust-uc>` (after seeding
+`node rust/scripts/e2e-cas-flow.mjs <rust-auth-url> <rust-uc-url>` (after seeding
 `rt_cas_e2e_app` with `node rust/scripts/e2e-cas-seed.mjs`) drives the real UC OIDC login, CAS
 service-ticket issue, `serviceValidate`/`p3/serviceValidate` attributes, single-use rejection,
 legacy `/validate`, the proxy flow (pgtUrl callback → PGTIOU → `/proxy` PT → `/proxyValidate`),
-cross-implementation validation (Java-issued ticket validated by Rust and vice versa), Redis TTLs
-and CAS logout/session invalidation. Last result: `match: true`, **30 compared normalized steps**,
-Java **30/30** and Rust **30/30** checks, single-pair runs 27/27 on both sides. See
-`rust/CAS_E2E.md`. The run closed Rust parity gaps: CAS config Hibernate nanosecond TTLs were read as
+Redis TTLs and CAS logout/session invalidation. The historical cross-implementation ticket steps were removed
+with the Java implementation. The pre-removal comparison last reported `match: true`, **30 compared
+normalized steps**, Java **30/30** and Rust **30/30** checks, single-pair runs 27/27 on both sides; the
+remaining Rust-only script performs 27 assertions. See `rust/CAS_E2E.md`. The run closed Rust parity gaps:
+CAS config Hibernate nanosecond TTLs were read as
 seconds (overflow on validation), anonymous HTML CAS login returned 401 instead of the protocol
 `<uc>/login` redirect, the protocol JSON 401 message now matches Java's entry point, CAS logout now
 removes the UC slot from the shared session cookie envelope, and CAS ticket Redis keys now carry
 Java's `brainid:` cache prefix (shared/cross-implementation validation).
 
-## 12. UC JWT and SAML hosting end-to-end (scripted, Java vs Rust)
+## 12. UC JWT and SAML hosting end-to-end (scripted, Rust)
 
-`node rust/scripts/e2e-jwt-flow.mjs <java-auth> <java-uc> <rust-auth> <rust-uc>` (after seeding
+`node rust/scripts/e2e-jwt-flow.mjs <rust-auth-url> <rust-uc-url>` (after seeding
 `rt_jwt_e2e_app` and `rt_saml_e2e_app` with `node rust/scripts/e2e-jwt-seed.mjs`) drives the real UC
 OIDC login, JWT SSO (Nimbus-shaped RS256 header/claims, public-key signature and tamper checks,
 Redis authorization key layout and TTL), JWT SLO, SAML metadata, AuthnRequest SSO with assertion
 signature/digest verification, replay cache, SP-signed LogoutRequest/SLO init and LogoutResponse.
-Last result: `match: true`, **27 compared normalized steps**, Java **31/31** and Rust **31/31**
-checks (Rust single-pair 31/31). See `rust/JWT_SAML_E2E.md`. The run closed Rust parity gaps: JWT
+The pre-removal comparison last reported `match: true`, **27 compared normalized steps**, Java **31/31**
+and Rust **31/31** checks (Rust single-pair 31/31). See `rust/JWT_SAML_E2E.md`. The run closed Rust
+parity gaps: JWT
 and SAML config TTLs were read from the Hibernate nanosecond columns as seconds, JWT/SAML Redis
 keys lacked Java's `brainid:` cache prefix, the JWT header carried an extra `typ`, the JWT
 authorization uid key hashes the authorization id (not the token) and correlation set members stay
 unprefixed like Java's value serializer, and JWT/SAML logout now clears the `uc` slot from the
 shared session cookie envelope.
 
-## 13. Open API end-to-end (scripted, Java vs Rust)
+## 13. Open API end-to-end (scripted, Rust)
 
-`node rust/scripts/e2e-openapi-flow.mjs <java-openapi-url> <rust-openapi-url>` (the script resets
-its own `e2e-openapi-seed.mjs` fixture before every server run) drives `POST /auth/access_token`,
+`node rust/scripts/e2e-openapi-flow.mjs <rust-openapi-url>` (the script resets
+its own `e2e-openapi-seed.mjs` fixture before the run) drives `POST /auth/access_token`,
 the `x-brainid-access-token` header and all 20 Java Open API routes: token issue/reuse/TTL and
 10003/10004 profiles, 401 shapes, Bearer-only rejection, user list/get/user_id plus filters and
 scopes, organization reads and update/delete, app-account list/create/delete, and the validation/
-scope error codes. Last result: `match: true`, **116 compared normalized steps**, Java **113/113**
-and Rust **113/113** checks plus **4/4** cross-implementation Redis token interop checks. See
-`rust/OPENAPI_E2E.md`. The run closed Rust parity gaps: the access-token Redis store now uses
+scope error codes. The pre-removal comparison last reported `match: true`, **116 compared normalized
+steps**, Java **113/113** and Rust **113/113** checks plus **4/4** cross-implementation Redis token
+interop checks. See `rust/OPENAPI_E2E.md`. The run closed Rust parity gaps: the access-token Redis store now uses
 Java's JDK ObjectStream serialization (keys, String index value, AccessToken object incl.
 serialVersionUID) so tokens issued by either implementation work on the other; `UserListResult` no
 longer carries Java-absent `lastUpdatePasswordTime`; and an unknown `status` query enum is ignored
-like Spring's EnumConverterFactory. The script also reproduces four Java-only defects (excluded
-from `match`): `PUT /account/user/update` NPE (10002, rollback), `POST /account/organization/create`
-path_ NOT NULL (10002), organization enable/disable without a transaction (10002), and validation /
-malformed JSON / non-JSON content type mapped to 10002 instead of 10001.
+like Spring's EnumConverterFactory. The Rust-only script's behavior probes now assert that
+`PUT /account/user/update`, `POST /account/organization/create` and organization enable/disable
+succeed where Java failed (10002), and that validation failures, malformed JSON and non-JSON content
+types return 10001 with localized messages.

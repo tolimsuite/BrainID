@@ -8,7 +8,6 @@
 | `cargo fmt --all --check` | pass |
 | `cargo clippy --workspace --all-targets -- -D warnings` | pass |
 | `cargo test --workspace` | **1655 passed, 0 failed** |
-| `./gradlew build` (Java original unchanged) | pass, 149 tasks |
 | `rust/scripts/verify-replays.sh` (rust-anything app replay) | **314/314 cases passed** — auth 12, uc 25, mgt 272, openapi 5 |
 | Rust source volume | 571 `.rs` files, ~158.3k lines |
 

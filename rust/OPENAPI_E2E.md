@@ -1,7 +1,7 @@
-# Open API end-to-end (scripted, Java vs Rust)
+# Open API end-to-end (scripted, Rust)
 
-`rust/scripts/e2e-openapi-flow.mjs` drives the Java `brainid-open-api` bootJar and the Rust
-`brainid-open-api` binary through the same HTTP sequence and compares normalized outcomes.
+`rust/scripts/e2e-openapi-flow.mjs` drives the Rust `brainid-open-api` binary through the HTTP
+sequence and checks normalized outcomes.
 It uses Node built-ins only, never reads recorded cases, and never prints access tokens or
 client secrets: token values become `<access_token>`, random ids become `<uuid>`, created-row
 timestamps become `<timestamp>` and the remaining TTL becomes `<remaining>`.
@@ -28,47 +28,40 @@ The seed script uses `docker exec` for `psql` (PostgreSQL) and `redis-cli` (Redi
 
 `node rust/scripts/e2e-openapi-seed.mjs` hard-deletes the fixture rows (including rows created
 through the API, matched by the `rt_openapi_e2e_` prefix), re-inserts them and deletes the fixture's
-Redis keys. Redis keys written by Java are JDK-serialized (binary), so the cleanup runs a Lua
+Redis keys. Redis token keys are JDK-serialized (binary), so the cleanup runs a Lua
 `EVAL` over `KEYS *` and removes keys or `brainid:openapi:access_token:` values containing
-the fixture marker; a `SCAN pattern` would miss the binary keys. This also removes the Java
-`brainidapp:basic::<clientId>` Spring Cache entry for the fixture app, so each run starts with the
+the fixture marker; a `SCAN pattern` would miss the binary keys. This also removes the
+`brainidapp:basic::<clientId>` cache entry for the fixture app, so each run starts with the
 same app lookup state. `--cleanup` removes the fixture without re-inserting it.
 
-The flow script calls the seed script before each server run, so Java and Rust always see the same
-fresh fixture and an empty token store. Call `--cleanup` when finished.
+The flow script calls the seed script before the run, so it always sees a fresh fixture and an
+empty token store. Call `--cleanup` when finished.
 
 ## How to run
 
 Prerequisites: the local PostgreSQL, Redis (DB 9) and RabbitMQ/Elasticsearch middleware stack used
-by the other E2E scripts; the Java bootJar (`./gradlew :brainid-open-api:bootJar`) and a built Rust binary
-(`cargo build -p brainid-open-api`).
+by the other E2E scripts and a built Rust binary (`cargo build -p brainid-open-api`).
 
 ```sh
-# Java original on 3988
-bash rust/scripts/run-java-app.sh openapi 3988
-
-# Rust binary on 3987 (another shell)
+# Rust binary on 3987
 PORT=3987 target/debug/brainid-open-api
 
-# Java-vs-Rust comparison (exit 0 only when match=true); seed/reset is automatic
-node rust/scripts/e2e-openapi-flow.mjs http://localhost:3988 http://localhost:3987
-
-# Rust-only self-check (all Rust checks must pass; prints the observed steps)
+# Run the checks (exit 0 only when the flow and behavior probes pass); seed/reset is automatic
 node rust/scripts/e2e-openapi-flow.mjs http://localhost:3987
 
 # afterwards
 node rust/scripts/e2e-openapi-seed.mjs --cleanup
 ```
 
-Ports 3988/3987 are only a convention; the script takes any base URLs. `BRAINID_E2E_OPENAPI_DEBUG=1`
-prints step names and HTTP statuses to stderr. The script prints one JSON summary; `match` is true
-only when all compared steps are byte-for-byte equal after normalization, both servers pass all
-their assertions and the cross-implementation checks pass.
+Port 3987 is only a convention; the script takes any base URL. `BRAINID_E2E_OPENAPI_DEBUG=1`
+prints step names and HTTP statuses to stderr. The script prints one JSON summary; `passed` is
+true when all flow assertions pass, and the process exits 0 only when `behaviorProbes.passed`
+is true as well.
 
-## What is compared
+## What is checked
 
-The comparable flow has **116 normalized steps** and **113 assertions per server**. It exercises
-all 20 routes of the Java Open API controllers: `POST /auth/access_token`, the 3 app-account
+The flow has **116 normalized steps** and **113 assertions**. It exercises all 20 routes of the
+Open API controllers: `POST /auth/access_token`, the 3 app-account
 routes, the 8 organization routes and the 8 user routes (the committed contract also lists the
 UC's `/account/change_*` routes; those are not owned by the Open API module).
 
@@ -92,13 +85,14 @@ UC's `/account/change_*` routes; those are not owned by the Open API module).
   and app fields (account, appId/name/protocol/template/type, userId/username, createTime), filters
   by userId/account/username/appName, another appId is `10004`; create (defaulted), duplicate
   account and second default both `10002`, delete then list-empty, delete again `10002`,
-  creating for a missing user is allowed like Java, and the orphan row appears in the list.
+  creating for a missing user is allowed (no user-existence check), and the orphan row appears
+  in the list.
 - **User lifecycle**: create (defaults avatar, verified flags, expireDate 2116-12-31, formatted
   phone, no `lastUpdatePasswordTime` in list rows), list/get after create, `user_id`, disable/enable
   and status checks, delete + delete again, validations (`20006`, `20007`–`20010`, `20002`,
   `10007`, weak password `10002`), and error paths for admin/outside/missing user
   (`20001`, `10008`).
-- **Organization lifecycle (Java-working paths)**: update a seeded child (name, displayPath, order,
+- **Organization lifecycle**: update a seeded child (name, displayPath, order,
   type, remark, enabled), children list after update, update a seeded leaf, delete an empty leaf,
   then get/external-id/delete again (`20002`), delete with children (`20004`), delete with
   members (`20005`), missing-parent/missing-id errors.
@@ -108,72 +102,58 @@ UC's `/account/change_*` routes; those are not owned by the Open API module).
   children/create but can still see its own empty app-account page.
 
 Normalization: `requestId` is removed; `access_token` and UUIDs/timestamps in created rows are
-placeholders; `result.list` is sorted by id because Java's HQL list query has no ORDER BY;
+placeholders; `result.list` is sorted by id (response order is not asserted);
 the reused `expires_in` is normalized to presence/range because it is the live Redis TTL
 (seen as 7199/7200). Seeded timestamps remain literal in the step data and are asserted by the
 checks (`2026-01-01T00:00:00`, `2026-01-02T00:00:00`).
 
-## Redis access-token storage and interop
+## Redis access-token storage
 
-Java's `RedisAccessTokenStore` takes the auto-configured `RedisTemplate<Object,Object>`, whose default
-serializers are `JdkSerializationRedisSerializer`: keys and values are Java ObjectStream
-bytes, not UTF-8 strings/JSON. Round 15 changed Rust's `access_token.rs` to use the same
-encoding:
+The token store uses the `JdkSerializationRedisSerializer` encoding: keys and values are Java
+ObjectStream bytes, not UTF-8 strings/JSON. `access_token.rs` uses the same encoding:
 
 - keys: `AC ED 00 05 74 <len> "brainid:openapi:[index:|access_token:]<value>"`;
-- index value: a Java-serialized String with the token value;
-- token value: a Java-serialized `cn.tolim.brainid.openapi.authorization.AccessToken` object with
+- index value: a serialized String with the token value;
+- token value: a serialized `cn.tolim.brainid.openapi.authorization.AccessToken` object with
   fields `clientId`, `expiresIn` (boxed `java.lang.Integer`) and `value`, including the Java
   computed serialVersionUID and the ObjectStream handle reference for the repeated `Ljava/lang/String;`
   descriptor. The codec handles modified UTF-8 (Java's `writeUTF` format) for keys/values.
 - TTLs remain 7200s (`EX 7200` on both keys, `TTL` for the remaining lifetime).
 
 Unit tests in `apps/brainid-open-api/src/access_token.rs` compare the encoder byte-for-byte with
-golden bytes captured from a Java-issued Redis entry, decode those golden bytes, round-trip
-non-ASCII modified UTF-8, and reject malformed/truncated streams. The Java-vs-Rust script's
-`interop` block (4 checks) proves the shared store both ways:
+golden bytes captured from a historical Java-issued Redis entry, decode those golden bytes,
+round-trip non-ASCII modified UTF-8, and reject malformed/truncated streams.
 
-1. reset fixture, let **Java** issue a token, call Rust `GET /account/user/list` with that token (200)
-   and ask Rust's token endpoint for the same client (same token, positive TTL);
-2. reset fixture, let **Rust** issue a token, call Java's user list with it (200) and ask Java's
-   token endpoint (same token, positive TTL).
+Historical note: the removed Java-vs-Rust script had an `interop` block (4 checks) that let each
+implementation issue a token and validated it with the other through the shared Redis store.
+That cross-implementation mode was removed with Java; the Rust-only script no longer has an
+`interop` block. Before the historical codec fix Rust wrote plain UTF-8 keys/JSON values, so a
+client token became invalid when traffic moved between implementations.
 
-Before the codec fix Rust wrote plain UTF-8 keys/JSON values, so neither server could see the
-other's tokens and a client token became invalid when traffic moved between implementations.
+## Behavior probes (former Java-defect paths)
 
-## Java defects found (reported separately, not part of match)
+After the flow the script resets the fixture and runs `runDefectProbes` on the routes that
+historically failed in Java. In Rust the probes must succeed; the summary contains
+`behaviorProbes: { passed, steps }` and the process exits 0 only when both the flow and the
+probes pass:
 
-`javaDefects.steps` holds identical probes run against both servers after the comparable
-flow; `javaDefects.reproduced` and `javaDefects.rustHealthy` are true in the captured run.
-These are Java defects, not Rust gaps; Rust is deliberately **not** changed to reproduce them:
+1. `PUT /account/user/update` returns `code=0` and the seeded user shows the updated name.
+2. `POST /account/organization/create` returns `code=0`; the created organization resolves by
+   external id.
+3. `PUT /account/organization/disable|enable/{id}` return `code=0` and the children list
+   reflects `enabled=false`/`true`.
+4. Empty create bodies for user/organization/app account, an invalid email, `current=0`
+   pagination and malformed JSON answer `10001` (validation); the token endpoint accepts a JSON
+   body sent with `content-type: text/plain` (`code=0`).
 
-1. **`PUT /account/user/update` always answers `code=10002` (HTTP 200) and rolls back.**
-   `UserServiceImpl.updateUser` builds two `AuditContext` `Target` objects; the
-   `USER_DETAIL` one omits `name`, and `Target.name` is Lombok `@NonNull`: the setter throws
-   `java.lang.NullPointerException: name is marked non-null but is null` inside the transaction.
-   Probed on the seeded user: Java get after update still shows the old name; Rust returns `0` and
-   updates the row (name, email, phone, avatar, idCard, address, remark, expireDate, status).
-2. **`POST /account/organization/create` always answers `code=10002`.** Method `createOrg`
-   calls `organizationRepository.save(entity)` _before_ setting `displayPath` and `path`; Hibernate
-   flushes the insert immediately (assigned-id generation) and PostgreSQL rejects
-   `null value in column "path_" of relation "brainid_organization" violates not-null constraint`
-   (`DataIntegrityViolationException`, SQLState 23502). With the seeded fixture Java's
-   `/{externalId}/id` after the failed create answers `20002`; Rust creates the org and resolves its id.
-3. **`PUT /account/organization/enable/{id}` and `.../disable/{id}` always answer `code=10002`.**
-   `OrganizationServiceImpl.updateStatus` has no `@Transactional` and the repository's `@Modifying`
-   `updateStatus` query needs one: `InvalidDataAccessApiUsageException: No active transaction for update or delete query`.
-   Java's children list keeps `enabled=true`; Rust flips it.
-4. **Validation and media-type failures are mapped to `10002 internal_server_error` in Java.**
-   `@Validated`/`@Valid` failures arrive as `MethodArgumentNotValidException` (malformed JSON
-   as `HttpMessageNotReadableException`, a non-JSON content type as
-   `HttpMediaTypeNotSupportedException`), none of which `OpenApiGlobalExceptionHandler` handles
-   specifically; they fall into its `@ExceptionHandler(Exception.class)` and become `10002 系统内部错误`.
-   Rust answers `10001 参数不合法` (or the localized Bean Validation messages joined with
-   `; `) for empty create bodies, an invalid email, `current=0`/`pageSize=0` pagination, malformed
-   JSON, and accepts a JSON body regardless of content type. Probes cover user/organization/
-   app-account empty creates, bad email, bad page params and malformed JSON.
+Historical context: the Java original answered `10002` on the user-update, organization-create
+and organization enable/disable routes (an audit `Target` null-name setter, a null `path_`
+insert, and an update outside a transaction) and mapped request-validation failures to `10002`
+through its generic exception handler instead of `10001`. Rust completes the mutations and
+answers `10001` with localized validation messages, so it is deliberately **not** changed to
+reproduce those defects.
 
-Two non-defect Java quirks were fixed in Rust this round (covered by comparable steps):
+Two historical non-defect Java quirks were fixed in Rust (covered by flow steps):
 
 - `UserListResult.lastUpdatePasswordTime` is always absent in Java's list endpoint because
   `UserPO(UserEntity, String)` does not copy that entity field. Rust's list converter set it from
@@ -184,7 +164,12 @@ Two non-defect Java quirks were fixed in Rust this round (covered by comparable 
   deserializes leniently (`pojo/user.rs`, unit-tested) and `user-list-filter-unknown-status`
   matches Java.
 
-## Captured result (2026-12-23)
+## Historical Java-vs-Rust comparison (2026-12-23, before Java removal)
+
+The Java-vs-Rust comparison mode (`match`, `diffs`, `interop`) was removed together with the
+Java implementation. The Rust-only script runs the same flow assertions plus the behavior
+probes against one base URL and prints `passed`, `checks` and `behaviorProbes`; the capture
+below is kept as historical parity evidence.
 
 `node rust/scripts/e2e-openapi-flow.mjs http://localhost:3988 http://localhost:3987` -> exit 0:
 

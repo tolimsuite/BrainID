@@ -10,7 +10,7 @@ description: 修改现有项目代码时强制执行保守策略，最小化改�
 - 使用最小必要改动完成任务，只修改与任务直接相关的代码。
 - 默认保持现有架构、交互逻辑、状态流转、模块职责、命名风格和实现模式。
 - 不做无关重构、格式化、优化或清理；不删除改动前已存在的无关旧代码。
-- 修改前关注影响范围；修改完成后按 `AGENTS.md` 的 Build and Verification 运行验证。全量验证执行 `./gradlew build`；Web 改动还要在 `brainid-web/` 执行 `bun install --frozen-lockfile`、`bun run typecheck`、`bun run test`、`bun run build:api-client`。只有用户明确豁免时才跳过。
+- 修改前关注影响范围；修改完成后按 `AGENTS.md` 的 Build and Verification 运行验证。全量验证执行 `bash rust/scripts/verify-all.sh`；Web 改动还要在 `brainid-web/` 执行 `bun install --frozen-lockfile`、`bun run typecheck`、`bun run test`、`bun run build:api-client`。只有用户明确豁免时才跳过。
 - 简洁优先，避免过度复杂、臃肿抽象
 - 在生成回答时，请使用自然、流畅的中文表达，避免生硬的翻译腔
 - 注释遵循 `.agents/rules/comment.md`：默认不写注释；确需解释“为什么”时，只写英文单行注释，不复述代码，也不为新增方法强行补注释。

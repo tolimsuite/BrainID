@@ -38,11 +38,13 @@ the Elasticsearch audit document:
 - Audit records include request id (`trace::current()`), session id, parsed user agent and the
   settings-aware geo lookup from the resolved client IP.
 
-Evidence: `rust/scripts/e2e-auth-residual.mjs <java-auth-url> <rust-auth-url>` logs in, logs
-out and submits a wrong password against both servers, then reads the SQL row and ES document
-by request id. Run on 2026-12-23 with Java auth on 13990 and Rust auth on 13991:
-`ok: true`, `loginSqlMatch: true`, `logoutSqlMatch: true`, `failureSqlMatch: true`
-(normalized event type/status/content/actor/targets/geo/UA/session presence all equal).
+Evidence: `rust/scripts/e2e-auth-residual.mjs <rust-auth-url>` logs in, logs out and submits a
+wrong password, then reads the SQL row and ES document by request id and checks the audit
+checks. Historical Java-vs-Rust run (2026-12-23, before Java removal; Java auth on 13990 and
+Rust auth on 13991): `ok: true`, `loginSqlMatch: true`, `logoutSqlMatch: true`,
+`failureSqlMatch: true` (normalized event type/status/content/actor/targets/geo/UA/session
+presence all equal). The comparison mode was removed with the Java implementation; the script
+now runs the same audit checks against one server.
 The script removes its temporary user, SQL rows and Elasticsearch documents in a `finally`
 block; no audit `gap2auth_*` documents or users remain after a run.
 
@@ -72,12 +74,13 @@ Rust implementation:
   notification hook.
 
 Evidence: `BRAINID_E2E_SESSION_MAXIMUM=1 node rust/scripts/e2e-auth-residual.mjs
-http://localhost:13990 http://localhost:13991` temporarily sets the setting row (and restores
-it) and logs in twice for Java and Rust: both returned `expiredStatus: 401`,
-`expiredBodyStatus: EX000203`, `newestAuthenticated: true`; `concurrencyMatch: true`. Java
-needed a restart to rebuild its filter chain after the setting changed (the setting is read at
-filter-chain construction in Java; Rust reads it per login). The temporary row was deleted
-after the run (`0` active `security.basic.session_maximum` rows).
+http://localhost:13991` temporarily sets the setting row (and restores it) and logs in twice:
+the expired session gets `expiredStatus: 401`, `expiredBodyStatus: EX000203`, and the newest
+session is authenticated (`newestAuthenticated: true`). The historical Java-vs-Rust run also
+compared the normalized concurrency outcome (`concurrencyMatch: true`); Java needed a restart
+to rebuild its filter chain after the setting changed (the setting is read at filter-chain
+construction in Java; Rust reads it per login). The temporary row was deleted after the run
+(`0` active `security.basic.session_maximum` rows).
 
 Limitations: Rust sessions are discovered by scanning the session namespace, not through the
 Spring Session principal-name index (that index remains intentionally unwritten for JSON
@@ -143,10 +146,11 @@ is documented in GAPS.md.
   passed
 - `cargo test --workspace` — 1626 passed, 0 failed (snapshot after this round's auth edits,
   while other agents' tests were also present in the tree)
-- `node rust/scripts/e2e-auth-residual.mjs http://localhost:13990 http://localhost:13991` —
-  audit checks pass (SQL + ES for login/logout/failure; Java vs Rust normalized match)
+- `node rust/scripts/e2e-auth-residual.mjs http://localhost:13991` —
+  audit checks pass (SQL + ES for login/logout/failure; historical Java-vs-Rust normalized match)
 - `BRAINID_E2E_SESSION_MAXIMUM=1 node rust/scripts/e2e-auth-residual.mjs ...` — concurrency
-  match (`401 EX000203` for the expired session, newest session authenticated)
+  checks pass (`401 EX000203` for the expired session, newest session authenticated;
+  historical Java-vs-Rust `concurrencyMatch: true`)
 
 Workspace-level `cargo fmt --all --check`, `cargo clippy --workspace --all-targets -- -D
 warnings`, `cargo test --workspace` and the 314 recorded replay cases are run by the lead

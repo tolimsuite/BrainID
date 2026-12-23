@@ -12,6 +12,6 @@
 - Passwords: Argon2id via argon2; legacy bcrypt/pbkdf2 verification remains accepted where the Java code accepted it. Never log credentials, tokens, or session identifiers.
 - Timestamps: use chrono, UTC with explicit offset in transit; store timestamptz.
 - Version comes from the root VERSIONS file; workspace version mirrors it and a parity test must guard the pair.
-- Verify Rust changes with: cargo fmt --all --check; cargo clippy --workspace --all-targets -- -D warnings; cargo test --workspace. Verify overall with ./gradlew build and rust-anything app replay.
+- Verify Rust changes with: cargo fmt --all --check; cargo clippy --workspace --all-targets -- -D warnings; cargo test --workspace. Verify overall with bash rust/scripts/verify-all.sh (fmt, clippy, cargo test, and the rust-anything app replays).
 - Every ported behavior needs a Rust test that mirrors the Java test or an HTTP recording in rust/app-cases; do not claim equivalence without replay evidence.
 - rust-anything artifacts live under rust/: RULES.md, DECISIONS.md, audit.jsonl, app-cases/.

@@ -9,17 +9,20 @@ These instructions apply to the entire repository.
 - The project's display names are `大脑 ID` (Chinese) and `BrainID` (English). Use `大脑 ID`
   for the Chinese Feishu release card title and `BrainID` for the repository, package
   identifiers, and English copy.
-- This repository is being rebuilt from scratch on this branch. The previous implementation is
-  history, not a reference: do not assume its modules, package names, or code layout.
-- Choose the implementation language, frameworks, and module layout as the project takes shape.
-  When a structural decision is made, record it in the repository and keep these instructions
-  and the rules aligned.
+- The backend is a Rust Cargo workspace at the repository root: four applications under
+  `apps/` (`brainid-auth`, `brainid-uc`, `brainid-mgt`, `brainid-open-api`) on axum and Tokio,
+  and shared library crates under `crates/`. The original Java implementation has been removed;
+  the Rust workspace is the only backend implementation.
+- The web frontends live in the `brainid-web/` Bun workspace (`apps/auth`, `apps/uc`, `apps/mgt`,
+  shared packages, and the Playwright E2E suite).
+- Record structural decisions in the repository (for example `rust/DECISIONS.md`) and keep these
+  instructions and the rules aligned.
 - Keep build, test, and local development commands documented in the repository root so agents
   and contributors can run them without guessing.
 
 ## Authentication Service
 
-- `brainid-auth` is the single sign-on service and OpenID Connect provider. It owns the login
+- `apps/brainid-auth` is the single sign-on service and OpenID Connect provider. It owns the login
   chain (password, email/SMS OTP, DingTalk/Feishu, identity binding), the login SPA
   (`brainid-web/apps/auth`), and the Authorization Server endpoints.
 
@@ -30,57 +33,73 @@ These instructions apply to the entire repository.
   Unmatched sign-in is allowed. MFA methods are configured in mgt: SMS code, email code and OTP
   codes (SHA-256 TOTP) are integrated; face and fingerprint settings are shown as not integrated.
   Policies apply to new interactive logins, not retroactively to existing sessions or other grants.
-- `brainid-uc` and `brainid-mgt` are OIDC clients of the auth service and keep local
+- `apps/brainid-uc` and `apps/brainid-mgt` are OIDC clients of the auth service and keep local
   sessions; they never authenticate passwords directly. The UC reads its client secret from
   `BRAINID_AUTH_UC_CLIENT_SECRET` and the console from `BRAINID_AUTH_MGT_CLIENT_SECRET`;
   each must match the auth service's `BRAINID_AUTH_CLIENTS_UC_SECRET` /
   `BRAINID_AUTH_CLIENTS_MGT_SECRET`.
 - The auth service public URL comes from `brainid.server.auth-public-base-url`
   (`BRAINID_SERVER_AUTHPUBLICBASEURL` in deployments). OIDC issuer, discovery, and callback URLs
-  resolve through `ContextService.getOidcPublicBaseUrl()`.
-- Applications keep their own Spring Session namespaces, but all four share one parent-domain
+  resolve through `ContextService::oidc_public_base_url()` in `crates/brainid-core/src/context`.
+- Applications keep their own Redis session data (auth uses `brainid:auth:session`, the console
+  `brainid:mgt:session`, and UC `brainid:session`), but all four share one parent-domain
   envelope cookie (`__Secure-Session-Cookie-44wiygwj`, one slot per application). Set
   `BRAINID_SESSION_COOKIE_DOMAIN` to the common parent (for example `.slainc.cn`) in deployment;
   the cookie stays host-only when the setting is empty. SSO is the auth-service session plus OIDC
   redirects; logout propagates through RP-initiated and OIDC back-channel logout. Other cookies
   are `__Host-Csrf-Cookie-9gw1t3s3` (per origin), `__Secure-Remember-Me-3y3nu4gd`, `Locale-x122avmn`,
   `Last-Login-Identity-f2zsb3nr`, and `Visit-Id-o8x5anc1`.
-  Cross-service asynchronous messaging uses RabbitMQ through `brainid-rabbitmq` (Spring Boot's
-  RabbitMQ starter, `RabbitTemplate`, and `@RabbitListener`). Configuration refresh, session
-  revocation notifications, and mail/SMS delivery use RabbitMQ; local audit events remain
-  in-process. RabbitMQ connection settings use the standard `SPRING_RABBITMQ_*` variables.
-- Business application protocols live in `brainid-protocol`: OIDC is hosted by `brainid-auth`,
-  while Form, JWT, CAS and SAML endpoints are hosted by `brainid-uc` and share its local
-  session. SAML uses OpenSAML 5 with Sweden Connect `opensaml-addons`; OpenSAML 5 resolves
-  from the Shibboleth Maven repository configured in `settings.gradle`.
-- Passwords are hashed with Argon2 (Spring Security `Argon2PasswordEncoder` backed by Bouncy
-  Castle, the default in the delegating encoder); legacy bcrypt/pbkdf2 hashes still verify.
+  Cross-service asynchronous messaging uses RabbitMQ through the `brainid-rabbitmq` crate (a
+  `lapin` AMQP client): configuration refresh, session revocation notifications, and mail/SMS
+  delivery use RabbitMQ; local audit events remain in-process. RabbitMQ connection settings use
+  the standard `SPRING_RABBITMQ_*` variables; without any RabbitMQ setting the applications skip
+  RabbitMQ consumers and connection attempts.
+- Business application protocols live in the `crates/brainid-protocol` crates: OIDC is hosted by
+  `apps/brainid-auth`, while Form, JWT, CAS and SAML endpoints are hosted by `apps/brainid-uc` and
+  share its local session. SAML uses the `saml2` crate.
+- Passwords are hashed with Argon2 (the Rust `argon2` crate); legacy bcrypt/pbkdf2 hashes still
+  verify through the `brainid-support::security::password` facade (`verify_bcrypt`,
+  `verify_pbkdf2`).
 - The auth service rate-limits login and OTP endpoints per client IP with Redis counters
-  (`AuthenticationRateLimitFilter`), on top of per-account lockout and per-recipient OTP
-  throttling. The defaults are 20 login attempts, 5 OTP sends, and 30 OTP verifications per
-  minute; tune them with `brainid.security.rate-limit-login`, `rate-limit-otp-send`, and
-  `rate-limit-otp-verify` (environment variables `BRAINID_SECURITY_RATELIMITLOGIN`,
-  `BRAINID_SECURITY_RATELIMITOTPSEND`, `BRAINID_SECURITY_RATELIMITOTPVERIFY`). The client IP
-  comes from `X-Forwarded-For` parsed right to left through trusted proxies
-  (`brainid.server.trusted-proxy-cidrs`, environment
-  `BRAINID_SERVER_TRUSTEDPROXYCIDRS`); loopback is trusted by default and deployments behind
-  an external TLS proxy must list the proxy address ranges. Scheduled maintenance tasks guard
-  cross-instance execution with the Redis `@Lock` aspect, whose key is derived from the
-  method signature and the argument values.
+  (`apps/brainid-auth/src/rate_limit.rs` and the rate-limit middleware), on top of per-account
+  lockout and per-recipient OTP throttling. The defaults are 20 login attempts, 5 OTP sends, and
+  30 OTP verifications per minute; tune them with `brainid.security.rate-limit-login`,
+  `rate-limit-otp-send`, and `rate-limit-otp-verify` (environment variables
+  `BRAINID_SECURITY_RATELIMITLOGIN`, `BRAINID_SECURITY_RATELIMITOTPSEND`,
+  `BRAINID_SECURITY_RATELIMITOTPVERIFY`). The client IP comes from `X-Forwarded-For` parsed right
+  to left through trusted proxies (`brainid.server.trusted-proxy-cidrs`, environment
+  `BRAINID_SERVER_TRUSTEDPROXYCIDRS`); loopback is trusted by default and deployments behind an
+  external TLS proxy must list the proxy address ranges. Scheduled maintenance tasks guard
+  cross-instance execution with Redis locks in the `brainid-core` scheduler
+  (`crates/brainid-core/src/security/scheduler.rs`, started by `apps/brainid-auth/src/scheduled_tasks.rs`).
 
 ## Build and Verification
 
-- The application version is defined once in the root `VERSIONS` file. `build.gradle` reads it,
-  the `Version` class in `brainid-support` is generated from it, and the Dockerfile, the CI
-  workflows, and the OpenAPI document name derive from it. Do not hardcode the version elsewhere.
-- Full verification: `./gradlew build` — compiles every module, runs every test, and validates
-  the committed OpenAPI document.
-- Integration verification: `.github/workflows/ci.yml` runs the backend build, regenerates the
-  OpenAPI contract and fails on drift, runs the web typecheck and unit tests, the Playwright E2E
-  smoke pass, and free OSS security scans (Semgrep, Trivy, gitleaks) against the whole repository.
-  Scanner images are pinned in `.github/security/docker-compose.yml` and updated by Dependabot.
-  Accepted scanner findings live in `.gitleaks.toml`; add an entry there only with a concrete
-  reason.
+- The application version is defined once in the root `VERSIONS` file. The root `Cargo.toml`
+  `[workspace.package].version` mirrors it, and the Dockerfile, the CI workflows, and the OpenAPI
+  document name derive from it. Do not hardcode the version elsewhere. After changing it, update
+  the Cargo workspace version and run `bun run version:sync` from `brainid-web/`.
+- Full Rust verification: `bash rust/scripts/verify-all.sh` — runs `cargo fmt --all --check`,
+  `cargo clippy --workspace --all-targets -- -D warnings`, `cargo test --workspace`, and the
+  recorded HTTP replays (`rust-anything app replay`, 314 cases). The replay step expects local
+  PostgreSQL, Redis, RabbitMQ, and Elasticsearch, Python 3, and the `rust-anything` CLI.
+  On a fresh PostgreSQL instance, run `bash rust/scripts/bootstrap-db.sh` first (see
+  `rust/DB_BOOTSTRAP.md`). `cargo build --workspace` builds every crate and application.
+- Web verification: from `brainid-web/`, run `bun install --frozen-lockfile`, `bun run typecheck`,
+  `bun run test`, and `bun run build:api-client` — none are part of `bash rust/scripts/verify-all.sh`.
+  `bun run version:check` rejects version drift, and `bun run openapi:generate` must leave the
+  generated `@brainid/api-client` unchanged.
+- Integration verification: `.github/workflows/ci.yml` has `rust`, `web`, `security`, and `e2e` jobs.
+  `rust` runs `cargo fmt --all --check`, `cargo clippy --workspace --all-targets -- -D warnings`,
+  `cargo test --workspace`, then `bash rust/scripts/bootstrap-db.sh` and
+  `bash rust/scripts/verify-replays.sh` with PostgreSQL, Redis, RabbitMQ, and Elasticsearch service
+  containers plus Node.js 24 and `rust-anything`. `web` runs the `bun run openapi:generate` drift
+  check (Java 25 is installed only for the openapi-generator-cli tool), `bun run version:check`,
+  `bun run build:api-client`, `bun run typecheck`, and `bun run test`. `e2e` bootstraps the
+  database, builds the Rust image, starts the compose stack, and runs the Playwright smoke suite.
+  `security` runs free OSS scans (Semgrep, Trivy, gitleaks) against the whole repository. Scanner
+  images are pinned in `.github/security/docker-compose.yml` and updated by Dependabot. Accepted
+  scanner findings live in `.gitleaks.toml`; add an entry there only with a concrete reason.
 - Release: changing the version in `VERSIONS` on `main`, pushing a matching `v<version>`
   tag, or running `.github/workflows/release.yml` manually triggers the release workflow, which
   builds and tests the backend, builds the container image, pushes `<version>` and `latest` to
@@ -96,33 +115,31 @@ These instructions apply to the entire repository.
 
 - The public API prefix is fixed at `/apis/brainid.tolim.cn/v1`; it is independent of `VERSIONS`.
   The OpenAPI document filename still derives from the application version.
-- Generate an application fragment: `./gradlew :brainid-uc:generateOpenApiDocs`,
-  `./gradlew :brainid-mgt:generateOpenApiDocs`, `./gradlew :brainid-open-api:generateOpenApiDocs`,
-  or `./gradlew :brainid-auth:generateOpenApiDocs`.
-- Merge the fragments into the committed contract: `./gradlew :api-docs:generateOpenApiDocs`
-  (writes `api-docs/openapi/v3_0/apis_api_<version>.json`).
-- Validate the committed contract: `./gradlew :api-docs:validateOpenApiDocs` — also part of
-  `check` and `assemble`.
-- OpenAPI generation runs the full application context with mocked infrastructure; do not add
-  database, Redis, or Elasticsearch connections to these tests.
+- The committed contract lives at `api-docs/openapi/v3_0/apis_api_<version>.json` and is the
+  external HTTP contract the Rust applications serve.
+- Regenerate the typed web client from `brainid-web/` with `bun run openapi:generate`; the
+  generated `src/` tree and entry file are committed and CI rejects drift.
+- Check static route coverage in the Rust applications with
+  `python3 rust/scripts/route-coverage.py` (it reads the committed OpenAPI document).
+- There is no backend code-generation or contract-validation build step in the Rust workspace.
 
 ## Internationalization
 
-- Backend exceptions, log messages, and Bean Validation messages are localized. Resolve text
-  through `cn.tolim.brainid.support.i18n.Messages` in `brainid-support`; never pass a hardcoded
-  sentence to `throw` or a logger.
-- Message bundles: `brainid-communal/src/main/resources/i18n/messages.properties` (Chinese
+- Backend exceptions, log messages, and validation messages are localized. Resolve text through
+  `Messages` in `crates/brainid-support/src/i18n.rs` (`brainid_support::i18n::Messages`); never
+  pass a hardcoded sentence to an error or a logger.
+- Message bundles: `crates/brainid-communal/resources/i18n/messages.properties` (Chinese
   default) and `messages_en.properties` (English). Both must contain the same keys; the
-  `MessagesTest` in `brainid-communal` enforces parity.
+  `bundles_have_the_same_keys` test in `crates/brainid-support` enforces parity.
 - Key namespaces: `error.<module>.…`, `log.<module>.…`, and `validation.<module>.…`, where
   `<module>` is `support`, `communal`, `core`, `mgt`, `uc`, `open_api`, `audit`,
   `synchronizer`, `authentication`, `auth`, `identity_source`, `application`, or `protocol`.
-  Patterns use MessageFormat placeholders (`{0}`, `{1}`), not SLF4J `{}`.
-- Bean Validation annotations use `{validation.<module>.…}` keys resolved through
-  `spring.messages.basename=i18n/messages`, configured in every application's
-  `application.properties`.
+  Patterns use MessageFormat placeholders (`{0}`, `{1}`).
+- Validation failures use message keys of the form `{validation.<module>.<rule>}`, resolved from
+  the same bundles.
 - The locale comes from the `Locale-x122avmn` cookie, then `Accept-Language`, then Simplified
-  Chinese (`BrainIdLocaleResolver` in `brainid-communal`).
+  Chinese (`Locale::resolve` in `brainid-support::i18n`, scoped to the request through
+  `with_locale`).
 - Frontend user-facing text and error messages use the `@brainid/site-i18n` locale resources in
   both `zh-CN` and `en-US`; do not hardcode display strings in components.
 
@@ -135,18 +152,20 @@ These instructions apply to the entire repository.
   Playwright. Keep the hoisted `node_modules` layout configured by `bunfig.toml`; Umi's
   `npmClient` option does not accept `bun`, so leave `npmClient: 'npm'` in its config.
 - Web verification: run `bun install --frozen-lockfile`, `bun run typecheck`, `bun run test`,
-  and `bun run build:api-client` — none are part of `./gradlew build`.
+  and `bun run build:api-client` — none are part of `bash rust/scripts/verify-all.sh`.
 - E2E smoke: `bun run test:e2e` (workspace `@brainid/e2e`). It expects the auth service on
   `http://localhost:1990`, the UC on `http://localhost:1989`, and the console on
   `http://localhost:1898`; sign-in runs through the auth service's login page. Override with
   `BRAINID_E2E_AUTH_URL`, `BRAINID_E2E_MGT_URL`, and `BRAINID_E2E_UC_URL`, and install the
-  browser once with `bunx playwright install chromium`. The suite signs the administrator in,
+  browser once with `bunx playwright install chromium` or point `BRAINID_E2E_BROWSER_CHANNEL` at
+  an installed browser channel (for example `chrome`). The suite signs the administrator in,
   completes the forced password reset when the account is flagged, and then walks every page. Set
   `BRAINID_E2E_ADMIN_PASSWORD` to the administrator's current password and
   `BRAINID_E2E_TARGET_PASSWORD` to the password used after a forced reset. The suite drives the
-  UI only; it does not need a pre-populated database.
+  UI only; apart from the bootstrapped baseline administrator it needs no pre-populated data.
 - `@brainid/api-client` is generated from the committed OpenAPI contract with
-  `openapi-generator-cli` (typescript-axios generator, version pinned in `openapitools.json`)
+  `openapi-generator-cli` (typescript-axios generator, version pinned in `openapitools.json`;
+  the generator CLI requires Java 25)
   via `bun run openapi:generate`. The generated `src/` tree and `entry/api-client.ts` are
   committed; do not edit them by hand — adjust the scripts in `packages/api-client/scripts/` or
   the backend contract instead. The entry exports `apiBasePath`, derived from the contract
@@ -183,15 +202,15 @@ These instructions apply to the entire repository.
   (for example `src/locales/zh-CN/zh-CN.ts`).
 - `@brainid/site-utils` holds the shared browser utilities (cookie, Blob download, clipboard,
   random strings, UUIDs, table sort/filter param converters, tree helpers, shallow object
-  `omit`) plus `aesGcmEncrypt`/`aesGcmDecrypt`, which mirror the backend `CryptoFacade` wire
-  format (base64 of a 12-byte IV followed by the ciphertext). Use WebCrypto; do not add
+  `omit`) plus `aesGcmEncrypt`/`aesGcmDecrypt`, which mirror the backend `brainid-support`
+  AES-GCM wire format (base64 of a 12-byte IV followed by the ciphertext). Use WebCrypto; do not add
   `crypto-js`, `lodash`, or another utility/crypto library.
 - `@brainid/site-authentication` holds the authentication flow: the current user
   (`/session/current_user`), password login (fetch the login secret from `/public_secret`,
   AES-GCM-encrypt the password, POST the form to `/login`), logout, the 401 unauthorized
   handler, and the action filter. React bindings live under `@brainid/site-authentication/react`
   (`AuthProvider`, `useAuth`, `useCurrentUser`, `useIsAuthenticated`). The login and logout
-  routes are Spring Security endpoints outside the OpenAPI contract; apps must build those
+  routes are backend endpoints outside the OpenAPI contract; apps must build those
   URLs from the `apiBasePath` exported by `@brainid/api-client`. The defaults in
   `packages/site-authentication/src/constants.ts` are only a fallback.
 - `@ahooksjs/use-url-state` only declares React 18 peers; the root `overrides` widens that peer
@@ -215,13 +234,19 @@ These instructions apply to the entire repository.
 
 ## Container Deployment
 
-- The deployment image bundles the auth, UC, management, and Open API bootJars (with the
-  built SPAs) and nginx in one container supervised by supervisord. The bootJars are extracted with the Spring Boot
-  `tools` jarmode and the four applications share a single dependency library directory, so the
-  image carries one copy of the third-party jars instead of four. Releases publish multi-arch
-  images (`linux/amd64` and `linux/arm64`) as
-  `ccr.ccs.tencentyun.com/tolim/brainid:<version>`; build a
-  local image with `docker build -t "brainid:$(cat VERSIONS)" .` when needed.
+- The root `Dockerfile` builds the Rust deployment image: Bun builds the three SPAs, Cargo builds
+  the four Rust applications in release mode, and the runtime stage (Debian with nginx and
+  supervisord) runs as the unprivileged user `brainid` (UID/GID 10001). The image contains the
+  four `brainid-{auth,uc,mgt,open-api}` binaries and the static SPAs served by nginx. Releases
+  publish multi-arch images (`linux/amd64` and `linux/arm64`) as
+  `ccr.ccs.tencentyun.com/tolim/brainid:<version>`; build a local image with
+  `docker build -t "ccr.ccs.tencentyun.com/tolim/brainid:$(cat VERSIONS)" .` when needed.
+  `Dockerfile.rust` is the local fast path that packages prebuilt Linux artifacts under
+  `rust/deploy/artifacts/` (staged by `bash rust/scripts/build-rust-deploy.sh`) into the same
+  runtime layout. For a local image, `bash rust/scripts/build-rust-deploy.sh` produces
+  `brainid-rust:local` and
+  `docker compose -f deploy/docker-compose.yml -f deploy/docker-compose.rust.yml up -d` runs it
+  through the optional overlay.
 - The container runs as the unprivileged user `brainid` (UID/GID 10001) and nginx listens on
   `8080`/`8443`; the 1Panel compose file publishes `8080` as host `18080` behind the
   TLS-terminating reverse proxy. Upgrading a deployment
@@ -233,12 +258,12 @@ These instructions apply to the entire repository.
   to the registry with
   `docker login ccr.ccs.tencentyun.com`. That generic compose
   file runs only the application container and expects external middleware: PostgreSQL
-  (`jdbc:postgresql://host.docker.internal:5432/brainid`), Redis, RabbitMQ, and Elasticsearch defaults
-  resolve to `host.docker.internal`, so the shipped defaults work when the middleware runs on
-  the Docker host. Every setting — middleware connection settings, domains, OIDC client
-  secrets, public base URLs, ports — is an environment variable with a default, overridable
-  through `deploy/.env` next to the file. It publishes host `8080`/`8443` and runs in
-  plain-HTTP mode on the `*.localhost` domains.
+  (`jdbc:postgresql://host.docker.internal:5432/brainid` by default), Redis, RabbitMQ, and
+  Elasticsearch defaults resolve to `host.docker.internal`, so the shipped defaults work when
+  the middleware runs on the Docker host. Every setting — middleware connection settings,
+  domains, OIDC client secrets, public base URLs, ports — is an environment variable with a
+  default, overridable through `deploy/.env` next to the file. It publishes host `8080`/`8443`
+  and runs in plain-HTTP mode on the `*.localhost` domains.
 - `deploy/docker-compose-1panel.yml` is the private 1Panel deployment: it carries the complete
   deployment configuration inline (domains, OIDC client secrets, PostgreSQL, Redis, RabbitMQ,
   and Elasticsearch connection settings, the https public base URLs, the `1panel-network`
@@ -254,16 +279,25 @@ These instructions apply to the entire repository.
   `BRAINID_SESSION_COOKIE_DOMAIN` to the shared parent domain of the four hosts.
 - Each process derives its public base URL (`brainid.server.*-public-base-url`, used by OIDC
   issuers, SSO callbacks, and email links) from its domain and the TLS mode in
-  `deploy/scripts/run-java.sh`; override `BRAINID_SERVER_[AUTH|MGT|UC|OPENAPI]PUBLICBASEURL`
+  `deploy/scripts/run-rust.sh`; override `BRAINID_SERVER_[AUTH|MGT|UC|OPENAPI]PUBLICBASEURL`
   in the environment when the external URL differs. When a proxy terminates TLS, always set the
   four URLs to the https addresses: the derived `http://` URLs break OIDC redirect validation.
-- The initial administrator password is generated randomly and written to
-  `/data/.brainid/secrets/initialAdminPassword` in the container; the default account is
-  `parsonbyte`. Pass `-Dinitial.password.type=value -Dinitial.password.value=<password>` to use a
-  fixed value (the E2E job does this).
-- Each application exposes `/actuator/health`, `/actuator/health/readiness` (readiness state,
-  PostgreSQL, Redis, RabbitMQ, Elasticsearch) and `/actuator/metrics` on its own port; the container health
-  check probes readiness, and the nginx templates return 404 for `/actuator/`.
+- The Rust applications do not run database migrations or create the baseline administrator
+  themselves. Bootstrap a fresh PostgreSQL database with `bash rust/scripts/bootstrap-db.sh`
+  before first start (see `rust/DB_BOOTSTRAP.md`); it uses `psql` (or a Dockerized PostgreSQL
+  client when `psql` is absent) and needs Node.js 24.7+ when it creates the administrator or the
+  AES secret. It reads the `SPRING_DATASOURCE_*` variables and `BRAINID_BOOTSTRAP_ADMIN_PASSWORD`
+  (fallback `BRAINID_E2E_ADMIN_PASSWORD`) when it seeds the `parsonbyte` administrator. The
+  script applies `rust/db/schema.sql` (a snapshot of the schema produced by the former Liquibase
+  migrations) when the schema is absent, seeds baseline data from `rust/db/seed.sql`, is
+  idempotent, and never overwrites an existing administrator. On a fresh database it generates a
+  random `security.aes_secret` (optional override: `BRAINID_BOOTSTRAP_AES_SECRET`); an existing
+  secret is preserved. There is no `initial.password` system property or first-boot password
+  file in the Rust applications.
+- Each application exposes `/actuator/health`, `/actuator/health/readiness` and
+  `/actuator/health/liveness` on its own port; the container health check probes readiness and
+  `/healthz` through nginx, and the nginx templates return 404 for `/actuator/`. Actuator
+  metrics are not implemented by the Rust applications.
 
 ## Rule Loading
 
