@@ -95,7 +95,7 @@ mod tests {
     }
 
     #[test]
-    fn missing_fields_are_reported_with_java_validation_keys() {
+    fn missing_fields_are_reported_with_legacy_validation_keys() {
         let violations = MailProviderConfig::default()
             .validate()
             .expect_err("empty config is rejected");

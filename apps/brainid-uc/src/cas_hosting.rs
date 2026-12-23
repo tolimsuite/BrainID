@@ -84,7 +84,7 @@ pub async fn load_cas_config(
     Ok(Some(config))
 }
 
-// Hibernate stores java.time.Duration values in the CAS config columns as nanoseconds.
+// Hibernate stores legacy.time.Duration values in the CAS config columns as nanoseconds.
 fn cas_duration_from_db(value: Option<i64>) -> Option<chrono::Duration> {
     value.map(chrono::Duration::nanoseconds)
 }
@@ -252,7 +252,6 @@ pub(crate) struct ProtocolSessionUser {
     pub session_id: String,
     pub username: String,
     pub authentication_provider: Option<String>,
-    pub authentication: Option<serde_json::Value>,
 }
 
 pub(crate) async fn optional_protocol_user(
@@ -272,14 +271,12 @@ pub(crate) async fn optional_protocol_user(
     let details = UserService::new(Arc::new(PostgresUserStore::new(state.pool.clone())))
         .get_user_details(&view.id)
         .await?;
-    let authentication = crate::session::security_context_authentication(&session);
     Ok(details.map(|details| ProtocolSessionUser {
         user_type: details.user_type.clone(),
         user: details.to_protocol_user(),
         session_id,
         username: view.username,
         authentication_provider: view.authentication_provider,
-        authentication,
     }))
 }
 
@@ -566,7 +563,7 @@ mod tests {
     }
 
     #[test]
-    fn cas_ticket_store_keys_use_the_java_cache_prefix() {
+    fn cas_ticket_store_keys_use_the_legacy_cache_prefix() {
         assert_eq!(
             RedisCasTicketStore::redis_key("protocol:cas:ticket:abc"),
             "brainid:protocol:cas:ticket:abc"

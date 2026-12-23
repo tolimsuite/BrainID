@@ -54,16 +54,16 @@ fn parse_jwt_subject_type(raw: &str) -> Option<JwtIdTokenSubjectType> {
     })
 }
 
-/// Java's Redis template prepends the configured cache key prefix (`brainid:`).
+/// legacy's Redis template prepends the configured cache key prefix (`brainid:`).
 const PROTOCOL_CACHE_KEY_PREFIX: &str = "brainid:";
 
-/// Hibernate stores `java.time.Duration` columns as nanoseconds; Java exposes
+/// Hibernate stores `legacy.time.Duration` columns as nanoseconds; legacy exposes
 /// `Duration.toSeconds()` as a string in `JwtProtocolConfig.idTokenTimeToLive`.
 fn jwt_duration_seconds_from_db(value: Option<i64>) -> Option<String> {
     value.map(|nanos| (nanos / 1_000_000_000).to_string())
 }
 
-/// Java's RedisTemplate prefixes the Redis key but its value serializer writes the
+/// legacy's RedisTemplate prefixes the Redis key but its value serializer writes the
 /// correlation set members without the cache prefix.
 fn member_without_cache_prefix(key: &str) -> String {
     key.strip_prefix(PROTOCOL_CACHE_KEY_PREFIX)
@@ -220,7 +220,7 @@ pub fn jwt_redis_keys(client_id: &str, authorization_id: &str) -> JwtRedisKeys {
     }
 }
 
-/// Saves the authorization using the key layout of the Java `RedisJwtAuthorizationService`.
+/// Saves the authorization using the key layout of the legacy `RedisJwtAuthorizationService`.
 pub async fn save_jwt_authorization(
     redis: &mut ConnectionManager,
     authorization: &JwtAuthentication,
@@ -395,7 +395,7 @@ async fn jwt_sso_inner(
                 crate::uc_public_base_url(),
                 JWT_SSO_PATH.replace(APP_CODE_VARIABLE, &config.app_code)
             );
-            let mut stored = JwtAuthentication::new(
+            let stored = JwtAuthentication::new(
                 authentication.id_token.token_value.clone(),
                 issuer,
                 subject,
@@ -405,9 +405,6 @@ async fn jwt_sso_inner(
                 authentication.id_token.issued_at,
                 authentication.id_token.expires_at,
             );
-            if let Some(authentication) = session_user.authentication.as_ref() {
-                stored = stored.with_java_principal(authentication.clone());
-            }
             let mut redis = state.redis.clone();
             if save_jwt_authorization(&mut redis, &stored).await.is_err() {
                 crate::protocol_audit::publish_protocol_authentication(
@@ -542,7 +539,7 @@ mod tests {
     }
 
     #[test]
-    fn builds_java_compatible_redis_keys() {
+    fn builds_legacy_compatible_redis_keys() {
         let keys = jwt_redis_keys("client-id", "auth-id");
         assert_eq!(
             keys.cid_to_authorizations,
@@ -615,7 +612,7 @@ mod tests {
     }
 
     #[test]
-    fn binding_methods_follow_wire_codes_and_java_enum_names() {
+    fn binding_methods_follow_wire_codes_and_legacy_enum_names() {
         assert_eq!(
             parse_jwt_binding_type("get"),
             Some(JwtBindingType::Redirect)

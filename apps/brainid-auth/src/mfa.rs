@@ -1244,7 +1244,7 @@ mod tests {
 
     #[tokio::test]
     async fn mfa_completion_keeps_the_original_authentication_without_reevaluating_policy() {
-        // Mirrors Java SsoAuthenticationSuccessHandlerTest
+        // Mirrors legacy SsoAuthenticationSuccessHandlerTest
         // `completesTheOriginalAuthenticationAfterMfaWithoutReevaluatingThePolicy`: the
         // completion carries the authentication snapshot captured when the challenge started;
         // the verify handler never re-runs the authentication policy (and therefore not the geo

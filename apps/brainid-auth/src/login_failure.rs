@@ -17,7 +17,7 @@ pub trait LoginFailureRecorder: Send + Sync {
     async fn record(&self, keyword: &str, context: LoginFailureContext);
 }
 
-/// Request data the Java `SsoAuthenticationFailureEventListener` reads from the servlet
+/// Request data the legacy `SsoAuthenticationFailureEventListener` reads from the servlet
 /// context when it publishes the `LOGIN_UC` failure audit record.
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
 pub struct LoginFailureContext {
@@ -27,8 +27,8 @@ pub struct LoginFailureContext {
 }
 
 /// Mirrors `SecurityUtils.getFailureMessage` for the failure events the auth service emits.
-/// The Rust password authenticator collapses the Spring Security exception subclasses into one
-/// `EX000101`, so the account status picks the same message Java's failure event would carry.
+/// The Rust password authenticator collapses the legacy Security exception subclasses into one
+/// `EX000101`, so the account status picks the same message legacy's failure event would carry.
 pub fn failure_message_key(user: &UserEntity) -> &'static str {
     if user.is_disabled() {
         "error.core.authentication.account_disabled"

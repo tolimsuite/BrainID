@@ -315,7 +315,7 @@ pub fn user_po_to_user_list_result(po: &UserRow) -> UserListResult {
         data_origin: entity.data_origin.clone(),
         last_auth_time: entity.last_auth_time,
         org_display_path: po.org_display_path.clone(),
-        // Java's UserRow constructor does not copy lastUpdatePasswordTime into list rows.
+        // legacy's UserRow constructor does not copy lastUpdatePasswordTime into list rows.
         last_update_password_time: None,
         ..UserListResult::default()
     }

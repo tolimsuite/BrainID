@@ -114,7 +114,7 @@ pub fn is_protocol_endpoint(method: &Method, path: &str) -> bool {
 fn requires_authentication(kind: ProtocolEndpointKind, path: &str) -> bool {
     match kind {
         ProtocolEndpointKind::Form => true,
-        // The Java JWT logout filter is installed before LogoutFilter and responds without
+        // The legacy JWT logout filter is installed before LogoutFilter and responds without
         // delegating to AuthorizationFilter, so anonymous SLO requests are handled too.
         ProtocolEndpointKind::Jwt => !path.ends_with("/slo"),
         ProtocolEndpointKind::Cas => path.ends_with("/login"),

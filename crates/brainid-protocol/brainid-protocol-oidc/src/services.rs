@@ -995,7 +995,7 @@ mod tests {
     }
 
     #[test]
-    fn redis_consent_service_uses_java_key_and_ten_minute_ttl() {
+    fn redis_consent_service_uses_legacy_key_and_ten_minute_ttl() {
         let store = Arc::new(MemoryKeyValueStore::new());
         let service = RedisAuthorizationConsentService::new(store.clone());
         let consent = OAuth2AuthorizationConsent::new("client-id", "alice").with_scopes(["openid"]);

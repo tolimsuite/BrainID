@@ -174,16 +174,6 @@ pub fn parse_security_context(value: &Value) -> Option<ParsedAuthentication> {
         other => other,
     };
     let auth_object = value_as_object(&authentication)?;
-    let class_name = auth_object
-        .get("@class")
-        .and_then(Value::as_str)
-        .unwrap_or_default();
-    if class_name.contains("AnonymousAuthenticationToken") {
-        return Some(ParsedAuthentication::Anonymous);
-    }
-    if class_name.contains("IdentityProviderNotBindAuthentication") {
-        return Some(ParsedAuthentication::IdentityProviderNotBound);
-    }
     let principal = auth_object.get("principal")?;
     let principal_object = value_as_object(principal)?;
     let id = principal_object
@@ -310,19 +300,6 @@ pub fn select_sessions_to_expire(
     Ok(selected)
 }
 
-fn strip_class_keys(value: &Value) -> Value {
-    match value {
-        Value::Object(map) => Value::Object(
-            map.iter()
-                .filter(|(key, _)| key.as_str() != "@class")
-                .map(|(key, item)| (key.clone(), strip_class_keys(item)))
-                .collect(),
-        ),
-        Value::Array(items) => Value::Array(items.iter().map(strip_class_keys).collect()),
-        other => other.clone(),
-    }
-}
-
 pub fn to_online_session(view: &SessionView) -> OnlineSessionResult {
     let format_time = |value: Option<NaiveDateTime>| {
         value.map(|time| time.format("%Y-%m-%d %H:%M:%S").to_string())
@@ -330,8 +307,8 @@ pub fn to_online_session(view: &SessionView) -> OnlineSessionResult {
     OnlineSessionResult {
         id: Some(view.id.clone()),
         username: Some(view.username.clone()),
-        geo_location: view.geo_location.as_ref().map(strip_class_keys),
-        user_agent: view.user_agent.as_ref().map(strip_class_keys),
+        geo_location: view.geo_location.clone(),
+        user_agent: view.user_agent.clone(),
         auth_type: view.authentication_provider.clone(),
         login_time: format_time(view.login_time),
         last_request: format_time(view.last_request),
@@ -598,12 +575,9 @@ mod tests {
 
     fn security_context() -> Value {
         serde_json::json!({
-            "@class": "brainid.security.core.context.SecurityContextImpl",
             "authentication": {
-                "@class": "brainid.security.authentication.UsernamePasswordAuthenticationToken",
                 "authorities": [],
                 "details": {
-                    "@class": "cn.tolim.brainid.support.security.authentication.WebAuthenticationDetails",
                     "authenticationTime": "2026-01-01 12:00:00",
                     "authenticationProvider": {"type": "oidc"},
                     "geoLocation": {"ip": "127.0.0.1"},
@@ -611,7 +585,6 @@ mod tests {
                 },
                 "authenticated": true,
                 "principal": {
-                    "@class": "cn.tolim.brainid.support.security.userdetails.UserDetails",
                     "id": "user-1",
                     "username": "alice",
                     "needChangePassword": true
@@ -621,7 +594,7 @@ mod tests {
     }
 
     #[test]
-    fn parses_spring_security_context() {
+    fn parses_security_context() {
         let parsed = parse_security_context(&security_context()).unwrap();
         let ParsedAuthentication::User(view) = parsed else {
             panic!("expected user");
@@ -772,7 +745,7 @@ mod tests {
     }
 
     #[test]
-    fn online_session_omits_jackson_class_markers() {
+    fn online_session_exposes_geo_and_user_agent() {
         let view = SessionView {
             id: "user-1".to_string(),
             username: "alice".to_string(),
@@ -781,21 +754,16 @@ mod tests {
             login_time: None,
             authentication_provider: None,
             geo_location: Some(serde_json::json!({
-                "@class": "cn.tolim.brainid.support.geo.GeoLocation",
                 "ip": "127.0.0.1",
-                "provider": {"@class": "cn.tolim.brainid.support.geo.GeoLocationProvider", "provider": "default"}
+                "provider": {"provider": "default"}
             })),
-            user_agent: Some(serde_json::json!({
-                "@class": "cn.tolim.brainid.support.web.useragent.UserAgent",
-                "browser": "Chrome"
-            })),
+            user_agent: Some(serde_json::json!({"browser": "Chrome"})),
             last_request: None,
         };
         let json = serde_json::to_value(to_online_session(&view)).unwrap();
-        assert!(json["geoLocation"].get("@class").is_none());
-        assert!(json["geoLocation"]["provider"].get("@class").is_none());
+        assert_eq!(json["geoLocation"]["ip"], "127.0.0.1");
         assert_eq!(json["geoLocation"]["provider"]["provider"], "default");
-        assert!(json["userAgent"].get("@class").is_none());
+        assert_eq!(json["userAgent"]["browser"], "Chrome");
     }
 
     #[test]

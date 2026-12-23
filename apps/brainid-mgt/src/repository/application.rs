@@ -35,7 +35,7 @@ use uuid::Uuid;
 
 const SYSTEM: &str = "SYSTEM";
 
-// Hibernate stores java.time.Duration values in the app config columns as nanoseconds.
+// Hibernate stores legacy.time.Duration values in the app config columns as nanoseconds.
 fn duration_from_db(value: Option<i64>) -> Option<Duration> {
     value.map(Duration::nanoseconds)
 }
@@ -173,7 +173,7 @@ impl SqlxApplicationRepository {
             .fetch_optional(&self.pool)
             .await
             .map_err(db_error)?;
-        // Java leaves these JSON columns NULL until update sets them explicitly.
+        // legacy leaves these JSON columns NULL until update sets them explicitly.
         let scopes =
             (!entity.open_api_scopes.is_empty()).then(|| encode_vec(&entity.open_api_scopes));
         let orgs = (!entity.open_api_organization_ids.is_empty())

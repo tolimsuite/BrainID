@@ -90,7 +90,7 @@ mod tests {
     }
 
     #[test]
-    fn user_result_serializes_camel_case_and_java_datetime_formats() {
+    fn user_result_serializes_camel_case_and_legacy_datetime_formats() {
         let result = UserResult {
             id: Some("u1".to_string()),
             username: Some("alice".to_string()),

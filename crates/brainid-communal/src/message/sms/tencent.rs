@@ -16,7 +16,7 @@ const SECRET_KEY_REQUIRED: &str = "validation.communal.tencent_sms.secret_key.re
 const APP_ID_REQUIRED: &str = "validation.communal.tencent_sms.app_id.required";
 const SIGN_REQUIRED: &str = "validation.communal.tencent_sms.sign.required";
 const REGION_REQUIRED: &str = "validation.communal.tencent_sms.region.required";
-const REQUEST_CLIENT: &str = "SDK_JAVA_3.2.72";
+const REQUEST_CLIENT: &str = "brainid-rust";
 const API_VERSION: &str = "2021-01-11";
 const SERVICE: &str = "sms";
 
@@ -343,7 +343,7 @@ impl SmsProviderSend for TencentSmsProviderSend {
             .send_status_set
             .and_then(|statuses| statuses.into_iter().next())
         else {
-            // Java does `res.getSendStatusSet()[0]` without a null/empty check, so a
+            // legacy does `res.getSendStatusSet()[0]` without a null/empty check, so a
             // response without send statuses throws ArrayIndexOutOfBoundsException /
             // NullPointerException, which is not caught by `catch (TencentCloudSDKException)`
             // and aborts delivery (no SmsResponse, no send record).
@@ -554,7 +554,7 @@ mod tests {
             let response = sender.send(request()).await;
             assert!(
                 response.is_none(),
-                "Java throws AIOOBE/NPE out of the provider instead of returning a failure response"
+                "legacy throws AIOOBE/NPE out of the provider instead of returning a failure response"
             );
         }
     }

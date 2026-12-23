@@ -81,7 +81,7 @@ impl IdentitySourceBeanRegistry {
         Ok(())
     }
 
-    /// Looks up a registered source by identity source id, mirroring the Java
+    /// Looks up a registered source by identity source id, mirroring the legacy
     /// `ApplicationContext.getBean(IdentitySourceBeanUtils.getSourceBeanName(id))` lookup
     /// used by the event receive endpoint. The registry owns the source instance (and its
     /// client token caches) so event requests reuse it instead of building a new one.
@@ -121,7 +121,7 @@ impl IdentitySourceBeanRegistry {
             .job_config
             .clone()
             .unwrap_or_default()
-            .get_cron_expression(CronType::Spring)?;
+            .get_cron_expression(CronType::Extended)?;
         self.destroy_identity_source_sync_task(&id).await?;
         let task: Arc<dyn SyncTask> = Arc::new(IdentitySourceSyncTask::with_lock_key_prefix(
             id,

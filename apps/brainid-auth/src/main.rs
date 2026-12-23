@@ -1581,7 +1581,7 @@ fn actuator_json(body: serde_json::Value) -> Response {
     let mut response = Response::new(axum::body::Body::from(bytes));
     response.headers_mut().insert(
         axum::http::header::CONTENT_TYPE,
-        axum::http::HeaderValue::from_static("application/vnd.spring-boot.actuator.v3+json"),
+        axum::http::HeaderValue::from_static("application/vnd.brainid.actuator.v3+json"),
     );
     response
 }
@@ -2295,7 +2295,7 @@ mod session_expired_tests {
     use super::*;
 
     #[tokio::test]
-    async fn session_expired_response_uses_the_java_ex000203_envelope_and_401() {
+    async fn session_expired_response_uses_the_legacy_ex000203_envelope_and_401() {
         let response = session_expired_response();
         assert_eq!(response.status(), StatusCode::UNAUTHORIZED);
         let bytes = axum::body::to_bytes(response.into_body(), usize::MAX)

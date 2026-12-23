@@ -147,12 +147,12 @@ pub fn login_success_after_policy(
     }
 }
 
-/// Cleanup required when policy evaluation fails (the Java handler rethrows after cleanup).
+/// Cleanup required when policy evaluation fails (the legacy handler rethrows after cleanup).
 pub fn login_success_policy_error_cleanup() -> (bool, bool) {
     (true, true)
 }
 
-/// Mirrors Spring's `remember-me` parameter handling.
+/// Mirrors legacy's `remember-me` parameter handling.
 pub fn remember_me_requested(value: Option<&str>) -> bool {
     value.is_some_and(|value| {
         value.eq_ignore_ascii_case("true")
@@ -209,7 +209,7 @@ pub fn should_redirect_to_reset_password(
     need_change_password && is_authorize_request(method, path)
 }
 
-/// Rebuilds Spring's `SavedRequest.getRedirectUrl()` from the Rust saved-redirect model.
+/// Rebuilds legacy's `SavedRequest.getRedirectUrl()` from the Rust saved-redirect model.
 pub fn saved_redirect_url(saved: &SavedRedirect) -> Option<String> {
     let action = saved
         .action
@@ -233,7 +233,7 @@ pub fn saved_redirect_url(saved: &SavedRedirect) -> Option<String> {
     Some(with_continue_marker(url))
 }
 
-/// Spring Security's `DefaultSavedRequest` appends its `continue` matching parameter to the redirect.
+/// legacy Security's `DefaultSavedRequest` appends its `continue` matching parameter to the redirect.
 fn with_continue_marker(url: String) -> String {
     let has_continue = url.split_once('?').is_some_and(|(_, query)| {
         query
@@ -404,7 +404,7 @@ mod tests {
     }
 
     #[test]
-    fn detects_remember_me_values_like_spring() {
+    fn detects_remember_me_values_like_legacy() {
         for value in ["true", "TRUE", "on", "On", "yes", "YES", "1"] {
             assert!(remember_me_requested(Some(value)));
         }

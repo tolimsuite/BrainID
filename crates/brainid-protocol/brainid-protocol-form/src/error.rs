@@ -208,7 +208,7 @@ mod tests {
     }
 
     #[test]
-    fn error_codes_match_java_values() {
+    fn error_codes_match_legacy_values() {
         assert_eq!(FormErrorCodes::INVALID_REQUEST, "invalid_request");
         assert_eq!(
             FormErrorCodes::APP_ACCOUNT_NOT_EXIST,
@@ -219,7 +219,7 @@ mod tests {
     }
 
     #[test]
-    fn formats_error_like_java_to_string() {
+    fn formats_error_like_legacy_to_string() {
         assert_eq!(
             FormError::new("invalid_request").to_string(),
             "[invalid_request] "

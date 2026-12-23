@@ -64,8 +64,8 @@ pub enum CronType {
     Cron4j,
     Quartz,
     Unix,
-    Spring,
-    Spring53,
+    Extended,
+    Extended53,
 }
 
 impl CronType {
@@ -74,8 +74,8 @@ impl CronType {
             Self::Cron4j => "CRON4J",
             Self::Quartz => "QUARTZ",
             Self::Unix => "UNIX",
-            Self::Spring => "SPRING",
-            Self::Spring53 => "SPRING53",
+            Self::Extended => "EXTENDED",
+            Self::Extended53 => "EXTENDED53",
         }
     }
 }
@@ -106,7 +106,7 @@ impl JobConfig {
     }
 
     pub fn get_cron_expression(&self, cron_type: CronType) -> Result<String, BrainIdException> {
-        if !matches!(cron_type, CronType::Spring | CronType::Quartz) {
+        if !matches!(cron_type, CronType::Extended | CronType::Quartz) {
             return Err(BrainIdException::new(Messages::get(
                 "error.communal.job_config.unsupported_cron_type",
                 &[cron_type.to_string()],
@@ -346,7 +346,7 @@ mod tests {
         let timed = job(Mode::Timed, &[DayOfWeek::Monday], "8:30:00");
         assert_eq!(
             timed
-                .get_cron_expression(CronType::Spring)
+                .get_cron_expression(CronType::Extended)
                 .expect("cron expression"),
             "0 30 8 ? * 1"
         );
@@ -357,14 +357,14 @@ mod tests {
         );
         assert_eq!(
             padded
-                .get_cron_expression(CronType::Spring)
+                .get_cron_expression(CronType::Extended)
                 .expect("cron expression"),
             "9 5 8 ? * 1,5"
         );
         let period = job(Mode::Period, &[DayOfWeek::Always], "3");
         assert_eq!(
             period
-                .get_cron_expression(CronType::Spring)
+                .get_cron_expression(CronType::Extended)
                 .expect("cron expression"),
             "0 0 0/3 ? * 1-7"
         );
@@ -377,14 +377,14 @@ mod tests {
         let sunday = job(Mode::Period, &[DayOfWeek::Sunday], "1");
         assert_eq!(
             sunday
-                .get_cron_expression(CronType::Spring)
+                .get_cron_expression(CronType::Extended)
                 .expect("cron expression"),
             "0 0 0/1 ? * 7"
         );
         let midnight = job(Mode::Timed, &[DayOfWeek::Always], "0:00:00");
         assert_eq!(
             midnight
-                .get_cron_expression(CronType::Spring)
+                .get_cron_expression(CronType::Extended)
                 .expect("cron expression"),
             "0 0 0 ? * 1-7"
         );
@@ -395,7 +395,7 @@ mod tests {
         );
         assert_eq!(
             ordered
-                .get_cron_expression(CronType::Spring)
+                .get_cron_expression(CronType::Extended)
                 .expect("cron expression"),
             "59 59 23 ? * 3,2"
         );
@@ -406,7 +406,7 @@ mod tests {
         );
         assert_eq!(
             duplicated
-                .get_cron_expression(CronType::Spring)
+                .get_cron_expression(CronType::Extended)
                 .expect("cron expression"),
             "0 0 12 ? * 1,1"
         );
@@ -417,14 +417,14 @@ mod tests {
         );
         assert_eq!(
             always
-                .get_cron_expression(CronType::Spring)
+                .get_cron_expression(CronType::Extended)
                 .expect("cron expression"),
             "0 0 12 ? * 1-7"
         );
         let end_of_day = job(Mode::Timed, &[DayOfWeek::Monday], "24:00:00");
         assert_eq!(
             end_of_day
-                .get_cron_expression(CronType::Spring)
+                .get_cron_expression(CronType::Extended)
                 .expect("cron expression"),
             "0 0 0 ? * 1"
         );
@@ -433,7 +433,7 @@ mod tests {
     #[test]
     fn cron_expression_rejects_invalid_inputs_and_unsupported_types() {
         let valid = job(Mode::Period, &[DayOfWeek::Monday], "3");
-        for cron_type in [CronType::Cron4j, CronType::Unix, CronType::Spring53] {
+        for cron_type in [CronType::Cron4j, CronType::Unix, CronType::Extended53] {
             let error = valid
                 .get_cron_expression(cron_type)
                 .expect_err("unsupported cron type fails");
@@ -451,7 +451,7 @@ mod tests {
         for invalid_period in ["0", "24", "-1", "abc", "", " 3", "3.0"] {
             let config = job(Mode::Period, &[DayOfWeek::Always], invalid_period);
             assert!(
-                config.get_cron_expression(CronType::Spring).is_err(),
+                config.get_cron_expression(CronType::Extended).is_err(),
                 "period {invalid_period:?} must be rejected"
             );
         }
@@ -460,7 +460,7 @@ mod tests {
         ] {
             let config = job(Mode::Timed, &[DayOfWeek::Always], invalid_time);
             assert!(
-                config.get_cron_expression(CronType::Spring).is_err(),
+                config.get_cron_expression(CronType::Extended).is_err(),
                 "time {invalid_time:?} must be rejected"
             );
         }
@@ -469,17 +469,25 @@ mod tests {
             day_of_week: Vec::new(),
             value: Some("8:30:00".to_string()),
         };
-        assert!(empty_days.get_cron_expression(CronType::Spring).is_err());
+        assert!(empty_days.get_cron_expression(CronType::Extended).is_err());
         let missing_mode = JobConfig {
             mode: None,
             ..valid.clone()
         };
-        assert!(missing_mode.get_cron_expression(CronType::Spring).is_err());
+        assert!(
+            missing_mode
+                .get_cron_expression(CronType::Extended)
+                .is_err()
+        );
         let missing_value = JobConfig {
             value: None,
             ..valid
         };
-        assert!(missing_value.get_cron_expression(CronType::Spring).is_err());
+        assert!(
+            missing_value
+                .get_cron_expression(CronType::Extended)
+                .is_err()
+        );
     }
 
     #[test]
@@ -510,8 +518,8 @@ mod tests {
             (CronType::Cron4j, "CRON4J"),
             (CronType::Quartz, "QUARTZ"),
             (CronType::Unix, "UNIX"),
-            (CronType::Spring, "SPRING"),
-            (CronType::Spring53, "SPRING53"),
+            (CronType::Extended, "EXTENDED"),
+            (CronType::Extended53, "EXTENDED53"),
         ] {
             assert_eq!(cron_type.name(), name);
             assert_eq!(cron_type.to_string(), name);

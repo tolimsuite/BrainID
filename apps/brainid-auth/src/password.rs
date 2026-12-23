@@ -9,7 +9,7 @@ use brainid_support::i18n::Messages;
 
 use crate::ports::PasswordEncoder;
 
-/// Spring Security's default Argon2PasswordEncoder parameters.
+/// legacy Security's default Argon2PasswordEncoder parameters.
 pub const ARGON2_MEMORY_KIB: u32 = 1 << 14;
 pub const ARGON2_ITERATIONS: u32 = 2;
 pub const ARGON2_PARALLELISM: u32 = 1;
@@ -74,7 +74,7 @@ mod tests {
     use super::*;
 
     #[test]
-    fn encodes_with_spring_argon2id_parameters_and_verifies() {
+    fn encodes_with_legacy_argon2id_parameters_and_verifies() {
         let encoder = Argon2PasswordEncoder;
         let encoded = encoder.encode("correct horse battery staple").unwrap();
         assert!(encoded.starts_with("{argon2}$argon2id$v=19$m=16384,t=2,p=1$"));

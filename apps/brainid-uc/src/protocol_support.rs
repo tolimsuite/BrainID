@@ -87,7 +87,7 @@ pub fn header_str<'a>(headers: &'a HeaderMap, name: &header::HeaderName) -> Opti
 }
 
 /// Builds a protocol logout redirect, clearing the UC slot in the shared cookie envelope
-/// when a session was invalidated (`SecurityContextLogoutHandler` + Spring Session in Java).
+/// when a session was invalidated (`SecurityContextLogoutHandler` + legacy Session in legacy).
 pub fn logout_redirect_response(location: String, had_session: bool) -> Response {
     let mut response = redirect_response(location);
     if had_session {
@@ -426,10 +426,9 @@ mod tests {
             .get(BRAINID_SECURITY_SAVED_REDIRECT)
             .unwrap()
             .clone();
-        assert_eq!(
-            value["@class"],
-            "cn.tolim.brainid.support.security.savedredirect.SavedRedirect"
-        );
+        assert_eq!(value["method"], "POST");
+        assert_eq!(value["parameters"][0]["key"], "SAMLRequest");
+        assert!(value["parameters"].is_array());
     }
 
     #[tokio::test]

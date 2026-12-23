@@ -294,7 +294,7 @@ function normalizeTokenResponse(body, baseUrl, nonce) {
     keys: Object.keys(body).sort(),
     token_type: body.token_type,
     scope: sortedScopes(body.scope),
-    // Java computes expires_in from Instant.now() to the issued-at second boundary, so a
+    // legacy computes expires_in from Instant.now() to the issued-at second boundary, so a
     // 1200s lifetime is reported as 1199 or 1200 depending on sub-second timing.
     expires_in_minutes: Math.round(body.expires_in / 60),
     refresh_token: {
@@ -1331,29 +1331,25 @@ async function grantFixtureAppToSession(client, sessionId) {
   if (type === 'hash') {
     const raw = await client.command('HGET', key, 'sessionAttr:BRAINID_SECURITY_CONTEXT');
     if (typeof raw !== 'string' || raw.length === 0) {
-      return 'no-spring-context';
+      return 'no-security-context';
     }
     let context;
     try {
       context = JSON.parse(raw);
     } catch {
-      return 'unparseable-spring-context';
+      return 'unparseable-security-context';
     }
     const principal = context && context.authentication && context.authentication.principal;
     if (!principal || typeof principal !== 'object') {
       return 'no-principal';
     }
     principal.applications = [
-      'java.util.ArrayList',
-      [
-        {
-          '@class': 'cn.tolim.brainid.support.security.userdetails.Application',
-          id: FIXTURE.appId,
-          code: FIXTURE.appCode,
-          name: FIXTURE.appName,
-          groups: ['java.util.ArrayList', []],
-        },
-      ],
+      {
+        id: FIXTURE.appId,
+        code: FIXTURE.appCode,
+        name: FIXTURE.appName,
+        groups: [],
+      },
     ];
     await client.command('HSET', key, 'sessionAttr:BRAINID_SECURITY_CONTEXT', JSON.stringify(context));
     return 'patched';

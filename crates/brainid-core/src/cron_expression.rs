@@ -1,6 +1,6 @@
-//! Port of Spring Framework's `CronExpression` (six-field cron with the Quartz
+//! Port of legacy Framework's `CronExpression` (six-field cron with the Quartz
 //! day-of-month / day-of-week extensions `L`, `W` and `#`), used for identity
-//! source job schedules. Java accepts arbitrary Spring cron expressions in
+//! source job schedules. legacy accepts arbitrary legacy cron expressions in
 //! `CronExpression.parse`; the `cron` crate only understands plain fields, so
 //! the scheduling semantics live here.
 
@@ -74,7 +74,7 @@ impl FieldType {
         }
     }
 
-    /// Java's `Type.rollForward`: move to the next higher order and reset this
+    /// legacy's `Type.rollForward`: move to the next higher order and reset this
     /// field to its minimum, keeping lower order fields untouched.
     fn roll_forward(self, t: NaiveDateTime) -> Option<NaiveDateTime> {
         match self {
@@ -111,7 +111,7 @@ impl FieldType {
         }
     }
 
-    /// Java's `Type.reset`: reset this field's lower order fields to their minimum.
+    /// legacy's `Type.reset`: reset this field's lower order fields to their minimum.
     fn reset_lower(self, t: NaiveDateTime) -> Option<NaiveDateTime> {
         match self {
             FieldType::Second => t.with_nanosecond(0),
@@ -173,7 +173,7 @@ fn add_base_unit(t: NaiveDateTime, ty: FieldType, amount: u32) -> Option<NaiveDa
     }
 }
 
-/// Java's `CronField.Type.elapseUntil`.
+/// legacy's `CronField.Type.elapseUntil`.
 fn elapse_until(t: NaiveDateTime, ty: FieldType, goal: u32) -> Option<NaiveDateTime> {
     let current = ty.get(t);
     let max = if ty == FieldType::DayOfMonth {
@@ -625,7 +625,7 @@ fn dow_next_or_same(quartz: &DowQuartz, t: NaiveDateTime) -> Option<NaiveDateTim
     Some(result)
 }
 
-/// A parsed Spring cron expression.
+/// A parsed legacy cron expression.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct CronExpression {
     seconds: BitsField,
@@ -673,7 +673,7 @@ impl CronExpression {
         t.with_nanosecond(0)
     }
 
-    /// Java's `nextOrSame` (matching at or after the given instant).
+    /// legacy's `nextOrSame` (matching at or after the given instant).
     pub fn next_or_same(&self, t: NaiveDateTime) -> Option<NaiveDateTime> {
         let mut temporal = t;
         for _ in 0..MAX_ATTEMPTS {
@@ -724,7 +724,7 @@ mod tests {
     }
 
     #[test]
-    fn plain_fields_match_like_spring() {
+    fn plain_fields_match_like_legacy() {
         let from = at(2026, 12, 21, 8, 31, 0);
         assert_eq!(next("0 30 8 ? * 1", from), at(2026, 12, 28, 8, 30, 0));
         assert_eq!(next("0 30 8 ? * 7", from), at(2026, 12, 27, 8, 30, 0));
@@ -835,7 +835,7 @@ mod tests {
     }
 
     #[test]
-    fn rejects_the_same_invalid_forms_as_spring() {
+    fn rejects_the_same_invalid_forms_as_legacy() {
         for expression in [
             "not a cron",
             "0 0 0 ? * 0-9",
@@ -859,7 +859,7 @@ mod tests {
 
     #[test]
     fn weekday_seven_as_a_range_start_means_sunday() {
-        // Spring rewrites 7-x to 0-x, so 7-1 is Sunday-Monday and 7-7 is Sunday.
+        // legacy rewrites 7-x to 0-x, so 7-1 is Sunday-Monday and 7-7 is Sunday.
         assert_eq!(
             next("0 0 0 ? * 7-7", at(2026, 12, 21, 0, 0, 0)),
             at(2026, 12, 27, 0, 0, 0)

@@ -280,7 +280,7 @@ mod tests {
     use brainid_audit::repository::AuditStatisticsResult;
 
     #[test]
-    fn provider_names_match_java_enum_names() {
+    fn provider_names_match_legacy_enum_names() {
         assert_eq!(provider_name("feishu_oauth"), "Feishu authentication");
         assert_eq!(provider_name("dingtalk_oauth"), "DingTalk authentication");
         assert_eq!(provider_name("sms"), "SMS code");

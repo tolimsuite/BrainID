@@ -66,7 +66,7 @@ mod tests {
     use super::*;
 
     #[test]
-    fn argon2_hashes_use_the_spring_security_defaults_and_round_trip() {
+    fn argon2_hashes_use_the_legacy_security_defaults_and_round_trip() {
         let encoder = DefaultPasswordEncoder;
         let encoded = encoder.encode("S3cret-passphrase").unwrap();
         assert!(encoded.starts_with("{argon2}$argon2id$v=19$m=16384,t=2,p=1$"));

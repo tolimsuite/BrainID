@@ -1,4 +1,4 @@
-//! Controller-level `@Lock` metadata ported from the Java endpoint annotations (method,
+//! Controller-level `@Lock` metadata ported from the legacy endpoint annotations (method,
 //! path, declaring class and argument order drive the Redis lock key suffix).
 
 use brainid_core::lock::{HttpLockSpec, LockArg};
@@ -7,7 +7,7 @@ pub static LOCK_SPECS: &[HttpLockSpec] = &[
     HttpLockSpec {
         http_method: "POST",
         path: "/apis/brainid.tolim.cn/v1/account/app/account/create",
-        declaring_type: "cn.tolim.brainid.openapi.endpoint.AppAccountController",
+        declaring_type: "brainid_open_api::handlers::app_account",
         method: "createAppAccount",
         namespaces: None,
         lease_seconds: 1800,
@@ -17,7 +17,7 @@ pub static LOCK_SPECS: &[HttpLockSpec] = &[
     HttpLockSpec {
         http_method: "DELETE",
         path: "/apis/brainid.tolim.cn/v1/account/app/account/delete/{id}",
-        declaring_type: "cn.tolim.brainid.openapi.endpoint.AppAccountController",
+        declaring_type: "brainid_open_api::handlers::app_account",
         method: "deleteAppAccount",
         namespaces: None,
         lease_seconds: 1800,
@@ -27,7 +27,7 @@ pub static LOCK_SPECS: &[HttpLockSpec] = &[
     HttpLockSpec {
         http_method: "POST",
         path: "/apis/brainid.tolim.cn/v1/account/organization/create",
-        declaring_type: "cn.tolim.brainid.openapi.endpoint.OrganizationController",
+        declaring_type: "brainid_open_api::handlers::organization",
         method: "createOrganization",
         namespaces: None,
         lease_seconds: 1800,
@@ -37,7 +37,7 @@ pub static LOCK_SPECS: &[HttpLockSpec] = &[
     HttpLockSpec {
         http_method: "PUT",
         path: "/apis/brainid.tolim.cn/v1/account/organization/update",
-        declaring_type: "cn.tolim.brainid.openapi.endpoint.OrganizationController",
+        declaring_type: "brainid_open_api::handlers::organization",
         method: "updateOrganization",
         namespaces: None,
         lease_seconds: 1800,
@@ -47,7 +47,7 @@ pub static LOCK_SPECS: &[HttpLockSpec] = &[
     HttpLockSpec {
         http_method: "DELETE",
         path: "/apis/brainid.tolim.cn/v1/account/organization/delete/{id}",
-        declaring_type: "cn.tolim.brainid.openapi.endpoint.OrganizationController",
+        declaring_type: "brainid_open_api::handlers::organization",
         method: "deleteOrganization",
         namespaces: None,
         lease_seconds: 1800,
@@ -57,7 +57,7 @@ pub static LOCK_SPECS: &[HttpLockSpec] = &[
     HttpLockSpec {
         http_method: "PUT",
         path: "/apis/brainid.tolim.cn/v1/account/organization/enable/{id}",
-        declaring_type: "cn.tolim.brainid.openapi.endpoint.OrganizationController",
+        declaring_type: "brainid_open_api::handlers::organization",
         method: "enableOrganization",
         namespaces: None,
         lease_seconds: 1800,
@@ -67,7 +67,7 @@ pub static LOCK_SPECS: &[HttpLockSpec] = &[
     HttpLockSpec {
         http_method: "PUT",
         path: "/apis/brainid.tolim.cn/v1/account/organization/disable/{id}",
-        declaring_type: "cn.tolim.brainid.openapi.endpoint.OrganizationController",
+        declaring_type: "brainid_open_api::handlers::organization",
         method: "disableOrganization",
         namespaces: None,
         lease_seconds: 1800,
@@ -77,7 +77,7 @@ pub static LOCK_SPECS: &[HttpLockSpec] = &[
     HttpLockSpec {
         http_method: "POST",
         path: "/apis/brainid.tolim.cn/v1/account/user/create",
-        declaring_type: "cn.tolim.brainid.openapi.endpoint.UserController",
+        declaring_type: "brainid_open_api::handlers::user",
         method: "createUser",
         namespaces: None,
         lease_seconds: 1800,
@@ -87,7 +87,7 @@ pub static LOCK_SPECS: &[HttpLockSpec] = &[
     HttpLockSpec {
         http_method: "PUT",
         path: "/apis/brainid.tolim.cn/v1/account/user/update",
-        declaring_type: "cn.tolim.brainid.openapi.endpoint.UserController",
+        declaring_type: "brainid_open_api::handlers::user",
         method: "updateUser",
         namespaces: None,
         lease_seconds: 1800,
@@ -97,7 +97,7 @@ pub static LOCK_SPECS: &[HttpLockSpec] = &[
     HttpLockSpec {
         http_method: "DELETE",
         path: "/apis/brainid.tolim.cn/v1/account/user/delete/{id}",
-        declaring_type: "cn.tolim.brainid.openapi.endpoint.UserController",
+        declaring_type: "brainid_open_api::handlers::user",
         method: "deleteUser",
         namespaces: None,
         lease_seconds: 1800,
@@ -107,7 +107,7 @@ pub static LOCK_SPECS: &[HttpLockSpec] = &[
     HttpLockSpec {
         http_method: "PUT",
         path: "/apis/brainid.tolim.cn/v1/account/user/disable/{id}",
-        declaring_type: "cn.tolim.brainid.openapi.endpoint.UserController",
+        declaring_type: "brainid_open_api::handlers::user",
         method: "disableUser",
         namespaces: None,
         lease_seconds: 1800,

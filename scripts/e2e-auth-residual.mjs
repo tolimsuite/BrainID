@@ -122,7 +122,7 @@ async function request(baseUrl, jar, method, path, { requestId, body, headers = 
     mergedHeaders['content-type'] = 'application/x-www-form-urlencoded';
   }
   const targetUrl = new URL(path, baseUrl);
-  // Java TraceFilter reads request-id from the query parameter before the header; Rust
+  // legacy TraceFilter reads request-id from the query parameter before the header; Rust
   // reads the header. Send both so both servers record the same trace id.
   if (requestId) targetUrl.searchParams.set('request-id', requestId);
   const response = await fetch(targetUrl, {

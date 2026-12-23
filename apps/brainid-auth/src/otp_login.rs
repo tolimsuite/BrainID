@@ -537,7 +537,7 @@ mod tests {
     }
 
     #[tokio::test]
-    async fn mail_send_returns_the_java_shaped_error_when_delivery_is_unconfigured() {
+    async fn mail_send_returns_the_legacy_shaped_error_when_delivery_is_unconfigured() {
         let fixture = fixture(true, true);
         *fixture.otp.send_error.lock().unwrap() = Some(BrainIdException::detailed(
             "otp_send_error",

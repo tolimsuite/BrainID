@@ -561,7 +561,7 @@ async function runFlow(baseUrl, credentials, clientSecret, options) {
   observations.accessTokenAudienceShape = Array.isArray(access.claims.aud) ? 'array' : typeof access.claims.aud;
   observations.idTokenAudienceShape = Array.isArray(idToken.claims.aud) ? 'array' : typeof idToken.claims.aud;
   check(
-    'access token claims use the Java scalar audience and requested scopes',
+    'access token claims use the legacy scalar audience and requested scopes',
     access.header.alg === 'RS256' &&
       access.claims.iss === baseUrl &&
       access.claims.sub === credentials.username &&

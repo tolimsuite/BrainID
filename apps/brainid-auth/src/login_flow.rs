@@ -15,8 +15,8 @@ use crate::identity::SsoUserDetails;
 pub const REQUIRE_USER_BIND: &str = "require_user_bind";
 pub const PASSWORD_PROVIDER: &str = "username_password";
 
-/// Maps an interactive login provider to the Spring Security `FactorGrantedAuthority` the
-/// Java authentication carries (password provider adds `FACTOR_PASSWORD`; OTP and identity
+/// Maps an interactive login provider to the legacy Security `FactorGrantedAuthority` the
+/// legacy authentication carries (password provider adds `FACTOR_PASSWORD`; OTP and identity
 /// provider authentications prefix the upper-cased type; remember-me uses lower-case
 /// `remember_me` exactly like `AuthRememberMeConfiguration`).
 pub fn factor_authorities_for_provider(provider_type: Option<&str>) -> Vec<String> {
@@ -95,7 +95,7 @@ fn js_string_escape(value: &str) -> String {
     escaped
 }
 
-/// Renders the Java `bind_redirect.ftlh` popup page.
+/// Renders the legacy `bind_redirect.ftlh` popup page.
 pub fn bind_redirect_html(result_json: &str) -> String {
     let nonce = Utc::now().timestamp_millis();
     let escaped = js_string_escape(result_json);
@@ -244,7 +244,7 @@ pub fn response_ok_json() -> Response {
     filter_json_response(&ApiRestResult::<()>::ok_empty())
 }
 
-/// Mirrors `HttpResponseUtils.flushResponseJson`: Java serializes `ApiRestResult` with Jackson's
+/// Mirrors `HttpResponseUtils.flushResponseJson`: legacy serializes `ApiRestResult` with Jackson's
 /// default mapper (a null `result` stays present) and replies with `application/json;charset=UTF-8`.
 pub fn filter_json_response<T: Serialize>(result: &ApiRestResult<T>) -> Response {
     let mut value = serde_json::to_value(result).unwrap_or_else(|_| serde_json::json!({}));
@@ -270,7 +270,7 @@ pub fn csrf_clear_cookie_header() -> String {
     )
 }
 
-/// Spring Security's CsrfAuthenticationStrategy clears the previous token and issues a new one
+/// legacy Security's CsrfAuthenticationStrategy clears the previous token and issues a new one
 /// after a successful interactive login.
 pub fn append_csrf_rotation(response: &mut Response) {
     web::append_cookie(response.headers_mut(), csrf_clear_cookie_header());
@@ -373,7 +373,7 @@ mod tests {
     }
 
     #[tokio::test]
-    async fn filter_json_response_keeps_null_result_and_java_content_type() {
+    async fn filter_json_response_keeps_null_result_and_legacy_content_type() {
         let response = filter_json_response(&ApiRestResult::<()>::ok_empty());
         assert_eq!(response.status(), StatusCode::OK);
         assert_eq!(
@@ -436,7 +436,7 @@ mod factor_authority_tests {
     use super::factor_authorities_for_provider;
 
     #[test]
-    fn maps_interactive_providers_to_java_factor_authority_strings() {
+    fn maps_interactive_providers_to_legacy_factor_authority_strings() {
         assert_eq!(
             factor_authorities_for_provider(Some("username_password")),
             vec!["FACTOR_PASSWORD"]

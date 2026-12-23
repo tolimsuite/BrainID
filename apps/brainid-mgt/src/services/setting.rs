@@ -679,7 +679,7 @@ pub fn sms_provider_config_result(
     let mut config: StoredSmsConfig = serde_json::from_str(entity.value.as_deref().unwrap_or("{}"))
         .map_err(|_| BrainIdException::new(Messages::get0("error.mgt.common.operation_failed")))?;
     if let Some(detail) = config.config.as_mut() {
-        // Java's ContextService decrypts the stored provider secret on read.
+        // legacy's ContextService decrypts the stored provider secret on read.
         let cipher = match config.provider {
             Some(SmsProvider::Aliyun) => detail.access_key_secret.clone(),
             _ => detail.secret_key.clone(),
@@ -1394,7 +1394,7 @@ mod tests {
     }
 
     #[test]
-    fn security_basic_config_falls_back_to_java_defaults() {
+    fn security_basic_config_falls_back_to_legacy_defaults() {
         let settings = MemorySettings::new();
         let result = security_basic_config(&settings).unwrap();
         assert_eq!(result.session_valid_time, Some(18000));
@@ -1427,7 +1427,7 @@ mod tests {
     }
 
     #[test]
-    fn security_defense_policy_defaults_match_the_java_values() {
+    fn security_defense_policy_defaults_match_the_legacy_values() {
         let settings = MemorySettings::new();
         let result = security_defense_policy_config(&settings).unwrap();
         assert_eq!(
@@ -1458,7 +1458,7 @@ mod tests {
     }
 
     #[test]
-    fn password_policy_defaults_match_java() {
+    fn password_policy_defaults_match_legacy() {
         let settings = MemorySettings::new();
         let result = password_policy_config(&settings).unwrap();
         assert_eq!(result.password_biggest_length, Some(20));
@@ -1519,7 +1519,7 @@ mod tests {
     }
 
     #[test]
-    fn mail_provider_test_event_contains_the_java_test_parameters() {
+    fn mail_provider_test_event_contains_the_legacy_test_parameters() {
         let event = build_mail_provider_test_event(
             MailType::ResetPassword,
             "alice@example.com",
@@ -1748,7 +1748,7 @@ mod tests {
     }
 
     #[test]
-    fn message_provider_setting_names_match_java_constants() {
+    fn message_provider_setting_names_match_legacy_constants() {
         assert_eq!(MESSAGE_PROVIDER_EMAIL, "message.setting.email_provider");
         assert_eq!(MESSAGE_SMS_PROVIDER, "message.setting.sms_provider");
     }

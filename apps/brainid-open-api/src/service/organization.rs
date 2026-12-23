@@ -262,7 +262,7 @@ impl OrganizationService<'_> {
     }
 }
 
-fn java_split_path(value: &str) -> Vec<&str> {
+fn legacy_split_path(value: &str) -> Vec<&str> {
     if value.is_empty() {
         return vec![""];
     }
@@ -275,8 +275,8 @@ fn java_split_path(value: &str) -> Vec<&str> {
 
 /// Mirrors the original display-path behavior, including map ordering.
 pub fn get_new_display_path(id: &str, name: &str, path: &str, display_path: &str) -> String {
-    let path_ids = java_split_path(path);
-    let path_names = java_split_path(display_path);
+    let path_ids = legacy_split_path(path);
+    let path_names = legacy_split_path(display_path);
     let mut entries: Vec<(String, String)> = Vec::new();
     if path_ids.len() == path_names.len() {
         for index in 1..path_names.len() {

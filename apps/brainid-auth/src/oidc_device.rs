@@ -822,7 +822,7 @@ mod tests {
     }
 
     #[test]
-    fn normalizes_user_code_input_like_spring() {
+    fn normalizes_user_code_input_like_legacy() {
         assert_eq!(
             normalize_user_code("bcdf ghjk").as_deref(),
             Some("BCDF-GHJK")

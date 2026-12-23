@@ -63,7 +63,7 @@ pub fn saml_replay_key(app_id: &str, request_id: &str) -> String {
     )
 }
 
-/// Hibernate stores `java.time.Duration` columns as nanoseconds.
+/// Hibernate stores `legacy.time.Duration` columns as nanoseconds.
 fn saml_duration_from_db(value: Option<i64>) -> Option<chrono::Duration> {
     value.map(chrono::Duration::nanoseconds)
 }
@@ -630,7 +630,7 @@ mod tests {
     }
 
     #[test]
-    fn replay_cache_key_matches_java_layout() {
+    fn replay_cache_key_matches_legacy_layout() {
         assert_eq!(
             saml_replay_key("app-id", "request-id"),
             format!(
@@ -664,7 +664,7 @@ mod tests {
     }
 
     #[test]
-    fn parses_saml_enum_codes_and_java_enum_names() {
+    fn parses_saml_enum_codes_and_legacy_enum_names() {
         assert_eq!(
             parse_saml_name_id_format("unspecified"),
             Some(SamlNameIdFormat::Unspecified)

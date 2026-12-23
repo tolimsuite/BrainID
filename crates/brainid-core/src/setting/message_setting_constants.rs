@@ -15,7 +15,7 @@ mod tests {
     use super::*;
 
     #[test]
-    fn message_setting_names_match_the_java_values() {
+    fn message_setting_names_match_the_legacy_values() {
         assert_eq!(MESSAGE_PROVIDER_EMAIL, "message.setting.email_provider");
         assert_eq!(MESSAGE_SMS_PROVIDER, "message.setting.sms_provider");
         assert_eq!(MAIL_CONTENT_PATH, "classpath:mail/content/");

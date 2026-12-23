@@ -14,7 +14,7 @@ mod tests {
     use super::*;
 
     #[test]
-    fn account_constants_match_java_values() {
+    fn account_constants_match_legacy_values() {
         assert_eq!(
             account_constants::USER_PATH,
             "/apis/brainid.tolim.cn/v1/user"
@@ -38,7 +38,7 @@ mod tests {
     }
 
     #[test]
-    fn analysis_constants_match_java_values() {
+    fn analysis_constants_match_legacy_values() {
         assert_eq!(
             analysis_constants::ANALYSIS_PATH,
             "/apis/brainid.tolim.cn/v1/analysis"
@@ -46,7 +46,7 @@ mod tests {
     }
 
     #[test]
-    fn app_constants_match_java_values() {
+    fn app_constants_match_legacy_values() {
         assert_eq!(app_constants::APP_PATH, "/apis/brainid.tolim.cn/v1/app");
         assert_eq!(app_constants::APP_CACHE_NAME_PREFIX, "app:");
         assert_eq!(app_constants::APP_GROUP_CACHE_NAME_PREFIX, "app_group:");
@@ -61,7 +61,7 @@ mod tests {
     }
 
     #[test]
-    fn authn_constants_match_java_values() {
+    fn authn_constants_match_legacy_values() {
         assert_eq!(
             authn_constants::AUTHN_PATH,
             "/apis/brainid.tolim.cn/v1/authn"
@@ -74,7 +74,7 @@ mod tests {
     }
 
     #[test]
-    fn config_bean_name_constants_match_java_values() {
+    fn config_bean_name_constants_match_legacy_values() {
         assert_eq!(config_bean_name_constants::TASK_EXECUTOR, "taskExecutor");
         assert_eq!(
             config_bean_name_constants::DEFAULT_SECURITY_FILTER_CHAIN,
@@ -120,7 +120,7 @@ mod tests {
     }
 
     #[test]
-    fn protocol_constants_match_java_values() {
+    fn protocol_constants_match_legacy_values() {
         assert_eq!(protocol_constants::APP_CODE, "appCode");
         assert_eq!(protocol_constants::APP_CODE_VARIABLE, "{appCode}");
         assert_eq!(
@@ -284,7 +284,7 @@ mod tests {
     }
 
     #[test]
-    fn session_constants_match_java_values() {
+    fn session_constants_match_legacy_values() {
         assert_eq!(
             session_constants::SESSION_PATH,
             "/apis/brainid.tolim.cn/v1/session"
@@ -300,7 +300,7 @@ mod tests {
     }
 
     #[test]
-    fn setting_constants_match_java_values() {
+    fn setting_constants_match_legacy_values() {
         assert_eq!(
             setting_constants::SETTING_PATH,
             "/apis/brainid.tolim.cn/v1/setting"
@@ -315,7 +315,7 @@ mod tests {
     }
 
     #[test]
-    fn synchronizer_constants_match_java_values() {
+    fn synchronizer_constants_match_legacy_values() {
         assert_eq!(
             synchronizer_constants::SYNCHRONIZER_PATH,
             "/apis/brainid.tolim.cn/v1/synchronizer"
@@ -327,7 +327,7 @@ mod tests {
     }
 
     #[test]
-    fn user_constants_match_java_values() {
+    fn user_constants_match_legacy_values() {
         assert_eq!(
             user_constants::PREPARE_FORGET_PASSWORD,
             "/prepare_forget_password"

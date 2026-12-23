@@ -546,7 +546,7 @@ fn logout_token(issuer: &str, sid: Option<&str>, subject: Option<&str>) -> Strin
 }
 
 #[test]
-fn client_secret_validation_rejects_a_blank_secret_like_the_java_configuration() {
+fn client_secret_validation_rejects_a_blank_secret_like_the_legacy_configuration() {
     let blank =
         OidcClientSettings::new("https://auth.example.com", "https://uc.example.com", "   ");
     assert_eq!(
@@ -1261,28 +1261,19 @@ async fn callback_does_not_refetch_jwks_for_unknown_keys_within_the_cache_lifeti
 }
 
 #[test]
-fn builds_java_shaped_geo_location_and_user_agent_details() {
+fn builds_geo_location_and_user_agent_details() {
     let geo = build_geo_location_json("127.0.0.1");
-    assert_eq!(geo["@class"], "cn.tolim.brainid.support.geo.GeoLocation");
     assert_eq!(geo["ip"], "127.0.0.1");
     assert_eq!(geo["countryName"], "0");
     assert_eq!(geo["provinceName"], "0");
     assert_eq!(geo["cityName"], "内网IP");
     assert_eq!(geo["provinceCode"], Value::Null);
-    assert_eq!(
-        geo["provider"]["@class"],
-        "cn.tolim.brainid.support.geo.GeoLocationProvider"
-    );
     assert_eq!(geo["provider"]["provider"], "default");
     assert_eq!(geo["provider"]["name"], "ip2region");
 
     let chrome = build_user_agent_json(Some(
         "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36",
     ));
-    assert_eq!(
-        chrome["@class"],
-        "cn.tolim.brainid.support.web.useragent.UserAgent"
-    );
     assert_eq!(chrome["browser"], "Chrome");
     assert_eq!(chrome["browserType"], "Browser");
     assert_eq!(chrome["browserMajorVersion"], "131");
@@ -1684,7 +1675,7 @@ fn authorization_redirect_uses_configured_endpoints_and_pkce_challenge() {
 }
 
 #[test]
-fn authorization_request_session_value_uses_the_spring_security_java_shape() {
+fn authorization_request_session_value_uses_native_shape() {
     let settings = OidcClientSettings::new(
         "https://auth.example.com/",
         "https://uc.example.com/",
@@ -1698,10 +1689,6 @@ fn authorization_request_session_value_uses_the_spring_security_java_shape() {
         client_id: UC_CLIENT_ID.to_string(),
     };
     let value = stored.to_session_value(&settings);
-    assert_eq!(
-        value["@class"],
-        "brainid.security.oauth2.core.endpoint.OAuth2AuthorizationRequest"
-    );
     assert_eq!(value["attributes"]["nonce"], "nonce-1");
     assert_eq!(value["attributes"]["code_verifier"], "verifier-1");
     assert_eq!(value["attributes"]["registrationId"], "uc");
@@ -1722,9 +1709,8 @@ fn authorization_request_session_value_uses_the_spring_security_java_shape() {
         "authorization_code"
     );
     assert_eq!(value["responseType"]["value"], "code");
-    assert_eq!(value["scopes"][0], "java.util.Collections$UnmodifiableSet");
     assert_eq!(
-        value["scopes"][1],
+        value["scopes"],
         json!(["openid", "profile", "email", "phone"])
     );
     assert_eq!(

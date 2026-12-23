@@ -397,10 +397,13 @@ mod tests {
     fn default_geoip_setting_selects_the_bundled_provider() {
         let value = default_geoip_provider_config();
         let parsed: serde_json::Value = serde_json::from_str(&value).unwrap();
-        assert!(parsed.get("@class").is_none());
-        assert!(parsed["provider"].get("@class").is_none());
-        assert_eq!(parsed["provider"]["provider"], "default");
-        assert_eq!(parsed["provider"]["name"], "ip2region");
+        assert_eq!(
+            parsed,
+            serde_json::json!({
+                "provider": {"provider": "default", "name": "ip2region"},
+                "config": null
+            })
+        );
         assert_eq!(
             brainid_communal::geo::provider_choice(Some(&value)),
             brainid_communal::geo::GeoProviderChoice::Ip2Region

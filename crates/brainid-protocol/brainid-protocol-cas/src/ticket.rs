@@ -42,7 +42,7 @@ mod tests {
     use super::*;
 
     #[test]
-    fn serializes_java_camel_case_ticket_fields() {
+    fn serializes_legacy_camel_case_ticket_fields() {
         let issued_at = Utc.with_ymd_and_hms(2026, 12, 22, 10, 0, 0).unwrap();
         let ticket = CasTicket {
             ticket_type: Some("ST".to_string()),

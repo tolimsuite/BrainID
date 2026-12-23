@@ -267,7 +267,7 @@ mod tests {
     use super::*;
 
     #[test]
-    fn hashes_session_ids_like_the_java_port() {
+    fn hashes_session_ids_like_the_legacy_port() {
         let digest = hash_session_id("raw-session-id");
         let expected = URL_SAFE_NO_PAD.encode(brainid_support::crypto::sha256(b"raw-session-id"));
         assert_eq!(digest, expected);

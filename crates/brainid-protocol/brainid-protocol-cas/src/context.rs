@@ -7,7 +7,7 @@ use serde_json::{Map, Value};
 
 use crate::error::CasError;
 
-pub const CAS_CONFIG_KEY: &str = "cn.tolim.brainid.application.cas.model.CasProtocolConfig";
+pub const CAS_CONFIG_KEY: &str = "brainid.cas.protocol.config";
 
 #[derive(Debug, Clone)]
 pub struct CasApplicationContext {

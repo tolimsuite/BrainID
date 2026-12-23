@@ -514,7 +514,7 @@ mod tests {
     }
 
     #[tokio::test]
-    async fn default_password_follows_java_null_string_and_generator_rules() {
+    async fn default_password_follows_legacy_null_string_and_generator_rules() {
         let store = TestStore::new();
         let services = TestServices::new(store);
         let base = services.base();

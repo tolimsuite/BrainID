@@ -120,7 +120,6 @@ fn parse_config_object(config: Option<&str>) -> Result<Value, BrainIdException> 
     let raw = config.ok_or_else(config_parse_error)?;
     let value: Value = serde_json::from_str(raw).map_err(|_| config_parse_error())?;
     match value {
-        Value::Array(mut items) if items.len() == 2 => Ok(items.remove(1)),
         Value::Object(_) => Ok(value),
         _ => Err(config_parse_error()),
     }
@@ -299,7 +298,7 @@ fn parse_stored_authorization_request(value: &Value) -> Option<StoredAuthorizati
     {
         return Some(stored);
     }
-    // Fallback for the Spring `OAuth2AuthorizationRequest` shape stored in a Java session.
+    // Fallback for the legacy `OAuth2AuthorizationRequest` shape stored in a legacy session.
     let object = match value {
         Value::Array(items) if items.len() == 2 => items.get(1)?,
         Value::Object(_) => value,
@@ -1527,7 +1526,7 @@ mod tests {
     }
 
     #[test]
-    fn parses_plain_and_typed_identity_provider_configs() {
+    fn parses_plain_identity_provider_configs() {
         let plain = parse_registered_provider(provider_entity(
             DINGTALK_OAUTH,
             serde_json::json!({"appKey":"k","appSecret":"s","corpId":"c"}),
@@ -1539,18 +1538,6 @@ mod tests {
                 app_key: "k".into(),
                 app_secret: "s".into(),
                 corp_id: Some("c".into())
-            }
-        );
-        let typed = parse_registered_provider(provider_entity(
-            FEISHU_OAUTH,
-            serde_json::json!(["cn.tolim.FeiShuConfig", {"appId":"id","appSecret":"secret"}]),
-        ))
-        .unwrap();
-        assert_eq!(
-            typed.config,
-            IdpProviderConfig::FeiShu {
-                app_id: "id".into(),
-                app_secret: "secret".into()
             }
         );
     }
@@ -1597,7 +1584,7 @@ mod tests {
     }
 
     #[test]
-    fn parses_spring_oauth2_authorization_request_session_values() {
+    fn parses_legacy_oauth2_authorization_request_session_values() {
         let value = serde_json::json!([
             "brainid.security.oauth2.core.endpoint.OAuth2AuthorizationRequest",
             {

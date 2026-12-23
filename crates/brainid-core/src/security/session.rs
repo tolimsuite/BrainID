@@ -661,7 +661,7 @@ mod tests {
     }
 
     #[test]
-    fn uses_spring_session_key_layout() {
+    fn uses_legacy_session_key_layout() {
         let registry = ClusterSessionRegistry::new("brainid-auth", Arc::new(MockStore::default()));
         assert_eq!(registry.namespace(), "brainid-auth");
         assert_eq!(

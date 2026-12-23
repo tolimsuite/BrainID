@@ -50,7 +50,7 @@ fn actuator_json(body: serde_json::Value) -> axum::response::Response {
     let mut response = axum::response::Response::new(axum::body::Body::from(bytes));
     response.headers_mut().insert(
         axum::http::header::CONTENT_TYPE,
-        axum::http::HeaderValue::from_static("application/vnd.spring-boot.actuator.v3+json"),
+        axum::http::HeaderValue::from_static("application/vnd.brainid.actuator.v3+json"),
     );
     response
 }

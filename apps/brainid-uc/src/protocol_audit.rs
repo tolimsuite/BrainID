@@ -148,7 +148,6 @@ mod tests {
             session_id: "session-1".to_string(),
             username: "alice".to_string(),
             authentication_provider: Some("oidc".to_string()),
-            authentication: None,
         };
         let actor = actor_from_session_user(&session_user);
         let mut headers = HeaderMap::new();

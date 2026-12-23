@@ -105,7 +105,7 @@ mod tests {
     }
 
     impl MemoryStore {
-        fn insert_spring_session(&self, session_id: &str, username: &str) {
+        fn insert_hash_session(&self, session_id: &str, username: &str) {
             let last_accessed = Utc::now().timestamp_millis();
             let entries = BTreeMap::from([
                 (
@@ -252,8 +252,8 @@ mod tests {
     #[tokio::test]
     async fn reset_keeps_current_session_and_dispatches_for_every_session() {
         let store = MemoryStore::default();
-        store.insert_spring_session("current", "alice");
-        store.insert_spring_session("other", "alice");
+        store.insert_hash_session("current", "alice");
+        store.insert_hash_session("other", "alice");
         store.set_index("alice", &["current", "other"]);
         let dispatcher = RecordingDispatcher::default();
 
@@ -286,7 +286,7 @@ mod tests {
     #[tokio::test]
     async fn forget_expires_every_session_including_document_sessions() {
         let store = MemoryStore::default();
-        store.insert_spring_session("seeded", "alice");
+        store.insert_hash_session("seeded", "alice");
         store.set_index("alice", &["seeded"]);
         store.insert_document_session("rust-login", "alice");
         let dispatcher = RecordingDispatcher::default();
@@ -308,7 +308,7 @@ mod tests {
     #[tokio::test]
     async fn dispatch_failure_still_expires_the_session() {
         let store = MemoryStore::default();
-        store.insert_spring_session("s1", "alice");
+        store.insert_hash_session("s1", "alice");
         store.set_index("alice", &["s1"]);
         let dispatcher = RecordingDispatcher {
             failing: Some("s1".to_string()),
@@ -329,8 +329,8 @@ mod tests {
     #[tokio::test]
     async fn other_users_sessions_are_untouched() {
         let store = MemoryStore::default();
-        store.insert_spring_session("alice-session", "alice");
-        store.insert_spring_session("bob-session", "bob");
+        store.insert_hash_session("alice-session", "alice");
+        store.insert_hash_session("bob-session", "bob");
         store.set_index("alice", &["alice-session"]);
         store.set_index("bob", &["bob-session"]);
         let dispatcher = RecordingDispatcher::default();
@@ -362,8 +362,8 @@ mod tests {
     #[tokio::test]
     async fn reset_publishes_session_revoked_only_for_expired_sessions() {
         let store = MemoryStore::default();
-        store.insert_spring_session("current", "alice");
-        store.insert_spring_session("other", "alice");
+        store.insert_hash_session("current", "alice");
+        store.insert_hash_session("other", "alice");
         store.set_index("alice", &["current", "other"]);
         let dispatcher = RecordingDispatcher::default();
         let notifier = RecordingNotifier::default();
@@ -387,7 +387,7 @@ mod tests {
     #[tokio::test]
     async fn forget_publishes_session_revoked_for_every_expired_session() {
         let store = MemoryStore::default();
-        store.insert_spring_session("seeded", "alice");
+        store.insert_hash_session("seeded", "alice");
         store.set_index("alice", &["seeded"]);
         let notifier = RecordingNotifier::default();
 

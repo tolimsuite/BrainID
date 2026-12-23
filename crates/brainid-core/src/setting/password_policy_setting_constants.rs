@@ -71,7 +71,7 @@ mod tests {
     }
 
     #[test]
-    fn password_policy_defaults_match_the_java_values() {
+    fn password_policy_defaults_match_the_legacy_values() {
         assert_eq!(default_value(PASSWORD_POLICY_BIGGEST_LENGTH), Some("20"));
         assert_eq!(default_value(PASSWORD_POLICY_LEAST_LENGTH), Some("6"));
         assert_eq!(default_value(PASSWORD_POLICY_NOT_SAME_CHARS), Some("3"));

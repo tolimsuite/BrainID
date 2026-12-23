@@ -26,7 +26,7 @@ pub struct RememberMeToken {
     pub algorithm: String,
 }
 
-/// Java's `URLEncoder.encode(token, UTF_8)`: unreserved set is `a-zA-Z0-9.-*_`, space becomes `+`.
+/// legacy's `URLEncoder.encode(token, UTF_8)`: unreserved set is `a-zA-Z0-9.-*_`, space becomes `+`.
 fn form_encode(value: &str) -> String {
     let mut encoded = String::with_capacity(value.len());
     for byte in value.as_bytes() {
@@ -238,7 +238,7 @@ mod tests {
     const PASSWORD: &str = "$argon2id$hash";
 
     #[test]
-    fn creates_spring_shaped_base64_token_with_sha256_signature_and_no_padding() {
+    fn creates_legacy_shaped_base64_token_with_sha256_signature_and_no_padding() {
         let (value, expiry, _) =
             create_token_value("alice@example.com", PASSWORD, KEY, 1_000_000, 3600);
         assert_eq!(expiry, 1_000_000 + 3_600_000);

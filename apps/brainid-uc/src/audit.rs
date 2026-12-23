@@ -528,7 +528,7 @@ mod tests {
     use super::*;
 
     #[test]
-    fn every_java_audit_route_has_a_uc_spec() {
+    fn every_legacy_audit_route_has_a_uc_spec() {
         assert_eq!(SPECS.len(), 14);
         assert_eq!(
             find_spec("PUT", "/apis/brainid.tolim.cn/v1/account/change_info")

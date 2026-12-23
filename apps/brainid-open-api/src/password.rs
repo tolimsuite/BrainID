@@ -23,12 +23,12 @@ pub trait PasswordPolicy: Send + Sync {
     async fn validate(&self, user: &UserEntity, password: &str) -> ServiceResult<()>;
 }
 
-/// Mirrors the Spring `PasswordEncoder` bean used by the Java converter.
+/// Mirrors the legacy `PasswordEncoder` bean used by the legacy converter.
 pub trait PasswordEncoder: Send + Sync {
     fn encode(&self, raw_password: &str) -> Result<String, String>;
 }
 
-/// Argon2id encoder with `Argon2PasswordEncoder.defaultsForSpringSecurity_v5_8()` parameters.
+/// Argon2id encoder with `Argon2PasswordEncoder.defaultsForExtendedSecurity_v5_8()` parameters.
 #[derive(Debug, Clone, Copy, Default)]
 pub struct Argon2PasswordEncoder;
 
@@ -157,7 +157,7 @@ mod tests {
     use super::*;
 
     #[test]
-    fn encodes_with_the_delegating_password_prefix_and_spring_parameters() {
+    fn encodes_with_the_delegating_password_prefix_and_legacy_parameters() {
         let hash = Argon2PasswordEncoder::new().encode("secret").unwrap();
         assert!(hash.starts_with("{argon2}$argon2id$v=19$m=16384,t=2,p=1$"));
         assert!(!hash.contains("secret"));

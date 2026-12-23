@@ -302,7 +302,7 @@ mod tests {
     }
 
     #[test]
-    fn converts_protocol_enum_codes_and_java_enum_names_from_database_values() {
+    fn converts_protocol_enum_codes_and_legacy_enum_names_from_database_values() {
         assert_eq!(parse_form_encrypt_type("aes"), Some(FormEncryptType::Aes));
         assert_eq!(parse_form_encrypt_type("AES"), Some(FormEncryptType::Aes));
         assert_eq!(

@@ -87,7 +87,7 @@ async function cleanupAuditDocuments() {
 }
 
 function seed() {
-  const basic = JSON.stringify({ '@class': 'cn.tolim.brainid.identitysource.feishu.FeiShuConfig', appId: 'e2e-app', appSecret: 'e2e-secret', encryptKey: ENCRYPT_KEY, verificationToken: VERIFY_TOKEN });
+  const basic = JSON.stringify({ appId: 'e2e-app', appSecret: 'e2e-secret', encryptKey: ENCRYPT_KEY, verificationToken: VERIFY_TOKEN });
   const strategy = JSON.stringify({ organization: { targetId: ROOT_ID }, user: { defaultPassword: 'E2ePassw0rd!', enabled: true, emailNotify: false } });
   const job = JSON.stringify({ mode: 'timed', dayOfWeek: ['always'], value: '03:30:00' });
   const sql = [
