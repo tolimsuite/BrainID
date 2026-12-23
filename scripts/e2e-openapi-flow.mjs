@@ -6,6 +6,9 @@ import { FIXTURE as F } from './e2e-openapi-fixture.mjs';
 const API = '/apis/brainid.tolim.cn/v1';
 const SEED_SCRIPT = fileURLToPath(new URL('./e2e-openapi-seed.mjs', import.meta.url));
 const DEBUG = Boolean(process.env.BRAINID_E2E_OPENAPI_DEBUG);
+const PG_CONTAINER = process.env.BRAINID_E2E_PG_CONTAINER || 'brainid-local-middleware-postgres-1';
+const PG_USER = process.env.BRAINID_E2E_PG_USER || 'brainid';
+const PG_DB = process.env.BRAINID_E2E_PG_DB || 'brainid';
 const UUID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const TIMESTAMP_PATTERN = /^\d{4}-\d{2}-\d{2}[T ]\d{2}:\d{2}:\d{2}(\.\d+)?$/;
 
@@ -21,6 +24,18 @@ function usage() {
 
 function resetFixture() {
   execFileSync(process.execPath, [SEED_SCRIPT], { stdio: ['ignore', 'ignore', 'inherit'] });
+}
+
+function lookupAdminId() {
+  const id = execFileSync(
+    'docker',
+    ['exec', PG_CONTAINER, 'psql', '-U', PG_USER, '-d', PG_DB, '-At', '-c', "SELECT id_ FROM brainid_user WHERE username_ = 'parsonbyte' AND COALESCE(is_deleted, false) = false LIMIT 1"],
+    { encoding: 'utf8', stdio: ['ignore', 'pipe', 'inherit'] },
+  ).trim();
+  if (!id) {
+    throw new Error('initial administrator not found for OpenAPI E2E');
+  }
+  return id;
 }
 
 async function request(baseUrl, method, path, options = {}) {
@@ -124,6 +139,7 @@ function listedIds(response) {
 }
 
 async function runFlow(baseUrl) {
+  const adminId = lookupAdminId();
   const steps = {};
   const checks = [];
   const observations = {};
@@ -336,7 +352,7 @@ async function runFlow(baseUrl) {
   recordResponse('user-get-user2', await get('/account/user/' + F.user2Id));
   const userGetOutside = recordResponse('user-get-outside', await get('/account/user/' + F.outsideUserId));
   expectCode('user get refuses a user outside the allowed organization subtree with 10008', userGetOutside, '10008');
-  const userGetAdmin = recordResponse('user-get-admin', await get('/account/user/' + F.adminId));
+  const userGetAdmin = recordResponse('user-get-admin', await get('/account/user/' + adminId));
   expectCode('user get hides administrators as user_not_exist (20001)', userGetAdmin, '20001');
   const userGetMissing = recordResponse('user-get-missing', await get('/account/user/missing-user'));
   check(
@@ -635,10 +651,10 @@ async function runFlow(baseUrl) {
   expectCode('user create with a missing organization answers 20002', recordResponse('user-create-missing-organization', await send('POST', '/account/user/create', { organizationId: 'rt_openapi_e2e_missing_org', username: 'rt_openapi_e2e_missing_org_user', password: F.createdPassword, email: 'rt_openapi_e2e_missing_org@example.test', fullName: 'Missing Org' })), '20002');
   expectCode('user create with an organization outside the allowed subtree answers 10007', recordResponse('user-create-outside-organization', await send('POST', '/account/user/create', { organizationId: 'root', username: 'rt_openapi_e2e_root_org_user', password: F.createdPassword, email: 'rt_openapi_e2e_root_org@example.test', fullName: 'Root Org' })), '10007');
   expectCode('user create with a weak password answers internal_server_error (10002) in both implementations', recordResponse('user-create-weak-password', await send('POST', '/account/user/create', { organizationId: F.orgId, username: 'rt_openapi_e2e_weak_password', password: '123', email: 'rt_openapi_e2e_weak@example.test', fullName: 'Weak Password' })), '10002');
-  expectCode('user disable of the administrator answers 20001', recordResponse('user-disable-admin', await send('PUT', '/account/user/disable/' + F.adminId)), '20001');
+  expectCode('user disable of the administrator answers 20001', recordResponse('user-disable-admin', await send('PUT', '/account/user/disable/' + adminId)), '20001');
   expectCode('user disable of a missing user answers 20001', recordResponse('user-disable-missing', await send('PUT', '/account/user/disable/missing-user')), '20001');
   expectCode('user disable of a user outside the allowed subtree answers 10008', recordResponse('user-disable-outside', await send('PUT', '/account/user/disable/' + F.outsideUserId)), '10008');
-  expectCode('user delete of the administrator answers 20001', recordResponse('user-delete-admin', await send('DELETE', '/account/user/delete/' + F.adminId)), '20001');
+  expectCode('user delete of the administrator answers 20001', recordResponse('user-delete-admin', await send('DELETE', '/account/user/delete/' + adminId)), '20001');
   expectCode('user delete of a user outside the allowed subtree answers 10008', recordResponse('user-delete-outside', await send('DELETE', '/account/user/delete/' + F.outsideUserId)), '10008');
   expectCode('user update of a missing user answers 20001', recordResponse('user-update-missing', await send('PUT', '/account/user/update', { id: 'missing-user', fullName: 'Nobody' })), '20001');
   expectCode('user update of a user outside the allowed subtree answers 10008', recordResponse('user-update-outside', await send('PUT', '/account/user/update', { id: F.outsideUserId, fullName: 'Outside' })), '10008');

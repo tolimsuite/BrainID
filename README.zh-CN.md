@@ -84,10 +84,10 @@ PostgreSQL 使用 `migrations/` 中由 Liquibase 管理的表结构保存账号�
 | `apps/` | Rust 应用：`brainid-auth`、`brainid-uc`、`brainid-mgt`、`brainid-open-api` |
 | `crates/` | 共享 Rust crate（core、communal、support、protocol、authentication、application、identity source、audit、messaging、synchronizer） |
 | `web/` | Bun workspace：React SPA、共享包与 Playwright E2E 套件 |
-| `migrations/` | PostgreSQL 的 Liquibase changelog 与 `seed.sql` 基线数据 |
-| `scripts/` | 数据库引导、验证、E2E 与维护脚本 |
+| `migrations/` | PostgreSQL 的 Liquibase changelog |
+| `scripts/` | 数据库迁移、验证、E2E 与维护脚本 |
 | `deploy/` | Compose 文件、nginx 模板、supervisord、运行脚本与 `.env.example` |
-| `docs/` | 架构决策、部署与数据库引导指南、验证记录 |
+| `docs/` | 架构决策、数据库与部署指南、验证记录 |
 | `api-docs/` | 已提交的 OpenAPI 契约，位于 `openapi/v3_0/` |
 
 ## 快速开始
@@ -95,23 +95,26 @@ PostgreSQL 使用 `migrations/` 中由 Liquibase 管理的表结构保存账号�
 环境要求：Docker 与 Compose v2，以及可访问的 PostgreSQL 17、Redis 7、RabbitMQ 3.13 和
 Elasticsearch 9.5。镜像发布支持 `linux/amd64` 与 `linux/arm64`。
 
-### 1. 初始化数据库
+### 1. 应用数据库迁移
 
-新的 PostgreSQL 数据库需要先建表并写入基线管理员。设置连接信息与管理员密码，然后在仓库
-根目录执行引导脚本：
+新的 PostgreSQL 数据库需要先创建 BrainID 表结构。设置连接信息并在仓库根目录执行 Liquibase
+changelog：
 
 ```bash
 export BRAINID_DATASOURCE_URL=jdbc:postgresql://localhost:5432/brainid
 export BRAINID_DATASOURCE_USERNAME=brainid
 export BRAINID_DATASOURCE_PASSWORD=brainid
-export BRAINID_BOOTSTRAP_ADMIN_PASSWORD='choose-a-strong-password'
 bash scripts/bootstrap-db.sh
 ```
 
-脚本先执行 `migrations/` 中的 Liquibase changelog（优先使用 `liquibase` 命令行，否则使用
-`liquibase/liquibase` Docker 镜像），再在单个事务中写入 `migrations/seed.sql`。脚本可重复
-执行，不会覆盖已有管理员。创建管理员或初始 `security.aes_secret` 时需要 Node.js 24.7+。
-完整说明见 [docs/DB_BOOTSTRAP.md](docs/DB_BOOTSTRAP.md)。
+脚本只执行 `migrations/` 中的 Liquibase changelog（优先使用 `liquibase` 命令行，否则使用
+`liquibase/liquibase` Docker 镜像），可重复执行。
+
+首次启动时，`brainid-mgt` 会自动初始化基线数据：根组织、三个默认应用分组、默认 GeoIP
+设置、`security.aes_secret` 与 `parsonbyte` 管理员。初始密码随机生成并写入容器内的
+`/data/.brainid/secrets/initialAdminPassword`；如需使用固定初始密码，请在启动前设置
+`BRAINID_INITIAL_PASSWORD_TYPE=value` 与 `BRAINID_INITIAL_PASSWORD_VALUE`。完整说明见
+[docs/DB_BOOTSTRAP.md](docs/DB_BOOTSTRAP.md)。
 
 ### 2. 启动 Docker 服务
 
@@ -175,14 +178,17 @@ export BRAINID_SERVER_AUTHPUBLICBASEURL=http://localhost:1990
 export BRAINID_SERVER_UCPUBLICBASEURL=http://localhost:1989
 export BRAINID_SERVER_MGTPUBLICBASEURL=http://localhost:1898
 export BRAINID_SERVER_OPENAPIPUBLICBASEURL=http://localhost:1988
-export BRAINID_BOOTSTRAP_ADMIN_PASSWORD='choose-a-strong-password'
 ```
 
-执行一次 `bash scripts/bootstrap-db.sh`，然后在各自终端启动应用：
+执行一次 `bash scripts/bootstrap-db.sh` 应用表结构迁移，然后在各自终端启动应用。请先启动
+管理端：其启动初始化器会创建根组织、默认应用分组、默认设置与 `parsonbyte` 管理员，并将随机
+生成的密码写入 `~/.brainid/secrets/initialAdminPassword`。如需固定初始密码，请在启动
+`brainid-mgt` 前设置 `BRAINID_INITIAL_PASSWORD_TYPE=value` 与
+`BRAINID_INITIAL_PASSWORD_VALUE`。
 
 ```bash
-PORT=1990 cargo run -p brainid-auth
 PORT=1898 cargo run -p brainid-mgt
+PORT=1990 cargo run -p brainid-auth
 PORT=1989 cargo run -p brainid-uc
 PORT=1988 cargo run -p brainid-open-api
 ```
@@ -222,8 +228,8 @@ bun run --filter @brainid/mgt dev      # http://localhost:4300
 | `BRAINID_SESSION_COOKIE_SECURE` / `BRAINID_SESSION_COOKIE_SAME_SITE` | `true` / `lax` | 会话 Cookie 属性 |
 | `BRAINID_SERVER_TRUSTEDPROXYCIDRS` | 空 | 额外可信反向代理网段，用于从右向左解析 `X-Forwarded-For` |
 | `BRAINID_AUTH_REMEMBER_ME_KEY` | 每次启动随机 | 可选的稳定“记住我”签名密钥 |
-| `BRAINID_BOOTSTRAP_ADMIN_PASSWORD` | 新管理员必填 | 仅引导：`parsonbyte` 管理员密码（回退 `BRAINID_E2E_ADMIN_PASSWORD`） |
-| `BRAINID_BOOTSTRAP_AES_SECRET` | 随机 | 仅引导：可选的 32 字节 base64 密钥，用于 `security.aes_secret` |
+| `BRAINID_INITIAL_PASSWORD_TYPE` | 空 | 仅初始管理员：设为 `value` 时使用 `BRAINID_INITIAL_PASSWORD_VALUE`；否则启动时随机生成密码并写入密码文件 |
+| `BRAINID_INITIAL_PASSWORD_VALUE` | 空 | 仅初始管理员：类型为 `value` 时使用的固定初始密码 |
 | `RUST_LOG` | `info` | 应用日志的 `tracing` 过滤器 |
 
 运行期调优可使用 `BRAINID_SECURITY_RATELIMITLOGIN`（20）、`BRAINID_SECURITY_RATELIMITOTPSEND`

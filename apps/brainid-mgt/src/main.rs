@@ -95,6 +95,10 @@ async fn main() {
         panic!("{message}");
     }
     let state = build_state().await;
+    if let Err(error) = brainid_mgt::initializer::initialize(&state.pool).await {
+        tracing::error!(error = %error, "brainid-mgt initialization failed");
+        std::process::exit(1);
+    }
     if let Some(factory) = state.rabbitmq.as_ref() {
         let redis_url = config::redis_url();
         let registry = Arc::new(brainid_core::message::rabbitmq::ConfigRefreshRegistry::new());

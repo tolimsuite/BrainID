@@ -32,6 +32,32 @@ Mail provider SMTP delivery uses the workspace-declared `lettre` 0.11 crate (syn
 
 Rust source must not include files from the Java modules. The resources the Rust code uses are copied verbatim into crate-owned trees: `crates/brainid-communal/resources/{i18n,mail,sms,ip2region}` and `crates/brainid-support/resources/dictionaries/10k-most-common.txt`. Rust code addresses them relative to its own crate (`../../resources/...` or `../../brainid-communal/resources/i18n/...`). No `src/main/resources` path remains in `crates/` or `apps/`. The Java original keeps its own copies for recording/tests.
 
-## D9 — Rust-owned database bootstrap (2026-12-23)
+## D9 — Database migrations and startup initializers (2026-12-23)
 
-The startup runner and initializers are gone, but the PostgreSQL schema is still managed by Liquibase XML changelogs. The nine original changelog files (1.1.0 through 1.5.0) live under `migrations/db/` with the original `db/...` logical paths, the original changeset ids/authors and the original tracking tables `brainid_changelog_table` / `brainid_changelog_lock_table`, so a database migrated by the former Java application matches its recorded changesets. `scripts/bootstrap-db.sh` runs `liquibase update` (the `liquibase` CLI if installed, otherwise the official `liquibase/liquibase` Docker image; it supplies a PostgreSQL JDBC driver from `BRAINID_PG_JDBC_JAR` or a Maven Central download cached under `~/.cache/brainid`), then inserts missing baseline data from `migrations/seed.sql` in one transaction. The seed covers the root organization and `parsonbyte` membership, the three default app groups, `geoip.config`, `security.aes_secret`, and the `parsonbyte` administrator (fixed recorded id, `need_change_password=true`, Argon2id hash from `BRAINID_BOOTSTRAP_ADMIN_PASSWORD`/`BRAINID_E2E_ADMIN_PASSWORD`). It never overwrites an existing administrator or setting. When `security.aes_secret` is missing the script generates a fresh random 32-byte base64 key (override: `BRAINID_BOOTSTRAP_AES_SECRET`), mirroring the former initializer. Applications do not migrate or seed at startup; CI and operators run the script before first start. Future schema changes are new Liquibase changelogs included from `migrations/db/brainid-changelog-master.xml`; applied changesets must never be edited. The short-lived schema snapshot was removed.
+The PostgreSQL schema is still managed by Liquibase XML changelogs. The nine original changelog
+files (1.1.0 through 1.5.0) live under `migrations/db/` with the original `db/...` logical
+paths, changeset ids/authors, and tracking tables `brainid_changelog_table` /
+`brainid_changelog_lock_table`, so a database migrated by the former application matches its
+recorded changesets. `scripts/bootstrap-db.sh` is migration-only: it runs `liquibase update`
+(the `liquibase` CLI if installed, otherwise the official `liquibase/liquibase` Docker image; it
+supplies a PostgreSQL JDBC driver from `BRAINID_PG_JDBC_JAR` or a Maven Central download cached
+under `~/.cache/brainid`), uses `BRAINID_DATASOURCE_*`, and does not seed data or require Node.js
+or `psql`.
+
+Baseline rows and the first administrator are created in Rust by the management-service startup
+initializers in `apps/brainid-mgt/src/initializer.rs`, mirroring the former
+`DefaultAppGroupInitializer`, `DefaultAdministratorInitializer`, `EncryptSecretInitializer`,
+`GeoIpProviderInitializer`, and `RootOrganizationInitializer`. Before serving, `brainid-mgt`
+creates, when missing, the root organization, the three default app groups, `geoip.config`,
+`security.aes_secret`, and the `parsonbyte` administrator with root-organization membership.
+Existing rows are never overwritten. There is no checked-in `seed.sql`; the other applications
+do not run these initializers.
+
+If `BRAINID_INITIAL_PASSWORD_TYPE=value`, the initial administrator password comes from
+`BRAINID_INITIAL_PASSWORD_VALUE` (required and non-blank); otherwise it is a random 32-character
+lowercase hexadecimal value. When the administrator is created, the plaintext password is written
+to `$HOME/.brainid/secrets/initialAdminPassword` (`/data/.brainid/secrets/initialAdminPassword`
+in the container, mode 0600 in a 0700 directory), and its `{argon2}` hash is stored in
+`brainid_user`. If `parsonbyte` already exists, neither the row nor the password file is
+changed. Operators should back up `security.aes_secret` after first start before storing
+encrypted provider or account secrets.

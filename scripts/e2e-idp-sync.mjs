@@ -243,11 +243,15 @@ function eventBody(type, object) {
 
 function seedAdminSession() {
   const sessionId = crypto.randomUUID();
+  const adminId = psql("SELECT id_ FROM brainid_user WHERE username_ = 'parsonbyte' AND COALESCE(is_deleted, false) = false LIMIT 1");
+  if (!adminId) {
+    throw new Error('initial administrator not found for IDP sync E2E');
+  }
   const context = JSON.stringify({
     authentication: {
       authenticated: true,
       principal: {
-        id: 'ac130002-a29c-1212-81a2-9c4221750005',
+        id: adminId,
         username: 'parsonbyte',
         userType: { type: 'admin', name: 'Administrator' },
         authorities: ['admin'],

@@ -278,19 +278,21 @@ These instructions apply to the entire repository.
   `deploy/scripts/run-rust.sh`; override `BRAINID_SERVER_[AUTH|MGT|UC|OPENAPI]PUBLICBASEURL`
   in the environment when the external URL differs. When a proxy terminates TLS, always set the
   four URLs to the https addresses: the derived `http://` URLs break OIDC redirect validation.
-- The Rust applications do not run database migrations or create the baseline administrator
-  themselves. Bootstrap a fresh PostgreSQL database with `bash scripts/bootstrap-db.sh`
-  before first start (see `docs/DB_BOOTSTRAP.md`); it uses `psql` (or a Dockerized PostgreSQL
-  client when `psql` is absent) and needs Node.js 24.7+ when it creates the administrator or the
-  AES secret. It reads the `BRAINID_DATASOURCE_*` variables and `BRAINID_BOOTSTRAP_ADMIN_PASSWORD`
-  (fallback `BRAINID_E2E_ADMIN_PASSWORD`) when it seeds the `parsonbyte` administrator. The
-  script runs the Liquibase changelogs in `migrations/` (using the `liquibase` CLI when present,
-  otherwise the `liquibase/liquibase` Docker image), then seeds baseline data from
-  `migrations/seed.sql`; it is idempotent and never overwrites an existing administrator. New schema
-  changes go into `migrations/db/*.xml` and are included from the master changelog. On a fresh
-  database it generates a random `security.aes_secret` (optional override:
-  `BRAINID_BOOTSTRAP_AES_SECRET`); an existing secret is preserved. There is no `initial.password`
-  system property or first-boot password file in the Rust applications.
+- The Rust applications do not run Liquibase migrations at startup. On a fresh PostgreSQL
+  database run `bash scripts/bootstrap-db.sh` before first start to apply the changelogs in
+  `migrations/` (using the `liquibase` CLI when present, otherwise the `liquibase/liquibase`
+  Docker image); it reads `BRAINID_DATASOURCE_*` and is idempotent. The script only manages the
+  schema; it does not seed rows.
+- `brainid-mgt` runs the Rust system initializers in `apps/brainid-mgt/src/initializer.rs`
+  before serving. They create, when missing, `security.aes_secret` (a random 32-byte base64 key),
+  the root organization, the `geoip.config` default, the `parsonbyte` administrator with root
+  membership, and the three default app groups; existing rows are never overwritten. The initial
+  administrator password is random and written to `$HOME/.brainid/secrets/initialAdminPassword`
+  (`/data/.brainid/secrets/initialAdminPassword` in the container) with owner-only permissions;
+  set `BRAINID_INITIAL_PASSWORD_TYPE=value` and `BRAINID_INITIAL_PASSWORD_VALUE` to use a fixed
+  initial password instead. The other applications do not run these initializers. New schema
+  changes go into `migrations/db/*.xml` and are included from the master changelog. Back up the
+  generated `security.aes_secret` from `brainid_setting` before encrypted values are stored.
 - Each application exposes `/actuator/health`, `/actuator/health/readiness` and
   `/actuator/health/liveness` on its own port; the container health check probes readiness and
   `/healthz` through nginx, and the nginx templates return 404 for `/actuator/`. Actuator

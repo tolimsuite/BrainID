@@ -1,5 +1,4 @@
 export const FIXTURE = Object.freeze({
-  adminId: 'ac130002-a29c-1212-81a2-9c4221750005',
   appId: 'rt_openapi_e2e_app',
   appName: 'RT OpenAPI E2E App',
   appCode: 'rt_openapi_e2e_app',

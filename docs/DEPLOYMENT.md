@@ -44,29 +44,30 @@ The three SPAs are served on the `sso`, `uc`, and `mgt` domains; Open API has no
 container health check probes `/actuator/health/readiness` on the four application ports (1990,
 1898, 1989, 1988) and `http://127.0.0.1:8080/healthz` through nginx.
 
-## Database bootstrap
+## Database migrations and first-start initialization
 
-The Rust applications never migrate the database or create an administrator at startup. On a
-fresh PostgreSQL database run:
+The Rust applications do not run Liquibase migrations. On a fresh PostgreSQL database run:
 
 ```sh
 bash scripts/bootstrap-db.sh
 ```
 
 with `BRAINID_DATASOURCE_URL`, `BRAINID_DATASOURCE_USERNAME`, and `BRAINID_DATASOURCE_PASSWORD` set
-(the URL accepts the JDBC `jdbc:postgresql://` form or a plain `postgres://` URL) and
-`BRAINID_BOOTSTRAP_ADMIN_PASSWORD` set to the password for the baseline `parsonbyte`
-administrator (`BRAINID_E2E_ADMIN_PASSWORD` is accepted as a fallback). The script uses `psql`,
-or a Dockerized `postgres:17-alpine` client when `psql` is absent, and needs Node.js 24.7+ when
-it creates the administrator or the AES secret. It runs the Liquibase changelogs in
-`migrations/` (with the `liquibase` CLI if installed, otherwise the Liquibase Docker image),
-seeds the baseline data from `migrations/seed.sql`, and is idempotent: an existing administrator is
-never overwritten.
+(the URL accepts the JDBC `jdbc:postgresql://` form or a plain `postgres://` URL). The script
+runs the Liquibase changelogs in `migrations/` (with the `liquibase` CLI if installed, otherwise
+the Liquibase Docker image), only manages the schema, and is idempotent.
 
-On a fresh database the bootstrap generates a random 32-byte `security.aes_secret` (base64); the
-optional base64 `BRAINID_BOOTSTRAP_AES_SECRET` overrides the generated key. An existing secret
-is preserved and never overwritten by later runs. Back it up: provider and account secrets are
-encrypted with it, so rotating it after encrypted values exist loses decryptability. See
+At startup, `brainid-mgt` runs the Rust system initializers from
+`apps/brainid-mgt/src/initializer.rs`. It creates, when missing, `security.aes_secret` (a random
+32-byte base64 key), the root organization, the `geoip.config` setting, the three default app
+groups, and the `parsonbyte` administrator with root-organization membership. Existing rows are
+never overwritten. The initial password is random and written to
+`$HOME/.brainid/secrets/initialAdminPassword` (in the container:
+`/data/.brainid/secrets/initialAdminPassword`); set `BRAINID_INITIAL_PASSWORD_TYPE=value` and
+`BRAINID_INITIAL_PASSWORD_VALUE` to choose a fixed initial password instead.
+
+Back up the generated `security.aes_secret` from `brainid_setting`: provider and account secrets
+are encrypted with it, so rotating it after encrypted values exist loses decryptability. See
 [DB_BOOTSTRAP.md](DB_BOOTSTRAP.md) for the full procedure and CI interface.
 
 ## Verification evidence (2026-12-23, local Docker)
@@ -87,5 +88,5 @@ encrypted with it, so rotating it after encrypted values exist loses decryptabil
 - The Elasticsearch audit client reads `BRAINID_ELASTICSEARCH_URIS` only; the Compose
   `BRAINID_ELASTICSEARCH_USERNAME`/`BRAINID_ELASTICSEARCH_PASSWORD` values are not used for
   authentication.
-- There is no first-boot random administrator password file; the bootstrap seeds the
-  administrator with the password supplied in the environment.
+- Liquibase schema migrations are run by `scripts/bootstrap-db.sh` instead of by each
+  application at startup; the first-start data initializers run in `brainid-mgt`.

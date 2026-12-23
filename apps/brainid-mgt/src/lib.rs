@@ -3,6 +3,7 @@ pub mod audit;
 pub mod auth_audit;
 pub mod csrf_policy;
 pub mod handlers;
+pub mod initializer;
 pub mod lock_middleware;
 pub mod lock_specs;
 pub mod models;

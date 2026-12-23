@@ -24,14 +24,17 @@ All notable changes to BrainID are documented here.
   (`brainid-auth`, `brainid-uc`, `brainid-mgt`, `brainid-open-api`) and shared crates for core
   services, protocol hosting, identity sources, audit, messaging, and synchronization. The
   previous backend and Gradle build were removed.
-- Replace the short-lived schema snapshot with the restored Liquibase changelogs and add an
-  idempotent database bootstrap for baseline data and the initial administrator.
+- Restore the Liquibase changelogs for PostgreSQL schema migrations and the former system
+  initializers in Rust. On first start, `brainid-mgt` creates the root organization, default
+  app groups, default settings, and the `parsonbyte` administrator; its initial password is
+  random and written to `/data/.brainid/secrets/initialAdminPassword` (or `~/.brainid/...` from
+  source), unless a fixed value is configured.
 - Standardize runtime configuration on `BRAINID_*` environment variables and `brainid.*` session
   and serialized class names. Existing Redis sessions and OAuth authorization state need a fresh
   sign-in after upgrading.
 - Rename legacy module and type names to Rust-native names, dissolve the top-level `rust/`
-  directory into `docs/`, `scripts/`, and `migrations/seed.sql`, and rename the frontend workspace
-  from `brainid-web` to `web`.
+  directory into `docs/` and `scripts/`, and rename the frontend workspace from `brainid-web` to
+  `web`.
 - Replace the recorded HTTP replay fixtures with Rust unit tests and an auth HTTP contract smoke
   test that runs against PostgreSQL and Redis.
 - Raise the Rust minimum version to 1.95 and update the Docker image, CI, and verification
