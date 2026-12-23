@@ -86,11 +86,11 @@ These instructions apply to the entire repository.
   every crate and application.
 - Web verification: from `web/`, run `bun install --frozen-lockfile`, `bun run typecheck`,
   `bun run test`, and `bun run build:api-client` — none are part of `bash scripts/verify-all.sh`.
-  `bun run version:check` rejects version drift. `cargo run --locked -p brainid-openapi-client-check`
+  `bun run version:check` rejects version drift. `cargo run --locked -p openapi-client-check`
   verifies the checked-in `@brainid/api-client` covers every OpenAPI operation and base path.
 - Integration verification: `.github/workflows/ci.yml` has `rust`, `web`, `security`, and `e2e` jobs.
   `rust` runs `cargo fmt --all --check`, `cargo clippy --workspace --all-targets -- -D warnings`,
-  `cargo test --workspace`, `cargo run --locked -p brainid-openapi-client-check`, then
+  `cargo test --workspace`, `cargo run --locked -p openapi-client-check`, then
   `bash scripts/bootstrap-db.sh` against PostgreSQL, then
   `BRAINID_HTTP_SMOKE=1 cargo test -p brainid-auth --test http_contract`.
   `web` runs `bun run version:check`, `bun run build:api-client`, `bun run typecheck`, and
@@ -118,7 +118,7 @@ These instructions apply to the entire repository.
   external HTTP contract the Rust applications serve.
 - The typed web client is checked in under `web/packages/api-client`; update its `src/` and
   `entry/api-client.ts` alongside the contract. Verify it with
-  `cargo run --locked -p brainid-openapi-client-check` (or `bun run openapi:check` from `web/`).
+  `cargo run --locked -p openapi-client-check` (or `bun run openapi:check` from `web/`).
 - Check static route coverage in the Rust applications with
   `python3 scripts/route-coverage.py` (it reads the committed OpenAPI document).
 - The Rust workspace verifies the checked-in client against every OpenAPI operation and the base path.
@@ -166,7 +166,7 @@ These instructions apply to the entire repository.
 - `@brainid/api-client` is the checked-in axios client under `web/packages/api-client`
   (`src/` and `entry/api-client.ts`). Keep it in sync with the committed OpenAPI contract and
   verify it with `bun run openapi:check` from `web/` (which runs the Rust
-  `brainid-openapi-client-check` tool). The entry exports `apiBasePath`; build URLs for endpoints
+  `openapi-client-check` tool). The entry exports `apiBasePath`; build URLs for endpoints
   outside the contract (login, logout, OTP) from it instead of hardcoding the versioned prefix.
 - `web/apps/mgt` is the administration console (Umi Max SPA, port 4300). It signs
   administrators in through the auth service's OIDC provider (registration `mgt`); the mgt
@@ -227,7 +227,7 @@ These instructions apply to the entire repository.
   `typescript`, `vitest`, `jsdom`, `@testing-library/react`, `@playwright/test` (E2E smoke),
   and `rimraf` for tooling. Do not add another HTTP client, i18n library, UI or charting library
   without recording the decision here. The API client is validated by the Rust
-  `brainid-openapi-client-check` tool; do not add an external OpenAPI generator.
+  `openapi-client-check` tool; do not add an external OpenAPI generator.
 
 ## Container Deployment
 

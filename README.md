@@ -275,7 +275,7 @@ bun run test
 ```
 
 `@brainid/api-client` is checked in and maintained alongside the committed OpenAPI contract.
-Run `bun run openapi:check` to validate it with the Rust `brainid-openapi-client-check` tool;
+Run `bun run openapi:check` to validate it with the Rust `openapi-client-check` tool;
 CI rejects a client missing any contract operation or using a stale `apiBasePath`.
 
 The Playwright smoke suite needs a running stack:
