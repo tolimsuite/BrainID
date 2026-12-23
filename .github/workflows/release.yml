@@ -96,7 +96,7 @@ jobs:
             --title "v$version" \
             --notes "$notes"
       - name: Notify Feishu
-        if: steps.version.outputs.release == 'true'
+        if: steps.version.outputs.release == 'true' || github.event_name == 'workflow_dispatch' || github.ref_type == 'tag'
         shell: bash
         env:
           FEISHU_WEBHOOK_URL: ${{ secrets.FEISHU_WEBHOOK_URL }}
