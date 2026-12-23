@@ -24,8 +24,10 @@ BrainID 的重要变更记录在此。
   启动时由 `brainid-mgt` 创建根组织、默认应用分组、默认设置与 `parsonbyte` 管理员；初始密码
   随机生成并写入 `/data/.brainid/secrets/initialAdminPassword`（源码运行时为 `~/.brainid/...`），
   也可通过配置使用固定初始密码。
-- 运行时配置统一为 `BRAINID_*` 环境变量，会话与序列化类名统一为 `brainid.*`。升级后既有
-  Redis 会话与 OAuth 授权状态需重新登录。
+- 运行时配置统一为 `BRAINID_*` 环境变量，会话、令牌与协议记录统一使用 Rust 原生 JSON 存储。
+  升级后既有 Redis 会话与 OAuth 授权状态需重新登录。
+- 移除最后的外部生成器工具：删除 OpenAPI 生成器依赖与运行时安装步骤，改由 Rust 工具
+  `brainid-openapi-client-check` 校验已提交的 API 客户端，并移除 Elasticsearch 堆内存环境变量。
 - 将遗留的模块与类型名改为 Rust 风格；将顶层 `rust/` 目录并入 `docs/` 与 `scripts/`；
   前端 workspace 从 `brainid-web` 改名为 `web`。
 - 用 Rust 单元测试与基于 PostgreSQL / Redis 的 auth HTTP 契约冒烟测试替换录制的 HTTP 重放

@@ -165,7 +165,7 @@ These were observed against the legacy original; they are not asserted by the Ru
   secret verification compares the presented secret with the stored plaintext (constant
   time) instead of `Argon2PasswordEncoder` (`client_secret_basic` and `_post`), keeping
   internal clients on Argon2. Regression test
-  `app_scoped_client_auth_uses_noop_secret_equality_matching_java`; app-scoped route
+  `app_scoped_client_auth_uses_noop_secret_equality_matching_legacy`; app-scoped route
   tests now use a plaintext secret like legacy's DB.
 - `apps/brainid-auth/src/oidc_app.rs`: Hibernate stores `brainid_app_oidc_config.*_time_to_live`
   as nanoseconds; convert with `Duration::nanoseconds` instead of reinterpreting the

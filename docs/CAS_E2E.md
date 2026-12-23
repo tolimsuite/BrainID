@@ -155,7 +155,7 @@ Redis keys.
    `brainid:protocol:cas:ticket:<sha256>` / `brainid:protocol:cas:pgt:<sha256>`; Rust wrote
    unprefixed keys, so tickets were not shareable between the implementations. `RedisCasTicketStore`
    now prepends `brainid:` in every command; unit test
-   `cas_ticket_store_keys_use_the_java_cache_prefix`. The cross-implementation steps and live TTL
+   `cas_ticket_store_keys_use_the_legacy_cache_prefix`. The cross-implementation steps and live TTL
    reads are the end-to-end proof (legacy-issued ticket validated by Rust and vice versa).
 
 ## Known gaps / notes
