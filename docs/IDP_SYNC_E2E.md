@@ -12,7 +12,7 @@ It uses port `1897` for the Rust mgt app and Redis database `10` (both overridab
 `BRAINID_E2E_IDP_SYNC_PORT` and `BRAINID_E2E_IDP_SYNC_REDIS_DB`) so it does not take the
 shared app ports or the normal Redis replay database `9`. The fixture identity source uses
 fixed ids/code and is removed by the script's `finally` block even on failure. Its
-`basic_config` carries the `@class` metadata used by the config format. The cleanup block
+`basic_config` carries the `type marker` metadata used by the config format. The cleanup block
 removes the fixture rows from PostgreSQL, its audit
 rows (`brainid_audit` and the `brainid-audit-*` Elasticsearch index) and the Redis lock/session
 keys. Do not run it concurrently with another audit or identity-source E2E if that matters.
@@ -20,7 +20,7 @@ keys. Do not run it concurrently with another audit or identity-source E2E if th
 ## What it exercises
 
 1. Starts a local fake Feishu HTTP server (token, department children/detail, user list,
-   user detail), a seeded Feishu identity source (enabled, configured, valid Spring job
+   user detail), a seeded Feishu identity source (enabled, configured, valid legacy job
    config) and a target root organization.
 2. Starts `target/debug/brainid-mgt` with `BRAINID_IDENTITY_SOURCE_FEISHU_BASE_URL`
    pointed at the fake provider, waits for `/actuator/health` and for a Redis subscriber on
@@ -47,8 +47,8 @@ tail of the mgt process log on failure.
 
 ## Coverage limits
 
-- Rust-only E2E: the historical Java implementation had compile-time provider domains, so
-  the fake server could not be used for a Java-vs-Rust comparison. The assertions mirror the
+- Rust-only E2E: the historical legacy implementation had compile-time provider domains, so
+  the fake server could not be used for a legacy-vs-Rust comparison. The assertions mirror the
   historical post-processor semantics.
 - The fake provider does not implement avatars, so the avatar download/storage path and
   welcome-mail delivery are not exercised here (they are unit-tested with fakes in

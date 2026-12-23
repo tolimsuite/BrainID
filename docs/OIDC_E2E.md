@@ -20,7 +20,7 @@ The script runs 22 assertions and records 20 normalized steps:
    the password is AES-256-GCM encrypted with the 32-byte secret and posted to
    `/apis/brainid.tolim.cn/v1/login`; the session and CSRF cookies rotate.
 4. **Saved request resume** - `GET /apis/brainid.tolim.cn/v1/login/continue` redirects back to the
-   saved `/oauth2/authorize` request (including Spring's `continue` marker); following it returns
+   saved `/oauth2/authorize` request (including legacy's `continue` marker); following it returns
    302 to the configured redirect URI with a code and the original state. The `uc` client has
    `requireAuthorizationConsent=false`, so no consent page appears.
 5. **PKCE enforcement** - an authorization request without `code_challenge` returns
@@ -35,7 +35,7 @@ The script runs 22 assertions and records 20 normalized steps:
    `picture:null` (no avatar) and `sub` matching the ID token.
 8. **Introspection** - `POST /oauth2/introspect` with Basic client auth is active for the access
    token (subject, audience, scope, `jti`, timestamps) and for the refresh token (8-hour
-   lifetime); the access token's `aud` is an array here, matching Spring.
+   lifetime); the access token's `aud` is an array here, matching legacy.
 9. **Refresh rotation** - `grant_type=refresh_token` issues new access/refresh/ID tokens, the new
    refresh token differs, the old refresh and access tokens become inactive, reusing the old
    refresh token returns bare `invalid_grant`, and the refreshed ID token keeps `sub`/`sid`/
@@ -100,21 +100,21 @@ BRAINID_E2E_OIDC_CLIENT_SECRET="$BRAINID_AUTH_UC_CLIENT_SECRET" \
 The auth server needs `BRAINID_SERVER_MGTPUBLICBASEURL` as well as the UC URL: the Rust app
 registers internal OIDC clients only when both internal client base URLs are configured.
 
-## Historical Java-vs-Rust comparison (2026-12-22, before Java removal)
+## Historical legacy-vs-Rust comparison (2026-12-22, before legacy removal)
 
-The Java-vs-Rust comparison mode was removed together with the Java implementation. The
+The legacy-vs-Rust comparison mode was removed together with the legacy implementation. The
 single-server Rust check above still runs the same scenarios and assertions; the capture below
 is kept as historical parity evidence.
 
 `BRAINID_E2E_OIDC_CLIENT_SECRET=... node scripts/e2e-oidc-flow.mjs http://localhost:1990 http://localhost:1991`:
 
-- `match: true`, `diffs: []`, **20 compared steps**, Java **22/22** checks and Rust **22/22** checks.
+- `match: true`, `diffs: []`, **20 compared steps**, legacy **22/22** checks and Rust **22/22** checks.
 - Shared observations: `consentRequired:false`; access-token lifetime `600s`; ID-token lifetime
   `1800s`; access-token and ID-token `aud` are scalar strings (`"uc"`); USERINFO `updated_at`
   uses `yyyy-MM-dd HH:mm:ss`.
 - Shared normalized outcomes include: 302 `/login` with a new session; `public_secret` preserving
   that session; 302 back to the authorize request from `/login/continue`; 302 to the callback
-  with code + state; token response with access/id/refresh tokens; USERINFO with the Java claim
+  with code + state; token response with access/id/refresh tokens; USERINFO with the legacy claim
   shape including `picture:null`; active access/refresh introspection; rotated refresh tokens;
   200 empty revoke followed by inactive introspection and 401 bare `invalid_token`; 400 bare
   `invalid_grant` for code replay and refresh reuse; 401 `invalid_client` for a wrong secret.
@@ -127,16 +127,16 @@ is kept as historical parity evidence.
   saved authorization request, so login redirected to `/` instead of `/oauth2/authorize`.
   Regression tests in `main.rs` and `infra.rs` cover cookie reuse and attribute merge.
 - `apps/brainid-auth/src/token_generator.rs`: access-token and ID-token `aud` is now a scalar
-  string like Java's Nimbus tokens (was an array); OIDC HTTP/app route tests updated.
+  string like legacy's Nimbus tokens (was an array); OIDC HTTP/app route tests updated.
 - `apps/brainid-auth/src/oidc_http.rs`: USERINFO with `profile` scope now includes `picture:null`
   when the user has no avatar; `invalid_token` errors carry no extra `error_uri`; route tests
   assert both.
 - `crates/brainid-protocol/brainid-protocol-oidc/src/providers.rs`: invalid authorization-code and
-  refresh-token errors are bare `invalid_grant` like Spring (no description/URI); auth route
+  refresh-token errors are bare `invalid_grant` like legacy (no description/URI); auth route
   tests assert the bare body.
-- `apps/brainid-auth/src/auth_flow.rs`: saved-request redirects append Spring's `continue`
+- `apps/brainid-auth/src/auth_flow.rs`: saved-request redirects append legacy's `continue`
   matching parameter like `DefaultSavedRequest.getRedirectUrl()`; tests updated.
-- Browser-form requests must not send `X-Requested-With: XMLHttpRequest`: Java's OIDC entry point
+- Browser-form requests must not send `X-Requested-With: XMLHttpRequest`: legacy's OIDC entry point
   treats that as a non-browser request and does not save the authorization request. The script
   deliberately sends only `Accept: text/html` for authorization navigations.
 
@@ -150,13 +150,13 @@ is kept as historical parity evidence.
 - JWT signatures are decoded, not verified, in this script (the UC OIDC client unit tests and the
   RSA/JWK unit tests cover signature verification).
 - Historical comparison notes (not asserted by the Rust-only check): Rust OAuth JSON
-  responses omit Java's `charset=UTF-8` on `Content-Type` for token/introspection/revocation;
-  malformed bearer tokens hit Java's resource-server `WWW-Authenticate` path (empty body) instead
-  of the Rust JSON error; missing client authentication on token/introspection returns Java's
+  responses omit legacy's `charset=UTF-8` on `Content-Type` for token/introspection/revocation;
+  malformed bearer tokens hit legacy's resource-server `WWW-Authenticate` path (empty body) instead
+  of the Rust JSON error; missing client authentication on token/introspection returns legacy's
   generic 401 filter envelope vs Rust `invalid_client`; `authorize` failures without a valid
-  redirect return Java's whitelabel HTML 400 vs Rust JSON errors; `prompt=none` while
-  unauthenticated is intercepted by Java's login redirect before the authorization endpoint;
+  redirect return legacy's whitelabel HTML 400 vs Rust JSON errors; `prompt=none` while
+  unauthenticated is intercepted by legacy's login redirect before the authorization endpoint;
   some validation `error_description` strings are localized and `error_uri` constants differ
-  (e.g. missing PKCE); `grant_type=client_credentials` yields `unauthorized_client` in Java vs
+  (e.g. missing PKCE); `grant_type=client_credentials` yields `unauthorized_client` in legacy vs
   `unsupported_grant_type` in Rust. The normalized comparison above intentionally covers the
   successful flow and the listed negative cases.

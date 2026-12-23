@@ -2,14 +2,14 @@
 
 ## What is wired
 
-- `brainid-communal::message::sms` now mirrors the Java provider package: `SmsParameters`,
+- `brainid-communal::message::sms` now mirrors the legacy provider package: `SmsParameters`,
   `SendSmsRequest`, `SmsResponse`, `SmsProviderSend`, `SmsNoneProviderSend`,
   `SmsSendProviderFactory` and the three typed provider configurations
   (`AliyunSmsProviderConfig`, `TencentSmsProviderConfig`, `QiNiuSmsProviderConfig`) with the
-  Java Bean Validation keys.
+  legacy Bean Validation keys.
 - `SmsParameters` is an ordered string map: its JSON form is an object that preserves
   insertion order. `RabbitMqSmsPublisher::publish_verify_code` therefore emits
-  `verify_code`, `expire_time`, `phone` in Java's map order (Tencent's positional
+  `verify_code`, `expire_time`, `phone` in legacy's map order (Tencent's positional
   `TemplateParamSet` depends on this), and blank phone numbers are skipped with
   `log.core.sms.skipped_empty_phone` before publishing.
 - The three provider HTTP senders are implemented with `reqwest` (no vendor SDK):
@@ -33,12 +33,12 @@
     `X-Qiniu-Date` and `Authorization: Qiniu <accessKey>:<signature>` where the signature is
     URL-safe base64 (no padding) of HMAC-SHA1 over the Qiniu v2 signing string (method, path,
     host, content type, sorted `X-Qiniu-*` headers, body). A non-empty `message_id` is success
-    (`message = "success"`); otherwise it returns `message = "failure"` like Java.
+    (`message = "success"`); otherwise it returns `message = "failure"` like legacy.
 - `DatabaseSmsStore` loads `message.setting.sms_provider` from `brainid_setting`, parses it as
   the shared `SmsConfig` config model and decrypts the provider secret with
   `security.aes_secret` (Aliyun `accessKeySecret`; Tencent/Qiniu `secretKey`). Extra stored
-  fields such as Java Jackson's `@class` are ignored by serde.
-- `deliver_sms_event` implements the Java `SmsMsgEventListener` flow: it removes `phone`,
+  fields such as legacy Jackson's `type marker` are ignored by serde.
+- `deliver_sms_event` implements the legacy `SmsMsgEventListener` flow: it removes `phone`,
   `template_code` and `content` from the event parameters, passes the remaining parameters to
   the configured provider, saves a `brainid_sms_send_record` row for every provider response
   (`content`, `result`, `success`, `send_time`, `provider`, `category = code`, `type`,
@@ -47,12 +47,12 @@
   no record and a `message_send_error` failure. Provider failures log
   `log.core.sms.send_failed` after saving the failure record. That error propagates through
   `RabbitMqConsumerHandler`, which rejects the delivery without requeue so the existing
-  dead-letter/retry topology retries it up to the Java max of three attempts (no internal SMS
-  retry loop, matching Java).
+  dead-letter/retry topology retries it up to the legacy max of three attempts (no internal SMS
+  retry loop, matching legacy).
 - When a Rust publisher event does not carry `template_code`/`content` (the `SmsPublisher`
   API has no database access), the consumer resolves the template code from the stored
   `SmsConfig.templates` by `SmsType` and reconstructs `content` as the ordered JSON object of
-  the event parameters plus `template_code`, matching Java `SmsMsgEventPublish`. Missing
+  the event parameters plus `template_code`, matching legacy `SmsMsgEventPublish`. Missing
   templates fail with `error.core.sms.template_not_configured` and do not save a record.
   `build_sms_event` is also the shared helper for publisher-side event construction.
 - `RabbitMqConsumerHandler` has `with_sms_delivery(...)`; auth, uc and mgt register
@@ -60,17 +60,17 @@
   consumer thread, as `DatabaseMailDelivery` does) when `BRAINID_RABBITMQ_*` is configured.
   Without those variables no consumer starts and no delivery is attempted.
 - `GET /apis/brainid.tolim.cn/v1/setting/message/sms_provider/test` now validates as before,
-  then builds the Java test parameters (`verify_code=123456` and `expire_time` from
+  then builds the legacy test parameters (`verify_code=123456` and `expire_time` from
   `security.basic.verify_code_valid_time` for CODE types; `username=test` and a generated
   10-character password for welcome/reset-password notices; `expire_days=3` for
   `password_soon_expired_remind`), resolves the template with `build_sms_event`, publishes the
   event through RabbitMQ when configured, and otherwise sends it directly through
-  `DatabaseSmsStore`/`deliver_sms_event`. Missing config/template surfaces Java's
+  `DatabaseSmsStore`/`deliver_sms_event`. Missing config/template surfaces legacy's
   `error.core.sms.template_not_configured`.
 
 ## Tests
 
-- `crates/brainid-communal/src/message/sms.rs` covers ordered parameter round-trips, Java
+- `crates/brainid-communal/src/message/sms.rs` covers ordered parameter round-trips, legacy
   validation keys for all three provider configs, factory selection and the none provider.
 - Each provider module runs an in-process `tokio::net::TcpListener` HTTP server (no external
   network, ephemeral port) and asserts the method, URL/path, query/body, signing inputs and
@@ -92,21 +92,21 @@
 - The Rust RabbitMQ publishers still do not validate or enrich events with SMS template
   config at publish time: `RabbitMqSmsPublisher` has no database access. With RabbitMQ
   configured and no SMS template configured, an OTP send returns success and the message later
-  fails in the consumer (retried/DLQ'd) instead of Java `SmsMsgEventPublish` throwing
+  fails in the consumer (retried/DLQ'd) instead of legacy `SmsMsgEventPublish` throwing
   `error.core.sms.template_not_configured` synchronously. Generic `publish` also inherits the
   BTreeMap-sorted parameter order; the verify-code path and the mgt test event are
-  insertion-ordered like Java.
+  insertion-ordered like legacy.
 - The reqwest senders cover the request/signing/response shapes exercised by the tests, and
   now match these SDK edge cases: Tencent responses without a `SendStatusSet` entry
-  return no `SmsResponse` (the Java provider's unchecked AIOOBE/NPE escapes, no send
+  return no `SmsResponse` (the legacy provider's unchecked AIOOBE/NPE escapes, no send
   record is saved); Qiniu non-2xx responses are failures even when the body has a
   `message_id` (QiniuException caught → `"failure"`); Qiniu sends the
   `QiniuJava/7.19.0` user agent with 10 s connect / 30 s read timeouts and Tencent uses the
   SDK's 60 s connect timeout. Still approximated: no SDK retry logic, no `okhttp/4.x`
-  user-agent string on Tencent, no JDK-specific TLS/connection-pool tuning, and protocol
+  user-agent string on Tencent, no generator runtime-specific TLS/connection-pool tuning, and protocol
   parse failures map to failure responses rather than unchecked parse exceptions;
-  `SmsConfig.language` is parsed but the Java SMS path does not use it for template
-  selection. No external provider was called; there is no recorded Java-vs-Rust HTTP replay
+  `SmsConfig.language` is parsed but the legacy SMS path does not use it for template
+  selection. No external provider was called; there is no recorded legacy-vs-Rust HTTP replay
   for outbound SMS.
 - The open-api app still has no RabbitMQ consumer wiring; `RabbitMqSmsPublisher` errors from
   a configured-but-unreachable broker are surfaced by the OTP flow like before.

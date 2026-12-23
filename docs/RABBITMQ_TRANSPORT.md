@@ -9,12 +9,12 @@
   confirms with bounded connect/publish timeouts. `convert_and_send` sends UTF-8 JSON with
   `content_type = application/json` and persistent delivery; `send` maps content type, encoding,
   delivery mode and JSON-compatible headers onto AMQP properties.
-- `brainid-rabbitmq::config::RabbitMqConfig` reads the standard Spring settings
+- `brainid-rabbitmq::config::RabbitMqConfig` reads the standard legacy settings
   `BRAINID_RABBITMQ_HOST`, `BRAINID_RABBITMQ_PORT`, `BRAINID_RABBITMQ_USERNAME`,
   `BRAINID_RABBITMQ_PASSWORD`, `BRAINID_RABBITMQ_VIRTUALHOST`. When any of them is non-empty the
   defaults for the missing values are `localhost`, `5672`, `brainid`, `brainid`, `/`. When none is
   set the factory returns `None`.
-- `brainid-core::message::rabbitmq` defines the Java-shaped `MailMsgEvent`
+- `brainid-core::message::rabbitmq` defines the legacy-shaped `MailMsgEvent`
   (`type`, `receiver`, `parameter`, `language`) and `SmsMsgEvent` (`type`, `parameter`) payloads and
   implements `MailPublisher`/`SmsPublisher` on `RabbitMqMailPublisher`/`RabbitMqSmsPublisher`.
   Mail messages go to exchange `brainid.events` with routing key `brainid.mail.send`; SMS messages
@@ -26,18 +26,18 @@
 
 ## Consumers (round 13)
 
-- `crates/brainid-rabbitmq/src/consumer.rs` declares the Java `RabbitMqTopologyConfiguration`
+- `crates/brainid-rabbitmq/src/consumer.rs` declares the legacy `RabbitMqTopologyConfiguration`
   topology and starts lapin consumers on five queue families: the server-named, exclusive,
   auto-delete `configRefreshQueue` bound to `brainid.events` with `brainid.config.refresh`,
-  the server-named `sessionRevokedQueue` (with the Java dead-letter arguments) bound with
+  the server-named `sessionRevokedQueue` (with the legacy dead-letter arguments) bound with
   `brainid.session.revoked`, the durable `brainid.mail.send` and `brainid.sms.send` queues, and the
   durable dead-letter queues `brainid.mail.send.dlq`, `brainid.sms.send.dlq`,
   `brainid.session.revoked.dlq`. Retry queues, dead-letter exchange `brainid.events.dlx` and all
-  Java queue arguments (TTL, single-active-consumer, dead-letter routing keys) are declared with the
-  same AMQP types as Spring AMQP.
+  legacy queue arguments (TTL, single-active-consumer, dead-letter routing keys) are declared with the
+  same AMQP types as legacy AMQP.
 - Consumers use prefetch 1 and manual acknowledgements. A listener failure rejects the delivery
-  without requeue (matching `spring.rabbitmq.listener.simple.default-requeue-rejected=false`), so
-  failed messages dead-letter to the Java DLQ. Dead-letter consumers republish to the matching retry
+  without requeue (matching `legacy.rabbitmq.listener.simple.default-requeue-rejected=false`), so
+  failed messages dead-letter to the legacy DLQ. Dead-letter consumers republish to the matching retry
   queue through `DeadLetterRetryPublisher` (header `brainid-retry-count`, max 3) and ack; a publish
   failure nacks with requeue. A connection or channel failure is logged and the session reconnects
   after 5 seconds, re-declaring the anonymous queues.
@@ -50,7 +50,7 @@
   registered `SmsMessageDelivery` (round 15: Aliyun/Tencent/Qiniu HTTP provider delivery and
   send records, see `docs/SMS_DELIVERY.md`).
 - `brainid-rabbitmq` itself also contains the `ConfigRefreshRegistry` implementation: named
-  callbacks registered for the Java `ConfigBeanNameConstants` names and `__REFRESH_ALL__`; a
+  callbacks registered for the legacy `ConfigBeanNameConstants` names and `__REFRESH_ALL__`; a
   refresh-all invokes each registered cache callback once. In `brainid-auth` the callback reloads
   all `brainid_setting` rows into the shared `SnapshotSettings` used by `CoreOtpPort` (the only
   long-lived settings snapshot; UC/MGT read settings per request). `brainid-uc` and `brainid-mgt`
@@ -64,7 +64,7 @@
   are also sent). Publish failures are logged with `log.auth.oidc.session_revoked_publish_failed`
   and do not block the logout/termination.
 - Publish call sites: auth `POST /apis/brainid.tolim.cn/v1/logout` (when RabbitMQ is configured it
-  also runs the Java `SessionLogoutListener` back-channel dispatch), OIDC `/connect/logout`
+  also runs the legacy `SessionLogoutListener` back-channel dispatch), OIDC `/connect/logout`
   (internal and app-scoped, after session removal and back-channel dispatch), auth
   `PgSessionRevocation::revoke_and_expire_sessions` for every expired session (the retained current
   session on reset is not notified), mgt `terminate_auth_and_mgt_sessions` and the mgt
@@ -77,7 +77,7 @@
   registry entries and their `sid:`/`subject:` index members, then deletes the local sessions
   (session hash, `sessions:expires:` key and principal-index member). Redis errors propagate to the
   listener and reject the message without requeue so the DLQ retry path applies. Auth has no OIDC
-  client session registry bean (as in Java), so the auth listener parses and ignores the message.
+  client session registry bean (as in legacy), so the auth listener parses and ignores the message.
 
 ## Configuration gating
 
@@ -104,7 +104,7 @@ BRAINID_RABBITMQ_HOST=localhost BRAINID_RABBITMQ_PORT=5672 \
 The round-13 consumer smoke (`examples/consumer_smoke.rs`) starts the real consumer runtime, waits
 for its anonymous config-refresh/session-revoked queues, publishes both message types through the
 events exchange and asserts the handler receives them; it also exercises the topology declaration
-against the Java-created queues:
+against the legacy-created queues:
 
 ```sh
 BRAINID_RABBITMQ_HOST=localhost BRAINID_RABBITMQ_PORT=5672 \
@@ -141,11 +141,11 @@ rabbitmq + redis session revocation smoke ok: sid=round13-smoke-sid-8670
   with `security.aes_secret`), renders the default or stored `brainid_mail_template` subject and
   content with the event parameters, sends HTML mail over SMTP via lettre (host/port/username/
   password, `ssl` implicit TLS, From address = SMTP username with the rendered sender as personal
-  name), applies Java 4xx retry/backoff settings, then records a `brainid_mail_send_record` row
+  name), applies legacy 4xx retry/backoff settings, then records a `brainid_mail_send_record` row
   (success or failure) and pauses `sendIntervalMillis`. Consumer failures propagate to the
   existing dead-letter/retry topology.
 - The MGT `setting/message/mail_provider/test` endpoint now returns `error.core.mail.not_configured`
-  without a stored provider, and otherwise publishes the Java test event (random `verify_code` for
+  without a stored provider, and otherwise publishes the legacy test event (random `verify_code` for
   the password mail types, `(TEST)`, `expire_days=3`, `verify_link`) through RabbitMQ or, when no
   broker is configured, sends it directly via the SMTP delivery path.
 - Tests use an in-process `tokio::net::TcpListener` SMTP sink to assert envelope, headers, HTML
@@ -158,10 +158,10 @@ rabbitmq + redis session revocation smoke ok: sid=round13-smoke-sid-8670
   (the publisher language is fixed to `zh`). SMS delivery is wired in round 15
   (`docs/SMS_DELIVERY.md`), but SMS template lookup/enrichment remains absent from
   `RabbitMqSmsPublisher` and is resolved by the consumer instead. Mail consumer delivery reads
-  custom templates from the database instead of the Java Redis cache and renders `${}`
+  custom templates from the database instead of the legacy Redis cache and renders `${}`
   template variables rather than full FreeMarker syntax (see `docs/MAIL_DELIVERY.md`).
 - UC message gateway publishers remain log-only (round 12 scope); open-api consumers are not wired.
 - Only plain `amqp://` URIs are built (no `BRAINID_RABBITMQ_SSL_*` TLS settings).
-- Spring Session's Redis expiry-keyspace notifications are not reproduced, so sessions that expire
+- legacy Session's Redis expiry-keyspace notifications are not reproduced, so sessions that expire
   purely by Redis TTL do not publish a session-revoked message (explicit logout/reset/termination
   paths do). Unknown ConfigRefresh bean names are ignored after decoding.

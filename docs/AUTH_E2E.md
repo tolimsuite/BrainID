@@ -16,7 +16,7 @@ outcome):
      base64(iv[12] || ciphertext || tag[16])) and
      `POST /apis/brainid.tolim.cn/v1/login` as `application/x-www-form-urlencoded` with
      `username`, `password`, `remember-me=false` and the `brainid-csrf` header (the SPA contract;
-     Java reads the remember-me parameter as `remember-me`, not `rememberMe`);
+     legacy reads the remember-me parameter as `remember-me`, not `rememberMe`);
    - expect 200 with the filter-style envelope `status:"200", success:true, result:null`, a rotated
      session id cookie, cleared+reissued CSRF cookie, Last-Login-Identity cookie;
    - `GET /apis/brainid.tolim.cn/v1/session/current_status` with the new session cookie →
@@ -80,15 +80,15 @@ BRAINID_SERVER_AUTHPUBLICBASEURL=http://localhost:1991 target/debug/brainid-auth
 node scripts/e2e-auth-login.mjs http://localhost:1991
 ```
 
-## Historical Java-vs-Rust comparison (2026-12-22, before Java removal)
+## Historical legacy-vs-Rust comparison (2026-12-22, before legacy removal)
 
-The Java-vs-Rust comparison mode was removed together with the Java implementation. The
+The legacy-vs-Rust comparison mode was removed together with the legacy implementation. The
 single-server Rust check above still runs the same scenarios and assertions; the capture below
 is kept as historical parity evidence.
 
 `node scripts/e2e-auth-login.mjs http://localhost:1990 http://localhost:1991`:
 
-- `match: true`, `diffs: []` — 10 compared steps, Java 20/20 checks and Rust 20/20 checks passed.
+- `match: true`, `diffs: []` — 10 compared steps, legacy 20/20 checks and Rust 20/20 checks passed.
 - `observations`: `loginOutcome: "authenticated"` on both sides; `skipped: []`.
 - Shared outcomes:
   - `public_secret`: 200, `result.secret` present, sets CSRF + Visit-Id + session cookies.
@@ -106,9 +106,9 @@ is kept as historical parity evidence.
 
 - Filter-written login chain JSON replies (login success/failure, MFA-required, policy denied,
   require-bind, OTP/bind helpers, logout) now serialize `result:null` and
-  `application/json;charset=UTF-8` like Java's `HttpResponseUtils.flushResponseJson`.
+  `application/json;charset=UTF-8` like legacy's `HttpResponseUtils.flushResponseJson`.
 - Successful interactive login now rotates the Redis session id (old id invalidated, new session
-  cookie) and clears+reissues the CSRF cookie, like Spring Security's session-fixation and
+  cookie) and clears+reissues the CSRF cookie, like legacy Security's session-fixation and
   CSRF authentication strategies.
 - Added `POST /apis/brainid.tolim.cn/v1/logout`: invalidates the Redis session, clears the
   Remember-Me and CSRF cookies, and issues a fresh anonymous session cookie for an authenticated
@@ -118,9 +118,9 @@ is kept as historical parity evidence.
 
 Residual header-level differences observed in the historical comparison (not asserted by the
 Rust-only check): the shared
-middleware sets `Cache-Control: no-cache, no-store, max-age=0, must-revalidate` where Java's
+middleware sets `Cache-Control: no-cache, no-store, max-age=0, must-revalidate` where legacy's
 `flushResponseJson` writes `Cache-Control: no-cache`; the Remember-Me clear cookie carries
-`Max-Age=0; HttpOnly; SameSite=Lax` in Rust vs `Expires` only in Java; Last-Login-Identity has
+`Max-Age=0; HttpOnly; SameSite=Lax` in Rust vs `Expires` only in legacy; Last-Login-Identity has
 `Max-Age` but no `Expires` in Rust. CSRF tokens are rotated/cleared but CSRF enforcement itself is
 still not wired; the script sends the same
-`brainid-csrf` header as the SPA so Java accepts the login and logout POSTs.
+`brainid-csrf` header as the SPA so legacy accepts the login and logout POSTs.

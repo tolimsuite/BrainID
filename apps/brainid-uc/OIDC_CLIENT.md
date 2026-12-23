@@ -1,6 +1,6 @@
 # brainid-uc OIDC client login/logout
 
-The UC is an OIDC confidential client of `brainid-auth` (registration / client id `uc`). The Java
+The UC is an OIDC confidential client of `brainid-auth` (registration / client id `uc`). The legacy
 `UcOidcClientConfiguration`, `UcOidcLoginSuccessHandler`, `UcOidcLoginFailureHandler`,
 `UcSecurityConfiguration`, `OidcLogoutSuccessHandler` and `RedisOidcSessionRegistry` are the
 behavioral reference.
@@ -30,37 +30,37 @@ behavioral reference.
 
 ## Behavior
 
-- Authorization request: 32-byte URL-safe state (Spring padded), 32-byte unpadded nonce, PKCE
-  S256 verifier/challenge. The request is stored in the session under Spring Security's
+- Authorization request: 32-byte URL-safe state (legacy padded), 32-byte unpadded nonce, PKCE
+  S256 verifier/challenge. The request is stored in the session under legacy Security's
   `HttpSessionOAuth2AuthorizationRequestRepository.AUTHORIZATION_REQUEST` attribute using the
-  Java `OAuth2AuthorizationRequest` JSON shape (`@class`, `attributes.registrationId`/raw
+  legacy `OAuth2AuthorizationRequest` JSON shape (`type marker`, `attributes.registrationId`/raw
   `nonce`/`code_verifier`, `additionalParameters` with the SHA-256 nonce hash, PKCE challenge
   and method, `scopes` type wrapper, `authorizationRequestUri`); the callback also accepts the
-  legacy flat Rust schema. The redirect Location matches Spring's parameter order/encoding and
-  sends `nonce` as the base64url SHA-256 hash of the raw nonce, as Spring Security's OIDC
+  legacy flat Rust schema. The redirect Location matches legacy's parameter order/encoding and
+  sends `nonce` as the base64url SHA-256 hash of the raw nonce, as legacy Security's OIDC
   customizer does.
 - Callback: constant-time state check, OAuth error propagation to the failure boundary, code
   exchange with `client_secret_basic` (RFC 6749 form-encoded credentials) and PKCE verifier,
   RS256 ID-token signature verification against `{auth}/oauth2/jwks` (cached for five minutes per
-  JWKS URI; a cache hit is reused even when the signing key is unknown, matching Spring
+  JWKS URI; a cache hit is reused even when the signing key is unknown, matching legacy
   Security 7.2.1's `NimbusJwtDecoder`, which configures Nimbus `.refreshAheadCache(false)` and
   `.rateLimited(false)` and refreshes only when the 5-minute TTL expires), `iss`/`aud`/`azp`/
   `exp`/`iat`/`nbf`/`nonce` validation (nonce claim equals the SHA-256 hash of the stored raw
   nonce), then subject lookup in `brainid_user`.
-- Failure responses follow Java's `sendError` dispatch: login failures answer 401 with the
-  Spring Boot error JSON (`timestamp`, `status`, `error`, `path`; UTC timestamp, no message field)
-  or the whitelabel HTML page for HTML requests. Spring Boot 4 ignores the legacy
-  `server.error.*` include properties (observed live against Java UC), so UC error dispatch
-  bodies carry no message or exception fields. Internal OIDC callback failures use the same Java
+- Failure responses follow legacy's `sendError` dispatch: login failures answer 401 with the
+  legacy Boot error JSON (`timestamp`, `status`, `error`, `path`; UTC timestamp, no message field)
+  or the whitelabel HTML page for HTML requests. legacy Boot 4 ignores the legacy
+  `server.error.*` include properties (observed live against legacy UC), so UC error dispatch
+  bodies carry no message or exception fields. Internal OIDC callback failures use the same legacy
   error dispatch: token endpoint transport/response failures and JWKS fetch failures become 401
-  login failures like Spring's OAuth2 authentication provider, while user-directory/store
+  login failures like legacy's OAuth2 authentication provider, while user-directory/store
   (DB/Redis) failures return the 500 error dispatch instead of the app `ApiError` envelope.
   Back-channel logout validation failures answer 400 with the OAuth2 error JSON (`error`,
   `error_description`, `error_uri`). The `LOGIN_UC` and `LOGOUT_UC_UC` audit events are published
   through the shared audit runtime.
-- Login success rotates the session id, clears+reissues the CSRF cookie (like Spring Security's
+- Login success rotates the session id, clears+reissues the CSRF cookie (like legacy Security's
   `CsrfAuthenticationStrategy`), drops the pre-login session and OIDC registry entry,
-  writes a Spring-Session-compatible hash in `brainid:session:sessions:{id}` with
+  writes a legacy-Session-compatible hash in `brainid:session:sessions:{id}` with
   `creationTime`/`lastAccessedTime`/`maxInactiveInterval`/`sessionAttr:BRAINID_SECURITY_CONTEXT`
   (`UsernamePasswordAuthenticationToken`, `UserDetails`, OIDC `WebAuthenticationDetails`) and
   `sessionAttr:brainid_oidc_id_token`, adds the principal-name session index, resumes
@@ -74,7 +74,7 @@ behavioral reference.
 - RP-initiated logout: reads the stored id token, removes the UC session, principal index and
   OIDC registry entry, builds `{auth}/connect/logout` with `id_token_hint`, `client_id=uc` and
   `post_logout_redirect_uri={uc}/`; HTML requests get a 302 and others the `ApiRestResult` with
-  `result.logoutUrl` (omitted when no id token). Like Java (Spring Security logout + Spring Session
+  `result.logoutUrl` (omitted when no id token). Like legacy (legacy Security logout + legacy Session
   cookie serializer), the response clears the CSRF cookie, creates a fresh anonymous UC session
   in `brainid:session` and rotates only the `uc` slot in the shared cookie envelope, keeping the
   `auth` slot for the following `/connect/logout` request. An unauthenticated 401 with an existing
@@ -85,7 +85,7 @@ behavioral reference.
   registry entries by `sid` then `subject`, checks issuer/audience/sid/subject and deletes the
   corresponding UC sessions and registry entries. Invalid tokens return 400.
 - OAuth filter-chain responses (`/oauth2/**`, `/login/oauth2/**`, `/logout/connect/back-channel/**`)
-  use the Java OAuth chain header profile: no CSP/referrer/permissions policy or Vary, and
+  use the legacy OAuth chain header profile: no CSP/referrer/permissions policy or Vary, and
   `X-XSS-Protection: 0`.
 
 ## Tests
@@ -100,42 +100,42 @@ subject plus invalid token, ID-token and logout-token claim/signature validation
 ## Gaps
 
 - POST `/apis/brainid.tolim.cn/v1/logout` stays behind the shared CSRF middleware: missing or
-  wrong `brainid-csrf` tokens are rejected with Java's 403 shape (the UC OIDC client logout
+  wrong `brainid-csrf` tokens are rejected with legacy's 403 shape (the UC OIDC client logout
   tests now send a matching token; the back-channel logout path is outside `/apis/**`, like the
-  Java OIDC client chain where the back-channel filter runs before CSRF).
+  legacy OIDC client chain where the back-channel filter runs before CSRF).
 - The client secret is validated at startup (`main` panics with
   `error.auth.client.secret_missing` when `BRAINID_AUTH_UC_CLIENT_SECRET` is blank).
   Failure bodies are framework-shaped; live probes and unit tests cover the error dispatch
   for token transport, JWKS failure (401) and database failure (500), JSON and whitelabel HTML.
 - Back-channel logout validation failures return the OAuth2 error JSON
   (`error: invalid_request`, `error_description`, `error_uri` = the back-channel validation URL);
-  a missing `logout_token` returns only `{"error":"invalid_request"}` like Spring's
+  a missing `logout_token` returns only `{"error":"invalid_request"}` like legacy's
   `OAuth2AuthenticationException`. The `error_description` wording comes from the ported JWT
   validator, not Nimbus's exact message.
-- The authorization request is written in the Spring Security Java shape and both shapes parse.
-  The raw nonce in `attributes.nonce` is 32 bytes (Spring Security's secure generator is longer);
+- The authorization request is written in the legacy Security legacy shape and both shapes parse.
+  The raw nonce in `attributes.nonce` is 32 bytes (legacy Security's secure generator is longer);
   the SHA-256 nonce-hash semantics match. State/nonce/challenge details are only asserted by Rust
   tests — the recorded `uc-public-07-authorization-redirect` case only compares the Location
   shape.
-- JWKS caching mirrors Spring Security 7.2.1 `NimbusJwtDecoder.JwkSetUriJwtDecoderBuilder.jwkSource()`:
+- JWKS caching mirrors legacy Security 7.2.1 `NimbusJwtDecoder.JwkSetUriJwtDecoderBuilder.jwkSource()`:
   a five-minute TTL per JWKS URI, single-flight fetch under a mutex, a refetch after the TTL
   expires, no forced refresh for an unknown key/signature inside the TTL, and no Nimbus rate
-  limiting/refresh-ahead because Spring explicitly calls `.refreshAheadCache(false)` and
+  limiting/refresh-ahead because legacy explicitly calls `.refreshAheadCache(false)` and
   `.rateLimited(false)`. Unit tests cover the TTL refetch and the no-refetch-on-unknown-key case.
 - GeoLocation uses the bundled ip2region database; `WebAuthenticationDetails` now includes a
-  Java-shaped `userAgent` object and provider. The user-agent object reuses the shared
-  `brainid_audit::user_agent::parse` port of browscap-java 1.5.1 (bundled browscap-6001008
+  legacy-shaped `userAgent` object and provider. The user-agent object reuses the shared
+  `brainid_audit::user_agent::parse` port of browscap-legacy 1.5.1 (bundled browscap-6001008
   ruleset), so browser/browserType/browserMajorVersion/deviceType/platform/platformVersion
-  match Java's `UserAgentUtils` for real browsers; `renderingEngineMaker` stays null as observed
-  in Java. `LOGIN_UC` and `LOGOUT_UC_UC` audit events are published through the shared audit
+  match legacy's `UserAgentUtils` for real browsers; `renderingEngineMaker` stays null as observed
+  in legacy. `LOGIN_UC` and `LOGOUT_UC_UC` audit events are published through the shared audit
   runtime (DB + ES).
 - Saved redirects are populated by the protocol unauthorized boundary and consumed by the
-  OIDC callback (Java `SavedRedirect` JSON round-trips; unit tests cover GET/POST resume).
-  `scripts/e2e-saved-redirect.mjs` drives Java and Rust through anonymous GET and POST
+  OIDC callback (legacy `SavedRedirect` JSON round-trips; unit tests cover GET/POST resume).
+  `scripts/e2e-saved-redirect.mjs` drives legacy and Rust through anonymous GET and POST
   protocol requests, the saved-redirect JSON in Redis, OIDC login, GET redirect resume and the
   POST auto-submit form resume; last result `match: true`, 13 compared steps and 13/13 checks on
   both sides. See `docs/SAVED_REDIRECT_E2E.md`.
-- Password verification (`src/password.rs`) now matches Spring Security's delegating encoder for
+- Password verification (`src/password.rs`) now matches legacy Security's delegating encoder for
   legacy `{bcrypt}` and `{pbkdf2}` hashes through the shared `brainid_support::security::password`
   facade; Argon2id remains the encoder for new passwords.
 - Scheduled maintenance: the four core user task beans exist only in brainid-auth and run
