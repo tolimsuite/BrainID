@@ -156,18 +156,17 @@ credential that ever appeared in an earlier public revision. See
 
 Requirements: Rust 1.95 (edition 2024), Node.js 24, Bun 1.5.0, and reachable PostgreSQL and Redis.
 RabbitMQ and Elasticsearch are needed for mail/SMS delivery, session revocation, and audit queries.
-For example, start the middleware with Docker:
+Start a loopback-only development middleware stack (PostgreSQL, Redis, RabbitMQ, and
+Elasticsearch) with [deploy/docker-compose.local.yml](deploy/docker-compose.local.yml):
 
 ```bash
-docker run -d --name brainid-pgsql -e POSTGRES_DB=brainid -e POSTGRES_USER=brainid \
-  -e POSTGRES_PASSWORD=brainid -p 5432:5432 postgres:17-alpine
-docker run -d --name brainid-redis -p 6379:6379 redis:7-alpine
-docker run -d --name brainid-rabbitmq -e RABBITMQ_DEFAULT_USER=brainid \
-  -e RABBITMQ_DEFAULT_PASS=brainid -p 5672:5672 rabbitmq:3.13-alpine
-docker run -d --name brainid-es -e discovery.type=single-node -e xpack.security.enabled=false \
-  -e ES_JAVA_OPTS=-Xms512m -Xmx512m -p 9200:9200 \
-  docker.elastic.co/elasticsearch/elasticsearch:9.5.6
+docker compose -f deploy/docker-compose.local.yml up -d
 ```
+
+It binds the middleware to `127.0.0.1` and uses the credentials expected by the exports below.
+Stop it with `docker compose -f deploy/docker-compose.local.yml down` (add `-v` to also remove
+its data volumes). Production deployments use an external PostgreSQL, Redis, RabbitMQ, and
+Elasticsearch instead; see [docs/DEPLOYMENT.md](docs/DEPLOYMENT.md).
 
 ```bash
 export BRAINID_DATASOURCE_URL=jdbc:postgresql://localhost:5432/brainid
