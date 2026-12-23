@@ -15,9 +15,9 @@ jobs:
     name: Rust build and tests
     runs-on: ubuntu-latest
     env:
-      SPRING_DATASOURCE_URL: jdbc:postgresql://localhost:5432/brainid
-      SPRING_DATASOURCE_USERNAME: brainid
-      SPRING_DATASOURCE_PASSWORD: brainid-e2e
+      BRAINID_DATASOURCE_URL: jdbc:postgresql://localhost:5432/brainid
+      BRAINID_DATASOURCE_USERNAME: brainid
+      BRAINID_DATASOURCE_PASSWORD: brainid-e2e
       BRAINID_BOOTSTRAP_ADMIN_PASSWORD: brainid.cn
     services:
       postgres:
@@ -76,8 +76,6 @@ jobs:
         uses: actions/setup-node@v7
         with:
           node-version: '24'
-      - name: Install rust-anything
-        run: npm install --global rust-anything@6.3.0
       - name: Check formatting
         run: cargo fmt --all --check
       - name: Lint with Clippy
@@ -88,12 +86,8 @@ jobs:
         run: command -v psql || (sudo apt-get update && sudo apt-get install -y postgresql-client)
       - name: Bootstrap the database
         run: bash rust/scripts/bootstrap-db.sh
-      - name: Resolve middleware container names
-        run: |
-          echo "BRAINID_MGT_PG_CONTAINER=$(docker inspect --format '{{.Name}}' '${{ job.services.postgres.id }}' | sed 's#^/##')" >> "$GITHUB_ENV"
-          echo "BRAINID_MGT_REDIS_CONTAINER=$(docker inspect --format '{{.Name}}' '${{ job.services.redis.id }}' | sed 's#^/##')" >> "$GITHUB_ENV"
-      - name: Replay the recorded HTTP cases
-        run: bash rust/scripts/verify-replays.sh
+      - name: Run the auth HTTP contract test
+        run: BRAINID_HTTP_SMOKE=1 cargo test -p brainid-auth --test http_contract
 
   web:
     name: Web typecheck and unit tests
@@ -164,15 +158,15 @@ jobs:
     name: End-to-end smoke tests
     runs-on: ubuntu-latest
     env:
-      SPRING_DATASOURCE_URL: jdbc:postgresql://localhost:5432/brainid
-      SPRING_DATASOURCE_USERNAME: brainid
-      SPRING_DATASOURCE_PASSWORD: brainid-e2e
-      SPRING_DATA_REDIS_HOST: localhost
-      SPRING_DATA_REDIS_PORT: '6379'
-      SPRING_RABBITMQ_HOST: localhost
-      SPRING_RABBITMQ_PORT: '5672'
-      SPRING_RABBITMQ_USERNAME: brainid
-      SPRING_RABBITMQ_PASSWORD: brainid-e2e
+      BRAINID_DATASOURCE_URL: jdbc:postgresql://localhost:5432/brainid
+      BRAINID_DATASOURCE_USERNAME: brainid
+      BRAINID_DATASOURCE_PASSWORD: brainid-e2e
+      BRAINID_REDIS_HOST: localhost
+      BRAINID_REDIS_PORT: '6379'
+      BRAINID_RABBITMQ_HOST: localhost
+      BRAINID_RABBITMQ_PORT: '5672'
+      BRAINID_RABBITMQ_USERNAME: brainid
+      BRAINID_RABBITMQ_PASSWORD: brainid-e2e
       BRAINID_ELASTICSEARCH_URIS: http://localhost:9200
       BRAINID_AUTH_CLIENTS_UC_SECRET: e2e-uc-secret
       BRAINID_AUTH_CLIENTS_MGT_SECRET: e2e-mgt-secret
@@ -270,9 +264,9 @@ jobs:
           sbom: false
       - name: Start the Rust stack
         env:
-          SPRING_DATASOURCE_URL: jdbc:postgresql://host.docker.internal:5432/brainid
-          SPRING_DATA_REDIS_HOST: host.docker.internal
-          SPRING_RABBITMQ_HOST: host.docker.internal
+          BRAINID_DATASOURCE_URL: jdbc:postgresql://host.docker.internal:5432/brainid
+          BRAINID_REDIS_HOST: host.docker.internal
+          BRAINID_RABBITMQ_HOST: host.docker.internal
           BRAINID_ELASTICSEARCH_URIS: http://host.docker.internal:9200
           BRAINID_RUST_IMAGE: brainid-rust:e2e
         run: |
