@@ -1,0 +1,41 @@
+name: brainid-local-middleware
+services:
+  postgres:
+    image: postgres:17-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: brainid
+      POSTGRES_USER: brainid
+      POSTGRES_PASSWORD: brainid
+    ports:
+      - "127.0.0.1:5432:5432"
+    volumes:
+      - brainid-local-pg:/var/lib/postgresql/data
+  redis:
+    image: redis:7-alpine
+    restart: unless-stopped
+    ports:
+      - "127.0.0.1:6379:6379"
+  rabbitmq:
+    image: rabbitmq:3.13-management-alpine
+    restart: unless-stopped
+    environment:
+      RABBITMQ_DEFAULT_USER: brainid
+      RABBITMQ_DEFAULT_PASS: brainid
+    ports:
+      - "127.0.0.1:5672:5672"
+      - "127.0.0.1:15672:15672"
+  elasticsearch:
+    image: docker.elastic.co/elasticsearch/elasticsearch:9.5.6
+    restart: unless-stopped
+    environment:
+      discovery.type: single-node
+      xpack.security.enabled: "false"
+      ES_JAVA_OPTS: "-Xms512m -Xmx512m"
+    ports:
+      - "127.0.0.1:9200:9200"
+    volumes:
+      - brainid-local-es:/usr/share/elasticsearch/data
+volumes:
+  brainid-local-pg:
+  brainid-local-es:

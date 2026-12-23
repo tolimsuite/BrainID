@@ -144,19 +144,17 @@ PostgreSQL、Redis、RabbitMQ 与 Elasticsearch 指向 `host.docker.internal`。
 ### 从源码运行
 
 环境要求：Rust 1.95（edition 2024）、Node.js 24、Bun 1.5.0，以及可访问的 PostgreSQL 与
-Redis。邮件 / 短信投递、会话撤销与审计查询需要 RabbitMQ 与 Elasticsearch。例如用 Docker
-启动中间件：
+Redis。邮件 / 短信投递、会话撤销与审计查询需要 RabbitMQ 与 Elasticsearch。本地开发可用
+[deploy/docker-compose.local.yml](deploy/docker-compose.local.yml) 启动一套仅绑定 `127.0.0.1` 的
+中间件（PostgreSQL、Redis、RabbitMQ 与 Elasticsearch）：
 
 ```bash
-docker run -d --name brainid-pgsql -e POSTGRES_DB=brainid -e POSTGRES_USER=brainid \
-  -e POSTGRES_PASSWORD=brainid -p 5432:5432 postgres:17-alpine
-docker run -d --name brainid-redis -p 6379:6379 redis:7-alpine
-docker run -d --name brainid-rabbitmq -e RABBITMQ_DEFAULT_USER=brainid \
-  -e RABBITMQ_DEFAULT_PASS=brainid -p 5672:5672 rabbitmq:3.13-alpine
-docker run -d --name brainid-es -e discovery.type=single-node -e xpack.security.enabled=false \
-  -e ES_JAVA_OPTS=-Xms512m -Xmx512m -p 9200:9200 \
-  docker.elastic.co/elasticsearch/elasticsearch:9.5.6
+docker compose -f deploy/docker-compose.local.yml up -d
 ```
+
+其凭证与下方环境变量一致。停止：`docker compose -f deploy/docker-compose.local.yml down`
+（加 `-v` 同时删除数据卷）。生产部署请使用外部 PostgreSQL、Redis、RabbitMQ 与 Elasticsearch，
+详见 [docs/DEPLOYMENT.md](docs/DEPLOYMENT.md)。
 
 ```bash
 export BRAINID_DATASOURCE_URL=jdbc:postgresql://localhost:5432/brainid
