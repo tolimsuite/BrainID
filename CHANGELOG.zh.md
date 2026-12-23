@@ -19,7 +19,7 @@ BrainID 的重要变更记录在此。
 
 - 使用 axum 与 Tokio 将后端重写为 Rust。workspace 现包含四个服务
   （`brainid-auth`、`brainid-uc`、`brainid-mgt`、`brainid-open-api`）以及核心服务、协议托管、
-  身份源、审计、消息与同步等共享 crate；原有后端与 Gradle 构建已移除。
+  身份源、审计、消息与同步等共享 crate；原有后端与 legacy build 构建已移除。
 - 恢复原版 Liquibase changelog 管理 PostgreSQL 表结构，并以 Rust 恢复原有系统初始化器：首次
   启动时由 `brainid-mgt` 创建根组织、默认应用分组、默认设置与 `parsonbyte` 管理员；初始密码
   随机生成并写入 `/data/.brainid/secrets/initialAdminPassword`（源码运行时为 `~/.brainid/...`），
@@ -198,7 +198,7 @@ BrainID 的重要变更记录在此。
 
 ### 其他变更
 
-- 使用 Java 25、Node.js 25 及更新的 GitHub Actions、Gradle 工具链和前端/后端依赖完成构建验证。
+- 使用 生成器运行时、Node.js 25 及更新的 GitHub Actions、构建工具链和前端/后端依赖完成构建验证。
 - 镜像发布支持 linux/amd64 与 linux/arm64 多架构构建，并推送至腾讯云容器镜像服务。
 - 固定 API 路径为 v1 后重新生成 OpenAPI 合同与 TypeScript 客户端；版本号更新为 0.1.0-ga。
 - 新增账号合并、用户搜索与身份源验证状态的回归测试。
@@ -265,7 +265,7 @@ BrainID 的重要变更记录在此。
 - 长时间运行的 `@Lock` 操作会原子续租 Redis 锁，并在 Redis 短暂故障后继续重试；极短 TTL
   也会生成正的续租间隔。
 - 审计索引失败不再丢弃 PostgreSQL 主记录，被审计方法抛出异常时也会清理审计上下文。
-- 版本更新会使所有 Java 编译任务失效，避免增量编译后带版本号的 API 路由、OpenAPI 路径与生成
+- 版本更新会使所有 legacy 编译任务失效，避免增量编译后带版本号的 API 路由、OpenAPI 路径与生成
   客户端出现版本混用。
 - UC 与 MGT 会区分 401 和瞬态故障：仅 401 跳转 OIDC，5xx 与超时展示可重试的不可用页面。
   会话初始化不再触发重复 OIDC 跳转，管理端改为通过分页接口读取应用分组。
@@ -274,7 +274,7 @@ BrainID 的重要变更记录在此。
 
 ### 其他变更
 
-- CI 现会安装 Java 25，并拒绝生成的 API 客户端及 Web workspace 版本文件发生漂移。
+- CI 现会安装 生成器运行时，并拒绝生成的 API 客户端及 Web workspace 版本文件发生漂移。
   `npm run version:sync` 与 `npm run version:check` 依据 `VERSIONS` 管理这些版本元数据文件。
 - 回归测试覆盖 OIDC 授权码兑换与 refresh token 轮换、密码重置、账号归属边界、身份源回调、
   Redis 锁续租、审计脱敏与 Web 会话恢复。

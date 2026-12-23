@@ -61,7 +61,7 @@ The script requires a reachable Redis (default `localhost:6379` DB 9; override w
 - clears the fixture client's consent key
   (`brainid:token:consent:fd0f10a0-0000-4000-8000-0000000000a1:*`) before the run so it
   renders the device consent page;
-- grants the fixture application on the login session's Spring Session hash (see below).
+- grants the fixture application on the login session's legacy Session hash (see below).
 
 Other env: `BRAINID_E2E_ADMIN_USERNAME` / `BRAINID_E2E_ADMIN_PASSWORD` (defaults
 `parsonbyte` / `Brainid@2026`), `BRAINID_E2E_OIDC_DEBUG=1` (step names/statuses only).
@@ -76,7 +76,7 @@ from app access policies), so the unpatched session gets 403 on the app-scoped a
 endpoint.
 
 To exercise the positive app-scoped authorization-code and implicit flows the script reads the
-session id from the auth session cookie envelope and, for a Spring Session hash, rewrites
+session id from the auth session cookie envelope and, for a legacy Session hash, rewrites
 `sessionAttr:BRAINID_SECURITY_CONTEXT` so `authentication.principal.applications` contains the
 fixture `Application` (`id`/`code`/`name`). Rust's login session is its own JSON document whose
 `brainid.auth.authentication` attribute carries an `applications` array; the script adds the
@@ -129,32 +129,32 @@ All device checks count toward the script's `passed` result; the outcome is prin
 checkboxes, POST -> 302 `/?success`, token poll 200 with access + refresh token, scope
 `profile email`, no ID token, 1200s lifetime, JWKS signature verified.
 
-Historical note: the Java original could not complete this flow (its app-scoped
+Historical note: the legacy original could not complete this flow (its app-scoped
 `device_authorization` returned the raw `{appCode}` template and its custom
-`RedisOAuth2AuthorizationService` did not index device codes), so the earlier Java-vs-Rust
-comparison reported the device block separately. The Java comparison mode was removed with
-the Java implementation; the device checks now run against Rust as part of the pass/fail
+`RedisOAuth2AuthorizationService` did not index device codes), so the earlier legacy-vs-Rust
+comparison reported the device block separately. The legacy comparison mode was removed with
+the legacy implementation; the device checks now run against Rust as part of the pass/fail
 result.
 
-## Historical differences found while probing (before Java removal)
+## Historical differences found while probing (before legacy removal)
 
-These were observed against the Java original; they are not asserted by the Rust-only check.
+These were observed against the legacy original; they are not asserted by the Rust-only check.
 
-- Unauthenticated app-scoped authorize with a valid code request: Java's custom
+- Unauthenticated app-scoped authorize with a valid code request: legacy's custom
   `OAuth2AuthorizationEndpointFilter` reaches the provider with an anonymous principal
   before the login entry point and redirects to the callback with
   `error=invalid_request&error_description=OAuth 2.0 Parameter: principal`; Rust redirects
-  to the login page and saves the request. Unauthenticated implicit authorize: Java
+  to the login page and saves the request. Unauthenticated implicit authorize: legacy
   redirects to `${UCPUBLICBASE}/login` (via `UnauthorizedAuthenticationEntryPoint` +
   `ContextService.getUcLoginUrl()`); Rust redirects to the auth-service `/login`. These
    login-entry paths are not asserted; the script's positive authorize/implicit steps go
   through an authenticated, app-granted session as described above.
-- App-scoped device verification/token error responses in Java use `sendError` HTML or
+- App-scoped device verification/token error responses in legacy use `sendError` HTML or
   its generic error handling; Rust returns OAuth2 JSON errors. (Not reachable past the
-  first poll in Java as noted.)
-- Java's app-scoped USERINFO errors include `error_uri` (fixed in Rust for app-scoped
+  first poll in legacy as noted.)
+- legacy's app-scoped USERINFO errors include `error_uri` (fixed in Rust for app-scoped
   state); the internal `/userinfo` error remains bare `invalid_token` in both.
-- App-scoped client secrets are plaintext in `brainid_app.client_secret` because Java
+- App-scoped client secrets are plaintext in `brainid_app.client_secret` because legacy
   sets `NoOpPasswordEncoder` for the app-scoped client-auth configurer, while internal
   `uc`/`mgt` clients store Argon2 hashes. Rust now uses raw constant-time equality for
   app-scoped clients and Argon2 for internal clients.
@@ -166,7 +166,7 @@ These were observed against the Java original; they are not asserted by the Rust
   time) instead of `Argon2PasswordEncoder` (`client_secret_basic` and `_post`), keeping
   internal clients on Argon2. Regression test
   `app_scoped_client_auth_uses_noop_secret_equality_matching_java`; app-scoped route
-  tests now use a plaintext secret like Java's DB.
+  tests now use a plaintext secret like legacy's DB.
 - `apps/brainid-auth/src/oidc_app.rs`: Hibernate stores `brainid_app_oidc_config.*_time_to_live`
   as nanoseconds; convert with `Duration::nanoseconds` instead of reinterpreting the
   bigint as seconds (`hibernate_duration`, test
@@ -178,30 +178,30 @@ These were observed against the Java original; they are not asserted by the Rust
   the generator's `expires_at`; route tests assert 900s for auth-code, password-grant
   and implicit ID tokens. Internal tokens keep 1800s.
 - `apps/brainid-auth/src/oidc_http.rs`: app-scoped USERINFO `invalid_token` now adds
-  `error_uri=https://brainid.tolim.cn/docs/application/oidc/faq` like Java's
+  `error_uri=https://brainid.tolim.cn/docs/application/oidc/faq` like legacy's
   `OidcUserInfoEndpointConfigurer`, while internal USERINFO stays bare (`app_scoped`).
   Tests assert both.
 - `apps/brainid-auth/src/infra.rs`: password grant failed 500
   (`server_error`, logged `updateTime cannot be null` under `RUST_LOG=info`) because the
   auth app's `USER_COLUMNS`/`row_to_user` loaded only a minimal user row (no
   `update_time`, `email_verified`, `nick_name`, `avatar_`, `user_type`, ...), unlike
-  Java's full `UserDetails`. The query/mapper now selects and maps the full
+  legacy's full `UserDetails`. The query/mapper now selects and maps the full
   `brainid_user` columns; tests cover the column list and that
   `PasswordGrantAuthenticator` preserves the profile fields on the principal.
 
-## Historical Java-vs-Rust comparison (2026-12-22, before Java removal)
+## Historical legacy-vs-Rust comparison (2026-12-22, before legacy removal)
 
-The Java-vs-Rust comparison mode was removed together with the Java implementation. The
+The legacy-vs-Rust comparison mode was removed together with the legacy implementation. The
 single-server Rust check above still runs the same scenarios and assertions; the capture below
 is kept as historical parity evidence.
 
 `node scripts/e2e-oidc-app.mjs http://localhost:1990 http://localhost:1991`
 -> exit 0:
 
-- `match: true`, `diffs: []`, **14 compared steps**, Java **21/21** checks, Rust
+- `match: true`, `diffs: []`, **14 compared steps**, legacy **21/21** checks, Rust
   **21/21** checks.
-- `deviceFlow.match: false` (Java broken, Rust 6/6), 5 device diffs, see above.
-- Shared observations: sessionPatch `patched` (Java) /
+- `deviceFlow.match: false` (legacy broken, Rust 6/6), 5 device diffs, see above.
+- Shared observations: sessionPatch `patched` (legacy) /
   `auth-session-without-application-list` (Rust), code access/id lifetimes 1200/900,
   password access/id 1200/900, implicit access/id 1200/900, code token `kid` matches
   JWKS. `node scripts/e2e-oidc-app.mjs http://localhost:1991` -> exit 0,

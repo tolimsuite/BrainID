@@ -35,8 +35,8 @@ The script makes **13 assertions** and records **13 normalized steps**.
    with an HTML Accept header: 302 to `<uc>/login`, a new anonymous UC session cookie, no
    Visit-Id cookie (the protocol chain short-circuits before `BrainIdVisitIdFilter`).
 2. **SavedRedirect JSON** read from the UC session hash
-   (`sessionAttr:BRAINID_SECURITY_SAVED_REDIRECT`): `@class`,
-   `action` = request path, `method = GET`, exact `rawQuery`, `java.util.ArrayList` parameters
+   (`sessionAttr:BRAINID_SECURITY_SAVED_REDIRECT`): `type marker`,
+   `action` = request path, `method = GET`, exact `rawQuery`, `legacy.util.ArrayList` parameters
    with `SavedRedirect$Parameter` objects (sorted by key; Rust uses a sorted map).
 3. **OIDC login round trip** on the same jar: `/oauth2/authorization/uc` -> auth authorize ->
    `public_secret` -> AES-GCM password login -> `/login/continue` -> authorize grant -> UC
@@ -58,28 +58,28 @@ The script makes **13 assertions** and records **13 normalized steps**.
    redirect attribute (it may store an empty `sessionAttr` tombstone or omit the field; both
    read as cleared).
 
-## Historical Java-vs-Rust comparison (2026-12-23, before Java removal)
+## Historical legacy-vs-Rust comparison (2026-12-23, before legacy removal)
 
-The Java-vs-Rust comparison mode was removed together with the Java implementation. The
+The legacy-vs-Rust comparison mode was removed together with the legacy implementation. The
 single-server Rust check above still runs the same scenarios and assertions; the capture below
 is kept as historical parity evidence.
 
 `node scripts/e2e-saved-redirect.mjs http://localhost:12990 http://localhost:12989 http://localhost:12991 http://localhost:12992`
-(Java 12990/12989, Rust 12991/12992):
+(legacy 12990/12989, Rust 12991/12992):
 
-- `match: true`, `diffs: []`, **13 compared steps**; Java **13/13** checks, Rust **13/13** checks.
+- `match: true`, `diffs: []`, **13 compared steps**; legacy **13/13** checks, Rust **13/13** checks.
 - Compared steps: `anonymousProtocolGet`, `savedRedirectAfterGet`, `ucAuthorizeForGet`,
   `authLoginForGet`, `ucCallbackSavedGet`, `savedRedirectStateAfterGetCallback`, `resumedJwtSsoGet`,
   `ucCurrentStatusAfterGetResume`, `anonymousProtocolPost`, `savedRedirectAfterPost`,
   `ucCallbackSavedPost`, `savedRedirectStateAfterPostCallback`, `resumedJwtSsoPost`.
-- Single-pair Java run: `passed: true`, 13/13 checks.
+- Single-pair legacy run: `passed: true`, 13/13 checks.
 - The same run is paired with the existing `e2e-uc-oidc-client.mjs` (17 compared steps,
   `match: true`, 20/20 checks each) and `e2e-jwt-flow.mjs` (27 compared steps, `match: true`,
   32/32 checks each after adding the JWT authorization record shape check).
 
 ## Notes / remaining limits
 
-- The saved-redirect JSON parameter order is map-iteration order (the historical Java servlet
+- The saved-redirect JSON parameter order is map-iteration order (the historical legacy servlet
   parameter map differs from Rust's sorted `BTreeMap`); values and presence are equivalent and
   the E2E normalizes parameter order. The POST resume hidden-input order follows the same map
   order, so the script normalizes inputs by name.

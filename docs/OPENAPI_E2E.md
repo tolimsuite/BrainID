@@ -28,7 +28,7 @@ The seed script uses `docker exec` for `psql` (PostgreSQL) and `redis-cli` (Redi
 
 `node scripts/e2e-openapi-seed.mjs` hard-deletes the fixture rows (including rows created
 through the API, matched by the `rt_openapi_e2e_` prefix), re-inserts them and deletes the fixture's
-Redis keys. Redis token keys are JDK-serialized (binary), so the cleanup runs a Lua
+Redis keys. Redis token keys are generator runtime-serialized (binary), so the cleanup runs a Lua
 `EVAL` over `KEYS *` and removes keys or `brainid:openapi:access_token:` values containing
 the fixture marker; a `SCAN pattern` would miss the binary keys. This also removes the
 `brainidapp:basic::<clientId>` cache entry for the fixture app, so each run starts with the
@@ -109,31 +109,31 @@ checks (`2026-01-01T00:00:00`, `2026-01-02T00:00:00`).
 
 ## Redis access-token storage
 
-The token store uses the `JdkSerializationRedisSerializer` encoding: keys and values are Java
+The token store uses the `JdkSerializationRedisSerializer` encoding: keys and values are legacy
 ObjectStream bytes, not UTF-8 strings/JSON. `access_token.rs` uses the same encoding:
 
 - keys: `AC ED 00 05 74 <len> "brainid:openapi:[index:|access_token:]<value>"`;
 - index value: a serialized String with the token value;
-- token value: a serialized `cn.tolim.brainid.openapi.authorization.AccessToken` object with
-  fields `clientId`, `expiresIn` (boxed `java.lang.Integer`) and `value`, including the Java
+- token value: a serialized `brainid.brainid.openapi.authorization.AccessToken` object with
+  fields `clientId`, `expiresIn` (boxed `legacy.lang.Integer`) and `value`, including the legacy
   computed serialVersionUID and the ObjectStream handle reference for the repeated `Ljava/lang/String;`
-  descriptor. The codec handles modified UTF-8 (Java's `writeUTF` format) for keys/values.
+  descriptor. The codec handles modified UTF-8 (legacy's `writeUTF` format) for keys/values.
 - TTLs remain 7200s (`EX 7200` on both keys, `TTL` for the remaining lifetime).
 
 Unit tests in `apps/brainid-open-api/src/access_token.rs` compare the encoder byte-for-byte with
-golden bytes captured from a historical Java-issued Redis entry, decode those golden bytes,
+golden bytes captured from a historical legacy-issued Redis entry, decode those golden bytes,
 round-trip non-ASCII modified UTF-8, and reject malformed/truncated streams.
 
-Historical note: the removed Java-vs-Rust script had an `interop` block (4 checks) that let each
+Historical note: the removed legacy-vs-Rust script had an `interop` block (4 checks) that let each
 implementation issue a token and validated it with the other through the shared Redis store.
-That cross-implementation mode was removed with Java; the Rust-only script no longer has an
+That cross-implementation mode was removed with legacy; the Rust-only script no longer has an
 `interop` block. Before the historical codec fix Rust wrote plain UTF-8 keys/JSON values, so a
 client token became invalid when traffic moved between implementations.
 
-## Behavior probes (former Java-defect paths)
+## Behavior probes (former legacy-defect paths)
 
 After the flow the script resets the fixture and runs `runDefectProbes` on the routes that
-historically failed in Java. In Rust the probes must succeed; the summary contains
+historically failed in legacy. In Rust the probes must succeed; the summary contains
 `behaviorProbes: { passed, steps }` and the process exits 0 only when both the flow and the
 probes pass:
 
@@ -146,34 +146,34 @@ probes pass:
    pagination and malformed JSON answer `10001` (validation); the token endpoint accepts a JSON
    body sent with `content-type: text/plain` (`code=0`).
 
-Historical context: the Java original answered `10002` on the user-update, organization-create
+Historical context: the legacy original answered `10002` on the user-update, organization-create
 and organization enable/disable routes (an audit `Target` null-name setter, a null `path_`
 insert, and an update outside a transaction) and mapped request-validation failures to `10002`
 through its generic exception handler instead of `10001`. Rust completes the mutations and
 answers `10001` with localized validation messages, so it is deliberately **not** changed to
 reproduce those defects.
 
-Two historical non-defect Java quirks were fixed in Rust (covered by flow steps):
+Two historical non-defect legacy quirks were fixed in Rust (covered by flow steps):
 
-- `UserListResult.lastUpdatePasswordTime` is always absent in Java's list endpoint because
+- `UserListResult.lastUpdatePasswordTime` is always absent in legacy's list endpoint because
   `UserPO(UserEntity, String)` does not copy that entity field. Rust's list converter set it from
   the entity; it now emits `None` and a unit test pins this (`converters.rs`).
-- Spring's `EnumConverterFactory` invokes `UserStatus.getStatus(code)`, which returns `null` for an
+- legacy's `EnumConverterFactory` invokes `UserStatus.getStatus(code)`, which returns `null` for an
   unknown code, so `status=banana` is ignored and the full list is returned. Rust's query
   deserializer previously rejected the enum with `10001`; `UserListQueryParams.status` now
   deserializes leniently (`api_models/user.rs`, unit-tested) and `user-list-filter-unknown-status`
-  matches Java.
+  matches legacy.
 
-## Historical Java-vs-Rust comparison (2026-12-23, before Java removal)
+## Historical legacy-vs-Rust comparison (2026-12-23, before legacy removal)
 
-The Java-vs-Rust comparison mode (`match`, `diffs`, `interop`) was removed together with the
-Java implementation. The Rust-only script runs the same flow assertions plus the behavior
+The legacy-vs-Rust comparison mode (`match`, `diffs`, `interop`) was removed together with the
+legacy implementation. The Rust-only script runs the same flow assertions plus the behavior
 probes against one base URL and prints `passed`, `checks` and `behaviorProbes`; the capture
 below is kept as historical parity evidence.
 
 `node scripts/e2e-openapi-flow.mjs http://localhost:3988 http://localhost:3987` -> exit 0:
 
-- `match: true`, `diffs: []`, **116 compared normalized steps**, Java **113/113**
+- `match: true`, `diffs: []`, **116 compared normalized steps**, legacy **113/113**
   checks, Rust **113/113** checks;
 - `interop.passed: true`, 4/4 cross-implementation token checks;
 - `javaDefects.reproduced: true`, `javaDefects.rustHealthy: true`;

@@ -23,7 +23,7 @@ All notable changes to BrainID are documented here.
 - Rewrite the backend in Rust on axum and Tokio. The workspace now contains four services
   (`brainid-auth`, `brainid-uc`, `brainid-mgt`, `brainid-open-api`) and shared crates for core
   services, protocol hosting, identity sources, audit, messaging, and synchronization. The
-  previous backend and Gradle build were removed.
+  previous backend and legacy build build were removed.
 - Restore the Liquibase changelogs for PostgreSQL schema migrations and the former system
   initializers in Rust. On first start, `brainid-mgt` creates the root organization, default
   app groups, default settings, and the `parsonbyte` administrator; its initial password is
@@ -246,8 +246,7 @@ All notable changes to BrainID are documented here.
 
 ### Chores
 
-- Build and verification now use Java 25, Node.js 25, updated GitHub Actions, the Gradle
-  toolchain, and updated frontend/backend dependencies.
+- Build and verification now use the generator runtime, Node.js 25, updated GitHub Actions, the build toolchain, and updated frontend/backend dependencies.
 - Container publishing builds multi-architecture images for linux/amd64 and linux/arm64 and
   pushes them to Tencent Cloud Container Registry.
 - Regenerated the OpenAPI contract and TypeScript client for the fixed v1 API prefix and bumped
@@ -332,7 +331,7 @@ All notable changes to BrainID are documented here.
   transient Redis failures; very short TTLs now produce a positive renewal interval.
 - Audit index failures no longer discard the PostgreSQL audit record, and audit context is
   cleared even when the audited method throws.
-- Version updates now invalidate all Java compilation tasks so versioned API routes, OpenAPI
+- Version updates now invalidate all legacy compilation tasks so versioned API routes, OpenAPI
   paths, and generated clients stay aligned after an incremental build.
 - UC and MGT distinguish 401 responses from transient failures: only 401 redirects to OIDC,
   while 5xx responses and timeouts show a retryable unavailable page. Session bootstrap no longer
@@ -344,7 +343,7 @@ All notable changes to BrainID are documented here.
 
 ### Chores
 
-- CI now installs Java 25 and rejects drift in both the generated API client and version-bearing
+- CI now installs the generator runtime and rejects drift in both the generated API client and version-bearing
   workspace files. `npm run version:sync` and `npm run version:check` manage those version
   metadata files against `VERSIONS`.
 - Regression tests cover OIDC authorization-code exchange and refresh-token rotation, password

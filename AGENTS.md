@@ -11,7 +11,7 @@ These instructions apply to the entire repository.
   identifiers, and English copy.
 - The backend is a Rust Cargo workspace at the repository root: four applications under
   `apps/` (`brainid-auth`, `brainid-uc`, `brainid-mgt`, `brainid-open-api`) on axum and Tokio,
-  and shared library crates under `crates/`. The original Java implementation has been removed;
+  and shared library crates under `crates/`. The original legacy implementation has been removed;
   the Rust workspace is the only backend implementation.
 - The web frontends live in the `web/` Bun workspace (`apps/auth`, `apps/uc`, `apps/mgt`,
   shared packages, and the Playwright E2E suite).
@@ -94,7 +94,7 @@ These instructions apply to the entire repository.
   `cargo test --workspace`, then `bash scripts/bootstrap-db.sh` against PostgreSQL, then
   `BRAINID_HTTP_SMOKE=1 cargo test -p brainid-auth --test http_contract`.
   `web` runs the `bun run openapi:generate` drift
-  check (Java 25 is installed only for the openapi-generator-cli tool), `bun run version:check`,
+  check (the generator runtime is installed only for the openapi-generator-cli tool), `bun run version:check`,
   `bun run build:api-client`, `bun run typecheck`, and `bun run test`. `e2e` bootstraps the
   database, builds the Rust image, starts the compose stack, and runs the Playwright smoke suite.
   `security` runs free OSS scans (Semgrep, Trivy, gitleaks) against the whole repository. Scanner
@@ -165,7 +165,7 @@ These instructions apply to the entire repository.
   UI only; apart from the bootstrapped baseline administrator it needs no pre-populated data.
 - `@brainid/api-client` is generated from the committed OpenAPI contract with
   `openapi-generator-cli` (typescript-axios generator, version pinned in `openapitools.json`;
-  the generator CLI requires Java 25)
+  the generator CLI requires its runtime dependency)
   via `bun run openapi:generate`. The generated `src/` tree and `entry/api-client.ts` are
   committed; do not edit them by hand — adjust the scripts in `packages/api-client/scripts/` or
   the backend contract instead. The entry exports `apiBasePath`, derived from the contract

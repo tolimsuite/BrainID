@@ -2,15 +2,15 @@
 
 ## What is wired
 
-- `brainid-communal::message::mail::MailProviderConfig` mirrors the Java model
+- `brainid-communal::message::mail::MailProviderConfig` mirrors the legacy model
   (`provider`, `smtpUrl`, `port`, `safetyType`, `username`, `secret`, `language`) and its
-  Jakarta validation keys. The MGT app now reuses this type.
+  validation validation keys. The MGT app now reuses this type.
 - `brainid-core::message::mail::SmtpMailProviderSend` sends HTML mail through
   `lettre` 0.11.26 (sync SMTP transport, no connection pool, rustls TLS):
   the envelope/From address is the configured SMTP username, the personal name is the
   rendered sender (for example `System account`), the recipient is the event receiver and
-  the body is sent as `text/html`. `MailSafetyType::ssl` uses implicit TLS (Java's SSL
-  socket factory on port 465); `none` uses plain SMTP, like the Java provider.
+  the body is sent as `text/html`. `MailSafetyType::ssl` uses implicit TLS (legacy's SSL
+  socket factory on port 465); `none` uses plain SMTP, like the legacy provider.
   Credentials are always supplied when the stored config has them.
 - `RetryingMailProviderSend` mirrors `DefaultMailProviderSendImpl`: transient SMTP 4xx
   responses are retried up to `maxAttempts` (default 3) with `retryBackoffMillis * attempt`
@@ -35,12 +35,12 @@
   consumer handler is synchronous, `DatabaseMailDelivery` dispatches the async delivery onto
   the application Tokio runtime captured at construction and blocks the consumer thread until
   it completes (falling back to a dedicated current-thread runtime when no handle exists), then
-  pauses `sendIntervalMillis` (default 250 ms) like the Java listener.
-- A missing provider config at consume time behaves like Java's `MailNoneProviderSend`: the
+  pauses `sendIntervalMillis` (default 250 ms) like the legacy listener.
+- A missing provider config at consume time behaves like legacy's `MailNoneProviderSend`: the
   send is a no-op success with a null provider in the record. The MGT
   `GET /apis/brainid.tolim.cn/v1/setting/message/mail_provider/test` endpoint now validates
-  as before, then returns the Java `error.core.mail.not_configured` BrainIdException when no
-  provider is stored; otherwise it builds the Java test parameters (random 6-character
+  as before, then returns the legacy `error.core.mail.not_configured` BrainIdException when no
+  provider is stored; otherwise it builds the legacy test parameters (random 6-character
   `verify_code` for `update_password`/`update_bind_mail`/`reset_password`, `test=(TEST)`,
   `expire_days=3`, `verify_link=<uc public base URL>`), resolves the configured language,
   publishes the event to RabbitMQ when configured, and otherwise sends it directly through
@@ -51,7 +51,7 @@
 - The mail provider is managed by the existing MGT `mail_provider/save|config|disable` routes;
   its secret is encrypted with `security.aes_secret` and stored in
   `message.setting.email_provider`.
-- `MailSendProperties::from_env` accepts Spring-relaxed environment names
+- `MailSendProperties::from_env` accepts legacy-relaxed environment names
   `BRAINID_MESSAGE_MAIL_SENDINTERVALMILLIS` / `..._SEND_INTERVAL_MILLIS` (default 250),
   `BRAINID_MESSAGE_MAIL_MAXATTEMPTS` / `..._MAX_ATTEMPTS` (default 3) and
   `BRAINID_MESSAGE_MAIL_RETRYBACKOFFMILLIS` / `..._RETRY_BACKOFF_MILLIS` (default 1000).
@@ -67,7 +67,7 @@
   parameters, send-record success/provider fields, retry after a 451 response, no retry on a
   550 response, retry exhaustion after `maxAttempts`, and the missing-config no-op record.
 - Pure tests cover default English/Chinese template rendering, custom template override with
-  HTML unescape, the `(TEST)` subject suffix, missing-parameter failure, the Java test
+  HTML unescape, the `(TEST)` subject suffix, missing-parameter failure, the legacy test
   parameters and common event parameters. `brainid-communal` tests cover the config model and
   validation keys; `brainid-mgt` tests cover the test-event builder; `brainid-core` RabbitMQ
   tests cover mail dispatch/failure propagation through `RabbitMqConsumerHandler`.
@@ -75,13 +75,13 @@
 ## Remaining gaps
 
 - Custom mail templates are read from `brainid_mail_template` (source of truth) rather than the
-  Java Spring Cache Redis entry, because the Java listener's cache key/serializer pair does not
-  match the Spring Cache layout it writes.
+  legacy legacy Cache Redis entry, because the legacy listener's cache key/serializer pair does not
+  match the legacy Cache layout it writes.
 - The Rust renderer supports `${key}` variables and the `?html`/`?c`/`?string` builtins, not
   the full FreeMarker syntax (conditionals, loops, macros, other builtins).
-- Lettre always sends AUTH when credentials are configured and the server advertises it; Java
+- Lettre always sends AUTH when credentials are configured and the server advertises it; legacy
   skips AUTH when the server does not advertise the extension instead of failing.
-- SMTP is sent without a connection pool (one connection per send, matching Java's default
+- SMTP is sent without a connection pool (one connection per send, matching legacy's default
   transport-per-send behaviour).
 - `RabbitMqMailPublisher` still fixes the outgoing language to `zh` and does not check the mail
   provider config at publish time (auth OTP with RabbitMQ configured can still publish without

@@ -24,7 +24,7 @@ The script normalizes `BRAINID_DATASOURCE_URL` to a JDBC URL and runs `liquibase
 `liquibase` CLI when it is on `PATH`, otherwise the `liquibase/liquibase` Docker image. The
 changelog files keep the original `db/...` logical paths and tracking tables
 `brainid_changelog_table` / `brainid_changelog_lock_table`, so a database migrated by the former
-Java application matches its recorded changesets.
+legacy application matches its recorded changesets.
 
 Liquibase needs a PostgreSQL JDBC driver. The script uses `BRAINID_PG_JDBC_JAR` when set,
 otherwise it downloads `postgresql-42.7.15.jar` from Maven Central into
@@ -115,7 +115,7 @@ settings exist.
 ## Schema changes
 
 The schema source is `migrations/db/`: the master changelog plus versioned files. The initial
-`1.1.0` through `1.5.0` files were restored from the former Java module's changelogs and keep
+`1.1.0` through `1.5.0` files were restored from the former legacy module's changelogs and keep
 its `db/...` include paths. Add schema changes as a new file
 `migrations/db/<version>-changelog.xml`, include it at the end of
 `migrations/db/brainid-changelog-master.xml`, and never edit a changeset that may already have

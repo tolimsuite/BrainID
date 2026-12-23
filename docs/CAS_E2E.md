@@ -66,7 +66,7 @@ Redis counter guard variables `BRAINID_E2E_REDIS_HOST/PORT/DB/PASSWORD` (default
 The script performs 27 assertions and records 27 normalized steps:
 
 1. **Anonymous CAS login** - HTML `GET .../cas/{app}/login?service=...` is 302 to
-   `<uc>/login`; the JSON request is 401 with Java's protocol-entry-point message
+   `<uc>/login`; the JSON request is 401 with legacy's protocol-entry-point message
    `Full authentication is required to access this resource`.
 2. **Login** - the real UC OIDC client chain (`/oauth2/authorization/uc` -> auth authorize ->
    `public_secret` -> AES-GCM password login -> `/login/continue` -> authorize -> UC callback ->
@@ -101,32 +101,32 @@ parses the CAS XML into kind/user/attributes/proxies and prints the normalized J
 observations are reduced to name + set/cleared and cookie-envelope slot names; no cookie, ticket
 or session value is printed.
 
-## Historical Java-vs-Rust comparison (2026-12-22, round 13, before Java removal)
+## Historical legacy-vs-Rust comparison (2026-12-22, round 13, before legacy removal)
 
-The Java-vs-Rust comparison mode (including the cross-implementation ticket steps) was removed
-together with the Java implementation. The Rust-only check above runs the remaining 27
+The legacy-vs-Rust comparison mode (including the cross-implementation ticket steps) was removed
+together with the legacy implementation. The Rust-only check above runs the remaining 27
 scenarios and assertions; the capture below is kept as historical parity evidence.
 
 `node scripts/e2e-cas-flow.mjs http://localhost:1990 http://localhost:1989 http://localhost:1991 http://localhost:1988`:
 
-- `match: true`, `diffs: []`, **30 compared steps**, Java **30/30** checks and Rust **30/30**
+- `match: true`, `diffs: []`, **30 compared steps**, legacy **30/30** checks and Rust **30/30**
   checks; `observations` on both sides: `authenticatedUser: "parsonbyte"`, `protocol: "CAS"`.
   The live TTL steps report `bucketSeconds: 60` and `bucketSeconds: 28800` on both sides.
-- Single-pair runs: Java 27/27 checks and Rust 27/27 checks (`passed: true`).
+- Single-pair runs: legacy 27/27 checks and Rust 27/27 checks (`passed: true`).
 
 ## Round-13 verification
 
 - `cargo fmt --all --check` pass; `cargo clippy --workspace --all-targets -- -D warnings` pass.
 - `cargo test --workspace`: **1451 passed, 0 failed** on the final round-13 tree (includes the four
   new UC tests; UC 134, core 126).
-- Historical (before Java removal) `e2e-cas-flow.mjs` four-URL run: `match: true`, 30 compared
+- Historical (before legacy removal) `e2e-cas-flow.mjs` four-URL run: `match: true`, 30 compared
   steps, 30/30 checks per side.
 
 Running this script, like the other login E2Es, increments `parsonbyte`'s `auth_total` and sets
 `last_auth_ip` through the real auth login. The seed `--cleanup` removes the CAS app, config and
 Redis keys.
 
-## Historical Rust-vs-Java mismatches found and fixed
+## Historical Rust-vs-legacy mismatches found and fixed
 
 1. **CAS config durations were read as seconds instead of Hibernate nanoseconds**
    (`apps/brainid-uc/src/cas_hosting.rs`): `ticket_time_to_live` 60000000000 became 60 billion
@@ -135,39 +135,39 @@ Redis keys.
    `chrono::Duration::nanoseconds`; unit test
    `reads_cas_config_durations_as_hibernate_nanoseconds`.
 2. **Anonymous browser CAS login returned 401 JSON instead of the protocol login redirect**
-   (`cas_hosting.rs`): Java's `UnauthorizedAuthenticationEntryPoint` sends HTML requests to
+   (`cas_hosting.rs`): legacy's `UnauthorizedAuthenticationEntryPoint` sends HTML requests to
    `<uc>/login`, while Rust's `authenticate` error bypassed the protocol boundary. The handler
    now maps a 401 from `authenticate` through `protocol_unauthorized_response(&headers)`; unit
    test `unauthenticated_cas_login_uses_the_protocol_unauthorized_boundary`.
 3. **Protocol JSON 401 message differed** (`apps/brainid-uc/src/protocol_support.rs`,
-   `crates/brainid-core/src/web.rs`): Java's entry point writes
+   `crates/brainid-core/src/web.rs`): legacy's entry point writes
    `Full authentication is required to access this resource`; Rust wrote `Unauthorized`.
    `web::unauthorized_response_with_message` was added (keeping `web::unauthorized_response()`
    unchanged for the recorded business-401 profile) and the shared protocol boundary now uses
-   Java's message; `builds_expected_redirect_or_json_unauthorized_response` asserts the body.
-4. **CAS logout left the stale UC slot in the shared cookie envelope** (`cas_hosting.rs`): Java's
+   legacy's message; `builds_expected_redirect_or_json_unauthorized_response` asserts the body.
+4. **CAS logout left the stale UC slot in the shared cookie envelope** (`cas_hosting.rs`): legacy's
    `SecurityContextLogoutHandler` invalidates the session and removes the `uc` slot (leaving
    `auth`); Rust deleted the Redis hash but emitted no cookie change. The logout response now
    carries `web::SessionCookie(String::new())` when a session existed so the middleware drops
    the slot; unit test `logout_removes_the_uc_session_slot_only_when_a_session_existed`.
-5. **CAS ticket Redis keys lacked Java's cache key prefix** (`cas_hosting.rs`): Java's
+5. **CAS ticket Redis keys lacked legacy's cache key prefix** (`cas_hosting.rs`): legacy's
    `PrefixedStringRedisSerializer(cacheProperties.getRedis().getKeyPrefix())` writes
    `brainid:protocol:cas:ticket:<sha256>` / `brainid:protocol:cas:pgt:<sha256>`; Rust wrote
    unprefixed keys, so tickets were not shareable between the implementations. `RedisCasTicketStore`
    now prepends `brainid:` in every command; unit test
    `cas_ticket_store_keys_use_the_java_cache_prefix`. The cross-implementation steps and live TTL
-   reads are the end-to-end proof (Java-issued ticket validated by Rust and vice versa).
+   reads are the end-to-end proof (legacy-issued ticket validated by Rust and vice versa).
 
 ## Known gaps / notes
 
 - CAS has no signed service ticket: the server issues opaque random tokens stored in Redis (see
   Fixture). A signed-token end-to-end check fits the JWT/SAML hosts, not this CAS script.
-- The historical Java HTML unauthorized entry point also stored the original request in an
-  anonymous Spring Session (`BRAINID_SECURITY_SAVED_REDIRECT`). Rust's protocol boundary still
+- The historical legacy HTML unauthorized entry point also stored the original request in an
+  anonymous legacy Session (`BRAINID_SECURITY_SAVED_REDIRECT`). Rust's protocol boundary still
   redirects HTML requests without persisting that saved request; the script therefore does not assert the
   anonymous cookie jar of step 1 (already listed as a gap in `apps/brainid-uc/PROTOCOL_HOSTING.md`).
 - CAS login/logout `submitError(400, message)` bodies (invalid/unregistered service on `/login` or
-  `/logout`) were Spring Boot BasicError pages in Java and are the shared `ApiError` JSON envelope
+  `/logout`) were legacy Boot BasicError pages in legacy and are the shared `ApiError` JSON envelope
   in Rust, the same protocol-error-body gap noted for SAML in `PROTOCOL_HOSTING.md`. This script
   checks the validation XML failures and the
   successful redirects, not those 400 bodies.
@@ -177,7 +177,7 @@ Redis keys.
 - While writing this proof the same classes of gap were spotted in the other hosted protocols but
   are outside this CAS round's changes: `load_jwt_config` maps the nanosecond column straight to
   a seconds string, `load_saml_config` uses `Duration::seconds` on the nanosecond column, and the
-  JWT/SAML hosting Redis keys use `protocol:jwt:` / `protocol:saml:` without Java's `brainid:`
+  JWT/SAML hosting Redis keys use `protocol:jwt:` / `protocol:saml:` without legacy's `brainid:`
   prefix. They need the same treatment when their own live E2E is built.
 - The local fixture uses `127.0.0.1:18099` for both the service and the proxy callback, because
   the proxy callback policy requires the callback and service to share scheme/host/port. No HTTPS

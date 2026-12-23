@@ -24,7 +24,7 @@ The script runs 20 checks against the auth/MGT server pair and records 17 normal
 4. **Encrypted password login** — `POST /apis/brainid.tolim.cn/v1/login` returns 200, rotates the
    auth session slot and clears+reissues the CSRF cookie while keeping the MGT slot.
 5. **Saved-request resume** — `GET /apis/brainid.tolim.cn/v1/login/continue` redirects to the
-   saved authorization request (same `state`, Spring `continue` marker); the authenticated
+   saved authorization request (same `state`, legacy `continue` marker); the authenticated
    request returns 302 to `{mgt}/login/oauth2/code/mgt` with an authorization `code` and the
    original `state`.
 6. **MGT callback** — `GET /login/oauth2/code/mgt?code=...&state=...` exchanges the code at the
@@ -105,15 +105,15 @@ BRAINID_AUTH_MGT_CLIENT_SECRET=changemechangeme \
 node scripts/e2e-mgt-oidc-client.mjs http://localhost:1991 http://localhost:1897
 ```
 
-## Historical Java-vs-Rust comparison (2026-12-23, before Java removal)
+## Historical legacy-vs-Rust comparison (2026-12-23, before legacy removal)
 
-The Java-vs-Rust comparison mode was removed together with the Java implementation. The
+The legacy-vs-Rust comparison mode was removed together with the legacy implementation. The
 single-server Rust check above still runs the same scenarios and assertions; the capture below
 is kept as historical parity evidence.
 
 `node scripts/e2e-mgt-oidc-client.mjs http://localhost:1990 http://localhost:1898 http://localhost:1991 http://localhost:1897`:
 
-- `match: true`, `diffs: []`, **17 compared steps**, Java **20/20** checks and Rust **20/20**
+- `match: true`, `diffs: []`, **17 compared steps**, legacy **20/20** checks and Rust **20/20**
   checks.
 - `observations` on both sides: `authenticatedUser: "parsonbyte"` and
   `logoutChain: "mgt-logout -> auth-connect-logout -> mgt/"`.
@@ -130,18 +130,18 @@ is kept as historical parity evidence.
 
 One real difference was found and fixed during the run: after MGT logout, the anonymous MGT
 session left in the cookie was rotated again by the Rust `require_admin` 401 on
-`session/current_user`, while Java keeps it. `admin_guard` now distinguishes a missing session
+`session/current_user`, while legacy keeps it. `admin_guard` now distinguishes a missing session
 from an existing anonymous/non-admin session and omits the `SessionCookie` extension in the
 latter case; recorded no-session 401 cases still issue an anonymous cookie.
 
 ## Historical audit evidence (from the pre-removal comparison)
 
-The login/logout handlers publish through `auth_audit`: in the 2026-12-23 Java-vs-Rust run both
+The login/logout handlers publish through `auth_audit`: in the 2026-12-23 legacy-vs-Rust run both
 sides' rows appeared in `brainid_audit` as `brainid:event:login:mgt` / `brainid:event:logout:mgt`
 `success` with the admin actor (`actor_type=admin`, `actor_auth_type=oidc`), the MGT target
 (`parsonbyte`), `auth_type=oidc` content, and geo/user-agent details. A failed OIDC callback
 (invalid/missing authorization request) returned 401 on both sides and produced **no**
-`LOGIN_MGT` `fail` row on either side (0 before/after), matching Java's
+`LOGIN_MGT` `fail` row on either side (0 before/after), matching legacy's
 `MgtOidcLoginFailureHandler` which only logs `log.mgt.oidc.login_failed`.
 
 ## Known remaining gaps / scope
@@ -153,8 +153,8 @@ sides' rows appeared in `brainid_audit` as `brainid:event:login:mgt` / `brainid:
 - Failure paths (invalid state, token endpoint error, bad nonce, inactive/non-admin admin,
   JWKS/token transport failure) remain covered by Rust unit tests; the script asserts the positive
   login/logout chain on the Rust implementation.
-- The Java admin `authenticationTime` is a JVM-local naive date time; the Rust port uses
-  `Local::now().naive_local()`, matching the local Java stack.
+- The legacy admin `authenticationTime` is a runtime-local naive date time; the Rust port uses
+  `Local::now().naive_local()`, matching the local legacy stack.
 - The parent-domain envelope cookie (`BRAINID_SESSION_COOKIE_DOMAIN`) across subdomains is not
   exercised; the script models a same-host browser cookie jar on localhost ports.
 - This script is the scripted end-to-end evidence for the random state/nonce/PKCE client flow.

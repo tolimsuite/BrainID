@@ -12,25 +12,25 @@ audit list, user-login audit list and analysis endpoints read Elasticsearch thro
     `brainid-audit-template` index template once, writes documents to
     `brainid-audit-YYYY.MM.DD`, converts `AuditQuery` to ES bool filter/sort/aggregation JSON,
     and parses hits/totals/terms/date-histogram buckets. Timestamps are written with millisecond
-    precision, matching Spring Data's `Instant` serialization (Java's repository reader rejects
+    precision, matching legacy Data's `Instant` serialization (legacy's repository reader rejects
     microsecond-only formats).
   - `runtime.rs`: `AuditRuntime` records an `AuditEvent` to SQL (`brainid_audit`) and then to the
-    daily ES index, with the same sanitation and failure semantics as Java's `AuditEventListener`
+    daily ES index, with the same sanitation and failure semantics as legacy's `AuditEventListener`
     (canonical SQL row survives an ES failure; background publication never fails the request).
   - `request.rs` + `geo/`: request context helpers: browscap-compatible fallback user agent,
     trusted-proxy-aware `X-Forwarded-For` client IP resolution, and the same bundled ip2region
     lookup/district mapping used by the management console.
 - `apps/brainid-mgt/src/audit.rs`: an axum audit middleware with a static route table for all
-  **79** `@Audit`-annotated management endpoints. It captures the Java parameter map (including
+  **79** `@Audit`-annotated management endpoints. It captures the legacy parameter map (including
   the request DTO's absent properties as `null`, matching Jackson), response envelope as
   `result`, success/fail status, actor/auth type, targets, request/session id, user agent and
-  geo location. Targets are resolved from the same DB entities the Java services put into
+  geo location. Targets are resolved from the same DB entities the legacy services put into
   `AuditContext` (including pre-handler snapshots for deletes and post-response ids for creates).
 - `apps/brainid-open-api/src/audit.rs`: the same middleware/spec table for all **10** `@Audit`
-  Open API endpoints. The actor is the access-token client id with Java's `UserType.USER`
+  Open API endpoints. The actor is the access-token client id with legacy's `UserType.USER`
   default, matching `AuditEventPublish.buildActor(principal instanceof String)`.
 - `apps/brainid-uc/src/audit.rs`: the same middleware/spec table for all **14** `@Audit` UC
-  endpoints, reading the local Spring-Session-style principal from Redis (actor id/type/auth
+  endpoints, reading the local legacy-Session-style principal from Redis (actor id/type/auth
   type, session id) without touching the protocol flows owned by other agents.
 - `apps/brainid-mgt/src/handlers/audit.rs`, `handlers/analysis.rs`, `handlers/account.rs`:
   `/audit/list`, `/user/login_audit/list`, `analysis/overview`, `analysis/authn/quantity`,
@@ -38,7 +38,7 @@ audit list, user-login audit list and analysis endpoints read Elasticsearch thro
   Elasticsearch via `AuditQueryFactory`, `ElasticsearchAuditClient` and the ported
   `AuditDataConverter` (with a DB-backed `AuditUserRepository`).
 - `apps/brainid-mgt/src/admin_guard.rs`: `AdminIdentity` now also carries the principal user
-  type and the authentication provider type, so audit actors get Java's `auth_type`.
+  type and the authentication provider type, so audit actors get legacy's `auth_type`.
 - `apps/brainid-mgt/src/state.rs`, `apps/brainid-open-api/src/lib.rs`, `apps/brainid-uc/src/lib.rs`:
   `AppState.audit: brainid_audit::runtime::AuditRuntime` built from the existing pool and
   `BRAINID_ELASTICSEARCH_URIS` (fallback `BRAINID_ELASTICSEARCH_URIS`, default
@@ -68,12 +68,12 @@ with `POST /authn/authentication_policy/create` (which exercises target publicat
 created policy id) are normalized; the MFA param and null-filled policy DTO param are
 recorded.
 
-Historical Java-vs-Rust capture (2026-12-23, before Java removal; the comparison mode was
-removed with the Java implementation):
+Historical legacy-vs-Rust capture (2026-12-23, before legacy removal; the comparison mode was
+removed with the legacy implementation):
 
 ```
 Seeded shared mgt admin session.
-Running Java: http://localhost:3998
+Running legacy: http://localhost:3998
 Running Rust: http://localhost:3997
 {
   "match": true,
@@ -83,7 +83,7 @@ Running Rust: http://localhost:3997
 }
 ```
 
-Historical manual analysis probe against the Java and Rust servers (fixed window `2026-12-01 00:00:00` to
+Historical manual analysis probe against the legacy and Rust servers (fixed window `2026-12-01 00:00:00` to
 `2026-12-24 23:59:59`): `/analysis/overview`, `/analysis/authn/quantity` (48 buckets),
 `/analysis/authn/hot_provider` (2 buckets), `/analysis/authn/zone` (0),
 `/analysis/app/visit_rank` (4) were equal modulo `requestId`.
@@ -98,23 +98,23 @@ Historical manual analysis probe against the Java and Rust servers (fixed window
 
 Changes:
 
-- `crates/brainid-audit/src/user_agent.rs` ports browscap-java 1.5.1 (wildcards, rule
+- `crates/brainid-audit/src/user_agent.rs` ports browscap-legacy 1.5.1 (wildcards, rule
   ordering, COMMON-literal filters, `?`) over the bundled browscap-6001008 ruleset,
   projected to the six audit fields and embedded zlib-compressed
   (`resources/browscap/browscap-6001008.tsv.z`, 3.3 MB; regenerated from the jar's CSV by
-  `scripts/gen-browscap-data.py`). `parse_user_agent` now returns Java's values
+  `scripts/gen-browscap-data.py`). `parse_user_agent` now returns legacy's values
   for Chrome/Safari/Firefox/Edge/Samsung/Opera/ChromeOS/iOS/Android/IE and all-Unknown
   for a missing/empty header.
-- Failed-request audit `result` is now the Java Jackson shape of the thrown exception
+- Failed-request audit `result` is now the legacy Jackson shape of the thrown exception
   (`brain_id_exception` / `open_api_exception`) instead of the HTTP response envelope;
   `constraint_violation_exception` stores `property:message,...`. mgt attaches the
   `BrainIdException` to the response extensions so the middleware sees its code,
   status and additional information. `stackTrace` is `[]` (the E2E removes it).
-- Java `AuditContext.setContent` failure suffixes are ported for all setContent sites
+- legacy `AuditContext.setContent` failure suffixes are ported for all setContent sites
   (user group/user/app access policy/app account/app group/app/save config/idp bind/
   identity provider/identity source/administrator, plus Open API user not-exist text).
 - Failures no longer publish targets; `/app/save/config` records `UPDATE_APP`
-  (`brainid:event:app:update`) like the Java annotation; mail-template target only on
+  (`brainid:event:app:update`) like the legacy annotation; mail-template target only on
   create with the MailType display name; open-api USER_DETAIL target has a null name
   (`Target.name: Option<String>`).
 - Nested DTO null-fill (`passwordInitializeConfig`, `passwordResetConfig`) and the Open
@@ -127,11 +127,11 @@ disable, missing administrator disable, and save-config for a missing template. 
 it checks the normalized ES document (event type/status/content, exception-shaped result
 without `stackTrace`, targets, actor, UA, geo, param) and the SQL row.
 
-Historical Java-vs-Rust capture (2026-12-23, Java mgt 13001 vs Rust mgt 13002):
+Historical legacy-vs-Rust capture (2026-12-23, legacy mgt 13001 vs Rust mgt 13002):
 
 ```
 Seeded shared mgt admin session.
-Running Java: http://localhost:13001
+Running legacy: http://localhost:13001
 Running Rust: http://localhost:13002
 { "match": true, "checks": 15, "policyScenario": { "checks": 3, ... },
   "browserUserAgentChecks": 2, "failureChecks": 5, ... }

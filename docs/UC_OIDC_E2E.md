@@ -24,7 +24,7 @@ The script runs 20 checks against the auth/UC server pair and records 17 normali
    `POST /apis/brainid.tolim.cn/v1/login` (the `e2e-auth-login.mjs` form contract) returns 200,
    rotates the auth session slot and clears+reissues the CSRF cookie while keeping the UC slot.
 5. **Saved-request resume** - `GET /apis/brainid.tolim.cn/v1/login/continue` redirects to the saved
-   authorization request (same `state`, Spring `continue` marker); the authenticated request returns
+   authorization request (same `state`, legacy `continue` marker); the authenticated request returns
    302 to `{uc}/login/oauth2/code/uc` with an authorization `code` and the original `state`.
 6. **UC callback** - `GET /login/oauth2/code/uc?code=...&state=...` exchanges the code at the auth
    token endpoint with PKCE, verifies the ID token against the auth JWKS, rotates the UC session
@@ -98,15 +98,15 @@ BRAINID_AUTH_UC_CLIENT_SECRET=changemechangeme target/debug/brainid-uc
 node scripts/e2e-uc-oidc-client.mjs http://localhost:1991 http://localhost:1988
 ```
 
-## Historical Java-vs-Rust comparison (2026-12-22, before Java removal)
+## Historical legacy-vs-Rust comparison (2026-12-22, before legacy removal)
 
-The Java-vs-Rust comparison mode was removed together with the Java implementation. The
+The legacy-vs-Rust comparison mode was removed together with the legacy implementation. The
 single-server Rust check above still runs the same scenarios and assertions; the capture below
 is kept as historical parity evidence.
 
 `node scripts/e2e-uc-oidc-client.mjs http://localhost:1990 http://localhost:1989 http://localhost:1991 http://localhost:1988`:
 
-- `match: true`, `diffs: []`, **17 compared steps**, Java **20/20** checks and Rust **20/20** checks.
+- `match: true`, `diffs: []`, **17 compared steps**, legacy **20/20** checks and Rust **20/20** checks.
 - `observations` on both sides: `authenticatedUser: "parsonbyte"` and
   `logoutChain: "uc-logout -> auth-connect-logout -> uc/"`.
 - Shared normalized outcomes: UC authorize 302 to auth authorize with PKCE/state/nonce and the
@@ -120,7 +120,7 @@ is kept as historical parity evidence.
   `current_status` is anonymous on both services, UC `current_user` is 401, and the pre-logout
   cookie is rejected by both.
 - Regression checks after these fixes: `e2e-auth-login.mjs http://localhost:1990 http://localhost:1991`
-  `match: true` (20/20 checks each); `e2e-oidc-flow.mjs` single-server runs 22/22 on Java (`redirect_uri`
+  `match: true` (20/20 checks each); `e2e-oidc-flow.mjs` single-server runs 22/22 on legacy (`redirect_uri`
   1989) and 22/22 on Rust (`redirect_uri` 1988).
 
 ## Rust fixes made while closing this gap
@@ -128,31 +128,31 @@ is kept as historical parity evidence.
 - **Shared session cookie envelope merged per application slot** (`crates/brainid-core/src/web.rs`):
   `session_cookie_header` now decodes the request's `v1.<slot=session&...>` value, replaces or appends
   only the current application's slot (and removes it when given an empty session id, mirroring
-  Java's `BrainIdSessionCookieSerializer`), and emits `Max-Age=0` only when no slots remain. The
+  legacy's `BrainIdSessionCookieSerializer`), and emits `Max-Age=0` only when no slots remain. The
   context middleware passes the request's Cookie header. Previously each write replaced the whole
   cookie, so auth authorize dropped the UC pre-login slot and the UC callback failed with 401
   `authorization_request_not_found`. Four unit tests cover replace, append, slot removal and
   clearing; the middleware now keeps other applications' slots.
 - **Auth RP-initiated logout removes only its own slot** (`apps/brainid-auth/src/oidc_http.rs`):
   after removing the auth session the logout response marks `web::SessionCookie(String::new())` so
-  the shared envelope drops the `auth` slot and keeps the UC slot (Java's cookie serializer
+  the shared envelope drops the `auth` slot and keeps the UC slot (legacy's cookie serializer
   behaviour); the route test asserts the marker.
-- **UC logout matches Java's anonymous-session hand-off** (`apps/brainid-uc/src/oidc_client/mod.rs`):
+- **UC logout matches legacy's anonymous-session hand-off** (`apps/brainid-uc/src/oidc_client/mod.rs`):
   it invalidates the UC session but creates a new anonymous UC session in Redis and a new UC slot
   in the shared cookie (instead of deleting the whole shared cookie), and clears the CSRF cookie
-  like Spring's `CsrfLogoutHandler`. That keeps the `auth` slot available for the following
+  like legacy's `CsrfLogoutHandler`. That keeps the `auth` slot available for the following
   `/connect/logout` leg; the logout test now asserts the rotated anonymous session.
 - **UC OIDC login rotates the CSRF cookie** (`apps/brainid-uc/src/oidc_client/mod.rs`): the callback
-  now clears and reissues the CSRF cookie like Spring Security's `CsrfAuthenticationStrategy`, matching
-  Java's `Set-Cookie` effects after login.
+  now clears and reissues the CSRF cookie like legacy Security's `CsrfAuthenticationStrategy`, matching
+  legacy's `Set-Cookie` effects after login.
 - **401 on an existing anonymous UC session no longer replaces its cookie** (`apps/brainid-uc/src/session.rs`):
   `authenticate` returns a 401 without the `SessionCookie` extension when a session exists but is
   not authenticated, so the anonymous session left by logout is reused; a session-less request still
   receives an anonymous session cookie like the recorded 401 cases. Extracted helper + unit test.
-- **Java session timestamps are parsed as local time** (`apps/brainid-auth/src/oidc_redis.rs`): the
-  `BRAINID_SECURITY_CONTEXT` branch parsed Java's `authenticationTime` (`yyyy-MM-dd HH:mm:ss`) as UTC,
-  which in Asia/Shanghai put older Java sessions ~8 hours in the future; `latest_session` then
-  picked a stale Java session for the ID token's `sid` claim and `/connect/logout` failed with
+- **legacy session timestamps are parsed as local time** (`apps/brainid-auth/src/oidc_redis.rs`): the
+  `BRAINID_SECURITY_CONTEXT` branch parsed legacy's `authenticationTime` (`yyyy-MM-dd HH:mm:ss`) as UTC,
+  which in Asia/Shanghai put older legacy sessions ~8 hours in the future; `latest_session` then
+  picked a stale legacy session for the ID token's `sid` claim and `/connect/logout` failed with
   `invalid_token` `sid`. Parsed with `Local.from_local_datetime` and covered by a unit test.
 
 ## Known remaining gaps / scope
@@ -165,14 +165,14 @@ is kept as historical parity evidence.
 - Failure paths (invalid state, bad token endpoint response, inactive user, wrong PKCE verifier)
   remain covered by unit tests, not by this script; it asserts the positive login/logout chain on
   both implementations.
-- The Java `authenticationTime` timestamp is a JVM-local naive date time; parsing it with the
-  machine-local zone matches the existing port convention and the local Java stack, but servers
-  whose JVM timezone differs from the Rust process timezone are outside this evidence.
+- The legacy `authenticationTime` timestamp is a runtime-local naive date time; parsing it with the
+  machine-local zone matches the existing port convention and the local legacy stack, but servers
+  whose runtime timezone differs from the Rust process timezone are outside this evidence.
 - This script is the scripted end-to-end evidence for the UC client flow.
 
 ## Round-11 verification
 
 - `cargo fmt --all --check` pass; `cargo clippy --workspace --all-targets -- -D warnings` pass;
   `cargo test --workspace` **1404 passed, 0 failed**.
-- Historical (before Java removal) `e2e-uc-oidc-client.mjs` four-URL run: `match: true`, 17
+- Historical (before legacy removal) `e2e-uc-oidc-client.mjs` four-URL run: `match: true`, 17
   compared steps, 20/20 checks per side.

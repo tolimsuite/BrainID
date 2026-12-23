@@ -3,7 +3,7 @@
 BrainID deploys as one container image that runs the four Rust applications (`brainid-auth`,
 `brainid-uc`, `brainid-mgt`, `brainid-open-api`) and nginx under supervisord. nginx serves the
 built auth, UC, and console SPAs and proxies API, protocol, and health paths to the applications.
-The original Java implementation has been removed; the image requires no Java runtime.
+The original legacy implementation has been removed; the image requires no legacy runtime.
 
 See the root [README](../README.md) for the quick start, environment variables, and TLS setup.
 
@@ -76,7 +76,7 @@ are encrypted with it, so rotating it after encrypted values exist loses decrypt
 - `web` Playwright smoke: 27 passed against the deployed Rust container
   (`brainid-rust:local` in `brainid-brainid-1`) with `BRAINID_E2E_BROWSER_CHANNEL=chrome`.
 
-## Known differences from the former Java implementation
+## Known differences from the former legacy implementation
 
 - Static SPA responses are served by nginx, so the former implementation's `FrontendCacheFilter`
   extras (request-id, Visit-Id cookie, Content-Language on index.html) are not replicated on SPA

@@ -263,7 +263,7 @@ bun run test
 ```
 
 `@brainid/api-client` 由已提交的 OpenAPI 契约通过 `bun run openapi:generate` 生成。生成器
-`openapi-generator-cli` 需要 JDK 25；CI 会拒绝生成客户端与契约不一致的提交。
+`openapi-generator-cli` 需要 generator runtime；CI 会拒绝生成客户端与契约不一致的提交。
 
 Playwright 冒烟测试需要已启动的完整服务：
 

@@ -278,7 +278,7 @@ bun run test
 ```
 
 `@brainid/api-client` is generated from the committed OpenAPI contract with
-`bun run openapi:generate`. The generator (`openapi-generator-cli`) needs JDK 25; CI rejects drift
+`bun run openapi:generate`. The generator (`openapi-generator-cli`) needs generator runtime; CI rejects drift
 between the generated client and the contract.
 
 The Playwright smoke suite needs a running stack:

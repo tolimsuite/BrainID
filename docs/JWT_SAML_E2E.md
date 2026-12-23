@@ -37,7 +37,7 @@ temporary apps and removes them again with `--cleanup`:
   `$TMPDIR/brainid-saml-e2e-sp-key.pem` (mode 600; override with `BRAINID_E2E_SAML_SP_KEY`) and
   deleted by `--cleanup`. It is generated per seed and never committed.
 - `--cleanup` also deletes `brainid:protocol:jwt:*`, legacy `protocol:jwt:*`,
-  `brainid:protocol:saml:*`, legacy `protocol:saml:*`, and the Spring app cache keys for the two
+  `brainid:protocol:saml:*`, legacy `protocol:saml:*`, and the legacy app cache keys for the two
   fixture apps (`brainidapp:basic::<code>`, `brainidapp:cert::*<appId>*`, jwt/saml config cache).
   Re-running the seed clears these cache keys so stale app entries do not survive.
 
@@ -79,11 +79,11 @@ variables `BRAINID_E2E_REDIS_HOST/PORT/DB/PASSWORD`.
 The script performs **32 assertions** and records **27 normalized steps**. Key steps:
 
 1. **Anonymous JWT entry points** - HTML `GET .../authorize/jwt/{app}/sso` is 302 to `<uc>/login`;
-   the JSON request is 401 with Java's protocol-entry-point message.
+   the JSON request is 401 with legacy's protocol-entry-point message.
 2. **Real UC OIDC login** - `/oauth2/authorization/uc` -> auth authorize -> `public_secret` ->
    AES-GCM password login -> `/login/continue` -> authorize -> UC callback -> `current_user`,
    yielding `parsonbyte` and both cookie-envelope slots (`auth`, `uc`).
-3. **JWT SSO** - authenticated GET with `target_url` renders Java's `jwt_redirect` page: POST
+3. **JWT SSO** - authenticated GET with `target_url` renders legacy's `jwt_redirect` page: POST
    action is the configured redirect URL, the hidden `target_url` echoes the request value and
    the hidden `id_token` is a three-part compact JWS.
 4. **JWT header/claims/signature** - the decoded header is exactly `{"alg":"RS256"}` (Nimbus does
@@ -97,7 +97,7 @@ The script performs **32 assertions** and records **27 normalized steps**. Key s
    correlation set has exactly the four expected members. All keys use the `brainid:` cache
    prefix and the legacy unprefixed key is absent. The uid key is hashed from the authorization
    id (the historical `RedisJwtAuthorizationService.save` layout). The stored
-   `id_to_authorization` value is checked as the `JwtAuthentication` JSON contract: `@class`,
+   `id_to_authorization` value is checked as the `JwtAuthentication` JSON contract: `type marker`,
    numeric `issuedAt`/`expiresAt`, and a `principal` `UsernamePasswordAuthenticationToken` with
    typed authorities, credentials, `WebAuthenticationDetails` and the `UserDetails` object.
 6. **JWT SLO** - a mismatched `post_logout_redirect_uri` yields 500 JSON `server_error` with
@@ -108,7 +108,7 @@ The script performs **32 assertions** and records **27 normalized steps**. Key s
 7. **SAML metadata** - 200 `application/samlmetadata+xml;charset=UTF-8`; semantic checks of
    entityID, `WantAuthnRequestsSigned=false`, protocol support enum, signing KeyDescriptor and
    X509 certificate bytes, the three NameID formats and both SSO and SLO bindings/locations.
-   (the historical Java OpenSAML serialization and the Rust hand-built XML differ in
+   (the historical legacy OpenSAML serialization and the Rust hand-built XML differ in
    prefix/whitespace/namespace details; the script checks the parsed fields, not bytes.)
 8. **SAML AuthnRequest SSO** - anonymous HTML is 302 to `<uc>/login`, JSON is 401; after a fresh
    OIDC login, a deflated Base64 GET AuthnRequest (fresh `_e2e_authn_<uuid>` id, SP issuer,
@@ -119,7 +119,7 @@ The script performs **32 assertions** and records **27 normalized steps**. Key s
    `sp_entity_id`, AuthnContext, a 64-hex SHA-256 `SessionIndex`, attributes `userId`/`username`/
    `displayName`, and lifetimes `NotBefore=-30 s`, `NotOnOrAfter=+300 s` relative to
    `IssueInstant` (proves Hibernate ns TTL). The enveloped assertion signature verifies with the
-   fixture certificate using an exclusive-C14N implementation (including Java's
+   fixture certificate using an exclusive-C14N implementation (including legacy's
    `InclusiveNamespaces PrefixList=xsd`) and the referenced digest also verifies.
 10. **SAML replay cache** - replaying the same AuthnRequest is 400; Redis has
     `brainid:protocol:saml:replay:<sha256(appId:requestId)>` with a ~300 s TTL and the legacy
@@ -138,16 +138,16 @@ tokens, ids, signatures and timestamps to booleans/placeholders/deltas, masks `r
 prints normalized JSON. Cookie observations are reduced to name + set/cleared and the
 `v1` envelope slot names; no cookie, token, authorization id or session id is printed.
 
-## Historical Java-vs-Rust comparison (2026-12-23, round 14, before Java removal)
+## Historical legacy-vs-Rust comparison (2026-12-23, round 14, before legacy removal)
 
-The Java-vs-Rust comparison mode was removed together with the Java implementation. The
+The legacy-vs-Rust comparison mode was removed together with the legacy implementation. The
 single-server Rust check above still runs the same scenarios and assertions; the capture below
 is kept as historical parity evidence.
 
 `node scripts/e2e-jwt-flow.mjs http://localhost:1990 http://localhost:1989 http://localhost:1991 http://localhost:1988`:
 
-- `match: true`, `diffs: []`, **27 compared steps**; Java **32/32** checks and Rust **32/32**
-  checks (re-run after gap-closure round 2 added the Java-shaped JWT authorization record check;
+- `match: true`, `diffs: []`, **27 compared steps**; legacy **32/32** checks and Rust **32/32**
+  checks (re-run after gap-closure round 2 added the legacy-shaped JWT authorization record check;
   the 31-check round-14 run is recorded below); `observations` on both sides:
   `authenticatedUser: "parsonbyte"`, `samlNameId: "parsonbyte"`.
 - Recorded values on both sides: JWT header `{alg: RS256}`, `expMinusIat: 300`,
@@ -162,48 +162,48 @@ is kept as historical parity evidence.
 - `cargo fmt --all --check` pass; `cargo clippy --workspace --all-targets -- -D warnings` pass.
 - `cargo test --workspace`: **1474 passed, 0 failed** in the shared round-14 tree (includes the
   concurrent round-14 mail-delivery tests; UC is 136, protocol-jwt 13).
-- Historical (before Java removal) `e2e-jwt-flow.mjs` four-URL run: `match: true`, 27 compared
+- Historical (before legacy removal) `e2e-jwt-flow.mjs` four-URL run: `match: true`, 27 compared
   steps, 31/31 checks per side.
 
-## Historical Rust-vs-Java mismatches found and fixed
+## Historical Rust-vs-legacy mismatches found and fixed
 
 1. **JWT config TTL read as seconds instead of Hibernate nanoseconds** (`apps/brainid-uc/src/jwt_hosting.rs`):
    `id_token_time_to_live` is a `Duration` stored as a bigint nanosecond count (300000000000 for
    300 s); Rust mapped it straight to a seconds string, producing an exp ~9,500 years in the
-   future. It now converts to `Duration.toSeconds()` like Java; unit test
+   future. It now converts to `Duration.toSeconds()` like legacy; unit test
    `reads_jwt_config_ttl_as_hibernate_nanoseconds`.
 2. **SAML assertion TTL read as seconds instead of Hibernate nanoseconds** (`saml_hosting.rs`):
    `assertion_time_to_live` now uses `chrono::Duration::nanoseconds`; unit test
    `reads_saml_config_ttl_as_hibernate_nanoseconds`.
-3. **JWT/SAML hosted Redis keys lacked Java's `brainid:` cache prefix** (`jwt_hosting.rs`, `saml_hosting.rs`):
-   Java builds its templates with `PrefixedStringRedisSerializer(cacheProperties.getRedis().getKeyPrefix())`
-   and `spring.cache.redis.key-prefix=brainid`; Rust wrote unprefixed `protocol:jwt:*` and
+3. **JWT/SAML hosted Redis keys lacked legacy's `brainid:` cache prefix** (`jwt_hosting.rs`, `saml_hosting.rs`):
+   legacy builds its templates with `PrefixedStringRedisSerializer(cacheProperties.getRedis().getKeyPrefix())`
+   and `legacy.cache.redis.key-prefix=brainid`; Rust wrote unprefixed `protocol:jwt:*` and
    `protocol:saml:replay:*` keys. The keys now start with `brainid:`; tests updated
    (`builds_java_compatible_redis_keys`, `replay_cache_key_matches_java_layout`). The live TTL
    steps and the legacy-key-absent checks prove the layout.
 4. **JWT header had an extra `typ: JWT`** (`crates/brainid-protocol/brainid-protocol-jwt/src/token.rs`):
-   Java's Nimbus `new JWSHeader(JWSAlgorithm.RS256)` serializes only `{"alg":"RS256"}`. Rust
+   legacy's Nimbus `new JWSHeader(JWSAlgorithm.RS256)` serializes only `{"alg":"RS256"}`. Rust
    now emits the same header; the existing generator test asserts the decoded header.
 5. **JWT authorization `uid_to_authorizations` key hashed the token instead of the authorization id**
-   (`jwt_hosting.rs`): Java's `RedisJwtAuthorizationService.save` calls
+   (`jwt_hosting.rs`): legacy's `RedisJwtAuthorizationService.save` calls
    `getIdTokenToAuthorization(authorizationId)` (sha256 of the authorization id), so Rust now
    hashes the authorization id too. E2E compares `uidKeyPresent`, TTLs and correlation membership.
 6. **JWT correlation-set members carried the `brainid:` prefix** (`jwt_hosting.rs`):
-   Java's `RedisTemplate` prefixes the Redis key but its String value serializer writes set
+   legacy's `RedisTemplate` prefixes the Redis key but its String value serializer writes set
    members without the cache prefix. Rust now stores the unprefixed `protocol:jwt:...` members in
    `id_to_correlations:<id>`; unit test extension asserts `member_without_cache_prefix`.
 7. **JWT/SAML logout did not clear the UC slot from the shared cookie envelope** (`jwt_hosting.rs`,
-   `saml_hosting.rs`, `protocol_support.rs`): Java's `SecurityContextLogoutHandler` invalidates the
-   session so Spring Session drops the `uc` envelope slot. Rust deleted the Redis session but
+   `saml_hosting.rs`, `protocol_support.rs`): legacy's `SecurityContextLogoutHandler` invalidates the
+   session so legacy Session drops the `uc` envelope slot. Rust deleted the Redis session but
    sent no cookie change. A shared `logout_redirect_response(location, had_session)` sets
    `web::SessionCookie(String::new())`; JWT SLO, SAML SLO init, SAML SLO (authenticated) and CAS
    logout now use it. E2E observes the envelope slots `["auth"]` after logout on both sides.
 
 ## Known gaps / notes
 
-- Protocol HTML error bodies: JWT HTML 400 errors still return Java's Spring Boot Whitelabel page
-  while Rust writes `[server_error] ...`; SAML `sendError(400, ...)` now uses the Spring Boot 4
-  error dispatch JSON/whitelabel shape in Rust like Java (gap-closure round 2). The script
+- Protocol HTML error bodies: JWT HTML 400 errors still return legacy's legacy Boot Whitelabel page
+  while Rust writes `[server_error] ...`; SAML `sendError(400, ...)` now uses the legacy Boot 4
+  error dispatch JSON/whitelabel shape in Rust like legacy (gap-closure round 2). The script
   compares success paths and the JSON JWT error bodies (`jwtSloInvalidRedirect`), and only the
   status for the SAML replay/bad-NameID 400 steps.
 - Fresh-jar protocol responses: gap-closure round 2 made `brainid_core::web` skip Visit-Id for
