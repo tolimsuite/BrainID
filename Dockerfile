@@ -1,4 +1,3 @@
-# syntax=docker/dockerfile:1.7
 
 ARG NODE_IMAGE=node:26-alpine
 ARG BUN_IMAGE=oven/bun:1.5.0-alpine
