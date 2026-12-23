@@ -1330,5 +1330,3 @@ ALTER TABLE ONLY public.brainid_user_mfa_credentials
 --
 -- PostgreSQL database dump complete
 --
-
-
