@@ -1,9 +1,0 @@
-plugins {
-    id 'java-library'
-}
-
-dependencies {
-    api project(':brainid-identity-source:brainid-identity-source-core')
-    api project(':brainid-identity-source:brainid-identity-source-dingtalk')
-    api project(':brainid-identity-source:brainid-identity-source-feishu')
-}
