@@ -64,8 +64,8 @@ contract. Required server settings:
   instance's `BRAINID_AUTH_MGT_CLIENT_SECRET` (local default `changemechangeme`).
 - MGT: `BRAINID_SERVER_AUTHPUBLICBASEURL`, `BRAINID_SERVER_MGTPUBLICBASEURL` and
   `BRAINID_AUTH_MGT_CLIENT_SECRET`.
-- both: `SERVER_SERVLET_SESSION_COOKIE_SECURE=false` and
-  `SERVER_SERVLET_SESSION_COOKIE_SAME_SITE=lax` for local HTTP.
+- both: `BRAINID_SESSION_COOKIE_SECURE=false` and
+  `BRAINID_SESSION_COOKIE_SAME_SITE=lax` for local HTTP.
 
 Optional script environment: `BRAINID_E2E_ADMIN_USERNAME` (default `parsonbyte`),
 `BRAINID_E2E_ADMIN_PASSWORD` (default local stack value), `BRAINID_E2E_MGT_OIDC_DEBUG=1`
@@ -75,10 +75,7 @@ restores `brainid:auth:login_failure:*` and `brainid:rate_limit:login:*` around 
 it with `--no-redis-guard` or `BRAINID_E2E_REDIS_GUARD=off`. The auth and MGT URLs must share a
 hostname because the shared envelope cookie is a browser cookie.
 
-The local admin `parsonbyte` must have its known local password. After the run, restore the
-recorded baseline admin fields (`auth_total`/`last_auth_ip`/`last_auth_time` were updated by the
-login) with `MGT_DB_RESET_CLEAN_ONLY=1 sh rust/record/mgt-repo/db-reset-flow.sh` before running
-`verify-replays.sh`.
+The local admin `parsonbyte` must have its known local password.
 
 ## How to run
 
@@ -90,7 +87,7 @@ redirect URI from its own `BRAINID_SERVER_MGTPUBLICBASEURL` (1897 in the example
 # 1. Rust auth on 1991 and Rust mgt on 1897 (two shells)
 export PATH="$HOME/.cargo/bin:$PATH"
 cargo build -p brainid-auth -p brainid-mgt
-PORT=1991 SERVER_SERVLET_SESSION_COOKIE_SECURE=false SERVER_SERVLET_SESSION_COOKIE_SAME_SITE=lax \
+PORT=1991 BRAINID_SESSION_COOKIE_SECURE=false BRAINID_SESSION_COOKIE_SAME_SITE=lax \
 BRAINID_SERVER_AUTHPUBLICBASEURL=http://localhost:1991 \
 BRAINID_SERVER_MGTPUBLICBASEURL=http://localhost:1897 \
 BRAINID_SERVER_UCPUBLICBASEURL=http://localhost:1988 \
@@ -98,7 +95,7 @@ BRAINID_AUTH_CLIENTS_MGT_SECRET=changemechangeme BRAINID_AUTH_CLIENTS_UC_SECRET=
 BRAINID_AUTH_MGT_CLIENT_SECRET=changemechangeme \
   target/debug/brainid-auth
 
-PORT=1897 SERVER_SERVLET_SESSION_COOKIE_SECURE=false SERVER_SERVLET_SESSION_COOKIE_SAME_SITE=lax \
+PORT=1897 BRAINID_SESSION_COOKIE_SECURE=false BRAINID_SESSION_COOKIE_SAME_SITE=lax \
 BRAINID_SERVER_AUTHPUBLICBASEURL=http://localhost:1991 \
 BRAINID_SERVER_MGTPUBLICBASEURL=http://localhost:1897 \
 BRAINID_AUTH_MGT_CLIENT_SECRET=changemechangeme \
@@ -160,5 +157,4 @@ sides' rows appeared in `brainid_audit` as `brainid:event:login:mgt` / `brainid:
   `Local::now().naive_local()`, matching the local Java stack.
 - The parent-domain envelope cookie (`BRAINID_SESSION_COOKIE_DOMAIN`) across subdomains is not
   exercised; the script models a same-host browser cookie jar on localhost ports.
-- Recorded rust-anything coverage is unchanged by this work (the mgt recordings cover the API
-  surface; this script is the scripted e2e evidence for the random state/nonce/PKCE client flow).
+- This script is the scripted end-to-end evidence for the random state/nonce/PKCE client flow.

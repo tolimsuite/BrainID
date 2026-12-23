@@ -31,8 +31,7 @@ URLs, so seed with the same value), `BRAINID_E2E_PG_CONTAINER`,
 `brainid`, `brainid`), `BRAINID_E2E_REDIS_CONTAINER`, `BRAINID_E2E_REDIS_DB` (default 9).
 The script starts a small local HTTP callback server on the fixture port for CAS proxy
 validation and stops it before exit. `--cleanup` deletes the app, its CAS config, and both
-`brainid:protocol:cas:*` and legacy `protocol:cas:*` Redis keys. The database rows must be
-removed before `verify-replays.sh`, which replays recorded mgt app-list responses.
+`brainid:protocol:cas:*` and legacy `protocol:cas:*` Redis keys.
 
 ```sh
 node rust/scripts/e2e-cas-seed.mjs
@@ -44,7 +43,7 @@ node rust/scripts/e2e-cas-seed.mjs --cleanup
 Prerequisites: the local PostgreSQL, Redis (DB 9), RabbitMQ and Elasticsearch stack; freshly
 built Rust binaries (`cargo build -p brainid-auth -p brainid-uc`), and the fixture seeded before
 the servers start. Use the same server settings as `rust/UC_OIDC_E2E.md`
-(`SERVER_SERVLET_SESSION_COOKIE_SECURE=false`, `SERVER_SERVLET_SESSION_COOKIE_SAME_SITE=lax`,
+(`BRAINID_SESSION_COOKIE_SECURE=false`, `BRAINID_SESSION_COOKIE_SAME_SITE=lax`,
 matching `BRAINID_AUTH_CLIENTS_UC_SECRET` / `BRAINID_AUTH_UC_CLIENT_SECRET`, and UC public URL
 1988):
 
@@ -120,16 +119,12 @@ scenarios and assertions; the capture below is kept as historical parity evidenc
 - `cargo fmt --all --check` pass; `cargo clippy --workspace --all-targets -- -D warnings` pass.
 - `cargo test --workspace`: **1451 passed, 0 failed** on the final round-13 tree (includes the four
   new UC tests; UC 134, core 126).
-- `bash rust/scripts/verify-replays.sh`: **314/314** (auth 12, uc 25, mgt 272, openapi 5).
 - Historical (before Java removal) `e2e-cas-flow.mjs` four-URL run: `match: true`, 30 compared
   steps, 30/30 checks per side.
 
 Running this script, like the other login E2Es, increments `parsonbyte`'s `auth_total` and sets
-`last_auth_ip` through the real auth login. The recorded mgt responses expect `auth_total=180`
-and `last_auth_ip='0:0:0:0:0:0:0:1'`, so `rust/record/mgt-repo/db-reset-flow.sh` now also restores
-those two columns with the other parsonbyte fields; the seed `--cleanup` removes the CAS app,
-config and Redis keys. If a replay pass is interrupted after a failed mgt case, run
-`MGT_DB_RESET_CLEAN_ONLY=1 sh rust/record/mgt-repo/db-reset-flow.sh` before rerunning.
+`last_auth_ip` through the real auth login. The seed `--cleanup` removes the CAS app, config and
+Redis keys.
 
 ## Historical Rust-vs-Java mismatches found and fixed
 
@@ -187,5 +182,3 @@ config and Redis keys. If a replay pass is interrupted after a failed mgt case, 
 - The local fixture uses `127.0.0.1:18099` for both the service and the proxy callback, because
   the proxy callback policy requires the callback and service to share scheme/host/port. No HTTPS
   or cross-host service URLs are exercised.
-- No rust-anything recordings were added for CAS (random tickets/sessions keep the HTTP bodies
-  non-deterministic); the recorded 314 cases are unchanged.

@@ -53,14 +53,15 @@ fresh PostgreSQL database run:
 bash rust/scripts/bootstrap-db.sh
 ```
 
-with `SPRING_DATASOURCE_URL`, `SPRING_DATASOURCE_USERNAME`, and `SPRING_DATASOURCE_PASSWORD` set
+with `BRAINID_DATASOURCE_URL`, `BRAINID_DATASOURCE_USERNAME`, and `BRAINID_DATASOURCE_PASSWORD` set
 (the URL accepts the JDBC `jdbc:postgresql://` form or a plain `postgres://` URL) and
 `BRAINID_BOOTSTRAP_ADMIN_PASSWORD` set to the password for the baseline `parsonbyte`
 administrator (`BRAINID_E2E_ADMIN_PASSWORD` is accepted as a fallback). The script uses `psql`,
 or a Dockerized `postgres:17-alpine` client when `psql` is absent, and needs Node.js 24.7+ when
-it creates the administrator or the AES secret. It applies `rust/db/schema.sql` when the schema
-is absent, seeds the baseline data from `rust/db/seed.sql`, and is idempotent: an existing
-administrator is never overwritten.
+it creates the administrator or the AES secret. It runs the Liquibase changelogs in
+`migrations/` (with the `liquibase` CLI if installed, otherwise the Liquibase Docker image),
+seeds the baseline data from `rust/db/seed.sql`, and is idempotent: an existing administrator is
+never overwritten.
 
 On a fresh database the bootstrap generates a random 32-byte `security.aes_secret` (base64); the
 optional base64 `BRAINID_BOOTSTRAP_AES_SECRET` overrides the generated key. An existing secret
@@ -68,11 +69,9 @@ is preserved and never overwritten by later runs. Back it up: provider and accou
 encrypted with it, so rotating it after encrypted values exist loses decryptability. See
 [DB_BOOTSTRAP.md](DB_BOOTSTRAP.md) for the full procedure and CI interface.
 
-## Verification evidence (recorded 2026-12-23, local Docker)
+## Verification evidence (2026-12-23, local Docker)
 
-- `bash rust/scripts/verify-all.sh`: format and clippy clean, `cargo test --workspace` = 1655
-  passed, and the four rust-anything HTTP replays = 314/314 (auth 12, UC 25, management 272,
-  Open API 5).
+- `bash rust/scripts/verify-all.sh`: format and clippy clean, `cargo test --workspace` passed.
 - `brainid-web` Playwright smoke: 27 passed against the deployed Rust container
   (`brainid-rust:local` in `brainid-brainid-1`) with `BRAINID_E2E_BROWSER_CHANNEL=chrome`.
 
@@ -86,7 +85,7 @@ encrypted with it, so rotating it after encrypted values exist loses decryptabil
   without probing PostgreSQL, Redis, RabbitMQ, or Elasticsearch.
 - `GET /` on the Open API domain returns a Rust 404 JSON response instead of a 200 error envelope.
 - The Elasticsearch audit client reads `BRAINID_ELASTICSEARCH_URIS` only; the Compose
-  `SPRING_ELASTICSEARCH_USERNAME`/`SPRING_ELASTICSEARCH_PASSWORD` values are not used for
+  `BRAINID_ELASTICSEARCH_USERNAME`/`BRAINID_ELASTICSEARCH_PASSWORD` values are not used for
   authentication.
 - There is no first-boot random administrator password file; the bootstrap seeds the
   administrator with the password supplied in the environment.

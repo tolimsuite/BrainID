@@ -10,8 +10,8 @@
   `content_type = application/json` and persistent delivery; `send` maps content type, encoding,
   delivery mode and JSON-compatible headers onto AMQP properties.
 - `brainid-rabbitmq::config::RabbitMqConfig` reads the standard Spring settings
-  `SPRING_RABBITMQ_HOST`, `SPRING_RABBITMQ_PORT`, `SPRING_RABBITMQ_USERNAME`,
-  `SPRING_RABBITMQ_PASSWORD`, `SPRING_RABBITMQ_VIRTUALHOST`. When any of them is non-empty the
+  `BRAINID_RABBITMQ_HOST`, `BRAINID_RABBITMQ_PORT`, `BRAINID_RABBITMQ_USERNAME`,
+  `BRAINID_RABBITMQ_PASSWORD`, `BRAINID_RABBITMQ_VIRTUALHOST`. When any of them is non-empty the
   defaults for the missing values are `localhost`, `5672`, `brainid`, `brainid`, `/`. When none is
   set the factory returns `None`.
 - `brainid-core::message::rabbitmq` defines the Java-shaped `MailMsgEvent`
@@ -81,9 +81,9 @@
 
 ## Configuration gating
 
-When none of the `SPRING_RABBITMQ_*` variables is non-empty, `RabbitMqPublisherFactory::from_env_if_configured`
+When none of the `BRAINID_RABBITMQ_*` variables is non-empty, `RabbitMqPublisherFactory::from_env_if_configured`
 returns `None` and the apps do not create an `AmqpRabbitTemplate`, do not spawn a consumer thread and
-make no connection attempt; recorded replays and tests run without this environment variable set.
+make no connection attempt; tests run without this environment variable set.
 When any variable is set, auth, uc and mgt start consumers right after building their state. The
 open-api app was not changed in this round and still has no consumer wiring.
 
@@ -95,9 +95,9 @@ vhost `/`).
 The round-12 publish smoke:
 
 ```sh
-SPRING_RABBITMQ_HOST=localhost SPRING_RABBITMQ_PORT=5672 \
-  SPRING_RABBITMQ_USERNAME=brainid SPRING_RABBITMQ_PASSWORD=brainid \
-  SPRING_RABBITMQ_VIRTUALHOST=/ \
+BRAINID_RABBITMQ_HOST=localhost BRAINID_RABBITMQ_PORT=5672 \
+  BRAINID_RABBITMQ_USERNAME=brainid BRAINID_RABBITMQ_PASSWORD=brainid \
+  BRAINID_RABBITMQ_VIRTUALHOST=/ \
   cargo run -p brainid-rabbitmq --example amqp_smoke
 ```
 
@@ -107,9 +107,9 @@ events exchange and asserts the handler receives them; it also exercises the top
 against the Java-created queues:
 
 ```sh
-SPRING_RABBITMQ_HOST=localhost SPRING_RABBITMQ_PORT=5672 \
-  SPRING_RABBITMQ_USERNAME=brainid SPRING_RABBITMQ_PASSWORD=brainid \
-  SPRING_RABBITMQ_VIRTUALHOST=/ \
+BRAINID_RABBITMQ_HOST=localhost BRAINID_RABBITMQ_PORT=5672 \
+  BRAINID_RABBITMQ_USERNAME=brainid BRAINID_RABBITMQ_PASSWORD=brainid \
+  BRAINID_RABBITMQ_VIRTUALHOST=/ \
   cargo run -p brainid-rabbitmq --example consumer_smoke
 ```
 
@@ -120,9 +120,9 @@ registry entry, `sid:`/`subject:` indexes, local session hash, expiry key and pr
 are removed, and deletes any leftovers:
 
 ```sh
-SPRING_RABBITMQ_HOST=localhost SPRING_RABBITMQ_PORT=5672 \
-  SPRING_RABBITMQ_USERNAME=brainid SPRING_RABBITMQ_PASSWORD=brainid \
-  SPRING_RABBITMQ_VIRTUALHOST=/ \
+BRAINID_RABBITMQ_HOST=localhost BRAINID_RABBITMQ_PORT=5672 \
+  BRAINID_RABBITMQ_USERNAME=brainid BRAINID_RABBITMQ_PASSWORD=brainid \
+  BRAINID_RABBITMQ_VIRTUALHOST=/ \
   cargo run -p brainid-core --example session_revocation_smoke
 ```
 
@@ -135,7 +135,7 @@ rabbitmq + redis session revocation smoke ok: sid=round13-smoke-sid-8670
 
 ## Mail delivery (round 14)
 
-- With `SPRING_RABBITMQ_*` configured, auth, UC and MGT register
+- With `BRAINID_RABBITMQ_*` configured, auth, UC and MGT register
   `brainid_core::message::mail::DatabaseMailDelivery` on `RabbitMqConsumerHandler`. A consumed
   `MailMsgEvent` loads the stored `message.setting.email_provider` config (decrypting its secret
   with `security.aes_secret`), renders the default or stored `brainid_mail_template` subject and
@@ -161,7 +161,7 @@ rabbitmq + redis session revocation smoke ok: sid=round13-smoke-sid-8670
   custom templates from the database instead of the Java Redis cache and renders `${}`
   template variables rather than full FreeMarker syntax (see `rust/MAIL_DELIVERY.md`).
 - UC message gateway publishers remain log-only (round 12 scope); open-api consumers are not wired.
-- Only plain `amqp://` URIs are built (no `SPRING_RABBITMQ_SSL_*` TLS settings).
+- Only plain `amqp://` URIs are built (no `BRAINID_RABBITMQ_SSL_*` TLS settings).
 - Spring Session's Redis expiry-keyspace notifications are not reproduced, so sessions that expire
   purely by Redis TTL do not publish a session-revoked message (explicit logout/reset/termination
   paths do). Unknown ConfigRefresh bean names are ignored after decoding.

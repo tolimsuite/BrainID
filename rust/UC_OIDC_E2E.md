@@ -60,8 +60,8 @@ contract. Required server settings:
   `BRAINID_AUTH_UC_CLIENT_SECRET`.
 - UC: `BRAINID_SERVER_AUTHPUBLICBASEURL`, `BRAINID_SERVER_UCPUBLICBASEURL` and
   `BRAINID_AUTH_UC_CLIENT_SECRET`.
-- both: `SERVER_SERVLET_SESSION_COOKIE_SECURE=false` and
-  `SERVER_SERVLET_SESSION_COOKIE_SAME_SITE=lax` for local HTTP.
+- both: `BRAINID_SESSION_COOKIE_SECURE=false` and
+  `BRAINID_SESSION_COOKIE_SAME_SITE=lax` for local HTTP.
 
 Optional script environment: `BRAINID_E2E_ADMIN_USERNAME` (default `parsonbyte`),
 `BRAINID_E2E_ADMIN_PASSWORD` (default local stack value), `BRAINID_E2E_UC_OIDC_DEBUG=1` (prints step
@@ -82,14 +82,14 @@ redirect URI from its `BRAINID_SERVER_UCPUBLICBASEURL` (1988 in the example belo
 # 1. Rust auth on 1991 and Rust uc on 1988 (two shells)
 export PATH="$HOME/.cargo/bin:$PATH"
 cargo build -p brainid-auth -p brainid-uc
-PORT=1991 SERVER_SERVLET_SESSION_COOKIE_SECURE=false SERVER_SERVLET_SESSION_COOKIE_SAME_SITE=lax \
+PORT=1991 BRAINID_SESSION_COOKIE_SECURE=false BRAINID_SESSION_COOKIE_SAME_SITE=lax \
 BRAINID_SERVER_AUTHPUBLICBASEURL=http://localhost:1991 \
 BRAINID_SERVER_UCPUBLICBASEURL=http://localhost:1988 \
 BRAINID_SERVER_MGTPUBLICBASEURL=http://localhost:1898 \
 BRAINID_AUTH_CLIENTS_UC_SECRET=changemechangeme BRAINID_AUTH_CLIENTS_MGT_SECRET=changemechangeme \
   target/debug/brainid-auth
 
-PORT=1988 SERVER_SERVLET_SESSION_COOKIE_SECURE=false SERVER_SERVLET_SESSION_COOKIE_SAME_SITE=lax \
+PORT=1988 BRAINID_SESSION_COOKIE_SECURE=false BRAINID_SESSION_COOKIE_SAME_SITE=lax \
 BRAINID_SERVER_AUTHPUBLICBASEURL=http://localhost:1991 \
 BRAINID_SERVER_UCPUBLICBASEURL=http://localhost:1988 \
 BRAINID_AUTH_UC_CLIENT_SECRET=changemechangeme target/debug/brainid-uc
@@ -150,7 +150,7 @@ is kept as historical parity evidence.
   not authenticated, so the anonymous session left by logout is reused; a session-less request still
   receives an anonymous session cookie like the recorded 401 cases. Extracted helper + unit test.
 - **Java session timestamps are parsed as local time** (`apps/brainid-auth/src/oidc_redis.rs`): the
-  `SPRING_SECURITY_CONTEXT` branch parsed Java's `authenticationTime` (`yyyy-MM-dd HH:mm:ss`) as UTC,
+  `BRAINID_SECURITY_CONTEXT` branch parsed Java's `authenticationTime` (`yyyy-MM-dd HH:mm:ss`) as UTC,
   which in Asia/Shanghai put older Java sessions ~8 hours in the future; `latest_session` then
   picked a stale Java session for the ID token's `sid` claim and `/connect/logout` failed with
   `invalid_token` `sid`. Parsed with `Local.from_local_datetime` and covered by a unit test.
@@ -168,14 +168,11 @@ is kept as historical parity evidence.
 - The Java `authenticationTime` timestamp is a JVM-local naive date time; parsing it with the
   machine-local zone matches the existing port convention and the local Java stack, but servers
   whose JVM timezone differs from the Rust process timezone are outside this evidence.
-- Recorded rust-anything replay coverage is unchanged by this work (round 11 full run: 314/314 —
-  auth 12, uc 25, mgt 272, openapi 5); this script is the scripted end-to-end evidence for the UC
-  client flow (random state/nonce/PKCE prevent recording).
+- This script is the scripted end-to-end evidence for the UC client flow.
 
 ## Round-11 verification
 
 - `cargo fmt --all --check` pass; `cargo clippy --workspace --all-targets -- -D warnings` pass;
   `cargo test --workspace` **1404 passed, 0 failed**.
-- `bash rust/scripts/verify-replays.sh` **314/314** (auth 12, uc 25, mgt 272, openapi 5).
 - Historical (before Java removal) `e2e-uc-oidc-client.mjs` four-URL run: `match: true`, 17
   compared steps, 20/20 checks per side.

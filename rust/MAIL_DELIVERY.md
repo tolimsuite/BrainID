@@ -31,7 +31,7 @@
   to `MailMessageDelivery`; failures propagate to the consumer runtime so the message is
   rejected and handled by the existing dead-letter/retry topology. Without a registered mail
   delivery the old decode-and-log behaviour is kept (unit-test compatibility). Auth, UC and
-  MGT register `DatabaseMailDelivery` when `SPRING_RABBITMQ_*` is configured. Because the
+  MGT register `DatabaseMailDelivery` when `BRAINID_RABBITMQ_*` is configured. Because the
   consumer handler is synchronous, `DatabaseMailDelivery` dispatches the async delivery onto
   the application Tokio runtime captured at construction and blocks the consumer thread until
   it completes (falling back to a dedicated current-thread runtime when no handle exists), then
@@ -55,7 +55,7 @@
   `BRAINID_MESSAGE_MAIL_SENDINTERVALMILLIS` / `..._SEND_INTERVAL_MILLIS` (default 250),
   `BRAINID_MESSAGE_MAIL_MAXATTEMPTS` / `..._MAX_ATTEMPTS` (default 3) and
   `BRAINID_MESSAGE_MAIL_RETRYBACKOFFMILLIS` / `..._RETRY_BACKOFF_MILLIS` (default 1000).
-- Without any `SPRING_RABBITMQ_*` setting no consumer runtime is started, so replays and the
+- Without any `BRAINID_RABBITMQ_*` setting no consumer runtime is started, so replays and the
   normal test suite make no broker connection or mail attempt.
 
 ## Tests

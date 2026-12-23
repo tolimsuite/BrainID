@@ -46,8 +46,7 @@ Overrides: `BRAINID_E2E_PG_CONTAINER`, `BRAINID_E2E_PG_USER`/`BRAINID_E2E_PG_DB`
 `BRAINID_E2E_REDIS_DB` (default 9). As in the other login E2Es the script snapshots and restores
 `brainid:auth:login_failure:*` and `brainid:rate_limit:login:*` around the run; disable with
 `--no-redis-guard` or `BRAINID_E2E_REDIS_GUARD=off`. Each full flow logs in twice (once for
-JWT, once for SAML), so the real auth login increments `auth_total` and sets `last_auth_ip`;
-`rust/record/mgt-repo/db-reset-flow.sh` restores both columns.
+JWT, once for SAML), so the real auth login increments `auth_total` and sets `last_auth_ip`.
 
 ```sh
 node rust/scripts/e2e-jwt-seed.mjs
@@ -59,8 +58,8 @@ node rust/scripts/e2e-jwt-seed.mjs --cleanup
 Prerequisites: the local PostgreSQL, Redis (DB 9), RabbitMQ and Elasticsearch stack; freshly
 built Rust binaries (`cargo build -p brainid-auth -p brainid-uc`), and the fixture seeded before
 the servers start. Use the same server settings as
-`rust/UC_OIDC_E2E.md` (`SERVER_SERVLET_SESSION_COOKIE_SECURE=false`,
-`SERVER_SERVLET_SESSION_COOKIE_SAME_SITE=lax`, matching `BRAINID_AUTH_CLIENTS_UC_SECRET` /
+`rust/UC_OIDC_E2E.md` (`BRAINID_SESSION_COOKIE_SECURE=false`,
+`BRAINID_SESSION_COOKIE_SAME_SITE=lax`, matching `BRAINID_AUTH_CLIENTS_UC_SECRET` /
 `BRAINID_AUTH_UC_CLIENT_SECRET`, and UC public URL 1988):
 
 ```sh
@@ -70,8 +69,7 @@ node rust/scripts/e2e-jwt-flow.mjs http://localhost:1991 http://localhost:1988
 node rust/scripts/e2e-jwt-seed.mjs --cleanup
 ```
 
-The database and Redis rows must be removed before `verify-replays.sh` (the recorded mgt
-app-list responses do not include the two extra apps). Optional env:
+Optional env:
 `BRAINID_E2E_ADMIN_USERNAME` / `BRAINID_E2E_ADMIN_PASSWORD` (defaults `parsonbyte` /
 `Brainid@2026`), `BRAINID_E2E_JWT_DEBUG=1` (step names/statuses only) and the Redis guard
 variables `BRAINID_E2E_REDIS_HOST/PORT/DB/PASSWORD`.
@@ -164,7 +162,6 @@ is kept as historical parity evidence.
 - `cargo fmt --all --check` pass; `cargo clippy --workspace --all-targets -- -D warnings` pass.
 - `cargo test --workspace`: **1474 passed, 0 failed** in the shared round-14 tree (includes the
   concurrent round-14 mail-delivery tests; UC is 136, protocol-jwt 13).
-- `bash rust/scripts/verify-replays.sh`: **314/314** (auth 12, uc 25, mgt 272, openapi 5).
 - Historical (before Java removal) `e2e-jwt-flow.mjs` four-URL run: `match: true`, 27 compared
   steps, 31/31 checks per side.
 
@@ -227,5 +224,3 @@ is kept as historical parity evidence.
 - The fixture uses `brainid_app_cert` and hosts a self-signed cert; HTTPS and cross-host
   ACS/SLO URLs are not exercised (all app URLs are example.test placeholders and only locations/
   forms are decoded).
-- No rust-anything recordings were added for JWT/SAML (random tokens, ids and signatures keep
-  HTTP bodies non-deterministic); the recorded 314 cases are unchanged and still replay.

@@ -1,6 +1,6 @@
 # Audit publication and Elasticsearch query parity (gap-audit)
 
-This round wires the documented audit gap from `rust/EQUIVALENCE.md` §5: Rust mutations now
+Rust mutations now
 publish `brainid_audit` rows and daily Elasticsearch documents, and the management console's
 audit list, user-login audit list and analysis endpoints read Elasticsearch through the ported
 `AuditQueryFactory` instead of the relational approximation.
@@ -41,7 +41,7 @@ audit list, user-login audit list and analysis endpoints read Elasticsearch thro
   type and the authentication provider type, so audit actors get Java's `auth_type`.
 - `apps/brainid-mgt/src/state.rs`, `apps/brainid-open-api/src/lib.rs`, `apps/brainid-uc/src/lib.rs`:
   `AppState.audit: brainid_audit::runtime::AuditRuntime` built from the existing pool and
-  `BRAINID_ELASTICSEARCH_URIS` (fallback `SPRING_ELASTICSEARCH_URIS`, default
+  `BRAINID_ELASTICSEARCH_URIS` (fallback `BRAINID_ELASTICSEARCH_URIS`, default
   `http://localhost:9200`).
 - `rust/scripts/e2e-audit.mjs`: Rust-only end-to-end audit check.
 
@@ -93,13 +93,10 @@ Historical manual analysis probe against the Java and Rust servers (fixed window
 - `cargo test --workspace`: **1564 passed, 0 failed** (2026-12-23).
 - `cargo clippy -p brainid-audit -p brainid-mgt -p brainid-open-api -p brainid-uc --all-targets --no-deps -- -D warnings`: clean.
 - `cargo fmt --all --check`: clean.
-- `bash rust/scripts/verify-replays.sh`: **314/314** (auth 12, uc 25, mgt 272, openapi 5),
-  exit 0 (2026-12-23; run after the other gap agents' verification). mgt's recorded audit-list
-  cases are empty-result queries and continue to match with the ES-backed implementation.
 
 ## Gap-closure round 2 — browscap UA parsing and failure audit
 
-Changes (details in `crates/brainid-audit/GAPS.md`):
+Changes:
 
 - `crates/brainid-audit/src/user_agent.rs` ports browscap-java 1.5.1 (wildcards, rule
   ordering, COMMON-literal filters, `?`) over the bundled browscap-6001008 ruleset,
@@ -143,9 +140,7 @@ Running Rust: http://localhost:13002
 - `cargo test --workspace`: **1627 passed, 0 failed** (includes the 10 new audit tests).
 - `cargo clippy --workspace --all-targets -- -D warnings`: clean.
 - `cargo fmt --all --check`: clean.
-- `bash rust/scripts/verify-replays.sh`: **314/314** (auth 12, uc 25, mgt 272, openapi 5),
-  exit 0 (run after the audit changes).
 
 ## Known remaining limits
 
-See `crates/brainid-audit/GAPS.md`.
+See the audit crate tests for the current coverage.

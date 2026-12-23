@@ -5,7 +5,7 @@ description: Use when about to claim work is complete, fixed, or passing, before
 
 # Verification Before Completion
 
-> **Project adaptation:** The repository's `AGENTS.md` defines the verification commands. From the repository root run `bash rust/scripts/verify-all.sh` (format, clippy, workspace tests, and the recorded HTTP replays). For web changes also run, from `brainid-web/`: `bun install --frozen-lockfile`, `bun run typecheck`, `bun run test`, and `bun run build:api-client`. `.agents/rules/testing.md` requires the full verification after every completed change, even a documentation-only change; skip it only when the user explicitly waives testing. Report the command and its actual result; if it cannot run, say so.
+> **Project adaptation:** The repository's `AGENTS.md` defines the verification commands. From the repository root run `bash rust/scripts/verify-all.sh` (format, clippy, workspace tests). For web changes also run, from `brainid-web/`: `bun install --frozen-lockfile`, `bun run typecheck`, `bun run test`, and `bun run build:api-client`. `.agents/rules/testing.md` requires the full verification after every completed change, even a documentation-only change; skip it only when the user explicitly waives testing. Report the command and its actual result; if it cannot run, say so.
 
 ## Overview
 

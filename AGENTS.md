@@ -52,7 +52,7 @@ These instructions apply to the entire repository.
   Cross-service asynchronous messaging uses RabbitMQ through the `brainid-rabbitmq` crate (a
   `lapin` AMQP client): configuration refresh, session revocation notifications, and mail/SMS
   delivery use RabbitMQ; local audit events remain in-process. RabbitMQ connection settings use
-  the standard `SPRING_RABBITMQ_*` variables; without any RabbitMQ setting the applications skip
+  the standard `BRAINID_RABBITMQ_*` variables; without any RabbitMQ setting the applications skip
   RabbitMQ consumers and connection attempts.
 - Business application protocols live in the `crates/brainid-protocol` crates: OIDC is hosted by
   `apps/brainid-auth`, while Form, JWT, CAS and SAML endpoints are hosted by `apps/brainid-uc` and
@@ -80,20 +80,20 @@ These instructions apply to the entire repository.
   document name derive from it. Do not hardcode the version elsewhere. After changing it, update
   the Cargo workspace version and run `bun run version:sync` from `brainid-web/`.
 - Full Rust verification: `bash rust/scripts/verify-all.sh` — runs `cargo fmt --all --check`,
-  `cargo clippy --workspace --all-targets -- -D warnings`, `cargo test --workspace`, and the
-  recorded HTTP replays (`rust-anything app replay`, 314 cases). The replay step expects local
-  PostgreSQL, Redis, RabbitMQ, and Elasticsearch, Python 3, and the `rust-anything` CLI.
-  On a fresh PostgreSQL instance, run `bash rust/scripts/bootstrap-db.sh` first (see
-  `rust/DB_BOOTSTRAP.md`). `cargo build --workspace` builds every crate and application.
+  `cargo clippy --workspace --all-targets -- -D warnings`, and `cargo test --workspace`, then the
+  Rust-native auth HTTP contract smoke test (`apps/brainid-auth/tests/http_contract.rs`) against
+  local PostgreSQL and Redis. On a fresh PostgreSQL instance, run `bash rust/scripts/bootstrap-db.sh`
+  before starting the applications (see `rust/DB_BOOTSTRAP.md`). `cargo build --workspace` builds
+  every crate and application.
 - Web verification: from `brainid-web/`, run `bun install --frozen-lockfile`, `bun run typecheck`,
   `bun run test`, and `bun run build:api-client` — none are part of `bash rust/scripts/verify-all.sh`.
   `bun run version:check` rejects version drift, and `bun run openapi:generate` must leave the
   generated `@brainid/api-client` unchanged.
 - Integration verification: `.github/workflows/ci.yml` has `rust`, `web`, `security`, and `e2e` jobs.
   `rust` runs `cargo fmt --all --check`, `cargo clippy --workspace --all-targets -- -D warnings`,
-  `cargo test --workspace`, then `bash rust/scripts/bootstrap-db.sh` and
-  `bash rust/scripts/verify-replays.sh` with PostgreSQL, Redis, RabbitMQ, and Elasticsearch service
-  containers plus Node.js 24 and `rust-anything`. `web` runs the `bun run openapi:generate` drift
+  `cargo test --workspace`, then `bash rust/scripts/bootstrap-db.sh` against PostgreSQL, then
+  `BRAINID_HTTP_SMOKE=1 cargo test -p brainid-auth --test http_contract`.
+  `web` runs the `bun run openapi:generate` drift
   check (Java 25 is installed only for the openapi-generator-cli tool), `bun run version:check`,
   `bun run build:api-client`, `bun run typecheck`, and `bun run test`. `e2e` bootstraps the
   database, builds the Rust image, starts the compose stack, and runs the Playwright smoke suite.
@@ -270,7 +270,7 @@ These instructions apply to the entire repository.
   `privkey.pem`. The image serves TLS from them by default; `BRAINID_HTTP_ONLY=true` serves
   plain HTTP on `8080` and is the generic stack's local default and the 1Panel mode behind the
   external TLS-terminating proxy. The generic stack defaults session cookies to `Secure=true`
-  and `SameSite=lax`; when it terminates TLS itself set `SERVER_SERVLET_SESSION_COOKIE_SAME_SITE=none`
+  and `SameSite=lax`; when it terminates TLS itself set `BRAINID_SESSION_COOKIE_SAME_SITE=none`
   only if a cross-site POST must carry the session cookie, and set
   `BRAINID_SESSION_COOKIE_DOMAIN` to the shared parent domain of the four hosts.
 - Each process derives its public base URL (`brainid.server.*-public-base-url`, used by OIDC
@@ -282,14 +282,15 @@ These instructions apply to the entire repository.
   themselves. Bootstrap a fresh PostgreSQL database with `bash rust/scripts/bootstrap-db.sh`
   before first start (see `rust/DB_BOOTSTRAP.md`); it uses `psql` (or a Dockerized PostgreSQL
   client when `psql` is absent) and needs Node.js 24.7+ when it creates the administrator or the
-  AES secret. It reads the `SPRING_DATASOURCE_*` variables and `BRAINID_BOOTSTRAP_ADMIN_PASSWORD`
+  AES secret. It reads the `BRAINID_DATASOURCE_*` variables and `BRAINID_BOOTSTRAP_ADMIN_PASSWORD`
   (fallback `BRAINID_E2E_ADMIN_PASSWORD`) when it seeds the `parsonbyte` administrator. The
-  script applies `rust/db/schema.sql` (a snapshot of the schema produced by the former Liquibase
-  migrations) when the schema is absent, seeds baseline data from `rust/db/seed.sql`, is
-  idempotent, and never overwrites an existing administrator. On a fresh database it generates a
-  random `security.aes_secret` (optional override: `BRAINID_BOOTSTRAP_AES_SECRET`); an existing
-  secret is preserved. There is no `initial.password` system property or first-boot password
-  file in the Rust applications.
+  script runs the Liquibase changelogs in `migrations/` (using the `liquibase` CLI when present,
+  otherwise the `liquibase/liquibase` Docker image), then seeds baseline data from
+  `rust/db/seed.sql`; it is idempotent and never overwrites an existing administrator. New schema
+  changes go into `migrations/db/*.xml` and are included from the master changelog. On a fresh
+  database it generates a random `security.aes_secret` (optional override:
+  `BRAINID_BOOTSTRAP_AES_SECRET`); an existing secret is preserved. There is no `initial.password`
+  system property or first-boot password file in the Rust applications.
 - Each application exposes `/actuator/health`, `/actuator/health/readiness` and
   `/actuator/health/liveness` on its own port; the container health check probes readiness and
   `/healthz` through nginx, and the nginx templates return 404 for `/actuator/`. Actuator

@@ -84,7 +84,7 @@ Rust auth binary. Start the Rust auth server with the UC public base URL and cli
 # 1. Rust binary on 1991
 export PATH="$CARGO_HOME/bin:$HOME/.cargo/bin:$PATH"
 cargo build -p brainid-auth
-PORT=1991 SERVER_SERVLET_SESSION_COOKIE_SECURE=false SERVER_SERVLET_SESSION_COOKIE_SAME_SITE=lax \
+PORT=1991 BRAINID_SESSION_COOKIE_SECURE=false BRAINID_SESSION_COOKIE_SAME_SITE=lax \
 BRAINID_SERVER_AUTHPUBLICBASEURL=http://localhost:1991 \
 BRAINID_SERVER_UCPUBLICBASEURL=http://localhost:1989 \
 BRAINID_SERVER_MGTPUBLICBASEURL=http://localhost:1898 \
