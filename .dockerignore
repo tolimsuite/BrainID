@@ -13,3 +13,6 @@ brainid-web/e2e/playwright-report
 **/src/main/resources/fe
 deploy/certs
 deploy/.env
+
+target
+logs
