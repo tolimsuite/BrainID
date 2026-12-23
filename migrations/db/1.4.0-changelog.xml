@@ -1,0 +1,74 @@
+<?xml version="1.0" encoding="UTF-8" standalone="no"?>
+<databaseChangeLog
+        xmlns="http://www.liquibase.org/xml/ns/dbchangelog"
+        xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+        xsi:schemaLocation="http://www.liquibase.org/xml/ns/dbchangelog https://www.liquibase.org/xml/ns/dbchangelog/dbchangelog-4.3.xsd
+          http://www.liquibase.org/xml/ns/dbchangelog https://www.liquibase.org/xml/ns/pro/liquibase-pro-4.3.xsd">
+    <property name="brainid_table_prefix" value="brainid_"/>
+    <changeSet author="BrainID" id="1.4.0-cas-saml-config">
+        <createTable tableName="${brainid_table_prefix}app_cas_config">
+            <column name="id_" type="VARCHAR(64)">
+                <constraints nullable="false" primaryKey="true"/>
+            </column>
+            <column name="app_id" type="VARCHAR(64)">
+                <constraints nullable="false"/>
+            </column>
+            <column name="service_urls" type="JSON"/>
+            <column name="ticket_time_to_live" type="BIGINT"/>
+            <column name="create_by" type="VARCHAR(64)">
+                <constraints nullable="false"/>
+            </column>
+            <column defaultValueComputed="CURRENT_TIMESTAMP" name="create_time" type="timestamp">
+                <constraints nullable="false"/>
+            </column>
+            <column name="update_by" type="VARCHAR(64)">
+                <constraints nullable="false"/>
+            </column>
+            <column defaultValueComputed="CURRENT_TIMESTAMP" name="update_time" type="timestamp">
+                <constraints nullable="false"/>
+            </column>
+            <column name="remark_" type="TEXT"/>
+            <column name="is_deleted" type="BOOLEAN" defaultValueBoolean="false">
+                <constraints nullable="true"/>
+            </column>
+        </createTable>
+        <createTable tableName="${brainid_table_prefix}app_saml_config">
+            <column name="id_" type="VARCHAR(64)">
+                <constraints nullable="false" primaryKey="true"/>
+            </column>
+            <column name="app_id" type="VARCHAR(64)">
+                <constraints nullable="false"/>
+            </column>
+            <column name="sp_entity_id" type="VARCHAR(500)"/>
+            <column name="acs_url" type="VARCHAR(1000)"/>
+            <column name="name_id_format" type="VARCHAR(50)"/>
+            <column name="name_id_value_type" type="VARCHAR(32)"/>
+            <column name="assertion_time_to_live" type="BIGINT"/>
+            <column name="sign_assertion" type="BOOLEAN"/>
+            <column name="create_by" type="VARCHAR(64)">
+                <constraints nullable="false"/>
+            </column>
+            <column defaultValueComputed="CURRENT_TIMESTAMP" name="create_time" type="timestamp">
+                <constraints nullable="false"/>
+            </column>
+            <column name="update_by" type="VARCHAR(64)">
+                <constraints nullable="false"/>
+            </column>
+            <column defaultValueComputed="CURRENT_TIMESTAMP" name="update_time" type="timestamp">
+                <constraints nullable="false"/>
+            </column>
+            <column name="remark_" type="TEXT"/>
+            <column name="is_deleted" type="BOOLEAN" defaultValueBoolean="false">
+                <constraints nullable="true"/>
+            </column>
+        </createTable>
+        <createIndex tableName="${brainid_table_prefix}app_cas_config" indexName="uk_cas_appid" unique="true">
+            <column name="app_id"/>
+            <column name="is_deleted"/>
+        </createIndex>
+        <createIndex tableName="${brainid_table_prefix}app_saml_config" indexName="uk_saml_appid" unique="true">
+            <column name="app_id"/>
+            <column name="is_deleted"/>
+        </createIndex>
+    </changeSet>
+</databaseChangeLog>

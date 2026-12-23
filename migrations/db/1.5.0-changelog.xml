@@ -1,0 +1,166 @@
+<?xml version="1.0" encoding="UTF-8" standalone="no"?>
+<databaseChangeLog
+        xmlns="http://www.liquibase.org/xml/ns/dbchangelog"
+        xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+        xsi:schemaLocation="http://www.liquibase.org/xml/ns/dbchangelog https://www.liquibase.org/xml/ns/dbchangelog/dbchangelog-4.3.xsd
+          http://www.liquibase.org/xml/ns/dbchangelog https://www.liquibase.org/xml/ns/pro/liquibase-pro-4.3.xsd">
+    <property name="brainid_table_prefix" value="brainid_"/>
+    <changeSet author="BrainID" id="1.5.0-authentication-policy-and-mfa">
+        <createTable tableName="${brainid_table_prefix}authentication_policies">
+            <column name="id_" type="VARCHAR(64)">
+                <constraints nullable="false" primaryKey="true"/>
+            </column>
+            <column name="name_" type="VARCHAR(128)">
+                <constraints nullable="false"/>
+            </column>
+            <column name="priority_" type="INTEGER" defaultValueNumeric="100">
+                <constraints nullable="false"/>
+            </column>
+            <column name="effect_" type="VARCHAR(16)">
+                <constraints nullable="false"/>
+            </column>
+            <column name="user_scope" type="VARCHAR(16)">
+                <constraints nullable="false"/>
+            </column>
+            <column name="time_scope" type="VARCHAR(16)">
+                <constraints nullable="false"/>
+            </column>
+            <column name="start_time" type="TIMESTAMP WITH TIME ZONE"/>
+            <column name="end_time" type="TIMESTAMP WITH TIME ZONE"/>
+            <column name="region_scope" type="VARCHAR(16)">
+                <constraints nullable="false"/>
+            </column>
+            <column name="require_mfa" type="BOOLEAN" defaultValueBoolean="false">
+                <constraints nullable="false"/>
+            </column>
+            <column name="is_enabled" type="BOOLEAN" defaultValueBoolean="true">
+                <constraints nullable="false"/>
+            </column>
+            <column name="create_by" type="VARCHAR(64)">
+                <constraints nullable="false"/>
+            </column>
+            <column defaultValueComputed="CURRENT_TIMESTAMP" name="create_time" type="timestamp">
+                <constraints nullable="false"/>
+            </column>
+            <column name="update_by" type="VARCHAR(64)">
+                <constraints nullable="false"/>
+            </column>
+            <column defaultValueComputed="CURRENT_TIMESTAMP" name="update_time" type="timestamp">
+                <constraints nullable="false"/>
+            </column>
+            <column name="remark_" type="TEXT"/>
+            <column name="is_deleted" type="BOOLEAN" defaultValueBoolean="false"/>
+        </createTable>
+        <createIndex indexName="idx_authentication_policies_enabled_priority" tableName="${brainid_table_prefix}authentication_policies">
+            <column name="is_enabled"/>
+            <column name="priority_"/>
+            <column name="create_time"/>
+        </createIndex>
+        <createTable tableName="${brainid_table_prefix}authentication_policy_subjects">
+            <column name="id_" type="VARCHAR(64)">
+                <constraints nullable="false" primaryKey="true"/>
+            </column>
+            <column name="policy_id" type="VARCHAR(64)">
+                <constraints nullable="false"/>
+            </column>
+            <column name="subject_type" type="VARCHAR(20)">
+                <constraints nullable="false"/>
+            </column>
+            <column name="subject_id" type="VARCHAR(64)">
+                <constraints nullable="false"/>
+            </column>
+            <column name="excluded" type="BOOLEAN" defaultValueBoolean="false">
+                <constraints nullable="false"/>
+            </column>
+            <column name="create_by" type="VARCHAR(64)">
+                <constraints nullable="false"/>
+            </column>
+            <column defaultValueComputed="CURRENT_TIMESTAMP" name="create_time" type="timestamp">
+                <constraints nullable="false"/>
+            </column>
+            <column name="update_by" type="VARCHAR(64)">
+                <constraints nullable="false"/>
+            </column>
+            <column defaultValueComputed="CURRENT_TIMESTAMP" name="update_time" type="timestamp">
+                <constraints nullable="false"/>
+            </column>
+            <column name="remark_" type="TEXT"/>
+            <column name="is_deleted" type="BOOLEAN" defaultValueBoolean="false"/>
+        </createTable>
+        <createIndex indexName="idx_authentication_policy_subjects_policy" tableName="${brainid_table_prefix}authentication_policy_subjects">
+            <column name="policy_id"/>
+        </createIndex>
+        <createIndex indexName="idx_authentication_policy_subjects_subject" tableName="${brainid_table_prefix}authentication_policy_subjects">
+            <column name="subject_type"/>
+            <column name="subject_id"/>
+        </createIndex>
+        <createTable tableName="${brainid_table_prefix}authentication_policy_regions">
+            <column name="id_" type="VARCHAR(64)">
+                <constraints nullable="false" primaryKey="true"/>
+            </column>
+            <column name="policy_id" type="VARCHAR(64)">
+                <constraints nullable="false"/>
+            </column>
+            <column name="region_code" type="VARCHAR(16)">
+                <constraints nullable="false"/>
+            </column>
+            <column name="create_by" type="VARCHAR(64)">
+                <constraints nullable="false"/>
+            </column>
+            <column defaultValueComputed="CURRENT_TIMESTAMP" name="create_time" type="timestamp">
+                <constraints nullable="false"/>
+            </column>
+            <column name="update_by" type="VARCHAR(64)">
+                <constraints nullable="false"/>
+            </column>
+            <column defaultValueComputed="CURRENT_TIMESTAMP" name="update_time" type="timestamp">
+                <constraints nullable="false"/>
+            </column>
+            <column name="remark_" type="TEXT"/>
+            <column name="is_deleted" type="BOOLEAN" defaultValueBoolean="false"/>
+        </createTable>
+        <createIndex indexName="idx_authentication_policy_regions_policy" tableName="${brainid_table_prefix}authentication_policy_regions">
+            <column name="policy_id"/>
+        </createIndex>
+        <createIndex indexName="idx_authentication_policy_regions_code" tableName="${brainid_table_prefix}authentication_policy_regions">
+            <column name="region_code"/>
+        </createIndex>
+        <createTable tableName="${brainid_table_prefix}user_mfa_credentials">
+            <column name="id_" type="VARCHAR(64)">
+                <constraints nullable="false" primaryKey="true"/>
+            </column>
+            <column name="user_id" type="VARCHAR(64)">
+                <constraints nullable="false"/>
+            </column>
+            <column name="method" type="VARCHAR(20)">
+                <constraints nullable="false"/>
+            </column>
+            <column name="secret_" type="TEXT"/>
+            <column name="last_used_step" type="BIGINT"/>
+            <column name="is_enabled" type="BOOLEAN" defaultValueBoolean="true">
+                <constraints nullable="false"/>
+            </column>
+            <column name="create_by" type="VARCHAR(64)">
+                <constraints nullable="false"/>
+            </column>
+            <column defaultValueComputed="CURRENT_TIMESTAMP" name="create_time" type="timestamp">
+                <constraints nullable="false"/>
+            </column>
+            <column name="update_by" type="VARCHAR(64)">
+                <constraints nullable="false"/>
+            </column>
+            <column defaultValueComputed="CURRENT_TIMESTAMP" name="update_time" type="timestamp">
+                <constraints nullable="false"/>
+            </column>
+            <column name="remark_" type="TEXT"/>
+            <column name="is_deleted" type="BOOLEAN" defaultValueBoolean="false"/>
+        </createTable>
+        <createIndex indexName="idx_user_mfa_credentials_user" tableName="${brainid_table_prefix}user_mfa_credentials">
+            <column name="user_id"/>
+        </createIndex>
+        <addUniqueConstraint tableName="${brainid_table_prefix}user_mfa_credentials" columnNames="user_id, method" constraintName="uq_user_mfa_credentials_user_method"/>
+        <addForeignKeyConstraint baseTableName="${brainid_table_prefix}authentication_policy_subjects" baseColumnNames="policy_id" constraintName="fk_authentication_policy_subjects_policy" referencedTableName="${brainid_table_prefix}authentication_policies" referencedColumnNames="id_" onDelete="CASCADE"/>
+        <addForeignKeyConstraint baseTableName="${brainid_table_prefix}authentication_policy_regions" baseColumnNames="policy_id" constraintName="fk_authentication_policy_regions_policy" referencedTableName="${brainid_table_prefix}authentication_policies" referencedColumnNames="id_" onDelete="CASCADE"/>
+        <addForeignKeyConstraint baseTableName="${brainid_table_prefix}user_mfa_credentials" baseColumnNames="user_id" constraintName="fk_user_mfa_credentials_user" referencedTableName="${brainid_table_prefix}user" referencedColumnNames="id_" onDelete="CASCADE"/>
+    </changeSet>
+</databaseChangeLog>
