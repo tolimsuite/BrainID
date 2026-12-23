@@ -981,4 +981,3 @@ main().catch((error) => {
   console.error('e2e-saved-redirect: ' + (error && error.stack ? error.stack : error));
   process.exit(1);
 });
-
