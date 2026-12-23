@@ -133,7 +133,7 @@ jobs:
           echo "$CCR_PASSWORD" | docker login --username "$CCR_USERNAME" --password-stdin "$CCR_REGISTRY"
       - name: Set up QEMU
         if: steps.version.outputs.release == 'true'
-        uses: docker/setup-qemu-action@v3
+        uses: docker/setup-qemu-action@v4
       - name: Set up Docker Buildx
         if: steps.version.outputs.release == 'true'
         uses: docker/setup-buildx-action@v4
