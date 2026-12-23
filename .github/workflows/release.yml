@@ -82,18 +82,25 @@ jobs:
 
           echo "version=$version" >> "$GITHUB_OUTPUT"
           echo "release=$release" >> "$GITHUB_OUTPUT"
-      - name: Install Java 25
+      - name: Install Rust
         if: steps.version.outputs.release == 'true'
-        uses: actions/setup-java@v6
+        uses: dtolnay/rust-toolchain@stable
         with:
-          distribution: temurin
-          java-version: '25'
-      - name: Set up Gradle caching
+          components: rustfmt, clippy
+      - name: Cache Rust build outputs
         if: steps.version.outputs.release == 'true'
-        uses: gradle/actions/setup-gradle@v6
-      - name: Build and test, validate the OpenAPI contract
+        uses: Swatinem/rust-cache@v2
+      - name: Verify formatting
         if: steps.version.outputs.release == 'true'
-        run: ./gradlew --no-daemon build
+        run: cargo fmt --all --check
+      - name: Lint with Clippy
+        if: steps.version.outputs.release == 'true'
+        run: cargo clippy --workspace --all-targets -- -D warnings
+      - name: Build and test
+        if: steps.version.outputs.release == 'true'
+        run: |
+          cargo build --workspace --locked
+          cargo test --workspace --locked
       - name: Configure Docker upload concurrency
         if: steps.version.outputs.release == 'true'
         shell: bash
@@ -124,6 +131,9 @@ jobs:
           CCR_PASSWORD: ${{ secrets.CCR_PASSWORD }}
         run: |
           echo "$CCR_PASSWORD" | docker login --username "$CCR_USERNAME" --password-stdin "$CCR_REGISTRY"
+      - name: Set up QEMU
+        if: steps.version.outputs.release == 'true'
+        uses: docker/setup-qemu-action@v3
       - name: Set up Docker Buildx
         if: steps.version.outputs.release == 'true'
         uses: docker/setup-buildx-action@v4
@@ -136,6 +146,7 @@ jobs:
         uses: docker/build-push-action@v7
         with:
           context: .
+          file: Dockerfile
           platforms: linux/amd64
           load: true
           tags: ${{ env.IMAGE }}:${{ steps.version.outputs.version }}
@@ -160,6 +171,7 @@ jobs:
         uses: docker/build-push-action@v7
         with:
           context: .
+          file: Dockerfile
           platforms: linux/arm64
           load: true
           tags: ${{ env.IMAGE }}:${{ steps.version.outputs.version }}

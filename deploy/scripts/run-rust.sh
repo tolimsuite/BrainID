@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
-component="${1:?usage: run-java.sh <mgt|uc|open-api|auth>}"
+component="${1:?usage: run-rust.sh <mgt|uc|open-api|auth>}"
 
 public_scheme() {
   case "${BRAINID_HTTP_ONLY:-false}" in
@@ -36,20 +36,21 @@ export BRAINID_SERVER_AUTHPUBLICBASEURL
 
 case "${component}" in
   auth)
-    read -r -a opts <<< "${AUTH_JAVA_OPTS:--Xms192m -Xmx384m -XX:MaxMetaspaceSize=224m -XX:MaxDirectMemorySize=64m -Xss512k -XX:TieredStopAtLevel=1}"
-    exec java -Dliquibase.changeLogLockPollRate=1 "${opts[@]}" -cp "/app/apps/auth.jar:/app/libs/auth/*" cn.tolim.brainid.auth.AuthApplication
+    export PORT=1990
+    exec /app/bin/brainid-auth
     ;;
   mgt)
-    read -r -a opts <<< "-Duser.home=/data ${MGT_JAVA_OPTS:--Xms192m -Xmx384m -XX:MaxMetaspaceSize=224m -XX:MaxDirectMemorySize=64m -Xss512k -XX:TieredStopAtLevel=1}"
-    exec java -Dliquibase.changeLogLockPollRate=1 "${opts[@]}" -cp "/app/apps/mgt.jar:/app/libs/mgt/*" cn.tolim.brainid.mgt.MgtApplication
+    export PORT=1898
+    export HOME=/data
+    exec /app/bin/brainid-mgt
     ;;
   uc)
-    read -r -a opts <<< "${UC_JAVA_OPTS:--Xms192m -Xmx384m -XX:MaxMetaspaceSize=224m -XX:MaxDirectMemorySize=64m -Xss512k -XX:TieredStopAtLevel=1}"
-    exec java -Dliquibase.changeLogLockPollRate=1 "${opts[@]}" -cp "/app/apps/uc.jar:/app/libs/uc/*" cn.tolim.brainid.uc.UcApplication
+    export PORT=1989
+    exec /app/bin/brainid-uc
     ;;
   open-api)
-    read -r -a opts <<< "${OPENAPI_JAVA_OPTS:--Xms128m -Xmx256m -XX:MaxMetaspaceSize=224m -XX:MaxDirectMemorySize=48m -Xss512k -XX:TieredStopAtLevel=1}"
-    exec java -Dliquibase.changeLogLockPollRate=1 "${opts[@]}" -cp "/app/apps/open-api.jar:/app/libs/open-api/*" cn.tolim.brainid.openapi.OpenApiApplication
+    export PORT=1988
+    exec /app/bin/brainid-open-api
     ;;
   *)
     echo "unknown component: ${component}" >&2

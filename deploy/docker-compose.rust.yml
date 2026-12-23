@@ -1,5 +1,3 @@
-# Overlay that switches the existing deploy/docker-compose.yml service to the Rust image.
-# Usage (from deploy/): docker compose -f docker-compose.yml -f docker-compose.rust.yml up -d
 services:
   brainid:
     image: ${BRAINID_RUST_IMAGE:-brainid-rust:local}

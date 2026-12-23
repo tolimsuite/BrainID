@@ -1,63 +1,76 @@
 # syntax=docker/dockerfile:1.7
 
-FROM --platform=$BUILDPLATFORM oven/bun:1.5.0-alpine AS bun
+ARG NODE_IMAGE=node:26-alpine
+ARG BUN_IMAGE=oven/bun:1.5.0-alpine
+ARG RUST_IMAGE=rust:1.95-bookworm
+ARG RUNTIME_IMAGE=debian:bookworm-slim
 
-FROM --platform=$BUILDPLATFORM node:26-alpine AS web
+FROM --platform=$BUILDPLATFORM ${BUN_IMAGE} AS bun
+
+FROM --platform=$BUILDPLATFORM ${NODE_IMAGE} AS web
 COPY --from=bun /usr/local/bin/bun /usr/local/bin/bun
 WORKDIR /src/brainid-web
-COPY brainid-web ./
+COPY brainid-web/ ./
 RUN bun install --frozen-lockfile \
  && bun run --filter @brainid/uc build \
  && bun run --filter @brainid/mgt build \
  && bun run --filter @brainid/auth build
 
-FROM --platform=$BUILDPLATFORM eclipse-temurin:25-jdk-noble AS backend
+FROM --platform=$BUILDPLATFORM ${RUST_IMAGE} AS backend
+ARG TARGETARCH
 WORKDIR /src
-ARG BRAINID_VERSION
-COPY . .
-COPY --from=web /src/brainid-web/apps/uc/dist/ brainid-uc/src/main/resources/fe/
-COPY --from=web /src/brainid-web/apps/mgt/dist/ brainid-mgt/src/main/resources/fe/
-COPY --from=web /src/brainid-web/apps/auth/dist/ brainid-auth/src/main/resources/fe/
 RUN set -eux; \
-    version="${BRAINID_VERSION:-$(tr -d '[:space:]' < VERSIONS)}"; \
-    test -n "$version"; \
-    ./gradlew --no-daemon \
-      :brainid-uc:bootJar \
-      :brainid-mgt:bootJar \
-      :brainid-open-api:bootJar \
-      :brainid-auth:bootJar \
- && mkdir -p /out/apps /out/libs /out/lib-store \
- && for app in uc mgt open-api auth; do \
-      cp "brainid-${app}/build/libs/brainid-${app}-${version}.jar" "/out/${app}-boot.jar"; \
-      java -Djarmode=tools -jar "/out/${app}-boot.jar" extract --layers --destination "/out/extract/${app}"; \
-      cp "/out/extract/${app}/application/"*.jar "/out/apps/${app}.jar"; \
-      mkdir -p "/out/libs/${app}"; \
-      for jar in "/out/extract/${app}/dependencies/lib/"*.jar "/out/extract/${app}/application/lib/"*.jar; do \
-        [ -e "$jar" ] || continue; \
-        name="$(basename "$jar")"; \
-        if [ -e "/out/lib-store/${name}" ] && ! cmp -s "$jar" "/out/lib-store/${name}"; then \
-          echo "dependency conflict: ${name} differs for ${app}" >&2; exit 1; \
-        fi; \
-        cp -n "$jar" "/out/lib-store/${name}"; \
-        ln -sfn "../../lib-store/${name}" "/out/libs/${app}/${name}"; \
-      done; \
-    done \
- && rm -rf /out/extract /out/*-boot.jar
+    host="$(rustc -vV | sed -n 's/^host: //p')"; \
+    case "${TARGETARCH}" in \
+      amd64) target="x86_64-unknown-linux-gnu" ;; \
+      arm64) target="aarch64-unknown-linux-gnu" ;; \
+      *) echo "unsupported target architecture: ${TARGETARCH}" >&2; exit 1 ;; \
+    esac; \
+    echo "${target}" > /tmp/rust-target; \
+    if [ "${target}" != "${host}" ]; then \
+      if [ "${host}" != "x86_64-unknown-linux-gnu" ] || [ "${target}" != "aarch64-unknown-linux-gnu" ]; then \
+        echo "unsupported cross build: ${host} -> ${target}" >&2; exit 1; \
+      fi; \
+      apt-get update; \
+      apt-get install -y --no-install-recommends gcc-aarch64-linux-gnu libc6-dev-arm64-cross; \
+      rm -rf /var/lib/apt/lists/*; \
+      rustup target add "${target}"; \
+    fi
+COPY Cargo.toml Cargo.lock ./
+COPY apps/ ./apps/
+COPY crates/ ./crates/
+RUN --mount=type=cache,target=/usr/local/cargo/registry \
+    set -eux; \
+    target="$(cat /tmp/rust-target)"; \
+    host="$(rustc -vV | sed -n 's/^host: //p')"; \
+    if [ "${target}" != "${host}" ]; then \
+      export CARGO_TARGET_AARCH64_UNKNOWN_LINUX_GNU_LINKER=aarch64-linux-gnu-gcc; \
+      export CC_aarch64_unknown_linux_gnu=aarch64-linux-gnu-gcc; \
+      export AR_aarch64_unknown_linux_gnu=aarch64-linux-gnu-ar; \
+    fi; \
+    cargo build --locked --release --target "${target}" \
+      -p brainid-auth -p brainid-uc -p brainid-mgt -p brainid-open-api; \
+    mkdir -p /out/bin; \
+    for bin in brainid-auth brainid-uc brainid-mgt brainid-open-api; do \
+      cp "target/${target}/release/${bin}" "/out/bin/${bin}"; \
+    done
 
-FROM eclipse-temurin:25-jre-noble
+FROM ${RUNTIME_IMAGE} AS runtime
+ARG BRAINID_VERSION
 ENV TZ=Asia/Shanghai
-RUN apt-get update \
- && apt-get install -y --no-install-recommends nginx gettext-base curl supervisor \
- && rm -rf /var/lib/apt/lists/* /etc/nginx/sites-enabled/default /etc/supervisor/conf.d/* \
- && mkdir -p /app/apps /app/libs /app/logs/mgt /app/logs/uc /app/logs/open-api /app/logs/auth /app/run/nginx /data /etc/nginx/templates \
- && sed -i '/^user www-data;/d; s|pid /run/nginx.pid;|pid /app/run/nginx.pid;|' /etc/nginx/nginx.conf \
- && groupadd --gid 10001 brainid \
- && useradd --uid 10001 --gid brainid --home-dir /data --no-create-home --shell /usr/sbin/nologin brainid \
- && chown -R brainid:brainid /app /data /var/lib/nginx /var/log/nginx /etc/nginx/conf.d
+RUN set -eux; \
+    export DEBIAN_FRONTEND=noninteractive; \
+    apt-get update; \
+    apt-get install -y --no-install-recommends nginx gettext-base curl supervisor ca-certificates tzdata libgcc-s1; \
+    rm -rf /var/lib/apt/lists/* /etc/nginx/sites-enabled/default /etc/supervisor/conf.d/*; \
+    mkdir -p /app/bin /app/frontends/auth /app/frontends/uc /app/frontends/mgt \
+      /app/logs/auth /app/logs/mgt /app/logs/uc /app/logs/open-api /app/run/nginx \
+      /data /etc/nginx/templates; \
+    sed -i -E '/^[[:space:]]*user[[:space:]]+www-data;/d; s|^[[:space:]]*pid[[:space:]]+[^;]*;|pid /app/run/nginx.pid;|' /etc/nginx/nginx.conf; \
+    groupadd --gid 10001 brainid; \
+    useradd --uid 10001 --gid brainid --home-dir /data --no-create-home --shell /usr/sbin/nologin brainid; \
+    chown -R brainid:brainid /app /data /var/lib/nginx /var/log/nginx /etc/nginx/conf.d /etc/nginx/templates
 WORKDIR /app
-COPY --from=backend /out/apps/ /app/apps/
-COPY --from=backend /out/lib-store/ /app/lib-store/
-COPY --from=backend /out/libs/ /app/libs/
 COPY deploy/supervisord.conf /etc/supervisor/supervisord.conf
 COPY --chmod=755 deploy/scripts/ /usr/local/bin/
 COPY deploy/nginx/ /etc/nginx/templates/
@@ -66,3 +79,11 @@ HEALTHCHECK --interval=15s --timeout=5s --start-period=180s --retries=5 \
   CMD ["/usr/local/bin/healthcheck.sh"]
 USER brainid
 CMD ["/usr/bin/supervisord", "-c", "/etc/supervisor/supervisord.conf", "-n"]
+
+FROM runtime AS image
+ARG BRAINID_VERSION
+LABEL org.opencontainers.image.version="${BRAINID_VERSION}"
+COPY --from=web --chown=10001:10001 /src/brainid-web/apps/auth/dist/ /app/frontends/auth/
+COPY --from=web --chown=10001:10001 /src/brainid-web/apps/uc/dist/ /app/frontends/uc/
+COPY --from=web --chown=10001:10001 /src/brainid-web/apps/mgt/dist/ /app/frontends/mgt/
+COPY --from=backend --chown=10001:10001 /out/bin/ /app/bin/
