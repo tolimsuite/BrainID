@@ -1,0 +1,46 @@
+{
+  "message" : "操作成功",
+  "requestId" : "[..]",
+  "result" : {
+    "list" : [ {
+      "appCount" : 0,
+      "code" : "office",
+      "createTime" : "[..]",
+      "id" : "ac130002-a29c-1212-81a2-9c4220cb0003",
+      "name" : "Office",
+      "remark" : "This app group is automatically created during system initialization.",
+      "type" : "default"
+    }, {
+      "appCount" : 0,
+      "code" : "ops",
+      "createTime" : "[..]",
+      "id" : "ac130002-a29c-1212-81a2-9c4220c70002",
+      "name" : "Operations",
+      "remark" : "This app group is automatically created during system initialization.",
+      "type" : "default"
+    }, {
+      "appCount" : 0,
+      "code" : "development",
+      "createTime" : "[..]",
+      "id" : "ac130002-a29c-1212-81a2-9c4220c10001",
+      "name" : "Development",
+      "remark" : "This app group is automatically created during system initialization.",
+      "type" : "default"
+    }, {
+      "appCount" : 0,
+      "code" : "rt_flow_seed_app_group",
+      "createTime" : "2026-01-01T00:00:00",
+      "id" : "fd0f10a0-0000-4000-8000-000000000005",
+      "name" : "RT Flow Seed App Group",
+      "remark" : "flow seed",
+      "type" : "custom"
+    } ],
+    "pagination" : {
+      "current" : 1,
+      "total" : 4,
+      "totalPages" : 1
+    }
+  },
+  "status" : "200",
+  "success" : true
+}

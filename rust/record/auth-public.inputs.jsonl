@@ -1,0 +1,12 @@
+{"name":"auth-public-01-login-config","method":"GET","path":"/apis/brainid.tolim.cn/v1/login/config"}
+{"name":"auth-public-02-public-secret","method":"GET","path":"/apis/brainid.tolim.cn/v1/public_secret?type=login"}
+{"name":"auth-public-03-openid-configuration","method":"GET","path":"/.well-known/openid-configuration"}
+{"name":"auth-public-04-jwks","method":"GET","path":"/oauth2/jwks"}
+{"name":"auth-public-05-health","method":"GET","path":"/actuator/health"}
+{"name":"auth-public-06-readiness","method":"GET","path":"/actuator/health/readiness"}
+{"name":"auth-public-07-current-status","method":"GET","path":"/apis/brainid.tolim.cn/v1/session/current_status"}
+{"name":"auth-auth-01-current-status-authenticated","method":"GET","path":"/apis/brainid.tolim.cn/v1/session/current_status","headers":{"Cookie":"__Secure-Session-Cookie-44wiygwj=v1.YXV0aD0yOTBiZDhjNy0xM2U3LTRmMWEtYmM1Yi02ZTVjODRiYzU3Mzc"}}
+{"name": "auth-csrf-01-logout-without-token", "method": "POST", "path": "/apis/brainid.tolim.cn/v1/logout", "flow": {"expect_status": 403}}
+{"name": "auth-csrf-02-logout-wrong-header", "method": "POST", "path": "/apis/brainid.tolim.cn/v1/logout", "headers": {"Cookie": "__Host-Csrf-Cookie-9gw1t3s3=csrf-negative-token", "brainid-csrf": "wrong-token"}, "flow": {"expect_status": 403}}
+{"name": "auth-csrf-03-login-without-token", "method": "POST", "path": "/apis/brainid.tolim.cn/v1/login", "headers": {"Content-Type": "application/json"}, "body": "{}", "flow": {"expect_status": 403}}
+{"name": "auth-csrf-04-unknown-app-oidc-path-without-token", "method": "POST", "path": "/apis/brainid.tolim.cn/v1/authorize/nope/oidc/whatever", "flow": {"expect_status": 403}}

@@ -1,0 +1,22 @@
+[request]
+method = "POST"
+path = "/apis/brainid.tolim.cn/v1/auth/access_token"
+body = "{}"
+
+[request.headers]
+Content-Type = "application/json"
+
+[response]
+status = 200
+optional_headers = []
+
+[response.headers]
+cache-control = "no-cache, no-store, max-age=0, must-revalidate"
+content-type = "application/json"
+expires = "0"
+pragma = "no-cache"
+request-id = "[..]"
+set-cookie = "Visit-Id-o8x5anc1=[..]; Path=/; Max-Age=15552000; Expires=[..] GMT; Secure; HttpOnly; SameSite=Lax"
+x-content-type-options = "nosniff"
+x-frame-options = "DENY"
+x-xss-protection = "0"

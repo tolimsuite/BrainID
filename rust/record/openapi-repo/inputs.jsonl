@@ -1,0 +1,5 @@
+{"name":"openapi-public-01-health","method":"GET","path":"/actuator/health"}
+{"name":"openapi-public-02-readiness","method":"GET","path":"/actuator/health/readiness"}
+{"name":"openapi-public-03-user-list-unauthorized","method":"GET","path":"/apis/brainid.tolim.cn/v1/account/user/list"}
+{"name":"openapi-public-04-organization-unauthorized","method":"GET","path":"/apis/brainid.tolim.cn/v1/account/organization/abc"}
+{"name":"openapi-public-05-access-token-invalid-client","method":"POST","path":"/apis/brainid.tolim.cn/v1/auth/access_token","headers":{"Content-Type":"application/json"},"body":"{}"}

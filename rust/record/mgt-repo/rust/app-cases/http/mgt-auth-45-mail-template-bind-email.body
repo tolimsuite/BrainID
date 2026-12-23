@@ -1,0 +1,13 @@
+{
+  "message" : "操作成功",
+  "requestId" : "[..]",
+  "result" : {
+    "content" : "<div style=\"padding: 35px;\">\n    <table cellpadding=\"0\" align=\"center\"\n           style=\"width: 600px; margin: 0 auto; text-align: left; position: relative; border-radius: 5px;font-size: 18px; font-family:-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, 'Noto Sans', sans-serif, 'Apple Color Emoji', 'Segoe UI Emoji', 'Segoe UI Symbol', 'Noto Color Emoji'; line-height: 1.5; box-shadow: rgb(153, 153, 153) 0 0 5px; border-collapse: collapse; background: #fff initial initial initial initial;\">\n        <tbody>\n        <tr>\n            <th valign=\"middle\"\n                style=\"height: 25px; line-height: 25px; padding: 15px 35px; border-bottom-width: 1px; border-bottom-style: solid; border-bottom-color: rgba(18, 24, 37, 0.87); background-color: #484f60; border-radius: 5px 5px 0 0;\">\n                <font size=\"5\" style=\"color: rgb(255, 255, 255); \">${client_name} </font>\n            </th>\n        </tr>\n        <tr>\n            <td>\n                <div style=\"padding:25px 35px 40px; background-color:#fff;\">\n                    <h2 style=\"margin: 5px 0; \">\n                        <font color=\"#333333\" style=\"line-height: 20px; \">\n                            <font style=\"line-height: 22px; \" size=\"4\">用户：${user_email}</font>\n                        </font>\n                    </h2>\n                    <p>你正在绑定邮箱, 你的验证码为：<font style=\"color: #4a8db8\">${verify_code}</font>， 请尽快验证并保管好验证码。</p>\n                    <p align=\"right\">${client_name} 官方团队</p>\n                    <p align=\"right\">${time}</p>\n                </div>\n            </td>\n        </tr>\n        </tbody>\n    </table>\n</div>\n",
+    "custom" : false,
+    "desc" : "用户绑定邮箱时发送。",
+    "sender" : "系统账户",
+    "subject" : "你正在绑定邮箱，验证码为：${verify_code}"
+  },
+  "status" : "200",
+  "success" : true
+}

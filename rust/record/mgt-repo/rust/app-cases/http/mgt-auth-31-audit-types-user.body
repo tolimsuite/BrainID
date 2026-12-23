@@ -1,0 +1,67 @@
+{
+  "message" : "操作成功",
+  "requestId" : "[..]",
+  "result" : [ {
+    "code" : "brainid:event:resource:authentication",
+    "name" : "认证管理",
+    "types" : [ {
+      "code" : "brainid:event:login:uc",
+      "name" : "登录用户中心"
+    }, {
+      "code" : "brainid:event:logout:uc",
+      "name" : "退出用户中心"
+    } ]
+  }, {
+    "code" : "brainid:event:resource:my_account",
+    "name" : "我的账户",
+    "types" : [ {
+      "code" : "brainid:event:account:update_account_info",
+      "name" : "更新账户"
+    }, {
+      "code" : "brainid:event:account:update_password",
+      "name" : "修改密码"
+    }, {
+      "code" : "brainid:event:account:update_phone",
+      "name" : "修改手机号"
+    }, {
+      "code" : "brainid:event:account:update_email",
+      "name" : "修改邮箱"
+    }, {
+      "code" : "brainid:event:account:bind_maf",
+      "name" : "绑定 MFA"
+    }, {
+      "code" : "brainid:event:account:unbind_maf",
+      "name" : "解绑 MFA"
+    }, {
+      "code" : "brainid:event:account:bind_idp_user",
+      "name" : "绑定身份提供商"
+    }, {
+      "code" : "brainid:event:account:unbind_idp_user",
+      "name" : "解绑身份提供商"
+    }, {
+      "code" : "brainid:event:account:prepare_modify_password",
+      "name" : "准备修改密码"
+    }, {
+      "code" : "brainid:event:account:prepare_modify_phone",
+      "name" : "准备修改手机号"
+    }, {
+      "code" : "brainid:event:account:prepare_modify_email",
+      "name" : "准备修改邮箱"
+    }, {
+      "code" : "brainid:event:account:prepare_bind_mfa",
+      "name" : "准备绑定 MFA"
+    } ]
+  }, {
+    "code" : "brainid:event:resource:my_app",
+    "name" : "我的应用",
+    "types" : [ {
+      "code" : "brainid:event:app:sso",
+      "name" : "单点登录"
+    }, {
+      "code" : "brainid:event:app:login",
+      "name" : "单点登出"
+    } ]
+  } ],
+  "status" : "200",
+  "success" : true
+}

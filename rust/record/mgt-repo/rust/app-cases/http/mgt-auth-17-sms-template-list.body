@@ -1,0 +1,62 @@
+{
+  "message" : "操作成功",
+  "requestId" : "[..]",
+  "result" : [ {
+    "content" : "验证码${verify_code}，该验证码${expire_time}分钟内有效，请勿泄露于他人。",
+    "language" : "zh",
+    "name" : "绑定手机",
+    "type" : "bind_phone"
+  }, {
+    "content" : "尊敬的用户：你好！您的账号“用户名 ${username}”成功绑定当前手机号。",
+    "language" : "zh",
+    "name" : "手机绑定成功",
+    "type" : "bind_phone_success"
+  }, {
+    "content" : "验证码${verify_code}，该验证码${expire_time}分钟内有效，请勿泄露于他人。",
+    "language" : "zh",
+    "name" : "更新手机号",
+    "type" : "update_phone"
+  }, {
+    "content" : "验证码${verify_code}，该验证码${expire_time}分钟内有效，请勿泄露于他人。",
+    "language" : "zh",
+    "name" : "忘记密码",
+    "type" : "forget_password"
+  }, {
+    "content" : "验证码${verify_code}，该验证码${expire_time}分钟内有效，请勿泄露于他人。",
+    "language" : "zh",
+    "name" : "修改密码",
+    "type" : "update_password"
+  }, {
+    "content" : "验证码${verify_code}，该验证码${expire_time}分钟内有效，请勿泄露于他人。",
+    "language" : "zh",
+    "name" : "重置密码",
+    "type" : "reset_password"
+  }, {
+    "content" : "用户名${username}，密码${password}，请勿泄露于他人。",
+    "language" : "zh",
+    "name" : "密码重置成功",
+    "type" : "reset_password_success"
+  }, {
+    "content" : "验证码${verify_code}，该验证码${expire_time}分钟内有效，请勿泄露于他人。",
+    "language" : "zh",
+    "name" : "登录验证",
+    "type" : "login"
+  }, {
+    "content" : "登录二次验证验证码${verify_code}，该验证码${expire_time}分钟内有效，请勿泄露于他人。",
+    "language" : "zh",
+    "name" : "二次认证",
+    "type" : "mfa"
+  }, {
+    "content" : "尊敬的用户：${username}，您的 BrainID 账户的初始密码是：${password}",
+    "language" : "zh",
+    "name" : "欢迎短信",
+    "type" : "welcome_sms"
+  }, {
+    "content" : "您的密码将于${expire_days}天后过期, 请尽快修改密码。",
+    "language" : "zh",
+    "name" : "密码过期提醒",
+    "type" : "password_soon_expired_remind"
+  } ],
+  "status" : "200",
+  "success" : true
+}

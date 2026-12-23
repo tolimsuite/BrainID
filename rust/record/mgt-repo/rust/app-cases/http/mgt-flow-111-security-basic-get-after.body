@@ -1,0 +1,12 @@
+{
+  "message" : "操作成功",
+  "requestId" : "[..]",
+  "result" : {
+    "rememberMeValidTime" : 1209600,
+    "sessionMaximum" : 5,
+    "sessionValidTime" : 36000,
+    "verifyCodeValidTime" : 10
+  },
+  "status" : "200",
+  "success" : true
+}
