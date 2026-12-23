@@ -591,7 +591,7 @@ name = "brainid-application-oidc"
 version = "0.1.8-ga"
 dependencies = [
  "async-trait",
- "base64 0.22.1",
+ "base64 0.23.1",
  "brainid-application-core",
  "brainid-audit",
  "brainid-communal",
@@ -649,7 +649,7 @@ dependencies = [
  "argon2",
  "async-trait",
  "axum",
- "base64 0.22.1",
+ "base64 0.23.1",
  "brainid-application-core",
  "brainid-application-oidc",
  "brainid-audit",
@@ -736,7 +736,7 @@ name = "brainid-communal"
 version = "0.1.8-ga"
 dependencies = [
  "async-trait",
- "base64 0.22.1",
+ "base64 0.23.1",
  "brainid-support",
  "chrono",
  "hmac",
@@ -760,7 +760,7 @@ version = "0.1.8-ga"
 dependencies = [
  "async-trait",
  "axum",
- "base64 0.22.1",
+ "base64 0.23.1",
  "brainid-communal",
  "brainid-rabbitmq",
  "brainid-support",
@@ -813,7 +813,7 @@ name = "brainid-identity-source-dingtalk"
 version = "0.1.8-ga"
 dependencies = [
  "async-trait",
- "base64 0.22.1",
+ "base64 0.23.1",
  "brainid-communal",
  "brainid-core",
  "brainid-identity-source-core",
@@ -849,7 +849,7 @@ dependencies = [
  "argon2",
  "async-trait",
  "axum",
- "base64 0.22.1",
+ "base64 0.23.1",
  "brainid-application-all",
  "brainid-audit",
  "brainid-authentication-all",
@@ -882,7 +882,7 @@ dependencies = [
  "argon2",
  "async-trait",
  "axum",
- "base64 0.22.1",
+ "base64 0.23.1",
  "brainid-audit",
  "brainid-communal",
  "brainid-core",
@@ -974,7 +974,7 @@ dependencies = [
 name = "brainid-protocol-jwt"
 version = "0.1.8-ga"
 dependencies = [
- "base64 0.22.1",
+ "base64 0.23.1",
  "brainid-application-jwt",
  "brainid-communal",
  "brainid-support",
@@ -991,7 +991,7 @@ dependencies = [
 name = "brainid-protocol-oidc"
 version = "0.1.8-ga"
 dependencies = [
- "base64 0.22.1",
+ "base64 0.23.1",
  "brainid-application-oidc",
  "brainid-audit",
  "brainid-authentication-core",
@@ -1014,7 +1014,7 @@ name = "brainid-protocol-saml"
 version = "0.1.8-ga"
 dependencies = [
  "aes",
- "base64 0.22.1",
+ "base64 0.23.1",
  "brainid-application-saml",
  "brainid-communal",
  "brainid-support",
@@ -1054,7 +1054,7 @@ version = "0.1.8-ga"
 dependencies = [
  "aes",
  "aes-gcm",
- "base64 0.22.1",
+ "base64 0.23.1",
  "bcrypt",
  "cbc",
  "chrono",
@@ -1112,7 +1112,7 @@ dependencies = [
  "argon2",
  "async-trait",
  "axum",
- "base64 0.22.1",
+ "base64 0.23.1",
  "brainid-application-cas",
  "brainid-application-core",
  "brainid-application-form",
