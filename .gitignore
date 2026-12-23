@@ -29,9 +29,9 @@ tmp/
 temp/
 .cw_skill/
 *.pid
-brainid-web/e2e/tests/.auth/
-brainid-web/e2e/test-results/
-brainid-web/e2e/playwright-report/
+web/e2e/tests/.auth/
+web/e2e/test-results/
+web/e2e/playwright-report/
 docs/
 **/src/.umi/
 **/src/.umi-production/

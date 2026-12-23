@@ -20,7 +20,7 @@ BrainID 的重要变更记录在此。
 - 新增 `1.5.0` Liquibase 变更，创建认证策略、关联主体、区域及用户 MFA 凭据表。
 - 新增 MFA 挑战与管理接口、认证策略管理接口，同步 OpenAPI 契约与 TypeScript 客户端；
   补充 MFA 邮件/短信模板、中英文文案及回归测试。
-- 将 `brainid-web` 前端的工作区脚本、依赖锁文件、版本同步、CI 与容器构建迁移到 Bun；
+- 将 `web` 前端的工作区脚本、依赖锁文件、版本同步、CI 与容器构建迁移到 Bun；
   Umi、Vitest 和 Playwright 仍由 Node.js 执行。
 
 ## [0.1.7-ga] - 2026-12-21
@@ -351,7 +351,7 @@ BrainID 的重要变更记录在此。
 - 身份源同步与审计模块。
 - 后端异常、日志与 Bean Validation 消息本地化（`messages.properties` /
   `messages_en.properties`），以及共享的前端 `@brainid/site-i18n` 语言包。
-- Web 工作区（`brainid-web`）：`@brainid/site-ui`、`@brainid/site-utils`、
+- Web 工作区（`web`）：`@brainid/site-ui`、`@brainid/site-utils`、
   `@brainid/site-authentication` 与生成的 `@brainid/api-client`。
 - 单容器部署：四个 boot jar、构建后的 SPA 与 nginx 由 supervisord 统一托管，以非特权用户
   运行，支持 TLS 模板、就绪探针，并在首次启动时生成随机初始管理员密码。

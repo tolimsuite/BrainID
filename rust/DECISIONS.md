@@ -14,7 +14,7 @@ Success bodies use ApiRestResult<T> from brainid-support. Errors carry a stable 
 
 ## D4 — Equivalence evidence (2026-12-22)
 
-Verification is code-based: Rust unit tests under `apps/` and `crates/` run by `cargo test --workspace`, plus the scripted HTTP and browser end-to-end checks under `rust/scripts/` and the Playwright suite in `brainid-web/`. The temporary HTTP record/replay scaffolding used during the backend rewrite has been removed.
+Verification is code-based: Rust unit tests under `apps/` and `crates/` run by `cargo test --workspace`, plus the scripted HTTP and browser end-to-end checks under `rust/scripts/` and the Playwright suite in `web/`. The temporary HTTP record/replay scaffolding used during the backend rewrite has been removed.
 
 ## D5 — Legacy password verification facade
 

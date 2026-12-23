@@ -1,5 +1,5 @@
 <p align="center">
-  <img src="brainid-web/apps/auth/public/ui-assets/BrainID.svg" alt="BrainID" width="88" height="88">
+  <img src="web/apps/auth/public/ui-assets/BrainID.svg" alt="BrainID" width="88" height="88">
 </p>
 
 <h1 align="center">BrainID</h1>
@@ -45,7 +45,7 @@ applications, identity sources, sessions, and audit records in one console.
 
 The backend is written in Rust and is the only implementation: the original Java backend has been
 removed. The Cargo workspace contains four applications (`apps/`) and their shared libraries
-(`crates/`), and the web frontends live in the Bun workspace `brainid-web/`.
+(`crates/`), and the web frontends live in the Bun workspace `web/`.
 
 ## Capabilities
 
@@ -87,7 +87,7 @@ mail/SMS delivery. The deployment image runs the four Rust binaries and nginx un
 | `apps/brainid-mgt/` | Administration console API; OIDC client |
 | `apps/brainid-open-api/` | Open API for business systems |
 | `crates/` | Shared Rust libraries: `brainid-support`, `brainid-communal`, `brainid-core`, `brainid-rabbitmq`, `brainid-audit`, `brainid-synchronizer`, and the `brainid-application`, `brainid-authentication`, `brainid-identity-source`, and `brainid-protocol` crate groups |
-| `brainid-web/` | Bun workspaces: `apps/auth`, `apps/uc`, `apps/mgt`, shared packages, and the Playwright E2E suite |
+| `web/` | Bun workspaces: `apps/auth`, `apps/uc`, `apps/mgt`, shared packages, and the Playwright E2E suite |
 | `deploy/` | Compose files, nginx templates, supervisord, runtime scripts |
 | `migrations/` | Liquibase XML changelogs for the PostgreSQL schema |
 | `rust/` | Rust workspace notes, deployment guide, and verification guides |
@@ -248,7 +248,7 @@ PORT=1989 cargo run -p brainid-uc
 PORT=1988 cargo run -p brainid-open-api
 ```
 
-Install dependencies and start the SPAs from `brainid-web/` (Bun manages dependencies and scripts;
+Install dependencies and start the SPAs from `web/` (Bun manages dependencies and scripts;
 Umi still runs on Node.js):
 
 ```bash
@@ -333,7 +333,7 @@ Rust-native auth HTTP contract smoke test (`apps/brainid-auth/tests/http_contrac
 local PostgreSQL and Redis services. Scripted HTTP and Playwright end-to-end checks are
 documented in [rust/README.md](rust/README.md).
 
-Web checks run from `brainid-web/` (Umi, Vitest, and Playwright still run on Node.js):
+Web checks run from `web/` (Umi, Vitest, and Playwright still run on Node.js):
 
 ```bash
 bun install --frozen-lockfile
@@ -350,13 +350,13 @@ contract.
 `VERSIONS` is the single source of truth for the application version. The root
 `Cargo.toml` `[workspace.package].version` mirrors it, and the Docker image tag and the OpenAPI
 document name derive from it. After changing it, update the Cargo workspace version and run `bun run version:sync`
-from `brainid-web/` to update every workspace version and the generated version module; CI runs
+from `web/` to update every workspace version and the generated version module; CI runs
 `bun run version:check` to reject drift.
 
 The Playwright smoke suite needs the full stack:
 
 ```bash
-cd brainid-web
+cd web
 bunx playwright install chromium        # or use an installed browser: BRAINID_E2E_BROWSER_CHANNEL=chrome
 bun run test:e2e
 ```

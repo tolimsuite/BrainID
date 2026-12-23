@@ -1,5 +1,5 @@
 <p align="center">
-  <img src="brainid-web/apps/auth/public/ui-assets/BrainID.svg" alt="BrainID" width="88" height="88">
+  <img src="web/apps/auth/public/ui-assets/BrainID.svg" alt="BrainID" width="88" height="88">
 </p>
 
 <h1 align="center">BrainID</h1>
@@ -43,7 +43,7 @@ BrainID 是一个企业身份与访问管理平台。
 用户组、应用、身份源、会话与审计记录。
 
 后端使用 Rust 实现，是唯一实现：原 Java 后端已移除。仓库根目录的 Cargo workspace 包含四个应用
-（`apps/`）及其共享库（`crates/`），前端位于 Bun workspace `brainid-web/`。
+（`apps/`）及其共享库（`crates/`），前端位于 Bun workspace `web/`。
 
 ## 核心能力
 
@@ -79,7 +79,7 @@ OIDC 重定向完成。PostgreSQL 使用由 `migrations/` 下 Liquibase 变更�
 | `apps/brainid-mgt/` | 管理控制台 API；OIDC Client |
 | `apps/brainid-open-api/` | 面向业务系统的 Open API |
 | `crates/` | 共享 Rust 库：`brainid-support`、`brainid-communal`、`brainid-core`、`brainid-rabbitmq`、`brainid-audit`、`brainid-synchronizer`，以及 `brainid-application`、`brainid-authentication`、`brainid-identity-source`、`brainid-protocol` 四个 crate 分组 |
-| `brainid-web/` | Bun workspaces：`apps/auth`、`apps/uc`、`apps/mgt`、共享包与 Playwright E2E 套件 |
+| `web/` | Bun workspaces：`apps/auth`、`apps/uc`、`apps/mgt`、共享包与 Playwright E2E 套件 |
 | `deploy/` | Compose 文件、nginx 模板、supervisord 与运行脚本 |
 | `migrations/` | PostgreSQL 的 Liquibase XML changelog |
 | `rust/` | Rust workspace 说明、部署指南与验证指南 |
@@ -222,7 +222,7 @@ PORT=1989 cargo run -p brainid-uc
 PORT=1988 cargo run -p brainid-open-api
 ```
 
-在 `brainid-web/` 下安装依赖并启动前端（Bun 管理依赖与脚本，Umi 仍运行在 Node.js 上）：
+在 `web/` 下安装依赖并启动前端（Bun 管理依赖与脚本，Umi 仍运行在 Node.js 上）：
 
 ```bash
 bun install --frozen-lockfile
@@ -298,7 +298,7 @@ bash rust/scripts/verify-all.sh   # 格式、clippy 与 workspace 测试
 PostgreSQL/Redis 运行 Rust 原生 HTTP 契约冒烟测试（`apps/brainid-auth/tests/http_contract.rs`）。
 脚本化的 HTTP 与 Playwright 端到端检查记录在 [rust/README.md](rust/README.md) 中。
 
-前端检查在 `brainid-web/` 下运行（Umi、Vitest 和 Playwright 仍由 Node.js 执行）：
+前端检查在 `web/` 下运行（Umi、Vitest 和 Playwright 仍由 Node.js 执行）：
 
 ```bash
 bun install --frozen-lockfile
@@ -312,14 +312,14 @@ bun run version:check
 需要 Java 25）；生成结果与契约不一致时 CI 会失败。
 
 应用版本以根目录 `VERSIONS` 为唯一来源，根 `Cargo.toml` 的 `[workspace.package].version` 与之保持一致，
-Docker 镜像 tag 与 OpenAPI 文档文件名都由它推导。修改后需要同步更新 Cargo workspace 版本，并在 `brainid-web/` 下执行
+Docker 镜像 tag 与 OpenAPI 文档文件名都由它推导。修改后需要同步更新 Cargo workspace 版本，并在 `web/` 下执行
 `bun run version:sync` 更新全部 workspace 版本与生成的版本模块；CI 会通过 `bun run version:check`
 拒绝版本漂移。
 
 Playwright 冒烟套件需要完整栈：
 
 ```bash
-cd brainid-web
+cd web
 bunx playwright install chromium        # 或使用已安装的浏览器：BRAINID_E2E_BROWSER_CHANNEL=chrome
 bun run test:e2e
 ```

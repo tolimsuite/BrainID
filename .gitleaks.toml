@@ -3,5 +3,5 @@ title = "BrainID gitleaks configuration"
 [[allowlists]]
 description = "public GeoJSON metadata"
 paths = [
-  '''brainid-web/apps/mgt/src/modules/dashboard/components/authn-zone/china\.json'''
+  '''web/apps/mgt/src/modules/dashboard/components/authn-zone/china\.json'''
 ]

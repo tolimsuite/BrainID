@@ -3,7 +3,7 @@
   "configVersion": 0,
   "workspaces": {
     "": {
-      "name": "brainid-web",
+      "name": "web",
     },
     "apps/auth": {
       "name": "@brainid/auth",
