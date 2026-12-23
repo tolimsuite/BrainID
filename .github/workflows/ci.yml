@@ -18,7 +18,6 @@ jobs:
       BRAINID_DATASOURCE_URL: jdbc:postgresql://localhost:5432/brainid
       BRAINID_DATASOURCE_USERNAME: brainid
       BRAINID_DATASOURCE_PASSWORD: brainid-e2e
-      BRAINID_BOOTSTRAP_ADMIN_PASSWORD: brainid.cn
     services:
       postgres:
         image: postgres:17-alpine
@@ -172,7 +171,8 @@ jobs:
       BRAINID_AUTH_CLIENTS_MGT_SECRET: e2e-mgt-secret
       BRAINID_AUTH_UC_CLIENT_SECRET: e2e-uc-secret
       BRAINID_AUTH_MGT_CLIENT_SECRET: e2e-mgt-secret
-      BRAINID_BOOTSTRAP_ADMIN_PASSWORD: brainid.cn
+      BRAINID_INITIAL_PASSWORD_TYPE: value
+      BRAINID_INITIAL_PASSWORD_VALUE: brainid.cn
       BRAINID_E2E_ADMIN_PASSWORD: brainid.cn
       BRAINID_E2E_TARGET_PASSWORD: Brainid@2026
       BRAINID_E2E_AUTH_URL: http://sso.localhost:8080

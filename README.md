@@ -91,10 +91,10 @@ SPA (`@brainid/auth`), the user center (`@brainid/uc`), and the administration c
 | `apps/` | Rust applications: `brainid-auth`, `brainid-uc`, `brainid-mgt`, `brainid-open-api` |
 | `crates/` | Shared Rust crates (core, communal, support, protocols, authentication, application, identity source, audit, messaging, synchronizer) |
 | `web/` | Bun workspace with the React SPAs, shared packages, and the Playwright E2E suite |
-| `migrations/` | Liquibase changelogs for the PostgreSQL schema and `seed.sql` baseline data |
-| `scripts/` | Database bootstrap, verification, E2E, and maintenance scripts |
+| `migrations/` | Liquibase changelogs for the PostgreSQL schema |
+| `scripts/` | Database migration, verification, E2E, and maintenance scripts |
 | `deploy/` | Compose files, nginx templates, supervisord, runtime scripts, and `.env.example` |
-| `docs/` | Architecture decisions, deployment and bootstrap guides, and verification notes |
+| `docs/` | Architecture decisions, database and deployment guides, and verification notes |
 | `api-docs/` | Committed OpenAPI contract under `openapi/v3_0/` |
 
 ## Quick start
@@ -102,25 +102,28 @@ SPA (`@brainid/auth`), the user center (`@brainid/uc`), and the administration c
 Requirements: Docker with Compose v2, and reachable PostgreSQL 17, Redis 7, RabbitMQ 3.13, and
 Elasticsearch 9.5. The image is published for `linux/amd64` and `linux/arm64`.
 
-### 1. Bootstrap the database
+### 1. Apply database migrations
 
-A new PostgreSQL database needs the schema and baseline administrator before BrainID starts. Set
-the connection settings and an administrator password, then run the bootstrap script from the
-repository root:
+A new PostgreSQL database needs the BrainID schema before the applications start. Set the
+connection settings and apply the Liquibase changelogs from the repository root:
 
 ```bash
 export BRAINID_DATASOURCE_URL=jdbc:postgresql://localhost:5432/brainid
 export BRAINID_DATASOURCE_USERNAME=brainid
 export BRAINID_DATASOURCE_PASSWORD=brainid
-export BRAINID_BOOTSTRAP_ADMIN_PASSWORD='choose-a-strong-password'
 bash scripts/bootstrap-db.sh
 ```
 
-The script applies the Liquibase changelogs in `migrations/` (using the `liquibase` CLI, or the
-`liquibase/liquibase` Docker image when the CLI is absent), then seeds `migrations/seed.sql` in one
-transaction. It is idempotent and never overwrites an existing administrator. Node.js 24.7+ is
-required when it creates the administrator or the initial `security.aes_secret`. See
-[docs/DB_BOOTSTRAP.md](docs/DB_BOOTSTRAP.md) for all details.
+The script runs the Liquibase changelogs in `migrations/` (using the `liquibase` CLI, or the
+`liquibase/liquibase` Docker image when the CLI is absent). It only manages the schema and is
+safe to run again.
+
+On first start, `brainid-mgt` initializes the baseline data: the root organization, the three
+default app groups, the default GeoIP setting, `security.aes_secret`, and the `parsonbyte`
+administrator. The initial password is random and written to
+`/data/.brainid/secrets/initialAdminPassword` in the container; set
+`BRAINID_INITIAL_PASSWORD_TYPE=value` and `BRAINID_INITIAL_PASSWORD_VALUE` before startup to use
+a fixed initial password instead. See [docs/DB_BOOTSTRAP.md](docs/DB_BOOTSTRAP.md) for details.
 
 ### 2. Start the Docker stack
 
@@ -187,15 +190,18 @@ export BRAINID_SERVER_AUTHPUBLICBASEURL=http://localhost:1990
 export BRAINID_SERVER_UCPUBLICBASEURL=http://localhost:1989
 export BRAINID_SERVER_MGTPUBLICBASEURL=http://localhost:1898
 export BRAINID_SERVER_OPENAPIPUBLICBASEURL=http://localhost:1988
-export BRAINID_BOOTSTRAP_ADMIN_PASSWORD='choose-a-strong-password'
 ```
 
-Bootstrap the database once with `bash scripts/bootstrap-db.sh`, then run each application in its
-own terminal:
+Apply the schema migrations once with `bash scripts/bootstrap-db.sh`, then run each application in
+its own terminal. Start the management service first: its startup initializers create the root
+organization, default app groups, settings, and the `parsonbyte` administrator, and write the
+generated password to `~/.brainid/secrets/initialAdminPassword`. Set
+`BRAINID_INITIAL_PASSWORD_TYPE=value` and `BRAINID_INITIAL_PASSWORD_VALUE` before starting
+`brainid-mgt` to choose a fixed initial password instead.
 
 ```bash
-PORT=1990 cargo run -p brainid-auth
 PORT=1898 cargo run -p brainid-mgt
+PORT=1990 cargo run -p brainid-auth
 PORT=1989 cargo run -p brainid-uc
 PORT=1988 cargo run -p brainid-open-api
 ```
@@ -236,8 +242,8 @@ through; `deploy/.env.example` lists the complete set, and
 | `BRAINID_SESSION_COOKIE_SECURE` / `BRAINID_SESSION_COOKIE_SAME_SITE` | `true` / `lax` | Session cookie attributes |
 | `BRAINID_SERVER_TRUSTEDPROXYCIDRS` | empty | Extra trusted reverse-proxy ranges for right-to-left `X-Forwarded-For` resolution |
 | `BRAINID_AUTH_REMEMBER_ME_KEY` | generated per boot | Optional stable remember-me signing key |
-| `BRAINID_BOOTSTRAP_ADMIN_PASSWORD` | required for a new admin | Bootstrap-only password for the seeded `parsonbyte` administrator (fallback: `BRAINID_E2E_ADMIN_PASSWORD`) |
-| `BRAINID_BOOTSTRAP_AES_SECRET` | random | Bootstrap-only optional 32-byte base64 key for `security.aes_secret` |
+| `BRAINID_INITIAL_PASSWORD_TYPE` | empty | Initial administrator only: set to `value` to use `BRAINID_INITIAL_PASSWORD_VALUE`; otherwise a random password is written to the password file at startup |
+| `BRAINID_INITIAL_PASSWORD_VALUE` | empty | Initial administrator only: fixed password used when the type is `value` |
 | `RUST_LOG` | `info` | `tracing` filter for application logs |
 
 Operational tuning is available through `BRAINID_SECURITY_RATELIMITLOGIN` (20),

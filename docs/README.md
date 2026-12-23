@@ -25,8 +25,9 @@ cargo build --workspace
 bash scripts/verify-all.sh   # fmt, clippy, and workspace tests
 ```
 
-On a fresh PostgreSQL database run `bash scripts/bootstrap-db.sh` before starting an app;
-the applications never migrate or seed on startup. See `docs/DB_BOOTSTRAP.md`.
+On a fresh PostgreSQL database run `bash scripts/bootstrap-db.sh` before starting an app to apply
+the Liquibase schema. `brainid-mgt` creates missing baseline rows and the initial administrator
+at startup; the other applications do not migrate or seed. See `docs/DB_BOOTSTRAP.md`.
 
 Run an app (default ports are 1990 for auth, 1989 for UC, 1898 for MGT, 1988 for Open API; `PORT` overrides):
 

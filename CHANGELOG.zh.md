@@ -20,12 +20,14 @@ BrainID 的重要变更记录在此。
 - 使用 axum 与 Tokio 将后端重写为 Rust。workspace 现包含四个服务
   （`brainid-auth`、`brainid-uc`、`brainid-mgt`、`brainid-open-api`）以及核心服务、协议托管、
   身份源、审计、消息与同步等共享 crate；原有后端与 Gradle 构建已移除。
-- 恢复原版 Liquibase changelog 替代短期 schema 快照，并新增可重复执行的数据库引导，用于写入
-  基线数据与初始管理员。
+- 恢复原版 Liquibase changelog 管理 PostgreSQL 表结构，并以 Rust 恢复原有系统初始化器：首次
+  启动时由 `brainid-mgt` 创建根组织、默认应用分组、默认设置与 `parsonbyte` 管理员；初始密码
+  随机生成并写入 `/data/.brainid/secrets/initialAdminPassword`（源码运行时为 `~/.brainid/...`），
+  也可通过配置使用固定初始密码。
 - 运行时配置统一为 `BRAINID_*` 环境变量，会话与序列化类名统一为 `brainid.*`。升级后既有
   Redis 会话与 OAuth 授权状态需重新登录。
-- 将遗留的模块与类型名改为 Rust 风格；将顶层 `rust/` 目录并入 `docs/`、`scripts/` 与
-  `migrations/seed.sql`；前端 workspace 从 `brainid-web` 改名为 `web`。
+- 将遗留的模块与类型名改为 Rust 风格；将顶层 `rust/` 目录并入 `docs/` 与 `scripts/`；
+  前端 workspace 从 `brainid-web` 改名为 `web`。
 - 用 Rust 单元测试与基于 PostgreSQL / Redis 的 auth HTTP 契约冒烟测试替换录制的 HTTP 重放
   数据。
 - 将 Rust 最低版本提高到 1.95，并更新 Docker 镜像、CI 与验证流程，使用提交的锁文件构建与
