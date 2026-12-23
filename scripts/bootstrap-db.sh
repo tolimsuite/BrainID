@@ -27,7 +27,17 @@ if [ -z "$PG_JDBC_JAR" ]; then
   if [ ! -s "$PG_JDBC_JAR" ]; then
     mkdir -p "$(dirname "$PG_JDBC_JAR")"
     command -v curl >/dev/null 2>&1 || fail 'curl is required to download the PostgreSQL JDBC driver (or set BRAINID_PG_JDBC_JAR)'
-    curl -fsSL "https://repo1.maven.org/maven2/org/postgresql/postgresql/42.7.15/postgresql-42.7.15.jar" -o "$PG_JDBC_JAR" \
+    downloaded=false
+    for url in \
+      "https://repo.maven.apache.org/maven2/org/postgresql/postgresql/42.7.15/postgresql-42.7.15.jar" \
+      "https://repo1.maven.org/maven2/org/postgresql/postgresql/42.7.15/postgresql-42.7.15.jar" \
+      "https://maven-central.storage-download.googleapis.com/maven2/org/postgresql/postgresql/42.7.15/postgresql-42.7.15.jar"; do
+      if curl -fsSL --retry 3 --retry-delay 2 "$url" -o "$PG_JDBC_JAR"; then
+        downloaded=true
+        break
+      fi
+    done
+    [ "$downloaded" = true ] \
       || fail 'failed to download the PostgreSQL JDBC driver (set BRAINID_PG_JDBC_JAR)'
   fi
 fi

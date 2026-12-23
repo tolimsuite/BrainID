@@ -42,6 +42,7 @@ RUN set -eux; \
 COPY Cargo.toml Cargo.lock ./
 COPY apps/ ./apps/
 COPY crates/ ./crates/
+COPY migrations/ ./migrations/
 COPY tools/ ./tools/
 RUN --mount=type=cache,target=/usr/local/cargo/registry \
     set -eux; \
