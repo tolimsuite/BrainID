@@ -26,7 +26,7 @@ pub const ARGON2_PARALLELISM: u32 = 1;
 pub const ARGON2_HASH_LENGTH: usize = 32;
 pub const ARGON2_SALT_LENGTH: usize = 16;
 
-/// Spring Security's default Argon2PasswordEncoder parameters.
+/// legacy Security's default Argon2PasswordEncoder parameters.
 #[derive(Debug, Clone, Copy, Default)]
 pub struct Argon2PasswordEncoder;
 
@@ -196,7 +196,7 @@ mod tests {
     use super::*;
 
     #[test]
-    fn encodes_argon2id_with_spring_defaults_and_verifies() {
+    fn encodes_argon2id_with_legacy_defaults_and_verifies() {
         let encoder = Argon2PasswordEncoder;
         let encoded = encoder.encode("S3cret-passphrase").unwrap();
         assert!(encoded.starts_with("{argon2}$argon2id$v=19$m=16384,t=2,p=1$"));

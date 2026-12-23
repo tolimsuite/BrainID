@@ -6,10 +6,7 @@ use chrono::{DateTime, Utc};
 use serde_json::Value;
 
 pub const SESSION_NAMESPACE: &str = "brainid:auth:session";
-/// Spring Session's `SpringSessionBackedSessionInformation.EXPIRED` attribute name. Sessions
-/// marked with it are skipped by the session registry and rejected by `ConcurrentSessionFilter`.
-pub const EXPIRED_SESSION_ATTRIBUTE: &str =
-    "brainid.session.security.SpringSessionBackedSessionInformation.EXPIRED";
+pub const EXPIRED_SESSION_ATTRIBUTE: &str = "brainid.session.expired";
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct ConcurrentSessionInfo {
@@ -44,7 +41,7 @@ fn parse_timestamp(value: Option<&Value>) -> Option<DateTime<Utc>> {
         .map(|parsed| parsed.with_timezone(&Utc))
 }
 
-fn parse_spring_context(value: &Value) -> Option<(bool, Option<String>)> {
+fn parse_security_context(value: &Value) -> Option<(bool, Option<String>)> {
     let authentication = value.get("authentication")?;
     let authenticated = authentication
         .get("authenticated")
@@ -79,7 +76,7 @@ pub fn parse_document_session(session_id: &str, raw: &str) -> Option<ConcurrentS
         ),
         _ => match attributes
             .get("BRAINID_SECURITY_CONTEXT")
-            .and_then(parse_spring_context)
+            .and_then(parse_security_context)
         {
             Some((authenticated, username)) => (authenticated, username, None),
             None => (false, None, None),
@@ -93,7 +90,7 @@ pub fn parse_document_session(session_id: &str, raw: &str) -> Option<ConcurrentS
     })
 }
 
-/// Parses a Spring Session Redis hash (Java-compatible session layout).
+/// Parses a Redis hash session.
 pub fn parse_hash_session(
     session_id: &str,
     entries: &BTreeMap<String, String>,
@@ -110,7 +107,7 @@ pub fn parse_hash_session(
     let custom = entries
         .get("sessionAttr:brainid.auth.authentication")
         .and_then(|raw| serde_json::from_str::<Value>(raw).ok());
-    let spring = entries
+    let security_context = entries
         .get("sessionAttr:BRAINID_SECURITY_CONTEXT")
         .and_then(|raw| serde_json::from_str::<Value>(raw).ok());
     let (authenticated, username) = match custom.as_ref() {
@@ -121,9 +118,9 @@ pub fn parse_hash_session(
                 .and_then(Value::as_str)
                 .map(str::to_string),
         ),
-        _ => spring
+        _ => security_context
             .as_ref()
-            .and_then(parse_spring_context)
+            .and_then(parse_security_context)
             .unwrap_or((false, None)),
     };
     Some(ConcurrentSessionInfo {
@@ -333,7 +330,7 @@ mod tests {
     }
 
     #[test]
-    fn parses_spring_hash_sessions_with_principal_and_expired_attribute() {
+    fn parses_session_hash_sessions_with_principal_and_expired_attribute() {
         let entries = BTreeMap::from([
             (
                 "sessionAttr:BRAINID_SECURITY_CONTEXT".to_string(),

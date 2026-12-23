@@ -150,7 +150,7 @@ mod tests {
     }
 
     #[test]
-    fn encodes_spaces_and_special_characters_like_java_url_encoder() {
+    fn encodes_spaces_and_special_characters_like_legacy_url_encoder() {
         assert_eq!(encode_component("a b+c"), "a%20b%2Bc");
         let uri = build_otp_auth_uri("alice@example.com", "SECRET");
         assert!(uri.contains("BrainID%3Aalice%40example.com"));

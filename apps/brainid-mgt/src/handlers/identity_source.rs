@@ -296,7 +296,7 @@ async fn identity_source_create(
         .bind(uuid::Uuid::new_v4().simple().to_string())
         .bind(param.provider.map(|value| value.code_str()))
         .bind(&actor)
-        // Java's createParamConverterToEntity never copies createParam.remark.
+        // legacy's createParamConverterToEntity never copies createParam.remark.
         .bind(None::<&str>)
         .execute(&state.pool)
         .await?;
@@ -440,13 +440,10 @@ async fn identity_source_save_config(
 fn clean_json(value: &serde_json::Value) -> serde_json::Value {
     match value {
         serde_json::Value::Object(map) => {
-            let mut cleaned = serde_json::Map::new();
-            for (key, item) in map {
-                if key == "@class" {
-                    continue;
-                }
-                cleaned.insert(key.clone(), clean_json(item));
-            }
+            let cleaned = map
+                .iter()
+                .map(|(key, item)| (key.clone(), clean_json(item)))
+                .collect();
             serde_json::Value::Object(cleaned)
         }
         serde_json::Value::Array(items) => {

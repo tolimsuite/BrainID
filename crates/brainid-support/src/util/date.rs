@@ -71,7 +71,7 @@ mod tests {
     }
 
     #[test]
-    fn parses_java_gmt_pattern() {
+    fn parses_legacy_gmt_pattern() {
         let parsed = string_to_local_date_time("Mon Jan 02 2023 03:04:05").unwrap();
         let expected = NaiveDate::from_ymd_opt(2023, 1, 2)
             .unwrap()

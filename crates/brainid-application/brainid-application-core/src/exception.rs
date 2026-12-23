@@ -68,7 +68,7 @@ mod tests {
     use super::*;
 
     #[test]
-    fn exceptions_carry_the_java_error_codes_and_statuses() {
+    fn exceptions_carry_the_legacy_error_codes_and_statuses() {
         let cases = [
             (
                 app_not_exist_exception(),

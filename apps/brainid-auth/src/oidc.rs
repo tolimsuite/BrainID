@@ -979,7 +979,7 @@ mod tests {
     }
 
     #[test]
-    fn internal_clients_match_the_java_registration_and_settings() {
+    fn internal_clients_match_the_legacy_registration_and_settings() {
         let registrations = InternalClientRegistrations::new(
             &InternalClientsConfig {
                 uc_base_url: "https://id.example.com/".into(),

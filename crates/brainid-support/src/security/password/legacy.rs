@@ -36,7 +36,7 @@ mod tests {
     use super::*;
 
     #[test]
-    fn verifies_spring_pbkdf2_sha256_defaults_vectors() {
+    fn verifies_legacy_pbkdf2_sha256_defaults_vectors() {
         let salt = "00112233445566778899aabbccddeeff";
         let digest = "c03c3f259d236b79a41e1ab1be2e0c4896e75bf997c0bad685ca85fb135a0a4d";
         let encoded = format!("{salt}{digest}");
@@ -47,7 +47,7 @@ mod tests {
     }
 
     #[test]
-    fn verifies_spring_bcrypt_hashes_regardless_of_version_and_cost() {
+    fn verifies_legacy_bcrypt_hashes_regardless_of_version_and_cost() {
         let legacy = "$2a$10$dXJ3SW6G7P50lGmMkkmwe.20cQQubK3.HZWzG3YB1tlRy.fqvM/BG";
         assert!(verify_bcrypt("password", legacy));
         assert!(!verify_bcrypt("wrong", legacy));

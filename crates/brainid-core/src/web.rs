@@ -263,7 +263,7 @@ fn add_security_headers(
             HeaderValue::from_static(value),
         );
     }
-    // Java's compression filter measures the pretty-printed JSON body against 1024 bytes.
+    // legacy's compression filter measures the pretty-printed JSON body against 1024 bytes.
     let vary = vary_override.unwrap_or(if body_size >= 1024 {
         VARY_OPENID
     } else {
@@ -339,7 +339,7 @@ pub async fn context_middleware(request: Request, next: Next) -> Response {
     let body_bytes = axum::body::to_bytes(body, usize::MAX)
         .await
         .unwrap_or_default();
-    let body_size = java_response_size(&body_bytes);
+    let body_size = legacy_response_size(&body_bytes);
     let mut response = Response::from_parts(parts, Body::from(body_bytes));
 
     let unauthorized = response.status() == axum::http::StatusCode::UNAUTHORIZED;
@@ -384,9 +384,9 @@ fn should_issue_visit_id(path: &str) -> bool {
     !protocol_endpoint && (path.starts_with("/apis/") || is_actuator(path))
 }
 
-fn java_response_size(bytes: &[u8]) -> usize {
+fn legacy_response_size(bytes: &[u8]) -> usize {
     match serde_json::from_slice::<serde_json::Value>(bytes) {
-        Ok(value) => java_pretty_json_len(&value, 0),
+        Ok(value) => legacy_pretty_json_len(&value, 0),
         Err(_) => bytes.len(),
     }
 }
@@ -399,7 +399,7 @@ fn json_string_len(value: &str) -> usize {
 
 // Jackson's indent-output pretty printer: `\n`, two-space indentation, `"key" : value`,
 // and `[ a, b ]` / `{ }` / `[ ]` for arrays and empty containers.
-fn java_pretty_json_len(value: &serde_json::Value, depth: usize) -> usize {
+fn legacy_pretty_json_len(value: &serde_json::Value, depth: usize) -> usize {
     match value {
         serde_json::Value::Object(map) => {
             if map.is_empty() {
@@ -409,7 +409,7 @@ fn java_pretty_json_len(value: &serde_json::Value, depth: usize) -> usize {
             let count = map.len();
             for (index, (key, value)) in map.iter().enumerate() {
                 len += (depth + 1) * 2 + json_string_len(key) + 3;
-                len += java_pretty_json_len(value, depth + 1);
+                len += legacy_pretty_json_len(value, depth + 1);
                 len += if index + 1 == count { 1 } else { 2 };
             }
             len + depth * 2 + 1
@@ -420,7 +420,7 @@ fn java_pretty_json_len(value: &serde_json::Value, depth: usize) -> usize {
             }
             let mut len = 2;
             for (index, item) in items.iter().enumerate() {
-                len += java_pretty_json_len(item, depth);
+                len += legacy_pretty_json_len(item, depth);
                 if index + 1 != items.len() {
                     len += 2;
                 }
@@ -473,23 +473,23 @@ mod tests {
     use super::*;
 
     #[test]
-    fn java_pretty_json_len_matches_jackson_layout() {
+    fn legacy_pretty_json_len_matches_jackson_layout() {
         let value = serde_json::json!({"a": 1, "list": [ {"b": "中文"}, true ]});
         let expected = "{\n  \"a\" : 1,\n  \"list\" : [ {\n    \"b\" : \"中文\"\n  }, true ]\n}";
-        assert_eq!(java_pretty_json_len(&value, 0), expected.len());
-        assert_eq!(java_response_size(expected.as_bytes()), expected.len());
+        assert_eq!(legacy_pretty_json_len(&value, 0), expected.len());
+        assert_eq!(legacy_response_size(expected.as_bytes()), expected.len());
     }
 
     #[test]
-    fn java_pretty_json_len_handles_empty_containers() {
+    fn legacy_pretty_json_len_handles_empty_containers() {
         let value = serde_json::json!({"a": {}, "b": []});
         let expected = "{\n  \"a\" : { },\n  \"b\" : [ ]\n}";
-        assert_eq!(java_pretty_json_len(&value, 0), expected.len());
+        assert_eq!(legacy_pretty_json_len(&value, 0), expected.len());
     }
 
     #[test]
-    fn java_response_size_falls_back_to_raw_bytes() {
-        assert_eq!(java_response_size(b"not-json"), 8);
+    fn legacy_response_size_falls_back_to_raw_bytes() {
+        assert_eq!(legacy_response_size(b"not-json"), 8);
     }
 
     #[test]

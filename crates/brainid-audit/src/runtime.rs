@@ -37,7 +37,7 @@ impl AuditRuntime {
     }
 
     /// Writes the audit record to the relational store and then to the daily
-    /// Elasticsearch index, mirroring the Java `AuditEventListener`.
+    /// Elasticsearch index, mirroring the legacy `AuditEventListener`.
     pub async fn record(&self, audit_event: &mut AuditEvent) -> AuditEventListenerOutcome {
         let event_type = audit_event.event.event_type;
         let event_type_code = event_type.code_str().to_string();
@@ -139,7 +139,7 @@ impl AuditRuntime {
         }
     }
 
-    /// Schedules the same write in the background. The Java listener runs on the
+    /// Schedules the same write in the background. The legacy listener runs on the
     /// application event executor; an audit failure never fails the business request.
     pub fn publish(&self, audit_event: AuditEvent) {
         let runtime = self.clone();

@@ -1,15 +1,15 @@
 #!/usr/bin/env python3
-"""Project the browscap rules bundled with browscap-java 1.5.1 into the
+"""Project the browscap rules bundled with browscap-legacy 1.5.1 into the
 brainid-audit user-agent ruleset.
 
 Input: browscap_sorted.csv extracted from browscap-6001008.zip (the resource
-bundled in com.blueconic:browscap-java:1.5.1). Output: zlib-compressed text:
+bundled in com.blueconic:browscap-legacy:1.5.1). Output: zlib-compressed text:
   line 1: number of capability tuples
   next N lines: browser, browserType, browserMajorVersion, platform,
                 platformVersion, deviceType joined by \x1f
   remaining lines: capId, requires mask (hex), pattern joined by \x1f
 
-The requires mask mirrors browscap-java's UserAgentParserImpl.COMMON filters and
+The requires mask mirrors browscap-legacy's UserAgentParserImpl.COMMON filters and
 FILTER_PREFIXES so the Rust matcher can skip irrelevent rules the same way.
 """
 import csv

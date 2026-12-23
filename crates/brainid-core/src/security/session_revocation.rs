@@ -5,8 +5,7 @@ use brainid_rabbitmq::listener::{OidcSessionInformation, OidcSessionRegistry, Se
 use serde::Deserialize;
 
 use crate::security::session_termination::{
-    principal_index_key, principal_index_member, session_expires_key, session_key,
-    spring_session_username,
+    principal_index_key, principal_index_member, session_expires_key, session_key, session_username,
 };
 
 fn transport(error: impl std::fmt::Display) -> RabbitMqError {
@@ -154,7 +153,7 @@ impl SessionRegistry for RedisLocalSessionRegistry {
             .arg(session_expires_key(&self.namespace, session_id))
             .query(&mut connection)
             .map_err(transport)?;
-        if let Some(username) = spring_session_username(&entries) {
+        if let Some(username) = session_username(&entries) {
             let index_key = principal_index_key(&self.namespace, &username);
             let _: i64 = redis::cmd("SREM")
                 .arg(&index_key)
@@ -256,7 +255,7 @@ mod tests {
     }
 
     #[test]
-    fn hashed_session_ids_match_the_java_port() {
+    fn hashed_session_ids_match_the_legacy_port() {
         assert_eq!(
             hash_session_id("raw-session-id"),
             "BdnLJGJ0tKgwYptoYROnrjFOE-1Z2gPSInfP4ADvH1U"
@@ -279,7 +278,7 @@ mod tests {
     }
 
     #[test]
-    fn session_revoked_messages_use_the_java_key_prefix() {
+    fn session_revoked_messages_use_the_legacy_key_prefix() {
         let registry = RedisOidcClientSessionRegistry::new(
             "redis://localhost",
             "brainid:oidc:client-session:mgt::",

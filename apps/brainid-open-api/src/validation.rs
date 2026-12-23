@@ -46,7 +46,7 @@ mod tests {
     use super::*;
 
     #[test]
-    fn blank_helpers_match_jakarta_validation_semantics() {
+    fn blank_helpers_match_validation_semantics() {
         let mut violations = Vec::new();
         require_not_blank(
             &mut violations,

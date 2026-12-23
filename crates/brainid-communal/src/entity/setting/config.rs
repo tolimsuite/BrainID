@@ -53,25 +53,22 @@ mod tests {
     }
 
     #[test]
-    fn java_stored_sms_config_with_type_metadata_deserializes() {
+    fn stored_sms_config_deserializes() {
         let json = r#"{
-            "@class":"cn.tolim.brainid.communal.entity.setting.config.SmsConfig",
             "provider":"aliyun",
             "language":"en",
             "config":{
-                "@class":"cn.tolim.brainid.communal.message.sms.aliyun.AliyunSmsProviderConfig",
                 "provider":"aliyun",
                 "accessKeyId":"ak",
                 "accessKeySecret":"cipher",
                 "signName":"BrainID"
             },
             "templates":[{
-                "@class":"cn.tolim.brainid.communal.entity.setting.config.SmsConfig$TemplateConfig",
                 "type":"login",
                 "code":"SMS_123"
             }]
         }"#;
-        let config: SmsConfig = serde_json::from_str(json).expect("java config parses");
+        let config: SmsConfig = serde_json::from_str(json).expect("stored config parses");
         assert_eq!(config.provider, Some(SmsProvider::Aliyun));
         assert_eq!(config.language, Some(Language::En));
         assert_eq!(config.templates[0].code.as_deref(), Some("SMS_123"));

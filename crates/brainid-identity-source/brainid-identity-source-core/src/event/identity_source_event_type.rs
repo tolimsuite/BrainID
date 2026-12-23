@@ -23,7 +23,7 @@ mod tests {
     use super::*;
 
     #[test]
-    fn serializes_java_enum_names() {
+    fn serializes_legacy_enum_names() {
         assert_eq!(
             serde_json::to_string(&IdentitySourceEventType::Destroy).unwrap(),
             "\"DESTROY\""

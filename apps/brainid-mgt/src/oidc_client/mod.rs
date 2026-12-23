@@ -246,7 +246,7 @@ pub enum TokenExchangeError {
     Internal(String),
 }
 
-// Spring Security's NimbusJwtDecoder disables Nimbus refresh-ahead and rate limiting.
+// legacy Security's NimbusJwtDecoder disables Nimbus refresh-ahead and rate limiting.
 const JWKS_CACHE_LIFETIME: StdDuration = StdDuration::from_secs(300);
 
 struct CachedJwks {
@@ -508,15 +508,12 @@ impl StoredAuthorizationRequest {
         let authorization_request_uri = build_authorization_redirect(settings, self)
             .unwrap_or_else(|_| settings.authorization_endpoint());
         json!({
-            "@class": "brainid.security.oauth2.core.endpoint.OAuth2AuthorizationRequest",
             "additionalParameters": {
-                "@class": "java.util.Collections$UnmodifiableMap",
                 "nonce": nonce_hash,
                 "code_challenge": code_challenge,
                 "code_challenge_method": pkce::S256,
             },
             "attributes": {
-                "@class": "java.util.Collections$UnmodifiableMap",
                 "registrationId": MGT_CLIENT_ID,
                 "nonce": self.nonce,
                 "code_verifier": self.code_verifier,
@@ -527,7 +524,7 @@ impl StoredAuthorizationRequest {
             "clientId": self.client_id,
             "redirectUri": self.redirect_uri,
             "responseType": { "value": "code" },
-            "scopes": ["java.util.Collections$UnmodifiableSet", AUTHORIZATION_SCOPES],
+            "scopes": AUTHORIZATION_SCOPES,
             "state": self.state,
         })
     }
@@ -773,25 +770,25 @@ pub fn build_authorization_redirect(
         "{}?{}={}&{}={}&{}={}&{}={}&{}={}&{}={}&{}={}&{}={}",
         settings.authorization_endpoint(),
         parameter_names::RESPONSE_TYPE,
-        spring_query_value("code"),
+        encode_authorization_query_value("code"),
         parameter_names::CLIENT_ID,
-        spring_query_value(&request.client_id),
+        encode_authorization_query_value(&request.client_id),
         parameter_names::SCOPE,
-        spring_query_value(&scope),
+        encode_authorization_query_value(&scope),
         parameter_names::STATE,
-        spring_query_value(&request.state),
+        encode_authorization_query_value(&request.state),
         parameter_names::REDIRECT_URI,
-        spring_query_value(&request.redirect_uri),
+        encode_authorization_query_value(&request.redirect_uri),
         parameter_names::NONCE,
-        spring_query_value(&code_challenge_s256(&request.nonce)),
+        encode_authorization_query_value(&code_challenge_s256(&request.nonce)),
         parameter_names::CODE_CHALLENGE,
-        spring_query_value(&challenge),
+        encode_authorization_query_value(&challenge),
         parameter_names::CODE_CHALLENGE_METHOD,
-        spring_query_value(pkce::S256),
+        encode_authorization_query_value(pkce::S256),
     ))
 }
 
-fn spring_query_value(value: &str) -> String {
+fn encode_query_value(value: &str) -> String {
     let mut encoded = String::with_capacity(value.len());
     for byte in value.bytes() {
         match byte {
@@ -829,7 +826,7 @@ fn admin_is_eligible(user: &UserEntity) -> bool {
         && !user.is_locked()
 }
 
-fn encode_query_value(value: &str) -> String {
+fn encode_authorization_query_value(value: &str) -> String {
     let mut encoded = String::with_capacity(value.len());
     for byte in value.bytes() {
         match byte {
@@ -978,7 +975,6 @@ fn build_geo_location_json(ip: &str) -> Value {
         .and_then(Value::as_str)
         .unwrap_or("ip2region");
     json!({
-        "@class": "cn.tolim.brainid.support.geo.GeoLocation",
         "ip": ip,
         "continentCode": null,
         "continentName": null,
@@ -991,7 +987,6 @@ fn build_geo_location_json(ip: &str) -> Value {
         "longitude": null,
         "latitude": null,
         "provider": {
-            "@class": "cn.tolim.brainid.support.geo.GeoLocationProvider",
             "provider": provider_type,
             "name": provider_name,
         },
@@ -1027,7 +1022,6 @@ fn build_user_agent_json(header: Option<&str>) -> Value {
     let parsed = brainid_audit::user_agent::parse(header);
     let text = |value: Option<String>| value.unwrap_or_else(|| "Unknown".to_string());
     json!({
-        "@class": "cn.tolim.brainid.support.web.useragent.UserAgent",
         "browser": text(parsed.browser),
         "browserType": text(parsed.browser_type),
         "browserMajorVersion": text(parsed.browser_major_version),
@@ -1038,11 +1032,11 @@ fn build_user_agent_json(header: Option<&str>) -> Value {
     })
 }
 
-fn java_local_date_json(value: chrono::NaiveDate) -> Value {
+fn local_date_json(value: chrono::NaiveDate) -> Value {
     json!([value.year(), value.month(), value.day()])
 }
 
-fn java_local_date_time_json(value: NaiveDateTime) -> Value {
+fn local_date_time_json(value: NaiveDateTime) -> Value {
     json!([
         value.year(),
         value.month(),
@@ -1054,16 +1048,14 @@ fn java_local_date_time_json(value: NaiveDateTime) -> Value {
     ])
 }
 
-fn build_java_user_details_json(user: &UserEntity) -> Value {
+fn build_user_details_json(user: &UserEntity) -> Value {
     let user_type = user.user_type.clone().unwrap_or_else(UserType::user);
     let authority = user_type.r#type.clone();
     json!({
-        "@class": "cn.tolim.brainid.support.security.userdetails.UserDetails",
         "id": user.base.id.clone().unwrap_or_default(),
         "username": user.username.clone().unwrap_or_default(),
         "password": user.password,
         "userType": {
-            "@class": "cn.tolim.brainid.support.security.userdetails.UserType",
             "type": user_type.r#type,
             "name": user_type.name,
         },
@@ -1071,27 +1063,21 @@ fn build_java_user_details_json(user: &UserEntity) -> Value {
         "accountNonExpired": true,
         "credentialsNonExpired": true,
         "accountNonLocked": !user.is_locked(),
-        "authorities": [
-            "java.util.Collections$UnmodifiableSet",
-            [json!({
-                "@class": "brainid.security.core.authority.SimpleGrantedAuthority",
-                "authority": authority,
-            })],
-        ],
-        "applications": ["java.util.ImmutableCollections$ListN", []],
+        "authorities": [json!({ "authority": authority })],
+        "applications": [],
         "avatar": user.avatar,
         "email": user.email,
         "emailVerified": user.email_verified,
-        "expireDate": user.expire_date.map(java_local_date_json),
+        "expireDate": user.expire_date.map(local_date_json),
         "externalId": user.external_id,
         "fullName": user.full_name,
-        "lastUpdatePasswordTime": user.last_update_password_time.map(java_local_date_time_json),
+        "lastUpdatePasswordTime": user.last_update_password_time.map(local_date_time_json),
         "needChangePassword": user.need_change_password,
         "nickName": user.nick_name,
         "phone": user.phone,
         "phoneAreaCode": user.phone_area_code,
         "phoneVerified": user.phone_verified,
-        "updateTime": user.base.update_time.map(java_local_date_time_json),
+        "updateTime": user.base.update_time.map(local_date_time_json),
     })
 }
 
@@ -1103,32 +1089,22 @@ fn build_security_context(
     user_agent_header: Option<&str>,
     authentication_time: NaiveDateTime,
 ) -> Value {
-    let principal = build_java_user_details_json(user);
+    let principal = build_user_details_json(user);
     let authority = user
         .user_type
         .as_ref()
         .map(|user_type| user_type.r#type.clone())
         .unwrap_or_else(|| UserType::USER_TYPE.to_string());
     json!({
-        "@class": "brainid.security.core.context.SecurityContextImpl",
         "authentication": {
-            "@class": "brainid.security.authentication.UsernamePasswordAuthenticationToken",
-            "authorities": [
-                "java.util.Collections$UnmodifiableRandomAccessList",
-                [json!({
-                    "@class": "brainid.security.core.authority.SimpleGrantedAuthority",
-                    "authority": authority,
-                })],
-            ],
+            "authorities": [json!({ "authority": authority })],
             "credentials": null,
             "details": {
-                "@class": "cn.tolim.brainid.support.security.authentication.WebAuthenticationDetails",
                 "remoteAddress": remote_address,
                 "sessionId": session_id,
                 "userAgent": build_user_agent_json(user_agent_header),
                 "geoLocation": build_geo_location_json(client_ip),
                 "authenticationProvider": {
-                    "@class": "cn.tolim.brainid.support.security.authentication.AuthenticationProvider",
                     "type": "oidc",
                     "name": "OIDC",
                 },

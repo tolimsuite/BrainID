@@ -14,7 +14,7 @@ mod tests {
     use super::*;
 
     #[test]
-    fn message_variable_names_match_java() {
+    fn message_variable_names_match_legacy() {
         assert_eq!(CLIENT_NAME, "client_name");
         assert_eq!(TIME, "time");
         assert_eq!(CLIENT_DESCRIPTION, "client_description");

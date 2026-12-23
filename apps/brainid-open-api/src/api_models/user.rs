@@ -332,7 +332,7 @@ mod tests {
     }
 
     #[test]
-    fn list_query_ignores_an_unknown_status_code_like_the_java_enum_converter() {
+    fn list_query_ignores_an_unknown_status_code_like_the_legacy_enum_converter() {
         let unknown: UserListQueryParams =
             serde_urlencoded::from_str("status=banana&current=1").unwrap();
         assert_eq!(unknown.status, None);

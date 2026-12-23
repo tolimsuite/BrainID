@@ -681,7 +681,7 @@ mod tests {
     }
 
     #[test]
-    fn mail_verify_code_publishes_the_java_event_json_to_mail_send_key() {
+    fn mail_verify_code_publishes_the_legacy_event_json_to_mail_send_key() {
         let (conversions, publisher) = recording_publisher();
         let mail = RabbitMqMailPublisher::new(publisher).with_code_valid_time_minutes(5);
         mail.publish_verify_code("alice@example.com", MailType::Login, "123456")
@@ -800,7 +800,7 @@ mod tests {
     }
 
     #[test]
-    fn mail_event_serialization_matches_the_java_shape() {
+    fn mail_event_serialization_matches_the_legacy_shape() {
         let event = MailMsgEvent {
             mail_type: MailType::Login,
             receiver: "alice@example.com".to_string(),

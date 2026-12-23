@@ -243,7 +243,7 @@ fn session_last_request(authentication: &Value) -> DateTime<Utc> {
     Utc::now()
 }
 
-fn java_authentication_time(value: &str) -> Option<DateTime<Utc>> {
+fn legacy_authentication_time(value: &str) -> Option<DateTime<Utc>> {
     let naive = chrono::NaiveDateTime::parse_from_str(value, "%Y-%m-%d %H:%M:%S").ok()?;
     Local
         .from_local_datetime(&naive)
@@ -320,7 +320,7 @@ impl SessionRegistry for RedisOidcSessionRegistry {
                                 .get("details")
                                 .and_then(|details| details.get("authenticationTime"))
                                 .and_then(Value::as_str)
-                                .and_then(java_authentication_time)
+                                .and_then(legacy_authentication_time)
                                 .unwrap_or_else(Utc::now);
                             Some((username, last_request))
                         })
@@ -522,7 +522,7 @@ mod tests {
     }
 
     #[test]
-    fn java_authentication_time_is_interpreted_in_the_local_timezone() {
+    fn legacy_authentication_time_is_interpreted_in_the_local_timezone() {
         let local = chrono::NaiveDate::from_ymd_opt(2026, 12, 22)
             .unwrap()
             .and_hms_opt(22, 41, 45)
@@ -533,9 +533,9 @@ mod tests {
             .unwrap()
             .with_timezone(&Utc);
         assert_eq!(
-            java_authentication_time("2026-12-22 22:41:45"),
+            legacy_authentication_time("2026-12-22 22:41:45"),
             Some(expected)
         );
-        assert_eq!(java_authentication_time("not-a-time"), None);
+        assert_eq!(legacy_authentication_time("not-a-time"), None);
     }
 }

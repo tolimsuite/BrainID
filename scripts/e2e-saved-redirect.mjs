@@ -509,8 +509,6 @@ async function withRedisGuard(run) {
 
 const JWT_SSO_PATH = API + '/authorize/jwt/rt_jwt_e2e_app/sso';
 const SAVED_REDIRECT_ATTRIBUTE = 'sessionAttr:BRAINID_SECURITY_SAVED_REDIRECT';
-const SAVED_REDIRECT_CLASS = 'cn.tolim.brainid.support.security.savedredirect.SavedRedirect';
-const SAVED_PARAMETER_CLASS = 'cn.tolim.brainid.support.security.savedredirect.SavedRedirect$Parameter';
 
 function sessionIdFromCookie(value) {
   if (!value || !value.startsWith('v1.')) {
@@ -565,16 +563,13 @@ function normalizeSavedRedirect(value) {
   if (!value || typeof value !== 'object') {
     return null;
   }
-  const parameters = Array.isArray(value.parameters) && Array.isArray(value.parameters[1]) ? value.parameters[1] : [];
+  const parameters = Array.isArray(value.parameters) ? value.parameters : [];
   return {
-    class: value['@class'] ?? null,
     action: value.action ?? null,
     method: value.method ?? null,
     rawQuery: value.rawQuery ?? null,
-    listClass: Array.isArray(value.parameters) ? value.parameters[0] : null,
     parameters: parameters
       .map((parameter) => ({
-        class: parameter['@class'] ?? null,
         key: parameter.key ?? null,
         value: parameter.value ?? null,
       }))
@@ -698,16 +693,14 @@ async function runFlow(pair, credentials) {
   const savedGet = normalizeSavedRedirect(await readSavedRedirect(getSessionId));
   record('savedRedirectAfterGet', savedGet);
   check(
-    'anonymous GET stores the Java SavedRedirect JSON attribute in the UC session',
+    'anonymous GET stores the native SavedRedirect JSON attribute in the UC session',
     savedGet !== null &&
-      savedGet.class === SAVED_REDIRECT_CLASS &&
       savedGet.action === JWT_SSO_PATH &&
       savedGet.method === 'GET' &&
       savedGet.rawQuery === getQuery &&
-      savedGet.listClass === 'java.util.ArrayList' &&
       JSON.stringify(savedGet.parameters) === JSON.stringify([
-        { class: SAVED_PARAMETER_CLASS, key: 'extra', value: 'one' },
-        { class: SAVED_PARAMETER_CLASS, key: 'target_url', value: targetGet },
+        { key: 'extra', value: 'one' },
+        { key: 'target_url', value: targetGet },
       ]),
     JSON.stringify(savedGet),
   );
@@ -801,18 +794,16 @@ async function runFlow(pair, credentials) {
   const savedPost = normalizeSavedRedirect(await readSavedRedirect(postSessionId));
   record('savedRedirectAfterPost', savedPost);
   check(
-    'anonymous POST stores a Java SavedRedirect JSON with method POST, first values and the raw query',
+    'anonymous POST stores a native SavedRedirect JSON with method POST, first values and the raw query',
     savedPost !== null &&
-      savedPost.class === SAVED_REDIRECT_CLASS &&
       savedPost.action === JWT_SSO_PATH &&
       savedPost.method === 'POST' &&
       savedPost.rawQuery === postQuery &&
-      savedPost.listClass === 'java.util.ArrayList' &&
       JSON.stringify(savedPost.parameters) === JSON.stringify([
-        { class: SAVED_PARAMETER_CLASS, key: 'extra', value: 'first' },
-        { class: SAVED_PARAMETER_CLASS, key: 'posted', value: 'yes' },
-        { class: SAVED_PARAMETER_CLASS, key: 'target_url', value: targetPost },
-        { class: SAVED_PARAMETER_CLASS, key: 'via', value: 'query' },
+        { key: 'extra', value: 'first' },
+        { key: 'posted', value: 'yes' },
+        { key: 'target_url', value: targetPost },
+        { key: 'via', value: 'query' },
       ]),
     JSON.stringify(savedPost),
   );
@@ -831,7 +822,7 @@ async function runFlow(pair, credentials) {
     resumeForm,
   });
   check(
-    'OIDC callback renders the Java POST auto-submit form for the saved request',
+    'OIDC callback renders the POST auto-submit form for the saved request',
     postCallback.httpStatus === 200 &&
       postCallback.location === null &&
       (postCallback.contentType || '').startsWith('text/html') &&

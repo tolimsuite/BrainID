@@ -6,7 +6,7 @@ use crate::AppState;
 use crate::error::ApiError;
 use crate::lock_specs::LOCK_SPECS;
 
-/// Java controller-level `@Lock` aspect for the UC app-account endpoints.
+/// legacy controller-level `@Lock` aspect for the UC app-account endpoints.
 pub async fn lock_middleware(
     State(state): State<AppState>,
     request: Request,

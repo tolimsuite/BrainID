@@ -878,7 +878,7 @@ mod tests {
     }
 
     #[test]
-    fn test_mail_parameters_match_the_java_mail_provider_test_endpoint() {
+    fn test_mail_parameters_match_the_legacy_mail_provider_test_endpoint() {
         let reset = build_test_mail_parameters(MailType::ResetPassword, "http://localhost:1989");
         let verify_code = reset["verify_code"].as_str().unwrap();
         assert_eq!(verify_code.len(), 6);

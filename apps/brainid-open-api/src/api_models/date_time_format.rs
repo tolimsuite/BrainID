@@ -65,7 +65,7 @@ mod tests {
     }
 
     #[test]
-    fn serialises_with_the_java_json_format_pattern() {
+    fn serialises_with_the_legacy_json_format_pattern() {
         let value = NaiveDate::from_ymd_opt(2026, 12, 22)
             .unwrap()
             .and_hms_opt(10, 30, 15)

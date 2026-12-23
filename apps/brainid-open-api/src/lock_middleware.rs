@@ -6,7 +6,7 @@ use crate::AppState;
 use crate::error::ServiceError;
 use crate::lock_specs::LOCK_SPECS;
 
-/// Java controller-level `@Lock` aspect for the Open API routes.
+/// legacy controller-level `@Lock` aspect for the Open API routes.
 pub async fn lock_middleware(
     State(state): State<AppState>,
     request: Request,

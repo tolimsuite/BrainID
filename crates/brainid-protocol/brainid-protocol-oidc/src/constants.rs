@@ -130,7 +130,7 @@ mod tests {
     }
 
     #[test]
-    fn configuration_setting_names_match_spring_conventions() {
+    fn configuration_setting_names_match_legacy_conventions() {
         assert_eq!(
             configuration_setting_names::BACK_CHANNEL_LOGOUT_URI,
             "settings.oidc.back-channel-logout-uri"

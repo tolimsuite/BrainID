@@ -4,7 +4,7 @@
 //! `MgtAuthenticationFailureEventListener` (`LOGIN_MGT` FAIL) and
 //! `MgtLogoutSuccessEventListener` (`LOGOUT_MGT` SUCCESS). The interactive MGT OIDC
 //! client in `oidc_client` calls the success helpers; the failure helper keeps the
-//! listener semantics (Java's OIDC failure path has no principal and writes no FAIL row).
+//! listener semantics (legacy's OIDC failure path has no principal and writes no FAIL row).
 
 use axum::http::HeaderMap;
 use axum::http::header;
@@ -62,7 +62,7 @@ fn authentication_context(
     (authentication, context)
 }
 
-/// Publishes `LOGIN_MGT` `SUCCESS` (Java `MgtOidcLoginSuccessHandler`): the local
+/// Publishes `LOGIN_MGT` `SUCCESS` (legacy `MgtOidcLoginSuccessHandler`): the local
 /// admin authentication with `auth_type=oidc` and one MGT target.
 #[allow(clippy::too_many_arguments)]
 pub fn publish_login_success<S: AuditEventSink>(
@@ -92,7 +92,7 @@ pub fn publish_login_success<S: AuditEventSink>(
     );
 }
 
-/// Publishes `LOGIN_MGT` `FAIL` (Java `MgtAuthenticationFailureEventListener`):
+/// Publishes `LOGIN_MGT` `FAIL` (legacy `MgtAuthenticationFailureEventListener`):
 /// content is `<failure message>: <username>`, actor is the resolved administrator and
 /// there are no targets.
 #[allow(clippy::too_many_arguments)]
@@ -123,7 +123,7 @@ pub fn publish_login_failure<S: AuditEventSink>(
     );
 }
 
-/// Publishes `LOGOUT_MGT` `SUCCESS` (Java `MgtLogoutSuccessEventListener`): the
+/// Publishes `LOGOUT_MGT` `SUCCESS` (legacy `MgtLogoutSuccessEventListener`): the
 /// authentication content with one MGT target.
 #[allow(clippy::too_many_arguments)]
 pub fn publish_logout_success<S: AuditEventSink>(

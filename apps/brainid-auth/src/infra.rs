@@ -74,62 +74,6 @@ fn is_wrong_type(error: &BrainIdException) -> bool {
     error.description().contains("WRONGTYPE")
 }
 
-fn spring_security_context_authentication(context: &Value) -> Option<Value> {
-    let authentication = context.get("authentication")?;
-    if authentication.get("authenticated").and_then(Value::as_bool) != Some(true) {
-        return None;
-    }
-    let principal = authentication.get("principal")?;
-    let user_id = principal.get("id").and_then(Value::as_str)?;
-    let username = principal.get("username").and_then(Value::as_str)?;
-    let need_change_password = principal
-        .get("needChangePassword")
-        .and_then(Value::as_bool)
-        .unwrap_or(false);
-    let authentication_time = authentication
-        .get("details")
-        .and_then(|details| details.get("authenticationTime"))
-        .and_then(Value::as_str)
-        .and_then(|text| NaiveDateTime::parse_from_str(text, "%Y-%m-%d %H:%M:%S").ok())
-        .map(|naive| naive.and_utc().to_rfc3339());
-    let authorities = {
-        let authorities = parse_session_authorities(authentication.get("authorities"));
-        if authorities.is_empty() {
-            parse_session_authorities(principal.get("authorities"))
-        } else {
-            authorities
-        }
-    };
-    let provider_type = authentication
-        .get("details")
-        .and_then(|details| details.get("authenticationProvider"))
-        .and_then(|provider| provider.get("type"))
-        .and_then(Value::as_str)
-        .map(str::to_string);
-    let remember_me = authentication
-        .get("@class")
-        .and_then(Value::as_str)
-        .is_some_and(|class| class.contains("RememberMeAuthenticationToken"));
-    let user_type = principal
-        .get("userType")
-        .cloned()
-        .filter(|value| !value.is_null())
-        .unwrap_or_else(|| json!({"type": "user", "name": "User"}));
-    Some(json!({
-        "authenticated": true,
-        "userId": user_id,
-        "username": username,
-        "userType": user_type,
-        "needChangePassword": need_change_password,
-        "providerType": provider_type,
-        "rememberMe": remember_me,
-        "authorities": authorities,
-        "authenticationTime": authentication_time,
-        "lastAccessTime": authentication_time,
-        "applications": parse_session_applications(principal.get("applications")),
-    }))
-}
-
 fn parse_session_authorities(value: Option<&Value>) -> Vec<String> {
     let Some(value) = value else {
         return Vec::new();
@@ -634,18 +578,6 @@ impl RedisSessionStore {
         key: &str,
         name: &str,
     ) -> Result<Option<Value>, BrainIdException> {
-        if name == SESSION_AUTHENTICATION_ATTRIBUTE {
-            let Some(raw) = self
-                .raw_hash_field(key, "sessionAttr:BRAINID_SECURITY_CONTEXT")
-                .await?
-            else {
-                return Ok(None);
-            };
-            let Ok(context) = serde_json::from_str::<Value>(&raw) else {
-                return Ok(None);
-            };
-            return Ok(spring_security_context_authentication(&context));
-        }
         let Some(raw) = self
             .raw_hash_field(key, &format!("sessionAttr:{name}"))
             .await?
@@ -657,8 +589,8 @@ impl RedisSessionStore {
             .or(Some(Value::String(raw))))
     }
 
-    /// Spring Security rotates the session id on successful authentication (`changeSessionId`).
-    /// `RENAME` moves the whole record (JSON session document or Spring Session hash) and keeps
+    /// legacy Security rotates the session id on successful authentication (`changeSessionId`).
+    /// `RENAME` moves the whole record (JSON session document or legacy Session hash) and keeps
     /// its TTL, so the previous session id can no longer authenticate.
     pub async fn rotate_session_id(&self, session_id: &str) -> Result<String, BrainIdException> {
         let old_key = Self::session_key(session_id);
@@ -1671,7 +1603,7 @@ impl CoreOtpPort {
     }
 }
 
-/// Keeps the Java `OtpSendException` shape: the inner cause message becomes the description.
+/// Keeps the legacy `OtpSendException` shape: the inner cause message becomes the description.
 fn normalize_otp_send_error(error: BrainIdException) -> BrainIdException {
     if error.error_code() == "otp_send_error" {
         let summary = error.description();
@@ -2318,56 +2250,7 @@ mod tests {
     }
 
     #[test]
-    fn maps_spring_security_context_into_oidc_authentication_attributes() {
-        let context = json!({
-            "authentication": {
-                "@class": "brainid.security.authentication.RememberMeAuthenticationToken",
-                "authenticated": true,
-                "authorities": ["java.util.ArrayList", [
-                    {"@class": "brainid.security.core.authority.FactorGrantedAuthority", "authority": "FACTOR_remember_me"}
-                ]],
-                "details": {
-                    "authenticationTime": "2026-12-22 15:47:56",
-                    "authenticationProvider": {"type": "username_password"}
-                },
-                "principal": {
-                    "id": "user-1",
-                    "username": "alice",
-                    "userType": {"type": "user", "name": "User"},
-                    "needChangePassword": true,
-                    "applications": ["java.util.ArrayList", [
-                        {"@class": "cn.tolim.brainid.support.security.userdetails.Application", "code": "app-one"},
-                        {"code": "app-two"}
-                    ]]
-                }
-            }
-        });
-        let mapped = spring_security_context_authentication(&context).unwrap();
-        assert_eq!(mapped["authenticated"], true);
-        assert_eq!(mapped["userId"], "user-1");
-        assert_eq!(mapped["username"], "alice");
-        assert_eq!(mapped["needChangePassword"], true);
-        assert_eq!(mapped["providerType"], "username_password");
-        assert_eq!(mapped["rememberMe"], true);
-        assert_eq!(mapped["authorities"], json!(["FACTOR_remember_me"]));
-        assert_eq!(mapped["userType"]["type"], "user");
-        assert_eq!(mapped["applications"], json!(["app-one", "app-two"]));
-        assert!(
-            mapped["authenticationTime"]
-                .as_str()
-                .unwrap()
-                .starts_with("2026-12-22T15:47:56")
-        );
-        assert!(
-            spring_security_context_authentication(
-                &json!({"authentication": {"authenticated": false}})
-            )
-            .is_none()
-        );
-    }
-
-    #[test]
-    fn user_login_query_selects_the_full_java_user_details_fields() {
+    fn user_login_query_selects_the_full_legacy_user_details_fields() {
         let columns: Vec<&str> = USER_COLUMNS.split(',').map(str::trim).collect();
         for column in [
             "update_time",

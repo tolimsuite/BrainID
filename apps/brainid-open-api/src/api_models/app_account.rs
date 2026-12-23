@@ -91,7 +91,7 @@ mod tests {
     }
 
     #[test]
-    fn create_param_validation_reports_the_java_message_keys() {
+    fn create_param_validation_reports_the_legacy_message_keys() {
         let violations = AppAccountCreateParam::default().validate().unwrap_err();
         assert_eq!(violations.len(), 3);
         assert_eq!(

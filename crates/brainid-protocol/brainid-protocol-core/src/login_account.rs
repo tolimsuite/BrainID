@@ -15,7 +15,7 @@ mod tests {
     use super::*;
 
     #[test]
-    fn serializes_login_account_with_java_field_names() {
+    fn serializes_login_account_with_legacy_field_names() {
         let account = LoginAccount {
             app_id: Some("app-id".to_string()),
             user_id: Some("user-id".to_string()),

@@ -192,7 +192,7 @@ fn parse_security_context(raw: &str) -> Option<Value> {
     }
 }
 
-fn spring_context_username(raw: &str) -> Option<String> {
+fn context_username(raw: &str) -> Option<String> {
     parse_security_context(raw)?
         .get("authentication")?
         .get("principal")?
@@ -201,12 +201,12 @@ fn spring_context_username(raw: &str) -> Option<String> {
         .map(str::to_string)
 }
 
-pub fn spring_session_username(entries: &BTreeMap<String, String>) -> Option<String> {
+pub fn session_username(entries: &BTreeMap<String, String>) -> Option<String> {
     entries
         .get(&format!(
             "{ATTRIBUTE_PREFIX}{BRAINID_SECURITY_CONTEXT_ATTRIBUTE}"
         ))
-        .and_then(|raw| spring_context_username(raw))
+        .and_then(|raw| context_username(raw))
 }
 
 fn document_username(document: &Value) -> Option<String> {
@@ -261,7 +261,7 @@ async fn authenticated_session_username<S: SessionNamespaceStore + ?Sized>(
             if session.is_expired_at(now) {
                 return Ok(None);
             }
-            Ok(spring_session_username(&entries))
+            Ok(session_username(&entries))
         }
         Some("string") => {
             let Some(raw) = store.string_get(&key).await? else {
@@ -544,7 +544,7 @@ mod tests {
         }
     }
 
-    fn spring_hash(
+    fn session_hash(
         username: &str,
         last_accessed_millis: i64,
         interval: i64,
@@ -594,9 +594,9 @@ mod tests {
     async fn terminates_indexed_sessions_and_cleans_both_index_member_encodings() {
         let store = MemoryStore::default();
         let active = now().timestamp_millis() - 1000;
-        store.insert_hash("s1", spring_hash("alice", active, 3600));
-        store.insert_hash("s2", spring_hash("alice", active, 3600));
-        store.insert_hash("other", spring_hash("bob", active, 3600));
+        store.insert_hash("s1", session_hash("alice", active, 3600));
+        store.insert_hash("s2", session_hash("alice", active, 3600));
+        store.insert_hash("other", session_hash("bob", active, 3600));
         store.set_index("alice", &["\"s1\"", "s2"]);
         store.set_index("bob", &["\"other\""]);
 
@@ -644,9 +644,9 @@ mod tests {
         let store = MemoryStore::default();
         let expired = (now() - TimeDelta::hours(2)).timestamp_millis();
         let active = (now() - TimeDelta::seconds(10)).timestamp_millis();
-        store.insert_hash("expired", spring_hash("alice", expired, 60));
-        store.insert_hash("alice", spring_hash("alice", active, 3600));
-        store.insert_hash("bob", spring_hash("bob", active, 3600));
+        store.insert_hash("expired", session_hash("alice", expired, 60));
+        store.insert_hash("alice", session_hash("alice", active, 3600));
+        store.insert_hash("bob", session_hash("bob", active, 3600));
         store.set_index("alice", &["\"expired\"", "\"alice\""]);
         store.set_index("bob", &["\"bob\""]);
 
@@ -660,7 +660,7 @@ mod tests {
     async fn trusts_index_membership_for_hash_sessions_without_principal_context() {
         let store = MemoryStore::default();
         let active = now().timestamp_millis() - 1000;
-        let mut entries = spring_hash("ignored", active, 3600);
+        let mut entries = session_hash("ignored", active, 3600);
         entries.remove("sessionAttr:BRAINID_SECURITY_CONTEXT");
         store.insert_hash("indexed", entries);
         store.set_index("alice", &["\"indexed\""]);
@@ -693,10 +693,10 @@ mod tests {
         let store = MemoryStore::default();
         let active = now().timestamp_millis() - 1000;
         let expired_time = (now() - TimeDelta::hours(2)).timestamp_millis();
-        store.insert_hash("caller", spring_hash("alice", active, 3600));
-        store.insert_hash("alice-other", spring_hash("alice", active, 3600));
-        store.insert_hash("bob", spring_hash("bob", active, 3600));
-        store.insert_hash("expired", spring_hash("dave", expired_time, 60));
+        store.insert_hash("caller", session_hash("alice", active, 3600));
+        store.insert_hash("alice-other", session_hash("alice", active, 3600));
+        store.insert_hash("bob", session_hash("bob", active, 3600));
+        store.insert_hash("expired", session_hash("dave", expired_time, 60));
         store.insert_string("carol-doc", rust_document("carol", true));
         store.set_index("alice", &["\"caller\"", "\"alice-other\""]);
         store.set_index("bob", &["\"bob\""]);
@@ -743,8 +743,8 @@ mod tests {
     async fn terminating_sessions_notifies_every_removed_session_and_ignores_notify_failures() {
         let store = MemoryStore::default();
         let active = now().timestamp_millis() - 1000;
-        store.insert_hash("s1", spring_hash("alice", active, 3600));
-        store.insert_hash("s2", spring_hash("alice", active, 3600));
+        store.insert_hash("s1", session_hash("alice", active, 3600));
+        store.insert_hash("s2", session_hash("alice", active, 3600));
         store.set_index("alice", &["\"s1\"", "\"s2\""]);
         let notifier = RecordingNotifier {
             fail: true,
@@ -771,8 +771,8 @@ mod tests {
     async fn expire_all_does_not_notify_the_kept_session() {
         let store = MemoryStore::default();
         let active = now().timestamp_millis() - 1000;
-        store.insert_hash("caller", spring_hash("alice", active, 3600));
-        store.insert_hash("other", spring_hash("alice", active, 3600));
+        store.insert_hash("caller", session_hash("alice", active, 3600));
+        store.insert_hash("other", session_hash("alice", active, 3600));
         store.set_index("alice", &["\"caller\"", "\"other\""]);
         let notifier = RecordingNotifier::default();
         let expired = expire_all_sessions_except_with_notifier(

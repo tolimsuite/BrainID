@@ -69,7 +69,7 @@ impl ScheduledTask {
     ) -> Self {
         let cron_expression = cron_expression.into();
         let schedule = CronExpression::parse(&cron_expression)
-            .unwrap_or_else(|error| panic!("invalid Spring cron expression for {name}: {error}"));
+            .unwrap_or_else(|error| panic!("invalid legacy cron expression for {name}: {error}"));
         Self {
             name,
             cron_expression,
@@ -221,43 +221,33 @@ mod tests {
     use crate::lock::test_support::{connection_manager, spawn_fake_redis};
 
     #[test]
-    fn scheduled_lock_keys_match_java_lock_aspect_for_zero_argument_methods() {
-        let unlock = ScheduledLock::new(
-            "cn.tolim.brainid.core.security.task.UserUnlockTask",
-            "execute",
-        );
+    fn scheduled_lock_keys_match_legacy_lock_aspect_for_zero_argument_methods() {
+        let unlock = ScheduledLock::new("brainid_auth::tasks::user_unlock", "execute");
         assert_eq!(
             unlock.key(),
-            "brainid:lock:keys0253302bbfcbb64c8dec63177631317bc6a6cea0eaa853c2df5e733a4b3d60f6"
+            "brainid:lock:keys3389a99dbf6abd0c392dc046dd5d2b06832dc967bd5c9634f70cc49cea8bbf93"
         );
-        let expire = ScheduledLock::new(
-            "cn.tolim.brainid.core.security.task.UserExpireLockTask",
-            "execute",
-        );
+        let expire = ScheduledLock::new("brainid_auth::tasks::user_expire_lock", "execute");
         assert_eq!(
             expire.key(),
-            "brainid:lock:keys7b98da80ea5f962e08d30ffa055898a5e5d3aaabac62db26074efe67ec2dfaaa"
+            "brainid:lock:keys5099b49f1cf7157e8eeb65acc4519c5172d3903d4de16abf9fb44331ccb7dcf0"
         );
-        let password_lock = ScheduledLock::new(
-            "cn.tolim.brainid.core.security.password.task.impl.PasswordExpireLockTask",
-            "execute",
-        );
+        let password_lock =
+            ScheduledLock::new("brainid_auth::tasks::password_expire_lock", "execute");
         assert_eq!(
             password_lock.key(),
-            "brainid:lock:keys6a85126a364c76f15af98b14023b18f75c9e57716a3bd00989191ba5e9dacd87"
+            "brainid:lock:keysb5cc588f08f170b3a552c92717998ad85de16c089cf2084c38e793c3d9a9cb21"
         );
-        let password_warn = ScheduledLock::new(
-            "cn.tolim.brainid.core.security.password.task.impl.PasswordExpireWarnTask",
-            "execute",
-        );
+        let password_warn =
+            ScheduledLock::new("brainid_auth::tasks::password_expire_warn", "execute");
         assert_eq!(
             password_warn.key(),
-            "brainid:lock:keys5562d9c958c830c8c19608458f25f28ba15b332d56dd08da4172d93112bc63ee"
+            "brainid:lock:keyse5ac53010a23fd5ca949e925a2a6ee6d66c767f0fc7ef7a526131a2a1060ae16"
         );
     }
 
     #[test]
-    fn scheduled_lock_lease_defaults_to_the_java_annotation_default_and_can_be_overridden() {
+    fn scheduled_lock_lease_defaults_to_the_legacy_annotation_default_and_can_be_overridden() {
         let lock = ScheduledLock::new("C", "m");
         assert_eq!(lock.lease, Duration::from_secs(1800));
         assert!(lock.throw_exception);
@@ -267,7 +257,7 @@ mod tests {
     }
 
     #[test]
-    fn next_run_uses_the_spring_cron_semantics() {
+    fn next_run_uses_the_legacy_cron_semantics() {
         let task = ScheduledTask::new("unlock", "0 */1 * * * ?", None, || Ok(()));
         assert_eq!(task.cron_expression(), "0 */1 * * * ?");
         let now = chrono::NaiveDate::from_ymd_opt(2026, 12, 21)

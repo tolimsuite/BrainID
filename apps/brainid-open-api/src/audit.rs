@@ -419,7 +419,7 @@ async fn resolve_targets(
             .flatten();
             let mut targets = vec![Target::new(id, username, TargetType::User)];
             if let Some(detail_id) = detail_id {
-                // Java's Open API updateUser sets only the detail id (name stays null).
+                // legacy's Open API updateUser sets only the detail id (name stays null).
                 targets.push(Target::without_name(detail_id, TargetType::UserDetail));
             }
             targets
@@ -534,7 +534,7 @@ mod tests {
     use super::*;
 
     #[test]
-    fn every_java_audit_route_has_an_open_api_spec() {
+    fn every_legacy_audit_route_has_an_open_api_spec() {
         assert_eq!(SPECS.len(), 10);
         assert_eq!(
             find_spec("PUT", "/apis/brainid.tolim.cn/v1/account/user/update")
@@ -590,7 +590,7 @@ mod tests {
     }
 
     #[test]
-    fn user_not_exist_failures_carry_java_content_suffix() {
+    fn user_not_exist_failures_carry_legacy_content_suffix() {
         let spec = find_spec("PUT", "/apis/brainid.tolim.cn/v1/account/user/disable/{id}").unwrap();
         assert_eq!(
             open_api_failure_content_suffix(spec, Some("20001")).as_deref(),

@@ -252,7 +252,7 @@ async function runFlow(baseUrl) {
     await request(baseUrl, 'GET', API + '/account/user/list', { headers: { authorization: 'Bearer ' + (token || 'missing') } }),
   );
   check(
-    'the Java access token travels in x-brainid-access-token, not Authorization: Bearer (Bearer alone is 401)',
+    'the legacy access token travels in x-brainid-access-token, not Authorization: Bearer (Bearer alone is 401)',
     bearerOnly.httpStatus === 401 && bearerOnly.body?.code === '10005',
     describe(bearerOnly),
   );
@@ -272,7 +272,7 @@ async function runFlow(baseUrl) {
   const listedUser1 = initialList.find((entry) => entry.id === F.user1Id) || {};
   const listedUser2 = initialList.find((entry) => entry.id === F.user2Id) || {};
   check(
-    'user list rows match the Java UserPO projection (no lastUpdatePasswordTime, formatted phone, display path)',
+    'user list rows match the legacy UserPO projection (no lastUpdatePasswordTime, formatted phone, display path)',
     listedUser1.username === F.user1Username &&
       listedUser1.phone === '+8613800000001' &&
       listedUser1.orgDisplayPath === '/BrainID/' + F.orgName &&
@@ -325,7 +325,7 @@ async function runFlow(baseUrl) {
   const userGet1 = recordResponse('user-get-user1', await get('/account/user/' + F.user1Id));
   const user1Result = userGet1.body?.result || {};
   check(
-    'user get returns the Java UserResult projection with phone, detail and timestamp fields',
+    'user get returns the legacy UserResult projection with phone, detail and timestamp fields',
     userGet1.httpStatus === 200 &&
       userGet1.body?.code === '0' &&
       user1Result.id === F.user1Id &&
@@ -381,7 +381,7 @@ async function runFlow(baseUrl) {
   const orgParent = recordResponse('organization-get-parent', await get('/account/organization/' + F.orgId));
   const orgParentResult = orgParent.body?.result || {};
   check(
-    'organization get returns the Java OrganizationResult for the allowed parent',
+    'organization get returns the legacy OrganizationResult for the allowed parent',
     orgParent.httpStatus === 200 &&
       orgParent.body?.code === '0' &&
       orgParentResult.id === F.orgId &&
@@ -427,7 +427,7 @@ async function runFlow(baseUrl) {
 
   const emptyAppAccounts = recordResponse('app-account-list-empty', await get('/account/app/account/list?current=1&pageSize=10'));
   check(
-    'an empty app account page serialises as an empty result object (Java Page with no content)',
+    'an empty app account page serialises as an empty result object (legacy Page with no content)',
     emptyAppAccounts.httpStatus === 200 && emptyAppAccounts.body?.code === '0' && sameJson(emptyAppAccounts.body?.result, {}),
     describe(emptyAppAccounts),
   );
@@ -470,7 +470,7 @@ async function runFlow(baseUrl) {
     check('no-organization app access token was issued', false);
   }
 
-  // User lifecycle on routes whose Java implementation succeeds.
+  // User lifecycle on routes whose legacy implementation succeeds.
   const createUserResponse = recordResponse(
     'user-create',
     await send('POST', '/account/user/create', {
@@ -495,7 +495,7 @@ async function runFlow(baseUrl) {
   const createdId = typeof createdRow.id === 'string' ? createdRow.id : null;
   observations.createdUserFound = Boolean(createdId);
   check(
-    'the created user appears in user list with Java defaults (avatar, verified flags, formatted phone, no lastUpdatePasswordTime)',
+    'the created user appears in user list with legacy defaults (avatar, verified flags, formatted phone, no lastUpdatePasswordTime)',
     createdList.httpStatus === 200 &&
       createdList.body?.code === '0' &&
       createdList.body?.result?.list?.length === 1 &&
@@ -661,7 +661,7 @@ async function runFlow(baseUrl) {
 
   const accountOrphan = recordResponse('app-account-create-missing-user', await send('POST', '/account/app/account/create', { appId: F.appId, userId: 'missing-user', account: 'rt_openapi_e2e_orphan_account', defaulted: false }));
   check(
-    'app account create does not validate that the user exists (Java inserts the row)',
+    'app account create does not validate that the user exists (legacy inserts the row)',
     accountOrphan.httpStatus === 200 && accountOrphan.body?.code === '0',
     describe(accountOrphan),
   );

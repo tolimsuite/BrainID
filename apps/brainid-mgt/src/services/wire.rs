@@ -23,7 +23,7 @@ pub fn strip_nulls(value: Value) -> Value {
 }
 
 pub fn ok_response<T: Serialize>(data: T) -> axum::response::Response {
-    // Java's RestResultBuilder replaces the success message with
+    // legacy's RestResultBuilder replaces the success message with
     // `unknown_exception` whenever a successful endpoint returns Boolean.FALSE.
     let value = if serde_json::to_value(&data).ok() == Some(Value::Bool(false)) {
         serde_json::to_value(ApiRestResult::ok(data).message(DEFAULT_EXCEPTION))

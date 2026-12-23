@@ -5,7 +5,7 @@ use brainid_application_core::context::{self, ApplicationContext};
 use brainid_application_form::FormProtocolConfig;
 use serde_json::{Map, Value};
 
-pub const FORM_CONFIG_KEY: &str = "cn.tolim.brainid.application.form.model.FormProtocolConfig";
+pub const FORM_CONFIG_KEY: &str = "brainid.form.protocol.config";
 
 #[derive(Debug, Clone)]
 pub struct FormApplicationContext {

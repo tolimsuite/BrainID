@@ -1,7 +1,7 @@
 use brainid_support::repository::page::Pagination;
 use serde::{Deserialize, Serialize};
 
-/// Java `Page` serialises omitted fields for an empty Spring Data page because the
+/// legacy `Page` serialises omitted fields for an empty legacy Data page because the
 /// application enables Jackson `NON_NULL`. The optional fields preserve that shape.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct OpenApiPage<T> {

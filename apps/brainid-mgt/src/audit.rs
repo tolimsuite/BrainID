@@ -897,7 +897,7 @@ fn content_suffix(spec: &AuditSpec, targets: &Option<Vec<Target>>) -> Option<Str
     None
 }
 
-/// Reproduces Java's `AuditContext.setContent` values set on service failure paths.
+/// Reproduces legacy's `AuditContext.setContent` values set on service failure paths.
 async fn failure_content_suffix(
     pool: &PgPool,
     spec: &AuditSpec,
@@ -1837,7 +1837,7 @@ mod tests {
     use super::*;
 
     #[test]
-    fn every_java_audit_route_has_a_spec() {
+    fn every_legacy_audit_route_has_a_spec() {
         assert_eq!(SPECS.len(), 79);
         assert_eq!(
             find_spec("POST", "/apis/brainid.tolim.cn/v1/user/create").map(|spec| spec.event_type),
@@ -1868,7 +1868,7 @@ mod tests {
     }
 
     #[test]
-    fn splits_array_query_parameters_like_spring() {
+    fn splits_array_query_parameters_like_legacy() {
         let spec = find_spec(
             "POST",
             "/apis/brainid.tolim.cn/v1/user_group/add_member/{id}",
@@ -1926,7 +1926,7 @@ mod tests {
     }
 
     #[tokio::test]
-    async fn failure_content_suffix_mirrors_the_java_set_content_paths() {
+    async fn failure_content_suffix_mirrors_the_legacy_set_content_paths() {
         let pool = sqlx::postgres::PgPoolOptions::new()
             .connect_lazy("postgres://brainid:brainid@127.0.0.1:1/brainid")
             .expect("lazy pool");

@@ -1271,8 +1271,7 @@ async function runFlow(pair, credentials, material) {
           break;
         }
       }
-      // Java's RedisJwtAuthorizationService.save hashes the authorization id for the
-      // uid_to_authorizations key (getIdTokenToAuthorization(authorizationId)); mirror it.
+      // The uid_to_authorizations key hashes the authorization id.
       const uidKey = authId ? 'brainid:protocol:jwt:uid_to_authorizations:' + sha256Hex(authId) : null;
       const uidPttl = uidKey ? Number(await client.command('PTTL', uidKey)) : -1;
       const uidValue = uidKey ? await client.command('GET', uidKey) : null;
@@ -1294,26 +1293,19 @@ async function runFlow(pair, credentials, material) {
         try {
           const record = JSON.parse(idValue);
           const principal = record && typeof record.principal === 'object' ? record.principal : null;
-          const details = principal && typeof principal.details === 'object' ? principal.details : null;
-          const user = principal && principal.principal && typeof principal.principal === 'object' ? principal.principal : null;
+          const issuedAtMs = typeof record.issuedAt === 'string' ? Date.parse(record.issuedAt) : NaN;
+          const expiresAtMs = typeof record.expiresAt === 'string' ? Date.parse(record.expiresAt) : NaN;
           recordSummary = {
-            topLevelClass: record['@class'] ?? null,
             topLevelKeys: Object.keys(record).sort(),
-            principalClass: principal ? principal['@class'] ?? null : null,
+            principalId: principal ? principal.id ?? null : null,
+            principalUsername: principal ? principal.username ?? null : null,
             principalAuthenticated: principal ? principal.authenticated === true : false,
-            authoritiesWrapperClass: principal && Array.isArray(principal.authorities) ? principal.authorities[0] ?? null : null,
-            credentialsNull: principal ? principal.credentials === null : false,
-            detailsClass: details ? details['@class'] ?? null : null,
-            userClass: user ? user['@class'] ?? null : null,
-            userUsername: user ? user.username ?? null : null,
-            userAuthoritiesWrapperClass: user && Array.isArray(user.authorities) ? user.authorities[0] ?? null : null,
-            legacyPrincipalUsername: principal ? principal.username ?? null : null,
             subject: record.subject ?? null,
             audience: record.audience ?? null,
             clientId: record.clientId ?? null,
-            issuedAtIsNumber: typeof record.issuedAt === 'number',
-            expiresAtIsNumber: typeof record.expiresAt === 'number',
-            ttlBucketSeconds: typeof record.issuedAt === 'number' && typeof record.expiresAt === 'number' ? bucket(Math.round((record.expiresAt - record.issuedAt) * 1000), 5) : null,
+            issuedAtIsString: typeof record.issuedAt === 'string',
+            expiresAtIsString: typeof record.expiresAt === 'string',
+            ttlBucketSeconds: Number.isFinite(issuedAtMs) && Number.isFinite(expiresAtMs) ? bucket(Math.round(expiresAtMs - issuedAtMs), 5) : null,
             recordIdMatchesKey: authId !== null && record.id === authId,
             tokenMatches: record.token === token,
           };
@@ -1339,7 +1331,7 @@ async function runFlow(pair, credentials, material) {
   }
   record('jwtAuthorizationRedis', jwtRedis);
   check('JWT authorization is stored under brainid:protocol:jwt keys with the token TTL', jwtRedis.uidKeyPresent === true && jwtRedis.uidTtlBucketSeconds === FIXTURE.jwt.ttlSeconds && jwtRedis.authorizationFound === true && jwtRedis.idKeyPresent === true && jwtRedis.idTtlBucketSeconds === FIXTURE.jwt.ttlSeconds && jwtRedis.cidContainsAuthorization === true && jwtRedis.correlationMembersMatch === true && jwtRedis.uidInCorrelations === true && jwtRedis.legacyKeyAbsent === true, JSON.stringify(jwtRedis));
-  check('JWT authorization record is Java-compatible JwtAuthentication JSON with a polymorphic UsernamePasswordAuthenticationToken principal', Boolean(jwtRedis.record) && jwtRedis.record.topLevelClass === 'cn.tolim.brainid.protocol.jwt.JwtAuthentication' && jwtRedis.record.principalClass === 'brainid.security.authentication.UsernamePasswordAuthenticationToken' && jwtRedis.record.principalAuthenticated === true && jwtRedis.record.authoritiesWrapperClass === 'java.util.Collections$UnmodifiableRandomAccessList' && jwtRedis.record.credentialsNull === true && jwtRedis.record.detailsClass === 'cn.tolim.brainid.support.security.authentication.WebAuthenticationDetails' && jwtRedis.record.userClass === 'cn.tolim.brainid.support.security.userdetails.UserDetails' && jwtRedis.record.userAuthoritiesWrapperClass === 'java.util.Collections$UnmodifiableSet' && jwtRedis.record.legacyPrincipalUsername === null && jwtRedis.record.subject === userId && jwtRedis.record.audience === FIXTURE.jwt.appCode && jwtRedis.record.clientId === FIXTURE.jwt.clientId && jwtRedis.record.issuedAtIsNumber === true && jwtRedis.record.expiresAtIsNumber === true && jwtRedis.record.ttlBucketSeconds === FIXTURE.jwt.ttlSeconds && jwtRedis.record.recordIdMatchesKey === true && jwtRedis.record.tokenMatches === true, JSON.stringify(jwtRedis.record));
+  check('JWT authorization record is native Rust JSON with a plain principal', Boolean(jwtRedis.record) && jwtRedis.record.principalAuthenticated === true && jwtRedis.record.subject === userId && jwtRedis.record.audience === FIXTURE.jwt.appCode && jwtRedis.record.clientId === FIXTURE.jwt.clientId && jwtRedis.record.issuedAtIsString === true && jwtRedis.record.expiresAtIsString === true && jwtRedis.record.ttlBucketSeconds === FIXTURE.jwt.ttlSeconds && jwtRedis.record.recordIdMatchesKey === true && jwtRedis.record.tokenMatches === true, JSON.stringify(jwtRedis.record));
 
 
   // ---- JWT SLO ----

@@ -84,7 +84,7 @@ fn parse_vec(raw: Option<String>) -> Vec<String> {
         .unwrap_or_default()
 }
 
-/// Hibernate stores java.time.Duration columns (brainid_app_oidc_config.*_time_to_live)
+/// Hibernate stores legacy.time.Duration columns (brainid_app_oidc_config.*_time_to_live)
 /// as nanoseconds; convert them instead of reinterpreting the raw bigint as seconds.
 fn hibernate_duration(value: Option<i64>) -> Option<Duration> {
     value.map(Duration::nanoseconds)

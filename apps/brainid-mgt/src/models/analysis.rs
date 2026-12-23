@@ -153,7 +153,7 @@ mod tests {
     }
 
     #[test]
-    fn interval_format_and_type_match_java() {
+    fn interval_format_and_type_match_legacy() {
         assert_eq!(Interval::Hour.r#type(), "hour");
         assert_eq!(Interval::Hour.format(), "%H:00");
         assert_eq!(Interval::Day.format(), "%d");

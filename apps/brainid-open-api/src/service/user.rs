@@ -411,7 +411,7 @@ fn is_blank(value: Option<&str>) -> bool {
     value.is_none_or(|text| text.trim().is_empty())
 }
 
-/// Channels that Java would notify after creating the user with a password.
+/// Channels that legacy would notify after creating the user with a password.
 pub fn requested_notice_channels(param: &UserCreateParam) -> Vec<MessageNoticeChannel> {
     match &param.password_initialize_config {
         Some(config) if config.notice_enabled() => {

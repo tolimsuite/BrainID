@@ -25,7 +25,7 @@ pub trait OtpPort: Send + Sync {
     ) -> Result<bool, BrainIdException>;
 }
 
-/// Password hashing abstraction matching Spring Security's delegating encoder.
+/// Password hashing abstraction matching legacy Security's delegating encoder.
 pub trait PasswordEncoder: Send + Sync {
     fn matches(&self, raw_password: &str, encoded_password: &str) -> bool;
     fn encode(&self, raw_password: &str) -> Result<String, BrainIdException>;

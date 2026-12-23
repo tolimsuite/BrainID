@@ -210,7 +210,7 @@ mod tests {
     }
 
     #[test]
-    fn formats_like_java_durations() {
+    fn formats_like_legacy_durations() {
         assert_eq!(format_duration(Duration::minutes(10)), "PT10M");
         assert_eq!(format_duration(Duration::seconds(90)), "PT1M30S");
         assert_eq!(format_duration(Duration::hours(8)), "PT8H");

@@ -72,7 +72,7 @@ mod tests {
     use super::*;
 
     #[test]
-    fn security_defaults_match_the_java_values() {
+    fn security_defaults_match_the_legacy_values() {
         assert_eq!(
             default_value(SECURITY_BASIC_SESSION_VALID_TIME),
             Some("18000")
@@ -100,7 +100,7 @@ mod tests {
     }
 
     #[test]
-    fn default_content_security_policy_matches_the_java_bundle() {
+    fn default_content_security_policy_matches_the_legacy_bundle() {
         assert!(SECURITY_DEFENSE_POLICY_DEFAULT_CONTENT.starts_with("default-src 'self' data:;"));
         assert!(
             SECURITY_DEFENSE_POLICY_DEFAULT_CONTENT

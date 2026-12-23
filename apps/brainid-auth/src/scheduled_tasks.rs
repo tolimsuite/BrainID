@@ -22,13 +22,10 @@ pub const USER_EXPIRE_LOCK_CRON: &str = "0 0 0 * * ?";
 pub const PASSWORD_EXPIRE_LOCK_CRON: &str = "0 0 0 * * ?";
 pub const PASSWORD_EXPIRE_WARN_CRON: &str = "0 0 0 * * ?";
 
-pub const USER_UNLOCK_LOCK_TYPE: &str = "cn.tolim.brainid.core.security.task.UserUnlockTask";
-pub const USER_EXPIRE_LOCK_LOCK_TYPE: &str =
-    "cn.tolim.brainid.core.security.task.UserExpireLockTask";
-pub const PASSWORD_EXPIRE_LOCK_LOCK_TYPE: &str =
-    "cn.tolim.brainid.core.security.password.task.impl.PasswordExpireLockTask";
-pub const PASSWORD_EXPIRE_WARN_LOCK_TYPE: &str =
-    "cn.tolim.brainid.core.security.password.task.impl.PasswordExpireWarnTask";
+pub const USER_UNLOCK_LOCK_TYPE: &str = "brainid_auth::tasks::user_unlock";
+pub const USER_EXPIRE_LOCK_LOCK_TYPE: &str = "brainid_auth::tasks::user_expire_lock";
+pub const PASSWORD_EXPIRE_LOCK_LOCK_TYPE: &str = "brainid_auth::tasks::password_expire_lock";
+pub const PASSWORD_EXPIRE_WARN_LOCK_TYPE: &str = "brainid_auth::tasks::password_expire_warn";
 
 const USER_UNLOCK_LEASE: Duration = Duration::from_secs(50);
 const SCHEDULER_ENABLED_ENV: &str = "BRAINID_SCHEDULER_ENABLED";
@@ -307,7 +304,7 @@ mod tests {
     use super::*;
 
     #[test]
-    fn core_task_cron_expressions_match_java_scheduled_annotations() {
+    fn core_task_cron_expressions_match_legacy_scheduled_annotations() {
         assert_eq!(USER_UNLOCK_CRON, "0 */1 * * * ?");
         assert_eq!(USER_EXPIRE_LOCK_CRON, "0 0 0 * * ?");
         assert_eq!(PASSWORD_EXPIRE_LOCK_CRON, "0 0 0 * * ?");
@@ -315,22 +312,22 @@ mod tests {
     }
 
     #[test]
-    fn core_task_lock_keys_match_java_lock_aspect() {
+    fn core_task_lock_keys_match_legacy_lock_aspect() {
         assert_eq!(
             ScheduledLock::new(USER_UNLOCK_LOCK_TYPE, "execute").key(),
-            "brainid:lock:keys0253302bbfcbb64c8dec63177631317bc6a6cea0eaa853c2df5e733a4b3d60f6"
+            "brainid:lock:keys3389a99dbf6abd0c392dc046dd5d2b06832dc967bd5c9634f70cc49cea8bbf93"
         );
         assert_eq!(
             ScheduledLock::new(USER_EXPIRE_LOCK_LOCK_TYPE, "execute").key(),
-            "brainid:lock:keys7b98da80ea5f962e08d30ffa055898a5e5d3aaabac62db26074efe67ec2dfaaa"
+            "brainid:lock:keys5099b49f1cf7157e8eeb65acc4519c5172d3903d4de16abf9fb44331ccb7dcf0"
         );
         assert_eq!(
             ScheduledLock::new(PASSWORD_EXPIRE_LOCK_LOCK_TYPE, "execute").key(),
-            "brainid:lock:keys6a85126a364c76f15af98b14023b18f75c9e57716a3bd00989191ba5e9dacd87"
+            "brainid:lock:keysb5cc588f08f170b3a552c92717998ad85de16c089cf2084c38e793c3d9a9cb21"
         );
         assert_eq!(
             ScheduledLock::new(PASSWORD_EXPIRE_WARN_LOCK_TYPE, "execute").key(),
-            "brainid:lock:keys5562d9c958c830c8c19608458f25f28ba15b332d56dd08da4172d93112bc63ee"
+            "brainid:lock:keyse5ac53010a23fd5ca949e925a2a6ee6d66c767f0fc7ef7a526131a2a1060ae16"
         );
     }
 

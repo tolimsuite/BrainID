@@ -1,6 +1,6 @@
-//! Distributed locks: port of Java `BrainIdLockException`, `LockAspect` and `RedisLock`.
+//! Distributed locks: port of legacy `BrainIdLockException`, `LockAspect` and `RedisLock`.
 //!
-//! The Java `@Lock` aspect runs around controller methods. Rust applies the same
+//! The legacy `@Lock` aspect runs around controller methods. Rust applies the same
 //! per-method + argument key from route metadata (`HttpLockSpec`) in an HTTP
 //! middleware: the key suffix is `sha256(declaringType + "#" + methodName + argsJson)`
 //! with the `brainid:lock:keys:` prefix and an optional namespace. The lease is
@@ -220,7 +220,7 @@ fn redis_error(error: redis::RedisError) -> BrainIdException {
     BrainIdException::new(error.to_string())
 }
 
-/// One Java controller method argument, in declaration order.
+/// One legacy controller method argument, in declaration order.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum LockArg {
     Body,
@@ -366,8 +366,8 @@ fn percent_decode(segment: &str) -> String {
     String::from_utf8(decoded).unwrap_or_else(|_| segment.to_string())
 }
 
-/// Reads the request body, computes the Java-compatible lock key and, when a route
-/// is annotated in Java, acquires the lease. The returned request keeps its body.
+/// Reads the request body, computes the legacy-compatible lock key and, when a route
+/// is annotated in legacy, acquires the lease. The returned request keeps its body.
 pub async fn acquire_request_lock(
     redis: &ConnectionManager,
     specs: &'static [HttpLockSpec],
@@ -458,7 +458,7 @@ mod tests {
 
     #[test]
     fn default_suffix_is_sha256_of_type_method_and_jackson_arguments() {
-        // Java: LockAspect.defaultSuffix -> CryptoFacade.sha256Hex(declaringType + "#" + method + argsJson).
+        // legacy: LockAspect.defaultSuffix -> CryptoFacade.sha256Hex(declaringType + "#" + method + argsJson).
         let suffix = default_suffix("com.example.ExampleController", "delete", "[\"abc\"]");
         assert_eq!(
             suffix,
@@ -468,7 +468,7 @@ mod tests {
     }
 
     #[test]
-    fn lock_key_matches_java_layout_with_optional_namespace() {
+    fn lock_key_matches_legacy_layout_with_optional_namespace() {
         assert_eq!(lock_key("brainid", None, "abc"), "brainid:lock:keysabc");
         assert_eq!(
             lock_key("brainid", Some("otp"), "abc"),
@@ -658,7 +658,7 @@ mod tests {
         assert!(set.contains(&"PX".to_string()));
         assert!(
             set.contains(&"30000".to_string()),
-            "time=0 -> Java DEFAULT_LEASE 30s: {set:?}"
+            "time=0 -> legacy DEFAULT_LEASE 30s: {set:?}"
         );
     }
 

@@ -214,7 +214,7 @@ mod tests {
     use super::*;
 
     #[test]
-    fn formats_durations_like_java() {
+    fn formats_durations_like_legacy() {
         assert_eq!(format_duration(Duration::zero()), "PT0S");
         assert_eq!(format_duration(Duration::minutes(10)), "PT10M");
         assert_eq!(
@@ -234,7 +234,7 @@ mod tests {
     }
 
     #[test]
-    fn parses_iso_durations_including_java_negative_components() {
+    fn parses_iso_durations_including_legacy_negative_components() {
         assert_eq!(parse_duration("PT10M"), Some(Duration::minutes(10)));
         assert_eq!(parse_duration("P2D"), Some(Duration::days(2)));
         assert_eq!(

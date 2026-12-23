@@ -2,9 +2,7 @@ use std::fmt;
 use std::time::Duration as StdDuration;
 
 use chrono::{DateTime, Utc};
-use serde::ser::SerializeMap;
-use serde::{Deserialize, Deserializer, Serialize, Serializer};
-use serde_json::Value;
+use serde::{Deserialize, Serialize};
 use uuid::Uuid;
 
 use brainid_support::crypto::sha256_hex;
@@ -43,12 +41,8 @@ impl fmt::Display for JwtStoreError {
 
 impl std::error::Error for JwtStoreError {}
 
-pub const JWT_AUTHENTICATION_CLASS: &str = "cn.tolim.brainid.protocol.jwt.JwtAuthentication";
-pub const AUTHENTICATION_TOKEN_CLASS: &str =
-    "brainid.security.authentication.UsernamePasswordAuthenticationToken";
-pub const USER_DETAILS_CLASS: &str = "cn.tolim.brainid.support.security.userdetails.UserDetails";
-
-#[derive(Debug, Clone)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
 pub struct JwtAuthentication {
     pub id: String,
     pub token: String,
@@ -59,21 +53,10 @@ pub struct JwtAuthentication {
     pub principal: JwtPrincipal,
     pub issued_at: DateTime<Utc>,
     pub expires_at: DateTime<Utc>,
-    java_principal: Option<Value>,
 }
 
-impl PartialEq for JwtAuthentication {
-    fn eq(&self, other: &Self) -> bool {
-        self.id == other.id
-            && self.token == other.token
-            && self.issuer == other.issuer
-            && self.subject == other.subject
-            && self.audience == other.audience
-            && self.client_id == other.client_id
-            && self.principal == other.principal
-            && self.issued_at == other.issued_at
-            && self.expires_at == other.expires_at
-    }
+fn truncate_to_microseconds(value: DateTime<Utc>) -> DateTime<Utc> {
+    DateTime::from_timestamp_micros(value.timestamp_micros()).unwrap_or(value)
 }
 
 impl JwtAuthentication {
@@ -129,187 +112,8 @@ impl JwtAuthentication {
             principal,
             issued_at: truncate_to_microseconds(issued_at),
             expires_at: truncate_to_microseconds(expires_at),
-            java_principal: None,
         }
     }
-
-    pub fn with_java_principal(mut self, principal: Value) -> Self {
-        self.java_principal = Some(principal);
-        self
-    }
-
-    pub fn java_principal(&self) -> Value {
-        self.java_principal
-            .clone()
-            .unwrap_or_else(|| default_java_principal(&self.principal))
-    }
-}
-
-impl Serialize for JwtAuthentication {
-    fn serialize<S>(&self, serializer: S) -> Result<S::Ok, S::Error>
-    where
-        S: Serializer,
-    {
-        let mut map = serializer.serialize_map(Some(10))?;
-        map.serialize_entry("@class", JWT_AUTHENTICATION_CLASS)?;
-        map.serialize_entry("audience", &self.audience)?;
-        map.serialize_entry("clientId", &self.client_id)?;
-        map.serialize_entry("expiresAt", &java_instant(self.expires_at))?;
-        map.serialize_entry("id", &self.id)?;
-        map.serialize_entry("issuedAt", &java_instant(self.issued_at))?;
-        map.serialize_entry("issuer", &self.issuer)?;
-        map.serialize_entry("principal", &self.java_principal())?;
-        map.serialize_entry("subject", &self.subject)?;
-        map.serialize_entry("token", &self.token)?;
-        map.end()
-    }
-}
-
-impl<'de> Deserialize<'de> for JwtAuthentication {
-    fn deserialize<D>(deserializer: D) -> Result<Self, D::Error>
-    where
-        D: Deserializer<'de>,
-    {
-        let value = Value::deserialize(deserializer)?;
-        parse_jwt_authentication(value).map_err(serde::de::Error::custom)
-    }
-}
-
-fn truncate_to_microseconds(value: DateTime<Utc>) -> DateTime<Utc> {
-    DateTime::from_timestamp_micros(value.timestamp_micros()).unwrap_or(value)
-}
-
-fn java_instant(value: DateTime<Utc>) -> Value {
-    let seconds =
-        value.timestamp() as f64 + value.timestamp_subsec_nanos() as f64 / 1_000_000_000.0;
-    serde_json::json!(seconds)
-}
-
-fn parse_instant(value: &Value) -> Result<DateTime<Utc>, String> {
-    match value {
-        Value::Number(number) => {
-            if let Some(seconds) = number.as_i64() {
-                return DateTime::from_timestamp(seconds, 0)
-                    .ok_or_else(|| "issuedAt/expiresAt out of range".to_string());
-            }
-            if let Some(seconds) = number.as_u64() {
-                return i64::try_from(seconds)
-                    .ok()
-                    .and_then(|seconds| DateTime::from_timestamp(seconds, 0))
-                    .ok_or_else(|| "issuedAt/expiresAt out of range".to_string());
-            }
-            let seconds = number
-                .as_f64()
-                .ok_or_else(|| "issuedAt/expiresAt must be a number".to_string())?;
-            let micros = (seconds * 1_000_000.0).round();
-            if !micros.is_finite() {
-                return Err("issuedAt/expiresAt must be finite".to_string());
-            }
-            DateTime::from_timestamp_micros(micros as i64)
-                .ok_or_else(|| "issuedAt/expiresAt out of range".to_string())
-        }
-        Value::String(text) => DateTime::parse_from_rfc3339(text)
-            .map(|parsed| parsed.with_timezone(&Utc))
-            .map_err(|error| format!("invalid issuedAt/expiresAt: {error}")),
-        _ => Err("issuedAt/expiresAt must be a number or timestamp string".to_string()),
-    }
-}
-
-fn default_java_principal(principal: &JwtPrincipal) -> Value {
-    serde_json::json!({
-        "@class": AUTHENTICATION_TOKEN_CLASS,
-        "authenticated": principal.authenticated,
-        "authorities": ["java.util.Collections$UnmodifiableRandomAccessList", []],
-        "credentials": null,
-        "details": null,
-        "principal": {
-            "@class": USER_DETAILS_CLASS,
-            "id": principal.id,
-            "username": principal.username,
-            "authorities": ["java.util.Collections$UnmodifiableSet", []],
-        },
-    })
-}
-
-fn java_authentication_principal(principal: &Value) -> Result<JwtPrincipal, String> {
-    let object = principal
-        .as_object()
-        .ok_or_else(|| "principal must be a JSON object".to_string())?;
-    let authenticated = object
-        .get("authenticated")
-        .and_then(Value::as_bool)
-        .unwrap_or(true);
-    match object.get("principal") {
-        Some(Value::String(username)) => Ok(JwtPrincipal {
-            id: String::new(),
-            username: username.clone(),
-            authenticated,
-        }),
-        Some(Value::Object(details)) => Ok(JwtPrincipal {
-            id: details
-                .get("id")
-                .and_then(Value::as_str)
-                .unwrap_or_default()
-                .to_string(),
-            username: details
-                .get("username")
-                .and_then(Value::as_str)
-                .unwrap_or_default()
-                .to_string(),
-            authenticated,
-        }),
-        _ => Err("principal.principal must be a string or object".to_string()),
-    }
-}
-
-fn parse_jwt_authentication(value: Value) -> Result<JwtAuthentication, String> {
-    let object = value
-        .as_object()
-        .ok_or_else(|| "JwtAuthentication must be a JSON object".to_string())?;
-    let required_text = |name: &str| -> Result<String, String> {
-        object
-            .get(name)
-            .and_then(Value::as_str)
-            .map(str::to_string)
-            .ok_or_else(|| format!("missing string field {name}"))
-    };
-    let issued_at = parse_instant(
-        object
-            .get("issuedAt")
-            .ok_or_else(|| "missing field issuedAt".to_string())?,
-    )?;
-    let expires_at = parse_instant(
-        object
-            .get("expiresAt")
-            .ok_or_else(|| "missing field expiresAt".to_string())?,
-    )?;
-    let principal_value = object
-        .get("principal")
-        .ok_or_else(|| "missing field principal".to_string())?;
-    let (principal, java_principal) = if object.contains_key("@class") {
-        (
-            java_authentication_principal(principal_value)?,
-            Some(principal_value.clone()),
-        )
-    } else {
-        (
-            serde_json::from_value::<JwtPrincipal>(principal_value.clone())
-                .map_err(|error| format!("invalid principal: {error}"))?,
-            None,
-        )
-    };
-    Ok(JwtAuthentication {
-        id: required_text("id")?,
-        token: required_text("token")?,
-        issuer: required_text("issuer")?,
-        subject: required_text("subject")?,
-        audience: required_text("audience")?,
-        client_id: required_text("clientId")?,
-        principal,
-        issued_at,
-        expires_at,
-        java_principal,
-    })
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]

@@ -174,7 +174,7 @@ impl Target {
         }
     }
 
-    /// A target Java builds without `name` (Lombok leaves it null).
+    /// A target legacy builds without `name` (Lombok leaves it null).
     pub fn without_name(id: impl Into<String>, r#type: TargetType) -> Self {
         Self {
             id: id.into(),

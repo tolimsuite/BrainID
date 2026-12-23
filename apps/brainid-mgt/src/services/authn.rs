@@ -458,7 +458,7 @@ mod tests {
     }
 
     #[test]
-    fn region_catalog_matches_the_java_codes() {
+    fn region_catalog_matches_the_legacy_codes() {
         assert_eq!(REGION_CODES.len(), 34);
         assert!(contains_region("110000"));
         assert!(!contains_region("999999"));

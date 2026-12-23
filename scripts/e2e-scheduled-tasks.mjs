@@ -68,10 +68,10 @@ function check(name, condition, detail) {
 }
 
 const LOCK_TYPES = [
-  'cn.tolim.brainid.core.security.task.UserUnlockTask',
-  'cn.tolim.brainid.core.security.task.UserExpireLockTask',
-  'cn.tolim.brainid.core.security.password.task.impl.PasswordExpireLockTask',
-  'cn.tolim.brainid.core.security.password.task.impl.PasswordExpireWarnTask',
+  'brainid_auth::tasks::user_unlock',
+  'brainid_auth::tasks::user_expire_lock',
+  'brainid_auth::tasks::password_expire_lock',
+  'brainid_auth::tasks::password_expire_warn',
 ];
 function lockKey(type, method) {
   const suffix = crypto.createHash('sha256').update(type + '#' + method + '[]').digest('hex');

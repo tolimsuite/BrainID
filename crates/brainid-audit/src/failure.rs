@@ -1,6 +1,6 @@
-//! Failure result text stored by Java's `AuditAspect`.
+//! Failure result text stored by legacy's `AuditAspect`.
 //!
-//! When an audited controller throws, the Java aspect stores
+//! When an audited controller throws, the legacy aspect stores
 //! `JsonUtils.writeValueAsString(exception)` (or the message of a
 //! `ConstraintViolationException`) instead of the HTTP response body. The
 //! helpers render the same Jackson shape for the exceptions this port throws.
@@ -9,7 +9,7 @@ use std::collections::BTreeMap;
 
 use serde_json::{Map, Value};
 
-/// Jackson serialization of a Java `BrainIdException` (and its subclasses).
+/// Jackson serialization of a legacy `BrainIdException` (and its subclasses).
 pub fn brain_id_exception(
     error_code: &str,
     description: &str,
@@ -69,7 +69,7 @@ fn summary(error_code: &str, description: &str, additional: &BTreeMap<String, St
     builder
 }
 
-/// Jackson serialization of a Java `OpenApiException`.
+/// Jackson serialization of a legacy `OpenApiException`.
 pub fn open_api_exception(code: &str, message: &str) -> String {
     let mut value = Map::new();
     value.insert("cause".to_string(), Value::Null);
@@ -84,7 +84,7 @@ pub fn open_api_exception(code: &str, message: &str) -> String {
     Value::Object(value).to_string()
 }
 
-/// `HttpStatus.toString()` from Spring: value, a space and the enum name.
+/// `HttpStatus.toString()` from legacy: value, a space and the enum name.
 pub fn http_status_name(status: u16) -> String {
     let name = match status {
         200 => "OK",
@@ -132,7 +132,7 @@ mod tests {
     use serde_json::Value;
 
     #[test]
-    fn brain_id_exception_renders_the_java_throwable_shape() {
+    fn brain_id_exception_renders_the_legacy_throwable_shape() {
         let value: Value = serde_json::from_str(&brain_id_exception(
             "user_group_not_exist",
             "无法删除用户组，因为该用户组不存在",
@@ -179,7 +179,7 @@ mod tests {
     }
 
     #[test]
-    fn open_api_exception_renders_the_java_runtime_exception_shape() {
+    fn open_api_exception_renders_the_legacy_runtime_exception_shape() {
         let value: Value =
             serde_json::from_str(&open_api_exception("20001", "用户不存在")).unwrap();
         assert_eq!(value["code"], "20001");
@@ -192,7 +192,7 @@ mod tests {
     }
 
     #[test]
-    fn http_status_name_mirrors_spring_enum_to_string() {
+    fn http_status_name_mirrors_legacy_enum_to_string() {
         assert_eq!(http_status_name(400), "400 BAD_REQUEST");
         assert_eq!(http_status_name(500), "500 INTERNAL_SERVER_ERROR");
         assert_eq!(http_status_name(404), "404 NOT_FOUND");

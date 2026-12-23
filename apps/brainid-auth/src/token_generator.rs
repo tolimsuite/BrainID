@@ -35,7 +35,7 @@ impl JwtTokenGenerator {
         }
     }
 
-    /// Mirrors Java's OAuth2TokenCustomizer.applyIdTokenTimeToLive for app-scoped clients.
+    /// Mirrors legacy's OAuth2TokenCustomizer.applyIdTokenTimeToLive for app-scoped clients.
     pub fn with_id_token_time_to_live(mut self, time_to_live: Option<Duration>) -> Self {
         self.customizer = self.customizer.with_id_token_time_to_live(time_to_live);
         self.id_token_time_to_live = time_to_live;

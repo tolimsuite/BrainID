@@ -5,7 +5,7 @@ use serde::{Deserialize, Serialize};
 
 use crate::error::validation_exception;
 
-/// `PrepareForgetPasswordRequest` from the Java auth module.
+/// `PrepareForgetPasswordRequest` from the legacy auth module.
 #[derive(Debug, Clone, Default, Deserialize, Serialize, PartialEq, Eq)]
 #[serde(rename_all = "camelCase")]
 pub struct PrepareForgetPasswordRequest {
@@ -27,7 +27,7 @@ impl PrepareForgetPasswordRequest {
     }
 }
 
-/// `ForgetPasswordRequest` from the Java auth module.
+/// `ForgetPasswordRequest` from the legacy auth module.
 #[derive(Debug, Clone, Default, Deserialize, Serialize, PartialEq, Eq)]
 #[serde(rename_all = "camelCase")]
 pub struct ForgetPasswordRequest {
@@ -43,7 +43,7 @@ impl ForgetPasswordRequest {
     }
 }
 
-/// `ResetPasswordRequest` from the Java auth module.
+/// `ResetPasswordRequest` from the legacy auth module.
 #[derive(Debug, Clone, Default, Deserialize, Serialize, PartialEq, Eq)]
 #[serde(rename_all = "camelCase")]
 pub struct ResetPasswordRequest {

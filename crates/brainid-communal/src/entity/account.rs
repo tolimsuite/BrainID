@@ -243,7 +243,7 @@ mod tests {
     }
 
     #[test]
-    fn history_password_and_idp_bind_match_java_json_visibility() {
+    fn history_password_and_idp_bind_match_legacy_json_visibility() {
         let history = UserHistoryPasswordEntity {
             user_id: Some("u-1".to_string()),
             password: Some("hash".to_string()),
@@ -271,7 +271,7 @@ mod tests {
     }
 
     #[test]
-    fn user_entity_exposes_java_field_name_constants() {
+    fn user_entity_exposes_legacy_field_name_constants() {
         assert_eq!(UserEntity::USERNAME_FIELD_NAME, "username");
         assert_eq!(UserEntity::PHONE_FIELD_NAME, "phone");
         assert_eq!(UserEntity::EMAIL_FIELD_NAME, "email");

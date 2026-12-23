@@ -604,7 +604,7 @@ mod tests {
     }
 
     #[test]
-    fn listener_failure_rejects_without_requeue_like_java_default_requeue_rejected_false() {
+    fn listener_failure_rejects_without_requeue_like_legacy_default_requeue_rejected_false() {
         let handler = RecordingHandler {
             fail: true,
             ..RecordingHandler::default()
@@ -715,7 +715,7 @@ mod tests {
     }
 
     #[test]
-    fn queue_arguments_match_the_java_amqp_types() {
+    fn queue_arguments_match_the_legacy_amqp_types() {
         let configuration = RabbitMqTopologyConfiguration::new();
         let table = field_table(&configuration.mail_send_queue().arguments);
         let inner = table.inner();

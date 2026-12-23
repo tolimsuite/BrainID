@@ -174,7 +174,7 @@ fn jwt_error_round_trips_through_json_parameters() {
 }
 
 #[test]
-fn jwt_authentication_round_trips_as_java_polymorphic_json() {
+fn jwt_authentication_round_trips_as_native_json() {
     let issued_at = Utc::now();
     let authentication = JwtAuthentication::new(
         "token-value",
@@ -188,104 +188,17 @@ fn jwt_authentication_round_trips_as_java_polymorphic_json() {
     );
     assert!(!authentication.id.is_empty());
     let json = serde_json::to_string(&authentication).expect("authentication serializes");
-    assert!(json.contains("clientId"));
     let value: Value = serde_json::from_str(&json).expect("valid JSON");
-    assert_eq!(
-        value["@class"],
-        Value::String("cn.tolim.brainid.protocol.jwt.JwtAuthentication".to_string())
-    );
-    assert_eq!(
-        value["principal"]["@class"],
-        Value::String(
-            "brainid.security.authentication.UsernamePasswordAuthenticationToken".to_string()
-        )
-    );
-    assert_eq!(
-        value["principal"]["principal"]["@class"],
-        Value::String("cn.tolim.brainid.support.security.userdetails.UserDetails".to_string())
-    );
-    assert_eq!(value["principal"]["principal"]["id"], "user-id");
-    assert_eq!(value["principal"]["principal"]["username"], "alice");
-    assert!(value["issuedAt"].is_number());
-    assert!(value["expiresAt"].is_number());
+    assert_eq!(value["clientId"], "client-id");
+    assert_eq!(value["principal"]["id"], "user-id");
+    assert_eq!(value["principal"]["username"], "alice");
+    assert_eq!(value["principal"]["authenticated"], true);
     assert!(value.get("issued_at").is_none());
     let restored: JwtAuthentication =
         serde_json::from_str(&json).expect("authentication deserializes");
     assert_eq!(restored, authentication);
     assert_eq!(restored.principal.username, "alice");
     assert_eq!(restored.principal.id, "user-id");
-    assert_eq!(restored.java_principal(), value["principal"]);
-}
-
-#[test]
-fn jwt_authentication_keeps_the_java_polymorphic_principal_object() {
-    let issued_at = Utc::now();
-    let java_principal = json!({
-        "@class": "brainid.security.authentication.UsernamePasswordAuthenticationToken",
-        "authenticated": true,
-        "authorities": ["java.util.Collections$UnmodifiableRandomAccessList", []],
-        "credentials": null,
-        "details": {
-            "@class": "cn.tolim.brainid.support.security.authentication.WebAuthenticationDetails",
-            "sessionId": "session-1"
-        },
-        "principal": {
-            "@class": "cn.tolim.brainid.support.security.userdetails.UserDetails",
-            "id": "user-id",
-            "username": "alice",
-            "enabled": true,
-            "authorities": ["java.util.Collections$UnmodifiableSet", []]
-        }
-    });
-    let authentication = JwtAuthentication::new(
-        "token-value",
-        "https://idp.example.com",
-        "alice",
-        "app-code",
-        "client-id",
-        JwtPrincipal::authenticated("user-id", "alice"),
-        issued_at,
-        issued_at + Duration::seconds(300),
-    )
-    .with_java_principal(java_principal.clone());
-    let serialized = serde_json::to_value(&authentication).expect("serializes");
-    assert_eq!(serialized["principal"], java_principal);
-    let restored: JwtAuthentication = serde_json::from_value(serialized).expect("deserializes");
-    assert_eq!(
-        restored.principal,
-        JwtPrincipal::authenticated("user-id", "alice")
-    );
-    assert_eq!(restored.java_principal(), java_principal);
-    assert_eq!(restored, authentication);
-}
-
-#[test]
-fn jwt_authentication_accepts_the_java_mapper_json_layout() {
-    let java_json = json!({
-        "@class": "cn.tolim.brainid.protocol.jwt.JwtAuthentication",
-        "audience": "app-code",
-        "clientId": "client-id",
-        "expiresAt": 1767225900.0,
-        "id": "auth-id",
-        "issuedAt": 1767225600.0,
-        "issuer": "https://idp.example.com",
-        "principal": {
-            "@class": "brainid.security.authentication.UsernamePasswordAuthenticationToken",
-            "authenticated": true,
-            "authorities": ["java.util.Collections$UnmodifiableRandomAccessList", []],
-            "credentials": null,
-            "details": null,
-            "principal": "alice"
-        },
-        "subject": "alice",
-        "token": "token-value"
-    });
-    let restored: JwtAuthentication =
-        serde_json::from_value(java_json).expect("Java mapper JSON deserializes");
-    assert_eq!(restored.id, "auth-id");
-    assert_eq!(restored.principal.username, "alice");
-    assert_eq!(restored.issued_at.timestamp(), 1767225600);
-    assert_eq!(restored.expires_at.timestamp(), 1767225900);
 }
 
 #[test]

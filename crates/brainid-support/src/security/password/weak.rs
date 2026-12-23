@@ -21,7 +21,7 @@ fn words() -> &'static HashSet<&'static str> {
     })
 }
 
-fn java_string_hash(value: &str) -> u32 {
+fn legacy_string_hash(value: &str) -> u32 {
     let mut hash: u32 = 0;
     for unit in value.encode_utf16() {
         hash = hash.wrapping_mul(31).wrapping_add(u32::from(unit));
@@ -29,17 +29,17 @@ fn java_string_hash(value: &str) -> u32 {
     hash
 }
 
-fn java_spread(hash: u32) -> u32 {
+fn legacy_spread(hash: u32) -> u32 {
     hash ^ (hash >> 16)
 }
 
-fn java_hash_set_order(lines: impl Iterator<Item = &'static str>) -> Vec<&'static str> {
+fn legacy_hash_set_order(lines: impl Iterator<Item = &'static str>) -> Vec<&'static str> {
     let mut capacity = 16usize;
     let mut threshold = capacity - (capacity >> 2);
     let mut buckets: Vec<Vec<&'static str>> = vec![Vec::new(); capacity];
     let mut size = 0usize;
     for line in lines {
-        let index = java_spread(java_string_hash(line)) as usize & (capacity - 1);
+        let index = legacy_spread(legacy_string_hash(line)) as usize & (capacity - 1);
         if buckets[index].contains(&line) {
             continue;
         }
@@ -51,7 +51,7 @@ fn java_hash_set_order(lines: impl Iterator<Item = &'static str>) -> Vec<&'stati
             let mut next: Vec<Vec<&'static str>> = vec![Vec::new(); capacity];
             for bucket in buckets {
                 for item in bucket {
-                    let index = java_spread(java_string_hash(item)) as usize & (capacity - 1);
+                    let index = legacy_spread(legacy_string_hash(item)) as usize & (capacity - 1);
                     next[index].push(item);
                 }
             }
@@ -64,7 +64,7 @@ fn java_hash_set_order(lines: impl Iterator<Item = &'static str>) -> Vec<&'stati
 fn ordered_words() -> &'static [&'static str] {
     static ORDERED: OnceLock<Vec<&'static str>> = OnceLock::new();
     ORDERED.get_or_init(|| {
-        java_hash_set_order(DICTIONARY.lines().filter(|line| !line.trim().is_empty()))
+        legacy_hash_set_order(DICTIONARY.lines().filter(|line| !line.trim().is_empty()))
     })
 }
 

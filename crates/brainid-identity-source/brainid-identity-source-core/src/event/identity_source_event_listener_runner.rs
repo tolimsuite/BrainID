@@ -46,7 +46,7 @@ impl<L: IdentitySourceEventListener + 'static> IdentitySourceEventListenerRunner
         }
     }
 
-    /// Matches Spring Data Redis's `RedisMessageListenerContainer`, which dispatches
+    /// Matches legacy Data Redis's `RedisMessageListenerContainer`, which dispatches
     /// each channel message to its task executor instead of running the listener
     /// callback inline. A slow manual sync must not delay later REGISTER/DESTROY/SYNC
     /// messages.

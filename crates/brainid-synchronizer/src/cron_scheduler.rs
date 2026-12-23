@@ -9,7 +9,7 @@ use tokio::task::JoinHandle;
 use crate::cron_expression::CronExpression;
 use crate::task::{SyncTask, SyncTaskScheduler};
 
-pub fn spring_schedule(expression: &str) -> Result<CronExpression, BrainIdException> {
+pub fn cron_schedule(expression: &str) -> Result<CronExpression, BrainIdException> {
     CronExpression::parse(expression).map_err(|_| invalid_schedule(expression))
 }
 
@@ -57,7 +57,7 @@ impl SyncTaskScheduler for CronSyncTaskScheduler {
         task: Arc<dyn SyncTask>,
         cron_expression: &str,
     ) -> Result<(), BrainIdException> {
-        let schedule = spring_schedule(cron_expression)?;
+        let schedule = cron_schedule(cron_expression)?;
         let mut tasks = self.lock();
         if let Some(existing) = tasks.remove(task_id) {
             existing.abort();
@@ -110,13 +110,13 @@ mod tests {
     }
 
     #[test]
-    fn converts_spring_weekdays_to_sunday_based_cron_weekdays() {
-        let monday = spring_schedule("0 30 8 ? * 1").unwrap();
+    fn converts_legacy_weekdays_to_sunday_based_cron_weekdays() {
+        let monday = cron_schedule("0 30 8 ? * 1").unwrap();
         assert_eq!(
             monday.next_after(fixed()).unwrap(),
             utc_datetime(2026, 12, 28, 8, 30)
         );
-        let sunday = spring_schedule("0 30 8 ? * 7").unwrap();
+        let sunday = cron_schedule("0 30 8 ? * 7").unwrap();
         assert_eq!(
             sunday.next_after(fixed()).unwrap(),
             utc_datetime(2026, 12, 27, 8, 30)
@@ -125,12 +125,12 @@ mod tests {
 
     #[test]
     fn keeps_every_weekday_and_period_hours() {
-        let daily = spring_schedule("0 30 3 ? * 1-7").unwrap();
+        let daily = cron_schedule("0 30 3 ? * 1-7").unwrap();
         assert_eq!(
             daily.next_after(fixed()).unwrap(),
             utc_datetime(2026, 12, 22, 3, 30)
         );
-        let period = spring_schedule("0 0 0/3 ? * 1-7").unwrap();
+        let period = cron_schedule("0 0 0/3 ? * 1-7").unwrap();
         assert_eq!(
             period.next_after(fixed()).unwrap(),
             utc_datetime(2026, 12, 21, 9, 0)
@@ -138,10 +138,10 @@ mod tests {
     }
 
     #[test]
-    fn rejects_invalid_spring_schedules() {
-        assert!(spring_schedule("not a cron").is_err());
-        assert!(spring_schedule("0 0 0 ? * 0-9").is_err());
-        assert!(spring_schedule("0 0 0 ? * 1/0").is_err());
+    fn rejects_invalid_cron_schedules() {
+        assert!(cron_schedule("not a cron").is_err());
+        assert!(cron_schedule("0 0 0 ? * 0-9").is_err());
+        assert!(cron_schedule("0 0 0 ? * 1/0").is_err());
     }
 
     struct CountingTask {

@@ -276,10 +276,8 @@ mod tests {
     #[test]
     fn stored_json_deserializes_and_defaults_the_location() {
         let stored = r#"{
-            "@class": "cn.tolim.brainid.communal.storage.StorageConfig",
             "provider": "minio",
             "config": {
-                "@class": "cn.tolim.brainid.communal.storage.impl.MinIoStorage$Config",
                 "domain": "https://cdn.example.com",
                 "accessKey": "ak",
                 "secretKey": "cipher",

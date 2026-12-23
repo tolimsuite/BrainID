@@ -127,12 +127,6 @@ impl ElasticsearchAuditClient {
             .map_err(|error| AuditError::Dependency(error.to_string()))?;
         remove_null_object_fields(&mut source);
         normalize_document_dates(&mut source);
-        if let Some(object) = source.as_object_mut() {
-            object.insert(
-                "_class".to_string(),
-                Value::String("cn.tolim.brainid.audit.document.AuditDocument".to_string()),
-            );
-        }
         let url = format!("{}/{index}/_doc/{id}", self.base_url);
         self.send(self.client.put(url).json(&source), "document save")
             .await

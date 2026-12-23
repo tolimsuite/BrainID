@@ -628,7 +628,7 @@ mod tests {
     }
 
     #[test]
-    fn test_sms_parameters_mirror_the_java_provider_test_endpoint() {
+    fn test_sms_parameters_mirror_the_legacy_provider_test_endpoint() {
         let login = build_test_sms_parameters(SmsType::Login, 5);
         assert_eq!(login.get(VERIFY_CODE).map(String::as_str), Some("123456"));
         assert_eq!(login.get(EXPIRE_TIME_KEY).map(String::as_str), Some("5"));

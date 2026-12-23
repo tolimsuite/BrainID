@@ -492,7 +492,7 @@ async fn change_user_status(
         ))));
     }
     let _ = identity;
-    // Java's UserRepository.updateUserStatus is a bulk JPQL update of status only;
+    // legacy's UserRepository.updateUserStatus is a bulk JPQL update of status only;
     // it does not run JPA auditing, so updateTime/updateBy stay untouched.
     let updated = sqlx::query(
         "UPDATE brainid_user SET status_ = $1 WHERE id_ = $2 AND (is_deleted IS NULL OR is_deleted = FALSE)",

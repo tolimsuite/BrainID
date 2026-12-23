@@ -74,7 +74,7 @@ pub struct SessionAuthentication {
 }
 
 impl SessionAuthentication {
-    /// Factor authorities stored on the session authentication (Java `FactorGrantedAuthority`
+    /// Factor authorities stored on the session authentication (legacy `FactorGrantedAuthority`
     /// strings such as `FACTOR_PASSWORD` or `FACTOR_remember_me`). Sessions written before the
     /// authorities were serialized fall back to the password factor the previous loader always
     /// synthesized.
@@ -152,7 +152,7 @@ pub struct OidcState {
     pub device_authorizations: Option<Arc<dyn DeviceAuthorizationStore>>,
     /// Absolute end-user verification URI used for the device authorization response.
     pub device_verification_uri: String,
-    /// App-scoped clients use Java's NoOp client-secret encoder; internal clients use Argon2.
+    /// App-scoped clients use legacy's NoOp client-secret encoder; internal clients use Argon2.
     pub app_scoped: bool,
     /// App-scoped ID token lifetime (`idTokenTimeToLive`); internal tokens keep the 30 minute default.
     pub id_token_time_to_live: Option<chrono::Duration>,
@@ -3768,7 +3768,7 @@ mod tests {
     }
 
     #[test]
-    fn app_scoped_client_auth_uses_noop_secret_equality_matching_java() {
+    fn app_scoped_client_auth_uses_noop_secret_equality_matching_legacy() {
         let client = RegisteredClient::builder()
             .id("app-id")
             .client_id("app-client")
@@ -3984,7 +3984,7 @@ mod tests {
     }
 
     #[tokio::test]
-    async fn private_key_jwt_configuration_without_jwk_set_url_fails_like_java() {
+    async fn private_key_jwt_configuration_without_jwk_set_url_fails_like_legacy() {
         let fixture = fixture_with(
             jwt_client("RS256", client_authentication_methods::PRIVATE_KEY_JWT),
             true,

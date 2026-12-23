@@ -369,7 +369,7 @@ mod tests {
     }
 
     #[tokio::test]
-    async fn send_error_response_matches_the_spring_boot_error_body() {
+    async fn send_error_response_matches_the_legacy_boot_error_body() {
         let response = send_error_response(
             StatusCode::BAD_REQUEST,
             "/apis/brainid.tolim.cn/v1/authorize/saml/app/sso",

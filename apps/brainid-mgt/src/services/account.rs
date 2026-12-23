@@ -105,7 +105,7 @@ pub fn user_list_result(po: &UserRow) -> UserListResult {
         data_origin: user.data_origin.clone(),
         last_auth_time: user.last_auth_time,
         org_display_path: po.org_display_path.clone(),
-        // Java's UserRow copy constructor does not copy lastUpdatePasswordTime, so list rows omit it.
+        // legacy's UserRow copy constructor does not copy lastUpdatePasswordTime, so list rows omit it.
         last_update_password_time: None,
     }
 }
@@ -678,7 +678,7 @@ mod tests {
     }
 
     #[test]
-    fn user_list_result_omits_last_update_password_time_like_java_user_po() {
+    fn user_list_result_omits_last_update_password_time_like_legacy_user_po() {
         let user = UserEntity {
             username: Some("alice".to_string()),
             last_update_password_time: Some(date(2026, 12, 22).and_hms_opt(10, 0, 0).unwrap()),
@@ -759,7 +759,7 @@ mod tests {
     }
 
     #[test]
-    fn organization_desc_is_ignored_on_create_and_update_like_java_converter() {
+    fn organization_desc_is_ignored_on_create_and_update_like_legacy_converter() {
         let param = OrganizationCreateParam {
             name: Some("R&D".to_string()),
             parent_id: Some("root".to_string()),

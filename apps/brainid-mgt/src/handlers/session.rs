@@ -28,23 +28,6 @@ pub const AUTH_SESSION_NAMESPACE: &str = "brainid:auth:session";
 const PRINCIPAL_NAME_INDEX_NAME: &str =
     "brainid.session.FindByIndexNameSessionRepository.PRINCIPAL_NAME_INDEX_NAME";
 
-fn strip_class_keys(value: Value) -> Value {
-    match value {
-        Value::Object(map) => {
-            let mut cleaned = Map::new();
-            for (key, item) in map {
-                if key == "@class" {
-                    continue;
-                }
-                cleaned.insert(key, strip_class_keys(item));
-            }
-            Value::Object(cleaned)
-        }
-        Value::Array(items) => Value::Array(items.into_iter().map(strip_class_keys).collect()),
-        other => other,
-    }
-}
-
 fn decode_index_members(members: Vec<String>) -> Vec<String> {
     members
         .into_iter()
@@ -147,14 +130,8 @@ fn parse_stored_session(entries: &HashMap<String, String>) -> Option<ParsedSessi
         })
         .and_then(DateTime::from_timestamp_millis)
         .map(|value| value.with_timezone(&Local).naive_local());
-    let geo_location = details
-        .get("geoLocation")
-        .map(parse_maybe_json)
-        .map(strip_class_keys);
-    let user_agent = details
-        .get("userAgent")
-        .map(parse_maybe_json)
-        .map(strip_class_keys);
+    let geo_location = details.get("geoLocation").map(parse_maybe_json);
+    let user_agent = details.get("userAgent").map(parse_maybe_json);
     Some(ParsedSession {
         id,
         username,
@@ -438,13 +415,6 @@ fn session_authentication_status(
     let Some(authentication) = authentication else {
         return (false, None);
     };
-    let class_name = authentication
-        .get("@class")
-        .and_then(Value::as_str)
-        .unwrap_or_default();
-    if class_name.contains("AnonymousAuthenticationToken") {
-        return (false, None);
-    }
     let authenticated = authentication
         .get("authenticated")
         .and_then(Value::as_bool)
@@ -600,7 +570,6 @@ mod tests {
             BRAINID_SECURITY_CONTEXT.to_string(),
             serde_json::json!({
                 "authentication": {
-                    "@class": "brainid.security.authentication.UsernamePasswordAuthenticationToken",
                     "authenticated": true,
                     "principal": {"needChangePassword": false}
                 }
@@ -620,15 +589,5 @@ mod tests {
             session_authentication_status(&attributes),
             (true, Some("require_reset_password"))
         );
-        attributes.insert(
-            BRAINID_SECURITY_CONTEXT.to_string(),
-            serde_json::json!({
-                "authentication": {
-                    "@class": "brainid.security.authentication.AnonymousAuthenticationToken",
-                    "authenticated": true
-                }
-            }),
-        );
-        assert_eq!(session_authentication_status(&attributes), (false, None));
     }
 }

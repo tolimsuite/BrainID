@@ -31,7 +31,7 @@ pub struct SessionAuthIdentity {
     pub provider_type: Option<String>,
 }
 
-/// Reads the identity fields the Rust session authentication JSON (or the mapped Spring
+/// Reads the identity fields the Rust session authentication JSON (or the mapped legacy
 /// `BRAINID_SECURITY_CONTEXT` value) stores for a logged-in user.
 pub fn session_auth_identity(value: &serde_json::Value) -> Option<SessionAuthIdentity> {
     if value
@@ -64,7 +64,7 @@ pub fn session_auth_identity(value: &serde_json::Value) -> Option<SessionAuthIde
     })
 }
 
-/// Builds the `Authentication`/`AuditPublishContext` pair used by the Java login/logout
+/// Builds the `Authentication`/`AuditPublishContext` pair used by the legacy login/logout
 /// audit listeners from the values the auth handlers already resolved.
 pub fn authentication_context(
     user_id: &str,
@@ -142,7 +142,7 @@ pub fn publish_login_authentication<S: AuditEventSink>(
     );
 }
 
-/// Publishes `LOGIN_UC` `SUCCESS` (Java `SsoAuthenticationSuccessHandler.completeAuthentication`).
+/// Publishes `LOGIN_UC` `SUCCESS` (legacy `SsoAuthenticationSuccessHandler.completeAuthentication`).
 #[allow(clippy::too_many_arguments)]
 pub fn publish_login_success<S: AuditEventSink>(
     publisher: AuditEventPublish<S>,
@@ -167,7 +167,7 @@ pub fn publish_login_success<S: AuditEventSink>(
     );
 }
 
-/// Publishes `LOGIN_UC` `FAIL` (Java `SsoAuthenticationSuccessHandler.onAuthenticationSuccess`
+/// Publishes `LOGIN_UC` `FAIL` (legacy `SsoAuthenticationSuccessHandler.onAuthenticationSuccess`
 /// policy denial and `SsoAuthenticationFailureEventListener`).
 #[allow(clippy::too_many_arguments)]
 pub fn publish_login_denied<S: AuditEventSink>(
@@ -217,7 +217,7 @@ pub fn publish_login_failure<S: AuditEventSink>(
 }
 
 /// Publishes `LOGOUT_UC_UC` `SUCCESS` with the UC target
-/// (Java `SsoLogoutSuccessEventListener`).
+/// (legacy `SsoLogoutSuccessEventListener`).
 #[allow(clippy::too_many_arguments)]
 pub fn publish_logout_success<S: AuditEventSink>(
     publisher: AuditEventPublish<S>,
@@ -281,7 +281,7 @@ mod tests {
     }
 
     #[test]
-    fn login_success_publishes_java_authentication_content_actor_and_uc_target() {
+    fn login_success_publishes_legacy_authentication_content_actor_and_uc_target() {
         let (publisher, events) = publisher();
         let geo: GeoLocation = serde_json::from_value(json!({
             "ip": "110.242.68.66",

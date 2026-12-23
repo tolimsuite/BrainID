@@ -212,7 +212,7 @@ mod tests {
     use super::*;
 
     #[test]
-    fn parses_java_datetime_and_page_totals() {
+    fn parses_legacy_datetime_and_page_totals() {
         assert!(parse_datetime("2026-12-22 10:30:15").is_some());
         assert!(parse_datetime("2026-12-22T10:30:15").is_some());
         assert!(parse_datetime("bad").is_none());

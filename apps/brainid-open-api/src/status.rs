@@ -4,7 +4,7 @@ use brainid_support::i18n::Messages;
 
 /// Error catalogue of the Open API application.
 ///
-/// Codes and message keys mirror `cn.tolim.brainid.openapi.constant.OpenApiStatus`.
+/// Codes and message keys form the Open API error contract.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 pub enum OpenApiStatus {
     Success,
@@ -148,7 +148,7 @@ mod tests {
     use super::*;
 
     #[test]
-    fn catalogue_codes_and_message_keys_match_the_java_enum() {
+    fn catalogue_codes_and_message_keys_match_the_legacy_enum() {
         let expected = [
             (OpenApiStatus::Success, "0", "error.open_api.success"),
             (

@@ -1,4 +1,4 @@
-// Generated from brainid-communal Java District tables (province and city code mappings).
+// Generated from brainid-communal legacy District tables (province and city code mappings).
 
 use pinyin::ToPinyin;
 

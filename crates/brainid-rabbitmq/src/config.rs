@@ -119,7 +119,7 @@ mod tests {
     }
 
     #[test]
-    fn reads_all_standard_spring_rabbitmq_settings() {
+    fn reads_all_standard_legacy_rabbitmq_settings() {
         let config = RabbitMqConfig::from_lookup(lookup(vec![
             (ENV_HOST, "rabbitmq.internal"),
             (ENV_PORT, "5673"),

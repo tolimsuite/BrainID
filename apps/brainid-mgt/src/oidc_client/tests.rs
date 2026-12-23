@@ -629,10 +629,6 @@ fn authorization_redirect_uses_the_mgt_client_and_pkce_challenge() {
         Some("S256")
     );
     let value = stored.to_session_value(&settings);
-    assert_eq!(
-        value["@class"],
-        "brainid.security.oauth2.core.endpoint.OAuth2AuthorizationRequest"
-    );
     assert_eq!(value["attributes"]["registrationId"], "mgt");
     assert_eq!(value["attributes"]["nonce"], "nonce-1");
     assert_eq!(value["attributes"]["code_verifier"], "verifier-1");
@@ -763,7 +759,7 @@ async fn callback_exchanges_code_verifies_id_token_and_creates_mgt_session() {
     assert_eq!(identity.user_type, "admin");
     assert_eq!(identity.auth_type.as_deref(), Some("oidc"));
     assert_eq!(
-        context["authentication"]["principal"]["authorities"][1][0]["authority"],
+        context["authentication"]["principal"]["authorities"][0]["authority"],
         "admin"
     );
     assert_eq!(context["authentication"]["authenticated"], true);
