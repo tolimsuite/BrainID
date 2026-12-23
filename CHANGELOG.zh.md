@@ -17,11 +17,21 @@ BrainID 的重要变更记录在此。
 
 ### 其他变更
 
-- 新增 `1.5.0` Liquibase 变更，创建认证策略、关联主体、区域及用户 MFA 凭据表。
-- 新增 MFA 挑战与管理接口、认证策略管理接口，同步 OpenAPI 契约与 TypeScript 客户端；
-  补充 MFA 邮件/短信模板、中英文文案及回归测试。
-- 将 `web` 前端的工作区脚本、依赖锁文件、版本同步、CI 与容器构建迁移到 Bun；
-  Umi、Vitest 和 Playwright 仍由 Node.js 执行。
+- 使用 axum 与 Tokio 将后端重写为 Rust。workspace 现包含四个服务
+  （`brainid-auth`、`brainid-uc`、`brainid-mgt`、`brainid-open-api`）以及核心服务、协议托管、
+  身份源、审计、消息与同步等共享 crate；原有后端与 Gradle 构建已移除。
+- 恢复原版 Liquibase changelog 替代短期 schema 快照，并新增可重复执行的数据库引导，用于写入
+  基线数据与初始管理员。
+- 运行时配置统一为 `BRAINID_*` 环境变量，会话与序列化类名统一为 `brainid.*`。升级后既有
+  Redis 会话与 OAuth 授权状态需重新登录。
+- 将遗留的模块与类型名改为 Rust 风格；将顶层 `rust/` 目录并入 `docs/`、`scripts/` 与
+  `migrations/seed.sql`；前端 workspace 从 `brainid-web` 改名为 `web`。
+- 用 Rust 单元测试与基于 PostgreSQL / Redis 的 auth HTTP 契约冒烟测试替换录制的 HTTP 重放
+  数据。
+- 将 Rust 最低版本提高到 1.95，并更新 Docker 镜像、CI 与验证流程，使用提交的锁文件构建与
+  测试 Rust 服务。
+- 将 `web` 前端的 workspace、锁文件、版本同步、CI 与容器构建迁移到 Bun；Umi、Vitest 与
+  Playwright 仍由 Node.js 执行。
 
 ## [0.1.7-ga] - 2026-12-21
 

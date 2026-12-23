@@ -20,13 +20,24 @@ All notable changes to BrainID are documented here.
 
 ### Chores
 
-- Add the `1.5.0` Liquibase changelog for authentication policies, their subjects and regions,
-  and user MFA credentials.
-- Add the MFA challenge and management APIs and authentication-policy APIs, sync the OpenAPI
-  contract and TypeScript client, add MFA mail/SMS templates and localized messages, and add
-  regression tests.
-- Migrate the `web` frontend workspaces, lockfile, version sync, CI, and container build
-  to Bun; Umi, Vitest, and Playwright still run on Node.js.
+- Rewrite the backend in Rust on axum and Tokio. The workspace now contains four services
+  (`brainid-auth`, `brainid-uc`, `brainid-mgt`, `brainid-open-api`) and shared crates for core
+  services, protocol hosting, identity sources, audit, messaging, and synchronization. The
+  previous backend and Gradle build were removed.
+- Replace the short-lived schema snapshot with the restored Liquibase changelogs and add an
+  idempotent database bootstrap for baseline data and the initial administrator.
+- Standardize runtime configuration on `BRAINID_*` environment variables and `brainid.*` session
+  and serialized class names. Existing Redis sessions and OAuth authorization state need a fresh
+  sign-in after upgrading.
+- Rename legacy module and type names to Rust-native names, dissolve the top-level `rust/`
+  directory into `docs/`, `scripts/`, and `migrations/seed.sql`, and rename the frontend workspace
+  from `brainid-web` to `web`.
+- Replace the recorded HTTP replay fixtures with Rust unit tests and an auth HTTP contract smoke
+  test that runs against PostgreSQL and Redis.
+- Raise the Rust minimum version to 1.95 and update the Docker image, CI, and verification
+  workflow to build and test the Rust services with the committed lockfile.
+- Migrate the `web` frontend workspaces, lockfile, version sync, CI, and container build to Bun;
+  Umi, Vitest, and Playwright still run on Node.js.
 
 ## [0.1.7-ga] - 2026-12-21
 
