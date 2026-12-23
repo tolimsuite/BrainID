@@ -1,0 +1,757 @@
+use axum::Router;
+use axum::body::Bytes;
+use axum::extract::{Path, RawQuery, Request, State};
+use axum::http::{HeaderMap, HeaderValue, StatusCode, header};
+use axum::middleware::{self, Next};
+use axum::response::Response;
+use axum::routing::{delete, get, post, put};
+use brainid_communal::entity::account::query::UserListQuery;
+use brainid_communal::entity::app::AppEntity;
+use brainid_communal::enums::UserStatus;
+use brainid_communal::validation::ValidationViolation;
+use brainid_core::web;
+use brainid_support::i18n::Messages;
+use brainid_support::repository::page::PageModel;
+use serde::Serialize;
+use serde::de::DeserializeOwned;
+
+use crate::AppState;
+use crate::access_context::{AuthenticatedApp, SqlxAccessContext};
+use crate::access_token::RedisAccessTokenStore;
+use crate::authorization::{AppLookup, AuthorizationService};
+use crate::error::{ServiceError, ServiceResult};
+use crate::password::{Argon2PasswordEncoder, CorePasswordPolicy};
+use crate::pojo::access_token::GetAccessTokenRequest;
+use crate::pojo::app_account::{AppAccountCreateParam, OapiV1AppAccountQuery};
+use crate::pojo::organization::{OrganizationCreateParam, OrganizationUpdateParam};
+use crate::pojo::user::{UserCreateParam, UserListQueryParams, UserUpdateParam};
+use crate::repository::app::SqlxAppRepository;
+use crate::repository::app_account::SqlxAppAccountStore;
+use crate::repository::organization::SqlxOrganizationStore;
+use crate::repository::user::SqlxUserStore;
+use crate::response::OpenApiResponse;
+use crate::service::app_account::AppAccountService;
+use crate::service::organization::OrganizationService;
+use crate::service::user::UserService;
+use crate::status::OpenApiStatus;
+
+pub fn api_path(path: &str) -> String {
+    format!("{}{path}", web::API_PREFIX)
+}
+
+pub fn openapi_unauthorized() -> Response {
+    let body = serde_json::json!({
+        "code": OpenApiStatus::InvalidAccessToken.code(),
+        "msg": OpenApiStatus::InvalidAccessToken.desc(),
+    });
+    let mut response = web::json_response(&body);
+    *response.status_mut() = StatusCode::UNAUTHORIZED;
+    response.headers_mut().insert(
+        header::CONTENT_TYPE,
+        HeaderValue::from_static("application/json;charset=UTF-8"),
+    );
+    response
+}
+
+fn invalid_parameter_response() -> Response {
+    web::json_response(&OpenApiResponse::<()>::from_status(
+        OpenApiStatus::InvalidParameter,
+    ))
+}
+
+fn validation_messages_response(messages: &[String]) -> Response {
+    web::json_response(&OpenApiResponse::<()>::error(
+        OpenApiStatus::InvalidParameter.code(),
+        messages.join("; "),
+    ))
+}
+
+pub fn validation_violations_response(violations: &[ValidationViolation]) -> Response {
+    let messages: Vec<String> = violations
+        .iter()
+        .map(ValidationViolation::message)
+        .collect();
+    validation_messages_response(&messages)
+}
+
+/// One boundary handler for every application error.
+pub fn service_error_response(error: ServiceError) -> Response {
+    let log_message = error.to_string();
+    match error {
+        ServiceError::OpenApi(exception) => {
+            web::json_response(&OpenApiResponse::<()>::from_exception(&exception))
+        }
+        ServiceError::Validation(violations) => validation_violations_response(&violations),
+        ServiceError::AppAccountExist
+        | ServiceError::AppAccountNotExist
+        | ServiceError::AppDefaultAccountExist
+        | ServiceError::PasswordPolicy => {
+            tracing::error!(error = %log_message, "open api service error");
+            web::json_response(&OpenApiResponse::<()>::from_status(
+                OpenApiStatus::InternalServerError,
+            ))
+        }
+        ServiceError::Internal(_) => {
+            tracing::error!(error = %log_message, "open api internal error");
+            web::json_response(&OpenApiResponse::<()>::from_status(
+                OpenApiStatus::InternalServerError,
+            ))
+        }
+    }
+}
+
+fn parse_json<T: DeserializeOwned>(body: &Bytes) -> Result<T, Response> {
+    serde_json::from_slice(body).map_err(|_| invalid_parameter_response())
+}
+
+fn parse_query<T: DeserializeOwned>(raw: Option<&str>) -> Result<T, Response> {
+    serde_urlencoded::from_str(raw.unwrap_or_default()).map_err(|_| invalid_parameter_response())
+}
+
+fn parse_page(raw: Option<&str>) -> Result<PageModel, Response> {
+    let mut page = PageModel::default();
+    for (key, value) in url::form_urlencoded::parse(raw.unwrap_or_default().as_bytes()) {
+        match key.as_ref() {
+            "current" => {
+                page.current = value
+                    .parse::<i32>()
+                    .map_err(|_| invalid_parameter_response())?;
+            }
+            "pageSize" => {
+                page.page_size = value
+                    .parse::<i32>()
+                    .map_err(|_| invalid_parameter_response())?;
+            }
+            _ => {}
+        }
+    }
+    if let Err(violations) = page.validate() {
+        let messages: Vec<String> = violations
+            .iter()
+            .map(|violation| violation.message())
+            .collect();
+        return Err(validation_messages_response(&messages));
+    }
+    Ok(page)
+}
+
+fn ok<T: Serialize>(result: ServiceResult<T>) -> Response {
+    match result {
+        Ok(value) => web::json_response(&OpenApiResponse::success(value)),
+        Err(error) => service_error_response(error),
+    }
+}
+
+fn ok_option<T: Serialize>(result: ServiceResult<Option<T>>) -> Response {
+    match result {
+        Ok(value) => web::json_response(&OpenApiResponse::success_option(value)),
+        Err(error) => service_error_response(error),
+    }
+}
+
+fn ok_empty(result: ServiceResult<()>) -> Response {
+    match result {
+        Ok(()) => web::json_response(&OpenApiResponse::<()>::success_empty()),
+        Err(error) => service_error_response(error),
+    }
+}
+
+async fn authenticate(state: &AppState, headers: &HeaderMap) -> Result<AppEntity, Response> {
+    let token = headers
+        .get("x-brainid-access-token")
+        .and_then(|value| value.to_str().ok())
+        .map(str::trim)
+        .unwrap_or_default();
+    if token.is_empty() {
+        tracing::info!(
+            "{}",
+            Messages::get0("log.open_api.authorization.session_not_found")
+        );
+        return Err(openapi_unauthorized());
+    }
+    let tokens = RedisAccessTokenStore::new(state.redis.clone());
+    let access_token =
+        match crate::access_token::AccessTokenStore::find_by_token(&tokens, token).await {
+            Ok(Some(access_token)) => access_token,
+            Ok(None) => {
+                tracing::info!(
+                    "{}",
+                    Messages::get0("log.open_api.authorization.session_not_found")
+                );
+                return Err(openapi_unauthorized());
+            }
+            Err(error) => {
+                tracing::error!(%error, "access token lookup failed");
+                return Err(service_error_response(ServiceError::Internal(
+                    error.to_string(),
+                )));
+            }
+        };
+    let apps = SqlxAppRepository::new(state.pool.clone());
+    let app = match apps.find_by_client_id(&access_token.client_id).await {
+        Ok(Some(app)) => app,
+        Ok(None) => {
+            tracing::info!(
+                "{}",
+                Messages::get(
+                    "log.open_api.authorization.application_not_found",
+                    std::slice::from_ref(&access_token.client_id)
+                )
+            );
+            return Err(openapi_unauthorized());
+        }
+        Err(error) => {
+            tracing::error!(%error, "application lookup failed");
+            return Err(service_error_response(ServiceError::Internal(
+                error.to_string(),
+            )));
+        }
+    };
+    if app.enabled != Some(true) {
+        tracing::info!(
+            "{}",
+            Messages::get(
+                "log.open_api.authorization.application_disabled",
+                std::slice::from_ref(&access_token.client_id)
+            )
+        );
+        return Err(openapi_unauthorized());
+    }
+    tracing::info!(
+        "{}",
+        Messages::get(
+            "log.open_api.authorization.session_found",
+            std::slice::from_ref(&access_token.client_id)
+        )
+    );
+    Ok(app)
+}
+
+async fn authenticate_request(
+    State(state): State<AppState>,
+    mut request: Request,
+    next: Next,
+) -> Response {
+    match authenticate(&state, request.headers()).await {
+        Ok(app) => {
+            request.extensions_mut().insert(AuthenticatedApp(app));
+            next.run(request).await
+        }
+        Err(response) => response,
+    }
+}
+
+pub async fn access_token(State(state): State<AppState>, body: Bytes) -> Response {
+    let request = if body.is_empty() {
+        None
+    } else {
+        match serde_json::from_slice::<Option<GetAccessTokenRequest>>(&body) {
+            Ok(request) => request,
+            Err(_) => return invalid_parameter_response(),
+        }
+    };
+    let apps = SqlxAppRepository::new(state.pool.clone());
+    let tokens = RedisAccessTokenStore::new(state.redis.clone());
+    let service = AuthorizationService {
+        apps: &apps,
+        tokens: &tokens,
+    };
+    match service.get_access_token(request).await {
+        Ok(response) => web::json_response(&response),
+        Err(error) => service_error_response(error),
+    }
+}
+
+async fn get_app_account_list(
+    State(state): State<AppState>,
+    axum::Extension(authenticated): axum::Extension<AuthenticatedApp>,
+    RawQuery(raw): RawQuery,
+) -> Response {
+    let page = match parse_page(raw.as_deref()) {
+        Ok(page) => page,
+        Err(response) => return response,
+    };
+    let query: OapiV1AppAccountQuery = match parse_query(raw.as_deref()) {
+        Ok(query) => query,
+        Err(response) => return response,
+    };
+    let store = SqlxAppAccountStore::new(state.pool.clone());
+    let context = SqlxAccessContext::new(state.pool.clone(), authenticated.0);
+    let service = AppAccountService {
+        store: &store,
+        access: &context,
+    };
+    ok(service.get_app_account_list(&page, query).await)
+}
+
+async fn create_app_account(
+    State(state): State<AppState>,
+    axum::Extension(authenticated): axum::Extension<AuthenticatedApp>,
+    body: Bytes,
+) -> Response {
+    let param: AppAccountCreateParam = match parse_json(&body) {
+        Ok(param) => param,
+        Err(response) => return response,
+    };
+    if let Err(violations) = param.validate() {
+        return validation_violations_response(&violations);
+    }
+    let store = SqlxAppAccountStore::new(state.pool.clone());
+    let context = SqlxAccessContext::new(state.pool.clone(), authenticated.0);
+    let service = AppAccountService {
+        store: &store,
+        access: &context,
+    };
+    ok_empty(service.create_app_account(&param).await.map(|_| ()))
+}
+
+async fn delete_app_account(
+    State(state): State<AppState>,
+    axum::Extension(authenticated): axum::Extension<AuthenticatedApp>,
+    Path(id): Path<String>,
+) -> Response {
+    let store = SqlxAppAccountStore::new(state.pool.clone());
+    let context = SqlxAccessContext::new(state.pool.clone(), authenticated.0);
+    let service = AppAccountService {
+        store: &store,
+        access: &context,
+    };
+    ok_empty(service.delete_app_account(&id).await.map(|_| ()))
+}
+
+async fn create_organization(
+    State(state): State<AppState>,
+    axum::Extension(authenticated): axum::Extension<AuthenticatedApp>,
+    body: Bytes,
+) -> Response {
+    let param: OrganizationCreateParam = match parse_json(&body) {
+        Ok(param) => param,
+        Err(response) => return response,
+    };
+    if let Err(violations) = param.validate() {
+        return validation_violations_response(&violations);
+    }
+    let store = SqlxOrganizationStore::new(state.pool.clone());
+    let context = SqlxAccessContext::new(state.pool.clone(), authenticated.0);
+    let service = OrganizationService {
+        store: &store,
+        access: &context,
+    };
+    ok_empty(service.create_org(&param).await)
+}
+
+async fn update_organization(
+    State(state): State<AppState>,
+    axum::Extension(authenticated): axum::Extension<AuthenticatedApp>,
+    body: Bytes,
+) -> Response {
+    let param: OrganizationUpdateParam = match parse_json(&body) {
+        Ok(param) => param,
+        Err(response) => return response,
+    };
+    if let Err(violations) = param.validate() {
+        return validation_violations_response(&violations);
+    }
+    let store = SqlxOrganizationStore::new(state.pool.clone());
+    let context = SqlxAccessContext::new(state.pool.clone(), authenticated.0);
+    let service = OrganizationService {
+        store: &store,
+        access: &context,
+    };
+    ok_empty(service.update_org(&param).await)
+}
+
+async fn delete_organization(
+    State(state): State<AppState>,
+    axum::Extension(authenticated): axum::Extension<AuthenticatedApp>,
+    Path(id): Path<String>,
+) -> Response {
+    let store = SqlxOrganizationStore::new(state.pool.clone());
+    let context = SqlxAccessContext::new(state.pool.clone(), authenticated.0);
+    let service = OrganizationService {
+        store: &store,
+        access: &context,
+    };
+    ok_empty(service.delete_org(&id).await)
+}
+
+async fn update_organization_status(
+    state: AppState,
+    authenticated: AuthenticatedApp,
+    id: String,
+    enabled: bool,
+) -> Response {
+    let store = SqlxOrganizationStore::new(state.pool.clone());
+    let context = SqlxAccessContext::new(state.pool.clone(), authenticated.0);
+    let service = OrganizationService {
+        store: &store,
+        access: &context,
+    };
+    ok_empty(service.update_status(&id, enabled).await)
+}
+
+async fn enable_organization(
+    State(state): State<AppState>,
+    axum::Extension(authenticated): axum::Extension<AuthenticatedApp>,
+    Path(id): Path<String>,
+) -> Response {
+    update_organization_status(state, authenticated, id, true).await
+}
+
+async fn disable_organization(
+    State(state): State<AppState>,
+    axum::Extension(authenticated): axum::Extension<AuthenticatedApp>,
+    Path(id): Path<String>,
+) -> Response {
+    update_organization_status(state, authenticated, id, false).await
+}
+
+async fn get_child_organization(
+    State(state): State<AppState>,
+    axum::Extension(authenticated): axum::Extension<AuthenticatedApp>,
+    Path(parent_id): Path<String>,
+    RawQuery(raw): RawQuery,
+) -> Response {
+    let page = match parse_page(raw.as_deref()) {
+        Ok(page) => page,
+        Err(response) => return response,
+    };
+    let store = SqlxOrganizationStore::new(state.pool.clone());
+    let context = SqlxAccessContext::new(state.pool.clone(), authenticated.0);
+    let service = OrganizationService {
+        store: &store,
+        access: &context,
+    };
+    ok(service.get_child_organization(&parent_id, &page).await)
+}
+
+async fn get_organization(
+    State(state): State<AppState>,
+    axum::Extension(authenticated): axum::Extension<AuthenticatedApp>,
+    Path(id): Path<String>,
+) -> Response {
+    let store = SqlxOrganizationStore::new(state.pool.clone());
+    let context = SqlxAccessContext::new(state.pool.clone(), authenticated.0);
+    let service = OrganizationService {
+        store: &store,
+        access: &context,
+    };
+    ok(service.get_organization_by_id(&id).await)
+}
+
+async fn get_organization_id_by_external_id(
+    State(state): State<AppState>,
+    axum::Extension(authenticated): axum::Extension<AuthenticatedApp>,
+    Path(external_id): Path<String>,
+) -> Response {
+    let store = SqlxOrganizationStore::new(state.pool.clone());
+    let context = SqlxAccessContext::new(state.pool.clone(), authenticated.0);
+    let service = OrganizationService {
+        store: &store,
+        access: &context,
+    };
+    ok(service
+        .get_organization_id_by_external_id(&external_id)
+        .await)
+}
+
+async fn get_user_list(
+    State(state): State<AppState>,
+    axum::Extension(authenticated): axum::Extension<AuthenticatedApp>,
+    RawQuery(raw): RawQuery,
+) -> Response {
+    let page = match parse_page(raw.as_deref()) {
+        Ok(page) => page,
+        Err(response) => return response,
+    };
+    let params: UserListQueryParams = match parse_query(raw.as_deref()) {
+        Ok(params) => params,
+        Err(response) => return response,
+    };
+    let query: UserListQuery = params.into_user_list_query();
+    let store = SqlxUserStore::new(state.pool.clone());
+    let context = SqlxAccessContext::new(state.pool.clone(), authenticated.0);
+    let encoder = Argon2PasswordEncoder::new();
+    let policy = CorePasswordPolicy { pool: &state.pool };
+    let service = UserService {
+        store: &store,
+        access: &context,
+        password_encoder: &encoder,
+        password_policy: &policy,
+    };
+    ok(service.get_user_list(&page, query).await)
+}
+
+async fn get_user(
+    State(state): State<AppState>,
+    axum::Extension(authenticated): axum::Extension<AuthenticatedApp>,
+    Path(id): Path<String>,
+) -> Response {
+    let store = SqlxUserStore::new(state.pool.clone());
+    let context = SqlxAccessContext::new(state.pool.clone(), authenticated.0);
+    let encoder = Argon2PasswordEncoder::new();
+    let policy = CorePasswordPolicy { pool: &state.pool };
+    let service = UserService {
+        store: &store,
+        access: &context,
+        password_encoder: &encoder,
+        password_policy: &policy,
+    };
+    ok_option(service.get_user(&id).await)
+}
+
+#[derive(Debug, Default, serde::Deserialize)]
+#[serde(rename_all = "camelCase", default)]
+struct UserIdQuery {
+    external_id: Option<String>,
+    phone_number: Option<String>,
+    email: Option<String>,
+    username: Option<String>,
+}
+
+async fn get_user_id_by_params(
+    State(state): State<AppState>,
+    axum::Extension(authenticated): axum::Extension<AuthenticatedApp>,
+    RawQuery(raw): RawQuery,
+) -> Response {
+    let query: UserIdQuery = match parse_query(raw.as_deref()) {
+        Ok(query) => query,
+        Err(response) => return response,
+    };
+    let store = SqlxUserStore::new(state.pool.clone());
+    let context = SqlxAccessContext::new(state.pool.clone(), authenticated.0);
+    let encoder = Argon2PasswordEncoder::new();
+    let policy = CorePasswordPolicy { pool: &state.pool };
+    let service = UserService {
+        store: &store,
+        access: &context,
+        password_encoder: &encoder,
+        password_policy: &policy,
+    };
+    ok(service
+        .get_user_id_by_params(
+            query.external_id.as_deref(),
+            query.phone_number.as_deref(),
+            query.email.as_deref(),
+            query.username.as_deref(),
+        )
+        .await)
+}
+
+async fn create_user(
+    State(state): State<AppState>,
+    axum::Extension(authenticated): axum::Extension<AuthenticatedApp>,
+    body: Bytes,
+) -> Response {
+    let param: UserCreateParam = match parse_json(&body) {
+        Ok(param) => param,
+        Err(response) => return response,
+    };
+    if let Err(violations) = param.validate() {
+        return validation_violations_response(&violations);
+    }
+    let store = SqlxUserStore::new(state.pool.clone());
+    let context = SqlxAccessContext::new(state.pool.clone(), authenticated.0);
+    let encoder = Argon2PasswordEncoder::new();
+    let policy = CorePasswordPolicy { pool: &state.pool };
+    let service = UserService {
+        store: &store,
+        access: &context,
+        password_encoder: &encoder,
+        password_policy: &policy,
+    };
+    ok_empty(service.create_user(&param).await)
+}
+
+async fn update_user(
+    State(state): State<AppState>,
+    axum::Extension(authenticated): axum::Extension<AuthenticatedApp>,
+    body: Bytes,
+) -> Response {
+    let param: UserUpdateParam = match parse_json(&body) {
+        Ok(param) => param,
+        Err(response) => return response,
+    };
+    if let Err(violations) = param.validate() {
+        return validation_violations_response(&violations);
+    }
+    let store = SqlxUserStore::new(state.pool.clone());
+    let context = SqlxAccessContext::new(state.pool.clone(), authenticated.0);
+    let encoder = Argon2PasswordEncoder::new();
+    let policy = CorePasswordPolicy { pool: &state.pool };
+    let service = UserService {
+        store: &store,
+        access: &context,
+        password_encoder: &encoder,
+        password_policy: &policy,
+    };
+    ok_empty(service.update_user(&param).await)
+}
+
+async fn delete_user(
+    State(state): State<AppState>,
+    axum::Extension(authenticated): axum::Extension<AuthenticatedApp>,
+    Path(id): Path<String>,
+) -> Response {
+    let store = SqlxUserStore::new(state.pool.clone());
+    let context = SqlxAccessContext::new(state.pool.clone(), authenticated.0);
+    let encoder = Argon2PasswordEncoder::new();
+    let policy = CorePasswordPolicy { pool: &state.pool };
+    let service = UserService {
+        store: &store,
+        access: &context,
+        password_encoder: &encoder,
+        password_policy: &policy,
+    };
+    ok_empty(service.delete_user(&id).await)
+}
+
+async fn change_user_status_handler(
+    state: AppState,
+    authenticated: AuthenticatedApp,
+    id: String,
+    status: UserStatus,
+) -> Response {
+    let store = SqlxUserStore::new(state.pool.clone());
+    let context = SqlxAccessContext::new(state.pool.clone(), authenticated.0);
+    let encoder = Argon2PasswordEncoder::new();
+    let policy = CorePasswordPolicy { pool: &state.pool };
+    let service = UserService {
+        store: &store,
+        access: &context,
+        password_encoder: &encoder,
+        password_policy: &policy,
+    };
+    ok_empty(service.change_user_status(&id, status).await)
+}
+
+async fn enable_user(
+    State(state): State<AppState>,
+    axum::Extension(authenticated): axum::Extension<AuthenticatedApp>,
+    Path(id): Path<String>,
+) -> Response {
+    change_user_status_handler(state, authenticated, id, UserStatus::Enabled).await
+}
+
+async fn disable_user(
+    State(state): State<AppState>,
+    axum::Extension(authenticated): axum::Extension<AuthenticatedApp>,
+    Path(id): Path<String>,
+) -> Response {
+    change_user_status_handler(state, authenticated, id, UserStatus::Disabled).await
+}
+
+fn actuator_json(body: serde_json::Value) -> Response {
+    let bytes = serde_json::to_vec(&body).unwrap_or_default();
+    let mut response = Response::new(axum::body::Body::from(bytes));
+    response.headers_mut().insert(
+        header::CONTENT_TYPE,
+        HeaderValue::from_static("application/vnd.spring-boot.actuator.v3+json"),
+    );
+    response
+}
+
+async fn health() -> Response {
+    actuator_json(serde_json::json!({ "groups": ["liveness", "readiness"], "status": "UP" }))
+}
+
+async fn readiness() -> Response {
+    actuator_json(serde_json::json!({ "status": "UP" }))
+}
+
+async fn api_fallback(State(state): State<AppState>, request: Request) -> Response {
+    if request.uri().path().starts_with("/apis/") {
+        match authenticate(&state, request.headers()).await {
+            Ok(_) => {
+                let mut response = web::json_response(&serde_json::json!({ "status": 404 }));
+                *response.status_mut() = StatusCode::NOT_FOUND;
+                response
+            }
+            Err(response) => response,
+        }
+    } else {
+        let mut response = web::json_response(&serde_json::json!({ "status": 404 }));
+        *response.status_mut() = StatusCode::NOT_FOUND;
+        response
+    }
+}
+
+pub fn router(state: AppState) -> Router {
+    let protected = Router::new()
+        .route(
+            &api_path("/account/app/account/list"),
+            get(get_app_account_list),
+        )
+        .route(
+            &api_path("/account/app/account/create"),
+            post(create_app_account),
+        )
+        .route(
+            &api_path("/account/app/account/delete/{id}"),
+            delete(delete_app_account),
+        )
+        .route(
+            &api_path("/account/organization/create"),
+            post(create_organization),
+        )
+        .route(
+            &api_path("/account/organization/update"),
+            put(update_organization),
+        )
+        .route(
+            &api_path("/account/organization/delete/{id}"),
+            delete(delete_organization),
+        )
+        .route(
+            &api_path("/account/organization/enable/{id}"),
+            put(enable_organization),
+        )
+        .route(
+            &api_path("/account/organization/disable/{id}"),
+            put(disable_organization),
+        )
+        .route(
+            &api_path("/account/organization/{parentId}/lst"),
+            get(get_child_organization),
+        )
+        .route(
+            &api_path("/account/organization/{id}"),
+            get(get_organization),
+        )
+        .route(
+            &api_path("/account/organization/{externalId}/id"),
+            get(get_organization_id_by_external_id),
+        )
+        .route(&api_path("/account/user/list"), get(get_user_list))
+        .route(
+            &api_path("/account/user/user_id"),
+            get(get_user_id_by_params),
+        )
+        .route(&api_path("/account/user/{id}"), get(get_user))
+        .route(&api_path("/account/user/create"), post(create_user))
+        .route(&api_path("/account/user/update"), put(update_user))
+        .route(&api_path("/account/user/delete/{id}"), delete(delete_user))
+        .route(&api_path("/account/user/enable/{id}"), put(enable_user))
+        .route(&api_path("/account/user/disable/{id}"), put(disable_user))
+        .layer(middleware::from_fn_with_state(
+            state.clone(),
+            crate::audit::audit_middleware,
+        ))
+        .layer(middleware::from_fn_with_state(
+            state.clone(),
+            crate::lock_middleware::lock_middleware,
+        ))
+        .route_layer(middleware::from_fn_with_state(
+            state.clone(),
+            authenticate_request,
+        ));
+    Router::new()
+        .route(&api_path("/auth/access_token"), post(access_token))
+        .merge(protected)
+        .route("/actuator/health", get(health))
+        .route("/actuator/health/readiness", get(readiness))
+        .route("/actuator/health/liveness", get(readiness))
+        .fallback(api_fallback)
+        .layer(middleware::from_fn(web::context_middleware))
+        .with_state(state)
+}

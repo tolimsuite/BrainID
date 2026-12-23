@@ -1,0 +1,1753 @@
+use std::collections::HashMap;
+
+use axum::extract::{Extension, Path, Query, RawQuery, State};
+use axum::response::Response;
+use axum::routing::{delete, get, post, put};
+use axum::{Json, Router};
+use brainid_communal::entity::account::po::UserPO;
+use brainid_communal::entity::account::{UserDetailEntity, UserEntity};
+use brainid_communal::enums::{CheckValidityType, UserStatus};
+use brainid_core::web::API_PREFIX;
+use brainid_support::exception::BrainIdException;
+use brainid_support::i18n::Messages;
+use brainid_support::repository::page::{Page, PageModel, Pagination};
+use brainid_support::util::email::is_email_validate;
+use brainid_support::util::phone::{get_phone_area_code, get_phone_number, is_phone_validate};
+use sqlx::{PgPool, Postgres, QueryBuilder, Row};
+
+use crate::admin_guard::AdminIdentity;
+use crate::handlers::db;
+use crate::handlers::{ApiError, ApiResult};
+use crate::models::account::{
+    ResetPasswordParam, UserCreateParam, UserGroupCreateParam, UserGroupUpdateParam,
+    UserLoginAuditListResult, UserMergeParam, UserUpdateParam,
+};
+use crate::models::app::UserIdpBindListResult;
+use crate::services::account as svc;
+use crate::services::wire::{ok_response, page_response};
+use crate::state::AppState;
+
+fn actor(identity: &AdminIdentity) -> String {
+    identity
+        .username
+        .clone()
+        .or_else(|| identity.user_id.clone())
+        .unwrap_or_else(|| "SYSTEM".to_string())
+}
+
+fn parse_ids(raw: Option<String>, key: &str) -> Vec<String> {
+    let raw = raw.unwrap_or_default();
+    let mut ids = Vec::new();
+    for (name, value) in url::form_urlencoded::parse(raw.as_bytes()) {
+        if name == key {
+            for part in value.split(',') {
+                if !part.trim().is_empty() {
+                    ids.push(part.trim().to_string());
+                }
+            }
+        }
+    }
+    ids
+}
+
+fn parse_page(query: &HashMap<String, String>) -> PageModel {
+    let mut page = PageModel::default();
+    if let Some(value) = query
+        .get("current")
+        .and_then(|value| value.parse::<i32>().ok())
+    {
+        page.current = value;
+    }
+    if let Some(value) = query
+        .get("pageSize")
+        .and_then(|value| value.parse::<i32>().ok())
+    {
+        page.page_size = value;
+    }
+    page
+}
+
+fn validate_page(page: &PageModel) -> ApiResult<()> {
+    if let Err(violations) = page.validate() {
+        let messages: Vec<String> = violations.iter().map(|v| v.message()).collect();
+        return Err(ApiError(crate::services::setting::constraint_violation(
+            &messages,
+        )));
+    }
+    Ok(())
+}
+
+fn required(value: Option<&str>, key: &str) -> ApiResult<()> {
+    if value.is_none_or(|text| text.trim().is_empty()) {
+        return Err(ApiError(crate::services::setting::constraint_violation(&[
+            Messages::get0(key),
+        ])));
+    }
+    Ok(())
+}
+
+async fn load_user(pool: &PgPool, id: &str) -> Result<Option<UserEntity>, sqlx::Error> {
+    let row = sqlx::query(&format!(
+        "SELECT {} FROM brainid_user WHERE id_ = $1 AND (is_deleted IS NULL OR is_deleted = FALSE)",
+        db::USER_COLUMNS
+    ))
+    .bind(id)
+    .fetch_optional(pool)
+    .await?;
+    row.as_ref().map(db::user_from_row).transpose()
+}
+
+async fn load_user_detail(
+    pool: &PgPool,
+    user_id: &str,
+) -> Result<Option<UserDetailEntity>, sqlx::Error> {
+    let row = sqlx::query(&format!(
+        "SELECT {} FROM brainid_user_detail WHERE user_id = $1 AND (is_deleted IS NULL OR is_deleted = FALSE) ORDER BY create_time LIMIT 1",
+        db::USER_DETAIL_COLUMNS
+    ))
+    .bind(user_id)
+    .fetch_optional(pool)
+    .await?;
+    row.as_ref().map(db::user_detail_from_row).transpose()
+}
+
+async fn user_exists(
+    pool: &PgPool,
+    column: &str,
+    value: &str,
+    exclude_id: Option<&str>,
+) -> Result<bool, sqlx::Error> {
+    let sql = if exclude_id.is_some() {
+        format!(
+            "SELECT COUNT(*) FROM brainid_user WHERE {column} = $1 AND id_ <> $2 AND (is_deleted IS NULL OR is_deleted = FALSE)"
+        )
+    } else {
+        format!(
+            "SELECT COUNT(*) FROM brainid_user WHERE {column} = $1 AND (is_deleted IS NULL OR is_deleted = FALSE)"
+        )
+    };
+    let mut query = sqlx::query_scalar::<_, i64>(&sql).bind(value);
+    if let Some(exclude_id) = exclude_id {
+        query = query.bind(exclude_id);
+    }
+    Ok(query.fetch_one(pool).await? > 0)
+}
+
+async fn phone_exists(
+    pool: &PgPool,
+    area: &str,
+    phone: &str,
+    exclude_id: Option<&str>,
+) -> Result<bool, sqlx::Error> {
+    let sql = if exclude_id.is_some() {
+        "SELECT COUNT(*) FROM brainid_user WHERE phone_ = $1 AND phone_area_code = $2 AND id_ <> $3 AND (is_deleted IS NULL OR is_deleted = FALSE)"
+    } else {
+        "SELECT COUNT(*) FROM brainid_user WHERE phone_ = $1 AND phone_area_code = $2 AND (is_deleted IS NULL OR is_deleted = FALSE)"
+    };
+    let mut query = sqlx::query_scalar::<_, i64>(sql).bind(phone).bind(area);
+    if let Some(exclude_id) = exclude_id {
+        query = query.bind(exclude_id);
+    }
+    Ok(query.fetch_one(pool).await? > 0)
+}
+
+fn apply_user_filters(builder: &mut QueryBuilder<'_, Postgres>, query: &HashMap<String, String>) {
+    builder.push(" AND (u.is_deleted IS NULL OR u.is_deleted = FALSE)");
+    if let Some(organization_id) = query
+        .get("organizationId")
+        .filter(|value| !value.trim().is_empty())
+    {
+        if query
+            .get("inclSubOrganization")
+            .is_some_and(|value| value == "true")
+        {
+            builder
+                .push(" AND STRPOS(o.path_, ")
+                .push_bind(organization_id.clone())
+                .push(") > 0");
+        } else {
+            builder
+                .push(" AND o.id_ = ")
+                .push_bind(organization_id.clone());
+        }
+    }
+    if let Some(value) = query
+        .get("username")
+        .filter(|value| !value.trim().is_empty())
+    {
+        builder
+            .push(" AND u.username_ LIKE ")
+            .push_bind(format!("%{value}%"));
+    }
+    if let Some(value) = query
+        .get("fullName")
+        .filter(|value| !value.trim().is_empty())
+    {
+        builder
+            .push(" AND u.full_name LIKE ")
+            .push_bind(format!("%{value}%"));
+    }
+    if let Some(value) = query
+        .get("keyword")
+        .filter(|value| !value.trim().is_empty())
+    {
+        let pattern = format!("%{value}%");
+        builder
+            .push(" AND (u.username_ LIKE ")
+            .push_bind(pattern.clone());
+        builder
+            .push(" OR u.full_name LIKE ")
+            .push_bind(pattern.clone());
+        builder
+            .push(" OR u.phone_ LIKE ")
+            .push_bind(pattern.clone());
+        builder
+            .push(" OR u.email_ LIKE ")
+            .push_bind(pattern)
+            .push(")");
+    }
+    if let Some(value) = query.get("phone").filter(|value| !value.trim().is_empty()) {
+        builder.push(" AND u.phone_ = ").push_bind(value.clone());
+    }
+    if let Some(value) = query.get("email").filter(|value| !value.trim().is_empty()) {
+        builder
+            .push(" AND u.email_ LIKE ")
+            .push_bind(format!("%{value}%"));
+    }
+    if let Some(value) = query.get("status").filter(|value| !value.trim().is_empty()) {
+        builder.push(" AND u.status_ = ").push_bind(value.clone());
+    }
+    if let Some(value) = query
+        .get("dataOrigin")
+        .filter(|value| !value.trim().is_empty())
+    {
+        builder
+            .push(" AND u.data_origin = ")
+            .push_bind(value.clone());
+    }
+    if query
+        .get("includeAdministrator")
+        .is_none_or(|value| value != "true")
+    {
+        builder.push(" AND u.user_type <> 'admin'");
+    }
+}
+
+const USER_FROM: &str = "FROM brainid_user u LEFT JOIN brainid_organization_member om ON om.user_id = u.id_ AND (om.is_deleted IS NULL OR om.is_deleted = FALSE) LEFT JOIN brainid_organization o ON o.id_ = om.org_id AND (o.is_deleted IS NULL OR o.is_deleted = FALSE)";
+
+async fn user_list(
+    State(state): State<AppState>,
+    Query(query): Query<HashMap<String, String>>,
+) -> ApiResult<Response> {
+    let page = parse_page(&query);
+    validate_page(&page)?;
+    let mut list_builder = QueryBuilder::<Postgres>::new(
+        "SELECT u.id_, u.username_, u.password_, u.email_, u.phone_, u.phone_area_code, u.full_name, u.nick_name, u.avatar_, u.data_origin, u.identity_source_id, u.email_verified, u.phone_verified, u.external_id, u.expire_date, u.lock_expired_time, u.need_change_password, u.status_, u.auth_total, u.last_auth_ip, u.last_auth_time, u.expand_, u.last_update_password_time, u.create_by, u.update_by, u.remark_, u.user_type, u.create_time, u.update_time, STRING_AGG(o.display_path, ',') AS org_display_path ",
+    );
+    list_builder.push(USER_FROM).push(" WHERE 1 = 1");
+    apply_user_filters(&mut list_builder, &query);
+    list_builder.push(" GROUP BY u.id_ ORDER BY u.create_time DESC NULLS LAST LIMIT ");
+    list_builder.push_bind(i64::from(page.page_size));
+    list_builder.push(" OFFSET ");
+    list_builder.push_bind(i64::from(page.current_index()) * i64::from(page.page_size));
+    let rows = list_builder.build().fetch_all(&state.pool).await?;
+    let mut items = Vec::new();
+    for row in &rows {
+        let entity = db::user_from_row(row)?;
+        let org_display_path: Option<String> = row.try_get("org_display_path")?;
+        items.push(svc::user_list_result(&UserPO {
+            entity,
+            org_display_path,
+        }));
+    }
+    let mut count_builder = QueryBuilder::<Postgres>::new("SELECT COUNT(DISTINCT u.id_) ");
+    count_builder.push(USER_FROM).push(" WHERE 1 = 1");
+    apply_user_filters(&mut count_builder, &query);
+    let total: i64 = count_builder
+        .build_query_scalar()
+        .fetch_one(&state.pool)
+        .await?;
+    let total_pages = if page.page_size <= 0 {
+        0
+    } else {
+        i32::try_from((total + i64::from(page.page_size) - 1) / i64::from(page.page_size))
+            .unwrap_or(i32::MAX)
+    };
+    Ok(page_response(Page::new(
+        items,
+        Pagination::new(total, total_pages, page.current),
+    )))
+}
+
+async fn user_not_in_group_list(
+    State(state): State<AppState>,
+    Query(query): Query<HashMap<String, String>>,
+) -> ApiResult<Response> {
+    let page = parse_page(&query);
+    validate_page(&page)?;
+    let Some(group_id) = query.get("id").filter(|value| !value.is_empty()) else {
+        return Err(ApiError(crate::services::setting::constraint_violation(&[
+            Messages::get0("validation.communal.user_group.group_id.required"),
+        ])));
+    };
+    let keyword = query
+        .get("keyword")
+        .filter(|value| !value.trim().is_empty());
+    let keyword_pattern = keyword.map(|value| format!("%{value}%"));
+    let mut list_builder = QueryBuilder::<Postgres>::new(
+        "SELECT u.id_, u.username_, u.password_, u.email_, u.phone_, u.phone_area_code, u.full_name, u.nick_name, u.avatar_, u.data_origin, u.identity_source_id, u.email_verified, u.phone_verified, u.external_id, u.expire_date, u.lock_expired_time, u.need_change_password, u.status_, u.auth_total, u.last_auth_ip, u.last_auth_time, u.expand_, u.last_update_password_time, u.create_by, u.update_by, u.remark_, u.user_type, u.create_time, u.update_time, STRING_AGG(o.display_path, ',') AS org_display_path ",
+    );
+    list_builder.push(USER_FROM);
+    list_builder.push(" WHERE (u.is_deleted IS NULL OR u.is_deleted = FALSE) AND NOT EXISTS (SELECT 1 FROM brainid_user_group_member ugm WHERE ugm.user_id = u.id_ AND ugm.group_id = ");
+    list_builder.push_bind(group_id.clone());
+    list_builder.push(" AND (ugm.is_deleted IS NULL OR ugm.is_deleted = FALSE))");
+    if let Some(pattern) = &keyword_pattern {
+        list_builder
+            .push(" AND (u.username_ LIKE ")
+            .push_bind(pattern.clone());
+        list_builder
+            .push(" OR u.full_name LIKE ")
+            .push_bind(pattern.clone());
+        list_builder
+            .push(" OR u.phone_ LIKE ")
+            .push_bind(pattern.clone());
+        list_builder
+            .push(" OR u.email_ LIKE ")
+            .push_bind(pattern.clone())
+            .push(")");
+    }
+    list_builder.push(" GROUP BY u.id_ ORDER BY u.create_time DESC NULLS LAST LIMIT ");
+    list_builder.push_bind(i64::from(page.page_size));
+    list_builder.push(" OFFSET ");
+    list_builder.push_bind(i64::from(page.current_index()) * i64::from(page.page_size));
+    let rows = list_builder.build().fetch_all(&state.pool).await?;
+    let mut items = Vec::new();
+    for row in &rows {
+        let entity = db::user_from_row(row)?;
+        let org_display_path: Option<String> = row.try_get("org_display_path")?;
+        items.push(svc::user_list_result(&UserPO {
+            entity,
+            org_display_path,
+        }));
+    }
+    let mut count_builder = QueryBuilder::<Postgres>::new("SELECT COUNT(DISTINCT u.id_) ");
+    count_builder.push(USER_FROM);
+    count_builder.push(" WHERE (u.is_deleted IS NULL OR u.is_deleted = FALSE) AND NOT EXISTS (SELECT 1 FROM brainid_user_group_member ugm WHERE ugm.user_id = u.id_ AND ugm.group_id = ");
+    count_builder.push_bind(group_id.clone());
+    count_builder.push(" AND (ugm.is_deleted IS NULL OR ugm.is_deleted = FALSE))");
+    if let Some(pattern) = &keyword_pattern {
+        count_builder
+            .push(" AND (u.username_ LIKE ")
+            .push_bind(pattern.clone());
+        count_builder
+            .push(" OR u.full_name LIKE ")
+            .push_bind(pattern.clone());
+        count_builder
+            .push(" OR u.phone_ LIKE ")
+            .push_bind(pattern.clone());
+        count_builder
+            .push(" OR u.email_ LIKE ")
+            .push_bind(pattern.clone())
+            .push(")");
+    }
+    let total: i64 = count_builder
+        .build_query_scalar()
+        .fetch_one(&state.pool)
+        .await?;
+    let total_pages = if page.page_size <= 0 {
+        0
+    } else {
+        i32::try_from((total + i64::from(page.page_size) - 1) / i64::from(page.page_size))
+            .unwrap_or(i32::MAX)
+    };
+    Ok(page_response(Page::new(
+        items,
+        Pagination::new(total, total_pages, page.current),
+    )))
+}
+
+async fn user_get(State(state): State<AppState>, Path(id): Path<String>) -> ApiResult<Response> {
+    let user = load_user(&state.pool, &id).await?;
+    let detail = load_user_detail(&state.pool, &id).await?;
+    let result = user
+        .as_ref()
+        .map(|user| svc::get_user_result(user, detail.as_ref()));
+    Ok(ok_response(result))
+}
+
+async fn user_batch_get(
+    State(state): State<AppState>,
+    RawQuery(raw): RawQuery,
+) -> ApiResult<Response> {
+    let ids = parse_ids(raw, "ids");
+    if ids.is_empty() {
+        return Err(ApiError(crate::services::setting::constraint_violation(&[
+            Messages::get0("validation.mgt.user_id.required"),
+        ])));
+    }
+    let rows = sqlx::query(&format!(
+        "SELECT {} FROM brainid_user WHERE id_ = ANY($1) AND (is_deleted IS NULL OR is_deleted = FALSE)",
+        db::USER_COLUMNS
+    ))
+    .bind(ids)
+    .fetch_all(&state.pool)
+    .await?;
+    let mut results = Vec::new();
+    for row in &rows {
+        results.push(svc::batch_user_result(&db::user_from_row(row)?));
+    }
+    Ok(ok_response(results))
+}
+
+async fn user_param_check(
+    State(state): State<AppState>,
+    Query(query): Query<HashMap<String, String>>,
+) -> ApiResult<Response> {
+    let validity_type = query
+        .get("type")
+        .and_then(|value| CheckValidityType::from_code(value));
+    let Some(validity_type) = validity_type else {
+        return Err(ApiError(crate::services::setting::constraint_violation(&[
+            Messages::get0("validation.mgt.validation_type.required"),
+        ])));
+    };
+    let Some(value) = query.get("value").filter(|value| !value.is_empty()) else {
+        return Err(ApiError(crate::services::setting::constraint_violation(&[
+            Messages::get0("validation.mgt.verification_value.required"),
+        ])));
+    };
+    let existing = match query.get("id").filter(|value| !value.is_empty()) {
+        Some(id) => load_user(&state.pool, id).await?.unwrap_or_default(),
+        None => UserEntity::default(),
+    };
+    let result = match validity_type {
+        CheckValidityType::Phone => {
+            if value.replace('+', "")
+                == format!(
+                    "{}{}",
+                    existing.phone_area_code.clone().unwrap_or_default(),
+                    existing.phone.clone().unwrap_or_default()
+                )
+            {
+                true
+            } else {
+                let area = get_phone_area_code(value).map_err(|_| {
+                    ApiError(BrainIdException::new(Messages::get0(
+                        "error.mgt.account.phone_validation_failed",
+                    )))
+                })?;
+                let national = get_phone_number(value).map_err(|_| {
+                    ApiError(BrainIdException::new(Messages::get0(
+                        "error.mgt.account.phone_validation_failed",
+                    )))
+                })?;
+                !phone_exists(
+                    &state.pool,
+                    &area,
+                    &national,
+                    query.get("id").map(String::as_str),
+                )
+                .await?
+            }
+        }
+        CheckValidityType::Email => {
+            existing.email.as_deref() == Some(value.as_str())
+                || !user_exists(
+                    &state.pool,
+                    "email_",
+                    value,
+                    query.get("id").map(String::as_str),
+                )
+                .await?
+        }
+        CheckValidityType::Username => {
+            existing.username.as_deref() == Some(value.as_str())
+                || !user_exists(
+                    &state.pool,
+                    "username_",
+                    value,
+                    query.get("id").map(String::as_str),
+                )
+                .await?
+        }
+        CheckValidityType::Name | CheckValidityType::Code => false,
+    };
+    Ok(ok_response(result))
+}
+
+async fn change_user_status(
+    state: &AppState,
+    id: &str,
+    status: UserStatus,
+    identity: &AdminIdentity,
+) -> ApiResult<Response> {
+    let Some(user) = load_user(&state.pool, id).await? else {
+        return Err(ApiError(BrainIdException::new(Messages::get0(
+            "error.mgt.user.operation_failed_not_found",
+        ))));
+    };
+    if svc::is_administrator(&user) {
+        return Err(ApiError(BrainIdException::new(Messages::get0(
+            "error.mgt.common.operation_failed",
+        ))));
+    }
+    let _ = identity;
+    // Java's UserRepository.updateUserStatus is a bulk JPQL update of status only;
+    // it does not run JPA auditing, so updateTime/updateBy stay untouched.
+    let updated = sqlx::query(
+        "UPDATE brainid_user SET status_ = $1 WHERE id_ = $2 AND (is_deleted IS NULL OR is_deleted = FALSE)",
+    )
+    .bind(status.code_str())
+    .bind(id)
+    .execute(&state.pool)
+    .await?
+    .rows_affected();
+    if updated > 0 && status == UserStatus::Disabled {
+        crate::session_termination::terminate_auth_and_mgt_sessions(
+            state,
+            user.username.as_deref().unwrap_or_default(),
+        )
+        .await?;
+    }
+    Ok(ok_response(updated > 0))
+}
+
+async fn user_enable(
+    State(state): State<AppState>,
+    Extension(identity): Extension<AdminIdentity>,
+    Path(id): Path<String>,
+) -> ApiResult<Response> {
+    change_user_status(&state, &id, UserStatus::Enabled, &identity).await
+}
+
+async fn user_disable(
+    State(state): State<AppState>,
+    Extension(identity): Extension<AdminIdentity>,
+    Path(id): Path<String>,
+) -> ApiResult<Response> {
+    change_user_status(&state, &id, UserStatus::Disabled, &identity).await
+}
+
+async fn user_update(
+    State(state): State<AppState>,
+    Extension(identity): Extension<AdminIdentity>,
+    Json(param): Json<UserUpdateParam>,
+) -> ApiResult<Response> {
+    let Some(id) = param.id.clone().filter(|value| !value.trim().is_empty()) else {
+        return Err(ApiError(crate::services::setting::constraint_violation(&[
+            Messages::get0("validation.mgt.id.required"),
+        ])));
+    };
+    required(
+        param.full_name.as_deref(),
+        "validation.mgt.full_name.required",
+    )?;
+    let Some(user) = load_user(&state.pool, &id).await? else {
+        return Err(ApiError(BrainIdException::with_status(
+            Messages::get0("error.mgt.user.not_found"),
+            400,
+        )));
+    };
+    if let Some(phone) = param
+        .phone
+        .as_deref()
+        .filter(|value| !value.trim().is_empty())
+    {
+        let area = get_phone_area_code(phone).map_err(|_| {
+            ApiError(BrainIdException::new(Messages::get0(
+                "error.mgt.account.phone_validation_failed",
+            )))
+        })?;
+        let national = get_phone_number(phone).map_err(|_| {
+            ApiError(BrainIdException::new(Messages::get0(
+                "error.mgt.account.phone_validation_failed",
+            )))
+        })?;
+        if phone_exists(&state.pool, &area, &national, Some(&id)).await? {
+            return Err(ApiError(BrainIdException::new(Messages::get0(
+                "error.mgt.account.phone_exists",
+            ))));
+        }
+    }
+    if let Some(email) = param
+        .email
+        .as_deref()
+        .filter(|value| !value.trim().is_empty())
+        && user_exists(&state.pool, "email_", email, Some(&id)).await?
+    {
+        return Err(ApiError(BrainIdException::new(Messages::get0(
+            "error.mgt.account.email_exists",
+        ))));
+    }
+    let today = chrono::Utc::now().date_naive();
+    let merged = svc::merge_user_update(&user, &param, today)?;
+    let actor = actor(&identity);
+    let mut tx = state.pool.begin().await?;
+    sqlx::query(
+        "UPDATE brainid_user SET email_ = $1, phone_ = $2, phone_area_code = $3, full_name = $4, nick_name = $5, avatar_ = $6, status_ = $7, expire_date = $8, remark_ = $9, email_verified = $10, phone_verified = $11, update_by = $12, update_time = CURRENT_TIMESTAMP WHERE id_ = $13",
+    )
+    .bind(merged.email.clone())
+    .bind(merged.phone.clone())
+    .bind(merged.phone_area_code.clone())
+    .bind(merged.full_name.clone())
+    .bind(merged.nick_name.clone())
+    .bind(merged.avatar.clone())
+    .bind(merged.status.map(|status| status.code_str()))
+    .bind(merged.expire_date)
+    .bind(merged.base.remark.clone())
+    .bind(merged.email_verified)
+    .bind(merged.phone_verified)
+    .bind(&actor)
+    .bind(&id)
+    .execute(&mut *tx)
+    .await?;
+    let existing_detail = load_user_detail(&state.pool, &id).await?;
+    let detail = match existing_detail {
+        Some(detail) => svc::merge_user_detail(&detail, &param),
+        None => UserDetailEntity {
+            user_id: Some(id.clone()),
+            id_card: param.id_card.clone(),
+            address: param.address.clone(),
+            ..Default::default()
+        },
+    };
+    if detail.base.id.is_some() {
+        sqlx::query(
+            "UPDATE brainid_user_detail SET id_card = $1, address_ = $2, update_by = $3, update_time = CURRENT_TIMESTAMP WHERE id_ = $4",
+        )
+        .bind(detail.id_card.clone())
+        .bind(detail.address.clone())
+        .bind(&actor)
+        .bind(detail.base.id.clone())
+        .execute(&mut *tx)
+        .await?;
+    } else {
+        sqlx::query(
+            "INSERT INTO brainid_user_detail (id_, user_id, id_card, address_, create_by, update_by, remark_, is_deleted, create_time, update_time) VALUES ($1, $2, $3, $4, $5, $5, '', FALSE, CURRENT_TIMESTAMP, CURRENT_TIMESTAMP)",
+        )
+        .bind(uuid::Uuid::new_v4().to_string())
+        .bind(&id)
+        .bind(detail.id_card.clone())
+        .bind(detail.address.clone())
+        .bind(&actor)
+        .execute(&mut *tx)
+        .await?;
+    }
+    tx.commit().await?;
+    Ok(ok_response(true))
+}
+
+async fn delete_user_rows(
+    tx: &mut sqlx::Transaction<'_, Postgres>,
+    ids: &[String],
+) -> Result<(), sqlx::Error> {
+    sqlx::query("DELETE FROM brainid_user WHERE id_ = ANY($1)")
+        .bind(ids.to_vec())
+        .execute(&mut **tx)
+        .await?;
+    sqlx::query("DELETE FROM brainid_user_detail WHERE user_id = ANY($1)")
+        .bind(ids.to_vec())
+        .execute(&mut **tx)
+        .await?;
+    sqlx::query("DELETE FROM brainid_organization_member WHERE user_id = ANY($1)")
+        .bind(ids.to_vec())
+        .execute(&mut **tx)
+        .await?;
+    sqlx::query("DELETE FROM brainid_user_group_member WHERE user_id = ANY($1)")
+        .bind(ids.to_vec())
+        .execute(&mut **tx)
+        .await?;
+    sqlx::query("DELETE FROM brainid_app_access_policy WHERE subject_id = ANY($1)")
+        .bind(ids.to_vec())
+        .execute(&mut **tx)
+        .await?;
+    Ok(())
+}
+
+async fn user_delete(State(state): State<AppState>, Path(id): Path<String>) -> ApiResult<Response> {
+    let Some(user) = load_user(&state.pool, &id).await? else {
+        return Err(ApiError(BrainIdException::new(Messages::get0(
+            "error.mgt.user.delete_failed_not_found",
+        ))));
+    };
+    if svc::is_administrator(&user) {
+        return Err(ApiError(BrainIdException::new(Messages::get0(
+            "error.mgt.common.operation_failed",
+        ))));
+    }
+    let mut tx = state.pool.begin().await?;
+    delete_user_rows(&mut tx, &[id]).await?;
+    tx.commit().await?;
+    crate::session_termination::terminate_auth_and_mgt_sessions(
+        &state,
+        user.username.as_deref().unwrap_or_default(),
+    )
+    .await?;
+    Ok(ok_response(true))
+}
+
+async fn user_batch_delete(
+    State(state): State<AppState>,
+    RawQuery(raw): RawQuery,
+) -> ApiResult<Response> {
+    let ids = parse_ids(raw, "ids");
+    if ids.is_empty() {
+        return Ok(ok_response(false));
+    }
+    let rows = sqlx::query(&format!(
+        "SELECT {} FROM brainid_user WHERE id_ = ANY($1) AND (is_deleted IS NULL OR is_deleted = FALSE)",
+        db::USER_COLUMNS
+    ))
+    .bind(ids.clone())
+    .fetch_all(&state.pool)
+    .await?;
+    let mut usernames = Vec::new();
+    for row in &rows {
+        let user = db::user_from_row(row)?;
+        if svc::is_administrator(&user) {
+            return Err(ApiError(BrainIdException::new(Messages::get0(
+                "error.mgt.common.operation_failed",
+            ))));
+        }
+        usernames.push(user.username.unwrap_or_default());
+    }
+    let mut tx = state.pool.begin().await?;
+    delete_user_rows(&mut tx, &ids).await?;
+    tx.commit().await?;
+    for username in &usernames {
+        crate::session_termination::terminate_auth_and_mgt_sessions(&state, username).await?;
+    }
+    Ok(ok_response(true))
+}
+
+async fn user_groups(
+    State(state): State<AppState>,
+    Query(query): Query<HashMap<String, String>>,
+) -> ApiResult<Response> {
+    let page = parse_page(&query);
+    validate_page(&page)?;
+    let mut list_builder = QueryBuilder::<Postgres>::new(
+        "SELECT id_, name_, code_, remark_, create_by, create_time, update_by, update_time FROM brainid_user_group WHERE (is_deleted IS NULL OR is_deleted = FALSE)",
+    );
+    if let Some(name) = query.get("name").filter(|value| !value.trim().is_empty()) {
+        list_builder
+            .push(" AND name_ LIKE ")
+            .push_bind(format!("%{name}%"));
+    }
+    if let Some(code) = query.get("code").filter(|value| !value.trim().is_empty()) {
+        list_builder
+            .push(" AND code_ LIKE ")
+            .push_bind(format!("%{code}%"));
+    }
+    list_builder.push(" ORDER BY update_time DESC NULLS LAST LIMIT ");
+    list_builder.push_bind(i64::from(page.page_size));
+    list_builder.push(" OFFSET ");
+    list_builder.push_bind(i64::from(page.current_index()) * i64::from(page.page_size));
+    let rows = list_builder.build().fetch_all(&state.pool).await?;
+    let mut items = Vec::new();
+    for row in &rows {
+        items.push(svc::user_group_list_result(&db::user_group_from_row(row)?));
+    }
+    let mut count_builder = QueryBuilder::<Postgres>::new(
+        "SELECT COUNT(*) FROM brainid_user_group WHERE (is_deleted IS NULL OR is_deleted = FALSE)",
+    );
+    if let Some(name) = query.get("name").filter(|value| !value.trim().is_empty()) {
+        count_builder
+            .push(" AND name_ LIKE ")
+            .push_bind(format!("%{name}%"));
+    }
+    if let Some(code) = query.get("code").filter(|value| !value.trim().is_empty()) {
+        count_builder
+            .push(" AND code_ LIKE ")
+            .push_bind(format!("%{code}%"));
+    }
+    let total: i64 = count_builder
+        .build_query_scalar()
+        .fetch_one(&state.pool)
+        .await?;
+    let total_pages = if page.page_size <= 0 {
+        0
+    } else {
+        i32::try_from((total + i64::from(page.page_size) - 1) / i64::from(page.page_size))
+            .unwrap_or(i32::MAX)
+    };
+    Ok(page_response(Page::new(
+        items,
+        Pagination::new(total, total_pages, page.current),
+    )))
+}
+
+async fn user_group_create(
+    State(state): State<AppState>,
+    Extension(identity): Extension<AdminIdentity>,
+    Json(param): Json<UserGroupCreateParam>,
+) -> ApiResult<Response> {
+    required(
+        param.name.as_deref(),
+        "validation.mgt.user_group_name.required",
+    )?;
+    required(
+        param.code.as_deref(),
+        "validation.mgt.user_group_code.required",
+    )?;
+    let actor = actor(&identity);
+    let id = uuid::Uuid::new_v4().to_string();
+    sqlx::query(
+        "INSERT INTO brainid_user_group (id_, name_, code_, remark_, create_by, update_by, is_deleted, create_time, update_time) VALUES ($1, $2, $3, $4, $5, $5, FALSE, (CURRENT_TIMESTAMP AT TIME ZONE 'Asia/Shanghai'), (CURRENT_TIMESTAMP AT TIME ZONE 'Asia/Shanghai'))",
+    )
+    .bind(&id)
+    .bind(param.name.clone())
+    .bind(param.code.clone())
+    .bind(param.remark.clone())
+    .bind(&actor)
+    .execute(&state.pool)
+    .await?;
+    Ok(ok_response(true))
+}
+
+async fn user_group_update(
+    State(state): State<AppState>,
+    Extension(identity): Extension<AdminIdentity>,
+    Json(param): Json<UserGroupUpdateParam>,
+) -> ApiResult<Response> {
+    let Some(id) = param.id.clone() else {
+        return Err(ApiError(crate::services::setting::constraint_violation(&[
+            Messages::get0("validation.mgt.user_group_id.required"),
+        ])));
+    };
+    let actor = actor(&identity);
+    sqlx::query(
+        "UPDATE brainid_user_group SET name_ = COALESCE($1, name_), code_ = COALESCE($2, code_), remark_ = COALESCE($3, remark_), update_by = $4, update_time = CURRENT_TIMESTAMP WHERE id_ = $5",
+    )
+    .bind(param.name.clone())
+    .bind(param.code.clone())
+    .bind(param.remark.clone())
+    .bind(&actor)
+    .bind(&id)
+    .execute(&state.pool)
+    .await?;
+    Ok(ok_response(true))
+}
+
+async fn user_group_get(
+    State(state): State<AppState>,
+    Path(id): Path<String>,
+) -> ApiResult<Response> {
+    let row = sqlx::query(
+        "SELECT id_, name_, code_, remark_, create_by, create_time, update_by, update_time FROM brainid_user_group WHERE id_ = $1 AND (is_deleted IS NULL OR is_deleted = FALSE)",
+    )
+    .bind(&id)
+    .fetch_optional(&state.pool)
+    .await?;
+    let result = match row {
+        Some(row) => Some(svc::user_group_list_result(&db::user_group_from_row(&row)?)),
+        None => None,
+    };
+    Ok(ok_response(result))
+}
+
+async fn user_group_delete(
+    State(state): State<AppState>,
+    Path(id): Path<String>,
+) -> ApiResult<Response> {
+    let exists: i64 = sqlx::query_scalar(
+        "SELECT COUNT(*) FROM brainid_user_group WHERE id_ = $1 AND (is_deleted IS NULL OR is_deleted = FALSE)",
+    )
+    .bind(&id)
+    .fetch_one(&state.pool)
+    .await?;
+    if exists == 0 {
+        return Err(ApiError(BrainIdException::detailed(
+            "user_group_not_exist",
+            Messages::get0("error.mgt.user_group.delete_failed_not_found"),
+            400,
+        )));
+    }
+    let members: i64 = sqlx::query_scalar(
+        "SELECT COUNT(*) FROM brainid_user_group_member WHERE group_id = $1 AND (is_deleted IS NULL OR is_deleted = FALSE)",
+    )
+    .bind(&id)
+    .fetch_one(&state.pool)
+    .await?;
+    if members > 0 {
+        return Err(ApiError(BrainIdException::detailed(
+            "user_group_exist_user",
+            Messages::get0("error.mgt.user_group.delete_contains_users"),
+            400,
+        )));
+    }
+    sqlx::query("DELETE FROM brainid_user_group WHERE id_ = $1")
+        .bind(&id)
+        .execute(&state.pool)
+        .await?;
+    Ok(ok_response(true))
+}
+
+async fn user_group_members(
+    State(state): State<AppState>,
+    Path(id): Path<String>,
+    Query(query): Query<HashMap<String, String>>,
+) -> ApiResult<Response> {
+    let page = parse_page(&query);
+    validate_page(&page)?;
+    let full_name = query
+        .get("fullName")
+        .filter(|value| !value.trim().is_empty());
+    let pattern = full_name.map(|value| format!("%{value}%"));
+    let mut list_builder = QueryBuilder::<Postgres>::new(
+        "SELECT u.id_, u.username_, u.password_, u.email_, u.phone_, u.phone_area_code, u.full_name, u.nick_name, u.avatar_, u.data_origin, u.identity_source_id, u.email_verified, u.phone_verified, u.external_id, u.expire_date, u.lock_expired_time, u.need_change_password, u.status_, u.auth_total, u.last_auth_ip, u.last_auth_time, u.expand_, u.last_update_password_time, u.create_by, u.update_by, u.remark_, u.user_type, u.create_time, u.update_time, STRING_AGG(o.display_path, ',') AS org_display_path FROM brainid_user u JOIN brainid_user_group_member gm ON gm.user_id = u.id_ AND gm.group_id = ",
+    );
+    list_builder.push_bind(id.clone());
+    list_builder.push(" AND (gm.is_deleted IS NULL OR gm.is_deleted = FALSE) LEFT JOIN brainid_organization_member om ON om.user_id = u.id_ AND (om.is_deleted IS NULL OR om.is_deleted = FALSE) LEFT JOIN brainid_organization o ON o.id_ = om.org_id AND (o.is_deleted IS NULL OR o.is_deleted = FALSE) WHERE (u.is_deleted IS NULL OR u.is_deleted = FALSE)");
+    if let Some(pattern) = &pattern {
+        list_builder
+            .push(" AND u.full_name LIKE ")
+            .push_bind(pattern.clone());
+    }
+    list_builder.push(" GROUP BY u.id_ ORDER BY u.create_time DESC NULLS LAST LIMIT ");
+    list_builder.push_bind(i64::from(page.page_size));
+    list_builder.push(" OFFSET ");
+    list_builder.push_bind(i64::from(page.current_index()) * i64::from(page.page_size));
+    let rows = list_builder.build().fetch_all(&state.pool).await?;
+    let mut items = Vec::new();
+    for row in &rows {
+        let entity = db::user_from_row(row)?;
+        let org_display_path: Option<String> = row.try_get("org_display_path")?;
+        items.push(svc::group_member_result(&UserPO {
+            entity,
+            org_display_path,
+        }));
+    }
+    let mut count_builder = QueryBuilder::<Postgres>::new(
+        "SELECT COUNT(DISTINCT u.id_) FROM brainid_user u JOIN brainid_user_group_member gm ON gm.user_id = u.id_ AND gm.group_id = ",
+    );
+    count_builder.push_bind(id.clone());
+    count_builder.push(" AND (gm.is_deleted IS NULL OR gm.is_deleted = FALSE) WHERE (u.is_deleted IS NULL OR u.is_deleted = FALSE)");
+    if let Some(pattern) = &pattern {
+        count_builder
+            .push(" AND u.full_name LIKE ")
+            .push_bind(pattern.clone());
+    }
+    let total: i64 = count_builder
+        .build_query_scalar()
+        .fetch_one(&state.pool)
+        .await?;
+    let total_pages = if page.page_size <= 0 {
+        0
+    } else {
+        i32::try_from((total + i64::from(page.page_size) - 1) / i64::from(page.page_size))
+            .unwrap_or(i32::MAX)
+    };
+    Ok(ok_response(Page::new(
+        items,
+        Pagination::new(total, total_pages, page.current),
+    )))
+}
+
+async fn user_group_add_members(
+    State(state): State<AppState>,
+    Extension(identity): Extension<AdminIdentity>,
+    Path(id): Path<String>,
+    RawQuery(raw): RawQuery,
+) -> ApiResult<Response> {
+    let user_ids = parse_ids(raw, "userIds");
+    let exists: i64 = sqlx::query_scalar(
+        "SELECT COUNT(*) FROM brainid_user_group WHERE id_ = $1 AND (is_deleted IS NULL OR is_deleted = FALSE)",
+    )
+    .bind(&id)
+    .fetch_one(&state.pool)
+    .await?;
+    if exists == 0 {
+        return Err(ApiError(BrainIdException::new(Messages::get0(
+            "error.mgt.user_group.operation_failed_not_found",
+        ))));
+    }
+    let actor = actor(&identity);
+    let mut tx = state.pool.begin().await?;
+    for user_id in &user_ids {
+        sqlx::query(
+            "INSERT INTO brainid_user_group_member (id_, group_id, user_id, create_by, update_by, is_deleted, create_time, update_time) VALUES ($1, $2, $3, $4, $4, FALSE, CURRENT_TIMESTAMP, CURRENT_TIMESTAMP)",
+        )
+        .bind(uuid::Uuid::new_v4().to_string())
+        .bind(&id)
+        .bind(user_id)
+        .bind(&actor)
+        .execute(&mut *tx)
+        .await?;
+    }
+    tx.commit().await?;
+    Ok(ok_response(true))
+}
+
+async fn user_group_remove_members(
+    State(state): State<AppState>,
+    Path(id): Path<String>,
+    RawQuery(raw): RawQuery,
+) -> ApiResult<Response> {
+    let user_ids = parse_ids(raw, "userIds");
+    let exists: i64 = sqlx::query_scalar(
+        "SELECT COUNT(*) FROM brainid_user_group WHERE id_ = $1 AND (is_deleted IS NULL OR is_deleted = FALSE)",
+    )
+    .bind(&id)
+    .fetch_one(&state.pool)
+    .await?;
+    if exists == 0 {
+        return Err(ApiError(BrainIdException::new(Messages::get0(
+            "error.mgt.user_group.operation_failed_not_found",
+        ))));
+    }
+    sqlx::query("DELETE FROM brainid_user_group_member WHERE group_id = $1 AND user_id = ANY($2)")
+        .bind(&id)
+        .bind(user_ids)
+        .execute(&state.pool)
+        .await?;
+    Ok(ok_response(true))
+}
+
+async fn user_create(
+    State(state): State<AppState>,
+    Extension(identity): Extension<AdminIdentity>,
+    Json(param): Json<UserCreateParam>,
+) -> ApiResult<Response> {
+    let mut messages = Vec::new();
+    if param
+        .organization_id
+        .as_deref()
+        .is_none_or(|value| value.trim().is_empty())
+    {
+        messages.push(Messages::get0("validation.mgt.organization.required"));
+    }
+    if param
+        .username
+        .as_deref()
+        .is_none_or(|value| value.trim().is_empty())
+    {
+        messages.push(Messages::get0("validation.mgt.username.required"));
+    }
+    if param
+        .password
+        .as_deref()
+        .is_none_or(|value| value.trim().is_empty())
+    {
+        messages.push(Messages::get0("validation.mgt.login_password.required"));
+    }
+    if param
+        .full_name
+        .as_deref()
+        .is_none_or(|value| value.trim().is_empty())
+    {
+        messages.push(Messages::get0("validation.mgt.full_name.required"));
+    }
+    if !messages.is_empty() {
+        return Err(ApiError(crate::services::setting::constraint_violation(
+            &messages,
+        )));
+    }
+    let phone = param
+        .phone
+        .as_deref()
+        .filter(|value| !value.trim().is_empty());
+    let email = param
+        .email
+        .as_deref()
+        .filter(|value| !value.trim().is_empty());
+    if phone.is_none() && email.is_none() {
+        return Err(ApiError(BrainIdException::with_status(
+            Messages::get0("error.mgt.account.phone_or_email_required"),
+            400,
+        )));
+    }
+    if let Some(email) = email {
+        if !is_email_validate(email) {
+            return Err(ApiError(crate::services::setting::constraint_violation(&[
+                Messages::get0("validation.mgt.email.invalid"),
+            ])));
+        }
+        if user_exists(&state.pool, "email_", email, None).await? {
+            return Err(ApiError(BrainIdException::new(Messages::get0(
+                "error.mgt.account.email_exists",
+            ))));
+        }
+    }
+    if let Some(phone) = phone {
+        if !is_phone_validate(phone) {
+            return Err(ApiError(BrainIdException::new(Messages::get0(
+                "error.mgt.account.invalid_phone_format",
+            ))));
+        }
+        let area = get_phone_area_code(phone).map_err(|_| {
+            ApiError(BrainIdException::new(Messages::get0(
+                "error.mgt.account.invalid_phone_format",
+            )))
+        })?;
+        let national = get_phone_number(phone).map_err(|_| {
+            ApiError(BrainIdException::new(Messages::get0(
+                "error.mgt.account.invalid_phone_format",
+            )))
+        })?;
+        if phone_exists(&state.pool, &area, &national, None).await? {
+            return Err(ApiError(BrainIdException::new(Messages::get0(
+                "error.mgt.account.phone_exists",
+            ))));
+        }
+    }
+    let username = param.username.clone().unwrap_or_default();
+    if user_exists(&state.pool, "username_", &username, None).await? {
+        return Err(ApiError(BrainIdException::new(Messages::get0(
+            "error.mgt.account.username_exists",
+        ))));
+    }
+    let encoded = crate::password::Argon2PasswordEncoder
+        .encode(param.password.as_deref().unwrap_or_default())?;
+    let now = chrono::Local::now().naive_local();
+    let entity = svc::user_create_entity(&param, encoded.clone(), now)?;
+    crate::password::validate_password_policy(
+        &state.pool,
+        &entity,
+        param.password.as_deref().unwrap_or_default(),
+    )
+    .await?;
+    let id = uuid::Uuid::new_v4().to_string();
+    let actor = actor(&identity);
+    let mut tx = state.pool.begin().await?;
+    sqlx::query("INSERT INTO brainid_user (id_, username_, user_type, password_, email_, phone_, phone_area_code, full_name, nick_name, avatar_, data_origin, email_verified, phone_verified, expire_date, status_, auth_total, last_update_password_time, create_by, update_by, remark_, is_deleted, create_time, update_time) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, 0, $16, $17, $17, $18, FALSE, CURRENT_TIMESTAMP, CURRENT_TIMESTAMP)")
+        .bind(&id)
+        .bind(entity.username.as_deref())
+        .bind(entity.user_type.as_ref().map(|value| value.r#type.as_str()))
+        .bind(entity.password.as_deref())
+        .bind(entity.email.as_deref())
+        .bind(entity.phone.as_deref())
+        .bind(entity.phone_area_code.as_deref())
+        .bind(entity.full_name.as_deref())
+        .bind(entity.nick_name.as_deref())
+        .bind(entity.avatar.as_deref())
+        .bind(entity.data_origin.as_deref())
+        .bind(entity.email_verified)
+        .bind(entity.phone_verified)
+        .bind(entity.expire_date)
+        .bind(entity.status.map(|value| value.code_str()))
+        .bind(entity.last_update_password_time)
+        .bind(&actor)
+        .bind(entity.base.remark.as_deref())
+        .execute(&mut *tx)
+        .await?;
+    sqlx::query("INSERT INTO brainid_user_detail (id_, user_id, create_by, update_by, is_deleted, remark_, create_time, update_time) VALUES ($1, $2, $3, $3, FALSE, '', CURRENT_TIMESTAMP, CURRENT_TIMESTAMP)")
+        .bind(uuid::Uuid::new_v4().to_string())
+        .bind(&id)
+        .bind(&actor)
+        .execute(&mut *tx)
+        .await?;
+    if let Some(organization_id) = param.organization_id.as_deref() {
+        sqlx::query("INSERT INTO brainid_organization_member (id_, org_id, user_id, create_by, update_by, is_deleted, remark_, create_time, update_time) VALUES ($1, $2, $3, $4, $4, FALSE, '', CURRENT_TIMESTAMP, CURRENT_TIMESTAMP)")
+            .bind(uuid::Uuid::new_v4().to_string())
+            .bind(organization_id)
+            .bind(&id)
+            .bind(&actor)
+            .execute(&mut *tx)
+            .await?;
+    }
+    tx.commit().await?;
+    Ok(ok_response(true))
+}
+
+async fn user_reset_password(
+    State(state): State<AppState>,
+    Extension(identity): Extension<AdminIdentity>,
+    Json(param): Json<ResetPasswordParam>,
+) -> ApiResult<Response> {
+    let mut messages = Vec::new();
+    if param
+        .id
+        .as_deref()
+        .is_none_or(|value| value.trim().is_empty())
+    {
+        messages.push(Messages::get0("validation.mgt.user_id.required"));
+    }
+    if param
+        .password
+        .as_deref()
+        .is_none_or(|value| value.trim().is_empty())
+    {
+        messages.push(Messages::get0("validation.mgt.password.required"));
+    }
+    if !messages.is_empty() {
+        return Err(ApiError(crate::services::setting::constraint_violation(
+            &messages,
+        )));
+    }
+    let id = param.id.clone().unwrap_or_default();
+    let Some(user) = load_user(&state.pool, &id).await? else {
+        return Err(ApiError(BrainIdException::new(Messages::get0(
+            "error.mgt.user.operation_failed_not_found",
+        ))));
+    };
+    use base64::Engine as _;
+    let raw = param.password.clone().unwrap_or_default();
+    let decoded = base64::engine::general_purpose::URL_SAFE
+        .decode(raw.as_bytes())
+        .or_else(|_| base64::engine::general_purpose::URL_SAFE_NO_PAD.decode(raw.as_bytes()))
+        .map_err(|_| {
+            ApiError(BrainIdException::new(Messages::get0(
+                "error.mgt.common.operation_failed",
+            )))
+        })?;
+    let password = String::from_utf8(decoded).map_err(|_| {
+        ApiError(BrainIdException::new(Messages::get0(
+            "error.mgt.common.operation_failed",
+        )))
+    })?;
+    crate::password::validate_password_policy(&state.pool, &user, &password).await?;
+    let encoded = crate::password::Argon2PasswordEncoder.encode(&password)?;
+    let actor = actor(&identity);
+    let mut tx = state.pool.begin().await?;
+    sqlx::query("UPDATE brainid_user SET password_ = $2, last_update_password_time = CURRENT_TIMESTAMP, update_by = $3, update_time = CURRENT_TIMESTAMP WHERE id_ = $1")
+        .bind(&id)
+        .bind(&encoded)
+        .bind(&actor)
+        .execute(&mut *tx)
+        .await?;
+    sqlx::query("INSERT INTO brainid_user_history_password (id_, user_id, password_, change_time, create_by, update_by, is_deleted, create_time, update_time) VALUES ($1, $2, $3, CURRENT_TIMESTAMP, $4, $4, FALSE, CURRENT_TIMESTAMP, CURRENT_TIMESTAMP)")
+        .bind(uuid::Uuid::new_v4().to_string())
+        .bind(&id)
+        .bind(&encoded)
+        .bind(&actor)
+        .execute(&mut *tx)
+        .await?;
+    tx.commit().await?;
+    crate::session_termination::terminate_auth_and_mgt_sessions(
+        &state,
+        user.username.as_deref().unwrap_or_default(),
+    )
+    .await?;
+    Ok(ok_response(true))
+}
+
+async fn user_merge(
+    State(state): State<AppState>,
+    Extension(identity): Extension<AdminIdentity>,
+    Json(param): Json<UserMergeParam>,
+) -> ApiResult<Response> {
+    let mut messages = Vec::new();
+    if param
+        .source_user_id
+        .as_deref()
+        .is_none_or(|value| value.trim().is_empty())
+    {
+        messages.push(Messages::get0("validation.mgt.user_id.required"));
+    }
+    if param
+        .target_user_id
+        .as_deref()
+        .is_none_or(|value| value.trim().is_empty())
+    {
+        messages.push(Messages::get0("validation.mgt.user_id.required"));
+    }
+    if !messages.is_empty() {
+        return Err(ApiError(crate::services::setting::constraint_violation(
+            &messages,
+        )));
+    }
+    let source_id = param.source_user_id.clone().unwrap_or_default();
+    let target_id = param.target_user_id.clone().unwrap_or_default();
+    if source_id == target_id {
+        return Err(ApiError(BrainIdException::new(Messages::get0(
+            "error.mgt.user.merge_failed_same_account",
+        ))));
+    }
+    let Some(source) = load_user(&state.pool, &source_id).await? else {
+        return Err(ApiError(BrainIdException::new(Messages::get0(
+            "error.mgt.user.merge_failed_source_not_found",
+        ))));
+    };
+    let Some(target) = load_user(&state.pool, &target_id).await? else {
+        return Err(ApiError(BrainIdException::new(Messages::get0(
+            "error.mgt.user.merge_failed_target_not_found",
+        ))));
+    };
+    if source
+        .user_type
+        .as_ref()
+        .is_some_and(|value| value.is_admin())
+    {
+        return Err(ApiError(BrainIdException::new(Messages::get0(
+            "error.mgt.user.merge_failed_administrator",
+        ))));
+    }
+    let has_identity = |user: &UserEntity| {
+        user.identity_source_id
+            .as_deref()
+            .is_some_and(|value| !value.trim().is_empty())
+            || user
+                .external_id
+                .as_deref()
+                .is_some_and(|value| !value.trim().is_empty())
+    };
+    let source_has_identity = has_identity(&source);
+    let target_has_identity = has_identity(&target);
+    if source_has_identity
+        && target_has_identity
+        && source.identity_source_id != target.identity_source_id
+    {
+        return Err(ApiError(BrainIdException::new(Messages::get0(
+            "error.mgt.user.merge_failed_identity_conflict",
+        ))));
+    }
+    if source_has_identity && target_has_identity && source.external_id != target.external_id {
+        return Err(ApiError(BrainIdException::new(Messages::get0(
+            "error.mgt.user.merge_failed_identity_conflict",
+        ))));
+    }
+    let actor = actor(&identity);
+    let mut tx = state.pool.begin().await?;
+    sqlx::query("UPDATE brainid_organization_member s SET is_deleted = TRUE WHERE s.user_id = $1 AND EXISTS (SELECT 1 FROM brainid_organization_member t WHERE t.user_id = $2 AND t.org_id = s.org_id AND (t.is_deleted IS NULL OR t.is_deleted = FALSE)) AND (s.is_deleted IS NULL OR s.is_deleted = FALSE)")
+        .bind(&source_id)
+        .bind(&target_id)
+        .execute(&mut *tx)
+        .await?;
+    sqlx::query("UPDATE brainid_organization_member SET user_id = $2, update_by = $3, update_time = CURRENT_TIMESTAMP WHERE user_id = $1 AND (is_deleted IS NULL OR is_deleted = FALSE)")
+        .bind(&source_id)
+        .bind(&target_id)
+        .bind(&actor)
+        .execute(&mut *tx)
+        .await?;
+    sqlx::query("UPDATE brainid_user_group_member s SET is_deleted = TRUE WHERE s.user_id = $1 AND EXISTS (SELECT 1 FROM brainid_user_group_member t WHERE t.user_id = $2 AND t.group_id = s.group_id AND (t.is_deleted IS NULL OR t.is_deleted = FALSE)) AND (s.is_deleted IS NULL OR s.is_deleted = FALSE)")
+        .bind(&source_id)
+        .bind(&target_id)
+        .execute(&mut *tx)
+        .await?;
+    sqlx::query("UPDATE brainid_user_group_member SET user_id = $2, update_by = $3, update_time = CURRENT_TIMESTAMP WHERE user_id = $1 AND (is_deleted IS NULL OR is_deleted = FALSE)")
+        .bind(&source_id)
+        .bind(&target_id)
+        .bind(&actor)
+        .execute(&mut *tx)
+        .await?;
+    sqlx::query("UPDATE brainid_user_idp_bind s SET is_deleted = TRUE WHERE s.user_id = $1 AND EXISTS (SELECT 1 FROM brainid_user_idp_bind t WHERE t.user_id = $2 AND t.third_party_user_id = s.third_party_user_id AND (t.is_deleted IS NULL OR t.is_deleted = FALSE)) AND (s.is_deleted IS NULL OR s.is_deleted = FALSE)")
+        .bind(&source_id)
+        .bind(&target_id)
+        .execute(&mut *tx)
+        .await?;
+    sqlx::query("UPDATE brainid_user_idp_bind SET user_id = $2, update_by = $3, update_time = CURRENT_TIMESTAMP WHERE user_id = $1 AND (is_deleted IS NULL OR is_deleted = FALSE)")
+        .bind(&source_id)
+        .bind(&target_id)
+        .bind(&actor)
+        .execute(&mut *tx)
+        .await?;
+    sqlx::query("UPDATE brainid_app_access_policy s SET is_deleted = TRUE WHERE s.subject_id = $1 AND s.subject_type = 'USER' AND EXISTS (SELECT 1 FROM brainid_app_access_policy t WHERE t.subject_id = $2 AND t.subject_type = 'USER' AND t.app_id = s.app_id AND (t.is_deleted IS NULL OR t.is_deleted = FALSE)) AND (s.is_deleted IS NULL OR s.is_deleted = FALSE)")
+        .bind(&source_id)
+        .bind(&target_id)
+        .execute(&mut *tx)
+        .await?;
+    sqlx::query("UPDATE brainid_app_access_policy SET subject_id = $2, update_by = $3, update_time = CURRENT_TIMESTAMP WHERE subject_id = $1 AND subject_type = 'USER' AND (is_deleted IS NULL OR is_deleted = FALSE)")
+        .bind(&source_id)
+        .bind(&target_id)
+        .bind(&actor)
+        .execute(&mut *tx)
+        .await?;
+    sqlx::query("UPDATE brainid_app_account s SET is_deleted = TRUE WHERE s.user_id = $1 AND EXISTS (SELECT 1 FROM brainid_app_account t WHERE t.user_id = $2 AND t.app_id = s.app_id AND COALESCE(t.account_, '') = COALESCE(s.account_, '') AND (t.is_deleted IS NULL OR t.is_deleted = FALSE)) AND (s.is_deleted IS NULL OR s.is_deleted = FALSE)")
+        .bind(&source_id)
+        .bind(&target_id)
+        .execute(&mut *tx)
+        .await?;
+    sqlx::query("UPDATE brainid_app_account s SET default_ = NULL WHERE s.user_id = $1 AND s.default_ = TRUE AND EXISTS (SELECT 1 FROM brainid_app_account t WHERE t.user_id = $2 AND t.app_id = s.app_id AND t.default_ = TRUE AND (t.is_deleted IS NULL OR t.is_deleted = FALSE)) AND (s.is_deleted IS NULL OR s.is_deleted = FALSE)")
+        .bind(&source_id)
+        .bind(&target_id)
+        .execute(&mut *tx)
+        .await?;
+    sqlx::query("UPDATE brainid_app_account SET user_id = $2, update_by = $3, update_time = CURRENT_TIMESTAMP WHERE user_id = $1 AND (is_deleted IS NULL OR is_deleted = FALSE)")
+        .bind(&source_id)
+        .bind(&target_id)
+        .bind(&actor)
+        .execute(&mut *tx)
+        .await?;
+    sqlx::query("UPDATE brainid_user_history_password SET user_id = $2 WHERE user_id = $1")
+        .bind(&source_id)
+        .bind(&target_id)
+        .execute(&mut *tx)
+        .await?;
+    let source_detail = load_user_detail(&state.pool, &source_id).await?;
+    if let Some(source_detail) = source_detail {
+        let target_detail = load_user_detail(&state.pool, &target_id).await?;
+        match target_detail {
+            None => {
+                sqlx::query("UPDATE brainid_user_detail SET user_id = $2, update_by = $3, update_time = CURRENT_TIMESTAMP WHERE id_ = $1")
+                    .bind(source_detail.base.id.as_deref())
+                    .bind(&target_id)
+                    .bind(&actor)
+                    .execute(&mut *tx)
+                    .await?;
+            }
+            Some(target_detail) => {
+                let id_type = target_detail.id_type.or(source_detail.id_type);
+                let pick = |target: &Option<String>, source: &Option<String>| -> Option<String> {
+                    match target {
+                        Some(value) if !value.trim().is_empty() => target.clone(),
+                        _ => source.clone(),
+                    }
+                };
+                let id_card = pick(&target_detail.id_card, &source_detail.id_card);
+                let website = pick(&target_detail.website, &source_detail.website);
+                let address = pick(&target_detail.address, &source_detail.address);
+                sqlx::query("UPDATE brainid_user_detail SET is_deleted = TRUE, update_time = CURRENT_TIMESTAMP WHERE id_ = $1")
+                    .bind(source_detail.base.id.as_deref())
+                    .execute(&mut *tx)
+                    .await?;
+                sqlx::query("UPDATE brainid_user_detail SET id_type = $2, id_card = $3, website_ = $4, address_ = $5, update_by = $6, update_time = CURRENT_TIMESTAMP WHERE id_ = $1")
+                    .bind(target_detail.base.id.as_deref())
+                    .bind(id_type.map(|value| value.code_str()))
+                    .bind(id_card.as_deref())
+                    .bind(website.as_deref())
+                    .bind(address.as_deref())
+                    .bind(&actor)
+                    .execute(&mut *tx)
+                    .await?;
+            }
+        }
+    }
+    sqlx::query(
+        "UPDATE brainid_user SET is_deleted = TRUE, update_time = CURRENT_TIMESTAMP WHERE id_ = $1",
+    )
+    .bind(&source_id)
+    .execute(&mut *tx)
+    .await?;
+    let blank = |value: &Option<String>| value.as_deref().is_none_or(|text| text.trim().is_empty());
+    let mut email = target.email.clone();
+    let mut email_verified = target.email_verified;
+    if blank(&target.email) && !blank(&source.email) {
+        email = source.email.clone();
+        email_verified = Some(source.email_verified == Some(true));
+    }
+    let mut phone = target.phone.clone();
+    let mut phone_area = target.phone_area_code.clone();
+    let mut phone_verified = target.phone_verified;
+    if blank(&target.phone) && !blank(&source.phone) {
+        phone = source.phone.clone();
+        phone_area = source.phone_area_code.clone();
+        phone_verified = Some(source.phone_verified == Some(true));
+    }
+    let full_name = if blank(&target.full_name) && !blank(&source.full_name) {
+        source.full_name.clone()
+    } else {
+        target.full_name.clone()
+    };
+    let nick_name = if blank(&target.nick_name) && !blank(&source.nick_name) {
+        source.nick_name.clone()
+    } else {
+        target.nick_name.clone()
+    };
+    let avatar = if blank(&target.avatar) && !blank(&source.avatar) {
+        source.avatar.clone()
+    } else {
+        target.avatar.clone()
+    };
+    let mut identity_source_id = target.identity_source_id.clone();
+    let mut external_id = target.external_id.clone();
+    let mut data_origin = target.data_origin.clone();
+    if !target_has_identity && source_has_identity {
+        identity_source_id = source.identity_source_id.clone();
+        external_id = source.external_id.clone();
+        if source
+            .data_origin
+            .as_deref()
+            .is_some_and(|value| !value.is_empty())
+        {
+            data_origin = source.data_origin.clone();
+        }
+    }
+    sqlx::query("UPDATE brainid_user SET email_ = $2, email_verified = $3, phone_ = $4, phone_area_code = $5, phone_verified = $6, full_name = $7, nick_name = $8, avatar_ = $9, identity_source_id = $10, external_id = $11, data_origin = $12, update_by = $13, update_time = CURRENT_TIMESTAMP WHERE id_ = $1")
+        .bind(&target_id)
+        .bind(email.as_deref())
+        .bind(email_verified)
+        .bind(phone.as_deref())
+        .bind(phone_area.as_deref())
+        .bind(phone_verified)
+        .bind(full_name.as_deref())
+        .bind(nick_name.as_deref())
+        .bind(avatar.as_deref())
+        .bind(identity_source_id.as_deref())
+        .bind(external_id.as_deref())
+        .bind(data_origin.as_deref())
+        .bind(&actor)
+        .execute(&mut *tx)
+        .await?;
+    tx.commit().await?;
+    crate::session_termination::terminate_auth_and_mgt_sessions(
+        &state,
+        source.username.as_deref().unwrap_or_default(),
+    )
+    .await?;
+    Ok(ok_response(true))
+}
+
+async fn user_idp_bind_list(
+    State(state): State<AppState>,
+    Query(query): Query<HashMap<String, String>>,
+) -> ApiResult<Response> {
+    let Some(user_id) = query
+        .get("userId")
+        .filter(|value| !value.trim().is_empty())
+        .cloned()
+    else {
+        return Err(ApiError(crate::services::setting::constraint_violation(&[
+            Messages::get0("validation.mgt.user_id.required"),
+        ])));
+    };
+    let rows = sqlx::query(
+        "SELECT uib.id_, uib.bind_time, tpu.open_id, idp.type_ AS idp_type, idp.name_ AS idp_name FROM brainid_user_idp_bind uib LEFT JOIN brainid_third_party_user tpu ON tpu.id_ = uib.third_party_user_id LEFT JOIN brainid_identity_provider idp ON idp.id_ = tpu.idp_id WHERE uib.user_id = $1 AND (uib.is_deleted IS NULL OR uib.is_deleted = FALSE) ORDER BY uib.bind_time DESC NULLS LAST",
+    )
+    .bind(&user_id)
+    .fetch_all(&state.pool)
+    .await?;
+    let mut result = Vec::new();
+    for row in &rows {
+        result.push(UserIdpBindListResult {
+            id: row.try_get("id_")?,
+            open_id: row.try_get("open_id")?,
+            idp_name: row.try_get("idp_name")?,
+            idp_type: row.try_get("idp_type")?,
+            bind_time: row.try_get("bind_time")?,
+        });
+    }
+    Ok(ok_response(result))
+}
+
+async fn user_unbind_idp(
+    State(state): State<AppState>,
+    Query(query): Query<HashMap<String, String>>,
+) -> ApiResult<Response> {
+    let Some(id) = query
+        .get("id")
+        .filter(|value| !value.trim().is_empty())
+        .cloned()
+    else {
+        return Err(ApiError(crate::services::setting::constraint_violation(&[
+            Messages::get0("validation.mgt.binding_id.required"),
+        ])));
+    };
+    let exists: Option<String> = sqlx::query_scalar(
+        "SELECT id_ FROM brainid_user_idp_bind WHERE id_ = $1 AND (is_deleted IS NULL OR is_deleted = FALSE)",
+    )
+    .bind(&id)
+    .fetch_optional(&state.pool)
+    .await?;
+    if exists.is_none() {
+        return Err(ApiError(BrainIdException::new(Messages::get0(
+            "error.mgt.user_idp_bind.unbind_failed_not_found",
+        ))));
+    }
+    sqlx::query("UPDATE brainid_user_idp_bind SET is_deleted = TRUE, update_time = CURRENT_TIMESTAMP WHERE id_ = $1")
+        .bind(&id)
+        .execute(&state.pool)
+        .await?;
+    Ok(ok_response(true))
+}
+
+async fn user_login_audit_list(
+    State(state): State<AppState>,
+    Query(query): Query<HashMap<String, String>>,
+) -> ApiResult<Response> {
+    let Some(user_id) = query
+        .get("userId")
+        .filter(|value| !value.trim().is_empty())
+        .cloned()
+    else {
+        return Err(ApiError(crate::services::setting::constraint_violation(&[
+            Messages::get0("validation.mgt.user_id.required"),
+        ])));
+    };
+    let page = parse_page(&query);
+    validate_page(&page)?;
+    use brainid_audit::enums::EventStatus;
+    use brainid_audit::event::types::EventType;
+    use brainid_audit::search::AuditQueryFactory;
+    let audit_query = AuditQueryFactory::user_login_audit_query(&user_id, &page)
+        .map_err(|error| ApiError(BrainIdException::new(error.to_string())))?;
+    let search = state
+        .audit
+        .elasticsearch()
+        .search(&audit_query)
+        .await
+        .map_err(|error| ApiError(BrainIdException::new(error.to_string())))?;
+    let mut items = Vec::new();
+    for document in &search.documents {
+        let event = document.event.as_ref();
+        let event_type = event
+            .and_then(|event| event.event_type.as_deref())
+            .and_then(EventType::from_code);
+        let app_name = match event_type {
+            Some(EventType::AppSso) => {
+                let app_id = document
+                    .targets
+                    .as_ref()
+                    .and_then(|targets| targets.first())
+                    .and_then(|target| target.id.clone());
+                match app_id {
+                    Some(app_id) => sqlx::query_scalar::<_, Option<String>>(
+                        "SELECT name_ FROM brainid_app WHERE id_ = $1",
+                    )
+                    .bind(&app_id)
+                    .fetch_optional(&state.pool)
+                    .await?
+                    .flatten(),
+                    None => None,
+                }
+            }
+            Some(EventType::LoginUc) => Some(brainid_audit::enums::TargetType::Uc.desc()),
+            Some(EventType::LoginMgt) => Some(brainid_audit::enums::TargetType::Mgt.desc()),
+            _ => None,
+        };
+        let geo_value = document.geo_location.as_ref();
+        let agent_value = document.user_agent.as_ref();
+        let platform = agent_value.map(|value| {
+            format!(
+                "{} {}",
+                value.platform.as_deref().unwrap_or("null"),
+                value.platform_version.as_deref().unwrap_or("null")
+            )
+        });
+        items.push(UserLoginAuditListResult {
+            id: document.id.clone(),
+            app_name,
+            client_ip: geo_value.and_then(|value| value.ip.clone()),
+            platform,
+            browser: agent_value.and_then(|value| value.browser.clone()),
+            location: geo_value.and_then(|value| value.city_name.clone()),
+            event_status: event
+                .and_then(|event| event.status.as_deref())
+                .and_then(EventStatus::from_code),
+            event_time: event
+                .and_then(|event| event.time)
+                .map(brainid_support::util::date::date_time_to_local_date_time),
+        });
+    }
+    Ok(ok_response(Page::new(
+        items,
+        Pagination::new(
+            search.total,
+            crate::handlers::audit::total_pages(search.total, page.page_size),
+            page.current,
+        ),
+    )))
+}
+
+async fn user_otp(
+    State(state): State<AppState>,
+    Query(query): Query<HashMap<String, String>>,
+) -> ApiResult<Response> {
+    let otp_type = query
+        .get("type")
+        .filter(|value| !value.trim().is_empty())
+        .cloned();
+    let channel_code = query
+        .get("channel")
+        .filter(|value| !value.trim().is_empty())
+        .cloned();
+    let mut messages = Vec::new();
+    if otp_type.is_none() {
+        messages.push(Messages::get0("validation.mgt.send_scenario.required"));
+    }
+    let channel = channel_code
+        .as_deref()
+        .and_then(brainid_communal::enums::MessageNoticeChannel::from_code);
+    if channel.is_none() {
+        messages.push(Messages::get0("validation.mgt.message_channel.required"));
+    }
+    if !messages.is_empty() {
+        return Err(ApiError(crate::services::setting::constraint_violation(
+            &messages,
+        )));
+    }
+    let target = query.get("target").cloned().unwrap_or_default();
+    crate::otp::send_otp_via_redis(
+        &state.pool,
+        state.rabbitmq.as_ref(),
+        &target,
+        otp_type.as_deref().unwrap_or_default(),
+        channel.unwrap_or(brainid_communal::enums::MessageNoticeChannel::Mail),
+    )
+    .await
+    .map_err(ApiError)?;
+    Ok(crate::services::wire::empty_ok_response())
+}
+pub fn router() -> Router<AppState> {
+    Router::new()
+        .route(&format!("{API_PREFIX}/user/list"), get(user_list))
+        .route(&format!("{API_PREFIX}/user/create"), post(user_create))
+        .route(&format!("{API_PREFIX}/user/merge"), post(user_merge))
+        .route(
+            &format!("{API_PREFIX}/user/reset_password"),
+            put(user_reset_password),
+        )
+        .route(
+            &format!("{API_PREFIX}/user/login_audit/list"),
+            get(user_login_audit_list),
+        )
+        .route(
+            &format!("{API_PREFIX}/user/idp_bind"),
+            get(user_idp_bind_list),
+        )
+        .route(
+            &format!("{API_PREFIX}/user/unbind_idp"),
+            delete(user_unbind_idp),
+        )
+        .route(&format!("{API_PREFIX}/user/otp"), post(user_otp))
+        .route(
+            &format!("{API_PREFIX}/user/notin_group_list"),
+            get(user_not_in_group_list),
+        )
+        .route(&format!("{API_PREFIX}/user/get/{{id}}"), get(user_get))
+        .route(&format!("{API_PREFIX}/user/batch_get"), get(user_batch_get))
+        .route(
+            &format!("{API_PREFIX}/user/param_check"),
+            get(user_param_check),
+        )
+        .route(
+            &format!("{API_PREFIX}/user/enable/{{id}}"),
+            put(user_enable),
+        )
+        .route(
+            &format!("{API_PREFIX}/user/disable/{{id}}"),
+            put(user_disable),
+        )
+        .route(
+            &format!("{API_PREFIX}/user/unlock/{{id}}"),
+            put(user_enable),
+        )
+        .route(&format!("{API_PREFIX}/user/update"), put(user_update))
+        .route(
+            &format!("{API_PREFIX}/user/delete/{{id}}"),
+            delete(user_delete),
+        )
+        .route(
+            &format!("{API_PREFIX}/user/batch_delete"),
+            delete(user_batch_delete),
+        )
+        .route(&format!("{API_PREFIX}/user_group/list"), get(user_groups))
+        .route(
+            &format!("{API_PREFIX}/user_group/create"),
+            post(user_group_create),
+        )
+        .route(
+            &format!("{API_PREFIX}/user_group/update"),
+            put(user_group_update),
+        )
+        .route(
+            &format!("{API_PREFIX}/user_group/get/{{id}}"),
+            get(user_group_get),
+        )
+        .route(
+            &format!("{API_PREFIX}/user_group/delete/{{id}}"),
+            delete(user_group_delete),
+        )
+        .route(
+            &format!("{API_PREFIX}/user_group/{{id}}/member_list"),
+            get(user_group_members),
+        )
+        .route(
+            &format!("{API_PREFIX}/user_group/add_member/{{id}}"),
+            post(user_group_add_members),
+        )
+        .route(
+            &format!("{API_PREFIX}/user_group/remove_member/{{id}}"),
+            delete(user_group_remove_members),
+        )
+}

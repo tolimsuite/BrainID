@@ -1,0 +1,2311 @@
+use std::collections::HashMap;
+use std::net::SocketAddr;
+use std::sync::Arc;
+use std::time::Duration;
+
+use async_trait::async_trait;
+use axum::Json;
+use axum::Router;
+use axum::body::Bytes;
+use axum::extract::{ConnectInfo, Extension, FromRef, Query, Request, State};
+use axum::http::{HeaderMap, HeaderValue, StatusCode, header};
+use axum::middleware::{self, Next};
+use axum::response::{IntoResponse, Response};
+use axum::routing::{get, post, put};
+use base64::Engine;
+use brainid_audit::runtime::AuditRuntime;
+use brainid_auth::auth_flow::{
+    BIND_REDIRECT_ATTRIBUTE, REQUIRE_MFA, continue_redirect, remember_me_requested,
+};
+use brainid_auth::error::{bad_request, exception_response, unauthorized};
+use brainid_auth::identity::{PasswordGrantAuthenticator, SsoUserLookup};
+use brainid_auth::idp_login::{
+    IDP_NOT_BIND_ATTRIBUTE, IdpLoginState, ReqwestIdpOAuthClient, bind_handler, callback_handler,
+    redirect_handler,
+};
+use brainid_auth::infra::{
+    CoreOtpPort, PgAesCipher, PgIdentityProviderConfigSource, PgIdentityProviderStore,
+    PgMfaConfiguration, PgMfaCredentialRepository, PgOidcUserLookup, PgPasswordPolicy,
+    PgUserRepository, RedisAttemptCounter, RedisKvStore, RedisOidcSessions, RedisSessionIndex,
+    RedisSessionStore, ReqwestLogoutClient, load_all_settings_map, load_snapshot_settings,
+};
+use brainid_auth::login::{PasswordLoginService, decrypt_submitted_password};
+use brainid_auth::login_failure::{
+    LoginFailureContext, LoginFailureRecorder, LoginFailureUserStore, record_login_failure,
+};
+use brainid_auth::login_flow::{
+    LoginClientIp, LoginCompleter, LoginCompletionRequest, append_csrf_rotation,
+    bind_redirect_ok_html, bind_redirect_response, csrf_clear_cookie_header, filter_json_response,
+    is_html_request,
+};
+use brainid_auth::mfa::MfaAuthenticationSnapshot;
+use brainid_auth::mfa::{MfaChallengeService, MfaCompletion};
+use brainid_auth::models::{
+    CurrentStatusResult, ForgetPasswordRequest, MfaChallengeResult, MfaTotpSetupResult,
+    PrepareForgetPasswordRequest, ResetPasswordRequest, SessionStatus,
+};
+use brainid_auth::oidc::{
+    BackChannelLogoutSender, BuiltInRegisteredClientRepository, DEFAULT_CACHE_PREFIX,
+    InternalClientRegistrations, InternalClientsConfig, InternalJwkSource,
+    SessionAuthorizationIndex, SessionLogoutListener, to_login_config,
+};
+use brainid_auth::oidc_app::{AppOidcShared, AppOidcState, PgAppOidcConfigStore};
+use brainid_auth::oidc_device::RedisDeviceAuthorizationStore;
+use brainid_auth::oidc_http::{self, OidcState};
+use brainid_auth::oidc_http::{OidcPasswordAuthenticator, OidcSessions, OidcUserLookup};
+use brainid_auth::oidc_redis::{
+    IndexedAuthorizationService, PrefixedKeyValueStore, RedisExchangeLock, RedisKeyValueStore,
+    RedisLogoutAuthorizationStore, RedisOidcSessionRegistry,
+};
+use brainid_auth::otp_login::{
+    OtpLoginState, OtpRecipientLookup, mail_otp_login_handler, send_mail_handler, send_sms_handler,
+    sms_otp_login_handler,
+};
+use brainid_auth::password::Argon2PasswordEncoder;
+use brainid_auth::password_reset::PasswordResetService;
+use brainid_auth::policy::AuthenticationPolicyEvaluator;
+use brainid_auth::ports::OtpPort;
+use brainid_auth::rate_limit::{RateLimitSettings, classify_rate_limit, counter_key};
+use brainid_auth::remember_me::{
+    DEFAULT_REMEMBER_ME_VALIDITY_SECONDS, clear_remember_me_cookie_header,
+    issue_remember_me_cookie, username_from_cookie, verify_cookie_value,
+};
+use brainid_auth::session_termination::PgSessionRevocation;
+use brainid_communal::entity::authn::IdentityProviderEntity;
+use brainid_communal::enums::authn::MfaMethod;
+use brainid_core::config::{self, DataSourceConfig};
+use brainid_core::context::ServerProperties;
+use brainid_core::web::{self, SessionCookie};
+use brainid_protocol_oidc::client::RegisteredClientRepository;
+use brainid_protocol_oidc::principal::SessionRegistry;
+use brainid_protocol_oidc::services::{
+    AuthorizationConsentService, AuthorizationService, KeyValueStore,
+    RedisAuthorizationConsentService, RedisAuthorizationService,
+};
+use brainid_protocol_oidc::token_generation::ExchangeLock;
+use brainid_support::constant::{
+    API_PATH, LAST_LOGIN_IDENTITY_COOKIE_NAME, REMEMBER_ME_COOKIE_NAME,
+};
+use brainid_support::exception::BrainIdException;
+use brainid_support::i18n::Messages;
+use brainid_support::result::ApiRestResult;
+use brainid_support::security::savedredirect::SavedRedirect;
+use brainid_support::security::userdetails::UserType;
+use brainid_support::security::web::ClientIpResolver;
+use chrono::{Local, Utc};
+use rand::RngCore;
+use serde::Deserialize;
+use serde_json::{Value, json};
+use sqlx::PgPool;
+use sqlx::postgres::PgPoolOptions;
+
+const SESSION_AUTHENTICATION_ATTRIBUTE: &str = "brainid.auth.authentication";
+const SPRING_SAVED_REQUEST_ATTRIBUTE: &str = "SPRING_SECURITY_SAVED_REQUEST";
+const SAVED_REDIRECT_ATTRIBUTE: &str = "BRAINID_SECURITY_SAVED_REDIRECT";
+const CACHE_PREFIX: &str = "brainid";
+
+#[derive(Clone)]
+struct AppState {
+    pool: PgPool,
+    audit: AuditRuntime,
+    redis: redis::aio::ConnectionManager,
+    server: ServerProperties,
+    otp: Arc<dyn OtpPort>,
+    rate_limits: RateLimitSettings,
+    client_ip: ClientIpResolver,
+    oidc: OidcState,
+    app_oidc: AppOidcState,
+    remember_me_key: String,
+    rabbitmq: Option<brainid_core::message::rabbitmq::RabbitMqPublisherFactory>,
+}
+
+impl FromRef<AppState> for OidcState {
+    fn from_ref(state: &AppState) -> Self {
+        state.oidc.clone()
+    }
+}
+
+impl FromRef<AppState> for AppOidcState {
+    fn from_ref(state: &AppState) -> Self {
+        state.app_oidc.clone()
+    }
+}
+
+impl FromRef<AppState> for brainid_auth::storage_file::StorageHttpState {
+    fn from_ref(state: &AppState) -> Self {
+        Self::new(state.pool.clone(), state.redis.clone())
+    }
+}
+
+#[derive(Debug, Deserialize)]
+struct PublicSecretQuery {
+    #[serde(rename = "type")]
+    secret_type: Option<String>,
+}
+
+#[derive(Debug, Deserialize)]
+struct ForgetPasswordCodeQuery {
+    recipient: Option<String>,
+}
+
+#[derive(Debug, Deserialize)]
+struct MfaMethodQuery {
+    method: Option<String>,
+}
+
+#[derive(Debug, Deserialize)]
+struct MfaVerifyQuery {
+    method: Option<String>,
+    code: Option<String>,
+}
+
+#[derive(Debug, Default, Deserialize)]
+struct PasswordLoginForm {
+    username: Option<String>,
+    password: Option<String>,
+    #[serde(rename = "remember-me")]
+    remember_me: Option<String>,
+}
+
+fn session_id_from_headers(headers: &HeaderMap) -> Option<String> {
+    let cookie = headers.get(axum::http::header::COOKIE)?.to_str().ok()?;
+    let value = web::cookie_value(cookie, web::SESSION_COOKIE_NAME)?;
+    web::parse_session_cookie(&value)
+}
+
+fn resolve_or_create_session(headers: &HeaderMap) -> (String, bool) {
+    match session_id_from_headers(headers) {
+        Some(session_id) => (session_id, false),
+        None => (uuid::Uuid::new_v4().to_string(), true),
+    }
+}
+
+fn attach_session_cookie(mut response: Response, session_id: &str, created: bool) -> Response {
+    if created {
+        response
+            .extensions_mut()
+            .insert(SessionCookie(session_id.to_string()));
+    }
+    response
+}
+
+fn redirect_response(location: impl Into<String>) -> Response {
+    let location = location.into();
+    match HeaderValue::from_str(&location) {
+        Ok(value) => {
+            let mut response = Response::new(axum::body::Body::empty());
+            *response.status_mut() = StatusCode::FOUND;
+            response
+                .headers_mut()
+                .insert(axum::http::header::LOCATION, value);
+            response
+        }
+        Err(_) => exception_response(&BrainIdException::with_status(
+            Messages::get0("error.auth.login.no_pending_authorization"),
+            400,
+        )),
+    }
+}
+
+fn remember_me_key_from_env() -> String {
+    let configured = std::env::var("brainid.auth.remember-me-key")
+        .or_else(|_| std::env::var("BRAINID_AUTH_REMEMBER_ME_KEY"))
+        .or_else(|_| std::env::var("BRAINID_AUTH_REMEMBERMEKEY"))
+        .unwrap_or_default();
+    if configured.trim().is_empty() {
+        uuid::Uuid::new_v4().to_string()
+    } else {
+        configured
+    }
+}
+
+fn geo_location_with_setting(
+    ip: Option<&str>,
+    setting: Option<&str>,
+) -> Option<brainid_audit::entity::GeoLocation> {
+    let ip = ip?;
+    serde_json::from_value(brainid_communal::geo::geo_location_for_setting(ip, setting)).ok()
+}
+
+async fn remember_me_validity_seconds(state: &AppState) -> i64 {
+    match load_snapshot_settings(&state.pool).await {
+        Ok(settings) => {
+            brainid_core::security::configurer::resolve_remember_me_valid_seconds(&settings)
+                .unwrap_or(DEFAULT_REMEMBER_ME_VALIDITY_SECONDS)
+        }
+        Err(error) => {
+            tracing::warn!(%error, "loading remember-me validity setting failed");
+            DEFAULT_REMEMBER_ME_VALIDITY_SECONDS
+        }
+    }
+}
+
+async fn login_geo_location(
+    state: &AppState,
+    client_ip: Option<&str>,
+) -> Option<brainid_audit::entity::GeoLocation> {
+    let geo_settings = load_all_settings_map(&state.pool).await.unwrap_or_default();
+    geo_location_with_setting(
+        client_ip,
+        geo_settings
+            .get(brainid_communal::geo::GEOIP_SETTING_NAME)
+            .map(String::as_str),
+    )
+}
+
+async fn enforce_session_maximum(state: &AppState, current_session_id: &str, username: &str) {
+    let settings = match load_snapshot_settings(&state.pool).await {
+        Ok(settings) => settings,
+        Err(error) => {
+            tracing::warn!(%error, "loading session maximum setting failed");
+            return;
+        }
+    };
+    let maximum = match brainid_core::security::configurer::resolve_session_maximum(&settings) {
+        Ok(maximum) => maximum,
+        Err(error) => {
+            tracing::warn!(%error, "resolving session maximum setting failed");
+            return;
+        }
+    };
+    if maximum <= 0 {
+        return;
+    }
+    let store = brainid_auth::infra::RedisConcurrentSessions::new(state.redis.clone());
+    match brainid_auth::session_limit::enforce_concurrent_session_limit(
+        &store,
+        username,
+        current_session_id,
+        maximum,
+    )
+    .await
+    {
+        Ok(expired) if expired > 0 => {
+            tracing::info!(expired, "concurrent session maximum expired sessions");
+        }
+        Ok(_) => {}
+        Err(error) => tracing::warn!(%error, "enforcing concurrent session maximum failed"),
+    }
+}
+
+fn session_expired_response() -> Response {
+    let mut response = filter_json_response(&ApiRestResult::<String>::err_message(
+        Messages::get0("error.status.ex000203"),
+        "EX000203",
+    ));
+    *response.status_mut() = StatusCode::UNAUTHORIZED;
+    response
+}
+
+async fn expired_session_middleware(
+    State(state): State<AppState>,
+    request: Request,
+    next: Next,
+) -> Response {
+    if !request.uri().path().starts_with(API_PATH) {
+        return next.run(request).await;
+    }
+    let Some(session_id) = session_id_from_headers(request.headers()) else {
+        return next.run(request).await;
+    };
+    let store = RedisSessionStore::new(state.redis.clone());
+    match brainid_auth::ports::SessionAttributes::get(
+        &store,
+        &session_id,
+        brainid_auth::session_limit::EXPIRED_SESSION_ATTRIBUTE,
+    )
+    .await
+    {
+        Ok(Some(value)) if brainid_auth::session_limit::is_expired_marker(&value) => {
+            if let Err(exception) = store.delete_session(&session_id).await {
+                return exception_response(&exception);
+            }
+            notify_auth_session_destroyed(&state, &session_id).await;
+            session_expired_response()
+        }
+        Ok(_) => next.run(request).await,
+        Err(exception) => exception_response(&exception),
+    }
+}
+
+async fn append_remember_me_if_requested(
+    state: &AppState,
+    response: &mut Response,
+    remember_me: bool,
+    username: &str,
+    password: Option<&str>,
+) {
+    if !remember_me {
+        return;
+    }
+    let Some(password) = password.filter(|password| !password.is_empty()) else {
+        return;
+    };
+    let validity = remember_me_validity_seconds(state).await;
+    if let Some(header) = issue_remember_me_cookie(
+        username,
+        password,
+        &state.remember_me_key,
+        validity,
+        Utc::now(),
+        web::options().cookie_domain.as_deref(),
+    ) {
+        web::append_cookie(response.headers_mut(), header);
+    }
+}
+
+fn append_clear_remember_me(response: &mut Response) {
+    let header = clear_remember_me_cookie_header(web::options().cookie_domain.as_deref());
+    web::append_cookie(response.headers_mut(), header);
+}
+
+async fn record_login_failure_for(state: &AppState, keyword: &str, context: LoginFailureContext) {
+    PgLoginFailureRecorder::new(state.pool.clone(), state.redis.clone(), state.audit.clone())
+        .record(keyword, context)
+        .await;
+}
+
+struct PgLoginFailureRecorder {
+    pool: PgPool,
+    redis: redis::aio::ConnectionManager,
+    audit: AuditRuntime,
+}
+
+impl PgLoginFailureRecorder {
+    fn new(pool: PgPool, redis: redis::aio::ConnectionManager, audit: AuditRuntime) -> Self {
+        Self { pool, redis, audit }
+    }
+}
+
+#[async_trait]
+impl LoginFailureRecorder for PgLoginFailureRecorder {
+    async fn record(&self, keyword: &str, context: LoginFailureContext) {
+        // SsoAuthenticationFailureEventListener publishes the LOGIN_UC failure audit for the
+        // resolved user before it increments the failure counter and possibly locks the account.
+        let user = match PgUserRepository::new(self.pool.clone())
+            .find_for_login(keyword)
+            .await
+        {
+            Ok(user) => user,
+            Err(error) => {
+                tracing::warn!(%error, "loading login failure audit user failed");
+                None
+            }
+        };
+        if let Some(user) = user.as_ref()
+            && let Some(user_id) = user.base.id.as_deref()
+            && let Some(username) = user
+                .username
+                .as_deref()
+                .or_else(|| (!keyword.trim().is_empty()).then_some(keyword))
+        {
+            let geo_settings = load_all_settings_map(&self.pool).await.unwrap_or_default();
+            let geo = geo_location_with_setting(
+                context.client_ip.as_deref(),
+                geo_settings
+                    .get(brainid_communal::geo::GEOIP_SETTING_NAME)
+                    .map(String::as_str),
+            );
+            brainid_auth::audit::publish_login_failure(
+                self.audit.event_publish(),
+                user_id,
+                username,
+                brainid_auth::login_failure::failure_message_key(user),
+                context.session_id.as_deref(),
+                context.user_agent.as_deref(),
+                geo.as_ref(),
+            );
+        }
+        let users: Arc<dyn LoginFailureUserStore> =
+            Arc::new(PgUserRepository::new(self.pool.clone()));
+        let counter: Arc<dyn brainid_auth::ports::AttemptCounter> =
+            Arc::new(RedisAttemptCounter::new(self.redis.clone()));
+        let settings = match load_snapshot_settings(&self.pool).await {
+            Ok(settings) => settings,
+            Err(error) => {
+                tracing::warn!(%error, "loading login failure settings failed");
+                return;
+            }
+        };
+        if let Err(error) = record_login_failure(
+            &users,
+            &counter,
+            keyword,
+            &settings,
+            Local::now().naive_local(),
+        )
+        .await
+        {
+            tracing::warn!(%error, "recording login failure failed");
+        }
+    }
+}
+
+async fn current_status(
+    State(state): State<AppState>,
+    headers: HeaderMap,
+    client_ip: Option<Extension<LoginClientIp>>,
+) -> Response {
+    let mut result = CurrentStatusResult {
+        authenticated: false,
+        status: None,
+    };
+    if let Some(session_id) = session_id_from_headers(&headers) {
+        let store = RedisSessionStore::new(state.redis.clone());
+        let authenticated = brainid_auth::ports::SessionAttributes::get(
+            &store,
+            &session_id,
+            SESSION_AUTHENTICATION_ATTRIBUTE,
+        )
+        .await
+        .ok()
+        .flatten();
+        if let Some(value) = authenticated
+            && value.get("authenticated").and_then(Value::as_bool) == Some(true)
+        {
+            result.authenticated = true;
+            if value.get("needChangePassword").and_then(Value::as_bool) == Some(true) {
+                result.status = Some(SessionStatus::RequireResetPassword);
+            }
+            if value.get("status").and_then(Value::as_str) == Some("require_bind_idp") {
+                result.status = Some(SessionStatus::RequireBindIdp);
+            }
+        } else if matches!(
+            brainid_auth::ports::SessionAttributes::get(
+                &store,
+                &session_id,
+                IDP_NOT_BIND_ATTRIBUTE,
+            )
+            .await,
+            Ok(Some(_))
+        ) {
+            result.status = Some(SessionStatus::RequireBindIdp);
+        }
+    }
+    let mut clear_remember_me = false;
+    if !result.authenticated {
+        match resolve_remember_me(&state, &headers).await {
+            RememberMeOutcome::Valid { user, .. } => {
+                result.authenticated = true;
+                if user.need_change_password.unwrap_or(false) {
+                    result.status = Some(SessionStatus::RequireResetPassword);
+                }
+            }
+            RememberMeOutcome::Invalid { username } => {
+                if let Some(username) = username {
+                    record_login_failure_for(
+                        &state,
+                        &username,
+                        LoginFailureContext {
+                            session_id: session_id_from_headers(&headers),
+                            client_ip: client_ip
+                                .as_ref()
+                                .map(|Extension(LoginClientIp(ip))| ip.clone()),
+                            user_agent: brainid_auth::audit::user_agent_header(&headers),
+                        },
+                    )
+                    .await;
+                }
+                clear_remember_me = true;
+            }
+            RememberMeOutcome::Absent => {}
+        }
+    }
+    let mut response = web::json_response(&ApiRestResult::ok(result));
+    if clear_remember_me {
+        append_clear_remember_me(&mut response);
+    }
+    response
+}
+
+enum RememberMeOutcome {
+    Absent,
+    Valid {
+        user: Box<brainid_communal::entity::account::UserEntity>,
+        username: String,
+    },
+    Invalid {
+        username: Option<String>,
+    },
+}
+
+async fn resolve_remember_me(state: &AppState, headers: &HeaderMap) -> RememberMeOutcome {
+    let Some(cookie_header) = headers
+        .get(header::COOKIE)
+        .and_then(|value| value.to_str().ok())
+    else {
+        return RememberMeOutcome::Absent;
+    };
+    let Some(raw) = web::cookie_value(cookie_header, REMEMBER_ME_COOKIE_NAME) else {
+        return RememberMeOutcome::Absent;
+    };
+    let Some(username) = username_from_cookie(&raw) else {
+        return RememberMeOutcome::Invalid { username: None };
+    };
+    match PgUserRepository::new(state.pool.clone())
+        .find_for_login(&username)
+        .await
+    {
+        Ok(Some(user)) => {
+            let valid = user.password.as_deref().is_some_and(|password| {
+                verify_cookie_value(
+                    &raw,
+                    password,
+                    &state.remember_me_key,
+                    Utc::now().timestamp_millis(),
+                )
+                .is_ok()
+            }) && !user.is_disabled()
+                && !user.is_locked();
+            if valid {
+                RememberMeOutcome::Valid {
+                    user: Box::new(user),
+                    username,
+                }
+            } else {
+                RememberMeOutcome::Invalid {
+                    username: Some(username),
+                }
+            }
+        }
+        Ok(None) => RememberMeOutcome::Invalid {
+            username: Some(username),
+        },
+        Err(error) => {
+            tracing::warn!(%error, "remember-me user lookup failed");
+            RememberMeOutcome::Invalid { username: None }
+        }
+    }
+}
+
+async fn logout(
+    State(state): State<AppState>,
+    headers: HeaderMap,
+    client_ip: Option<Extension<LoginClientIp>>,
+) -> Response {
+    let store = RedisSessionStore::new(state.redis.clone());
+    let session_id = session_id_from_headers(&headers);
+    let identity = match session_id.as_deref() {
+        Some(session_id) => brainid_auth::ports::SessionAttributes::get(
+            &store,
+            session_id,
+            SESSION_AUTHENTICATION_ATTRIBUTE,
+        )
+        .await
+        .ok()
+        .flatten()
+        .as_ref()
+        .and_then(brainid_auth::audit::session_auth_identity),
+        None => None,
+    };
+    let authenticated = identity.is_some();
+    if let Some(session_id) = session_id.as_deref()
+        && let Err(exception) = store.delete_session(session_id).await
+    {
+        return exception_response(&exception);
+    }
+    if let Some(session_id) = session_id.as_deref() {
+        notify_auth_session_destroyed(&state, session_id).await;
+    }
+    if let (Some(identity), Some(session_id)) = (identity.as_ref(), session_id.as_deref()) {
+        let client_ip = client_ip.map(|Extension(LoginClientIp(ip))| ip);
+        let geo = login_geo_location(&state, client_ip.as_deref()).await;
+        brainid_auth::audit::publish_logout_success(
+            state.audit.event_publish(),
+            &identity.user_id,
+            &identity.username,
+            identity.user_type.clone(),
+            identity.provider_type.as_deref(),
+            session_id,
+            brainid_auth::audit::user_agent_header(&headers).as_deref(),
+            geo.as_ref(),
+        );
+    }
+    let mut response = if is_html_request(&headers) {
+        redirect_response(format!(
+            "{}/login",
+            resolve_auth_public_base_url(&state.server)
+        ))
+    } else {
+        filter_json_response(&ApiRestResult::<()>::ok_empty())
+    };
+    append_clear_remember_me(&mut response);
+    web::append_cookie(response.headers_mut(), csrf_clear_cookie_header());
+    apply_logout_session_cookie(&mut response, session_id.as_deref(), authenticated);
+    response
+}
+
+async fn notify_auth_session_destroyed(state: &AppState, session_id: &str) {
+    let Some(factory) = state.rabbitmq.as_ref() else {
+        return;
+    };
+    if let Some(sender) = state.oidc.back_channel_logout.clone() {
+        SessionLogoutListener::new(sender, factory.message_publisher())
+            .on_session_destroyed(session_id, Utc::now())
+            .await;
+    } else {
+        let notifier = factory.session_revoked_notifier();
+        brainid_core::security::session_termination::notify_session_revoked(
+            Some(notifier.as_ref()),
+            session_id,
+        );
+    }
+}
+
+fn apply_logout_session_cookie(
+    response: &mut Response,
+    session_id: Option<&str>,
+    authenticated: bool,
+) {
+    match session_id {
+        Some(_) if authenticated => {
+            response
+                .extensions_mut()
+                .insert(SessionCookie(uuid::Uuid::new_v4().to_string()));
+        }
+        Some(_) => {
+            response
+                .extensions_mut()
+                .insert(SessionCookie(String::new()));
+        }
+        None => {}
+    }
+}
+
+async fn login_config(State(state): State<AppState>) -> Response {
+    let rows = sqlx::query_as::<_, (String, String, String, String)>(
+        "SELECT code_, name_, type_, category_ FROM brainid_identity_provider WHERE is_enabled = TRUE AND is_displayed = TRUE AND (is_deleted IS NULL OR is_deleted = FALSE) ORDER BY create_time, id_",
+    )
+    .fetch_all(&state.pool)
+    .await;
+    match rows {
+        Ok(rows) => {
+            let entities: Vec<IdentityProviderEntity> = rows
+                .into_iter()
+                .map(
+                    |(code, name, provider_type, category)| IdentityProviderEntity {
+                        code: Some(code),
+                        name: Some(name),
+                        r#type: Some(provider_type),
+                        category: Some(category),
+                        ..IdentityProviderEntity::default()
+                    },
+                )
+                .collect();
+            web::json_response(&ApiRestResult::ok(to_login_config(&entities)))
+        }
+        Err(error) => {
+            tracing::error!(%error, "login config query failed");
+            web::json_response(&ApiRestResult::<()>::err())
+        }
+    }
+}
+
+fn generate_aes_key() -> String {
+    let mut bytes = [0u8; 32];
+    rand::rng().fill_bytes(&mut bytes);
+    base64::engine::general_purpose::STANDARD.encode(bytes)
+}
+
+async fn store_session_value(
+    redis: &mut redis::aio::ConnectionManager,
+    session_id: &str,
+    name: &str,
+    value: &str,
+) -> Result<(), BrainIdException> {
+    let store = RedisSessionStore::new(redis.clone());
+    let mapped = match name {
+        "login" => "BRAINID_LOGIN_SECRET",
+        "encrypt" => "BRAINID_ENCRYPT_SECRET",
+        other => other,
+    };
+    for attribute in [name, mapped] {
+        brainid_auth::ports::SessionAttributes::set(
+            &store,
+            session_id,
+            attribute,
+            Value::String(value.to_string()),
+        )
+        .await?;
+    }
+    Ok(())
+}
+
+async fn public_secret(
+    State(mut state): State<AppState>,
+    headers: HeaderMap,
+    Query(query): Query<PublicSecretQuery>,
+) -> Response {
+    let Some(secret_type) = query.secret_type else {
+        return exception_response(&BrainIdException::with_status(
+            brainid_support::i18n::Messages::get0("validation.core.secret.type_required"),
+            400,
+        ));
+    };
+    if secret_type != "login" && secret_type != "encrypt" {
+        return exception_response(&BrainIdException::with_status(
+            brainid_support::i18n::Messages::get0("validation.core.secret.type_required"),
+            400,
+        ));
+    }
+    let key = generate_aes_key();
+    let (session_id, created) = resolve_or_create_session(&headers);
+    if let Err(error) = store_session_value(&mut state.redis, &session_id, &secret_type, &key).await
+    {
+        tracing::error!(%error, "public secret session store failed");
+        return web::json_response(&ApiRestResult::<()>::err());
+    }
+    let body = ApiRestResult::ok(serde_json::json!({ "secret": key }));
+    let mut response = web::json_response(&body);
+    if created {
+        response.extensions_mut().insert(SessionCookie(session_id));
+    }
+    response
+}
+
+fn auth_public_base_url(state: &AppState) -> String {
+    state.oidc.issuer.clone()
+}
+
+fn resolve_auth_public_base_url(server: &ServerProperties) -> String {
+    let configured = std::env::var("BRAINID_SERVER_AUTHPUBLICBASEURL")
+        .or_else(|_| std::env::var("brainid.server.auth-public-base-url"))
+        .unwrap_or_else(|_| server.auth_public_base_url.clone());
+    let configured = if configured.trim().is_empty() {
+        "http://localhost:1990".to_string()
+    } else {
+        configured
+    };
+    configured.trim_end_matches('/').to_string()
+}
+
+async fn openid_configuration(State(state): State<AppState>) -> Response {
+    let base = auth_public_base_url(&state);
+    let document = serde_json::json!({
+        "issuer": base,
+        "authorization_endpoint": format!("{base}/oauth2/authorize"),
+        "token_endpoint": format!("{base}/oauth2/token"),
+        "token_endpoint_auth_methods_supported": ["client_secret_basic", "client_secret_post", "client_secret_jwt", "private_key_jwt", "tls_client_auth", "self_signed_tls_client_auth"],
+        "jwks_uri": format!("{base}/oauth2/jwks"),
+        "userinfo_endpoint": format!("{base}/userinfo"),
+        "end_session_endpoint": format!("{base}/connect/logout"),
+        "response_types_supported": ["code"],
+        "grant_types_supported": ["authorization_code", "client_credentials", "refresh_token", "urn:ietf:params:oauth:grant-type:token-exchange"],
+        "revocation_endpoint": format!("{base}/oauth2/revoke"),
+        "revocation_endpoint_auth_methods_supported": ["client_secret_basic", "client_secret_post", "client_secret_jwt", "private_key_jwt", "tls_client_auth", "self_signed_tls_client_auth"],
+        "introspection_endpoint": format!("{base}/oauth2/introspect"),
+        "introspection_endpoint_auth_methods_supported": ["client_secret_basic", "client_secret_post", "client_secret_jwt", "private_key_jwt", "tls_client_auth", "self_signed_tls_client_auth"],
+        "code_challenge_methods_supported": ["S256"],
+        "tls_client_certificate_bound_access_tokens": true,
+        "dpop_signing_alg_values_supported": ["RS256", "RS384", "RS512", "PS256", "PS384", "PS512", "ES256", "ES384", "ES512"],
+        "subject_types_supported": ["public"],
+        "id_token_signing_alg_values_supported": ["RS256"],
+        "scopes_supported": ["openid"],
+    });
+    web::json_response(&document)
+}
+
+async fn jwks(State(mut state): State<AppState>) -> Response {
+    let stored: Result<Option<String>, _> = redis::cmd("GET")
+        .arg("brainid:brainid:oidc:internal:jwk")
+        .query_async(&mut state.redis)
+        .await;
+    let value = match stored {
+        Ok(Some(value)) => value,
+        Ok(None) => {
+            return (StatusCode::INTERNAL_SERVER_ERROR, "oidc jwk missing").into_response();
+        }
+        Err(error) => {
+            tracing::error!(%error, "jwks redis read failed");
+            return (StatusCode::INTERNAL_SERVER_ERROR, "jwks unavailable").into_response();
+        }
+    };
+    let jwk: serde_json::Value = match serde_json::from_str(&value) {
+        Ok(jwk) => jwk,
+        Err(error) => {
+            tracing::error!(%error, "jwks parse failed");
+            return (StatusCode::INTERNAL_SERVER_ERROR, "invalid jwk").into_response();
+        }
+    };
+    let public = serde_json::json!({
+        "kty": jwk.get("kty"),
+        "e": jwk.get("e"),
+        "kid": jwk.get("kid"),
+        "n": jwk.get("n"),
+    });
+    let document = serde_json::json!({ "keys": [public] });
+    let mut response = web::json_response(&document);
+    response.headers_mut().insert(
+        axum::http::header::CONTENT_TYPE,
+        axum::http::HeaderValue::from_static("application/json;charset=ISO-8859-1"),
+    );
+    response
+}
+
+async fn login_continue(State(state): State<AppState>, headers: HeaderMap) -> Response {
+    let session_id = session_id_from_headers(&headers);
+    let mut saved: Option<SavedRedirect> = None;
+    if let Some(session_id) = session_id.as_deref() {
+        let store = RedisSessionStore::new(state.redis.clone());
+        for attribute in [SPRING_SAVED_REQUEST_ATTRIBUTE, SAVED_REDIRECT_ATTRIBUTE] {
+            if let Ok(Some(value)) =
+                brainid_auth::ports::SessionAttributes::get(&store, session_id, attribute).await
+                && let Ok(parsed) = serde_json::from_value::<SavedRedirect>(value)
+            {
+                saved = Some(parsed);
+                let _ =
+                    brainid_auth::ports::SessionAttributes::remove(&store, session_id, attribute)
+                        .await;
+                break;
+            }
+        }
+    }
+    match continue_redirect(saved.as_ref(), &state.server.uc_public_base_url) {
+        Ok(url) => redirect_response(url),
+        Err(exception) => exception_response(&exception),
+    }
+}
+
+fn build_mfa_service(state: &AppState) -> MfaChallengeService {
+    let users = Arc::new(PgUserRepository::new(state.pool.clone()));
+    MfaChallengeService::new(
+        Arc::new(PgMfaConfiguration::new(state.pool.clone())),
+        state.otp.clone(),
+        users,
+        Arc::new(PgMfaCredentialRepository::new(state.pool.clone())),
+        Arc::new(RedisSessionStore::new(state.redis.clone())),
+        Arc::new(RedisAttemptCounter::new(state.redis.clone())),
+        Arc::new(PgAesCipher::new(state.pool.clone())),
+        CACHE_PREFIX,
+    )
+}
+
+fn parse_mfa_method(value: Option<&str>) -> Result<MfaMethod, BrainIdException> {
+    value
+        .and_then(|value| MfaMethod::from_code(&value.trim().to_ascii_uppercase()))
+        .ok_or_else(|| bad_request("error.auth.mfa.method_not_allowed"))
+}
+
+#[allow(clippy::too_many_arguments)]
+async fn set_session_authentication(
+    state: &AppState,
+    session_id: &str,
+    user_id: &str,
+    username: &str,
+    user_type: &UserType,
+    need_change_password: bool,
+    provider_type: Option<&str>,
+    remember_me: bool,
+    authorities: &[String],
+) -> Result<(), BrainIdException> {
+    let value = json!({
+        "authenticated": true,
+        "userId": user_id,
+        "username": username,
+        "userType": user_type,
+        "needChangePassword": need_change_password,
+        "providerType": provider_type,
+        "rememberMe": remember_me,
+        "authorities": authorities,
+        "authenticationTime": Utc::now().to_rfc3339(),
+        "lastAccessTime": Utc::now().to_rfc3339(),
+        "applications": [],
+    });
+    let store = RedisSessionStore::new(state.redis.clone());
+    brainid_auth::ports::SessionAttributes::set(
+        &store,
+        session_id,
+        SESSION_AUTHENTICATION_ATTRIBUTE,
+        value,
+    )
+    .await
+    .map(|_| ())?;
+    Ok(())
+}
+
+async fn store_session_authentication(
+    state: &AppState,
+    session_id: &str,
+    completion: &MfaCompletion,
+) -> Result<(), BrainIdException> {
+    let users = PgUserRepository::new(state.pool.clone());
+    let user = users.find_by_id(&completion.authentication.user_id).await?;
+    let need_change_password = user
+        .as_ref()
+        .and_then(|user| user.need_change_password)
+        .unwrap_or(false);
+    let user_type = user
+        .as_ref()
+        .and_then(|user| user.user_type.clone())
+        .unwrap_or_else(UserType::user);
+    let provider_type = completion.authentication.primary_factor_type.as_deref();
+    let authorities = brainid_auth::login_flow::factor_authorities_for_provider(provider_type);
+    set_session_authentication(
+        state,
+        session_id,
+        &completion.authentication.user_id,
+        &completion.authentication.username,
+        &user_type,
+        need_change_password,
+        provider_type,
+        completion.remember_me,
+        &authorities,
+    )
+    .await
+}
+
+fn login_failure_response() -> Response {
+    let mut response = filter_json_response(&ApiRestResult::<()>::err_message(
+        Messages::get0("error.status.ex000101"),
+        "EX000101",
+    ));
+    *response.status_mut() = StatusCode::BAD_REQUEST;
+    response
+}
+
+fn ex_900005_response() -> Response {
+    let mut response = filter_json_response(&ApiRestResult::<()>::err_message(
+        Messages::get0("error.status.ex900005"),
+        "EX900005",
+    ));
+    *response.status_mut() = StatusCode::BAD_REQUEST;
+    response
+}
+
+fn append_last_login_identity_cookie(response: &mut Response, identity: &str) {
+    let masked = brainid_core::security::cookie::mask_login_identity(identity);
+    if masked.is_empty() {
+        return;
+    }
+    let value = brainid_core::security::cookie::encode_cookie_value(&masked);
+    let header = brainid_core::security::cookie::set_cookie_header(
+        LAST_LOGIN_IDENTITY_COOKIE_NAME,
+        &value,
+        web::options().cookie_domain.as_deref(),
+        Duration::from_secs(180 * 24 * 3600),
+        false,
+        "Lax",
+    );
+    web::append_cookie(response.headers_mut(), header);
+}
+
+async fn take_saved_redirect_url(state: &AppState, session_id: &str) -> Option<String> {
+    let store = RedisSessionStore::new(state.redis.clone());
+    for attribute in [SPRING_SAVED_REQUEST_ATTRIBUTE, SAVED_REDIRECT_ATTRIBUTE] {
+        if let Ok(Some(value)) =
+            brainid_auth::ports::SessionAttributes::get(&store, session_id, attribute).await
+            && let Ok(parsed) = serde_json::from_value::<SavedRedirect>(value)
+        {
+            let _ =
+                brainid_auth::ports::SessionAttributes::remove(&store, session_id, attribute).await;
+            if let Some(url) = brainid_auth::auth_flow::saved_redirect_url(&parsed) {
+                return Some(url);
+            }
+        }
+    }
+    None
+}
+
+async fn finalize_login(state: &AppState, request: LoginCompletionRequest) -> Response {
+    let geo = login_geo_location(state, request.client_ip.as_deref()).await;
+    let store = RedisSessionStore::new(state.redis.clone());
+    let session_id = match store.rotate_session_id(&request.session_id).await {
+        Ok(session_id) => session_id,
+        Err(exception) => return exception_response(&exception),
+    };
+    if let Err(exception) = set_session_authentication(
+        state,
+        &session_id,
+        &request.details.id,
+        &request.details.username,
+        &request.details.user_type,
+        request.details.need_change_password,
+        Some(&request.provider_type),
+        request.remember_me,
+        &brainid_auth::login_flow::factor_authorities_for_provider(Some(&request.provider_type)),
+    )
+    .await
+    {
+        return exception_response(&exception);
+    }
+    let users = PgUserRepository::new(state.pool.clone());
+    if let Err(exception) = users
+        .update_auth_succeed_info(
+            &request.details.id,
+            request.client_ip.as_deref(),
+            Some(Local::now().naive_local()),
+        )
+        .await
+    {
+        tracing::warn!(%exception, "updating auth success info failed");
+    }
+    enforce_session_maximum(state, &session_id, &request.details.username).await;
+    brainid_auth::audit::publish_login_success(
+        state.audit.event_publish(),
+        &request.details.id,
+        &request.details.username,
+        request.details.user_type.clone(),
+        Some(&request.provider_type),
+        &session_id,
+        request.user_agent.as_deref(),
+        geo.as_ref(),
+    );
+    for attribute in [
+        "BRAINID_LOGIN_SECRET",
+        "login",
+        IDP_NOT_BIND_ATTRIBUTE,
+        "bind_after_auth",
+    ] {
+        let _ =
+            brainid_auth::ports::SessionAttributes::remove(&store, &session_id, attribute).await;
+    }
+    let _ = brainid_auth::ports::SessionAttributes::remove(
+        &store,
+        &session_id,
+        BIND_REDIRECT_ATTRIBUTE,
+    )
+    .await;
+    let mut response = if request.is_html {
+        if request.bind_redirect {
+            bind_redirect_response(&bind_redirect_ok_html())
+        } else if let Some(url) = take_saved_redirect_url(state, &session_id).await {
+            redirect_response(url)
+        } else {
+            redirect_response("/")
+        }
+    } else {
+        filter_json_response(&ApiRestResult::<()>::ok_empty())
+    };
+    append_csrf_rotation(&mut response);
+    append_last_login_identity_cookie(&mut response, &request.details.username);
+    append_remember_me_if_requested(
+        state,
+        &mut response,
+        request.remember_me,
+        &request.details.username,
+        request.details.password.as_deref(),
+    )
+    .await;
+    response.extensions_mut().insert(SessionCookie(session_id));
+    response
+}
+
+async fn complete_login(state: &AppState, request: LoginCompletionRequest) -> Response {
+    if request.bind_after_auth {
+        return finalize_login(state, request).await;
+    }
+    let store = RedisSessionStore::new(state.redis.clone());
+    let snapshot =
+        match brainid_auth::infra::load_policy_snapshot(&state.pool, &request.details.id).await {
+            Ok(snapshot) => snapshot,
+            Err(exception) => return exception_response(&exception),
+        };
+    let geo = login_geo_location(state, request.client_ip.as_deref()).await;
+    let evaluator = AuthenticationPolicyEvaluator::new(&snapshot);
+    let decision = match evaluator.evaluate(&request.details.id, geo.as_ref(), Utc::now()) {
+        Ok(decision) => decision,
+        Err(exception) => {
+            let _ = brainid_auth::ports::SessionAttributes::remove(
+                &store,
+                &request.session_id,
+                SESSION_AUTHENTICATION_ATTRIBUTE,
+            )
+            .await;
+            let _ = brainid_auth::ports::SessionAttributes::remove(
+                &store,
+                &request.session_id,
+                BIND_REDIRECT_ATTRIBUTE,
+            )
+            .await;
+            return exception_response(&exception);
+        }
+    };
+    if !decision.allowed() {
+        tracing::info!(
+            "{}",
+            Messages::get(
+                "log.auth.mfa.policy_denied",
+                std::slice::from_ref(&request.details.username)
+            )
+        );
+        let _ = brainid_auth::ports::SessionAttributes::remove(
+            &store,
+            &request.session_id,
+            SESSION_AUTHENTICATION_ATTRIBUTE,
+        )
+        .await;
+        let popup = request.is_html && request.bind_redirect;
+        let _ = brainid_auth::ports::SessionAttributes::remove(
+            &store,
+            &request.session_id,
+            BIND_REDIRECT_ATTRIBUTE,
+        )
+        .await;
+        brainid_auth::audit::publish_login_denied(
+            state.audit.event_publish(),
+            &request.details.id,
+            &request.details.username,
+            request.details.user_type.clone(),
+            Some(&request.provider_type),
+            &request.session_id,
+            request.user_agent.as_deref(),
+            geo.as_ref(),
+        );
+        let denied = ApiRestResult::<()>::err_message(
+            Messages::get0("error.auth.mfa.policy_denied"),
+            "login_denied",
+        );
+        let mut response = if popup {
+            let json = serde_json::to_string(&denied).unwrap_or_default();
+            bind_redirect_response(&json)
+        } else {
+            let mut response = filter_json_response(&denied);
+            *response.status_mut() = StatusCode::FORBIDDEN;
+            response
+        };
+        append_clear_remember_me(&mut response);
+        return response;
+    }
+    if decision.mfa_required() {
+        let _ = brainid_auth::ports::SessionAttributes::remove(
+            &store,
+            &request.session_id,
+            SESSION_AUTHENTICATION_ATTRIBUTE,
+        )
+        .await;
+        let authentication = MfaAuthenticationSnapshot::new(
+            request.details.id.clone(),
+            request.details.username.clone(),
+            Some(request.provider_type.as_str()),
+        );
+        return match build_mfa_service(state)
+            .start_challenge(
+                &request.session_id,
+                &authentication,
+                request.remember_me,
+                Utc::now(),
+            )
+            .await
+        {
+            Ok(_) => {
+                let mut response = if request.is_html {
+                    redirect_response("/login")
+                } else {
+                    filter_json_response(&ApiRestResult::<()>::err_message(
+                        REQUIRE_MFA,
+                        REQUIRE_MFA,
+                    ))
+                };
+                append_clear_remember_me(&mut response);
+                response
+            }
+            Err(exception) => exception_response(&exception),
+        };
+    }
+    finalize_login(state, request).await
+}
+
+struct AuthLoginCompleter {
+    state: AppState,
+}
+
+#[async_trait]
+impl LoginCompleter for AuthLoginCompleter {
+    async fn complete(&self, request: LoginCompletionRequest) -> Response {
+        complete_login(&self.state, request).await
+    }
+}
+
+async fn password_login(
+    State(state): State<AppState>,
+    headers: HeaderMap,
+    client_ip: Option<Extension<LoginClientIp>>,
+    body: Bytes,
+) -> Response {
+    let Ok(form) = serde_urlencoded::from_bytes::<PasswordLoginForm>(&body) else {
+        return login_failure_response();
+    };
+    let user_agent = brainid_auth::audit::user_agent_header(&headers);
+    let client_ip_value = client_ip
+        .as_ref()
+        .map(|Extension(LoginClientIp(ip))| ip.clone());
+    let failure_context = |session_id: Option<String>| LoginFailureContext {
+        session_id,
+        client_ip: client_ip_value.clone(),
+        user_agent: user_agent.clone(),
+    };
+    let username_hint = form.username.as_deref().unwrap_or("").trim().to_string();
+    let Some(submitted_password) = form.password.filter(|value| !value.is_empty()) else {
+        record_login_failure_for(
+            &state,
+            &username_hint,
+            failure_context(session_id_from_headers(&headers)),
+        )
+        .await;
+        let mut response = login_failure_response();
+        append_clear_remember_me(&mut response);
+        return response;
+    };
+    let Some(session_id) = session_id_from_headers(&headers) else {
+        return ex_900005_response();
+    };
+    let store = RedisSessionStore::new(state.redis.clone());
+    let secret = match brainid_auth::ports::SessionAttributes::get(
+        &store,
+        &session_id,
+        "BRAINID_LOGIN_SECRET",
+    )
+    .await
+    {
+        Ok(Some(Value::String(secret))) => secret,
+        _ => return ex_900005_response(),
+    };
+    let Some(password) = decrypt_submitted_password(&submitted_password, &secret) else {
+        return ex_900005_response();
+    };
+    let Some(username) = form
+        .username
+        .as_deref()
+        .map(str::trim)
+        .filter(|value| !value.is_empty())
+    else {
+        record_login_failure_for(
+            &state,
+            &username_hint,
+            failure_context(Some(session_id.clone())),
+        )
+        .await;
+        let mut response = login_failure_response();
+        append_clear_remember_me(&mut response);
+        return response;
+    };
+    let service = PasswordLoginService::new(
+        Arc::new(PgUserRepository::new(state.pool.clone())),
+        Arc::new(Argon2PasswordEncoder),
+    );
+    let details = match service.authenticate(username, &password).await {
+        Ok(details) => details,
+        Err(_) => {
+            let _ = brainid_auth::ports::SessionAttributes::remove(
+                &store,
+                &session_id,
+                "BRAINID_LOGIN_SECRET",
+            )
+            .await;
+            record_login_failure_for(&state, username, failure_context(Some(session_id.clone())))
+                .await;
+            let mut response = login_failure_response();
+            append_clear_remember_me(&mut response);
+            return response;
+        }
+    };
+    let remember_me = remember_me_requested(form.remember_me.as_deref());
+    let _ = &store;
+    complete_login(
+        &state,
+        LoginCompletionRequest {
+            session_id,
+            details,
+            provider_type: "username_password".to_string(),
+            remember_me,
+            is_html: is_html_request(&headers),
+            bind_redirect: false,
+            bind_after_auth: false,
+            client_ip: client_ip_value,
+            user_agent,
+        },
+    )
+    .await
+}
+
+async fn mfa_get_challenge(State(state): State<AppState>, headers: HeaderMap) -> Response {
+    let Some(session_id) = session_id_from_headers(&headers) else {
+        return web::json_response(&ApiRestResult::<MfaChallengeResult>::ok_empty());
+    };
+    match build_mfa_service(&state)
+        .get_challenge(&session_id, Utc::now())
+        .await
+    {
+        Ok(Some(result)) => web::json_response(&ApiRestResult::ok(result)),
+        Ok(None) => web::json_response(&ApiRestResult::<MfaChallengeResult>::ok_empty()),
+        Err(exception) => exception_response(&exception),
+    }
+}
+
+async fn mfa_send_code(
+    State(state): State<AppState>,
+    headers: HeaderMap,
+    Query(query): Query<MfaMethodQuery>,
+) -> Response {
+    let Some(session_id) = session_id_from_headers(&headers) else {
+        return exception_response(&unauthorized("error.auth.mfa.challenge_expired"));
+    };
+    let method = match parse_mfa_method(query.method.as_deref()) {
+        Ok(method) => method,
+        Err(exception) => return exception_response(&exception),
+    };
+    match build_mfa_service(&state)
+        .send_code(&session_id, method, Utc::now())
+        .await
+    {
+        Ok(()) => web::json_response(&ApiRestResult::ok(true)),
+        Err(exception) => exception_response(&exception),
+    }
+}
+
+async fn mfa_setup_totp(State(state): State<AppState>, headers: HeaderMap) -> Response {
+    let Some(session_id) = session_id_from_headers(&headers) else {
+        return exception_response(&unauthorized("error.auth.mfa.challenge_expired"));
+    };
+    match build_mfa_service(&state)
+        .setup_totp(&session_id, Utc::now())
+        .await
+    {
+        Ok(result) => web::json_response(&ApiRestResult::ok(result)),
+        Err(exception) => exception_response(&exception),
+    }
+}
+
+async fn mfa_verify(
+    State(state): State<AppState>,
+    headers: HeaderMap,
+    client_ip: Option<Extension<LoginClientIp>>,
+    Query(query): Query<MfaVerifyQuery>,
+) -> Response {
+    let Some(session_id) = session_id_from_headers(&headers) else {
+        return exception_response(&unauthorized("error.auth.mfa.challenge_expired"));
+    };
+    let method = match parse_mfa_method(query.method.as_deref()) {
+        Ok(method) => method,
+        Err(exception) => return exception_response(&exception),
+    };
+    match build_mfa_service(&state)
+        .verify(&session_id, method, query.code.as_deref(), Utc::now())
+        .await
+    {
+        Ok(completion) => {
+            let store = RedisSessionStore::new(state.redis.clone());
+            let session_id = match store.rotate_session_id(&session_id).await {
+                Ok(session_id) => session_id,
+                Err(exception) => return exception_response(&exception),
+            };
+            if let Err(exception) =
+                store_session_authentication(&state, &session_id, &completion).await
+            {
+                return exception_response(&exception);
+            }
+            let users = PgUserRepository::new(state.pool.clone());
+            let user = users
+                .find_by_id(&completion.authentication.user_id)
+                .await
+                .ok()
+                .flatten();
+            enforce_session_maximum(&state, &session_id, &completion.authentication.username).await;
+            let client_ip = client_ip.map(|Extension(LoginClientIp(ip))| ip);
+            let geo = login_geo_location(&state, client_ip.as_deref()).await;
+            let user_type = user
+                .as_ref()
+                .and_then(|user| user.user_type.clone())
+                .unwrap_or_else(UserType::user);
+            brainid_auth::audit::publish_login_success(
+                state.audit.event_publish(),
+                &completion.authentication.user_id,
+                &completion.authentication.username,
+                user_type,
+                completion.authentication.primary_factor_type.as_deref(),
+                &session_id,
+                brainid_auth::audit::user_agent_header(&headers).as_deref(),
+                geo.as_ref(),
+            );
+            let mut response = web::json_response(&ApiRestResult::<MfaTotpSetupResult>::ok_empty());
+            response
+                .extensions_mut()
+                .insert(SessionCookie(session_id.clone()));
+            append_last_login_identity_cookie(&mut response, &completion.authentication.username);
+            if let Some(user) = user {
+                let _ = users
+                    .update_auth_succeed_info(
+                        &completion.authentication.user_id,
+                        None,
+                        Some(Local::now().naive_local()),
+                    )
+                    .await;
+                append_remember_me_if_requested(
+                    &state,
+                    &mut response,
+                    completion.remember_me,
+                    user.username
+                        .as_deref()
+                        .unwrap_or(&completion.authentication.username),
+                    user.password.as_deref(),
+                )
+                .await;
+            }
+            response
+        }
+        Err(exception) => exception_response(&exception),
+    }
+}
+
+fn build_password_reset_service(state: &AppState) -> PasswordResetService {
+    PasswordResetService::new(
+        Arc::new(PgUserRepository::new(state.pool.clone())),
+        state.otp.clone(),
+        Arc::new(RedisSessionStore::new(state.redis.clone())),
+        Arc::new(Argon2PasswordEncoder),
+        Arc::new(PgPasswordPolicy::new(state.pool.clone())),
+        Arc::new(PgSessionRevocation::new(
+            state.redis.clone(),
+            state.oidc.back_channel_logout.clone(),
+            state
+                .rabbitmq
+                .as_ref()
+                .map(|factory| factory.session_revoked_notifier()),
+        )),
+    )
+}
+
+async fn password_reset_code(
+    State(state): State<AppState>,
+    Query(query): Query<ForgetPasswordCodeQuery>,
+) -> Response {
+    let Some(recipient) = query.recipient.filter(|value| !value.is_empty()) else {
+        return exception_response(&bad_request("validation.uc.recipient.required"));
+    };
+    match build_password_reset_service(&state)
+        .forget_password_code(&recipient)
+        .await
+    {
+        Ok(result) => web::json_response(&ApiRestResult::ok(result)),
+        Err(exception) => exception_response(&exception),
+    }
+}
+
+async fn password_prepare_forget(
+    State(state): State<AppState>,
+    headers: HeaderMap,
+    Json(request): Json<PrepareForgetPasswordRequest>,
+) -> Response {
+    if let Err(exception) = request.validate() {
+        return exception_response(&exception);
+    }
+    let (session_id, created) = resolve_or_create_session(&headers);
+    let response = match build_password_reset_service(&state)
+        .prepare_forget_password(&request.recipient, &request.code, &session_id)
+        .await
+    {
+        Ok(result) => web::json_response(&ApiRestResult::ok(result)),
+        Err(exception) => exception_response(&exception),
+    };
+    attach_session_cookie(response, &session_id, created)
+}
+
+async fn password_forget(
+    State(state): State<AppState>,
+    headers: HeaderMap,
+    Json(request): Json<ForgetPasswordRequest>,
+) -> Response {
+    if let Err(exception) = request.validate() {
+        return exception_response(&exception);
+    }
+    let (session_id, created) = resolve_or_create_session(&headers);
+    let response = match build_password_reset_service(&state)
+        .forget_password(&request.new_password, &session_id)
+        .await
+    {
+        Ok(result) => web::json_response(&ApiRestResult::ok(result)),
+        Err(exception) => exception_response(&exception),
+    };
+    attach_session_cookie(response, &session_id, created)
+}
+
+async fn password_reset(
+    State(state): State<AppState>,
+    headers: HeaderMap,
+    Json(request): Json<ResetPasswordRequest>,
+) -> Response {
+    if let Err(exception) = request.validate() {
+        return exception_response(&exception);
+    }
+    let Some(session_id) = session_id_from_headers(&headers) else {
+        return web::unauthorized_response();
+    };
+    let store = RedisSessionStore::new(state.redis.clone());
+    let authentication = match brainid_auth::ports::SessionAttributes::get(
+        &store,
+        &session_id,
+        SESSION_AUTHENTICATION_ATTRIBUTE,
+    )
+    .await
+    {
+        Ok(Some(value)) => value,
+        _ => return web::unauthorized_response(),
+    };
+    let Some(user_id) = authentication
+        .get("userId")
+        .and_then(Value::as_str)
+        .map(str::to_string)
+    else {
+        return web::unauthorized_response();
+    };
+    match build_password_reset_service(&state)
+        .reset_password(
+            &request.old_password,
+            &request.new_password,
+            &user_id,
+            Some(&session_id),
+        )
+        .await
+    {
+        Ok(true) => {
+            let mut updated = authentication;
+            if let Some(object) = updated.as_object_mut() {
+                object.insert("needChangePassword".into(), Value::Bool(false));
+            }
+            let _ = brainid_auth::ports::SessionAttributes::set(
+                &store,
+                &session_id,
+                SESSION_AUTHENTICATION_ATTRIBUTE,
+                updated,
+            )
+            .await;
+            web::json_response(&ApiRestResult::ok(true))
+        }
+        Ok(false) => web::json_response(&ApiRestResult::ok(false)),
+        Err(exception) => exception_response(&exception),
+    }
+}
+
+fn actuator_json(body: serde_json::Value) -> Response {
+    let bytes = serde_json::to_vec(&body).unwrap_or_default();
+    let mut response = Response::new(axum::body::Body::from(bytes));
+    response.headers_mut().insert(
+        axum::http::header::CONTENT_TYPE,
+        axum::http::HeaderValue::from_static("application/vnd.spring-boot.actuator.v3+json"),
+    );
+    response
+}
+
+async fn health() -> Response {
+    actuator_json(serde_json::json!({ "groups": ["liveness", "readiness"], "status": "UP" }))
+}
+
+async fn readiness() -> Response {
+    actuator_json(serde_json::json!({ "status": "UP" }))
+}
+
+async fn api_fallback(request: Request) -> Response {
+    if request.uri().path().starts_with("/apis/") {
+        return web::unauthorized_response();
+    }
+    let mut response = web::json_response(&serde_json::json!({ "status": 404 }));
+    *response.status_mut() = StatusCode::NOT_FOUND;
+    response
+}
+
+fn client_ip_for_request(state: &AppState, request: &Request) -> String {
+    let remote = request
+        .extensions()
+        .get::<ConnectInfo<SocketAddr>>()
+        .map(|info| info.0.ip().to_string())
+        .unwrap_or_else(|| "unknown".to_string());
+    let forwarded: Vec<String> = request
+        .headers()
+        .get_all("x-forwarded-for")
+        .iter()
+        .filter_map(|value| value.to_str().ok())
+        .map(str::to_string)
+        .collect();
+    let references: Vec<&str> = forwarded.iter().map(String::as_str).collect();
+    state.client_ip.resolve(&remote, &references)
+}
+
+async fn attach_client_ip(
+    State(state): State<AppState>,
+    mut request: Request,
+    next: Next,
+) -> Response {
+    let ip = client_ip_for_request(&state, &request);
+    request.extensions_mut().insert(LoginClientIp(ip));
+    next.run(request).await
+}
+
+fn inject_session_cookie_header(request: &mut Request, session_id: &str) {
+    let cookie = format!(
+        "{}={}",
+        web::SESSION_COOKIE_NAME,
+        web::session_cookie_value(session_id)
+    );
+    let value = match request
+        .headers()
+        .get(header::COOKIE)
+        .and_then(|value| value.to_str().ok())
+        .filter(|value| !value.is_empty())
+    {
+        Some(existing) => format!("{existing}; {cookie}"),
+        None => cookie,
+    };
+    if let Ok(value) = HeaderValue::from_str(&value) {
+        request.headers_mut().insert(header::COOKIE, value);
+    }
+}
+
+async fn remember_me_middleware(
+    State(state): State<AppState>,
+    mut request: Request,
+    next: Next,
+) -> Response {
+    let path = request.uri().path().to_string();
+    let auth_path_prefixes = [
+        format!("{API_PATH}/login"),
+        format!("{API_PATH}/logout"),
+        format!("{API_PATH}/account"),
+        format!("{API_PATH}/authn/"),
+        format!("{API_PATH}/authorize/"),
+    ];
+    let eligible = path.starts_with(API_PATH)
+        && !auth_path_prefixes
+            .iter()
+            .any(|prefix| path.starts_with(prefix));
+    if !eligible {
+        return next.run(request).await;
+    }
+    let headers = request.headers().clone();
+    if let Some(session_id) = session_id_from_headers(&headers) {
+        let store = RedisSessionStore::new(state.redis.clone());
+        let authenticated = matches!(
+            brainid_auth::ports::SessionAttributes::get(
+                &store,
+                &session_id,
+                SESSION_AUTHENTICATION_ATTRIBUTE,
+            )
+            .await,
+            Ok(Some(value))
+                if value.get("authenticated").and_then(Value::as_bool) == Some(true)
+        );
+        if authenticated {
+            return next.run(request).await;
+        }
+    }
+    match resolve_remember_me(&state, &headers).await {
+        RememberMeOutcome::Absent => next.run(request).await,
+        RememberMeOutcome::Invalid { username } => {
+            if let Some(username) = username {
+                record_login_failure_for(
+                    &state,
+                    &username,
+                    LoginFailureContext {
+                        session_id: session_id_from_headers(&headers),
+                        client_ip: Some(client_ip_for_request(&state, &request)),
+                        user_agent: brainid_auth::audit::user_agent_header(&headers),
+                    },
+                )
+                .await;
+            }
+            let mut response = next.run(request).await;
+            append_clear_remember_me(&mut response);
+            response
+        }
+        RememberMeOutcome::Valid { user, username } => {
+            let existing = session_id_from_headers(&headers);
+            let created = existing.is_none();
+            let session_id = existing.unwrap_or_else(|| uuid::Uuid::new_v4().to_string());
+            let user_id = user.base.id.clone().unwrap_or_default();
+            let need_change_password = user.need_change_password.unwrap_or(false);
+            let user_type = user.user_type.clone().unwrap_or_else(UserType::user);
+            let authorities =
+                brainid_auth::login_flow::factor_authorities_for_provider(Some("remember_me"));
+            if set_session_authentication(
+                &state,
+                &session_id,
+                &user_id,
+                &username,
+                &user_type,
+                need_change_password,
+                Some("remember_me"),
+                true,
+                &authorities,
+            )
+            .await
+            .is_err()
+            {
+                return next.run(request).await;
+            }
+            enforce_session_maximum(&state, &session_id, &username).await;
+            if created {
+                inject_session_cookie_header(&mut request, &session_id);
+            }
+            let mut response = next.run(request).await;
+            if created {
+                response.extensions_mut().insert(SessionCookie(session_id));
+            }
+            response
+        }
+    }
+}
+
+async fn rate_limit_middleware(
+    State(state): State<AppState>,
+    request: Request,
+    next: Next,
+) -> Response {
+    let method = request.method().as_str().to_string();
+    let path = request.uri().path().to_string();
+    let grant_type = if path.ends_with("/oauth2/token") {
+        request.uri().query().and_then(|query| {
+            url::form_urlencoded::parse(query.as_bytes())
+                .find(|(key, _)| key == "grant_type")
+                .map(|(_, value)| value.into_owned())
+        })
+    } else {
+        None
+    };
+    let Some(bucket) = classify_rate_limit(&method, &path, grant_type.as_deref()) else {
+        return next.run(request).await;
+    };
+    let ip = client_ip_for_request(&state, &request);
+    let key = counter_key(CACHE_PREFIX, bucket, &ip);
+    let mut redis = state.redis.clone();
+    let script = redis::Script::new(
+        "local count = redis.call('INCR', KEYS[1]) if count == 1 then redis.call('EXPIRE', KEYS[1], ARGV[1]) end return count",
+    );
+    let count: Result<i64, redis::RedisError> =
+        script.key(&key).arg(60u64).invoke_async(&mut redis).await;
+    match count {
+        Ok(count) if !state.rate_limits.allows(bucket, count) => {
+            tracing::info!(
+                "{}",
+                Messages::get(
+                    "log.auth.rate_limit.exceeded",
+                    &[bucket.name().to_ascii_uppercase(), ip]
+                )
+            );
+            let mut response = web::json_response(
+                &ApiRestResult::<()>::err()
+                    .message(Messages::get0("error.auth.rate_limit.exceeded")),
+            );
+            *response.status_mut() = StatusCode::TOO_MANY_REQUESTS;
+            response
+        }
+        Ok(_) => next.run(request).await,
+        Err(error) => {
+            tracing::error!(%error, "rate limit counter unavailable");
+            next.run(request).await
+        }
+    }
+}
+
+fn trusted_proxy_cidrs() -> Vec<String> {
+    let raw = std::env::var("BRAINID_SERVER_TRUSTEDPROXYCIDRS")
+        .or_else(|_| std::env::var("brainid.server.trusted-proxy-cidrs"))
+        .unwrap_or_default();
+    raw.split(',')
+        .map(str::trim)
+        .filter(|value| !value.is_empty())
+        .map(str::to_string)
+        .collect()
+}
+
+async fn build_state() -> AppState {
+    let ds = DataSourceConfig::from_env();
+    let pool = PgPoolOptions::new().max_connections(5).connect_lazy_with(
+        ds.url
+            .parse::<sqlx::postgres::PgConnectOptions>()
+            .expect("valid datasource url")
+            .username(&ds.username)
+            .password(&ds.password),
+    );
+    let redis_url = config::redis_url();
+    let client = redis::Client::open(redis_url.clone()).expect("valid redis url");
+    let redis = redis::aio::ConnectionManager::new(client)
+        .await
+        .expect("redis connection manager");
+    let otp_settings = load_all_settings_map(&pool).await.unwrap_or_else(|error| {
+        tracing::warn!(%error, "loading otp settings failed");
+        HashMap::new()
+    });
+    let rabbitmq =
+        brainid_core::message::rabbitmq::RabbitMqPublisherFactory::from_env_if_configured()
+            .expect("valid rabbitmq configuration");
+    let otp_port = Arc::new(
+        CoreOtpPort::new_with_rabbitmq(&redis_url, otp_settings, rabbitmq.clone())
+            .expect("redis otp client"),
+    );
+    let otp_settings_store = otp_port.settings_store();
+    let otp: Arc<dyn OtpPort> = otp_port;
+    let session_revoked = rabbitmq
+        .as_ref()
+        .map(|factory| factory.session_revoked_notifier());
+    if let Some(factory) = rabbitmq.as_ref() {
+        let registry = Arc::new(brainid_rabbitmq::listener::ConfigRefreshRegistry::new());
+        let refresh_pool = pool.clone();
+        let refresh_settings = otp_settings_store;
+        let reload: brainid_rabbitmq::listener::ConfigRefreshCallback = Arc::new(move || {
+            let pool = refresh_pool.clone();
+            let settings = refresh_settings.clone();
+            tokio::runtime::Handle::current().spawn(async move {
+                match load_all_settings_map(&pool).await {
+                    Ok(values) => settings.replace(values),
+                    Err(error) => tracing::error!(
+                        error = %error,
+                        "{}",
+                        Messages::get0("log.rabbitmq.config_refresh_failed")
+                    ),
+                }
+            });
+            Ok(())
+        });
+        registry.register_for_names(
+            [
+                brainid_communal::constant::config_bean_name_constants::DEFAULT_SECURITY_FILTER_CHAIN,
+                brainid_communal::constant::config_bean_name_constants::IDP_SECURITY_FILTER_CHAIN,
+                brainid_communal::constant::config_bean_name_constants::OIDC_PROTOCOL_SECURITY_FILTER_CHAIN,
+                brainid_communal::constant::config_bean_name_constants::FORM_PROTOCOL_SECURITY_FILTER_CHAIN,
+                brainid_communal::constant::config_bean_name_constants::JWT_PROTOCOL_SECURITY_FILTER_CHAIN,
+                brainid_communal::constant::config_bean_name_constants::CAS_PROTOCOL_SECURITY_FILTER_CHAIN,
+                brainid_communal::constant::config_bean_name_constants::SAML_PROTOCOL_SECURITY_FILTER_CHAIN,
+                brainid_communal::constant::config_bean_name_constants::DEFAULT_PASSWORD_POLICY_MANAGER,
+                brainid_communal::constant::config_bean_name_constants::GEO_LOCATION,
+                brainid_communal::constant::config_bean_name_constants::SMS_PROVIDER_SEND,
+                brainid_communal::constant::config_bean_name_constants::MAIL_PROVIDER_SEND,
+                brainid_core::setting::storage_provider_setting_constants::STORAGE_BEAN_NAME,
+            ],
+            reload,
+        );
+        let handler = Arc::new(
+            brainid_core::message::rabbitmq::RabbitMqConsumerHandler::new()
+                .with_config_refresh(registry)
+                .with_mail_delivery(Arc::new(
+                    brainid_core::message::mail::DatabaseMailDelivery::new(pool.clone()),
+                ))
+                .with_sms_delivery(Arc::new(
+                    brainid_core::message::sms::DatabaseSmsDelivery::new(pool.clone()),
+                )),
+        );
+        factory
+            .spawn_consumers(handler)
+            .expect("rabbitmq consumers");
+    }
+    let client_ip = ClientIpResolver::new(trusted_proxy_cidrs())
+        .unwrap_or_else(|_| ClientIpResolver::without_configured_proxies());
+    let server = ServerProperties::from_env();
+    let auth_base = resolve_auth_public_base_url(&server);
+    let internal_clients = match InternalClientRegistrations::new(
+        &InternalClientsConfig::from_env(),
+        &Argon2PasswordEncoder,
+    ) {
+        Ok(registrations) => registrations.into_clients(),
+        Err(error) => {
+            tracing::warn!(%error, "internal oidc client registrations unavailable");
+            Vec::new()
+        }
+    };
+    let clients: Arc<dyn RegisteredClientRepository> = Arc::new(
+        BuiltInRegisteredClientRepository::built_in_only(internal_clients),
+    );
+    let blocking_store: Arc<dyn KeyValueStore> =
+        Arc::new(RedisKeyValueStore::new(redis_url.clone()));
+    let prefixed_store: Arc<dyn KeyValueStore> = Arc::new(PrefixedKeyValueStore::new(
+        blocking_store,
+        format!("{DEFAULT_CACHE_PREFIX}:"),
+    ));
+    let base_authorizations: Arc<dyn AuthorizationService> = Arc::new(
+        RedisAuthorizationService::new(prefixed_store.clone(), clients.clone())
+            .with_prefix("protocol:oidc:internal:"),
+    );
+    let authorizations: Arc<dyn AuthorizationService> = Arc::new(IndexedAuthorizationService::new(
+        base_authorizations.clone(),
+        redis_url.clone(),
+        DEFAULT_CACHE_PREFIX,
+    ));
+    let consents: Arc<dyn AuthorizationConsentService> = Arc::new(
+        RedisAuthorizationConsentService::new(prefixed_store.clone()),
+    );
+    let jwk_source = Arc::new(InternalJwkSource::new(
+        Arc::new(RedisKvStore::new(redis.clone())),
+        DEFAULT_CACHE_PREFIX,
+    ));
+    let session_index = Arc::new(SessionAuthorizationIndex::new(
+        Arc::new(RedisSessionIndex::new(redis.clone())),
+        DEFAULT_CACHE_PREFIX,
+    ));
+    let back_channel = Arc::new(BackChannelLogoutSender::new(
+        auth_base.clone(),
+        Arc::new(RedisLogoutAuthorizationStore::new(
+            base_authorizations,
+            clients.clone(),
+        )),
+        session_index,
+        jwk_source.clone(),
+        Arc::new(ReqwestLogoutClient::default()),
+    ));
+    let exchange_lock: Arc<dyn ExchangeLock> = Arc::new(
+        RedisExchangeLock::new(redis_url.clone()).with_prefix(format!("{DEFAULT_CACHE_PREFIX}:")),
+    );
+    let session_registry: Arc<dyn SessionRegistry> =
+        Arc::new(RedisOidcSessionRegistry::new(redis_url.clone()));
+    let sessions: Arc<dyn OidcSessions> = Arc::new(RedisOidcSessions::new(redis.clone()));
+    let users: Arc<dyn OidcUserLookup> = Arc::new(PgOidcUserLookup::new(pool.clone()));
+    let password_authenticator: Arc<dyn OidcPasswordAuthenticator> =
+        Arc::new(PasswordGrantAuthenticator::new(
+            Arc::new(PgUserRepository::new(pool.clone())),
+            Arc::new(Argon2PasswordEncoder),
+        ));
+    let device_authorizations: Arc<dyn brainid_auth::oidc_device::DeviceAuthorizationStore> =
+        Arc::new(RedisDeviceAuthorizationStore::new(prefixed_store.clone()));
+    let auth_login_url = format!("{}/login", auth_base.trim_end_matches('/'));
+    let authorization_endpoint = format!("{}/oauth2/authorize", auth_base.trim_end_matches('/'));
+    let device_verification_uri = format!(
+        "{}/oauth2/device_verification",
+        auth_base.trim_end_matches('/')
+    );
+    let app_oidc: AppOidcState = Arc::new(AppOidcShared {
+        public_base_url: auth_base.clone(),
+        auth_login_url: auth_login_url.clone(),
+        configs: Arc::new(PgAppOidcConfigStore::new(pool.clone())),
+        clients: clients.clone(),
+        value_store: prefixed_store.clone(),
+        consents: consents.clone(),
+        sessions: sessions.clone(),
+        users: users.clone(),
+        session_registry: session_registry.clone(),
+        exchange_lock: exchange_lock.clone(),
+        password_authenticator: Some(password_authenticator.clone()),
+        device_authorizations: Some(device_authorizations.clone()),
+        back_channel_logout: Some(back_channel.clone()),
+        session_revoked: session_revoked.clone(),
+    });
+    let oidc = OidcState {
+        auth_login_url,
+        issuer: auth_base,
+        jwk_source,
+        clients,
+        authorizations,
+        consents,
+        exchange_lock,
+        session_registry,
+        sessions,
+        users,
+        back_channel_logout: Some(back_channel),
+        session_revoked,
+        authorization_endpoint,
+        password_authenticator: Some(password_authenticator),
+        device_authorizations: Some(device_authorizations),
+        device_verification_uri,
+        app_scoped: false,
+        id_token_time_to_live: None,
+        app_config: None,
+    };
+    AppState {
+        audit: AuditRuntime::from_env(pool.clone()),
+        pool,
+        redis,
+        server,
+        otp,
+        rate_limits: RateLimitSettings::from_env(),
+        client_ip,
+        oidc,
+        app_oidc,
+        remember_me_key: remember_me_key_from_env(),
+        rabbitmq,
+    }
+}
+
+async fn csrf_middleware(request: Request, next: Next) -> Response {
+    brainid_core::csrf::enforce(
+        request,
+        next,
+        brainid_auth::csrf_policy::ignored,
+        brainid_core::csrf::CsrfFailureMode::Forbidden,
+    )
+    .await
+}
+
+#[tokio::main]
+async fn main() {
+    tracing_subscriber::fmt()
+        .with_env_filter(
+            tracing_subscriber::EnvFilter::try_from_default_env().unwrap_or_else(|_| "info".into()),
+        )
+        .init();
+    brainid_core::web::init(web::WebOptions::for_app("auth"));
+    let state = build_state().await;
+    let _scheduled_tasks = brainid_auth::scheduled_tasks::spawn_core_maintenance_tasks(
+        state.pool.clone(),
+        state.redis.clone(),
+        state.rabbitmq.clone(),
+    );
+    let login_users: Arc<dyn SsoUserLookup> = Arc::new(PgUserRepository::new(state.pool.clone()));
+    let completer: Arc<dyn LoginCompleter> = Arc::new(AuthLoginCompleter {
+        state: state.clone(),
+    });
+    let otp_login_state = OtpLoginState {
+        keyword_users: login_users.clone(),
+        recipients: Arc::new(PgUserRepository::new(state.pool.clone()))
+            as Arc<dyn OtpRecipientLookup>,
+        otp: state.otp.clone(),
+        completer: completer.clone(),
+    };
+    let idp_login_state = IdpLoginState {
+        providers: Arc::new(PgIdentityProviderConfigSource::new(state.pool.clone())),
+        store: Arc::new(PgIdentityProviderStore::new(state.pool.clone())),
+        keyword_users: login_users,
+        sessions: Arc::new(RedisSessionStore::new(state.redis.clone())),
+        oauth: Arc::new(ReqwestIdpOAuthClient::new()),
+        completer,
+        password_encoder: Arc::new(Argon2PasswordEncoder),
+        auth_public_base_url: state.oidc.issuer.clone(),
+        failure_recorder: Some(Arc::new(PgLoginFailureRecorder::new(
+            state.pool.clone(),
+            state.redis.clone(),
+            state.audit.clone(),
+        ))),
+    };
+    let otp_router: Router<AppState> = Router::new()
+        .route(
+            &brainid_auth::otp_login::login_mail_send_path(),
+            post(send_mail_handler),
+        )
+        .route(
+            &brainid_auth::otp_login::login_sms_send_path(),
+            post(send_sms_handler),
+        )
+        .route(
+            &brainid_auth::otp_login::login_mail_otp_path(),
+            post(mail_otp_login_handler),
+        )
+        .route(
+            &brainid_auth::otp_login::login_sms_otp_path(),
+            post(sms_otp_login_handler),
+        )
+        .with_state(otp_login_state);
+    let idp_router: Router<AppState> = Router::new()
+        .route(
+            &format!("{API_PATH}/login/{{provider_type}}/{{provider_code}}"),
+            get(callback_handler),
+        )
+        .route(
+            &format!("{API_PATH}/authn/{{provider_type}}/{{provider_code}}"),
+            get(redirect_handler),
+        )
+        .route(
+            &format!("{API_PATH}/login/idp_bind_user"),
+            post(bind_handler),
+        )
+        .with_state(idp_login_state);
+    let app_oidc_router: Router<AppState> =
+        brainid_auth::oidc_app::routes().with_state(state.app_oidc.clone());
+    let app = Router::new()
+        .route("/apis/brainid.tolim.cn/v1/login/config", get(login_config))
+        .route("/apis/brainid.tolim.cn/v1/login", post(password_login))
+        .route("/apis/brainid.tolim.cn/v1/logout", post(logout))
+        .route(
+            "/apis/brainid.tolim.cn/v1/login/continue",
+            get(login_continue),
+        )
+        .route(
+            "/apis/brainid.tolim.cn/v1/login/mfa/challenge",
+            get(mfa_get_challenge),
+        )
+        .route(
+            "/apis/brainid.tolim.cn/v1/login/mfa/send",
+            post(mfa_send_code),
+        )
+        .route(
+            "/apis/brainid.tolim.cn/v1/login/mfa/otp/setup",
+            post(mfa_setup_totp),
+        )
+        .route(
+            "/apis/brainid.tolim.cn/v1/login/mfa/verify",
+            post(mfa_verify),
+        )
+        .route(
+            "/apis/brainid.tolim.cn/v1/account/forget_password_code",
+            get(password_reset_code),
+        )
+        .route(
+            "/apis/brainid.tolim.cn/v1/account/prepare_forget_password",
+            post(password_prepare_forget),
+        )
+        .route(
+            "/apis/brainid.tolim.cn/v1/account/forget_password",
+            put(password_forget),
+        )
+        .route(
+            "/apis/brainid.tolim.cn/v1/account/reset_password",
+            put(password_reset),
+        )
+        .route(
+            "/apis/brainid.tolim.cn/v1/public_secret",
+            get(public_secret),
+        )
+        .route(
+            "/apis/brainid.tolim.cn/v1/session/current_status",
+            get(current_status),
+        )
+        .route(
+            "/.well-known/openid-configuration",
+            get(openid_configuration),
+        )
+        .route("/oauth2/jwks", get(jwks))
+        .route(
+            "/oauth2/authorize",
+            get(oidc_http::authorize).post(oidc_http::authorize),
+        )
+        .route("/oauth2/token", post(oidc_http::token))
+        .route(
+            "/oauth2/device_authorization",
+            post(brainid_auth::oidc_device::device_authorization),
+        )
+        .route(
+            "/oauth2/device_verification",
+            get(brainid_auth::oidc_device::device_verification)
+                .post(brainid_auth::oidc_device::device_verification),
+        )
+        .route("/oauth2/introspect", post(oidc_http::introspect))
+        .route("/oauth2/revoke", post(oidc_http::revoke))
+        .route(
+            "/userinfo",
+            get(oidc_http::userinfo).post(oidc_http::userinfo),
+        )
+        .route(
+            "/oauth2/userinfo",
+            get(oidc_http::userinfo).post(oidc_http::userinfo),
+        )
+        .route(
+            "/connect/logout",
+            get(oidc_http::logout).post(oidc_http::logout),
+        )
+        .route("/actuator/health", get(health))
+        .route("/actuator/health/readiness", get(readiness))
+        .route("/actuator/health/liveness", get(readiness))
+        .merge(otp_router)
+        .merge(idp_router)
+        .merge(app_oidc_router)
+        .merge(brainid_auth::storage_file::router())
+        .fallback(api_fallback)
+        .layer(middleware::from_fn_with_state(
+            state.clone(),
+            attach_client_ip,
+        ))
+        .layer(middleware::from_fn_with_state(
+            state.clone(),
+            remember_me_middleware,
+        ))
+        .layer(middleware::from_fn_with_state(
+            state.clone(),
+            expired_session_middleware,
+        ))
+        .layer(middleware::from_fn_with_state(
+            state.clone(),
+            rate_limit_middleware,
+        ))
+        .layer(middleware::from_fn(csrf_middleware))
+        .layer(middleware::from_fn(web::context_middleware))
+        .with_state(state);
+    let port = config::listen_port(1990);
+    let address = SocketAddr::from(([0, 0, 0, 0], port));
+    let listener = tokio::net::TcpListener::bind(address)
+        .await
+        .expect("bind auth listener");
+    tracing::info!(port, "brainid-auth listening");
+    axum::serve(
+        listener,
+        app.into_make_service_with_connect_info::<SocketAddr>(),
+    )
+    .await
+    .expect("serve brainid-auth");
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn session_resolution_reuses_an_existing_session_cookie() {
+        let id = "0e4e4a7a-66e1-4aab-8b4d-05a2c7a8e1b4";
+        let mut headers = HeaderMap::new();
+        headers.insert(
+            axum::http::header::COOKIE,
+            HeaderValue::from_str(&format!(
+                "{}={}",
+                web::SESSION_COOKIE_NAME,
+                web::session_cookie_value(id)
+            ))
+            .unwrap(),
+        );
+        assert_eq!(resolve_or_create_session(&headers), (id.to_string(), false));
+    }
+
+    #[test]
+    fn session_resolution_creates_a_session_without_a_cookie() {
+        let (id, created) = resolve_or_create_session(&HeaderMap::new());
+        assert!(created);
+        assert!(uuid::Uuid::parse_str(&id).is_ok());
+    }
+
+    #[test]
+    fn logout_session_cookie_uses_shared_envelope_markers() {
+        let mut response = Response::new(axum::body::Body::empty());
+        apply_logout_session_cookie(&mut response, Some("session-1"), true);
+        let replacement = response
+            .extensions()
+            .get::<SessionCookie>()
+            .map(|cookie| cookie.0.clone())
+            .unwrap();
+        assert!(uuid::Uuid::parse_str(&replacement).is_ok());
+        assert_ne!(replacement, "session-1");
+
+        let mut response = Response::new(axum::body::Body::empty());
+        apply_logout_session_cookie(&mut response, Some("session-1"), false);
+        assert_eq!(
+            response
+                .extensions()
+                .get::<SessionCookie>()
+                .map(|cookie| cookie.0.as_str()),
+            Some("")
+        );
+
+        let mut response = Response::new(axum::body::Body::empty());
+        apply_logout_session_cookie(&mut response, None, false);
+        assert!(response.extensions().get::<SessionCookie>().is_none());
+    }
+
+    #[test]
+    fn geo_location_lookup_uses_ip2region_and_honours_none_provider_config() {
+        let location = geo_location_with_setting(Some("110.242.68.66"), None).unwrap();
+        assert_eq!(location.ip.as_deref(), Some("110.242.68.66"));
+        assert!(location.province_code.is_some());
+        let provider = location.provider.unwrap();
+        assert_eq!(provider.provider.as_deref(), Some("default"));
+        assert_eq!(provider.name.as_deref(), Some("ip2region"));
+        let none = geo_location_with_setting(
+            Some("110.242.68.66"),
+            Some("{\"provider\":{\"provider\":\"none\",\"name\":\"None\"}}"),
+        )
+        .unwrap();
+        assert_eq!(none.provider.unwrap().provider.as_deref(), Some("none"));
+        assert!(none.province_code.is_none());
+        assert!(geo_location_with_setting(None, None).is_none());
+    }
+}
+
+#[cfg(test)]
+mod session_expired_tests {
+    use super::*;
+
+    #[tokio::test]
+    async fn session_expired_response_uses_the_java_ex000203_envelope_and_401() {
+        let response = session_expired_response();
+        assert_eq!(response.status(), StatusCode::UNAUTHORIZED);
+        let bytes = axum::body::to_bytes(response.into_body(), usize::MAX)
+            .await
+            .unwrap();
+        let body: Value = serde_json::from_slice(&bytes).unwrap();
+        assert_eq!(body["status"], "EX000203");
+        assert_eq!(body["success"], false);
+        assert!(body.as_object().unwrap().contains_key("result"));
+        assert!(body["result"].is_null());
+        assert_eq!(body["message"], Messages::get0("error.status.ex000203"));
+    }
+}

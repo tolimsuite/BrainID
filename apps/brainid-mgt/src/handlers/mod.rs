@@ -1,0 +1,69 @@
+pub mod account;
+pub mod administrator;
+pub mod analysis;
+pub mod app;
+pub mod audit;
+pub mod authn;
+pub mod db;
+pub mod identity_source;
+pub mod organization;
+pub mod profile;
+pub mod session;
+pub mod setting;
+pub mod storage_file;
+
+use axum::Router;
+use axum::response::{IntoResponse, Response};
+use brainid_support::exception::BrainIdException;
+use brainid_support::i18n::Messages;
+
+use crate::services::wire::error_response;
+use crate::state::AppState;
+
+#[derive(Debug)]
+pub struct ApiError(pub BrainIdException);
+
+impl From<BrainIdException> for ApiError {
+    fn from(value: BrainIdException) -> Self {
+        Self(value)
+    }
+}
+
+impl From<brainid_core::error::CoreError> for ApiError {
+    fn from(error: brainid_core::error::CoreError) -> Self {
+        Self(error.into_brain_id_exception())
+    }
+}
+
+impl From<sqlx::Error> for ApiError {
+    fn from(error: sqlx::Error) -> Self {
+        tracing::error!(%error, "mgt database operation failed");
+        Self(BrainIdException::new(Messages::get0(
+            "error.mgt.common.operation_failed",
+        )))
+    }
+}
+
+impl IntoResponse for ApiError {
+    fn into_response(self) -> Response {
+        error_response(&self.0)
+    }
+}
+
+pub type ApiResult<T> = Result<T, ApiError>;
+
+pub fn router() -> Router<AppState> {
+    Router::new()
+        .merge(setting::router())
+        .merge(storage_file::router())
+        .merge(account::router())
+        .merge(administrator::router())
+        .merge(organization::router())
+        .merge(authn::router())
+        .merge(app::router())
+        .merge(audit::router())
+        .merge(analysis::router())
+        .merge(profile::router())
+        .merge(session::router())
+        .merge(identity_source::router())
+}

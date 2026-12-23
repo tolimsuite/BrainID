@@ -1,0 +1,663 @@
+use axum::extract::Request;
+use axum::extract::{Path, State};
+use axum::http::StatusCode;
+use axum::response::{IntoResponse, Response};
+use brainid_application_core::exception::{
+    app_cert_not_exist_exception, app_not_config_exception, app_not_exist_exception,
+};
+use brainid_application_jwt::JwtProtocolConfig;
+use brainid_audit::enums::EventStatus;
+use brainid_audit::event::types::EventType;
+use brainid_communal::constant::protocol_constants::APP_CODE_VARIABLE;
+use brainid_communal::constant::protocol_constants::jwt_endpoint_constants::JWT_SSO_PATH;
+use brainid_communal::enums::app::{JwtBindingType, JwtIdTokenSubjectType};
+use brainid_protocol_jwt::authentication::{
+    JwtLoginAuthenticationTokenProvider, JwtLoginOutcome, JwtLogoutAuthenticationConverter,
+    JwtLogoutAuthenticationProvider, JwtRequestAuthenticationTokenConverter,
+};
+use brainid_protocol_jwt::authorization::{
+    JwtAuthentication, JwtAuthorizationService, JwtLoginAccount, JwtStoreError,
+};
+use brainid_protocol_jwt::client::JwtRegisteredClient;
+use brainid_protocol_jwt::constant::JWT_PROTOCOL_CACHE_PREFIX;
+use brainid_protocol_jwt::endpoint::{failure_response, render_login_redirect_page};
+use brainid_protocol_jwt::error::JwtAuthenticationException;
+use brainid_protocol_jwt::principal::JwtPrincipal;
+use brainid_support::crypto::sha256_hex;
+use brainid_support::i18n::Messages;
+use redis::aio::ConnectionManager;
+use sqlx::{PgPool, Row};
+
+use crate::AppState;
+use crate::app_account::service::AppAccountStore;
+use crate::app_account::store::PostgresAppAccountStore;
+use crate::error::ApiError;
+use crate::protocol_support::{
+    ProtocolRequest, html_content_type, html_response, protocol_unauthorized_response,
+    response_with_content_type,
+};
+use crate::session::delete_session;
+
+fn parse_jwt_binding_type(raw: &str) -> Option<JwtBindingType> {
+    JwtBindingType::from_code(raw).or_else(|| match raw.to_ascii_uppercase().as_str() {
+        "REDIRECT" => Some(JwtBindingType::Redirect),
+        "POST" => Some(JwtBindingType::Post),
+        _ => None,
+    })
+}
+
+fn parse_jwt_subject_type(raw: &str) -> Option<JwtIdTokenSubjectType> {
+    JwtIdTokenSubjectType::from_code(raw).or_else(|| match raw.to_ascii_uppercase().as_str() {
+        "USER_ID" => Some(JwtIdTokenSubjectType::UserId),
+        "APP_USER" => Some(JwtIdTokenSubjectType::AppUser),
+        _ => None,
+    })
+}
+
+/// Java's Redis template prepends the configured cache key prefix (`brainid:`).
+const PROTOCOL_CACHE_KEY_PREFIX: &str = "brainid:";
+
+/// Hibernate stores `java.time.Duration` columns as nanoseconds; Java exposes
+/// `Duration.toSeconds()` as a string in `JwtProtocolConfig.idTokenTimeToLive`.
+fn jwt_duration_seconds_from_db(value: Option<i64>) -> Option<String> {
+    value.map(|nanos| (nanos / 1_000_000_000).to_string())
+}
+
+/// Java's RedisTemplate prefixes the Redis key but its value serializer writes the
+/// correlation set members without the cache prefix.
+fn member_without_cache_prefix(key: &str) -> String {
+    key.strip_prefix(PROTOCOL_CACHE_KEY_PREFIX)
+        .unwrap_or(key)
+        .to_string()
+}
+
+/// Loads the JWT protocol configuration plus the `jwt_encrypt` app certificate,
+/// mirroring `AbstractJwtApplicationService.getProtocolConfig`.
+pub async fn load_jwt_config(
+    pool: &PgPool,
+    app_code: &str,
+) -> Result<Option<JwtProtocolConfig>, ApiError> {
+    let row = sqlx::query(
+        "SELECT a.id_, a.name_, a.code_, a.client_id, a.client_secret, a.template_, a.is_configured, jc.redirect_url, jc.target_link_url, jc.binding_type, jc.id_token_subject_type, jc.id_token_time_to_live, jc.post_logout_redirect_uri FROM brainid_app a JOIN brainid_app_jwt_config jc ON jc.app_id = a.id_ AND (jc.is_deleted IS NULL OR jc.is_deleted = FALSE) WHERE a.code_ = $1 AND (a.is_deleted IS NULL OR a.is_deleted = FALSE) LIMIT 1",
+    )
+    .bind(app_code)
+    .fetch_optional(pool)
+    .await?;
+    let Some(row) = row else {
+        return Ok(None);
+    };
+    let app_id: String = row.try_get("id_")?;
+    let cert = sqlx::query(
+        "SELECT private_key, public_key FROM brainid_app_cert WHERE app_id = $1 AND using_type = 'jwt_encrypt' AND (is_deleted IS NULL OR is_deleted = FALSE) LIMIT 1",
+    )
+    .bind(&app_id)
+    .fetch_optional(pool)
+    .await?;
+    let Some(cert) = cert else {
+        return Err(ApiError::from(app_cert_not_exist_exception()));
+    };
+    let target_link_url: Option<String> = row.try_get("target_link_url")?;
+    let post_logout_redirect_uri: Option<String> = row.try_get("post_logout_redirect_uri")?;
+    let post_logout_redirect_uri = post_logout_redirect_uri
+        .filter(|value| !value.trim().is_empty())
+        .or_else(|| target_link_url.clone());
+    let binding_type: Option<String> = row.try_get("binding_type")?;
+    let subject_type: Option<String> = row.try_get("id_token_subject_type")?;
+    let config = JwtProtocolConfig {
+        app_id,
+        app_name: row
+            .try_get::<Option<String>, _>("name_")?
+            .unwrap_or_default(),
+        client_id: row
+            .try_get::<Option<String>, _>("client_id")?
+            .unwrap_or_default(),
+        client_secret: row
+            .try_get::<Option<String>, _>("client_secret")?
+            .unwrap_or_default(),
+        app_code: row
+            .try_get::<Option<String>, _>("code_")?
+            .unwrap_or_default(),
+        app_template: row
+            .try_get::<Option<String>, _>("template_")?
+            .unwrap_or_default(),
+        redirect_url: row.try_get("redirect_url")?,
+        target_link_url,
+        binding_type: binding_type.as_deref().and_then(parse_jwt_binding_type),
+        id_token_time_to_live: jwt_duration_seconds_from_db(
+            row.try_get::<Option<i64>, _>("id_token_time_to_live")?,
+        ),
+        jwt_public_key: cert.try_get("public_key")?,
+        jwt_private_key: cert.try_get("private_key")?,
+        id_token_subject_type: subject_type.as_deref().and_then(parse_jwt_subject_type),
+        post_logout_redirect_uri,
+        configured: row.try_get("is_configured")?,
+    };
+    Ok(Some(config))
+}
+
+/// Synchronous adapter around the already-loaded default app account. Persistence of
+/// the issued authorization is performed asynchronously after the provider succeeds.
+struct StaticJwtAuthorizationService {
+    account: Option<JwtLoginAccount>,
+}
+
+impl JwtAuthorizationService for StaticJwtAuthorizationService {
+    fn save(&self, _token: &JwtAuthentication) -> Result<(), JwtStoreError> {
+        Ok(())
+    }
+
+    fn remove(&self, _authorization: &JwtAuthentication) -> Result<(), JwtStoreError> {
+        Ok(())
+    }
+
+    fn find_by_id(&self, _id: &str) -> Result<Option<JwtAuthentication>, JwtStoreError> {
+        Ok(None)
+    }
+
+    fn find_by_token(&self, _token: &str) -> Result<Option<JwtAuthentication>, JwtStoreError> {
+        Ok(None)
+    }
+
+    fn get_default_login_account(
+        &self,
+        _client: &JwtRegisteredClient,
+        _user: &JwtPrincipal,
+    ) -> Option<JwtLoginAccount> {
+        self.account.clone()
+    }
+}
+
+fn jwt_error_response(error: &JwtAuthenticationException, is_html: bool) -> Response {
+    match failure_response(error.error(), is_html) {
+        Ok(failure) => {
+            let status =
+                StatusCode::from_u16(failure.status).unwrap_or(StatusCode::INTERNAL_SERVER_ERROR);
+            let content_type = failure.content_type.map(html_content_type);
+            response_with_content_type(status, content_type.as_deref(), failure.body)
+        }
+        Err(parse_error) => ApiError::Internal(Box::new(parse_error)).into_response(),
+    }
+}
+
+fn jwt_subject(
+    config: &JwtProtocolConfig,
+    principal: &JwtPrincipal,
+    default_account: Option<&JwtLoginAccount>,
+) -> Option<String> {
+    match config.id_token_subject_type {
+        Some(JwtIdTokenSubjectType::UserId) => Some(principal.id.clone()),
+        Some(JwtIdTokenSubjectType::AppUser) => {
+            default_account.map(|account| account.username.clone())
+        }
+        None => None,
+    }
+}
+
+/// Redis keys used by `RedisJwtAuthorizationService` for a stored authorization.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct JwtRedisKeys {
+    pub cid_to_authorizations: String,
+    pub id_to_authorization: String,
+    pub uid_to_authorizations: String,
+    pub id_to_correlations: String,
+}
+
+pub fn jwt_redis_keys(client_id: &str, authorization_id: &str) -> JwtRedisKeys {
+    JwtRedisKeys {
+        cid_to_authorizations: format!(
+            "{PROTOCOL_CACHE_KEY_PREFIX}{JWT_PROTOCOL_CACHE_PREFIX}cid_to_authorizations:{client_id}"
+        ),
+        id_to_authorization: format!(
+            "{PROTOCOL_CACHE_KEY_PREFIX}{JWT_PROTOCOL_CACHE_PREFIX}id_to_authorization:{authorization_id}"
+        ),
+        uid_to_authorizations: format!(
+            "{PROTOCOL_CACHE_KEY_PREFIX}{JWT_PROTOCOL_CACHE_PREFIX}uid_to_authorizations:{}",
+            sha256_hex(authorization_id)
+        ),
+        id_to_correlations: format!(
+            "{PROTOCOL_CACHE_KEY_PREFIX}{JWT_PROTOCOL_CACHE_PREFIX}id_to_correlations:{authorization_id}"
+        ),
+    }
+}
+
+/// Saves the authorization using the key layout of the Java `RedisJwtAuthorizationService`.
+pub async fn save_jwt_authorization(
+    redis: &mut ConnectionManager,
+    authorization: &JwtAuthentication,
+) -> Result<(), String> {
+    let keys = jwt_redis_keys(&authorization.client_id, &authorization.id);
+    let ttl = authorization
+        .expires_at
+        .signed_duration_since(authorization.issued_at)
+        .num_seconds()
+        .max(1);
+    let payload = serde_json::to_string(authorization).map_err(|error| error.to_string())?;
+    let _: i64 = redis::cmd("SADD")
+        .arg(&keys.cid_to_authorizations)
+        .arg(&authorization.id)
+        .query_async(redis)
+        .await
+        .map_err(|error| error.to_string())?;
+    let _: i64 = redis::cmd("EXPIRE")
+        .arg(&keys.cid_to_authorizations)
+        .arg(ttl)
+        .query_async(redis)
+        .await
+        .map_err(|error| error.to_string())?;
+    let _: String = redis::cmd("SET")
+        .arg(&keys.id_to_authorization)
+        .arg(&payload)
+        .arg("EX")
+        .arg(ttl)
+        .query_async(redis)
+        .await
+        .map_err(|error| error.to_string())?;
+    let _: String = redis::cmd("SET")
+        .arg(&keys.uid_to_authorizations)
+        .arg(&authorization.token)
+        .arg("EX")
+        .arg(ttl)
+        .query_async(redis)
+        .await
+        .map_err(|error| error.to_string())?;
+    let _: i64 = redis::cmd("SADD")
+        .arg(&keys.id_to_correlations)
+        .arg(member_without_cache_prefix(&keys.cid_to_authorizations))
+        .arg(member_without_cache_prefix(&keys.id_to_authorization))
+        .arg(member_without_cache_prefix(&keys.uid_to_authorizations))
+        .arg(member_without_cache_prefix(&keys.id_to_correlations))
+        .query_async(redis)
+        .await
+        .map_err(|error| error.to_string())?;
+    let _: i64 = redis::cmd("EXPIRE")
+        .arg(&keys.id_to_correlations)
+        .arg(ttl)
+        .query_async(redis)
+        .await
+        .map_err(|error| error.to_string())?;
+    Ok(())
+}
+
+/// Entry point for `/authorize/jwt/{appCode}/sso` and `/initiator` (GET or POST).
+pub async fn jwt_sso_dispatch(
+    State(state): State<AppState>,
+    Path(app_code): Path<String>,
+    request: Request,
+) -> Response {
+    match jwt_sso_inner(&state, &app_code, request).await {
+        Ok(response) => response,
+        Err(error) => error.into_response(),
+    }
+}
+
+async fn jwt_sso_inner(
+    state: &AppState,
+    app_code: &str,
+    request: Request,
+) -> Result<Response, ApiError> {
+    let request = ProtocolRequest::from_request(request).await?;
+    let Some(config) = load_jwt_config(&state.pool, app_code).await? else {
+        return Err(ApiError::from(app_not_exist_exception()));
+    };
+    if config.configured != Some(true) {
+        return Err(ApiError::from(app_not_config_exception()));
+    }
+    let session_user = crate::cas_hosting::optional_protocol_user(state, &request.headers).await?;
+    if let Some(session_user) = session_user.as_ref()
+        && !session_user.user.has_application(app_code)
+    {
+        return Err(ApiError::forbidden(Messages::get0(
+            "error.communal.app.access_denied",
+        )));
+    }
+    let is_html = request.is_html();
+    let Some(session_user) = session_user else {
+        return Ok(protocol_unauthorized_response(
+            state,
+            &request.headers,
+            &request.unauthorized_context(),
+        )
+        .await);
+    };
+    let audit_actor = crate::protocol_audit::actor_from_session_user(&session_user);
+    let audit_failure_actor = crate::protocol_audit::ProtocolAuditActor {
+        provider_type: Some("jwt"),
+        ..crate::protocol_audit::actor_from_session_user(&session_user)
+    };
+    let audit_target = crate::protocol_audit::application_target(&config.app_id, &config.app_name);
+    let user = session_user.user.clone();
+    let principal = JwtPrincipal::authenticated(user.id.clone(), user.username.clone());
+    let default_account = if config.id_token_subject_type == Some(JwtIdTokenSubjectType::AppUser) {
+        match PostgresAppAccountStore::new(state.pool.clone())
+            .find_by_app_id_and_user_id_and_defaulted_is_true(&config.app_id, &user.id)
+            .await?
+        {
+            Some(account) => Some(JwtLoginAccount {
+                app_id: account.app_id.unwrap_or_default(),
+                user_id: account.user_id.unwrap_or_default(),
+                username: account.account.unwrap_or_default(),
+                password: account.password.unwrap_or_default(),
+                is_default: account.defaulted == Some(true),
+            }),
+            None => None,
+        }
+    } else {
+        None
+    };
+    let authorization_service = StaticJwtAuthorizationService {
+        account: default_account.clone(),
+    };
+    let target_url = request.parameter("target_url").map(str::to_string);
+    let token = match JwtRequestAuthenticationTokenConverter::convert(
+        Some(principal.clone()),
+        target_url,
+        Some(config.clone()),
+    ) {
+        Ok(token) => token,
+        Err(error) => return Ok(jwt_error_response(&error, is_html)),
+    };
+    let session_id = session_user.session_id.clone();
+    let provider = JwtLoginAuthenticationTokenProvider::new(&authorization_service);
+    match provider.authenticate(token, &crate::uc_public_base_url(), &session_id) {
+        Err(error) => {
+            crate::protocol_audit::publish_protocol_authentication(
+                state,
+                &request.headers,
+                EventType::AppSso,
+                EventStatus::Fail,
+                audit_target.clone(),
+                &audit_failure_actor,
+            );
+            Ok(jwt_error_response(&error, is_html))
+        }
+        Ok(JwtLoginOutcome::NotAuthenticated) => Ok(protocol_unauthorized_response(
+            state,
+            &request.headers,
+            &request.unauthorized_context(),
+        )
+        .await),
+        Ok(JwtLoginOutcome::Authenticated(authentication)) => {
+            let authentication = *authentication;
+            let Some(subject) = jwt_subject(&config, &principal, default_account.as_ref()) else {
+                crate::protocol_audit::publish_protocol_authentication(
+                    state,
+                    &request.headers,
+                    EventType::AppSso,
+                    EventStatus::Fail,
+                    audit_target.clone(),
+                    &audit_failure_actor,
+                );
+                let error = JwtAuthenticationException::server_error();
+                return Ok(jwt_error_response(&error, is_html));
+            };
+            let issuer = format!(
+                "{}{}",
+                crate::uc_public_base_url(),
+                JWT_SSO_PATH.replace(APP_CODE_VARIABLE, &config.app_code)
+            );
+            let mut stored = JwtAuthentication::new(
+                authentication.id_token.token_value.clone(),
+                issuer,
+                subject,
+                config.app_code.clone(),
+                config.client_id.clone(),
+                principal.clone(),
+                authentication.id_token.issued_at,
+                authentication.id_token.expires_at,
+            );
+            if let Some(authentication) = session_user.authentication.as_ref() {
+                stored = stored.with_java_principal(authentication.clone());
+            }
+            let mut redis = state.redis.clone();
+            if save_jwt_authorization(&mut redis, &stored).await.is_err() {
+                crate::protocol_audit::publish_protocol_authentication(
+                    state,
+                    &request.headers,
+                    EventType::AppSso,
+                    EventStatus::Fail,
+                    audit_target.clone(),
+                    &audit_failure_actor,
+                );
+                let error = JwtAuthenticationException::server_error();
+                return Ok(jwt_error_response(&error, is_html));
+            }
+            crate::protocol_audit::publish_protocol_authentication(
+                state,
+                &request.headers,
+                EventType::AppSso,
+                EventStatus::Success,
+                audit_target,
+                &audit_actor,
+            );
+            tracing::info!("{}", Messages::get0("log.protocol.jwt.authorization_saved"));
+            let Some(binding_type) = config.binding_type else {
+                let error = JwtAuthenticationException::server_error();
+                return Ok(jwt_error_response(&error, is_html));
+            };
+            let target = authentication
+                .target_url
+                .clone()
+                .or_else(|| config.target_link_url.clone());
+            let html = render_login_redirect_page(
+                config.redirect_url.as_deref().unwrap_or_default(),
+                binding_type.http_method(),
+                &authentication.id_token.token_value,
+                target.as_deref(),
+                &uuid::Uuid::new_v4().to_string(),
+            );
+            Ok(html_response(html))
+        }
+    }
+}
+
+/// Entry point for `/authorize/jwt/{appCode}/slo` (GET or POST).
+pub async fn jwt_slo_dispatch(
+    State(state): State<AppState>,
+    Path(app_code): Path<String>,
+    request: Request,
+) -> Response {
+    match jwt_slo_inner(&state, &app_code, request).await {
+        Ok(response) => response,
+        Err(error) => error.into_response(),
+    }
+}
+
+async fn jwt_slo_inner(
+    state: &AppState,
+    app_code: &str,
+    request: Request,
+) -> Result<Response, ApiError> {
+    let request = ProtocolRequest::from_request(request).await?;
+    let Some(config) = load_jwt_config(&state.pool, app_code).await? else {
+        return Err(ApiError::from(app_not_exist_exception()));
+    };
+    if config.configured != Some(true) {
+        return Err(ApiError::from(app_not_config_exception()));
+    }
+    let is_html = request.is_html();
+    let session_user = crate::cas_hosting::optional_protocol_user(state, &request.headers).await?;
+    let principal = session_user.as_ref().map(|session_user| {
+        JwtPrincipal::authenticated(
+            session_user.user.id.clone(),
+            session_user.user.username.clone(),
+        )
+    });
+    let values = request.parameter_values("post_logout_redirect_uri");
+    let session_id = session_user
+        .as_ref()
+        .map(|session_user| session_user.session_id.clone());
+    let token = match JwtLogoutAuthenticationConverter::convert(
+        &values,
+        Some(config.clone()),
+        principal,
+        session_id,
+    ) {
+        Ok(token) => token,
+        Err(error) => return Ok(jwt_error_response(&error, is_html)),
+    };
+    match JwtLogoutAuthenticationProvider.authenticate(token) {
+        Err(error) => {
+            if let Some(session_user) = session_user.as_ref() {
+                let actor = crate::protocol_audit::ProtocolAuditActor {
+                    provider_type: Some("jwt"),
+                    ..crate::protocol_audit::actor_from_session_user(session_user)
+                };
+                crate::protocol_audit::publish_protocol_authentication(
+                    state,
+                    &request.headers,
+                    EventType::AppSlo,
+                    EventStatus::Fail,
+                    crate::protocol_audit::application_target(&config.app_id, &config.app_name),
+                    &actor,
+                );
+            }
+            Ok(jwt_error_response(&error, is_html))
+        }
+        Ok(token) => {
+            let had_session = token.requires_session_logout() && session_user.is_some();
+            if token.requires_session_logout()
+                && let Some(session_user) = session_user.as_ref()
+            {
+                let mut redis = state.redis.clone();
+                delete_session(&mut redis, &session_user.session_id, &session_user.username)
+                    .await?;
+            }
+            Ok(crate::protocol_support::logout_redirect_response(
+                token.post_logout_redirect_uri.unwrap_or_default(),
+                had_session,
+            ))
+        }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn config(subject_type: Option<JwtIdTokenSubjectType>) -> JwtProtocolConfig {
+        JwtProtocolConfig {
+            id_token_subject_type: subject_type,
+            ..JwtProtocolConfig::default()
+        }
+    }
+
+    #[test]
+    fn builds_java_compatible_redis_keys() {
+        let keys = jwt_redis_keys("client-id", "auth-id");
+        assert_eq!(
+            keys.cid_to_authorizations,
+            "brainid:protocol:jwt:cid_to_authorizations:client-id"
+        );
+        assert_eq!(
+            keys.id_to_authorization,
+            "brainid:protocol:jwt:id_to_authorization:auth-id"
+        );
+        assert_eq!(
+            keys.uid_to_authorizations,
+            format!(
+                "brainid:protocol:jwt:uid_to_authorizations:{}",
+                sha256_hex("auth-id")
+            )
+        );
+        assert_eq!(
+            keys.id_to_correlations,
+            "brainid:protocol:jwt:id_to_correlations:auth-id"
+        );
+        assert_eq!(
+            member_without_cache_prefix(&keys.uid_to_authorizations),
+            format!(
+                "protocol:jwt:uid_to_authorizations:{}",
+                sha256_hex("auth-id")
+            )
+        );
+    }
+
+    #[test]
+    fn reads_jwt_config_ttl_as_hibernate_nanoseconds() {
+        assert_eq!(
+            jwt_duration_seconds_from_db(Some(300_000_000_000)),
+            Some("300".to_string())
+        );
+        assert_eq!(
+            jwt_duration_seconds_from_db(Some(1_500_000_000)),
+            Some("1".to_string())
+        );
+        assert_eq!(jwt_duration_seconds_from_db(None), None);
+    }
+
+    #[test]
+    fn derives_subject_from_configured_subject_type() {
+        let principal = JwtPrincipal::authenticated("user-id", "alice");
+        let account = JwtLoginAccount {
+            app_id: "app-id".to_string(),
+            user_id: "user-id".to_string(),
+            username: "app-account".to_string(),
+            password: String::new(),
+            is_default: true,
+        };
+        assert_eq!(
+            jwt_subject(
+                &config(Some(JwtIdTokenSubjectType::UserId)),
+                &principal,
+                None
+            ),
+            Some("user-id".to_string())
+        );
+        assert_eq!(
+            jwt_subject(
+                &config(Some(JwtIdTokenSubjectType::AppUser)),
+                &principal,
+                Some(&account)
+            ),
+            Some("app-account".to_string())
+        );
+        assert_eq!(jwt_subject(&config(None), &principal, Some(&account)), None);
+    }
+
+    #[test]
+    fn binding_methods_follow_wire_codes_and_java_enum_names() {
+        assert_eq!(
+            parse_jwt_binding_type("get"),
+            Some(JwtBindingType::Redirect)
+        );
+        assert_eq!(
+            parse_jwt_binding_type("REDIRECT"),
+            Some(JwtBindingType::Redirect)
+        );
+        assert_eq!(parse_jwt_binding_type("post"), Some(JwtBindingType::Post));
+        assert_eq!(parse_jwt_binding_type("POST"), Some(JwtBindingType::Post));
+        assert_eq!(
+            parse_jwt_subject_type("user_id"),
+            Some(JwtIdTokenSubjectType::UserId)
+        );
+        assert_eq!(
+            parse_jwt_subject_type("APP_USER"),
+            Some(JwtIdTokenSubjectType::AppUser)
+        );
+        assert_eq!(JwtBindingType::Redirect.http_method(), "GET");
+        assert_eq!(JwtBindingType::Post.http_method(), "POST");
+    }
+
+    #[test]
+    fn renders_failure_responses_with_protocol_statuses() {
+        let error = JwtAuthenticationException::server_error();
+        assert_eq!(
+            jwt_error_response(&error, false).status(),
+            StatusCode::INTERNAL_SERVER_ERROR
+        );
+        let invalid = JwtAuthenticationException::invalid_request("bad");
+        let response = jwt_error_response(&invalid, false);
+        assert_eq!(response.status(), StatusCode::BAD_REQUEST);
+        assert_eq!(
+            response
+                .headers()
+                .get(axum::http::header::CONTENT_TYPE)
+                .unwrap(),
+            "application/json;charset=UTF-8"
+        );
+        assert_eq!(
+            jwt_error_response(&invalid, true).status(),
+            StatusCode::BAD_REQUEST
+        );
+    }
+}
