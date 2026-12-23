@@ -4,6 +4,9 @@
 
 - `.github/workflows/release.yml` only creates the versioned GitHub release/tag from
   `VERSIONS` and sends the Feishu release notification. Keep the workflow limited to that.
+- The Feishu notification must also work for an existing release: `workflow_dispatch` and
+  tag-triggered runs send the notification even when the release-already-exists guard skips
+  creating the release again. Use `gh workflow run release.yml --ref main` to resend it.
 - Never add container registry logins, Docker build/push steps, or registry credentials to any
   CI workflow. CI must not publish images to `ccr.ccs.tencentyun.com` or any other registry.
 - Do not reintroduce `docker push`, `docker login`, registry login actions, or image publishing
