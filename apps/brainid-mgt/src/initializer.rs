@@ -12,6 +12,7 @@ use sqlx::PgPool;
 use uuid::Uuid;
 
 use crate::password::Argon2PasswordEncoder;
+use crate::services::setting::{GeoLocationProviderRef, StoredGeoLocationProviderConfig};
 
 pub const INITIAL_PASSWORD_TYPE_ENV: &str = "BRAINID_INITIAL_PASSWORD_TYPE";
 pub const INITIAL_PASSWORD_VALUE_ENV: &str = "BRAINID_INITIAL_PASSWORD_VALUE";
@@ -19,7 +20,6 @@ pub const INITIAL_PASSWORD_VALUE_ENV: &str = "BRAINID_INITIAL_PASSWORD_VALUE";
 const INITIAL_PASSWORD_TYPE_VALUE: &str = "value";
 const AES_SECRET_SETTING: &str = "security.aes_secret";
 const GEOIP_SETTING: &str = "geoip.config";
-const DEFAULT_GEOIP_PROVIDER: &str = r#"{"@class":"cn.tolim.brainid.communal.geo.GeoLocationProviderConfig","provider":{"@class":"cn.tolim.brainid.support.geo.GeoLocationProvider","provider":"default","name":"ip2region"},"config":null}"#;
 
 pub async fn initialize(pool: &PgPool) -> Result<(), String> {
     ensure_aes_secret(pool).await?;
@@ -122,7 +122,7 @@ async fn ensure_geoip_provider(pool: &PgPool) -> Result<(), String> {
         )
         .bind(Uuid::new_v4().to_string())
         .bind(GEOIP_SETTING)
-        .bind(DEFAULT_GEOIP_PROVIDER)
+        .bind(default_geoip_provider_config())
         .bind("ip2region")
         .bind(SYSTEM_DEFAULT_USER_NAME)
         .bind("The system initializes the default configuration.")
@@ -248,6 +248,17 @@ fn initial_admin_password() -> Result<String, String> {
         std::env::var(INITIAL_PASSWORD_TYPE_ENV).ok().as_deref(),
         std::env::var(INITIAL_PASSWORD_VALUE_ENV).ok().as_deref(),
     )
+}
+
+fn default_geoip_provider_config() -> String {
+    serde_json::to_string(&StoredGeoLocationProviderConfig {
+        provider: Some(GeoLocationProviderRef {
+            provider: Some("default".to_string()),
+            name: Some("ip2region".to_string()),
+        }),
+        config: None,
+    })
+    .expect("default geoip configuration serializes")
 }
 
 fn resolve_initial_admin_password(
@@ -384,11 +395,14 @@ mod tests {
 
     #[test]
     fn default_geoip_setting_selects_the_bundled_provider() {
-        let parsed: serde_json::Value = serde_json::from_str(DEFAULT_GEOIP_PROVIDER).unwrap();
+        let value = default_geoip_provider_config();
+        let parsed: serde_json::Value = serde_json::from_str(&value).unwrap();
+        assert!(parsed.get("@class").is_none());
+        assert!(parsed["provider"].get("@class").is_none());
         assert_eq!(parsed["provider"]["provider"], "default");
         assert_eq!(parsed["provider"]["name"], "ip2region");
         assert_eq!(
-            brainid_communal::geo::provider_choice(Some(DEFAULT_GEOIP_PROVIDER)),
+            brainid_communal::geo::provider_choice(Some(&value)),
             brainid_communal::geo::GeoProviderChoice::Ip2Region
         );
     }
