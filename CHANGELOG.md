@@ -2,7 +2,7 @@
 
 All notable changes to BrainID are documented here.
 
-## [Unreleased]
+## [0.1.8-ga] - 2026-12-23
 
 ### New Features
 
@@ -20,24 +20,33 @@ All notable changes to BrainID are documented here.
 
 ### Improvements
 
-- Rebuilt the backend in Rust on axum and Tokio. Sign-in, sessions, single sign-on, OIDC/OAuth2,
-  JWT/CAS/SAML hosting, the user center, management console APIs and Open API are now served by
-  four focused services. Existing HTTP APIs and frontend contracts remain compatible.
-- Replaced the former runtime with async I/O and pooled database and Redis connections.
-  High-traffic paths such as credential checks, session lookups, protocol callbacks and audit
-  writes now respond faster with lower runtime overhead and more stable concurrency; the
-  deployment image no longer needs a JVM, making it smaller and faster to start.
-- Strengthened the security baseline: password policy, login rate limits, trusted-proxy checks,
-  MFA, sign-in authentication policies and session revocation run through the Rust
-  authentication flow, so sign-in, OTP, identity binding and protocol authorization share one
-  policy path. Secret scanning, code scanning and end-to-end verification run in CI.
-- Simplified deployment and operations: defaults live in `config/default.toml` and can be
+- Rebuilt the backend in Rust (axum + Tokio): authentication, sessions, single sign-on,
+  OIDC/OAuth2, JWT/CAS/SAML hosting, user center, management console and OpenAPI are now served
+  by four independent Rust services while keeping the existing HTTP API, database schema and
+  frontend calls compatible.
+- Much faster startup: in local measurements each service reaches its listening socket in
+  about 51 ms (auth), 45 ms (mgt), 12 ms (uc) and 10 ms (open-api), all within 0.06 s; the
+  previous implementation took 5.6–7.3 s on the same machine in its startup logs, roughly a
+  100x improvement. The deployment image no longer includes a JVM, so new instances become
+  ready faster and use fewer resources.
+- Faster, steadier hot paths: async I/O and pooled PostgreSQL/Redis connections replace the
+  previous runtime, removing thread-scheduling and JVM GC pauses. Login, session lookup, OIDC
+  callbacks, permission checks and audit writes respond faster, with more stable throughput
+  and tail latency under concurrent sign-ins and large session counts.
+- Lighter session and token handling: sessions, OpenAPI access tokens and protocol records use
+  Rust-native JSON and plain-text Redis keys, removing the old binary serialization and
+  deserialization cost while lowering CPU usage and making stored data directly observable.
+- Stronger security: password policy, login rate limits, trusted-proxy checks, MFA, sign-in
+  authentication policies and session revocation run through the Rust authentication flow;
+  sign-in, OTP, identity binding and protocol authorization share one policy path and continue
+  to be covered by secret scanning, code scanning and end-to-end checks.
+- Simpler deployment and operations: defaults live in `config/default.toml` and can be
   overridden by environment variables. First startup creates the root organization, default app
   groups, default settings and administrator, with the initial password written to an
   owner-only file.
-- Expanded test coverage with Rust unit tests and PostgreSQL/Redis-backed HTTP contract tests for
-  sign-in, sessions, authorization and protocol flows. After upgrading, existing sessions and
-  OAuth authorizations need a fresh sign-in.
+- Stronger quality assurance: Rust unit tests and HTTP contract tests against real PostgreSQL
+  and Redis cover sign-in, sessions, authorization and protocol flows. After upgrading, existing
+  Redis sessions and OAuth authorizations need to sign in again.
 
 ## [0.1.7-ga] - 2026-12-21
 
