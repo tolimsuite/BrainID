@@ -1,1 +1,0 @@
-org.springframework.context.ApplicationContextInitializer=cn.tolim.brainid.support.context.ApplicationContextHelpInitializer
