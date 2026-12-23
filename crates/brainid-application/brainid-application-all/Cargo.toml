@@ -1,0 +1,17 @@
+[package]
+name = "brainid-application-all"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[lints]
+workspace = true
+
+[dependencies]
+brainid-application-core = { workspace = true }
+brainid-application-cas = { workspace = true }
+brainid-application-form = { workspace = true }
+brainid-application-jwt = { workspace = true }
+brainid-application-oidc = { workspace = true }
+brainid-application-saml = { workspace = true }

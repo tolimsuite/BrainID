@@ -1,0 +1,16 @@
+[package]
+name = "brainid-authentication-all"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[lints]
+workspace = true
+
+[dependencies]
+brainid-authentication-core = { workspace = true }
+brainid-authentication-dingtalk = { workspace = true }
+brainid-authentication-feishu = { workspace = true }
+brainid-authentication-mail = { workspace = true }
+brainid-authentication-sms = { workspace = true }

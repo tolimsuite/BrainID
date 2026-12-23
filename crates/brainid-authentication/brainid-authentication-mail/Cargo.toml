@@ -1,0 +1,13 @@
+[package]
+name = "brainid-authentication-mail"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[lints]
+workspace = true
+
+[dependencies]
+brainid-authentication-core = { workspace = true }
+brainid-support = { workspace = true }
