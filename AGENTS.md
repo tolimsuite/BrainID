@@ -15,8 +15,7 @@ These instructions apply to the entire repository.
   the Rust workspace is the only backend implementation.
 - The web frontends live in the `web/` Bun workspace (`apps/auth`, `apps/uc`, `apps/mgt`,
   shared packages, and the Playwright E2E suite).
-- Record structural decisions in the repository (for example `docs/DECISIONS.md`) and keep these
-  instructions and the rules aligned.
+- Record structural decisions in the repository and keep these instructions and the rules aligned.
 - Keep build, test, and local development commands documented in the repository root so agents
   and contributors can run them without guessing.
 
@@ -83,7 +82,7 @@ These instructions apply to the entire repository.
   `cargo clippy --workspace --all-targets -- -D warnings`, and `cargo test --workspace`, then the
   Rust-native auth HTTP contract smoke test (`apps/brainid-auth/tests/http_contract.rs`) against
   local PostgreSQL and Redis. On a fresh PostgreSQL instance, run `bash scripts/bootstrap-db.sh`
-  before starting the applications (see `docs/DB_BOOTSTRAP.md`). `cargo build --workspace` builds
+  before starting the applications. `cargo build --workspace` builds
   every crate and application.
 - Web verification: from `web/`, run `bun install --frozen-lockfile`, `bun run typecheck`,
   `bun run test`, and `bun run build:api-client` — none are part of `bash scripts/verify-all.sh`.

@@ -18,4 +18,3 @@ The `db/...` logical paths and those table names match the history written by th
 
 To change the schema, add a new `<version>-changelog.xml`, include it at the end of
 `db/brainid-changelog-master.xml`, and never edit a changeset that may already have run.
-See [`docs/DB_BOOTSTRAP.md`](../docs/DB_BOOTSTRAP.md) for migrations and the first-start initialization contract.

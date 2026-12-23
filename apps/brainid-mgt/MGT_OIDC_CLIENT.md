@@ -149,8 +149,7 @@ claim/signature validation, and logout URL omission. `handlers::session` tests c
 (reusing the `e2e-auth-login` contract/helpers) -> saved-request continue -> grant ->
 MGT callback -> MGT `session/current_status` and `session/current_user` -> stale pre-login
 session rejection -> MGT logout -> auth `/connect/logout` -> anonymous post-logout state.
-See `docs/MGT_OIDC_E2E.md` for the captured run (20/20 checks per side, 17 compared steps,
-`match: true`).
+See the E2E script for the captured run (20/20 checks per side, 17 compared steps, `match: true`).
 
 ## Gaps / notes
 
