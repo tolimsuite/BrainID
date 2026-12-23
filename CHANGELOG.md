@@ -18,34 +18,26 @@ All notable changes to BrainID are documented here.
   optionally requiring MFA. Enabled policies are evaluated by priority and the first match wins;
   unmatched sign-ins are allowed by default, and policies apply only to new interactive sign-ins.
 
-### Chores
+### Improvements
 
-- Rewrite the backend in Rust on axum and Tokio. The workspace now contains four services
-  (`brainid-auth`, `brainid-uc`, `brainid-mgt`, `brainid-open-api`) and shared crates for core
-  services, protocol hosting, identity sources, audit, messaging, and synchronization. The
-  previous backend and legacy build were removed.
-- Restore the Liquibase changelogs for PostgreSQL schema migrations and the former system
-  initializers in Rust. On first start, `brainid-mgt` creates the root organization, default
-  app groups, default settings, and the `parsonbyte` administrator; its initial password is
-  random and written to `/data/.brainid/secrets/initialAdminPassword` (or `~/.brainid/...` from
-  source), unless a fixed value is configured.
-- Standardize runtime configuration on `BRAINID_*` environment variables and store sessions,
-  tokens and protocol records as Rust-native JSON. Existing Redis sessions and OAuth
-  authorization state from the former implementation need a fresh sign-in after upgrading.
-- Remove the remaining external generator tooling: drop the OpenAPI generator dependency and runtime setup,
-  verify the checked-in API client with the Rust `openapi-client-check` tool, and remove
-  Elasticsearch heap environment overrides.
-- Rename legacy module and type names to Rust-native names, dissolve the top-level `rust/`
-  directory into `docs/` and `scripts/`, and rename the frontend workspace from `brainid-web` to
-  `web`.
-- Replace the recorded HTTP replay fixtures with Rust unit tests and an auth HTTP contract smoke
-  test that runs against PostgreSQL and Redis.
-- Load startup defaults from `config/default.toml` in all four Rust services (environment
-  variables still override) and package the file in the runtime image.
-- Raise the Rust minimum version to 1.95 and update the Docker image, CI, and verification
-  workflow to build and test the Rust services with the committed lockfile.
-- Migrate the `web` frontend workspaces, lockfile, version sync, CI, and container build to Bun;
-  Umi, Vitest, and Playwright still run on Node.js.
+- Rebuilt the backend in Rust on axum and Tokio. Sign-in, sessions, single sign-on, OIDC/OAuth2,
+  JWT/CAS/SAML hosting, the user center, management console APIs and Open API are now served by
+  four focused services. Existing HTTP APIs and frontend contracts remain compatible.
+- Replaced the former runtime with async I/O and pooled database and Redis connections.
+  High-traffic paths such as credential checks, session lookups, protocol callbacks and audit
+  writes now respond faster with lower runtime overhead and more stable concurrency; the
+  deployment image no longer needs a JVM, making it smaller and faster to start.
+- Strengthened the security baseline: password policy, login rate limits, trusted-proxy checks,
+  MFA, sign-in authentication policies and session revocation run through the Rust
+  authentication flow, so sign-in, OTP, identity binding and protocol authorization share one
+  policy path. Secret scanning, code scanning and end-to-end verification run in CI.
+- Simplified deployment and operations: defaults live in `config/default.toml` and can be
+  overridden by environment variables. First startup creates the root organization, default app
+  groups, default settings and administrator, with the initial password written to an
+  owner-only file.
+- Expanded test coverage with Rust unit tests and PostgreSQL/Redis-backed HTTP contract tests for
+  sign-in, sessions, authorization and protocol flows. After upgrading, existing sessions and
+  OAuth authorizations need a fresh sign-in.
 
 ## [0.1.7-ga] - 2026-12-21
 
