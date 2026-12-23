@@ -90,7 +90,7 @@ mail/SMS delivery. The deployment image runs the four Rust binaries and nginx un
 | `web/` | Bun workspaces: `apps/auth`, `apps/uc`, `apps/mgt`, shared packages, and the Playwright E2E suite |
 | `deploy/` | Compose files, nginx templates, supervisord, runtime scripts |
 | `migrations/` | Liquibase XML changelogs for the PostgreSQL schema |
-| `rust/` | Rust workspace notes, deployment guide, and verification guides |
+| `docs/` | Project notes, deployment guide, and verification guides |
 | `api-docs/` | Committed OpenAPI contract (`openapi/v3_0/apis_api_<version>.json`) |
 
 ## Quick start
@@ -127,15 +127,15 @@ secrets (`BRAINID_AUTH_*_SECRET`, `BRAINID_AUTH_CLIENTS_*_SECRET`), ports
 
 A fresh PostgreSQL database needs the BrainID schema and baseline data before the applications
 start. The Rust applications do not run database migrations themselves: run
-`bash rust/scripts/bootstrap-db.sh` with the `BRAINID_DATASOURCE_*` variables set (it uses
+`bash scripts/bootstrap-db.sh` with the `BRAINID_DATASOURCE_*` variables set (it uses
 `psql`, or a Dockerized `postgres:17-alpine` client when `psql` is absent, and Node.js 24.7+
 when it creates the administrator or AES secret) and `BRAINID_BOOTSTRAP_ADMIN_PASSWORD` set to
 the password for the baseline `parsonbyte` administrator. The script runs the Liquibase
 changelogs in `migrations/` (using the `liquibase` CLI or a Dockerized Liquibase image), seeds
-baseline data from `rust/db/seed.sql`, and is idempotent: an existing administrator is never
+baseline data from `migrations/seed.sql`, and is idempotent: an existing administrator is never
 overwritten. On a fresh database it generates a random
 `security.aes_secret` (the optional `BRAINID_BOOTSTRAP_AES_SECRET` overrides it), and existing
-secrets are preserved. See [rust/DB_BOOTSTRAP.md](rust/DB_BOOTSTRAP.md) for details.
+secrets are preserved. See [docs/DB_BOOTSTRAP.md](docs/DB_BOOTSTRAP.md) for details.
 
 For TLS, put `fullchain.pem` and `privkey.pem` in `deploy/certs/`, point the four domains at
 the host, set `BRAINID_HTTP_ONLY=false`, set `BRAINID_HTTPS_PUBLIC_PORT` to the externally
@@ -189,7 +189,7 @@ the applications skip consumers and connection attempts (useful for single-proce
 The baseline administrator is `parsonbyte`, seeded by the database bootstrap with the password
 from `BRAINID_BOOTSTRAP_ADMIN_PASSWORD` (or the `BRAINID_E2E_ADMIN_PASSWORD` fallback). Existing
 databases keep their current administrator; there is no first-boot password generator in the Rust
-applications. See [rust/DB_BOOTSTRAP.md](rust/DB_BOOTSTRAP.md).
+applications. See [docs/DB_BOOTSTRAP.md](docs/DB_BOOTSTRAP.md).
 
 ### Run from source
 
@@ -239,7 +239,7 @@ export BRAINID_SERVER_MGTPUBLICBASEURL=http://localhost:1898
 export BRAINID_SERVER_OPENAPIPUBLICBASEURL=http://localhost:1988
 ```
 
-Set `BRAINID_BOOTSTRAP_ADMIN_PASSWORD` and prepare the database with `bash rust/scripts/bootstrap-db.sh` (see [rust/DB_BOOTSTRAP.md](rust/DB_BOOTSTRAP.md)), then run one application per terminal:
+Set `BRAINID_BOOTSTRAP_ADMIN_PASSWORD` and prepare the database with `bash scripts/bootstrap-db.sh` (see [docs/DB_BOOTSTRAP.md](docs/DB_BOOTSTRAP.md)), then run one application per terminal:
 
 ```bash
 PORT=1990 cargo run -p brainid-auth
@@ -325,13 +325,13 @@ cargo fmt --all --check
 cargo clippy --workspace --all-targets -- -D warnings
 cargo test --workspace
 cargo build --workspace
-bash rust/scripts/verify-all.sh   # fmt, clippy, and workspace tests
+bash scripts/verify-all.sh   # fmt, clippy, and workspace tests
 ```
 
-`rust/scripts/verify-all.sh` runs the format, lint, and workspace test checks, then runs the
+`scripts/verify-all.sh` runs the format, lint, and workspace test checks, then runs the
 Rust-native auth HTTP contract smoke test (`apps/brainid-auth/tests/http_contract.rs`) against the
 local PostgreSQL and Redis services. Scripted HTTP and Playwright end-to-end checks are
-documented in [rust/README.md](rust/README.md).
+documented in [docs/README.md](docs/README.md).
 
 Web checks run from `web/` (Umi, Vitest, and Playwright still run on Node.js):
 

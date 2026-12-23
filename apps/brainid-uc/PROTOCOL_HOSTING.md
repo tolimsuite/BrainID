@@ -153,8 +153,8 @@ Verification run for this round:
 - **Saved redirects**: the protocol unauthorized boundary populates
   `BRAINID_SECURITY_SAVED_REDIRECT` (Java-shaped JSON) and the OIDC callback resumes GET or POST
   (auto-submit form) after login and removes the attribute from the rotated session.
-  `rust/scripts/e2e-saved-redirect.mjs` is the committed Java-vs-Rust E2E for both round trips:
-  `match: true`, 13 compared steps, 13/13 checks per side (see `rust/SAVED_REDIRECT_E2E.md`). It
+  `scripts/e2e-saved-redirect.mjs` is the committed Java-vs-Rust E2E for both round trips:
+  `match: true`, 13 compared steps, 13/13 checks per side (see `docs/SAVED_REDIRECT_E2E.md`). It
   also compares the stored SavedRedirect JSON and verifies protocol redirects do not issue a
   Visit-Id cookie, matching Java's security-filter-chain short-circuit.
 - **Error-body detail**: SAML `sendError` paths return Spring Boot 4's error dispatch JSON

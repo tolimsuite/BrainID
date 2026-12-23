@@ -145,11 +145,11 @@ claim/signature validation, and logout URL omission. `handlers::session` tests c
 `current_status` parsing (authenticated, `require_reset_password`, anonymous);
 `admin_guard` tests cover the no-cookie-rotation 401 case.
 
-`rust/scripts/e2e-mgt-oidc-client.mjs` drives Java vs Rust live: authorize -> auth login
+`scripts/e2e-mgt-oidc-client.mjs` drives Java vs Rust live: authorize -> auth login
 (reusing the `e2e-auth-login` contract/helpers) -> saved-request continue -> grant ->
 MGT callback -> MGT `session/current_status` and `session/current_user` -> stale pre-login
 session rejection -> MGT logout -> auth `/connect/logout` -> anonymous post-logout state.
-See `rust/MGT_OIDC_E2E.md` for the captured run (20/20 checks per side, 17 compared steps,
+See `docs/MGT_OIDC_E2E.md` for the captured run (20/20 checks per side, 17 compared steps,
 `match: true`).
 
 ## Gaps / notes

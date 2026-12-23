@@ -124,7 +124,7 @@ Expected: PASS
 
 - [ ] **Step 5: Run the documented verification command and report the result**
 
-Run: `bash rust/scripts/verify-all.sh` (plus the web checks in `AGENTS.md` for web changes)
+Run: `bash scripts/verify-all.sh` (plus the web checks in `AGENTS.md` for web changes)
 Expected: exit 0; do not commit unless the user explicitly asks
 ````
 
