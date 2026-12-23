@@ -1,7 +1,7 @@
 use std::sync::Arc;
 
 use async_trait::async_trait;
-use brainid_application_all::brainid_application_cas::CasStandardApplicationServiceImpl;
+use brainid_application_all::brainid_application_cas::CasStandardApplicationService;
 use brainid_application_all::brainid_application_core::ApplicationService;
 use brainid_application_all::brainid_application_core::ApplicationServiceLoader;
 use brainid_application_all::brainid_application_core::repository::{
@@ -9,12 +9,12 @@ use brainid_application_all::brainid_application_core::repository::{
     AppFormConfigRepository, AppGroupAssociationRepository, AppJwtConfigRepository,
     AppOidcConfigRepository, AppRepository, AppSamlConfigRepository,
 };
-use brainid_application_all::brainid_application_form::FormStandardApplicationServiceImpl;
-use brainid_application_all::brainid_application_jwt::JwtStandardApplicationServiceImpl;
-use brainid_application_all::brainid_application_oidc::OidcStandardApplicationServiceImpl;
-use brainid_application_all::brainid_application_saml::SamlStandardApplicationServiceImpl;
-use brainid_communal::entity::app::po::{
-    AppCasConfigPO, AppFormConfigPO, AppJwtConfigPO, AppOidcConfigPO, AppSamlConfigPO,
+use brainid_application_all::brainid_application_form::FormStandardApplicationService;
+use brainid_application_all::brainid_application_jwt::JwtStandardApplicationService;
+use brainid_application_all::brainid_application_oidc::OidcStandardApplicationService;
+use brainid_application_all::brainid_application_saml::SamlStandardApplicationService;
+use brainid_communal::entity::app::row::{
+    AppCasConfigRow, AppFormConfigRow, AppJwtConfigRow, AppOidcConfigRow, AppSamlConfigRow,
 };
 use brainid_communal::entity::app::{
     AppAccountEntity, AppCasConfigEntity, AppCertEntity, AppEntity, AppFormConfigEntity,
@@ -269,8 +269,8 @@ impl SqlxApplicationRepository {
         })
     }
 
-    fn oidc_po_from_row(&self, row: &PgRow) -> Result<AppOidcConfigPO, sqlx::Error> {
-        Ok(AppOidcConfigPO {
+    fn oidc_po_from_row(&self, row: &PgRow) -> Result<AppOidcConfigRow, sqlx::Error> {
+        Ok(AppOidcConfigRow {
             entity: Self::oidc_entity_from_row(row)?,
             app_code: row.try_get("app_code")?,
             app_name: row.try_get("app_name")?,
@@ -884,7 +884,7 @@ impl AppCasConfigRepository for SqlxApplicationRepository {
     async fn find_by_app_code(
         &self,
         app_code: &str,
-    ) -> Result<Option<AppCasConfigPO>, BrainIdException> {
+    ) -> Result<Option<AppCasConfigRow>, BrainIdException> {
         let row = sqlx::query("SELECT cc.*, cc.service_urls::text AS service_urls, a.code_ AS app_code, a.name_ AS app_name, a.template_ AS app_template, a.client_id, a.client_secret, a.init_login_url, a.authorization_type, a.is_enabled AS enabled, a.is_configured AS configured FROM brainid_app_cas_config cc INNER JOIN brainid_app a ON a.id_ = cc.app_id AND (a.is_deleted IS NULL OR a.is_deleted = FALSE) WHERE a.code_ = $1 AND (cc.is_deleted IS NULL OR cc.is_deleted = FALSE) LIMIT 1")
             .bind(app_code)
             .fetch_optional(&self.pool)
@@ -913,7 +913,7 @@ impl AppCasConfigRepository for SqlxApplicationRepository {
     async fn get_by_app_id(
         &self,
         app_id: &str,
-    ) -> Result<Option<AppCasConfigPO>, BrainIdException> {
+    ) -> Result<Option<AppCasConfigRow>, BrainIdException> {
         let row = sqlx::query("SELECT cc.*, cc.service_urls::text AS service_urls, a.code_ AS app_code, a.name_ AS app_name, a.template_ AS app_template, a.client_id, a.client_secret, a.init_login_url, a.authorization_type, a.is_enabled AS enabled, a.is_configured AS configured FROM brainid_app_cas_config cc INNER JOIN brainid_app a ON a.id_ = cc.app_id AND (a.is_deleted IS NULL OR a.is_deleted = FALSE) WHERE cc.app_id = $1 AND (cc.is_deleted IS NULL OR cc.is_deleted = FALSE) LIMIT 1")
             .bind(app_id)
             .fetch_optional(&self.pool)
@@ -939,8 +939,8 @@ impl AppCasConfigRepository for SqlxApplicationRepository {
 }
 
 impl SqlxApplicationRepository {
-    fn cas_po_from_row(&self, row: &PgRow) -> Result<AppCasConfigPO, sqlx::Error> {
-        Ok(AppCasConfigPO {
+    fn cas_po_from_row(&self, row: &PgRow) -> Result<AppCasConfigRow, sqlx::Error> {
+        Ok(AppCasConfigRow {
             entity: Self::cas_entity_from_row(row)?,
             app_code: row.try_get("app_code")?,
             app_name: row.try_get("app_name")?,
@@ -957,8 +957,8 @@ impl SqlxApplicationRepository {
         })
     }
 
-    fn form_po_from_row(&self, row: &PgRow) -> Result<AppFormConfigPO, sqlx::Error> {
-        Ok(AppFormConfigPO {
+    fn form_po_from_row(&self, row: &PgRow) -> Result<AppFormConfigRow, sqlx::Error> {
+        Ok(AppFormConfigRow {
             entity: Self::form_entity_from_row(row)?,
             app_code: row.try_get("app_code")?,
             app_name: row.try_get("app_name")?,
@@ -975,8 +975,8 @@ impl SqlxApplicationRepository {
         })
     }
 
-    fn jwt_po_from_row(&self, row: &PgRow) -> Result<AppJwtConfigPO, sqlx::Error> {
-        Ok(AppJwtConfigPO {
+    fn jwt_po_from_row(&self, row: &PgRow) -> Result<AppJwtConfigRow, sqlx::Error> {
+        Ok(AppJwtConfigRow {
             entity: Self::jwt_entity_from_row(row)?,
             app_code: row.try_get("app_code")?,
             app_name: row.try_get("app_name")?,
@@ -993,8 +993,8 @@ impl SqlxApplicationRepository {
         })
     }
 
-    fn saml_po_from_row(&self, row: &PgRow) -> Result<AppSamlConfigPO, sqlx::Error> {
-        Ok(AppSamlConfigPO {
+    fn saml_po_from_row(&self, row: &PgRow) -> Result<AppSamlConfigRow, sqlx::Error> {
+        Ok(AppSamlConfigRow {
             entity: Self::saml_entity_from_row(row)?,
             app_code: row.try_get("app_code")?,
             app_name: row.try_get("app_name")?,
@@ -1017,7 +1017,7 @@ impl AppFormConfigRepository for SqlxApplicationRepository {
     async fn find_by_app_code(
         &self,
         app_code: &str,
-    ) -> Result<Option<AppFormConfigPO>, BrainIdException> {
+    ) -> Result<Option<AppFormConfigRow>, BrainIdException> {
         let row = sqlx::query("SELECT fc.*, fc.other_field::text AS other_field, a.code_ AS app_code, a.name_ AS app_name, a.template_ AS app_template, a.client_id, a.client_secret, a.init_login_url, a.authorization_type, a.is_enabled AS enabled, a.is_configured AS configured FROM brainid_app_form_config fc INNER JOIN brainid_app a ON a.id_ = fc.app_id AND (a.is_deleted IS NULL OR a.is_deleted = FALSE) WHERE a.code_ = $1 AND (fc.is_deleted IS NULL OR fc.is_deleted = FALSE) LIMIT 1")
             .bind(app_code)
             .fetch_optional(&self.pool)
@@ -1046,7 +1046,7 @@ impl AppFormConfigRepository for SqlxApplicationRepository {
     async fn get_by_app_id(
         &self,
         app_id: &str,
-    ) -> Result<Option<AppFormConfigPO>, BrainIdException> {
+    ) -> Result<Option<AppFormConfigRow>, BrainIdException> {
         let row = sqlx::query("SELECT fc.*, fc.other_field::text AS other_field, a.code_ AS app_code, a.name_ AS app_name, a.template_ AS app_template, a.client_id, a.client_secret, a.init_login_url, a.authorization_type, a.is_enabled AS enabled, a.is_configured AS configured FROM brainid_app_form_config fc INNER JOIN brainid_app a ON a.id_ = fc.app_id AND (a.is_deleted IS NULL OR a.is_deleted = FALSE) WHERE fc.app_id = $1 AND (fc.is_deleted IS NULL OR fc.is_deleted = FALSE) LIMIT 1")
             .bind(app_id)
             .fetch_optional(&self.pool)
@@ -1076,7 +1076,7 @@ impl AppJwtConfigRepository for SqlxApplicationRepository {
     async fn find_by_app_code(
         &self,
         app_code: &str,
-    ) -> Result<Option<AppJwtConfigPO>, BrainIdException> {
+    ) -> Result<Option<AppJwtConfigRow>, BrainIdException> {
         let row = sqlx::query("SELECT jc.*, a.code_ AS app_code, a.name_ AS app_name, a.template_ AS app_template, a.client_id, a.client_secret, a.init_login_url, a.authorization_type, a.is_enabled AS enabled, a.is_configured AS configured FROM brainid_app_jwt_config jc INNER JOIN brainid_app a ON a.id_ = jc.app_id AND (a.is_deleted IS NULL OR a.is_deleted = FALSE) WHERE a.code_ = $1 AND (jc.is_deleted IS NULL OR jc.is_deleted = FALSE) LIMIT 1")
             .bind(app_code)
             .fetch_optional(&self.pool)
@@ -1105,7 +1105,7 @@ impl AppJwtConfigRepository for SqlxApplicationRepository {
     async fn get_by_app_id(
         &self,
         app_id: &str,
-    ) -> Result<Option<AppJwtConfigPO>, BrainIdException> {
+    ) -> Result<Option<AppJwtConfigRow>, BrainIdException> {
         let row = sqlx::query("SELECT jc.*, a.code_ AS app_code, a.name_ AS app_name, a.template_ AS app_template, a.client_id, a.client_secret, a.init_login_url, a.authorization_type, a.is_enabled AS enabled, a.is_configured AS configured FROM brainid_app_jwt_config jc INNER JOIN brainid_app a ON a.id_ = jc.app_id AND (a.is_deleted IS NULL OR a.is_deleted = FALSE) WHERE jc.app_id = $1 AND (jc.is_deleted IS NULL OR jc.is_deleted = FALSE) LIMIT 1")
             .bind(app_id)
             .fetch_optional(&self.pool)
@@ -1135,7 +1135,7 @@ impl AppOidcConfigRepository for SqlxApplicationRepository {
     async fn find_by_app_code(
         &self,
         app_code: &str,
-    ) -> Result<Option<AppOidcConfigPO>, BrainIdException> {
+    ) -> Result<Option<AppOidcConfigRow>, BrainIdException> {
         let row = sqlx::query("SELECT oc.*, oc.client_auth_methods::text AS client_auth_methods, oc.auth_grant_types::text AS auth_grant_types, oc.response_types::text AS response_types, oc.redirect_uris::text AS redirect_uris, oc.post_logout_redirect_uris::text AS post_logout_redirect_uris, oc.grant_scopes::text AS grant_scopes, a.code_ AS app_code, a.name_ AS app_name, a.template_ AS app_template, a.client_id, a.client_secret, a.init_login_url, a.authorization_type, a.is_enabled AS enabled, a.is_configured AS configured FROM brainid_app_oidc_config oc INNER JOIN brainid_app a ON a.id_ = oc.app_id AND (a.is_deleted IS NULL OR a.is_deleted = FALSE) WHERE a.code_ = $1 AND (oc.is_deleted IS NULL OR oc.is_deleted = FALSE) LIMIT 1")
             .bind(app_code)
             .fetch_optional(&self.pool)
@@ -1164,7 +1164,7 @@ impl AppOidcConfigRepository for SqlxApplicationRepository {
     async fn get_by_app_id(
         &self,
         app_id: &str,
-    ) -> Result<Option<AppOidcConfigPO>, BrainIdException> {
+    ) -> Result<Option<AppOidcConfigRow>, BrainIdException> {
         let row = sqlx::query("SELECT oc.*, oc.client_auth_methods::text AS client_auth_methods, oc.auth_grant_types::text AS auth_grant_types, oc.response_types::text AS response_types, oc.redirect_uris::text AS redirect_uris, oc.post_logout_redirect_uris::text AS post_logout_redirect_uris, oc.grant_scopes::text AS grant_scopes, a.code_ AS app_code, a.name_ AS app_name, a.template_ AS app_template, a.client_id, a.client_secret, a.init_login_url, a.authorization_type, a.is_enabled AS enabled, a.is_configured AS configured FROM brainid_app_oidc_config oc INNER JOIN brainid_app a ON a.id_ = oc.app_id AND (a.is_deleted IS NULL OR a.is_deleted = FALSE) WHERE oc.app_id = $1 AND (oc.is_deleted IS NULL OR oc.is_deleted = FALSE) LIMIT 1")
             .bind(app_id)
             .fetch_optional(&self.pool)
@@ -1194,7 +1194,7 @@ impl AppSamlConfigRepository for SqlxApplicationRepository {
     async fn find_by_app_code(
         &self,
         app_code: &str,
-    ) -> Result<Option<AppSamlConfigPO>, BrainIdException> {
+    ) -> Result<Option<AppSamlConfigRow>, BrainIdException> {
         let row = sqlx::query("SELECT sc.*, a.code_ AS app_code, a.name_ AS app_name, a.template_ AS app_template, a.client_id, a.client_secret, a.init_login_url, a.authorization_type, a.is_enabled AS enabled, a.is_configured AS configured FROM brainid_app_saml_config sc INNER JOIN brainid_app a ON a.id_ = sc.app_id AND (a.is_deleted IS NULL OR a.is_deleted = FALSE) WHERE a.code_ = $1 AND (sc.is_deleted IS NULL OR sc.is_deleted = FALSE) LIMIT 1")
             .bind(app_code)
             .fetch_optional(&self.pool)
@@ -1223,7 +1223,7 @@ impl AppSamlConfigRepository for SqlxApplicationRepository {
     async fn get_by_app_id(
         &self,
         app_id: &str,
-    ) -> Result<Option<AppSamlConfigPO>, BrainIdException> {
+    ) -> Result<Option<AppSamlConfigRow>, BrainIdException> {
         let row = sqlx::query("SELECT sc.*, a.code_ AS app_code, a.name_ AS app_name, a.template_ AS app_template, a.client_id, a.client_secret, a.init_login_url, a.authorization_type, a.is_enabled AS enabled, a.is_configured AS configured FROM brainid_app_saml_config sc INNER JOIN brainid_app a ON a.id_ = sc.app_id AND (a.is_deleted IS NULL OR a.is_deleted = FALSE) WHERE sc.app_id = $1 AND (sc.is_deleted IS NULL OR sc.is_deleted = FALSE) LIMIT 1")
             .bind(app_id)
             .fetch_optional(&self.pool)
@@ -1265,7 +1265,7 @@ pub fn build_application_loader(
     let oidc: Arc<dyn AppOidcConfigRepository> = repo.clone();
     let saml: Arc<dyn AppSamlConfigRepository> = repo;
     let services: Vec<Arc<dyn ApplicationService>> = vec![
-        Arc::new(CasStandardApplicationServiceImpl::new(
+        Arc::new(CasStandardApplicationService::new(
             cas,
             accounts.clone(),
             groups.clone(),
@@ -1273,7 +1273,7 @@ pub fn build_application_loader(
             policies.clone(),
             uc_public_base_url,
         )),
-        Arc::new(FormStandardApplicationServiceImpl::new(
+        Arc::new(FormStandardApplicationService::new(
             accounts.clone(),
             groups.clone(),
             form,
@@ -1281,7 +1281,7 @@ pub fn build_application_loader(
             policies.clone(),
             uc_public_base_url,
         )),
-        Arc::new(JwtStandardApplicationServiceImpl::new(
+        Arc::new(JwtStandardApplicationService::new(
             jwt,
             groups.clone(),
             certs.clone(),
@@ -1290,7 +1290,7 @@ pub fn build_application_loader(
             policies.clone(),
             uc_public_base_url,
         )),
-        Arc::new(OidcStandardApplicationServiceImpl::new(
+        Arc::new(OidcStandardApplicationService::new(
             certs.clone(),
             groups.clone(),
             accounts.clone(),
@@ -1299,7 +1299,7 @@ pub fn build_application_loader(
             oidc,
             auth_public_base_url,
         )),
-        Arc::new(SamlStandardApplicationServiceImpl::new(
+        Arc::new(SamlStandardApplicationService::new(
             saml,
             certs.clone(),
             groups.clone(),

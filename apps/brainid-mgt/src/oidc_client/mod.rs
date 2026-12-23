@@ -48,13 +48,13 @@ use crate::state::AppState;
 
 pub const MGT_CLIENT_ID: &str = "mgt";
 pub const OIDC_CALLBACK_PATH: &str = "/login/oauth2/code/mgt";
-pub const OIDC_AUTHORIZATION_REQUEST_ATTRIBUTE: &str = "org.springframework.security.oauth2.client.web.HttpSessionOAuth2AuthorizationRequestRepository.AUTHORIZATION_REQUEST";
+pub const OIDC_AUTHORIZATION_REQUEST_ATTRIBUTE: &str = "brainid.security.oauth2.client.web.HttpSessionOAuth2AuthorizationRequestRepository.AUTHORIZATION_REQUEST";
 const LEGACY_AUTHORIZATION_REQUEST_ATTRIBUTE: &str =
-    "org.springframework.security.oauth2.core.endpoint.OAuth2AuthorizationRequest";
+    "brainid.security.oauth2.core.endpoint.OAuth2AuthorizationRequest";
 const OIDC_ID_TOKEN_ATTRIBUTE: &str = "brainid_oidc_id_token";
-const SPRING_SECURITY_CONTEXT_ATTRIBUTE: &str = "SPRING_SECURITY_CONTEXT";
-const SPRING_SAVED_REQUEST_ATTRIBUTE: &str = "SPRING_SECURITY_SAVED_REQUEST";
-const AUTHENTICATION_EXCEPTION_ATTRIBUTE: &str = "SPRING_SECURITY_LAST_EXCEPTION";
+const BRAINID_SECURITY_CONTEXT_ATTRIBUTE: &str = "BRAINID_SECURITY_CONTEXT";
+const BRAINID_SAVED_REQUEST_ATTRIBUTE: &str = "BRAINID_SECURITY_SAVED_REQUEST";
+const AUTHENTICATION_EXCEPTION_ATTRIBUTE: &str = "BRAINID_SECURITY_LAST_EXCEPTION";
 const AUTHORIZATION_SCOPES: [&str; 4] = [
     scopes::OPENID,
     scopes::PROFILE,
@@ -508,7 +508,7 @@ impl StoredAuthorizationRequest {
         let authorization_request_uri = build_authorization_redirect(settings, self)
             .unwrap_or_else(|_| settings.authorization_endpoint());
         json!({
-            "@class": "org.springframework.security.oauth2.core.endpoint.OAuth2AuthorizationRequest",
+            "@class": "brainid.security.oauth2.core.endpoint.OAuth2AuthorizationRequest",
             "additionalParameters": {
                 "@class": "java.util.Collections$UnmodifiableMap",
                 "nonce": nonce_hash,
@@ -1074,7 +1074,7 @@ fn build_java_user_details_json(user: &UserEntity) -> Value {
         "authorities": [
             "java.util.Collections$UnmodifiableSet",
             [json!({
-                "@class": "org.springframework.security.core.authority.SimpleGrantedAuthority",
+                "@class": "brainid.security.core.authority.SimpleGrantedAuthority",
                 "authority": authority,
             })],
         ],
@@ -1110,13 +1110,13 @@ fn build_security_context(
         .map(|user_type| user_type.r#type.clone())
         .unwrap_or_else(|| UserType::USER_TYPE.to_string());
     json!({
-        "@class": "org.springframework.security.core.context.SecurityContextImpl",
+        "@class": "brainid.security.core.context.SecurityContextImpl",
         "authentication": {
-            "@class": "org.springframework.security.authentication.UsernamePasswordAuthenticationToken",
+            "@class": "brainid.security.authentication.UsernamePasswordAuthenticationToken",
             "authorities": [
                 "java.util.Collections$UnmodifiableRandomAccessList",
                 [json!({
-                    "@class": "org.springframework.security.core.authority.SimpleGrantedAuthority",
+                    "@class": "brainid.security.core.authority.SimpleGrantedAuthority",
                     "authority": authority,
                 })],
             ],
@@ -1165,7 +1165,7 @@ fn session_admin_identity(
     attributes: &BTreeMap<String, Value>,
     session_id: &str,
 ) -> Option<AdminIdentity> {
-    let mut context = attributes.get(SPRING_SECURITY_CONTEXT_ATTRIBUTE)?.clone();
+    let mut context = attributes.get(BRAINID_SECURITY_CONTEXT_ATTRIBUTE)?.clone();
     if let Value::String(text) = context {
         context = serde_json::from_str(&text).ok()?;
     }
@@ -1173,7 +1173,7 @@ fn session_admin_identity(
 }
 
 fn session_geo_location(attributes: &BTreeMap<String, Value>) -> Option<GeoLocation> {
-    let mut context = attributes.get(SPRING_SECURITY_CONTEXT_ATTRIBUTE)?.clone();
+    let mut context = attributes.get(BRAINID_SECURITY_CONTEXT_ATTRIBUTE)?.clone();
     if let Value::String(text) = context {
         context = serde_json::from_str(&text).ok()?;
     }
@@ -1435,11 +1435,11 @@ async fn handle_callback(
     );
     let mut attributes = session.attributes.clone();
     attributes.remove(OIDC_AUTHORIZATION_REQUEST_ATTRIBUTE);
-    attributes.remove(SPRING_SAVED_REQUEST_ATTRIBUTE);
+    attributes.remove(BRAINID_SAVED_REQUEST_ATTRIBUTE);
     attributes.remove(AUTHENTICATION_EXCEPTION_ATTRIBUTE);
     attributes.remove(BRAINID_SECURITY_SAVED_REDIRECT);
     attributes.insert(
-        SPRING_SECURITY_CONTEXT_ATTRIBUTE.to_string(),
+        BRAINID_SECURITY_CONTEXT_ATTRIBUTE.to_string(),
         security_context,
     );
     attributes.insert(OIDC_ID_TOKEN_ATTRIBUTE.to_string(), Value::String(id_token));

@@ -46,12 +46,12 @@ use crate::session::{self, ParsedAuthentication};
 use crate::user::{PostgresUserStore, UserDetails, UserService};
 
 pub const UC_CLIENT_ID: &str = "uc";
-pub const OIDC_AUTHORIZATION_REQUEST_ATTRIBUTE: &str = "org.springframework.security.oauth2.client.web.HttpSessionOAuth2AuthorizationRequestRepository.AUTHORIZATION_REQUEST";
+pub const OIDC_AUTHORIZATION_REQUEST_ATTRIBUTE: &str = "brainid.security.oauth2.client.web.HttpSessionOAuth2AuthorizationRequestRepository.AUTHORIZATION_REQUEST";
 const LEGACY_AUTHORIZATION_REQUEST_ATTRIBUTE: &str =
-    "org.springframework.security.oauth2.core.endpoint.OAuth2AuthorizationRequest";
+    "brainid.security.oauth2.core.endpoint.OAuth2AuthorizationRequest";
 pub const OIDC_ID_TOKEN_ATTRIBUTE: &str = "brainid_oidc_id_token";
-const SPRING_SECURITY_CONTEXT_ATTRIBUTE: &str = "SPRING_SECURITY_CONTEXT";
-const SPRING_SAVED_REQUEST_ATTRIBUTE: &str = "SPRING_SECURITY_SAVED_REQUEST";
+const BRAINID_SECURITY_CONTEXT_ATTRIBUTE: &str = "BRAINID_SECURITY_CONTEXT";
+const BRAINID_SAVED_REQUEST_ATTRIBUTE: &str = "BRAINID_SECURITY_SAVED_REQUEST";
 const AUTHORIZATION_SCOPES: [&str; 4] = [
     scopes::OPENID,
     scopes::PROFILE,
@@ -431,7 +431,7 @@ impl StoredAuthorizationRequest {
         let authorization_request_uri = build_authorization_redirect(settings, self)
             .unwrap_or_else(|_| settings.authorization_endpoint());
         json!({
-            "@class": "org.springframework.security.oauth2.core.endpoint.OAuth2AuthorizationRequest",
+            "@class": "brainid.security.oauth2.core.endpoint.OAuth2AuthorizationRequest",
             "additionalParameters": {
                 "@class": "java.util.Collections$UnmodifiableMap",
                 "nonce": nonce_hash,
@@ -895,9 +895,9 @@ async fn handle_callback(
     let mut attributes = session.attributes.clone();
     attributes.remove(OIDC_AUTHORIZATION_REQUEST_ATTRIBUTE);
     attributes.remove(BRAINID_SECURITY_SAVED_REDIRECT);
-    attributes.remove(SPRING_SAVED_REQUEST_ATTRIBUTE);
+    attributes.remove(BRAINID_SAVED_REQUEST_ATTRIBUTE);
     attributes.insert(
-        SPRING_SECURITY_CONTEXT_ATTRIBUTE.to_string(),
+        BRAINID_SECURITY_CONTEXT_ATTRIBUTE.to_string(),
         security_context,
     );
     attributes.insert(OIDC_ID_TOKEN_ATTRIBUTE.to_string(), Value::String(id_token));
@@ -1139,9 +1139,9 @@ fn build_security_context(
 ) -> Value {
     let principal = build_java_user_details_json(user);
     json!({
-        "@class": "org.springframework.security.core.context.SecurityContextImpl",
+        "@class": "brainid.security.core.context.SecurityContextImpl",
         "authentication": {
-            "@class": "org.springframework.security.authentication.UsernamePasswordAuthenticationToken",
+            "@class": "brainid.security.authentication.UsernamePasswordAuthenticationToken",
             "authorities": ["java.util.Collections$UnmodifiableRandomAccessList", []],
             "credentials": null,
             "details": {

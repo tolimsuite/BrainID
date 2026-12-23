@@ -1,6 +1,6 @@
 use async_trait::async_trait;
-use brainid_communal::entity::app::po::AppGroupPO;
 use brainid_communal::entity::app::query::AppGroupQueryParam;
+use brainid_communal::entity::app::row::AppGroupRow;
 use brainid_communal::entity::app::{AppEntity, AppGroupEntity};
 use brainid_communal::enums::app::{AppGroupType, AppProtocol, AppType, AuthorizationType};
 use brainid_support::repository::base::BaseEntity;
@@ -72,7 +72,7 @@ impl AppStore for PostgresAppStore {
         &self,
         subject_ids: &[String],
         query: AppGroupQueryParam,
-    ) -> Result<Vec<AppGroupPO>, ApiError> {
+    ) -> Result<Vec<AppGroupRow>, ApiError> {
         let mut builder = QueryBuilder::<Postgres>::new(
             "SELECT g.id_, g.name_, g.code_, g.type_, g.create_time, g.remark_, COALESCE(ass.app_count, 0) AS app_count FROM brainid_app_group g LEFT JOIN (SELECT aga.group_id AS group_id, COUNT(DISTINCT aga.id_) AS app_count FROM brainid_app_group_association aga LEFT JOIN brainid_app app ON app.id_ = aga.app_id AND (app.is_deleted IS NULL OR app.is_deleted = FALSE) LEFT JOIN brainid_app_access_policy app_acce ON app.id_ = app_acce.app_id AND app_acce.is_enabled = TRUE AND (app_acce.is_deleted IS NULL OR app_acce.is_deleted = FALSE) WHERE (aga.is_deleted IS NULL OR aga.is_deleted = FALSE) AND (app_acce.subject_id = ANY(",
         );
@@ -114,7 +114,7 @@ impl AppStore for PostgresAppStore {
         for row in rows {
             let group_type: Option<String> = row.try_get("type_")?;
             let app_count: i64 = row.try_get("app_count")?;
-            groups.push(AppGroupPO {
+            groups.push(AppGroupRow {
                 entity: AppGroupEntity {
                     base: BaseEntity {
                         id: row.try_get("id_")?,

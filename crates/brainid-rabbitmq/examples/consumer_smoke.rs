@@ -55,7 +55,7 @@ fn main() {
     tracing_subscriber::fmt().with_env_filter("info").init();
     let config = RabbitMqConfig::from_env_if_configured()
         .expect("valid RabbitMQ config")
-        .expect("SPRING_RABBITMQ_* is not configured");
+        .expect("BRAINID_RABBITMQ_* is not configured");
     let (sender, receiver) = mpsc::sync_channel(32);
     let handler = Arc::new(RecordingHandler { sender });
     let template = AmqpRabbitTemplate::connect(config.clone()).expect("RabbitMQ template");

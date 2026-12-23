@@ -45,7 +45,7 @@ impl std::error::Error for JwtStoreError {}
 
 pub const JWT_AUTHENTICATION_CLASS: &str = "cn.tolim.brainid.protocol.jwt.JwtAuthentication";
 pub const AUTHENTICATION_TOKEN_CLASS: &str =
-    "org.springframework.security.authentication.UsernamePasswordAuthenticationToken";
+    "brainid.security.authentication.UsernamePasswordAuthenticationToken";
 pub const USER_DETAILS_CLASS: &str = "cn.tolim.brainid.support.security.userdetails.UserDetails";
 
 #[derive(Debug, Clone)]

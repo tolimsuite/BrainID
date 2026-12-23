@@ -1,8 +1,8 @@
-use brainid_communal::entity::account::po::UserPO;
+use brainid_communal::entity::account::row::UserRow;
 use brainid_communal::entity::account::{OrganizationEntity, UserDetailEntity, UserEntity};
 use brainid_communal::entity::app::AppAccountEntity;
-use brainid_communal::entity::app::po::AppAccountPO;
 use brainid_communal::entity::app::query::AppAccountQueryParam;
+use brainid_communal::entity::app::row::AppAccountRow;
 use brainid_communal::enums::UserStatus;
 use brainid_support::constant::ROOT_NODE;
 use brainid_support::enums::BaseEnum;
@@ -13,16 +13,16 @@ use brainid_support::util::phone::{get_phone_area_code, get_phone_number};
 use chrono::{Local, NaiveDate};
 use uuid::Uuid;
 
-use crate::error::{ServiceError, ServiceResult};
-use crate::password::PasswordEncoder;
-use crate::pojo::app_account::{
+use crate::api_models::app_account::{
     AppAccountCreateParam, AppAccountListResult, OapiV1AppAccountQuery,
 };
-use crate::pojo::organization::{
+use crate::api_models::organization::{
     OrganizationChildResult, OrganizationCreateParam, OrganizationResult, OrganizationUpdateParam,
 };
-use crate::pojo::page::{OpenApiPage, pagination};
-use crate::pojo::user::{UserCreateParam, UserListResult, UserResult, UserUpdateParam};
+use crate::api_models::page::{OpenApiPage, pagination};
+use crate::api_models::user::{UserCreateParam, UserListResult, UserResult, UserUpdateParam};
+use crate::error::{ServiceError, ServiceResult};
+use crate::password::PasswordEncoder;
 use crate::service::Paged;
 use crate::status::OpenApiStatus;
 
@@ -32,7 +32,7 @@ pub fn has_text(value: Option<&str>) -> bool {
     value.is_some_and(|text| text.chars().any(|character| !character.is_whitespace()))
 }
 
-pub fn app_account_po_to_result(po: &AppAccountPO) -> AppAccountListResult {
+pub fn app_account_po_to_result(po: &AppAccountRow) -> AppAccountListResult {
     AppAccountListResult {
         id: po.entity.base.id.clone(),
         app_id: po.entity.app_id.clone(),
@@ -50,7 +50,7 @@ pub fn app_account_po_to_result(po: &AppAccountPO) -> AppAccountListResult {
 }
 
 pub fn app_account_page_to_result(
-    paged: Paged<AppAccountPO>,
+    paged: Paged<AppAccountRow>,
     page: &PageModel,
 ) -> OpenApiPage<AppAccountListResult> {
     if paged.items.is_empty() {
@@ -300,7 +300,7 @@ pub fn user_to_result(
     Some(result)
 }
 
-pub fn user_po_to_user_list_result(po: &UserPO) -> UserListResult {
+pub fn user_po_to_user_list_result(po: &UserRow) -> UserListResult {
     let entity = &po.entity;
     UserListResult {
         id: entity.base.id.clone(),
@@ -315,14 +315,14 @@ pub fn user_po_to_user_list_result(po: &UserPO) -> UserListResult {
         data_origin: entity.data_origin.clone(),
         last_auth_time: entity.last_auth_time,
         org_display_path: po.org_display_path.clone(),
-        // Java's UserPO constructor does not copy lastUpdatePasswordTime into list rows.
+        // Java's UserRow constructor does not copy lastUpdatePasswordTime into list rows.
         last_update_password_time: None,
         ..UserListResult::default()
     }
 }
 
 pub fn user_page_to_list_result(
-    paged: Paged<UserPO>,
+    paged: Paged<UserRow>,
     page: &PageModel,
 ) -> OpenApiPage<UserListResult> {
     if paged.items.is_empty() {
@@ -356,8 +356,8 @@ mod tests {
     use chrono::NaiveDate;
 
     use super::*;
-    use crate::pojo::organization::OrganizationCreateParam;
-    use crate::pojo::organization::OrganizationUpdateParam;
+    use crate::api_models::organization::OrganizationCreateParam;
+    use crate::api_models::organization::OrganizationUpdateParam;
     use brainid_communal::enums::account::OrganizationType;
     use brainid_communal::enums::app::{AppProtocol, AppType};
 
@@ -375,7 +375,7 @@ mod tests {
             .unwrap()
             .and_hms_opt(0, 0, 0)
             .unwrap();
-        let po = AppAccountPO {
+        let po = AppAccountRow {
             entity: AppAccountEntity {
                 base: BaseEntity {
                     id: Some("account-id".to_string()),
@@ -392,7 +392,7 @@ mod tests {
             app_name: Some("App".to_string()),
             app_protocol: Some(AppProtocol::Form),
             app_type: Some(AppType::Standard),
-            ..AppAccountPO::default()
+            ..AppAccountRow::default()
         };
         let result = app_account_po_to_result(&po);
         assert_eq!(result.id.as_deref(), Some("account-id"));
@@ -532,7 +532,7 @@ mod tests {
             ..UserEntity::default()
         };
         entity.base.id = Some("user-id".to_string());
-        let po = UserPO {
+        let po = UserRow {
             entity,
             org_display_path: Some("/Root/Engineering".to_string()),
         };

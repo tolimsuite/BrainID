@@ -33,7 +33,7 @@ use tower::ServiceExt;
 
 use super::jwt::{JsonWebKey, JsonWebKeySet, JwtVerificationError};
 use super::*;
-use crate::admin_guard::SPRING_SECURITY_CONTEXT;
+use crate::admin_guard::BRAINID_SECURITY_CONTEXT;
 use crate::state::AppState;
 
 const ACCEPT_JSON: &str = "application/json, text/plain, */*";
@@ -631,7 +631,7 @@ fn authorization_redirect_uses_the_mgt_client_and_pkce_challenge() {
     let value = stored.to_session_value(&settings);
     assert_eq!(
         value["@class"],
-        "org.springframework.security.oauth2.core.endpoint.OAuth2AuthorizationRequest"
+        "brainid.security.oauth2.core.endpoint.OAuth2AuthorizationRequest"
     );
     assert_eq!(value["attributes"]["registrationId"], "mgt");
     assert_eq!(value["attributes"]["nonce"], "nonce-1");
@@ -755,7 +755,7 @@ async fn callback_exchanges_code_verifies_id_token_and_creates_mgt_session() {
     let session = store.saved_session(&new_session_id).expect("new session");
     let context = session
         .attributes
-        .get(SPRING_SECURITY_CONTEXT)
+        .get(BRAINID_SECURITY_CONTEXT)
         .expect("security context");
     let identity = admin_identity_from_context(context, &new_session_id).expect("admin identity");
     assert_eq!(identity.user_id.as_deref(), Some("admin-1"));
@@ -880,7 +880,7 @@ async fn callback_resumes_saved_get_and_post_redirects() {
                 .attributes
                 .contains_key(BRAINID_SECURITY_SAVED_REDIRECT)
         );
-        assert!(saved.attributes.contains_key(SPRING_SECURITY_CONTEXT));
+        assert!(saved.attributes.contains_key(BRAINID_SECURITY_CONTEXT));
     }
 }
 

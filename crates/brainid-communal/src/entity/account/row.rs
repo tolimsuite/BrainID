@@ -9,7 +9,7 @@ use super::UserEntity;
 
 #[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase", default)]
-pub struct OrganizationMemberPO {
+pub struct OrganizationMemberRow {
     pub id: Option<String>,
     pub user_id: Option<String>,
     pub org_id: Option<String>,
@@ -19,7 +19,7 @@ pub struct OrganizationMemberPO {
 
 #[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase", default)]
-pub struct OrganizationPO {
+pub struct OrganizationRow {
     pub id: Option<String>,
     pub name: Option<String>,
     pub code: Option<String>,
@@ -40,7 +40,7 @@ pub struct OrganizationPO {
 
 #[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase", default)]
-pub struct UserIdpBindPO {
+pub struct UserIdpBindRow {
     pub id: Option<String>,
     pub user_id: Option<String>,
     pub user_name: Option<String>,
@@ -59,7 +59,7 @@ pub struct UserIdpBindPO {
 
 #[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase", default)]
-pub struct UserPO {
+pub struct UserRow {
     #[serde(flatten)]
     pub entity: UserEntity,
     pub org_display_path: Option<String>,
@@ -71,7 +71,7 @@ mod tests {
 
     #[test]
     fn user_po_serializes_inherited_and_own_fields_as_flat_camel_case() {
-        let po = UserPO {
+        let po = UserRow {
             entity: UserEntity {
                 username: Some("alice".to_string()),
                 phone_area_code: Some("86".to_string()),
@@ -85,7 +85,7 @@ mod tests {
         assert_eq!(json["orgDisplayPath"], "/root/team");
         assert!(json.get("entity").is_none());
         assert!(json.get("org_display_path").is_none());
-        let decoded: UserPO = serde_json::from_value(json).expect("user po deserializes");
+        let decoded: UserRow = serde_json::from_value(json).expect("user po deserializes");
         assert_eq!(decoded, po);
     }
 
@@ -93,14 +93,14 @@ mod tests {
     fn organization_po_serializes_type_remark_primary_and_custom_fields() {
         let mut custom_fields = HashMap::new();
         custom_fields.insert("region".to_string(), serde_json::json!("cn-east"));
-        let po = OrganizationPO {
+        let po = OrganizationRow {
             id: Some("org-1".to_string()),
             r#type: Some(OrganizationType::Unit),
             primary: Some(true),
             remark: Some("note".to_string()),
             custom_fields: Some(custom_fields),
             identity_source_id: Some("source-1".to_string()),
-            ..OrganizationPO::default()
+            ..OrganizationRow::default()
         };
         let json = serde_json::to_value(&po).expect("organization po serializes");
         assert_eq!(json["type"], "unit");
@@ -108,14 +108,14 @@ mod tests {
         assert_eq!(json["identitySourceId"], "source-1");
         assert_eq!(json["customFields"]["region"], "cn-east");
         assert_eq!(json["id"], "org-1");
-        let decoded: OrganizationPO =
+        let decoded: OrganizationRow =
             serde_json::from_value(json).expect("organization po deserializes");
         assert_eq!(decoded, po);
     }
 
     #[test]
     fn user_idp_bind_po_and_organization_member_po_use_camel_case_names() {
-        let bind = UserIdpBindPO {
+        let bind = UserIdpBindRow {
             id: Some("bind-1".to_string()),
             user_name: Some("alice".to_string()),
             state_code: Some("86".to_string()),
@@ -125,7 +125,7 @@ mod tests {
                 chrono::NaiveDate::from_ymd_opt(2026, 12, 22).expect("valid date"),
                 chrono::NaiveTime::from_hms_opt(9, 8, 7).expect("valid time"),
             )),
-            ..UserIdpBindPO::default()
+            ..UserIdpBindRow::default()
         };
         let json = serde_json::to_value(&bind).expect("bind po serializes");
         assert_eq!(json["userName"], "alice");
@@ -134,11 +134,11 @@ mod tests {
         assert_eq!(json["idpName"], "DingTalk");
         assert_eq!(json["bindTime"], "2026-12-22T09:08:07");
 
-        let member = OrganizationMemberPO {
+        let member = OrganizationMemberRow {
             id: Some("member-1".to_string()),
             org_name: Some("Root".to_string()),
             display_path: Some("/root".to_string()),
-            ..OrganizationMemberPO::default()
+            ..OrganizationMemberRow::default()
         };
         let json = serde_json::to_value(&member).expect("member po serializes");
         assert_eq!(json["orgName"], "Root");

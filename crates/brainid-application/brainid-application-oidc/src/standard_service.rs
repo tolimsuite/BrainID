@@ -15,19 +15,19 @@ use brainid_support::exception::BrainIdException;
 use brainid_support::i18n::Messages;
 use chrono::Duration;
 
-use crate::abstract_oidc_application_service::AbstractOidcApplicationService;
 use crate::application_service::OidcApplicationService;
+use crate::contract::AppOidcStandardSaveConfigParam;
 use crate::converter::AppOidcStandardConfigConverter;
 use crate::icon::BASE64_ICON;
 use crate::model::OidcProtocolConfig;
-use crate::pojo::AppOidcStandardSaveConfigParam;
+use crate::oidc_application_service_base::OidcApplicationServiceBase;
 
-pub struct OidcStandardApplicationServiceImpl {
-    service: AbstractOidcApplicationService,
+pub struct OidcStandardApplicationService {
+    service: OidcApplicationServiceBase,
     oidc_public_base_url: String,
 }
 
-impl OidcStandardApplicationServiceImpl {
+impl OidcStandardApplicationService {
     pub fn new(
         app_cert_repository: Arc<dyn AppCertRepository>,
         app_group_association_repository: Arc<dyn AppGroupAssociationRepository>,
@@ -38,7 +38,7 @@ impl OidcStandardApplicationServiceImpl {
         oidc_public_base_url: impl Into<String>,
     ) -> Self {
         Self {
-            service: AbstractOidcApplicationService::new(
+            service: OidcApplicationServiceBase::new(
                 app_cert_repository,
                 app_group_association_repository,
                 app_account_repository,
@@ -67,7 +67,7 @@ impl OidcStandardApplicationServiceImpl {
 }
 
 #[async_trait]
-impl OidcApplicationService for OidcStandardApplicationServiceImpl {
+impl OidcApplicationService for OidcStandardApplicationService {
     async fn get_protocol_config(
         &self,
         app_code: &str,
@@ -77,7 +77,7 @@ impl OidcApplicationService for OidcStandardApplicationServiceImpl {
 }
 
 #[async_trait]
-impl ApplicationService for OidcStandardApplicationServiceImpl {
+impl ApplicationService for OidcStandardApplicationService {
     fn code(&self) -> String {
         "oidc".to_string()
     }
@@ -331,7 +331,7 @@ mod tests {
     use std::sync::Mutex;
     use std::sync::atomic::{AtomicUsize, Ordering};
 
-    use brainid_communal::entity::app::po::AppOidcConfigPO;
+    use brainid_communal::entity::app::row::AppOidcConfigRow;
     use brainid_communal::entity::app::{
         AppAccountEntity, AppCertEntity, AppGroupAssociationEntity,
     };
@@ -346,8 +346,8 @@ mod tests {
     struct FakeRepos {
         apps: Mutex<HashMap<String, AppEntity>>,
         oidc_entities: Mutex<HashMap<String, AppOidcConfigEntity>>,
-        oidc_pos: Mutex<HashMap<String, AppOidcConfigPO>>,
-        oidc_by_code: Mutex<HashMap<String, AppOidcConfigPO>>,
+        oidc_pos: Mutex<HashMap<String, AppOidcConfigRow>>,
+        oidc_by_code: Mutex<HashMap<String, AppOidcConfigRow>>,
         certs: Mutex<Vec<AppCertEntity>>,
         next_id: AtomicUsize,
         deleted_apps: Mutex<Vec<String>>,
@@ -394,7 +394,7 @@ mod tests {
             });
         }
 
-        fn seed_po(&self, po: AppOidcConfigPO) {
+        fn seed_po(&self, po: AppOidcConfigRow) {
             let app_id = po.entity.app_id.clone().unwrap_or_default();
             let app_code = po.app_code.clone().unwrap_or_default();
             self.oidc_pos.lock().unwrap().insert(app_id, po.clone());
@@ -515,7 +515,7 @@ mod tests {
         async fn find_by_app_code(
             &self,
             app_code: &str,
-        ) -> Result<Option<AppOidcConfigPO>, BrainIdException> {
+        ) -> Result<Option<AppOidcConfigRow>, BrainIdException> {
             Ok(self.oidc_by_code.lock().unwrap().get(app_code).cloned())
         }
 
@@ -529,7 +529,7 @@ mod tests {
         async fn get_by_app_id(
             &self,
             app_id: &str,
-        ) -> Result<Option<AppOidcConfigPO>, BrainIdException> {
+        ) -> Result<Option<AppOidcConfigRow>, BrainIdException> {
             Ok(self.oidc_pos.lock().unwrap().get(app_id).cloned())
         }
 
@@ -547,14 +547,14 @@ mod tests {
         }
     }
 
-    fn service(repos: Arc<FakeRepos>) -> OidcStandardApplicationServiceImpl {
+    fn service(repos: Arc<FakeRepos>) -> OidcStandardApplicationService {
         let certs: Arc<dyn AppCertRepository> = repos.clone();
         let groups: Arc<dyn AppGroupAssociationRepository> = repos.clone();
         let accounts: Arc<dyn AppAccountRepository> = repos.clone();
         let policies: Arc<dyn AppAccessPolicyRepository> = repos.clone();
         let apps: Arc<dyn AppRepository> = repos.clone();
         let oidc: Arc<dyn AppOidcConfigRepository> = repos;
-        OidcStandardApplicationServiceImpl::new(
+        OidcStandardApplicationService::new(
             certs,
             groups,
             accounts,
@@ -565,8 +565,8 @@ mod tests {
         )
     }
 
-    fn full_oidc_po() -> AppOidcConfigPO {
-        AppOidcConfigPO {
+    fn full_oidc_po() -> AppOidcConfigRow {
+        AppOidcConfigRow {
             entity: AppOidcConfigEntity {
                 app_id: Some("app-1".to_string()),
                 client_auth_methods: vec!["client_secret_basic".to_string()],

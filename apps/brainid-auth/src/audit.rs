@@ -32,7 +32,7 @@ pub struct SessionAuthIdentity {
 }
 
 /// Reads the identity fields the Rust session authentication JSON (or the mapped Spring
-/// `SPRING_SECURITY_CONTEXT` value) stores for a logged-in user.
+/// `BRAINID_SECURITY_CONTEXT` value) stores for a logged-in user.
 pub fn session_auth_identity(value: &serde_json::Value) -> Option<SessionAuthIdentity> {
     if value
         .get("authenticated")

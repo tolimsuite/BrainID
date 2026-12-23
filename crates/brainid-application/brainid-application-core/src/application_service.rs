@@ -95,13 +95,13 @@ pub trait ApplicationService: Send + Sync {
     ) -> Result<AppEntity, BrainIdException>;
 }
 
-pub struct AbstractApplicationService {
+pub struct ApplicationServiceBase {
     app_account_repository: Arc<dyn AppAccountRepository>,
     app_repository: Arc<dyn AppRepository>,
     app_group_association_repository: Arc<dyn AppGroupAssociationRepository>,
 }
 
-impl AbstractApplicationService {
+impl ApplicationServiceBase {
     pub fn new(
         app_account_repository: Arc<dyn AppAccountRepository>,
         app_group_association_repository: Arc<dyn AppGroupAssociationRepository>,
@@ -209,13 +209,13 @@ fn random_app_code() -> String {
         .collect()
 }
 
-pub struct AbstractCertApplicationService {
-    core: AbstractApplicationService,
+pub struct CertApplicationServiceBase {
+    core: ApplicationServiceBase,
     app_cert_repository: Arc<dyn AppCertRepository>,
     app_access_policy_repository: Arc<dyn AppAccessPolicyRepository>,
 }
 
-impl AbstractCertApplicationService {
+impl CertApplicationServiceBase {
     pub fn new(
         app_cert_repository: Arc<dyn AppCertRepository>,
         app_group_association_repository: Arc<dyn AppGroupAssociationRepository>,
@@ -224,7 +224,7 @@ impl AbstractCertApplicationService {
         app_repository: Arc<dyn AppRepository>,
     ) -> Self {
         Self {
-            core: AbstractApplicationService::new(
+            core: ApplicationServiceBase::new(
                 app_account_repository,
                 app_group_association_repository,
                 app_repository,
@@ -234,7 +234,7 @@ impl AbstractCertApplicationService {
         }
     }
 
-    pub fn core(&self) -> &AbstractApplicationService {
+    pub fn core(&self) -> &ApplicationServiceBase {
         &self.core
     }
 
@@ -505,7 +505,7 @@ mod tests {
             }),
             ..FakeAccounts::default()
         });
-        let service = AbstractApplicationService::new(
+        let service = ApplicationServiceBase::new(
             accounts,
             Arc::new(FakeGroups::default()),
             Arc::new(FakeApps::default()),
@@ -523,7 +523,7 @@ mod tests {
 
     #[tokio::test]
     async fn missing_default_app_account_raises_not_found() {
-        let service = AbstractApplicationService::new(
+        let service = ApplicationServiceBase::new(
             Arc::new(FakeAccounts::default()),
             Arc::new(FakeGroups::default()),
             Arc::new(FakeApps::default()),
@@ -540,7 +540,7 @@ mod tests {
     async fn create_app_generates_identifiers_and_saves() {
         let apps = Arc::new(FakeApps::default());
         let groups = Arc::new(FakeGroups::default());
-        let service = AbstractApplicationService::new(
+        let service = ApplicationServiceBase::new(
             Arc::new(FakeAccounts::default()),
             groups.clone(),
             apps.clone(),
@@ -583,7 +583,7 @@ mod tests {
     #[tokio::test]
     async fn create_app_with_groups_saves_associations() {
         let groups = Arc::new(FakeGroups::default());
-        let service = AbstractApplicationService::new(
+        let service = ApplicationServiceBase::new(
             Arc::new(FakeAccounts::default()),
             groups.clone(),
             Arc::new(FakeApps::default()),
@@ -611,7 +611,7 @@ mod tests {
         let certs = Arc::new(FakeCerts {
             saved: Mutex::new(Vec::new()),
         });
-        let cert_service = AbstractCertApplicationService::new(
+        let cert_service = CertApplicationServiceBase::new(
             certs.clone(),
             Arc::new(FakeGroups::default()),
             Arc::new(FakeAccounts::default()),

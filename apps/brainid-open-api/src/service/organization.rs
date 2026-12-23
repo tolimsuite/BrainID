@@ -5,6 +5,10 @@ use brainid_support::repository::page::PageModel;
 use uuid::Uuid;
 
 use crate::access_context::AccessContext;
+use crate::api_models::organization::{
+    OrganizationChildResult, OrganizationCreateParam, OrganizationResult, OrganizationUpdateParam,
+};
+use crate::api_models::page::{OpenApiPage, pagination};
 use crate::converters::{
     org_create_param_to_entity, org_update_param_to_entity, organization_to_result,
     organizations_to_child_results,
@@ -12,10 +16,6 @@ use crate::converters::{
 #[cfg(test)]
 use crate::error::ServiceError;
 use crate::error::ServiceResult;
-use crate::pojo::organization::{
-    OrganizationChildResult, OrganizationCreateParam, OrganizationResult, OrganizationUpdateParam,
-};
-use crate::pojo::page::{OpenApiPage, pagination};
 use crate::service::Paged;
 use crate::status::OpenApiStatus;
 
@@ -273,7 +273,7 @@ fn java_split_path(value: &str) -> Vec<&str> {
     parts
 }
 
-/// Mirrors `OrganizationServiceImpl.getNewDisplayPath` including LinkedHashMap ordering.
+/// Mirrors the original display-path behavior, including map ordering.
 pub fn get_new_display_path(id: &str, name: &str, path: &str, display_path: &str) -> String {
     let path_ids = java_split_path(path);
     let path_names = java_split_path(display_path);

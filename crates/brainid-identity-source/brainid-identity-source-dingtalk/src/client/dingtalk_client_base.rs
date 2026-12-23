@@ -1,6 +1,6 @@
 use std::time::{Duration, Instant};
 
-use brainid_identity_source_core::client::AbstractIdentitySourceClient;
+use brainid_identity_source_core::client::IdentitySourceClientBase;
 use brainid_support::exception::BrainIdException;
 use brainid_support::i18n::Messages;
 use serde::Deserialize;
@@ -36,20 +36,20 @@ struct CachedToken {
     expires_at: Instant,
 }
 
-pub struct AbstractDingTalkClient {
-    base: AbstractIdentitySourceClient<DingTalkConfig>,
+pub struct DingTalkClientBase {
+    base: IdentitySourceClientBase<DingTalkConfig>,
     http: reqwest::Client,
     access_token: Mutex<Option<CachedToken>>,
 }
 
-impl AbstractDingTalkClient {
+impl DingTalkClientBase {
     pub fn new(config: DingTalkConfig) -> Self {
         Self::with_http_client(config, reqwest::Client::new())
     }
 
     pub fn with_http_client(config: DingTalkConfig, http: reqwest::Client) -> Self {
         Self {
-            base: AbstractIdentitySourceClient::new(config),
+            base: IdentitySourceClientBase::new(config),
             http,
             access_token: Mutex::new(None),
         }

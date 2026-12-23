@@ -1,5 +1,6 @@
 pub mod access_context;
 pub mod access_token;
+pub mod api_models;
 pub mod audit;
 pub mod authorization;
 pub mod converters;
@@ -8,7 +9,6 @@ pub mod http;
 pub mod lock_middleware;
 pub mod lock_specs;
 pub mod password;
-pub mod pojo;
 pub mod repository;
 pub mod response;
 pub mod service;

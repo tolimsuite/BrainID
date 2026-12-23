@@ -2,7 +2,7 @@ use std::collections::BTreeMap;
 use std::sync::Arc;
 
 use async_trait::async_trait;
-use brainid_communal::entity::account::po::UserIdpBindPO;
+use brainid_communal::entity::account::row::UserIdpBindRow;
 use brainid_communal::entity::account::{ThirdPartyUserEntity, UserEntity, UserIdpBindEntity};
 use brainid_communal::entity::authn::IdentityProviderEntity;
 use brainid_protocol_oidc::principal::{FactorAuthority, PrincipalAuthentication, UserPrincipal};
@@ -232,7 +232,7 @@ pub trait IdentityProviderStore: Send + Sync {
         &self,
         provider_id: &str,
         open_id: &str,
-    ) -> Result<Option<UserIdpBindPO>, BrainIdException>;
+    ) -> Result<Option<UserIdpBindRow>, BrainIdException>;
     async fn find_third_party_user(
         &self,
         open_id: &str,
@@ -425,7 +425,7 @@ mod tests {
     #[derive(Default)]
     struct FakeIdentityStore {
         providers: Mutex<HashMap<String, IdentityProviderEntity>>,
-        binds: Mutex<HashMap<(String, String), UserIdpBindPO>>,
+        binds: Mutex<HashMap<(String, String), UserIdpBindRow>>,
         third_party: Mutex<HashMap<(String, String), ThirdPartyUserEntity>>,
         bind_counts: Mutex<HashMap<String, i64>>,
         saved_binds: Mutex<Vec<UserIdpBindEntity>>,
@@ -444,7 +444,7 @@ mod tests {
             &self,
             provider_id: &str,
             open_id: &str,
-        ) -> Result<Option<UserIdpBindPO>, BrainIdException> {
+        ) -> Result<Option<UserIdpBindRow>, BrainIdException> {
             Ok(self
                 .binds
                 .lock()
@@ -564,7 +564,7 @@ mod tests {
             .binds
             .lock()
             .unwrap()
-            .insert(("idp-1".into(), "open-1".into()), UserIdpBindPO::default());
+            .insert(("idp-1".into(), "open-1".into()), UserIdpBindRow::default());
         assert!(
             service
                 .check_idp_user_is_exist_bind("open-1", "idp-1")
@@ -652,7 +652,7 @@ mod tests {
         );
         store.binds.lock().unwrap().insert(
             ("idp-1".into(), "open-1".into()),
-            UserIdpBindPO {
+            UserIdpBindRow {
                 user_id: Some("user-1".into()),
                 ..Default::default()
             },

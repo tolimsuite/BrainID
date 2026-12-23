@@ -790,7 +790,7 @@ async fn callback_resumes_saved_get_redirect_and_removes_it_from_new_session() {
             .attributes
             .contains_key(BRAINID_SECURITY_SAVED_REDIRECT)
     );
-    assert!(saved.attributes.contains_key("SPRING_SECURITY_CONTEXT"));
+    assert!(saved.attributes.contains_key("BRAINID_SECURITY_CONTEXT"));
 }
 
 #[tokio::test]
@@ -1700,7 +1700,7 @@ fn authorization_request_session_value_uses_the_spring_security_java_shape() {
     let value = stored.to_session_value(&settings);
     assert_eq!(
         value["@class"],
-        "org.springframework.security.oauth2.core.endpoint.OAuth2AuthorizationRequest"
+        "brainid.security.oauth2.core.endpoint.OAuth2AuthorizationRequest"
     );
     assert_eq!(value["attributes"]["nonce"], "nonce-1");
     assert_eq!(value["attributes"]["code_verifier"], "verifier-1");

@@ -1,24 +1,24 @@
 use async_trait::async_trait;
 use brainid_support::i18n::Messages;
 
-use crate::storage::abstract_storage::{AbstractStorage, Storage};
 use crate::storage::config::StorageConfig;
 use crate::storage::exception::{StorageProviderException, UploadException};
+use crate::storage::storage_base::{Storage, StorageBase};
 
 #[derive(Debug, Clone)]
 pub struct MinIoStorage {
-    base: AbstractStorage,
+    base: StorageBase,
 }
 
 impl MinIoStorage {
     pub fn new(config: StorageConfig) -> Result<Self, StorageProviderException> {
         config.validate()?;
         Ok(Self {
-            base: AbstractStorage::new(config),
+            base: StorageBase::new(config),
         })
     }
 
-    pub fn base(&self) -> &AbstractStorage {
+    pub fn base(&self) -> &StorageBase {
         &self.base
     }
 }

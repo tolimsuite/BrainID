@@ -13,9 +13,9 @@ pub const CREATION_TIME_KEY: &str = "creationTime";
 pub const LAST_ACCESSED_TIME_KEY: &str = "lastAccessedTime";
 pub const MAX_INACTIVE_INTERVAL_KEY: &str = "maxInactiveInterval";
 pub const ATTRIBUTE_PREFIX: &str = "sessionAttr:";
-const SPRING_SECURITY_CONTEXT: &str = "SPRING_SECURITY_CONTEXT";
+const BRAINID_SECURITY_CONTEXT: &str = "BRAINID_SECURITY_CONTEXT";
 pub const PRINCIPAL_NAME_INDEX_NAME: &str =
-    "org.springframework.session.FindByIndexNameSessionRepository.PRINCIPAL_NAME_INDEX_NAME";
+    "brainid.session.FindByIndexNameSessionRepository.PRINCIPAL_NAME_INDEX_NAME";
 
 mod optional_local_date_time {
     use chrono::NaiveDateTime;
@@ -136,7 +136,7 @@ impl StoredSession {
     }
 
     fn session_details(&self) -> Option<Session> {
-        let value = self.attributes.get(SPRING_SECURITY_CONTEXT)?;
+        let value = self.attributes.get(BRAINID_SECURITY_CONTEXT)?;
         let context: StoredSecurityContext = serde_json::from_value(value.clone()).ok()?;
         let authentication = context.authentication?;
         let details = authentication.details?;
@@ -604,7 +604,7 @@ mod tests {
         );
         if let Some(context) = context {
             entries.insert(
-                format!("{ATTRIBUTE_PREFIX}{SPRING_SECURITY_CONTEXT}"),
+                format!("{ATTRIBUTE_PREFIX}{BRAINID_SECURITY_CONTEXT}"),
                 context,
             );
         }
@@ -666,11 +666,11 @@ mod tests {
         assert_eq!(registry.namespace(), "brainid-auth");
         assert_eq!(
             registry.principal_key_prefix(),
-            "brainid-auth:index:org.springframework.session.FindByIndexNameSessionRepository.PRINCIPAL_NAME_INDEX_NAME:"
+            "brainid-auth:index:brainid.session.FindByIndexNameSessionRepository.PRINCIPAL_NAME_INDEX_NAME:"
         );
         assert_eq!(
             registry.principal_key("alice"),
-            "brainid-auth:index:org.springframework.session.FindByIndexNameSessionRepository.PRINCIPAL_NAME_INDEX_NAME:alice"
+            "brainid-auth:index:brainid.session.FindByIndexNameSessionRepository.PRINCIPAL_NAME_INDEX_NAME:alice"
         );
         assert_eq!(registry.session_key_prefix(), "brainid-auth:sessions:");
     }
@@ -752,7 +752,8 @@ mod tests {
     fn registry_lists_and_deletes_sessions_by_principal() {
         let now = Utc::now();
         let store = Arc::new(MockStore::default());
-        let prefix = "ns:index:org.springframework.session.FindByIndexNameSessionRepository.PRINCIPAL_NAME_INDEX_NAME:";
+        let prefix =
+            "ns:index:brainid.session.FindByIndexNameSessionRepository.PRINCIPAL_NAME_INDEX_NAME:";
         store
             .sets
             .lock()
@@ -777,7 +778,7 @@ mod tests {
     fn session_information_filters_expired_unless_requested() {
         let now = Utc::now();
         let store = Arc::new(MockStore::default());
-        let key = "ns:index:org.springframework.session.FindByIndexNameSessionRepository.PRINCIPAL_NAME_INDEX_NAME:alice";
+        let key = "ns:index:brainid.session.FindByIndexNameSessionRepository.PRINCIPAL_NAME_INDEX_NAME:alice";
         store
             .sets
             .lock()

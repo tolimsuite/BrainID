@@ -3,7 +3,7 @@ use brainid_identity_source_core::IdentitySourceConfigValidator;
 use brainid_support::exception::{BrainIdException, CONSTRAINT_VIOLATION_EXCEPTION};
 use brainid_support::i18n::Messages;
 
-use crate::client::AbstractDingTalkClient;
+use crate::client::DingTalkClientBase;
 use crate::config::DingTalkConfig;
 
 #[derive(Debug, Clone, Copy, Default)]
@@ -37,7 +37,7 @@ fn constraint_violation(message: String) -> BrainIdException {
 impl IdentitySourceConfigValidator<DingTalkConfig> for DingTalkConfigValidator {
     async fn validate(&self, config: &DingTalkConfig) -> Result<bool, BrainIdException> {
         Self::validate_required(config)?;
-        let client = AbstractDingTalkClient::new(config.clone());
+        let client = DingTalkClientBase::new(config.clone());
         let token = client.request_access_token().await?;
         if let Some(corp_id) = config
             .corp_id

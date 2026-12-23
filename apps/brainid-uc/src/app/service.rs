@@ -2,8 +2,8 @@ use std::sync::Arc;
 
 use async_trait::async_trait;
 use brainid_communal::entity::app::AppEntity;
-use brainid_communal::entity::app::po::AppGroupPO;
 use brainid_communal::entity::app::query::AppGroupQueryParam;
+use brainid_communal::entity::app::row::AppGroupRow;
 use brainid_support::repository::page::{Page, PageModel};
 use brainid_support::security::userdetails::Application;
 
@@ -21,7 +21,7 @@ pub trait AppStore: Send + Sync {
         &self,
         subject_ids: &[String],
         query: AppGroupQueryParam,
-    ) -> Result<Vec<AppGroupPO>, ApiError>;
+    ) -> Result<Vec<AppGroupRow>, ApiError>;
 }
 
 pub struct AppService {
@@ -125,7 +125,7 @@ mod tests {
         apps: Vec<AppEntity>,
         last_subject_ids: Mutex<Vec<String>>,
         last_query: Mutex<Option<AppGroupQueryParam>>,
-        groups: Vec<AppGroupPO>,
+        groups: Vec<AppGroupRow>,
     }
 
     #[async_trait]
@@ -148,7 +148,7 @@ mod tests {
             &self,
             subject_ids: &[String],
             query: AppGroupQueryParam,
-        ) -> Result<Vec<AppGroupPO>, ApiError> {
+        ) -> Result<Vec<AppGroupRow>, ApiError> {
             *self.last_subject_ids.lock().unwrap() = subject_ids.to_vec();
             *self.last_query.lock().unwrap() = Some(query);
             Ok(self.groups.clone())
@@ -290,7 +290,7 @@ mod tests {
 
     #[tokio::test]
     async fn group_list_passes_subjects_and_query_to_store() {
-        let group = AppGroupPO {
+        let group = AppGroupRow {
             entity: brainid_communal::entity::app::AppGroupEntity {
                 base: BaseEntity {
                     id: Some("group-1".to_string()),

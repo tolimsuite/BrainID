@@ -6,10 +6,10 @@ use brainid_communal::constant::protocol_constants::{
     },
 };
 use brainid_communal::entity::app::AppCasConfigEntity;
-use brainid_communal::entity::app::po::AppCasConfigPO;
+use brainid_communal::entity::app::row::AppCasConfigRow;
 use chrono::Duration;
 
-use crate::pojo::{AppCasConfigGetResult, AppCasProtocolEndpoint, AppCasSaveConfigParam};
+use crate::contract::{AppCasConfigGetResult, AppCasProtocolEndpoint, AppCasSaveConfigParam};
 
 #[derive(Debug, Clone, Copy, Default)]
 pub struct AppCasConfigConverter;
@@ -31,7 +31,7 @@ impl AppCasConfigConverter {
     }
 
     pub fn entity_converter_to_cas_config_result(
-        po: Option<&AppCasConfigPO>,
+        po: Option<&AppCasConfigRow>,
         uc_public_base_url: &str,
     ) -> Option<AppCasConfigGetResult> {
         let po = po?;
@@ -92,7 +92,7 @@ mod tests {
 
     #[test]
     fn converts_a_stored_config_into_a_get_result() {
-        let po = AppCasConfigPO {
+        let po = AppCasConfigRow {
             entity: AppCasConfigEntity {
                 app_id: Some("app-1".to_string()),
                 service_urls: vec!["https://app.example.com/cas".to_string()],
@@ -103,7 +103,7 @@ mod tests {
             app_code: Some("cas-app".to_string()),
             init_login_url: Some("https://uc.example.com/login".to_string()),
             authorization_type: Some(AuthorizationType::Authorization),
-            ..AppCasConfigPO::default()
+            ..AppCasConfigRow::default()
         };
         let result = AppCasConfigConverter::entity_converter_to_cas_config_result(
             Some(&po),

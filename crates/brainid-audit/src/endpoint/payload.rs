@@ -97,7 +97,7 @@ mod date_format {
 mod tests {
     use chrono::NaiveDate;
 
-    use crate::endpoint::pojo::{AuditListQuery, AuditListResult};
+    use crate::endpoint::payload::{AuditListQuery, AuditListResult};
     use crate::enums::EventStatus;
     use crate::error::AuditError;
     use crate::event::types::EventType;

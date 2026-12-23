@@ -18,7 +18,7 @@ use brainid_support::repository::base::BaseEntity;
 use chrono::{DateTime, Utc};
 use uuid::Uuid;
 
-use crate::processor::abstract_post_processor::{AbstractIdentitySourcePostProcessor, is_blank};
+use crate::processor::post_processor_base::{IdentitySourcePostProcessorBase, is_blank};
 use crate::repository::{
     OrganizationMemberRepository, OrganizationRepository, UserDetailRepository,
     UserGroupMemberRepository, UserRepository,
@@ -65,7 +65,7 @@ struct ProcessOutcome {
 }
 
 pub struct DefaultIdentitySourceUserPostProcessor {
-    base: AbstractIdentitySourcePostProcessor,
+    base: IdentitySourcePostProcessorBase,
     user_repository: Arc<dyn UserRepository>,
     user_detail_repository: Arc<dyn UserDetailRepository>,
     organization_repository: Arc<dyn OrganizationRepository>,
@@ -75,7 +75,7 @@ pub struct DefaultIdentitySourceUserPostProcessor {
 
 impl DefaultIdentitySourceUserPostProcessor {
     pub fn new(
-        base: AbstractIdentitySourcePostProcessor,
+        base: IdentitySourcePostProcessorBase,
         user_repository: Arc<dyn UserRepository>,
         user_detail_repository: Arc<dyn UserDetailRepository>,
         organization_repository: Arc<dyn OrganizationRepository>,

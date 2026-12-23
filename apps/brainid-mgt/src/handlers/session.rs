@@ -17,7 +17,7 @@ use serde::Serialize;
 use serde_json::{Map, Value};
 
 use crate::admin_guard::{
-    AdminIdentity, SPRING_SECURITY_CONTEXT, parse_security_context, session_expired,
+    AdminIdentity, BRAINID_SECURITY_CONTEXT, parse_security_context, session_expired,
 };
 use crate::handlers::{ApiError, ApiResult};
 use crate::services::wire::{empty_ok_response, ok_response, strip_nulls};
@@ -26,7 +26,7 @@ use crate::state::AppState;
 pub const MGT_SESSION_NAMESPACE: &str = "brainid:mgt:session";
 pub const AUTH_SESSION_NAMESPACE: &str = "brainid:auth:session";
 const PRINCIPAL_NAME_INDEX_NAME: &str =
-    "org.springframework.session.FindByIndexNameSessionRepository.PRINCIPAL_NAME_INDEX_NAME";
+    "brainid.session.FindByIndexNameSessionRepository.PRINCIPAL_NAME_INDEX_NAME";
 
 fn strip_class_keys(value: Value) -> Value {
     match value {
@@ -418,7 +418,7 @@ struct CurrentUserResult {
 fn session_authentication_status(
     attributes: &BTreeMap<String, Value>,
 ) -> (bool, Option<&'static str>) {
-    let Some(context) = attributes.get(SPRING_SECURITY_CONTEXT) else {
+    let Some(context) = attributes.get(BRAINID_SECURITY_CONTEXT) else {
         return (false, None);
     };
     let context = match context {
@@ -534,13 +534,13 @@ async fn current_user(
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::admin_guard::SPRING_SECURITY_CONTEXT;
+    use crate::admin_guard::BRAINID_SECURITY_CONTEXT;
 
     #[test]
     fn extracts_principal_and_details_from_security_context() {
         let mut entries = HashMap::new();
         entries.insert(
-            format!("sessionAttr:{SPRING_SECURITY_CONTEXT}"),
+            format!("sessionAttr:{BRAINID_SECURITY_CONTEXT}"),
             serde_json::json!({
                 "authentication": {
                     "principal": {
@@ -597,10 +597,10 @@ mod tests {
         let mut attributes = BTreeMap::new();
         assert_eq!(session_authentication_status(&attributes), (false, None));
         attributes.insert(
-            SPRING_SECURITY_CONTEXT.to_string(),
+            BRAINID_SECURITY_CONTEXT.to_string(),
             serde_json::json!({
                 "authentication": {
-                    "@class": "org.springframework.security.authentication.UsernamePasswordAuthenticationToken",
+                    "@class": "brainid.security.authentication.UsernamePasswordAuthenticationToken",
                     "authenticated": true,
                     "principal": {"needChangePassword": false}
                 }
@@ -608,7 +608,7 @@ mod tests {
         );
         assert_eq!(session_authentication_status(&attributes), (true, None));
         attributes.insert(
-            SPRING_SECURITY_CONTEXT.to_string(),
+            BRAINID_SECURITY_CONTEXT.to_string(),
             serde_json::json!({
                 "authentication": {
                     "authenticated": true,
@@ -621,10 +621,10 @@ mod tests {
             (true, Some("require_reset_password"))
         );
         attributes.insert(
-            SPRING_SECURITY_CONTEXT.to_string(),
+            BRAINID_SECURITY_CONTEXT.to_string(),
             serde_json::json!({
                 "authentication": {
-                    "@class": "org.springframework.security.authentication.AnonymousAuthenticationToken",
+                    "@class": "brainid.security.authentication.AnonymousAuthenticationToken",
                     "authenticated": true
                 }
             }),

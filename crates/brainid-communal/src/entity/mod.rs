@@ -37,10 +37,10 @@ mod tests {
         assert_default_json_round_trip::<account::UserGroupMemberEntity>();
         assert_default_json_round_trip::<account::UserHistoryPasswordEntity>();
         assert_default_json_round_trip::<account::UserIdpBindEntity>();
-        assert_default_json_round_trip::<account::po::OrganizationMemberPO>();
-        assert_default_json_round_trip::<account::po::OrganizationPO>();
-        assert_default_json_round_trip::<account::po::UserIdpBindPO>();
-        assert_default_json_round_trip::<account::po::UserPO>();
+        assert_default_json_round_trip::<account::row::OrganizationMemberRow>();
+        assert_default_json_round_trip::<account::row::OrganizationRow>();
+        assert_default_json_round_trip::<account::row::UserIdpBindRow>();
+        assert_default_json_round_trip::<account::row::UserRow>();
         assert_default_json_round_trip::<account::query::UserGroupMemberListQuery>();
         assert_default_json_round_trip::<account::query::UserListNotInGroupQuery>();
         assert_default_json_round_trip::<account::query::UserListQuery>();
@@ -57,15 +57,15 @@ mod tests {
         assert_default_json_round_trip::<app::AppJwtConfigEntity>();
         assert_default_json_round_trip::<app::AppOidcConfigEntity>();
         assert_default_json_round_trip::<app::AppSamlConfigEntity>();
-        assert_default_json_round_trip::<app::po::AppAccessPolicyPO>();
-        assert_default_json_round_trip::<app::po::AppAccountPO>();
-        assert_default_json_round_trip::<app::po::AppCasConfigPO>();
-        assert_default_json_round_trip::<app::po::AppFormConfigPO>();
-        assert_default_json_round_trip::<app::po::AppGroupPO>();
-        assert_default_json_round_trip::<app::po::AppJwtConfigPO>();
-        assert_default_json_round_trip::<app::po::AppOidcConfigPO>();
-        assert_default_json_round_trip::<app::po::AppPO>();
-        assert_default_json_round_trip::<app::po::AppSamlConfigPO>();
+        assert_default_json_round_trip::<app::row::AppAccessPolicyRow>();
+        assert_default_json_round_trip::<app::row::AppAccountRow>();
+        assert_default_json_round_trip::<app::row::AppCasConfigRow>();
+        assert_default_json_round_trip::<app::row::AppFormConfigRow>();
+        assert_default_json_round_trip::<app::row::AppGroupRow>();
+        assert_default_json_round_trip::<app::row::AppJwtConfigRow>();
+        assert_default_json_round_trip::<app::row::AppOidcConfigRow>();
+        assert_default_json_round_trip::<app::row::AppRow>();
+        assert_default_json_round_trip::<app::row::AppSamlConfigRow>();
         assert_default_json_round_trip::<app::query::AppAccessPolicyQueryParam>();
         assert_default_json_round_trip::<app::query::AppAccountQueryParam>();
         assert_default_json_round_trip::<app::query::AppGroupAssociationListQueryParam>();
@@ -103,9 +103,9 @@ mod tests {
         assert_eq!(user, account::UserEntity::default());
         let app: app::AppEntity = serde_json::from_str("{}").expect("empty app parses");
         assert_eq!(app, app::AppEntity::default());
-        let po: app::po::AppOidcConfigPO =
+        let po: app::row::AppOidcConfigRow =
             serde_json::from_str("{}").expect("empty oidc po parses");
-        assert_eq!(po, app::po::AppOidcConfigPO::default());
+        assert_eq!(po, app::row::AppOidcConfigRow::default());
         let job: identitysource::config::JobConfig =
             serde_json::from_str("{}").expect("empty job config parses");
         assert_eq!(job, identitysource::config::JobConfig::default());

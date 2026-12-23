@@ -1329,7 +1329,7 @@ async function grantFixtureAppToSession(client, sessionId) {
   const key = 'brainid:auth:session:sessions:' + sessionId;
   const type = await client.command('TYPE', key);
   if (type === 'hash') {
-    const raw = await client.command('HGET', key, 'sessionAttr:SPRING_SECURITY_CONTEXT');
+    const raw = await client.command('HGET', key, 'sessionAttr:BRAINID_SECURITY_CONTEXT');
     if (typeof raw !== 'string' || raw.length === 0) {
       return 'no-spring-context';
     }
@@ -1355,7 +1355,7 @@ async function grantFixtureAppToSession(client, sessionId) {
         },
       ],
     ];
-    await client.command('HSET', key, 'sessionAttr:SPRING_SECURITY_CONTEXT', JSON.stringify(context));
+    await client.command('HSET', key, 'sessionAttr:BRAINID_SECURITY_CONTEXT', JSON.stringify(context));
     return 'patched';
   }
   if (type === 'string') {
@@ -1402,9 +1402,9 @@ async function main() {
     throw new Error('base URL must be http(s): ' + base);
   }
 
-  const host = process.env.BRAINID_E2E_REDIS_HOST || process.env.SPRING_DATA_REDIS_HOST || 'localhost';
-  const port = process.env.BRAINID_E2E_REDIS_PORT || process.env.SPRING_DATA_REDIS_PORT || '6379';
-  const db = process.env.BRAINID_E2E_REDIS_DB || process.env.SPRING_DATA_REDIS_DATABASE || '9';
+  const host = process.env.BRAINID_E2E_REDIS_HOST || process.env.BRAINID_REDIS_HOST || 'localhost';
+  const port = process.env.BRAINID_E2E_REDIS_PORT || process.env.BRAINID_REDIS_PORT || '6379';
+  const db = process.env.BRAINID_E2E_REDIS_DB || process.env.BRAINID_REDIS_DATABASE || '9';
   const password = process.env.BRAINID_E2E_REDIS_PASSWORD || '';
   let redis;
   try {

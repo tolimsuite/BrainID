@@ -1,6 +1,6 @@
 use std::sync::Arc;
 
-use brainid_application_core::AbstractCertApplicationService;
+use brainid_application_core::CertApplicationServiceBase;
 use brainid_application_core::exception::{
     app_cert_not_exist_exception, app_config_not_exist_exception, app_not_exist_exception,
 };
@@ -8,18 +8,18 @@ use brainid_application_core::repository::{
     AppAccessPolicyRepository, AppAccountRepository, AppCertRepository,
     AppGroupAssociationRepository, AppJwtConfigRepository, AppRepository,
 };
-use brainid_communal::entity::app::po::AppJwtConfigPO;
+use brainid_communal::entity::app::row::AppJwtConfigRow;
 use brainid_communal::enums::app::AppCertUsingType;
 use brainid_support::exception::BrainIdException;
 
 use crate::model::JwtProtocolConfig;
 
-pub struct AbstractJwtApplicationService {
-    cert: AbstractCertApplicationService,
+pub struct JwtApplicationServiceBase {
+    cert: CertApplicationServiceBase,
     app_jwt_config_repository: Arc<dyn AppJwtConfigRepository>,
 }
 
-impl AbstractJwtApplicationService {
+impl JwtApplicationServiceBase {
     pub fn new(
         app_jwt_config_repository: Arc<dyn AppJwtConfigRepository>,
         app_group_association_repository: Arc<dyn AppGroupAssociationRepository>,
@@ -29,7 +29,7 @@ impl AbstractJwtApplicationService {
         app_access_policy_repository: Arc<dyn AppAccessPolicyRepository>,
     ) -> Self {
         Self {
-            cert: AbstractCertApplicationService::new(
+            cert: CertApplicationServiceBase::new(
                 app_cert_repository,
                 app_group_association_repository,
                 app_account_repository,
@@ -40,7 +40,7 @@ impl AbstractJwtApplicationService {
         }
     }
 
-    pub fn cert(&self) -> &AbstractCertApplicationService {
+    pub fn cert(&self) -> &CertApplicationServiceBase {
         &self.cert
     }
 
@@ -99,7 +99,7 @@ fn default_if_blank(primary: Option<&str>, fallback: Option<&str>) -> Option<Str
 }
 
 fn protocol_config_from_po(
-    po: &AppJwtConfigPO,
+    po: &AppJwtConfigRow,
     cert: &brainid_communal::entity::app::AppCertEntity,
 ) -> Result<JwtProtocolConfig, BrainIdException> {
     Ok(JwtProtocolConfig {

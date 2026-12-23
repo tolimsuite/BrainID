@@ -3,7 +3,7 @@ use std::sync::Arc;
 
 use brainid_application_all::brainid_application_core::ApplicationService;
 use brainid_application_all::brainid_application_core::ApplicationServiceLoader;
-use brainid_communal::entity::app::po::AppGroupPO;
+use brainid_communal::entity::app::row::AppGroupRow;
 use brainid_communal::entity::app::{AppEntity, AppGroupEntity};
 use brainid_communal::enums::app::{AppType, OpenApiScope};
 use brainid_support::exception::BrainIdException;
@@ -166,7 +166,7 @@ pub fn app_group_association_diff(
     (add, remove)
 }
 
-pub fn app_group_list_result(po: &AppGroupPO) -> AppGroupListResult {
+pub fn app_group_list_result(po: &AppGroupRow) -> AppGroupListResult {
     AppGroupListResult {
         id: po.entity.base.id.clone(),
         name: po.entity.name.clone(),

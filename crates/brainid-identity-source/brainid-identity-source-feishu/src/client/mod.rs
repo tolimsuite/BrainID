@@ -1,5 +1,5 @@
-mod abstract_feishu_client;
 mod feishu_client;
+mod feishu_client_base;
 
-pub use abstract_feishu_client::AbstractFeiShuClient;
 pub use feishu_client::FeiShuClient;
+pub use feishu_client_base::FeiShuClientBase;

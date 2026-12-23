@@ -1,7 +1,7 @@
 use async_trait::async_trait;
 use brainid_communal::entity::app::AppAccountEntity;
-use brainid_communal::entity::app::po::AppAccountPO;
 use brainid_communal::entity::app::query::AppAccountQueryParam;
+use brainid_communal::entity::app::row::AppAccountRow as AppAccountRecord;
 use brainid_communal::enums::app::{AppProtocol, AppType};
 use brainid_support::repository::base::BaseEntity;
 use chrono::NaiveDateTime;
@@ -75,8 +75,8 @@ struct AppAccountListRow {
     app_protocol: Option<String>,
 }
 
-fn row_to_po(row: AppAccountListRow) -> AppAccountPO {
-    AppAccountPO {
+fn row_to_record(row: AppAccountListRow) -> AppAccountRecord {
+    AppAccountRecord {
         entity: AppAccountEntity {
             base: BaseEntity {
                 id: Some(row.id_),
@@ -120,7 +120,7 @@ impl AppAccountStore for SqlxAppAccountStore {
         query: &AppAccountQueryParam,
         offset: i64,
         limit: i64,
-    ) -> Result<Paged<AppAccountPO>, sqlx::Error> {
+    ) -> Result<Paged<AppAccountRecord>, sqlx::Error> {
         let username = like_pattern(&query.username);
         let user_id = exact_value(&query.user_id);
         let account = like_pattern(&query.account);
@@ -149,7 +149,7 @@ impl AppAccountStore for SqlxAppAccountStore {
             .fetch_one(&self.pool)
             .await?;
         Ok(Paged {
-            items: rows.into_iter().map(row_to_po).collect(),
+            items: rows.into_iter().map(row_to_record).collect(),
             total,
         })
     }

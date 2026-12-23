@@ -4,7 +4,7 @@ use axum::extract::{Extension, Path, Query, RawQuery, State};
 use axum::response::Response;
 use axum::routing::{delete, get, post, put};
 use axum::{Json, Router};
-use brainid_communal::entity::account::po::UserPO;
+use brainid_communal::entity::account::row::UserRow;
 use brainid_communal::entity::account::{UserDetailEntity, UserEntity};
 use brainid_communal::enums::{CheckValidityType, UserStatus};
 use brainid_core::web::API_PREFIX;
@@ -255,7 +255,7 @@ async fn user_list(
     for row in &rows {
         let entity = db::user_from_row(row)?;
         let org_display_path: Option<String> = row.try_get("org_display_path")?;
-        items.push(svc::user_list_result(&UserPO {
+        items.push(svc::user_list_result(&UserRow {
             entity,
             org_display_path,
         }));
@@ -325,7 +325,7 @@ async fn user_not_in_group_list(
     for row in &rows {
         let entity = db::user_from_row(row)?;
         let org_display_path: Option<String> = row.try_get("org_display_path")?;
-        items.push(svc::user_list_result(&UserPO {
+        items.push(svc::user_list_result(&UserRow {
             entity,
             org_display_path,
         }));
@@ -913,7 +913,7 @@ async fn user_group_members(
     for row in &rows {
         let entity = db::user_from_row(row)?;
         let org_display_path: Option<String> = row.try_get("org_display_path")?;
-        items.push(svc::group_member_result(&UserPO {
+        items.push(svc::group_member_result(&UserRow {
             entity,
             org_display_path,
         }));

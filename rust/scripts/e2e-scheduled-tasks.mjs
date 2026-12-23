@@ -136,18 +136,18 @@ async function main() {
   console.log('started isolated schema fixtures (status_ widened to varchar(64)); holding the UserUnlockTask lock');
   const env = { ...process.env };
   for (const name of Object.keys(env)) {
-    if (/^SPRING_RABBITMQ_/i.test(name)) delete env[name];
+    if (/^BRAINID_RABBITMQ_/i.test(name)) delete env[name];
   }
   Object.assign(env, {
     PORT,
     BRAINID_SCHEDULER_ENABLED: 'true',
     BRAINID_SCHEDULER_CRON_OVERRIDE: '* * * * * *',
-    SPRING_DATA_REDIS_DATABASE: REDIS_DB,
-    SPRING_DATA_REDIS_HOST: process.env.SPRING_DATA_REDIS_HOST || 'localhost',
-    SPRING_DATA_REDIS_PORT: process.env.SPRING_DATA_REDIS_PORT || '6379',
-    SPRING_DATASOURCE_URL: withSearchPath(process.env.SPRING_DATASOURCE_URL || 'jdbc:postgresql://localhost:5432/brainid'),
-    SPRING_DATASOURCE_USERNAME: process.env.SPRING_DATASOURCE_USERNAME || 'brainid',
-    SPRING_DATASOURCE_PASSWORD: process.env.SPRING_DATASOURCE_PASSWORD || 'brainid',
+    BRAINID_REDIS_DATABASE: REDIS_DB,
+    BRAINID_REDIS_HOST: process.env.BRAINID_REDIS_HOST || 'localhost',
+    BRAINID_REDIS_PORT: process.env.BRAINID_REDIS_PORT || '6379',
+    BRAINID_DATASOURCE_URL: withSearchPath(process.env.BRAINID_DATASOURCE_URL || 'jdbc:postgresql://localhost:5432/brainid'),
+    BRAINID_DATASOURCE_USERNAME: process.env.BRAINID_DATASOURCE_USERNAME || 'brainid',
+    BRAINID_DATASOURCE_PASSWORD: process.env.BRAINID_DATASOURCE_PASSWORD || 'brainid',
   });
   child = spawn(BIN, [], { cwd: ROOT, env, stdio: ['ignore', 'pipe', 'pipe'] });
   child.stdout.on('data', (chunk) => { logs += chunk.toString(); });

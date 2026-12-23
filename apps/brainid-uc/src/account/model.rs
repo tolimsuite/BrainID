@@ -1,5 +1,5 @@
 use brainid_communal::constant::authn_constants::AUTHN_PATH;
-use brainid_communal::entity::account::po::UserIdpBindPO;
+use brainid_communal::entity::account::row::UserIdpBindRow;
 use brainid_communal::entity::account::{UserDetailEntity, UserEntity};
 use brainid_communal::entity::authn::IdentityProviderEntity;
 use brainid_communal::enums::MessageNoticeChannel;
@@ -289,7 +289,7 @@ pub fn identity_provider_authorization_path(
 
 pub fn to_bound_idp_list(
     providers: &[IdentityProviderEntity],
-    bindings: &[UserIdpBindPO],
+    bindings: &[UserIdpBindRow],
     auth_public_base_url: &str,
 ) -> Result<Vec<BoundIdpListResult>, BrainIdException> {
     let base_url = auth_public_base_url.trim_end_matches('/');
@@ -363,12 +363,12 @@ mod tests {
 
     #[test]
     fn maps_bound_identity_providers() {
-        let bind = UserIdpBindPO {
+        let bind = UserIdpBindRow {
             id: Some("bind-1".to_string()),
             user_id: Some("user-1".to_string()),
             idp_id: Some("idp-1".to_string()),
             open_id: Some("open-id".to_string()),
-            ..UserIdpBindPO::default()
+            ..UserIdpBindRow::default()
         };
         let results =
             to_bound_idp_list(&[provider()], &[bind], "https://sso.example.com/").unwrap();

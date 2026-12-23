@@ -9,7 +9,7 @@ pub const SESSION_NAMESPACE: &str = "brainid:auth:session";
 /// Spring Session's `SpringSessionBackedSessionInformation.EXPIRED` attribute name. Sessions
 /// marked with it are skipped by the session registry and rejected by `ConcurrentSessionFilter`.
 pub const EXPIRED_SESSION_ATTRIBUTE: &str =
-    "org.springframework.session.security.SpringSessionBackedSessionInformation.EXPIRED";
+    "brainid.session.security.SpringSessionBackedSessionInformation.EXPIRED";
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct ConcurrentSessionInfo {
@@ -78,7 +78,7 @@ pub fn parse_document_session(session_id: &str, raw: &str) -> Option<ConcurrentS
                 .or_else(|| parse_timestamp(value.get("authenticationTime"))),
         ),
         _ => match attributes
-            .get("SPRING_SECURITY_CONTEXT")
+            .get("BRAINID_SECURITY_CONTEXT")
             .and_then(parse_spring_context)
         {
             Some((authenticated, username)) => (authenticated, username, None),
@@ -111,7 +111,7 @@ pub fn parse_hash_session(
         .get("sessionAttr:brainid.auth.authentication")
         .and_then(|raw| serde_json::from_str::<Value>(raw).ok());
     let spring = entries
-        .get("sessionAttr:SPRING_SECURITY_CONTEXT")
+        .get("sessionAttr:BRAINID_SECURITY_CONTEXT")
         .and_then(|raw| serde_json::from_str::<Value>(raw).ok());
     let (authenticated, username) = match custom.as_ref() {
         Some(value) if value.get("authenticated").and_then(Value::as_bool) == Some(true) => (
@@ -336,7 +336,7 @@ mod tests {
     fn parses_spring_hash_sessions_with_principal_and_expired_attribute() {
         let entries = BTreeMap::from([
             (
-                "sessionAttr:SPRING_SECURITY_CONTEXT".to_string(),
+                "sessionAttr:BRAINID_SECURITY_CONTEXT".to_string(),
                 serde_json::json!({
                     "authentication": {
                         "authenticated": true,

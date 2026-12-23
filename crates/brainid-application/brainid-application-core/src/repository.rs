@@ -1,6 +1,6 @@
 use async_trait::async_trait;
-use brainid_communal::entity::app::po::{
-    AppCasConfigPO, AppFormConfigPO, AppJwtConfigPO, AppOidcConfigPO, AppSamlConfigPO,
+use brainid_communal::entity::app::row::{
+    AppCasConfigRow, AppFormConfigRow, AppJwtConfigRow, AppOidcConfigRow, AppSamlConfigRow,
 };
 use brainid_communal::entity::app::{
     AppAccountEntity, AppCasConfigEntity, AppCertEntity, AppEntity, AppFormConfigEntity,
@@ -56,13 +56,15 @@ pub trait AppCasConfigRepository: Send + Sync {
     async fn find_by_app_code(
         &self,
         app_code: &str,
-    ) -> Result<Option<AppCasConfigPO>, BrainIdException>;
+    ) -> Result<Option<AppCasConfigRow>, BrainIdException>;
     async fn find_by_app_id(
         &self,
         app_id: &str,
     ) -> Result<Option<AppCasConfigEntity>, BrainIdException>;
-    async fn get_by_app_id(&self, app_id: &str)
-    -> Result<Option<AppCasConfigPO>, BrainIdException>;
+    async fn get_by_app_id(
+        &self,
+        app_id: &str,
+    ) -> Result<Option<AppCasConfigRow>, BrainIdException>;
     async fn save(&self, entity: AppCasConfigEntity) -> Result<(), BrainIdException>;
     async fn delete_by_app_id(&self, app_id: &str) -> Result<(), BrainIdException>;
 }
@@ -72,7 +74,7 @@ pub trait AppFormConfigRepository: Send + Sync {
     async fn find_by_app_code(
         &self,
         app_code: &str,
-    ) -> Result<Option<AppFormConfigPO>, BrainIdException>;
+    ) -> Result<Option<AppFormConfigRow>, BrainIdException>;
     async fn find_by_app_id(
         &self,
         app_id: &str,
@@ -80,7 +82,7 @@ pub trait AppFormConfigRepository: Send + Sync {
     async fn get_by_app_id(
         &self,
         app_id: &str,
-    ) -> Result<Option<AppFormConfigPO>, BrainIdException>;
+    ) -> Result<Option<AppFormConfigRow>, BrainIdException>;
     async fn save(&self, entity: AppFormConfigEntity) -> Result<(), BrainIdException>;
     async fn delete_by_app_id(&self, app_id: &str) -> Result<(), BrainIdException>;
 }
@@ -90,13 +92,15 @@ pub trait AppJwtConfigRepository: Send + Sync {
     async fn find_by_app_code(
         &self,
         app_code: &str,
-    ) -> Result<Option<AppJwtConfigPO>, BrainIdException>;
+    ) -> Result<Option<AppJwtConfigRow>, BrainIdException>;
     async fn find_by_app_id(
         &self,
         app_id: &str,
     ) -> Result<Option<AppJwtConfigEntity>, BrainIdException>;
-    async fn get_by_app_id(&self, app_id: &str)
-    -> Result<Option<AppJwtConfigPO>, BrainIdException>;
+    async fn get_by_app_id(
+        &self,
+        app_id: &str,
+    ) -> Result<Option<AppJwtConfigRow>, BrainIdException>;
     async fn save(&self, entity: AppJwtConfigEntity) -> Result<(), BrainIdException>;
     async fn delete_by_app_id(&self, app_id: &str) -> Result<(), BrainIdException>;
 }
@@ -106,7 +110,7 @@ pub trait AppOidcConfigRepository: Send + Sync {
     async fn find_by_app_code(
         &self,
         app_code: &str,
-    ) -> Result<Option<AppOidcConfigPO>, BrainIdException>;
+    ) -> Result<Option<AppOidcConfigRow>, BrainIdException>;
     async fn find_by_app_id(
         &self,
         app_id: &str,
@@ -114,7 +118,7 @@ pub trait AppOidcConfigRepository: Send + Sync {
     async fn get_by_app_id(
         &self,
         app_id: &str,
-    ) -> Result<Option<AppOidcConfigPO>, BrainIdException>;
+    ) -> Result<Option<AppOidcConfigRow>, BrainIdException>;
     async fn save(&self, entity: AppOidcConfigEntity) -> Result<(), BrainIdException>;
     async fn delete_by_app_id(&self, app_id: &str) -> Result<(), BrainIdException>;
 }
@@ -124,7 +128,7 @@ pub trait AppSamlConfigRepository: Send + Sync {
     async fn find_by_app_code(
         &self,
         app_code: &str,
-    ) -> Result<Option<AppSamlConfigPO>, BrainIdException>;
+    ) -> Result<Option<AppSamlConfigRow>, BrainIdException>;
     async fn find_by_app_id(
         &self,
         app_id: &str,
@@ -132,7 +136,7 @@ pub trait AppSamlConfigRepository: Send + Sync {
     async fn get_by_app_id(
         &self,
         app_id: &str,
-    ) -> Result<Option<AppSamlConfigPO>, BrainIdException>;
+    ) -> Result<Option<AppSamlConfigRow>, BrainIdException>;
     async fn save(&self, entity: AppSamlConfigEntity) -> Result<(), BrainIdException>;
     async fn delete_by_app_id(&self, app_id: &str) -> Result<(), BrainIdException>;
 }

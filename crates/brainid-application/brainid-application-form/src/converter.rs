@@ -2,9 +2,9 @@ use brainid_communal::constant::protocol_constants::{
     APP_CODE_VARIABLE, form_endpoint_constants::FORM_SSO_PATH,
 };
 use brainid_communal::entity::app::AppFormConfigEntity;
-use brainid_communal::entity::app::po::AppFormConfigPO;
+use brainid_communal::entity::app::row::AppFormConfigRow;
 
-use crate::pojo::{AppFormConfigGetResult, AppFormProtocolEndpoint, AppFormSaveConfigParam};
+use crate::contract::{AppFormConfigGetResult, AppFormProtocolEndpoint, AppFormSaveConfigParam};
 
 #[derive(Debug, Clone, Copy, Default)]
 pub struct AppFormConfigConverter;
@@ -28,7 +28,7 @@ impl AppFormConfigConverter {
     }
 
     pub fn entity_converter_to_form_config_result(
-        po: Option<&AppFormConfigPO>,
+        po: Option<&AppFormConfigRow>,
         uc_public_base_url: &str,
     ) -> Option<AppFormConfigGetResult> {
         let po = po?;
@@ -100,7 +100,7 @@ mod tests {
 
     #[test]
     fn converts_a_stored_config_into_a_get_result() {
-        let po = AppFormConfigPO {
+        let po = AppFormConfigRow {
             entity: AppFormConfigEntity {
                 app_id: Some("app-1".to_string()),
                 login_url: Some("https://login.example.com".to_string()),
@@ -110,7 +110,7 @@ mod tests {
             },
             app_code: Some("form-app".to_string()),
             init_login_url: Some("https://uc.example.com/login".to_string()),
-            ..AppFormConfigPO::default()
+            ..AppFormConfigRow::default()
         };
         let result = AppFormConfigConverter::entity_converter_to_form_config_result(
             Some(&po),

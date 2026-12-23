@@ -122,7 +122,7 @@ fn parse_saml_name_id_value_type(raw: &str) -> Option<SamlNameIdValueType> {
 }
 
 /// Loads the SAML protocol configuration plus the `saml_signing` app certificate,
-/// mirroring `AbstractSamlApplicationService.getProtocolConfig`.
+/// mirroring `SamlApplicationServiceBase.getProtocolConfig`.
 pub async fn load_saml_config(
     pool: &PgPool,
     app_code: &str,

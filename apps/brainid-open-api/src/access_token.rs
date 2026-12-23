@@ -2,7 +2,7 @@ use async_trait::async_trait;
 use redis::aio::ConnectionManager;
 use thiserror::Error;
 
-use crate::pojo::access_token::AccessToken;
+use crate::api_models::access_token::AccessToken;
 
 pub const OPENAPI_TOKEN_KEY_PREFIX: &str = "brainid:openapi:access_token:";
 pub const INDEX_KEY_PREFIX: &str = "brainid:openapi:index:";

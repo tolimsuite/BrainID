@@ -243,11 +243,20 @@ function eventBody(type, object) {
 
 function seedAdminSession() {
   const sessionId = crypto.randomUUID();
-  const contextPath = ROOT + '/rust/record/mgt-repo/admin_security_context.json';
-  const context = JSON.stringify(JSON.parse(fs.readFileSync(contextPath, 'utf8')));
+  const context = JSON.stringify({
+    authentication: {
+      authenticated: true,
+      principal: {
+        id: 'ac130002-a29c-1212-81a2-9c4221750005',
+        username: 'parsonbyte',
+        userType: { type: 'admin', name: 'Administrator' },
+        authorities: ['admin'],
+      },
+    },
+  });
   const now = Date.now();
   const key = 'brainid:mgt:session:sessions:' + sessionId;
-  redis('HSET', key, 'sessionAttr:SPRING_SECURITY_CONTEXT', context, 'maxInactiveInterval', '1800', 'lastAccessedTime', String(now), 'creationTime', String(now - 1000));
+  redis('HSET', key, 'sessionAttr:BRAINID_SECURITY_CONTEXT', context, 'maxInactiveInterval', '1800', 'lastAccessedTime', String(now), 'creationTime', String(now - 1000));
   redis('EXPIRE', key, '3600');
   return { sessionId, key };
 }
@@ -301,7 +310,7 @@ async function main() {
     const binary = ROOT + '/target/debug/brainid-mgt';
     if (!fs.existsSync(binary)) throw new Error('missing ' + binary + '; run cargo build -p brainid-mgt first');
     const env = { ...process.env };
-    for (const key of Object.keys(env)) if (key.startsWith('SPRING_RABBITMQ_')) delete env[key];
+    for (const key of Object.keys(env)) if (key.startsWith('BRAINID_RABBITMQ_')) delete env[key];
     Object.assign(env, {
       PORT: String(PORT),
       BRAINID_SERVER_MGTPUBLICBASEURL: BASE,
@@ -309,11 +318,11 @@ async function main() {
       BRAINID_SERVER_UCPUBLICBASEURL: process.env.BRAINID_SERVER_UCPUBLICBASEURL || 'http://localhost:1989',
       BRAINID_SERVER_OPENAPIPUBLICBASEURL: process.env.BRAINID_SERVER_OPENAPIPUBLICBASEURL || 'http://localhost:1988',
       BRAINID_AUTH_MGT_CLIENT_SECRET: process.env.BRAINID_AUTH_MGT_CLIENT_SECRET || 'changemechangeme',
-      SPRING_DATA_REDIS_DATABASE: String(REDIS_DB),
+      BRAINID_REDIS_DATABASE: String(REDIS_DB),
       BRAINID_IDENTITY_SOURCE_FEISHU_BASE_URL: providerOrigin,
       BRAINID_IDENTITY_SOURCE_DINGTALK_BASE_URL: providerOrigin,
-      SERVER_SERVLET_SESSION_COOKIE_SECURE: 'false',
-      SERVER_SERVLET_SESSION_COOKIE_SAME_SITE: 'lax',
+      BRAINID_SESSION_COOKIE_SECURE: 'false',
+      BRAINID_SESSION_COOKIE_SAME_SITE: 'lax',
     });
     child = spawn(binary, [], { env, stdio: ['ignore', 'pipe', 'pipe'] });
     child.stdout.on('data', (chunk) => { logs += chunk.toString(); if (DEBUG) process.stderr.write(chunk); });

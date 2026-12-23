@@ -5,7 +5,7 @@ use axum::response::Response;
 use axum::routing::{delete, get, post, put};
 use axum::{Json, Router};
 use brainid_application_all::brainid_application_core::exception::app_not_exist_exception;
-use brainid_communal::entity::app::po::AppGroupPO;
+use brainid_communal::entity::app::row::AppGroupRow;
 use brainid_communal::entity::app::{AppEntity, AppGroupEntity};
 use brainid_communal::enums::app::{AppCertUsingType, AppPolicySubjectType, AppProtocol, AppType};
 use brainid_core::web::API_PREFIX;
@@ -457,7 +457,7 @@ async fn app_groups(
     for row in &rows {
         let entity = app_group_from_row(row)?;
         let app_count: Option<i64> = row.try_get("app_count")?;
-        items.push(svc::app_group_list_result(&AppGroupPO {
+        items.push(svc::app_group_list_result(&AppGroupRow {
             entity,
             app_count: app_count.map(|value| value.to_string()),
         }));

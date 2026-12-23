@@ -107,7 +107,7 @@ pub(crate) fn publish_protocol_authentication_remote(
 pub(crate) fn user_type_from_session_attributes(
     attributes: &std::collections::BTreeMap<String, serde_json::Value>,
 ) -> UserType {
-    let Some(value) = attributes.get("SPRING_SECURITY_CONTEXT") else {
+    let Some(value) = attributes.get("BRAINID_SECURITY_CONTEXT") else {
         return UserType::user();
     };
     let value = match value {

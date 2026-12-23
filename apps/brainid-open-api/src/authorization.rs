@@ -6,8 +6,8 @@ use rand::RngCore;
 use subtle::ConstantTimeEq;
 
 use crate::access_token::{ACCESS_TOKEN_EXPIRES_IN, AccessTokenStore};
+use crate::api_models::access_token::{AccessToken, GetAccessTokenRequest, GetAccessTokenResponse};
 use crate::error::ServiceResult;
-use crate::pojo::access_token::{AccessToken, GetAccessTokenRequest, GetAccessTokenResponse};
 use crate::status::OpenApiStatus;
 
 #[async_trait]

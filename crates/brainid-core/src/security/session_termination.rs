@@ -12,7 +12,7 @@ use crate::error::CoreError;
 use crate::security::session::{ATTRIBUTE_PREFIX, PRINCIPAL_NAME_INDEX_NAME, StoredSession};
 
 pub const AUTHENTICATION_ATTRIBUTE: &str = "brainid.auth.authentication";
-const SPRING_SECURITY_CONTEXT_ATTRIBUTE: &str = "SPRING_SECURITY_CONTEXT";
+const BRAINID_SECURITY_CONTEXT_ATTRIBUTE: &str = "BRAINID_SECURITY_CONTEXT";
 
 pub trait SessionRevokedNotifier: Send + Sync {
     fn publish_session_revoked(&self, session_id: &str) -> Result<(), CoreError>;
@@ -204,7 +204,7 @@ fn spring_context_username(raw: &str) -> Option<String> {
 pub fn spring_session_username(entries: &BTreeMap<String, String>) -> Option<String> {
     entries
         .get(&format!(
-            "{ATTRIBUTE_PREFIX}{SPRING_SECURITY_CONTEXT_ATTRIBUTE}"
+            "{ATTRIBUTE_PREFIX}{BRAINID_SECURITY_CONTEXT_ATTRIBUTE}"
         ))
         .and_then(|raw| spring_context_username(raw))
 }
@@ -551,7 +551,7 @@ mod tests {
     ) -> BTreeMap<String, String> {
         BTreeMap::from([
             (
-                "sessionAttr:SPRING_SECURITY_CONTEXT".to_string(),
+                "sessionAttr:BRAINID_SECURITY_CONTEXT".to_string(),
                 json!({
                     "authentication": {
                         "principal": {"username": username}
@@ -661,7 +661,7 @@ mod tests {
         let store = MemoryStore::default();
         let active = now().timestamp_millis() - 1000;
         let mut entries = spring_hash("ignored", active, 3600);
-        entries.remove("sessionAttr:SPRING_SECURITY_CONTEXT");
+        entries.remove("sessionAttr:BRAINID_SECURITY_CONTEXT");
         store.insert_hash("indexed", entries);
         store.set_index("alice", &["\"indexed\""]);
 

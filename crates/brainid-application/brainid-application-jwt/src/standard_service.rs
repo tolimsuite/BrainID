@@ -5,51 +5,50 @@ use async_trait::async_trait;
 use brainid_application_core::exception::app_not_exist_exception;
 use brainid_application_core::repository::{
     AppAccessPolicyRepository, AppAccountRepository, AppCertRepository,
-    AppGroupAssociationRepository, AppRepository, AppSamlConfigRepository,
+    AppGroupAssociationRepository, AppJwtConfigRepository, AppRepository,
 };
 use brainid_application_core::validation::constraint_violation_exception;
 use brainid_application_core::{ApplicationIdentity, ApplicationService, ConfigMap};
-use brainid_communal::entity::app::{AppEntity, AppSamlConfigEntity};
+use brainid_communal::entity::app::{AppEntity, AppJwtConfigEntity};
 use brainid_communal::enums::app::{
-    AppCertUsingType, AppProtocol, AppType, AuthorizationType, SamlNameIdFormat,
-    SamlNameIdValueType,
+    AppCertUsingType, AppProtocol, AppType, AuthorizationType, JwtBindingType,
+    JwtIdTokenSubjectType,
 };
 use brainid_support::enums::BaseEnum;
 use brainid_support::exception::BrainIdException;
 use brainid_support::i18n::Messages;
-use brainid_support::util::cert::load_cert_from_string;
 use chrono::Duration;
 
-use crate::abstract_saml_application_service::AbstractSamlApplicationService;
-use crate::application_service::SamlApplicationService;
-use crate::converter::AppSamlConfigConverter;
+use crate::application_service::JwtApplicationService;
+use crate::contract::AppJwtSaveConfigParam;
+use crate::converter::AppJwtConfigConverter;
 use crate::icon::BASE64_ICON;
-use crate::model::SamlProtocolConfig;
-use crate::pojo::AppSamlSaveConfigParam;
+use crate::jwt_application_service_base::JwtApplicationServiceBase;
+use crate::model::JwtProtocolConfig;
 
-pub struct SamlStandardApplicationServiceImpl {
-    service: AbstractSamlApplicationService,
+pub struct JwtStandardApplicationService {
+    service: JwtApplicationServiceBase,
     uc_public_base_url: String,
 }
 
-impl SamlStandardApplicationServiceImpl {
+impl JwtStandardApplicationService {
     pub fn new(
-        app_saml_config_repository: Arc<dyn AppSamlConfigRepository>,
-        app_cert_repository: Arc<dyn AppCertRepository>,
+        app_jwt_config_repository: Arc<dyn AppJwtConfigRepository>,
         app_group_association_repository: Arc<dyn AppGroupAssociationRepository>,
+        app_cert_repository: Arc<dyn AppCertRepository>,
+        app_repository: Arc<dyn AppRepository>,
         app_account_repository: Arc<dyn AppAccountRepository>,
         app_access_policy_repository: Arc<dyn AppAccessPolicyRepository>,
-        app_repository: Arc<dyn AppRepository>,
         uc_public_base_url: impl Into<String>,
     ) -> Self {
         Self {
-            service: AbstractSamlApplicationService::new(
-                app_saml_config_repository,
-                app_cert_repository,
+            service: JwtApplicationServiceBase::new(
+                app_jwt_config_repository,
                 app_group_association_repository,
+                app_cert_repository,
+                app_repository,
                 app_account_repository,
                 app_access_policy_repository,
-                app_repository,
             ),
             uc_public_base_url: uc_public_base_url.into(),
         }
@@ -57,9 +56,9 @@ impl SamlStandardApplicationServiceImpl {
 
     fn identity() -> ApplicationIdentity<'static> {
         ApplicationIdentity {
-            code: AppProtocol::Saml.code_str(),
+            code: AppProtocol::Jwt.code_str(),
             app_type: AppType::Standard,
-            protocol: AppProtocol::Saml,
+            protocol: AppProtocol::Jwt,
         }
     }
 
@@ -72,27 +71,27 @@ impl SamlStandardApplicationServiceImpl {
 }
 
 #[async_trait]
-impl SamlApplicationService for SamlStandardApplicationServiceImpl {
+impl JwtApplicationService for JwtStandardApplicationService {
     async fn get_protocol_config(
         &self,
         app_code: &str,
-    ) -> Result<SamlProtocolConfig, BrainIdException> {
+    ) -> Result<JwtProtocolConfig, BrainIdException> {
         self.service.get_protocol_config(app_code).await
     }
 }
 
 #[async_trait]
-impl ApplicationService for SamlStandardApplicationServiceImpl {
+impl ApplicationService for JwtStandardApplicationService {
     fn code(&self) -> String {
-        AppProtocol::Saml.code_str().to_string()
+        AppProtocol::Jwt.code_str().to_string()
     }
 
     fn name(&self) -> String {
-        AppProtocol::Saml.desc()
+        AppProtocol::Jwt.desc()
     }
 
     fn description(&self) -> String {
-        Messages::get0("application.saml.description")
+        Messages::get0("application.jwt.description")
     }
 
     fn app_type(&self) -> AppType {
@@ -100,7 +99,7 @@ impl ApplicationService for SamlStandardApplicationServiceImpl {
     }
 
     fn protocol(&self) -> AppProtocol {
-        AppProtocol::Saml
+        AppProtocol::Jwt
     }
 
     fn base64_icon(&self) -> String {
@@ -131,18 +130,15 @@ impl ApplicationService for SamlStandardApplicationServiceImpl {
                 AuthorizationType::Authorization,
             )
             .await?;
-        let config_entity = AppSamlConfigEntity {
+        let config_entity = AppJwtConfigEntity {
             app_id: app_entity.base.id.clone(),
-            name_id_format: Some(SamlNameIdFormat::Unspecified),
-            name_id_value_type: Some(SamlNameIdValueType::Username),
-            assertion_time_to_live: Some(Duration::seconds(300)),
-            sign_assertion: Some(true),
-            require_signed_requests: Some(false),
-            encrypt_assertion: Some(false),
-            ..AppSamlConfigEntity::default()
+            binding_type: Some(JwtBindingType::Post),
+            id_token_subject_type: Some(JwtIdTokenSubjectType::UserId),
+            id_token_time_to_live: Some(Duration::seconds(600)),
+            ..AppJwtConfigEntity::default()
         };
         self.service
-            .app_saml_config_repository()
+            .app_jwt_config_repository()
             .save(config_entity)
             .await?;
         self.service
@@ -150,7 +146,7 @@ impl ApplicationService for SamlStandardApplicationServiceImpl {
             .create_certificate(
                 app_entity.base.id.as_deref().unwrap_or_default(),
                 app_entity.code.as_deref().unwrap_or_default(),
-                AppCertUsingType::SamlSigning,
+                AppCertUsingType::JwtEncrypt,
             )
             .await?;
         Ok(app_entity.base.id.unwrap_or_default())
@@ -161,21 +157,11 @@ impl ApplicationService for SamlStandardApplicationServiceImpl {
     }
 
     async fn save_config(&self, app_id: &str, config: ConfigMap) -> Result<(), BrainIdException> {
-        let model: AppSamlSaveConfigParam =
+        let model: AppJwtSaveConfigParam =
             serde_json::from_value(serde_json::Value::Object(config))
                 .map_err(|error| BrainIdException::new(error.to_string()))?;
         if let Err(violations) = model.validate() {
             return Err(constraint_violation_exception(violations));
-        }
-        if let Some(cert) = model.sp_signing_certificate.as_deref()
-            && !cert.trim().is_empty()
-        {
-            load_cert_from_string(cert)?;
-        }
-        if let Some(cert) = model.sp_encryption_certificate.as_deref()
-            && !cert.trim().is_empty()
-        {
-            load_cert_from_string(cert)?;
         }
         let mut app_entity = self
             .service
@@ -188,8 +174,8 @@ impl ApplicationService for SamlStandardApplicationServiceImpl {
                 Self::log_save_failed(app_id);
                 app_not_exist_exception()
             })?;
-        app_entity.configured = Some(true);
         app_entity.init_login_url = model.init_login_url.clone();
+        app_entity.configured = Some(true);
         self.service
             .cert()
             .core()
@@ -198,57 +184,42 @@ impl ApplicationService for SamlStandardApplicationServiceImpl {
             .await?;
         let mut entity = self
             .service
-            .app_saml_config_repository()
+            .app_jwt_config_repository()
             .find_by_app_id(app_id)
             .await?
             .ok_or_else(|| {
                 Self::log_save_failed(app_id);
                 app_not_exist_exception()
             })?;
-        let converted = AppSamlConfigConverter::app_saml_save_config_param_to_entity(&model);
-        if converted.sp_entity_id.is_some() {
-            entity.sp_entity_id = converted.sp_entity_id;
+        let converted = AppJwtConfigConverter::app_jwt_save_config_param_to_entity(&model);
+        if converted.redirect_url.is_some() {
+            entity.redirect_url = converted.redirect_url;
         }
-        if converted.acs_url.is_some() {
-            entity.acs_url = converted.acs_url;
+        if converted.target_link_url.is_some() {
+            entity.target_link_url = converted.target_link_url;
         }
-        if converted.name_id_format.is_some() {
-            entity.name_id_format = converted.name_id_format;
+        if converted.binding_type.is_some() {
+            entity.binding_type = converted.binding_type;
         }
-        if converted.name_id_value_type.is_some() {
-            entity.name_id_value_type = converted.name_id_value_type;
+        if converted.id_token_subject_type.is_some() {
+            entity.id_token_subject_type = converted.id_token_subject_type;
         }
-        if converted.assertion_time_to_live.is_some() {
-            entity.assertion_time_to_live = converted.assertion_time_to_live;
+        if converted.id_token_time_to_live.is_some() {
+            entity.id_token_time_to_live = converted.id_token_time_to_live;
         }
-        if converted.sign_assertion.is_some() {
-            entity.sign_assertion = converted.sign_assertion;
+        if converted.post_logout_redirect_uri.is_some() {
+            entity.post_logout_redirect_uri = converted.post_logout_redirect_uri;
         }
-        if converted.slo_url.is_some() {
-            entity.slo_url = converted.slo_url;
-        }
-        if converted.sp_signing_certificate.is_some() {
-            entity.sp_signing_certificate = converted.sp_signing_certificate;
-        }
-        if converted.require_signed_requests.is_some() {
-            entity.require_signed_requests = converted.require_signed_requests;
-        }
-        if converted.encrypt_assertion.is_some() {
-            entity.encrypt_assertion = converted.encrypt_assertion;
-        }
-        if converted.sp_encryption_certificate.is_some() {
-            entity.sp_encryption_certificate = converted.sp_encryption_certificate;
-        }
-        self.service.app_saml_config_repository().save(entity).await
+        self.service.app_jwt_config_repository().save(entity).await
     }
 
     async fn get_config(&self, app_id: &str) -> Result<serde_json::Value, BrainIdException> {
         let po = self
             .service
-            .app_saml_config_repository()
+            .app_jwt_config_repository()
             .get_by_app_id(app_id)
             .await?;
-        let result = AppSamlConfigConverter::entity_converter_to_saml_config_result(
+        let result = AppJwtConfigConverter::entity_converter_to_jwt_config_result(
             po.as_ref(),
             &self.uc_public_base_url,
         );
@@ -294,7 +265,7 @@ mod tests {
     use std::sync::Mutex;
     use std::sync::atomic::{AtomicUsize, Ordering};
 
-    use brainid_communal::entity::app::po::AppSamlConfigPO;
+    use brainid_communal::entity::app::row::AppJwtConfigRow;
     use brainid_communal::entity::app::{
         AppAccountEntity, AppCertEntity, AppGroupAssociationEntity,
     };
@@ -306,15 +277,15 @@ mod tests {
     #[derive(Default)]
     struct FakeRepos {
         apps: Mutex<HashMap<String, AppEntity>>,
-        saml_entities: Mutex<HashMap<String, AppSamlConfigEntity>>,
-        saml_pos: Mutex<HashMap<String, AppSamlConfigPO>>,
-        saml_by_code: Mutex<HashMap<String, AppSamlConfigPO>>,
+        jwt_entities: Mutex<HashMap<String, AppJwtConfigEntity>>,
+        jwt_pos: Mutex<HashMap<String, AppJwtConfigRow>>,
+        jwt_by_code: Mutex<HashMap<String, AppJwtConfigRow>>,
         certs: Mutex<Vec<AppCertEntity>>,
         next_id: AtomicUsize,
         deleted_apps: Mutex<Vec<String>>,
         deleted_accounts: Mutex<Vec<String>>,
         deleted_policies: Mutex<Vec<String>>,
-        deleted_saml: Mutex<Vec<String>>,
+        deleted_jwt: Mutex<Vec<String>>,
         deleted_certs: Mutex<Vec<String>>,
         saved_groups: Mutex<Vec<AppGroupAssociationEntity>>,
     }
@@ -328,9 +299,9 @@ mod tests {
                         id: Some(id.to_string()),
                         ..Default::default()
                     },
-                    name: Some("SAML app".to_string()),
-                    code: Some("saml-app".to_string()),
-                    template: Some("SAML".to_string()),
+                    name: Some("JWT app".to_string()),
+                    code: Some("jwt-app".to_string()),
+                    template: Some("JWT".to_string()),
                     ..AppEntity::default()
                 },
             );
@@ -343,18 +314,18 @@ mod tests {
                     ..Default::default()
                 },
                 app_id: Some(app_id.to_string()),
-                using_type: Some(AppCertUsingType::SamlSigning),
+                using_type: Some(AppCertUsingType::JwtEncrypt),
                 private_key: Some("private-pem".to_string()),
-                cert: Some("cert-pem".to_string()),
+                public_key: Some("public-pem".to_string()),
                 ..AppCertEntity::default()
             });
         }
 
-        fn seed_po(&self, po: AppSamlConfigPO) {
+        fn seed_po(&self, po: AppJwtConfigRow) {
             let app_id = po.entity.app_id.clone().unwrap_or_default();
             let app_code = po.app_code.clone().unwrap_or_default();
-            self.saml_pos.lock().unwrap().insert(app_id, po.clone());
-            self.saml_by_code.lock().unwrap().insert(app_code, po);
+            self.jwt_pos.lock().unwrap().insert(app_id, po.clone());
+            self.jwt_by_code.lock().unwrap().insert(app_code, po);
         }
     }
 
@@ -466,30 +437,30 @@ mod tests {
     }
 
     #[async_trait]
-    impl AppSamlConfigRepository for FakeRepos {
+    impl AppJwtConfigRepository for FakeRepos {
         async fn find_by_app_code(
             &self,
             app_code: &str,
-        ) -> Result<Option<AppSamlConfigPO>, BrainIdException> {
-            Ok(self.saml_by_code.lock().unwrap().get(app_code).cloned())
+        ) -> Result<Option<AppJwtConfigRow>, BrainIdException> {
+            Ok(self.jwt_by_code.lock().unwrap().get(app_code).cloned())
         }
 
         async fn find_by_app_id(
             &self,
             app_id: &str,
-        ) -> Result<Option<AppSamlConfigEntity>, BrainIdException> {
-            Ok(self.saml_entities.lock().unwrap().get(app_id).cloned())
+        ) -> Result<Option<AppJwtConfigEntity>, BrainIdException> {
+            Ok(self.jwt_entities.lock().unwrap().get(app_id).cloned())
         }
 
         async fn get_by_app_id(
             &self,
             app_id: &str,
-        ) -> Result<Option<AppSamlConfigPO>, BrainIdException> {
-            Ok(self.saml_pos.lock().unwrap().get(app_id).cloned())
+        ) -> Result<Option<AppJwtConfigRow>, BrainIdException> {
+            Ok(self.jwt_pos.lock().unwrap().get(app_id).cloned())
         }
 
-        async fn save(&self, entity: AppSamlConfigEntity) -> Result<(), BrainIdException> {
-            self.saml_entities
+        async fn save(&self, entity: AppJwtConfigEntity) -> Result<(), BrainIdException> {
+            self.jwt_entities
                 .lock()
                 .unwrap()
                 .insert(entity.app_id.clone().unwrap_or_default(), entity);
@@ -497,49 +468,44 @@ mod tests {
         }
 
         async fn delete_by_app_id(&self, app_id: &str) -> Result<(), BrainIdException> {
-            self.deleted_saml.lock().unwrap().push(app_id.to_string());
+            self.deleted_jwt.lock().unwrap().push(app_id.to_string());
             Ok(())
         }
     }
 
-    fn service(repos: Arc<FakeRepos>) -> SamlStandardApplicationServiceImpl {
-        let saml: Arc<dyn AppSamlConfigRepository> = repos.clone();
-        let certs: Arc<dyn AppCertRepository> = repos.clone();
+    fn service(repos: Arc<FakeRepos>) -> JwtStandardApplicationService {
+        let jwt: Arc<dyn AppJwtConfigRepository> = repos.clone();
         let groups: Arc<dyn AppGroupAssociationRepository> = repos.clone();
+        let certs: Arc<dyn AppCertRepository> = repos.clone();
+        let apps: Arc<dyn AppRepository> = repos.clone();
         let accounts: Arc<dyn AppAccountRepository> = repos.clone();
-        let policies: Arc<dyn AppAccessPolicyRepository> = repos.clone();
-        let apps: Arc<dyn AppRepository> = repos;
-        SamlStandardApplicationServiceImpl::new(
-            saml,
-            certs,
+        let policies: Arc<dyn AppAccessPolicyRepository> = repos;
+        JwtStandardApplicationService::new(
+            jwt,
             groups,
+            certs,
+            apps,
             accounts,
             policies,
-            apps,
             "https://uc.example.com",
         )
     }
 
-    fn full_saml_po() -> AppSamlConfigPO {
-        AppSamlConfigPO {
-            entity: AppSamlConfigEntity {
+    fn full_jwt_po() -> AppJwtConfigRow {
+        AppJwtConfigRow {
+            entity: AppJwtConfigEntity {
                 app_id: Some("app-1".to_string()),
-                sp_entity_id: Some("https://sp.example.com".to_string()),
-                acs_url: Some("https://sp.example.com/acs".to_string()),
-                name_id_format: Some(SamlNameIdFormat::Email),
-                name_id_value_type: Some(SamlNameIdValueType::UserId),
-                assertion_time_to_live: Some(Duration::seconds(300)),
-                sign_assertion: Some(true),
-                slo_url: Some("https://sp.example.com/slo".to_string()),
-                sp_signing_certificate: Some("sp-signing-cert".to_string()),
-                require_signed_requests: Some(false),
-                encrypt_assertion: Some(false),
-                sp_encryption_certificate: None,
-                ..AppSamlConfigEntity::default()
+                redirect_url: Some("https://app.example.com/callback".to_string()),
+                target_link_url: Some("https://app.example.com/home".to_string()),
+                binding_type: Some(JwtBindingType::Post),
+                id_token_subject_type: Some(JwtIdTokenSubjectType::UserId),
+                id_token_time_to_live: Some(Duration::seconds(600)),
+                post_logout_redirect_uri: None,
+                ..AppJwtConfigEntity::default()
             },
-            app_code: Some("saml-app".to_string()),
-            app_name: Some("SAML app".to_string()),
-            app_template: Some("SAML".to_string()),
+            app_code: Some("jwt-app".to_string()),
+            app_name: Some("JWT app".to_string()),
+            app_template: Some("JWT".to_string()),
             client_id: Some("client-1".to_string()),
             client_secret: Some("secret-1".to_string()),
             init_login_url: Some("https://uc.example.com/login".to_string()),
@@ -553,18 +519,18 @@ mod tests {
     async fn returns_localized_description() {
         let service = service(Arc::new(FakeRepos::default()));
         let english = with_locale(Locale::EnUs, async { service.description() }).await;
-        assert!(english.contains("SAML 2.0"));
+        assert!(english.contains("JWT (JSON Web Token)"));
         let chinese = with_locale(Locale::ZhCn, async { service.description() }).await;
-        assert!(chinese.contains("SAML 2.0 是一种基于 XML 的单点登录标准"));
+        assert!(chinese.contains("JWT（JSON Web Token）"));
     }
 
     #[tokio::test]
     async fn exposes_service_metadata() {
         let service = service(Arc::new(FakeRepos::default()));
-        assert_eq!(service.code(), "SAML");
-        assert_eq!(service.name(), "SAML");
+        assert_eq!(service.code(), "JWT");
+        assert_eq!(service.name(), "JWT");
         assert_eq!(service.app_type(), AppType::Standard);
-        assert_eq!(service.protocol(), AppProtocol::Saml);
+        assert_eq!(service.protocol(), AppProtocol::Jwt);
         assert!(
             service
                 .base64_icon()
@@ -579,44 +545,61 @@ mod tests {
         assert_eq!(*repos.deleted_policies.lock().unwrap(), vec!["app-1"]);
         assert_eq!(*repos.deleted_accounts.lock().unwrap(), vec!["app-1"]);
         assert_eq!(*repos.deleted_apps.lock().unwrap(), vec!["app-1"]);
-        assert_eq!(*repos.deleted_saml.lock().unwrap(), vec!["app-1"]);
+        assert_eq!(*repos.deleted_jwt.lock().unwrap(), vec!["app-1"]);
         assert_eq!(*repos.deleted_certs.lock().unwrap(), vec!["app-1"]);
     }
 
     #[tokio::test]
-    async fn returns_protocol_config_with_signing_certificate() {
+    async fn returns_protocol_config_with_keys_and_default_logout_uri() {
         let repos = Arc::new(FakeRepos::default());
-        repos.seed_po(full_saml_po());
+        repos.seed_po(full_jwt_po());
         repos.seed_cert("app-1");
-        let config = service(repos)
-            .get_protocol_config("saml-app")
-            .await
-            .unwrap();
+        let config = service(repos).get_protocol_config("jwt-app").await.unwrap();
         assert_eq!(config.app_id, "app-1");
+        assert_eq!(config.client_id, "client-1");
+        assert_eq!(config.binding_type, Some(JwtBindingType::Post));
         assert_eq!(
-            config.sp_entity_id.as_deref(),
-            Some("https://sp.example.com")
+            config.id_token_subject_type,
+            Some(JwtIdTokenSubjectType::UserId)
         );
-        assert_eq!(config.name_id_format, Some(SamlNameIdFormat::Email));
-        assert_eq!(config.assertion_time_to_live, Some(Duration::seconds(300)));
-        assert_eq!(config.signing_private_key.as_deref(), Some("private-pem"));
-        assert_eq!(config.signing_certificate.as_deref(), Some("cert-pem"));
+        assert_eq!(config.id_token_time_to_live.as_deref(), Some("600"));
+        assert_eq!(config.jwt_private_key.as_deref(), Some("private-pem"));
+        assert_eq!(config.jwt_public_key.as_deref(), Some("public-pem"));
+        assert_eq!(
+            config.post_logout_redirect_uri.as_deref(),
+            Some("https://app.example.com/home")
+        );
         assert_eq!(config.configured, Some(true));
+    }
+
+    #[tokio::test]
+    async fn keeps_a_non_blank_post_logout_redirect_uri() {
+        let repos = Arc::new(FakeRepos::default());
+        let mut po = full_jwt_po();
+        po.entity.post_logout_redirect_uri = Some("https://app.example.com/logout".to_string());
+        repos.seed_po(po);
+        repos.seed_cert("app-1");
+        let config = service(repos).get_protocol_config("jwt-app").await.unwrap();
+        assert_eq!(
+            config.post_logout_redirect_uri.as_deref(),
+            Some("https://app.example.com/logout")
+        );
     }
 
     #[tokio::test]
     async fn missing_config_or_cert_reports_not_found_errors() {
         let repos = Arc::new(FakeRepos::default());
         let error = service(repos.clone())
-            .get_protocol_config("saml-app")
+            .get_protocol_config("jwt-app")
             .await
             .unwrap_err();
         assert_eq!(error.error_code(), "app_not_exist");
-        repos.seed_po(full_saml_po());
+        repos.seed_po(full_jwt_po());
         let error = service(repos)
-            .get_protocol_config("saml-app")
+            .get_protocol_config("jwt-app")
             .await
             .unwrap_err();
+        assert_eq!(error.error_code(), "unknown_exception");
         assert_eq!(
             error.description(),
             Messages::get0("error.application.app.cert_not_found")
@@ -626,44 +609,40 @@ mod tests {
     #[tokio::test]
     async fn get_config_serializes_the_converted_result() {
         let repos = Arc::new(FakeRepos::default());
-        repos.seed_po(full_saml_po());
+        repos.seed_po(full_jwt_po());
         let value = service(repos).get_config("app-1").await.unwrap();
         assert_eq!(value["appId"], "app-1");
-        assert_eq!(value["assertionTimeToLive"], "300");
+        assert_eq!(value["idTokenTimeToLive"], "600");
         assert_eq!(
-            value["protocolEndpoint"]["idpEntityId"],
-            "https://uc.example.com/apis/brainid.tolim.cn/v1/authorize/saml/saml-app"
+            value["protocolEndpoint"]["idpSsoEndpoint"],
+            "https://uc.example.com/apis/brainid.tolim.cn/v1/authorize/jwt/jwt-app/sso"
         );
     }
 
     #[tokio::test]
-    async fn save_config_updates_app_and_merges_saml_fields() {
+    async fn save_config_updates_app_and_merges_jwt_fields() {
         let repos = Arc::new(FakeRepos::default());
         repos.seed_app("app-1");
-        repos.saml_entities.lock().unwrap().insert(
+        repos.jwt_entities.lock().unwrap().insert(
             "app-1".to_string(),
-            AppSamlConfigEntity {
+            AppJwtConfigEntity {
                 base: BaseEntity {
-                    id: Some("saml-row-1".to_string()),
+                    id: Some("jwt-row-1".to_string()),
                     create_by: Some("admin".to_string()),
                     ..Default::default()
                 },
                 app_id: Some("app-1".to_string()),
-                sp_entity_id: Some("https://old.example.com".to_string()),
-                slo_url: Some("https://keep.example.com/slo".to_string()),
-                ..AppSamlConfigEntity::default()
+                redirect_url: Some("https://old.example.com/callback".to_string()),
+                target_link_url: Some("https://keep.example.com/home".to_string()),
+                ..AppJwtConfigEntity::default()
             },
         );
         let config = serde_json::json!({
             "initLoginUrl": "https://uc.example.com/login",
-            "spEntityId": "https://sp.example.com",
-            "acsUrl": "https://sp.example.com/acs",
-            "nameIdFormat": "persistent",
-            "nameIdValueType": "username",
-            "assertionTimeToLive": 600,
-            "signAssertion": true,
-            "requireSignedRequests": false,
-            "encryptAssertion": false
+            "redirectUrl": "https://new.example.com/callback",
+            "idTokenSubjectType": "app_user",
+            "idTokenTimeToLive": 300,
+            "bindingType": "get"
         });
         service(repos.clone())
             .save_config("app-1", config.as_object().unwrap().clone())
@@ -677,58 +656,28 @@ mod tests {
             Some("https://uc.example.com/login")
         );
         drop(apps);
-        let entities = repos.saml_entities.lock().unwrap();
+        let entities = repos.jwt_entities.lock().unwrap();
         let entity = entities.get("app-1").unwrap();
-        assert_eq!(entity.base.id.as_deref(), Some("saml-row-1"));
+        assert_eq!(entity.base.id.as_deref(), Some("jwt-row-1"));
         assert_eq!(entity.base.create_by.as_deref(), Some("admin"));
         assert_eq!(
-            entity.sp_entity_id.as_deref(),
-            Some("https://sp.example.com")
+            entity.redirect_url.as_deref(),
+            Some("https://new.example.com/callback")
         );
         assert_eq!(
-            entity.acs_url.as_deref(),
-            Some("https://sp.example.com/acs")
+            entity.target_link_url.as_deref(),
+            Some("https://keep.example.com/home")
         );
-        assert_eq!(entity.name_id_format, Some(SamlNameIdFormat::Persistent));
+        assert_eq!(entity.binding_type, Some(JwtBindingType::Redirect));
         assert_eq!(
-            entity.name_id_value_type,
-            Some(SamlNameIdValueType::Username)
+            entity.id_token_subject_type,
+            Some(JwtIdTokenSubjectType::AppUser)
         );
-        assert_eq!(entity.assertion_time_to_live, Some(Duration::seconds(600)));
-        assert_eq!(entity.sign_assertion, Some(true));
-        assert_eq!(
-            entity.slo_url.as_deref(),
-            Some("https://keep.example.com/slo")
-        );
+        assert_eq!(entity.id_token_time_to_live, Some(Duration::seconds(300)));
     }
 
     #[tokio::test]
-    async fn save_config_rejects_invalid_sp_certificates() {
-        let repos = Arc::new(FakeRepos::default());
-        repos.seed_app("app-1");
-        let config = serde_json::json!({
-            "spEntityId": "https://sp.example.com",
-            "acsUrl": "https://sp.example.com/acs",
-            "nameIdFormat": "email",
-            "nameIdValueType": "user_id",
-            "assertionTimeToLive": 300,
-            "signAssertion": true,
-            "requireSignedRequests": false,
-            "encryptAssertion": false,
-            "spSigningCertificate": "not a certificate"
-        });
-        let error = service(repos)
-            .save_config("app-1", config.as_object().unwrap().clone())
-            .await
-            .unwrap_err();
-        assert_eq!(
-            error.description(),
-            Messages::get0("error.support.cert.unrecognized")
-        );
-    }
-
-    #[tokio::test]
-    async fn save_config_reports_validation_and_missing_record_errors() {
+    async fn save_config_rejects_validation_errors_and_missing_records() {
         let repos = Arc::new(FakeRepos::default());
         let error = service(repos.clone())
             .save_config("app-1", ConfigMap::new())
@@ -736,14 +685,10 @@ mod tests {
             .unwrap_err();
         assert_eq!(error.error_code(), "constraint_violation_exception");
         let valid = serde_json::json!({
-            "spEntityId": "https://sp.example.com",
-            "acsUrl": "https://sp.example.com/acs",
-            "nameIdFormat": "email",
-            "nameIdValueType": "user_id",
-            "assertionTimeToLive": 300,
-            "signAssertion": true,
-            "requireSignedRequests": false,
-            "encryptAssertion": false
+            "redirectUrl": "https://app.example.com/callback",
+            "idTokenSubjectType": "user_id",
+            "idTokenTimeToLive": 600,
+            "bindingType": "post"
         });
         let error = service(repos.clone())
             .save_config("missing", valid.as_object().unwrap().clone())
@@ -759,33 +704,30 @@ mod tests {
     }
 
     #[tokio::test]
-    async fn create_saves_default_saml_config_and_signing_certificate() {
+    async fn create_saves_default_jwt_config_and_certificate() {
         let repos = Arc::new(FakeRepos::default());
         let id = service(repos.clone())
-            .create("My SAML", "icon", "remark")
+            .create("My JWT", "icon", "remark")
             .await
             .unwrap();
         assert_eq!(id, "app-1");
         let apps = repos.apps.lock().unwrap();
         let app = apps.get("app-1").unwrap();
-        assert_eq!(app.template.as_deref(), Some("SAML"));
-        assert_eq!(app.protocol, Some(AppProtocol::Saml));
+        assert_eq!(app.template.as_deref(), Some("JWT"));
+        assert_eq!(app.protocol, Some(AppProtocol::Jwt));
         drop(apps);
-        let saml = repos.saml_entities.lock().unwrap();
-        let entity = saml.get("app-1").unwrap();
-        assert_eq!(entity.name_id_format, Some(SamlNameIdFormat::Unspecified));
+        let jwt = repos.jwt_entities.lock().unwrap();
+        let entity = jwt.get("app-1").unwrap();
+        assert_eq!(entity.binding_type, Some(JwtBindingType::Post));
         assert_eq!(
-            entity.name_id_value_type,
-            Some(SamlNameIdValueType::Username)
+            entity.id_token_subject_type,
+            Some(JwtIdTokenSubjectType::UserId)
         );
-        assert_eq!(entity.assertion_time_to_live, Some(Duration::seconds(300)));
-        assert_eq!(entity.sign_assertion, Some(true));
-        assert_eq!(entity.require_signed_requests, Some(false));
-        assert_eq!(entity.encrypt_assertion, Some(false));
-        drop(saml);
+        assert_eq!(entity.id_token_time_to_live, Some(Duration::seconds(600)));
+        drop(jwt);
         let certs = repos.certs.lock().unwrap();
         assert_eq!(certs.len(), 1);
-        assert_eq!(certs[0].using_type, Some(AppCertUsingType::SamlSigning));
+        assert_eq!(certs[0].using_type, Some(AppCertUsingType::JwtEncrypt));
         assert_eq!(certs[0].app_id.as_deref(), Some("app-1"));
     }
 }

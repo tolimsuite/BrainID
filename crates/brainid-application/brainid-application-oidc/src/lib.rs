@@ -1,17 +1,17 @@
-mod abstract_oidc_application_service;
 mod application_service;
+pub mod contract;
 pub mod converter;
 mod icon;
 pub mod jwk;
 pub mod model;
-pub mod pojo;
-mod service_impl;
+mod oidc_application_service_base;
+mod standard_service;
 
-pub use abstract_oidc_application_service::AbstractOidcApplicationService;
 pub use application_service::OidcApplicationService;
-pub use jwk::RsaJwk;
-pub use model::OidcProtocolConfig;
-pub use pojo::{
+pub use contract::{
     AppOidcProtocolEndpoint, AppOidcStandardConfigGetResult, AppOidcStandardSaveConfigParam,
 };
-pub use service_impl::OidcStandardApplicationServiceImpl;
+pub use jwk::RsaJwk;
+pub use model::OidcProtocolConfig;
+pub use oidc_application_service_base::OidcApplicationServiceBase;
+pub use standard_service::OidcStandardApplicationService;

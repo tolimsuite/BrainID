@@ -1,6 +1,6 @@
 use async_trait::async_trait;
-use brainid_communal::entity::account::po::UserPO;
 use brainid_communal::entity::account::query::UserListQuery;
+use brainid_communal::entity::account::row::UserRow as UserRecord;
 use brainid_communal::entity::account::{UserDetailEntity, UserEntity};
 use brainid_communal::enums::UserStatus;
 use brainid_communal::enums::account::UserIdType;
@@ -157,8 +157,8 @@ struct UserListRow {
     org_display_path: Option<String>,
 }
 
-fn row_to_user_po(row: UserListRow) -> UserPO {
-    UserPO {
+fn row_to_user_record(row: UserListRow) -> UserRecord {
+    UserRecord {
         entity: UserEntity {
             base: BaseEntity {
                 id: Some(row.id_),
@@ -211,7 +211,7 @@ impl UserStore for SqlxUserStore {
         query: &UserListQuery,
         offset: i64,
         limit: i64,
-    ) -> Result<Paged<UserPO>, sqlx::Error> {
+    ) -> Result<Paged<UserRecord>, sqlx::Error> {
         let organization_id = non_blank(&query.organization_id);
         let incl_sub = query.incl_sub_organization.unwrap_or(false);
         let allowed = query.allowed_organization_ids.as_slice();
@@ -258,7 +258,7 @@ impl UserStore for SqlxUserStore {
             .fetch_all(&self.pool)
             .await?;
         Ok(Paged {
-            items: rows.into_iter().map(row_to_user_po).collect(),
+            items: rows.into_iter().map(row_to_user_record).collect(),
             total,
         })
     }

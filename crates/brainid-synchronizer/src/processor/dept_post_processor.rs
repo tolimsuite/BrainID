@@ -27,7 +27,7 @@ use rand::Rng;
 use rand::distr::Alphanumeric;
 use uuid::Uuid;
 
-use crate::processor::abstract_post_processor::AbstractIdentitySourcePostProcessor;
+use crate::processor::post_processor_base::IdentitySourcePostProcessorBase;
 use crate::repository::{
     AppAccessPolicyRepository, OrganizationMemberRepository, OrganizationRepository,
 };
@@ -61,7 +61,7 @@ impl Modal {
 }
 
 pub struct DefaultIdentitySourceDeptPostProcessor {
-    base: AbstractIdentitySourcePostProcessor,
+    base: IdentitySourcePostProcessorBase,
     organization_repository: Arc<dyn OrganizationRepository>,
     organization_member_repository: Arc<dyn OrganizationMemberRepository>,
     app_access_policy_repository: Arc<dyn AppAccessPolicyRepository>,
@@ -69,7 +69,7 @@ pub struct DefaultIdentitySourceDeptPostProcessor {
 
 impl DefaultIdentitySourceDeptPostProcessor {
     pub fn new(
-        base: AbstractIdentitySourcePostProcessor,
+        base: IdentitySourcePostProcessorBase,
         organization_repository: Arc<dyn OrganizationRepository>,
         organization_member_repository: Arc<dyn OrganizationMemberRepository>,
         app_access_policy_repository: Arc<dyn AppAccessPolicyRepository>,

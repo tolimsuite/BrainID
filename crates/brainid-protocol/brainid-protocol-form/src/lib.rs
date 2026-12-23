@@ -12,7 +12,7 @@ pub use authentication::{
     FormAuthenticationTokenProvider, FormCredentialDecoder, FormRequestAuthenticationToken,
 };
 pub use authorization::{
-    AbstractFormAuthorizationService, FormAuthorization, FormAuthorizationService,
+    FormAuthorization, FormAuthorizationService, FormAuthorizationServiceBase,
     InMemoryFormAuthorizationService, RedisFormAuthorizationService,
 };
 pub use client::{FormRegisteredClient, FormRegisteredClientRepository};

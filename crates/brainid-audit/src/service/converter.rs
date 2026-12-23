@@ -4,7 +4,7 @@ use brainid_support::util::date::date_time_to_local_date_time;
 use crate::document::{
     AuditDocument, AuditGeoLocationDocument, AuditTargetDocument, AuditUserAgentDocument,
 };
-use crate::endpoint::pojo::AuditListResult;
+use crate::endpoint::payload::AuditListResult;
 use crate::entity::{GeoLocation, GeoLocationProvider, Target, UserAgent};
 use crate::enums::{EventStatus, TargetType};
 use crate::error::AuditError;
