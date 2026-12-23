@@ -13,8 +13,7 @@ behavioral reference.
   (falls back to `http://localhost:1989`). The redirect URI is `{uc}/login/oauth2/code/uc`.
 - Client secret: `BRAINID_AUTH_UC_CLIENT_SECRET` (property `brainid.auth.client-secret` also read).
   Startup (in `main`, via `validate_client_secret`) rejects a blank secret with
-  `error.auth.client.secret_missing`, like Java's `ClientRegistrationRepository`;
-  `verify-replays.sh` exports its `changemechangeme` default for recorded-case replay.
+  `error.auth.client.secret_missing`.
 - Client id `uc`; scopes `openid profile email phone`; endpoints `/oauth2/authorize`,
   `/oauth2/token`, `/oauth2/jwks`, `/connect/logout`.
 - UC session namespace `brainid:session` (slot `uc` in the shared v1 session cookie, set by
@@ -62,7 +61,7 @@ behavioral reference.
 - Login success rotates the session id, clears+reissues the CSRF cookie (like Spring Security's
   `CsrfAuthenticationStrategy`), drops the pre-login session and OIDC registry entry,
   writes a Spring-Session-compatible hash in `brainid:session:sessions:{id}` with
-  `creationTime`/`lastAccessedTime`/`maxInactiveInterval`/`sessionAttr:SPRING_SECURITY_CONTEXT`
+  `creationTime`/`lastAccessedTime`/`maxInactiveInterval`/`sessionAttr:BRAINID_SECURITY_CONTEXT`
   (`UsernamePasswordAuthenticationToken`, `UserDetails`, OIDC `WebAuthenticationDetails`) and
   `sessionAttr:brainid_oidc_id_token`, adds the principal-name session index, resumes
   `BRAINID_SECURITY_SAVED_REDIRECT` (GET redirect or POST auto-submit form, default `/`), records
@@ -98,20 +97,15 @@ registry/user update, saved URL resume, invalid state, token endpoint error, bad
 inactive user logout redirect, RP-initiated logout JSON/HTML, back-channel logout by sid and
 subject plus invalid token, ID-token and logout-token claim/signature validation.
 
-The recorded `GET /oauth2/authorization/uc` case (`uc-public-07-authorization-redirect`) was
-recorded from the Java original; UC replay is 7/7 cases passing.
-
 ## Gaps
 
 - POST `/apis/brainid.tolim.cn/v1/logout` stays behind the shared CSRF middleware: missing or
   wrong `brainid-csrf` tokens are rejected with Java's 403 shape (the UC OIDC client logout
   tests now send a matching token; the back-channel logout path is outside `/apis/**`, like the
   Java OIDC client chain where the back-channel filter runs before CSRF).
-- The client secret is now validated at startup (`main` panics with
-  `error.auth.client.secret_missing` when `BRAINID_AUTH_UC_CLIENT_SECRET` is blank, like Java's
-  `ClientRegistrationRepository`); `rust/scripts/verify-replays.sh` exports the same default
-  (`changemechangeme`) default. Failure bodies are Boot-shaped, but there are no
-  recorded Java HTTP cases for them; live probes and unit tests now cover the Boot error dispatch
+- The client secret is validated at startup (`main` panics with
+  `error.auth.client.secret_missing` when `BRAINID_AUTH_UC_CLIENT_SECRET` is blank).
+  Failure bodies are framework-shaped; live probes and unit tests cover the error dispatch
   for token transport, JWKS failure (401) and database failure (500), JSON and whitelabel HTML.
 - Back-channel logout validation failures return the OAuth2 error JSON
   (`error: invalid_request`, `error_description`, `error_uri` = the back-channel validation URL);

@@ -143,7 +143,6 @@ Verification run for this round:
 - `cargo fmt --all --check`
 - `cargo clippy -p brainid-uc --all-targets -- -D warnings`
 - `cargo test -p brainid-uc`
-- `bash rust/scripts/verify-replays.sh` (all four apps' recorded HTTP cases)
 
 ## Remaining gaps
 
@@ -168,10 +167,8 @@ Verification run for this round:
   `LOGOUT_UC_UC` are published through the shared audit runtime (see Audit above). Audit
   `error_description`/`content` wording follows the Rust ports' `EventType::name()`, and the
   user-agent/geo request context uses the audit request helpers.
-- **Replay evidence**: no new rust-anything HTTP recordings were produced for these routes
-  (they need an initialized PostgreSQL app/config row and certificates plus a live session/Redis).
-  Equivalence evidence for behavior rests on the ported protocol-crate unit tests and the UC unit
-  tests above; the recorded public UC routes still pass unchanged.
+- **End-to-end coverage**: the protocol-crate and UC unit tests cover these routes; a live run
+  needs an initialized PostgreSQL app/config row, certificates and a live session/Redis.
 - **JWT authorization records**: now serialized as Java's Jackson `JwtAuthentication` JSON with
   `@class` and the session's polymorphic `UsernamePasswordAuthenticationToken`/`UserDetails`
   principal (see JWT above). Record field sets match the Java-written record, and

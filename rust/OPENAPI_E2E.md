@@ -161,7 +161,7 @@ Two historical non-defect Java quirks were fixed in Rust (covered by flow steps)
 - Spring's `EnumConverterFactory` invokes `UserStatus.getStatus(code)`, which returns `null` for an
   unknown code, so `status=banana` is ignored and the full list is returned. Rust's query
   deserializer previously rejected the enum with `10001`; `UserListQueryParams.status` now
-  deserializes leniently (`pojo/user.rs`, unit-tested) and `user-list-filter-unknown-status`
+  deserializes leniently (`api_models/user.rs`, unit-tested) and `user-list-filter-unknown-status`
   matches Java.
 
 ## Historical Java-vs-Rust comparison (2026-12-23, before Java removal)
@@ -180,7 +180,4 @@ below is kept as historical parity evidence.
 - observations: token length 128, token reused on the second call, created user found in list,
   for both servers.
 
-The existing five recorded `brainid-open-api` rust-anything cases (health, readiness and the
-three 401/10003 profiles) still replay unchanged. No recorded success case was added this round:
-the access token is random and the fixture needs SQL/Redis seeding, which the scripted E2E covers
-without making `verify-replays.sh` depend on the extra fixture.
+The access token is random and the fixture needs SQL/Redis seeding, which the scripted E2E covers.

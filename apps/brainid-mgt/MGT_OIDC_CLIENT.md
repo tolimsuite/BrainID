@@ -18,9 +18,8 @@ rotation, registry and saved-redirect helpers, adapted to the MGT admin session 
   redirect is `{mgt}/403`.
 - Client secret: `BRAINID_AUTH_MGT_CLIENT_SECRET` (property `brainid.auth.client-secret` also
   read). Startup (in `main`, via `validate_settings`) rejects a blank secret with
-  `error.auth.client.secret_missing` and a blank public URL with the Java message key;
-  `rust/scripts/verify-replays.sh` exports the same `changemechangeme` default, and
-  `e2e-idp-sync.mjs` passes the same default when it starts the Rust mgt binary.
+  `error.auth.client.secret_missing` and a blank public URL. `e2e-idp-sync.mjs` passes the
+  `changemechangeme` default when it starts the Rust mgt binary.
 - Client id `mgt`; scopes `openid profile email phone`; endpoints `/oauth2/authorize`,
   `/oauth2/token`, `/oauth2/jwks`, `/connect/logout`; client authentication is
   `client_secret_basic` with RFC 6749 form-encoded credentials and PKCE S256.
@@ -79,7 +78,7 @@ OIDC client filter chain.
   `CsrfAuthenticationStrategy`), deletes the pre-login session and OIDC registry entry, writes
   a Spring-Session-compatible hash in `brainid:mgt:session:sessions:{id}` with
   `creationTime`/`lastAccessedTime`/`maxInactiveInterval` plus
-  `sessionAttr:SPRING_SECURITY_CONTEXT` (`UsernamePasswordAuthenticationToken`,
+  `sessionAttr:BRAINID_SECURITY_CONTEXT` (`UsernamePasswordAuthenticationToken`,
   Java-shaped `UserDetails` with `userType` admin and `authorities` `admin`,
   `WebAuthenticationDetails` with `auth_type=oidc`, geo location and user agent) and
   `sessionAttr:brainid_oidc_id_token`, adds the principal-name index member, records the OIDC

@@ -57,7 +57,7 @@
   `build_sms_event` is also the shared helper for publisher-side event construction.
 - `RabbitMqConsumerHandler` has `with_sms_delivery(...)`; auth, uc and mgt register
   `DatabaseSmsDelivery` (which dispatches onto the application Tokio runtime and blocks the
-  consumer thread, as `DatabaseMailDelivery` does) when `SPRING_RABBITMQ_*` is configured.
+  consumer thread, as `DatabaseMailDelivery` does) when `BRAINID_RABBITMQ_*` is configured.
   Without those variables no consumer starts and no delivery is attempted.
 - `GET /apis/brainid.tolim.cn/v1/setting/message/sms_provider/test` now validates as before,
   then builds the Java test parameters (`verify_code=123456` and `expire_time` from

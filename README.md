@@ -74,7 +74,7 @@ identity source, audit, messaging, and synchronizer crates). The four applicatio
 session-id slot each inside the shared parent-domain `__Secure-Session-Cookie-44wiygwj`
 (host-only by default; set `BRAINID_SESSION_COOKIE_DOMAIN` to `.slainc.cn`); SSO is the
 auth-service session plus OIDC redirects. PostgreSQL stores the account and application data using
-the schema initialized from `rust/db/schema.sql`, Redis holds sessions, caches, and protocol state, Elasticsearch
+the Liquibase-managed schema under `migrations/`, Redis holds sessions, caches, and protocol state, Elasticsearch
 indexes audit events, and RabbitMQ carries configuration refresh, session revocation, and
 mail/SMS delivery. The deployment image runs the four Rust binaries and nginx under supervisord.
 
@@ -89,7 +89,8 @@ mail/SMS delivery. The deployment image runs the four Rust binaries and nginx un
 | `crates/` | Shared Rust libraries: `brainid-support`, `brainid-communal`, `brainid-core`, `brainid-rabbitmq`, `brainid-audit`, `brainid-synchronizer`, and the `brainid-application`, `brainid-authentication`, `brainid-identity-source`, and `brainid-protocol` crate groups |
 | `brainid-web/` | Bun workspaces: `apps/auth`, `apps/uc`, `apps/mgt`, shared packages, and the Playwright E2E suite |
 | `deploy/` | Compose files, nginx templates, supervisord, runtime scripts |
-| `rust/` | Rust workspace notes, deployment guide, and recorded verification evidence |
+| `migrations/` | Liquibase XML changelogs for the PostgreSQL schema |
+| `rust/` | Rust workspace notes, deployment guide, and verification guides |
 | `api-docs/` | Committed OpenAPI contract (`openapi/v3_0/apis_api_<version>.json`) |
 
 ## Quick start
@@ -107,11 +108,11 @@ docker compose -f deploy/docker-compose.yml up -d
 
 `deploy/docker-compose.yml` is the general-purpose stack: it runs only the application
 container and expects the middleware services to be external. The defaults resolve PostgreSQL
-(`SPRING_DATASOURCE_URL` defaults to `jdbc:postgresql://host.docker.internal:5432/brainid`; the
+(`BRAINID_DATASOURCE_URL` defaults to `jdbc:postgresql://host.docker.internal:5432/brainid`; the
 Rust apps accept either the JDBC form or a plain `postgres://` URL), Redis
 (`host.docker.internal:6379`), RabbitMQ (`host.docker.internal:5672`), and Elasticsearch
-(`http://host.docker.internal:9200`) on the Docker host; point `SPRING_DATASOURCE_*`,
-`SPRING_DATA_REDIS_*`, `SPRING_RABBITMQ_*`, and `BRAINID_ELASTICSEARCH_URIS` at your own
+(`http://host.docker.internal:9200`) on the Docker host; point `BRAINID_DATASOURCE_*`,
+`BRAINID_REDIS_*`, `BRAINID_RABBITMQ_*`, and `BRAINID_ELASTICSEARCH_URIS` at your own
 instances when they live elsewhere. The application is
 published on host `8080` (HTTP) and on the port configured by `BRAINID_HTTPS_PUBLIC_PORT`
 (TLS, default `8443`, container port `8443`) and starts in plain-HTTP mode on the
@@ -126,12 +127,13 @@ secrets (`BRAINID_AUTH_*_SECRET`, `BRAINID_AUTH_CLIENTS_*_SECRET`), ports
 
 A fresh PostgreSQL database needs the BrainID schema and baseline data before the applications
 start. The Rust applications do not run database migrations themselves: run
-`bash rust/scripts/bootstrap-db.sh` with the `SPRING_DATASOURCE_*` variables set (it uses
+`bash rust/scripts/bootstrap-db.sh` with the `BRAINID_DATASOURCE_*` variables set (it uses
 `psql`, or a Dockerized `postgres:17-alpine` client when `psql` is absent, and Node.js 24.7+
 when it creates the administrator or AES secret) and `BRAINID_BOOTSTRAP_ADMIN_PASSWORD` set to
-the password for the baseline `parsonbyte` administrator. The script applies `rust/db/schema.sql`
-when the schema is absent, seeds baseline data from `rust/db/seed.sql`, and is idempotent: an
-existing administrator is never overwritten. On a fresh database it generates a random
+the password for the baseline `parsonbyte` administrator. The script runs the Liquibase
+changelogs in `migrations/` (using the `liquibase` CLI or a Dockerized Liquibase image), seeds
+baseline data from `rust/db/seed.sql`, and is idempotent: an existing administrator is never
+overwritten. On a fresh database it generates a random
 `security.aes_secret` (the optional `BRAINID_BOOTSTRAP_AES_SECRET` overrides it), and existing
 secrets are preserved. See [rust/DB_BOOTSTRAP.md](rust/DB_BOOTSTRAP.md) for details.
 
@@ -140,7 +142,7 @@ the host, set `BRAINID_HTTP_ONLY=false`, set `BRAINID_HTTPS_PUBLIC_PORT` to the 
 reachable TLS port (default `8443`), switch the public base URLs to the `https://` addresses
 including that port when it is not `443`, and set `BRAINID_SESSION_COOKIE_DOMAIN` to the shared
 parent domain of the four hosts (for example `.example.com`). Set
-`SERVER_SERVLET_SESSION_COOKIE_SAME_SITE=none` only when a cross-site POST must carry the session
+`BRAINID_SESSION_COOKIE_SAME_SITE=none` only when a cross-site POST must carry the session
 cookie. To build the image locally with another tag instead, run
 `docker build -t ccr.ccs.tencentyun.com/tolim/brainid:<version> .`
 first and set `BRAINID_VERSION` to that tag.
@@ -152,8 +154,8 @@ application container, attaches to the external `1panel-network` so the middlewa
 container name, and publishes host `18080`. It does not carry credentials inline. Copy
 `deploy/.env.example` to `deploy/.env`, replace every placeholder, and start it with
 `docker compose --env-file deploy/.env -f deploy/docker-compose-1panel.yml up -d`. The env file
-must define `SPRING_DATASOURCE_PASSWORD`, `SPRING_DATA_REDIS_PASSWORD`,
-`SPRING_RABBITMQ_PASSWORD`, `SPRING_ELASTICSEARCH_PASSWORD`, `BRAINID_AUTH_CLIENTS_UC_SECRET`,
+must define `BRAINID_DATASOURCE_PASSWORD`, `BRAINID_REDIS_PASSWORD`,
+`BRAINID_RABBITMQ_PASSWORD`, `BRAINID_ELASTICSEARCH_PASSWORD`, `BRAINID_AUTH_CLIENTS_UC_SECRET`,
 `BRAINID_AUTH_CLIENTS_MGT_SECRET`, `BRAINID_AUTH_UC_CLIENT_SECRET`, and
 `BRAINID_AUTH_MGT_CLIENT_SECRET`. The original seven credentials appeared in earlier repository
 revisions; rotate every one of them before deploying from this revision, and replace the new
@@ -163,7 +165,7 @@ that actually connect to the container (for example `172.18.0.0/16`); compose re
 start when it is empty. Without it the application resolves the proxy IP for every client
 and shares the per-IP login/OTP rate limits. The private
 deployment expects the RabbitMQ service on `1panel-network` at `rabbitmq-brainid` by default;
-override `SPRING_RABBITMQ_HOST` when it has another container name.
+override `BRAINID_RABBITMQ_HOST` when it has another container name.
 
 ### RabbitMQ messaging
 
@@ -173,7 +175,7 @@ publishes a session revocation event so client applications can discard their lo
 and mail and SMS deliveries are consumed from durable work queues with a 10-minute message TTL,
 retry queues and dead-letter queues; failed deliveries and session revocations are retried up to
 three times 30 seconds apart. OIDC back-channel logout is still used for OIDC clients. The broker
-is required for mail/SMS delivery and session revocation; without any `SPRING_RABBITMQ_*` setting
+is required for mail/SMS delivery and session revocation; without any `BRAINID_RABBITMQ_*` setting
 the applications skip consumers and connection attempts (useful for single-process local runs).
 
 | Service | Address |
@@ -217,15 +219,15 @@ docker run -d --name brainid-es \
 ```
 
 ```bash
-export SPRING_DATASOURCE_URL=jdbc:postgresql://localhost:5432/brainid
-export SPRING_DATASOURCE_USERNAME=brainid
-export SPRING_DATASOURCE_PASSWORD=brainid
-export SPRING_DATA_REDIS_HOST=localhost
-export SPRING_DATA_REDIS_PORT=6379
-export SPRING_DATA_REDIS_DATABASE=9
-export SPRING_RABBITMQ_HOST=localhost
-export SPRING_RABBITMQ_USERNAME=brainid
-export SPRING_RABBITMQ_PASSWORD=brainid
+export BRAINID_DATASOURCE_URL=jdbc:postgresql://localhost:5432/brainid
+export BRAINID_DATASOURCE_USERNAME=brainid
+export BRAINID_DATASOURCE_PASSWORD=brainid
+export BRAINID_REDIS_HOST=localhost
+export BRAINID_REDIS_PORT=6379
+export BRAINID_REDIS_DATABASE=9
+export BRAINID_RABBITMQ_HOST=localhost
+export BRAINID_RABBITMQ_USERNAME=brainid
+export BRAINID_RABBITMQ_PASSWORD=brainid
 export BRAINID_ELASTICSEARCH_URIS=http://localhost:9200
 export BRAINID_AUTH_CLIENTS_UC_SECRET=local-uc-secret
 export BRAINID_AUTH_CLIENTS_MGT_SECRET=local-mgt-secret
@@ -258,10 +260,10 @@ bun run --filter @brainid/mgt dev      # http://localhost:4300
 
 ## Configuration
 
-The Rust applications read environment variables directly. Spring-compatible variable names are
-kept for the settings that existed before the rewrite (for example `SPRING_DATASOURCE_URL`,
-`SPRING_DATA_REDIS_*`, and `SPRING_RABBITMQ_*`). The Compose file maps the following runtime
-variables; bootstrap-only rows are marked.
+The Rust applications read environment variables directly. All service settings use the
+`BRAINID_` prefix (for example `BRAINID_DATASOURCE_URL`, `BRAINID_REDIS_*`, and
+`BRAINID_RABBITMQ_*`). The Compose file maps the following runtime variables; bootstrap-only rows
+are marked.
 
 <details>
 <summary>Environment variables</summary>
@@ -269,14 +271,14 @@ variables; bootstrap-only rows are marked.
 | Variable | Default | Purpose |
 | --- | --- | --- |
 | `TZ` | `Asia/Shanghai` | Container time zone |
-| `SPRING_DATASOURCE_URL` | `jdbc:postgresql://host.docker.internal:5432/brainid` | PostgreSQL URL; a `jdbc:postgresql://` URL or a plain `postgres://` URL |
-| `SPRING_DATASOURCE_USERNAME` / `SPRING_DATASOURCE_PASSWORD` | `brainid` / `brainid` | PostgreSQL credentials |
-| `SPRING_DATA_REDIS_HOST` / `SPRING_DATA_REDIS_PORT` / `SPRING_DATA_REDIS_PASSWORD` | `host.docker.internal` / `6379` / empty | Redis connection |
-| `SPRING_DATA_REDIS_DATABASE` | `9` | Redis database index |
-| `SPRING_RABBITMQ_HOST` / `SPRING_RABBITMQ_PORT` | `host.docker.internal` / `5672` | RabbitMQ broker |
-| `SPRING_RABBITMQ_USERNAME` / `SPRING_RABBITMQ_PASSWORD` | `brainid` / `brainid` | RabbitMQ credentials |
+| `BRAINID_DATASOURCE_URL` | `jdbc:postgresql://host.docker.internal:5432/brainid` | PostgreSQL URL; a `jdbc:postgresql://` URL or a plain `postgres://` URL |
+| `BRAINID_DATASOURCE_USERNAME` / `BRAINID_DATASOURCE_PASSWORD` | `brainid` / `brainid` | PostgreSQL credentials |
+| `BRAINID_REDIS_HOST` / `BRAINID_REDIS_PORT` / `BRAINID_REDIS_PASSWORD` | `host.docker.internal` / `6379` / empty | Redis connection |
+| `BRAINID_REDIS_DATABASE` | `9` | Redis database index |
+| `BRAINID_RABBITMQ_HOST` / `BRAINID_RABBITMQ_PORT` | `host.docker.internal` / `5672` | RabbitMQ broker |
+| `BRAINID_RABBITMQ_USERNAME` / `BRAINID_RABBITMQ_PASSWORD` | `brainid` / `brainid` | RabbitMQ credentials |
 | `BRAINID_ELASTICSEARCH_URIS` | `http://host.docker.internal:9200` | Elasticsearch endpoints |
-| `SPRING_ELASTICSEARCH_USERNAME` / `SPRING_ELASTICSEARCH_PASSWORD` | empty | Passed by the Compose file for compatibility; the Rust Elasticsearch client currently reads only `BRAINID_ELASTICSEARCH_URIS` (no basic-auth support) |
+| `BRAINID_ELASTICSEARCH_USERNAME` / `BRAINID_ELASTICSEARCH_PASSWORD` | empty | Passed by the Compose file for compatibility; the Rust Elasticsearch client currently reads only `BRAINID_ELASTICSEARCH_URIS` (no basic-auth support) |
 | `BRAINID_UC_DOMAIN` / `BRAINID_MGT_DOMAIN` / `BRAINID_AUTH_DOMAIN` / `BRAINID_OPENAPI_DOMAIN` | `*.localhost` | Public domains |
 | `BRAINID_AUTH_CLIENTS_UC_SECRET` / `BRAINID_AUTH_CLIENTS_MGT_SECRET` | required | Shared secrets registered in the auth service |
 | `BRAINID_AUTH_UC_CLIENT_SECRET` / `BRAINID_AUTH_MGT_CLIENT_SECRET` | required | The same secrets on the clients |
@@ -285,8 +287,8 @@ variables; bootstrap-only rows are marked.
 | `BRAINID_SESSION_COOKIE_DOMAIN` | empty | Parent domain shared by the four applications (`host-only` when empty) |
 | `BRAINID_AUTH_REMEMBER_ME_KEY` | empty | Optional stable signing key for remember-me tokens; generated per boot when empty |
 | `BRAINID_SERVER_TRUSTEDPROXYCIDRS` | empty | Extra trusted reverse-proxy CIDRs (comma separated). The rightmost `X-Forwarded-For` entry outside loopback and these ranges is the client IP; set the proxy ranges when running behind an external TLS proxy such as 1Panel |
-| `SERVER_SERVLET_SESSION_COOKIE_SECURE` | `true` | Add `Secure` to session cookies |
-| `SERVER_SERVLET_SESSION_COOKIE_SAME_SITE` | `lax` | `SameSite` mode of session cookies |
+| `BRAINID_SESSION_COOKIE_SECURE` | `true` | Add `Secure` to session cookies |
+| `BRAINID_SESSION_COOKIE_SAME_SITE` | `lax` | `SameSite` mode of session cookies |
 | `RUST_LOG` | `info` | `tracing` filter for application logs |
 | `BRAINID_BOOTSTRAP_ADMIN_PASSWORD` | required for a new admin | Bootstrap only: password for the seeded `parsonbyte` administrator; `BRAINID_E2E_ADMIN_PASSWORD` is accepted as a fallback |
 | `BRAINID_BOOTSTRAP_AES_SECRET` | empty (randomly generated) | Bootstrap only: optional base64-encoded 32-byte key for the initial `security.aes_secret`; a random key is generated when absent |
@@ -323,13 +325,13 @@ cargo fmt --all --check
 cargo clippy --workspace --all-targets -- -D warnings
 cargo test --workspace
 cargo build --workspace
-bash rust/scripts/verify-all.sh   # fmt, clippy, workspace tests, and the recorded HTTP replays
+bash rust/scripts/verify-all.sh   # fmt, clippy, and workspace tests
 ```
 
-`rust/scripts/verify-all.sh` runs the format, lint, and unit-test checks, then replays the
-recorded HTTP suites against the four Rust binaries using `rust-anything` and a local
-PostgreSQL/Redis/RabbitMQ/Elasticsearch stack (314 cases: auth, UC, management, and Open API).
-See [rust/README.md](rust/README.md) for the test fixtures and per-suite evidence.
+`rust/scripts/verify-all.sh` runs the format, lint, and workspace test checks, then runs the
+Rust-native auth HTTP contract smoke test (`apps/brainid-auth/tests/http_contract.rs`) against the
+local PostgreSQL and Redis services. Scripted HTTP and Playwright end-to-end checks are
+documented in [rust/README.md](rust/README.md).
 
 Web checks run from `brainid-web/` (Umi, Vitest, and Playwright still run on Node.js):
 

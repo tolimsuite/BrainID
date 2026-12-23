@@ -69,9 +69,7 @@ Each key is prefixed with `brainid:lock:keys` (no colon before the suffix, match
 ## Gating and test hooks
 
 - `BRAINID_SCHEDULER_ENABLED` defaults to enabled. `false`, `0`, `no` or `off` skips spawning
-  the scheduler entirely; `rust/scripts/verify-replays.sh` sets it to `false` so the
-  time-dependent every-minute task cannot mutate replay fixtures while recorded HTTP cases
-  run. `rust/scripts/e2e-scheduled-tasks.mjs` forces it to `true`.
+  the scheduler entirely. `rust/scripts/e2e-scheduled-tasks.mjs` forces it to `true`.
 - `BRAINID_SCHEDULER_CRON_OVERRIDE` (optional, default unset) replaces all four Spring cron
   expressions at startup. It is a verification hook used by the E2E script with
   `* * * * * *` so daily tasks can be observed without waiting for midnight; production
@@ -91,7 +89,7 @@ Each key is prefixed with `brainid:lock:keys` (no colon before the suffix, match
 - `node rust/scripts/e2e-scheduled-tasks.mjs` — starts the Rust auth binary on port 1996 with
   `BRAINID_SCHEDULER_CRON_OVERRIDE='* * * * * *'` and Redis DB 13. It clones
   `brainid_user` and `brainid_setting` into a temporary `gap3_sched_e2e` Postgres schema and
-  points the app's `SPRING_DATASOURCE_URL` `options=-c search_path=gap3_sched_e2e,public` at
+  points the app's `BRAINID_DATASOURCE_URL` `options=-c search_path=gap3_sched_e2e,public` at
   it, so shared tables are never touched. It holds the `UserUnlockTask` Redis key to prove
   the lock skip, then releases it and asserts the rows changed for `UserExpireLockTask`,
   `PasswordExpireLockTask` and `UserUnlockTask`, that the warn task logged start/finish, that
@@ -105,7 +103,6 @@ Each key is prefixed with `brainid:lock:keys` (no colon before the suffix, match
 - Final verification: `cargo fmt --all --check` pass; `cargo clippy --workspace --all-targets --
   -D warnings` pass; `cargo test --workspace` **1655 passed, 0 failed** (includes the other
   parallel work; `brainid-core` 176 and `brainid-auth` 201 lib + 5 main tests);
-  `bash rust/scripts/verify-replays.sh` **314/314** (auth 12, uc 25, mgt 272, openapi 5);
   `node rust/scripts/e2e-scheduled-tasks.mjs` all checks passed.
 
 ## Remaining gaps

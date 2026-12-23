@@ -73,7 +73,7 @@ The script snapshots, zeroes and then restores the local Redis keys
 # 1. Rust binary on 1991
 export PATH="$HOME/.cargo/bin:$PATH"
 cargo build -p brainid-auth
-PORT=1991 SERVER_SERVLET_SESSION_COOKIE_SECURE=false SERVER_SERVLET_SESSION_COOKIE_SAME_SITE=lax \
+PORT=1991 BRAINID_SESSION_COOKIE_SECURE=false BRAINID_SESSION_COOKIE_SAME_SITE=lax \
 BRAINID_SERVER_AUTHPUBLICBASEURL=http://localhost:1991 target/debug/brainid-auth
 
 # 2. Run the checks against the Rust server (exit 1 on a failed check)
@@ -122,5 +122,5 @@ middleware sets `Cache-Control: no-cache, no-store, max-age=0, must-revalidate` 
 `flushResponseJson` writes `Cache-Control: no-cache`; the Remember-Me clear cookie carries
 `Max-Age=0; HttpOnly; SameSite=Lax` in Rust vs `Expires` only in Java; Last-Login-Identity has
 `Max-Age` but no `Expires` in Rust. CSRF tokens are rotated/cleared but CSRF enforcement itself is
-still not wired (documented in `apps/brainid-auth/GAPS.md`); the script sends the same
+still not wired; the script sends the same
 `brainid-csrf` header as the SPA so Java accepts the login and logout POSTs.

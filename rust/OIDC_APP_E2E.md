@@ -38,7 +38,7 @@ the public base URLs and internal client secrets as in
 
 ```sh
 # Rust binary on 1991
-PORT=1991 SERVER_SERVLET_SESSION_COOKIE_SECURE=false SERVER_SERVLET_SESSION_COOKIE_SAME_SITE=lax \
+PORT=1991 BRAINID_SESSION_COOKIE_SECURE=false BRAINID_SESSION_COOKIE_SAME_SITE=lax \
 BRAINID_SERVER_AUTHPUBLICBASEURL=http://localhost:1991 \
 BRAINID_SERVER_UCPUBLICBASEURL=http://localhost:1989 \
 BRAINID_SERVER_MGTPUBLICBASEURL=http://localhost:1898 \
@@ -77,7 +77,7 @@ endpoint.
 
 To exercise the positive app-scoped authorization-code and implicit flows the script reads the
 session id from the auth session cookie envelope and, for a Spring Session hash, rewrites
-`sessionAttr:SPRING_SECURITY_CONTEXT` so `authentication.principal.applications` contains the
+`sessionAttr:BRAINID_SECURITY_CONTEXT` so `authentication.principal.applications` contains the
 fixture `Application` (`id`/`code`/`name`). Rust's login session is its own JSON document whose
 `brainid.auth.authentication` attribute carries an `applications` array; the script adds the
 fixture app code there as well. `observations.sessionPatch` records `patched` on both session
