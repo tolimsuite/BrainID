@@ -13,12 +13,11 @@ application services, and infrastructure adapters.
 - Throw the most specific domain error. Do not signal failure with a boolean, a null return, an
   error field in a success body, or a transport-specific exception.
 - Human-readable descriptions are internationalized: resolve them with
-  `Messages.get("error.<module>.<condition>", args)` from
-  `cn.tolim.brainid.support.i18n.Messages`. Never hardcode a description sentence. Both the
+  `Messages::get("error.<module>.<condition>", &args)` from
+  `brainid_support::i18n::Messages`. Never hardcode a description sentence. Both the
   Chinese default bundle and the English bundle (under
-  `brainid-communal/src/main/resources/i18n/`) must carry every key.
-- Bean Validation annotations use message keys of the form `{validation.<module>.<rule>}`; Spring
-  resolves them from the same bundles.
+  `crates/brainid-communal/resources/i18n/`) must carry every key.
+- Validation messages use keys of the form `{validation.<module>.<rule>}` from the same bundles.
 
 ## Boundaries
 

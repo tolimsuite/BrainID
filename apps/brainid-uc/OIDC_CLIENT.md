@@ -14,7 +14,7 @@ behavioral reference.
 - Client secret: `BRAINID_AUTH_UC_CLIENT_SECRET` (property `brainid.auth.client-secret` also read).
   Startup (in `main`, via `validate_client_secret`) rejects a blank secret with
   `error.auth.client.secret_missing`, like Java's `ClientRegistrationRepository`;
-  `verify-replays.sh` exports the `run-java-app.sh` default for recorded-case replay.
+  `verify-replays.sh` exports its `changemechangeme` default for recorded-case replay.
 - Client id `uc`; scopes `openid profile email phone`; endpoints `/oauth2/authorize`,
   `/oauth2/token`, `/oauth2/jwks`, `/connect/logout`.
 - UC session namespace `brainid:session` (slot `uc` in the shared v1 session cookie, set by
@@ -110,7 +110,7 @@ recorded from the Java original; UC replay is 7/7 cases passing.
 - The client secret is now validated at startup (`main` panics with
   `error.auth.client.secret_missing` when `BRAINID_AUTH_UC_CLIENT_SECRET` is blank, like Java's
   `ClientRegistrationRepository`); `rust/scripts/verify-replays.sh` exports the same default
-  (`changemechangeme`) as `run-java-app.sh`. Failure bodies are Boot-shaped, but there are no
+  (`changemechangeme`) default. Failure bodies are Boot-shaped, but there are no
   recorded Java HTTP cases for them; live probes and unit tests now cover the Boot error dispatch
   for token transport, JWKS failure (401) and database failure (500), JSON and whitelabel HTML.
 - Back-channel logout validation failures return the OAuth2 error JSON

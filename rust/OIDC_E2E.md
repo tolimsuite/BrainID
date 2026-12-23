@@ -1,16 +1,16 @@
-# OIDC authorization-code end-to-end verification (Java vs Rust)
+# OIDC authorization-code end-to-end verification (Rust)
 
 `rust/scripts/e2e-oidc-flow.mjs` drives the internal OIDC client `uc` through the real
 authorization-code flow with PKCE, saved-request login, token exchange, refresh rotation,
-USERINFO, introspection and revocation. It uses a fresh cookie jar per server, has no
+USERINFO, introspection and revocation. It uses a fresh cookie jar per run, has no
 dependencies, never reads recorded cases, and never prints secrets, cookie values or tokens.
 
 ## What it verifies
 
-For each base URL the script runs 22 assertions and records 20 normalized steps:
+The script runs 22 assertions and records 20 normalized steps:
 
-1. **Discovery** - `GET /.well-known/openid-configuration` matches the Java document after
-   replacing the issuer/endpoint origin with `<base>`.
+1. **Discovery** - `GET /.well-known/openid-configuration` returns the OIDC discovery document
+   with its issuer/endpoint origin normalized to `<base>`.
 2. **Unauthenticated authorization request** - browser `Accept: text/html` request to
    `/oauth2/authorize` with `response_type=code`, client `uc`, scope
    `openid profile email phone`, state, nonce and S256 PKCE -> 302 to `/login`, session cookie
@@ -28,7 +28,7 @@ For each base URL the script runs 22 assertions and records 20 normalized steps:
    `code_verifier`.
 6. **Token exchange** - `POST /oauth2/token` with `client_secret_basic` and `authorization_code`
    returns `access_token`, `id_token`, `refresh_token`, `token_type: Bearer` and scope. JWTs are
-   decoded (not signature-verified here) and compared: RS256, scalar `aud=uc`, `azp`, `iss`,
+   decoded (not signature-verified here) and checked: RS256, scalar `aud=uc`, `azp`, `iss`,
    subject, scopes, 10-minute access-token and 30-minute ID-token lifetimes, `nbf`, `jti`, nonce,
    `sid`, `auth_time`, `user_type` and scoped user claims.
 7. **USERINFO** - `GET /userinfo` with the bearer access token returns the scoped claims including
@@ -46,10 +46,10 @@ For each base URL the script runs 22 assertions and records 20 normalized steps:
     `invalid_client`.
 
 Normalization replaces the server origin with `<base>`, sorts scope sets and query parameters,
-replaces dynamic times with lifetimes, and substitutes random codes/tokens/state/nonces before
-comparing Java and Rust outcomes. The missing-PKCE check compares only `error` and `state`
-(Java and Rust localize `error_description` and use different `error_uri` constants there).
-Cookie effects are compared by name plus set/cleared only (never values).
+replaces dynamic times with lifetimes, and substitutes random codes/tokens/state/nonces in the
+printed outcome. The missing-PKCE check asserts only `error` and `state`; the localized
+`error_description` and `error_uri` constant are not asserted. Cookie effects are recorded by
+name plus set/cleared only (never values).
 
 The script snapshots, zeroes and restores the local Redis login-failure / rate-limit counters
 (`brainid:auth:login_failure:*`, `brainid:rate_limit:login:*`) around the run by default
@@ -62,36 +62,26 @@ admin account like the existing login E2E and does not reset the database.
 
 Required environment:
 
-- `BRAINID_E2E_OIDC_CLIENT_SECRET` - the internal `uc` client secret configured on both servers
+- `BRAINID_E2E_OIDC_CLIENT_SECRET` - the internal `uc` client secret configured on the auth server
   (fallback: `BRAINID_AUTH_UC_CLIENT_SECRET`, then `BRAINID_AUTH_CLIENTS_UC_SECRET`).
-  Both auth servers' `BRAINID_AUTH_CLIENTS_UC_SECRET` and the verifying client secret must match.
 
 Optional:
 
 - `BRAINID_E2E_OIDC_REDIRECT_URI` - default
   `http://localhost:1989/login/oauth2/code/uc`. This must match
-  `BRAINID_SERVER_UCPUBLICBASEURL` + `/login/oauth2/code/uc` on the auth servers.
+  `BRAINID_SERVER_UCPUBLICBASEURL` + `/login/oauth2/code/uc` on the auth server.
 - `BRAINID_E2E_ADMIN_USERNAME` (default `parsonbyte`) and `BRAINID_E2E_ADMIN_PASSWORD`
   (default: the local stack password, as in the auth login E2E).
 - `BRAINID_E2E_OIDC_DEBUG=1` prints step names/statuses (no secrets or tokens).
 
 ## How to run
 
-Prerequisites: PostgreSQL, Redis (DB 9), RabbitMQ, Elasticsearch from the local stack; the Java
-auth bootJar; a built Rust auth binary. Start both auth servers with the same UC public base URL
-and client secret (export the secret in your shell; never commit it):
+Prerequisites: PostgreSQL, Redis (DB 9), RabbitMQ, Elasticsearch from the local stack and a built
+Rust auth binary. Start the Rust auth server with the UC public base URL and client secret
+(export the secret in your shell; never commit it):
 
 ```sh
-# 1. Java original on 1990
-SERVER_SERVLET_SESSION_COOKIE_SECURE=false SERVER_SERVLET_SESSION_COOKIE_SAME_SITE=lax \
-BRAINID_SERVER_AUTHPUBLICBASEURL=http://localhost:1990 \
-BRAINID_SERVER_UCPUBLICBASEURL=http://localhost:1989 \
-BRAINID_SERVER_MGTPUBLICBASEURL=http://localhost:1898 \
-BRAINID_AUTH_CLIENTS_UC_SECRET="$BRAINID_AUTH_CLIENTS_UC_SECRET" \
-BRAINID_AUTH_CLIENTS_MGT_SECRET="$BRAINID_AUTH_CLIENTS_MGT_SECRET" \
-  bash rust/scripts/run-java-app.sh auth 1990
-
-# 2. Rust binary on 1991 (in another shell)
+# 1. Rust binary on 1991
 export PATH="$CARGO_HOME/bin:$HOME/.cargo/bin:$PATH"
 cargo build -p brainid-auth
 PORT=1991 SERVER_SERVLET_SESSION_COOKIE_SECURE=false SERVER_SERVLET_SESSION_COOKIE_SAME_SITE=lax \
@@ -102,19 +92,19 @@ BRAINID_AUTH_CLIENTS_UC_SECRET="$BRAINID_AUTH_CLIENTS_UC_SECRET" \
 BRAINID_AUTH_CLIENTS_MGT_SECRET="$BRAINID_AUTH_CLIENTS_MGT_SECRET" \
   target/debug/brainid-auth
 
-# 3. Single server (prints the normalized outcome; exit 1 on a failed check)
+# 2. Run the checks against the Rust server (prints the normalized outcome; exit 1 on a failed check)
 BRAINID_E2E_OIDC_CLIENT_SECRET="$BRAINID_AUTH_UC_CLIENT_SECRET" \
   node rust/scripts/e2e-oidc-flow.mjs http://localhost:1991
-
-# 4. Java vs Rust comparison (exit 0 only when all checks pass and all steps match)
-BRAINID_E2E_OIDC_CLIENT_SECRET="$BRAINID_AUTH_UC_CLIENT_SECRET" \
-  node rust/scripts/e2e-oidc-flow.mjs http://localhost:1990 http://localhost:1991
 ```
 
-Both servers need `BRAINID_SERVER_MGTPUBLICBASEURL` as well as the UC URL: the Rust app
+The auth server needs `BRAINID_SERVER_MGTPUBLICBASEURL` as well as the UC URL: the Rust app
 registers internal OIDC clients only when both internal client base URLs are configured.
 
-## Captured result (2026-12-22)
+## Historical Java-vs-Rust comparison (2026-12-22, before Java removal)
+
+The Java-vs-Rust comparison mode was removed together with the Java implementation. The
+single-server Rust check above still runs the same scenarios and assertions; the capture below
+is kept as historical parity evidence.
 
 `BRAINID_E2E_OIDC_CLIENT_SECRET=... node rust/scripts/e2e-oidc-flow.mjs http://localhost:1990 http://localhost:1991`:
 
@@ -159,7 +149,7 @@ registers internal OIDC clients only when both internal client base URLs are con
   `refresh_token` is a registered grant type.)
 - JWT signatures are decoded, not verified, in this script (the UC OIDC client unit tests and the
   RSA/JWK unit tests cover signature verification).
-- Known non-compared framework-level differences discovered while probing: Rust OAuth JSON
+- Historical comparison notes (not asserted by the Rust-only check): Rust OAuth JSON
   responses omit Java's `charset=UTF-8` on `Content-Type` for token/introspection/revocation;
   malformed bearer tokens hit Java's resource-server `WWW-Authenticate` path (empty body) instead
   of the Rust JSON error; missing client authentication on token/introspection returns Java's

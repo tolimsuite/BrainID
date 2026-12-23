@@ -1,11 +1,11 @@
-# UC CAS hosting end-to-end verification (Java vs Rust)
+# UC CAS hosting end-to-end verification (Rust)
 
 `rust/scripts/e2e-cas-flow.mjs` drives the real UC session through the hosted CAS 2.0
-endpoints on both the Java original and the Rust port. It uses Node built-ins only, never
-reads recorded cases, never prints secrets, tickets, PGTs or session ids, and compares
-normalized outcomes. It complements the unit tests for `brainid-protocol-cas` and
-`apps/brainid-uc/src/cas_hosting.rs` with a live proof against PostgreSQL, Redis DB 9,
-Java `brainid-auth` + `brainid-uc` and the Rust `brainid-auth` + `brainid-uc` binaries.
+endpoints against the Rust auth and UC servers. It uses Node built-ins only, never reads
+recorded cases, never prints secrets, tickets, PGTs or session ids, and prints normalized
+outcomes. It complements the unit tests for `brainid-protocol-cas` and
+`apps/brainid-uc/src/cas_hosting.rs` with a live proof against PostgreSQL, Redis DB 9 and the
+Rust `brainid-auth` + `brainid-uc` binaries.
 
 ## Fixture
 
@@ -20,8 +20,8 @@ temporary CAS app and removes it again with `--cleanup`:
 - `brainid_app_cas_config`: id `rt_cas_e2e_config`, service URLs
   `http://127.0.0.1:18099/cas/service` and `http://127.0.0.1:18099/cas/target`,
   `ticket_time_to_live=60000000000` (60s) and `pgt_time_to_live=28800000000000` (8h), stored
-  in the Hibernate `Duration` nanosecond unit like the Java app writes them.
-- `brainid_app_cert`: none. Java's `RedisCasTicketService` issues opaque `ST-`/`PT-`/`PGT-`
+  in the Hibernate `Duration` nanosecond unit.
+- `brainid_app_cert`: none. The CAS ticket service issues opaque `ST-`/`PT-`/`PGT-`
   tokens (48 random alphanumerics) backed by a Redis JSON `CasTicket`; it signs nothing. A
   signed assertion would belong to the JWT/SAML hosts, not to CAS.
 
@@ -41,20 +41,15 @@ node rust/scripts/e2e-cas-seed.mjs --cleanup
 
 ## How to run
 
-Prerequisites: the local PostgreSQL, Redis (DB 9), RabbitMQ and Elasticsearch stack; the Java
-auth/UC bootJars; freshly built Rust binaries (`cargo build -p brainid-auth -p brainid-uc`), and
-the fixture seeded before the servers start. Use the same server settings as
-`rust/UC_OIDC_E2E.md` (`SERVER_SERVLET_SESSION_COOKIE_SECURE=false`,
-`SERVER_SERVLET_SESSION_COOKIE_SAME_SITE=lax`, matching `BRAINID_AUTH_CLIENTS_UC_SECRET` /
-`BRAINID_AUTH_UC_CLIENT_SECRET`, and UC public URLs 1989 for the Java pair and 1988 for the
-Rust pair):
+Prerequisites: the local PostgreSQL, Redis (DB 9), RabbitMQ and Elasticsearch stack; freshly
+built Rust binaries (`cargo build -p brainid-auth -p brainid-uc`), and the fixture seeded before
+the servers start. Use the same server settings as `rust/UC_OIDC_E2E.md`
+(`SERVER_SERVLET_SESSION_COOKIE_SECURE=false`, `SERVER_SERVLET_SESSION_COOKIE_SAME_SITE=lax`,
+matching `BRAINID_AUTH_CLIENTS_UC_SECRET` / `BRAINID_AUTH_UC_CLIENT_SECRET`, and UC public URL
+1988):
 
 ```sh
-# Java pair on 1990 (auth) and 1989 (uc), then Rust pair on 1991 (auth) and 1988 (uc)
-node rust/scripts/e2e-cas-flow.mjs http://localhost:1990 http://localhost:1989 \
-  http://localhost:1991 http://localhost:1988
-
-# single pair (no cross-implementation steps), exits 1 on any failed check
+# Rust auth on 1991 and uc on 1988 (see rust/UC_OIDC_E2E.md), exits 1 on any failed check
 node rust/scripts/e2e-cas-flow.mjs http://localhost:1991 http://localhost:1988
 
 node rust/scripts/e2e-cas-seed.mjs --cleanup
@@ -67,10 +62,9 @@ Redis counter guard variables `BRAINID_E2E_REDIS_HOST/PORT/DB/PASSWORD` (default
 `brainid:auth:login_failure:*` and `brainid:rate_limit:login:*` around the run; disable it with
 `--no-redis-guard` or `BRAINID_E2E_REDIS_GUARD=off`.
 
-## What is compared
+## What is checked
 
-For each server pair the script performs 30 assertions and records 30 normalized steps (27
-without the cross-implementation block). The four-URL form compares every step by value:
+The script performs 27 assertions and records 27 normalized steps:
 
 1. **Anonymous CAS login** - HTML `GET .../cas/{app}/login?service=...` is 302 to
    `<uc>/login`; the JSON request is 401 with Java's protocol-entry-point message
@@ -81,8 +75,8 @@ without the cross-implementation block). The four-URL form compares every step b
 3. **Ticket issue** - authenticated `GET .../cas/{app}/login?service=<registered>` is 302 to
    the service with `ticket=ST-<48 alphanumerics>`; the session cookie is unchanged.
 4. **Live TTL layout** - the script reads
-   `PTTL brainid:protocol:cas:ticket:<sha256(ticket)>` before validating: both sides store the
-   ticket under Java's `brainid:` cache prefix with a 60-second TTL; the proxy granting ticket
+   `PTTL brainid:protocol:cas:ticket:<sha256(ticket)>` before validating: the ticket is stored
+   under the `brainid:` cache prefix with a 60-second TTL; the proxy granting ticket
    uses `brainid:protocol:cas:pgt:<sha256(pgt)>` with an 8-hour TTL.
 5. **2.0 validation and single use** - `serviceValidate` returns XML
    `<cas:authenticationSuccess><cas:user>parsonbyte</cas:user>...` with `application/xml`; a
@@ -90,30 +84,29 @@ without the cross-implementation block). The four-URL form compares every step b
    the attributes `userId`, `username`, `displayName` with the same values. Unknown ticket ->
    `INVALID_TICKET`, unregistered service -> `INVALID_SERVICE`, missing ticket ->
    `INVALID_REQUEST`.
-6. **Cross-implementation tickets** - in the four-URL mode a Java-issued ticket is sent to the
-   Rust UC `/serviceValidate` and a Rust-issued ticket to the Java UC; both validate the user
-   and return success, and the issuing side then reports `INVALID_TICKET` because the peer
-   consumed the shared Redis entry. This proves the two implementations share the exact
-   key layout, not just independent parallel behaviour.
-7. **Legacy `/validate`** - Java's filter returns `no\n\n` for a valid unused ticket because its
-   `if (v1)` short-circuit runs before `writeV1Success`; Rust mirrors that quirk. Both still
-   consume the ticket: a following `serviceValidate` answers `INVALID_TICKET`.
-8. **CAS proxy flow** - `serviceValidate` with `pgtUrl` calls the callback with
+6. **Legacy `/validate`** - the legacy v1 endpoint returns `no\n\n` for a valid unused ticket
+   because the v1 short-circuit runs before `writeV1Success`. It still consumes the ticket: a
+   following `serviceValidate` answers `INVALID_TICKET`.
+7. **CAS proxy flow** - `serviceValidate` with `pgtUrl` calls the callback with
    `pgtId=PGT-<48 alnum>` and `pgtIou=PGTIOU-<48 alnum>`, returns the `proxyGrantingTicket` IOU,
    `/proxy?pgt=...&targetService=<registered>` issues `PT-<48 alnum>`, and `/proxyValidate`
    returns success with the proxy chain `[serviceUrl]`; PT replay is `INVALID_TICKET`.
-9. **Logout** - `/logout?service=<registered>` is 302 to the service; Java replaces the shared
-   cookie envelope with the `auth` slot only (the UC session slot is removed) and Rust now does
-   the same. UC `current_status` is anonymous, `current_user` is 401, a following CAS login is
+8. **Logout** - `/logout?service=<registered>` is 302 to the service; the shared cookie
+   envelope is replaced with the `auth` slot only (the UC session slot is removed). UC
+   `current_status` is anonymous, `current_user` is 401, a following CAS login is
    302 to `<uc>/login`, and anonymous `/logout` without `service` is 302 to `<uc>/login`.
 
 Normalization replaces the server origins with `<auth>`, `<uc>` and `<app>`, turns dynamic
-tickets/PGTs/IOUs into placeholders while checking their Java formats, masks `requestId`, parses
-the CAS XML into kind/user/attributes/proxies and compares the normalized JSON. Cookie
+tickets/PGTs/IOUs into placeholders while checking their expected formats, masks `requestId`,
+parses the CAS XML into kind/user/attributes/proxies and prints the normalized JSON. Cookie
 observations are reduced to name + set/cleared and cookie-envelope slot names; no cookie, ticket
 or session value is printed.
 
-## Captured result (2026-12-22, round 13)
+## Historical Java-vs-Rust comparison (2026-12-22, round 13, before Java removal)
+
+The Java-vs-Rust comparison mode (including the cross-implementation ticket steps) was removed
+together with the Java implementation. The Rust-only check above runs the remaining 27
+scenarios and assertions; the capture below is kept as historical parity evidence.
 
 `node rust/scripts/e2e-cas-flow.mjs http://localhost:1990 http://localhost:1989 http://localhost:1991 http://localhost:1988`:
 
@@ -128,7 +121,8 @@ or session value is printed.
 - `cargo test --workspace`: **1451 passed, 0 failed** on the final round-13 tree (includes the four
   new UC tests; UC 134, core 126).
 - `bash rust/scripts/verify-replays.sh`: **314/314** (auth 12, uc 25, mgt 272, openapi 5).
-- `e2e-cas-flow.mjs` four-URL run: `match: true`, 30 compared steps, 30/30 checks per side.
+- Historical (before Java removal) `e2e-cas-flow.mjs` four-URL run: `match: true`, 30 compared
+  steps, 30/30 checks per side.
 
 Running this script, like the other login E2Es, increments `parsonbyte`'s `auth_total` and sets
 `last_auth_ip` through the real auth login. The recorded mgt responses expect `auth_total=180`
@@ -137,7 +131,7 @@ those two columns with the other parsonbyte fields; the seed `--cleanup` removes
 config and Redis keys. If a replay pass is interrupted after a failed mgt case, run
 `MGT_DB_RESET_CLEAN_ONLY=1 sh rust/record/mgt-repo/db-reset-flow.sh` before rerunning.
 
-## Rust-vs-Java mismatches found and fixed
+## Historical Rust-vs-Java mismatches found and fixed
 
 1. **CAS config durations were read as seconds instead of Hibernate nanoseconds**
    (`apps/brainid-uc/src/cas_hosting.rs`): `ticket_time_to_live` 60000000000 became 60 billion
@@ -171,27 +165,27 @@ config and Redis keys. If a replay pass is interrupted after a failed mgt case, 
 
 ## Known gaps / notes
 
-- CAS has no signed service ticket: Java issues opaque random tokens stored in Redis (see
+- CAS has no signed service ticket: the server issues opaque random tokens stored in Redis (see
   Fixture). A signed-token end-to-end check fits the JWT/SAML hosts, not this CAS script.
-- The Java HTML unauthorized entry point also stores the original request in an anonymous
-  Spring Session (`BRAINID_SECURITY_SAVED_REDIRECT`). Rust's protocol boundary still redirects
-  HTML requests without persisting that saved request; the script therefore does not compare the
+- The historical Java HTML unauthorized entry point also stored the original request in an
+  anonymous Spring Session (`BRAINID_SECURITY_SAVED_REDIRECT`). Rust's protocol boundary still
+  redirects HTML requests without persisting that saved request; the script therefore does not assert the
   anonymous cookie jar of step 1 (already listed as a gap in `apps/brainid-uc/PROTOCOL_HOSTING.md`).
 - CAS login/logout `submitError(400, message)` bodies (invalid/unregistered service on `/login` or
-  `/logout`) are Spring Boot BasicError pages in Java and the shared `ApiError` JSON envelope in
-  Rust, the same protocol-error-body gap noted for SAML in `PROTOCOL_HOSTING.md`. This script
-  compares the validation XML failures (which Java writes directly and both sides match) and the
+  `/logout`) were Spring Boot BasicError pages in Java and are the shared `ApiError` JSON envelope
+  in Rust, the same protocol-error-body gap noted for SAML in `PROTOCOL_HOSTING.md`. This script
+  checks the validation XML failures and the
   successful redirects, not those 400 bodies.
-- Passing `validate` (`v1`) always answers `no`, even for a valid ticket, because Java's filter
-  short-circuits before `writeV1Success`; Rust matches the Java behaviour, which is why the
-  script asserts `no` plus ticket consumption instead of `yes`.
+- Passing `validate` (`v1`) always answers `no`, even for a valid ticket, because the legacy v1
+  path short-circuits before `writeV1Success`, which is why the script asserts `no` plus ticket
+  consumption instead of `yes`.
 - While writing this proof the same classes of gap were spotted in the other hosted protocols but
   are outside this CAS round's changes: `load_jwt_config` maps the nanosecond column straight to
   a seconds string, `load_saml_config` uses `Duration::seconds` on the nanosecond column, and the
   JWT/SAML hosting Redis keys use `protocol:jwt:` / `protocol:saml:` without Java's `brainid:`
   prefix. They need the same treatment when their own live E2E is built.
-- The local fixture uses `127.0.0.1:18099` for both the service and the proxy callback, as Java's
-  `isAllowedProxyCallback` requires the callback and service to share scheme/host/port. No HTTPS
+- The local fixture uses `127.0.0.1:18099` for both the service and the proxy callback, because
+  the proxy callback policy requires the callback and service to share scheme/host/port. No HTTPS
   or cross-host service URLs are exercised.
 - No rust-anything recordings were added for CAS (random tickets/sessions keep the HTTP bodies
   non-deterministic); the recorded 314 cases are unchanged.

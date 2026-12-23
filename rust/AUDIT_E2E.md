@@ -43,21 +43,33 @@ audit list, user-login audit list and analysis endpoints read Elasticsearch thro
   `AppState.audit: brainid_audit::runtime::AuditRuntime` built from the existing pool and
   `BRAINID_ELASTICSEARCH_URIS` (fallback `SPRING_ELASTICSEARCH_URIS`, default
   `http://localhost:9200`).
-- `rust/scripts/e2e-audit.mjs`: Java-vs-Rust end-to-end check.
+- `rust/scripts/e2e-audit.mjs`: Rust-only end-to-end audit check.
 
 ## E2E evidence
 
-Prerequisites: local PostgreSQL/Redis/Elasticsearch, the Java mgt bootJar and the Rust
-`target/debug/brainid-mgt` binary. Start both servers:
+Prerequisites: local PostgreSQL/Redis/Elasticsearch and the Rust `target/debug/brainid-mgt`
+binary. Start the server and run the checks:
 
 ```sh
-bash rust/scripts/run-java-app.sh mgt 3998
 export PATH="$HOME/.cargo/bin:$PATH"
 PORT=3997 target/debug/brainid-mgt
-node rust/scripts/e2e-audit.mjs http://localhost:3998 http://localhost:3997
+node rust/scripts/e2e-audit.mjs http://localhost:3997
 ```
 
-Result (2026-12-23):
+The script seeds the shared admin session, performs `PUT /authn/mfa/config`, finds the indexed
+audit document by the response `requestId`, checks the normalized
+ES source (actor, event type/param/content/result/status, session id, user agent, geo location),
+checks the corresponding `brainid_audit` SQL row matches the ES document, and checks
+`GET /audit/list?userType=admin&eventType=brainid:event:save_mfa_configuration` contains the new
+document. It repeats
+with `POST /authn/authentication_policy/create` (which exercises target publication for
+`authentication_policy`) and deletes the created policy afterwards. Dynamic fields
+(`id`, `request_id`, `@timestamp`, `event.time`, `result.requestId`, random target id and the
+created policy id) are normalized; the MFA param and null-filled policy DTO param are
+recorded.
+
+Historical Java-vs-Rust capture (2026-12-23, before Java removal; the comparison mode was
+removed with the Java implementation):
 
 ```
 Seeded shared mgt admin session.
@@ -71,20 +83,10 @@ Running Rust: http://localhost:3997
 }
 ```
 
-The script seeds the shared admin session, performs `PUT /authn/mfa/config` through each
-server, finds the indexed audit document by the response `requestId`, compares the normalized
-ES source (actor, event type/param/content/result/status, session id, user agent, geo location),
-checks the corresponding `brainid_audit` SQL row matches the ES document, then compares
-`GET /audit/list?userType=admin&eventType=brainid:event:save_mfa_configuration`. It repeats
-with `POST /authn/authentication_policy/create` (which exercises target publication for
-`authentication_policy`) and deletes the created policy afterwards. Dynamic fields
-(`id`, `request_id`, `@timestamp`, `event.time`, `result.requestId`, random target id and the
-created policy id) are normalized; the MFA param and null-filled policy DTO param match Java.
-
-Manual analysis probe against the same two servers (fixed window `2026-12-01 00:00:00` to
+Historical manual analysis probe against the Java and Rust servers (fixed window `2026-12-01 00:00:00` to
 `2026-12-24 23:59:59`): `/analysis/overview`, `/analysis/authn/quantity` (48 buckets),
 `/analysis/authn/hot_provider` (2 buckets), `/analysis/authn/zone` (0),
-`/analysis/app/visit_rank` (4) are all equal between Java and Rust modulo `requestId`.
+`/analysis/app/visit_rank` (4) were equal modulo `requestId`.
 
 ## Verification
 
@@ -121,15 +123,14 @@ Changes (details in `crates/brainid-audit/GAPS.md`):
 - Nested DTO null-fill (`passwordInitializeConfig`, `passwordResetConfig`) and the Open
   API `enableNotice=false` default are applied to the audit parameter map.
 
-`rust/scripts/e2e-audit.mjs` now also covers a Chrome User-Agent MFA mutation (asserts
-the parsed `user_agent` document equals Java's) and five failure scenarios: missing user
+`rust/scripts/e2e-audit.mjs` also covers a Chrome User-Agent MFA mutation (asserts the parsed
+`user_agent` document equals the expected Chrome fields) and five failure scenarios: missing user
 group delete (400 `user_group_not_exist`), missing IdP delete, missing app access policy
 disable, missing administrator disable, and save-config for a missing template. For each
-it compares the normalized Java and Rust ES documents (event type/status/content,
-exception-shaped result without `stackTrace`, targets, actor, UA, geo, param) and the
-SQL row; all match.
+it checks the normalized ES document (event type/status/content, exception-shaped result
+without `stackTrace`, targets, actor, UA, geo, param) and the SQL row.
 
-Evidence (2026-12-23, Java mgt 13001 vs Rust mgt 13002):
+Historical Java-vs-Rust capture (2026-12-23, Java mgt 13001 vs Rust mgt 13002):
 
 ```
 Seeded shared mgt admin session.

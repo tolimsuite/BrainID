@@ -1,16 +1,15 @@
-# UC OIDC client login end-to-end verification (Java vs Rust)
+# UC OIDC client login end-to-end verification (Rust)
 
 `rust/scripts/e2e-uc-oidc-client.mjs` drives a browser-like session through the whole UC OIDC client
-login and logout chain on both the Java original and the Rust port. It uses Node built-ins only,
-never reads recorded cases, never prints secrets, tokens, authorization codes or session ids, and
-compares normalized outcomes. It complements `e2e-oidc-flow.mjs`, which stops at the auth service
+login and logout chain against the Rust auth and UC servers. It uses Node built-ins only, never
+reads recorded cases, never prints secrets, tokens, authorization codes or session ids, and prints
+the normalized outcome. It complements `e2e-oidc-flow.mjs`, which stops at the auth service
 and exercises the token endpoints directly; this script runs the real `brainid-uc` callback, local
 session, `current_user` and logout hand-off as well.
 
 ## What it verifies
 
-For each auth/UC server pair the script runs 20 checks and records 17 normalized steps. The two-URL
-form compares both sides step by step:
+The script runs 20 checks against the auth/UC server pair and records 17 normalized steps:
 
 1. **UC login entry** - `GET /oauth2/authorization/uc` (browser `Accept: text/html`) returns 302 to
    `{auth}/oauth2/authorize` with `response_type=code`, `client_id=uc`, the four scopes,
@@ -34,9 +33,9 @@ form compares both sides step by step:
 7. **Authenticated local session** - UC and auth `session/current_status` are authenticated; UC
    `session/current_user` returns `parsonbyte`; the pre-login UC session id is rejected with 401.
 8. **UC logout (SPA JSON contract)** - `POST /apis/brainid.tolim.cn/v1/logout` with the CSRF header
-   returns 200 `result.logoutUrl` pointing at `{auth}/connect/logout` with `id_token_hint`,
-   `client_id=uc` and `post_logout_redirect_uri={uc}/`. The UC session is invalidated; like Java the
-   endpoint leaves a fresh anonymous UC session slot beside the auth slot and clears the CSRF cookie.
+    returns 200 `result.logoutUrl` pointing at `{auth}/connect/logout` with `id_token_hint`,
+    `client_id=uc` and `post_logout_redirect_uri={uc}/`. The UC session is invalidated; the
+    endpoint leaves a fresh anonymous UC session slot beside the auth slot and clears the CSRF cookie.
 9. **Auth RP-initiated logout** - following `logoutUrl` (browser GET) validates the ID-token hint
    (including its `sid` against the current auth session), removes the auth session, answers 302 to
    `{uc}/` and removes only the auth slot from the shared cookie envelope.
@@ -44,7 +43,7 @@ form compares both sides step by step:
     `current_user` is 401, and replaying the pre-logout cookie is rejected by both services.
 
 Normalization maps both origins to `<auth>`/`<uc>`, replaces `state`/`nonce`/`code_challenge`/`code`/
-`id_token_hint` with placeholders, ignores `requestId` and the login secret, and compares cookies by
+`id_token_hint` with placeholders, ignores `requestId` and the login secret, and records cookies by
 name plus `set`/`cleared` only. Each step also records `sessionSlots` (the slot names decoded from
 the shared `v1` envelope, never the values) and `sessionCookieChanged`; this is what catches the
 cross-service cookie-envelope bugs below. Response bodies are parsed JSON with `requestId` and
@@ -69,35 +68,18 @@ Optional script environment: `BRAINID_E2E_ADMIN_USERNAME` (default `parsonbyte`)
 names and normalized status only), and the Redis counter guard variables
 `BRAINID_E2E_REDIS_HOST/PORT/DB/PASSWORD` (default `localhost/6379/9`). The guard snapshots and
 restores `brainid:auth:login_failure:*` and `brainid:rate_limit:login:*` around the run; disable it
-with `--no-redis-guard` or `BRAINID_E2E_REDIS_GUARD=off`. The auth and UC URLs of one pair must
-share a hostname because the shared envelope cookie is a browser cookie (both use `localhost` on
+with `--no-redis-guard` or `BRAINID_E2E_REDIS_GUARD=off`. The auth and UC URLs must share a
+hostname because the shared envelope cookie is a browser cookie (both use `localhost` on
 different ports in the local setup).
 
 ## How to run
 
-Prerequisites: the local PostgreSQL, Redis (DB 9), RabbitMQ and Elasticsearch stack; the Java auth
-and UC bootJars; freshly built Rust binaries (`cargo build -p brainid-auth -p brainid-uc`). Java and
-Rust must not use the same ports simultaneously. The Rust pair needs its own UC public URL because
-each auth instance registers the `uc` redirect URI from its `BRAINID_SERVER_UCPUBLICBASEURL`
-(1989 for the Java pair, 1988 for the Rust pair below).
+Prerequisites: the local PostgreSQL, Redis (DB 9), RabbitMQ and Elasticsearch stack; freshly built
+Rust binaries (`cargo build -p brainid-auth -p brainid-uc`). The auth server registers the `uc`
+redirect URI from its `BRAINID_SERVER_UCPUBLICBASEURL` (1988 in the example below).
 
 ```sh
-# 1. Java auth on 1990 and Java uc on 1989 (two shells)
-SERVER_SERVLET_SESSION_COOKIE_SECURE=false SERVER_SERVLET_SESSION_COOKIE_SAME_SITE=lax \
-BRAINID_SERVER_AUTHPUBLICBASEURL=http://localhost:1990 \
-BRAINID_SERVER_UCPUBLICBASEURL=http://localhost:1989 \
-BRAINID_SERVER_MGTPUBLICBASEURL=http://localhost:1898 \
-BRAINID_AUTH_CLIENTS_UC_SECRET=changemechangeme BRAINID_AUTH_UC_CLIENT_SECRET=changemechangeme \
-  bash rust/scripts/run-java-app.sh auth 1990
-
-SERVER_SERVLET_SESSION_COOKIE_SECURE=false SERVER_SERVLET_SESSION_COOKIE_SAME_SITE=lax \
-BRAINID_SERVER_AUTHPUBLICBASEURL=http://localhost:1990 \
-BRAINID_SERVER_UCPUBLICBASEURL=http://localhost:1989 \
-BRAINID_SERVER_MGTPUBLICBASEURL=http://localhost:1898 \
-BRAINID_AUTH_CLIENTS_UC_SECRET=changemechangeme BRAINID_AUTH_UC_CLIENT_SECRET=changemechangeme \
-  bash rust/scripts/run-java-app.sh uc 1989
-
-# 2. Rust auth on 1991 and Rust uc on 1988 (two shells)
+# 1. Rust auth on 1991 and Rust uc on 1988 (two shells)
 export PATH="$HOME/.cargo/bin:$PATH"
 cargo build -p brainid-auth -p brainid-uc
 PORT=1991 SERVER_SERVLET_SESSION_COOKIE_SECURE=false SERVER_SERVLET_SESSION_COOKIE_SAME_SITE=lax \
@@ -112,15 +94,15 @@ BRAINID_SERVER_AUTHPUBLICBASEURL=http://localhost:1991 \
 BRAINID_SERVER_UCPUBLICBASEURL=http://localhost:1988 \
 BRAINID_AUTH_UC_CLIENT_SECRET=changemechangeme target/debug/brainid-uc
 
-# 3. Single pair: prints the normalized outcome (exit 1 on any failed check)
+# 2. Run the checks: prints the normalized outcome (exit 1 on any failed check)
 node rust/scripts/e2e-uc-oidc-client.mjs http://localhost:1991 http://localhost:1988
-
-# 4. Java vs Rust comparison (exit 0 only when every check passes and all steps match)
-node rust/scripts/e2e-uc-oidc-client.mjs \
-  http://localhost:1990 http://localhost:1989 http://localhost:1991 http://localhost:1988
 ```
 
-## Captured result (2026-12-22)
+## Historical Java-vs-Rust comparison (2026-12-22, before Java removal)
+
+The Java-vs-Rust comparison mode was removed together with the Java implementation. The
+single-server Rust check above still runs the same scenarios and assertions; the capture below
+is kept as historical parity evidence.
 
 `node rust/scripts/e2e-uc-oidc-client.mjs http://localhost:1990 http://localhost:1989 http://localhost:1991 http://localhost:1988`:
 
@@ -195,4 +177,5 @@ node rust/scripts/e2e-uc-oidc-client.mjs \
 - `cargo fmt --all --check` pass; `cargo clippy --workspace --all-targets -- -D warnings` pass;
   `cargo test --workspace` **1404 passed, 0 failed**.
 - `bash rust/scripts/verify-replays.sh` **314/314** (auth 12, uc 25, mgt 272, openapi 5).
-- `e2e-uc-oidc-client.mjs` four-URL run: `match: true`, 17 compared steps, 20/20 checks per side.
+- Historical (before Java removal) `e2e-uc-oidc-client.mjs` four-URL run: `match: true`, 17
+  compared steps, 20/20 checks per side.

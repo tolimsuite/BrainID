@@ -116,10 +116,9 @@ gating and evidence. `BRAINID_SCHEDULER_ENABLED=false` disables startup scheduli
 - `cargo test -p brainid-auth` — **198 lib tests passed + 5 main tests passed, 0 failed** (round 18)
 - `cargo clippy -p brainid-auth --all-targets -- -D warnings` — clean
 - `rust-anything app replay . --build target/debug/brainid-auth` — auth **12/12 cases passed** (including CSRF negatives `auth-csrf-01..04`)
-- `node rust/scripts/e2e-auth-login.mjs http://localhost:1990 http://localhost:1991` — live Java vs
-  Rust login/logout/wrong-password comparison: `match: true`, 10 steps, 20/20 checks per side
-  (see `rust/AUTH_E2E.md`)
-- Round 18 residual verification: `rust/AUTH_RESIDUAL.md`; `node rust/scripts/e2e-auth-residual.mjs` Java-vs-Rust login/logout/failure audit SQL+ES match and (with `BRAINID_E2E_SESSION_MAXIMUM=1`) concurrent-session match (401 `EX000203`, newest authenticated).
+- `node rust/scripts/e2e-auth-login.mjs http://localhost:1990` — Rust login/logout/wrong-password
+  E2E (10 HTTP steps; see `rust/AUTH_E2E.md`)
+- Round 18 residual verification: `rust/AUTH_RESIDUAL.md`; `node rust/scripts/e2e-auth-residual.mjs <auth-url>` covers login/logout/failure audit SQL+ES checks and, with `BRAINID_E2E_SESSION_MAXIMUM=1`, concurrent-session behavior (401 `EX000203`, newest authenticated).
 - Round 10 verification: `cargo fmt --all --check` pass; `cargo clippy --workspace --all-targets -- -D warnings` pass; `cargo test --workspace` **1390 passed, 0 failed**; `bash rust/scripts/verify-replays.sh` **231/231** (auth 12, uc 25, mgt 189, openapi 5).
 
 ## Round 10 app-scoped OIDC E2E findings (`rust/OIDC_APP_E2E.md`)

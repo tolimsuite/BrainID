@@ -11,8 +11,7 @@ mirroring the requested directory tree, with reproducible equivalence evidence.
 - 552 `.rs` files, ~146.9k lines; all 194 OpenAPI paths plus the login/OIDC/protocol/storage/logout routes have
   Rust handlers.
 - Verification snapshot: **cargo fmt** ✓, **cargo clippy --workspace --all-targets -- -D warnings** ✓,
-  **cargo test --workspace 1564 passed / 0 failed**, **rust-anything app replay 314/314**,
-  **./gradlew build** (Java original unchanged) BUILD SUCCESSFUL.
+  **cargo test --workspace 1564 passed / 0 failed**, **rust-anything app replay 314/314**.
 
 ## Evidence (reproducible)
 
@@ -21,10 +20,10 @@ mirroring the requested directory tree, with reproducible equivalence evidence.
 | Format/lint/tests/replays | `bash rust/scripts/verify-all.sh` | exit 0 |
 | Recorded HTTP equivalence | `rust/scripts/verify-replays.sh` (inside verify-all) | auth 12, uc 25, mgt 272, openapi 5 = **314/314** |
 | Rust unit/integration tests | `cargo test --workspace` | **1513 passed, 0 failed**, 85 test binaries |
-| Java original build | `./gradlew build` | BUILD SUCCESSFUL (149 tasks) |
 | Structure | 34 workspace members | 34/34 |
 
-Scripted Java-vs-Rust end-to-end comparisons (all `match: true`):
+Historical scripted Java-vs-Rust end-to-end comparisons (all `match: true`, captured before Java
+removal; the scripts now run Rust-only single-server checks):
 
 - `rust/scripts/e2e-auth-login.mjs` — public_secret → AES-256-GCM password → login → current_status → logout
   (10 steps, Java 20/20, Rust 20/20) — see `rust/AUTH_E2E.md`.
@@ -47,11 +46,10 @@ Supporting documents: `rust/EQUIVALENCE.md` (evidence summary), `rust/PORT_STATU
 ```sh
 cd /Users/byte/Global/Project/BrainID
 bash rust/scripts/verify-all.sh      # fmt + clippy + cargo test + four app replays
-./gradlew build                        # Java original still green
 ```
 
-E2E scripts need the local middleware (PostgreSQL 5432, Redis DB 9, ES 9200, RabbitMQ 5672) and the Java bootJars via
-`rust/scripts/run-java-app.sh <app>`; each script documents its prerequisites in the matching *E2E.md doc.
+E2E scripts need the local middleware (PostgreSQL 5432, Redis DB 9, ES 9200, RabbitMQ 5672) and the Rust binaries built
+with `cargo build --workspace`; each script documents its prerequisites in the matching *E2E.md doc.
 
 ## Known residual gaps (not claimed as equivalent)
 

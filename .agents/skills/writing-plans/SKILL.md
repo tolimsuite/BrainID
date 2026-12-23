@@ -5,7 +5,7 @@ description: Use when you have a spec or requirements for a multi-step task, bef
 
 # Writing Plans
 
-> **Project adaptation:** Read `AGENTS.md` and the applicable `.agents/rules/*.md` before planning. Use this repository's real stack and commands (Spring Boot/Java backend and the Bun + Umi Max web workspace); the Python/pytest snippets below only illustrate a plan's shape and must not be copied as project tooling. Save plans to `.agents/plans/YYYY-MM-DD-<feature-name>.md` — `docs/superpowers/plans/` is git-ignored here and no superpowers skills are installed. Do not commit unless the user explicitly asks; replace every Commit step with a verification checkpoint.
+> **Project adaptation:** Read `AGENTS.md` and the applicable `.agents/rules/*.md` before planning. Use this repository's real stack and commands (Rust Cargo workspace backend under `crates/` and `apps/`, and the Bun + Umi Max web workspace); the Python/pytest snippets below only illustrate a plan's shape and must not be copied as project tooling. Save plans to `.agents/plans/YYYY-MM-DD-<feature-name>.md` — `docs/superpowers/plans/` is git-ignored here and no superpowers skills are installed. Do not commit unless the user explicitly asks; replace every Commit step with a verification checkpoint.
 
 ## Overview
 
@@ -124,7 +124,7 @@ Expected: PASS
 
 - [ ] **Step 5: Run the documented verification command and report the result**
 
-Run: `./gradlew build` (plus the web checks in `AGENTS.md` for web changes)
+Run: `bash rust/scripts/verify-all.sh` (plus the web checks in `AGENTS.md` for web changes)
 Expected: exit 0; do not commit unless the user explicitly asks
 ````
 

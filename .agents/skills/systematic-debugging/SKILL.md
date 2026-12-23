@@ -5,7 +5,7 @@ description: Use when encountering any bug, test failure, or unexpected behavior
 
 # Systematic Debugging
 
-> **Project adaptation:** This repository's `AGENTS.md` and `.agents/rules/` take precedence. Run the repository's documented verification commands from `AGENTS.md` (`./gradlew build`, plus the web checks it lists for web changes). Temporary diagnostic logging must follow `.agents/rules/logging.md` and `.agents/rules/security.md`, and must be removed once the cause is found.
+> **Project adaptation:** This repository's `AGENTS.md` and `.agents/rules/` take precedence. Run the repository's documented verification commands from `AGENTS.md` (`bash rust/scripts/verify-all.sh`, plus the web checks it lists for web changes). Temporary diagnostic logging must follow `.agents/rules/logging.md` and `.agents/rules/security.md`, and must be removed once the cause is found.
 
 ## Overview
 

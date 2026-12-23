@@ -1,4 +1,4 @@
-# Auth login end-to-end verification (Java vs Rust)
+# Auth login end-to-end verification (Rust)
 
 `rust/scripts/e2e-auth-login.mjs` drives the real auth HTTP login chain with a fresh cookie jar
 and prints a normalized outcome. It never uses recorded cases and never prints secrets, cookie
@@ -6,7 +6,8 @@ values or passwords.
 
 ## What it verifies
 
-For each base URL the script runs these scenarios (10 HTTP steps in the normalized outcome):
+The script runs these scenarios against one Rust auth server (10 HTTP steps in the normalized
+outcome):
 
 1. **Login success + session**
    - `GET /apis/brainid.tolim.cn/v1/public_secret?type=login` → 200, 32-byte base64 secret,
@@ -33,14 +34,12 @@ For each base URL the script runs these scenarios (10 HTTP steps in the normaliz
 
 The normalized outcome keeps the HTTP status, the parsed JSON (with `requestId` → `<requestId>`,
 `result.secret` → `<secret>`) and normalized cookie effects (cookie name + set/cleared, no values
-or attributes). With two base URLs the script compares the two outcomes step by step and exits
-non-zero on any difference or failed assertion.
+or attributes). The script exits non-zero on any failed assertion.
 
 ## Preconditions (local stack)
 
 - PostgreSQL, Redis (database 9), RabbitMQ and Elasticsearch from the round-1 local stack are up.
-- The Java bootJar exists (`brainid-auth/build/libs/brainid-auth-<version>.jar`) and the Rust
-  binary is built: `cargo build -p brainid-auth`.
+- The Rust binary is built: `cargo build -p brainid-auth`.
 - Admin credentials come from `BRAINID_E2E_ADMIN_USERNAME` (default `parsonbyte`) and
   `BRAINID_E2E_ADMIN_PASSWORD` (default: the local stack password).
 - Check the admin state in PostgreSQL before interpreting the outcome (read-only):
@@ -58,8 +57,8 @@ non-zero on any difference or failed assertion.
   `need_change_password=true` login still succeeds and `current_status` adds
   `result.status:"require_reset_password"`; the script records it and still expects
   `authenticated:true`. If an active policy requires MFA for the admin, login answers 200
-  `{status:"require_mfa", message:"require_mfa", result:null, success:false}`; the script sets
-  `observations.loginOutcome="require_mfa"`, still compares the envelope, and skips the
+`{status:"require_mfa", message:"require_mfa", result:null, success:false}`; the script sets
+`observations.loginOutcome="require_mfa"`, still checks the envelope, and skips the
   authenticated/logout assertions (listed under `skipped`).
 
 Repeated runs would add login-failure counts (default lock after 3 failures) and rate-limit hits.
@@ -71,26 +70,21 @@ The script snapshots, zeroes and then restores the local Redis keys
 ## How to run
 
 ```sh
-# 1. Java original on 1990
-SERVER_SERVLET_SESSION_COOKIE_SECURE=false SERVER_SERVLET_SESSION_COOKIE_SAME_SITE=lax \
-BRAINID_SERVER_AUTHPUBLICBASEURL=http://localhost:1990 \
-  bash rust/scripts/run-java-app.sh auth 1990
-
-# 2. Rust binary on 1991 (in another shell)
+# 1. Rust binary on 1991
 export PATH="$HOME/.cargo/bin:$PATH"
 cargo build -p brainid-auth
 PORT=1991 SERVER_SERVLET_SESSION_COOKIE_SECURE=false SERVER_SERVLET_SESSION_COOKIE_SAME_SITE=lax \
 BRAINID_SERVER_AUTHPUBLICBASEURL=http://localhost:1991 target/debug/brainid-auth
 
-# 3. Single server (prints the normalized outcome; exit 1 on a failed check)
-node rust/scripts/e2e-auth-login.mjs http://localhost:1990
+# 2. Run the checks against the Rust server (exit 1 on a failed check)
 node rust/scripts/e2e-auth-login.mjs http://localhost:1991
-
-# 4. Java vs Rust comparison (exit 0 only when every check passes and all steps match)
-node rust/scripts/e2e-auth-login.mjs http://localhost:1990 http://localhost:1991
 ```
 
-## Captured result (2026-12-22)
+## Historical Java-vs-Rust comparison (2026-12-22, before Java removal)
+
+The Java-vs-Rust comparison mode was removed together with the Java implementation. The
+single-server Rust check above still runs the same scenarios and assertions; the capture below
+is kept as historical parity evidence.
 
 `node rust/scripts/e2e-auth-login.mjs http://localhost:1990 http://localhost:1991`:
 
@@ -122,7 +116,8 @@ node rust/scripts/e2e-auth-login.mjs http://localhost:1990 http://localhost:1991
 - Added unit tests for the new filter JSON and cookie rotation helpers (`cargo test -p brainid-auth`:
   157 passed).
 
-Residual header-level differences that the normalized comparison does not assert: the shared
+Residual header-level differences observed in the historical comparison (not asserted by the
+Rust-only check): the shared
 middleware sets `Cache-Control: no-cache, no-store, max-age=0, must-revalidate` where Java's
 `flushResponseJson` writes `Cache-Control: no-cache`; the Remember-Me clear cookie carries
 `Max-Age=0; HttpOnly; SameSite=Lax` in Rust vs `Expires` only in Java; Last-Login-Identity has

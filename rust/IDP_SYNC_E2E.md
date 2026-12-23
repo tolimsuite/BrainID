@@ -12,8 +12,8 @@ It uses port `1897` for the Rust mgt app and Redis database `10` (both overridab
 `BRAINID_E2E_IDP_SYNC_PORT` and `BRAINID_E2E_IDP_SYNC_REDIS_DB`) so it does not take the
 shared app ports or the normal Redis replay database `9`. The fixture identity source uses
 fixed ids/code and is removed by the script's `finally` block even on failure. Its
-`basic_config` carries the Java `@class` metadata so the Java mgt app can still boot while
-the fixture exists. The cleanup block removes the fixture rows from PostgreSQL, its audit
+`basic_config` carries the `@class` metadata used by the config format. The cleanup block
+removes the fixture rows from PostgreSQL, its audit
 rows (`brainid_audit` and the `brainid-audit-*` Elasticsearch index) and the Redis lock/session
 keys. Do not run it concurrently with another audit or identity-source E2E if that matters.
 
@@ -34,7 +34,7 @@ keys. Do not run it concurrently with another audit or identity-source E2E if th
 4. Sends encrypted Feishu events to the public `synchronizer/event_receive/{code}` endpoint:
    URL verification, bad-token 401, unknown-code 404, user add/modify/remove and department
    create/modify/remove. It verifies created/updated/soft-deleted rows, membership and access
-   policy cleanup (keeping Java's quirk that user-leave does not clean app access policies),
+   policy cleanup (user-leave does not clean app access policies),
    and event record rows.
 5. Verifies the Redis lock: holding `brainid:lock:keys:{id}` makes a published SYNC a no-op;
    releasing it allows the next sync and the key is gone afterwards.
@@ -47,8 +47,9 @@ tail of the mgt process log on failure.
 
 ## Coverage limits
 
-- Rust-only E2E: Java has compile-time provider domains, so a live Java-vs-Rust compare
-  cannot use the fake server. The assertions mirror the Java post-processor semantics.
+- Rust-only E2E: the historical Java implementation had compile-time provider domains, so
+  the fake server could not be used for a Java-vs-Rust comparison. The assertions mirror the
+  historical post-processor semantics.
 - The fake provider does not implement avatars, so the avatar download/storage path and
   welcome-mail delivery are not exercised here (they are unit-tested with fakes in
   `brainid-synchronizer`).

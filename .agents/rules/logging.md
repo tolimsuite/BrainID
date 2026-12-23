@@ -13,22 +13,21 @@ These rules apply whenever code writes a log statement.
 
 ## Format
 
-- Resolve every message through the shared helper `cn.tolim.brainid.support.i18n.Messages`:
-  `logger.info(Messages.get("log.<module>.<event>", args))`. Never pass a hardcoded sentence to
-  a logger.
+- Resolve every message through the shared helper `brainid_support::i18n::Messages`, for example
+  `tracing::info!("{}", Messages::get("log.<module>.<event>", &args))`. Never pass a hardcoded
+  sentence to a logger.
 - Keep message patterns in the shared bundles with MessageFormat placeholders (`{0}`, `{1}`).
-  Do not concatenate strings or call `toString()` to build a message.
-- Build structured event detail with the project's logging helper; render operation, target, and
-  outcome as key=value pairs.
-- Pass the exception as the last argument. Do not embed stack traces in the message.
+  Do not concatenate strings to build a message.
+- Build structured event detail with tracing fields; render operation, target, and outcome as
+  key=value pairs.
+- Record the error as a tracing field. Do not embed stack traces in the message.
 - Write one declarative line per event. No banners, separators, or multi-line messages.
 
 ## Internationalization
 
 - Both language bundles must carry every log key: the Chinese default
-  `brainid-communal/src/main/resources/i18n/messages.properties` and the English
-  `messages_en.properties` in the same directory. The current request or JVM locale selects the
-  text.
+  `crates/brainid-communal/resources/i18n/messages.properties` and the English
+  `messages_en.properties` in the same directory. The task-local request locale selects the text.
 - Use the `log.<module>` key namespace; keep the English text in the `_en` bundle and a natural
   Chinese translation in the default bundle.
 
@@ -50,14 +49,13 @@ These rules apply whenever code writes a log statement.
 
 ## Configuration
 
-- Services include the shared logging defaults from the logging module in their logging
-  configuration and reference the shared appenders instead of redefining the pattern.
-- Keep the correlation fields in the logged pattern; do not redefine the pattern per service.
-- Set the log directory through the documented system property or configuration key, and keep
-  the default in one place.
+- Services initialize `tracing_subscriber` with `EnvFilter` from `RUST_LOG` (default `info`).
+- Keep the shared request trace id available through `brainid_support::trace`; do not invent a
+  second correlation key.
+- Keep logging configuration in one place rather than redefining the subscriber per service.
 
 ## Prohibited
 
-- `System.out`, `System.err`, and `printStackTrace`.
+- Standard-output/error printing (`println!`, `eprintln!`, `dbg!`) for diagnostics.
 - Logging inside tight loops without sampling or aggregation.
 - Logging request headers or cookies at INFO or below.
