@@ -208,9 +208,9 @@ fn redirect_response(location: impl Into<String>) -> Response {
 }
 
 fn remember_me_key_from_env() -> String {
-    let configured = std::env::var("brainid.auth.remember-me-key")
-        .or_else(|_| std::env::var("BRAINID_AUTH_REMEMBER_ME_KEY"))
-        .or_else(|_| std::env::var("BRAINID_AUTH_REMEMBERMEKEY"))
+    let configured = brainid_support::config::var("brainid.auth.remember-me-key")
+        .or_else(|_| brainid_support::config::var("BRAINID_AUTH_REMEMBER_ME_KEY"))
+        .or_else(|_| brainid_support::config::var("BRAINID_AUTH_REMEMBERMEKEY"))
         .unwrap_or_default();
     if configured.trim().is_empty() {
         uuid::Uuid::new_v4().to_string()
@@ -768,8 +768,8 @@ fn auth_public_base_url(state: &AppState) -> String {
 }
 
 fn resolve_auth_public_base_url(server: &ServerProperties) -> String {
-    let configured = std::env::var("BRAINID_SERVER_AUTHPUBLICBASEURL")
-        .or_else(|_| std::env::var("brainid.server.auth-public-base-url"))
+    let configured = brainid_support::config::var("brainid.server.auth-public-base-url")
+        .or_else(|_| brainid_support::config::var("BRAINID_SERVER_AUTHPUBLICBASEURL"))
         .unwrap_or_else(|_| server.auth_public_base_url.clone());
     let configured = if configured.trim().is_empty() {
         "http://localhost:1990".to_string()
@@ -1796,8 +1796,8 @@ async fn rate_limit_middleware(
 }
 
 fn trusted_proxy_cidrs() -> Vec<String> {
-    let raw = std::env::var("BRAINID_SERVER_TRUSTEDPROXYCIDRS")
-        .or_else(|_| std::env::var("brainid.server.trusted-proxy-cidrs"))
+    let raw = brainid_support::config::var("brainid.server.trusted-proxy-cidrs")
+        .or_else(|_| brainid_support::config::var("BRAINID_SERVER_TRUSTEDPROXYCIDRS"))
         .unwrap_or_default();
     raw.split(',')
         .map(str::trim)
@@ -2023,6 +2023,10 @@ async fn csrf_middleware(request: Request, next: Next) -> Response {
 
 #[tokio::main]
 async fn main() {
+    if let Err(error) = brainid_support::config::init() {
+        eprintln!("brainid configuration error: {error}");
+        std::process::exit(1);
+    }
     tracing_subscriber::fmt()
         .with_env_filter(
             tracing_subscriber::EnvFilter::try_from_default_env().unwrap_or_else(|_| "info".into()),

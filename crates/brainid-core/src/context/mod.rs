@@ -1,4 +1,3 @@
-use std::env;
 use std::sync::Arc;
 
 use brainid_communal::constant::authn_constants::FE_LOGIN;
@@ -29,7 +28,7 @@ pub struct ServerProperties {
 
 impl ServerProperties {
     pub fn from_env() -> Self {
-        Self::from_lookup(|key| env::var(key).ok())
+        Self::from_lookup(|key| brainid_support::config::var(key).ok())
     }
 
     pub fn from_lookup<F>(lookup: F) -> Self

@@ -32,6 +32,8 @@ BrainID 的重要变更记录在此。
   前端 workspace 从 `brainid-web` 改名为 `web`。
 - 用 Rust 单元测试与基于 PostgreSQL / Redis 的 auth HTTP 契约冒烟测试替换录制的 HTTP 重放
   数据。
+- 四个 Rust 服务启动时从 `config/default.toml` 加载默认配置（环境变量仍优先），运行时镜像
+  会打包该文件。
 - 将 Rust 最低版本提高到 1.95，并更新 Docker 镜像、CI 与验证流程，使用提交的锁文件构建与
   测试 Rust 服务。
 - 将 `web` 前端的 workspace、锁文件、版本同步、CI 与容器构建迁移到 Bun；Umi、Vitest 与

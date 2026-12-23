@@ -1,5 +1,3 @@
-use std::env;
-
 use crate::error::RabbitMqError;
 
 pub const ENV_HOST: &str = "BRAINID_RABBITMQ_HOST";
@@ -25,7 +23,7 @@ pub struct RabbitMqConfig {
 
 impl RabbitMqConfig {
     pub fn from_env_if_configured() -> Result<Option<Self>, RabbitMqError> {
-        Self::from_lookup(|name| env::var(name).ok())
+        Self::from_lookup(|name| brainid_support::config::var(name).ok())
     }
 
     pub fn from_lookup(

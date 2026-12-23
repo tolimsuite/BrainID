@@ -24,6 +24,10 @@ async fn build_state() -> AppState {
 
 #[tokio::main]
 async fn main() {
+    if let Err(error) = brainid_support::config::init() {
+        eprintln!("brainid configuration error: {error}");
+        std::process::exit(1);
+    }
     tracing_subscriber::fmt()
         .with_env_filter(
             tracing_subscriber::EnvFilter::try_from_default_env().unwrap_or_else(|_| "info".into()),

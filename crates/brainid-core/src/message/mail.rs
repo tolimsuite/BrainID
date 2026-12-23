@@ -1,4 +1,3 @@
-use std::env;
 use std::time::Duration;
 
 use async_trait::async_trait;
@@ -105,7 +104,7 @@ impl MailSendProperties {
 fn env_u64(names: &[&str], default: u64) -> u64 {
     names
         .iter()
-        .find_map(|name| env::var(name).ok())
+        .find_map(|name| brainid_support::config::var(name).ok())
         .and_then(|value| value.parse().ok())
         .unwrap_or(default)
 }

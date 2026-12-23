@@ -44,15 +44,15 @@ impl Default for WebOptions {
 
 impl WebOptions {
     pub fn for_app(default_slot: &str) -> Self {
-        let secure = std::env::var("BRAINID_SESSION_COOKIE_SECURE")
+        let secure = brainid_support::config::var("BRAINID_SESSION_COOKIE_SECURE")
             .map(|value| !value.eq_ignore_ascii_case("false"))
             .unwrap_or(true);
-        let domain = std::env::var("BRAINID_SESSION_COOKIE_DOMAIN")
+        let domain = brainid_support::config::var("BRAINID_SESSION_COOKIE_DOMAIN")
             .ok()
             .filter(|value| !value.is_empty());
-        let same_site = std::env::var("BRAINID_SESSION_COOKIE_SAME_SITE")
+        let same_site = brainid_support::config::var("BRAINID_SESSION_COOKIE_SAME_SITE")
             .unwrap_or_else(|_| "none".to_string());
-        let cookie_slot = std::env::var("BRAINID_SESSION_COOKIE_SLOT")
+        let cookie_slot = brainid_support::config::var("BRAINID_SESSION_COOKIE_SLOT")
             .unwrap_or_else(|_| default_slot.to_string());
         Self {
             cookie_secure: secure,

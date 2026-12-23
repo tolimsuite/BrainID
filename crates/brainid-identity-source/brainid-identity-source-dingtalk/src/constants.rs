@@ -12,7 +12,7 @@ pub const ACCESS_TOKEN_URL: &str = "https://api.dingtalk.com/v1.0/oauth2/accessT
 pub const ORG_AUTH_INFO_URL: &str = "https://api.dingtalk.com/v1.0/contact/organizations/authInfos";
 
 fn base_url() -> String {
-    std::env::var("BRAINID_IDENTITY_SOURCE_DINGTALK_BASE_URL")
+    brainid_support::config::var("BRAINID_IDENTITY_SOURCE_DINGTALK_BASE_URL")
         .ok()
         .map(|value| value.trim().trim_end_matches('/').to_string())
         .filter(|value| !value.is_empty())

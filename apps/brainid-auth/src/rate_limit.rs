@@ -1,5 +1,3 @@
-use std::env;
-
 pub const DEFAULT_LOGIN_LIMIT: i64 = 20;
 pub const DEFAULT_OTP_SEND_LIMIT: i64 = 5;
 pub const DEFAULT_OTP_VERIFY_LIMIT: i64 = 30;
@@ -53,7 +51,7 @@ impl Default for RateLimitSettings {
 
 impl RateLimitSettings {
     pub fn from_env() -> Self {
-        Self::from_lookup(|key| env::var(key).ok())
+        Self::from_lookup(|key| brainid_support::config::var(key).ok())
     }
 
     pub fn from_lookup<F>(lookup: F) -> Self
