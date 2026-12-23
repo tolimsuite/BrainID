@@ -87,4 +87,3 @@ Per server pair the script makes **13 assertions** and records **13 normalized s
   (`brainid_core::web` skips `/apis/.../authorize/...` protocol paths; previously Rust added one).
 - The script navigates directly to `/oauth2/authorization/uc` after checking the `<uc>/login`
   Location (the UC login page itself is a web SPA route, not required for the redirect round trip).
-
