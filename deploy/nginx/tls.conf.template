@@ -1,3 +1,8 @@
+map $uri $brainid_frontend_cache {
+    default "no-cache";
+    "~*\.[0-9a-fA-F]{8}(\.[a-z0-9]+)+$" "public, max-age=31536000, immutable";
+}
+
 gzip_vary on;
 gzip_min_length 1024;
 gzip_types text/plain text/css application/javascript application/json application/xml image/svg+xml;
@@ -27,9 +32,49 @@ server {
         return 404;
     }
 
-    location / {
+    location ^~ /apis/ {
         return 301 https://$host${BRAINID_HTTPS_REDIRECT_PORT}$request_uri;
+
     }
+
+    location ^~ /oauth2/ {
+        return 301 https://$host${BRAINID_HTTPS_REDIRECT_PORT}$request_uri;
+
+    }
+
+    location ^~ /login/oauth2/ {
+        return 301 https://$host${BRAINID_HTTPS_REDIRECT_PORT}$request_uri;
+
+    }
+
+    location ^~ /logout/connect/ {
+        return 301 https://$host${BRAINID_HTTPS_REDIRECT_PORT}$request_uri;
+
+    }
+
+    root /app/frontends/uc;
+    index index.html;
+
+    location / {
+
+        add_header Cache-Control $brainid_frontend_cache always;
+        try_files $uri $uri/ @brainid_backend;
+    }
+
+    location @brainid_backend {
+        return 301 https://$host${BRAINID_HTTPS_REDIRECT_PORT}$request_uri;
+
+        proxy_intercept_errors on;
+        error_page 404 = @brainid_spa;
+    }
+
+    location @brainid_spa {
+
+        add_header Cache-Control "no-cache" always;
+        if ($uri ~ "\.[^/]+$") { return 404; }
+        try_files /index.html =404;
+    }
+
 }
 
 server {
@@ -48,7 +93,7 @@ server {
         return 404;
     }
 
-    location / {
+    location ^~ /apis/ {
         add_header Strict-Transport-Security "max-age=31536000" always;
         add_header X-Content-Type-Options nosniff always;
         add_header X-Frame-Options SAMEORIGIN always;
@@ -64,7 +109,111 @@ server {
         proxy_set_header X-Forwarded-For   $proxy_add_x_forwarded_for;
         proxy_set_header X-Forwarded-Proto $brainid_forwarded_proto;
         proxy_set_header X-Forwarded-Host  $http_host;
+
     }
+
+    location ^~ /oauth2/ {
+        add_header Strict-Transport-Security "max-age=31536000" always;
+        add_header X-Content-Type-Options nosniff always;
+        add_header X-Frame-Options SAMEORIGIN always;
+        add_header Referrer-Policy strict-origin-when-cross-origin always;
+        add_header Permissions-Policy "camera=(), geolocation=(), microphone=()" always;
+        proxy_connect_timeout 5s;
+        proxy_send_timeout 60s;
+        proxy_read_timeout 60s;
+        proxy_pass http://127.0.0.1:1989;
+        proxy_http_version 1.1;
+        proxy_set_header Host              $http_host;
+        proxy_set_header X-Real-IP         $remote_addr;
+        proxy_set_header X-Forwarded-For   $proxy_add_x_forwarded_for;
+        proxy_set_header X-Forwarded-Proto $brainid_forwarded_proto;
+        proxy_set_header X-Forwarded-Host  $http_host;
+
+    }
+
+    location ^~ /login/oauth2/ {
+        add_header Strict-Transport-Security "max-age=31536000" always;
+        add_header X-Content-Type-Options nosniff always;
+        add_header X-Frame-Options SAMEORIGIN always;
+        add_header Referrer-Policy strict-origin-when-cross-origin always;
+        add_header Permissions-Policy "camera=(), geolocation=(), microphone=()" always;
+        proxy_connect_timeout 5s;
+        proxy_send_timeout 60s;
+        proxy_read_timeout 60s;
+        proxy_pass http://127.0.0.1:1989;
+        proxy_http_version 1.1;
+        proxy_set_header Host              $http_host;
+        proxy_set_header X-Real-IP         $remote_addr;
+        proxy_set_header X-Forwarded-For   $proxy_add_x_forwarded_for;
+        proxy_set_header X-Forwarded-Proto $brainid_forwarded_proto;
+        proxy_set_header X-Forwarded-Host  $http_host;
+
+    }
+
+    location ^~ /logout/connect/ {
+        add_header Strict-Transport-Security "max-age=31536000" always;
+        add_header X-Content-Type-Options nosniff always;
+        add_header X-Frame-Options SAMEORIGIN always;
+        add_header Referrer-Policy strict-origin-when-cross-origin always;
+        add_header Permissions-Policy "camera=(), geolocation=(), microphone=()" always;
+        proxy_connect_timeout 5s;
+        proxy_send_timeout 60s;
+        proxy_read_timeout 60s;
+        proxy_pass http://127.0.0.1:1989;
+        proxy_http_version 1.1;
+        proxy_set_header Host              $http_host;
+        proxy_set_header X-Real-IP         $remote_addr;
+        proxy_set_header X-Forwarded-For   $proxy_add_x_forwarded_for;
+        proxy_set_header X-Forwarded-Proto $brainid_forwarded_proto;
+        proxy_set_header X-Forwarded-Host  $http_host;
+
+    }
+
+    root /app/frontends/uc;
+    index index.html;
+
+    location / {
+        add_header Strict-Transport-Security "max-age=31536000" always;
+        add_header X-Content-Type-Options nosniff always;
+        add_header X-Frame-Options SAMEORIGIN always;
+        add_header Referrer-Policy strict-origin-when-cross-origin always;
+        add_header Permissions-Policy "camera=(), geolocation=(), microphone=()" always;
+        add_header Cache-Control $brainid_frontend_cache always;
+        try_files $uri $uri/ @brainid_backend;
+    }
+
+    location @brainid_backend {
+        add_header Strict-Transport-Security "max-age=31536000" always;
+        add_header X-Content-Type-Options nosniff always;
+        add_header X-Frame-Options SAMEORIGIN always;
+        add_header Referrer-Policy strict-origin-when-cross-origin always;
+        add_header Permissions-Policy "camera=(), geolocation=(), microphone=()" always;
+        proxy_connect_timeout 5s;
+        proxy_send_timeout 60s;
+        proxy_read_timeout 60s;
+        proxy_pass http://127.0.0.1:1989;
+        proxy_http_version 1.1;
+        proxy_set_header Host              $http_host;
+        proxy_set_header X-Real-IP         $remote_addr;
+        proxy_set_header X-Forwarded-For   $proxy_add_x_forwarded_for;
+        proxy_set_header X-Forwarded-Proto $brainid_forwarded_proto;
+        proxy_set_header X-Forwarded-Host  $http_host;
+
+        proxy_intercept_errors on;
+        error_page 404 = @brainid_spa;
+    }
+
+    location @brainid_spa {
+        add_header Strict-Transport-Security "max-age=31536000" always;
+        add_header X-Content-Type-Options nosniff always;
+        add_header X-Frame-Options SAMEORIGIN always;
+        add_header Referrer-Policy strict-origin-when-cross-origin always;
+        add_header Permissions-Policy "camera=(), geolocation=(), microphone=()" always;
+        add_header Cache-Control "no-cache" always;
+        if ($uri ~ "\.[^/]+$") { return 404; }
+        try_files /index.html =404;
+    }
+
 }
 
 server {
@@ -83,7 +232,7 @@ server {
         return 404;
     }
 
-    location / {
+    location ^~ /apis/ {
         add_header Strict-Transport-Security "max-age=31536000" always;
         add_header X-Content-Type-Options nosniff always;
         add_header X-Frame-Options SAMEORIGIN always;
@@ -99,7 +248,111 @@ server {
         proxy_set_header X-Forwarded-For   $proxy_add_x_forwarded_for;
         proxy_set_header X-Forwarded-Proto $brainid_forwarded_proto;
         proxy_set_header X-Forwarded-Host  $http_host;
+
     }
+
+    location ^~ /oauth2/ {
+        add_header Strict-Transport-Security "max-age=31536000" always;
+        add_header X-Content-Type-Options nosniff always;
+        add_header X-Frame-Options SAMEORIGIN always;
+        add_header Referrer-Policy strict-origin-when-cross-origin always;
+        add_header Permissions-Policy "camera=(), geolocation=(), microphone=()" always;
+        proxy_connect_timeout 5s;
+        proxy_send_timeout 60s;
+        proxy_read_timeout 60s;
+        proxy_pass http://127.0.0.1:1898;
+        proxy_http_version 1.1;
+        proxy_set_header Host              $http_host;
+        proxy_set_header X-Real-IP         $remote_addr;
+        proxy_set_header X-Forwarded-For   $proxy_add_x_forwarded_for;
+        proxy_set_header X-Forwarded-Proto $brainid_forwarded_proto;
+        proxy_set_header X-Forwarded-Host  $http_host;
+
+    }
+
+    location ^~ /login/oauth2/ {
+        add_header Strict-Transport-Security "max-age=31536000" always;
+        add_header X-Content-Type-Options nosniff always;
+        add_header X-Frame-Options SAMEORIGIN always;
+        add_header Referrer-Policy strict-origin-when-cross-origin always;
+        add_header Permissions-Policy "camera=(), geolocation=(), microphone=()" always;
+        proxy_connect_timeout 5s;
+        proxy_send_timeout 60s;
+        proxy_read_timeout 60s;
+        proxy_pass http://127.0.0.1:1898;
+        proxy_http_version 1.1;
+        proxy_set_header Host              $http_host;
+        proxy_set_header X-Real-IP         $remote_addr;
+        proxy_set_header X-Forwarded-For   $proxy_add_x_forwarded_for;
+        proxy_set_header X-Forwarded-Proto $brainid_forwarded_proto;
+        proxy_set_header X-Forwarded-Host  $http_host;
+
+    }
+
+    location ^~ /logout/connect/ {
+        add_header Strict-Transport-Security "max-age=31536000" always;
+        add_header X-Content-Type-Options nosniff always;
+        add_header X-Frame-Options SAMEORIGIN always;
+        add_header Referrer-Policy strict-origin-when-cross-origin always;
+        add_header Permissions-Policy "camera=(), geolocation=(), microphone=()" always;
+        proxy_connect_timeout 5s;
+        proxy_send_timeout 60s;
+        proxy_read_timeout 60s;
+        proxy_pass http://127.0.0.1:1898;
+        proxy_http_version 1.1;
+        proxy_set_header Host              $http_host;
+        proxy_set_header X-Real-IP         $remote_addr;
+        proxy_set_header X-Forwarded-For   $proxy_add_x_forwarded_for;
+        proxy_set_header X-Forwarded-Proto $brainid_forwarded_proto;
+        proxy_set_header X-Forwarded-Host  $http_host;
+
+    }
+
+    root /app/frontends/mgt;
+    index index.html;
+
+    location / {
+        add_header Strict-Transport-Security "max-age=31536000" always;
+        add_header X-Content-Type-Options nosniff always;
+        add_header X-Frame-Options SAMEORIGIN always;
+        add_header Referrer-Policy strict-origin-when-cross-origin always;
+        add_header Permissions-Policy "camera=(), geolocation=(), microphone=()" always;
+        add_header Cache-Control $brainid_frontend_cache always;
+        try_files $uri $uri/ @brainid_backend;
+    }
+
+    location @brainid_backend {
+        add_header Strict-Transport-Security "max-age=31536000" always;
+        add_header X-Content-Type-Options nosniff always;
+        add_header X-Frame-Options SAMEORIGIN always;
+        add_header Referrer-Policy strict-origin-when-cross-origin always;
+        add_header Permissions-Policy "camera=(), geolocation=(), microphone=()" always;
+        proxy_connect_timeout 5s;
+        proxy_send_timeout 60s;
+        proxy_read_timeout 60s;
+        proxy_pass http://127.0.0.1:1898;
+        proxy_http_version 1.1;
+        proxy_set_header Host              $http_host;
+        proxy_set_header X-Real-IP         $remote_addr;
+        proxy_set_header X-Forwarded-For   $proxy_add_x_forwarded_for;
+        proxy_set_header X-Forwarded-Proto $brainid_forwarded_proto;
+        proxy_set_header X-Forwarded-Host  $http_host;
+
+        proxy_intercept_errors on;
+        error_page 404 = @brainid_spa;
+    }
+
+    location @brainid_spa {
+        add_header Strict-Transport-Security "max-age=31536000" always;
+        add_header X-Content-Type-Options nosniff always;
+        add_header X-Frame-Options SAMEORIGIN always;
+        add_header Referrer-Policy strict-origin-when-cross-origin always;
+        add_header Permissions-Policy "camera=(), geolocation=(), microphone=()" always;
+        add_header Cache-Control "no-cache" always;
+        if ($uri ~ "\.[^/]+$") { return 404; }
+        try_files /index.html =404;
+    }
+
 }
 
 server {
@@ -153,7 +406,7 @@ server {
         return 404;
     }
 
-    location / {
+    location ^~ /apis/ {
         add_header Strict-Transport-Security "max-age=31536000" always;
         add_header X-Content-Type-Options nosniff always;
         add_header X-Frame-Options SAMEORIGIN always;
@@ -169,5 +422,128 @@ server {
         proxy_set_header X-Forwarded-For   $proxy_add_x_forwarded_for;
         proxy_set_header X-Forwarded-Proto $brainid_forwarded_proto;
         proxy_set_header X-Forwarded-Host  $http_host;
+
     }
+
+    location ^~ /oauth2/ {
+        add_header Strict-Transport-Security "max-age=31536000" always;
+        add_header X-Content-Type-Options nosniff always;
+        add_header X-Frame-Options SAMEORIGIN always;
+        add_header Referrer-Policy strict-origin-when-cross-origin always;
+        add_header Permissions-Policy "camera=(), geolocation=(), microphone=()" always;
+        proxy_connect_timeout 5s;
+        proxy_send_timeout 60s;
+        proxy_read_timeout 60s;
+        proxy_pass http://127.0.0.1:1990;
+        proxy_http_version 1.1;
+        proxy_set_header Host              $http_host;
+        proxy_set_header X-Real-IP         $remote_addr;
+        proxy_set_header X-Forwarded-For   $proxy_add_x_forwarded_for;
+        proxy_set_header X-Forwarded-Proto $brainid_forwarded_proto;
+        proxy_set_header X-Forwarded-Host  $http_host;
+
+    }
+
+    location ^~ /connect/ {
+        add_header Strict-Transport-Security "max-age=31536000" always;
+        add_header X-Content-Type-Options nosniff always;
+        add_header X-Frame-Options SAMEORIGIN always;
+        add_header Referrer-Policy strict-origin-when-cross-origin always;
+        add_header Permissions-Policy "camera=(), geolocation=(), microphone=()" always;
+        proxy_connect_timeout 5s;
+        proxy_send_timeout 60s;
+        proxy_read_timeout 60s;
+        proxy_pass http://127.0.0.1:1990;
+        proxy_http_version 1.1;
+        proxy_set_header Host              $http_host;
+        proxy_set_header X-Real-IP         $remote_addr;
+        proxy_set_header X-Forwarded-For   $proxy_add_x_forwarded_for;
+        proxy_set_header X-Forwarded-Proto $brainid_forwarded_proto;
+        proxy_set_header X-Forwarded-Host  $http_host;
+
+    }
+
+    location ^~ /.well-known/ {
+        add_header Strict-Transport-Security "max-age=31536000" always;
+        add_header X-Content-Type-Options nosniff always;
+        add_header X-Frame-Options SAMEORIGIN always;
+        add_header Referrer-Policy strict-origin-when-cross-origin always;
+        add_header Permissions-Policy "camera=(), geolocation=(), microphone=()" always;
+        proxy_connect_timeout 5s;
+        proxy_send_timeout 60s;
+        proxy_read_timeout 60s;
+        proxy_pass http://127.0.0.1:1990;
+        proxy_http_version 1.1;
+        proxy_set_header Host              $http_host;
+        proxy_set_header X-Real-IP         $remote_addr;
+        proxy_set_header X-Forwarded-For   $proxy_add_x_forwarded_for;
+        proxy_set_header X-Forwarded-Proto $brainid_forwarded_proto;
+        proxy_set_header X-Forwarded-Host  $http_host;
+
+    }
+
+    location ^~ /userinfo {
+        add_header Strict-Transport-Security "max-age=31536000" always;
+        add_header X-Content-Type-Options nosniff always;
+        add_header X-Frame-Options SAMEORIGIN always;
+        add_header Referrer-Policy strict-origin-when-cross-origin always;
+        add_header Permissions-Policy "camera=(), geolocation=(), microphone=()" always;
+        proxy_connect_timeout 5s;
+        proxy_send_timeout 60s;
+        proxy_read_timeout 60s;
+        proxy_pass http://127.0.0.1:1990;
+        proxy_http_version 1.1;
+        proxy_set_header Host              $http_host;
+        proxy_set_header X-Real-IP         $remote_addr;
+        proxy_set_header X-Forwarded-For   $proxy_add_x_forwarded_for;
+        proxy_set_header X-Forwarded-Proto $brainid_forwarded_proto;
+        proxy_set_header X-Forwarded-Host  $http_host;
+
+    }
+
+    root /app/frontends/auth;
+    index index.html;
+
+    location / {
+        add_header Strict-Transport-Security "max-age=31536000" always;
+        add_header X-Content-Type-Options nosniff always;
+        add_header X-Frame-Options SAMEORIGIN always;
+        add_header Referrer-Policy strict-origin-when-cross-origin always;
+        add_header Permissions-Policy "camera=(), geolocation=(), microphone=()" always;
+        add_header Cache-Control $brainid_frontend_cache always;
+        try_files $uri $uri/ @brainid_backend;
+    }
+
+    location @brainid_backend {
+        add_header Strict-Transport-Security "max-age=31536000" always;
+        add_header X-Content-Type-Options nosniff always;
+        add_header X-Frame-Options SAMEORIGIN always;
+        add_header Referrer-Policy strict-origin-when-cross-origin always;
+        add_header Permissions-Policy "camera=(), geolocation=(), microphone=()" always;
+        proxy_connect_timeout 5s;
+        proxy_send_timeout 60s;
+        proxy_read_timeout 60s;
+        proxy_pass http://127.0.0.1:1990;
+        proxy_http_version 1.1;
+        proxy_set_header Host              $http_host;
+        proxy_set_header X-Real-IP         $remote_addr;
+        proxy_set_header X-Forwarded-For   $proxy_add_x_forwarded_for;
+        proxy_set_header X-Forwarded-Proto $brainid_forwarded_proto;
+        proxy_set_header X-Forwarded-Host  $http_host;
+
+        proxy_intercept_errors on;
+        error_page 404 = @brainid_spa;
+    }
+
+    location @brainid_spa {
+        add_header Strict-Transport-Security "max-age=31536000" always;
+        add_header X-Content-Type-Options nosniff always;
+        add_header X-Frame-Options SAMEORIGIN always;
+        add_header Referrer-Policy strict-origin-when-cross-origin always;
+        add_header Permissions-Policy "camera=(), geolocation=(), microphone=()" always;
+        add_header Cache-Control "no-cache" always;
+        if ($uri ~ "\.[^/]+$") { return 404; }
+        try_files /index.html =404;
+    }
+
 }

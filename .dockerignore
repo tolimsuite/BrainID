@@ -16,3 +16,10 @@ deploy/.env
 
 target
 logs
+.idea
+.vscode
+**/node_modules
+**/.umi
+**/.umi-production
+**/coverage
+target-linux
