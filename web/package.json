@@ -16,7 +16,7 @@
     "test:site-utils": "bun run --filter @brainid/site-utils test",
     "test:site-authentication": "bun run --filter @brainid/site-authentication test",
     "test": "bun run --workspaces --if-present test",
-    "test:e2e": "bun run --filter @brainid/e2e test:e2e",
+    "test:e2e": "bun run build:api-client && bun run --filter @brainid/e2e test:e2e",
     "typecheck": "bun run --workspaces --if-present typecheck",
     "version:sync": "bun ./scripts/sync-version.mjs",
     "version:check": "bun ./scripts/sync-version.mjs --check"
