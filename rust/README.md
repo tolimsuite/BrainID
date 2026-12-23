@@ -54,7 +54,6 @@ APIs (see `rust/SMS_DELIVERY.md`).
 ## Deployment
 
 - The root `Dockerfile` builds the self-contained Rust image (Bun-built SPAs, Cargo release binaries, nginx and supervisord).
-- `Dockerfile.rust` packages prebuilt Linux artifacts from `rust/deploy/artifacts/` into the same runtime image; `bash rust/scripts/build-rust-deploy.sh` stages those artifacts and builds `brainid-rust:local`. Run it with the optional overlay: `docker compose -f deploy/docker-compose.yml -f deploy/docker-compose.rust.yml up -d`.
 - `deploy/` holds the compose files, nginx templates, supervisord config, and runtime scripts; `rust/DEPLOYMENT.md` documents the image layout, deployment steps, and the fresh-database bootstrap.
 
 ## Recorded verification evidence

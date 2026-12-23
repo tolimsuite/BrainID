@@ -14,11 +14,6 @@ See the root [README](../README.md) for the quick start, environment variables, 
   binaries, static SPAs, nginx templates, and supervisord configuration into a Debian image with
   nginx and supervisord. The container runs as the unprivileged user `brainid` (UID/GID 10001).
   Build it with `docker build -t ccr.ccs.tencentyun.com/tolim/brainid:$(cat VERSIONS) .`.
-- `Dockerfile.rust` — local fast path that packages prebuilt Linux artifacts staged under
-  `rust/deploy/artifacts/` into the same runtime image. `bash rust/scripts/build-rust-deploy.sh`
-  builds the shared runtime stage (`Dockerfile --target runtime`), builds missing SPAs, compiles
-  the four applications for Linux inside a Rust build container, stages the artifacts, and
-  builds `brainid-rust:local`.
 - `deploy/docker-compose.yml` — general-purpose single-container stack; uses
   `ccr.ccs.tencentyun.com/tolim/brainid:${BRAINID_VERSION:-latest}` and expects external
   PostgreSQL, Redis, RabbitMQ, and Elasticsearch (defaults point at `host.docker.internal`).
@@ -40,11 +35,7 @@ See the root [README](../README.md) for the quick start, environment variables, 
 docker login ccr.ccs.tencentyun.com
 docker compose -f deploy/docker-compose.yml up -d
 
-# local image built from prebuilt artifacts (fast path)
-bash rust/scripts/build-rust-deploy.sh
-docker compose -f deploy/docker-compose.yml -f deploy/docker-compose.rust.yml up -d
-
-# or build the self-contained image directly
+# local image built from the self-contained Dockerfile
 docker build -t ccr.ccs.tencentyun.com/tolim/brainid:$(cat VERSIONS) .
 BRAINID_VERSION=$(cat VERSIONS) docker compose -f deploy/docker-compose.yml up -d
 ```

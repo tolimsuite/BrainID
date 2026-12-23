@@ -126,8 +126,7 @@ compose 文件旁的 `deploy/.env`，并通过 `--env-file deploy/.env` 传入�
 Cookie，再设置 `SERVER_SERVLET_SESSION_COOKIE_SAME_SITE=none`。
 若要在本地构建其他 tag 的镜像，先执行
 `docker build -t ccr.ccs.tencentyun.com/tolim/brainid:<version> .`，
-并把 `BRAINID_VERSION` 设为该 tag。本地快速构建可执行 `bash rust/scripts/build-rust-deploy.sh` 生成
-`brainid-rust:local`，再通过覆盖文件 `docker compose -f deploy/docker-compose.yml -f deploy/docker-compose.rust.yml up -d` 启动。HTTP 监听会按 `BRAINID_HTTPS_PUBLIC_PORT` 重定向到
+并把 `BRAINID_VERSION` 设为该 tag。HTTP 监听会按 `BRAINID_HTTPS_PUBLIC_PORT` 重定向到
 HTTPS；上游代理使用默认 `443` 端口发布 HTTPS 时，把它设为 `443` 即可让重定向省略端口。
 
 `deploy/docker-compose-1panel.yml` 是私有 1Panel 部署：同样只运行应用容器，加入外部
