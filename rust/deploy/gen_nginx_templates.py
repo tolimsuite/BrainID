@@ -119,6 +119,7 @@ def main():
             pos = b
         blocks.append(src[pos:])
         result = CACHE_MAP + "".join(blocks)
+        result = "\n".join(line.rstrip() for line in result.splitlines()) + "\n"
         (out / name).write_text(result)
         print("wrote", out / name, len(result))
 
