@@ -1,0 +1,20 @@
+[request]
+method = "GET"
+path = "/apis/brainid.tolim.cn/v1/app/count"
+
+[response]
+status = 401
+optional_headers = []
+
+[response.headers]
+cache-control = "no-cache"
+content-security-policy = "default-src 'self' data:; frame-src 'self' login.dingtalk.com passport.feishu.cn data:; frame-ancestors 'self' data:; script-src 'self' 'unsafe-inline' 'unsafe-eval' https://storage.googleapis.com sf3-cn.feishucdn.com;style-src 'self' https://fonts.googleapis.com https://cdn.jsdelivr.net 'unsafe-inline'; img-src 'self' https://img.alicdn.com https://static-legacy.dingtalk.com  https://joeschmoe.io https://api.multiavatar.com blob: data:; font-src 'self' https://fonts.gstatic.com data:; worker-src 'self' https://storage.googleapis.com blob:;"
+content-type = "application/json;charset=UTF-8"
+permissions-policy = "camera=(), fullscreen=(self), geolocation=(), gyroscope=(), magnetometer=(), microphone=(), midi=(), payment=(), sync-xhr=()"
+referrer-policy = "strict-origin-when-cross-origin"
+request-id = "[..]"
+set-cookie = "__Host-Csrf-Cookie-9gw1t3s3=[..]; Path=/; Secure; SameSite=Lax, __Secure-Session-Cookie-44wiygwj=v1.[..]; Path=/; HttpOnly; SameSite=lax"
+vary = "Origin, Access-Control-Request-Method, Access-Control-Request-Headers"
+x-content-type-options = "nosniff"
+x-frame-options = "DENY"
+x-xss-protection = "1; mode=block"

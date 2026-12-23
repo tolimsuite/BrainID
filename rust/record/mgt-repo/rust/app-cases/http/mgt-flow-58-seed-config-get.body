@@ -1,0 +1,22 @@
+{
+  "message" : "操作成功",
+  "requestId" : "[..]",
+  "result" : {
+    "appId" : "fd0f10a0-0000-4000-8000-000000000001",
+    "pgtTimeToLive" : "28800",
+    "protocolEndpoint" : {
+      "idpLoginEndpoint" : "http://localhost:1989/apis/brainid.tolim.cn/v1/authorize/cas/rt_flow_seed_app/login",
+      "idpLogoutEndpoint" : "http://localhost:1989/apis/brainid.tolim.cn/v1/authorize/cas/rt_flow_seed_app/logout",
+      "idpP3ProxyValidateEndpoint" : "http://localhost:1989/apis/brainid.tolim.cn/v1/authorize/cas/rt_flow_seed_app/p3/proxyValidate",
+      "idpP3ServiceValidateEndpoint" : "http://localhost:1989/apis/brainid.tolim.cn/v1/authorize/cas/rt_flow_seed_app/p3/serviceValidate",
+      "idpProxyEndpoint" : "http://localhost:1989/apis/brainid.tolim.cn/v1/authorize/cas/rt_flow_seed_app/proxy",
+      "idpProxyValidateEndpoint" : "http://localhost:1989/apis/brainid.tolim.cn/v1/authorize/cas/rt_flow_seed_app/proxyValidate",
+      "idpServiceValidateEndpoint" : "http://localhost:1989/apis/brainid.tolim.cn/v1/authorize/cas/rt_flow_seed_app/serviceValidate",
+      "idpValidateEndpoint" : "http://localhost:1989/apis/brainid.tolim.cn/v1/authorize/cas/rt_flow_seed_app/validate"
+    },
+    "serviceUrls" : [ ],
+    "ticketTimeToLive" : "60"
+  },
+  "status" : "200",
+  "success" : true
+}

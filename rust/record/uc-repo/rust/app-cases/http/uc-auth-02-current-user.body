@@ -1,0 +1,12 @@
+{
+  "message" : "操作成功",
+  "requestId" : "[..]",
+  "result" : {
+    "accountId" : "ac130002-a29c-1212-81a2-9c4221750005",
+    "email" : "",
+    "fullName" : "Administrator",
+    "username" : "parsonbyte"
+  },
+  "status" : "200",
+  "success" : true
+}

@@ -1,0 +1,18 @@
+{
+  "message" : "操作成功",
+  "requestId" : "[..]",
+  "result" : [ {
+    "children" : [ ],
+    "code" : "root",
+    "dataOrigin" : "input",
+    "displayPath" : "/BrainID",
+    "enabled" : true,
+    "id" : "root",
+    "isLeaf" : false,
+    "name" : "BrainID",
+    "order" : 0,
+    "type" : "集团"
+  } ],
+  "status" : "200",
+  "success" : true
+}

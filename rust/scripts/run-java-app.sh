@@ -1,0 +1,36 @@
+#!/usr/bin/env bash
+set -euo pipefail
+ROOT="$(cd "$(dirname "$0")/../.." && pwd)"
+APP="${1:?usage: run-java-app.sh auth|mgt|uc|openapi [port] [spring args...]}"
+shift
+case "$APP" in
+  auth) MODULE=brainid-auth; PORT="${1:-1990}" ;;
+  mgt) MODULE=brainid-mgt; PORT="${1:-1898}" ;;
+  uc) MODULE=brainid-uc; PORT="${1:-1989}" ;;
+  openapi) MODULE=brainid-open-api; PORT="${1:-1988}" ;;
+  *) echo "unknown app $APP" >&2; exit 2 ;;
+esac
+shift || true
+VERSION="$(tr -d "[:space:]" < "$ROOT/VERSIONS")"
+JAR="$ROOT/$MODULE/build/libs/$MODULE-$VERSION.jar"
+export SPRING_DATASOURCE_URL="${SPRING_DATASOURCE_URL:-jdbc:postgresql://localhost:5432/brainid}"
+export SPRING_DATASOURCE_USERNAME="${SPRING_DATASOURCE_USERNAME:-brainid}"
+export SPRING_DATASOURCE_PASSWORD="${SPRING_DATASOURCE_PASSWORD:-brainid}"
+export SPRING_DATA_REDIS_HOST="${SPRING_DATA_REDIS_HOST:-localhost}"
+export SPRING_DATA_REDIS_PORT="${SPRING_DATA_REDIS_PORT:-6379}"
+export SPRING_RABBITMQ_HOST="${SPRING_RABBITMQ_HOST:-localhost}"
+export SPRING_RABBITMQ_PORT="${SPRING_RABBITMQ_PORT:-5672}"
+export SPRING_RABBITMQ_USERNAME="${SPRING_RABBITMQ_USERNAME:-brainid}"
+export SPRING_RABBITMQ_PASSWORD="${SPRING_RABBITMQ_PASSWORD:-brainid}"
+export BRAINID_ELASTICSEARCH_URIS="${BRAINID_ELASTICSEARCH_URIS:-http://localhost:9200}"
+export BRAINID_SERVER_AUTHPUBLICBASEURL="${BRAINID_SERVER_AUTHPUBLICBASEURL:-http://localhost:1990}"
+export BRAINID_SERVER_UCPUBLICBASEURL="${BRAINID_SERVER_UCPUBLICBASEURL:-http://localhost:1989}"
+export BRAINID_SERVER_MGTPUBLICBASEURL="${BRAINID_SERVER_MGTPUBLICBASEURL:-http://localhost:1898}"
+export BRAINID_SERVER_OPENAPIPUBLICBASEURL="${BRAINID_SERVER_OPENAPIPUBLICBASEURL:-http://localhost:1988}"
+export BRAINID_AUTH_CLIENTS_UC_SECRET="${BRAINID_AUTH_CLIENTS_UC_SECRET:-changemechangeme}"
+export BRAINID_AUTH_CLIENTS_MGT_SECRET="${BRAINID_AUTH_CLIENTS_MGT_SECRET:-changemechangeme}"
+export BRAINID_AUTH_UC_CLIENT_SECRET="${BRAINID_AUTH_UC_CLIENT_SECRET:-changemechangeme}"
+export BRAINID_AUTH_MGT_CLIENT_SECRET="${BRAINID_AUTH_MGT_CLIENT_SECRET:-changemechangeme}"
+export SERVER_SERVLET_SESSION_COOKIE_SECURE="${SERVER_SERVLET_SESSION_COOKIE_SECURE:-false}"
+export SERVER_SERVLET_SESSION_COOKIE_SAME_SITE="${SERVER_SERVLET_SESSION_COOKIE_SAME_SITE:-lax}"
+exec java -jar "$JAR" "--server.port=$PORT" "$@"

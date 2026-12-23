@@ -1,0 +1,13 @@
+{
+  "message" : "操作成功",
+  "requestId" : "[..]",
+  "result" : {
+    "code" : "development",
+    "createTime" : "[..]",
+    "id" : "ac130002-a29c-1212-81a2-9c4220c10001",
+    "name" : "Development",
+    "remark" : "This app group is automatically created during system initialization."
+  },
+  "status" : "200",
+  "success" : true
+}

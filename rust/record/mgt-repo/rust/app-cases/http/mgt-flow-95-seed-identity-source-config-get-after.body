@@ -1,0 +1,33 @@
+{
+  "message" : "操作成功",
+  "requestId" : "[..]",
+  "result" : {
+    "basicConfig" : {
+      "corpId" : "flow-corp",
+      "callbackUrl" : "http://localhost:1898/apis/brainid.tolim.cn/v1/synchronizer/event_receive/rtflowseedidp00000000000000000003",
+      "aesKey" : "flow-aes-key",
+      "appKey" : "flow-app-key",
+      "appSecret" : "flow-app-secret",
+      "token" : "flow-token"
+    },
+    "configured" : true,
+    "id" : "fd0f10a0-0000-4000-8000-000000000003",
+    "jobConfig" : {
+      "mode" : "timed",
+      "dayOfWeek" : [ "always" ],
+      "value" : "03:30:00"
+    },
+    "strategyConfig" : {
+      "organization" : {
+        "targetId" : "root"
+      },
+      "user" : {
+        "defaultPassword" : "FlowPassword123!",
+        "emailNotify" : false,
+        "enabled" : true
+      }
+    }
+  },
+  "status" : "200",
+  "success" : true
+}

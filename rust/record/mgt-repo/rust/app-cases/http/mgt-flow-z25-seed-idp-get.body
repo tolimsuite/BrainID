@@ -1,0 +1,19 @@
+{
+  "message" : "操作成功",
+  "requestId" : "[..]",
+  "result" : {
+    "config" : {
+      "appKey" : "rt_flow_seed_app_key",
+      "appSecret" : "rt_flow_seed_app_secret",
+      "corpId" : "rt_flow_seed_corp_id"
+    },
+    "displayed" : true,
+    "id" : "fd0f10a0-0000-4000-8000-000000000013",
+    "name" : "RT Flow Seed Authn IdP",
+    "redirectUri" : "http://localhost:1990/apis/brainid.tolim.cn/v1/login/dingtalk_oauth/rtflowseedauthnidp0000000000013",
+    "remark" : "flow seed",
+    "type" : "dingtalk_oauth"
+  },
+  "status" : "200",
+  "success" : true
+}

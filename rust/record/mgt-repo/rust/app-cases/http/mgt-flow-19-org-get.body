@@ -1,0 +1,1 @@
+{"message":"操作成功","requestId":"[..]","result":{"code":"rt_flow_org","displayPath":"/BrainID/RT Flow Org","id":{"$flow_binding":"org_id","type":"string"},"name":"RT Flow Org","order":"999","type":"company"},"status":"200","success":true}

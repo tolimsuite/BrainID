@@ -1,0 +1,13 @@
+{
+  "message" : "操作成功",
+  "requestId" : "[..]",
+  "result" : {
+    "code" : "rt_flow_seed_app_group",
+    "createTime" : "2026-01-01T00:00:00",
+    "id" : "fd0f10a0-0000-4000-8000-000000000005",
+    "name" : "RT Flow Seed App Group",
+    "remark" : "flow seed"
+  },
+  "status" : "200",
+  "success" : true
+}

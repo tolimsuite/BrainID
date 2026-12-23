@@ -1,0 +1,25 @@
+{
+  "message" : "操作成功",
+  "requestId" : "[..]",
+  "result" : {
+    "list" : [ {
+      "authTotal" : 0,
+      "avatar" : "",
+      "email" : "rt_flow_promote@example.com",
+      "emailVerified" : false,
+      "id" : "fd0f10a0-0000-4000-8000-000000000007",
+      "initialized" : false,
+      "remark" : "flow seed",
+      "status" : "enabled",
+      "updateTime" : "[..]",
+      "username" : "rt_flow_promote"
+    } ],
+    "pagination" : {
+      "current" : 1,
+      "total" : 1,
+      "totalPages" : 1
+    }
+  },
+  "status" : "200",
+  "success" : true
+}

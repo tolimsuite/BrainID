@@ -1,0 +1,9 @@
+{
+  "message" : "操作成功",
+  "requestId" : "[..]",
+  "result" : {
+    "authenticated" : true
+  },
+  "status" : "200",
+  "success" : true
+}

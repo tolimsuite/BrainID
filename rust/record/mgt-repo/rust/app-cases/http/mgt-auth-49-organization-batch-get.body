@@ -1,0 +1,15 @@
+{
+  "message" : "操作成功",
+  "requestId" : "[..]",
+  "result" : [ {
+    "code" : "root",
+    "displayPath" : "/BrainID",
+    "id" : "root",
+    "name" : "BrainID",
+    "order" : "0",
+    "remark" : "Root organization",
+    "type" : "group"
+  } ],
+  "status" : "200",
+  "success" : true
+}

@@ -1,0 +1,15 @@
+{
+  "message" : "操作成功",
+  "requestId" : "[..]",
+  "result" : {
+    "code" : "rt_flow_seed_org_parent",
+    "displayPath" : "/BrainID/RT Flow Seed Org Parent",
+    "id" : "fd0f10a0-0000-4000-8000-000000000011",
+    "name" : "RT Flow Seed Org Parent",
+    "order" : "999999",
+    "remark" : "flow seed",
+    "type" : "group"
+  },
+  "status" : "200",
+  "success" : true
+}

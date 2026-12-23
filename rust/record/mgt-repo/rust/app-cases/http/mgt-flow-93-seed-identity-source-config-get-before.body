@@ -1,0 +1,13 @@
+{
+  "message" : "操作成功",
+  "requestId" : "[..]",
+  "result" : {
+    "basicConfig" : {
+      "callbackUrl" : "http://localhost:1898/apis/brainid.tolim.cn/v1/synchronizer/event_receive/rtflowseedidp00000000000000000003"
+    },
+    "configured" : false,
+    "id" : "fd0f10a0-0000-4000-8000-000000000003"
+  },
+  "status" : "200",
+  "success" : true
+}

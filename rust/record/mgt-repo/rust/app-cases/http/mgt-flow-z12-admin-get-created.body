@@ -1,0 +1,15 @@
+{
+  "message" : "操作成功",
+  "requestId" : "[..]",
+  "result" : {
+    "authTotal" : 0,
+    "email" : "rt_flow_promote@example.com",
+    "id" : "fd0f10a0-0000-4000-8000-000000000007",
+    "initialized" : false,
+    "remark" : "flow seed",
+    "status" : "enabled",
+    "username" : "rt_flow_promote"
+  },
+  "status" : "200",
+  "success" : true
+}

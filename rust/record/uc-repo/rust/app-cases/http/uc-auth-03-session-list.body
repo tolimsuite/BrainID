@@ -1,0 +1,36 @@
+{
+  "message" : "操作成功",
+  "requestId" : "[..]",
+  "result" : [ {
+    "authType" : "oidc",
+    "geoLocation" : {
+      "ip" : "127.0.0.1",
+      "continentCode" : "AS",
+      "continentName" : "Asia",
+      "countryCode" : "CN",
+      "countryName" : "China",
+      "provinceCode" : "310000",
+      "provinceName" : "Shanghai",
+      "cityCode" : "310100",
+      "cityName" : "Shanghai",
+      "longitude" : 121.4737,
+      "latitude" : 31.2304
+    },
+    "id" : "ac130002-a29c-1212-81a2-9c4221750005",
+    "lastRequest" : "2026-12-21 09:30:00",
+    "loginTime" : "2026-12-22 13:50:00",
+    "sessionId" : "d1e6f6c8-3f21-4d5e-bb0e-2c7a9b5d6e77",
+    "userAgent" : {
+      "browser" : "Chrome",
+      "browserMajorVersion" : "131",
+      "browserType" : "browser",
+      "deviceType" : "desktop",
+      "platform" : "macOS",
+      "platformVersion" : "14.0",
+      "renderingEngineMaker" : "Blink"
+    },
+    "username" : "parsonbyte"
+  } ],
+  "status" : "200",
+  "success" : true
+}

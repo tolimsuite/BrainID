@@ -1,0 +1,31 @@
+{
+  "schema": "rust-anything/app-cases@1",
+  "name": "run-java-app",
+  "run": [
+    "rust/scripts/run-java-app.sh",
+    "auth"
+  ],
+  "normalize": [
+    "key-order"
+  ],
+  "timeout_secs": 30,
+  "http": {
+    "port": 1990,
+    "ready_secs": 120,
+    "ready_request": "GET /actuator/health/readiness"
+  },
+  "recorded": [
+    "auth-auth-01-current-status-authenticated",
+    "auth-csrf-01-logout-without-token",
+    "auth-csrf-02-logout-wrong-header",
+    "auth-csrf-03-login-without-token",
+    "auth-csrf-04-unknown-app-oidc-path-without-token",
+    "auth-public-01-login-config",
+    "auth-public-02-public-secret",
+    "auth-public-03-openid-configuration",
+    "auth-public-04-jwks",
+    "auth-public-05-health",
+    "auth-public-06-readiness",
+    "auth-public-07-current-status"
+  ]
+}

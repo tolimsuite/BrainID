@@ -1,0 +1,19 @@
+{
+  "message" : "操作成功",
+  "requestId" : "[..]",
+  "result" : {
+    "authTotal" : "0",
+    "createTime" : "[..]",
+    "dataOrigin" : "input",
+    "email" : "rt_flow_edit@example.com",
+    "fullName" : "RT Flow Edit",
+    "id" : "fd0f10a0-0000-4000-8000-000000000008",
+    "remark" : "flow seed",
+    "status" : "enabled",
+    "updateTime" : "[..]",
+    "userType" : "user",
+    "username" : "rt_flow_edit"
+  },
+  "status" : "200",
+  "success" : true
+}

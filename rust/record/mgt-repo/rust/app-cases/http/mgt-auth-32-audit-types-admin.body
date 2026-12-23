@@ -1,0 +1,360 @@
+{
+  "message" : "操作成功",
+  "requestId" : "[..]",
+  "result" : [ {
+    "code" : "brainid:event:resource:authentication",
+    "name" : "认证管理",
+    "types" : [ {
+      "code" : "brainid:event:login:mgt",
+      "name" : "登录管理控制台"
+    }, {
+      "code" : "brainid:event:logout:mgt",
+      "name" : "退出管理控制台"
+    }, {
+      "code" : "brainid:event:save_mfa_configuration",
+      "name" : "保存多因素验证配置"
+    }, {
+      "code" : "brainid:event:create_authentication_policy",
+      "name" : "创建认证策略"
+    }, {
+      "code" : "brainid:event:update_authentication_policy",
+      "name" : "更新认证策略"
+    }, {
+      "code" : "brainid:event:delete_authentication_policy",
+      "name" : "删除认证策略"
+    }, {
+      "code" : "brainid:event:enable_authentication_policy",
+      "name" : "启用认证策略"
+    }, {
+      "code" : "brainid:event:disable_authentication_policy",
+      "name" : "停用认证策略"
+    } ]
+  }, {
+    "code" : "brainid:event:resource:org_account",
+    "name" : "组织与用户",
+    "types" : [ {
+      "code" : "brainid:event:account:create_organization",
+      "name" : "创建组织"
+    }, {
+      "code" : "brainid:event:account:update_organization",
+      "name" : "更新组织"
+    }, {
+      "code" : "brainid:event:account:delete_organization",
+      "name" : "删除组织"
+    }, {
+      "code" : "brainid:event:account:move_organization",
+      "name" : "移动组织"
+    }, {
+      "code" : "brainid:event:account:create_organization_member",
+      "name" : "添加组织用户"
+    }, {
+      "code" : "brainid:event:account:create_user",
+      "name" : "创建用户"
+    }, {
+      "code" : "brainid:event:account:update_user",
+      "name" : "更新用户"
+    }, {
+      "code" : "brainid:event:account:delete_user",
+      "name" : "删除用户"
+    }, {
+      "code" : "brainid:event:account:merge_user",
+      "name" : "合并用户"
+    }, {
+      "code" : "brainid:event:account:enabled_user",
+      "name" : "启用用户"
+    }, {
+      "code" : "brainid:event:account:disabled_user",
+      "name" : "禁用用户"
+    }, {
+      "code" : "brainid:event:account:user_resign",
+      "name" : "用户离职"
+    }, {
+      "code" : "brainid:event:account:update_phone",
+      "name" : "修改手机号"
+    }, {
+      "code" : "brainid:event:account:update_password",
+      "name" : "修改密码"
+    }, {
+      "code" : "brainid:event:account:unlock_user",
+      "name" : "解锁用户"
+    } ]
+  }, {
+    "code" : "brainid:event:resource:user_group",
+    "name" : "用户组管理",
+    "types" : [ {
+      "code" : "brainid:event:account:create_user_group",
+      "name" : "创建静态用户组"
+    }, {
+      "code" : "brainid:event:account:update_user_group",
+      "name" : "更新静态用户组"
+    }, {
+      "code" : "brainid:event:account:delete_user_group",
+      "name" : "删除静态用户组"
+    }, {
+      "code" : "brainid:event:account:add_user_group_member",
+      "name" : "添加静态用户组成员"
+    }, {
+      "code" : "brainid:event:account:remove_user_group_member",
+      "name" : "移除静态用户组成员"
+    }, {
+      "code" : "brainid:event:account:create_user_dynamic_group",
+      "name" : "创建动态用户组"
+    }, {
+      "code" : "brainid:event:account:update_user_dynamic_group",
+      "name" : "更新动态用户组"
+    }, {
+      "code" : "brainid:event:account:delete_user_dynamic_group",
+      "name" : "删除动态用户组"
+    }, {
+      "code" : "brainid:event:account:update_user_dynamic_group:filter_rule",
+      "name" : "编辑动态用户组筛选规则"
+    } ]
+  }, {
+    "code" : "brainid:event:resource:identity_source",
+    "name" : "身份源管理",
+    "types" : [ {
+      "code" : "brainid:event:account:create_identity_resource",
+      "name" : "创建身份源"
+    }, {
+      "code" : "brainid:event:account:update_identity_resource",
+      "name" : "更新身份源"
+    }, {
+      "code" : "brainid:event:account:delete_identity_resource",
+      "name" : "删除身份源"
+    }, {
+      "code" : "brainid:event:account:enable_identity_resource",
+      "name" : "启用身份源"
+    }, {
+      "code" : "brainid:event:account:disable_identity_resource",
+      "name" : "禁用身份源"
+    }, {
+      "code" : "brainid:event:account:identity_resource_sync",
+      "name" : "身份源同步"
+    } ]
+  }, {
+    "code" : "brainid:event:resource:idp",
+    "name" : "身份提供商",
+    "types" : [ {
+      "code" : "brainid:event:idp_add",
+      "name" : "添加身份提供商"
+    }, {
+      "code" : "brainid:event:idp_update",
+      "name" : "更新身份提供商"
+    }, {
+      "code" : "brainid:event:idp_delete",
+      "name" : "删除身份提供商"
+    }, {
+      "code" : "brainid:event:idp_enabled",
+      "name" : "启用身份提供商"
+    }, {
+      "code" : "brainid:event:idp_disabled",
+      "name" : "禁用身份提供商"
+    } ]
+  }, {
+    "code" : "brainid:event:resource:application",
+    "name" : "应用管理",
+    "types" : [ {
+      "code" : "brainid:event:app:create",
+      "name" : "添加应用"
+    }, {
+      "code" : "brainid:event:app:enabled",
+      "name" : "启用应用"
+    }, {
+      "code" : "brainid:event:app:disabled",
+      "name" : "禁用应用"
+    }, {
+      "code" : "brainid:event:app:update",
+      "name" : "更新应用"
+    }, {
+      "code" : "brainid:event:app:save:config",
+      "name" : "保存应用配置"
+    }, {
+      "code" : "brainid:event:app:delete",
+      "name" : "删除应用"
+    }, {
+      "code" : "brainid:event:app:access_policy",
+      "name" : "添加应用访问授权"
+    }, {
+      "code" : "brainid:event:app:enable_access_policy",
+      "name" : "启用应用访问授权"
+    }, {
+      "code" : "brainid:event:app:disable_access_policy",
+      "name" : "禁用应用访问授权"
+    }, {
+      "code" : "brainid:event:app:cancel_access_policy",
+      "name" : "撤销应用访问授权"
+    }, {
+      "code" : "brainid:event:app:add_app_account",
+      "name" : "添加应用账号"
+    }, {
+      "code" : "brainid:event:app:update_default_app_account",
+      "name" : "更新默认应用账号"
+    }, {
+      "code" : "brainid:event:app:delete_app_account",
+      "name" : "删除应用账号"
+    }, {
+      "code" : "brainid:event:app:save_sso_config",
+      "name" : "保存 SSO 配置"
+    }, {
+      "code" : "brainid:event:app:save_app_permission_resource",
+      "name" : "保存应用权限资源"
+    }, {
+      "code" : "brainid:event:app:update_app_permission_resource",
+      "name" : "更新应用权限资源"
+    }, {
+      "code" : "brainid:event:app:delete_app_permission_resource",
+      "name" : "删除应用权限资源"
+    }, {
+      "code" : "brainid:event:app:enable_app_permission_resource",
+      "name" : "启用应用权限资源"
+    }, {
+      "code" : "brainid:event:app:disable_app_permission_resource",
+      "name" : "禁用应用权限资源"
+    }, {
+      "code" : "brainid:event:app:delete_user_idp_bind",
+      "name" : "移除用户身份提供商绑定"
+    }, {
+      "code" : "brainid:event:app:save_app_permission_role",
+      "name" : "添加应用角色"
+    }, {
+      "code" : "brainid:event:app:update_app_permission_role",
+      "name" : "更新应用角色"
+    }, {
+      "code" : "brainid:event:app:delete_app_permission_role",
+      "name" : "删除应用角色"
+    } ]
+  }, {
+    "code" : "brainid:event:resource:security",
+    "name" : "通用安全",
+    "types" : [ {
+      "code" : "brainid:event:setting:save_security_basic",
+      "name" : "保存基础安全设置"
+    }, {
+      "code" : "brainid:event:setting:save_security_policy",
+      "name" : "保存安全防御策略"
+    } ]
+  }, {
+    "code" : "brainid:event:resource:password_policy",
+    "name" : "密码策略",
+    "types" : [ {
+      "code" : "brainid:event:setting:save_password_policy",
+      "name" : "保存密码策略"
+    }, {
+      "code" : "brainid:event:setting:update_password_policy",
+      "name" : "更新密码策略"
+    }, {
+      "code" : "brainid:event:setting:delete_password_policy",
+      "name" : "删除密码策略"
+    }, {
+      "code" : "brainid:event:setting:enable_password_policy",
+      "name" : "启用密码策略"
+    }, {
+      "code" : "brainid:event:setting:disable_password_policy",
+      "name" : "禁用密码策略"
+    }, {
+      "code" : "brainid:event:setting:sort_password_policy",
+      "name" : "更新密码策略优先级"
+    } ]
+  }, {
+    "code" : "brainid:event:resource:administrator",
+    "name" : "系统管理员",
+    "types" : [ {
+      "code" : "brainid:event:setting:add_administrator",
+      "name" : "添加管理员"
+    }, {
+      "code" : "brainid:event:setting:update_administrator",
+      "name" : "更新管理员"
+    }, {
+      "code" : "brainid:event:setting:delete_administrator",
+      "name" : "删除管理员"
+    }, {
+      "code" : "brainid:event:setting:enable_administrator",
+      "name" : "启用管理员"
+    }, {
+      "code" : "brainid:event:setting:disable_administrator",
+      "name" : "禁用管理员"
+    }, {
+      "code" : "brainid:event:setting:reset_administrator_password",
+      "name" : "重置管理员密码"
+    }, {
+      "code" : "brainid:event:setting:add_administrator_role",
+      "name" : "添加角色"
+    }, {
+      "code" : "brainid:event:setting:update_administrator_role",
+      "name" : "更新角色"
+    }, {
+      "code" : "brainid:event:setting:delete_administrator_role",
+      "name" : "删除角色"
+    }, {
+      "code" : "brainid:event:setting:enable_administrator_role",
+      "name" : "启用角色"
+    }, {
+      "code" : "brainid:event:setting:disable_administrator_role",
+      "name" : "禁用角色"
+    } ]
+  }, {
+    "code" : "brainid:event:resource:message",
+    "name" : "消息设置",
+    "types" : [ {
+      "code" : "brainid:event:setting:save_mail_template",
+      "name" : "保存邮件模板"
+    }, {
+      "code" : "brainid:event:setting:save_mail_service",
+      "name" : "保存邮件服务"
+    }, {
+      "code" : "brainid:event:setting:off_mail_service",
+      "name" : "停用邮件服务"
+    }, {
+      "code" : "brainid:event:setting:save_sms_verify_service",
+      "name" : "保存短信服务"
+    }, {
+      "code" : "brainid:event:setting:off_sms_verify_service",
+      "name" : "停用短信服务"
+    } ]
+  }, {
+    "code" : "brainid:event:resource:geo_location",
+    "name" : "IP 地理位置库",
+    "types" : [ {
+      "code" : "brainid:event:setting:save_geoip_service",
+      "name" : "保存 IP 地理位置服务"
+    }, {
+      "code" : "brainid:event:setting:off_geoip_service",
+      "name" : "停用 IP 地理位置服务"
+    } ]
+  }, {
+    "code" : "brainid:event:resource:storage",
+    "name" : "存储配置",
+    "types" : [ {
+      "code" : "brainid:event:setting:save_storage_service",
+      "name" : "保存存储服务"
+    }, {
+      "code" : "brainid:event:setting:off_storage_service",
+      "name" : "停用存储服务"
+    } ]
+  }, {
+    "code" : "brainid:event:resource:session",
+    "name" : "会话管理",
+    "types" : [ {
+      "code" : "brainid:event:monitor:down_line_session",
+      "name" : "强制下线会话"
+    } ]
+  }, {
+    "code" : "brainid:event:resource:app_group",
+    "name" : "应用分组管理",
+    "types" : [ {
+      "code" : "brainid:event:app_group:create",
+      "name" : "添加应用分组"
+    }, {
+      "code" : "brainid:event:app_group:update",
+      "name" : "更新应用分组"
+    }, {
+      "code" : "brainid:event:app_group:delete",
+      "name" : "删除应用分组"
+    }, {
+      "code" : "brainid:event:remove_app_group_association",
+      "name" : "移除应用分组关联"
+    } ]
+  } ],
+  "status" : "200",
+  "success" : true
+}
