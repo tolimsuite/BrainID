@@ -87,7 +87,9 @@ These instructions apply to the entire repository.
   Rust-native auth HTTP contract smoke test (`apps/brainid-auth/tests/http_contract.rs`) against
   local PostgreSQL and Redis. On a fresh PostgreSQL instance, run `bash scripts/bootstrap-db.sh`
   before starting the applications. `cargo build --workspace` builds
-  every crate and application.
+  every crate and application. All four services also apply pending migrations automatically on
+  startup through `brainid_core::migrations`; the bootstrap script is only an optional
+  pre-provisioning path.
 - Web verification: from `web/`, run `bun install --frozen-lockfile`, `bun run typecheck`,
   `bun run test`, and `bun run build:api-client` — none are part of `bash scripts/verify-all.sh`.
   `bun run version:check` rejects version drift. `cargo run --locked -p openapi-client-check`
@@ -280,11 +282,13 @@ These instructions apply to the entire repository.
   `deploy/scripts/run-rust.sh`; override `BRAINID_SERVER_[AUTH|MGT|UC|OPENAPI]PUBLICBASEURL`
   in the environment when the external URL differs. When a proxy terminates TLS, always set the
   four URLs to the https addresses: the derived `http://` URLs break OIDC redirect validation.
-- The Rust applications do not run Liquibase migrations at startup. On a fresh PostgreSQL
-  database run `bash scripts/bootstrap-db.sh` before first start to apply the changelogs in
-  `migrations/` (using the `liquibase` CLI when present, otherwise the `liquibase/liquibase`
-  Docker image); it reads `BRAINID_DATASOURCE_*` and is idempotent. The script only manages the
-  schema; it does not seed rows.
+- All four Rust services apply pending migrations automatically at startup through
+  `brainid_core::migrations`, using the same Liquibase XML files and `brainid_changelog_table`
+  history, so existing deployments upgrade in place without a manual migration step. The
+  optional `bash scripts/bootstrap-db.sh` can pre-apply the same changelogs from a checkout
+  (using the `liquibase` CLI when present, otherwise the `liquibase/liquibase` Docker image); it
+  reads `BRAINID_DATASOURCE_*` and is idempotent. The script only manages the schema; it does
+  not seed rows.
 - `brainid-mgt` runs the Rust system initializers in `apps/brainid-mgt/src/initializer.rs`
   before serving. They create, when missing, `security.aes_secret` (a random 32-byte base64 key),
   the root organization, the `geoip.config` default, the `parsonbyte` administrator with root

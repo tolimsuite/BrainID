@@ -95,20 +95,16 @@ PostgreSQL 使用 `migrations/` 中由 Liquibase 管理的表结构保存账号�
 环境要求：Docker 与 Compose v2，以及可访问的 PostgreSQL 17、Redis 7、RabbitMQ 3.13 和
 Elasticsearch 9.5。镜像发布支持 `linux/amd64` 与 `linux/arm64`。
 
-### 1. 应用数据库迁移
+### 1. 数据库表结构
 
-新的 PostgreSQL 数据库需要先创建 BrainID 表结构。设置连接信息并在仓库根目录执行 Liquibase
-changelog：
+四个 BrainID 服务启动时都会通过内置的 Rust 迁移器自动应用尚未执行的 PostgreSQL 迁移，
+不需要手动运行 Liquibase。迁移器读取 `migrations/` 中相同的 Liquibase changelog，并沿用
+已有的 `brainid_changelog_table` 历史记录，所以现有部署会原地升级，新数据库也会自动创建
+完整表结构。
 
-```bash
-export BRAINID_DATASOURCE_URL=jdbc:postgresql://localhost:5432/brainid
-export BRAINID_DATASOURCE_USERNAME=brainid
-export BRAINID_DATASOURCE_PASSWORD=brainid
-bash scripts/bootstrap-db.sh
-```
-
-脚本只执行 `migrations/` 中的 Liquibase changelog（优先使用 `liquibase` 命令行，否则使用
-`liquibase/liquibase` Docker 镜像），可重复执行。
+可选的 `scripts/bootstrap-db.sh` 仍然可以在仓库根目录提前应用同样的 changelog（优先使用
+`liquibase` 命令行，否则使用 `liquibase/liquibase` Docker 镜像），可重复执行，CI 在全新的
+数据库上仍会使用它。
 
 首次启动时，`brainid-mgt` 会自动初始化基线数据：根组织、三个默认应用分组、默认 GeoIP
 设置、`security.aes_secret` 与 `parsonbyte` 管理员。初始密码随机生成并写入容器内的

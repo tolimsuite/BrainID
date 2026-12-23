@@ -102,21 +102,16 @@ SPA (`@brainid/auth`), the user center (`@brainid/uc`), and the administration c
 Requirements: Docker with Compose v2, and reachable PostgreSQL 17, Redis 7, RabbitMQ 3.13, and
 Elasticsearch 9.5. The image is published for `linux/amd64` and `linux/arm64`.
 
-### 1. Apply database migrations
+### 1. Database schema
 
-A new PostgreSQL database needs the BrainID schema before the applications start. Set the
-connection settings and apply the Liquibase changelogs from the repository root:
+Every BrainID service automatically applies pending PostgreSQL migrations at startup through the
+built-in Rust migrator; no manual Liquibase step is required. It reads the same Liquibase
+changelogs from `migrations/` and uses the existing `brainid_changelog_table` history, so existing
+deployments upgrade in place and fresh databases get the complete schema.
 
-```bash
-export BRAINID_DATASOURCE_URL=jdbc:postgresql://localhost:5432/brainid
-export BRAINID_DATASOURCE_USERNAME=brainid
-export BRAINID_DATASOURCE_PASSWORD=brainid
-bash scripts/bootstrap-db.sh
-```
-
-The script runs the Liquibase changelogs in `migrations/` (using the `liquibase` CLI, or the
-`liquibase/liquibase` Docker image when the CLI is absent). It only manages the schema and is
-safe to run again.
+The optional `scripts/bootstrap-db.sh` script can pre-apply the same changelogs from a checkout
+(using the `liquibase` CLI, or the `liquibase/liquibase` Docker image when the CLI is absent). It
+is safe to run again and is still used by CI on fresh databases.
 
 On first start, `brainid-mgt` initializes the baseline data: the root organization, the three
 default app groups, the default GeoIP setting, `security.aes_secret`, and the `parsonbyte`

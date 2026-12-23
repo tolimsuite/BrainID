@@ -49,6 +49,10 @@ async fn build_state() -> AppState {
             // legacy writes createTime with JPA auditing's LocalDateTime.now() in the host zone.
             .options([("timezone", "Asia/Shanghai")]),
     );
+    if let Err(error) = brainid_core::migrations::migrate(&pool).await {
+        tracing::error!(error = %error, "database migration failed");
+        std::process::exit(1);
+    }
     let client = redis::Client::open(config::redis_url()).expect("valid redis url");
     let redis = redis::aio::ConnectionManager::new(client)
         .await
