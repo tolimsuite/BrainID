@@ -82,7 +82,7 @@ OIDC 重定向完成。PostgreSQL 使用由 `migrations/` 下 Liquibase 变更�
 | `web/` | Bun workspaces：`apps/auth`、`apps/uc`、`apps/mgt`、共享包与 Playwright E2E 套件 |
 | `deploy/` | Compose 文件、nginx 模板、supervisord 与运行脚本 |
 | `migrations/` | PostgreSQL 的 Liquibase XML changelog |
-| `rust/` | Rust workspace 说明、部署指南与验证指南 |
+| `docs/` | 项目说明、部署指南与验证指南 |
 | `api-docs/` | 已提交的 OpenAPI 契约（`openapi/v3_0/apis_api_<version>.json`） |
 
 ## 快速开始
@@ -115,11 +115,11 @@ compose 文件旁的 `deploy/.env`，并通过 `--env-file deploy/.env` 传入�
 全新的 PostgreSQL 数据库在应用启动前需要先创建 BrainID 表结构与基础数据。Rust 应用本身不执行数据库
 迁移：设置好 `BRAINID_DATASOURCE_*`（需要 `psql`，无 `psql` 时回退到 Docker 化 `postgres:17-alpine` 客户端；
 创建管理员或 AES 密钥时需要 Node.js 24.7+）以及 `BRAINID_BOOTSTRAP_ADMIN_PASSWORD`
-（基线管理员 `parsonbyte` 的密码）后执行 `bash rust/scripts/bootstrap-db.sh`。脚本通过 Liquibase
-（`liquibase` 命令行或 Docker 镜像）应用 `migrations/` 下的 changelog，通过 `rust/db/seed.sql`
+（基线管理员 `parsonbyte` 的密码）后执行 `bash scripts/bootstrap-db.sh`。脚本通过 Liquibase
+（`liquibase` 命令行或 Docker 镜像）应用 `migrations/` 下的 changelog，通过 `migrations/seed.sql`
 写入基础数据；脚本是幂等的，不会覆盖已有管理员。
 新数据库会生成随机的 `security.aes_secret`（可用 `BRAINID_BOOTSTRAP_AES_SECRET` 覆盖），已有密钥
-不会被覆盖。完整步骤见 [rust/DB_BOOTSTRAP.md](rust/DB_BOOTSTRAP.md)。
+不会被覆盖。完整步骤见 [docs/DB_BOOTSTRAP.md](docs/DB_BOOTSTRAP.md)。
 
 启用 TLS 时，把 `fullchain.pem` 与 `privkey.pem` 放入 `deploy/certs/`，将四个域名解析到
 宿主机，设置 `BRAINID_HTTP_ONLY=false`，把 `BRAINID_HTTPS_PUBLIC_PORT` 设为外部可访问的 TLS
@@ -163,7 +163,7 @@ OIDC 客户端仍使用 OIDC back-channel logout。邮件 / 短信投递与会�
 
 基线管理员账号是 `parsonbyte`，由数据库引导脚本使用 `BRAINID_BOOTSTRAP_ADMIN_PASSWORD`（或回退的
 `BRAINID_E2E_ADMIN_PASSWORD`）创建。已有数据库保留当前管理员；Rust 应用没有首启随机密码生成器。
-详见 [rust/DB_BOOTSTRAP.md](rust/DB_BOOTSTRAP.md)。
+详见 [docs/DB_BOOTSTRAP.md](docs/DB_BOOTSTRAP.md)。
 
 ### 从源码运行
 
@@ -213,7 +213,7 @@ export BRAINID_SERVER_MGTPUBLICBASEURL=http://localhost:1898
 export BRAINID_SERVER_OPENAPIPUBLICBASEURL=http://localhost:1988
 ```
 
-设置 `BRAINID_BOOTSTRAP_ADMIN_PASSWORD` 并执行 `bash rust/scripts/bootstrap-db.sh` 准备好数据库（见 [rust/DB_BOOTSTRAP.md](rust/DB_BOOTSTRAP.md)），然后每个应用单独占用一个终端：
+设置 `BRAINID_BOOTSTRAP_ADMIN_PASSWORD` 并执行 `bash scripts/bootstrap-db.sh` 准备好数据库（见 [docs/DB_BOOTSTRAP.md](docs/DB_BOOTSTRAP.md)），然后每个应用单独占用一个终端：
 
 ```bash
 PORT=1990 cargo run -p brainid-auth
@@ -235,7 +235,7 @@ bun run --filter @brainid/mgt dev      # http://localhost:4300
 
 Rust 应用直接读取环境变量，所有服务配置统一使用 `BRAINID_` 前缀（例如 `BRAINID_DATASOURCE_URL`、
 `BRAINID_REDIS_*` 与 `BRAINID_RABBITMQ_*`）。Compose 文件映射以下运行时变量；
-标记为仅引导的变量只由 `rust/scripts/bootstrap-db.sh` 使用。
+标记为仅引导的变量只由 `scripts/bootstrap-db.sh` 使用。
 
 <details>
 <summary>环境变量</summary>
@@ -291,12 +291,12 @@ cargo fmt --all --check
 cargo clippy --workspace --all-targets -- -D warnings
 cargo test --workspace
 cargo build --workspace
-bash rust/scripts/verify-all.sh   # 格式、clippy 与 workspace 测试
+bash scripts/verify-all.sh   # 格式、clippy 与 workspace 测试
 ```
 
-`rust/scripts/verify-all.sh` 执行格式、lint 与 workspace 测试检查，并启动 auth 二进制，对本机
+`scripts/verify-all.sh` 执行格式、lint 与 workspace 测试检查，并启动 auth 二进制，对本机
 PostgreSQL/Redis 运行 Rust 原生 HTTP 契约冒烟测试（`apps/brainid-auth/tests/http_contract.rs`）。
-脚本化的 HTTP 与 Playwright 端到端检查记录在 [rust/README.md](rust/README.md) 中。
+脚本化的 HTTP 与 Playwright 端到端检查记录在 [docs/README.md](docs/README.md) 中。
 
 前端检查在 `web/` 下运行（Umi、Vitest 和 Playwright 仍由 Node.js 执行）：
 

@@ -15,7 +15,7 @@ These instructions apply to the entire repository.
   the Rust workspace is the only backend implementation.
 - The web frontends live in the `web/` Bun workspace (`apps/auth`, `apps/uc`, `apps/mgt`,
   shared packages, and the Playwright E2E suite).
-- Record structural decisions in the repository (for example `rust/DECISIONS.md`) and keep these
+- Record structural decisions in the repository (for example `docs/DECISIONS.md`) and keep these
   instructions and the rules aligned.
 - Keep build, test, and local development commands documented in the repository root so agents
   and contributors can run them without guessing.
@@ -79,19 +79,19 @@ These instructions apply to the entire repository.
   `[workspace.package].version` mirrors it, and the Dockerfile, the CI workflows, and the OpenAPI
   document name derive from it. Do not hardcode the version elsewhere. After changing it, update
   the Cargo workspace version and run `bun run version:sync` from `web/`.
-- Full Rust verification: `bash rust/scripts/verify-all.sh` — runs `cargo fmt --all --check`,
+- Full Rust verification: `bash scripts/verify-all.sh` — runs `cargo fmt --all --check`,
   `cargo clippy --workspace --all-targets -- -D warnings`, and `cargo test --workspace`, then the
   Rust-native auth HTTP contract smoke test (`apps/brainid-auth/tests/http_contract.rs`) against
-  local PostgreSQL and Redis. On a fresh PostgreSQL instance, run `bash rust/scripts/bootstrap-db.sh`
-  before starting the applications (see `rust/DB_BOOTSTRAP.md`). `cargo build --workspace` builds
+  local PostgreSQL and Redis. On a fresh PostgreSQL instance, run `bash scripts/bootstrap-db.sh`
+  before starting the applications (see `docs/DB_BOOTSTRAP.md`). `cargo build --workspace` builds
   every crate and application.
 - Web verification: from `web/`, run `bun install --frozen-lockfile`, `bun run typecheck`,
-  `bun run test`, and `bun run build:api-client` — none are part of `bash rust/scripts/verify-all.sh`.
+  `bun run test`, and `bun run build:api-client` — none are part of `bash scripts/verify-all.sh`.
   `bun run version:check` rejects version drift, and `bun run openapi:generate` must leave the
   generated `@brainid/api-client` unchanged.
 - Integration verification: `.github/workflows/ci.yml` has `rust`, `web`, `security`, and `e2e` jobs.
   `rust` runs `cargo fmt --all --check`, `cargo clippy --workspace --all-targets -- -D warnings`,
-  `cargo test --workspace`, then `bash rust/scripts/bootstrap-db.sh` against PostgreSQL, then
+  `cargo test --workspace`, then `bash scripts/bootstrap-db.sh` against PostgreSQL, then
   `BRAINID_HTTP_SMOKE=1 cargo test -p brainid-auth --test http_contract`.
   `web` runs the `bun run openapi:generate` drift
   check (Java 25 is installed only for the openapi-generator-cli tool), `bun run version:check`,
@@ -120,7 +120,7 @@ These instructions apply to the entire repository.
 - Regenerate the typed web client from `web/` with `bun run openapi:generate`; the
   generated `src/` tree and entry file are committed and CI rejects drift.
 - Check static route coverage in the Rust applications with
-  `python3 rust/scripts/route-coverage.py` (it reads the committed OpenAPI document).
+  `python3 scripts/route-coverage.py` (it reads the committed OpenAPI document).
 - There is no backend code-generation or contract-validation build step in the Rust workspace.
 
 ## Internationalization
@@ -152,7 +152,7 @@ These instructions apply to the entire repository.
   Playwright. Keep the hoisted `node_modules` layout configured by `bunfig.toml`; Umi's
   `npmClient` option does not accept `bun`, so leave `npmClient: 'npm'` in its config.
 - Web verification: run `bun install --frozen-lockfile`, `bun run typecheck`, `bun run test`,
-  and `bun run build:api-client` — none are part of `bash rust/scripts/verify-all.sh`.
+  and `bun run build:api-client` — none are part of `bash scripts/verify-all.sh`.
 - E2E smoke: `bun run test:e2e` (workspace `@brainid/e2e`). It expects the auth service on
   `http://localhost:1990`, the UC on `http://localhost:1989`, and the console on
   `http://localhost:1898`; sign-in runs through the auth service's login page. Override with
@@ -279,14 +279,14 @@ These instructions apply to the entire repository.
   in the environment when the external URL differs. When a proxy terminates TLS, always set the
   four URLs to the https addresses: the derived `http://` URLs break OIDC redirect validation.
 - The Rust applications do not run database migrations or create the baseline administrator
-  themselves. Bootstrap a fresh PostgreSQL database with `bash rust/scripts/bootstrap-db.sh`
-  before first start (see `rust/DB_BOOTSTRAP.md`); it uses `psql` (or a Dockerized PostgreSQL
+  themselves. Bootstrap a fresh PostgreSQL database with `bash scripts/bootstrap-db.sh`
+  before first start (see `docs/DB_BOOTSTRAP.md`); it uses `psql` (or a Dockerized PostgreSQL
   client when `psql` is absent) and needs Node.js 24.7+ when it creates the administrator or the
   AES secret. It reads the `BRAINID_DATASOURCE_*` variables and `BRAINID_BOOTSTRAP_ADMIN_PASSWORD`
   (fallback `BRAINID_E2E_ADMIN_PASSWORD`) when it seeds the `parsonbyte` administrator. The
   script runs the Liquibase changelogs in `migrations/` (using the `liquibase` CLI when present,
   otherwise the `liquibase/liquibase` Docker image), then seeds baseline data from
-  `rust/db/seed.sql`; it is idempotent and never overwrites an existing administrator. New schema
+  `migrations/seed.sql`; it is idempotent and never overwrites an existing administrator. New schema
   changes go into `migrations/db/*.xml` and are included from the master changelog. On a fresh
   database it generates a random `security.aes_secret` (optional override:
   `BRAINID_BOOTSTRAP_AES_SECRET`); an existing secret is preserved. There is no `initial.password`

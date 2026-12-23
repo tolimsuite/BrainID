@@ -131,13 +131,13 @@ subject plus invalid token, ID-token and logout-token claim/signature validation
   runtime (DB + ES).
 - Saved redirects are populated by the protocol unauthorized boundary and consumed by the
   OIDC callback (Java `SavedRedirect` JSON round-trips; unit tests cover GET/POST resume).
-  `rust/scripts/e2e-saved-redirect.mjs` drives Java and Rust through anonymous GET and POST
+  `scripts/e2e-saved-redirect.mjs` drives Java and Rust through anonymous GET and POST
   protocol requests, the saved-redirect JSON in Redis, OIDC login, GET redirect resume and the
   POST auto-submit form resume; last result `match: true`, 13 compared steps and 13/13 checks on
-  both sides. See `rust/SAVED_REDIRECT_E2E.md`.
+  both sides. See `docs/SAVED_REDIRECT_E2E.md`.
 - Password verification (`src/password.rs`) now matches Spring Security's delegating encoder for
   legacy `{bcrypt}` and `{pbkdf2}` hashes through the shared `brainid_support::security::password`
   facade; Argon2id remains the encoder for new passwords.
 - Scheduled maintenance: the four core user task beans exist only in brainid-auth and run
   there; UC starts no scheduler. The communal MaxMind update task is a documented gap (no
-  MaxMind provider in Rust); see `rust/SCHEDULED_TASKS.md`.
+  MaxMind provider in Rust); see `docs/SCHEDULED_TASKS.md`.

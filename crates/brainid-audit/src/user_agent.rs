@@ -3,7 +3,7 @@
 //!
 //! The rule data is the same browscap release bundled with browscap-java
 //! (browscap-6001008), projected to the six fields the audit entity stores.
-//! `rust/scripts/gen-browscap-data.py` regenerates the resource.
+//! `scripts/gen-browscap-data.py` regenerates the resource.
 
 use std::io::Read;
 use std::sync::OnceLock;

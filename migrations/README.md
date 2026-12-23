@@ -8,7 +8,7 @@ The PostgreSQL schema is managed by Liquibase XML changelogs in this directory.
 Run the bootstrap (it executes `liquibase update`, then seeds baseline data):
 
 ```bash
-bash rust/scripts/bootstrap-db.sh
+bash scripts/bootstrap-db.sh
 ```
 
 To invoke Liquibase directly, use `--search-path=migrations` and `--changelog-file=db/brainid-changelog-master.xml`,
@@ -18,4 +18,4 @@ The `db/...` logical paths and those table names match the history written by th
 
 To change the schema, add a new `<version>-changelog.xml`, include it at the end of
 `db/brainid-changelog-master.xml`, and never edit a changeset that may already have run.
-See [`rust/DB_BOOTSTRAP.md`](../rust/DB_BOOTSTRAP.md) for the full bootstrap contract.
+See [`docs/DB_BOOTSTRAP.md`](../docs/DB_BOOTSTRAP.md) for the full bootstrap contract.
