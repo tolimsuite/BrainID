@@ -1,0 +1,28 @@
+# Rust BrainID deployment image (seamless replacement for the Java deployment).
+#
+# Build with: bash rust/scripts/build-rust-deploy.sh
+# The script runs cargo build --release (host) and the brainid-web builds, stages the
+# artifacts under rust/deploy/artifacts/, then runs: docker build -f Dockerfile.rust .
+#
+# It starts from the existing Java runtime image (nginx + supervisord + dirs/user setup) and
+# replaces /app/apps (Java boot jars) with /app/bin (Rust binaries) plus /app/frontends (SPA dist).
+# nginx templates serve the SPA statically and proxy API/protocol paths to the Rust apps.
+
+ARG BRAINID_JAVA_IMAGE=ccr.ccs.tencentyun.com/tolim/brainid:local
+FROM ${BRAINID_JAVA_IMAGE}
+
+WORKDIR /app
+USER root
+RUN rm -rf /app/apps /app/libs /app/lib-store /app/frontends /app/bin \
+ && mkdir -p /app/bin /app/frontends/auth /app/frontends/uc /app/frontends/mgt
+COPY rust/deploy/artifacts/bin/ /app/bin/
+COPY rust/deploy/artifacts/frontends/ /app/frontends/
+COPY rust/deploy/supervisord.conf /etc/supervisor/supervisord.conf
+COPY --chmod=755 rust/deploy/scripts/ /usr/local/bin/
+COPY rust/deploy/nginx/ /etc/nginx/templates/
+RUN chown -R brainid:brainid /app /etc/supervisor/supervisord.conf /etc/nginx/templates
+EXPOSE 8080 8443
+HEALTHCHECK --interval=15s --timeout=5s --start-period=180s --retries=5 \
+  CMD ["/usr/local/bin/healthcheck.sh"]
+USER brainid
+CMD ["/usr/bin/supervisord", "-c", "/etc/supervisor/supervisord.conf", "-n"]

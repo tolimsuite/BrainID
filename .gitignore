@@ -51,3 +51,6 @@ brainid-web/e2e/playwright-report/
 docs/
 **/src/.umi/
 **/src/.umi-production/
+
+target-linux
+rust/deploy/artifacts
