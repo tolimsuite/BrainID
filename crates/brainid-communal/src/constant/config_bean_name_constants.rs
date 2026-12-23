@@ -1,0 +1,12 @@
+pub const TASK_EXECUTOR: &str = "taskExecutor";
+pub const DEFAULT_SECURITY_FILTER_CHAIN: &str = "defaultSecurityFilterChain";
+pub const IDP_SECURITY_FILTER_CHAIN: &str = "idpSecurityFilterChain";
+pub const OIDC_PROTOCOL_SECURITY_FILTER_CHAIN: &str = "oidcProtocolSecurityFilterChain";
+pub const FORM_PROTOCOL_SECURITY_FILTER_CHAIN: &str = "formProtocolSecurityFilterChain";
+pub const JWT_PROTOCOL_SECURITY_FILTER_CHAIN: &str = "jwtProtocolSecurityFilterChain";
+pub const CAS_PROTOCOL_SECURITY_FILTER_CHAIN: &str = "casProtocolSecurityFilterChain";
+pub const SAML_PROTOCOL_SECURITY_FILTER_CHAIN: &str = "samlProtocolSecurityFilterChain";
+pub const DEFAULT_PASSWORD_POLICY_MANAGER: &str = "defaultPasswordPolicyManager";
+pub const GEO_LOCATION: &str = "geoLocation";
+pub const SMS_PROVIDER_SEND: &str = "smsProviderSend";
+pub const MAIL_PROVIDER_SEND: &str = "mailProviderSend";

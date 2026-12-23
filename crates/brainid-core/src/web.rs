@@ -1,0 +1,579 @@
+use std::sync::OnceLock;
+
+use axum::body::Body;
+use axum::extract::Request;
+use axum::http::{HeaderMap, HeaderName, HeaderValue, header};
+use axum::middleware::Next;
+use axum::response::Response;
+use brainid_support::i18n::{Locale, with_locale};
+use brainid_support::trace;
+
+pub const REQUEST_ID_HEADER: &str = "request-id";
+pub const CSRF_COOKIE_NAME: &str = "__Host-Csrf-Cookie-9gw1t3s3";
+pub const VISIT_ID_COOKIE_NAME: &str = "Visit-Id-o8x5anc1";
+pub const LOCALE_COOKIE_NAME: &str = "Locale-x122avmn";
+pub const SESSION_COOKIE_NAME: &str = "__Secure-Session-Cookie-44wiygwj";
+pub const API_PREFIX: &str = "/apis/brainid.tolim.cn/v1";
+
+pub const CSP: &str = "default-src 'self' data:; frame-src 'self' login.dingtalk.com passport.feishu.cn data:; frame-ancestors 'self' data:; script-src 'self' 'unsafe-inline' 'unsafe-eval' https://storage.googleapis.com sf3-cn.feishucdn.com;style-src 'self' https://fonts.googleapis.com https://cdn.jsdelivr.net 'unsafe-inline'; img-src 'self' https://img.alicdn.com https://static-legacy.dingtalk.com  https://joeschmoe.io https://api.multiavatar.com blob: data:; font-src 'self' https://fonts.gstatic.com data:; worker-src 'self' https://storage.googleapis.com blob:;";
+pub const PERMISSIONS_POLICY: &str = "camera=(), fullscreen=(self), geolocation=(), gyroscope=(), magnetometer=(), microphone=(), midi=(), payment=(), sync-xhr=()";
+pub const VARY_API: &str = "Origin, Access-Control-Request-Method, Access-Control-Request-Headers";
+pub const VARY_OPENID: &str =
+    "origin,access-control-request-method,access-control-request-headers,accept-encoding";
+
+#[derive(Debug, Clone)]
+pub struct WebOptions {
+    pub cookie_secure: bool,
+    pub cookie_domain: Option<String>,
+    pub cookie_slot: String,
+    pub cookie_same_site: String,
+    pub openapi_profile: bool,
+}
+
+impl Default for WebOptions {
+    fn default() -> Self {
+        Self {
+            cookie_secure: true,
+            cookie_domain: None,
+            cookie_slot: "auth".to_string(),
+            cookie_same_site: "none".to_string(),
+            openapi_profile: false,
+        }
+    }
+}
+
+impl WebOptions {
+    pub fn for_app(default_slot: &str) -> Self {
+        let secure = std::env::var("SERVER_SERVLET_SESSION_COOKIE_SECURE")
+            .map(|value| !value.eq_ignore_ascii_case("false"))
+            .unwrap_or(true);
+        let domain = std::env::var("BRAINID_SESSION_COOKIE_DOMAIN")
+            .ok()
+            .filter(|value| !value.is_empty());
+        let same_site = std::env::var("SERVER_SERVLET_SESSION_COOKIE_SAME_SITE")
+            .unwrap_or_else(|_| "none".to_string());
+        let cookie_slot = std::env::var("BRAINID_SESSION_COOKIE_SLOT")
+            .unwrap_or_else(|_| default_slot.to_string());
+        Self {
+            cookie_secure: secure,
+            cookie_domain: domain,
+            cookie_slot,
+            cookie_same_site: same_site,
+            openapi_profile: default_slot == "openapi",
+        }
+    }
+
+    pub fn from_env() -> Self {
+        Self::for_app("auth")
+    }
+}
+
+static WEB_OPTIONS: OnceLock<WebOptions> = OnceLock::new();
+
+pub fn init(options: WebOptions) {
+    let _ = WEB_OPTIONS.set(options);
+}
+
+pub fn options() -> &'static WebOptions {
+    WEB_OPTIONS.get_or_init(WebOptions::default)
+}
+
+pub fn cookie_value(cookie_header: &str, name: &str) -> Option<String> {
+    for part in cookie_header.split(';') {
+        let part = part.trim();
+        let Some((key, value)) = part.split_once('=') else {
+            continue;
+        };
+        if key.trim() == name {
+            return Some(value.trim().to_string());
+        }
+    }
+    None
+}
+
+pub fn is_api_path(path: &str) -> bool {
+    path == API_PREFIX
+        || path
+            .strip_prefix(API_PREFIX)
+            .is_some_and(|rest| rest.starts_with('/'))
+}
+
+pub fn session_cookie_value(session_id: &str) -> String {
+    use base64::Engine;
+    let raw = format!("{}={session_id}", options().cookie_slot);
+    let encoded = base64::engine::general_purpose::URL_SAFE_NO_PAD.encode(raw.as_bytes());
+    format!("v1.{encoded}")
+}
+
+fn decode_session_cookie_slots(value: &str) -> Option<Vec<(String, String)>> {
+    use base64::Engine;
+    let rest = value.strip_prefix("v1.")?;
+    let decoded = base64::engine::general_purpose::URL_SAFE_NO_PAD
+        .decode(rest)
+        .ok()?;
+    let text = String::from_utf8(decoded).ok()?;
+    let mut slots: Vec<(String, String)> = Vec::new();
+    for entry in text.split('&') {
+        let (slot, session_id) = entry.split_once('=')?;
+        if slot.is_empty() || session_id.is_empty() {
+            return None;
+        }
+        match slots.iter_mut().find(|(name, _)| name == slot) {
+            Some(existing) => existing.1 = session_id.to_string(),
+            None => slots.push((slot.to_string(), session_id.to_string())),
+        }
+    }
+    Some(slots)
+}
+
+fn encode_session_cookie_slots(slots: &[(String, String)]) -> String {
+    use base64::Engine;
+    let raw = slots
+        .iter()
+        .map(|(slot, session_id)| format!("{slot}={session_id}"))
+        .collect::<Vec<_>>()
+        .join("&");
+    format!(
+        "v1.{}",
+        base64::engine::general_purpose::URL_SAFE_NO_PAD.encode(raw.as_bytes())
+    )
+}
+
+pub fn parse_session_cookie(value: &str) -> Option<String> {
+    use base64::Engine;
+    let rest = value.strip_prefix("v1.")?;
+    let decoded = base64::engine::general_purpose::URL_SAFE_NO_PAD
+        .decode(rest)
+        .ok()?;
+    let text = String::from_utf8(decoded).ok()?;
+    for entry in text.split('&') {
+        if let Some((slot, session_id)) = entry.split_once('=')
+            && slot == options().cookie_slot
+            && !session_id.is_empty()
+        {
+            return Some(session_id.to_string());
+        }
+    }
+    None
+}
+
+pub fn append_cookie(headers: &mut HeaderMap, value: String) {
+    if let Ok(header_value) = HeaderValue::from_str(&value) {
+        headers.append(header::SET_COOKIE, header_value);
+    }
+}
+
+pub fn csrf_cookie_value() -> String {
+    format!(
+        "{CSRF_COOKIE_NAME}={}; Path=/; Secure; SameSite=Lax",
+        uuid::Uuid::new_v4()
+    )
+}
+
+pub fn visit_id_cookie_value() -> String {
+    let expiration = std::time::SystemTime::now() + std::time::Duration::from_secs(180 * 24 * 3600);
+    format!(
+        "{VISIT_ID_COOKIE_NAME}={}; Path=/; Max-Age=15552000; Expires={}; Secure; HttpOnly; SameSite=Lax",
+        uuid::Uuid::new_v4(),
+        httpdate::fmt_http_date(expiration)
+    )
+}
+
+pub fn session_cookie_header(cookie_header: &str, session_id: &str) -> String {
+    let options = options();
+    let mut slots = match cookie_value(cookie_header, SESSION_COOKIE_NAME) {
+        Some(value) if value.starts_with("v1.") => {
+            decode_session_cookie_slots(&value).unwrap_or_default()
+        }
+        Some(value) if !value.is_empty() => vec![(options.cookie_slot.clone(), value)],
+        _ => Vec::new(),
+    };
+    if session_id.is_empty() {
+        slots.retain(|(slot, _)| slot != &options.cookie_slot);
+    } else if let Some(existing) = slots
+        .iter_mut()
+        .find(|(slot, _)| slot == &options.cookie_slot)
+    {
+        existing.1 = session_id.to_string();
+    } else {
+        slots.push((options.cookie_slot.clone(), session_id.to_string()));
+    }
+    let cookie_value = if slots.is_empty() {
+        String::new()
+    } else {
+        encode_session_cookie_slots(&slots)
+    };
+    let mut value = format!("{SESSION_COOKIE_NAME}={cookie_value}; Path=/");
+    if slots.is_empty() {
+        value.push_str("; Max-Age=0; Expires=Thu, 01 Jan 1970 00:00:00 GMT");
+    }
+    if let Some(domain) = &options.cookie_domain {
+        value.push_str(&format!("; Domain={domain}"));
+    }
+    if options.cookie_secure {
+        value.push_str("; Secure");
+    }
+    value.push_str(&format!(
+        "; HttpOnly; SameSite={}",
+        options.cookie_same_site
+    ));
+    value
+}
+
+#[derive(Clone, Debug)]
+pub struct SessionCookie(pub String);
+
+fn is_actuator(path: &str) -> bool {
+    path.starts_with("/actuator")
+}
+
+fn add_security_headers(
+    headers: &mut HeaderMap,
+    path: &str,
+    unauthorized: bool,
+    body_size: usize,
+    vary_override: Option<&str>,
+) {
+    if is_actuator(path) {
+        return;
+    }
+    let mut static_headers: Vec<(&str, &str)> = vec![
+        (
+            "cache-control",
+            "no-cache, no-store, max-age=0, must-revalidate",
+        ),
+        ("pragma", "no-cache"),
+        ("expires", "0"),
+        ("x-content-type-options", "nosniff"),
+        ("x-xss-protection", "1; mode=block"),
+        ("x-frame-options", "DENY"),
+        ("content-security-policy", CSP),
+        ("referrer-policy", "strict-origin-when-cross-origin"),
+        ("permissions-policy", PERMISSIONS_POLICY),
+    ];
+    if unauthorized {
+        static_headers.retain(|(name, _)| {
+            *name != "cache-control" && *name != "pragma" && *name != "expires"
+        });
+        static_headers.push(("cache-control", "no-cache"));
+    }
+    for (name, value) in static_headers {
+        headers.insert(
+            HeaderName::from_static(name),
+            HeaderValue::from_static(value),
+        );
+    }
+    // Java's compression filter measures the pretty-printed JSON body against 1024 bytes.
+    let vary = vary_override.unwrap_or(if body_size >= 1024 {
+        VARY_OPENID
+    } else {
+        VARY_API
+    });
+    if let Ok(value) = HeaderValue::from_str(vary) {
+        headers.insert(header::VARY, value);
+    }
+}
+
+fn add_openapi_headers(headers: &mut HeaderMap, path: &str, unauthorized: bool) {
+    if is_actuator(path) {
+        return;
+    }
+    let mut static_headers: Vec<(&str, &str)> = vec![
+        (
+            "cache-control",
+            "no-cache, no-store, max-age=0, must-revalidate",
+        ),
+        ("pragma", "no-cache"),
+        ("expires", "0"),
+        ("x-content-type-options", "nosniff"),
+        ("x-frame-options", "DENY"),
+        ("x-xss-protection", "0"),
+    ];
+    if unauthorized {
+        static_headers.retain(|(name, _)| {
+            *name != "cache-control" && *name != "pragma" && *name != "expires"
+        });
+        static_headers.push(("cache-control", "no-cache"));
+    }
+    for (name, value) in static_headers {
+        headers.insert(
+            HeaderName::from_static(name),
+            HeaderValue::from_static(value),
+        );
+    }
+}
+
+pub async fn context_middleware(request: Request, next: Next) -> Response {
+    let path = request.uri().path().to_string();
+    let trace_id = request
+        .headers()
+        .get(REQUEST_ID_HEADER)
+        .and_then(|value| value.to_str().ok())
+        .map(str::trim)
+        .filter(|value| !value.is_empty())
+        .map(str::to_string)
+        .unwrap_or_else(trace::generate);
+    let cookie_header = request
+        .headers()
+        .get(header::COOKIE)
+        .and_then(|value| value.to_str().ok())
+        .unwrap_or_default()
+        .to_string();
+    let accept_language = request
+        .headers()
+        .get(header::ACCEPT_LANGUAGE)
+        .and_then(|value| value.to_str().ok())
+        .map(str::to_string);
+    let locale = Locale::resolve(
+        cookie_value(&cookie_header, LOCALE_COOKIE_NAME).as_deref(),
+        accept_language.as_deref(),
+    );
+    let has_visit_id = cookie_value(&cookie_header, VISIT_ID_COOKIE_NAME).is_some();
+    let has_csrf =
+        cookie_value(&cookie_header, CSRF_COOKIE_NAME).is_some_and(|value| !value.is_empty());
+    let csrf = csrf_cookie_value();
+    let visit = visit_id_cookie_value();
+
+    let response = trace::scope(trace_id.clone(), with_locale(locale, next.run(request))).await;
+    let (parts, body) = response.into_parts();
+    let body_bytes = axum::body::to_bytes(body, usize::MAX)
+        .await
+        .unwrap_or_default();
+    let body_size = java_response_size(&body_bytes);
+    let mut response = Response::from_parts(parts, Body::from(body_bytes));
+
+    let unauthorized = response.status() == axum::http::StatusCode::UNAUTHORIZED;
+    let csrf_rejection = response
+        .extensions()
+        .get::<crate::csrf::CsrfRejection>()
+        .copied();
+    let session_cookie = response.extensions().get::<SessionCookie>().cloned();
+    let headers = response.headers_mut();
+    if let Ok(value) = HeaderValue::from_str(&trace_id) {
+        headers.insert(HeaderName::from_static(REQUEST_ID_HEADER), value);
+    }
+    let openapi_profile = options().openapi_profile;
+    if openapi_profile {
+        add_openapi_headers(headers, &path, unauthorized);
+    } else {
+        add_security_headers(
+            headers,
+            &path,
+            unauthorized,
+            body_size,
+            csrf_rejection.map(|value| value.vary),
+        );
+    }
+    if !is_actuator(&path) && !openapi_profile && !has_csrf {
+        append_cookie(headers, csrf);
+    }
+    let should_visit = should_issue_visit_id(&path);
+    if csrf_rejection.is_none() && !unauthorized && should_visit && !has_visit_id {
+        append_cookie(headers, visit);
+    }
+    if let Some(SessionCookie(session_id)) = session_cookie {
+        append_cookie(headers, session_cookie_header(&cookie_header, &session_id));
+    }
+    response
+}
+
+fn should_issue_visit_id(path: &str) -> bool {
+    let protocol_endpoint = path
+        .strip_prefix(API_PREFIX)
+        .is_some_and(|rest| rest.starts_with("/authorize/"));
+    !protocol_endpoint && (path.starts_with("/apis/") || is_actuator(path))
+}
+
+fn java_response_size(bytes: &[u8]) -> usize {
+    match serde_json::from_slice::<serde_json::Value>(bytes) {
+        Ok(value) => java_pretty_json_len(&value, 0),
+        Err(_) => bytes.len(),
+    }
+}
+
+fn json_string_len(value: &str) -> usize {
+    serde_json::to_string(value)
+        .map(|serialized| serialized.len())
+        .unwrap_or(2)
+}
+
+// Jackson's indent-output pretty printer: `\n`, two-space indentation, `"key" : value`,
+// and `[ a, b ]` / `{ }` / `[ ]` for arrays and empty containers.
+fn java_pretty_json_len(value: &serde_json::Value, depth: usize) -> usize {
+    match value {
+        serde_json::Value::Object(map) => {
+            if map.is_empty() {
+                return 3;
+            }
+            let mut len = 2;
+            let count = map.len();
+            for (index, (key, value)) in map.iter().enumerate() {
+                len += (depth + 1) * 2 + json_string_len(key) + 3;
+                len += java_pretty_json_len(value, depth + 1);
+                len += if index + 1 == count { 1 } else { 2 };
+            }
+            len + depth * 2 + 1
+        }
+        serde_json::Value::Array(items) => {
+            if items.is_empty() {
+                return 3;
+            }
+            let mut len = 2;
+            for (index, item) in items.iter().enumerate() {
+                len += java_pretty_json_len(item, depth);
+                if index + 1 != items.len() {
+                    len += 2;
+                }
+            }
+            len + 2
+        }
+        serde_json::Value::String(value) => json_string_len(value),
+        serde_json::Value::Bool(true) => 4,
+        serde_json::Value::Bool(false) => 5,
+        serde_json::Value::Null => 4,
+        serde_json::Value::Number(number) => number.to_string().len(),
+    }
+}
+
+pub fn json_response<T: serde::Serialize>(value: &T) -> Response {
+    let body = serde_json::to_vec(value).unwrap_or_else(|_| b"{}".to_vec());
+    let mut response = Response::new(axum::body::Body::from(body));
+    response.headers_mut().insert(
+        header::CONTENT_TYPE,
+        HeaderValue::from_static("application/json"),
+    );
+    response
+}
+pub fn unauthorized_response() -> Response {
+    unauthorized_response_with_message("Unauthorized")
+}
+
+pub fn unauthorized_response_with_message(message: &str) -> Response {
+    let body = serde_json::json!({
+        "message": message,
+        "requestId": trace::current(),
+        "result": serde_json::Value::Null,
+        "status": "401",
+        "success": false,
+    });
+    let mut response = json_response(&body);
+    *response.status_mut() = axum::http::StatusCode::UNAUTHORIZED;
+    response.headers_mut().insert(
+        header::CONTENT_TYPE,
+        HeaderValue::from_static("application/json;charset=UTF-8"),
+    );
+    response
+        .extensions_mut()
+        .insert(SessionCookie(uuid::Uuid::new_v4().to_string()));
+    response
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn java_pretty_json_len_matches_jackson_layout() {
+        let value = serde_json::json!({"a": 1, "list": [ {"b": "中文"}, true ]});
+        let expected = "{\n  \"a\" : 1,\n  \"list\" : [ {\n    \"b\" : \"中文\"\n  }, true ]\n}";
+        assert_eq!(java_pretty_json_len(&value, 0), expected.len());
+        assert_eq!(java_response_size(expected.as_bytes()), expected.len());
+    }
+
+    #[test]
+    fn java_pretty_json_len_handles_empty_containers() {
+        let value = serde_json::json!({"a": {}, "b": []});
+        let expected = "{\n  \"a\" : { },\n  \"b\" : [ ]\n}";
+        assert_eq!(java_pretty_json_len(&value, 0), expected.len());
+    }
+
+    #[test]
+    fn java_response_size_falls_back_to_raw_bytes() {
+        assert_eq!(java_response_size(b"not-json"), 8);
+    }
+
+    #[test]
+    fn session_cookie_header_replaces_own_slot_and_keeps_other_applications() {
+        let slot = options().cookie_slot.clone();
+        let existing = encode_session_cookie_slots(&[
+            ("uc".to_string(), "uc-session".to_string()),
+            (slot.clone(), "old-session".to_string()),
+        ]);
+        let header = format!("other=1; {SESSION_COOKIE_NAME}={existing}");
+        let cookie = session_cookie_header(&header, "new-session");
+        let value = cookie
+            .split(';')
+            .next()
+            .and_then(|pair| pair.split_once('='))
+            .map(|(_, value)| value)
+            .unwrap();
+        assert_eq!(
+            decode_session_cookie_slots(value).unwrap(),
+            vec![
+                ("uc".to_string(), "uc-session".to_string()),
+                (slot, "new-session".to_string()),
+            ]
+        );
+        assert!(!cookie.contains("Max-Age=0"));
+    }
+
+    #[test]
+    fn session_cookie_header_appends_slot_for_a_new_application() {
+        let slot = options().cookie_slot.clone();
+        let existing = encode_session_cookie_slots(&[("uc".to_string(), "uc-session".to_string())]);
+        let header = format!("{SESSION_COOKIE_NAME}={existing}");
+        let cookie = session_cookie_header(&header, "sso-session");
+        let value = cookie.split(';').next().unwrap().split_once('=').unwrap().1;
+        assert_eq!(
+            decode_session_cookie_slots(value).unwrap(),
+            vec![
+                ("uc".to_string(), "uc-session".to_string()),
+                (slot, "sso-session".to_string()),
+            ]
+        );
+    }
+
+    #[test]
+    fn session_cookie_header_with_empty_session_id_removes_only_own_slot() {
+        let slot = options().cookie_slot.clone();
+        let existing = encode_session_cookie_slots(&[
+            (slot.clone(), "auth-session".to_string()),
+            ("uc".to_string(), "uc-session".to_string()),
+        ]);
+        let header = format!("{SESSION_COOKIE_NAME}={existing}");
+        let cookie = session_cookie_header(&header, "");
+        assert!(cookie.starts_with(&format!("{SESSION_COOKIE_NAME}=v1.")));
+        assert!(!cookie.contains("Max-Age=0"));
+        let value = cookie.split(';').next().unwrap().split_once('=').unwrap().1;
+        assert_eq!(
+            decode_session_cookie_slots(value).unwrap(),
+            vec![("uc".to_string(), "uc-session".to_string())]
+        );
+        assert_eq!(parse_session_cookie(value), None);
+    }
+
+    #[test]
+    fn session_cookie_header_clears_the_cookie_when_no_slots_remain() {
+        let existing = session_cookie_value("only-session");
+        let header = format!("{SESSION_COOKIE_NAME}={existing}");
+        let cookie = session_cookie_header(&header, "");
+        assert!(cookie.starts_with(&format!("{SESSION_COOKIE_NAME}=; Path=/; Max-Age=0")));
+        assert!(cookie.contains("HttpOnly"));
+    }
+
+    #[test]
+    fn visit_id_is_issued_only_for_servlet_handled_api_paths() {
+        assert!(should_issue_visit_id(
+            "/apis/brainid.tolim.cn/v1/account/change_info"
+        ));
+        assert!(should_issue_visit_id("/actuator/health"));
+        assert!(!should_issue_visit_id(
+            "/apis/brainid.tolim.cn/v1/authorize/jwt/app/sso"
+        ));
+        assert!(!should_issue_visit_id(
+            "/apis/brainid.tolim.cn/v1/authorize/cas/app/login"
+        ));
+        assert!(!should_issue_visit_id("/oauth2/authorization/uc"));
+        assert!(!should_issue_visit_id("/login"));
+    }
+}

@@ -1,0 +1,23 @@
+[package]
+name = "brainid-rabbitmq"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[lints]
+workspace = true
+
+[dependencies]
+brainid-support = { workspace = true }
+futures = { workspace = true }
+serde = { workspace = true }
+serde_json = { workspace = true }
+thiserror = { workspace = true }
+tracing = { workspace = true }
+lapin = { workspace = true }
+tokio = { workspace = true }
+urlencoding = { workspace = true }
+
+[dev-dependencies]
+tracing-subscriber = { workspace = true }

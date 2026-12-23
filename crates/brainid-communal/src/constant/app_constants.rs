@@ -1,0 +1,11 @@
+pub const APP_PATH: &str = "/apis/brainid.tolim.cn/v1/app";
+pub const APP_CACHE_NAME_PREFIX: &str = "app:";
+pub const APP_GROUP_CACHE_NAME_PREFIX: &str = "app_group:";
+pub const APP_CACHE_NAME: &str = "app:basic";
+pub const APP_ACCOUNT_CACHE_NAME: &str = "app:account";
+pub const OIDC_CONFIG_CACHE_NAME: &str = "app:oidc";
+pub const APP_CERT_CACHE_NAME: &str = "app:cert";
+pub const FORM_CONFIG_CACHE_NAME: &str = "app:form";
+pub const JWT_CONFIG_CACHE_NAME: &str = "app:jwt";
+pub const CAS_CONFIG_CACHE_NAME: &str = "app:cas";
+pub const SAML_CONFIG_CACHE_NAME: &str = "app:saml";
