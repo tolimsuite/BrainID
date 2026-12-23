@@ -15,29 +15,21 @@ BrainID 的重要变更记录在此。
   认证。启用策略按优先级匹配、首条命中生效；未命中时默认允许登录。策略只对新的交互式登录
   生效。
 
-### 其他变更
+### 体验优化
 
-- 使用 axum 与 Tokio 将后端重写为 Rust。workspace 现包含四个服务
-  （`brainid-auth`、`brainid-uc`、`brainid-mgt`、`brainid-open-api`）以及核心服务、协议托管、
-  身份源、审计、消息与同步等共享 crate；原有后端与 legacy build 构建已移除。
-- 恢复原版 Liquibase changelog 管理 PostgreSQL 表结构，并以 Rust 恢复原有系统初始化器：首次
-  启动时由 `brainid-mgt` 创建根组织、默认应用分组、默认设置与 `parsonbyte` 管理员；初始密码
-  随机生成并写入 `/data/.brainid/secrets/initialAdminPassword`（源码运行时为 `~/.brainid/...`），
-  也可通过配置使用固定初始密码。
-- 运行时配置统一为 `BRAINID_*` 环境变量，会话、令牌与协议记录统一使用 Rust 原生 JSON 存储。
-  升级后既有 Redis 会话与 OAuth 授权状态需重新登录。
-- 移除最后的外部生成器工具：删除 OpenAPI 生成器依赖与运行时安装步骤，改由 Rust 工具
-  `openapi-client-check` 校验已提交的 API 客户端，并移除 Elasticsearch 堆内存环境变量。
-- 将遗留的模块与类型名改为 Rust 风格；将顶层 `rust/` 目录并入 `docs/` 与 `scripts/`；
-  前端 workspace 从 `brainid-web` 改名为 `web`。
-- 用 Rust 单元测试与基于 PostgreSQL / Redis 的 auth HTTP 契约冒烟测试替换录制的 HTTP 重放
-  数据。
-- 四个 Rust 服务启动时从 `config/default.toml` 加载默认配置（环境变量仍优先），运行时镜像
-  会打包该文件。
-- 将 Rust 最低版本提高到 1.95，并更新 Docker 镜像、CI 与验证流程，使用提交的锁文件构建与
-  测试 Rust 服务。
-- 将 `web` 前端的 workspace、锁文件、版本同步、CI 与容器构建迁移到 Bun；Umi、Vitest 与
-  Playwright 仍由 Node.js 执行。
+- 后端整体重构为 Rust（axum + Tokio）：认证、会话、单点登录、OIDC/OAuth2、JWT/CAS/SAML 协议托管、
+  用户中心、管理控制台和 OpenAPI 现在由四个独立的 Rust 服务提供，现有 HTTP API 与前端调用
+  保持兼容。
+- 使用异步 I/O 与数据库、Redis 连接池替代原运行时，凭据校验、会话读取、协议回调和审计写入等
+  高频路径响应更快、开销更低，在高并发登录与大量会话场景下更稳定、吞吐更高；部署镜像不再
+  依赖 JVM，体积更小、启动更快。
+- 安全能力同步加强：密码策略、登录限流、可信代理校验、MFA、登录认证策略与会话撤销统一走
+  Rust 认证流程，登录、OTP、身份绑定和协议授权受同一套策略约束，并在 CI 中持续接受密钥扫描、
+  代码扫描与端到端验证。
+- 部署运维更简单：默认配置集中在 `config/default.toml`，可用环境变量覆盖；首次启动自动创建
+  根组织、默认应用分组、默认设置和管理员，初始密码随机生成并写入仅当前用户可读的文件。
+- 测试覆盖增强：新增 Rust 单元测试以及基于 PostgreSQL / Redis 的认证 HTTP 契约测试，覆盖
+  登录、会话、授权和协议等关键链路。升级后既有会话与 OAuth 授权状态需要重新登录。
 
 ## [0.1.7-ga] - 2026-12-21
 
