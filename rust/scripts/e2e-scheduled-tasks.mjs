@@ -73,13 +73,13 @@ const LOCK_TYPES = [
   'cn.tolim.brainid.core.security.password.task.impl.PasswordExpireLockTask',
   'cn.tolim.brainid.core.security.password.task.impl.PasswordExpireWarnTask',
 ];
-function javaLockKey(type, method) {
+function lockKey(type, method) {
   const suffix = crypto.createHash('sha256').update(type + '#' + method + '[]').digest('hex');
   return 'brainid:lock:keys' + suffix;
 }
 
 function cleanupLocks() {
-  for (const type of LOCK_TYPES) redis('DEL', javaLockKey(type, 'execute'));
+  for (const type of LOCK_TYPES) redis('DEL', lockKey(type, 'execute'));
 }
 
 function readMessage(key) {
@@ -131,7 +131,7 @@ async function main() {
   validDays = settingNumber('password.policy.password_valid_days', 120);
   warnDays = settingNumber('password.policy.password_valid_warn_before_days', 7);
   seed();
-  const unlockKey = javaLockKey(LOCK_TYPES[0], 'execute');
+  const unlockKey = lockKey(LOCK_TYPES[0], 'execute');
   redis('SET', unlockKey, 'gap3-e2e-foreign-holder', 'PX', '300000');
   console.log('started isolated schema fixtures (status_ widened to varchar(64)); holding the UserUnlockTask lock');
   const env = { ...process.env };

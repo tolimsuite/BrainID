@@ -1,24 +1,23 @@
 #!/usr/bin/env node
 // End-to-end verification for the auth login-chain audit listeners and concurrent session
-// maximum enforcement. It runs the scenarios against a Java auth server and/or a Rust auth
-// server, reads the brainid_audit SQL row and the Elasticsearch document by request id, and
-// compares the normalized Java and Rust outcomes.
+// maximum enforcement. It runs the scenarios against a Rust auth server, reads the
+// brainid_audit SQL row and the Elasticsearch document by request id, and reports the
+// normalized outcomes.
 //
 // Usage:
-//   node rust/scripts/e2e-auth-residual.mjs <java-auth-url> <rust-auth-url>
-//   BRAINID_E2E_SESSION_MAXIMUM=1 node rust/scripts/e2e-auth-residual.mjs <java-url> <rust-url>
+//   node rust/scripts/e2e-auth-residual.mjs <auth-url>
+//   BRAINID_E2E_SESSION_MAXIMUM=1 node rust/scripts/e2e-auth-residual.mjs <auth-url>
 //
 // The optional session-maximum pass temporarily inserts/updates the single
 // security.basic.session_maximum setting row and restores it afterwards. Do not run that pass
 // while other agents depend on concurrent auth logins of the same users.
 //
-// Prerequisites: local PostgreSQL/Redis/Elasticsearch middleware (default container names),
-// Java auth bootJar, Rust target/debug/brainid-auth. Uses a unique temporary brainid_user row
+// Prerequisites: local PostgreSQL/Redis/Elasticsearch middleware (default container names) and
+// a running Rust brainid-auth. Uses a unique temporary brainid_user row
 // cloned from the administrator password hash and removes it afterwards.
 
 import { execFileSync } from 'node:child_process';
 import crypto from 'node:crypto';
-import { isDeepStrictEqual } from 'node:util';
 
 const API = '/apis/brainid.tolim.cn/v1';
 const CSRF_COOKIE = '__Host-Csrf-Cookie-9gw1t3s3';
@@ -33,8 +32,8 @@ const SESSION_MAXIMUM = process.env.BRAINID_E2E_SESSION_MAXIMUM;
 
 function usage() {
   return [
-    'Usage: node rust/scripts/e2e-auth-residual.mjs <java-auth-url> <rust-auth-url>',
-    '       BRAINID_E2E_SESSION_MAXIMUM=1 node rust/scripts/e2e-auth-residual.mjs <java-auth-url> <rust-auth-url>',
+    'Usage: node rust/scripts/e2e-auth-residual.mjs <auth-url>',
+    '       BRAINID_E2E_SESSION_MAXIMUM=1 node rust/scripts/e2e-auth-residual.mjs <auth-url>',
   ].join('\n');
 }
 
@@ -412,55 +411,32 @@ async function removeUser(userId, username) {
 
 async function main() {
   const args = process.argv.slice(2);
-  if (args.length < 1) {
+  if (args.length === 0 || args.includes('--help') || args.includes('-h')) {
+    console.log(usage());
+    process.exit(args.length === 0 ? 2 : 0);
+  }
+  if (args.length !== 1) {
     console.log(usage());
     process.exit(2);
   }
-  const targets = args.length >= 2 ? [['java', args[0]], ['rust', args[1]]] : [['server', args[0]]];
+  const baseUrl = args[0];
   const stamp = Date.now().toString(36) + crypto.randomBytes(2).toString('hex');
   const username = `gap2auth_${stamp}`;
   const userId = crypto.randomUUID();
   createUser(userId, username);
   let settingBackup = null;
-  let failed = false;
   const results = {};
   try {
-    for (const [label, baseUrl] of targets) {
-      redisDel(`brainid:auth:login_failure:${userId}`);
-      results[label] = { audits: await runAuditChecks(label, baseUrl, username, PASSWORD, stamp) };
-    }
-    if (targets.length >= 2) {
-      for (const scenario of ['login', 'logout', 'failure']) {
-        const javaShape = results.java.audits[scenario].sql;
-        const rustShape = results.rust.audits[scenario].sql;
-        results[`${scenario}SqlMatch`] = isDeepStrictEqual(javaShape, rustShape);
-        if (!results[`${scenario}SqlMatch`]) {
-          console.error('SQL audit mismatch for', scenario, JSON.stringify({ java: javaShape, rust: rustShape }, null, 2));
-          failed = true;
-        }
-      }
-    }
+    redisDel(`brainid:auth:login_failure:${userId}`);
+    results.server = { audits: await runAuditChecks('server', baseUrl, username, PASSWORD, stamp) };
     if (SESSION_MAXIMUM !== undefined && SESSION_MAXIMUM !== '') {
       const maximum = Number.parseInt(SESSION_MAXIMUM, 10);
       assert(Number.isInteger(maximum) && maximum > 0, 'BRAINID_E2E_SESSION_MAXIMUM must be a positive integer');
       settingBackup = setSessionMaximum(String(maximum));
-      for (const [label, baseUrl] of targets) {
-        redisDel(`brainid:auth:login_failure:${userId}`);
-        results[label].concurrency = await runConcurrency(label, baseUrl, username, PASSWORD, stamp, maximum);
-      }
-      if (targets.length >= 2) {
-        results.concurrencyMatch = isDeepStrictEqual(
-          results.java.concurrency,
-          results.rust.concurrency,
-        );
-        if (!results.concurrencyMatch) {
-          console.error('concurrency mismatch', JSON.stringify(results, null, 2));
-          failed = true;
-        }
-      }
+      redisDel(`brainid:auth:login_failure:${userId}`);
+      results.server.concurrency = await runConcurrency('server', baseUrl, username, PASSWORD, stamp, maximum);
     }
-    console.log(JSON.stringify({ ok: !failed, username, results }, null, 2));
-    if (failed) process.exitCode = 1;
+    console.log(JSON.stringify({ ok: true, username, results }, null, 2));
   } finally {
     restoreSessionMaximum(settingBackup);
     await removeUser(userId, username);

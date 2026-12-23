@@ -1,13 +1,10 @@
 #!/usr/bin/env node
-// End-to-end verification of the auth login HTTP chain against a running server.
+// End-to-end verification of the auth login HTTP chain against a running brainid-auth server.
 //
 // Usage:
 //   node rust/scripts/e2e-auth-login.mjs <base-url>
-//   node rust/scripts/e2e-auth-login.mjs <java-base-url> <rust-base-url>
-//
-// With one base URL the script runs the scenarios and prints the normalized outcome.
-// With two base URLs it runs both and compares the normalized outcomes (the Java original
-// against the Rust binary). No cookie values, login secrets or passwords are printed.
+// The script runs the scenarios against one server and prints the normalized outcome.
+// No cookie values, login secrets or passwords are printed.
 //
 // Environment:
 //   BRAINID_E2E_ADMIN_USERNAME  admin username (default: parsonbyte)
@@ -30,10 +27,7 @@ const DEFAULT_PASSWORD = 'Brainid@2026';
 const GUARD_PATTERNS = ['brainid:auth:login_failure:*', 'brainid:rate_limit:login:*'];
 
 function usage() {
-  return [
-    'Usage: node rust/scripts/e2e-auth-login.mjs <base-url>',
-    '       node rust/scripts/e2e-auth-login.mjs <java-base-url> <rust-base-url>',
-  ].join('\n');
+  return 'Usage: node rust/scripts/e2e-auth-login.mjs <base-url>';
 }
 
 /** AES-256-GCM wire format of CryptoFacade: base64(iv[12] || ciphertext || tag[16]). */
@@ -635,31 +629,13 @@ async function withRedisGuard(run) {
   }
 }
 
-function canonical(value) {
-  if (Array.isArray(value)) {
-    return value.map(canonical);
-  }
-  if (value && typeof value === 'object') {
-    const result = {};
-    for (const key of Object.keys(value).sort()) {
-      result[key] = canonical(value[key]);
-    }
-    return result;
-  }
-  return value;
-}
-
-function sameJson(left, right) {
-  return JSON.stringify(canonical(left)) === JSON.stringify(canonical(right));
-}
-
 async function main() {
   const args = process.argv.slice(2).filter((argument) => argument !== '--no-redis-guard');
   if (args.length === 0 || args.includes('--help') || args.includes('-h')) {
     console.log(usage());
     process.exit(args.length === 0 ? 2 : 0);
   }
-  if (args.length > 2) {
+  if (args.length !== 1) {
     console.error(usage());
     process.exit(2);
   }
@@ -667,54 +643,15 @@ async function main() {
     username: process.env.BRAINID_E2E_ADMIN_USERNAME || DEFAULT_USERNAME,
     password: process.env.BRAINID_E2E_ADMIN_PASSWORD || DEFAULT_PASSWORD,
   };
-  const bases = args.map((argument) => argument.replace(/\/+$/, ''));
-  for (const base of bases) {
-    const parsed = new URL(base);
-    if (parsed.protocol !== 'http:' && parsed.protocol !== 'https:') {
-      throw new Error('base URL must be http(s): ' + base);
-    }
+  const base = args[0].replace(/\/+$/, '');
+  const parsed = new URL(base);
+  if (parsed.protocol !== 'http:' && parsed.protocol !== 'https:') {
+    throw new Error('base URL must be http(s): ' + base);
   }
 
-  const outcomes = await withRedisGuard(async () => {
-    const results = [];
-    for (const base of bases) {
-      results.push(await runFlow(base, credentials));
-    }
-    return results;
-  });
-
-  if (outcomes.length === 1) {
-    const outcome = outcomes[0];
-    console.log(JSON.stringify(outcome, null, 2));
-    process.exitCode = outcome.passed ? 0 : 1;
-    return;
-  }
-
-  const [java, rust] = outcomes;
-  const diffs = [];
-  const javaSteps = Object.keys(java.steps);
-  const rustSteps = Object.keys(rust.steps);
-  for (const step of new Set([...javaSteps, ...rustSteps])) {
-    if (!sameJson(java.steps[step], rust.steps[step])) {
-      diffs.push({ step, java: java.steps[step] ?? null, rust: rust.steps[step] ?? null });
-    }
-  }
-  const match = diffs.length === 0 && java.passed && rust.passed;
-  const summary = {
-    match,
-    javaBaseUrl: java.baseUrl,
-    rustBaseUrl: rust.baseUrl,
-    comparedSteps: Object.keys(java.steps).filter((step) => step in rust.steps),
-    observations: { java: java.observations, rust: rust.observations },
-    skipped: { java: java.skipped, rust: rust.skipped },
-    checks: {
-      java: { total: java.checks.total, passed: java.checks.passed, failures: java.checks.failures },
-      rust: { total: rust.checks.total, passed: rust.checks.passed, failures: rust.checks.failures },
-    },
-    diffs,
-  };
-  console.log(JSON.stringify(summary, null, 2));
-  process.exitCode = match ? 0 : 1;
+  const outcome = await withRedisGuard(() => runFlow(base, credentials));
+  console.log(JSON.stringify(outcome, null, 2));
+  process.exitCode = outcome.passed ? 0 : 1;
 }
 
 main().catch((error) => {

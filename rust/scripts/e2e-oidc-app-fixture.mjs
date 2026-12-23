@@ -1,6 +1,6 @@
 // Shared fixture definition for rust/scripts/e2e-oidc-app-seed.mjs and e2e-oidc-app.mjs.
 // The app row/config/cert are temporary: create them with the seed script, remove them
-// with its --cleanup flag after the Java-vs-Rust run.
+// with its --cleanup flag after the e2e run.
 export const FIXTURE = Object.freeze({
   appId: 'fd0f10a0-0000-4000-8000-0000000000a1',
   appCode: 'rt_oidc_e2e_app',

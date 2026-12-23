@@ -1,9 +1,8 @@
 {
   "schema": "rust-anything/app-cases@1",
-  "name": "run-java-app",
+  "name": "brainid-rust-open-api",
   "run": [
-    "/Users/byte/Global/Project/BrainID/rust/scripts/run-java-app.sh",
-    "openapi"
+    "target/debug/brainid-open-api"
   ],
   "normalize": [
     "key-order"

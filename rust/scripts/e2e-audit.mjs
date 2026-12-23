@@ -16,12 +16,12 @@ const EVENT_TYPE = 'brainid:event:save_mfa_configuration';
 
 function usage() {
   return [
-    'Usage: node rust/scripts/e2e-audit.mjs <java-mgt-url> <rust-mgt-url>',
+    'Usage: node rust/scripts/e2e-audit.mjs <mgt-url>',
     '',
-    'Prerequisites: PostgreSQL/Redis/Elasticsearch from the local middleware, the Java mgt',
-    'bootJar and the Rust brainid-mgt binary. The script seeds the shared admin session,',
-    'saves the MFA configuration through each server, then compares the ES audit document,',
-    'the brainid_audit SQL row, and the mgt /audit/list response.',
+    'Prerequisites: PostgreSQL/Redis/Elasticsearch from the local middleware and a running',
+    'Rust brainid-mgt. The script seeds the shared admin session, saves the MFA configuration,',
+    'checks the ES audit document, the brainid_audit SQL row and the mgt /audit/list response,',
+    'then exercises the policy, browser user-agent and failure audit scenarios.',
   ].join('\n');
 }
 
@@ -314,28 +314,14 @@ async function runServer(baseUrl, label) {
   };
 }
 
-function assertEqual(label, left, right) {
-  if (!isDeepStrictEqual(left, right)) {
+function assertEqual(label, actual, expected) {
+  if (!isDeepStrictEqual(actual, expected)) {
     console.error(`MISMATCH ${label}`);
-    console.error('java:', JSON.stringify(left, null, 2));
-    console.error('rust:', JSON.stringify(right, null, 2));
-    throw new Error(`${label} differs between Java and Rust`);
+    console.error('actual:', JSON.stringify(actual, null, 2));
+    console.error('expected:', JSON.stringify(expected, null, 2));
+    throw new Error(`${label} does not match the expected value`);
   }
   return true;
-}
-
-
-function stabilizeTargetIds(source) {
-  const copy = JSON.parse(JSON.stringify(source));
-  if (Array.isArray(copy.targets)) {
-    for (const target of copy.targets) {
-      if (!target.id) {
-        throw new Error('audit target has an empty id');
-      }
-      target.id = '<target-id>';
-    }
-  }
-  return copy;
 }
 
 const CHROME_UA =
@@ -349,20 +335,16 @@ function normalizeFailureSource(source) {
   return copy;
 }
 
-async function runBrowserUserAgentScenario(javaUrl, rustUrl) {
-  const outcomes = {};
-  for (const [label, url] of [['java', javaUrl], ['rust', rustUrl]]) {
-    const mutation = await request(url, 'PUT', MUTATION_PATH, {
-      body: MUTATION_BODY,
-      headers: { 'User-Agent': CHROME_UA },
-    });
-    if (mutation.httpStatus !== 200 || !mutation.body || mutation.body.requestId === undefined) {
-      throw new Error(`${label} browser mutation failed: status=${mutation.httpStatus} body=${mutation.text.slice(0, 400)}`);
-    }
-    const hit = await findAuditDocument(mutation.body.requestId);
-    outcomes[label] = normalizeSource(hit._source);
+async function runBrowserUserAgentScenario(baseUrl) {
+  const mutation = await request(baseUrl, 'PUT', MUTATION_PATH, {
+    body: MUTATION_BODY,
+    headers: { 'User-Agent': CHROME_UA },
+  });
+  if (mutation.httpStatus !== 200 || !mutation.body || mutation.body.requestId === undefined) {
+    throw new Error(`browser mutation failed: status=${mutation.httpStatus} body=${mutation.text.slice(0, 400)}`);
   }
-  assertEqual('browser user-agent audit document', outcomes.java, outcomes.rust);
+  const hit = await findAuditDocument(mutation.body.requestId);
+  const source = normalizeSource(hit._source);
   const expectedAgent = {
     device_type: 'Desktop',
     platform: 'Win10',
@@ -371,11 +353,11 @@ async function runBrowserUserAgentScenario(javaUrl, rustUrl) {
     browser_type: 'Browser',
     browser_major_version: '120',
   };
-  assertEqual('browser user-agent parsed fields', outcomes.java.user_agent, expectedAgent);
-  return 2;
+  assertEqual('browser user-agent parsed fields', source.user_agent, expectedAgent);
+  return 1;
 }
 
-async function runFailureScenarios(javaUrl, rustUrl) {
+async function runFailureScenarios(baseUrl) {
   const stamp = Date.now();
   const missingId = `missing-${stamp}`;
   const scenarios = [
@@ -413,40 +395,39 @@ async function runFailureScenarios(javaUrl, rustUrl) {
   ];
   let checks = 0;
   for (const scenario of scenarios) {
-    const outcomes = {};
-    for (const [label, url] of [['java', javaUrl], ['rust', rustUrl]]) {
-      const response = await request(url, scenario.method, scenario.path, { body: scenario.body });
-      if (!response.requestId) {
-        throw new Error(`${label} ${scenario.name}: no requestId header`);
-      }
-      const hit = await findAuditDocument(response.requestId);
-      const source = normalizeFailureSource(hit._source);
-      if (!source.event || source.event.status !== 'fail') {
-        throw new Error(`${label} ${scenario.name}: audit event is not a failure: ${JSON.stringify(source.event)}`);
-      }
-      if (source.event.type !== scenario.eventType) {
-        throw new Error(`${label} ${scenario.name}: event type ${source.event.type} != ${scenario.eventType}`);
-      }
-      if (source.event.result && typeof source.event.result === 'object') {
-        if (!source.event.result.summary || !source.event.result.httpStatus) {
-          throw new Error(`${label} ${scenario.name}: exception result is missing summary/httpStatus`);
-        }
-      } else {
-        throw new Error(`${label} ${scenario.name}: failure result is not a serialized exception: ${JSON.stringify(source.event.result)}`);
-      }
-      const sqlRow = readSqlRow(response.requestId);
-      if (sqlRow && sqlRow !== null) {
-        compareSqlRow(sqlRow, hit, label);
-      }
-      outcomes[label] = source;
+    const response = await request(baseUrl, scenario.method, scenario.path, { body: scenario.body });
+    if (!response.requestId) {
+      throw new Error(`${scenario.name}: no requestId header`);
     }
-    assertEqual(`failure audit document: ${scenario.name}`, outcomes.java, outcomes.rust);
+    const hit = await findAuditDocument(response.requestId);
+    const source = normalizeFailureSource(hit._source);
+    if (!source.event || source.event.status !== 'fail') {
+      throw new Error(`${scenario.name}: audit event is not a failure: ${JSON.stringify(source.event)}`);
+    }
+    if (source.event.type !== scenario.eventType) {
+      throw new Error(`${scenario.name}: event type ${source.event.type} != ${scenario.eventType}`);
+    }
+    if (source.event.result && typeof source.event.result === 'object') {
+      if (!source.event.result.summary || !source.event.result.httpStatus) {
+        throw new Error(`${scenario.name}: exception result is missing summary/httpStatus`);
+      }
+    } else {
+      throw new Error(`${scenario.name}: failure result is not a serialized exception: ${JSON.stringify(source.event.result)}`);
+    }
+    const sqlRow = readSqlRow(response.requestId);
+    if (sqlRow === undefined) {
+      console.warn(`[${scenario.name}] docker/${PG_CONTAINER} unavailable; SQL row check skipped`);
+    } else if (sqlRow === null) {
+      throw new Error(`${scenario.name} has no brainid_audit row for request ${response.requestId}`);
+    } else {
+      compareSqlRow(sqlRow, hit, scenario.name);
+    }
     checks += 1;
   }
   return checks;
 }
 
-async function runPolicyScenario(javaUrl, rustUrl) {
+async function runPolicyScenario(baseUrl) {
   const name = `rt_audit_e2e_policy_${Date.now()}`;
   const body = {
     name,
@@ -458,109 +439,88 @@ async function runPolicyScenario(javaUrl, rustUrl) {
     requireMfa: false,
   };
   const createPath = `${API}/authn/authentication_policy/create`;
-  const outcomes = {};
-  for (const [label, url] of [['java', javaUrl], ['rust', rustUrl]]) {
-    const created = await request(url, 'POST', createPath, { body });
-    if (created.httpStatus !== 200 || !created.body || created.body.success !== true || typeof created.body.result !== 'string') {
-      throw new Error(`${label} policy creation failed: status=${created.httpStatus} body=${created.text.slice(0, 400)}`);
-    }
-    const id = created.body.result;
-    const hit = await findAuditDocument(created.body.requestId);
-    const source = normalizeSource(hit._source);
-    if (source.event && source.event.result && typeof source.event.result === 'object' && source.event.result.result === id) {
-      source.event.result.result = '<policy-id>';
-    }
-    outcomes[label] = { id, source };
-    if (!source.targets || source.targets.length !== 1 || source.targets[0].id !== id || source.targets[0].name !== name || source.targets[0].type !== 'authentication_policy') {
-      throw new Error(`${label} policy audit targets are wrong: ${JSON.stringify(source.targets)}`);
-    }
+  const created = await request(baseUrl, 'POST', createPath, { body });
+  if (created.httpStatus !== 200 || !created.body || created.body.success !== true || typeof created.body.result !== 'string') {
+    throw new Error(`policy creation failed: status=${created.httpStatus} body=${created.text.slice(0, 400)}`);
   }
-  assertEqual('policy audit document source (targets normalized)', stabilizeTargetIds(outcomes.java.source), stabilizeTargetIds(outcomes.rust.source));
-  let checks = 1;
-  for (const [label, url] of [['java', javaUrl], ['rust', rustUrl]]) {
-    const deleted = await request(url, 'DELETE', `${API}/authn/authentication_policy/delete/${outcomes[label].id}`);
-    if (deleted.httpStatus !== 200 || !deleted.body || deleted.body.success !== true) {
-      throw new Error(`${label} policy cleanup failed: status=${deleted.httpStatus} body=${deleted.text.slice(0, 400)}`);
-    }
-    checks += 1;
+  const id = created.body.result;
+  const hit = await findAuditDocument(created.body.requestId);
+  const source = normalizeSource(hit._source);
+  if (!source.event || source.event.status !== 'success') {
+    throw new Error('policy creation audit event is not a success: ' + JSON.stringify(source.event));
   }
-  return { checks, name, javaId: outcomes.java.id, rustId: outcomes.rust.id, targets: outcomes.java.source.targets };
+  if (!source.targets || source.targets.length !== 1 || source.targets[0].id !== id || source.targets[0].name !== name || source.targets[0].type !== 'authentication_policy') {
+    throw new Error('policy audit targets are wrong: ' + JSON.stringify(source.targets));
+  }
+  const deleted = await request(baseUrl, 'DELETE', `${API}/authn/authentication_policy/delete/${id}`);
+  if (deleted.httpStatus !== 200 || !deleted.body || deleted.body.success !== true) {
+    throw new Error(`policy cleanup failed: status=${deleted.httpStatus} body=${deleted.text.slice(0, 400)}`);
+  }
+  return { checks: 2, name, id, targets: source.targets };
 }
 
 async function main() {
   const args = process.argv.slice(2);
-  if (args.length !== 2) {
+  if (args.length === 0 || args.includes('--help') || args.includes('-h')) {
+    console.log(usage());
+    process.exit(args.length === 0 ? 2 : 0);
+  }
+  if (args.length !== 1) {
     console.error(usage());
     process.exit(2);
   }
-  const [javaUrl, rustUrl] = args;
+  const [baseUrl] = args;
   seedSession();
   console.log('Seeded shared mgt admin session.');
-  console.log('Running Java:', javaUrl);
-  const java = await runServer(javaUrl, 'java');
-  console.log('Running Rust:', rustUrl);
-  const rust = await runServer(rustUrl, 'rust');
+  console.log('Running mgt:', baseUrl);
+  const server = await runServer(baseUrl, 'mgt');
   await es('/brainid-audit-*/_refresh', { method: 'POST' });
   const listPath = `${API}/audit/list?userType=admin&eventType=${encodeURIComponent(EVENT_TYPE)}&pageSize=50`;
-  const javaListResponse = await request(javaUrl, 'GET', listPath);
-  const rustListResponse = await request(rustUrl, 'GET', listPath);
-  java.normalizedList = normalizeListResponse(javaListResponse);
-  rust.normalizedList = normalizeListResponse(rustListResponse);
-  java.listIds = ((javaListResponse.body.result && javaListResponse.body.result.list) || []).map((item) => item.id);
-  rust.listIds = ((rustListResponse.body.result && rustListResponse.body.result.list) || []).map((item) => item.id);
+  const listResponse = await request(baseUrl, 'GET', listPath);
+  server.normalizedList = normalizeListResponse(listResponse);
+  server.listIds = ((listResponse.body && listResponse.body.result && listResponse.body.result.list) || []).map((item) => item.id);
   let checks = 0;
-  const normalizeMutationResponse = (body) => {
-    const copy = JSON.parse(JSON.stringify(body || {}));
-    delete copy.requestId;
-    return stripNulls(copy);
-  };
-  assertEqual('mutation response', normalizeMutationResponse(java.mutation.body), normalizeMutationResponse(rust.mutation.body));
+  if (server.normalizedSource.event?.type !== EVENT_TYPE) {
+    throw new Error('audit document event type is wrong: ' + JSON.stringify(server.normalizedSource.event?.type));
+  }
   checks += 1;
-  assertEqual('audit document identity', { actor: java.normalizedSource.actor?.id, event: java.normalizedSource.event?.type }, { actor: rust.normalizedSource.actor?.id, event: rust.normalizedSource.event?.type });
+  if (server.normalizedSource.event?.status !== 'success') {
+    throw new Error('audit document event is not a success: ' + JSON.stringify(server.normalizedSource.event?.status));
+  }
   checks += 1;
-  assertEqual('audit document source', java.normalizedSource, rust.normalizedSource);
+  if (!server.normalizedList || !server.normalizedList.result) {
+    throw new Error('audit list response has no result: ' + JSON.stringify(server.normalizedList));
+  }
   checks += 1;
-  assertEqual('audit list response', java.normalizedList, rust.normalizedList);
-  checks += 1;
-  if (!java.listIds.includes(java.hit._id) || !rust.listIds.includes(rust.hit._id)) {
+  if (!server.listIds.includes(server.hit._id)) {
     throw new Error('audit list does not contain the newly indexed document');
   }
   checks += 1;
-  const policy = await runPolicyScenario(javaUrl, rustUrl);
+  const policy = await runPolicyScenario(baseUrl);
   checks += policy.checks;
-  const browserChecks = await runBrowserUserAgentScenario(javaUrl, rustUrl);
+  const browserChecks = await runBrowserUserAgentScenario(baseUrl);
   checks += browserChecks;
-  const failureChecks = await runFailureScenarios(javaUrl, rustUrl);
+  const failureChecks = await runFailureScenarios(baseUrl);
   checks += failureChecks;
   const summary = {
-    match: true,
+    passed: true,
     checks,
     policyScenario: policy,
     browserUserAgentChecks: browserChecks,
     failureChecks,
-    java: {
-      requestId: java.requestId,
-      auditId: java.hit._id,
-      event: java.normalizedSource.event,
-      actor: java.normalizedSource.actor,
-      userAgent: java.normalizedSource.user_agent,
-      geoLocation: java.normalizedSource.geo_location,
-      listTotal: java.normalizedList.result?.pagination?.total,
-    },
-    rust: {
-      requestId: rust.requestId,
-      auditId: rust.hit._id,
-      event: rust.normalizedSource.event,
-      actor: rust.normalizedSource.actor,
-      userAgent: rust.normalizedSource.user_agent,
-      geoLocation: rust.normalizedSource.geo_location,
-      listTotal: rust.normalizedList.result?.pagination?.total,
+    mgt: {
+      requestId: server.requestId,
+      auditId: server.hit._id,
+      event: server.normalizedSource.event,
+      actor: server.normalizedSource.actor,
+      userAgent: server.normalizedSource.user_agent,
+      geoLocation: server.normalizedSource.geo_location,
+      listTotal: server.normalizedList.result?.pagination?.total,
     },
   };
   console.log(JSON.stringify(summary, null, 2));
   if (DEBUG) {
-    console.log('java normalized source:', JSON.stringify(java.normalizedSource, null, 2));
-    console.log('rust normalized source:', JSON.stringify(rust.normalizedSource, null, 2));
+    console.log('normalized source:', JSON.stringify(server.normalizedSource, null, 2));
   }
 }
 

@@ -1,8 +1,10 @@
 #!/bin/sh
 set -e
+PG_CONTAINER="${BRAINID_MGT_PG_CONTAINER:-brainid-local-middleware-postgres-1}"
+REDIS_CONTAINER="${BRAINID_MGT_REDIS_CONTAINER:-brainid-local-middleware-redis-1}"
 # Let any asynchronously indexed audit documents settle before removing them.
 sleep 2
-docker exec brainid-local-middleware-postgres-1 psql -v ON_ERROR_STOP=1 -U brainid -d brainid -c "
+docker exec "$PG_CONTAINER" psql -v ON_ERROR_STOP=1 -U brainid -d brainid -c "
 delete from brainid_user_group_member where group_id in (select id_ from brainid_user_group where code_ in ('rt_flow_group', 'rt_flow_members', 'rt_flow_seed_group', 'rt_flow_csrf_allowed')) or group_id = 'fd0f10a0-0000-4000-8000-000000000004';
 delete from brainid_user_group_member where user_id in (select id_ from brainid_user where username_ = 'rt_flow_user');
 delete from brainid_organization_member where user_id in (select id_ from brainid_user where username_ = 'rt_flow_user');
@@ -35,7 +37,7 @@ delete from brainid_identity_source where name_ in ('RT Flow IdP', 'RT Flow Seed
 delete from brainid_audit where event_type in ('brainid:event:account:create_user_group', 'brainid:event:account:delete_user_group', 'brainid:event:account:create_user', 'brainid:event:account:delete_user', 'brainid:event:account:enabled_user', 'brainid:event:account:disabled_user', 'brainid:event:account:add_user_group_member', 'brainid:event:account:remove_user_group_member', 'brainid:event:create_authentication_policy', 'brainid:event:update_authentication_policy', 'brainid:event:delete_authentication_policy', 'brainid:event:enable_authentication_policy', 'brainid:event:disable_authentication_policy', 'brainid:event:account:create_organization', 'brainid:event:account:update_organization', 'brainid:event:account:delete_organization', 'brainid:event:account:move_organization', 'brainid:event:app:create', 'brainid:event:app:enabled', 'brainid:event:app:disabled', 'brainid:event:app:update', 'brainid:event:app:save:config', 'brainid:event:app:delete', 'brainid:event:app:access_policy', 'brainid:event:app:enable_access_policy', 'brainid:event:app:disable_access_policy', 'brainid:event:app:cancel_access_policy', 'brainid:event:app:add_app_account', 'brainid:event:app:update_default_app_account', 'brainid:event:app:delete_app_account', 'brainid:event:account:create_identity_resource', 'brainid:event:account:delete_identity_resource', 'brainid:event:account:enable_identity_resource', 'brainid:event:account:disable_identity_resource', 'brainid:event:account:update_identity_resource', 'brainid:event:account:update_user_group', 'brainid:event:app_group:update', 'brainid:event:app_group:delete', 'brainid:event:setting:save_security_basic', 'brainid:event:setting:save_password_policy', 'brainid:event:setting:save_security_policy');
 " >/dev/null
 if [ "${MGT_DB_RESET_CLEAN_ONLY:-0}" != "1" ]; then
-docker exec -i brainid-local-middleware-postgres-1 psql -v ON_ERROR_STOP=1 -U brainid -d brainid <<'SQL' >/dev/null
+docker exec -i "$PG_CONTAINER" psql -v ON_ERROR_STOP=1 -U brainid -d brainid <<'SQL' >/dev/null
 insert into brainid_app (id_, name_, code_, client_id, client_secret, protocol_, type_, template_, icon_, init_login_type, init_login_url, authorization_type, is_configured, is_enabled, create_by, create_time, update_by, update_time, remark_, is_deleted, open_api_scopes, open_api_organization_ids) values ('fd0f10a0-0000-4000-8000-000000000001', 'RT Flow Seed App', 'rt_flow_seed_app', 'rt_flow_seed_client', 'rt_flow_seed_secret', 'CAS', 'standard', 'CAS', null, null, null, 'authorization', false, true, 'rt_flow', timestamp '2026-01-01 00:00:00', 'rt_flow', timestamp '2026-01-01 00:00:00', null, false, null, null);
 insert into brainid_app_cas_config (id_, app_id, service_urls, ticket_time_to_live, create_by, create_time, update_by, update_time, is_deleted, pgt_time_to_live) values ('rt_flow_seed_cas_config', 'fd0f10a0-0000-4000-8000-000000000001', '[]'::json, 60000000000, 'rt_flow', timestamp '2026-01-01 00:00:00', 'rt_flow', timestamp '2026-01-01 00:00:00', false, 28800000000000);
 insert into brainid_app_cert (id_, app_id, sign_algo, key_long, cert_, using_type, create_by, create_time, update_by, update_time, is_deleted) values ('rt_flow_seed_cert', 'fd0f10a0-0000-4000-8000-000000000001', 'SHA256WITHRSA', 2048, '-----BEGIN CERTIFICATE-----RTFLOWSEED-----END CERTIFICATE-----', 'oidc_jwk', 'rt_flow', timestamp '2026-01-01 00:00:00', 'rt_flow', timestamp '2026-01-01 00:00:00', false);
@@ -44,16 +46,16 @@ insert into brainid_user_group (id_, name_, code_, create_by, create_time, updat
 insert into brainid_app_group (id_, name_, code_, type_, create_by, create_time, update_by, update_time, remark_, is_deleted) values ('fd0f10a0-0000-4000-8000-000000000005', 'RT Flow Seed App Group', 'rt_flow_seed_app_group', 'custom', 'rt_flow', timestamp '2026-01-01 00:00:00', 'rt_flow', timestamp '2026-01-01 00:00:00', 'flow seed', false);
 SQL
 fi
-docker exec brainid-local-middleware-redis-1 sh -c "redis-cli -n 9 --scan --pattern 'brainidorganization::*' | xargs -r -n 1 redis-cli -n 9 del" >/dev/null
-docker exec brainid-local-middleware-redis-1 sh -c "redis-cli -n 9 --scan --pattern 'brainiduser::*' | xargs -r -n 1 redis-cli -n 9 del" >/dev/null
-docker exec brainid-local-middleware-redis-1 sh -c "redis-cli -n 9 --scan --pattern 'brainidapp*' | xargs -r -n 1 redis-cli -n 9 del" >/dev/null
-docker exec brainid-local-middleware-redis-1 sh -c "redis-cli -n 9 --scan --pattern 'brainidids::*' | xargs -r -n 1 redis-cli -n 9 del" >/dev/null
-docker exec brainid-local-middleware-redis-1 sh -c "redis-cli -n 9 --scan --pattern 'brainidsetting::*' | xargs -r -n 1 redis-cli -n 9 del" >/dev/null
-docker exec brainid-local-middleware-redis-1 sh -c "redis-cli -n 9 --scan --pattern 'brainidsetting:*' | xargs -r -n 1 redis-cli -n 9 del" >/dev/null
+docker exec "$REDIS_CONTAINER" sh -c "redis-cli -n 9 --scan --pattern 'brainidorganization::*' | xargs -r -n 1 redis-cli -n 9 del" >/dev/null
+docker exec "$REDIS_CONTAINER" sh -c "redis-cli -n 9 --scan --pattern 'brainiduser::*' | xargs -r -n 1 redis-cli -n 9 del" >/dev/null
+docker exec "$REDIS_CONTAINER" sh -c "redis-cli -n 9 --scan --pattern 'brainidapp*' | xargs -r -n 1 redis-cli -n 9 del" >/dev/null
+docker exec "$REDIS_CONTAINER" sh -c "redis-cli -n 9 --scan --pattern 'brainidids::*' | xargs -r -n 1 redis-cli -n 9 del" >/dev/null
+docker exec "$REDIS_CONTAINER" sh -c "redis-cli -n 9 --scan --pattern 'brainidsetting::*' | xargs -r -n 1 redis-cli -n 9 del" >/dev/null
+docker exec "$REDIS_CONTAINER" sh -c "redis-cli -n 9 --scan --pattern 'brainidsetting:*' | xargs -r -n 1 redis-cli -n 9 del" >/dev/null
 curl -fsS -m 10 -X POST 'http://localhost:9200/brainid-audit-*/_delete_by_query?refresh=true' -H 'Content-Type: application/json' -d '{"query":{"terms":{"event.type":["brainid:event:account:create_user_group","brainid:event:account:delete_user_group","brainid:event:account:create_user","brainid:event:account:delete_user","brainid:event:account:enabled_user","brainid:event:account:disabled_user","brainid:event:account:add_user_group_member","brainid:event:account:remove_user_group_member","brainid:event:create_authentication_policy","brainid:event:update_authentication_policy","brainid:event:delete_authentication_policy","brainid:event:enable_authentication_policy","brainid:event:disable_authentication_policy","brainid:event:account:create_organization","brainid:event:account:update_organization","brainid:event:account:delete_organization","brainid:event:account:move_organization","brainid:event:app:create","brainid:event:app:enabled","brainid:event:app:disabled","brainid:event:app:update","brainid:event:app:save:config","brainid:event:app:delete","brainid:event:app:access_policy","brainid:event:app:enable_access_policy","brainid:event:app:disable_access_policy","brainid:event:app:cancel_access_policy","brainid:event:app:add_app_account","brainid:event:app:update_default_app_account","brainid:event:app:delete_app_account","brainid:event:account:create_identity_resource","brainid:event:account:delete_identity_resource","brainid:event:account:enable_identity_resource","brainid:event:account:disable_identity_resource","brainid:event:account:update_identity_resource","brainid:event:account:update_user_group","brainid:event:app_group:update","brainid:event:app_group:delete","brainid:event:setting:save_security_basic","brainid:event:setting:save_password_policy","brainid:event:setting:save_security_policy"]}}}' >/dev/null
 
 # ---- round 11 flow cleanup and deterministic seeds ----
-docker exec -i brainid-local-middleware-postgres-1 psql -v ON_ERROR_STOP=1 -U brainid -d brainid <<'SQL' >/dev/null
+docker exec -i "$PG_CONTAINER" psql -v ON_ERROR_STOP=1 -U brainid -d brainid <<'SQL' >/dev/null
 delete from brainid_user_idp_bind where id_ = 'fd0f10a0-0000-4000-8000-000000000017' or user_id in (select id_ from brainid_user where username_ like 'rt_flow_%');
 delete from brainid_user_group_member where user_id in (select id_ from brainid_user where username_ like 'rt_flow_%');
 delete from brainid_organization_member where user_id in (select id_ from brainid_user where username_ like 'rt_flow_%');
@@ -74,7 +76,7 @@ update brainid_user set email_ = null, email_verified = null, phone_ = null, pho
 delete from brainid_third_party_user where id_ = 'fd0f10a0-0000-4000-8000-000000000018';
 SQL
 if [ "${MGT_DB_RESET_CLEAN_ONLY:-0}" != "1" ]; then
-docker exec -i brainid-local-middleware-postgres-1 psql -v ON_ERROR_STOP=1 -U brainid -d brainid <<'SQL' >/dev/null
+docker exec -i "$PG_CONTAINER" psql -v ON_ERROR_STOP=1 -U brainid -d brainid <<'SQL' >/dev/null
 insert into brainid_user (id_, username_, user_type, password_, email_, phone_, phone_area_code, full_name, nick_name, avatar_, data_origin, email_verified, phone_verified, expire_date, status_, auth_total, last_update_password_time, create_by, update_by, remark_, is_deleted, create_time, update_time) values
 ('fd0f10a0-0000-4000-8000-000000000006', 'rt_flow_admin', 'admin', '{argon2}$argon2id$v=19$m=16384,t=2,p=1$dSj/eNs+2p0rb59CyG0jhg$jecjvSJZlvyweI3tT8D9X4qXYhJSGD04HP19OlwMDUw', null, null, null, 'RT Flow Admin', null, null, 'input', null, null, null, 'enabled', 0, null, 'rt_flow', 'rt_flow', 'flow seed', false, timestamp '2026-01-01 00:00:01', timestamp '2026-01-01 00:00:01'),
 ('fd0f10a0-0000-4000-8000-000000000007', 'rt_flow_promote', 'user', '{argon2}$argon2id$v=19$m=16384,t=2,p=1$dSj/eNs+2p0rb59CyG0jhg$jecjvSJZlvyweI3tT8D9X4qXYhJSGD04HP19OlwMDUw', 'rt_flow_promote@example.com', null, null, 'RT Flow Promote', null, null, 'input', null, null, null, 'enabled', 0, null, 'rt_flow', 'rt_flow', 'flow seed', false, timestamp '2026-01-01 00:00:02', timestamp '2026-01-01 00:00:02'),
@@ -94,15 +96,15 @@ insert into brainid_third_party_user (id_, union_id, open_id, idp_id, idp_type, 
 insert into brainid_user_idp_bind (id_, user_id, third_party_user_id, bind_time, create_by, create_time, update_by, update_time, remark_, is_deleted) values ('fd0f10a0-0000-4000-8000-000000000017', 'fd0f10a0-0000-4000-8000-000000000008', 'fd0f10a0-0000-4000-8000-000000000018', timestamp '2026-01-01 00:00:00', 'rt_flow', timestamp '2026-01-01 00:00:00', 'rt_flow', timestamp '2026-01-01 00:00:00', 'flow seed', false);
 SQL
 fi
-docker exec brainid-local-middleware-redis-1 sh -c "redis-cli -n 9 --scan --pattern 'brainid:otp:*' | xargs -r -n 1 redis-cli -n 9 del" >/dev/null
-docker exec brainid-local-middleware-redis-1 sh -c "redis-cli -n 9 --scan --pattern 'brainid:mgt:profile:forget_token:*' | xargs -r -n 1 redis-cli -n 9 del" >/dev/null
-docker exec brainid-local-middleware-redis-1 redis-cli -n 9 hdel brainid:mgt:session:sessions:3a231a14-0365-4251-b23f-73b1bae7c172 sessionAttr:FORGET_PASSWORD_TOKEN_ID >/dev/null
+docker exec "$REDIS_CONTAINER" sh -c "redis-cli -n 9 --scan --pattern 'brainid:otp:*' | xargs -r -n 1 redis-cli -n 9 del" >/dev/null
+docker exec "$REDIS_CONTAINER" sh -c "redis-cli -n 9 --scan --pattern 'brainid:mgt:profile:forget_token:*' | xargs -r -n 1 redis-cli -n 9 del" >/dev/null
+docker exec "$REDIS_CONTAINER" redis-cli -n 9 hdel brainid:mgt:session:sessions:3a231a14-0365-4251-b23f-73b1bae7c172 sessionAttr:FORGET_PASSWORD_TOKEN_ID >/dev/null
 if [ "${MGT_DB_RESET_CLEAN_ONLY:-0}" != "1" ]; then
 future=$(( $(date +%s) + 7200 ))
 seed_otp() {
-  docker exec brainid-local-middleware-redis-1 redis-cli -n 9 zadd "$1" "$future" "$2" >/dev/null
-  docker exec brainid-local-middleware-redis-1 redis-cli -n 9 expire "$1" 7200 >/dev/null
-  docker exec brainid-local-middleware-redis-1 redis-cli -n 9 setex "$3" 7200 0 >/dev/null
+  docker exec "$REDIS_CONTAINER" redis-cli -n 9 zadd "$1" "$future" "$2" >/dev/null
+  docker exec "$REDIS_CONTAINER" redis-cli -n 9 expire "$1" 7200 >/dev/null
+  docker exec "$REDIS_CONTAINER" redis-cli -n 9 setex "$3" 7200 0 >/dev/null
 }
 seed_otp 'brainid:otp:code:mail:bind_email:rt_flow_profile@example.com' 654321 'brainid:otp:check:mail:bind_email:rt_flow_profile@example.com'
 seed_otp 'brainid:otp:code:sms:bind_phone:+8613800138000' 123456 'brainid:otp:check:sms:bind_phone:+8613800138000'

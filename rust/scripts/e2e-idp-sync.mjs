@@ -405,7 +405,7 @@ async function main() {
     check('user remove event returns 200', userRemoved.status === 200, userRemoved.status + ' ' + userRemoved.text);
     check('user remove event soft deletes the user', scalar('SELECT is_deleted FROM brainid_user WHERE id_ = ' + sq(u1Id)) === 't');
     check('user remove event cleans group memberships', scalar('SELECT is_deleted FROM brainid_user_group_member WHERE id_ = $$fd0f10a0-0000-4000-8000-0000000000c3$$') === 't');
-    check('user access policies are left intact like Java', scalar('SELECT is_deleted FROM brainid_app_access_policy WHERE id_ = $$fd0f10a0-0000-4000-8000-0000000000c5$$') === 'f');
+    check('user access policies are left intact', scalar('SELECT is_deleted FROM brainid_app_access_policy WHERE id_ = $$fd0f10a0-0000-4000-8000-0000000000c5$$') === 'f');
     check('user remove event cleans organization memberships', Number(scalar('SELECT COUNT(*) FROM brainid_organization_member WHERE user_id = ' + sq(u1Id) + ' AND (is_deleted IS NULL OR is_deleted = FALSE)')) === 0);
     const eventRecords = Number(scalar('SELECT COUNT(*) FROM brainid_identity_source_event_record WHERE identity_source_id = ' + sq(SOURCE_ID) + ' AND (is_deleted IS NULL OR is_deleted = FALSE)'));
     check('event records are written', eventRecords >= 6, String(eventRecords));

@@ -1,24 +1,23 @@
 #!/usr/bin/env node
-// Java-vs-Rust end-to-end verification of the remaining OIDC surfaces:
+// End-to-end verification of the remaining OIDC surfaces:
 // app-scoped OIDC endpoints, RFC 8628 device flow, password grant and implicit response types.
 //
 // Usage:
 //   node rust/scripts/e2e-oidc-app.mjs <base-url>
-//   node rust/scripts/e2e-oidc-app.mjs <java-base-url> <rust-base-url>
 //
 // Prerequisites: seed the temporary fixture app first with
 //   node rust/scripts/e2e-oidc-app-seed.mjs
 // and remove it afterwards with
 //   node rust/scripts/e2e-oidc-app-seed.mjs --cleanup
-// Both auth servers must share PostgreSQL/Redis with the seeded row and must be started with
+// The auth server must share PostgreSQL/Redis with the seeded row and must be started with
 // BRAINID_SERVER_UCPUBLICBASEURL / BRAINID_SERVER_MGTPUBLICBASEURL set.
 //
-// The script logs in once per server through the real encrypted password login chain. Java's
-// app-scoped authorize endpoint checks the session user's applications list, so after login the
-// script grants the fixture app on the Spring Session hash in Redis (the same state a UC login
+// The script logs in through the real encrypted password login chain. The app-scoped authorize
+// endpoint checks the session user's applications list, so after login the script grants the
+// fixture app on the Session hash in Redis (the same state a UC login
 // session carries); without Redis the positive authorize/implicit flows cannot run. It also
-// clears the fixture client's device-consent key before each server run so both runs show the
-// consent page, and snapshots/restores the login rate-limit counters. No secret, token, cookie
+// clears the fixture client's device-consent key before the run so it shows the consent page,
+// and snapshots/restores the login rate-limit counters. No secret, token, cookie
 // value, authorization code or device code is printed.
 //
 // Environment:
@@ -41,10 +40,7 @@ const GUARD_PATTERNS = ['brainid:auth:login_failure:*', 'brainid:rate_limit:logi
 const CONSENT_PATTERN = 'brainid:token:consent:' + FIXTURE.appId + ':*';
 
 function usage() {
-  return [
-    'Usage: node rust/scripts/e2e-oidc-app.mjs <base-url>',
-    '       node rust/scripts/e2e-oidc-app.mjs <java-base-url> <rust-base-url>',
-  ].join('\n');
+  return 'Usage: node rust/scripts/e2e-oidc-app.mjs <base-url>';
 }
 
 /** AES-256-GCM wire format of CryptoFacade: base64(iv[12] || ciphertext || tag[16]). */
@@ -454,7 +450,7 @@ function parseConsentPage(html, baseUrl) {
   };
 }
 
-async function runFlow(baseUrl, credentials, options, redis, compare) {
+async function runFlow(baseUrl, credentials, options, redis) {
   const steps = {};
   const checks = [];
   const deviceSteps = {};
@@ -489,7 +485,7 @@ async function runFlow(baseUrl, credentials, options, redis, compare) {
     const deviceFailures = deviceChecks.filter((entry) => !entry.ok);
     return {
       baseUrl,
-      passed: failures.length === 0 && (compare ? true : deviceFailures.length === 0),
+      passed: failures.length === 0 && deviceFailures.length === 0,
       devicePassed: deviceFailures.length === 0,
       observations,
       steps,
@@ -1382,31 +1378,13 @@ async function grantFixtureAppToSession(client, sessionId) {
   return 'missing';
 }
 
-function canonical(value) {
-  if (Array.isArray(value)) {
-    return value.map(canonical);
-  }
-  if (value && typeof value === 'object') {
-    const result = {};
-    for (const key of Object.keys(value).sort()) {
-      result[key] = canonical(value[key]);
-    }
-    return result;
-  }
-  return value;
-}
-
-function sameJson(left, right) {
-  return JSON.stringify(canonical(left)) === JSON.stringify(canonical(right));
-}
-
 async function main() {
   const args = process.argv.slice(2);
   if (args.length === 0 || args.includes('--help') || args.includes('-h')) {
     console.log(usage());
     process.exit(args.length === 0 ? 2 : 0);
   }
-  if (args.length > 2) {
+  if (args.length !== 1) {
     console.error(usage());
     process.exit(2);
   }
@@ -1418,12 +1396,10 @@ async function main() {
     state: 'state-' + crypto.randomBytes(8).toString('hex'),
     nonce: 'nonce-' + crypto.randomBytes(8).toString('hex'),
   };
-  const bases = args.map((argument) => argument.replace(/\/+$/, ''));
-  for (const base of bases) {
-    const parsed = new URL(base);
-    if (parsed.protocol !== 'http:' && parsed.protocol !== 'https:') {
-      throw new Error('base URL must be http(s): ' + base);
-    }
+  const base = args[0].replace(/\/+$/, '');
+  const parsed = new URL(base);
+  if (parsed.protocol !== 'http:' && parsed.protocol !== 'https:') {
+    throw new Error('base URL must be http(s): ' + base);
   }
 
   const host = process.env.BRAINID_E2E_REDIS_HOST || process.env.SPRING_DATA_REDIS_HOST || 'localhost';
@@ -1447,16 +1423,14 @@ async function main() {
     process.exit(2);
   }
   let snapshot;
-  let outcomes = [];
+  let outcome;
   try {
     snapshot = await snapshotCounters(redis);
     if (snapshot.size > 0) {
       await redis.command('DEL', ...snapshot.keys());
     }
-    for (const base of bases) {
-      await clearFixtureConsent(redis);
-      outcomes.push(await runFlow(base, credentials, options, redis, bases.length > 1));
-    }
+    await clearFixtureConsent(redis);
+    outcome = await runFlow(base, credentials, options, redis);
   } finally {
     try {
       await restoreCounters(redis, snapshot || new Map());
@@ -1466,65 +1440,8 @@ async function main() {
     redis.close();
   }
 
-  if (outcomes.length === 1) {
-    const outcome = outcomes[0];
-    console.log(JSON.stringify(outcome, null, 2));
-    process.exitCode = outcome.passed ? 0 : 1;
-    return;
-  }
-
-  const [java, rust] = outcomes;
-  const diffs = [];
-  for (const step of new Set([...Object.keys(java.steps), ...Object.keys(rust.steps)])) {
-    if (!sameJson(java.steps[step], rust.steps[step])) {
-      diffs.push({ step, java: java.steps[step] ?? null, rust: rust.steps[step] ?? null });
-    }
-  }
-  const match = diffs.length === 0 && java.passed && rust.passed;
-  const deviceDiffs = [];
-  for (const step of new Set([...Object.keys(java.deviceSteps), ...Object.keys(rust.deviceSteps)])) {
-    if (!sameJson(java.deviceSteps[step], rust.deviceSteps[step])) {
-      deviceDiffs.push({
-        step,
-        java: java.deviceSteps[step] ?? null,
-        rust: rust.deviceSteps[step] ?? null,
-      });
-    }
-  }
-  const deviceMatch = deviceDiffs.length === 0 && java.devicePassed && rust.devicePassed;
-  const summary = {
-    match,
-    javaBaseUrl: java.baseUrl,
-    rustBaseUrl: rust.baseUrl,
-    comparedSteps: Object.keys(java.steps).filter((step) => step in rust.steps),
-    observations: { java: java.observations, rust: rust.observations },
-    checks: {
-      java: { total: java.checks.total, passed: java.checks.passed, failures: java.checks.failures },
-      rust: { total: rust.checks.total, passed: rust.checks.passed, failures: rust.checks.failures },
-    },
-    diffs,
-    deviceFlow: {
-      match: deviceMatch,
-      comparedSteps: Object.keys(java.deviceSteps).filter((step) => step in rust.deviceSteps),
-      checks: {
-        java: {
-          total: java.deviceChecks.total,
-          passed: java.deviceChecks.passed,
-          failures: java.deviceChecks.failures,
-        },
-        rust: {
-          total: rust.deviceChecks.total,
-          passed: rust.deviceChecks.passed,
-          failures: rust.deviceChecks.failures,
-        },
-      },
-      diffs: deviceDiffs,
-      note:
-        'Java\'s custom RedisOAuth2AuthorizationService does not index device_code/user_code tokens and its app-scoped device_authorization returns the raw {appCode} verification_uri template, so the Java device flow always stops with invalid_grant. The Rust RFC 8628 flow completes (single-server run). This block is reported separately and is not part of match.',
-    },
-  };
-  console.log(JSON.stringify(summary, null, 2));
-  process.exitCode = match ? 0 : 1;
+  console.log(JSON.stringify(outcome, null, 2));
+  process.exitCode = outcome.passed ? 0 : 1;
 }
 
 main().catch((error) => {

@@ -13,7 +13,6 @@ const ACCEPT_HTML = 'text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q
 function usage() {
   return [
     'Usage: node rust/scripts/e2e-saved-redirect.mjs <auth-url> <uc-url>',
-    '       node rust/scripts/e2e-saved-redirect.mjs <java-auth-url> <java-uc-url> <rust-auth-url> <rust-uc-url>',
     '',
     'Seed the JWT fixture first with node rust/scripts/e2e-jwt-seed.mjs.',
   ].join('\n');
@@ -508,25 +507,6 @@ async function withRedisGuard(run) {
   }
 }
 
-function canonical(value) {
-  if (Array.isArray(value)) {
-    return value.map(canonical);
-  }
-  if (value && typeof value === 'object') {
-    const result = {};
-    for (const key of Object.keys(value).sort()) {
-      result[key] = canonical(value[key]);
-    }
-    return result;
-  }
-  return value;
-}
-
-function sameJson(left, right) {
-  return JSON.stringify(canonical(left)) === JSON.stringify(canonical(right));
-}
-
-
 const JWT_SSO_PATH = API + '/authorize/jwt/rt_jwt_e2e_app/sso';
 const SAVED_REDIRECT_ATTRIBUTE = 'sessionAttr:BRAINID_SECURITY_SAVED_REDIRECT';
 const SAVED_REDIRECT_CLASS = 'cn.tolim.brainid.support.security.savedredirect.SavedRedirect';
@@ -908,73 +888,29 @@ async function main() {
     console.log(usage());
     process.exit(args.length === 0 ? 2 : 0);
   }
-  if (args.length !== 2 && args.length !== 4) {
+  if (args.length !== 2) {
     console.error(usage());
     process.exit(2);
   }
-  const pairs = [];
-  if (args.length === 2) {
-    pairs.push({ role: null, authBase: args[0], ucBase: args[1] });
-  } else {
-    pairs.push({ role: 'java', authBase: args[0], ucBase: args[1] });
-    pairs.push({ role: 'rust', authBase: args[2], ucBase: args[3] });
+  const pair = { authBase: args[0], ucBase: args[1] };
+  for (const value of [pair.authBase, pair.ucBase]) {
+    const parsed = new URL(value);
+    if (parsed.protocol !== 'http:' && parsed.protocol !== 'https:') {
+      throw new Error('base URL must be http(s): ' + value);
+    }
   }
-  for (const pair of pairs) {
-    for (const value of [pair.authBase, pair.ucBase]) {
-      const parsed = new URL(value);
-      if (parsed.protocol !== 'http:' && parsed.protocol !== 'https:') {
-        throw new Error('base URL must be http(s): ' + value);
-      }
-    }
-    pair.authBase = pair.authBase.replace(/\/+$/, '');
-    pair.ucBase = pair.ucBase.replace(/\/+$/, '');
-    if (new URL(pair.authBase).hostname !== new URL(pair.ucBase).hostname) {
-      throw new Error('auth and uc URLs must share a hostname for the shared browser cookie jar');
-    }
+  pair.authBase = pair.authBase.replace(/\/+$/, '');
+  pair.ucBase = pair.ucBase.replace(/\/+$/, '');
+  if (new URL(pair.authBase).hostname !== new URL(pair.ucBase).hostname) {
+    throw new Error('auth and uc URLs must share a hostname for the shared browser cookie jar');
   }
   const credentials = {
     username: process.env.BRAINID_E2E_ADMIN_USERNAME || DEFAULT_USERNAME,
     password: process.env.BRAINID_E2E_ADMIN_PASSWORD || DEFAULT_PASSWORD,
   };
-  const outcomes = await withRedisGuard(async () => {
-    const results = [];
-    for (const pair of pairs) {
-      results.push(await runFlow(pair, credentials));
-    }
-    return results;
-  });
-  if (outcomes.length === 1) {
-    const outcome = outcomes[0];
-    console.log(JSON.stringify(outcome, null, 2));
-    process.exitCode = outcome.passed ? 0 : 1;
-    return;
-  }
-  const [java, rust] = outcomes;
-  const diffs = [];
-  const javaSteps = Object.keys(java.steps);
-  const rustSteps = Object.keys(rust.steps);
-  for (const step of new Set([...javaSteps, ...rustSteps])) {
-    if (!sameJson(java.steps[step], rust.steps[step])) {
-      diffs.push({ step, java: java.steps[step] ?? null, rust: rust.steps[step] ?? null });
-    }
-  }
-  const match = diffs.length === 0 && java.passed && rust.passed;
-  const summary = {
-    match,
-    comparedSteps: Object.keys(java.steps).filter((step) => step in rust.steps),
-    baseUrls: {
-      java: { auth: java.baseUrls.auth, uc: java.baseUrls.uc },
-      rust: { auth: rust.baseUrls.auth, uc: rust.baseUrls.uc },
-    },
-    observations: { java: java.observations, rust: rust.observations },
-    checks: {
-      java: java.checks,
-      rust: rust.checks,
-    },
-    diffs,
-  };
-  console.log(JSON.stringify(summary, null, 2));
-  process.exitCode = match ? 0 : 1;
+  const outcome = await withRedisGuard(() => runFlow(pair, credentials));
+  console.log(JSON.stringify(outcome, null, 2));
+  process.exitCode = outcome.passed ? 0 : 1;
 }
 
 main().catch((error) => {

@@ -1,9 +1,8 @@
 {
   "schema": "rust-anything/app-cases@1",
-  "name": "run-java-app",
+  "name": "brainid-rust-uc",
   "run": [
-    "/Users/byte/Global/Project/BrainID/rust/scripts/run-java-app.sh",
-    "uc"
+    "target/debug/brainid-uc"
   ],
   "normalize": [
     "key-order"

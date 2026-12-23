@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Seed the authenticated auth session document used by auth-auth-01-current-status-authenticated."""
+"""Seed the authenticated auth session and internal JWK used by the auth replay cases."""
 import json
 import os
 import socket
@@ -9,6 +9,8 @@ REDIS_PORT = int(os.environ.get("REDIS_PORT", "6379"))
 REDIS_DB = int(os.environ.get("REDIS_DB", "9"))
 SESSION_ID = "290bd8c7-13e7-4f1a-bc5b-6e5c84bc5737"
 SESSION_KEY = f"brainid:auth:session:sessions:{SESSION_ID}"
+INTERNAL_JWK_KEY = "brainid:brainid:oidc:internal:jwk"
+HERE = os.path.dirname(os.path.abspath(__file__))
 
 
 def encode(*args):
@@ -40,8 +42,10 @@ def main():
         return line
 
     call("SELECT", str(REDIS_DB))
+    with open(os.path.join(HERE, "replay-internal-jwk.json"), encoding="utf-8") as source:
+        call("SET", INTERNAL_JWK_KEY, source.read().strip())
     call("SET", SESSION_KEY, payload, "EX", "86400")
-    print(f"seeded {SESSION_KEY}")
+    print(f"seeded {SESSION_KEY} and {INTERNAL_JWK_KEY}")
 
 
 if __name__ == "__main__":
