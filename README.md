@@ -299,6 +299,15 @@ version mirrors it, and the Docker image tag and OpenAPI document name derive fr
 changing it, update `Cargo.toml` and run `bun run version:sync` from `web/`; CI runs
 `bun run version:check` to reject drift.
 
+Container images are built and pushed manually from a local machine; CI only creates the GitHub
+release/tag and sends the Feishu notification. After the version is on `main` and CI is green:
+
+```bash
+docker login ccr.ccs.tencentyun.com
+VERSION="$(cat VERSIONS)"
+docker buildx build --platform linux/amd64,linux/arm64 --push   --tag "ccr.ccs.tencentyun.com/tolim/brainid:${VERSION}"   --tag ccr.ccs.tencentyun.com/tolim/brainid:latest   --build-arg "BRAINID_VERSION=${VERSION}"   --provenance=false --sbom=false .
+```
+
 Each application exposes `/actuator/health`, `/actuator/health/readiness`, and
 `/actuator/health/liveness` on its own port. The container health check probes readiness and
 nginx returns 404 for `/actuator/` so these endpoints stay internal. Actuator metrics are not

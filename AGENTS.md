@@ -105,14 +105,14 @@ These instructions apply to the entire repository.
   scanner findings live in `.gitleaks.toml`; add an entry there only with a concrete reason.
 - Release: changing the version in `VERSIONS` on `main`, pushing a matching `v<version>`
   tag, or running `.github/workflows/release.yml` manually triggers the release workflow, which
-  builds and tests the backend, builds the container image, pushes `<version>` and `latest` to
-  `ccr.ccs.tencentyun.com/tolim/brainid` using the
-  `CCR_USERNAME`/`CCR_PASSWORD` repository secrets, and creates the `v<version>` GitHub release
-  with bilingual notes generated from `CHANGELOG.zh.md` and `CHANGELOG.md`. Keep both files in
-  sync when releasing and group entries under `新增功能` / `New Features`, `体验优化` /
-  `Improvements`, `问题修复` / `Bug Fixes`, and `其他变更` / `Chores`.
-  GitHub Actions is the only image publishing path: never push `release-v*` tags, which could
-  trigger a redundant registry-side build.
+  creates the `v<version>` GitHub release with bilingual notes generated from `CHANGELOG.zh.md`
+  and `CHANGELOG.md` and sends the Feishu release card. The workflow does not run tests, log in
+  to a registry, or build/push container images; CI verification stays in
+  `.github/workflows/ci.yml`. Keep both changelog files in sync when releasing and group entries
+  under `新增功能` / `New Features`, `体验优化` / `Improvements`, `问题修复` / `Bug Fixes`, and
+  `其他变更` / `Chores`. Never push `release-v*` tags, which could trigger a redundant release
+  workflow. Container images are built and pushed manually from a local machine only; follow
+  `.agents/rules/release.md`.
 
 ## API Documentation
 
@@ -238,10 +238,11 @@ These instructions apply to the entire repository.
 - The root `Dockerfile` builds the Rust deployment image: Bun builds the three SPAs, Cargo builds
   the four Rust applications in release mode, and the runtime stage (Debian with nginx and
   supervisord) runs as the unprivileged user `brainid` (UID/GID 10001). The image contains the
-  four `brainid-{auth,uc,mgt,open-api}` binaries and the static SPAs served by nginx. Releases
-  publish multi-arch images (`linux/amd64` and `linux/arm64`) as
-  `ccr.ccs.tencentyun.com/tolim/brainid:<version>`; build a local image with
-  `docker build -t "ccr.ccs.tencentyun.com/tolim/brainid:$(cat VERSIONS)" .` when needed.
+  four `brainid-{auth,uc,mgt,open-api}` binaries and the static SPAs served by nginx. Container
+  images are published manually from a local machine, never by CI: build a multi-arch image
+  (`linux/amd64` and `linux/arm64`) for both `ccr.ccs.tencentyun.com/tolim/brainid:<version>` and
+  `:latest` as described in `.agents/rules/release.md`. The Dockerfile cross-compiles both
+  directions from an amd64 or arm64 build host.
   For a locally built image, use the optional overlay:
   `docker compose -f deploy/docker-compose.yml -f deploy/docker-compose.rust.yml up -d`.
 - The container runs as the unprivileged user `brainid` (UID/GID 10001) and nginx listens on
@@ -325,6 +326,8 @@ Read the rules that apply before changing files:
 - `.agents/rules/logging.md` before adding or changing log statements.
 - `.agents/rules/changelog.md` before changing changelog files or published release notes.
 - `.agents/rules/commit.md` before staging or committing.
+- `.agents/rules/release.md` before changing release workflows, version bumps, or publishing
+  container images.
 - `.agents/rules/pull-request.md` before drafting or creating a pull request.
 
 Rules are mandatory. When a nested `AGENTS.md` gives more specific instructions, follow it within
