@@ -34,22 +34,22 @@ server {
 
     location ^~ /apis/ {
         return 301 https://$host${BRAINID_HTTPS_REDIRECT_PORT}$request_uri;
-    
+
     }
 
     location ^~ /oauth2/ {
         return 301 https://$host${BRAINID_HTTPS_REDIRECT_PORT}$request_uri;
-    
+
     }
 
     location ^~ /login/oauth2/ {
         return 301 https://$host${BRAINID_HTTPS_REDIRECT_PORT}$request_uri;
-    
+
     }
 
     location ^~ /logout/connect/ {
         return 301 https://$host${BRAINID_HTTPS_REDIRECT_PORT}$request_uri;
-    
+
     }
 
     root /app/frontends/uc;
@@ -63,7 +63,7 @@ server {
 
     location @brainid_backend {
         return 301 https://$host${BRAINID_HTTPS_REDIRECT_PORT}$request_uri;
-    
+
         proxy_intercept_errors on;
         error_page 404 = @brainid_spa;
     }
@@ -109,7 +109,7 @@ server {
         proxy_set_header X-Forwarded-For   $proxy_add_x_forwarded_for;
         proxy_set_header X-Forwarded-Proto $brainid_forwarded_proto;
         proxy_set_header X-Forwarded-Host  $http_host;
-    
+
     }
 
     location ^~ /oauth2/ {
@@ -128,7 +128,7 @@ server {
         proxy_set_header X-Forwarded-For   $proxy_add_x_forwarded_for;
         proxy_set_header X-Forwarded-Proto $brainid_forwarded_proto;
         proxy_set_header X-Forwarded-Host  $http_host;
-    
+
     }
 
     location ^~ /login/oauth2/ {
@@ -147,7 +147,7 @@ server {
         proxy_set_header X-Forwarded-For   $proxy_add_x_forwarded_for;
         proxy_set_header X-Forwarded-Proto $brainid_forwarded_proto;
         proxy_set_header X-Forwarded-Host  $http_host;
-    
+
     }
 
     location ^~ /logout/connect/ {
@@ -166,7 +166,7 @@ server {
         proxy_set_header X-Forwarded-For   $proxy_add_x_forwarded_for;
         proxy_set_header X-Forwarded-Proto $brainid_forwarded_proto;
         proxy_set_header X-Forwarded-Host  $http_host;
-    
+
     }
 
     root /app/frontends/uc;
@@ -198,7 +198,7 @@ server {
         proxy_set_header X-Forwarded-For   $proxy_add_x_forwarded_for;
         proxy_set_header X-Forwarded-Proto $brainid_forwarded_proto;
         proxy_set_header X-Forwarded-Host  $http_host;
-    
+
         proxy_intercept_errors on;
         error_page 404 = @brainid_spa;
     }
@@ -248,7 +248,7 @@ server {
         proxy_set_header X-Forwarded-For   $proxy_add_x_forwarded_for;
         proxy_set_header X-Forwarded-Proto $brainid_forwarded_proto;
         proxy_set_header X-Forwarded-Host  $http_host;
-    
+
     }
 
     location ^~ /oauth2/ {
@@ -267,7 +267,7 @@ server {
         proxy_set_header X-Forwarded-For   $proxy_add_x_forwarded_for;
         proxy_set_header X-Forwarded-Proto $brainid_forwarded_proto;
         proxy_set_header X-Forwarded-Host  $http_host;
-    
+
     }
 
     location ^~ /login/oauth2/ {
@@ -286,7 +286,7 @@ server {
         proxy_set_header X-Forwarded-For   $proxy_add_x_forwarded_for;
         proxy_set_header X-Forwarded-Proto $brainid_forwarded_proto;
         proxy_set_header X-Forwarded-Host  $http_host;
-    
+
     }
 
     location ^~ /logout/connect/ {
@@ -305,7 +305,7 @@ server {
         proxy_set_header X-Forwarded-For   $proxy_add_x_forwarded_for;
         proxy_set_header X-Forwarded-Proto $brainid_forwarded_proto;
         proxy_set_header X-Forwarded-Host  $http_host;
-    
+
     }
 
     root /app/frontends/mgt;
@@ -337,7 +337,7 @@ server {
         proxy_set_header X-Forwarded-For   $proxy_add_x_forwarded_for;
         proxy_set_header X-Forwarded-Proto $brainid_forwarded_proto;
         proxy_set_header X-Forwarded-Host  $http_host;
-    
+
         proxy_intercept_errors on;
         error_page 404 = @brainid_spa;
     }
@@ -422,7 +422,7 @@ server {
         proxy_set_header X-Forwarded-For   $proxy_add_x_forwarded_for;
         proxy_set_header X-Forwarded-Proto $brainid_forwarded_proto;
         proxy_set_header X-Forwarded-Host  $http_host;
-    
+
     }
 
     location ^~ /oauth2/ {
@@ -441,7 +441,7 @@ server {
         proxy_set_header X-Forwarded-For   $proxy_add_x_forwarded_for;
         proxy_set_header X-Forwarded-Proto $brainid_forwarded_proto;
         proxy_set_header X-Forwarded-Host  $http_host;
-    
+
     }
 
     location ^~ /connect/ {
@@ -460,7 +460,7 @@ server {
         proxy_set_header X-Forwarded-For   $proxy_add_x_forwarded_for;
         proxy_set_header X-Forwarded-Proto $brainid_forwarded_proto;
         proxy_set_header X-Forwarded-Host  $http_host;
-    
+
     }
 
     location ^~ /.well-known/ {
@@ -479,7 +479,7 @@ server {
         proxy_set_header X-Forwarded-For   $proxy_add_x_forwarded_for;
         proxy_set_header X-Forwarded-Proto $brainid_forwarded_proto;
         proxy_set_header X-Forwarded-Host  $http_host;
-    
+
     }
 
     location ^~ /userinfo {
@@ -498,7 +498,7 @@ server {
         proxy_set_header X-Forwarded-For   $proxy_add_x_forwarded_for;
         proxy_set_header X-Forwarded-Proto $brainid_forwarded_proto;
         proxy_set_header X-Forwarded-Host  $http_host;
-    
+
     }
 
     root /app/frontends/auth;
@@ -530,7 +530,7 @@ server {
         proxy_set_header X-Forwarded-For   $proxy_add_x_forwarded_for;
         proxy_set_header X-Forwarded-Proto $brainid_forwarded_proto;
         proxy_set_header X-Forwarded-Host  $http_host;
-    
+
         proxy_intercept_errors on;
         error_page 404 = @brainid_spa;
     }
