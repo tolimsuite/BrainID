@@ -95,4 +95,3 @@ limited to JobConfig expressions, distributed locks partial, `rust-anything app 
   Docs: `rust/SCHEDULED_TASKS.md`.
 - Verification snapshot: cargo fmt/clippy ✓; `cargo test --workspace` **1655 passed**; replay **314/314**;
   e2e-mgt-oidc-client + e2e-scheduled-tasks pass; other E2E scripts re-run green.
-
