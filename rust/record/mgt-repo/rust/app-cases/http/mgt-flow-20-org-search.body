@@ -1,1 +1,0 @@
-{"message":"操作成功","requestId":"[..]","result":[{"code":"rt_flow_org","dataOrigin":"input","displayPath":"/BrainID/RT Flow Org","enabled":true,"externalId":"rt-flow-org-ext","id":{"$flow_binding":"org_id","type":"string"},"isLeaf":true,"name":"RT Flow Org","order":999,"parentId":"root","type":"公司"}],"status":"200","success":true}

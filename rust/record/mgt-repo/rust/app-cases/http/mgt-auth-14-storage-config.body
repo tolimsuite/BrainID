@@ -1,9 +1,0 @@
-{
-  "message" : "操作成功",
-  "requestId" : "[..]",
-  "result" : {
-    "enabled" : false
-  },
-  "status" : "200",
-  "success" : true
-}

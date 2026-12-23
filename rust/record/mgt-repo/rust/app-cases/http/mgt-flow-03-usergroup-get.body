@@ -1,1 +1,0 @@
-{"message":"操作成功","requestId":"[..]","result":{"code":"rt_flow_group","createTime":"[..]","id":{"$flow_binding":"user_group_id","type":"string"},"name":"RT Flow Group","remark":"flow recording"},"status":"200","success":true}

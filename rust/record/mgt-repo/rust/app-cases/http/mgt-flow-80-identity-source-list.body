@@ -1,1 +1,0 @@
-{"message":"操作成功","requestId":"[..]","result":{"list":[{"desc":"钉钉是由阿里巴巴集团打造的企业协同办公平台。","enabled":true,"id":{"$flow_binding":"identity_source_id","type":"string"},"name":"RT Flow IdP","provider":"dingtalk"}],"pagination":{"current":1,"total":1,"totalPages":1}},"status":"200","success":true}

@@ -1,1 +1,0 @@
-{"message":"操作成功","requestId":"[..]","result":{"code":"[..]","configured":false,"createTime":"[..]","enabled":false,"id":{"$flow_binding":"identity_source_id","type":"string"},"name":"RT Flow IdP","provider":"dingtalk"},"status":"200","success":true}
