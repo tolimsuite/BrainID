@@ -3,8 +3,8 @@ use brainid_communal::constant::protocol_constants::form_endpoint_constants::IDP
 use brainid_communal::constant::protocol_constants::jwt_endpoint_constants::IDP_JWT_SSO_INITIATOR;
 use brainid_communal::constant::protocol_constants::oidc_endpoint_constants::AUTHORIZATION_ENDPOINT;
 use brainid_communal::entity::app::AppEntity;
-use brainid_communal::entity::app::po::AppGroupPO;
 use brainid_communal::entity::app::query::AppGroupQueryParam;
+use brainid_communal::entity::app::row::AppGroupRow;
 use brainid_communal::enums::app::{AppGroupType, AppProtocol, AppType};
 use brainid_support::exception::BrainIdException;
 use brainid_support::i18n::Messages;
@@ -169,7 +169,7 @@ pub fn to_app_list_page(
     Page::new(slice, Pagination::new(total, total_pages, current + 1))
 }
 
-pub fn to_app_group(po: &AppGroupPO) -> Result<AppGroupListResult, ApiError> {
+pub fn to_app_group(po: &AppGroupRow) -> Result<AppGroupListResult, ApiError> {
     let app_count = match po.app_count.as_deref() {
         None => 0,
         Some(value) => value.trim().parse::<i32>().map_err(|_| {
@@ -185,7 +185,7 @@ pub fn to_app_group(po: &AppGroupPO) -> Result<AppGroupListResult, ApiError> {
     })
 }
 
-pub fn to_app_group_list(po_list: &[AppGroupPO]) -> Result<Vec<AppGroupListResult>, ApiError> {
+pub fn to_app_group_list(po_list: &[AppGroupRow]) -> Result<Vec<AppGroupListResult>, ApiError> {
     po_list.iter().map(to_app_group).collect()
 }
 
@@ -355,7 +355,7 @@ mod tests {
         assert_eq!(param.name.as_deref(), Some("Default"));
         assert_eq!(param.app_name.as_deref(), Some("Console"));
         assert_eq!(param.r#type, Some(AppGroupType::Default));
-        let po = AppGroupPO {
+        let po = AppGroupRow {
             entity: brainid_communal::entity::app::AppGroupEntity {
                 base: BaseEntity {
                     id: Some("group-1".to_string()),

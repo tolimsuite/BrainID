@@ -300,7 +300,7 @@ impl SessionRegistry for RedisOidcSessionRegistry {
                     Err(error) if error.to_string().contains("WRONGTYPE") => {
                         let context: Option<String> = redis::cmd("HGET")
                             .arg(&key)
-                            .arg("sessionAttr:SPRING_SECURITY_CONTEXT")
+                            .arg("sessionAttr:BRAINID_SECURITY_CONTEXT")
                             .query(&mut connection)
                             .map_err(|error| OidcError::internal(error.to_string()))?;
                         context.and_then(|raw| {

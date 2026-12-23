@@ -21,11 +21,11 @@ pub trait Storage: Send + Sync {
 }
 
 #[derive(Debug, Clone)]
-pub struct AbstractStorage {
+pub struct StorageBase {
     config: StorageConfig,
 }
 
-impl AbstractStorage {
+impl StorageBase {
     pub fn new(config: StorageConfig) -> Self {
         Self { config }
     }
@@ -55,8 +55,8 @@ impl AbstractStorage {
 mod tests {
     use super::*;
 
-    fn storage() -> AbstractStorage {
-        AbstractStorage::new(StorageConfig::default())
+    fn storage() -> StorageBase {
+        StorageBase::new(StorageConfig::default())
     }
 
     #[test]

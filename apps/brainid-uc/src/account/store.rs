@@ -3,7 +3,7 @@ use std::sync::Arc;
 
 use async_trait::async_trait;
 use brainid_communal::entity::account::UserEntity;
-use brainid_communal::entity::account::po::UserIdpBindPO;
+use brainid_communal::entity::account::row::UserIdpBindRow;
 use brainid_communal::entity::authn::IdentityProviderEntity;
 use brainid_core::error::CoreError;
 use brainid_core::security::password::manager::{
@@ -178,7 +178,7 @@ impl AccountStore for PostgresAccountStore {
         Ok(providers)
     }
 
-    async fn list_user_idp_bindings(&self, user_id: &str) -> Result<Vec<UserIdpBindPO>, ApiError> {
+    async fn list_user_idp_bindings(&self, user_id: &str) -> Result<Vec<UserIdpBindRow>, ApiError> {
         let rows = sqlx::query(
             "SELECT uib.id_, uib.user_id, tpu.idp_id FROM brainid_user_idp_bind uib LEFT JOIN brainid_third_party_user tpu ON tpu.id_ = uib.third_party_user_id WHERE uib.user_id = $1 AND (uib.is_deleted IS NULL OR uib.is_deleted = FALSE)",
         )
@@ -187,11 +187,11 @@ impl AccountStore for PostgresAccountStore {
         .await?;
         let mut bindings = Vec::with_capacity(rows.len());
         for row in rows {
-            bindings.push(UserIdpBindPO {
+            bindings.push(UserIdpBindRow {
                 id: row.try_get("id_")?,
                 user_id: row.try_get("user_id")?,
                 idp_id: row.try_get("idp_id")?,
-                ..UserIdpBindPO::default()
+                ..UserIdpBindRow::default()
             });
         }
         Ok(bindings)

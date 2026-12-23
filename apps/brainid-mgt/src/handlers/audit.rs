@@ -4,7 +4,7 @@ use axum::Router;
 use axum::extract::{Extension, Path, Query, State};
 use axum::response::Response;
 use axum::routing::get;
-use brainid_audit::endpoint::pojo::AuditListResult;
+use brainid_audit::endpoint::payload::AuditListResult;
 use brainid_audit::enums::EventStatus;
 use brainid_audit::event::types::EventType;
 use brainid_audit::repository::{AuditUserProfile, AuditUserRepository};

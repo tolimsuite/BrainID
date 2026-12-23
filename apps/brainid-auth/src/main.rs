@@ -100,7 +100,7 @@ use sqlx::PgPool;
 use sqlx::postgres::PgPoolOptions;
 
 const SESSION_AUTHENTICATION_ATTRIBUTE: &str = "brainid.auth.authentication";
-const SPRING_SAVED_REQUEST_ATTRIBUTE: &str = "SPRING_SECURITY_SAVED_REQUEST";
+const BRAINID_SAVED_REQUEST_ATTRIBUTE: &str = "BRAINID_SECURITY_SAVED_REQUEST";
 const SAVED_REDIRECT_ATTRIBUTE: &str = "BRAINID_SECURITY_SAVED_REDIRECT";
 const CACHE_PREFIX: &str = "brainid";
 
@@ -847,7 +847,7 @@ async fn login_continue(State(state): State<AppState>, headers: HeaderMap) -> Re
     let mut saved: Option<SavedRedirect> = None;
     if let Some(session_id) = session_id.as_deref() {
         let store = RedisSessionStore::new(state.redis.clone());
-        for attribute in [SPRING_SAVED_REQUEST_ATTRIBUTE, SAVED_REDIRECT_ATTRIBUTE] {
+        for attribute in [BRAINID_SAVED_REQUEST_ATTRIBUTE, SAVED_REDIRECT_ATTRIBUTE] {
             if let Ok(Some(value)) =
                 brainid_auth::ports::SessionAttributes::get(&store, session_id, attribute).await
                 && let Ok(parsed) = serde_json::from_value::<SavedRedirect>(value)
@@ -991,7 +991,7 @@ fn append_last_login_identity_cookie(response: &mut Response, identity: &str) {
 
 async fn take_saved_redirect_url(state: &AppState, session_id: &str) -> Option<String> {
     let store = RedisSessionStore::new(state.redis.clone());
-    for attribute in [SPRING_SAVED_REQUEST_ATTRIBUTE, SAVED_REDIRECT_ATTRIBUTE] {
+    for attribute in [BRAINID_SAVED_REQUEST_ATTRIBUTE, SAVED_REDIRECT_ATTRIBUTE] {
         if let Ok(Some(value)) =
             brainid_auth::ports::SessionAttributes::get(&store, session_id, attribute).await
             && let Ok(parsed) = serde_json::from_value::<SavedRedirect>(value)

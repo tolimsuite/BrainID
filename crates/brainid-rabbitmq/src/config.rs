@@ -2,11 +2,11 @@ use std::env;
 
 use crate::error::RabbitMqError;
 
-pub const ENV_HOST: &str = "SPRING_RABBITMQ_HOST";
-pub const ENV_PORT: &str = "SPRING_RABBITMQ_PORT";
-pub const ENV_USERNAME: &str = "SPRING_RABBITMQ_USERNAME";
-pub const ENV_PASSWORD: &str = "SPRING_RABBITMQ_PASSWORD";
-pub const ENV_VIRTUALHOST: &str = "SPRING_RABBITMQ_VIRTUALHOST";
+pub const ENV_HOST: &str = "BRAINID_RABBITMQ_HOST";
+pub const ENV_PORT: &str = "BRAINID_RABBITMQ_PORT";
+pub const ENV_USERNAME: &str = "BRAINID_RABBITMQ_USERNAME";
+pub const ENV_PASSWORD: &str = "BRAINID_RABBITMQ_PASSWORD";
+pub const ENV_VIRTUALHOST: &str = "BRAINID_RABBITMQ_VIRTUALHOST";
 
 const DEFAULT_HOST: &str = "localhost";
 const DEFAULT_PORT: u16 = 5672;

@@ -1,14 +1,11 @@
-pub mod abstract_storage;
 pub mod config;
 pub mod controller;
 pub mod enums;
 pub mod exception;
 pub mod factory;
 pub mod providers;
+pub mod storage_base;
 
-pub use abstract_storage::{
-    AbstractStorage, EXPIRY_SECONDS, JOINER, SEPARATOR, Storage, URL_REGEXP,
-};
 pub use config::{StorageConfig, StorageConfigDetail};
 pub use controller::{
     ALLOWED_UPLOAD_CONTENT_TYPES, MAX_UPLOAD_BODY_LIMIT, MAX_UPLOAD_FILE_SIZE,
@@ -19,6 +16,7 @@ pub use controller::{
 pub use enums::{StorageProvider, StorageProviderConverter};
 pub use exception::{StorageProviderException, UploadException};
 pub use factory::{StorageFactory, storage_from_setting_value};
+pub use storage_base::{EXPIRY_SECONDS, JOINER, SEPARATOR, Storage, StorageBase, URL_REGEXP};
 
 #[cfg(test)]
 mod tests {

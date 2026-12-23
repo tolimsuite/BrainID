@@ -6,7 +6,7 @@ use serde::Deserialize;
 use serde::de::DeserializeOwned;
 use serde_json::Value;
 
-use super::abstract_dingtalk_client::AbstractDingTalkClient;
+use super::dingtalk_client_base::DingTalkClientBase;
 use crate::config::DingTalkConfig;
 use crate::constants::{
     CURSOR, SIZE, ZH_CN, department_get_url, department_list_url, get_user_url, user_list_url,
@@ -100,19 +100,19 @@ struct DingTalkUserListResult {
 }
 
 pub struct DingTalkClient {
-    base: AbstractDingTalkClient,
+    base: DingTalkClientBase,
 }
 
 impl DingTalkClient {
     pub fn new(config: DingTalkConfig) -> Self {
         Self {
-            base: AbstractDingTalkClient::new(config),
+            base: DingTalkClientBase::new(config),
         }
     }
 
     pub fn with_http_client(config: DingTalkConfig, http: reqwest::Client) -> Self {
         Self {
-            base: AbstractDingTalkClient::with_http_client(config, http),
+            base: DingTalkClientBase::with_http_client(config, http),
         }
     }
 

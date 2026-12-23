@@ -3,7 +3,7 @@ use std::sync::Arc;
 
 use async_trait::async_trait;
 use brainid_communal::entity::account::UserEntity;
-use brainid_communal::entity::account::po::UserIdpBindPO;
+use brainid_communal::entity::account::row::UserIdpBindRow;
 use brainid_communal::entity::authn::IdentityProviderEntity;
 use brainid_communal::enums::{MailType, MessageNoticeChannel, SmsType};
 use brainid_support::exception::BrainIdException;
@@ -52,7 +52,7 @@ pub trait AccountStore: Send + Sync {
     async fn list_enabled_displayed_identity_providers(
         &self,
     ) -> Result<Vec<IdentityProviderEntity>, ApiError>;
-    async fn list_user_idp_bindings(&self, user_id: &str) -> Result<Vec<UserIdpBindPO>, ApiError>;
+    async fn list_user_idp_bindings(&self, user_id: &str) -> Result<Vec<UserIdpBindRow>, ApiError>;
     async fn delete_user_idp_binding(&self, id: &str, user_id: &str) -> Result<bool, ApiError>;
 }
 
@@ -504,7 +504,7 @@ mod tests {
         profile_update: Mutex<Option<ProfileUpdate>>,
         detail_ensured: Mutex<bool>,
         providers: Vec<IdentityProviderEntity>,
-        bindings: Mutex<Vec<UserIdpBindPO>>,
+        bindings: Mutex<Vec<UserIdpBindRow>>,
         deleted_binding: Mutex<Option<String>>,
     }
 
@@ -581,7 +581,7 @@ mod tests {
         async fn list_user_idp_bindings(
             &self,
             _user_id: &str,
-        ) -> Result<Vec<UserIdpBindPO>, ApiError> {
+        ) -> Result<Vec<UserIdpBindRow>, ApiError> {
             Ok(self.bindings.lock().unwrap().clone())
         }
 
@@ -1044,11 +1044,11 @@ mod tests {
     async fn unbind_deletes_owned_binding() {
         let store = Arc::new(FakeStore {
             user: Mutex::new(Some(user())),
-            bindings: Mutex::new(vec![UserIdpBindPO {
+            bindings: Mutex::new(vec![UserIdpBindRow {
                 id: Some("bind-1".to_string()),
                 user_id: Some("user-1".to_string()),
                 idp_id: Some("idp-1".to_string()),
-                ..UserIdpBindPO::default()
+                ..UserIdpBindRow::default()
             }]),
             ..FakeStore::default()
         });

@@ -15,7 +15,7 @@ use lapin::{Connection, ConnectionProperties, ExchangeKind};
 async fn main() {
     let config = RabbitMqConfig::from_env_if_configured()
         .expect("valid RabbitMQ config")
-        .expect("SPRING_RABBITMQ_* is not configured");
+        .expect("BRAINID_RABBITMQ_* is not configured");
     let connection = Connection::connect(&config.amqp_uri(), ConnectionProperties::default())
         .await
         .expect("RabbitMQ connection");

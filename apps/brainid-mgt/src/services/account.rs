@@ -1,4 +1,4 @@
-use brainid_communal::entity::account::po::UserPO;
+use brainid_communal::entity::account::row::UserRow;
 use brainid_communal::entity::account::{
     OrganizationEntity, OrganizationMemberEntity, UserDetailEntity, UserEntity, UserGroupEntity,
 };
@@ -75,7 +75,7 @@ pub fn get_user_result(user: &UserEntity, detail: Option<&UserDetailEntity>) -> 
     result
 }
 
-pub fn user_list_result(po: &UserPO) -> UserListResult {
+pub fn user_list_result(po: &UserRow) -> UserListResult {
     let user = &po.entity;
     let phone = if non_empty(user.phone.as_deref()) {
         Some(format!(
@@ -105,7 +105,7 @@ pub fn user_list_result(po: &UserPO) -> UserListResult {
         data_origin: user.data_origin.clone(),
         last_auth_time: user.last_auth_time,
         org_display_path: po.org_display_path.clone(),
-        // Java's UserPO copy constructor does not copy lastUpdatePasswordTime, so list rows omit it.
+        // Java's UserRow copy constructor does not copy lastUpdatePasswordTime, so list rows omit it.
         last_update_password_time: None,
     }
 }
@@ -124,7 +124,7 @@ pub fn user_group_list_result(entity: &UserGroupEntity) -> UserGroupListResult {
     }
 }
 
-pub fn group_member_result(po: &UserPO) -> UserGroupMemberListResult {
+pub fn group_member_result(po: &UserRow) -> UserGroupMemberListResult {
     let user = &po.entity;
     UserGroupMemberListResult {
         id: user.base.id.clone(),
@@ -684,7 +684,7 @@ mod tests {
             last_update_password_time: Some(date(2026, 12, 22).and_hms_opt(10, 0, 0).unwrap()),
             ..Default::default()
         };
-        let result = user_list_result(&UserPO {
+        let result = user_list_result(&UserRow {
             entity: user,
             org_display_path: None,
         });

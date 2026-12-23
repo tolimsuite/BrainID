@@ -16,19 +16,19 @@ use brainid_support::exception::BrainIdException;
 use brainid_support::i18n::Messages;
 use chrono::Duration;
 
-use crate::abstract_cas_application_service::AbstractCasApplicationService;
 use crate::application_service::CasApplicationService;
+use crate::cas_application_service_base::CasApplicationServiceBase;
+use crate::contract::AppCasSaveConfigParam;
 use crate::converter::AppCasConfigConverter;
 use crate::icon::BASE64_ICON;
 use crate::model::CasProtocolConfig;
-use crate::pojo::AppCasSaveConfigParam;
 
-pub struct CasStandardApplicationServiceImpl {
-    service: AbstractCasApplicationService,
+pub struct CasStandardApplicationService {
+    service: CasApplicationServiceBase,
     uc_public_base_url: String,
 }
 
-impl CasStandardApplicationServiceImpl {
+impl CasStandardApplicationService {
     pub fn new(
         app_cas_config_repository: Arc<dyn AppCasConfigRepository>,
         app_account_repository: Arc<dyn AppAccountRepository>,
@@ -38,7 +38,7 @@ impl CasStandardApplicationServiceImpl {
         uc_public_base_url: impl Into<String>,
     ) -> Self {
         Self {
-            service: AbstractCasApplicationService::new(
+            service: CasApplicationServiceBase::new(
                 app_cas_config_repository,
                 app_account_repository,
                 app_group_association_repository,
@@ -66,7 +66,7 @@ impl CasStandardApplicationServiceImpl {
 }
 
 #[async_trait]
-impl CasApplicationService for CasStandardApplicationServiceImpl {
+impl CasApplicationService for CasStandardApplicationService {
     async fn get_protocol_config(
         &self,
         app_code: &str,
@@ -76,7 +76,7 @@ impl CasApplicationService for CasStandardApplicationServiceImpl {
 }
 
 #[async_trait]
-impl ApplicationService for CasStandardApplicationServiceImpl {
+impl ApplicationService for CasStandardApplicationService {
     fn code(&self) -> String {
         AppProtocol::Cas.code_str().to_string()
     }
@@ -238,7 +238,7 @@ mod tests {
     use std::sync::Mutex;
     use std::sync::atomic::{AtomicUsize, Ordering};
 
-    use brainid_communal::entity::app::po::AppCasConfigPO;
+    use brainid_communal::entity::app::row::AppCasConfigRow;
     use brainid_communal::entity::app::{AppAccountEntity, AppGroupAssociationEntity};
     use brainid_support::i18n::{Locale, with_locale};
 
@@ -248,8 +248,8 @@ mod tests {
     struct FakeRepos {
         apps: Mutex<HashMap<String, AppEntity>>,
         cas_entities: Mutex<HashMap<String, AppCasConfigEntity>>,
-        cas_pos: Mutex<HashMap<String, AppCasConfigPO>>,
-        cas_by_code: Mutex<HashMap<String, AppCasConfigPO>>,
+        cas_pos: Mutex<HashMap<String, AppCasConfigRow>>,
+        cas_by_code: Mutex<HashMap<String, AppCasConfigRow>>,
         next_id: AtomicUsize,
         deleted_apps: Mutex<Vec<String>>,
         deleted_accounts: Mutex<Vec<String>>,
@@ -282,7 +282,7 @@ mod tests {
                 .insert(app_id.to_string(), entity);
         }
 
-        fn seed_cas_po(&self, po: AppCasConfigPO) {
+        fn seed_cas_po(&self, po: AppCasConfigRow) {
             let app_id = po.entity.app_id.clone().unwrap_or_default();
             let app_code = po.app_code.clone().unwrap_or_default();
             self.cas_pos.lock().unwrap().insert(app_id, po.clone());
@@ -374,7 +374,7 @@ mod tests {
         async fn find_by_app_code(
             &self,
             app_code: &str,
-        ) -> Result<Option<AppCasConfigPO>, BrainIdException> {
+        ) -> Result<Option<AppCasConfigRow>, BrainIdException> {
             Ok(self.cas_by_code.lock().unwrap().get(app_code).cloned())
         }
 
@@ -388,7 +388,7 @@ mod tests {
         async fn get_by_app_id(
             &self,
             app_id: &str,
-        ) -> Result<Option<AppCasConfigPO>, BrainIdException> {
+        ) -> Result<Option<AppCasConfigRow>, BrainIdException> {
             Ok(self.cas_pos.lock().unwrap().get(app_id).cloned())
         }
 
@@ -406,13 +406,13 @@ mod tests {
         }
     }
 
-    fn service(repos: Arc<FakeRepos>) -> CasStandardApplicationServiceImpl {
+    fn service(repos: Arc<FakeRepos>) -> CasStandardApplicationService {
         let cas: Arc<dyn AppCasConfigRepository> = repos.clone();
         let accounts: Arc<dyn AppAccountRepository> = repos.clone();
         let groups: Arc<dyn AppGroupAssociationRepository> = repos.clone();
         let apps: Arc<dyn AppRepository> = repos.clone();
         let policies: Arc<dyn AppAccessPolicyRepository> = repos;
-        CasStandardApplicationServiceImpl::new(
+        CasStandardApplicationService::new(
             cas,
             accounts,
             groups,
@@ -422,8 +422,8 @@ mod tests {
         )
     }
 
-    fn full_cas_po() -> AppCasConfigPO {
-        AppCasConfigPO {
+    fn full_cas_po() -> AppCasConfigRow {
+        AppCasConfigRow {
             entity: AppCasConfigEntity {
                 app_id: Some("app-1".to_string()),
                 service_urls: vec!["https://app.example.com/cas".to_string()],

@@ -72,7 +72,7 @@ fn member_without_cache_prefix(key: &str) -> String {
 }
 
 /// Loads the JWT protocol configuration plus the `jwt_encrypt` app certificate,
-/// mirroring `AbstractJwtApplicationService.getProtocolConfig`.
+/// mirroring `JwtApplicationServiceBase.getProtocolConfig`.
 pub async fn load_jwt_config(
     pool: &PgPool,
     app_code: &str,

@@ -21,7 +21,7 @@ pub const DEFAULT_SESSION_MAX_INACTIVE_SECONDS: i64 = 18000;
 const ENTRY_KEY_PREFIX: &str = "entry:";
 const SID_INDEX_PREFIX: &str = "sid:";
 const SUBJECT_INDEX_PREFIX: &str = "subject:";
-const SPRING_SECURITY_CONTEXT_ATTRIBUTE: &str = "SPRING_SECURITY_CONTEXT";
+const BRAINID_SECURITY_CONTEXT_ATTRIBUTE: &str = "BRAINID_SECURITY_CONTEXT";
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
@@ -91,7 +91,7 @@ fn subject_index_key(subject: &str) -> String {
 }
 
 fn parse_session_username(session: &StoredSession) -> Option<String> {
-    let raw = session.attributes.get(SPRING_SECURITY_CONTEXT_ATTRIBUTE)?;
+    let raw = session.attributes.get(BRAINID_SECURITY_CONTEXT_ATTRIBUTE)?;
     let context = match raw {
         Value::String(text) => serde_json::from_str::<Value>(text).ok()?,
         other => other.clone(),

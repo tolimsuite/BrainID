@@ -18,7 +18,7 @@ use crate::processor::{
 
 pub const URL_JOINER: &str = "/";
 
-pub struct AbstractDefaultIdentitySource<C: IdentitySourceConfig> {
+pub struct DefaultIdentitySourceBase<C: IdentitySourceConfig> {
     id: String,
     name: String,
     config: C,
@@ -28,7 +28,7 @@ pub struct AbstractDefaultIdentitySource<C: IdentitySourceConfig> {
     identity_source_event_post_processor: Arc<dyn IdentitySourceEventPostProcessor>,
 }
 
-impl<C: IdentitySourceConfig> AbstractDefaultIdentitySource<C> {
+impl<C: IdentitySourceConfig> DefaultIdentitySourceBase<C> {
     pub fn new(
         id: impl Into<String>,
         name: impl Into<String>,
@@ -265,8 +265,8 @@ mod tests {
         users: Arc<RecordingUserProcessor>,
         depts: Arc<RecordingDeptProcessor>,
         events: Arc<RecordingEventProcessor>,
-    ) -> AbstractDefaultIdentitySource<TestConfig> {
-        AbstractDefaultIdentitySource::new(
+    ) -> DefaultIdentitySourceBase<TestConfig> {
+        DefaultIdentitySourceBase::new(
             "source-id",
             "Source",
             TestConfig(1),
@@ -351,7 +351,7 @@ mod tests {
         });
         let users = Arc::new(RecordingUserProcessor::default());
         let events = Arc::new(RecordingEventProcessor::default());
-        let source = AbstractDefaultIdentitySource::new(
+        let source = DefaultIdentitySourceBase::new(
             "id",
             "name",
             TestConfig(1),

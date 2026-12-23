@@ -21,8 +21,8 @@ use crate::user::{PostgresUserStore, UserStore};
 
 pub const SESSION_NAMESPACE: &str = "brainid:session";
 const PRINCIPAL_NAME_INDEX_NAME: &str =
-    "org.springframework.session.FindByIndexNameSessionRepository.PRINCIPAL_NAME_INDEX_NAME";
-const SECURITY_CONTEXT_ATTRIBUTE: &str = "SPRING_SECURITY_CONTEXT";
+    "brainid.session.FindByIndexNameSessionRepository.PRINCIPAL_NAME_INDEX_NAME";
+const SECURITY_CONTEXT_ATTRIBUTE: &str = "BRAINID_SECURITY_CONTEXT";
 
 pub fn session_key(session_id: &str) -> String {
     format!("{SESSION_NAMESPACE}:sessions:{session_id}")
@@ -598,9 +598,9 @@ mod tests {
 
     fn security_context() -> Value {
         serde_json::json!({
-            "@class": "org.springframework.security.core.context.SecurityContextImpl",
+            "@class": "brainid.security.core.context.SecurityContextImpl",
             "authentication": {
-                "@class": "org.springframework.security.authentication.UsernamePasswordAuthenticationToken",
+                "@class": "brainid.security.authentication.UsernamePasswordAuthenticationToken",
                 "authorities": [],
                 "details": {
                     "@class": "cn.tolim.brainid.support.security.authentication.WebAuthenticationDetails",

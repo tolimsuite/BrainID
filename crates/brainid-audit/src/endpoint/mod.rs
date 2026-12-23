@@ -1,9 +1,9 @@
-pub mod pojo;
+pub mod payload;
 
 use brainid_support::constant::API_PATH;
 use brainid_support::security::userdetails::UserType;
 
-pub use pojo::{AuditListQuery, AuditListResult, DictResult};
+pub use payload::{AuditListQuery, AuditListResult, DictResult};
 
 pub struct AuditEndpoint;
 

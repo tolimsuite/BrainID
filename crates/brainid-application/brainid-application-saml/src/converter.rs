@@ -5,10 +5,10 @@ use brainid_communal::constant::protocol_constants::{
     },
 };
 use brainid_communal::entity::app::AppSamlConfigEntity;
-use brainid_communal::entity::app::po::AppSamlConfigPO;
+use brainid_communal::entity::app::row::AppSamlConfigRow;
 use chrono::Duration;
 
-use crate::pojo::{AppSamlConfigGetResult, AppSamlProtocolEndpoint, AppSamlSaveConfigParam};
+use crate::contract::{AppSamlConfigGetResult, AppSamlProtocolEndpoint, AppSamlSaveConfigParam};
 
 #[derive(Debug, Clone, Copy, Default)]
 pub struct AppSamlConfigConverter;
@@ -36,7 +36,7 @@ impl AppSamlConfigConverter {
     }
 
     pub fn entity_converter_to_saml_config_result(
-        po: Option<&AppSamlConfigPO>,
+        po: Option<&AppSamlConfigRow>,
         uc_public_base_url: &str,
     ) -> Option<AppSamlConfigGetResult> {
         let po = po?;
@@ -109,7 +109,7 @@ mod tests {
 
     #[test]
     fn converts_a_stored_config_into_a_get_result() {
-        let po = AppSamlConfigPO {
+        let po = AppSamlConfigRow {
             entity: AppSamlConfigEntity {
                 app_id: Some("app-1".to_string()),
                 sp_entity_id: Some("https://sp.example.com".to_string()),
@@ -120,7 +120,7 @@ mod tests {
             },
             app_code: Some("saml-app".to_string()),
             init_login_url: Some("https://uc.example.com/login".to_string()),
-            ..AppSamlConfigPO::default()
+            ..AppSamlConfigRow::default()
         };
         let result = AppSamlConfigConverter::entity_converter_to_saml_config_result(
             Some(&po),

@@ -7,7 +7,7 @@ use brainid_support::util::phone::parse_phone;
 use serde::de::DeserializeOwned;
 use serde_json::Value;
 
-use super::abstract_feishu_client::AbstractFeiShuClient;
+use super::feishu_client_base::FeiShuClientBase;
 use crate::config::FeiShuConfig;
 use crate::constants::{department_get_url, department_list_url, get_user_url, user_list_url};
 use crate::domain::BaseRequest;
@@ -17,19 +17,19 @@ use crate::domain::response::{
 };
 
 pub struct FeiShuClient {
-    base: AbstractFeiShuClient,
+    base: FeiShuClientBase,
 }
 
 impl FeiShuClient {
     pub fn new(config: FeiShuConfig) -> Self {
         Self {
-            base: AbstractFeiShuClient::new(config),
+            base: FeiShuClientBase::new(config),
         }
     }
 
     pub fn with_http_client(config: FeiShuConfig, http: reqwest::Client) -> Self {
         Self {
-            base: AbstractFeiShuClient::with_http_client(config, http),
+            base: FeiShuClientBase::with_http_client(config, http),
         }
     }
 

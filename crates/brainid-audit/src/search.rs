@@ -9,7 +9,7 @@ use chrono::{DateTime, Local, NaiveDate, NaiveDateTime, SecondsFormat, Utc};
 
 use crate::constant::AuditIndex;
 use crate::document::{AuditDocument, AuditDocumentFields};
-use crate::endpoint::pojo::{AuditListQuery, AuditListResult};
+use crate::endpoint::payload::{AuditListQuery, AuditListResult};
 use crate::enums::{AuditTimeInterval, CalendarInterval, EventStatus};
 use crate::error::AuditError;
 use crate::event::types::EventType;

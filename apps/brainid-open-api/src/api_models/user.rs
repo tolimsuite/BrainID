@@ -105,7 +105,7 @@ pub struct UserListResult {
     #[serde(skip_serializing_if = "Option::is_none")]
     pub data_origin: Option<String>,
     #[serde(
-        with = "crate::pojo::date_time_format::optional",
+        with = "crate::api_models::date_time_format::optional",
         skip_serializing_if = "Option::is_none",
         default
     )]
@@ -113,7 +113,7 @@ pub struct UserListResult {
     #[serde(skip_serializing_if = "Option::is_none")]
     pub org_display_path: Option<String>,
     #[serde(
-        with = "crate::pojo::date_time_format::optional",
+        with = "crate::api_models::date_time_format::optional",
         skip_serializing_if = "Option::is_none",
         default
     )]
@@ -148,7 +148,7 @@ pub struct UserResult {
     #[serde(skip_serializing_if = "Option::is_none")]
     pub last_auth_ip: Option<String>,
     #[serde(
-        with = "crate::pojo::date_time_format::optional",
+        with = "crate::api_models::date_time_format::optional",
         skip_serializing_if = "Option::is_none",
         default
     )]

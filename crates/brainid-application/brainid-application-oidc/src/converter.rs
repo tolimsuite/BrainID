@@ -7,11 +7,11 @@ use brainid_communal::constant::protocol_constants::{
     },
 };
 use brainid_communal::entity::app::AppOidcConfigEntity;
-use brainid_communal::entity::app::po::AppOidcConfigPO;
+use brainid_communal::entity::app::row::AppOidcConfigRow;
 use brainid_support::util::http_url::format as format_url;
 use chrono::Duration;
 
-use crate::pojo::{
+use crate::contract::{
     AppOidcProtocolEndpoint, AppOidcStandardConfigGetResult, AppOidcStandardSaveConfigParam,
 };
 
@@ -20,7 +20,7 @@ pub struct AppOidcStandardConfigConverter;
 
 impl AppOidcStandardConfigConverter {
     pub fn entity_converter_to_oidc_config_result(
-        config: Option<&AppOidcConfigPO>,
+        config: Option<&AppOidcConfigRow>,
         oidc_public_base_url: &str,
     ) -> AppOidcStandardConfigGetResult {
         let Some(config) = config else {
@@ -225,7 +225,7 @@ mod tests {
             reuse_refresh_token: Some(false),
             ..AppOidcConfigEntity::default()
         };
-        let config = AppOidcConfigPO {
+        let config = AppOidcConfigRow {
             entity,
             app_code: Some("app-code".to_string()),
             app_name: Some("app-name".to_string()),
@@ -285,7 +285,7 @@ mod tests {
     #[test]
     fn omits_empty_post_logout_redirect_uris() {
         let result = AppOidcStandardConfigConverter::entity_converter_to_oidc_config_result(
-            Some(&AppOidcConfigPO::default()),
+            Some(&AppOidcConfigRow::default()),
             "https://auth.example.com",
         );
         assert_eq!(result.post_logout_redirect_uris, None);

@@ -1,13 +1,14 @@
 #!/usr/bin/env node
 import { execFileSync } from 'node:child_process';
 import { isDeepStrictEqual } from 'node:util';
-import { fileURLToPath } from 'node:url';
 
 const API = '/apis/brainid.tolim.cn/v1';
-const SEED_SCRIPT = fileURLToPath(new URL('../record/mgt-repo/seed-admin-session.py', import.meta.url));
 const ELASTICSEARCH = (process.env.BRAINID_ELASTICSEARCH_URL || 'http://localhost:9200').replace(/\/$/, '');
 const PG_CONTAINER = process.env.BRAINID_E2E_PG_CONTAINER || 'brainid-local-middleware-postgres-1';
 const DEBUG = Boolean(process.env.BRAINID_E2E_AUDIT_DEBUG);
+const REDIS_CONTAINER = process.env.BRAINID_E2E_REDIS_CONTAINER || 'brainid-local-middleware-redis-1';
+const REDIS_DB = process.env.BRAINID_E2E_REDIS_DB || '9';
+const ADMIN_SESSION_ID = '3a231a14-0365-4251-b23f-73b1bae7c172';
 const SESSION_COOKIE = '__Secure-Session-Cookie-44wiygwj=v1.bWd0PTNhMjMxYTE0LTAzNjUtNDI1MS1iMjNmLTczYjFiYWU3YzE3Mg';
 const CSRF_TOKEN = 'audit-e2e-csrf-token';
 const MUTATION_PATH = `${API}/authn/mfa/config`;
@@ -26,7 +27,24 @@ function usage() {
 }
 
 function seedSession() {
-  execFileSync('python3', [SEED_SCRIPT], { stdio: ['ignore', 'ignore', 'inherit'] });
+  const context = JSON.stringify({
+    authentication: {
+      authenticated: true,
+      principal: {
+        id: 'ac130002-a29c-1212-81a2-9c4221750005',
+        username: 'parsonbyte',
+        userType: { type: 'admin', name: 'Administrator' },
+        authorities: ['admin'],
+      },
+    },
+  });
+  const key = 'brainid:mgt:session:sessions:' + ADMIN_SESSION_ID;
+  const now = Date.now();
+  execFileSync('docker', ['exec', REDIS_CONTAINER, 'redis-cli', '-n', REDIS_DB, '--raw', 'HSET', key,
+    'sessionAttr:BRAINID_SECURITY_CONTEXT', context, 'maxInactiveInterval', '1800',
+    'lastAccessedTime', String(now), 'creationTime', String(now - 1000)], { stdio: ['ignore', 'ignore', 'inherit'] });
+  execFileSync('docker', ['exec', REDIS_CONTAINER, 'redis-cli', '-n', REDIS_DB, '--raw', 'EXPIRE', key, '86400'],
+    { stdio: ['ignore', 'ignore', 'inherit'] });
 }
 
 function auditHeaders() {

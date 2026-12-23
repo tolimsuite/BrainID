@@ -18,9 +18,9 @@ use brainid_synchronizer::cron_scheduler::CronSyncTaskScheduler;
 use brainid_synchronizer::event_listener::listen_for_identity_source_events;
 use brainid_synchronizer::password::PasswordEncoder;
 use brainid_synchronizer::processor::{
-    AbstractIdentitySourcePostProcessor, DefaultIdentitySourceDeptPostProcessor,
-    DefaultIdentitySourceEventPostProcessor, DefaultIdentitySourceUserPostProcessor,
-    EventProcessorRepositories, ProcessorDependencies,
+    DefaultIdentitySourceDeptPostProcessor, DefaultIdentitySourceEventPostProcessor,
+    DefaultIdentitySourceUserPostProcessor, EventProcessorRepositories,
+    IdentitySourcePostProcessorBase, ProcessorDependencies,
 };
 use brainid_synchronizer::redis_lock::RedisSyncLock;
 use brainid_synchronizer::session::UserSessionTerminator;
@@ -127,8 +127,7 @@ fn build_factory_with_store(
     state: &AppState,
     store: Arc<SqlIdentitySourceStore>,
 ) -> DefaultIdentitySourceFactory {
-    let base =
-        AbstractIdentitySourcePostProcessor::new(processor_dependencies(state, store.clone()));
+    let base = IdentitySourcePostProcessorBase::new(processor_dependencies(state, store.clone()));
     let user_processor = DefaultIdentitySourceUserPostProcessor::new(
         base.clone(),
         store.clone(),

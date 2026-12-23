@@ -3,7 +3,7 @@ pub mod converter;
 use brainid_support::repository::page::{Page, PageModel};
 use brainid_support::security::userdetails::UserType;
 
-use crate::endpoint::pojo::{AuditListQuery, AuditListResult, AuditType, DictResult};
+use crate::endpoint::payload::{AuditListQuery, AuditListResult, AuditType, DictResult};
 use crate::error::AuditError;
 use crate::event::localization::AuditLocalization;
 use crate::event::types::EventType;
@@ -20,11 +20,11 @@ pub trait AuditService {
     fn get_audit_dict(&self, user_type: &str) -> Vec<DictResult>;
 }
 
-pub struct AuditServiceImpl<S> {
+pub struct AuditServiceDefault<S> {
     audit_search_service: S,
 }
 
-impl<S: AuditSearchService> AuditServiceImpl<S> {
+impl<S: AuditSearchService> AuditServiceDefault<S> {
     pub fn new(audit_search_service: S) -> Self {
         Self {
             audit_search_service,
@@ -52,18 +52,18 @@ impl<S: AuditSearchService> AuditServiceImpl<S> {
     }
 }
 
-impl<S: AuditSearchService> AuditService for AuditServiceImpl<S> {
+impl<S: AuditSearchService> AuditService for AuditServiceDefault<S> {
     fn get_audit_list(
         &self,
         query: &AuditListQuery,
         page: &PageModel,
         current_user: &AuditPrincipal,
     ) -> Result<Page<AuditListResult>, AuditError> {
-        AuditServiceImpl::get_audit_list(self, query, page, current_user)
+        AuditServiceDefault::get_audit_list(self, query, page, current_user)
     }
 
     fn get_audit_dict(&self, user_type: &str) -> Vec<DictResult> {
-        AuditServiceImpl::get_audit_dict(self, user_type)
+        AuditServiceDefault::get_audit_dict(self, user_type)
     }
 }
 
@@ -122,13 +122,13 @@ mod tests {
     use chrono::NaiveDateTime;
 
     use crate::document::AuditDocument;
-    use crate::endpoint::pojo::AuditListQuery;
+    use crate::endpoint::payload::AuditListQuery;
     use crate::enums::AuditTimeInterval;
     use crate::error::AuditError;
     use crate::event::types::EventType;
     use crate::repository::{AuditStatisticsResult, AuthnQuantityResult};
     use crate::search::{AuditPrincipal, AuditSearchService};
-    use crate::service::{AuditService, AuditServiceImpl, build_audit_dict};
+    use crate::service::{AuditService, AuditServiceDefault, build_audit_dict};
 
     struct RecordingSearch {
         called: Rc<RefCell<bool>>,
@@ -140,7 +140,7 @@ mod tests {
             _query: &AuditListQuery,
             _page: &PageModel,
             _current_user: &AuditPrincipal,
-        ) -> Result<Page<crate::endpoint::pojo::AuditListResult>, AuditError> {
+        ) -> Result<Page<crate::endpoint::payload::AuditListResult>, AuditError> {
             *self.called.borrow_mut() = true;
             Ok(Page::new(Vec::new(), Pagination::new(0, 0, 1)))
         }
@@ -266,7 +266,7 @@ mod tests {
     #[test]
     fn rejects_user_querying_another_user_type() {
         let called = Rc::new(RefCell::new(false));
-        let service = AuditServiceImpl::new(RecordingSearch {
+        let service = AuditServiceDefault::new(RecordingSearch {
             called: called.clone(),
         });
         let query = AuditListQuery {

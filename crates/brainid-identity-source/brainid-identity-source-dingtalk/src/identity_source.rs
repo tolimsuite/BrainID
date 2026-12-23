@@ -15,7 +15,7 @@ use brainid_identity_source_core::processor::{
     IdentitySourceEventPostProcessor, IdentitySourceSyncDeptPostProcessor,
     IdentitySourceSyncUserPostProcessor,
 };
-use brainid_identity_source_core::{AbstractDefaultIdentitySource, IdentitySource};
+use brainid_identity_source_core::{DefaultIdentitySourceBase, IdentitySource};
 use brainid_support::exception::BrainIdException;
 use brainid_support::i18n::Messages;
 use serde::{Deserialize, Serialize};
@@ -47,7 +47,7 @@ pub struct DingTalkEventRequest {
 }
 
 pub struct DingTalkIdentitySource {
-    base: AbstractDefaultIdentitySource<DingTalkConfig>,
+    base: DefaultIdentitySourceBase<DingTalkConfig>,
 }
 
 impl DingTalkIdentitySource {
@@ -61,7 +61,7 @@ impl DingTalkIdentitySource {
         identity_source_event_post_processor: Arc<dyn IdentitySourceEventPostProcessor>,
     ) -> Self {
         Self {
-            base: AbstractDefaultIdentitySource::new(
+            base: DefaultIdentitySourceBase::new(
                 id,
                 name,
                 config,

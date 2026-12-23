@@ -1,6 +1,6 @@
 use std::sync::Arc;
 
-use brainid_application_core::AbstractCertApplicationService;
+use brainid_application_core::CertApplicationServiceBase;
 use brainid_application_core::exception::{
     app_cert_not_exist_exception, app_config_not_exist_exception, app_not_exist_exception,
 };
@@ -9,7 +9,7 @@ use brainid_application_core::repository::{
     AppGroupAssociationRepository, AppOidcConfigRepository, AppRepository,
 };
 use brainid_communal::entity::app::AppCertEntity;
-use brainid_communal::entity::app::po::AppOidcConfigPO;
+use brainid_communal::entity::app::row::AppOidcConfigRow;
 use brainid_communal::enums::app::AppCertUsingType;
 use brainid_support::exception::BrainIdException;
 use brainid_support::i18n::Messages;
@@ -19,12 +19,12 @@ use rsa::traits::PrivateKeyParts;
 use crate::jwk::RsaJwk;
 use crate::model::OidcProtocolConfig;
 
-pub struct AbstractOidcApplicationService {
-    cert: AbstractCertApplicationService,
+pub struct OidcApplicationServiceBase {
+    cert: CertApplicationServiceBase,
     app_oidc_config_repository: Arc<dyn AppOidcConfigRepository>,
 }
 
-impl AbstractOidcApplicationService {
+impl OidcApplicationServiceBase {
     pub fn new(
         app_cert_repository: Arc<dyn AppCertRepository>,
         app_group_association_repository: Arc<dyn AppGroupAssociationRepository>,
@@ -34,7 +34,7 @@ impl AbstractOidcApplicationService {
         app_oidc_config_repository: Arc<dyn AppOidcConfigRepository>,
     ) -> Self {
         Self {
-            cert: AbstractCertApplicationService::new(
+            cert: CertApplicationServiceBase::new(
                 app_cert_repository,
                 app_group_association_repository,
                 app_account_repository,
@@ -45,7 +45,7 @@ impl AbstractOidcApplicationService {
         }
     }
 
-    pub fn cert(&self) -> &AbstractCertApplicationService {
+    pub fn cert(&self) -> &CertApplicationServiceBase {
         &self.cert
     }
 
@@ -121,7 +121,7 @@ fn required_field(value: Option<String>) -> Result<String, BrainIdException> {
 }
 
 fn protocol_config_from_po(
-    po: &AppOidcConfigPO,
+    po: &AppOidcConfigRow,
     jwk: RsaJwk,
 ) -> Result<OidcProtocolConfig, BrainIdException> {
     Ok(OidcProtocolConfig {

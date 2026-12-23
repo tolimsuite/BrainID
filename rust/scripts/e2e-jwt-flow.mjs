@@ -979,9 +979,9 @@ class RespConnection {
 
 function redisConnectionOptions() {
   return {
-    host: process.env.BRAINID_E2E_REDIS_HOST || process.env.SPRING_DATA_REDIS_HOST || 'localhost',
-    port: process.env.BRAINID_E2E_REDIS_PORT || process.env.SPRING_DATA_REDIS_PORT || '6379',
-    db: process.env.BRAINID_E2E_REDIS_DB || process.env.SPRING_DATA_REDIS_DATABASE || '9',
+    host: process.env.BRAINID_E2E_REDIS_HOST || process.env.BRAINID_REDIS_HOST || 'localhost',
+    port: process.env.BRAINID_E2E_REDIS_PORT || process.env.BRAINID_REDIS_PORT || '6379',
+    db: process.env.BRAINID_E2E_REDIS_DB || process.env.BRAINID_REDIS_DATABASE || '9',
     password: process.env.BRAINID_E2E_REDIS_PASSWORD || '',
   };
 }
@@ -1339,7 +1339,7 @@ async function runFlow(pair, credentials, material) {
   }
   record('jwtAuthorizationRedis', jwtRedis);
   check('JWT authorization is stored under brainid:protocol:jwt keys with the token TTL', jwtRedis.uidKeyPresent === true && jwtRedis.uidTtlBucketSeconds === FIXTURE.jwt.ttlSeconds && jwtRedis.authorizationFound === true && jwtRedis.idKeyPresent === true && jwtRedis.idTtlBucketSeconds === FIXTURE.jwt.ttlSeconds && jwtRedis.cidContainsAuthorization === true && jwtRedis.correlationMembersMatch === true && jwtRedis.uidInCorrelations === true && jwtRedis.legacyKeyAbsent === true, JSON.stringify(jwtRedis));
-  check('JWT authorization record is Java-compatible JwtAuthentication JSON with a polymorphic UsernamePasswordAuthenticationToken principal', Boolean(jwtRedis.record) && jwtRedis.record.topLevelClass === 'cn.tolim.brainid.protocol.jwt.JwtAuthentication' && jwtRedis.record.principalClass === 'org.springframework.security.authentication.UsernamePasswordAuthenticationToken' && jwtRedis.record.principalAuthenticated === true && jwtRedis.record.authoritiesWrapperClass === 'java.util.Collections$UnmodifiableRandomAccessList' && jwtRedis.record.credentialsNull === true && jwtRedis.record.detailsClass === 'cn.tolim.brainid.support.security.authentication.WebAuthenticationDetails' && jwtRedis.record.userClass === 'cn.tolim.brainid.support.security.userdetails.UserDetails' && jwtRedis.record.userAuthoritiesWrapperClass === 'java.util.Collections$UnmodifiableSet' && jwtRedis.record.legacyPrincipalUsername === null && jwtRedis.record.subject === userId && jwtRedis.record.audience === FIXTURE.jwt.appCode && jwtRedis.record.clientId === FIXTURE.jwt.clientId && jwtRedis.record.issuedAtIsNumber === true && jwtRedis.record.expiresAtIsNumber === true && jwtRedis.record.ttlBucketSeconds === FIXTURE.jwt.ttlSeconds && jwtRedis.record.recordIdMatchesKey === true && jwtRedis.record.tokenMatches === true, JSON.stringify(jwtRedis.record));
+  check('JWT authorization record is Java-compatible JwtAuthentication JSON with a polymorphic UsernamePasswordAuthenticationToken principal', Boolean(jwtRedis.record) && jwtRedis.record.topLevelClass === 'cn.tolim.brainid.protocol.jwt.JwtAuthentication' && jwtRedis.record.principalClass === 'brainid.security.authentication.UsernamePasswordAuthenticationToken' && jwtRedis.record.principalAuthenticated === true && jwtRedis.record.authoritiesWrapperClass === 'java.util.Collections$UnmodifiableRandomAccessList' && jwtRedis.record.credentialsNull === true && jwtRedis.record.detailsClass === 'cn.tolim.brainid.support.security.authentication.WebAuthenticationDetails' && jwtRedis.record.userClass === 'cn.tolim.brainid.support.security.userdetails.UserDetails' && jwtRedis.record.userAuthoritiesWrapperClass === 'java.util.Collections$UnmodifiableSet' && jwtRedis.record.legacyPrincipalUsername === null && jwtRedis.record.subject === userId && jwtRedis.record.audience === FIXTURE.jwt.appCode && jwtRedis.record.clientId === FIXTURE.jwt.clientId && jwtRedis.record.issuedAtIsNumber === true && jwtRedis.record.expiresAtIsNumber === true && jwtRedis.record.ttlBucketSeconds === FIXTURE.jwt.ttlSeconds && jwtRedis.record.recordIdMatchesKey === true && jwtRedis.record.tokenMatches === true, JSON.stringify(jwtRedis.record));
 
 
   // ---- JWT SLO ----

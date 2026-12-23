@@ -197,8 +197,7 @@ fn jwt_authentication_round_trips_as_java_polymorphic_json() {
     assert_eq!(
         value["principal"]["@class"],
         Value::String(
-            "org.springframework.security.authentication.UsernamePasswordAuthenticationToken"
-                .to_string()
+            "brainid.security.authentication.UsernamePasswordAuthenticationToken".to_string()
         )
     );
     assert_eq!(
@@ -222,7 +221,7 @@ fn jwt_authentication_round_trips_as_java_polymorphic_json() {
 fn jwt_authentication_keeps_the_java_polymorphic_principal_object() {
     let issued_at = Utc::now();
     let java_principal = json!({
-        "@class": "org.springframework.security.authentication.UsernamePasswordAuthenticationToken",
+        "@class": "brainid.security.authentication.UsernamePasswordAuthenticationToken",
         "authenticated": true,
         "authorities": ["java.util.Collections$UnmodifiableRandomAccessList", []],
         "credentials": null,
@@ -271,7 +270,7 @@ fn jwt_authentication_accepts_the_java_mapper_json_layout() {
         "issuedAt": 1767225600.0,
         "issuer": "https://idp.example.com",
         "principal": {
-            "@class": "org.springframework.security.authentication.UsernamePasswordAuthenticationToken",
+            "@class": "brainid.security.authentication.UsernamePasswordAuthenticationToken",
             "authenticated": true,
             "authorities": ["java.util.Collections$UnmodifiableRandomAccessList", []],
             "credentials": null,

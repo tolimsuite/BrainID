@@ -1,6 +1,6 @@
 use std::sync::Arc;
 
-use brainid_application_core::AbstractCertApplicationService;
+use brainid_application_core::CertApplicationServiceBase;
 use brainid_application_core::exception::{
     app_cert_not_exist_exception, app_config_not_exist_exception, app_not_exist_exception,
 };
@@ -9,18 +9,18 @@ use brainid_application_core::repository::{
     AppGroupAssociationRepository, AppRepository, AppSamlConfigRepository,
 };
 use brainid_communal::entity::app::AppCertEntity;
-use brainid_communal::entity::app::po::AppSamlConfigPO;
+use brainid_communal::entity::app::row::AppSamlConfigRow;
 use brainid_communal::enums::app::AppCertUsingType;
 use brainid_support::exception::BrainIdException;
 
 use crate::model::SamlProtocolConfig;
 
-pub struct AbstractSamlApplicationService {
-    cert: AbstractCertApplicationService,
+pub struct SamlApplicationServiceBase {
+    cert: CertApplicationServiceBase,
     app_saml_config_repository: Arc<dyn AppSamlConfigRepository>,
 }
 
-impl AbstractSamlApplicationService {
+impl SamlApplicationServiceBase {
     pub fn new(
         app_saml_config_repository: Arc<dyn AppSamlConfigRepository>,
         app_cert_repository: Arc<dyn AppCertRepository>,
@@ -30,7 +30,7 @@ impl AbstractSamlApplicationService {
         app_repository: Arc<dyn AppRepository>,
     ) -> Self {
         Self {
-            cert: AbstractCertApplicationService::new(
+            cert: CertApplicationServiceBase::new(
                 app_cert_repository,
                 app_group_association_repository,
                 app_account_repository,
@@ -41,7 +41,7 @@ impl AbstractSamlApplicationService {
         }
     }
 
-    pub fn cert(&self) -> &AbstractCertApplicationService {
+    pub fn cert(&self) -> &CertApplicationServiceBase {
         &self.cert
     }
 
@@ -93,7 +93,7 @@ fn required_field(value: Option<String>) -> Result<String, BrainIdException> {
 }
 
 fn protocol_config_from_po(
-    po: &AppSamlConfigPO,
+    po: &AppSamlConfigRow,
     signing_cert: &AppCertEntity,
 ) -> Result<SamlProtocolConfig, BrainIdException> {
     Ok(SamlProtocolConfig {

@@ -1,13 +1,13 @@
-mod abstract_saml_application_service;
 mod application_service;
+pub mod contract;
 pub mod converter;
 mod icon;
 pub mod model;
-pub mod pojo;
-mod service_impl;
+mod saml_application_service_base;
+mod standard_service;
 
-pub use abstract_saml_application_service::AbstractSamlApplicationService;
 pub use application_service::SamlApplicationService;
+pub use contract::{AppSamlConfigGetResult, AppSamlProtocolEndpoint, AppSamlSaveConfigParam};
 pub use model::SamlProtocolConfig;
-pub use pojo::{AppSamlConfigGetResult, AppSamlProtocolEndpoint, AppSamlSaveConfigParam};
-pub use service_impl::SamlStandardApplicationServiceImpl;
+pub use saml_application_service_base::SamlApplicationServiceBase;
+pub use standard_service::SamlStandardApplicationService;

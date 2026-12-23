@@ -21,7 +21,7 @@ use crate::AppState;
 use crate::session::{self, ParsedAuthentication};
 
 const MAX_AUDIT_BODY_BYTES: usize = 4 * 1024 * 1024;
-const SECURITY_CONTEXT_ATTRIBUTE: &str = "SPRING_SECURITY_CONTEXT";
+const SECURITY_CONTEXT_ATTRIBUTE: &str = "BRAINID_SECURITY_CONTEXT";
 
 #[derive(Debug, Clone, Copy)]
 pub struct AuditSpec {

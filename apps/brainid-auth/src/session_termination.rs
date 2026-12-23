@@ -109,7 +109,7 @@ mod tests {
             let last_accessed = Utc::now().timestamp_millis();
             let entries = BTreeMap::from([
                 (
-                    "sessionAttr:SPRING_SECURITY_CONTEXT".to_string(),
+                    "sessionAttr:BRAINID_SECURITY_CONTEXT".to_string(),
                     json!({
                         "authentication": {
                             "principal": {"username": username}

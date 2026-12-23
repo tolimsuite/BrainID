@@ -1,7 +1,7 @@
 use std::collections::{BTreeMap, BTreeSet};
 use std::sync::Arc;
 
-use brainid_communal::entity::app::po::AppOidcConfigPO;
+use brainid_communal::entity::app::row::AppOidcConfigRow;
 use brainid_support::i18n::Messages;
 use chrono::{DateTime, Duration, Utc};
 use parking_lot::RwLock;
@@ -229,7 +229,7 @@ impl RegisteredClientBuilder {
 
 pub use brainid_application_oidc::OidcProtocolConfig as OidcClientConfig;
 
-pub fn oidc_client_config_from_app_config(config: &AppOidcConfigPO) -> OidcClientConfig {
+pub fn oidc_client_config_from_app_config(config: &AppOidcConfigRow) -> OidcClientConfig {
     let entity = &config.entity;
     OidcClientConfig {
         app_id: entity.app_id.clone().unwrap_or_default(),
@@ -335,9 +335,9 @@ pub trait RegisteredClientRepository: Send + Sync {
 }
 
 pub trait AppOidcConfigRepository: Send + Sync {
-    fn get_by_app_id(&self, app_id: &str) -> Result<Option<AppOidcConfigPO>, OidcError>;
+    fn get_by_app_id(&self, app_id: &str) -> Result<Option<AppOidcConfigRow>, OidcError>;
 
-    fn get_by_client_id(&self, client_id: &str) -> Result<Option<AppOidcConfigPO>, OidcError>;
+    fn get_by_client_id(&self, client_id: &str) -> Result<Option<AppOidcConfigRow>, OidcError>;
 }
 
 pub struct OidcConfigRegisteredClientRepository {
@@ -349,7 +349,7 @@ impl OidcConfigRegisteredClientRepository {
         Self { repository }
     }
 
-    fn resolve(config: &AppOidcConfigPO) -> RegisteredClient {
+    fn resolve(config: &AppOidcConfigRow) -> RegisteredClient {
         registered_client_from_config(&oidc_client_config_from_app_config(config))
     }
 }

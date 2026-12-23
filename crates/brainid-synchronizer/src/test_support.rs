@@ -33,9 +33,9 @@ use serde_json::Value;
 use crate::configuration::{IdentitySourceFactory, IdentitySourceHandle};
 use crate::password::PasswordEncoder;
 use crate::processor::{
-    AbstractIdentitySourcePostProcessor, DefaultIdentitySourceDeptPostProcessor,
-    DefaultIdentitySourceEventPostProcessor, DefaultIdentitySourceUserPostProcessor,
-    EventProcessorRepositories, ProcessorDependencies,
+    DefaultIdentitySourceDeptPostProcessor, DefaultIdentitySourceEventPostProcessor,
+    DefaultIdentitySourceUserPostProcessor, EventProcessorRepositories,
+    IdentitySourcePostProcessorBase, ProcessorDependencies,
 };
 use crate::repository::{
     AppAccessPolicyRepository, IdentitySourceEventRecordRepository, IdentitySourceRepository,
@@ -1140,9 +1140,9 @@ impl TestServices {
         self
     }
 
-    pub fn base(&self) -> AbstractIdentitySourcePostProcessor {
+    pub fn base(&self) -> IdentitySourcePostProcessorBase {
         let terminator: Arc<dyn UserSessionTerminator> = self.sessions.clone();
-        AbstractIdentitySourcePostProcessor::new(ProcessorDependencies {
+        IdentitySourcePostProcessorBase::new(ProcessorDependencies {
             mail_publisher: self.mail.clone(),
             password_encoder: self.encoder.clone(),
             password_generator: self.generator.clone(),

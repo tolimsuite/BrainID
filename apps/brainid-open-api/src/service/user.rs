@@ -1,6 +1,6 @@
 use async_trait::async_trait;
-use brainid_communal::entity::account::po::UserPO;
 use brainid_communal::entity::account::query::UserListQuery;
+use brainid_communal::entity::account::row::UserRow;
 use brainid_communal::entity::account::{UserDetailEntity, UserEntity};
 use brainid_communal::enums::app::OpenApiScope;
 use brainid_communal::enums::{CheckValidityType, MessageNoticeChannel, UserStatus};
@@ -10,14 +10,14 @@ use chrono::Local;
 use uuid::Uuid;
 
 use crate::access_context::AccessContext;
+use crate::api_models::page::OpenApiPage;
+use crate::api_models::user::{UserCreateParam, UserListResult, UserResult, UserUpdateParam};
 use crate::converters::{
     user_create_param_to_detail_entity, user_create_param_to_user_entity, user_page_to_list_result,
     user_to_result, user_update_param_to_detail_entity, user_update_param_to_user_entity,
 };
 use crate::error::{ServiceError, ServiceResult};
 use crate::password::{PasswordEncoder, PasswordPolicy};
-use crate::pojo::page::OpenApiPage;
-use crate::pojo::user::{UserCreateParam, UserListResult, UserResult, UserUpdateParam};
 use crate::service::Paged;
 use crate::status::OpenApiStatus;
 
@@ -28,7 +28,7 @@ pub trait UserStore: Send + Sync {
         query: &UserListQuery,
         offset: i64,
         limit: i64,
-    ) -> Result<Paged<UserPO>, sqlx::Error>;
+    ) -> Result<Paged<UserRow>, sqlx::Error>;
     async fn find_by_id(&self, id: &str) -> Result<Option<UserEntity>, sqlx::Error>;
     async fn find_by_external_id(
         &self,
@@ -431,7 +431,7 @@ mod tests {
 
     use super::*;
     use crate::access_context::StaticAccessContext;
-    use crate::pojo::user::PasswordInitializeConfig;
+    use crate::api_models::user::PasswordInitializeConfig;
 
     struct FixedEncoder;
 
@@ -494,7 +494,7 @@ mod tests {
         deleted_members: Vec<String>,
         deleted_group_members: Vec<String>,
         list_query: Option<UserListQuery>,
-        list_result: Option<Paged<UserPO>>,
+        list_result: Option<Paged<UserRow>>,
         find_calls: Vec<String>,
     }
 
@@ -510,7 +510,7 @@ mod tests {
             query: &UserListQuery,
             _offset: i64,
             _limit: i64,
-        ) -> Result<Paged<UserPO>, sqlx::Error> {
+        ) -> Result<Paged<UserRow>, sqlx::Error> {
             let mut state = self.state.lock().unwrap();
             state.list_query = Some(query.clone());
             Ok(state.list_result.clone().unwrap_or_else(|| Paged {

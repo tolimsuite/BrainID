@@ -47,8 +47,8 @@ use sqlx::{PgPool, Row};
 use crate::identity::SsoUserLookup;
 use crate::oidc::{LogoutHttpClient, RedisStringStore, SessionIndexRedis};
 use crate::oidc_http::{
-    OidcSessions, OidcUserLookup, SESSION_AUTHENTICATION_ATTRIBUTE, SPRING_SAVED_REQUEST_ATTRIBUTE,
-    SessionAuthentication,
+    BRAINID_SAVED_REQUEST_ATTRIBUTE, OidcSessions, OidcUserLookup,
+    SESSION_AUTHENTICATION_ATTRIBUTE, SessionAuthentication,
 };
 use crate::password::Argon2PasswordEncoder;
 use crate::password_reset::FORGET_PASSWORD_TOKEN_ID;
@@ -636,7 +636,7 @@ impl RedisSessionStore {
     ) -> Result<Option<Value>, BrainIdException> {
         if name == SESSION_AUTHENTICATION_ATTRIBUTE {
             let Some(raw) = self
-                .raw_hash_field(key, "sessionAttr:SPRING_SECURITY_CONTEXT")
+                .raw_hash_field(key, "sessionAttr:BRAINID_SECURITY_CONTEXT")
                 .await?
             else {
                 return Ok(None);
@@ -1789,12 +1789,12 @@ impl OidcSessions for RedisOidcSessions {
     ) -> Result<(), BrainIdException> {
         let store = RedisSessionStore::new(self.redis.clone());
         let value = serde_json::to_value(saved).map_err(storage_error)?;
-        SessionAttributes::set(&store, session_id, SPRING_SAVED_REQUEST_ATTRIBUTE, value).await
+        SessionAttributes::set(&store, session_id, BRAINID_SAVED_REQUEST_ATTRIBUTE, value).await
     }
 
     async fn remove_saved_request(&self, session_id: &str) -> Result<(), BrainIdException> {
         let store = RedisSessionStore::new(self.redis.clone());
-        SessionAttributes::remove(&store, session_id, SPRING_SAVED_REQUEST_ATTRIBUTE).await
+        SessionAttributes::remove(&store, session_id, BRAINID_SAVED_REQUEST_ATTRIBUTE).await
     }
 
     async fn remove_session(&self, session_id: &str) -> Result<(), BrainIdException> {
@@ -1988,7 +1988,7 @@ impl crate::identity::IdentityProviderStore for PgIdentityProviderStore {
         &self,
         provider_id: &str,
         open_id: &str,
-    ) -> Result<Option<brainid_communal::entity::account::po::UserIdpBindPO>, BrainIdException>
+    ) -> Result<Option<brainid_communal::entity::account::row::UserIdpBindRow>, BrainIdException>
     {
         let row = sqlx::query(
             "SELECT b.id_, b.user_id, t.open_id, t.union_id, t.idp_id, t.idp_type, t.nick_name, t.email_, t.mobile_, t.state_code FROM brainid_user_idp_bind b JOIN brainid_third_party_user t ON t.id_ = b.third_party_user_id WHERE t.idp_id = $1 AND t.open_id = $2 AND COALESCE(b.is_deleted, false) = false AND COALESCE(t.is_deleted, false) = false LIMIT 1",
@@ -2005,19 +2005,21 @@ impl crate::identity::IdentityProviderStore for PgIdentityProviderStore {
             row.try_get::<Option<String>, _>(column)
                 .map_err(storage_error)
         };
-        Ok(Some(brainid_communal::entity::account::po::UserIdpBindPO {
-            id: text("id_")?,
-            user_id: text("user_id")?,
-            email: text("email_")?,
-            state_code: text("state_code")?,
-            mobile: text("mobile_")?,
-            open_id: text("open_id")?,
-            union_id: text("union_id")?,
-            idp_id: text("idp_id")?,
-            idp_type: text("idp_type")?,
-            nick_name: text("nick_name")?,
-            ..Default::default()
-        }))
+        Ok(Some(
+            brainid_communal::entity::account::row::UserIdpBindRow {
+                id: text("id_")?,
+                user_id: text("user_id")?,
+                email: text("email_")?,
+                state_code: text("state_code")?,
+                mobile: text("mobile_")?,
+                open_id: text("open_id")?,
+                union_id: text("union_id")?,
+                idp_id: text("idp_id")?,
+                idp_type: text("idp_type")?,
+                nick_name: text("nick_name")?,
+                ..Default::default()
+            },
+        ))
     }
 
     async fn find_third_party_user(
@@ -2298,7 +2300,7 @@ mod tests {
     fn session_attribute_write_keeps_other_session_attributes() {
         let existing = json!({
             "attributes": {
-                "SPRING_SECURITY_SAVED_REQUEST": {"action": "/oauth2/authorize"}
+                "BRAINID_SECURITY_SAVED_REQUEST": {"action": "/oauth2/authorize"}
             },
             "creationTime": 1
         })
@@ -2308,7 +2310,7 @@ mod tests {
                 .unwrap();
         let document: Value = serde_json::from_str(&payload).unwrap();
         assert_eq!(
-            document["attributes"]["SPRING_SECURITY_SAVED_REQUEST"]["action"],
+            document["attributes"]["BRAINID_SECURITY_SAVED_REQUEST"]["action"],
             "/oauth2/authorize"
         );
         assert_eq!(document["attributes"]["BRAINID_LOGIN_SECRET"], "value");
@@ -2319,10 +2321,10 @@ mod tests {
     fn maps_spring_security_context_into_oidc_authentication_attributes() {
         let context = json!({
             "authentication": {
-                "@class": "org.springframework.security.authentication.RememberMeAuthenticationToken",
+                "@class": "brainid.security.authentication.RememberMeAuthenticationToken",
                 "authenticated": true,
                 "authorities": ["java.util.ArrayList", [
-                    {"@class": "org.springframework.security.core.authority.FactorGrantedAuthority", "authority": "FACTOR_remember_me"}
+                    {"@class": "brainid.security.core.authority.FactorGrantedAuthority", "authority": "FACTOR_remember_me"}
                 ]],
                 "details": {
                     "authenticationTime": "2026-12-22 15:47:56",

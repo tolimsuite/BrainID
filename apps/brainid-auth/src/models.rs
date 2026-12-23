@@ -128,7 +128,7 @@ mod tests {
     use super::*;
 
     #[test]
-    fn request_pojos_use_camel_case_and_validate_required_fields() {
+    fn request_models_use_camel_case_and_validate_required_fields() {
         let prepare: PrepareForgetPasswordRequest =
             serde_json::from_str(r#"{"recipient":"a@b.com","code":"123456"}"#).unwrap();
         assert_eq!(prepare.recipient, "a@b.com");
@@ -165,7 +165,7 @@ mod tests {
     }
 
     #[test]
-    fn mfa_config_result_serializes_like_the_java_pojo() {
+    fn mfa_config_result_serializes_with_expected_camel_case_fields() {
         let result = MfaChallengeResult {
             methods: vec![MfaMethod::Sms, MfaMethod::Otp],
             totp_bound: false,

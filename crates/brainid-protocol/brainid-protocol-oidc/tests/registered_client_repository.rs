@@ -3,7 +3,7 @@ mod support;
 use std::sync::Arc;
 
 use brainid_communal::entity::app::AppOidcConfigEntity;
-use brainid_communal::entity::app::po::AppOidcConfigPO;
+use brainid_communal::entity::app::row::AppOidcConfigRow;
 use brainid_protocol_oidc::client::{
     AppOidcConfigRepository, OidcClientConfig, OidcConfigRegisteredClientRepository,
     RegisteredClientRepository, oidc_client_config_from_app_config,
@@ -11,8 +11,8 @@ use brainid_protocol_oidc::client::{
 use brainid_protocol_oidc::error::OidcError;
 use chrono::Duration;
 
-fn po() -> AppOidcConfigPO {
-    AppOidcConfigPO {
+fn po() -> AppOidcConfigRow {
+    AppOidcConfigRow {
         app_code: Some("app-code".into()),
         app_name: Some("App".into()),
         app_template: Some("oidc".into()),
@@ -44,14 +44,14 @@ fn po() -> AppOidcConfigPO {
     }
 }
 
-struct ConfigRepository(AppOidcConfigPO);
+struct ConfigRepository(AppOidcConfigRow);
 
 impl AppOidcConfigRepository for ConfigRepository {
-    fn get_by_app_id(&self, app_id: &str) -> Result<Option<AppOidcConfigPO>, OidcError> {
+    fn get_by_app_id(&self, app_id: &str) -> Result<Option<AppOidcConfigRow>, OidcError> {
         Ok((app_id == "app-id").then(|| self.0.clone()))
     }
 
-    fn get_by_client_id(&self, client_id: &str) -> Result<Option<AppOidcConfigPO>, OidcError> {
+    fn get_by_client_id(&self, client_id: &str) -> Result<Option<AppOidcConfigRow>, OidcError> {
         Ok((client_id == "client-id").then(|| self.0.clone()))
     }
 }

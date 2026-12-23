@@ -3,7 +3,7 @@ use std::time::Instant;
 
 use async_trait::async_trait;
 use brainid_communal::entity::account::UserEntity;
-use brainid_communal::entity::app::po::AppPO;
+use brainid_communal::entity::app::row::AppRow;
 use brainid_communal::enums::UserStatus;
 use brainid_support::i18n::Messages;
 use brainid_support::repository::base::BaseEntity;
@@ -74,7 +74,7 @@ pub trait UserStore: Send + Sync {
     async fn find_by_email(&self, email: &str) -> Result<Option<UserEntity>, ApiError>;
     async fn user_group_ids(&self, user_id: &str) -> Result<Vec<String>, ApiError>;
     async fn organization_ids(&self, user_id: &str) -> Result<Vec<String>, ApiError>;
-    async fn accessible_apps(&self, subject_ids: &[String]) -> Result<Vec<AppPO>, ApiError>;
+    async fn accessible_apps(&self, subject_ids: &[String]) -> Result<Vec<AppRow>, ApiError>;
 }
 
 pub struct UserService {
@@ -156,7 +156,7 @@ pub fn user_details_from_entity(user: UserEntity, applications: Vec<Application>
     }
 }
 
-pub fn application_from_app_po(po: &AppPO) -> Application {
+pub fn application_from_app_po(po: &AppRow) -> Application {
     Application::new(
         po.entity.base.id.clone().unwrap_or_default(),
         po.entity.code.clone().unwrap_or_default(),
@@ -271,7 +271,7 @@ impl UserStore for PostgresUserStore {
         Ok(rows.into_iter().map(|(org_id,)| org_id).collect())
     }
 
-    async fn accessible_apps(&self, subject_ids: &[String]) -> Result<Vec<AppPO>, ApiError> {
+    async fn accessible_apps(&self, subject_ids: &[String]) -> Result<Vec<AppRow>, ApiError> {
         let rows = sqlx::query(
             "SELECT a.id_, a.name_, a.code_, a.template_, a.protocol_, a.type_, a.icon_, a.init_login_url, a.authorization_type, a.is_enabled, COALESCE(array_agg(DISTINCT aga.group_id) FILTER (WHERE aga.group_id IS NOT NULL), '{}'::text[]) AS group_ids FROM brainid_app a LEFT JOIN brainid_app_access_policy p ON p.app_id = a.id_ AND p.is_enabled = TRUE AND (p.is_deleted IS NULL OR p.is_deleted = FALSE) LEFT JOIN brainid_app_group_association aga ON aga.app_id = a.id_ AND (aga.is_deleted IS NULL OR aga.is_deleted = FALSE) WHERE a.is_enabled = TRUE AND (a.is_deleted IS NULL OR a.is_deleted = FALSE) AND (a.authorization_type = 'all_access' OR p.subject_id = ANY($1)) GROUP BY a.id_",
         )
@@ -287,7 +287,7 @@ impl UserStore for PostgresUserStore {
                 id: row.try_get("id_")?,
                 ..BaseEntity::default()
             };
-            apps.push(AppPO {
+            apps.push(AppRow {
                 entity: brainid_communal::entity::app::AppEntity {
                     base,
                     name: row.try_get("name_")?,
@@ -334,7 +334,7 @@ mod tests {
         user: Mutex<Option<UserEntity>>,
         groups: Vec<String>,
         organizations: Vec<String>,
-        apps: Vec<AppPO>,
+        apps: Vec<AppRow>,
         lookups: Mutex<Vec<String>>,
         fail_username: bool,
         by_username: Option<UserEntity>,
@@ -376,7 +376,7 @@ mod tests {
             Ok(self.organizations.clone())
         }
 
-        async fn accessible_apps(&self, _subject_ids: &[String]) -> Result<Vec<AppPO>, ApiError> {
+        async fn accessible_apps(&self, _subject_ids: &[String]) -> Result<Vec<AppRow>, ApiError> {
             Ok(self.apps.clone())
         }
     }
@@ -393,8 +393,8 @@ mod tests {
         }
     }
 
-    fn app(id: &str, code: &str) -> AppPO {
-        AppPO {
+    fn app(id: &str, code: &str) -> AppRow {
+        AppRow {
             entity: brainid_communal::entity::app::AppEntity {
                 base: BaseEntity {
                     id: Some(id.to_string()),

@@ -4,8 +4,8 @@ use brainid_support::i18n::Messages;
 use brainid_support::result::ApiRestResult;
 
 use crate::enums::ViewContentType;
-use crate::storage::abstract_storage::Storage;
 use crate::storage::exception::StorageProviderException;
+use crate::storage::storage_base::Storage;
 
 pub const ALLOWED_UPLOAD_CONTENT_TYPES: [&str; 4] = [
     "image/jpeg",

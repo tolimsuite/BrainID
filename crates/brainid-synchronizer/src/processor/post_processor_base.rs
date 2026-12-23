@@ -43,7 +43,7 @@ pub struct ProcessorDependencies {
 }
 
 #[derive(Clone)]
-pub struct AbstractIdentitySourcePostProcessor {
+pub struct IdentitySourcePostProcessorBase {
     pub(crate) password_encoder: Arc<dyn PasswordEncoder>,
     pub(crate) password_generator: Arc<dyn PasswordGenerator + Send + Sync>,
     pub(crate) mail_publisher: Arc<dyn MailPublisher>,
@@ -56,7 +56,7 @@ pub struct AbstractIdentitySourcePostProcessor {
     pub(crate) session_terminators: Vec<Arc<dyn UserSessionTerminator>>,
 }
 
-impl AbstractIdentitySourcePostProcessor {
+impl IdentitySourcePostProcessorBase {
     pub fn new(dependencies: ProcessorDependencies) -> Self {
         Self {
             password_encoder: dependencies.password_encoder,
@@ -584,41 +584,39 @@ mod tests {
     #[tokio::test]
     async fn resolves_provider_roots_and_data_origins() {
         assert_eq!(
-            AbstractIdentitySourcePostProcessor::get_root_external_id(Some(
+            IdentitySourcePostProcessorBase::get_root_external_id(Some(
                 IdentitySourceProvider::Dingtalk
             ))
             .unwrap(),
             "1"
         );
         assert_eq!(
-            AbstractIdentitySourcePostProcessor::get_root_external_id(Some(
+            IdentitySourcePostProcessorBase::get_root_external_id(Some(
                 IdentitySourceProvider::Feishu
             ))
             .unwrap(),
             "0"
         );
         assert_eq!(
-            AbstractIdentitySourcePostProcessor::get_data_origin(Some(
+            IdentitySourcePostProcessorBase::get_data_origin(Some(
                 IdentitySourceProvider::Dingtalk
             ))
             .unwrap(),
             DataOrigin::DingTalk
         );
         assert_eq!(
-            AbstractIdentitySourcePostProcessor::get_data_origin(Some(
-                IdentitySourceProvider::Feishu
-            ))
-            .unwrap(),
+            IdentitySourcePostProcessorBase::get_data_origin(Some(IdentitySourceProvider::Feishu))
+                .unwrap(),
             DataOrigin::FeiShu
         );
         assert_eq!(
-            AbstractIdentitySourcePostProcessor::get_root_external_id(None)
+            IdentitySourcePostProcessorBase::get_root_external_id(None)
                 .unwrap_err()
                 .error_code(),
             "identity_source_not_exist"
         );
         assert_eq!(
-            AbstractIdentitySourcePostProcessor::get_data_origin(None)
+            IdentitySourcePostProcessorBase::get_data_origin(None)
                 .unwrap_err()
                 .error_code(),
             "identity_source_not_exist"

@@ -1,8 +1,8 @@
 use async_trait::async_trait;
 use brainid_support::i18n::Messages;
 
-use crate::storage::abstract_storage::Storage;
 use crate::storage::exception::StorageProviderException;
+use crate::storage::storage_base::Storage;
 
 #[derive(Debug, Clone, Copy, Default)]
 pub struct NoneStorage;

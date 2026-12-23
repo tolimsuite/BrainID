@@ -15,19 +15,19 @@ use brainid_support::enums::BaseEnum;
 use brainid_support::exception::BrainIdException;
 use brainid_support::i18n::Messages;
 
-use crate::abstract_form_application_service::AbstractFormApplicationService;
 use crate::application_service::FormApplicationService;
+use crate::contract::AppFormSaveConfigParam;
 use crate::converter::AppFormConfigConverter;
+use crate::form_application_service_base::FormApplicationServiceBase;
 use crate::icon::BASE64_ICON;
 use crate::model::FormProtocolConfig;
-use crate::pojo::AppFormSaveConfigParam;
 
-pub struct FormStandardApplicationServiceImpl {
-    service: AbstractFormApplicationService,
+pub struct FormStandardApplicationService {
+    service: FormApplicationServiceBase,
     uc_public_base_url: String,
 }
 
-impl FormStandardApplicationServiceImpl {
+impl FormStandardApplicationService {
     pub fn new(
         app_account_repository: Arc<dyn AppAccountRepository>,
         app_group_association_repository: Arc<dyn AppGroupAssociationRepository>,
@@ -37,7 +37,7 @@ impl FormStandardApplicationServiceImpl {
         uc_public_base_url: impl Into<String>,
     ) -> Self {
         Self {
-            service: AbstractFormApplicationService::new(
+            service: FormApplicationServiceBase::new(
                 app_repository,
                 app_group_association_repository,
                 app_account_repository,
@@ -65,7 +65,7 @@ impl FormStandardApplicationServiceImpl {
 }
 
 #[async_trait]
-impl FormApplicationService for FormStandardApplicationServiceImpl {
+impl FormApplicationService for FormStandardApplicationService {
     async fn get_protocol_config(
         &self,
         app_code: &str,
@@ -75,7 +75,7 @@ impl FormApplicationService for FormStandardApplicationServiceImpl {
 }
 
 #[async_trait]
-impl ApplicationService for FormStandardApplicationServiceImpl {
+impl ApplicationService for FormStandardApplicationService {
     fn code(&self) -> String {
         AppProtocol::Form.code_str().to_string()
     }
@@ -236,7 +236,7 @@ mod tests {
     use std::sync::Mutex;
     use std::sync::atomic::{AtomicUsize, Ordering};
 
-    use brainid_communal::entity::app::po::AppFormConfigPO;
+    use brainid_communal::entity::app::row::AppFormConfigRow;
     use brainid_communal::entity::app::{AppAccountEntity, AppGroupAssociationEntity, OtherField};
     use brainid_communal::enums::app::FormEncryptType;
     use brainid_support::i18n::{Locale, with_locale};
@@ -248,8 +248,8 @@ mod tests {
     struct FakeRepos {
         apps: Mutex<HashMap<String, AppEntity>>,
         form_entities: Mutex<HashMap<String, AppFormConfigEntity>>,
-        form_pos: Mutex<HashMap<String, AppFormConfigPO>>,
-        form_by_code: Mutex<HashMap<String, AppFormConfigPO>>,
+        form_pos: Mutex<HashMap<String, AppFormConfigRow>>,
+        form_by_code: Mutex<HashMap<String, AppFormConfigRow>>,
         next_id: AtomicUsize,
         deleted_apps: Mutex<Vec<String>>,
         deleted_accounts: Mutex<Vec<String>>,
@@ -275,7 +275,7 @@ mod tests {
             );
         }
 
-        fn seed_po(&self, po: AppFormConfigPO) {
+        fn seed_po(&self, po: AppFormConfigRow) {
             let app_id = po.entity.app_id.clone().unwrap_or_default();
             let app_code = po.app_code.clone().unwrap_or_default();
             self.form_pos.lock().unwrap().insert(app_id, po.clone());
@@ -366,7 +366,7 @@ mod tests {
         async fn find_by_app_code(
             &self,
             app_code: &str,
-        ) -> Result<Option<AppFormConfigPO>, BrainIdException> {
+        ) -> Result<Option<AppFormConfigRow>, BrainIdException> {
             Ok(self.form_by_code.lock().unwrap().get(app_code).cloned())
         }
 
@@ -380,7 +380,7 @@ mod tests {
         async fn get_by_app_id(
             &self,
             app_id: &str,
-        ) -> Result<Option<AppFormConfigPO>, BrainIdException> {
+        ) -> Result<Option<AppFormConfigRow>, BrainIdException> {
             Ok(self.form_pos.lock().unwrap().get(app_id).cloned())
         }
 
@@ -398,13 +398,13 @@ mod tests {
         }
     }
 
-    fn service(repos: Arc<FakeRepos>) -> FormStandardApplicationServiceImpl {
+    fn service(repos: Arc<FakeRepos>) -> FormStandardApplicationService {
         let accounts: Arc<dyn AppAccountRepository> = repos.clone();
         let groups: Arc<dyn AppGroupAssociationRepository> = repos.clone();
         let form: Arc<dyn AppFormConfigRepository> = repos.clone();
         let apps: Arc<dyn AppRepository> = repos.clone();
         let policies: Arc<dyn AppAccessPolicyRepository> = repos;
-        FormStandardApplicationServiceImpl::new(
+        FormStandardApplicationService::new(
             accounts,
             groups,
             form,
@@ -414,8 +414,8 @@ mod tests {
         )
     }
 
-    fn full_form_po() -> AppFormConfigPO {
-        AppFormConfigPO {
+    fn full_form_po() -> AppFormConfigRow {
+        AppFormConfigRow {
             entity: AppFormConfigEntity {
                 app_id: Some("app-1".to_string()),
                 login_url: Some("https://login.example.com".to_string()),

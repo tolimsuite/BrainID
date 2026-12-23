@@ -18,7 +18,7 @@ fn main() {
     tracing_subscriber::fmt().with_env_filter("info").init();
     let factory = RabbitMqPublisherFactory::from_env_if_configured()
         .expect("valid RabbitMQ configuration")
-        .expect("SPRING_RABBITMQ_* is not configured");
+        .expect("BRAINID_RABBITMQ_* is not configured");
     let redis_url = config::redis_url();
     let client = redis::Client::open(redis_url.clone()).expect("redis client");
     let mut connection = client.get_connection().expect("redis connection");
@@ -60,7 +60,7 @@ fn main() {
     let _: () = connection
         .hset(
             &session_key,
-            "sessionAttr:SPRING_SECURITY_CONTEXT",
+            "sessionAttr:BRAINID_SECURITY_CONTEXT",
             context.to_string(),
         )
         .expect("hset session");

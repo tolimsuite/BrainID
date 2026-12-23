@@ -3,9 +3,9 @@ use sha2::Sha256;
 
 use crate::crypto::constant_time_equals;
 
-const SPRING_PBKDF2_SALT_LENGTH: usize = 16;
-const SPRING_PBKDF2_HASH_LENGTH: usize = 32;
-const SPRING_PBKDF2_ITERATIONS: u32 = 310_000;
+const PBKDF2_SALT_LENGTH: usize = 16;
+const PBKDF2_HASH_LENGTH: usize = 32;
+const PBKDF2_ITERATIONS: u32 = 310_000;
 
 pub fn verify_bcrypt(raw_password: &str, encoded_password: &str) -> bool {
     bcrypt::verify(raw_password, encoded_password).unwrap_or(false)
@@ -15,15 +15,15 @@ pub fn verify_pbkdf2(raw_password: &str, encoded_password: &str) -> bool {
     let Ok(decoded) = hex::decode(encoded_password) else {
         return false;
     };
-    if decoded.len() != SPRING_PBKDF2_SALT_LENGTH + SPRING_PBKDF2_HASH_LENGTH {
+    if decoded.len() != PBKDF2_SALT_LENGTH + PBKDF2_HASH_LENGTH {
         return false;
     }
-    let (salt, expected) = decoded.split_at(SPRING_PBKDF2_SALT_LENGTH);
-    let mut actual = [0u8; SPRING_PBKDF2_HASH_LENGTH];
+    let (salt, expected) = decoded.split_at(PBKDF2_SALT_LENGTH);
+    let mut actual = [0u8; PBKDF2_HASH_LENGTH];
     pbkdf2_hmac::<Sha256>(
         raw_password.as_bytes(),
         salt,
-        SPRING_PBKDF2_ITERATIONS,
+        PBKDF2_ITERATIONS,
         &mut actual,
     );
     constant_time_equals(expected, &actual)

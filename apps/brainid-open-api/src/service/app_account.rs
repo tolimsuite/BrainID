@@ -1,20 +1,20 @@
 use async_trait::async_trait;
 use brainid_communal::entity::app::AppAccountEntity;
-use brainid_communal::entity::app::po::AppAccountPO;
 use brainid_communal::entity::app::query::AppAccountQueryParam;
+use brainid_communal::entity::app::row::AppAccountRow;
 use brainid_communal::enums::app::OpenApiScope;
 use brainid_support::repository::page::PageModel;
 
 use crate::access_context::AccessContext;
+use crate::api_models::app_account::{
+    AppAccountCreateParam, AppAccountListResult, OapiV1AppAccountQuery,
+};
+use crate::api_models::page::OpenApiPage;
 use crate::converters::{
     app_account_create_param_to_entity, app_account_page_to_result,
     app_account_query_to_query_param,
 };
 use crate::error::{ServiceError, ServiceResult};
-use crate::pojo::app_account::{
-    AppAccountCreateParam, AppAccountListResult, OapiV1AppAccountQuery,
-};
-use crate::pojo::page::OpenApiPage;
 use crate::service::Paged;
 use crate::status::OpenApiStatus;
 
@@ -25,7 +25,7 @@ pub trait AppAccountStore: Send + Sync {
         query: &AppAccountQueryParam,
         offset: i64,
         limit: i64,
-    ) -> Result<Paged<AppAccountPO>, sqlx::Error>;
+    ) -> Result<Paged<AppAccountRow>, sqlx::Error>;
     async fn find_by_app_id_and_user_id(
         &self,
         app_id: &str,
@@ -161,7 +161,7 @@ mod tests {
         queries: Mutex<Vec<AppAccountQueryParam>>,
         saves: Mutex<Vec<AppAccountEntity>>,
         deletes: Mutex<Vec<String>>,
-        list_result: Mutex<Option<Paged<AppAccountPO>>>,
+        list_result: Mutex<Option<Paged<AppAccountRow>>>,
     }
 
     #[async_trait]
@@ -171,7 +171,7 @@ mod tests {
             query: &AppAccountQueryParam,
             _offset: i64,
             _limit: i64,
-        ) -> Result<Paged<AppAccountPO>, sqlx::Error> {
+        ) -> Result<Paged<AppAccountRow>, sqlx::Error> {
             self.queries.lock().unwrap().push(query.clone());
             Ok(self
                 .list_result

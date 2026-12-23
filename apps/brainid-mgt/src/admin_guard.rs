@@ -11,7 +11,7 @@ use serde_json::Value;
 use crate::state::AppState;
 
 pub const SESSION_NAMESPACE: &str = "brainid:mgt:session:sessions:";
-pub const SPRING_SECURITY_CONTEXT: &str = "SPRING_SECURITY_CONTEXT";
+pub const BRAINID_SECURITY_CONTEXT: &str = "BRAINID_SECURITY_CONTEXT";
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct AdminIdentity {
@@ -79,8 +79,8 @@ pub fn admin_identity_from_context(context: &Value, session_id: &str) -> Option<
 
 pub fn parse_security_context(entries: &HashMap<String, String>) -> Option<Value> {
     let raw = entries
-        .get(&format!("sessionAttr:{SPRING_SECURITY_CONTEXT}"))
-        .or_else(|| entries.get(SPRING_SECURITY_CONTEXT))?;
+        .get(&format!("sessionAttr:{BRAINID_SECURITY_CONTEXT}"))
+        .or_else(|| entries.get(BRAINID_SECURITY_CONTEXT))?;
     let mut value: Value = serde_json::from_str(raw).ok()?;
     if let Some(text) = value.as_str() {
         value = serde_json::from_str(text).ok()?;
@@ -233,7 +233,7 @@ mod tests {
     fn parses_security_context_attribute() {
         let mut entries = HashMap::new();
         entries.insert(
-            "sessionAttr:SPRING_SECURITY_CONTEXT".to_string(),
+            "sessionAttr:BRAINID_SECURITY_CONTEXT".to_string(),
             json!({"authentication": {"principal": {"userType": {"type": "admin"}}}}).to_string(),
         );
         let context = parse_security_context(&entries).unwrap();

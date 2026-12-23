@@ -37,7 +37,7 @@ use crate::login_flow::{
 use crate::oidc_http::SESSION_AUTHENTICATION_ATTRIBUTE;
 use crate::ports::{PasswordEncoder, SessionAttributes};
 
-pub const OAUTH2_AUTHORIZATION_REQUEST_ATTRIBUTE: &str = "org.springframework.security.oauth2.client.web.HttpSessionOAuth2AuthorizationRequestRepository.AUTHORIZATION_REQUEST";
+pub const OAUTH2_AUTHORIZATION_REQUEST_ATTRIBUTE: &str = "brainid.security.oauth2.client.web.HttpSessionOAuth2AuthorizationRequestRepository.AUTHORIZATION_REQUEST";
 pub const IDP_NOT_BIND_ATTRIBUTE: &str = "brainid.auth.idp_not_bind";
 
 pub const DINGTALK_OAUTH: &str = "dingtalk_oauth";
@@ -1191,7 +1191,7 @@ mod tests {
     use axum::body::Body;
     use axum::http::{Request as HttpRequest, StatusCode};
     use axum::routing::{get, post};
-    use brainid_communal::entity::account::po::UserIdpBindPO;
+    use brainid_communal::entity::account::row::UserIdpBindRow;
     use brainid_communal::entity::account::{ThirdPartyUserEntity, UserEntity, UserIdpBindEntity};
     use brainid_support::repository::base::BaseEntity;
     use http_body_util::BodyExt;
@@ -1234,7 +1234,7 @@ mod tests {
     #[derive(Default)]
     struct FakeStore {
         provider: Mutex<Option<IdentityProviderEntity>>,
-        bind: Mutex<Option<UserIdpBindPO>>,
+        bind: Mutex<Option<UserIdpBindRow>>,
         third_party: Mutex<Option<ThirdPartyUserEntity>>,
         saved_binds: Mutex<Vec<UserIdpBindEntity>>,
         saved_third_party: Mutex<Vec<ThirdPartyUserEntity>>,
@@ -1255,7 +1255,7 @@ mod tests {
             &self,
             _provider_id: &str,
             _open_id: &str,
-        ) -> Result<Option<UserIdpBindPO>, BrainIdException> {
+        ) -> Result<Option<UserIdpBindRow>, BrainIdException> {
             Ok(self.bind.lock().unwrap().clone())
         }
         async fn find_third_party_user(
@@ -1447,7 +1447,7 @@ mod tests {
         let store = Arc::new(FakeStore::default());
         *store.provider.lock().unwrap() = Some(entity.clone());
         if bound {
-            *store.bind.lock().unwrap() = Some(UserIdpBindPO {
+            *store.bind.lock().unwrap() = Some(UserIdpBindRow {
                 user_id: Some("user-1".into()),
                 open_id: Some("open-1".into()),
                 idp_id: Some("idp-1".into()),
@@ -1599,7 +1599,7 @@ mod tests {
     #[test]
     fn parses_spring_oauth2_authorization_request_session_values() {
         let value = serde_json::json!([
-            "org.springframework.security.oauth2.core.endpoint.OAuth2AuthorizationRequest",
+            "brainid.security.oauth2.core.endpoint.OAuth2AuthorizationRequest",
             {
                 "authorizationUri": "https://login.dingtalk.com/oauth2/auth",
                 "clientId": "k",

@@ -30,11 +30,11 @@ pub trait FormAuthorizationService: Send + Sync {
 }
 
 #[derive(Clone)]
-pub struct AbstractFormAuthorizationService {
+pub struct FormAuthorizationServiceBase {
     application_service_loader: Arc<ApplicationServiceLoader>,
 }
 
-impl AbstractFormAuthorizationService {
+impl FormAuthorizationServiceBase {
     pub fn new(application_service_loader: Arc<ApplicationServiceLoader>) -> Self {
         Self {
             application_service_loader,
@@ -58,7 +58,7 @@ impl AbstractFormAuthorizationService {
 }
 
 #[async_trait]
-impl FormAuthorizationService for AbstractFormAuthorizationService {
+impl FormAuthorizationService for FormAuthorizationServiceBase {
     async fn get_default_login_account(
         &self,
         client: &FormRegisteredClient,
@@ -70,13 +70,13 @@ impl FormAuthorizationService for AbstractFormAuthorizationService {
 
 #[derive(Clone)]
 pub struct InMemoryFormAuthorizationService {
-    service: AbstractFormAuthorizationService,
+    service: FormAuthorizationServiceBase,
 }
 
 impl InMemoryFormAuthorizationService {
     pub fn new(application_service_loader: Arc<ApplicationServiceLoader>) -> Self {
         Self {
-            service: AbstractFormAuthorizationService::new(application_service_loader),
+            service: FormAuthorizationServiceBase::new(application_service_loader),
         }
     }
 }
@@ -94,13 +94,13 @@ impl FormAuthorizationService for InMemoryFormAuthorizationService {
 
 #[derive(Clone)]
 pub struct RedisFormAuthorizationService {
-    service: AbstractFormAuthorizationService,
+    service: FormAuthorizationServiceBase,
 }
 
 impl RedisFormAuthorizationService {
     pub fn new(application_service_loader: Arc<ApplicationServiceLoader>) -> Self {
         Self {
-            service: AbstractFormAuthorizationService::new(application_service_loader),
+            service: FormAuthorizationServiceBase::new(application_service_loader),
         }
     }
 }

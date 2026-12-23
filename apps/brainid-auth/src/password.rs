@@ -10,11 +10,11 @@ use brainid_support::i18n::Messages;
 use crate::ports::PasswordEncoder;
 
 /// Spring Security's default Argon2PasswordEncoder parameters.
-pub const SPRING_MEMORY_KIB: u32 = 1 << 14;
-pub const SPRING_ITERATIONS: u32 = 2;
-pub const SPRING_PARALLELISM: u32 = 1;
-pub const SPRING_HASH_LENGTH: usize = 32;
-pub const SPRING_SALT_LENGTH: usize = 16;
+pub const ARGON2_MEMORY_KIB: u32 = 1 << 14;
+pub const ARGON2_ITERATIONS: u32 = 2;
+pub const ARGON2_PARALLELISM: u32 = 1;
+pub const ARGON2_HASH_LENGTH: usize = 32;
+pub const ARGON2_SALT_LENGTH: usize = 16;
 
 #[derive(Debug, Default, Clone, Copy)]
 pub struct Argon2PasswordEncoder;
@@ -22,10 +22,10 @@ pub struct Argon2PasswordEncoder;
 impl Argon2PasswordEncoder {
     fn argon2() -> Argon2<'static> {
         let params = Params::new(
-            SPRING_MEMORY_KIB,
-            SPRING_ITERATIONS,
-            SPRING_PARALLELISM,
-            Some(SPRING_HASH_LENGTH),
+            ARGON2_MEMORY_KIB,
+            ARGON2_ITERATIONS,
+            ARGON2_PARALLELISM,
+            Some(ARGON2_HASH_LENGTH),
         )
         .expect("static Argon2 parameters are valid");
         Argon2::new(Algorithm::Argon2id, Version::V0x13, params)
@@ -59,7 +59,7 @@ impl PasswordEncoder for Argon2PasswordEncoder {
     }
 
     fn encode(&self, raw_password: &str) -> Result<String, BrainIdException> {
-        let salt_bytes = crypto::random_bytes(SPRING_SALT_LENGTH);
+        let salt_bytes = crypto::random_bytes(ARGON2_SALT_LENGTH);
         let salt = SaltString::encode_b64(&salt_bytes)
             .map_err(|_| Self::error("error.uc.userdetail.operation_failed"))?;
         let hash = Self::argon2()

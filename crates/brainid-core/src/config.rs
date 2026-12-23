@@ -9,13 +9,13 @@ pub struct DataSourceConfig {
 
 impl DataSourceConfig {
     pub fn from_env() -> Self {
-        let jdbc = env::var("SPRING_DATASOURCE_URL")
+        let jdbc = env::var("BRAINID_DATASOURCE_URL")
             .unwrap_or_else(|_| "jdbc:postgresql://localhost:5432/brainid".to_string());
         Self {
             url: jdbc_to_postgres_url(&jdbc),
-            username: env::var("SPRING_DATASOURCE_USERNAME")
+            username: env::var("BRAINID_DATASOURCE_USERNAME")
                 .unwrap_or_else(|_| "brainid".to_string()),
-            password: env::var("SPRING_DATASOURCE_PASSWORD")
+            password: env::var("BRAINID_DATASOURCE_PASSWORD")
                 .unwrap_or_else(|_| "brainid".to_string()),
         }
     }
@@ -26,10 +26,10 @@ pub fn jdbc_to_postgres_url(value: &str) -> String {
 }
 
 pub fn redis_url() -> String {
-    let host = env::var("SPRING_DATA_REDIS_HOST").unwrap_or_else(|_| "localhost".to_string());
-    let port = env::var("SPRING_DATA_REDIS_PORT").unwrap_or_else(|_| "6379".to_string());
-    let database = env::var("SPRING_DATA_REDIS_DATABASE").unwrap_or_else(|_| "9".to_string());
-    let password = env::var("SPRING_DATA_REDIS_PASSWORD").unwrap_or_default();
+    let host = env::var("BRAINID_REDIS_HOST").unwrap_or_else(|_| "localhost".to_string());
+    let port = env::var("BRAINID_REDIS_PORT").unwrap_or_else(|_| "6379".to_string());
+    let database = env::var("BRAINID_REDIS_DATABASE").unwrap_or_else(|_| "9".to_string());
+    let password = env::var("BRAINID_REDIS_PASSWORD").unwrap_or_default();
     if password.is_empty() {
         format!("redis://{host}:{port}/{database}")
     } else {

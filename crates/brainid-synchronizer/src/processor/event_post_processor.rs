@@ -30,7 +30,7 @@ use rand::Rng;
 use rand::distr::Alphanumeric;
 use uuid::Uuid;
 
-use crate::processor::abstract_post_processor::{AbstractIdentitySourcePostProcessor, is_blank};
+use crate::processor::post_processor_base::{IdentitySourcePostProcessorBase, is_blank};
 use crate::repository::{
     AppAccessPolicyRepository, IdentitySourceEventRecordRepository, OrganizationMemberRepository,
     OrganizationRepository, UserDetailRepository, UserGroupMemberRepository, UserRepository,
@@ -59,7 +59,7 @@ struct EventThirdPartyUser {
 }
 
 pub struct DefaultIdentitySourceEventPostProcessor {
-    base: AbstractIdentitySourcePostProcessor,
+    base: IdentitySourcePostProcessorBase,
     user_repository: Arc<dyn UserRepository>,
     organization_repository: Arc<dyn OrganizationRepository>,
     organization_member_repository: Arc<dyn OrganizationMemberRepository>,
@@ -71,7 +71,7 @@ pub struct DefaultIdentitySourceEventPostProcessor {
 
 impl DefaultIdentitySourceEventPostProcessor {
     pub fn new(
-        base: AbstractIdentitySourcePostProcessor,
+        base: IdentitySourcePostProcessorBase,
         repositories: EventProcessorRepositories,
     ) -> Self {
         Self {

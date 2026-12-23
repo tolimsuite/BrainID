@@ -13,7 +13,7 @@ use brainid_identity_source_core::processor::{
     IdentitySourceEventPostProcessor, IdentitySourceSyncDeptPostProcessor,
     IdentitySourceSyncUserPostProcessor,
 };
-use brainid_identity_source_core::{AbstractDefaultIdentitySource, IdentitySource};
+use brainid_identity_source_core::{DefaultIdentitySourceBase, IdentitySource};
 use brainid_support::crypto::constant_time_equals;
 use brainid_support::exception::BrainIdException;
 use brainid_support::i18n::Messages;
@@ -35,7 +35,7 @@ pub const EVENT: &str = "event";
 pub const OBJECT: &str = "object";
 
 pub struct FieShuIdentitySource {
-    base: AbstractDefaultIdentitySource<FeiShuConfig>,
+    base: DefaultIdentitySourceBase<FeiShuConfig>,
 }
 
 impl FieShuIdentitySource {
@@ -49,7 +49,7 @@ impl FieShuIdentitySource {
         identity_source_event_post_processor: Arc<dyn IdentitySourceEventPostProcessor>,
     ) -> Self {
         Self {
-            base: AbstractDefaultIdentitySource::new(
+            base: DefaultIdentitySourceBase::new(
                 id,
                 name,
                 config,

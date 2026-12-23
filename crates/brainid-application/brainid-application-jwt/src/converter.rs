@@ -2,10 +2,10 @@ use brainid_communal::constant::protocol_constants::{
     APP_CODE_VARIABLE, jwt_endpoint_constants::JWT_SSO_PATH,
 };
 use brainid_communal::entity::app::AppJwtConfigEntity;
-use brainid_communal::entity::app::po::AppJwtConfigPO;
+use brainid_communal::entity::app::row::AppJwtConfigRow;
 use chrono::Duration;
 
-use crate::pojo::{AppJwtConfigGetResult, AppJwtProtocolEndpoint, AppJwtSaveConfigParam};
+use crate::contract::{AppJwtConfigGetResult, AppJwtProtocolEndpoint, AppJwtSaveConfigParam};
 
 #[derive(Debug, Clone, Copy, Default)]
 pub struct AppJwtConfigConverter;
@@ -28,7 +28,7 @@ impl AppJwtConfigConverter {
     }
 
     pub fn entity_converter_to_jwt_config_result(
-        po: Option<&AppJwtConfigPO>,
+        po: Option<&AppJwtConfigRow>,
         uc_public_base_url: &str,
     ) -> Option<AppJwtConfigGetResult> {
         let po = po?;
@@ -98,7 +98,7 @@ mod tests {
 
     #[test]
     fn converts_a_stored_config_into_a_get_result() {
-        let po = AppJwtConfigPO {
+        let po = AppJwtConfigRow {
             entity: AppJwtConfigEntity {
                 app_id: Some("app-1".to_string()),
                 redirect_url: Some("https://app.example.com/callback".to_string()),
@@ -108,7 +108,7 @@ mod tests {
             },
             app_code: Some("jwt-app".to_string()),
             init_login_url: Some("https://uc.example.com/login".to_string()),
-            ..AppJwtConfigPO::default()
+            ..AppJwtConfigRow::default()
         };
         let result = AppJwtConfigConverter::entity_converter_to_jwt_config_result(
             Some(&po),

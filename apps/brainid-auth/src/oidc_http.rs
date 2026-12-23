@@ -61,7 +61,7 @@ use crate::ports::PasswordEncoder;
 use crate::token_generator::JwtTokenGenerator;
 
 pub const SESSION_AUTHENTICATION_ATTRIBUTE: &str = "brainid.auth.authentication";
-pub const SPRING_SAVED_REQUEST_ATTRIBUTE: &str = "SPRING_SECURITY_SAVED_REQUEST";
+pub const BRAINID_SAVED_REQUEST_ATTRIBUTE: &str = "BRAINID_SECURITY_SAVED_REQUEST";
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct SessionAuthentication {

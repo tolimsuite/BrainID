@@ -2,13 +2,13 @@ use std::sync::Arc;
 
 use brainid_support::i18n::Messages;
 
-use crate::storage::abstract_storage::Storage;
 use crate::storage::config::StorageConfig;
 use crate::storage::enums::StorageProvider;
 use crate::storage::exception::StorageProviderException;
 use crate::storage::providers::{
     AliYunOssStorage, MinIoStorage, NoneStorage, QiNiuKodoStorage, S3Storage, TencentCosStorage,
 };
+use crate::storage::storage_base::Storage;
 
 pub struct StorageFactory;
 
