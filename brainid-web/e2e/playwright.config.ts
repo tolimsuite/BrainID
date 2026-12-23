@@ -7,6 +7,7 @@ const mgtUrl = process.env.BRAINID_E2E_MGT_URL ?? 'http://localhost:1898';
 const ucUrl = process.env.BRAINID_E2E_UC_URL ?? 'http://localhost:1989';
 const configDir = path.dirname(fileURLToPath(import.meta.url));
 const storageState = (name: string): string => path.join(configDir, 'tests/.auth', name);
+const browserChannel = process.env.BRAINID_E2E_BROWSER_CHANNEL;
 
 export default defineConfig({
   testDir: './tests',
@@ -25,7 +26,11 @@ export default defineConfig({
     {
       name: 'setup',
       testMatch: /setup\.spec\.ts/,
-      use: { ...devices['Desktop Chrome'], baseURL: mgtUrl }
+      use: {
+        ...devices['Desktop Chrome'],
+        ...(browserChannel ? { channel: browserChannel } : {}),
+        baseURL: mgtUrl
+      }
     },
     {
       name: 'mgt',
@@ -33,6 +38,7 @@ export default defineConfig({
       dependencies: ['setup'],
       use: {
         ...devices['Desktop Chrome'],
+        ...(browserChannel ? { channel: browserChannel } : {}),
         baseURL: mgtUrl,
         storageState: storageState('mgt.json')
       }
@@ -43,6 +49,7 @@ export default defineConfig({
       dependencies: ['setup'],
       use: {
         ...devices['Desktop Chrome'],
+        ...(browserChannel ? { channel: browserChannel } : {}),
         baseURL: ucUrl,
         storageState: storageState('uc.json')
       }
