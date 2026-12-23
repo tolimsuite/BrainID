@@ -47,7 +47,7 @@ all = { level = "warn", priority = -1 }
 version = "0.1.7-ga"
 edition = "2024"
 license = "GPL-3.0"
-rust-version = "1.85"
+rust-version = "1.95"
 publish = false
 homepage = "https://github.com/tolim/brainid"
 
