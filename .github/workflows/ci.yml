@@ -94,7 +94,7 @@ jobs:
     runs-on: ubuntu-latest
     defaults:
       run:
-        working-directory: brainid-web
+        working-directory: web
     steps:
       - name: Check out the repository
         uses: actions/checkout@v7
@@ -115,7 +115,7 @@ jobs:
         uses: actions/cache@v6
         with:
           path: ~/.bun/install/cache
-          key: bun-${{ runner.os }}-${{ hashFiles('brainid-web/bun.lock') }}
+          key: bun-${{ runner.os }}-${{ hashFiles('web/bun.lock') }}
           restore-keys: |
             bun-${{ runner.os }}-
       - name: Install dependencies
@@ -237,7 +237,7 @@ jobs:
         uses: actions/cache@v6
         with:
           path: ~/.bun/install/cache
-          key: bun-${{ runner.os }}-${{ hashFiles('brainid-web/bun.lock') }}
+          key: bun-${{ runner.os }}-${{ hashFiles('web/bun.lock') }}
           restore-keys: |
             bun-${{ runner.os }}-
       - name: Install the PostgreSQL client
@@ -274,13 +274,13 @@ jobs:
           echo "127.0.0.1 sso.localhost mgt.localhost uc.localhost openapi.localhost" | sudo tee -a /etc/hosts
           docker compose -f deploy/docker-compose.yml -f deploy/docker-compose.rust.yml up -d --wait --wait-timeout 420
       - name: Install web dependencies
-        working-directory: brainid-web
+        working-directory: web
         run: bun install --frozen-lockfile
       - name: Install Playwright Chromium
-        working-directory: brainid-web
+        working-directory: web
         run: bunx playwright install --with-deps chromium
       - name: Run the Playwright smoke suite
-        working-directory: brainid-web
+        working-directory: web
         run: bun run test:e2e
       - name: Dump the stack logs when a step fails
         if: failure()
@@ -291,8 +291,8 @@ jobs:
         with:
           name: e2e-reports
           path: |
-            brainid-web/e2e/playwright-report
-            brainid-web/e2e/test-results
+            web/e2e/playwright-report
+            web/e2e/test-results
             stack.log
           retention-days: 7
       - name: Stop the Rust stack

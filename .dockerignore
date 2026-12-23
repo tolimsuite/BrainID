@@ -3,11 +3,11 @@
 .agents
 docs
 .DS_Store
-brainid-web/node_modules
-brainid-web/apps/*/dist
-brainid-web/e2e/tests/.auth
-brainid-web/e2e/test-results
-brainid-web/e2e/playwright-report
+web/node_modules
+web/apps/*/dist
+web/e2e/tests/.auth
+web/e2e/test-results
+web/e2e/playwright-report
 deploy/certs
 deploy/.env
 

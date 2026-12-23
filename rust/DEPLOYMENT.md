@@ -72,7 +72,7 @@ encrypted with it, so rotating it after encrypted values exist loses decryptabil
 ## Verification evidence (2026-12-23, local Docker)
 
 - `bash rust/scripts/verify-all.sh`: format and clippy clean, `cargo test --workspace` passed.
-- `brainid-web` Playwright smoke: 27 passed against the deployed Rust container
+- `web` Playwright smoke: 27 passed against the deployed Rust container
   (`brainid-rust:local` in `brainid-brainid-1`) with `BRAINID_E2E_BROWSER_CHANNEL=chrome`.
 
 ## Known differences from the former Java implementation

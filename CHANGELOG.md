@@ -25,7 +25,7 @@ All notable changes to BrainID are documented here.
 - Add the MFA challenge and management APIs and authentication-policy APIs, sync the OpenAPI
   contract and TypeScript client, add MFA mail/SMS templates and localized messages, and add
   regression tests.
-- Migrate the `brainid-web` frontend workspaces, lockfile, version sync, CI, and container build
+- Migrate the `web` frontend workspaces, lockfile, version sync, CI, and container build
   to Bun; Umi, Vitest, and Playwright still run on Node.js.
 
 ## [0.1.7-ga] - 2026-12-21
@@ -439,7 +439,7 @@ Initial public release.
 - Localized backend exceptions, logs, and Bean Validation messages
   (`messages.properties` / `messages_en.properties`) and the shared `@brainid/site-i18n`
   frontend locale package.
-- Web workspace (`brainid-web`) with `@brainid/site-ui`, `@brainid/site-utils`,
+- Web workspace (`web`) with `@brainid/site-ui`, `@brainid/site-utils`,
   `@brainid/site-authentication`, and the generated `@brainid/api-client`.
 - Single container deployment bundling the four boot jars, the built SPAs, and nginx under
   supervisord, running as an unprivileged user, with TLS templates, readiness probes, and an

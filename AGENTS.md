@@ -13,7 +13,7 @@ These instructions apply to the entire repository.
   `apps/` (`brainid-auth`, `brainid-uc`, `brainid-mgt`, `brainid-open-api`) on axum and Tokio,
   and shared library crates under `crates/`. The original Java implementation has been removed;
   the Rust workspace is the only backend implementation.
-- The web frontends live in the `brainid-web/` Bun workspace (`apps/auth`, `apps/uc`, `apps/mgt`,
+- The web frontends live in the `web/` Bun workspace (`apps/auth`, `apps/uc`, `apps/mgt`,
   shared packages, and the Playwright E2E suite).
 - Record structural decisions in the repository (for example `rust/DECISIONS.md`) and keep these
   instructions and the rules aligned.
@@ -24,7 +24,7 @@ These instructions apply to the entire repository.
 
 - `apps/brainid-auth` is the single sign-on service and OpenID Connect provider. It owns the login
   chain (password, email/SMS OTP, DingTalk/Feishu, identity binding), the login SPA
-  (`brainid-web/apps/auth`), and the Authorization Server endpoints.
+  (`web/apps/auth`), and the Authorization Server endpoints.
 
 - Interactive sign-in passes through mgt-managed authentication policies after primary
   authentication. Enabled policies are evaluated by ascending priority and the first match decides
@@ -78,14 +78,14 @@ These instructions apply to the entire repository.
 - The application version is defined once in the root `VERSIONS` file. The root `Cargo.toml`
   `[workspace.package].version` mirrors it, and the Dockerfile, the CI workflows, and the OpenAPI
   document name derive from it. Do not hardcode the version elsewhere. After changing it, update
-  the Cargo workspace version and run `bun run version:sync` from `brainid-web/`.
+  the Cargo workspace version and run `bun run version:sync` from `web/`.
 - Full Rust verification: `bash rust/scripts/verify-all.sh` — runs `cargo fmt --all --check`,
   `cargo clippy --workspace --all-targets -- -D warnings`, and `cargo test --workspace`, then the
   Rust-native auth HTTP contract smoke test (`apps/brainid-auth/tests/http_contract.rs`) against
   local PostgreSQL and Redis. On a fresh PostgreSQL instance, run `bash rust/scripts/bootstrap-db.sh`
   before starting the applications (see `rust/DB_BOOTSTRAP.md`). `cargo build --workspace` builds
   every crate and application.
-- Web verification: from `brainid-web/`, run `bun install --frozen-lockfile`, `bun run typecheck`,
+- Web verification: from `web/`, run `bun install --frozen-lockfile`, `bun run typecheck`,
   `bun run test`, and `bun run build:api-client` — none are part of `bash rust/scripts/verify-all.sh`.
   `bun run version:check` rejects version drift, and `bun run openapi:generate` must leave the
   generated `@brainid/api-client` unchanged.
@@ -117,7 +117,7 @@ These instructions apply to the entire repository.
   The OpenAPI document filename still derives from the application version.
 - The committed contract lives at `api-docs/openapi/v3_0/apis_api_<version>.json` and is the
   external HTTP contract the Rust applications serve.
-- Regenerate the typed web client from `brainid-web/` with `bun run openapi:generate`; the
+- Regenerate the typed web client from `web/` with `bun run openapi:generate`; the
   generated `src/` tree and entry file are committed and CI rejects drift.
 - Check static route coverage in the Rust applications with
   `python3 rust/scripts/route-coverage.py` (it reads the committed OpenAPI document).
@@ -145,9 +145,9 @@ These instructions apply to the entire repository.
 
 ## Web Workspace
 
-- `brainid-web` is a Bun workspaces monorepo; apps live under `brainid-web/apps/`, packages
-  under `brainid-web/packages/`, and the Playwright E2E suite under `brainid-web/e2e/`. Run Bun
-  commands from `brainid-web/` and commit `bun.lock`, not `package-lock.json`.
+- `web` is a Bun workspaces monorepo; apps live under `web/apps/`, packages
+  under `web/packages/`, and the Playwright E2E suite under `web/e2e/`. Run Bun
+  commands from `web/` and commit `bun.lock`, not `package-lock.json`.
 - Bun manages dependencies and scripts; Node.js 24 remains required to run Umi, Vitest, and
   Playwright. Keep the hoisted `node_modules` layout configured by `bunfig.toml`; Umi's
   `npmClient` option does not accept `bun`, so leave `npmClient: 'npm'` in its config.
@@ -171,7 +171,7 @@ These instructions apply to the entire repository.
   the backend contract instead. The entry exports `apiBasePath`, derived from the contract
   paths during generation; build URLs for endpoints outside the contract (login, logout, OTP)
   from it instead of hardcoding the versioned prefix.
-- `brainid-web/apps/mgt` is the administration console (Umi Max SPA, port 4300). It signs
+- `web/apps/mgt` is the administration console (Umi Max SPA, port 4300). It signs
   administrators in through the auth service's OIDC provider (registration `mgt`); the mgt
   chain maps the ID token subject to an ADMIN identity. The user table is shared with the
   UC, so an administrator account can also sign in to the UC.

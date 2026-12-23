@@ -8,8 +8,8 @@ FROM --platform=$BUILDPLATFORM ${BUN_IMAGE} AS bun
 
 FROM --platform=$BUILDPLATFORM ${NODE_IMAGE} AS web
 COPY --from=bun /usr/local/bin/bun /usr/local/bin/bun
-WORKDIR /src/brainid-web
-COPY brainid-web/ ./
+WORKDIR /src/web
+COPY web/ ./
 RUN bun install --frozen-lockfile \
  && bun run --filter @brainid/uc build \
  && bun run --filter @brainid/mgt build \
@@ -82,7 +82,7 @@ CMD ["/usr/bin/supervisord", "-c", "/etc/supervisor/supervisord.conf", "-n"]
 FROM runtime AS image
 ARG BRAINID_VERSION
 LABEL org.opencontainers.image.version="${BRAINID_VERSION}"
-COPY --from=web --chown=10001:10001 /src/brainid-web/apps/auth/dist/ /app/frontends/auth/
-COPY --from=web --chown=10001:10001 /src/brainid-web/apps/uc/dist/ /app/frontends/uc/
-COPY --from=web --chown=10001:10001 /src/brainid-web/apps/mgt/dist/ /app/frontends/mgt/
+COPY --from=web --chown=10001:10001 /src/web/apps/auth/dist/ /app/frontends/auth/
+COPY --from=web --chown=10001:10001 /src/web/apps/uc/dist/ /app/frontends/uc/
+COPY --from=web --chown=10001:10001 /src/web/apps/mgt/dist/ /app/frontends/mgt/
 COPY --from=backend --chown=10001:10001 /out/bin/ /app/bin/
