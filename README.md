@@ -143,9 +143,7 @@ parent domain of the four hosts (for example `.example.com`). Set
 `SERVER_SERVLET_SESSION_COOKIE_SAME_SITE=none` only when a cross-site POST must carry the session
 cookie. To build the image locally with another tag instead, run
 `docker build -t ccr.ccs.tencentyun.com/tolim/brainid:<version> .`
-first and set `BRAINID_VERSION` to that tag. For a local fast-path build, run
-`bash rust/scripts/build-rust-deploy.sh` to produce `brainid-rust:local`, then start with the
-overlay `docker compose -f deploy/docker-compose.yml -f deploy/docker-compose.rust.yml up -d`.
+first and set `BRAINID_VERSION` to that tag.
 The HTTP listener redirects to HTTPS on `BRAINID_HTTPS_PUBLIC_PORT`; set it to `443` when an upstream proxy publishes HTTPS on the
 default port so redirects omit the port.
 

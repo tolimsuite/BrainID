@@ -52,5 +52,3 @@ docs/
 **/src/.umi/
 **/src/.umi-production/
 
-target-linux
-rust/deploy/artifacts

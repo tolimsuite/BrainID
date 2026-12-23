@@ -241,12 +241,8 @@ These instructions apply to the entire repository.
   publish multi-arch images (`linux/amd64` and `linux/arm64`) as
   `ccr.ccs.tencentyun.com/tolim/brainid:<version>`; build a local image with
   `docker build -t "ccr.ccs.tencentyun.com/tolim/brainid:$(cat VERSIONS)" .` when needed.
-  `Dockerfile.rust` is the local fast path that packages prebuilt Linux artifacts under
-  `rust/deploy/artifacts/` (staged by `bash rust/scripts/build-rust-deploy.sh`) into the same
-  runtime layout. For a local image, `bash rust/scripts/build-rust-deploy.sh` produces
-  `brainid-rust:local` and
-  `docker compose -f deploy/docker-compose.yml -f deploy/docker-compose.rust.yml up -d` runs it
-  through the optional overlay.
+  For a locally built image, use the optional overlay:
+  `docker compose -f deploy/docker-compose.yml -f deploy/docker-compose.rust.yml up -d`.
 - The container runs as the unprivileged user `brainid` (UID/GID 10001) and nginx listens on
   `8080`/`8443`; the 1Panel compose file publishes `8080` as host `18080` behind the
   TLS-terminating reverse proxy. Upgrading a deployment
