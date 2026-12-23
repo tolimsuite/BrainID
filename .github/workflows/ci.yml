@@ -59,7 +59,6 @@ jobs:
           discovery.type: single-node
           xpack.security.enabled: 'false'
           cluster.routing.allocation.disk.threshold_enabled: 'false'
-          ES_JAVA_OPTS: -Xms512m -Xmx512m
         ports:
           - 9200:9200
     steps:
@@ -81,6 +80,8 @@ jobs:
         run: cargo clippy --workspace --all-targets --locked -- -D warnings
       - name: Run Rust tests
         run: cargo test --workspace --locked
+      - name: Verify the checked-in API client matches the OpenAPI contract
+        run: cargo run --locked -p brainid-openapi-client-check
       - name: Install the PostgreSQL client
         run: command -v psql || (sudo apt-get update && sudo apt-get install -y postgresql-client)
       - name: Bootstrap the database
@@ -97,11 +98,6 @@ jobs:
     steps:
       - name: Check out the repository
         uses: actions/checkout@v7
-      - name: Install Java 25 for openapi-generator-cli
-        uses: actions/setup-java@v6
-        with:
-          distribution: temurin
-          java-version: '25'
       - name: Install Node.js 24
         uses: actions/setup-node@v7
         with:
@@ -119,10 +115,6 @@ jobs:
             bun-${{ runner.os }}-
       - name: Install dependencies
         run: bun install --frozen-lockfile
-      - name: Verify the generated API client matches the OpenAPI contract
-        run: |
-          bun run openapi:generate
-          git diff --exit-code -- packages/api-client
           test -z "$(git status --porcelain -- packages/api-client)"
       - name: Verify the project version is synchronized
         run: bun run version:check
@@ -219,7 +211,6 @@ jobs:
           discovery.type: single-node
           xpack.security.enabled: 'false'
           cluster.routing.allocation.disk.threshold_enabled: 'false'
-          ES_JAVA_OPTS: -Xms512m -Xmx512m
         ports:
           - 9200:9200
     steps:

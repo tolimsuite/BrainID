@@ -35,6 +35,7 @@ members = [
     "apps/brainid-uc",
     "apps/brainid-mgt",
     "apps/brainid-open-api",
+    "tools/openapi-client-check",
 ]
 
 [workspace.lints.rust]
