@@ -33,7 +33,7 @@
     "@types/node": "^26.6.11",
     "@types/react": "^19.3.4",
     "@types/react-dom": "^19.3.0",
-    "@umijs/max": "^4.7.46",
+    "@umijs/max": "^4.7.47",
     "jsdom": "^31.3.0",
     "typescript": "~7.1.2",
     "vitest": "^5.1.2",
