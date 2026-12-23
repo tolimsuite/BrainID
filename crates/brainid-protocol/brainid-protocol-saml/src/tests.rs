@@ -1,0 +1,972 @@
+use std::collections::BTreeMap;
+use std::sync::Arc;
+
+use base64::Engine;
+use base64::engine::general_purpose::STANDARD;
+use cbc::cipher::block_padding::Pkcs7;
+use cbc::cipher::{BlockDecryptMut, KeyIvInit};
+use chrono::{Duration, Utc};
+use roxmltree::Document;
+
+use brainid_application_saml::SamlProtocolConfig;
+use brainid_communal::enums::app::{SamlNameIdFormat, SamlNameIdValueType};
+
+use crate::constant::{
+    POST_BINDING, REDIRECT_BINDING, SAML_ASSERTION_NS, SAML_METADATA_NS, SAML_PROTOCOL_NS,
+};
+use crate::credentials::SamlSigningCredentials;
+use crate::decoder::{SamlAuthnRequestDecoder, SamlLogoutMessageDecoder, SamlMessageDecoder};
+use crate::endpoint::render_post_redirect_page;
+use crate::error::SamlAuthenticationException;
+use crate::logout_message::SamlLogoutMessageGenerator;
+use crate::message::{
+    SamlAuthnRequest, build_logout_request, build_logout_response, format_instant,
+};
+use crate::metadata::SamlMetadataGenerator;
+use crate::redirect::{SamlRedirectBinding, deflate_and_base64, form_url_encode};
+use crate::replay::{InMemorySamlReplayCache, SamlReplayCache};
+use crate::request::SamlHttpRequest;
+use crate::response_generator::{SamlResponseGenerator, SamlResponseOptions};
+use crate::signature::SamlSignatureValidator;
+use crate::test_support::{idp, sp, sp_credentials};
+use crate::urls::SamlEndpointUrls;
+use crate::user::SamlUser;
+use crate::validator::SamlRequestValidator;
+use crate::xml_security::{
+    XmlSignatureError, exclusive_c14n, sign_enveloped, validate_xml_signature,
+    validate_xml_signature_for_element,
+};
+
+fn assert_code(result: Result<(), SamlAuthenticationException>, expected: &str) {
+    let error = result.expect_err("error expected");
+    assert_eq!(error.code(), expected);
+}
+
+fn authn_xml(destination: Option<&str>, acs: Option<&str>) -> String {
+    let destination = destination
+        .map(|value| format!(" Destination=\"{value}\""))
+        .unwrap_or_default();
+    let acs = acs
+        .map(|value| format!(" AssertionConsumerServiceURL=\"{value}\""))
+        .unwrap_or_default();
+    format!(
+        "<saml2p:AuthnRequest xmlns:saml2p=\"{SAML_PROTOCOL_NS}\" xmlns:saml2=\"{SAML_ASSERTION_NS}\" ID=\"_req1\" Version=\"2.0\" IssueInstant=\"{}\"{destination}{acs}><saml2:Issuer>https://sp.example.com</saml2:Issuer></saml2p:AuthnRequest>",
+        format_instant(Utc::now())
+    )
+}
+
+fn query_of(redirect: &str) -> String {
+    redirect
+        .split_once('?')
+        .expect("redirect has query")
+        .1
+        .to_string()
+}
+
+fn sample_user() -> SamlUser {
+    SamlUser::new("user-id", "alice").with_email("alice@example.com")
+}
+
+fn sample_authn_request() -> SamlAuthnRequest {
+    SamlAuthnRequest {
+        id: Some("_req1".to_string()),
+        issuer: Some("https://sp.example.com".to_string()),
+        destination: None,
+        assertion_consumer_service_url: Some("https://sp.example.com/acs".to_string()),
+        relay_state: Some("relay-1".to_string()),
+        issue_instant: Some(Utc::now()),
+    }
+}
+
+fn response_options(sign_assertion: bool, encrypt_assertion: bool) -> SamlResponseOptions {
+    SamlResponseOptions {
+        acs_url: "https://sp.example.com/acs".to_string(),
+        sp_entity_id: "https://sp.example.com".to_string(),
+        name_id_format: SamlNameIdFormat::Unspecified,
+        name_id_value_type: SamlNameIdValueType::Username,
+        assertion_time_to_live: Duration::minutes(5),
+        sign_assertion,
+        encrypt_assertion,
+        signing_certificate: Some(idp().certificate_pem.clone()),
+        signing_private_key: Some(idp().private_key_pem.clone()),
+        sp_encryption_certificate: Some(sp().certificate_pem.clone()),
+    }
+}
+
+#[test]
+fn replay_cache_rejects_duplicate_and_tracks_apps_separately() {
+    let cache = InMemorySamlReplayCache::new();
+    assert!(cache.mark_processed("app-1", "_req1"));
+    assert!(!cache.mark_processed("app-1", "_req1"));
+    assert!(cache.mark_processed("app-2", "_req1"));
+    assert!(cache.mark_processed("app-1", "_req2"));
+}
+
+#[test]
+fn redirect_binding_signs_query_and_rejects_tampering() {
+    let xml = authn_xml(
+        Some("https://uc.example.com/sso"),
+        Some("https://sp.example.com/acs"),
+    );
+    let redirect = SamlRedirectBinding::encode_signed_redirect(
+        "https://uc.example.com/sso",
+        "SAMLRequest",
+        &xml,
+        Some("relay-1"),
+        &sp_credentials(),
+    )
+    .expect("redirect signed");
+    let query = query_of(&redirect);
+    let request = SamlHttpRequest::redirect(&query);
+    let validator = SamlSignatureValidator::new();
+    validator
+        .validate_message(&request, &xml, Some(&sp().certificate_pem), true, false)
+        .expect("valid signature");
+    assert!(query.contains("SigAlg="));
+    assert!(query.contains("Signature="));
+
+    let tampered = query.replace("RelayState=relay-1", "RelayState=evil");
+    let request = SamlHttpRequest::redirect(&tampered);
+    assert_code(
+        validator.validate_message(&request, &xml, Some(&sp().certificate_pem), true, false),
+        "SIGNATURE_INVALID",
+    );
+    let with_query_endpoint = SamlRedirectBinding::encode_signed_redirect(
+        "https://uc.example.com/sso?lang=en",
+        "SAMLRequest",
+        &xml,
+        None,
+        &sp_credentials(),
+    )
+    .expect("redirect signed");
+    assert!(with_query_endpoint.contains("?lang=en&SAMLRequest="));
+}
+
+#[test]
+fn signature_validator_enforces_required_signature_and_certificate() {
+    let validator = SamlSignatureValidator::new();
+    let xml = authn_xml(None, None);
+    let unsigned = SamlHttpRequest::redirect(&format!(
+        "SAMLRequest={}",
+        form_url_encode(&deflate_and_base64(&xml).expect("deflate"))
+    ));
+    assert_code(
+        validator.validate_message(&unsigned, &xml, Some(&sp().certificate_pem), true, false),
+        "SIGNATURE_REQUIRED",
+    );
+    validator
+        .validate_message(&unsigned, &xml, Some(&sp().certificate_pem), false, false)
+        .expect("signature optional");
+
+    let signed_redirect = SamlRedirectBinding::encode_signed_redirect(
+        "https://uc.example.com/sso",
+        "SAMLRequest",
+        &xml,
+        None,
+        &sp_credentials(),
+    )
+    .expect("redirect signed");
+    let signed = SamlHttpRequest::redirect(&query_of(&signed_redirect));
+    assert_code(
+        validator.validate_message(&signed, &xml, None, true, false),
+        "SIGNING_CERTIFICATE_MISSING",
+    );
+    assert_code(
+        validator.validate_message(&signed, &xml, Some("not a certificate"), true, false),
+        "SIGNING_CERTIFICATE_INVALID",
+    );
+    let bad_algorithm = SamlHttpRequest::redirect("SAMLRequest=abc&SigAlg=bad&Signature=abc");
+    assert_code(
+        validator.validate_message(
+            &bad_algorithm,
+            &xml,
+            Some(&sp().certificate_pem),
+            true,
+            false,
+        ),
+        "SIGNATURE_ALGORITHM_INVALID",
+    );
+}
+
+#[test]
+fn decodes_redirect_and_post_authn_requests() {
+    let xml = authn_xml(
+        Some("https://uc.example.com/sso"),
+        Some("https://sp.example.com/acs"),
+    );
+    let query = format!(
+        "SAMLRequest={}&RelayState=relay-1",
+        form_url_encode(&deflate_and_base64(&xml).expect("deflate"))
+    );
+    let decoded = SamlAuthnRequestDecoder::new()
+        .decode_with_policy(&SamlHttpRequest::redirect(&query), None, false)
+        .expect("request decoded");
+    assert_eq!(decoded.id.as_deref(), Some("_req1"));
+    assert_eq!(decoded.issuer.as_deref(), Some("https://sp.example.com"));
+    assert_eq!(decoded.relay_state.as_deref(), Some("relay-1"));
+    assert_eq!(
+        decoded.assertion_consumer_service_url.as_deref(),
+        Some("https://sp.example.com/acs")
+    );
+    assert!(decoded.issue_instant.is_some());
+
+    let post_body = format!(
+        "SAMLRequest={}&RelayState=relay-2",
+        form_url_encode(&STANDARD.encode(xml.as_bytes()))
+    );
+    let decoded = SamlMessageDecoder::new()
+        .decode(&SamlHttpRequest::post(&post_body))
+        .expect("post decoded");
+    assert_eq!(decoded.xml, xml);
+    assert_eq!(decoded.relay_state.as_deref(), Some("relay-2"));
+    let post_request = SamlAuthnRequestDecoder::new()
+        .decode_with_policy(&SamlHttpRequest::post(&post_body), None, false)
+        .expect("post request decoded");
+    assert_eq!(post_request.id.as_deref(), Some("_req1"));
+
+    let error = SamlMessageDecoder::new()
+        .decode(&SamlHttpRequest::from_parts("PUT", None, BTreeMap::new()))
+        .expect_err("unsupported method");
+    assert_eq!(error.code(), "INVALID_REQUEST");
+    assert_eq!(
+        error.message(),
+        brainid_support::i18n::Messages::get0("error.protocol.saml.unsupported_method")
+    );
+    let bad_version = authn_xml(None, None).replace("Version=\"2.0\"", "Version=\"1.1\"");
+    let query = format!(
+        "SAMLRequest={}",
+        form_url_encode(&deflate_and_base64(&bad_version).expect("deflate"))
+    );
+    let error = SamlAuthnRequestDecoder::new()
+        .decode_with_policy(&SamlHttpRequest::redirect(&query), None, false)
+        .expect_err("bad version rejected");
+    assert_eq!(error.code(), "INVALID_REQUEST");
+}
+
+#[test]
+fn request_validator_checks_issuer_time_destination_acs_and_replay() {
+    let cache = Arc::new(InMemorySamlReplayCache::new());
+    let validator = SamlRequestValidator::new(cache);
+    let now = Utc::now();
+    let base = SamlAuthnRequest {
+        id: Some("_req1".to_string()),
+        issuer: Some("https://sp.example.com".to_string()),
+        destination: Some("https://uc.example.com/sso".to_string()),
+        assertion_consumer_service_url: Some("https://sp.example.com/acs".to_string()),
+        relay_state: None,
+        issue_instant: Some(now),
+    };
+    let validate = |request: &SamlAuthnRequest| {
+        validator.validate_at(
+            request,
+            "app-id",
+            "https://sp.example.com",
+            "https://sp.example.com/acs",
+            "https://uc.example.com/sso",
+            now,
+        )
+    };
+    validate(&base).expect("valid request");
+    assert_code(validate(&base), "REPLAYED_REQUEST");
+    let mut mismatched = base.clone();
+    mismatched.id = Some("_req2".to_string());
+    mismatched.issuer = Some("https://evil.example.com".to_string());
+    assert_code(validate(&mismatched), "INVALID_ISSUER");
+    let mut expired = base.clone();
+    expired.id = Some("_req3".to_string());
+    expired.issue_instant = Some(now - Duration::minutes(10));
+    assert_code(validate(&expired), "REQUEST_EXPIRED");
+    let mut acs = base.clone();
+    acs.id = Some("_req4".to_string());
+    acs.assertion_consumer_service_url = Some("https://evil.example.com/acs".to_string());
+    assert_code(validate(&acs), "INVALID_ACS");
+    let mut destination = base.clone();
+    destination.id = Some("_req5".to_string());
+    destination.destination = Some("https://evil.example.com/sso".to_string());
+    assert_code(validate(&destination), "INVALID_DESTINATION");
+    let mut missing = base.clone();
+    missing.id = Some("_req6".to_string());
+    missing.issue_instant = None;
+    assert_code(validate(&missing), "INVALID_REQUEST");
+}
+
+#[test]
+fn generates_logout_request_and_response_messages() {
+    let generator = SamlLogoutMessageGenerator::new();
+    let now = Utc::now();
+    let request = generator
+        .generate_logout_request_at(
+            "https://uc.example.com/apis/brainid.tolim.cn/v1/authorize/saml/app-code",
+            Some("https://sp.example.com/slo"),
+            "alice",
+            SamlNameIdFormat::Unspecified.uri(),
+            now,
+        )
+        .expect("logout request generated");
+    assert!(request.contains("LogoutRequest"));
+    assert!(request.contains("https://sp.example.com/slo"));
+    assert!(request.contains(">alice<"));
+    let document = Document::parse(&request).expect("valid XML");
+    assert_eq!(document.root_element().attribute("Version"), Some("2.0"));
+    assert!(
+        document
+            .root_element()
+            .attribute("ID")
+            .is_some_and(|id| id.starts_with('_'))
+    );
+    let response = generator
+        .generate_logout_response_at(
+            "https://uc.example.com/apis/brainid.tolim.cn/v1/authorize/saml/app-code",
+            Some("https://sp.example.com/slo"),
+            Some("_logout1"),
+            now,
+        )
+        .expect("logout response generated");
+    assert!(response.contains("LogoutResponse"));
+    assert!(response.contains("InResponseTo=\"_logout1\""));
+    assert!(response.contains("https://sp.example.com/slo"));
+    let error = generator
+        .generate_logout_response_at("idp", None, Some("_logout1"), now)
+        .expect_err("missing slo url");
+    assert_eq!(error.code(), "SLO_NOT_CONFIGURED");
+    let error = generator
+        .generate_logout_request_at(
+            "idp",
+            Some("https://sp.example.com/slo"),
+            "  ",
+            SamlNameIdFormat::Unspecified.uri(),
+            now,
+        )
+        .expect_err("missing name id");
+    assert_eq!(error.code(), "NAME_ID_VALUE_MISSING");
+}
+
+#[test]
+fn decodes_signed_logout_request_and_response_and_rejects_replay() {
+    let now = Utc::now();
+    let request_xml = build_logout_request(
+        "https://sp.example.com",
+        "https://sp.example.com/slo",
+        "_logout1",
+        now,
+        "alice",
+        SamlNameIdFormat::Unspecified.uri(),
+    );
+    let redirect = SamlRedirectBinding::encode_signed_redirect(
+        "https://uc.example.com/slo",
+        "SAMLRequest",
+        &request_xml,
+        Some("relay-1"),
+        &sp_credentials(),
+    )
+    .expect("redirect signed");
+    let request = SamlHttpRequest::redirect(&query_of(&redirect));
+    let decoder = SamlLogoutMessageDecoder::new(Arc::new(InMemorySamlReplayCache::new()));
+    let logout_request = decoder
+        .decode_logout_request_with_policy(
+            &request,
+            "app-id",
+            "https://sp.example.com",
+            "https://sp.example.com/slo",
+            Some(&sp().certificate_pem),
+            true,
+        )
+        .expect("logout request decoded");
+    assert_eq!(logout_request.id, "_logout1");
+    assert_eq!(logout_request.issuer, "https://sp.example.com");
+    assert_eq!(logout_request.name_id.as_deref(), Some("alice"));
+    assert_eq!(logout_request.relay_state.as_deref(), Some("relay-1"));
+    let error = decoder
+        .decode_logout_request_with_policy(
+            &request,
+            "app-id",
+            "https://sp.example.com",
+            "https://sp.example.com/slo",
+            Some(&sp().certificate_pem),
+            true,
+        )
+        .expect_err("replay rejected");
+    assert_eq!(error.code(), "REPLAYED_REQUEST");
+
+    let response_xml = build_logout_response(
+        "https://sp.example.com",
+        "https://sp.example.com/slo",
+        "_response1",
+        now,
+        Some("_logout1"),
+    );
+    let redirect = SamlRedirectBinding::encode_signed_redirect(
+        "https://uc.example.com/slo",
+        "SAMLResponse",
+        &response_xml,
+        Some("relay-2"),
+        &sp_credentials(),
+    )
+    .expect("redirect signed");
+    let request = SamlHttpRequest::redirect(&query_of(&redirect));
+    let logout_response = decoder
+        .decode_logout_response_with_policy(
+            &request,
+            "https://sp.example.com",
+            "https://sp.example.com/slo",
+            Some(&sp().certificate_pem),
+            false,
+        )
+        .expect("logout response decoded");
+    assert_eq!(logout_response.id, "_response1");
+    assert_eq!(logout_response.issuer, "https://sp.example.com");
+    assert_eq!(logout_response.relay_state.as_deref(), Some("relay-2"));
+}
+
+#[test]
+fn exclusive_c14n_sorts_attributes_and_emits_utilized_namespaces() {
+    let xml =
+        "<b:z xmlns:b=\"urn:b\" xmlns:a=\"urn:a\" b:y=\"2\" a:x=\"1\" y=\"0\">t&amp;&lt;&gt;</b:z>";
+    let document = Document::parse(xml).expect("valid XML");
+    let canonical = exclusive_c14n(document.root_element(), None);
+    assert_eq!(
+        canonical,
+        "<b:z xmlns:a=\"urn:a\" xmlns:b=\"urn:b\" y=\"0\" a:x=\"1\" b:y=\"2\">t&amp;&lt;&gt;</b:z>"
+    );
+}
+
+#[test]
+fn xml_signature_round_trip_detects_tampering() {
+    let xml = authn_xml(None, None);
+    let signed = sign_enveloped(&xml, "_req1", &idp().certificate_der, &idp().private_key)
+        .expect("signing succeeds");
+    validate_xml_signature(&signed, &idp().certificate_der).expect("signature valid");
+    assert_eq!(
+        validate_xml_signature("<a></a>", &idp().certificate_der),
+        Err(XmlSignatureError::Missing)
+    );
+    let tampered = signed.replace("https://sp.example.com", "https://evil.example.com");
+    assert_eq!(
+        validate_xml_signature(&tampered, &idp().certificate_der),
+        Err(XmlSignatureError::SignatureInvalid)
+    );
+    assert_eq!(
+        validate_xml_signature(&signed, &sp().certificate_der),
+        Err(XmlSignatureError::SignatureInvalid)
+    );
+}
+
+#[test]
+fn metadata_contains_entity_endpoints_certificate_and_name_formats() {
+    let metadata = SamlMetadataGenerator
+        .generate_with_values(
+            "https://uc.example.com/apis/brainid.tolim.cn/v1/authorize/saml/app-code",
+            "https://uc.example.com/apis/brainid.tolim.cn/v1/authorize/saml/app-code/sso",
+            "https://uc.example.com/apis/brainid.tolim.cn/v1/authorize/saml/app-code/slo",
+            Some(&idp().certificate_pem),
+            true,
+        )
+        .expect("metadata generated");
+    let document = Document::parse(&metadata).expect("valid XML");
+    let root = document.root_element();
+    assert_eq!(root.tag_name().namespace(), Some(SAML_METADATA_NS));
+    assert_eq!(
+        root.attribute("entityID"),
+        Some("https://uc.example.com/apis/brainid.tolim.cn/v1/authorize/saml/app-code")
+    );
+    assert!(metadata.contains("<ds:X509Certificate>"));
+    assert!(metadata.contains(REDIRECT_BINDING));
+    assert!(metadata.contains(POST_BINDING));
+    let certificate = document
+        .descendants()
+        .find(|node| node.tag_name().name() == "X509Certificate")
+        .and_then(|node| node.text())
+        .expect("certificate present");
+    assert_eq!(certificate, STANDARD.encode(&idp().certificate_der));
+    let name_formats: Vec<_> = document
+        .descendants()
+        .filter(|node| node.tag_name().name() == "NameIDFormat")
+        .filter_map(|node| node.text())
+        .collect();
+    assert_eq!(name_formats.len(), 3);
+    assert!(name_formats.contains(&SamlNameIdFormat::Unspecified.uri()));
+    assert_eq!(
+        document
+            .descendants()
+            .filter(|node| node.tag_name().name() == "SingleSignOnService")
+            .count(),
+        2
+    );
+    assert_eq!(
+        document
+            .descendants()
+            .filter(|node| node.tag_name().name() == "SingleLogoutService")
+            .count(),
+        2
+    );
+    let idp_descriptor = document
+        .descendants()
+        .find(|node| node.tag_name().name() == "IDPSSODescriptor")
+        .expect("IDP descriptor");
+    assert_eq!(
+        idp_descriptor.attribute("WantAuthnRequestsSigned"),
+        Some("true")
+    );
+    let error = SamlMetadataGenerator
+        .generate_with_values("entity", "sso", "slo", None, false)
+        .expect_err("missing certificate");
+    assert_eq!(error.code(), "SIGNING_CERTIFICATE_MISSING");
+}
+
+#[test]
+fn signing_credentials_require_certificate_and_private_key() {
+    let credentials =
+        SamlSigningCredentials::create_from_pem(&idp().certificate_pem, &idp().private_key_pem)
+            .expect("credentials load");
+    assert_eq!(
+        credentials.certificate_der(),
+        idp().certificate_der.as_slice()
+    );
+    let error = SamlSigningCredentials::create_from_pem("", &idp().private_key_pem)
+        .expect_err("missing certificate");
+    assert_eq!(error.code(), "INVALID_CONFIG");
+    assert_eq!(
+        SamlSigningCredentials::create_from_pem("not a cert", &idp().private_key_pem)
+            .expect_err("invalid certificate")
+            .code(),
+        "INVALID_CONFIG"
+    );
+}
+
+#[test]
+fn response_generator_signs_assertion_with_name_id_and_attributes() {
+    let response = SamlResponseGenerator
+        .generate_with_options(
+            &response_options(true, false),
+            &sample_user(),
+            &sample_authn_request(),
+            "session-id",
+            "https://uc.example.com/apis/brainid.tolim.cn/v1/authorize/saml/app-code",
+            Utc::now(),
+        )
+        .expect("response generated");
+    assert_eq!(response.acs_url, "https://sp.example.com/acs");
+    assert_eq!(response.relay_state.as_deref(), Some("relay-1"));
+    let xml = String::from_utf8(
+        STANDARD
+            .decode(&response.saml_response_base64)
+            .expect("base64"),
+    )
+    .expect("UTF-8 XML");
+    let document = Document::parse(&xml).expect("valid XML");
+    let assertion = document
+        .descendants()
+        .find(|node| {
+            node.tag_name().namespace() == Some(SAML_ASSERTION_NS)
+                && node.tag_name().name() == "Assertion"
+        })
+        .expect("assertion present");
+    let assertion_id = assertion.attribute("ID").expect("assertion id").to_string();
+    assert_eq!(
+        document
+            .descendants()
+            .filter(|node| node.tag_name().name() == "Signature")
+            .count(),
+        1
+    );
+    assert_eq!(
+        document
+            .descendants()
+            .filter(|node| node.tag_name().name() == "X509Certificate")
+            .count(),
+        1
+    );
+    let name_id = document
+        .descendants()
+        .find(|node| node.tag_name().name() == "NameID")
+        .and_then(|node| node.text())
+        .expect("name id present");
+    assert_eq!(name_id, "alice");
+    let audience = document
+        .descendants()
+        .find(|node| node.tag_name().name() == "Audience")
+        .and_then(|node| node.text())
+        .expect("audience present");
+    assert_eq!(audience, "https://sp.example.com");
+    assert!(xml.contains("alice@example.com"));
+    assert!(
+        document
+            .descendants()
+            .filter(|node| node.tag_name().name() == "Attribute")
+            .count()
+            >= 2
+    );
+    assert_eq!(
+        document.root_element().attribute("InResponseTo"),
+        Some("_req1")
+    );
+    validate_xml_signature_for_element(&xml, &assertion_id, &idp().certificate_der)
+        .expect("assertion signature valid");
+}
+
+#[test]
+fn response_generator_signs_response_and_supports_idp_initiated_sso() {
+    let options = response_options(false, false);
+    let request = SamlAuthnRequest {
+        relay_state: Some("relay-2".to_string()),
+        ..SamlAuthnRequest::default()
+    };
+    let response = SamlResponseGenerator
+        .generate_with_options(
+            &options,
+            &sample_user(),
+            &request,
+            "",
+            "https://uc.example.com/apis/brainid.tolim.cn/v1/authorize/saml/app-code",
+            Utc::now(),
+        )
+        .expect("response generated");
+    assert_eq!(response.relay_state.as_deref(), Some("relay-2"));
+    let xml = String::from_utf8(
+        STANDARD
+            .decode(&response.saml_response_base64)
+            .expect("base64"),
+    )
+    .expect("UTF-8 XML");
+    let document = Document::parse(&xml).expect("valid XML");
+    assert!(document.root_element().attribute("InResponseTo").is_none());
+    validate_xml_signature(&xml, &idp().certificate_der).expect("response signature valid");
+    let tampered = xml.replace("alice", "mallory");
+    assert_eq!(
+        validate_xml_signature(&tampered, &idp().certificate_der),
+        Err(XmlSignatureError::SignatureInvalid)
+    );
+}
+
+fn decrypt_encrypted_assertion(xml: &str) -> String {
+    let document = Document::parse(xml).expect("valid XML");
+    let encrypted_data = document
+        .descendants()
+        .find(|node| node.tag_name().name() == "EncryptedData")
+        .expect("encrypted data present");
+    let encrypted_key = document
+        .descendants()
+        .find(|node| node.tag_name().name() == "EncryptedKey")
+        .expect("encrypted key present");
+    let key_value = encrypted_key
+        .children()
+        .find(|node| node.tag_name().name() == "CipherData")
+        .and_then(|node| {
+            node.children()
+                .find(|child| child.tag_name().name() == "CipherValue")
+        })
+        .and_then(|node| node.text())
+        .expect("encrypted key value");
+    let data_value = encrypted_data
+        .children()
+        .find(|node| node.tag_name().name() == "CipherData")
+        .and_then(|node| {
+            node.children()
+                .find(|child| child.tag_name().name() == "CipherValue")
+        })
+        .and_then(|node| node.text())
+        .expect("encrypted data value");
+    let key_bytes = STANDARD.decode(key_value).expect("key base64");
+    let key = sp()
+        .private_key
+        .decrypt(rsa::Oaep::new::<sha1::Sha1>(), &key_bytes)
+        .expect("OAEP decrypt");
+    let payload = STANDARD.decode(data_value).expect("data base64");
+    let (iv, ciphertext) = payload.split_at(16);
+    let plaintext = cbc::Decryptor::<aes::Aes256>::new_from_slices(&key, iv)
+        .expect("AES key/iv")
+        .decrypt_padded_vec_mut::<Pkcs7>(ciphertext)
+        .expect("AES decrypt");
+    String::from_utf8(plaintext).expect("assertion UTF-8")
+}
+
+#[test]
+fn response_generator_encrypts_signed_assertion_for_sp() {
+    let response = SamlResponseGenerator
+        .generate_with_options(
+            &response_options(true, true),
+            &sample_user(),
+            &sample_authn_request(),
+            "session-id",
+            "https://uc.example.com/apis/brainid.tolim.cn/v1/authorize/saml/app-code",
+            Utc::now(),
+        )
+        .expect("response generated");
+    let xml = String::from_utf8(
+        STANDARD
+            .decode(&response.saml_response_base64)
+            .expect("base64"),
+    )
+    .expect("UTF-8 XML");
+    let document = Document::parse(&xml).expect("valid XML");
+    assert_eq!(
+        document
+            .descendants()
+            .filter(|node| node.tag_name().name() == "Assertion")
+            .count(),
+        0
+    );
+    assert_eq!(
+        document
+            .descendants()
+            .filter(|node| node.tag_name().name() == "EncryptedAssertion")
+            .count(),
+        1
+    );
+    let assertion_xml = decrypt_encrypted_assertion(&xml);
+    let assertion_doc = Document::parse(&assertion_xml).expect("valid assertion XML");
+    let assertion_id = assertion_doc
+        .root_element()
+        .attribute("ID")
+        .expect("assertion id")
+        .to_string();
+    let name_id = assertion_doc
+        .descendants()
+        .find(|node| node.tag_name().name() == "NameID")
+        .and_then(|node| node.text())
+        .expect("name id present");
+    assert_eq!(name_id, "alice");
+    validate_xml_signature_for_element(&assertion_xml, &assertion_id, &idp().certificate_der)
+        .expect("assertion signature valid");
+}
+
+#[test]
+fn response_generator_rejects_invalid_configuration_and_name_id() {
+    let mut options = response_options(true, false);
+    options.acs_url = "  ".to_string();
+    let error = SamlResponseGenerator
+        .generate_with_options(
+            &options,
+            &sample_user(),
+            &sample_authn_request(),
+            "session-id",
+            "idp",
+            Utc::now(),
+        )
+        .expect_err("empty acs rejected");
+    assert_eq!(error.code(), "INVALID_CONFIG");
+    let mut options = response_options(true, false);
+    options.assertion_time_to_live = Duration::zero();
+    let error = SamlResponseGenerator
+        .generate_with_options(
+            &options,
+            &sample_user(),
+            &sample_authn_request(),
+            "session-id",
+            "idp",
+            Utc::now(),
+        )
+        .expect_err("zero ttl rejected");
+    assert_eq!(error.code(), "INVALID_CONFIG");
+    let mut options = response_options(true, false);
+    options.encrypt_assertion = true;
+    options.sp_encryption_certificate = None;
+    let error = SamlResponseGenerator
+        .generate_with_options(
+            &options,
+            &sample_user(),
+            &sample_authn_request(),
+            "session-id",
+            "idp",
+            Utc::now(),
+        )
+        .expect_err("missing encryption certificate rejected");
+    assert_eq!(error.code(), "INVALID_CONFIG");
+    let mut options = response_options(true, false);
+    options.name_id_value_type = SamlNameIdValueType::Email;
+    let error = SamlResponseGenerator
+        .generate_with_options(
+            &options,
+            &SamlUser::new("user-id", "alice"),
+            &sample_authn_request(),
+            "session-id",
+            "idp",
+            Utc::now(),
+        )
+        .expect_err("missing email rejected");
+    assert_eq!(error.code(), "NAME_ID_VALUE_MISSING");
+}
+
+fn protocol_config() -> SamlProtocolConfig {
+    SamlProtocolConfig {
+        app_id: "app-id".to_string(),
+        app_name: "App".to_string(),
+        client_id: "client-id".to_string(),
+        client_secret: "client-secret".to_string(),
+        app_code: "app-code".to_string(),
+        app_template: "SAML".to_string(),
+        sp_entity_id: Some("https://sp.example.com".to_string()),
+        acs_url: Some("https://sp.example.com/acs".to_string()),
+        name_id_format: Some(SamlNameIdFormat::Unspecified),
+        name_id_value_type: Some(SamlNameIdValueType::Username),
+        assertion_time_to_live: Some(Duration::minutes(5)),
+        sign_assertion: Some(true),
+        slo_url: Some("https://sp.example.com/slo".to_string()),
+        sp_signing_certificate: Some(sp().certificate_pem.clone()),
+        require_signed_requests: Some(true),
+        encrypt_assertion: Some(false),
+        sp_encryption_certificate: Some(sp().certificate_pem.clone()),
+        signing_private_key: Some(idp().private_key_pem.clone()),
+        signing_certificate: Some(idp().certificate_pem.clone()),
+        configured: Some(true),
+    }
+}
+
+#[test]
+fn protocol_config_drives_metadata_and_response_generation() {
+    let config = protocol_config();
+    let urls = SamlEndpointUrls::new("https://uc.example.com");
+    assert_eq!(
+        urls.entity_id("app-code"),
+        "https://uc.example.com/apis/brainid.tolim.cn/v1/authorize/saml/app-code"
+    );
+    assert_eq!(
+        urls.metadata_url("app-code"),
+        "https://uc.example.com/apis/brainid.tolim.cn/v1/authorize/saml/app-code/metadata"
+    );
+    assert_eq!(
+        urls.sso_url("app-code"),
+        "https://uc.example.com/apis/brainid.tolim.cn/v1/authorize/saml/app-code/sso"
+    );
+    assert_eq!(
+        urls.slo_url("app-code"),
+        "https://uc.example.com/apis/brainid.tolim.cn/v1/authorize/saml/app-code/slo"
+    );
+    assert_eq!(
+        urls.slo_init_url("app-code"),
+        "https://uc.example.com/apis/brainid.tolim.cn/v1/authorize/saml/app-code/slo/init"
+    );
+
+    let metadata = SamlMetadataGenerator
+        .generate(&config, &urls)
+        .expect("metadata generated from config");
+    assert!(metadata.contains(&urls.entity_id("app-code")));
+    assert!(metadata.contains(&urls.sso_url("app-code")));
+    assert!(metadata.contains(&urls.slo_url("app-code")));
+
+    let response = SamlResponseGenerator
+        .generate(
+            &config,
+            &sample_user(),
+            &sample_authn_request(),
+            "session-id",
+            &urls,
+        )
+        .expect("response generated from config");
+    let xml = String::from_utf8(
+        STANDARD
+            .decode(&response.saml_response_base64)
+            .expect("base64"),
+    )
+    .expect("UTF-8 XML");
+    let document = Document::parse(&xml).expect("valid XML");
+    let assertion = document
+        .descendants()
+        .find(|node| node.tag_name().name() == "Assertion")
+        .expect("assertion present");
+    let assertion_id = assertion.attribute("ID").expect("assertion id").to_string();
+    let issuer = document
+        .descendants()
+        .find(|node| node.tag_name().name() == "Issuer")
+        .and_then(|node| node.text())
+        .expect("issuer present");
+    assert_eq!(issuer, urls.entity_id("app-code"));
+    validate_xml_signature_for_element(&xml, &assertion_id, &idp().certificate_der)
+        .expect("assertion signature valid");
+
+    let logout_request = SamlLogoutMessageGenerator
+        .generate_logout_request(&config, &sample_user(), &urls)
+        .expect("logout request generated");
+    assert!(logout_request.contains(&urls.entity_id("app-code")));
+    assert!(logout_request.contains("https://sp.example.com/slo"));
+    let logout_response = SamlLogoutMessageGenerator
+        .generate_logout_response(&config, Some("_req1"), &urls)
+        .expect("logout response generated");
+    assert!(logout_response.contains("InResponseTo=\"_req1\""));
+    let credentials = SamlSigningCredentials::create(&config).expect("credentials from config");
+    assert_eq!(
+        credentials.certificate_der(),
+        idp().certificate_der.as_slice()
+    );
+}
+
+#[test]
+fn protocol_config_drives_request_validation_decoding_and_logout_decoding() {
+    let config = protocol_config();
+    let urls = SamlEndpointUrls::new("https://uc.example.com");
+    let validator = SamlRequestValidator::new(Arc::new(InMemorySamlReplayCache::new()));
+    let request = SamlAuthnRequest {
+        id: Some("_config-req".to_string()),
+        issuer: Some("https://sp.example.com".to_string()),
+        destination: Some(urls.sso_url("app-code")),
+        assertion_consumer_service_url: Some("https://sp.example.com/acs".to_string()),
+        relay_state: None,
+        issue_instant: Some(Utc::now()),
+    };
+    validator
+        .validate(&request, &config, &urls)
+        .expect("request validated with config");
+
+    let xml = authn_xml(
+        Some(&urls.sso_url("app-code")),
+        Some("https://sp.example.com/acs"),
+    );
+    let redirect = SamlRedirectBinding::encode_signed_redirect(
+        &urls.sso_url("app-code"),
+        "SAMLRequest",
+        &xml,
+        Some("relay-config"),
+        &sp_credentials(),
+    )
+    .expect("redirect signed");
+    let decoded = SamlAuthnRequestDecoder::new()
+        .decode(&SamlHttpRequest::redirect(&query_of(&redirect)), &config)
+        .expect("authn request decoded with config");
+    assert_eq!(decoded.id.as_deref(), Some("_req1"));
+    assert_eq!(decoded.relay_state.as_deref(), Some("relay-config"));
+
+    let logout_xml = build_logout_request(
+        "https://sp.example.com",
+        &urls.slo_url("app-code"),
+        "_logout-config",
+        Utc::now(),
+        "alice",
+        SamlNameIdFormat::Unspecified.uri(),
+    );
+    let redirect = SamlRedirectBinding::encode_signed_redirect(
+        &urls.slo_url("app-code"),
+        "SAMLRequest",
+        &logout_xml,
+        None,
+        &sp_credentials(),
+    )
+    .expect("redirect signed");
+    let decoder = SamlLogoutMessageDecoder::new(Arc::new(InMemorySamlReplayCache::new()));
+    let logout_request = decoder
+        .decode_logout_request(
+            &SamlHttpRequest::redirect(&query_of(&redirect)),
+            &config,
+            &urls,
+        )
+        .expect("logout request decoded with config");
+    assert_eq!(logout_request.id, "_logout-config");
+}
+
+#[test]
+fn post_redirect_page_escapes_relay_state_and_omits_empty_relay_state() {
+    let html = render_post_redirect_page(
+        "https://sp.example.com/acs",
+        "PHNhbWw+",
+        Some("\"><script>alert(1)</script>"),
+        "nonce-1",
+    );
+    assert!(html.contains("action=\"https://sp.example.com/acs\" method=\"post\""));
+    assert!(html.contains("name=\"SAMLResponse\" value=\"PHNhbWw+\""));
+    assert!(html.contains("name=\"RelayState\""));
+    assert!(html.contains("&lt;script&gt;alert(1)&lt;/script&gt;"));
+    assert!(!html.contains("<script>alert(1)</script>"));
+    assert!(html.contains("nonce=\"nonce-1\""));
+    let without_relay =
+        render_post_redirect_page("https://sp.example.com/acs", "PHNhbWw+", None, "n");
+    assert!(!without_relay.contains("name=\"RelayState\""));
+}

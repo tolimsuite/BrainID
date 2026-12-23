@@ -1,0 +1,151 @@
+use brainid_communal::entity::app::OtherField;
+use brainid_communal::enums::app::{FormEncryptType, FormSubmitType};
+use brainid_communal::validation::ValidationViolation;
+use serde::{Deserialize, Serialize};
+
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase", default)]
+pub struct AppFormSaveConfigParam {
+    pub init_login_url: Option<String>,
+    pub login_url: Option<String>,
+    pub username_field: Option<String>,
+    pub password_field: Option<String>,
+    pub password_encrypt_type: Option<FormEncryptType>,
+    pub password_encrypt_key: Option<String>,
+    pub username_encrypt_type: Option<FormEncryptType>,
+    pub username_encrypt_key: Option<String>,
+    pub submit_type: Option<FormSubmitType>,
+    pub other_field: Vec<OtherField>,
+}
+
+impl AppFormSaveConfigParam {
+    pub fn validate(&self) -> Result<(), Vec<ValidationViolation>> {
+        let mut violations = Vec::new();
+        require_not_blank(
+            &mut violations,
+            "loginUrl",
+            "validation.application.form.login_url.required",
+            self.login_url.as_deref(),
+        );
+        require_not_blank(
+            &mut violations,
+            "usernameField",
+            "validation.application.form.username_field.required",
+            self.username_field.as_deref(),
+        );
+        require_not_blank(
+            &mut violations,
+            "passwordField",
+            "validation.application.form.password_field.required",
+            self.password_field.as_deref(),
+        );
+        if self.submit_type.is_none() {
+            violations.push(ValidationViolation::new(
+                "submitType",
+                "validation.application.form.submit_type.required",
+            ));
+        }
+        if violations.is_empty() {
+            Ok(())
+        } else {
+            Err(violations)
+        }
+    }
+}
+
+fn require_not_blank(
+    violations: &mut Vec<ValidationViolation>,
+    field: &'static str,
+    message_key: &'static str,
+    value: Option<&str>,
+) {
+    if value.is_none_or(|text| text.trim().is_empty()) {
+        violations.push(ValidationViolation::new(field, message_key));
+    }
+}
+
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase", default)]
+pub struct AppFormConfigGetResult {
+    pub app_id: Option<String>,
+    pub init_login_url: Option<String>,
+    pub login_url: Option<String>,
+    pub username_field: Option<String>,
+    pub password_field: Option<String>,
+    pub password_encrypt_type: Option<FormEncryptType>,
+    pub password_encrypt_key: Option<String>,
+    pub username_encrypt_type: Option<FormEncryptType>,
+    pub username_encrypt_key: Option<String>,
+    pub submit_type: Option<FormSubmitType>,
+    pub other_field: Vec<OtherField>,
+    pub protocol_endpoint: Option<AppFormProtocolEndpoint>,
+}
+
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase", default)]
+pub struct AppFormProtocolEndpoint {
+    pub idp_sso_endpoint: String,
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn valid_param() -> AppFormSaveConfigParam {
+        AppFormSaveConfigParam {
+            login_url: Some("https://login.example.com".to_string()),
+            username_field: Some("username".to_string()),
+            password_field: Some("password".to_string()),
+            submit_type: Some(FormSubmitType::Post),
+            ..AppFormSaveConfigParam::default()
+        }
+    }
+
+    #[test]
+    fn validates_a_valid_parameter() {
+        assert!(valid_param().validate().is_ok());
+    }
+
+    #[test]
+    fn requires_login_fields_and_submit_type() {
+        let violations = AppFormSaveConfigParam::default()
+            .validate()
+            .expect_err("empty param is rejected");
+        let fields: Vec<_> = violations.iter().map(ValidationViolation::field).collect();
+        assert_eq!(
+            fields,
+            vec!["loginUrl", "usernameField", "passwordField", "submitType"]
+        );
+    }
+
+    #[test]
+    fn rejects_blank_login_fields() {
+        let mut param = valid_param();
+        param.login_url = Some("   ".to_string());
+        let violations = param.validate().expect_err("blank login url is rejected");
+        assert_eq!(violations.len(), 1);
+        assert_eq!(
+            violations[0].message_key(),
+            "validation.application.form.login_url.required"
+        );
+    }
+
+    #[test]
+    fn deserializes_configuration_maps_with_unknown_fields() {
+        let json = serde_json::json!({
+            "loginUrl": "https://login.example.com",
+            "usernameField": "username",
+            "passwordField": "password",
+            "submitType": "post",
+            "passwordEncryptType": "md5",
+            "otherField": [{"fieldName": "tenant", "fieldValue": "brainid"}],
+            "unknown": true
+        });
+        let param: AppFormSaveConfigParam =
+            serde_json::from_value(json).expect("form param deserializes");
+        assert_eq!(param.submit_type, Some(FormSubmitType::Post));
+        assert_eq!(param.password_encrypt_type, Some(FormEncryptType::Md5));
+        assert_eq!(param.other_field.len(), 1);
+        assert!(param.validate().is_ok());
+    }
+}

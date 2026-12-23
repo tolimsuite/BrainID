@@ -1,0 +1,28 @@
+[package]
+name = "brainid-protocol-cas"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[lints]
+workspace = true
+
+[dependencies]
+brainid-protocol-core = { workspace = true }
+brainid-audit = { workspace = true }
+brainid-application-cas = { workspace = true }
+brainid-application-core = { workspace = true }
+brainid-communal = { workspace = true }
+brainid-support = { workspace = true }
+async-trait = { workspace = true }
+chrono = { workspace = true }
+http = { workspace = true }
+rand = { workspace = true }
+serde = { workspace = true }
+serde_json = { workspace = true }
+thiserror = { workspace = true }
+url = { workspace = true }
+
+[dev-dependencies]
+tokio = { workspace = true }

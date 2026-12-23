@@ -1,0 +1,17 @@
+[package]
+name = "brainid-protocol-all"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[lints]
+workspace = true
+
+[dependencies]
+brainid-protocol-core = { workspace = true }
+brainid-protocol-cas = { workspace = true }
+brainid-protocol-form = { workspace = true }
+brainid-protocol-jwt = { workspace = true }
+brainid-protocol-oidc = { workspace = true }
+brainid-protocol-saml = { workspace = true }
