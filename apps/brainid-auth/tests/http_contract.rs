@@ -67,7 +67,7 @@ async fn send(_http: &reqwest::Client, request: reqwest::RequestBuilder) -> (u16
 
 #[tokio::test(flavor = "multi_thread")]
 async fn auth_http_contract() {
-    if std::env::var("BRAINID_HTTP_SMOKE").as_deref() != Ok("1") {
+    if brainid_support::config::var("BRAINID_HTTP_SMOKE").as_deref() != Ok("1") {
         return;
     }
 

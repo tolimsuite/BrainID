@@ -84,6 +84,7 @@ PostgreSQL 使用 `migrations/` 中由 Liquibase 管理的表结构保存账号�
 | `apps/` | Rust 应用：`brainid-auth`、`brainid-uc`、`brainid-mgt`、`brainid-open-api` |
 | `crates/` | 共享 Rust crate（core、communal、support、protocol、authentication、application、identity source、audit、messaging、synchronizer） |
 | `web/` | Bun workspace：React SPA、共享包与 Playwright E2E 套件 |
+| `config/` | 启动时加载的默认运行配置 |
 | `migrations/` | PostgreSQL 的 Liquibase changelog |
 | `scripts/` | 数据库迁移、验证、E2E 与维护脚本 |
 | `deploy/` | Compose 文件、nginx 模板、supervisord、运行脚本与 `.env.example` |
@@ -203,7 +204,9 @@ bun run --filter @brainid/mgt dev      # http://localhost:4300
 ## 配置
 
 所有 BrainID 专属设置都是带 `BRAINID_` 前缀的环境变量，标准运行时变量 `RUST_LOG` 与 `TZ`
-同样生效。Compose 文件会传递下表设置；`deploy/.env.example` 列出完整配置。
+同样生效。每个服务启动时会先加载 `config/default.toml` 中的默认值（可用 `BRAINID_CONFIG_FILE`
+指定其他路径），同名环境变量优先于文件里的 `[env]` 项。Compose 文件会传递下表设置；
+`deploy/.env.example` 列出完整配置。
 
 | 变量 | 默认值 | 用途 |
 | --- | --- | --- |

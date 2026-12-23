@@ -51,8 +51,8 @@ pub fn is_trusted_proxy(address: &str) -> bool {
 }
 
 fn trusted_proxy_cidrs() -> Vec<String> {
-    let configured = std::env::var("BRAINID_SERVER_TRUSTEDPROXYCIDRS")
-        .or_else(|_| std::env::var("brainid.server.trusted-proxy-cidrs"))
+    let configured = brainid_support::config::var("brainid.server.trusted-proxy-cidrs")
+        .or_else(|_| brainid_support::config::var("BRAINID_SERVER_TRUSTEDPROXYCIDRS"))
         .unwrap_or_default();
     configured
         .split(',')

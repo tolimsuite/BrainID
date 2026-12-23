@@ -113,11 +113,11 @@ impl OidcClientSettings {
                 .trim_end_matches('/')
                 .to_string()
         };
-        let client_secret = std::env::var("BRAINID_AUTH_UC_CLIENT_SECRET")
+        let client_secret = brainid_support::config::var("BRAINID_AUTH_UC_CLIENT_SECRET")
             .ok()
             .filter(|value| !value.trim().is_empty())
             .or_else(|| {
-                std::env::var("brainid.auth.client-secret")
+                brainid_support::config::var("brainid.auth.client-secret")
                     .ok()
                     .filter(|value| !value.trim().is_empty())
             })

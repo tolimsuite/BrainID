@@ -91,6 +91,7 @@ SPA (`@brainid/auth`), the user center (`@brainid/uc`), and the administration c
 | `apps/` | Rust applications: `brainid-auth`, `brainid-uc`, `brainid-mgt`, `brainid-open-api` |
 | `crates/` | Shared Rust crates (core, communal, support, protocols, authentication, application, identity source, audit, messaging, synchronizer) |
 | `web/` | Bun workspace with the React SPAs, shared packages, and the Playwright E2E suite |
+| `config/` | Default runtime configuration loaded at startup |
 | `migrations/` | Liquibase changelogs for the PostgreSQL schema |
 | `scripts/` | Database migration, verification, E2E, and maintenance scripts |
 | `deploy/` | Compose files, nginx templates, supervisord, runtime scripts, and `.env.example` |
@@ -217,7 +218,9 @@ bun run --filter @brainid/mgt dev      # http://localhost:4300
 ## Configuration
 
 All BrainID-specific settings use environment variables with the `BRAINID_` prefix; the standard
-runtime variables `RUST_LOG` and `TZ` apply as well. The Compose files pass the following settings
+runtime variables `RUST_LOG` and `TZ` apply as well. At startup each service loads defaults from
+`config/default.toml` (override the path with `BRAINID_CONFIG_FILE`); every environment variable
+overrides the matching `[env]` entry in that file. The Compose files pass the following settings
 through; `deploy/.env.example` lists the complete set.
 
 | Variable | Default | Purpose |

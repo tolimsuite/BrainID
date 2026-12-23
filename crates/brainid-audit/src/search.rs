@@ -608,7 +608,7 @@ fn to_instant(time: NaiveDateTime) -> Result<DateTime<Utc>, AuditError> {
 }
 
 fn local_time_zone() -> String {
-    std::env::var("TZ")
+    brainid_support::config::var("TZ")
         .ok()
         .filter(|time_zone| !time_zone.is_empty())
         .unwrap_or_else(|| Local::now().offset().to_string())

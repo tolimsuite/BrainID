@@ -217,7 +217,7 @@ impl SettingRepository for PgSettingRepository {
 }
 
 pub fn scheduler_enabled() -> bool {
-    match std::env::var(SCHEDULER_ENABLED_ENV) {
+    match brainid_support::config::var(SCHEDULER_ENABLED_ENV) {
         Ok(value) => !matches!(
             value.trim().to_ascii_lowercase().as_str(),
             "false" | "0" | "no" | "off"
@@ -227,7 +227,7 @@ pub fn scheduler_enabled() -> bool {
 }
 
 fn configured_cron(default: &'static str) -> String {
-    std::env::var(SCHEDULER_CRON_OVERRIDE_ENV)
+    brainid_support::config::var(SCHEDULER_CRON_OVERRIDE_ENV)
         .ok()
         .filter(|value| !value.trim().is_empty())
         .unwrap_or_else(|| default.to_string())

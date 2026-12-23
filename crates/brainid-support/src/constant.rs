@@ -38,8 +38,8 @@ pub const DEFAULT_ADMIN_USERNAME: &str = "parsonbyte";
 pub const SYSTEM_DEFAULT_USER_NAME: &str = "SYSTEM";
 
 fn home_directory() -> String {
-    std::env::var("HOME")
-        .or_else(|_| std::env::var("USERPROFILE"))
+    crate::config::var("HOME")
+        .or_else(|_| crate::config::var("USERPROFILE"))
         .unwrap_or_default()
 }
 

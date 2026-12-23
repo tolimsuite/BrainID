@@ -427,8 +427,8 @@ impl InternalClientsConfig {
 }
 
 fn env_secret(env_name: &str, property_name: &str) -> String {
-    std::env::var(env_name)
-        .or_else(|_| std::env::var(property_name))
+    brainid_support::config::var(env_name)
+        .or_else(|_| brainid_support::config::var(property_name))
         .unwrap_or_default()
 }
 

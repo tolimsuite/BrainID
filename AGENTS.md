@@ -18,6 +18,10 @@ These instructions apply to the entire repository.
 - Record structural decisions in the repository and keep these instructions and the rules aligned.
 - Keep build, test, and local development commands documented in the repository root so agents
   and contributors can run them without guessing.
+- Runtime defaults live in `config/default.toml` under an `[env]` table keyed by environment
+  variable name. Each service loads them through `brainid_support::config` at startup; an
+  explicit environment variable always wins. `BRAINID_CONFIG_FILE` overrides the file path and
+  the container uses `/app/config/default.toml`.
 
 ## Authentication Service
 

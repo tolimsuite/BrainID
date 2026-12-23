@@ -17,8 +17,8 @@ pub const SEARCH_PATTERN: &str = AuditIndex::SEARCH_PATTERN;
 const ELASTICSEARCH_DEFAULT_URL: &str = "http://localhost:9200";
 
 pub fn elasticsearch_url_from_env() -> String {
-    std::env::var("BRAINID_ELASTICSEARCH_URIS")
-        .or_else(|_| std::env::var("BRAINID_ELASTICSEARCH_URIS"))
+    brainid_support::config::var("BRAINID_ELASTICSEARCH_URIS")
+        .or_else(|_| brainid_support::config::var("BRAINID_ELASTICSEARCH_URIS"))
         .ok()
         .and_then(|urls| {
             urls.split(',')

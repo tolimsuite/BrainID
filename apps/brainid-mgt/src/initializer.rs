@@ -245,8 +245,12 @@ async fn ensure_default_app_groups(pool: &PgPool) -> Result<(), String> {
 
 fn initial_admin_password() -> Result<String, String> {
     resolve_initial_admin_password(
-        std::env::var(INITIAL_PASSWORD_TYPE_ENV).ok().as_deref(),
-        std::env::var(INITIAL_PASSWORD_VALUE_ENV).ok().as_deref(),
+        brainid_support::config::var(INITIAL_PASSWORD_TYPE_ENV)
+            .ok()
+            .as_deref(),
+        brainid_support::config::var(INITIAL_PASSWORD_VALUE_ENV)
+            .ok()
+            .as_deref(),
     )
 }
 

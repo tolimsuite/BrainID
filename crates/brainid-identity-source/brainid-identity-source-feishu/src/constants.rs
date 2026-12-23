@@ -13,7 +13,7 @@ pub const GET_USER: &str = "https://open.feishu.cn/open-apis/contact/v3/users/";
 pub const FEI_SHU_ACCESS_TOKEN: &str = "fei_shu_access_token:";
 
 fn base_url() -> String {
-    std::env::var("BRAINID_IDENTITY_SOURCE_FEISHU_BASE_URL")
+    brainid_support::config::var("BRAINID_IDENTITY_SOURCE_FEISHU_BASE_URL")
         .ok()
         .map(|value| value.trim().trim_end_matches('/').to_string())
         .filter(|value| !value.is_empty())

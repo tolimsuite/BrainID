@@ -40,6 +40,8 @@ All notable changes to BrainID are documented here.
   `web`.
 - Replace the recorded HTTP replay fixtures with Rust unit tests and an auth HTTP contract smoke
   test that runs against PostgreSQL and Redis.
+- Load startup defaults from `config/default.toml` in all four Rust services (environment
+  variables still override) and package the file in the runtime image.
 - Raise the Rust minimum version to 1.95 and update the Docker image, CI, and verification
   workflow to build and test the Rust services with the committed lockfile.
 - Migrate the `web` frontend workspaces, lockfile, version sync, CI, and container build to Bun;

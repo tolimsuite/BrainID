@@ -38,6 +38,7 @@ RUN set -eux; \
 COPY Cargo.toml Cargo.lock ./
 COPY apps/ ./apps/
 COPY crates/ ./crates/
+COPY tools/ ./tools/
 RUN --mount=type=cache,target=/usr/local/cargo/registry \
     set -eux; \
     target="$(cat /tmp/rust-target)"; \
@@ -70,6 +71,9 @@ RUN set -eux; \
     useradd --uid 10001 --gid brainid --home-dir /data --no-create-home --shell /usr/sbin/nologin brainid; \
     chown -R brainid:brainid /app /data /var/lib/nginx /var/log/nginx /etc/nginx/conf.d /etc/nginx/templates
 WORKDIR /app
+COPY --chown=10001:10001 config/default.toml /app/config/default.toml
+RUN chmod 755 /app/config && chmod 644 /app/config/default.toml
+ENV BRAINID_CONFIG_FILE=/app/config/default.toml
 COPY deploy/supervisord.conf /etc/supervisor/supervisord.conf
 COPY --chmod=755 deploy/scripts/ /usr/local/bin/
 COPY deploy/nginx/ /etc/nginx/templates/
