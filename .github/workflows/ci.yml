@@ -81,7 +81,7 @@ jobs:
       - name: Run Rust tests
         run: cargo test --workspace --locked
       - name: Verify the checked-in API client matches the OpenAPI contract
-        run: cargo run --locked -p brainid-openapi-client-check
+        run: cargo run --locked -p openapi-client-check
       - name: Install the PostgreSQL client
         run: command -v psql || (sudo apt-get update && sudo apt-get install -y postgresql-client)
       - name: Bootstrap the database

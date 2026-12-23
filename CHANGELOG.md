@@ -33,7 +33,7 @@ All notable changes to BrainID are documented here.
   tokens and protocol records as Rust-native JSON. Existing Redis sessions and OAuth
   authorization state from the former implementation need a fresh sign-in after upgrading.
 - Remove the remaining external generator tooling: drop the OpenAPI generator dependency and runtime setup,
-  verify the checked-in API client with the Rust `brainid-openapi-client-check` tool, and remove
+  verify the checked-in API client with the Rust `openapi-client-check` tool, and remove
   Elasticsearch heap environment overrides.
 - Rename legacy module and type names to Rust-native names, dissolve the top-level `rust/`
   directory into `docs/` and `scripts/`, and rename the frontend workspace from `brainid-web` to

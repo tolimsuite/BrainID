@@ -259,7 +259,7 @@ bun run test
 ```
 
 `@brainid/api-client` 为已提交的 axios 客户端，需与已提交的 OpenAPI 契约同步维护。
-在 `web/` 运行 `bun run openapi:check`，会调用 Rust 工具 `brainid-openapi-client-check` 校验
+在 `web/` 运行 `bun run openapi:check`，会调用 Rust 工具 `openapi-client-check` 校验
 每个契约操作都有对应客户端方法，且 `apiBasePath` 一致；不一致时 CI 会失败。
 
 Playwright 冒烟测试需要已启动的完整服务：

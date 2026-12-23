@@ -9,7 +9,7 @@
     "e2e"
   ],
   "scripts": {
-    "openapi:check": "cargo run --quiet --locked -p brainid-openapi-client-check",
+    "openapi:check": "cargo run --quiet --locked -p openapi-client-check",
     "build:api-client": "bun run --filter @brainid/api-client build",
     "test:api-client": "bun run --filter @brainid/api-client test",
     "test:site-i18n": "bun run --filter @brainid/site-i18n test",
