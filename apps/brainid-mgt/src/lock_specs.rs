@@ -642,7 +642,7 @@ pub static LOCK_SPECS: &[HttpLockSpec] = &[
         namespaces: None,
         lease_seconds: 1800,
         throw_exception: true,
-        args: &[LockArg::Query("id"), LockArg::Query("password")],
+        args: &[LockArg::Body],
     },
     HttpLockSpec {
         http_method: "POST",
@@ -805,3 +805,42 @@ pub static LOCK_SPECS: &[HttpLockSpec] = &[
         args: &[LockArg::QueryObject(&["type", "channel", "target"])],
     },
 ];
+
+#[cfg(test)]
+mod tests {
+    use brainid_core::lock::{args_json, find_lock_spec, lock_key_for_request};
+
+    use super::*;
+
+    const RESET_PATH: &str = "/apis/brainid.tolim.cn/v1/setting/administrator/reset_password";
+
+    #[test]
+    fn administrator_reset_password_lock_uses_the_request_body() {
+        let spec = find_lock_spec(LOCK_SPECS, "PUT", RESET_PATH).expect("reset password lock spec");
+        assert_eq!(spec.args, &[LockArg::Body][..]);
+        assert_eq!(
+            args_json(
+                spec,
+                RESET_PATH,
+                "id=stale&password=stale",
+                br#"{"id":"admin-1","password":"secret"}"#,
+            ),
+            r#"[{"id":"admin-1","password":"secret"}]"#
+        );
+        let first = lock_key_for_request(
+            spec,
+            "brainid",
+            RESET_PATH,
+            "",
+            br#"{"id":"admin-1","password":"secret"}"#,
+        );
+        let second = lock_key_for_request(
+            spec,
+            "brainid",
+            RESET_PATH,
+            "",
+            br#"{"id":"admin-2","password":"secret"}"#,
+        );
+        assert_ne!(first, second);
+    }
+}

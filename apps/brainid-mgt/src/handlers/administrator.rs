@@ -16,7 +16,9 @@ use sqlx::{Postgres, QueryBuilder};
 use crate::admin_guard::AdminIdentity;
 use crate::handlers::db;
 use crate::handlers::{ApiError, ApiResult};
-use crate::models::setting::{AdministratorCreateParam, AdministratorUpdateParam};
+use crate::models::setting::{
+    AdministratorCreateParam, AdministratorResetPasswordParam, AdministratorUpdateParam,
+};
 use crate::services::setting as svc;
 use crate::services::wire::{ok_response, page_response};
 use crate::state::AppState;
@@ -194,7 +196,7 @@ async fn administrator_create(
     .bind(&user_id)
     .execute(&state.pool)
     .await?;
-    crate::session_termination::terminate_mgt_sessions(
+    crate::session_termination::terminate_auth_and_mgt_sessions(
         &state,
         user.username.as_deref().unwrap_or_default(),
     )
@@ -262,7 +264,7 @@ async fn administrator_delete(
     .bind(&id)
     .execute(&state.pool)
     .await?;
-    crate::session_termination::terminate_mgt_sessions(
+    crate::session_termination::terminate_auth_and_mgt_sessions(
         &state,
         entity.username.as_deref().unwrap_or_default(),
     )
@@ -299,7 +301,7 @@ async fn administrator_set_status(
     .execute(&state.pool)
     .await?;
     if status == UserStatus::Disabled {
-        crate::session_termination::terminate_mgt_sessions(
+        crate::session_termination::terminate_auth_and_mgt_sessions(
             state,
             entity.username.as_deref().unwrap_or_default(),
         )
@@ -417,17 +419,18 @@ async fn administrator_param_check(
     Ok(ok_response(result))
 }
 
-async fn administrator_reset_password(
-    State(state): State<AppState>,
-    Extension(identity): Extension<AdminIdentity>,
-    Query(query): Query<HashMap<String, String>>,
-) -> ApiResult<Response> {
+fn validate_reset_password_param(param: &AdministratorResetPasswordParam) -> ApiResult<()> {
     let mut messages = Vec::new();
-    if query.get("id").is_none_or(|value| value.trim().is_empty()) {
+    if param
+        .id
+        .as_deref()
+        .is_none_or(|value| value.trim().is_empty())
+    {
         messages.push(Messages::get0("validation.mgt.id.required"));
     }
-    if query
-        .get("password")
+    if param
+        .password
+        .as_deref()
         .is_none_or(|value| value.trim().is_empty())
     {
         messages.push(Messages::get0("validation.mgt.password.required"));
@@ -437,27 +440,22 @@ async fn administrator_reset_password(
             &messages,
         )));
     }
-    let id = query.get("id").cloned().unwrap_or_default();
-    let raw = query.get("password").cloned().unwrap_or_default();
+    Ok(())
+}
+
+async fn administrator_reset_password(
+    State(state): State<AppState>,
+    Extension(identity): Extension<AdminIdentity>,
+    Json(param): Json<AdministratorResetPasswordParam>,
+) -> ApiResult<Response> {
+    validate_reset_password_param(&param)?;
+    let id = param.id.clone().unwrap_or_default();
+    let plain = param.password.clone().unwrap_or_default();
     let Some(entity) = load_administrator(&state, &id).await? else {
         return Err(ApiError(BrainIdException::new(Messages::get0(
             "error.mgt.administrator.reset_password_failed_not_found",
         ))));
     };
-    use base64::Engine as _;
-    let decoded = base64::engine::general_purpose::URL_SAFE
-        .decode(raw.as_bytes())
-        .or_else(|_| base64::engine::general_purpose::URL_SAFE_NO_PAD.decode(raw.as_bytes()))
-        .map_err(|_| {
-            ApiError(BrainIdException::new(Messages::get0(
-                "error.mgt.common.operation_failed",
-            )))
-        })?;
-    let plain = String::from_utf8(decoded).map_err(|_| {
-        ApiError(BrainIdException::new(Messages::get0(
-            "error.mgt.common.operation_failed",
-        )))
-    })?;
     let stored = entity.password.as_deref().unwrap_or_default();
     if crate::password::Argon2PasswordEncoder.matches(&plain, stored) {
         return Err(ApiError(BrainIdException::new(Messages::get0(
@@ -482,7 +480,7 @@ async fn administrator_reset_password(
         .execute(&mut *tx)
         .await?;
     tx.commit().await?;
-    crate::session_termination::terminate_mgt_sessions(
+    crate::session_termination::terminate_auth_and_mgt_sessions(
         &state,
         entity.username.as_deref().unwrap_or_default(),
     )
@@ -527,4 +525,36 @@ pub fn router() -> Router<AppState> {
             &format!("{API_PREFIX}/setting/administrator/reset_password"),
             put(administrator_reset_password),
         )
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn reset_password_param_comes_from_the_json_body() {
+        let param: AdministratorResetPasswordParam =
+            serde_json::from_str(r#"{"id":"u1","password":"new secret"}"#).unwrap();
+        assert!(validate_reset_password_param(&param).is_ok());
+        assert_eq!(param.id.as_deref(), Some("u1"));
+        assert_eq!(param.password.as_deref(), Some("new secret"));
+    }
+
+    #[test]
+    fn reset_password_param_requires_id_and_password() {
+        let param: AdministratorResetPasswordParam = serde_json::from_str("{}").unwrap();
+        let error = validate_reset_password_param(&param).unwrap_err();
+        assert!(
+            error
+                .0
+                .description()
+                .contains(&Messages::get0("validation.mgt.id.required"))
+        );
+        assert!(
+            error
+                .0
+                .description()
+                .contains(&Messages::get0("validation.mgt.password.required"))
+        );
+    }
 }

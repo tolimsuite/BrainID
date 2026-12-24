@@ -358,13 +358,10 @@ pub static SPECS: &[AuditSpec] = &[
         "/setting/administrator/disable/{id}",
         EventType::DisableAdministrator,
     ),
-    spec(
+    body_spec(
         "PUT",
         "/setting/administrator/reset_password",
         EventType::ResetAdministratorPassword,
-        None,
-        &["id", "password"],
-        &[],
     ),
     path_spec(
         "PUT",
@@ -584,6 +581,7 @@ const BODY_FIELDS: &[(&str, &[&str])] = &[
         "/setting/administrator/update",
         &["avatar", "email", "id", "phone", "remark"],
     ),
+    ("/setting/administrator/reset_password", &["id", "password"]),
     (
         "/setting/message/sms_provider/save",
         &["config", "language", "provider", "templates"],
@@ -1684,7 +1682,7 @@ async fn resolve_targets(
             vec![target(id, name, TargetType::Administrator)]
         }
         EventType::ResetAdministratorPassword => {
-            let Some(id) = query.get("id").cloned() else {
+            let Some(id) = value_string(body, "id") else {
                 return Vec::new();
             };
             let name = query_name(
@@ -1928,6 +1926,43 @@ mod tests {
             content_suffix(spec, &targets).as_deref(),
             Some("parsonbyte")
         );
+    }
+
+    #[tokio::test]
+    async fn administrator_reset_password_audit_reads_body_and_redacts_password() {
+        let spec = find_spec(
+            "PUT",
+            "/apis/brainid.tolim.cn/v1/setting/administrator/reset_password",
+        )
+        .unwrap();
+        assert_eq!(spec.body_param, Some("param"));
+        assert!(spec.query_params.is_empty());
+        let body = serde_json::json!({"id": "admin-1", "password": "new-secret"});
+        let parameters = build_parameters(spec, &HashMap::new(), &HashMap::new(), Some(&body));
+        assert_eq!(parameters["param"]["id"], "admin-1");
+        assert_eq!(parameters["param"]["password"], "new-secret");
+        let sanitized =
+            brainid_audit::event::sanitizer::AuditDataSanitizer::sanitize_parameters(&parameters);
+        let sanitized = Value::Object(sanitized).to_string();
+        assert!(sanitized.contains("admin-1"));
+        assert!(!sanitized.contains("new-secret"));
+        let pool = sqlx::postgres::PgPoolOptions::new()
+            .acquire_timeout(std::time::Duration::from_millis(50))
+            .connect_lazy("postgres://brainid:brainid@127.0.0.1:1/brainid")
+            .unwrap();
+        let targets = resolve_targets(
+            &pool,
+            spec,
+            &HashMap::new(),
+            &HashMap::new(),
+            Some(&body),
+            None,
+            None,
+        )
+        .await;
+        assert_eq!(targets.len(), 1);
+        assert_eq!(targets[0].id, "admin-1");
+        assert_eq!(targets[0].r#type, TargetType::Administrator);
     }
 
     #[tokio::test]

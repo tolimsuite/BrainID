@@ -147,6 +147,13 @@ pub struct AdministratorCreateParam {
 
 #[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase", default)]
+pub struct AdministratorResetPasswordParam {
+    pub id: Option<String>,
+    pub password: Option<String>,
+}
+
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase", default)]
 pub struct AdministratorUpdateParam {
     pub id: Option<String>,
     pub email: Option<String>,

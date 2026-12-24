@@ -155,7 +155,7 @@ async fn change_password(
         .execute(&mut *tx)
         .await?;
     tx.commit().await?;
-    crate::session_termination::terminate_mgt_sessions(
+    crate::session_termination::terminate_auth_and_mgt_sessions(
         &state,
         user.username.as_deref().unwrap_or_default(),
     )
@@ -660,7 +660,7 @@ async fn forget_password(
         .execute(&mut *tx)
         .await?;
     tx.commit().await?;
-    crate::session_termination::terminate_mgt_sessions(
+    crate::session_termination::terminate_auth_and_mgt_sessions(
         &state,
         user.username.as_deref().unwrap_or_default(),
     )

@@ -207,6 +207,11 @@ pub fn merge_user_update(
     param: &UserUpdateParam,
     today: NaiveDate,
 ) -> Result<UserEntity, BrainIdException> {
+    if is_administrator(user) {
+        return Err(BrainIdException::new(Messages::get0(
+            "error.mgt.common.operation_failed",
+        )));
+    }
     let patch = user_update_entity(param)?;
     let mut merged = user.clone();
     if patch.base.remark.is_some() {
@@ -746,6 +751,27 @@ mod tests {
         let merged = merge_user_update(&user, &param, date(2026, 12, 22)).unwrap();
         assert_eq!(merged.status, Some(UserStatus::Disabled));
         assert_eq!(merged.full_name.as_deref(), Some("New"));
+    }
+
+    #[test]
+    fn user_update_rejects_administrator_targets() {
+        let admin = UserEntity {
+            username: Some("parsonbyte".to_string()),
+            user_type: Some(UserType::admin()),
+            status: Some(UserStatus::Enabled),
+            ..Default::default()
+        };
+        let param = UserUpdateParam {
+            id: Some("u1".to_string()),
+            full_name: Some("Changed".to_string()),
+            status: Some(UserStatus::Disabled),
+            ..Default::default()
+        };
+        let error = merge_user_update(&admin, &param, date(2026, 12, 22)).unwrap_err();
+        assert_eq!(
+            error.description(),
+            &Messages::get0("error.mgt.common.operation_failed")
+        );
     }
 
     #[test]

@@ -24,6 +24,7 @@ pub trait AppAccountStore: Send + Sync {
     async fn list(
         &self,
         query: &AppAccountQueryParam,
+        allowed_organization_ids: &[String],
         offset: i64,
         limit: i64,
     ) -> Result<Paged<AppAccountRow>, sqlx::Error>;
@@ -68,10 +69,21 @@ impl AppAccountService<'_> {
         }
         query.app_id = Some(app_id);
         let param = app_account_query_to_query_param(&query);
+        let allowed_organization_ids: Vec<String> = self
+            .access
+            .allowed_organization_ids()
+            .await?
+            .into_iter()
+            .collect();
         let offset = i64::from(page.current_index()) * i64::from(page.page_size);
         let paged = self
             .store
-            .list(&param, offset, i64::from(page.page_size))
+            .list(
+                &param,
+                &allowed_organization_ids,
+                offset,
+                i64::from(page.page_size),
+            )
             .await?;
         Ok(app_account_page_to_result(paged, page))
     }
@@ -92,13 +104,7 @@ impl AppAccountService<'_> {
         if UserType::get_user_type(&user_type).is_admin() {
             return Err(OpenApiStatus::UserNotExist.into());
         }
-        // 0.1.7 apps that only carry app_account:* scopes normally have no
-        // organization scope configured (it was optional); Java's createAppAccount
-        // did not enforce is_user_allowed either. Keep the organization check only
-        // for apps that have opted into an organization scope.
-        if !app.open_api_organization_ids.is_empty()
-            && !self.access.is_user_allowed(user_id).await?
-        {
+        if !self.access.is_user_allowed(user_id).await? {
             return Err(OpenApiStatus::UserNotAllowed.into());
         }
         let accounts = self
@@ -179,6 +185,7 @@ mod tests {
     struct FakeStore {
         accounts: Mutex<Vec<AppAccountEntity>>,
         queries: Mutex<Vec<AppAccountQueryParam>>,
+        allowed_organization_ids: Mutex<Vec<Vec<String>>>,
         saves: Mutex<Vec<AppAccountEntity>>,
         deletes: Mutex<Vec<String>>,
         list_result: Mutex<Option<Paged<AppAccountRow>>>,
@@ -191,10 +198,15 @@ mod tests {
         async fn list(
             &self,
             query: &AppAccountQueryParam,
+            allowed_organization_ids: &[String],
             _offset: i64,
             _limit: i64,
         ) -> Result<Paged<AppAccountRow>, sqlx::Error> {
             self.queries.lock().unwrap().push(query.clone());
+            self.allowed_organization_ids
+                .lock()
+                .unwrap()
+                .push(allowed_organization_ids.to_vec());
             Ok(self
                 .list_result
                 .lock()
@@ -491,9 +503,7 @@ mod tests {
     }
 
     #[tokio::test]
-    async fn app_account_only_client_without_organization_scope_can_create() {
-        // 0.1.7 app-account integrations were not gated by open_api_organization_ids,
-        // and apps that only request app_account:* scopes commonly leave it unset.
+    async fn app_account_client_without_organization_scope_cannot_create() {
         let store = FakeStore::default();
         let mut app = app(&["app_account:write"]);
         app.open_api_organization_ids.clear();
@@ -502,13 +512,15 @@ mod tests {
             store: &store,
             access: &access,
         };
-        assert!(
-            service
-                .create_app_account(&create_param("app-1", "target-user", "alice"))
-                .await
-                .unwrap()
-        );
-        assert_eq!(store.saves.lock().unwrap().len(), 1);
+        let error = service
+            .create_app_account(&create_param("app-1", "target-user", "alice"))
+            .await
+            .unwrap_err();
+        assert!(matches!(
+            error,
+            ServiceError::OpenApi(exception) if exception.status() == OpenApiStatus::OrganizationNotAllowed
+        ));
+        assert!(store.saves.lock().unwrap().is_empty());
     }
 
     #[tokio::test]
@@ -568,6 +580,31 @@ mod tests {
         let queries = store.queries.lock().unwrap();
         assert_eq!(queries.len(), 1);
         assert_eq!(queries[0].app_id.as_deref(), Some("app-1"));
+        assert_eq!(
+            store.allowed_organization_ids.lock().unwrap().as_slice(),
+            &[vec!["org-1".to_string()]]
+        );
+    }
+
+    #[tokio::test]
+    async fn rejects_list_without_organization_scope() {
+        let store = FakeStore::default();
+        let mut app = app(&["app_account:read"]);
+        app.open_api_organization_ids.clear();
+        let access = StaticAccessContext::authenticated(app);
+        let service = AppAccountService {
+            store: &store,
+            access: &access,
+        };
+        let error = service
+            .get_app_account_list(&PageModel::default(), OapiV1AppAccountQuery::default())
+            .await
+            .unwrap_err();
+        assert!(matches!(
+            error,
+            ServiceError::OpenApi(exception) if exception.status() == OpenApiStatus::OrganizationNotAllowed
+        ));
+        assert!(store.queries.lock().unwrap().is_empty());
     }
 
     #[tokio::test]

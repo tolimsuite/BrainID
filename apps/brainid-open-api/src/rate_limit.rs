@@ -96,7 +96,7 @@ pub struct AccessTokenRateLimitKeys {
 }
 
 pub fn rate_limit_keys(ip: &str, client_id: &str) -> AccessTokenRateLimitKeys {
-    let digest = sha256_hex(format!("{ip}|{client_id}"));
+    let digest = sha256_hex(format!("{ip}|{}", client_id.trim().to_lowercase()));
     let prefix = format!("brainid:openapi:rate_limit:access_token:{digest}");
     AccessTokenRateLimitKeys {
         window: format!("{prefix}:window"),
@@ -277,6 +277,14 @@ mod tests {
         assert_eq!(
             first.window,
             rate_limit_keys("203.0.113.10", "client-secret-id").window
+        );
+        assert_eq!(
+            first.window,
+            rate_limit_keys("203.0.113.10", " Client-Secret-ID ").window
+        );
+        assert_eq!(
+            first.failures,
+            rate_limit_keys("203.0.113.10", "CLIENT-SECRET-ID").failures
         );
     }
 

@@ -1,8 +1,10 @@
+use brainid_core::error::CoreError;
 use brainid_core::security::session_termination::{
-    RedisSessionNamespaceStore, expire_all_sessions_except,
-    terminate_indexed_sessions_for_username, terminate_sessions_for_username_with_notifier,
+    RedisSessionNamespaceStore, SessionNamespaceStore, SessionRevokedNotifier,
+    expire_all_sessions_except, terminate_indexed_sessions_for_username,
+    terminate_sessions_for_username_with_notifier,
 };
-use chrono::Utc;
+use chrono::{DateTime, Utc};
 
 use crate::handlers::ApiResult;
 use crate::handlers::session::{AUTH_SESSION_NAMESPACE, MGT_SESSION_NAMESPACE};
@@ -23,20 +25,30 @@ pub async fn terminate_auth_and_mgt_sessions(state: &AppState, username: &str) -
         return Ok(());
     }
     let store = RedisSessionNamespaceStore::new(state.redis.clone());
-    let now = Utc::now();
     let notifier = state
         .rabbitmq
         .as_ref()
         .map(|factory| factory.session_revoked_notifier());
+    terminate_auth_and_mgt_sessions_with_store(&store, username, Utc::now(), notifier.as_deref())
+        .await?;
+    Ok(())
+}
+
+async fn terminate_auth_and_mgt_sessions_with_store<S: SessionNamespaceStore + ?Sized>(
+    store: &S,
+    username: &str,
+    now: DateTime<Utc>,
+    notifier: Option<&dyn SessionRevokedNotifier>,
+) -> Result<(), CoreError> {
     terminate_sessions_for_username_with_notifier(
-        &store,
+        store,
         AUTH_SESSION_NAMESPACE,
         username,
         now,
-        notifier.as_deref(),
+        notifier,
     )
     .await?;
-    terminate_indexed_sessions_for_username(&store, MGT_SESSION_NAMESPACE, username, now).await?;
+    terminate_indexed_sessions_for_username(store, MGT_SESSION_NAMESPACE, username, now).await?;
     Ok(())
 }
 
@@ -53,4 +65,124 @@ pub async fn terminate_all_mgt_sessions_except(
     )
     .await?;
     Ok(())
+}
+
+#[cfg(test)]
+mod tests {
+    use std::collections::{BTreeMap, HashMap};
+    use std::sync::Mutex;
+
+    use async_trait::async_trait;
+    use brainid_core::security::session_termination::{
+        principal_index_key, principal_index_member, session_key,
+    };
+
+    use super::*;
+
+    #[derive(Default)]
+    struct MemoryStore {
+        hashes: Mutex<HashMap<String, BTreeMap<String, String>>>,
+        indexes: Mutex<HashMap<String, Vec<String>>>,
+    }
+
+    impl MemoryStore {
+        fn add_session(&self, namespace: &str, session_id: &str, username: &str) {
+            let now = Utc::now().timestamp_millis();
+            let entries = BTreeMap::from([
+                ("creationTime".to_string(), now.to_string()),
+                ("lastAccessedTime".to_string(), now.to_string()),
+                ("maxInactiveInterval".to_string(), "18000".to_string()),
+                (
+                    "sessionAttr:BRAINID_SECURITY_CONTEXT".to_string(),
+                    serde_json::json!({
+                        "authentication": {"principal": {"username": username}}
+                    })
+                    .to_string(),
+                ),
+            ]);
+            self.hashes
+                .lock()
+                .unwrap()
+                .insert(session_key(namespace, session_id), entries);
+            self.indexes
+                .lock()
+                .unwrap()
+                .entry(principal_index_key(namespace, username))
+                .or_default()
+                .push(principal_index_member(session_id));
+        }
+
+        fn has_session(&self, namespace: &str, session_id: &str) -> bool {
+            self.hashes
+                .lock()
+                .unwrap()
+                .contains_key(&session_key(namespace, session_id))
+        }
+    }
+
+    #[async_trait]
+    impl SessionNamespaceStore for MemoryStore {
+        async fn set_members(&self, key: &str) -> Result<Vec<String>, CoreError> {
+            Ok(self
+                .indexes
+                .lock()
+                .unwrap()
+                .get(key)
+                .cloned()
+                .unwrap_or_default())
+        }
+
+        async fn key_type(&self, key: &str) -> Result<Option<String>, CoreError> {
+            Ok(self
+                .hashes
+                .lock()
+                .unwrap()
+                .contains_key(key)
+                .then(|| "hash".to_string()))
+        }
+
+        async fn hash_get_all(&self, key: &str) -> Result<BTreeMap<String, String>, CoreError> {
+            Ok(self
+                .hashes
+                .lock()
+                .unwrap()
+                .get(key)
+                .cloned()
+                .unwrap_or_default())
+        }
+
+        async fn string_get(&self, _key: &str) -> Result<Option<String>, CoreError> {
+            Ok(None)
+        }
+
+        async fn delete_key(&self, key: &str) -> Result<(), CoreError> {
+            self.hashes.lock().unwrap().remove(key);
+            Ok(())
+        }
+
+        async fn set_remove(&self, key: &str, member: &str) -> Result<(), CoreError> {
+            if let Some(members) = self.indexes.lock().unwrap().get_mut(key) {
+                members.retain(|value| value != member);
+            }
+            Ok(())
+        }
+
+        async fn session_ids(&self, _namespace: &str) -> Result<Vec<String>, CoreError> {
+            Ok(Vec::new())
+        }
+    }
+
+    #[tokio::test]
+    async fn terminates_both_auth_and_mgt_sessions_for_the_username() {
+        let store = MemoryStore::default();
+        store.add_session(AUTH_SESSION_NAMESPACE, "auth-1", "alice");
+        store.add_session(MGT_SESSION_NAMESPACE, "mgt-1", "alice");
+        store.add_session(MGT_SESSION_NAMESPACE, "mgt-2", "bob");
+        terminate_auth_and_mgt_sessions_with_store(&store, "alice", Utc::now(), None)
+            .await
+            .unwrap();
+        assert!(!store.has_session(AUTH_SESSION_NAMESPACE, "auth-1"));
+        assert!(!store.has_session(MGT_SESSION_NAMESPACE, "mgt-1"));
+        assert!(store.has_session(MGT_SESSION_NAMESPACE, "mgt-2"));
+    }
 }

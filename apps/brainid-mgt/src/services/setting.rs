@@ -28,6 +28,7 @@ use brainid_support::exception::CONSTRAINT_VIOLATION_EXCEPTION;
 use brainid_support::i18n::Messages;
 use brainid_support::security::password::PasswordComplexityRule;
 use brainid_support::security::password::weak::{DefaultPasswordWeakLib, PasswordWeakLib};
+use brainid_support::util::email::is_email_validate;
 use brainid_support::util::html::{escape as html_escape, unescape as html_unescape};
 use brainid_support::util::phone::{get_phone_area_code, get_phone_number};
 use serde::{Deserialize, Serialize};
@@ -50,6 +51,7 @@ pub const MESSAGE_SMS_PROVIDER: &str =
 pub const IPADDRESS_SETTING_NAME: &str =
     brainid_core::setting::geo_ip_provider_constants::IPADDRESS_SETTING_NAME;
 pub const MAXMIND_PROVIDER: &str = "maxmind";
+pub const DEFAULT_GEOIP_PROVIDER: &str = "default";
 
 /// Loads the same settings the legacy `ContentSecurityPolicyFilter` resolved:
 /// the configured CSP plus the object-storage domain added to `img-src`.
@@ -407,6 +409,27 @@ pub fn password_policy_settings(param: &PasswordPolicySaveParam) -> Vec<(String,
         ));
     }
     settings
+}
+
+pub fn validate_password_policy_save(
+    param: &PasswordPolicySaveParam,
+    repository: &dyn SettingRepository,
+) -> Result<(), BrainIdException> {
+    let current = password_policy_config(repository)?;
+    let least = param
+        .password_least_length
+        .or(current.password_least_length);
+    let biggest = param
+        .password_biggest_length
+        .or(current.password_biggest_length);
+    if let (Some(least), Some(biggest)) = (least, biggest)
+        && least > biggest
+    {
+        return Err(constraint_violation(&[Messages::get0(
+            "validation.mgt.password_policy.length_range",
+        )]));
+    }
+    Ok(())
 }
 
 pub fn weak_password_lib_list() -> Vec<WeakPasswordLibListResult> {
@@ -919,6 +942,15 @@ pub fn build_geo_location_config(
     param: &GeoIpProviderSaveParam,
 ) -> Result<StoredGeoLocationProviderConfig, BrainIdException> {
     let provider = param.provider.as_deref().unwrap_or_default();
+    if provider == DEFAULT_GEOIP_PROVIDER {
+        return Ok(StoredGeoLocationProviderConfig {
+            provider: Some(GeoLocationProviderRef {
+                provider: Some(DEFAULT_GEOIP_PROVIDER.to_string()),
+                name: Some("ip2region".to_string()),
+            }),
+            config: None,
+        });
+    }
     if provider != MAXMIND_PROVIDER {
         return Err(BrainIdException::new(Messages::get0(
             "error.mgt.common.operation_failed",
@@ -968,7 +1000,7 @@ pub fn geo_location_config_result(
         .as_ref()
         .and_then(|value| value.provider.clone())
         .unwrap_or_default();
-    if provider != MAXMIND_PROVIDER {
+    if provider != MAXMIND_PROVIDER && provider != DEFAULT_GEOIP_PROVIDER {
         return Ok(None);
     }
     Ok(Some(GeoIpProviderResult {
@@ -1175,34 +1207,35 @@ pub fn apply_administrator_update(
     if param.remark.is_some() {
         target.base.remark = param.remark.clone();
     }
-    if let Some(email) = param.email.as_deref().filter(|value| !value.is_empty()) {
-        target.email = Some(email.to_string());
-        target.email_verified = Some(true);
-    }
-    if let Some(phone) = param.phone.as_deref().filter(|value| !value.is_empty()) {
-        target.phone = Some(get_phone_number(phone)?);
-        target.phone_area_code = Some(get_phone_area_code(phone)?);
-        target.phone_verified = Some(true);
-    }
     if param.avatar.is_some() {
         target.avatar = param.avatar.clone();
     }
-    if param
-        .phone
-        .as_deref()
-        .is_none_or(|value| value.trim().is_empty())
-    {
-        target.phone = None;
-        target.phone_verified = Some(false);
-        target.phone_area_code = Some(String::new());
+    if let Some(email) = param.email.as_deref() {
+        let email = email.trim();
+        if email.is_empty() {
+            target.email = Some(String::new());
+            target.email_verified = Some(false);
+        } else {
+            if !is_email_validate(email) {
+                return Err(constraint_violation(&[Messages::get0(
+                    "validation.mgt.email.invalid",
+                )]));
+            }
+            target.email = Some(email.to_string());
+            target.email_verified = Some(true);
+        }
     }
-    if param
-        .email
-        .as_deref()
-        .is_none_or(|value| value.trim().is_empty())
-    {
-        target.email = Some(String::new());
-        target.email_verified = Some(false);
+    if let Some(phone) = param.phone.as_deref() {
+        let phone = phone.trim();
+        if phone.is_empty() {
+            target.phone = None;
+            target.phone_verified = Some(false);
+            target.phone_area_code = Some(String::new());
+        } else {
+            target.phone = Some(get_phone_number(phone)?);
+            target.phone_area_code = Some(get_phone_area_code(phone)?);
+            target.phone_verified = Some(true);
+        }
     }
     Ok(target)
 }
@@ -1537,6 +1570,32 @@ mod tests {
     }
 
     #[test]
+    fn password_policy_save_rejects_minimum_longer_than_maximum() {
+        let settings = MemorySettings::new();
+        let param = PasswordPolicySaveParam {
+            password_least_length: Some(21),
+            password_biggest_length: Some(20),
+            ..Default::default()
+        };
+        let error = validate_password_policy_save(&param, &settings).unwrap_err();
+        assert_eq!(
+            error.description(),
+            &Messages::get0("validation.mgt.password_policy.length_range")
+        );
+        let partial = PasswordPolicySaveParam {
+            password_least_length: Some(25),
+            ..Default::default()
+        };
+        assert!(validate_password_policy_save(&partial, &settings).is_err());
+        let valid = PasswordPolicySaveParam {
+            password_least_length: Some(8),
+            password_biggest_length: Some(20),
+            ..Default::default()
+        };
+        assert!(validate_password_policy_save(&valid, &settings).is_ok());
+    }
+
+    #[test]
     fn mail_provider_config_uses_provider_defaults_and_encrypts_secret_text() {
         let param = MailProviderSaveParam {
             provider: Some(MailProvider::Tencent),
@@ -1727,6 +1786,36 @@ mod tests {
     }
 
     #[test]
+    fn geoip_config_accepts_the_default_provider() {
+        let param = GeoIpProviderSaveParam {
+            provider: Some("default".to_string()),
+            config: None,
+        };
+        let config = build_geo_location_config(&param).unwrap();
+        assert_eq!(
+            config
+                .provider
+                .as_ref()
+                .and_then(|value| value.provider.as_deref()),
+            Some("default")
+        );
+        let entity = SettingEntity {
+            base: brainid_support::repository::base::BaseEntity::default(),
+            name: Some(IPADDRESS_SETTING_NAME.to_string()),
+            value: Some(serde_json::to_string(&config).unwrap()),
+            ..Default::default()
+        };
+        let result = geo_location_config_result(Some(&entity)).unwrap().unwrap();
+        assert_eq!(result.provider.as_deref(), Some("default"));
+        assert_eq!(result.enabled, Some(true));
+        let invalid = GeoIpProviderSaveParam {
+            provider: Some("unknown".to_string()),
+            config: None,
+        };
+        assert!(build_geo_location_config(&invalid).is_err());
+    }
+
+    #[test]
     fn geoip_setting_name_is_the_key_read_by_the_initializer_and_geo_module() {
         assert_eq!(IPADDRESS_SETTING_NAME, "geoip.config");
         assert_eq!(
@@ -1835,6 +1924,65 @@ mod tests {
         assert_eq!(updated.email_verified, Some(false));
         assert_eq!(updated.phone, None);
         assert_eq!(updated.phone_verified, Some(false));
+    }
+
+    #[test]
+    fn administrator_update_preserves_omitted_email_phone_and_verification() {
+        let target = brainid_communal::entity::account::UserEntity {
+            email: Some("old@example.com".to_string()),
+            email_verified: Some(true),
+            phone: Some("13800138000".to_string()),
+            phone_area_code: Some("86".to_string()),
+            phone_verified: Some(true),
+            ..Default::default()
+        };
+        let updated = apply_administrator_update(
+            &target,
+            &AdministratorUpdateParam {
+                id: Some("u1".to_string()),
+                remark: Some("changed".to_string()),
+                ..Default::default()
+            },
+        )
+        .unwrap();
+        assert_eq!(updated.email.as_deref(), Some("old@example.com"));
+        assert_eq!(updated.email_verified, Some(true));
+        assert_eq!(updated.phone.as_deref(), Some("13800138000"));
+        assert_eq!(updated.phone_area_code.as_deref(), Some("86"));
+        assert_eq!(updated.phone_verified, Some(true));
+    }
+
+    #[test]
+    fn administrator_update_validates_email_and_normalizes_phone() {
+        let target = brainid_communal::entity::account::UserEntity::default();
+        let error = apply_administrator_update(
+            &target,
+            &AdministratorUpdateParam {
+                id: Some("u1".to_string()),
+                email: Some("not-an-email".to_string()),
+                ..Default::default()
+            },
+        )
+        .unwrap_err();
+        assert_eq!(
+            error.description(),
+            &Messages::get0("validation.mgt.email.invalid")
+        );
+        let updated = apply_administrator_update(
+            &target,
+            &AdministratorUpdateParam {
+                id: Some("u1".to_string()),
+                email: Some("new@example.com".to_string()),
+                phone: Some("+86 13800138000".to_string()),
+                ..Default::default()
+            },
+        )
+        .unwrap();
+        assert_eq!(updated.email.as_deref(), Some("new@example.com"));
+        assert_eq!(updated.email_verified, Some(true));
+        assert_eq!(updated.phone.as_deref(), Some("13800138000"));
+        assert_eq!(updated.phone_area_code.as_deref(), Some("86"));
+        assert_eq!(updated.phone_verified, Some(true));
     }
 
     #[test]

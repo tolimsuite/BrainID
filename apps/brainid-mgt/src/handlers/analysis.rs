@@ -307,4 +307,28 @@ mod tests {
         let result = AuditStatisticsResult::new(Some("k".to_string()), 2);
         assert_eq!(result.count, 2);
     }
+
+    #[test]
+    fn analysis_query_accepts_rfc3339_bounds() {
+        use brainid_support::util::date::local_date_time_to_utc;
+        let mut query = HashMap::new();
+        query.insert("startTime".to_string(), "2026-12-01T00:00:00Z".to_string());
+        query.insert(
+            "endTime".to_string(),
+            "2026-12-01T08:00:00+08:00".to_string(),
+        );
+        let parsed = parse_analysis_query(&query).unwrap();
+        assert_eq!(
+            local_date_time_to_utc(parsed.start_time.unwrap()).unwrap(),
+            chrono::DateTime::parse_from_rfc3339("2026-12-01T00:00:00Z")
+                .unwrap()
+                .with_timezone(&chrono::Utc)
+        );
+        assert_eq!(
+            local_date_time_to_utc(parsed.end_time.unwrap()).unwrap(),
+            chrono::DateTime::parse_from_rfc3339("2026-12-01T08:00:00+08:00")
+                .unwrap()
+                .with_timezone(&chrono::Utc)
+        );
+    }
 }

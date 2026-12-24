@@ -79,6 +79,29 @@ fn parse_string_set(value: Option<String>) -> Vec<String> {
         .unwrap_or_default()
 }
 
+fn decode_app_account_password(raw: &str) -> ApiResult<String> {
+    use base64::Engine as _;
+    let engines = [
+        base64::engine::general_purpose::STANDARD,
+        base64::engine::general_purpose::STANDARD_NO_PAD,
+        base64::engine::general_purpose::URL_SAFE,
+        base64::engine::general_purpose::URL_SAFE_NO_PAD,
+    ];
+    let decoded = engines
+        .iter()
+        .find_map(|engine| engine.decode(raw).ok())
+        .ok_or_else(|| {
+            ApiError(BrainIdException::new(Messages::get0(
+                "error.mgt.common.operation_failed",
+            )))
+        })?;
+    String::from_utf8(decoded).map_err(|_| {
+        ApiError(BrainIdException::new(Messages::get0(
+            "error.mgt.common.operation_failed",
+        )))
+    })
+}
+
 fn parse_optional_string_set(value: Option<String>) -> Option<std::collections::BTreeSet<String>> {
     value
         .and_then(|raw| {
@@ -1173,20 +1196,7 @@ async fn app_account_create(
         .as_deref()
         .filter(|value| !value.trim().is_empty())
     {
-        use base64::Engine as _;
-        let decoded = base64::engine::general_purpose::STANDARD
-            .decode(password)
-            .or_else(|_| base64::engine::general_purpose::STANDARD_NO_PAD.decode(password))
-            .map_err(|_| {
-                ApiError(BrainIdException::new(Messages::get0(
-                    "error.mgt.common.operation_failed",
-                )))
-            })?;
-        let plain = String::from_utf8(decoded).map_err(|_| {
-            ApiError(BrainIdException::new(Messages::get0(
-                "error.mgt.common.operation_failed",
-            )))
-        })?;
+        let plain = decode_app_account_password(password)?;
         encrypted = crate::handlers::db::encrypt_secret(&state.pool, &plain).await?;
     }
     let actor = actor(&identity);
@@ -1509,5 +1519,18 @@ mod tests {
             parsed.into_iter().collect::<Vec<_>>(),
             vec!["a".to_string(), "b".to_string()]
         );
+    }
+
+    #[test]
+    fn app_account_password_decoder_accepts_standard_and_url_safe_base64() {
+        use base64::Engine as _;
+        let raw = "p@ssw0rd+/?=\u{4e2d}";
+        let url_safe = base64::engine::general_purpose::URL_SAFE_NO_PAD.encode(raw);
+        let padded_url_safe = base64::engine::general_purpose::URL_SAFE.encode(raw);
+        let standard = base64::engine::general_purpose::STANDARD.encode(raw);
+        assert_eq!(decode_app_account_password(&url_safe).unwrap(), raw);
+        assert_eq!(decode_app_account_password(&padded_url_safe).unwrap(), raw);
+        assert_eq!(decode_app_account_password(&standard).unwrap(), raw);
+        assert!(decode_app_account_password("not * base64").is_err());
     }
 }

@@ -1,7 +1,7 @@
 mod jwt;
 mod store;
 
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, HashSet};
 use std::fmt;
 use std::net::SocketAddr;
 use std::sync::Arc;
@@ -522,15 +522,80 @@ pub struct OidcClientState {
     pub store: Arc<dyn OidcClientStore>,
     pub users: Arc<dyn MgtOidcUserDirectory>,
     pub http: OidcHttpClient,
+    pub session_policy: Arc<dyn OidcSessionPolicyProvider>,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct OidcSessionPolicy {
+    pub valid_time_seconds: i64,
+    pub maximum: i64,
+}
+
+#[async_trait]
+pub trait OidcSessionPolicyProvider: Send + Sync {
+    async fn load(&self) -> Result<OidcSessionPolicy, OidcClientError>;
+}
+
+pub struct StaticOidcSessionPolicy;
+
+#[async_trait]
+impl OidcSessionPolicyProvider for StaticOidcSessionPolicy {
+    async fn load(&self) -> Result<OidcSessionPolicy, OidcClientError> {
+        Ok(OidcSessionPolicy {
+            valid_time_seconds: DEFAULT_SESSION_MAX_INACTIVE_SECONDS,
+            maximum: -1,
+        })
+    }
+}
+
+pub struct PostgresOidcSessionPolicy {
+    pool: PgPool,
+}
+
+impl PostgresOidcSessionPolicy {
+    pub fn new(pool: PgPool) -> Self {
+        Self { pool }
+    }
+}
+
+#[async_trait]
+impl OidcSessionPolicyProvider for PostgresOidcSessionPolicy {
+    async fn load(&self) -> Result<OidcSessionPolicy, OidcClientError> {
+        let values = crate::handlers::db::load_settings_map(
+            &self.pool,
+            &[
+                brainid_core::setting::security_setting_constants::SECURITY_BASIC_SESSION_VALID_TIME,
+                brainid_core::setting::security_setting_constants::SECURITY_SESSION_MAXIMUM,
+            ],
+        )
+        .await?;
+        session_policy_from_settings(&crate::services::setting::MapSettings { values })
+    }
+}
+
+pub fn session_policy_from_settings(
+    settings: &crate::services::setting::MapSettings,
+) -> Result<OidcSessionPolicy, OidcClientError> {
+    let valid_time_seconds =
+        brainid_core::security::configurer::resolve_session_valid_time(settings)
+            .map_err(|error| OidcClientError::other(error.to_string()))?;
+    let maximum = brainid_core::security::configurer::resolve_session_maximum(settings)
+        .map_err(|error| OidcClientError::other(error.to_string()))?;
+    Ok(OidcSessionPolicy {
+        valid_time_seconds,
+        maximum,
+    })
 }
 
 impl OidcClientState {
     pub fn production(pool: PgPool, redis: ConnectionManager) -> Self {
+        let session_policy = Arc::new(PostgresOidcSessionPolicy::new(pool.clone()));
         Self {
             settings: OidcClientSettings::from_env(),
             store: Arc::new(RedisOidcClientStore::new(redis)),
             users: Arc::new(PostgresMgtOidcUserDirectory::new(pool)),
             http: OidcHttpClient::new(),
+            session_policy,
         }
     }
 
@@ -544,7 +609,16 @@ impl OidcClientState {
             store,
             users,
             http: OidcHttpClient::new(),
+            session_policy: Arc::new(StaticOidcSessionPolicy),
         }
+    }
+
+    pub fn with_session_policy(
+        mut self,
+        session_policy: Arc<dyn OidcSessionPolicyProvider>,
+    ) -> Self {
+        self.session_policy = session_policy;
+        self
     }
 }
 
@@ -1218,6 +1292,34 @@ fn session_geo_location(attributes: &BTreeMap<String, Value>) -> Option<GeoLocat
     serde_json::from_value::<GeoLocation>(geo).ok()
 }
 
+async fn enforce_session_maximum(
+    store: &dyn OidcClientStore,
+    subject: &str,
+    current_session_id: &str,
+    maximum: i64,
+) -> Result<usize, OidcClientError> {
+    if maximum <= 0 || subject.trim().is_empty() {
+        return Ok(0);
+    }
+    let mut seen = HashSet::new();
+    let mut candidates = Vec::new();
+    for entry in store.registry_entries_by_subject(subject).await? {
+        if entry.session_id == current_session_id || !seen.insert(entry.session_id.clone()) {
+            continue;
+        }
+        if let Some(session) = store.load_session(&entry.session_id).await? {
+            candidates.push(session);
+        }
+    }
+    candidates.sort_by_key(|session| session.last_accessed_time);
+    let expire_count = ((candidates.len() as i64) - maximum + 1).max(0) as usize;
+    for session in candidates.iter().take(expire_count) {
+        store.remove_registry_entry(&session.id).await?;
+        store.delete_session(&session.id).await?;
+    }
+    Ok(expire_count.min(candidates.len()))
+}
+
 pub async fn authorize(State(state): State<AppState>, request: Request) -> Response {
     let settings = &state.oidc_client.settings;
     if settings.auth_base_url.is_empty() || settings.mgt_base_url.is_empty() {
@@ -1240,6 +1342,12 @@ pub async fn authorize(State(state): State<AppState>, request: Request) -> Respo
     let (session_id, existing_session, created) = match (cookie_session_id, existing_session) {
         (Some(session_id), Some(session)) => (session_id, Some(session), false),
         _ => (uuid::Uuid::new_v4().to_string(), None, true),
+    };
+    let session_policy = match state.oidc_client.session_policy.load().await {
+        Ok(policy) => policy,
+        Err(error) => {
+            return internal_error_response(error.to_string(), request_is_html(headers));
+        }
     };
     let now = Utc::now();
     let stored = StoredAuthorizationRequest {
@@ -1270,11 +1378,7 @@ pub async fn authorize(State(state): State<AppState>, request: Request) -> Respo
         .as_ref()
         .map(|session| session.creation_time)
         .unwrap_or(now);
-    let max_inactive_interval_seconds = existing_session
-        .as_ref()
-        .map(|session| session.max_inactive_interval_seconds)
-        .filter(|value| *value > 0)
-        .unwrap_or(DEFAULT_SESSION_MAX_INACTIVE_SECONDS);
+    let max_inactive_interval_seconds = session_policy.valid_time_seconds;
     let session_to_save = SessionToSave {
         creation_time,
         last_accessed_time: now,
@@ -1505,11 +1609,8 @@ async fn handle_callback(
         security_context,
     );
     attributes.insert(OIDC_ID_TOKEN_ATTRIBUTE.to_string(), Value::String(id_token));
-    let max_inactive_interval_seconds = if session.max_inactive_interval_seconds > 0 {
-        session.max_inactive_interval_seconds
-    } else {
-        DEFAULT_SESSION_MAX_INACTIVE_SECONDS
-    };
+    let session_policy = client.session_policy.load().await?;
+    let max_inactive_interval_seconds = session_policy.valid_time_seconds;
     client
         .store
         .remove_registry_entry(&cookie_session_id)
@@ -1538,6 +1639,13 @@ async fn handle_callback(
             provider_session_id: claims.session_id.clone(),
         })
         .await?;
+    enforce_session_maximum(
+        client.store.as_ref(),
+        &claims.subject,
+        &new_session_id,
+        session_policy.maximum,
+    )
+    .await?;
     let user_id = user.base.id.clone().unwrap_or_default();
     client
         .users

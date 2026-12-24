@@ -341,10 +341,41 @@ async fn fake_jwks(AxumState(server): AxumState<Arc<FakeOidc>>) -> Response {
     .into_response()
 }
 
+struct FakeSessionPolicy {
+    policy: Mutex<OidcSessionPolicy>,
+}
+
+impl FakeSessionPolicy {
+    fn new(valid_time_seconds: i64, maximum: i64) -> Arc<Self> {
+        Arc::new(Self {
+            policy: Mutex::new(OidcSessionPolicy {
+                valid_time_seconds,
+                maximum,
+            }),
+        })
+    }
+}
+
+#[async_trait]
+impl OidcSessionPolicyProvider for FakeSessionPolicy {
+    async fn load(&self) -> Result<OidcSessionPolicy, OidcClientError> {
+        Ok(*self.policy.lock().unwrap())
+    }
+}
+
 fn build_app(
     settings: OidcClientSettings,
     store: Arc<MemoryOidcClientStore>,
     admins: Arc<FakeAdmins>,
+) -> Router {
+    build_app_with_session_policy(settings, store, admins, Arc::new(StaticOidcSessionPolicy))
+}
+
+fn build_app_with_session_policy(
+    settings: OidcClientSettings,
+    store: Arc<MemoryOidcClientStore>,
+    admins: Arc<FakeAdmins>,
+    session_policy: Arc<dyn OidcSessionPolicyProvider>,
 ) -> Router {
     let pool = PgPoolOptions::new()
         .connect_lazy("postgres://brainid:brainid@127.0.0.1:1/brainid")
@@ -359,7 +390,8 @@ fn build_app(
         rabbitmq: None,
         audit: brainid_audit::runtime::AuditRuntime::from_env(pool),
         identity_sources: Arc::new(std::sync::OnceLock::new()),
-        oidc_client: OidcClientState::new(settings, store, admins),
+        oidc_client: OidcClientState::new(settings, store, admins)
+            .with_session_policy(session_policy),
     };
     Router::new()
         .merge(crate::oidc_client::router())
@@ -1373,4 +1405,89 @@ fn unknown_kid_refresh_is_throttled() {
         Some(now),
         now + UNKNOWN_KID_REFRESH_INTERVAL
     ));
+}
+
+#[test]
+fn session_policy_resolves_persisted_values_and_defaults() {
+    let values = std::collections::BTreeMap::from([
+        (
+            brainid_core::setting::security_setting_constants::SECURITY_BASIC_SESSION_VALID_TIME
+                .to_string(),
+            "3600".to_string(),
+        ),
+        (
+            brainid_core::setting::security_setting_constants::SECURITY_SESSION_MAXIMUM.to_string(),
+            "2".to_string(),
+        ),
+    ]);
+    let policy =
+        session_policy_from_settings(&crate::services::setting::MapSettings { values }).unwrap();
+    assert_eq!(policy.valid_time_seconds, 3600);
+    assert_eq!(policy.maximum, 2);
+    let defaults = session_policy_from_settings(&crate::services::setting::MapSettings {
+        values: std::collections::BTreeMap::new(),
+    })
+    .unwrap();
+    assert_eq!(defaults.valid_time_seconds, 18000);
+    assert_eq!(defaults.maximum, -1);
+}
+
+#[tokio::test]
+async fn authorization_and_callback_use_the_configured_session_timeout() {
+    let server = FakeOidcServer::start().await;
+    let store = Arc::new(MemoryOidcClientStore::new());
+    let admins = FakeAdmins::with_user(active_admin());
+    let app = build_app_with_session_policy(
+        settings_for(&server),
+        store.clone(),
+        admins,
+        FakeSessionPolicy::new(1200, -1),
+    );
+    let start = begin_authorization(&app, &server, "test-code").await;
+    assert_eq!(
+        store
+            .saved_session(&start.session_id)
+            .unwrap()
+            .max_inactive_interval_seconds,
+        1200
+    );
+    let response = send(
+        &app,
+        callback_request(
+            &start.cookie,
+            "test-code",
+            start.params.get("state").unwrap(),
+        ),
+    )
+    .await;
+    assert_eq!(response.status(), StatusCode::FOUND);
+    let new_session_id = cookie_session_id(&session_cookie_pair(&response));
+    assert_eq!(
+        store
+            .saved_session(&new_session_id)
+            .unwrap()
+            .max_inactive_interval_seconds,
+        1200
+    );
+}
+
+#[tokio::test]
+async fn callback_enforces_the_configured_session_maximum() {
+    let server = FakeOidcServer::start().await;
+    let store = Arc::new(MemoryOidcClientStore::new());
+    let admins = FakeAdmins::with_user(active_admin());
+    let app = build_app_with_session_policy(
+        settings_for(&server),
+        store.clone(),
+        admins,
+        FakeSessionPolicy::new(18000, 1),
+    );
+    let first = complete_login(&app, &server, &store).await;
+    assert_eq!(first.response_status, StatusCode::FOUND);
+    assert!(store.saved_session(&first.session_id).is_some());
+    let second = complete_login(&app, &server, &store).await;
+    assert_eq!(second.response_status, StatusCode::FOUND);
+    assert!(store.saved_session(&first.session_id).is_none());
+    assert!(store.registry_entry(&first.session_id).is_none());
+    assert!(store.saved_session(&second.session_id).is_some());
 }

@@ -339,6 +339,8 @@ async fn password_policy_save(
     Extension(identity): Extension<AdminIdentity>,
     Json(param): Json<PasswordPolicySaveParam>,
 ) -> ApiResult<Response> {
+    let values = db::load_settings_map(&state.pool, PASSWORD_POLICY_KEYS).await?;
+    svc::validate_password_policy_save(&param, &svc::MapSettings { values })?;
     let items = svc::password_policy_settings(&param);
     let actor = actor(&identity);
     let mut tx = state.pool.begin().await?;
@@ -517,6 +519,11 @@ async fn geoip_save(
         );
     }
     let config = svc::build_geo_location_config(&param)?;
+    let desc = config
+        .provider
+        .as_ref()
+        .and_then(|value| value.name.clone())
+        .unwrap_or_else(|| "MAXMIND".to_string());
     let value = serde_json::to_string(&config).map_err(|_| {
         ApiError(brainid_support::exception::BrainIdException::new(
             brainid_support::i18n::Messages::get0("error.mgt.geolocation.serialize_failed"),
@@ -524,14 +531,8 @@ async fn geoip_save(
     })?;
     let actor = actor(&identity);
     let mut tx = state.pool.begin().await?;
-    db::upsert_setting_with_desc(
-        &mut tx,
-        svc::IPADDRESS_SETTING_NAME,
-        &value,
-        "MAXMIND",
-        &actor,
-    )
-    .await?;
+    db::upsert_setting_with_desc(&mut tx, svc::IPADDRESS_SETTING_NAME, &value, &desc, &actor)
+        .await?;
     tx.commit().await?;
     Ok(ok_response(true))
 }

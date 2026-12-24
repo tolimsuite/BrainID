@@ -100,7 +100,7 @@ fn row_to_record(row: AppAccountListRow) -> AppAccountRecord {
     }
 }
 
-const LIST_FROM: &str = "FROM brainid_app_account a LEFT JOIN brainid_user u ON a.user_id = u.id_ AND (u.is_deleted IS NULL OR u.is_deleted = FALSE) LEFT JOIN brainid_app p ON a.app_id = p.id_ AND (p.is_deleted IS NULL OR p.is_deleted = FALSE) WHERE (a.is_deleted IS NULL OR a.is_deleted = FALSE) AND ($1::text IS NULL OR u.username_::text ILIKE $1) AND ($2::text IS NULL OR u.id_ = $2) AND ($3::text IS NULL OR a.account_::text ILIKE $3) AND ($4::text IS NULL OR a.app_id = $4) AND ($5::text IS NULL OR p.name_::text ILIKE $5)";
+const LIST_FROM: &str = "FROM brainid_app_account a LEFT JOIN brainid_user u ON a.user_id = u.id_ AND (u.is_deleted IS NULL OR u.is_deleted = FALSE) LEFT JOIN brainid_app p ON a.app_id = p.id_ AND (p.is_deleted IS NULL OR p.is_deleted = FALSE) WHERE (a.is_deleted IS NULL OR a.is_deleted = FALSE) AND ($1::text IS NULL OR u.username_::text ILIKE $1) AND ($2::text IS NULL OR u.id_ = $2) AND ($3::text IS NULL OR a.account_::text ILIKE $3) AND ($4::text IS NULL OR a.app_id = $4) AND ($5::text IS NULL OR p.name_::text ILIKE $5) AND EXISTS (SELECT 1 FROM brainid_organization_member om JOIN brainid_organization o ON o.id_ = om.org_id AND (o.is_deleted IS NULL OR o.is_deleted = FALSE) WHERE om.user_id = a.user_id AND (om.is_deleted IS NULL OR om.is_deleted = FALSE) AND o.id_ = ANY($6::text[]))";
 
 fn like_pattern(value: &Option<String>) -> Option<String> {
     value
@@ -118,6 +118,7 @@ impl AppAccountStore for SqlxAppAccountStore {
     async fn list(
         &self,
         query: &AppAccountQueryParam,
+        allowed_organization_ids: &[String],
         offset: i64,
         limit: i64,
     ) -> Result<Paged<AppAccountRecord>, sqlx::Error> {
@@ -127,7 +128,7 @@ impl AppAccountStore for SqlxAppAccountStore {
         let app_id = exact_value(&query.app_id);
         let app_name = like_pattern(&query.app_name);
         let list_sql = format!(
-            "SELECT a.id_, a.app_id, a.user_id, a.account_::text AS account_, a.create_time, a.default_, u.username_::text AS username, p.name_::text AS app_name, p.type_ AS app_type, p.template_ AS app_template, p.protocol_ AS app_protocol {LIST_FROM} LIMIT $6 OFFSET $7"
+            "SELECT a.id_, a.app_id, a.user_id, a.account_::text AS account_, a.create_time, a.default_, u.username_::text AS username, p.name_::text AS app_name, p.type_ AS app_type, p.template_ AS app_template, p.protocol_ AS app_protocol {LIST_FROM} LIMIT $7 OFFSET $8"
         );
         let rows: Vec<AppAccountListRow> = sqlx::query_as(&list_sql)
             .bind(&username)
@@ -135,6 +136,7 @@ impl AppAccountStore for SqlxAppAccountStore {
             .bind(&account)
             .bind(app_id)
             .bind(&app_name)
+            .bind(allowed_organization_ids)
             .bind(limit)
             .bind(offset)
             .fetch_all(&self.pool)
@@ -146,6 +148,7 @@ impl AppAccountStore for SqlxAppAccountStore {
             .bind(&account)
             .bind(app_id)
             .bind(&app_name)
+            .bind(allowed_organization_ids)
             .fetch_one(&self.pool)
             .await?;
         Ok(Paged {
