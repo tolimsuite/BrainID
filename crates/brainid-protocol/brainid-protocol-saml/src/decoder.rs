@@ -207,11 +207,12 @@ impl SamlLogoutMessageDecoder {
         &self,
         request: &SamlHttpRequest,
         config: &SamlProtocolConfig,
+        urls: &SamlEndpointUrls,
     ) -> Result<SamlLogoutResponse, SamlAuthenticationException> {
         self.decode_logout_response_with_policy(
             request,
             config.sp_entity_id.as_deref().unwrap_or_default(),
-            config.slo_url.as_deref().unwrap_or_default(),
+            &urls.slo_url(&config.app_code),
             config.sp_signing_certificate.as_deref(),
             config.require_signed_requests == Some(true),
         )

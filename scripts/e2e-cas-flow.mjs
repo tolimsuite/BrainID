@@ -246,6 +246,16 @@ function decodeXml(value) {
     .replaceAll('&amp;', '&');
 }
 
+function parseHtmlForm(htmlText) {
+  const action = (htmlText.match(/<form[^>]*action="([^"]*)"/i) || [])[1];
+  const method = (htmlText.match(/<form[^>]*method="([^"]*)"/i) || [])[1];
+  const inputs = {};
+  for (const match of htmlText.matchAll(/<input[^>]*name="([^"]*)"[^>]*value="([^"]*)"/g)) {
+    inputs[match[1]] = decodeXml(match[2]);
+  }
+  return { action: action === undefined ? null : decodeXml(action), method: method === undefined ? null : method, inputs };
+}
+
 function parseCasResponse(text) {
   const raw = String(text);
   const failure = raw.match(/<cas:authenticationFailure code="([^"]*)">([\s\S]*?)<\/cas:authenticationFailure>/);
@@ -542,7 +552,15 @@ async function runFlow(pair, credentials, callbackServer) {
     }
   }
 
-  const logout = await request(ucBase, jar, 'GET', withQuery(CAS_BASE + '/logout', { service: FIXTURE.serviceUrl }), html);
+  const logoutPrompt = await request(ucBase, jar, 'GET', withQuery(CAS_BASE + '/logout', { service: FIXTURE.serviceUrl }), html);
+  const logoutForm = parseHtmlForm(logoutPrompt.text);
+  const beforeLogoutStatus = await request(ucBase, jar, 'GET', API + '/session/current_status');
+  record('casLogoutPrompt', { httpStatus: logoutPrompt.httpStatus, method: logoutForm.method, hasCsrf: Boolean(logoutForm.inputs._csrf), sessionStillAuthenticated: beforeLogoutStatus.body?.result?.authenticated === true });
+  check('CAS logout GET is read-only and renders a POST confirmation form', logoutPrompt.httpStatus === 200 && String(logoutForm.method).toLowerCase() === 'post' && Boolean(logoutForm.inputs._csrf) && beforeLogoutStatus.body?.result?.authenticated === true, 'status=' + logoutPrompt.httpStatus);
+  const logout = await request(ucBase, jar, 'POST', logoutForm.action, {
+    headers: { accept: ACCEPT_HTML },
+    body: new URLSearchParams(logoutForm.inputs).toString(),
+  });
   const logoutLocation = normalizeLocation(logout.location, ucBase, flowBases);
   record('casLogout', {
     httpStatus: logout.httpStatus,
@@ -566,10 +584,17 @@ async function runFlow(pair, credentials, callbackServer) {
   record('casLoginAfterLogoutHtml', { httpStatus: afterLogoutLogin.httpStatus, location: afterLogoutLocation });
   check('CAS login after logout redirects back to the UC login page', afterLogoutLogin.httpStatus === 302 && afterLogoutLocation?.origin === '<uc>' && afterLogoutLocation?.pathname === '/login', 'status=' + afterLogoutLogin.httpStatus + ' origin=' + afterLogoutLocation?.origin + ' path=' + afterLogoutLocation?.pathname);
 
-  const anonymousLogout = await request(ucBase, new CookieJar(), 'GET', CAS_BASE + '/logout', html);
+  const anonLogoutJar = new CookieJar();
+  const anonLogoutRedirect = await request(ucBase, anonLogoutJar, 'GET', CAS_BASE + '/logout', html);
+  const anonLogoutPrompt = await request(ucBase, anonLogoutJar, 'GET', anonLogoutRedirect.location ?? CAS_BASE + '/logout', html);
+  const anonLogoutForm = parseHtmlForm(anonLogoutPrompt.text);
+  const anonymousLogout = await request(ucBase, anonLogoutJar, 'POST', anonLogoutForm.action, {
+    headers: { accept: ACCEPT_HTML },
+    body: new URLSearchParams(anonLogoutForm.inputs).toString(),
+  });
   const anonymousLogoutLocation = normalizeLocation(anonymousLogout.location, ucBase, flowBases);
   record('casLogoutAnonymous', { httpStatus: anonymousLogout.httpStatus, location: anonymousLogoutLocation });
-  check('anonymous CAS logout without service redirects to the UC login page', anonymousLogout.httpStatus === 302 && anonymousLogoutLocation?.origin === '<uc>' && anonymousLogoutLocation?.pathname === '/login', 'status=' + anonymousLogout.httpStatus + ' origin=' + anonymousLogoutLocation?.origin + ' path=' + anonymousLogoutLocation?.pathname);
+  check('anonymous CAS logout without service redirects to the UC login page after confirmation', anonymousLogout.httpStatus === 302 && anonymousLogoutLocation?.origin === '<uc>' && anonymousLogoutLocation?.pathname === '/login', 'status=' + anonymousLogout.httpStatus + ' origin=' + anonymousLogoutLocation?.origin + ' path=' + anonymousLogoutLocation?.pathname);
 
   return finish();
 }

@@ -15,6 +15,10 @@ pub struct SamlAuthnRequest {
     pub assertion_consumer_service_url: Option<String>,
     pub relay_state: Option<String>,
     pub issue_instant: Option<DateTime<Utc>>,
+    #[serde(default)]
+    pub force_authn: bool,
+    #[serde(default)]
+    pub is_passive: bool,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
@@ -76,6 +80,14 @@ fn parse_issue_instant(
     }
 }
 
+fn parse_xml_boolean(value: Option<&str>) -> Result<bool, SamlAuthenticationException> {
+    match value.map(str::trim) {
+        None | Some("false") | Some("0") => Ok(false),
+        Some("true") | Some("1") => Ok(true),
+        Some(_) => Err(SamlAuthenticationException::invalid_request()),
+    }
+}
+
 fn direct_child_text(node: Node<'_, '_>, namespace: &str, name: &str) -> Option<String> {
     node.children()
         .find(|child| {
@@ -83,7 +95,13 @@ fn direct_child_text(node: Node<'_, '_>, namespace: &str, name: &str) -> Option<
                 && child.tag_name().name() == name
                 && child.tag_name().namespace() == Some(namespace)
         })
-        .map(|child| child.text().unwrap_or("").to_string())
+        .map(|child| {
+            child
+                .children()
+                .filter(|child| child.is_text())
+                .filter_map(|child| child.text())
+                .collect()
+        })
 }
 
 fn parse_document(xml: &str) -> Result<Document<'_>, SamlAuthenticationException> {
@@ -117,6 +135,8 @@ pub fn parse_authn_request(
             .map(str::to_string),
         relay_state,
         issue_instant: parse_issue_instant(root.attribute("IssueInstant"))?,
+        force_authn: parse_xml_boolean(root.attribute("ForceAuthn"))?,
+        is_passive: parse_xml_boolean(root.attribute("IsPassive"))?,
     })
 }
 

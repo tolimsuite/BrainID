@@ -1335,11 +1335,26 @@ async function runFlow(pair, credentials, material) {
 
 
   // ---- JWT SLO ----
-  const badSlo = await request(ucBase, jar, 'GET', withQuery(JWT_BASE + '/slo', { post_logout_redirect_uri: 'https://evil.example.test/logout' }));
+  const badSloPrompt = await request(ucBase, jar, 'GET', withQuery(JWT_BASE + '/slo', { post_logout_redirect_uri: 'https://evil.example.test/logout' }), html);
+  const badSloForm = parseHtmlForm(badSloPrompt.text);
+  record('jwtSloInvalidRedirectPrompt', { httpStatus: badSloPrompt.httpStatus, method: badSloForm.method, hasCsrf: Boolean(badSloForm.inputs._csrf) });
+  check('JWT SLO GET is read-only and renders a POST confirmation form', badSloPrompt.httpStatus === 200 && String(badSloForm.method).toLowerCase() === 'post' && Boolean(badSloForm.inputs._csrf), 'status=' + badSloPrompt.httpStatus);
+  const badSlo = await request(ucBase, jar, 'POST', badSloForm.action, {
+    headers: { accept: 'application/json, text/plain, */*' },
+    body: new URLSearchParams(badSloForm.inputs).toString(),
+  });
   record('jwtSloInvalidRedirect', { httpStatus: badSlo.httpStatus, contentType: badSlo.contentType, body: normalizeBody(badSlo.body) });
   check('JWT SLO rejects a post_logout_redirect_uri that differs from the configured one', badSlo.httpStatus === 500 && badSlo.body && badSlo.body.error === 'server_error' && badSlo.body.error_uri === 'https://brainid.tolim.cn', 'status=' + badSlo.httpStatus);
 
-  const jwtSlo = await request(ucBase, jar, 'GET', withQuery(JWT_BASE + '/slo', { post_logout_redirect_uri: FIXTURE.jwt.postLogoutRedirectUri }), html);
+  const jwtSloPrompt = await request(ucBase, jar, 'GET', withQuery(JWT_BASE + '/slo', { post_logout_redirect_uri: FIXTURE.jwt.postLogoutRedirectUri }), html);
+  const jwtSloForm = parseHtmlForm(jwtSloPrompt.text);
+  const beforeJwtSloStatus = await request(ucBase, jar, 'GET', API + '/session/current_status');
+  record('jwtSloPrompt', { httpStatus: jwtSloPrompt.httpStatus, method: jwtSloForm.method, hasCsrf: Boolean(jwtSloForm.inputs._csrf), sessionStillAuthenticated: beforeJwtSloStatus.body?.result?.authenticated === true });
+  check('JWT SLO GET requires confirmation without invalidating the UC session', jwtSloPrompt.httpStatus === 200 && String(jwtSloForm.method).toLowerCase() === 'post' && Boolean(jwtSloForm.inputs._csrf) && beforeJwtSloStatus.body?.result?.authenticated === true, 'status=' + jwtSloPrompt.httpStatus);
+  const jwtSlo = await request(ucBase, jar, 'POST', jwtSloForm.action, {
+    headers: { accept: ACCEPT_HTML },
+    body: new URLSearchParams(jwtSloForm.inputs).toString(),
+  });
   record('jwtSlo', {
     httpStatus: jwtSlo.httpStatus,
     location: normalizeLocation(jwtSlo.location, ucBase, flowBases),
@@ -1357,9 +1372,15 @@ async function runFlow(pair, credentials, material) {
   check('UC current_user is 401 after JWT SLO', afterJwtUser.httpStatus === 401, 'status=' + afterJwtUser.httpStatus);
 
   const anonSloJar = new CookieJar();
-  const anonSlo = await request(ucBase, anonSloJar, 'GET', withQuery(JWT_BASE + '/slo', { post_logout_redirect_uri: FIXTURE.jwt.postLogoutRedirectUri }), html);
+  const anonSloRedirect = await request(ucBase, anonSloJar, 'GET', withQuery(JWT_BASE + '/slo', { post_logout_redirect_uri: FIXTURE.jwt.postLogoutRedirectUri }), html);
+  const anonSloPrompt = await request(ucBase, anonSloJar, 'GET', anonSloRedirect.location, html);
+  const anonSloForm = parseHtmlForm(anonSloPrompt.text);
+  const anonSlo = await request(ucBase, anonSloJar, 'POST', anonSloForm.action, {
+    headers: { accept: ACCEPT_HTML },
+    body: new URLSearchParams(anonSloForm.inputs).toString(),
+  });
   record('jwtSloAnonymous', { httpStatus: anonSlo.httpStatus, location: normalizeLocation(anonSlo.location, ucBase, flowBases) });
-  check('anonymous JWT SLO with the configured redirect URI still redirects', anonSlo.httpStatus === 302 && anonSlo.location === FIXTURE.jwt.postLogoutRedirectUri, 'status=' + anonSlo.httpStatus);
+  check('anonymous JWT SLO with the configured redirect URI redirects after confirmation', anonSlo.httpStatus === 302 && anonSlo.location === FIXTURE.jwt.postLogoutRedirectUri, 'status=' + anonSlo.httpStatus);
 
   // ---- SAML metadata and anonymous SSO ----
   const metadataResponse = await request(ucBase, new CookieJar(), 'GET', SAML_BASE + '/metadata');
@@ -1439,7 +1460,15 @@ async function runFlow(pair, credentials, material) {
   check('a rejected SAML SLO leaves the session authenticated', stillAuth.body && stillAuth.body.result && stillAuth.body.result.authenticated === true, 'authenticated=' + (stillAuth.body && stillAuth.body.result ? stillAuth.body.result.authenticated : null));
 
   // ---- SAML SLO init (IdP-initiated logout) ----
-  const sloInit = await request(ucBase, samlJar, 'GET', SAML_BASE + '/slo/init', html);
+  const sloInitPrompt = await request(ucBase, samlJar, 'GET', SAML_BASE + '/slo/init', html);
+  const sloInitForm = parseHtmlForm(sloInitPrompt.text);
+  const beforeSloInitStatus = await request(ucBase, samlJar, 'GET', API + '/session/current_status');
+  record('samlSloInitPrompt', { httpStatus: sloInitPrompt.httpStatus, method: sloInitForm.method, hasCsrf: Boolean(sloInitForm.inputs._csrf), sessionStillAuthenticated: beforeSloInitStatus.body?.result?.authenticated === true });
+  check('SAML SLO init GET is read-only and renders a POST confirmation form', sloInitPrompt.httpStatus === 200 && String(sloInitForm.method).toLowerCase() === 'post' && Boolean(sloInitForm.inputs._csrf) && beforeSloInitStatus.body?.result?.authenticated === true, 'status=' + sloInitPrompt.httpStatus);
+  const sloInit = await request(ucBase, samlJar, 'POST', sloInitForm.action, {
+    headers: { accept: ACCEPT_HTML },
+    body: new URLSearchParams(sloInitForm.inputs).toString(),
+  });
   const sloInitDecoded = sloInit.location ? decodeSignedRedirect(sloInit.location, 'SAMLRequest', material, flowBases) : null;
   record('samlSloInit', {
     httpStatus: sloInit.httpStatus,
@@ -1475,7 +1504,7 @@ async function runFlow(pair, credentials, material) {
   const spLogoutResponseXml = buildLogoutResponseXml(
     spLogoutResponseId,
     new Date().toISOString(),
-    FIXTURE.saml.sloUrl,
+    ucBase + SAML_BASE + '/slo',
     FIXTURE.saml.spEntityId,
     logoutId,
   );

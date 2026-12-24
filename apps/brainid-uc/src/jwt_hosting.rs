@@ -1,6 +1,6 @@
 use axum::extract::Request;
 use axum::extract::{Path, State};
-use axum::http::StatusCode;
+use axum::http::{Method, StatusCode};
 use axum::response::{IntoResponse, Response};
 use brainid_application_core::exception::{
     app_cert_not_exist_exception, app_not_config_exception, app_not_exist_exception,
@@ -470,6 +470,13 @@ async fn jwt_slo_inner(
     };
     if config.configured != Some(true) {
         return Err(ApiError::from(app_not_config_exception()));
+    }
+    if request.method == Method::GET {
+        return Ok(crate::protocol_support::logout_confirmation_response(
+            &request.path,
+            request.query.as_deref(),
+            &request.headers,
+        ));
     }
     let is_html = request.is_html();
     let session_user = crate::cas_hosting::optional_protocol_user(state, &request.headers).await?;

@@ -12,6 +12,7 @@ use brainid_audit::event::authentication::{Authentication, AuthenticationDetails
 use brainid_audit::event::publish::AuditPublishContext;
 use brainid_audit::event::types::EventType;
 use brainid_audit::request::{geo_location_for_ip, parse_user_agent, resolve_client_ip};
+use brainid_core::security::session_termination::hash_session_id;
 use brainid_core::web::API_PREFIX;
 use brainid_support::security::userdetails::UserType;
 use brainid_support::trace;
@@ -255,6 +256,31 @@ struct SessionActor {
     session_id: String,
 }
 
+fn build_audit_context(
+    actor_info: &SessionActor,
+    ip: &str,
+    user_agent: Option<&str>,
+) -> AuditPublishContext {
+    let user_type = UserType::get_user_type(&actor_info.user_type);
+    let geo_location = geo_location_for_ip(ip);
+    AuditPublishContext {
+        request_id: trace::current(),
+        session_id: Some(hash_session_id(&actor_info.session_id)),
+        authentication: Some(Authentication::user_details(
+            actor_info.id.clone(),
+            actor_info.username.clone(),
+            user_type,
+            Some(AuthenticationDetails {
+                authentication_provider_type: actor_info.auth_type.clone(),
+                user_agent: None,
+                geo_location: geo_location.clone(),
+            }),
+        )),
+        user_agent: Some(parse_user_agent(user_agent)),
+        geo_location,
+    }
+}
+
 async fn session_actor(state: &AppState, headers: &HeaderMap) -> Option<SessionActor> {
     let session_id = session::cookies_session_id(headers)?;
     let mut redis = state.redis.clone();
@@ -318,22 +344,7 @@ pub async fn audit_middleware(
     let forwarded_refs: Vec<&str> = forwarded.iter().map(String::as_str).collect();
     let ip = resolve_client_ip(&forwarded_refs, remote_address.as_deref());
     let user_type = UserType::get_user_type(&actor_info.user_type);
-    let context = AuditPublishContext {
-        request_id: trace::current(),
-        session_id: Some(actor_info.session_id.clone()),
-        authentication: Some(Authentication::user_details(
-            actor_info.id.clone(),
-            actor_info.username.clone(),
-            user_type.clone(),
-            Some(AuthenticationDetails {
-                authentication_provider_type: actor_info.auth_type.clone(),
-                user_agent: None,
-                geo_location: geo_location_for_ip(&ip),
-            }),
-        )),
-        user_agent: Some(parse_user_agent(user_agent)),
-        geo_location: geo_location_for_ip(&ip),
-    };
+    let context = build_audit_context(&actor_info, &ip, user_agent);
     let pre_targets = resolve_targets(
         &state.pool,
         &spec,
@@ -560,5 +571,22 @@ mod tests {
         let body = serde_json::json!({"fullName": "Alice"});
         let params = build_parameters(spec, &HashMap::new(), &HashMap::new(), Some(&body));
         assert_eq!(params["param"]["fullName"], "Alice");
+    }
+
+    #[test]
+    fn audit_context_hashes_the_session_id() {
+        let actor = SessionActor {
+            id: "user-1".to_string(),
+            username: "alice".to_string(),
+            user_type: UserType::USER_TYPE.to_string(),
+            auth_type: Some("oidc".to_string()),
+            session_id: "session-secret".to_string(),
+        };
+        let context = build_audit_context(&actor, "203.0.113.10", Some("node"));
+        assert_eq!(
+            context.session_id.as_deref(),
+            Some(hash_session_id("session-secret").as_str())
+        );
+        assert_ne!(context.session_id.as_deref(), Some("session-secret"));
     }
 }

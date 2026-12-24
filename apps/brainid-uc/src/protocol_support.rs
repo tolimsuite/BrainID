@@ -1,23 +1,36 @@
 use std::collections::BTreeMap;
+use std::net::SocketAddr;
+use std::sync::Arc;
 
+use async_trait::async_trait;
 use axum::body::Bytes;
-use axum::extract::Request;
+use axum::extract::{ConnectInfo, Request};
 use axum::http::{HeaderMap, Method, StatusCode, header};
 use axum::response::{IntoResponse, Response};
 use brainid_core::web;
 use brainid_protocol_core::unauthorized::is_html_request;
+use brainid_protocol_saml::decoder::SamlMessageDecoder;
+use brainid_protocol_saml::request::SamlHttpRequest;
 use brainid_support::i18n::Messages;
 use brainid_support::security::savedredirect::{BRAINID_SECURITY_SAVED_REDIRECT, from_request};
+use brainid_support::security::web::ClientIpResolver;
+use redis::aio::ConnectionManager;
 
 use crate::AppState;
 use crate::authentication::uc_login_url;
 use crate::cas_hosting::redirect_response;
 use crate::error::ApiError;
 use crate::oidc_client::{DEFAULT_SESSION_MAX_INACTIVE_SECONDS, SessionToSave};
+use crate::protocol::ProtocolEndpointKind;
 use crate::session::{ParsedAuthentication, cookies_session_id, session_view};
 
-/// Maximum protocol request body accepted by the handlers, matching the ported SAML limit.
-pub const MAX_PROTOCOL_BODY_BYTES: usize = 5 * 1024 * 1024;
+pub const MAX_PROTOCOL_BODY_BYTES: usize = 256 * 1024;
+pub const MAX_PROTOCOL_QUERY_BYTES: usize = 64 * 1024;
+const MAX_SAVED_REDIRECT_BYTES: usize = 64 * 1024;
+const ANONYMOUS_SESSION_LIMIT: usize = 20;
+const ANONYMOUS_SESSION_WINDOW_SECONDS: u64 = 60;
+const ANONYMOUS_SESSION_KEY_PREFIX: &str = "brainid:uc:rate_limit:anonymous_session:v1:";
+const ANONYMOUS_SESSION_COUNTER_SCRIPT: &str = "local count = redis.call('INCR', KEYS[1]) if count == 1 or redis.call('TTL', KEYS[1]) < 0 then redis.call('EXPIRE', KEYS[1], ARGV[1]) end return count";
 
 const PROTOCOL_UNAUTHORIZED_MESSAGE: &str =
     "Full authentication is required to access this resource";
@@ -30,6 +43,7 @@ pub struct ProtocolRequest {
     pub headers: HeaderMap,
     pub body: Bytes,
     pub parameters: BTreeMap<String, Vec<String>>,
+    pub client_key: String,
 }
 
 pub struct ProtocolUnauthorizedContext<'a> {
@@ -37,6 +51,126 @@ pub struct ProtocolUnauthorizedContext<'a> {
     pub path: &'a str,
     pub query: Option<&'a str>,
     pub parameters: &'a BTreeMap<String, Vec<String>>,
+    pub client_key: &'a str,
+}
+
+#[async_trait]
+pub trait AnonymousSessionCounter: Send + Sync {
+    async fn increment(&self, key: &str, window_seconds: u64) -> Result<i64, redis::RedisError>;
+}
+
+pub struct RedisAnonymousSessionCounter {
+    redis: ConnectionManager,
+}
+
+impl RedisAnonymousSessionCounter {
+    pub fn new(redis: ConnectionManager) -> Self {
+        Self { redis }
+    }
+}
+
+#[async_trait]
+impl AnonymousSessionCounter for RedisAnonymousSessionCounter {
+    async fn increment(&self, key: &str, window_seconds: u64) -> Result<i64, redis::RedisError> {
+        let mut redis = self.redis.clone();
+        redis::Script::new(ANONYMOUS_SESSION_COUNTER_SCRIPT)
+            .key(key)
+            .arg(window_seconds)
+            .invoke_async(&mut redis)
+            .await
+    }
+}
+
+pub fn anonymous_session_counter_key(client_key: &str) -> String {
+    format!("{ANONYMOUS_SESSION_KEY_PREFIX}{client_key}")
+}
+
+pub struct AnonymousSessionLimiter {
+    limit: usize,
+    window_seconds: u64,
+    counter: Arc<dyn AnonymousSessionCounter>,
+}
+
+impl AnonymousSessionLimiter {
+    pub fn new(redis: ConnectionManager) -> Self {
+        Self::with_counter(
+            Arc::new(RedisAnonymousSessionCounter::new(redis)),
+            ANONYMOUS_SESSION_LIMIT,
+            ANONYMOUS_SESSION_WINDOW_SECONDS,
+        )
+    }
+
+    pub fn with_counter(
+        counter: Arc<dyn AnonymousSessionCounter>,
+        limit: usize,
+        window_seconds: u64,
+    ) -> Self {
+        Self {
+            limit,
+            window_seconds,
+            counter,
+        }
+    }
+
+    pub async fn allow(&self, client_key: &str) -> bool {
+        let key = anonymous_session_counter_key(client_key);
+        match self.counter.increment(&key, self.window_seconds).await {
+            Ok(count) => count <= self.limit as i64,
+            Err(error) => {
+                tracing::warn!(
+                    %error,
+                    "{}",
+                    Messages::get0("log.protocol.anonymous_session_rate_limit.unavailable")
+                );
+                true
+            }
+        }
+    }
+}
+
+pub(crate) fn parse_trusted_proxy_cidrs(raw: &str) -> Vec<String> {
+    raw.split(',')
+        .map(str::trim)
+        .filter(|value| !value.is_empty())
+        .map(str::to_string)
+        .collect()
+}
+
+fn trusted_proxy_cidrs() -> Vec<String> {
+    let raw = brainid_support::config::var("brainid.server.trusted-proxy-cidrs")
+        .or_else(|_| brainid_support::config::var("BRAINID_SERVER_TRUSTEDPROXYCIDRS"))
+        .unwrap_or_default();
+    parse_trusted_proxy_cidrs(&raw)
+}
+
+fn protocol_ip_resolver() -> ClientIpResolver {
+    ClientIpResolver::new(trusted_proxy_cidrs())
+        .unwrap_or_else(|_| ClientIpResolver::without_configured_proxies())
+}
+
+pub(crate) fn protocol_client_key_with_resolver(
+    extensions: &axum::http::Extensions,
+    headers: &HeaderMap,
+    resolver: &ClientIpResolver,
+) -> String {
+    let Some(ConnectInfo(address)) = extensions.get::<ConnectInfo<SocketAddr>>() else {
+        return "unknown".to_string();
+    };
+    let forwarded: Vec<String> = headers
+        .get_all("x-forwarded-for")
+        .iter()
+        .filter_map(|value| value.to_str().ok())
+        .map(str::to_string)
+        .collect();
+    let references: Vec<&str> = forwarded.iter().map(String::as_str).collect();
+    resolver.resolve(&address.ip().to_string(), &references)
+}
+
+pub(crate) fn protocol_client_key(
+    extensions: &axum::http::Extensions,
+    headers: &HeaderMap,
+) -> String {
+    protocol_client_key_with_resolver(extensions, headers, &protocol_ip_resolver())
 }
 
 impl ProtocolRequest {
@@ -47,9 +181,18 @@ impl ProtocolRequest {
             .map_err(|_| ApiError::bad_request(Messages::get0("error.support.params.invalid")))?;
         let path = parts.uri.path().to_string();
         let query = parts.uri.query().map(str::to_string);
+        if query
+            .as_deref()
+            .is_some_and(|query| query.len() > MAX_PROTOCOL_QUERY_BYTES)
+        {
+            return Err(ApiError::bad_request(Messages::get0(
+                "error.support.params.invalid",
+            )));
+        }
         let content_type = header_str(&parts.headers, &header::CONTENT_TYPE);
         let parameters =
             parse_protocol_parameters(&parts.method, query.as_deref(), content_type, &bytes);
+        let client_key = protocol_client_key(&parts.extensions, &parts.headers);
         Ok(Self {
             method: parts.method,
             path,
@@ -57,6 +200,7 @@ impl ProtocolRequest {
             headers: parts.headers,
             body: bytes,
             parameters,
+            client_key,
         })
     }
 
@@ -66,6 +210,7 @@ impl ProtocolRequest {
             path: &self.path,
             query: self.query.as_deref(),
             parameters: &self.parameters,
+            client_key: &self.client_key,
         }
     }
 
@@ -159,6 +304,196 @@ fn unauthorized_base_response(headers: &HeaderMap) -> Response {
     }
 }
 
+fn protocol_parameter_allowed(path: &str, key: &str) -> bool {
+    if path.contains("/authorize/saml/") {
+        matches!(
+            key,
+            "SAMLRequest" | "SAMLResponse" | "RelayState" | "SigAlg" | "Signature"
+        )
+    } else if path.contains("/authorize/jwt/") {
+        matches!(key, "target_url" | "post_logout_redirect_uri")
+    } else if path.contains("/authorize/cas/") {
+        matches!(
+            key,
+            "service" | "ticket" | "pgt" | "pgtUrl" | "targetService"
+        )
+    } else {
+        false
+    }
+}
+
+fn saved_redirect_value(
+    context: &ProtocolUnauthorizedContext<'_>,
+) -> Result<serde_json::Value, ApiError> {
+    let parameters: Vec<(String, Vec<String>)> = context
+        .parameters
+        .iter()
+        .filter(|(key, _)| protocol_parameter_allowed(context.path, key))
+        .map(|(key, values)| (key.clone(), values.clone()))
+        .collect();
+    let mut saved = from_request(context.method.as_str(), context.path, None, &parameters);
+    if *context.method == Method::GET
+        && let Some(query) = context.query
+        && url::form_urlencoded::parse(query.as_bytes())
+            .all(|(key, _)| protocol_parameter_allowed(context.path, &key))
+    {
+        saved.raw_query = Some(query.to_string());
+    }
+    let value =
+        serde_json::to_value(&saved).map_err(|error| ApiError::Internal(Box::new(error)))?;
+    let size = serde_json::to_vec(&value)
+        .map_err(|error| ApiError::Internal(Box::new(error)))?
+        .len();
+    if size > MAX_SAVED_REDIRECT_BYTES {
+        return Err(ApiError::bad_request(Messages::get0(
+            "error.support.params.invalid",
+        )));
+    }
+    Ok(value)
+}
+
+pub fn logout_confirmation_response(
+    path: &str,
+    query: Option<&str>,
+    headers: &HeaderMap,
+) -> Response {
+    let action = query
+        .map(|query| format!("{path}?{query}"))
+        .unwrap_or_else(|| path.to_string());
+    let Some(token) = crate::csrf_policy::csrf_token_from_headers(headers) else {
+        return redirect_response(action);
+    };
+    let encoded = crate::csrf_policy::encode_form_token(&token);
+    let title =
+        crate::authentication::escape_html(&Messages::get0("display.protocol.logout.confirm"));
+    let button = crate::authentication::escape_html(&Messages::get0(
+        "display.protocol.logout.confirm_button",
+    ));
+    html_response(format!(
+        "<!DOCTYPE html><html><head><meta charset=\"UTF-8\"><title>{title}</title></head><body><form method=\"post\" action=\"{}\"><input type=\"hidden\" name=\"_csrf\" value=\"{}\"/><button type=\"submit\">{button}</button></form></body></html>",
+        crate::authentication::escape_html(&action),
+        crate::authentication::escape_html(&encoded),
+    ))
+}
+
+pub fn protocol_sso_confirmation_response(request: &ProtocolRequest) -> Response {
+    let existing_token = crate::csrf_policy::csrf_token_from_headers(&request.headers);
+    let token = existing_token
+        .clone()
+        .unwrap_or_else(|| uuid::Uuid::new_v4().to_string());
+    let encoded = crate::csrf_policy::encode_form_token(&token);
+    let title = crate::authentication::escape_html(&Messages::get0("display.protocol.sso.confirm"));
+    let button =
+        crate::authentication::escape_html(&Messages::get0("display.protocol.sso.confirm_button"));
+    let mut html = format!(
+        "<!DOCTYPE html><html><head><meta charset=\"UTF-8\"><title>{title}</title></head><body><form method=\"post\" action=\"{}\">",
+        crate::authentication::escape_html(&request.path),
+    );
+    for (name, values) in &request.parameters {
+        if name == brainid_core::csrf::CSRF_PARAMETER_NAME {
+            continue;
+        }
+        for value in values {
+            html.push_str("<input type=\"hidden\" name=\"");
+            html.push_str(&crate::authentication::escape_html(name));
+            html.push_str("\" value=\"");
+            html.push_str(&crate::authentication::escape_html(value));
+            html.push_str("\"/>");
+        }
+    }
+    html.push_str("<input type=\"hidden\" name=\"");
+    html.push_str(brainid_core::csrf::CSRF_PARAMETER_NAME);
+    html.push_str("\" value=\"");
+    html.push_str(&crate::authentication::escape_html(&encoded));
+    html.push_str("\"/><button type=\"submit\">");
+    html.push_str(&button);
+    html.push_str("</button></form></body></html>");
+    let mut response = html_response(html);
+    if existing_token.is_none() {
+        web::append_cookie(
+            response.headers_mut(),
+            crate::csrf_policy::csrf_cookie_header(&token),
+        );
+    }
+    response
+}
+
+pub async fn protocol_sso_post_csrf_gate(
+    state: &AppState,
+    kind: ProtocolEndpointKind,
+    mut request: Request,
+) -> Result<Request, Response> {
+    if !has_authenticated_protocol_session(state, request.headers()).await {
+        return Ok(request);
+    }
+    if brainid_core::csrf::has_valid_token(&mut request).await {
+        return Ok(request);
+    }
+    if kind == ProtocolEndpointKind::Saml {
+        match signed_saml_authn_request(&mut request).await {
+            Ok(true) => return Ok(request),
+            Ok(false) => {}
+            Err(error) => return Err(error.into_response()),
+        }
+    }
+    if !is_html_request(header_str(request.headers(), &header::ACCEPT)) {
+        return Err(brainid_core::csrf::forbidden_json_response(
+            request.uri().path(),
+        ));
+    }
+    match ProtocolRequest::from_request(request).await {
+        Ok(protocol_request) => Err(protocol_sso_confirmation_response(&protocol_request)),
+        Err(error) => Err(error.into_response()),
+    }
+}
+
+async fn has_authenticated_protocol_session(state: &AppState, headers: &HeaderMap) -> bool {
+    let Some(session_id) = cookies_session_id(headers) else {
+        return false;
+    };
+    let Ok(Some(session)) = state.oidc_client.store.load_session(&session_id).await else {
+        return false;
+    };
+    matches!(session_view(&session), Some(ParsedAuthentication::User(_)))
+}
+
+async fn take_protocol_body(request: &mut Request) -> Result<Bytes, ApiError> {
+    let placeholder = Request::new(axum::body::Body::empty());
+    let taken = std::mem::replace(request, placeholder);
+    let (parts, body) = taken.into_parts();
+    match axum::body::to_bytes(body, MAX_PROTOCOL_BODY_BYTES).await {
+        Ok(bytes) => {
+            *request = Request::from_parts(parts, axum::body::Body::from(bytes.clone()));
+            Ok(bytes)
+        }
+        Err(_) => Err(ApiError::bad_request(Messages::get0(
+            "error.support.params.invalid",
+        ))),
+    }
+}
+
+async fn signed_saml_authn_request(request: &mut Request) -> Result<bool, ApiError> {
+    let query = request.uri().query().map(str::to_string);
+    let content_type = header_str(request.headers(), &header::CONTENT_TYPE).map(str::to_string);
+    let bytes = take_protocol_body(request).await?;
+    let parameters = parse_protocol_parameters(
+        &Method::POST,
+        query.as_deref(),
+        content_type.as_deref(),
+        &bytes,
+    );
+    let http_request = SamlHttpRequest::from_parts("POST", query.as_deref(), parameters);
+    let Ok(decoded) = SamlMessageDecoder::new().decode(&http_request) else {
+        return Ok(false);
+    };
+    if brainid_protocol_saml::message::parse_authn_request(&decoded.xml, None).is_err() {
+        return Ok(false);
+    }
+    Ok(brainid_protocol_saml::xml_security::has_xml_signature(
+        &decoded.xml,
+    ))
+}
+
 async fn save_protocol_unauthorized_redirect(
     state: &AppState,
     headers: &HeaderMap,
@@ -169,6 +504,17 @@ async fn save_protocol_unauthorized_redirect(
         None => None,
     };
     let created = existing.is_none();
+    if created
+        && !state
+            .protocol_session_limiter
+            .allow(context.client_key)
+            .await
+    {
+        return Err(ApiError::rejection(
+            StatusCode::TOO_MANY_REQUESTS,
+            Messages::get0("error.protocol.rate_limit.exceeded"),
+        ));
+    }
     let session_id = existing
         .as_ref()
         .map(|session| session.id.clone())
@@ -178,19 +524,7 @@ async fn save_protocol_unauthorized_redirect(
         .as_ref()
         .map(|session| session.attributes.clone())
         .unwrap_or_default();
-    let parameters: Vec<(String, Vec<String>)> = context
-        .parameters
-        .iter()
-        .map(|(key, values)| (key.clone(), values.clone()))
-        .collect();
-    let saved = from_request(
-        context.method.as_str(),
-        context.path,
-        context.query,
-        &parameters,
-    );
-    let value =
-        serde_json::to_value(&saved).map_err(|error| ApiError::Internal(Box::new(error)))?;
+    let value = saved_redirect_value(context)?;
     attributes.insert(BRAINID_SECURITY_SAVED_REDIRECT.to_string(), value);
     let principal_username = existing
         .as_ref()
@@ -273,10 +607,108 @@ pub fn html_content_type(base: &str) -> String {
 
 #[cfg(test)]
 mod tests {
+    use std::collections::HashMap;
+    use std::sync::Mutex;
+
     use super::*;
+    use base64::Engine;
+    use base64::engine::general_purpose::{STANDARD, URL_SAFE_NO_PAD};
     use brainid_support::security::savedredirect::SavedRedirect;
 
     use crate::oidc_client::OidcClientStore;
+
+    struct FakeCounter {
+        entries: Mutex<HashMap<String, i64>>,
+        calls: Mutex<Vec<(String, u64)>>,
+        fail: bool,
+    }
+
+    impl FakeCounter {
+        fn new() -> Self {
+            Self {
+                entries: Mutex::new(HashMap::new()),
+                calls: Mutex::new(Vec::new()),
+                fail: false,
+            }
+        }
+
+        fn failing() -> Self {
+            Self {
+                fail: true,
+                ..Self::new()
+            }
+        }
+
+        fn calls(&self) -> Vec<(String, u64)> {
+            self.calls.lock().unwrap().clone()
+        }
+    }
+
+    #[async_trait]
+    impl AnonymousSessionCounter for FakeCounter {
+        async fn increment(
+            &self,
+            key: &str,
+            window_seconds: u64,
+        ) -> Result<i64, redis::RedisError> {
+            self.calls
+                .lock()
+                .unwrap()
+                .push((key.to_string(), window_seconds));
+            if self.fail {
+                return Err(redis::RedisError::from((
+                    redis::ErrorKind::Extension,
+                    "unavailable",
+                )));
+            }
+            let mut entries = self.entries.lock().unwrap();
+            let count = entries.entry(key.to_string()).or_insert(0);
+            *count += 1;
+            Ok(*count)
+        }
+    }
+
+    async fn seed_authenticated_session(store: &crate::oidc_client::MemoryOidcClientStore) {
+        let now = chrono::Utc::now();
+        let attributes = BTreeMap::from([(
+            "BRAINID_SECURITY_CONTEXT".to_string(),
+            serde_json::json!({
+                "authentication": {
+                    "principal": {
+                        "id": "user-id",
+                        "username": "alice",
+                        "needChangePassword": false
+                    },
+                    "details": {
+                        "authenticationTime": "2026-12-24 12:00:00",
+                        "authenticationProvider": {"type": "oidc"}
+                    }
+                }
+            }),
+        )]);
+        store
+            .save_session(
+                "authenticated-session",
+                &SessionToSave {
+                    creation_time: now,
+                    last_accessed_time: now,
+                    max_inactive_interval_seconds: 1800,
+                    attributes: &attributes,
+                    principal_username: Some("alice"),
+                },
+            )
+            .await
+            .unwrap();
+    }
+
+    fn authenticated_cookie(extra: Option<&str>) -> String {
+        let mut cookie = format!("{}={}", web::SESSION_COOKIE_NAME, "authenticated-session");
+        if let Some(extra) = extra {
+            cookie.push_str("; ");
+            cookie.push_str(extra);
+        }
+        cookie
+    }
 
     #[test]
     fn parses_query_and_form_body_parameters_with_duplicates() {
@@ -368,6 +800,7 @@ mod tests {
             path,
             query,
             parameters,
+            client_key: "test-client",
         }
     }
 
@@ -410,10 +843,7 @@ mod tests {
             Some("/apis/brainid.tolim.cn/v1/authorize/saml/app/sso")
         );
         assert_eq!(saved.method, "POST");
-        assert_eq!(
-            saved.raw_query.as_deref(),
-            Some("SAMLRequest=abc%2Bdef&RelayState=relay")
-        );
+        assert!(saved.raw_query.is_none());
         assert_eq!(
             saved.parameters,
             vec![brainid_support::security::savedredirect::Parameter::new(
@@ -434,7 +864,13 @@ mod tests {
     #[tokio::test]
     async fn unauthorized_protocol_request_reuses_an_existing_anonymous_session() {
         let store = std::sync::Arc::new(crate::oidc_client::MemoryOidcClientStore::new());
-        let state = crate::test_state_with_store(store.clone());
+        let counter = Arc::new(FakeCounter::new());
+        let mut state = crate::test_state_with_store(store.clone());
+        state.protocol_session_limiter = Arc::new(AnonymousSessionLimiter::with_counter(
+            counter.clone(),
+            0,
+            60,
+        ));
         let existing_id = "existing-anonymous-session";
         let now = chrono::Utc::now();
         let attributes = BTreeMap::new();
@@ -490,6 +926,499 @@ mod tests {
         assert_eq!(
             saved.raw_query.as_deref(),
             Some("service=https%3A%2F%2Fapp.example.com")
+        );
+        assert!(counter.calls().is_empty());
+    }
+
+    #[tokio::test]
+    async fn unauthorized_request_filters_unknown_parameters_and_query() {
+        let store = std::sync::Arc::new(crate::oidc_client::MemoryOidcClientStore::new());
+        let state = crate::test_state_with_store(store.clone());
+        let parameters = BTreeMap::from([
+            ("SAMLRequest".to_string(), vec!["abc".to_string()]),
+            ("padding".to_string(), vec!["ignored".to_string()]),
+        ]);
+        let method = Method::GET;
+        let context = unauthorized_context(
+            &method,
+            "/apis/brainid.tolim.cn/v1/authorize/saml/app/sso",
+            Some("SAMLRequest=abc&padding=ignored"),
+            &parameters,
+        );
+        let response = protocol_unauthorized_response(&state, &HeaderMap::new(), &context).await;
+        assert_eq!(response.status(), StatusCode::UNAUTHORIZED);
+        let session_id = response
+            .extensions()
+            .get::<web::SessionCookie>()
+            .map(|cookie| cookie.0.clone())
+            .expect("anonymous session cookie");
+        let session = store.load_session(&session_id).await.unwrap().unwrap();
+        let saved: SavedRedirect = serde_json::from_value(
+            session
+                .attributes
+                .get(BRAINID_SECURITY_SAVED_REDIRECT)
+                .unwrap()
+                .clone(),
+        )
+        .unwrap();
+        assert!(saved.raw_query.is_none());
+        assert_eq!(
+            saved.parameters,
+            vec![brainid_support::security::savedredirect::Parameter::new(
+                "SAMLRequest",
+                "abc"
+            )]
+        );
+    }
+
+    #[tokio::test]
+    async fn oversized_saved_redirect_is_rejected_without_creating_a_session() {
+        let store = std::sync::Arc::new(crate::oidc_client::MemoryOidcClientStore::new());
+        let state = crate::test_state_with_store(store.clone());
+        let parameters = BTreeMap::from([(
+            "SAMLRequest".to_string(),
+            vec!["A".repeat(MAX_SAVED_REDIRECT_BYTES)],
+        )]);
+        let method = Method::POST;
+        let context = unauthorized_context(
+            &method,
+            "/apis/brainid.tolim.cn/v1/authorize/saml/app/sso",
+            None,
+            &parameters,
+        );
+        let response = protocol_unauthorized_response(&state, &HeaderMap::new(), &context).await;
+        assert_eq!(response.status(), StatusCode::BAD_REQUEST);
+        assert_eq!(store.session_count(), 0);
+    }
+
+    #[tokio::test]
+    async fn anonymous_session_creation_is_rate_limited_per_client() {
+        let store = std::sync::Arc::new(crate::oidc_client::MemoryOidcClientStore::new());
+        let counter = Arc::new(FakeCounter::new());
+        let mut state = crate::test_state_with_store(store.clone());
+        state.protocol_session_limiter = Arc::new(AnonymousSessionLimiter::with_counter(
+            counter.clone(),
+            1,
+            60,
+        ));
+        let parameters = BTreeMap::new();
+        let method = Method::GET;
+        let context = unauthorized_context(
+            &method,
+            "/apis/brainid.tolim.cn/v1/authorize/cas/app/login",
+            Some("service=https%3A%2F%2Fapp.example.com"),
+            &parameters,
+        );
+        let first = protocol_unauthorized_response(&state, &HeaderMap::new(), &context).await;
+        assert_eq!(first.status(), StatusCode::UNAUTHORIZED);
+        let second = protocol_unauthorized_response(&state, &HeaderMap::new(), &context).await;
+        assert_eq!(second.status(), StatusCode::TOO_MANY_REQUESTS);
+        assert_eq!(store.session_count(), 1);
+        assert_eq!(
+            counter.calls(),
+            vec![
+                (anonymous_session_counter_key("test-client"), 60),
+                (anonymous_session_counter_key("test-client"), 60),
+            ]
+        );
+    }
+
+    #[tokio::test]
+    async fn limiter_tracks_each_client_separately() {
+        let counter = Arc::new(FakeCounter::new());
+        let limiter = AnonymousSessionLimiter::with_counter(counter, 2, 60);
+        assert!(limiter.allow("one").await);
+        assert!(limiter.allow("one").await);
+        assert!(!limiter.allow("one").await);
+        assert!(limiter.allow("two").await);
+    }
+
+    #[tokio::test]
+    async fn limiter_shares_its_fixed_window_counter_across_instances() {
+        let counter = Arc::new(FakeCounter::new());
+        let first = AnonymousSessionLimiter::with_counter(counter.clone(), 2, 60);
+        let second = AnonymousSessionLimiter::with_counter(counter.clone(), 2, 60);
+        assert!(first.allow("one").await);
+        assert!(second.allow("one").await);
+        assert!(!first.allow("one").await);
+        assert!(!second.allow("one").await);
+        let calls = counter.calls();
+        assert_eq!(
+            calls,
+            vec![
+                (anonymous_session_counter_key("one"), 60),
+                (anonymous_session_counter_key("one"), 60),
+                (anonymous_session_counter_key("one"), 60),
+                (anonymous_session_counter_key("one"), 60),
+            ]
+        );
+        assert_eq!(
+            anonymous_session_counter_key("203.0.113.10"),
+            "brainid:uc:rate_limit:anonymous_session:v1:203.0.113.10"
+        );
+    }
+
+    #[tokio::test]
+    async fn limiter_fails_open_when_redis_counter_is_unavailable() {
+        let counter = Arc::new(FakeCounter::failing());
+        let limiter = AnonymousSessionLimiter::with_counter(counter.clone(), 0, 60);
+        assert!(limiter.allow("one").await);
+        assert_eq!(counter.calls().len(), 1);
+    }
+
+    #[tokio::test]
+    async fn logout_confirmation_page_requires_a_post_with_the_csrf_token() {
+        let mut headers = HeaderMap::new();
+        headers.insert(
+            header::COOKIE,
+            header::HeaderValue::from_static("__Host-Csrf-Cookie-9gw1t3s3=unit-token"),
+        );
+        let response = logout_confirmation_response(
+            "/apis/brainid.tolim.cn/v1/authorize/jwt/app/slo",
+            Some("post_logout_redirect_uri=https%3A%2F%2Fapp.example.com"),
+            &headers,
+        );
+        assert_eq!(response.status(), StatusCode::OK);
+        let body = axum::body::to_bytes(response.into_body(), usize::MAX)
+            .await
+            .unwrap();
+        let html = String::from_utf8(body.to_vec()).unwrap();
+        assert!(html.contains("method=\"post\""));
+        assert!(html.contains("name=\"_csrf\""));
+        assert!(html.contains("post_logout_redirect_uri=https%3A%2F%2Fapp.example.com"));
+        let missing_cookie = logout_confirmation_response(
+            "/apis/brainid.tolim.cn/v1/authorize/jwt/app/slo",
+            Some("post_logout_redirect_uri=https%3A%2F%2Fapp.example.com"),
+            &HeaderMap::new(),
+        );
+        assert_eq!(missing_cookie.status(), StatusCode::FOUND);
+    }
+
+    #[tokio::test]
+    async fn protocol_request_rejects_oversized_body() {
+        let body = vec![b'a'; MAX_PROTOCOL_BODY_BYTES + 1];
+        let request = Request::builder()
+            .method(Method::POST)
+            .uri("/apis/brainid.tolim.cn/v1/authorize/saml/app/sso")
+            .header(header::CONTENT_TYPE, "application/x-www-form-urlencoded")
+            .body(axum::body::Body::from(body))
+            .unwrap();
+        assert!(ProtocolRequest::from_request(request).await.is_err());
+    }
+
+    #[test]
+    fn protocol_client_key_resolves_through_two_configured_trusted_proxies() {
+        let resolver = ClientIpResolver::new(["10.0.0.0/8", "172.16.0.0/12"]).unwrap();
+        let mut extensions = axum::http::Extensions::new();
+        extensions.insert(ConnectInfo("172.16.0.9:443".parse::<SocketAddr>().unwrap()));
+        let mut headers = HeaderMap::new();
+        headers.insert(
+            "x-forwarded-for",
+            header::HeaderValue::from_static("203.0.113.10, 10.0.0.5"),
+        );
+        assert_eq!(
+            protocol_client_key_with_resolver(&extensions, &headers, &resolver),
+            "203.0.113.10"
+        );
+        let mut untrusted = axum::http::Extensions::new();
+        untrusted.insert(ConnectInfo(
+            "198.51.100.20:443".parse::<SocketAddr>().unwrap(),
+        ));
+        assert_eq!(
+            protocol_client_key_with_resolver(&untrusted, &headers, &resolver),
+            "198.51.100.20"
+        );
+    }
+
+    #[test]
+    fn parses_configured_trusted_proxy_cidrs() {
+        assert_eq!(
+            parse_trusted_proxy_cidrs(" 10.0.0.0/8 , ,172.16.0.0/12 "),
+            vec!["10.0.0.0/8".to_string(), "172.16.0.0/12".to_string()]
+        );
+    }
+
+    #[tokio::test]
+    async fn protocol_sso_csrf_gate_passes_unauthenticated_requests_to_the_original_flow() {
+        let store = Arc::new(crate::oidc_client::MemoryOidcClientStore::new());
+        let state = crate::test_state_with_store(store);
+        let request = Request::builder()
+            .method(Method::POST)
+            .uri("/apis/brainid.tolim.cn/v1/authorize/form/app-code/sso")
+            .header(header::ACCEPT, "text/html")
+            .header(header::CONTENT_TYPE, "application/x-www-form-urlencoded")
+            .body(axum::body::Body::from("username=alice&password=secret"))
+            .unwrap();
+        let returned = protocol_sso_post_csrf_gate(&state, ProtocolEndpointKind::Form, request)
+            .await
+            .expect("unauthenticated SSO POST must reach the login redirect flow");
+        let (parts, body) = returned.into_parts();
+        assert_eq!(
+            parts.uri.path(),
+            "/apis/brainid.tolim.cn/v1/authorize/form/app-code/sso"
+        );
+        let body = axum::body::to_bytes(body, usize::MAX).await.unwrap();
+        assert_eq!(&body[..], b"username=alice&password=secret");
+    }
+
+    #[tokio::test]
+    async fn unauthenticated_html_protocol_post_redirects_to_login_and_saves_request() {
+        let store = Arc::new(crate::oidc_client::MemoryOidcClientStore::new());
+        let state = crate::test_state_with_store(store.clone());
+        let parameters = BTreeMap::from([("SAMLRequest".to_string(), vec!["abc+def".to_string()])]);
+        let method = Method::POST;
+        let context = unauthorized_context(
+            &method,
+            "/apis/brainid.tolim.cn/v1/authorize/saml/app-code/sso",
+            None,
+            &parameters,
+        );
+        let mut headers = HeaderMap::new();
+        headers.insert(
+            header::ACCEPT,
+            header::HeaderValue::from_static("text/html"),
+        );
+        let response = protocol_unauthorized_response(&state, &headers, &context).await;
+        assert_eq!(response.status(), StatusCode::FOUND);
+        assert_eq!(
+            response
+                .headers()
+                .get(header::LOCATION)
+                .unwrap()
+                .to_str()
+                .unwrap(),
+            uc_login_url(&crate::uc_public_base_url())
+        );
+        let session_id = response
+            .extensions()
+            .get::<web::SessionCookie>()
+            .expect("anonymous session cookie")
+            .0
+            .clone();
+        let session = store.load_session(&session_id).await.unwrap().unwrap();
+        assert!(
+            session
+                .attributes
+                .contains_key(BRAINID_SECURITY_SAVED_REDIRECT)
+        );
+    }
+
+    #[tokio::test]
+    async fn protocol_sso_csrf_gate_renders_escaped_confirmation_and_issues_csrf_cookie() {
+        let store = Arc::new(crate::oidc_client::MemoryOidcClientStore::new());
+        seed_authenticated_session(&store).await;
+        let state = crate::test_state_with_store(store);
+        let path = "/apis/brainid.tolim.cn/v1/authorize/form/app-code/sso";
+        let uri = format!("{path}?RelayState=query%3Crelay%3E&extra=1");
+        let body = url::form_urlencoded::Serializer::new(String::new())
+            .append_pair("username", "<x>&\"y")
+            .append_pair("RelayState", "body-relay")
+            .append_pair("_csrf", "old-token")
+            .finish();
+        let request = Request::builder()
+            .method(Method::POST)
+            .uri(&uri)
+            .header(header::COOKIE, authenticated_cookie(None))
+            .header(header::ACCEPT, "text/html")
+            .header(header::CONTENT_TYPE, "application/x-www-form-urlencoded")
+            .body(axum::body::Body::from(body.clone()))
+            .unwrap();
+        let response = protocol_sso_post_csrf_gate(&state, ProtocolEndpointKind::Form, request)
+            .await
+            .expect_err("confirmation page required");
+        assert_eq!(response.status(), StatusCode::OK);
+        assert_eq!(
+            header_str(response.headers(), &header::CONTENT_TYPE),
+            Some("text/html;charset=UTF-8")
+        );
+        let csrf_cookie = response
+            .headers()
+            .get_all(header::SET_COOKIE)
+            .iter()
+            .filter_map(|value| value.to_str().ok())
+            .find(|value| value.starts_with(&format!("{}=", web::CSRF_COOKIE_NAME)))
+            .expect("missing CSRF cookie is issued")
+            .to_string();
+        assert!(csrf_cookie.contains("Path=/; Secure; SameSite=Lax"));
+        let token = csrf_cookie
+            .split(';')
+            .next()
+            .unwrap()
+            .split_once('=')
+            .unwrap()
+            .1
+            .to_string();
+        let html = String::from_utf8(
+            axum::body::to_bytes(response.into_body(), usize::MAX)
+                .await
+                .unwrap()
+                .to_vec(),
+        )
+        .unwrap();
+        assert!(html.contains(&format!("action=\"{path}\"")));
+        assert!(html.contains("name=\"username\" value=\"&lt;x&gt;&amp;&quot;y\""));
+        assert!(html.contains("name=\"RelayState\" value=\"query&lt;relay&gt;\""));
+        assert!(html.contains("name=\"RelayState\" value=\"body-relay\""));
+        assert!(html.contains("name=\"extra\" value=\"1\""));
+        assert!(!html.contains("old-token"));
+        assert_eq!(html.matches("name=\"_csrf\"").count(), 1);
+        assert_eq!(html.matches("name=\"RelayState\"").count(), 2);
+        let marker = "name=\"_csrf\" value=\"";
+        let start = html.find(marker).expect("csrf field") + marker.len();
+        let end = html[start..].find('"').expect("csrf value end") + start;
+        let bytes = URL_SAFE_NO_PAD
+            .decode(&html[start..end])
+            .expect("csrf token");
+        let (random, masked) = bytes.split_at(token.len());
+        let decoded: Vec<u8> = random
+            .iter()
+            .zip(masked)
+            .map(|(left, right)| left ^ right)
+            .collect();
+        assert_eq!(decoded, token.as_bytes());
+
+        let cookie = format!("{}={}", web::CSRF_COOKIE_NAME, "existing-token");
+        let request = Request::builder()
+            .method(Method::POST)
+            .uri(&uri)
+            .header(header::COOKIE, authenticated_cookie(Some(&cookie)))
+            .header(header::ACCEPT, "text/html")
+            .header(header::CONTENT_TYPE, "application/x-www-form-urlencoded")
+            .body(axum::body::Body::from(body))
+            .unwrap();
+        let response = protocol_sso_post_csrf_gate(&state, ProtocolEndpointKind::Form, request)
+            .await
+            .expect_err("confirmation page required");
+        assert!(
+            response
+                .headers()
+                .get_all(header::SET_COOKIE)
+                .iter()
+                .filter_map(|value| value.to_str().ok())
+                .all(|value| !value.starts_with(&format!("{}=", web::CSRF_COOKIE_NAME)))
+        );
+        let html = String::from_utf8(
+            axum::body::to_bytes(response.into_body(), usize::MAX)
+                .await
+                .unwrap()
+                .to_vec(),
+        )
+        .unwrap();
+        let start = html.find(marker).expect("csrf field") + marker.len();
+        let end = html[start..].find('"').expect("csrf value end") + start;
+        let bytes = URL_SAFE_NO_PAD
+            .decode(&html[start..end])
+            .expect("csrf token");
+        let (random, masked) = bytes.split_at("existing-token".len());
+        let decoded: Vec<u8> = random
+            .iter()
+            .zip(masked)
+            .map(|(left, right)| left ^ right)
+            .collect();
+        assert_eq!(decoded, b"existing-token");
+    }
+
+    #[tokio::test]
+    async fn protocol_sso_csrf_gate_accepts_confirmed_form_with_matching_token() {
+        let store = Arc::new(crate::oidc_client::MemoryOidcClientStore::new());
+        seed_authenticated_session(&store).await;
+        let state = crate::test_state_with_store(store);
+        let token = "unit-token";
+        let encoded = crate::csrf_policy::encode_form_token(token);
+        let body = format!("SAMLRequest=abc%2Bdef&RelayState=relay-1&_csrf={encoded}");
+        let csrf_cookie = format!("{}={token}", web::CSRF_COOKIE_NAME);
+        let request = Request::builder()
+            .method(Method::POST)
+            .uri("/apis/brainid.tolim.cn/v1/authorize/saml/app-code/sso")
+            .header(header::COOKIE, authenticated_cookie(Some(&csrf_cookie)))
+            .header(header::ACCEPT, "text/html")
+            .header(header::CONTENT_TYPE, "application/x-www-form-urlencoded")
+            .body(axum::body::Body::from(body.clone()))
+            .unwrap();
+        let returned = protocol_sso_post_csrf_gate(&state, ProtocolEndpointKind::Saml, request)
+            .await
+            .expect("confirmed form passes");
+        let (_, returned_body) = returned.into_parts();
+        let returned_body = axum::body::to_bytes(returned_body, usize::MAX)
+            .await
+            .unwrap();
+        assert_eq!(std::str::from_utf8(&returned_body).unwrap(), body);
+    }
+
+    #[tokio::test]
+    async fn protocol_sso_csrf_gate_rejects_authenticated_non_html_requests_without_token() {
+        let store = Arc::new(crate::oidc_client::MemoryOidcClientStore::new());
+        seed_authenticated_session(&store).await;
+        let state = crate::test_state_with_store(store);
+        let request = Request::builder()
+            .method(Method::POST)
+            .uri("/apis/brainid.tolim.cn/v1/authorize/form/app-code/initiator")
+            .header(header::COOKIE, authenticated_cookie(None))
+            .header(header::ACCEPT, "application/json")
+            .header(header::CONTENT_TYPE, "application/x-www-form-urlencoded")
+            .body(axum::body::Body::from("username=alice"))
+            .unwrap();
+        let response = protocol_sso_post_csrf_gate(&state, ProtocolEndpointKind::Form, request)
+            .await
+            .expect_err("non-HTML requests get 403");
+        assert_eq!(response.status(), StatusCode::FORBIDDEN);
+        assert_eq!(
+            header_str(response.headers(), &header::CONTENT_TYPE),
+            Some("application/json")
+        );
+        let body = axum::body::to_bytes(response.into_body(), usize::MAX)
+            .await
+            .unwrap();
+        let value: serde_json::Value = serde_json::from_slice(&body).unwrap();
+        assert_eq!(value["status"], 403);
+        assert_eq!(value["error"], "Forbidden");
+    }
+
+    #[tokio::test]
+    async fn protocol_sso_csrf_gate_allows_signed_saml_authn_request_without_token() {
+        let store = Arc::new(crate::oidc_client::MemoryOidcClientStore::new());
+        seed_authenticated_session(&store).await;
+        let state = crate::test_state_with_store(store);
+        let xml = "<saml2p:AuthnRequest xmlns:saml2p=\"urn:oasis:names:tc:SAML:2.0:protocol\" xmlns:ds=\"http://www.w3.org/2000/09/xmldsig#\" ID=\"_req1\" Version=\"2.0\"><ds:Signature></ds:Signature></saml2p:AuthnRequest>";
+        let build_request = |xml: &str| {
+            let encoded = STANDARD.encode(xml.as_bytes());
+            let body = url::form_urlencoded::Serializer::new(String::new())
+                .append_pair("SAMLRequest", &encoded)
+                .append_pair("RelayState", "relay-1")
+                .finish();
+            Request::builder()
+                .method(Method::POST)
+                .uri("/apis/brainid.tolim.cn/v1/authorize/saml/app-code/sso")
+                .header(header::COOKIE, authenticated_cookie(None))
+                .header(header::ACCEPT, "text/html")
+                .header(header::CONTENT_TYPE, "application/x-www-form-urlencoded")
+                .body(axum::body::Body::from(body))
+                .unwrap()
+        };
+        let returned =
+            protocol_sso_post_csrf_gate(&state, ProtocolEndpointKind::Saml, build_request(xml))
+                .await
+                .expect("signed SAML POST bypasses confirmation");
+        let (_, body) = returned.into_parts();
+        let body = axum::body::to_bytes(body, usize::MAX).await.unwrap();
+        assert!(
+            String::from_utf8(body.to_vec())
+                .unwrap()
+                .contains("SAMLRequest=")
+        );
+
+        let unsigned = xml.replace("<ds:Signature></ds:Signature>", "");
+        let response = protocol_sso_post_csrf_gate(
+            &state,
+            ProtocolEndpointKind::Saml,
+            build_request(&unsigned),
+        )
+        .await
+        .expect_err("unsigned SAML POST needs confirmation");
+        assert_eq!(response.status(), StatusCode::OK);
+        assert_eq!(
+            header_str(response.headers(), &header::CONTENT_TYPE),
+            Some("text/html;charset=UTF-8")
         );
     }
 }

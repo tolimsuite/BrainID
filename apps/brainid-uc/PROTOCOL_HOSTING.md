@@ -17,7 +17,7 @@ behavioral reference; the CAS hosting from the previous round is unchanged.
 | SAML | GET | `/apis/brainid.tolim.cn/v1/authorize/saml/{appCode}/metadata` | `saml_hosting::saml_metadata_dispatch` |
 | SAML | GET, POST | `/apis/brainid.tolim.cn/v1/authorize/saml/{appCode}/sso` | `saml_hosting::saml_sso_dispatch` |
 | SAML | GET, POST | `/apis/brainid.tolim.cn/v1/authorize/saml/{appCode}/slo` | `saml_hosting::saml_slo_dispatch` |
-| SAML | GET | `/apis/brainid.tolim.cn/v1/authorize/saml/{appCode}/slo/init` | `saml_hosting::saml_slo_init_dispatch` |
+| SAML | GET, POST | `/apis/brainid.tolim.cn/v1/authorize/saml/{appCode}/slo/init` | `saml_hosting::saml_slo_init_dispatch` |
 
 All paths are outside the public API prefix envelope, exactly as in the legacy protocol
 configurers. Unsupported methods return 405 (covered by the router test), unknown API routes
@@ -25,15 +25,47 @@ still fall through to the recorded 401 Unauthorized profile.
 
 ## CSRF
 
-`apps/brainid-uc/src/csrf_policy.rs` uses the shared `brainid-core::csrf` middleware to
-protect unsafe `/apis/brainid.tolim.cn/v1/**` requests with the `__Host-Csrf-Cookie-9gw1t3s3`
-cookie and `brainid-csrf` header (plus the XOR `_csrf` query/form fallback). The Form,
-JWT, CAS and SAML endpoints matched by the legacy protocol `endpointsMatcher` definitions are
-ignored, matching each legacy protocol security chain's
-`csrf(withCsrfConfigurerDefaults(endpointsMatcher))`; other business routes stay protected
-(for example `PUT /account/change_info`, recorded as `uc-csrf-01..06`). The legacy
-`UcAccessDeniedHandler` failure shape is reproduced: `403 application/json` BasicError
-body or `302 /403` for HTML requests, without a Visit-Id cookie.
+`apps/brainid-uc/src/csrf_policy.rs` and `protocol_support.rs` use the shared
+`brainid-core::csrf` middleware to protect unsafe `/apis/brainid.tolim.cn/v1/**` requests with
+the `__Host-Csrf-Cookie-9gw1t3s3` cookie and `brainid-csrf` header (plus the XOR `_csrf`
+query/form fallback). Cookie-based side-effect POSTs require CSRF: JWT SLO, CAS logout and
+SAML `slo/init`. SAML SLO POST remains exempt because the handler always requires a signed
+LogoutRequest and the LogoutResponse branch is read-only; CAS ticket validation/proxy
+endpoints are exempt because the ticket/pgt is the protocol token. GET confirmation pages for
+JWT/CAS logout and SAML `slo/init` are read-only and render a same-origin POST form carrying
+`_csrf`.
+
+Protocol SSO POSTs are session-aware rather than blanket-exempt:
+
+- Form/JWT `sso`/`initiator`, CAS `login`, and SAML `sso` POST with no authenticated UC
+  session pass through to the existing unauthorized boundary, which saves the request and
+  redirects HTML to `/login` (or returns 401 JSON); they are not rejected by CSRF.
+- With an authenticated UC session these POSTs require a valid CSRF token. Missing or invalid
+  tokens on HTML requests render a same-origin confirmation page containing hidden inputs for
+  every original query/form parameter (HTML-escaped, without copying a stale `_csrf`) and an
+  XOR `_csrf` bound to the existing CSRF cookie; if the cookie is missing, one is issued with
+  the existing attributes (`Path=/; Secure; SameSite=Lax`). Submitting the confirmation form
+  passes validation into the original handler. Non-HTML requests receive `403
+  application/json`.
+- A SAML `AuthnRequest` POST carrying an XML signature bypasses the confirmation page because
+  the SAML handler strictly validates the signature (and rejects invalid signatures). CAS
+  ticket validation/proxy and SAML SLO remain exempt for the same protocol-token/signature
+  reason. External SPs that cannot carry browser CSRF must sign their SAML AuthnRequests.
+- The saved POST redirect resumed after OIDC login embeds a fresh `_csrf` token matching the
+  rotated CSRF cookie, and the response middleware no longer overwrites a handler-issued CSRF
+  cookie. CSRF protection therefore does not depend on `SameSite=None`.
+
+The legacy `UcAccessDeniedHandler` failure shape is reproduced: `403 application/json`
+BasicError body or `302 /403` for HTML requests, without a Visit-Id cookie.
+
+### Anonymous protocol session limit
+
+New anonymous protocol sessions are limited per trusted-proxy-resolved client key with a shared
+Redis fixed window: 20 new sessions per 60 seconds under
+`brainid:uc:rate_limit:anonymous_session:v1:<clientKey>`. A single Lua script performs `INCR`
+and sets `EXPIRE` atomically whenever the counter is new or has no TTL. Existing anonymous and
+authenticated sessions do not consume the limit. If Redis is unavailable the limiter fails open
+and logs a localized warning; session persistence still reports its own storage failures.
 
 ## Behavior wired
 
@@ -89,11 +121,11 @@ body or `302 /403` for HTML requests, without a Visit-Id cookie.
   applications/password hash and LocalDate/LocalDateTime arrays), and the JWT handler embeds
   that session authentication object; older flat `JwtPrincipal` JSON is still accepted when
   reading. `e2e-jwt-flow.mjs` compares the record shape between legacy and Rust.
-- `slo`: ported logout converter/provider enforce exactly one `post_logout_redirect_uri` and
-  equality with the configured value; an authenticated session is deleted from Redis before
-  the 302 redirect to the configured URI. As in the legacy filter chain the SLO filter is
-  installed before `LogoutFilter`, so anonymous SLO requests are processed too (only app
-  access is not checked for SLO).
+- `slo`: GET is read-only and returns a POST+CSRF confirmation page; POST enforces CSRF,
+  ported logout converter/provider enforce exactly one `post_logout_redirect_uri` and
+  equality with the configured value, and an authenticated session is deleted from Redis
+  before the 302 redirect to the configured URI. Anonymous POST SLO requests still redirect
+  after confirmation; only app access is not checked for SLO.
 - Redis layout of `RedisJwtAuthorizationService`: `brainid:protocol:jwt:cid_to_authorizations:<clientId>`,
   `brainid:protocol:jwt:id_to_authorization:<id>` (legacy Jackson `JwtAuthentication` JSON),
   `brainid:protocol:jwt:uid_to_authorizations:<sha256(authorizationId)>` (raw token) and
@@ -109,11 +141,24 @@ body or `302 /403` for HTML requests, without a Visit-Id cookie.
   `SamlAuthnRequestDecoder` (signature policy from config) + `SamlRequestValidator` with the
   Redis replay cache; `SamlResponseGenerator` receives the same
   `sha256(sessionId)` session index as legacy; POST-binding HTML via ported template.
+- `sso` parses SAML XML-boolean `ForceAuthn`/`IsPassive` attributes. `ForceAuthn` compares
+  the UC session authentication time (`BRAINID_SECURITY_CONTEXT` `authenticationTime`)
+  against `IssueInstant` with the request-freshness clock skew; a stale or missing login time
+  re-enters the saved-redirect login flow before replay validation, so after re-login the
+  updated login time lets the resumed request proceed. Missing or out-of-window
+  `IssueInstant` values are left to `SamlRequestValidator` (400 error, no redirect loop).
+  `IsPassive` with no session, or with `ForceAuthn` still requiring re-authentication,
+  returns a signed SAML `Response` whose top-level StatusCode is
+  `urn:oasis:names:tc:SAML:2.0:status:NoPassive`, posted through the existing auto-submit page
+  to the configured ACS URL, preserving `InResponseTo` and `RelayState`. Only a
+  configuration/signing failure falls back to the existing `saml_error_response`.
 - `slo`: ported logout message decoder/generator and signed Redirect binding, name-ID check
   against the current user for authenticated sessions, local session deletion, and 302 to
-  UC login on a logout response.
-- `slo/init`: ported logout request generation + signed Redirect binding, session deletion,
-  302 to the SP SLO URL.
+  UC login on a logout response. SP-initiated signed LogoutRequest GET/POST remains accepted;
+  POST is exempt from CSRF only because the decoder requires a valid signature.
+- `slo/init`: GET is read-only and renders a POST+CSRF confirmation page; POST generates the
+  ported logout request + signed Redirect binding, deletes the session and redirects to the
+  SP SLO URL.
 - Replay cache: `protocol:saml:replay:<sha256(appId:requestId)>` with `SET NX EX 300`
   (legacy `RedisSamlReplayCache`); falls back to the ported in-process cache if Redis is down.
 

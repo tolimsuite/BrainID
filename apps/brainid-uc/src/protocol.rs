@@ -82,7 +82,7 @@ pub fn protocol_endpoint_matchers() -> Vec<(ProtocolEndpointKind, EndpointMatche
     ));
     matchers.push((
         ProtocolEndpointKind::Saml,
-        EndpointMatcher::get(SAML_SLO_INIT_PATH, true),
+        EndpointMatcher::get_post(SAML_SLO_INIT_PATH, true),
     ));
     matchers
 }
@@ -109,6 +109,10 @@ fn matched(method: &Method, path: &str) -> Option<(ProtocolEndpointKind, Endpoin
 
 pub fn is_protocol_endpoint(method: &Method, path: &str) -> bool {
     matched(method, path).is_some()
+}
+
+pub(crate) fn protocol_endpoint_kind(method: &Method, path: &str) -> Option<ProtocolEndpointKind> {
+    matched(method, path).map(|(kind, _)| kind)
 }
 
 fn requires_authentication(kind: ProtocolEndpointKind, path: &str) -> bool {

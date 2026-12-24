@@ -10,6 +10,7 @@ use brainid_application_cas::CasProtocolConfig;
 use brainid_application_core::exception::{app_not_config_exception, app_not_exist_exception};
 use brainid_audit::enums::EventStatus;
 use brainid_audit::event::types::EventType;
+use brainid_core::security::session_termination::hash_session_id;
 use brainid_protocol_cas::{
     CasError, CasLoginOutcome, CasLogoutOutcome, CasProxyCallback, CasResponse, CasServiceRegistry,
     CasTicketStore, CasValidationRequest, RedisCasTicketService, build_proxy_callback_url,
@@ -271,6 +272,7 @@ pub(crate) struct ProtocolSessionUser {
     pub session_id: String,
     pub username: String,
     pub authentication_provider: Option<String>,
+    pub login_time: Option<chrono::NaiveDateTime>,
 }
 
 pub(crate) async fn optional_protocol_user(
@@ -301,6 +303,7 @@ pub(crate) async fn optional_protocol_user(
         session_id,
         username: view.username,
         authentication_provider: view.authentication_provider,
+        login_time: view.login_time,
     }))
 }
 
@@ -311,7 +314,9 @@ pub async fn cas_dispatch(
     Path((app_code, rest)): Path<(String, String)>,
     RawQuery(raw_query): RawQuery,
     OriginalUri(original_uri): OriginalUri,
+    request: axum::extract::Request,
 ) -> Response {
+    let client_key = crate::protocol_support::protocol_client_key(request.extensions(), &headers);
     cas_dispatch_inner(
         state,
         headers,
@@ -320,11 +325,13 @@ pub async fn cas_dispatch(
         rest,
         raw_query,
         original_uri.path().to_string(),
+        client_key,
     )
     .await
     .unwrap_or_else(|response| response)
 }
 
+#[allow(clippy::too_many_arguments)]
 async fn cas_dispatch_inner(
     state: AppState,
     headers: HeaderMap,
@@ -333,6 +340,7 @@ async fn cas_dispatch_inner(
     rest: String,
     raw_query: Option<String>,
     path: String,
+    client_key: String,
 ) -> Result<Response, Response> {
     let rest = rest.trim_start_matches('/').to_string();
     let params = parse_query_params(raw_query.as_deref());
@@ -345,6 +353,7 @@ async fn cas_dispatch_inner(
         path: &path,
         query: raw_query.as_deref(),
         parameters: &parameter_map,
+        client_key: &client_key,
     };
     let config = load_cas_config(&state.pool, &app_code)
         .await
@@ -352,6 +361,9 @@ async fn cas_dispatch_inner(
         .ok_or_else(|| ApiError::from(app_not_exist_exception()).into_response())?;
     if config.configured != Some(true) {
         return Err(ApiError::from(app_not_config_exception()).into_response());
+    }
+    if method != Method::GET && method != Method::POST {
+        return Err(StatusCode::METHOD_NOT_ALLOWED.into_response());
     }
     let ticket_store = Arc::new(RedisCasTicketStore::new(state.redis.clone()));
     let ticket_service = RedisCasTicketService::new(ticket_store);
@@ -388,7 +400,7 @@ async fn cas_dispatch_inner(
                 username: &auth.user.username,
                 user_type: details.user_type.clone(),
                 provider_type: auth.user.authentication_provider.as_deref(),
-                session_id: Some(&auth.session_id),
+                session_id: Some(hash_session_id(&auth.session_id)),
             };
             let service = params.get("service").map(String::as_str);
             let outcome = handle_login(&config, &ticket_service, Some(&user), service)
@@ -435,6 +447,13 @@ async fn cas_dispatch_inner(
             }
         }
         "logout" => {
+            if method == Method::GET {
+                return Ok(crate::protocol_support::logout_confirmation_response(
+                    &path,
+                    raw_query.as_deref(),
+                    &headers,
+                ));
+            }
             let session_user = optional_protocol_user(&state, &headers)
                 .await
                 .map_err(|error| error.into_response())?;
@@ -611,6 +630,7 @@ mod tests {
             path,
             query: None,
             parameters: &parameters,
+            client_key: "test-client",
         };
         let redirect =
             crate::protocol_support::protocol_unauthorized_response(&state, &html, &context).await;

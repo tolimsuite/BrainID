@@ -13,7 +13,7 @@ use brainid_support::crypto;
 use crate::constant::{
     AES256_CBC_URI, DSIG_NS, ENVELOPED_SIGNATURE_URI, EXC_C14N_URI, EXC_C14N_WITH_COMMENTS_URI,
     POST_BINDING, REDIRECT_BINDING, RSA_OAEP_URI, RSA_SHA256_URI, SAML_ASSERTION_NS,
-    SAML_METADATA_NS, SAML_PROTOCOL_NS, SHA256_DIGEST_URI,
+    SAML_METADATA_NS, SAML_PROTOCOL_NS, SHA256_DIGEST_URI, STATUS_NO_PASSIVE,
 };
 use crate::credentials::SamlSigningCredentials;
 use crate::decoder::{SamlAuthnRequestDecoder, SamlLogoutMessageDecoder, SamlMessageDecoder};
@@ -22,6 +22,7 @@ use crate::error::SamlAuthenticationException;
 use crate::logout_message::SamlLogoutMessageGenerator;
 use crate::message::{
     SamlAuthnRequest, build_logout_request, build_logout_response, format_instant,
+    parse_authn_request, parse_logout_request,
 };
 use crate::metadata::SamlMetadataGenerator;
 use crate::redirect::{SamlRedirectBinding, deflate_and_base64, form_url_encode};
@@ -64,6 +65,12 @@ fn query_of(redirect: &str) -> String {
         .to_string()
 }
 
+fn post_saml(parameter: &str, xml: &str) -> SamlHttpRequest {
+    let parameters =
+        BTreeMap::from([(parameter.to_string(), vec![STANDARD.encode(xml.as_bytes())])]);
+    SamlHttpRequest::from_parts("POST", None, parameters)
+}
+
 fn sample_user() -> SamlUser {
     SamlUser::new("user-id", "alice").with_email("alice@example.com")
 }
@@ -76,6 +83,8 @@ fn sample_authn_request() -> SamlAuthnRequest {
         assertion_consumer_service_url: Some("https://sp.example.com/acs".to_string()),
         relay_state: Some("relay-1".to_string()),
         issue_instant: Some(Utc::now()),
+        force_authn: false,
+        is_passive: false,
     }
 }
 
@@ -245,6 +254,36 @@ fn decodes_redirect_and_post_authn_requests() {
 }
 
 #[test]
+fn parses_force_authn_and_is_passive_attributes_as_xml_booleans() {
+    let base = authn_xml(None, None);
+    let enabled = base.replacen(
+        "Version=\"2.0\"",
+        "Version=\"2.0\" ForceAuthn=\"true\" IsPassive=\"1\"",
+        1,
+    );
+    let parsed = parse_authn_request(&enabled, Some("relay-1".to_string())).expect("parsed");
+    assert!(parsed.force_authn);
+    assert!(parsed.is_passive);
+
+    let defaults = parse_authn_request(&base, None).expect("parsed defaults");
+    assert!(!defaults.force_authn);
+    assert!(!defaults.is_passive);
+
+    let disabled = base.replacen(
+        "Version=\"2.0\"",
+        "Version=\"2.0\" ForceAuthn=\"false\" IsPassive=\"0\"",
+        1,
+    );
+    let parsed = parse_authn_request(&disabled, None).expect("parsed disabled");
+    assert!(!parsed.force_authn);
+    assert!(!parsed.is_passive);
+
+    let invalid = base.replacen("Version=\"2.0\"", "Version=\"2.0\" ForceAuthn=\"yes\"", 1);
+    let error = parse_authn_request(&invalid, None).expect_err("invalid boolean");
+    assert_eq!(error.code(), "INVALID_REQUEST");
+}
+
+#[test]
 fn request_validator_checks_issuer_time_destination_acs_and_replay() {
     let cache = Arc::new(InMemorySamlReplayCache::new());
     let validator = SamlRequestValidator::new(cache);
@@ -256,6 +295,8 @@ fn request_validator_checks_issuer_time_destination_acs_and_replay() {
         assertion_consumer_service_url: Some("https://sp.example.com/acs".to_string()),
         relay_state: None,
         issue_instant: Some(now),
+        force_authn: false,
+        is_passive: false,
     };
     let validate = |request: &SamlAuthnRequest| {
         validator.validate_at(
@@ -417,6 +458,68 @@ fn decodes_signed_logout_request_and_response_and_rejects_replay() {
     assert_eq!(logout_response.id, "_response1");
     assert_eq!(logout_response.issuer, "https://sp.example.com");
     assert_eq!(logout_response.relay_state.as_deref(), Some("relay-2"));
+}
+
+#[test]
+fn logout_response_destination_is_the_idp_slo_url() {
+    let now = Utc::now();
+    let config = SamlProtocolConfig {
+        app_code: "app-one".to_string(),
+        sp_entity_id: Some("https://sp.example.com".to_string()),
+        slo_url: Some("https://sp.example.com/slo".to_string()),
+        ..SamlProtocolConfig::default()
+    };
+    let urls = SamlEndpointUrls::new("https://uc.example.com");
+    let decoder = SamlLogoutMessageDecoder::new(Arc::new(InMemorySamlReplayCache::new()));
+    let expected = urls.slo_url(&config.app_code);
+    let xml = build_logout_response(
+        "https://sp.example.com",
+        &expected,
+        "_response_idp_destination",
+        now,
+        None,
+    );
+    let response = decoder
+        .decode_logout_response(&post_saml("SAMLResponse", &xml), &config, &urls)
+        .expect("idp destination accepted");
+    assert_eq!(response.id, "_response_idp_destination");
+    let wrong = build_logout_response(
+        "https://sp.example.com",
+        "https://sp.example.com/slo",
+        "_response_sp_destination",
+        now,
+        None,
+    );
+    let error = decoder
+        .decode_logout_response(&post_saml("SAMLResponse", &wrong), &config, &urls)
+        .expect_err("sp destination rejected");
+    assert_eq!(error.code(), "INVALID_DESTINATION");
+}
+
+#[test]
+fn signed_logout_name_id_with_comment_keeps_all_text_nodes() {
+    let now = Utc::now();
+    let xml = build_logout_request(
+        "https://sp.example.com",
+        "https://uc.example.com/slo",
+        "_logout_comment",
+        now,
+        "alice@example.com",
+        SamlNameIdFormat::Email.uri(),
+    );
+    let signed = sign_enveloped(
+        &xml,
+        "_logout_comment",
+        &idp().certificate_der,
+        &idp().private_key,
+    )
+    .expect("signing succeeds");
+    let split = signed.replacen(">alice@example.com<", ">alice<!--split-->@example.com<", 1);
+    assert_ne!(split, signed);
+    validate_xml_signature(&split, &idp().certificate_der)
+        .expect("comment is excluded from canonicalization");
+    let parsed = parse_logout_request(&split).expect("logout request parses");
+    assert_eq!(parsed.name_id.as_deref(), Some("alice@example.com"));
 }
 
 #[test]
@@ -920,6 +1023,57 @@ fn response_generator_signs_response_and_supports_idp_initiated_sso() {
     );
 }
 
+#[test]
+fn response_generator_produces_signed_no_passive_response_for_acs() {
+    let config = protocol_config();
+    let urls = SamlEndpointUrls::new("https://uc.example.com");
+    let request = SamlAuthnRequest {
+        id: Some("_req-no-passive".to_string()),
+        relay_state: Some("relay-np".to_string()),
+        ..SamlAuthnRequest::default()
+    };
+    let response = SamlResponseGenerator::new()
+        .generate_no_passive(&config, &request, &urls)
+        .expect("no-passive response");
+    assert_eq!(response.acs_url, "https://sp.example.com/acs");
+    assert_eq!(response.relay_state.as_deref(), Some("relay-np"));
+    let xml = String::from_utf8(
+        STANDARD
+            .decode(&response.saml_response_base64)
+            .expect("base64"),
+    )
+    .expect("UTF-8 XML");
+    let document = Document::parse(&xml).expect("valid XML");
+    let root = document.root_element();
+    assert_eq!(root.tag_name().name(), "Response");
+    assert_eq!(
+        root.attribute("Destination"),
+        Some("https://sp.example.com/acs")
+    );
+    assert_eq!(root.attribute("InResponseTo"), Some("_req-no-passive"));
+    let status_code = root
+        .children()
+        .find(|node| node.tag_name().name() == "Status")
+        .and_then(|status| {
+            status
+                .children()
+                .find(|node| node.tag_name().name() == "StatusCode")
+        })
+        .and_then(|code| code.attribute("Value"));
+    assert_eq!(status_code, Some(STATUS_NO_PASSIVE));
+    assert!(!xml.contains("Assertion"));
+    validate_xml_signature(&xml, &idp().certificate_der).expect("response signature valid");
+
+    let invalid = SamlProtocolConfig {
+        acs_url: None,
+        ..config
+    };
+    let error = SamlResponseGenerator::new()
+        .generate_no_passive(&invalid, &request, &urls)
+        .expect_err("missing ACS rejected");
+    assert_eq!(error.code(), "INVALID_CONFIG");
+}
+
 fn decrypt_encrypted_assertion(xml: &str) -> String {
     let document = Document::parse(xml).expect("valid XML");
     let encrypted_data = document
@@ -1199,6 +1353,8 @@ fn protocol_config_drives_request_validation_decoding_and_logout_decoding() {
         assertion_consumer_service_url: Some("https://sp.example.com/acs".to_string()),
         relay_state: None,
         issue_instant: Some(Utc::now()),
+        force_authn: false,
+        is_passive: false,
     };
     validator
         .validate(&request, &config, &urls)

@@ -16,6 +16,7 @@ use brainid_audit::entity::Target;
 use brainid_audit::enums::{EventStatus, TargetType};
 use brainid_audit::event::types::EventType;
 use brainid_core::context::ServerProperties;
+use brainid_core::security::session_termination::hash_session_id;
 use brainid_core::web;
 use brainid_protocol_oidc::constants::{parameter_names, pkce, scopes};
 use brainid_protocol_oidc::validation::{code_challenge_s256, generate_code_verifier};
@@ -210,6 +211,7 @@ pub enum TokenExchangeError {
 
 // legacy Security's NimbusJwtDecoder disables Nimbus refresh-ahead and rate limiting.
 const JWKS_CACHE_LIFETIME: StdDuration = StdDuration::from_secs(300);
+const LOGOUT_JWKS_REFRESH_COOLDOWN: StdDuration = StdDuration::from_secs(30);
 
 struct CachedJwks {
     jwks_uri: String,
@@ -217,10 +219,17 @@ struct CachedJwks {
     fetched_at: std::time::Instant,
 }
 
+#[derive(Default)]
+struct LogoutJwksState {
+    cached: Option<CachedJwks>,
+    last_refresh_attempt: Option<std::time::Instant>,
+}
+
 #[derive(Clone)]
 pub struct OidcHttpClient {
     client: reqwest::Client,
     jwks_cache: Arc<tokio::sync::Mutex<Option<CachedJwks>>>,
+    logout_jwks: Arc<tokio::sync::Mutex<LogoutJwksState>>,
 }
 
 impl Default for OidcHttpClient {
@@ -234,6 +243,7 @@ impl OidcHttpClient {
         Self {
             client: reqwest::Client::new(),
             jwks_cache: Arc::new(tokio::sync::Mutex::new(None)),
+            logout_jwks: Arc::new(tokio::sync::Mutex::new(LogoutJwksState::default())),
         }
     }
 
@@ -304,15 +314,18 @@ impl OidcHttpClient {
     }
 
     pub async fn fetch_jwks(&self, settings: &OidcClientSettings) -> Result<JsonWebKeySet, String> {
-        let mut cache = self.jwks_cache.lock().await;
         let jwks_uri = settings.jwks_uri();
-        if let Some(cached) = cache.as_ref()
-            && cached.jwks_uri == jwks_uri
-            && cached.fetched_at.elapsed() < JWKS_CACHE_LIFETIME
         {
-            return Ok(cached.keys.clone());
+            let cache = self.jwks_cache.lock().await;
+            if let Some(cached) = cache.as_ref()
+                && cached.jwks_uri == jwks_uri
+                && cached.fetched_at.elapsed() < JWKS_CACHE_LIFETIME
+            {
+                return Ok(cached.keys.clone());
+            }
         }
         let keys = self.fetch_jwks_remote(&jwks_uri).await?;
+        let mut cache = self.jwks_cache.lock().await;
         *cache = Some(CachedJwks {
             jwks_uri,
             keys: keys.clone(),
@@ -324,16 +337,29 @@ impl OidcHttpClient {
     pub async fn refresh_jwks(
         &self,
         settings: &OidcClientSettings,
-    ) -> Result<JsonWebKeySet, String> {
-        let mut cache = self.jwks_cache.lock().await;
+    ) -> Result<Option<JsonWebKeySet>, String> {
         let jwks_uri = settings.jwks_uri();
+        let Ok(mut state) = self.logout_jwks.try_lock() else {
+            return Ok(None);
+        };
+        if state
+            .last_refresh_attempt
+            .is_some_and(|attempt| attempt.elapsed() < LOGOUT_JWKS_REFRESH_COOLDOWN)
+        {
+            return Ok(state
+                .cached
+                .as_ref()
+                .filter(|cached| cached.jwks_uri == jwks_uri)
+                .map(|cached| cached.keys.clone()));
+        }
+        state.last_refresh_attempt = Some(std::time::Instant::now());
         let keys = self.fetch_jwks_remote(&jwks_uri).await?;
-        *cache = Some(CachedJwks {
+        state.cached = Some(CachedJwks {
             jwks_uri,
             keys: keys.clone(),
             fetched_at: std::time::Instant::now(),
         });
-        Ok(keys)
+        Ok(Some(keys))
     }
 
     async fn fetch_jwks_remote(&self, jwks_uri: &str) -> Result<JsonWebKeySet, String> {
@@ -899,7 +925,8 @@ async fn handle_callback(
         .attributes
         .get(BRAINID_SECURITY_SAVED_REDIRECT)
         .and_then(|value| serde_json::from_value::<SavedRedirect>(value.clone()).ok());
-    let resume = resume_after_login(saved_redirect.as_ref());
+    let csrf_token = uuid::Uuid::new_v4().to_string();
+    let resume = resume_after_login(saved_redirect.as_ref(), &csrf_token);
     let new_session_id = uuid::Uuid::new_v4().to_string();
     let authentication_time = Local::now().naive_local();
     let ip = client_ip_for_request(headers, remote_address);
@@ -964,7 +991,7 @@ async fn handle_callback(
         username: &user.username,
         user_type: user.user_type.clone(),
         provider_type: Some("oidc"),
-        session_id: Some(&new_session_id),
+        session_id: Some(hash_session_id(&new_session_id)),
     };
     crate::protocol_audit::publish_protocol_authentication_remote(
         state,
@@ -980,7 +1007,10 @@ async fn handle_callback(
         LoginResume::Html(html) => html_response(html),
     };
     web::append_cookie(response.headers_mut(), clear_csrf_cookie_header());
-    web::append_cookie(response.headers_mut(), web::csrf_cookie_value());
+    web::append_cookie(
+        response.headers_mut(),
+        crate::csrf_policy::csrf_cookie_header(&csrf_token),
+    );
     response
         .extensions_mut()
         .insert(web::SessionCookie(new_session_id));
@@ -1177,7 +1207,7 @@ pub async fn logout(State(state): State<AppState>, request: Request) -> Response
                             &session.attributes,
                         ),
                         provider_type: view.authentication_provider.as_deref(),
-                        session_id: Some(existing_session_id),
+                        session_id: Some(hash_session_id(existing_session_id)),
                     };
                     crate::protocol_audit::publish_protocol_authentication(
                         &state,
@@ -1280,9 +1310,10 @@ pub async fn back_channel_logout(State(state): State<AppState>, request: Request
         Utc::now(),
     ) {
         Ok(claims) => claims,
-        Err(JwtVerificationError::Key | JwtVerificationError::Signature) => {
+        Err(error @ (JwtVerificationError::Key | JwtVerificationError::Signature)) => {
             let refreshed = match client.http.refresh_jwks(&client.settings).await {
-                Ok(jwks) => jwks,
+                Ok(Some(jwks)) => jwks,
+                Ok(None) => return backchannel_oauth2_error(Some(&error.to_string())),
                 Err(message) => return internal_error(message),
             };
             match validate_logout_token(

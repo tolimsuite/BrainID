@@ -4,6 +4,7 @@ use brainid_audit::enums::TargetType;
 use brainid_audit::event::authentication::{Authentication, AuthenticationDetails};
 use brainid_audit::event::publish::AuditPublishContext;
 use brainid_audit::request::{geo_location_for_ip, parse_user_agent, resolve_client_ip};
+use brainid_core::security::session_termination::hash_session_id;
 use brainid_support::security::userdetails::UserType;
 use brainid_support::trace;
 
@@ -15,7 +16,7 @@ pub(crate) struct ProtocolAuditActor<'a> {
     pub username: &'a str,
     pub user_type: UserType,
     pub provider_type: Option<&'a str>,
-    pub session_id: Option<&'a str>,
+    pub session_id: Option<String>,
 }
 
 pub(crate) fn actor_from_session_user(
@@ -26,7 +27,7 @@ pub(crate) fn actor_from_session_user(
         username: &session_user.user.username,
         user_type: session_user.user_type.clone(),
         provider_type: session_user.authentication_provider.as_deref(),
-        session_id: Some(&session_user.session_id),
+        session_id: Some(hash_session_id(&session_user.session_id)),
     }
 }
 
@@ -64,7 +65,7 @@ pub(crate) fn build_protocol_audit_context(
     );
     let context = AuditPublishContext {
         request_id: trace::current(),
-        session_id: actor.session_id.map(str::to_string),
+        session_id: actor.session_id.clone(),
         authentication: Some(authentication.clone()),
         user_agent: Some(user_agent),
         geo_location,
@@ -148,6 +149,7 @@ mod tests {
             session_id: "session-1".to_string(),
             username: "alice".to_string(),
             authentication_provider: Some("oidc".to_string()),
+            login_time: None,
         };
         let actor = actor_from_session_user(&session_user);
         let mut headers = HeaderMap::new();
@@ -173,7 +175,11 @@ mod tests {
                 .and_then(|details| details.authentication_provider_type.as_deref()),
             Some("oidc")
         );
-        assert_eq!(context.session_id.as_deref(), Some("session-1"));
+        assert_eq!(
+            context.session_id.as_deref(),
+            Some(hash_session_id("session-1").as_str())
+        );
+        assert_ne!(context.session_id.as_deref(), Some("session-1"));
         assert!(context.authentication.is_some());
         assert!(context.user_agent.is_some());
         assert!(context.geo_location.is_some());
@@ -191,6 +197,7 @@ mod tests {
             session_id: "session-1".to_string(),
             username: "alice".to_string(),
             authentication_provider: None,
+            login_time: None,
         };
         let actor = actor_from_session_user(&session_user);
         let mut headers = HeaderMap::new();

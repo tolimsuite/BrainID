@@ -11,7 +11,9 @@ use brainid_audit::enums::EventStatus;
 use brainid_audit::event::types::EventType;
 use brainid_communal::enums::app::{SamlNameIdFormat, SamlNameIdValueType};
 use brainid_protocol_core::ProtocolUser;
-use brainid_protocol_saml::constant::{REPLAY_TTL_SECONDS, SAML_PROTOCOL_CACHE_PREFIX};
+use brainid_protocol_saml::constant::{
+    MAX_FUTURE_SECONDS, MAX_PAST_SECONDS, REPLAY_TTL_SECONDS, SAML_PROTOCOL_CACHE_PREFIX,
+};
 use brainid_protocol_saml::credentials::SamlSigningCredentials;
 use brainid_protocol_saml::decoder::{SamlAuthnRequestDecoder, SamlLogoutMessageDecoder};
 use brainid_protocol_saml::endpoint::render_post_redirect_page;
@@ -28,6 +30,7 @@ use brainid_protocol_saml::user::SamlUser;
 use brainid_protocol_saml::validator::SamlRequestValidator;
 use brainid_support::crypto::sha256_hex;
 use brainid_support::i18n::Messages;
+use chrono::{Local, TimeZone, Utc};
 use sqlx::{PgPool, Row};
 
 use crate::AppState;
@@ -195,6 +198,92 @@ fn saml_error_response(
     crate::error::send_error_response(StatusCode::BAD_REQUEST, &request.path, request.is_html())
 }
 
+fn validate_saml_authn_request(
+    state: &AppState,
+    config: &SamlProtocolConfig,
+    urls: &SamlEndpointUrls,
+    authn_request: &SamlAuthnRequest,
+) -> Result<(), SamlAuthenticationException> {
+    SamlRequestValidator::new(state.saml_replay.clone()).validate(authn_request, config, urls)
+}
+
+fn force_authn_requires_reauthentication(
+    authn_request: &SamlAuthnRequest,
+    login_time: Option<chrono::NaiveDateTime>,
+    now: chrono::DateTime<Utc>,
+) -> bool {
+    if !authn_request.force_authn {
+        return false;
+    }
+    let Some(issue_instant) = authn_request.issue_instant else {
+        return false;
+    };
+    if issue_instant < now - chrono::Duration::seconds(MAX_PAST_SECONDS)
+        || issue_instant > now + chrono::Duration::seconds(MAX_FUTURE_SECONDS)
+    {
+        return false;
+    }
+    let Some(login_time) = login_time else {
+        return true;
+    };
+    let Some(login_instant) = Local.from_local_datetime(&login_time).earliest() else {
+        return true;
+    };
+    let login_instant = login_instant.with_timezone(&Utc);
+    login_instant + chrono::Duration::seconds(MAX_FUTURE_SECONDS) < issue_instant
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+enum SamlSsoSessionDecision {
+    Proceed,
+    RequireAuthentication,
+    NoPassive,
+}
+
+fn saml_sso_session_decision(
+    authn_request: &SamlAuthnRequest,
+    has_session: bool,
+    login_time: Option<chrono::NaiveDateTime>,
+    now: chrono::DateTime<Utc>,
+) -> SamlSsoSessionDecision {
+    if !has_session {
+        return if authn_request.is_passive {
+            SamlSsoSessionDecision::NoPassive
+        } else {
+            SamlSsoSessionDecision::RequireAuthentication
+        };
+    }
+    if force_authn_requires_reauthentication(authn_request, login_time, now) {
+        if authn_request.is_passive {
+            SamlSsoSessionDecision::NoPassive
+        } else {
+            SamlSsoSessionDecision::RequireAuthentication
+        }
+    } else {
+        SamlSsoSessionDecision::Proceed
+    }
+}
+
+fn saml_no_passive_response(
+    config: &SamlProtocolConfig,
+    authn_request: &SamlAuthnRequest,
+    urls: &SamlEndpointUrls,
+    request: &ProtocolRequest,
+) -> Response {
+    match SamlResponseGenerator::new().generate_no_passive(config, authn_request, urls) {
+        Ok(response) => html_response(render_post_redirect_page(
+            &response.acs_url,
+            &response.saml_response_base64,
+            response.relay_state.as_deref(),
+            &uuid::Uuid::new_v4().to_string(),
+        )),
+        Err(error) => {
+            log_saml_error("log.protocol.saml.authn_request_failed", &error);
+            saml_error_response(&error, request)
+        }
+    }
+}
+
 fn log_saml_error(key: &str, error: &SamlAuthenticationException) {
     tracing::info!(
         "{}",
@@ -303,6 +392,72 @@ async fn saml_sso_inner(
             "error.communal.app.access_denied",
         )));
     }
+    let audit_target = crate::protocol_audit::application_target(&config.app_id, &config.app_name);
+    let urls = SamlEndpointUrls::new(crate::uc_public_base_url());
+    let http_request = saml_http_request(&request);
+    let idp_initiated =
+        request.method == Method::GET && !has_text(request.parameter("SAMLRequest"));
+    let authn_request = if idp_initiated {
+        SamlAuthnRequest {
+            relay_state: request.parameter("RelayState").map(str::to_string),
+            ..SamlAuthnRequest::default()
+        }
+    } else {
+        let decoder = SamlAuthnRequestDecoder::new();
+        match decoder.decode(&http_request, &config) {
+            Ok(authn_request) => authn_request,
+            Err(error) => {
+                if let Some(session_user) = session_user.as_ref() {
+                    log_saml_error("log.protocol.saml.authn_request_failed", &error);
+                    crate::protocol_audit::publish_protocol_authentication(
+                        state,
+                        &request.headers,
+                        EventType::AppSso,
+                        EventStatus::Fail,
+                        audit_target.clone(),
+                        &crate::protocol_audit::actor_from_session_user(session_user),
+                    );
+                    return Ok(saml_error_response(&error, &request));
+                }
+                return Ok(protocol_unauthorized_response(
+                    state,
+                    &request.headers,
+                    &request.unauthorized_context(),
+                )
+                .await);
+            }
+        }
+    };
+    let decision = saml_sso_session_decision(
+        &authn_request,
+        session_user.is_some(),
+        session_user
+            .as_ref()
+            .and_then(|session_user| session_user.login_time),
+        Utc::now(),
+    );
+    if decision == SamlSsoSessionDecision::NoPassive {
+        if let Err(error) = validate_saml_authn_request(state, &config, &urls, &authn_request) {
+            log_saml_error("log.protocol.saml.authn_request_failed", &error);
+            if let Some(session_user) = session_user.as_ref() {
+                crate::protocol_audit::publish_protocol_authentication(
+                    state,
+                    &request.headers,
+                    EventType::AppSso,
+                    EventStatus::Fail,
+                    audit_target.clone(),
+                    &crate::protocol_audit::actor_from_session_user(session_user),
+                );
+            }
+            return Ok(saml_error_response(&error, &request));
+        }
+        return Ok(saml_no_passive_response(
+            &config,
+            &authn_request,
+            &urls,
+            &request,
+        ));
+    }
     let Some(session_user) = session_user else {
         return Ok(protocol_unauthorized_response(
             state,
@@ -312,47 +467,28 @@ async fn saml_sso_inner(
         .await);
     };
     let audit_actor = crate::protocol_audit::actor_from_session_user(&session_user);
-    let audit_target = crate::protocol_audit::application_target(&config.app_id, &config.app_name);
-    let urls = SamlEndpointUrls::new(crate::uc_public_base_url());
-    let http_request = saml_http_request(&request);
-    let authn_request =
-        if request.method == Method::GET && !has_text(request.parameter("SAMLRequest")) {
-            SamlAuthnRequest {
-                relay_state: request.parameter("RelayState").map(str::to_string),
-                ..SamlAuthnRequest::default()
-            }
-        } else {
-            let decoder = SamlAuthnRequestDecoder::new();
-            let authn_request = match decoder.decode(&http_request, &config) {
-                Ok(authn_request) => authn_request,
-                Err(error) => {
-                    log_saml_error("log.protocol.saml.authn_request_failed", &error);
-                    crate::protocol_audit::publish_protocol_authentication(
-                        state,
-                        &request.headers,
-                        EventType::AppSso,
-                        EventStatus::Fail,
-                        audit_target.clone(),
-                        &audit_actor,
-                    );
-                    return Ok(saml_error_response(&error, &request));
-                }
-            };
-            let validator = SamlRequestValidator::new(state.saml_replay.clone());
-            if let Err(error) = validator.validate(&authn_request, &config, &urls) {
-                log_saml_error("log.protocol.saml.authn_request_failed", &error);
-                crate::protocol_audit::publish_protocol_authentication(
-                    state,
-                    &request.headers,
-                    EventType::AppSso,
-                    EventStatus::Fail,
-                    audit_target.clone(),
-                    &audit_actor,
-                );
-                return Ok(saml_error_response(&error, &request));
-            }
-            authn_request
-        };
+    if decision == SamlSsoSessionDecision::RequireAuthentication {
+        return Ok(protocol_unauthorized_response(
+            state,
+            &request.headers,
+            &request.unauthorized_context(),
+        )
+        .await);
+    }
+    if !idp_initiated
+        && let Err(error) = validate_saml_authn_request(state, &config, &urls, &authn_request)
+    {
+        log_saml_error("log.protocol.saml.authn_request_failed", &error);
+        crate::protocol_audit::publish_protocol_authentication(
+            state,
+            &request.headers,
+            EventType::AppSso,
+            EventStatus::Fail,
+            audit_target.clone(),
+            &audit_actor,
+        );
+        return Ok(saml_error_response(&error, &request));
+    }
     let session_hash = sha256_hex(&session_user.session_id);
     let saml_user = saml_user_from_protocol_user(&session_user.user);
     let response = match SamlResponseGenerator::new().generate(
@@ -425,9 +561,10 @@ async fn saml_slo_inner(
         return Err(ApiError::from(app_not_config_exception()));
     }
     let http_request = saml_http_request(&request);
+    let urls = SamlEndpointUrls::new(crate::uc_public_base_url());
     if has_text(request.parameter("SAMLResponse")) {
         let decoder = SamlLogoutMessageDecoder::new(state.saml_replay.clone());
-        return match decoder.decode_logout_response(&http_request, &config) {
+        return match decoder.decode_logout_response(&http_request, &config, &urls) {
             Ok(logout_response) => {
                 tracing::info!(
                     "{}",
@@ -453,7 +590,6 @@ async fn saml_slo_inner(
         ));
     }
     let session_user = crate::cas_hosting::optional_protocol_user(state, &request.headers).await?;
-    let urls = SamlEndpointUrls::new(crate::uc_public_base_url());
     let decoder = SamlLogoutMessageDecoder::new(state.saml_replay.clone());
     let logout_request = match decoder.decode_logout_request(&http_request, &config, &urls) {
         Ok(logout_request) => logout_request,
@@ -546,6 +682,13 @@ async fn saml_slo_init_inner(
     if config.configured != Some(true) {
         return Err(ApiError::from(app_not_config_exception()));
     }
+    if request.method == Method::GET {
+        return Ok(crate::protocol_support::logout_confirmation_response(
+            &request.path,
+            request.query.as_deref(),
+            &request.headers,
+        ));
+    }
     let session_user = crate::cas_hosting::optional_protocol_user(state, &request.headers).await?;
     if let Some(session_user) = session_user.as_ref()
         && !session_user.user.has_application(app_code)
@@ -611,6 +754,12 @@ async fn saml_slo_init_inner(
 
 #[cfg(test)]
 mod tests {
+    use std::sync::OnceLock;
+
+    use base64::Engine;
+    use base64::engine::general_purpose::STANDARD;
+    use brainid_support::crypto::{self, CertificateInput};
+
     use super::*;
 
     fn protocol_user() -> ProtocolUser {
@@ -627,6 +776,82 @@ mod tests {
             name_id_value_type: value_type,
             ..SamlProtocolConfig::default()
         }
+    }
+
+    struct TestSigning {
+        certificate_pem: String,
+        private_key_pem: String,
+    }
+
+    fn der_tlv(tag: u8, value: &[u8]) -> Vec<u8> {
+        let mut output = vec![tag];
+        if value.len() < 0x80 {
+            output.push(value.len() as u8);
+        } else {
+            let bytes = value.len().to_be_bytes();
+            let first = bytes
+                .iter()
+                .position(|byte| *byte != 0)
+                .unwrap_or(bytes.len() - 1);
+            let significant = &bytes[first..];
+            output.push(0x80 | significant.len() as u8);
+            output.extend_from_slice(significant);
+        }
+        output.extend_from_slice(value);
+        output
+    }
+
+    fn name_der(common_name: &str) -> Vec<u8> {
+        let oid = der_tlv(0x06, &[0x55, 0x04, 0x03]);
+        let mut attribute = oid;
+        attribute.extend(der_tlv(0x0C, common_name.as_bytes()));
+        let attribute = der_tlv(0x30, &attribute);
+        let set = der_tlv(0x31, &attribute);
+        der_tlv(0x30, &set)
+    }
+
+    fn test_signing() -> &'static TestSigning {
+        static SIGNING: OnceLock<TestSigning> = OnceLock::new();
+        SIGNING.get_or_init(|| {
+            let (private_key, public_key) =
+                crypto::generate_rsa_key_pair(2048).expect("RSA key generation succeeds");
+            let name = name_der("idp");
+            let public_key_der = crypto::public_key_der(&public_key).expect("public key DER");
+            let now = Utc::now();
+            let input = CertificateInput {
+                subject_der: &name,
+                issuer_der: &name,
+                serial: &[1],
+                not_before: now - chrono::Duration::days(1),
+                not_after: now + chrono::Duration::days(30),
+                public_key_der: &public_key_der,
+            };
+            let certificate_der = crypto::generate_self_signed_certificate(&input, &private_key)
+                .expect("certificate generation succeeds");
+            TestSigning {
+                certificate_pem: crypto::pem_encode("CERTIFICATE", &certificate_der),
+                private_key_pem: crypto::pem_encode(
+                    "PRIVATE KEY",
+                    &crypto::private_key_der(&private_key).expect("private key DER"),
+                ),
+            }
+        })
+    }
+
+    fn no_passive_config() -> SamlProtocolConfig {
+        let signing = test_signing();
+        SamlProtocolConfig {
+            app_code: "app-code".to_string(),
+            sp_entity_id: Some("https://sp.example.com".to_string()),
+            acs_url: Some("https://sp.example.com/acs".to_string()),
+            signing_certificate: Some(signing.certificate_pem.clone()),
+            signing_private_key: Some(signing.private_key_pem.clone()),
+            ..SamlProtocolConfig::default()
+        }
+    }
+
+    fn local_login(at: chrono::DateTime<Utc>) -> chrono::NaiveDateTime {
+        at.with_timezone(&Local).naive_local()
     }
 
     #[test]
@@ -724,5 +949,186 @@ mod tests {
             request.parameter("RelayState"),
             Some("https://sp.example.com")
         );
+    }
+
+    #[test]
+    fn saml_session_decision_covers_passive_and_force_authn_cases() {
+        let now = Utc::now();
+        let normal = SamlAuthnRequest::default();
+        assert_eq!(
+            saml_sso_session_decision(&normal, true, None, now),
+            SamlSsoSessionDecision::Proceed
+        );
+        assert_eq!(
+            saml_sso_session_decision(&normal, false, None, now),
+            SamlSsoSessionDecision::RequireAuthentication
+        );
+
+        let passive = SamlAuthnRequest {
+            is_passive: true,
+            ..SamlAuthnRequest::default()
+        };
+        assert_eq!(
+            saml_sso_session_decision(&passive, true, None, now),
+            SamlSsoSessionDecision::Proceed
+        );
+        assert_eq!(
+            saml_sso_session_decision(&passive, false, None, now),
+            SamlSsoSessionDecision::NoPassive
+        );
+
+        let forced = SamlAuthnRequest {
+            force_authn: true,
+            issue_instant: Some(now - chrono::Duration::seconds(120)),
+            ..SamlAuthnRequest::default()
+        };
+        let old_login = local_login(now - chrono::Duration::seconds(300));
+        let fresh_login = local_login(now - chrono::Duration::seconds(30));
+        assert_eq!(
+            saml_sso_session_decision(&forced, true, Some(old_login), now),
+            SamlSsoSessionDecision::RequireAuthentication
+        );
+        assert_eq!(
+            saml_sso_session_decision(&forced, true, Some(fresh_login), now),
+            SamlSsoSessionDecision::Proceed
+        );
+        assert_eq!(
+            saml_sso_session_decision(&forced, true, None, now),
+            SamlSsoSessionDecision::RequireAuthentication
+        );
+        assert_eq!(
+            saml_sso_session_decision(&forced, false, None, now),
+            SamlSsoSessionDecision::RequireAuthentication
+        );
+
+        let forced_passive = SamlAuthnRequest {
+            is_passive: true,
+            ..forced.clone()
+        };
+        assert_eq!(
+            saml_sso_session_decision(&forced_passive, true, Some(old_login), now),
+            SamlSsoSessionDecision::NoPassive
+        );
+        assert_eq!(
+            saml_sso_session_decision(&forced_passive, false, None, now),
+            SamlSsoSessionDecision::NoPassive
+        );
+        assert_eq!(
+            saml_sso_session_decision(&forced_passive, true, Some(fresh_login), now),
+            SamlSsoSessionDecision::Proceed
+        );
+    }
+
+    #[test]
+    fn force_authn_handles_missing_issue_instant_and_clock_skew() {
+        let now = Utc::now();
+        let login = local_login(now - chrono::Duration::seconds(300));
+        let mut request = SamlAuthnRequest {
+            force_authn: true,
+            issue_instant: Some(now - chrono::Duration::seconds(120)),
+            ..SamlAuthnRequest::default()
+        };
+        assert!(force_authn_requires_reauthentication(
+            &request,
+            Some(login),
+            now
+        ));
+        request.issue_instant = Some(now + chrono::Duration::seconds(30));
+        assert!(!force_authn_requires_reauthentication(
+            &request,
+            Some(local_login(now)),
+            now
+        ));
+        request.issue_instant = Some(now + chrono::Duration::seconds(600));
+        assert!(!force_authn_requires_reauthentication(
+            &request,
+            Some(login),
+            now
+        ));
+        request.issue_instant = Some(now - chrono::Duration::seconds(600));
+        assert!(!force_authn_requires_reauthentication(
+            &request,
+            Some(login),
+            now
+        ));
+        request.issue_instant = None;
+        assert!(!force_authn_requires_reauthentication(
+            &request,
+            Some(login),
+            now
+        ));
+        request.issue_instant = Some(now - chrono::Duration::seconds(120));
+        request.force_authn = false;
+        assert!(!force_authn_requires_reauthentication(
+            &request,
+            Some(login),
+            now
+        ));
+    }
+
+    #[tokio::test]
+    async fn no_passive_response_posts_signed_status_response_to_configured_acs() {
+        let config = no_passive_config();
+        let urls = SamlEndpointUrls::new("https://uc.example.com");
+        let authn_request = SamlAuthnRequest {
+            id: Some("_req-passive".to_string()),
+            relay_state: Some("relay-passive".to_string()),
+            ..SamlAuthnRequest::default()
+        };
+        let mut headers = axum::http::HeaderMap::new();
+        headers.insert(
+            axum::http::header::ACCEPT,
+            axum::http::HeaderValue::from_static("text/html"),
+        );
+        let request = ProtocolRequest {
+            method: Method::POST,
+            path: "/apis/brainid.tolim.cn/v1/authorize/saml/app-code/sso".to_string(),
+            query: None,
+            headers,
+            body: axum::body::Bytes::new(),
+            parameters: std::collections::BTreeMap::new(),
+            client_key: "test-client".to_string(),
+        };
+        let response = saml_no_passive_response(&config, &authn_request, &urls, &request);
+        assert_eq!(response.status(), StatusCode::OK);
+        assert_eq!(
+            response
+                .headers()
+                .get(axum::http::header::CONTENT_TYPE)
+                .unwrap(),
+            "text/html;charset=UTF-8"
+        );
+        let body = axum::body::to_bytes(response.into_body(), usize::MAX)
+            .await
+            .unwrap();
+        let html = String::from_utf8(body.to_vec()).unwrap();
+        assert!(html.contains("action=\"https://sp.example.com/acs\""));
+        assert!(html.contains("name=\"RelayState\" value=\"relay-passive\""));
+        let marker = "name=\"SAMLResponse\" value=\"";
+        let start = html.find(marker).expect("SAMLResponse field") + marker.len();
+        let end = html[start..].find('"').expect("closing quote") + start;
+        let xml = String::from_utf8(
+            STANDARD
+                .decode(&html[start..end])
+                .expect("SAMLResponse base64"),
+        )
+        .expect("UTF-8 XML");
+        assert!(xml.contains("urn:oasis:names:tc:SAML:2.0:status:NoPassive"));
+        assert!(xml.contains("InResponseTo=\"_req-passive\""));
+        assert!(xml.contains("Destination=\"https://sp.example.com/acs\""));
+
+        let invalid = SamlProtocolConfig {
+            signing_private_key: None,
+            ..config
+        };
+        let response = saml_no_passive_response(&invalid, &authn_request, &urls, &request);
+        assert_eq!(response.status(), StatusCode::BAD_REQUEST);
+        let body = axum::body::to_bytes(response.into_body(), usize::MAX)
+            .await
+            .unwrap();
+        let body = String::from_utf8(body.to_vec()).unwrap();
+        assert!(body.contains("Whitelabel Error Page"));
+        assert!(!body.contains("INVALID_CONFIG"));
+        assert!(!body.contains("private"));
     }
 }

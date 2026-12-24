@@ -44,6 +44,7 @@ pub struct AppState {
     pub oidc_client: oidc_client::OidcClientState,
     pub rabbitmq: Option<brainid_core::message::rabbitmq::RabbitMqPublisherFactory>,
     pub audit: brainid_audit::runtime::AuditRuntime,
+    pub protocol_session_limiter: Arc<protocol_support::AnonymousSessionLimiter>,
 }
 
 fn actuator_json(body: serde_json::Value) -> axum::response::Response {
@@ -83,9 +84,17 @@ pub fn uc_public_base_url() -> String {
 }
 
 async fn csrf_middleware(
+    State(state): State<AppState>,
     request: axum::extract::Request,
     next: axum::middleware::Next,
 ) -> axum::response::Response {
+    if let Some(kind) = csrf_policy::protocol_sso_post_kind(request.method(), request.uri().path())
+    {
+        return match protocol_support::protocol_sso_post_csrf_gate(&state, kind, request).await {
+            Ok(request) => next.run(request).await,
+            Err(response) => response,
+        };
+    }
     brainid_core::csrf::enforce(
         request,
         next,
@@ -311,7 +320,7 @@ pub fn router(state: AppState) -> Router {
         )
         .route(
             &format!("{authorize_path}/saml/{{app_code}}/slo/init"),
-            get(saml_hosting::saml_slo_init_dispatch),
+            get(saml_hosting::saml_slo_init_dispatch).post(saml_hosting::saml_slo_init_dispatch),
         )
         .merge(storage_file::router())
         .fallback(api_fallback)
@@ -323,7 +332,10 @@ pub fn router(state: AppState) -> Router {
             state.clone(),
             crate::lock_middleware::lock_middleware,
         ))
-        .layer(middleware::from_fn(csrf_middleware))
+        .layer(middleware::from_fn_with_state(
+            state.clone(),
+            csrf_middleware,
+        ))
         .layer(middleware::from_fn(web::context_middleware))
         .layer(middleware::from_fn_with_state(
             state.clone(),
@@ -385,6 +397,9 @@ pub async fn build_state() -> AppState {
             .expect("rabbitmq consumers");
     }
     let oidc_client = oidc_client::OidcClientState::production(pool.clone(), redis.clone());
+    let protocol_session_limiter = Arc::new(protocol_support::AnonymousSessionLimiter::new(
+        redis.clone(),
+    ));
     AppState {
         audit: brainid_audit::runtime::AuditRuntime::from_env(pool.clone()),
         pool,
@@ -392,6 +407,7 @@ pub async fn build_state() -> AppState {
         saml_replay: Arc::new(saml_hosting::RedisSamlReplayCache::new(redis_url)),
         oidc_client,
         rabbitmq,
+        protocol_session_limiter,
     }
 }
 
@@ -429,6 +445,9 @@ pub(crate) fn test_state_with_store(store: Arc<dyn oidc_client::OidcClientStore>
         "https://uc.example.com",
         "secret",
     );
+    let protocol_session_limiter = Arc::new(protocol_support::AnonymousSessionLimiter::new(
+        redis.clone(),
+    ));
     AppState {
         audit: brainid_audit::runtime::AuditRuntime::from_env(pool.clone()),
         pool,
@@ -438,6 +457,7 @@ pub(crate) fn test_state_with_store(store: Arc<dyn oidc_client::OidcClientStore>
         )),
         oidc_client: oidc_client::OidcClientState::new(settings, store, Arc::new(NoUsers)),
         rabbitmq: None,
+        protocol_session_limiter,
     }
 }
 
@@ -457,6 +477,9 @@ mod tests {
             .get_connection_manager_lazy(redis::aio::ConnectionManagerConfig::new())
             .expect("lazy connection manager");
         let oidc_client = oidc_client::OidcClientState::production(pool.clone(), redis.clone());
+        let protocol_session_limiter = Arc::new(protocol_support::AnonymousSessionLimiter::new(
+            redis.clone(),
+        ));
         AppState {
             audit: brainid_audit::runtime::AuditRuntime::from_env(pool.clone()),
             pool,
@@ -466,6 +489,7 @@ mod tests {
             )),
             oidc_client,
             rabbitmq: None,
+            protocol_session_limiter,
         }
     }
 
@@ -522,7 +546,7 @@ mod tests {
                 "/apis/brainid.tolim.cn/v1/authorize/saml/app/slo",
             ),
             (
-                Method::POST,
+                Method::PUT,
                 "/apis/brainid.tolim.cn/v1/authorize/saml/app/slo/init",
             ),
         ];
@@ -607,5 +631,183 @@ mod tests {
                 .unwrap();
             assert_eq!(response.status(), StatusCode::FORBIDDEN, "{uri}");
         }
+    }
+
+    #[tokio::test]
+    async fn csrf_rejects_cookie_side_effect_protocol_posts_without_a_token() {
+        let app = router(test_state());
+        for uri in [
+            "/apis/brainid.tolim.cn/v1/authorize/jwt/app/slo",
+            "/apis/brainid.tolim.cn/v1/authorize/cas/app/logout",
+            "/apis/brainid.tolim.cn/v1/authorize/saml/app/slo/init",
+        ] {
+            let response = app
+                .clone()
+                .oneshot(
+                    Request::builder()
+                        .method(Method::POST)
+                        .uri(uri)
+                        .body(Body::empty())
+                        .unwrap(),
+                )
+                .await
+                .unwrap();
+            assert_eq!(response.status(), StatusCode::FORBIDDEN, "{uri}");
+        }
+    }
+
+    #[tokio::test]
+    async fn csrf_accepts_a_same_origin_form_token_on_protocol_posts() {
+        let app = router(test_state());
+        let token = "unit-token";
+        let body = format!("_csrf={}", csrf_policy::encode_form_token(token));
+        let response = app
+            .clone()
+            .oneshot(
+                Request::builder()
+                    .method(Method::POST)
+                    .uri("/apis/brainid.tolim.cn/v1/authorize/jwt/app/slo")
+                    .header("cookie", "__Host-Csrf-Cookie-9gw1t3s3=unit-token")
+                    .header("content-type", "application/x-www-form-urlencoded")
+                    .body(Body::from(body))
+                    .unwrap(),
+            )
+            .await
+            .unwrap();
+        assert_ne!(response.status(), StatusCode::FORBIDDEN);
+    }
+
+    async fn seed_authenticated_session(store: &oidc_client::MemoryOidcClientStore) {
+        use crate::oidc_client::OidcClientStore;
+
+        let now = chrono::Utc::now();
+        let attributes = std::collections::BTreeMap::from([(
+            "BRAINID_SECURITY_CONTEXT".to_string(),
+            serde_json::json!({
+                "authentication": {
+                    "principal": {
+                        "id": "user-id",
+                        "username": "alice",
+                        "needChangePassword": false
+                    },
+                    "details": {"authenticationTime": "2026-12-24 12:00:00"}
+                }
+            }),
+        )]);
+        store
+            .save_session(
+                "authenticated-session",
+                &oidc_client::SessionToSave {
+                    creation_time: now,
+                    last_accessed_time: now,
+                    max_inactive_interval_seconds: 1800,
+                    attributes: &attributes,
+                    principal_username: Some("alice"),
+                },
+            )
+            .await
+            .unwrap();
+    }
+
+    fn protocol_sso_csrf_stub_app(state: AppState) -> Router {
+        Router::new()
+            .route(
+                "/apis/brainid.tolim.cn/v1/authorize/form/app-code/sso",
+                post(|| async { "handler" }),
+            )
+            .layer(middleware::from_fn_with_state(
+                state.clone(),
+                csrf_middleware,
+            ))
+            .layer(middleware::from_fn(web::context_middleware))
+    }
+
+    #[tokio::test]
+    async fn protocol_sso_csrf_middleware_confirms_with_one_cookie_and_resumes() {
+        let store = Arc::new(oidc_client::MemoryOidcClientStore::new());
+        seed_authenticated_session(&store).await;
+        let state = test_state_with_store(store.clone());
+        let app = protocol_sso_csrf_stub_app(state);
+        let path = "/apis/brainid.tolim.cn/v1/authorize/form/app-code/sso";
+        let request = || {
+            Request::builder()
+                .method(Method::POST)
+                .uri(format!("{path}?RelayState=r1"))
+                .header(
+                    "cookie",
+                    format!("{}={}", web::SESSION_COOKIE_NAME, "authenticated-session"),
+                )
+                .header("accept", "text/html")
+                .header("content-type", "application/x-www-form-urlencoded")
+                .body(Body::from("username=alice"))
+                .unwrap()
+        };
+        let response = app.clone().oneshot(request()).await.unwrap();
+        assert_eq!(response.status(), StatusCode::OK);
+        let cookies: Vec<String> = response
+            .headers()
+            .get_all(axum::http::header::SET_COOKIE)
+            .iter()
+            .filter_map(|value| value.to_str().ok())
+            .map(str::to_string)
+            .collect();
+        let csrf_cookies: Vec<&String> = cookies
+            .iter()
+            .filter(|value| value.starts_with(&format!("{}=", web::CSRF_COOKIE_NAME)))
+            .collect();
+        assert_eq!(csrf_cookies.len(), 1);
+        let token = csrf_cookies[0]
+            .split(';')
+            .next()
+            .unwrap()
+            .split_once('=')
+            .unwrap()
+            .1
+            .to_string();
+        let body = axum::body::to_bytes(response.into_body(), usize::MAX)
+            .await
+            .unwrap();
+        let html = String::from_utf8(body.to_vec()).unwrap();
+        let marker = "name=\"_csrf\" value=\"";
+        let start = html.find(marker).expect("csrf input") + marker.len();
+        let end = html[start..].find('"').expect("csrf value end") + start;
+        let encoded = html[start..end].to_string();
+        let bytes =
+            base64::Engine::decode(&base64::engine::general_purpose::URL_SAFE_NO_PAD, &encoded)
+                .unwrap();
+        let (random, masked) = bytes.split_at(token.len());
+        let decoded: Vec<u8> = random
+            .iter()
+            .zip(masked)
+            .map(|(left, right)| left ^ right)
+            .collect();
+        assert_eq!(decoded, token.as_bytes());
+
+        let cookie = format!(
+            "{}={}; {}={}",
+            web::SESSION_COOKIE_NAME,
+            "authenticated-session",
+            web::CSRF_COOKIE_NAME,
+            token
+        );
+        let body = format!("RelayState=r1&username=alice&_csrf={encoded}");
+        let response = app
+            .oneshot(
+                Request::builder()
+                    .method(Method::POST)
+                    .uri(path)
+                    .header("cookie", cookie)
+                    .header("accept", "text/html")
+                    .header("content-type", "application/x-www-form-urlencoded")
+                    .body(Body::from(body))
+                    .unwrap(),
+            )
+            .await
+            .unwrap();
+        assert_eq!(response.status(), StatusCode::OK);
+        let body = axum::body::to_bytes(response.into_body(), usize::MAX)
+            .await
+            .unwrap();
+        assert_eq!(&body[..], b"handler");
     }
 }

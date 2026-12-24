@@ -128,7 +128,7 @@ pub fn uc_login_url(uc_public_base_url: &str) -> String {
     format!("{}/login", uc_public_base_url.trim_end_matches('/'))
 }
 
-fn escape_html(value: &str) -> String {
+pub(crate) fn escape_html(value: &str) -> String {
     let mut escaped = String::with_capacity(value.len());
     for character in value.chars() {
         match character {
@@ -175,7 +175,7 @@ fn encode_query_value(value: &str) -> String {
     encoded
 }
 
-fn post_resume_html(saved: &SavedRedirect, action: &str) -> String {
+fn post_resume_html(saved: &SavedRedirect, action: &str, csrf_token: &str) -> String {
     let mut html = String::from(
         "<!DOCTYPE html><html><head><meta charset=\"UTF-8\"><title>Continue</title></head><body>",
     );
@@ -189,13 +189,18 @@ fn post_resume_html(saved: &SavedRedirect, action: &str) -> String {
         html.push_str(&escape_html(&parameter.value));
         html.push_str("\"/>");
     }
+    html.push_str("<input type=\"hidden\" name=\"_csrf\" value=\"");
+    html.push_str(&escape_html(&crate::csrf_policy::encode_form_token(
+        csrf_token,
+    )));
+    html.push_str("\"/>");
     html.push_str(
         "</form><script>document.getElementById('resumeForm').submit();</script></body></html>",
     );
     html
 }
 
-pub fn resume_after_login(saved: Option<&SavedRedirect>) -> LoginResume {
+pub fn resume_after_login(saved: Option<&SavedRedirect>, csrf_token: &str) -> LoginResume {
     let Some(saved) = saved else {
         return LoginResume::Redirect("/".to_string());
     };
@@ -206,7 +211,7 @@ pub fn resume_after_login(saved: Option<&SavedRedirect>) -> LoginResume {
         return LoginResume::Redirect("/".to_string());
     }
     if saved.method.eq_ignore_ascii_case("POST") {
-        return LoginResume::Html(post_resume_html(saved, action));
+        return LoginResume::Html(post_resume_html(saved, action, csrf_token));
     }
     if !saved.method.eq_ignore_ascii_case("GET") {
         return LoginResume::Redirect("/".to_string());
@@ -356,7 +361,7 @@ mod tests {
             "/apis/brainid.tolim.cn/v1/authorize/cas/app-code/login",
             Some("service=https://app.example.com/cas"),
         );
-        let outcome = resume_after_login(Some(&saved));
+        let outcome = resume_after_login(Some(&saved), "csrf-token");
         let LoginResume::Redirect(location) = outcome else {
             panic!("expected redirect");
         };
@@ -373,7 +378,7 @@ mod tests {
             "/apis/brainid.tolim.cn/v1/authorize/saml/app-code/sso",
             Some(raw_query),
         );
-        let LoginResume::Redirect(location) = resume_after_login(Some(&saved)) else {
+        let LoginResume::Redirect(location) = resume_after_login(Some(&saved), "csrf-token") else {
             panic!("expected redirect");
         };
         assert!(location.ends_with(&format!("?{raw_query}")));
@@ -381,6 +386,8 @@ mod tests {
 
     #[test]
     fn replays_saved_post_request_as_auto_submit_form() {
+        use base64::Engine;
+
         let saved = SavedRedirect {
             action: Some("/apis/brainid.tolim.cn/v1/authorize/saml/app-code/sso".to_string()),
             raw_query: None,
@@ -390,7 +397,7 @@ mod tests {
                 Parameter::new("RelayState", "relay-1"),
             ],
         };
-        let LoginResume::Html(html) = resume_after_login(Some(&saved)) else {
+        let LoginResume::Html(html) = resume_after_login(Some(&saved), "csrf-token") else {
             panic!("expected html");
         };
         assert!(html.contains("method=\"post\""));
@@ -398,28 +405,44 @@ mod tests {
         assert!(html.contains("name=\"SAMLRequest\""));
         assert!(html.contains("value=\"abc+def\""));
         assert!(html.contains("name=\"RelayState\""));
+        assert!(html.contains("name=\"_csrf\""));
+        let marker = "name=\"_csrf\" value=\"";
+        let start = html.find(marker).unwrap() + marker.len();
+        let token_start = &html[start..];
+        let token_end = token_start.find('"').unwrap();
+        let encoded = &token_start[..token_end];
+        let bytes = base64::engine::general_purpose::URL_SAFE_NO_PAD
+            .decode(encoded)
+            .unwrap();
+        let (random, masked) = bytes.split_at("csrf-token".len());
+        let decoded: Vec<u8> = random
+            .iter()
+            .zip(masked)
+            .map(|(left, right)| left ^ right)
+            .collect();
+        assert_eq!(decoded, b"csrf-token");
         assert!(html.contains("document.getElementById('resumeForm').submit()"));
     }
 
     #[test]
     fn unsafe_saved_redirects_fall_back_to_root() {
         assert_eq!(
-            resume_after_login(None),
+            resume_after_login(None, "csrf-token"),
             LoginResume::Redirect("/".to_string())
         );
         let saved = saved_redirect("GET", "https://evil.example.com", None);
         assert_eq!(
-            resume_after_login(Some(&saved)),
+            resume_after_login(Some(&saved), "csrf-token"),
             LoginResume::Redirect("/".to_string())
         );
         let saved = saved_redirect("GET", "//evil.example.com", None);
         assert_eq!(
-            resume_after_login(Some(&saved)),
+            resume_after_login(Some(&saved), "csrf-token"),
             LoginResume::Redirect("/".to_string())
         );
         let saved = saved_redirect("DELETE", "/api/thing", None);
         assert_eq!(
-            resume_after_login(Some(&saved)),
+            resume_after_login(Some(&saved), "csrf-token"),
             LoginResume::Redirect("/".to_string())
         );
     }

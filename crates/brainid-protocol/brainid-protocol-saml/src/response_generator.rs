@@ -10,7 +10,7 @@ use brainid_support::crypto;
 use crate::constant::{
     AES256_CBC_URI, ATTRIBUTE_NAME_FORMAT_BASIC, BEARER_CONFIRMATION, DSIG_NS,
     ENCRYPTED_ELEMENT_TYPE, NO_AUTHN_CONTEXT, RSA_OAEP_URI, SAML_ASSERTION_NS, SAML_PROTOCOL_NS,
-    STATUS_SUCCESS, XENC_NS,
+    STATUS_NO_PASSIVE, STATUS_SUCCESS, XENC_NS,
 };
 use crate::credentials::{decode_private_key, load_certificate_der};
 use crate::error::SamlAuthenticationException;
@@ -43,15 +43,8 @@ impl SamlResponseGenerator {
         Self
     }
 
-    pub fn generate(
-        &self,
-        config: &SamlProtocolConfig,
-        user: &SamlUser,
-        authn_request: &SamlAuthnRequest,
-        session_id: &str,
-        urls: &SamlEndpointUrls,
-    ) -> Result<SamlResponse, SamlAuthenticationException> {
-        let options = SamlResponseOptions {
+    fn options_from_config(config: &SamlProtocolConfig) -> SamlResponseOptions {
+        SamlResponseOptions {
             acs_url: config.acs_url.clone().unwrap_or_default(),
             sp_entity_id: config.sp_entity_id.clone().unwrap_or_default(),
             name_id_format: config
@@ -66,7 +59,18 @@ impl SamlResponseGenerator {
             signing_certificate: config.signing_certificate.clone(),
             signing_private_key: config.signing_private_key.clone(),
             sp_encryption_certificate: config.sp_encryption_certificate.clone(),
-        };
+        }
+    }
+
+    pub fn generate(
+        &self,
+        config: &SamlProtocolConfig,
+        user: &SamlUser,
+        authn_request: &SamlAuthnRequest,
+        session_id: &str,
+        urls: &SamlEndpointUrls,
+    ) -> Result<SamlResponse, SamlAuthenticationException> {
+        let options = Self::options_from_config(config);
         self.generate_with_options(
             &options,
             user,
@@ -75,6 +79,73 @@ impl SamlResponseGenerator {
             &urls.entity_id(&config.app_code),
             Utc::now(),
         )
+    }
+
+    pub fn generate_no_passive(
+        &self,
+        config: &SamlProtocolConfig,
+        authn_request: &SamlAuthnRequest,
+        urls: &SamlEndpointUrls,
+    ) -> Result<SamlResponse, SamlAuthenticationException> {
+        let options = Self::options_from_config(config);
+        self.generate_no_passive_with_options(
+            &options,
+            authn_request,
+            &urls.entity_id(&config.app_code),
+            Utc::now(),
+        )
+    }
+
+    pub fn generate_no_passive_with_options(
+        &self,
+        options: &SamlResponseOptions,
+        authn_request: &SamlAuthnRequest,
+        idp_entity_id: &str,
+        now: DateTime<Utc>,
+    ) -> Result<SamlResponse, SamlAuthenticationException> {
+        if options.acs_url.trim().is_empty()
+            || options
+                .signing_certificate
+                .as_deref()
+                .is_none_or(|value| value.trim().is_empty())
+            || options
+                .signing_private_key
+                .as_deref()
+                .is_none_or(|value| value.trim().is_empty())
+        {
+            return Err(SamlAuthenticationException::invalid_config());
+        }
+        let signing_certificate = options
+            .signing_certificate
+            .as_deref()
+            .ok_or_else(SamlAuthenticationException::invalid_config)?;
+        let signing_private_key = options
+            .signing_private_key
+            .as_deref()
+            .ok_or_else(SamlAuthenticationException::invalid_config)?;
+        let certificate_der = load_certificate_der(signing_certificate)
+            .map_err(|_| SamlAuthenticationException::invalid_config())?;
+        let private_key = decode_private_key(signing_private_key)
+            .map_err(|_| SamlAuthenticationException::invalid_config())?;
+        let response_id = format!("_{}", Uuid::new_v4());
+        let response_xml = build_status_response(
+            idp_entity_id,
+            &options.acs_url,
+            authn_request
+                .id
+                .as_deref()
+                .filter(|value| !value.trim().is_empty()),
+            now,
+            &response_id,
+            STATUS_NO_PASSIVE,
+        );
+        let final_xml = sign_enveloped(&response_xml, &response_id, &certificate_der, &private_key)
+            .map_err(|_| SamlAuthenticationException::response_generation_failed())?;
+        Ok(SamlResponse {
+            saml_response_base64: STANDARD.encode(final_xml.as_bytes()),
+            acs_url: options.acs_url.clone(),
+            relay_state: authn_request.relay_state.clone(),
+        })
     }
 
     #[allow(clippy::too_many_arguments)]
@@ -258,6 +329,27 @@ fn build_response(
         issue_instant = format_instant(now),
         acs_url = escape_attribute_value(acs_url),
         issuer = escape_text_value(idp_entity_id),
+    )
+}
+
+fn build_status_response(
+    idp_entity_id: &str,
+    acs_url: &str,
+    request_id: Option<&str>,
+    now: DateTime<Utc>,
+    response_id: &str,
+    status_code: &str,
+) -> String {
+    let in_response_to = request_id
+        .map(|value| format!(" InResponseTo=\"{}\"", escape_attribute_value(value)))
+        .unwrap_or_default();
+    format!(
+        "<?xml version=\"1.0\" encoding=\"UTF-8\"?><saml2p:Response xmlns:saml2p=\"{SAML_PROTOCOL_NS}\" xmlns:saml2=\"{SAML_ASSERTION_NS}\" ID=\"{response_id}\" Version=\"2.0\" IssueInstant=\"{issue_instant}\" Destination=\"{acs_url}\"{in_response_to}><saml2:Issuer>{issuer}</saml2:Issuer><saml2p:Status><saml2p:StatusCode Value=\"{status_code}\"></saml2p:StatusCode></saml2p:Status></saml2p:Response>",
+        response_id = escape_attribute_value(response_id),
+        issue_instant = format_instant(now),
+        acs_url = escape_attribute_value(acs_url),
+        issuer = escape_text_value(idp_entity_id),
+        status_code = escape_attribute_value(status_code),
     )
 }
 

@@ -64,7 +64,8 @@ behavioral reference.
   `creationTime`/`lastAccessedTime`/`maxInactiveInterval`/`sessionAttr:BRAINID_SECURITY_CONTEXT`
   (`UsernamePasswordAuthenticationToken`, `UserDetails`, OIDC `WebAuthenticationDetails`) and
   `sessionAttr:brainid_oidc_id_token`, adds the principal-name session index, resumes
-  `BRAINID_SECURITY_SAVED_REDIRECT` (GET redirect or POST auto-submit form, default `/`), records
+  `BRAINID_SECURITY_SAVED_REDIRECT` (GET redirect or POST auto-submit form carrying a fresh
+  `_csrf` token matching the rotated CSRF cookie, default `/`), records
   the OIDC session in `brainid:oidc:client-session:uc:entry:{session}` plus `sid:`/`subject:`
   indexes (7 day TTL), and updates `brainid_user.auth_total`/`last_auth_ip`/`last_auth_time`.
   Session-cookie writes merge the `uc` slot into the shared `v1` envelope and keep other
@@ -83,7 +84,11 @@ behavioral reference.
   signed `logout+jwt` against auth JWKS (`iss`, `aud`, `iat`, `exp`, `jti`, `events` with
   `http://schemas.openid.net/event/backchannel-logout`, no `nonce`, `sid`/`sub`), finds matching
   registry entries by `sid` then `subject`, checks issuer/audience/sid/subject and deletes the
-  corresponding UC sessions and registry entries. Invalid tokens return 400.
+  corresponding UC sessions and registry entries. Invalid tokens return 400. An unknown key or
+  bad signature triggers at most one JWKS refresh per 30-second cooldown in a separate
+  back-channel cache guarded by `try_lock`; it never blocks on or overwrites the login JWKS
+  cache, and concurrent requests skip the fetch instead of queuing. A remote JWKS failure is
+  returned as an internal error without revoking any session.
 - OAuth filter-chain responses (`/oauth2/**`, `/login/oauth2/**`, `/logout/connect/back-channel/**`)
   use the legacy OAuth chain header profile: no CSP/referrer/permissions policy or Vary, and
   `X-XSS-Protection: 0`.
@@ -118,10 +123,12 @@ subject plus invalid token, ID-token and logout-token claim/signature validation
   tests — the recorded `uc-public-07-authorization-redirect` case only compares the Location
   shape.
 - JWKS caching mirrors legacy Security 7.2.1 `NimbusJwtDecoder.JwkSetUriJwtDecoderBuilder.jwkSource()`:
-  a five-minute TTL per JWKS URI, single-flight fetch under a mutex, a refetch after the TTL
-  expires, no forced refresh for an unknown key/signature inside the TTL, and no Nimbus rate
-  limiting/refresh-ahead because legacy explicitly calls `.refreshAheadCache(false)` and
-  `.rateLimited(false)`. Unit tests cover the TTL refetch and the no-refetch-on-unknown-key case.
+  a five-minute TTL per JWKS URI for login callbacks, a refetch after the TTL expires, no forced
+  refresh for an unknown key/signature inside the TTL, and no Nimbus rate limiting/refresh-ahead
+  because legacy explicitly calls `.refreshAheadCache(false)` and `.rateLimited(false)`. The
+  back-channel logout path is the deliberate exception: its cooldown-limited refresh uses its
+  own cache so attacker-supplied unknown keys cannot pollute or block login verification. Unit
+  tests cover TTL refetch, no-refetch-on-unknown-key, cooldown limiting and cache isolation.
 - GeoLocation uses the bundled ip2region database; `WebAuthenticationDetails` now includes a
   legacy-shaped `userAgent` object and provider. The user-agent object reuses the shared
   `brainid_audit::user_agent::parse` port of browscap-legacy 1.5.1 (bundled browscap-6001008

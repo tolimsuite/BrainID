@@ -149,6 +149,7 @@ struct FakeState {
     requests: Vec<TokenRequestRecord>,
     jwks_requests: usize,
     jwks_status: Option<u16>,
+    jwks_override: Option<Value>,
     signing_kid: Option<String>,
 }
 
@@ -194,6 +195,7 @@ impl FakeOidcServer {
                 requests: Vec::new(),
                 jwks_requests: 0,
                 jwks_status: None,
+                jwks_override: None,
                 signing_kid: None,
             }),
         });
@@ -237,6 +239,10 @@ impl FakeOidcServer {
 
     fn set_jwks_status(&self, status: u16) {
         self.shared.state.lock().unwrap().jwks_status = Some(status);
+    }
+
+    fn set_jwks_override(&self, jwks: Value) {
+        self.shared.state.lock().unwrap().jwks_override = Some(jwks);
     }
 
     fn set_signing_kid(&self, kid: &str) {
@@ -342,6 +348,9 @@ async fn fake_jwks(AxumState(server): AxumState<Arc<FakeOidc>>) -> Response {
     if let Some(status) = state.jwks_status {
         return (StatusCode::from_u16(status).unwrap(), "unavailable").into_response();
     }
+    if let Some(jwks) = state.jwks_override.clone() {
+        return axum::Json(jwks).into_response();
+    }
     axum::Json(json!({
         "keys": [{
             "kty": "RSA",
@@ -367,6 +376,9 @@ fn build_app(
     let redis = client
         .get_connection_manager_lazy(redis::aio::ConnectionManagerConfig::new())
         .expect("lazy redis");
+    let protocol_session_limiter = Arc::new(crate::protocol_support::AnonymousSessionLimiter::new(
+        redis.clone(),
+    ));
     let state = AppState {
         audit: brainid_audit::runtime::AuditRuntime::from_env(pool.clone()),
         pool,
@@ -376,6 +388,7 @@ fn build_app(
         )),
         oidc_client: OidcClientState::new(settings, store, users),
         rabbitmq: None,
+        protocol_session_limiter,
     };
     crate::router(state)
 }
@@ -821,6 +834,79 @@ async fn callback_resumes_saved_get_redirect_and_removes_it_from_new_session() {
 }
 
 #[tokio::test]
+async fn callback_resumes_saved_post_redirect_with_matching_csrf_token() {
+    let server = FakeOidcServer::start().await;
+    let store = Arc::new(MemoryOidcClientStore::new());
+    let users = FakeUsers::with_user(active_user());
+    let settings = OidcClientSettings::new(&server.base_url, "https://uc.example.com", "secret");
+    let app = build_app(settings, store.clone(), users);
+    let start = begin_authorization(&app, &server, "test-code").await;
+    let session = store.saved_session(&start.session_id).unwrap();
+    let mut attributes = session.attributes.clone();
+    attributes.insert(
+        BRAINID_SECURITY_SAVED_REDIRECT.to_string(),
+        serde_json::to_value(SavedRedirect {
+            action: Some("/apis/brainid.tolim.cn/v1/authorize/saml/app-comment/sso".to_string()),
+            raw_query: None,
+            method: "POST".to_string(),
+            parameters: vec![
+                brainid_support::security::savedredirect::Parameter::new("SAMLRequest", "abc+def"),
+                brainid_support::security::savedredirect::Parameter::new("RelayState", "relay-1"),
+            ],
+        })
+        .unwrap(),
+    );
+    store
+        .save_session(
+            &start.session_id,
+            &SessionToSave {
+                creation_time: session.creation_time,
+                last_accessed_time: Utc::now(),
+                max_inactive_interval_seconds: session.max_inactive_interval_seconds,
+                attributes: &attributes,
+                principal_username: None,
+            },
+        )
+        .await
+        .unwrap();
+    let response = send(
+        &app,
+        callback_request(
+            &start.cookie,
+            "test-code",
+            start.params.get("state").unwrap(),
+        ),
+    )
+    .await;
+    assert_eq!(response.status(), StatusCode::OK);
+    let csrf_cookie = response
+        .headers()
+        .get_all(header::SET_COOKIE)
+        .iter()
+        .filter_map(|value| value.to_str().ok())
+        .filter_map(|value| value.strip_prefix(&format!("{}=", web::CSRF_COOKIE_NAME)))
+        .filter(|value| !value.starts_with(";"))
+        .find_map(|value| value.split(';').next())
+        .expect("rotated csrf cookie")
+        .to_string();
+    assert!(!csrf_cookie.is_empty());
+    let html = String::from_utf8(body_bytes(response).await).unwrap();
+    assert!(html.contains("method=\"post\""));
+    assert!(html.contains("name=\"SAMLRequest\""));
+    let marker = "name=\"_csrf\" value=\"";
+    let start = html.find(marker).expect("csrf field") + marker.len();
+    let token = &html[start..start + html[start..].find('"').unwrap()];
+    let bytes = URL_SAFE_NO_PAD.decode(token).expect("csrf token encoding");
+    let (random, masked) = bytes.split_at(csrf_cookie.len());
+    let decoded: Vec<u8> = random
+        .iter()
+        .zip(masked)
+        .map(|(left, right)| left ^ right)
+        .collect();
+    assert_eq!(decoded, csrf_cookie.as_bytes());
+}
+
+#[tokio::test]
 async fn callback_rejects_invalid_or_missing_state_before_exchanging_code() {
     let server = FakeOidcServer::start().await;
     let store = Arc::new(MemoryOidcClientStore::new());
@@ -1245,9 +1331,70 @@ async fn jwks_refresh_reloads_the_key_set_after_a_cache_hit() {
     let cached = http.fetch_jwks(&settings).await.unwrap();
     assert_eq!(server.jwks_requests(), 1);
     assert_eq!(first.keys[0].kid, cached.keys[0].kid);
-    let refreshed = http.refresh_jwks(&settings).await.unwrap();
+    let refreshed = http.refresh_jwks(&settings).await.unwrap().unwrap();
     assert_eq!(server.jwks_requests(), 2);
     assert_eq!(refreshed.keys[0].kid.as_deref(), Some("test-key"));
+}
+
+fn tampered_logout_token(issuer: &str, sid: Option<&str>, subject: Option<&str>) -> String {
+    let token = logout_token(issuer, sid, subject);
+    let (signing_input, signature) = token.rsplit_once('.').expect("jwt signature");
+    let replacement = if signature.ends_with('A') { 'B' } else { 'A' };
+    format!(
+        "{signing_input}.{}{}",
+        &signature[..signature.len() - 1],
+        replacement
+    )
+}
+
+#[tokio::test]
+async fn backchannel_refresh_is_cooldown_limited_and_does_not_pollute_login_jwks() {
+    let server = FakeOidcServer::start().await;
+    let store = Arc::new(MemoryOidcClientStore::new());
+    let users = FakeUsers::with_user(active_user());
+    let settings = OidcClientSettings::new(&server.base_url, "https://uc.example.com", "secret");
+    let app = build_app(settings, store.clone(), users);
+    let login = complete_login(&app, &server).await;
+    assert_eq!(login.response.status(), StatusCode::FOUND);
+    assert_eq!(server.jwks_requests(), 1);
+    let (_, other_public) = crypto::generate_rsa_key_pair(1024).expect("other test rsa key");
+    server.set_jwks_override(json!({
+        "keys": [{
+            "kty": "RSA",
+            "kid": "other-key",
+            "alg": "RS256",
+            "n": URL_SAFE_NO_PAD.encode(crypto::rsa_public_key_modulus_bytes(&other_public)),
+            "e": URL_SAFE_NO_PAD.encode(crypto::rsa_public_key_exponent_bytes(&other_public)),
+        }]
+    }));
+    let invalid = tampered_logout_token(&server.base_url, Some("sid-1"), Some("user-1"));
+    let first = send(
+        &app,
+        post_request(
+            "/logout/connect/back-channel/uc",
+            &[("logout_token", &invalid)],
+            None,
+        ),
+    )
+    .await;
+    assert_eq!(first.status(), StatusCode::BAD_REQUEST);
+    assert_eq!(server.jwks_requests(), 2);
+    assert!(store.saved_session(&login.session_id).is_some());
+    let second = send(
+        &app,
+        post_request(
+            "/logout/connect/back-channel/uc",
+            &[("logout_token", &invalid)],
+            None,
+        ),
+    )
+    .await;
+    assert_eq!(second.status(), StatusCode::BAD_REQUEST);
+    assert_eq!(server.jwks_requests(), 2);
+    assert!(store.saved_session(&login.session_id).is_some());
+    let next_login = complete_login(&app, &server).await;
+    assert_eq!(next_login.response.status(), StatusCode::FOUND);
+    assert_eq!(server.jwks_requests(), 2);
 }
 
 #[tokio::test]
