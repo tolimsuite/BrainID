@@ -20,12 +20,33 @@
 - Log in to `ccr.ccs.tencentyun.com` with the supplied credentials through `--password-stdin`;
   never write credentials, tokens, or webhook URLs into the repository, workflow files, logs, or
   commit messages.
-- Build from the release commit on `main`, pass `BRAINID_VERSION=<version>`, and publish a
-  multi-architecture manifest for `linux/amd64` and `linux/arm64` with both tags
+- Build from the release commit on `main` and publish both platforms in one command. Pass
+  `BRAINID_VERSION=<version>`, use `--platform linux/amd64,linux/arm64`, and tag only
   `ccr.ccs.tencentyun.com/tolim/brainid:<version>` and
-  `ccr.ccs.tencentyun.com/tolim/brainid:latest`.
-- Verify the pushed manifest lists both platforms and that the version and `latest` tags resolve
-  to the same manifest before reporting success.
+  `ccr.ccs.tencentyun.com/tolim/brainid:latest`:
+
+  ```bash
+  docker buildx build --platform linux/amd64,linux/arm64 \
+    --build-arg BRAINID_VERSION=<version> \
+    -t ccr.ccs.tencentyun.com/tolim/brainid:<version> \
+    -t ccr.ccs.tencentyun.com/tolim/brainid:latest \
+    --push .
+  ```
+
+- Never create or push architecture-suffixed tags such as `<version>-amd64` or
+  `<version>-arm64`. These are not release artifacts: platform manifests must only be children of
+  the OCI image index, referenced by digest. If a two-step publication is unavoidable, push the
+  platform builds by digest (`push-by-digest=true`) and assemble only the `<version>` and
+  `latest` tags with `docker buildx imagetools create`; leave no intermediate tags in the
+  registry.
+- Before reporting success, verify that both tags resolve to the same OCI image index with
+  exactly the `linux/amd64` and `linux/arm64` child manifests. Also confirm that neither
+  architecture suffix exists for the release (a missing-tag error is expected), and never use a
+  single-platform manifest as the release or `latest` tag.
+- Exception for history: `0.1.9-ga-amd64` and `0.1.9-ga-arm64` are legacy aliases from a
+  previous two-step publish. They point to manifests already referenced by the `0.1.9-ga` index
+  and are not the expected layout. Do not copy that pattern; when cleaning them up, remove only
+  their tags, never a manifest digest still referenced by the index.
 - Keep temporary local build-only changes out of the release commit. The committed Dockerfile must
   support cross-compiling both directions so the release can be built locally from this arm64
   workstation.
