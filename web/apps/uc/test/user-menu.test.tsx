@@ -1,7 +1,6 @@
 import { I18nProvider } from '@brainid/site-i18n/react';
 import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { message } from 'antd';
-import type { ReactNode } from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 const mocks = vi.hoisted(() => ({
@@ -11,29 +10,6 @@ const mocks = vi.hoisted(() => ({
 
 vi.mock('@brainid/site-authentication/react', () => ({
   useAuth: mocks.useAuth
-}));
-
-vi.mock('@brainid/site-ui', async (importOriginal) => {
-  const actual = await importOriginal<typeof import('@brainid/site-ui')>();
-  return {
-    ...actual,
-    AvatarDropdown: ({
-      onLogout,
-      children
-    }: {
-      onLogout?: () => void | Promise<void>;
-      children?: ReactNode;
-    }) => (
-      <div>
-        {children}
-        <button data-testid="logout" type="button" onClick={() => void onLogout?.()} />
-      </div>
-    )
-  };
-});
-
-vi.mock('@@/core/history', () => ({
-  history: { push: vi.fn() }
 }));
 
 import { UserMenu } from '../src/components/user-menu';
@@ -71,10 +47,24 @@ function renderMenu() {
 }
 
 describe('UserMenu', () => {
-  it('navigates to the returned SSO logout url', async () => {
+  async function openLogoutMenu(): Promise<void> {
+    fireEvent.click(screen.getByRole('button', { name: 'Alice' }));
+    await screen.findByText('退出登录');
+  }
+
+  it('offers only logout while already in the account center', async () => {
     renderMenu();
 
-    fireEvent.click(screen.getByTestId('logout'));
+    await openLogoutMenu();
+
+    expect(screen.queryByText('我的账户')).toBeNull();
+  });
+
+  it('navigates to the returned SSO logout url', async () => {
+    renderMenu();
+    await openLogoutMenu();
+
+    fireEvent.click(screen.getByText('退出登录'));
 
     await waitFor(() => {
       expect(mocks.replace).toHaveBeenCalledWith('https://auth.example/logout');
@@ -89,8 +79,9 @@ describe('UserMenu', () => {
     });
     const error = vi.spyOn(message, 'error').mockImplementation(() => undefined as never);
     renderMenu();
+    await openLogoutMenu();
 
-    fireEvent.click(screen.getByTestId('logout'));
+    fireEvent.click(screen.getByText('退出登录'));
 
     await waitFor(() => {
       expect(error).toHaveBeenCalledWith('退出失败，请重试。');
@@ -110,15 +101,17 @@ describe('UserMenu', () => {
     });
     const error = vi.spyOn(message, 'error').mockImplementation(() => undefined as never);
     renderMenu();
+    await openLogoutMenu();
 
-    fireEvent.click(screen.getByTestId('logout'));
+    fireEvent.click(screen.getByText('退出登录'));
 
     await waitFor(() => {
       expect(error).toHaveBeenCalledWith('退出失败，请重试。');
     });
     expect(mocks.replace).not.toHaveBeenCalled();
 
-    fireEvent.click(screen.getByTestId('logout'));
+    await openLogoutMenu();
+    fireEvent.click(screen.getByText('退出登录'));
 
     await waitFor(() => {
       expect(mocks.replace).toHaveBeenCalledWith('https://auth.example/logout');

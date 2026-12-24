@@ -1,13 +1,14 @@
+import { LinkOutlined, SafetyOutlined, UserOutlined } from '@ant-design/icons';
 import { useTranslation } from '@brainid/site-i18n/react';
 import { useAuth } from '@brainid/site-authentication/react';
-import { PageContainer } from '@brainid/site-ui';
-import { GridContent } from '@ant-design/pro-components';
+import { PageTransition, ThemeToggle } from '@brainid/site-ui';
 import { Menu, Skeleton } from 'antd';
 import type { MenuProps } from 'antd';
 import { useEffect, useRef, useState } from 'react';
 import type { ReactElement } from 'react';
 
 import { Brand } from '../../components/brand';
+import { LocaleSwitch } from '../../components/locale-switch';
 import { UserMenu } from '../../components/user-menu';
 import { getPageQuery } from '../../utils';
 import { BaseView } from './components/base';
@@ -15,8 +16,6 @@ import { BindingView } from './components/bind';
 import { SecurityView } from './components/security';
 import { AccountSettingsStateKey } from './model';
 import useStyles from './style';
-
-const prefixCls = 'account';
 
 function readStateKey(): AccountSettingsStateKey {
   const { type } = getPageQuery();
@@ -28,7 +27,7 @@ function readStateKey(): AccountSettingsStateKey {
 
 export const AccountPage = (): ReactElement => {
   const t = useTranslation();
-  const { wrapSSR, hashId } = useStyles(prefixCls);
+  const { styles } = useStyles();
   const { currentUser, loading, refresh } = useAuth();
   const [selectKey, setSelectKey] = useState<AccountSettingsStateKey>(readStateKey);
   const [mode, setMode] = useState<'inline' | 'horizontal'>('inline');
@@ -47,10 +46,7 @@ export const AccountPage = (): ReactElement => {
       }
       const { offsetWidth } = dom.current;
       let nextMode: 'inline' | 'horizontal' = 'inline';
-      if (offsetWidth < 641 && offsetWidth > 400) {
-        nextMode = 'horizontal';
-      }
-      if (window.innerWidth < 768 && offsetWidth > 400) {
+      if ((offsetWidth < 641 && offsetWidth > 400) || window.innerWidth < 1024) {
         nextMode = 'horizontal';
       }
       setMode(nextMode);
@@ -63,10 +59,22 @@ export const AccountPage = (): ReactElement => {
   }, []);
 
   const menu: MenuProps['items'] = [
-    AccountSettingsStateKey.base,
-    AccountSettingsStateKey.security,
-    AccountSettingsStateKey.bind
-  ].map((key) => ({ key, label: t(`page.account.menu.${key}`) }));
+    {
+      key: AccountSettingsStateKey.base,
+      icon: <UserOutlined aria-hidden="true" />,
+      label: t(`page.account.menu.${AccountSettingsStateKey.base}`)
+    },
+    {
+      key: AccountSettingsStateKey.security,
+      icon: <SafetyOutlined aria-hidden="true" />,
+      label: t(`page.account.menu.${AccountSettingsStateKey.security}`)
+    },
+    {
+      key: AccountSettingsStateKey.bind,
+      icon: <LinkOutlined aria-hidden="true" />,
+      label: t(`page.account.menu.${AccountSettingsStateKey.bind}`)
+    }
+  ];
 
   const currentLabel = t(`page.account.menu.${selectKey}`);
 
@@ -86,40 +94,50 @@ export const AccountPage = (): ReactElement => {
     }
   };
 
-  return wrapSSR(
-    <div className={`${prefixCls} ${hashId}`}>
-      <div className={`${prefixCls}-header ${hashId}`}>
-        <Brand />
-        <UserMenu />
-      </div>
-      <PageContainer title={t('menu.account')}>
-        <GridContent>
-          <div
-            className={`${prefixCls}-main ${hashId}`}
-            ref={(ref) => {
-              dom.current = ref;
-            }}
-          >
-            <div className={`${prefixCls}-left ${hashId}`}>
-              <Menu
-                mode={mode}
-                selectedKeys={[selectKey]}
-                onClick={({ key }) => {
-                  setSelectKey(key as AccountSettingsStateKey);
-                  window.history.replaceState(null, '', `?type=${key}`);
-                }}
-                items={menu}
-              />
-            </div>
-            <div className={`${prefixCls}-right ${hashId}`}>
-              <div className={`${prefixCls}-body ${hashId}`}>
-                <div className={`${prefixCls}-right-title ${hashId}`}>{currentLabel}</div>
-                {renderChildren()}
-              </div>
-            </div>
+  return (
+    <div className={styles.page}>
+      <header className={styles.header}>
+        <div className={styles.headerInner}>
+          <Brand />
+          <div className={styles.headerActions}>
+            <ThemeToggle />
+            <LocaleSwitch inline compact />
+            <UserMenu />
           </div>
-        </GridContent>
-      </PageContainer>
+        </div>
+      </header>
+      <main className={styles.shell}>
+        <div className={styles.heading}>
+          <h1 className={styles.title}>{t('menu.account')}</h1>
+          <p className={styles.description}>{t('page.account.description')}</p>
+        </div>
+        <div className={styles.main} ref={dom}>
+          <aside className={styles.navPanel}>
+            <Menu
+              className={styles.navMenu}
+              style={{ borderInlineEnd: 0 }}
+              mode={mode}
+              disabledOverflow={mode === 'horizontal'}
+              selectedKeys={[selectKey]}
+              onClick={({ key }) => {
+                setSelectKey(key as AccountSettingsStateKey);
+                window.history.replaceState(null, '', `?type=${key}`);
+              }}
+              items={menu}
+            />
+          </aside>
+          <section className={styles.contentPanel} aria-labelledby="account-section-title">
+            <div className={styles.contentHeader}>
+              <h2 className={styles.sectionTitle} id="account-section-title">
+                {currentLabel}
+              </h2>
+            </div>
+            <PageTransition className={styles.contentBody} transitionKey={selectKey}>
+              {renderChildren()}
+            </PageTransition>
+          </section>
+        </div>
+      </main>
     </div>
   );
 };

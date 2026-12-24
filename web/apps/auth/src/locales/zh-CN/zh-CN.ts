@@ -81,5 +81,8 @@ export default {
   'pages.login.mfa.otp.uri': 'otpauth 链接',
   'pages.login.mfa.otp.setup_failed': '无法生成 OTP 口令绑定信息，请重试。',
   'pages.login.mfa.otp.loading': '正在生成绑定信息…',
-  'pages.login.mfa.reload': '重新加载'
+  'pages.login.mfa.reload': '重新加载',
+  'pages.login.hero.title': '一个身份，\n连接每一次访问',
+  'pages.login.welcome.title': '欢迎回来',
+  'pages.login.welcome.description': '登录后继续访问你的工作应用。'
 };

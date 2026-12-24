@@ -51,6 +51,18 @@ These rules apply to every frontend application and shared UI package in the rep
 - The root route owns the document shell and global chrome and must define not-found and error
   fallbacks.
 
+## Theme
+
+- Every app wraps its root in `SiteThemeProvider` from `@brainid/site-ui`; pass the Ant Design
+  locale and keep app-level providers inside it. The provider sets `<html data-theme>` and exposes
+  light, dark and system modes through `useThemeStore`.
+- Consume the semantic custom properties in `web/packages/site-ui/src/theme/tokens.css` or the Ant
+  Design theme tokens. Do not add literal colours for theme-sensitive surfaces. Use
+  `SITE_CHART_PALETTE` and `SITE_CHART_RAMP` for chart colours instead of local palettes.
+- Use `ThemeToggle` for the mode control and include it somewhere reachable in each app shell.
+  Use the shared `AmbientGlow`, `PageTransition` and `Reveal` components for the QwenPaw-inspired
+  motion language rather than importing `motion` directly in app code.
+
 ## Motion
 
 - Use one animation engine across the frontend. Do not add a second animation library.

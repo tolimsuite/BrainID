@@ -1,4 +1,4 @@
-import { LockTwoTone, MobileOutlined } from '@ant-design/icons';
+import { LockOutlined, MobileOutlined } from '@ant-design/icons';
 import { useTranslation } from '@brainid/site-i18n/react';
 import { ProForm, ProFormCaptcha, ProFormText } from '@ant-design/pro-components';
 import type { SubmitterProps } from '@ant-design/pro-components';
@@ -78,7 +78,7 @@ export const CodeStep = ({ submitting, onSubmit }: CodeStepProps): ReactElement 
           captchaProps={{ size: 'large' }}
           fieldProps={{
             size: 'large',
-            prefix: <LockTwoTone className="icon" />,
+            prefix: <LockOutlined className="icon" />,
             autoComplete: 'off'
           }}
           placeholder={t('pages.login.captcha.placeholder')}

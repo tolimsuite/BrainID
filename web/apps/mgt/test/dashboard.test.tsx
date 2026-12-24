@@ -23,7 +23,7 @@ vi.mock('../src/modules/dashboard/requests', () => ({
   fetchAppVisitRank: mocks.fetchAppVisitRank
 }));
 
-vi.mock('@ant-design/charts', () => ({
+vi.mock('@ant-design/plots', () => ({
   Column: ({ data }: { data?: Array<{ name?: string }> }) => (
     <div data-testid="authn-quantity-chart">{data?.map((item) => item.name).join(',')}</div>
   ),

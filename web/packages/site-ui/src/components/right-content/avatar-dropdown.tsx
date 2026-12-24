@@ -67,6 +67,7 @@ export const AvatarDropdown = ({
 
   return (
     <HeaderDropdown
+      trigger={['click']}
       menu={{
         selectedKeys: [],
         onClick: onMenuClick,

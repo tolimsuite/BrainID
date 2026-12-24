@@ -231,15 +231,21 @@ These instructions apply to the entire repository.
   `elliptic` has no patched release, and react-router advisories above 6.30.x require v7,
   which the Umi webpack build cannot resolve; both are accepted upstream risks.
 - Approved web dependencies: `axios` and `qs` for the HTTP runtime; `react`, `react-dom`,
-  `antd` 6, `@ant-design/pro-components`, `@ant-design/icons`, `@ant-design/charts`,
+  `antd` 6, `@ant-design/pro-components`, `@ant-design/icons`, `@ant-design/plots`,
   `@ant-design/maps`, `echarts`, `ahooks`, `@ahooksjs/use-url-state`, `antd-style`,
-  `antd-img-crop`, `classnames`, `react-fast-marquee` (announcement banner), `dayjs` (the date
-  engine Ant Design pickers use; picker values are dayjs objects), and
-  `google-libphonenumber` (phone number parsing and validation) for frontend code; plus
-  `typescript`, `vitest`, `jsdom`, `@testing-library/react`, `@playwright/test` (E2E smoke),
-  and `rimraf` for tooling. Do not add another HTTP client, i18n library, UI or charting library
-  without recording the decision here. The API client is validated by the Rust
-  `openapi-client-check` tool; do not add an external OpenAPI generator.
+  `antd-img-crop`, `classnames`, `react-fast-marquee` (announcement banner), `motion` (shared
+  page transitions and reduced-motion-aware feedback), `lucide-react` (shared UI icons),
+  `zustand` (persisted UI preferences), `dayjs` (the date engine Ant Design pickers use;
+  picker values are dayjs objects), and `google-libphonenumber` (phone number parsing and
+  validation) for frontend code; plus `typescript`, `vitest`, `jsdom`,
+  `@testing-library/react`, `@testing-library/jest-dom`, `@testing-library/user-event`,
+  `@playwright/test` (E2E smoke), and `rimraf` for tooling. Do not add another HTTP client,
+  i18n library, router, UI, animation, state, icon or charting library without recording the
+  decision here. Umi remains the router and `@brainid/site-i18n` the only i18n layer, so do not
+  import react-router-dom or i18next. QwenPaw is the visual reference for semantic warm neutral
+  surfaces, one orange accent and restrained motion; the shared tokens and providers live in
+  `@brainid/site-ui/src/theme`. The API client is validated by the Rust `openapi-client-check`
+  tool; do not add an external OpenAPI generator.
 
 ## Container Deployment
 

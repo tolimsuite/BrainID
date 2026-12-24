@@ -22,22 +22,22 @@ export const DashboardPage = (): ReactElement => {
   const t = useTranslation();
 
   return (
-    <PageContainer title={t('menu.dashboard')}>
+    <PageContainer title={t('menu.dashboard')} content={t('pages.dashboard.subtitle')}>
       <GridContent>
         <Overview />
         <Row gutter={[24, 24]}>
-          <Col {...colProps} style={{ marginBottom: 24 }}>
+          <Col {...colProps}>
             <AuthnQuantity />
           </Col>
-          <Col {...colProps} style={{ marginBottom: 24 }}>
+          <Col {...colProps}>
             <AppVisitRank />
           </Col>
         </Row>
-        <Row gutter={[24, 24]}>
-          <Col {...colProps} style={{ marginBottom: 24 }}>
+        <Row gutter={[24, 24]} style={{ marginTop: 24 }}>
+          <Col {...colProps}>
             <HotAuthnProvider />
           </Col>
-          <Col {...colProps} style={{ marginBottom: 24 }}>
+          <Col {...colProps}>
             <AuthnZone />
           </Col>
         </Row>

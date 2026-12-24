@@ -10,6 +10,18 @@ body {
   -moz-osx-font-smoothing: grayscale;
 }
 
+.brainid-auth-utility {
+  gap: 2px;
+  padding: 2px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  border: 1px solid var(--brainid-border);
+  border-radius: var(--brainid-radius-pill);
+  background: var(--brainid-glass);
+  backdrop-filter: blur(16px);
+}
+
 *,
 *::before,
 *::after {

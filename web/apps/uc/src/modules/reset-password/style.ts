@@ -9,46 +9,62 @@ export default createStyles(({ token, css }) => ({
     justifyContent: 'center',
     minHeight: '100vh',
     overflow: 'auto',
-    padding: '12px 0',
-    backgroundColor: token.colorBgLayout,
-    backgroundImage: "url('/ui-assets/Screen.svg')",
-    backgroundRepeat: 'no-repeat',
-    backgroundPosition: 'center',
-    backgroundSize: 'cover',
-    backgroundAttachment: 'fixed'
+    padding: '24px 16px',
+    backgroundColor: token.colorBgLayout
+  }),
+  actions: css({
+    position: 'absolute',
+    top: 20,
+    right: 24,
+    zIndex: 20,
+    display: 'flex',
+    alignItems: 'center',
+    gap: 4
   }),
   brand: css({
     position: 'absolute',
     top: 24,
     left: 32,
-    zIndex: 1
+    zIndex: 1,
+    '@media (max-width: 480px)': {
+      top: 20,
+      left: 20
+    }
   }),
   card: css({
     display: 'flex',
     flexDirection: 'column',
-    padding: 32,
-    maxWidth: '100%',
+    width: 'min(100%, 424px)',
+    padding: 'clamp(24px, 4vw, 36px)',
+    border: '1px solid var(--brainid-border-subtle)',
+    borderRadius: 'var(--brainid-radius-xl)',
     backgroundColor: token.colorBgContainer,
-    borderRadius: token.borderRadiusLG,
-    boxShadow: token.boxShadowSecondary
+    boxShadow: 'var(--brainid-shadow-panel)',
+    '@media (max-width: 480px)': {
+      padding: 24,
+      borderRadius: 20
+    }
   }),
   main: css({
-    width: 360
+    width: '100%'
   }),
   title: css({
-    marginBottom: 8,
+    margin: '0 0 8px',
     color: token.colorTextHeading,
-    fontSize: token.fontSizeHeading4,
-    fontWeight: 600
+    fontSize: 26,
+    fontWeight: 600,
+    letterSpacing: '-0.02em',
+    lineHeight: 1.25
   }),
   description: css({
-    marginBottom: 24,
+    margin: '0 0 24px',
     color: token.colorTextSecondary,
-    fontSize: token.fontSize
+    fontSize: token.fontSize,
+    lineHeight: 1.6
   }),
   loading: css({
     display: 'flex',
     justifyContent: 'center',
-    padding: `${token.paddingXL}px 0`
+    padding: '48px 0'
   })
 }));

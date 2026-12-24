@@ -12,7 +12,7 @@ use crate::constants::{
 };
 use crate::error::error_codes::*;
 use crate::error::{OAuth2Error, OidcError};
-use crate::principal::{PrincipalAuthentication, SessionRegistry, hash_session_id};
+use crate::principal::PrincipalAuthentication;
 use crate::services::AuthorizationService;
 use crate::token::{OidcIdToken, TokenType};
 use crate::validation::has_text;
@@ -158,19 +158,16 @@ impl LogoutAuthentication {
 pub struct LogoutProvider {
     registered_client_repository: Arc<dyn RegisteredClientRepository>,
     authorization_service: Arc<dyn AuthorizationService>,
-    session_registry: Arc<dyn SessionRegistry>,
 }
 
 impl LogoutProvider {
     pub fn new(
         registered_client_repository: Arc<dyn RegisteredClientRepository>,
         authorization_service: Arc<dyn AuthorizationService>,
-        session_registry: Arc<dyn SessionRegistry>,
     ) -> Self {
         Self {
             registered_client_repository,
             authorization_service,
-            session_registry,
         }
     }
 
@@ -234,22 +231,8 @@ impl LogoutProvider {
             if !has_text(subject) || current_principal.name() != authorized_principal.name() {
                 return Err(logout_error(INVALID_TOKEN, "sub").into());
             }
-            if let Some(session_id) = request.session_id.as_deref().filter(|id| has_text(id)) {
-                let sessions = self
-                    .session_registry
-                    .get_all_sessions(current_principal.name(), true)?;
-                if let Some(session) = sessions
-                    .iter()
-                    .find(|session| session.session_id == session_id)
-                {
-                    let session_id_hash = hash_session_id(&session.session_id);
-                    let sid_claim = id_token.claim_str("sid").unwrap_or_default();
-                    if !has_text(sid_claim) || sid_claim != session_id_hash {
-                        return Err(logout_error(INVALID_TOKEN, "sid").into());
-                    }
-                }
-            }
         }
+        // Re-login rotates the session ID, so an older id_token_hint still identifies this same user.
         Ok(LogoutAuthentication {
             id_token,
             registered_client,
@@ -277,7 +260,7 @@ mod tests {
     use crate::client::{
         InMemoryRegisteredClientRepository, OidcClientConfig, registered_client_from_config,
     };
-    use crate::principal::{FactorAuthority, SessionInformation, UserPrincipal};
+    use crate::principal::{FactorAuthority, UserPrincipal, hash_session_id};
     use crate::services::InMemoryAuthorizationService;
     use crate::token::OAuth2RefreshToken;
     use std::collections::BTreeSet;
@@ -286,23 +269,6 @@ mod tests {
         DateTime::parse_from_rfc3339(text)
             .unwrap()
             .with_timezone(&Utc)
-    }
-
-    struct Sessions(Vec<SessionInformation>);
-
-    impl SessionRegistry for Sessions {
-        fn get_all_sessions(
-            &self,
-            principal: &str,
-            _include_expired: bool,
-        ) -> Result<Vec<SessionInformation>, OidcError> {
-            Ok(self
-                .0
-                .iter()
-                .filter(|session| session.principal == principal)
-                .cloned()
-                .collect())
-        }
     }
 
     fn client() -> RegisteredClient {
@@ -368,10 +334,7 @@ mod tests {
         let service = Arc::new(InMemoryAuthorizationService::new());
         service.save(&authorization).unwrap();
         let clients = Arc::new(InMemoryRegisteredClientRepository::with_clients([client()]));
-        let sessions = Arc::new(Sessions(vec![SessionInformation::new(
-            "alice", session_id, issued_at,
-        )]));
-        let provider = LogoutProvider::new(clients, service.clone(), sessions);
+        let provider = LogoutProvider::new(clients, service.clone());
         (provider, service, issued_at)
     }
 
@@ -460,7 +423,7 @@ mod tests {
     }
 
     #[test]
-    fn logout_provider_rejects_unknown_hint_and_mismatched_redirect_client_or_sid() {
+    fn logout_provider_rejects_unknown_hint_wrong_client_redirect_or_user() {
         let (provider, _service, now) = fixture("raw-session-id");
         let base = LogoutRequest {
             id_token_hint: Some("id-token-hint".into()),
@@ -497,16 +460,7 @@ mod tests {
                 .error_code(),
             Some(INVALID_REQUEST)
         );
-        let mut wrong_sid = base.clone();
-        wrong_sid.session_id = Some("raw-session-id".into());
-        wrong_sid.principal = Some(PrincipalAuthentication::authenticated(UserPrincipal::new(
-            "user-1", "alice",
-        )));
-        assert!(provider.authenticate_at(&wrong_sid, now).is_ok());
-        wrong_sid.session_id = Some("other-session".into());
-        assert!(provider.authenticate_at(&wrong_sid, now).is_ok());
-        let mut wrong_user = wrong_sid.clone();
-        wrong_user.session_id = None;
+        let mut wrong_user = base.clone();
         wrong_user.principal = Some(PrincipalAuthentication::authenticated(UserPrincipal::new(
             "user-1", "bob",
         )));
@@ -516,6 +470,32 @@ mod tests {
                 .unwrap_err()
                 .error_code(),
             Some(INVALID_TOKEN)
+        );
+    }
+
+    #[test]
+    fn logout_provider_accepts_an_id_token_hint_from_the_previous_session() {
+        let (provider, _service, now) = fixture("previous-session");
+        let request = LogoutRequest {
+            id_token_hint: Some("id-token-hint".into()),
+            client_id: None,
+            post_logout_redirect_uri: None,
+            state: None,
+            session_id: Some("current-session".into()),
+            principal: Some(PrincipalAuthentication::authenticated(UserPrincipal::new(
+                "user-1", "alice",
+            ))),
+        };
+
+        let authentication = provider
+            .authenticate_at(&request, now)
+            .expect("an ID token from the user's previous session should still allow logout");
+
+        assert!(authentication.principal_authenticated);
+        assert!(authentication.should_logout_session());
+        assert_eq!(
+            authentication.session_id.as_deref(),
+            Some("current-session")
         );
     }
 }

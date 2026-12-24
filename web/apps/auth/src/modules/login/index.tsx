@@ -1,11 +1,12 @@
 import { useTranslation } from '@brainid/site-i18n/react';
-import { ICON_LIST } from '@brainid/site-ui';
+import { ICON_LIST, useReducedMotion } from '@brainid/site-ui';
 import { ProForm, ProFormCheckbox } from '@ant-design/pro-components';
 import type { ProFormInstance } from '@ant-design/pro-components';
 import { Avatar, Flex, message, Space, Spin, Tabs, Tooltip } from 'antd';
 import { useRef, useState } from 'react';
 import type { ReactElement } from 'react';
 
+import { AuthUtilities } from '../../components/auth-utilities';
 import { Brand } from '../../components/brand';
 import { BindIdp } from './components/bind-idp';
 import { ForgetPassword } from './components/forget-password';
@@ -22,6 +23,7 @@ export const LoginPage = (): ReactElement => {
   const formRef = useRef<ProFormInstance>(undefined);
   const [loginType, setLoginType] = useState<LoginType>('account');
   const [forgetPassword, setForgetPassword] = useState(false);
+  const shouldReduceMotion = Boolean(useReducedMotion());
   const {
     ready,
     idps,
@@ -45,108 +47,141 @@ export const LoginPage = (): ReactElement => {
     }
   });
 
+  const showIntro = ready && !mfaChallenge && !bindMode && !forgetPassword;
+
   return (
-    <div className={styles.container}>
-      <div className={styles.brand}>
-        <Brand />
-      </div>
-      <div className={styles.card}>
-        {!ready ? (
-          <div className={styles.loading}>
-            <Spin size="large" />
-          </div>
-        ) : mfaChallenge ? (
-          <div className={styles.main}>
-            <MfaChallengePanel challenge={mfaChallenge} onVerified={completeMfa} />
-          </div>
-        ) : bindMode ? (
-          <div className={styles.main}>
-            <BindIdp onBack={cancelBind} onRequireMfa={refreshMfaChallenge} />
-          </div>
-        ) : forgetPassword ? (
-          <div className={styles.main}>
-            <ForgetPassword onClose={() => setForgetPassword(false)} />
-          </div>
-        ) : (
-          <div className={styles.main}>
-            <ProForm<LoginFormValues>
-              formRef={formRef}
-              initialValues={{ 'remember-me': false }}
-              autoComplete="off"
-              submitter={{
-                searchConfig: { submitText: t('pages.login.submit') },
-                resetButtonProps: { style: { display: 'none' } },
-                submitButtonProps: {
-                  loading: submitting,
-                  size: 'large',
-                  style: { width: '100%' }
-                }
-              }}
-              onFinish={(values) => {
-                void submit(loginType, values);
-              }}
-            >
-              <Tabs
-                activeKey={loginType}
-                destroyOnHidden
-                onChange={(key) => setLoginType(key as LoginType)}
-                items={[
-                  {
-                    key: 'account',
-                    label: t('pages.login.account-login.tab'),
-                    children: <UsernamePassword />
-                  },
-                  {
-                    key: 'otp',
-                    label: t('pages.login.phone-login.tab'),
-                    children: <OtpFields />
-                  }
-                ]}
-              />
-              <Flex justify="space-between" align="center" style={{ marginBottom: 24 }}>
-                <ProFormCheckbox noStyle name="remember-me">
-                  {t('pages.login.remember-me')}
-                </ProFormCheckbox>
-                <a
-                  href="#forgot-password"
-                  onClick={(event) => {
-                    event.preventDefault();
-                    setForgetPassword(true);
-                  }}
-                >
-                  {t('pages.login.forgot-password')}
-                </a>
-              </Flex>
-            </ProForm>
-            {idps.length > 0 && (
-              <>
-                <div className={styles.other}>{t('pages.login.login-with')}</div>
-                <Space className={styles.otherContent} align="center">
-                  {idps.map((idp) => (
-                    <Tooltip key={idp.code} title={idp.name} placement="top">
+    <div className={styles.page}>
+      <main className={styles.shell}>
+        <header className={styles.topbar}>
+          <Brand className={styles.brand} />
+          <AuthUtilities />
+        </header>
+        <section className={styles.visual} aria-labelledby="login-hero-title">
+          <video
+            aria-hidden="true"
+            autoPlay={!shouldReduceMotion}
+            className={styles.video}
+            loop={!shouldReduceMotion}
+            muted
+            playsInline
+            poster="/ui-assets/login-visual-poster.jpg"
+            preload="auto"
+            src="/ui-assets/login-visual.mp4"
+          />
+          <img
+            alt=""
+            aria-hidden="true"
+            className={styles.poster}
+            src="/ui-assets/login-visual-poster.jpg"
+          />
+          <h1 className={styles.heroTitle} id="login-hero-title">
+            {t('pages.login.hero.title')}
+          </h1>
+        </section>
+        <section className={styles.authPanel}>
+          <div className={styles.card}>
+            {showIntro && (
+              <div className={styles.intro}>
+                <h2 className={styles.introTitle}>{t('pages.login.welcome.title')}</h2>
+                <p className={styles.introDescription}>
+                  {t('pages.login.welcome.description')}
+                </p>
+              </div>
+            )}
+            <div className={styles.main}>
+              {!ready ? (
+                <div className={styles.loading}>
+                  <Spin size="large" />
+                </div>
+              ) : mfaChallenge ? (
+                <MfaChallengePanel challenge={mfaChallenge} onVerified={completeMfa} />
+              ) : bindMode ? (
+                <BindIdp onBack={cancelBind} onRequireMfa={refreshMfaChallenge} />
+              ) : forgetPassword ? (
+                <ForgetPassword onClose={() => setForgetPassword(false)} />
+              ) : (
+                <>
+                  <ProForm<LoginFormValues>
+                    formRef={formRef}
+                    initialValues={{ 'remember-me': false }}
+                    autoComplete="off"
+                    submitter={{
+                      searchConfig: { submitText: t('pages.login.submit') },
+                      resetButtonProps: { style: { display: 'none' } },
+                      submitButtonProps: {
+                        loading: submitting,
+                        size: 'large',
+                        style: { width: '100%' }
+                      }
+                    }}
+                    onFinish={(values) => {
+                      void submit(loginType, values);
+                    }}
+                  >
+                    <Tabs
+                      activeKey={loginType}
+                      destroyOnHidden
+                      onChange={(key) => setLoginType(key as LoginType)}
+                      items={[
+                        {
+                          key: 'account',
+                          label: t('pages.login.account-login.tab'),
+                          children: <UsernamePassword />
+                        },
+                        {
+                          key: 'otp',
+                          label: t('pages.login.phone-login.tab'),
+                          children: <OtpFields />
+                        }
+                      ]}
+                    />
+                    <Flex justify="space-between" align="center" style={{ marginBottom: 24 }}>
+                      <ProFormCheckbox noStyle name="remember-me">
+                        {t('pages.login.remember-me')}
+                      </ProFormCheckbox>
                       <a
-                        href="#identity-provider"
-                        aria-label={idp.name}
-                        style={{ display: 'block' }}
+                        href="#forgot-password"
                         onClick={(event) => {
                           event.preventDefault();
-                          openIdp(idp);
+                          setForgetPassword(true);
                         }}
                       >
-                        <Avatar
-                          className={styles.otherAvatar}
-                          size={50}
-                          src={idp.type ? ICON_LIST[idp.type] : undefined}
-                        />
+                        {t('pages.login.forgot-password')}
                       </a>
-                    </Tooltip>
-                  ))}
-                </Space>
-              </>
-            )}
+                    </Flex>
+                  </ProForm>
+                  {idps.length > 0 && (
+                    <>
+                      <div className={styles.other}>{t('pages.login.login-with')}</div>
+                      <Space className={styles.otherContent} align="center">
+                        {idps.map((idp) => (
+                          <Tooltip key={idp.code} title={idp.name} placement="top">
+                            <a
+                              href="#identity-provider"
+                              aria-label={idp.name}
+                              style={{ display: 'block' }}
+                              onClick={(event) => {
+                                event.preventDefault();
+                                openIdp(idp);
+                              }}
+                            >
+                              <Avatar
+                                className={styles.otherAvatar}
+                                size={50}
+                                src={idp.type ? ICON_LIST[idp.type] : undefined}
+                              />
+                            </a>
+                          </Tooltip>
+                        ))}
+                      </Space>
+                    </>
+                  )}
+                </>
+              )}
+            </div>
           </div>
-        )}
-      </div>
+        </section>
+      </main>
     </div>
   );
 };

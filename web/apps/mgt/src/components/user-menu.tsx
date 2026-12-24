@@ -10,18 +10,30 @@ const useStyles = createStyles(({ token, css }) => ({
   user: css({
     display: 'inline-flex',
     alignItems: 'center',
-    gap: 6,
+    gap: 8,
     maxWidth: 200,
-    padding: '2px 6px',
-    borderRadius: token.borderRadius,
+    padding: '5px 10px 5px 5px',
+    border: `1px solid ${token.colorBorderSecondary}`,
+    borderRadius: 'var(--brainid-radius-pill)',
+    backgroundColor: token.colorBgContainer,
     cursor: 'pointer',
     '&:hover': {
       backgroundColor: token.colorBgTextHover
     }
   }),
+  userCompact: css({
+    justifyContent: 'center',
+    gap: 0,
+    width: 36,
+    height: 36,
+    padding: 0,
+    borderColor: 'transparent',
+    backgroundColor: 'transparent'
+  }),
   avatar: css({
     flexShrink: 0,
-    backgroundColor: `${token.colorPrimary} !important`,
+    backgroundColor: `${token.colorPrimaryBg} !important`,
+    color: `${token.colorPrimaryText} !important`,
     fontSize: token.fontSizeSM
   }),
   name: css({
@@ -38,8 +50,12 @@ const useStyles = createStyles(({ token, css }) => ({
   })
 }));
 
-export const UserMenu = (): ReactElement => {
-  const { styles } = useStyles();
+export interface UserMenuProps {
+  compact?: boolean;
+}
+
+export const UserMenu = ({ compact = false }: UserMenuProps): ReactElement => {
+  const { styles, cx } = useStyles();
   const { message } = App.useApp();
   const t = useTranslation();
   const { currentUser, logout } = useAuth();
@@ -60,13 +76,21 @@ export const UserMenu = (): ReactElement => {
       currentUser={{ username: name, avatar: currentUser?.avatar }}
       onLogout={handleLogout}
     >
-      <span className={styles.user}>
+      <button
+        type="button"
+        className={cx(styles.user, compact && styles.userCompact)}
+        aria-label={name}
+      >
         <Avatar size={24} className={styles.avatar} src={currentUser?.avatar || undefined}>
           {name.substring(0, 1)}
         </Avatar>
-        <span className={styles.name}>{name}</span>
-        <DownOutlined className={styles.arrow} />
-      </span>
+        {!compact && (
+          <>
+            <span className={styles.name}>{name}</span>
+            <DownOutlined className={styles.arrow} />
+          </>
+        )}
+      </button>
     </AvatarDropdown>
   );
 };

@@ -57,7 +57,6 @@ const useStyle = createStyles(({ css, prefixCls, token }) => {
         &-action {
           display: flex;
           align-items: center;
-          color: #293350;
           font-weight: 400;
           font-size: 14px;
 
@@ -69,9 +68,6 @@ const useStyle = createStyles(({ css, prefixCls, token }) => {
 
       &-dropdown {
         min-width: 70px;
-        color: #293350;
-        border: 1px solid #eaebee;
-        box-shadow: 0 0 12px 0 #f3f5f8;
 
         &-more {
           display: flex;
@@ -85,7 +81,7 @@ const useStyle = createStyles(({ css, prefixCls, token }) => {
           font-size: 20px;
 
           &:hover {
-            background-color: rgba(0, 0, 0, 0.04);
+            background-color: var(--brainid-fill-subtle);
             border-radius: ${token.borderRadius}px;
           }
         }

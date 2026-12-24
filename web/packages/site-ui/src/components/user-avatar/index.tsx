@@ -1,4 +1,4 @@
-import { Avatar, Image } from 'antd';
+import { Avatar, Image, theme } from 'antd';
 import type { AvatarSize } from 'antd/es/avatar/AvatarContext';
 import type { ReactElement } from 'react';
 
@@ -17,6 +17,8 @@ export const UserAvatar = ({
   size = 'small',
   shape = 'circle'
 }: UserAvatarProps): ReactElement => {
+  const { token } = theme.useToken();
+
   if (avatar) {
     return (
       <Avatar
@@ -29,7 +31,11 @@ export const UserAvatar = ({
 
   return (
     <Avatar
-      style={{ color: '#f56a00', backgroundColor: '#fde3cf', verticalAlign: 'middle' }}
+      style={{
+        color: token.colorPrimaryText,
+        backgroundColor: token.colorPrimaryBg,
+        verticalAlign: 'middle'
+      }}
       size={size}
       shape={shape}
       gap={1}

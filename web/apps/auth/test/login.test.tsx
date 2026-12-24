@@ -376,6 +376,9 @@ describe('LoginPage', () => {
 
     fireEvent.click(await screen.findByText('忘记密码'));
     expect(await screen.findByText('重置密码')).toBeDefined();
+    const codeLock = document.querySelector('main .anticon-lock svg');
+    expect(codeLock?.getAttribute('fill')).toBe('currentColor');
+    expect(codeLock?.querySelector('path[fill]')).toBeNull();
 
     fireEvent.change(await screen.findByPlaceholderText('请输入「+区号 手机号」 / 邮箱'), {
       target: { value: 'admin@example.com' }
@@ -388,6 +391,14 @@ describe('LoginPage', () => {
     await waitFor(() => {
       expect(mocked.prepareForgetPassword).toHaveBeenCalledWith('admin@example.com', '123456');
     });
+
+    await screen.findByPlaceholderText('请输入新密码');
+    const passwordLocks = [...document.querySelectorAll('main .anticon-lock svg')];
+    expect(passwordLocks).toHaveLength(2);
+    for (const lock of passwordLocks) {
+      expect(lock.getAttribute('fill')).toBe('currentColor');
+      expect(lock.querySelector('path[fill]')).toBeNull();
+    }
 
     fireEvent.change(await screen.findByPlaceholderText('请输入新密码'), {
       target: { value: 'newpass' }
@@ -545,6 +556,43 @@ describe('LoginPage', () => {
         configurable: true,
         value: originalOpener
       });
+    }
+  });
+
+  it('shows the looping video hero with only the brand and the single heading', async () => {
+    renderLogin();
+
+    const heading = await screen.findByRole('heading', { level: 1 });
+    const topbar = heading.closest('main')?.querySelector('header');
+    expect(topbar?.querySelector('img[alt="BrainID"]')).not.toBeNull();
+    expect(topbar?.querySelector('button[aria-label="切换主题"]')).not.toBeNull();
+    expect(topbar?.querySelector('button[aria-label="切换语言"]')).not.toBeNull();
+    expect(heading.textContent).toBe('一个身份，\n连接每一次访问');
+    expect(screen.getAllByRole('heading', { level: 1 })).toHaveLength(1);
+
+    const video = document.querySelector('video');
+    expect(video).not.toBeNull();
+    expect(video?.getAttribute('src')).toBe('/ui-assets/login-visual.mp4');
+    expect(video?.getAttribute('poster')).toBe('/ui-assets/login-visual-poster.jpg');
+    expect(video?.autoplay).toBe(true);
+    expect(video?.loop).toBe(true);
+    expect(video?.muted).toBe(true);
+    expect(video?.hasAttribute('playsinline')).toBe(true);
+    expect(video?.getAttribute('aria-hidden')).toBe('true');
+
+    const poster = document.querySelector('img[src="/ui-assets/login-visual-poster.jpg"]');
+    expect(poster?.getAttribute('alt')).toBe('');
+    expect(poster?.getAttribute('aria-hidden')).toBe('true');
+
+    for (const removed of [
+      '统一身份与访问管理',
+      '统一账号、认证与应用访问，让每一次登录都清晰、安全、从容。',
+      '统一身份',
+      '安全访问',
+      '可追溯审计',
+      'BrainID 账号'
+    ]) {
+      expect(screen.queryByText(removed)).toBeNull();
     }
   });
 });
