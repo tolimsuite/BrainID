@@ -13,11 +13,16 @@ pub struct AppOidcStandardSaveConfigParam {
     pub grant_scopes: Option<Vec<String>>,
     pub client_auth_methods: Vec<String>,
     pub require_proof_key: Option<bool>,
+    #[serde(deserialize_with = "brainid_application_core::numeric::deserialize_optional_i64")]
     pub access_token_time_to_live: Option<i64>,
     pub access_token_format: Option<String>,
+    #[serde(deserialize_with = "brainid_application_core::numeric::deserialize_optional_i64")]
     pub refresh_token_time_to_live: Option<i64>,
+    #[serde(deserialize_with = "brainid_application_core::numeric::deserialize_optional_i64")]
     pub authorization_code_time_to_live: Option<i64>,
+    #[serde(deserialize_with = "brainid_application_core::numeric::deserialize_optional_i64")]
     pub device_code_time_to_live: Option<i64>,
+    #[serde(deserialize_with = "brainid_application_core::numeric::deserialize_optional_i64")]
     pub id_token_time_to_live: Option<i64>,
     pub id_token_signature_algorithm: Option<String>,
     pub token_endpoint_auth_signing_algorithm: Option<String>,
@@ -273,6 +278,23 @@ mod tests {
         ] {
             assert!(keys.contains(&expected), "missing {expected}");
         }
+    }
+
+    #[test]
+    fn accepts_numeric_string_time_to_live_values_from_the_form() {
+        let param: AppOidcStandardSaveConfigParam = serde_json::from_value(serde_json::json!({
+            "authGrantTypes": ["authorization_code"],
+            "redirectUris": ["https://app.example.com/callback"],
+            "accessTokenTimeToLive": "20",
+            "refreshTokenTimeToLive": "60",
+            "authorizationCodeTimeToLive": "5",
+            "idTokenTimeToLive": "15"
+        }))
+        .unwrap();
+        assert_eq!(param.access_token_time_to_live, Some(20));
+        assert_eq!(param.refresh_token_time_to_live, Some(60));
+        assert_eq!(param.authorization_code_time_to_live, Some(5));
+        assert_eq!(param.id_token_time_to_live, Some(15));
     }
 
     #[test]

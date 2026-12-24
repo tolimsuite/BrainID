@@ -564,6 +564,33 @@ fn client_secret_validation_rejects_a_blank_secret_like_the_legacy_configuration
     assert!(validate_client_secret(&secret).is_ok());
 }
 
+#[test]
+fn remapped_public_port_uses_internal_auth_base_for_server_calls() {
+    let settings = OidcClientSettings::new(
+        "http://127.0.0.1:2090",
+        "http://uc.localhost:2090",
+        "secret",
+    )
+    .with_internal_auth_base_url("http://127.0.0.1:1990/");
+    assert_eq!(
+        settings.authorization_endpoint(),
+        "http://127.0.0.1:2090/oauth2/authorize"
+    );
+    assert_eq!(
+        settings.logout_endpoint(),
+        "http://127.0.0.1:2090/connect/logout"
+    );
+    assert_eq!(
+        settings.redirect_uri(),
+        "http://uc.localhost:2090/login/oauth2/code/uc"
+    );
+    assert_eq!(
+        settings.token_endpoint(),
+        "http://127.0.0.1:1990/oauth2/token"
+    );
+    assert_eq!(settings.jwks_uri(), "http://127.0.0.1:1990/oauth2/jwks");
+}
+
 #[tokio::test]
 async fn authorization_request_redirects_with_state_nonce_pkce_and_session() {
     let server = FakeOidcServer::start().await;

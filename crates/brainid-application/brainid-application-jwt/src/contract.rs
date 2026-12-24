@@ -9,6 +9,7 @@ pub struct AppJwtSaveConfigParam {
     pub redirect_url: Option<String>,
     pub target_link_url: Option<String>,
     pub id_token_subject_type: Option<JwtIdTokenSubjectType>,
+    #[serde(deserialize_with = "brainid_application_core::numeric::deserialize_optional_i32")]
     pub id_token_time_to_live: Option<i32>,
     pub binding_type: Option<JwtBindingType>,
     pub post_logout_redirect_uri: Option<String>,
@@ -82,6 +83,13 @@ pub struct AppJwtProtocolEndpoint {
 
 #[cfg(test)]
 mod tests {
+    #[test]
+    fn accepts_numeric_string_time_to_live_values_from_the_form() {
+        let param: AppJwtSaveConfigParam =
+            serde_json::from_value(serde_json::json!({"idTokenTimeToLive": "600"})).unwrap();
+        assert_eq!(param.id_token_time_to_live, Some(600));
+    }
+
     use super::*;
 
     fn valid_param() -> AppJwtSaveConfigParam {

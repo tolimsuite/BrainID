@@ -4,6 +4,7 @@ mod application_service_loader;
 pub mod context;
 pub mod duration;
 pub mod exception;
+pub mod numeric;
 mod protocol_config;
 pub mod repository;
 pub mod validation;

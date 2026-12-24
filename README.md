@@ -231,6 +231,7 @@ through; `deploy/.env.example` lists the complete set.
 | `BRAINID_AUTH_CLIENTS_UC_SECRET` / `BRAINID_AUTH_CLIENTS_MGT_SECRET` | required | Client secrets registered in the auth service |
 | `BRAINID_AUTH_UC_CLIENT_SECRET` / `BRAINID_AUTH_MGT_CLIENT_SECRET` | required | The same secrets on the clients |
 | `BRAINID_SERVER_*PUBLICBASEURL` | derived from domains | Public base URLs for OIDC issuers, callbacks, and links |
+| `BRAINID_SERVER_AUTHINTERNALBASEURL` | auth public URL (container: `http://127.0.0.1:1990`) | Internal auth base URL for server-to-server OIDC token and JWKS calls; set this when the host publishes the container port on a different port or uses a split internal/public hostname |
 | `BRAINID_HTTP_ONLY` | `true` | Serve plain HTTP; use `false` with `deploy/certs/` for built-in TLS |
 | `BRAINID_HTTPS_PUBLIC_PORT` | `8443` | Host TLS port used in derived HTTPS URLs and redirects |
 | `BRAINID_SESSION_COOKIE_DOMAIN` | empty | Shared parent domain for the four applications |

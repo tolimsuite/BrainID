@@ -7,7 +7,9 @@ use serde::{Deserialize, Serialize};
 pub struct AppCasSaveConfigParam {
     pub init_login_url: Option<String>,
     pub service_urls: Vec<String>,
+    #[serde(deserialize_with = "brainid_application_core::numeric::deserialize_optional_i32")]
     pub ticket_time_to_live: Option<i32>,
+    #[serde(deserialize_with = "brainid_application_core::numeric::deserialize_optional_i32")]
     pub pgt_time_to_live: Option<i32>,
 }
 
@@ -94,6 +96,13 @@ pub struct AppCasProtocolEndpoint {
 
 #[cfg(test)]
 mod tests {
+    #[test]
+    fn accepts_numeric_string_time_to_live_values_from_the_form() {
+        let param: AppCasSaveConfigParam =
+            serde_json::from_value(serde_json::json!({"ticketTimeToLive": "90"})).unwrap();
+        assert_eq!(param.ticket_time_to_live, Some(90));
+    }
+
     use super::*;
 
     fn valid_param() -> AppCasSaveConfigParam {

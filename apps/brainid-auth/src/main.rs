@@ -49,7 +49,9 @@ use brainid_auth::oidc::{
     InternalClientRegistrations, InternalClientsConfig, InternalJwkSource,
     SessionAuthorizationIndex, SessionLogoutListener, to_login_config,
 };
-use brainid_auth::oidc_app::{AppOidcShared, AppOidcState, PgAppOidcConfigStore};
+use brainid_auth::oidc_app::{
+    AppOidcShared, AppOidcState, PgAppAccessChecker, PgAppOidcConfigStore,
+};
 use brainid_auth::oidc_device::RedisDeviceAuthorizationStore;
 use brainid_auth::oidc_http::{self, OidcState};
 use brainid_auth::oidc_http::{OidcPasswordAuthenticator, OidcSessions, OidcUserLookup};
@@ -1967,6 +1969,7 @@ async fn build_state() -> AppState {
         public_base_url: auth_base.clone(),
         auth_login_url: auth_login_url.clone(),
         configs: Arc::new(PgAppOidcConfigStore::new(pool.clone())),
+        app_access: Arc::new(PgAppAccessChecker::new(pool.clone())),
         clients: clients.clone(),
         value_store: prefixed_store.clone(),
         consents: consents.clone(),

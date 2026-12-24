@@ -46,6 +46,16 @@ impl From<sqlx::Error> for ApiError {
 
 impl IntoResponse for ApiError {
     fn into_response(self) -> Response {
+        let status = self.0.http_status();
+        if status >= 500 {
+            tracing::error!(
+                status,
+                request_id = %brainid_support::trace::current().unwrap_or_default(),
+                error = %self.0.description(),
+                "{}",
+                Messages::get0("log.mgt.request.failed")
+            );
+        }
         error_response(&self.0)
     }
 }
