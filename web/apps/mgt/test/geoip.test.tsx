@@ -10,12 +10,14 @@ import zhCN from '../src/locales/zh-CN/zh-CN';
 
 const mocks = vi.hoisted(() => ({
   getGeoIpConfig: vi.fn(),
-  saveGeoIpConfig: vi.fn()
+  saveGeoIpConfig: vi.fn(),
+  disableGeoIpConfig: vi.fn()
 }));
 
 vi.mock('../src/modules/setting/geoip/service', () => ({
   getGeoIpConfig: mocks.getGeoIpConfig,
-  saveGeoIpConfig: mocks.saveGeoIpConfig
+  saveGeoIpConfig: mocks.saveGeoIpConfig,
+  disableGeoIpConfig: mocks.disableGeoIpConfig
 }));
 
 function createTestI18n() {
@@ -43,6 +45,7 @@ beforeEach(() => {
     config: {}
   });
   mocks.saveGeoIpConfig.mockResolvedValue({ success: true, result: true });
+  mocks.disableGeoIpConfig.mockResolvedValue({ success: true, result: true });
 });
 
 afterEach(() => {
@@ -86,6 +89,22 @@ describe('GeoIpPage', () => {
         provider: 'maxmind',
         config: { sessionKey: 'maxmind-license-key' }
       });
+    });
+  });
+
+  it('disables geolocation and refreshes when the system default provider is saved', async () => {
+    mocks.getGeoIpConfig.mockResolvedValue({ enabled: false });
+    renderPage();
+
+    expect(await screen.findByText('系统默认')).toBeDefined();
+    fireEvent.click(await screen.findByRole('button', { name: /提\s?交/ }));
+
+    await waitFor(() => {
+      expect(mocks.disableGeoIpConfig).toHaveBeenCalledTimes(1);
+    });
+    expect(mocks.saveGeoIpConfig).not.toHaveBeenCalled();
+    await waitFor(() => {
+      expect(mocks.getGeoIpConfig).toHaveBeenCalledTimes(2);
     });
   });
 });

@@ -5,6 +5,8 @@ export default {
   'pages.setting.security.password_policy.password_length_limit': '密码长度限制',
   'pages.setting.security.password_policy.password_least_length': '最小长度',
   'pages.setting.security.password_policy.password_biggest_length': '最大长度',
+  'pages.setting.security.password_policy.password_length_range_invalid':
+    '最小长度不能大于最大长度',
   'pages.setting.security.password_policy.password_complexity': '密码复杂度',
   'pages.setting.security.password_policy.0': '任意密码',
   'pages.setting.security.password_policy.1': '必须包含数字和字母',

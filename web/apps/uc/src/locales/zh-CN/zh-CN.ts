@@ -10,6 +10,7 @@ export default {
   'app.update_failed': '修改失败',
   'app.operation_success': '操作成功',
   'app.operation_failed': '操作失败',
+  'app.logout_failed': '退出失败，请重试。',
   'app.send_successfully': '发送成功',
   'app.send_failed': '发送失败',
   'menu.account': '我的账户',

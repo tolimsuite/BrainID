@@ -12,6 +12,7 @@ import type { AuditList, AuditTypeGroup } from './data';
 import { EventStatus, UserType } from './data';
 import { getAuditList, getAuditTypes } from './service';
 import useStyles from './style';
+import { toEventTimeRange } from './time-range';
 import { toApiSorts } from '@/utils';
 
 export interface AuditTableProps {
@@ -177,13 +178,7 @@ export const AuditTable = ({
               ? [params.eventType as string]
               : undefined,
           eventStatus: params.eventStatus as string | undefined,
-          eventTime:
-            Array.isArray(eventTime) && eventTime.length === 2
-              ? [
-                  dayjs(eventTime[0] as never).format('YYYY-MM-DD HH:mm:ss'),
-                  dayjs(eventTime[1] as never).format('YYYY-MM-DD HH:mm:ss')
-                ]
-              : undefined,
+          eventTime: toEventTimeRange(eventTime),
           current: params.current,
           pageSize: params.pageSize,
           sorts: toApiSorts(sort)

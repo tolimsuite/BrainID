@@ -89,7 +89,20 @@ export const PasswordPolicy = (): ReactElement => {
                         'pages.setting.security.password_policy.password_least_length'
                       )}
                       name="passwordLeastLength"
-                      rules={[{ required: true }]}
+                      dependencies={['passwordBiggestLength']}
+                      rules={[
+                        { required: true },
+                        ({ getFieldValue }) => ({
+                          validator: async (_rule, value?: number) => {
+                            const max = getFieldValue('passwordBiggestLength') as number | undefined;
+                            if (value !== undefined && max !== undefined && value > max) {
+                              throw new Error(
+                                t('pages.setting.security.password_policy.password_length_range_invalid')
+                              );
+                            }
+                          }
+                        })
+                      ]}
                     >
                       <InputNumber min={6} max={30} />
                     </Form.Item>
@@ -101,7 +114,20 @@ export const PasswordPolicy = (): ReactElement => {
                       )}
                       name="passwordBiggestLength"
                       style={{ float: 'right' }}
-                      rules={[{ required: true }]}
+                      dependencies={['passwordLeastLength']}
+                      rules={[
+                        { required: true },
+                        ({ getFieldValue }) => ({
+                          validator: async (_rule, value?: number) => {
+                            const min = getFieldValue('passwordLeastLength') as number | undefined;
+                            if (value !== undefined && min !== undefined && value < min) {
+                              throw new Error(
+                                t('pages.setting.security.password_policy.password_length_range_invalid')
+                              );
+                            }
+                          }
+                        })
+                      ]}
                     >
                       <InputNumber min={1} max={30} />
                     </Form.Item>

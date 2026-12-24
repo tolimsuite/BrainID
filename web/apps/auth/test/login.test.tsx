@@ -371,7 +371,7 @@ describe('LoginPage', () => {
   it('resets the password through the forget-password wizard', async () => {
     mocked.sendForgetPasswordCode.mockResolvedValue({ success: true });
     mocked.prepareForgetPassword.mockResolvedValue({ success: true });
-    mocked.resetForgottenPassword.mockResolvedValue({ success: true });
+    mocked.resetForgottenPassword.mockResolvedValue({ success: true, result: true });
     renderLogin();
 
     fireEvent.click(await screen.findByText('忘记密码'));
@@ -401,6 +401,36 @@ describe('LoginPage', () => {
       expect(mocked.resetForgottenPassword).toHaveBeenCalledWith('newpass');
     });
     expect(await screen.findByText('重置成功')).toBeDefined();
+  });
+
+  it('returns to the verification step when the reset token is no longer valid', async () => {
+    mocked.prepareForgetPassword.mockResolvedValue({ success: true });
+    mocked.resetForgottenPassword.mockResolvedValue({ success: true, result: false });
+    renderLogin();
+
+    fireEvent.click(await screen.findByText('忘记密码'));
+    fireEvent.change(await screen.findByPlaceholderText('请输入「+区号 手机号」 / 邮箱'), {
+      target: { value: 'admin@example.com' }
+    });
+    fireEvent.change(await screen.findByPlaceholderText('请输入验证码'), {
+      target: { value: '123456' }
+    });
+    fireEvent.click(await screen.findByRole('button', { name: '下一步' }));
+
+    await screen.findByPlaceholderText('请输入新密码');
+    fireEvent.change(await screen.findByPlaceholderText('请输入新密码'), {
+      target: { value: 'newpass' }
+    });
+    fireEvent.change(await screen.findByPlaceholderText('请确认新密码'), {
+      target: { value: 'newpass' }
+    });
+    fireEvent.click(await screen.findByRole('button', { name: '下一步' }));
+
+    await waitFor(() => {
+      expect(mocked.resetForgottenPassword).toHaveBeenCalledWith('newpass');
+    });
+    expect(await screen.findByPlaceholderText('请输入「+区号 手机号」 / 邮箱')).toBeDefined();
+    expect(screen.queryByText('重置成功')).toBeNull();
   });
 
   it('shows a network error and stays on the first step when the forget-password code request fails', async () => {

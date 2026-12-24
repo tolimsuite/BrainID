@@ -36,6 +36,8 @@ export default {
   'pages.login.forget-password.password.new': 'New password',
   'pages.login.forget-password.password.confirm': 'Confirm new password',
   'pages.login.forget-password.inconsistency': 'Passwords do not match',
+  'pages.login.forget-password.expired':
+    'Verification has expired. Request a new code and try again.',
   'pages.login.forget-password.success': 'Password reset',
   'pages.login.forget-password.success.desc':
     'Your password has been reset; sign in with the new password.',

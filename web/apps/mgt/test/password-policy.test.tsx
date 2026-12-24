@@ -1,6 +1,6 @@
 import { createI18n } from '@brainid/site-i18n';
 import { I18nProvider } from '@brainid/site-i18n/react';
-import { cleanup, render, screen, waitFor } from '@testing-library/react';
+import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { App } from 'antd';
 import type { ReactNode } from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -10,12 +10,13 @@ import enUS from '../src/locales/en-US/en-US';
 import zhCN from '../src/locales/zh-CN/zh-CN';
 
 const mocks = vi.hoisted(() => ({
-  getPasswordPolicyConfig: vi.fn()
+  getPasswordPolicyConfig: vi.fn(),
+  savePasswordPolicyConfig: vi.fn()
 }));
 
 vi.mock('../src/modules/security/password-policy/service', () => ({
   getPasswordPolicyConfig: mocks.getPasswordPolicyConfig,
-  savePasswordPolicyConfig: vi.fn(),
+  savePasswordPolicyConfig: mocks.savePasswordPolicyConfig,
   getWeakPasswordLib: vi.fn().mockResolvedValue([{ value: '123456' }])
 }));
 
@@ -70,5 +71,16 @@ describe('PasswordPolicyPage', () => {
     await waitFor(() => {
       expect(mocks.getPasswordPolicyConfig).toHaveBeenCalled();
     });
+  });
+
+  it('rejects a minimum length greater than the maximum length', async () => {
+    renderWithProviders(<PasswordPolicy />);
+
+    const maxInput = await screen.findByLabelText('最大长度');
+    fireEvent.change(maxInput, { target: { value: '7' } });
+    fireEvent.click(screen.getByRole('button', { name: /提\s?交/ }));
+
+    expect((await screen.findAllByText('最小长度不能大于最大长度')).length).toBeGreaterThan(0);
+    expect(mocks.savePasswordPolicyConfig).not.toHaveBeenCalled();
   });
 });

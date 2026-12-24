@@ -29,6 +29,18 @@ type UserLoadRequest =
   | { kind: 'search'; keyword?: string }
   | { kind: 'ids'; ids: string[] };
 
+function mergeUsers(current: UserData[], incoming: UserData[]): UserData[] {
+  const seen = new Set(current.map((user) => user.id));
+  const merged = [...current];
+  for (const user of incoming) {
+    if (!seen.has(user.id)) {
+      seen.add(user.id);
+      merged.push(user);
+    }
+  }
+  return merged;
+}
+
 export const UserSelect = ({
   searchUsers,
   fetchUsersByIds,
@@ -48,7 +60,9 @@ export const UserSelect = ({
     fetchRef.current += 1;
     const fetchId = fetchRef.current;
     lastRequestRef.current = request;
-    setData([]);
+    if (request.kind === 'search') {
+      setData([]);
+    }
     setFetching(true);
     setFailed(false);
 
@@ -61,14 +75,18 @@ export const UserSelect = ({
         if (fetchId !== fetchRef.current) {
           return;
         }
-        setData(result);
+        setData((current) =>
+          request.kind === 'search' ? result : mergeUsers(current, result)
+        );
         setFetching(false);
       })
       .catch(() => {
         if (fetchId !== fetchRef.current) {
           return;
         }
-        setData([]);
+        if (request.kind === 'search') {
+          setData([]);
+        }
         setFetching(false);
         setFailed(true);
       });
@@ -86,8 +104,6 @@ export const UserSelect = ({
       return;
     }
     fetchRef.current += 1;
-    lastRequestRef.current = null;
-    setData([]);
     setFetching(false);
     setFailed(false);
   };

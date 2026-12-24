@@ -1,7 +1,8 @@
 import { DownOutlined } from '@ant-design/icons';
 import { useAuth } from '@brainid/site-authentication/react';
+import { useTranslation } from '@brainid/site-i18n/react';
 import { AvatarDropdown } from '@brainid/site-ui';
-import { Avatar } from 'antd';
+import { App, Avatar } from 'antd';
 import { createStyles } from 'antd-style';
 import type { ReactElement } from 'react';
 
@@ -39,18 +40,19 @@ const useStyles = createStyles(({ token, css }) => ({
 
 export const UserMenu = (): ReactElement => {
   const { styles } = useStyles();
+  const { message } = App.useApp();
+  const t = useTranslation();
   const { currentUser, logout } = useAuth();
 
   const name = currentUser?.fullName || currentUser?.username || '';
 
   const handleLogout = async (): Promise<void> => {
-    let logoutUrl: string | undefined;
     try {
-      logoutUrl = await logout();
+      const logoutUrl = await logout();
+      window.location.replace(logoutUrl);
     } catch {
-      // A failed server logout still leaves the local session; fall back to the SSO entry point.
+      message.error(t('app.logout_failed'));
     }
-    window.location.replace(logoutUrl ?? '/oauth2/authorization/mgt');
   };
 
   return (

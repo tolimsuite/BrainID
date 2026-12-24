@@ -109,7 +109,7 @@ export const UpdateAdministrator = ({
         try {
           const params: AdministratorUpdateValues = {
             id: values.id as string,
-            phone: values.phone ? `${values.phoneAreaCode ?? '+86'}${values.phone}` : undefined,
+            phone: values.phone ? `${values.phoneAreaCode ?? '+86'}${values.phone}` : '',
             email: values.email,
             remark: values.remark
           };

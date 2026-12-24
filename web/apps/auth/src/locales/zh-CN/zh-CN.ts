@@ -36,6 +36,7 @@ export default {
   'pages.login.forget-password.password.new': '请输入新密码',
   'pages.login.forget-password.password.confirm': '请确认新密码',
   'pages.login.forget-password.inconsistency': '两次密码不一致',
+  'pages.login.forget-password.expired': '验证已失效，请重新获取验证码。',
   'pages.login.forget-password.success': '重置成功',
   'pages.login.forget-password.success.desc': '密码重置成功，你可以使用新密码继续登录',
   'pages.login.forget-password.back-time': '秒后将自动返回登录页',

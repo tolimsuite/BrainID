@@ -13,15 +13,6 @@ import { searchUsers } from '@/utils/user-search';
 
 import type { AdministratorListQuery } from './data';
 
-function encodePassword(value: string): string {
-  const bytes = new TextEncoder().encode(value);
-  let binary = '';
-  for (const byte of bytes) {
-    binary += String.fromCharCode(byte);
-  }
-  return btoa(binary).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
-}
-
 export async function getAdministratorList(
   query: AdministratorListQuery
 ): Promise<{ list: AdministratorListResult[]; total: number }> {
@@ -99,8 +90,7 @@ export async function resetAdministratorPassword(
 ): Promise<ApiRestResultBoolean> {
   const { data } =
     await apiClient.systemAdministrator.mgtAdministratorResetAdministratorPassword({
-      id,
-      password: encodePassword(password)
+      administratorResetPasswordParam: { id, password }
     });
   return data;
 }

@@ -1,29 +1,16 @@
 import { Pie } from '@ant-design/charts';
-import type { AuthnHotProviderResult } from '@brainid/api-client';
 import { useTranslation } from '@brainid/site-i18n/react';
 import { ProCard } from '@ant-design/pro-components';
 import { Empty, Skeleton } from 'antd';
-import { useCallback, useState } from 'react';
 import type { ReactElement } from 'react';
 
 import { fetchAuthnHotProvider } from '../requests';
+import { useAnalysisData } from '../use-analysis-data';
 import { TimeRange } from './time-range';
 
 export const HotAuthnProvider = (): ReactElement => {
   const t = useTranslation();
-  const [loading, setLoading] = useState(true);
-  const [data, setData] = useState<AuthnHotProviderResult[]>([]);
-
-  const load = useCallback(async (startTime: string, endTime: string): Promise<void> => {
-    setLoading(true);
-    try {
-      setData(await fetchAuthnHotProvider({ startTime, endTime }));
-    } catch {
-      setData([]);
-    } finally {
-      setLoading(false);
-    }
-  }, []);
+  const { loading, data, load } = useAnalysisData(fetchAuthnHotProvider);
 
   return (
     <ProCard

@@ -1,5 +1,5 @@
 import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
-import { afterEach, describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import { createI18n } from '../src/i18n';
 import type { I18n } from '../src/i18n';
@@ -62,6 +62,7 @@ function clearCookies(): void {
 
 afterEach(() => {
   cleanup();
+  vi.unstubAllGlobals();
   window.localStorage.clear();
   clearCookies();
   document.title = '';
@@ -180,5 +181,38 @@ describe('useClientLocaleSync', () => {
     await waitFor(() => {
       expect(document.documentElement.lang).toBe('en-US');
     });
+    expect(document.cookie).toContain(`${LOCALE_COOKIE_NAME}=en-US`);
+  });
+
+  it('persists the system-detected locale on first mount', async () => {
+    vi.stubGlobal('navigator', { languages: ['zh-CN'], language: 'zh-CN' });
+    const i18n = createTestI18n();
+    render(
+      <I18nProvider i18n={i18n}>
+        <ClientSyncProbe />
+      </I18nProvider>
+    );
+
+    await waitFor(() => {
+      expect(screen.getByTestId('locale').textContent).toBe('zh-CN');
+    });
+    expect(window.localStorage.getItem(LOCALE_COOKIE_NAME)).toBe('zh-CN');
+    expect(document.cookie).toContain(`${LOCALE_COOKIE_NAME}=zh-CN`);
+    expect(document.documentElement.lang).toBe('zh-CN');
+  });
+
+  it('persists the resolved locale when it already matches the active locale', async () => {
+    vi.stubGlobal('navigator', { languages: ['en-US'], language: 'en-US' });
+    const i18n = createTestI18n();
+    render(
+      <I18nProvider i18n={i18n}>
+        <ClientSyncProbe />
+      </I18nProvider>
+    );
+
+    await waitFor(() => {
+      expect(window.localStorage.getItem(LOCALE_COOKIE_NAME)).toBe('en-US');
+    });
+    expect(document.cookie).toContain(`${LOCALE_COOKIE_NAME}=en-US`);
   });
 });

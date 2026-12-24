@@ -159,6 +159,7 @@ export default {
   'app.disable': 'Disable',
   'app.operation_success': 'Operation succeeded',
   'app.operation_failed': 'Operation failed',
+  'app.logout_failed': 'Sign out failed. Please try again.',
   'app.save_continue': 'Save and continue',
   'app.create_success': 'Created successfully',
   'app.edit_success': 'Updated successfully',

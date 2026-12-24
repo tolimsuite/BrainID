@@ -2,7 +2,7 @@ import { useTranslation } from '@brainid/site-i18n/react';
 import { useAuth } from '@brainid/site-authentication/react';
 import { PageLoading } from '@brainid/site-ui';
 import { ProLayout } from '@ant-design/pro-components';
-import { message } from 'antd';
+import { App } from 'antd';
 import { Outlet, useLocation } from '@@/exports';
 import { history } from '@@/core/history';
 import { useMemo } from 'react';
@@ -13,19 +13,19 @@ import { buildMenuData } from './menu';
 
 export const BasicLayout = (): ReactElement => {
   const t = useTranslation();
+  const { message } = App.useApp();
   const { currentUser, loading, logout } = useAuth();
   const { pathname } = useLocation();
   const menuData = useMemo(() => buildMenuData(t), [t]);
   const name = currentUser?.fullName || currentUser?.username || '';
 
   const handleLogout = async (): Promise<void> => {
-    let logoutUrl: string | undefined;
     try {
-      logoutUrl = await logout();
+      const logoutUrl = await logout();
+      window.location.replace(logoutUrl);
     } catch {
-      // A failed server logout still leaves the local session; fall back to the SSO entry point.
+      message.error(t('app.logout_failed'));
     }
-    window.location.replace(logoutUrl ?? '/oauth2/authorization/mgt');
   };
 
   return (

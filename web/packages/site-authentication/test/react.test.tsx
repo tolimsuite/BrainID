@@ -1,4 +1,5 @@
 import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { useState } from 'react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import { AuthProvider, useAuth } from '../src/react';
@@ -8,7 +9,7 @@ function createService(overrides: Partial<AuthServiceLike> = {}): AuthServiceLik
   return {
     getCurrentUser: vi.fn(async () => undefined),
     login: vi.fn(async () => ({ success: true })),
-    logout: vi.fn(async () => undefined),
+    logout: vi.fn(async () => '/oauth2/logout'),
     ...overrides
   };
 }
@@ -24,6 +25,29 @@ function AuthProbe() {
       <button data-testid="login" type="button" onClick={() => void login({ username: 'admin', password: 'x' })} />
       <button data-testid="logout" type="button" onClick={() => void logout()} />
       <button data-testid="retry" type="button" onClick={() => void refresh()} />
+    </div>
+  );
+}
+
+function LogoutProbe() {
+  const { currentUser, isAuthenticated, logout } = useAuth();
+  const [outcome, setOutcome] = useState('pending');
+  return (
+    <div>
+      <span data-testid="user">{currentUser?.username ?? 'anonymous'}</span>
+      <span data-testid="auth">{String(isAuthenticated)}</span>
+      <span data-testid="outcome">{outcome}</span>
+      <button
+        data-testid="logout"
+        type="button"
+        onClick={() => {
+          void logout()
+            .then((url) => setOutcome(`url:${url}`))
+            .catch((reason: unknown) =>
+              setOutcome(`error:${reason instanceof Error ? reason.message : 'unknown'}`)
+            );
+        }}
+      />
     </div>
   );
 }
@@ -108,7 +132,7 @@ describe('AuthProvider', () => {
   });
 
   it('keeps the user state for the logout navigation and calls onLogout', async () => {
-    const service = createService();
+    const service = createService({ logout: vi.fn(async () => '/oauth2/logout') });
     const onLogout = vi.fn();
     render(
       <AuthProvider service={service} initialCurrentUser={{ username: 'admin' }} onLogout={onLogout}>
@@ -126,6 +150,70 @@ describe('AuthProvider', () => {
     // start a new OIDC authorization request instead of following the logout URL.
     expect(screen.getByTestId('user').textContent).toBe('admin');
     expect(screen.getByTestId('auth').textContent).toBe('true');
+  });
+
+  it('returns the logout redirect url after a successful server logout', async () => {
+    const service = createService({ logout: vi.fn(async () => '/oauth2/end-session') });
+    render(
+      <AuthProvider service={service} initialCurrentUser={{ username: 'admin' }}>
+        <LogoutProbe />
+      </AuthProvider>
+    );
+
+    fireEvent.click(screen.getByTestId('logout'));
+
+    await waitFor(() => {
+      expect(screen.getByTestId('outcome').textContent).toBe('url:/oauth2/end-session');
+    });
+  });
+
+  it('keeps the session and skips onLogout when the server logout fails', async () => {
+    const service = createService({
+      logout: vi.fn().mockRejectedValue(new Error('network down'))
+    });
+    const onLogout = vi.fn();
+    render(
+      <AuthProvider
+        service={service}
+        initialCurrentUser={{ username: 'admin' }}
+        onLogout={onLogout}
+      >
+        <LogoutProbe />
+      </AuthProvider>
+    );
+
+    fireEvent.click(screen.getByTestId('logout'));
+
+    await waitFor(() => {
+      expect(screen.getByTestId('outcome').textContent).toBe('error:network down');
+    });
+    expect(onLogout).not.toHaveBeenCalled();
+    expect(screen.getByTestId('user').textContent).toBe('admin');
+    expect(screen.getByTestId('auth').textContent).toBe('true');
+  });
+
+  it('rejects a logout response without a redirect url', async () => {
+    const service = createService({ logout: vi.fn(async () => undefined) });
+    const onLogout = vi.fn();
+    render(
+      <AuthProvider
+        service={service}
+        initialCurrentUser={{ username: 'admin' }}
+        onLogout={onLogout}
+      >
+        <LogoutProbe />
+      </AuthProvider>
+    );
+
+    fireEvent.click(screen.getByTestId('logout'));
+
+    await waitFor(() => {
+      expect(screen.getByTestId('outcome').textContent).toBe(
+        'error:Logout did not return a redirect URL'
+      );
+    });
+    expect(onLogout).not.toHaveBeenCalled();
+    expect(screen.getByTestId('user').textContent).toBe('admin');
   });
 
   it('reports an expired session when the periodic check is rejected as unauthorized', async () => {

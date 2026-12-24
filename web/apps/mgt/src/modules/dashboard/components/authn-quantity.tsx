@@ -3,27 +3,15 @@ import type { AuthnQuantityResult } from '@brainid/api-client';
 import { useTranslation } from '@brainid/site-i18n/react';
 import { ProCard } from '@ant-design/pro-components';
 import { Empty, Skeleton } from 'antd';
-import { useCallback, useState } from 'react';
 import type { ReactElement } from 'react';
 
 import { fetchAuthnQuantity } from '../requests';
+import { useAnalysisData } from '../use-analysis-data';
 import { TimeRange } from './time-range';
 
 export const AuthnQuantity = (): ReactElement => {
   const t = useTranslation();
-  const [loading, setLoading] = useState(true);
-  const [data, setData] = useState<AuthnQuantityResult[]>([]);
-
-  const load = useCallback(async (startTime: string, endTime: string): Promise<void> => {
-    setLoading(true);
-    try {
-      setData(await fetchAuthnQuantity({ startTime, endTime }));
-    } catch {
-      setData([]);
-    } finally {
-      setLoading(false);
-    }
-  }, []);
+  const { loading, data, load } = useAnalysisData(fetchAuthnQuantity);
 
   return (
     <ProCard

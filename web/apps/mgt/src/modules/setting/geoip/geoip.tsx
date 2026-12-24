@@ -14,7 +14,7 @@ import type { GeoIpProviderResult, GeoIpProviderSaveParam } from '@brainid/api-c
 
 import MaxMind from './components/maxmind';
 import { GeoIpProvider } from './constant';
-import { getGeoIpConfig, saveGeoIpConfig } from './service';
+import { disableGeoIpConfig, getGeoIpConfig, saveGeoIpConfig } from './service';
 
 const layout = {
   labelCol: {
@@ -117,11 +117,21 @@ export const GeoIp = (): ReactElement => {
               onFinish={async (values) => {
                 setLoading(true);
                 try {
-                  const { success } = await saveGeoIpConfig({
-                    provider: values.provider as string,
-                    config: values.config as GeoIpProviderSaveParam['config']
-                  });
+                  const { success } =
+                    values.provider === GeoIpProvider.DEFAULT
+                      ? await disableGeoIpConfig()
+                      : await saveGeoIpConfig({
+                          provider: values.provider as string,
+                          config: values.config as GeoIpProviderSaveParam['config']
+                        });
                   if (success) {
+                    const refreshed = await getGeoIpConfig();
+                    form.resetFields();
+                    if (refreshed?.enabled) {
+                      form.setFieldsValue(toFormValues(refreshed));
+                    } else {
+                      form.setFieldsValue({ provider: GeoIpProvider.DEFAULT });
+                    }
                     message.success(t('app.save_success'));
                     return true;
                   }

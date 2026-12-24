@@ -2,6 +2,7 @@ import { createI18n } from '@brainid/site-i18n';
 import type { I18n } from '@brainid/site-i18n';
 import { I18nProvider } from '@brainid/site-i18n/react';
 import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { useState } from 'react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import { UserSelect } from '../src/components/user-select';
@@ -35,6 +36,28 @@ function renderSelect(
   );
 
   return { searchUsers, fetchUsersByIds, ...result };
+}
+
+function ControlledMultiUserSelect({
+  searchUsers,
+  fetchUsersByIds
+}: {
+  searchUsers: (keyword?: string) => Promise<typeof USERS>;
+  fetchUsersByIds: (ids: string[]) => Promise<typeof USERS>;
+}) {
+  const [value, setValue] = useState<string[]>([]);
+  return (
+    <I18nProvider i18n={createTestI18n()}>
+      <UserSelect
+        open
+        mode="multiple"
+        value={value}
+        onChange={(next) => setValue(next as string[])}
+        searchUsers={searchUsers}
+        fetchUsersByIds={fetchUsersByIds}
+      />
+    </I18nProvider>
+  );
 }
 
 describe('UserSelect', () => {
@@ -139,5 +162,24 @@ describe('UserSelect', () => {
 
     expect(screen.queryByText('过期用户')).toBeNull();
     expect(screen.getByText('系统管理员')).toBeDefined();
+  });
+
+  it('keeps the search candidates when selecting a user in multi-select', async () => {
+    const searchUsers = vi.fn(async () => USERS);
+    const fetchUsersByIds = vi.fn(async () => [USERS[0]]);
+    render(<ControlledMultiUserSelect searchUsers={searchUsers} fetchUsersByIds={fetchUsersByIds} />);
+    const combobox = screen.getByRole('combobox');
+
+    fireEvent.focus(combobox);
+    expect(await screen.findByText('张三')).toBeDefined();
+
+    const option = screen.getByText('系统管理员').closest('.ant-select-item-option');
+    expect(option).not.toBeNull();
+    fireEvent.click(option as Element);
+
+    await waitFor(() => {
+      expect(fetchUsersByIds).toHaveBeenCalledWith(['u1']);
+    });
+    expect(screen.getByText('张三')).toBeDefined();
   });
 });

@@ -70,6 +70,11 @@ export const ForgetPassword = ({ onClose }: ForgetPasswordProps): ReactElement =
         message.error(result.message ?? t('pages.login.error-message'));
         return;
       }
+      if (result.result !== true) {
+        message.error(result.message ?? t('pages.login.forget-password.expired'));
+        setStep(1);
+        return;
+      }
       setStep(3);
     } catch (reason) {
       message.error(readErrorMessage(reason) ?? t('pages.login.network-error'));

@@ -1,12 +1,12 @@
 import { useTranslation } from '@brainid/site-i18n/react';
-import type { AuthnZoneResult } from '@brainid/api-client';
 import { ProCard } from '@ant-design/pro-components';
 import { Empty, Skeleton } from 'antd';
 import * as echarts from 'echarts';
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import type { ReactElement } from 'react';
 
 import { fetchAuthnZone } from '../requests';
+import { useAnalysisData } from '../use-analysis-data';
 import { TimeRange } from './time-range';
 import chinaMap from './authn-zone/china.json';
 
@@ -25,20 +25,8 @@ echarts.registerMap('china', chinaMap as unknown as Parameters<typeof echarts.re
 
 export const AuthnZone = (): ReactElement => {
   const t = useTranslation();
-  const [loading, setLoading] = useState(true);
-  const [data, setData] = useState<AuthnZoneResult[]>([]);
+  const { loading, data, load } = useAnalysisData(fetchAuthnZone);
   const containerRef = useRef<HTMLDivElement | null>(null);
-
-  const load = useCallback(async (startTime: string, endTime: string): Promise<void> => {
-    setLoading(true);
-    try {
-      setData(await fetchAuthnZone({ startTime, endTime }));
-    } catch {
-      setData([]);
-    } finally {
-      setLoading(false);
-    }
-  }, []);
 
   useEffect(() => {
     const container = containerRef.current;

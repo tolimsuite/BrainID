@@ -1,6 +1,6 @@
 import { createI18n } from '@brainid/site-i18n';
 import { I18nProvider } from '@brainid/site-i18n/react';
-import { cleanup, render, screen } from '@testing-library/react';
+import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import { DashboardPage } from '../src/modules/dashboard';
@@ -24,9 +24,15 @@ vi.mock('../src/modules/dashboard/requests', () => ({
 }));
 
 vi.mock('@ant-design/charts', () => ({
-  Column: () => <div data-testid="authn-quantity-chart" />,
-  Bar: () => <div data-testid="app-visit-rank-chart" />,
-  Pie: () => <div data-testid="hot-provider-chart" />
+  Column: ({ data }: { data?: Array<{ name?: string }> }) => (
+    <div data-testid="authn-quantity-chart">{data?.map((item) => item.name).join(',')}</div>
+  ),
+  Bar: ({ data }: { data?: Array<{ name?: string }> }) => (
+    <div data-testid="app-visit-rank-chart">{data?.map((item) => item.name).join(',')}</div>
+  ),
+  Pie: ({ data }: { data?: Array<{ name?: string }> }) => (
+    <div data-testid="hot-provider-chart">{data?.map((item) => item.name).join(',')}</div>
+  )
 }));
 
 vi.mock('echarts', () => ({
@@ -90,8 +96,12 @@ describe('DashboardPage', () => {
 
     expect(mocks.fetchAuthnQuantity).toHaveBeenCalledWith(
       expect.objectContaining({
-        startTime: expect.stringMatching(/^\d{4}-\d{2}-\d{2} 00:00:00$/),
-        endTime: expect.stringMatching(/^\d{4}-\d{2}-\d{2} 23:59:59$/)
+        startTime: expect.stringMatching(
+          /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}\.\d{3}Z$/
+        ),
+        endTime: expect.stringMatching(
+          /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}\.\d{3}Z$/
+        ),
       })
     );
   });
@@ -105,5 +115,33 @@ describe('DashboardPage', () => {
     renderPage();
 
     expect((await screen.findAllByText('暂无数据')).length).toBeGreaterThan(0);
+  });
+
+  it('ignores a stale response after the range changes', async () => {
+    mocks.fetchOverview.mockResolvedValue(undefined);
+    let resolveToday: (value: unknown[]) => void = () => undefined;
+    mocks.fetchAuthnQuantity
+      .mockReturnValueOnce(
+        new Promise((resolve) => {
+          resolveToday = resolve;
+        })
+      )
+      .mockResolvedValueOnce([{ name: 'new-range', count: 2, status: 'success' }]);
+    mocks.fetchAppVisitRank.mockResolvedValue([]);
+    mocks.fetchAuthnHotProvider.mockResolvedValue([]);
+    mocks.fetchAuthnZone.mockResolvedValue([]);
+    renderPage();
+
+    await waitFor(() => expect(mocks.fetchAuthnQuantity).toHaveBeenCalledTimes(1));
+    fireEvent.click(screen.getAllByText('近7天')[0]);
+    await waitFor(() => expect(mocks.fetchAuthnQuantity).toHaveBeenCalledTimes(2));
+    expect(await screen.findByText('new-range')).toBeDefined();
+
+    await act(async () => {
+      resolveToday([{ name: 'stale-range', count: 1, status: 'success' }]);
+      await Promise.resolve();
+    });
+    expect(screen.queryByText('stale-range')).toBeNull();
+    expect(screen.getByText('new-range')).toBeDefined();
   });
 });

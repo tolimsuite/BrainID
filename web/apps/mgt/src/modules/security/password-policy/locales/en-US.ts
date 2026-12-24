@@ -5,6 +5,8 @@ export default {
   'pages.setting.security.password_policy.password_length_limit': 'Password Length',
   'pages.setting.security.password_policy.password_least_length': 'Minimum Length',
   'pages.setting.security.password_policy.password_biggest_length': 'Maximum Length',
+  'pages.setting.security.password_policy.password_length_range_invalid':
+    'Minimum length cannot exceed maximum length',
   'pages.setting.security.password_policy.password_complexity': 'Password Complexity',
   'pages.setting.security.password_policy.0': 'Any password',
   'pages.setting.security.password_policy.1': 'Must contain digits and letters',

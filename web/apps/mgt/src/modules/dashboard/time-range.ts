@@ -1,13 +1,7 @@
 export type RangeType = 'today' | 'week' | 'month' | 'year';
 
-function pad(value: number): string {
-  return value < 10 ? `0${value}` : String(value);
-}
-
 export function formatDateTime(date: Date): string {
-  return `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())} ${pad(
-    date.getHours()
-  )}:${pad(date.getMinutes())}:${pad(date.getSeconds())}`;
+  return date.toISOString();
 }
 
 export function getTimeDistance(type: RangeType): [string, string] {

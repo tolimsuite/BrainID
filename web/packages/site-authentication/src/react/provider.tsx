@@ -19,7 +19,7 @@ export interface AuthContextValue {
   loading: boolean;
   sessionError: Error | undefined;
   login: (credentials: LoginCredentials) => Promise<AuthResultEnvelope>;
-  logout: () => Promise<string | undefined>;
+  logout: () => Promise<string>;
   refresh: () => Promise<CurrentUserResult | undefined>;
 }
 
@@ -127,6 +127,9 @@ export function AuthProvider({
 
   const logout = useCallback(async () => {
     const logoutUrl = await service.logout();
+    if (!logoutUrl) {
+      throw new Error('Logout did not return a redirect URL');
+    }
     // Callers immediately navigate to the SSO logout URL. Do not clear the user state here:
     // a lower loading state would make the route guard start a fresh login before that navigation.
     await onLogout?.();

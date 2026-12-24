@@ -10,6 +10,7 @@ export default {
   'app.update_failed': 'Update failed',
   'app.operation_success': 'Operation succeeded',
   'app.operation_failed': 'Operation failed',
+  'app.logout_failed': 'Sign out failed. Please try again.',
   'app.send_successfully': 'Sent successfully',
   'app.send_failed': 'Failed to send',
   'menu.account': 'My account',

@@ -158,6 +158,7 @@ export default {
   'app.disable': '禁用',
   'app.operation_success': '操作成功',
   'app.operation_failed': '操作失败',
+  'app.logout_failed': '退出失败，请重试。',
   'app.save_continue': '保存并继续',
   'app.create_success': '创建成功',
   'app.edit_success': '修改成功',

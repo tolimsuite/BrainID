@@ -14,19 +14,21 @@ const mocks = vi.hoisted(() => ({
   enableAdministrator: vi.fn(),
   deleteAdministrator: vi.fn(),
   getAdministrator: vi.fn(),
-  resetAdministratorPassword: vi.fn()
+  resetAdministratorPassword: vi.fn(),
+  updateAdministrator: vi.fn(),
+  administratorParamCheck: vi.fn()
 }));
 
 vi.mock('../src/modules/security/administrator/service', () => ({
   getAdministratorList: mocks.getAdministratorList,
   createAdministrator: vi.fn(),
-  updateAdministrator: vi.fn(),
+  updateAdministrator: mocks.updateAdministrator,
   deleteAdministrator: mocks.deleteAdministrator,
   getAdministrator: mocks.getAdministrator,
   enableAdministrator: mocks.enableAdministrator,
   disableAdministrator: mocks.disableAdministrator,
   resetAdministratorPassword: mocks.resetAdministratorPassword,
-  administratorParamCheck: vi.fn(),
+  administratorParamCheck: mocks.administratorParamCheck,
   searchCandidateUsers: vi.fn(async () => [])
 }));
 
@@ -160,5 +162,33 @@ describe('AdministratorPage', () => {
     });
     await screen.findByText('修改失败');
     expect(screen.getByRole('dialog')).toBeDefined();
+  });
+
+  it('sends an explicit empty phone when clearing it in the update dialog', async () => {
+    mocks.getAdministratorList.mockResolvedValue(administratorsPage);
+    mocks.getAdministrator.mockResolvedValue(administratorsPage.list[0]);
+    mocks.updateAdministrator.mockResolvedValue({ success: true });
+    mocks.administratorParamCheck.mockResolvedValue({ success: true, result: true });
+    renderPage();
+
+    await screen.findByText('admin');
+    fireEvent.click(screen.getAllByText('修改')[0]!);
+    const dialog = await screen.findByRole('dialog');
+    const phoneInput = await within(dialog).findByPlaceholderText('请输入手机号');
+    await waitFor(() => {
+      expect((phoneInput as HTMLInputElement).value).toBe('13800000000');
+    });
+    fireEvent.change(phoneInput, { target: { value: '' } });
+    const submitButton = within(dialog)
+      .getAllByRole('button')
+      .find((button) => button.textContent?.includes('确'));
+    expect(submitButton).toBeDefined();
+    fireEvent.click(submitButton!);
+
+    await waitFor(() => {
+      expect(mocks.updateAdministrator).toHaveBeenCalledWith(
+        expect.objectContaining({ id: 'admin-1', phone: '' })
+      );
+    });
   });
 });

@@ -14,3 +14,8 @@ export async function saveGeoIpConfig(
   });
   return data;
 }
+
+export async function disableGeoIpConfig(): Promise<ApiRestResultBoolean> {
+  const { data } = await apiClient.geoIpDatabase.mgtGeoIpLibraryDisableGeoIpLibrary();
+  return data;
+}
