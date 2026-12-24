@@ -179,7 +179,9 @@ impl TokenCustomizer {
             );
         }
         if has_custom_claims {
-            claims.insert("sub".to_string(), Value::String(user.id.clone()));
+            if !user.id.trim().is_empty() {
+                claims.insert("sub".to_string(), Value::String(user.id.clone()));
+            }
             claims.extend(user_claims);
         }
         Ok(())
@@ -351,10 +353,10 @@ mod tests {
     }
 
     #[test]
-    fn keeps_username_subject_for_openid_only_id_tokens() {
+    fn keeps_generator_subject_for_openid_only_id_tokens() {
         let principal = PrincipalAuthentication::authenticated(user_principal());
         let scopes = BTreeSet::from(["openid".to_string()]);
-        let mut claims = BTreeMap::from([("sub".to_string(), Value::String("alice".to_string()))]);
+        let mut claims = BTreeMap::from([("sub".to_string(), Value::String("user-1".to_string()))]);
         let context = TokenCustomizationContext {
             token_type: token_types::ID_TOKEN,
             authorized_scopes: &scopes,
@@ -367,7 +369,7 @@ mod tests {
         TokenCustomizer::new()
             .customize(&context, &mut claims)
             .unwrap();
-        assert_eq!(claims["sub"], "alice");
+        assert_eq!(claims["sub"], "user-1");
         assert!(!claims.contains_key("email"));
         assert!(!claims.contains_key("preferred_username"));
     }

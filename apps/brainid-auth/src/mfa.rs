@@ -23,6 +23,7 @@ use crate::totp;
 pub const CHALLENGE_SESSION_ATTRIBUTE: &str = "brainid.auth.mfa.challenge";
 pub const BIND_REDIRECT_ATTRIBUTE: &str = "bind_redirect";
 pub const CHALLENGE_TTL_SECONDS: u64 = 300;
+pub const MFA_ATTEMPT_TTL_SECONDS: u64 = 900;
 pub const MAX_FAILED_ATTEMPTS: i64 = 5;
 
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]
@@ -287,7 +288,10 @@ impl MfaChallengeService {
                 BrainIdException::new(Messages::get0("error.uc.userdetail.invalid_credentials"))
             })?;
         check_account_status(&fresh)?;
-        self.clear_challenge(session_id, Some(&state)).await?;
+        self.attempts
+            .delete(&self.attempt_key(&state.authentication.user_id))
+            .await?;
+        self.clear_challenge(session_id).await?;
         tracing::info!(
             "{}",
             Messages::get(
@@ -376,13 +380,11 @@ impl MfaChallengeService {
         session_id: &str,
         state: &MfaChallengeState,
     ) -> Result<(), BrainIdException> {
-        let key = self.attempt_key(&state.challenge_id);
+        let key = self.attempt_key(&state.authentication.user_id);
         let attempts = self.attempts.increment(&key).await?;
-        if attempts == 1 {
-            self.attempts.expire(&key, CHALLENGE_TTL_SECONDS).await?;
-        }
+        self.attempts.expire(&key, MFA_ATTEMPT_TTL_SECONDS).await?;
         if attempts > MAX_FAILED_ATTEMPTS {
-            self.clear_challenge(session_id, Some(state)).await?;
+            self.clear_challenge(session_id).await?;
             return Err(BrainIdException::with_status(
                 Messages::get0("error.auth.mfa.too_many_attempts"),
                 429,
@@ -391,8 +393,8 @@ impl MfaChallengeService {
         Ok(())
     }
 
-    fn attempt_key(&self, challenge_id: &str) -> String {
-        format!("{}:auth:mfa:attempt:{}", self.key_prefix, challenge_id)
+    fn attempt_key(&self, user_id: &str) -> String {
+        format!("{}:auth:mfa:attempt:{}", self.key_prefix, user_id)
     }
 
     async fn peek_challenge(
@@ -404,7 +406,7 @@ impl MfaChallengeService {
             return Ok(None);
         };
         if state.expires_at <= now || !has_text(&state.challenge_id) {
-            self.clear_challenge(session_id, Some(&state)).await?;
+            self.clear_challenge(session_id).await?;
             tracing::info!("{}", Messages::get0("log.auth.mfa.challenge_expired"));
             return Ok(None);
         }
@@ -421,26 +423,10 @@ impl MfaChallengeService {
             .ok_or_else(|| unauthorized("error.auth.mfa.challenge_expired"))
     }
 
-    async fn clear_challenge(
-        &self,
-        session_id: &str,
-        state: Option<&MfaChallengeState>,
-    ) -> Result<(), BrainIdException> {
+    async fn clear_challenge(&self, session_id: &str) -> Result<(), BrainIdException> {
         self.sessions
             .remove(session_id, CHALLENGE_SESSION_ATTRIBUTE)
-            .await?;
-        if let Some(state) = state
-            && has_text(&state.challenge_id)
-        {
-            self.attempts
-                .set(
-                    &self.attempt_key(&state.challenge_id),
-                    &(MAX_FAILED_ATTEMPTS + 1).to_string(),
-                    CHALLENGE_TTL_SECONDS,
-                )
-                .await?;
-        }
-        Ok(())
+            .await
     }
 
     async fn load_state(
@@ -781,16 +767,21 @@ mod tests {
         increments: Mutex<Vec<String>>,
         expires: Mutex<Vec<(String, u64)>>,
         sets: Mutex<Vec<(String, String, u64)>>,
+        deletes: Mutex<Vec<String>>,
     }
 
     #[async_trait::async_trait]
     impl AttemptCounter for FakeAttempts {
         async fn increment(&self, key: &str) -> Result<i64, BrainIdException> {
             self.increments.lock().unwrap().push(key.to_string());
-            let mut counts = self.counts.lock().unwrap();
-            let count = counts.entry(key.to_string()).or_insert(0);
-            *count += 1;
-            Ok(*count)
+            let count = {
+                let mut counts = self.counts.lock().unwrap();
+                let count = counts.entry(key.to_string()).or_insert(0);
+                *count += 1;
+                *count
+            };
+            tokio::task::yield_now().await;
+            Ok(count)
         }
         async fn expire(&self, key: &str, ttl_seconds: u64) -> Result<(), BrainIdException> {
             self.expires
@@ -812,6 +803,7 @@ mod tests {
             Ok(())
         }
         async fn delete(&self, key: &str) -> Result<(), BrainIdException> {
+            self.deletes.lock().unwrap().push(key.to_string());
             self.counts.lock().unwrap().remove(key);
             Ok(())
         }
@@ -971,7 +963,7 @@ mod tests {
     #[tokio::test]
     async fn counts_a_failed_verification_atomically_and_keeps_the_challenge() {
         let fixture = fixture();
-        let state = fixture
+        fixture
             .service
             .start_challenge("session-1", &password_authentication(), false, now())
             .await
@@ -983,14 +975,14 @@ mod tests {
                 .await
                 .is_err()
         );
-        let key = format!("brainid:auth:mfa:attempt:{}", state.challenge_id);
+        let key = "brainid:auth:mfa:attempt:user-1".to_string();
         assert_eq!(
             fixture.attempts.increments.lock().unwrap().as_slice(),
             std::slice::from_ref(&key)
         );
         assert_eq!(
             fixture.attempts.expires.lock().unwrap().as_slice(),
-            &[(key, CHALLENGE_TTL_SECONDS)]
+            &[(key, MFA_ATTEMPT_TTL_SECONDS)]
         );
         assert!(fixture.state("session-1").await.is_some());
     }
@@ -998,30 +990,150 @@ mod tests {
     #[tokio::test]
     async fn rejects_the_sixth_attempt_and_consumes_the_challenge() {
         let fixture = fixture();
-        let state = fixture
+        fixture
             .service
             .start_challenge("session-1", &password_authentication(), false, now())
             .await
             .unwrap();
-        fixture.attempts.counts.lock().unwrap().insert(
-            format!("brainid:auth:mfa:attempt:{}", state.challenge_id),
-            5,
+        let key = "brainid:auth:mfa:attempt:user-1".to_string();
+        fixture
+            .attempts
+            .counts
+            .lock()
+            .unwrap()
+            .insert(key.clone(), 5);
+        let error = fixture
+            .service
+            .verify("session-1", MfaMethod::Email, Some("123456"), now())
+            .await
+            .unwrap_err();
+        assert_eq!(error.http_status(), 429);
+        assert!(fixture.state("session-1").await.is_none());
+        assert_eq!(fixture.attempts.counts.lock().unwrap().get(&key), Some(&6));
+        assert_eq!(
+            fixture.attempts.expires.lock().unwrap().as_slice(),
+            &[(key, MFA_ATTEMPT_TTL_SECONDS)]
         );
+        assert!(fixture.attempts.sets.lock().unwrap().is_empty());
+        assert!(fixture.otp.checks.lock().unwrap().is_empty());
+    }
+
+    #[tokio::test]
+    async fn a_new_challenge_keeps_the_users_failed_attempts() {
+        let fixture = fixture();
+        fixture
+            .service
+            .start_challenge("session-1", &password_authentication(), false, now())
+            .await
+            .unwrap();
+        for _ in 0..MAX_FAILED_ATTEMPTS {
+            let error = fixture
+                .service
+                .verify("session-1", MfaMethod::Email, Some("000000"), now())
+                .await
+                .unwrap_err();
+            assert_eq!(error.http_status(), 400);
+        }
+        let error = fixture
+            .service
+            .verify("session-1", MfaMethod::Email, Some("000000"), now())
+            .await
+            .unwrap_err();
+        assert_eq!(error.http_status(), 429);
+        assert!(fixture.state("session-1").await.is_none());
+
+        fixture
+            .service
+            .start_challenge("session-2", &password_authentication(), false, now())
+            .await
+            .unwrap();
+        *fixture.otp.check_result.lock().unwrap() = true;
+        let checks = fixture.otp.checks.lock().unwrap().len();
+        let error = fixture
+            .service
+            .verify("session-2", MfaMethod::Email, Some("123456"), now())
+            .await
+            .unwrap_err();
+        assert_eq!(error.http_status(), 429);
+        assert_eq!(fixture.otp.checks.lock().unwrap().len(), checks);
+    }
+
+    #[tokio::test]
+    async fn a_successful_verification_clears_the_users_failed_attempts() {
+        let fixture = fixture();
+        let key = "brainid:auth:mfa:attempt:user-1";
+        fixture
+            .service
+            .start_challenge("session-1", &password_authentication(), false, now())
+            .await
+            .unwrap();
         assert!(
             fixture
                 .service
-                .verify("session-1", MfaMethod::Email, Some("123456"), now())
+                .verify("session-1", MfaMethod::Email, Some("000000"), now())
                 .await
                 .is_err()
         );
-        assert!(fixture.state("session-1").await.is_none());
-        let sets = fixture.attempts.sets.lock().unwrap();
-        assert_eq!(sets.len(), 1);
+        assert_eq!(fixture.attempts.counts.lock().unwrap().get(key), Some(&1));
+        *fixture.otp.check_result.lock().unwrap() = true;
+        fixture
+            .service
+            .verify("session-1", MfaMethod::Email, Some("123456"), now())
+            .await
+            .unwrap();
+        assert!(!fixture.attempts.counts.lock().unwrap().contains_key(key));
+        assert_eq!(fixture.attempts.deletes.lock().unwrap().as_slice(), [key]);
+
+        fixture
+            .service
+            .start_challenge("session-2", &password_authentication(), false, now())
+            .await
+            .unwrap();
+        *fixture.otp.check_result.lock().unwrap() = false;
+        let error = fixture
+            .service
+            .verify("session-2", MfaMethod::Email, Some("000000"), now())
+            .await
+            .unwrap_err();
+        assert_eq!(error.http_status(), 400);
+        assert_eq!(fixture.attempts.counts.lock().unwrap().get(key), Some(&1));
+    }
+
+    #[tokio::test]
+    async fn concurrent_verifications_cannot_exceed_the_failed_attempt_limit() {
+        let fixture = fixture();
+        fixture
+            .service
+            .start_challenge("session-1", &password_authentication(), false, now())
+            .await
+            .unwrap();
+        let service = Arc::new(fixture.service);
+        let mut tasks = tokio::task::JoinSet::new();
+        for _ in 0..12 {
+            let service = service.clone();
+            tasks.spawn(async move {
+                service
+                    .verify("session-1", MfaMethod::Email, Some("000000"), now())
+                    .await
+                    .map_err(|error| error.http_status())
+            });
+        }
+        let mut statuses = Vec::new();
+        while let Some(result) = tasks.join_next().await {
+            statuses.push(result.unwrap().unwrap_err());
+        }
         assert_eq!(
-            sets[0].0,
-            format!("brainid:auth:mfa:attempt:{}", state.challenge_id)
+            statuses.iter().filter(|status| **status == 400).count(),
+            MAX_FAILED_ATTEMPTS as usize
         );
-        assert_eq!(sets[0].1, "6");
+        assert_eq!(
+            statuses.iter().filter(|status| **status == 429).count(),
+            12 - MAX_FAILED_ATTEMPTS as usize
+        );
+        assert_eq!(
+            fixture.otp.checks.lock().unwrap().len(),
+            MAX_FAILED_ATTEMPTS as usize
+        );
     }
 
     #[tokio::test]
@@ -1176,7 +1288,7 @@ mod tests {
     }
 
     #[tokio::test]
-    async fn expires_the_challenge_and_locks_its_attempt_counter() {
+    async fn expires_the_challenge_without_touching_the_user_attempt_counter() {
         let fixture = fixture();
         let mut state = fixture
             .service
@@ -1202,13 +1314,8 @@ mod tests {
                 .is_none()
         );
         assert!(fixture.state("session-1").await.is_none());
-        let sets = fixture.attempts.sets.lock().unwrap();
-        assert_eq!(sets.len(), 1);
-        assert_eq!(
-            sets[0].0,
-            format!("brainid:auth:mfa:attempt:{}", state.challenge_id)
-        );
-        assert_eq!(sets[0].1, "6");
+        assert!(fixture.attempts.sets.lock().unwrap().is_empty());
+        assert!(fixture.attempts.deletes.lock().unwrap().is_empty());
     }
 
     #[tokio::test]

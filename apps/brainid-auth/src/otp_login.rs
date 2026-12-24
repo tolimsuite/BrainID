@@ -17,7 +17,7 @@ use brainid_support::util::phone;
 
 use crate::auth_flow::remember_me_requested;
 use crate::error::exception_response;
-use crate::identity::{SsoUserDetails, SsoUserDetailsService, SsoUserLookup};
+use crate::identity::SsoUserDetails;
 use crate::login_flow::{
     LoginClientIp, LoginCompleter, LoginCompletionRequest, attach_session_cookie,
     form_parameter_map, is_html_request, otp_failure_response, resolve_or_create_session,
@@ -90,7 +90,6 @@ pub enum SmsSendOutcome {
 
 #[derive(Clone)]
 pub struct OtpLoginState {
-    pub keyword_users: Arc<dyn SsoUserLookup>,
     pub recipients: Arc<dyn OtpRecipientLookup>,
     pub otp: Arc<dyn OtpPort>,
     pub completer: Arc<dyn LoginCompleter>,
@@ -177,20 +176,45 @@ impl OtpLoginState {
         if recipient.is_empty() || code.is_empty() {
             return Err(otp_failed_exception());
         }
-        let details = match SsoUserDetailsService::new(self.keyword_users.clone())
-            .load_user_by_username(recipient)
-            .await
-        {
-            Ok(details)
-                if details.enabled
-                    && details.account_non_locked
-                    && details.account_non_expired
-                    && details.credentials_non_expired =>
-            {
-                details
+        let user = match channel {
+            OtpChannel::Mail => self.recipients.find_by_email(recipient).await?,
+            OtpChannel::Sms => {
+                let Ok(phone) = phone::get_phone_number(recipient) else {
+                    return Err(otp_failed_exception());
+                };
+                self.recipients.find_by_phone(&phone).await?
             }
-            _ => return Err(otp_failed_exception()),
         };
+        let Some(user) = user else {
+            tracing::info!("{}", Messages::get0("log.uc.userdetail.account_not_found"));
+            return Err(otp_failed_exception());
+        };
+        let details = SsoUserDetails::from_user(&user, Vec::new());
+        if !details.account_non_locked {
+            tracing::info!(
+                "{}",
+                Messages::get(
+                    "log.uc.userdetail.user_locked",
+                    &[user.base.id.clone().unwrap_or_default()]
+                )
+            );
+        }
+        if !details.enabled {
+            tracing::info!(
+                "{}",
+                Messages::get(
+                    "log.uc.userdetail.user_disabled",
+                    &[user.base.id.clone().unwrap_or_default()]
+                )
+            );
+        }
+        if !(details.enabled
+            && details.account_non_locked
+            && details.account_non_expired
+            && details.credentials_non_expired)
+        {
+            return Err(otp_failed_exception());
+        }
         let valid = self
             .otp
             .check_otp(
@@ -329,28 +353,21 @@ mod tests {
     use super::*;
 
     struct FakeUsers {
-        user: Option<UserEntity>,
+        email_user: Option<UserEntity>,
+        phone_user: Option<UserEntity>,
         emails: Mutex<Vec<String>>,
         phones: Mutex<Vec<String>>,
-    }
-
-    #[async_trait]
-    impl SsoUserLookup for FakeUsers {
-        async fn find_user(&self, keyword: &str) -> Result<Option<UserEntity>, BrainIdException> {
-            self.emails.lock().unwrap().push(keyword.to_string());
-            Ok(self.user.clone())
-        }
     }
 
     #[async_trait]
     impl OtpRecipientLookup for FakeUsers {
         async fn find_by_email(&self, email: &str) -> Result<Option<UserEntity>, BrainIdException> {
             self.emails.lock().unwrap().push(email.to_string());
-            Ok(self.user.clone())
+            Ok(self.email_user.clone())
         }
         async fn find_by_phone(&self, phone: &str) -> Result<Option<UserEntity>, BrainIdException> {
             self.phones.lock().unwrap().push(phone.to_string());
-            Ok(self.user.clone())
+            Ok(self.phone_user.clone())
         }
     }
 
@@ -442,8 +459,10 @@ mod tests {
     fn fixture(with_user: bool, check_result: bool) -> Fixture {
         let otp = Arc::new(FakeOtp::default());
         *otp.check_result.lock().unwrap() = check_result;
+        let user = with_user.then(user);
         let users = Arc::new(FakeUsers {
-            user: with_user.then(user),
+            email_user: user.clone(),
+            phone_user: user,
             emails: Mutex::new(Vec::new()),
             phones: Mutex::new(Vec::new()),
         });
@@ -452,7 +471,6 @@ mod tests {
             success: true,
         });
         let state = OtpLoginState {
-            keyword_users: users.clone(),
             recipients: users.clone(),
             otp: otp.clone(),
             completer: completer.clone(),
@@ -642,6 +660,88 @@ mod tests {
     }
 
     #[tokio::test]
+    async fn otp_login_looks_up_users_only_by_the_code_channel() {
+        let otp = Arc::new(FakeOtp::default());
+        *otp.check_result.lock().unwrap() = true;
+        let completer = Arc::new(RecordingCompleter {
+            requests: Mutex::new(Vec::new()),
+            success: true,
+        });
+        let email_users = Arc::new(FakeUsers {
+            email_user: None,
+            phone_user: Some(user()),
+            emails: Mutex::new(Vec::new()),
+            phones: Mutex::new(Vec::new()),
+        });
+        let mail_state = OtpLoginState {
+            recipients: email_users.clone(),
+            otp: otp.clone(),
+            completer: completer.clone(),
+        };
+        let error = mail_state
+            .authenticate(OtpChannel::Mail, "13800138000", "123456")
+            .await
+            .unwrap_err();
+        assert_eq!(error.error_code(), "EX000102");
+        assert_eq!(
+            email_users.emails.lock().unwrap().as_slice(),
+            ["13800138000"]
+        );
+        assert!(email_users.phones.lock().unwrap().is_empty());
+        assert!(otp.checked.lock().unwrap().is_empty());
+
+        let phone_users = Arc::new(FakeUsers {
+            email_user: Some(user()),
+            phone_user: None,
+            emails: Mutex::new(Vec::new()),
+            phones: Mutex::new(Vec::new()),
+        });
+        let sms_state = OtpLoginState {
+            recipients: phone_users.clone(),
+            otp: otp.clone(),
+            completer,
+        };
+        let error = sms_state
+            .authenticate(OtpChannel::Sms, "13800138000", "123456")
+            .await
+            .unwrap_err();
+        assert_eq!(error.error_code(), "EX000102");
+        assert_eq!(
+            phone_users.phones.lock().unwrap().as_slice(),
+            ["13800138000"]
+        );
+        assert!(phone_users.emails.lock().unwrap().is_empty());
+    }
+
+    #[tokio::test]
+    async fn sms_otp_login_finds_the_user_by_the_national_phone_number() {
+        let otp = Arc::new(FakeOtp::default());
+        *otp.check_result.lock().unwrap() = true;
+        let users = Arc::new(FakeUsers {
+            email_user: None,
+            phone_user: Some(user()),
+            emails: Mutex::new(Vec::new()),
+            phones: Mutex::new(Vec::new()),
+        });
+        let state = OtpLoginState {
+            recipients: users.clone(),
+            otp: otp.clone(),
+            completer: Arc::new(RecordingCompleter {
+                requests: Mutex::new(Vec::new()),
+                success: true,
+            }),
+        };
+        let details = state
+            .authenticate(OtpChannel::Sms, "+8613800138000", "123456")
+            .await
+            .unwrap();
+        assert_eq!(details.id, "user-1");
+        assert_eq!(users.phones.lock().unwrap().as_slice(), ["13800138000"]);
+        assert!(users.emails.lock().unwrap().is_empty());
+        assert_eq!(otp.checked.lock().unwrap()[0].2, "+8613800138000");
+    }
+
+    #[tokio::test]
     async fn otp_login_returns_ex000102_for_missing_bad_or_inactive_accounts() {
         for (uri, body) in [
             ("/login/otp/mail", "code=123456"),
@@ -676,7 +776,8 @@ mod tests {
         let otp = Arc::new(FakeOtp::default());
         *otp.check_result.lock().unwrap() = true;
         let users = Arc::new(FakeUsers {
-            user: Some(disabled_user),
+            email_user: Some(disabled_user),
+            phone_user: None,
             emails: Mutex::new(Vec::new()),
             phones: Mutex::new(Vec::new()),
         });
@@ -685,7 +786,6 @@ mod tests {
             success: true,
         });
         let state = OtpLoginState {
-            keyword_users: users.clone(),
             recipients: users,
             otp: otp.clone(),
             completer: completer.clone(),

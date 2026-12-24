@@ -180,6 +180,18 @@ impl OAuth2Authorization {
         self.serialized_attribute(PRINCIPAL_ATTRIBUTE)
     }
 
+    pub fn subject(&self) -> Result<String, OidcError> {
+        if let Some(authentication) = self.principal_authentication()?
+            && authentication.authenticated
+        {
+            let id = authentication.principal.id.trim();
+            if !id.is_empty() {
+                return Ok(id.to_string());
+            }
+        }
+        Ok(self.principal_name.clone())
+    }
+
     pub fn with_authorization_code(mut self, token: OAuth2AuthorizationCode) -> Self {
         self.tokens.authorization_code = Some(AuthorizationToken::new(token));
         self

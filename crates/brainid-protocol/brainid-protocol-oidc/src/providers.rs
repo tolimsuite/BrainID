@@ -94,14 +94,26 @@ fn with_exchange_lock<T>(
     }
 }
 
-fn hashed_latest_session(
+fn hashed_session_information(
     session_registry: Option<&Arc<dyn SessionRegistry>>,
     principal: Option<&PrincipalAuthentication>,
 ) -> Result<Option<SessionInformation>, OidcError> {
-    let Some(registry) = session_registry else {
+    let Some(principal) = principal else {
         return Ok(None);
     };
-    let Some(principal) = principal else {
+    if let Some(session_id) = principal
+        .details
+        .as_ref()
+        .and_then(|details| details.session_id.as_deref())
+        .filter(|session_id| !session_id.trim().is_empty())
+    {
+        return Ok(Some(SessionInformation::new(
+            principal.name(),
+            hash_session_id(session_id),
+            Utc::now(),
+        )));
+    }
+    let Some(registry) = session_registry else {
         return Ok(None);
     };
     let sessions = registry.get_all_sessions(principal.name(), false)?;
@@ -303,7 +315,7 @@ impl AuthorizationCodeAuthenticationProvider {
         let mut additional_parameters = BTreeMap::new();
         if authorization_request.scopes.contains(scopes::OPENID) {
             let session_information =
-                hashed_latest_session(self.session_registry.as_ref(), principal.as_ref())?;
+                hashed_session_information(self.session_registry.as_ref(), principal.as_ref())?;
             let context = TokenGenerationContext {
                 token_type: token_types::ID_TOKEN,
                 registered_client,
@@ -365,16 +377,29 @@ impl RefreshTokenAuthenticationProvider {
     ) -> Result<AccessTokenAuthentication, OidcError> {
         let client_principal = require_client(request.client_principal.as_ref())?.clone();
         let registered_client = client_principal.registered_client.clone();
+        let Some(authorization) = self
+            .authorization_service
+            .find_by_token(&request.refresh_token, Some(TokenType::RefreshToken))?
+        else {
+            return Err(refresh_token_invalid_error());
+        };
         let lock_key = format!(
             "{OIDC_PROTOCOL_CACHE_PREFIX}refresh_token_exchange_lock:{}",
-            crate::services::generate_key(&request.refresh_token)
+            crate::services::generate_key(&authorization.id)
         );
         with_exchange_lock(
             self.exchange_lock.as_ref(),
             &lock_key,
             Duration::seconds(30),
             OAuth2Error::new(INVALID_GRANT),
-            || self.exchange(request, &client_principal, &registered_client),
+            || {
+                self.exchange(
+                    request,
+                    &client_principal,
+                    &registered_client,
+                    &authorization.id,
+                )
+            },
         )
     }
 
@@ -383,10 +408,9 @@ impl RefreshTokenAuthenticationProvider {
         request: &RefreshTokenGrantRequest,
         client_principal: &ClientPrincipal,
         registered_client: &crate::client::RegisteredClient,
+        authorization_id: &str,
     ) -> Result<AccessTokenAuthentication, OidcError> {
-        let Some(mut authorization) = self
-            .authorization_service
-            .find_by_token(&request.refresh_token, Some(TokenType::RefreshToken))?
+        let Some(mut authorization) = self.authorization_service.find_by_id(authorization_id)?
         else {
             return Err(refresh_token_invalid_error());
         };
@@ -395,6 +419,13 @@ impl RefreshTokenAuthenticationProvider {
         }
         if !registered_client.has_grant_type(grant_types::REFRESH_TOKEN) {
             return Err(OAuth2Error::new(UNAUTHORIZED_CLIENT).into());
+        }
+        if authorization.matches_retired_refresh_token(&request.refresh_token) {
+            let mut revoked = authorization.clone();
+            revoked.invalidate_token(TokenKind::RefreshToken);
+            revoked.invalidate_token(TokenKind::IdToken);
+            self.authorization_service.save(&revoked)?;
+            return Err(refresh_token_invalid_error());
         }
         let stored_refresh = match authorization.refresh_token() {
             Some(stored)
@@ -605,7 +636,7 @@ impl ImplicitRequestAuthenticationProvider {
                 .contains(crate::constants::response_types::ID_TOKEN)
         {
             let session_information =
-                hashed_latest_session(self.session_registry.as_ref(), Some(&principal))?;
+                hashed_session_information(self.session_registry.as_ref(), Some(&principal))?;
             let context = TokenGenerationContext {
                 token_type: token_types::ID_TOKEN,
                 registered_client: &registered_client,
@@ -770,7 +801,7 @@ impl ResourceOwnerPasswordAuthenticationProvider {
         let mut additional_parameters = BTreeMap::new();
         if authorized_scopes.contains(scopes::OPENID) {
             let session_information =
-                hashed_latest_session(self.session_registry.as_ref(), Some(&principal))?;
+                hashed_session_information(self.session_registry.as_ref(), Some(&principal))?;
             let context = TokenGenerationContext {
                 token_type: token_types::ID_TOKEN,
                 registered_client: &registered_client,
@@ -806,16 +837,8 @@ impl ResourceOwnerPasswordAuthenticationProvider {
     }
 }
 
-fn password_authentication_error(error: PasswordAuthenticationError) -> OidcError {
-    let (description, error_code) = match error {
-        PasswordAuthenticationError::AccountStatus { description } => (description, INVALID_GRANT),
-        PasswordAuthenticationError::BadCredentials { description } => (description, INVALID_GRANT),
-        PasswordAuthenticationError::UsernameNotFound => (
-            Messages::get0("error.protocol.oidc.username_not_found"),
-            INVALID_GRANT,
-        ),
-    };
-    OAuth2Error::described(error_code, description)
+fn password_authentication_error(_error: PasswordAuthenticationError) -> OidcError {
+    OAuth2Error::new(INVALID_GRANT)
         .with_uri(TOKEN_REQUEST_ERROR_URI)
         .into()
 }
@@ -870,21 +893,24 @@ mod tests {
     use super::*;
 
     #[test]
-    fn password_error_mapping_uses_localized_username_not_found() {
-        let error = password_authentication_error(PasswordAuthenticationError::UsernameNotFound);
-        assert_eq!(error.error_code(), Some(INVALID_GRANT));
-        assert_eq!(
-            error
-                .oauth_error()
-                .and_then(|error| error.description.as_deref()),
-            Some(Messages::get0("error.protocol.oidc.username_not_found").as_str())
-        );
-        let error = password_authentication_error(PasswordAuthenticationError::BadCredentials {
-            description: "bad".into(),
-        });
-        assert_eq!(
-            error.oauth_error().unwrap().description.as_deref(),
-            Some("bad")
-        );
+    fn password_error_mapping_hides_account_existence() {
+        for failure in [
+            PasswordAuthenticationError::UsernameNotFound,
+            PasswordAuthenticationError::BadCredentials {
+                description: "bad".into(),
+            },
+            PasswordAuthenticationError::AccountStatus {
+                description: "disabled".into(),
+            },
+        ] {
+            let error = password_authentication_error(failure);
+            assert_eq!(error.error_code(), Some(INVALID_GRANT));
+            assert_eq!(
+                error
+                    .oauth_error()
+                    .and_then(|error| error.description.as_deref()),
+                None
+            );
+        }
     }
 }

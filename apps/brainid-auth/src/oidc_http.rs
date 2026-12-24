@@ -24,7 +24,7 @@ use brainid_protocol_oidc::error::{
 use brainid_protocol_oidc::introspection::introspect_token;
 use brainid_protocol_oidc::logout::{LogoutProvider, LogoutRequest};
 use brainid_protocol_oidc::principal::{
-    FactorAuthority, PrincipalAuthentication, SessionRegistry, UserPrincipal,
+    AuthenticationDetails, FactorAuthority, PrincipalAuthentication, SessionRegistry, UserPrincipal,
 };
 use brainid_protocol_oidc::providers::{
     AuthorizationCodeAuthenticationProvider, ImplicitRequestAuthenticationProvider,
@@ -33,8 +33,8 @@ use brainid_protocol_oidc::providers::{
 };
 use brainid_protocol_oidc::request::{
     AccessTokenAuthentication, AuthorizationCodeGrantRequest, ClientPrincipal,
-    ImplicitAuthenticationResult, OAuth2ErrorResponse, RefreshTokenGrantRequest,
-    TokenEndpointResponse, TokenRevocationRequest,
+    ImplicitAuthenticationResult, ImplicitRequestToken, OAuth2ErrorResponse,
+    RefreshTokenGrantRequest, TokenEndpointResponse, TokenRevocationRequest,
 };
 use brainid_protocol_oidc::responses::{
     authorization_code_success_redirect, authorization_error_redirect, implicit_success_redirect,
@@ -46,8 +46,9 @@ use brainid_protocol_oidc::token::{OAuth2AuthorizationCode, TokenType};
 use brainid_protocol_oidc::token_generation::{ExchangeLock, TokenGenerator};
 use brainid_protocol_oidc::token_generation::{PasswordAuthenticationError, PasswordAuthenticator};
 use brainid_protocol_oidc::validation::{
-    ImplicitRequestConverter, PasswordGrantConverter, RequestParameters, has_text,
-    is_loopback_address, validate_pkce_authorization_request, validate_pkce_token_request,
+    ImplicitRequestConverter, ImplicitRequestValidator, PasswordGrantConverter, RequestParameters,
+    has_text, is_loopback_address, validate_pkce_authorization_request,
+    validate_pkce_token_request,
 };
 use brainid_support::exception::BrainIdException;
 use brainid_support::security::savedredirect::SavedRedirect;
@@ -62,6 +63,7 @@ use crate::token_generator::JwtTokenGenerator;
 
 pub const SESSION_AUTHENTICATION_ATTRIBUTE: &str = "brainid.auth.authentication";
 pub const BRAINID_SAVED_REQUEST_ATTRIBUTE: &str = "BRAINID_SECURITY_SAVED_REQUEST";
+const IMPLICIT_REQUEST_ATTRIBUTE: &str = "implicit_request";
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct SessionAuthentication {
@@ -201,6 +203,61 @@ pub fn session_id_from_headers(headers: &HeaderMap) -> Option<String> {
     let cookie = headers.get(header::COOKIE)?.to_str().ok()?;
     let value = web::cookie_value(cookie, web::SESSION_COOKIE_NAME)?;
     web::parse_session_cookie(&value)
+}
+
+fn csrf_cookie(headers: &HeaderMap) -> Option<String> {
+    let cookie_header = headers.get(header::COOKIE)?.to_str().ok()?;
+    web::cookie_value(cookie_header, web::CSRF_COOKIE_NAME).filter(|value| !value.is_empty())
+}
+
+pub(crate) fn csrf_form_token(headers: &HeaderMap) -> Option<String> {
+    let cookie = csrf_cookie(headers)?;
+    let random = brainid_support::crypto::random_bytes(cookie.len());
+    let masked: Vec<u8> = cookie
+        .as_bytes()
+        .iter()
+        .zip(random.iter())
+        .map(|(left, right)| left ^ right)
+        .collect();
+    let mut combined = random;
+    combined.extend(masked);
+    Some(URL_SAFE_NO_PAD.encode(combined))
+}
+
+fn decode_csrf_parameter(value: &str, expected_len: usize) -> Option<String> {
+    let encoded = value.trim_end_matches('=');
+    let bytes = URL_SAFE_NO_PAD.decode(encoded).ok()?;
+    if expected_len == 0 || bytes.len() != expected_len * 2 {
+        return None;
+    }
+    let (random, masked) = bytes.split_at(expected_len);
+    let decoded: Vec<u8> = random
+        .iter()
+        .zip(masked)
+        .map(|(left, right)| left ^ right)
+        .collect();
+    String::from_utf8(decoded).ok()
+}
+
+pub(crate) fn csrf_request_valid(headers: &HeaderMap, params: &RequestParameters) -> bool {
+    let Some(expected) = csrf_cookie(headers) else {
+        return false;
+    };
+    if let Some(value) = headers.get(brainid_core::csrf::CSRF_HEADER_NAME) {
+        return value.to_str().ok().is_some_and(|value| {
+            has_text(value)
+                && brainid_support::crypto::constant_time_equals(
+                    expected.as_bytes(),
+                    value.as_bytes(),
+                )
+        });
+    }
+    let Some(actual) = params.get_first(brainid_core::csrf::CSRF_PARAMETER_NAME) else {
+        return false;
+    };
+    decode_csrf_parameter(actual, expected.len()).is_some_and(|value| {
+        brainid_support::crypto::constant_time_equals(expected.as_bytes(), value.as_bytes())
+    })
 }
 
 pub(crate) fn authorization_header(headers: &HeaderMap) -> Option<String> {
@@ -1201,7 +1258,12 @@ pub(crate) async fn load_principal(
     };
     let issued_at = authentication.authenticated_at.unwrap_or_else(Utc::now);
     let principal = PrincipalAuthentication::authenticated(user)
-        .with_authorities(authentication.factor_authorities(issued_at));
+        .with_authorities(authentication.factor_authorities(issued_at))
+        .with_details(AuthenticationDetails {
+            session_id: Some(session_id.to_string()),
+            authentication_time: authentication.authenticated_at,
+            ..Default::default()
+        });
     state
         .sessions
         .touch_last_access(session_id)
@@ -1471,6 +1533,85 @@ async fn authorize_implicit(
         }
         return response;
     }
+    if let Ok(Some(registered_client)) =
+        state.clients.find_by_client_id(&implicit_request.client_id)
+        && implicit_request.principal.authenticated
+    {
+        if let Err(error) = ImplicitRequestValidator.validate(&registered_client, &implicit_request)
+        {
+            return implicit_converter_failure(&error);
+        }
+        let current_consent = match state
+            .consents
+            .find_by_id(&registered_client.id, implicit_request.principal.name())
+        {
+            Ok(value) => value,
+            Err(_) => return internal_error_response(),
+        };
+        if consent_required(
+            &registered_client,
+            &implicit_request.scopes,
+            current_consent.as_ref(),
+        ) {
+            let prompt_none = implicit_request
+                .additional_parameters
+                .get("prompt")
+                .and_then(Value::as_str)
+                .is_some_and(|prompt| prompt.split_whitespace().any(|value| value == "none"));
+            if prompt_none {
+                return authorize_failure_response(AuthorizeFailure {
+                    error: OAuth2Error::parameter(
+                        "consent_required",
+                        "prompt",
+                        Some(AUTHORIZATION_REQUEST_ERROR_URI),
+                    ),
+                    redirect_uri: implicit_request.redirect_uri.clone(),
+                    state: implicit_request.state.clone(),
+                });
+            }
+            let consent_state = URL_SAFE.encode(brainid_support::crypto::random_bytes(32));
+            let authorization_request = AuthorizationRequest {
+                client_id: implicit_request.client_id.clone(),
+                redirect_uri: implicit_request.redirect_uri.clone(),
+                scopes: implicit_request.scopes.clone(),
+                state: implicit_request.state.clone(),
+                authorization_uri: Some(implicit_request.authorization_uri.clone()),
+                additional_parameters: implicit_request.additional_parameters.clone(),
+            };
+            let authorization = OAuth2Authorization::new(
+                &registered_client.id,
+                implicit_request.principal.name(),
+                grant_types::IMPLICIT,
+                BTreeSet::new(),
+            )
+            .with_authorization_request(&authorization_request);
+            let Ok(mut authorization) = authorization else {
+                return internal_error_response();
+            };
+            if authorization
+                .set_principal_authentication(&implicit_request.principal)
+                .is_err()
+                || authorization
+                    .set_serialized_attribute(IMPLICIT_REQUEST_ATTRIBUTE, &implicit_request)
+                    .is_err()
+            {
+                return internal_error_response();
+            }
+            authorization.set_attribute(STATE_ATTRIBUTE, consent_state.clone());
+            if state.authorizations.save(&authorization).is_err() {
+                return internal_error_response();
+            }
+            let html = render_consent_page(
+                &registered_client.client_id,
+                implicit_request.principal.name(),
+                &implicit_request.scopes,
+                current_consent.as_ref().map(|consent| &consent.scopes),
+                &consent_state,
+                &endpoint_path(&state.authorization_endpoint),
+            );
+            return html_response(html);
+        }
+    }
     let jwk = match state.jwk_source.signing_key().await {
         Ok(jwk) => jwk,
         Err(_) => return internal_error_response(),
@@ -1716,6 +1857,17 @@ fn submit_consent_core(
         .consents
         .save(&consent)
         .map_err(|_| FlowError::Internal)?;
+    if let Some(implicit_request) = authorization
+        .serialized_attribute::<ImplicitRequestToken>(IMPLICIT_REQUEST_ATTRIBUTE)
+        .map_err(|_| FlowError::Internal)?
+    {
+        state
+            .authorizations
+            .remove(&authorization)
+            .map_err(|_| FlowError::Internal)?;
+        let location = implicit_consent_redirect(state, &implicit_request, &authorized_scopes);
+        return Ok(AuthorizeOutcome::Redirect(location));
+    }
     let code_value = URL_SAFE_NO_PAD.encode(brainid_support::crypto::random_bytes(96));
     let expires_at = now + client.token_settings.authorization_code_time_to_live;
     let mut updated = authorization;
@@ -1736,6 +1888,62 @@ fn submit_consent_core(
     )
     .map_err(FlowError::OAuth)?;
     Ok(AuthorizeOutcome::Redirect(location))
+}
+
+fn implicit_consent_redirect(
+    state: &OidcState,
+    request: &ImplicitRequestToken,
+    scopes: &BTreeSet<String>,
+) -> String {
+    let mut pairs: Vec<(String, String)> = vec![
+        (
+            parameter_names::RESPONSE_TYPE.to_string(),
+            request
+                .response_types
+                .iter()
+                .cloned()
+                .collect::<Vec<_>>()
+                .join(" "),
+        ),
+        (
+            parameter_names::CLIENT_ID.to_string(),
+            request.client_id.clone(),
+        ),
+        (
+            parameter_names::SCOPE.to_string(),
+            scopes.iter().cloned().collect::<Vec<_>>().join(" "),
+        ),
+    ];
+    if let Some(redirect_uri) = &request.redirect_uri {
+        pairs.push((
+            parameter_names::REDIRECT_URI.to_string(),
+            redirect_uri.clone(),
+        ));
+    }
+    if let Some(state_value) = &request.state {
+        pairs.push((parameter_names::STATE.to_string(), state_value.clone()));
+    }
+    if let Some(response_mode) = &request.response_mode {
+        pairs.push((
+            parameter_names::RESPONSE_MODE.to_string(),
+            response_mode.clone(),
+        ));
+    }
+    for (name, value) in &request.additional_parameters {
+        match value {
+            Value::String(value) => pairs.push((name.clone(), value.clone())),
+            Value::Array(values) => {
+                for value in values.iter().filter_map(Value::as_str) {
+                    pairs.push((name.clone(), value.to_string()));
+                }
+            }
+            _ => {}
+        }
+    }
+    let query = url::form_urlencoded::Serializer::new(String::new())
+        .extend_pairs(pairs)
+        .finish();
+    format!("{}?{query}", state.authorization_endpoint)
 }
 
 pub(crate) fn token_success(authentication: &AccessTokenAuthentication) -> Response {
@@ -2282,7 +2490,8 @@ mod tests {
     use axum::http::Request as HttpRequest;
     use axum::routing::{get, post};
     use brainid_protocol_oidc::client::{
-        ClientSettings, InMemoryRegisteredClientRepository, TokenSettings,
+        ClientSettings, InMemoryRegisteredClientRepository, OidcClientConfig, TokenSettings,
+        registered_client_from_config,
     };
     use brainid_protocol_oidc::constants::client_authentication_methods;
     use brainid_protocol_oidc::error::OidcError;
@@ -2688,6 +2897,23 @@ mod tests {
         )
     }
 
+    const CSRF_VALUE: &str = "csrf-token";
+
+    fn csrf_cookie_header() -> String {
+        format!("{}={}", web::CSRF_COOKIE_NAME, CSRF_VALUE)
+    }
+
+    fn cookie_with_csrf() -> String {
+        format!("{}; {}", session_cookie(), csrf_cookie_header())
+    }
+
+    fn html_input_value(html: &str, name: &str) -> String {
+        let marker = format!("name=\"{name}\" value=\"");
+        let start = html.find(&marker).unwrap() + marker.len();
+        let end = html[start..].find('"').unwrap();
+        html[start..start + end].to_string()
+    }
+
     fn authorize_uri(scope: &str, extra: &str) -> String {
         let challenge = code_challenge_s256(VERIFIER);
         format!(
@@ -2914,7 +3140,7 @@ mod tests {
         assert_eq!(access_token.split('.').count(), 3);
         let access = decode_jwt(access_token);
         assert_eq!(access["iss"], "https://auth.example.com");
-        assert_eq!(access["sub"], "alice");
+        assert_eq!(access["sub"], "user-1");
         assert_eq!(access["aud"], "uc");
         assert_eq!(access["user_type"], "user");
         assert!(
@@ -2944,6 +3170,54 @@ mod tests {
             1800
         );
         assert!(tokens["refresh_token"].as_str().is_some());
+    }
+
+    #[tokio::test]
+    async fn authorization_binds_sid_to_the_session_that_authorized() {
+        let fixture = fixture_with(
+            test_client(false, true, false),
+            true,
+            vec![
+                SessionInformation::new("alice", "session-1", Utc::now()),
+                SessionInformation::new("alice", "session-2", Utc::now() + Duration::seconds(60)),
+            ],
+        )
+        .await;
+        let tokens = obtain_tokens(&fixture, "openid profile").await;
+        let id_token = tokens["id_token"].as_str().unwrap().to_string();
+        let claims = decode_jwt(&id_token);
+        assert_eq!(
+            claims["sid"],
+            brainid_protocol_oidc::principal::hash_session_id("session-1")
+        );
+        let uri = format!(
+            "/connect/logout?id_token_hint={}&post_logout_redirect_uri={}&state=logout-state",
+            urlencoding::encode(&id_token),
+            urlencoding::encode("https://client.example.com/logged-out")
+        );
+        let response = send(
+            &fixture.app,
+            HttpRequest::builder()
+                .uri(&uri)
+                .header("cookie", session_cookie())
+                .body(Body::empty())
+                .unwrap(),
+        )
+        .await;
+        assert_eq!(response.status(), StatusCode::FOUND);
+        assert_eq!(
+            fixture.sessions.removed.lock().unwrap().as_slice(),
+            &["session-1".to_string()]
+        );
+        assert_eq!(
+            fixture
+                .dispatched
+                .dispatched_sessions
+                .lock()
+                .unwrap()
+                .as_slice(),
+            &["session-1".to_string()]
+        );
     }
 
     #[tokio::test]
@@ -3062,6 +3336,18 @@ mod tests {
             "/oauth2/token",
             Some(&basic("uc", "secret")),
             form(&[("grant_type", "refresh_token"), ("refresh_token", &refresh)]),
+        )
+        .await;
+        assert_eq!(response.status(), StatusCode::BAD_REQUEST);
+        assert_eq!(body_json(response).await["error"], "invalid_grant");
+        let response = post_form(
+            &fixture.app,
+            "/oauth2/token",
+            Some(&basic("uc", "secret")),
+            form(&[
+                ("grant_type", "refresh_token"),
+                ("refresh_token", new_refresh),
+            ]),
         )
         .await;
         assert_eq!(response.status(), StatusCode::BAD_REQUEST);
@@ -3328,6 +3614,47 @@ mod tests {
         );
     }
 
+    #[test]
+    fn pkce_does_not_allow_secret_bearing_clients_to_skip_client_authentication() {
+        let config = OidcClientConfig {
+            app_id: "app-id".into(),
+            app_name: "App".into(),
+            client_id: "app-client".into(),
+            client_secret: "plain-secret".into(),
+            client_auth_methods: vec![
+                client_authentication_methods::CLIENT_SECRET_BASIC.into(),
+                client_authentication_methods::NONE.into(),
+            ],
+            auth_grant_types: vec![grant_types::AUTHORIZATION_CODE.into()],
+            redirect_uris: vec!["https://app.example.com/callback".into()],
+            require_proof_key: Some(true),
+            ..Default::default()
+        };
+        let client = registered_client_from_config(&config);
+        assert!(!client.has_authentication_method(client_authentication_methods::NONE));
+        let repo: Arc<dyn RegisteredClientRepository> =
+            Arc::new(InMemoryRegisteredClientRepository::with_clients([client]));
+        let error = authenticate_client(
+            &repo,
+            None,
+            &RequestParameters::from_query("client_id=app-client"),
+            true,
+        )
+        .unwrap_err();
+        assert_eq!(error.error_code, "invalid_client");
+        let authenticated = authenticate_client(
+            &repo,
+            Some(&basic("app-client", "plain-secret")),
+            &RequestParameters::new(),
+            true,
+        )
+        .unwrap();
+        assert_eq!(
+            authenticated.authentication_method,
+            client_authentication_methods::CLIENT_SECRET_BASIC
+        );
+    }
+
     fn password_client() -> RegisteredClient {
         RegisteredClient::builder()
             .id("internal-uc")
@@ -3396,7 +3723,7 @@ mod tests {
         let tokens = body_json(response).await;
         let access = decode_jwt(tokens["access_token"].as_str().unwrap());
         assert_eq!(access["iss"], "https://auth.example.com");
-        assert_eq!(access["sub"], "alice");
+        assert_eq!(access["sub"], "user-1");
         assert_eq!(access["aud"], "uc");
         let id_token = tokens["id_token"].as_str().unwrap();
         let id_claims = decode_jwt(id_token);
@@ -3443,10 +3770,7 @@ mod tests {
         assert_eq!(response.status(), StatusCode::BAD_REQUEST);
         let body = body_json(response).await;
         assert_eq!(body["error"], "invalid_grant");
-        assert_eq!(
-            body["error_description"],
-            brainid_support::i18n::Messages::get0("error.protocol.oidc.username_not_found")
-        );
+        assert!(body.get("error_description").is_none());
     }
 
     struct CountingPasswordAuthenticator {
@@ -3543,7 +3867,7 @@ mod tests {
         assert_eq!(pairs.get("token_type").map(String::as_str), Some("Bearer"));
         assert_eq!(pairs.get("state").map(String::as_str), Some("state-value"));
         let access = decode_jwt(pairs.get("access_token").unwrap());
-        assert_eq!(access["sub"], "alice");
+        assert_eq!(access["sub"], "user-1");
         assert_eq!(access["iss"], "https://auth.example.com");
 
         let uri = "/oauth2/authorize?response_type=id_token&client_id=uc&redirect_uri=https%3A%2F%2Fclient.example.com%2Fcallback&scope=openid&state=state-value&nonce=nonce-value";
@@ -3566,10 +3890,107 @@ mod tests {
             .into_owned()
             .collect();
         let id_claims = decode_jwt(pairs.get("id_token").unwrap());
-        assert_eq!(id_claims["sub"], "alice");
+        assert_eq!(id_claims["sub"], "user-1");
+        assert_eq!(
+            id_claims["sid"],
+            brainid_protocol_oidc::principal::hash_session_id("session-1")
+        );
         assert_eq!(id_claims["nonce"], "nonce-value");
         assert_eq!(pairs.get("state").map(String::as_str), Some("state-value"));
         assert!(!pairs.contains_key("access_token"));
+    }
+
+    #[tokio::test]
+    async fn implicit_authorize_requires_consent_and_continues_after_approval() {
+        let mut client = implicit_client();
+        client.client_settings.require_authorization_consent = true;
+        let fixture = fixture_with(
+            client,
+            true,
+            vec![SessionInformation::new("alice", "session-1", Utc::now())],
+        )
+        .await;
+        let uri = "/oauth2/authorize?response_type=token&client_id=uc&redirect_uri=https%3A%2F%2Fclient.example.com%2Fcallback&scope=openid%20profile&state=state-value";
+        let response = send(
+            &fixture.app,
+            HttpRequest::builder()
+                .uri(uri)
+                .header("cookie", session_cookie())
+                .body(Body::empty())
+                .unwrap(),
+        )
+        .await;
+        assert_eq!(response.status(), StatusCode::OK);
+        assert!(response.headers().get(header::LOCATION).is_none());
+        let html = String::from_utf8(
+            response
+                .into_body()
+                .collect()
+                .await
+                .unwrap()
+                .to_bytes()
+                .to_vec(),
+        )
+        .unwrap();
+        assert!(html.contains("value=\"profile\""));
+        let consent_state = html_input_value(&html, "state");
+        let response = send(
+            &fixture.app,
+            HttpRequest::builder()
+                .method("POST")
+                .uri("/oauth2/authorize")
+                .header("content-type", "application/x-www-form-urlencoded")
+                .header("cookie", session_cookie())
+                .body(Body::from(form(&[
+                    ("client_id", "uc"),
+                    ("state", &consent_state),
+                    ("scope", "profile"),
+                ])))
+                .unwrap(),
+        )
+        .await;
+        assert_eq!(response.status(), StatusCode::FOUND);
+        let location = response
+            .headers()
+            .get(header::LOCATION)
+            .unwrap()
+            .to_str()
+            .unwrap()
+            .to_string();
+        assert!(location.starts_with("https://auth.example.com/oauth2/authorize?"));
+        let parsed = url::Url::parse(&location).unwrap();
+        let request_uri = format!("{}?{}", parsed.path(), parsed.query().unwrap_or(""));
+        let response = send(
+            &fixture.app,
+            HttpRequest::builder()
+                .uri(&request_uri)
+                .header("cookie", session_cookie())
+                .body(Body::empty())
+                .unwrap(),
+        )
+        .await;
+        assert_eq!(response.status(), StatusCode::FOUND);
+        let callback = response
+            .headers()
+            .get(header::LOCATION)
+            .unwrap()
+            .to_str()
+            .unwrap()
+            .to_string();
+        assert!(callback.starts_with("https://client.example.com/callback#"));
+        let fragment = callback.split_once('#').unwrap().1;
+        let pairs: HashMap<String, String> = url::form_urlencoded::parse(fragment.as_bytes())
+            .into_owned()
+            .collect();
+        let access = decode_jwt(pairs.get("access_token").unwrap());
+        assert_eq!(access["sub"], "user-1");
+        assert_eq!(pairs.get("state").map(String::as_str), Some("state-value"));
+        let consent = fixture
+            .consents
+            .find_by_id("internal-uc", "alice")
+            .unwrap()
+            .unwrap();
+        assert!(consent.scopes.contains("profile"));
     }
 
     #[tokio::test]
@@ -3700,7 +4121,7 @@ mod tests {
                     "/oauth2/device_verification?user_code={}",
                     urlencoding::encode(&user_code)
                 ))
-                .header("cookie", session_cookie())
+                .header("cookie", cookie_with_csrf())
                 .body(Body::empty())
                 .unwrap(),
         )
@@ -3718,18 +4139,18 @@ mod tests {
         .unwrap();
         assert!(html.contains("name=\"user_code\""));
         assert!(html.contains("value=\"profile\""));
-        let marker = "name=\"state\" value=\"";
-        let start = html.find(marker).unwrap() + marker.len();
-        let end = html[start..].find('"').unwrap();
-        let consent_state = &html[start..start + end];
+        let consent_state = html_input_value(&html, "state");
+        let csrf_token = html_input_value(&html, "_csrf");
+        assert!(!csrf_token.is_empty());
         let request = HttpRequest::builder()
             .method("POST")
             .uri("/oauth2/device_verification")
             .header("content-type", "application/x-www-form-urlencoded")
-            .header("cookie", session_cookie())
+            .header("cookie", cookie_with_csrf())
             .body(Body::from(form(&[
+                ("_csrf", &csrf_token),
                 ("client_id", "uc"),
-                ("state", consent_state),
+                ("state", &consent_state),
                 ("user_code", &user_code),
                 ("scope", "profile"),
             ])))
@@ -3754,7 +4175,7 @@ mod tests {
         assert_eq!(response.status(), StatusCode::OK);
         let tokens = body_json(response).await;
         let access = tokens["access_token"].as_str().unwrap();
-        assert_eq!(decode_jwt(access)["sub"], "alice");
+        assert_eq!(decode_jwt(access)["sub"], "user-1");
         assert!(tokens["id_token"].is_null());
         let refresh = tokens["refresh_token"].as_str().unwrap().to_string();
         let response = post_form(
@@ -3780,7 +4201,7 @@ mod tests {
     }
 
     #[tokio::test]
-    async fn device_verification_skips_confirmation_when_consent_exists() {
+    async fn device_verification_requires_confirmation_and_csrf_when_consent_exists() {
         let fixture = fixture_with(device_client(), true, vec![]).await;
         fixture
             .consents
@@ -3804,8 +4225,54 @@ mod tests {
             &fixture.app,
             HttpRequest::builder()
                 .uri(&verification_uri)
-                .header("cookie", session_cookie())
+                .header("cookie", cookie_with_csrf())
                 .body(Body::empty())
+                .unwrap(),
+        )
+        .await;
+        assert_eq!(response.status(), StatusCode::OK);
+        assert!(response.headers().get(header::LOCATION).is_none());
+        let html = String::from_utf8(
+            response
+                .into_body()
+                .collect()
+                .await
+                .unwrap()
+                .to_bytes()
+                .to_vec(),
+        )
+        .unwrap();
+        let consent_state = html_input_value(&html, "state");
+        let csrf_token = html_input_value(&html, "_csrf");
+        let response = send(
+            &fixture.app,
+            HttpRequest::builder()
+                .method("POST")
+                .uri("/oauth2/device_verification")
+                .header("content-type", "application/x-www-form-urlencoded")
+                .header("cookie", cookie_with_csrf())
+                .body(Body::from(form(&[
+                    ("client_id", "uc"),
+                    ("state", &consent_state),
+                    ("user_code", &user_code),
+                ])))
+                .unwrap(),
+        )
+        .await;
+        assert_eq!(response.status(), StatusCode::FORBIDDEN);
+        let response = send(
+            &fixture.app,
+            HttpRequest::builder()
+                .method("POST")
+                .uri("/oauth2/device_verification")
+                .header("content-type", "application/x-www-form-urlencoded")
+                .header("cookie", cookie_with_csrf())
+                .body(Body::from(form(&[
+                    ("_csrf", &csrf_token),
+                    ("client_id", "uc"),
+                    ("state", &consent_state),
+                    ("user_code", &user_code),
+                ])))
                 .unwrap(),
         )
         .await;

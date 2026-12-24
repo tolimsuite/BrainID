@@ -302,7 +302,11 @@ pub fn registered_client_from_config(config: &OidcClientConfig) -> RegisteredCli
         .client_secret(config.client_secret.clone())
         .client_settings(client_settings)
         .token_settings(token_settings);
+    let confidential = !config.client_secret.trim().is_empty();
     for method in &config.client_auth_methods {
+        if confidential && method == crate::constants::client_authentication_methods::NONE {
+            continue;
+        }
         builder = builder.client_authentication_method(method.clone());
     }
     for grant_type in &config.auth_grant_types {
@@ -507,6 +511,30 @@ mod tests {
         assert!(client.has_grant_type(grant_types::AUTHORIZATION_CODE));
         assert!(client.has_authentication_method(methods::CLIENT_SECRET_BASIC));
         assert!(client.has_scope("openid"));
+    }
+
+    #[test]
+    fn confidential_clients_keep_requiring_a_secret_when_none_is_persisted() {
+        let confidential = OidcClientConfig {
+            client_id: "client-id".into(),
+            client_secret: "client-secret".into(),
+            client_auth_methods: vec![methods::CLIENT_SECRET_BASIC.into(), methods::NONE.into()],
+            require_proof_key: Some(true),
+            ..Default::default()
+        };
+        let client = registered_client_from_config(&confidential);
+        assert!(client.has_authentication_method(methods::CLIENT_SECRET_BASIC));
+        assert!(!client.has_authentication_method(methods::NONE));
+
+        let public = OidcClientConfig {
+            client_id: "public-client".into(),
+            client_secret: String::new(),
+            client_auth_methods: vec![methods::NONE.into()],
+            require_proof_key: Some(true),
+            ..Default::default()
+        };
+        let client = registered_client_from_config(&public);
+        assert!(client.has_authentication_method(methods::NONE));
     }
 
     struct Scope {

@@ -59,15 +59,7 @@ impl JwtTokenGenerator {
         let client = context.registered_client;
         let issued_at = Utc::now();
         let expires_at = issued_at + client.token_settings.access_token_time_to_live;
-        let subject = context
-            .principal
-            .map(|principal| principal.name().to_string())
-            .or_else(|| {
-                context
-                    .authorization
-                    .map(|authorization| authorization.principal_name.clone())
-            })
-            .unwrap_or_default();
+        let subject = subject(context)?;
         let mut claims = BTreeMap::new();
         claims.insert("iss".into(), Value::String(self.issuer.clone()));
         claims.insert("sub".into(), Value::String(subject));
@@ -131,15 +123,7 @@ impl JwtTokenGenerator {
             + self
                 .id_token_time_to_live
                 .unwrap_or_else(|| Duration::minutes(ID_TOKEN_TIME_TO_LIVE_MINUTES));
-        let subject = context
-            .principal
-            .map(|principal| principal.name().to_string())
-            .or_else(|| {
-                context
-                    .authorization
-                    .map(|authorization| authorization.principal_name.clone())
-            })
-            .unwrap_or_default();
+        let subject = subject(context)?;
         let mut claims = BTreeMap::new();
         claims.insert("iss".into(), Value::String(self.issuer.clone()));
         claims.insert("sub".into(), Value::String(subject));
@@ -235,10 +219,126 @@ impl TokenGenerator for JwtTokenGenerator {
     }
 }
 
+fn subject(context: &TokenGenerationContext<'_>) -> Result<String, OidcError> {
+    if let Some(principal) = context.principal {
+        let id = principal.principal.id.trim();
+        if !id.is_empty() {
+            return Ok(id.to_string());
+        }
+    }
+    if let Some(authorization) = context.authorization {
+        let subject = authorization.subject()?;
+        if !subject.is_empty() {
+            return Ok(subject);
+        }
+    }
+    Ok(context
+        .principal
+        .map(|principal| principal.name().to_string())
+        .unwrap_or_default())
+}
+
 pub fn opaque_token() -> String {
     URL_SAFE_NO_PAD.encode(brainid_support::crypto::random_bytes(96))
 }
 
 fn epoch(at: chrono::DateTime<Utc>) -> Value {
     Value::Number(Number::from(at.timestamp()))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use brainid_protocol_oidc::authorization::OAuth2Authorization;
+    use brainid_protocol_oidc::client::RegisteredClient;
+    use brainid_protocol_oidc::constants::{grant_types, scopes, token_types};
+    use brainid_protocol_oidc::principal::{PrincipalAuthentication, UserPrincipal};
+    use std::collections::BTreeSet;
+
+    fn generator() -> JwtTokenGenerator {
+        let (private, public) = brainid_support::crypto::generate_rsa_key_pair(2048).unwrap();
+        let jwk = RsaJwk::from_rsa_keys("kid", &private, &public).unwrap();
+        JwtTokenGenerator::new(jwk, "https://auth.example.com")
+    }
+
+    fn client() -> RegisteredClient {
+        RegisteredClient::builder()
+            .id("client-id")
+            .client_id("client-id")
+            .authorization_grant_type(grant_types::AUTHORIZATION_CODE)
+            .scope(scopes::OPENID)
+            .scope(scopes::PROFILE)
+            .build()
+    }
+
+    fn claims_subject(
+        generator: &JwtTokenGenerator,
+        context: &TokenGenerationContext<'_>,
+    ) -> String {
+        generator
+            .generate(context)
+            .unwrap()
+            .unwrap()
+            .claims()
+            .unwrap()["sub"]
+            .as_str()
+            .unwrap()
+            .to_string()
+    }
+
+    #[test]
+    fn tokens_use_the_immutable_user_id_as_subject() {
+        let generator = generator();
+        let client = client();
+        let mut user = UserPrincipal::new("user-1", "alice");
+        user.update_time = Some(Utc::now());
+        let principal = PrincipalAuthentication::authenticated(user);
+        let authorized_scopes =
+            BTreeSet::from([scopes::OPENID.to_string(), scopes::PROFILE.to_string()]);
+        let authorization = OAuth2Authorization::new(
+            client.id.clone(),
+            "alice",
+            grant_types::AUTHORIZATION_CODE,
+            authorized_scopes.clone(),
+        );
+        for token_type in [token_types::ACCESS_TOKEN, token_types::ID_TOKEN] {
+            let context = TokenGenerationContext {
+                token_type,
+                registered_client: &client,
+                authorization: Some(&authorization),
+                principal: Some(&principal),
+                authorized_scopes: &authorized_scopes,
+                authorization_grant_type: grant_types::AUTHORIZATION_CODE,
+                session_information: None,
+                implicit_request: None,
+            };
+            assert_eq!(claims_subject(&generator, &context), "user-1");
+        }
+    }
+
+    #[test]
+    fn legacy_authorizations_without_a_stored_principal_keep_the_principal_name() {
+        let generator = generator();
+        let client = client();
+        let authorization = OAuth2Authorization::new(
+            client.id.clone(),
+            "alice",
+            grant_types::AUTHORIZATION_CODE,
+            BTreeSet::from([scopes::OPENID.to_string()]),
+        );
+        let authorized_scopes = BTreeSet::from([scopes::OPENID.to_string()]);
+        for token_type in [token_types::ACCESS_TOKEN, token_types::ID_TOKEN] {
+            let context = TokenGenerationContext {
+                token_type,
+                registered_client: &client,
+                authorization: Some(&authorization),
+                principal: None,
+                authorized_scopes: &authorized_scopes,
+                authorization_grant_type: grant_types::AUTHORIZATION_CODE,
+                session_information: None,
+                implicit_request: None,
+            };
+            assert_eq!(claims_subject(&generator, &context), "alice");
+        }
+    }
 }

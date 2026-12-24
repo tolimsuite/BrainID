@@ -88,24 +88,13 @@ impl BackChannelLogoutToken {
         issued_at: DateTime<Utc>,
         kid: Option<String>,
     ) -> Result<Self, OidcError> {
-        let authentication = authorization.principal_authentication()?;
-        let subject = authentication
-            .as_ref()
-            .filter(|authentication| authentication.authenticated)
-            .map(|authentication| authentication.principal.id.as_str())
-            .filter(|id| has_text(id))
-            .or_else(|| {
-                if has_text(&authorization.principal_name) {
-                    Some(authorization.principal_name.as_str())
-                } else {
-                    None
-                }
-            });
+        let subject = authorization.subject()?;
+        let subject = has_text(&subject).then_some(subject);
         Ok(Self::build(
             issuer,
             &client.client_id,
             session_id,
-            subject,
+            subject.as_deref(),
             issued_at,
             &uuid::Uuid::new_v4().to_string(),
             kid,

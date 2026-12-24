@@ -8,7 +8,8 @@ use axum::http::{HeaderMap, Method, Uri};
 use axum::response::Response;
 use axum::routing::{get, post};
 use brainid_application_core::exception::{
-    app_cert_not_exist_exception, app_not_config_exception, app_not_exist_exception,
+    app_cert_not_exist_exception, app_not_config_exception, app_not_enable_exception,
+    app_not_exist_exception,
 };
 use brainid_communal::constant::protocol_constants::oidc_endpoint_constants;
 use brainid_protocol_oidc::authorization::OAuth2Authorization;
@@ -63,6 +64,8 @@ pub trait AppOidcConfigStore: Send + Sync {
         &self,
         app_code: &str,
     ) -> Result<Option<OidcClientConfig>, BrainIdException>;
+
+    async fn is_enabled(&self, app_code: &str) -> Result<bool, BrainIdException>;
 }
 
 #[async_trait]
@@ -221,6 +224,19 @@ impl AppOidcConfigStore for PgAppOidcConfigStore {
             config.jwks = vec![jwk_from_cert_row(&cert)?];
         }
         Ok(Some(config))
+    }
+
+    async fn is_enabled(&self, app_code: &str) -> Result<bool, BrainIdException> {
+        let row = sqlx::query("SELECT a.is_enabled FROM brainid_app a WHERE a.code_ = $1 AND (a.is_deleted IS NULL OR a.is_deleted = FALSE) LIMIT 1")
+            .bind(app_code)
+            .fetch_optional(&self.pool)
+            .await
+            .map_err(db_error)?;
+        let Some(row) = row else {
+            return Ok(false);
+        };
+        let enabled: Option<bool> = row.try_get("is_enabled").map_err(db_error)?;
+        Ok(enabled.unwrap_or(false))
     }
 }
 
@@ -408,6 +424,11 @@ async fn load_config(shared: &AppOidcShared, app_code: &str) -> Result<OidcClien
     if config.configured != Some(true) {
         return Err(exception(&app_not_config_exception()));
     }
+    match shared.configs.is_enabled(app_code).await {
+        Ok(true) => {}
+        Ok(false) => return Err(exception(&app_not_enable_exception())),
+        Err(error) => return Err(exception(&error)),
+    }
     Ok(config)
 }
 
@@ -542,6 +563,9 @@ pub async fn device_verification(
     headers: HeaderMap,
     body: Bytes,
 ) -> Response {
+    if let Some(response) = check_app_access(&shared, &app_code, &headers).await {
+        return response;
+    }
     match resolve_state(&shared, &app_code).await {
         Ok(state) => {
             crate::oidc_device::device_verification(State(state), method, uri, headers, body).await
@@ -590,7 +614,7 @@ pub fn routes() -> Router<AppOidcState> {
 
 #[cfg(test)]
 mod tests {
-    use std::collections::HashMap;
+    use std::collections::{HashMap, HashSet};
     use std::sync::{Mutex, OnceLock};
 
     use axum::body::Body;
@@ -683,6 +707,7 @@ mod tests {
 
     struct MemoryConfigStore {
         configs: Mutex<HashMap<String, OidcClientConfig>>,
+        disabled: Mutex<HashSet<String>>,
     }
 
     #[async_trait]
@@ -692,6 +717,10 @@ mod tests {
             app_code: &str,
         ) -> Result<Option<OidcClientConfig>, BrainIdException> {
             Ok(self.configs.lock().unwrap().get(app_code).cloned())
+        }
+
+        async fn is_enabled(&self, app_code: &str) -> Result<bool, BrainIdException> {
+            Ok(!self.disabled.lock().unwrap().contains(app_code))
         }
     }
 
@@ -852,6 +881,7 @@ mod tests {
             auth_login_url: "https://auth.example.com/login".into(),
             configs: Arc::new(MemoryConfigStore {
                 configs: Mutex::new(map),
+                disabled: Mutex::new(HashSet::new()),
             }),
             app_access: Arc::new(TestAppAccess {
                 allowed: Arc::new(Mutex::new(applications.clone())),
@@ -1040,7 +1070,7 @@ mod tests {
         let access = decode_jwt(tokens["access_token"].as_str().unwrap());
         assert_eq!(access["iss"], issuer);
         assert_eq!(access["aud"], "app-client");
-        assert_eq!(access["sub"], "alice");
+        assert_eq!(access["sub"], "user-1");
         assert_eq!(
             access["exp"].as_i64().unwrap() - access["iat"].as_i64().unwrap(),
             600
@@ -1180,7 +1210,7 @@ mod tests {
         let tokens = body_json(response).await;
         assert_eq!(status, StatusCode::OK, "token response: {tokens}");
         let access = decode_jwt(tokens["access_token"].as_str().unwrap());
-        assert_eq!(access["sub"], "alice");
+        assert_eq!(access["sub"], "user-1");
         assert_eq!(
             access["iss"],
             "https://auth.example.com/apis/brainid.tolim.cn/v1/authorize/app-one/oidc"
@@ -1247,6 +1277,48 @@ mod tests {
             body["message"],
             Messages::get0("error.application.app.not_configured")
         );
+    }
+
+    #[tokio::test]
+    async fn disabled_app_rejects_token_introspection_and_userinfo() {
+        let config = app_config("app-1", "app-one", "app-client");
+        let shared = shared_for(vec![config.clone()]);
+        let mut state = (*shared).clone();
+        state.configs = Arc::new(MemoryConfigStore {
+            configs: Mutex::new(HashMap::from([("app-one".to_string(), config)])),
+            disabled: Mutex::new(HashSet::from(["app-one".to_string()])),
+        });
+        let app = routes().with_state(Arc::new(state));
+        let expected = Messages::get0("error.application.app.not_enabled");
+        let response = post_form(
+            &app,
+            &format!("{AUTH_BASE}/oauth2/token"),
+            Some(&basic("app-client", "secret")),
+            form(&[("grant_type", "authorization_code"), ("code", "missing")]),
+        )
+        .await;
+        assert_eq!(response.status(), StatusCode::INTERNAL_SERVER_ERROR);
+        assert_eq!(body_json(response).await["message"], expected);
+        let response = post_form(
+            &app,
+            &format!("{AUTH_BASE}/oauth2/introspect"),
+            Some(&basic("app-client", "secret")),
+            form(&[("token", "missing")]),
+        )
+        .await;
+        assert_eq!(response.status(), StatusCode::INTERNAL_SERVER_ERROR);
+        assert_eq!(body_json(response).await["message"], expected);
+        let response = send(
+            &app,
+            HttpRequest::builder()
+                .uri(format!("{AUTH_BASE}/oauth2/userinfo"))
+                .header("authorization", "Bearer missing")
+                .body(Body::empty())
+                .unwrap(),
+        )
+        .await;
+        assert_eq!(response.status(), StatusCode::INTERNAL_SERVER_ERROR);
+        assert_eq!(body_json(response).await["message"], expected);
     }
 
     #[tokio::test]
@@ -1390,8 +1462,12 @@ mod tests {
                 .unwrap(),
         )
         .await;
-        assert_eq!(response.status(), StatusCode::BAD_REQUEST);
-        assert_eq!(body_json(response).await["error"], "invalid_grant");
+        assert_eq!(response.status(), StatusCode::FORBIDDEN);
+        let body = body_json(response).await;
+        assert_eq!(
+            body["message"],
+            Messages::get0("error.communal.app.access_denied")
+        );
     }
 
     #[tokio::test]

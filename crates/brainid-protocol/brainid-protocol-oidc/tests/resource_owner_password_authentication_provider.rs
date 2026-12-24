@@ -113,10 +113,7 @@ fn maps_authentication_failures_to_invalid_grant() {
     );
     let error = provider.authenticate(&bad).unwrap_err();
     assert_eq!(error.error_code(), Some(error_codes::INVALID_GRANT));
-    assert_eq!(
-        error.oauth_error().unwrap().description.as_deref(),
-        Some("bad credentials")
-    );
+    assert_eq!(error.oauth_error().unwrap().description.as_deref(), None);
     assert_eq!(generator.call_count(), 0);
 
     struct MissingUser;
@@ -138,13 +135,7 @@ fn maps_authentication_failures_to_invalid_grant() {
         .authenticate(&request(&client, &["openid"], "client_secret_basic"))
         .unwrap_err();
     assert_eq!(error.error_code(), Some(error_codes::INVALID_GRANT));
-    assert_eq!(
-        error.oauth_error().unwrap().description.as_deref(),
-        Some(
-            brainid_support::i18n::Messages::get0("error.protocol.oidc.username_not_found")
-                .as_str()
-        )
-    );
+    assert_eq!(error.oauth_error().unwrap().description.as_deref(), None);
 }
 
 #[test]

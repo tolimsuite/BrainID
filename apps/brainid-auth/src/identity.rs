@@ -63,6 +63,8 @@ pub fn to_third_party_user(
     }
 }
 
+const DUMMY_PASSWORD_HASH: &str = "{argon2}$argon2id$v=19$m=16384,t=2,p=1$e/9WsFzHoWKGXLSVeqDZLw$ox1mAkXY+cBQ+47MHO6KG5FiI5IjJEjF/rAJGtmcqtk";
+
 /// Resource owner password grant authenticator backed by the same user lookup and password encoder
 /// as the interactive login.
 pub struct PasswordGrantAuthenticator {
@@ -111,15 +113,24 @@ impl PasswordGrantAuthenticator {
         username: &str,
         password: &str,
     ) -> Result<PrincipalAuthentication, PasswordAuthenticationError> {
-        let user = self
-            .users
-            .find_user(username)
-            .await
-            .map_err(|_| PasswordAuthenticationError::BadCredentials {
+        let user = self.users.find_user(username).await.map_err(|_| {
+            PasswordAuthenticationError::BadCredentials {
                 description: Messages::get0("error.uc.userdetail.invalid_credentials"),
-            })?
-            .ok_or(PasswordAuthenticationError::UsernameNotFound)?;
+            }
+        })?;
+        let Some(user) = user else {
+            let _ = self.encoder.matches(password, DUMMY_PASSWORD_HASH);
+            return Err(PasswordAuthenticationError::BadCredentials {
+                description: Messages::get0("error.uc.userdetail.invalid_credentials"),
+            });
+        };
         let details = SsoUserDetails::from_user(&user, Vec::new());
+        let encoded_password = details
+            .password
+            .as_deref()
+            .filter(|value| !value.is_empty())
+            .unwrap_or(DUMMY_PASSWORD_HASH);
+        let password_matches = self.encoder.matches(password, encoded_password);
         if !details.enabled {
             return Err(PasswordAuthenticationError::AccountStatus {
                 description: Messages::get0("error.core.authentication.account_disabled"),
@@ -130,10 +141,7 @@ impl PasswordGrantAuthenticator {
                 description: Messages::get0("error.core.authentication.account_locked"),
             });
         }
-        if !self
-            .encoder
-            .matches(password, details.password.as_deref().unwrap_or_default())
-        {
+        if !password_matches {
             return Err(PasswordAuthenticationError::BadCredentials {
                 description: Messages::get0("error.uc.userdetail.invalid_credentials"),
             });
@@ -424,6 +432,7 @@ fn idp_not_exist() -> BrainIdException {
 mod tests {
     use std::collections::{BTreeMap, HashMap};
     use std::sync::Mutex;
+    use std::sync::atomic::{AtomicUsize, Ordering};
 
     use chrono::NaiveDate;
 
@@ -856,5 +865,144 @@ mod tests {
         .await
         .unwrap();
         assert_eq!(recorder.calls.lock().unwrap().as_slice(), ["alice"]);
+    }
+
+    #[tokio::test]
+    async fn password_grant_rejects_unknown_users_like_wrong_passwords() {
+        let password = crate::password::Argon2PasswordEncoder
+            .encode("secret")
+            .unwrap();
+        let lookup = Arc::new(FakeLookup {
+            user: Mutex::new(Some(UserEntity {
+                base: BaseEntity {
+                    id: Some("user-1".into()),
+                    ..Default::default()
+                },
+                username: Some("alice".into()),
+                password: Some(password),
+                ..Default::default()
+            })),
+        });
+        let authenticator = PasswordGrantAuthenticator::new(
+            lookup.clone(),
+            Arc::new(crate::password::Argon2PasswordEncoder),
+        );
+        let known = crate::oidc_http::OidcPasswordAuthenticator::authenticate_password(
+            &authenticator,
+            "alice",
+            "wrong",
+        )
+        .await
+        .unwrap_err();
+        *lookup.user.lock().unwrap() = None;
+        let unknown = crate::oidc_http::OidcPasswordAuthenticator::authenticate_password(
+            &authenticator,
+            "nobody",
+            "wrong",
+        )
+        .await
+        .unwrap_err();
+        let description = |error: PasswordAuthenticationError| match error {
+            PasswordAuthenticationError::BadCredentials { description } => description,
+            other => panic!("unexpected password grant error: {other:?}"),
+        };
+        assert_eq!(description(known), description(unknown));
+    }
+
+    struct CountingEncoder {
+        inner: crate::password::Argon2PasswordEncoder,
+        calls: Arc<AtomicUsize>,
+    }
+
+    impl PasswordEncoder for CountingEncoder {
+        fn matches(&self, raw_password: &str, encoded_password: &str) -> bool {
+            self.calls.fetch_add(1, Ordering::SeqCst);
+            self.inner.matches(raw_password, encoded_password)
+        }
+
+        fn encode(&self, raw_password: &str) -> Result<String, BrainIdException> {
+            self.inner.encode(raw_password)
+        }
+    }
+
+    #[tokio::test]
+    async fn password_grant_hashes_once_on_every_credential_failure_path() {
+        assert!(
+            crate::password::Argon2PasswordEncoder
+                .matches("brainid-dummy-password", DUMMY_PASSWORD_HASH)
+        );
+        let password = crate::password::Argon2PasswordEncoder
+            .encode("secret")
+            .unwrap();
+        let base_user = UserEntity {
+            base: BaseEntity {
+                id: Some("user-1".into()),
+                ..Default::default()
+            },
+            username: Some("alice".into()),
+            password: Some(password),
+            ..Default::default()
+        };
+        let lookup = Arc::new(FakeLookup {
+            user: Mutex::new(Some(base_user.clone())),
+        });
+        let calls = Arc::new(AtomicUsize::new(0));
+        let authenticator = PasswordGrantAuthenticator::new(
+            lookup.clone(),
+            Arc::new(CountingEncoder {
+                inner: crate::password::Argon2PasswordEncoder,
+                calls: calls.clone(),
+            }),
+        );
+        let error = crate::oidc_http::OidcPasswordAuthenticator::authenticate_password(
+            &authenticator,
+            "alice",
+            "wrong",
+        )
+        .await
+        .unwrap_err();
+        assert!(matches!(
+            error,
+            PasswordAuthenticationError::BadCredentials { .. }
+        ));
+        assert_eq!(calls.load(Ordering::SeqCst), 1);
+
+        calls.store(0, Ordering::SeqCst);
+        *lookup.user.lock().unwrap() = None;
+        let error = crate::oidc_http::OidcPasswordAuthenticator::authenticate_password(
+            &authenticator,
+            "nobody",
+            "wrong",
+        )
+        .await
+        .unwrap_err();
+        assert!(matches!(
+            error,
+            PasswordAuthenticationError::BadCredentials { .. }
+        ));
+        assert_eq!(calls.load(Ordering::SeqCst), 1);
+
+        for status in [
+            brainid_communal::enums::UserStatus::Disabled,
+            brainid_communal::enums::UserStatus::Locked,
+        ] {
+            calls.store(0, Ordering::SeqCst);
+            *lookup.user.lock().unwrap() = Some(UserEntity {
+                status: Some(status),
+                ..base_user.clone()
+            });
+            let error = crate::oidc_http::OidcPasswordAuthenticator::authenticate_password(
+                &authenticator,
+                "alice",
+                "secret",
+            )
+            .await
+            .unwrap_err();
+            assert!(matches!(
+                error,
+                PasswordAuthenticationError::AccountStatus { .. }
+            ));
+            assert_eq!(calls.load(Ordering::SeqCst), 1);
+        }
     }
 }

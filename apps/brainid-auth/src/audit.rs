@@ -5,6 +5,7 @@ use brainid_audit::event::authentication::{Authentication, AuthenticationDetails
 use brainid_audit::event::publish::{AuditEventPublish, AuditEventSink, AuditPublishContext};
 use brainid_audit::event::types::EventType;
 use brainid_audit::request::parse_user_agent;
+use brainid_core::security::session_termination::hash_session_id;
 use brainid_support::i18n::Messages;
 use brainid_support::security::userdetails::UserType;
 use brainid_support::trace;
@@ -88,7 +89,7 @@ pub fn authentication_context(
     );
     let context = AuditPublishContext {
         request_id: trace::current(),
-        session_id: Some(session_id.to_string()),
+        session_id: Some(hash_session_id(session_id)),
         authentication: Some(authentication.clone()),
         user_agent: Some(user_agent),
         geo_location: geo_location.cloned(),
@@ -103,7 +104,7 @@ pub fn request_audit_context(
 ) -> AuditPublishContext {
     AuditPublishContext {
         request_id: trace::current(),
-        session_id: session_id.map(str::to_string),
+        session_id: session_id.map(hash_session_id),
         authentication: None,
         user_agent: Some(parse_user_agent(user_agent_header)),
         geo_location: geo_location.cloned(),
@@ -303,7 +304,11 @@ mod tests {
         let audit = &events[0];
         assert_eq!(audit.event.event_type, EventType::LoginUc);
         assert_eq!(audit.event.status, EventStatus::Success);
-        assert_eq!(audit.session_id.as_deref(), Some("session-1"));
+        assert_eq!(
+            audit.session_id.as_deref(),
+            Some(hash_session_id("session-1").as_str())
+        );
+        assert_ne!(audit.session_id.as_deref(), Some("session-1"));
         let content: serde_json::Value =
             serde_json::from_str(audit.event.content.as_deref().unwrap()).unwrap();
         assert_eq!(content["auth_type"], "username_password");
@@ -376,7 +381,11 @@ mod tests {
         assert_eq!(actor.r#type, UserType::user());
         assert_eq!(actor.auth_type, None);
         assert!(audit.targets.is_none());
-        assert_eq!(audit.session_id.as_deref(), Some("session-1"));
+        assert_eq!(
+            audit.session_id.as_deref(),
+            Some(hash_session_id("session-1").as_str())
+        );
+        assert_ne!(audit.session_id.as_deref(), Some("session-1"));
     }
 
     #[test]
@@ -401,6 +410,48 @@ mod tests {
             serde_json::from_str(audit.event.content.as_deref().unwrap()).unwrap();
         assert_eq!(content["desc"], "alice: Sign out of uc");
         assert_eq!(audit.targets.as_ref().unwrap()[0].r#type, TargetType::Uc);
+        assert_eq!(
+            audit.session_id.as_deref(),
+            Some(hash_session_id("session-1").as_str())
+        );
+    }
+
+    #[test]
+    fn login_and_logout_events_share_a_hashed_session_correlation_id() {
+        let (publisher, events) = publisher();
+        publish_login_success(
+            publisher,
+            "user-1",
+            "alice",
+            UserType::user(),
+            Some("username_password"),
+            "session-secret",
+            None,
+            None,
+        );
+        let publisher = AuditEventPublish::new(RecordingSink {
+            events: events.clone(),
+        });
+        publish_logout_success(
+            publisher,
+            "user-1",
+            "alice",
+            UserType::user(),
+            Some("username_password"),
+            "session-secret",
+            None,
+            None,
+        );
+        let events = events.borrow();
+        assert_eq!(events.len(), 2);
+        let expected = hash_session_id("session-secret");
+        assert_eq!(events[0].session_id.as_deref(), Some(expected.as_str()));
+        assert_eq!(events[1].session_id.as_deref(), Some(expected.as_str()));
+        assert!(
+            events
+                .iter()
+                .all(|event| event.session_id.as_deref() != Some("session-secret"))
+        );
     }
 }
 

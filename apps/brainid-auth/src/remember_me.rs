@@ -109,8 +109,8 @@ pub fn create_token_cookie_value(
     (value, token_lifetime)
 }
 
-/// Extracts the username field from a remember-me cookie without validating its signature.
-pub fn username_from_cookie(cookie_value: &str) -> Option<String> {
+/// Extracts the username from an unverified cookie for account lookup only, never for failure accounting.
+pub fn unverified_username_from_cookie(cookie_value: &str) -> Option<String> {
     let tokens = decode_cookie_tokens(cookie_value).ok()?;
     if tokens.len() == 3 || tokens.len() == 4 {
         Some(tokens[0].clone())
@@ -317,13 +317,13 @@ mod tests {
     }
 
     #[test]
-    fn extracts_the_username_without_verifying_the_signature() {
+    fn extracts_the_unverified_username_for_account_lookup_only() {
         let (value, _) = create_token_cookie_value("alice@example.com", PASSWORD, KEY, 1_000, 60);
         assert_eq!(
-            username_from_cookie(&value).as_deref(),
+            unverified_username_from_cookie(&value).as_deref(),
             Some("alice@example.com")
         );
-        assert_eq!(username_from_cookie("not-base64!!"), None);
+        assert_eq!(unverified_username_from_cookie("not-base64!!"), None);
     }
 
     #[test]

@@ -73,7 +73,7 @@ use brainid_auth::rate_limit::{
 };
 use brainid_auth::remember_me::{
     DEFAULT_REMEMBER_ME_VALIDITY_SECONDS, clear_remember_me_cookie_header,
-    issue_remember_me_cookie, username_from_cookie, verify_cookie_value,
+    issue_remember_me_cookie, unverified_username_from_cookie, verify_cookie_value,
 };
 use brainid_auth::session_termination::PgSessionRevocation;
 use brainid_communal::entity::authn::IdentityProviderEntity;
@@ -454,11 +454,7 @@ impl LoginFailureRecorder for PgLoginFailureRecorder {
     }
 }
 
-async fn current_status(
-    State(state): State<AppState>,
-    headers: HeaderMap,
-    client_ip: Option<Extension<LoginClientIp>>,
-) -> Response {
+async fn current_status(State(state): State<AppState>, headers: HeaderMap) -> Response {
     let mut result = CurrentStatusResult {
         authenticated: false,
         status: None,
@@ -504,21 +500,7 @@ async fn current_status(
                     result.status = Some(SessionStatus::RequireResetPassword);
                 }
             }
-            RememberMeOutcome::Invalid { username } => {
-                if let Some(username) = username {
-                    record_login_failure_for(
-                        &state,
-                        &username,
-                        LoginFailureContext {
-                            session_id: session_id_from_headers(&headers),
-                            client_ip: client_ip
-                                .as_ref()
-                                .map(|Extension(LoginClientIp(ip))| ip.clone()),
-                            user_agent: brainid_auth::audit::user_agent_header(&headers),
-                        },
-                    )
-                    .await;
-                }
+            RememberMeOutcome::Invalid => {
                 clear_remember_me = true;
             }
             RememberMeOutcome::Absent => {}
@@ -537,12 +519,43 @@ enum RememberMeOutcome {
         user: Box<brainid_communal::entity::account::UserEntity>,
         username: String,
     },
-    Invalid {
-        username: Option<String>,
-    },
+    Invalid,
+}
+
+#[async_trait]
+trait RememberMeUserLookup: Send + Sync {
+    async fn find_for_login(
+        &self,
+        keyword: &str,
+    ) -> Result<Option<brainid_communal::entity::account::UserEntity>, BrainIdException>;
+}
+
+#[async_trait]
+impl RememberMeUserLookup for PgUserRepository {
+    async fn find_for_login(
+        &self,
+        keyword: &str,
+    ) -> Result<Option<brainid_communal::entity::account::UserEntity>, BrainIdException> {
+        PgUserRepository::find_for_login(self, keyword).await
+    }
 }
 
 async fn resolve_remember_me(state: &AppState, headers: &HeaderMap) -> RememberMeOutcome {
+    resolve_remember_me_with(
+        &PgUserRepository::new(state.pool.clone()),
+        &state.remember_me_key,
+        headers,
+        Utc::now().timestamp_millis(),
+    )
+    .await
+}
+
+async fn resolve_remember_me_with(
+    users: &dyn RememberMeUserLookup,
+    remember_me_key: &str,
+    headers: &HeaderMap,
+    now_millis: i64,
+) -> RememberMeOutcome {
     let Some(cookie_header) = headers
         .get(header::COOKIE)
         .and_then(|value| value.to_str().ok())
@@ -552,22 +565,13 @@ async fn resolve_remember_me(state: &AppState, headers: &HeaderMap) -> RememberM
     let Some(raw) = web::cookie_value(cookie_header, REMEMBER_ME_COOKIE_NAME) else {
         return RememberMeOutcome::Absent;
     };
-    let Some(username) = username_from_cookie(&raw) else {
-        return RememberMeOutcome::Invalid { username: None };
+    let Some(username) = unverified_username_from_cookie(&raw) else {
+        return RememberMeOutcome::Invalid;
     };
-    match PgUserRepository::new(state.pool.clone())
-        .find_for_login(&username)
-        .await
-    {
+    match users.find_for_login(&username).await {
         Ok(Some(user)) => {
             let valid = user.password.as_deref().is_some_and(|password| {
-                verify_cookie_value(
-                    &raw,
-                    password,
-                    &state.remember_me_key,
-                    Utc::now().timestamp_millis(),
-                )
-                .is_ok()
+                verify_cookie_value(&raw, password, remember_me_key, now_millis).is_ok()
             }) && !user.is_disabled()
                 && !user.is_locked();
             if valid {
@@ -576,17 +580,13 @@ async fn resolve_remember_me(state: &AppState, headers: &HeaderMap) -> RememberM
                     username,
                 }
             } else {
-                RememberMeOutcome::Invalid {
-                    username: Some(username),
-                }
+                RememberMeOutcome::Invalid
             }
         }
-        Ok(None) => RememberMeOutcome::Invalid {
-            username: Some(username),
-        },
+        Ok(None) => RememberMeOutcome::Invalid,
         Err(error) => {
             tracing::warn!(%error, "{}", brainid_support::i18n::Messages::get0("log.auth.remember_me.user_lookup_failed"));
-            RememberMeOutcome::Invalid { username: None }
+            RememberMeOutcome::Invalid
         }
     }
 }
@@ -1655,7 +1655,24 @@ fn inject_session_cookie_header(request: &mut Request, session_id: &str) {
         .and_then(|value| value.to_str().ok())
         .filter(|value| !value.is_empty())
     {
-        Some(existing) => format!("{existing}; {cookie}"),
+        Some(existing) => {
+            let retained = existing
+                .split(';')
+                .map(str::trim)
+                .filter(|part| {
+                    !part.is_empty()
+                        && part
+                            .split_once('=')
+                            .is_none_or(|(name, _)| name.trim() != web::SESSION_COOKIE_NAME)
+                })
+                .collect::<Vec<_>>()
+                .join("; ");
+            if retained.is_empty() {
+                cookie
+            } else {
+                format!("{retained}; {cookie}")
+            }
+        }
         None => cookie,
     };
     if let Ok(value) = HeaderValue::from_str(&value) {
@@ -1712,33 +1729,27 @@ async fn remember_me_middleware(
     }
     match resolve_remember_me(&state, &headers).await {
         RememberMeOutcome::Absent => next.run(request).await,
-        RememberMeOutcome::Invalid { username } => {
-            if let Some(username) = username {
-                record_login_failure_for(
-                    &state,
-                    &username,
-                    LoginFailureContext {
-                        session_id: session_id_from_headers(&headers),
-                        client_ip: Some(client_ip_for_request(&state, &request)),
-                        user_agent: brainid_auth::audit::user_agent_header(&headers),
-                    },
-                )
-                .await;
-            }
+        RememberMeOutcome::Invalid => {
             let mut response = next.run(request).await;
             append_clear_remember_me(&mut response);
             response
         }
         RememberMeOutcome::Valid { user, username } => {
             let existing = session_id_from_headers(&headers);
-            let created = existing.is_none();
-            let session_id = existing.unwrap_or_else(|| uuid::Uuid::new_v4().to_string());
+            let store = RedisSessionStore::new(state.redis.clone());
+            let session_id = match store
+                .rotate_session_id(existing.as_deref().unwrap_or_default())
+                .await
+            {
+                Ok(session_id) => session_id,
+                Err(exception) => return exception_response(&exception),
+            };
             let user_id = user.base.id.clone().unwrap_or_default();
             let need_change_password = user.need_change_password.unwrap_or(false);
             let user_type = user.user_type.clone().unwrap_or_else(UserType::user);
             let authorities =
                 brainid_auth::login_flow::factor_authorities_for_provider(Some("remember_me"));
-            if set_session_authentication(
+            if let Err(exception) = set_session_authentication(
                 &state,
                 &session_id,
                 &user_id,
@@ -1750,18 +1761,13 @@ async fn remember_me_middleware(
                 &authorities,
             )
             .await
-            .is_err()
             {
-                return next.run(request).await;
+                return exception_response(&exception);
             }
             enforce_session_maximum(&state, &session_id, &username).await;
-            if created {
-                inject_session_cookie_header(&mut request, &session_id);
-            }
+            inject_session_cookie_header(&mut request, &session_id);
             let mut response = next.run(request).await;
-            if created {
-                response.extensions_mut().insert(SessionCookie(session_id));
-            }
+            response.extensions_mut().insert(SessionCookie(session_id));
             response
         }
     }
@@ -2139,7 +2145,6 @@ async fn main() {
         state: state.clone(),
     });
     let otp_login_state = OtpLoginState {
-        keyword_users: login_users.clone(),
         recipients: Arc::new(PgUserRepository::new(state.pool.clone()))
             as Arc<dyn OtpRecipientLookup>,
         otp: state.otp.clone(),
@@ -2350,6 +2355,8 @@ async fn shutdown_signal() {
 
 #[cfg(test)]
 mod tests {
+    use std::sync::Mutex;
+
     use super::*;
 
     #[test]
@@ -2418,6 +2425,113 @@ mod tests {
         assert_eq!(none.provider.unwrap().provider.as_deref(), Some("none"));
         assert!(none.province_code.is_none());
         assert!(geo_location_with_setting(None, None).is_none());
+    }
+
+    struct FakeRememberMeUsers {
+        user: Option<brainid_communal::entity::account::UserEntity>,
+        lookups: Mutex<Vec<String>>,
+    }
+
+    #[async_trait]
+    impl RememberMeUserLookup for FakeRememberMeUsers {
+        async fn find_for_login(
+            &self,
+            keyword: &str,
+        ) -> Result<Option<brainid_communal::entity::account::UserEntity>, BrainIdException>
+        {
+            self.lookups.lock().unwrap().push(keyword.to_string());
+            Ok(self.user.clone())
+        }
+    }
+
+    fn remember_me_headers(cookie: &str) -> HeaderMap {
+        let mut headers = HeaderMap::new();
+        headers.insert(
+            header::COOKIE,
+            HeaderValue::from_str(&format!("{REMEMBER_ME_COOKIE_NAME}={cookie}")).unwrap(),
+        );
+        headers
+    }
+
+    #[tokio::test]
+    async fn forged_remember_me_cookie_is_invalid_without_an_account_keyword() {
+        let password = "$argon2id$hash";
+        let users = FakeRememberMeUsers {
+            user: Some(brainid_communal::entity::account::UserEntity {
+                base: brainid_support::repository::base::BaseEntity {
+                    id: Some("user-1".into()),
+                    ..Default::default()
+                },
+                username: Some("alice".into()),
+                password: Some(password.into()),
+                ..Default::default()
+            }),
+            lookups: Mutex::new(Vec::new()),
+        };
+        let (valid, _) = brainid_auth::remember_me::create_token_cookie_value(
+            "alice",
+            password,
+            "remember-key",
+            1_000,
+            3_600,
+        );
+        let valid_outcome =
+            resolve_remember_me_with(&users, "remember-key", &remember_me_headers(&valid), 1_001)
+                .await;
+        assert!(matches!(valid_outcome, RememberMeOutcome::Valid { .. }));
+
+        let (forged, _) = brainid_auth::remember_me::create_token_cookie_value(
+            "alice",
+            password,
+            "other-key",
+            1_000,
+            3_600,
+        );
+        let forged_outcome =
+            resolve_remember_me_with(&users, "remember-key", &remember_me_headers(&forged), 1_001)
+                .await;
+        assert!(matches!(forged_outcome, RememberMeOutcome::Invalid));
+        assert_eq!(users.lookups.lock().unwrap().as_slice(), ["alice", "alice"]);
+    }
+
+    #[test]
+    fn remember_me_session_injection_replaces_the_previous_session_cookie() {
+        let existing = format!(
+            "theme=dark; {}={}; locale=zh-CN",
+            web::SESSION_COOKIE_NAME,
+            web::session_cookie_value("old-session")
+        );
+        let mut request = Request::builder()
+            .header(header::COOKIE, existing)
+            .body(axum::body::Body::empty())
+            .unwrap();
+        inject_session_cookie_header(&mut request, "rotated-session");
+        let cookie = request
+            .headers()
+            .get(header::COOKIE)
+            .unwrap()
+            .to_str()
+            .unwrap();
+        assert_eq!(
+            web::cookie_value(cookie, web::SESSION_COOKIE_NAME),
+            Some(web::session_cookie_value("rotated-session"))
+        );
+        assert_eq!(web::cookie_value(cookie, "theme"), Some("dark".into()));
+        assert_eq!(web::cookie_value(cookie, "locale"), Some("zh-CN".into()));
+        assert!(!cookie.contains("old-session"));
+
+        let mut fresh = Request::builder().body(axum::body::Body::empty()).unwrap();
+        inject_session_cookie_header(&mut fresh, "first-session");
+        let cookie = fresh
+            .headers()
+            .get(header::COOKIE)
+            .unwrap()
+            .to_str()
+            .unwrap();
+        assert_eq!(
+            web::cookie_value(cookie, web::SESSION_COOKIE_NAME),
+            Some(web::session_cookie_value("first-session"))
+        );
     }
 
     #[tokio::test]

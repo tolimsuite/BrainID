@@ -301,15 +301,14 @@ fn matches_region(
     if scope == Some(AuthenticationPolicyRegionScope::Unlimited) {
         return true;
     }
-    let Some(province_code) = geo_location
+    let province_code = geo_location
         .and_then(|location| location.province_code.as_deref())
-        .filter(|code| !code.trim().is_empty())
-    else {
-        return false;
-    };
-    let inside = regions
-        .iter()
-        .any(|region| region.region_code.as_deref() == Some(province_code));
+        .filter(|code| !code.trim().is_empty());
+    let inside = province_code.is_some_and(|province_code| {
+        regions
+            .iter()
+            .any(|region| region.region_code.as_deref() == Some(province_code))
+    });
     if scope == Some(AuthenticationPolicyRegionScope::Inside) {
         inside
     } else {
@@ -549,7 +548,7 @@ mod tests {
     }
 
     #[test]
-    fn applies_region_scope_and_fails_closed_when_location_is_unknown() {
+    fn applies_region_scope_and_treats_unknown_location_as_outside() {
         let mut repository = RecordingRepository::default();
         repository.snapshot.policies = vec![AuthenticationPolicyEntity {
             region_scope: Some(AuthenticationPolicyRegionScope::Inside),
@@ -583,6 +582,20 @@ mod tests {
                 .unwrap()
                 .mfa_required()
         );
+        assert!(
+            !evaluator
+                .evaluate(
+                    "user-1",
+                    Some(&GeoLocation {
+                        ip: Some("2001:db8::1".to_string()),
+                        province_code: None,
+                        ..GeoLocation::default()
+                    }),
+                    now(),
+                )
+                .unwrap()
+                .mfa_required()
+        );
 
         repository.snapshot.policies[0].region_scope =
             Some(AuthenticationPolicyRegionScope::Outside);
@@ -600,10 +613,45 @@ mod tests {
                 .mfa_required()
         );
         assert!(
-            !evaluator
+            evaluator
                 .evaluate("user-1", None, now())
                 .unwrap()
                 .mfa_required()
         );
+        assert!(
+            evaluator
+                .evaluate(
+                    "user-1",
+                    Some(&GeoLocation {
+                        ip: Some("2001:db8::1".to_string()),
+                        province_code: None,
+                        ..GeoLocation::default()
+                    }),
+                    now(),
+                )
+                .unwrap()
+                .mfa_required()
+        );
+    }
+
+    #[test]
+    fn denies_an_unknown_region_for_an_outside_deny_policy() {
+        let mut repository = RecordingRepository::default();
+        repository.snapshot.policies = vec![AuthenticationPolicyEntity {
+            region_scope: Some(AuthenticationPolicyRegionScope::Outside),
+            ..policy("outside-deny", AuthenticationPolicyEffect::Deny)
+        }];
+        repository
+            .snapshot
+            .regions
+            .push(AuthenticationPolicyRegionEntity {
+                base: BaseEntity::default(),
+                policy_id: Some("outside-deny".into()),
+                region_code: Some("220000".into()),
+            });
+        let evaluator = AuthenticationPolicyEvaluator::new(&repository);
+        let decision = evaluator.evaluate("user-1", None, now()).unwrap();
+        assert!(!decision.allowed());
+        assert_eq!(decision.matched_policy_id(), Some("outside-deny"));
     }
 }

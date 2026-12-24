@@ -362,6 +362,9 @@ pub async fn device_verification(
     body: Bytes,
 ) -> Response {
     let params = oidc_http::authorize_parameters(&method, uri.query(), &body);
+    if method == Method::POST && !oidc_http::csrf_request_valid(&headers, &params) {
+        return StatusCode::FORBIDDEN.into_response();
+    }
     if params.get_first(parameter_names::USER_CODE).is_none() {
         return StatusCode::NOT_FOUND.into_response();
     }
@@ -424,35 +427,26 @@ pub async fn device_verification(
         Ok(value) => value,
         Err(_) => return oidc_http::internal_error_response(),
     };
-    let consent_required = !current_consent
-        .as_ref()
-        .is_some_and(|consent| consent.scopes.is_superset(&authorization.requested_scopes));
-    if consent_required {
-        let consent_state = URL_SAFE_NO_PAD.encode(brainid_support::crypto::random_bytes(32));
-        authorization.principal = Some(principal.clone());
-        authorization.consent_state = Some(consent_state.clone());
-        if store.save(&device_code, &authorization).is_err() {
-            return oidc_http::internal_error_response();
-        }
-        let html = render_device_consent_page(
-            &client.client_id,
-            principal.name(),
-            &authorization.requested_scopes,
-            current_consent.as_ref().map(|consent| &consent.scopes),
-            &consent_state,
-            &user_code,
-            uri.path(),
-        );
-        return oidc_http::html_response(html);
-    }
-    authorization.principal = Some(principal);
-    authorization.authorized_scopes = Some(authorization.requested_scopes.clone());
-    authorization.user_code_invalidated = true;
-    authorization.consent_state = None;
+    let Some(csrf_token) = oidc_http::csrf_form_token(&headers) else {
+        return oidc_http::redirect(&uri.to_string());
+    };
+    let consent_state = URL_SAFE_NO_PAD.encode(brainid_support::crypto::random_bytes(32));
+    authorization.principal = Some(principal.clone());
+    authorization.consent_state = Some(consent_state.clone());
     if store.save(&device_code, &authorization).is_err() {
         return oidc_http::internal_error_response();
     }
-    oidc_http::redirect(DEVICE_CONSENT_SUCCESS_REDIRECT)
+    let html = render_device_consent_page(
+        &client.client_id,
+        principal.name(),
+        &authorization.requested_scopes,
+        current_consent.as_ref().map(|consent| &consent.scopes),
+        &csrf_token,
+        &consent_state,
+        &user_code,
+        uri.path(),
+    );
+    oidc_http::html_response(html)
 }
 
 async fn submit_device_consent(
@@ -585,6 +579,7 @@ fn render_device_consent_page(
     principal_name: &str,
     requested_scopes: &BTreeSet<String>,
     previously_authorized: Option<&BTreeSet<String>>,
+    csrf_token: &str,
     state: &str,
     user_code: &str,
     action: &str,
@@ -592,6 +587,7 @@ fn render_device_consent_page(
     let client_id = oidc_http::escape_html(client_id);
     let principal_name = oidc_http::escape_html(principal_name);
     let state = oidc_http::escape_html(state);
+    let csrf_token = oidc_http::escape_html(csrf_token);
     let user_code = oidc_http::escape_html(user_code);
     let action = oidc_http::escape_html(action);
     let previously = previously_authorized.cloned().unwrap_or_default();
@@ -624,6 +620,7 @@ fn render_device_consent_page(
             "<p>You have provided the code <span>{user_code}</span>. Verify that this code matches what is shown on your device.</p>",
             "{previous}",
             "<form name=\"consent_form\" method=\"post\" action=\"{action}\">",
+            "<input type=\"hidden\" name=\"_csrf\" value=\"{csrf_token}\">",
             "<input type=\"hidden\" name=\"client_id\" value=\"{client_id}\">",
             "<input type=\"hidden\" name=\"state\" value=\"{state}\">",
             "<input type=\"hidden\" name=\"user_code\" value=\"{user_code}\">",
@@ -636,6 +633,7 @@ fn render_device_consent_page(
         user_code = user_code,
         previous = previous,
         action = action,
+        csrf_token = csrf_token,
         state = state,
         checkboxes = checkboxes,
     )

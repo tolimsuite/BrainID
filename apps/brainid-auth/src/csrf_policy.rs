@@ -13,7 +13,7 @@ const IGNORED_ENDPOINTS: &[(&str, &[&str])] = &[
     (oidc::TOKEN_REVOCATION_ENDPOINT, &["POST"]),
     (oidc::OIDC_USER_INFO_ENDPOINT, &["GET", "POST"]),
     (oidc::DEVICE_AUTHORIZATION_ENDPOINT, &["POST"]),
-    (oidc::DEVICE_VERIFICATION_ENDPOINT, &["GET", "POST"]),
+    (oidc::DEVICE_VERIFICATION_ENDPOINT, &["GET"]),
 ];
 
 fn path_matches(pattern: &str, path: &str) -> bool {
@@ -53,7 +53,6 @@ mod tests {
             (Method::POST, format!("{BASE}/oauth2/userinfo")),
             (Method::POST, format!("{BASE}/oauth2/device_authorization")),
             (Method::GET, format!("{BASE}/oauth2/device_verification")),
-            (Method::POST, format!("{BASE}/oauth2/device_verification")),
             (
                 Method::GET,
                 format!("{BASE}/oidc/.well-known/openid-configuration"),
@@ -75,6 +74,7 @@ mod tests {
             (Method::POST, format!("{BASE}/oidc/connect/register")),
             (Method::POST, format!("{BASE}/oidc/unknown")),
             (Method::POST, format!("{BASE}/oauth2/auth/consent")),
+            (Method::POST, format!("{BASE}/oauth2/device_verification")),
             (Method::POST, format!("{BASE}/oauth2/unknown")),
         ] {
             assert!(!ignored(&method, &path), "{method} {path}");

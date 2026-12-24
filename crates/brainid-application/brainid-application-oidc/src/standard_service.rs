@@ -261,17 +261,6 @@ impl ApplicationService for OidcStandardApplicationService {
         if converted.reuse_refresh_token.is_some() {
             entity.reuse_refresh_token = converted.reuse_refresh_token;
         }
-        if entity.require_proof_key == Some(true) {
-            if !entity
-                .client_auth_methods
-                .iter()
-                .any(|method| method == "none")
-            {
-                entity.client_auth_methods.push("none".to_string());
-            }
-        } else {
-            entity.client_auth_methods.retain(|method| method != "none");
-        }
         self.service.app_oidc_config_repository().save(entity).await
     }
 
@@ -737,7 +726,7 @@ mod tests {
     }
 
     #[tokio::test]
-    async fn save_config_merges_fields_and_manages_none_client_auth() {
+    async fn save_config_merges_fields_without_enabling_public_client_auth() {
         let repos = Arc::new(FakeRepos::default());
         repos.seed_app("app-1");
         repos.oidc_entities.lock().unwrap().insert(
@@ -785,10 +774,7 @@ mod tests {
             );
             assert_eq!(entity.grant_scopes, vec!["openid"]);
             assert_eq!(entity.require_proof_key, Some(true));
-            assert_eq!(
-                entity.client_auth_methods,
-                vec!["client_secret_basic", "none"]
-            );
+            assert_eq!(entity.client_auth_methods, vec!["client_secret_basic"]);
             assert_eq!(
                 entity.refresh_token_time_to_live,
                 Some(Duration::minutes(30))
