@@ -4,7 +4,7 @@
  * BrainID
  * BrainID identity and authorization API
  *
- * The version of the OpenAPI document: 0.1.9-ga
+ * The version of the OpenAPI document: 0.1.10-ga
  *
  *
  * This file is part of the checked-in BrainID API client.
@@ -22,6 +22,8 @@ import { DUMMY_BASE_URL, assertParamExists, setApiKeyToObject, setBasicAuthToObj
 import { BASE_PATH, COLLECTION_FORMATS, type RequestArgs, BaseAPI, RequiredError, operationServerMap } from '../base';
 // @ts-ignore
 import type { AdministratorCreateParam } from '../models';
+// @ts-ignore
+import type { AdministratorResetPasswordParam } from '../models';
 // @ts-ignore
 import type { AdministratorUpdateParam } from '../models';
 // @ts-ignore
@@ -329,16 +331,13 @@ export const SystemAdministratorApiAxiosParamCreator = function (configuration?:
         /**
          *
          * @summary Reset administrator password
-         * @param {string} id ID
-         * @param {string} password Password
+         * @param {AdministratorResetPasswordParam} administratorResetPasswordParam
          * @param {*} [options] Override http request option.
          * @throws {RequiredError}
          */
-        mgtAdministratorResetAdministratorPassword: async (id: string, password: string, options: RawAxiosRequestConfig = {}): Promise<RequestArgs> => {
-            // verify required parameter 'id' is not null or undefined
-            assertParamExists('mgtAdministratorResetAdministratorPassword', 'id', id)
-            // verify required parameter 'password' is not null or undefined
-            assertParamExists('mgtAdministratorResetAdministratorPassword', 'password', password)
+        mgtAdministratorResetAdministratorPassword: async (administratorResetPasswordParam: AdministratorResetPasswordParam, options: RawAxiosRequestConfig = {}): Promise<RequestArgs> => {
+            // verify required parameter 'administratorResetPasswordParam' is not null or undefined
+            assertParamExists('mgtAdministratorResetAdministratorPassword', 'administratorResetPasswordParam', administratorResetPasswordParam)
             const localVarPath = `/apis/brainid.tolim.cn/v1/setting/administrator/reset_password`;
             // use dummy base URL string because the URL constructor only accepts absolute URLs.
             const localVarUrlObj = new URL(localVarPath, DUMMY_BASE_URL);
@@ -351,19 +350,13 @@ export const SystemAdministratorApiAxiosParamCreator = function (configuration?:
             const localVarHeaderParameter = {} as any;
             const localVarQueryParameter = {} as any;
 
-            if (id !== undefined) {
-                localVarQueryParameter['id'] = id;
-            }
-
-            if (password !== undefined) {
-                localVarQueryParameter['password'] = password;
-            }
-
+            localVarHeaderParameter['Content-Type'] = 'application/json';
             localVarHeaderParameter['Accept'] = 'application/json';
 
             setSearchParams(localVarUrlObj, localVarQueryParameter);
             let headersFromBaseOptions = baseOptions && baseOptions.headers ? baseOptions.headers : {};
             localVarRequestOptions.headers = {...localVarHeaderParameter, ...headersFromBaseOptions, ...options.headers};
+            localVarRequestOptions.data = serializeDataIfNeeded(administratorResetPasswordParam, localVarRequestOptions, configuration)
 
             return {
                 url: toPathString(localVarUrlObj),
@@ -516,13 +509,12 @@ export const SystemAdministratorApiFp = function(configuration?: Configuration) 
         /**
          *
          * @summary Reset administrator password
-         * @param {string} id ID
-         * @param {string} password Password
+         * @param {AdministratorResetPasswordParam} administratorResetPasswordParam
          * @param {*} [options] Override http request option.
          * @throws {RequiredError}
          */
-        async mgtAdministratorResetAdministratorPassword(id: string, password: string, options?: RawAxiosRequestConfig): Promise<(axios?: AxiosInstance, basePath?: string) => AxiosPromise<ApiRestResultBoolean>> {
-            const localVarAxiosArgs = await localVarAxiosParamCreator.mgtAdministratorResetAdministratorPassword(id, password, options);
+        async mgtAdministratorResetAdministratorPassword(administratorResetPasswordParam: AdministratorResetPasswordParam, options?: RawAxiosRequestConfig): Promise<(axios?: AxiosInstance, basePath?: string) => AxiosPromise<ApiRestResultBoolean>> {
+            const localVarAxiosArgs = await localVarAxiosParamCreator.mgtAdministratorResetAdministratorPassword(administratorResetPasswordParam, options);
             const localVarOperationServerIndex = configuration?.serverIndex ?? 0;
             const localVarOperationServerBasePath = operationServerMap['SystemAdministratorApi.mgtAdministratorResetAdministratorPassword']?.[localVarOperationServerIndex]?.url;
             return (axios, basePath) => createRequestFunction(localVarAxiosArgs, globalAxios, BASE_PATH, configuration)(axios, localVarOperationServerBasePath || basePath);
@@ -627,7 +619,7 @@ export const SystemAdministratorApiFactory = function (configuration?: Configura
          * @throws {RequiredError}
          */
         mgtAdministratorResetAdministratorPassword(requestParameters: SystemAdministratorApiMgtAdministratorResetAdministratorPasswordRequest, options?: RawAxiosRequestConfig): AxiosPromise<ApiRestResultBoolean> {
-            return localVarFp.mgtAdministratorResetAdministratorPassword(requestParameters.id, requestParameters.password, options).then((request) => request(axios, basePath));
+            return localVarFp.mgtAdministratorResetAdministratorPassword(requestParameters.administratorResetPasswordParam, options).then((request) => request(axios, basePath));
         },
         /**
          *
@@ -741,15 +733,7 @@ export interface SystemAdministratorApiMgtAdministratorGetAdministratorListReque
  * Request parameters for mgtAdministratorResetAdministratorPassword operation in SystemAdministratorApi.
  */
 export interface SystemAdministratorApiMgtAdministratorResetAdministratorPasswordRequest {
-    /**
-     * ID
-     */
-    readonly id: string
-
-    /**
-     * Password
-     */
-    readonly password: string
+    readonly administratorResetPasswordParam: AdministratorResetPasswordParam
 }
 
 /**
@@ -848,7 +832,7 @@ export class SystemAdministratorApi extends BaseAPI {
      * @throws {RequiredError}
      */
     public mgtAdministratorResetAdministratorPassword(requestParameters: SystemAdministratorApiMgtAdministratorResetAdministratorPasswordRequest, options?: RawAxiosRequestConfig) {
-        return SystemAdministratorApiFp(this.configuration).mgtAdministratorResetAdministratorPassword(requestParameters.id, requestParameters.password, options).then((request) => request(this.axios, this.basePath));
+        return SystemAdministratorApiFp(this.configuration).mgtAdministratorResetAdministratorPassword(requestParameters.administratorResetPasswordParam, options).then((request) => request(this.axios, this.basePath));
     }
 
     /**

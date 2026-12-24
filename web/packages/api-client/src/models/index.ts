@@ -1,6 +1,7 @@
 export * from './administrator-create-param';
 export * from './administrator-list-result';
 export * from './administrator-result';
+export * from './administrator-reset-password-param';
 export * from './administrator-update-param';
 export * from './analysis-query';
 export * from './api-rest-result-administrator-result';

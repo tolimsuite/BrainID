@@ -3,7 +3,7 @@
   "info" : {
     "title" : "BrainID",
     "description" : "BrainID identity and authorization API",
-    "version" : "0.1.9-ga"
+    "version" : "0.1.10-ga"
   },
   "servers" : [
     {
@@ -5727,28 +5727,16 @@
     "/apis/brainid.tolim.cn/v1/setting/administrator/reset_password" : {
       "put" : {
         "operationId" : "mgtAdministratorResetAdministratorPassword",
-        "parameters" : [
-          {
-            "description" : "ID",
-            "in" : "query",
-            "name" : "id",
-            "required" : true,
-            "schema" : {
-              "type" : "string",
-              "minLength" : 1
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/AdministratorResetPasswordParam"
+              }
             }
           },
-          {
-            "description" : "Password",
-            "in" : "query",
-            "name" : "password",
-            "required" : true,
-            "schema" : {
-              "type" : "string",
-              "minLength" : 1
-            }
-          }
-        ],
+          "required" : true
+        },
         "responses" : {
           "200" : {
             "content" : {
@@ -8549,6 +8537,26 @@
             "type" : "string"
           }
         }
+      },
+      "AdministratorResetPasswordParam" : {
+        "type" : "object",
+        "description" : "Reset administrator password request",
+        "properties" : {
+          "id" : {
+            "type" : "string",
+            "description" : "ID",
+            "minLength" : 1
+          },
+          "password" : {
+            "type" : "string",
+            "description" : "Password",
+            "minLength" : 1
+          }
+        },
+        "required" : [
+          "id",
+          "password"
+        ]
       },
       "AdministratorUpdateParam" : {
         "type" : "object",
