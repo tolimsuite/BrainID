@@ -128,7 +128,7 @@ pub fn classify_rate_limit(
     }
     if method.eq_ignore_ascii_case("POST")
         && grant_type == Some("password")
-        && token_route_matches(path)
+        && is_token_endpoint(path)
     {
         return Some(RateLimitBucket::Login);
     }
@@ -167,7 +167,10 @@ pub fn classify_rate_limit(
     None
 }
 
-fn token_route_matches(path: &str) -> bool {
+pub fn is_token_endpoint(path: &str) -> bool {
+    if path == "/oauth2/token" {
+        return true;
+    }
     let Some(rest) = path.strip_prefix(AUTHORIZE_PATH_PREFIX) else {
         return false;
     };
@@ -222,6 +225,14 @@ mod tests {
         );
         assert_eq!(
             classify_rate_limit("POST", &token_path, Some("refresh_token")),
+            None
+        );
+        assert_eq!(
+            classify_rate_limit("POST", "/oauth2/token", Some("password")),
+            Some(RateLimitBucket::Login)
+        );
+        assert_eq!(
+            classify_rate_limit("POST", "/oauth2/token", Some("refresh_token")),
             None
         );
     }

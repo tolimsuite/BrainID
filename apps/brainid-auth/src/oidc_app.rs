@@ -588,11 +588,6 @@ pub fn routes() -> Router<AppOidcState> {
         )
 }
 
-// Silence unused import warnings for items referenced only by tests or future endpoints.
-#[allow(unused_imports)]
-use axum::response::Response as _AxumResponse;
-#[allow(dead_code)]
-fn _unused(_: Duration) {}
 #[cfg(test)]
 mod tests {
     use std::collections::HashMap;
@@ -744,6 +739,10 @@ mod tests {
 
         async fn remove_session(&self, session_id: &str) -> Result<(), BrainIdException> {
             self.removed.lock().unwrap().push(session_id.to_string());
+            Ok(())
+        }
+
+        async fn touch_last_access(&self, _session_id: &str) -> Result<(), BrainIdException> {
             Ok(())
         }
     }
@@ -1380,6 +1379,19 @@ mod tests {
         )
         .await;
         assert_eq!(response.status(), StatusCode::FORBIDDEN);
+        let response = send(
+            &app,
+            HttpRequest::builder()
+                .uri(format!(
+                    "{AUTH_BASE}/oauth2/device_verification?user_code=BCDF-GHJK"
+                ))
+                .header("cookie", session_cookie())
+                .body(Body::empty())
+                .unwrap(),
+        )
+        .await;
+        assert_eq!(response.status(), StatusCode::BAD_REQUEST);
+        assert_eq!(body_json(response).await["error"], "invalid_grant");
     }
 
     #[tokio::test]

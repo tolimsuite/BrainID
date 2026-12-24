@@ -19,10 +19,10 @@ export function useClientLocaleSync(): void {
 
   useEffect(() => {
     const target = resolveInitialLocale(i18n.availableLocales, i18n.locale);
+    applyDocumentLang(target);
     if (target === i18n.locale) {
       return;
     }
-    applyDocumentLang(target);
     void i18n.setLocale(target);
   }, [i18n]);
 }

@@ -25,6 +25,7 @@ pub mod user;
 use std::sync::Arc;
 
 use axum::Router;
+use axum::extract::State;
 use axum::middleware;
 use axum::routing::{any, delete, get, post, put};
 use brainid_core::config::{self, DataSourceConfig};
@@ -92,6 +93,82 @@ async fn csrf_middleware(
         brainid_core::csrf::CsrfFailureMode::RedirectHtml,
     )
     .await
+}
+
+#[derive(Default)]
+struct ContentSecurityPolicySettings {
+    values: std::collections::HashMap<String, String>,
+}
+
+impl brainid_core::setting::SettingRepository for ContentSecurityPolicySettings {
+    fn find_by_name(&self, name: &str) -> Result<Option<String>, brainid_core::error::CoreError> {
+        Ok(self.values.get(name).cloned())
+    }
+
+    fn save(&self, _name: &str, _value: &str) -> Result<(), brainid_core::error::CoreError> {
+        Ok(())
+    }
+}
+
+fn content_security_policy_from_values(
+    values: std::collections::HashMap<String, String>,
+) -> Result<String, brainid_core::error::CoreError> {
+    let settings = ContentSecurityPolicySettings { values };
+    brainid_core::security::configurer::resolve_content_security_policy(&settings)
+}
+
+async fn load_content_security_policy(
+    pool: &PgPool,
+) -> Result<String, brainid_core::error::CoreError> {
+    let names = [
+        brainid_core::setting::security_setting_constants::SECURITY_DEFENSE_POLICY_CONTENT_SECURITY_POLICY,
+        brainid_core::setting::storage_provider_setting_constants::STORAGE_PROVIDER_KEY,
+    ];
+    let rows: Vec<(String, Option<String>)> = sqlx::query_as(
+        "SELECT name_, value_ FROM brainid_setting WHERE name_ = ANY($1) AND (is_deleted IS NULL OR is_deleted = FALSE)",
+    )
+    .bind(&names[..])
+    .fetch_all(pool)
+    .await
+    .map_err(|error| brainid_core::error::CoreError::Message(error.to_string()))?;
+    content_security_policy_from_values(
+        rows.into_iter()
+            .filter_map(|(name, value)| value.map(|value| (name, value)))
+            .collect(),
+    )
+}
+
+async fn content_security_policy_middleware(
+    State(state): State<AppState>,
+    mut request: axum::extract::Request,
+    next: middleware::Next,
+) -> axum::response::Response {
+    let accept = request
+        .headers()
+        .get(axum::http::header::ACCEPT)
+        .and_then(|value| value.to_str().ok());
+    if brainid_core::security::filter::should_apply_content_security_policy(
+        request.uri().path(),
+        accept,
+    ) {
+        match load_content_security_policy(&state.pool).await {
+            Ok(policy) => {
+                request
+                    .extensions_mut()
+                    .insert(web::ContentSecurityPolicy(policy));
+            }
+            Err(error) => {
+                tracing::warn!(
+                    "{}",
+                    brainid_support::i18n::Messages::get(
+                        "log.auth.content_security_policy.resolve_failed",
+                        &[error.to_string()]
+                    )
+                );
+            }
+        }
+    }
+    next.run(request).await
 }
 
 pub fn router(state: AppState) -> Router {
@@ -248,6 +325,10 @@ pub fn router(state: AppState) -> Router {
         ))
         .layer(middleware::from_fn(csrf_middleware))
         .layer(middleware::from_fn(web::context_middleware))
+        .layer(middleware::from_fn_with_state(
+            state.clone(),
+            content_security_policy_middleware,
+        ))
         .layer(middleware::from_fn(oidc_client::oauth_profile_middleware))
         .layer(middleware::from_fn(error::path_middleware))
         .with_state(state)
@@ -263,7 +344,7 @@ pub async fn build_state() -> AppState {
             .password(&ds.password),
     );
     if let Err(error) = brainid_core::migrations::migrate(&pool).await {
-        tracing::error!(error = %error, "database migration failed");
+        tracing::error!(error = %error, "{}", brainid_support::i18n::Messages::get0("log.uc.database.migration_failed"));
         std::process::exit(1);
     }
     let redis_url = config::redis_url();
@@ -386,6 +467,26 @@ mod tests {
             oidc_client,
             rabbitmq: None,
         }
+    }
+
+    #[test]
+    fn content_security_policy_uses_the_saved_policy_and_storage_domain() {
+        let values = std::collections::HashMap::from([
+            (
+                brainid_core::setting::security_setting_constants::SECURITY_DEFENSE_POLICY_CONTENT_SECURITY_POLICY
+                    .to_string(),
+                "default-src 'self'; img-src 'self';".to_string(),
+            ),
+            (
+                brainid_core::setting::storage_provider_setting_constants::STORAGE_PROVIDER_KEY
+                    .to_string(),
+                r#"{"config":{"domain":"https://cdn.example.com"}}"#.to_string(),
+            ),
+        ]);
+        assert_eq!(
+            content_security_policy_from_values(values).unwrap(),
+            "default-src 'self'; img-src 'self' https://cdn.example.com;"
+        );
     }
 
     #[tokio::test]

@@ -37,7 +37,7 @@ impl From<brainid_core::error::CoreError> for ApiError {
 
 impl From<sqlx::Error> for ApiError {
     fn from(error: sqlx::Error) -> Self {
-        tracing::error!(%error, "mgt database operation failed");
+        tracing::error!(%error, "{}", brainid_support::i18n::Messages::get0("log.mgt.database.operation_failed"));
         Self(BrainIdException::new(Messages::get0(
             "error.mgt.common.operation_failed",
         )))

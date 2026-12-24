@@ -13,10 +13,12 @@ pub fn parse_user_agent(header: Option<&str>) -> UserAgent {
 }
 
 pub fn resolve_client_ip(forwarded_for: &[&str], remote_address: Option<&str>) -> String {
-    let remote = remote_address
+    let Some(remote) = remote_address
         .map(str::trim)
         .filter(|value| !value.is_empty())
-        .unwrap_or("127.0.0.1");
+    else {
+        return String::new();
+    };
     if !is_trusted_proxy(remote) {
         return remote.to_string();
     }
@@ -91,6 +93,9 @@ fn ip_in_cidr(address: IpAddr, cidr: &str) -> bool {
 }
 
 pub fn geo_location_for_ip(ip: &str) -> Option<GeoLocation> {
+    if ip.trim().is_empty() {
+        return None;
+    }
     if brainid_support::util::ip::is_internal_ip(ip) {
         return Some(GeoLocation {
             ip: Some(ip.to_string()),
@@ -180,6 +185,13 @@ mod tests {
         );
         assert_eq!(resolve_client_ip(&[], Some("127.0.0.1")), "127.0.0.1");
         assert_eq!(resolve_client_ip(&[], Some("198.51.100.7")), "198.51.100.7");
+    }
+
+    #[test]
+    fn ignores_forwarded_headers_when_the_peer_address_is_unknown() {
+        assert_eq!(resolve_client_ip(&["203.0.113.10"], None), "");
+        assert_eq!(resolve_client_ip(&["203.0.113.10"], Some("   ")), "");
+        assert!(geo_location_for_ip("").is_none());
     }
 
     #[test]

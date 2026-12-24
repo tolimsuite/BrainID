@@ -6,6 +6,7 @@ use async_trait::async_trait;
 use brainid_support::exception::BrainIdException;
 use brainid_support::i18n::Messages;
 use redis::aio::ConnectionManager;
+use tokio::sync::Notify;
 use tokio::task::JoinHandle;
 use uuid::Uuid;
 
@@ -37,6 +38,7 @@ struct RedisLease {
     key: String,
     token: String,
     closed: Arc<AtomicBool>,
+    lost: Arc<Notify>,
     renewal: JoinHandle<()>,
 }
 
@@ -44,6 +46,7 @@ struct RedisLease {
 impl LockLease for RedisLease {
     async fn release(&self) -> Result<(), BrainIdException> {
         self.closed.store(true, Ordering::SeqCst);
+        self.lost.notify_waiters();
         self.renewal.abort();
         let mut connection = self.redis.clone();
         let _: i64 = redis::cmd("EVAL")
@@ -56,11 +59,22 @@ impl LockLease for RedisLease {
             .map_err(redis_error)?;
         Ok(())
     }
+
+    async fn wait_until_lost(&self) {
+        loop {
+            let notified = self.lost.notified();
+            if self.closed.load(Ordering::SeqCst) {
+                return;
+            }
+            notified.await;
+        }
+    }
 }
 
 impl Drop for RedisLease {
     fn drop(&mut self) {
         self.closed.store(true, Ordering::SeqCst);
+        self.lost.notify_waiters();
         self.renewal.abort();
     }
 }
@@ -88,11 +102,13 @@ impl SyncLock for RedisSyncLock {
             return Ok(None);
         }
         let closed = Arc::new(AtomicBool::new(false));
+        let lost = Arc::new(Notify::new());
         let renewal = {
             let redis = self.redis.clone();
             let key = key.to_string();
             let token = token.clone();
             let closed = closed.clone();
+            let lost = lost.clone();
             let delay = Self::renewal_delay(lease);
             tokio::spawn(async move {
                 let mut interval =
@@ -116,6 +132,7 @@ impl SyncLock for RedisSyncLock {
                         Ok(1) => {}
                         Ok(_) => {
                             closed.store(true, Ordering::SeqCst);
+                            lost.notify_waiters();
                             break;
                         }
                         Err(error) => {
@@ -124,6 +141,9 @@ impl SyncLock for RedisSyncLock {
                                 "{}",
                                 Messages::get("log.support.lock.renew_failed", std::slice::from_ref(&key))
                             );
+                            closed.store(true, Ordering::SeqCst);
+                            lost.notify_waiters();
+                            break;
                         }
                     }
                 }
@@ -134,6 +154,7 @@ impl SyncLock for RedisSyncLock {
             key: key.to_string(),
             token,
             closed,
+            lost,
             renewal,
         })))
     }

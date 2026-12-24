@@ -62,6 +62,7 @@ export const AppAccount = ({ app }: AppAccountProps): ReactElement => {
       dataIndex: 'defaulted',
       align: 'center',
       width: 100,
+      search: false,
       render: (_, row) => (
         <Switch
           checked={row.defaulted}
@@ -151,7 +152,9 @@ export const AppAccount = ({ app }: AppAccountProps): ReactElement => {
         const { list, total } = await getAppAccountList({
           appId: app.id,
           current: params.current,
-          pageSize: params.pageSize
+          pageSize: params.pageSize,
+          username: params.username,
+          account: params.account
         });
         return { data: list, success: true, total };
       }}

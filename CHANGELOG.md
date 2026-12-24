@@ -2,6 +2,33 @@
 
 All notable changes to BrainID are documented here.
 
+## [Unreleased]
+
+### Bug Fixes
+
+- Fixed SAML signature validation being bypassable via signature wrapping and Exclusive C14N canonicalization issues, and tightened validation of signature references, algorithms and transforms while accepting Java/OpenSAML WithComments C14N and ECDSA-SHA256/384/512 signatures.
+- Restored 0.1.7 OAuth2 compatibility: openid-only ID Tokens keep the username as `sub`, existing device consent skips the confirmation page, implicit requests accept the legacy nonce and `response_mode=query` behavior, refresh-token replay no longer revokes the whole token family, and retired-token revocation/introspection return safely; legacy Java `OAuth2Authorization` Redis JSON can be read. Password-grant failures now count toward account lockout only with the opt-in `BRAINID_AUTH_PASSWORD_GRANT_LOCKOUT` switch (off by default); IP rate limiting remains active.
+- Restored the 0.1.7 Form MD5 credential encoding and SameSite=None default; MGT `PUT /user/update` applies the submitted `status` again and revokes sessions on disable; auto-unlock preserves manual-lock protection and also handles legacy auto-lock records that used the pre-upgrade `update_time` rule.
+- Fixed concurrent OTP replay, session termination missing auth JSON sessions, the concurrent session limit being bypassable via OIDC authorization, auto-unlock clearing manual locks, and OTP infrastructure errors being reported as invalid codes.
+- Fixed OIDC application allowlists not being clearable; mail, object-storage, DingTalk and Feishu identity-source credentials not being decrypted with `security.aes_secret` (identity-source secrets are re-encrypted on save while the API stays plaintext); legacy `portal` audit records and UC cookie slots not being readable after the `portal`→`uc` rename; saved CSP settings not taking effect; and password complexity rules being weaker than configured.
+- Fixed all object-storage upload/download providers being unimplemented, and the OpenAPI client putting File into the query string and breaking uploads.
+- Fixed CAS one-time ticket replay with an atomic Lua fallback for Redis 6.0/6.1, UC local sessions not rechecking account status, too-short identity-source webhook windows/missing replay protection and Feishu callbacks lacking legacy metadata, and UC OTP sending always failing and blocking contact changes. DingTalk callbacks now decrypt with AppKey, no longer require CorpId, and still accept CorpId as a fallback owner key.
+- Fixed audit IPs being spoofable via X-Forwarded-For, one-sided date filters being ignored, audit write failures being silently dropped, missing timeouts for Elasticsearch/SMS clients, and unused Elasticsearch credentials; Elasticsearch timeouts are restored to Java's 10s/30s, reversed time ranges return empty results again, and the GeoIP setting key is consistently `geoip.config`.
+- Fixed RabbitMQ session-revocation and configuration-refresh queues losing messages while offline and acknowledging failed messages; fixed sync continuing after losing its distributed lock and scheduled sync tasks surviving identity-source deletion.
+- Fixed non-transactional OpenAPI user create/delete and made user/detail updates atomic in one transaction; app-account creation no longer rejects 0.1.7 clients without an organization scope; the access_token endpoint keeps the legacy HTTP 200 envelope with configurable rate limiting/backoff; and MGT OIDC refreshes JWKS for unknown kids.
+- Fixed MGT user-detail inline status updates bypassing session revocation, organization access policies expanding authorization through cascader ancestor paths, authentication policies limited to the first entry, ignored filter parameters, inconsistent email validation and stuck user-picker loading/error states.
+- Fixed MGT initialization races, Dockerfile/CI Node version mismatch, known default secrets in the generic compose file, the TLS 8080 server still serving static pages, migration lock conflicts with bootstrap, and unverified bootstrap downloads; MGT/UC rendered pages and nginx static pages now send CSP headers.
+- Moved backend log and error messages to the bilingual i18n resources and routed direct cryptographic calls in protocol code through the shared facade.
+- Fixed third-party login reading an identity provider's JSON config as TEXT and returning to the login page after clicking Feishu or DingTalk login.
+- Fixed soft-deleted users still occupying the phone, email and username unique indexes, which made identity-source sync fail and roll back with a `uk_user_phone` conflict when removing users that no longer exist upstream; the user unique indexes now apply only to non-deleted users. A pre-upgrade migration deterministically soft-deletes duplicate non-deleted users, clears conflicting contact fields and backfills `is_deleted`, so the 1.5.1 partial unique indexes can always be created.
+
+### Chores
+
+- Added scripts/tests deployment and version-consistency regression tests and wired them into bash scripts/verify-all.sh.
+- Updated route-coverage.py to read the contract version from VERSIONS; version:check now verifies the Node version, Dockerfile and route coverage script.
+- The generic compose deployment now requires copying deploy/.env.example to .env and setting the required secrets; the README and AGENTS.md were updated.
+- Added `BRAINID_AUTH_PASSWORD_GRANT_LOCKOUT` (default `false`), `BRAINID_OPENAPI_ACCESSTOKENRATELIMIT` (default `60`) and `BRAINID_OPENAPI_ACCESSTOKENFAILURETHRESHOLD` (default `5`) settings with README documentation.
+
 ## [0.1.8-ga] - 2026-12-23
 
 ### New Features

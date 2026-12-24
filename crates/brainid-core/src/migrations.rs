@@ -1,4 +1,5 @@
 use std::collections::{BTreeMap, BTreeSet};
+use std::time::{Duration, Instant};
 
 use roxmltree::{Document, Node};
 use sqlx::{Connection, PgConnection, PgPool};
@@ -40,9 +41,20 @@ const MIGRATION_FILES: &[(&str, &str)] = &[
         "db/1.5.0-changelog.xml",
         include_str!("../../../migrations/db/1.5.0-changelog.xml"),
     ),
+    (
+        "db/1.5.1-user-unique-preflight-changelog.xml",
+        include_str!("../../../migrations/db/1.5.1-user-unique-preflight-changelog.xml"),
+    ),
+    (
+        "db/1.5.1-changelog.xml",
+        include_str!("../../../migrations/db/1.5.1-changelog.xml"),
+    ),
 ];
 
 const MIGRATION_LOCK_KEY: i64 = 0x0042_5241_494e_4944;
+const MIGRATION_LOCK_OWNER_PREFIX: &str = "brainid-migrator:";
+const MIGRATION_LOCK_TIMEOUT: Duration = Duration::from_secs(300);
+const MIGRATION_LOCK_POLL_INTERVAL: Duration = Duration::from_millis(250);
 
 const HISTORY_TABLE_DDL: &str = "
 CREATE TABLE IF NOT EXISTS brainid_changelog_table (
@@ -82,6 +94,8 @@ pub enum MigrationError {
         #[source]
         source: sqlx::Error,
     },
+    #[error("timed out waiting for the database migration lock")]
+    LockTimeout,
 }
 
 #[derive(Debug)]
@@ -99,7 +113,7 @@ pub async fn migrate(pool: &PgPool) -> Result<(), MigrationError> {
         .bind(MIGRATION_LOCK_KEY)
         .execute(&mut *connection)
         .await?;
-    let result = apply_migrations(&mut connection, &changesets).await;
+    let result = migrate_locked(&mut connection, &changesets).await;
     let _ = sqlx::query("SELECT pg_advisory_unlock($1)")
         .bind(MIGRATION_LOCK_KEY)
         .execute(&mut *connection)
@@ -107,16 +121,80 @@ pub async fn migrate(pool: &PgPool) -> Result<(), MigrationError> {
     result
 }
 
-async fn apply_migrations(
+async fn migrate_locked(
     connection: &mut PgConnection,
     changesets: &[ChangeSet],
 ) -> Result<(), MigrationError> {
+    ensure_migration_tables(connection).await?;
+    let owner = format!("{MIGRATION_LOCK_OWNER_PREFIX}{}", uuid::Uuid::new_v4());
+    acquire_migration_lock(connection, &owner, MIGRATION_LOCK_TIMEOUT).await?;
+    let result = apply_migrations(connection, changesets).await;
+    let release = release_migration_lock(connection, &owner).await;
+    result?;
+    release
+}
+
+async fn ensure_migration_tables(connection: &mut PgConnection) -> Result<(), MigrationError> {
     sqlx::query(HISTORY_TABLE_DDL)
         .execute(&mut *connection)
         .await?;
     sqlx::query(LOCK_TABLE_DDL)
         .execute(&mut *connection)
         .await?;
+    sqlx::query(
+        "INSERT INTO brainid_changelog_lock_table (id, locked) VALUES (1, FALSE) ON CONFLICT (id) DO NOTHING",
+    )
+    .execute(&mut *connection)
+    .await?;
+    Ok(())
+}
+
+async fn acquire_migration_lock(
+    connection: &mut PgConnection,
+    owner: &str,
+    timeout: Duration,
+) -> Result<(), MigrationError> {
+    let deadline = Instant::now() + timeout;
+    let stale_owner = format!("{MIGRATION_LOCK_OWNER_PREFIX}%");
+    loop {
+        let acquired = sqlx::query(
+            "UPDATE brainid_changelog_lock_table \
+             SET locked = TRUE, lockgranted = CURRENT_TIMESTAMP, lockedby = $1 \
+             WHERE id = 1 AND (locked = FALSE OR lockedby LIKE $2)",
+        )
+        .bind(owner)
+        .bind(&stale_owner)
+        .execute(&mut *connection)
+        .await?;
+        if acquired.rows_affected() == 1 {
+            return Ok(());
+        }
+        if Instant::now() >= deadline {
+            return Err(MigrationError::LockTimeout);
+        }
+        tokio::time::sleep(MIGRATION_LOCK_POLL_INTERVAL).await;
+    }
+}
+
+async fn release_migration_lock(
+    connection: &mut PgConnection,
+    owner: &str,
+) -> Result<(), MigrationError> {
+    sqlx::query(
+        "UPDATE brainid_changelog_lock_table \
+         SET locked = FALSE, lockgranted = NULL, lockedby = NULL \
+         WHERE id = 1 AND locked = TRUE AND lockedby = $1",
+    )
+    .bind(owner)
+    .execute(&mut *connection)
+    .await?;
+    Ok(())
+}
+
+async fn apply_migrations(
+    connection: &mut PgConnection,
+    changesets: &[ChangeSet],
+) -> Result<(), MigrationError> {
     let applied: BTreeSet<String> = sqlx::query_scalar(
         "SELECT id FROM brainid_changelog_table          WHERE exectype IN ('EXECUTED', 'RERAN', 'MARK_RAN')",
     )
@@ -148,7 +226,7 @@ async fn apply_migrations(
         .execute(&mut *transaction)
         .await?;
         transaction.commit().await?;
-        tracing::info!(changeset = %changeset.id, "applied database migration");
+        tracing::info!(changeset = %changeset.id, "{}", brainid_support::i18n::Messages::get0("log.core.database.migration_applied"));
     }
     Ok(())
 }
@@ -493,6 +571,8 @@ fn quote_column_list(value: &str) -> Result<String, String> {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use sqlx::postgres::{PgConnectOptions, PgPoolOptions};
+    use tokio::time::timeout;
 
     #[test]
     fn migration_files_follow_master_order() {
@@ -514,7 +594,7 @@ mod tests {
     #[test]
     fn renders_all_changesets_without_unresolved_properties() {
         let changesets = load_changesets().expect("valid migrations");
-        assert_eq!(changesets.len(), 11);
+        assert_eq!(changesets.len(), 13);
         assert_eq!(
             changesets
                 .iter()
@@ -532,6 +612,8 @@ mod tests {
                 "1.4.3-jwt-post-logout-redirect-uri",
                 "1.4.4-open-api-scopes",
                 "1.5.0-authentication-policy-and-mfa",
+                "1.5.1-user-active-unique-preflight",
+                "1.5.1-unique-user-active-indexes",
             ]
         );
         let statements: Vec<&str> = changesets
@@ -552,5 +634,323 @@ mod tests {
         assert!(statements.iter().any(|statement| {
             statement.starts_with("CREATE TABLE \"brainid_authentication_policies\"")
         }));
+        assert!(statements.iter().any(|statement| {
+            *statement
+                == "CREATE UNIQUE INDEX uk_user_phone ON brainid_user (phone_, phone_area_code) WHERE is_deleted IS NOT TRUE"
+        }));
+        assert!(statements.iter().any(|statement| {
+            statement.contains("ROW_NUMBER() OVER (")
+                && statement.contains("PARTITION BY username_")
+        }));
+        assert!(statements.iter().any(|statement| {
+            *statement == "UPDATE brainid_user SET is_deleted = FALSE WHERE is_deleted IS NULL"
+        }));
+    }
+
+    async fn test_pools() -> Option<(PgPool, PgPool, String)> {
+        let url = std::env::var("BRAINID_TEST_DATABASE_URL")
+            .ok()
+            .filter(|value| !value.is_empty())?;
+        let options: PgConnectOptions = url.parse().expect("valid test database URL");
+        let admin = PgPoolOptions::new()
+            .max_connections(1)
+            .connect_with(options.clone())
+            .await
+            .expect("connect to test database");
+        let schema = format!("brainid_migration_test_{}", uuid::Uuid::new_v4().simple());
+        sqlx::query(&format!("CREATE SCHEMA \"{schema}\""))
+            .execute(&admin)
+            .await
+            .expect("create migration test schema");
+        let pool = PgPoolOptions::new()
+            .max_connections(4)
+            .connect_with(options.options([("search_path", format!("{schema},public"))]))
+            .await
+            .expect("connect to migration test schema");
+        Some((admin, pool, schema))
+    }
+
+    async fn drop_test_schema(admin: &PgPool, schema: &str) {
+        sqlx::query(&format!("DROP SCHEMA IF EXISTS \"{schema}\" CASCADE"))
+            .execute(admin)
+            .await
+            .expect("drop migration test schema");
+    }
+
+    async fn lock_state(pool: &PgPool) -> (bool, Option<String>) {
+        sqlx::query_as("SELECT locked, lockedby FROM brainid_changelog_lock_table WHERE id = 1")
+            .fetch_one(pool)
+            .await
+            .expect("read migration lock row")
+    }
+
+    async fn hold_external_lock(pool: &PgPool) {
+        sqlx::query(
+            "UPDATE brainid_changelog_lock_table SET locked = TRUE, lockgranted = CURRENT_TIMESTAMP, lockedby = 'liquibase-host' WHERE id = 1",
+        )
+        .execute(pool)
+        .await
+        .expect("hold external migration lock");
+    }
+
+    #[tokio::test]
+    async fn migrate_releases_liquibase_lock_row() {
+        let Some((admin, pool, schema)) = test_pools().await else {
+            return;
+        };
+        migrate(&pool).await.expect("migrate test schema");
+        assert_eq!(lock_state(&pool).await, (false, None));
+        let applied: i64 = sqlx::query_scalar(
+            "SELECT COUNT(*) FROM brainid_changelog_table WHERE exectype = 'EXECUTED'",
+        )
+        .fetch_one(&pool)
+        .await
+        .expect("count applied changesets");
+        assert_eq!(applied, 13);
+        drop_test_schema(&admin, &schema).await;
+    }
+
+    #[tokio::test]
+    async fn migrate_waits_for_external_liquibase_lock() {
+        let Some((admin, pool, schema)) = test_pools().await else {
+            return;
+        };
+        let mut connection = pool.acquire().await.expect("acquire migration connection");
+        ensure_migration_tables(&mut connection)
+            .await
+            .expect("create migration tables");
+        drop(connection);
+        hold_external_lock(&pool).await;
+
+        let migration_pool = pool.clone();
+        let mut task = tokio::spawn(async move { migrate(&migration_pool).await });
+        assert!(
+            timeout(Duration::from_millis(500), &mut task)
+                .await
+                .is_err(),
+            "migration must wait for the Liquibase lock row"
+        );
+        sqlx::query(
+            "UPDATE brainid_changelog_lock_table SET locked = FALSE, lockgranted = NULL, lockedby = NULL WHERE id = 1",
+        )
+        .execute(&pool)
+        .await
+        .expect("release external migration lock");
+        timeout(Duration::from_secs(10), task)
+            .await
+            .expect("migration resumes after lock release")
+            .expect("migration task completes")
+            .expect("migration succeeds");
+        assert_eq!(lock_state(&pool).await, (false, None));
+        drop_test_schema(&admin, &schema).await;
+    }
+
+    #[tokio::test]
+    async fn migrate_reclaims_stale_migrator_lock() {
+        let Some((admin, pool, schema)) = test_pools().await else {
+            return;
+        };
+        let mut connection = pool.acquire().await.expect("acquire migration connection");
+        ensure_migration_tables(&mut connection)
+            .await
+            .expect("create migration tables");
+        sqlx::query(
+            "UPDATE brainid_changelog_lock_table SET locked = TRUE, lockgranted = CURRENT_TIMESTAMP, lockedby = 'brainid-migrator:stale' WHERE id = 1",
+        )
+        .execute(&mut *connection)
+        .await
+        .expect("seed stale migrator lock");
+        drop(connection);
+        migrate(&pool).await.expect("reclaim stale migrator lock");
+        assert_eq!(lock_state(&pool).await, (false, None));
+        drop_test_schema(&admin, &schema).await;
+    }
+
+    #[tokio::test]
+    async fn migration_lock_times_out_for_external_owner() {
+        let Some((admin, pool, schema)) = test_pools().await else {
+            return;
+        };
+        let mut connection = pool.acquire().await.expect("acquire migration connection");
+        ensure_migration_tables(&mut connection)
+            .await
+            .expect("create migration tables");
+        hold_external_lock(&pool).await;
+        let error = acquire_migration_lock(
+            &mut connection,
+            "brainid-migrator:test",
+            Duration::from_millis(50),
+        )
+        .await
+        .expect_err("external lock must time out");
+        assert!(matches!(error, MigrationError::LockTimeout));
+        drop(connection);
+        drop_test_schema(&admin, &schema).await;
+    }
+
+    #[tokio::test]
+    async fn migrate_releases_lock_when_changeset_fails() {
+        let Some((admin, pool, schema)) = test_pools().await else {
+            return;
+        };
+        let mut connection = pool.acquire().await.expect("acquire migration connection");
+        ensure_migration_tables(&mut connection)
+            .await
+            .expect("create migration tables");
+        sqlx::query("CREATE TABLE brainid_administrator (id_ VARCHAR(64) PRIMARY KEY)")
+            .execute(&mut *connection)
+            .await
+            .expect("create conflicting table");
+        drop(connection);
+        let error = migrate(&pool)
+            .await
+            .expect_err("conflicting table must fail migration");
+        assert!(matches!(error, MigrationError::Apply { .. }));
+        assert_eq!(lock_state(&pool).await, (false, None));
+        let applied: i64 = sqlx::query_scalar("SELECT COUNT(*) FROM brainid_changelog_table")
+            .fetch_one(&pool)
+            .await
+            .expect("count applied changesets");
+        assert_eq!(applied, 0);
+        drop_test_schema(&admin, &schema).await;
+    }
+
+    #[tokio::test]
+    async fn migrate_repairs_legacy_duplicate_users_before_unique_indexes() {
+        let Some((admin, pool, schema)) = test_pools().await else {
+            return;
+        };
+        let mut connection = pool.acquire().await.expect("acquire migration connection");
+        ensure_migration_tables(&mut connection)
+            .await
+            .expect("create migration tables");
+        let legacy: Vec<ChangeSet> = load_changesets()
+            .expect("valid migrations")
+            .into_iter()
+            .filter(|changeset| !changeset.id.starts_with("1.5.1"))
+            .collect();
+        apply_migrations(&mut connection, &legacy)
+            .await
+            .expect("apply pre-1.5.1 migrations");
+        let insert = "INSERT INTO brainid_user (id_, username_, password_, user_type, data_origin, email_, phone_, phone_area_code, is_deleted, last_auth_time, create_by, update_by) VALUES ($1, $2, 'hash', 'user', 'manual', $3, $4, $5, $6, $7::timestamp, 'test', 'test')";
+        for (id, username, email, phone, area, deleted, last_auth) in [
+            (
+                "u-a1",
+                "alice",
+                Some("e1@example.com"),
+                Some("111"),
+                Some("86"),
+                None,
+                Some("2026-01-02 00:00:00"),
+            ),
+            (
+                "u-a2",
+                "alice",
+                Some("e2@example.com"),
+                Some("222"),
+                Some("86"),
+                None,
+                Some("2026-01-01 00:00:00"),
+            ),
+            (
+                "u-b1",
+                "bob",
+                Some("e1@example.com"),
+                Some("333"),
+                Some("86"),
+                Some(false),
+                Some("2026-01-01 00:00:00"),
+            ),
+            (
+                "u-c1",
+                "carol",
+                Some("e3@example.com"),
+                Some("111"),
+                Some("86"),
+                None,
+                Some("2026-01-01 00:00:00"),
+            ),
+            ("u-d1", "alice", None, None, None, Some(true), None),
+            (
+                "u-e1",
+                "dave",
+                Some("e4@example.com"),
+                Some("444"),
+                Some("86"),
+                None,
+                Some("2026-01-01 00:00:00"),
+            ),
+            (
+                "u-f1",
+                "erin",
+                Some("e5@example.com"),
+                Some("444"),
+                Some("86"),
+                Some(false),
+                Some("2026-01-01 00:00:00"),
+            ),
+        ] {
+            sqlx::query(insert)
+                .bind(id)
+                .bind(username)
+                .bind(email)
+                .bind(phone)
+                .bind(area)
+                .bind(deleted)
+                .bind(last_auth)
+                .execute(&mut *connection)
+                .await
+                .expect("seed legacy user");
+        }
+        drop(connection);
+        migrate(&pool)
+            .await
+            .expect("apply preflight and unique indexes");
+        let nulls: i64 =
+            sqlx::query_scalar("SELECT COUNT(*) FROM brainid_user WHERE is_deleted IS NULL")
+                .fetch_one(&pool)
+                .await
+                .unwrap();
+        assert_eq!(nulls, 0);
+        let active: i64 =
+            sqlx::query_scalar("SELECT COUNT(*) FROM brainid_user WHERE is_deleted = FALSE")
+                .fetch_one(&pool)
+                .await
+                .unwrap();
+        assert_eq!(active, 3);
+        let duplicate_usernames: i64 = sqlx::query_scalar(
+            "SELECT COUNT(*) FROM (SELECT username_ FROM brainid_user WHERE is_deleted IS NOT TRUE GROUP BY username_ HAVING COUNT(*) > 1) duplicates",
+        )
+        .fetch_one(&pool)
+        .await
+        .unwrap();
+        assert_eq!(duplicate_usernames, 0);
+        let duplicate_emails: i64 = sqlx::query_scalar(
+            "SELECT COUNT(*) FROM (SELECT email_ FROM brainid_user WHERE is_deleted IS NOT TRUE AND email_ IS NOT NULL GROUP BY email_ HAVING COUNT(*) > 1) duplicates",
+        )
+        .fetch_one(&pool)
+        .await
+        .unwrap();
+        assert_eq!(duplicate_emails, 0);
+        let duplicate_phones: i64 = sqlx::query_scalar(
+            "SELECT COUNT(*) FROM (SELECT phone_, phone_area_code FROM brainid_user WHERE is_deleted IS NOT TRUE AND phone_ IS NOT NULL GROUP BY phone_, phone_area_code HAVING COUNT(*) > 1) duplicates",
+        )
+        .fetch_one(&pool)
+        .await
+        .unwrap();
+        assert_eq!(duplicate_phones, 0);
+        let retired_username: String =
+            sqlx::query_scalar("SELECT username_ FROM brainid_user WHERE id_ = 'u-a2'")
+                .fetch_one(&pool)
+                .await
+                .unwrap();
+        assert!(retired_username.starts_with("deleted:"));
+        let legacy_deleted: bool =
+            sqlx::query_scalar("SELECT is_deleted FROM brainid_user WHERE id_ = 'u-d1'")
+                .fetch_one(&pool)
+                .await
+                .unwrap();
+        assert!(legacy_deleted);
+        drop_test_schema(&admin, &schema).await;
     }
 }

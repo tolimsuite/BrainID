@@ -134,7 +134,7 @@ export const JwtProtocolConfig = ({ app }: JwtProtocolConfigProps): ReactElement
             ]}
           />
           <ProFormText
-            label="target link url"
+            label={t('pages.app.config.detail.protocol_config.jwt.target_link_url')}
             name="targetLinkUrl"
             fieldProps={{ allowClear: false }}
             extra={t(

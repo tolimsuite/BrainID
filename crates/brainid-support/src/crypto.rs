@@ -3,16 +3,20 @@ use aes_gcm::aead::{Aead, KeyInit};
 use aes_gcm::{Aes256Gcm, Nonce};
 use base64::Engine;
 use base64::engine::general_purpose::STANDARD;
-use cbc::cipher::block_padding::NoPadding;
+use cbc::cipher::block_padding::{NoPadding, Pkcs7};
 use cbc::cipher::{BlockDecryptMut, BlockEncryptMut, KeyIvInit};
 use chrono::{DateTime, Datelike, Utc};
 use hmac::{Hmac, Mac};
 use md5::Md5;
+use p256::ecdsa::signature::hazmat::PrehashVerifier;
 use pkcs8::{DecodePrivateKey, DecodePublicKey, EncodePrivateKey, EncodePublicKey};
 use rand::RngCore;
-use rsa::pkcs1v15::{Pkcs1v15Encrypt, SigningKey};
-use rsa::signature::{SignatureEncoding, Signer};
-use rsa::{RsaPrivateKey, RsaPublicKey};
+use rsa::pkcs1::{DecodeRsaPrivateKey, DecodeRsaPublicKey};
+use rsa::pkcs1v15::{Pkcs1v15Encrypt, Signature as RsaSignature, SigningKey, VerifyingKey};
+use rsa::signature::{SignatureEncoding, Signer, Verifier};
+use rsa::traits::PublicKeyParts;
+use rsa::{BigUint, Oaep};
+pub use rsa::{RsaPrivateKey, RsaPublicKey};
 use sha1::Sha1;
 use sha2::{Digest, Sha256, Sha384, Sha512};
 use subtle::ConstantTimeEq;
@@ -44,6 +48,8 @@ pub enum CryptoError {
     Decryption(String),
     #[error("{0}")]
     Signing(String),
+    #[error("{0}")]
+    Verification(String),
     #[error("{0}")]
     Certificate(String),
     #[error("{0}")]
@@ -79,6 +85,14 @@ pub fn sha256(value: &[u8]) -> [u8; 32] {
 
 pub fn sha256_hex<S: AsRef<[u8]>>(value: S) -> String {
     encode_hex(&sha256(value.as_ref()))
+}
+
+pub fn sha384(value: &[u8]) -> [u8; 48] {
+    Sha384::digest(value).into()
+}
+
+pub fn sha512(value: &[u8]) -> [u8; 64] {
+    Sha512::digest(value).into()
 }
 
 pub fn md5(value: &[u8]) -> [u8; 16] {
@@ -198,6 +212,28 @@ pub fn aes_cbc_decrypt(key: &[u8], iv: &[u8], data: &[u8]) -> Result<Vec<u8>, Cr
     Ok(decrypted.to_vec())
 }
 
+pub fn aes256_cbc_pkcs7_encrypt(
+    key: &[u8],
+    iv: &[u8],
+    data: &[u8],
+) -> Result<Vec<u8>, CryptoError> {
+    let cipher = Aes256CbcEnc::new_from_slices(key, iv)
+        .map_err(|error| CryptoError::Key(error.to_string()))?;
+    Ok(cipher.encrypt_padded_vec_mut::<Pkcs7>(data))
+}
+
+pub fn aes256_cbc_pkcs7_decrypt(
+    key: &[u8],
+    iv: &[u8],
+    data: &[u8],
+) -> Result<Vec<u8>, CryptoError> {
+    let cipher = Aes256CbcDec::new_from_slices(key, iv)
+        .map_err(|error| CryptoError::Key(error.to_string()))?;
+    cipher
+        .decrypt_padded_vec_mut::<Pkcs7>(data)
+        .map_err(|error| CryptoError::Decryption(error.to_string()))
+}
+
 pub fn sha1(value: &[u8]) -> [u8; 20] {
     Sha1::digest(value).into()
 }
@@ -243,6 +279,45 @@ pub fn load_rsa_private_key(base64_key: &str) -> Result<RsaPrivateKey, CryptoErr
     RsaPrivateKey::from_pkcs8_der(&der).map_err(|error| CryptoError::Key(error.to_string()))
 }
 
+pub fn rsa_private_key_from_der(der: &[u8]) -> Result<RsaPrivateKey, CryptoError> {
+    RsaPrivateKey::from_pkcs8_der(der)
+        .or_else(|_| RsaPrivateKey::from_pkcs1_der(der))
+        .map_err(|error| CryptoError::Key(error.to_string()))
+}
+
+pub fn rsa_public_key_from_der(der: &[u8]) -> Result<RsaPublicKey, CryptoError> {
+    RsaPublicKey::from_public_key_der(der)
+        .or_else(|_| RsaPublicKey::from_pkcs1_der(der))
+        .map_err(|error| CryptoError::Key(error.to_string()))
+}
+
+pub fn rsa_public_key_from_certificate(
+    certificate_der: &[u8],
+) -> Result<RsaPublicKey, CryptoError> {
+    let certificate = parse_x509(certificate_der)?;
+    RsaPublicKey::from_public_key_der(certificate.public_key().raw)
+        .map_err(|error| CryptoError::Key(error.to_string()))
+}
+
+pub fn rsa_public_key_from_components(
+    modulus_be: &[u8],
+    exponent_be: &[u8],
+) -> Result<RsaPublicKey, CryptoError> {
+    RsaPublicKey::new(
+        BigUint::from_bytes_be(modulus_be),
+        BigUint::from_bytes_be(exponent_be),
+    )
+    .map_err(|error| CryptoError::Key(error.to_string()))
+}
+
+pub fn rsa_public_key_modulus_bytes(public_key: &RsaPublicKey) -> Vec<u8> {
+    public_key.n().to_bytes_be()
+}
+
+pub fn rsa_public_key_exponent_bytes(public_key: &RsaPublicKey) -> Vec<u8> {
+    public_key.e().to_bytes_be()
+}
+
 pub fn rsa_encrypt(public_key: &RsaPublicKey, data: &[u8]) -> Result<String, CryptoError> {
     let encrypted = public_key
         .encrypt(&mut ThreadRng, Pkcs1v15Encrypt, data)
@@ -254,6 +329,149 @@ pub fn rsa_decrypt(private_key: &RsaPrivateKey, data: &[u8]) -> Result<Vec<u8>, 
     private_key
         .decrypt_blinded(&mut ThreadRng, Pkcs1v15Encrypt, data)
         .map_err(|error| CryptoError::Decryption(error.to_string()))
+}
+
+pub fn rsa_oaep_sha1_encrypt(
+    public_key: &RsaPublicKey,
+    data: &[u8],
+) -> Result<String, CryptoError> {
+    let encrypted = public_key
+        .encrypt(&mut ThreadRng, Oaep::new::<Sha1>(), data)
+        .map_err(|error| CryptoError::Encryption(error.to_string()))?;
+    Ok(STANDARD.encode(encrypted))
+}
+
+pub fn rsa_oaep_sha1_decrypt(
+    private_key: &RsaPrivateKey,
+    data: &[u8],
+) -> Result<Vec<u8>, CryptoError> {
+    private_key
+        .decrypt_blinded(&mut ThreadRng, Oaep::new::<Sha1>(), data)
+        .map_err(|error| CryptoError::Decryption(error.to_string()))
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum RsaSignatureDigest {
+    Sha256,
+    Sha384,
+    Sha512,
+}
+
+pub fn rsa_sign(
+    digest: RsaSignatureDigest,
+    private_key: &RsaPrivateKey,
+    data: &[u8],
+) -> Result<Vec<u8>, CryptoError> {
+    let signature = match digest {
+        RsaSignatureDigest::Sha256 => SigningKey::<Sha256>::new(private_key.clone())
+            .sign(data)
+            .to_bytes()
+            .to_vec(),
+        RsaSignatureDigest::Sha384 => SigningKey::<Sha384>::new(private_key.clone())
+            .sign(data)
+            .to_bytes()
+            .to_vec(),
+        RsaSignatureDigest::Sha512 => SigningKey::<Sha512>::new(private_key.clone())
+            .sign(data)
+            .to_bytes()
+            .to_vec(),
+    };
+    Ok(signature)
+}
+
+pub fn rsa_verify(
+    digest: RsaSignatureDigest,
+    public_key: &RsaPublicKey,
+    data: &[u8],
+    signature: &[u8],
+) -> Result<bool, CryptoError> {
+    let signature = RsaSignature::try_from(signature)
+        .map_err(|error| CryptoError::Verification(error.to_string()))?;
+    let result = match digest {
+        RsaSignatureDigest::Sha256 => {
+            VerifyingKey::<Sha256>::new(public_key.clone()).verify(data, &signature)
+        }
+        RsaSignatureDigest::Sha384 => {
+            VerifyingKey::<Sha384>::new(public_key.clone()).verify(data, &signature)
+        }
+        RsaSignatureDigest::Sha512 => {
+            VerifyingKey::<Sha512>::new(public_key.clone()).verify(data, &signature)
+        }
+    };
+    Ok(result.is_ok())
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum EcdsaSignatureDigest {
+    Sha256,
+    Sha384,
+    Sha512,
+}
+
+pub fn ecdsa_verify_certificate(
+    digest: EcdsaSignatureDigest,
+    certificate_der: &[u8],
+    data: &[u8],
+    signature: &[u8],
+) -> Result<bool, CryptoError> {
+    let certificate = parse_x509(certificate_der)?;
+    let prehash = match digest {
+        EcdsaSignatureDigest::Sha256 => sha256(data).to_vec(),
+        EcdsaSignatureDigest::Sha384 => sha384(data).to_vec(),
+        EcdsaSignatureDigest::Sha512 => sha512(data).to_vec(),
+    };
+    let point = certificate.public_key().subject_public_key.data.as_ref();
+    verify_ecdsa_public_key(point, &prehash, signature)
+}
+
+fn verify_ecdsa_public_key(
+    encoded_point: &[u8],
+    prehash: &[u8],
+    signature: &[u8],
+) -> Result<bool, CryptoError> {
+    if let Ok(key) = p256::ecdsa::VerifyingKey::from_sec1_bytes(encoded_point) {
+        return Ok(verify_p256_prehash(&key, prehash, signature));
+    }
+    if let Ok(key) = p384::ecdsa::VerifyingKey::from_sec1_bytes(encoded_point) {
+        return Ok(verify_p384_prehash(&key, prehash, signature));
+    }
+    if let Ok(key) = p521::ecdsa::VerifyingKey::from_sec1_bytes(encoded_point) {
+        return Ok(verify_p521_prehash(&key, prehash, signature));
+    }
+    Err(CryptoError::Key("unsupported ECDSA public key".to_string()))
+}
+
+fn p256_signature(signature: &[u8]) -> Option<p256::ecdsa::Signature> {
+    p256::ecdsa::Signature::from_der(signature)
+        .or_else(|_| p256::ecdsa::Signature::from_slice(signature))
+        .ok()
+}
+
+fn p384_signature(signature: &[u8]) -> Option<p384::ecdsa::Signature> {
+    p384::ecdsa::Signature::from_der(signature)
+        .or_else(|_| p384::ecdsa::Signature::from_slice(signature))
+        .ok()
+}
+
+fn p521_signature(signature: &[u8]) -> Option<p521::ecdsa::Signature> {
+    p521::ecdsa::Signature::from_der(signature)
+        .or_else(|_| p521::ecdsa::Signature::from_slice(signature))
+        .ok()
+}
+
+fn verify_p256_prehash(key: &p256::ecdsa::VerifyingKey, prehash: &[u8], signature: &[u8]) -> bool {
+    p256_signature(signature)
+        .is_some_and(|signature| key.verify_prehash(prehash, &signature).is_ok())
+}
+
+fn verify_p384_prehash(key: &p384::ecdsa::VerifyingKey, prehash: &[u8], signature: &[u8]) -> bool {
+    p384_signature(signature)
+        .is_some_and(|signature| key.verify_prehash(prehash, &signature).is_ok())
+}
+
+fn verify_p521_prehash(key: &p521::ecdsa::VerifyingKey, prehash: &[u8], signature: &[u8]) -> bool {
+    p521_signature(signature)
+        .is_some_and(|signature| key.verify_prehash(prehash, &signature).is_ok())
 }
 
 pub fn base64(data: &[u8]) -> String {
@@ -519,6 +737,98 @@ mod tests {
     }
 
     #[test]
+    fn aes256_cbc_pkcs7_matches_previous_wire_format() {
+        let key = random_bytes(32);
+        let iv = random_bytes(16);
+        let plaintext = b"saml assertion payload";
+        let encrypted = aes256_cbc_pkcs7_encrypt(&key, &iv, plaintext).unwrap();
+        let previous = Aes256CbcEnc::new_from_slices(&key, &iv)
+            .unwrap()
+            .encrypt_padded_vec_mut::<Pkcs7>(plaintext);
+        assert_eq!(encrypted, previous);
+        assert_eq!(encrypted.len() % 16, 0);
+        let raw_decrypted = Aes256CbcDec::new_from_slices(&key, &iv)
+            .unwrap()
+            .decrypt_padded_vec_mut::<Pkcs7>(&encrypted)
+            .unwrap();
+        assert_eq!(raw_decrypted, plaintext);
+        assert_eq!(
+            aes256_cbc_pkcs7_decrypt(&key, &iv, &previous).unwrap(),
+            plaintext
+        );
+    }
+
+    #[test]
+    fn rsa_oaep_sha1_matches_previous_wire_format() {
+        let (private_key, public_key) = generate_rsa_key_pair(2048).unwrap();
+        let envelope_key = random_bytes(32);
+        let encrypted = rsa_oaep_sha1_encrypt(&public_key, &envelope_key).unwrap();
+        let raw_ciphertext = STANDARD.decode(&encrypted).unwrap();
+        assert_eq!(raw_ciphertext.len(), 256);
+        let raw_decrypted = private_key
+            .decrypt_blinded(&mut ThreadRng, Oaep::new::<Sha1>(), &raw_ciphertext)
+            .unwrap();
+        assert_eq!(raw_decrypted, envelope_key);
+        let raw_encrypted = public_key
+            .encrypt(&mut ThreadRng, Oaep::new::<Sha1>(), &envelope_key)
+            .unwrap();
+        assert_eq!(
+            rsa_oaep_sha1_decrypt(&private_key, &raw_encrypted).unwrap(),
+            envelope_key
+        );
+    }
+
+    #[test]
+    fn rsa_pkcs1v15_signatures_match_previous_wire_format() {
+        let (private_key, public_key) = generate_rsa_key_pair(2048).unwrap();
+        let data = b"header.claims";
+        for digest in [
+            RsaSignatureDigest::Sha256,
+            RsaSignatureDigest::Sha384,
+            RsaSignatureDigest::Sha512,
+        ] {
+            let signature = rsa_sign(digest, &private_key, data).unwrap();
+            let previous = match digest {
+                RsaSignatureDigest::Sha256 => SigningKey::<Sha256>::new(private_key.clone())
+                    .sign(data)
+                    .to_bytes()
+                    .to_vec(),
+                RsaSignatureDigest::Sha384 => SigningKey::<Sha384>::new(private_key.clone())
+                    .sign(data)
+                    .to_bytes()
+                    .to_vec(),
+                RsaSignatureDigest::Sha512 => SigningKey::<Sha512>::new(private_key.clone())
+                    .sign(data)
+                    .to_bytes()
+                    .to_vec(),
+            };
+            assert_eq!(signature, previous);
+            assert!(rsa_verify(digest, &public_key, data, &previous).unwrap());
+            assert!(!rsa_verify(digest, &public_key, b"other", &previous).unwrap());
+            let malformed = rsa_verify(digest, &public_key, data, &previous[..previous.len() - 1]);
+            assert!(matches!(
+                malformed,
+                Ok(false) | Err(CryptoError::Verification(_))
+            ));
+        }
+    }
+
+    #[test]
+    fn parses_rsa_keys_from_der_and_public_components() {
+        let (private_key, public_key) = generate_rsa_key_pair(2048).unwrap();
+        let private_der = private_key_der(&private_key).unwrap();
+        let public_der = public_key_der(&public_key).unwrap();
+        assert_eq!(rsa_private_key_from_der(&private_der).unwrap(), private_key);
+        assert_eq!(rsa_public_key_from_der(&public_der).unwrap(), public_key);
+        let modulus = rsa_public_key_modulus_bytes(&public_key);
+        let exponent = rsa_public_key_exponent_bytes(&public_key);
+        assert_eq!(
+            rsa_public_key_from_components(&modulus, &exponent).unwrap(),
+            public_key
+        );
+    }
+
+    #[test]
     fn loads_rsa_keys_from_pem_style_base64() {
         let (private_key, public_key) = generate_rsa_key_pair(2048).unwrap();
         let public_der = public_key_der(&public_key).unwrap();
@@ -561,5 +871,36 @@ mod tests {
         assert_eq!(digest.len(), 32);
         assert!(constant_time_equals(&digest, &digest));
         assert!(!constant_time_equals(&digest, &digest[..31]));
+    }
+
+    #[test]
+    fn ecdsa_verifies_signature_with_certificate() {
+        let certificate = STANDARD
+            .decode("MIIBFDCBvAIJAP37fZ/66zvoMAoGCCqGSM49BAMCMBMxETAPBgNVBAMMCGlkcC1wMjU2MB4XDTI2MTIyNDAzMTk1MloXDTM2MTIyMTAzMTk1MlowEzERMA8GA1UEAwwIaWRwLXAyNTYwWTATBgcqhkjOPQIBBggqhkjOPQMBBwNCAAS6L2ybFi5fuvD4a5TpWac+ksmq9kVo4ZTAjHxr+2jrSCleug3Q6DTZ8FXHkLBTQRkbAPsXuZmBQdH55p/V2THeMAoGCCqGSM49BAMCA0cAMEQCIFMkcWMvKB1xkU9/jAkunj4Qb8ai2GlixphoiRY/Nz0EAiBrPjQX5GVL1gJi8oFK1Vl/a1Iuu4Cx4ww9Lb59YQq/MQ==")
+            .unwrap();
+        let signature = STANDARD
+            .decode("MEUCIQC0oXsLEajFWmzJRVQJRQ8KEX2tuWlImiczNhrT0wSCQwIgOxtWVhoLUVJVZMvOEWzAB88DCf49zDkASNkJSzgHjpg=")
+            .unwrap();
+        let data = "<ds:SignedInfo xmlns:ds=\"http://www.w3.org/2000/09/xmldsig#\"><ds:CanonicalizationMethod Algorithm=\"http://www.w3.org/2001/10/xml-exc-c14n#\"></ds:CanonicalizationMethod><ds:SignatureMethod Algorithm=\"http://www.w3.org/2001/04/xmldsig-more#ecdsa-sha256\"></ds:SignatureMethod><ds:Reference URI=\"#_req1\"><ds:Transforms><ds:Transform Algorithm=\"http://www.w3.org/2000/09/xmldsig#enveloped-signature\"></ds:Transform><ds:Transform Algorithm=\"http://www.w3.org/2001/10/xml-exc-c14n#\"></ds:Transform></ds:Transforms><ds:DigestMethod Algorithm=\"http://www.w3.org/2001/04/xmlenc#sha256\"></ds:DigestMethod><ds:DigestValue>XXOzpRHOjjxKnSQk4mcxUIB28uc2vxmErmPYxy+LJTI=</ds:DigestValue></ds:Reference></ds:SignedInfo>";
+        assert!(
+            ecdsa_verify_certificate(
+                EcdsaSignatureDigest::Sha256,
+                &certificate,
+                data.as_bytes(),
+                &signature,
+            )
+            .unwrap()
+        );
+        let mut tampered = data.as_bytes().to_vec();
+        tampered[0] = b'x';
+        assert!(
+            !ecdsa_verify_certificate(
+                EcdsaSignatureDigest::Sha256,
+                &certificate,
+                &tampered,
+                &signature,
+            )
+            .unwrap()
+        );
     }
 }

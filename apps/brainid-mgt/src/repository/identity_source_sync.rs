@@ -99,7 +99,7 @@ impl Drop for SqlSyncTransaction {
 }
 
 fn db_error(error: sqlx::Error) -> BrainIdException {
-    tracing::error!(%error, "mgt identity source sync repository operation failed");
+    tracing::error!(%error, "{}", brainid_support::i18n::Messages::get0("log.mgt.identity_source_sync.repository_failed"));
     BrainIdException::new(Messages::get0("error.mgt.common.operation_failed"))
 }
 
@@ -116,6 +116,7 @@ fn audit_time(value: Option<NaiveDateTime>) -> NaiveDateTime {
 pub struct SqlIdentitySourceStore {
     pool: PgPool,
     transactions: Arc<SyncTransactionRegistry>,
+    aes_secret: Option<String>,
 }
 
 impl SqlIdentitySourceStore {
@@ -123,7 +124,28 @@ impl SqlIdentitySourceStore {
         Self {
             pool,
             transactions: Arc::new(SyncTransactionRegistry::default()),
+            aes_secret: None,
         }
+    }
+
+    pub fn with_aes_secret(mut self, aes_secret: Option<String>) -> Self {
+        self.aes_secret = aes_secret;
+        self
+    }
+
+    fn decrypt_identity_source(
+        &self,
+        mut entity: IdentitySourceEntity,
+    ) -> Result<IdentitySourceEntity, BrainIdException> {
+        if let Some(raw) = entity.basic_config.as_deref() {
+            let decrypted = crate::services::identity_source_secrets::parse_stored_json(
+                raw,
+                entity.provider,
+                self.aes_secret.as_deref(),
+            )?;
+            entity.basic_config = Some(decrypted.to_string());
+        }
+        Ok(entity)
     }
 
     fn active_transaction(&self) -> Option<TransactionHolder> {
@@ -174,6 +196,12 @@ impl IdentitySourceRepository for SqlIdentitySourceStore {
             .map(source_from_row)
             .collect::<Result<Vec<_>, _>>()
             .map_err(db_error)
+            .and_then(|entities| {
+                entities
+                    .into_iter()
+                    .map(|entity| self.decrypt_identity_source(entity))
+                    .collect()
+            })
     }
 
     async fn find_by_id(&self, id: &str) -> Result<Option<IdentitySourceEntity>, BrainIdException> {
@@ -181,10 +209,14 @@ impl IdentitySourceRepository for SqlIdentitySourceStore {
             "SELECT {SOURCE_COLUMNS} FROM brainid_identity_source WHERE id_ = $1 AND (is_deleted IS NULL OR is_deleted = FALSE) LIMIT 1"
         );
         let row = with_sql!(self, |conn| sqlx::query(&sql).bind(id).fetch_optional(conn));
-        row.as_ref()
+        let entity = row
+            .as_ref()
             .map(source_from_row)
             .transpose()
-            .map_err(db_error)
+            .map_err(db_error)?;
+        entity
+            .map(|entity| self.decrypt_identity_source(entity))
+            .transpose()
     }
 
     async fn find_by_code(
@@ -197,10 +229,14 @@ impl IdentitySourceRepository for SqlIdentitySourceStore {
         let row = with_sql!(self, |conn| sqlx::query(&sql)
             .bind(code)
             .fetch_optional(conn));
-        row.as_ref()
+        let entity = row
+            .as_ref()
             .map(source_from_row)
             .transpose()
-            .map_err(db_error)
+            .map_err(db_error)?;
+        entity
+            .map(|entity| self.decrypt_identity_source(entity))
+            .transpose()
     }
 
     async fn update_strategy_config(

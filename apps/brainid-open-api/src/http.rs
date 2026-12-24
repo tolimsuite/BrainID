@@ -1,6 +1,6 @@
 use axum::Router;
 use axum::body::Bytes;
-use axum::extract::{Path, RawQuery, Request, State};
+use axum::extract::{ConnectInfo, Path, RawQuery, Request, State};
 use axum::http::{HeaderMap, HeaderValue, StatusCode, header};
 use axum::middleware::{self, Next};
 use axum::response::Response;
@@ -14,17 +14,22 @@ use brainid_support::i18n::Messages;
 use brainid_support::repository::page::PageModel;
 use serde::Serialize;
 use serde::de::DeserializeOwned;
+use std::net::SocketAddr;
 
 use crate::AppState;
 use crate::access_context::{AuthenticatedApp, SqlxAccessContext};
 use crate::access_token::RedisAccessTokenStore;
-use crate::api_models::access_token::GetAccessTokenRequest;
+use crate::api_models::access_token::{GetAccessTokenRequest, GetAccessTokenResponse};
 use crate::api_models::app_account::{AppAccountCreateParam, OapiV1AppAccountQuery};
 use crate::api_models::organization::{OrganizationCreateParam, OrganizationUpdateParam};
 use crate::api_models::user::{UserCreateParam, UserListQueryParams, UserUpdateParam};
 use crate::authorization::{AppLookup, AuthorizationService};
 use crate::error::{ServiceError, ServiceResult};
 use crate::password::{Argon2PasswordEncoder, CorePasswordPolicy};
+use crate::rate_limit::{
+    AccessTokenRateLimitError, AccessTokenRateLimitSettings, RedisAccessTokenRateLimitStore,
+    begin_access_token_attempt, clear_access_token_failures, record_access_token_failure,
+};
 use crate::repository::app::SqlxAppRepository;
 use crate::repository::app_account::SqlxAppAccountStore;
 use crate::repository::organization::SqlxOrganizationStore;
@@ -86,13 +91,13 @@ pub fn service_error_response(error: ServiceError) -> Response {
         | ServiceError::AppAccountNotExist
         | ServiceError::AppDefaultAccountExist
         | ServiceError::PasswordPolicy => {
-            tracing::error!(error = %log_message, "open api service error");
+            tracing::error!(error = %log_message, "{}", brainid_support::i18n::Messages::get0("log.open_api.service_error"));
             web::json_response(&OpenApiResponse::<()>::from_status(
                 OpenApiStatus::InternalServerError,
             ))
         }
         ServiceError::Internal(_) => {
-            tracing::error!(error = %log_message, "open api internal error");
+            tracing::error!(error = %log_message, "{}", brainid_support::i18n::Messages::get0("log.open_api.internal_error"));
             web::json_response(&OpenApiResponse::<()>::from_status(
                 OpenApiStatus::InternalServerError,
             ))
@@ -170,23 +175,24 @@ async fn authenticate(state: &AppState, headers: &HeaderMap) -> Result<AppEntity
         return Err(openapi_unauthorized());
     }
     let tokens = RedisAccessTokenStore::new(state.redis.clone());
-    let access_token =
-        match crate::access_token::AccessTokenStore::find_by_token(&tokens, token).await {
-            Ok(Some(access_token)) => access_token,
-            Ok(None) => {
-                tracing::info!(
-                    "{}",
-                    Messages::get0("log.open_api.authorization.session_not_found")
-                );
-                return Err(openapi_unauthorized());
-            }
-            Err(error) => {
-                tracing::error!(%error, "access token lookup failed");
-                return Err(service_error_response(ServiceError::Internal(
-                    error.to_string(),
-                )));
-            }
-        };
+    let access_token = match crate::access_token::AccessTokenStore::find_by_token(&tokens, token)
+        .await
+    {
+        Ok(Some(access_token)) => access_token,
+        Ok(None) => {
+            tracing::info!(
+                "{}",
+                Messages::get0("log.open_api.authorization.session_not_found")
+            );
+            return Err(openapi_unauthorized());
+        }
+        Err(error) => {
+            tracing::error!(%error, "{}", brainid_support::i18n::Messages::get0("log.open_api.access_token_lookup_failed"));
+            return Err(service_error_response(ServiceError::Internal(
+                error.to_string(),
+            )));
+        }
+    };
     let apps = SqlxAppRepository::new(state.pool.clone());
     let app = match apps.find_by_client_id(&access_token.client_id).await {
         Ok(Some(app)) => app,
@@ -201,7 +207,7 @@ async fn authenticate(state: &AppState, headers: &HeaderMap) -> Result<AppEntity
             return Err(openapi_unauthorized());
         }
         Err(error) => {
-            tracing::error!(%error, "application lookup failed");
+            tracing::error!(%error, "{}", brainid_support::i18n::Messages::get0("log.open_api.application_lookup_failed"));
             return Err(service_error_response(ServiceError::Internal(
                 error.to_string(),
             )));
@@ -241,13 +247,61 @@ async fn authenticate_request(
     }
 }
 
-pub async fn access_token(State(state): State<AppState>, body: Bytes) -> Response {
+pub async fn access_token(State(state): State<AppState>, request: Request) -> Response {
+    let remote_address = request
+        .extensions()
+        .get::<ConnectInfo<SocketAddr>>()
+        .map(|connect| connect.0.ip().to_string());
+    let headers = request.headers().clone();
+    let body = match axum::body::to_bytes(request.into_body(), 64 * 1024).await {
+        Ok(body) => body,
+        Err(_) => return invalid_parameter_response(),
+    };
     let request = if body.is_empty() {
         None
     } else {
         match serde_json::from_slice::<Option<GetAccessTokenRequest>>(&body) {
             Ok(request) => request,
             Err(_) => return invalid_parameter_response(),
+        }
+    };
+    let client_id = request
+        .as_ref()
+        .and_then(|request| request.client_id.as_deref())
+        .unwrap_or_default()
+        .trim()
+        .to_string();
+    let forwarded: Vec<String> = headers
+        .get_all("x-forwarded-for")
+        .iter()
+        .filter_map(|value| value.to_str().ok())
+        .map(str::to_string)
+        .collect();
+    let forwarded_refs: Vec<&str> = forwarded.iter().map(String::as_str).collect();
+    let ip = brainid_audit::request::resolve_client_ip(&forwarded_refs, remote_address.as_deref());
+    let limiter = RedisAccessTokenRateLimitStore::new(state.redis.clone());
+    let settings = AccessTokenRateLimitSettings::from_env();
+    let attempt = match begin_access_token_attempt(&limiter, &settings, &ip, &client_id).await {
+        Ok(attempt) => attempt,
+        Err(AccessTokenRateLimitError::Limited {
+            retry_after_seconds,
+        }) => {
+            tracing::info!(
+                "{}",
+                Messages::get(
+                    "log.open_api.rate_limit.exceeded",
+                    std::slice::from_ref(&client_id),
+                )
+            );
+            return too_many_access_token_requests(retry_after_seconds);
+        }
+        Err(AccessTokenRateLimitError::Unavailable(message)) => {
+            tracing::error!(
+                error = %message,
+                "{}",
+                Messages::get0("log.open_api.rate_limit.unavailable")
+            );
+            return service_error_response(ServiceError::Internal(message));
         }
     };
     let apps = SqlxAppRepository::new(state.pool.clone());
@@ -257,9 +311,50 @@ pub async fn access_token(State(state): State<AppState>, body: Bytes) -> Respons
         tokens: &tokens,
     };
     match service.get_access_token(request).await {
-        Ok(response) => web::json_response(&response),
+        Ok(response) => {
+            if response.code == OpenApiStatus::Success.code() {
+                if let Err(error) = clear_access_token_failures(&limiter, &attempt).await {
+                    tracing::warn!(
+                        error = %error,
+                        "{}",
+                        Messages::get(
+                            "log.open_api.rate_limit.clear_failed",
+                            std::slice::from_ref(&client_id)
+                        )
+                    );
+                }
+            } else if let Err(error) =
+                record_access_token_failure(&limiter, &settings, &attempt).await
+            {
+                tracing::warn!(
+                    error = %error,
+                    "{}",
+                    Messages::get(
+                        "log.open_api.rate_limit.failure_record_failed",
+                        std::slice::from_ref(&client_id)
+                    )
+                );
+            }
+            web::json_response(&response)
+        }
         Err(error) => service_error_response(error),
     }
+}
+
+/// Rate limit responses keep the Java 0.1.7 transport contract: HTTP 200 with
+/// the normal GetAccessTokenResponse envelope. The distinct code (10009) tells
+/// callers this is throttling, not invalid client credentials (10003).
+fn too_many_access_token_requests(retry_after_seconds: u64) -> Response {
+    let body = GetAccessTokenResponse {
+        code: OpenApiStatus::TooManyRequests.code().to_string(),
+        msg: Messages::get0("error.open_api.rate_limit_exceeded"),
+        ..GetAccessTokenResponse::default()
+    };
+    let mut response = web::json_response(&body);
+    if let Ok(value) = HeaderValue::from_str(&retry_after_seconds.to_string()) {
+        response.headers_mut().insert(header::RETRY_AFTER, value);
+    }
+    response
 }
 
 async fn get_app_account_list(
@@ -754,4 +849,32 @@ pub fn router(state: AppState) -> Router {
         .fallback(api_fallback)
         .layer(middleware::from_fn(web::context_middleware))
         .with_state(state)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[tokio::test]
+    async fn throttled_access_token_keeps_http_200_and_legacy_envelope() {
+        let response = too_many_access_token_requests(30);
+        assert_eq!(response.status(), StatusCode::OK);
+        assert_eq!(
+            response
+                .headers()
+                .get(header::RETRY_AFTER)
+                .and_then(|value| value.to_str().ok()),
+            Some("30")
+        );
+        let body = axum::body::to_bytes(response.into_body(), usize::MAX)
+            .await
+            .unwrap();
+        let value: serde_json::Value = serde_json::from_slice(&body).unwrap();
+        assert_eq!(value["code"], "10009");
+        assert_eq!(
+            value["msg"],
+            Messages::get0("error.open_api.rate_limit_exceeded")
+        );
+        assert!(value.get("access_token").is_none());
+    }
 }

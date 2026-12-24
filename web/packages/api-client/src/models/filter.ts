@@ -18,4 +18,5 @@
  */
 export interface Filter {
     'sorter'?: string;
+    'value'?: string;
 }

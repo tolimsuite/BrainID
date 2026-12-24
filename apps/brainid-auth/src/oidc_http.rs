@@ -109,6 +109,8 @@ pub trait OidcSessions: Send + Sync {
     async fn remove_saved_request(&self, session_id: &str) -> Result<(), BrainIdException>;
 
     async fn remove_session(&self, session_id: &str) -> Result<(), BrainIdException>;
+
+    async fn touch_last_access(&self, session_id: &str) -> Result<(), BrainIdException>;
 }
 
 #[async_trait]
@@ -274,7 +276,7 @@ fn oidc_error_response(error: OidcError) -> Response {
     match error {
         OidcError::OAuth(error) => oauth_error(&error),
         OidcError::Internal(message) => {
-            tracing::error!(%message, "oidc internal error");
+            tracing::error!(%message, "{}", brainid_support::i18n::Messages::get0("log.auth.oidc.internal_error"));
             internal_error_response()
         }
     }
@@ -1200,6 +1202,11 @@ pub(crate) async fn load_principal(
     let issued_at = authentication.authenticated_at.unwrap_or_else(Utc::now);
     let principal = PrincipalAuthentication::authenticated(user)
         .with_authorities(authentication.factor_authorities(issued_at));
+    state
+        .sessions
+        .touch_last_access(session_id)
+        .await
+        .map_err(|_| ())?;
     Ok(Some((authentication, principal)))
 }
 
@@ -1741,8 +1748,8 @@ pub(crate) fn token_success(authentication: &AccessTokenAuthentication) -> Respo
 fn token_core(
     state: &OidcState,
     params: &RequestParameters,
-    authorization: Option<&str>,
     jwk: &brainid_application_oidc::RsaJwk,
+    client: ClientPrincipal,
     password_authentication: Option<Result<PrincipalAuthentication, PasswordAuthenticationError>>,
 ) -> Response {
     let grant_type =
@@ -1750,10 +1757,6 @@ fn token_core(
             Ok(value) => value,
             Err(error) => return oauth_error(&error),
         };
-    let client = match authenticate_client_for_state(state, authorization, params) {
-        Ok(client) => client,
-        Err(error) => return client_auth_failure(&error),
-    };
     let generator: Arc<dyn TokenGenerator> = Arc::new(
         JwtTokenGenerator::new(jwk.clone(), state.issuer.clone())
             .with_id_token_time_to_live(state.id_token_time_to_live),
@@ -1901,6 +1904,22 @@ impl PasswordAuthenticator for PreauthenticatedPasswordAuthenticator {
 pub async fn token(State(state): State<OidcState>, headers: HeaderMap, body: Bytes) -> Response {
     let params = RequestParameters::from_query(std::str::from_utf8(&body).unwrap_or(""));
     let authorization = authorization_header(&headers);
+    let client_state = state.clone();
+    let client_params = params.clone();
+    let client_authorization = authorization.clone();
+    let client = match tokio::task::spawn_blocking(move || {
+        authenticate_client_for_state(
+            &client_state,
+            client_authorization.as_deref(),
+            &client_params,
+        )
+    })
+    .await
+    {
+        Ok(Ok(client)) => client,
+        Ok(Err(error)) => return client_auth_failure(&error),
+        Err(_) => return internal_error_response(),
+    };
     let jwk = match state.jwk_source.signing_key().await {
         Ok(jwk) => jwk,
         Err(_) => return internal_error_response(),
@@ -1933,8 +1952,8 @@ pub async fn token(State(state): State<OidcState>, headers: HeaderMap, body: Byt
         token_core(
             &state_for_token,
             &params,
-            authorization.as_deref(),
             &jwk,
+            client,
             password_authentication,
         )
     })
@@ -2380,6 +2399,7 @@ mod tests {
         sessions: Mutex<HashMap<String, SessionAuthentication>>,
         saved: Mutex<HashMap<String, SavedRedirect>>,
         removed: Mutex<Vec<String>>,
+        touched: Mutex<Vec<String>>,
     }
 
     impl TestSessions {
@@ -2388,6 +2408,7 @@ mod tests {
                 sessions: Mutex::new(HashMap::new()),
                 saved: Mutex::new(HashMap::new()),
                 removed: Mutex::new(Vec::new()),
+                touched: Mutex::new(Vec::new()),
             }
         }
 
@@ -2435,6 +2456,11 @@ mod tests {
         async fn remove_session(&self, session_id: &str) -> Result<(), BrainIdException> {
             self.removed.lock().unwrap().push(session_id.to_string());
             self.sessions.lock().unwrap().remove(session_id);
+            Ok(())
+        }
+
+        async fn touch_last_access(&self, session_id: &str) -> Result<(), BrainIdException> {
+            self.touched.lock().unwrap().push(session_id.to_string());
             Ok(())
         }
     }
@@ -2581,6 +2607,21 @@ mod tests {
         authenticated: bool,
         registry_sessions: Vec<SessionInformation>,
     ) -> Fixture {
+        fixture_with_authenticator(
+            client,
+            authenticated,
+            registry_sessions,
+            Arc::new(TestPasswordAuthenticator),
+        )
+        .await
+    }
+
+    async fn fixture_with_authenticator(
+        client: RegisteredClient,
+        authenticated: bool,
+        registry_sessions: Vec<SessionInformation>,
+        password_authenticator: Arc<dyn OidcPasswordAuthenticator>,
+    ) -> Fixture {
         let clients = Arc::new(InMemoryRegisteredClientRepository::with_clients([client]));
         let authorizations = Arc::new(InMemoryAuthorizationService::new());
         let consents = Arc::new(InMemoryAuthorizationConsentService::new());
@@ -2609,7 +2650,7 @@ mod tests {
             back_channel_logout: Some(dispatched.clone()),
             session_revoked: None,
             authorization_endpoint: "https://auth.example.com/oauth2/authorize".into(),
-            password_authenticator: Some(Arc::new(TestPasswordAuthenticator)),
+            password_authenticator: Some(password_authenticator),
             device_authorizations: Some(Arc::new(
                 crate::oidc_device::MemoryDeviceAuthorizationStore::default(),
             )),
@@ -3408,6 +3449,52 @@ mod tests {
         );
     }
 
+    struct CountingPasswordAuthenticator {
+        calls: Arc<std::sync::atomic::AtomicUsize>,
+    }
+
+    #[async_trait]
+    impl OidcPasswordAuthenticator for CountingPasswordAuthenticator {
+        async fn authenticate_password(
+            &self,
+            _username: &str,
+            _password: &str,
+        ) -> Result<PrincipalAuthentication, PasswordAuthenticationError> {
+            self.calls.fetch_add(1, std::sync::atomic::Ordering::SeqCst);
+            Err(PasswordAuthenticationError::BadCredentials {
+                description: "not expected".into(),
+            })
+        }
+    }
+
+    #[tokio::test]
+    async fn password_grant_authenticates_the_client_before_verifying_credentials() {
+        let calls = Arc::new(std::sync::atomic::AtomicUsize::new(0));
+        let fixture = fixture_with_authenticator(
+            password_client(),
+            false,
+            vec![],
+            Arc::new(CountingPasswordAuthenticator {
+                calls: calls.clone(),
+            }),
+        )
+        .await;
+        let response = post_form(
+            &fixture.app,
+            "/oauth2/token",
+            Some(&basic("uc", "wrong")),
+            form(&[
+                ("grant_type", "password"),
+                ("username", "alice"),
+                ("password", "secret"),
+            ]),
+        )
+        .await;
+        assert_eq!(response.status(), StatusCode::UNAUTHORIZED);
+        assert_eq!(body_json(response).await["error"], "invalid_client");
+        assert_eq!(calls.load(std::sync::atomic::Ordering::SeqCst), 0);
+    }
+
     #[tokio::test]
     async fn password_grant_requires_username_and_password_parameters() {
         let fixture = fixture_with(password_client(), false, vec![]).await;
@@ -3690,6 +3777,56 @@ mod tests {
         )
         .await;
         assert_eq!(response.status(), StatusCode::OK);
+    }
+
+    #[tokio::test]
+    async fn device_verification_skips_confirmation_when_consent_exists() {
+        let fixture = fixture_with(device_client(), true, vec![]).await;
+        fixture
+            .consents
+            .save(&OAuth2AuthorizationConsent::new("internal-uc", "alice").with_scopes(["profile"]))
+            .unwrap();
+        let response = post_form(
+            &fixture.app,
+            "/oauth2/device_authorization",
+            Some(&basic("uc", "secret")),
+            form(&[("scope", "profile")]),
+        )
+        .await;
+        let body = body_json(response).await;
+        let device_code = body["device_code"].as_str().unwrap().to_string();
+        let user_code = body["user_code"].as_str().unwrap().to_string();
+        let verification_uri = format!(
+            "/oauth2/device_verification?user_code={}",
+            urlencoding::encode(&user_code)
+        );
+        let response = send(
+            &fixture.app,
+            HttpRequest::builder()
+                .uri(&verification_uri)
+                .header("cookie", session_cookie())
+                .body(Body::empty())
+                .unwrap(),
+        )
+        .await;
+        assert_eq!(response.status(), StatusCode::FOUND);
+        assert_eq!(
+            response.headers().get(header::LOCATION).unwrap(),
+            "/?success"
+        );
+        let response = post_form(
+            &fixture.app,
+            "/oauth2/token",
+            Some(&basic("uc", "secret")),
+            form(&[
+                ("grant_type", "urn:ietf:params:oauth:grant-type:device_code"),
+                ("device_code", &device_code),
+            ]),
+        )
+        .await;
+        assert_eq!(response.status(), StatusCode::OK);
+        let tokens = body_json(response).await;
+        assert!(tokens["access_token"].is_string());
     }
 
     #[tokio::test]

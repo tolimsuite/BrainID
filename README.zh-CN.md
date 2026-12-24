@@ -103,8 +103,10 @@ Elasticsearch 9.5。镜像发布支持 `linux/amd64` 与 `linux/arm64`。
 完整表结构。
 
 可选的 `scripts/bootstrap-db.sh` 仍然可以在仓库根目录提前应用同样的 changelog（优先使用
-`liquibase` 命令行，否则使用 `liquibase/liquibase` Docker 镜像），可重复执行，CI 在全新的
-数据库上仍会使用它。
+`liquibase` 命令行，否则使用固定 digest 的 `liquibase/liquibase` Docker 镜像）；脚本会在
+使用前按固定的 SHA-256 校验 PostgreSQL JDBC 驱动。脚本与启动迁移器使用
+`brainid_changelog_lock_table` 中的同一把锁，因此不会并发应用迁移。脚本可重复执行，CI 在
+全新的数据库上仍会使用它。
 
 首次启动时，`brainid-mgt` 会自动初始化基线数据：根组织、三个默认应用分组、默认 GeoIP
 设置、`security.aes_secret` 与 `parsonbyte` 管理员。初始密码随机生成并写入容器内的
@@ -113,15 +115,22 @@ Elasticsearch 9.5。镜像发布支持 `linux/amd64` 与 `linux/arm64`。
 
 ### 2. 启动 Docker 服务
 
+通用 Compose 文件不再提供回退密钥，缺少必填值时不会启动。复制示例环境文件并填写所有空白的密钥值；
+至少需要设置 `BRAINID_DATASOURCE_PASSWORD`、`BRAINID_RABBITMQ_PASSWORD`、
+`BRAINID_AUTH_CLIENTS_UC_SECRET`、`BRAINID_AUTH_CLIENTS_MGT_SECRET`、
+`BRAINID_AUTH_UC_CLIENT_SECRET` 与 `BRAINID_AUTH_MGT_CLIENT_SECRET`。客户端自身密钥必须与 auth
+服务上登记的值一致。
+
 ```bash
 docker login ccr.ccs.tencentyun.com
+cp deploy/.env.example deploy/.env
 docker compose -f deploy/docker-compose.yml up -d
 ```
 
 `deploy/docker-compose.yml` 只运行 BrainID 容器，中间件由 Docker 宿主机提供。默认把
-PostgreSQL、Redis、RabbitMQ 与 Elasticsearch 指向 `host.docker.internal`。覆盖项可写入
-`deploy/.env` 并通过 `--env-file deploy/.env` 传入（或在 `deploy/` 下运行 Compose）。
-默认 HTTP 访问地址如下：
+PostgreSQL、Redis、RabbitMQ 与 Elasticsearch 指向 `host.docker.internal`。Compose 会读取与
+文件同级的 `deploy/.env`；从其他目录调用时请传入 `--env-file deploy/.env`。其他设置也可在
+该文件中覆盖。默认 HTTP 访问地址如下：
 
 | 服务 | 地址 |
 | --- | --- |
@@ -135,7 +144,7 @@ PostgreSQL、Redis、RabbitMQ 与 Elasticsearch 指向 `host.docker.internal`。
 默认在 `8080` 端口提供纯 HTTP 服务。启用 TLS 时，把 `fullchain.pem` 与 `privkey.pem` 放入
 `deploy/certs/`，设置 `BRAINID_HTTP_ONLY=false`，并将公开 base URL 改为 `https://` 地址。
 1Panel compose 文件是位于外部 TLS 反向代理之后的私有部署：复制 `deploy/.env.example` 为
-`deploy/.env`、填入所有占位值、设置 `BRAINID_SERVER_TRUSTEDPROXYCIDRS`，然后运行
+`deploy/.env`、填写所有空白的密钥值、设置 `BRAINID_SERVER_TRUSTEDPROXYCIDRS`，然后运行
 `docker compose --env-file deploy/.env -f deploy/docker-compose-1panel.yml up -d`。任何曾出现在
 旧公开版本中的凭证都应轮换。
 
@@ -207,11 +216,11 @@ bun run --filter @brainid/mgt dev      # http://localhost:4300
 | 变量 | 默认值 | 用途 |
 | --- | --- | --- |
 | `BRAINID_DATASOURCE_URL` | `jdbc:postgresql://host.docker.internal:5432/brainid` | PostgreSQL URL，接受 `jdbc:postgresql://` 或 `postgres://` |
-| `BRAINID_DATASOURCE_USERNAME` / `BRAINID_DATASOURCE_PASSWORD` | `brainid` / `brainid` | PostgreSQL 凭证 |
+| `BRAINID_DATASOURCE_USERNAME` / `BRAINID_DATASOURCE_PASSWORD` | `brainid` / 必填 | PostgreSQL 凭证 |
 | `BRAINID_REDIS_HOST` / `BRAINID_REDIS_PORT` / `BRAINID_REDIS_PASSWORD` | `host.docker.internal` / `6379` / 空 | Redis 连接 |
 | `BRAINID_REDIS_DATABASE` | `9` | Redis 数据库编号 |
 | `BRAINID_RABBITMQ_HOST` / `BRAINID_RABBITMQ_PORT` | `host.docker.internal` / `5672` | RabbitMQ 代理 |
-| `BRAINID_RABBITMQ_USERNAME` / `BRAINID_RABBITMQ_PASSWORD` | `brainid` / `brainid` | RabbitMQ 凭证 |
+| `BRAINID_RABBITMQ_USERNAME` / `BRAINID_RABBITMQ_PASSWORD` | `brainid` / 必填 | RabbitMQ 凭证 |
 | `BRAINID_ELASTICSEARCH_URIS` | `http://host.docker.internal:9200` | Elasticsearch 地址 |
 | `BRAINID_UC_DOMAIN` / `BRAINID_MGT_DOMAIN` / `BRAINID_AUTH_DOMAIN` / `BRAINID_OPENAPI_DOMAIN` | `*.localhost` | 公开域名 |
 | `BRAINID_AUTH_CLIENTS_UC_SECRET` / `BRAINID_AUTH_CLIENTS_MGT_SECRET` | 必填 | auth 服务登记的客户端密钥 |
@@ -221,8 +230,10 @@ bun run --filter @brainid/mgt dev      # http://localhost:4300
 | `BRAINID_HTTP_ONLY` | `true` | 提供纯 HTTP；设为 `false` 并配置 `deploy/certs/` 以启用内置 TLS |
 | `BRAINID_HTTPS_PUBLIC_PORT` | `8443` | 推导 HTTPS URL 与重定向时使用的主机端口 |
 | `BRAINID_SESSION_COOKIE_DOMAIN` | 空 | 四个应用共享的父域 |
-| `BRAINID_SESSION_COOKIE_SECURE` / `BRAINID_SESSION_COOKIE_SAME_SITE` | `true` / `lax` | 会话 Cookie 属性 |
+| `BRAINID_SESSION_COOKIE_SECURE` / `BRAINID_SESSION_COOKIE_SAME_SITE` | `true` / `none` | 会话 Cookie 属性 |
 | `BRAINID_SERVER_TRUSTEDPROXYCIDRS` | 空 | 额外可信反向代理网段，用于从右向左解析 `X-Forwarded-For` |
+| `BRAINID_AUTH_PASSWORD_GRANT_LOCKOUT` | `false` | 设为开启后，OAuth2 password grant 失败计入账号锁定；默认关闭以兼容 0.1.7，IP 限流仍生效 |
+| `BRAINID_OPENAPI_ACCESSTOKENRATELIMIT` / `BRAINID_OPENAPI_ACCESSTOKENFAILURETHRESHOLD` | `60` / `5` | 每分钟访问令牌请求上限与触发指数退避的连续失败次数 |
 | `BRAINID_AUTH_REMEMBER_ME_KEY` | 每次启动随机 | 可选的稳定“记住我”签名密钥 |
 | `BRAINID_INITIAL_PASSWORD_TYPE` | 空 | 仅初始管理员：设为 `value` 时使用 `BRAINID_INITIAL_PASSWORD_VALUE`；否则启动时随机生成密码并写入密码文件 |
 | `BRAINID_INITIAL_PASSWORD_VALUE` | 空 | 仅初始管理员：类型为 `value` 时使用的固定初始密码 |
@@ -239,7 +250,8 @@ bash scripts/verify-all.sh
 ```
 
 该脚本依次执行 `cargo fmt --all --check`、`cargo clippy --workspace --all-targets -- -D warnings`、
-`cargo test --workspace`，然后运行 auth HTTP 契约冒烟测试
+`cargo test --workspace`、部署与配置回归测试
+（`python3 -m unittest discover -s scripts/tests`），然后运行 auth HTTP 契约冒烟测试
 （`apps/brainid-auth/tests/http_contract.rs`），需要本地 PostgreSQL 与 Redis。单独构建 workspace：
 
 ```bash

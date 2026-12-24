@@ -1,16 +1,10 @@
 use base64::Engine;
 use base64::engine::general_purpose::URL_SAFE_NO_PAD;
 use chrono::{DateTime, Duration, Utc};
-use rsa::RsaPrivateKey;
-use rsa::RsaPublicKey;
-use rsa::pkcs1::{DecodeRsaPrivateKey, DecodeRsaPublicKey};
-use rsa::pkcs1v15::{Signature as RsaSignature, SigningKey, VerifyingKey};
-use rsa::pkcs8::{DecodePrivateKey, DecodePublicKey};
-use rsa::signature::{SignatureEncoding, Signer, Verifier};
 use serde::Deserialize;
 use serde_json::{Map, Value, json};
-use sha2::Sha256;
 
+use brainid_support::crypto::{self, RsaPrivateKey, RsaPublicKey};
 use brainid_support::i18n::Messages;
 
 use crate::error::JwtAuthenticationException;
@@ -64,8 +58,12 @@ impl IdTokenGenerator for JwtIdTokenGenerator {
             .map_err(|_| JwtAuthenticationException::generate_id_token())?,
         );
         let signing_input = format!("{header}.{claims}");
-        let signing_key = SigningKey::<Sha256>::new(private_key);
-        let signature = signing_key.sign(signing_input.as_bytes()).to_bytes();
+        let signature = crypto::rsa_sign(
+            crypto::RsaSignatureDigest::Sha256,
+            &private_key,
+            signing_input.as_bytes(),
+        )
+        .map_err(|_| JwtAuthenticationException::generate_id_token())?;
         let token_value = format!("{signing_input}.{}", URL_SAFE_NO_PAD.encode(signature));
         Ok(IdToken {
             token_value,
@@ -209,13 +207,17 @@ impl JwtUtils {
         let signature_bytes = URL_SAFE_NO_PAD
             .decode(signature_part)
             .map_err(|_| JwtTokenError::new(JwtTokenErrorKind::InvalidSignature))?;
-        let signature = RsaSignature::try_from(signature_bytes.as_slice())
-            .map_err(|_| JwtTokenError::new(JwtTokenErrorKind::InvalidSignature))?;
-        let verifying_key = VerifyingKey::<Sha256>::new(key);
         let signing_input = format!("{header_part}.{claims_part}");
-        verifying_key
-            .verify(signing_input.as_bytes(), &signature)
-            .map_err(|_| JwtTokenError::new(JwtTokenErrorKind::InvalidSignature))?;
+        let valid = crypto::rsa_verify(
+            crypto::RsaSignatureDigest::Sha256,
+            &key,
+            signing_input.as_bytes(),
+            &signature_bytes,
+        )
+        .map_err(|_| JwtTokenError::new(JwtTokenErrorKind::InvalidSignature))?;
+        if !valid {
+            return Err(JwtTokenError::new(JwtTokenErrorKind::InvalidSignature));
+        }
         let raw: RawJwtClaims = decode_json_part(claims_part)
             .map_err(|_| JwtTokenError::new(JwtTokenErrorKind::InvalidClaims))?;
         let audience = match raw.aud {
@@ -257,14 +259,10 @@ fn decode_key_bytes(pem: &str) -> Result<Vec<u8>, String> {
 
 pub(crate) fn decode_private_key(pem: &str) -> Result<RsaPrivateKey, String> {
     let bytes = decode_key_bytes(pem)?;
-    RsaPrivateKey::from_pkcs8_der(&bytes)
-        .or_else(|_| RsaPrivateKey::from_pkcs1_der(&bytes))
-        .map_err(|error| error.to_string())
+    crypto::rsa_private_key_from_der(&bytes).map_err(|error| error.to_string())
 }
 
 pub(crate) fn decode_public_key(pem: &str) -> Result<RsaPublicKey, String> {
     let bytes = decode_key_bytes(pem)?;
-    RsaPublicKey::from_public_key_der(&bytes)
-        .or_else(|_| RsaPublicKey::from_pkcs1_der(&bytes))
-        .map_err(|error| error.to_string())
+    crypto::rsa_public_key_from_der(&bytes).map_err(|error| error.to_string())
 }

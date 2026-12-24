@@ -57,7 +57,7 @@ describe('AuthenticationPolicyConfig entry', () => {
   it('exposes the strategy configuration content from the module entry', async () => {
     renderWithProviders(<AuthenticationPolicyPage />);
 
-    expect(await screen.findByText('用户范围')).toBeDefined();
-    expect(screen.queryByText('新建策略')).toBeNull();
+    expect(await screen.findByRole('button', { name: /新建策略/ })).toBeDefined();
+    expect(screen.queryByRole('button', { name: /保存策略/ })).toBeNull();
   });
 });

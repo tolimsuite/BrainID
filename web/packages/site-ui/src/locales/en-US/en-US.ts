@@ -9,5 +9,7 @@ export default {
   'component.right_content.about.copyright':
     'Copyright © {holder} {startYear}-{year}. All rights reserved.',
   'component.right_content.about.description':
-    'BrainID is an enterprise identity and access management platform offering unified authentication, single sign-on, identity synchronization, and access control.'
+    'BrainID is an enterprise identity and access management platform offering unified authentication, single sign-on, identity synchronization, and access control.',
+  'component.user_select.load_failed': 'Failed to load users',
+  'component.user_select.retry': 'Retry'
 };

@@ -1,7 +1,12 @@
 pub const EVENTS_EXCHANGE: &str = "brainid.events";
 pub const DEAD_LETTER_EXCHANGE: &str = "brainid.events.dlx";
 pub const CONFIG_REFRESH_ROUTING_KEY: &str = "brainid.config.refresh";
+pub const CONFIG_REFRESH_QUEUE: &str = "brainid.config.refresh";
+pub const CONFIG_REFRESH_DEAD_LETTER_QUEUE: &str = "brainid.config.refresh.dlq";
+pub const CONFIG_REFRESH_DEAD_LETTER_ROUTING_KEY: &str = "brainid.config.refresh.dead";
+pub const CONFIG_REFRESH_RETRY_QUEUE: &str = "brainid.config.refresh.retry";
 pub const SESSION_REVOKED_ROUTING_KEY: &str = "brainid.session.revoked";
+pub const SESSION_REVOKED_QUEUE: &str = "brainid.session.revoked";
 pub const MAIL_SEND_ROUTING_KEY: &str = "brainid.mail.send";
 pub const SMS_SEND_ROUTING_KEY: &str = "brainid.sms.send";
 pub const MAIL_SEND_QUEUE: &str = "brainid.mail.send";

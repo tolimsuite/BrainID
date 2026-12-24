@@ -39,6 +39,22 @@ const AccessPolicyType = {
 
 type SubjectType = (typeof AccessPolicyType)[keyof typeof AccessPolicyType];
 
+export function toAccessPolicySubjectIds(
+  subjectType: SubjectType | undefined,
+  value: unknown
+): string[] {
+  const selected = Array.isArray(value)
+    ? value
+    : value === undefined || value === null
+      ? []
+      : [value];
+  if (subjectType === AccessPolicyType.ORGANIZATION) {
+    const organizationId = selected[selected.length - 1];
+    return organizationId === undefined ? [] : [String(organizationId)];
+  }
+  return selected.map(String);
+}
+
 export interface AccessPolicyProps {
   app: GetApp;
 }
@@ -112,6 +128,7 @@ export const AccessPolicy = ({ app }: AccessPolicyProps): ReactElement => {
       align: 'center',
       dataIndex: 'enabled',
       width: 100,
+      search: false,
       valueEnum: {
         false: {
           text: t(
@@ -250,7 +267,9 @@ export const AccessPolicy = ({ app }: AccessPolicyProps): ReactElement => {
           const { list, total } = await getAppAccessPolicyList({
             appId: app.id,
             current: params.current,
-            pageSize: params.pageSize
+            pageSize: params.pageSize,
+            subjectName: params.subjectName,
+            subjectType: params.subjectType
           });
           return { data: list, success: true, total };
         }}
@@ -301,10 +320,7 @@ export const AccessPolicy = ({ app }: AccessPolicyProps): ReactElement => {
           }
         }}
         onFinish={async (values) => {
-          const subjectIds = Array.isArray(values.subjectIds)
-            ? (values.subjectIds as Array<string | number>)
-            : [values.subjectIds as string | number];
-          const normalized = subjectIds.map(String);
+          const normalized = toAccessPolicySubjectIds(values.subjectType, values.subjectIds);
           const { success } = await createAppAccessPolicy({
             appId: app.id,
             subjectType: values.subjectType as AppAccessPolicyCreateParam['subjectType'],

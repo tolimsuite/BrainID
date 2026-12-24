@@ -77,44 +77,29 @@ impl AppOidcStandardConfigConverter {
     pub fn app_oidc_standard_save_config_param_to_entity(
         config: &AppOidcStandardSaveConfigParam,
     ) -> AppOidcConfigEntity {
-        let mut entity = AppOidcConfigEntity::default();
-        if !config.client_auth_methods.is_empty() {
-            entity.client_auth_methods = config.client_auth_methods.clone();
+        AppOidcConfigEntity {
+            client_auth_methods: config.client_auth_methods.clone(),
+            auth_grant_types: config.auth_grant_types.clone().unwrap_or_default(),
+            redirect_uris: config.redirect_uris.clone().unwrap_or_default(),
+            post_logout_redirect_uris: config.post_logout_redirect_uris.clone(),
+            grant_scopes: config.grant_scopes.clone().unwrap_or_default(),
+            require_auth_consent: config.require_auth_consent,
+            require_proof_key: config.require_proof_key,
+            token_endpoint_auth_signing_algorithm: config
+                .token_endpoint_auth_signing_algorithm
+                .clone(),
+            refresh_token_time_to_live: config.refresh_token_time_to_live.map(Duration::minutes),
+            authorization_code_time_to_live: config
+                .authorization_code_time_to_live
+                .map(Duration::minutes),
+            device_code_time_to_live: config.device_code_time_to_live.map(Duration::minutes),
+            id_token_time_to_live: config.id_token_time_to_live.map(Duration::minutes),
+            access_token_time_to_live: config.access_token_time_to_live.map(Duration::minutes),
+            id_token_signature_algorithm: config.id_token_signature_algorithm.clone(),
+            access_token_format: config.access_token_format.clone(),
+            reuse_refresh_token: config.reuse_refresh_token,
+            ..AppOidcConfigEntity::default()
         }
-        if let Some(values) = &config.auth_grant_types
-            && !values.is_empty()
-        {
-            entity.auth_grant_types = values.clone();
-        }
-        if let Some(values) = &config.redirect_uris
-            && !values.is_empty()
-        {
-            entity.redirect_uris = values.clone();
-        }
-        if !config.post_logout_redirect_uris.is_empty() {
-            entity.post_logout_redirect_uris = config.post_logout_redirect_uris.clone();
-        }
-        if let Some(values) = &config.grant_scopes
-            && !values.is_empty()
-        {
-            entity.grant_scopes = values.clone();
-        }
-        entity.require_auth_consent = config.require_auth_consent;
-        entity.require_proof_key = config.require_proof_key;
-        entity.token_endpoint_auth_signing_algorithm =
-            config.token_endpoint_auth_signing_algorithm.clone();
-        entity.refresh_token_time_to_live =
-            config.refresh_token_time_to_live.map(Duration::minutes);
-        entity.authorization_code_time_to_live = config
-            .authorization_code_time_to_live
-            .map(Duration::minutes);
-        entity.device_code_time_to_live = config.device_code_time_to_live.map(Duration::minutes);
-        entity.id_token_time_to_live = config.id_token_time_to_live.map(Duration::minutes);
-        entity.access_token_time_to_live = config.access_token_time_to_live.map(Duration::minutes);
-        entity.id_token_signature_algorithm = config.id_token_signature_algorithm.clone();
-        entity.access_token_format = config.access_token_format.clone();
-        entity.reuse_refresh_token = config.reuse_refresh_token;
-        entity
     }
 }
 

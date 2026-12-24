@@ -1,7 +1,11 @@
-import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { createI18n } from '@brainid/site-i18n';
+import type { I18n } from '@brainid/site-i18n';
+import { I18nProvider } from '@brainid/site-i18n/react';
+import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import { UserSelect } from '../src/components/user-select';
+import { siteUiLocales } from '../src/locales';
 
 afterEach(() => {
   cleanup();
@@ -13,12 +17,21 @@ const USERS = [
   { id: 'u2', username: 'zhangsan', fullName: '张三' }
 ];
 
-function renderSelect(overrides: Partial<Parameters<typeof UserSelect>[0]> = {}) {
-  const searchUsers = vi.fn(async () => USERS);
-  const fetchUsersByIds = vi.fn(async () => USERS);
+function createTestI18n(locale = 'zh-CN'): I18n {
+  return createI18n({ defaultLocale: locale, fallbackLocale: 'zh-CN', messages: siteUiLocales });
+}
+
+function renderSelect(
+  overrides: Partial<Parameters<typeof UserSelect>[0]> = {},
+  locale = 'zh-CN'
+) {
+  const searchUsers = overrides.searchUsers ?? vi.fn(async () => USERS);
+  const fetchUsersByIds = overrides.fetchUsersByIds ?? vi.fn(async () => USERS);
 
   const result = render(
-    <UserSelect open searchUsers={searchUsers} fetchUsersByIds={fetchUsersByIds} {...overrides} />
+    <I18nProvider i18n={createTestI18n(locale)}>
+      <UserSelect open searchUsers={searchUsers} fetchUsersByIds={fetchUsersByIds} {...overrides} />
+    </I18nProvider>
   );
 
   return { searchUsers, fetchUsersByIds, ...result };
@@ -56,5 +69,75 @@ describe('UserSelect', () => {
       expect(fetchUsersByIds).toHaveBeenCalledWith(['u1']);
     });
     expect(await screen.findByTitle('系统管理员')).toBeDefined();
+  });
+
+  it('shows a localized failure state and retries a failed search', async () => {
+    const searchUsers = vi
+      .fn()
+      .mockRejectedValueOnce(new Error('network'))
+      .mockResolvedValueOnce(USERS);
+    renderSelect({ searchUsers });
+
+    fireEvent.focus(screen.getByRole('combobox'));
+
+    expect(await screen.findByText('用户加载失败')).toBeDefined();
+    expect(document.querySelector('.ant-spin')).toBeNull();
+    fireEvent.click(screen.getByRole('button', { name: '重试' }));
+    expect(await screen.findByText('系统管理员')).toBeDefined();
+    expect(searchUsers).toHaveBeenCalledTimes(2);
+  });
+
+  it('shows a retry state when loading initial values fails', async () => {
+    const fetchUsersByIds = vi
+      .fn()
+      .mockRejectedValueOnce(new Error('network'))
+      .mockResolvedValueOnce(USERS);
+    renderSelect({ fetchUsersByIds, value: ['u1'] });
+
+    expect(await screen.findByText('用户加载失败')).toBeDefined();
+    expect(screen.queryByTitle('系统管理员')).toBeNull();
+    fireEvent.click(screen.getByRole('button', { name: '重试' }));
+    expect(await screen.findByTitle('系统管理员')).toBeDefined();
+    expect(fetchUsersByIds).toHaveBeenCalledTimes(2);
+  });
+
+  it('localizes the failure state in English', async () => {
+    const searchUsers = vi.fn(async () => {
+      throw new Error('network');
+    });
+    renderSelect({ searchUsers }, 'en-US');
+
+    fireEvent.focus(screen.getByRole('combobox'));
+
+    expect(await screen.findByText('Failed to load users')).toBeDefined();
+    expect(screen.getByRole('button', { name: 'Retry' })).toBeDefined();
+  });
+
+  it('ignores a stale search response after a newer search completes', async () => {
+    let resolveFirst: (users: typeof USERS) => void = () => undefined;
+    const first = new Promise<typeof USERS>((resolve) => {
+      resolveFirst = resolve;
+    });
+    const searchUsers = vi.fn().mockReturnValueOnce(first).mockResolvedValueOnce(USERS);
+    renderSelect({ searchUsers });
+    const combobox = screen.getByRole('combobox');
+
+    fireEvent.focus(combobox);
+    fireEvent.change(combobox, { target: { value: 'zhang' } });
+    await waitFor(
+      () => {
+        expect(searchUsers).toHaveBeenCalledWith('zhang');
+      },
+      { timeout: 2000 }
+    );
+    expect(await screen.findByText('系统管理员')).toBeDefined();
+
+    await act(async () => {
+      resolveFirst([{ id: 'u3', username: 'stale', fullName: '过期用户' }]);
+      await first;
+    });
+
+    expect(screen.queryByText('过期用户')).toBeNull();
+    expect(screen.getByText('系统管理员')).toBeDefined();
   });
 });

@@ -284,6 +284,64 @@ describe('LoginPage', () => {
     });
   });
 
+  it('uses the mail OTP channel for an email with RFC characters', async () => {
+    mocked.otpLogin.mockResolvedValue({ success: true });
+    renderLogin();
+
+    fireEvent.click(await screen.findByRole('tab', { name: '验证码登录' }));
+    fireEvent.change(await screen.findByPlaceholderText('请输入+区号手机号 / 邮箱'), {
+      target: { value: "o'brien@example.com" }
+    });
+    fireEvent.change(await screen.findByPlaceholderText('请输入验证码'), {
+      target: { value: '123456' }
+    });
+    fireEvent.click(await screen.findByRole('button', { name: /登\s?录/ }));
+
+    await waitFor(() => {
+      expect(mocked.otpLogin).toHaveBeenCalledWith(true, {
+        recipient: "o'brien@example.com",
+        code: '123456',
+        rememberMe: false
+      });
+    });
+  });
+
+  it('sends a login code to an email with RFC characters through the mail endpoint', async () => {
+    mocked.sendLoginOtp.mockResolvedValue({ success: true });
+    renderLogin();
+
+    fireEvent.click(await screen.findByRole('tab', { name: '验证码登录' }));
+    fireEvent.change(await screen.findByPlaceholderText('请输入+区号手机号 / 邮箱'), {
+      target: { value: "o'brien@example.com" }
+    });
+    fireEvent.click(await screen.findByRole('button', { name: '获取验证码' }));
+
+    await waitFor(() => {
+      expect(mocked.sendLoginOtp).toHaveBeenCalledWith(true, "o'brien@example.com");
+    });
+  });
+
+  it('accepts an email with RFC characters in the forget-password flow', async () => {
+    mocked.prepareForgetPassword.mockResolvedValue({ success: true });
+    renderLogin();
+
+    fireEvent.click(await screen.findByText('忘记密码'));
+    fireEvent.change(await screen.findByPlaceholderText('请输入「+区号 手机号」 / 邮箱'), {
+      target: { value: "o'brien@example.com" }
+    });
+    fireEvent.change(await screen.findByPlaceholderText('请输入验证码'), {
+      target: { value: '123456' }
+    });
+    fireEvent.click(await screen.findByRole('button', { name: '下一步' }));
+
+    await waitFor(() => {
+      expect(mocked.prepareForgetPassword).toHaveBeenCalledWith(
+        "o'brien@example.com",
+        '123456'
+      );
+    });
+  });
+
   it('binds the account when the identity is not bound yet', async () => {
     mocked.authService.login.mockResolvedValue({
       success: false,

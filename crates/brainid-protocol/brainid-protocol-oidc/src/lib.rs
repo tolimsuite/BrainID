@@ -4,6 +4,7 @@ pub mod constants;
 pub mod discovery;
 pub mod error;
 pub mod introspection;
+pub(crate) mod legacy_authorization;
 pub mod logout;
 pub mod principal;
 pub mod providers;

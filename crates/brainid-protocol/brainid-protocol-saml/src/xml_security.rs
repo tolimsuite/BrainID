@@ -4,16 +4,12 @@ use std::ops::Range;
 use base64::Engine;
 use base64::engine::general_purpose::STANDARD;
 use roxmltree::{Document, Node};
-use rsa::pkcs1v15::{Signature as RsaSignature, SigningKey, VerifyingKey};
-use rsa::pkcs8::DecodePublicKey;
-use rsa::signature::{SignatureEncoding, Signer, Verifier};
-use rsa::{RsaPrivateKey, RsaPublicKey};
-use sha2::{Digest, Sha256, Sha384, Sha512};
 
-use brainid_support::crypto::constant_time_equals;
+use brainid_support::crypto::{self, RsaPrivateKey, RsaPublicKey};
 
 use crate::constant::{
-    DSIG_NS, ENVELOPED_SIGNATURE_URI, EXC_C14N_URI, RSA_SHA256_URI, RSA_SHA384_URI, RSA_SHA512_URI,
+    DSIG_NS, ECDSA_SHA256_URI, ECDSA_SHA384_URI, ECDSA_SHA512_URI, ENVELOPED_SIGNATURE_URI,
+    EXC_C14N_URI, EXC_C14N_WITH_COMMENTS_URI, RSA_SHA256_URI, RSA_SHA384_URI, RSA_SHA512_URI,
     SHA256_DIGEST_URI, SHA384_DIGEST_URI, SHA512_DIGEST_URI,
 };
 
@@ -24,6 +20,9 @@ pub enum XmlSignatureAlgorithm {
     RsaSha256,
     RsaSha384,
     RsaSha512,
+    EcdsaSha256,
+    EcdsaSha384,
+    EcdsaSha512,
 }
 
 impl XmlSignatureAlgorithm {
@@ -32,6 +31,9 @@ impl XmlSignatureAlgorithm {
             RSA_SHA256_URI => Some(Self::RsaSha256),
             RSA_SHA384_URI => Some(Self::RsaSha384),
             RSA_SHA512_URI => Some(Self::RsaSha512),
+            ECDSA_SHA256_URI => Some(Self::EcdsaSha256),
+            ECDSA_SHA384_URI => Some(Self::EcdsaSha384),
+            ECDSA_SHA512_URI => Some(Self::EcdsaSha512),
             _ => None,
         }
     }
@@ -41,6 +43,9 @@ impl XmlSignatureAlgorithm {
             Self::RsaSha256 => RSA_SHA256_URI,
             Self::RsaSha384 => RSA_SHA384_URI,
             Self::RsaSha512 => RSA_SHA512_URI,
+            Self::EcdsaSha256 => ECDSA_SHA256_URI,
+            Self::EcdsaSha384 => ECDSA_SHA384_URI,
+            Self::EcdsaSha512 => ECDSA_SHA512_URI,
         }
     }
 }
@@ -64,9 +69,9 @@ impl DigestAlgorithm {
 
     fn digest(self, data: &[u8]) -> Vec<u8> {
         match self {
-            Self::Sha256 => Sha256::digest(data).to_vec(),
-            Self::Sha384 => Sha384::digest(data).to_vec(),
-            Self::Sha512 => Sha512::digest(data).to_vec(),
+            Self::Sha256 => crypto::sha256(data).to_vec(),
+            Self::Sha384 => crypto::sha384(data).to_vec(),
+            Self::Sha512 => crypto::sha512(data).to_vec(),
         }
     }
 }
@@ -80,30 +85,19 @@ pub enum XmlSignatureError {
 }
 
 pub fn certificate_public_key(certificate_der: &[u8]) -> Result<RsaPublicKey, String> {
-    let certificate =
-        brainid_support::crypto::parse_x509(certificate_der).map_err(|error| error.to_string())?;
-    RsaPublicKey::from_public_key_der(certificate.public_key().raw)
-        .map_err(|error| error.to_string())
+    crypto::rsa_public_key_from_certificate(certificate_der).map_err(|error| error.to_string())
 }
 
 fn sign_bytes(
     algorithm: XmlSignatureAlgorithm,
     private_key: &RsaPrivateKey,
     data: &[u8],
-) -> Vec<u8> {
-    match algorithm {
-        XmlSignatureAlgorithm::RsaSha256 => SigningKey::<Sha256>::new(private_key.clone())
-            .sign(data)
-            .to_bytes()
-            .to_vec(),
-        XmlSignatureAlgorithm::RsaSha384 => SigningKey::<Sha384>::new(private_key.clone())
-            .sign(data)
-            .to_bytes()
-            .to_vec(),
-        XmlSignatureAlgorithm::RsaSha512 => SigningKey::<Sha512>::new(private_key.clone())
-            .sign(data)
-            .to_bytes()
-            .to_vec(),
+) -> Result<Vec<u8>, String> {
+    match signature_digest(algorithm) {
+        SignatureDigest::Rsa(digest) => {
+            crypto::rsa_sign(digest, private_key, data).map_err(|error| error.to_string())
+        }
+        SignatureDigest::Ecdsa(_) => Err("ECDSA signing requires an ECDSA private key".to_string()),
     }
 }
 
@@ -112,40 +106,63 @@ pub(crate) fn sign_bytes_for(
     private_key: &RsaPrivateKey,
     data: &[u8],
 ) -> Result<Vec<u8>, String> {
-    Ok(sign_bytes(algorithm, private_key, data))
+    sign_bytes(algorithm, private_key, data)
 }
 
 fn verify_bytes(
     algorithm: XmlSignatureAlgorithm,
-    public_key: &RsaPublicKey,
+    certificate_der: &[u8],
     data: &[u8],
     signature: &[u8],
 ) -> Result<bool, String> {
-    let signature = RsaSignature::try_from(signature).map_err(|error| error.to_string())?;
-    let result = match algorithm {
+    match signature_digest(algorithm) {
+        SignatureDigest::Rsa(digest) => {
+            let public_key = certificate_public_key(certificate_der)?;
+            crypto::rsa_verify(digest, &public_key, data, signature)
+                .map_err(|error| error.to_string())
+        }
+        SignatureDigest::Ecdsa(digest) => {
+            crypto::ecdsa_verify_certificate(digest, certificate_der, data, signature)
+                .map_err(|error| error.to_string())
+        }
+    }
+}
+
+enum SignatureDigest {
+    Rsa(crypto::RsaSignatureDigest),
+    Ecdsa(crypto::EcdsaSignatureDigest),
+}
+
+fn signature_digest(algorithm: XmlSignatureAlgorithm) -> SignatureDigest {
+    match algorithm {
         XmlSignatureAlgorithm::RsaSha256 => {
-            VerifyingKey::<Sha256>::new(public_key.clone()).verify(data, &signature)
+            SignatureDigest::Rsa(crypto::RsaSignatureDigest::Sha256)
         }
         XmlSignatureAlgorithm::RsaSha384 => {
-            VerifyingKey::<Sha384>::new(public_key.clone()).verify(data, &signature)
+            SignatureDigest::Rsa(crypto::RsaSignatureDigest::Sha384)
         }
         XmlSignatureAlgorithm::RsaSha512 => {
-            VerifyingKey::<Sha512>::new(public_key.clone()).verify(data, &signature)
+            SignatureDigest::Rsa(crypto::RsaSignatureDigest::Sha512)
         }
-    };
-    match result {
-        Ok(()) => Ok(true),
-        Err(_) => Ok(false),
+        XmlSignatureAlgorithm::EcdsaSha256 => {
+            SignatureDigest::Ecdsa(crypto::EcdsaSignatureDigest::Sha256)
+        }
+        XmlSignatureAlgorithm::EcdsaSha384 => {
+            SignatureDigest::Ecdsa(crypto::EcdsaSignatureDigest::Sha384)
+        }
+        XmlSignatureAlgorithm::EcdsaSha512 => {
+            SignatureDigest::Ecdsa(crypto::EcdsaSignatureDigest::Sha512)
+        }
     }
 }
 
 pub(crate) fn verify_signature_bytes(
     algorithm: XmlSignatureAlgorithm,
-    public_key: &RsaPublicKey,
+    certificate_der: &[u8],
     data: &[u8],
     signature: &[u8],
 ) -> Result<bool, String> {
-    verify_bytes(algorithm, public_key, data, signature)
+    verify_bytes(algorithm, certificate_der, data, signature)
 }
 
 fn escape_text(value: &str, output: &mut String) {
@@ -186,55 +203,25 @@ pub fn escape_attribute_value(value: &str) -> String {
     output
 }
 
-fn find_prefix(node: Node<'_, '_>, uri: &str) -> Option<String> {
-    node.namespaces()
-        .find(|namespace| namespace.uri() == uri && namespace.name().is_some())
-        .and_then(|namespace| namespace.name().map(str::to_string))
+fn element_prefix(node: Node<'_, '_>) -> String {
+    let source = &node.document().input_text()[node.range().start..];
+    let source = source.strip_prefix('<').unwrap_or(source);
+    let end = source
+        .find(|character: char| character.is_whitespace() || character == '>' || character == '/')
+        .unwrap_or(source.len());
+    source[..end]
+        .split_once(':')
+        .map(|(prefix, _)| prefix.to_string())
+        .unwrap_or_default()
 }
 
 fn qualified_name(node: Node<'_, '_>) -> String {
     let tag = node.tag_name();
-    let namespace = tag.namespace().unwrap_or("");
-    if namespace.is_empty() {
+    let prefix = element_prefix(node);
+    if prefix.is_empty() {
         return tag.name().to_string();
     }
-    match find_prefix(node, namespace) {
-        Some(prefix) => format!("{prefix}:{}", tag.name()),
-        None => tag.name().to_string(),
-    }
-}
-
-fn collect_utilized(
-    node: Node<'_, '_>,
-    skip: Option<&Range<usize>>,
-    utilized: &mut BTreeMap<String, String>,
-) {
-    if let Some(range) = skip
-        && node.range() == *range
-    {
-        return;
-    }
-    if !node.is_element() {
-        return;
-    }
-    if let Some(namespace) = node.tag_name().namespace()
-        && !namespace.is_empty()
-    {
-        let prefix = find_prefix(node, namespace).unwrap_or_default();
-        utilized.insert(prefix, namespace.to_string());
-    }
-    for attribute in node.attributes() {
-        if let Some(namespace) = attribute.namespace()
-            && !namespace.is_empty()
-            && namespace != XML_NS
-        {
-            let prefix = find_prefix(node, namespace).unwrap_or_default();
-            utilized.insert(prefix, namespace.to_string());
-        }
-    }
-    for child in node.children() {
-        collect_utilized(child, skip, utilized);
-    }
+    format!("{prefix}:{}", tag.name())
 }
 
 struct AttributeValue {
@@ -248,6 +235,8 @@ fn write_canonical(
     node: Node<'_, '_>,
     rendered: &BTreeMap<String, String>,
     skip: Option<&Range<usize>>,
+    inclusive_prefixes: &[String],
+    with_comments: bool,
     output: &mut String,
 ) {
     if let Some(range) = skip
@@ -258,15 +247,58 @@ fn write_canonical(
     if !node.is_element() {
         return;
     }
+    let source = node.document().input_text();
     let mut rendered = rendered.clone();
-    let mut utilized = BTreeMap::new();
-    collect_utilized(node, skip, &mut utilized);
+    let mut utilized: BTreeMap<String, String> = BTreeMap::new();
     let name = qualified_name(node);
     let namespace = node.tag_name().namespace().unwrap_or("");
+    utilized.insert(element_prefix(node), namespace.to_string());
+    let mut attributes: Vec<AttributeValue> = node
+        .attributes()
+        .map(|attribute| {
+            let namespace = attribute.namespace().unwrap_or("");
+            let rendered_name = source[attribute.range_qname()].to_string();
+            if !namespace.is_empty() && namespace != XML_NS {
+                let prefix = rendered_name
+                    .split_once(':')
+                    .map(|(prefix, _)| prefix.to_string())
+                    .unwrap_or_default();
+                utilized.insert(prefix, namespace.to_string());
+            }
+            AttributeValue {
+                namespace: namespace.to_string(),
+                local_name: attribute.name().to_string(),
+                rendered_name,
+                value: attribute.value().to_string(),
+            }
+        })
+        .collect();
+    for prefix in inclusive_prefixes {
+        if prefix == "xml" {
+            continue;
+        }
+        let lookup = if prefix == "#default" {
+            None
+        } else {
+            Some(prefix.as_str())
+        };
+        if let Some(uri) = node.lookup_namespace_uri(lookup) {
+            let key = if prefix == "#default" {
+                String::new()
+            } else {
+                prefix.clone()
+            };
+            utilized.insert(key, uri.to_string());
+        }
+    }
     output.push('<');
     output.push_str(&name);
     for (prefix, uri) in &utilized {
-        if rendered.get(prefix) == Some(uri) {
+        let already_rendered = rendered.get(prefix).map(String::as_str);
+        if already_rendered == Some(uri.as_str()) {
+            continue;
+        }
+        if prefix.is_empty() && uri.is_empty() && already_rendered.is_none() {
             continue;
         }
         if prefix.is_empty() {
@@ -280,38 +312,6 @@ fn write_canonical(
         output.push('"');
         rendered.insert(prefix.clone(), uri.clone());
     }
-    if !name.contains(':') {
-        let current = rendered.get("").map(String::as_str).unwrap_or("");
-        if current != namespace {
-            output.push_str(" xmlns=\"");
-            escape_attribute(namespace, output);
-            output.push('"');
-            rendered.insert(String::new(), namespace.to_string());
-        }
-    }
-    let mut attributes: Vec<AttributeValue> = node
-        .attributes()
-        .map(|attribute| {
-            let namespace = attribute.namespace().unwrap_or("").to_string();
-            let local_name = attribute.name().to_string();
-            let rendered_name = if namespace.is_empty() {
-                local_name.clone()
-            } else {
-                let prefix = find_prefix(node, &namespace).unwrap_or_default();
-                if prefix.is_empty() {
-                    local_name.clone()
-                } else {
-                    format!("{prefix}:{local_name}")
-                }
-            };
-            AttributeValue {
-                namespace,
-                local_name,
-                rendered_name,
-                value: attribute.value().to_string(),
-            }
-        })
-        .collect();
     attributes.sort_by(|left, right| {
         left.namespace
             .cmp(&right.namespace)
@@ -327,9 +327,30 @@ fn write_canonical(
     output.push('>');
     for child in node.children() {
         if child.is_element() {
-            write_canonical(child, &rendered, skip, output);
-        } else if let Some(text) = child.text() {
-            escape_text(text, output);
+            write_canonical(
+                child,
+                &rendered,
+                skip,
+                inclusive_prefixes,
+                with_comments,
+                output,
+            );
+        } else if child.is_text() {
+            escape_text(child.text().unwrap_or_default(), output);
+        } else if child.is_comment() {
+            if with_comments {
+                output.push_str("<!--");
+                output.push_str(child.text().unwrap_or_default());
+                output.push_str("-->");
+            }
+        } else if let Some(pi) = child.pi() {
+            output.push_str("<?");
+            output.push_str(pi.target);
+            if let Some(value) = pi.value.filter(|value| !value.is_empty()) {
+                output.push(' ');
+                output.push_str(value);
+            }
+            output.push_str("?>");
         }
     }
     output.push_str("</");
@@ -338,8 +359,24 @@ fn write_canonical(
 }
 
 pub fn exclusive_c14n(node: Node<'_, '_>, skip: Option<&Range<usize>>) -> String {
+    exclusive_c14n_with_prefixes(node, skip, &[], false)
+}
+
+pub(crate) fn exclusive_c14n_with_prefixes(
+    node: Node<'_, '_>,
+    skip: Option<&Range<usize>>,
+    inclusive_prefixes: &[String],
+    with_comments: bool,
+) -> String {
     let mut output = String::new();
-    write_canonical(node, &BTreeMap::new(), skip, &mut output);
+    write_canonical(
+        node,
+        &BTreeMap::new(),
+        skip,
+        inclusive_prefixes,
+        with_comments,
+        &mut output,
+    );
     output
 }
 
@@ -407,7 +444,7 @@ pub fn sign_enveloped(
     let document = Document::parse(xml).map_err(|error| error.to_string())?;
     let root = document.root_element();
     let canonical = exclusive_c14n(root, None);
-    let digest = STANDARD.encode(Sha256::digest(canonical.as_bytes()));
+    let digest = STANDARD.encode(crypto::sha256(canonical.as_bytes()));
     let signed_info = format!(
         "<ds:SignedInfo xmlns:ds=\"{DSIG_NS}\"><ds:CanonicalizationMethod Algorithm=\"{EXC_C14N_URI}\"></ds:CanonicalizationMethod><ds:SignatureMethod Algorithm=\"{RSA_SHA256_URI}\"></ds:SignatureMethod><ds:Reference URI=\"#{id}\"><ds:Transforms><ds:Transform Algorithm=\"{ENVELOPED_SIGNATURE_URI}\"></ds:Transform><ds:Transform Algorithm=\"{EXC_C14N_URI}\"></ds:Transform></ds:Transforms><ds:DigestMethod Algorithm=\"{SHA256_DIGEST_URI}\"></ds:DigestMethod><ds:DigestValue>{digest}</ds:DigestValue></ds:Reference></ds:SignedInfo>",
         id = escape_attribute_value(id),
@@ -416,7 +453,7 @@ pub fn sign_enveloped(
         XmlSignatureAlgorithm::RsaSha256,
         private_key,
         signed_info.as_bytes(),
-    );
+    )?;
     let signature_xml = format!(
         "<ds:Signature xmlns:ds=\"{DSIG_NS}\">{signed_info}<ds:SignatureValue>{}</ds:SignatureValue><ds:KeyInfo><ds:X509Data><ds:X509Certificate>{}</ds:X509Certificate></ds:X509Data></ds:KeyInfo></ds:Signature>",
         STANDARD.encode(signature),
@@ -444,6 +481,26 @@ pub fn validate_xml_signature_for_element(
     validate_signature_node(&document, signature, certificate_der)
 }
 
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+enum ExclusiveCanonicalization {
+    WithoutComments,
+    WithComments,
+}
+
+impl ExclusiveCanonicalization {
+    fn from_uri(uri: &str) -> Option<Self> {
+        match uri {
+            EXC_C14N_URI => Some(Self::WithoutComments),
+            EXC_C14N_WITH_COMMENTS_URI => Some(Self::WithComments),
+            _ => None,
+        }
+    }
+
+    fn includes_comments(self) -> bool {
+        self == Self::WithComments
+    }
+}
+
 fn validate_signature_node(
     document: &Document<'_>,
     signature: Node<'_, '_>,
@@ -451,14 +508,24 @@ fn validate_signature_node(
 ) -> Result<(), XmlSignatureError> {
     let signed_info =
         direct_child(signature, DSIG_NS, "SignedInfo").ok_or(XmlSignatureError::Malformed)?;
+    let canonicalization_method = direct_child(signed_info, DSIG_NS, "CanonicalizationMethod")
+        .ok_or(XmlSignatureError::Malformed)?;
+    let signed_info_canonicalization = canonicalization_method
+        .attribute("Algorithm")
+        .and_then(ExclusiveCanonicalization::from_uri)
+        .ok_or(XmlSignatureError::AlgorithmInvalid)?;
+    let signed_info_prefixes = inclusive_namespace_prefixes(canonicalization_method);
     let signature_method = direct_child(signed_info, DSIG_NS, "SignatureMethod")
         .and_then(|node| node.attribute("Algorithm"))
         .ok_or(XmlSignatureError::Malformed)?;
     let algorithm = XmlSignatureAlgorithm::from_uri(signature_method)
         .ok_or(XmlSignatureError::AlgorithmInvalid)?;
-    let public_key =
-        certificate_public_key(certificate_der).map_err(|_| XmlSignatureError::SignatureInvalid)?;
-    let canonical_signed_info = exclusive_c14n(signed_info, None);
+    let canonical_signed_info = exclusive_c14n_with_prefixes(
+        signed_info,
+        None,
+        &signed_info_prefixes,
+        signed_info_canonicalization.includes_comments(),
+    );
     let signature_value = direct_child(signature, DSIG_NS, "SignatureValue")
         .and_then(|node| node.text())
         .ok_or(XmlSignatureError::Malformed)?;
@@ -467,7 +534,7 @@ fn validate_signature_node(
         .map_err(|_| XmlSignatureError::Malformed)?;
     let valid = verify_bytes(
         algorithm,
-        &public_key,
+        certificate_der,
         canonical_signed_info.as_bytes(),
         &signature_bytes,
     )
@@ -491,14 +558,72 @@ fn validate_signature_node(
         .attribute("URI")
         .and_then(|value| value.strip_prefix('#'))
         .ok_or(XmlSignatureError::Malformed)?;
-    let referenced = find_element_by_id(document, uri).ok_or(XmlSignatureError::Malformed)?;
+    let mut matching_ids = document
+        .descendants()
+        .filter(|node| node.is_element() && node.attribute("ID") == Some(uri));
+    let referenced = matching_ids.next().ok_or(XmlSignatureError::Malformed)?;
+    if matching_ids.next().is_some() {
+        return Err(XmlSignatureError::Malformed);
+    }
+    let signed_element = signature
+        .parent()
+        .filter(|node| node.is_element())
+        .ok_or(XmlSignatureError::Malformed)?;
+    if referenced != signed_element {
+        return Err(XmlSignatureError::Malformed);
+    }
+    let transforms =
+        direct_child(reference, DSIG_NS, "Transforms").ok_or(XmlSignatureError::Malformed)?;
+    let transform_nodes: Vec<_> = transforms
+        .children()
+        .filter(|node| node.is_element())
+        .collect();
+    if transform_nodes.is_empty() || transform_nodes.len() > 2 {
+        return Err(XmlSignatureError::AlgorithmInvalid);
+    }
+    let mut enveloped = false;
+    let mut reference_canonicalization = None;
+    for transform in transform_nodes {
+        if transform.tag_name().namespace() != Some(DSIG_NS)
+            || transform.tag_name().name() != "Transform"
+        {
+            return Err(XmlSignatureError::AlgorithmInvalid);
+        }
+        let algorithm = transform
+            .attribute("Algorithm")
+            .ok_or(XmlSignatureError::AlgorithmInvalid)?;
+        if algorithm == ENVELOPED_SIGNATURE_URI {
+            if enveloped {
+                return Err(XmlSignatureError::AlgorithmInvalid);
+            }
+            enveloped = true;
+            continue;
+        }
+        let canonicalization = ExclusiveCanonicalization::from_uri(algorithm)
+            .ok_or(XmlSignatureError::AlgorithmInvalid)?;
+        if reference_canonicalization.is_some() {
+            return Err(XmlSignatureError::AlgorithmInvalid);
+        }
+        reference_canonicalization = Some((canonicalization, transform));
+    }
+    if !enveloped {
+        return Err(XmlSignatureError::AlgorithmInvalid);
+    }
+    let (reference_canonicalization, transform) =
+        reference_canonicalization.ok_or(XmlSignatureError::AlgorithmInvalid)?;
+    let reference_prefixes = inclusive_namespace_prefixes(transform);
     let digest_method = direct_child(reference, DSIG_NS, "DigestMethod")
         .and_then(|node| node.attribute("Algorithm"))
         .ok_or(XmlSignatureError::Malformed)?;
     let digest_algorithm =
         DigestAlgorithm::from_uri(digest_method).ok_or(XmlSignatureError::AlgorithmInvalid)?;
     let signature_range = signature.range();
-    let canonical_referenced = exclusive_c14n(referenced, Some(&signature_range));
+    let canonical_referenced = exclusive_c14n_with_prefixes(
+        referenced,
+        Some(&signature_range),
+        &reference_prefixes,
+        reference_canonicalization.includes_comments(),
+    );
     let computed = digest_algorithm.digest(canonical_referenced.as_bytes());
     let digest_value = direct_child(reference, DSIG_NS, "DigestValue")
         .and_then(|node| node.text())
@@ -506,8 +631,20 @@ fn validate_signature_node(
     let declared = STANDARD
         .decode(digest_value.trim())
         .map_err(|_| XmlSignatureError::Malformed)?;
-    if !constant_time_equals(&computed, &declared) {
+    if !crypto::constant_time_equals(&computed, &declared) {
         return Err(XmlSignatureError::SignatureInvalid);
     }
     Ok(())
+}
+
+fn inclusive_namespace_prefixes(node: Node<'_, '_>) -> Vec<String> {
+    node.children()
+        .find(|child| {
+            child.is_element()
+                && child.tag_name().namespace() == Some(EXC_C14N_URI)
+                && child.tag_name().name() == "InclusiveNamespaces"
+        })
+        .and_then(|child| child.attribute("PrefixList"))
+        .map(|list| list.split_whitespace().map(str::to_string).collect())
+        .unwrap_or_default()
 }

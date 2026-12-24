@@ -7,6 +7,7 @@ use axum::extract::{DefaultBodyLimit, FromRequest, Multipart, Query, Request, St
 use axum::http::{HeaderMap, StatusCode};
 use axum::response::{IntoResponse, Response};
 use axum::routing::{get, post};
+use brainid_communal::constant::setting_constants::AES_SECRET;
 use brainid_communal::storage::controller::{
     MAX_UPLOAD_BODY_LIMIT, MAX_UPLOAD_FILE_SIZE, StorageFileController, upload_size_exceeded_body,
 };
@@ -36,7 +37,16 @@ async fn resolve_storage(state: &AppState) -> Result<Arc<dyn Storage>, ApiError>
     .bind(STORAGE_PROVIDER_KEY)
     .fetch_optional(&state.pool)
     .await?;
-    Ok(storage_from_setting_value(value.flatten().as_deref()))
+    let aes_secret: Option<String> = sqlx::query_scalar(
+        "SELECT value_ FROM brainid_setting WHERE name_ = $1 AND (is_deleted IS NULL OR is_deleted = FALSE) ORDER BY update_time DESC NULLS LAST LIMIT 1",
+    )
+    .bind(AES_SECRET)
+    .fetch_optional(&state.pool)
+    .await?;
+    Ok(storage_from_setting_value(
+        value.flatten().as_deref(),
+        aes_secret.as_deref(),
+    ))
 }
 
 pub async fn upload(State(state): State<AppState>, request: Request) -> Response {

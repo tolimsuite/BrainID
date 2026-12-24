@@ -50,6 +50,8 @@ export interface AppAccountQuery {
   appId: string;
   current?: number;
   pageSize?: number;
+  username?: string;
+  account?: string;
 }
 
 export async function getAppAccountList(
@@ -58,7 +60,9 @@ export async function getAppAccountList(
   const { data } = await apiClient.appAccount.mgtAppAccountGetAppAccountList({
     appId: query.appId,
     current: query.current,
-    pageSize: query.pageSize
+    pageSize: query.pageSize,
+    username: query.username,
+    account: query.account
   });
   return {
     list: data.success && data.result ? (data.result.list ?? []) : [],
@@ -96,6 +100,8 @@ export interface AppAccessPolicyQuery {
   appId: string;
   current?: number;
   pageSize?: number;
+  subjectName?: string;
+  subjectType?: 'ROLE' | 'USER' | 'ORGANIZATION' | 'USER_GROUP' | 'CLIENT';
 }
 
 export async function getAppAccessPolicyList(
@@ -104,7 +110,9 @@ export async function getAppAccessPolicyList(
   const { data } = await apiClient.appAccessPolicy.mgtAppAccessPolicyGetAppAccessPolicyList({
     appId: query.appId,
     current: query.current,
-    pageSize: query.pageSize
+    pageSize: query.pageSize,
+    subjectName: query.subjectName,
+    subjectType: query.subjectType
   });
   return {
     list: data.success && data.result ? (data.result.list ?? []) : [],

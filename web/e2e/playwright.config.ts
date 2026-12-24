@@ -58,6 +58,14 @@ export default defineConfig({
       name: 'api',
       testMatch: /api\.spec\.ts/,
       use: { baseURL: ucUrl }
+    },
+    {
+      name: 'helpers',
+      testMatch: /helpers\.spec\.ts/,
+      use: {
+        ...devices['Desktop Chrome'],
+        ...(browserChannel ? { channel: browserChannel } : {})
+      }
     }
   ]
 });

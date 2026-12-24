@@ -13,6 +13,7 @@ use brainid_support::repository::base::BaseEntity;
 use brainid_support::security::userdetails::UserType;
 use chrono::NaiveDateTime;
 
+use crate::login_failure::{LoginFailureContext, LoginFailureRecorder};
 use crate::ports::PasswordEncoder;
 
 #[derive(Debug, Clone, Default, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
@@ -67,17 +68,45 @@ pub fn to_third_party_user(
 pub struct PasswordGrantAuthenticator {
     users: Arc<dyn SsoUserLookup>,
     encoder: Arc<dyn PasswordEncoder>,
+    failure_recorder: Option<Arc<dyn LoginFailureRecorder>>,
 }
 
 impl PasswordGrantAuthenticator {
     pub fn new(users: Arc<dyn SsoUserLookup>, encoder: Arc<dyn PasswordEncoder>) -> Self {
-        Self { users, encoder }
+        Self {
+            users,
+            encoder,
+            failure_recorder: None,
+        }
+    }
+
+    pub fn with_failure_recorder(mut self, recorder: Arc<dyn LoginFailureRecorder>) -> Self {
+        self.failure_recorder = Some(recorder);
+        self
     }
 }
 
 #[async_trait]
 impl crate::oidc_http::OidcPasswordAuthenticator for PasswordGrantAuthenticator {
     async fn authenticate_password(
+        &self,
+        username: &str,
+        password: &str,
+    ) -> Result<PrincipalAuthentication, PasswordAuthenticationError> {
+        let result = self.authenticate_password_inner(username, password).await;
+        if result.is_err()
+            && let Some(recorder) = &self.failure_recorder
+        {
+            recorder
+                .record(username, LoginFailureContext::default())
+                .await;
+        }
+        result
+    }
+}
+
+impl PasswordGrantAuthenticator {
+    async fn authenticate_password_inner(
         &self,
         username: &str,
         password: &str,
@@ -770,5 +799,62 @@ mod tests {
             principal.principal.avatar.as_deref(),
             Some("https://avatar")
         );
+    }
+
+    struct RecordingFailureRecorder {
+        calls: Mutex<Vec<String>>,
+    }
+
+    #[async_trait]
+    impl LoginFailureRecorder for RecordingFailureRecorder {
+        async fn record(&self, keyword: &str, _context: LoginFailureContext) {
+            self.calls.lock().unwrap().push(keyword.to_string());
+        }
+    }
+
+    #[tokio::test]
+    async fn password_grant_records_failed_credentials_for_lockout() {
+        let password = crate::password::Argon2PasswordEncoder
+            .encode("secret")
+            .unwrap();
+        let lookup = Arc::new(FakeLookup {
+            user: Mutex::new(Some(UserEntity {
+                base: BaseEntity {
+                    id: Some("user-1".into()),
+                    ..Default::default()
+                },
+                username: Some("alice".into()),
+                password: Some(password),
+                ..Default::default()
+            })),
+        });
+        let recorder = Arc::new(RecordingFailureRecorder {
+            calls: Mutex::new(Vec::new()),
+        });
+        let authenticator = PasswordGrantAuthenticator::new(
+            lookup,
+            Arc::new(crate::password::Argon2PasswordEncoder),
+        )
+        .with_failure_recorder(recorder.clone());
+        let error = crate::oidc_http::OidcPasswordAuthenticator::authenticate_password(
+            &authenticator,
+            "alice",
+            "wrong",
+        )
+        .await
+        .unwrap_err();
+        assert!(matches!(
+            error,
+            PasswordAuthenticationError::BadCredentials { .. }
+        ));
+        assert_eq!(recorder.calls.lock().unwrap().as_slice(), ["alice"]);
+        crate::oidc_http::OidcPasswordAuthenticator::authenticate_password(
+            &authenticator,
+            "alice",
+            "secret",
+        )
+        .await
+        .unwrap();
+        assert_eq!(recorder.calls.lock().unwrap().as_slice(), ["alice"]);
     }
 }

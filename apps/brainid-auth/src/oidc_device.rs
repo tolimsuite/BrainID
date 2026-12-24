@@ -11,7 +11,8 @@ use base64::engine::general_purpose::URL_SAFE_NO_PAD;
 use brainid_protocol_oidc::authorization::OAuth2Authorization;
 use brainid_protocol_oidc::client::RegisteredClient;
 use brainid_protocol_oidc::constants::{
-    TOKEN_REQUEST_ERROR_URI, grant_types, parameter_names, scopes, token_types,
+    OIDC_PROTOCOL_CACHE_PREFIX, TOKEN_REQUEST_ERROR_URI, grant_types, parameter_names, scopes,
+    token_types,
 };
 use brainid_protocol_oidc::error::{OAuth2Error, error_codes};
 use brainid_protocol_oidc::principal::PrincipalAuthentication;
@@ -61,6 +62,11 @@ pub trait DeviceAuthorizationStore: Send + Sync {
 
     fn find(&self, device_code: &str)
     -> Result<Option<DeviceAuthorizationState>, BrainIdException>;
+
+    fn consume(
+        &self,
+        device_code: &str,
+    ) -> Result<Option<DeviceAuthorizationState>, BrainIdException>;
 
     fn bind_user_code(&self, user_code: &str, device_code: &str) -> Result<(), BrainIdException>;
 
@@ -135,6 +141,22 @@ impl DeviceAuthorizationStore for RedisDeviceAuthorizationStore {
         Ok(Some(authorization))
     }
 
+    fn consume(
+        &self,
+        device_code: &str,
+    ) -> Result<Option<DeviceAuthorizationState>, BrainIdException> {
+        let Some(payload) = self
+            .store
+            .take(&device_key(device_code))
+            .map_err(storage_error)?
+        else {
+            return Ok(None);
+        };
+        let authorization = serde_json::from_str(&payload)
+            .map_err(|error| BrainIdException::new(error.to_string()))?;
+        Ok(Some(authorization))
+    }
+
     fn bind_user_code(&self, user_code: &str, device_code: &str) -> Result<(), BrainIdException> {
         let Some(authorization) = self.find(device_code)? else {
             return Ok(());
@@ -188,6 +210,13 @@ impl DeviceAuthorizationStore for MemoryDeviceAuthorizationStore {
             .unwrap()
             .get(device_code)
             .cloned())
+    }
+
+    fn consume(
+        &self,
+        device_code: &str,
+    ) -> Result<Option<DeviceAuthorizationState>, BrainIdException> {
+        Ok(self.authorizations.lock().unwrap().remove(device_code))
     }
 
     fn bind_user_code(&self, user_code: &str, device_code: &str) -> Result<(), BrainIdException> {
@@ -707,7 +736,40 @@ pub fn device_code_token(
     let Some(store) = state.device_authorizations.as_ref() else {
         return oidc_http::internal_error_response();
     };
-    let Some(mut authorization) = (match store.find(&device_code) {
+    let lock_key = format!(
+        "{}device_code_exchange_lock:{}",
+        OIDC_PROTOCOL_CACHE_PREFIX,
+        generate_key(&device_code)
+    );
+    let lease_token = match state
+        .exchange_lock
+        .try_lock(&lock_key, chrono::Duration::seconds(30))
+    {
+        Ok(Some(token)) => token,
+        Ok(None) => return invalid_grant(),
+        Err(_) => return oidc_http::internal_error_response(),
+    };
+    let response = device_code_token_locked(
+        state,
+        client_principal,
+        &device_code,
+        store.as_ref(),
+        generator,
+    );
+    match state.exchange_lock.unlock(&lock_key, &lease_token) {
+        Ok(()) => response,
+        Err(_) => oidc_http::internal_error_response(),
+    }
+}
+
+fn device_code_token_locked(
+    state: &OidcState,
+    client_principal: &ClientPrincipal,
+    device_code: &str,
+    store: &dyn DeviceAuthorizationStore,
+    generator: Arc<dyn TokenGenerator>,
+) -> Response {
+    let Some(mut authorization) = (match store.consume(device_code) {
         Ok(value) => value,
         Err(_) => return oidc_http::internal_error_response(),
     }) else {
@@ -724,7 +786,7 @@ pub fn device_code_token(
     };
     if registered_client.id != client_principal.registered_client.id {
         authorization.device_code_invalidated = true;
-        let _ = store.save(&device_code, &authorization);
+        let _ = store.save(device_code, &authorization);
         return invalid_grant();
     }
     if authorization
@@ -732,16 +794,19 @@ pub fn device_code_token(
         .is_some_and(|expires_at| expires_at <= Utc::now())
     {
         authorization.device_code_invalidated = true;
-        let _ = store.save(&device_code, &authorization);
+        let _ = store.save(device_code, &authorization);
         return device_error("expired_token");
     }
     if !authorization.user_code_invalidated {
+        let _ = store.save(device_code, &authorization);
         return device_error("authorization_pending");
     }
     if authorization.device_code_invalidated || authorization.denied {
+        let _ = store.save(device_code, &authorization);
         return device_error("access_denied");
     }
     let Some(principal) = authorization.principal.clone() else {
+        let _ = store.save(device_code, &authorization);
         return device_error("authorization_pending");
     };
     let authorized_scopes = authorization.authorized_scopes.clone().unwrap_or_default();
@@ -751,6 +816,7 @@ pub fn device_code_token(
         &principal,
         &authorized_scopes,
     ) else {
+        let _ = store.save(device_code, &authorization);
         return oidc_http::oauth_error(&OAuth2Error::described(
             error_codes::SERVER_ERROR,
             brainid_support::i18n::Messages::get0(
@@ -766,6 +832,7 @@ pub fn device_code_token(
     ) {
         Ok(value) => value,
         Err(()) => {
+            let _ = store.save(device_code, &authorization);
             return oidc_http::oauth_error(&OAuth2Error::described(
                 error_codes::SERVER_ERROR,
                 brainid_support::i18n::Messages::get0(
@@ -781,6 +848,7 @@ pub fn device_code_token(
         authorized_scopes.clone(),
     );
     if stored.set_principal_authentication(&principal).is_err() {
+        let _ = store.save(device_code, &authorization);
         return oidc_http::internal_error_response();
     }
     stored.tokens.access_token = Some(AuthorizationToken {
@@ -792,10 +860,11 @@ pub fn device_code_token(
         stored.tokens.refresh_token = Some(AuthorizationToken::new(refresh_token.clone()));
     }
     if state.authorizations.save(&stored).is_err() {
+        let _ = store.save(device_code, &authorization);
         return oidc_http::internal_error_response();
     }
     authorization.device_code_invalidated = true;
-    let _ = store.save(&device_code, &authorization);
+    let _ = store.save(device_code, &authorization);
     token_response(&AccessTokenAuthentication {
         registered_client,
         client_principal: client_principal.clone(),

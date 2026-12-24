@@ -1,15 +1,11 @@
 use base64::Engine;
 use base64::engine::general_purpose::STANDARD;
-use cbc::cipher::block_padding::Pkcs7;
-use cbc::cipher::{BlockEncryptMut, KeyIvInit};
 use chrono::{DateTime, Duration, Utc};
-use rand::RngCore;
-use rsa::Oaep;
-use sha1::Sha1;
 use uuid::Uuid;
 
 use brainid_application_saml::SamlProtocolConfig;
 use brainid_communal::enums::app::{SamlNameIdFormat, SamlNameIdValueType};
+use brainid_support::crypto;
 
 use crate::constant::{
     AES256_CBC_URI, ATTRIBUTE_NAME_FORMAT_BASIC, BEARER_CONFIRMATION, DSIG_NS,
@@ -272,46 +268,18 @@ fn encrypt_assertion(assertion_xml: &str, options: &SamlResponseOptions) -> Resu
         .ok_or_else(|| "missing encryption certificate".to_string())?;
     let certificate_der = load_certificate_der(certificate)?;
     let public_key = certificate_public_key(&certificate_der)?;
-    let mut key = [0u8; 32];
-    let mut iv = [0u8; 16];
-    let mut rng = rand::rng();
-    rng.fill_bytes(&mut key);
-    rng.fill_bytes(&mut iv);
-    let encrypted = cbc::Encryptor::<aes::Aes256>::new_from_slices(&key, &iv)
-        .map_err(|error| error.to_string())?
-        .encrypt_padded_vec_mut::<Pkcs7>(assertion_xml.as_bytes());
-    let mut payload = iv.to_vec();
-    payload.extend_from_slice(&encrypted);
-    let encrypted_key = public_key
-        .encrypt(&mut RsaRng, Oaep::new::<Sha1>(), &key)
+    let key = crypto::random_bytes(32);
+    let iv = crypto::random_bytes(16);
+    let encrypted = crypto::aes256_cbc_pkcs7_encrypt(&key, &iv, assertion_xml.as_bytes())
         .map_err(|error| error.to_string())?;
+    let mut payload = iv;
+    payload.extend_from_slice(&encrypted);
+    let encrypted_key =
+        crypto::rsa_oaep_sha1_encrypt(&public_key, &key).map_err(|error| error.to_string())?;
     let certificate_base64 = STANDARD.encode(&certificate_der);
     Ok(format!(
         "<saml2:EncryptedAssertion xmlns:saml2=\"{SAML_ASSERTION_NS}\"><xenc:EncryptedData xmlns:xenc=\"{XENC_NS}\" Type=\"{ENCRYPTED_ELEMENT_TYPE}\"><xenc:EncryptionMethod Algorithm=\"{AES256_CBC_URI}\"></xenc:EncryptionMethod><ds:KeyInfo xmlns:ds=\"{DSIG_NS}\"><xenc:EncryptedKey><xenc:EncryptionMethod Algorithm=\"{RSA_OAEP_URI}\"></xenc:EncryptionMethod><ds:KeyInfo><ds:X509Data><ds:X509Certificate>{certificate_base64}</ds:X509Certificate></ds:X509Data></ds:KeyInfo><xenc:CipherData><xenc:CipherValue>{encrypted_key}</xenc:CipherValue></xenc:CipherData></xenc:EncryptedKey></ds:KeyInfo><xenc:CipherData><xenc:CipherValue>{ciphertext}</xenc:CipherValue></xenc:CipherData></xenc:EncryptedData></saml2:EncryptedAssertion>",
-        encrypted_key = STANDARD.encode(encrypted_key),
+        encrypted_key = encrypted_key,
         ciphertext = STANDARD.encode(payload),
     ))
 }
-
-struct RsaRng;
-
-impl rsa::rand_core::RngCore for RsaRng {
-    fn next_u32(&mut self) -> u32 {
-        rand::random()
-    }
-
-    fn next_u64(&mut self) -> u64 {
-        rand::random()
-    }
-
-    fn fill_bytes(&mut self, dest: &mut [u8]) {
-        rand::RngCore::fill_bytes(&mut rand::rng(), dest);
-    }
-
-    fn try_fill_bytes(&mut self, dest: &mut [u8]) -> Result<(), rsa::rand_core::Error> {
-        self.fill_bytes(dest);
-        Ok(())
-    }
-}
-
-impl rsa::rand_core::CryptoRng for RsaRng {}

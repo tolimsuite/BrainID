@@ -38,7 +38,10 @@ fn request(principal: PrincipalAuthentication, response_types: &[&str]) -> Impli
             .map(|value| (*value).to_string())
             .collect(),
         None,
-        Some(BTreeMap::new()),
+        Some(BTreeMap::from([(
+            "nonce".to_string(),
+            Value::String("nonce-value".into()),
+        )])),
     )
 }
 

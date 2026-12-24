@@ -383,6 +383,29 @@ pub async fn terminate_indexed_sessions_for_username_with_notifier<
     Ok(sessions.len())
 }
 
+pub async fn terminate_sessions_for_username<S: SessionNamespaceStore + ?Sized>(
+    store: &S,
+    namespace: &str,
+    username: &str,
+    now: DateTime<Utc>,
+) -> Result<usize, CoreError> {
+    terminate_sessions_for_username_with_notifier(store, namespace, username, now, None).await
+}
+
+pub async fn terminate_sessions_for_username_with_notifier<S: SessionNamespaceStore + ?Sized>(
+    store: &S,
+    namespace: &str,
+    username: &str,
+    now: DateTime<Utc>,
+    notifier: Option<&dyn SessionRevokedNotifier>,
+) -> Result<usize, CoreError> {
+    let sessions = find_sessions_for_username(store, namespace, username, now).await?;
+    for session_id in &sessions {
+        expire_session_with_notifier(store, namespace, username, session_id, notifier).await?;
+    }
+    Ok(sessions.len())
+}
+
 pub async fn expire_all_sessions_except<S: SessionNamespaceStore + ?Sized>(
     store: &S,
     namespace: &str,
@@ -654,6 +677,30 @@ mod tests {
             .await
             .unwrap();
         assert_eq!(sessions, vec!["alice".to_string()]);
+    }
+
+    #[tokio::test]
+    async fn terminates_scanned_json_sessions_missing_from_the_principal_index() {
+        let store = MemoryStore::default();
+        store.insert_string("rust-session", rust_document("alice", true));
+        store.insert_string("bob-session", rust_document("bob", true));
+        let notifier = RecordingNotifier::default();
+        let removed = terminate_sessions_for_username_with_notifier(
+            &store,
+            NAMESPACE,
+            "alice",
+            now(),
+            Some(&notifier),
+        )
+        .await
+        .unwrap();
+        assert_eq!(removed, 1);
+        assert!(!store.session_exists("rust-session"));
+        assert!(store.session_exists("bob-session"));
+        assert_eq!(
+            notifier.sessions.lock().unwrap().as_slice(),
+            &["rust-session"]
+        );
     }
 
     #[tokio::test]

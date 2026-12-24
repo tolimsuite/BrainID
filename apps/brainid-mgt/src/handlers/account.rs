@@ -580,6 +580,8 @@ async fn user_update(
         ))));
     }
     let today = chrono::Utc::now().date_naive();
+    let disabling =
+        param.status == Some(UserStatus::Disabled) && user.status != Some(UserStatus::Disabled);
     let merged = svc::merge_user_update(&user, &param, today)?;
     let actor = actor(&identity);
     let mut tx = state.pool.begin().await?;
@@ -634,6 +636,13 @@ async fn user_update(
         .await?;
     }
     tx.commit().await?;
+    if disabling {
+        crate::session_termination::terminate_auth_and_mgt_sessions(
+            &state,
+            user.username.as_deref().unwrap_or_default(),
+        )
+        .await?;
+    }
     Ok(ok_response(true))
 }
 

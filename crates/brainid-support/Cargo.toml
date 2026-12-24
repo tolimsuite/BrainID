@@ -30,6 +30,9 @@ aes = "0.8"
 cbc = { version = "0.1", features = ["alloc"] }
 hex = { workspace = true }
 rsa = { workspace = true, features = ["sha2"] }
+p256 = { workspace = true }
+p384 = { workspace = true }
+p521 = { workspace = true, features = ["ecdsa"] }
 pkcs8 = { workspace = true }
 x509-parser = { workspace = true }
 regex = { workspace = true }

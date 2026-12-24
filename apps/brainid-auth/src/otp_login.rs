@@ -199,8 +199,7 @@ impl OtpLoginState {
                 recipient,
                 code,
             )
-            .await
-            .unwrap_or_default();
+            .await?;
         if !valid {
             tracing::warn!("{}", Messages::get0(channel.failure_log_key()));
             return Err(otp_failed_exception());
@@ -268,7 +267,11 @@ async fn otp_login_handler(
     let code = params.get("code").map(String::as_str).unwrap_or("");
     let details = match state.authenticate(channel, recipient, code).await {
         Ok(details) => details,
-        Err(_) => return otp_failure_response(),
+        Err(error) if error.error_code() == "EX000102" => return otp_failure_response(),
+        Err(error) => {
+            tracing::error!(error = %error, "{}", Messages::get0("log.auth.otp.check_failed"));
+            return exception_response(&error);
+        }
     };
     let (session_id, created) = resolve_or_create_session(&headers);
     let response = state
@@ -356,6 +359,7 @@ mod tests {
         sent: Mutex<Vec<(String, String, MessageNoticeChannel)>>,
         checked: Mutex<Vec<(String, MessageNoticeChannel, String, String)>>,
         send_error: Mutex<Option<BrainIdException>>,
+        check_error: Mutex<Option<BrainIdException>>,
         check_result: Mutex<bool>,
     }
 
@@ -390,6 +394,9 @@ mod tests {
                 recipient.to_string(),
                 code.to_string(),
             ));
+            if let Some(error) = self.check_error.lock().unwrap().clone() {
+                return Err(error);
+            }
             Ok(*self.check_result.lock().unwrap())
         }
     }
@@ -702,5 +709,26 @@ mod tests {
         )
         .await;
         assert_eq!(response.status(), StatusCode::OK);
+    }
+
+    #[tokio::test]
+    async fn otp_infrastructure_failure_returns_server_error_instead_of_invalid_code() {
+        let fixture = fixture(true, true);
+        *fixture.otp.check_error.lock().unwrap() = Some(BrainIdException::detailed(
+            "redis_unavailable",
+            "redis down",
+            503,
+        ));
+        let response = post_form(
+            &fixture.app,
+            "/login/otp/mail",
+            "recipient=alice%40example.com&code=123456",
+        )
+        .await;
+        assert_eq!(response.status(), StatusCode::SERVICE_UNAVAILABLE);
+        let value = json(response).await;
+        assert_eq!(value["success"], false);
+        assert_eq!(value["status"], "503");
+        assert!(fixture.completer.requests.lock().unwrap().is_empty());
     }
 }

@@ -5,6 +5,7 @@ import { App } from 'antd';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import UserDetail from '../src/modules/account/user-detail';
+import { toUserUpdateParam } from '../src/modules/account/user-detail/components/user-info/user-info';
 import enUS from '../src/locales/en-US/en-US';
 import zhCN from '../src/locales/zh-CN/zh-CN';
 
@@ -143,5 +144,50 @@ describe('UserDetailPage', () => {
       ]);
     });
     expect(window.location.search).toContain('type=login_audit');
+  });
+
+  it('shows the user status as read-only with no inline edit control', async () => {
+    window.history.replaceState({}, '', '/account/user/detail?id=user-1&type=user_info');
+    const { container } = render(
+      <I18nProvider i18n={createTestI18n()}>
+        <App>
+          <UserDetail />
+        </App>
+      </I18nProvider>
+    );
+
+    await screen.findByText('Brenda');
+    await waitFor(() =>
+      expect(container.querySelectorAll('[data-pro-field-loading="true"]').length).toBe(0)
+    );
+    const statusLabel = Array.from(container.querySelectorAll('.ant-descriptions-item-label')).find(
+      (element) => element.textContent === '用户状态'
+    );
+    const statusItem = statusLabel?.closest('.ant-descriptions-item');
+    expect(statusItem?.textContent).toContain('启用');
+    expect(statusItem?.querySelector('.anticon-edit')).toBeNull();
+  });
+
+  it('omits status from the user profile update payload', () => {
+    const param = toUserUpdateParam({
+      id: 'user-1',
+      username: 'Brenda',
+      fullName: '段誉',
+      nickName: 'Brenda',
+      email: 'brenda@example.com',
+      phone: '+8613100000000',
+      remark: '备注',
+      status: 'disabled'
+    });
+
+    expect(param).not.toHaveProperty('status');
+    expect(param).toMatchObject({
+      id: 'user-1',
+      fullName: '段誉',
+      nickName: 'Brenda',
+      email: 'brenda@example.com',
+      phone: '+8613100000000',
+      remark: '备注'
+    });
   });
 });

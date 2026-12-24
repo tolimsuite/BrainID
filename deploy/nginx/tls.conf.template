@@ -17,6 +17,23 @@ map $http_x_forwarded_proto $brainid_forwarded_proto {
 server {
     listen 8080 default_server;
     server_name ${BRAINID_UC_DOMAIN} ${BRAINID_MGT_DOMAIN} ${BRAINID_OPENAPI_DOMAIN} ${BRAINID_AUTH_DOMAIN};
+
+    location = /healthz {
+        access_log off;
+        return 200 "ok\n";
+    }
+
+    location / {
+        return 301 https://$host${BRAINID_HTTPS_REDIRECT_PORT}$request_uri;
+    }
+}
+
+server {
+    listen 8443 ssl;
+    server_name ${BRAINID_UC_DOMAIN};
+
+    ssl_certificate     /etc/nginx/certs/fullchain.pem;
+    ssl_certificate_key /etc/nginx/certs/privkey.pem;
     client_max_body_size 64m;
 
     location = /healthz {
@@ -33,67 +50,6 @@ server {
     }
 
     location ^~ /apis/ {
-        return 301 https://$host${BRAINID_HTTPS_REDIRECT_PORT}$request_uri;
-
-    }
-
-    location ^~ /oauth2/ {
-        return 301 https://$host${BRAINID_HTTPS_REDIRECT_PORT}$request_uri;
-
-    }
-
-    location ^~ /login/oauth2/ {
-        return 301 https://$host${BRAINID_HTTPS_REDIRECT_PORT}$request_uri;
-
-    }
-
-    location ^~ /logout/connect/ {
-        return 301 https://$host${BRAINID_HTTPS_REDIRECT_PORT}$request_uri;
-
-    }
-
-    root /app/frontends/uc;
-    index index.html;
-
-    location / {
-
-        add_header Cache-Control $brainid_frontend_cache always;
-        try_files $uri $uri/ @brainid_backend;
-    }
-
-    location @brainid_backend {
-        return 301 https://$host${BRAINID_HTTPS_REDIRECT_PORT}$request_uri;
-
-        proxy_intercept_errors on;
-        error_page 404 = @brainid_spa;
-    }
-
-    location @brainid_spa {
-
-        add_header Cache-Control "no-cache" always;
-        if ($uri ~ "\.[^/]+$") { return 404; }
-        try_files /index.html =404;
-    }
-
-}
-
-server {
-    listen 8443 ssl;
-    server_name ${BRAINID_UC_DOMAIN};
-
-    ssl_certificate     /etc/nginx/certs/fullchain.pem;
-    ssl_certificate_key /etc/nginx/certs/privkey.pem;
-    client_max_body_size 64m;
-
-    location ^~ /actuator/ {
-        return 404;
-    }
-
-    location ~ ^/actuator {
-        return 404;
-    }
-
-    location ^~ /apis/ {
         add_header Strict-Transport-Security "max-age=31536000" always;
         add_header X-Content-Type-Options nosniff always;
         add_header X-Frame-Options SAMEORIGIN always;
@@ -178,6 +134,7 @@ server {
         add_header X-Frame-Options SAMEORIGIN always;
         add_header Referrer-Policy strict-origin-when-cross-origin always;
         add_header Permissions-Policy "camera=(), geolocation=(), microphone=()" always;
+        add_header Content-Security-Policy "default-src 'self' data:; frame-src 'self' login.dingtalk.com passport.feishu.cn data:; frame-ancestors 'self' data:; script-src 'self' 'unsafe-inline' 'unsafe-eval' https://storage.googleapis.com sf3-cn.feishucdn.com;style-src 'self' https://fonts.googleapis.com https://cdn.jsdelivr.net 'unsafe-inline'; img-src 'self' https://img.alicdn.com https://static-legacy.dingtalk.com  https://joeschmoe.io https://api.multiavatar.com blob: data:; font-src 'self' https://fonts.gstatic.com data:; worker-src 'self' https://storage.googleapis.com blob:;" always;
         add_header Cache-Control $brainid_frontend_cache always;
         try_files $uri $uri/ @brainid_backend;
     }
@@ -209,6 +166,7 @@ server {
         add_header X-Frame-Options SAMEORIGIN always;
         add_header Referrer-Policy strict-origin-when-cross-origin always;
         add_header Permissions-Policy "camera=(), geolocation=(), microphone=()" always;
+        add_header Content-Security-Policy "default-src 'self' data:; frame-src 'self' login.dingtalk.com passport.feishu.cn data:; frame-ancestors 'self' data:; script-src 'self' 'unsafe-inline' 'unsafe-eval' https://storage.googleapis.com sf3-cn.feishucdn.com;style-src 'self' https://fonts.googleapis.com https://cdn.jsdelivr.net 'unsafe-inline'; img-src 'self' https://img.alicdn.com https://static-legacy.dingtalk.com  https://joeschmoe.io https://api.multiavatar.com blob: data:; font-src 'self' https://fonts.gstatic.com data:; worker-src 'self' https://storage.googleapis.com blob:;" always;
         add_header Cache-Control "no-cache" always;
         if ($uri ~ "\.[^/]+$") { return 404; }
         try_files /index.html =404;
@@ -223,6 +181,11 @@ server {
     ssl_certificate     /etc/nginx/certs/fullchain.pem;
     ssl_certificate_key /etc/nginx/certs/privkey.pem;
     client_max_body_size 64m;
+
+    location = /healthz {
+        access_log off;
+        return 200 "ok\n";
+    }
 
     location ^~ /actuator/ {
         return 404;
@@ -317,6 +280,7 @@ server {
         add_header X-Frame-Options SAMEORIGIN always;
         add_header Referrer-Policy strict-origin-when-cross-origin always;
         add_header Permissions-Policy "camera=(), geolocation=(), microphone=()" always;
+        add_header Content-Security-Policy "default-src 'self' data:; frame-src 'self' login.dingtalk.com passport.feishu.cn data:; frame-ancestors 'self' data:; script-src 'self' 'unsafe-inline' 'unsafe-eval' https://storage.googleapis.com sf3-cn.feishucdn.com;style-src 'self' https://fonts.googleapis.com https://cdn.jsdelivr.net 'unsafe-inline'; img-src 'self' https://img.alicdn.com https://static-legacy.dingtalk.com  https://joeschmoe.io https://api.multiavatar.com blob: data:; font-src 'self' https://fonts.gstatic.com data:; worker-src 'self' https://storage.googleapis.com blob:;" always;
         add_header Cache-Control $brainid_frontend_cache always;
         try_files $uri $uri/ @brainid_backend;
     }
@@ -348,6 +312,7 @@ server {
         add_header X-Frame-Options SAMEORIGIN always;
         add_header Referrer-Policy strict-origin-when-cross-origin always;
         add_header Permissions-Policy "camera=(), geolocation=(), microphone=()" always;
+        add_header Content-Security-Policy "default-src 'self' data:; frame-src 'self' login.dingtalk.com passport.feishu.cn data:; frame-ancestors 'self' data:; script-src 'self' 'unsafe-inline' 'unsafe-eval' https://storage.googleapis.com sf3-cn.feishucdn.com;style-src 'self' https://fonts.googleapis.com https://cdn.jsdelivr.net 'unsafe-inline'; img-src 'self' https://img.alicdn.com https://static-legacy.dingtalk.com  https://joeschmoe.io https://api.multiavatar.com blob: data:; font-src 'self' https://fonts.gstatic.com data:; worker-src 'self' https://storage.googleapis.com blob:;" always;
         add_header Cache-Control "no-cache" always;
         if ($uri ~ "\.[^/]+$") { return 404; }
         try_files /index.html =404;
@@ -359,6 +324,11 @@ server {
     listen 8443 ssl;
     server_name ${BRAINID_OPENAPI_DOMAIN};
     client_max_body_size 64m;
+
+    location = /healthz {
+        access_log off;
+        return 200 "ok\n";
+    }
 
     ssl_certificate     /etc/nginx/certs/fullchain.pem;
     ssl_certificate_key /etc/nginx/certs/privkey.pem;
@@ -394,6 +364,11 @@ server {
     listen 8443 ssl;
     server_name ${BRAINID_AUTH_DOMAIN};
     client_max_body_size 64m;
+
+    location = /healthz {
+        access_log off;
+        return 200 "ok\n";
+    }
 
     ssl_certificate     /etc/nginx/certs/fullchain.pem;
     ssl_certificate_key /etc/nginx/certs/privkey.pem;
@@ -510,6 +485,7 @@ server {
         add_header X-Frame-Options SAMEORIGIN always;
         add_header Referrer-Policy strict-origin-when-cross-origin always;
         add_header Permissions-Policy "camera=(), geolocation=(), microphone=()" always;
+        add_header Content-Security-Policy "default-src 'self' data:; frame-src 'self' login.dingtalk.com passport.feishu.cn data:; frame-ancestors 'self' data:; script-src 'self' 'unsafe-inline' 'unsafe-eval' https://storage.googleapis.com sf3-cn.feishucdn.com;style-src 'self' https://fonts.googleapis.com https://cdn.jsdelivr.net 'unsafe-inline'; img-src 'self' https://img.alicdn.com https://static-legacy.dingtalk.com  https://joeschmoe.io https://api.multiavatar.com blob: data:; font-src 'self' https://fonts.gstatic.com data:; worker-src 'self' https://storage.googleapis.com blob:;" always;
         add_header Cache-Control $brainid_frontend_cache always;
         try_files $uri $uri/ @brainid_backend;
     }
@@ -541,6 +517,7 @@ server {
         add_header X-Frame-Options SAMEORIGIN always;
         add_header Referrer-Policy strict-origin-when-cross-origin always;
         add_header Permissions-Policy "camera=(), geolocation=(), microphone=()" always;
+        add_header Content-Security-Policy "default-src 'self' data:; frame-src 'self' login.dingtalk.com passport.feishu.cn data:; frame-ancestors 'self' data:; script-src 'self' 'unsafe-inline' 'unsafe-eval' https://storage.googleapis.com sf3-cn.feishucdn.com;style-src 'self' https://fonts.googleapis.com https://cdn.jsdelivr.net 'unsafe-inline'; img-src 'self' https://img.alicdn.com https://static-legacy.dingtalk.com  https://joeschmoe.io https://api.multiavatar.com blob: data:; font-src 'self' https://fonts.gstatic.com data:; worker-src 'self' https://storage.googleapis.com blob:;" always;
         add_header Cache-Control "no-cache" always;
         if ($uri ~ "\.[^/]+$") { return 404; }
         try_files /index.html =404;

@@ -110,8 +110,11 @@ changelogs from `migrations/` and uses the existing `brainid_changelog_table` hi
 deployments upgrade in place and fresh databases get the complete schema.
 
 The optional `scripts/bootstrap-db.sh` script can pre-apply the same changelogs from a checkout
-(using the `liquibase` CLI, or the `liquibase/liquibase` Docker image when the CLI is absent). It
-is safe to run again and is still used by CI on fresh databases.
+(using the `liquibase` CLI, or the digest-pinned `liquibase/liquibase` Docker image when the CLI
+is absent); it verifies the PostgreSQL JDBC driver against its pinned SHA-256 before use. The
+script and the startup migrator take the same row in `brainid_changelog_lock_table`, so they
+cannot apply migrations concurrently. It is safe to run again and is still used by CI on fresh
+databases.
 
 On first start, `brainid-mgt` initializes the baseline data: the root organization, the three
 default app groups, the default GeoIP setting, `security.aes_secret`, and the `parsonbyte`
@@ -122,15 +125,24 @@ a fixed initial password instead.
 
 ### 2. Start the Docker stack
 
+The generic Compose file has no fallback secrets and will not start until the required values are
+set. Copy the example environment file and fill in the empty secret values; at minimum set
+`BRAINID_DATASOURCE_PASSWORD`, `BRAINID_RABBITMQ_PASSWORD`,
+`BRAINID_AUTH_CLIENTS_UC_SECRET`, `BRAINID_AUTH_CLIENTS_MGT_SECRET`,
+`BRAINID_AUTH_UC_CLIENT_SECRET`, and `BRAINID_AUTH_MGT_CLIENT_SECRET`. Each client's own secret
+must match the copy registered on the auth service.
+
 ```bash
 docker login ccr.ccs.tencentyun.com
+cp deploy/.env.example deploy/.env
 docker compose -f deploy/docker-compose.yml up -d
 ```
 
 `deploy/docker-compose.yml` runs only the BrainID container and expects middleware to be reachable
 from the Docker host. Its defaults point PostgreSQL, Redis, RabbitMQ, and Elasticsearch at
-`host.docker.internal`. Override any setting in a `deploy/.env` file and pass it with
-`--env-file deploy/.env` (or run Compose from `deploy/`). The default HTTP endpoints are:
+`host.docker.internal`. Compose reads `deploy/.env` next to the file; pass
+`--env-file deploy/.env` when invoking it from another directory. Any other setting can be
+overridden in that file. The default HTTP endpoints are:
 
 | Service | URL |
 | --- | --- |
@@ -144,7 +156,7 @@ Browsers resolve `*.localhost` to the local machine; add hosts entries if yours 
 generic compose file serves plain HTTP on port `8080` by default. For TLS, put `fullchain.pem` and
 `privkey.pem` in `deploy/certs/`, set `BRAINID_HTTP_ONLY=false`, and set the public base URLs to the
 `https://` addresses. The 1Panel compose file is a private deployment behind an external TLS
-reverse proxy: copy `deploy/.env.example` to `deploy/.env`, fill in every placeholder, set
+reverse proxy: copy `deploy/.env.example` to `deploy/.env`, fill in every empty secret, set
 `BRAINID_SERVER_TRUSTEDPROXYCIDRS`, and start it with
 `docker compose --env-file deploy/.env -f deploy/docker-compose-1panel.yml up -d`. Rotate any
 credential that ever appeared in an earlier public revision.
@@ -221,11 +233,11 @@ through; `deploy/.env.example` lists the complete set.
 | Variable | Default | Purpose |
 | --- | --- | --- |
 | `BRAINID_DATASOURCE_URL` | `jdbc:postgresql://host.docker.internal:5432/brainid` | PostgreSQL URL; accepts `jdbc:postgresql://` or `postgres://` |
-| `BRAINID_DATASOURCE_USERNAME` / `BRAINID_DATASOURCE_PASSWORD` | `brainid` / `brainid` | PostgreSQL credentials |
+| `BRAINID_DATASOURCE_USERNAME` / `BRAINID_DATASOURCE_PASSWORD` | `brainid` / required | PostgreSQL credentials |
 | `BRAINID_REDIS_HOST` / `BRAINID_REDIS_PORT` / `BRAINID_REDIS_PASSWORD` | `host.docker.internal` / `6379` / empty | Redis connection |
 | `BRAINID_REDIS_DATABASE` | `9` | Redis database index |
 | `BRAINID_RABBITMQ_HOST` / `BRAINID_RABBITMQ_PORT` | `host.docker.internal` / `5672` | RabbitMQ broker |
-| `BRAINID_RABBITMQ_USERNAME` / `BRAINID_RABBITMQ_PASSWORD` | `brainid` / `brainid` | RabbitMQ credentials |
+| `BRAINID_RABBITMQ_USERNAME` / `BRAINID_RABBITMQ_PASSWORD` | `brainid` / required | RabbitMQ credentials |
 | `BRAINID_ELASTICSEARCH_URIS` | `http://host.docker.internal:9200` | Elasticsearch endpoints |
 | `BRAINID_UC_DOMAIN` / `BRAINID_MGT_DOMAIN` / `BRAINID_AUTH_DOMAIN` / `BRAINID_OPENAPI_DOMAIN` | `*.localhost` | Public domains |
 | `BRAINID_AUTH_CLIENTS_UC_SECRET` / `BRAINID_AUTH_CLIENTS_MGT_SECRET` | required | Client secrets registered in the auth service |
@@ -235,8 +247,10 @@ through; `deploy/.env.example` lists the complete set.
 | `BRAINID_HTTP_ONLY` | `true` | Serve plain HTTP; use `false` with `deploy/certs/` for built-in TLS |
 | `BRAINID_HTTPS_PUBLIC_PORT` | `8443` | Host TLS port used in derived HTTPS URLs and redirects |
 | `BRAINID_SESSION_COOKIE_DOMAIN` | empty | Shared parent domain for the four applications |
-| `BRAINID_SESSION_COOKIE_SECURE` / `BRAINID_SESSION_COOKIE_SAME_SITE` | `true` / `lax` | Session cookie attributes |
+| `BRAINID_SESSION_COOKIE_SECURE` / `BRAINID_SESSION_COOKIE_SAME_SITE` | `true` / `none` | Session cookie attributes |
 | `BRAINID_SERVER_TRUSTEDPROXYCIDRS` | empty | Extra trusted reverse-proxy ranges for right-to-left `X-Forwarded-For` resolution |
+| `BRAINID_AUTH_PASSWORD_GRANT_LOCKOUT` | `false` | Opt in to counting failed OAuth2 password grants toward account lockout (0.1.7-compatible default); IP rate limiting remains active |
+| `BRAINID_OPENAPI_ACCESSTOKENRATELIMIT` / `BRAINID_OPENAPI_ACCESSTOKENFAILURETHRESHOLD` | `60` / `5` | Per-minute access-token request limit and consecutive failures before exponential backoff |
 | `BRAINID_AUTH_REMEMBER_ME_KEY` | generated per boot | Optional stable remember-me signing key |
 | `BRAINID_INITIAL_PASSWORD_TYPE` | empty | Initial administrator only: set to `value` to use `BRAINID_INITIAL_PASSWORD_VALUE`; otherwise a random password is written to the password file at startup |
 | `BRAINID_INITIAL_PASSWORD_VALUE` | empty | Initial administrator only: fixed password used when the type is `value` |
@@ -253,7 +267,8 @@ bash scripts/verify-all.sh
 ```
 
 This runs `cargo fmt --all --check`, `cargo clippy --workspace --all-targets -- -D warnings`,
-`cargo test --workspace`, and then the auth HTTP contract smoke test
+`cargo test --workspace`, the deploy/config regression suite
+(`python3 -m unittest discover -s scripts/tests`), and then the auth HTTP contract smoke test
 (`apps/brainid-auth/tests/http_contract.rs`) against local PostgreSQL and Redis. To build the
 workspace separately:
 

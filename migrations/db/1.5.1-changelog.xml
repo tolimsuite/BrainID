@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="UTF-8" standalone="no"?>
+<databaseChangeLog
+        xmlns="http://www.liquibase.org/xml/ns/dbchangelog"
+        xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+        xsi:schemaLocation="http://www.liquibase.org/xml/ns/dbchangelog https://www.liquibase.org/xml/ns/dbchangelog/dbchangelog-4.3.xsd
+          http://www.liquibase.org/xml/ns/dbchangelog https://www.liquibase.org/xml/ns/dbchangelog/dbchangelog-4.3.xsd">
+    <property name="brainid_table_prefix" value="brainid_"/>
+    <changeSet author="BrainID" id="1.5.1-unique-user-active-indexes">
+        <sql>DROP INDEX IF EXISTS uk_user_username</sql>
+        <sql>CREATE UNIQUE INDEX uk_user_username ON ${brainid_table_prefix}user (username_) WHERE is_deleted IS NOT TRUE</sql>
+        <sql>DROP INDEX IF EXISTS uk_user_email</sql>
+        <sql>CREATE UNIQUE INDEX uk_user_email ON ${brainid_table_prefix}user (email_) WHERE is_deleted IS NOT TRUE</sql>
+        <sql>DROP INDEX IF EXISTS uk_user_phone</sql>
+        <sql>CREATE UNIQUE INDEX uk_user_phone ON ${brainid_table_prefix}user (phone_, phone_area_code) WHERE is_deleted IS NOT TRUE</sql>
+    </changeSet>
+</databaseChangeLog>

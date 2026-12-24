@@ -11,6 +11,32 @@ if (!/^\d+\.\d+\.\d+(?:-[0-9A-Za-z.-]+)?(?:\+[0-9A-Za-z.-]+)?$/.test(version)) {
   throw new Error(`VERSIONS does not contain a valid semantic version: ${version}`);
 }
 
+const requiredNodeMajor = '24';
+const dockerfile = readFileSync(join(repositoryRoot, 'Dockerfile'), 'utf8');
+const nodeImage = dockerfile.match(/^ARG NODE_IMAGE=node:(\d+)-alpine$/m);
+if (!nodeImage || nodeImage[1] !== requiredNodeMajor) {
+  throw new Error(`Dockerfile NODE_IMAGE must use node:${requiredNodeMajor}-alpine`);
+}
+const ciWorkflow = readFileSync(join(repositoryRoot, '.github/workflows/ci.yml'), 'utf8');
+const ciNodeMajors = [...ciWorkflow.matchAll(/node-version:\s*['"]?(\d+)/g)].map((match) => match[1]);
+if (ciNodeMajors.length === 0 || ciNodeMajors.some((major) => major !== requiredNodeMajor)) {
+  throw new Error(`CI node-version settings must all use Node.js ${requiredNodeMajor}`);
+}
+for (const file of ['README.md', 'README.zh-CN.md', 'AGENTS.md']) {
+  const nodeMajors = [...readFileSync(join(repositoryRoot, file), 'utf8').matchAll(/Node\.js\s+(\d+)/g)].map((match) => match[1]);
+  if (nodeMajors.length === 0 || nodeMajors.some((major) => major !== requiredNodeMajor)) {
+    throw new Error(`${file} must document Node.js ${requiredNodeMajor} consistently`);
+  }
+}
+const routeCoverage = readFileSync(join(repositoryRoot, 'scripts/route-coverage.py'), 'utf8');
+if (!routeCoverage.includes('VERSIONS') || /apis_api_\d/.test(routeCoverage)) {
+  throw new Error('scripts/route-coverage.py must derive its OpenAPI document from VERSIONS');
+}
+const specFile = join(repositoryRoot, 'api-docs/openapi/v3_0', `apis_api_${version}.json`);
+if (!existsSync(specFile)) {
+  throw new Error(`OpenAPI contract for ${version} is missing: ${relative(repositoryRoot, specFile)}`);
+}
+
 const dependencyFields = [
   'dependencies',
   'devDependencies',

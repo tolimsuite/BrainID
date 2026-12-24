@@ -20,6 +20,7 @@ pub const INITIAL_PASSWORD_VALUE_ENV: &str = "BRAINID_INITIAL_PASSWORD_VALUE";
 const INITIAL_PASSWORD_TYPE_VALUE: &str = "value";
 const AES_SECRET_SETTING: &str = "security.aes_secret";
 const GEOIP_SETTING: &str = "geoip.config";
+const INITIALIZER_LOCK_KEY: i64 = 0x0042_5241_494e_4944;
 
 pub async fn initialize(pool: &PgPool) -> Result<(), String> {
     ensure_aes_secret(pool).await?;
@@ -44,7 +45,7 @@ async fn ensure_aes_secret(pool: &PgPool) -> Result<(), String> {
     .map_err(|error| format!("initialize {AES_SECRET_SETTING}: {error}"))?;
     if !exists {
         sqlx::query(
-            "INSERT INTO brainid_setting (id_, name_, value_, desc_, create_by, create_time, update_by, update_time, remark_, is_deleted) VALUES ($1, $2, $3, $4, $5, CURRENT_TIMESTAMP, $5, CURRENT_TIMESTAMP, $6, FALSE)",
+            "INSERT INTO brainid_setting (id_, name_, value_, desc_, create_by, create_time, update_by, update_time, remark_, is_deleted) VALUES ($1, $2, $3, $4, $5, CURRENT_TIMESTAMP, $5, CURRENT_TIMESTAMP, $6, FALSE) ON CONFLICT DO NOTHING",
         )
         .bind(Uuid::new_v4().to_string())
         .bind(AES_SECRET_SETTING)
@@ -84,7 +85,7 @@ async fn ensure_root_organization(pool: &PgPool) -> Result<(), String> {
         Messages::get0("log.mgt.initializer.root_organization")
     );
     sqlx::query(
-        "INSERT INTO brainid_organization (id_, name_, code_, type_, parent_id, path_, display_path, external_id, data_origin, identity_source_id, is_leaf, is_enabled, order_, create_by, create_time, update_by, update_time, remark_, is_deleted) VALUES ($1, $2, $3, $4, NULL, $5, $6, NULL, $7, NULL, FALSE, TRUE, 0, $8, CURRENT_TIMESTAMP, $8, CURRENT_TIMESTAMP, $9, FALSE)",
+        "INSERT INTO brainid_organization (id_, name_, code_, type_, parent_id, path_, display_path, external_id, data_origin, identity_source_id, is_leaf, is_enabled, order_, create_by, create_time, update_by, update_time, remark_, is_deleted) VALUES ($1, $2, $3, $4, NULL, $5, $6, NULL, $7, NULL, FALSE, TRUE, 0, $8, CURRENT_TIMESTAMP, $8, CURRENT_TIMESTAMP, $9, FALSE) ON CONFLICT DO NOTHING",
     )
     .bind(ROOT_NODE)
     .bind("BrainID")
@@ -118,7 +119,7 @@ async fn ensure_geoip_provider(pool: &PgPool) -> Result<(), String> {
     if !exists {
         tracing::info!("{}", Messages::get0("log.mgt.initializer.geo_ip_provider"));
         sqlx::query(
-            "INSERT INTO brainid_setting (id_, name_, value_, desc_, create_by, create_time, update_by, update_time, remark_, is_deleted) VALUES ($1, $2, $3, $4, $5, CURRENT_TIMESTAMP, $5, CURRENT_TIMESTAMP, $6, FALSE)",
+            "INSERT INTO brainid_setting (id_, name_, value_, desc_, create_by, create_time, update_by, update_time, remark_, is_deleted) VALUES ($1, $2, $3, $4, $5, CURRENT_TIMESTAMP, $5, CURRENT_TIMESTAMP, $6, FALSE) ON CONFLICT DO NOTHING",
         )
         .bind(Uuid::new_v4().to_string())
         .bind(GEOIP_SETTING)
@@ -149,8 +150,6 @@ async fn ensure_default_administrator(pool: &PgPool) -> Result<(), String> {
 
     let password = initial_admin_password()?;
     let password_path = initial_admin_password_path()?;
-    write_initial_admin_password(&password_path, &password)
-        .map_err(|error| format!("write initial administrator password: {error}"))?;
     let hash = Argon2PasswordEncoder.encode(&password).map_err(|error| {
         format!(
             "hash initial administrator password: {}",
@@ -164,8 +163,8 @@ async fn ensure_default_administrator(pool: &PgPool) -> Result<(), String> {
         .begin()
         .await
         .map_err(|error| format!("initialize default administrator: {error}"))?;
-    sqlx::query(
-        "INSERT INTO brainid_user (id_, username_, user_type, password_, full_name, data_origin, need_change_password, status_, create_by, create_time, update_by, update_time, remark_, is_deleted) VALUES ($1, $2, $3, $4, $5, $6, TRUE, $7, $8, CURRENT_TIMESTAMP, $8, CURRENT_TIMESTAMP, $9, FALSE)",
+    let inserted = sqlx::query(
+        "INSERT INTO brainid_user (id_, username_, user_type, password_, full_name, data_origin, need_change_password, status_, create_by, create_time, update_by, update_time, remark_, is_deleted) VALUES ($1, $2, $3, $4, $5, $6, TRUE, $7, $8, CURRENT_TIMESTAMP, $8, CURRENT_TIMESTAMP, $9, FALSE) ON CONFLICT DO NOTHING",
     )
     .bind(&admin_id)
     .bind(DEFAULT_ADMIN_USERNAME)
@@ -178,9 +177,16 @@ async fn ensure_default_administrator(pool: &PgPool) -> Result<(), String> {
     .bind(remark)
     .execute(&mut *tx)
     .await
-    .map_err(|error| format!("initialize default administrator: {error}"))?;
+    .map_err(|error| format!("initialize default administrator: {error}"))?
+    .rows_affected();
+    if !admin_insert_won(inserted) {
+        tx.commit()
+            .await
+            .map_err(|error| format!("initialize default administrator: {error}"))?;
+        return Ok(());
+    }
     sqlx::query(
-        "INSERT INTO brainid_organization_member (id_, org_id, user_id, create_by, create_time, update_by, update_time, remark_, is_deleted) VALUES ($1, $2, $3, $4, CURRENT_TIMESTAMP, $4, CURRENT_TIMESTAMP, NULL, FALSE)",
+        "INSERT INTO brainid_organization_member (id_, org_id, user_id, create_by, create_time, update_by, update_time, remark_, is_deleted) VALUES ($1, $2, $3, $4, CURRENT_TIMESTAMP, $4, CURRENT_TIMESTAMP, NULL, FALSE) ON CONFLICT DO NOTHING",
     )
     .bind(Uuid::new_v4().to_string())
     .bind(ROOT_NODE)
@@ -193,6 +199,8 @@ async fn ensure_default_administrator(pool: &PgPool) -> Result<(), String> {
         .await
         .map_err(|error| format!("initialize default administrator: {error}"))?;
 
+    write_initial_admin_password(&password_path, &password)
+        .map_err(|error| format!("write initial administrator password: {error}"))?;
     let path = password_path.to_string_lossy();
     tracing::info!(
         "{}",
@@ -204,9 +212,18 @@ async fn ensure_default_administrator(pool: &PgPool) -> Result<(), String> {
     Ok(())
 }
 
+fn admin_insert_won(inserted_rows: u64) -> bool {
+    inserted_rows == 1
+}
+
 async fn ensure_default_app_groups(pool: &PgPool) -> Result<(), String> {
     let mut tx = pool
         .begin()
+        .await
+        .map_err(|error| format!("initialize default app groups: {error}"))?;
+    sqlx::query("SELECT pg_advisory_xact_lock($1)")
+        .bind(INITIALIZER_LOCK_KEY)
+        .execute(&mut *tx)
         .await
         .map_err(|error| format!("initialize default app groups: {error}"))?;
     for group in [
@@ -412,5 +429,11 @@ mod tests {
             brainid_communal::geo::provider_choice(Some(&value)),
             brainid_communal::geo::GeoProviderChoice::Ip2Region
         );
+    }
+
+    #[test]
+    fn only_the_instance_that_inserted_the_initial_administrator_writes_the_password() {
+        assert!(admin_insert_won(1));
+        assert!(!admin_insert_won(0));
     }
 }

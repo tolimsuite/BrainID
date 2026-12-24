@@ -13,4 +13,6 @@
     <include file="db/1.4.3-changelog.xml" relativeToChangelogFile="false"/>
     <include file="db/1.4.4-changelog.xml" relativeToChangelogFile="false"/>
     <include file="db/1.5.0-changelog.xml" relativeToChangelogFile="false"/>
+    <include file="db/1.5.1-user-unique-preflight-changelog.xml" relativeToChangelogFile="false"/>
+    <include file="db/1.5.1-changelog.xml" relativeToChangelogFile="false"/>
 </databaseChangeLog>

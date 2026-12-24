@@ -60,6 +60,25 @@ export function persistLocale(locale: string): void {
   }
 }
 
+function readCookieLocale(): string | null {
+  if (typeof document === 'undefined') {
+    return null;
+  }
+  const prefix = `${LOCALE_COOKIE_NAME}=`;
+  for (const entry of document.cookie.split(';')) {
+    const cookie = entry.trim();
+    if (!cookie.startsWith(prefix)) {
+      continue;
+    }
+    try {
+      return decodeURIComponent(cookie.slice(prefix.length));
+    } catch {
+      return null;
+    }
+  }
+  return null;
+}
+
 export function applyDocumentLang(locale: string): void {
   if (typeof document !== 'undefined') {
     document.documentElement.lang = locale;
@@ -84,6 +103,11 @@ export function resolveInitialLocale(
   supportedLocales: readonly string[],
   fallback: string
 ): string {
+  // The cookie is shared with server rendering, so it wins over client-only storage.
+  const cookie = readCookieLocale();
+  if (cookie && supportedLocales.includes(cookie)) {
+    return cookie;
+  }
   const stored = readStoredLocale();
   if (stored && supportedLocales.includes(stored)) {
     return stored;

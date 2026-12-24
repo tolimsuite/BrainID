@@ -106,6 +106,33 @@ fn unknown_token_returns_not_found_without_error() {
 }
 
 #[test]
+fn revoking_a_retired_refresh_token_succeeds_without_revoking_the_current_tokens() {
+    let (service, client) = fixture();
+    let mut authorization = service.find_by_id("authorization-id").unwrap().unwrap();
+    authorization
+        .tokens
+        .previous_refresh_tokens
+        .push(OAuth2RefreshToken::new("retired", None, None));
+    service.save(&authorization).unwrap();
+    let provider = TokenRevocationProvider::new(service.clone());
+    let request = TokenRevocationRequest::new(
+        "retired",
+        None,
+        Some(ClientPrincipal::authenticated(
+            client,
+            "client_secret_basic",
+        )),
+    );
+    assert_eq!(
+        provider.authenticate(&request).unwrap(),
+        TokenRevocationOutcome::NotFound
+    );
+    let stored = service.find_by_id("authorization-id").unwrap().unwrap();
+    assert!(!stored.refresh_token().unwrap().is_invalidated());
+    assert!(!stored.access_token().unwrap().is_invalidated());
+}
+
+#[test]
 fn rejects_revocation_from_another_client() {
     let (service, mut client) = fixture();
     client.id = "other-client".into();

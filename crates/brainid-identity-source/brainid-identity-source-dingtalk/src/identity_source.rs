@@ -7,7 +7,11 @@ use brainid_communal::enums::identitysource::IdentitySourceProvider;
 use brainid_identity_source_core::client::IdentitySourceClient;
 use brainid_identity_source_core::domain::{Dept, User};
 use brainid_identity_source_core::enums::IdentitySourceEventReceiveType;
-use brainid_identity_source_core::event::EventRequest;
+use brainid_identity_source_core::event::{
+    EventRequest, RedisWebhookEventReplayStore, WEBHOOK_EVENT_REPLAY_TTL_SECONDS,
+    WebhookEventReplayStore, is_within_webhook_window, now_millis, parse_provider_timestamp_millis,
+    webhook_event_time, webhook_replay_key,
+};
 use brainid_identity_source_core::processor::modal::{
     IdentitySourceEventPayload, IdentitySourceEventProcessData,
 };
@@ -16,6 +20,7 @@ use brainid_identity_source_core::processor::{
     IdentitySourceSyncUserPostProcessor,
 };
 use brainid_identity_source_core::{DefaultIdentitySourceBase, IdentitySource};
+use brainid_support::crypto::sha256_hex;
 use brainid_support::exception::BrainIdException;
 use brainid_support::i18n::Messages;
 use serde::{Deserialize, Serialize};
@@ -48,6 +53,7 @@ pub struct DingTalkEventRequest {
 
 pub struct DingTalkIdentitySource {
     base: DefaultIdentitySourceBase<DingTalkConfig>,
+    replay_store: Arc<dyn WebhookEventReplayStore>,
 }
 
 impl DingTalkIdentitySource {
@@ -70,7 +76,13 @@ impl DingTalkIdentitySource {
                 identity_source_sync_dept_post_processor,
                 identity_source_event_post_processor,
             ),
+            replay_store: Arc::new(RedisWebhookEventReplayStore::from_environment()),
         }
+    }
+
+    pub fn with_replay_store(mut self, replay_store: Arc<dyn WebhookEventReplayStore>) -> Self {
+        self.replay_store = replay_store;
+        self
     }
 
     pub async fn handle_event(
@@ -78,15 +90,8 @@ impl DingTalkIdentitySource {
         request: &EventRequest,
         body: &str,
     ) -> Result<Value, BrainIdException> {
-        let event_time = chrono::Utc::now();
         let encrypt = get_encrypted_payload(body)?;
         let config = self.base.config();
-        let crypto = DingTalkEventCryptoUtils::new(
-            config.token.clone().unwrap_or_default(),
-            config.aes_key.as_deref().unwrap_or_default(),
-            config.app_key.clone().unwrap_or_default(),
-        )
-        .map_err(|_| invalid_callback())?;
         let (Some(signature), Some(timestamp), Some(nonce)) = (
             request.parameter(MSG_SIGNATURE),
             request.parameter(TIMESTAMP),
@@ -94,15 +99,89 @@ impl DingTalkIdentitySource {
         ) else {
             return Err(invalid_callback());
         };
-        let decrypted = crypto
-            .get_decrypt_msg(signature, timestamp, nonce, &encrypt)
-            .map_err(|_| invalid_callback())?;
+        let callback_timestamp = parse_provider_timestamp_millis(timestamp)
+            .filter(|value| is_within_webhook_window(now_millis(), *value))
+            .ok_or_else(invalid_callback)?;
+        let mut crypto = None;
+        let mut decrypted = None;
+        for owner_key in [config.app_key.as_deref(), config.corp_id.as_deref()]
+            .into_iter()
+            .flatten()
+            .filter(|value| !value.trim().is_empty())
+        {
+            let Ok(candidate) = DingTalkEventCryptoUtils::new(
+                config.token.clone().unwrap_or_default(),
+                config.aes_key.as_deref().unwrap_or_default(),
+                owner_key,
+            ) else {
+                continue;
+            };
+            if let Ok(value) = candidate.get_decrypt_msg(signature, timestamp, nonce, &encrypt) {
+                crypto = Some(candidate);
+                decrypted = Some(value);
+                break;
+            }
+        }
+        let (Some(crypto), Some(decrypted)) = (crypto, decrypted) else {
+            return Err(invalid_callback());
+        };
         let callback_request: DingTalkEventRequest =
             serde_json::from_str(&decrypted).map_err(|_| invalid_callback())?;
         let Some(event_type) = callback_request.event_type else {
             return Err(invalid_callback());
         };
-        let processed = match event_type {
+        let event_timestamp = match callback_request.time_stamp.as_deref() {
+            Some(value) => parse_provider_timestamp_millis(value).ok_or_else(invalid_callback)?,
+            None => callback_timestamp,
+        };
+        let event_time = webhook_event_time(event_timestamp).ok_or_else(invalid_callback)?;
+        if event_type == DingTalkEventType::CheckUrl {
+            return encrypted_success(&crypto);
+        }
+        let replay_key = webhook_replay_key(
+            "dingtalk",
+            self.base.id(),
+            &sha256_hex(decrypted.as_bytes()),
+        );
+        if !self
+            .replay_store
+            .claim(&replay_key, WEBHOOK_EVENT_REPLAY_TTL_SECONDS)
+            .await?
+        {
+            return encrypted_success(&crypto);
+        }
+        let processed = match self.event_payload(event_type, &callback_request).await {
+            Ok(processed) => processed,
+            Err(error) => {
+                self.replay_store.release(&replay_key).await?;
+                return Err(error);
+            }
+        };
+        if let Some((receive_type, data)) = processed {
+            let process_data = IdentitySourceEventProcessData {
+                id: self.base.id().to_string(),
+                data,
+                provider: IdentitySourceProvider::Dingtalk,
+                event_time,
+                event_type: receive_type,
+            };
+            if let Err(error) = self.base.process_event(&process_data).await {
+                self.replay_store.release(&replay_key).await?;
+                return Err(error);
+            }
+        }
+        encrypted_success(&crypto)
+    }
+
+    async fn event_payload(
+        &self,
+        event_type: DingTalkEventType,
+        callback_request: &DingTalkEventRequest,
+    ) -> Result<
+        Option<(IdentitySourceEventReceiveType, IdentitySourceEventPayload)>,
+        BrainIdException,
+    > {
+        Ok(match event_type {
             DingTalkEventType::CheckUrl => None,
             DingTalkEventType::UserAddOrg => Some((
                 IdentitySourceEventReceiveType::UserAdd,
@@ -128,21 +207,7 @@ impl DingTalkIdentitySource {
                 IdentitySourceEventReceiveType::DeptRemove,
                 IdentitySourceEventPayload::Ids(callback_request.id_list.clone()),
             )),
-        };
-        if let Some((receive_type, data)) = processed {
-            let process_data = IdentitySourceEventProcessData {
-                id: self.base.id().to_string(),
-                data,
-                provider: IdentitySourceProvider::Dingtalk,
-                event_time,
-                event_type: receive_type,
-            };
-            self.base.process_event(&process_data).await?;
-        }
-        let encrypted_response = crypto
-            .get_encrypted_map(SUCCESS)
-            .map_err(|_| invalid_callback())?;
-        Ok(encrypted_map_to_value(encrypted_response))
+        })
     }
 
     async fn get_users(&self, id_list: &[String]) -> Result<Vec<User>, BrainIdException> {
@@ -216,6 +281,13 @@ fn encrypted_map_to_value(map: HashMap<String, String>) -> Value {
     Value::Object(object)
 }
 
+fn encrypted_success(crypto: &DingTalkEventCryptoUtils) -> Result<Value, BrainIdException> {
+    let encrypted_response = crypto
+        .get_encrypted_map(SUCCESS)
+        .map_err(|_| invalid_callback())?;
+    Ok(encrypted_map_to_value(encrypted_response))
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -223,6 +295,7 @@ mod tests {
 
     use base64::Engine;
     use base64::engine::general_purpose::STANDARD_NO_PAD;
+    use brainid_identity_source_core::event::WEBHOOK_TIMESTAMP_TOLERANCE_MILLIS;
     use chrono::DateTime;
     use chrono::Utc;
 
@@ -325,7 +398,7 @@ mod tests {
     fn config() -> DingTalkConfig {
         DingTalkConfig {
             corp_id: Some("corp-id".to_string()),
-            app_key: Some("corp-id".to_string()),
+            app_key: Some("app-key".to_string()),
             app_secret: Some("secret".to_string()),
             aes_key: Some(aes_key()),
             token: Some("token".to_string()),
@@ -333,7 +406,7 @@ mod tests {
     }
 
     fn crypto() -> DingTalkEventCryptoUtils {
-        DingTalkEventCryptoUtils::new("token", &aes_key(), "corp-id").unwrap()
+        DingTalkEventCryptoUtils::new("token", &aes_key(), "app-key").unwrap()
     }
 
     fn source(processor: Arc<RecordingEventProcessor>) -> DingTalkIdentitySource {
@@ -346,13 +419,41 @@ mod tests {
             Arc::new(NoopDeptProcessor),
             processor,
         )
+        .with_replay_store(Arc::new(RecordingReplayStore::default()))
     }
 
-    fn encrypted_event(crypto: &DingTalkEventCryptoUtils, payload: &str) -> (EventRequest, String) {
-        let timestamp = 1_700_000_000_000_i64;
+    #[derive(Default)]
+    struct RecordingReplayStore {
+        claimed: Mutex<std::collections::HashSet<String>>,
+    }
+
+    #[async_trait]
+    impl WebhookEventReplayStore for RecordingReplayStore {
+        async fn claim(&self, key: &str, _ttl_seconds: u64) -> Result<bool, BrainIdException> {
+            Ok(self.claimed.lock().unwrap().insert(key.to_string()))
+        }
+
+        async fn release(&self, key: &str) -> Result<(), BrainIdException> {
+            self.claimed.lock().unwrap().remove(key);
+            Ok(())
+        }
+    }
+
+    fn encrypted_event_with_timestamp(
+        crypto: &DingTalkEventCryptoUtils,
+        payload: &str,
+        timestamp: i64,
+    ) -> (EventRequest, String) {
+        let mut payload: Value = serde_json::from_str(payload).unwrap();
+        if let Some(object) = payload.as_object_mut() {
+            object
+                .entry("CorpId".to_string())
+                .or_insert_with(|| Value::String("corp-id".to_string()));
+        }
+        let payload = payload.to_string();
         let nonce = "nonce";
         let encrypted = crypto
-            .get_encrypted_map_with(payload, timestamp, nonce)
+            .get_encrypted_map_with(&payload, timestamp, nonce)
             .unwrap();
         let request = EventRequest::from_pairs([
             ("msg_signature", encrypted["msg_signature"].clone()),
@@ -361,6 +462,10 @@ mod tests {
         ]);
         let body = serde_json::json!({ "encrypt": encrypted["encrypt"] }).to_string();
         (request, body)
+    }
+
+    fn encrypted_event(crypto: &DingTalkEventCryptoUtils, payload: &str) -> (EventRequest, String) {
+        encrypted_event_with_timestamp(crypto, payload, Utc::now().timestamp_millis())
     }
 
     fn response_text(crypto: &DingTalkEventCryptoUtils, response: &Value) -> String {
@@ -413,6 +518,114 @@ mod tests {
         let error = source.handle_event(&request, &body).await.unwrap_err();
         assert_eq!(error.description(), "database down");
         assert_eq!(processor.received.lock().unwrap().len(), 1);
+        let error = source.handle_event(&request, &body).await.unwrap_err();
+        assert_eq!(error.description(), "database down");
+        assert_eq!(processor.received.lock().unwrap().len(), 2);
+    }
+
+    #[tokio::test]
+    async fn duplicate_delivery_is_acknowledged_without_reprocessing() {
+        let processor = Arc::new(RecordingEventProcessor::default());
+        let source = source(processor.clone());
+        let crypto = crypto();
+        let (request, body) = encrypted_event(
+            &crypto,
+            r#"{"EventType":"user_leave_org","UserId":["external-user"]}"#,
+        );
+        let first = source.handle_event(&request, &body).await.unwrap();
+        let second = source.handle_event(&request, &body).await.unwrap();
+        assert_eq!(response_text(&crypto, &first), "success");
+        assert_eq!(response_text(&crypto, &second), "success");
+        assert_eq!(processor.received.lock().unwrap().len(), 1);
+    }
+
+    #[tokio::test]
+    async fn rejects_callback_outside_the_timestamp_window() {
+        let processor = Arc::new(RecordingEventProcessor::default());
+        let source = source(processor.clone());
+        let crypto = crypto();
+        let payload = r#"{"EventType":"user_leave_org","UserId":["external-user"]}"#;
+        for timestamp in [
+            Utc::now().timestamp_millis() - WEBHOOK_TIMESTAMP_TOLERANCE_MILLIS - 1_000,
+            Utc::now().timestamp_millis() + WEBHOOK_TIMESTAMP_TOLERANCE_MILLIS + 1_000,
+        ] {
+            let (request, body) = encrypted_event_with_timestamp(&crypto, payload, timestamp);
+            let error = source.handle_event(&request, &body).await.unwrap_err();
+            assert_eq!(error.error_code(), "dingtalk_invalid_callback");
+        }
+        assert!(processor.received.lock().unwrap().is_empty());
+    }
+
+    #[tokio::test]
+    async fn accepts_decrypted_event_with_a_different_payload_corp_id() {
+        let processor = Arc::new(RecordingEventProcessor::default());
+        let source = source(processor.clone());
+        let crypto = crypto();
+        let (request, body) = encrypted_event(
+            &crypto,
+            r#"{"CorpId":"other-corp","EventType":"user_leave_org","UserId":["external-user"]}"#,
+        );
+        let response = source.handle_event(&request, &body).await.unwrap();
+        assert_eq!(response_text(&crypto, &response), "success");
+        assert_eq!(processor.received.lock().unwrap().len(), 1);
+    }
+
+    #[tokio::test]
+    async fn accepts_appkey_encrypted_callback_without_corp_id() {
+        let processor = Arc::new(RecordingEventProcessor::default());
+        let source = DingTalkIdentitySource::new(
+            "source-id",
+            "DingTalk",
+            DingTalkConfig {
+                corp_id: None,
+                ..config()
+            },
+            Arc::new(FakeClient),
+            Arc::new(NoopUserProcessor),
+            Arc::new(NoopDeptProcessor),
+            processor.clone(),
+        );
+        let source = source.with_replay_store(Arc::new(RecordingReplayStore::default()));
+        let crypto = crypto();
+        let (request, body) = encrypted_event(
+            &crypto,
+            r#"{"EventType":"user_leave_org","UserId":["external-user"]}"#,
+        );
+        let response = source.handle_event(&request, &body).await.unwrap();
+        assert_eq!(response_text(&crypto, &response), "success");
+        assert_eq!(processor.received.lock().unwrap().len(), 1);
+    }
+
+    #[tokio::test]
+    async fn accepts_callback_owned_by_corp_id_as_a_fallback() {
+        let processor = Arc::new(RecordingEventProcessor::default());
+        let source = source(processor.clone());
+        let crypto = DingTalkEventCryptoUtils::new("token", &aes_key(), "corp-id").unwrap();
+        let (request, body) = encrypted_event(
+            &crypto,
+            r#"{"EventType":"user_leave_org","UserId":["external-user"]}"#,
+        );
+        let response = source.handle_event(&request, &body).await.unwrap();
+        assert_eq!(response_text(&crypto, &response), "success");
+        assert_eq!(processor.received.lock().unwrap().len(), 1);
+    }
+
+    #[tokio::test]
+    async fn uses_the_provider_event_timestamp() {
+        let processor = Arc::new(RecordingEventProcessor::default());
+        let source = source(processor.clone());
+        let crypto = crypto();
+        let event_timestamp = Utc::now().timestamp_millis() - 60_000;
+        let payload = format!(
+            r#"{{"EventType":"user_leave_org","TimeStamp":"{event_timestamp}","UserId":["external-user"]}}"#
+        );
+        let (request, body) = encrypted_event(&crypto, &payload);
+        source.handle_event(&request, &body).await.unwrap();
+        let received = processor.received.lock().unwrap();
+        assert_eq!(
+            received[0].event_time,
+            DateTime::from_timestamp_millis(event_timestamp).unwrap()
+        );
     }
 
     #[tokio::test]

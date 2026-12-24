@@ -1,7 +1,8 @@
 use std::collections::HashMap;
+use std::net::SocketAddr;
 
 use axum::body::{Body, to_bytes};
-use axum::extract::{MatchedPath, Request, State};
+use axum::extract::{ConnectInfo, MatchedPath, Request, State};
 use axum::http::{HeaderMap, header};
 use axum::middleware::Next;
 use axum::response::Response;
@@ -291,6 +292,10 @@ pub async fn audit_middleware(
     let Some(actor_info) = session_actor(&state, request.headers()).await else {
         return next.run(request).await;
     };
+    let remote_address = request
+        .extensions()
+        .get::<ConnectInfo<SocketAddr>>()
+        .map(|connect| connect.0.ip().to_string());
     let (parts, body) = request.into_parts();
     let body_bytes = match to_bytes(body, MAX_AUDIT_BODY_BYTES).await {
         Ok(bytes) => bytes,
@@ -311,7 +316,7 @@ pub async fn audit_middleware(
         .map(str::to_string)
         .collect();
     let forwarded_refs: Vec<&str> = forwarded.iter().map(String::as_str).collect();
-    let ip = resolve_client_ip(&forwarded_refs, None);
+    let ip = resolve_client_ip(&forwarded_refs, remote_address.as_deref());
     let user_type = UserType::get_user_type(&actor_info.user_type);
     let context = AuditPublishContext {
         request_id: trace::current(),

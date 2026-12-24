@@ -5,15 +5,30 @@ import json
 import os
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-SPEC = os.path.join(ROOT, "api-docs", "openapi", "v3_0", "apis_api_0.1.8-ga.json")
 PREFIX = "/apis/brainid.tolim.cn/v1"
 
 
+def read_version():
+    with open(os.path.join(ROOT, "VERSIONS"), encoding="utf-8") as file:
+        version = file.read().strip()
+    if not version:
+        raise SystemExit("VERSIONS is empty")
+    return version
+
+
+def spec_path():
+    return os.path.join(
+        ROOT, "api-docs", "openapi", "v3_0", f"apis_api_{read_version()}.json"
+    )
+
+
 def main():
-    spec = json.load(open(SPEC))
+    with open(spec_path(), encoding="utf-8") as file:
+        spec = json.load(file)
     source = ""
     for path in glob.glob(os.path.join(ROOT, "apps", "*", "src", "**", "*.rs"), recursive=True):
-        source += open(path, errors="ignore").read()
+        with open(path, errors="ignore") as file:
+            source += file.read()
     covered = []
     missing = []
     for path in spec["paths"]:

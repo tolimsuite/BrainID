@@ -7,6 +7,7 @@ use axum::extract::{DefaultBodyLimit, FromRef, FromRequest, Multipart, Query, Re
 use axum::http::{HeaderMap, StatusCode, header};
 use axum::response::Response;
 use axum::routing::{get, post};
+use brainid_communal::constant::setting_constants::AES_SECRET;
 use brainid_communal::storage::controller::{
     StorageFileController, upload_size_exceeded_body_for_megabytes,
 };
@@ -84,10 +85,20 @@ async fn resolve_storage(state: &StorageHttpState) -> Result<Arc<dyn Storage>, B
     .fetch_optional(&state.pool)
     .await
     .map_err(|error| {
-        tracing::error!(%error, "auth storage setting read failed");
+        tracing::error!(%error, "{}", brainid_support::i18n::Messages::get0("log.auth.storage_setting_read_failed"));
         BrainIdException::new(Messages::get0("error.status.ex900009"))
     })?;
-    Ok(storage_from_setting_value(value.flatten().as_deref()))
+    let aes_secret: Option<String> = sqlx::query_scalar(
+        "SELECT value_ FROM brainid_setting WHERE name_ = $1 AND (is_deleted IS NULL OR is_deleted = FALSE) ORDER BY update_time DESC NULLS LAST LIMIT 1",
+    )
+    .bind(AES_SECRET)
+    .fetch_optional(&state.pool)
+    .await
+    .map_err(|_| BrainIdException::new(Messages::get0("error.status.ex900009")))?;
+    Ok(storage_from_setting_value(
+        value.flatten().as_deref(),
+        aes_secret.as_deref(),
+    ))
 }
 
 pub async fn upload(State(state): State<StorageHttpState>, request: Request) -> Response {

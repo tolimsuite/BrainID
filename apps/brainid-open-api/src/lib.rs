@@ -9,6 +9,7 @@ pub mod http;
 pub mod lock_middleware;
 pub mod lock_specs;
 pub mod password;
+pub mod rate_limit;
 pub mod repository;
 pub mod response;
 pub mod service;

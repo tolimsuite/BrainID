@@ -74,7 +74,12 @@ pub trait UserStore: Send + Sync {
     async fn find_by_email(&self, email: &str) -> Result<Option<UserEntity>, ApiError>;
     async fn user_group_ids(&self, user_id: &str) -> Result<Vec<String>, ApiError>;
     async fn organization_ids(&self, user_id: &str) -> Result<Vec<String>, ApiError>;
-    async fn accessible_apps(&self, subject_ids: &[String]) -> Result<Vec<AppRow>, ApiError>;
+    async fn accessible_apps(
+        &self,
+        user_id: &str,
+        group_ids: &[String],
+        organization_ids: &[String],
+    ) -> Result<Vec<AppRow>, ApiError>;
 }
 
 pub struct UserService {
@@ -90,10 +95,24 @@ impl UserService {
         let Some(user) = self.store.find_by_id(user_id).await? else {
             return Ok(None);
         };
-        let subject_ids = self.subject_ids(user_id).await?;
-        let app_list = self.store.accessible_apps(&subject_ids).await?;
+        let group_ids = self.store.user_group_ids(user_id).await?;
+        let organization_ids = self.store.organization_ids(user_id).await?;
+        let app_list = self
+            .store
+            .accessible_apps(user_id, &group_ids, &organization_ids)
+            .await?;
         let applications = app_list.iter().map(application_from_app_po).collect();
         Ok(Some(user_details_from_entity(user, applications)))
+    }
+
+    pub async fn get_active_user_details(
+        &self,
+        user_id: &str,
+    ) -> Result<Option<UserDetails>, ApiError> {
+        Ok(self
+            .get_user_details(user_id)
+            .await?
+            .filter(UserDetails::is_active))
     }
 
     pub async fn subject_ids(&self, user_id: &str) -> Result<Vec<String>, ApiError> {
@@ -271,11 +290,18 @@ impl UserStore for PostgresUserStore {
         Ok(rows.into_iter().map(|(org_id,)| org_id).collect())
     }
 
-    async fn accessible_apps(&self, subject_ids: &[String]) -> Result<Vec<AppRow>, ApiError> {
+    async fn accessible_apps(
+        &self,
+        user_id: &str,
+        group_ids: &[String],
+        organization_ids: &[String],
+    ) -> Result<Vec<AppRow>, ApiError> {
         let rows = sqlx::query(
-            "SELECT a.id_, a.name_, a.code_, a.template_, a.protocol_, a.type_, a.icon_, a.init_login_url, a.authorization_type, a.is_enabled, COALESCE(array_agg(DISTINCT aga.group_id) FILTER (WHERE aga.group_id IS NOT NULL), '{}'::text[]) AS group_ids FROM brainid_app a LEFT JOIN brainid_app_access_policy p ON p.app_id = a.id_ AND p.is_enabled = TRUE AND (p.is_deleted IS NULL OR p.is_deleted = FALSE) LEFT JOIN brainid_app_group_association aga ON aga.app_id = a.id_ AND (aga.is_deleted IS NULL OR aga.is_deleted = FALSE) WHERE a.is_enabled = TRUE AND (a.is_deleted IS NULL OR a.is_deleted = FALSE) AND (a.authorization_type = 'all_access' OR p.subject_id = ANY($1)) GROUP BY a.id_",
+            "SELECT a.id_, a.name_, a.code_, a.template_, a.protocol_, a.type_, a.icon_, a.init_login_url, a.authorization_type, a.is_enabled, COALESCE(array_agg(DISTINCT aga.group_id) FILTER (WHERE aga.group_id IS NOT NULL), '{}'::text[]) AS group_ids FROM brainid_app a LEFT JOIN brainid_app_group_association aga ON aga.app_id = a.id_ AND (aga.is_deleted IS NULL OR aga.is_deleted = FALSE) WHERE a.is_enabled = TRUE AND (a.is_deleted IS NULL OR a.is_deleted = FALSE) AND (a.authorization_type = 'all_access' OR EXISTS (SELECT 1 FROM brainid_app_access_policy p WHERE p.app_id = a.id_ AND p.is_enabled = TRUE AND (p.is_deleted IS NULL OR p.is_deleted = FALSE) AND ((p.subject_type = 'USER' AND p.subject_id = $1) OR (p.subject_type = 'USER_GROUP' AND p.subject_id = ANY($2)) OR (p.subject_type = 'ORGANIZATION' AND p.subject_id = ANY($3))))) GROUP BY a.id_",
         )
-        .bind(subject_ids)
+        .bind(user_id)
+        .bind(group_ids)
+        .bind(organization_ids)
         .fetch_all(&self.pool)
         .await?;
         let mut apps = Vec::with_capacity(rows.len());
@@ -329,6 +355,8 @@ mod tests {
 
     use super::*;
 
+    type AccessibleCall = (String, Vec<String>, Vec<String>);
+
     #[derive(Default)]
     struct FakeStore {
         user: Mutex<Option<UserEntity>>,
@@ -336,6 +364,7 @@ mod tests {
         organizations: Vec<String>,
         apps: Vec<AppRow>,
         lookups: Mutex<Vec<String>>,
+        accessible_calls: Mutex<Vec<AccessibleCall>>,
         fail_username: bool,
         by_username: Option<UserEntity>,
         by_phone: Option<UserEntity>,
@@ -376,7 +405,17 @@ mod tests {
             Ok(self.organizations.clone())
         }
 
-        async fn accessible_apps(&self, _subject_ids: &[String]) -> Result<Vec<AppRow>, ApiError> {
+        async fn accessible_apps(
+            &self,
+            user_id: &str,
+            group_ids: &[String],
+            organization_ids: &[String],
+        ) -> Result<Vec<AppRow>, ApiError> {
+            self.accessible_calls.lock().unwrap().push((
+                user_id.to_string(),
+                group_ids.to_vec(),
+                organization_ids.to_vec(),
+            ));
             Ok(self.apps.clone())
         }
     }
@@ -419,7 +458,7 @@ mod tests {
             apps: vec![app("app-1", "console")],
             ..FakeStore::default()
         });
-        let service = UserService::new(store);
+        let service = UserService::new(store.clone());
         let details = service.get_user_details("user-1").await.unwrap().unwrap();
         assert_eq!(details.id, "user-1");
         assert_eq!(details.applications.len(), 1);
@@ -429,6 +468,35 @@ mod tests {
             service.subject_ids("user-1").await.unwrap(),
             vec!["group-1", "org-1", "user-1"]
         );
+        assert_eq!(
+            *store.accessible_calls.lock().unwrap(),
+            vec![(
+                "user-1".to_string(),
+                vec!["group-1".to_string()],
+                vec!["org-1".to_string()]
+            )]
+        );
+    }
+
+    #[test]
+    fn disabled_or_locked_user_details_are_not_active() {
+        assert!(user_details_from_entity(user("user-1", "alice"), Vec::new()).is_active());
+        let disabled = UserEntity {
+            status: Some(UserStatus::Disabled),
+            ..user("user-2", "bob")
+        };
+        assert!(!user_details_from_entity(disabled, Vec::new()).is_active());
+        for status in [
+            UserStatus::Locked,
+            UserStatus::ExpiredLocked,
+            UserStatus::PasswordExpiredLocked,
+        ] {
+            let locked = UserEntity {
+                status: Some(status),
+                ..user("user-3", "carol")
+            };
+            assert!(!user_details_from_entity(locked, Vec::new()).is_active());
+        }
     }
 
     #[tokio::test]
@@ -436,6 +504,43 @@ mod tests {
         let store = Arc::new(FakeStore::default());
         let service = UserService::new(store);
         assert!(service.get_user_details("missing").await.unwrap().is_none());
+    }
+
+    #[tokio::test]
+    async fn active_user_lookup_filters_disabled_and_locked_accounts() {
+        for status in [
+            UserStatus::Disabled,
+            UserStatus::Locked,
+            UserStatus::ExpiredLocked,
+            UserStatus::PasswordExpiredLocked,
+        ] {
+            let mut account = user("user-1", "alice");
+            account.status = Some(status);
+            let store = Arc::new(FakeStore {
+                user: Mutex::new(Some(account)),
+                ..FakeStore::default()
+            });
+            let service = UserService::new(store);
+            assert!(
+                service
+                    .get_active_user_details("user-1")
+                    .await
+                    .unwrap()
+                    .is_none()
+            );
+        }
+        let store = Arc::new(FakeStore {
+            user: Mutex::new(Some(user("user-1", "alice"))),
+            ..FakeStore::default()
+        });
+        let service = UserService::new(store);
+        assert!(
+            service
+                .get_active_user_details("user-1")
+                .await
+                .unwrap()
+                .is_some()
+        );
     }
 
     #[tokio::test]

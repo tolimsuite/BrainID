@@ -27,7 +27,8 @@ use brainid_auth::infra::{
     CoreOtpPort, PgAesCipher, PgIdentityProviderConfigSource, PgIdentityProviderStore,
     PgMfaConfiguration, PgMfaCredentialRepository, PgOidcUserLookup, PgPasswordPolicy,
     PgUserRepository, RedisAttemptCounter, RedisKvStore, RedisOidcSessions, RedisSessionIndex,
-    RedisSessionStore, ReqwestLogoutClient, load_all_settings_map, load_snapshot_settings,
+    RedisSessionStore, ReqwestLogoutClient, SnapshotSettings, load_all_settings_map,
+    load_snapshot_settings,
 };
 use brainid_auth::login::{PasswordLoginService, decrypt_submitted_password};
 use brainid_auth::login_failure::{
@@ -67,7 +68,9 @@ use brainid_auth::password::Argon2PasswordEncoder;
 use brainid_auth::password_reset::PasswordResetService;
 use brainid_auth::policy::AuthenticationPolicyEvaluator;
 use brainid_auth::ports::OtpPort;
-use brainid_auth::rate_limit::{RateLimitSettings, classify_rate_limit, counter_key};
+use brainid_auth::rate_limit::{
+    RateLimitSettings, classify_rate_limit, counter_key, is_token_endpoint,
+};
 use brainid_auth::remember_me::{
     DEFAULT_REMEMBER_ME_VALIDITY_SECONDS, clear_remember_me_cookie_header,
     issue_remember_me_cookie, username_from_cookie, verify_cookie_value,
@@ -105,6 +108,7 @@ const SESSION_AUTHENTICATION_ATTRIBUTE: &str = "brainid.auth.authentication";
 const BRAINID_SAVED_REQUEST_ATTRIBUTE: &str = "BRAINID_SECURITY_SAVED_REQUEST";
 const SAVED_REDIRECT_ATTRIBUTE: &str = "BRAINID_SECURITY_SAVED_REDIRECT";
 const CACHE_PREFIX: &str = "brainid";
+const PASSWORD_GRANT_LOCKOUT_ENV: &str = "BRAINID_AUTH_PASSWORD_GRANT_LOCKOUT";
 
 #[derive(Clone)]
 struct AppState {
@@ -112,6 +116,7 @@ struct AppState {
     audit: AuditRuntime,
     redis: redis::aio::ConnectionManager,
     server: ServerProperties,
+    settings: Arc<SnapshotSettings>,
     otp: Arc<dyn OtpPort>,
     rate_limits: RateLimitSettings,
     client_ip: ClientIpResolver,
@@ -236,7 +241,7 @@ async fn remember_me_validity_seconds(state: &AppState) -> i64 {
                 .unwrap_or(DEFAULT_REMEMBER_ME_VALIDITY_SECONDS)
         }
         Err(error) => {
-            tracing::warn!(%error, "loading remember-me validity setting failed");
+            tracing::warn!(%error, "{}", brainid_support::i18n::Messages::get0("log.auth.setting.remember_me_validity_load_failed"));
             DEFAULT_REMEMBER_ME_VALIDITY_SECONDS
         }
     }
@@ -259,14 +264,14 @@ async fn enforce_session_maximum(state: &AppState, current_session_id: &str, use
     let settings = match load_snapshot_settings(&state.pool).await {
         Ok(settings) => settings,
         Err(error) => {
-            tracing::warn!(%error, "loading session maximum setting failed");
+            tracing::warn!(%error, "{}", brainid_support::i18n::Messages::get0("log.auth.setting.session_maximum_load_failed"));
             return;
         }
     };
     let maximum = match brainid_core::security::configurer::resolve_session_maximum(&settings) {
         Ok(maximum) => maximum,
         Err(error) => {
-            tracing::warn!(%error, "resolving session maximum setting failed");
+            tracing::warn!(%error, "{}", brainid_support::i18n::Messages::get0("log.auth.setting.session_maximum_resolve_failed"));
             return;
         }
     };
@@ -283,10 +288,16 @@ async fn enforce_session_maximum(state: &AppState, current_session_id: &str, use
     .await
     {
         Ok(expired) if expired > 0 => {
-            tracing::info!(expired, "concurrent session maximum expired sessions");
+            tracing::info!(
+                expired,
+                "{}",
+                brainid_support::i18n::Messages::get0("log.auth.session_limit.expired")
+            );
         }
         Ok(_) => {}
-        Err(error) => tracing::warn!(%error, "enforcing concurrent session maximum failed"),
+        Err(error) => {
+            tracing::warn!(%error, "{}", brainid_support::i18n::Messages::get0("log.auth.session_limit.enforce_failed"))
+        }
     }
 }
 
@@ -390,7 +401,7 @@ impl LoginFailureRecorder for PgLoginFailureRecorder {
         {
             Ok(user) => user,
             Err(error) => {
-                tracing::warn!(%error, "loading login failure audit user failed");
+                tracing::warn!(%error, "{}", brainid_support::i18n::Messages::get0("log.auth.login_failure.audit_user_load_failed"));
                 None
             }
         };
@@ -425,7 +436,7 @@ impl LoginFailureRecorder for PgLoginFailureRecorder {
         let settings = match load_snapshot_settings(&self.pool).await {
             Ok(settings) => settings,
             Err(error) => {
-                tracing::warn!(%error, "loading login failure settings failed");
+                tracing::warn!(%error, "{}", brainid_support::i18n::Messages::get0("log.auth.login_failure.settings_load_failed"));
                 return;
             }
         };
@@ -438,7 +449,7 @@ impl LoginFailureRecorder for PgLoginFailureRecorder {
         )
         .await
         {
-            tracing::warn!(%error, "recording login failure failed");
+            tracing::warn!(%error, "{}", brainid_support::i18n::Messages::get0("log.auth.login_failure.record_failed"));
         }
     }
 }
@@ -574,7 +585,7 @@ async fn resolve_remember_me(state: &AppState, headers: &HeaderMap) -> RememberM
             username: Some(username),
         },
         Err(error) => {
-            tracing::warn!(%error, "remember-me user lookup failed");
+            tracing::warn!(%error, "{}", brainid_support::i18n::Messages::get0("log.auth.remember_me.user_lookup_failed"));
             RememberMeOutcome::Invalid { username: None }
         }
     }
@@ -697,7 +708,7 @@ async fn login_config(State(state): State<AppState>) -> Response {
             web::json_response(&ApiRestResult::ok(to_login_config(&entities)))
         }
         Err(error) => {
-            tracing::error!(%error, "login config query failed");
+            tracing::error!(%error, "{}", brainid_support::i18n::Messages::get0("log.auth.login_config.query_failed"));
             web::json_response(&ApiRestResult::<()>::err())
         }
     }
@@ -754,7 +765,7 @@ async fn public_secret(
     let (session_id, created) = resolve_or_create_session(&headers);
     if let Err(error) = store_session_value(&mut state.redis, &session_id, &secret_type, &key).await
     {
-        tracing::error!(%error, "public secret session store failed");
+        tracing::error!(%error, "{}", brainid_support::i18n::Messages::get0("log.auth.public_secret.session_store_failed"));
         return web::json_response(&ApiRestResult::<()>::err());
     }
     let body = ApiRestResult::ok(serde_json::json!({ "secret": key }));
@@ -818,14 +829,14 @@ async fn jwks(State(mut state): State<AppState>) -> Response {
             return (StatusCode::INTERNAL_SERVER_ERROR, "oidc jwk missing").into_response();
         }
         Err(error) => {
-            tracing::error!(%error, "jwks redis read failed");
+            tracing::error!(%error, "{}", brainid_support::i18n::Messages::get0("log.auth.jwks.redis_read_failed"));
             return (StatusCode::INTERNAL_SERVER_ERROR, "jwks unavailable").into_response();
         }
     };
     let jwk: serde_json::Value = match serde_json::from_str(&value) {
         Ok(jwk) => jwk,
         Err(error) => {
-            tracing::error!(%error, "jwks parse failed");
+            tracing::error!(%error, "{}", brainid_support::i18n::Messages::get0("log.auth.jwks.parse_failed"));
             return (StatusCode::INTERNAL_SERVER_ERROR, "invalid jwk").into_response();
         }
     };
@@ -1039,7 +1050,7 @@ async fn finalize_login(state: &AppState, request: LoginCompletionRequest) -> Re
         )
         .await
     {
-        tracing::warn!(%exception, "updating auth success info failed");
+        tracing::warn!(%exception, "{}", brainid_support::i18n::Messages::get0("log.auth.login.success_info_update_failed"));
     }
     enforce_session_maximum(state, &session_id, &request.details.username).await;
     brainid_auth::audit::publish_login_success(
@@ -1686,7 +1697,17 @@ async fn remember_me_middleware(
                 if value.get("authenticated").and_then(Value::as_bool) == Some(true)
         );
         if authenticated {
-            return next.run(request).await;
+            let response = next.run(request).await;
+            if (response.status().is_success() || response.status().is_redirection())
+                && let Err(error) = store.touch_last_access(&session_id).await
+            {
+                tracing::warn!(
+                    error = %error,
+                    "{}",
+                    Messages::get0("log.auth.session.last_access_refresh_failed")
+                );
+            }
+            return response;
         }
     }
     match resolve_remember_me(&state, &headers).await {
@@ -1748,17 +1769,22 @@ async fn remember_me_middleware(
 
 async fn rate_limit_middleware(
     State(state): State<AppState>,
-    request: Request,
+    mut request: Request,
     next: Next,
 ) -> Response {
     let method = request.method().as_str().to_string();
     let path = request.uri().path().to_string();
-    let grant_type = if path.ends_with("/oauth2/token") {
-        request.uri().query().and_then(|query| {
-            url::form_urlencoded::parse(query.as_bytes())
-                .find(|(key, _)| key == "grant_type")
-                .map(|(_, value)| value.into_owned())
-        })
+    let grant_type = if is_token_endpoint(&path) {
+        let (parts, body) = request.into_parts();
+        let bytes = match axum::body::to_bytes(body, 2 * 1024 * 1024).await {
+            Ok(bytes) => bytes,
+            Err(_) => return StatusCode::PAYLOAD_TOO_LARGE.into_response(),
+        };
+        let grant_type = url::form_urlencoded::parse(&bytes)
+            .find(|(key, _)| key == "grant_type")
+            .map(|(_, value)| value.into_owned());
+        request = Request::from_parts(parts, axum::body::Body::from(bytes));
+        grant_type
     } else {
         None
     };
@@ -1791,7 +1817,7 @@ async fn rate_limit_middleware(
         }
         Ok(_) => next.run(request).await,
         Err(error) => {
-            tracing::error!(%error, "rate limit counter unavailable");
+            tracing::error!(%error, "{}", brainid_support::i18n::Messages::get0("log.auth.rate_limit.counter_unavailable"));
             next.run(request).await
         }
     }
@@ -1808,6 +1834,23 @@ fn trusted_proxy_cidrs() -> Vec<String> {
         .collect()
 }
 
+fn password_grant_lockout_enabled() -> bool {
+    password_grant_lockout_enabled_from(
+        brainid_support::config::var(PASSWORD_GRANT_LOCKOUT_ENV)
+            .ok()
+            .as_deref(),
+    )
+}
+
+fn password_grant_lockout_enabled_from(value: Option<&str>) -> bool {
+    value.is_some_and(|value| {
+        matches!(
+            value.trim().to_ascii_lowercase().as_str(),
+            "true" | "1" | "yes" | "on"
+        )
+    })
+}
+
 async fn build_state() -> AppState {
     let ds = DataSourceConfig::from_env();
     let pool = PgPoolOptions::new().max_connections(5).connect_lazy_with(
@@ -1818,7 +1861,7 @@ async fn build_state() -> AppState {
             .password(&ds.password),
     );
     if let Err(error) = brainid_core::migrations::migrate(&pool).await {
-        tracing::error!(error = %error, "database migration failed");
+        tracing::error!(error = %error, "{}", brainid_support::i18n::Messages::get0("log.auth.database.migration_failed"));
         std::process::exit(1);
     }
     let redis_url = config::redis_url();
@@ -1827,7 +1870,7 @@ async fn build_state() -> AppState {
         .await
         .expect("redis connection manager");
     let otp_settings = load_all_settings_map(&pool).await.unwrap_or_else(|error| {
-        tracing::warn!(%error, "loading otp settings failed");
+        tracing::warn!(%error, "{}", brainid_support::i18n::Messages::get0("log.auth.otp.settings_load_failed"));
         HashMap::new()
     });
     let rabbitmq =
@@ -1845,21 +1888,30 @@ async fn build_state() -> AppState {
     if let Some(factory) = rabbitmq.as_ref() {
         let registry = Arc::new(brainid_rabbitmq::listener::ConfigRefreshRegistry::new());
         let refresh_pool = pool.clone();
-        let refresh_settings = otp_settings_store;
+        let refresh_settings = otp_settings_store.clone();
+        let refresh_handle = tokio::runtime::Handle::current();
         let reload: brainid_rabbitmq::listener::ConfigRefreshCallback = Arc::new(move || {
             let pool = refresh_pool.clone();
             let settings = refresh_settings.clone();
-            tokio::runtime::Handle::current().spawn(async move {
+            let (sender, receiver) = std::sync::mpsc::sync_channel(1);
+            refresh_handle.spawn(async move {
                 match load_all_settings_map(&pool).await {
-                    Ok(values) => settings.replace(values),
-                    Err(error) => tracing::error!(
-                        error = %error,
-                        "{}",
-                        Messages::get0("log.rabbitmq.config_refresh_failed")
-                    ),
+                    Ok(values) => {
+                        settings.replace(values);
+                        let _ = sender.send(Ok(()));
+                    }
+                    Err(error) => {
+                        let _ = sender.send(Err(
+                            brainid_rabbitmq::error::RabbitMqError::Transport(error.to_string()),
+                        ));
+                    }
                 }
             });
-            Ok(())
+            receiver.recv().unwrap_or_else(|_| {
+                Err(brainid_rabbitmq::error::RabbitMqError::Transport(
+                    "config refresh task stopped".to_string(),
+                ))
+            })
         });
         registry.register_for_names(
             [
@@ -1902,7 +1954,7 @@ async fn build_state() -> AppState {
     ) {
         Ok(registrations) => registrations.into_clients(),
         Err(error) => {
-            tracing::warn!(%error, "internal oidc client registrations unavailable");
+            tracing::warn!(%error, "{}", brainid_support::i18n::Messages::get0("log.auth.oidc.internal_client_registrations_unavailable"));
             Vec::new()
         }
     };
@@ -1952,11 +2004,21 @@ async fn build_state() -> AppState {
         Arc::new(RedisOidcSessionRegistry::new(redis_url.clone()));
     let sessions: Arc<dyn OidcSessions> = Arc::new(RedisOidcSessions::new(redis.clone()));
     let users: Arc<dyn OidcUserLookup> = Arc::new(PgOidcUserLookup::new(pool.clone()));
+    let audit = AuditRuntime::from_env(pool.clone());
     let password_authenticator: Arc<dyn OidcPasswordAuthenticator> =
-        Arc::new(PasswordGrantAuthenticator::new(
-            Arc::new(PgUserRepository::new(pool.clone())),
-            Arc::new(Argon2PasswordEncoder),
-        ));
+        {
+            let authenticator = PasswordGrantAuthenticator::new(
+                Arc::new(PgUserRepository::new(pool.clone())),
+                Arc::new(Argon2PasswordEncoder),
+            );
+            if password_grant_lockout_enabled() {
+                Arc::new(authenticator.with_failure_recorder(Arc::new(
+                    PgLoginFailureRecorder::new(pool.clone(), redis.clone(), audit.clone()),
+                )))
+            } else {
+                Arc::new(authenticator)
+            }
+        };
     let device_authorizations: Arc<dyn brainid_auth::oidc_device::DeviceAuthorizationStore> =
         Arc::new(RedisDeviceAuthorizationStore::new(prefixed_store.clone()));
     let auth_login_url = format!("{}/login", auth_base.trim_end_matches('/'));
@@ -2004,10 +2066,11 @@ async fn build_state() -> AppState {
         app_config: None,
     };
     AppState {
-        audit: AuditRuntime::from_env(pool.clone()),
+        audit,
         pool,
         redis,
         server,
+        settings: otp_settings_store,
         otp,
         rate_limits: RateLimitSettings::from_env(),
         client_ip,
@@ -2028,6 +2091,30 @@ async fn csrf_middleware(request: Request, next: Next) -> Response {
     .await
 }
 
+async fn content_security_policy_middleware(
+    State(settings): State<Arc<SnapshotSettings>>,
+    mut request: Request,
+    next: Next,
+) -> Response {
+    match brainid_core::security::configurer::resolve_content_security_policy(settings.as_ref()) {
+        Ok(policy) => {
+            request
+                .extensions_mut()
+                .insert(web::ContentSecurityPolicy(policy));
+        }
+        Err(error) => {
+            tracing::warn!(
+                "{}",
+                Messages::get(
+                    "log.auth.content_security_policy.resolve_failed",
+                    &[error.to_string()]
+                )
+            );
+        }
+    }
+    next.run(request).await
+}
+
 #[tokio::main]
 async fn main() {
     if let Err(error) = brainid_support::config::init() {
@@ -2041,6 +2128,7 @@ async fn main() {
         .init();
     brainid_core::web::init(web::WebOptions::for_app("auth"));
     let state = build_state().await;
+    let audit = state.audit.clone();
     let _scheduled_tasks = brainid_auth::scheduled_tasks::spawn_core_maintenance_tasks(
         state.pool.clone(),
         state.redis.clone(),
@@ -2213,19 +2301,51 @@ async fn main() {
         ))
         .layer(middleware::from_fn(csrf_middleware))
         .layer(middleware::from_fn(web::context_middleware))
+        .layer(middleware::from_fn_with_state(
+            state.settings.clone(),
+            content_security_policy_middleware,
+        ))
         .with_state(state);
     let port = config::listen_port(1990);
     let address = SocketAddr::from(([0, 0, 0, 0], port));
     let listener = tokio::net::TcpListener::bind(address)
         .await
         .expect("bind auth listener");
-    tracing::info!(port, "brainid-auth listening");
+    tracing::info!(
+        port,
+        "{}",
+        brainid_support::i18n::Messages::get0("log.auth.startup.listening")
+    );
     axum::serve(
         listener,
         app.into_make_service_with_connect_info::<SocketAddr>(),
     )
+    .with_graceful_shutdown(shutdown_signal())
     .await
     .expect("serve brainid-auth");
+    audit.drain().await;
+}
+
+async fn shutdown_signal() {
+    let ctrl_c = async {
+        let _ = tokio::signal::ctrl_c().await;
+    };
+    #[cfg(unix)]
+    let terminate = async {
+        if let Ok(mut signal) =
+            tokio::signal::unix::signal(tokio::signal::unix::SignalKind::terminate())
+        {
+            signal.recv().await;
+        } else {
+            std::future::pending::<()>().await;
+        }
+    };
+    #[cfg(not(unix))]
+    let terminate = std::future::pending::<()>();
+    tokio::select! {
+        _ = ctrl_c => {}
+        _ = terminate => {}
+    }
 }
 
 #[cfg(test)]
@@ -2298,6 +2418,55 @@ mod tests {
         assert_eq!(none.provider.unwrap().provider.as_deref(), Some("none"));
         assert!(none.province_code.is_none());
         assert!(geo_location_with_setting(None, None).is_none());
+    }
+
+    #[tokio::test]
+    async fn content_security_policy_setting_is_written_to_response_headers() {
+        use axum::Router;
+        use axum::body::Body;
+        use axum::http::Request as HttpRequest;
+        use axum::routing::get;
+        use brainid_core::setting::security_setting_constants::SECURITY_DEFENSE_POLICY_CONTENT_SECURITY_POLICY;
+        use brainid_core::setting::storage_provider_setting_constants::STORAGE_PROVIDER_KEY;
+        use tower::ServiceExt;
+
+        let settings = Arc::new(SnapshotSettings::new(HashMap::from([
+            (
+                SECURITY_DEFENSE_POLICY_CONTENT_SECURITY_POLICY.to_string(),
+                "default-src 'self'; img-src 'self';".to_string(),
+            ),
+            (
+                STORAGE_PROVIDER_KEY.to_string(),
+                r#"{"config":{"domain":"https://cdn.example.com"}}"#.to_string(),
+            ),
+        ])));
+        let app = Router::new()
+            .route("/", get(|| async { "ok" }))
+            .layer(middleware::from_fn(web::context_middleware))
+            .layer(middleware::from_fn_with_state(
+                settings,
+                content_security_policy_middleware,
+            ));
+        let response = app
+            .oneshot(HttpRequest::builder().uri("/").body(Body::empty()).unwrap())
+            .await
+            .unwrap();
+        assert_eq!(
+            response.headers().get("content-security-policy").unwrap(),
+            "default-src 'self'; img-src 'self' https://cdn.example.com;"
+        );
+        assert_eq!(
+            response.headers().get("x-content-type-options").unwrap(),
+            "nosniff"
+        );
+    }
+
+    #[test]
+    fn password_grant_lockout_is_opt_in() {
+        assert!(!password_grant_lockout_enabled_from(None));
+        assert!(!password_grant_lockout_enabled_from(Some("false")));
+        assert!(password_grant_lockout_enabled_from(Some("true")));
+        assert!(password_grant_lockout_enabled_from(Some(" ON ")));
     }
 }
 

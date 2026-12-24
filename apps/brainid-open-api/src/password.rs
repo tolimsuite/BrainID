@@ -146,7 +146,7 @@ impl PasswordPolicy for CorePasswordPolicy<'_> {
                     .as_brain_id()
                     .map(|exception| exception.description().to_string())
                     .unwrap_or_else(|| error.to_string());
-                tracing::warn!(%message, "password policy rejected password");
+                tracing::warn!(error = %message, "{}", brainid_support::i18n::Messages::get0("log.open_api.password_policy.rejected"));
                 ServiceError::PasswordPolicy
             })
     }

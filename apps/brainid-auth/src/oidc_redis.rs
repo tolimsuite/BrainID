@@ -42,6 +42,17 @@ impl KeyValueStore for RedisKeyValueStore {
             .map_err(|error| error.to_string())
     }
 
+    fn take(&self, key: &str) -> Result<Option<String>, String> {
+        let mut connection = connect(&self.url)?;
+        let script = redis::Script::new(
+            "local value = redis.call('GET', KEYS[1]) if value then redis.call('DEL', KEYS[1]) end return value",
+        );
+        script
+            .key(key)
+            .invoke(&mut connection)
+            .map_err(|error| error.to_string())
+    }
+
     fn set_ex(&self, key: &str, value: &str, ttl_seconds: u64) -> Result<(), String> {
         let mut connection = connect(&self.url)?;
         let _: () = redis::cmd("SET")
@@ -142,6 +153,10 @@ impl PrefixedKeyValueStore {
 impl KeyValueStore for PrefixedKeyValueStore {
     fn get(&self, key: &str) -> Result<Option<String>, String> {
         self.inner.get(&self.key(key))
+    }
+
+    fn take(&self, key: &str) -> Result<Option<String>, String> {
+        self.inner.take(&self.key(key))
     }
 
     fn set_ex(&self, key: &str, value: &str, ttl_seconds: u64) -> Result<(), String> {
@@ -336,6 +351,19 @@ impl SessionRegistry for RedisOidcSessionRegistry {
                 let Some(session_id) = key.rsplit(':').next().map(str::to_string) else {
                     continue;
                 };
+                let last_access_key = format!(
+                    "{}{}",
+                    crate::session_limit::LAST_ACCESS_KEY_PREFIX,
+                    session_id
+                );
+                let last_request = redis::cmd("GET")
+                    .arg(&last_access_key)
+                    .query::<Option<String>>(&mut connection)
+                    .ok()
+                    .flatten()
+                    .and_then(|value| DateTime::parse_from_rfc3339(&value).ok())
+                    .map(|parsed| parsed.with_timezone(&Utc))
+                    .unwrap_or(last_request);
                 sessions.push(SessionInformation::new(principal, session_id, last_request));
             }
             if next_cursor == "0" || next_cursor.is_empty() {

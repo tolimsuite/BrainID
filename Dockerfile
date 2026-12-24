@@ -1,5 +1,5 @@
 
-ARG NODE_IMAGE=node:26-alpine
+ARG NODE_IMAGE=node:24-alpine
 ARG BUN_IMAGE=oven/bun:1.5.0-alpine
 ARG RUST_IMAGE=rust:1.95-bookworm
 ARG RUNTIME_IMAGE=debian:bookworm-slim

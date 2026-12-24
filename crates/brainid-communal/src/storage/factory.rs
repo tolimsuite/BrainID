@@ -33,17 +33,26 @@ impl StorageFactory {
     }
 }
 
-pub fn storage_from_setting_value(value: Option<&str>) -> Arc<dyn Storage> {
+pub fn storage_from_setting_value(
+    value: Option<&str>,
+    aes_secret: Option<&str>,
+) -> Arc<dyn Storage> {
     let Some(value) = value.filter(|value| !value.is_empty()) else {
         return Arc::new(NoneStorage::new());
     };
-    let config = match serde_json::from_str::<StorageConfig>(value) {
+    let mut config = match serde_json::from_str::<StorageConfig>(value) {
         Ok(config) => config,
         Err(error) => {
             log_storage_create_failed(&error.to_string());
             return Arc::new(NoneStorage::new());
         }
     };
+    if let Some(secret) = aes_secret
+        && let Err(error) = config.decrypt_secrets(secret)
+    {
+        log_storage_create_failed(&error.to_string());
+        return Arc::new(NoneStorage::new());
+    }
     match StorageFactory::get_storage(&config) {
         Ok(storage) => storage,
         Err(error) => {
@@ -68,51 +77,13 @@ mod tests {
     use super::*;
     use crate::storage::config::test_support::valid_config;
 
-    #[tokio::test]
-    async fn factory_builds_each_provider() {
-        let cases = [
-            (
-                StorageProvider::AliyunOss,
-                "error.communal.storage.aliyun.upload_failed",
-                "error.communal.storage.download_failed",
-            ),
-            (
-                StorageProvider::TencentCos,
-                "error.communal.storage.tencent.upload_failed",
-                "error.communal.storage.tencent.download_failed",
-            ),
-            (
-                StorageProvider::QiniuKodo,
-                "error.communal.storage.qiniu.upload_failed",
-                "error.communal.storage.qiniu.download_failed",
-            ),
-            (
-                StorageProvider::Minio,
-                "error.communal.storage.upload_fail",
-                "error.communal.storage.minio.download_failed",
-            ),
-            (
-                StorageProvider::S3,
-                "error.communal.storage.upload_failed",
-                "error.communal.storage.download_failed",
-            ),
-        ];
-        for (provider, upload_key, download_key) in cases {
+    #[test]
+    fn factory_builds_each_provider() {
+        for provider in StorageProvider::VALUES {
             let config = valid_config(provider);
-            let storage = StorageFactory::get_storage(&config).expect("valid config builds");
-            let upload = storage.upload("logo.png", b"data").await.unwrap_err();
-            assert_eq!(upload.http_status(), 500);
-            assert_eq!(
-                upload.description(),
-                Messages::get0(upload_key),
-                "{provider}"
-            );
-            let download = storage.download("BrainID/logo.png").await.unwrap_err();
-            assert_eq!(download.http_status(), 500);
-            assert_eq!(
-                download.description(),
-                Messages::get0(download_key),
-                "{provider}"
+            assert!(
+                StorageFactory::get_storage(&config).is_ok(),
+                "valid {provider} configuration must build"
             );
         }
     }
@@ -120,7 +91,7 @@ mod tests {
     #[tokio::test]
     async fn empty_or_missing_setting_resolves_to_none_storage() {
         for value in [None, Some(""), Some("   ")] {
-            let storage = storage_from_setting_value(value);
+            let storage = storage_from_setting_value(value, None);
             let error = storage.upload("logo.png", b"data").await.unwrap_err();
             assert_eq!(
                 error.description(),
@@ -136,7 +107,7 @@ mod tests {
             "{\"provider\":\"minio\",\"config\":{\"domain\":\"https://cdn.example.com\"}}"
                 .to_string(),
         ] {
-            let storage = storage_from_setting_value(Some(&value));
+            let storage = storage_from_setting_value(Some(&value), None);
             let error = storage.download("BrainID/file.png").await.unwrap_err();
             assert_eq!(
                 error.description(),
@@ -149,18 +120,27 @@ mod tests {
     async fn configured_setting_selects_the_stored_provider() {
         let config = valid_config(StorageProvider::Minio);
         let value = serde_json::to_string(&config).unwrap();
-        let storage = storage_from_setting_value(Some(&value));
-        let error = storage.upload("logo.png", b"data").await.unwrap_err();
-        assert_eq!(
-            error.description(),
-            Messages::get0("error.communal.storage.upload_fail")
-        );
+        let storage = storage_from_setting_value(Some(&value), None);
+        let minio_url = storage.download("BrainID/logo.png").await.unwrap();
+        assert!(minio_url.starts_with("https://cdn.example.com/brainid/BrainID/logo.png?"));
+        assert!(minio_url.contains("X-Amz-Signature="));
         let s3 = valid_config(StorageProvider::S3);
-        let storage = storage_from_setting_value(Some(&serde_json::to_string(&s3).unwrap()));
-        let error = storage.upload("logo.png", b"data").await.unwrap_err();
+        let storage = storage_from_setting_value(Some(&serde_json::to_string(&s3).unwrap()), None);
+        let s3_url = storage.download("BrainID/logo.png").await.unwrap();
+        assert!(s3_url.starts_with("https://cdn.example.com/brainid/BrainID/logo.png?"));
+        assert!(s3_url.contains("X-Amz-Signature="));
+    }
+
+    #[tokio::test]
+    async fn undecryptable_setting_secret_resolves_to_none_storage() {
+        let mut config = valid_config(StorageProvider::Minio);
+        config.config.as_mut().unwrap().secret_key = Some("not-a-valid-cipher".to_string());
+        let value = serde_json::to_string(&config).unwrap();
+        let storage = storage_from_setting_value(Some(&value), Some("aes-secret"));
+        let error = storage.download("BrainID/file.png").await.unwrap_err();
         assert_eq!(
             error.description(),
-            Messages::get0("error.communal.storage.upload_failed")
+            Messages::get0("error.communal.storage.not_configured")
         );
     }
 

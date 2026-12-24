@@ -350,6 +350,28 @@ mod tests {
         assert_eq!(claims["updated_at"], "2026-01-01 12:34:56");
     }
 
+    #[test]
+    fn keeps_username_subject_for_openid_only_id_tokens() {
+        let principal = PrincipalAuthentication::authenticated(user_principal());
+        let scopes = BTreeSet::from(["openid".to_string()]);
+        let mut claims = BTreeMap::from([("sub".to_string(), Value::String("alice".to_string()))]);
+        let context = TokenCustomizationContext {
+            token_type: token_types::ID_TOKEN,
+            authorized_scopes: &scopes,
+            principal: Some(&principal),
+            authorization: None,
+            implicit_request: None,
+            session_information: None,
+            issued_at: None,
+        };
+        TokenCustomizer::new()
+            .customize(&context, &mut claims)
+            .unwrap();
+        assert_eq!(claims["sub"], "alice");
+        assert!(!claims.contains_key("email"));
+        assert!(!claims.contains_key("preferred_username"));
+    }
+
     struct Repository(UserPrincipal);
 
     impl UserPrincipalRepository for Repository {

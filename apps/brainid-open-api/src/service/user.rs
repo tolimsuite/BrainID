@@ -50,8 +50,27 @@ pub trait UserStore: Send + Sync {
     async fn update_status(&self, id: &str, status: UserStatus) -> Result<(), sqlx::Error>;
     async fn insert_detail(&self, detail: &UserDetailEntity) -> Result<(), sqlx::Error>;
     async fn update_detail(&self, detail: &UserDetailEntity) -> Result<(), sqlx::Error>;
+    async fn update_user_with_detail(
+        &self,
+        user: &UserEntity,
+        detail: &UserDetailEntity,
+        insert_detail: bool,
+    ) -> Result<(), sqlx::Error> {
+        self.update_user(user).await?;
+        if insert_detail {
+            self.insert_detail(detail).await
+        } else {
+            self.update_detail(detail).await
+        }
+    }
     async fn add_organization_member(&self, org_id: &str, user_id: &str)
     -> Result<(), sqlx::Error>;
+    async fn create_user_with_detail_and_membership(
+        &self,
+        user: &UserEntity,
+        detail: &UserDetailEntity,
+        org_id: &str,
+    ) -> Result<(), sqlx::Error>;
     async fn soft_delete_user(&self, id: &str) -> Result<(), sqlx::Error>;
     async fn soft_delete_details_by_user_id(&self, user_id: &str) -> Result<(), sqlx::Error>;
     async fn soft_delete_organization_members_by_user_id(
@@ -59,6 +78,7 @@ pub trait UserStore: Send + Sync {
         user_id: &str,
     ) -> Result<(), sqlx::Error>;
     async fn soft_delete_group_members_by_user_id(&self, user_id: &str) -> Result<(), sqlx::Error>;
+    async fn soft_delete_user_with_relations(&self, id: &str) -> Result<(), sqlx::Error>;
 }
 
 pub struct UserService<'a> {
@@ -146,13 +166,11 @@ impl UserService<'_> {
             .await?;
         let user_id = Uuid::new_v4().to_string();
         user.base.id = Some(user_id.clone());
-        self.store.insert_user(&user).await?;
         let mut detail = user_create_param_to_detail_entity(param);
         detail.user_id = Some(user_id.clone());
         detail.base.id = Some(Uuid::new_v4().to_string());
-        self.store.insert_detail(&detail).await?;
         self.store
-            .add_organization_member(&organization_id, &user_id)
+            .create_user_with_detail_and_membership(&user, &detail, &organization_id)
             .await?;
         Ok(())
     }
@@ -225,7 +243,6 @@ impl UserService<'_> {
         {
             user.status = Some(UserStatus::Enabled);
         }
-        self.store.update_user(&user).await?;
         let mut detail = match self.store.find_detail_by_user_id(&id).await? {
             Some(detail) => detail,
             None => UserDetailEntity {
@@ -243,12 +260,13 @@ impl UserService<'_> {
         if detail.user_id.is_none() {
             detail.user_id = Some(id);
         }
-        if detail.base.id.is_none() {
+        let insert_detail = detail.base.id.is_none();
+        if insert_detail {
             detail.base.id = Some(Uuid::new_v4().to_string());
-            self.store.insert_detail(&detail).await?;
-        } else {
-            self.store.update_detail(&detail).await?;
         }
+        self.store
+            .update_user_with_detail(&user, &detail, insert_detail)
+            .await?;
         Ok(())
     }
 
@@ -259,12 +277,7 @@ impl UserService<'_> {
         };
         self.ensure_user_is_not_administrator(&user)?;
         self.ensure_user_is_allowed(&user).await?;
-        self.store.soft_delete_user(id).await?;
-        self.store.soft_delete_details_by_user_id(id).await?;
-        self.store
-            .soft_delete_organization_members_by_user_id(id)
-            .await?;
-        self.store.soft_delete_group_members_by_user_id(id).await?;
+        self.store.soft_delete_user_with_relations(id).await?;
         Ok(())
     }
 
@@ -496,6 +509,7 @@ mod tests {
         list_query: Option<UserListQuery>,
         list_result: Option<Paged<UserRow>>,
         find_calls: Vec<String>,
+        fail_atomic_write: bool,
     }
 
     #[derive(Default)]
@@ -696,6 +710,26 @@ mod tests {
             Ok(())
         }
 
+        async fn create_user_with_detail_and_membership(
+            &self,
+            user: &UserEntity,
+            detail: &UserDetailEntity,
+            org_id: &str,
+        ) -> Result<(), sqlx::Error> {
+            let mut state = self.state.lock().unwrap();
+            if state.fail_atomic_write {
+                return Err(sqlx::Error::RowNotFound);
+            }
+            state.inserted_users.push(user.clone());
+            state.users.push(user.clone());
+            state.inserted_details.push(detail.clone());
+            state.details.push(detail.clone());
+            state
+                .members
+                .push((org_id.to_string(), user.base.id.clone().unwrap_or_default()));
+            Ok(())
+        }
+
         async fn soft_delete_user(&self, id: &str) -> Result<(), sqlx::Error> {
             let mut state = self.state.lock().unwrap();
             state.deleted_users.push(id.to_string());
@@ -735,6 +769,28 @@ mod tests {
             state
                 .group_members
                 .retain(|(_, member_user)| member_user != user_id);
+            Ok(())
+        }
+
+        async fn soft_delete_user_with_relations(&self, id: &str) -> Result<(), sqlx::Error> {
+            let mut state = self.state.lock().unwrap();
+            if state.fail_atomic_write {
+                return Err(sqlx::Error::RowNotFound);
+            }
+            state.deleted_users.push(id.to_string());
+            state.deleted_details.push(id.to_string());
+            state.deleted_members.push(id.to_string());
+            state.deleted_group_members.push(id.to_string());
+            state
+                .users
+                .retain(|user| user.base.id.as_deref() != Some(id));
+            state
+                .details
+                .retain(|detail| detail.user_id.as_deref() != Some(id));
+            state.members.retain(|(_, member_user)| member_user != id);
+            state
+                .group_members
+                .retain(|(_, member_user)| member_user != id);
             Ok(())
         }
     }
@@ -1171,6 +1227,54 @@ mod tests {
         assert_eq!(state.deleted_details.as_slice(), &["user-1"]);
         assert_eq!(state.deleted_members.as_slice(), &["user-1"]);
         assert_eq!(state.deleted_group_members.as_slice(), &["user-1"]);
+    }
+
+    #[tokio::test]
+    async fn create_user_failure_leaves_no_partial_rows() {
+        let store = FakeStore::default();
+        {
+            let mut state = store.state.lock().unwrap();
+            state.organizations.push("org-1".to_string());
+            state.fail_atomic_write = true;
+        }
+        let access = read_access();
+        let encoder = FixedEncoder;
+        let policy = AllowPolicy;
+        let service = service(&store, &access, &encoder, &policy);
+        let error = service
+            .create_user(&create_param("org-1", Some("alice@example.com")))
+            .await
+            .unwrap_err();
+        assert!(matches!(error, ServiceError::Internal(_)));
+        let state = store.state.lock().unwrap();
+        assert!(state.inserted_users.is_empty());
+        assert!(state.inserted_details.is_empty());
+        assert!(state.members.is_empty());
+    }
+
+    #[tokio::test]
+    async fn delete_user_failure_leaves_related_rows_untouched() {
+        let store = FakeStore::default();
+        {
+            let mut state = store.state.lock().unwrap();
+            state.users.push(user("user-1", UserType::user()));
+            state
+                .members
+                .push(("org-1".to_string(), "user-1".to_string()));
+            state.fail_atomic_write = true;
+        }
+        let access = read_access().with_user_organizations("user-1", &["org-1"]);
+        let encoder = FixedEncoder;
+        let policy = AllowPolicy;
+        let service = service(&store, &access, &encoder, &policy);
+        let error = service.delete_user("user-1").await.unwrap_err();
+        assert!(matches!(error, ServiceError::Internal(_)));
+        let state = store.state.lock().unwrap();
+        assert!(state.deleted_users.is_empty());
+        assert!(state.deleted_details.is_empty());
+        assert!(state.deleted_members.is_empty());
+        assert!(state.deleted_group_members.is_empty());
+        assert_eq!(state.users.len(), 1);
     }
 
     #[tokio::test]

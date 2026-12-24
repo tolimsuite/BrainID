@@ -13,16 +13,12 @@ use base64::Engine;
 use base64::engine::general_purpose::{STANDARD, URL_SAFE_NO_PAD};
 use brainid_protocol_oidc::logout::BACK_CHANNEL_LOGOUT_EVENT;
 use brainid_protocol_oidc::validation::code_challenge_s256;
+use brainid_support::crypto::{self, RsaPrivateKey, RsaPublicKey};
 use brainid_support::result::ApiRestResult;
 use brainid_support::security::savedredirect::{BRAINID_SECURITY_SAVED_REDIRECT, SavedRedirect};
 use brainid_support::security::userdetails::UserType;
 use chrono::{NaiveDateTime, Utc};
-use rsa::pkcs1v15::SigningKey;
-use rsa::signature::{SignatureEncoding, Signer};
-use rsa::traits::PublicKeyParts;
-use rsa::{RsaPrivateKey, RsaPublicKey};
 use serde_json::{Value, json};
-use sha2::Sha256;
 use sqlx::postgres::PgPoolOptions;
 use tower::ServiceExt;
 
@@ -109,15 +105,19 @@ fn active_user() -> UserDetails {
 
 fn test_key() -> &'static (RsaPrivateKey, RsaPublicKey) {
     static KEY: OnceLock<(RsaPrivateKey, RsaPublicKey)> = OnceLock::new();
-    KEY.get_or_init(|| brainid_support::crypto::generate_rsa_key_pair(1024).expect("test rsa key"))
+    KEY.get_or_init(|| crypto::generate_rsa_key_pair(1024).expect("test rsa key"))
 }
 
 fn sign_jwt(private: &RsaPrivateKey, header: Value, claims: Value) -> String {
     let header = URL_SAFE_NO_PAD.encode(serde_json::to_vec(&header).unwrap());
     let claims = URL_SAFE_NO_PAD.encode(serde_json::to_vec(&claims).unwrap());
     let signing_input = format!("{header}.{claims}");
-    let key = SigningKey::<Sha256>::new(private.clone());
-    let signature = key.sign(signing_input.as_bytes()).to_bytes();
+    let signature = crypto::rsa_sign(
+        crypto::RsaSignatureDigest::Sha256,
+        private,
+        signing_input.as_bytes(),
+    )
+    .expect("signature succeeds");
     format!("{signing_input}.{}", URL_SAFE_NO_PAD.encode(signature))
 }
 
@@ -126,8 +126,8 @@ fn jwks(public: &RsaPublicKey, kid: &str) -> JsonWebKeySet {
         keys: vec![JsonWebKey {
             kty: "RSA".to_string(),
             kid: Some(kid.to_string()),
-            n: Some(URL_SAFE_NO_PAD.encode(public.n().to_bytes_be())),
-            e: Some(URL_SAFE_NO_PAD.encode(public.e().to_bytes_be())),
+            n: Some(URL_SAFE_NO_PAD.encode(crypto::rsa_public_key_modulus_bytes(public))),
+            e: Some(URL_SAFE_NO_PAD.encode(crypto::rsa_public_key_exponent_bytes(public))),
             alg: Some("RS256".to_string()),
         }],
     }
@@ -348,8 +348,8 @@ async fn fake_jwks(AxumState(server): AxumState<Arc<FakeOidc>>) -> Response {
             "kid": server.kid,
             "alg": "RS256",
             "use": "sig",
-            "n": URL_SAFE_NO_PAD.encode(server.public.n().to_bytes_be()),
-            "e": URL_SAFE_NO_PAD.encode(server.public.e().to_bytes_be()),
+            "n": URL_SAFE_NO_PAD.encode(crypto::rsa_public_key_modulus_bytes(&server.public)),
+            "e": URL_SAFE_NO_PAD.encode(crypto::rsa_public_key_exponent_bytes(&server.public)),
         }]
     }))
     .into_response()

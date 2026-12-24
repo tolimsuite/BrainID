@@ -1,5 +1,6 @@
 use std::sync::Arc;
 use std::sync::atomic::{AtomicBool, Ordering};
+use std::time::Duration;
 
 use chrono::NaiveDate;
 use serde_json::{Map, Value, json};
@@ -15,6 +16,12 @@ use crate::search::{
 
 pub const SEARCH_PATTERN: &str = AuditIndex::SEARCH_PATTERN;
 const ELASTICSEARCH_DEFAULT_URL: &str = "http://localhost:9200";
+const ENV_USERNAME: &str = "BRAINID_ELASTICSEARCH_USERNAME";
+const ENV_PASSWORD: &str = "BRAINID_ELASTICSEARCH_PASSWORD";
+// Legacy Spring Data Elasticsearch defaults (`spring.elasticsearch.connection-timeout`
+// and `spring.elasticsearch.socket-timeout`) are 10s and 30s in every service.
+const CONNECT_TIMEOUT: Duration = Duration::from_secs(10);
+const REQUEST_TIMEOUT: Duration = Duration::from_secs(30);
 
 pub fn elasticsearch_url_from_env() -> String {
     brainid_support::config::var("BRAINID_ELASTICSEARCH_URIS")
@@ -29,27 +36,78 @@ pub fn elasticsearch_url_from_env() -> String {
         .unwrap_or_else(|| ELASTICSEARCH_DEFAULT_URL.to_string())
 }
 
+pub fn elasticsearch_credentials_from_lookup(
+    lookup: impl Fn(&str) -> Option<String>,
+) -> Option<(String, Option<String>)> {
+    let username = lookup(ENV_USERNAME).filter(|value| !value.trim().is_empty())?;
+    let password = lookup(ENV_PASSWORD).filter(|value| !value.is_empty());
+    Some((username, password))
+}
+
 #[derive(Clone)]
 pub struct ElasticsearchAuditClient {
     base_url: String,
     client: reqwest::Client,
+    username: Option<String>,
+    password: Option<String>,
     template_ready: Arc<AtomicBool>,
     template_lock: Arc<Mutex<()>>,
 }
 
 impl ElasticsearchAuditClient {
     pub fn from_env() -> Self {
-        Self::new(elasticsearch_url_from_env())
+        let base_url = elasticsearch_url_from_env();
+        match elasticsearch_credentials_from_lookup(|name| brainid_support::config::var(name).ok())
+        {
+            Some((username, password)) => {
+                Self::with_basic_auth(base_url, username, password.as_deref())
+            }
+            None => Self::new(base_url),
+        }
     }
 
     pub fn new(base_url: impl Into<String>) -> Self {
-        let base_url = base_url.into().trim_end_matches('/').to_string();
+        Self::build(
+            base_url.into(),
+            None,
+            None,
+            CONNECT_TIMEOUT,
+            REQUEST_TIMEOUT,
+        )
+    }
+
+    pub fn with_basic_auth(
+        base_url: impl Into<String>,
+        username: impl Into<String>,
+        password: Option<&str>,
+    ) -> Self {
+        Self::build(
+            base_url.into(),
+            Some(username.into()),
+            password.map(str::to_string),
+            CONNECT_TIMEOUT,
+            REQUEST_TIMEOUT,
+        )
+    }
+
+    fn build(
+        base_url: String,
+        username: Option<String>,
+        password: Option<String>,
+        connect_timeout: Duration,
+        request_timeout: Duration,
+    ) -> Self {
+        let base_url = base_url.trim_end_matches('/').to_string();
         let client = reqwest::Client::builder()
+            .connect_timeout(connect_timeout)
+            .timeout(request_timeout)
             .build()
-            .unwrap_or_else(|_| reqwest::Client::new());
+            .expect("elasticsearch HTTP client configuration");
         Self {
             base_url,
             client,
+            username,
+            password,
             template_ready: Arc::new(AtomicBool::new(false)),
             template_lock: Arc::new(Mutex::new(())),
         }
@@ -64,8 +122,19 @@ impl ElasticsearchAuditClient {
         request: reqwest::RequestBuilder,
         operation: &str,
     ) -> Result<Value, AuditError> {
+        let request = match &self.username {
+            Some(username) => request.basic_auth(username, self.password.as_deref()),
+            None => request,
+        };
         let response = request.send().await.map_err(|error| {
-            AuditError::Dependency(format!("elasticsearch {operation} request failed: {error}"))
+            let reason = if error.is_timeout() {
+                "request timed out".to_string()
+            } else {
+                error.to_string()
+            };
+            AuditError::Dependency(format!(
+                "elasticsearch {operation} request failed: {reason}"
+            ))
         })?;
         let status = response.status();
         let text = response.text().await.unwrap_or_default();
@@ -272,8 +341,12 @@ pub fn filter_json(filter: &QueryFilter) -> Value {
         QueryFilter::DateRange { field, gte, lte } => {
             let mut range = Map::new();
             let mut bounds = Map::new();
-            bounds.insert("gte".to_string(), Value::String(gte.clone()));
-            bounds.insert("lte".to_string(), Value::String(lte.clone()));
+            if let Some(gte) = gte {
+                bounds.insert("gte".to_string(), Value::String(gte.clone()));
+            }
+            if let Some(lte) = lte {
+                bounds.insert("lte".to_string(), Value::String(lte.clone()));
+            }
             range.insert((*field).to_string(), Value::Object(bounds));
             json!({ "range": Value::Object(range) })
         }
@@ -493,6 +566,13 @@ mod tests {
     use brainid_support::repository::page::PageModel;
 
     #[test]
+    fn elasticsearch_timeouts_match_the_legacy_spring_defaults() {
+        // legacy: spring.elasticsearch.connection-timeout=10s, socket-timeout=30s.
+        assert_eq!(CONNECT_TIMEOUT, Duration::from_secs(10));
+        assert_eq!(REQUEST_TIMEOUT, Duration::from_secs(30));
+    }
+
+    #[test]
     fn builds_list_query_json_with_filters_sort_and_paging() {
         let page = PageModel::default();
         let query = AuditQueryFactory::audit_list_query(
@@ -573,5 +653,127 @@ mod tests {
         let mut value = value;
         remove_null_object_fields(&mut value);
         assert_eq!(value, json!({"b": {"d": 1}, "e": [null, {}]}));
+    }
+
+    #[test]
+    fn serializes_one_sided_date_ranges_without_missing_bounds() {
+        let filter = QueryFilter::DateRange {
+            field: "event.time",
+            gte: Some("2026-12-01T00:00:00Z".to_string()),
+            lte: None,
+        };
+        assert_eq!(
+            filter_json(&filter),
+            json!({"range": {"event.time": {"gte": "2026-12-01T00:00:00Z"}}})
+        );
+    }
+
+    fn empty_query() -> AuditQuery {
+        AuditQuery {
+            filters: Vec::new(),
+            sort: None,
+            page: None,
+            track_total_hits: false,
+            max_results: None,
+            aggregations: Vec::new(),
+        }
+    }
+
+    async fn read_http_request(stream: &mut tokio::net::TcpStream) -> String {
+        use tokio::io::AsyncReadExt;
+        let mut buffer = Vec::new();
+        loop {
+            let mut chunk = [0u8; 1024];
+            let read = stream.read(&mut chunk).await.unwrap();
+            if read == 0 {
+                break;
+            }
+            buffer.extend_from_slice(&chunk[..read]);
+            if buffer.windows(4).any(|window| window == b"\r\n\r\n") {
+                break;
+            }
+        }
+        String::from_utf8_lossy(&buffer).to_string()
+    }
+
+    #[test]
+    fn reads_elasticsearch_credentials_from_configured_environment() {
+        let credentials = elasticsearch_credentials_from_lookup(|name| match name {
+            ENV_USERNAME => Some("elastic".to_string()),
+            ENV_PASSWORD => Some("secret".to_string()),
+            _ => None,
+        });
+        assert_eq!(
+            credentials,
+            Some(("elastic".to_string(), Some("secret".to_string())))
+        );
+        assert!(
+            elasticsearch_credentials_from_lookup(
+                |name| (name == ENV_PASSWORD).then(|| "secret".to_string())
+            )
+            .is_none()
+        );
+        assert!(
+            elasticsearch_credentials_from_lookup(
+                |name| (name == ENV_USERNAME).then(|| "  ".to_string())
+            )
+            .is_none()
+        );
+    }
+
+    #[tokio::test]
+    async fn search_sends_basic_auth_credentials() {
+        let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
+        let address = listener.local_addr().unwrap();
+        let server = tokio::spawn(async move {
+            let (mut stream, _) = listener.accept().await.unwrap();
+            let request = read_http_request(&mut stream).await;
+            use tokio::io::AsyncWriteExt;
+            stream
+                .write_all(
+                    b"HTTP/1.1 200 OK\r\ncontent-type: application/json\r\ncontent-length: 2\r\nconnection: close\r\n\r\n{}",
+                )
+                .await
+                .unwrap();
+            request
+        });
+        let client = ElasticsearchAuditClient::with_basic_auth(
+            format!("http://{address}"),
+            "elastic",
+            Some("secret"),
+        );
+        let result = client.search(&empty_query()).await.unwrap();
+        assert_eq!(result.total, 0);
+        let request = server.await.unwrap().to_ascii_lowercase();
+        assert!(
+            request.contains("authorization: basic zwxhc3rpyzpzzwnyzxq="),
+            "request: {request}"
+        );
+    }
+
+    #[tokio::test]
+    async fn search_times_out_when_the_server_does_not_respond() {
+        let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
+        let address = listener.local_addr().unwrap();
+        let server = tokio::spawn(async move {
+            let (_stream, _) = listener.accept().await.unwrap();
+            std::future::pending::<()>().await;
+        });
+        let client = ElasticsearchAuditClient::build(
+            format!("http://{address}"),
+            None,
+            None,
+            Duration::from_millis(50),
+            Duration::from_millis(50),
+        );
+        let error = client.search(&empty_query()).await.unwrap_err();
+        assert!(
+            matches!(
+                &error,
+                AuditError::Dependency(message) if message.contains("timed out")
+            ),
+            "unexpected error: {error:?}"
+        );
+        server.abort();
     }
 }

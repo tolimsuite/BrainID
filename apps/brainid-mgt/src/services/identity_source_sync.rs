@@ -5,7 +5,7 @@ use brainid_core::message::mail::MailPublisher;
 use brainid_core::message::rabbitmq::RabbitMqPublisherFactory;
 use brainid_core::security::session_termination::{
     RedisSessionNamespaceStore, terminate_indexed_sessions_for_username,
-    terminate_indexed_sessions_for_username_with_notifier,
+    terminate_sessions_for_username_with_notifier,
 };
 use brainid_core::setting::storage_provider_setting_constants::STORAGE_PROVIDER_KEY;
 use brainid_identity_source_all::brainid_identity_source_core::event::IdentitySourceEventListenerRunner;
@@ -54,8 +54,17 @@ impl SyncStorage for SettingStorage {
         .fetch_optional(&self.pool)
         .await
         .map_err(|error| BrainIdException::new(error.to_string()))?;
-        let storage =
-            brainid_communal::storage::storage_from_setting_value(value.flatten().as_deref());
+        let aes_secret: Option<String> = sqlx::query_scalar(
+            "SELECT value_ FROM brainid_setting WHERE name_ = $1 AND (is_deleted IS NULL OR is_deleted = FALSE) ORDER BY update_time DESC NULLS LAST LIMIT 1",
+        )
+        .bind(brainid_communal::constant::setting_constants::AES_SECRET)
+        .fetch_optional(&self.pool)
+        .await
+        .map_err(|error| BrainIdException::new(error.to_string()))?;
+        let storage = brainid_communal::storage::storage_from_setting_value(
+            value.flatten().as_deref(),
+            aes_secret.as_deref(),
+        );
         storage
             .upload(file_name, content)
             .await
@@ -80,7 +89,7 @@ impl UserSessionTerminator for MgtSessionTerminator {
             .rabbitmq
             .as_ref()
             .map(|factory| factory.session_revoked_notifier());
-        terminate_indexed_sessions_for_username_with_notifier(
+        terminate_sessions_for_username_with_notifier(
             &store,
             AUTH_SESSION_NAMESPACE,
             username,
@@ -174,7 +183,11 @@ pub struct IdentitySourceSyncRuntime {
 
 impl IdentitySourceSyncRuntime {
     pub async fn start(state: &AppState) -> Result<Arc<Self>, BrainIdException> {
-        let store = Arc::new(SqlIdentitySourceStore::new(state.pool.clone()));
+        let aes_secret = crate::handlers::db::aes_secret(&state.pool)
+            .await
+            .map_err(|error| BrainIdException::new(error.to_string()))?;
+        let store =
+            Arc::new(SqlIdentitySourceStore::new(state.pool.clone()).with_aes_secret(aes_secret));
         let factory = Arc::new(build_factory_with_store(state, store.clone()));
         let container = Arc::new(InMemoryIdentitySourceBeanContainer::new());
         let scheduler = Arc::new(CronSyncTaskScheduler::new());

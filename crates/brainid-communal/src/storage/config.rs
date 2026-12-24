@@ -1,3 +1,4 @@
+use brainid_support::crypto::CryptoError;
 use brainid_support::exception::CONSTRAINT_VIOLATION_EXCEPTION;
 use brainid_support::i18n::Messages;
 use serde::{Deserialize, Serialize};
@@ -41,6 +42,24 @@ impl Default for StorageConfigDetail {
     }
 }
 
+impl StorageConfigDetail {
+    pub fn decrypt_secrets(&mut self, aes_secret: &str) -> Result<(), CryptoError> {
+        self.access_key_secret = decrypt_secret(self.access_key_secret.take(), aes_secret)?;
+        self.secret_key = decrypt_secret(self.secret_key.take(), aes_secret)?;
+        self.secret_access_key = decrypt_secret(self.secret_access_key.take(), aes_secret)?;
+        Ok(())
+    }
+}
+
+fn decrypt_secret(value: Option<String>, aes_secret: &str) -> Result<Option<String>, CryptoError> {
+    match value {
+        Some(cipher) if !cipher.trim().is_empty() => {
+            brainid_support::util::aes::decrypt(&cipher, aes_secret)
+        }
+        value => Ok(value),
+    }
+}
+
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, Default)]
 #[serde(rename_all = "camelCase", default)]
 pub struct StorageConfig {
@@ -60,6 +79,13 @@ impl StorageConfig {
         Self {
             provider: Some(provider),
             config: Some(config),
+        }
+    }
+
+    pub fn decrypt_secrets(&mut self, aes_secret: &str) -> Result<(), CryptoError> {
+        match self.config.as_mut() {
+            Some(detail) => detail.decrypt_secrets(aes_secret),
+            None => Ok(()),
         }
     }
 
@@ -329,6 +355,26 @@ mod tests {
             config.validation_message_keys(),
             vec!["validation.communal.storage.platform.required"]
         );
+    }
+
+    #[test]
+    fn decrypt_secrets_decrypts_every_stored_provider_secret() {
+        let key = brainid_support::util::aes::generate_key();
+        let encrypt = |plain: &str| {
+            brainid_support::util::aes::encrypt(plain, &key)
+                .unwrap()
+                .unwrap()
+        };
+        let mut config = test_support::valid_config(StorageProvider::AliyunOss);
+        let detail = config.config.as_mut().unwrap();
+        detail.access_key_secret = Some(encrypt("aliyun-secret"));
+        detail.secret_key = Some(encrypt("shared-secret"));
+        detail.secret_access_key = Some(encrypt("s3-secret"));
+        config.decrypt_secrets(&key).unwrap();
+        let detail = config.config.as_ref().unwrap();
+        assert_eq!(detail.access_key_secret.as_deref(), Some("aliyun-secret"));
+        assert_eq!(detail.secret_key.as_deref(), Some("shared-secret"));
+        assert_eq!(detail.secret_access_key.as_deref(), Some("s3-secret"));
     }
 
     #[test]

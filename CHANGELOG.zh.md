@@ -2,6 +2,33 @@
 
 BrainID 的重要变更记录在此。
 
+## [未发布]
+
+### 问题修复
+
+- 修复 SAML 签名校验可被 Signature Wrapping 绕过、Exclusive C14N 规范化与标准实现不兼容的问题；在严格校验签名引用、算法与 Transform 的同时，兼容 Java/OpenSAML 的 WithComments C14N 与 ECDSA-SHA256/384/512 签名。
+- 按 0.1.7 兼容 OAuth2 交互：仅申请 `openid` 时 ID Token 的 `sub` 仍使用 username，已有设备授权跳过确认页，implicit 支持旧 nonce/`response_mode=query` 行为，refresh token 重放不再撤销整个令牌族；retired token 的撤销与自省安全返回；支持读取旧 Java `OAuth2Authorization` Redis JSON。password grant 失败计入账号锁定改为 `BRAINID_AUTH_PASSWORD_GRANT_LOCKOUT` 可选项（默认关闭），IP 限流仍生效。
+- 恢复 0.1.7 的 Form MD5 凭据编码与 SameSite=None 默认值；MGT `PUT /user/update` 重新应用提交的 `status` 并在停用时撤销会话；自动解锁保留手工锁定保护，同时兼容升级前按 `update_time` 判断的旧自动锁定记录。
+- 修复 OTP 校验并发重放、会话终止漏掉认证服务 JSON 会话、并发会话上限可经 OIDC 授权绕过、自动解锁会解除手工锁定，以及 OTP 依赖错误被误报为验证码错误的问题。
+- 修复 OIDC 应用允许列表无法清空、邮件/对象存储与钉钉/飞书身份源密文未按 `security.aes_secret` 解密（身份源保存时重新加密，API 保持明文）、身份源 `portal`→`uc` 审计记录和 UC 旧 Cookie 槽位无法读取、已保存的 CSP 设置未生效，以及密码复杂度规则实际放宽的问题。
+- 修复对象存储上传/下载 provider 均未实现，以及 OpenAPI 客户端上传文件把 File 放进 query 参数导致上传失败的问题。
+- 修复 CAS 一次性票据可并发重放并为 Redis 6.0/6.1 提供原子 Lua 回退、UC 本地会话不复核账号状态、身份源 webhook 时间窗过短/缺少重放保护及旧版飞书回调元数据缺失，以及 UC 的 OTP 发送恒失败导致联系方式变更不可用的问题；钉钉事件回调按 AppKey 解密，不再强制要求 CorpId，同时兼容以 CorpId 作为解密归属键。
+- 修复审计 IP 可通过 X-Forwarded-For 伪造、只填一端的时间过滤被忽略、审计写入失败被静默丢弃、Elasticsearch/短信客户端缺少超时与 Elasticsearch 凭据未使用的问题；Elasticsearch 超时恢复为 Java 的 10s/30s，反序时间范围恢复返回空结果，GeoIP 设置键统一为 `geoip.config`。
+- 修复 RabbitMQ 会话撤销与配置刷新队列在离线时丢失、失败消息被确认丢弃的问题；修复同步锁失去续租后仍继续写入、身份源停用后定时任务残留的问题。
+- 修复 OpenAPI 用户创建/删除与用户更新/详情非事务（更新与详情现为同一事务）、app account 创建错误拒绝未配置组织范围的 0.1.7 客户端、access_token 端点响应兼容旧版 200 envelope 且带可配置限流/退避，以及 MGT OIDC JWKS 未知 kid 不主动刷新的问题。
+- 修复 MGT 用户详情内联修改状态绕过停用会话撤销、组织访问策略级联提交扩大授权、认证策略只能管理第一条、筛选参数失效、登录邮箱校验前后端不一致以及用户选择器失败后状态不清除等前端问题。
+- 修复 MGT 初始化并发竞争、Dockerfile 与 CI Node 版本不一致、通用 compose 提供已知默认密钥、TLS 模式 8080 仍返回静态页面、迁移锁与 bootstrap 并发，以及 bootstrap 下载依赖未校验等部署问题；MGT/UC 渲染页面与 nginx 静态页补齐 CSP。
+- 统一后端日志与错误文案到双语 i18n 资源，并将协议代码中直接使用的密码学库调用收敛至共享 facade。
+- 修复第三方登录读取身份提供方 JSON 配置时按 TEXT 解码，导致点击飞书/钉钉登录后跳回登录页的问题。
+- 修复用户软删除仍占用手机号、邮箱与用户名唯一索引，导致身份源同步删除上游已不存在的用户时触发 `uk_user_phone` 冲突并回滚的问题；用户唯一索引现在只约束未删除记录，新增升级前迁移会按确定规则软删除重复的未删除用户、清空冲突的联系方式并回填 `is_deleted`，保证 1.5.1 部分唯一索引可安全建立。
+
+### 其他变更
+
+- 新增 scripts/tests 部署与版本一致性回归测试，并纳入 bash scripts/verify-all.sh。
+- 更新 route-coverage.py 从 VERSIONS 读取契约版本，version:check 同步校验 Node 版本、Dockerfile 与路由覆盖脚本。
+- 通用 compose 部署需从 deploy/.env.example 复制 .env 并设置必填密钥；相关 README 与 AGENTS.md 已同步。
+- 新增 `BRAINID_AUTH_PASSWORD_GRANT_LOCKOUT`（默认 `false`）、`BRAINID_OPENAPI_ACCESSTOKENRATELIMIT`（默认 `60`）与 `BRAINID_OPENAPI_ACCESSTOKENFAILURETHRESHOLD`（默认 `5`）配置项及 README 说明。
+
 ## [0.1.8-ga] - 2026-12-23
 
 ### 新增功能

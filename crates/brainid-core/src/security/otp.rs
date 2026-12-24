@@ -17,7 +17,21 @@ use crate::setting::security_setting_constants::VERIFY_CODE_VALID_TIME;
 pub const OTP_CODE_VALUE_PREFIX: &str = "code";
 pub const OTP_CODE_INTERVAL_PREFIX: &str = "interval";
 pub const OTP_CODE_CHECK_COUNT_PREFIX: &str = "check";
+pub const OTP_CODE_CONSUMED_SUFFIX: &str = "consumed";
 const FREQUENCY_THRESHOLD: i64 = 3;
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum OtpCheckOutcome {
+    Accepted,
+    NoCode,
+    NoCheckKey,
+    TooManyAttempts,
+    Mismatch,
+}
+
+pub fn consumed_key(code_key: &str) -> String {
+    format!("{code_key}:{OTP_CODE_CONSUMED_SUFFIX}")
+}
 
 pub trait OtpStore: Send + Sync {
     fn set_if_absent(&self, key: &str, value: &str, ttl: Duration) -> Result<bool, CoreError>;
@@ -30,6 +44,37 @@ pub trait OtpStore: Send + Sync {
     fn increment(&self, key: &str) -> Result<Option<i64>, CoreError>;
     fn remove_range_by_score(&self, key: &str, min: f64, max: f64) -> Result<u64, CoreError>;
     fn zset_score(&self, key: &str, member: &str) -> Result<Option<f64>, CoreError>;
+
+    fn check_and_consume(
+        &self,
+        code_key: &str,
+        check_key: &str,
+        verify_code: &str,
+        now: f64,
+        frequency_threshold: i64,
+    ) -> Result<OtpCheckOutcome, CoreError> {
+        if !self.has_key(code_key)? {
+            return Ok(OtpCheckOutcome::NoCode);
+        }
+        if !self.has_key(check_key)? {
+            return Ok(OtpCheckOutcome::NoCheckKey);
+        }
+        let frequency = self.increment(check_key)?;
+        if frequency.is_some_and(|value| value > frequency_threshold) {
+            self.delete_many(&[code_key.to_string(), check_key.to_string()])?;
+            return Ok(OtpCheckOutcome::TooManyAttempts);
+        }
+        self.remove_range_by_score(code_key, f64::NEG_INFINITY, now)?;
+        let Some(expires_at) = self.zset_score(code_key, verify_code)? else {
+            return Ok(OtpCheckOutcome::Mismatch);
+        };
+        let remaining = (expires_at - now).max(1.0).ceil() as u64;
+        if !self.set_if_absent(&consumed_key(code_key), "1", Duration::from_secs(remaining))? {
+            return Ok(OtpCheckOutcome::Mismatch);
+        }
+        self.delete_many(&[code_key.to_string(), check_key.to_string()])?;
+        Ok(OtpCheckOutcome::Accepted)
+    }
 }
 
 pub struct OtpContextHelp {
@@ -72,11 +117,6 @@ impl OtpContextHelp {
             r#type,
             recipient
         )
-    }
-
-    fn delete_verify_code(&self, code_key: &str, check_key: &str) -> Result<(), CoreError> {
-        self.redis
-            .delete_many(&[code_key.to_string(), check_key.to_string()])
     }
 
     pub fn send_otp(
@@ -128,6 +168,7 @@ impl OtpContextHelp {
         check_key: &str,
     ) -> Result<(), CoreError> {
         self.redis.delete(code_key)?;
+        self.redis.delete(&consumed_key(code_key))?;
         let valid_minutes = context::code_valid_time(self.setting_repository.as_ref())?;
         let delta =
             TimeDelta::try_minutes(valid_minutes).ok_or_else(|| CoreError::InvalidSetting {
@@ -185,70 +226,45 @@ impl OtpContextHelp {
     ) -> Result<bool, BrainIdException> {
         let code_key = self.redis_key(OTP_CODE_VALUE_PREFIX, recipient, r#type, channel);
         let check_key = self.redis_key(OTP_CODE_CHECK_COUNT_PREFIX, recipient, r#type, channel);
-        if !self
+        let now = Utc::now().timestamp() as f64;
+        let outcome = self
             .redis
-            .has_key(&code_key)
-            .map_err(CoreError::into_brain_id_exception)?
-        {
-            tracing::info!(
-                "{}",
-                Messages::get(
-                    "log.core.otp.code_not_found",
-                    &[r#type.to_string(), recipient.to_string()]
-                )
-            );
-            return Ok(false);
-        }
-        if !self
-            .redis
-            .has_key(&check_key)
-            .map_err(CoreError::into_brain_id_exception)?
-        {
-            return Ok(false);
-        }
-        let frequency = self
-            .redis
-            .increment(&check_key)
+            .check_and_consume(&code_key, &check_key, verify_code, now, FREQUENCY_THRESHOLD)
             .map_err(CoreError::into_brain_id_exception)?;
-        if frequency.is_some_and(|value| value > FREQUENCY_THRESHOLD) {
-            self.delete_verify_code(&code_key, &check_key)
-                .map_err(CoreError::into_brain_id_exception)?;
-            tracing::info!(
-                "{}",
-                Messages::get(
-                    "log.core.otp.verify_limit_reached",
-                    &[r#type.to_string(), recipient.to_string()]
-                )
-            );
-            return Ok(false);
+        match outcome {
+            OtpCheckOutcome::Accepted => Ok(true),
+            OtpCheckOutcome::NoCode => {
+                tracing::info!(
+                    "{}",
+                    Messages::get(
+                        "log.core.otp.code_not_found",
+                        &[r#type.to_string(), recipient.to_string()]
+                    )
+                );
+                Ok(false)
+            }
+            OtpCheckOutcome::NoCheckKey => Ok(false),
+            OtpCheckOutcome::TooManyAttempts => {
+                tracing::info!(
+                    "{}",
+                    Messages::get(
+                        "log.core.otp.verify_limit_reached",
+                        &[r#type.to_string(), recipient.to_string()]
+                    )
+                );
+                Ok(false)
+            }
+            OtpCheckOutcome::Mismatch => {
+                tracing::info!(
+                    "{}",
+                    Messages::get(
+                        "log.core.otp.mismatch_or_expired",
+                        &[r#type.to_string(), recipient.to_string()]
+                    )
+                );
+                Ok(false)
+            }
         }
-        let current_time = Utc::now().timestamp() as f64;
-        let removed = self
-            .redis
-            .remove_range_by_score(&code_key, f64::NEG_INFINITY, current_time)
-            .map_err(CoreError::into_brain_id_exception)?;
-        tracing::debug!(
-            "{}",
-            Messages::get("log.core.otp.expired_removed", &[removed.to_string()])
-        );
-        if self
-            .redis
-            .zset_score(&code_key, verify_code)
-            .map_err(CoreError::into_brain_id_exception)?
-            .is_none()
-        {
-            tracing::info!(
-                "{}",
-                Messages::get(
-                    "log.core.otp.mismatch_or_expired",
-                    &[r#type.to_string(), recipient.to_string()]
-                )
-            );
-            return Ok(false);
-        }
-        self.delete_verify_code(&code_key, &check_key)
-            .map_err(CoreError::into_brain_id_exception)?;
-        Ok(true)
     }
 }
 
@@ -512,6 +528,7 @@ mod tests {
     #[test]
     fn accepts_unexpired_verification_code() {
         let store = Arc::new(RecordingStore::new());
+        store.set_if_absent_result(true);
         store.push_has_key(true);
         store.push_has_key(true);
         store.push_increment(Some(1));
@@ -702,6 +719,128 @@ mod tests {
             "1".to_string(),
             Duration::from_secs(60)
         )));
+    }
+
+    struct RaceStore {
+        code_key: String,
+        check_key: String,
+        code_present: Mutex<bool>,
+        check_present: Mutex<bool>,
+        attempts: Mutex<i64>,
+        consumed: Mutex<bool>,
+        barrier: std::sync::Barrier,
+    }
+
+    impl OtpStore for RaceStore {
+        fn set_if_absent(
+            &self,
+            _key: &str,
+            _value: &str,
+            _ttl: Duration,
+        ) -> Result<bool, CoreError> {
+            let mut consumed = self.consumed.lock().unwrap();
+            if *consumed {
+                return Ok(false);
+            }
+            *consumed = true;
+            Ok(true)
+        }
+
+        fn delete(&self, _key: &str) -> Result<(), CoreError> {
+            Ok(())
+        }
+
+        fn delete_many(&self, keys: &[String]) -> Result<(), CoreError> {
+            for key in keys {
+                if *key == self.code_key {
+                    *self.code_present.lock().unwrap() = false;
+                }
+                if *key == self.check_key {
+                    *self.check_present.lock().unwrap() = false;
+                }
+            }
+            Ok(())
+        }
+
+        fn zset_add(&self, _key: &str, _member: &str, _score: f64) -> Result<bool, CoreError> {
+            Ok(true)
+        }
+
+        fn expire(&self, _key: &str, _ttl: Duration) -> Result<bool, CoreError> {
+            Ok(true)
+        }
+
+        fn set(&self, _key: &str, _value: &str, _ttl: Duration) -> Result<(), CoreError> {
+            Ok(())
+        }
+
+        fn has_key(&self, key: &str) -> Result<bool, CoreError> {
+            if key == self.code_key {
+                return Ok(*self.code_present.lock().unwrap());
+            }
+            Ok(*self.check_present.lock().unwrap())
+        }
+
+        fn increment(&self, _key: &str) -> Result<Option<i64>, CoreError> {
+            let mut attempts = self.attempts.lock().unwrap();
+            *attempts += 1;
+            Ok(Some(*attempts))
+        }
+
+        fn remove_range_by_score(
+            &self,
+            _key: &str,
+            _min: f64,
+            _max: f64,
+        ) -> Result<u64, CoreError> {
+            Ok(0)
+        }
+
+        fn zset_score(&self, _key: &str, _member: &str) -> Result<Option<f64>, CoreError> {
+            self.barrier.wait();
+            Ok(Some(200.0))
+        }
+    }
+
+    #[test]
+    fn concurrent_checks_consume_the_verification_code_only_once() {
+        let store = Arc::new(RaceStore {
+            code_key: "code".to_string(),
+            check_key: "check".to_string(),
+            code_present: Mutex::new(true),
+            check_present: Mutex::new(true),
+            attempts: Mutex::new(0),
+            consumed: Mutex::new(false),
+            barrier: std::sync::Barrier::new(2),
+        });
+        let handles: Vec<_> = (0..2)
+            .map(|_| {
+                let store = store.clone();
+                std::thread::spawn(move || {
+                    store
+                        .check_and_consume("code", "check", "123456", 100.0, 3)
+                        .unwrap()
+                })
+            })
+            .collect();
+        let outcomes: Vec<OtpCheckOutcome> = handles
+            .into_iter()
+            .map(|handle| handle.join().unwrap())
+            .collect();
+        assert_eq!(
+            outcomes
+                .iter()
+                .filter(|outcome| **outcome == OtpCheckOutcome::Accepted)
+                .count(),
+            1
+        );
+        assert_eq!(
+            outcomes
+                .iter()
+                .filter(|outcome| **outcome == OtpCheckOutcome::Mismatch)
+                .count(),
+            1
+        );
     }
 
     #[test]

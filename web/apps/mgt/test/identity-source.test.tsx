@@ -136,4 +136,38 @@ describe('IdentitySourceDetailPage', () => {
       expect(mocks.getIdentitySourceConfig).toHaveBeenCalledWith('idp-src-1');
     });
   });
+
+  it('renders localized Feishu configuration labels', async () => {
+    mocks.getIdentitySource.mockResolvedValue({
+      id: 'idp-src-1',
+      name: '飞书身份源',
+      provider: 'feishu',
+      enabled: true,
+      code: 'feishu_corp',
+      remark: '总部飞书',
+      createTime: '2026-11-15 10:00:00'
+    });
+    mocks.getIdentitySourceConfig.mockResolvedValue({
+      id: 'idp-src-1',
+      configured: true,
+      basicConfig: {
+        appId: 'cli_example',
+        appSecret: 'secret',
+        encryptKey: 'encrypt-key',
+        verificationToken: 'verification-token',
+        callbackUrl: 'https://example.com/callback'
+      },
+      strategyConfig: { organization: {}, user: { enabled: true } },
+      jobConfig: { dayOfWeek: ['always'], mode: 'period', value: '2' }
+    });
+    window.history.replaceState(
+      {},
+      '',
+      '/account/identity-source/detail?id=idp-src-1&type=config&provider=feishu'
+    );
+    renderWithProviders(<IdentitySourceDetail />);
+
+    expect(await screen.findByText('加密密钥')).toBeDefined();
+    expect(screen.getByText('验证令牌')).toBeDefined();
+  });
 });

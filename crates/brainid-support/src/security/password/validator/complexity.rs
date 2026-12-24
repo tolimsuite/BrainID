@@ -75,12 +75,13 @@ fn satisfies(password: &str, rule: PasswordComplexityRule) -> bool {
             count(password, DIGIT) >= 1 && count(password, UPPERCASE) >= 1
         }
         PasswordComplexityRule::MustContainNumbersUppercaseLettersLowercaseLettersAndSpecialCharacters => {
-            alphabetic_count(password) >= 1
-                && count(password, DIGIT) >= 1
+            count(password, DIGIT) >= 1
+                && count(password, UPPERCASE) >= 1
+                && count(password, LOWERCASE) >= 1
                 && count(password, special_characters()) >= 1
         }
         PasswordComplexityRule::ContainAtLeastTwoOfNumbersLettersAndSpecialCharacters => {
-            classes_present(password) >= 2
+            letter_classes_present(password) >= 2
         }
         PasswordComplexityRule::ContainAtLeastThreeOfNumbersUppercaseLettersLowercaseLettersAndSpecialCharacters => {
             classes_present(password) >= 3
@@ -94,6 +95,17 @@ fn classes_present(password: &str) -> usize {
         count(password, special_characters()) > 0,
         count(password, LOWERCASE) > 0,
         count(password, UPPERCASE) > 0,
+    ]
+    .into_iter()
+    .filter(|present| *present)
+    .count()
+}
+
+fn letter_classes_present(password: &str) -> usize {
+    [
+        count(password, DIGIT) > 0,
+        alphabetic_count(password) > 0,
+        count(password, special_characters()) > 0,
     ]
     .into_iter()
     .filter(|present| *present)
@@ -137,8 +149,9 @@ mod tests {
         let validator = PasswordComplexityRuleValidator::new(
             PasswordComplexityRule::MustContainNumbersUppercaseLettersLowercaseLettersAndSpecialCharacters,
         );
-        assert!(validator.validate("abc1!").is_ok());
-        assert!(validator.validate("ABC1!").is_ok());
+        assert!(validator.validate("Abc1!").is_ok());
+        assert!(validator.validate("abc1!").is_err());
+        assert!(validator.validate("ABC1!").is_err());
         assert!(validator.validate("abc1").is_err());
         assert!(validator.validate("abc!").is_err());
     }
@@ -150,12 +163,17 @@ mod tests {
         );
         assert!(two.validate("abc123").is_ok());
         assert!(two.validate("abc!").is_ok());
+        assert!(two.validate("123!").is_ok());
+        assert!(two.validate("aA").is_err());
+        assert!(two.validate("ABC").is_err());
         assert!(two.validate("abcdef").is_err());
         let three = PasswordComplexityRuleValidator::new(
             PasswordComplexityRule::ContainAtLeastThreeOfNumbersUppercaseLettersLowercaseLettersAndSpecialCharacters,
         );
         assert!(three.validate("Abc1!").is_ok());
         assert!(three.validate("abc1!").is_ok());
+        assert!(three.validate("ABC1").is_err());
+        assert!(three.validate("aA").is_err());
         assert!(three.validate("abc1").is_err());
     }
 

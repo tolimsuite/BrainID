@@ -78,6 +78,8 @@ jobs:
         run: cargo fmt --all --check
       - name: Lint with Clippy
         run: cargo clippy --workspace --all-targets --locked -- -D warnings
+      - name: Run deploy and config regression tests
+        run: PYTHONDONTWRITEBYTECODE=1 python3 -m unittest discover -s scripts/tests -p 'test_*.py'
       - name: Run Rust tests
         run: cargo test --workspace --locked
       - name: Verify the checked-in API client matches the OpenAPI contract

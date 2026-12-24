@@ -2,6 +2,7 @@ use std::net::SocketAddr;
 use std::sync::Arc;
 
 use axum::Router;
+use axum::extract::{Request, State};
 use axum::middleware;
 use axum::routing::{get, post};
 use brainid_core::config::{self, DataSourceConfig};
@@ -38,6 +39,39 @@ async fn readiness() -> axum::response::Response {
     actuator_json(serde_json::json!({ "status": "UP" }))
 }
 
+async fn content_security_policy_middleware(
+    State(state): State<AppState>,
+    mut request: Request,
+    next: middleware::Next,
+) -> axum::response::Response {
+    let accept = request
+        .headers()
+        .get(axum::http::header::ACCEPT)
+        .and_then(|value| value.to_str().ok());
+    if brainid_core::security::filter::should_apply_content_security_policy(
+        request.uri().path(),
+        accept,
+    ) {
+        match brainid_mgt::services::setting::load_content_security_policy(&state.pool).await {
+            Ok(policy) => {
+                request
+                    .extensions_mut()
+                    .insert(web::ContentSecurityPolicy(policy));
+            }
+            Err(error) => {
+                tracing::warn!(
+                    "{}",
+                    brainid_support::i18n::Messages::get(
+                        "log.auth.content_security_policy.resolve_failed",
+                        &[error.description().to_string()]
+                    )
+                );
+            }
+        }
+    }
+    next.run(request).await
+}
+
 async fn build_state() -> AppState {
     let ds = DataSourceConfig::from_env();
     let pool = PgPoolOptions::new().max_connections(5).connect_lazy_with(
@@ -50,7 +84,7 @@ async fn build_state() -> AppState {
             .options([("timezone", "Asia/Shanghai")]),
     );
     if let Err(error) = brainid_core::migrations::migrate(&pool).await {
-        tracing::error!(error = %error, "database migration failed");
+        tracing::error!(error = %error, "{}", brainid_support::i18n::Messages::get0("log.mgt.database.migration_failed"));
         std::process::exit(1);
     }
     let client = redis::Client::open(config::redis_url()).expect("valid redis url");
@@ -104,7 +138,7 @@ async fn main() {
     }
     let state = build_state().await;
     if let Err(error) = brainid_mgt::initializer::initialize(&state.pool).await {
-        tracing::error!(error = %error, "brainid-mgt initialization failed");
+        tracing::error!(error = %error, "{}", brainid_support::i18n::Messages::get0("log.mgt.initialization_failed"));
         std::process::exit(1);
     }
     if let Some(factory) = state.rabbitmq.as_ref() {
@@ -161,6 +195,7 @@ async fn main() {
             brainid_mgt::lock_middleware::lock_middleware,
         ))
         .layer(middleware::from_fn_with_state(state.clone(), require_admin));
+    let audit = state.audit.clone();
     let app = Router::new()
         .route("/actuator/health", get(health))
         .route("/actuator/health/readiness", get(readiness))
@@ -194,17 +229,49 @@ async fn main() {
         .fallback(api_fallback)
         .layer(middleware::from_fn(csrf_middleware))
         .layer(middleware::from_fn(web::context_middleware))
+        .layer(middleware::from_fn_with_state(
+            state.clone(),
+            content_security_policy_middleware,
+        ))
         .with_state(state);
     let port = config::listen_port(1898);
     let address = SocketAddr::from(([0, 0, 0, 0], port));
     let listener = tokio::net::TcpListener::bind(address)
         .await
         .expect("bind listener");
-    tracing::info!(port, "brainid-mgt listening");
+    tracing::info!(
+        port,
+        "{}",
+        brainid_support::i18n::Messages::get0("log.mgt.startup.listening")
+    );
     axum::serve(
         listener,
         app.into_make_service_with_connect_info::<SocketAddr>(),
     )
+    .with_graceful_shutdown(shutdown_signal())
     .await
     .expect("serve brainid-mgt");
+    audit.drain().await;
+}
+
+async fn shutdown_signal() {
+    let ctrl_c = async {
+        let _ = tokio::signal::ctrl_c().await;
+    };
+    #[cfg(unix)]
+    let terminate = async {
+        if let Ok(mut signal) =
+            tokio::signal::unix::signal(tokio::signal::unix::SignalKind::terminate())
+        {
+            signal.recv().await;
+        } else {
+            std::future::pending::<()>().await;
+        }
+    };
+    #[cfg(not(unix))]
+    let terminate = std::future::pending::<()>();
+    tokio::select! {
+        _ = ctrl_c => {}
+        _ = terminate => {}
+    }
 }

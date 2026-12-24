@@ -623,6 +623,33 @@ impl RedisSessionStore {
             .map_err(storage_error)?;
         Ok(())
     }
+
+    pub async fn touch_last_access(&self, session_id: &str) -> Result<(), BrainIdException> {
+        let mut redis = self.redis.clone();
+        let ttl: i64 = redis::cmd("TTL")
+            .arg(Self::session_key(session_id))
+            .query_async(&mut redis)
+            .await
+            .map_err(storage_error)?;
+        if ttl == -2 {
+            return Ok(());
+        }
+        let mut command = redis::cmd("SET");
+        command
+            .arg(format!(
+                "{}{session_id}",
+                crate::session_limit::LAST_ACCESS_KEY_PREFIX
+            ))
+            .arg(Utc::now().to_rfc3339());
+        if ttl > 0 {
+            command.arg("EX").arg(ttl);
+        }
+        let _: () = command
+            .query_async(&mut redis)
+            .await
+            .map_err(storage_error)?;
+        Ok(())
+    }
 }
 
 #[async_trait]
@@ -1483,6 +1510,49 @@ impl brainid_core::security::otp::OtpStore for BlockingRedisOtpStore {
             .map_err(|error| CoreError::Message(error.to_string()))?;
         Ok(score.and_then(|value| value.parse::<f64>().ok()))
     }
+
+    fn check_and_consume(
+        &self,
+        code_key: &str,
+        check_key: &str,
+        verify_code: &str,
+        now: f64,
+        frequency_threshold: i64,
+    ) -> Result<brainid_core::security::otp::OtpCheckOutcome, CoreError> {
+        let mut connection = self.connection()?;
+        let script = redis::Script::new(
+            "if redis.call('EXISTS', KEYS[1]) == 0 then return 'no_code' end \
+             if redis.call('EXISTS', KEYS[2]) == 0 then return 'no_check' end \
+             local attempts = redis.call('INCR', KEYS[2]) \
+             if attempts > tonumber(ARGV[3]) then redis.call('DEL', KEYS[1], KEYS[2]); return 'too_many' end \
+             local now = tonumber(ARGV[2]) \
+             redis.call('ZREMRANGEBYSCORE', KEYS[1], '-inf', now) \
+             local score = redis.call('ZSCORE', KEYS[1], ARGV[1]) \
+             if not score then return 'mismatch' end \
+             local remaining = tonumber(score) - now \
+             if remaining < 1 then remaining = 1 end \
+             local consumed = redis.call('SET', KEYS[3], '1', 'NX', 'EX', math.ceil(remaining)) \
+             if not consumed then return 'mismatch' end \
+             redis.call('DEL', KEYS[1], KEYS[2]) \
+             return 'accepted'",
+        );
+        let outcome: String = script
+            .key(code_key)
+            .key(check_key)
+            .key(brainid_core::security::otp::consumed_key(code_key))
+            .arg(verify_code)
+            .arg(now)
+            .arg(frequency_threshold)
+            .invoke(&mut connection)
+            .map_err(|error| CoreError::Message(error.to_string()))?;
+        Ok(match outcome.as_str() {
+            "accepted" => brainid_core::security::otp::OtpCheckOutcome::Accepted,
+            "no_code" => brainid_core::security::otp::OtpCheckOutcome::NoCode,
+            "no_check" => brainid_core::security::otp::OtpCheckOutcome::NoCheckKey,
+            "too_many" => brainid_core::security::otp::OtpCheckOutcome::TooManyAttempts,
+            _ => brainid_core::security::otp::OtpCheckOutcome::Mismatch,
+        })
+    }
 }
 
 pub(crate) struct UnavailableMailPublisher;
@@ -1675,6 +1745,37 @@ impl RedisOidcSessions {
     }
 }
 
+fn session_authentication_from_attributes(
+    expired: Option<&Value>,
+    value: Option<Value>,
+) -> Option<SessionAuthentication> {
+    if expired.is_some_and(crate::session_limit::is_expired_marker) {
+        return None;
+    }
+    let value = value?;
+    if value.get("authenticated").and_then(Value::as_bool) != Some(true) {
+        return None;
+    }
+    let user_id = value.get("userId").and_then(Value::as_str)?;
+    let username = value.get("username").and_then(Value::as_str)?;
+    let authenticated_at = ["authenticationTime", "lastAccessTime"]
+        .iter()
+        .find_map(|key| value.get(*key).and_then(Value::as_str))
+        .and_then(|text| DateTime::parse_from_rfc3339(text).ok())
+        .map(|parsed| parsed.with_timezone(&Utc));
+    Some(SessionAuthentication {
+        user_id: user_id.to_string(),
+        username: username.to_string(),
+        need_change_password: value
+            .get("needChangePassword")
+            .and_then(Value::as_bool)
+            .unwrap_or(false),
+        authenticated_at,
+        applications: parse_session_applications(value.get("applications")),
+        authorities: parse_session_authorities(value.get("authorities")),
+    })
+}
+
 #[async_trait]
 impl OidcSessions for RedisOidcSessions {
     async fn authentication(
@@ -1682,36 +1783,24 @@ impl OidcSessions for RedisOidcSessions {
         session_id: &str,
     ) -> Result<Option<SessionAuthentication>, BrainIdException> {
         let store = RedisSessionStore::new(self.redis.clone());
-        let Some(value) =
-            SessionAttributes::get(&store, session_id, SESSION_AUTHENTICATION_ATTRIBUTE).await?
-        else {
-            return Ok(None);
-        };
-        if value.get("authenticated").and_then(Value::as_bool) != Some(true) {
-            return Ok(None);
-        }
-        let Some(user_id) = value.get("userId").and_then(Value::as_str) else {
-            return Ok(None);
-        };
-        let Some(username) = value.get("username").and_then(Value::as_str) else {
-            return Ok(None);
-        };
-        let authenticated_at = ["authenticationTime", "lastAccessTime"]
-            .iter()
-            .find_map(|key| value.get(*key).and_then(Value::as_str))
-            .and_then(|text| DateTime::parse_from_rfc3339(text).ok())
-            .map(|parsed| parsed.with_timezone(&Utc));
-        Ok(Some(SessionAuthentication {
-            user_id: user_id.to_string(),
-            username: username.to_string(),
-            need_change_password: value
-                .get("needChangePassword")
-                .and_then(Value::as_bool)
-                .unwrap_or(false),
-            authenticated_at,
-            applications: parse_session_applications(value.get("applications")),
-            authorities: parse_session_authorities(value.get("authorities")),
-        }))
+        let expired = SessionAttributes::get(
+            &store,
+            session_id,
+            crate::session_limit::EXPIRED_SESSION_ATTRIBUTE,
+        )
+        .await?;
+        let value =
+            SessionAttributes::get(&store, session_id, SESSION_AUTHENTICATION_ATTRIBUTE).await?;
+        Ok(session_authentication_from_attributes(
+            expired.as_ref(),
+            value,
+        ))
+    }
+
+    async fn touch_last_access(&self, session_id: &str) -> Result<(), BrainIdException> {
+        RedisSessionStore::new(self.redis.clone())
+            .touch_last_access(session_id)
+            .await
     }
 
     async fn save_saved_request(
@@ -1820,13 +1909,13 @@ impl crate::login_failure::LoginFailureUserStore for PgUserRepository {
     async fn lock_user(
         &self,
         user_id: &str,
-        locked_at: NaiveDateTime,
+        locked_until: NaiveDateTime,
     ) -> Result<(), BrainIdException> {
         sqlx::query(
             "UPDATE brainid_user SET status_ = 'locked', lock_expired_time = $2, update_time = CURRENT_TIMESTAMP WHERE id_ = $1",
         )
         .bind(user_id)
-        .bind(locked_at)
+        .bind(locked_until)
         .execute(&self.pool)
         .await
         .map_err(storage_error)?;
@@ -1859,7 +1948,10 @@ fn row_to_provider(row: &PgRow) -> Result<IdentityProviderEntity, BrainIdExcepti
         code: text("code_")?,
         r#type: text("type_")?,
         category: text("category_")?,
-        config: text("config_")?,
+        config: row
+            .try_get::<Option<Value>, _>("config_")
+            .map_err(storage_error)?
+            .map(|value| value.to_string()),
         enabled: row
             .try_get::<Option<bool>, _>("is_enabled")
             .map_err(storage_error)?,
@@ -2165,26 +2257,37 @@ impl crate::session_limit::ConcurrentSessionStore for RedisConcurrentSessions {
             .key_type(&key)
             .await
             .map_err(|error| error.into_brain_id_exception())?;
-        match kind.as_deref() {
+        let mut info = match kind.as_deref() {
             Some("hash") => {
                 let entries = store
                     .hash_get_all(&key)
                     .await
                     .map_err(|error| error.into_brain_id_exception())?;
-                Ok(crate::session_limit::parse_hash_session(
-                    session_id, &entries,
-                ))
+                crate::session_limit::parse_hash_session(session_id, &entries)
             }
             Some("string") => {
                 let raw = store
                     .string_get(&key)
                     .await
                     .map_err(|error| error.into_brain_id_exception())?;
-                Ok(raw
-                    .and_then(|raw| crate::session_limit::parse_document_session(session_id, &raw)))
+                raw.and_then(|raw| crate::session_limit::parse_document_session(session_id, &raw))
             }
-            _ => Ok(None),
+            _ => None,
+        };
+        if let Some(info) = info.as_mut() {
+            let last_access_key = format!(
+                "{}{session_id}",
+                crate::session_limit::LAST_ACCESS_KEY_PREFIX
+            );
+            let raw = store
+                .string_get(&last_access_key)
+                .await
+                .map_err(|error| error.into_brain_id_exception())?;
+            if let Some(parsed) = raw.and_then(|value| DateTime::parse_from_rfc3339(&value).ok()) {
+                info.last_accessed = Some(parsed.with_timezone(&Utc));
+            }
         }
+        Ok(info)
     }
 
     async fn mark_expired(&self, session_id: &str) -> Result<(), BrainIdException> {
@@ -2268,5 +2371,22 @@ mod tests {
                 "missing {column} in USER_COLUMNS"
             );
         }
+    }
+
+    #[test]
+    fn expired_session_marker_blocks_oidc_session_authentication() {
+        let value = json!({
+            "authenticated": true,
+            "userId": "user-1",
+            "username": "alice"
+        });
+        assert!(
+            session_authentication_from_attributes(Some(&json!(true)), Some(value.clone()))
+                .is_none()
+        );
+        let parsed =
+            session_authentication_from_attributes(Some(&json!(false)), Some(value)).unwrap();
+        assert_eq!(parsed.user_id, "user-1");
+        assert_eq!(parsed.username, "alice");
     }
 }

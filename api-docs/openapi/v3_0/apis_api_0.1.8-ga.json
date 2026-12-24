@@ -6598,18 +6598,24 @@
     "/apis/brainid.tolim.cn/v1/storage/upload" : {
       "post" : {
         "operationId" : "communalStorageFileUploadFile",
-        "parameters" : [
-          {
-            "description" : "File",
-            "in" : "query",
-            "name" : "file",
-            "required" : true,
-            "schema" : {
-              "type" : "string",
-              "format" : "binary"
+        "requestBody" : {
+          "content" : {
+            "multipart/form-data" : {
+              "schema" : {
+                "properties" : {
+                  "file" : {
+                    "description" : "File",
+                    "format" : "binary",
+                    "type" : "string"
+                  }
+                },
+                "required" : [ "file" ],
+                "type" : "object"
+              }
             }
-          }
-        ],
+          },
+          "required" : true
+        },
         "responses" : {
           "200" : {
             "content" : {
@@ -11933,6 +11939,9 @@
           "sorter" : {
             "type" : "string",
             "pattern" : "^[A-Za-z0-9_.-]{1,64}$"
+          },
+          "value" : {
+            "type" : "string"
           }
         }
       },

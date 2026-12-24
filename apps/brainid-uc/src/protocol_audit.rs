@@ -156,7 +156,8 @@ mod tests {
             "x-forwarded-for",
             header::HeaderValue::from_static("203.0.113.10"),
         );
-        let (authentication, context) = build_protocol_audit_context(&headers, &actor, None);
+        let (authentication, context) =
+            build_protocol_audit_context(&headers, &actor, Some("127.0.0.1"));
         assert_eq!(
             authentication.principal,
             AuthenticationPrincipal::UserDetails {
@@ -176,6 +177,29 @@ mod tests {
         assert!(context.authentication.is_some());
         assert!(context.user_agent.is_some());
         assert!(context.geo_location.is_some());
+    }
+
+    #[test]
+    fn protocol_audit_context_ignores_forwarded_for_without_a_peer_address() {
+        let session_user = ProtocolSessionUser {
+            user: brainid_protocol_core::ProtocolUser {
+                id: "user-1".to_string(),
+                username: "alice".to_string(),
+                ..brainid_protocol_core::ProtocolUser::default()
+            },
+            user_type: UserType::user(),
+            session_id: "session-1".to_string(),
+            username: "alice".to_string(),
+            authentication_provider: None,
+        };
+        let actor = actor_from_session_user(&session_user);
+        let mut headers = HeaderMap::new();
+        headers.insert(
+            "x-forwarded-for",
+            header::HeaderValue::from_static("203.0.113.10"),
+        );
+        let (_, context) = build_protocol_audit_context(&headers, &actor, None);
+        assert!(context.geo_location.is_none());
     }
 
     #[test]

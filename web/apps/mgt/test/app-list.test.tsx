@@ -152,6 +152,7 @@ describe('AppDetailPage', () => {
     expect(await screen.findByText('协议配置')).toBeDefined();
     expect(await screen.findByText('SSO 绑定类型')).toBeDefined();
     expect(await screen.findByText('id_token 主体类型')).toBeDefined();
+    expect(await screen.findByText('目标链接地址')).toBeDefined();
     await waitFor(() => {
       expect(mocks.getAppConfig).toHaveBeenCalledWith('app-2');
     });

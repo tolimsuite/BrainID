@@ -136,7 +136,7 @@ async fn publish_event(state: &AppState, event: IdentitySourceEvent) -> ApiResul
         .query_async(&mut connection)
         .await
         .map_err(|error| {
-            tracing::error!(%error, "failed to publish identity source event");
+            tracing::error!(%error, "{}", brainid_support::i18n::Messages::get0("log.mgt.identity_source.event_publish_failed"));
             ApiError(BrainIdException::new(Messages::get0(
                 "error.mgt.common.operation_failed",
             )))
@@ -400,13 +400,20 @@ async fn identity_source_save_config(
             "error.communal.identity_source.provider_not_supported",
         )))
     })?;
-    let basic_config = decode_provider_config(
+    let decoded_basic_config = decode_provider_config(
         provider,
         param
             .basic_config
             .as_ref()
             .unwrap_or(&serde_json::Map::new()),
     )?;
+    let aes_secret = crate::handlers::db::aes_secret(&state.pool).await?;
+    let basic_config = crate::services::identity_source_secrets::encrypt_config_json(
+        &decoded_basic_config,
+        Some(provider),
+        aes_secret.as_deref(),
+    )
+    .map_err(ApiError)?;
     let strategy = param.strategy_config.clone().unwrap_or_default();
     if let Err(violations) = strategy.validate() {
         return Err(ApiError(constraint_from_violations(violations)));
@@ -472,19 +479,23 @@ async fn identity_source_get_config(
         serde_json::Value::String(callback_url),
     );
     if let Some(raw) = entity.basic_config.as_deref() {
+        let aes_secret = crate::handlers::db::aes_secret(&state.pool).await?;
+        let decrypted = crate::services::identity_source_secrets::parse_stored_json(
+            raw,
+            entity.provider,
+            aes_secret.as_deref(),
+        )
+        .map_err(ApiError)?;
         match entity.provider {
             Some(IdentitySourceProvider::Dingtalk) => {
-                if let Ok(parsed) = serde_json::from_str::<serde_json::Value>(raw)
-                    && let Ok(parsed) =
-                        serde_json::from_value::<DingTalkConfig>(clean_json(&parsed))
+                if let Ok(parsed) = serde_json::from_value::<DingTalkConfig>(clean_json(&decrypted))
                     && let Ok(serde_json::Value::Object(map)) = serde_json::to_value(&parsed)
                 {
                     basic.extend(map);
                 }
             }
             Some(IdentitySourceProvider::Feishu) => {
-                if let Ok(parsed) = serde_json::from_str::<serde_json::Value>(raw)
-                    && let Ok(parsed) = serde_json::from_value::<FeiShuConfig>(clean_json(&parsed))
+                if let Ok(parsed) = serde_json::from_value::<FeiShuConfig>(clean_json(&decrypted))
                     && let Ok(serde_json::Value::Object(map)) = serde_json::to_value(&parsed)
                 {
                     basic.extend(map);

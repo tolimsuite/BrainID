@@ -146,20 +146,20 @@ impl CasTicketStore for RedisCasTicketStore {
     }
 
     async fn get_and_delete(&self, key: &str) -> Result<Option<String>, CasError> {
+        let key = Self::redis_key(key);
         let mut redis = self.redis.clone();
-        let value: Option<String> = redis::cmd("GET")
-            .arg(Self::redis_key(key))
-            .query_async(&mut redis)
+        match cas_ticket_take_command(&key)
+            .query_async::<Option<String>>(&mut redis)
             .await
-            .map_err(|error| CasError::Store(error.to_string()))?;
-        if value.is_some() {
-            let _: i64 = redis::cmd("DEL")
-                .arg(Self::redis_key(key))
-                .query_async(&mut redis)
+        {
+            Ok(value) => Ok(value),
+            Err(error) if is_unknown_getdel_command(&error) => cas_ticket_take_script()
+                .key(&key)
+                .invoke_async(&mut redis)
                 .await
-                .map_err(|error| CasError::Store(error.to_string()))?;
+                .map_err(|error| CasError::Store(error.to_string())),
+            Err(error) => Err(CasError::Store(error.to_string())),
         }
-        Ok(value)
     }
 
     async fn delete(&self, key: &str) -> Result<(), CasError> {
@@ -171,6 +171,25 @@ impl CasTicketStore for RedisCasTicketStore {
             .map_err(|error| CasError::Store(error.to_string()))?;
         Ok(())
     }
+}
+
+fn cas_ticket_take_command(key: &str) -> redis::Cmd {
+    let mut command = redis::cmd("GETDEL");
+    command.arg(key);
+    command
+}
+
+const CAS_TICKET_TAKE_LUA: &str = "local value = redis.call('GET', KEYS[1]) if value then redis.call('DEL', KEYS[1]) end return value";
+
+fn cas_ticket_take_script() -> redis::Script {
+    redis::Script::new(CAS_TICKET_TAKE_LUA)
+}
+
+fn is_unknown_getdel_command(error: &redis::RedisError) -> bool {
+    error.detail().is_some_and(|detail| {
+        let detail = detail.to_ascii_lowercase();
+        detail.contains("unknown command") && detail.contains("getdel")
+    })
 }
 
 pub struct HttpCasProxyCallback {
@@ -269,9 +288,14 @@ pub(crate) async fn optional_protocol_user(
         return Ok(None);
     };
     let details = UserService::new(Arc::new(PostgresUserStore::new(state.pool.clone())))
-        .get_user_details(&view.id)
+        .get_active_user_details(&view.id)
         .await?;
-    Ok(details.map(|details| ProtocolSessionUser {
+    let Some(details) = details else {
+        let mut redis = state.redis.clone();
+        delete_session(&mut redis, &session_id, &view.username).await?;
+        return Ok(None);
+    };
+    Ok(Some(ProtocolSessionUser {
         user_type: details.user_type.clone(),
         user: details.to_protocol_user(),
         session_id,
@@ -627,5 +651,55 @@ mod tests {
         ));
         let anonymous = cas_logout_response("https://app.example.com".to_string(), false);
         assert!(anonymous.extensions().get::<web::SessionCookie>().is_none());
+    }
+
+    #[test]
+    fn cas_ticket_get_and_delete_issues_a_single_atomic_getdel() {
+        let command =
+            cas_ticket_take_command(&RedisCasTicketStore::redis_key("protocol:cas:ticket:abc"));
+        let args: Vec<String> = command
+            .args_iter()
+            .map(|arg| match arg {
+                redis::Arg::Simple(bytes) => String::from_utf8_lossy(bytes).to_string(),
+                redis::Arg::Cursor => "<cursor>".to_string(),
+                _ => "<other>".to_string(),
+            })
+            .collect();
+        assert_eq!(
+            args,
+            vec![
+                "GETDEL".to_string(),
+                "brainid:protocol:cas:ticket:abc".to_string()
+            ]
+        );
+    }
+
+    #[test]
+    fn cas_ticket_get_and_delete_lua_fallback_gets_and_deletes_atomically() {
+        assert!(CAS_TICKET_TAKE_LUA.contains("redis.call('GET', KEYS[1])"));
+        assert!(CAS_TICKET_TAKE_LUA.contains("if value then redis.call('DEL', KEYS[1]) end"));
+        assert!(CAS_TICKET_TAKE_LUA.ends_with("return value"));
+    }
+
+    #[test]
+    fn only_an_unknown_getdel_command_triggers_the_fallback() {
+        let unknown_command = redis::RedisError::from((
+            redis::ErrorKind::Extension,
+            "ERR",
+            "unknown command 'GETDEL', with args beginning with: 'key'".to_string(),
+        ));
+        assert!(is_unknown_getdel_command(&unknown_command));
+        let wrong_type = redis::RedisError::from((
+            redis::ErrorKind::Extension,
+            "WRONGTYPE",
+            "Operation against a key holding the wrong kind of value".to_string(),
+        ));
+        assert!(!is_unknown_getdel_command(&wrong_type));
+        let unknown_other_command = redis::RedisError::from((
+            redis::ErrorKind::Extension,
+            "ERR",
+            "unknown command 'EVAL', with args beginning with: 'x'".to_string(),
+        ));
+        assert!(!is_unknown_getdel_command(&unknown_other_command));
     }
 }

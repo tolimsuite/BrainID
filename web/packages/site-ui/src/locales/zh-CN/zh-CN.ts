@@ -8,5 +8,7 @@ export default {
   'component.right_content.about.version': '版本：{version}',
   'component.right_content.about.copyright': '版权所有 © {holder} {startYear}-{year}. 保留一切权利。',
   'component.right_content.about.description':
-    'BrainID 企业身份与访问管理平台，提供统一认证、单点登录、身份同步与访问控制能力。'
+    'BrainID 企业身份与访问管理平台，提供统一认证、单点登录、身份同步与访问控制能力。',
+  'component.user_select.load_failed': '用户加载失败',
+  'component.user_select.retry': '重试'
 };

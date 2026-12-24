@@ -23,6 +23,23 @@ export interface UserInfoProps {
   userId: string;
 }
 
+export function toUserUpdateParam(record: UserResult): UserUpdateParam {
+  const expire = record.expireDate as unknown;
+  const expireDate =
+    expire && typeof expire === 'object' && 'format' in expire
+      ? (expire as Dayjs).format('YYYY-MM-DD')
+      : (expire as string | undefined);
+  return {
+    id: record.id as string,
+    fullName: record.fullName as string,
+    nickName: record.nickName,
+    phone: record.phone,
+    email: record.email,
+    remark: record.remark,
+    expireDate
+  };
+}
+
 export const UserInfo = ({ userId }: UserInfoProps): ReactElement => {
   const t = useTranslation();
   const { message, modal } = App.useApp();
@@ -114,22 +131,8 @@ export const UserInfo = ({ userId }: UserInfoProps): ReactElement => {
     _key: React.Key | React.Key[],
     record: UserResult
   ): Promise<boolean> => {
-    const expire = record.expireDate as unknown;
-    const expireDate =
-      expire && typeof expire === 'object' && 'format' in expire
-        ? (expire as Dayjs).format('YYYY-MM-DD')
-        : (expire as string | undefined);
     try {
-      const { success } = await updateUser({
-        id: record.id as string,
-        fullName: record.fullName as string,
-        nickName: record.nickName,
-        phone: record.phone,
-        email: record.email,
-        remark: record.remark,
-        status: record.status as UserUpdateParam['status'],
-        expireDate
-      });
+      const { success } = await updateUser(toUserUpdateParam(record));
       if (success) {
         const result = await getUser(userId);
         if (result) {
@@ -203,6 +206,7 @@ export const UserInfo = ({ userId }: UserInfoProps): ReactElement => {
       key: 'status',
       title: t('pages.account.user_detail.user_info.status'),
       dataIndex: 'status',
+      editable: false,
       valueEnum: {
         enabled: { text: t('app.enable'), status: 'Success' },
         disabled: { text: t('app.disable'), status: 'Error' },
@@ -217,14 +221,6 @@ export const UserInfo = ({ userId }: UserInfoProps): ReactElement => {
           status: 'Warning',
           disabled: true
         }
-      },
-      formItemProps: {
-        rules: [
-          {
-            required: true,
-            message: t('pages.account.user_detail.user_info.status.rule.0.message')
-          }
-        ]
       }
     },
     {

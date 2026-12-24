@@ -390,6 +390,12 @@ impl RefreshTokenAuthenticationProvider {
         else {
             return Err(refresh_token_invalid_error());
         };
+        if registered_client.id != authorization.registered_client_id {
+            return Err(OAuth2Error::new(INVALID_GRANT).into());
+        }
+        if !registered_client.has_grant_type(grant_types::REFRESH_TOKEN) {
+            return Err(OAuth2Error::new(UNAUTHORIZED_CLIENT).into());
+        }
         let stored_refresh = match authorization.refresh_token() {
             Some(stored)
                 if constant_time_token_equals(
@@ -399,14 +405,10 @@ impl RefreshTokenAuthenticationProvider {
             {
                 stored.clone()
             }
-            _ => return Err(refresh_token_invalid_error()),
+            _ => {
+                return Err(refresh_token_invalid_error());
+            }
         };
-        if registered_client.id != authorization.registered_client_id {
-            return Err(OAuth2Error::new(INVALID_GRANT).into());
-        }
-        if !registered_client.has_grant_type(grant_types::REFRESH_TOKEN) {
-            return Err(OAuth2Error::new(UNAUTHORIZED_CLIENT).into());
-        }
         let now = Utc::now();
         if !stored_refresh.is_active(now) {
             return Err(refresh_token_invalid_error());
@@ -462,6 +464,10 @@ impl RefreshTokenAuthenticationProvider {
                 } => {
                     let refresh_token = OAuth2RefreshToken::new(token_value, issued_at, expires_at);
                     current_refresh_token = refresh_token.clone();
+                    authorization
+                        .tokens
+                        .previous_refresh_tokens
+                        .push(stored_refresh.token.clone());
                     authorization.tokens.refresh_token =
                         Some(AuthorizationToken::new(refresh_token));
                 }
@@ -846,9 +852,12 @@ impl TokenRevocationProvider {
         if registered_client.id != authorization.registered_client_id {
             return Err(OAuth2Error::new(INVALID_CLIENT).into());
         }
-        let token_kind = authorization
-            .token_kind_by_value(&request.token)
-            .ok_or_else(|| OidcError::internal("token cannot be null"))?;
+        if authorization.matches_retired_refresh_token(&request.token) {
+            return Ok(TokenRevocationOutcome::NotFound);
+        }
+        let Some(token_kind) = authorization.token_kind_by_value(&request.token) else {
+            return Ok(TokenRevocationOutcome::NotFound);
+        };
         let mut updated = authorization;
         updated.invalidate_token(token_kind);
         self.authorization_service.save(&updated)?;

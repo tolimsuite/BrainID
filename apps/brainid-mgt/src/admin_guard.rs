@@ -121,7 +121,7 @@ async fn session_state(state: &AppState, headers: &header::HeaderMap) -> Session
     {
         Ok(entries) => entries,
         Err(error) => {
-            tracing::error!(%error, "mgt session read failed");
+            tracing::error!(%error, "{}", brainid_support::i18n::Messages::get0("log.mgt.session.read_failed"));
             return SessionState::Missing;
         }
     };

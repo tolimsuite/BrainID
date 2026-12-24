@@ -733,6 +733,22 @@ mod tests {
     }
 
     #[test]
+    fn user_update_applies_status_field() {
+        let user = UserEntity {
+            status: Some(UserStatus::Enabled),
+            ..Default::default()
+        };
+        let param = UserUpdateParam {
+            status: Some(UserStatus::Disabled),
+            full_name: Some("New".to_string()),
+            ..Default::default()
+        };
+        let merged = merge_user_update(&user, &param, date(2026, 12, 22)).unwrap();
+        assert_eq!(merged.status, Some(UserStatus::Disabled));
+        assert_eq!(merged.full_name.as_deref(), Some("New"));
+    }
+
+    #[test]
     fn organization_create_sets_defaults_and_paths() {
         let param = OrganizationCreateParam {
             name: Some("R&D".to_string()),

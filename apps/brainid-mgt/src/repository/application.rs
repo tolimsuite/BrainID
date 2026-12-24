@@ -45,7 +45,7 @@ fn duration_to_db(value: Option<Duration>) -> Option<i64> {
 }
 
 fn db_error(error: sqlx::Error) -> BrainIdException {
-    tracing::error!(%error, "mgt application repository operation failed");
+    tracing::error!(%error, "{}", brainid_support::i18n::Messages::get0("log.mgt.application.repository_failed"));
     BrainIdException::new(Messages::get0("error.mgt.common.operation_failed"))
 }
 

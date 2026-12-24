@@ -88,7 +88,8 @@ These instructions apply to the entire repository.
   document name derive from it. Do not hardcode the version elsewhere. After changing it, update
   the Cargo workspace version and run `bun run version:sync` from `web/`.
 - Full Rust verification: `bash scripts/verify-all.sh` — runs `cargo fmt --all --check`,
-  `cargo clippy --workspace --all-targets -- -D warnings`, and `cargo test --workspace`, then the
+  `cargo clippy --workspace --all-targets -- -D warnings`, `cargo test --workspace`, and the
+  deploy/config regression suite (`python3 -m unittest discover -s scripts/tests`), then the
   Rust-native auth HTTP contract smoke test (`apps/brainid-auth/tests/http_contract.rs`) against
   local PostgreSQL and Redis. On a fresh PostgreSQL instance, run `bash scripts/bootstrap-db.sh`
   before starting the applications. `cargo build --workspace` builds
@@ -266,9 +267,13 @@ These instructions apply to the entire repository.
   (`jdbc:postgresql://host.docker.internal:5432/brainid` by default), Redis, RabbitMQ, and
   Elasticsearch defaults resolve to `host.docker.internal`, so the shipped defaults work when
   the middleware runs on the Docker host. Every setting — middleware connection settings,
-  domains, OIDC client secrets, public base URLs, ports — is an environment variable with a
-  default, overridable through `deploy/.env` next to the file. It publishes host `8080`/`8443`
-  and runs in plain-HTTP mode on the `*.localhost` domains.
+  domains, OIDC client secrets, public base URLs, ports — is an environment variable; required
+  secrets have no fallback, so copy `deploy/.env.example` to `deploy/.env` and set
+  `BRAINID_DATASOURCE_PASSWORD`, `BRAINID_RABBITMQ_PASSWORD`,
+  `BRAINID_AUTH_CLIENTS_UC_SECRET`, `BRAINID_AUTH_CLIENTS_MGT_SECRET`,
+  `BRAINID_AUTH_UC_CLIENT_SECRET`, and `BRAINID_AUTH_MGT_CLIENT_SECRET` (the paired auth and
+  client values must match). It publishes host `8080`/`8443` and runs in plain-HTTP mode on the
+  `*.localhost` domains.
 - `deploy/docker-compose-1panel.yml` is the private 1Panel deployment: it carries the complete
   deployment configuration inline (domains, OIDC client secrets, PostgreSQL, Redis, RabbitMQ,
   and Elasticsearch connection settings, the https public base URLs, the `1panel-network`
@@ -291,9 +296,11 @@ These instructions apply to the entire repository.
   `brainid_core::migrations`, using the same Liquibase XML files and `brainid_changelog_table`
   history, so existing deployments upgrade in place without a manual migration step. The
   optional `bash scripts/bootstrap-db.sh` can pre-apply the same changelogs from a checkout
-  (using the `liquibase` CLI when present, otherwise the `liquibase/liquibase` Docker image); it
-  reads `BRAINID_DATASOURCE_*` and is idempotent. The script only manages the schema; it does
-  not seed rows.
+  (using the `liquibase` CLI when present, otherwise the digest-pinned `liquibase/liquibase`
+  Docker image, with the JDBC driver verified against its pinned SHA-256); it reads
+  `BRAINID_DATASOURCE_*` and is idempotent. The Rust migrator and the script take the same
+  `brainid_changelog_lock_table` lock row as Liquibase, so they wait for each other instead of
+  applying DDL concurrently. The script only manages the schema; it does not seed rows.
 - `brainid-mgt` runs the Rust system initializers in `apps/brainid-mgt/src/initializer.rs`
   before serving. They create, when missing, `security.aes_secret` (a random 32-byte base64 key),
   the root organization, the `geoip.config` default, the `parsonbyte` administrator with root
@@ -306,8 +313,9 @@ These instructions apply to the entire repository.
   generated `security.aes_secret` from `brainid_setting` before encrypted values are stored.
 - Each application exposes `/actuator/health`, `/actuator/health/readiness` and
   `/actuator/health/liveness` on its own port; the container health check probes readiness and
-  `/healthz` through nginx, and the nginx templates return 404 for `/actuator/`. Actuator
-  metrics are not implemented by the Rust applications.
+  `/healthz` through nginx (every HTTP and HTTPS domain server serves `/healthz`), and the nginx
+  templates return 404 for `/actuator/`. Actuator metrics are not implemented by the Rust
+  applications.
 
 ## Rule Loading
 

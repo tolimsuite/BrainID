@@ -156,6 +156,10 @@ impl TargetType {
     }
 
     pub fn from_code(code: &str) -> Option<Self> {
+        // 0.1.7 published the UC target as "portal"; keep reading those stored documents.
+        if code == "portal" {
+            return Some(Self::Uc);
+        }
         Self::ALL
             .iter()
             .copied()
@@ -304,6 +308,12 @@ mod tests {
             assert_eq!(parsed, *target_type);
         }
         assert_eq!(TargetType::from_code("bogus"), None);
+        assert_eq!(TargetType::from_code("portal"), Some(TargetType::Uc));
+        assert_eq!(
+            serde_json::from_str::<TargetType>("\"portal\"").unwrap(),
+            TargetType::Uc
+        );
+        assert_eq!(serde_json::to_string(&TargetType::Uc).unwrap(), "\"uc\"");
         assert_eq!(
             TargetType::parse("bogus").unwrap_err(),
             AuditError::InvalidTargetType("bogus".to_string())

@@ -1,4 +1,5 @@
 use std::collections::{BTreeMap, HashSet};
+use std::sync::Arc;
 
 use axum::extract::{Query, State};
 use axum::http::HeaderMap;
@@ -17,7 +18,7 @@ use serde_json::Value;
 
 use crate::AppState;
 use crate::error::ApiError;
-use crate::user::{PostgresUserStore, UserStore};
+use crate::user::{PostgresUserStore, UserService, UserStore};
 
 pub const SESSION_NAMESPACE: &str = "brainid:session";
 const PRINCIPAL_NAME_INDEX_NAME: &str =
@@ -402,6 +403,16 @@ pub async fn authenticate(state: &AppState, headers: &HeaderMap) -> Result<AuthC
     let Some(ParsedAuthentication::User(view)) = session_view(&session) else {
         return Err(existing_session_unauthorized_response());
     };
+    let details = UserService::new(Arc::new(PostgresUserStore::new(state.pool.clone())))
+        .get_active_user_details(&view.id)
+        .await
+        .map_err(|error| error.into_response())?;
+    if details.is_none() {
+        delete_session(&mut redis, &session_id, &view.username)
+            .await
+            .map_err(|error| error.into_response())?;
+        return Err(existing_session_unauthorized_response());
+    }
     touch_session(&mut redis, &session, &view.username)
         .await
         .map_err(|error| error.into_response())?;

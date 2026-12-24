@@ -166,7 +166,7 @@ async fn scan_session_ids(redis: &mut redis::aio::ConnectionManager) -> ApiResul
             .query_async(redis)
             .await
             .map_err(|error| {
-                tracing::error!(%error, "mgt session scan failed");
+                tracing::error!(%error, "{}", brainid_support::i18n::Messages::get0("log.mgt.session.scan_failed"));
                 ApiError(brainid_support::exception::BrainIdException::new(
                     Messages::get0("error.mgt.common.operation_failed"),
                 ))
@@ -446,7 +446,7 @@ pub async fn current_status(
         .load_session(&session_id)
         .await
         .map_err(|error| {
-            tracing::error!(%error, "mgt session status read failed");
+            tracing::error!(%error, "{}", brainid_support::i18n::Messages::get0("log.mgt.session.status_read_failed"));
             ApiError(brainid_support::exception::BrainIdException::new(
                 Messages::get0("error.mgt.common.operation_failed"),
             ))

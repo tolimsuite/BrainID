@@ -101,17 +101,17 @@ let validDays;
 let warnDays;
 
 function seed() {
-  const columns = 'id_, username_, password_, data_origin, create_by, create_time, update_by, update_time, user_type, status_, expire_date, last_update_password_time, is_deleted';
-  const insert = (id, username, status, expireDate, lastPassword, updateTime) => [
+  const columns = 'id_, username_, password_, data_origin, create_by, create_time, update_by, update_time, lock_expired_time, user_type, status_, expire_date, last_update_password_time, is_deleted';
+  const insert = (id, username, status, expireDate, lastPassword, updateTime, lockExpiredTime) => [
     'INSERT INTO brainid_user (' + columns + ') VALUES (',
-    [sq(id), sq(username), "''", "'gap3_e2e'", "'gap3_e2e'", 'now()', "'gap3_e2e'", updateTime, "'user'", sq(status), expireDate, lastPassword, 'false'].join(', '),
+    [sq(id), sq(username), "''", "'gap3_e2e'", "'gap3_e2e'", 'now()', "'gap3_e2e'", updateTime, lockExpiredTime, "'user'", sq(status), expireDate, lastPassword, 'false'].join(', '),
     ');',
   ].join(' ');
   const sql = [
-    insert(UNLOCK_ID, 'gap3_sched_unlock', 'locked', 'NULL', 'NULL', 'now() - make_interval(mins => ' + (unlockMinutes + 1) + ')'),
-    insert(EXPIRE_ID, 'gap3_sched_expire', 'enabled', 'CURRENT_DATE - 1', 'NULL', 'now()'),
-    insert(PASSWORD_LOCK_ID, 'gap3_sched_password_lock', 'expired_locked', 'NULL', 'now() - make_interval(days => ' + (validDays + 1) + ')', 'now()'),
-    insert(PASSWORD_WARN_ID, 'gap3_sched_password_warn', 'enabled', 'NULL', 'now() - make_interval(days => ' + (warnDays + 1) + ')', 'now()'),
+    insert(UNLOCK_ID, 'gap3_sched_unlock', 'locked', 'NULL', 'NULL', 'now() - make_interval(mins => ' + (unlockMinutes + 1) + ')', 'now() - make_interval(mins => 1)'),
+    insert(EXPIRE_ID, 'gap3_sched_expire', 'enabled', 'CURRENT_DATE - 1', 'NULL', 'now()', 'NULL'),
+    insert(PASSWORD_LOCK_ID, 'gap3_sched_password_lock', 'expired_locked', 'NULL', 'now() - make_interval(days => ' + (validDays + 1) + ')', 'now()', 'NULL'),
+    insert(PASSWORD_WARN_ID, 'gap3_sched_password_warn', 'enabled', 'NULL', 'now() - make_interval(days => ' + (warnDays + 1) + ')', 'now()', 'NULL'),
   ].join(' ');
   psql(sql);
 }

@@ -138,6 +138,8 @@ export default {
     'Sign in to the Open Platform, click your app, and view the App Secret on the Credentials & Basic Info page.',
   'pages.account.identity_source_detail.basic_config.fei_shu.encrypt_key.extra':
     'The EncryptKey for Feishu event subscription, available on the Event Subscription page of your app on the Feishu Open Platform. Required for real-time sync.',
+  'pages.account.identity_source_detail.basic_config.fei_shu.encrypt_key': 'Encrypt Key',
   'pages.account.identity_source_detail.basic_config.fei_shu.verification_token.extra':
-    'The VerificationToken for Feishu event subscription, available on the Event Subscription page of your app on the Feishu Open Platform. Required for real-time sync.'
+    'The VerificationToken for Feishu event subscription, available on the Event Subscription page of your app on the Feishu Open Platform. Required for real-time sync.',
+  'pages.account.identity_source_detail.basic_config.fei_shu.verification_token': 'Verification Token'
 };

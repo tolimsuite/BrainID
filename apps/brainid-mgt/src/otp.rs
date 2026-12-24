@@ -42,7 +42,8 @@ impl MailPublisher for LoggingMailPublisher {
     ) -> Result<(), CoreError> {
         tracing::warn!(
             mail_type = mail_type.code_str(),
-            "mail delivery is not wired for this mgt handler"
+            "{}",
+            brainid_support::i18n::Messages::get0("log.mgt.otp.mail_not_wired")
         );
         Ok(())
     }
@@ -55,7 +56,8 @@ impl MailPublisher for LoggingMailPublisher {
     ) -> Result<(), CoreError> {
         tracing::warn!(
             mail_type = mail_type.code_str(),
-            "mail verification code delivery is not wired for this mgt handler"
+            "{}",
+            brainid_support::i18n::Messages::get0("log.mgt.otp.mail_verification_code_not_wired")
         );
         Ok(())
     }
@@ -73,7 +75,8 @@ impl SmsPublisher for LoggingSmsPublisher {
     ) -> Result<(), CoreError> {
         tracing::warn!(
             sms_type = sms_type.code_str(),
-            "sms delivery is not wired for this mgt handler"
+            "{}",
+            brainid_support::i18n::Messages::get0("log.mgt.otp.sms_not_wired")
         );
         Ok(())
     }
@@ -86,7 +89,8 @@ impl SmsPublisher for LoggingSmsPublisher {
     ) -> Result<(), CoreError> {
         tracing::warn!(
             sms_type = sms_type.code_str(),
-            "sms verification code delivery is not wired for this mgt handler"
+            "{}",
+            brainid_support::i18n::Messages::get0("log.mgt.otp.sms_verification_code_not_wired")
         );
         Ok(())
     }

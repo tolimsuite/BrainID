@@ -7,6 +7,7 @@ use serde_json::Value;
 
 pub const SESSION_NAMESPACE: &str = "brainid:auth:session";
 pub const EXPIRED_SESSION_ATTRIBUTE: &str = "brainid.session.expired";
+pub const LAST_ACCESS_KEY_PREFIX: &str = "brainid:auth:session:last_access:";
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct ConcurrentSessionInfo {

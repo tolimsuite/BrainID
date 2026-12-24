@@ -1,13 +1,10 @@
 use base64::Engine;
 use base64::engine::general_purpose::STANDARD;
 use brainid_application_saml::SamlProtocolConfig;
-use rsa::RsaPrivateKey;
-use rsa::pkcs1::DecodeRsaPrivateKey;
-use rsa::pkcs8::DecodePrivateKey;
+use brainid_support::crypto::{self, RsaPrivateKey, RsaPublicKey};
 
 use crate::error::SamlAuthenticationException;
 use crate::xml_security::{XmlSignatureAlgorithm, certificate_public_key};
-use rsa::RsaPublicKey;
 
 #[derive(Clone)]
 pub struct SigningCredentials {
@@ -61,19 +58,15 @@ impl SigningCredentials {
 }
 
 pub fn load_certificate_der(certificate: &str) -> Result<Vec<u8>, String> {
-    let der =
-        brainid_support::crypto::parse_x509_pem(certificate).map_err(|error| error.to_string())?;
-    brainid_support::crypto::parse_x509(&der).map_err(|error| error.to_string())?;
+    let der = crypto::parse_x509_pem(certificate).map_err(|error| error.to_string())?;
+    crypto::parse_x509(&der).map_err(|error| error.to_string())?;
     Ok(der)
 }
 
 pub(crate) fn decode_private_key(pem: &str) -> Result<RsaPrivateKey, String> {
-    let stripped = brainid_support::crypto::strip_pem_armor(pem);
-    let bytes =
-        brainid_support::crypto::decode_base64(&stripped).map_err(|error| error.to_string())?;
-    RsaPrivateKey::from_pkcs8_der(&bytes)
-        .or_else(|_| RsaPrivateKey::from_pkcs1_der(&bytes))
-        .map_err(|error| error.to_string())
+    let stripped = crypto::strip_pem_armor(pem);
+    let bytes = crypto::decode_base64(&stripped).map_err(|error| error.to_string())?;
+    crypto::rsa_private_key_from_der(&bytes).map_err(|error| error.to_string())
 }
 
 pub struct SamlSigningCredentials;

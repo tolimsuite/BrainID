@@ -21,6 +21,8 @@ pub fn generate_key(raw_key: &str) -> String {
 pub trait KeyValueStore: Send + Sync {
     fn get(&self, key: &str) -> Result<Option<String>, String>;
 
+    fn take(&self, key: &str) -> Result<Option<String>, String>;
+
     fn set_ex(&self, key: &str, value: &str, ttl_seconds: u64) -> Result<(), String>;
 
     fn delete(&self, keys: &[String]) -> Result<(), String>;
@@ -69,6 +71,10 @@ impl MemoryKeyValueStore {
 impl KeyValueStore for MemoryKeyValueStore {
     fn get(&self, key: &str) -> Result<Option<String>, String> {
         Ok(self.values.read().get(key).map(|(value, _)| value.clone()))
+    }
+
+    fn take(&self, key: &str) -> Result<Option<String>, String> {
+        Ok(self.values.write().remove(key).map(|(value, _)| value))
     }
 
     fn set_ex(&self, key: &str, value: &str, ttl_seconds: u64) -> Result<(), String> {
@@ -361,7 +367,15 @@ impl RedisAuthorizationService {
     }
 
     fn deserialize(payload: &str) -> Result<OAuth2Authorization, OidcError> {
-        serde_json::from_str(payload).map_err(|error| OidcError::internal(error.to_string()))
+        match serde_json::from_str::<OAuth2Authorization>(payload) {
+            Ok(authorization) => Ok(authorization),
+            Err(error) => {
+                let value = serde_json::from_str::<serde_json::Value>(payload)
+                    .map_err(|_| OidcError::internal(error.to_string()))?;
+                crate::legacy_authorization::from_java_authorization(&value)
+                    .ok_or_else(|| OidcError::internal(error.to_string()))
+            }
+        }
     }
 
     fn with_authentication_factor(
@@ -469,6 +483,17 @@ impl AuthorizationService for RedisAuthorizationService {
                 .map_err(Self::storage_error)?;
             correlation_values.insert(key);
         }
+        for retired in authorization.previous_refresh_tokens() {
+            let key = self.refresh_token_key(&retired.token_value);
+            self.store
+                .set_ex(
+                    &key,
+                    authorization_id,
+                    refresh_token_ttl.num_seconds().max(0) as u64,
+                )
+                .map_err(Self::storage_error)?;
+            correlation_values.insert(key);
+        }
         if let Some(token) = authorization.id_token() {
             let key = self.id_token_key(&token.token.token_value);
             self.store
@@ -529,8 +554,14 @@ impl AuthorizationService for RedisAuthorizationService {
         else {
             return Ok(None);
         };
-        let authorization = Self::deserialize(&payload)?;
-        Ok(Some(Self::with_authentication_factor(&authorization)?))
+        match Self::deserialize(&payload) {
+            Ok(authorization) => Ok(Some(Self::with_authentication_factor(&authorization)?)),
+            Err(error) if crate::legacy_authorization::is_legacy_payload(&payload) => {
+                let _ = error;
+                Ok(None)
+            }
+            Err(error) => Err(error),
+        }
     }
 
     fn find_by_token(
@@ -925,7 +956,7 @@ mod tests {
     }
 
     #[test]
-    fn redis_save_removes_refresh_token_correlation_from_previous_rotation() {
+    fn redis_save_keeps_retired_refresh_token_alias_for_replay_detection() {
         let store = Arc::new(MemoryKeyValueStore::new());
         let service = service(store.clone());
         let issued_at = instant("2026-01-01T00:00:00Z");
@@ -947,6 +978,14 @@ mod tests {
                 Some(issued_at + Duration::seconds(3600)),
             ));
         let mut rotated = rotated;
+        rotated
+            .tokens
+            .previous_refresh_tokens
+            .push(OAuth2RefreshToken::new(
+                "old-refresh-token",
+                Some(issued_at),
+                Some(issued_at + Duration::seconds(3600)),
+            ));
         rotated.tokens.refresh_token = Some(crate::token::AuthorizationToken::new(
             OAuth2RefreshToken::new(
                 "new-refresh-token",
@@ -955,11 +994,16 @@ mod tests {
             ),
         ));
         service.save(&rotated).unwrap();
-        assert!(!store.contains_key(&old_key));
+        assert!(store.contains_key(&old_key));
+        let retired = service
+            .find_by_token("old-refresh-token", Some(TokenType::RefreshToken))
+            .unwrap()
+            .unwrap();
+        assert_eq!(retired.id, "authorization-id");
         let new_key = service.refresh_token_key("new-refresh-token");
         assert!(store.contains_key(&new_key));
         let members = store.stored_members(&service.correlations_key("authorization-id"));
-        assert!(!members.contains(&old_key));
+        assert!(members.contains(&old_key));
         assert!(members.contains(&new_key));
     }
 
@@ -1041,5 +1085,180 @@ mod tests {
         assert!(service.find_by_token("code-value", None).unwrap().is_some());
         service.remove(&own).unwrap();
         assert!(service.find_by_id("authorization-id").unwrap().is_none());
+    }
+
+    fn legacy_java_authorization_json() -> String {
+        r#"
+{
+  "@class": "org.springframework.security.oauth2.server.authorization.OAuth2Authorization",
+  "attributes": {
+    "org.springframework.security.oauth2.core.endpoint.OAuth2AuthorizationRequest": {
+      "additionalParameters": {"nonce": "nonce-value", "code_challenge": "challenge", "code_challenge_method": "S256"},
+      "attributes": {},
+      "authorizationGrantType": {"@class": "org.springframework.security.oauth2.core.AuthorizationGrantType", "value": "authorization_code"},
+      "authorizationRequestUri": "https://sso.example.com/oauth2/authorize?response_type=code&client_id=client-id",
+      "authorizationUri": "https://sso.example.com/oauth2/authorize",
+      "clientId": "client-id",
+      "redirectUri": "https://app.example.com/callback",
+      "responseType": {"value": "code"},
+      "scopes": ["openid", "profile"],
+      "state": "state-value"
+    },
+    "java.security.Principal": {
+      "authenticated": true,
+      "authorities": [{"@class": "org.springframework.security.core.authority.FactorGrantedAuthority", "authority": "FACTOR_PASSWORD", "issuedAt": "2026-01-01T00:00:00Z"}],
+      "credentials": null,
+      "details": {"@class": "cn.tolim.brainid.support.security.authentication.WebAuthenticationDetails", "authenticationTime": "2026-01-01 08:00:00", "remoteAddress": "127.0.0.1", "sessionId": "session-id"},
+      "name": "alice",
+      "principal": {"@class": "cn.tolim.brainid.support.security.userdetails.UserDetails", "id": "user-1", "username": "alice", "email": "alice@example.com", "emailVerified": true, "phone": "13800000000", "phoneVerified": true, "nickName": "Alice", "avatar": "https://avatar", "userType": {"type": "user", "name": "User"}, "updateTime": "2026-01-01T00:00:00"}
+    },
+    "state": "state-value"
+  },
+  "authorizationGrantType": {"@class": "org.springframework.security.oauth2.core.AuthorizationGrantType", "value": "authorization_code"},
+  "authorizedScopes": ["openid", "profile"],
+  "id": "authorization-id",
+  "principalName": "alice",
+  "registeredClientId": "registered-client-id",
+  "tokens": {
+    "org.springframework.security.oauth2.core.OAuth2AccessToken": {
+      "@class": "org.springframework.security.oauth2.server.authorization.OAuth2Authorization$Token",
+      "token": {"tokenType": {"@class": "org.springframework.security.oauth2.core.OAuth2AccessToken$TokenType", "value": "Bearer"}, "tokenValue": "access-token", "issuedAt": "2026-01-01T00:00:00Z", "expiresAt": "2026-01-01T00:05:00Z", "scopes": ["openid", "profile"]},
+      "metadata": {"metadata.token.invalidated": false, "metadata.token.claims": {"sub": "user-1", "scope": "openid profile"}}
+    },
+    "org.springframework.security.oauth2.core.OAuth2RefreshToken": {
+      "@class": "org.springframework.security.oauth2.server.authorization.OAuth2Authorization$Token",
+      "token": {"tokenValue": "refresh-token", "issuedAt": "2026-01-01T00:00:00Z", "expiresAt": "2026-01-01T01:00:00Z"},
+      "metadata": {"metadata.token.invalidated": false}
+    },
+    "org.springframework.security.oauth2.core.oidc.OidcIdToken": {
+      "@class": "org.springframework.security.oauth2.server.authorization.OAuth2Authorization$Token",
+      "token": {"tokenValue": "id-token", "issuedAt": "2026-01-01T00:00:00Z", "expiresAt": "2026-01-01T00:30:00Z", "claims": {"sub": "user-1", "preferred_username": "alice"}},
+      "metadata": {"metadata.token.invalidated": false}
+    },
+    "org.springframework.security.oauth2.server.authorization.OAuth2AuthorizationCode": {
+      "@class": "org.springframework.security.oauth2.server.authorization.OAuth2Authorization$Token",
+      "token": {"tokenValue": "code-value", "issuedAt": "2026-01-01T00:00:00Z", "expiresAt": "2026-01-01T00:05:00Z"},
+      "metadata": {"metadata.token.invalidated": false}
+    }
+  }
+}
+"#
+        .to_string()
+    }
+
+    #[test]
+    fn redis_reads_java_0_1_7_authorization_json() {
+        let store = Arc::new(MemoryKeyValueStore::new());
+        let service = service(store.clone());
+        store
+            .set_ex(
+                &service.id_key("authorization-id"),
+                &legacy_java_authorization_json(),
+                300,
+            )
+            .unwrap();
+        store
+            .set_ex(&service.state_key("state-value"), "authorization-id", 300)
+            .unwrap();
+        store
+            .set_ex(
+                &service.access_token_key("access-token"),
+                "authorization-id",
+                300,
+            )
+            .unwrap();
+        let restored = service.find_by_id("authorization-id").unwrap().unwrap();
+        assert_eq!(restored.principal_name, "alice");
+        assert_eq!(restored.authorization_grant_type, "authorization_code");
+        assert_eq!(
+            restored.authorized_scopes,
+            BTreeSet::from(["openid".to_string(), "profile".to_string()])
+        );
+        assert_eq!(restored.state(), Some("state-value"));
+        assert_eq!(
+            restored.access_token().unwrap().token.token_value,
+            "access-token"
+        );
+        assert_eq!(restored.access_token().unwrap().token.token_type, "Bearer");
+        assert_eq!(
+            restored.access_token().unwrap().claims().unwrap()["sub"],
+            "user-1"
+        );
+        assert_eq!(
+            restored.refresh_token().unwrap().token.token_value,
+            "refresh-token"
+        );
+        assert_eq!(restored.id_token().unwrap().token.claims["sub"], "user-1");
+        let request = restored.authorization_request().unwrap().unwrap();
+        assert_eq!(request.client_id, "client-id");
+        assert_eq!(request.state.as_deref(), Some("state-value"));
+        assert_eq!(request.additional_parameters["code_challenge"], "challenge");
+        let authentication = restored.principal_authentication().unwrap().unwrap();
+        assert_eq!(authentication.principal.id, "user-1");
+        assert_eq!(authentication.principal.username, "alice");
+        assert_eq!(
+            authentication.principal.email.as_deref(),
+            Some("alice@example.com")
+        );
+        assert_eq!(authentication.principal.nick_name.as_deref(), Some("Alice"));
+        assert_eq!(authentication.principal.user_type.as_deref(), Some("user"));
+        assert_eq!(authentication.authorities.len(), 1);
+        assert_eq!(authentication.authorities[0].authority, "FACTOR_PASSWORD");
+        assert_eq!(
+            authentication.authorities[0].issued_at,
+            Some(instant("2026-01-01T00:00:00Z"))
+        );
+        assert_eq!(
+            authentication
+                .details
+                .as_ref()
+                .unwrap()
+                .session_id
+                .as_deref(),
+            Some("session-id")
+        );
+        assert_eq!(
+            service
+                .find_by_token("access-token", Some(TokenType::AccessToken))
+                .unwrap()
+                .unwrap()
+                .id,
+            "authorization-id"
+        );
+        assert_eq!(
+            service
+                .find_by_token("state-value", Some(TokenType::State))
+                .unwrap()
+                .unwrap()
+                .id,
+            "authorization-id"
+        );
+    }
+
+    #[test]
+    fn unconvertible_legacy_authorization_is_not_found_instead_of_error() {
+        let store = Arc::new(MemoryKeyValueStore::new());
+        let service = service(store.clone());
+        store
+            .set_ex(
+                &service.id_key("authorization-id"),
+                r#"{"@class":"org.springframework.security.oauth2.server.authorization.OAuth2Authorization","id":123,"tokens":{}}"#,
+                300,
+            )
+            .unwrap();
+        assert!(service.find_by_id("authorization-id").unwrap().is_none());
+        store
+            .set_ex(
+                &service.access_token_key("access-token"),
+                "authorization-id",
+                300,
+            )
+            .unwrap();
+        assert!(
+            service
+                .find_by_token("access-token", Some(TokenType::AccessToken))
+                .unwrap()
+                .is_none()
+        );
     }
 }

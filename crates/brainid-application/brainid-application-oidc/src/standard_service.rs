@@ -216,20 +216,16 @@ impl ApplicationService for OidcStandardApplicationService {
             })?;
         let converted =
             AppOidcStandardConfigConverter::app_oidc_standard_save_config_param_to_entity(&model);
-        if !converted.client_auth_methods.is_empty() {
-            entity.client_auth_methods = converted.client_auth_methods;
+        entity.client_auth_methods = model.client_auth_methods.clone();
+        if let Some(values) = &model.auth_grant_types {
+            entity.auth_grant_types = values.clone();
         }
-        if !converted.auth_grant_types.is_empty() {
-            entity.auth_grant_types = converted.auth_grant_types;
+        if let Some(values) = &model.redirect_uris {
+            entity.redirect_uris = values.clone();
         }
-        if !converted.redirect_uris.is_empty() {
-            entity.redirect_uris = converted.redirect_uris;
-        }
-        if !converted.post_logout_redirect_uris.is_empty() {
-            entity.post_logout_redirect_uris = converted.post_logout_redirect_uris;
-        }
-        if !converted.grant_scopes.is_empty() {
-            entity.grant_scopes = converted.grant_scopes;
+        entity.post_logout_redirect_uris = model.post_logout_redirect_uris.clone();
+        if let Some(values) = &model.grant_scopes {
+            entity.grant_scopes = values.clone();
         }
         if converted.require_auth_consent.is_some() {
             entity.require_auth_consent = converted.require_auth_consent;
@@ -815,6 +811,35 @@ mod tests {
             entities.get("app-1").unwrap().client_auth_methods,
             vec!["client_secret_basic"]
         );
+    }
+
+    #[tokio::test]
+    async fn save_config_can_clear_allowlists() {
+        let repos = Arc::new(FakeRepos::default());
+        repos.seed_app("app-1");
+        repos
+            .oidc_entities
+            .lock()
+            .unwrap()
+            .insert("app-1".to_string(), full_oidc_po().entity);
+        let mut config = valid_config();
+        config["redirectUris"] = serde_json::json!([]);
+        config["postLogoutRedirectUris"] = serde_json::json!([]);
+        config["authGrantTypes"] = serde_json::json!([]);
+        config["clientAuthMethods"] = serde_json::json!([]);
+        config["grantScopes"] = serde_json::json!([]);
+        config["requireProofKey"] = serde_json::json!(false);
+        service(repos.clone())
+            .save_config("app-1", config.as_object().unwrap().clone())
+            .await
+            .unwrap();
+        let entities = repos.oidc_entities.lock().unwrap();
+        let entity = entities.get("app-1").unwrap();
+        assert!(entity.redirect_uris.is_empty());
+        assert!(entity.post_logout_redirect_uris.is_empty());
+        assert!(entity.auth_grant_types.is_empty());
+        assert!(entity.client_auth_methods.is_empty());
+        assert!(entity.grant_scopes.is_empty());
     }
 
     #[tokio::test]

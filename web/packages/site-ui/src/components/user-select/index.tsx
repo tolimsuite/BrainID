@@ -1,6 +1,7 @@
+import { useTranslation } from '@brainid/site-i18n/react';
 import { useDebounceFn } from 'ahooks';
 import type { SelectProps } from 'antd';
-import { Select, Spin } from 'antd';
+import { Button, Select, Spin } from 'antd';
 import classNames from 'classnames';
 import { useEffect, useRef, useState } from 'react';
 import type { ReactElement } from 'react';
@@ -24,6 +25,10 @@ export interface UserSelectProps
   fetchUsersByIds: (ids: string[]) => Promise<UserData[]>;
 }
 
+type UserLoadRequest =
+  | { kind: 'search'; keyword?: string }
+  | { kind: 'ids'; ids: string[] };
+
 export const UserSelect = ({
   searchUsers,
   fetchUsersByIds,
@@ -31,24 +36,46 @@ export const UserSelect = ({
   ...rest
 }: UserSelectProps): ReactElement => {
   const { wrapSSR, hashId } = useStyle(prefixCls);
+  const t = useTranslation();
 
   const [data, setData] = useState<UserData[]>([]);
   const [fetching, setFetching] = useState(false);
+  const [failed, setFailed] = useState(false);
   const fetchRef = useRef(0);
+  const lastRequestRef = useRef<UserLoadRequest | null>(null);
 
-  const searchUserList = (search?: string): void => {
+  const executeLoad = (request: UserLoadRequest): void => {
     fetchRef.current += 1;
     const fetchId = fetchRef.current;
+    lastRequestRef.current = request;
     setData([]);
     setFetching(true);
+    setFailed(false);
 
-    void searchUsers(search).then((result) => {
-      if (fetchId !== fetchRef.current) {
-        return;
-      }
-      setData(result);
-      setFetching(false);
-    });
+    const pending =
+      request.kind === 'search'
+        ? searchUsers(request.keyword)
+        : fetchUsersByIds(request.ids);
+    void pending
+      .then((result) => {
+        if (fetchId !== fetchRef.current) {
+          return;
+        }
+        setData(result);
+        setFetching(false);
+      })
+      .catch(() => {
+        if (fetchId !== fetchRef.current) {
+          return;
+        }
+        setData([]);
+        setFetching(false);
+        setFailed(true);
+      });
+  };
+
+  const searchUserList = (search?: string): void => {
+    executeLoad({ kind: 'search', keyword: search });
   };
 
   const { run: debounceFetcher } = useDebounceFn(searchUserList, { wait: 600 });
@@ -56,27 +83,32 @@ export const UserSelect = ({
   const handleSearch = (search: string): void => {
     if (search) {
       debounceFetcher(search);
-    } else {
-      setData([]);
+      return;
     }
+    fetchRef.current += 1;
+    lastRequestRef.current = null;
+    setData([]);
+    setFetching(false);
+    setFailed(false);
   };
 
   useEffect(() => {
     const ids = value === null || value === undefined ? [] : Array.isArray(value) ? value : [value];
     const stringIds = ids.map(String).filter((id) => id !== '');
     if (stringIds.length === 0) {
-      return;
+      return undefined;
     }
-    let active = true;
-    void fetchUsersByIds(stringIds).then((users) => {
-      if (active) {
-        setData(users);
-      }
-    });
+    executeLoad({ kind: 'ids', ids: stringIds });
     return () => {
-      active = false;
+      fetchRef.current += 1;
     };
   }, [fetchUsersByIds, value]);
+
+  const retry = (): void => {
+    if (lastRequestRef.current !== null) {
+      executeLoad(lastRequestRef.current);
+    }
+  };
 
   const options = data.map((user) => ({
     fullName: user.fullName,
@@ -95,6 +127,17 @@ export const UserSelect = ({
     value: user.id
   }));
 
+  const notFoundContent = fetching ? (
+    <Spin size="small" />
+  ) : failed ? (
+    <div>
+      <span>{t('component.user_select.load_failed')}</span>
+      <Button type="link" size="small" onClick={retry}>
+        {t('component.user_select.retry')}
+      </Button>
+    </div>
+  ) : null;
+
   return wrapSSR(
     <Select
       showSearch
@@ -104,7 +147,7 @@ export const UserSelect = ({
       onSearch={handleSearch}
       optionLabelProp="fullName"
       allowClear
-      notFoundContent={fetching ? <Spin size="small" /> : null}
+      notFoundContent={notFoundContent}
       options={options}
       value={value}
       onFocus={() => searchUserList()}

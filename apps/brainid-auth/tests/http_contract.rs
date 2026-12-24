@@ -210,4 +210,54 @@ async fn auth_http_contract() {
     )
     .await;
     assert_eq!(status, 403);
+
+    let ds = brainid_core::config::DataSourceConfig::from_env();
+    let connect_options = ds
+        .url
+        .parse::<sqlx::postgres::PgConnectOptions>()
+        .expect("valid auth test database url")
+        .username(&ds.username)
+        .password(&ds.password);
+    let pool = sqlx::postgres::PgPoolOptions::new()
+        .max_connections(1)
+        .connect_with(connect_options)
+        .await
+        .expect("connect to auth test database");
+    let provider_id = uuid::Uuid::new_v4().to_string();
+    let provider_code = format!("http-contract-feishu-{}", &provider_id[..8]);
+    sqlx::query(
+        "INSERT INTO brainid_identity_provider (id_, name_, code_, type_, config_, category_, is_enabled, is_displayed, create_by, update_by, is_deleted) VALUES ($1, $2, $3, $4, $5::json, $6, TRUE, TRUE, 'http-contract', 'http-contract', FALSE)",
+    )
+    .bind(&provider_id)
+    .bind("HTTP contract Feishu")
+    .bind(&provider_code)
+    .bind("feishu_oauth")
+    .bind(r#"{"appId":"test-app-id","appSecret":"test-app-secret"}"#)
+    .bind("enterprise")
+    .execute(&pool)
+    .await
+    .expect("seed identity provider");
+    let response = http
+        .get(format!("{base}{api}/authn/feishu_oauth/{provider_code}"))
+        .header(reqwest::header::ACCEPT, "text/html")
+        .send()
+        .await
+        .expect("request identity provider redirect");
+    let status = response.status().as_u16();
+    let location = response
+        .headers()
+        .get(reqwest::header::LOCATION)
+        .and_then(|value| value.to_str().ok())
+        .unwrap_or_default()
+        .to_string();
+    sqlx::query("DELETE FROM brainid_identity_provider WHERE id_ = $1")
+        .bind(&provider_id)
+        .execute(&pool)
+        .await
+        .expect("remove seeded identity provider");
+    assert_eq!(status, 302);
+    assert!(
+        location.starts_with("https://passport.feishu.cn/suite/passport/oauth/authorize?"),
+        "unexpected identity provider redirect: {location}"
+    );
 }

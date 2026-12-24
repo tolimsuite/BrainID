@@ -20,6 +20,8 @@ pub fn identity_source_lock_key(key_prefix: &str, id: &str) -> String {
 #[async_trait]
 pub trait LockLease: Send + Sync {
     async fn release(&self) -> Result<(), BrainIdException>;
+
+    async fn wait_until_lost(&self);
 }
 
 #[async_trait]
@@ -100,9 +102,7 @@ impl IdentitySourceSyncTask {
                 Ok(None) => return Ok(()),
                 Err(error) => return Err(error),
             };
-            let sync_result = self.identity_source.sync(TriggerType::Job).await;
-            let release_result = lease.release().await;
-            combine_results(sync_result, release_result)
+            run_lease_guarded(lease, self.identity_source.sync(TriggerType::Job)).await
         })
         .await;
         tracing::info!(
@@ -134,8 +134,38 @@ pub(crate) fn combine_results(
     }
 }
 
+pub(crate) async fn run_lease_guarded(
+    lease: Box<dyn LockLease>,
+    sync: impl std::future::Future<Output = Result<(), BrainIdException>>,
+) -> Result<(), BrainIdException> {
+    let mut sync = Box::pin(sync);
+    let sync_result = {
+        let mut lost = Box::pin(lease.wait_until_lost());
+        tokio::select! {
+            result = &mut sync => Some(result),
+            _ = &mut lost => None,
+        }
+    };
+    match sync_result {
+        Some(result) => combine_results(result, lease.release().await),
+        None => combine_results(
+            Err(BrainIdException::new(Messages::get0(
+                "error.synchronizer.lock_lost",
+            ))),
+            lease.release().await,
+        ),
+    }
+}
+
 #[cfg(test)]
 mod tests {
+    use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
+
+    use async_trait::async_trait;
+    use brainid_identity_source_all::brainid_identity_source_core::event::EventRequest;
+    use serde_json::Value;
+    use tokio::sync::Notify;
+
     use super::*;
     use crate::test_support::{RecordingIdentitySource, RecordingLock};
 
@@ -200,5 +230,128 @@ mod tests {
         );
         task.run().await.unwrap();
         assert_eq!(lock.requests()[0].0, "custom:lock:keys:source-id");
+    }
+
+    #[derive(Default)]
+    struct StalledSource {
+        started: Notify,
+        cancelled: AtomicBool,
+    }
+
+    struct DropFlag<'a>(&'a AtomicBool);
+
+    impl Drop for DropFlag<'_> {
+        fn drop(&mut self) {
+            self.0.store(true, Ordering::SeqCst);
+        }
+    }
+
+    #[async_trait]
+    impl IdentitySourceHandle for StalledSource {
+        fn id(&self) -> &str {
+            "source-id"
+        }
+
+        fn name(&self) -> &str {
+            "source-name"
+        }
+
+        async fn sync(&self, _trigger_type: TriggerType) -> Result<(), BrainIdException> {
+            let _cancelled = DropFlag(&self.cancelled);
+            self.started.notify_one();
+            std::future::pending::<()>().await;
+            Ok(())
+        }
+
+        async fn event(
+            &self,
+            _request: &EventRequest,
+            _body: &str,
+        ) -> Result<Value, BrainIdException> {
+            Err(BrainIdException::new("unexpected event"))
+        }
+    }
+
+    #[derive(Default)]
+    struct LosingLock {
+        lost: Arc<Notify>,
+        closed: Arc<AtomicBool>,
+        releases: Arc<AtomicUsize>,
+    }
+
+    impl LosingLock {
+        fn lose_ownership(&self) {
+            self.closed.store(true, Ordering::SeqCst);
+            self.lost.notify_waiters();
+        }
+
+        fn release_count(&self) -> usize {
+            self.releases.load(Ordering::SeqCst)
+        }
+    }
+
+    struct LosingLease {
+        lost: Arc<Notify>,
+        closed: Arc<AtomicBool>,
+        releases: Arc<AtomicUsize>,
+    }
+
+    #[async_trait]
+    impl LockLease for LosingLease {
+        async fn release(&self) -> Result<(), BrainIdException> {
+            self.releases.fetch_add(1, Ordering::SeqCst);
+            Ok(())
+        }
+
+        async fn wait_until_lost(&self) {
+            loop {
+                let notified = self.lost.notified();
+                if self.closed.load(Ordering::SeqCst) {
+                    return;
+                }
+                notified.await;
+            }
+        }
+    }
+
+    #[async_trait]
+    impl SyncLock for LosingLock {
+        async fn try_lock_with_renewal(
+            &self,
+            _key: &str,
+            _lease: Duration,
+        ) -> Result<Option<Box<dyn LockLease>>, BrainIdException> {
+            Ok(Some(Box::new(LosingLease {
+                lost: self.lost.clone(),
+                closed: self.closed.clone(),
+                releases: self.releases.clone(),
+            })))
+        }
+    }
+
+    #[tokio::test]
+    async fn aborts_sync_and_releases_lease_when_lock_is_lost() {
+        let lock = Arc::new(LosingLock::default());
+        let source = Arc::new(StalledSource::default());
+        let handle: Arc<dyn IdentitySourceHandle> = source.clone();
+        let task = Arc::new(IdentitySourceSyncTask::new(
+            "source-id",
+            "source-name",
+            lock.clone(),
+            handle,
+        ));
+        let running = tokio::spawn({
+            let task = task.clone();
+            async move { task.run().await }
+        });
+        source.started.notified().await;
+        lock.lose_ownership();
+        let error = running.await.unwrap().unwrap_err();
+        assert_eq!(
+            error.description(),
+            Messages::get0("error.synchronizer.lock_lost")
+        );
+        assert!(source.cancelled.load(Ordering::SeqCst));
+        assert_eq!(lock.release_count(), 1);
     }
 }

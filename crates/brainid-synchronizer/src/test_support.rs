@@ -913,6 +913,10 @@ impl LockLease for RecordingLease {
             .unwrap_or_else(|poisoned| poisoned.into_inner()) += 1;
         Ok(())
     }
+
+    async fn wait_until_lost(&self) {
+        std::future::pending::<()>().await
+    }
 }
 
 #[async_trait]

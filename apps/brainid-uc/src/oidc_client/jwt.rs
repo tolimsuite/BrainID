@@ -3,14 +3,10 @@ use std::fmt;
 use base64::Engine;
 use base64::engine::general_purpose::{URL_SAFE, URL_SAFE_NO_PAD};
 use brainid_protocol_oidc::logout::BACK_CHANNEL_LOGOUT_EVENT;
-use brainid_support::crypto::constant_time_equals;
+use brainid_support::crypto::{self, RsaPublicKey, constant_time_equals};
 use chrono::{DateTime, Duration, Utc};
-use rsa::pkcs1v15::{Signature, VerifyingKey};
-use rsa::signature::Verifier;
-use rsa::{BigUint, RsaPublicKey};
 use serde::Deserialize;
 use serde_json::Value;
-use sha2::Sha256;
 
 const CLOCK_SKEW_SECONDS: i64 = 60;
 
@@ -114,13 +110,17 @@ pub fn verify_jwt(token: &str, jwks: &JsonWebKeySet) -> Result<VerifiedJwt, JwtV
     let public_key = public_key_from_jwk(jwk).ok_or(JwtVerificationError::Key)?;
     let signature_bytes =
         decode_base64url(signature_part).map_err(|_| JwtVerificationError::Signature)?;
-    let signature = Signature::try_from(signature_bytes.as_slice())
-        .map_err(|_| JwtVerificationError::Signature)?;
     let signing_input = format!("{header_part}.{claims_part}");
-    let verifying_key = VerifyingKey::<Sha256>::new(public_key);
-    verifying_key
-        .verify(signing_input.as_bytes(), &signature)
-        .map_err(|_| JwtVerificationError::Signature)?;
+    let valid = crypto::rsa_verify(
+        crypto::RsaSignatureDigest::Sha256,
+        &public_key,
+        signing_input.as_bytes(),
+        &signature_bytes,
+    )
+    .map_err(|_| JwtVerificationError::Signature)?;
+    if !valid {
+        return Err(JwtVerificationError::Signature);
+    }
     let claims: Value = decode_json(claims_part).ok_or(JwtVerificationError::Claims)?;
     if !claims.is_object() {
         return Err(JwtVerificationError::Claims);
@@ -297,20 +297,9 @@ fn public_key_from_jwk(jwk: &JsonWebKey) -> Option<RsaPublicKey> {
     {
         return None;
     }
-    let modulus = jwk
-        .n
-        .as_deref()
-        .and_then(|value| decode_biguint(value).ok())?;
-    let exponent = jwk
-        .e
-        .as_deref()
-        .and_then(|value| decode_biguint(value).ok())?;
-    RsaPublicKey::new(modulus, exponent).ok()
-}
-
-fn decode_biguint(value: &str) -> Result<BigUint, String> {
-    let bytes = decode_base64url(value)?;
-    Ok(BigUint::from_bytes_be(&bytes))
+    let modulus = decode_base64url(jwk.n.as_deref()?).ok()?;
+    let exponent = decode_base64url(jwk.e.as_deref()?).ok()?;
+    crypto::rsa_public_key_from_components(&modulus, &exponent).ok()
 }
 
 fn decode_base64url(value: &str) -> Result<Vec<u8>, String> {

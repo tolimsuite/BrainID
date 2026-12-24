@@ -23,6 +23,7 @@ pub const SHA256_DIGEST_URI: &str = "http://www.w3.org/2001/04/xmlenc#sha256";
 pub const SHA384_DIGEST_URI: &str = "http://www.w3.org/2001/04/xmldsig-more#sha384";
 pub const SHA512_DIGEST_URI: &str = "http://www.w3.org/2001/04/xmlenc#sha512";
 pub const EXC_C14N_URI: &str = "http://www.w3.org/2001/10/xml-exc-c14n#";
+pub const EXC_C14N_WITH_COMMENTS_URI: &str = "http://www.w3.org/2001/10/xml-exc-c14n#WithComments";
 pub const ENVELOPED_SIGNATURE_URI: &str = "http://www.w3.org/2000/09/xmldsig#enveloped-signature";
 pub const AES256_CBC_URI: &str = "http://www.w3.org/2001/04/xmlenc#aes256-cbc";
 pub const RSA_OAEP_URI: &str = "http://www.w3.org/2001/09/xmldsig#rsa-oaep-mgf1p";

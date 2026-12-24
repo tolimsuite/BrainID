@@ -13,6 +13,7 @@ pub enum AuditError {
     MissingAggregationResults,
     IndexTemplateCreateFailed(String),
     RequiredUserType,
+    InvalidTimeRange,
     MalformedDocument(&'static str),
     Dependency(String),
 }
@@ -28,6 +29,7 @@ impl AuditError {
             Self::MissingAggregationResults => Some("error.audit.aggregation_results_missing"),
             Self::IndexTemplateCreateFailed(_) => Some("error.audit.index_template_create_failed"),
             Self::RequiredUserType => Some("validation.audit.user_type.required"),
+            Self::InvalidTimeRange => Some("error.audit.time_range.invalid"),
             Self::MalformedDocument(_) => Some("error.support.params.invalid"),
             Self::Dependency(_) => None,
         }
@@ -43,9 +45,10 @@ impl AuditError {
             | Self::UnknownEventStatus(value)
             | Self::InvalidTargetType(value)
             | Self::InvalidUserType(value) => vec![value.clone()],
-            Self::MissingAggregationResults | Self::RequiredUserType | Self::Dependency(_) => {
-                Vec::new()
-            }
+            Self::MissingAggregationResults
+            | Self::RequiredUserType
+            | Self::InvalidTimeRange
+            | Self::Dependency(_) => Vec::new(),
         }
     }
 

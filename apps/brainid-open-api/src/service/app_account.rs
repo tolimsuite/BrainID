@@ -4,6 +4,7 @@ use brainid_communal::entity::app::query::AppAccountQueryParam;
 use brainid_communal::entity::app::row::AppAccountRow;
 use brainid_communal::enums::app::OpenApiScope;
 use brainid_support::repository::page::PageModel;
+use brainid_support::security::userdetails::UserType;
 
 use crate::access_context::AccessContext;
 use crate::api_models::app_account::{
@@ -31,6 +32,7 @@ pub trait AppAccountStore: Send + Sync {
         app_id: &str,
         user_id: &str,
     ) -> Result<Vec<AppAccountEntity>, sqlx::Error>;
+    async fn find_user_type_by_id(&self, user_id: &str) -> Result<Option<String>, sqlx::Error>;
     async fn save(&self, entity: AppAccountEntity) -> Result<AppAccountEntity, sqlx::Error>;
     async fn find_by_id_and_app_id(
         &self,
@@ -83,9 +85,25 @@ impl AppAccountService<'_> {
         if param.app_id.as_deref() != Some(app_id.as_str()) {
             return Err(OpenApiStatus::ClientUnauthorized.into());
         }
+        let user_id = param.user_id.as_deref().unwrap_or_default();
+        let Some(user_type) = self.store.find_user_type_by_id(user_id).await? else {
+            return Err(OpenApiStatus::UserNotExist.into());
+        };
+        if UserType::get_user_type(&user_type).is_admin() {
+            return Err(OpenApiStatus::UserNotExist.into());
+        }
+        // 0.1.7 apps that only carry app_account:* scopes normally have no
+        // organization scope configured (it was optional); Java's createAppAccount
+        // did not enforce is_user_allowed either. Keep the organization check only
+        // for apps that have opted into an organization scope.
+        if !app.open_api_organization_ids.is_empty()
+            && !self.access.is_user_allowed(user_id).await?
+        {
+            return Err(OpenApiStatus::UserNotAllowed.into());
+        }
         let accounts = self
             .store
-            .find_by_app_id_and_user_id(&app_id, param.user_id.as_deref().unwrap_or_default())
+            .find_by_app_id_and_user_id(&app_id, user_id)
             .await?;
         if !accounts.is_empty() {
             if accounts
@@ -153,6 +171,8 @@ mod tests {
 
     fn scoped() -> StaticAccessContext {
         StaticAccessContext::authenticated(app(&["app_account:read", "app_account:write"]))
+            .with_allowed(&["org-1"])
+            .with_user_organizations("target-user", &["org-1"])
     }
 
     #[derive(Default)]
@@ -162,6 +182,8 @@ mod tests {
         saves: Mutex<Vec<AppAccountEntity>>,
         deletes: Mutex<Vec<String>>,
         list_result: Mutex<Option<Paged<AppAccountRow>>>,
+        admin_users: Mutex<Vec<String>>,
+        missing_users: Mutex<Vec<String>>,
     }
 
     #[async_trait]
@@ -200,6 +222,30 @@ mod tests {
                 })
                 .cloned()
                 .collect())
+        }
+
+        async fn find_user_type_by_id(&self, user_id: &str) -> Result<Option<String>, sqlx::Error> {
+            if self
+                .missing_users
+                .lock()
+                .unwrap()
+                .iter()
+                .any(|id| id == user_id)
+            {
+                return Ok(None);
+            }
+            let user_type = if self
+                .admin_users
+                .lock()
+                .unwrap()
+                .iter()
+                .any(|id| id == user_id)
+            {
+                "admin"
+            } else {
+                "user"
+            };
+            Ok(Some(user_type.to_string()))
         }
 
         async fn save(
@@ -373,6 +419,96 @@ mod tests {
                 .await
                 .unwrap()
         );
+    }
+
+    #[tokio::test]
+    async fn rejects_creating_account_for_unknown_user() {
+        let store = FakeStore::default();
+        store
+            .missing_users
+            .lock()
+            .unwrap()
+            .push("target-user".to_string());
+        let access = scoped();
+        let service = AppAccountService {
+            store: &store,
+            access: &access,
+        };
+        let error = service
+            .create_app_account(&create_param("app-1", "target-user", "alice"))
+            .await
+            .unwrap_err();
+        assert!(matches!(
+            error,
+            ServiceError::OpenApi(exception) if exception.status() == OpenApiStatus::UserNotExist
+        ));
+        assert!(store.saves.lock().unwrap().is_empty());
+    }
+
+    #[tokio::test]
+    async fn rejects_creating_account_for_administrator() {
+        let store = FakeStore::default();
+        store
+            .admin_users
+            .lock()
+            .unwrap()
+            .push("target-user".to_string());
+        let access = scoped();
+        let service = AppAccountService {
+            store: &store,
+            access: &access,
+        };
+        let error = service
+            .create_app_account(&create_param("app-1", "target-user", "alice"))
+            .await
+            .unwrap_err();
+        assert!(matches!(
+            error,
+            ServiceError::OpenApi(exception) if exception.status() == OpenApiStatus::UserNotExist
+        ));
+        assert!(store.saves.lock().unwrap().is_empty());
+    }
+
+    #[tokio::test]
+    async fn rejects_creating_account_for_user_outside_allowed_organizations() {
+        let store = FakeStore::default();
+        let access =
+            StaticAccessContext::authenticated(app(&["app_account:read", "app_account:write"]))
+                .with_allowed(&["org-1"]);
+        let service = AppAccountService {
+            store: &store,
+            access: &access,
+        };
+        let error = service
+            .create_app_account(&create_param("app-1", "target-user", "alice"))
+            .await
+            .unwrap_err();
+        assert!(matches!(
+            error,
+            ServiceError::OpenApi(exception) if exception.status() == OpenApiStatus::UserNotAllowed
+        ));
+        assert!(store.saves.lock().unwrap().is_empty());
+    }
+
+    #[tokio::test]
+    async fn app_account_only_client_without_organization_scope_can_create() {
+        // 0.1.7 app-account integrations were not gated by open_api_organization_ids,
+        // and apps that only request app_account:* scopes commonly leave it unset.
+        let store = FakeStore::default();
+        let mut app = app(&["app_account:write"]);
+        app.open_api_organization_ids.clear();
+        let access = StaticAccessContext::authenticated(app);
+        let service = AppAccountService {
+            store: &store,
+            access: &access,
+        };
+        assert!(
+            service
+                .create_app_account(&create_param("app-1", "target-user", "alice"))
+                .await
+                .unwrap()
+        );
+        assert_eq!(store.saves.lock().unwrap().len(), 1);
     }
 
     #[tokio::test]

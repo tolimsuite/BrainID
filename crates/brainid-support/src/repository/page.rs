@@ -158,6 +158,8 @@ impl Default for Sort {
 pub struct Filter {
     #[serde(default)]
     pub sorter: Option<String>,
+    #[serde(default)]
+    pub value: Option<String>,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]

@@ -10,7 +10,7 @@ use brainid_application_jwt::JwtProtocolConfig;
 use brainid_communal::constant::protocol_constants::jwt_endpoint_constants::JWT_SSO_PATH;
 use brainid_communal::enums::app::{JwtBindingType, JwtIdTokenSubjectType};
 use brainid_support::crypto::{
-    generate_rsa_key_pair, pem_encode, private_key_der, public_key_der, sha256_hex,
+    self, generate_rsa_key_pair, pem_encode, private_key_der, public_key_der, sha256_hex,
 };
 use brainid_support::i18n::Messages;
 
@@ -69,6 +69,26 @@ fn generates_verifiable_id_token_with_expected_claims() {
     )
     .expect("header json");
     assert_eq!(header, json!({"alg": "RS256"}));
+    let (signing_input, signature_part) = id_token
+        .token_value
+        .rsplit_once('.')
+        .expect("token has signature part");
+    let signature = base64::engine::general_purpose::URL_SAFE_NO_PAD
+        .decode(signature_part)
+        .expect("signature base64url");
+    assert_eq!(signature.len(), 256);
+    let public_key_der =
+        crypto::decode_base64(&crypto::strip_pem_armor(&public_key)).expect("public key base64");
+    let public_key = crypto::rsa_public_key_from_der(&public_key_der).expect("public key DER");
+    assert!(
+        crypto::rsa_verify(
+            crypto::RsaSignatureDigest::Sha256,
+            &public_key,
+            signing_input.as_bytes(),
+            &signature,
+        )
+        .expect("verification runs")
+    );
 
     assert_eq!(claims.issuer(), Some("https://idp.example.com"));
     assert_eq!(claims.subject(), Some("alice"));

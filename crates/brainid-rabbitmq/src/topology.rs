@@ -1,12 +1,14 @@
 use std::collections::BTreeMap;
 
 use crate::constant::{
-    CONFIG_REFRESH_ROUTING_KEY, DEAD_LETTER_EXCHANGE, EVENTS_EXCHANGE, MAIL_DEAD_LETTER_QUEUE,
-    MAIL_DEAD_LETTER_ROUTING_KEY, MAIL_SEND_QUEUE, MAIL_SEND_RETRY_QUEUE, MAIL_SEND_ROUTING_KEY,
-    OUTBOUND_MESSAGE_TTL_MILLIS, RETRY_DELAY_MILLIS, SESSION_REVOKED_DEAD_LETTER_QUEUE,
-    SESSION_REVOKED_DEAD_LETTER_ROUTING_KEY, SESSION_REVOKED_RETRY_QUEUE,
-    SESSION_REVOKED_ROUTING_KEY, SMS_DEAD_LETTER_QUEUE, SMS_DEAD_LETTER_ROUTING_KEY,
-    SMS_SEND_QUEUE, SMS_SEND_RETRY_QUEUE, SMS_SEND_ROUTING_KEY,
+    CONFIG_REFRESH_DEAD_LETTER_QUEUE, CONFIG_REFRESH_DEAD_LETTER_ROUTING_KEY, CONFIG_REFRESH_QUEUE,
+    CONFIG_REFRESH_RETRY_QUEUE, CONFIG_REFRESH_ROUTING_KEY, DEAD_LETTER_EXCHANGE, EVENTS_EXCHANGE,
+    MAIL_DEAD_LETTER_QUEUE, MAIL_DEAD_LETTER_ROUTING_KEY, MAIL_SEND_QUEUE, MAIL_SEND_RETRY_QUEUE,
+    MAIL_SEND_ROUTING_KEY, OUTBOUND_MESSAGE_TTL_MILLIS, RETRY_DELAY_MILLIS,
+    SESSION_REVOKED_DEAD_LETTER_QUEUE, SESSION_REVOKED_DEAD_LETTER_ROUTING_KEY,
+    SESSION_REVOKED_QUEUE, SESSION_REVOKED_RETRY_QUEUE, SESSION_REVOKED_ROUTING_KEY,
+    SMS_DEAD_LETTER_QUEUE, SMS_DEAD_LETTER_ROUTING_KEY, SMS_SEND_QUEUE, SMS_SEND_RETRY_QUEUE,
+    SMS_SEND_ROUTING_KEY,
 };
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -138,7 +140,16 @@ impl RabbitMqTopologyConfiguration {
     }
 
     pub fn config_refresh_queue(&self) -> Queue {
-        anonymous_queue(BTreeMap::new())
+        let mut arguments = BTreeMap::new();
+        arguments.insert(
+            "x-dead-letter-exchange",
+            ArgumentValue::Text(DEAD_LETTER_EXCHANGE),
+        );
+        arguments.insert(
+            "x-dead-letter-routing-key",
+            ArgumentValue::Text(CONFIG_REFRESH_DEAD_LETTER_ROUTING_KEY),
+        );
+        durable_queue_with_arguments(CONFIG_REFRESH_QUEUE, arguments)
     }
 
     pub fn config_refresh_binding(&self, queue: &Queue, exchange: &Exchange) -> Binding {
@@ -147,6 +158,26 @@ impl RabbitMqTopologyConfiguration {
             exchange: exchange.name,
             routing_key: CONFIG_REFRESH_ROUTING_KEY,
         }
+    }
+
+    pub fn config_refresh_dead_letter_queue(&self) -> Queue {
+        durable_queue(CONFIG_REFRESH_DEAD_LETTER_QUEUE)
+    }
+
+    pub fn config_refresh_dead_letter_binding(
+        &self,
+        queue: &Queue,
+        exchange: &Exchange,
+    ) -> Binding {
+        Binding {
+            destination: queue.name,
+            exchange: exchange.name,
+            routing_key: CONFIG_REFRESH_DEAD_LETTER_ROUTING_KEY,
+        }
+    }
+
+    pub fn config_refresh_retry_queue(&self) -> Queue {
+        retry_queue(CONFIG_REFRESH_RETRY_QUEUE, CONFIG_REFRESH_QUEUE)
     }
 
     pub fn session_revoked_queue(&self) -> Queue {
@@ -159,7 +190,7 @@ impl RabbitMqTopologyConfiguration {
             "x-dead-letter-routing-key",
             ArgumentValue::Text(SESSION_REVOKED_DEAD_LETTER_ROUTING_KEY),
         );
-        anonymous_queue(arguments)
+        durable_queue_with_arguments(SESSION_REVOKED_QUEUE, arguments)
     }
 
     pub fn session_revoked_binding(&self, queue: &Queue, exchange: &Exchange) -> Binding {
@@ -247,23 +278,15 @@ fn durable_queue_with_arguments(
     }
 }
 
-fn anonymous_queue(arguments: BTreeMap<&'static str, ArgumentValue>) -> Queue {
-    Queue {
-        name: None,
-        durable: false,
-        exclusive: true,
-        auto_delete: true,
-        arguments,
-    }
-}
-
 #[cfg(test)]
 mod tests {
     use crate::constant::{
-        CONFIG_REFRESH_ROUTING_KEY, DEAD_LETTER_EXCHANGE, EVENTS_EXCHANGE,
-        MAIL_DEAD_LETTER_ROUTING_KEY, MAIL_SEND_QUEUE, MAIL_SEND_RETRY_QUEUE,
-        MAIL_SEND_ROUTING_KEY, OUTBOUND_MESSAGE_TTL_MILLIS, RETRY_DELAY_MILLIS,
-        SESSION_REVOKED_DEAD_LETTER_QUEUE, SESSION_REVOKED_DEAD_LETTER_ROUTING_KEY,
+        CONFIG_REFRESH_DEAD_LETTER_QUEUE, CONFIG_REFRESH_DEAD_LETTER_ROUTING_KEY,
+        CONFIG_REFRESH_QUEUE, CONFIG_REFRESH_RETRY_QUEUE, CONFIG_REFRESH_ROUTING_KEY,
+        DEAD_LETTER_EXCHANGE, EVENTS_EXCHANGE, MAIL_DEAD_LETTER_ROUTING_KEY, MAIL_SEND_QUEUE,
+        MAIL_SEND_RETRY_QUEUE, MAIL_SEND_ROUTING_KEY, OUTBOUND_MESSAGE_TTL_MILLIS,
+        RETRY_DELAY_MILLIS, SESSION_REVOKED_DEAD_LETTER_QUEUE,
+        SESSION_REVOKED_DEAD_LETTER_ROUTING_KEY, SESSION_REVOKED_QUEUE,
         SESSION_REVOKED_RETRY_QUEUE, SESSION_REVOKED_ROUTING_KEY, SMS_SEND_QUEUE,
         SMS_SEND_RETRY_QUEUE, SMS_SEND_ROUTING_KEY,
     };
@@ -338,6 +361,10 @@ mod tests {
         let source = configuration.session_revoked_queue();
         let dead_letter = configuration.session_revoked_dead_letter_queue();
         let retry = configuration.session_revoked_retry_queue();
+        assert_eq!(source.name, Some(SESSION_REVOKED_QUEUE));
+        assert!(source.durable);
+        assert!(!source.exclusive);
+        assert!(!source.auto_delete);
         assert_argument(
             &source,
             "x-dead-letter-exchange",
@@ -375,6 +402,52 @@ mod tests {
             &retry,
             "x-dead-letter-routing-key",
             ArgumentValue::Text(SESSION_REVOKED_ROUTING_KEY),
+        );
+    }
+
+    #[test]
+    fn config_refresh_queue_is_durable_named_and_retries_through_dead_letter_queue() {
+        let configuration = RabbitMqTopologyConfiguration::new();
+        let queue = configuration.config_refresh_queue();
+        assert_eq!(queue.name, Some(CONFIG_REFRESH_QUEUE));
+        assert!(queue.durable);
+        assert!(!queue.exclusive);
+        assert!(!queue.auto_delete);
+        assert_argument(
+            &queue,
+            "x-dead-letter-exchange",
+            ArgumentValue::Text(DEAD_LETTER_EXCHANGE),
+        );
+        assert_argument(
+            &queue,
+            "x-dead-letter-routing-key",
+            ArgumentValue::Text(CONFIG_REFRESH_DEAD_LETTER_ROUTING_KEY),
+        );
+        let dead_letter = configuration.config_refresh_dead_letter_queue();
+        assert_eq!(dead_letter.name, Some(CONFIG_REFRESH_DEAD_LETTER_QUEUE));
+        assert!(dead_letter.durable);
+        assert_eq!(
+            configuration
+                .config_refresh_dead_letter_binding(
+                    &dead_letter,
+                    &configuration.dead_letter_exchange()
+                )
+                .routing_key,
+            CONFIG_REFRESH_DEAD_LETTER_ROUTING_KEY
+        );
+        let retry = configuration.config_refresh_retry_queue();
+        assert_eq!(retry.name, Some(CONFIG_REFRESH_RETRY_QUEUE));
+        assert!(retry.durable);
+        assert_argument(
+            &retry,
+            "x-message-ttl",
+            ArgumentValue::Unsigned(RETRY_DELAY_MILLIS),
+        );
+        assert_argument(&retry, "x-dead-letter-exchange", ArgumentValue::Text(""));
+        assert_argument(
+            &retry,
+            "x-dead-letter-routing-key",
+            ArgumentValue::Text(CONFIG_REFRESH_QUEUE),
         );
     }
 

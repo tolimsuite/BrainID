@@ -47,8 +47,32 @@ pub const MESSAGE_PROVIDER_EMAIL: &str =
     brainid_core::setting::message_setting_constants::MESSAGE_PROVIDER_EMAIL;
 pub const MESSAGE_SMS_PROVIDER: &str =
     brainid_core::setting::message_setting_constants::MESSAGE_SMS_PROVIDER;
-pub const IPADDRESS_SETTING_NAME: &str = "geolocation.ipaddress";
+pub const IPADDRESS_SETTING_NAME: &str =
+    brainid_core::setting::geo_ip_provider_constants::IPADDRESS_SETTING_NAME;
 pub const MAXMIND_PROVIDER: &str = "maxmind";
+
+/// Loads the same settings the legacy `ContentSecurityPolicyFilter` resolved:
+/// the configured CSP plus the object-storage domain added to `img-src`.
+pub async fn load_content_security_policy(pool: &sqlx::PgPool) -> Result<String, BrainIdException> {
+    let values = crate::handlers::db::load_settings_map(
+        pool,
+        &[
+            SECURITY_DEFENSE_POLICY_CONTENT_SECURITY_POLICY,
+            STORAGE_PROVIDER_KEY,
+        ],
+    )
+    .await
+    .map_err(|error| BrainIdException::new(error.to_string()))?;
+    content_security_policy_from_values(values)
+}
+
+pub fn content_security_policy_from_values(
+    values: BTreeMap<String, String>,
+) -> Result<String, BrainIdException> {
+    let settings = MapSettings { values };
+    brainid_core::security::configurer::resolve_content_security_policy(&settings)
+        .map_err(|error| BrainIdException::new(error.to_string()))
+}
 
 #[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase", default)]
@@ -488,6 +512,7 @@ pub fn mail_provider_config_to_setting(
 
 pub fn mail_provider_config_result(
     entity: Option<&SettingEntity>,
+    aes_secret: Option<&str>,
 ) -> Result<EmailProviderConfigResult, BrainIdException> {
     let Some(entity) = entity else {
         return Ok(EmailProviderConfigResult {
@@ -495,8 +520,17 @@ pub fn mail_provider_config_result(
             ..Default::default()
         });
     };
-    let config: MailProviderConfig = serde_json::from_str(entity.value.as_deref().unwrap_or("{}"))
-        .map_err(|_| BrainIdException::new(Messages::get0("error.mgt.mail.parse_failed")))?;
+    let mut config: MailProviderConfig =
+        serde_json::from_str(entity.value.as_deref().unwrap_or("{}"))
+            .map_err(|_| BrainIdException::new(Messages::get0("error.mgt.mail.parse_failed")))?;
+    // legacy's ContextService decrypts the stored provider secret on read.
+    if let (Some(cipher), Some(secret)) = (config.secret.as_deref(), aes_secret)
+        && !cipher.trim().is_empty()
+    {
+        config.secret = brainid_support::util::aes::decrypt(cipher, secret).map_err(|_| {
+            BrainIdException::new(Messages::get0("error.mgt.common.operation_failed"))
+        })?;
+    }
     Ok(EmailProviderConfigResult {
         provider: config.provider,
         port: config.port,
@@ -1548,7 +1582,7 @@ mod tests {
 
     #[test]
     fn mail_provider_result_is_disabled_when_unset_and_parses_when_set() {
-        let none = mail_provider_config_result(None).unwrap();
+        let none = mail_provider_config_result(None, None).unwrap();
         assert_eq!(none.enabled, Some(false));
         let config = MailProviderConfig {
             provider: Some(MailProvider::Customize),
@@ -1560,10 +1594,39 @@ mod tests {
             language: None,
         };
         let entity = mail_provider_config_to_setting(&config).unwrap();
-        let result = mail_provider_config_result(Some(&entity)).unwrap();
+        let result = mail_provider_config_result(Some(&entity), None).unwrap();
         assert_eq!(result.enabled, Some(true));
         assert_eq!(result.language, Some(Language::Zh));
         assert_eq!(result.port, Some(587));
+    }
+
+    #[test]
+    fn mail_provider_config_round_trip_decrypts_once_and_reencrypts_once() {
+        let secret_key = brainid_support::util::aes::generate_key();
+        let cipher = brainid_support::util::aes::encrypt("mail-secret", &secret_key)
+            .unwrap()
+            .unwrap();
+        let param = MailProviderSaveParam {
+            provider: Some(MailProvider::Customize),
+            language: Some(Language::Zh),
+            username: Some("user@example.com".to_string()),
+            secret: Some("mail-secret".to_string()),
+            smtp_url: Some("smtp.example.com".to_string()),
+            port: Some(587),
+            safety_type: Some(MailSafetyType::None),
+        };
+        let stored = build_mail_provider_config(&param, Some(cipher.clone())).unwrap();
+        let entity = mail_provider_config_to_setting(&stored).unwrap();
+        let result = mail_provider_config_result(Some(&entity), Some(&secret_key)).unwrap();
+        assert_eq!(result.secret.as_deref(), Some("mail-secret"));
+        let resaved_cipher =
+            brainid_support::util::aes::encrypt(result.secret.as_deref().unwrap(), &secret_key)
+                .unwrap()
+                .unwrap();
+        let resaved = build_mail_provider_config(&param, Some(resaved_cipher)).unwrap();
+        let entity = mail_provider_config_to_setting(&resaved).unwrap();
+        let round_trip = mail_provider_config_result(Some(&entity), Some(&secret_key)).unwrap();
+        assert_eq!(round_trip.secret.as_deref(), Some("mail-secret"));
     }
 
     #[test]
@@ -1661,6 +1724,33 @@ mod tests {
         let result = geo_location_config_result(Some(&entity)).unwrap().unwrap();
         assert_eq!(result.provider.as_deref(), Some("maxmind"));
         assert_eq!(result.config.unwrap().session_key.as_deref(), Some("key"));
+    }
+
+    #[test]
+    fn geoip_setting_name_is_the_key_read_by_the_initializer_and_geo_module() {
+        assert_eq!(IPADDRESS_SETTING_NAME, "geoip.config");
+        assert_eq!(
+            IPADDRESS_SETTING_NAME,
+            brainid_communal::geo::GEOIP_SETTING_NAME
+        );
+    }
+
+    #[test]
+    fn content_security_policy_uses_the_saved_policy_and_storage_domain() {
+        let values = BTreeMap::from([
+            (
+                SECURITY_DEFENSE_POLICY_CONTENT_SECURITY_POLICY.to_string(),
+                "default-src 'self'; img-src 'self';".to_string(),
+            ),
+            (
+                STORAGE_PROVIDER_KEY.to_string(),
+                r#"{"config":{"domain":"https://cdn.example.com"}}"#.to_string(),
+            ),
+        ]);
+        assert_eq!(
+            content_security_policy_from_values(values).unwrap(),
+            "default-src 'self'; img-src 'self' https://cdn.example.com;"
+        );
     }
 
     #[test]

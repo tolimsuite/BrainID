@@ -121,6 +121,7 @@ export default {
     'Please enter the JWT SSO URL',
   'pages.app.config.detail.protocol_config.jwt.redirect_url.rule.1.message':
     'Invalid JWT SSO URL format',
+  'pages.app.config.detail.protocol_config.jwt.target_link_url': 'Target Link URL',
   'pages.app.config.detail.protocol_config.jwt.target_link_url.extra':
     'The URL to redirect to after JWT SSO succeeds in the business system, usually a secondary page. When set, it is passed as target_link_url during SSO; otherwise a target_link_url request parameter is used if present. Optional.',
   'pages.app.config.detail.protocol_config.jwt.target_link_url.rule.0.message':

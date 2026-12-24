@@ -9,7 +9,10 @@ use serde::{Deserialize, Serialize};
 use sha1::Sha1;
 
 use crate::message::enums::SmsProvider;
-use crate::message::sms::{SendSmsRequest, SmsProviderSend, SmsResponse};
+use crate::message::sms::{
+    SMS_REQUEST_TIMEOUT, SendSmsRequest, SmsProviderSend, SmsResponse, sms_http_client,
+    sms_request_error_message,
+};
 use crate::validation::{ValidationViolation, finish, require_not_empty};
 
 pub const ALIYUN_SMS_ENDPOINT: &str = "https://dysmsapi.aliyuncs.com";
@@ -66,7 +69,7 @@ impl AliyunSmsProviderSend {
         Self {
             config,
             endpoint: endpoint.into(),
-            client: reqwest::Client::new(),
+            client: sms_http_client(SMS_REQUEST_TIMEOUT),
         }
     }
 
@@ -182,12 +185,12 @@ impl SmsProviderSend for AliyunSmsProviderSend {
             .await
         {
             Ok(response) => response,
-            Err(error) => return Some(self.failure(error.to_string())),
+            Err(error) => return Some(self.failure(sms_request_error_message(&error))),
         };
         let status = response.status();
         let text = match response.text().await {
             Ok(text) => text,
-            Err(error) => return Some(self.failure(error.to_string())),
+            Err(error) => return Some(self.failure(sms_request_error_message(&error))),
         };
         let parsed: Option<AliyunSendSmsResponseBody> = serde_json::from_str(&text).ok();
         if !status.is_success() {
@@ -226,7 +229,8 @@ impl SmsProviderSend for AliyunSmsProviderSend {
 mod tests {
     use super::*;
     use crate::message::sms::SmsParameters;
-    use crate::message::sms::test_server::spawn_http_server;
+    use crate::message::sms::test_server::{spawn_http_server, spawn_stalled_http_server};
+    use std::time::Duration;
 
     fn config() -> AliyunSmsProviderConfig {
         AliyunSmsProviderConfig {
@@ -376,5 +380,22 @@ mod tests {
         assert_eq!(response.success, Some(false));
         assert_eq!(response.provider, Some(SmsProvider::Aliyun));
         assert!(server.requests.lock().unwrap().is_empty());
+    }
+
+    #[tokio::test]
+    async fn aliyun_provider_maps_a_timed_out_request_to_the_localized_timeout_message() {
+        let endpoint = spawn_stalled_http_server().await;
+        let sender = AliyunSmsProviderSend {
+            config: config(),
+            endpoint,
+            client: crate::message::sms::sms_http_client(Duration::from_millis(200)),
+        };
+        let response = sender.send(request()).await.expect("provider responds");
+        assert_eq!(response.success, Some(false));
+        assert_eq!(
+            response.message.as_deref(),
+            Some(Messages::get0("error.communal.sms.timeout").as_str())
+        );
+        assert_eq!(response.provider, Some(SmsProvider::Aliyun));
     }
 }

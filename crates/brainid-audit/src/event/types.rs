@@ -1282,10 +1282,17 @@ impl EventType {
     }
 
     pub fn from_code(code: &str) -> Option<EventType> {
-        Self::ALL
-            .iter()
-            .copied()
-            .find(|event_type| event_type.code_str() == code)
+        Self::ALL.iter().copied().find(|event_type| {
+            event_type.code_str() == code || event_type.legacy_codes().contains(&code)
+        })
+    }
+
+    pub const fn legacy_codes(self) -> &'static [&'static str] {
+        match self {
+            EventType::LoginUc => &["brainid:event:login:portal"],
+            EventType::LogoutUcUc => &["brainid:event:logout:portal"],
+            _ => &[],
+        }
     }
 }
 
@@ -1324,5 +1331,32 @@ impl<'de> Deserialize<'de> for EventType {
         let code = String::deserialize(deserializer)?;
         Self::from_code(&code)
             .ok_or_else(|| D::Error::custom(EnumParseError::new("EventType", &code)))
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::EventType;
+
+    #[test]
+    fn reads_legacy_portal_event_codes_as_uc() {
+        assert_eq!(
+            EventType::from_code("brainid:event:login:portal"),
+            Some(EventType::LoginUc)
+        );
+        assert_eq!(
+            EventType::from_code("brainid:event:logout:portal"),
+            Some(EventType::LogoutUcUc)
+        );
+        assert_eq!(
+            serde_json::from_str::<EventType>("\"brainid:event:login:portal\"").unwrap(),
+            EventType::LoginUc
+        );
+        assert_eq!(EventType::LoginUc.code_str(), "brainid:event:login:uc");
+        assert_eq!(
+            EventType::LoginUc.legacy_codes(),
+            &["brainid:event:login:portal"]
+        );
+        assert!(EventType::LoginMgt.legacy_codes().is_empty());
     }
 }

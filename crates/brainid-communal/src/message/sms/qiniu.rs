@@ -5,10 +5,12 @@ use chrono::Utc;
 use hmac::{Hmac, Mac};
 use serde::{Deserialize, Serialize};
 use sha1::Sha1;
-use std::time::Duration;
 
 use crate::message::enums::SmsProvider;
-use crate::message::sms::{SendSmsRequest, SmsParameters, SmsProviderSend, SmsResponse};
+use crate::message::sms::{
+    SMS_REQUEST_TIMEOUT, SendSmsRequest, SmsParameters, SmsProviderSend, SmsResponse,
+    sms_http_client_builder, sms_request_error_message,
+};
 use crate::validation::{ValidationViolation, finish, require_not_empty};
 
 pub const QINIU_SMS_ENDPOINT: &str = "https://sms.qiniuapi.com";
@@ -69,14 +71,10 @@ impl QiNiuSmsProviderSend {
     }
 
     pub fn with_endpoint(config: QiNiuSmsProviderConfig, endpoint: impl Into<String>) -> Self {
-        // Qiniu SDK Configuration defaults: connect timeout 10s, read timeout 30s,
-        // write timeout 0 (no timeout).
-        let client = reqwest::Client::builder()
-            .connect_timeout(Duration::from_secs(10))
-            .timeout(Duration::from_secs(30))
+        let client = sms_http_client_builder(SMS_REQUEST_TIMEOUT)
             .user_agent(QINIU_SMS_USER_AGENT)
             .build()
-            .unwrap_or_else(|_| reqwest::Client::new());
+            .expect("SMS HTTP client configuration is valid");
         Self {
             config,
             endpoint: endpoint.into(),
@@ -97,6 +95,22 @@ impl QiNiuSmsProviderSend {
             Some(false),
             Some(SmsProvider::Qiniu),
         )
+    }
+
+    fn request_failure(&self, error: &reqwest::Error) -> SmsResponse {
+        let message = sms_request_error_message(error);
+        if error.is_timeout() {
+            tracing::error!(
+                "{}",
+                Messages::get(
+                    "log.communal.sms.qiniu.send_failed",
+                    std::slice::from_ref(&message)
+                )
+            );
+            SmsResponse::new(Some(message), Some(false), Some(SmsProvider::Qiniu))
+        } else {
+            self.failure(message)
+        }
     }
 
     fn signing_string(host: &str, date: &str, body: &str) -> String {
@@ -162,12 +176,12 @@ impl SmsProviderSend for QiNiuSmsProviderSend {
             .await
         {
             Ok(response) => response,
-            Err(error) => return Some(self.failure(error.to_string())),
+            Err(error) => return Some(self.request_failure(&error)),
         };
         let status = response.status();
         let text = match response.text().await {
             Ok(text) => text,
-            Err(error) => return Some(self.failure(error.to_string())),
+            Err(error) => return Some(self.request_failure(&error)),
         };
         if !status.is_success() {
             // The Qiniu SDK throws QiniuException for any response with status >= 300;
@@ -201,7 +215,8 @@ impl SmsProviderSend for QiNiuSmsProviderSend {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::message::sms::test_server::spawn_http_server;
+    use crate::message::sms::test_server::{spawn_http_server, spawn_stalled_http_server};
+    use std::time::Duration;
 
     fn config() -> QiNiuSmsProviderConfig {
         QiNiuSmsProviderConfig {
@@ -309,5 +324,22 @@ mod tests {
         sender.send(request()).await.expect("provider responds");
         let captured = server.requests.lock().unwrap().clone();
         assert_eq!(captured[0].header("User-Agent"), Some(QINIU_SMS_USER_AGENT));
+    }
+
+    #[tokio::test]
+    async fn qiniu_provider_maps_a_timed_out_request_to_the_localized_timeout_message() {
+        let endpoint = spawn_stalled_http_server().await;
+        let sender = QiNiuSmsProviderSend {
+            config: config(),
+            endpoint,
+            client: crate::message::sms::sms_http_client(Duration::from_millis(200)),
+        };
+        let response = sender.send(request()).await.expect("provider responds");
+        assert_eq!(response.success, Some(false));
+        assert_eq!(
+            response.message.as_deref(),
+            Some(Messages::get0("error.communal.sms.timeout").as_str())
+        );
+        assert_eq!(response.provider, Some(SmsProvider::Qiniu));
     }
 }

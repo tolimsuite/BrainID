@@ -103,13 +103,15 @@ describe('SecuritySettingPage', () => {
     window.history.replaceState(null, '', '/security/setting?tab=authentication_policy');
     renderWithProviders(<Setting />);
 
-    expect(await screen.findByText('用户范围')).toBeDefined();
+    expect(await screen.findByRole('button', { name: /新建策略/ })).toBeDefined();
     expect(screen.getByRole('tab', { name: '认证策略' }).getAttribute('aria-selected')).toBe(
       'true'
     );
     expect(screen.queryByText('用户并发数')).toBeNull();
     await waitFor(() => {
-      expect(mocks.getPolicyList).toHaveBeenCalledWith({ current: 1, pageSize: 100 });
+      expect(mocks.getPolicyList).toHaveBeenCalledWith(
+        expect.objectContaining({ current: 1, pageSize: 10 })
+      );
     });
   });
 
@@ -118,7 +120,7 @@ describe('SecuritySettingPage', () => {
 
     fireEvent.click(await screen.findByRole('tab', { name: '认证策略' }));
 
-    expect(await screen.findByText('用户范围')).toBeDefined();
+    expect(await screen.findByRole('button', { name: /新建策略/ })).toBeDefined();
     expect(window.location.search).toBe('?tab=authentication_policy');
     expect(screen.queryByText('用户并发数')).toBeNull();
   });

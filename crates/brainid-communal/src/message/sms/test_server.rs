@@ -70,6 +70,20 @@ pub async fn spawn_http_server(status: u16, body: &str) -> TestHttpServer {
     }
 }
 
+pub async fn spawn_stalled_http_server() -> String {
+    let listener = TcpListener::bind("127.0.0.1:0")
+        .await
+        .expect("stalled server binds");
+    let address = listener.local_addr().expect("stalled server address");
+    tokio::spawn(async move {
+        let mut held = Vec::new();
+        while let Ok((stream, _)) = listener.accept().await {
+            held.push(stream);
+        }
+    });
+    format!("http://{address}")
+}
+
 async fn handle_connection(mut stream: TcpStream, state: SharedServerState) {
     let mut buffer = Vec::new();
     let mut chunk = [0u8; 4096];

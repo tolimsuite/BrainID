@@ -466,6 +466,61 @@ impl UserStore for SqlxUserStore {
         Ok(())
     }
 
+    async fn update_user_with_detail(
+        &self,
+        user: &UserEntity,
+        detail: &UserDetailEntity,
+        insert_detail: bool,
+    ) -> Result<(), sqlx::Error> {
+        let mut tx = self.pool.begin().await?;
+        sqlx::query(
+            "UPDATE brainid_user SET email_ = $2, email_verified = $3, phone_ = $4, phone_area_code = $5, full_name = $6, nick_name = $7, avatar_ = $8, status_ = $9, expire_date = $10, remark_ = $11, update_by = $12, update_time = $13 WHERE id_ = $1 AND (is_deleted IS NULL OR is_deleted = FALSE)",
+        )
+        .bind(user.base.id.as_deref())
+        .bind(user.email.as_deref())
+        .bind(user.email_verified)
+        .bind(user.phone.as_deref())
+        .bind(user.phone_area_code.as_deref())
+        .bind(user.full_name.as_deref())
+        .bind(user.nick_name.as_deref())
+        .bind(user.avatar.as_deref())
+        .bind(user.status.map(|value| value.code_str().to_string()))
+        .bind(user.expire_date)
+        .bind(user.base.remark.as_deref())
+        .bind(AUDIT_USER)
+        .bind(now())
+        .execute(&mut *tx)
+        .await?;
+        if insert_detail {
+            sqlx::query(
+                "INSERT INTO brainid_user_detail (id_, user_id, id_card, address_, create_by, update_by, create_time, update_time, is_deleted) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, FALSE)",
+            )
+            .bind(detail.base.id.as_deref())
+            .bind(detail.user_id.as_deref())
+            .bind(detail.id_card.as_deref())
+            .bind(detail.address.as_deref())
+            .bind(AUDIT_USER)
+            .bind(AUDIT_USER)
+            .bind(now())
+            .bind(now())
+            .execute(&mut *tx)
+            .await?;
+        } else {
+            sqlx::query(
+                "UPDATE brainid_user_detail SET id_card = $2, address_ = $3, update_by = $4, update_time = $5 WHERE id_ = $1 AND (is_deleted IS NULL OR is_deleted = FALSE)",
+            )
+            .bind(detail.base.id.as_deref())
+            .bind(detail.id_card.as_deref())
+            .bind(detail.address.as_deref())
+            .bind(AUDIT_USER)
+            .bind(now())
+            .execute(&mut *tx)
+            .await?;
+        }
+        tx.commit().await?;
+        Ok(())
+    }
+
     async fn add_organization_member(
         &self,
         org_id: &str,
@@ -483,6 +538,71 @@ impl UserStore for SqlxUserStore {
         .bind(now())
         .execute(&self.pool)
         .await?;
+        Ok(())
+    }
+
+    async fn create_user_with_detail_and_membership(
+        &self,
+        user: &UserEntity,
+        detail: &UserDetailEntity,
+        org_id: &str,
+    ) -> Result<(), sqlx::Error> {
+        let mut tx = self.pool.begin().await?;
+        sqlx::query(
+            "INSERT INTO brainid_user (id_, username_, user_type, password_, email_, phone_, phone_area_code, full_name, nick_name, avatar_, data_origin, identity_source_id, email_verified, phone_verified, external_id, expire_date, status_, auth_total, last_update_password_time, create_by, update_by, remark_, create_time, update_time, is_deleted) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17, $18, $19, $20, $21, $22, $23, $24, FALSE)",
+        )
+        .bind(user.base.id.as_deref())
+        .bind(user.username.as_deref())
+        .bind(user.user_type.as_ref().map(|value| value.r#type.as_str()))
+        .bind(user.password.as_deref())
+        .bind(user.email.as_deref())
+        .bind(user.phone.as_deref())
+        .bind(user.phone_area_code.as_deref())
+        .bind(user.full_name.as_deref())
+        .bind(user.nick_name.as_deref())
+        .bind(user.avatar.as_deref())
+        .bind(user.data_origin.as_deref())
+        .bind(user.identity_source_id.as_deref())
+        .bind(user.email_verified)
+        .bind(user.phone_verified)
+        .bind(user.external_id.as_deref())
+        .bind(user.expire_date)
+        .bind(user.status.map(|value| value.code_str().to_string()))
+        .bind(user.auth_total)
+        .bind(user.last_update_password_time)
+        .bind(AUDIT_USER)
+        .bind(AUDIT_USER)
+        .bind(user.base.remark.as_deref())
+        .bind(now())
+        .bind(now())
+        .execute(&mut *tx)
+        .await?;
+        sqlx::query(
+            "INSERT INTO brainid_user_detail (id_, user_id, id_card, address_, create_by, update_by, create_time, update_time, is_deleted) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, FALSE)",
+        )
+        .bind(detail.base.id.as_deref())
+        .bind(detail.user_id.as_deref())
+        .bind(detail.id_card.as_deref())
+        .bind(detail.address.as_deref())
+        .bind(AUDIT_USER)
+        .bind(AUDIT_USER)
+        .bind(now())
+        .bind(now())
+        .execute(&mut *tx)
+        .await?;
+        sqlx::query(
+            "INSERT INTO brainid_organization_member (id_, org_id, user_id, create_by, update_by, create_time, update_time, is_deleted) VALUES ($1, $2, $3, $4, $5, $6, $7, FALSE)",
+        )
+        .bind(Uuid::new_v4().to_string())
+        .bind(org_id)
+        .bind(user.base.id.as_deref())
+        .bind(AUDIT_USER)
+        .bind(AUDIT_USER)
+        .bind(now())
+        .bind(now())
+        .execute(&mut *tx)
+        .await?;
+        tx.commit().await?;
         Ok(())
     }
 
@@ -524,6 +644,34 @@ impl UserStore for SqlxUserStore {
         .bind(user_id)
         .execute(&self.pool)
         .await?;
+        Ok(())
+    }
+
+    async fn soft_delete_user_with_relations(&self, id: &str) -> Result<(), sqlx::Error> {
+        let mut tx = self.pool.begin().await?;
+        sqlx::query("UPDATE brainid_user SET is_deleted = TRUE WHERE id_ = $1")
+            .bind(id)
+            .execute(&mut *tx)
+            .await?;
+        sqlx::query(
+            "UPDATE brainid_user_detail SET is_deleted = TRUE WHERE user_id = $1 AND (is_deleted IS NULL OR is_deleted = FALSE)",
+        )
+        .bind(id)
+        .execute(&mut *tx)
+        .await?;
+        sqlx::query(
+            "UPDATE brainid_organization_member SET is_deleted = TRUE WHERE user_id = $1 AND (is_deleted IS NULL OR is_deleted = FALSE)",
+        )
+        .bind(id)
+        .execute(&mut *tx)
+        .await?;
+        sqlx::query(
+            "UPDATE brainid_user_group_member SET is_deleted = TRUE WHERE user_id = $1 AND (is_deleted IS NULL OR is_deleted = FALSE)",
+        )
+        .bind(id)
+        .execute(&mut *tx)
+        .await?;
+        tx.commit().await?;
         Ok(())
     }
 }

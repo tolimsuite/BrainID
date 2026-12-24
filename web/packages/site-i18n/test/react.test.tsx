@@ -167,4 +167,18 @@ describe('useClientLocaleSync', () => {
     });
     expect(document.documentElement.lang).toBe('zh-CN');
   });
+
+  it('sets the document language when the resolved locale already matches the active locale', async () => {
+    window.localStorage.setItem(LOCALE_COOKIE_NAME, 'en-US');
+    const i18n = createTestI18n();
+    render(
+      <I18nProvider i18n={i18n}>
+        <ClientSyncProbe />
+      </I18nProvider>
+    );
+
+    await waitFor(() => {
+      expect(document.documentElement.lang).toBe('en-US');
+    });
+  });
 });

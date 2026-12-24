@@ -8,8 +8,8 @@ use crate::credentials::load_certificate_der;
 use crate::error::SamlAuthenticationException;
 use crate::request::SamlHttpRequest;
 use crate::xml_security::{
-    XmlSignatureAlgorithm, XmlSignatureError, certificate_public_key, has_xml_signature,
-    validate_xml_signature, verify_signature_bytes,
+    XmlSignatureAlgorithm, XmlSignatureError, has_xml_signature, validate_xml_signature,
+    verify_signature_bytes,
 };
 
 fn has_text(value: Option<&str>) -> bool {
@@ -93,11 +93,9 @@ impl SamlSignatureValidator {
         if signature_bytes.len() > MAX_MESSAGE_BYTES as usize {
             return Err(SamlAuthenticationException::signature_invalid());
         }
-        let public_key = certificate_public_key(certificate_der)
-            .map_err(|_| SamlAuthenticationException::signing_certificate_invalid())?;
         let valid = verify_signature_bytes(
             algorithm,
-            &public_key,
+            certificate_der,
             signed_content.as_bytes(),
             &signature_bytes,
         )

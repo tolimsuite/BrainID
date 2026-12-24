@@ -108,7 +108,7 @@ impl SecurityTaskRepository for PgSecurityTaskRepository {
         let pool = self.database.pool.clone();
         self.database.run(async move {
             let result = sqlx::query(
-                "UPDATE brainid_user SET status_ = $1 WHERE status_ = $2 AND update_time < $3 AND COALESCE(is_deleted, false) = false",
+                "UPDATE brainid_user SET status_ = $1, lock_expired_time = NULL WHERE status_ = $2 AND COALESCE(is_deleted, false) = false AND lock_expired_time IS NOT NULL AND ((lock_expired_time > update_time AND lock_expired_time <= CURRENT_TIMESTAMP) OR (lock_expired_time <= update_time AND update_time < $3))",
             )
             .bind(enabled.code_str())
             .bind(locked.code_str())

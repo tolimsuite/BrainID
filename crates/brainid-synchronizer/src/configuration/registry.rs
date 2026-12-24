@@ -17,8 +17,8 @@ use crate::configuration::container::IdentitySourceBeanContainer;
 use crate::configuration::factory::IdentitySourceFactory;
 use crate::repository::IdentitySourceRepository;
 use crate::task::{
-    IdentitySourceSyncTask, LOCK_LEASE, SyncLock, SyncTask, SyncTaskScheduler, combine_results,
-    identity_source_lock_key,
+    IdentitySourceSyncTask, LOCK_LEASE, SyncLock, SyncTask, SyncTaskScheduler,
+    identity_source_lock_key, run_lease_guarded,
 };
 
 pub struct IdentitySourceBeanRegistry {
@@ -136,7 +136,9 @@ impl IdentitySourceBeanRegistry {
     }
 
     async fn destroy_identity_source_sync_task(&self, id: &str) -> Result<(), BrainIdException> {
-        self.scheduler.remove_cron_task(id).await
+        self.scheduler
+            .remove_cron_task(&get_source_bean_name(id))
+            .await
     }
 }
 
@@ -211,9 +213,7 @@ impl IdentitySourceEventListener for IdentitySourceBeanRegistry {
                 Ok(None) => return Ok(()),
                 Err(error) => return Err(error),
             };
-            let sync_result = identity_source.sync(TriggerType::Manual).await;
-            let release_result = lease.release().await;
-            combine_results(sync_result, release_result)
+            run_lease_guarded(lease, identity_source.sync(TriggerType::Manual)).await
         })
         .await;
         tracing::info!(
@@ -313,7 +313,11 @@ mod tests {
             Some("0 30 8 ? * 1")
         );
         let calls = scheduler.calls();
-        assert_eq!(calls.first().map(String::as_str), Some("remove:source-id"));
+        let expected_remove = format!("remove:{bean_name}");
+        assert_eq!(
+            calls.first().map(String::as_str),
+            Some(expected_remove.as_str())
+        );
         assert!(
             calls
                 .iter()
@@ -382,8 +386,9 @@ mod tests {
             scheduler
                 .calls()
                 .iter()
-                .any(|call| call == "remove:source-id")
+                .any(|call| call == &format!("remove:{bean_name}"))
         );
+        assert!(scheduler.task_ids().is_empty());
     }
 
     #[tokio::test]

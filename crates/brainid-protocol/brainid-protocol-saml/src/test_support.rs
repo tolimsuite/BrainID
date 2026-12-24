@@ -1,9 +1,8 @@
 use std::sync::OnceLock;
 
 use chrono::{Duration, Utc};
-use rsa::RsaPrivateKey;
 
-use brainid_support::crypto::{self, CertificateInput};
+use brainid_support::crypto::{self, CertificateInput, RsaPrivateKey};
 
 use crate::credentials::SigningCredentials;
 

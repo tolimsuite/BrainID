@@ -17,9 +17,10 @@ use tracing::error;
 
 use crate::config::RabbitMqConfig;
 use crate::constant::{
+    CONFIG_REFRESH_DEAD_LETTER_QUEUE, CONFIG_REFRESH_QUEUE, CONFIG_REFRESH_RETRY_QUEUE,
     CONFIG_REFRESH_ROUTING_KEY, MAIL_DEAD_LETTER_QUEUE, MAIL_SEND_QUEUE, MAIL_SEND_RETRY_QUEUE,
-    SESSION_REVOKED_DEAD_LETTER_QUEUE, SESSION_REVOKED_RETRY_QUEUE, SESSION_REVOKED_ROUTING_KEY,
-    SMS_DEAD_LETTER_QUEUE, SMS_SEND_QUEUE, SMS_SEND_RETRY_QUEUE,
+    SESSION_REVOKED_DEAD_LETTER_QUEUE, SESSION_REVOKED_QUEUE, SESSION_REVOKED_RETRY_QUEUE,
+    SESSION_REVOKED_ROUTING_KEY, SMS_DEAD_LETTER_QUEUE, SMS_SEND_QUEUE, SMS_SEND_RETRY_QUEUE,
 };
 use crate::error::RabbitMqError;
 use crate::retry::RetryPublisher;
@@ -46,8 +47,8 @@ pub enum ConsumerQueue {
 impl ConsumerQueue {
     pub fn name(self) -> &'static str {
         match self {
-            Self::ConfigRefresh => "configRefreshQueue",
-            Self::SessionRevoked => "sessionRevokedQueue",
+            Self::ConfigRefresh => CONFIG_REFRESH_QUEUE,
+            Self::SessionRevoked => SESSION_REVOKED_QUEUE,
             Self::MailSend => MAIL_SEND_QUEUE,
             Self::SmsSend => SMS_SEND_QUEUE,
             Self::MailDeadLetter => MAIL_DEAD_LETTER_QUEUE,
@@ -99,17 +100,13 @@ pub fn handle_delivery(
             ),
             _ => unreachable!("only dead-letter queues have a retry queue"),
         };
-        return match retry_publisher.publish_to_retry_queue(message, retry_queue) {
-            Ok(true) => DeliveryAction::Ack,
-            Ok(false) => {
-                error!("{}", Messages::get0(exhausted_key));
-                DeliveryAction::Ack
-            }
-            Err(error) => {
-                error!(error = %error, "{}", Messages::get0(publish_failed_key));
-                DeliveryAction::Requeue
-            }
-        };
+        return handle_dead_letter_retry(
+            retry_queue,
+            publish_failed_key,
+            exhausted_key,
+            message,
+            retry_publisher,
+        );
     }
     let payload = match std::str::from_utf8(&message.body) {
         Ok(payload) => payload,
@@ -131,6 +128,26 @@ pub fn handle_delivery(
                 Messages::get0("log.rabbitmq.message_processing_failed")
             );
             DeliveryAction::Reject
+        }
+    }
+}
+
+fn handle_dead_letter_retry(
+    retry_queue: &'static str,
+    publish_failed_key: &'static str,
+    exhausted_key: &'static str,
+    message: &Message,
+    retry_publisher: &dyn RetryPublisher,
+) -> DeliveryAction {
+    match retry_publisher.publish_to_retry_queue(message, retry_queue) {
+        Ok(true) => DeliveryAction::Ack,
+        Ok(false) => {
+            error!("{}", Messages::get0(exhausted_key));
+            DeliveryAction::Ack
+        }
+        Err(error) => {
+            error!(error = %error, "{}", Messages::get0(publish_failed_key));
+            DeliveryAction::Requeue
         }
     }
 }
@@ -180,9 +197,15 @@ struct DeclaredTopology {
 }
 
 struct ConsumerSpec {
-    queue: ConsumerQueue,
+    target: ConsumerTarget,
     queue_name: String,
     consumer_tag: &'static str,
+}
+
+#[derive(Clone, Copy)]
+enum ConsumerTarget {
+    Queue(ConsumerQueue),
+    ConfigRefreshDeadLetter,
 }
 
 fn transport_error(error: impl std::fmt::Display) -> RabbitMqError {
@@ -283,6 +306,8 @@ async fn declare_topology(channel: &Channel) -> Result<DeclaredTopology, RabbitM
     let sms_retry = topology.sms_send_retry_queue();
     let session_dead_letter = topology.session_revoked_dead_letter_queue();
     let session_retry = topology.session_revoked_retry_queue();
+    let config_dead_letter = topology.config_refresh_dead_letter_queue();
+    let config_retry = topology.config_refresh_retry_queue();
     for queue in [
         &mail_send,
         &sms_send,
@@ -292,6 +317,8 @@ async fn declare_topology(channel: &Channel) -> Result<DeclaredTopology, RabbitM
         &sms_retry,
         &session_dead_letter,
         &session_retry,
+        &config_dead_letter,
+        &config_retry,
     ] {
         declare_queue(channel, queue).await?;
     }
@@ -301,6 +328,7 @@ async fn declare_topology(channel: &Channel) -> Result<DeclaredTopology, RabbitM
         topology.mail_dead_letter_binding(&mail_dead_letter, &dead_letter),
         topology.sms_dead_letter_binding(&sms_dead_letter, &dead_letter),
         topology.session_revoked_dead_letter_binding(&session_dead_letter, &dead_letter),
+        topology.config_refresh_dead_letter_binding(&config_dead_letter, &dead_letter),
     ] {
         declare_binding(channel, &binding).await?;
     }
@@ -414,37 +442,42 @@ fn message_from_parts(
 fn consumer_specs(declared: DeclaredTopology) -> Vec<ConsumerSpec> {
     vec![
         ConsumerSpec {
-            queue: ConsumerQueue::ConfigRefresh,
+            target: ConsumerTarget::Queue(ConsumerQueue::ConfigRefresh),
             queue_name: declared.config_refresh_queue,
             consumer_tag: "brainid-config-refresh",
         },
         ConsumerSpec {
-            queue: ConsumerQueue::SessionRevoked,
+            target: ConsumerTarget::ConfigRefreshDeadLetter,
+            queue_name: CONFIG_REFRESH_DEAD_LETTER_QUEUE.to_string(),
+            consumer_tag: "brainid-config-refresh-dead-letter",
+        },
+        ConsumerSpec {
+            target: ConsumerTarget::Queue(ConsumerQueue::SessionRevoked),
             queue_name: declared.session_revoked_queue,
             consumer_tag: "brainid-session-revoked",
         },
         ConsumerSpec {
-            queue: ConsumerQueue::MailSend,
+            target: ConsumerTarget::Queue(ConsumerQueue::MailSend),
             queue_name: MAIL_SEND_QUEUE.to_string(),
             consumer_tag: "brainid-mail-send",
         },
         ConsumerSpec {
-            queue: ConsumerQueue::SmsSend,
+            target: ConsumerTarget::Queue(ConsumerQueue::SmsSend),
             queue_name: SMS_SEND_QUEUE.to_string(),
             consumer_tag: "brainid-sms-send",
         },
         ConsumerSpec {
-            queue: ConsumerQueue::MailDeadLetter,
+            target: ConsumerTarget::Queue(ConsumerQueue::MailDeadLetter),
             queue_name: MAIL_DEAD_LETTER_QUEUE.to_string(),
             consumer_tag: "brainid-mail-dead-letter",
         },
         ConsumerSpec {
-            queue: ConsumerQueue::SmsDeadLetter,
+            target: ConsumerTarget::Queue(ConsumerQueue::SmsDeadLetter),
             queue_name: SMS_DEAD_LETTER_QUEUE.to_string(),
             consumer_tag: "brainid-sms-dead-letter",
         },
         ConsumerSpec {
-            queue: ConsumerQueue::SessionRevokedDeadLetter,
+            target: ConsumerTarget::Queue(ConsumerQueue::SessionRevokedDeadLetter),
             queue_name: SESSION_REVOKED_DEAD_LETTER_QUEUE.to_string(),
             consumer_tag: "brainid-session-revoked-dead-letter",
         },
@@ -488,13 +521,24 @@ async fn run_session(
             )
             .await
             .map_err(transport_error)?;
-        let queue = spec.queue;
-        streams.push(Box::pin(consumer.map(move |delivery| (queue, delivery))));
+        let target = spec.target;
+        streams.push(Box::pin(consumer.map(move |delivery| (target, delivery))));
     }
-    while let Some((queue, delivery)) = streams.next().await {
+    while let Some((target, delivery)) = streams.next().await {
         let delivery = delivery.map_err(transport_error)?;
         let message = message_from_delivery(&delivery);
-        let action = handle_delivery(queue, &message, handler, retry_publisher);
+        let action = match target {
+            ConsumerTarget::Queue(queue) => {
+                handle_delivery(queue, &message, handler, retry_publisher)
+            }
+            ConsumerTarget::ConfigRefreshDeadLetter => handle_dead_letter_retry(
+                CONFIG_REFRESH_RETRY_QUEUE,
+                "log.rabbitmq.config_refresh_retry_publish_failed",
+                "log.rabbitmq.config_refresh_retry_exhausted",
+                &message,
+                retry_publisher,
+            ),
+        };
         match action {
             DeliveryAction::Ack => delivery
                 .ack(BasicAckOptions::default())
@@ -527,10 +571,11 @@ mod tests {
 
     use super::{
         ConsumerHandler, ConsumerQueue, DeliveryAction, argument_amqp_value, field_table,
-        handle_delivery,
+        handle_dead_letter_retry, handle_delivery,
     };
     use crate::constant::{
-        MAIL_SEND_RETRY_QUEUE, SESSION_REVOKED_RETRY_QUEUE, SMS_SEND_RETRY_QUEUE,
+        CONFIG_REFRESH_RETRY_QUEUE, MAIL_SEND_RETRY_QUEUE, SESSION_REVOKED_RETRY_QUEUE,
+        SMS_SEND_RETRY_QUEUE,
     };
     use crate::error::RabbitMqError;
     use crate::retry::RetryPublisher;
@@ -675,6 +720,21 @@ mod tests {
         assert_eq!(
             session_retry.calls.lock().unwrap()[0].0,
             SESSION_REVOKED_RETRY_QUEUE
+        );
+        let config_retry = RecordingRetryPublisher::default();
+        assert_eq!(
+            handle_dead_letter_retry(
+                CONFIG_REFRESH_RETRY_QUEUE,
+                "log.rabbitmq.config_refresh_retry_publish_failed",
+                "log.rabbitmq.config_refresh_retry_exhausted",
+                &message("{}"),
+                &config_retry,
+            ),
+            DeliveryAction::Ack
+        );
+        assert_eq!(
+            config_retry.calls.lock().unwrap()[0].0,
+            CONFIG_REFRESH_RETRY_QUEUE
         );
     }
 

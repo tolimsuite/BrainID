@@ -34,8 +34,24 @@ pub fn redis_url() -> String {
     if password.is_empty() {
         format!("redis://{host}:{port}/{database}")
     } else {
-        format!("redis://:{password}@{host}:{port}/{database}")
+        format!(
+            "redis://:{}@{host}:{port}/{database}",
+            encode_redis_password(&password)
+        )
     }
+}
+
+fn encode_redis_password(password: &str) -> String {
+    let mut encoded = String::with_capacity(password.len());
+    for byte in password.bytes() {
+        if byte.is_ascii_alphanumeric() || matches!(byte, b'-' | b'.' | b'_' | b'~') {
+            encoded.push(byte as char);
+        } else {
+            encoded.push('%');
+            encoded.push_str(&format!("{byte:02X}"));
+        }
+    }
+    encoded
 }
 
 pub fn listen_port(default: u16) -> u16 {
@@ -43,4 +59,25 @@ pub fn listen_port(default: u16) -> u16 {
         .ok()
         .and_then(|value| value.parse().ok())
         .unwrap_or(default)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn redis_url_percent_encodes_reserved_password_characters() {
+        let encoded = encode_redis_password("p@ss:/#?% word");
+        assert_eq!(encoded, "p%40ss%3A%2F%23%3F%25%20word");
+        let url = format!("redis://:{encoded}@redis.example.com:6380/9");
+        let parsed = url::Url::parse(&url).unwrap();
+        assert_eq!(parsed.host_str(), Some("redis.example.com"));
+        assert_eq!(parsed.port(), Some(6380));
+        assert_eq!(parsed.password(), Some(encoded.as_str()));
+    }
+
+    #[test]
+    fn redis_url_keeps_unreserved_password_characters() {
+        assert_eq!(encode_redis_password("Az09-._~"), "Az09-._~");
+    }
 }

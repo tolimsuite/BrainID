@@ -31,6 +31,7 @@ export interface UserListQuery {
   email?: string;
   phone?: string;
   status?: string;
+  dataOrigin?: string;
   organizationId?: string;
   inclSubOrganization?: boolean;
   keyword?: string;
@@ -124,6 +125,7 @@ export async function getUserList(query: UserListQuery): Promise<PageUserListRes
     organizationId: query.organizationId,
     inclSubOrganization: query.inclSubOrganization,
     status: query.status,
+    dataOrigin: query.dataOrigin,
     keyword: query.keyword,
     includeAdministrator: query.includeAdministrator
   } as ListRequest);

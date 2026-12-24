@@ -100,6 +100,7 @@ export default {
   'pages.app.config.detail.protocol_config.jwt.redirect_url.rule.0.message': '请输入JWT应用SSO地址',
   'pages.app.config.detail.protocol_config.jwt.redirect_url.rule.1.message':
     'JWT应用SSO地址格式不正确',
+  'pages.app.config.detail.protocol_config.jwt.target_link_url': '目标链接地址',
   'pages.app.config.detail.protocol_config.jwt.target_link_url.extra':
     '业务系统中在JWT SSO成功后重定向的URL，一般用于跳转到二级菜单等，若设置了该URL，在JWT SSO时会以参数target_link_url优先传递该值，若未设置该值，此时若SSO中有请求参数target_link_url，则会按照请求参数传递该值。此项可选。',
   'pages.app.config.detail.protocol_config.jwt.target_link_url.rule.0.message': '地址格式不正确',

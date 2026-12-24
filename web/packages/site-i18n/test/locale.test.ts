@@ -94,4 +94,17 @@ describe('resolveInitialLocale', () => {
     stubLanguages(['zh-TW']);
     expect(resolveInitialLocale(SUPPORTED, 'en-US')).toBe('zh-CN');
   });
+
+  it('uses a supported cookie locale when no stored preference exists', () => {
+    document.cookie = `${LOCALE_COOKIE_NAME}=zh-CN; path=/`;
+    stubLanguages(['en-US']);
+    expect(resolveInitialLocale(SUPPORTED, 'en-US')).toBe('zh-CN');
+  });
+
+  it('prefers the cookie over stored and system locales', () => {
+    window.localStorage.setItem(LOCALE_COOKIE_NAME, 'en-US');
+    document.cookie = `${LOCALE_COOKIE_NAME}=zh-CN; path=/`;
+    stubLanguages(['en-US']);
+    expect(resolveInitialLocale(SUPPORTED, 'en-US')).toBe('zh-CN');
+  });
 });

@@ -75,6 +75,7 @@ pub struct AuthorizationTokens {
     pub access_token: Option<AuthorizationToken<OAuth2AccessToken>>,
     pub refresh_token: Option<AuthorizationToken<OAuth2RefreshToken>>,
     pub id_token: Option<AuthorizationToken<OidcIdToken>>,
+    pub previous_refresh_tokens: Vec<OAuth2RefreshToken>,
 }
 
 #[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
@@ -212,6 +213,16 @@ impl OAuth2Authorization {
         self.tokens.refresh_token.as_ref()
     }
 
+    pub fn previous_refresh_tokens(&self) -> &[OAuth2RefreshToken] {
+        &self.tokens.previous_refresh_tokens
+    }
+
+    pub fn matches_retired_refresh_token(&self, token: &str) -> bool {
+        self.tokens.previous_refresh_tokens.iter().any(|retired| {
+            crate::token_generation::constant_time_token_equals(token, &retired.token_value)
+        })
+    }
+
     pub fn id_token(&self) -> Option<&AuthorizationToken<OidcIdToken>> {
         self.tokens.id_token.as_ref()
     }
@@ -249,6 +260,9 @@ impl OAuth2Authorization {
         {
             return Some(TokenKind::IdToken);
         }
+        if self.matches_retired_refresh_token(token) {
+            return Some(TokenKind::RefreshToken);
+        }
         None
     }
 
@@ -271,6 +285,7 @@ impl OAuth2Authorization {
                         .refresh_token
                         .as_ref()
                         .is_some_and(|stored| stored.token.token_value == token)
+                    || self.matches_retired_refresh_token(token)
             }
             Some(TokenType::State) => self.state() == Some(token),
             Some(TokenType::Code) => self
@@ -283,11 +298,13 @@ impl OAuth2Authorization {
                 .access_token
                 .as_ref()
                 .is_some_and(|stored| stored.token.token_value == token),
-            Some(TokenType::RefreshToken) => self
-                .tokens
-                .refresh_token
-                .as_ref()
-                .is_some_and(|stored| stored.token.token_value == token),
+            Some(TokenType::RefreshToken) => {
+                self.tokens
+                    .refresh_token
+                    .as_ref()
+                    .is_some_and(|stored| stored.token.token_value == token)
+                    || self.matches_retired_refresh_token(token)
+            }
             Some(TokenType::IdToken) => self
                 .tokens
                 .id_token

@@ -1,0 +1,80 @@
+<?xml version="1.0" encoding="UTF-8" standalone="no"?>
+<databaseChangeLog
+        xmlns="http://www.liquibase.org/xml/ns/dbchangelog"
+        xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+        xsi:schemaLocation="http://www.liquibase.org/xml/ns/dbchangelog https://www.liquibase.org/xml/ns/dbchangelog/dbchangelog-4.3.xsd
+          http://www.liquibase.org/xml/ns/dbchangelog https://www.liquibase.org/xml/ns/pro/liquibase-pro-4.3.xsd">
+    <property name="brainid_table_prefix" value="brainid_"/>
+    <changeSet author="BrainID" id="1.5.1-user-active-unique-preflight">
+        <sql>
+            UPDATE ${brainid_table_prefix}user target
+            SET is_deleted = TRUE,
+                username_ = 'deleted:' || md5(target.id_),
+                email_ = NULL,
+                phone_ = NULL,
+                phone_area_code = NULL
+            FROM (
+                SELECT id_
+                FROM (
+                    SELECT id_,
+                           ROW_NUMBER() OVER (
+                               PARTITION BY username_
+                               ORDER BY (is_deleted IS NULL), last_auth_time DESC NULLS LAST,
+                                        update_time DESC NULLS LAST, create_time DESC NULLS LAST, id_
+                           ) AS position
+                    FROM ${brainid_table_prefix}user
+                    WHERE is_deleted IS NOT TRUE
+                ) ranked
+                WHERE position > 1
+            ) duplicates
+            WHERE target.id_ = duplicates.id_
+        </sql>
+        <sql>
+            UPDATE ${brainid_table_prefix}user target
+            SET is_deleted = TRUE,
+                username_ = 'deleted:' || md5(target.id_),
+                email_ = NULL,
+                phone_ = NULL,
+                phone_area_code = NULL
+            FROM (
+                SELECT id_
+                FROM (
+                    SELECT id_,
+                           ROW_NUMBER() OVER (
+                               PARTITION BY email_
+                               ORDER BY (is_deleted IS NULL), last_auth_time DESC NULLS LAST,
+                                        update_time DESC NULLS LAST, create_time DESC NULLS LAST, id_
+                           ) AS position
+                    FROM ${brainid_table_prefix}user
+                    WHERE is_deleted IS NOT TRUE AND email_ IS NOT NULL
+                ) ranked
+                WHERE position > 1
+            ) duplicates
+            WHERE target.id_ = duplicates.id_
+        </sql>
+        <sql>
+            UPDATE ${brainid_table_prefix}user target
+            SET is_deleted = TRUE,
+                username_ = 'deleted:' || md5(target.id_),
+                email_ = NULL,
+                phone_ = NULL,
+                phone_area_code = NULL
+            FROM (
+                SELECT id_
+                FROM (
+                    SELECT id_,
+                           ROW_NUMBER() OVER (
+                               PARTITION BY phone_, phone_area_code
+                               ORDER BY (is_deleted IS NULL), last_auth_time DESC NULLS LAST,
+                                        update_time DESC NULLS LAST, create_time DESC NULLS LAST, id_
+                           ) AS position
+                    FROM ${brainid_table_prefix}user
+                    WHERE is_deleted IS NOT TRUE AND phone_ IS NOT NULL
+                ) ranked
+                WHERE position > 1
+            ) duplicates
+            WHERE target.id_ = duplicates.id_
+        </sql>
+        <sql>UPDATE ${brainid_table_prefix}user SET is_deleted = FALSE WHERE is_deleted IS NULL</sql>
+    </changeSet>
+</databaseChangeLog>

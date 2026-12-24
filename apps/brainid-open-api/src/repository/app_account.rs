@@ -170,6 +170,15 @@ impl AppAccountStore for SqlxAppAccountStore {
         Ok(rows.into_iter().map(AppAccountRow::into_entity).collect())
     }
 
+    async fn find_user_type_by_id(&self, user_id: &str) -> Result<Option<String>, sqlx::Error> {
+        sqlx::query_scalar(
+            "SELECT user_type FROM brainid_user WHERE id_ = $1 AND (is_deleted IS NULL OR is_deleted = FALSE) LIMIT 1",
+        )
+        .bind(user_id)
+        .fetch_optional(&self.pool)
+        .await
+    }
+
     async fn save(&self, mut entity: AppAccountEntity) -> Result<AppAccountEntity, sqlx::Error> {
         let id = entity
             .base

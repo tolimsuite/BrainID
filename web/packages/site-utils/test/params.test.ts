@@ -33,7 +33,13 @@ describe('filterParamConverter', () => {
   it('converts table filters into indexed filter params', () => {
     expect(filterParamConverter({ status: ['enabled'], name: null })).toEqual({
       'filters[0].sorter': 'status',
+      'filters[0].value': 'enabled',
       'filters[1].sorter': 'name'
     });
+    expect(filterParamConverter({ level: [1, 2] })).toEqual({
+      'filters[0].sorter': 'level',
+      'filters[0].value': '1,2'
+    });
+    expect(filterParamConverter({ status: [] })).toEqual({ 'filters[0].sorter': 'status' });
   });
 });

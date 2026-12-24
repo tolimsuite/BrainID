@@ -127,6 +127,8 @@ export default {
     '登录开放中心，点击应用，在凭证与基础信息页面查看 APP Secret。',
   'pages.account.identity_source_detail.basic_config.fei_shu.encrypt_key.extra':
     '飞书事件订阅的 EncryptKey，可以在飞书开放平台应用详情的「事件订阅」页面获取。如果你需要开启实时同步，此参数必填。',
+  'pages.account.identity_source_detail.basic_config.fei_shu.encrypt_key': '加密密钥',
   'pages.account.identity_source_detail.basic_config.fei_shu.verification_token.extra':
-    '飞书事件订阅的 VerificationToken，可以在飞书开放平台应用详情的「事件订阅」页面获取。如果你需要开启实时同步，此参数必填。'
+    '飞书事件订阅的 VerificationToken，可以在飞书开放平台应用详情的「事件订阅」页面获取。如果你需要开启实时同步，此参数必填。',
+  'pages.account.identity_source_detail.basic_config.fei_shu.verification_token': '验证令牌'
 };

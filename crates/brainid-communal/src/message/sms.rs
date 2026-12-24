@@ -1,7 +1,9 @@
 use std::collections::BTreeMap;
 use std::fmt;
+use std::time::Duration;
 
 use async_trait::async_trait;
+use brainid_support::i18n::Messages;
 use serde::de::{MapAccess, Visitor};
 use serde::ser::SerializeMap;
 use serde::{Deserialize, Deserializer, Serialize, Serializer};
@@ -14,11 +16,35 @@ pub mod qiniu;
 pub mod tencent;
 
 #[cfg(test)]
-mod test_server;
+pub(crate) mod test_server;
 
 pub use aliyun::{AliyunSmsProviderConfig, AliyunSmsProviderSend};
 pub use qiniu::{QiNiuSmsProviderConfig, QiNiuSmsProviderSend};
 pub use tencent::{TencentSmsProviderConfig, TencentSmsProviderSend};
+
+pub(crate) const SMS_CONNECT_TIMEOUT: Duration = Duration::from_secs(10);
+pub(crate) const SMS_REQUEST_TIMEOUT: Duration = Duration::from_secs(30);
+
+pub(crate) fn sms_http_client_builder(timeout: Duration) -> reqwest::ClientBuilder {
+    reqwest::Client::builder()
+        .connect_timeout(SMS_CONNECT_TIMEOUT.min(timeout))
+        .read_timeout(timeout)
+        .timeout(timeout)
+}
+
+pub(crate) fn sms_http_client(timeout: Duration) -> reqwest::Client {
+    sms_http_client_builder(timeout)
+        .build()
+        .expect("SMS HTTP client configuration is valid")
+}
+
+pub(crate) fn sms_request_error_message(error: &reqwest::Error) -> String {
+    if error.is_timeout() {
+        Messages::get0("error.communal.sms.timeout")
+    } else {
+        error.to_string()
+    }
+}
 
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
 pub struct SmsParameters {

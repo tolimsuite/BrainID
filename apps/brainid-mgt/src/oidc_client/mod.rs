@@ -273,6 +273,7 @@ pub enum TokenExchangeError {
 
 // legacy Security's NimbusJwtDecoder disables Nimbus refresh-ahead and rate limiting.
 const JWKS_CACHE_LIFETIME: StdDuration = StdDuration::from_secs(300);
+const UNKNOWN_KID_REFRESH_INTERVAL: StdDuration = StdDuration::from_secs(30);
 
 struct CachedJwks {
     jwks_uri: String,
@@ -284,6 +285,7 @@ struct CachedJwks {
 pub struct OidcHttpClient {
     client: reqwest::Client,
     jwks_cache: Arc<tokio::sync::Mutex<Option<CachedJwks>>>,
+    unknown_kid_refresh: Arc<tokio::sync::Mutex<Option<std::time::Instant>>>,
 }
 
 impl Default for OidcHttpClient {
@@ -297,6 +299,7 @@ impl OidcHttpClient {
         Self {
             client: reqwest::Client::new(),
             jwks_cache: Arc::new(tokio::sync::Mutex::new(None)),
+            unknown_kid_refresh: Arc::new(tokio::sync::Mutex::new(None)),
         }
     }
 
@@ -399,6 +402,27 @@ impl OidcHttpClient {
         Ok(keys)
     }
 
+    pub async fn refresh_jwks_for_unknown_kid(
+        &self,
+        settings: &OidcClientSettings,
+    ) -> Result<Option<JsonWebKeySet>, String> {
+        let mut last_refresh = self.unknown_kid_refresh.lock().await;
+        let now = std::time::Instant::now();
+        if !should_refresh_unknown_kid(*last_refresh, now) {
+            return Ok(None);
+        }
+        *last_refresh = Some(now);
+        let jwks_uri = settings.jwks_uri();
+        let keys = self.fetch_jwks_remote(&jwks_uri).await?;
+        let mut cache = self.jwks_cache.lock().await;
+        *cache = Some(CachedJwks {
+            jwks_uri,
+            keys: keys.clone(),
+            fetched_at: std::time::Instant::now(),
+        });
+        Ok(Some(keys))
+    }
+
     async fn fetch_jwks_remote(&self, jwks_uri: &str) -> Result<JsonWebKeySet, String> {
         let response = self
             .client
@@ -423,6 +447,13 @@ impl OidcHttpClient {
 
 fn form_encode(value: &str) -> String {
     url::form_urlencoded::byte_serialize(value.as_bytes()).collect()
+}
+
+fn should_refresh_unknown_kid(
+    last_refresh: Option<std::time::Instant>,
+    now: std::time::Instant,
+) -> bool {
+    last_refresh.is_none_or(|last| now.duration_since(last) >= UNKNOWN_KID_REFRESH_INTERVAL)
 }
 
 #[async_trait]
@@ -1395,15 +1426,45 @@ async fn handle_callback(
         .await
         .map_err(|message| CallbackError::Login(format!("invalid_id_token: {message}")))?;
     let expected_nonce = code_challenge_s256(&stored.nonce);
-    let claims = validate_id_token(
+    let claims = match validate_id_token(
         &id_token,
         &jwks,
         &client.settings.auth_base_url,
         MGT_CLIENT_ID,
         &expected_nonce,
         Utc::now(),
-    )
-    .map_err(|error| CallbackError::Login(error.code().to_string()))?;
+    ) {
+        Ok(claims) => claims,
+        Err(JwtVerificationError::Key) => {
+            let refreshed = match client
+                .http
+                .refresh_jwks_for_unknown_kid(&client.settings)
+                .await
+            {
+                Ok(Some(keys)) => keys,
+                Ok(None) => client
+                    .http
+                    .fetch_jwks(&client.settings)
+                    .await
+                    .map_err(|message| {
+                        CallbackError::Login(format!("invalid_id_token: {message}"))
+                    })?,
+                Err(message) => {
+                    return Err(CallbackError::Login(format!("invalid_id_token: {message}")));
+                }
+            };
+            validate_id_token(
+                &id_token,
+                &refreshed,
+                &client.settings.auth_base_url,
+                MGT_CLIENT_ID,
+                &expected_nonce,
+                Utc::now(),
+            )
+            .map_err(|error| CallbackError::Login(error.code().to_string()))?
+        }
+        Err(error) => return Err(CallbackError::Login(error.code().to_string())),
+    };
     let user = match client.users.find_user_details(&claims.subject).await? {
         Some(user) if admin_is_eligible(&user) => user,
         _ => {
@@ -1683,8 +1744,16 @@ pub async fn back_channel_logout(State(state): State<AppState>, request: Request
     ) {
         Ok(claims) => claims,
         Err(JwtVerificationError::Key | JwtVerificationError::Signature) => {
-            let refreshed = match client.http.refresh_jwks(&client.settings).await {
-                Ok(jwks) => jwks,
+            let refreshed = match client
+                .http
+                .refresh_jwks_for_unknown_kid(&client.settings)
+                .await
+            {
+                Ok(Some(jwks)) => jwks,
+                Ok(None) => match client.http.fetch_jwks(&client.settings).await {
+                    Ok(jwks) => jwks,
+                    Err(message) => return backchannel_internal_error(&message),
+                },
                 Err(message) => return backchannel_internal_error(&message),
             };
             match validate_logout_token(

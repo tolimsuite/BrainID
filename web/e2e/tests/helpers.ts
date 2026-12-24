@@ -3,6 +3,7 @@ import { fileURLToPath } from 'node:url';
 
 import { expect } from '@playwright/test';
 import type { Page } from '@playwright/test';
+import { apiBasePath } from '@brainid/api-client';
 
 export const ADMIN_USERNAME = process.env.BRAINID_E2E_ADMIN_USERNAME ?? 'parsonbyte';
 export const ADMIN_PASSWORD = process.env.BRAINID_E2E_ADMIN_PASSWORD ?? 'brainid.cn';
@@ -16,9 +17,19 @@ export const STORAGE_STATE = {
 };
 
 const IGNORED_CONSOLE_ERRORS = [
-  /Failed to load resource: the server responded with a status of 401/,
   /^Warning:/
 ];
+const UNAUTHORIZED_CONSOLE_ERROR =
+  /Failed to load resource: the server responded with a status of 401/;
+const ALLOWED_UNAUTHORIZED_PATHS = new Set([`${apiBasePath}/session/current_user`]);
+
+function isAllowedUnauthorizedUrl(url: string): boolean {
+  try {
+    return ALLOWED_UNAUTHORIZED_PATHS.has(new URL(url).pathname);
+  } catch {
+    return false;
+  }
+}
 
 export function watchConsole(page: Page): string[] {
   const errors: string[] = [];
@@ -30,7 +41,21 @@ export function watchConsole(page: Page): string[] {
     if (IGNORED_CONSOLE_ERRORS.some((pattern) => pattern.test(text))) {
       return;
     }
+    if (
+      UNAUTHORIZED_CONSOLE_ERROR.test(text) &&
+      isAllowedUnauthorizedUrl(message.location().url)
+    ) {
+      return;
+    }
     errors.push(text);
+  });
+  page.on('response', (response) => {
+    if (
+      response.status() === 401 &&
+      !isAllowedUnauthorizedUrl(response.url())
+    ) {
+      errors.push(`Unexpected 401 response: ${response.url()}`);
+    }
   });
   page.on('pageerror', (error) => {
     errors.push(error.message);

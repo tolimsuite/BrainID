@@ -159,7 +159,7 @@ struct FakeState {
 
 struct FakeOidc {
     issuer: String,
-    kid: String,
+    kid: Mutex<String>,
     private: RsaPrivateKey,
     public: RsaPublicKey,
     state: Mutex<FakeState>,
@@ -186,7 +186,7 @@ impl FakeOidcServer {
         let base_url = format!("http://{}", listener.local_addr().unwrap());
         let shared = Arc::new(FakeOidc {
             issuer: base_url.clone(),
-            kid: "test-key".to_string(),
+            kid: Mutex::new("test-key".to_string()),
             private,
             public,
             state: Mutex::new(FakeState {
@@ -227,6 +227,10 @@ impl FakeOidcServer {
 
     fn set_nonce(&self, nonce: &str) {
         self.shared.state.lock().unwrap().nonce = nonce.to_string();
+    }
+
+    fn rotate_kid(&self, kid: &str) {
+        *self.shared.kid.lock().unwrap() = kid.to_string();
     }
 
     fn requests(&self) -> Vec<TokenRequestRecord> {
@@ -295,9 +299,10 @@ async fn fake_token(
                     if let Some(sid) = &state.sid {
                         claims["sid"] = json!(sid);
                     }
+                    let kid = server.kid.lock().unwrap().clone();
                     let id_token = sign_jwt(
                         &server.private,
-                        json!({ "alg": "RS256", "kid": server.kid }),
+                        json!({ "alg": "RS256", "kid": kid }),
                         claims,
                     );
                     (
@@ -326,7 +331,7 @@ async fn fake_jwks(AxumState(server): AxumState<Arc<FakeOidc>>) -> Response {
     axum::Json(json!({
         "keys": [{
             "kty": "RSA",
-            "kid": server.kid,
+            "kid": server.kid.lock().unwrap().clone(),
             "alg": "RS256",
             "use": "sig",
             "n": URL_SAFE_NO_PAD.encode(server.public.n().to_bytes_be()),
@@ -549,7 +554,7 @@ fn logout_token(
     }
     sign_jwt(
         &server.shared.private,
-        json!({ "alg": "RS256", "typ": "logout+jwt", "kid": server.shared.kid }),
+        json!({ "alg": "RS256", "typ": "logout+jwt", "kid": server.shared.kid.lock().unwrap().clone() }),
         claims,
     )
 }
@@ -1338,4 +1343,34 @@ fn logout_url_is_omitted_without_an_id_token() {
 fn api_rest_result_shape_is_unchanged_by_logout_result() {
     let value = serde_json::to_value(ApiRestResult::ok(LogoutResult { logout_url: None })).unwrap();
     assert_eq!(value["result"], json!({}));
+}
+
+#[tokio::test]
+async fn callback_refreshes_jwks_cache_when_id_token_kid_rotates() {
+    let server = FakeOidcServer::start().await;
+    let store = Arc::new(MemoryOidcClientStore::new());
+    let admins = FakeAdmins::with_user(active_admin());
+    let app = build_app(settings_for(&server), store.clone(), admins);
+    let first = complete_login(&app, &server, &store).await;
+    assert_eq!(first.response_status, StatusCode::FOUND);
+    assert!(!first.session_id.is_empty());
+    server.rotate_kid("rotated-key");
+    let second = complete_login(&app, &server, &store).await;
+    assert_eq!(second.response_status, StatusCode::FOUND);
+    assert!(!second.session_id.is_empty());
+    assert_ne!(first.id_token, second.id_token);
+}
+
+#[test]
+fn unknown_kid_refresh_is_throttled() {
+    let now = std::time::Instant::now();
+    assert!(should_refresh_unknown_kid(None, now));
+    assert!(!should_refresh_unknown_kid(
+        Some(now),
+        now + std::time::Duration::from_secs(29)
+    ));
+    assert!(should_refresh_unknown_kid(
+        Some(now),
+        now + UNKNOWN_KID_REFRESH_INTERVAL
+    ));
 }

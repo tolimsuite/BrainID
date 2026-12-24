@@ -3,10 +3,12 @@ use std::sync::Arc;
 use async_trait::async_trait;
 use brainid_communal::entity::account::UserEntity;
 use brainid_core::context;
+use brainid_core::error::CoreError;
 use brainid_core::setting::SettingRepository;
+use brainid_core::setting::security_setting_constants::SECURITY_DEFENSE_POLICY_AUTO_UNLOCK_TIME;
 use brainid_support::exception::BrainIdException;
 use brainid_support::i18n::Messages;
-use chrono::NaiveDateTime;
+use chrono::{NaiveDateTime, TimeDelta};
 
 use crate::ports::AttemptCounter;
 
@@ -45,7 +47,7 @@ pub trait LoginFailureUserStore: Send + Sync {
     async fn lock_user(
         &self,
         user_id: &str,
-        locked_at: NaiveDateTime,
+        locked_until: NaiveDateTime,
     ) -> Result<(), BrainIdException>;
 }
 
@@ -76,6 +78,19 @@ pub async fn record_login_failure(
         context::login_failure_count(settings).map_err(|error| error.into_brain_id_exception())?;
     let duration_minutes = context::login_failure_duration(settings)
         .map_err(|error| error.into_brain_id_exception())?;
+    let auto_unlock_minutes =
+        context::auto_unlock_time(settings).map_err(|error| error.into_brain_id_exception())?;
+    let invalid_auto_unlock = || {
+        CoreError::InvalidSetting {
+            name: SECURITY_DEFENSE_POLICY_AUTO_UNLOCK_TIME.to_string(),
+            value: auto_unlock_minutes.to_string(),
+        }
+        .into_brain_id_exception()
+    };
+    let delta = TimeDelta::try_minutes(auto_unlock_minutes).ok_or_else(invalid_auto_unlock)?;
+    let locked_until = now
+        .checked_add_signed(delta)
+        .ok_or_else(invalid_auto_unlock)?;
     let key = format!("{LOGIN_FAILURE_KEY_PREFIX}{user_id}");
     let count = counter.increment(&key).await?;
     if count == 1 {
@@ -83,7 +98,7 @@ pub async fn record_login_failure(
         counter.expire(&key, seconds).await?;
     }
     if count > maximum {
-        users.lock_user(user_id, now).await?;
+        users.lock_user(user_id, locked_until).await?;
         counter.delete(&key).await?;
     }
     Ok(())
@@ -131,12 +146,12 @@ mod tests {
         async fn lock_user(
             &self,
             user_id: &str,
-            locked_at: NaiveDateTime,
+            locked_until: NaiveDateTime,
         ) -> Result<(), BrainIdException> {
             self.locked
                 .lock()
                 .unwrap()
-                .push((user_id.to_string(), locked_at));
+                .push((user_id.to_string(), locked_until));
             Ok(())
         }
     }
@@ -233,6 +248,10 @@ mod tests {
             .await
             .unwrap();
         assert_eq!(users.locked.lock().unwrap()[0].0, "user-1");
+        assert_eq!(
+            users.locked.lock().unwrap()[0].1,
+            now() + TimeDelta::minutes(3)
+        );
         assert_eq!(
             counter.deleted.lock().unwrap().as_slice(),
             ["brainid:auth:login_failure:user-1"]

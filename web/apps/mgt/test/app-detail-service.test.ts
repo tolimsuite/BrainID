@@ -1,21 +1,41 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 const mocks = vi.hoisted(() => ({
-  mgtAppGroupGetAppGroupList: vi.fn()
+  mgtAppGroupGetAppGroupList: vi.fn(),
+  mgtAppAccountGetAppAccountList: vi.fn(),
+  mgtAppAccessPolicyGetAppAccessPolicyList: vi.fn()
 }));
 
 vi.mock('@brainid/api-client', () => ({
   apiClient: {
     appGroupManagement: {
       mgtAppGroupGetAppGroupList: mocks.mgtAppGroupGetAppGroupList
+    },
+    appAccount: {
+      mgtAppAccountGetAppAccountList: mocks.mgtAppAccountGetAppAccountList
+    },
+    appAccessPolicy: {
+      mgtAppAccessPolicyGetAppAccessPolicyList: mocks.mgtAppAccessPolicyGetAppAccessPolicyList
     }
   }
 }));
 
-import { getAllAppGroupList } from '../src/modules/app/app-detail/service';
+import {
+  getAppAccessPolicyList,
+  getAppAccountList,
+  getAllAppGroupList
+} from '../src/modules/app/app-detail/service';
 
 beforeEach(() => {
   mocks.mgtAppGroupGetAppGroupList.mockReset();
+  mocks.mgtAppAccountGetAppAccountList.mockReset();
+  mocks.mgtAppAccessPolicyGetAppAccessPolicyList.mockReset();
+  mocks.mgtAppAccountGetAppAccountList.mockResolvedValue({
+    data: { success: true, result: { list: [], pagination: { total: 0 } } }
+  });
+  mocks.mgtAppAccessPolicyGetAppAccessPolicyList.mockResolvedValue({
+    data: { success: true, result: { list: [], pagination: { total: 0 } } }
+  });
 });
 
 describe('getAllAppGroupList', () => {
@@ -62,5 +82,43 @@ describe('getAllAppGroupList', () => {
     });
 
     await expect(getAllAppGroupList()).resolves.toEqual([]);
+  });
+});
+
+describe('app detail list filters', () => {
+  it('forwards the app account username and account filters', async () => {
+    await getAppAccountList({
+      appId: 'app-1',
+      current: 1,
+      pageSize: 10,
+      username: 'alice',
+      account: 'corp-alice'
+    });
+
+    expect(mocks.mgtAppAccountGetAppAccountList).toHaveBeenCalledWith({
+      appId: 'app-1',
+      current: 1,
+      pageSize: 10,
+      username: 'alice',
+      account: 'corp-alice'
+    });
+  });
+
+  it('forwards the access policy subject name and type filters', async () => {
+    await getAppAccessPolicyList({
+      appId: 'app-1',
+      current: 1,
+      pageSize: 10,
+      subjectName: '研发',
+      subjectType: 'ORGANIZATION'
+    });
+
+    expect(mocks.mgtAppAccessPolicyGetAppAccessPolicyList).toHaveBeenCalledWith({
+      appId: 'app-1',
+      current: 1,
+      pageSize: 10,
+      subjectName: '研发',
+      subjectType: 'ORGANIZATION'
+    });
   });
 });

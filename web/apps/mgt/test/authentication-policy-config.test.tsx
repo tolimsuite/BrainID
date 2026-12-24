@@ -1,6 +1,6 @@
 import { createI18n } from '@brainid/site-i18n';
 import { I18nProvider } from '@brainid/site-i18n/react';
-import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { App } from 'antd';
 import type { ReactNode } from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -13,6 +13,9 @@ const mocks = vi.hoisted(() => ({
   getPolicyList: vi.fn(),
   createPolicy: vi.fn(),
   updatePolicy: vi.fn(),
+  deletePolicy: vi.fn(),
+  enablePolicy: vi.fn(),
+  disablePolicy: vi.fn(),
   getRegionOptions: vi.fn(),
   fetchPolicyUserGroups: vi.fn()
 }));
@@ -22,9 +25,9 @@ vi.mock('../src/modules/authn/authentication-policy/service', () => ({
   getPolicy: vi.fn(),
   createPolicy: mocks.createPolicy,
   updatePolicy: mocks.updatePolicy,
-  deletePolicy: vi.fn(),
-  enablePolicy: vi.fn(),
-  disablePolicy: vi.fn(),
+  deletePolicy: mocks.deletePolicy,
+  enablePolicy: mocks.enablePolicy,
+  disablePolicy: mocks.disablePolicy,
   getRegionOptions: mocks.getRegionOptions,
   searchPolicyUsers: vi.fn().mockResolvedValue([]),
   fetchPolicyUsersByIds: vi.fn().mockResolvedValue([]),
@@ -46,7 +49,18 @@ const existingPolicy = {
   regionScope: 'UNLIMITED',
   regionCodes: [],
   requireMfa: true,
-  enabled: true
+  enabled: true,
+  updateTime: '2026-12-10 10:00:00'
+};
+
+const secondPolicy = {
+  ...existingPolicy,
+  id: 'policy-2',
+  name: '普通登录策略',
+  description: '第二条策略',
+  priority: 20,
+  requireMfa: false,
+  enabled: false
 };
 
 function createTestI18n() {
@@ -65,11 +79,20 @@ function renderWithProviders(node: ReactNode) {
   );
 }
 
+async function editPolicy(name: string) {
+  const row = (await screen.findByText(name)).closest('tr');
+  expect(row).not.toBeNull();
+  fireEvent.click(within(row as HTMLElement).getByText('编辑'));
+}
+
 beforeEach(() => {
-  mocks.getPolicyList.mockResolvedValue({ list: [existingPolicy], total: 1 });
+  mocks.getPolicyList.mockResolvedValue({ list: [existingPolicy, secondPolicy], total: 2 });
   mocks.getRegionOptions.mockResolvedValue([{ code: '220000', name: '吉林' }]);
   mocks.createPolicy.mockResolvedValue({ success: true, result: 'policy-new' });
   mocks.updatePolicy.mockResolvedValue({ success: true, result: true });
+  mocks.deletePolicy.mockResolvedValue({ success: true, result: true });
+  mocks.enablePolicy.mockResolvedValue({ success: true, result: true });
+  mocks.disablePolicy.mockResolvedValue({ success: true, result: true });
   mocks.fetchPolicyUserGroups.mockResolvedValue({ data: [], total: 0 });
 });
 
@@ -81,21 +104,71 @@ afterEach(() => {
 });
 
 describe('AuthenticationPolicyConfig', () => {
-  it('renders the strategy configuration form with the current policy values', async () => {
-    window.history.replaceState({}, '', '/authn/authentication-policy');
+  it('lists all policies without loading the first one into the form', async () => {
     renderWithProviders(<AuthenticationPolicyConfig />);
 
+    expect(await screen.findByText('管理员二次验证')).toBeDefined();
+    expect(screen.getByText('普通登录策略')).toBeDefined();
+    expect(screen.queryByRole('button', { name: /保存策略/ })).toBeNull();
+    expect(mocks.updatePolicy).not.toHaveBeenCalled();
+    expect(mocks.getPolicyList).toHaveBeenCalledWith(
+      expect.objectContaining({ current: 1, pageSize: 10 })
+    );
+  });
+
+  it('opens the selected policy for editing and updates its own id', async () => {
+    renderWithProviders(<AuthenticationPolicyConfig />);
+    await editPolicy('普通登录策略');
+
     expect(await screen.findByText('用户范围')).toBeDefined();
-    expect(screen.getByText('用户范围')).toBeDefined();
-    expect(screen.getByText('排除用户')).toBeDefined();
-    expect(screen.getByText('时间范围')).toBeDefined();
-    expect(screen.getByText('区域范围')).toBeDefined();
-    expect(screen.getByText('二次认证')).toBeDefined();
-    expect(screen.getByText('策略效果')).toBeDefined();
-    expect(await screen.findByText('常开模式下每次登录都需要二次认证。')).toBeDefined();
-    expect(mocks.getPolicyList).toHaveBeenCalledWith({ current: 1, pageSize: 100 });
-    expect(mocks.getRegionOptions).toHaveBeenCalled();
-    expect(await screen.findByRole('radio', { name: '允许' })).toHaveProperty('checked', true);
+    expect(screen.getByDisplayValue('普通登录策略')).toBeDefined();
+    expect(mocks.updatePolicy).not.toHaveBeenCalled();
+
+    fireEvent.click(await screen.findByRole('switch'));
+    fireEvent.click(screen.getByRole('button', { name: /保存策略/ }));
+
+    await waitFor(() =>
+      expect(mocks.updatePolicy).toHaveBeenCalledWith(
+        'policy-2',
+        expect.objectContaining({
+          name: '普通登录策略',
+          description: '第二条策略',
+          priority: 20,
+          requireMfa: true,
+          effect: 'ALLOW'
+        })
+      )
+    );
+    expect(mocks.updatePolicy).toHaveBeenCalledTimes(1);
+    expect(mocks.createPolicy).not.toHaveBeenCalled();
+  });
+
+  it('creates a new policy from the list and returns to the list after saving', async () => {
+    renderWithProviders(<AuthenticationPolicyConfig />);
+
+    fireEvent.click(await screen.findByRole('button', { name: /新建策略/ }));
+    expect(await screen.findByDisplayValue('默认认证策略')).toBeDefined();
+    const callsBeforeSave = mocks.getPolicyList.mock.calls.length;
+    fireEvent.click(screen.getByRole('button', { name: /保存策略/ }));
+
+    await waitFor(() =>
+      expect(mocks.createPolicy).toHaveBeenCalledWith(
+        expect.objectContaining({
+          name: '默认认证策略',
+          priority: 100,
+          effect: 'ALLOW',
+          userScope: 'ALL_USERS',
+          timeScope: 'UNLIMITED',
+          regionScope: 'UNLIMITED',
+          requireMfa: false
+        })
+      )
+    );
+    expect(mocks.updatePolicy).not.toHaveBeenCalled();
+    expect(await screen.findByRole('button', { name: /新建策略/ })).toBeDefined();
+    await waitFor(() =>
+      expect(mocks.getPolicyList.mock.calls.length).toBeGreaterThan(callsBeforeSave)
+    );
   });
 
   it('renders the resolved user group when a custom policy has a user-group subject', async () => {
@@ -115,6 +188,7 @@ describe('AuthenticationPolicyConfig', () => {
       total: 1
     });
     renderWithProviders(<AuthenticationPolicyConfig />);
+    await editPolicy('管理员二次验证');
 
     expect(await screen.findByText('研发用户组')).toBeDefined();
     expect(screen.queryByText('请选择用户')).toBeNull();
@@ -124,6 +198,7 @@ describe('AuthenticationPolicyConfig', () => {
     mocks.getPolicyList.mockResolvedValue({ list: [], total: 0 });
     const { container } = renderWithProviders(<AuthenticationPolicyConfig />);
 
+    fireEvent.click(await screen.findByRole('button', { name: /新建策略/ }));
     expect(await screen.findByText('用户范围')).toBeDefined();
     fireEvent.click(screen.getAllByRole('radio', { name: '自定义' })[0]);
     expect(await screen.findByText('请选择用户')).toBeDefined();
@@ -139,62 +214,9 @@ describe('AuthenticationPolicyConfig', () => {
     expect(screen.queryByText('请选择用户')).toBeNull();
   });
 
-  it('creates a default policy when none exists and updates it on the next save', async () => {
-    mocks.getPolicyList.mockResolvedValue({ list: [], total: 0 });
-    renderWithProviders(<AuthenticationPolicyConfig />);
-
-    expect(await screen.findByText('用户范围')).toBeDefined();
-    fireEvent.click(screen.getByRole('button', { name: /保存策略/ }));
-
-    await waitFor(() => expect(mocks.createPolicy).toHaveBeenCalledTimes(1));
-    expect(mocks.createPolicy).toHaveBeenCalledWith(
-      expect.objectContaining({
-        name: '默认认证策略',
-        priority: 100,
-        effect: 'ALLOW',
-        userScope: 'ALL_USERS',
-        timeScope: 'UNLIMITED',
-        regionScope: 'UNLIMITED',
-        requireMfa: false
-      })
-    );
-
-    await waitFor(() => expect(screen.getByText('认证策略已保存')).toBeDefined());
-    fireEvent.click(screen.getByRole('button', { name: /保存策略/ }));
-    await waitFor(() =>
-      expect(mocks.updatePolicy).toHaveBeenCalledWith(
-        'policy-new',
-        expect.objectContaining({ name: '默认认证策略', priority: 100 })
-      )
-    );
-    expect(mocks.createPolicy).toHaveBeenCalledTimes(1);
-  });
-
-  it('updates the existing policy while preserving its hidden metadata', async () => {
-    renderWithProviders(<AuthenticationPolicyConfig />);
-
-    const mfaSwitch = await screen.findByRole('switch');
-    expect(mfaSwitch).toHaveProperty('ariaChecked', 'true');
-    fireEvent.click(mfaSwitch);
-    fireEvent.click(screen.getByRole('button', { name: /保存策略/ }));
-
-    await waitFor(() =>
-      expect(mocks.updatePolicy).toHaveBeenCalledWith(
-        'policy-1',
-        expect.objectContaining({
-          name: '管理员二次验证',
-          description: '说明',
-          priority: 10,
-          requireMfa: false,
-          effect: 'ALLOW'
-        })
-      )
-    );
-    expect(mocks.createPolicy).not.toHaveBeenCalled();
-  });
-
   it('disables the MFA requirement when the deny effect is selected', async () => {
     renderWithProviders(<AuthenticationPolicyConfig />);
+    await editPolicy('管理员二次验证');
 
     expect(await screen.findByText('常开模式下每次登录都需要二次认证。')).toBeDefined();
     fireEvent.click(screen.getByRole('radio', { name: '拒绝' }));
@@ -208,5 +230,21 @@ describe('AuthenticationPolicyConfig', () => {
         expect.objectContaining({ effect: 'DENY', requireMfa: false })
       )
     );
+  });
+
+  it('enables, disables, and deletes the selected policy from the list', async () => {
+    renderWithProviders(<AuthenticationPolicyConfig />);
+
+    const firstRow = (await screen.findByText('管理员二次验证')).closest('tr');
+    fireEvent.click(within(firstRow as HTMLElement).getByText('停用'));
+    await waitFor(() => expect(mocks.disablePolicy).toHaveBeenCalledWith('policy-1'));
+
+    const secondRow = screen.getByText('普通登录策略').closest('tr');
+    fireEvent.click(within(secondRow as HTMLElement).getByText('启用'));
+    await waitFor(() => expect(mocks.enablePolicy).toHaveBeenCalledWith('policy-2'));
+
+    fireEvent.click(within(secondRow as HTMLElement).getByText('删除'));
+    fireEvent.click(await screen.findByRole('button', { name: /确\s?认/ }));
+    await waitFor(() => expect(mocks.deletePolicy).toHaveBeenCalledWith('policy-2'));
   });
 });

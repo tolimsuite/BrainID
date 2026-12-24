@@ -38,7 +38,10 @@ pub fn build_account_service(state: &AppState) -> AccountService {
         Arc::new(PostgresAccountStore::new(state.pool.clone())),
         Arc::new(DefaultPasswordEncoder),
         Arc::new(PostgresPasswordPolicy::new(state.pool.clone())),
-        Arc::new(RedisMessageGateway::new()),
+        Arc::new(RedisMessageGateway::new(
+            state.pool.clone(),
+            state.rabbitmq.clone(),
+        )),
         Arc::new(RedisSessionTerminator::new(
             state.redis.clone(),
             state

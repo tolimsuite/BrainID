@@ -99,13 +99,13 @@ export const FeiShuConfig = ({
       />
       <ProFormText.Password
         name={['basicConfig', 'encryptKey']}
-        label="EncryptKey"
+        label={t('pages.account.identity_source_detail.basic_config.fei_shu.encrypt_key')}
         extra={t('pages.account.identity_source_detail.basic_config.fei_shu.encrypt_key.extra')}
         fieldProps={{ autoComplete: 'new-password' }}
       />
       <ProFormText.Password
         name={['basicConfig', 'verificationToken']}
-        label="VerificationToken"
+        label={t('pages.account.identity_source_detail.basic_config.fei_shu.verification_token')}
         extra={t(
           'pages.account.identity_source_detail.basic_config.fei_shu.verification_token.extra'
         )}

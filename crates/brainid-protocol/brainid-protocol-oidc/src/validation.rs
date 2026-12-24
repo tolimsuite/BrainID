@@ -643,8 +643,20 @@ mod tests {
             Some(BTreeSet::from(["openid".to_string()])),
             BTreeSet::from(["id_token".to_string()]),
             response_mode.map(str::to_string),
-            Some(BTreeMap::new()),
+            Some(BTreeMap::from([(
+                "nonce".to_string(),
+                Value::String("nonce-value".into()),
+            )])),
         )
+    }
+
+    #[test]
+    fn implicit_validator_accepts_id_token_requests_without_nonce_like_legacy() {
+        let validator = ImplicitRequestValidator;
+        let client = implicit_client();
+        let mut request = implicit_request(None);
+        request.additional_parameters.clear();
+        assert!(validator.validate(&client, &request).is_ok());
     }
 
     #[test]
@@ -730,6 +742,9 @@ mod tests {
                 .validate(&client, &implicit_request(Some("query")))
                 .is_ok()
         );
+        let mut token_request = implicit_request(Some("query"));
+        token_request.response_types = BTreeSet::from(["token".to_string()]);
+        assert!(validator.validate(&client, &token_request).is_ok());
         let error = validator
             .validate(&client, &implicit_request(Some("form_post")))
             .unwrap_err();

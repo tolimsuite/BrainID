@@ -331,7 +331,7 @@ mod tests {
     async fn applies_configured_credential_encodings() {
         let mut config = form_config();
         config.username_encrypt_type = Some(FormEncryptType::Base64);
-        config.password_encrypt_type = Some(FormEncryptType::Md5);
+        config.password_encrypt_type = Some(FormEncryptType::Base64);
         let authorization_service = Arc::new(StubAuthorizationService {
             calls: Mutex::new(Vec::new()),
             result: Some(Ok(account())),
@@ -348,7 +348,7 @@ mod tests {
             panic!("expected authenticated outcome");
         };
         assert_eq!(token.account_username, "YWNjb3VudA==");
-        assert_eq!(token.account_credential, "5ebe2294ecd0e0f08eab7690d2a6ee69");
+        assert_eq!(token.account_credential, "c2VjcmV0");
 
         let key = crypto::generate_aes_key();
         config.username_encrypt_type = Some(FormEncryptType::Aes);
@@ -372,6 +372,40 @@ mod tests {
             crypto::aes_gcm_decrypt(&token.account_username, &key).unwrap(),
             "account"
         );
+    }
+
+    #[tokio::test]
+    async fn applies_md5_credential_encodings() {
+        for password_encoding in [true, false] {
+            let mut config = form_config();
+            if password_encoding {
+                config.password_encrypt_type = Some(FormEncryptType::Md5);
+            } else {
+                config.username_encrypt_type = Some(FormEncryptType::Md5);
+            }
+            let authorization_service = Arc::new(StubAuthorizationService {
+                calls: Mutex::new(Vec::new()),
+                result: Some(Ok(account())),
+            });
+            let provider = new_provider(authorization_service);
+            let outcome = provider
+                .authenticate(FormRequestAuthenticationToken {
+                    principal: Some(principal()),
+                    config,
+                })
+                .await
+                .unwrap();
+            let FormAuthenticationOutcome::Authenticated(token) = outcome else {
+                panic!("expected authenticated outcome");
+            };
+            if password_encoding {
+                assert_eq!("account", token.account_username);
+                assert_eq!(crypto::md5_hex(b"secret"), token.account_credential);
+            } else {
+                assert_eq!(crypto::md5_hex(b"account"), token.account_username);
+                assert_eq!("secret", token.account_credential);
+            }
+        }
     }
 
     #[tokio::test]

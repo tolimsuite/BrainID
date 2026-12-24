@@ -241,8 +241,8 @@ pub enum QueryFilter {
     },
     DateRange {
         field: &'static str,
-        gte: String,
-        lte: String,
+        gte: Option<String>,
+        lte: Option<String>,
     },
 }
 
@@ -343,10 +343,7 @@ impl AuditQueryFactory {
         if let Some(event_types) = event_types.filter(|types| !types.is_empty()) {
             filters.push(terms_filter(
                 AuditDocumentFields::EVENT_TYPE,
-                event_types
-                    .iter()
-                    .map(|event_type| event_type.code_str().to_string())
-                    .collect(),
+                event_type_terms(event_types),
             ));
         }
         if let Some(event_status) = event_status {
@@ -374,10 +371,7 @@ impl AuditQueryFactory {
             term_filter(AuditDocumentFields::ACTOR_ID, actor_id.to_string()),
             terms_filter(
                 AuditDocumentFields::EVENT_TYPE,
-                login_event_types()
-                    .into_iter()
-                    .map(|event_type| event_type.code_str().to_string())
-                    .collect(),
+                event_type_terms(&login_event_types()),
             ),
         ];
         Ok(AuditQuery {
@@ -395,9 +389,9 @@ impl AuditQueryFactory {
         start: NaiveDateTime,
         end: NaiveDateTime,
     ) -> Result<AuditQuery, AuditError> {
-        let mut filters = vec![term_filter(
+        let mut filters = vec![terms_filter(
             AuditDocumentFields::EVENT_TYPE,
-            event_type.code_str().to_string(),
+            event_type_terms(&[event_type]),
         )];
         add_range_filter(&mut filters, Some(start), Some(end))?;
         Ok(AuditQuery {
@@ -447,9 +441,9 @@ impl AuditQueryFactory {
         start: NaiveDateTime,
         end: NaiveDateTime,
     ) -> Result<AuditQuery, AuditError> {
-        let mut filters = vec![term_filter(
+        let mut filters = vec![terms_filter(
             AuditDocumentFields::EVENT_TYPE,
-            event_type.code_str().to_string(),
+            event_type_terms(&[event_type]),
         )];
         add_range_filter(&mut filters, Some(start), Some(end))?;
         Ok(audit_query_with_aggregation(
@@ -538,10 +532,7 @@ fn authentication_query(
 ) -> Result<Vec<QueryFilter>, AuditError> {
     let mut filters = vec![terms_filter(
         AuditDocumentFields::EVENT_TYPE,
-        types
-            .iter()
-            .map(|event_type| event_type.code_str().to_string())
-            .collect(),
+        event_type_terms(types),
     )];
     add_range_filter(&mut filters, Some(start), Some(end))?;
     Ok(filters)
@@ -560,13 +551,17 @@ fn add_range_filter(
     start: Option<NaiveDateTime>,
     end: Option<NaiveDateTime>,
 ) -> Result<(), AuditError> {
-    if let (Some(start), Some(end)) = (start, end) {
-        filters.push(QueryFilter::DateRange {
-            field: AuditDocumentFields::EVENT_TIME,
-            gte: to_instant(start)?.to_rfc3339_opts(SecondsFormat::AutoSi, true),
-            lte: to_instant(end)?.to_rfc3339_opts(SecondsFormat::AutoSi, true),
-        });
-    }
+    // Legacy `AuditQueryFactory.addRangeFilter` only adds a filter when both
+    // bounds are present. A reversed range is still sent to Elasticsearch and
+    // naturally matches no documents instead of being rejected.
+    let (Some(start), Some(end)) = (start, end) else {
+        return Ok(());
+    };
+    filters.push(QueryFilter::DateRange {
+        field: AuditDocumentFields::EVENT_TIME,
+        gte: Some(to_instant(start)?.to_rfc3339_opts(SecondsFormat::AutoSi, true)),
+        lte: Some(to_instant(end)?.to_rfc3339_opts(SecondsFormat::AutoSi, true)),
+    });
     Ok(())
 }
 
@@ -616,6 +611,20 @@ fn local_time_zone() -> String {
 
 fn login_event_types() -> [EventType; 3] {
     [EventType::LoginUc, EventType::AppSso, EventType::LoginMgt]
+}
+
+fn event_type_terms(types: &[EventType]) -> Vec<String> {
+    let mut values = Vec::new();
+    for event_type in types {
+        values.push(event_type.code_str().to_string());
+        values.extend(
+            event_type
+                .legacy_codes()
+                .iter()
+                .map(|code| (*code).to_string()),
+        );
+    }
+    values
 }
 
 #[cfg(test)]
@@ -680,7 +689,9 @@ mod tests {
         );
         assert!(matches!(
             &query.filters[2],
-            QueryFilter::Terms { values, .. } if values == &vec![EventType::LoginUc.code_str().to_string()]
+            QueryFilter::Terms { values, .. }
+                if values.contains(&EventType::LoginUc.code_str().to_string())
+                    && values.contains(&"brainid:event:login:portal".to_string())
         ));
         assert_eq!(
             query.filters[3],
@@ -691,7 +702,7 @@ mod tests {
         );
         assert!(matches!(
             &query.filters[4],
-            QueryFilter::DateRange { gte, lte, .. } if gte.ends_with('Z') && lte.ends_with('Z')
+            QueryFilter::DateRange { gte: Some(gte), lte: Some(lte), .. } if gte.ends_with('Z') && lte.ends_with('Z')
         ));
         assert_eq!(query.page, Some(PageRequest { page: 0, size: 10 }));
         assert_eq!(
@@ -721,11 +732,62 @@ mod tests {
         for event_type in login_event_types() {
             assert!(values.contains(&event_type.code_str().to_string()));
         }
+        assert!(values.contains(&"brainid:event:login:portal".to_string()));
         let QueryFilter::Term { field, value } = &query.filters[0] else {
             panic!("login query has a term filter");
         };
         assert_eq!(*field, AuditDocumentFields::ACTOR_ID);
         assert_eq!(value, "user-1");
+    }
+
+    #[test]
+    fn audit_list_query_matches_legacy_time_range_handling() {
+        let page = PageModel::default();
+        let only_start =
+            AuditQueryFactory::audit_list_query(None, None, None, None, Some(start()), None, &page)
+                .unwrap();
+        assert!(only_start.filters.is_empty());
+        let only_end =
+            AuditQueryFactory::audit_list_query(None, None, None, None, None, Some(end()), &page)
+                .unwrap();
+        assert!(only_end.filters.is_empty());
+        let both = AuditQueryFactory::audit_list_query(
+            None,
+            None,
+            None,
+            None,
+            Some(start()),
+            Some(end()),
+            &page,
+        )
+        .unwrap();
+        assert!(matches!(
+            &both.filters[0],
+            QueryFilter::DateRange { gte: Some(gte), lte: Some(lte), .. }
+                if gte.ends_with('Z') && lte.ends_with('Z')
+        ));
+        let reversed = AuditQueryFactory::audit_list_query(
+            None,
+            None,
+            None,
+            None,
+            Some(end()),
+            Some(start()),
+            &page,
+        )
+        .unwrap();
+        let QueryFilter::DateRange {
+            gte: Some(gte),
+            lte: Some(lte),
+            ..
+        } = &reversed.filters[0]
+        else {
+            panic!("reversed range keeps the date filter");
+        };
+        assert!(
+            gte > lte,
+            "reversed range is sent to Elasticsearch and matches nothing"
+        );
     }
 
     #[test]

@@ -53,7 +53,7 @@ pub async fn public_secret(
         Some(session_id) => match state.oidc_client.store.load_session(session_id).await {
             Ok(session) => session,
             Err(error) => {
-                tracing::error!(%error, "mgt public_secret session load failed");
+                tracing::error!(%error, "{}", brainid_support::i18n::Messages::get0("log.mgt.public_secret.session_load_failed"));
                 return ApiError(BrainIdException::new(Messages::get0(
                     "error.mgt.common.operation_failed",
                 )))
@@ -93,7 +93,7 @@ pub async fn public_secret(
         .save_session(&session_id, &save)
         .await
     {
-        tracing::error!(%error, "mgt public_secret session save failed");
+        tracing::error!(%error, "{}", brainid_support::i18n::Messages::get0("log.mgt.public_secret.session_save_failed"));
         return ApiError(BrainIdException::new(Messages::get0(
             "error.mgt.common.operation_failed",
         )))

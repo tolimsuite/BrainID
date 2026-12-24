@@ -4,10 +4,12 @@ use chrono::Utc;
 use hmac::{Hmac, Mac};
 use serde::{Deserialize, Serialize};
 use sha2::{Digest, Sha256};
-use std::time::Duration;
 
 use crate::message::enums::SmsProvider;
-use crate::message::sms::{SendSmsRequest, SmsProviderSend, SmsResponse};
+use crate::message::sms::{
+    SMS_REQUEST_TIMEOUT, SendSmsRequest, SmsProviderSend, SmsResponse, sms_http_client,
+    sms_request_error_message,
+};
 use crate::validation::{ValidationViolation, finish, require_not_empty};
 
 pub const TENCENT_SMS_ENDPOINT: &str = "https://sms.tencentcloudapi.com";
@@ -129,16 +131,10 @@ impl TencentSmsProviderSend {
     }
 
     pub fn with_endpoint(config: TencentSmsProviderConfig, endpoint: impl Into<String>) -> Self {
-        // TencentCloud SDK HttpProfile defaults: connect timeout 60s, read/write timeout 0
-        // (no timeout); the SDK client is built once per provider instance.
-        let client = reqwest::Client::builder()
-            .connect_timeout(Duration::from_secs(60))
-            .build()
-            .unwrap_or_else(|_| reqwest::Client::new());
         Self {
             config,
             endpoint: endpoint.into(),
-            client,
+            client: sms_http_client(SMS_REQUEST_TIMEOUT),
         }
     }
 
@@ -308,16 +304,18 @@ impl SmsProviderSend for TencentSmsProviderSend {
         {
             Ok(response) => response,
             Err(error) => {
-                Self::log_failure("", &error.to_string());
-                return Some(self.failure(error.to_string()));
+                let message = sms_request_error_message(&error);
+                Self::log_failure("", &message);
+                return Some(self.failure(message));
             }
         };
         let status = response.status();
         let text = match response.text().await {
             Ok(text) => text,
             Err(error) => {
-                Self::log_failure("", &error.to_string());
-                return Some(self.failure(error.to_string()));
+                let message = sms_request_error_message(&error);
+                Self::log_failure("", &message);
+                return Some(self.failure(message));
             }
         };
         if !status.is_success() {
@@ -367,7 +365,8 @@ impl SmsProviderSend for TencentSmsProviderSend {
 mod tests {
     use super::*;
     use crate::message::sms::SmsParameters;
-    use crate::message::sms::test_server::spawn_http_server;
+    use crate::message::sms::test_server::{spawn_http_server, spawn_stalled_http_server};
+    use std::time::Duration;
 
     fn config() -> TencentSmsProviderConfig {
         TencentSmsProviderConfig {
@@ -557,5 +556,22 @@ mod tests {
                 "legacy throws AIOOBE/NPE out of the provider instead of returning a failure response"
             );
         }
+    }
+
+    #[tokio::test]
+    async fn tencent_provider_maps_a_timed_out_request_to_the_localized_timeout_message() {
+        let endpoint = spawn_stalled_http_server().await;
+        let sender = TencentSmsProviderSend {
+            config: config(),
+            endpoint,
+            client: crate::message::sms::sms_http_client(Duration::from_millis(200)),
+        };
+        let response = sender.send(request()).await.expect("provider responds");
+        assert_eq!(response.success, Some(false));
+        assert_eq!(
+            response.message.as_deref(),
+            Some(Messages::get0("error.communal.sms.timeout").as_str())
+        );
+        assert_eq!(response.provider, Some(SmsProvider::Tencent));
     }
 }

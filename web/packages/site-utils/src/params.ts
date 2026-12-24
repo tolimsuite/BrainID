@@ -23,6 +23,10 @@ export function filterParamConverter(
   const param: Record<string, string> = {};
   Object.keys(value ?? {}).forEach((key, index) => {
     param[`filters[${index}].sorter`] = key;
+    const values = value?.[key];
+    if (values && values.length > 0) {
+      param[`filters[${index}].value`] = values.map(String).join(',');
+    }
   });
   return param;
 }

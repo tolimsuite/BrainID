@@ -159,6 +159,9 @@ pub fn introspect_token(
     let Some(kind) = authorization.token_kind_by_value(token) else {
         return Ok(TokenIntrospection::inactive());
     };
+    if kind == TokenKind::RefreshToken && authorization.matches_retired_refresh_token(token) {
+        return Ok(TokenIntrospection::inactive());
+    }
     let active = match kind {
         TokenKind::AuthorizationCode => authorization
             .authorization_code()
@@ -321,7 +324,7 @@ mod tests {
         InMemoryRegisteredClientRepository, OidcClientConfig, registered_client_from_config,
     };
     use crate::services::InMemoryAuthorizationService;
-    use crate::token::{AuthorizationToken, OAuth2AccessToken};
+    use crate::token::{AuthorizationToken, OAuth2AccessToken, OAuth2RefreshToken};
     use std::collections::BTreeSet;
     use std::sync::Arc;
 
@@ -449,5 +452,30 @@ mod tests {
             .invalidate();
         service.save(&invalidated).unwrap();
         assert!(introspect_opaque_token(service.as_ref(), "access-token", now).is_err());
+    }
+
+    #[test]
+    fn retired_refresh_tokens_introspect_as_inactive() {
+        let (service, clients, mut authorization) = fixture();
+        authorization.tokens.refresh_token = Some(AuthorizationToken::new(
+            OAuth2RefreshToken::new("refresh-token", None, None),
+        ));
+        authorization
+            .tokens
+            .previous_refresh_tokens
+            .push(OAuth2RefreshToken::new("retired-refresh-token", None, None));
+        service.save(&authorization).unwrap();
+        let now = instant("2026-01-01T00:00:10Z");
+        let retired = introspect_token(
+            service.as_ref(),
+            clients.as_ref(),
+            "retired-refresh-token",
+            now,
+        )
+        .unwrap();
+        assert!(!retired.active);
+        let current =
+            introspect_token(service.as_ref(), clients.as_ref(), "refresh-token", now).unwrap();
+        assert!(current.active);
     }
 }

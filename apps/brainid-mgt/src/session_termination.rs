@@ -1,6 +1,6 @@
 use brainid_core::security::session_termination::{
     RedisSessionNamespaceStore, expire_all_sessions_except,
-    terminate_indexed_sessions_for_username, terminate_indexed_sessions_for_username_with_notifier,
+    terminate_indexed_sessions_for_username, terminate_sessions_for_username_with_notifier,
 };
 use chrono::Utc;
 
@@ -28,7 +28,7 @@ pub async fn terminate_auth_and_mgt_sessions(state: &AppState, username: &str) -
         .rabbitmq
         .as_ref()
         .map(|factory| factory.session_revoked_notifier());
-    terminate_indexed_sessions_for_username_with_notifier(
+    terminate_sessions_for_username_with_notifier(
         &store,
         AUTH_SESSION_NAMESPACE,
         username,

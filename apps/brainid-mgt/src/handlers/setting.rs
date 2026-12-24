@@ -355,7 +355,8 @@ async fn weak_password_lib() -> Response {
 
 async fn mail_provider_get(State(state): State<AppState>) -> ApiResult<Response> {
     let entity = db::load_setting(&state.pool, svc::MESSAGE_PROVIDER_EMAIL).await?;
-    let result = svc::mail_provider_config_result(entity.as_ref())?;
+    let aes_secret = db::aes_secret(&state.pool).await?;
+    let result = svc::mail_provider_config_result(entity.as_ref(), aes_secret.as_deref())?;
     Ok(ok_response(result))
 }
 

@@ -3,16 +3,17 @@ use std::sync::Arc;
 
 use base64::Engine;
 use base64::engine::general_purpose::STANDARD;
-use cbc::cipher::block_padding::Pkcs7;
-use cbc::cipher::{BlockDecryptMut, KeyIvInit};
 use chrono::{Duration, Utc};
 use roxmltree::Document;
 
 use brainid_application_saml::SamlProtocolConfig;
 use brainid_communal::enums::app::{SamlNameIdFormat, SamlNameIdValueType};
+use brainid_support::crypto;
 
 use crate::constant::{
-    POST_BINDING, REDIRECT_BINDING, SAML_ASSERTION_NS, SAML_METADATA_NS, SAML_PROTOCOL_NS,
+    AES256_CBC_URI, DSIG_NS, ENVELOPED_SIGNATURE_URI, EXC_C14N_URI, EXC_C14N_WITH_COMMENTS_URI,
+    POST_BINDING, REDIRECT_BINDING, RSA_OAEP_URI, RSA_SHA256_URI, SAML_ASSERTION_NS,
+    SAML_METADATA_NS, SAML_PROTOCOL_NS, SHA256_DIGEST_URI,
 };
 use crate::credentials::SamlSigningCredentials;
 use crate::decoder::{SamlAuthnRequestDecoder, SamlLogoutMessageDecoder, SamlMessageDecoder};
@@ -33,8 +34,8 @@ use crate::urls::SamlEndpointUrls;
 use crate::user::SamlUser;
 use crate::validator::SamlRequestValidator;
 use crate::xml_security::{
-    XmlSignatureError, exclusive_c14n, sign_enveloped, validate_xml_signature,
-    validate_xml_signature_for_element,
+    XmlSignatureAlgorithm, XmlSignatureError, exclusive_c14n, exclusive_c14n_with_prefixes,
+    sign_bytes_for, sign_enveloped, validate_xml_signature, validate_xml_signature_for_element,
 };
 
 fn assert_code(result: Result<(), SamlAuthenticationException>, expected: &str) {
@@ -431,11 +432,48 @@ fn exclusive_c14n_sorts_attributes_and_emits_utilized_namespaces() {
 }
 
 #[test]
+fn exclusive_c14n_matches_libxml2_request_vector_with_distinct_prefixes() {
+    let xml = r#"<saml2p:AuthnRequest xmlns:saml2p="urn:oasis:names:tc:SAML:2.0:protocol" xmlns:saml2="urn:oasis:names:tc:SAML:2.0:assertion" xmlns:unused="urn:unused" ID="_req1" Version="2.0" IssueInstant="2026-01-01T00:00:00.000Z"><saml2:Issuer>https://sp.example.com</saml2:Issuer><saml2p:NameIDPolicy Format="urn:oasis:names:tc:SAML:2.0:nameid-format:transient"/></saml2p:AuthnRequest>"#;
+    let document = Document::parse(xml).expect("valid XML");
+    assert_eq!(
+        exclusive_c14n(document.root_element(), None),
+        r#"<saml2p:AuthnRequest xmlns:saml2p="urn:oasis:names:tc:SAML:2.0:protocol" ID="_req1" IssueInstant="2026-01-01T00:00:00.000Z" Version="2.0"><saml2:Issuer xmlns:saml2="urn:oasis:names:tc:SAML:2.0:assertion">https://sp.example.com</saml2:Issuer><saml2p:NameIDPolicy Format="urn:oasis:names:tc:SAML:2.0:nameid-format:transient"></saml2p:NameIDPolicy></saml2p:AuthnRequest>"#
+    );
+}
+
+#[test]
+fn exclusive_c14n_matches_libxml2_response_and_default_namespace_vectors() {
+    let response = r#"<saml2p:Response xmlns:saml2p="urn:oasis:names:tc:SAML:2.0:protocol" xmlns:saml2="urn:oasis:names:tc:SAML:2.0:assertion" xmlns:ds="http://www.w3.org/2000/09/xmldsig#" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" ID="_resp1" Version="2.0"><saml2:Issuer>https://idp.example.com</saml2:Issuer><ds:Signature xmlns:ds="http://www.w3.org/2000/09/xmldsig#"><ds:SignedInfo/></ds:Signature><saml2p:Status><saml2p:StatusCode Value="urn:oasis:names:tc:SAML:2.0:status:Success"/></saml2p:Status></saml2p:Response>"#;
+    let document = Document::parse(response).expect("valid XML");
+    assert_eq!(
+        exclusive_c14n(document.root_element(), None),
+        r#"<saml2p:Response xmlns:saml2p="urn:oasis:names:tc:SAML:2.0:protocol" ID="_resp1" Version="2.0"><saml2:Issuer xmlns:saml2="urn:oasis:names:tc:SAML:2.0:assertion">https://idp.example.com</saml2:Issuer><ds:Signature xmlns:ds="http://www.w3.org/2000/09/xmldsig#"><ds:SignedInfo></ds:SignedInfo></ds:Signature><saml2p:Status><saml2p:StatusCode Value="urn:oasis:names:tc:SAML:2.0:status:Success"></saml2p:StatusCode></saml2p:Status></saml2p:Response>"#
+    );
+
+    let default_namespace = r#"<AuthnRequest xmlns="urn:oasis:names:tc:SAML:2.0:protocol" xmlns:unused="urn:unused" ID="_req1"><Issuer xmlns="urn:oasis:names:tc:SAML:2.0:assertion">https://sp.example.com</Issuer></AuthnRequest>"#;
+    let document = Document::parse(default_namespace).expect("valid XML");
+    assert_eq!(
+        exclusive_c14n(document.root_element(), None),
+        r#"<AuthnRequest xmlns="urn:oasis:names:tc:SAML:2.0:protocol" ID="_req1"><Issuer xmlns="urn:oasis:names:tc:SAML:2.0:assertion">https://sp.example.com</Issuer></AuthnRequest>"#
+    );
+}
+
+#[test]
 fn xml_signature_round_trip_detects_tampering() {
     let xml = authn_xml(None, None);
     let signed = sign_enveloped(&xml, "_req1", &idp().certificate_der, &idp().private_key)
         .expect("signing succeeds");
     validate_xml_signature(&signed, &idp().certificate_der).expect("signature valid");
+    let document = Document::parse(&signed).expect("valid XML");
+    let signature_value = document
+        .descendants()
+        .find(|node| node.tag_name().name() == "SignatureValue")
+        .and_then(|node| node.text())
+        .expect("signature value present");
+    let signature_bytes = STANDARD
+        .decode(signature_value)
+        .expect("signature value is base64");
+    assert_eq!(signature_bytes.len(), 256);
     assert_eq!(
         validate_xml_signature("<a></a>", &idp().certificate_der),
         Err(XmlSignatureError::Missing)
@@ -449,6 +487,250 @@ fn xml_signature_round_trip_detects_tampering() {
         validate_xml_signature(&signed, &sp().certificate_der),
         Err(XmlSignatureError::SignatureInvalid)
     );
+}
+
+#[test]
+fn xml_signature_rejects_signature_wrapping_reference_to_nested_element() {
+    let xml = authn_xml(None, None);
+    let signed = sign_enveloped(&xml, "_req1", &idp().certificate_der, &idp().private_key)
+        .expect("signing succeeds");
+    let signature_start = signed.find("<ds:Signature").expect("signature present");
+    let signature_end = signed
+        .find("</ds:Signature>")
+        .expect("signature closing tag")
+        + "</ds:Signature>".len();
+    let signature = &signed[signature_start..signature_end];
+    let wrapped = format!(
+        "<saml2p:AuthnRequest xmlns:saml2p=\"{SAML_PROTOCOL_NS}\" xmlns:saml2=\"{SAML_ASSERTION_NS}\" ID=\"_evil\" Version=\"2.0\" IssueInstant=\"{}\"><saml2:Issuer>https://evil.example.com</saml2:Issuer>{signature}{xml}</saml2p:AuthnRequest>",
+        format_instant(Utc::now())
+    );
+    assert_eq!(
+        validate_xml_signature(&wrapped, &idp().certificate_der),
+        Err(XmlSignatureError::Malformed)
+    );
+}
+
+#[test]
+fn xml_signature_rejects_duplicate_referenced_ids() {
+    let xml = authn_xml(None, None);
+    let signed = sign_enveloped(&xml, "_req1", &idp().certificate_der, &idp().private_key)
+        .expect("signing succeeds");
+    let signature_start = signed.find("<ds:Signature").expect("signature present");
+    let signature_end = signed
+        .find("</ds:Signature>")
+        .expect("signature closing tag")
+        + "</ds:Signature>".len();
+    let signature = &signed[signature_start..signature_end];
+    let duplicated = format!(
+        "<saml2p:AuthnRequest xmlns:saml2p=\"{SAML_PROTOCOL_NS}\" xmlns:saml2=\"{SAML_ASSERTION_NS}\" ID=\"_req1\" Version=\"2.0\" IssueInstant=\"{}\"><saml2:Issuer>https://evil.example.com</saml2:Issuer>{signature}{xml}</saml2p:AuthnRequest>",
+        format_instant(Utc::now())
+    );
+    assert_eq!(
+        validate_xml_signature(&duplicated, &idp().certificate_der),
+        Err(XmlSignatureError::Malformed)
+    );
+}
+
+#[test]
+fn xml_signature_rejects_unsupported_canonicalization_and_transforms() {
+    let xml = authn_xml(None, None);
+    let document = Document::parse(&xml).expect("valid XML");
+    let digest = STANDARD.encode(crypto::sha256(
+        exclusive_c14n(document.root_element(), None).as_bytes(),
+    ));
+    let cases = [
+        (
+            "http://www.w3.org/TR/2001/REC-xml-c14n-20010315",
+            ENVELOPED_SIGNATURE_URI,
+        ),
+        (EXC_C14N_URI, "http://www.w3.org/2000/09/xmldsig#base64"),
+    ];
+    for (canonicalization, first_transform) in cases {
+        let signed_info = format!(
+            "<ds:SignedInfo xmlns:ds=\"{DSIG_NS}\"><ds:CanonicalizationMethod Algorithm=\"{canonicalization}\"></ds:CanonicalizationMethod><ds:SignatureMethod Algorithm=\"{RSA_SHA256_URI}\"></ds:SignatureMethod><ds:Reference URI=\"#_req1\"><ds:Transforms><ds:Transform Algorithm=\"{first_transform}\"></ds:Transform><ds:Transform Algorithm=\"{EXC_C14N_URI}\"></ds:Transform></ds:Transforms><ds:DigestMethod Algorithm=\"{SHA256_DIGEST_URI}\"></ds:DigestMethod><ds:DigestValue>{digest}</ds:DigestValue></ds:Reference></ds:SignedInfo>"
+        );
+        let signed_info_document = Document::parse(&signed_info).expect("valid SignedInfo XML");
+        let canonical_signed_info = exclusive_c14n(signed_info_document.root_element(), None);
+        let signature = sign_bytes_for(
+            XmlSignatureAlgorithm::RsaSha256,
+            &idp().private_key,
+            canonical_signed_info.as_bytes(),
+        )
+        .expect("signing succeeds");
+        let signed = format!(
+            "<saml2p:AuthnRequest xmlns:saml2p=\"{SAML_PROTOCOL_NS}\" xmlns:saml2=\"{SAML_ASSERTION_NS}\" ID=\"_req1\" Version=\"2.0\" IssueInstant=\"{}\"><saml2:Issuer>https://sp.example.com</saml2:Issuer><ds:Signature xmlns:ds=\"{DSIG_NS}\">{signed_info}<ds:SignatureValue>{}</ds:SignatureValue></ds:Signature></saml2p:AuthnRequest>",
+            format_instant(Utc::now()),
+            STANDARD.encode(signature)
+        );
+        assert_eq!(
+            validate_xml_signature(&signed, &idp().certificate_der),
+            Err(XmlSignatureError::AlgorithmInvalid)
+        );
+    }
+}
+
+const ECDSA_P256_CERTIFICATE: &str = "MIIBFDCBvAIJAP37fZ/66zvoMAoGCCqGSM49BAMCMBMxETAPBgNVBAMMCGlkcC1wMjU2MB4XDTI2MTIyNDAzMTk1MloXDTM2MTIyMTAzMTk1MlowEzERMA8GA1UEAwwIaWRwLXAyNTYwWTATBgcqhkjOPQIBBggqhkjOPQMBBwNCAAS6L2ybFi5fuvD4a5TpWac+ksmq9kVo4ZTAjHxr+2jrSCleug3Q6DTZ8FXHkLBTQRkbAPsXuZmBQdH55p/V2THeMAoGCCqGSM49BAMCA0cAMEQCIFMkcWMvKB1xkU9/jAkunj4Qb8ai2GlixphoiRY/Nz0EAiBrPjQX5GVL1gJi8oFK1Vl/a1Iuu4Cx4ww9Lb59YQq/MQ==";
+const ECDSA_P256_SIGNED_INFO: &str = r##"<ds:SignedInfo xmlns:ds="http://www.w3.org/2000/09/xmldsig#"><ds:CanonicalizationMethod Algorithm="http://www.w3.org/2001/10/xml-exc-c14n#"></ds:CanonicalizationMethod><ds:SignatureMethod Algorithm="http://www.w3.org/2001/04/xmldsig-more#ecdsa-sha256"></ds:SignatureMethod><ds:Reference URI="#_req1"><ds:Transforms><ds:Transform Algorithm="http://www.w3.org/2000/09/xmldsig#enveloped-signature"></ds:Transform><ds:Transform Algorithm="http://www.w3.org/2001/10/xml-exc-c14n#"></ds:Transform></ds:Transforms><ds:DigestMethod Algorithm="http://www.w3.org/2001/04/xmlenc#sha256"></ds:DigestMethod><ds:DigestValue>jPIIA/fBAZpvSQsrW7hUh7MQIclYoRhuhYOHCjS/3no=</ds:DigestValue></ds:Reference></ds:SignedInfo>"##;
+const ECDSA_P256_SIGNATURE: &str = "MEUCIQDQ0lE0U/OaYGp5VkGFEp5/NB0V/y86B0jpgKUxSxa9wwIgI9EpSz32haEdoI4tjeiNu9nbUIIE2scOS4DwChUJqOI=";
+const ECDSA_P384_CERTIFICATE: &str = "MIIBUjCB2QIJAOT5Nct0YXaFMAoGCCqGSM49BAMDMBMxETAPBgNVBAMMCGlkcC1wMzg0MB4XDTI2MTIyNDAzMTk1MloXDTM2MTIyMTAzMTk1MlowEzERMA8GA1UEAwwIaWRwLXAzODQwdjAQBgcqhkjOPQIBBgUrgQQAIgNiAARs5drsYlDnh37ZOSfwOg3OQoXt55ibAnjF4H4Z2/uYrXY4Tgr/l1Q1frmhKT51Gezf91Cfaah51UYimGub5z6Xu4JMm3Z1mx3Mrh78LjzBGFizRnz5Dlxfgu8L1BiM++kwCgYIKoZIzj0EAwMDaAAwZQIwDBI3XsYY0YR1PSdpqFx1NP8kCx1nkXl1X0qnc9m0f7RNEyXJG2MbfLdzVI5l+NyyAjEA51FPu9ifPZTUE4eiE+qdvob+ScMySA7rceanGCTNo6Vk172YdF1s9KbpD31WQILh";
+const ECDSA_P384_SIGNED_INFO: &str = r##"<ds:SignedInfo xmlns:ds="http://www.w3.org/2000/09/xmldsig#"><ds:CanonicalizationMethod Algorithm="http://www.w3.org/2001/10/xml-exc-c14n#"></ds:CanonicalizationMethod><ds:SignatureMethod Algorithm="http://www.w3.org/2001/04/xmldsig-more#ecdsa-sha384"></ds:SignatureMethod><ds:Reference URI="#_req1"><ds:Transforms><ds:Transform Algorithm="http://www.w3.org/2000/09/xmldsig#enveloped-signature"></ds:Transform><ds:Transform Algorithm="http://www.w3.org/2001/10/xml-exc-c14n#"></ds:Transform></ds:Transforms><ds:DigestMethod Algorithm="http://www.w3.org/2001/04/xmldsig-more#sha384"></ds:DigestMethod><ds:DigestValue>d0f/7hPSqlI65R1eknf760SawbGka8iiNXztGYqryUwWQs64r9cIOrvwQMZH3p8R</ds:DigestValue></ds:Reference></ds:SignedInfo>"##;
+const ECDSA_P384_SIGNATURE: &str = "MGUCMGgvVwssXh3x+5aiM5HhjEEtGUkS/bLCeBd5khRcb5ybImQmaFf4oEk3X+dE4QZL6AIxAPu/p6mq7I5/IJer8TDdxAMCxdUGXWuyz0LylcumQhRbsHfdRzRH/qgqvs242xpvMA==";
+const ECDSA_P521_CERTIFICATE: &str = "MIIBnTCB/wIJANDiyjLiRxzCMAoGCCqGSM49BAMEMBMxETAPBgNVBAMMCGlkcC1wNTIxMB4XDTI2MTIyNDAzMTk1MloXDTM2MTIyMTAzMTk1MlowEzERMA8GA1UEAwwIaWRwLXA1MjEwgZswEAYHKoZIzj0CAQYFK4EEACMDgYYABACTtoLlTdlqJaMzkjW12k8cetBxlZufvDDi6lwBNyQdGHInsPoRf7GH4oskAewarqLLJ39tgBZbkCnBDnsUJjBM4QBHuEYzcl0XESHf35mOGgJd8ijLWLFdISpNjTZsaLyF5jEcHUr+FNuTBYOBtcjFaXxIeKMuf1jsMfVTbDC6B9aHPTAKBggqhkjOPQQDBAOBjAAwgYgCQgGWYFiFa/us2gsLXvkgCMVuLYYBaYIvWzfrCC3NAjLpfOO+mEhlBvPYrg466KeSd5ndt9e0ahd2+tNV2O864l6xaAJCAXmlHtkAeHAao+AwnyiUt6upJRERcqdhx51yRklvnFLdpDfpVHJku3giF7BV3eHgFrWFgIJTuGMdUlEPpaKh3FXq";
+const ECDSA_P521_SIGNED_INFO: &str = r##"<ds:SignedInfo xmlns:ds="http://www.w3.org/2000/09/xmldsig#"><ds:CanonicalizationMethod Algorithm="http://www.w3.org/2001/10/xml-exc-c14n#"></ds:CanonicalizationMethod><ds:SignatureMethod Algorithm="http://www.w3.org/2001/04/xmldsig-more#ecdsa-sha512"></ds:SignatureMethod><ds:Reference URI="#_req1"><ds:Transforms><ds:Transform Algorithm="http://www.w3.org/2000/09/xmldsig#enveloped-signature"></ds:Transform><ds:Transform Algorithm="http://www.w3.org/2001/10/xml-exc-c14n#"></ds:Transform></ds:Transforms><ds:DigestMethod Algorithm="http://www.w3.org/2001/04/xmlenc#sha512"></ds:DigestMethod><ds:DigestValue>Yv9tYhU2cYjcjwJrNyt3qrEoDYGpjuARZYC1O7/5hLvrb+cmPEyW5lv+vAsTcPzhEwf5viRcAp0erIYXd0NLxg==</ds:DigestValue></ds:Reference></ds:SignedInfo>"##;
+const ECDSA_P521_SIGNATURE: &str = "MIGIAkIAz3t2LynzKzHdCMvTBKs1xUODa7Jnl0pv2Uhps6rlRgHY/n/x2D+4b864LbkYa+bghFDM7uhMtDsuokLW4XHYc78CQgDj+7YiHh49zfBGhkUqG5Z821mi7WXc61oc4w9hL1RIIcfM6rYAKChgpKCDG1iIaksqpZJ3Ajb6qo1TejZtFAFpIg==";
+
+fn ecdsa_signed_authn_request(signed_info: &str, signature: &str, certificate: &str) -> String {
+    format!(
+        "<saml2p:AuthnRequest xmlns:saml2p=\"{SAML_PROTOCOL_NS}\" xmlns:saml2=\"{SAML_ASSERTION_NS}\" ID=\"_req1\" Version=\"2.0\" IssueInstant=\"2026-01-01T00:00:00Z\"><saml2:Issuer>https://sp.example.com</saml2:Issuer><ds:Signature xmlns:ds=\"{DSIG_NS}\">{signed_info}<ds:SignatureValue>{signature}</ds:SignatureValue><ds:KeyInfo><ds:X509Data><ds:X509Certificate>{certificate}</ds:X509Certificate></ds:X509Data></ds:KeyInfo></ds:Signature></saml2p:AuthnRequest>"
+    )
+}
+
+fn ecdsa_certificate_der(certificate: &str) -> Vec<u8> {
+    STANDARD.decode(certificate).expect("certificate base64")
+}
+
+#[test]
+fn xml_signature_accepts_ecdsa_sha256_signed_authn_request() {
+    let signed = ecdsa_signed_authn_request(
+        ECDSA_P256_SIGNED_INFO,
+        ECDSA_P256_SIGNATURE,
+        ECDSA_P256_CERTIFICATE,
+    );
+    validate_xml_signature(&signed, &ecdsa_certificate_der(ECDSA_P256_CERTIFICATE))
+        .expect("ECDSA SHA-256 signature valid");
+}
+
+#[test]
+fn xml_signature_accepts_ecdsa_sha384_signed_authn_request() {
+    let signed = ecdsa_signed_authn_request(
+        ECDSA_P384_SIGNED_INFO,
+        ECDSA_P384_SIGNATURE,
+        ECDSA_P384_CERTIFICATE,
+    );
+    validate_xml_signature(&signed, &ecdsa_certificate_der(ECDSA_P384_CERTIFICATE))
+        .expect("ECDSA SHA-384 signature valid");
+}
+
+#[test]
+fn xml_signature_accepts_ecdsa_sha512_signed_authn_request() {
+    let signed = ecdsa_signed_authn_request(
+        ECDSA_P521_SIGNED_INFO,
+        ECDSA_P521_SIGNATURE,
+        ECDSA_P521_CERTIFICATE,
+    );
+    validate_xml_signature(&signed, &ecdsa_certificate_der(ECDSA_P521_CERTIFICATE))
+        .expect("ECDSA SHA-512 signature valid");
+}
+
+#[test]
+fn xml_signature_rejects_tampered_ecdsa_signed_authn_request() {
+    let signed = ecdsa_signed_authn_request(
+        ECDSA_P256_SIGNED_INFO,
+        ECDSA_P256_SIGNATURE,
+        ECDSA_P256_CERTIFICATE,
+    );
+    let tampered = signed.replace("https://sp.example.com", "https://evil.example.com");
+    assert_eq!(
+        validate_xml_signature(&tampered, &ecdsa_certificate_der(ECDSA_P256_CERTIFICATE)),
+        Err(XmlSignatureError::SignatureInvalid)
+    );
+}
+
+#[test]
+fn xml_signature_accepts_exc_c14n_with_comments_transform() {
+    let xml = format!(
+        "<saml2p:AuthnRequest xmlns:saml2p=\"{SAML_PROTOCOL_NS}\" xmlns:saml2=\"{SAML_ASSERTION_NS}\" ID=\"_req1\" Version=\"2.0\" IssueInstant=\"2026-01-01T00:00:00Z\"><saml2:Issuer>https://sp.example.com</saml2:Issuer><!-- audit note --></saml2p:AuthnRequest>"
+    );
+    let document = Document::parse(&xml).expect("valid XML");
+    let canonical = exclusive_c14n_with_prefixes(document.root_element(), None, &[], true);
+    let digest = STANDARD.encode(crypto::sha256(canonical.as_bytes()));
+    let signed_info = format!(
+        "<ds:SignedInfo xmlns:ds=\"{DSIG_NS}\"><ds:CanonicalizationMethod Algorithm=\"{EXC_C14N_URI}\"></ds:CanonicalizationMethod><ds:SignatureMethod Algorithm=\"{RSA_SHA256_URI}\"></ds:SignatureMethod><ds:Reference URI=\"#_req1\"><ds:Transforms><ds:Transform Algorithm=\"{ENVELOPED_SIGNATURE_URI}\"></ds:Transform><ds:Transform Algorithm=\"{EXC_C14N_WITH_COMMENTS_URI}\"></ds:Transform></ds:Transforms><ds:DigestMethod Algorithm=\"{SHA256_DIGEST_URI}\"></ds:DigestMethod><ds:DigestValue>{digest}</ds:DigestValue></ds:Reference></ds:SignedInfo>"
+    );
+    let signature = sign_bytes_for(
+        XmlSignatureAlgorithm::RsaSha256,
+        &idp().private_key,
+        signed_info.as_bytes(),
+    )
+    .expect("signing succeeds");
+    let signed = xml.replace(
+        "</saml2p:AuthnRequest>",
+        &format!(
+            "<ds:Signature xmlns:ds=\"{DSIG_NS}\">{signed_info}<ds:SignatureValue>{}</ds:SignatureValue><ds:KeyInfo><ds:X509Data><ds:X509Certificate>{}</ds:X509Certificate></ds:X509Data></ds:KeyInfo></ds:Signature></saml2p:AuthnRequest>",
+            STANDARD.encode(signature),
+            STANDARD.encode(&idp().certificate_der)
+        ),
+    );
+    validate_xml_signature(&signed, &idp().certificate_der)
+        .expect("exc-c14n WithComments signature valid");
+}
+
+#[test]
+fn xml_signature_accepts_transform_list_in_java_compatible_order() {
+    let xml = authn_xml(None, None);
+    let document = Document::parse(&xml).expect("valid XML");
+    let digest = STANDARD.encode(crypto::sha256(
+        exclusive_c14n(document.root_element(), None).as_bytes(),
+    ));
+    let signed_info = format!(
+        "<ds:SignedInfo xmlns:ds=\"{DSIG_NS}\"><ds:CanonicalizationMethod Algorithm=\"{EXC_C14N_URI}\"></ds:CanonicalizationMethod><ds:SignatureMethod Algorithm=\"{RSA_SHA256_URI}\"></ds:SignatureMethod><ds:Reference URI=\"#_req1\"><ds:Transforms><ds:Transform Algorithm=\"{EXC_C14N_URI}\"></ds:Transform><ds:Transform Algorithm=\"{ENVELOPED_SIGNATURE_URI}\"></ds:Transform></ds:Transforms><ds:DigestMethod Algorithm=\"{SHA256_DIGEST_URI}\"></ds:DigestMethod><ds:DigestValue>{digest}</ds:DigestValue></ds:Reference></ds:SignedInfo>"
+    );
+    let signature = sign_bytes_for(
+        XmlSignatureAlgorithm::RsaSha256,
+        &idp().private_key,
+        exclusive_c14n(
+            Document::parse(&signed_info)
+                .expect("valid SignedInfo XML")
+                .root_element(),
+            None,
+        )
+        .as_bytes(),
+    )
+    .expect("signing succeeds");
+    let signed = xml.replace(
+        "</saml2p:AuthnRequest>",
+        &format!(
+            "<ds:Signature xmlns:ds=\"{DSIG_NS}\">{signed_info}<ds:SignatureValue>{}</ds:SignatureValue><ds:KeyInfo><ds:X509Data><ds:X509Certificate>{}</ds:X509Certificate></ds:X509Data></ds:KeyInfo></ds:Signature></saml2p:AuthnRequest>",
+            STANDARD.encode(signature),
+            STANDARD.encode(&idp().certificate_der)
+        ),
+    );
+    validate_xml_signature(&signed, &idp().certificate_der)
+        .expect("reordered transforms signature valid");
+}
+
+#[test]
+fn xml_signature_accepts_exc_c14n_with_comments_canonicalization_method() {
+    let xml = authn_xml(None, None);
+    let document = Document::parse(&xml).expect("valid XML");
+    let digest = STANDARD.encode(crypto::sha256(
+        exclusive_c14n(document.root_element(), None).as_bytes(),
+    ));
+    let signed_info = format!(
+        "<ds:SignedInfo xmlns:ds=\"{DSIG_NS}\"><ds:CanonicalizationMethod Algorithm=\"{EXC_C14N_WITH_COMMENTS_URI}\"></ds:CanonicalizationMethod><ds:SignatureMethod Algorithm=\"{RSA_SHA256_URI}\"></ds:SignatureMethod><ds:Reference URI=\"#_req1\"><ds:Transforms><ds:Transform Algorithm=\"{ENVELOPED_SIGNATURE_URI}\"></ds:Transform><ds:Transform Algorithm=\"{EXC_C14N_URI}\"></ds:Transform></ds:Transforms><ds:DigestMethod Algorithm=\"{SHA256_DIGEST_URI}\"></ds:DigestMethod><ds:DigestValue>{digest}</ds:DigestValue></ds:Reference></ds:SignedInfo>"
+    );
+    let signature = sign_bytes_for(
+        XmlSignatureAlgorithm::RsaSha256,
+        &idp().private_key,
+        exclusive_c14n(
+            Document::parse(&signed_info)
+                .expect("valid SignedInfo XML")
+                .root_element(),
+            None,
+        )
+        .as_bytes(),
+    )
+    .expect("signing succeeds");
+    let signed = xml.replace(
+        "</saml2p:AuthnRequest>",
+        &format!(
+            "<ds:Signature xmlns:ds=\"{DSIG_NS}\">{signed_info}<ds:SignatureValue>{}</ds:SignatureValue><ds:KeyInfo><ds:X509Data><ds:X509Certificate>{}</ds:X509Certificate></ds:X509Data></ds:KeyInfo></ds:Signature></saml2p:AuthnRequest>",
+            STANDARD.encode(signature),
+            STANDARD.encode(&idp().certificate_der)
+        ),
+    );
+    validate_xml_signature(&signed, &idp().certificate_der)
+        .expect("WithComments canonicalization method signature valid");
 }
 
 #[test]
@@ -667,16 +949,10 @@ fn decrypt_encrypted_assertion(xml: &str) -> String {
         .and_then(|node| node.text())
         .expect("encrypted data value");
     let key_bytes = STANDARD.decode(key_value).expect("key base64");
-    let key = sp()
-        .private_key
-        .decrypt(rsa::Oaep::new::<sha1::Sha1>(), &key_bytes)
-        .expect("OAEP decrypt");
+    let key = crypto::rsa_oaep_sha1_decrypt(&sp().private_key, &key_bytes).expect("OAEP decrypt");
     let payload = STANDARD.decode(data_value).expect("data base64");
     let (iv, ciphertext) = payload.split_at(16);
-    let plaintext = cbc::Decryptor::<aes::Aes256>::new_from_slices(&key, iv)
-        .expect("AES key/iv")
-        .decrypt_padded_vec_mut::<Pkcs7>(ciphertext)
-        .expect("AES decrypt");
+    let plaintext = crypto::aes256_cbc_pkcs7_decrypt(&key, iv, ciphertext).expect("AES decrypt");
     String::from_utf8(plaintext).expect("assertion UTF-8")
 }
 
@@ -713,6 +989,27 @@ fn response_generator_encrypts_signed_assertion_for_sp() {
             .count(),
         1
     );
+    let encryption_methods: Vec<_> = document
+        .descendants()
+        .filter(|node| node.tag_name().name() == "EncryptionMethod")
+        .filter_map(|node| node.attribute("Algorithm"))
+        .collect();
+    assert_eq!(encryption_methods, vec![AES256_CBC_URI, RSA_OAEP_URI]);
+    let cipher_values: Vec<_> = document
+        .descendants()
+        .filter(|node| node.tag_name().name() == "CipherValue")
+        .filter_map(|node| node.text())
+        .collect();
+    assert_eq!(cipher_values.len(), 2);
+    let encrypted_key = STANDARD
+        .decode(cipher_values[0])
+        .expect("encrypted key base64");
+    assert_eq!(encrypted_key.len(), 256);
+    let encrypted_payload = STANDARD
+        .decode(cipher_values[1])
+        .expect("encrypted payload base64");
+    assert!(encrypted_payload.len() > 16);
+    assert_eq!((encrypted_payload.len() - 16) % 16, 0);
     let assertion_xml = decrypt_encrypted_assertion(&xml);
     let assertion_doc = Document::parse(&assertion_xml).expect("valid assertion XML");
     let assertion_id = assertion_doc

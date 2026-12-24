@@ -140,6 +140,16 @@ fn encode_session_cookie_slots(slots: &[(String, String)]) -> String {
 }
 
 pub fn parse_session_cookie(value: &str) -> Option<String> {
+    parse_session_cookie_for_slot(value, &options().cookie_slot)
+}
+
+fn parse_session_cookie_for_slot(value: &str, slot: &str) -> Option<String> {
+    parse_session_cookie_slot(value, slot).or_else(|| {
+        legacy_cookie_slot(slot).and_then(|legacy| parse_session_cookie_slot(value, legacy))
+    })
+}
+
+fn parse_session_cookie_slot(value: &str, slot: &str) -> Option<String> {
     use base64::Engine;
     let rest = value.strip_prefix("v1.")?;
     let decoded = base64::engine::general_purpose::URL_SAFE_NO_PAD
@@ -147,14 +157,21 @@ pub fn parse_session_cookie(value: &str) -> Option<String> {
         .ok()?;
     let text = String::from_utf8(decoded).ok()?;
     for entry in text.split('&') {
-        if let Some((slot, session_id)) = entry.split_once('=')
-            && slot == options().cookie_slot
+        if let Some((entry_slot, session_id)) = entry.split_once('=')
+            && entry_slot == slot
             && !session_id.is_empty()
         {
             return Some(session_id.to_string());
         }
     }
     None
+}
+
+fn legacy_cookie_slot(slot: &str) -> Option<&'static str> {
+    match slot {
+        "uc" => Some("portal"),
+        _ => None,
+    }
 }
 
 pub fn append_cookie(headers: &mut HeaderMap, value: String) {
@@ -181,23 +198,7 @@ pub fn visit_id_cookie_value() -> String {
 
 pub fn session_cookie_header(cookie_header: &str, session_id: &str) -> String {
     let options = options();
-    let mut slots = match cookie_value(cookie_header, SESSION_COOKIE_NAME) {
-        Some(value) if value.starts_with("v1.") => {
-            decode_session_cookie_slots(&value).unwrap_or_default()
-        }
-        Some(value) if !value.is_empty() => vec![(options.cookie_slot.clone(), value)],
-        _ => Vec::new(),
-    };
-    if session_id.is_empty() {
-        slots.retain(|(slot, _)| slot != &options.cookie_slot);
-    } else if let Some(existing) = slots
-        .iter_mut()
-        .find(|(slot, _)| slot == &options.cookie_slot)
-    {
-        existing.1 = session_id.to_string();
-    } else {
-        slots.push((options.cookie_slot.clone(), session_id.to_string()));
-    }
+    let slots = session_cookie_slots(cookie_header, session_id, &options.cookie_slot);
     let cookie_value = if slots.is_empty() {
         String::new()
     } else {
@@ -220,8 +221,36 @@ pub fn session_cookie_header(cookie_header: &str, session_id: &str) -> String {
     value
 }
 
+fn session_cookie_slots(
+    cookie_header: &str,
+    session_id: &str,
+    cookie_slot: &str,
+) -> Vec<(String, String)> {
+    let mut slots = match cookie_value(cookie_header, SESSION_COOKIE_NAME) {
+        Some(value) if value.starts_with("v1.") => {
+            decode_session_cookie_slots(&value).unwrap_or_default()
+        }
+        Some(value) if !value.is_empty() => vec![(cookie_slot.to_string(), value)],
+        _ => Vec::new(),
+    };
+    if let Some(legacy) = legacy_cookie_slot(cookie_slot) {
+        slots.retain(|(slot, _)| slot != legacy);
+    }
+    if session_id.is_empty() {
+        slots.retain(|(slot, _)| slot != cookie_slot);
+    } else if let Some(existing) = slots.iter_mut().find(|(slot, _)| slot == cookie_slot) {
+        existing.1 = session_id.to_string();
+    } else {
+        slots.push((cookie_slot.to_string(), session_id.to_string()));
+    }
+    slots
+}
+
 #[derive(Clone, Debug)]
 pub struct SessionCookie(pub String);
+
+#[derive(Clone, Debug)]
+pub struct ContentSecurityPolicy(pub String);
 
 fn is_actuator(path: &str) -> bool {
     path.starts_with("/actuator")
@@ -233,6 +262,7 @@ fn add_security_headers(
     unauthorized: bool,
     body_size: usize,
     vary_override: Option<&str>,
+    content_security_policy: Option<&str>,
 ) {
     if is_actuator(path) {
         return;
@@ -247,7 +277,6 @@ fn add_security_headers(
         ("x-content-type-options", "nosniff"),
         ("x-xss-protection", "1; mode=block"),
         ("x-frame-options", "DENY"),
-        ("content-security-policy", CSP),
         ("referrer-policy", "strict-origin-when-cross-origin"),
         ("permissions-policy", PERMISSIONS_POLICY),
     ];
@@ -262,6 +291,10 @@ fn add_security_headers(
             HeaderName::from_static(name),
             HeaderValue::from_static(value),
         );
+    }
+    let content_security_policy = content_security_policy.unwrap_or(CSP);
+    if let Ok(value) = HeaderValue::from_str(content_security_policy) {
+        headers.insert(HeaderName::from_static("content-security-policy"), value);
     }
     // legacy's compression filter measures the pretty-printed JSON body against 1024 bytes.
     let vary = vary_override.unwrap_or(if body_size >= 1024 {
@@ -305,6 +338,10 @@ fn add_openapi_headers(headers: &mut HeaderMap, path: &str, unauthorized: bool) 
 
 pub async fn context_middleware(request: Request, next: Next) -> Response {
     let path = request.uri().path().to_string();
+    let content_security_policy = request
+        .extensions()
+        .get::<ContentSecurityPolicy>()
+        .map(|policy| policy.0.clone());
     let trace_id = request
         .headers()
         .get(REQUEST_ID_HEADER)
@@ -362,6 +399,7 @@ pub async fn context_middleware(request: Request, next: Next) -> Response {
             unauthorized,
             body_size,
             csrf_rejection.map(|value| value.vary),
+            content_security_policy.as_deref(),
         );
     }
     if !is_actuator(&path) && !openapi_profile && !has_csrf {
@@ -562,6 +600,47 @@ mod tests {
     }
 
     #[test]
+    fn parse_session_cookie_reads_the_legacy_uc_portal_slot() {
+        let legacy = encode_session_cookie_slots(&[
+            ("portal".to_string(), "legacy-session".to_string()),
+            ("auth".to_string(), "auth-session".to_string()),
+        ]);
+        assert_eq!(
+            parse_session_cookie_for_slot(&legacy, "uc").as_deref(),
+            Some("legacy-session")
+        );
+        assert_eq!(
+            parse_session_cookie_for_slot(&legacy, "auth").as_deref(),
+            Some("auth-session")
+        );
+        assert_eq!(parse_session_cookie_for_slot(&legacy, "mgt"), None);
+    }
+
+    #[test]
+    fn session_cookie_slots_move_the_legacy_uc_slot_to_uc() {
+        let legacy = encode_session_cookie_slots(&[
+            ("portal".to_string(), "legacy-session".to_string()),
+            ("auth".to_string(), "auth-session".to_string()),
+        ]);
+        let header = format!("{SESSION_COOKIE_NAME}={legacy}");
+        assert_eq!(
+            session_cookie_slots(&header, "new-uc", "uc"),
+            vec![
+                ("auth".to_string(), "auth-session".to_string()),
+                ("uc".to_string(), "new-uc".to_string()),
+            ]
+        );
+        assert_eq!(
+            session_cookie_slots(&header, "", "uc"),
+            vec![("auth".to_string(), "auth-session".to_string())]
+        );
+        let only_legacy =
+            encode_session_cookie_slots(&[("portal".to_string(), "legacy-session".to_string())]);
+        let header = format!("{SESSION_COOKIE_NAME}={only_legacy}");
+        assert!(session_cookie_slots(&header, "", "uc").is_empty());
+    }
+
+    #[test]
     fn visit_id_is_issued_only_for_servlet_handled_api_paths() {
         assert!(should_issue_visit_id(
             "/apis/brainid.tolim.cn/v1/account/change_info"
@@ -575,5 +654,37 @@ mod tests {
         ));
         assert!(!should_issue_visit_id("/oauth2/authorization/uc"));
         assert!(!should_issue_visit_id("/login"));
+    }
+
+    #[tokio::test]
+    async fn context_middleware_uses_injected_content_security_policy() {
+        use axum::Router;
+        use axum::routing::get;
+        use tower::ServiceExt;
+
+        async fn inject(mut request: Request, next: Next) -> Response {
+            request
+                .extensions_mut()
+                .insert(ContentSecurityPolicy("default-src 'none'".to_string()));
+            next.run(request).await
+        }
+
+        let app = Router::new()
+            .route("/", get(|| async { "ok" }))
+            .layer(axum::middleware::from_fn(context_middleware))
+            .layer(axum::middleware::from_fn(inject));
+        let response = app
+            .oneshot(
+                axum::http::Request::builder()
+                    .uri("/")
+                    .body(Body::empty())
+                    .unwrap(),
+            )
+            .await
+            .unwrap();
+        assert_eq!(
+            response.headers().get("content-security-policy").unwrap(),
+            "default-src 'none'"
+        );
     }
 }

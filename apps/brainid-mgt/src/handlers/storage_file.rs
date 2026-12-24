@@ -35,7 +35,11 @@ async fn resolve_storage(state: &AppState) -> Result<Arc<dyn Storage>, ApiError>
     .bind(STORAGE_PROVIDER_KEY)
     .fetch_optional(&state.pool)
     .await?;
-    Ok(storage_from_setting_value(value.flatten().as_deref()))
+    let aes_secret = crate::handlers::db::aes_secret(&state.pool).await?;
+    Ok(storage_from_setting_value(
+        value.flatten().as_deref(),
+        aes_secret.as_deref(),
+    ))
 }
 
 async fn upload(State(state): State<AppState>, request: Request) -> Response {

@@ -196,7 +196,7 @@ impl Worker {
                 .basic_publish(
                     exchange,
                     routing_key,
-                    BasicPublishOptions::default(),
+                    publish_options(),
                     &message.body,
                     properties,
                 )
@@ -205,7 +205,11 @@ impl Worker {
         })
         .await;
         match confirmed {
-            Ok(Ok(Confirmation::Ack(_))) | Ok(Ok(Confirmation::NotRequested)) => Ok(()),
+            Ok(Ok(Confirmation::Ack(None))) | Ok(Ok(Confirmation::NotRequested)) => Ok(()),
+            Ok(Ok(Confirmation::Ack(Some(returned)))) => Err(RabbitMqError::Transport(format!(
+                "RabbitMQ message was returned: {} {}",
+                returned.reply_code, returned.reply_text
+            ))),
             Ok(Ok(Confirmation::Nack(_))) => {
                 self.reset();
                 Err(RabbitMqError::Transport(
@@ -241,6 +245,13 @@ fn basic_properties(properties: &MessageProperties) -> BasicProperties {
         basic = basic.with_headers(field_table(&properties.headers));
     }
     basic
+}
+
+fn publish_options() -> BasicPublishOptions {
+    BasicPublishOptions {
+        mandatory: true,
+        ..BasicPublishOptions::default()
+    }
 }
 
 fn field_table(headers: &BTreeMap<String, Value>) -> FieldTable {
@@ -289,7 +300,7 @@ mod tests {
 
     use serde_json::json;
 
-    use super::{amqp_value, basic_properties};
+    use super::{amqp_value, basic_properties, publish_options};
     use crate::transport::{CONTENT_TYPE_APPLICATION_JSON, DeliveryMode, MessageProperties};
     use lapin::types::AMQPValue;
 
@@ -322,6 +333,11 @@ mod tests {
             ..MessageProperties::default()
         };
         assert_eq!(basic_properties(&properties).delivery_mode(), &Some(1));
+    }
+
+    #[test]
+    fn publishes_with_mandatory_routing_enabled() {
+        assert!(publish_options().mandatory);
     }
 
     #[test]

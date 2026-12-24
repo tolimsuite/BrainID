@@ -25,10 +25,11 @@ pub enum OpenApiStatus {
     MobileAlreadyExist,
     EmailAlreadyExist,
     UsernameAlreadyExist,
+    TooManyRequests,
 }
 
 impl OpenApiStatus {
-    pub const ALL: [Self; 18] = [
+    pub const ALL: [Self; 19] = [
         Self::Success,
         Self::InvalidParameter,
         Self::InternalServerError,
@@ -47,6 +48,7 @@ impl OpenApiStatus {
         Self::MobileAlreadyExist,
         Self::EmailAlreadyExist,
         Self::UsernameAlreadyExist,
+        Self::TooManyRequests,
     ];
 
     pub const fn code(self) -> &'static str {
@@ -69,6 +71,7 @@ impl OpenApiStatus {
             Self::MobileAlreadyExist => "20008",
             Self::EmailAlreadyExist => "20009",
             Self::UsernameAlreadyExist => "20010",
+            Self::TooManyRequests => "10009",
         }
     }
 
@@ -92,6 +95,7 @@ impl OpenApiStatus {
             Self::MobileAlreadyExist => "error.open_api.mobile_already_exist",
             Self::EmailAlreadyExist => "error.open_api.email_already_exist",
             Self::UsernameAlreadyExist => "error.open_api.username_already_exist",
+            Self::TooManyRequests => "error.open_api.rate_limit_exceeded",
         }
     }
 
@@ -235,6 +239,11 @@ mod tests {
                 OpenApiStatus::UsernameAlreadyExist,
                 "20010",
                 "error.open_api.username_already_exist",
+            ),
+            (
+                OpenApiStatus::TooManyRequests,
+                "10009",
+                "error.open_api.rate_limit_exceeded",
             ),
         ];
         assert_eq!(expected.len(), OpenApiStatus::ALL.len());

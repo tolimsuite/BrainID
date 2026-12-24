@@ -206,6 +206,39 @@ fn reuses_refresh_token_when_configured() {
 }
 
 #[test]
+fn rejects_a_rotated_refresh_token_without_revoking_the_current_tokens() {
+    let client = registered_client(false);
+    let service = Arc::new(InMemoryAuthorizationService::new());
+    service
+        .save(&authorization(&client, STORED_REFRESH_TOKEN))
+        .unwrap();
+    let generator = Arc::new(ScriptedGenerator::standard());
+    let lock = Arc::new(RecordingLock::granted());
+    let provider =
+        RefreshTokenAuthenticationProvider::new(service.clone(), generator.clone(), lock);
+    let rotated = provider
+        .authenticate(&request(&client, STORED_REFRESH_TOKEN, BTreeSet::new()))
+        .unwrap();
+    assert_eq!(rotated.refresh_token.unwrap().token_value, "refresh-token");
+    assert_eq!(generator.call_count(), 3);
+
+    let error = provider
+        .authenticate(&request(&client, STORED_REFRESH_TOKEN, BTreeSet::new()))
+        .unwrap_err();
+    assert_eq!(error.error_code(), Some(error_codes::INVALID_GRANT));
+    assert_eq!(generator.call_count(), 3);
+    let saved = service.find_by_id("authorization-id").unwrap().unwrap();
+    assert!(!saved.refresh_token().unwrap().is_invalidated());
+    assert!(!saved.access_token().unwrap().is_invalidated());
+    assert!(!saved.id_token().unwrap().is_invalidated());
+
+    assert_eq!(
+        saved.refresh_token().unwrap().token.token_value,
+        "refresh-token"
+    );
+}
+
+#[test]
 fn rejects_clients_without_refresh_grant_and_scope_escalation() {
     let no_refresh_client = client(
         &["authorization_code"],
