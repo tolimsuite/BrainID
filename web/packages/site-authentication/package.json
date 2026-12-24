@@ -1,6 +1,6 @@
 {
   "name": "@brainid/site-authentication",
-  "version": "0.1.8-ga",
+  "version": "0.1.9-ga",
   "private": true,
   "type": "module",
   "sideEffects": false,
@@ -15,8 +15,8 @@
     "typecheck": "tsc --noEmit -p tsconfig.json"
   },
   "dependencies": {
-    "@brainid/api-client": "0.1.8-ga",
-    "@brainid/site-utils": "0.1.8-ga",
+    "@brainid/api-client": "0.1.9-ga",
+    "@brainid/site-utils": "0.1.9-ga",
     "axios": "^1.22.0"
   },
   "peerDependencies": {

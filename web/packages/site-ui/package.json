@@ -1,6 +1,6 @@
 {
   "name": "@brainid/site-ui",
-  "version": "0.1.8-ga",
+  "version": "0.1.9-ga",
   "private": true,
   "type": "module",
   "sideEffects": false,
@@ -14,8 +14,8 @@
     "typecheck": "tsc --noEmit -p tsconfig.json"
   },
   "dependencies": {
-    "@brainid/site-i18n": "0.1.8-ga",
-    "@brainid/site-utils": "0.1.8-ga"
+    "@brainid/site-i18n": "0.1.9-ga",
+    "@brainid/site-utils": "0.1.9-ga"
   },
   "peerDependencies": {
     "@ahooksjs/use-url-state": "^3.5.1",
