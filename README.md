@@ -161,6 +161,40 @@ reverse proxy: copy `deploy/.env.example` to `deploy/.env`, fill in every empty 
 `docker compose --env-file deploy/.env -f deploy/docker-compose-1panel.yml up -d`. Rotate any
 credential that ever appeared in an earlier public revision.
 
+### Upgrading from 0.1.9
+
+Version 0.1.10 no longer consumes the shared RabbitMQ queues `brainid.config.refresh`,
+`brainid.session.revoked`, and `brainid.config.refresh.retry`; it uses per-instance durable
+broadcast queues and `brainid.config.refresh.retry.broadcast` instead. The legacy queues remain
+bound to `brainid.events` and keep accumulating messages after the upgrade. Do not delete them
+during a rolling upgrade: 0.1.9 instances still consume them, and their retries still use the old
+retry queue.
+
+Stop every 0.1.9 instance and wait until rollback to 0.1.9 is no longer needed, then run the
+cleanup example from a checkout with the same `BRAINID_RABBITMQ_*` settings as the applications.
+It defaults to a dry run and changes nothing:
+
+```bash
+cargo run -p brainid-rabbitmq --example prune_legacy_queues
+```
+
+The report lists each legacy queue's `messages` and `consumers` from a passive `queue_declare`.
+After reviewing it, delete only queues with no consumers:
+
+```bash
+cargo run -p brainid-rabbitmq --example prune_legacy_queues -- --apply
+```
+
+The command skips any queue that reports consumers. For a zero-consumer queue it calls RabbitMQ
+`queue.delete` with `if_unused=true`, so a consumer connecting after the check still prevents the
+deletion. Removed legacy queues discard their queued messages and absent queues are ignored.
+With `--apply`, the command exits non-zero if a queue is kept because of consumers or an AMQP
+operation fails.
+After it succeeds, re-run the dry run: all three legacy queues should report `absent`. Only these
+three legacy queues are touched; 0.1.10 per-instance queues, dead-letter queues, and
+`brainid.config.refresh.retry.broadcast` are never deleted. The cleanup is never run
+automatically on application startup.
+
 ### Run from source
 
 Requirements: Rust 1.95 (edition 2024), Node.js 24, Bun 1.5.0, and reachable PostgreSQL and Redis.

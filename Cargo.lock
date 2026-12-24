@@ -513,7 +513,7 @@ dependencies = [
 
 [[package]]
 name = "brainid-application-all"
-version = "0.1.9-ga"
+version = "0.1.10-ga"
 dependencies = [
  "brainid-application-cas",
  "brainid-application-core",
@@ -525,7 +525,7 @@ dependencies = [
 
 [[package]]
 name = "brainid-application-cas"
-version = "0.1.9-ga"
+version = "0.1.10-ga"
 dependencies = [
  "async-trait",
  "brainid-application-core",
@@ -542,7 +542,7 @@ dependencies = [
 
 [[package]]
 name = "brainid-application-core"
-version = "0.1.9-ga"
+version = "0.1.10-ga"
 dependencies = [
  "async-trait",
  "brainid-communal",
@@ -560,7 +560,7 @@ dependencies = [
 
 [[package]]
 name = "brainid-application-form"
-version = "0.1.9-ga"
+version = "0.1.10-ga"
 dependencies = [
  "async-trait",
  "brainid-application-core",
@@ -577,7 +577,7 @@ dependencies = [
 
 [[package]]
 name = "brainid-application-jwt"
-version = "0.1.9-ga"
+version = "0.1.10-ga"
 dependencies = [
  "async-trait",
  "brainid-application-core",
@@ -594,7 +594,7 @@ dependencies = [
 
 [[package]]
 name = "brainid-application-oidc"
-version = "0.1.9-ga"
+version = "0.1.10-ga"
 dependencies = [
  "async-trait",
  "base64 0.23.1",
@@ -613,7 +613,7 @@ dependencies = [
 
 [[package]]
 name = "brainid-application-saml"
-version = "0.1.9-ga"
+version = "0.1.10-ga"
 dependencies = [
  "async-trait",
  "brainid-application-core",
@@ -630,7 +630,7 @@ dependencies = [
 
 [[package]]
 name = "brainid-audit"
-version = "0.1.9-ga"
+version = "0.1.10-ga"
 dependencies = [
  "brainid-communal",
  "brainid-core",
@@ -650,7 +650,7 @@ dependencies = [
 
 [[package]]
 name = "brainid-auth"
-version = "0.1.9-ga"
+version = "0.1.10-ga"
 dependencies = [
  "argon2",
  "async-trait",
@@ -687,7 +687,7 @@ dependencies = [
 
 [[package]]
 name = "brainid-authentication-all"
-version = "0.1.9-ga"
+version = "0.1.10-ga"
 dependencies = [
  "brainid-authentication-core",
  "brainid-authentication-dingtalk",
@@ -698,7 +698,7 @@ dependencies = [
 
 [[package]]
 name = "brainid-authentication-core"
-version = "0.1.9-ga"
+version = "0.1.10-ga"
 dependencies = [
  "brainid-communal",
  "brainid-core",
@@ -707,7 +707,7 @@ dependencies = [
 
 [[package]]
 name = "brainid-authentication-dingtalk"
-version = "0.1.9-ga"
+version = "0.1.10-ga"
 dependencies = [
  "brainid-authentication-core",
  "brainid-support",
@@ -715,7 +715,7 @@ dependencies = [
 
 [[package]]
 name = "brainid-authentication-feishu"
-version = "0.1.9-ga"
+version = "0.1.10-ga"
 dependencies = [
  "brainid-authentication-core",
  "brainid-support",
@@ -723,7 +723,7 @@ dependencies = [
 
 [[package]]
 name = "brainid-authentication-mail"
-version = "0.1.9-ga"
+version = "0.1.10-ga"
 dependencies = [
  "brainid-authentication-core",
  "brainid-support",
@@ -731,7 +731,7 @@ dependencies = [
 
 [[package]]
 name = "brainid-authentication-sms"
-version = "0.1.9-ga"
+version = "0.1.10-ga"
 dependencies = [
  "brainid-authentication-core",
  "brainid-support",
@@ -739,7 +739,7 @@ dependencies = [
 
 [[package]]
 name = "brainid-communal"
-version = "0.1.9-ga"
+version = "0.1.10-ga"
 dependencies = [
  "async-trait",
  "base64 0.23.1",
@@ -762,7 +762,7 @@ dependencies = [
 
 [[package]]
 name = "brainid-core"
-version = "0.1.9-ga"
+version = "0.1.10-ga"
 dependencies = [
  "async-trait",
  "axum",
@@ -771,6 +771,7 @@ dependencies = [
  "brainid-rabbitmq",
  "brainid-support",
  "chrono",
+ "futures",
  "httpdate",
  "lettre",
  "rand 0.9.5",
@@ -791,7 +792,7 @@ dependencies = [
 
 [[package]]
 name = "brainid-identity-source-all"
-version = "0.1.9-ga"
+version = "0.1.10-ga"
 dependencies = [
  "brainid-identity-source-core",
  "brainid-identity-source-dingtalk",
@@ -800,7 +801,7 @@ dependencies = [
 
 [[package]]
 name = "brainid-identity-source-core"
-version = "0.1.9-ga"
+version = "0.1.10-ga"
 dependencies = [
  "async-trait",
  "brainid-communal",
@@ -817,7 +818,7 @@ dependencies = [
 
 [[package]]
 name = "brainid-identity-source-dingtalk"
-version = "0.1.9-ga"
+version = "0.1.10-ga"
 dependencies = [
  "async-trait",
  "base64 0.23.1",
@@ -835,7 +836,7 @@ dependencies = [
 
 [[package]]
 name = "brainid-identity-source-feishu"
-version = "0.1.9-ga"
+version = "0.1.10-ga"
 dependencies = [
  "async-trait",
  "brainid-communal",
@@ -851,7 +852,7 @@ dependencies = [
 
 [[package]]
 name = "brainid-mgt"
-version = "0.1.9-ga"
+version = "0.1.10-ga"
 dependencies = [
  "argon2",
  "async-trait",
@@ -884,7 +885,7 @@ dependencies = [
 
 [[package]]
 name = "brainid-open-api"
-version = "0.1.9-ga"
+version = "0.1.10-ga"
 dependencies = [
  "argon2",
  "async-trait",
@@ -912,7 +913,7 @@ dependencies = [
 
 [[package]]
 name = "brainid-protocol-all"
-version = "0.1.9-ga"
+version = "0.1.10-ga"
 dependencies = [
  "brainid-protocol-cas",
  "brainid-protocol-core",
@@ -924,7 +925,7 @@ dependencies = [
 
 [[package]]
 name = "brainid-protocol-cas"
-version = "0.1.9-ga"
+version = "0.1.10-ga"
 dependencies = [
  "async-trait",
  "brainid-application-cas",
@@ -945,7 +946,7 @@ dependencies = [
 
 [[package]]
 name = "brainid-protocol-core"
-version = "0.1.9-ga"
+version = "0.1.10-ga"
 dependencies = [
  "brainid-application-all",
  "brainid-communal",
@@ -960,7 +961,7 @@ dependencies = [
 
 [[package]]
 name = "brainid-protocol-form"
-version = "0.1.9-ga"
+version = "0.1.10-ga"
 dependencies = [
  "async-trait",
  "brainid-application-core",
@@ -979,7 +980,7 @@ dependencies = [
 
 [[package]]
 name = "brainid-protocol-jwt"
-version = "0.1.9-ga"
+version = "0.1.10-ga"
 dependencies = [
  "base64 0.23.1",
  "brainid-application-jwt",
@@ -994,7 +995,7 @@ dependencies = [
 
 [[package]]
 name = "brainid-protocol-oidc"
-version = "0.1.9-ga"
+version = "0.1.10-ga"
 dependencies = [
  "base64 0.23.1",
  "brainid-application-oidc",
@@ -1016,7 +1017,7 @@ dependencies = [
 
 [[package]]
 name = "brainid-protocol-saml"
-version = "0.1.9-ga"
+version = "0.1.10-ga"
 dependencies = [
  "base64 0.23.1",
  "brainid-application-saml",
@@ -1033,7 +1034,7 @@ dependencies = [
 
 [[package]]
 name = "brainid-rabbitmq"
-version = "0.1.9-ga"
+version = "0.1.10-ga"
 dependencies = [
  "brainid-support",
  "futures",
@@ -1049,7 +1050,7 @@ dependencies = [
 
 [[package]]
 name = "brainid-support"
-version = "0.1.9-ga"
+version = "0.1.10-ga"
 dependencies = [
  "aes",
  "aes-gcm",
@@ -1088,7 +1089,7 @@ dependencies = [
 
 [[package]]
 name = "brainid-synchronizer"
-version = "0.1.9-ga"
+version = "0.1.10-ga"
 dependencies = [
  "async-trait",
  "brainid-audit",
@@ -1109,7 +1110,7 @@ dependencies = [
 
 [[package]]
 name = "brainid-uc"
-version = "0.1.9-ga"
+version = "0.1.10-ga"
 dependencies = [
  "argon2",
  "async-trait",
@@ -2850,7 +2851,7 @@ checksum = "c08d65885ee38876c4f86fa503fb49d7b507c2b62552df7c70b2fce627e06381"
 
 [[package]]
 name = "openapi-client-check"
-version = "0.1.9-ga"
+version = "0.1.10-ga"
 dependencies = [
  "serde_json",
 ]

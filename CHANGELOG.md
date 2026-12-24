@@ -2,6 +2,25 @@
 
 All notable changes to BrainID are documented here.
 
+## [0.1.10-ga] - 2026-12-24
+
+### Bug Fixes
+
+- Fixed OIDC security and protocol consistency: PKCE no longer implicitly allows `none` client authentication and that exemption is removed from saved configurations; disabled applications can no longer keep refreshing tokens; ID token, access token and logout token `sub` values all use the immutable user ID; device authorization re-checks application access policy and requires a CSRF-confirmed POST, and existing consent no longer skips the confirmation page; the implicit flow enforces consent; the ID token `sid` is bound to the authorizing session; password grant failures no longer distinguish whether a username exists; refresh token replay revokes the whole token family.
+- Fixed login and session security: forged remember-me cookies no longer accumulate account login failures and automatic sign-in rotates the session ID; OTP login matches accounts by the email or SMS channel; TOTP failures accumulate per user; unknown login regions follow the outside-region policy; password changes and resets revoke auth SSO sessions; `/user/update` can no longer modify the built-in administrator; audit records no longer store raw session IDs.
+- Fixed UC protocol endpoints: protocol SLO GET requests now show a read-only confirmation page and POST requires CSRF or a signed protocol credential; protocol endpoints enforce request-size limits, a parameter allowlist and per-IP rate limits; anonymous JWKS refresh is cooled down and no longer blocks login JWKS; SAML LogoutResponse validates the IdP SLO Destination; SAML text nodes are merged consistently with canonicalization; signed SAML SSO POST and signed LogoutRequest remain supported.
+- Fixed OpenAPI and synchronization services: app-account listing and creation enforce the organization scope; access_token rate-limit keys normalize client_id case; synchronized users without a default password get a random one instead of the literal `null`, and sync/audit logs no longer emit password hashes or personal data; out-of-order callbacks retry, Feishu users without a phone number are tolerated, and the audit queue is bounded.
+- Fixed MGT: audit multi-select filters, sorting and RFC3339 time ranges work; session validity and concurrent-session limits take effect; administrator password reset uses a JSON body; partial administrator updates no longer clear contact details unexpectedly; app-account passwords accept URL-safe Base64; the password policy rejects min>max; GeoIP can switch back to the system default.
+- Fixed the core layer and deployment: RabbitMQ session revocation and config refresh use per-instance queues and missing handlers no longer ACK silently; locked routes read the request body only when needed and cap it at 2 MiB; global responses are no longer fully buffered; database and RabbitMQ credentials no longer fall back to hardcoded defaults.
+- Hardened the remaining protocol boundaries: authenticated browser protocol SSO POSTs without a CSRF token now get a same-origin confirmation page that preserves the original fields while anonymous requests still continue to login and signed SAML AuthnRequests proceed directly; the anonymous-session rate limit is shared through Redis and uses the configured trusted-proxy IP resolution; SAML `ForceAuthn` triggers reauthentication without loops and `IsPassive` returns a signed `NoPassive` Response.
+- Fixed the frontend: failed UC/MGT logout no longer lands back on the auto-login entry point; forgot-password reports success only when the server actually succeeded; time ranges carry a timezone; UserSelect keeps its options during multi-select; the dashboard drops stale responses; the initial locale is persisted to the cookie; password-policy min/max is validated in the UI; the GeoIP system default can be restored.
+
+### Chores
+
+- The administrator password reset endpoint now takes `id` and `password` in a JSON body instead of query parameters; the OpenAPI contract and api-client were updated accordingly.
+- Corrected the stale migration README range that still said 1.1.0–1.5.0.
+- After upgrading to 0.1.10, once all old instances are stopped delete the legacy shared RabbitMQ queues `brainid.config.refresh`, `brainid.session.revoked` and `brainid.config.refresh.retry` with `cargo run -p brainid-rabbitmq --example prune_legacy_queues` (dry run by default; `--apply` deletes only zero-consumer queues with an `if_unused` guard). The new version declares per-instance queues and broadcasts events, so these legacy queues would keep receiving messages without a consumer. Database and RabbitMQ credentials must now be configured explicitly; startup fails when they are missing instead of falling back to `brainid/brainid`.
+
 ## [0.1.9-ga] - 2026-12-24
 
 ### Bug Fixes

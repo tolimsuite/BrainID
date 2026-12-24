@@ -148,6 +148,34 @@ PostgreSQL、Redis、RabbitMQ 与 Elasticsearch 指向 `host.docker.internal`。
 `docker compose --env-file deploy/.env -f deploy/docker-compose-1panel.yml up -d`。任何曾出现在
 旧公开版本中的凭证都应轮换。
 
+### 从 0.1.9 升级
+
+0.1.10 不再消费 RabbitMQ 共享队列 `brainid.config.refresh`、`brainid.session.revoked` 与旧重试队列
+`brainid.config.refresh.retry`，改用每实例独立的持久广播队列与
+`brainid.config.refresh.retry.broadcast`。旧队列仍绑定在 `brainid.events` 上，升级后会继续堆积
+消息。不要在滚动升级期间删除它们：0.1.9 实例仍在消费，其重试也仍使用旧重试队列。
+
+等所有 0.1.9 实例停止且不再需要回退到 0.1.9 后，在代码检出目录使用与应用相同的
+`BRAINID_RABBITMQ_*` 配置运行清理示例。默认是只读检查，不会改动任何队列：
+
+```bash
+cargo run -p brainid-rabbitmq --example prune_legacy_queues
+```
+
+报告通过被动 `queue_declare` 列出每个旧队列的 `messages` 与 `consumers`。确认后再删除无消费者
+的队列：
+
+```bash
+cargo run -p brainid-rabbitmq --example prune_legacy_queues -- --apply
+```
+
+命令会跳过仍报告有消费者的队列。对零消费者队列，它调用 RabbitMQ `queue.delete` 并设置
+`if_unused=true`，因此检查之后才接入的消费者仍会阻止删除。删除旧队列会丢弃其中的存量消息，
+不存在的队列会被忽略。执行 `--apply` 时，若有队列因消费者被保留，或 AMQP 操作失败，命令以
+非零状态退出。成功后重新运行只读检查，三个旧队列都应显示 `absent`。该工具只处理这三个旧队列，
+不会删除 0.1.10 的每实例队列、死信队列和 `brainid.config.refresh.retry.broadcast`；应用启动时
+也不会自动执行该清理。
+
 ### 从源码运行
 
 环境要求：Rust 1.95（edition 2024）、Node.js 24、Bun 1.5.0，以及可访问的 PostgreSQL 与

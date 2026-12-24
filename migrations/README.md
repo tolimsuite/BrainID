@@ -3,7 +3,7 @@
 The PostgreSQL schema is managed by Liquibase XML changelogs in this directory.
 
 - `db/brainid-changelog-master.xml` — the master changelog included from the bootstrap script; it includes the versioned changelogs in order.
-- `db/<version>-changelog.xml` — forward-only changesets. The current files cover `1.1.0` through `1.5.0`.
+- `db/<version>-changelog.xml` — forward-only changesets. The current files cover `1.1.0` through `1.5.1`.
 
 All four BrainID services apply pending changesets automatically at startup through
 `brainid_core::migrations`. The Rust migrator embeds these XML files, acquires a PostgreSQL

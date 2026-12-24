@@ -2,6 +2,25 @@
 
 BrainID 的重要变更记录在此。
 
+## [0.1.10-ga] - 2026-12-24
+
+### 问题修复
+
+- 修复 OIDC 安全与协议一致性问题：开启 PKCE 不再自动允许 `none` 客户端认证，已保存配置中的该豁免会被剔除；停用应用不再能继续刷新令牌；ID Token、access token 与 logout token 的 `sub` 统一为不可变的用户 ID；设备授权会重新校验应用访问策略，并在 POST 中要求 CSRF 确认，已有同意不再跳过确认页；implicit 流程执行同意检查；ID Token 的 `sid` 绑定本次授权会话；password grant 失败不再区分用户名是否存在；refresh token 重放会撤销整个令牌族。
+- 修复登录与会话安全：伪造的 remember-me Cookie 不再累加账号失败次数，自动登录时轮换会话 ID；OTP 登录按邮件或手机号渠道匹配账号；TOTP 失败次数按用户持久累计；未知登录地区按区域外策略处理；修改或重置密码会吊销 auth 的 SSO 会话；`/user/update` 不能再修改内置管理员；审计记录不再保存原始 session ID。
+- 修复 UC 协议端点：协议 SLO 的 GET 请求改为只读确认页，POST 需要 CSRF 或已签名的协议凭证；协议端点限制请求体大小与参数白名单，并按 IP 限流；匿名 JWKS 刷新增加冷却且不阻塞登录 JWKS；SAML LogoutResponse 校验 IdP 的 SLO Destination；SAML 文本节点合并与规范化保持一致；签名 SAML SSO POST 与签名 LogoutRequest 保留。
+- 修复 OpenAPI 与同步服务：app-account 列表与创建强制组织范围；access_token 限流键统一 client_id 大小写；同步用户未设置默认密码时随机生成，不再使用字面量 `null`，同步与审计日志不再输出密码哈希和个人数据；乱序回调可重试，飞书缺手机号容错，审计队列有界。
+- 修复 MGT：审计多选筛选、排序与 RFC3339 时间范围生效；会话有效期与并发上限设置实际生效；管理员重置密码改为 JSON body；管理员部分更新不再意外清空联系方式；应用账号密码兼容 URL-safe Base64；密码策略拒绝 min>max；GeoIP 可切回系统默认。
+- 修复基础层与部署：RabbitMQ 会话撤销与配置刷新改为每实例独立队列，缺失处理器不再静默 ACK；带锁路由只在需要时读取请求体并限制为 2MiB；全局响应不再全量缓冲；数据库与 RabbitMQ 凭据不再回退到硬编码默认值。
+- 补齐剩余协议边界：已认证浏览器的协议 SSO POST 缺少 CSRF token 时改为同源确认页并保留原始字段，匿名请求仍继续登录流程，已签名 SAML AuthnRequest 可直接放行；匿名会话限流通过 Redis 跨实例共享并使用配置的可信代理 IP 解析；SAML `ForceAuthn` 会触发重新认证且不会循环，`IsPassive` 返回已签名的 `NoPassive` 响应。
+- 修复前端：UC/MGT 注销失败不再返回自动登录入口；忘记密码仅在服务端确实成功时提示成功；时间范围带时区；UserSelect 多选不清空候选；Dashboard 丢弃过期响应；初始语言写入 cookie；密码策略前端联动校验；GeoIP 系统默认可回退。
+
+### 其他变更
+
+- 管理员重置密码接口的 `id` 与 `password` 从 query 参数改为 JSON body，相关 OpenAPI 契约和 api-client 已同步更新。
+- 修正 migration README 中仍写 1.1.0–1.5.0 的过期范围说明。
+- 升级到 0.1.10 后，请在所有旧实例下线后使用 `cargo run -p brainid-rabbitmq --example prune_legacy_queues` 清理 RabbitMQ 中遗留的旧共享队列 `brainid.config.refresh`、`brainid.session.revoked` 与 `brainid.config.refresh.retry`（默认只读检查；`--apply` 仅以 `if_unused` 保护删除零消费者队列）。新版本为每个实例声明独立队列并广播事件，旧队列会持续收到消息但不再被消费。数据库与 RabbitMQ 凭据现在必须显式配置，缺失时启动失败，不再回退到 `brainid/brainid`。
+
 ## [0.1.9-ga] - 2026-12-24
 
 ### 问题修复
